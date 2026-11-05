@@ -90,16 +90,8 @@ const G_SORTIE = `
   {
     // Ce qui cache le perso est coupé à hauteur de hanche : il reste le plan de la pièce.
     if (vMonde.y > uCoupe && uCapture < 0.5) discard;
-    if (uTrouP.x > 0.5 && uTrouOk > 0.5 && uCapture < 0.5) {
-      vec3 trAB = uTrouB - uTrouA, trAP = vMonde - uTrouA;
-      float trT = dot(trAP, trAB) / dot(trAB, trAB);
-      float trD = length(trAP - trAB * clamp(trT, 0.0, 1.0));
-      // Un entonnoir : étroit à hauteur des meubles qui entourent le perso, large à hauteur du plancher qui passe au-dessus de lui. uTrouP.w : sa largeur en haut, plus grande quand on regarde de haut.
-      float trH = vMonde.y - uTrouP.z;
-      float trR = mix(0.6, uTrouP.w, smoothstep(1.5, 2.6, trH));
-      // Le bord est net, sans tramage : l'encre en fait un trait propre, pas une fumée sombre autour du trou. Tout contre l'objectif, on ne garde rien non plus.
-      if ((trD < trR && trT < uTrouP.y && trH > 0.0) || length(trAP) < 0.85) discard;
-    }
+    // Tout contre l'objectif, on ne garde rien : on ne regarde pas à travers une planche floue. Le reste ne se troue pas : ce qui cache le perso est coupé (scene.js), et sa silhouette passe au travers (perso.js).
+    if (uTrouP.x > 0.5 && uTrouOk > 0.5 && uCapture < 0.5 && length(vMonde - uTrouA) < 0.85) discard;
     if (diffuseColor.a < 0.999) {
       // S'effacer, sans jamais devenir transparent : quelques pixels en moins à chaque instant, l'image se recoud toute seule.
       float tr = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));

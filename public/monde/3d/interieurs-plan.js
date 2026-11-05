@@ -4,11 +4,16 @@
 import { rect, versMonde, ORIGINE_SALOON, SALOON, sherifVersPlan } from "./plan.js";
 
 export const MEUBLES = {
-  comptoir: [3, 0.7, 1.12], etagere: [2, 0.38, 2.6], table: [1.2, 1.2, 0.78], tabouret: [0.36, 0.36, 0.7], chaise: [0.44, 0.44, 0.9], piano: [1.7, 0.7, 1.3], poele: [0.8, 0.8, 1.1],
+  comptoir: [3, 0.7, 1], etagere: [2, 0.38, 2.6], table: [1.2, 1.2, 0.78], tabouret: [0.36, 0.36, 0.7], chaise: [0.44, 0.44, 0.9], piano: [1.7, 0.7, 1.3], poele: [0.8, 0.8, 1.1],
   lit: [1.05, 2.05, 0.7], bureau: [1.6, 0.75, 0.82], armoire: [1.2, 0.55, 2.2], cercueil: [0.75, 2.05, 0.6], cercueilDebout: [0.75, 0.3, 2.05], coffre: [1.5, 0.7, 2.1], guichet: [3, 0.7, 2.2],
   banc: [1.8, 0.5, 0.9], tonneau: [0.9, 0.9, 0.95], caisse: [0.9, 0.9, 0.9], escalier: [1.4, 4, 3.3], fauteuil: [0.8, 0.9, 1.3], sacs: [1.2, 0.8, 0.8], billard: [2.5, 1.35, 0.88], estrade: [4.5, 2.2, 0.26],
   cellule: [3, 0.14, 2.5], mannequin: [0.5, 0.5, 1.7], table2: [1.6, 0.85, 0.78],
+  // Le comptoir fait 1 m (et non 1,12 m) : l'œuf ne dépasse guère 0,9 m, 1,2 m avec un haut-de-forme.
+  // Le caillebotis : l'estrade de lattes derrière un comptoir, qui rend sa taille à l'employé (40 cm). Sa marche fait la moitié : on la monte sans sauter, puis l'estrade.
+  caillebotis: [3, 1.4, 0.4], marche: [0.6, 0.9, 0.2],
 };
+/* Le perso est un œuf de 0,9 m (jusqu'à 1,2 m avec un chapeau haut) : derrière un comptoir ou un bureau, il disparaît. Derrière un comptoir, il se tient donc sur un caillebotis (voir plus haut). Derrière un bureau, il est assis sur sa chaise : ses pieds sont à hauteur de l'assise (58 cm), un peu enfoncés pour qu'il s'y creuse, et le bureau (82 cm) lui laisse le buste. */
+export const SUR_CHAISE = 0.46;
 // Ce qui ne gêne pas le passage.
 export const SANS_OBSTACLE = new Set(["tapis", "lustre", "miroir", "tableau", "fenetre", "rideau", "lampe", "tete"]);
 /* Ce sur quoi on peut sauter : la hauteur de ce qu'on a sous les pieds. On saute d'environ un mètre, et l'on enjambe 26 cm : tout ce qui fait moins de 1,25 m s'atteint.
@@ -65,17 +70,19 @@ export const PIECES = {
       { t: "tableau", x: -4.05, z: 3.2, q: 1, w: 1.6, l: 1, y: 1.5, texte: "WANTED\nMORT OU VIF" }, { t: "fenetre", x: -4.05, z: 1.6, q: 1, barreaux: true }, { t: "fenetre", x: 4.05, z: -3.5, q: 3, barreaux: true },
       { t: "chaise", x: -3.6, z: 2.6, q: 1 },
     ],
-    gens: [{ x: -2.3, z: 0.2, g: 4 }, { x: 3.2, z: -3.9, g: 17 }],
+    // Le shérif est assis à son bureau, sur sa chaise.
+    gens: [{ x: -2.3, z: 0.75, g: 4, y: SUR_CHAISE }, { x: 3.2, z: -3.9, g: 17 }],
   },
   hotel: {
     nom: "Hôtel", entree: { x: M(500, 283)[0], z: M(500, 283)[1], nx: 0, nz: -1, l: 1.6 }, w: 11, d: 10, h: 3.3, u: -1, largeurPorte: 1.5,
     mur: { texture: "clins", couleur: "#b98a55" }, sol: "#9a7043",
     meubles: [
-      { t: "comptoir", x: 2.6, z: -2.8, w: 4 }, { t: "etagere", x: 2.6, z: -4.6, w: 3.6, avec: "cles" },
+      { t: "comptoir", x: 2.6, z: -2.5, w: 4 }, { t: "etagere", x: 2.6, z: -4.8, w: 3.6, avec: "cles" },
+      { t: "caillebotis", x: 2.6, z: -3.67, w: 3.6, d: 1.78 }, { t: "marche", x: 0.5, z: -3.67, w: 0.6, d: 1 },
       { t: "tapis", x: 0, z: 1.2, w: 4.5, d: 3.2, couleur: "#3f5f6a" }, { t: "table", x: 0, z: 1.2, avec: "verres" }, { t: "chaise", x: -1.1, z: 1.2, q: 1 }, { t: "chaise", x: 1.1, z: 1.2, q: 3 },
       { t: "banc", x: 4.7, z: 2, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.6 }, { t: "tableau", x: -1.5, z: -4.95, w: 1.5, l: 1, y: 1.6, texte: "CHAMBRES\n5 KP LA NUIT" }, { t: "fenetre", x: 5.45, z: -1, q: 3 }, { t: "fenetre", x: -5.45, z: 2.5, q: 1 },
     ],
-    gens: [{ x: 2.6, z: -3.7, g: 7, va: [1.4, -3.7] }, { x: 1.1, z: 2.2, g: 12 }, { x: -2, z: -4.25, g: 61, y: 3.3, va: [4, -4.25] }, { x: 1.6, z: 0.8, g: 63, y: 3.3 }],
+    gens: [{ x: 2.6, z: -4.29, g: 7, va: [1.4, -4.29] }, { x: 1.1, z: 2.2, g: 12 }, { x: -2, z: -4.25, g: 61, y: 3.3, va: [4, -4.25] }, { x: 1.6, z: 0.8, g: 63, y: 3.3 }],
     // Trois chambres sur le couloir, un escalier clos qui y mène.
     etage: {
       h: 3.3, papier: ["#4c2a24", "#68402f"], rideau: "#3f5a6a",
@@ -96,10 +103,10 @@ export const PIECES = {
     nom: "Armurier", entree: { x: M(581.5, 283)[0], z: M(581.5, 283)[1], nx: 0, nz: -1, l: 1.3 }, w: 7, d: 10, h: 3.3, u: 0, largeurPorte: 1.2,
     mur: { texture: "clins", couleur: "#cfc6d6" }, sol: "#8b6239",
     meubles: [
-      { t: "comptoir", x: 0, z: -1.8, w: 5 }, { t: "etagere", x: 0, z: -4.7, w: 6, avec: "fusils" }, { t: "etagere", x: -3.28, z: 1.8, q: 1, w: 4, avec: "fusils" }, { t: "etagere", x: 3.28, z: 1.8, q: 3, w: 4, avec: "boites" },
-      { t: "caisse", x: 2.7, z: -3.6, w: 0.8, h: 0.8, d: 0.8 }, { t: "caisse", x: -2.7, z: -3.7, w: 0.8, h: 0.8, d: 0.8 }, { t: "lustre", x: 0, z: 0, y: 2.6 }, { t: "lampe", x: -1.6, z: -1.8, y: 1.12 },
+      { t: "comptoir", x: 0, z: -1.8, w: 5 }, { t: "etagere", x: 0, z: -4.8, w: 6, avec: "fusils" }, { t: "caillebotis", x: 0, z: -3.32, w: 4.4, d: 2.48 }, { t: "marche", x: 2.5, z: -2.7, w: 0.6, d: 0.8 }, { t: "etagere", x: -3.28, z: 1.8, q: 1, w: 4, avec: "fusils" }, { t: "etagere", x: 3.28, z: 1.8, q: 3, w: 4, avec: "boites" },
+      { t: "caisse", x: 2.7, z: -3.6, w: 0.8, h: 0.8, d: 0.8 }, { t: "caisse", x: -2.7, z: -3.7, w: 0.8, h: 0.8, d: 0.8 }, { t: "lustre", x: 0, z: 0, y: 2.6 }, { t: "lampe", x: -1.6, z: -1.8, y: 1 },
     ],
-    gens: [{ x: 0, z: -2.9, g: 6, va: [1.8, -2.9] }],
+    gens: [{ x: 0, z: -3.7, g: 6, va: [1.8, -3.7] }],
   },
   barbier: {
     nom: "Barbier", entree: { x: M(639.5, 283)[0], z: M(639.5, 283)[1], nx: 0, nz: -1, l: 1.3 }, w: 7, d: 9, h: 3.1, u: 0, largeurPorte: 1.15,
@@ -115,10 +122,10 @@ export const PIECES = {
     nom: "Poste", entree: { x: M(706, 283)[0], z: M(706, 283)[1], nx: 0, nz: -1, l: 1.3 }, w: 7, d: 8, h: 3, u: 0, largeurPorte: 1.2,
     mur: { texture: "clins", couleur: "#46607a" }, sol: "#8b6239",
     meubles: [
-      { t: "guichet", x: 0, z: -1.4, w: 6.8 }, { t: "etagere", x: 0, z: -3.7, w: 6, avec: "lettres" }, { t: "caisse", x: 2.7, z: -2.7, w: 0.7, h: 0.7, d: 0.7 }, { t: "sacs", x: -2.4, z: -2.8 },
+      { t: "guichet", x: 0, z: -1.4, w: 6.8 }, { t: "etagere", x: 0, z: -3.8, w: 6, avec: "lettres" }, { t: "caillebotis", x: 0.25, z: -2.62, w: 4, d: 1.88 }, { t: "caisse", x: 2.7, z: -2.7, w: 0.7, h: 0.7, d: 0.7 }, { t: "sacs", x: -2.4, z: -2.8 },
       { t: "banc", x: -3.15, z: 2, q: 1 }, { t: "table2", x: 2.6, z: 1.6, q: 1 }, { t: "lustre", x: 0, z: 1, y: 2.4 },
     ],
-    gens: [{ x: 0.2, z: -2.2, g: 13, va: [-1.4, -2.2] }],
+    gens: [{ x: 0.2, z: -3.2, g: 13, va: [-1.2, -3.2] }],
   },
   pompes: {
     nom: "Pompes funèbres", entree: { x: M(756, 283)[0], z: M(756, 283)[1], nx: 0, nz: -1, l: 1.5 }, w: 7, d: 11, h: 3.3, u: 0, largeurPorte: 1.4,
@@ -127,25 +134,26 @@ export const PIECES = {
       { t: "cercueil", x: -1.7, z: 0.2 }, { t: "cercueil", x: 1.7, z: 0.2 }, { t: "cercueil", x: 0, z: -3 }, { t: "cercueilDebout", x: -3, z: -5.1 }, { t: "cercueilDebout", x: -2, z: -5.1 }, { t: "cercueilDebout", x: 2.5, z: -5.1 },
       { t: "bureau", x: 2.2, z: 3.8, q: 2 }, { t: "chaise", x: 2.2, z: 3 }, { t: "lustre", x: 0, z: 0, y: 2.5 }, { t: "tableau", x: 0, z: -5.45, w: 1.6, l: 0.8, y: 1.5, texte: "ELDIN GRUBB\nÀ VOTRE SERVICE" }, { t: "rideau", x: -3.45, z: 2, q: 1, w: 2 },
     ],
-    gens: [{ x: 2.2, z: 2.4, g: 15 }],
+    // Le croque-mort est assis à son bureau, sur sa chaise.
+    gens: [{ x: 2.2, z: 3, g: 15, y: SUR_CHAISE }],
   },
   feed: {
     nom: "Feed & Seed", entree: { x: M(307.5, 455)[0], z: M(307.5, 455)[1], nx: 0.686, nz: 0.727, l: 1.7 }, w: 10, d: 9, h: 3.4, u: 0, largeurPorte: 1.5,
     mur: { texture: "clins", couleur: "#c09a64" }, sol: "#9a7043",
     meubles: [
-      { t: "comptoir", x: -2.2, z: -2.4, w: 4 }, { t: "etagere", x: -2.2, z: -4.1, w: 4, avec: "boites" }, { t: "sacs", x: 3.2, z: -3.7 }, { t: "sacs", x: 3.2, z: -2.6 }, { t: "sacs", x: 4.2, z: -3.2 }, { t: "sacs", x: 4.2, z: 1 }, { t: "sacs", x: 4.2, z: 2.1 },
+      { t: "comptoir", x: -2.2, z: -2.1, w: 4 }, { t: "etagere", x: -2.2, z: -4.3, w: 4, avec: "boites" }, { t: "caillebotis", x: -2.2, z: -3.22, w: 3.6, d: 1.68 }, { t: "marche", x: -0.15, z: -3.22, w: 0.5, d: 0.9 }, { t: "sacs", x: 3.2, z: -3.7 }, { t: "sacs", x: 3.2, z: -2.6 }, { t: "sacs", x: 4.2, z: -3.2 }, { t: "sacs", x: 4.2, z: 1 }, { t: "sacs", x: 4.2, z: 2.1 },
       { t: "tonneau", x: -4.3, z: 2 }, { t: "tonneau", x: -4.3, z: 3.1 }, { t: "caisse", x: 1.8, z: 3 }, { t: "lustre", x: 0, z: 0, y: 2.7 },
     ],
-    gens: [{ x: -2.2, z: -3.3, g: 18, va: [-0.8, -3.3] }],
+    gens: [{ x: -2.2, z: -3.8, g: 18, va: [-0.8, -3.8] }],
   },
   magasin: {
     nom: "General Store", entree: { x: M(456.5, 457)[0], z: M(456.5, 457)[1], nx: -0.714, nz: 0.7, l: 2 }, w: 13, d: 10, h: 3.5, u: 0, largeurPorte: 1.8,
     mur: { texture: "clins", couleur: "#c9a25a" }, sol: "#9a7043",
     meubles: [
-      { t: "comptoir", x: -1, z: -2.4, w: 6 }, { t: "comptoir", x: -5.4, z: -0.2, q: 1, w: 3.4 }, { t: "etagere", x: -1, z: -4.65, w: 9, avec: "boites" }, { t: "etagere", x: -6.3, z: 0.6, q: 1, w: 3.6, avec: "bouteilles" }, { t: "etagere", x: 6.3, z: -1, q: 3, w: 6, avec: "boites" },
+      { t: "comptoir", x: -1, z: -2.2, w: 6 }, { t: "caillebotis", x: -0.95, z: -3.52, w: 5.7, d: 2.08 }, { t: "marche", x: 2.15, z: -3.52, w: 0.5, d: 1 }, { t: "comptoir", x: -5.4, z: -0.2, q: 1, w: 3.4 }, { t: "etagere", x: -1, z: -4.8, w: 9, avec: "boites" }, { t: "etagere", x: -6.3, z: 0.6, q: 1, w: 3.6, avec: "bouteilles" }, { t: "etagere", x: 6.3, z: -1, q: 3, w: 6, avec: "boites" },
       { t: "tonneau", x: 3, z: 0.2 }, { t: "tonneau", x: 3.1, z: 1.3 }, { t: "sacs", x: 5.3, z: 2.6 }, { t: "caisse", x: -3.2, z: 3.5 }, { t: "caisse", x: 3.5, z: 3.6 }, { t: "table2", x: 0.4, z: 1.2 }, { t: "mannequin", x: -2.2, z: 1.3 }, { t: "lustre", x: -1, z: 0, y: 2.8 },
     ],
-    gens: [{ x: -1, z: -3.4, g: 19, va: [1.6, -3.4] }, { x: 2.8, z: 2, g: 24, va: [0.4, 2.3] }, { x: 0.5, z: 3, g: 69, y: 3.5, va: [2.5, -1.5] }],
+    gens: [{ x: -1, z: -3.95, g: 19, va: [1.6, -3.95] }, { x: 2.8, z: 2, g: 24, va: [0.4, 2.3] }, { x: 0.5, z: 3, g: 69, y: 3.5, va: [2.5, -1.5] }],
     etage: {
       h: 3.5, papier: ["#57482c", "#6c5a36"], rideau: "#6a5a30",
       esc: { x1: 4.4, x2: 5.75, z0: -4.2, z1: 0.3, cotes: [1, 0] },
@@ -166,11 +174,13 @@ export const PIECES = {
     nom: "Banque", entree: { x: M(590, 430)[0], z: M(590, 430)[1], nx: 0, nz: 1, l: 1.8 }, w: 15, d: 10, h: 4, u: 0, largeurPorte: 1.7,
     mur: { texture: "briques", couleur: "#ab5e40" }, sol: "#a97c4d",
     meubles: [
-      { t: "guichet", x: -1.2, z: -1.4, w: 12.4 }, { t: "coffre", x: 0, z: -4.5 }, { t: "bureau", x: -4.6, z: -3.5 }, { t: "chaise", x: -4.6, z: -2.7, q: 2 }, { t: "bureau", x: 4.2, z: -3.5 }, { t: "chaise", x: 4.2, z: -2.7, q: 2 },
+      { t: "guichet", x: -1.2, z: -1.1, w: 12.4 }, { t: "coffre", x: 0, z: -4.5 }, { t: "bureau", x: -4.6, z: -4.1 }, { t: "chaise", x: -4.6, z: -4.72 }, { t: "bureau", x: 4.2, z: -4.1 }, { t: "chaise", x: 4.2, z: -4.72 },
+      // Les caissiers montent sur un caillebotis derrière le guichet, avec une marche à chaque bout.
+      { t: "caillebotis", x: -0.3, z: -2.49, w: 8.2, d: 2.22 }, { t: "marche", x: -4.65, z: -2.49, w: 0.5, d: 0.9 }, { t: "marche", x: 4.05, z: -2.49, w: 0.5, d: 0.9 },
       { t: "tapis", x: 0, z: 2, w: 5, d: 4.4, couleur: "#3f6a4a" }, { t: "banc", x: -6.9, z: 2.6, q: 1 }, { t: "banc", x: 6.9, z: 2.6, q: 3 }, { t: "lustre", x: 0, z: 1.5, y: 3.1 }, { t: "lustre", x: 0, z: -3, y: 3.1 },
       { t: "tableau", x: -7.45, z: -3.5, q: 1, w: 1.6, l: 1, y: 1.8, texte: "BANK OF\nARMADILLO" },
     ],
-    gens: [{ x: -3, z: -2.2, g: 26, va: [-1.2, -2.2] }, { x: 3.2, z: -2.2, g: 28 }, { x: 0, z: 1, g: 31 }, { x: 2, z: -3.6, g: 65, y: 4 }, { x: -3, z: -1.9, g: 67, y: 4, va: [-6, -1.9] }],
+    gens: [{ x: -3, z: -2.8, g: 26, va: [-1.2, -2.8] }, { x: 3.2, z: -2.8, g: 28 }, { x: 0, z: 1, g: 31 }, { x: 2, z: -3.5, g: 65, y: 4 + SUR_CHAISE }, { x: -3, z: -1.9, g: 67, y: 4, va: [-6, -1.9] }],
     etage: {
       h: 4, papier: ["#2c4034", "#3e5a48"], rideau: "#2f4a3a",
       esc: { x1: 5.7, x2: 7.1, z0: -4.2, z1: 1, cotes: [1, 0] },
@@ -209,9 +219,9 @@ export const PIECES = {
     nom: "Assay Office", entree: { x: M(881, 346)[0], z: M(881, 346)[1], nx: 1, nz: 0, l: 1.3 }, w: 7.5, d: 9, h: 3, u: 0, largeurPorte: 1.15,
     mur: { texture: "clins", couleur: "#7c3a2e" }, sol: "#8b6239",
     meubles: [
-      { t: "comptoir", x: 0, z: -1.6, w: 5 }, { t: "etagere", x: 0, z: -4.1, w: 6, avec: "bouteilles" }, { t: "coffre", x: 3, z: -3.5, w: 1.1, d: 0.7, h: 1.5 }, { t: "table2", x: -2.6, z: 1.8, q: 1 }, { t: "lampe", x: -2.6, z: 1.6, y: 0.78 }, { t: "lustre", x: 0, z: 0, y: 2.4 },
+      { t: "comptoir", x: 0, z: -1.6, w: 5 }, { t: "etagere", x: 0, z: -4.3, w: 6, avec: "bouteilles" }, { t: "caillebotis", x: 0, z: -2.97, w: 4.8, d: 2.18 }, { t: "marche", x: -2.7, z: -2.97, w: 0.6, d: 1 }, { t: "coffre", x: 3, z: -3.5, w: 1.1, d: 0.7, h: 1.5 }, { t: "table2", x: -2.6, z: 1.8, q: 1 }, { t: "lampe", x: -2.6, z: 1.6, y: 0.78 }, { t: "lustre", x: 0, z: 0, y: 2.4 },
     ],
-    gens: [{ x: 0, z: -2.7, g: 35 }],
+    gens: [{ x: 0, z: -3.4, g: 35 }],
   },
   cadastre: {
     nom: "Land Office", entree: { x: M(879, 413)[0], z: M(879, 413)[1], nx: 1, nz: 0, l: 1.3 }, w: 7.5, d: 9, h: 3, u: 0, largeurPorte: 1.15,
@@ -219,16 +229,17 @@ export const PIECES = {
     meubles: [
       { t: "bureau", x: -1.8, z: -2.2, q: 2 }, { t: "chaise", x: -1.8, z: -3 }, { t: "etagere", x: 0, z: -4.1, w: 6.4, avec: "livres" }, { t: "table2", x: 2, z: 0, q: 1 }, { t: "tableau", x: -3.7, z: 0.5, q: 1, w: 2.4, l: 1.3, y: 1.2, texte: "CHOLLA SPRINGS\nPARCELLES" }, { t: "lustre", x: 0, z: 0, y: 2.4 },
     ],
-    gens: [{ x: -1.8, z: -3, g: 37, y: 0 }],
+    // Le greffier est assis à son bureau, sur sa chaise.
+    gens: [{ x: -1.8, z: -3, g: 37, y: SUR_CHAISE }],
   },
   gare: {
     nom: "Gare", entree: { x: M(168, 299)[0], z: M(168, 299)[1], nx: -1, nz: 0, l: 2.4 }, w: 13, d: 7, h: 3.6, u: 0, largeurPorte: 2.2,
     mur: { texture: "clins", couleur: "#6f8795" }, sol: "#a0733f",
     meubles: [
-      { t: "guichet", x: 3.6, z: -1.4, w: 5.8 }, { t: "etagere", x: 3.6, z: -3.2, w: 5.2, avec: "lettres" }, { t: "bureau", x: 5, z: -2.4 }, { t: "banc", x: -2.6, z: -3.1 }, { t: "banc", x: -5.2, z: -3.1 }, { t: "banc", x: -2.6, z: 0.3, q: 2 }, { t: "banc", x: -5.2, z: 0.3, q: 2 },
+      { t: "guichet", x: 3.6, z: -1.1, w: 5.8 }, { t: "etagere", x: 3.6, z: -3.3, w: 5.2, avec: "lettres" }, { t: "caillebotis", x: 2.55, z: -2.22, w: 3.1, d: 1.68 }, { t: "marche", x: 0.7, z: -2.22, w: 0.6, d: 0.9 }, { t: "bureau", x: 5, z: -2.4 }, { t: "banc", x: -2.6, z: -3.1 }, { t: "banc", x: -5.2, z: -3.1 }, { t: "banc", x: -2.6, z: 0.3, q: 2 }, { t: "banc", x: -5.2, z: 0.3, q: 2 },
       { t: "caisse", x: -5.8, z: 2.6 }, { t: "tonneau", x: 5.8, z: 2.6 }, { t: "lustre", x: -3, z: -1, y: 3 }, { t: "lustre", x: 3, z: 1, y: 3 }, { t: "fenetre", x: -6.45, z: -1, q: 1 }, { t: "tableau", x: -1, z: -3.45, w: 1.8, l: 0.9, y: 1.7, texte: "HORAIRES\nKAF EXPRESS" },
     ],
-    gens: [{ x: 3.6, z: -2.2, g: 39, va: [1.8, -2.2] }, { x: -2.6, z: -2.5, g: 41 }, { x: -5, z: 1.2, g: 43, va: [-1, 1.4] }],
+    gens: [{ x: 3.6, z: -2.8, g: 39, va: [1.8, -2.8] }, { x: -2.6, z: -2.5, g: 41 }, { x: -5, z: 1.2, g: 43, va: [-1, 1.4] }],
   },
   docteur: {
     nom: "Docteur", entree: { x: M(168, 478)[0], z: M(168, 478)[1], nx: -1, nz: 0, l: 1.4 }, w: 10, d: 10, h: 3.4, u: 0, largeurPorte: 1.3,
@@ -238,7 +249,8 @@ export const PIECES = {
       { t: "bureau", x: 2.8, z: -0.6, q: 2 }, { t: "chaise", x: 2.8, z: -1.4 }, { t: "lampe", x: 3.3, z: -0.6, y: 0.82 }, { t: "chaise", x: 2.8, z: 0.3, q: 2 }, { t: "banc", x: -4.6, z: 2, q: 1 }, { t: "poele", x: 4.3, z: 2.8 },
       { t: "tableau", x: -4.95, z: -1, q: 1, w: 1.5, l: 0.8, y: 1.6, texte: "E.J. PAULSON\nDOCTEUR" }, { t: "fenetre", x: 4.95, z: -1.5, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.7 },
     ],
-    gens: [{ x: 2.8, z: -1.4, g: 45 }, { x: -1.5, z: -1.8, g: 47, va: [-3.5, -1.8] }],
+    // Le docteur est assis à son bureau, sur sa chaise.
+    gens: [{ x: 2.8, z: -1.4, g: 45, y: SUR_CHAISE }, { x: -1.5, z: -1.8, g: 47, va: [-3.5, -1.8] }],
   },
 };
 

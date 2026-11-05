@@ -75,6 +75,18 @@ export function preparerOccultant(o) {
    - Un plafond, une charpente : ils sont au-dessus de la coupe, donc partis. Rien ne voile l'image.
    o.coupeMin : la coupe ne descend pas plus bas (une cloison d'étage garde son pied, posé sur le plancher). */
 const COUPE = 0.72;
+// Le point est-il dans le contour, ou à moins de m de son bord ?
+function pres(poly, x, z, m = 0) {
+  if (dedans(poly, x, z)) return true;
+  if (!m) return false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+    const [ax, az] = poly[j], [bx, bz] = poly[i], dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(x - ax - dx * t, z - az - dz * t) < m) return true;
+  }
+  return false;
+}
+const centreDe = (o) => (o.c ??= [o.poly.reduce((s, q) => s + q[0], 0) / o.poly.length, o.poly.reduce((s, q) => s + q[1], 0) / o.poly.length]);
 function rangerLegers(o) {
   o.rangee = true;
   o.matieres = (o.matieres || []).filter(Boolean);
@@ -98,13 +110,49 @@ export function efface(occultants, camera, cible, dt) {
   const basEcran = Math.min(vers, ay / Math.tan(Math.max(0.05, basAngle)));
   const sx = ax + ((cible.x - ax) / vers) * basEcran, sz = az + ((cible.z - az) / vers) * basEcran;
   const dirX = cible.x - ax, dirZ = cible.z - az, dirN = Math.hypot(dirX, dirZ) || 1;
+  /* L'étage au-dessus du perso : il est sous un plancher, la caméra le regarde d'en haut. Tout l'étage s'en va, à partir de ce plancher : plancher, balustrades, meubles, cloisons.
+     Il en sort, l'étage revient. Une marge au bord évite le va-et-vient. Rien n'est troué : on voit le niveau où l'on est, en entier. */
+  const etages = [];
+  // Ou bien ce plancher, sa balustrade, passent entre l'œil et le perso : une galerie vue d'en haut, le perso juste derrière, dans la salle. On suit le regard vers son buste et sa tête.
+  const masque = (o, m) => {
+    for (const hc of [0.5, 1.05]) {
+      const ty = cible.y + hc;
+      for (const y of [o.h, o.h + 0.55, o.h + 1.1]) {
+        const s = (y - ty) / (ay - ty);
+        if (s <= 0 || s >= 1) continue;
+        if (pres(o.poly, cible.x + (ax - cible.x) * s, cible.z + (az - cible.z) * s, m)) return true;
+      }
+    }
+    return false;
+  };
+  for (const o of occultants) {
+    if (!o.sous) continue;
+    o.etageCoupe = ay > o.h - 0.2 && cible.y < o.h - 1.1 && (pres(o.poly, cible.x, cible.z, o.etageCoupe ? 0.8 : 0) || masque(o, o.etageCoupe ? 0.6 : 0.15));
+    if (o.etageCoupe) etages.push(o);
+  }
   for (const o of occultants) {
     if (camera.userData.coupeRangee && !o.centre) o.centre = [o.poly.reduce((s, q) => s + q[0], 0) / o.poly.length, o.poly.reduce((s, q) => s + q[1], 0) / o.poly.length];
     if (!o.rangee) rangerLegers(o);
     // « dos » : un mur vu de l'extérieur, qui ne ferait que cacher la pièce. « auDessus » : une ferme de charpente, quand on regarde d'en haut. « dessusDe » : une cloison de l'étage, quand on n'y est pas.
     const deDos = o.dos && (!o.siDedans || dedans(o.siDedans, cible.x, cible.z)) && (ax - o.dos.x) * o.dos.nx + (az - o.dos.z) * o.dos.nz < 0;
+    let coupeY = null;
+    const surEtage = o.dessusDe !== undefined ? etages.find((f) => Math.abs(f.h - o.dessusDe) < 0.4 && pres(f.poly, ...centreDe(o), 0.6)) : null;
     if (o.auDessus !== undefined) o.vise = ay > o.auDessus ? 0 : 1;
-    else if (o.sous || o.siSous || o.garde) o.vise = o.lie?.vise === 0 ? 0 : 1;
+    else if (o.sous) { o.vise = o.etageCoupe ? 0 : 1; coupeY = o.h - 0.35; }
+    else if (o.siSous) {
+      // Une balustrade part avec son plancher : elle ne reste jamais au-dessus du vide.
+      o.sol ??= occultants.find((f) => f.sous && (f.poly === o.siSous || pres(f.poly, ...centreDe(o), 0.3))) || null;
+      o.vise = o.sol?.etageCoupe ? 0 : 1;
+      coupeY = (o.sol?.h ?? o.h - 1.1) - 0.35;
+    } else if (o.garde) {
+      // Un auvent, un balcon : on passe dessous, il s'en va jusqu'à ses poteaux. Son bâtiment est coupé : il part avec lui.
+      if (o.lie?.vise === 0) o.vise = 0;
+      else {
+        o.dessous = ay > o.h - 0.2 && cible.y < o.h - 1.2 && pres(o.poly, cible.x, cible.z, o.dessous ? 0.8 : 0);
+        o.vise = o.dessous ? 0 : 1;
+        coupeY = o.h - 1.3;
+      }
+    } else if (surEtage) { o.vise = 0; coupeY = surEtage.h - 0.35; }
     else if (o.dessusDe !== undefined && cible.y < o.dessusDe - 1) o.vise = 0;
     else if (camera.userData.coupeRangee && ((o.centre[0] - cible.x) * dirX + (o.centre[1] - cible.z) * dirZ) / dirN < -4) o.vise = 0;
     else o.vise = deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0 : 1;
@@ -117,12 +165,14 @@ export function efface(occultants, camera, cible, dt) {
     if (Math.abs(o.vise - o.opacite) < 0.01) o.opacite = o.vise;
     if (o.opacite === 1 && avant === 1) continue;
     // La coupe suit le perso : il monte l'escalier, elle monte avec lui.
-    const bas = Math.max(sol + COUPE, o.coupeMin ?? -99);
+    if (o.vise === 0) o.coupeY = coupeY ?? Math.max(sol + COUPE, o.coupeMin ?? -99);
+    const bas = o.coupeY ?? Math.max(sol + COUPE, o.coupeMin ?? -99);
     const y = o.opacite === 1 ? 1e5 : bas + (sol + 15 - bas) * o.opacite * o.opacite;
     for (const m of o.matieres) {
       const g = m.userData.g;
       if (g) (g.coupe ??= { value: 1e5 }).value = y;
-      else m.opacity = o.opacite;
+      // Sans coupe possible : il disparaît d'un coup, à mi-chemin. Un fondu tramé laisserait une traîne.
+      else m.visible = o.opacite > 0.5;
     }
   }
 }

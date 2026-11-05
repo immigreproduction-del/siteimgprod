@@ -19,7 +19,7 @@ const BASE = {
   detail: 1, relief: 1, patine: 1,
   // La lumière. cel : combien elle est tranchée en aplats ; seuil et doux : où et comment ; tan : la largeur du soleil (0 : ombre franche) ;
   // aplat : le ciel éclaire pareil partout ; chaud : l'ombre tire vers le chaud ; brille : les reflets du soleil ; ao, couvert, rebond : les recoins, le dessous des auvents, la lumière renvoyée par le sol.
-  cel: 0, seuil: 0.3, doux: 0.05, tan: 0.012, aplat: 0, chaud: 0, brille: 0.5, ao: 1, couvert: 1, rebond: 1, soleil: 1, ciel: 1,
+  cel: 0, seuil: 0.3, doux: 0.05, tan: 0.02, aplat: 0, chaud: 0, brille: 0.5, ao: 1, couvert: 1, rebond: 1, soleil: 1, ciel: 1,
   // gi : la lumière qui rebondit d'une surface à l'autre, avec sa couleur ; reflet : les planchers vernis, les métaux, les vitres, qui renvoient ce qu'ils voient.
   gi: 1, reflet: 1,
   // L'encre : force, épaisseur, épaisseur du contour, force des plis et des changements de matière ; teinte : le trait prend la couleur de ce qu'il borde.
@@ -36,7 +36,7 @@ const S = (o) => ({ ...BASE, ...o });
 export const STYLES = {
   net: S({
     nom: "Kafmonde net — le dessin propre", resume: "Un trait sûr, des aplats francs, le soleil tranché : ce que le 2D fait de mieux.",
-    detail: 0.75, relief: 0.35, patine: 0.4, cel: 0.8, seuil: 0.2, doux: 0.05, tan: 0.004, aplat: 0.35, chaud: 0.55, brille: 0.12, ao: 0.62, couvert: 0.55, rebond: 1.2,
+    detail: 0.75, relief: 0.35, patine: 0.4, cel: 0.8, seuil: 0.2, doux: 0.05, tan: 0.02, aplat: 0.35, chaud: 0.55, brille: 0.12, ao: 0.62, couvert: 0.55, rebond: 1.2,
     encre: 1, largeur: 1.15, contour: 1.7, plis: 0.85, idTrait: 0.9, teinte: 0.32, creux: 0.55, lames: 0.45,
     vol: 0.35, brume: 0.9, chaleur: 0, cielAplat: 0.85, cielSat: 1.05, expo: 1, sat: 1.1, contraste: 1.03, vignette: 0.05, nettete: 0.5, bloom: 0.34,
   }),
@@ -442,8 +442,10 @@ const LUM_FS = /* glsl */`
     }
     float k = max(nl, 0.0) * ombre;
     if (uCel > 0.001) {
-      float tranche = smoothstep(uSeuil - uDoux, uSeuil + uDoux, k);
-      k = mix(k, tranche * mix(0.8, 1.0, smoothstep(0.35, 0.8, max(nl, 0.0))), uCel);
+      float tranche = smoothstep(uSeuil - uDoux, uSeuil + uDoux, max(nl, 0.0));
+      // Un soleil large (uTan) : l'ombre est franche au pied d'un poteau, douce au bout. Un soleil minuscule (les styles au trait) : elle reste coupée net.
+      float porte = mix(smoothstep(0.42, 0.58, ombre), ombre, smoothstep(0.003, 0.01, uTan));
+      k = mix(k, tranche * porte * mix(0.8, 1.0, smoothstep(0.35, 0.8, max(nl, 0.0))), uCel);
     }
     float couvert = uDehors > 0.5 ? mix(1.0, aCouvert(P, bruit), uCouvertF) : 1.0;
     // Le ciel éclaire d'en haut, le sol d'en bas.
@@ -504,7 +506,7 @@ const FLAMME = /* glsl */`
     return 0.975 + lent * 0.04 + coup * vif * 0.022;
   }
   vec3 flammeDecal(float t, float a) {
-    return vec3(sin(t * 1.31 + a * 2.1) + 0.5 * sin(t * 3.17 + a * 5.3), 0.8 * sin(t * 1.73 + a * 4.7) + 0.4 * sin(t * 4.1 + a * 1.3), sin(t * 1.57 + a * 3.7) + 0.5 * sin(t * 2.83 + a * 6.1)) * 0.022;
+    return vec3(sin(t * 1.31 + a * 2.1) + 0.5 * sin(t * 3.17 + a * 5.3), 0.8 * sin(t * 1.73 + a * 4.7) + 0.4 * sin(t * 4.1 + a * 1.3), sin(t * 1.57 + a * 3.7) + 0.5 * sin(t * 2.83 + a * 6.1)) * 0.01;
   }
   float flammeForme(vec3 L, float t, float a) {
     return 1.0 + 0.055 * sin(dot(L, vec3(2.3, 1.1, -1.7)) * 2.6 + t * 0.9 + a * 1.7) + 0.035 * sin(dot(L, vec3(-1.3, 2.1, 1.9)) * 4.3 - t * 1.37 + a * 4.1);
@@ -519,22 +521,36 @@ const LUMIERE_FS = /* glsl */`
   uniform float uTemps, uPas, uCel;
   varying vec4 vPos; varying vec4 vCoul; varying vec4 vFen; varying vec4 vFen2;
   uniform mat4 uPV;
-  float occulte(vec3 P, vec3 Lp, float bruit) {
-    // Une ombre tirée de l'écran : on marche vers la lumière en regardant si quelque chose passe devant.
+  /* Une ombre tirée de l'écran, vers une lampe qui a une taille (une flamme, un globe : 14 cm). On marche vers deux points de la flamme, à l'opposé l'un de l'autre,
+     et les pas sont serrés près du point éclairé, là où passent les pieds de chaise. Au pied d'un objet, les deux rayons sont bouchés : l'ombre est nette.
+     Plus loin, l'un passe et l'autre non : la pénombre s'élargit d'elle-même. Ce qui est loin devant le rayon (vu de l'œil) n'est pas sur son chemin : ça ne compte pas,
+     sinon l'ombre d'une chaise changeait de forme quand on tournait autour. */
+  float occulte(vec3 P, vec3 N, vec3 Lp, float bruit) {
     if (uPas < 1.0) return 1.0;
-    float ombre = 1.0;
-    for (float i = 0.0; i < uPas; i += 1.0) {
-      float t = (i + 0.3 + bruit * 0.7) / uPas;
-      vec3 Q = mix(P, Lp, t * 0.92);
-      vec4 c = uPV * vec4(Q, 1.0);
-      vec3 ndc = c.xyz / c.w;
-      vec2 uv = ndc.xy * 0.5 + 0.5;
-      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
-      float zr = c.w;
-      float zs = 1.0 / izDe(texture2D(tProf, uv).r);
-      if (zs < zr - 0.04 && zr - zs < 1.6) { ombre = min(ombre, 0.12 + 0.88 * t * t); break; }
+    P += N * 0.02;
+    vec3 w = normalize(Lp - P);
+    vec3 u = normalize(cross(w, abs(w.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 v = cross(w, u);
+    float t0 = 0.03 / max(length(Lp - P), 0.1);
+    float vu = 0.0;
+    for (float r = 0.0; r < 2.0; r += 1.0) {
+      float a = (bruit + r * 0.5) * 6.2831853;
+      vec3 S = Lp + (u * cos(a) + v * sin(a)) * 0.14;
+      float vis = 1.0;
+      float dec = fract(bruit * 1.618 + r * 0.5);
+      for (float i = 0.0; i < uPas; i += 1.0) {
+        float s = (i + dec) / uPas;
+        vec3 Q = mix(P, S, mix(t0, 0.92, s * s));
+        vec4 c = uPV * vec4(Q, 1.0);
+        vec2 uv = c.xy / c.w * 0.5 + 0.5;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
+        float e = c.w - 1.0 / izDe(texture2D(tProf, uv).r);
+        vis = min(vis, 1.0 - smoothstep(0.03, 0.08, e) * (1.0 - smoothstep(0.4, 0.8, e)));
+        if (vis < 0.01) break;
+      }
+      vu += vis;
     }
-    return ombre;
+    return mix(0.1, 1.0, vu * 0.5);
   }
   void main() {
     vec2 uv = gl_FragCoord.xy / uRes;
@@ -584,15 +600,16 @@ const LUMIERE_FS = /* glsl */`
     float force = att * nl * masque;
     if (force < 0.004) discard;
     float bruit = ign(gl_FragCoord.xy);
-    float ombre = (vFen.w > 0.0 || R < 6.0) ? 1.0 : occulte(P, Lp, bruit);
+    float ombre = (vFen.w > 0.0 || R < 6.0) ? 1.0 : occulte(P, N, Lp, bruit);
     vec3 albedo = texture2D(tAlbedo, uv).rgb;
-    force *= flamme * ombre;
-    // À l'aplat, la flaque de lumière a un bord dessiné.
+    force *= flamme;
+    // À l'aplat, la flaque de lumière a un bord dessiné. L'ombre portée vient après : elle garde sa pénombre, sans marches.
     if (uCel > 0.001) {
       float marque = dot(vCoul.rgb, vec3(0.33));
       float t = force * marque;
       force = mix(force, (smoothstep(0.1, 0.14, t) * 0.34 + smoothstep(0.32, 0.38, t) * 0.5 + smoothstep(0.75, 0.9, t) * 0.5), uCel * 0.8);
     }
+    force *= ombre;
     gl_FragColor = vec4(albedo * vCoul.rgb * force, 1.0);
   }
 `;
@@ -916,6 +933,7 @@ const TAA_FS = /* glsl */`
   uniform sampler2D tCourant, tHist;
   uniform vec2 uRes;
   uniform mat4 uPVPrec, uInvSans;
+  uniform vec3 uCamT, uCamPrecT;
   uniform float uDebut, uMelange;
   varying vec2 vUv;
   vec3 vers(vec3 c) { return vec3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b, -0.25 * c.r + 0.5 * c.g - 0.25 * c.b); }
@@ -943,32 +961,41 @@ const TAA_FS = /* glsl */`
   void main() {
     vec2 px = 1.0 / uRes;
     vec3 c = tasse(texture2D(tCourant, vUv).rgb);
-    vec3 m1 = vec3(0.0), m2 = vec3(0.0);
+    vec3 m1 = vec3(0.0), m2 = vec3(0.0), mn = vec3(1e9), mx = vec3(-1e9);
     float dMin = 1.0;
     for (float x = -1.0; x <= 1.0; x += 1.0) for (float y = -1.0; y <= 1.0; y += 1.0) {
       vec2 o = vec2(x, y) * px;
       vec3 s = vers(tasse(texture2D(tCourant, vUv + o).rgb));
       m1 += s; m2 += s * s;
+      mn = min(mn, s); mx = max(mx, s);
       dMin = min(dMin, texture2D(tProf, vUv + o).r);
     }
     m1 /= 9.0; m2 /= 9.0;
     vec3 sigma = sqrt(max(m2 - m1 * m1, vec3(0.0)));
     vec4 pS = uInvSans * vec4(vUv * 2.0 - 1.0, dMin * 2.0 - 1.0, 1.0);
-    vec4 q = uPVPrec * vec4(pS.xyz / pS.w, 1.0);
+    vec3 Pw = pS.xyz / pS.w;
+    vec4 q = uPVPrec * vec4(Pw, 1.0);
     vec2 uvP = q.xy / q.w * 0.5 + 0.5;
+    // La distance de ce point à l'objectif, gardée avec l'image : à l'image suivante, elle dit si on voyait déjà ce point.
+    float dIci = length(Pw - uCamT);
     // Caméra immobile : l'histoire a raison, on la bride moins. Sinon le décalage de chaque image la bouscule, et les traits fins grésillent.
     float vitesse = length((uvP - vUv) * uRes);
-    float bride = mix(2.2, 1.15, smoothstep(0.0, 1.5, vitesse));
-    vec3 bas = m1 - sigma * bride, hauts = m1 + sigma * bride;
     if (uDebut > 0.5 || uvP.x < 0.0 || uvP.x > 1.0 || uvP.y < 0.0 || uvP.y > 1.0) {
-      gl_FragColor = vec4(detasse(c), 1.0);
+      gl_FragColor = vec4(detasse(c), dIci);
       return;
     }
+    // Découvert : ce point était caché à l'image d'avant (le trou qui avance, un mur qu'on vient de couper, un perso qui passe). Ce que l'histoire montre à cet endroit, c'est l'autre chose : on l'oublie, sinon elle traîne derrière.
+    float dAvant = texture2D(tHist, uvP).a;
+    float dAttendu = length(Pw - uCamPrecT);
+    float decouvert = smoothstep(0.02, 0.06, abs(dAvant - dAttendu) / max(dAttendu, 0.3));
+    float bride = mix(mix(2.2, 1.15, smoothstep(0.0, 1.5, vitesse)), 0.5, decouvert);
+    // Jamais au-delà de ce que montrent les voisins : une couleur qui n'y est plus ne survit pas.
+    vec3 bas = max(m1 - sigma * bride, mn), hauts = min(m1 + sigma * bride, mx);
     vec3 h = vers(tasse(histoire(uvP)));
     h = clamp(h, bas, hauts);
-    float k = mix(uMelange * 0.5, min(uMelange * 2.4, 0.5), smoothstep(0.0, 14.0, vitesse));
+    float k = mix(mix(uMelange * 0.5, min(uMelange * 2.4, 0.5), smoothstep(0.0, 14.0, vitesse)), 0.65, decouvert);
     vec3 s = mix(h, vers(c), k);
-    gl_FragColor = vec4(detasse(depuis(s)), 1.0);
+    gl_FragColor = vec4(detasse(depuis(s)), dIci);
   }
 `;
 
@@ -1316,7 +1343,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   const mAir = plein(AIR_FS, uAir);
 
   // La reconstruction.
-  const uTaa = { ...communApres, tCourant: { value: rtAir.texture }, tHist: { value: rtHist[0].texture }, uRes: { value: new THREE.Vector2() }, uPVPrec: { value: new THREE.Matrix4() }, uInvSans: { value: new THREE.Matrix4() }, uDebut: { value: 1 }, uMelange: { value: 0.1 } };
+  const uTaa = { ...communApres, tCourant: { value: rtAir.texture }, tHist: { value: rtHist[0].texture }, uRes: { value: new THREE.Vector2() }, uPVPrec: { value: new THREE.Matrix4() }, uInvSans: { value: new THREE.Matrix4() }, uCamT: { value: new THREE.Vector3() }, uCamPrecT: { value: new THREE.Vector3() }, uDebut: { value: 1 }, uMelange: { value: 0.1 } };
   const mTaa = plein(TAA_FS, uTaa);
   // La lumière qui rebondit, et les reflets : ce qu'on ajoute à la lumière du dessous, avant l'encre.
   const ajout = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, transparent: true };
@@ -1489,6 +1516,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       const bx = v.offsetX, by = v.offsetY;
       pvSans.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       uTaa.uInvSans.value.copy(pvSans).invert();
+      uTaa.uCamT.value.setFromMatrixPosition(camera.matrixWorld);
       jx = (dj[0] * v.fullWidth) / W;
       jy = (dj[1] * v.fullHeight) / H;
       v.offsetX = bx + jx;
@@ -1674,6 +1702,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         img = hB;
       }
       uTaa.uPVPrec.value.copy(pvSans);
+      uTaa.uCamPrecT.value.copy(uTaa.uCamT.value);
       debut = false;
 
       // La mise au point.

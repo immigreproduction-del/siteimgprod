@@ -347,6 +347,7 @@ const falaises = () => K.peinture(640, 400, (g, W, H) => {
 /* Les murs, les ouvertures, la galerie, l'escalier, le bar, l'arrière-bar, la charpente et les cloisons sont relevés sur le modèle du vrai bâtiment. Ses cotes ont leur plancher à 0,44 m : Y() les ramène au nôtre.
    Le modèle n'a ni meubles ni couleurs. Leur place et leurs teintes viennent d'une visite filmée du jeu (voir l'historique du dépôt), lue sur des images très sombres : les teintes restent à peu près, et la chambre du barman, qu'on ne voit pas, est imaginée. */
 const Y = (y) => y - 0.44;
+const H_CAILLEBOTIS = 0.4;    // l'estrade du barman : à 40 cm, le comptoir ne lui arrive plus qu'à la taille
 const XO = -7.97, ZN = -11.23, ZS = 6.81;    // les murs de la salle ; à l'est, la cloison de l'aile
 const XE = 5.04;
 const GX = 2.73, GN = -8.61, GS = 2.03, GO = -1.65;    // les bords de la galerie autour du vide, et où le 2e vol arrive
@@ -901,6 +902,25 @@ export function construireSaloon(p) {
     // Un tonneau au bout du bar, au nord.
     Mo.tonneauB(F, 4.5, 0, -5.5, {});
     R(4.17, -5.83, 4.83, -5.17, 0, 0.84, "tonneau");
+    /* Le caillebotis du barman : l'estrade de lattes des vrais bars, derrière le comptoir. Un coffrage sombre, un cadre de bois clair, des lattes en travers ; la marche est au sud, dans le passage de l'abattant.
+       Le perso fait moins d'un mètre : sans cela, le comptoir (1,17 m) cache le barman en entier. */
+    {
+      const HB = H_CAILLEBOTIS, xa = 1.95, xb = 4.15, za = -5.58, zb = 2.9, ep = 0.05, c = 0.08;
+      const cx = (xa + xb) / 2, cz = (za + zb) / 2, w = xb - xa, d = zb - za;
+      F.boite("bois", w - 0.04, HB - ep, d - 0.04, { x: cx, y: (HB - ep) / 2, z: cz, c: "#3a2312", fil: "y", ch: 0.008 });
+      for (const s of [-1, 1]) {
+        F.boite("bois", w, ep, c, { x: cx, y: HB - ep / 2, z: cz + (s * (d - c)) / 2, c: "#9a6a38", ch: 0.008 });
+        F.boite("bois", c, ep, d - 2 * c, { x: cx + (s * (w - c)) / 2, y: HB - ep / 2, z: cz, c: "#9a6a38", fil: "z", ch: 0.008 });
+      }
+      const n = Math.round((d - 2 * c) / 0.16), pas = (d - 2 * c) / n;
+      for (let k = 0; k < n; k += 1) F.boite("bois", w - 2 * c, ep - 0.012, pas - 0.014, { x: cx, y: HB - 0.012 - (ep - 0.012) / 2, z: za + c + (k + 0.5) * pas, c: k % 2 ? "#7d5129" : "#8a5a30", fil: "x", ch: 0.004 });
+      R(xa, za, xb, zb, 0, HB, "caillebotis");
+      // La marche : on la monte sans sauter, puis l'estrade.
+      const mx1 = 2.9, mx2 = 3.7, mz2 = zb + 0.45;
+      F.boite("bois", mx2 - mx1 - 0.02, HB / 2 - 0.04, mz2 - zb - 0.02, { x: (mx1 + mx2) / 2, y: (HB / 2 - 0.04) / 2, z: (zb + mz2) / 2, c: "#3a2312", fil: "y", ch: 0.008 });
+      F.boite("bois", mx2 - mx1, 0.04, mz2 - zb, { x: (mx1 + mx2) / 2, y: HB / 2 - 0.02, z: (zb + mz2) / 2, c: "#9a6a38", ch: 0.008 });
+      R(mx1, zb, mx2, mz2, 0, HB / 2, "marche");
+    }
     // Le côté sud, derrière le comptoir : des caisses, un tonneau en perce.
     Mo.tonneauB(F, 4.45, 0, 5.9, {});
     R(4.12, 5.57, 4.78, 6.23, 0, 0.84, "tonneau");
@@ -1494,7 +1514,7 @@ export function construireSaloon(p) {
   const assis = 0.24;
   const qui = [
     // Le barman, le long de son comptoir, côté est.
-    { g: 2, x: 2.42, z: -1, chemin: [[2.42, 1.7, 5], [2.42, -4.9, 7], [2.42, -1.2, 4]], vit: 0.9, face: [0, -1] },
+    { g: 2, x: 3.3, z: -1, y: H_CAILLEBOTIS, chemin: [[3.3, 1.7, 5], [3.3, -4.9, 7], [3.3, -1.2, 4]], vit: 0.9, face: [0, -1] },
     // Au comptoir, debout.
     { g: 5, x: 0.72, z: -3.75, face: [1.5, -3.75] }, { g: 8, x: 0.72, z: -1.45, face: [1.5, -1.45] }, { g: 11, x: 0.72, z: 0.85, face: [1.5, 0.85] }, { g: 13, x: 0.32, z: 1.2, face: [0.72, 0.85] },
     // Aux tables de la salle.

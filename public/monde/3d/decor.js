@@ -217,7 +217,7 @@ function equipements() {
   // Le paddock de la grange, et sa barrière laissée ouverte.
   for (const mu of P.MURETS.filter((x) => x.nom === "paddock")) barriere(C(mu.points));
   {
-    const [gx, gz] = M(226, 98), [hx, hz] = M(226, 112);
+    const [gx, gz] = M(...P.BARRIERE_PADDOCK[0]), [hx, hz] = M(...P.BARRIERE_PADDOCK[1]);
     entre([gx, gz], [hx, hz], 0.52, 0.08, 0.05, m.clair);
     entre([gx, gz], [hx, hz], 0.98, 0.08, 0.05, m.clair);
     entre([gx, gz + 0.1], [hx, hz - 0.1], 0.3, 0.07, 0.05, m.clair);

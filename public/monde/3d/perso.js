@@ -206,6 +206,11 @@ export function creerPerso(scene) {
   plan.renderOrder = 2;
   const decale = taille / 2 - (PIEDS / COTE) * taille;
   scene.add(plan);
+  // Sa silhouette : quand un poteau, un meuble, une rampe le cache, on le devine au travers, en clair. Elle ne se dessine que là où il est caché.
+  const silhouette = new THREE.Mesh(plan.geometry, new THREE.MeshBasicMaterial({ map: texture, color: "#efe2cc", transparent: true, opacity: 0.5, alphaTest: 0.35, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide }));
+  silhouette.renderOrder = 3;
+  silhouette.layers.set(1);
+  plan.add(silhouette);
 
   const ombre = new THREE.Mesh(
     new THREE.CircleGeometry(0.34, 20),

@@ -108,12 +108,12 @@ export function construirePiece(p) {
       for (let k = 0; k <= n; k += 1) boite(0.03, 0.2, 0.14, laiton, g, null).position.set(-e.w / 2 + (k * e.w) / n, 0.1, e.d / 2 + 0.08);
     },
     guichet(g, e) {
-      faire.comptoir(g, { ...e, h: 1.12 });
+      faire.comptoir(g, { ...e, h: 1 });
       // Les grilles du guichet, par-dessus.
       const n = Math.round(e.w / 0.16);
       for (let k = 0; k <= n; k += 1) {
         if (Math.floor(k / 6) % 4 === 1) continue;
-        boite(0.025, e.h - 1.12, 0.025, laiton, g, null).position.set(-e.w / 2 + (k * e.w) / n, (e.h + 1.12) / 2, 0);
+        boite(0.025, e.h - 1, 0.025, laiton, g, null).position.set(-e.w / 2 + (k * e.w) / n, (e.h + 1) / 2, 0);
       }
       boite(e.w, 0.06, 0.06, laiton, g, null).position.y = e.h;
       boite(e.w, 0.04, 0.04, laiton, g, null).position.y = 1.72;
@@ -231,7 +231,8 @@ export function construirePiece(p) {
       const tuyau = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, h, 8), fer);
       tuyau.position.y = h / 2 + 0.2;
       g.add(tuyau);
-      ajouteLampe(g, 0, 0.6, 0.6, { r: 6, c: [1, 0.5, 0.2], i: 3.2, phase: 5 });
+      // Le feu est dans le poêle : pas d'ombre tirée de l'écran depuis un point collé au fer, elle grésillait sur le mur (moins de 6 m : pas d'ombre).
+      ajouteLampe(g, 0, 0.6, 0.6, { r: 5.8, c: [1, 0.5, 0.2], i: 3.2, phase: 5 });
     },
     lit(g, e) {
       boite(e.w, 0.24, e.d, A.bois("#6f4426", { nb: 3 }), g).position.y = 0.3;
@@ -356,6 +357,27 @@ export function construirePiece(p) {
         g.add(b);
       });
       poutre([-0.2, e.h + 0.06, 0.4], [1, e.h + 0.08, 0.1], 0.03, 0.03, A.uni("#c49a62"), g, null);
+    },
+    /* Le caillebotis, derrière un comptoir : un coffrage de planches debout, un cadre de bois clair qui en fait le tour et des lattes posées en travers, entre lesquelles on devine l'ombre du dessous.
+       L'employé qui monte dessus retrouve sa taille : le comptoir ne lui arrive plus qu'à la taille. */
+    caillebotis(g, e) {
+      const { w, h, d } = e, ep = 0.05, c = 0.07;
+      const coffrage = A.bois("#4a2f1c", { debout: true, nb: 6 }), cadre = A.bois(couleurPlanches(p.sol, 0.12), { nb: 3 });
+      boite(w - 0.04, h - ep, d - 0.04, coffrage, g).position.y = (h - ep) / 2;
+      // Le cadre, à fleur du dessus ; les lattes, un cheveu plus bas.
+      for (const s of [-1, 1]) {
+        boite(w, ep, c, cadre, g).position.set(0, h - ep / 2, (s * (d - c)) / 2);
+        boite(c, ep, d - 2 * c, cadre, g).position.set((s * (w - c)) / 2, h - ep / 2, 0);
+      }
+      const n = Math.max(2, Math.round((w - 2 * c) / 0.15)), pas = (w - 2 * c) / n;
+      const lattes = [A.bois(couleurPlanches(p.sol, 0.07), { nb: 2 }), A.bois(couleurPlanches(p.sol, 0.03), { nb: 2 })];
+      for (let k = 0; k < n; k += 1) boite(pas - 0.014, ep - 0.012, d - 2 * c, lattes[k % 2], g, m.encre, 0.005).position.set(-(w - 2 * c) / 2 + (k + 0.5) * pas, h - 0.012 - (ep - 0.012) / 2, 0);
+    },
+    // La marche du caillebotis : la moitié de sa hauteur, du même bois.
+    marche(g, e) {
+      const { w, h, d } = e, ep = 0.045;
+      boite(w - 0.02, h - ep, d - 0.02, A.bois("#4a2f1c", { debout: true, nb: 6 }), g).position.y = (h - ep) / 2;
+      boite(w, ep, d, A.bois(couleurPlanches(p.sol, 0.12), { nb: 3 }), g).position.y = h - ep / 2;
     },
     estrade(g, e) {
       boite(e.w, e.h, e.d, A.bois("#8f5f33", { nb: 4 }), g).position.y = e.h / 2;
@@ -538,6 +560,7 @@ export function construirePiece(p) {
 
   const dessus = p.etage ? ajouterEtage(p, { scene, occultants, lampes }) : null;
   // ---- Les gens.
+  /* Si y est donné, il vaut (assis sur une chaise, à l'étage) ; sinon il suit le sol sous ses pieds : le plancher du sol, ou le caillebotis d'un comptoir. */
   const gens = (p.gens || []).map((q) => ({ f: creerFigurant(scene, q.g), ...q, x0: q.x, z0: q.z, xc: q.x, zc: q.z, cible: 1, attend: Math.random() * 3 }));
   const solides = prepare(solidesPiece(p));
   const limites = limitesPiece(p);

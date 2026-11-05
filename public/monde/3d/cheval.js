@@ -47,28 +47,37 @@ const cheveDuCorps = (x, y, z) => {
   // Le creux du flanc et la gouttière entre les pectoraux.
   d = creuse(d, ov(x, y, z, -0.2, 0.98, 0.33, 0.11, 0.09, 0.05), 0.08);
   d = creuse(d, ov(x, y, z, 0.8, 1.06, 0, 0.09, 0.14, 0.018), 0.04);
+  // Le flanc remonte vers l'arrière : un cheval n'a pas le ventre plat d'un tonneau.
+  d = creuse(d, ov(x, y, z, -0.43, 0.82, 0, 0.27, 0.15, 0.34), 0.1);
   return d;
 };
 const encolure = (x, y, z) => {
-  let d = fu(x, y, z, 0.58, 1.3, 0, 1.06, 1.8, 0, 0.255, 0.118, 1.5);
+  let d = fu(x, y, z, 0.58, 1.3, 0, 1.06, 1.8, 0, 0.238, 0.115, 1.5);
   d = fond(d, fu(x, y, z, 0.45, 1.48, 0, 1.05, 1.95, 0, 0.075, 0.05, 2.2), 0.06);       // le bord supérieur
   d = fond(d, fu(x, y, z, 0.72, 1.14, 0, 1.03, 1.68, 0, 0.09, 0.05, 1.8), 0.07);        // la gorge
   return d;
 };
-const tete = (x, y, z) => {
+// La tête est un peu raccourcie (un cheval a la tête plus courte qu'on ne la dessine d'instinct) : on la calcule à l'échelle, autour de la nuque.
+const TETE_E = 0.935, TETE_X = 1.1, TETE_Y = 1.95;
+const teteBrute = (x, y, z) => {
   let d = ov(x, y, z, 1.145, 1.87, 0, 0.15, 0.122, 0.102);                      // le crâne
-  d = fond(d, ov(x, y, z, 1.13, 1.76, 0, 0.125, 0.12, 0.078), 0.05);            // la ganache, plate
-  d = fond(d, fu(x, y, z, 1.17, 1.88, 0, 1.51, 1.53, 0, 0.083, 0.056, 1.22), 0.05);     // le chanfrein
-  d = fond(d, fu(x, y, z, 1.18, 1.73, 0, 1.46, 1.48, 0, 0.05, 0.046, 1.5), 0.05);       // le dessous de la mâchoire
-  d = fond(d, ov(x, y, z, 1.53, 1.495, 0, 0.078, 0.08, 0.068), 0.035);          // le bout du nez
-  d = fond(d, ov(x, y, z, 1.53, 1.435, 0, 0.058, 0.032, 0.05), 0.016);          // les lèvres
-  d = fond(d, ov(x, y, z, 1.195, 1.88, 0.092, 0.042, 0.03, 0.024), 0.03);       // l'arcade
-  d = fond(d, ov(x, y, z, 1.56, 1.505, 0.046, 0.024, 0.026, 0.016), 0.012);     // les naseaux
-  d = creuse(d, ov(x, y, z, 1.581, 1.505, 0.05, 0.012, 0.016, 0.009), 0.01);
-  // Les oreilles.
-  d = fond(d, fu(x, y, z, 1.075, 1.98, 0.058, 1.04, 2.17, 0.066, 0.032, 0.004, 1.2), 0.016);
+  d = fond(d, ov(x, y, z, 1.125, 1.755, 0, 0.13, 0.13, 0.085), 0.05);           // la ganache, pleine et ronde au bas de la joue
+  d = fond(d, fu(x, y, z, 1.17, 1.88, 0, 1.51, 1.53, 0, 0.083, 0.052, 1.22), 0.05);     // le chanfrein, plus fin vers le nez
+  d = fond(d, fu(x, y, z, 1.19, 1.73, 0, 1.46, 1.47, 0, 0.052, 0.044, 1.5), 0.05);      // le dessous de la mâchoire
+  d = fond(d, ov(x, y, z, 1.53, 1.49, 0, 0.078, 0.082, 0.07), 0.035);           // le bout du nez
+  d = fond(d, ov(x, y, z, 1.53, 1.43, 0, 0.06, 0.034, 0.052), 0.016);           // les lèvres
+  d = fond(d, ov(x, y, z, 1.195, 1.885, 0.094, 0.044, 0.032, 0.026), 0.03);     // l'arcade
+  d = fond(d, ov(x, y, z, 1.3, 1.69, 0.062, 0.1, 0.045, 0.03), 0.04);           // l'os de la joue, qui court de l'œil vers le nez
+  d = fond(d, ov(x, y, z, 1.562, 1.508, 0.05, 0.026, 0.03, 0.02), 0.012);       // les ailes du nez
+  d = creuse(d, ov(x, y, z, 1.585, 1.51, 0.052, 0.013, 0.02, 0.011), 0.01);     // les naseaux, ouverts
+  d = creuse(d, ov(x, y, z, 1.526, 1.455, 0, 0.06, 0.006, 0.07), 0.01);         // la commissure des lèvres
+  // Les oreilles : en feuille, larges au tiers du bas, la pointe un peu rentrée vers l'avant.
+  d = fond(d, ov(x, y, z, 1.066, 2.03, 0.058, 0.026, 0.052, 0.036), 0.02);
+  d = fond(d, ov(x, y, z, 1.054, 2.085, 0.062, 0.019, 0.05, 0.027), 0.02);
+  d = fond(d, ov(x, y, z, 1.046, 2.135, 0.062, 0.011, 0.035, 0.015), 0.015);
   return d;
 };
+const tete = (x, y, z) => teteBrute(TETE_X + (x - TETE_X) / TETE_E, TETE_Y + (y - TETE_Y) / TETE_E, z / TETE_E) * TETE_E;
 const dock = (x, y, z) => fu(x, y, z, -0.8, 1.41, 0, -0.93, 1.2, 0, 0.056, 0.036);
 const toutCheval = (x, y, zz) => {
   const z = Math.abs(zz);
@@ -150,107 +159,168 @@ export const ROBES = [
   { nom: "alezan", corps: [0.34, 0.125, 0.04], ventre: 1.25, crins: [0.4, 0.2, 0.08], bas: [0.3, 0.11, 0.036], pattes: 0, liste: 1, balzanes: [1, 0, 0, 1] },
   // isabelle : le sable, la raie de mulet, les crins noirs.
   { nom: "isabelle", corps: [0.54, 0.36, 0.17], ventre: 1.18, crins: [0.03, 0.022, 0.02], bas: [0.04, 0.03, 0.025], pattes: 0.42, liste: 0, balzanes: [0, 0, 0, 0], raie: 1 },
-  // gris pommelé : les taches rondes, plus clair vers le ventre.
-  { nom: "gris", corps: [0.42, 0.42, 0.42], ventre: 1.35, crins: [0.62, 0.6, 0.56], bas: [0.13, 0.12, 0.12], pattes: 0.4, liste: 0, balzanes: [0, 0, 0, 0], pommele: 1 },
+  // gris pommelé : un fond gris clair, des pommelures sombres en anneaux, la tête et les bas de jambes plus foncés, les crins presque blancs.
+  { nom: "gris", corps: [0.5, 0.5, 0.5], ventre: 1.22, crins: [0.7, 0.68, 0.64], bas: [0.17, 0.165, 0.165], pattes: 0.46, liste: 0, balzanes: [0, 0, 0, 0], pommele: 1 },
   // noir, une balzane.
   { nom: "noir", corps: [0.035, 0.028, 0.026], ventre: 1.6, crins: [0.018, 0.015, 0.014], bas: [0.03, 0.025, 0.024], pattes: 0, liste: 0.4, balzanes: [0, 1, 0, 0] },
   // pie : le cheval de l'Ouest, à grandes plaques.
   { nom: "pie", corps: [0.24, 0.1, 0.035], ventre: 1.15, crins: [0.5, 0.42, 0.3], bas: [0.7, 0.66, 0.58], pattes: 0, liste: 1, balzanes: [1, 1, 1, 1], plaques: 1 },
   // palomino : l'or, les crins presque blancs.
   { nom: "palomino", corps: [0.62, 0.36, 0.1], ventre: 1.15, crins: [0.8, 0.74, 0.58], bas: [0.58, 0.34, 0.1], pattes: 0, liste: 1, balzanes: [0, 0, 1, 0] },
-  // rouan : la couleur et le blanc mêlés.
-  { nom: "rouan", corps: [0.34, 0.2, 0.15], ventre: 1.2, crins: [0.06, 0.04, 0.03], bas: [0.05, 0.035, 0.03], pattes: 0.44, liste: 0, balzanes: [0, 0, 0, 0], pommele: 0.4 },
+  // rouan : la couleur et des poils blancs mêlés partout, la tête et les bas de jambes restent foncés.
+  { nom: "rouan", corps: [0.3, 0.17, 0.13], ventre: 1.2, crins: [0.06, 0.04, 0.03], bas: [0.05, 0.035, 0.03], pattes: 0.44, liste: 0, balzanes: [0, 0, 0, 0], rouan: 1 },
 ];
 const melange = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const BLANC = [0.78, 0.74, 0.66];
 const pasDouce = (a, b, t) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
-function couleurPeau(r, x, y, zz, ao) {
+const hash3 = (i, j, k) => { const n = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n); };
+// Un bruit cellulaire : la distance (en cellules) au centre le plus proche, et le rayon propre à cette cellule.
+const CELLULES = [];
+for (let a = -1; a <= 1; a += 1) for (let b = -1; b <= 1; b += 1) for (let c = -1; c <= 1; c += 1) CELLULES.push([a, b, c]);
+const cell = { d: 0, r: 0 };
+function cellule(x, y, z, f) {
+  const px = x * f, py = y * f, pz = z * f;
+  const ix = Math.floor(px), iy = Math.floor(py), iz = Math.floor(pz);
+  let m = 9, rayon = 0.5;
+  for (const [a, b, c] of CELLULES) {
+    const cx = ix + a, cy = iy + b, cz = iz + c;
+    const dx = cx + 0.15 + 0.7 * hash3(cx, cy, cz) - px, dy = cy + 0.15 + 0.7 * hash3(cx + 17.3, cy, cz + 5.1) - py, dz = cz + 0.15 + 0.7 * hash3(cx, cy + 9.2, cz + 31.7) - pz;
+    const d = dx * dx + dy * dy + dz * dz;
+    if (d < m) { m = d; rayon = hash3(cx + 3.7, cy + 1.1, cz + 8.3); }
+  }
+  cell.d = Math.sqrt(m);
+  cell.r = rayon;
+}
+/* La couleur d'un point de la peau. fin : 1 de près, plus grand de loin (les pommelures grossissent et s'adoucissent, pour ne pas scintiller). */
+function couleurPeau(r, x, y, zz, ao, fin = 1) {
   const z = Math.abs(zz);
   const coteG = zz >= 0;
+  const devant = x > 0.28, derriere = x < -0.3;
   // Le ton de base, plus soutenu sur le dos, plus clair sous le ventre et à l'intérieur des membres.
-  const ventre = pasDouce(1.0, 0.8, y) * (x > -0.45 && x < 0.6 ? 1 : 0.25);
+  const ventre = pasDouce(1.12, 0.84, y) * (x > -0.45 && x < 0.6 ? 1 : 0.25);
   let c = melange(r.corps, [r.corps[0] * r.ventre, r.corps[1] * r.ventre, r.corps[2] * r.ventre], ventre + pasDouce(0.1, 0, z) * 0.35);
   const dos = pasDouce(1.28, 1.55, y) * (x < 0.5 ? 1 : 0);
-  c = melange(c, [c[0] * 0.78, c[1] * 0.76, c[2] * 0.74], dos);
+  c = melange(c, [c[0] * 0.8, c[1] * 0.78, c[2] * 0.76], dos);
+  // Une très légère ondulation de ton : le poil n'est jamais d'un seul aplat.
+  const ton = 1 + dents(x, y, zz, 5.5) * 0.045;
+  c = [c[0] * ton, c[1] * ton, c[2] * ton];
   if (r.raie) c = melange(c, r.crins, pasDouce(0.035, 0.012, z) * pasDouce(1.34, 1.4, y) * (x < 0.5 ? 1 : 0));
+  // Le corps proprement dit : ni les jambes ni la tête ni le haut du cou ne portent les mêmes marques.
+  const corps = pasDouce(0.72, 0.98, y) * (1 - pasDouce(0.68, 1.0, x) * 0.6) * (1 - pasDouce(1.0, 1.08, x));
   if (r.pommele) {
-    const n = dents(x, y, zz, 26) * 0.5 + dents(x + 1, y, zz, 47) * 0.5;
-    const claire = pasDouce(0.02, 0.3, n) * pasDouce(0.72, 1.1, y) * r.pommele;
-    c = melange(c, [c[0] * 1.8 + 0.1, c[1] * 1.8 + 0.1, c[2] * 1.8 + 0.09], claire);
+    // Le gris pommelé : des anneaux sombres autour de taches plus claires. Plus on est loin, plus les anneaux sont gros et doux.
+    const f = 15 / fin;
+    cellule(x, y, zz, f);
+    const claire = 0.2 + cell.r * 0.2;
+    const anneau = pasDouce(claire, claire + 0.26, cell.d);
+    cellule(x + 0.37, y + 0.11, zz + 0.23, f * 2.1);
+    const fin2 = pasDouce(0.18 + cell.r * 0.12, 0.5, cell.d);
+    const force = corps * r.pommele / Math.sqrt(fin);
+    c = melange(c, [c[0] * 0.58, c[1] * 0.58, c[2] * 0.6], anneau * 0.85 * force);
+    c = melange(c, [c[0] * 1.14, c[1] * 1.14, c[2] * 1.12], (1 - anneau) * 0.55 * force);
+    c = melange(c, [c[0] * 0.86, c[1] * 0.86, c[2] * 0.87], fin2 * 0.4 * force);
+    // Plus clair sur les flancs et la croupe, plus soutenu vers l'avant et sur le haut du dos.
+    c = melange(c, [c[0] * 1.1 + 0.02, c[1] * 1.1 + 0.02, c[2] * 1.1 + 0.02], pasDouce(-0.2, -0.7, x) * 0.5 * corps);
+    // La tête et l'encolure sont d'un gris plus profond.
+    if (devant) c = melange(c, [c[0] * 0.74, c[1] * 0.74, c[2] * 0.76], pasDouce(0.7, 1.05, x) * 0.7);
+  }
+  if (r.rouan) {
+    // Le rouan : des poils blancs semés dans la couleur, serrés sur le corps, rares à la tête et aux jambes.
+    const g = hash3(Math.floor(x * 70), Math.floor(y * 70), Math.floor(zz * 70));
+    const blanc = (pasDouce(0.4, 0.85, g) * 0.42 * corps) / fin * (0.8 + 0.2 * Math.sin(y * 11 + x * 5));
+    c = melange(c, [0.78, 0.7, 0.62], blanc);
   }
   if (r.plaques) {
     const n = Math.sin(x * 3.1 + 0.7 + Math.sin(y * 4.3) * 0.9) + Math.sin(y * 3.7 + 2.3 + Math.sin(x * 2.7) * 1.2) * 0.8 + (coteG ? 0.2 : -0.1) + dents(x, y, zz, 12) * 0.22;
     c = melange(c, BLANC, pasDouce(0.05, 0.12, n));
   }
   // Les bouts : les bas des jambes.
-  const jambeAv = x > 0.28, jambeAr = x < -0.3;
-  if ((jambeAv || jambeAr) && r.pattes > 0) c = melange(c, r.bas, pasDouce(r.pattes + (jambeAr ? 0.14 : 0.06), r.pattes - 0.05, y));
-  else if (jambeAv || jambeAr) c = melange(c, r.bas, pasDouce(0.42, 0.3, y));
-  // Les balzanes.
+  if ((devant || derriere) && r.pattes > 0) c = melange(c, r.bas, pasDouce(r.pattes + (derriere ? 0.14 : 0.06), r.pattes - 0.05, y));
+  else if (devant || derriere) c = melange(c, r.bas, pasDouce(0.42, 0.3, y));
+  // Les balzanes : du blanc au-dessus du sabot, au bord un peu irrégulier.
   const b = r.balzanes[(x > 0 ? 0 : 2) + (coteG ? 0 : 1)];
-  if (b) c = melange(c, BLANC, pasDouce(0.33 + Math.sin(x * 40) * 0.02, 0.27, y));
-  // Le sabot.
-  const auSabot = y < 0.095 && (jambeAv || jambeAr);
-  if (auSabot) c = b ? [0.28, 0.2, 0.12] : [0.05, 0.04, 0.035];
+  if (b && (devant || derriere)) c = melange(c, BLANC, pasDouce(0.33 + Math.sin(x * 40) * 0.02, 0.27, y));
+  // Le sabot : de la corne sombre (claire si la jambe est blanche), une couronne un peu plus claire en haut.
+  const auSabot = y < 0.098 && (devant || derriere);
+  if (auSabot) {
+    c = b ? [0.3, 0.22, 0.14] : [0.06, 0.05, 0.045];
+    c = melange(c, [c[0] * 1.5 + 0.02, c[1] * 1.5 + 0.02, c[2] * 1.5 + 0.02], pasDouce(0.075, 0.098, y) * 0.6);
+  }
   // La tête : la liste, le bout du nez, le dedans des oreilles.
-  if (x > 1.05) {
+  if (x > 1.03) {
     if (r.liste > 0) {
       const u = (x - 1.1) / 0.45;
       const large = r.liste >= 1 ? 0.016 + (u > 0.75 ? 0.02 : 0) : (u < 0.28 ? 0.024 : -1);
       if (z < large && y > 1.5 - (x - 1.5) * 0.4 && x < 1.55) c = melange(c, BLANC, 1);
     }
-    const nez = pasDouce(1.46, 1.54, x);
-    c = melange(c, [0.05, 0.04, 0.04], nez * 0.86);
-    if (x > 1.55 && Math.abs(y - 1.505) < 0.022 && z > 0.03) c = [0.008, 0.006, 0.006];
-    if (y > 2.0) c = melange(c, [c[0] * 0.5, c[1] * 0.48, c[2] * 0.48], 0.6);
+    // Le museau plus sombre.
+    const nez = pasDouce(1.44, 1.52, x);
+    c = melange(c, [0.05, 0.04, 0.04], nez * 0.82);
+    // Le tour de l'œil : la paupière et le creux sous l'œil sont plus foncés.
+    const oeil = Math.hypot(x - 1.194, (y - 1.842) * 1.1, (z - 0.085) * 0.8);
+    c = melange(c, [c[0] * 0.45, c[1] * 0.42, c[2] * 0.42], pasDouce(0.045, 0.024, oeil) * 0.6);
+    // Les naseaux, la bouche : de petites ombres nettes.
+    if (x > 1.545 && Math.abs(y - 1.508) < 0.024 && z > 0.032) c = [0.008, 0.006, 0.006];
+    if (x > 1.45 && y < 1.43 && z < 0.05) c = melange(c, [0.05, 0.04, 0.04], 0.5);
+    if (y > 1.99) c = melange(c, [c[0] * 0.5, c[1] * 0.48, c[2] * 0.48], 0.6);
   }
   // Les creux des muscles restent sombres : on les lit sans dépendre de la lumière.
-  const k = 0.62 + 0.38 * ao;
-  return [c[0] * k, c[1] * k, c[2] * k];
+  const k = 0.68 + 0.32 * ao;
+  return [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)];
 }
-
 // ---------------------------------------------------------------------------------------- crins, bride, selle, harnais : tout ce qui n'est pas de la peau
-function crins(F, lod) {
-  const n = lod === 0 ? 1 : 0.45;
-  // La crinière : des mèches qui partent de la crête et tombent d'un côté, plus longues vers le garrot.
-  const N = Math.round(82 * n);
+// Un nombre pseudo-aléatoire stable (0..1) pour une mèche et un usage donnés : le même cheval a toujours les mêmes crins.
+const alea = (i, k) => { const n = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return n - Math.floor(n); };
+// Des gris pour la teinte de chaque anneau d'une mèche : la couleur de la robe les multiplie (racine sombre, bout plus clair).
+const degrade = (n, a, b, tonalite) => Array.from({ length: n }, (_, k) => { const g = tonalite * (a + (b - a) * (k / (n - 1))); return [g, g, g]; });
+function crins(F, projeter, lod, court = false) {
+  const grand = lod === 0;
+  // La crinière : des mèches plates qui partent de la crête, retombent sur le côté de l'encolure en s'y collant, et se lèvent un peu au bout.
+  // Elles se recouvrent comme des tuiles, du garrot à la nuque, avec des longueurs et des teintes qui varient.
+  const N = grand ? 56 : 30;
   for (let i = 0; i < N; i += 1) {
     const t = i / (N - 1);
-    const x = 0.5 + t * 0.56, y = 1.545 + t * 0.44 + Math.sin(t * 3.14) * 0.012;
-    const cote = i % 7 === 0 ? -1 : 1;
-    const L = (0.24 + (1 - t) * 0.12) * (0.82 + ((i * 0.618) % 1) * 0.36);
-    const r0 = (lod === 0 ? 0.026 : 0.036) * (0.8 + ((i * 0.37) % 1) * 0.5);
-    // Elles restent bien posées sur l'encolure, qui s'élargit vers le garrot : enfoncées dedans, elles ne sortaient qu'une sur trois et faisaient des rayures.
-    const large = 0.102 + (1 - t) * 0.062;
-    const ond = ((i * 0.77) % 1) * 0.03;
-    const pts = lisser([
-      [x - 0.012, y - 0.012, 0, r0 * 0.75],
-      [x + 0.012, y + 0.018, cote * 0.032, r0],
-      [x + 0.03 - t * 0.02, y - L * 0.32, cote * (large * 0.98 + ond), r0 * 1.3],
-      [x + 0.04 - t * 0.04, y - L * 0.72, cote * (large * 1.28 + ond), r0 * 1],
-      [x + 0.05 - t * 0.06, y - L, cote * (large * 1.42 + ond * 1.4), r0 * 0.15],
-    ], lod === 0 ? 2 : 1);
-    F.tube("crin", pts, { cotes: lod === 0 ? 4 : 3, ecr: 0.55, bouts: false });
+    const cote = i % 8 === 5 ? -1 : 1;
+    const L = (0.34 - 0.15 * t) * (0.8 + 0.4 * alea(i, 1)) * (court ? 0.4 + 0.6 * pasDouce(0, 0.5, t) : 1);
+    const x = 0.5 + t * 0.55 + (alea(i, 2) - 0.5) * 0.01, y = 1.58 + t * 0.42;
+    const h = projeter(x, y + 0.14, 0, 0);
+    const ond = (alea(i, 3) - 0.5) * 0.05, dec = 0.012 + alea(i, 4) * 0.014;
+    const lar = (grand ? 0.027 : 0.042) * (0.85 + 0.35 * alea(i, 5));
+    const brut = [
+      [h[0], h[1] + 0.01, 0, 0.0, lar * 0.7],
+      [h[0] - 0.02, h[1] - L * 0.2, cote * 0.07, 0.014 + dec * 0.5, lar],
+      [h[0] - 0.03 + ond * 0.5, h[1] - L * 0.55, cote * 0.16, 0.022 + dec, lar * 1.05],
+      [h[0] - 0.035 + ond, h[1] - L * 0.85, cote * 0.2, 0.024 + dec, lar * 0.85],
+      [h[0] - 0.03 + ond * 1.4, h[1] - L, cote * 0.22, 0.03 + dec, lar * 0.22],
+    ];
+    const pts = brut.map(([bx, by, bz, m, r], k) => (k === 0 ? [bx, by, bz, r] : [...projeter(bx, by, bz, m), r]));
+    const lisse = lisser(pts, grand ? 3 : 2);
+    F.tube("crin", lisse, { cotes: grand ? 5 : 3, ecr: grand ? 0.42 : 0.6, bouts: false, haut: [0, 0, 1], couleurs: degrade(lisse.length, 0.72, 1.16, 0.82 + 0.34 * alea(i, 6)) });
   }
-  // Le toupet.
-  for (let i = 0; i < 12 * n; i += 1) {
-    const u = i / 11;
-    const z0 = (u - 0.5) * 0.09;
-    F.tube("crin", lisser([[1.09, 1.99, z0, 0.012], [1.135, 2.0, z0 * 0.8, 0.014], [1.2, 1.93, z0 * 0.8 + (i % 2 ? 0.01 : -0.01), 0.011], [1.26, 1.8 + ((i * 0.7) % 1) * 0.04, z0 * 0.5, 0.002]], lod === 0 ? 2 : 1), { cotes: 3, ecr: 0.6, bouts: false });
+  // Le toupet : une touffe entre les oreilles, qui retombe sur le front.
+  const NT = grand ? 14 : 6;
+  for (let i = 0; i < NT; i += 1) {
+    const z0 = ((i / (NT - 1)) - 0.5) * 0.085;
+    const long = 0.5 + 0.5 * alea(i, 7);
+    const lisse = lisser([[1.085, 1.99, z0, 0.013], [1.135, 2.0, z0 * 0.85, 0.016], [1.2, 1.94, z0 * 0.8 + (alea(i, 8) - 0.5) * 0.02, 0.013], [1.25, 1.84 - 0.05 * long, z0 * 0.55, 0.003]], grand ? 2 : 1);
+    F.tube("crin", lisse, { cotes: 4, ecr: 0.6, bouts: false, couleurs: degrade(lisse.length, 0.8, 1.12, 0.85 + 0.3 * alea(i, 9)) });
   }
-  // La queue : un bouquet qui s'évase en bas.
-  const NQ = Math.round(74 * n);
+  // La queue : un bouquet fourni qui part du tronçon de la queue, tombe droit, s'évase un peu et finit en pointes inégales.
+  const NQ = grand ? 92 : 40;
   for (let i = 0; i < NQ; i += 1) {
-    const a = i * 2.399, r = Math.sqrt((i + 0.5) / NQ);
-    const zr = Math.cos(a) * r, xr = Math.sin(a) * r;
-    const fin = 0.2 + ((i * 0.618) % 1) * 0.25;
-    F.tube("crin", lisser([
-      [-0.88 + xr * 0.03, 1.32 - r * 0.06, zr * 0.03, 0.026],
-      [-0.965 + xr * 0.04, 1.08, zr * 0.045, 0.03],
-      [-1.0 + xr * 0.07, 0.82, zr * 0.075, 0.029],
-      [-1.015 + xr * 0.1, 0.55, zr * 0.105, 0.02],
-      [-1.01 + xr * 0.12, fin, zr * 0.11 + Math.sin(a) * 0.02, 0.003],
-    ], lod === 0 ? 3 : 1), { cotes: lod === 0 ? 4 : 3, bouts: false });
+    const a = i * 2.399, rr = Math.sqrt((i + 0.5) / NQ);
+    const zr = Math.cos(a) * rr, xr = Math.sin(a) * rr;
+    const fin = 0.1 + alea(i, 10) * 0.38 + (1 - rr) * 0.12;
+    const ph = alea(i, 11) * 6.28, onde = grand ? 0.012 : 0;
+    const lisse = lisser([
+      [-0.87 + xr * 0.035, 1.34 - rr * 0.05, zr * 0.04, 0.03],
+      [-0.96 + xr * 0.05 + Math.sin(ph) * onde, 1.08, zr * 0.07, 0.034],
+      [-1.0 + xr * 0.065 + Math.sin(ph + 2) * onde, 0.8, zr * 0.095, 0.032],
+      [-1.02 + xr * 0.07 + Math.sin(ph + 4) * onde, 0.52, zr * 0.11, 0.022],
+      [-1.015 + xr * 0.07 + Math.sin(ph + 1) * onde, fin, zr * 0.12 + Math.sin(a) * 0.015, 0.003],
+    ], grand ? 3 : 1);
+    // Le cœur du bouquet est dans l'ombre, l'extérieur accroche la lumière.
+    F.tube("crin", lisse, { cotes: grand ? 5 : 3, bouts: false, couleurs: degrade(lisse.length, 0.68, 1.1, (0.6 + 0.5 * rr) * (0.78 + 0.44 * alea(i, 12))) });
   }
 }
 const CUIR = "#3a2115", CUIR2 = "#5c3a22", BOUCLE = "#b09a68";
@@ -270,7 +340,11 @@ function bride(F, projeter, lod, oeilleres = false) {
     F.dans(bx, by, bz);
     F.tube("fer", lisser([[0, 0.022, 0, 0.0045], [0.022, 0, 0, 0.0045], [0, -0.022, 0, 0.0045], [-0.022, 0, 0, 0.0045], [0, 0.022, 0, 0.0045]], 2), { c: BOUCLE, cotes: 4, bouts: false });
     F.sors();
-    if (oeilleres) F.boite("cuir", 0.1, 0.075, 0.008, { x: 1.2, y: 1.835, z: s * 0.128, rx: s * 0.2, c: CUIR, ch: 0.002 });
+    // Les œillères : deux petites lentilles de cuir sur la joue, derrière l'œil.
+    if (oeilleres) {
+      const o = projeter(1.18, 1.84, s * 0.1, 0.01);
+      F.boule("cuir", 0.046, { x: o[0], y: o[1], z: o[2] + s * 0.012, c: "#33200f", sx: 1.05, sy: 0.8, sz: 0.3, segs: lod === 0 ? 8 : 4 });
+    }
   }
 }
 // Les rênes : du mors au pommeau, ou jusqu'au garrot.
@@ -284,6 +358,14 @@ const couverture = (x, y, zz) => {
   const p = cheveDuCorps(x, y, z) - 0.03;
   // Un rectangle souple, qui épouse le dos.
   return Math.max(p, -p - 0.024, Math.abs(x + 0.02) - 0.46, 1.03 - y);
+};
+// La sellette du cheval attelé : un coussin de cuir qui coiffe le dos et retombe un peu sur les côtes.
+const sellette = (x, y, zz) => {
+  const z = Math.abs(zz);
+  const p = cheveDuCorps(x, y, z) - 0.02;
+  // En plan, un rectangle aux coins arrondis.
+  const plan = Math.hypot(Math.max(Math.abs(x - 0.11) - 0.08, 0), Math.max(z - 0.14, 0)) - 0.07;
+  return Math.max(p, -p - 0.03, plan, 1.34 + z * 0.2 - y);
 };
 const selleV = (x, y, zz) => {
   const z = Math.abs(zz);
@@ -324,33 +406,106 @@ function selle(F, projeter, lod, r) {
     if (s > 0) F.tube("toile", lisser([[-0.42, 1.59, -0.26, 0.07], [-0.42, 1.59, 0, 0.076], [-0.42, 1.59, 0.26, 0.07]], 3), { c: r.c, cotes: 8, bouts: true });
   }
 }
-function harnais(F, projeter, lod) {
-  for (const s of [-1, 1]) {
-    // Le collier, autour de la base de l'encolure.
-    const collier = [];
-    for (let k = 0; k <= 16; k += 1) {
-      const a = (k / 16) * Math.PI;
-      const x = 0.68 + Math.sin(a) * 0.06 - Math.cos(a) * 0.1, y = 1.27 + Math.cos(a) * 0.34, z = Math.sin(a) * 0.225;
-      collier.push([x, y, z * s, 0.05 - Math.sin(a * 2) * 0.006]);
-    }
-    F.tube("cuir", collier, { c: "#3b2418", cotes: 8, bouts: false });
-    const attelle = collier.map(([x, y, z], k) => [x + 0.022, y + (k < 4 ? 0.04 : 0), z * 1.08, 0.014]);
-    F.tube("laiton", attelle.filter((_, k) => k % 2 === 0), { c: "#9a7f4a", cotes: 5, bouts: true });
-    // Les traits : du collier vers l'arrière, tendus.
-    F.tube("cuir", [[0.66, 1.1, s * 0.27, 0.014], [0.1, 1.04, s * 0.33, 0.014], [-0.9, 0.94, s * 0.33, 0.012], [-1.45, 0.9, s * 0.3, 0.012]], { c: CUIR, cotes: 4, ecr: 0.5, bouts: false });
-    // La sellette et la sous-ventrière.
-    const sous = [[0.14, 1.45, 0.13], [0.14, 1.25, 0.31], [0.14, 1.0, 0.28], [0.14, 0.88, 0]].map(([x, y, z]) => [...projeter(x, y, z * s, 0.01), 0.024]);
-    F.tube("cuir", lisser(sous, 3), { c: CUIR, cotes: 4, ecr: 0.25, bouts: false });
-    // L'avaloire, autour de la croupe.
-    const av = [[-0.84, 1.1, 0], [-0.74, 1.1, 0.27], [-0.42, 1.14, 0.32], [-0.2, 1.08, 0.31]].map(([x, y, z]) => [...projeter(x, y, z * s, 0.01), 0.022]);
-    F.tube("cuir", lisser(av, 3), { c: CUIR, cotes: 4, ecr: 0.3, bouts: false });
-    const ch = [[-0.56, 1.32, 0.3], [-0.5, 1.54, 0.12], [-0.42, 1.565, 0]].map(([x, y, z]) => [...projeter(x, y, z * s, 0.008), 0.016]);
-    F.tube("cuir", lisser(ch, 3), { c: CUIR, cotes: 4, ecr: 0.4, bouts: false });
+const HARNAIS = "#5a3520", HARNAIS2 = "#7a4a2a", FER = "#34343a", LAITON = "#c0a050";
+// Un anneau de laiton posé de champ (terret, anneau de mors) : centre, rayon, grosseur du fil, tourné autour de y.
+function anneauLaiton(F, x, y, z, r, fil, ry = 0, cotes = 4) {
+  F.dans(x, y, z, 0, ry, 0);
+  const pts = [];
+  for (let k = 0; k <= 8; k += 1) pts.push([Math.sin((k / 8) * 6.2832) * r, Math.cos((k / 8) * 6.2832) * r, 0, fil]);
+  F.tube("laiton", pts, { c: LAITON, cotes, bouts: false });
+  F.sors();
+}
+/* Le collier de trait : un gros boudin de cuir bourré, en œuf (large en bas, étroit sur la nuque), posé à la base de l'encolure et appuyé sur les épaules.
+   Ses points sont collés à la peau (projeter) : il épouse le cou. Les attelles, en fer, courent sur son dehors ; elles se rejoignent en haut par une courroie.
+   Renvoie le crochet d'attelage de chaque côté, où s'accrochent les traits. */
+function collier(F, projeter, lod) {
+  const grand = lod === 0;
+  const N = grand ? 30 : 16;
+  // Un point du collier : phi fait le tour (0 = le haut, sur la nuque), k élargit, marge est la distance à la peau.
+  const P = (phi, marge, k = 1, s = 1) => {
+    const v = Math.cos(phi), w = Math.sin(phi);
+    return projeter(0.672 - 0.125 * v, 1.265 + 0.3 * v, s * w * (0.172 - 0.05 * v) * k, marge);
+  };
+  const boudin = [];
+  for (let i = 0; i <= N; i += 1) {
+    const phi = (i / N) * Math.PI * 2, v = Math.cos(phi);
+    // Plus gros en bas, sur le poitrail, où il porte l'effort ; plus mince sur la nuque.
+    boudin.push([...P(phi, 0.052), 0.06 - 0.011 * v]);
   }
-  // La dossière, le long de la colonne.
-  F.tube("cuir", lisser([[0.34, 1.57, 0], [0.14, 1.535, 0], [-0.2, 1.545, 0], [-0.5, 1.575, 0], [-0.78, 1.46, 0], [-0.84, 1.38, 0]].map(([x, y, z]) => [...projeter(x, y, z, 0.008), 0.018]), lod === 0 ? 4 : 2), { c: CUIR, cotes: 4, ecr: 0.3, bouts: false });
-  F.boite("cuir", 0.2, 0.05, 0.3, { x: 0.14, y: 1.555, c: "#3a2418", ch: 0.01 });
-  for (const s of [-1, 1]) F.tube("laiton", lisser([[0.14, 1.6, s * 0.05, 0.012], [0.14, 1.635, s * 0.05, 0.012]], 1), { c: BOUCLE, cotes: 5 });
+  F.tube("cuir", lisser(boudin, grand ? 2 : 1), { c: HARNAIS, cotes: grand ? 10 : 6, bouts: false });
+  // La couture du boudin, une fine ligne claire sur le devant.
+  if (grand) {
+    const couture = [];
+    for (let i = 0; i <= N; i += 1) {
+      const phi = (i / N) * Math.PI * 2;
+      couture.push([...P(phi, 0.106, 0.97), 0.0048]);
+    }
+    F.tube("cuir", lisser(couture, 2), { c: HARNAIS2, cotes: 4, bouts: false });
+  }
+  const crochets = [];
+  for (const s of [-1, 1]) {
+    // L'attelle : une barre de fer qui suit le dehors du collier, du haut jusqu'au bas du boudin.
+    const a0 = 0.16, a1 = Math.PI - 0.32, n = grand ? 16 : 8;
+    const barre = [];
+    for (let i = 0; i <= n; i += 1) {
+      const phi = a0 + ((a1 - a0) * i) / n;
+      barre.push([...P(phi, 0.118, 1, s), 0.0135]);
+    }
+    F.tube("fer", lisser(barre, grand ? 2 : 1), { c: FER, cotes: 5, ecr: 0.7, bouts: true });
+    // Le sommet : une boule de laiton et le terret des guides.
+    const haut = P(a0 - 0.05, 0.122, 1, s);
+    F.boule("laiton", 0.02, { x: haut[0], y: haut[1] + 0.006, z: haut[2], c: LAITON, segs: grand ? 6 : 4 });
+    if (grand) anneauLaiton(F, haut[0] + 0.005, haut[1] + 0.045, haut[2], 0.02, 0.0055, Math.PI / 2);
+    // Le crochet de trait, à mi-hauteur, là où le collier est le plus large.
+    const cr = P(1.95, 0.122, 1, s);
+    F.boule("laiton", 0.019, { x: cr[0], y: cr[1], z: cr[2], c: LAITON, segs: grand ? 6 : 4 });
+    F.tube("laiton", [[cr[0] - 0.004, cr[1], cr[2], 0.007], [cr[0] + 0.012, cr[1] - 0.02, cr[2] + s * 0.012, 0.007], [cr[0] - 0.01, cr[1] - 0.038, cr[2] + s * 0.016, 0.006]], { c: LAITON, cotes: 4, bouts: true });
+    crochets.push([cr[0] - 0.01, cr[1] - 0.034, cr[2] + s * 0.016]);
+  }
+  // La courroie du dessus, d'une attelle à l'autre par-dessus l'encolure, et la chaîne du dessous.
+  const dessus = [];
+  for (let i = -5; i <= 5; i += 1) dessus.push([...P(i * 0.045, 0.082, 1, 1), 0.013]);
+  F.tube("cuir", lisser(dessus, 2), { c: HARNAIS2, cotes: 5, ecr: 0.55, bouts: false });
+  const dessous = [];
+  for (let i = -4; i <= 4; i += 1) dessous.push([...P(Math.PI + i * 0.05, 0.112, 1, 1), 0.01]);
+  F.tube("fer", lisser(dessous, 2), { c: FER, cotes: 4, bouts: false });
+  return crochets;
+}
+// Un chemin collé à la peau : on le densifie d'abord, puis chaque point est ramené sur la peau (sinon la sangle traverse les rondeurs en ligne droite).
+function collee(projeter, pts, marge, rayon, n = 5) {
+  return lisser(pts.map(([x, y, z]) => [x, y, z, rayon]), n).map(([x, y, z, r]) => [...projeter(x, y, z, marge), r]);
+}
+/* Le harnais d'un cheval attelé : le collier, la sellette sur le dos avec ses terrets, la sous-ventrière, l'avaloire, les traits. Renvoie le terret où passent les guides. */
+function harnais(F, projeter, lod) {
+  const crochets = collier(F, projeter, lod);
+  const haut = projeter(0.12, 1.7, 0, 0)[1];
+  // La sellette : un coussin de cuir sur le dos, plus large que la dossière, qui porte les terrets.
+  const pas = lod === 0 ? 0.02 : 0.035;
+  const sel = peauVolume(sellette, [-0.12, 1.3, -0.3], [0.34, 1.7, 0.3], pas);
+  ajouterPeau(F, "cuir", sel, (x, y) => (y > haut - 0.02 ? HARNAIS2 : HARNAIS));
+  for (const s of [-1, 1]) {
+    anneauLaiton(F, 0.13, haut + 0.062, s * 0.052, 0.027, 0.0065, Math.PI / 2, lod === 0 ? 5 : 4);
+    F.tube("laiton", [[0.13, haut + 0.015, s * 0.052, 0.012], [0.13, haut + 0.04, s * 0.052, 0.01]], { c: LAITON, cotes: 5, bouts: true });
+  }
+  for (let i = 0; i < 2; i += 1) {
+    const s = i ? 1 : -1;
+    // Les traits : du crochet du collier jusqu'à la voiture, tendus le long du flanc.
+    const c = crochets[i];
+    F.tube("cuir", lisser([[...c, 0.0145], [0.35, 1.07, s * 0.31, 0.0155], [0.1, 1.04, s * 0.335, 0.0155], [-0.9, 0.94, s * 0.335, 0.0135], [-1.45, 0.9, s * 0.3, 0.0125]], 3), { c: HARNAIS, cotes: 5, ecr: 0.72, bouts: false });
+    // La sous-ventrière : une sangle plate qui descend du flanc de la sellette et passe sous le ventre.
+    const sous = collee(projeter, [[0.14, 1.44, 0.2], [0.14, 1.3, 0.3], [0.14, 1.04, 0.29], [0.14, 0.88, 0.1], [0.14, 0.855, 0]].map(([x, y, z]) => [x, y, z * s]), 0.012, 0.027);
+    F.tube("cuir", sous, { c: HARNAIS, cotes: 5, ecr: 0.2, bouts: false });
+    const bq = projeter(0.14, 1.17, 0.31 * s, 0.02);
+    F.boite("laiton", 0.03, 0.036, 0.008, { x: bq[0], y: bq[1], z: bq[2], c: LAITON, ch: 0.002, ry: s * 0.3 });
+    // L'avaloire, autour de la croupe, retenue à la sellette par une croupière.
+    const av = collee(projeter, [[-0.84, 1.1, 0], [-0.76, 1.1, 0.26], [-0.44, 1.14, 0.32], [-0.2, 1.1, 0.31]].map(([x, y, z]) => [x, y, z * s]), 0.013, 0.025);
+    F.tube("cuir", av, { c: HARNAIS, cotes: 5, ecr: 0.3, bouts: false });
+    const ch = collee(projeter, [[-0.5, 1.2, 0.3], [-0.5, 1.52, 0.12], [-0.42, 1.565, 0]].map(([x, y, z]) => [x, y, z * s]), 0.01, 0.017);
+    F.tube("cuir", ch, { c: HARNAIS, cotes: 4, ecr: 0.4, bouts: false });
+  }
+  // La dossière, le long de la colonne, de la sellette à la croupière.
+  F.tube("cuir", lisser([[0.3, 1.57, 0], [0.14, 1.535, 0], [-0.2, 1.545, 0], [-0.5, 1.575, 0], [-0.78, 1.46, 0], [-0.84, 1.38, 0]].map(([x, y, z]) => [...projeter(x, y, z, 0.01), 0.019]), lod === 0 ? 4 : 2), { c: HARNAIS, cotes: 5, ecr: 0.3, bouts: false });
+  return [0.13, haut + 0.065];
 }
 function ajouterPeau(F, cle, sortie, couleur) {
   const l = F.lot(cle);
@@ -381,8 +536,10 @@ function modele(lod, tenue, numCouv) {
     peau.ao = new Float32Array(n);
     for (let i = 0; i < n; i += 1) {
       const x = peau.pos[i * 3], y = peau.pos[i * 3 + 1], z = peau.pos[i * 3 + 2], nx = peau.nor[i * 3], ny = peau.nor[i * 3 + 1], nz = peau.nor[i * 3 + 2];
-      const a = Math.max(0, toutCheval(x + nx * 0.04, y + ny * 0.04, z + nz * 0.04)) / 0.04;
-      const b = Math.max(0, toutCheval(x + nx * 0.12, y + ny * 0.12, z + nz * 0.12)) / 0.12;
+      // Le volume n'est pas une vraie distance (il va plus vite ou plus lentement selon l'endroit) : on compare à sa pente, sinon de larges bandes sombres apparaissent sur les flancs.
+      const pente = Math.max(0.35, (toutCheval(x + nx * 0.01, y + ny * 0.01, z + nz * 0.01) - toutCheval(x - nx * 0.01, y - ny * 0.01, z - nz * 0.01)) / 0.02);
+      const a = Math.max(0, toutCheval(x + nx * 0.04, y + ny * 0.04, z + nz * 0.04)) / (0.04 * pente);
+      const b = Math.max(0, toutCheval(x + nx * 0.12, y + ny * 0.12, z + nz * 0.12)) / (0.12 * pente);
       peau.ao[i] = Math.min(1, a * 0.5 + b * 0.5);
     }
     cacheModeles.set(`peau${lod}`, peau);
@@ -400,23 +557,26 @@ function modele(lod, tenue, numCouv) {
     return p;
   };
   const F = new Fabrique();
-  crins(F, lod);
+  // Sous le collier, la crinière reste courte : elle ne passe pas à travers.
+  crins(F, projeter, lod, tenue === "attele");
   bride(F, projeter, lod, tenue === "attele");
   if (tenue === "selle") {
     selle(F, projeter, lod, COUVERTURES[numCouv % COUVERTURES.length]);
     renes(F, lod, (s) => [0.27, 1.76, s * 0.03, 0.007]);
   } else if (tenue === "attele") {
-    harnais(F, projeter, lod);
-    renes(F, lod, (s) => [0.14, 1.64, s * 0.05, 0.007]);
-    F.tube("cuir", lisser([[0.14, 1.64, 0.05, 0.007], [-0.3, 1.78, 0.14, 0.007], [-0.9, 1.72, 0.2, 0.007], [-1.5, 1.64, 0.16, 0.007]], 2), { c: CUIR, cotes: 4, ecr: 0.5, bouts: false });
+    const [tx, ty] = harnais(F, projeter, lod);
+    renes(F, lod, (s) => [tx, ty, s * 0.052, 0.007]);
+    F.tube("cuir", lisser([[tx, ty, 0.052, 0.007], [-0.3, ty + 0.14, 0.14, 0.007], [-0.9, ty + 0.08, 0.2, 0.007], [-1.5, ty, 0.16, 0.007]], 2), { c: CUIR, cotes: 4, ecr: 0.5, bouts: false });
   } else {
     renes(F, lod, (s) => [0.92 - s * 0, 1.42, s * 0.2, 0.007]);
   }
-  // Les yeux : sombres et brillants. Deux demi-boules, sous l'arcade.
+  // Les yeux : un globe brun foncé légèrement saillant, une pupille horizontale, un reflet ; la paupière est peinte sur la peau tout autour.
   for (const s of [-1, 1]) {
-    const p = projeter(1.2, 1.835, s * 0.09, 0.0);
-    F.boule("oeil", 0.024, { x: p[0], y: p[1], z: p[2], c: "#050403", sx: 1.15, segs: lod === 0 ? 8 : 4 });
-    F.boule("oeil", 0.0065, { x: p[0] + 0.012, y: p[1] + 0.012, z: p[2] + s * 0.02, c: "#e8e6e0", segs: 3 });
+    const p = projeter(1.194, 1.842, s * 0.084, 0.004);
+    const sg = lod === 0 ? 8 : 4;
+    F.boule("oeil", 0.027, { x: p[0], y: p[1], z: p[2], c: "#2a160c", sx: 1.1, sy: 0.92, sz: 0.62, segs: sg });
+    F.boule("oeil", 0.017, { x: p[0] + 0.002, y: p[1] - 0.001, z: p[2] + s * 0.007, c: "#060403", sx: 1.15, sy: 0.8, sz: 0.5, segs: sg });
+    F.boule("oeil", 0.0075, { x: p[0] + 0.01, y: p[1] + 0.011, z: p[2] + s * 0.014, c: "#f2f0ea", segs: 3 });
   }
   // On rassemble : la peau, puis le reste. Chaque sommet reçoit ses os.
   const n0 = peau.pos.length / 3;
@@ -456,7 +616,7 @@ function modele(lod, tenue, numCouv) {
   geo.setAttribute("skinIndex", new THREE.BufferAttribute(iOs, 4));
   geo.setAttribute("skinWeight", new THREE.BufferAttribute(pOs, 4));
   geo.setIndex(total > 65535 ? new THREE.BufferAttribute(new Uint32Array(indices), 1) : new THREE.BufferAttribute(new Uint16Array(indices), 1));
-  const m = { geo, n0, total, teinte, zones, ao: peau.ao, couleurs: new Map() };
+  const m = { geo, n0, total, teinte, zones, ao: peau.ao, lod, couleurs: new Map() };
   cacheModeles.set(cle, m);
   return m;
 }
@@ -466,11 +626,11 @@ function habiller(m, r) {
   const col = new Float32Array(m.total * 3);
   for (let v = 0; v < m.total; v += 1) {
     let c;
-    if (v < m.n0) c = couleurPeau(r, pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], m.ao[v]);
+    if (v < m.n0) c = couleurPeau(r, pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], m.ao[v], m.lod === 0 ? 1 : 2.4);
     else if (m.teinte[v] === 1) {
-      const n = Math.sin(v * 12.9898) * 43758.5453;
-      const t = 0.72 + (n - Math.floor(n)) * 0.56;
-      c = [r.crins[0] * t, r.crins[1] * t, r.crins[2] * t];
+      // Les crins : la couleur de la robe, multipliée par le gris de la mèche (sa teinte propre, plus sombre à la racine).
+      const t = m.zones[v * 3];
+      c = [Math.min(1, r.crins[0] * t), Math.min(1, r.crins[1] * t), Math.min(1, r.crins[2] * t)];
     } else c = [m.zones[v * 3], m.zones[v * 3 + 1], m.zones[v * 3 + 2]];
     col[v * 3] = c[0];
     col[v * 3 + 1] = c[1];

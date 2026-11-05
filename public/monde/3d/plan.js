@@ -3,7 +3,7 @@
    Les coordonnées sont des pixels d'un plan de 1080 × 664, le nord en haut (x vers l'est, y vers le sud). Chaque bâtiment
    est un contour (poly) ; le reste décrit son volume. versMonde les change en mètres. */
 
-import { VOIE_FINE, ROUTES, hauteur, pente, fbm } from "./relief.js";
+import { VOIE_FINE, ROUTES, LIEUX, hauteur, pente, fbm } from "./relief.js";
 
 export const ECHELLE = 0.135;   // mètres par pixel du plan
 export const LARGEUR = 1080;
@@ -290,7 +290,7 @@ export const SALOON = {
 
 // Clôtures et murets : des lignes de points, chacune avec sa hauteur.
 export const MURETS = [
-  { nom: "paddock", couleur: BOIS, h: 1.1, e: 1.5, points: [[226, 98], [192, 98], [192, 18], [250, 18]] },
+  { nom: "paddock", couleur: BOIS, h: 1.1, e: 1.5, points: [[230, 98], [220, 98], [220, -12], [250, -12], [250, 15]] },
   { nom: "paddock", couleur: BOIS, h: 1.1, e: 1.5, points: [[246, 98], [250, 98]] },
   { nom: "porcherie", couleur: BOIS, h: 1, e: 1.5, points: [[-34, 96], [-34, 170], [30, 170], [30, 96], [-34, 96]] },
   { nom: "clôture de la gare", couleur: BOIS, h: 1.1, e: 1.5, points: [[138, 34], [92, 34], [92, -60], [170, -60], [170, 34], [152, 34]] },
@@ -323,7 +323,9 @@ export const GRANGE = (() => {
   };
 })();
 ECHELLES.push({ nom: "fenil", x: GRANGE.xEchelle, z: GRANGE.zc + GRANGE.allee - 0.42, nx: 0, nz: -1, y0: 0, y1: GRANGE.H, sx: GRANGE.xEchelle, sz: GRANGE.zc + GRANGE.allee + 0.55 });
-export const ENCLOS_GRANGE = { x1: 198, x2: 244, y1: 24, y2: 92 };
+// La barrière du paddock, laissée ouverte : de son gond, au bout de la clôture, jusqu'à son bout. Le dessin (decor.js) et le solide la lisent ici.
+export const BARRIERE_PADDOCK = [[230, 98], [230, 112]];
+export const ENCLOS_GRANGE = { x1: 226, x2: 244, y1: -6, y2: 92 };
 export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
 export const POTENCE = {
   poly: rect(888, 182, 943, 216), h: 1.8,
@@ -404,9 +406,15 @@ export const POTEAUX = [{ x: 205, y: 545 }, { x: 236, y: 414 }, { x: 385, y: 411
 export const HAUT_POTEAU = 8;
 
 // Le sol : ce qui est tracé sur le sable, en traits (largeur en pixels du plan) et en taches.
+/* Les trajets des attelages, en pixels du plan : ils suivent les routes, gardent deux mètres entre eux et les chevaux attachés aux barres,
+   contournent la potence et le paddock. Rien ne pousse dessus (libreDe), même hors du plan. */
+export const TRAJETS = {
+  diligence: [[1400, -90], [1080, 42], [930, 90], [828, 150], [816, 300], [800, 362], [500, 368], [260, 366], [218, 330], [210, 150], [200, 90], [197, 20], [194, -160], [190, -420]],
+  chariot: [[1250, 30], [1080, 52], [930, 100], [834, 160], [812, 300], [796, 366], [600, 373], [445, 374], [340, 371], [240, 372], [214, 300], [208, 150], [200, 90], [197, 20], [194, -160], [190, -420]],
+};
 export const CHEMINS = [
   { l: 110, p: [[175, 365], [860, 365]] },
-  { l: 70, p: [[205, 0], [208, 150], [214, 300], [212, 420], [216, 500], [210, 570], [240, 620]] },
+  { l: 56, p: [[197, 0], [200, 90], [208, 150], [214, 300], [212, 420], [216, 500], [210, 570], [240, 620]] },
   { l: 55, p: [[210, 570], [150, 664]] },
   { l: 44, p: [[240, 620], [420, 610], [640, 603], [760, 590], [825, 520], [835, 420]] },
   { l: 38, p: [[835, 420], [835, 300], [828, 150]] },
@@ -432,7 +440,7 @@ let nature = null, libreCache = null;
 export function libreDe() {
   if (libreCache) return libreCache;
   const boites = BATIMENTS.flatMap((b) => [b.poly, b.porche, ...(b.marches || []).map((m) => m.poly)].filter(Boolean))
-    .concat(MURETS.map((m) => m.points), [rect(192, 12, 392, 102), RUINE, PLATEFORME.poly, POTENCE.poly, ...ESTRADES.map((e) => e.poly)])
+    .concat(MURETS.map((m) => m.points), [rect(192, -16, 392, 102), RUINE, PLATEFORME.poly, POTENCE.poly, ...ESTRADES.map((e) => e.poly)])
     .map((poly) => {
       const pts = poly.map(([x, y]) => versMonde(x, y));
       return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
@@ -446,6 +454,7 @@ export function libreDe() {
     for (let i = 1; i < p.length; i += 1) segments.push([...versMonde(...p[i - 1]), ...versMonde(...p[i]), ch.l * ECHELLE * 0.42]);
   }
   for (let i = 1; i < VOIE_FINE.length; i += 1) segments.push([...VOIE_FINE[i - 1], ...VOIE_FINE[i], 8]);
+  for (const t of Object.values(TRAJETS)) for (let i = 1; i < t.length; i += 1) segments.push([...versMonde(...t[i - 1]), ...versMonde(...t[i]), 3.2]);
   for (const ro of ROUTES) for (let i = 1; i < ro.p.length; i += 1) segments.push([...ro.p[i - 1], ...ro.p[i], ro.l * 0.5]);
   // Les routes sont faites de centaines de petits bouts : on ne regarde que ceux de la case où l'on est.
   const CASE = 64, cases = new Map(), cle = (i, j) => (i + 4000) * 10000 + j + 4000;
@@ -529,6 +538,306 @@ export function plantes() {
   });
   nature = { saguaros, josues, rochers };
   return nature;
+}
+
+// Les poteaux du télégraphe le long de la voie, en mètres du monde : positions relevées sur la courbe de decor.js (même calcul, pas de 42 m, décalage de 5,5 m).
+const POTEAUX_VOIE = [[1432, -1119.9], [1390.3, -1115.4], [1348.6, -1110.3], [1307, -1104.6], [1265.1, -1098.1], [1224.4, -1091], [1183, -1083], [1142, -1074.3], [1101.1, -1064.8], [1060.4, -1054.5], [1019.9, -1043.5], [979.6, -1031.8], [939.5, -1019.5], [899.8, -1006.5], [860.3, -993], [820.8, -978.8], [781.5, -964.2], [742.3, -948.9], [703.6, -933], [665, -916.4], [626.8, -899.1], [588.8, -881.1], [551.1, -862.6], [513.7, -843.6], [476.6, -824], [439.7, -804], [403.1, -783.4], [366.8, -762.4], [330.6, -740.7], [295, -719], [259.4, -696.8], [224.2, -673.9], [189.5, -650.1], [155.7, -625], [123, -598.4], [91.7, -569.5], [63, -539.1], [35.8, -506.6], [10.8, -472.6], [-11.9, -436.8], [-31.6, -399.3], [-46.9, -359.5], [-55.7, -317.7], [-60.1, -275.7], [-64.2, -234.1], [-67.7, -192.2], [-69.9, -150.2], [-71.5, -108.3], [-71.5, -66.2], [-71.5, -24.4], [-71.5, 17.5], [-71.5, 59.4], [-73, 101], [-75.5, 142.8], [-78.9, 184.3], [-83.9, 225.7], [-90.3, 267], [-99.6, 307.2], [-111.7, 347.1], [-125.5, 386.4], [-140.8, 425.1], [-157.5, 463.3], [-175.3, 501.2], [-193.9, 538.5], [-213.9, 575], [-235.8, 610.3], [-260, 643.9], [-287.1, 675.3], [-316.2, 705], [-346.5, 733.7], [-377.4, 761.8], [-408.1, 790.1], [-438.8, 818.4], [-470.6, 845.2], [-503.9, 870], [-540.7, 879.8], [-582.5, 878.7], [-625.5, 882.5], [-665.9, 897], [-703.1, 917.7], [-738.1, 940.6], [-773.6, 961.7], [-811.2, 978.3], [-850.7, 990.5], [-891.2, 1000.1], [-932.1, 1008.4], [-973.1, 1016.2], [-1014.3, 1024.3], [-1055.4, 1033.1], [-1096.3, 1043.3], [-1136.6, 1055.2], [-1176.5, 1068.6], [-1215.9, 1082.8], [-1255.2, 1097.4], [-1294.4, 1112], [-1333.7, 1126.2], [-1373.2, 1139.7], [-1412.9, 1152.2]];
+
+/* Les solides dehors, à leur taille. Ce qui se dessine dans bazar.js, environs.js et decor.js est repris ici en mètres, à la même place
+   et avec le même angle : une meule, une caisse ou une clôture arrêtent le perso, ou on monte dessus s'il est bas. Les tombes, les
+   bornes et les cairns reprennent les tirages de environs.js dans le même ordre, pour tomber aux mêmes endroits. */
+const alea = (graine) => { let g = graine; return () => { g = (g * 16807) % 2147483647; return g / 2147483647; }; };
+// Le point (cu, cv) du repère d'un objet posé en (ox, oz) et tourné de a.
+const enRepere = (ox, oz, a, cu, cv) => [ox + cu * Math.cos(a) + cv * Math.sin(a), oz - cu * Math.sin(a) + cv * Math.cos(a)];
+// Un pavé de L × W, centré en (cu, cv) dans le repère de l'objet, tourné en plus de ai.
+const pave = (ox, oz, a, cu, cv, L, W, ai = 0) => {
+  const [mx, mz] = enRepere(ox, oz, a, cu, cv), t = a + ai, c = Math.cos(t), s = Math.sin(t);
+  const p = (u, v) => [mx + u * c + v * s, mz - u * s + v * c];
+  return [p(-L / 2, -W / 2), p(L / 2, -W / 2), p(L / 2, W / 2), p(-L / 2, W / 2)];
+};
+// Un disque en douze côtés, en (x, z) du monde, ou centré dans le repère d'un objet.
+const disque = (x, z, r) => Array.from({ length: 12 }, (_, i) => [x + Math.cos((i / 12) * Math.PI * 2) * r, z + Math.sin((i / 12) * Math.PI * 2) * r]);
+const disqueObjet = (ox, oz, a, cu, cv, r) => { const [x, z] = enRepere(ox, oz, a, cu, cv); return disque(x, z, r); };
+// Une bande de l'épaisseur e le long du segment de p à q.
+const ruban = (p, q, e) => {
+  const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = (-(q[1] - p[1]) / L) * e / 2, nz = ((q[0] - p[0]) / L) * e / 2;
+  return [[p[0] + nx, p[1] + nz], [q[0] + nx, q[1] + nz], [q[0] - nx, q[1] - nz], [p[0] - nx, p[1] - nz]];
+};
+const carre = (x, z, c) => [[x - c / 2, z - c / 2], [x + c / 2, z - c / 2], [x + c / 2, z + c / 2], [x - c / 2, z + c / 2]];
+const milieuPoly = (poly) => [poly.reduce((s, p) => s + p[0], 0) / poly.length, poly.reduce((s, p) => s + p[1], 0) / poly.length];
+const enMonde = (ox, oz, pts) => pts.map(([x, z]) => [ox + x, oz + z]);
+// La distance d'un point à un contour (zéro dedans), pour écarter une clôture d'un mur.
+const distContour = (poly, x, z) => {
+  let d = 1e9, dedans = false;
+  for (let a = 0, b = poly.length - 1; a < poly.length; b = a, a += 1) {
+    const [ax, az] = poly[b], [bx, bz] = poly[a];
+    if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) dedans = !dedans;
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return dedans ? 0 : d;
+};
+
+// Un objet du bazar, d'après bazar.js : même origine, même angle (c.a, ou celui que bazar.js tire de la place), mêmes dimensions.
+// Une botte de foin fait 1,4 × 0,85 × 0,7 m ; un tas de bottes, trois bottes ; une caisse, un cube de son côté.
+function solidesBazar(c) {
+  const [ox, oz] = versMonde(c.x, c.y), a = c.a ?? ((c.x * 13.7 + c.y * 7.3) % 6.28), b = c.b || 0;
+  const bo = (poly, h) => ({ poly, y0: 0, y1: b + h, nom: c.t });
+  switch (c.t) {
+    case "tonneau": return [bo(disqueObjet(ox, oz, a, 0, 0, 0.39), 0.95)];
+    case "couche": return [bo(pave(ox, oz, a, 0, 0, 0.78, 1.0), 0.78)];
+    case "sac": return [bo(disqueObjet(ox, oz, a, 0, 0, 0.34), 0.55)];
+    case "sacs": return [bo(pave(ox, oz, a, 0, -0.15, 1.3, 1.18), 0.8)];
+    case "caisse": return [bo(pave(ox, oz, a, 0, 0, 0.95, 0.95), 0.95)];
+    case "grandeCaisse": return [bo(pave(ox, oz, a, 0, 0, 1.35, 1.35), 1.35)];
+    case "petiteCaisse": return [bo(pave(ox, oz, a, 0, 0, 0.62, 0.62), 0.62)];
+    case "table": return [bo(pave(ox, oz, a, 0, 0, 1.35, 1.0), 0.86)];
+    case "bidon": return [bo(disqueObjet(ox, oz, a, 0, 0, 0.19), 0.6)];
+    case "malle": return [bo(pave(ox, oz, a, 0, 0, 1.0, 0.58), 0.71)];
+    case "foin": return [bo(pave(ox, oz, a, 0, 0, 1.4, 0.85), 0.7)];
+    case "tas": return [bo(pave(ox, oz, a, -0.85, 0, 1.4, 0.85, 0.05), 0.7), bo(pave(ox, oz, a, 0.65, 0.05, 1.4, 0.85, -0.04), 0.7), bo(pave(ox, oz, a, -0.05, 0, 1.4, 0.85, 0.1), 1.4)];
+    case "planches": return [bo(pave(ox, oz, a, 0, 0, 2.7, 1.04), 0.55)];
+    case "seau": return [bo(disqueObjet(ox, oz, a, 0, 0, 0.15), 0.3)];
+    case "abreuvoir": return [bo(pave(ox, oz, a, 0, 0, 1.9, 0.8), 0.7)];
+    case "brouette": return [bo(pave(ox, oz, a, -0.08, 0, 1.52, 0.54), 0.75)];
+    case "latrines": return [bo(pave(ox, oz, a, 0, 0, 1.8, 1.8), 2.5)];
+    case "tasBois": return [bo(pave(ox, oz, a, 0, 0, 2.4, 0.8), 1.0), bo(disqueObjet(ox, oz, a, 0.5, 1.0, 0.3), 0.56)];
+    case "cage": return [bo(pave(ox, oz, a, 0, 0, 1.6, 1.36), 1.25), bo(pave(ox, oz, a, 0.2, 0.92, 0.3, 0.67), 0.52)];
+    case "charrette": return [bo(pave(ox, oz, a, 0, 0, 2.4, 1.9), 1.25), bo(pave(ox, oz, a, 1.8, 0, 1.2, 0.8), 0.45)];
+    // Le linge : deux poteaux, aux deux bouts de la corde (la corde est au-dessus de la tête).
+    case "linge": return [[c.x, c.y], [c.x2, c.y2]].map(([x, y]) => { const [px, pz] = versMonde(x, y); return { poly: carre(px, pz, 0.2), y0: 0, y1: 2.25, nom: "poteau du linge" }; });
+    default: return [];
+  }
+}
+
+// Les lieux et les routes : ce qui se dessine dans environs.js et decor.js, à la place de LIEUX, des routes et de la ville.
+function solidesDehors(existants) {
+  const out = [];
+  // Une clôture de bord de route ne se pose pas contre un bâtiment : on l'écarte d'un mètre de ses murs.
+  const presDUnMur = (x, z) => existants.some((s) => s.y1 > 3 && distContour(s.poly, x, z) < 1);
+  // Dans un lieu bâti, tout se pose au sol du lieu (comme dans environs.js) ; ailleurs, au sol de chaque point.
+  let gLieu = null;
+  // Un solide posé sur le sol : sa hauteur se compte au-dessus de la terre. Il descend assez bas pour tenir sur une pente.
+  const poser = (poly, h, nom, g = null) => { const [x, z] = milieuPoly(poly), base = g ?? gLieu ?? hauteur(x, z); out.push({ poly, y0: base - 6, y1: base + h, nom }); };
+  const pieu = (x, z, c, h, nom) => poser(carre(x, z, c), h, nom);
+  const cloture = (p, q, h, nom) => poser(ruban(p, q, 0.14), h, nom, gLieu ?? Math.max(hauteur(p[0], p[1]), hauteur(q[0], q[1])));
+  const suivre = (pts, h, nom) => { for (let i = 1; i < pts.length; i += 1) cloture(pts[i - 1], pts[i], h, nom); };
+  // Une tombe, comme tombe() dans environs.js : la croix (son montant, sa barre) ou la pierre, avec le même tirage de nombres.
+  const tombeSol = (r, ox, oz, a, x, z) => {
+    if (r() > 0.32) {
+      r(); r();
+      const h = 0.9 + r() * 0.4;
+      poser(pave(ox, oz, a, x, z - 0.95, 0.54, 0.12), h, "tombe");
+    } else {
+      const w = 0.28 + r() * 0.12, hh = 0.6 + r() * 0.3, ry = (r() - 0.5) * 0.25;
+      r();
+      poser(pave(ox, oz, a, x, z - 1, 2 * w, 0.1, ry), hh, "tombe");
+    }
+  };
+  // Les poteaux indicateurs : même calcul qu'auBord dans environs.js.
+  const auBord = (i, x, z) => {
+    const ro = ROUTES[i];
+    let m = 0, md = Infinity;
+    ro.p.forEach((q, k) => { const e = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (e < md) { md = e; m = k; } });
+    const a = ro.p[Math.max(0, m - 1)], b = ro.p[Math.min(ro.p.length - 1, m + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [ro.p[m][0] - ((b[1] - a[1]) / n) * (ro.l * 0.5 + 3.4), ro.p[m][1] + ((b[0] - a[0]) / n) * (ro.l * 0.5 + 3.4)];
+  };
+  // Le bord d'une route, à d mètres du point le plus proche de (x, z) : pour les épaves.
+  const bord = (i, x, z, d) => {
+    const ro = ROUTES[i];
+    let m = 0, md = Infinity;
+    ro.p.forEach((q, k) => { const e = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (e < md) { md = e; m = k; } });
+    const a = ro.p[Math.max(0, m - 1)], b = ro.p[Math.min(ro.p.length - 1, m + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [ro.p[m][0] - ((b[1] - a[1]) / n) * d, ro.p[m][1] + ((b[0] - a[0]) / n) * d];
+  };
+
+  // La ferme : ses meules, son moulin, sa galerie, ses clôtures, son épouvantail.
+  {
+    const [fx, fz] = [LIEUX.ferme.x, LIEUX.ferme.z];
+    gLieu = hauteur(fx, fz);
+    for (const [mx, mz, s] of [[0, 6, 1], [5, 3, 0.8], [33, -5, 1.15], [38, -2, 0.9]]) poser(disque(fx + mx, fz + mz, 1.6 * s), 2.72 * s, "meule");
+    // Le moulin est un treillis : on bloque son pied, les contreventements arrêtent le perso.
+    pieu(fx - 6, fz + 8, 4.8, 2.0, "pied du moulin");
+    poser(pave(fx, fz, 0, -24, -10.6, 12.8, 2.8), 0.45, "galerie");
+    for (const px of [-30, -26.4, -21.6, -18]) pieu(fx + px, fz - 9.4, 0.2, 3.05, "poteau de la galerie");
+    suivre(enMonde(fx, fz, [[-34, -30], [-34, 12], [-6, 14]]), 1.05, "clôture");
+    suivre(enMonde(fx, fz, [[30, -32], [46, -32], [46, -8], [30, -8]]), 1.05, "clôture");
+    for (const [x1, z1, x2, z2] of [[-74, -36, -38, -2], [-74, 4, -38, 34], [-30, 14, 2, 46]]) suivre(enMonde(fx, fz, [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]]), 1.05, "clôture");
+    pieu(fx - 56, fz - 20, 0.5, 2.4, "épouvantail");
+  }
+  // MacFarlane's Ranch : sa galerie, ses barriques et sa caisse, ses corrals, sa citerne, son portique.
+  {
+    const [rx, rz] = [LIEUX.ranch.x, LIEUX.ranch.z];
+    gLieu = hauteur(rx, rz);
+    poser(pave(rx, rz, 0, 0, -9.5, 24.8, 3), 0.55, "galerie");
+    for (const px of [-12.2, -7.3, -2.4, 2.4, 7.3, 12.2]) pieu(rx + px, rz - 10.8, 0.2, 3.2, "poteau de la galerie");
+    poser(pave(rx, rz, 0, 0, -11.35, 2.8, 0.7), 0.28, "marche");
+    for (const [cx, cz] of [[14, -9.4], [15, -9.2]]) poser(disqueObjet(rx, rz, 0, cx, cz, 0.39), 1.45, "barrique");
+    poser(pave(rx, rz, 0, -10, -9.6, 0.9, 0.9, 0.3), 1.45, "caisse");
+    suivre(enMonde(rx, rz, [[-58, -34], [-22, -34], [-22, -11], [-58, -11], [-58, -34]]), 1.05, "corral");
+    suivre(enMonde(rx, rz, [[22, -40], [58, -40], [58, -18], [22, -18], [22, -40]]), 1.05, "corral");
+    suivre(enMonde(rx, rz, [[-58, -11], [-58, 22], [-22, 22]]), 1.05, "corral");
+    pieu(rx - 15, rz + 16, 4.8, 2.0, "pied de la citerne");
+    for (const s of [-4.8, 4.8]) pieu(rx + s, rz - 44, 0.42, 6.4, "portique");
+  }
+  // Mercer Station : les bancs, les caisses et les barriques du quai, les poteaux de l'auvent et des panneaux, la citerne de la gare.
+  {
+    const [mx, mz] = [LIEUX.mercer.x, LIEUX.mercer.z];
+    gLieu = hauteur(mx, mz);
+    for (const bx of [-20, 18]) poser(pave(mx, mz, 0, bx, 2.22, 2.4, 0.54), 1.55, "banc");
+    for (const [cx, cz, cote, a, haut] of [[-16, 1.2, 0.9, 0.2, 1.4], [-15.2, 1.6, 0.7, -0.3, 1.2], [24, 1.8, 1.1, 0.5, 1.6], [11, 2, 1, 0.3, 1.5]]) poser(pave(mx, mz, 0, cx, cz, cote, cote, a), haut, "caisse");
+    for (const [cx, cz] of [[-11, 1.8], [-10, 2]]) poser(disqueObjet(mx, mz, 0, cx, cz, 0.39), 1.4, "barrique");
+    for (const px of [-6, 0, 6]) pieu(mx + px, mz + 0.5, 0.18, 3.5, "poteau de l'auvent");
+    for (const x of [-27.9, -24.1, 32.1, 35.9]) pieu(mx + x, mz + 2.4, 0.12, 3.5, "poteau du panneau");
+    pieu(mx + 17, mz + 6, 4.5, 2.0, "pied de la citerne de la gare");
+  }
+  // Coot's Chapel : les marches du clocher, le cimetière clos de piquets, ses tombes, son arbre mort.
+  {
+    const [cx, cz] = [LIEUX.chapelle.x, LIEUX.chapelle.z];
+    gLieu = hauteur(cx, cz);
+    poser(pave(cx, cz, 0, 0, -10.3, 3.4, 1.0), 0.34, "marche");
+    poser(pave(cx, cz, 0, 0, -11.3, 4, 1), 0.17, "marche");
+    suivre(enMonde(cx, cz, [[7, -11], [14.5, -11]]), 0.95, "clôture du cimetière");
+    suivre(enMonde(cx, cz, [[17, -11], [27, -11], [27, 11], [7, 11], [7, -11]]), 0.95, "clôture du cimetière");
+    pieu(cx + 14.5, cz - 11, 0.2, 1.6, "poteau du portail");
+    pieu(cx + 17, cz - 11, 0.2, 1.6, "poteau du portail");
+    const r = alea(2201);
+    for (let i = 0; i < 4; i += 1) for (let j = 0; j < 6; j += 1) {
+      if (r() < 0.2) continue;
+      const x = 9.6 + j * 2.9 + (r() - 0.5) * 0.6, z = -6.6 + i * 4.6 + (r() - 0.5) * 0.7;
+      tombeSol(r, cx, cz, 0, x, z);
+    }
+    poser(disque(cx + 25, cz - 8, 0.34), 2.5, "arbre mort");
+  }
+  // Odd Fellow's Rest : la clôture à portail, ses poteaux, ses tombes, ses deux arbres morts.
+  {
+    const [ox, oz] = [LIEUX.cimetiere.x, LIEUX.cimetiere.z];
+    gLieu = hauteur(ox, oz);
+    suivre(enMonde(ox, oz, [[-2.2, -16], [-19, -16], [-19, 16], [19, 16], [19, -16], [2.2, -16]]), 1.05, "clôture du cimetière");
+    pieu(ox - 2.2, oz - 16, 0.32, 4.1, "poteau du portail");
+    pieu(ox + 2.2, oz - 16, 0.32, 4.1, "poteau du portail");
+    const r = alea(4177);
+    for (let i = 0; i < 7; i += 1) for (let j = 0; j < 12; j += 1) {
+      if (r() < 0.22 || (Math.abs(j - 5.5) < 1.1 && i < 2)) continue;
+      const x = -16 + j * 2.9 + (r() - 0.5) * 0.7, z = -10 + i * 3.9 + (r() - 0.5) * 0.8;
+      tombeSol(r, ox, oz, 0, x, z);
+    }
+    poser(disque(ox - 14, oz - 6, 0.37), 2.5, "arbre mort");
+    poser(disque(ox + 15, oz + 11, 0.29), 2.5, "arbre mort");
+  }
+  // Two Crows : le chariot abandonné, les latrines, l'arbre mort.
+  {
+    const [kx, kz] = [LIEUX.corbeaux.x, LIEUX.corbeaux.z];
+    gLieu = hauteur(kx, kz);
+    poser(pave(kx, kz, 0, 10.5, 3.5, 3.6, 2.0, 0.8), 1.4, "chariot abandonné");
+    poser(pave(kx, kz, 0, -13, 5, 1.46, 1.46, 0.4), 2.45, "latrines");
+    // Le panneau de Two Crows : une planche à hauteur de tête, sur ses montants.
+    poser(ruban([kx - 3, kz + 8.2], [kx + 0.2, kz + 8.2], 0.1), 1.65, "panneau");
+    // Les deux poutres tombées dans la ruine, en travers, du sol jusqu'à la hauteur de la tête.
+    poser(ruban([kx - 1, kz - 5.4], [kx + 2.6, kz - 1.8], 0.28), 1.3, "poutre tombée");
+    poser(ruban([kx - 3, kz + 5.4], [kx + 0.5, kz + 2.8], 0.26), 1.3, "poutre tombée");
+    poser(disque(kx + 6, kz - 11, 0.38), 2.5, "arbre mort");
+  }
+  // Hanging Rock : l'arbre de la corde.
+  gLieu = null;
+  poser(disque(LIEUX.pendu.x, LIEUX.pendu.z, 0.62), 2.5, "arbre de la corde", hauteur(LIEUX.pendu.x, LIEUX.pendu.z));
+  poser(ruban([LIEUX.pendu.x - 4, LIEUX.pendu.z + 3], [LIEUX.pendu.x - 1.2, LIEUX.pendu.z + 3.2], 0.1), 1.65, "panneau", hauteur(LIEUX.pendu.x, LIEUX.pendu.z));
+  // Plainview : les derricks de la plaine du sud, leurs pieds, leur cabane.
+  for (const [x, z, h] of [[70, 1470, 24], [120, 1420, 26], [188, 1500, 23], [40, 1540, 25], [240, 1450, 27], [300, 1540, 24], [150, 1580, 26]]) {
+    pieu(x, z, 8.4, 2.0, "derrick");
+    poser(pave(x, z, 0, 7, 2, 3, 4), 2.4, "cabane du derrick");
+  }
+  // Le château d'eau et la citerne : leurs pieds.
+  for (const c of [CHATEAU, CITERNE]) {
+    const [x, z] = versMonde(c.x, c.y), j = c.r * ECHELLE * 0.7, h = c.pied + (c === CHATEAU ? 4.6 : 3.4);
+    pieu(x, z, 2 * j * 1.25 + 0.46, 2.0, c === CHATEAU ? "pied du château d'eau" : "pied de la citerne");
+  }
+  // Les poteaux indicateurs des carrefours (au sol de chaque point).
+  gLieu = null;
+  for (const [x, z] of [[-74, -11], [-46, 66], [66, 8], [48, 50], [78, -50], auBord(3, -40, 240), auBord(3, 40, 760), auBord(4, -470, 893), auBord(7, -400, -60), auBord(0, 640, -30), auBord(1, 240, -160), auBord(2, 200, 180), auBord(5, 86, -300)]) pieu(x, z, 0.17, 3.1, "poteau indicateur");
+  // Les poteaux du télégraphe le long de la voie : huit mètres, comme dans decor.js.
+  for (const [x, z] of POTEAUX_VOIE) pieu(x, z, 0.4, HAUT_POTEAU, "poteau du télégraphe");
+  // Les bords des routes : les bornes, les cairns et les croix, tirés comme dans abords() ; puis les clôtures ; puis les épaves.
+  {
+    const r = alea(4242);
+    ROUTES.forEach((ro) => {
+      let s = 0, suite = 110 + r() * 110;
+      for (let k = 1; k < ro.p.length; k += 1) {
+        const a = ro.p[k - 1], b = ro.p[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        s += L;
+        if (s < suite) continue;
+        suite = s + 210 + r() * 260;
+        if (Math.hypot(a[0], a[1]) < 130 || Math.abs(a[0]) > 1480 || Math.abs(a[1]) > 1480) continue;
+        const c = r() < 0.5 ? 1 : -1, dec = (ro.l * 0.5 + 2.2 + r() * 1.4) * c;
+        const x = a[0] - ((b[1] - a[1]) / L) * dec, z = a[1] + ((b[0] - a[0]) / L) * dec;
+        const t = r();
+        if (t < 0.52) { for (let i = 0; i < 6; i += 1) r(); pieu(x, z, 0.16, 1.25, "borne"); }
+        else if (t < 0.86) { for (let i = 0; i < 66; i += 1) r(); poser(disque(x, z, 0.55), 0.7, "cairn"); }
+        else { const ry = r() * 6.28; tombeSol(r, x, z, ry, 0, 0); }
+      }
+    });
+    // Les clôtures le long des terres : une barrière à 4,2 m du bord, comme cloture() dans environs.js.
+    const clotureRoute = (ro, test, cote) => {
+      const pts = [];
+      for (let k = 1; k < ro.p.length; k += 1) {
+        const a = ro.p[k - 1], b = ro.p[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        if (!test(a[0], a[1])) { if (pts.length) pts.length = 0; continue; }
+        const dec = (ro.l * 0.5 + 4.2) * cote;
+        const n = Math.max(1, Math.round(L / 9));
+        for (let q = 0; q <= n; q += 1) {
+          const u = q / n, x = a[0] + (b[0] - a[0]) * u - ((b[1] - a[1]) / L) * dec, z = a[1] + (b[1] - a[1]) * u + ((b[0] - a[0]) / L) * dec;
+          if (pts.length) {
+            const p = pts[pts.length - 1];
+            if (Math.hypot(p[0] - x, p[1] - z) < 2) continue;
+            if (!presDUnMur((p[0] + x) / 2, (p[1] + z) / 2)) cloture(p, [x, z], 1.05, "clôture de terre");
+          }
+          pts.push([x, z]);
+        }
+      }
+    };
+    const [est, , , , , , , ouest] = ROUTES;
+    clotureRoute(est, (x) => x > 1130 && x < 1270, 1);
+    clotureRoute(est, (x) => x > 1310 && x < 1450, 1);
+    clotureRoute(est, (x) => x > 1180 && x < 1420, -1);
+    clotureRoute(ouest, (x) => x < -780 && x > -1010, 1);
+    clotureRoute(ouest, (x) => x < -700 && x > -830, -1);
+    // Les épaves : la caisse de la voiture, et sa roue de face.
+    for (const [args, a] of [[[0, 300, -38, 7.5], 0.5], [[3, -30, 400, -7], 2], [[4, -300, 730, 7], 4.1]]) {
+      const [x, z] = bord(...args);
+      poser(pave(x, z, a, 0, 0, 3.4, 1.5), 1.1, "épave");
+      poser(pave(x, z, a, 1.3, -0.8, 1.16, 0.1), 1.16, "épave");
+      poser(pave(x, z, a, 2.95, 0.15, 2.3, 0.2), 0.62, "brancard de l'épave");
+    }
+  }
+  // Les derniers : le bois empilé, l'échafaudage, les caisses des estrades et du quai du docteur, les abreuvoirs des barres.
+  {
+    const [lx, lz] = versMonde(900, 470);
+    poser(pave(lx, lz, 0, 0, 0.45, 3.6, 1.16), 0.6, "bois empilé");
+    const [ex, ez] = versMonde(925, 480);
+    for (const [dx, dz] of [[0, 0], [2.4, 2.2], [-1.2, 1.3], [1.2, 3.5]]) pieu(ex + dx, ez + dz, 0.13, 5.2, "échafaudage");
+    for (const e of ESTRADES) {
+      const [cx, cz] = versMonde(e.poly[0][0] + 12, e.poly[0][1] + 15);
+      poser(pave(cx, cz, 0.2, 0, 0, 0.9, 0.9), e.h + 0.9, "caisse");
+      poser(pave(cx + 1.1, cz + 0.3, 0.5, 0, 0, 0.7, 0.7), e.h + 0.7, "caisse");
+      if (e.h > 0.5) poser(disqueObjet(cx, cz, 0, 2.2, -0.3, 0.39), e.h + 0.9, "barrique");
+    }
+    for (const [px, py, s, a] of [[165, 560, 1, 0.1], [156, 562, 0.8, 0.4], [168, 572, 0.9, 0.2]]) {
+      const [x, z] = versMonde(px, py);
+      poser(pave(x, z, a, 0, 0, s, s), PLATEFORME.h + s, "caisse");
+    }
+    // L'abreuvoir du paddock, et la barrière laissée ouverte à côté.
+    const [ax, az] = versMonde(236, 34);
+    poser(pave(ax, az, 0, 0, 0, 2.3, 0.7), 0.55, "abreuvoir du paddock");
+    poser(ruban(versMonde(...BARRIERE_PADDOCK[0]), versMonde(...BARRIERE_PADDOCK[1]), 0.1), 1.0, "barrière du paddock");
+    for (const b of BARRES) {
+      if (b.auge === false) continue;
+      const [[x1, z1], [x2, z2]] = b.points.map(([x, y]) => versMonde(x, y));
+      const ux = x2 - x1, uz = z2 - z1, L = Math.hypot(ux, uz);
+      poser(pave(x2 + (ux / L) * 1.3, z2 + (uz / L) * 1.3, -Math.atan2(uz, ux), 0, 0, 1.5, 0.6), 0.5, "abreuvoir");
+    }
+  }
+  return out;
 }
 
 // Tout ce qui arrête les persos ou les porte : des prismes (contour en mètres, y0 → y1).
@@ -617,12 +926,8 @@ export function solides() {
     const tx = -c.uz * 0.36, tz = c.ux * 0.36, l0 = -0.4, l1 = 2.05;
     out.push({ poly: [[c.barreX + c.ux * l0 + tx, c.barreZ + c.uz * l0 + tz], [c.barreX + c.ux * l1 + tx, c.barreZ + c.uz * l1 + tz], [c.barreX + c.ux * l1 - tx, c.barreZ + c.uz * l1 - tz], [c.barreX + c.ux * l0 - tx, c.barreZ + c.uz * l0 - tz]], y0: 0, y1: 1.5, nom: "cheval" });
   }
-  for (const c of BAZAR) {
-    if (c.solide === false) continue;
-    const [m, h] = TAILLES[c.t] || [0.4, 0.9];
-    const q = m / ECHELLE;
-    out.push(prisme(rect(c.x - q, c.y - q, c.x + q, c.y + q), 0, (c.b || 0) + h, c.t));
-  }
+  // Le bazar, à la forme de chaque objet (voir solidesBazar), puis les lieux et les routes (voir solidesDehors).
+  for (const c of BAZAR) if (c.solide !== false) out.push(...solidesBazar(c));
   // Les lieux bâtis des environs : leurs murs, en mètres, à la hauteur du terrain.
   for (const s of SOLIDES_ENVIRONS) {
     const y = hauteur(s.cx, s.cz);
@@ -681,5 +986,7 @@ export function solides() {
     const ca = Math.cos(c.a) * 12, sa = Math.sin(c.a) * 12, cb = -Math.sin(c.a) * 7, sb = Math.cos(c.a) * 7;
     out.push(prisme([[c.x - ca - cb, c.y - sa - sb], [c.x + ca - cb, c.y + sa - sb], [c.x + ca + cb, c.y + sa + sb], [c.x - ca + cb, c.y - sa + sb]], 0, 1.1, "chariot"));
   }
+  // Les lieux, les routes et les pieux du dehors : en dernier, pour voir les murs déjà posés.
+  out.push(...solidesDehors(out));
   return out;
 }
