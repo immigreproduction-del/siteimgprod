@@ -24,17 +24,37 @@ function creerBouffees(scene, n = 420) {
   geo.setAttribute("taille", new THREE.BufferAttribute(taille, 1));
   geo.setAttribute("alpha", new THREE.BufferAttribute(alpha, 1));
   geo.setAttribute("teinte", new THREE.BufferAttribute(teinte, 3));
-  const uniforms = { echelle: { value: 600 }, jour: { value: 1 } };
+  const age = new Float32Array(n);
+  geo.setAttribute("age", new THREE.BufferAttribute(age, 1));
+  const uniforms = { echelle: { value: 600 }, jour: { value: 1 }, tBruit: K.GLOB.tBruitG, uSoleil: { value: new THREE.Vector3(0, 1, 0) }, uSoleilC: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(0.5, 0.5, 0.5) }, tProfS: { value: null }, uResS: { value: new THREE.Vector2(1, 1) }, uNF: { value: new THREE.Vector2(0.5, 9000) } };
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms,
-    vertexShader: `attribute float taille; attribute float alpha; attribute vec3 teinte; uniform float echelle; varying float a; varying vec3 c;
-      void main(){ a = alpha; c = teinte; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = taille * echelle / -mv.z; gl_Position = projectionMatrix * mv; }`,
-    // Une bouffée de dessin animé : un disque plein, un trait sombre au bord, un côté plus clair.
-    fragmentShader: `varying float a; varying vec3 c; uniform float jour;
-      void main(){ vec2 p = gl_PointCoord - 0.5; float r = length(p); if (r > 0.5 || a < 0.01) discard;
-        float bord = smoothstep(0.42, 0.47, r) * step(0.5, a); float reflet = smoothstep(0.1, -0.25, p.x + p.y);
-        vec3 couleur = mix(c * (0.84 + 0.16 * reflet), c * 0.5, bord) * jour;
-        gl_FragColor = vec4(couleur, a * (1.0 - smoothstep(0.47, 0.5, r))); }`,
+    vertexShader: `attribute float taille; attribute float alpha; attribute float age; attribute vec3 teinte; uniform float echelle; varying float a; varying float vAge; varying vec3 c; varying float vZ; varying float vGr; varying vec3 vDroite; varying vec3 vHaut; varying vec3 vFace;
+      void main(){ a = alpha; c = teinte; vAge = age; vec4 mv = modelViewMatrix * vec4(position, 1.0); vZ = -mv.z; gl_PointSize = taille * echelle / -mv.z; vGr = taille; gl_Position = projectionMatrix * mv;
+        mat3 inv = transpose(mat3(viewMatrix)); vDroite = inv * vec3(1.0, 0.0, 0.0); vHaut = inv * vec3(0.0, 1.0, 0.0); vFace = inv * vec3(0.0, 0.0, 1.0); }`,
+    fragmentShader: `varying float a; varying float vAge; varying vec3 c; varying float vZ; varying float vGr; varying vec3 vDroite; varying vec3 vHaut; varying vec3 vFace;
+      uniform float jour; uniform sampler2D tBruit; uniform vec3 uSoleil, uSoleilC, uAmb; uniform highp sampler2D tProfS; uniform vec2 uResS, uNF;
+      void main(){
+        vec2 p = (gl_PointCoord - 0.5) * vec2(2.0, -2.0);
+        // Le bord : mangé par le bruit, de plus en plus quand la bouffée s'étire.
+        float n = texture2D(tBruit, gl_PointCoord * 0.33 + vAge * 0.07 + c.xy * 3.0).r;
+        float r = length(p) + (n - 0.5) * (0.28 + vAge * 0.35);
+        if (r > 1.0 || a < 0.01) discard;
+        float z = sqrt(max(1.0 - r * r, 0.0));
+        vec3 N = normalize(vDroite * p.x + vHaut * p.y + vFace * z);
+        float nl = dot(N, uSoleil) * 0.5 + 0.5;
+        // Deux plans de lumière : un clair, une ombre. Ça reste dessiné.
+        float eclaire = smoothstep(0.38, 0.62, nl);
+        vec3 couleur = c * (uAmb + uSoleilC * eclaire * 0.72);
+        // Le fondu avec ce qui est derrière : on regarde la profondeur du décor.
+        float dec = texture2D(tProfS, gl_FragCoord.xy / uResS).r;
+        float nd = dec * 2.0 - 1.0;
+        float zDec = 2.0 * uNF.x * uNF.y / (uNF.y + uNF.x - nd * (uNF.y - uNF.x));
+        float fondu = clamp((zDec - vZ + z * vGr * 0.3) / max(vGr * 0.5, 0.08), 0.0, 1.0);
+        float bord = 1.0 - smoothstep(0.72, 1.0, r);
+        float vie = 1.0 - smoothstep(0.55, 1.0, vAge);
+        gl_FragColor = vec4(couleur * mix(0.42, 1.0, jour), a * bord * fondu * vie);
+      }`,
   });
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
@@ -53,6 +73,7 @@ function creerBouffees(scene, n = 420) {
       teinte[i * 3 + 1] = c[1];
       teinte[i * 3 + 2] = c[2];
     },
+    uniforms,
     maj(dt, hauteurEcran, jour) {
       uniforms.echelle.value = hauteurEcran / (2 * Math.tan((40 * Math.PI) / 360));
       uniforms.jour.value = jour;
@@ -67,10 +88,11 @@ function creerBouffees(scene, n = 420) {
         pos[i * 3] = b.x;
         pos[i * 3 + 1] = b.y;
         pos[i * 3 + 2] = b.z;
-        taille[i] = (b.t0 + (b.t1 - b.t0) * t) * (t > 0.72 ? (1 - t) / 0.28 : 1);
+        taille[i] = (b.t0 + (b.t1 - b.t0) * Math.sqrt(t)) * 1.5;
         alpha[i] = b.a;
+        age[i] = t;
       }
-      geo.attributes.position.needsUpdate = geo.attributes.taille.needsUpdate = geo.attributes.alpha.needsUpdate = geo.attributes.teinte.needsUpdate = true;
+      geo.attributes.position.needsUpdate = geo.attributes.taille.needsUpdate = geo.attributes.alpha.needsUpdate = geo.attributes.teinte.needsUpdate = geo.attributes.age.needsUpdate = true;
     },
   };
 }
@@ -258,11 +280,23 @@ export function creerVie(scene, decor, solides) {
     g.fillRect(0, 0, 128, 128);
     return new THREE.CanvasTexture(c);
   })();
-  const matHalo = new THREE.PointsMaterial({ map: texHalo, size: 3.4, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false });
+  const matHalo = new THREE.PointsMaterial({ map: texHalo, size: 1.15, sizeAttenuation: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false });
   const pointsHalo = new THREE.Points(halos, matHalo);
   pointsHalo.renderOrder = 4;
   pointsHalo.frustumCulled = false;
   scene.add(pointsHalo);
+
+  // ---- Les papillons de nuit autour des lanternes. De tout petits points clairs, qui zigzaguent.
+  const nbPap = 90;
+  const posPap = new Float32Array(nbPap * 3);
+  const geoPap = new THREE.BufferGeometry();
+  geoPap.setAttribute("position", new THREE.BufferAttribute(posPap, 3));
+  const matPap = new THREE.PointsMaterial({ color: "#ffe9c2", size: 0.05, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false });
+  const papillons = new THREE.Points(geoPap, matPap);
+  papillons.frustumCulled = false;
+  scene.add(papillons);
+  const volPap = Array.from({ length: nbPap }, () => ({ l: 0, a: r() * 6.28, b: r() * 6.28, v: 2.5 + r() * 3, R: 0.25 + r() * 0.5 }));
+  let tPap = 0;
 
   // ---- Les boules d'herbe qui roulent dans la rue et le désert.
   const geoBoule = boulePiquante();
@@ -375,11 +409,12 @@ export function creerVie(scene, decor, solides) {
   return {
     // Pour les essais : à quel moment du passage du train, et où en est la diligence (0 à 1).
     regler(o) { if (o.train !== undefined) tTrain = o.train; if (o.diligence !== undefined) dT = o.diligence; },
+    bouffees,
     maj(dt, now, corps, camera, etat, hauteurEcran) {
       const jour = 0.35 + 0.65 * etat.teinte;
 
       // Les lumières du soir.
-      matHalo.opacity = etat.lampes * 0.72;
+      matHalo.opacity = etat.lampes * 0.4;
 
       // Le moulin.
       rotor.rotation.z += dt * 0.9;
@@ -406,6 +441,29 @@ export function creerVie(scene, decor, solides) {
       if (corps.sol && vit > 3 && tPas <= 0 && corps.y < 0.05) {
         tPas = 0.22;
         bouffees.emettre(corps.x + (qq() - 0.5) * 0.3, 0.12, corps.z + (qq() - 0.5) * 0.3, { duree: 0.7, vy: 0.3, t0: 0.12, t1: 0.42, a: 0.3, c: couleurPoussiere });
+      }
+
+      // Les papillons.
+      matPap.opacity = etat.lampes * 0.9;
+      papillons.visible = etat.lampes > 0.05;
+      if (papillons.visible && MONDE.lanternes.length) {
+        tPap -= dt;
+        if (tPap <= 0) {
+          // Chaque lanterne proche reçoit les siens.
+          tPap = 1.2;
+          const proches = MONDE.lanternes.map((l) => [l, (l.x - corps.x) ** 2 + (l.z - corps.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 15).map((e) => e[0]);
+          volPap.forEach((p, i) => { p.l = proches[i % proches.length]; });
+        }
+        const T = now * 0.001;
+        volPap.forEach((p, i) => {
+          const L = p.l;
+          if (!L) return;
+          const t = T * p.v;
+          posPap[i * 3] = L.x + Math.sin(t + p.a) * p.R + Math.sin(t * 2.7 + p.b) * 0.12;
+          posPap[i * 3 + 1] = L.y - 0.1 + Math.sin(t * 1.3 + p.b) * p.R * 0.7;
+          posPap[i * 3 + 2] = L.z + Math.cos(t * 0.9 + p.a) * p.R + Math.cos(t * 3.1 + p.b) * 0.12;
+        });
+        geoPap.attributes.position.needsUpdate = true;
       }
 
       // Les boules d'herbe.
@@ -521,6 +579,12 @@ export function creerVie(scene, decor, solides) {
         q.f.maj(q.x, y, q.z, q.vx, q.vz, camera, now, dt, etat.teinte, vue);
       }
 
+      {
+        const U = bouffees.uniforms;
+        U.uSoleil.value.copy(etat.dirOmbre);
+        U.uSoleilC.value.copy(etat.soleilL).multiplyScalar(0.55);
+        U.uAmb.value.copy(etat.ambCiel).lerp(etat.ambSol, 0.3).multiplyScalar(1.3);
+      }
       bouffees.maj(dt, hauteurEcran, jour);
     },
   };

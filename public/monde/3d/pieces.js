@@ -378,7 +378,7 @@ export function atelier(groupe, couleurs = {}) {
     if (matiere.userData?.bardeaux) {
       const gb = bardeaux(points, ++compteLames);
       if (gb) {
-        const b = new THREE.Mesh(gb, K.matiereLame(matiere));
+        const b = new THREE.Mesh(gb, K.matiereBardeau(matiere));
         b.userData.lames = true;
         b.receiveShadow = true;
         parent.add(b);

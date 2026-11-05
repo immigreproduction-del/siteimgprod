@@ -73,7 +73,7 @@ function apparence() {
 // Les couvre-chefs du Kafmonde qui vont dans l'Ouest : casquette, bob, haut-de-forme.
 const CHAPEAUX_OUEST = [2, 4, 11, 4, 2];
 const ANIM = () => ({ walk: 0, climb: 0, blinkAt: performance.now() + 2000 + Math.random() * 3000, blinkUntil: 0, turn: 1, breath: Math.random() * 3, still: 0, gazeX: 0, gazeY: 0 });
-const TOILE_FIG = 180, ZOOM_FIG = TOILE_FIG / (COTE / ZOOM), PIEDS_FIG = (PIEDS / COTE) * TOILE_FIG;
+const TOILE_FIG = 256, ZOOM_FIG = TOILE_FIG / (COTE / ZOOM), PIEDS_FIG = (PIEDS / COTE) * TOILE_FIG;
 let tourDeToile = 0;
 /* Un passant : le dessin du Kafmonde, avec une apparence tirée de sa graine. Toile dessinée six fois par seconde, et seulement quand il est assez près. */
 // Le ciel du moment : le perso le reçoit à chaque image, les figurants s'en servent pour leur ombre.

@@ -21,7 +21,7 @@ const BASE = {
   // aplat : le ciel éclaire pareil partout ; chaud : l'ombre tire vers le chaud ; brille : les reflets du soleil ; ao, couvert, rebond : les recoins, le dessous des auvents, la lumière renvoyée par le sol.
   cel: 0, seuil: 0.3, doux: 0.05, tan: 0.012, aplat: 0, chaud: 0, brille: 0.5, ao: 1, couvert: 1, rebond: 1, soleil: 1, ciel: 1,
   // L'encre : force, épaisseur, épaisseur du contour, force des plis et des changements de matière ; teinte : le trait prend la couleur de ce qu'il borde.
-  encre: 0, largeur: 1, contour: 1.6, plis: 0.8, idTrait: 0.7, teinte: 0, couleurEncre: "#1c100a", creux: 0.4, hach: 0, trame: 0,
+  encre: 0, largeur: 1, contour: 1.6, plis: 0.8, idTrait: 0.7, teinte: 0, couleurEncre: "#1c100a", creux: 0.4, hach: 0, trame: 0, lames: 1,
   // L'air.
   vol: 0.6, brume: 1, chaleur: 0.4,
   // Le ciel : aplat 0 (des volumes) à 1 (des à-plats francs).
@@ -35,8 +35,19 @@ export const STYLES = {
   net: S({
     nom: "Kafmonde net — le dessin propre", resume: "Un trait sûr, des aplats francs, le soleil tranché : ce que le 2D fait de mieux.",
     detail: 0.75, relief: 0.35, patine: 0.4, cel: 0.8, seuil: 0.2, doux: 0.05, tan: 0.004, aplat: 0.35, chaud: 0.55, brille: 0.12, ao: 0.62, couvert: 0.55, rebond: 1.2,
-    encre: 1, largeur: 1.15, contour: 1.7, plis: 0.85, idTrait: 0.9, teinte: 0.32, creux: 0.55,
+    encre: 1, largeur: 1.15, contour: 1.7, plis: 0.85, idTrait: 0.9, teinte: 0.32, creux: 0.55, lames: 0.45,
     vol: 0.35, brume: 0.9, chaleur: 0, cielAplat: 0.85, cielSat: 1.05, expo: 1, sat: 1.1, contraste: 1.03, vignette: 0.05, nettete: 0.5, bloom: 0.34,
+  }),
+  ligneclaire: S({
+    nom: "Ligne claire — l'album de 1955", resume: "Hergé, Jacobs : un seul trait, partout le même, des couleurs posées à plat, l'ombre réduite à sa plus simple forme. Tout se lit du premier coup d'œil.",
+    detail: 0, relief: 0, patine: 0, cel: 1, seuil: 0.14, doux: 0.006, tan: 0.0008, aplat: 1, chaud: 0.3, brille: 0, ao: 0, couvert: 0.25, rebond: 0.25,
+    encre: 1, largeur: 0.82, contour: 1.25, plis: 1, idTrait: 1, teinte: 0, couleurEncre: "#120f0d", creux: 0,
+    vol: 0, brume: 0.55, chaleur: 0, cielAplat: 1, cielSat: 0.92, sat: 1.04, contraste: 1.02, nettete: 0.6, bloom: 0,
+  }),
+  papier: S({
+    nom: "Papier découpé — le théâtre de carton", resume: "Plus aucun trait : la ville est faite de feuilles de couleur, chaque plan posé sur le suivant et lui jetant son ombre. Le 2D le plus franc, dans une vraie profondeur.",
+    detail: 0, relief: 0, patine: 0, cel: 1, seuil: 0.14, doux: 0.01, tan: 0.0012, aplat: 0.9, chaud: 0.4, brille: 0, ao: 0, couvert: 0.5, rebond: 0.4, creux: 0,
+    encre: 0, vol: 0, brume: 0.5, chaleur: 0, cielAplat: 1, cielSat: 0.9, sat: 1.02, contraste: 1, nettete: 0.3, bloom: 0, papier: 1, mode: 3,
   }),
   blueberry: S({
     nom: "Blueberry — la ligne de Giraud", resume: "La grande BD de western : un trait fin et précis, des hachures nettes dans l'ombre, des couleurs d'imprimerie, un ciel immense.",
@@ -47,7 +58,7 @@ export const STYLES = {
   technicolor: S({
     nom: "Technicolor 1956 — le film", resume: "Plus un trait : la vraie lumière, la matière, la poussière dans les rayons, le grain et le format large de La Prisonnière du désert.",
     detail: 1, relief: 1, patine: 1, tan: 0.016, brille: 0.8, ao: 1, couvert: 1, rebond: 1.05, soleil: 1.22, ciel: 0.82, creux: 0.16,
-    vol: 0.6, brume: 0.85, chaleur: 0.6, cielSat: 1.3, expo: 1, film: 1, sat: 1.06, contraste: 1.1, vignette: 0.22, grain: 0.024, nettete: 0.25, ouverture: 0.1, bloom: 0.55, flare: 0.45, cadre: 2.39, ombresC: [0.9, 0.97, 1.16], clairsC: [1.02, 1.0, 0.98],
+    vol: 0.55, brume: 0.65, chaleur: 0.5, cielSat: 1.3, expo: 1.06, film: 1, sat: 1.1, contraste: 1.14, vignette: 0.2, grain: 0.022, nettete: 0.3, ouverture: 0.05, bloom: 0.5, flare: 0.45, cadre: 2.39, ombresC: [0.9, 0.97, 1.16], clairsC: [1.02, 1.0, 0.98],
   }),
   maquette: S({
     nom: "La maquette — un diorama vivant", resume: "Une ville miniature sous une lampe : les persos 2D dans un décor précieux, le flou de l'objectif macro, des lumières qui bavent, façon HD-2D.", vue: { tangage: 0.62, distance: 26 },
@@ -433,7 +444,7 @@ const COMPOSE_FS = /* glsl */`
   uniform sampler2D tLum, tAlbedo, tNorm, tEmis, tBruit;
   uniform vec2 uRes;
   uniform vec3 uCam, uEncreC;
-  uniform float uEncre, uLargeur, uContour, uPlis, uIdTrait, uTeinte, uCreux, uHach, uMode, uNuit, uTanFov;
+  uniform float uEncre, uLargeur, uContour, uPlis, uIdTrait, uTeinte, uCreux, uHach, uMode, uNuit, uTanFov, uLames;
   varying vec2 vUv;
 
   float izA(vec2 uv) { return izDe(texture2D(tProf, uv).r); }
@@ -516,7 +527,7 @@ const COMPOSE_FS = /* glsl */`
     vec2 ar2 = aretes(uv, r2 * pxU, izC);
     float idT = uIdTrait > 0.01 ? bordId(uv, r1 * pxU) : 0.0;
     // Le masque de la matière : tout (1), ou seulement les grandes silhouettes (0,4), ou rien (0).
-    float tout = smoothstep(0.62, 0.9, masque);
+    float tout = (masque > 0.6 && masque < 0.8) ? uLames : smoothstep(0.62, 0.9, masque);
     float grand = smoothstep(0.2, 0.36, masque) * smoothstep(0.004, 0.016, gSaut);
     float trait = max(max(ar.x * uPlis, ar.y * 0.82 * uPlis) * tout, max(ar2.x * max(tout, grand), idT * uIdTrait * (1.0 - loin * 0.6) * tout));
     float encre = clamp(trait * uEncre, 0.0, 1.0);
@@ -565,14 +576,54 @@ const COMPOSE_FS = /* glsl */`
         float pxM = zC * 2.0 * uTanFov / uRes.y;
         float l = pow(clamp(lum(c) * 1.05, 0.0, 1.0), 0.62);
         float a1 = 1.0 - l;
-        float s1 = taille(plan(P, N, abs(N.y) > 0.72 ? 0.0 : 1.5708), pxM, 5.0 * echelle, a1 * 0.92);
-        float s2 = taille(plan(P, N, 0.78), pxM, 5.0 * echelle, (a1 - 0.45) * 1.1);
-        float s3 = taille(plan(P, N, -0.78), pxM, 5.0 * echelle, (a1 - 0.68) * 1.3);
+        float s1, s2, s3;
+        if (abs(N.y) > 0.72) {
+          vec2 pE = uv * uRes / echelle;
+          float ond = (texture2D(tBruit, P.xz * 0.21).r - 0.5) * 2.4;
+          float t1 = abs(fract((pE.y + ond) / 5.0) - 0.5) * 2.0;
+          float t2 = abs(fract((pE.y + pE.x * 0.42 + ond) / 5.0) - 0.5) * 2.0;
+          float t3 = abs(fract((pE.y - pE.x * 0.42 + ond) / 5.0) - 0.5) * 2.0;
+          s1 = 1.0 - smoothstep(a1 * 0.92 - 0.14, a1 * 0.92 + 0.14, t1);
+          s2 = 1.0 - smoothstep((a1 - 0.45) * 1.1 - 0.14, (a1 - 0.45) * 1.1 + 0.14, t2);
+          s3 = 1.0 - smoothstep((a1 - 0.68) * 1.3 - 0.14, (a1 - 0.68) * 1.3 + 0.14, t3);
+        } else {
+          s1 = taille(plan(P, N, 1.5708), pxM, 5.0 * echelle, a1 * 0.92);
+          s2 = taille(plan(P, N, 0.78), pxM, 5.0 * echelle, (a1 - 0.45) * 1.1);
+          s3 = taille(plan(P, N, -0.78), pxM, 5.0 * echelle, (a1 - 0.68) * 1.3);
+        }
         noir = max(s1 * smoothstep(0.03, 0.12, a1), max(s2 * step(0.45, a1), s3 * step(0.68, a1)));
         noir = max(noir, smoothstep(0.95, 1.0, a1));
       }
       c = mix(papier, couleurEncre, clamp(max(noir, encre), 0.0, 1.0));
       c = pow(c, vec3(2.2));
+    } else if (uMode > 2.5 && uMode < 3.5) {
+      // Le papier découpé : des aplats, trois niveaux de lumière, et chaque forme jette son ombre sur ce qui est derrière elle.
+      float om = 0.0;
+      for (float k = 1.0; k < 8.0; k += 1.0) {
+        // La lumière vient d'en haut à gauche : l'ombre tombe en bas à droite, comme une feuille posée sur une autre.
+        vec2 o = vec2(-0.7, 0.72) * k * 3.4 * echelle * pxU;
+        float z2 = 1.0 / izA(uv + o);
+        float devant = ciel > 0.5 ? step(z2, 8000.0) : smoothstep(0.01, 0.04, (zC - z2) / zC) * step(0.3, zC - z2);
+        om = max(om, devant * (1.0 - smoothstep(4.0, 8.0, k) * 0.7));
+      }
+      vec3 plat;
+      if (ciel > 0.5) {
+        // Le ciel : cinq feuilles de bleu, découpées d'un seul geste.
+        float l = lum(c);
+        float nv = max(floor(pow(clamp(l, 0.0, 1.5), 0.7) * 6.0 + 0.5) / 6.0, 0.5 * pow(clamp(l, 0.001, 1.5), 0.7));
+        plat = c * nv / max(pow(clamp(l, 0.001, 1.5), 0.7), 0.02);
+      } else if (!eclaire) {
+        plat = c;
+      } else {
+        float l = lum(c) / max(lum(albedo) + 0.02, 0.02);
+        float nv = l < 0.32 ? 0.42 : l < 0.62 ? 0.62 : l < 1.05 ? 0.9 : 1.1;
+        plat = albedo * nv * vec3(1.02, 1.0, 0.96);
+        // La couleur de la feuille reste franche : une feuille par matière.
+      }
+      // Le bord de la feuille attrape un rien de lumière.
+      float bordF = clamp(ar2.x * 0.7, 0.0, 1.0);
+      plat *= 1.0 + bordF * 0.18;
+      c = mix(plat, plat * vec3(0.3, 0.26, 0.38), om * 0.8);
     } else if (uMode > 1.5 && uMode < 2.5) {
       // L'encre noire : ce qui est au soleil est blanc, le reste est noir, le ciel a la seule couleur.
       if (ciel > 0.5) {
@@ -1064,7 +1115,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   let mLum = faireLum();
 
   // L'encre.
-  const uComp = {
+  const uComp = { uLames: { value: 1 },
     ...commun, tLum: { value: rtLum.texture }, tAlbedo: { value: rtG.textures[1] }, tNorm: { value: rtG.textures[2] }, tEmis: { value: rtG.textures[0] }, tBruit: { value: BRUIT }, uRes: { value: new THREE.Vector2() },
     uCam: { value: new THREE.Vector3() }, uEncreC: { value: new THREE.Color() }, uEncre: { value: 1 }, uLargeur: { value: 1 }, uContour: { value: 1.6 }, uPlis: { value: 1 }, uIdTrait: { value: 1 }, uTeinte: { value: 0 }, uCreux: { value: 1 }, uHach: { value: 0 }, uMode: { value: 0 }, uNuit: { value: 0 }, uTanFov: { value: 0.27 },
   };
@@ -1320,6 +1371,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       // L'encre.
       uComp.uCam.value.copy(camera.position);
       uComp.uEncre.value = s.encre;
+      uComp.uLames.value = s.lames;
       uComp.uLargeur.value = s.largeur;
       uComp.uContour.value = s.contour;
       uComp.uPlis.value = s.plis;
@@ -1457,6 +1509,8 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
     },
     oublierOmbres() { ombres.gestion?.oublier(); debut = true; },
     get ombres() { return ombres.gestion; },
+    get profondeurDecor() { return rtProf.texture; },
+    get tailleImage() { return [W, H]; },
   };
   return obj;
 }

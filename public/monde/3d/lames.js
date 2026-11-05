@@ -92,9 +92,9 @@ export function lamesMur(L, y0, haut, trous, l, graine = 1) {
         const uv = (x, y) => [y + vU, (x - u) + vV];
         const x0 = u, x1 = u + w;
         T.quad([x0 + dc, a, z], [x1 - dc, a, z], [x1 - dc, b, z], [x0 + dc, b, z], [0, 0, 1], uv(x0, a), uv(x1, a), uv(x1, b), uv(x0, b), ton);
-        const nG = unit(-0.75, 0, 0.66), nD = unit(0.75, 0, 0.66);
-        T.quad([x0, a, 0], [x0 + dc, a, z], [x0 + dc, b, z], [x0, b, 0], nG, uv(x0, a), uv(x0 + dc, a), uv(x0 + dc, b), uv(x0, b), ton * 0.82);
-        T.quad([x1 - dc, a, z], [x1, a, 0], [x1, b, 0], [x1 - dc, b, z], nD, uv(x1 - dc, a), uv(x1, a), uv(x1, b), uv(x1 - dc, b), ton * 0.82);
+        const nG = unit(-0.3, 0, 0.95), nD = unit(0.3, 0, 0.95);
+        T.quad([x0, a, 0], [x0 + dc, a, z], [x0 + dc, b, z], [x0, b, 0], nG, uv(x0, a), uv(x0 + dc, a), uv(x0 + dc, b), uv(x0, b), ton * 0.44);
+        T.quad([x1 - dc, a, z], [x1, a, 0], [x1, b, 0], [x1 - dc, b, z], nD, uv(x1 - dc, a), uv(x1, a), uv(x1, b), uv(x1 - dc, b), ton * 0.44);
         // Le bout de la planche.
         T.quad([x0 + dc, b, z], [x1 - dc, b, z], [x1, b, 0], [x0, b, 0], [0, 1, 0], uv(x0, b), uv(x1, b), uv(x1, b), uv(x0, b), ton * 1.05);
       }
@@ -144,13 +144,18 @@ export function lamesMur(L, y0, haut, trous, l, graine = 1) {
             const pent = pas > 0 ? (zB - zH) / pas : 0;
             const n = unit(0, pent, 1);
             const z1 = zB - ((h1 - yb) / pas) * (zB - zH), z2 = zB - ((h2 - yb) / pas) * (zB - zH);
-            T.quad([u1, yb, zB], [u2, yb, zB], [u2, h2, z2], [u1, h1, z1], n, uv(u1, yb), uv(u2, yb), uv(u2, h2), uv(u1, h1), ton);
+            const levre = 0.017;
+            if (Math.min(h1, h2) > yb + levre * 1.5) {
+              const zL = zB - (levre / pas) * (zB - zH);
+              T.quad([u1, yb, zB], [u2, yb, zB], [u2, yb + levre, zL], [u1, yb + levre, zL], n, uv(u1, yb), uv(u2, yb), uv(u2, yb + levre), uv(u1, yb + levre), ton * 0.36);
+              T.quad([u1, yb + levre, zL], [u2, yb + levre, zL], [u2, h2, z2], [u1, h1, z1], n, uv(u1, yb + levre), uv(u2, yb + levre), uv(u2, h2), uv(u1, h1), ton);
+            } else T.quad([u1, yb, zB], [u2, yb, zB], [u2, h2, z2], [u1, h1, z1], n, uv(u1, yb), uv(u2, yb), uv(u2, h2), uv(u1, h1), ton);
             T.quad([u1, yb, 0], [u2, yb, 0], [u2, yb, zB], [u1, yb, zB], [0, -1, 0], uv(u1, yb), uv(u2, yb), uv(u2, yb), uv(u1, yb), ton * 0.7);
           } else {
             const z = 0.016 + r() * 0.012, dc = 0.007;
             const n0 = [0, 0, 1];
             T.quad([u1, yb + dc, z], [u2, yb + dc, z], [u2, h2 - dc, z], [u1, h1 - dc, z], n0, uv(u1, yb), uv(u2, yb), uv(u2, h2), uv(u1, h1), ton);
-            T.quad([u1, yb, 0], [u2, yb, 0], [u2, yb + dc, z], [u1, yb + dc, z], unit(0, -0.75, 0.66), uv(u1, yb), uv(u2, yb), uv(u2, yb), uv(u1, yb), ton * 0.78);
+            T.quad([u1, yb, 0], [u2, yb, 0], [u2, yb + dc, z], [u1, yb + dc, z], unit(0, -0.3, 0.95), uv(u1, yb), uv(u2, yb), uv(u2, yb), uv(u1, yb), ton * 0.4);
             T.quad([u1, h1 - dc, z], [u2, h2 - dc, z], [u2, h2, 0], [u1, h1, 0], unit(0, 0.75, 0.66), uv(u1, h1), uv(u2, h2), uv(u2, h2), uv(u1, h1), ton * 1.04);
           }
         }

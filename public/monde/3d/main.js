@@ -157,11 +157,11 @@ const VISITE = [
   { nom: "La gare côté ville", x: 215, y: 300, lacet: -1.57, h: 11 },
   { nom: "Le quai et la voie", x: 60, y: 300, lacet: 1.57, h: 15 },
   { nom: "Le saloon au soir", x: 330, y: 380, lacet: 0, h: 19.6 },
-  { nom: "Le désert et la mesa", x: 960, y: 300, lacet: 1.3, h: 16.5 },
+  { nom: "Le désert et la mesa", x: 1015, y: 300, lacet: 1.3, h: 16.5 },
   { nom: "La colonie de saguaros", x: 620, y: 600, lacet: 3.1, h: 18.1 },
   { nom: "Le bureau du shérif au couchant", x: 640, y: 372, lacet: 0.9, h: 20.1 },
   { nom: "La rue sous la lune", x: 470, y: 352, lacet: 0.55, h: 22.5 },
-  { nom: "Avant l'aube", x: 560, y: 350, lacet: 3.1, h: 6.6 },
+  { nom: "Avant l'aube", x: 610, y: 358, lacet: 3.1, h: 6.6 },
 ];
 let etape = -1;
 function visiteSuivante() {
@@ -451,6 +451,12 @@ function tic(dt, now) {
   leDecor.plantes.maj(now / 1000, corps);
   leDecor.sol.userData.maj(corps.x, corps.z);
   vie.maj(dt, now, corps, camera, e, innerHeight);
+  {
+    const U = vie.bouffees.uniforms;
+    U.tProfS.value = rendu.profondeurDecor;
+    U.uResS.value.set(...rendu.tailleImage);
+    U.uNF.value.set(camera.near, camera.far);
+  }
   perso.majour(corps, sol, camera, dt, now, e.teinte, e);
   // L'ombre qui tombe sur les dessins : la deuxième carte du soleil, assez large pour tous ceux qu'on voit de près.
   {

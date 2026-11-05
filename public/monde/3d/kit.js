@@ -536,9 +536,18 @@ export const tuiles = (base) => {
 export function matiereLame(m) {
   if (m.userData.matLame) return m.userData.matLame;
   const t = grainBois();
-  const l = toon(m.color.clone(), { map: t.map, relief: t.relief, vertexColors: true, rugueux: m.userData.g?.rugueux?.value ?? 0.72 });
+  // 0,7 : les joints des planches, que chaque style encre plus ou moins (voir uLames dans rendu.js).
+  const l = toon(m.color.clone(), { map: t.map, relief: t.relief, vertexColors: true, rugueux: m.userData.g?.rugueux?.value ?? 0.72, encreOk: 0.7 });
   l.side = THREE.FrontSide;
   m.userData.matLame = l;
+  return l;
+}
+export function matiereBardeau(m) {
+  if (m.userData.matBardeau) return m.userData.matBardeau;
+  const t = grainBois();
+  const l = toon(m.color.clone(), { map: t.map, relief: t.relief, vertexColors: true, rugueux: m.userData.g?.rugueux?.value ?? 0.72 });
+  l.side = THREE.FrontSide;
+  m.userData.matBardeau = l;
   return l;
 }
 
