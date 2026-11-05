@@ -8,6 +8,7 @@ import * as R from "./relief.js";
 import { terrain } from "./terrain.js";
 import { flore, pierres } from "./flore.js";
 import { environs } from "./environs.js";
+import { bazar } from "./bazar.js";
 
 const { versMonde: M, ECHELLE: S, LARGEUR, HAUTEUR } = P;
 const C = (poly) => poly.map(([x, y]) => M(x, y));
@@ -118,7 +119,7 @@ function equipements() {
     const coins = [[-j, -j], [j, -j], [j, j], [-j, j]];
     const haut = pied + hPied;
     for (const [dx, dz] of coins) {
-      poutre([x + dx * 1.25, pied, z + dz * 1.25], [x + dx, haut, z + dz], 0.3, 0.3, m.clair);
+      poutre([x + dx * 1.25, pied, z + dz * 1.25], [x + dx, haut, z + dz], 0.46, 0.46, m.clair);
       boite(0.55, 0.28, 0.55, pierre).position.set(x + dx * 1.25, pied + 0.14, z + dz * 1.25);
     }
     for (let k = 0; k < 4; k += 1) {
@@ -126,14 +127,18 @@ function equipements() {
       const f = (d, t) => d * (1.25 - 0.25 * t);
       for (const [t0, t1] of [[0.05, 0.5], [0.5, 0.95]]) {
         const y0 = pied + hPied * t0, y1 = pied + hPied * t1;
-        poutre([x + f(ax, t0), y0, z + f(az, t0)], [x + f(bx, t1), y1, z + f(bz, t1)], 0.13, 0.08, m.clair);
-        poutre([x + f(bx, t0), y0, z + f(bz, t0)], [x + f(ax, t1), y1, z + f(az, t1)], 0.13, 0.08, m.clair);
-        poutre([x + f(ax, t1), y1, z + f(az, t1)], [x + f(bx, t1), y1, z + f(bz, t1)], 0.15, 0.1, m.clair);
+        poutre([x + f(ax, t0), y0, z + f(az, t0)], [x + f(bx, t1), y1, z + f(bz, t1)], 0.28, 0.14, m.clair);
+        poutre([x + f(bx, t0), y0, z + f(bz, t0)], [x + f(ax, t1), y1, z + f(az, t1)], 0.28, 0.14, m.clair);
+        poutre([x + f(ax, t1), y1, z + f(az, t1)], [x + f(bx, t1), y1, z + f(bz, t1)], 0.3, 0.18, m.clair);
       }
     }
     // Le plancher sous la cuve, la cuve, les cercles.
-    const plancher = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.35, r + 0.35, 0.14, 16), m.plancher);
-    plancher.position.set(x, haut + 0.07, z);
+    const plancher = new THREE.Mesh(new THREE.BoxGeometry(j * 2 + 1.5, 0.32, j * 2 + 1.5), m.plancher);
+    plancher.position.set(x, haut + 0.02, z);
+    for (const s of [-1, 1]) {
+      entre([x - j - 0.75, z + s * (j + 0.75)], [x + j + 0.75, z + s * (j + 0.75)], haut - 0.42, 0.28, 0.2, m.clair);
+      entre([x + s * (j + 0.75), z - j - 0.75], [x + s * (j + 0.75), z + j + 0.75], haut - 0.42, 0.28, 0.2, m.clair);
+    }
     plancher.castShadow = true;
     K.encrer(plancher, m.encre, 0.02);
     groupe.add(plancher);
@@ -167,7 +172,7 @@ function equipements() {
       entre([x - r, z + 0.3], [x - r - 1.3, z + 0.3], haut + hCuve * 0.6, 0.04, 0.04, fer, groupe, null);
     }
   };
-  reservoir(P.CHATEAU, 3.6, 3.6, "#9b6a3a", true);
+  reservoir(P.CHATEAU, 4.6, 3.9, "#a36f3a", true);
   reservoir(P.CITERNE, 3.4, 2.6, "#8a6240", false);
 
   // Une barrière de poteaux et de deux lisses.
@@ -438,11 +443,13 @@ const ISOLATEUR = new THREE.CylinderGeometry(0.035, 0.05, 0.12, 6);
 
 export function decor(scene, qualite) {
   const courbe = courbeDeLaVoie();
-  scene.add(terrain(qualite), K.fusionner(voie(courbe)), equipements());
+  const sol = terrain(qualite);
+  scene.add(sol, K.fusionner(voie(courbe)), equipements());
   const libre = P.libreDe();
+  scene.add(bazar());
   const plantes = flore(libre, qualite);
   scene.add(plantes.inst, pierres(libre, qualite));
   const loin = environs();
   scene.add(loin.groupe);
-  return { courbe, rotor: loin.rotor, plantes };
+  return { courbe, rotor: loin.rotor, plantes, sol };
 }

@@ -344,17 +344,23 @@ export function terrain(qualite = { nom: "Haute" }) {
     cOrange: { value: new THREE.Color("#dc8f4c") }, cOcre: { value: new THREE.Color("#e4a95a") }, cRouge: { value: new THREE.Color("#c9713e") }, cPale: { value: new THREE.Color("#e9c189") },
     cStrate1: { value: new THREE.Color("#c9573c") }, cStrate2: { value: new THREE.Color("#e77f5e") }, cStrate3: { value: new THREE.Color("#a33f2e") },
   };
+  const uPatch = { value: new THREE.Vector3(0, 0, 0) };
   const mat = K.toon("#ffffff");
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { tBruitG: K.GLOB.tBruitG, uSoleilDirG: K.GLOB.uSoleilDirG });
-    s.vertexShader = `varying vec3 vMonde; varying vec3 vNormM;\n${s.vertexShader}`.replace("#include <project_vertex>", `#include <project_vertex>\n${SOL_VS}`);
+    Object.assign(s.uniforms, U, { tBruitG: K.GLOB.tBruitG, uSoleilDirG: K.GLOB.uSoleilDirG, uPatch });
+    s.vertexShader = `attribute float aDessous; uniform vec3 uPatch; varying vec3 vMonde; varying vec3 vNormM;\n${s.vertexShader}`
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+      // Sous le morceau de terrain fin qui suit le perso, le terrain grossier s'efface vers le bas.
+      if (aDessous > 0.5 && max(abs(position.x - uPatch.x), abs(position.z - uPatch.y)) < uPatch.z) transformed.y -= 3.0;`)
+      .replace("#include <project_vertex>", `#include <project_vertex>\n${SOL_VS}`);
     s.fragmentShader = `uniform sampler2D tBruitG, tGrain, tVille, tCarte; uniform vec3 uSoleilDirG, cOrange, cOcre, cRouge, cPale, cStrate1, cStrate2, cStrate3; varying vec3 vMonde; varying vec3 vNormM;\n${s.fragmentShader}`.replace("#include <map_fragment>", SOL_FS);
   };
   mat.customProgramCacheKey = () => "sol-peint";
 
-  const ajoute = (positions, index) => {
+  const ajoute = (positions, index, dessous = 1) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute("aDessous", new THREE.BufferAttribute(new Float32Array(positions.length / 3).fill(dessous), 1));
     geo.setIndex(index);
     const nor = new Float32Array(positions.length);
     for (let i = 0; i < positions.length; i += 3) {
@@ -428,5 +434,65 @@ export function terrain(qualite = { nom: "Haute" }) {
     }
     ajoute(p, idx);
   }
+
+  /* Le terrain fin : une grille qui suit le perso, refaite peu à peu quand il s'éloigne. De loin, les anneaux suffisent ; de près, on marche sur un sol détaillé partout, pas seulement en ville. */
+  const CASES = qualite.ao === 0 ? 120 : 240, COTE = qualite.ao === 0 ? 3.2 : 2.2, N1 = CASES + 1, DEMI = (CASES * COTE) / 2;
+  const posF = new Float32Array(N1 * N1 * 3), norF = new Float32Array(N1 * N1 * 3);
+  const idxF = new Uint32Array(CASES * CASES * 6);
+  {
+    let k = 0;
+    for (let j = 0; j < CASES; j += 1) for (let i = 0; i < CASES; i += 1) {
+      const a = i + j * N1, b = a + 1, c = a + N1, d = c + 1;
+      idxF[k++] = a; idxF[k++] = c; idxF[k++] = b; idxF[k++] = b; idxF[k++] = c; idxF[k++] = d;
+    }
+  }
+  const geoF = new THREE.BufferGeometry();
+  geoF.setAttribute("position", new THREE.BufferAttribute(posF, 3));
+  geoF.setAttribute("normal", new THREE.BufferAttribute(norF, 3));
+  geoF.setAttribute("aDessous", new THREE.BufferAttribute(new Float32Array(N1 * N1), 1));
+  geoF.setIndex(new THREE.BufferAttribute(idxF, 1));
+  const fin = new THREE.Mesh(geoF, mat);
+  fin.receiveShadow = true;
+  fin.matrixAutoUpdate = false;
+  fin.frustumCulled = false;
+  fin.visible = false;
+  g.add(fin);
+  const ys = new Float32Array(N1 * N1);
+  let travail = null, cx = 1e9, cz = 1e9;
+  const finir = (t) => {
+    for (let j = 0; j < N1; j += 1) for (let i = 0; i < N1; i += 1) {
+      const k = i + j * N1, x = t.x + (i - CASES / 2) * COTE, z = t.z + (j - CASES / 2) * COTE;
+      posF[k * 3] = x;
+      posF[k * 3 + 1] = ys[k];
+      posF[k * 3 + 2] = z;
+      const hx = ys[Math.min(CASES, i + 1) + j * N1] - ys[Math.max(0, i - 1) + j * N1];
+      const hz = ys[i + Math.min(CASES, j + 1) * N1] - ys[i + Math.max(0, j - 1) * N1];
+      const n = Math.hypot(hx, 2 * COTE, hz);
+      norF[k * 3] = -hx / n;
+      norF[k * 3 + 1] = (2 * COTE) / n;
+      norF[k * 3 + 2] = -hz / n;
+    }
+    geoF.attributes.position.needsUpdate = true;
+    geoF.attributes.normal.needsUpdate = true;
+    uPatch.value.set(t.x, t.z, DEMI - COTE * 3);
+    fin.visible = true;
+    cx = t.x;
+    cz = t.z;
+  };
+  g.userData.maj = (x, z, budget = 3) => {
+    if (!travail) {
+      if (Math.max(Math.abs(x - cx), Math.abs(z - cz)) < DEMI * 0.3) return;
+      // Un point de la grille reste toujours au même endroit : le sol ne frémit pas quand la grille change.
+      travail = { x: Math.round(x / COTE) * COTE, z: Math.round(z / COTE) * COTE, j: 0 };
+    }
+    const debut = performance.now();
+    const t = travail;
+    while (t.j < N1 && performance.now() - debut < budget) {
+      const z0 = t.z + (t.j - CASES / 2) * COTE;
+      for (let i = 0; i < N1; i += 1) ys[i + t.j * N1] = R.hauteurPourMaillage(t.x + (i - CASES / 2) * COTE, z0);
+      t.j += 1;
+    }
+    if (t.j >= N1) { finir(t); travail = null; }
+  };
   return g;
 }

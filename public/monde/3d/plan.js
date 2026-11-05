@@ -80,12 +80,22 @@ export const BATIMENTS = [
     marches: S_MARCHES.map((m) => ({ poly: m.poly.map(saloonVersPlan), h: m.h })),
   },
   {
-    id: "gare", nom: "Gare", couleur: VERT, h: 4.6, toit: "pente", faite: "ns",
-    poly: [[115, 232], [150, 232], [150, 248], [168, 248], [168, 350], [115, 350]],
+    id: "gare", nom: "Gare", couleur: VERT, h: 5, toit: "pente", faite: "ns",
+    // Trois volumes : l'aile des marchandises au nord, le grand hall au milieu, le télégraphe au sud. Sur le vrai, la gare est aussi longue que le saloon et son quai bien plus encore.
+    poly: [[122, 128], [165, 128], [165, 246], [168, 246], [168, 352], [162, 352], [162, 384], [120, 384], [120, 352], [115, 352], [115, 246], [122, 246]],
     face: { dir: "e", at: 168, de: 270, a: 330 }, fronton: 0, enseigne: "ARMADILLO STATION",
-    porche: [[83, 200], [150, 200], [150, 249], [183, 249], [183, 414], [83, 414]],
-    deckH: 0.44, auvent: 0, poteaux: [[181.5, 251], [181.5, 275], [181.5, 297], [181.5, 318], [181.5, 348]],
-    marches: [{ poly: rect(183, 299, 191, 316), h: 0.22 }, { poly: rect(150, 414, 183, 423), h: 0.22 }],
+    porche: [[66, 70], [172, 70], [172, 236], [186, 236], [186, 428], [91, 428], [91, 560], [66, 560]],
+    deckH: 0.6, auvent: 3.4,
+    poteaux: [[184, 250], [184, 277], [184, 321], [184, 349], [97, 160], [97, 192], [97, 224], [97, 256], [97, 288], [97, 320], [97, 352]],
+    marches: [
+      // Le perron du hall, une marche au-dessus du quai.
+      { poly: rect(97, 246, 115, 352), h: 0.84 },
+      { poly: rect(186, 285, 194, 313), h: 0.4 }, { poly: rect(194, 285, 202, 313), h: 0.2 },
+      { poly: rect(186, 398, 194, 426), h: 0.4 }, { poly: rect(194, 398, 202, 426), h: 0.2 },
+      { poly: rect(172, 168, 180, 200), h: 0.4 }, { poly: rect(180, 168, 188, 200), h: 0.2 },
+      { poly: rect(110, 62, 150, 70), h: 0.4 }, { poly: rect(110, 54, 150, 62), h: 0.2 },
+      { poly: rect(66, 560, 91, 568), h: 0.4 }, { poly: rect(66, 568, 91, 576), h: 0.2 },
+    ],
   },
   {
     id: "dispensaire", nom: "Dispensaire", couleur: VERT, h: 4.2, toit: "plat",
@@ -284,12 +294,12 @@ export const MURETS = [
   { nom: "enclos de la forge", couleur: ROUGE, h: 2.2, e: 3, points: [[330, 100], [248, 100], [248, 15], [350, 15], [350, 100]] },
   { nom: "stalle", couleur: SOMBRE, h: 2, e: 3, points: [[283, 18], [283, 48]] },
   { nom: "stalle", couleur: SOMBRE, h: 2, e: 3, points: [[315, 18], [315, 48]] },
-  { nom: "clôture de la gare", couleur: BOIS, h: 1.1, e: 1.5, points: [[85, 200], [85, 66], [150, 66], [150, 200]] },
+  { nom: "clôture de la gare", couleur: BOIS, h: 1.1, e: 1.5, points: [[138, 34], [92, 34], [92, -60], [170, -60], [170, 34], [152, 34]] },
   { nom: "ruine", couleur: GRIS, h: 1.4, e: 4, points: [[930, 497], [982, 547], [997, 532], [1047, 578], [980, 647], [937, 603], [878, 518]] },
 ];
 export const RUINE = [[878, 518], [930, 497], [982, 547], [997, 532], [1047, 578], [980, 647], [937, 603]];
 
-export const CHATEAU = { x: 108, y: 390, r: 19, pied: 0.44, h: 8.5 };
+export const CHATEAU = { x: 86, y: 405, r: 17, pied: 0.6, h: 9.2 };
 export const CITERNE = { x: 112, y: 575, r: 11, pied: 0.35, h: 6.5 };
 export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
 export const POTENCE = {
@@ -308,13 +318,34 @@ export const BARRES = [
   { points: [[850, 262], [850, 292]], cote: -1, chevaux: [0.5] },
   { points: [[475, 308], [505, 308]], cote: 1, chevaux: [0.6] },
 ];
+/* Le bazar : tout ce qui traîne, posé une fois pour toutes. t la sorte, x et y sur le plan, a l'angle, b la hauteur de ce sur quoi c'est posé. */
+export const TAILLES = {
+  tonneau: [0.38, 0.95], couche: [0.5, 0.78], sac: [0.32, 0.55], sacs: [0.62, 0.8], caisse: [0.48, 0.95], grandeCaisse: [0.7, 1.35], petiteCaisse: [0.32, 0.62], table: [0.72, 0.86],
+  bidon: [0.18, 0.6], charrette: [1.35, 1.4], malle: [0.52, 0.58], foin: [0.7, 0.9], planches: [1.1, 0.5], brouette: [0.7, 0.75], abreuvoir: [0.95, 0.65], seau: [0.15, 0.3], tas: [0.9, 0.9],
+};
+const D_ = 0.6, P_ = 0.84;
+export const BAZAR = [
+  // Le quai, comme sur le dessin de la gare : la charrette, les tonneaux, les sacs, les caisses.
+  { t: "charrette", x: 84, y: 112, a: 1.2, b: D_ },
+  { t: "tonneau", x: 112, y: 96, b: D_ }, { t: "tonneau", x: 120, y: 92, b: D_ }, { t: "tonneau", x: 116, y: 103, b: D_ }, { t: "caisse", x: 132, y: 92, a: 0.2, b: D_ },
+  { t: "foin", x: 148, y: 98, a: 0.05, b: D_ }, { t: "foin", x: 148, y: 110, a: -0.04, b: D_ }, { t: "tas", x: 150, y: 90, b: D_ + 0.0 },
+  { t: "sac", x: 74, y: 190, a: 0.4, b: D_ }, { t: "couche", x: 78, y: 200, a: 0, b: D_ }, { t: "couche", x: 78, y: 210, a: 0.06, b: D_ }, { t: "couche", x: 78.5, y: 205, a: -0.05, b: D_ + 0.62, solide: false },
+  { t: "tonneau", x: 76, y: 222, b: D_ }, { t: "tonneau", x: 76, y: 232, b: D_ }, { t: "tonneau", x: 84, y: 227, b: D_ },
+  { t: "sacs", x: 90, y: 266, a: 0.3, b: D_ }, { t: "malle", x: 78, y: 286, a: 0.2, b: D_ }, { t: "petiteCaisse", x: 78, y: 276, a: 0.5, b: D_ },
+  { t: "caisse", x: 74, y: 322, a: 0.1, b: D_ }, { t: "caisse", x: 74, y: 334, a: -0.2, b: D_ }, { t: "caisse", x: 74, y: 328, a: 0.4, b: D_ + 0.95, solide: false },
+  { t: "grandeCaisse", x: 118, y: 410, a: 0.05, b: D_ }, { t: "table", x: 140, y: 412, a: 0, b: D_ }, { t: "tonneau", x: 156, y: 414, b: D_ }, { t: "tonneau", x: 166, y: 410, b: D_ }, { t: "petiteCaisse", x: 119, y: 410, a: 0.4, b: D_ + 1.35, solide: false },
+  { t: "bidon", x: 100, y: 234, b: D_ }, { t: "bidon", x: 103, y: 238, b: D_ }, { t: "bidon", x: 99, y: 240, b: D_ }, { t: "bidon", x: 105, y: 232, b: D_ },
+  { t: "malle", x: 108, y: 340, a: 0.15, b: P_ }, { t: "petiteCaisse", x: 108, y: 330, a: 0.7, b: P_ },
+  { t: "tonneau", x: 178, y: 410, b: D_ }, { t: "sacs", x: 176, y: 262, a: 1.1, b: D_ }, { t: "malle", x: 176, y: 342, a: 1.3, b: D_ }, { t: "tonneau", x: 178, y: 330, b: D_ },
+  { t: "tonneau", x: 70, y: 520, b: D_ }, { t: "tonneau", x: 80, y: 515, b: D_ }, { t: "planches", x: 78, y: 490, a: 1.55, b: D_ },
+];
 export const POTEAUX = [{ x: 205, y: 545 }, { x: 236, y: 414 }, { x: 385, y: 411 }, { x: 510, y: 411 }, { x: 640, y: 411 }, { x: 765, y: 411 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;
 
 // Le sol : ce qui est tracé sur le sable, en traits (largeur en pixels du plan) et en taches.
 export const CHEMINS = [
   { l: 110, p: [[175, 365], [860, 365]] },
-  { l: 70, p: [[150, 0], [195, 150], [212, 300], [212, 420], [216, 500], [210, 570], [240, 620]] },
+  { l: 70, p: [[205, 0], [208, 150], [214, 300], [212, 420], [216, 500], [210, 570], [240, 620]] },
   { l: 55, p: [[210, 570], [150, 664]] },
   { l: 44, p: [[240, 620], [420, 610], [640, 603], [760, 590], [825, 520], [835, 420]] },
   { l: 38, p: [[835, 420], [835, 300], [828, 150]] },
@@ -322,7 +353,7 @@ export const CHEMINS = [
   { l: 28, p: [[372, 0], [440, 60], [470, 125], [560, 130], [700, 105], [800, 125], [828, 150]] },
 ];
 export const HERBES = [
-  { x: 118, y: 133, rx: 32, ry: 62 }, { x: 355, y: 95, rx: 95, ry: 42 }, { x: 880, y: 625, rx: 85, ry: 45 },
+  { x: 132, y: -12, rx: 40, ry: 46 }, { x: 355, y: 95, rx: 95, ry: 42 }, { x: 880, y: 625, rx: 85, ry: 45 },
   { x: 1040, y: 430, rx: 26, ry: 50 }, { x: 1040, y: 290, rx: 16, ry: 16 }, { x: 465, y: 572, rx: 30, ry: 16 },
 ];
 export const CAILLOUX = [
@@ -365,7 +396,13 @@ export function libreDe() {
   return libreCache;
 }
 // Les lieux construits, où rien ne pousse : Coot's Chapel, Two Crows, le cimetière, la ferme, Mercer Station.
-const LIEUX_LIBRES = [[430, 330, 34], [-8, 590, 24], [-420, -55, 30], [-880, -190, 70], [-560, 900, 22], [590, -640, 12]];
+const LIEUX_LIBRES = [[445, 330, 44], [-8, 590, 26], [-420, -55, 30], [-900, -190, 92], [-560, 900, 26], [590, -600, 12], [-1750, 1500, 90]];
+const SOLIDES_ENVIRONS = [
+  { nom: "chapelle", cx: 430, cz: 330, x1: -4.2, z1: -8, x2: 4.2, z2: 8, h: 8 }, { nom: "clocher", cx: 430, cz: 330, x1: -1.9, z1: -9.8, x2: 1.9, z2: -6, h: 12 },
+  { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: -6.5, x2: 4.5, z2: -6, h: 4 }, { nom: "ruine", cx: -8, cz: 590, x1: 4.1, z1: -6.5, x2: 4.5, z2: 6.5, h: 4 }, { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: 6.1, x2: 4.5, z2: 6.5, h: 2 }, { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: -6.5, x2: -4.1, z2: 6.5, h: 4 },
+  { nom: "maison", cx: -880, cz: -190, x1: -30, z1: -22, x2: -18, z2: -12, h: 9 }, { nom: "grange", cx: -880, cz: -190, x1: 8, z1: -28, x2: 28, z2: -12, h: 11 }, { nom: "cuve", cx: -880, cz: -190, x1: -3.3, z1: 8, x2: 0, z2: 11.5, h: 2 },
+  { nom: "gare de Mercer", cx: -560, cz: 900, x1: -6, z1: 3, x2: 6, z2: 10, h: 6 },
+];
 export function plantes() {
   if (nature) return nature;
   let g = 90210;
@@ -439,6 +476,17 @@ export function solides() {
     const [[x1, y1], [x2, y2]] = b.points;
     const len = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / len * 0.8, ny = (x2 - x1) / len * 0.8;
     out.push(prisme([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], 0, 1.05, "barre d'attache"));
+  }
+  for (const c of BAZAR) {
+    if (c.solide === false) continue;
+    const [m, h] = TAILLES[c.t] || [0.4, 0.9];
+    const q = m / ECHELLE;
+    out.push(prisme(rect(c.x - q, c.y - q, c.x + q, c.y + q), 0, (c.b || 0) + h, c.t));
+  }
+  // Les lieux bâtis des environs : leurs murs, en mètres, à la hauteur du terrain.
+  for (const s of SOLIDES_ENVIRONS) {
+    const y = hauteur(s.cx, s.cz);
+    out.push({ poly: rectM(s.cx + s.x1, s.cz + s.z1, s.cx + s.x2, s.cz + s.z2), y0: y - 1, y1: y + s.h, nom: s.nom });
   }
   for (const p of POTEAUX) out.push(prisme(rect(p.x - 1.1, p.y - 1.1, p.x + 1.1, p.y + 1.1), 0, HAUT_POTEAU, "poteau du télégraphe"));
   for (const s of plantes().saguaros) if (s.solide) out.push({ poly: rectM(s.x - 0.32, s.z - 0.32, s.x + 0.32, s.z + 0.32), y0: hauteur(s.x, s.z) - 1, y1: hauteur(s.x, s.z) + s.h, nom: "saguaro" });

@@ -3,7 +3,7 @@
    et sur un mur, u est la distance au milieu, vers la droite de qui le regarde de dehors. La ville est tenue : rien n'y est en ruine, simplement patiné par le vent et le soleil. */
 import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
-import { atelier, geoPoteauPorche } from "./pieces.js";
+import { atelier, geoPoteauPorche, geoPommeau, geoBarreau } from "./pieces.js";
 
 const M = P.versMonde;
 const C = (poly) => poly.map(([x, y]) => M(x, y));
@@ -447,79 +447,171 @@ function maisonEst(id, couleurs, nom, hauteur) {
 
 // ---------------------------------------------------------------------------------------- la gare
 function gare() {
-  const c = chantier("gare", { texture: "clins", mur: "#6f8795", clair: "#d8c8a4", plancher: "#b5793f", sombre: "#4a3a2c", toit: "#6a5240", base: "#58636c", bois: "#9c3f2e", rampe: "#d8c8a4", volets: "#465a68" });
-  const { A, contour, b, groupe } = c;
-  // 0 le nord, 1 le décroché est, 2 le retour, 3 la façade sur la ville, 4 le sud, 5 l'ouest sur les rails.
-  const L3 = longueur(contour, 3);
-  const haut = creneaux(L3, 5.8, 6.5);
-  const ouv = [
-    { i: 3, u: 0, l: 2.3, y0: 0.46, y1: 3.1, type: "porte", vantaux: 2, couleur: "#3a2c20", montant: 0.2 },
-    { i: 3, u: -4.6, l: 1.2, y0: 1.2, y1: 2.9, type: "fenetre" }, { i: 3, u: 4.6, l: 1.2, y0: 1.2, y1: 2.9, type: "fenetre" },
-    { i: 3, u: -2.5, l: 0.9, y0: 1.2, y1: 2.9, type: "fenetre" }, { i: 3, u: 2.5, l: 0.9, y0: 1.2, y1: 2.9, type: "fenetre" },
-    { i: 5, u: 3.3, l: 1.3, y0: 0.46, y1: 2.8, type: "porte", vitree: true, couleur: "#9c3f2e" }, { i: 5, u: -3.2, l: 1.1, y0: 1.1, y1: 2.7, type: "fenetre", style: "volets" }, { i: 5, u: 0, l: 1.1, y0: 1.1, y1: 2.7, type: "fenetre", style: "volets" },
-    { i: 4, u: -1.6, l: 1.1, y0: 1.1, y1: 2.7, type: "fenetre" }, { i: 4, u: 1.6, l: 1.1, y0: 1.1, y1: 2.7, type: "fenetre" },
-    { i: 0, u: 0, l: 1.1, y0: 1.1, y1: 2.7, type: "fenetre" },
-  ];
-  A.volume({ contour, h: 4.2, hauts: { 3: haut }, ouvertures: ouv, base: 0.75 });
-  corniche(c, 3, [[-L3 / 2, 5.8], [L3 / 2, 5.8]]);
-  const [x1, z1] = M(115, 248), [x2, z2] = M(168, 350);
-  A.toit2p(x1, z1, x2, z2, "z", 4.2, 6.4, { d: 0.6 });
-  // L'aile nord, plus basse.
-  const [xa, za] = M(115, 232);
-  A.toit2p(xa, za, M(150, 0)[0], z1, "x", 4.2, 5.4, { d: 0.4, pignons: true });
-  // Le quai : les grandes planches orange, sur leurs piles de pierre.
-  const quai = C(b.porche);
-  A.plancher(quai, 0.04, b.deckH, 0);
-  const pile = A.uni("#8f8378");
-  const piles = [];
-  for (const [px, py] of [[83, 200], [83, 240], [83, 280], [83, 320], [83, 360], [83, 400], [83, 414], [150, 200], [183, 249], [183, 285], [183, 335], [183, 375], [183, 414], [117, 414], [150, 414], [117, 200]]) piles.push(M(px, py));
-  for (const [x, z] of piles) A.boite(0.42, 0.34, 0.42, pile, groupe, A.m.encre, 0.012).position.set(x, 0.16, z);
-  // Le bord du quai, côté rails.
-  const rive = A.bois("#8f5f33", { nb: 2 });
-  A.entre(M(83, 200), M(83, 414), 0.14, 0.3, 0.07, rive);
-  A.entre(M(183, 249), M(183, 299), 0.14, 0.3, 0.07, rive);
-  A.entre(M(183, 316), M(183, 414), 0.14, 0.3, 0.07, rive);
-  A.entre(M(83, 414), M(183, 414), 0.14, 0.3, 0.07, rive);
-  A.marches(b.marches.map((s) => ({ poly: C(s.poly), h: s.h })), Math.PI / 2);
-  // L'auvent sur la ville, à lattes, avec ses jambes de force.
-  auventRue(c, [[168, 350], [168, 248]], [[183, 350], [183, 248]], 3.75, 3.2, { style: "lattes" });
-  // L'auvent côté rails, à tuiles, sur des poteaux.
-  const [xr1, zr1] = M(115, 258), [xr2, zr2] = M(115, 340);
-  const [xq] = M(92, 0);
-  A.auvent([[xr1, zr2], [xr1, zr1]], [[xq, zr2], [xq, zr1]], 4, 3.2, { parent: c.auvent, mats: c.ma });
-  for (const py of [258, 285, 313, 340]) A.poteau(xq, M(0, py)[1], b.deckH, 3.1, { jambes: [[1, 0]], l: 0.2 });
-  // Les enseignes : la grande sur le fronton, celle du télégraphe, le nom de la gare sur le toit.
-  A.panneau(surMur(contour, 3, -5.8, 0.1), surMur(contour, 3, 5.8, 0.1), 4.4, 5.25, "SOUTHWESTERN RAILROAD COMPANY", { deuxFaces: false, fond: "#2f3a33", couleur: "#ecdcb0", taille: 0.56 });
-  A.panneau(surMur(contour, 5, 1.4, 0.08), surMur(contour, 5, 4.9, 0.08), 3.2, 3.68, "TELEGRAPH", { deuxFaces: false, fond: "#e4d6b4", taille: 0.7 });
-  const [xn, zn1] = M(141, 262), [, zn2] = M(141, 336);
-  A.panneau([xn, zn1], [xn, zn2], 6.75, 7.9, "ARMADILLO STATION", { fond: "#e4d6b4", taille: 0.64, sous: 5.5 });
-  // Ce qui attend le train.
-  const [q1, q2] = M(104, 300);
-  A.caisse(q1, b.deckH, q2, 1, 0.1);
-  A.caisse(q1 + 1.15, b.deckH, q2 + 0.1, 0.8, 0.4);
-  A.caisse(q1 + 0.2, b.deckH + 1, q2, 0.6, 0.7);
-  for (const [dx, dz] of [[0, 3], [0.8, 3.3], [-0.1, 4.1]]) A.tonneau(q1 + dx, b.deckH, q2 + dz);
-  // Les bidons de lait, et une malle.
-  const bidon = new THREE.CylinderGeometry(0.16, 0.2, 0.55, 10);
-  for (const [dx, dz] of [[1.8, -3], [2.2, -3.2], [2.1, -2.7], [1.7, -2.5]]) {
-    const b2 = new THREE.Mesh(bidon, A.uni("#a8acae"));
-    b2.position.set(q1 + dx, b.deckH + 0.28, q2 + dz);
-    b2.castShadow = true;
-    groupe.add(b2);
+  const c = chantier("gare", { texture: "clins", mur: "#556f3f", murHaut: "#5f7a44", clair: "#d0913f", plancher: "#bb7d3a", sombre: "#5c3a20", toit: "#6d5848", base: "#3f3722", bois: "#3f6a3e", rampe: "#d0913f" });
+  const { A, b, groupe, auvent } = c;
+  const { m } = A;
+  const H = b.deckH, PERRON = 0.84;
+  const R = (x1, y1, x2, y2) => C([[x1, y1], [x2, y1], [x2, y2], [x1, y2]]);
+  const orange = A.bois("#c5742c", { debout: true, nb: 10 });
+
+  // ---- Le grand hall, au milieu : le vert des clins, ses grandes fenêtres, ses portes des deux côtés.
+  const hall = R(115, 246, 168, 352);   // 0 le nord, 1 l'est sur la ville, 2 le sud, 3 l'ouest sur les rails
+  const hHall = 5;
+  A.volume({
+    contour: hall, h: hHall, base: 0, ouvertures: [
+      { i: 1, u: 0, l: 2.4, y0: H, y1: H + 2.75, type: "porte", vantaux: 2, couleur: "#3b2a1c", montant: 0.2 },
+      { i: 1, u: -4.6, l: 1.4, y0: H + 0.8, y1: H + 2.9, type: "fenetre" }, { i: 1, u: 4.6, l: 1.4, y0: H + 0.8, y1: H + 2.9, type: "fenetre" },
+      { i: 1, u: -2.5, l: 1, y0: H + 0.8, y1: H + 2.9, type: "fenetre" }, { i: 1, u: 2.5, l: 1, y0: H + 0.8, y1: H + 2.9, type: "fenetre" },
+      { i: 3, u: 0.2, l: 2.5, y0: PERRON, y1: PERRON + 2.75, type: "porte", vantaux: 2, couleur: "#3f6a3e", montant: 0.2, vitree: true },
+      { i: 3, u: -4.6, l: 1.5, y0: PERRON + 0.75, y1: PERRON + 2.75, type: "fenetre" },
+      { i: 3, u: 4.3, l: 1.5, y0: PERRON + 0.75, y1: PERRON + 2.75, type: "fenetre" },
+      { i: 2, u: 0, l: 1.2, y0: H + 0.8, y1: H + 2.7, type: "fenetre" },
+    ],
+  });
+  // Le soubassement en planches sombres et la ceinture.
+  for (let i = 0; i < 4; i += 1) {
+    const r = A.milieuMur(hall, i);
+    A.boite(r.userData.L, 0.14, 0.09, m.clair, r).position.set(0, H + 0.72, 0.04);
+    A.boite(r.userData.L, 0.2, 0.1, m.clair, r).position.set(0, hHall - 0.12, 0.05);
   }
-  const malle = A.boite(1, 0.55, 0.58, A.bois("#6e3f2a", { nb: 3 }), groupe);
-  malle.position.set(M(176, 395)[0], b.deckH + 0.28, M(176, 395)[1]);
-  malle.rotation.y = 0.3;
-  A.tonneau(M(176, 405)[0], b.deckH, M(176, 405)[1]);
-  A.banc(M(170, 372), M(170, 356), b.deckH);
-  A.banc(M(118, 345), M(118, 330), b.deckH);
-  const r = A.milieuMur(contour, 3);
-  A.lanterne(r, -1.6, 3.05);
-  A.lanterne(r, 1.6, 3.05);
-  const r5 = A.milieuMur(contour, 5);
-  A.lanterne(r5, 2.2, 2.9);
-  A.tuyau(x1 + 2, z1 + 3, 5.2, 7.2);
-  c.hOcc = 8;
+  const [hx1, hz1] = M(115, 246), [hx2, hz2] = M(168, 352);
+  const { R1, R2 } = A.toitCroupe(hx1, hz1, hx2, hz2, hHall, 8, { d: 0.6 });
+  // La crête du faîtage, et ses épis.
+  const creteY = 8.08;
+  const pts = [];
+  for (let z = R1[2] - 0.1; z <= R2[2] + 0.1; z += 0.42) pts.push([R1[0], creteY, z, 0.36, 0]);
+  A.series(geoBarreau(), pts, m.clair);
+  A.series(geoPommeau(), [[R1[0], creteY, R1[2], 0.72, 0], [R2[0], creteY, R2[2], 0.72, 0]], m.clair);
+  // Le nom de la gare, sur le toit, des deux côtés, comme sur le vrai et sur le dessin.
+  const planche = { deuxFaces: false, fond: "#b4692c", couleur: "#37170a", taille: 0.66, cadre: true, usure: 0.5 };
+  const [xo] = M(127.5, 0), [xe] = M(155.5, 0);
+  const [, zs1] = M(0, 266), [, zs2] = M(0, 332);
+  A.panneau([xo, zs1], [xo, zs2], 5.7, 7.35, "ARMADILLO STATION", planche);
+  A.panneau([xe, zs2], [xe, zs1], 5.7, 7.35, "ARMADILLO STATION", planche);
+  for (const x of [xo, xe]) for (const z of [zs1 + 1, (zs1 + zs2) / 2, zs2 - 1]) A.boite(0.12, 1.7, 0.12, m.sombre, groupe, null).position.set(x + (x < hx1 + 2 ? 0.12 : -0.12), 6.5, z);
+
+  // ---- L'aile des marchandises, au nord : les planches orange, debout, la grande porte coulissante, le pignon.
+  const nord = R(122, 128, 165, 246);   // 0 le nord, 1 l'est, 2 le sud, 3 l'ouest
+  const hNord = 4.4;
+  A.volume({
+    contour: nord, h: hNord, base: 0, matMur: orange, sauter: [2], ouvertures: [
+      { i: 3, u: 3.6, l: 3.1, y0: H, y1: H + 2.9, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
+      { i: 3, u: -3.1, l: 1.3, y0: H + 0.9, y1: H + 2.8, type: "fenetre" },
+      { i: 3, u: -5.8, l: 1.3, y0: H + 0.9, y1: H + 2.8, type: "fenetre" },
+      { i: 1, u: 0, l: 3.1, y0: H, y1: H + 2.9, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
+      { i: 1, u: 4.8, l: 1.2, y0: H + 0.9, y1: H + 2.7, type: "fenetre" }, { i: 1, u: -4.8, l: 1.2, y0: H + 0.9, y1: H + 2.7, type: "fenetre" },
+      { i: 0, u: 0, l: 2.8, y0: H, y1: H + 2.7, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
+    ],
+  });
+  const [nx1, nz1] = M(122, 128), [nx2, nz2] = M(165, 246);
+  A.toit2p(nx1, nz1, nx2, nz2, "z", hNord, 6.5, { d: 0.5, matPignon: orange });
+  // La lucarne à pignon sur la voie, au milieu de l'aile.
+  const [lz1, lz2] = [M(0, 172)[1], M(0, 206)[1]];
+  const lx = M(122, 0)[0], lxm = M(143.5, 0)[0];
+  A.toit2p(lx - 0.02, lz1, lxm, lz2, "x", 5.15, 6.45, { d: 0.32, pignons: true, matPignon: orange, coupe: "b2" });
+  A.entre([lx, lz1], [lx, lz2], hNord - 0.25, 5.2 - hNord + 0.25, 0.14, orange);
+  const rL = A.repere(lx - 0.09, (lz1 + lz2) / 2, -1, 0);
+  A.fenetre(rL, { u: 0, l: 1.15, y0: hNord + 0.05, y1: hNord + 1.2, type: "fenetre" });
+  // Le pignon du nord porte le nom de la compagnie, et les grandes portes leur écharpe.
+  const rN = A.milieuMur(nord, 0);
+  A.panneau([M(158, 128)[0], nz1 - 0.1], [M(129, 128)[0], nz1 - 0.1], H + 2.95, H + 3.65, "S.W.R.R. FREIGHT", { deuxFaces: false, fond: "#2f2a22", couleur: "#ecdcb0", taille: 0.62 });
+  A.lanterne(rN, 2.1, H + 2.6);
+
+  // ---- Le télégraphe, au sud : deux niveaux de clins verts, sous un pignon qui dépasse du hall.
+  const sud = R(120, 352, 162, 384);    // 0 le nord, 1 l'est, 2 le sud, 3 l'ouest
+  const hSud = 5.9;
+  A.volume({
+    contour: sud, h: hSud, base: 0, sauter: [0], matMur: m.murHaut, ouvertures: [
+      { i: 2, u: -2.2, l: 1.1, y0: H + 0.8, y1: H + 2.6, type: "fenetre" }, { i: 2, u: 1.6, l: 1.1, y0: H + 0.8, y1: H + 2.6, type: "fenetre" },
+      { i: 2, u: 0, l: 1.3, y0: H + 3, y1: H + 4.5, type: "fenetre" },
+      { i: 3, u: 0, l: 1.3, y0: H, y1: H + 2.6, type: "porte", vitree: true, couleur: "#3f6a3e" },
+      { i: 1, u: 0, l: 1.1, y0: H + 0.8, y1: H + 2.6, type: "fenetre" },
+    ],
+  });
+  const [sx1, sz1] = M(120, 352), [sx2, sz2] = M(162, 384);
+  A.toit2p(sx1, sz1 - 1.4, sx2, sz2, "z", hSud, 8.4, { d: 0.45, matPignon: m.murHaut });
+  A.panneau([M(158, 385)[0], sz2 + 0.08], [M(124, 385)[0], sz2 + 0.08], H + 2.72, H + 3.1, "TELEGRAPH", { deuxFaces: false, fond: "#e4d6b4", taille: 0.74 });
+  A.tuyau(sx1 + 1.4, sz1 - 0.5, 6.2, 9.3);
+
+  // ---- Le quai : un plancher épais sur sa longue poutre, elle-même sur ses plots. En dessous, le noir.
+  const quai = C(b.porche);
+  A.plancher(quai, H - 0.13, H, 0);
+  const cotes = [[[66, 70], [66, 560]], [[66, 560], [91, 560]], [[91, 428], [91, 560]], [[91, 428], [186, 428]], [[186, 236], [186, 428]], [[172, 236], [186, 236]], [[172, 70], [172, 236]], [[66, 70], [172, 70]]];
+  const poutreBois = A.bois("#a5662e", { nb: 2 }), plot = A.bois("#b5722f", { debout: true, nb: 3 });
+  const dessous = new THREE.MeshBasicMaterial({ color: "#1a0f08" });
+  for (const [a, e] of cotes) {
+    const [ax, az] = M(...a), [ex, ez] = M(...e);
+    A.entre([ax, az], [ex, ez], H - 0.34, 0.24, 0.2, poutreBois);
+    const L = Math.hypot(ex - ax, ez - az);
+    const n = Math.max(1, Math.round(L / 3.1));
+    for (let k = 0; k <= n; k += 1) {
+      const t = k / n;
+      A.boite(0.62, H - 0.34, 0.22, plot, groupe).position.set(ax + (ex - ax) * t, (H - 0.34) / 2, az + (ez - az) * t);
+      const pl = groupe.children.at(-1);
+      pl.rotation.y = -Math.atan2(ez - az, ex - ax);
+    }
+  }
+  // Le fond noir sous le plancher : on ne voit pas le sable au travers.
+  A.plancher(C([[70, 74], [168, 74], [168, 240], [182, 240], [182, 424], [87, 424], [87, 556], [70, 556]]), 0.02, H - 0.13, 0, dessous, groupe, null);
+  A.marches(b.marches.slice(1).map((s) => ({ poly: C(s.poly), h: s.h })), 0);
+  // Le perron du hall, avec sa rive et ses deux marches.
+  A.plancher(C(b.marches[0].poly), H, PERRON, Math.PI / 2);
+  A.entre(M(97, 246), M(97, 352), H, PERRON - H, 0.06, poutreBois);
+
+  // ---- L'auvent à lattes du côté des rails : ce sont ses lattes qui font les rayures d'ombre sur le mur.
+  const yHaut = 4.05, yBord = 3.3;
+  A.auvent(C([[122, 158], [122, 246]]), C([[97, 158], [97, 246]]), yHaut, yBord, { style: "lattes", parent: auvent, mats: c.ma });
+  A.auvent(C([[115, 246], [115, 352]]), C([[97, 246], [97, 352]]), yHaut, yBord, { style: "lattes", parent: auvent, mats: c.ma });
+  const pOuest = [160, 192, 224, 256, 288, 320, 352];
+  for (const py of pOuest) {
+    const [x, z] = M(97, py);
+    const y0 = py > 246 ? PERRON : H;
+    A.boite(0.3, yBord - y0, 0.3, m.clair, groupe).position.set(x, (yBord + y0) / 2, z);
+    // Les jambes de force, vers les voisins et vers le mur.
+    for (const dz of py === 160 ? [1] : py === 352 ? [-1] : [1, -1]) A.poutre([x, yBord - 1, z], [x, yBord - 0.06, z + dz * 1], 0.17, 0.13, m.clair);
+    A.poutre([x, yBord - 0.95, z], [x + 1, yBord + 0.04, z], 0.17, 0.13, m.clair);
+    A.boite(0.48, 0.2, 0.48, m.sombre, groupe).position.set(x, y0 + 0.1, z);
+  }
+  A.entre(M(97, 158), M(97, 352), yBord - 0.34, 0.22, 0.16, m.clair);
+
+  // L'auvent sur la ville, large, à lattes lui aussi.
+  A.auvent(C([[168, 246], [168, 352]]), C([[184.5, 246], [184.5, 352]]), yHaut, yBord, { style: "lattes", parent: auvent, mats: c.ma });
+  for (const py of [250, 277, 321, 349]) {
+    const [x, z] = M(184, py);
+    A.boite(0.28, yBord - H, 0.28, m.clair, groupe).position.set(x, (yBord + H) / 2, z);
+    for (const dz of py < 260 ? [1] : py > 340 ? [-1] : [1, -1]) A.poutre([x, yBord - 0.95, z], [x, yBord - 0.06, z + dz * 0.95], 0.16, 0.12, m.clair);
+    A.poutre([x, yBord - 0.95, z], [x - 0.95, yBord + 0.04, z], 0.16, 0.12, m.clair);
+    A.boite(0.44, 0.18, 0.44, m.sombre, groupe).position.set(x, H + 0.09, z);
+  }
+  A.entre(M(184, 246), M(184, 352), yBord - 0.34, 0.22, 0.16, m.clair);
+  c.polyAuvent = [[90, 150], [191, 150], [191, 360], [90, 360]];
+  c.hAuvent = 4.4;
+
+  // ---- Les enseignes de la ville, et ce qui est accroché aux murs.
+  A.panneau(M(168.1, 335), M(168.1, 263), hHall - 1.05, hHall - 0.25, "SOUTHWESTERN RAILROAD COMPANY", { deuxFaces: false, fond: "#2f3a2c", couleur: "#ecdcb0", taille: 0.56 });
+  const rO = A.milieuMur(hall, 3), rE = A.milieuMur(hall, 1);
+  A.lanterne(rO, 1.9, PERRON + 2.6);
+  A.lanterne(rO, -1.6, PERRON + 2.6);
+  A.lanterne(rE, 1.7, H + 2.6);
+  A.lanterne(rE, -1.7, H + 2.6);
+  // L'horloge sous l'auvent, et le tableau des trains.
+  const horloge = A.uni("#efe3c5");
+  const [xh, zh] = M(106, 299);
+  A.boite(0.1, 0.5, 0.1, m.sombre, groupe, null).position.set(xh, yHaut - 0.45, zh);
+  const cad = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.1, 18), horloge);
+  cad.rotation.z = Math.PI / 2;
+  cad.position.set(xh, yHaut - 0.9, zh);
+  groupe.add(cad);
+  const tor = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 5, 18), A.uni("#3a2112"));
+  tor.rotation.y = Math.PI / 2;
+  tor.position.copy(cad.position);
+  groupe.add(tor);
+  A.panneau(M(114.9, 312), M(114.9, 326), PERRON + 1, PERRON + 2.4, "ARRIVÉES\nDÉPARTS", { deuxFaces: false, fond: "#2b2a24", couleur: "#ece4cc", taille: 0.5, cadre: true });
+  A.banc(M(112, 258), M(112, 276), PERRON);
+  A.banc(M(112, 322), M(112, 345), PERRON);
+  A.banc(M(170, 335), M(170, 355), H);
+  A.tuyau(hx1 + 1.5, hz1 + 3, 6.2, 9.1);
+  c.hOcc = 9;
   return c;
 }
 

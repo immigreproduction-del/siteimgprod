@@ -55,7 +55,7 @@ function geoBache(w, h, d, graine = 3) {
     p.setXYZ(i, x * ouvre + x * pli, y + dessus - bord, z * ouvre + z * pli);
   }
   g.computeVertexNormals();
-  return K.uvMetres ? g : g;
+  return g;
 }
 // La paille : des traits dans tous les sens, plutôt couchés.
 let texPaille = null;

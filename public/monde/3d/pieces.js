@@ -335,14 +335,17 @@ export function atelier(groupe, couleurs = {}) {
 
   // ---------------------------------------------------------------- les toits
   // Une surface de toit : un quadrilatère de points 3D. Dessous, un peu d'encre pour le fermer.
-  const carreau = (points, matiere = m.toit, parent = groupe, ep = 0.07) => {
+  const carreau = (points, matiere = m.toit, parent = groupe, ep = 0.07, le = null) => {
     const tri = [];
     for (let i = 1; i < points.length - 1; i += 1) tri.push(points[0], points[i], points[i + 1]);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(tri.flat(), 3));
     const e1 = new THREE.Vector3().subVectors(new THREE.Vector3(...points[1]), new THREE.Vector3(...points[0])).normalize();
     const n = new THREE.Vector3().subVectors(new THREE.Vector3(...points[2]), new THREE.Vector3(...points[1])).normalize();
-    const uv = (p) => { const v = new THREE.Vector3(...p); return [v.dot(e1), v.dot(n)]; };
+    const axeU = le ? new THREE.Vector3(...le).normalize() : n;
+    const haut = le ? new THREE.Vector3().subVectors(new THREE.Vector3(...points[1]), new THREE.Vector3(...points[0])).normalize() : e1;
+    if (le) { const nrm = new THREE.Vector3().crossVectors(axeU, haut).normalize(); haut.crossVectors(nrm, axeU).normalize(); }
+    const uv = (p) => { const v = new THREE.Vector3(...p); return [v.dot(axeU), v.dot(haut)]; };
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(tri.flatMap(uv), 2));
     geo.computeVertexNormals();
     const toit = new THREE.Mesh(geo, matiere);
@@ -392,6 +395,42 @@ export function atelier(groupe, couleurs = {}) {
         poutre(P(a + s * d * 0.96, b, yb - 0.03), P(a - s * 0.2, b, y1 + pente * 0.2 - 0.05), 0.09, 0.07, m.sombre, parent, null);
       }
     }
+  };
+  /* Un toit en croupe, quatre pentes sur un rectangle : c'est celui du grand hall de la gare. */
+  const toitCroupe = (x1, z1, x2, z2, y1, y2, o = {}) => {
+    const { d = 0.45, parent = groupe, mat = m.toit } = o;
+    const hw = (x2 - x1) / 2, hl = (z2 - z1) / 2;
+    const pente = (y2 - y1) / Math.min(hw, hl);
+    const yb = y1 - pente * d;
+    const X1 = x1 - d, X2 = x2 + d, Z1 = z1 - d, Z2 = z2 + d, xm = (x1 + x2) / 2, zm = (z1 + z2) / 2;
+    const surZ = hl >= hw;
+    const R1 = surZ ? [xm, y2, z1 + hw] : [x1 + hl, y2, zm], R2 = surZ ? [xm, y2, z2 - hw] : [x2 - hl, y2, zm];
+    const A1 = [X1, yb, Z1], B1 = [X2, yb, Z1], C1 = [X2, yb, Z2], D1 = [X1, yb, Z2];
+    const X = [1, 0, 0], Z = [0, 0, 1];
+    if (surZ) {
+      carreau([A1, R1, R2, D1], mat, parent, 0.07, Z);
+      carreau([C1, R2, R1, B1], mat, parent, 0.07, Z);
+      carreau([B1, R1, A1], mat, parent, 0.07, X);
+      carreau([D1, R2, C1], mat, parent, 0.07, X);
+    } else {
+      carreau([A1, R1, B1], mat, parent, 0.07, X);
+      carreau([C1, R2, D1], mat, parent, 0.07, X);
+      carreau([D1, R1, A1], mat, parent, 0.07, Z);
+      carreau([B1, R2, C1], mat, parent, 0.07, Z);
+    }
+    if (Math.hypot(R2[0] - R1[0], R2[2] - R1[2]) > 0.05) poutre([R1[0], y2 + 0.04, R1[2]], [R2[0], y2 + 0.04, R2[2]], 0.12, 0.26, m.clair, parent);
+    for (const [c0, rr] of [[A1, R1], [B1, R1], [C1, R2], [D1, R2]]) poutre([c0[0], c0[1] + 0.05, c0[2]], [rr[0], y2 + 0.03, rr[2]], 0.11, 0.2, m.clair, parent);
+    for (const [a, b] of [[A1, B1], [B1, C1], [C1, D1], [D1, A1]]) poutre(a, b, 0.2, 0.1, m.clair, parent);
+    // Les bouts de chevrons, sous l'avant-toit.
+    for (const [a, b] of [[[x1, z1], [x1, z2]], [[x2, z1], [x2, z2]]]) {
+      const s = a[0] === x1 ? -1 : 1;
+      const nb = Math.max(2, Math.round((b[1] - a[1]) / 0.9));
+      for (let k = 0; k <= nb; k += 1) {
+        const z = a[1] + ((b[1] - a[1]) * k) / nb;
+        poutre([a[0] + s * d * 0.96, yb - 0.03, z], [a[0] - s * 0.2, y1 + pente * 0.2 - 0.05, z], 0.09, 0.07, m.sombre, parent, null);
+      }
+    }
+    return { R1, R2 };
   };
   /* Un auvent en appentis, le long d'une suite de points : du mur (dedans, yIn) au bord (dehors, yOut). style "tuiles" ou "lattes". */
   const auvent = (dedans, dehors, yIn, yOut, o = {}) => {
@@ -597,7 +636,7 @@ export function atelier(groupe, couleurs = {}) {
   };
 
   return {
-    m, c, uni, bois, matieres, noir, vitre, lampe, boite, entre, poutre, repere, planPeint, plaque, plancher, series, milieuMur, panMur, fenetre, porte, cadrePorte, croisillons, volume, carreau, toit2p, auvent,
+    m, c, uni, bois, matieres, noir, vitre, lampe, boite, entre, poutre, repere, planPeint, plaque, plancher, series, milieuMur, panMur, fenetre, porte, cadrePorte, croisillons, volume, carreau, toit2p, toitCroupe, auvent,
     poteau, garde, marches, panneau, lanterne, tuyau, fumee, tonneau, caisse, banc, chaise,
   };
 }

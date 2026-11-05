@@ -395,7 +395,7 @@ export function creerVie(scene, decor, solides) {
       fixes.push({ x: px + (b.cote * nx / n) * 1.5, z: pz + (b.cote * nz / n) * 1.5, a: Math.atan2(b.cote * nz, -b.cote * nx) + Math.PI });
     });
   }
-  for (const [px, py, a] of [[108, 120, 0.6], [128, 150, 2.4], [116, 175, 4.1], [134, 90, 5.3], [300, 75, 1.2]]) {
+  for (const [px, py, a] of [[118, -22, 0.6], [140, 2, 2.4], [112, 12, 4.1], [152, -34, 5.3], [300, 75, 1.2]]) {
     const [x, z] = M(px, py);
     fixes.push({ x, z, a });
   }
@@ -449,7 +449,7 @@ export function creerVie(scene, decor, solides) {
     { p: [[545, 423], [640, 423]], pause: 7 },
     { p: [[405, 424], [450, 424], [490, 468]], pause: 5 },
     { p: [[175, 280], [175, 350]], pause: 8 },
-    { p: [[120, 250], [120, 400]], pause: 6 },
+    { p: [[86, 150], [86, 380]], pause: 6 },
     { p: [[178, 455], [178, 505]], pause: 9 },
     { p: [[860, 262], [860, 300], [850, 350], [870, 355]], pause: 6 },
     { p: [[272, 352], [310, 340], [355, 308]], pause: 5 },

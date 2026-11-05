@@ -193,7 +193,7 @@ function ondulations(x, z) {
   return y;
 }
 
-export function hauteurBrute(x, z) {
+function hauteurSansPlat(x, z) {
   const m = masqueVille(x, z);
   let y = 0;
   if (m > 0) {
@@ -211,6 +211,20 @@ export function hauteurBrute(x, z) {
     y *= m;
   }
   // Les routes et la voie aplanissent ce qu'elles traversent.
+  return y;
+}
+
+// Là où l'on a bâti, le terrain s'aplanit : une cour, une butte arasée.
+const PLATS = [
+  { x: 438, z: 330, r: 38 }, { x: -8, z: 590, r: 22 }, { x: -420, z: -55, r: 30 }, { x: -900, z: -190, r: 82 }, { x: -560, z: 900, r: 28 }, { x: -1750, z: 1500, r: 92 }, { x: 590, z: -600, r: 9 },
+];
+for (const p of PLATS) p.y = hauteurSansPlat(p.x, p.z);
+export function hauteurBrute(x, z) {
+  let y = hauteurSansPlat(x, z);
+  for (const p of PLATS) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < p.r * 1.8) y += (p.y - y) * lisse(p.r * 1.8, p.r, d);
+  }
   return y;
 }
 
@@ -245,6 +259,8 @@ function aplanir(x, z, y) {
   return res;
 }
 export const hauteurPourMaillage = (x, z) => aplanir(x, z, hauteurBrute(x, z)) * masqueVille(x, z);
+// La hauteur exacte, pour le pied du perso.
+export const hauteurFine = (x, z) => (Math.abs(x) <= VILLE.x && Math.abs(z) <= VILLE.z ? 0 : hauteurPourMaillage(x, z));
 
 // ---------------------------------------------------------------------------------------- la hauteur en jeu : une grille lue à la volée, pour le perso et ce qu'on pose au sol
 const N = 512, COTE = 3000; // ±1500 m

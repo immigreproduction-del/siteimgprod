@@ -49,7 +49,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 9000);
 const { soleil, ambiance, occultants, leSaloon, leDecor } = construire(scene, QUALITES[idQualite]);
 const ciel = creerCiel(scene, soleil, ambiance);
 const solides = prepare(P.solides());
-solides.relief = R.hauteur;
+solides.relief = R.hauteurFine;
 
 const [dx, dz] = P.versMonde(P.DEPART.x, P.DEPART.y);
 const corps = creerCorps(dx, dz);
@@ -310,6 +310,7 @@ function tic(dt, now) {
   majLumieres(e);
   majLampesDehors();
   leDecor.plantes.maj(now / 1000);
+  leDecor.sol.userData.maj(corps.x, corps.z);
   vie.maj(dt, now, corps, camera, e, innerHeight);
   perso.majour(corps, sol, camera, dt, now, e.teinte, e);
   rendu.rendre(scene, camera, e);
