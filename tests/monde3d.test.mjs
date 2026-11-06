@@ -381,6 +381,8 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
     if (t.cowboy) cowboys += 1;
     assert.ok(!(t.look.p === 6 && t.cowboy), `graine ${g} : pas de chapeau de cowboy au Bidule`);
     assert.ok(!(t.cowboy && t.look.h), `graine ${g} : un seul chapeau à la fois`);
+    // Des oreilles, c'est tête nue : sous un chapeau, elles ne se lisaient plus que comme des bosses (capture 50).
+    assert.ok(!(t.look.o && (t.cowboy || t.look.h)), `graine ${g} : pas de chapeau sur des oreilles`);
     assert.deepEqual(T.tenueDe(g), t, `graine ${g} : toujours la même tenue`);
   }
   assert.deepEqual([...styles].sort(), [0, 2, 3, 4, 5, 6, 7], "les sept persos du 2D");
