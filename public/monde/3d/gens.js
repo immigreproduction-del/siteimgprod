@@ -39,7 +39,7 @@ const PLANCHER = /porche|marche|escalier|plateforme|estrade|^sol|quai|perron/;
 const SH = (x, z) => M(...P.sherifVersPlan([x, z]));
 const BANCS = [
   [M(478, 287), [M(478, 287)[0] + 1.8, M(478, 287)[1]]], [M(462, 441), M(447, 427)], [M(640, 426.8), M(620, 426.8)],
-  [M(112, 258), M(112, 276)], [M(112, 322), M(112, 345)], [M(171.2, 351), M(171.2, 332)], [M(171.2, 458), M(171.2, 442)], [M(171.2, 512), M(171.2, 496)],
+  [M(130.8, 258), M(130.8, 276)], [M(130.8, 322), M(130.8, 345)], [M(182.2, 351), M(182.2, 332)], [M(171.2, 484), M(171.2, 468)], [M(171.2, 538), M(171.2, 522)],
   [SH(-3.95, 2.63), SH(-2.2, 2.63)],
 ];
 // Une chaise de la ville regarde vers (sin a, cos a) ; celles du shérif sont dans son repère, tourné d'un quart de tour.
@@ -263,8 +263,8 @@ const LIEUX = {
   magasinPorche: pl(420, 423, 0, -1), magasinBout: pl(480, 450, -0.7, -0.7), banquePorche: pl(590, 423, 0, -1), maisonSPorche: pl(700, 423, 0, -1), batCPorche: pl(340, 423, 0, -1), batCAngle: pl(275, 460, 0.6, -0.8),
   sherifPorche: pl(868, 293, -1, 0), sherifPorche2: pl(868, 252, -1, 0), maisonE1: pl(871, 355, -1, 0), maisonE2: pl(871, 425, -1, 0),
   saloonTerrasse: Sx(-9, 3), saloonSud: Sx(4, 8), saloonEst: Sx(10, 5),
-  quai1: pl(86, 250, -1, 0), quai2: pl(86, 305, -1, 0), quai3: pl(85, 445, -1, 0), garePorche: pl(177, 300, 1, 0), gareQuaiPorte: pl(100, 300, -1, 0),
-  docteurPorche: pl(178, 480, 1, 0), plateforme: pl(150, 560, 0, 1),
+  quai1: pl(86, 250, -1, 0), quai2: pl(86, 305, -1, 0), quai3: pl(85, 445, -1, 0), garePorche: pl(188, 300, 1, 0), gareQuaiPorte: pl(122, 300, -1, 0),
+  docteurPorche: pl(178, 506, 1, 0), plateforme: pl(150, 560, 0, 1),
   carrefour: pl(240, 370), rue1: pl(320, 360), rue2: pl(480, 350), rue3: pl(620, 375), rue4: pl(760, 360), rue5: pl(835, 330), nord1: pl(212, 200), nord2: pl(208, 80), sud1: pl(214, 470),
   forge: pl(364, 64, 1, 0), grangePorte: pl(240, 104, 0, -1), corral: pl(150, 42, 0, -1), corralEst: pl(178, 0, -1, 0), derriereHotel: pl(510, 170), potence: pl(915, 240, 0, -1), chantier: pl(905, 500, 0.5, 0.5), chantier2: pl(945, 560, -0.6, -0.5),
   sortieEst: pl(1040, 60), sortieNord: pl(205, -100), sortieSud: pl(190, 640),
