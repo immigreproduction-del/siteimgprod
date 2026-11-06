@@ -1019,10 +1019,10 @@ export function flore(libre, qualite = {}) {
   {
     const q = hasard(6262);
     const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (e) e.ajoute(x, R.hauteurFine(x, z) - 0.02, z, h, q() * 6.283, ton()); };
-    for (let k = 0, faits = 0; k < nb(3200) * 6 && faits < nb(3200); k += 1) {
+    for (let k = 0, faits = 0; k < nb(4600) * 6 && faits < nb(4600); k += 1) {
       const a = Math.PI * (0.62 + q() * 0.76), d = 85 + 1300 * q() ** 1.4;
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
-      if (x > -75 || !plaques(x, z, 0.021, 0.35) || !libre(x, z, 0.5) || R.pente(x, z) > 0.42 || R.dansPont(x, z, 4)) continue;
+      if (x > -75 || !plaques(x, z, 0.021, 0.31) || !libre(x, z, 0.5) || R.pente(x, z) > 0.42 || R.dansPont(x, z, 4)) continue;
       faits += 1;
       const t = q();
       if (t < 0.5) poseQ(`maquis${Math.floor(q() * 4)}`, x, z, 0.6 + q() * 0.8);
