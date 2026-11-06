@@ -5,7 +5,7 @@ import * as K from "./kit.js";
 import { Fabrique, nouvellesMatieres } from "./fabrique.js";
 import * as Mo from "./mobilier.js";
 import * as V from "./vaisselle.js";
-import { creerFigurant } from "./perso.js";
+import { creerFigurant, DOSSIER_CHAISE } from "./perso.js";
 import { prepare, solSous, dedans } from "./physique.js";
 import { SALOON } from "./plan.js";
 
@@ -1263,14 +1263,18 @@ export function construireSaloon(p) {
 
   // ---------------------------------------------------------------------------------------- la salle : trois tables de bois, sans tapis ; le poker est dans l'arrière-salle
   const F = socle;
-  const tables = [[-2.2, -3.4, 3], [-5.1, -0.5, 3]];
-  // Ceux qui y sont attablés (voir les gens, plus bas) : la table, où ils sont par rapport à elle, leur graine. Leur verre est posé devant eux.
-  const attables = [[0, 1.0, 0.3, 14], [0, -0.96, -0.3, 20], [0, 0.3, -0.98, 23], [1, -1, -0.2, 26], [1, 0.9, 0.5, 29]];
-  const placer = (x, z, n, dec = 0.3) => Array.from({ length: n }, (_, k) => { const a = dec + (k / n) * Math.PI * 2; return [x + Math.cos(a) * 1.02, z + Math.sin(a) * 1.02, a]; });
-  tables.forEach(([x, z, n], i) => {
+  // x, z, le nombre de chaises, l'angle de la première.
+  const tables = [[-2.2, -3.4, 4, 0.3], [-5.1, -0.5, 4, 0.5]];
+  /* Ceux qui y sont attablés (voir les gens, plus bas) : la table, leur chaise (son rang autour de la table), leur graine. Leur verre est posé devant eux.
+     Chacun assis sur une vraie chaise : avant, trois chaises par table pour trois clients posés entre elles, debout, à 24 cm du sol. Il reste une chaise libre à chaque table. */
+  const attables = [[0, 0, 14], [0, 2, 20], [0, 3, 23], [1, 2, 26], [1, 0, 29]];
+  // Les chaises autour d'une table ronde : rapprochées (97 cm du centre au lieu de 1,02 m), l'assise glisse un peu sous le plateau, comme une chaise qu'on a tirée pour s'asseoir.
+  const placer = (x, z, n, dec = 0.3) => Array.from({ length: n }, (_, k) => { const a = dec + (k / n) * Math.PI * 2; return [x + Math.cos(a) * 0.97, z + Math.sin(a) * 0.97, a]; });
+  const chaisesDe = tables.map(([x, z, n, dec]) => placer(x, z, n, dec));
+  tables.forEach(([x, z], i) => {
     Mo.tablePoker(F, x, z, { tapis: "#3a2214", c: "#2f1a0d" });
-    Mo.surLaTable(F, x, z, { cartes: false, places: attables.filter((q) => q[0] === i).map((q) => Math.atan2(q[2], q[1])), bouteille: true });
-    placer(x, z, n, 0.3 + i).forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI, { table: { x, z, y: 0.8, r: 0.72 } }));
+    Mo.surLaTable(F, x, z, { cartes: false, places: attables.filter((q) => q[0] === i).map((q) => chaisesDe[i][q[1]][2]), bouteille: true });
+    chaisesDe[i].forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI, { table: { x, z, y: 0.8, r: 0.72 } }));
     R(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0, 0.78, "table");
     lampeTable(F, x + 0.18, 0.76, z - 0.12, 5.2, 1.7);
   });
@@ -1521,7 +1525,11 @@ export function construireSaloon(p) {
   }
 
   // ---------------------------------------------------------------------------------------- les gens
-  const assis = 0.24;
+  /* Les clients assis le sont pour de bon : la pose assise du Kafmonde, sur le dessus de l'assise, tournés vers la table, le dessin devant le dossier (perso.js).
+     Avant, ils étaient debout, montés de 24 cm, entre les chaises : on les voyait plantés derrière un dossier. */
+  const SUR_CHAISE = 0.585;
+  // Sur la chaise d'une table ronde (placer) : on regarde le centre de la table.
+  const aTable = (g, [x, z, a], [tx, tz]) => ({ g, x, z, y: SUR_CHAISE, face: [tx, tz], dossier: { fx: -Math.cos(a), fz: -Math.sin(a), ...DOSSIER_CHAISE } });
   // qui : ceux du saloon du Kafmonde 2D, avec leur apparence (tenues.js).
   const qui = [
     // Le barman, le long de son comptoir, côté est.
@@ -1529,20 +1537,22 @@ export function construireSaloon(p) {
     // Au comptoir, debout.
     { g: 5, x: 0.72, z: -3.75, face: [1.5, -3.75] }, { g: 8, x: 0.72, z: -1.45, face: [1.5, -1.45] }, { g: 11, x: 0.72, z: 0.85, face: [1.5, 0.85] }, { g: 13, x: 0.32, z: 1.2, face: [0.72, 0.85] },
     // Aux tables de la salle.
-    ...attables.map(([t, dx, dz, g]) => ({ g, x: tables[t][0] + dx, z: tables[t][1] + dz, y: assis, face: [tables[t][0], tables[t][1]] })),
-    { g: 17, x: -2.52, z: 4.2, y: assis, face: [-1.8, 4.2] }, { g: 32, x: -1.08, z: 4.2, y: assis, face: [-1.8, 4.2] },
-    // La serveuse, du bar aux tables.
-    { g: 38, qui: "la serveuse", x: 0.2, z: -6.2, chemin: [[-0.2, -5.4, 2], [-2.2, -1.5, 4], [-3.6, -2.4, 4], [-3.4, 2.9, 4], [-0.2, 3.3, 3], [0.2, -1.4, 3], [0.2, -6.2, 7]], vit: 1.15 },
+    ...attables.map(([t, k, g]) => aTable(g, chaisesDe[t][k], tables[t])),
+    { g: 17, x: -2.52, z: 4.2, y: SUR_CHAISE, face: [-1.8, 4.2], dossier: { fx: 1, fz: 0, ...DOSSIER_CHAISE } }, { g: 32, x: -1.08, z: 4.2, y: SUR_CHAISE, face: [-1.8, 4.2], dossier: { fx: -1, fz: 0, ...DOSSIER_CHAISE } },
+    // La serveuse, du bar aux tables. Elle contourne la table du nord : tout droit, elle passait au travers du client assis à l'est.
+    { g: 38, qui: "la serveuse", x: 0.2, z: -6.2, chemin: [[-0.2, -5.4, 2], [-0.6, -2.6, 0], [-2.2, -1.5, 4], [-3.6, -2.4, 4], [-3.4, 2.9, 4], [-0.2, 3.3, 3], [0.2, -1.4, 3], [0.2, -6.2, 7]], vit: 1.15 },
     // Le pianiste.
-    { g: 41, qui: "le pianiste", x: -4.4, z: -7.43, y: assis, face: [-4.4, -9] },
+    // Le pianiste, sur son tabouret (sans dossier).
+    { g: 41, qui: "le pianiste", x: -4.4, z: -7.45, y: 0.745, face: [-4.4, -9], dossier: { fx: 0, fz: -1, dos: 0 } },
     // Les joueurs de poker, dans l'arrière-salle.
-    ...placer(8.45, -0.2, 5, 0.5).slice(0, 4).map(([x, z], k) => ({ g: 44 + k * 3, x, z, y: assis, face: [8.45, -0.2] })),
+    ...placer(8.45, -0.2, 5, 0.5).slice(0, 4).map((c, k) => aTable(44 + k * 3, c, [8.45, -0.2])),
     // Un client qui monte, s'accoude à la galerie et redescend.
     { g: 50, x: -6.5, z: -3.6, chemin: [[-6.5, -8.6, 0.2], [-5.6, -9.9, 0.1], [-1.4, -9.9, 0.2], [0.65, -9.0, 9], [-1.4, -9.9, 0.2], [-5.6, -9.9, 0.1], [-6.5, -8.6, 0.2], [-6.5, -3.6, 12]], vit: 1.25, face: [0.65, -6] },
     // Là-haut : un tour sur la galerie, quelqu'un à la balustrade, quelqu'un au salon.
-    { g: 53, x: 3.9, z: -6, y: H1, chemin: [[3.9, 1.2, 8], [3.9, -6.6, 7]], vit: 0.8, face: [0, -3] }, { g: 56, x: -1.14, z: 2.48, y: H1, face: [-1.14, -2] }, { g: 59, x: 2.1, z: 6.3, y: H1 + assis, face: [2.1, 3] },
+    { g: 53, x: 3.9, z: -6, y: H1, chemin: [[3.9, 1.2, 8], [3.9, -6.6, 7]], vit: 0.8, face: [0, -3] }, { g: 56, x: -1.14, z: 2.48, y: H1, face: [-1.14, -2] }, { g: 59, x: 2.1, z: 6.3, y: H1 + 0.42, face: [2.1, 3], dossier: { fx: 0, fz: -1, dos: 0.36, large: 0.2 } },
   ];
   const gens = qui.map((q) => ({ f: creerFigurant(scene, q.g, q.qui), ...q, xc: q.x, zc: q.z, yc: q.y ?? 0, etape: 0, attend: Math.random() * 3 }));
+  for (const q of gens) if (q.dossier) { q.f.assis = true; q.f.dossier = q.dossier; q.f.solY = q.y > H1 - 0.5 ? H1 : 0; }
   /* Ceux qui boivent au comptoir ont leur verre en main : le dessin du Kafmonde (saloon-carte.js), une gorgée toutes les neuf secondes, pas tous en même temps.
      Le verre se vide en quatre minutes, puis on le leur remplit. Ceux qui sont attablés ont le leur posé devant eux (surLaTable). */
   const BOISSONS = { 5: "whisky", 8: "biere-tiede", 11: "whisky", 13: "biere-tiede" };

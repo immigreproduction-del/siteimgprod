@@ -67,6 +67,15 @@ export function tenueDe(graine) {
     if (tire(100) < 7) look.o = [2, 6][tire(2)];
     if (tire(100) < 8) look.q = [2, 6, 1][tire(3)];
   }
+  /* Des oreilles, c'est tête nue (capture 50) : sous un chapeau, les oreilles tombantes du chien, plantées sur les côtés de la tête et de la couleur du corps,
+     ne se lisaient plus que comme deux bosses sur un perso tout rond ; celles de l'ours, rondes et basses, disparaissaient sous le bord, ou dépassaient comme des grumeaux.
+     Les oreilles tombantes prennent en plus une couleur à elles, comme celles d'un chien : caramel, ou nuit sur un corps caramel (PAINT de parts.js : la couleur c du perso y est au rang c + 1).
+     Le reste de l'apparence ne bouge pas : les tirages se font dans le même ordre qu'avant. */
+  if (look.o) {
+    cowboy = null;
+    look.h = 0;
+    if (look.o === 2) look.oc = look.c === 11 ? 11 : 12;
+  }
   return { look, cowboy };
 }
 // La largeur de tête de chaque perso (persos.js, HAT_W), à laquelle on taille les chapeaux : 40 pour l'œuf.

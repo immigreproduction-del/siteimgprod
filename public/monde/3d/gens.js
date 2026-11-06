@@ -2,7 +2,7 @@
    entre dans les bâtiments par leur porte et en ressort, s'assoit sur un banc, s'adosse à un poteau, s'arrête pour parler, salue celui qui passe et s'écarte pour le laisser passer.
    Le chef de gare sort quand le train arrive, des voyageurs en descendent, le commis décharge le chariot. La nuit, on rentre ; le shérif fait sa ronde, sa lanterne à la main, et le poivrot dort dans son coin. */
 import * as P from "./plan.js";
-import { creerFigurant } from "./perso.js";
+import { creerFigurant, DOSSIER_CHAISE, DOSSIER_BANC } from "./perso.js";
 import { PIECES, devantLaPorte } from "./interieurs-plan.js";
 
 const M = P.versMonde;
@@ -515,19 +515,20 @@ export function creerGens(scene, solides, autres) {
     chercheur = new Chercheur(carte);
     pret = true;
     // Les sièges : deux ou trois par banc, un par chaise, à la hauteur du plancher. On s'assoit dos au dossier ; si le devant est un mur, le banc est à l'envers et l'on regarde de l'autre côté.
-    const siege = (x, z, fx, fz, h) => {
+    const siege = (x, z, fx, fz, h, dossier = DOSSIER_BANC) => {
       let dx = fx, dz = fz;
       if (!libre(cellule(x + dx * 0.65, z + dz * 0.65))) { dx = -dx; dz = -dz; }
       const debout = [x + dx * 0.65, z + dz * 0.65];
       if (!libre(cellule(...debout))) return;
       const sol = hauteurEn(...debout);
-      sieges.push({ x, z, fx: dx, fz: dz, y: sol + h, sol, debout, siege: true, pris: null });
+      // Son dossier, pour que l'assis passe devant (perso.js).
+      sieges.push({ x, z, fx: dx, fz: dz, y: sol + h, sol, debout, siege: true, pris: null, dossier: { fx: dx, fz: dz, ...dossier } });
     };
     for (const [a, b] of BANCS) {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
       for (const u of L > 2.2 ? [0.2, 0.5, 0.8] : [0.28, 0.72]) siege(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, nx, nz, 0.42);
     }
-    for (const [x, z, a] of CHAISES) siege(x, z, Math.sin(a), Math.cos(a), 0.52);
+    for (const [x, z, a] of CHAISES) siege(x, z, Math.sin(a), Math.cos(a), 0.52, DOSSIER_CHAISE);
     // Les poteaux des trottoirs : on s'y adosse du côté du plancher, face à la rue.
     for (const b of P.BATIMENTS) {
       if (!b.poteaux || !b.porche) continue;
@@ -917,6 +918,7 @@ export function creerGens(scene, solides, autres) {
     f.assis = q.assis;
     f.appui = q.adosse && q.place ? q.place.poteau : null;
     f.solY = q.assis && q.place ? q.place.sol : null;
+    f.dossier = q.assis && q.place ? q.place.dossier || null : null;
     f.lanterne = Boolean(q.lanterne) && etat.lampes >= 0.05;
     f.maj(q.x, q.y, q.z, q.vx, q.vz, camera, now, dt, etat.teinte, vu, q.faceX, q.faceZ);
   }
