@@ -394,7 +394,11 @@
     // Derrière la tête : les oreilles.
     back: (ctx, s, H, col) => ears(ctx, s, H, col, false),
     // Devant le visage, avant le chapeau : l'oreille tombante de devant, le nez, l'accessoire.
-    front(ctx, s, H, col) { ears(ctx, s, H, col, true); nose(ctx, s, H, col); wear(ctx, s, H); },
+    front(ctx, s, H, col) {
+      ears(ctx, s, H, col, true); nose(ctx, s, H, col); wear(ctx, s, H);
+      // La tenue d'un PNJ (look.dress, posée par sa carte), dans le repère du corps.
+      if (typeof s.look?.dress === "function") s.look.dress(ctx, s, H, col);
+    },
     tail,
     glasses,
     rise,

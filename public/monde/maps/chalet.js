@@ -1,15 +1,17 @@
 /* L'intérieur du chalet, en haut du télésiège : on y entre par la porte du chalet de la Station (↓ devant elle), et l'on
-   en ressort par la porte de gauche (↑ contre elle, ou en marchant contre le mur).
+   en ressort seulement par la porte de gauche (↑ contre elle).
    Le décor est une illustration (assets/monde/chalet/salle.webp) : ses vitres sont découpées, le vrai ciel et la
    montagne enneigée passent derrière, à l'heure réelle (WorldSky). Ce qui bouge en a été découpé (objets.webp : le
    lustre roue, les deux suspensions, la luge, les skis, les raquettes, les pommes de pin des guirlandes) et le fond
    repeint derrière. devant.webp garde, objet par objet, ce qui repasse devant qui est derrière : la table, les deux
-   bancs, la rambarde de la mezzanine, les deux côtés de l'escalier (COVERS : un détourage et un pied chacun).
+   bancs, le comptoir et ses plats, la rambarde de la mezzanine, les côtés de l'escalier (COVERS : un détourage et un
+   pied chacun).
    Deux niveaux en 2,5D, comme au saloon (physics.js, zone walk auto) : ← / → de côté, ↑ / ↓ en profondeur.
    - En bas : la porte, le portemanteau, le comptoir « coin bouffe » (fondue, raclette, charcuterie, patates, marmite,
      chocolats), la grande table de ferme et ses deux bancs (on passe derrière la table), le tas de bûches.
    - En haut, la mezzanine : le canapé, la table basse et sa lampe, la fenêtre, les bois de cerf, la cheminée.
-   - L'escalier, à droite : ↑ au pied (ou ↓ en haut, au palier), et l'on y marche tout seul (stairKeys).
+   - L'escalier, à droite : ↑ / ↓ marche après marche, sans rien d'automatique ; ← / → s'arrêtent à la rampe et au
+     poteau. On y entre par ↑ au pied, ou par ↓ au palier (ailleurs sur la mezzanine, ↓ ne fait rien : la rambarde).
    Ce qui sert (la flèche jaune le dit) :
    - ↑ contre le comptoir : la carte du chalet (map.bar, menu « chalet » : fondue, raclette, tartiflette, croûte au
      fromage, tarte aux myrtilles, chocolat chaud, vin chaud, génépi, payés en Kafpoints) ; le serveur y court ;
@@ -20,8 +22,9 @@
    - s'asseoir (↓) sur les bancs, le canapé, la rambarde, le rebord de la fenêtre ; sauter (Espace contre le fond, ou
      devant la table) sur le comptoir, les étagères, la table, les bûches, la table basse, la tablette de la cheminée.
    - Un coup de tête dans une suspension, une pomme de pin ou la cloche : elle se balance (ou sonne).
-   La vie du lieu, la même chez tout le monde (horloge commune) : le serveur, en bonnet et pull de montagne, racle la
-   raclette, sert la table, monte porter un chocolat sur la mezzanine ; deux clients trempent leur pain dans la fondue,
+   La vie du lieu, la même chez tout le monde (horloge commune) : le serveur, en bonnet nordique, écharpe et pull de
+   montagne (serverDress), racle la raclette et surveille la marmite derrière le comptoir, sert la table en la
+   contournant, monte porter un chocolat sur la mezzanine ; deux clients trempent leur pain dans la fondue,
    une lectrice se chauffe au coin du feu. Le feu crépite (braises, étincelles, lueur sur les murs), le lustre et les
    lampes se balancent, les pommes de pin aussi, la fondue et les tasses fument, le fromage de la raclette coule, la
    bougie vacille, il neige derrière les vitres. Le soir le chalet garde sa lumière ; à minuit (WorldSky.deepNight) les
@@ -70,34 +73,46 @@
   };
 
   // ---------- Géométrie ----------
-  // La mezzanine : une bande étroite derrière sa rambarde (on y marche de côté seulement).
-  const MEZ = { x1: 1010, x2: 1944, back: 488, front: 489 };
+  // Relevée sur l'illustration : le pied de chaque mur et de chaque meuble, là où il touche le plancher.
+  // La mezzanine : une bande étroite derrière sa rambarde (on y marche de côté seulement ; top : on y est encore).
+  const MEZ = { x1: 1010, x2: 1944, back: 488, front: 489, top: 492 };
   const FRONT = 1112;
-  // Le pied du fond : la porte, le portemanteau et les chaussures, le comptoir, le mur sous la mezzanine (avec la fenêtre),
-  // le tas de bûches, le pied de l'escalier, le poteau de droite.
-  const BACK = [[20, 914], [180, 914], [200, 898], [384, 898], [392, 880], [1030, 880], [1038, 797], [1494, 797], [1502, 885], [1828, 885], [1834, 908], [1960, 908]];
-  // Les meubles posés dans la salle : on passe derrière (y1) ou devant (y2), jamais dedans.
+  // Le pied de l'escalier : la première marche, entre ses deux poteaux (lane : le sol juste devant elle).
+  const FOOT = { x1: 1672, x2: 1830, lane: 858 };
+  // Le pied du fond, de gauche à droite : la porte (son seuil), le pilier de pierre, le portemanteau, les chaussures de
+  // ski, le comptoir, le mur sous la mezzanine (avec la fenêtre), le tas de bûches, le poteau du bas de l'escalier, la
+  // première marche, le poteau de droite.
+  const BACK = [[20, 912], [160, 912], [162, 892], [200, 892], [202, 886], [264, 886], [266, 898], [384, 898], [386, 880], [1026, 880],
+    [1030, 795], [1497, 795], [1499, 818], [1624, 818], [1626, 875], [1678, 875], [1680, 858], [1845, 858], [1847, 908], [1935, 908]];
+  // Les meubles posés dans la salle : on passe derrière (y1) ou devant (y2), jamais dedans. Leur emprise déborde d'une
+  // demi-largeur de perso sur les côtés : on ne se tient jamais « dans » l'image d'un meuble, à moitié devant, à moitié
+  // derrière. La table a deux morceaux : à gauche, elle laisse le passage le long du comptoir ; au milieu, on se glisse
+  // derrière elle contre le mur (assez loin pour que la tête dépasse du plateau).
   const COLS = [
-    { id: "table", x1: 925, x2: 1408, y1: 850, y2: 1013 },
-    { id: "banc-gauche", x1: 805, x2: 1000, y1: 955, y2: 1024 },
-    { id: "banc-droit", x1: 1350, x2: 1545, y1: 955, y2: 1024 },
+    { id: "table-a", x1: 895, x2: 1062, y1: 905, y2: 1024 },
+    { id: "table-b", x1: 1062, x2: 1448, y1: 830, y2: 1024 },
+    { id: "banc-gauche", x1: 795, x2: 995, y1: 940, y2: 1024 },
+    { id: "banc-droit", x1: 1370, x2: 1560, y1: 940, y2: 1024 },
   ];
-  const onMezz = (x, lane) => lane <= MEZ.front + 1 && x >= MEZ.x1 - 1 && x <= MEZ.x2 + 1;
+  const onMezz = (x, lane) => lane <= MEZ.top && x >= MEZ.x1 - 1 && x <= MEZ.x2 + 1;
   function backAt(x, lane) {
     if (onMezz(x, lane)) return MEZ.back;
+    // Au pied de l'escalier, ↑ avance jusque sur la première marche (l'escalier prend la suite, STAIR).
+    if (x >= FOOT.x1 && x <= FOOT.x2) return FOOT.lane - 5;
     let y = lerpLine(BACK, x);
     for (const f of COLS) if (x >= f.x1 && x <= f.x2 && lane > f.y1 && lane <= f.y2 + 2) y = Math.max(y, f.y2);
     return y;
   }
 
-  // La taille : la mezzanine est à la profondeur du mur du fond ; l'escalier monte de l'une à l'autre ; devant, on grandit.
-  const MEZ_SIZE = 1.55;
-  const FOOT_SIZE = 1.78;
-  const NEAR_SIZE = 2.1;
+  // La taille : petits à côté des meubles (le Kafmonde est à l'échelle des persos, pas des tables). La mezzanine est à la
+  // profondeur du mur du fond ; l'escalier monte de l'une à l'autre ; devant, on grandit un peu.
+  const MEZ_SIZE = 1.1;
+  const WALL_SIZE = 1.22;
+  const NEAR_SIZE = 1.55;
   function scaleAt(lane) {
-    if (lane <= 520) return MEZ_SIZE;
-    if (lane <= 885) return mix(MEZ_SIZE, FOOT_SIZE, (lane - 520) / 365);
-    return mix(FOOT_SIZE, NEAR_SIZE, clamp((lane - 885) / (FRONT - 885), 0, 1));
+    if (lane <= 495) return MEZ_SIZE;
+    if (lane <= 795) return mix(MEZ_SIZE, WALL_SIZE, (lane - 495) / 300);
+    return mix(WALL_SIZE, NEAR_SIZE, clamp((lane - 795) / (FRONT - 795), 0, 1));
   }
   // La profondeur où l'on est : celle de l'allée, celle de la surface sous les pieds, et en l'air celle d'où l'on a sauté.
   const laneOf = (body) => (body.hop ? body.lane : body.y);
@@ -139,31 +154,37 @@
   const footSurfaces = COLS.map((c) => span(c.x1, c.x2, c.y2, { hold: true }));
   const floors = [...pieces(), ...footSurfaces];
 
-  // L'escalier : le milieu des marches, du pied (devant, à gauche) au palier (en haut, à droite).
-  const STAIR_PATH = [[MEZ.front, 1900], [525, 1895], [560, 1862], [600, 1835], [660, 1805], [735, 1778], [780, 1765], [840, 1752], [886, 1752]];
-  const stairX = (lane) => {
-    for (let i = 1; i < STAIR_PATH.length; i += 1) {
-      const [l1, x1] = STAIR_PATH[i - 1];
-      const [l2, x2] = STAIR_PATH[i];
+  // L'escalier : on le monte et on le descend soi-même (↑ / ↓), marche après marche, et ← / → ne vont que d'un bout à
+  // l'autre de la marche où l'on est : la rampe à gauche, le mur et le poteau à droite, on ne les traverse pas.
+  // Les deux bouts de chaque marche, relevés sur l'illustration (profondeur, x) : en bas, elles vont de la rampe au
+  // poteau de droite ; en haut, elles s'élargissent jusqu'au mur, sous le palier.
+  const STEP_LEFT = [[493, 1852], [527, 1848], [567, 1822], [606, 1796], [650, 1770], [692, 1745], [737, 1716], [784, 1692], [833, 1668], [856, 1668]];
+  const STEP_RIGHT = [[493, 1935], [527, 1935], [567, 1925], [606, 1905], [650, 1878], [692, 1836], [856, 1832]];
+  const stepEdge = (points, lane) => {
+    for (let i = 1; i < points.length; i += 1) {
+      const [l1, x1] = points[i - 1];
+      const [l2, x2] = points[i];
       if (lane <= l2) return mix(x1, x2, clamp((lane - l1) / (l2 - l1), 0, 1));
     }
-    return STAIR_PATH[STAIR_PATH.length - 1][1];
+    return points[points.length - 1][1];
   };
-  const FOOT = { x1: 1700, x2: 1828, lane: 885 };
+  // Le milieu des marches (le serveur y passe).
+  const stairX = (lane) => (stepEdge(STEP_LEFT, lane) + stepEdge(STEP_RIGHT, lane)) / 2;
+  // L'escalier commence juste derrière le sol du pied (FOOT.lane) : ↑ y entre (backAt laisse avancer jusque-là), ↓ en
+  // ressort et l'on retrouve le sol, quelques pixels plus bas. Il va jusqu'au plancher de la mezzanine, en haut.
   const STAIR = {
-    x1: P(1744), x2: P(1950), y1: P(MEZ.back), y2: P(886), walk: true, follow: true, floor: {},
+    x1: P(1650), x2: P(1945), y1: P(MEZ.back), y2: P(FOOT.lane - 3), walk: true, follow: true, floor: {},
     edges: (y) => {
       const v = y / K;
-      if (v <= MEZ.front + 1) return [P(1732), P(1946)];
-      if (v >= 880) return [P(1744), P(FOOT.x2)];
-      const c = stairX(v);
-      return [P(c - 8), P(c + 8)];
+      // Tout en haut, c'est la mezzanine : on y marche de côté, et l'on sort de l'escalier par la gauche.
+      if (v <= MEZ.top) return [P(MEZ.x1), P(MEZ.x2)];
+      return [P(stepEdge(STEP_LEFT, v)), P(stepEdge(STEP_RIGHT, v))];
     },
     scale: (y) => scaleAt(y / K),
   };
 
   const ZONE = {
-    x1: P(22), x2: P(1950), y1: P(MEZ.back), y2: P(FRONT), walk: true, auto: true, stay: true, fallBack: true, floors,
+    x1: P(22), x2: P(1935), y1: P(MEZ.back), y2: P(FRONT), walk: true, auto: true, stay: true, fallBack: true, floors,
     back: (x, y) => P(backAt(x / K, y === undefined ? 9999 : y / K)),
     catchY: (x, y) => P(backAt(x / K, y / K)),
     // ↑ contre le fond sert aux objets, au comptoir, à la porte et au pied de l'escalier : là, pas de saut.
@@ -174,17 +195,17 @@
   // ---------- Où l'on se pose ----------
   // lane : la profondeur de qui se tient dessus (la taille, et qui repasse devant qui).
   const atLane = (lane, ...list) => list.forEach((s) => { s.lane = lane; });
-  const LANE = { bench: 1025, table: 1014, counter: 880, mezz: MEZ.front, rail: 521 };
+  const LANE = { bench: 1025, table: 1026, counter: 881, mezz: MEZ.front, rail: 521 };
   const benchSeats = [span(810, 935, 884, { seat: true, place: [1040, 800] }), span(1440, 1540, 884, { seat: true, place: [1330, 800] })];
   const sofa = span(1188, 1300, 432, { seat: true });
   const sill = span(1150, 1300, 742, { seat: true });
   // La rambarde : là où il n'y a ni le canapé ni la table basse derrière elle (on s'y assoit d'abord).
   const rails = [span(1040, 1180, 429, { seat: true }), span(1306, 1366, 429, { seat: true }), span(1514, 1836, 429, { seat: true })];
   const SEATS = [...benchSeats, sofa, sill, ...rails];
-  const counterTop = span(310, 1000, 736, { keep: true });
+  const counterTop = span(310, 1000, 732, { keep: true });
   const shelves = [span(340, 692, 548), span(334, 698, 458)];
   const tableTop = span(1004, 1404, 800);
-  const logsTop = span(1508, 1614, 664);
+  const logsTop = span(1528, 1620, 662);
   const sideTable = span(1372, 1508, 424);
   const mantel = span(1568, 1836, 283);
   const mezzFloor = span(MEZ.x1, MEZ.x2, MEZ.back + 1);
@@ -192,7 +213,7 @@
   atLane(LANE.table, tableTop);
   atLane(LANE.counter, counterTop, ...shelves);
   atLane(797, sill);
-  atLane(885, logsTop);
+  atLane(820, logsTop);
   atLane(LANE.mezz, sofa, sideTable, mezzFloor);
   atLane(MEZ.back, mantel);
   atLane(LANE.rail, ...rails);
@@ -209,7 +230,7 @@
   };
   const DOOR = { x1: 30, x2: 170 };
   const atDoorXY = (x, lane) => x >= DOOR.x1 && x <= DOOR.x2 && lane <= 915;
-  const atFootXY = (x, lane) => x >= FOOT.x1 && x <= FOOT.x2 && lane >= 880 && lane <= 890;
+  const atFootXY = (x, lane) => x >= FOOT.x1 && x <= FOOT.x2 && lane >= FOOT.lane - 8 && lane <= FOOT.lane + 6;
 
   // ↑ contre le fond : par étage (le sol, la mezzanine).
   const SPOTS = [
@@ -228,11 +249,11 @@
   ];
   function spotFor(x, lane) {
     if (lane > backAt(x, lane) + 1.5) return null;
-    const level = lane <= MEZ.front + 1 ? "mezz" : "floor";
+    const level = lane <= MEZ.top ? "mezz" : "floor";
     return SPOTS.find((s) => s.level === level && x >= s.x1 && x < s.x2) || null;
   }
   const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
-  const upUse = (x, lane) => Boolean(spotFor(x, lane)) || atCounterXY(x, lane) || atDoorXY(x, lane) || atFootXY(x, lane) || (lane <= MEZ.front + 1 && x >= 1850);
+  const upUse = (x, lane) => Boolean(spotFor(x, lane)) || atCounterXY(x, lane) || atDoorXY(x, lane) || atFootXY(x, lane) || (lane <= MEZ.top && x >= LANDING);
 
   // Debout sur le comptoir, ↓ : ce qui est accroché au-dessus, ou ce qui est posé sous les pieds.
   const ON_COUNTER = [
@@ -293,8 +314,7 @@
     [1294.43, 533.21, 37.1, 58.05, 1107, 755, 62, 97, 1313, 538], [1409.34, 533.21, 37.1, 58.05, 1173, 755, 62, 97, 1428, 538],
     [1604.43, 533.21, 37.1, 58.05, 1239, 755, 62, 97, 1623, 538],
   ].map(([x, y, w, h, sx, sy, sw, sh, px, py], i) => ({ id: `pomme${i}`, x, y, w, h, sx, sy, sw, sh, pivot: [px, py] }));
-  function drawCut(c, m, angle) {
-    const image = art().objets;
+  function drawCut(c, m, angle, image = art().objets) {
     if (!image) return;
     const [px, py] = m.pivot;
     c.save();
@@ -302,6 +322,44 @@
     c.rotate(angle);
     c.drawImage(image, m.sx, m.sy, m.sw, m.sh, m.x - px, m.y - py, m.w, m.h);
     c.restore();
+  }
+
+  // Le lustre et les suspensions éteints (à minuit) : leurs vitres et leurs ampoules, allumées sur l'illustration, repeintes
+  // en verre sombre, une fois, sur une copie de leur coin de la planche (le lustre, la grande et la petite suspension).
+  const GLASS = [[0, 330, 651, 150], [651, 628, 262, 123], [917, 92, 195, 80]];
+  let objetsOff = null;
+  function lampsOff() {
+    if (objetsOff !== null) return objetsOff || null;
+    const image = art().objets;
+    if (!image?.naturalWidth) return null;
+    objetsOff = false;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1112;
+      canvas.height = 751;
+      const c = canvas.getContext("2d");
+      c.drawImage(image, 0, 0);
+      for (const [x, y, w, h] of GLASS) {
+        const data = c.getImageData(x, y, w, h);
+        const px = data.data;
+        for (let i = 0; i < px.length; i += 4) {
+          const r = px[i];
+          const g = px[i + 1];
+          // Seulement le verre allumé (jaune ou blanc), pas la lueur orange peinte autour.
+          if (px[i + 3] < 10 || r < 200 || g < 170) continue;
+          // Plus c'était clair, plus le verre éteint garde un reflet.
+          const shine = Math.max(0, (g - 215) / 40) * 14;
+          px[i] = 58 + r * 0.12 + shine;
+          px[i + 1] = 42 + g * 0.1 + shine * 0.9;
+          px[i + 2] = 30 + px[i + 2] * 0.08 + shine * 0.8;
+        }
+        c.putImageData(data, x, y);
+      }
+      objetsOff = canvas;
+    } catch {
+      objetsOff = false;
+    }
+    return objetsOff || null;
   }
 
   // Ce qui se balance : chaque objet a son élan (un coup reçu à l'instant at, de force power), qui s'amortit.
@@ -333,8 +391,8 @@
       },
     };
   }
-  // Le serveur : bonnet et pull rouge de montagne. Les clients : deux à la fondue, une lectrice au coin du feu.
-  const SERVER = npc("serveur", "Le serveur", { c: 7, e: 0, h: 3, p: 2 });
+  // Le serveur : bonnet nordique, écharpe et pull de montagne (serverDress). Les clients : deux à la fondue, une lectrice au coin du feu.
+  const SERVER = npc("serveur", "Le serveur", { c: 7, e: 0, h: 0, p: 2, dress: serverDress });
   const EATER_L = npc("client1", "Un skieur", { c: 3, e: 1, h: 3, p: 0 }, true);
   const EATER_R = npc("client2", "Une skieuse", { c: 8, e: 2, h: 0, p: 7 }, true);
   const READER = npc("lectrice", "La lectrice", { c: 5, e: 2, h: 0, p: 4 }, true);
@@ -357,49 +415,252 @@
     Art.drawCharacter(ctx, n.person, 0, 0, now);
     ctx.restore();
   }
-  // L'écharpe du serveur et le motif de son pull (une bande de losanges blancs), sur son personnage.
-  function sweater(ctx, n, x, y, s, d) {
-    const top = topOf(n.person);
+  // La tenue du serveur, dessinée dans le dessin même du Haricot (parts.js appelle look.dress juste avant le chapeau,
+  // dans le repère du corps : elle suit ses pas, ses sauts, son sommeil). Unités du dessin : les pieds en 0, tourné à droite.
+  const WOOL = "#f4efe6";
+  const RED = "#c8262e";
+  const BLUE = "#2f6fb4";
+  function beanShape(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(1, -56);
+    ctx.bezierCurveTo(11, -56, 15, -46, 13.5, -34);
+    ctx.bezierCurveTo(12.5, -22, 15, -9, 1, -9);
+    ctx.bezierCurveTo(-12, -9, -13, -20, -12.5, -32);
+    ctx.bezierCurveTo(-12, -47, -8, -56, 1, -56);
+    ctx.closePath();
+  }
+  const ink = (ctx, w) => { ctx.lineWidth = w; ctx.strokeStyle = Ink.INK; ctx.stroke(); };
+  function serverDress(ctx, s) {
+    const t = s.t || 0;
+    const run = clamp(s.speed || 0, 0, 1.5);
+    const asleepNow = s.pose === "sleep";
     ctx.save();
-    ctx.translate(P(x), P(y));
-    ctx.scale(s, s);
     ctx.lineJoin = "round";
-    const band = -top * 0.42;
-    ctx.fillStyle = "#f4efe6";
-    ctx.strokeStyle = "rgba(42, 20, 12, .55)";
-    ctx.lineWidth = 0.8;
-    for (let i = -2; i <= 2; i += 1) {
-      const bx = i * 5.4;
+    ctx.lineCap = "round";
+    // Le pull : une bande nordique crème et ses losanges rouges, autour du ventre.
+    ctx.save();
+    beanShape(ctx);
+    ctx.clip();
+    ctx.fillStyle = WOOL;
+    ctx.fillRect(-16, -22.5, 34, 6);
+    ctx.fillStyle = RED;
+    for (let x = -14; x <= 16; x += 4.2) {
       ctx.beginPath();
-      ctx.moveTo(bx, band - 2.6);
-      ctx.lineTo(bx + 2.4, band);
-      ctx.lineTo(bx, band + 2.6);
-      ctx.lineTo(bx - 2.4, band);
+      ctx.moveTo(x, -21.6);
+      ctx.lineTo(x + 1.7, -19.5);
+      ctx.lineTo(x, -17.4);
+      ctx.lineTo(x - 1.7, -19.5);
       ctx.closePath();
       ctx.fill();
-      ctx.stroke();
     }
-    // L'écharpe : un tour au cou, un pan qui pend et qui bat un peu.
-    const neck = -top * 0.6;
-    ctx.fillStyle = "#2f6fb4";
-    ctx.strokeStyle = Ink.INK;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.roundRect(-11, neck - 2.6, 22, 5.4, 2.6);
+    ctx.fillStyle = "rgba(42, 20, 12, .4)";
+    ctx.fillRect(-16, -22.9, 34, 0.8);
+    ctx.fillRect(-16, -16.9, 34, 0.8);
+    ctx.restore();
+
+    // L'écharpe : deux tours au cou, rayés bleu et blanc, le nœud sur le devant et deux pans qui pendent (et volent
+    // derrière lui quand il court).
+    const flow = -run * 5.5 + Math.sin(t * 7) * run * 1.4 + Math.sin(t * 1.7) * 0.5;
+    const tail = (x0, y0, len, w, lean, phase) => {
+      const tip = x0 + lean + flow * (0.8 + phase * 0.3);
+      const mid = x0 + (lean + flow * 0.5) * 0.5 + Math.sin(t * 6 + phase) * run * 0.8;
+      const y1 = y0 + len - Math.abs(flow) * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(x0 - w / 2, y0);
+      ctx.quadraticCurveTo(mid - w / 2, (y0 + y1) / 2, tip - w / 2, y1);
+      ctx.lineTo(tip + w / 2, y1);
+      ctx.quadraticCurveTo(mid + w / 2, (y0 + y1) / 2, x0 + w / 2, y0);
+      ctx.closePath();
+      ctx.fillStyle = BLUE;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = WOOL;
+      for (let k = 0.28; k < 1; k += 0.32) ctx.fillRect(Math.min(x0, tip) - 6, mix(y0, y1, k), Math.abs(tip - x0) + 12, 1.6);
+      ctx.restore();
+      ink(ctx, 1.1);
+      // La frange.
+      ctx.strokeStyle = WOOL;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i += 1) {
+        const fx0 = tip - w / 2 + (i + 0.5) * w / 4;
+        ctx.moveTo(fx0, y1);
+        ctx.lineTo(fx0 + flow * 0.15, y1 + 2.2);
+      }
+      ctx.stroke();
+    };
+    tail(5.5, -27, asleepNow ? 9 : 13, 4.6, -1.2, 0);
+    // Le tour du cou.
+    const collar = () => {
+      ctx.beginPath();
+      ctx.moveTo(-13.6, -32.6);
+      ctx.quadraticCurveTo(0.5, -27.4, 15.2, -32.8);
+      ctx.lineTo(14.8, -25.6);
+      ctx.quadraticCurveTo(0.5, -20.6, -13.2, -25.8);
+      ctx.closePath();
+    };
+    collar();
+    ctx.fillStyle = BLUE;
     ctx.fill();
-    ctx.stroke();
-    const flap = Math.sin(performance.now() / 260) * 1.2;
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = WOOL;
+    for (let x = -12; x < 16; x += 5.2) {
+      ctx.beginPath();
+      ctx.moveTo(x, -34);
+      ctx.lineTo(x + 2, -34);
+      ctx.lineTo(x + 3, -20);
+      ctx.lineTo(x + 1, -20);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Le pli du deuxième tour.
+    ctx.strokeStyle = "rgba(20, 40, 80, .55)";
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.moveTo(-d * 6, neck + 1);
-    ctx.lineTo(-d * 9 + flap, neck + 14);
-    ctx.lineTo(-d * 4 + flap, neck + 15);
-    ctx.lineTo(-d * 2, neck + 2);
+    ctx.moveTo(-13.4, -29.2);
+    ctx.quadraticCurveTo(0.5, -24.2, 15, -29.4);
+    ctx.stroke();
+    ctx.restore();
+    collar();
+    ink(ctx, 1.3);
+    tail(9.6, -26.4, asleepNow ? 7 : 10.5, 4.2, 1.4, 1.3);
+    // Le nœud.
+    ctx.beginPath();
+    ctx.ellipse(8, -27.4, 3.4, 2.8, -0.2, 0, TAU);
+    ctx.fillStyle = BLUE;
+    ctx.fill();
+    ink(ctx, 1.1);
+    ctx.fillStyle = WOOL;
+    ctx.fillRect(7, -29, 1.4, 3.2);
+
+    // Le bonnet : de la laine rouge à motif, un revers crème torsadé, un gros pompon, et un cache-oreille tressé derrière.
+    const nod = asleepNow ? 0 : Math.sin(t * 2.2) * 0.4;
+    // Le cache-oreille, derrière la tête, et sa tresse qui se balance.
+    const swing = Math.sin(t * 3.1) * (0.6 + run * 1.6) - flow * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(-12.4, -52);
+    ctx.quadraticCurveTo(-14.6, -45, -11.4, -41.4);
+    ctx.quadraticCurveTo(-8, -40.8, -7.4, -44);
+    ctx.lineTo(-7.6, -52);
     ctx.closePath();
+    ctx.fillStyle = RED;
     ctx.fill();
+    ink(ctx, 1.1);
+    ctx.strokeStyle = "#e9dcc4";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-10, -41.4);
+    ctx.quadraticCurveTo(-10.4 + swing * 0.5, -37, -10 + swing, -33.2);
     ctx.stroke();
-    ctx.fillStyle = "#f4efe6";
-    ctx.fillRect(-7, neck - 1.6, 2.4, 3.4);
-    ctx.fillRect(1, neck - 1.6, 2.4, 3.4);
+    ctx.strokeStyle = "rgba(90, 60, 40, .6)";
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i += 1) {
+      const y = -40.4 + i * 1.9;
+      const x = -10 + swing * (i / 4);
+      ctx.moveTo(x - 0.8, y);
+      ctx.lineTo(x + 0.8, y + 0.9);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-10 + swing, -32.4, 1.8, 0, TAU);
+    ctx.fillStyle = WOOL;
+    ctx.fill();
+    ink(ctx, 0.8);
+    // La calotte.
+    const dome = () => {
+      ctx.beginPath();
+      ctx.moveTo(-13, -53);
+      ctx.bezierCurveTo(-13.6, -64, -6.4, -70.4, 1.6 + nod, -70.6);
+      ctx.bezierCurveTo(9.6 + nod, -70.4, 16.2, -64, 15.6, -53);
+      ctx.closePath();
+    };
+    dome();
+    const g = ctx.createLinearGradient(-10, -70, 10, -52);
+    g.addColorStop(0, "#f0545a");
+    g.addColorStop(0.55, RED);
+    g.addColorStop(1, "#8e1a22");
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    // La bande à motif : des zigzags crème et une rangée de points.
+    ctx.strokeStyle = WOOL;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let i = 0; i <= 8; i += 1) {
+      const x = -14 + i * 3.8;
+      ctx[i ? "lineTo" : "moveTo"](x, i % 2 ? -63.4 : -60.6);
+    }
+    ctx.stroke();
+    ctx.fillStyle = WOOL;
+    for (let x = -11; x < 16; x += 3.8) {
+      ctx.beginPath();
+      ctx.arc(x, -66.6, 0.75, 0, TAU);
+      ctx.fill();
+    }
+    // Les côtes de la laine.
+    ctx.strokeStyle = "rgba(90, 10, 20, .3)";
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    for (let x = -12; x < 16; x += 2.6) {
+      ctx.moveTo(x, -58);
+      ctx.lineTo(x + (x - 1.5) * 0.08, -54);
+    }
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, .18)";
+    ctx.beginPath();
+    ctx.ellipse(-5, -64, 3, 4.6, -0.5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    dome();
+    ink(ctx, 1.3);
+    // Le revers, torsadé.
+    const cuff = () => {
+      ctx.beginPath();
+      ctx.moveTo(-13.8, -57.6);
+      ctx.quadraticCurveTo(1, -60.4, 16.2, -57.6);
+      ctx.lineTo(16, -51.4);
+      ctx.quadraticCurveTo(1, -54.2, -13.4, -51.2);
+      ctx.closePath();
+    };
+    cuff();
+    ctx.fillStyle = WOOL;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = "rgba(150, 120, 90, .55)";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (let x = -13; x < 17; x += 3) {
+      ctx.moveTo(x, -59);
+      ctx.quadraticCurveTo(x + 1.6, -55.6, x, -51);
+    }
+    ctx.stroke();
+    ctx.restore();
+    cuff();
+    ink(ctx, 1.2);
+    // Le pompon : une boule de laine qui rebondit à chaque pas.
+    const bob = run * Math.abs(Math.sin(t * 9)) * 1.4;
+    const px = 1.8 + nod * 1.4 - flow * 0.12;
+    const py = -73.2 - bob;
+    ctx.fillStyle = WOOL;
+    ctx.beginPath();
+    for (let i = 0; i < 9; i += 1) {
+      const a = i / 9 * TAU;
+      ctx.arc(px + Math.cos(a) * 3.6, py + Math.sin(a) * 3.4, 2.2, 0, TAU);
+    }
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px, py, 4.6, 0, TAU);
+    ctx.fill();
+    ink(ctx, 1);
+    ctx.fillStyle = "#e3d6bf";
+    ctx.beginPath();
+    ctx.arc(px + 1.4, py + 1.4, 2, 0, TAU);
+    ctx.fill();
     ctx.restore();
   }
   function snores(ctx, x, head, s, now) {
@@ -424,45 +685,52 @@
     ctx.restore();
   }
 
-  // Une tournée : des arrêts [x, profondeur, attente], parcourus à vitesse fixe, sur l'horloge commune.
+  // Sa tournée, sur un chemin qui ne traverse aucun meuble : derrière le comptoir (la raclette, la marmite), au bout du
+  // comptoir, le passage devant lui, à gauche du banc, devant la table (il sert), à droite de l'autre banc, l'escalier
+  // (le milieu des marches), la mezzanine (un chocolat pour le canapé), puis retour par derrière la table.
+  // [x, profondeur, attente, nom de l'arrêt, ce qu'il porte en repartant, où il regarde pendant l'arrêt]
+  // Derrière le comptoir, il s'arrête là où ce qui est posé dessus est le plus bas : le plateau de charcuterie (à côté de la
+  // raclette, qu'il racle), la marmite.
+  const STEPS_UP = [833, 784, 737, 692, 650, 606, 567, 527].map((lane) => [Math.round(stairX(lane)), lane]);
+  const SERVER_STOPS = [
+    [624, 796, 12, "raclette", null, -1], [846, 796, 5, "marmite", "fondue"], [1045, 812, 0, null, "fondue"], [1045, 892, 0, null, "fondue"],
+    [860, 892, 0, null, "fondue"], [760, 935, 0, null, "fondue"], [760, 1066, 0, null, "fondue"], [1180, 1066, 7, "table"],
+    [1600, 1066, 0], [1600, 902, 0, null, "chocolat-chalet"], [1752, 862, 0, null, "chocolat-chalet"],
+    ...STEPS_UP.map(([x, y]) => [x, y, 0, null, "chocolat-chalet"]),
+    [1894, MEZ.front, 0, null, "chocolat-chalet"], [1200, MEZ.front, 8, "canape"], [1894, MEZ.front, 0],
+    ...STEPS_UP.slice().reverse().map(([x, y]) => [x, y, 0]),
+    [1752, 862, 0], [1600, 902, 0], [1476, 890, 0], [1476, 812, 0], [1045, 812, 0], [1040, 796, 0],
+  ];
+  // Une tournée : des arrêts parcourus à vitesse fixe ; at(local) dit où il en est.
   function route(points, speed) {
-    const legs = points.map(([x, y, wait = 0], i) => {
+    const legs = points.map(([x, y, wait = 0, name = null, carry = null, face = 0], i) => {
       const [nx, ny] = points[(i + 1) % points.length];
-      return { x, y, wait, nx, ny, go: Math.hypot(nx - x, (ny - y) * 1.2) / speed };
+      return { x, y, wait, name, carry, face, nx, ny, go: Math.hypot(nx - x, (ny - y) * 1.2) / speed };
     });
     const period = legs.reduce((sum, leg) => sum + leg.wait + leg.go, 0);
     return {
       period,
       at(local) {
         let acc = 0;
-        for (let i = 0; i < legs.length; i += 1) {
-          const leg = legs[i];
-          if (local < acc + leg.wait) return { x: leg.x, y: leg.y, moving: false, d: leg.nx >= leg.x ? 1 : -1, stop: i, since: local - acc };
+        for (const leg of legs) {
+          const d = leg.nx > leg.x + 0.5 ? 1 : leg.nx < leg.x - 0.5 ? -1 : 0;
+          if (local < acc + leg.wait) return { x: leg.x, y: leg.y, moving: false, d: leg.face || d, stop: leg.name, since: local - acc };
           acc += leg.wait;
           if (local < acc + leg.go) {
             const k = (local - acc) / leg.go;
-            return { x: mix(leg.x, leg.nx, k), y: mix(leg.y, leg.ny, k), moving: true, d: leg.nx >= leg.x ? 1 : -1, stop: -1, leg: i };
+            return { x: mix(leg.x, leg.nx, k), y: mix(leg.y, leg.ny, k), moving: true, d, stop: null, carry: leg.carry };
           }
           acc += leg.go;
         }
-        return { x: legs[0].x, y: legs[0].y, moving: false, d: 1, stop: 0, since: 0 };
+        return { x: legs[0].x, y: legs[0].y, moving: false, d: 1, stop: legs[0].name, since: 0 };
       },
     };
   }
-  // Sa tournée : la raclette, la marmite, la table, l'escalier, le canapé, et retour. Sur les marches, il suit leur milieu.
-  const STEPS_UP = [[1752, 886], [1752, 840], [1765, 780], [1778, 735], [1805, 660], [1835, 600], [1862, 560], [1895, 525], [1900, MEZ.front]];
-  const SERVER_STOPS = [
-    [640, 892, 10], [880, 892, 5], [1180, 1060, 7], [1640, 1000, 0],
-    ...STEPS_UP.map(([x, y]) => [x, y, 0]),
-    [1330, MEZ.front, 8], [1900, MEZ.front, 0],
-    ...STEPS_UP.slice().reverse().map(([x, y]) => [x, y, 0]),
-    [1500, 980, 0], [900, 920, 3],
-  ];
-  const SERVER_ROUTE = route(SERVER_STOPS, 110);
+  const SERVER_ROUTE = route(SERVER_STOPS, 105);
   const SERVER_LINES = ["Chaud devant !", "Qui a commandé la fondue ? Tout le monde.", "On ne court pas dans un chalet. Sauf moi.", "Le génépi, c'est pour la digestion. Officiellement.", "Attention, ça fond.", "Encore un qui a perdu son pain dans le caquelon."];
-  const SERVER_AT = { 0: ["Je racle, je racle.", "Raclette pour la 2 !", "Ce fromage a un caractère."], 2: ["Et une fondue, une !", "Qui perd son pain paie la tournée.", "Remuez en huit, pas en rond."], 13: ["Un chocolat, au coin du feu.", "Attention, c'est chaud.", "Pas de miettes sur le canapé."] };
+  const SERVER_AT = { raclette: ["Je racle, je racle.", "Raclette pour la 2 !", "Ce fromage a un caractère."], table: ["Et une fondue, une !", "Qui perd son pain paie la tournée.", "Remuez en huit, pas en rond."], canape: ["Un chocolat, au coin du feu.", "Attention, c'est chaud.", "Pas de miettes sur le canapé."] };
   const WAKE_FOR = 40;
-  const fx = { order: -99, wake: -99, lamp: true, lampAt: -99, sparks: -99, door: -99 };
+  const fx = { order: -99, served: -99, wake: -99, lamp: true, lampAt: -99, sparks: -99, door: -99 };
 
   // ---------- Ce qu'on fait ----------
   const puffs = [];
@@ -634,11 +902,6 @@
         if (item) touchCounter(person, item, t);
       }
       downHeld.set(person.id, down);
-      // Dans l'escalier, on regarde où l'on va.
-      if (body.aisle && !body.hop && lane > MEZ.front + 1 && lane < 880) {
-        if (up) body.d = 1;
-        else if (down) body.d = -1;
-      }
       // La tête qui cogne : une suspension, une pomme de pin, la cloche.
       const s = depthLane(body) ? scaleAt(depthLane(body)) : 1.6;
       const head = body.y / K - topOf(person) * s / K;
@@ -668,47 +931,13 @@
     }
   }
 
-  // ---------- L'escalier, tout seul ----------
-  let ride = 0; // -1 : on monte, 1 : on descend
-  let rideSeen = 0;
-  let rideFrom = 0;
+  // ---------- L'escalier ----------
+  // On le monte et on le descend soi-même. Sur la mezzanine, ↓ ne descend qu'au palier, en haut des marches (ailleurs,
+  // c'est la rambarde).
+  const LANDING = 1850;
   function stairKeys(body, keys) {
-    const x = body.x / K;
-    const lane = laneOf(body) / K;
-    const clock = performance.now();
-    if (clock - rideSeen > 3000) ride = 0;
-    rideSeen = clock;
-    const onSteps = lane > MEZ.front + 1 && lane < 880 && Math.abs(x - stairX(lane)) <= 10;
-    const lost = lane > MEZ.front + 1 && lane < 880 && !onSteps;
-    if (ride && (lost || clock - rideFrom > 9000)) ride = 0;
-    const was = ride;
-    const atFoot = !body.hop && !body.sit && atFootXY(x, lane);
-    const atTop = !body.hop && !body.sit && lane <= MEZ.front + 1 && x >= 1850;
-    if (!ride) {
-      if (atFoot && keys & KEY.up) ride = -1;
-      else if (atTop && keys & KEY.down) ride = 1;
-      else if (onSteps && body.climb) ride = keys & KEY.down ? 1 : keys & KEY.up ? -1 : 0;
-    } else if (ride < 0 && keys & KEY.down && onSteps) ride = 1;
-    else if (ride > 0 && keys & KEY.up && onSteps) ride = -1;
-    if (ride && !was) rideFrom = clock;
-    if (ride < 0) {
-      if (lane <= MEZ.front + 1) { ride = 0; return keys & ~KEY.up; }
-      if (lane >= 880) {
-        const c = stairX(lane);
-        if (Math.abs(x - c) > 1.5) return x > c ? KEY.left : KEY.right;
-      }
-      return KEY.up;
-    }
-    if (ride > 0) {
-      if (lane >= 885 && !body.climb) { ride = 0; return keys & ~KEY.down; }
-      if (lane <= MEZ.front + 1) {
-        const c = stairX(MEZ.front + 2);
-        if (Math.abs(x - c) > 1.5) return x > c ? KEY.left : KEY.right;
-      }
-      return KEY.down;
-    }
-    // Sur la mezzanine, ↓ ne sert qu'au palier.
-    if (lane <= MEZ.front + 1 && x >= 1732 && !atTop) return keys & ~KEY.down;
+    if (!(keys & KEY.down) || !body.aisle || body.hop) return keys;
+    if (laneOf(body) / K <= MEZ.top && body.x / K < LANDING) return keys & ~KEY.down;
     return keys;
   }
 
@@ -719,9 +948,11 @@
     { id: "table", base: 1012, x: 919.21, y: 706.16, w: 494.31, h: 311.19, sx: 0, sy: 0, sw: 826, sh: 520 },
     { id: "banc-gauche", base: 1022, x: 798.32, y: 854.58, w: 207.06, h: 171.15, sx: 830, sy: 0, sw: 346, sh: 286 },
     { id: "banc-droit", base: 1022, x: 1344.7, y: 854.58, w: 207.06, h: 171.15, sx: 1180, sy: 0, sw: 346, sh: 286 },
-    { id: "rambarde", base: 520, x: 948.53, y: 354.28, w: 903.05, h: 160.38, sx: 0, sy: 524, sw: 1509, sh: 268 },
-    { id: "rampe-gauche", base: 884, x: 1618.79, y: 358.47, w: 270.5, h: 523.04, sx: 1513, sy: 524, sw: 452, sh: 874 },
-    { id: "rampe-droite", base: 906, x: 1844.4, y: 542.79, w: 125.07, h: 364.45, sx: 1969, sy: 524, sw: 209, sh: 609 },
+    { id: "comptoir", base: 879, x: 302.21, y: 626.57, w: 731.3, h: 254.94, sx: 0, sy: 524, sw: 1222, sh: 426 },
+    { id: "rambarde", base: 520, x: 948.53, y: 354.28, w: 903.05, h: 160.38, sx: 0, sy: 954, sw: 1509, sh: 268 },
+    { id: "rampe-gauche", base: 876, x: 1618.79, y: 460.2, w: 233.99, h: 421.3, sx: 1513, sy: 954, sw: 391, sh: 704 },
+    { id: "rampe-gauche-haut", base: 528, x: 1832.44, y: 358.47, w: 56.85, h: 187.91, sx: 1908, sy: 954, sw: 95, sh: 314 },
+    { id: "rampe-droite", base: 907, x: 1844.4, y: 542.79, w: 125.07, h: 364.45, sx: 2007, sy: 954, sw: 209, sh: 609 },
   ].map((c) => ({ ...c, lane: c.base, x1: c.x, y1: c.y, x2: c.x + c.w, y2: c.y + c.h, cover: true }));
   function paintCover(ctx, cv) {
     const image = art().devant;
@@ -799,88 +1030,78 @@
   }
 
   // ---------- Le serveur ----------
-  const serverPos = { x: 640, lane: 892, s: scaleAt(892) };
-  const serverHead = () => serverPos.lane - topOf(SERVER.person) * serverPos.s / K - 40;
+  // Il suit sa tournée sur l'horloge commune (le même partout). Une commande : il presse le pas, toujours sur son chemin,
+  // jusqu'à la raclette derrière le comptoir. La nuit, il finit sa tournée jusque-là et s'endort, accoudé au comptoir.
+  const serverPos = { x: 624, lane: 796, s: scaleAt(796), stop: "raclette", since: 0, lift: 0 };
+  // Derrière le comptoir, il se tient sur un caillebotis : assez haut pour qu'on le voie par-dessus les plats.
+  const CAILLEBOTIS = 50;
+  const liftAt = (x, lane) => (lane < 850 ? CAILLEBOTIS * (1 - smooth(1000, 1040, x)) : 0);
+  const serverHead = () => serverPos.lane - serverPos.lift - topOf(SERVER.person) * serverPos.s / K - 40;
   const serverAsleep = (t) => asleep("serveur", Math.floor(t / 60) * 60) && t - fx.order > 12 && t - fx.wake > WAKE_FOR;
-  let serverSaid = -1;
-  function placeServer(t, dt) {
+  const RUSH = 3.2;
+  let serverLocal = null;
+  let serverSaid = "";
+  function placeServer(t, dt, gap) {
+    const period = SERVER_ROUTE.period;
+    const shared = ((t % period) + period) % period;
+    // Revenu d'un onglet en arrière-plan (ou à l'arrivée) : là où en est la tournée de tout le monde.
     const sleeping = serverAsleep(t);
-    const rushing = t - fx.order < 7;
-    let x;
-    let lane;
-    let moving = false;
-    let d = 1;
-    let stop = -1;
-    if (sleeping || rushing) {
-      // Endormi contre le bout du comptoir ; ou parti en courant chercher une commande, au milieu du comptoir.
-      const target = rushing ? [640, 892] : [760, 893];
-      const dx = target[0] - serverPos.x;
-      const dl = target[1] - serverPos.lane;
-      const dist = Math.hypot(dx, dl);
-      const speed = rushing ? 340 : 120;
-      // Pressé, mais pas à travers les marches : de l'étage, il redescend par l'escalier (sa tournée le fait pour lui).
-      if (serverPos.lane < 880 && serverPos.x > 1700) {
-        const r = SERVER_ROUTE.at(((t % SERVER_ROUTE.period) + SERVER_ROUTE.period) % SERVER_ROUTE.period);
-        x = r.x; lane = r.y; moving = r.moving; d = r.d;
-      } else if (dist > 2) {
-        const k = Math.min(1, speed * dt / dist);
-        x = serverPos.x + dx * k;
-        lane = serverPos.lane + dl * k;
-        moving = true;
-        d = Math.sign(dx) || 1;
-      } else { x = target[0]; lane = target[1]; d = rushing ? -1 : 1; }
-    } else {
-      const r = SERVER_ROUTE.at(((t % SERVER_ROUTE.period) + SERVER_ROUTE.period) % SERVER_ROUTE.period);
-      // Revenu d'une course : il rejoint sa tournée en marchant, sans sauter.
-      const dx = r.x - serverPos.x;
-      const dl = r.y - serverPos.lane;
-      const dist = Math.hypot(dx, dl);
-      if (dist > 40 && !(serverPos.lane < 880 || r.y < 880)) {
-        const k = Math.min(1, 200 * dt / dist);
-        x = serverPos.x + dx * k;
-        lane = serverPos.lane + dl * k;
-        moving = true;
-        d = Math.sign(dx) || 1;
-      } else {
-        ({ x, y: lane, moving, d, stop } = r);
-        if (stop >= 0 && SERVER_AT[stop] && r.since < 0.1 && serverSaid !== Math.floor(t / SERVER_ROUTE.period) * 100 + stop) {
-          serverSaid = Math.floor(t / SERVER_ROUTE.period) * 100 + stop;
-          const lines = SERVER_AT[stop];
-          if (hash(`s${serverSaid}`) % 2 === 0) say("serveur", x, lane - 260, lines[hash(`l${serverSaid}`) % lines.length], t, { dur: 2.6 });
-        }
-      }
+    // Arrivé en pleine nuit : il dort déjà, au comptoir.
+    if (serverLocal === null || gap > 2) serverLocal = sleeping ? 1 : shared;
+    const rushing = t - fx.order < 25 && fx.served < fx.order;
+    let r = SERVER_ROUTE.at(serverLocal);
+    let rate = 1;
+    if (rushing) {
+      if (r.stop === "raclette") fx.served = t;
+      else rate = RUSH;
+    } else if (sleeping && r.stop === "raclette") rate = 0;
+    else if (Math.abs(serverLocal - shared) > 0.5 && !sleeping) {
+      // Rattraper doucement la tournée commune (après une course).
+      const ahead = ((serverLocal - shared) % period + period) % period;
+      rate = ahead < period / 2 ? 0.6 : 1.6;
     }
+    serverLocal = (serverLocal + dt * rate) % period;
+    r = SERVER_ROUTE.at(serverLocal);
+    const { x, y: lane, moving } = r;
+    const d = r.d || serverPos.d || 1;
     serverPos.x = x;
     serverPos.lane = lane;
+    serverPos.lift = liftAt(x, lane);
     serverPos.s = scaleAt(lane);
     serverPos.moving = moving;
     serverPos.d = d;
-    serverPos.stop = stop;
-    serverPos.sleeping = sleeping && !rushing;
-    pose(SERVER, moving, d, moving ? 80 : 0, dt);
+    serverPos.stop = r.stop;
+    serverPos.since = r.since;
+    serverPos.carry = moving ? r.carry : null;
+    serverPos.sleeping = sleeping && !rushing && r.stop === "raclette";
+    SERVER.person.anim.asleep = serverPos.sleeping ? 1 : 0;
+    pose(SERVER, moving, d, moving ? 80 * rate : 0, dt);
+    const key = `${Math.floor(t / period)}-${r.stop}`;
+    if (r.stop && SERVER_AT[r.stop] && r.since < 0.3 && serverSaid !== key && !serverPos.sleeping) {
+      serverSaid = key;
+      const lines = SERVER_AT[r.stop];
+      if (hash(`s${key}`) % 2 === 0) say("serveur", x, serverHead(), lines[hash(`l${key}`) % lines.length], t, { dur: 2.6 });
+    }
     const slot = Math.floor(t / 31);
-    if (!sleeping && !moving && t % 31 < 0.05 && hash(`sv${slot}`) % 3 === 0) say("serveur", x, serverHead(), SERVER_LINES[hash(`svl${slot}`) % SERVER_LINES.length], t, { dur: 2.8 });
+    if (!serverPos.sleeping && !moving && t % 31 < 0.05 && hash(`sv${slot}`) % 3 === 0) say("serveur", x, serverHead(), SERVER_LINES[hash(`svl${slot}`) % SERVER_LINES.length], t, { dur: 2.8 });
   }
   function addServer(t, now) {
-    const { x, lane, s, d } = serverPos;
-    const half = 44 * s;
-    const top = lane - (topOf(SERVER.person) + 36) * s / K;
-    add(lane, x - half, top, x + half, lane + 6, (ctx) => {
-      drawPerson(ctx, SERVER, x, lane + (serverPos.sleeping ? 6 : 0), s, now);
-      sweater(ctx, SERVER, x, lane + (serverPos.sleeping ? 6 : 0), s, d);
-      if (serverPos.sleeping) snores(ctx, P(x), P(lane) - topOf(SERVER.person) * s, s, now);
-      // Ce qu'il porte : la raclette qu'il racle, un caquelon, un plateau de chocolats.
-      const hand = [P(x) + d * 22 * s, P(lane) - topOf(SERVER.person) * s * 0.42];
+    const { x, lane, s, d, lift } = serverPos;
+    const feet = lane - lift;
+    const half = 40 * s;
+    const top = feet - (topOf(SERVER.person) + 40) * s / K;
+    add(lane, x - half, top, x + half, feet + 6, (ctx) => {
+      drawPerson(ctx, SERVER, x, feet, s, now);
+      if (serverPos.sleeping) snores(ctx, P(x), P(feet) - topOf(SERVER.person) * s, s, now);
+      // Ce qu'il porte : un caquelon vers la table, un chocolat vers la mezzanine.
       const Art = window.WorldArt;
-      if (!Art || serverPos.sleeping) return;
-      const carry = serverPos.stop === 0 ? null : serverPos.moving ? (serverPos.x > 1500 || lane < 880 ? "chocolat-chalet" : "fondue") : null;
-      if (carry) {
-        ctx.save();
-        ctx.translate(hand[0], hand[1] + (serverPos.moving ? Math.sin(t * 9) * 1.4 : 0));
-        ctx.scale(s * 0.95, s * 0.95);
-        Art.drawDrink(ctx, carry, 0, 0, 1, 0, d);
-        ctx.restore();
-      }
+      const carry = serverPos.carry;
+      if (!Art || !carry || serverPos.sleeping) return;
+      ctx.save();
+      ctx.translate(P(x) + d * 20 * s, P(feet) - topOf(SERVER.person) * s * 0.42 + Math.sin(t * 9) * 1.2);
+      ctx.scale(s * 0.95, s * 0.95);
+      Art.drawDrink(ctx, carry, 0, 0, 1, 0, d);
+      ctx.restore();
     });
   }
 
@@ -1075,7 +1296,7 @@
   }
   // Le fromage de la raclette : il gonfle sous la résistance, s'étire, tombe dans l'assiette.
   function drawRaclette(c, t) {
-    const scrape = serverPos.stop === 0 && !serverPos.moving && !serverPos.sleeping ? (serverPos.since ?? 0) : -1;
+    const scrape = serverPos.stop === "raclette" && !serverPos.moving && !serverPos.sleeping ? (serverPos.since ?? 0) : -1;
     const k = (t * 0.45) % 1;
     const len = scrape >= 0 && scrape % 3 < 1 ? 26 * (scrape % 3) : 8 + 12 * smooth(0, 0.8, k);
     c.fillStyle = "#f6c548";
@@ -1244,12 +1465,13 @@
 
   // ---------- Le dessin ----------
   function animate(ctx, t, crowd) {
-    const dt = Math.min(0.1, Math.max(0, t - lastT));
+    const gap = t - lastT;
+    const dt = Math.min(0.1, Math.max(0, gap));
     lastT = t;
     lastCrowd = crowd;
     const now = performance.now();
     people(crowd, t);
-    placeServer(t, dt);
+    placeServer(t, dt, gap);
     scene = [];
     const n = deep();
     onImage(ctx, (c) => {
@@ -1260,9 +1482,19 @@
       drawCut(c, META.skis, swingOf("skis", t, 0));
       drawCut(c, META.raquettes, swingOf("raquettes", t, 0));
       drawCut(c, META.luge, swingOf("luge", t, 0, 1.8));
-      drawCut(c, META.lampe1, swingOf("lampe1", t, Math.sin(t * 0.6) * 0.012, 1.1, 0.5));
-      drawCut(c, META.lampe2, swingOf("lampe2", t, Math.sin(t * 0.7 + 1) * 0.015, 1.3, 0.5));
-      drawCut(c, META.lustre, swingOf("lustre", t, Math.sin(t * 0.45) * 0.006, 0.8, 0.35));
+      const hung = [
+        [META.lampe1, swingOf("lampe1", t, Math.sin(t * 0.6) * 0.012, 1.1, 0.5)],
+        [META.lampe2, swingOf("lampe2", t, Math.sin(t * 0.7 + 1) * 0.015, 1.3, 0.5)],
+        [META.lustre, swingOf("lustre", t, Math.sin(t * 0.45) * 0.006, 0.8, 0.35)],
+      ];
+      for (const [m, angle] of hung) drawCut(c, m, angle);
+      // À minuit, les lampes s'éteignent : le verre sombre par-dessus, à mesure que la nuit vient.
+      const off = n > 0.01 ? lampsOff() : null;
+      if (off) {
+        c.globalAlpha = Math.min(1, n);
+        for (const [m, angle] of hung) drawCut(c, m, angle, off);
+        c.globalAlpha = 1;
+      }
       drawBell(c, t);
       drawRaclette(c, t);
       drawSteam(c, t);
@@ -1473,7 +1705,7 @@
     const s = bodyScale(b);
     const y = b.y - topOf(me) * s - 14 + Math.sin(t * 6) * 4;
     if (b.aisle && (spotAt(b) || atCounter(b) || atDoorXY(x, lane) || atFootXY(x, lane))) A.chip(ctx, b.x, y, -1);
-    else if (b.aisle && lane <= MEZ.front + 1 && x >= 1850) A.chip(ctx, b.x, y, 1);
+    else if (b.aisle && lane <= MEZ.top && x >= LANDING) A.chip(ctx, b.x, y, 1);
     else if (onCounter(b)) A.chip(ctx, b.x, y, 1);
   }
 
@@ -1495,7 +1727,7 @@
     indoor: true,
     art: {
       salle: "/assets/monde/chalet/salle.webp?v=1",
-      devant: "/assets/monde/chalet/devant.webp?v=3",
+      devant: "/assets/monde/chalet/devant.webp?v=5",
       objets: "/assets/monde/chalet/objets.webp?v=1",
     },
     spawn: FROM_STATION,
@@ -1503,16 +1735,15 @@
     fromStation: FROM_STATION,
     surfaces,
     climbs: [STAIR, ZONE],
-    walls: [P(22), P(1950)],
+    walls: [P(22), P(1935)],
     keys: stairKeys,
     peopleOrder,
     afterPerson,
     depth: (y, body) => easedScale(body),
     bar: BAR,
     exits: [
-      // La porte : ↑ contre elle, ou en marchant contre le mur de gauche.
+      // La porte : seulement ↑ contre elle.
       { side: "top", x1: P(DOOR.x1), x2: P(DOOR.x2), y: P(915), to: STATION, get spawn() { return Maps[STATION]?.fromChalet; }, aisle: true, maskUp: true },
-      { side: "left", to: STATION, get spawn() { return Maps[STATION]?.fromChalet; }, when: (body) => body.aisle && !body.hop },
     ],
     paintSky() {},
     animateSky,
