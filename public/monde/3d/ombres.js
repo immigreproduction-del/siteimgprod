@@ -2,16 +2,19 @@
    de plus en plus large et de moins en moins souvent refaite à mesure qu'on s'éloigne. Une carte vue du ciel dit en plus ce qui est à couvert : sous un auvent, le ciel n'éclaire plus.
    Tout est calé sur la grille de la carte : l'ombre ne frémit pas quand on marche. Les cartes se dessinent au début du passage des matières (three.js ne sait les faire qu'à ce moment-là). */
 import * as THREE from "./vendor/three.module.min.js";
+import { regrouperLesOmbres } from "./ombres-groupees.js";
 
 const haut = new THREE.Vector3(0, 1, 0);
 
 export function creerOmbres(renderer, scene, qualite = { ombre: 4096 }) {
   const taille = qualite.ombre >= 4096 ? 4096 : 2048;
+  /* periode, phase : la carte est refaite quand image % periode === phase. Jamais deux des grandes dans la même image : la deuxième les images paires,
+     la troisième et la quatrième des impaires qui ne tombent jamais ensemble. Refaites ensemble, elles faisaient des images de 1,5 ms plus lentes. */
   const defs = [
-    { demi: 22, periode: 1, taille },
-    { demi: 72, periode: 2, taille },
-    { demi: 260, periode: 7, taille },
-    { demi: 1500, periode: 31, taille, relief: true },
+    { demi: 22, periode: 1, phase: 0, taille },
+    { demi: 72, periode: 2, phase: 0, taille },
+    { demi: 260, periode: 8, phase: 1, taille },
+    { demi: 1500, periode: 32, phase: 5, taille, relief: true },
   ];
   renderer.shadowMap.autoUpdate = false;
   const cartes = defs.map((d) => {
@@ -25,7 +28,7 @@ export function creerOmbres(renderer, scene, qualite = { ombre: 4096 }) {
     Object.assign(l.shadow.camera, { left: -d.demi, right: d.demi, top: d.demi, bottom: -d.demi, near: 1, far: portee * 2 });
     l.shadow.camera.updateProjectionMatrix();
     scene.add(l, l.target);
-    return { ...d, l, portee, matrice: new THREE.Matrix4(), texel: (2 * d.demi) / d.taille, prete: false, aFaire: false };
+    return { ...d, l, portee, matrice: new THREE.Matrix4(), texel: (2 * d.demi) / d.taille, prete: false, aFaire: false, dir: new THREE.Vector3() };
   });
 
   // Vue du ciel : ce qui couvre chaque point. Une seule, assez grande pour la ville, refaite quand on s'éloigne.
@@ -45,13 +48,26 @@ export function creerOmbres(renderer, scene, qualite = { ombre: 4096 }) {
     t.traverse((o) => {
       if (!o.isMesh) return;
       o.castShadow = true;
-      o.onBeforeShadow = (r, ob, cam, camOmbre, geo) => { if (camOmbre !== camGrande) { geo.userData.compte = geo.drawRange.count; geo.drawRange.count = 0; } };
-      o.onAfterShadow = (r, ob, cam, camOmbre, geo) => { if (camOmbre !== camGrande) geo.drawRange.count = geo.userData.compte; };
+      o.userData.ombrePour = (camOmbre) => camOmbre === camGrande;
     });
+  }
+  /* Ce qui n'a rien à dessiner dans une carte n'y entre pas : three préparerait quand même chacun de ces dessins vides (le programme, les uniformes),
+     une cinquantaine par carte (le relief hors de la grande, les plantes hors de la boîte, voir flore.js). Juste avant chaque carte, quand sa caméra
+     est placée, chaque objet qui le sait (userData.ombrePour) dit s'il y porte une ombre. */
+  const porteurs = [];
+  scene.traverse((o) => { if (o.userData.ombrePour) porteurs.push(o); });
+  // Le décor qui ne bouge pas porte son ombre en quelques formes fondues (ombres-groupees.js).
+  const groupees = regrouperLesOmbres(scene);
+  for (const l of [...cartes.map((k) => k.l), vueCiel]) {
+    const placer = l.shadow.updateMatrices.bind(l.shadow);
+    l.shadow.updateMatrices = (lumiere, vp) => {
+      placer(lumiere, vp);
+      for (const o of porteurs) o.castShadow = o.userData.ombrePour(l.shadow.camera);
+      groupees.avantCarte();
+    };
   }
 
   const dir = new THREE.Vector3(), droite = new THREE.Vector3(), dessus = new THREE.Vector3(), c = new THREE.Vector3();
-  const avant = new THREE.Vector3(0, 0, 0);
   let image = 0;
 
   function caler(carte, cx, cy, cz) {
@@ -70,16 +86,17 @@ export function creerOmbres(renderer, scene, qualite = { ombre: 4096 }) {
   return {
     cartes,
     couvert,
+    groupees,
     // Avant le passage des matières : dit ce qui doit être refait.
     preparer(direction, x, y, z) {
       image += 1;
       dir.copy(direction).normalize();
-      const aTourne = dir.distanceToSquared(avant) > 4e-6;
-      if (aTourne) avant.copy(dir);
       let travail = false;
       for (let i = 0; i < cartes.length; i += 1) {
         const k = cartes[i];
-        if (k.prete && !aTourne && (image + i) % k.periode !== 0) continue;
+        // Le soleil qui tourne doucement (l'heure qui passe) attend le tour de chaque carte ; un vrai saut de direction la refait tout de suite.
+        if (k.prete && dir.distanceToSquared(k.dir) < 1e-4 && image % k.periode !== k.phase) continue;
+        k.dir.copy(dir);
         caler(k, x, y, z);
         k.l.shadow.needsUpdate = true;
         k.aFaire = true;
@@ -97,10 +114,14 @@ export function creerOmbres(renderer, scene, qualite = { ombre: 4096 }) {
         couvert.aFaire = true;
         travail = true;
       }
-      if (travail) renderer.shadowMap.needsUpdate = true;
+      if (travail) {
+        renderer.shadowMap.needsUpdate = true;
+        groupees.avant();
+      }
     },
     // Après le passage des matières : les cartes sont faites, on note d'où elles ont été prises.
     finir() {
+      groupees.apres();
       for (const k of cartes) {
         if (!k.aFaire) continue;
         k.matrice.copy(k.l.shadow.matrix);

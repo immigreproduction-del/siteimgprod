@@ -10,6 +10,7 @@
    Une « direction artistique » n'est qu'un jeu de réglages de toutes ces étapes. */
 import * as THREE from "./vendor/three.module.min.js";
 import { creerOmbres } from "./ombres.js";
+import { envoyerToiles } from "./toiles.js";
 
 const VS = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 
@@ -1557,6 +1558,8 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       info.autoReset = false;
       info.reset();
       renderer.autoClear = false;
+      // Les dessins repeints depuis l'image d'avant (le perso, les passants) rejoignent leur texture : ils servent dès le passage des matières.
+      envoyerToiles(renderer);
       image += 1;
       commun.uImage.value = communApres.uImage.value = image;
       const s = style;
@@ -1567,6 +1570,10 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       const dehors = !!e.dehors;
       // Une scène avec une couleur de fond se ferait effacer à chaque passage : le fond passe par la lumière, et seulement là où il n'y a rien.
       const fondScene = scene.background;
+      // Les positions dans le monde, une fois pour toute l'image : three les recalculerait à chaque passage de la scène (le ciel, les matières, ce qui est transparent).
+      scene.updateMatrixWorld();
+      const majAuto = scene.matrixWorldAutoUpdate;
+      scene.matrixWorldAutoUpdate = false;
       scene.background = null;
       if (fondScene && fondScene.isColor) uLum.uFond.value.copy(fondScene); else uLum.uFond.value.setRGB(0, 0, 0);
 
@@ -1859,6 +1866,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       camera.updateProjectionMatrix();
       renderer.autoClear = true;
       scene.background = fondScene;
+      scene.matrixWorldAutoUpdate = majAuto;
     },
     oublierOmbres() { ombres.gestion?.oublier(); debut = true; },
     // L'encre du train fantôme : sa force (0 : la couleur), le centre du lavis qui la lave (uv), son rayon (hauteurs d'écran), et si ce que

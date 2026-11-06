@@ -969,7 +969,7 @@ export function creerTroupeau(scene, qualite = {}) {
   const tous = [];
   // Les chevaux qui attendent leur modèle fin (il vient de l'atelier) : on le leur accroche dès qu'il est là, deux par image.
   const enAttente = [];
-  const maillage = (m, robe, squelette, g) => {
+  const maillage = (m, robe, squelette, g, frere = null) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", m.geo.attributes.position);
     geo.setAttribute("normal", m.geo.attributes.normal);
@@ -982,8 +982,14 @@ export function creerTroupeau(scene, qualite = {}) {
     s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.2, 1, 0), 2);
     s.castShadow = true;
     s.receiveShadow = true;
+    // Un modèle qui ne sert qu'à porter l'ombre (voir vivre) ne dessine rien dans l'image, et tout dans les cartes d'ombre.
+    s.onBeforeShadow = (r, o, cam, camO, gg) => { gg.userData.compte = gg.drawRange.count; gg.drawRange.count = Infinity; };
+    s.onAfterShadow = (r, o, cam, camO, gg) => { gg.drawRange.count = gg.userData.compte; };
     g.add(s);
-    s.bind(squelette);
+    /* Le modèle fin arrivé après coup se lie au squelette comme le simple l'a été : sans quoi three recalcule les os à partir de la pose du moment
+       (le cheval déjà posé dans la ville), et le simple, qui partage ces os, part ailleurs (son ombre, et lui-même quand on s'éloigne). */
+    if (frere) s.bind(squelette, frere.bindMatrix);
+    else s.bind(squelette);
     return s;
   };
   const affiner = () => {
@@ -991,7 +997,7 @@ export function creerTroupeau(scene, qualite = {}) {
     for (let i = enAttente.length - 1; i >= 0 && n < 2; i -= 1) {
       const a = enAttente[i];
       if (!disponible(0, a.tenue, a.couv)) continue;
-      const fin = maillage(modele(0, a.tenue, a.couv), a.robe, a.squelette, a.g);
+      const fin = maillage(modele(0, a.tenue, a.couv), a.robe, a.squelette, a.g, a.lod[0]);
       fin.visible = false;
       a.lod.unshift(fin);
       enAttente.splice(i, 1);
@@ -1035,7 +1041,14 @@ export function creerTroupeau(scene, qualite = {}) {
       vivre(dt, t, cx, cz, pres = 80) {
         const d = Math.hypot(c.x - cx, c.z - cz);
         // Le modèle fin (160 000 triangles) seulement tout près : à 28 m, un cheval tient déjà moins de 80 pixels de haut.
-        if (lod.length === 2) { const fin = d < 28; lod[0].visible = fin; lod[1].visible = !fin; }
+        /* L'ombre, elle, vient toujours du modèle simple : dans une carte d'ombre on ne distingue pas les 160 000 triangles des 6 000, et un cheval fin
+           en coûtait autant que tout le reste de la carte la plus fine. Tout près, le simple reste donc là, mais ne dessine rien dans l'image. */
+        if (lod.length === 2) {
+          const fin = d < 28;
+          lod[0].visible = fin;
+          lod[0].castShadow = false;
+          lod[1].geometry.drawRange.count = fin ? 0 : Infinity;
+        }
         g.visible = d < 1400;
         if (d > pres && c.vitesse < 0.01) return;
         animer(c, A, dt, t, cx, cz);

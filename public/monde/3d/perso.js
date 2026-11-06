@@ -4,6 +4,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import { MARCHE, RAYON, SAUT } from "./physique.js";
 import { GLOB } from "./kit.js";
 import { TENUES, tenueDe, dessinerHabille } from "./tenues.js";
+import { textureDeToile } from "./toiles.js";
 
 /* Ce que le décor dit aux dessins : la carte d'ombre la plus fine qui les couvre, la teinte de l'ombre, les lampes proches. */
 export const LUMIERE_2D = { tOmbre: { value: null }, mOmbre: { value: new THREE.Matrix4() }, ton: { value: new THREE.Color(1, 1, 1) }, ok: { value: 0 }, lampes: [] };
@@ -115,10 +116,12 @@ export function creerFigurant(scene, graine, qui = null) {
   const toile = document.createElement("canvas");
   toile.width = toile.height = TOILE_FIG;
   const ctx = toile.getContext("2d");
-  const texture = new THREE.CanvasTexture(toile);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  // Envoyée à la carte par toiles.js : droit en sRGB, chaque envoi coûtait plus d'une milliseconde.
+  const texture = textureDeToile(toile);
   const taille = (COTE / ZOOM) * METRES_PAR_PIXEL;
-  const plan = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), eclairerDessin(new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide })));
+  /* forceSinglePass : ce qui est transparent et a deux faces, three le dessine deux fois (le dos, puis la face), en recalculant son programme à
+     chaque fois. Un dessin est plat, on n'en voit jamais qu'un côté : une seule fois suffit, l'image est la même. */
+  const plan = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), eclairerDessin(new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, forceSinglePass: true })));
   plan.renderOrder = 2;
   scene.add(plan);
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(0.4, 14), new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.25, depthWrite: false }));
@@ -126,7 +129,7 @@ export function creerFigurant(scene, graine, qui = null) {
   ombre.renderOrder = 1;
   scene.add(ombre);
   // Son ombre : son dessin couché au sol, comme celle du perso.
-  const ombreDessin = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), new THREE.MeshBasicMaterial({ map: texture, color: "#000000", transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, alphaTest: 0.04 }));
+  const ombreDessin = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), new THREE.MeshBasicMaterial({ map: texture, color: "#000000", transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, alphaTest: 0.04 }));
   ombreDessin.renderOrder = 1;
   ombreDessin.matrixAutoUpdate = false;
   ombreDessin.frustumCulled = false;
@@ -265,18 +268,17 @@ export function creerPerso(scene) {
   const toile = document.createElement("canvas");
   toile.width = toile.height = COTE;
   const ctx = toile.getContext("2d");
-  const texture = new THREE.CanvasTexture(toile);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  const texture = textureDeToile(toile);
   const taille = (COTE / ZOOM) * METRES_PAR_PIXEL;
   const plan = new THREE.Mesh(
     new THREE.PlaneGeometry(taille, taille),
-    eclairerDessin(new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide })),
+    eclairerDessin(new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, forceSinglePass: true })),
   );
   plan.renderOrder = 2;
   const decale = taille / 2 - (PIEDS / COTE) * taille;
   scene.add(plan);
   // Sa silhouette : quand un poteau, un meuble, une rampe le cache, on le devine au travers, en clair. Elle ne se dessine que là où il est caché.
-  const silhouette = new THREE.Mesh(plan.geometry, new THREE.MeshBasicMaterial({ map: texture, color: "#efe2cc", transparent: true, opacity: 0.5, alphaTest: 0.35, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide }));
+  const silhouette = new THREE.Mesh(plan.geometry, new THREE.MeshBasicMaterial({ map: texture, color: "#efe2cc", transparent: true, opacity: 0.5, alphaTest: 0.35, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide, forceSinglePass: true }));
   silhouette.renderOrder = 3;
   silhouette.layers.set(1);
   plan.add(silhouette);
@@ -289,7 +291,7 @@ export function creerPerso(scene) {
   ombre.renderOrder = 1;
   scene.add(ombre);
   // Sa vraie ombre : le dessin lui-même, couché au sol dans le sens du soleil. Il marche, son ombre aussi.
-  const ombreDessin = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), new THREE.MeshBasicMaterial({ map: texture, color: "#000000", transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, alphaTest: 0.04 }));
+  const ombreDessin = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), new THREE.MeshBasicMaterial({ map: texture, color: "#000000", transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, alphaTest: 0.04 }));
   ombreDessin.renderOrder = 1;
   ombreDessin.matrixAutoUpdate = false;
   ombreDessin.frustumCulled = false;
