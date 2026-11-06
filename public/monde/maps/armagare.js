@@ -1378,10 +1378,10 @@
     // du voyage (le train fantôme, lui, roule vide).
     const dame = TRAVELERS.find((n) => n.id === "dame");
     const companion = !trip.fantome && dame && comes(dame, trip.departure ?? lastT) ? { person: dame.person } : null;
-    toi.pret = false;
+    devant.pret = false;
     Train.compartment(c, {
       age, bump, day, me, companion, ticket: trip.fantome ? "→ ARMADILLO" : "ARMADILLO → KAFVILLE",
-      sit: fant ? (c, assis) => toiAPart(c, k, bump, assis) : null,
+      devant: fant ? calqueDevant : null,
       view: (c, win) => Train.views.desert(c, win, { age, p, day, smoke: !fant }),
     });
     c.restore();
@@ -2162,8 +2162,8 @@
     return e;
   }
   /* Par-dessus la scène : l'allure du fantôme (tout pâlit et bleuit), la brume, le noir du tunnel et ses lanternes. Rend l'état du moment.
-     Ce qu'on voit par la vitre (la brume, la paroi du tunnel, ses lanternes) passe derrière toi (parLaVitre) : tu restes assis devant,
-     la tête entière ; seules la couleur du fantôme, l'ombre du tunnel et la lueur des lanternes te touchent, comme toute la voiture. */
+     Ce qu'on voit par la vitre (la brume, la paroi du tunnel, ses lanternes) passe derrière tout ce qui est devant elle (parLaVitre) :
+     le cadre, la tablette et le billet, toi, assis la tête entière ; seules la couleur du fantôme, l'ombre du tunnel et la lueur des lanternes te touchent, comme toute la voiture. */
   function effetsFantome(c, a, e, bump = 0) {
     const [x0, y0, w, h] = VITRE;
     c.save();
@@ -2301,35 +2301,23 @@
     g.stroke(trait);
     g.restore();
   }
-  // Toi, assis dans le fantôme, peint à part à la résolution du calque : ta silhouette découpe ce qu'on voit par la vitre.
-  const toi = { canvas: null, x: 0, y: 0, pret: false };
-  const TOI = [740, 270, 380, 420];   // la boîte où tu tiens, assis (en px de la scène), chapeau compris
-  function toiAPart(c, k, bump, assis) {
-    const cv = (toi.canvas ||= document.createElement("canvas"));
-    const w = Math.ceil(TOI[2] * k);
-    const h = Math.ceil(TOI[3] * k);
-    if (cv.width !== w || cv.height !== h) {
-      cv.width = w;
-      cv.height = h;
+  /* Ce qui est devant la vitre (le cadre, les rideaux, la tablette et ce qui est posé dessus, toi…), peint à part par le compartiment,
+     à la résolution du calque (kaftrain.js, o.devant) : sa forme découpe ce qu'on voit par la vitre. */
+  const devant = { canvas: null, pret: false };
+  function calqueDevant(c) {
+    const cv = (devant.canvas ||= document.createElement("canvas"));
+    if (cv.width !== c.canvas.width || cv.height !== c.canvas.height) {
+      cv.width = c.canvas.width;
+      cv.height = c.canvas.height;
     }
-    toi.x = Math.round(TOI[0] * k);
-    toi.y = Math.round(TOI[1] * k);
     const g = cv.getContext("2d");
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, w, h);
-    g.setTransform(k, 0, 0, k, -toi.x, -toi.y);
-    g.translate(0, bump);
-    g.save();
-    assis(g);
-    g.restore();
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(cv, toi.x, toi.y);
-    c.restore();
-    toi.pret = true;
+    g.clearRect(0, 0, cv.width, cv.height);
+    devant.pret = true;
+    return g;
   }
-  /* Ce qu'on voit par la vitre, peint à part : dans le cadre (il reste entier), avec la secousse de la voiture, puis évidé de ta
-     silhouette avant d'être posé sur la scène (mode : comment ; "lighter" pour les lanternes). */
+  /* Ce qu'on voit par la vitre, peint à part : dans le cadre (il reste entier), avec la secousse de la voiture, puis évidé de
+     ce qui est devant elle avant d'être posé sur la scène (mode : comment ; "lighter" pour les lanternes). */
   let vitreCanvas = null;
   function parLaVitre(c, bump, draw, mode = "source-over") {
     const k = c.getTransform().a;
@@ -2355,10 +2343,10 @@
     g.clip();
     draw(g);
     g.restore();
-    if (toi.pret) {
+    if (devant.pret) {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = "destination-out";
-      g.drawImage(toi.canvas, toi.x - vx, toi.y - vy);
+      g.drawImage(devant.canvas, -vx, -vy);
     }
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
