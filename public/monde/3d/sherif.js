@@ -4,6 +4,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import { ORIGINE_SHERIF } from "./plan.js";
 import * as K from "./kit.js";
 import { atelier } from "./pieces.js";
+import { afficheClouee } from "./affiches.js";
 
 const PH = 0.55;
 // Les murs : 0 derrière, 1 l'est, 2 la façade, 3 l'ouest.
@@ -134,12 +135,14 @@ export function sherif() {
     g.fillText("REWARD", w / 2, 268);
   });
   const matAvis = K.toon("#ffffff", { garde: 1, pied: 0, map: avis });
-  for (const [u, y, a] of [[-1.0, 1.72, 0.05], [0.88, 1.7, -0.06], [1.34, 1.66, 0.04]]) {
+  for (const [u, y, a] of [[-1.0, 1.72, 0.05]]) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), matAvis);
     p.position.set(u, y, 0.02);
     p.rotation.z = a;
     r.add(p);
   }
+  // De l'autre côté de la porte, à la place des deux avis sans visage : celui du 2D, la photo à 50 000 KP, sur son panneau (affiches.js).
+  afficheClouee(r, { quoi: "kp", x: 1.14, y: 1.66, z: 0.02, l: 0.46, penche: -0.02 });
   // À 43 cm du mur : l'appui de la fenêtre à barreaux, derrière, entrait dans le dossier.
   A.banc([-3.95, 2.63], [-2.2, 2.63], PH);
   A.chaise(2.5, PH, 3.2, -0.5);

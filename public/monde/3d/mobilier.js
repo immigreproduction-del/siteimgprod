@@ -398,7 +398,8 @@ export function tonneauB(F, x, y, z, o = {}) {
   F.dans(x, y, z, couche ? Math.PI / 2 : 0, a, 0);
   const H = 0.82;
   const y0 = couche ? -H / 2 : 0;
-  F.tour("bois", [[0.26, y0, nuance(c, 0.86), true], [0.32, y0 + 0.2, c], [0.335, y0 + H / 2, c], [0.32, y0 + H - 0.2, c], [0.26, y0 + H, nuance(c, 0.86), true], [0.22, y0 + H + 0.005, "#513822", true], [0, y0 + H + 0.005, "#513822"]], { segs: 18 });
+  // Le fond du bas aussi : couché, il se voit.
+  F.tour("bois", [[0, y0, "#513822"], [0.22, y0, "#513822", true], [0.26, y0, nuance(c, 0.86), true], [0.32, y0 + 0.2, c], [0.335, y0 + H / 2, c], [0.32, y0 + H - 0.2, c], [0.26, y0 + H, nuance(c, 0.86), true], [0.22, y0 + H + 0.005, "#513822", true], [0, y0 + H + 0.005, "#513822"]], { segs: 18 });
   for (const q of [0.1, 0.28, H - 0.28, H - 0.1]) {
     const r = 0.26 + Math.sin((q / H) * Math.PI) * 0.078;
     F.anneau("fer", r + 0.006, r - 0.006, 0.028, { y: y0 + q, axe: "y", c: FER, segs: 20 });

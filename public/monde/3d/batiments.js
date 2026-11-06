@@ -4,7 +4,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import { atelier, geoPoteauPorche, geoPommeau, geoBarreau, MONDE } from "./pieces.js";
-
+import { Fabrique } from "./fabrique.js";
 import * as K from "./kit.js";
 
 const M = P.versMonde;
@@ -305,6 +305,52 @@ function armurier() {
   return c;
 }
 
+/* L'enseigne du barbier : le cylindre de verre rayé, ses deux chapeaux de laiton, la boule au-dessus, tenu par deux potences de fer
+   vissées sur la face côté rue du premier poteau du porche (px, pz : le milieu du poteau, de 20 cm). Posé à 54 cm du mur, sans rien
+   pour le tenir, il flottait devant la fenêtre. Les rayures font l'hélice, deux tours de motif par tour de verre : elles se raccordent. */
+let raiesBarbier = null;
+function enseigneBarbier(parent, px, pz) {
+  const zA = pz + 0.1 + 0.17, y0 = 1.08, y1 = 2.32, rv = 0.085;
+  raiesBarbier ??= K.peinture(256, 512, (g, W, H) => {
+    // Une période du motif, en hauteur de verre : un tour (2π r) monte de deux périodes, à 45°.
+    const tour = 2 * Math.PI * rv, periode = tour / 2, nb = (y1 - y0) / periode;
+    g.fillStyle = "#f2ece0";
+    g.fillRect(0, 0, W, H);
+    // Phase = 2u + nb·v ; une bande, c'est phase entre a et b (modulo 1). En pixels, v vers le bas : x = (phase − nb·(1 − y/H))·W/2.
+    const bande = (a, b, coul) => {
+      g.fillStyle = coul;
+      for (let k = -Math.ceil(nb) - 2; k <= 3; k += 1) {
+        const X = (ph, y) => ((ph + k - nb * (1 - y / H)) * W) / 2;
+        g.beginPath();
+        g.moveTo(X(a, 0), 0); g.lineTo(X(b, 0), 0); g.lineTo(X(b, H), H); g.lineTo(X(a, H), H);
+        g.closePath();
+        g.fill();
+      }
+    };
+    bande(0, 0.3, "#b8302a");
+    bande(0.5, 0.8, "#2f4f86");
+  });
+  const verre = new THREE.Mesh(new THREE.CylinderGeometry(rv, rv, y1 - y0, 20, 1, true), K.toon("#ffffff", { map: raiesBarbier, rugueux: 0.06, garde: 1, pied: 0 }));
+  verre.position.set(px, (y0 + y1) / 2, zA);
+  verre.castShadow = true;
+  // Le verre et ses chapeaux restent alignés : la fusion gauchit à part chaque pièce longue (kit.js), elle ne touche pas à ce qui est « peint ».
+  verre.userData.peint = true;
+  parent.add(verre);
+  const F = new Fabrique(), LAITON = "#c9a24a", FER = "#2c2b2e";
+  // Les chapeaux : ils recouvrent les bouts du verre.
+  F.tour("laiton", [[0, y0 - 0.2], [0.03, y0 - 0.19], [0.05, y0 - 0.14], [0.075, y0 - 0.1, LAITON, true], [0.112, y0 - 0.07, LAITON, true], [0.112, y0 + 0.005, LAITON, true], [0, y0 + 0.005]], { x: px, z: zA, c: LAITON, segs: 18 });
+  F.tour("laiton", [[0, y1 - 0.005], [0.112, y1 - 0.005, LAITON, true], [0.112, y1 + 0.07, LAITON, true], [0.1, y1 + 0.09, LAITON, true], [0.07, y1 + 0.15], [0.035, y1 + 0.2], [0.018, y1 + 0.22], [0, y1 + 0.225]], { x: px, z: zA, c: LAITON, segs: 18 });
+  F.boule("laiton", 0.045, { x: px, y: y1 + 0.27, z: zA, c: LAITON, segs: 8 });
+  // Les potences : une platine vissée au poteau, un bras jusqu'au collier du chapeau ; celle du haut a sa jambe de force.
+  for (const [y, jambe] of [[y0 - 0.035, false], [y1 + 0.035, true]]) {
+    F.boite("fer", 0.1, 0.2, 0.014, { x: px, y, z: pz + 0.107, c: FER, ch: 0.003 });
+    F.boite("fer", 0.026, 0.03, zA - 0.1 - (pz + 0.1), { x: px, y, z: (pz + 0.11 + zA - 0.1) / 2, c: FER, ch: 0.004 });
+    F.anneau("fer", 0.124, 0.106, 0.034, { axe: "y", x: px, y, z: zA, c: FER, segs: 18 });
+    if (jambe) F.poutre("fer", [px, y - 0.26, pz + 0.11], [px, y - 0.012, zA - 0.11], 0.016, 0.016, { c: FER });
+  }
+  for (const m of F.finir().children.slice()) { m.userData.peint = true; parent.add(m); }
+}
+
 function barbier() {
   const c = chantier("maisonN", { texture: "clins", mur: "#6c8ea3", clair: "#d9c294", plancher: "#9a7043", sombre: "#54473a", toit: "#6a5240", base: "#55707f", bois: "#9c4a33", rampe: "#d9c294" });
   const { A, contour, b } = c;
@@ -323,18 +369,7 @@ function barbier() {
   trottoir(c, Math.PI / 2);
   auventRue(c, [[612, 283], [667, 283]], [[612, 298], [667, 298]], 3.6, 2.95);
   A.panneau(surMur(contour, 2, -1.8, 0.1), surMur(contour, 2, 1.8, 0.1), 3.08, 3.52, "BARBER", { deuxFaces: false, fond: "#d9c294", taille: 0.72 });
-  // L'enseigne du barbier : un mât rayé, sur le trottoir.
-  const [x, z] = M(617, 287);
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.3, 10), A.uni("#d8d0c0"));
-  tube.position.set(x, 1.65, z);
-  tube.castShadow = true;
-  c.groupe.add(tube);
-  for (let k = 0; k < 4; k += 1) {
-    const bande = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.14, 10), A.uni(k % 2 ? "#3f5f8a" : "#b23a2c"));
-    bande.position.set(x, 1.2 + k * 0.3, z);
-    bande.rotation.z = 0.25;
-    c.groupe.add(bande);
-  }
+  enseigneBarbier(c.groupe, ...M(617, 296.5));
   A.chaise(M(650, 287)[0], 0.2, M(650, 287)[1], 0);
   c.hOcc = 6.2;
   return c;

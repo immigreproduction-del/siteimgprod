@@ -6,6 +6,7 @@ import { ORIGINE_SALOON, SALOON } from "./plan.js";
 import * as K from "./kit.js";
 import { atelier, geoBarreau, geoGrosPoteau, geoPommeau, geoPoteauPorche, MONDE } from "./pieces.js";
 import { portail } from "./portails.js";
+import { afficheClouee } from "./affiches.js";
 
 const D = SALOON.m, PH = SALOON.hDeck, HB = SALOON.hBalcon;
 
@@ -154,28 +155,12 @@ export function saloon() {
       A.porte(surMur(c.x, c.z, c.i), { u: 0, l: c.l, y0: c.y0, y1: c.y1, vitree: k === "sud" });
     }
 
-    // De part et d'autre des battants : les lanternes et leur lumière, les affiches WANTED en dessous.
+    // De part et d'autre des battants : les lanternes et leur lumière, et dessous les deux affiches du saloon du 2D (affiches.js) :
+    // côté large, l'avis de recherche et sa vraie photo à 50 000 KP ; côté étroit, l'avis du patron.
     for (const s of [-1, 1]) {
       A.lanterne(r, s * 1.3, 2.75, 0, { taille: 1.25 });
-      const affiche = K.peinture(256, 340, (g, w, h) => {
-        g.fillStyle = "#e6d6ae";
-        g.fillRect(0, 0, w, h);
-        g.fillStyle = "#3a2112";
-        g.textAlign = "center";
-        g.font = `700 54px ${K.POLICE}`;
-        g.fillText("WANTED", w / 2, 62);
-        g.strokeRect(58, 84, 140, 130);
-        g.fillStyle = "rgba(58, 33, 18, 0.72)";
-        g.beginPath();
-        g.ellipse(w / 2, 150, 36, 44, 0, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = "#3a2112";
-        g.font = `700 36px ${K.POLICE}`;
-        g.fillText("50 000 KP", w / 2, 268);
-        g.font = `400 22px ${K.POLICE}`;
-        g.fillText("MORT OU VIF", w / 2, 306);
-      });
-      planPeint(0.42, 0.56, K.toon("#ffffff", { garde: 1, pied: 0, map: affiche }), r, 1.75, 0.02, s * 1.3);
+      // Entre le chambranle des battants (1,07 m du milieu) et celui des fenêtres (1,51 m d'un côté, 1,40 m de l'autre) : collées au mur, sans panneau.
+      afficheClouee(r, { quoi: s < 0 ? "kp" : "avis", x: s < 0 ? -1.29 : 1.235, y: 1.78, z: 0.07, l: s < 0 ? 0.37 : 0.29, penche: s * -0.012, planche: false });
     }
 
     // La plaque, au-dessus des battants.
