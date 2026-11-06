@@ -1529,6 +1529,10 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       const dehors = !!e.dehors;
       // Une scène avec une couleur de fond se ferait effacer à chaque passage : le fond passe par la lumière, et seulement là où il n'y a rien.
       const fondScene = scene.background;
+      // Les positions dans le monde, une fois pour toute l'image : three les recalculerait à chaque passage de la scène (le ciel, les matières, ce qui est transparent).
+      scene.updateMatrixWorld();
+      const majAuto = scene.matrixWorldAutoUpdate;
+      scene.matrixWorldAutoUpdate = false;
       scene.background = null;
       if (fondScene && fondScene.isColor) uLum.uFond.value.copy(fondScene); else uLum.uFond.value.setRGB(0, 0, 0);
 
@@ -1805,6 +1809,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       camera.updateProjectionMatrix();
       renderer.autoClear = true;
       scene.background = fondScene;
+      scene.matrixWorldAutoUpdate = majAuto;
     },
     oublierOmbres() { ombres.gestion?.oublier(); debut = true; },
     // L'encre du train fantôme : sa force (0 : la couleur), le centre du lavis qui la lave (uv), son rayon (hauteurs d'écran), et si ce que
