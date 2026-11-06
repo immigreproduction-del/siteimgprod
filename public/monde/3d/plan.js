@@ -416,10 +416,12 @@ export const HAUT_POTEAU = 8;
 
 // Le sol : ce qui est tracé sur le sable, en traits (largeur en pixels du plan) et en taches.
 /* Les trajets des attelages, en pixels du plan : ils suivent les routes, gardent deux mètres entre eux et les chevaux attachés aux barres,
-   contournent la potence et le paddock. Rien ne pousse dessus (libreDe), même hors du plan. */
+   contournent la potence et le paddock. Rien ne pousse dessus (libreDe), même hors du plan.
+   Pour leurs haltes, ils se rangent sur le côté au lieu de rester au milieu de la grande rue : la diligence le long de l'hôtel, au nord,
+   juste au-delà du cheval attaché à sa barre (y 335) ; le chariot à l'angle du magasin, au sud, entre l'abreuvoir de la barre et le poteau. */
 export const TRAJETS = {
-  diligence: [[1400, -90], [1080, 42], [930, 90], [828, 150], [816, 300], [800, 362], [500, 368], [260, 366], [218, 330], [210, 150], [200, 90], [197, 20], [194, -160], [190, -420]],
-  chariot: [[1250, 30], [1080, 52], [930, 100], [834, 160], [812, 300], [796, 366], [600, 373], [445, 374], [340, 371], [240, 372], [214, 300], [208, 150], [200, 90], [197, 20], [194, -160], [190, -420]],
+  diligence: [[1400, -90], [1080, 42], [930, 90], [828, 150], [816, 300], [800, 362], [700, 368], [615, 357], [572, 340], [545, 335], [510, 335], [478, 336], [450, 342], [415, 356], [360, 366], [260, 366], [218, 330], [210, 150], [200, 90], [197, 20], [194, -160], [190, -420]],
+  chariot: [[1250, 30], [1080, 52], [930, 100], [834, 160], [812, 300], [796, 366], [680, 372], [640, 374], [585, 378], [555, 384], [528, 394], [505, 402], [488, 404], [470, 402], [452, 394], [431, 381], [398, 373], [340, 371], [240, 372], [214, 300], [208, 150], [200, 90], [197, 20], [194, -160], [190, -420]],
 };
 export const CHEMINS = [
   { l: 110, p: [[175, 365], [860, 365]] },

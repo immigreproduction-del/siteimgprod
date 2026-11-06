@@ -268,7 +268,9 @@ const LIEUX = {
   carrefour: pl(240, 370), rue1: pl(320, 360), rue2: pl(480, 350), rue3: pl(620, 375), rue4: pl(760, 360), rue5: pl(835, 330), nord1: pl(212, 200), nord2: pl(208, 80), sud1: pl(214, 470),
   forge: pl(364, 64, 1, 0), grangePorte: pl(240, 104, 0, -1), corral: pl(150, 42, 0, -1), corralEst: pl(178, 0, -1, 0), derriereHotel: pl(510, 170), potence: pl(915, 240, 0, -1), chantier: pl(905, 500, 0.5, 0.5), chantier2: pl(945, 560, -0.6, -0.5),
   sortieEst: pl(1040, 60), sortieNord: pl(205, -100), sortieSud: pl(190, 640),
-  chariot: pl(447, 412), rueDili: pl(486, 345, 0, 1),
+  // Les attelages se rangent sur le côté pour leurs haltes (plan.js, TRAJETS) : le commis attend le chariot sur le porche, près de la porte du magasin, hors du passage
+  // des tonneaux ; le voyageur attend la diligence sur le porche de l'hôtel, à deux pas de sa portière.
+  chariot: pl(468, 462, 0.35, -0.94), rueDili: pl(532, 296, 0, 1),
 };
 for (const id of Object.keys(PIECES)) { const q = porte(id); if (q) LIEUX[`porte:${id}`] = { p: q, f: [0, 0], porte: id }; }
 // Les portes où l'on entre : le seuil (x, z), vers où l'on pousse (nx, nz), et l'endroit devant.
@@ -616,11 +618,11 @@ export function creerGens(scene, solides, autres) {
     }
     return false;
   };
-  // Une voiture qui roule vers soi : on se range sur le côté.
+  // Une voiture qui roule vers soi, ou qui s'est arrêtée devant soi et attend de passer (presse, vie.js) : on se range sur le côté.
   const voitureQuiVient = (q) => {
     const { coche, charretier } = autres();
     for (const a of [coche, charretier]) {
-      if (a.attend > 0 || a.v < 0.15 || !a.dirX) continue;
+      if (a.attend > 0 || (a.v < 0.15 && !a.presse) || !a.dirX) continue;
       const p = a.g.position, dx = q.x - p.x, dz = q.z - p.z, l = dx * a.dirX + dz * a.dirZ, t = -dx * a.dirZ + dz * a.dirX;
       if (l > -2.5 && l < 13 && Math.abs(t) < 1.9) return { a, t };
     }
@@ -988,7 +990,7 @@ export function creerGens(scene, solides, autres) {
       if (q.role === "gare" && !aQuai) q.surQuai = false;
       if (q.role === "commis" && charretier.pause > 0 && !q.decharge && dansHeure(heure, 8, 19)) {
         q.decharge = true;
-        nouvelleTache(q, T("chariot", "travailler", charretier.pause, charretier.pause + 2));
+        nouvelleTache(q, T("chariot", "attendre", charretier.pause, charretier.pause + 2));
       }
       if (q.role === "commis" && charretier.pause <= 0) q.decharge = false;
     }
@@ -1002,9 +1004,10 @@ export function creerGens(scene, solides, autres) {
         const but = LIEUX[q.vers].p;
         let d = null;
         if (q.role === "coche") {
-          // Il descend du marchepied, sur le flanc de la voiture.
+          // Il descend du marchepied, sur le flanc de la voiture : du côté où il va (la diligence se range le long de l'hôtel).
           const g = coche.g, sx = Math.sin(g.rotation.y), sz = Math.cos(g.rotation.y);
-          for (const s of [1, -1]) {
+          const sien = sx * (but[0] - g.position.x) + sz * (but[1] - g.position.z) >= 0 ? 1 : -1;
+          for (const s of [sien, -sien]) {
             const c = chercheur.proche(g.position.x + sx * 1.6 * s, g.position.z + sz * 1.6 * s);
             if (c < 0) continue;
             const pied = centreDe(c), ch = chercheur.trouve(pied[0], pied[1], but[0], but[1]);
