@@ -965,7 +965,6 @@ class Espece {
       geo.computeBoundingBox();
       const bb = geo.boundingBox;
       inst.userData.tri = { d: new Float32Array(n), n: 0, haut: bb.max.y, bas: bb.min.y, large: Math.hypot(Math.max(-bb.min.x, bb.max.x), Math.max(-bb.min.z, bb.max.z)) + 0.1 };
-      ombreSeule(inst);
       groupe.add(inst);
       return inst;
     };
@@ -975,6 +974,7 @@ class Espece {
       this.iB = creer(this.basse);
       this.iB.castShadow = this.ombre && this.ombreLoin;
     }
+    for (const i of [this.iH, this.iM, this.iB]) if (i?.castShadow) ombreSeule(i);
   }
   /* k : on repousse la bascule vers la version fine (le montage de l'arrivée, voir flore().maj). La limite lointaine, elle, ne bouge pas.
      cy : la hauteur du centre. Chaque liste est rangée du plus proche au plus loin : une carte d'ombre du soleil n'en dessine que le début (voir ombreSeule). */
@@ -1030,22 +1030,27 @@ class Espece {
    c'était des millions de triangles pour rien, à chaque image. Les listes étant rangées par distance, on n'en dessine que le début : tout ce qui, au
    plus loin, peut encore tomber dans la boîte de la carte. Le compte est large (la pente du soleil, le relief, la taille de la plante) : rien de ce
    qui porte une ombre dans la carte n'en sort. Sous un soleil très bas, la boîte s'allonge sans fin sur le sol : on dessine tout, comme avant. */
+function compteOmbre(t, camO) {
+  if (!t.n || !Number.isFinite(t.dy)) return t.n;
+  const e = camO.matrixWorld.elements;
+  const fx = -e[8], fy = -e[9], fz = -e[10];
+  const sinE = -fy / Math.hypot(fx, fy, fz);
+  if (sinE < 0.08) return t.n;
+  const cosE = Math.sqrt(1 - sinE * sinE);
+  // L'axe de la boîte, là où il passe à la hauteur du centre ; puis le plus loin, sur le sol, qu'un point de la boîte puisse être de cet axe.
+  const k = (e[13] - t.cy) / -fy;
+  const qx = e[12] + fx * k - t.cx, qz = e[14] + fz * k - t.cz;
+  const demi = camO.right;
+  const D = Math.hypot(qx, qz) + Math.hypot(demi, (demi + t.dy * cosE) / sinE) + t.rho;
+  let a = 0, b = t.n;
+  while (a < b) { const m = (a + b) >> 1; if (t.d[m] <= D) a = m + 1; else b = m; }
+  return a;
+}
 function ombreSeule(inst) {
+  // Avant chaque carte (ombres.js) : rien à y dessiner, on n'y entre pas.
+  inst.userData.ombrePour = (camO) => compteOmbre(inst.userData.tri, camO) > 0;
   inst.onBeforeShadow = (r, o, cam, camO) => {
-    const t = o.userData.tri;
-    if (!t.n || !Number.isFinite(t.dy)) return;
-    const e = camO.matrixWorld.elements;
-    const fx = -e[8], fy = -e[9], fz = -e[10];
-    const sinE = -fy / Math.hypot(fx, fy, fz);
-    if (sinE < 0.08) return;
-    const cosE = Math.sqrt(1 - sinE * sinE);
-    // L'axe de la boîte, là où il passe à la hauteur du centre ; puis le plus loin, sur le sol, qu'un point de la boîte puisse être de cet axe.
-    const k = (e[13] - t.cy) / -fy;
-    const qx = e[12] + fx * k - t.cx, qz = e[14] + fz * k - t.cz;
-    const demi = camO.right;
-    const D = Math.hypot(qx, qz) + Math.hypot(demi, (demi + t.dy * cosE) / sinE) + t.rho;
-    let a = 0, b = t.n;
-    while (a < b) { const m = (a + b) >> 1; if (t.d[m] <= D) a = m + 1; else b = m; }
+    const t = o.userData.tri, a = compteOmbre(t, camO);
     if (a < o.count) { t.compte = o.count; o.count = a; }
   };
   inst.onAfterShadow = (r, o) => {
