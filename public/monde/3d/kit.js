@@ -641,6 +641,56 @@ function tordre(geo, m) {
     p.setXYZ(i, p.getX(i) + v.x, p.getY(i) + Math.max(v.y, -p.getY(i) * 0.05), p.getZ(i) + v.z);
   }
 }
+/* Les jointures en T. Un mur percé est triangulé par earcut : quand plusieurs fenêtres ont le même appui, une arête longe toute
+   la rangée et passe sur les coins des autres trous sans s'y arrêter. Les triangles de part et d'autre ne partagent plus leurs sommets ;
+   dès que tordre() déplace chaque sommet à sa façon, l'arête reste droite et le coin bouge : une fente s'ouvre le long de l'appui, par où
+   l'on voyait l'intérieur éclairé (du « jour dans les murs », capture 57). On coupe chaque arête aux sommets posés dessus.
+   geo : sans index. Rend une géométrie sans index, la même s'il n'y avait rien à couper. */
+export function sansJointuresEnT(geo) {
+  const P = geo.attributes.position, n = P.count;
+  const pts = [], vus = new Set();
+  for (let i = 0; i < n; i += 1) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+    if (!vus.has(k)) { vus.add(k); pts.push(x, y, z); }
+  }
+  const noms = Object.keys(geo.attributes), attrs = noms.map((nm) => geo.attributes[nm]);
+  const lire = (i) => attrs.map((a) => Array.from(a.array.subarray(i * a.itemSize, (i + 1) * a.itemSize)));
+  const entre = (A, B, t) => A.map((v, k) => v.map((x, c) => x + (B[k][c] - x) * t));
+  // Pour chaque triangle, ses trois coins et ce qui est posé sur ses arêtes, dans l'ordre du tour.
+  const sortie = attrs.map(() => []);
+  const pousser = (S) => S.forEach((v, k) => sortie[k].push(...v));
+  let coupe = false;
+  const sur = [];
+  for (let t = 0; t + 2 < n; t += 3) {
+    const S = [lire(t), lire(t + 1), lire(t + 2)];
+    const bord = [];
+    for (let e = 0; e < 3; e += 1) {
+      const A = S[e], B = S[(e + 1) % 3], a = A[0], b = B[0];
+      bord.push(A);
+      const ab0 = b[0] - a[0], ab1 = b[1] - a[1], ab2 = b[2] - a[2], l2 = ab0 * ab0 + ab1 * ab1 + ab2 * ab2;
+      if (l2 < 1e-10) continue;
+      sur.length = 0;
+      for (let q = 0; q < pts.length; q += 3) {
+        const q0 = pts[q] - a[0], q1 = pts[q + 1] - a[1], q2 = pts[q + 2] - a[2];
+        const s = (q0 * ab0 + q1 * ab1 + q2 * ab2) / l2;
+        if (s <= 1e-4 || s >= 1 - 1e-4) continue;
+        const d0 = q0 - ab0 * s, d1 = q1 - ab1 * s, d2 = q2 - ab2 * s;
+        if (d0 * d0 + d1 * d1 + d2 * d2 < 4e-10) sur.push(s);
+      }
+      sur.sort((s1, s2) => s1 - s2);
+      for (const s of sur) bord.push(entre(A, B, s));
+    }
+    if (bord.length === 3) { for (const v of S) pousser(v); continue; }
+    // Un éventail depuis le milieu du triangle : aucun petit triangle n'est plat, le tour reste dans le même sens.
+    coupe = true;
+    const M = entre(entre(S[0], S[1], 0.5), S[2], 1 / 3);
+    for (let k = 0; k < bord.length; k += 1) { pousser(M); pousser(bord[k]); pousser(bord[(k + 1) % bord.length]); }
+  }
+  if (!coupe) return geo;
+  const g = new THREE.BufferGeometry();
+  noms.forEach((nm, k) => g.setAttribute(nm, new THREE.Float32BufferAttribute(sortie[k], attrs[k].itemSize)));
+  return g;
+}
 const gauchir = new THREE.Matrix4(), axeG = new THREE.Vector3();
 export function fusionner(racine) {
   racine.updateMatrixWorld(true);
@@ -653,8 +703,10 @@ export function fusionner(racine) {
       const cle = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder].join();
       // Les planches taillées n'ont que des faces : elles restent telles quelles, sans les gauchir une à une.
       if (!lots.has(cle)) lots.set(cle, { exemple: o, geos: [] });
-      const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       if (!geo.attributes.normal) geo.computeVertexNormals();
+      // Les formes percées ou découpées (murs, pignons, battants vitrés) : pas de fente quand on les tord.
+      if (o.geometry.type === "ExtrudeGeometry" || o.geometry.type === "ShapeGeometry") geo = sansJointuresEnT(geo);
       // Les poutres, les lisses, les barreaux : chacun posé à la main, jamais tout à fait droit.
       if (!racine.userData.precis) {
         geo.computeBoundingBox();
