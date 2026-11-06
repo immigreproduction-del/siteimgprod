@@ -18,7 +18,23 @@ function lieu(id, couleurs, x, z, y = null) {
   g.position.set(x, y ?? R.hauteur(x, z), z);
   g.updateMatrixWorld(true);
   const A = atelier(g, couleurs);
-  return { g, A, m: A.m };
+  // Le vrai sol, dans le repère du lieu : ce qui va loin du centre (les clôtures, les murs d'enceinte) quitte souvent le replat.
+  const y0 = g.position.y, sol = (lx, lz) => R.hauteurFine(x + lx, z + lz) - y0;
+  return { g, A, m: A.m, sol };
+}
+// Le sol descend-il sous y le long d'un segment (repère du lieu) ? De combien, au plus : de quoi enfoncer un mur sur une pente.
+function creux(sol, a, b, y = 0) {
+  const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
+  let c = 0;
+  for (let k = 0; k <= n; k += 1) c = Math.max(c, y - sol(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n));
+  return c;
+}
+// Faut-il suivre le sol sur ce segment ? Seulement s'il s'écarte de y : ailleurs, la clôture reste telle qu'elle était, d'un seul tenant.
+function suitLeSol(sol, a, b, y) {
+  if (!sol) return false;
+  const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
+  for (let k = 0; k <= n; k += 1) if (Math.abs(sol(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n) - y) > 0.08) return true;
+  return false;
 }
 
 // Une branche ronde, de plus en plus fine.
@@ -50,50 +66,83 @@ function arbreMort(A, g, x, y, z, h, graine, matiere) {
   return pointes;
 }
 // Une clôture de piquets, d'un point à un autre.
-function piquets(A, g, a, b, h, matiere, y = 0, pas = 0.26) {
-  const { boite, entre } = A;
+/* Un soubassement sous un bâtiment posé sur une pente : du niveau du lieu jusqu'au plus bas du sol sous ses murs. Sur le replat, rien.
+   Le lieu est posé à la hauteur de son centre ; là où le terrain descend, sans lui, on verrait le jour sous le plancher. */
+function soubassement(A, g, sol, x1, z1, x2, z2, matiere) {
+  const c = Math.max(creux(sol, [x1, z1], [x2, z1]), creux(sol, [x2, z1], [x2, z2]), creux(sol, [x2, z2], [x1, z2]), creux(sol, [x1, z2], [x1, z1]), creux(sol, [x1, z1], [x2, z2]), creux(sol, [x2, z1], [x1, z2]));
+  if (c < 0.08) return;
+  const b = A.boite(x2 - x1, c + 0.15, z2 - z1, matiere, g);
+  b.position.set((x1 + x2) / 2, (0.05 - c - 0.1) / 2, (z1 + z2) / 2);
+  b.name = "soubassement";
+}
+/* Une clôture de piquets, d'un point à un autre. sol(x, z) : le vrai sol dans le repère de g ; s'il s'écarte de y le long du segment,
+   chaque piquet prend le sol sous lui et les lisses le suivent par tronçons de deux mètres, au lieu de flotter au-dessus d'un creux. */
+function piquets(A, g, a, b, h, matiere, y = 0, pas = 0.26, sol = null) {
+  const { boite, entre, poutre } = A;
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const n = Math.round(L / pas);
   const r = hasard(Math.round(a[0] * 7 + b[1] * 13 + 501));
+  const suit = suitLeSol(sol, a, b, y);
+  const au = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const pied = (t) => (suit ? sol(...au(t)) - 0.03 : y);
   for (let k = 0; k <= n; k += 1) {
     const t = k / n;
     const hh = h * (0.92 + r() * 0.1);
     const q = boite(0.09, hh, 0.035, matiere, g, null);
-    q.position.set(a[0] + (b[0] - a[0]) * t, y + hh / 2, a[1] + (b[1] - a[1]) * t);
+    q.position.set(a[0] + (b[0] - a[0]) * t, pied(t) + hh / 2, a[1] + (b[1] - a[1]) * t);
     q.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
     q.rotation.z = (r() - 0.5) * 0.04;
   }
-  for (const f of [0.3, 0.76]) entre(a, b, y + h * f, 0.06, 0.03, matiere, g, null);
+  if (!suit) {
+    for (const f of [0.3, 0.76]) entre(a, b, y + h * f, 0.06, 0.03, matiere, g, null);
+    return;
+  }
+  const m = Math.max(1, Math.round(L / 2));
+  for (let k = 0; k < m; k += 1) {
+    const [t0, t1] = [k / m, (k + 1) / m], [p0, p1] = [au(t0), au(t1)];
+    for (const f of [0.3, 0.76]) poutre([p0[0], pied(t0) + h * f + 0.03, p0[1]], [p1[0], pied(t1) + h * f + 0.03, p1[1]], 0.06, 0.03, matiere, g, null);
+  }
 }
-// Une barrière de ranch : deux lisses sur des poteaux bruts.
-function barriere(A, g, pts, matiere, y = 0, h = 1.05) {
-  const { boite, entre } = A;
+// Une barrière de ranch : deux lisses sur des poteaux bruts. sol : comme pour les piquets, chaque poteau sur son sol quand le terrain s'écarte de y.
+function barriere(A, g, pts, matiere, y = 0, h = 1.05, sol = null) {
+  const { boite, entre, poutre } = A;
   const r = hasard(Math.round(pts[0][0] * 11 + pts[0][1] * 3 + 77));
   for (let i = 1; i < pts.length; i += 1) {
     const [a, b] = [pts[i - 1], pts[i]];
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const n = Math.max(1, Math.round(L / 2.8));
+    const suit = suitLeSol(sol, a, b, y);
+    const au = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const pied = (t) => (suit ? sol(...au(t)) - 0.05 : y);
     for (let k = 0; k <= n; k += 1) {
       const t = k / n;
       const p = boite(0.14, h + 0.1, 0.14, matiere, g, null);
-      p.position.set(a[0] + (b[0] - a[0]) * t, y + (h + 0.1) / 2, a[1] + (b[1] - a[1]) * t);
+      p.position.set(a[0] + (b[0] - a[0]) * t, pied(t) + (h + 0.1) / 2, a[1] + (b[1] - a[1]) * t);
       p.rotation.y = r() * 2;
       p.rotation.z = (r() - 0.5) * 0.05;
     }
-    for (const f of [0.5, 0.88]) entre(a, b, y + h * f, 0.08, 0.04, matiere, g, null);
+    if (!suit) {
+      for (const f of [0.5, 0.88]) entre(a, b, y + h * f, 0.08, 0.04, matiere, g, null);
+      continue;
+    }
+    for (let k = 0; k < n; k += 1) {
+      const [t0, t1] = [k / n, (k + 1) / n], [p0, p1] = [au(t0), au(t1)];
+      for (const f of [0.5, 0.88]) poutre([p0[0], pied(t0) + h * f + 0.04, p0[1]], [p1[0], pied(t1) + h * f + 0.04, p1[1]], 0.08, 0.04, matiere, g, null);
+    }
   }
 }
 // Une tombe : la croix de bois ou la pierre, et la butte de terre.
-function tombe(A, g, x, z, r, terre, boisC, pierre) {
+// y : le sol sous la croix ou la pierre, le plus bas autour d'elle ; yB : celui de la butte, un peu enfoncée (sur une pente, rien ne flotte).
+function tombe(A, g, x, z, r, terre, boisC, pierre, y = 0, yB = y) {
   const { boite } = A;
   const butte = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 5), terre);
   butte.scale.set(0.42, 0.14, 0.95);
-  butte.position.set(x, 0.02, z);
+  butte.position.set(x, yB + 0.02, z);
   butte.receiveShadow = butte.castShadow = true;
   g.add(butte);
   if (r() > 0.32) {
     const c = new THREE.Group();
-    c.position.set(x, 0, z - 0.95);
+    c.position.set(x, y, z - 0.95);
     c.rotation.z = (r() - 0.5) * 0.22;
     c.rotation.x = (r() - 0.5) * 0.16;
     g.add(c);
@@ -105,7 +154,7 @@ function tombe(A, g, x, z, r, terre, boisC, pierre) {
     const w = 0.28 + r() * 0.12, hh = 0.6 + r() * 0.3;
     f.moveTo(-w, 0); f.lineTo(w, 0); f.lineTo(w, hh * 0.7); f.quadraticCurveTo(w, hh, 0, hh); f.quadraticCurveTo(-w, hh, -w, hh * 0.7); f.closePath();
     const p = new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth: 0.09, bevelEnabled: false }), pierre);
-    p.position.set(x, 0, z - 1);
+    p.position.set(x, y, z - 1);
     p.rotation.y = (r() - 0.5) * 0.25;
     p.rotation.x = (r() - 0.5) * 0.12;
     p.castShadow = true;
@@ -116,9 +165,12 @@ function tombe(A, g, x, z, r, terre, boisC, pierre) {
 // ---------------------------------------------------------------------------------------- Coot's Chapel
 function chapelle() {
   const { x, z } = R.LIEUX.chapelle;
-  const { g, A, m } = lieu("coot", { texture: "clins", mur: "#d6cbb2", murHaut: "#d6cbb2", clair: "#bca06f", plancher: "#8b6239", sombre: "#54392a", toit: "#5c4c42", base: "#6d5c4a", bois: "#5a3a24", rampe: "#bca06f" }, x, z);
+  const { g, A, m, sol } = lieu("coot", { texture: "clins", mur: "#d6cbb2", murHaut: "#d6cbb2", clair: "#bca06f", plancher: "#8b6239", sombre: "#54392a", toit: "#5c4c42", base: "#6d5c4a", bois: "#5a3a24", rampe: "#bca06f" }, x, z);
   const { boite, poutre, entre } = A;
   const nef = rectC(-4.2, -8, 4.2, 8);
+  soubassement(A, g, sol, -4.2, -8, 4.2, 8, m.base);
+  soubassement(A, g, sol, -1.9, -9.8, 1.9, -6, m.base);
+  soubassement(A, g, sol, -2, -11.8, 2, -9.8, m.base);
   const arches = (i) => [-5, -1.7, 1.7, 5].map((u) => ({ i, u, l: 1.2, y0: 1.2, y1: 3.6, type: "fenetre", arche: true }));
   A.volume({ contour: nef, h: 4.6, base: 0.55, ouvertures: [...arches(1), ...arches(3), { i: 2, u: 0, l: 1, y0: 4.6, y1: 6.2, type: "fenetre", arche: true }] });
   A.toit2p(-4.2, -8, 4.2, 8, "z", 4.6, 8, { d: 0.45 });
@@ -146,16 +198,17 @@ function chapelle() {
   const bois2 = A.bois("#b8ab91", { nb: 2 }), terre = K.toon("#a5683f"), boisC = A.bois("#6c5136", { nb: 2 }), pierre = K.enduit("#a39b8d");
   const blanc = A.uni("#c6bca6");
   const [c1, c2, c3, c4] = [[7, -11], [27, -11], [27, 11], [7, 11]];
-  piquets(A, g, c1, [14.5, -11], 0.95, blanc);
-  piquets(A, g, [17, -11], c2, 0.95, blanc);
-  piquets(A, g, c2, c3, 0.95, blanc);
-  piquets(A, g, c3, c4, 0.95, blanc);
-  piquets(A, g, c4, c1, 0.95, blanc);
+  piquets(A, g, c1, [14.5, -11], 0.95, blanc, 0, 0.26, sol);
+  piquets(A, g, [17, -11], c2, 0.95, blanc, 0, 0.26, sol);
+  piquets(A, g, c2, c3, 0.95, blanc, 0, 0.26, sol);
+  piquets(A, g, c3, c4, 0.95, blanc, 0, 0.26, sol);
+  piquets(A, g, c4, c1, 0.95, blanc, 0, 0.26, sol);
   for (const px of [14.5, 17]) boite(0.2, 1.6, 0.2, m.clair, g, null).position.set(px, 0.8, -11);
   const r = hasard(2201);
   for (let i = 0; i < 4; i += 1) for (let j = 0; j < 6; j += 1) {
     if (r() < 0.2) continue;
-    tombe(A, g, 9.6 + j * 2.9 + (r() - 0.5) * 0.6, -6.6 + i * 4.6 + (r() - 0.5) * 0.7, r, terre, boisC, pierre);
+    const tx = 9.6 + j * 2.9 + (r() - 0.5) * 0.6, tz = -6.6 + i * 4.6 + (r() - 0.5) * 0.7;
+    tombe(A, g, tx, tz, r, terre, boisC, pierre, Math.min(sol(tx, tz - 1), sol(tx, tz), sol(tx, tz + 0.95)), sol(tx, tz) - 0.05);
   }
   arbreMort(A, g, 25, 0, -8, 6.5, 3, boisC);
   // Le chariot du pasteur, sous le soleil, et l'abreuvoir.
@@ -165,14 +218,16 @@ function chapelle() {
 // ---------------------------------------------------------------------------------------- Two Crows
 function deuxCorbeaux() {
   const { x, z } = R.LIEUX.corbeaux;
-  const { g, A, m } = lieu("corbeaux", { texture: "planches", mur: "#7a5636", clair: "#8f6236", plancher: "#7a5636", sombre: "#4a3323", toit: "#54443a", base: "#6d4a30", bois: "#5a3a24", rampe: "#8f6236" }, x, z);
+  const { g, A, m, sol } = lieu("corbeaux", { texture: "planches", mur: "#7a5636", clair: "#8f6236", plancher: "#7a5636", sombre: "#4a3323", toit: "#54443a", base: "#6d4a30", bois: "#5a3a24", rampe: "#8f6236" }, x, z);
   const { boite, poutre, entre, plaque } = A;
   // La ruine de brique : quatre murs mordus, le ciel à la place du toit. C'est la seule ruine du coin : c'est son nom.
   const brique = K.briques("#a65e3e");
   brique.side = THREE.DoubleSide;
   const mur = (a, b, profil) => {
     const r = A.milieuMur([a, b], 0);
-    plaque(profil.map(([u, y]) => [u, y]), 0.42, brique, r, -0.42);
+    // Là où le sol descend sous le mur, son pied descend avec lui (le bas des portes aussi : elles restent ouvertes jusqu'au sol).
+    const enf = creux(sol, a, b);
+    plaque(profil.map(([u, y]) => [u, y === 0 && enf > 0.05 ? -enf - 0.1 : y]), 0.42, brique, r, -0.42);
     return r;
   };
   const L = 9, Lp = 6.5;
@@ -186,7 +241,7 @@ function deuxCorbeaux() {
   for (let i = 0; i < 26; i += 1) {
     const b = boite(0.3 + rr() * 0.5, 0.18 + rr() * 0.22, 0.25 + rr() * 0.4, eclat, g, null);
     const a = rr() * 6.28, q = 5 + rr() * 2.5;
-    b.position.set(Math.cos(a) * q * 1, 0.1, Math.sin(a) * q * 1.2);
+    b.position.set(Math.cos(a) * q * 1, sol(Math.cos(a) * q, Math.sin(a) * q * 1.2) + 0.1, Math.sin(a) * q * 1.2);
     b.rotation.set(rr() * 0.5, rr() * 3, rr() * 0.5);
   }
   poutre([-1, 2.9, -5.4], [2.6, 0.1, -1.8], 0.28, 0.24, m.sombre);
@@ -279,11 +334,11 @@ function deuxCorbeaux() {
 // ---------------------------------------------------------------------------------------- Odd Fellow's Rest
 function cimetiere() {
   const { x, z } = R.LIEUX.cimetiere;
-  const { g, A, m } = lieu("oddfellow", { texture: "planches", mur: "#7a5636", clair: "#94744a", plancher: "#7a5636", sombre: "#4a3323", toit: "#54443a", base: "#6d4a30", bois: "#5a3a24", rampe: "#94744a" }, x, z);
+  const { g, A, m, sol } = lieu("oddfellow", { texture: "planches", mur: "#7a5636", clair: "#94744a", plancher: "#7a5636", sombre: "#4a3323", toit: "#54443a", base: "#6d4a30", bois: "#5a3a24", rampe: "#94744a" }, x, z);
   const { boite, entre } = A;
   const b = A.bois("#7d6346", { nb: 2 }), terre = K.toon("#a5683f"), bc = A.bois("#63503a", { nb: 2 }), pierre = K.enduit("#a39b8d");
   const W = 19, D = 16;
-  barriere(A, g, [[-2.2, -D], [-W, -D], [-W, D], [W, D], [W, -D], [2.2, -D]], b);
+  barriere(A, g, [[-2.2, -D], [-W, -D], [-W, D], [W, D], [W, -D], [2.2, -D]], b, 0, 1.05, sol);
   // Le portail et son nom.
   boite(0.32, 4.1, 0.32, b, g).position.set(-2.2, 2.05, -D);
   boite(0.32, 4.1, 0.32, b, g).position.set(2.2, 2.05, -D);
@@ -292,7 +347,8 @@ function cimetiere() {
   const r = hasard(4177);
   for (let i = 0; i < 7; i += 1) for (let j = 0; j < 12; j += 1) {
     if (r() < 0.22 || (Math.abs(j - 5.5) < 1.1 && i < 2)) continue;
-    tombe(A, g, -16 + j * 2.9 + (r() - 0.5) * 0.7, -10 + i * 3.9 + (r() - 0.5) * 0.8, r, terre, bc, pierre);
+    const tx = -16 + j * 2.9 + (r() - 0.5) * 0.7, tz = -10 + i * 3.9 + (r() - 0.5) * 0.8;
+    tombe(A, g, tx, tz, r, terre, bc, pierre, Math.min(sol(tx, tz - 1), sol(tx, tz), sol(tx, tz + 0.95)), sol(tx, tz) - 0.05);
   }
   arbreMort(A, g, -14, 0, -6, 7.2, 13, A.bois("#54402f", { nb: 2 }));
   arbreMort(A, g, 15, 0, 11, 5.6, 21, A.bois("#54402f", { nb: 2 }));
@@ -302,10 +358,13 @@ function cimetiere() {
 // ---------------------------------------------------------------------------------------- Ridgewood Farm
 function ferme(rotor) {
   const { x, z } = R.LIEUX.ferme;
-  const { g, A, m } = lieu("ridgewood", { texture: "clins", mur: "#c9bda0", murHaut: "#c9bda0", clair: "#9a7a4e", plancher: "#8b6239", sombre: "#4b3a2a", toit: "#5e4e42", base: "#5f5244", bois: "#6a4630", rampe: "#a98a58" }, x, z);
+  const { g, A, m, sol } = lieu("ridgewood", { texture: "clins", mur: "#c9bda0", murHaut: "#c9bda0", clair: "#9a7a4e", plancher: "#8b6239", sombre: "#4b3a2a", toit: "#5e4e42", base: "#5f5244", bois: "#6a4630", rampe: "#a98a58" }, x, z);
   const { boite, poutre, entre } = A;
   // La maison : deux niveaux, un porche, une cheminée.
   const mai = rectC(-30, -22, -18, -12);
+  soubassement(A, g, sol, -30, -22, -18, -12, m.base);
+  soubassement(A, g, sol, -30.4, -12, -17.6, -9.2, m.base);
+  soubassement(A, g, sol, -25, -9.2, -23, -8.5, m.base);
   A.volume({ contour: mai, h: 6.4, base: 0.5, etage: null, ouvertures: [
     { i: 2, u: 0, l: 1.4, y0: 0.5, y1: 3, type: "porte", vitree: true, couleur: "#6a4630" }, { i: 2, u: -3.6, l: 1.3, y0: 1.2, y1: 2.9, type: "fenetre" }, { i: 2, u: 3.6, l: 1.3, y0: 1.2, y1: 2.9, type: "fenetre" },
     { i: 2, u: -2.8, l: 1.2, y0: 4, y1: 5.7, type: "fenetre" }, { i: 2, u: 2.8, l: 1.2, y0: 4, y1: 5.7, type: "fenetre" },
@@ -321,6 +380,7 @@ function ferme(rotor) {
   // La grande grange, rouge sombre : ses portes, sa porte de fenil, sa poulie.
   const rouge = A.bois("#83382a", { debout: true, nb: 11 });
   const gr = rectC(8, -28, 28, -12);
+  soubassement(A, g, sol, 8, -28, 28, -12, m.base);
   const hG = 6.6;
   A.volume({ contour: gr, h: hG, base: 0, matMur: rouge, ouvertures: [
     { i: 2, u: 0, l: 5, y0: 0.05, y1: 4.6, type: "porte", vantaux: 2, couleur: "#6e2e23", montant: 0.26 }, { i: 2, u: -7, l: 1.2, y0: 1.4, y1: 2.9, type: "fenetre" }, { i: 2, u: 7, l: 1.2, y0: 1.4, y1: 2.9, type: "fenetre" },
@@ -396,12 +456,16 @@ function ferme(rotor) {
     const m2 = K.toon("#ffffff", { garde: 1, pied: 0, map: texChamp.clone() });
     m2.map.needsUpdate = true;
     m2.map.repeat.set((x2 - x1) / 8, (z2 - z1) / 8);
-    const c = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), m2);
+    // Le champ épouse le sol : un plan tout plat flotterait d'un mètre au bas de la pente.
+    const geo = new THREE.PlaneGeometry(x2 - x1, z2 - z1, Math.ceil((x2 - x1) / 3), Math.ceil((z2 - z1) / 3)), P = geo.attributes.position;
+    for (let i = 0; i < P.count; i += 1) P.setZ(i, sol((x1 + x2) / 2 + P.getX(i), (z1 + z2) / 2 - P.getY(i)));
+    geo.computeVertexNormals();
+    const c = new THREE.Mesh(geo, m2);
     c.rotation.x = -Math.PI / 2;
     c.position.set((x1 + x2) / 2, 0.05, (z1 + z2) / 2);
     c.receiveShadow = true;
     g.add(c);
-    barriere(A, g, [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]], A.bois("#7d6346", { nb: 2 }));
+    barriere(A, g, [[x1, z1], [x2, z1], [x2, z2], [x1, z2], [x1, z1]], A.bois("#7d6346", { nb: 2 }), 0, 1.05, sol);
     if (!vert) return;
     // Les rangs : des haies basses, irrégulières.
     const r = hasard(Math.round(x1 * 3 + z1 + 1000));
@@ -411,7 +475,8 @@ function ferme(rotor) {
       if (r() < 0.06) continue;
       const bb = new THREE.Mesh(bosse, verts[Math.floor(r() * 3)]);
       const s = 0.72 + r() * 0.75;
-      bb.position.set(xx, 0.16 + s * 0.22, zz + (r() - 0.5) * 0.3);
+      const zh = zz + (r() - 0.5) * 0.3;
+      bb.position.set(xx, sol(xx, zh) + 0.16 + s * 0.22, zh);
       bb.scale.set(s, s * (0.72 + r() * 0.5), s);
       bb.rotation.y = r() * 3;
       bb.castShadow = true;
@@ -423,7 +488,7 @@ function ferme(rotor) {
   champ(-30, 14, 2, 46, true);
   // L'épouvantail, une meule, un tas de foin.
   const ep = new THREE.Group();
-  ep.position.set(-56, 0, -20);
+  ep.position.set(-56, sol(-56, -20), -20);
   g.add(ep);
   boite(0.1, 2.3, 0.1, m.sombre, ep, null).position.y = 1.15;
   boite(1.7, 0.09, 0.09, m.sombre, ep, null).position.y = 1.7;
@@ -444,8 +509,8 @@ function ferme(rotor) {
     g.add(me);
   }
   // La cour et ses barrières.
-  barriere(A, g, [[-34, -30], [-34, 12], [-6, 14]], A.bois("#7d6346", { nb: 2 }));
-  barriere(A, g, [[30, -32], [46, -32], [46, -8], [30, -8]], A.bois("#7d6346", { nb: 2 }));
+  barriere(A, g, [[-34, -30], [-34, 12], [-6, 14]], A.bois("#7d6346", { nb: 2 }), 0, 1.05, sol);
+  barriere(A, g, [[30, -32], [46, -32], [46, -8], [30, -8]], A.bois("#7d6346", { nb: 2 }), 0, 1.05, sol);
   return g;
 }
 
@@ -504,14 +569,16 @@ function mercer() {
 // ---------------------------------------------------------------------------------------- Fort Mercer, dans la plaine du Rio Bravo : une silhouette qu'on reconnaît de loin
 function fort() {
   const { x, z } = R.LIEUX.fort;
-  const { g, A, m } = lieu("fort", { texture: "enduit", mur: "#cdaa82", clair: "#a58460", plancher: "#8b6239", sombre: "#54392a", toit: "#5e4e42", base: "#a58460", bois: "#5a3a24", rampe: "#a58460" }, x, z);
+  const { g, A, m, sol } = lieu("fort", { texture: "enduit", mur: "#cdaa82", clair: "#a58460", plancher: "#8b6239", sombre: "#54392a", toit: "#5e4e42", base: "#a58460", bois: "#5a3a24", rampe: "#a58460" }, x, z);
   const { boite } = A;
   const ad = K.enduit("#cdaa82");
   const W = 62, D = 46, H = 11;
   const crenele = (a, b, n) => {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
-    const mur = boite(L, H, 3, ad, g, null);
-    mur.position.set((a[0] + b[0]) / 2, H / 2 - 1, (a[1] + b[1]) / 2);
+    // Enfoncé d'un mètre, et plus là où la butte descend sous lui : un mur d'enceinte ne flotte pas au-dessus de la pente.
+    const enf = Math.max(1, creux(sol, a, b) + 0.3);
+    const mur = boite(L, H - 1 + enf, 3, ad, g, null);
+    mur.position.set((a[0] + b[0]) / 2, (H - 1 - enf) / 2, (a[1] + b[1]) / 2);
     mur.rotation.y = -Math.atan2(dz, dx);
     for (let k = 0; k <= n; k += 1) {
       const t = k / n;
@@ -526,7 +593,8 @@ function fort() {
   crenele([W, D], [-W, D], 26);
   crenele([-W, D], [-W, -D], 20);
   // La grande porte, sa tour, et les tours d'angle.
-  boite(26, 18, 5, ad, g, null).position.set(0, 8, -D - 0.2);
+  const enfP = Math.max(1, creux(sol, [-13, -D - 0.2], [13, -D - 0.2]) + 0.3);
+  boite(26, 17 + enfP, 5, ad, g, null).position.set(0, (17 - enfP) / 2, -D - 0.2);
   const n = A.uni("#17120f");
   boite(10, 8, 0.4, n, g, null).position.set(0, 3.5, -D - 2.9);
   for (const k of [-10, -6, -2, 2, 6, 10]) boite(2.2, 2, 5, ad, g, null).position.set(k, 18, -D - 0.2);
@@ -587,7 +655,8 @@ function derricks() {
   for (const [ox, oz, h] of [[-100, -30, 24], [-50, -80, 26], [18, 0, 23], [-130, 40, 25], [70, -50, 27], [130, 40, 24], [-20, 80, 26]]) {
     const x = px + ox, z = pz + oz, y = R.hauteur(x, z);
     const b = 4.2, t = 0.7;
-    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) poutre([x + sx * b, y, z + sz * b], [x + sx * t, y + h, z + sz * t], 0.32, 0.32, bois1, racine, null);
+    // Chaque pied descend jusqu'à son sol : sur la pente, le derrick ne tient pas sur un seul niveau.
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) poutre([x + sx * b, Math.min(y, R.hauteurFine(x + sx * b, z + sz * b)) - 0.15, z + sz * b], [x + sx * t, y + h, z + sz * t], 0.32, 0.32, bois1, racine, null);
     const nb = 7;
     for (let k = 0; k < nb; k += 1) {
       const y0 = (k / nb) * h, y1 = ((k + 1) / nb) * h, w0 = b + (t - b) * (k / nb), w1 = b + (t - b) * ((k + 1) / nb);
@@ -596,7 +665,9 @@ function derricks() {
         poutre([x + ax * w0, y + y0, z + az * w0], [x + bx * w1, y + y1, z + bz * w1], 0.12, 0.12, bois1, racine, null);
       }
     }
-    boite(3, 2.4, 4, bois1, racine, null).position.set(x + 7, y + 1.2, z + 2);
+    // La cabane : son toit à 2,4 m de son sol, ses murs jusqu'au plus bas de ses coins.
+    const yC = R.hauteurFine(x + 7, z + 2), basC = Math.min(yC, ...[[5.5, 0], [8.5, 0], [5.5, 4], [8.5, 4]].map(([dx, dz]) => R.hauteurFine(x + dx, z + dz))) - 0.1;
+    boite(3, yC + 2.4 - basC, 4, bois1, racine, null).position.set(x + 7, (yC + 2.4 + basC) / 2, z + 2);
   }
   return K.fusionner(racine);
 }
@@ -649,7 +720,7 @@ function poteaux() {
 // ---------------------------------------------------------------------------------------- MacFarlane's Ranch, au bout de la route de l'est
 function ranch() {
   const { x, z } = R.LIEUX.ranch;
-  const { g, A, m } = lieu("macfarlane", { texture: "clins", mur: "#d8cdb4", murHaut: "#d8cdb4", clair: "#9a7a4e", plancher: "#8b6239", sombre: "#4b3a2a", toit: "#6a5344", base: "#6b5a4a", bois: "#6a4630", rampe: "#b89a68" }, x, z);
+  const { g, A, m, sol } = lieu("macfarlane", { texture: "clins", mur: "#d8cdb4", murHaut: "#d8cdb4", clair: "#9a7a4e", plancher: "#8b6239", sombre: "#4b3a2a", toit: "#6a5344", base: "#6b5a4a", bois: "#6a4630", rampe: "#b89a68" }, x, z);
   const { boite, poutre } = A;
   // La grande maison blanche : deux niveaux, une galerie sur toute la façade, tournée vers la route.
   const fen = (i, u, y0, y1) => ({ i, u, l: 1.3, y0, y1, type: "fenetre" });
@@ -676,9 +747,9 @@ function ranch() {
   A.toit2p(-36, -6, -20, 2, "x", 3.2, 4.9, { d: 0.5 });
   // Les corrals.
   const lisses = A.bois("#7d6244", { nb: 2 });
-  barriere(A, g, [[-58, -34], [-22, -34], [-22, -11], [-58, -11], [-58, -34]], lisses);
-  barriere(A, g, [[22, -40], [58, -40], [58, -18], [22, -18], [22, -40]], lisses);
-  barriere(A, g, [[-58, -11], [-58, 22], [-22, 22]], lisses);
+  barriere(A, g, [[-58, -34], [-22, -34], [-22, -11], [-58, -11], [-58, -34]], lisses, 0, 1.05, sol);
+  barriere(A, g, [[22, -40], [58, -40], [58, -18], [22, -18], [22, -40]], lisses, 0, 1.05, sol);
+  barriere(A, g, [[-58, -11], [-58, 22], [-22, 22]], lisses, 0, 1.05, sol);
   // La citerne.
   const c = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.35, 3, 16), A.bois("#8a6240", { debout: true, nb: 16 }));
   c.position.set(-15, 5.4, 16);
@@ -764,7 +835,7 @@ function abords() {
         if (pts.length) {
           const p = pts[pts.length - 1];
           if (Math.hypot(p[0] - x, p[1] - z) < 2) continue;
-          barriere(A, racine, [p, [x, z]], gris, Math.min(R.hauteur(p[0], p[1]), R.hauteur(x, z)) + 0.02);
+          barriere(A, racine, [p, [x, z]], gris, Math.min(R.hauteur(p[0], p[1]), R.hauteur(x, z)) + 0.02, 1.05, R.hauteurFine);
         }
         pts.push([x, z]);
       }
@@ -794,7 +865,8 @@ function abords() {
   };
   const epave = (x, z, a) => {
     const gg = new THREE.Group();
-    gg.position.set(x, R.hauteur(x, z), z);
+    // Au plus bas du sol sous elle : sur une pente, elle s'enfonce un peu d'un côté plutôt que de flotter de l'autre.
+    gg.position.set(x, Math.min(R.hauteur(x, z), R.solSous(x, z, 2.2)), z);
     gg.rotation.y = a;
     racine.add(gg);
     const incline = (b, px, py, pz) => { b.position.set(px, py, pz); b.rotation.z = 0.17; b.rotation.x = -0.1; return b; };

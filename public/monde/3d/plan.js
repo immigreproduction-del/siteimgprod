@@ -3,7 +3,7 @@
    Les coordonnées sont des pixels d'un plan de 1080 × 664, le nord en haut (x vers l'est, y vers le sud). Chaque bâtiment
    est un contour (poly) ; le reste décrit son volume. versMonde les change en mètres. */
 
-import { VOIE_FINE, ROUTES, LIEUX, hauteur, pente, fbm, dansTunnel, dansPont, niveauEau, tasDeBlocs, dansBloc } from "./relief.js";
+import { VOIE_FINE, ROUTES, LIEUX, hauteur, pente, fbm, dansTunnel, dansPont, niveauEau, tasDeBlocs, dansBloc, assise } from "./relief.js";
 
 export const ECHELLE = 0.135;   // mètres par pixel du plan
 export const LARGEUR = 1080;
@@ -551,6 +551,13 @@ export function plantes() {
   for (const b of tasDeBlocs(-2200, -2200, 2200, 2200)) {
     const s = b.r * (b.forme ? 1.25 : 1.3);
     rochers.push({ x: b.x, z: b.z, s, solide: Math.hypot(b.x, b.z) < 1800, tas: true });
+  }
+  /* Chaque rocher sur son vrai sol (relief.js, assise) : celui qui déborde au bord d'une falaise est écarté, celui qui flotte un peu sur une pente est enfoncé.
+     L'écarté reste dans la liste, marqué : pierres() (flore.js) tire quand même ses dés, et les autres rochers gardent leur forme, leur teinte et leur tour.
+     Il n'arrête plus le perso. Le reste ne bouge pas : y est la hauteur où pierres() le pose. */
+  for (const b of rochers) {
+    const y0 = hauteur(b.x, b.z) + b.s * 0.1, y = assise(b.x, b.z, b.s, y0);
+    if (y === null) { b.ecarte = true; b.solide = false; } else b.y = y;
   }
   nature = { saguaros, josues, rochers };
   return nature;

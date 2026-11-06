@@ -278,4 +278,16 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   for (const a of E.CARTE) assert.ok(a.dessin && (a.plat || (a.contenant && a.gorgees >= 1)), `${a.id} : de quoi le dessiner et le servir`);
 }
 
+// Les rochers : pas de tas de blocs en pleine ville, et aucun rocher gardé ne déborde dans le vide au bord d'une falaise.
+{
+  const R = await import(`data:text/javascript,${encodeURIComponent(source("relief"))}`);
+  const enVille = R.tasDeBlocs(-240, -240, 240, 240).filter((b) => Math.abs(b.x) < 240 && Math.abs(b.z) < 240);
+  assert.equal(enVille.length, 0, "aucun tas de blocs à moins de 240 m du centre (la case (0, 0) en semait derrière H.R. Putnan's)");
+  const N = P.plantes(), gardes = N.rochers.filter((b) => !b.ecarte);
+  assert.ok(gardes.length > N.rochers.length * 0.9, "on n'écarte que les rochers du bord des falaises, pas le reste");
+  const flottent = gardes.filter((b) => b.y - 0.32 * b.s - R.solSous(b.x, b.z, b.s * 0.85, 16) > Math.max(0.1 * b.s, 0.3));
+  assert.equal(flottent.length, 0, `des rochers flottent au-dessus du sol : ${flottent.slice(0, 3).map((b) => `(${Math.round(b.x)}, ${Math.round(b.z)})`).join(" ")}`);
+  assert.ok(N.rochers.every((b) => !b.ecarte || !b.solide), "un rocher écarté n'arrête plus le perso");
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

@@ -423,6 +423,9 @@ function affleurementsDe(i, j) {
   // Leur densité : nulle près de la ville et sur les plateaux, forte à l'ouest et au nord-ouest.
   const ouest = lisse(-150, -900, cx), nordOuest = lisse(-200, -700, cz) * lisse(200, -300, cx);
   const dens = lisse(260, 520, r) * (0.18 + ouest * 0.4 + nordOuest * 0.35) * (1 - lisse(1200, 1500, cx)) * (1 - lisse(-700, -900, cz) * 0.8) * (1 - lisse(1000, 1300, cz));
+  /* Densité nulle : la case reste vide. Sans ce garde-fou, le tirage de la case (0, 0) vaut exactement 0 (le sinus de 0) et passe le test hA > dens :
+     un tas de gros blocs tombait en pleine ville, derrière H.R. Putnan's. */
+  if (dens <= 0) { casesA.set(c, l); return l; }
   for (let k = 0; k < 2; k += 1) {
     if (hA(i, j, k) > dens) continue;
     const x = cx + (hA(i, j, k + 3) - 0.5) * CASE_A * 0.8, z = cz + (hA(i, j, k + 5) - 0.5) * CASE_A * 0.8;
@@ -872,6 +875,34 @@ export function hauteur(x, z) {
 // La pente, pour éviter de poser un cactus sur une falaise.
 export function pente(x, z, e = 4) {
   return Math.hypot(hauteur(x + e, z) - hauteur(x - e, z), hauteur(x, z + e) - hauteur(x, z - e)) / (2 * e);
+}
+/* Le vrai sol le plus bas sous un pied rond : au centre et sur un cercle (plus, pour un grand pied, un second à mi-rayon). La grille de hauteur() lisse les falaises
+   sur six mètres ; au bord d'une paroi, seul le vrai sol (celui du maillage) dit si ce qu'on pose déborde dans le vide. Plus le pied est large, plus on regarde de points :
+   quatre pour un caillou, huit pour une plante, seize (et huit au milieu) pour un gros bloc, dont le pied fait jusqu'à dix mètres. */
+const CERCLES = Array.from({ length: 16 }, (_, k) => [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)]);
+export function solSous(x, z, rayon, n = 8) {
+  let m = hauteurFine(x, z);
+  for (let k = 0; k < 16; k += 16 / n) {
+    const [c, s] = CERCLES[k];
+    m = Math.min(m, hauteurFine(x + c * rayon, z + s * rayon));
+    if (n === 16 && k % 2 === 0) m = Math.min(m, hauteurFine(x + c * rayon * 0.5, z + s * rayon * 0.5));
+  }
+  return m;
+}
+/* L'assise d'une pierre (flore.js, pierres) : une pierre d'échelle s a une base plate 0,32 s sous son centre, d'environ 0,85 s de rayon. Posée à y,
+   elle flotte si le vrai sol passe sous sa base : au bord d'une falaise, sur une pente raide, ou là où la grille ment. Ce qu'on rend :
+   - y, si elle tient (le cas presque partout : rien ne bouge) ;
+   - un peu plus bas, si le sol ne tombe guère sous elle (moins de la moitié de sa taille) : on l'enfonce dans la pente, sa base touche le point le plus bas ;
+   - null, si elle déborde dans le vide : on l'écarte.
+   Sur une pente régulière, une pierre ne flotte que passé 0,3 de pente (le sol descend alors de plus de 0,25 s sous son bord) : là où la grille, d'accord avec le vrai sol,
+   ne voit pas plus de 0,12 de pente sur sa largeur ni sur le double, elle tient, et on ne regarde pas autour. Il y en a des dizaines de milliers. */
+export function assise(x, z, s, y) {
+  const rayon = s * 0.85, tolere = Math.max(0.03 * s, 0.04), c = hauteurFine(x, z);
+  if (y - 0.32 * s - c <= tolere && pente(x, z, Math.max(4, rayon)) < 0.12 && pente(x, z, Math.max(8, rayon * 2)) < 0.12 && Math.abs(c - hauteur(x, z)) < 0.1) return y;
+  const m = solSous(x, z, rayon, rayon < 0.5 ? 4 : rayon < 3 ? 8 : 16);
+  if (y - 0.32 * s - m <= tolere) return y;
+  if (c - m > 0.5 * s) return null;
+  return m + 0.3 * s;
 }
 // À quel point on est dans un lit de rivière à sec (0 à 1) : sert au dessin du sol et à la flore.
 export function dansArroyo(x, z) {
