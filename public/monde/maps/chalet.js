@@ -83,16 +83,16 @@
   // ski, le comptoir, le mur sous la mezzanine (avec la fenêtre), le tas de bûches, le poteau du bas de l'escalier, la
   // première marche, le poteau de droite.
   const BACK = [[20, 912], [160, 912], [162, 892], [200, 892], [202, 886], [264, 886], [266, 898], [384, 898], [386, 880], [1026, 880],
-    [1030, 795], [1497, 795], [1499, 818], [1624, 818], [1626, 875], [1678, 875], [1680, 858], [1845, 858], [1847, 908], [1935, 908]];
+    [1030, 795], [1416, 795], [1418, 810], [1497, 810], [1499, 818], [1624, 818], [1626, 880], [1678, 880], [1680, 858], [1845, 858], [1847, 908], [1935, 908]];
   // Les meubles posés dans la salle : on passe derrière (y1) ou devant (y2), jamais dedans. Leur emprise déborde d'une
   // demi-largeur de perso sur les côtés : on ne se tient jamais « dans » l'image d'un meuble, à moitié devant, à moitié
-  // derrière. La table a deux morceaux : à gauche, elle laisse le passage le long du comptoir ; au milieu, on se glisse
-  // derrière elle contre le mur (assez loin pour que la tête dépasse du plateau).
+  // derrière. Le banc de gauche et le bout de la table sont collés au comptoir : on ne passe que devant eux. Au milieu, on
+  // se glisse derrière la table contre le mur (assez loin pour que la tête dépasse du plateau) ; le banc de droite est bas.
   const COLS = [
-    { id: "table-a", x1: 895, x2: 1062, y1: 905, y2: 1024 },
+    { id: "table-a", x1: 895, x2: 1062, y1: 860, y2: 1024 },
     { id: "table-b", x1: 1062, x2: 1448, y1: 830, y2: 1024 },
-    { id: "banc-gauche", x1: 768, x2: 995, y1: 940, y2: 1024 },
-    { id: "banc-droit", x1: 1370, x2: 1584, y1: 940, y2: 1024 },
+    { id: "banc-gauche", x1: 768, x2: 995, y1: 860, y2: 1024 },
+    { id: "banc-droit", x1: 1370, x2: 1584, y1: 905, y2: 1024 },
   ];
   const onMezz = (x, lane) => lane <= MEZ.top && x >= MEZ.x1 - 1 && x <= MEZ.x2 + 1;
   function backAt(x, lane) {
@@ -104,11 +104,11 @@
     return y;
   }
 
-  // La taille : à l'échelle des meubles (la tête dépasse du comptoir, on passe sous les lampes). La mezzanine est à la
-  // profondeur du mur du fond ; l'escalier monte de l'une à l'autre ; devant, on grandit un peu.
-  const MEZ_SIZE = 1.25;
-  const WALL_SIZE = 1.42;
-  const NEAR_SIZE = 1.75;
+  // La taille suit la profondeur de la salle : au fond, la tête dépasse à peine du comptoir ; devant la table, on est plus
+  // grand qu'elle. La mezzanine est à la profondeur du mur du fond ; l'escalier monte de l'une à l'autre.
+  const MEZ_SIZE = 1.4;
+  const WALL_SIZE = 1.6;
+  const NEAR_SIZE = 3.2;
   function scaleAt(lane) {
     if (lane <= 495) return MEZ_SIZE;
     if (lane <= 795) return mix(MEZ_SIZE, WALL_SIZE, (lane - 495) / 300);
@@ -218,7 +218,8 @@
   const surfaces = [...floors, mezzFloor, ...SEATS, counterTop, ...shelves, tableTop, logsTop, sideTable, mantel];
 
   // ---------- Le comptoir, la porte, les objets du fond ----------
-  const COUNTER = { x1: 392, x2: 1030 };
+  // On commande devant le comptoir, entre le portemanteau et le banc (plus loin, c'est la table).
+  const COUNTER = { x1: 392, x2: 760 };
   const atCounterXY = (x, lane) => x >= COUNTER.x1 && x <= COUNTER.x2 && lane > 800 && lane <= backAt(x, lane) + 1.5;
   const atCounter = (body) => body.aisle && !body.hop && !body.sit && atCounterXY(body.x / K, laneOf(body) / K);
   const BAR = {
@@ -691,9 +692,8 @@
   // raclette, qu'il racle), la marmite.
   const STEPS_UP = [833, 784, 737, 692, 650, 606, 567, 527].map((lane) => [Math.round(stairX(lane)), lane]);
   const SERVER_STOPS = [
-    [624, 796, 12, "raclette", null, -1], [846, 796, 5, "marmite", "fondue"], [1045, 812, 0, null, "fondue"], [1045, 892, 0, null, "fondue"],
-    [860, 892, 0, null, "fondue"], [760, 935, 0, null, "fondue"], [760, 1066, 0, null, "fondue"], [850, 1066, 0.4, "dodo", "fondue"],
-    [1180, 1066, 7, "table"],
+    [624, 796, 12, "raclette", null, -1], [846, 796, 5, "marmite", "fondue"], [1045, 812, 0, null, "fondue"], [1476, 812, 0, null, "fondue"],
+    [1600, 902, 0, null, "fondue"], [1600, 1066, 0, null, "fondue"], [1180, 1066, 7, "table"],
     [1600, 1066, 0], [1600, 902, 0, null, "chocolat-chalet"], [1752, 862, 0, null, "chocolat-chalet"],
     ...STEPS_UP.map(([x, y]) => [x, y, 0, null, "chocolat-chalet"]),
     [1894, MEZ.front, 0, null, "chocolat-chalet"], [1200, MEZ.front, 8, "canape"], [1894, MEZ.front, 0],
@@ -730,6 +730,8 @@
     };
   }
   const SERVER_ROUTE = route(SERVER_STOPS, 105);
+  // Personne à table (la nuit, la tablée est partie) : il reste derrière son comptoir, de la raclette à la marmite.
+  const COUNTER_ROUTE = route([[624, 796, 14, "raclette", null, -1], [846, 796, 8, "marmite", null, 1]], 70);
   const SERVER_LINES = ["Chaud devant !", "Qui a commandé la fondue ? Tout le monde.", "On ne court pas dans un chalet. Sauf moi.", "Le génépi, c'est pour la digestion. Officiellement.", "Attention, ça fond.", "Encore un qui a perdu son pain dans le caquelon."];
   const SERVER_AT = { raclette: ["Je racle, je racle.", "Raclette pour la 2 !", "Ce fromage a un caractère."], table: ["Et une fondue, une !", "Qui perd son pain paie la tournée.", "Remuez en huit, pas en rond."], canape: ["Un chocolat, au coin du feu.", "Attention, c'est chaud.", "Pas de miettes sur le canapé."] };
   const WAKE_FOR = 40;
@@ -913,7 +915,7 @@
         if (spot) useSpot(person, spot, t);
         if (atCounter(body) && serverAsleep(t) && t - fx.wake > WAKE_FOR) {
           fx.wake = t;
-          say("serveur", serverPos.x, serverHead(), pick(["Mmh… Quoi ? Une fondue ? À cette heure ?", "J'arrive, j'arrive. Je dormais pas.", "Le fromage dort aussi, tu sais."], person, t), t, { dur: 2.4 });
+          say("serveur", SLEEP_X, serverHead(), pick(["Mmh… Quoi ? Une fondue ? À cette heure ?", "J'arrive, j'arrive. Je dormais pas.", "Le fromage dort aussi, tu sais.", "On est fermés. Enfin… presque. Qu'est-ce que je te sers ?"], person, t), t, { dur: 2.6 });
         }
       }
       upHeld.set(person.id, up);
@@ -982,11 +984,11 @@
     { id: "table", base: 1012, x: 919.21, y: 706.16, w: 494.31, h: 311.19, sx: 0, sy: 0, sw: 826, sh: 520 },
     { id: "banc-gauche", base: 1022, x: 798.32, y: 854.58, w: 207.06, h: 171.15, sx: 830, sy: 0, sw: 346, sh: 286 },
     { id: "banc-droit", base: 1022, x: 1344.7, y: 854.58, w: 207.06, h: 171.15, sx: 1180, sy: 0, sw: 346, sh: 286 },
-    { id: "comptoir", base: 879, x: 302.21, y: 626.57, w: 731.3, h: 254.94, sx: 0, sy: 524, sw: 1222, sh: 426 },
-    { id: "rambarde", base: 520, x: 948.53, y: 354.28, w: 903.05, h: 160.38, sx: 0, sy: 954, sw: 1509, sh: 268 },
-    { id: "rampe-gauche", base: 876, x: 1618.79, y: 460.2, w: 233.99, h: 421.3, sx: 1513, sy: 954, sw: 391, sh: 704 },
-    { id: "rampe-gauche-haut", base: 528, x: 1832.44, y: 358.47, w: 56.85, h: 187.91, sx: 1908, sy: 954, sw: 95, sh: 314 },
-    { id: "rampe-droite", base: 907, x: 1844.4, y: 542.79, w: 125.07, h: 364.45, sx: 2007, sy: 954, sw: 209, sh: 609 },
+    { id: "comptoir", base: 879, x: 302.21, y: 627.17, w: 731.3, h: 254.34, sx: 0, sy: 524, sw: 1222, sh: 425 },
+    { id: "rambarde", base: 520, x: 948.53, y: 354.28, w: 903.05, h: 160.38, sx: 0, sy: 953, sw: 1509, sh: 268 },
+    { id: "rampe-gauche", base: 876, x: 1618.79, y: 460.2, w: 233.99, h: 421.3, sx: 1513, sy: 953, sw: 391, sh: 704 },
+    { id: "rampe-gauche-haut", base: 528, x: 1832.44, y: 358.47, w: 56.85, h: 187.91, sx: 1908, sy: 953, sw: 95, sh: 314 },
+    { id: "rampe-droite", base: 907, x: 1844.4, y: 542.79, w: 125.07, h: 364.45, sx: 2007, sy: 953, sw: 209, sh: 609 },
   ].map((c) => ({ ...c, lane: c.base, x1: c.x, y1: c.y, x2: c.x + c.w, y2: c.y + c.h, cover: true }));
   function paintCover(ctx, cv) {
     const image = art().devant;
@@ -1064,37 +1066,54 @@
 
   // ---------- Le serveur ----------
   // Il suit sa tournée sur l'horloge commune (le même partout). Une commande : il presse le pas, toujours sur son chemin,
-  // jusqu'à la raclette derrière le comptoir. La nuit, il va jusqu'au banc de gauche et s'y endort, assis.
+  // jusqu'à la raclette derrière le comptoir. Quand il n'y a personne à table, il reste derrière son comptoir ; la nuit, il
+  // s'y endort, assis sur son tabouret, la tête qui dodeline au-dessus du plateau de charcuterie.
   const serverPos = { x: 624, lane: 796, s: scaleAt(796), stop: "raclette", since: 0, lift: 0, d: 1 };
   // Derrière le comptoir, il se tient sur un caillebotis : assez haut pour qu'on le voie par-dessus les plats.
-  const CAILLEBOTIS = 40;
+  const CAILLEBOTIS = 30;
+  // Endormi : il s'assoit sur un tabouret, accoudé : on ne voit que sa tête et ses épaules au-dessus des plats.
+  const SLEEP_X = 624;
+  const SLEEP_LIFT = 0;
   const liftAt = (x, lane) => (lane < 850 ? CAILLEBOTIS * (1 - smooth(1000, 1040, x)) : 0);
   const serverHead = () => serverPos.lane - serverPos.lift - topOf(SERVER.person) * serverPos.s / K - 40;
   const serverAsleep = (t) => asleep("serveur", Math.floor(t / 60) * 60) && t - fx.order > 12 && t - fx.wake > WAKE_FOR;
   const RUSH = 3.2;
   let serverLocal = null;
   let serverSaid = "";
+  let serverRoute = null;
   function placeServer(t, dt, gap) {
-    const period = SERVER_ROUTE.period;
+    // Sa tournée ne sert que s'il y a des clients à table ; sinon, il reste au comptoir (la tournée finie, ou tout de suite
+    // s'il dort, ou qu'on arrive).
+    const wanted = tableGone(t) ? COUNTER_ROUTE : SERVER_ROUTE;
+    if (serverRoute === null || gap > 2) {
+      serverRoute = wanted;
+      serverLocal = null;
+    } else if (serverRoute !== wanted && !serverPos.moving && (serverPos.stop === "raclette" || serverPos.stop === "marmite")) {
+      // On change de tournée à un arrêt du comptoir, là où il est : pas de saut.
+      serverLocal = wanted.startOf(serverPos.stop) + Math.min(serverPos.since ?? 0, 1);
+      serverRoute = wanted;
+    }
+    const ROUTE = serverRoute;
+    const period = ROUTE.period;
     const shared = ((t % period) + period) % period;
     // Revenu d'un onglet en arrière-plan (ou à l'arrivée) : là où en est la tournée de tout le monde.
     const sleeping = serverAsleep(t);
-    // Arrivé en pleine nuit : il dort déjà, sur son banc.
-    if (serverLocal === null || gap > 2) serverLocal = sleeping ? SERVER_ROUTE.startOf("dodo") : shared;
+    // Arrivé en pleine nuit : il dort déjà, derrière son comptoir.
+    if (serverLocal === null || gap > 2) serverLocal = sleeping ? ROUTE.startOf("raclette") : shared;
     const rushing = t - fx.order < 25 && fx.served < fx.order;
-    let r = SERVER_ROUTE.at(serverLocal);
+    let r = ROUTE.at(serverLocal);
     let rate = 1;
     if (rushing) {
       if (r.stop === "raclette") fx.served = t;
       else rate = RUSH;
-    } else if (sleeping && r.stop === "dodo") rate = 0;
+    } else if (sleeping && r.stop === "raclette") rate = 0;
     else if (Math.abs(serverLocal - shared) > 0.5 && !sleeping) {
       // Rattraper doucement la tournée commune (après une course).
       const ahead = ((serverLocal - shared) % period + period) % period;
       rate = ahead < period / 2 ? 0.6 : 1.6;
     }
     serverLocal = (serverLocal + dt * rate) % period;
-    r = SERVER_ROUTE.at(serverLocal);
+    r = ROUTE.at(serverLocal);
     const { x, y: lane, moving } = r;
     const d = r.d || serverPos.d || 1;
     serverPos.x = x;
@@ -1106,12 +1125,13 @@
     serverPos.stop = r.stop;
     serverPos.since = r.since;
     serverPos.carry = moving ? r.carry : null;
-    serverPos.sleeping = sleeping && !rushing && r.stop === "dodo";
+    serverPos.sleeping = sleeping && !rushing && r.stop === "raclette";
     SERVER.person.anim.asleep = serverPos.sleeping ? 1 : 0;
     SERVER.person.body.sit = serverPos.sleeping;
     pose(SERVER, moving, d, moving ? 80 * rate : 0, dt);
     const key = `${Math.floor(t / period)}-${r.stop}`;
-    if (r.stop && SERVER_AT[r.stop] && r.since < 0.3 && serverSaid !== key && !serverPos.sleeping) {
+    const nobody = (r.stop === "table" && tableGone(t)) || (r.stop === "canape" && readerAsleep(t));
+    if (r.stop && SERVER_AT[r.stop] && r.since < 0.3 && serverSaid !== key && !serverPos.sleeping && !nobody) {
       serverSaid = key;
       const lines = SERVER_AT[r.stop];
       if (hash(`s${key}`) % 2 === 0) say("serveur", x, serverHead(), lines[hash(`l${key}`) % lines.length], t, { dur: 2.6 });
@@ -1120,13 +1140,14 @@
     if (!serverPos.sleeping && !moving && t % 31 < 0.05 && hash(`sv${slot}`) % 3 === 0) say("serveur", x, serverHead(), SERVER_LINES[hash(`svl${slot}`) % SERVER_LINES.length], t, { dur: 2.8 });
   }
   function addServer(t, now) {
-    const { x, s, d, lift } = serverPos;
-    // Endormi : assis sur le banc, du côté de la table.
-    const lane = serverPos.sleeping ? LANE.bench : serverPos.lane;
-    const feet = serverPos.sleeping ? 884 : lane - lift;
+    const { s, d, lift, lane } = serverPos;
+    // Endormi : assis sur son tabouret derrière le comptoir, juste derrière le plateau de charcuterie (le plat le plus bas).
+    const x = serverPos.sleeping ? SLEEP_X : serverPos.x;
+    const feet = lane - lift - (serverPos.sleeping ? SLEEP_LIFT : 0);
     const half = 40 * s;
     const top = feet - (topOf(SERVER.person) + 40) * s / K;
-    add(lane, x - half, top, x + half, feet + 6, (ctx) => {
+    // Assis, ses jambes passent devant ses pieds : la boîte (que le comptoir recouvre) descend d'autant.
+    add(lane, x - half, top, x + half, feet + (serverPos.sleeping ? 60 : 6), (ctx) => {
       drawPerson(ctx, SERVER, x, feet, s, now);
       if (serverPos.sleeping) snores(ctx, P(x), P(feet) - topOf(SERVER.person) * s, s, now);
       // Ce qu'il porte : un caquelon vers la table, un chocolat vers la mezzanine.
@@ -1535,7 +1556,12 @@
   // ---------- Le phonographe ----------
   // Contre le mur du fond, entre la lanterne et les bûches. ↑ devant lui : le disque suivant, puis il s'arrête, puis il
   // repart. Le disque posé (n, à l'heure at de l'horloge commune) est partagé : tout le chalet entend la même chose.
-  const RECORDS = ["Vive le vent", "Douce nuit", "Deck the Halls", "La valse du chalet"];
+  // Dans l'ordre des airs du phonographe (sound.js, CAROLS).
+  const RECORDS = [
+    "Vive le vent", "Douce nuit", "Deck the Halls", "La valse du chalet", "Joyeux Noël à tous", "Mon beau sapin",
+    "God Rest Ye Merry Gentlemen", "Le chant des clochettes", "Le premier Noël", "Les anges chantent", "La berceuse du chalet",
+    "La polka des moufles", "Le chocolat chaud",
+  ];
   let record = { n: 0, at: 0 };
   const playingNow = (t) => {
     if (record.n < 0) return -1;
@@ -1555,7 +1581,7 @@
     record = { n, at };
     fx.phonoAt = at;
     sfx("pop", 1460, 740, 0.4);
-    if (n >= 0) puff("music", 1436, 672, at, { n: 2, spread: 10, up: 30, r: 6, life: 2.2, vx: -14 });
+    if (n >= 0) puff("music", hornMouth().x, hornMouth().y - 6, at, { n: 2, spread: 10, up: 30, r: 6, life: 2.2, vx: -14 });
   }
   function onShare(o, state, at) {
     if (o === "phono" && Number.isInteger(state?.n) && state.n >= -1 && state.n < RECORDS.length && Number.isFinite(at)) putRecord(state.n, at);
@@ -1567,147 +1593,219 @@
     if (Number.isInteger(p?.s?.n) && p.s.n >= -1 && p.s.n < RECORDS.length && Number.isFinite(p.at)) record = { n: p.s.n, at: p.at / 1000 };
   }
   const setRecordSound = () => window.WorldSound?.setPhono?.(record.n, record.at);
+  // Le phonographe : un petit meuble en noyer sur ses quatre pieds tournés, posé au sol contre le mur (son ombre dessous),
+  // la boîte du gramophone dessus, le disque, le bras, et le grand pavillon de cuivre tourné vers la salle.
+  const HORN = { x: 1470, y: 702, angle: Math.atan2(-24, -44), length: 50, mouth: 27 };
+  const hornMouth = () => ({ x: HORN.x + Math.cos(HORN.angle) * HORN.length, y: HORN.y + Math.sin(HORN.angle) * HORN.length });
   function drawPhono(c, t, dt) {
     const on = record.n >= 0;
-    // Le meuble : un petit buffet en noyer, la grille du haut-parleur, la manivelle.
+    const ink = "#2a140c";
     c.save();
     c.lineJoin = "round";
-    c.strokeStyle = "#2a140c";
-    c.lineWidth = 2.6;
-    c.fillStyle = "#6e3618";
+    c.lineCap = "round";
+    // L'ombre sur le plancher.
+    const shadow = c.createRadialGradient(1461, 808, 4, 1461, 808, 48);
+    shadow.addColorStop(0, "rgba(24, 8, 2, .55)");
+    shadow.addColorStop(1, "rgba(24, 8, 2, 0)");
+    c.fillStyle = shadow;
     c.beginPath();
-    c.roundRect(1430, 748, 62, 46, 4);
+    c.ellipse(1461, 808, 50, 8, 0, 0, TAU);
     c.fill();
-    c.stroke();
-    c.fillStyle = "#8a4a22";
-    c.beginPath();
-    c.roundRect(1426, 742, 70, 9, 3);
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#3a1c0c";
-    c.beginPath();
-    c.roundRect(1440, 758, 42, 26, 3);
-    c.fill();
-    c.strokeStyle = "#c99a3c";
-    c.lineWidth = 1.4;
-    for (let i = 0; i < 4; i += 1) {
+    // Les pieds tournés (ceux du fond, plus sombres, à peine visibles).
+    for (const [x, back] of [[1438, true], [1486, true], [1430, false], [1494, false]]) {
+      c.fillStyle = back ? "#4a2410" : "#7a3c18";
+      c.strokeStyle = ink;
+      c.lineWidth = 2.4;
+      const y0 = back ? 796 : 798;
+      const y1 = back ? 804 : 809;
       c.beginPath();
-      c.moveTo(1444, 763 + i * 6);
-      c.lineTo(1478, 763 + i * 6);
+      c.moveTo(x - 3.5, y0);
+      c.quadraticCurveTo(x - 4.5, (y0 + y1) / 2, x - 2, y1);
+      c.lineTo(x + 2, y1);
+      c.quadraticCurveTo(x + 4.5, (y0 + y1) / 2, x + 3.5, y0);
+      c.closePath();
+      c.fill();
       c.stroke();
     }
-    // La manivelle, qui tourne quand le disque tourne.
-    const crank = on ? t * 2.2 : 0.6;
-    c.strokeStyle = "#2a140c";
-    c.lineWidth = 2.4;
+    // Le meuble : le corps, le dessus (vu un peu d'en haut), les deux portes, leurs boutons de laiton.
+    const wood = c.createLinearGradient(1424, 0, 1500, 0);
+    wood.addColorStop(0, "#6a3216");
+    wood.addColorStop(0.45, "#9a5022");
+    wood.addColorStop(1, "#5e2c12");
+    c.fillStyle = wood;
+    c.strokeStyle = ink;
+    c.lineWidth = 3;
     c.beginPath();
-    c.moveTo(1492, 768);
-    c.lineTo(1492 + Math.cos(crank) * 9, 768 + Math.sin(crank) * 9);
-    c.stroke();
-    c.fillStyle = "#c99a3c";
-    c.beginPath();
-    c.arc(1492 + Math.cos(crank) * 9, 768 + Math.sin(crank) * 9, 2.6, 0, TAU);
+    c.roundRect(1426, 752, 70, 47, 3);
     c.fill();
     c.stroke();
-    // Le plateau et le disque noir, son étiquette rouge qui fait le tour.
-    c.fillStyle = "#7a1e1a";
+    c.fillStyle = "#b8672c";
     c.beginPath();
-    c.ellipse(1458, 741, 25, 5.5, 0, 0, TAU);
+    c.moveTo(1421, 752);
+    c.lineTo(1426, 743);
+    c.lineTo(1496, 743);
+    c.lineTo(1501, 752);
+    c.closePath();
     c.fill();
     c.stroke();
-    c.fillStyle = "#16100c";
+    c.fillStyle = "#7a3c18";
     c.beginPath();
-    c.ellipse(1458, 740, 21, 4.4, 0, 0, TAU);
+    c.roundRect(1420, 751, 82, 6, 2);
+    c.fill();
+    c.stroke();
+    c.lineWidth = 2;
+    for (const x of [1432, 1463]) {
+      c.fillStyle = "rgba(40, 14, 4, .35)";
+      c.beginPath();
+      c.roundRect(x, 761, 27, 32, 3);
+      c.fill();
+      c.stroke();
+      c.strokeStyle = "rgba(255, 200, 140, .25)";
+      c.beginPath();
+      c.moveTo(x + 4, 765);
+      c.lineTo(x + 4, 789);
+      c.stroke();
+      c.strokeStyle = ink;
+    }
+    c.fillStyle = "#e3b04a";
+    for (const x of [1457, 1467]) {
+      c.beginPath();
+      c.arc(x, 777, 2.4, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
+    // La boîte du gramophone, son liseré de laiton, la manivelle qui tourne quand le disque tourne.
+    c.lineWidth = 2.6;
+    c.fillStyle = "#8a4420";
+    c.beginPath();
+    c.roundRect(1434, 728, 54, 16, 2.5);
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "#e3b04a";
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(1437, 732);
+    c.lineTo(1485, 732);
+    c.stroke();
+    const crank = on ? t * 2.2 : 0.7;
+    c.strokeStyle = ink;
+    c.lineWidth = 2.6;
+    c.beginPath();
+    c.moveTo(1488, 737);
+    c.lineTo(1492, 737);
+    c.lineTo(1492 + Math.cos(crank) * 8, 737 + Math.sin(crank) * 8);
+    c.stroke();
+    c.fillStyle = "#e3b04a";
+    c.beginPath();
+    c.arc(1492 + Math.cos(crank) * 8, 737 + Math.sin(crank) * 8, 2.6, 0, TAU);
+    c.fill();
+    c.stroke();
+    // Le plateau, le disque noir, son étiquette qui tourne, un reflet.
+    c.fillStyle = "#6a1a16";
+    c.beginPath();
+    c.ellipse(1458, 727, 23, 5, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#14100c";
+    c.beginPath();
+    c.ellipse(1458, 726, 20, 4.2, 0, 0, TAU);
     c.fill();
     const spin = on ? t * 3.4 : 1.2;
     c.fillStyle = "#d8443a";
     c.beginPath();
-    c.ellipse(1458 + Math.cos(spin) * 4, 740 + Math.sin(spin) * 0.9, 5, 1.4, 0, 0, TAU);
+    c.ellipse(1458 + Math.cos(spin) * 4, 726 + Math.sin(spin) * 0.9, 5, 1.3, 0, 0, TAU);
     c.fill();
-    c.strokeStyle = "rgba(255, 255, 255, .35)";
+    c.strokeStyle = "rgba(255, 255, 255, .4)";
     c.lineWidth = 1.2;
     c.beginPath();
-    c.ellipse(1458, 740, 15, 3, 0, Math.PI + spin % 0.6, Math.PI + 0.9 + spin % 0.6);
+    c.ellipse(1458, 726, 14, 2.8, 0, Math.PI + (spin % 0.6), Math.PI + 0.9 + (spin % 0.6));
     c.stroke();
-    // Le bras : posé sur le disque quand il joue, relevé sinon.
-    c.strokeStyle = "#2a140c";
-    c.lineWidth = 2.4;
-    c.fillStyle = "#c99a3c";
-    c.beginPath();
-    c.arc(1484, 738, 3.4, 0, TAU);
-    c.fill();
-    c.stroke();
-    const arm = on ? 0 : -0.5;
+    // Le bras : de son pied, à l'arrière, jusqu'au disque (relevé quand il est arrêté) ; le col du pavillon y monte.
+    const arm = on ? 0 : -0.35;
     c.save();
-    c.translate(1484, 738);
+    c.translate(1478, 722);
     c.rotate(arm);
-    c.strokeStyle = "#c99a3c";
-    c.lineWidth = 2.6;
+    c.strokeStyle = ink;
+    c.lineWidth = 5;
     c.beginPath();
     c.moveTo(0, 0);
-    c.quadraticCurveTo(-10, -4, -18, 0);
+    c.quadraticCurveTo(-10, -2, -18, 3);
     c.stroke();
-    c.fillStyle = "#e6c26a";
-    c.fillRect(-21, -2, 5, 4);
+    c.strokeStyle = "#e3b04a";
+    c.lineWidth = 2.6;
+    c.stroke();
+    c.fillStyle = "#c9c2b4";
+    c.strokeStyle = ink;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.arc(-19, 3.5, 3.4, 0, TAU);
+    c.fill();
+    c.stroke();
     c.restore();
-    // Le pavillon de cuivre : un tube qui monte de l'arrière, puis s'évase vers la salle. Il bat un peu la mesure.
-    const beat = on ? 1 + 0.025 * Math.max(0, Math.sin(t * TAU * 1.2)) : 1;
-    c.strokeStyle = "#2a140c";
-    c.lineWidth = 6;
+    // Le col : du pied du bras, il monte et se courbe jusqu'à la gorge du pavillon.
+    c.strokeStyle = ink;
+    c.lineWidth = 7;
     c.beginPath();
-    c.moveTo(1476, 742);
-    c.quadraticCurveTo(1484, 712, 1466, 700);
+    c.moveTo(1478, 724);
+    c.quadraticCurveTo(1482, 708, HORN.x, HORN.y);
     c.stroke();
-    c.strokeStyle = "#c99a3c";
-    c.lineWidth = 3.4;
+    c.strokeStyle = "#d9a441";
+    c.lineWidth = 4;
     c.stroke();
+    // Le pavillon : il s'évase de la gorge à la bouche, en pétales de cuivre ; il bat un peu la mesure.
+    const beat = on ? 1 + 0.03 * Math.max(0, Math.sin(t * TAU * 1.1)) : 1;
+    const L = HORN.length;
+    const R = HORN.mouth;
+    const width = (k) => 3 + (R - 3) * Math.pow(k, 2.4);
     c.save();
-    c.translate(1462, 698);
-    c.rotate(-0.55);
-    c.scale(beat, beat);
-    const brass = c.createLinearGradient(-4, -26, -4, 26);
-    brass.addColorStop(0, "#f6dc86");
-    brass.addColorStop(0.5, "#d9a441");
-    brass.addColorStop(1, "#9a6a20");
+    c.translate(HORN.x, HORN.y);
+    c.rotate(HORN.angle);
+    c.scale(1, beat);
+    const brass = c.createLinearGradient(0, -R, 0, R);
+    brass.addColorStop(0, "#fbe39a");
+    brass.addColorStop(0.35, "#e2ad4a");
+    brass.addColorStop(0.75, "#b07a26");
+    brass.addColorStop(1, "#7e5216");
     c.fillStyle = brass;
-    c.strokeStyle = "#2a140c";
-    c.lineWidth = 2.4;
+    c.strokeStyle = ink;
+    c.lineWidth = 2.8;
     c.beginPath();
-    c.moveTo(4, -3);
-    c.quadraticCurveTo(-14, -6, -34, -24);
-    c.quadraticCurveTo(-44, 0, -34, 24);
-    c.quadraticCurveTo(-14, 6, 4, 3);
+    for (let i = 0; i <= 16; i += 1) c.lineTo((i / 16) * L, -width(i / 16));
+    for (let i = 16; i >= 0; i -= 1) c.lineTo((i / 16) * L, width(i / 16));
     c.closePath();
     c.fill();
     c.stroke();
-    // Les pétales du pavillon, et sa bouche sombre.
-    c.strokeStyle = "rgba(90, 52, 16, .7)";
-    c.lineWidth = 1.2;
-    for (const k of [-0.5, 0, 0.5]) {
+    // Les coutures des pétales.
+    c.strokeStyle = "rgba(110, 66, 16, .75)";
+    c.lineWidth = 1.3;
+    for (const f of [-0.55, 0, 0.55]) {
       c.beginPath();
-      c.moveTo(2, k * 3);
-      c.quadraticCurveTo(-18, k * 10, -38, k * 26);
+      for (let i = 2; i <= 16; i += 1) c.lineTo((i / 16) * L, f * width(i / 16));
       c.stroke();
     }
-    c.fillStyle = "#4a2a0e";
-    c.strokeStyle = "#2a140c";
-    c.lineWidth = 2.2;
+    // La bouche : sombre au fond, le bord roulé clair.
+    const mouth = c.createRadialGradient(L, 0, 2, L, 0, R);
+    mouth.addColorStop(0, "#2a1606");
+    mouth.addColorStop(1, "#8a5a1c");
+    c.fillStyle = mouth;
+    c.strokeStyle = ink;
+    c.lineWidth = 2.6;
     c.beginPath();
-    c.ellipse(-35, 0, 6, 23, 0, 0, TAU);
+    c.ellipse(L, 0, 8, R, 0, 0, TAU);
     c.fill();
     c.stroke();
-    c.fillStyle = "#f6dc86";
-    c.beginPath();
-    c.ellipse(-35, 0, 3, 19, 0, -1.2, 0.2);
+    c.strokeStyle = "rgba(255, 240, 190, .85)";
     c.lineWidth = 1.6;
-    c.strokeStyle = "rgba(255, 236, 170, .8)";
+    c.beginPath();
+    c.ellipse(L, 0, 6, R - 2.5, 0, -1.9, -0.4);
     c.stroke();
     c.restore();
     c.restore();
-    // Les notes qui s'envolent pendant qu'il joue.
+    // Les notes qui s'envolent de la bouche pendant qu'il joue.
     if (on && t - (fx.noteAt ?? -99) > 1.1) {
       fx.noteAt = t;
-      puff("music", 1434, 676, t, { n: 1, spread: 8, up: 24, r: 5.5, life: 2.4, vx: -12 });
+      const m = hornMouth();
+      puff("music", m.x, m.y - 6, t, { n: 1, spread: 10, up: 24, r: 5.5, life: 2.4, vx: -12 });
     }
   }
 
@@ -2120,7 +2218,7 @@
     indoor: true,
     art: {
       salle: "/assets/monde/chalet/salle.webp?v=1",
-      devant: "/assets/monde/chalet/devant.webp?v=5",
+      devant: "/assets/monde/chalet/devant.webp?v=6",
       objets: "/assets/monde/chalet/objets.webp?v=1",
     },
     spawn: FROM_STATION,
