@@ -12,6 +12,7 @@ import { flore, pierres } from "./flore.js";
 import { environs } from "./environs.js";
 import { eau } from "./eau.js";
 import { bazar } from "./bazar.js";
+import { afficheClouee } from "./affiches.js";
 
 const { versMonde: M, ECHELLE: S, LARGEUR, HAUTEUR } = P;
 const C = (poly) => poly.map(([x, y]) => M(x, y));
@@ -413,6 +414,16 @@ function equipements() {
       poutre([x - r, haut + hCuve * 0.35, z], [x - r - 2.5, haut - 0.3, z], 0.26, 0.26, m.clair);
       boite(0.3, 0.6, 0.3, fer).position.set(x - r - 2.5, haut - 0.6, z);
       entre([x - r, z + 0.3], [x - r - 2.2, z + 0.3], haut + hCuve * 0.6, 0.05, 0.05, fer, groupe, null);
+      /* L'avis de recherche du 2D (la gare du Kafmonde le pend à ce bec) : ici cloué à hauteur d'yeux sur la jambe du coin qui regarde la ville,
+         sur sa face est. Il suit la jambe : sa place se calcule d'après elle, et il penche avec elle. */
+      const yA = 1.75, t = yA / hPied, f = j * (1.25 - 0.25 * t), penche = Math.atan2(0.25 * j, hPied);
+      const support = new THREE.Group(), jambe = new THREE.Group();
+      support.position.set(x + f + 0.235, pied + yA, z + f);
+      support.rotation.y = Math.PI / 2;
+      jambe.rotation.set(-penche, 0, -penche);
+      support.add(jambe);
+      groupe.add(support);
+      afficheClouee(jambe, { quoi: "kp", x: 0, y: 0, z: 0, l: 0.46, penche: 0.015 });
     }
   };
   reservoir(P.CHATEAU, 4.6, 3.9, "#a36f3a", true);
