@@ -12,7 +12,7 @@ import { boulePiquante } from "./flore.js";
 import { creerGens } from "./gens.js";
 import { creerBetes } from "./betes.js";
 import { solSous } from "./physique.js";
-import { hauteurFine } from "./relief.js";
+import { hauteurFine, TUNNEL } from "./relief.js";
 
 const M = P.versMonde;
 function hasard(graine) {
@@ -779,10 +779,12 @@ export function creerVie(scene, decor, solides) {
   // Le nez de la locomotive s'arrête au bout du quai : tout le train est le long des planches.
   const dArmadillo = dDe(...M(51, 548));
   const dMercer = dDe(-586, 885);
+  // La bouche ouest du tunnel de l'éperon : c'est là qu'on sort au jour en arrivant du Kafmonde.
+  const dTunnel = TUNNEL ? dDe(TUNNEL.b[0], TUNNEL.b[1]) : null;
   const V_TRAIN = 15, A_TRAIN = 0.55;
   const dEntree = Math.max(rame.longueurTotale + 10, dArmadillo - 720), dSortie = Math.min(LVOIE - 5, dMercer + 900);
   const train = {
-    d: dArmadillo - 240, v: 0, etat: "roule", cible: 0, attend: 0, arrets: [{ nom: "Armadillo", d: dArmadillo, duree: 75 }, { nom: "Mercer Station", d: dMercer, duree: 45 }], present: true, rame, angle: 0,
+    d: dArmadillo - 240, v: 0, etat: "roule", cible: 0, dTunnel, attend: 0, arrets: [{ nom: "Armadillo", d: dArmadillo, duree: 75 }, { nom: "Mercer Station", d: dMercer, duree: 45 }], present: true, rame, angle: 0,
     aEnQuai: () => train.etat === "arret",
     // Où en est l'arrêt : le nom de la gare où l'on se trouve.
     get gare() { return train.etat === "arret" ? train.arrets[train.cible].nom : ""; },

@@ -18,6 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; }
 #chargement.fini { opacity: 0; }
 .voile { position: fixed; inset: 0; background: #120a06; opacity: 0; pointer-events: none; transition: opacity 0.16s linear; }
 .voile.noir { opacity: 1; }
+.voile.lent { transition: opacity 2.2s ease-in; }
 .nom-piece { position: fixed; right: 18px; top: 16px; color: #f6ead6; font: 700 22px "Oswald", Impact, sans-serif; letter-spacing: 0.04em; text-shadow: 0 2px 0 #241610, 0 0 12px rgba(0, 0, 0, 0.5); pointer-events: none; }
 
 .aide.cachee { display: none; }

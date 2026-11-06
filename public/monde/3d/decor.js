@@ -6,6 +6,7 @@ import * as K from "./kit.js";
 import { chariot } from "./attelages.js";
 import { atelier } from "./pieces.js";
 import * as R from "./relief.js";
+import { Fabrique } from "./fabrique.js";
 import { terrain } from "./terrain.js";
 import { flore, pierres } from "./flore.js";
 import { environs } from "./environs.js";
@@ -19,12 +20,12 @@ function hasard(graine) {
 }
 
 // ---------------------------------------------------------------------------------------- la voie ferrée
-// La voie : elle vient de l'est, longe la gare, repart vers le sud-ouest. Sa hauteur suit le terrain, très adoucie.
+// La voie : elle vient de l'est, longe la gare, repart vers le sud-ouest. Sa hauteur est celle de son profil, très adouci : dans le tunnel, sous la roche, elle ne la suit pas.
 const courbeDeLaVoie = () => {
-  const pts = R.LIGNES.VOIE.map(([x, z]) => new THREE.Vector3(x, R.hauteur(x, z) + 0.1, z));
+  const pts = R.LIGNES.VOIE.map(([x, z]) => new THREE.Vector3(x, R.hauteurVoie(x, z) + 0.1, z));
   const brut = new THREE.CatmullRomCurve3(pts, false, "centripetal");
-  const n = 180;
-  const ech = brut.getSpacedPoints(n).map((p) => { p.y = R.hauteur(p.x, p.z) + 0.1; return p; });
+  const n = 360;
+  const ech = brut.getSpacedPoints(n).map((p) => { p.y = R.hauteurVoie(p.x, p.z) + 0.1; return p; });
   const lisse = ech.map((p, i) => { let s = 0, c = 0; for (let k = -1; k <= 1; k += 1) { const q = ech[i + k]; if (q) { s += q.y; c += 1; } } return new THREE.Vector3(p.x, s / c, p.z); });
   return new THREE.CatmullRomCurve3(lisse, false, "centripetal");
 };
@@ -93,6 +94,94 @@ function voie(courbe) {
     tube.castShadow = true;
     g.add(tube);
   }
+  return g;
+}
+
+// ---------------------------------------------------------------------------------------- le tunnel de l'éperon
+/* La voie passe sous l'éperon, au nord-est : un boyau taillé dans la roche, boisé de cadres tous les trois mètres, deux bouches.
+   À l'est, la bouche s'ouvre dans la falaise ; à l'ouest, au bas du talus. Le terrain s'y entaille juste ce qu'il faut (relief.js). */
+function tunnel(courbe) {
+  const T = R.TUNNEL;
+  if (!T) return null;
+  const g = new THREE.Group();
+  g.name = "tunnel";
+  const L = courbe.getLength();
+  const uDe = ([x, z]) => {
+    let m = 1e9, u = 0;
+    for (let i = 0; i <= 6000; i += 1) { const p = courbe.getPointAt(i / 6000), e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < m) { m = e; u = i / 6000; } }
+    return u;
+  };
+  const dA = uDe(T.a) * L, dB = uDe(T.b) * L;
+  const repere = (d) => {
+    const u = Math.max(0, Math.min(1, d / L));
+    const p = courbe.getPointAt(u), v = courbe.getTangentAt(u);
+    const h = Math.hypot(v.x, v.z) || 1;
+    return { p, vx: v.x / h, vz: v.z / h, nx: v.z / h, nz: -v.x / h };
+  };
+  // Le boyau : des parois droites, une voûte en plein cintre ; on le voit du dedans.
+  const profil = [[2.8, -0.5], [2.8, 4.2]];
+  for (let k = 1; k < 10; k += 1) { const a = (k / 10) * Math.PI; profil.push([2.8 * Math.cos(a), 4.2 + 2.3 * Math.sin(a)]); }
+  profil.push([-2.8, 4.2], [-2.8, -0.5]);
+  const pos = [], nor = [], col = [], idx = [];
+  const pasT = 1.5, n = Math.ceil((dB - dA) / pasT);
+  for (let i = 0; i <= n; i += 1) {
+    const { p, nx, nz } = repere(dA + ((dB - dA) * i) / n);
+    for (const [lx, ly] of profil) {
+      pos.push(p.x + nx * lx, p.y + 0.15 + ly, p.z + nz * lx);
+      // La normale regarde vers l'axe du boyau.
+      const cx = -lx, cy = ly > 4.2 ? -(ly - 4.2) : 0, l = Math.hypot(cx, cy) || 1;
+      nor.push((nx * cx) / l, cy / l, (nz * cx) / l);
+      const t = 0.85 + Math.sin(i * 1.7 + lx * 3.1) * 0.06 + Math.sin(ly * 2.3 + i) * 0.05;
+      // Sombre : la lumière du jour n'entre pas loin. On ne la voit grandir qu'aux bouches.
+      col.push(0.075 * t, 0.062 * t, 0.052 * t);
+    }
+    if (i < n) for (let k = 0; k < profil.length - 1; k += 1) {
+      const a = i * profil.length + k, b = a + profil.length;
+      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  const boyau = new THREE.Mesh(geo, K.toon("#ffffff", { vertexColors: true, rugueux: 0.9, encreOk: 0.3, side: THREE.DoubleSide }));
+  boyau.castShadow = true;
+  boyau.receiveShadow = true;
+  g.add(boyau);
+  // Les cadres de bois, tous les trois mètres ; et les deux bouches : des piédroits de pierre, un linteau de poutres, un fronton de moellons.
+  const F = new Fabrique();
+  const BOIS = "#4a3626", POUTRE = "#5e4430", PIERRE = "#8a7866", PIERRE2 = "#6f5f51";
+  for (let d = dA + 2; d < dB - 1; d += 3) {
+    const { p, vx, vz } = repere(d);
+    // Plus on s'enfonce, plus le bois est noir.
+    const fond = Math.min(1, Math.min(d - dA, dB - d) / 14), cb = new THREE.Color(BOIS).lerp(new THREE.Color("#120d09"), fond * 0.8).getStyle();
+    F.dans(p.x, p.y + 0.15, p.z, 0, Math.atan2(vx, vz), 0);
+    for (const s of [-1, 1]) F.boite("bois", 0.26, 4.3, 0.26, { x: s * 2.55, y: 2.0, c: cb, ch: 0.02 });
+    F.boite("bois", 5.4, 0.3, 0.3, { y: 4.25, c: cb, ch: 0.02 });
+    for (const s of [-1, 1]) F.poutre("bois", [s * 2.5, 3.6, 0], [s * 1.6, 4.25, 0], 0.18, 0.18, { c: cb });
+    F.sors();
+  }
+  for (const [d, sens] of [[dA, -1], [dB, 1]]) {
+    const { p, vx, vz } = repere(d);
+    F.dans(p.x, p.y + 0.15, p.z, 0, Math.atan2(vx, vz), 0);
+    // Le fronton : un mur de moellons autour de la bouche, assez large pour tenir la roche qui l'entoure.
+    const z0 = sens * 0.2;
+    for (const s of [-1, 1]) {
+      F.boite("mat", 4.2, 8.6, 1.6, { x: s * 5.0, y: 3.9, z: z0, c: PIERRE, ch: 0.06 });
+      F.boite("mat", 2.6, 4.0, 1.4, { x: s * 8.2, y: 1.6, z: z0 - sens * 0.2, c: PIERRE2, ch: 0.08 });
+    }
+    F.boite("mat", 6.0, 2.6, 1.6, { y: 7.7, z: z0, c: PIERRE, ch: 0.06 });
+    F.boite("mat", 14.4, 0.5, 2.0, { y: 9.15, z: z0, c: PIERRE2, ch: 0.05 });
+    // Les joints : quelques assises plus sombres, que l'œil lise des pierres.
+    for (let k = 0; k < 5; k += 1) for (const s of [-1, 1]) F.boite("noir", 4.24, 0.05, 0.04, { x: s * 5.0, y: 0.8 + k * 1.6, z: z0 + sens * 0.81, c: "#4d4036", ch: 0 });
+    // Le cadre de la bouche : deux poteaux, un linteau, ses goussets.
+    for (const s of [-1, 1]) F.boite("bois", 0.5, 6.1, 0.5, { x: s * 2.85, y: 2.95, z: z0 + sens * 0.6, c: POUTRE, ch: 0.03 });
+    F.boite("bois", 6.6, 0.6, 0.6, { y: 6.25, z: z0 + sens * 0.6, c: POUTRE, ch: 0.03 });
+    for (const s of [-1, 1]) F.poutre("bois", [s * 2.7, 5.2, z0 + sens * 0.6], [s * 1.6, 6.0, z0 + sens * 0.6], 0.3, 0.3, { c: POUTRE });
+    F.sors();
+  }
+  F.finir(g);
   return g;
 }
 
@@ -415,6 +504,8 @@ export function decor(scene, qualite) {
   const courbe = courbeDeLaVoie();
   const sol = terrain(qualite);
   scene.add(sol, K.fusionner(voie(courbe)), equipements());
+  const leTunnel = tunnel(courbe);
+  if (leTunnel) scene.add(leTunnel);
   const libre = P.libreDe();
   scene.add(bazar());
   const plantes = flore(libre, qualite);

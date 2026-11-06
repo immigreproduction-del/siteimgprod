@@ -313,6 +313,7 @@ function placerCamera(dt) {
     vue.x = corps.x;
     vue.z = corps.z;
     vue.y = corps.y;
+    if (abord?.voyage) { cameraDeVoyage(); return; }
   }
   if (dessus) {
     camera.clearViewOffset();
@@ -712,18 +713,46 @@ function majInvite() {
   for (const e of P.ECHELLES) if ((corps.x - e.x) ** 2 + (corps.z - e.z) ** 2 < 2.2 && corps.y < e.y1 - 0.5) { inviter("Pousse vers l'échelle pour grimper"); return; }
   inviter("");
 }
-// Pour le jour où le Kafmonde mènera ici : on arrive en train, dans une voiture, à l'approche de la gare.
+/* L'arrivée du Kafmonde : on est dans une voiture, dans le noir du tunnel de l'éperon, au nord-est. Le monde a eu le temps de se faire derrière le voile.
+   La lumière grandit au bout du tunnel ; on sort au jour, on longe le pays, la ville se découvre par les fenêtres de gauche. À la gare, la caméra reprend sa place. */
 function arriverEnTrain() {
   const t = vie.train;
   t.etat = "roule";
   t.cible = 0;
   t.present = true;
-  t.d = t.arrets[0].d - 420;
-  t.v = 14;
+  const w = t.rame.vehicules[3];
+  t.d = t.dTunnel !== null && t.dTunnel !== undefined ? t.dTunnel - 78 - w.d : t.arrets[0].d - 420;
+  t.v = 10;
   vie.maj(1 / 60, performance.now(), corps, camera, ciel.etat, innerHeight);
-  monter({ w: t.rame.vehicules[3], ex: 1 });
-  abord.c.x = 0;
+  monter({ w, ex: 1 });
+  abord.c.x = -4.9;
   abord.c.z = 0;
+  abord.voyage = { t: 0 };
+  // On regarde à gauche : les voyageurs assis de ce côté-là sont là.
+  abord.cote = 1;
+  w.g.userData.couper(0);
+  voile.classList.add("noir");
+  setTimeout(() => { voile.classList.add("lent"); voile.classList.remove("noir"); }, 1800);
+  setTimeout(() => voile.classList.remove("lent"), 4400);
+}
+function cameraDeVoyage() {
+  const { w } = abord, ud = w.g.userData;
+  // Assis côté fenêtre, à gauche : les yeux à la hauteur des vitres, l'horizon au milieu ; un voyageur un peu plus loin sur la même banquette.
+  const [px, py, pz] = versMondeVoiture(w, -4.1, ud.YP + 1.2, -0.42);
+  const [tx, ty, tz] = versMondeVoiture(w, 1.4, ud.YP + 1.26, -7.2);
+  camera.clearViewOffset();
+  if (camera.fov !== 58) { camera.fov = 58; camera.updateProjectionMatrix(); }
+  camera.position.set(px, py, pz);
+  camera.lookAt(tx, ty, tz);
+  camera.userData.horizon = 0;
+  camera.userData.basAngle = undefined;
+  // À la gare, on se lève : la caméra reprend sa place, à côté de la voiture.
+  if (vie.train.etat === "arret") {
+    abord.voyage = null;
+    ud.couper(abord.cote);
+    camera.fov = CAMERAS[idCamera].fov;
+    camera.updateProjectionMatrix();
+  }
 }
 
 function tic(dt, now) {

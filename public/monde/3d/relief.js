@@ -99,6 +99,11 @@ const FORMES = [
   { x: 5200, z: -2800, rx: 1300, rz: 420, h: 580, rot: 0.6, talus: 0.5, cime: 0.42, s: 167 },
   { x: 5600, z: 1800, rx: 1250, rz: 500, h: 500, rot: -0.2, talus: 0.5, cime: 0.45, s: 173 },
 ];
+/* L'éperon du tunnel : une arête de roche en travers de la voie, au nord-est. Le train la traverse en tunnel : c'est par là qu'on arrive à Armadillo,
+   et c'est à la sortie qu'on découvre le pays. Il est à part : le profil de la voie ne le voit pas, elle passe dessous. */
+export const EPERON = { x: 560, z: -850, rx: 150, rz: 34, h: 46, rot: 1.107, talus: 0.42, s: 191 };
+FORMES.push(EPERON);
+let sansEperon = false;
 // Gaptooth Ridge : une longue barre à l'ouest, et ses dents : des brèches régulières qui lui ont donné son nom.
 const GAPTOOTH = { x: -3100, z: -100, long: 2100, large: 300, h: 320, dents: 13 };
 
@@ -230,7 +235,7 @@ function hauteurSansPlat(x, z) {
   if (m > 0) {
     y = ondulations(x, z);
     let dessus = 0;
-    for (const f of FORMES) dessus = Math.max(dessus, forme(f, x, z));
+    for (const f of FORMES) if (!sansEperon || f !== EPERON) dessus = Math.max(dessus, forme(f, x, z));
     if (x < -1600) dessus = Math.max(dessus, gaptooth(x, z));
     // Les formes se posent sur le sol, sans s'y ajouter à plat.
     y = Math.max(y, y * 0.5 + dessus) ;
@@ -300,8 +305,10 @@ ROUTES.forEach((ro, i) => {
 
 // La voie et les routes : on adoucit ce qu'elles traversent. On lit la hauteur le long de la ligne, très lissée, puis on y ramène le terrain tout près, en pente douce.
 const lignesPlates = (() => {
-  const faire = (pts, largeur, lissage, fen) => {
+  const faire = (pts, largeur, lissage, fen, voie = false) => {
+    sansEperon = voie;
     const hs = pts.map(([x, z]) => hauteurBrute(x, z));
+    sansEperon = false;
     const ys = hs.map((_, i) => {
       let s = 0, c = 0;
       for (let k = -fen; k <= fen; k += 1) if (hs[i + k] !== undefined) { s += hs[i + k]; c += 1; }
@@ -316,10 +323,26 @@ const lignesPlates = (() => {
       }
     });
     const seg = [];
-    for (let i = 1; i < pts.length; i += 1) seg.push({ a: pts[i - 1], b: pts[i], ya: ys[i - 1], yb: ys[i] });
-    return { seg, largeur, lissage };
+    let d = 0;
+    for (let i = 1; i < pts.length; i += 1) {
+      const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      seg.push({ a: pts[i - 1], b: pts[i], ya: ys[i - 1], yb: ys[i], d0: d, d1: d + L, i });
+      d += L;
+    }
+    const l = { seg, largeur, lissage, voie };
+    if (voie) {
+      // Le tunnel : les segments où l'éperon passe 8 m au-dessus du sol d'origine. Ses deux bouches, à la distance où ça commence et finit.
+      const dans = pts.map(([x, z]) => forme(EPERON, x, z) > 8);
+      const i0 = dans.indexOf(true), i1 = dans.lastIndexOf(true);
+      if (i0 > 0) {
+        for (const s of seg) s.tube = s.i > i0 && s.i <= i1 + 1;
+        const dA = seg[i0 - 1].d1, dB = seg[i1].d1;
+        l.tunnel = { dA, dB, a: [...pts[i0], ys[i0]], b: [...pts[i1 + 1] ?? pts[i1], ys[i1 + 1] ?? ys[i1]], ia: i0, ib: i1 + 1 };
+      }
+    }
+    return l;
   };
-  return [faire(VOIE_FINE, 7, 34, 24), ...ROUTES.map((r) => faire(r.p, r.l * 1.3, r.l * 5, 6))];
+  return [faire(VOIE_FINE, 7, 34, 24, true), ...ROUTES.map((r) => faire(r.p, r.l * 1.3, r.l * 5, 6))];
 })();
 const CASE_L = 96, grilleLignes = new Map();
 const cleL = (i, j) => (i + 2000) * 5000 + j + 2000;
@@ -343,17 +366,51 @@ function aplanir(x, z, y) {
   if (!e) return y;
   let res = y;
   for (const { l, segs } of e) {
-    let dm = Infinity, ym = 0;
+    let dm = Infinity, ym = 0, sm = null, tm = 0;
     for (const s of segs) {
       const vx = s.b[0] - s.a[0], vz = s.b[1] - s.a[1];
       const t = Math.max(0, Math.min(1, ((x - s.a[0]) * vx + (z - s.a[1]) * vz) / (vx * vx + vz * vz || 1)));
       const dx = x - s.a[0] - vx * t, dz = z - s.a[1] - vz * t, d2 = dx * dx + dz * dz;
-      if (d2 < dm) { dm = d2; ym = mel(s.ya, s.yb, t); }
+      if (d2 < dm) { dm = d2; ym = mel(s.ya, s.yb, t); sm = s; tm = t; }
     }
-    const k = 1 - lisse(l.largeur, l.largeur + l.lissage, Math.sqrt(dm));
+    const lat = Math.sqrt(dm);
+    if (sm?.tube) {
+      const T = l.tunnel, d = mel(sm.d0, sm.d1, tm);
+      if (Math.min(d - T.dA, T.dB - d) < 14 && lat < 3.4) res = Math.min(res, ym - 0.4);
+      else if (lat < 6.5) res = Math.max(res, ym + 8.5);
+      continue;
+    }
+    const k = 1 - lisse(l.largeur, l.largeur + l.lissage, lat);
     if (k > 0) res = mel(res, ym, k);
   }
   return res;
+}
+const LIGNE_VOIE = lignesPlates[0];
+export const TUNNEL = LIGNE_VOIE.tunnel ?? null;
+export function hauteurVoie(x, z) {
+  if (Math.abs(x) <= VILLE.x && Math.abs(z) <= VILLE.z) return 0;
+  let dm = Infinity, ym = 0;
+  for (const s of LIGNE_VOIE.seg) {
+    const vx = s.b[0] - s.a[0], vz = s.b[1] - s.a[1];
+    if (Math.abs(x - s.a[0]) > 400 && Math.abs(x - s.b[0]) > 400) continue;
+    const t = Math.max(0, Math.min(1, ((x - s.a[0]) * vx + (z - s.a[1]) * vz) / (vx * vx + vz * vz || 1)));
+    const dx = x - s.a[0] - vx * t, dz = z - s.a[1] - vz * t, d2 = dx * dx + dz * dz;
+    if (d2 < dm) { dm = d2; ym = mel(s.ya, s.yb, t); }
+  }
+  return ym * masqueVille(x, z);
+}
+// Dans le tunnel ? Le point de la voie le plus proche est-il sous la roche.
+export function dansTunnel(x, z) {
+  if (!TUNNEL) return false;
+  let dm = Infinity, tube = false;
+  for (let i = Math.max(1, TUNNEL.ia - 3); i <= Math.min(LIGNE_VOIE.seg.length, TUNNEL.ib + 3); i += 1) {
+    const s = LIGNE_VOIE.seg[i - 1];
+    const vx = s.b[0] - s.a[0], vz = s.b[1] - s.a[1];
+    const t = Math.max(0, Math.min(1, ((x - s.a[0]) * vx + (z - s.a[1]) * vz) / (vx * vx + vz * vz || 1)));
+    const d2 = (x - s.a[0] - vx * t) ** 2 + (z - s.a[1] - vz * t) ** 2;
+    if (d2 < dm) { dm = d2; tube = Boolean(s.tube); }
+  }
+  return tube && dm < 49;
 }
 export const hauteurPourMaillage = (x, z) => aplanir(x, z, hauteurBrute(x, z)) * masqueVille(x, z);
 // La hauteur exacte, pour le pied du perso.
