@@ -4,7 +4,8 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { ORIGINE_SALOON, SALOON } from "./plan.js";
 import * as K from "./kit.js";
-import { atelier, geoBarreau, geoGrosPoteau, geoPommeau, geoPoteauPorche } from "./pieces.js";
+import { atelier, geoBarreau, geoGrosPoteau, geoPommeau, geoPoteauPorche, MONDE } from "./pieces.js";
+import { portail } from "./portails.js";
 
 const D = SALOON.m, PH = SALOON.hDeck, HB = SALOON.hBalcon;
 
@@ -18,7 +19,7 @@ export function saloon() {
 
   // Le rouge sombre du dessin du Kafmonde, plus clair à l'étage.
   const A = atelier(groupe, { mur: "#8f4029", murHaut: "#a2533a", clair: "#b98a54", plancher: "#96683b", sombre: "#5c3f27", toit: "#5e4a3e", base: "#6d4a30", bois: "#8f6236" });
-  const { m, noir, boite, entre, poutre, planPeint, plancher, series } = A;
+  const { m, boite, entre, poutre, planPeint, plancher, series } = A;
   // Ce qui s'efface avec le balcon a ses matières à lui.
   const mb = A.matieres();
   const geoBarreauS = geoBarreau(), geoPoteau = geoGrosPoteau(), geoPommeauS = geoPommeau();
@@ -115,7 +116,16 @@ export function saloon() {
   {
     const p = P.battants;
     const r = surMur(p.x, p.z, p.i);
-    planPeint(p.l, p.y1 - p.y0, noir, r, (p.y0 + p.y1) / 2, -0.1);
+    /* Derrière les battants, la salle (portails.js) : la vraie, prise depuis le seuil la dernière fois qu'on en est sorti (main.js, voirDedans) ;
+       avant cela, une salle chaude et sombre, ses lampes, son comptoir, quelques silhouettes. Plus de noir au-dessus et au-dessous des battants. */
+    {
+      const vue = portail("salle");
+      planPeint(p.l, p.y1 - p.y0, vue.m, r, (p.y0 + p.y1) / 2, -0.1);
+      const [nx, nz] = normale(p.i).map((v) => -v);
+      const x = p.x + ORIGINE_SALOON.x, z = p.z + ORIGINE_SALOON.z;
+      vue.U.uRepere.value.makeBasis(new THREE.Vector3(-nz, 0, nx), new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, 0, nz)).setPosition(x, p.y0, z).invert();
+      MONDE.portails.push({ piece: "saloon", ...vue, x, y: p.y0, z, n: [nx, nz], lx: p.x, lz: p.z, ln: [nx, nz] });
+    }
     A.cadrePorte(r, 0, p.l, p.y0, p.y1, 0.25, 0.3);
     // Les battants : chacun tourne autour de son gond.
     for (const s of [-1, 1]) {

@@ -9,6 +9,7 @@ import { emprise, limitesPiece, solidesPiece } from "./interieurs-plan.js";
 import { ajouterEtage } from "./etages.js";
 import { lames } from "./saloon-dedans.js";
 import { Fabrique } from "./fabrique.js";
+import { portail, cibleCommune } from "./portails.js";
 
 const couleurPlanches = (hex, k) => { const c = new THREE.Color(hex); c.offsetHSL(0, 0, k); return `#${c.getHexString()}`; };
 
@@ -632,30 +633,23 @@ export function construirePiece(p) {
       (o.entiers ||= []).push(...entiers.map((m) => ({ m, y: Math.max(1.1, new THREE.Box3().setFromObject(m).min.y) })));
     }
   }
-  /* Une pièce à deux portes face à face (la gare) : l'une est toujours au fond, et l'on y verrait le noir. On y voit le jour, posé dehors à
-     deux mètres : un simple dégradé, ciel pâle en haut, sable en bas, sans rien dessiné dedans. Un paysage peint (un fort, des maisons) s'y voyait
-     comme un décor de théâtre ; la lumière seule se lit comme le dehors, aussi clair que les vitres. Il part avec son mur quand celui-ci s'efface :
-     il serait alors entre la caméra et la pièce. */
-  if (p.porteNord) {
-    const lumiere = K.peinture(8, 256, (g, W, H) => {
-      const d = g.createLinearGradient(0, 0, 0, H);
-      d.addColorStop(0, "#dbe7ec");
-      d.addColorStop(0.5, "#f6f1e4");
-      d.addColorStop(0.62, "#eedcb9");
-      d.addColorStop(1, "#d5b688");
-      g.fillStyle = d;
-      g.fillRect(0, 0, W, H);
-    });
-    const jour = new THREE.MeshBasicMaterial({ color: "#ffffff", map: lumiere });
-    // Ce jour suit l'heure (main.js, lumieresDedans) : le soir, la porte ouvre sur la nuit, pas sur un plein midi.
-    jours.push({ m: jour, c: jour.color.clone() });
-    for (const [i, px, pz, rot] of [[2, u, d / 2 + 2.2, Math.PI], [0, p.porteNord.u, -d / 2 - 2.2, 0]]) {
-      const v = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.6), jour);
-      v.position.set(px, 1.7, pz);
-      v.rotation.y = rot;
-      scene.add(v);
-      (occultants[i].entiers ||= []).push({ m: v, y: 3 });
-    }
+  /* Ce qu'on voit par les portes : le vrai dehors (portails.js), pris depuis le seuil au moment où l'on entre (main.js, voirDehors). Un paysage peint
+     (un fort, des maisons) s'y voyait comme un décor de théâtre ; le dégradé de jour qui l'avait remplacé n'était qu'une lumière. Avant la prise, ou
+     sans elle, la porte montre encore ce jour, qui suit l'heure (main.js, lumieresDedans). Chaque porte a le sien, posé dans le trou du mur, au ras
+     de sa face de dehors ; il part avec son mur quand celui-ci s'efface. */
+  const portails = [];
+  const portes = [[2, u, lp, d / 2, [0, -1], p.entrees ? p.entrees.find((e) => e.lz > 0) : p.entree]];
+  if (p.porteNord) portes.push([0, p.porteNord.u, p.porteNord.l, -d / 2, [0, 1], p.entrees?.find((e) => e.lz < 0)]);
+  for (const [i, pu, pl, pz, ln, e] of portes) {
+    if (!e) continue;
+    const P = portail("jour", cibleCommune(portails.length));
+    const v = new THREE.Mesh(new THREE.PlaneGeometry(pl + 0.12, 2.72), P.m);
+    v.position.set(pu, 1.36, pz + Math.sign(pz) * 0.31);
+    v.rotation.y = pz > 0 ? Math.PI : 0;
+    scene.add(v);
+    (occultants[i].entiers ||= []).push({ m: v, y: 2.2 });
+    jours.push({ m: { color: P.U.uTeinte.value }, c: new THREE.Color(1, 1, 1) });
+    portails.push({ ...P, lx: pu, lz: pz, ln, entree: e });
   }
 
   // Les battants du saloon.
@@ -711,7 +705,7 @@ export function construirePiece(p) {
     },
   };
   return {
-    lampes, rais, capturer,
+    lampes, rais, capturer, portails,
     p, scene, solides, limites, occultants, jour: jourPiece,
     maj(dt, now, corps, camera) {
       for (const q of gens) {

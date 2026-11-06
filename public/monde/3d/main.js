@@ -15,6 +15,7 @@ import { creerRendu, STYLES, QUALITES } from "./rendu.js";
 import { creerAvantPlans } from "./avantplans.js";
 import * as R from "./relief.js";
 import { majEau } from "./eau.js";
+import { pieceVersVille } from "./portails.js";
 import { preparerMemoire, lire, garder, ecrireMemoire } from "./memoire.js";
 import { creerEnvies } from "./envies.js";
 import { etape as morceau, duKafmonde, finirTravail } from "./etapes.js";
@@ -530,6 +531,7 @@ function changerDeMonde(cible) {
     perso.mettreDans(piece.scene);
     K.trierCouches(piece.scene);
     nomPiece.textContent = PIECES[cible].nom;
+    voirDehors(piece);
     lumieresDedans(piece);
   } else {
     const e = porteQuittee;
@@ -537,8 +539,10 @@ function changerDeMonde(cible) {
     const y = solSous(solides, x, z, (e.yMin ?? 0) > 1 ? e.yMin + 2 : 2);
     Object.assign(corps, { x, z, y, yVu: y, solVu: y, solY: y, vx: 0, vy: 0, vz: 0, ox: 0, oz: 0 });
     if (vue.dehors) Object.assign(vue, vue.dehors, { lacetVise: vue.dehors.lacet });
+    const quittee = dedansPiece;
     dedansPiece = null;
     perso.mettreDans(scene);
+    voirDedans(quittee);
     rendu.oublierOmbres();
     nomPiece.textContent = "";
     majLampesDehors(true);
@@ -546,6 +550,69 @@ function changerDeMonde(cible) {
   vue.x = corps.x;
   vue.y = corps.y;
   vue.z = corps.z;
+}
+
+/* Par les portes ouvertes (portails.js) : une prise de vue de l'autre côté, depuis le seuil, avec tout le dessin. En entrant, ce que la pièce voit du
+   dehors par ses portes ; en sortant d'une salle, ce que la rue voit d'elle (les battants du saloon). Elle se fait dans le fondu au noir, en une
+   dizaine d'images (le temps que l'image se reconstruise), le perso déjà passé de l'autre côté : il n'y figure pas. Ce qui s'efface d'ordinaire
+   devant lui (un auvent, un mur de la pièce) est remis le temps de la prise, comme le trou autour de lui. */
+// Un grand angle, le regard baissé : il faut voir le plancher juste derrière le seuil, qu'on aperçoit sous des battants.
+const camPorte = new THREE.PerspectiveCamera(104, 16 / 9, 0.05, 3000);
+function toutMontrer(liste) {
+  const coupes = [], vus = [];
+  for (const o of liste || []) {
+    for (const m of o.matieres || []) { const c = m.userData.g?.coupe; if (c) { coupes.push([c, c.value]); c.value = 1e5; } }
+    for (const l of [...(o.legers || []), ...(o.entiers || []).map((q) => q.m)]) { vus.push([l, l.visible]); l.visible = true; }
+  }
+  return () => { for (const [c, v] of coupes) c.value = v; for (const [l, v] of vus) l.visible = v; };
+}
+function prendreParLaPorte(sc, etat, q, pos, vise) {
+  camPorte.clearViewOffset();
+  camPorte.position.copy(pos);
+  camPorte.lookAt(vise);
+  camPorte.updateMatrixWorld();
+  const garde = [K.GLOB.uTrouP.value.x, etat.expoAuto, etat.trouble, avantPlans.groupe.visible];
+  K.GLOB.uTrouP.value.x = 0;
+  etat.expoAuto = 1;
+  etat.trouble = 0;
+  avantPlans.groupe.visible = false;
+  rendu.oublierOmbres();
+  for (let i = 0; i < 10; i += 1) rendu.rendre(sc, camPorte, etat, q.cible);
+  rendu.oublierOmbres();
+  [K.GLOB.uTrouP.value.x, etat.expoAuto, etat.trouble, avantPlans.groupe.visible] = garde;
+  q.U.uOk.value = 1;
+}
+function voirDehors(piece) {
+  if (!piece.portails?.length || idQualite === "basse") return;
+  const remettre = toutMontrer(occultants);
+  for (const q of piece.portails) {
+    const e = q.entree, n = [e.nx, e.nz];
+    // Le sol juste devant la porte, dehors : le seuil de la pièce y correspond.
+    const yW = solSous(solides, e.x - n[0] * 0.4, e.z - n[1] * 0.4, 6);
+    // Un peu devant le seuil, à hauteur de hanche, le regard baissé, vers dehors.
+    const pos = new THREE.Vector3(e.x - n[0] * 0.2, yW + 1.15, e.z - n[1] * 0.2);
+    prendreParLaPorte(scene, ciel.etat, q, pos, new THREE.Vector3(e.x - n[0] * 10, yW + 1.15 - 4.5, e.z - n[1] * 10));
+    q.U.uPV.value.multiplyMatrices(camPorte.projectionMatrix, camPorte.matrixWorldInverse).multiply(pieceVersVille(q.lx, 0, q.lz, q.ln, e.x, yW, e.z, n));
+    // Dans la pièce : le sol du dehors au niveau du seuil, et le fond à neuf mètres de la porte.
+    q.U.uSol.value = 0;
+    q.U.uFond.value.set(-q.ln[0], 0, -q.ln[1], -(q.ln[0] * q.lx + q.ln[1] * q.lz) + 9);
+  }
+  remettre();
+}
+function voirDedans(piece) {
+  const liste = piece ? MONDE.portails.filter((q) => PIECES[q.piece] === piece.p) : [];
+  if (!liste.length || idQualite === "basse") return;
+  const remettre = toutMontrer(piece.occultants);
+  for (const q of liste) {
+    // Dans la salle, juste passé la porte, à hauteur de hanche, le regard baissé, vers le fond.
+    const pos = new THREE.Vector3(q.lx + q.ln[0] * 0.3, 1.15, q.lz + q.ln[1] * 0.3);
+    prendreParLaPorte(piece.scene, etatDedans, q, pos, new THREE.Vector3(q.lx + q.ln[0] * 10, 1.15 - 4.5, q.lz + q.ln[1] * 10));
+    q.U.uPV.value.multiplyMatrices(camPorte.projectionMatrix, camPorte.matrixWorldInverse).multiply(pieceVersVille(q.lx, 0, q.lz, q.ln, q.x, q.y, q.z, q.n).invert());
+    // Dans la rue : le plancher de la salle au niveau du seuil, et le fond à sept mètres de la porte.
+    q.U.uSol.value = q.y;
+    q.U.uFond.value.set(q.n[0], 0, q.n[1], q.n[0] * q.x + q.n[1] * q.z + 7);
+  }
+  remettre();
 }
 
 /* Les reflets des vitres : une prise de vue de la ville tout autour, depuis le carrefour, refaite quand l'heure a changé. Ce n'est pas exact, mais une vitre ondulée de 1880 ne l'est pas non plus. */

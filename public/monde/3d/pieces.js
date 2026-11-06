@@ -27,7 +27,8 @@ export const geoPommeau = () => geoDe("pommeau", GROS_POTEAU.map(([y, w]) => [y,
 export const geoPoteauPorche = () => geoDe("porche", POTEAU_PORCHE);
 
 // Ce qui change avec l'heure, pour toute la ville : les vitres, le verre des lanternes, et où sont les lanternes. Et les bancs et les chaises du dehors, où l'on peut s'asseoir (envies.js).
-export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [], fenetres: [], sieges: [] };
+// portails : les portes ouvertes de la ville qui laissent voir une salle (portails.js, main.js voirDedans).
+export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [], fenetres: [], sieges: [], portails: [] };
 const VITRE_NUIT = new THREE.Color("#ffbe68").multiplyScalar(1.15), VITRE_JOUR = new THREE.Color("#2b3b55");
 const LAMPE_JOUR = new THREE.Color("#7a5a2c");
 export function majLumieres(ciel) {
