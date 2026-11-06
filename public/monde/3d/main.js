@@ -317,7 +317,7 @@ function placerCamera(dt) {
     vue.x = corps.x;
     vue.z = corps.z;
     vue.y = corps.y;
-    if (abord?.voyage) { cameraDeVoyage(); return; }
+    if (abord?.voyage) { cameraDeVoyage(dt); return; }
   }
   if (dessus) {
     camera.clearViewOffset();
@@ -769,7 +769,7 @@ function arriverEnTrain(o = {}) {
   monter({ w, ex: 1 });
   abord.c.x = -4.9;
   abord.c.z = 0;
-  abord.voyage = { t: 0 };
+  abord.voyage = { t: 0, plans: montage(), i: 0 };
   // On regarde à gauche : les voyageurs assis de ce côté-là sont là.
   abord.cote = 1;
   w.g.userData.couper(0);
@@ -785,15 +785,71 @@ function leverLeVoile() {
   setTimeout(() => { voile.classList.add("lent"); voile.classList.remove("noir"); }, 1800);
   setTimeout(() => voile.classList.remove("lent"), 4400);
 }
-function cameraDeVoyage() {
-  const { w } = abord, ud = w.g.userData;
-  // Assis côté fenêtre, à gauche : les yeux à la hauteur des vitres, l'horizon au milieu ; un voyageur un peu plus loin sur la même banquette.
-  const [px, py, pz] = versMondeVoiture(w, -4.1, ud.YP + 1.2, -0.42);
-  const [tx, ty, tz] = versMondeVoiture(w, 1.4, ud.YP + 1.26, -7.2);
+/* L'arrivée est montée comme l'intro de RDR1 : une suite de plans, coupés sec. Dans le tunnel, la caméra longe la voiture et regarde le jour
+   grandir au bout ; au jour, elle attend le train couchée dans les herbes, le regarde passer ; puis les roues motrices, au ras des traverses ;
+   la fenêtre de John ; un grand plan de côté, le train dans le pays, la ville derrière ; de nouveau la fenêtre, la ville qui vient ; enfin le
+   quai, où le train entre et s'arrête. Chaque plan dure tant que la locomotive n'a pas passé sa borne (sa distance le long de la voie). */
+const surVoie = (d) => {
+  const L = leDecor.courbe.getLength(), u = Math.max(0, Math.min(1, d / L));
+  const p = leDecor.courbe.getPointAt(u), v = leDecor.courbe.getTangentAt(u), h = Math.hypot(v.x, v.z) || 1;
+  // g : vers la gauche du train qui arrive (la ville est de ce côté-là).
+  return { p, gx: v.z / h, gz: -v.x / h };
+};
+// Un point au bord de la voie, à l'écart donné, du côté voulu (1 : à gauche, -1 : à droite, 0 : là où le terrain est le plus bas), à la hauteur donnée au-dessus du sol.
+function bordDeVoie(d, ecart, haut, cote = 0) {
+  const { p, gx, gz } = surVoie(d);
+  const c = [1, -1].map((s) => { const x = p.x + gx * ecart * s, z = p.z + gz * ecart * s; return [x, R.hauteurFine(x, z), z]; });
+  const [x, y, z] = cote === 1 ? c[0] : cote === -1 ? c[1] : c[0][1] <= c[1][1] ? c[0] : c[1];
+  return [x, Math.max(y, p.y) + haut, z];
+}
+function montage() {
+  const t = vie.train, dA = t.arrets[0].d, dT = t.dTunnel ?? dA - 1100;
+  const sortie = dT - abord.w.d + 4;
+  // Sur le quai, devant le perron du hall, près du bord des planches : la voie à gauche, les caisses dans le dos.
+  const [qx, qz] = P.versMonde(70, 300), deck = P.BATIMENTS.find((b) => b.id === "gare").deckH;
+  // La voie longe le quai en ligne droite : la locomotive passe devant la caméra quand il lui reste ce bout-là avant son arrêt.
+  const [, zArret] = P.versMonde(51, 548);
+  return [
+    { jusque: sortie, plan: "tunnel" },
+    { jusque: dT + 190, plan: "fixe", pos: bordDeVoie(dT + 95, 14, 1.0), fov: 46 },
+    { jusque: dT + 268, plan: "roues" },
+    { jusque: dT + 560, plan: "fenetre" },
+    { jusque: dT + 722, plan: "fixe", pos: bordDeVoie(dT + 705, 48, 10, -1), fov: 40 },
+    { jusque: dA - 60, plan: "fenetre" },
+    { jusque: Infinity, plan: "fixe", pos: [qx, deck + 1.5, qz], fov: 50, quai: dA - (zArret - qz) },
+  ];
+}
+const VISEE = new THREE.Vector3();
+function cameraDeVoyage(dt = 1 / 60) {
+  const { w } = abord, ud = w.g.userData, v = abord.voyage, t = vie.train;
+  while (v.plans && v.i < v.plans.length - 1 && t.d > v.plans[v.i].jusque) { v.i += 1; v.vise = null; }
+  const plan = v.plans?.[v.i] ?? { plan: "fenetre" };
   camera.clearViewOffset();
-  if (camera.fov !== 58) { camera.fov = 58; camera.updateProjectionMatrix(); }
-  camera.position.set(px, py, pz);
-  camera.lookAt(tx, ty, tz);
+  const fov = plan.fov ?? 58;
+  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  const loco = t.rame.vehicules[0];
+  if (plan.plan === "tunnel") {
+    // Dehors, contre le flanc gauche de la voiture, à hauteur du toit : le train file vers la lumière du bout.
+    camera.position.set(...versMondeVoiture(w, 2.2, ud.YP + 2.1, -2.15));
+    camera.lookAt(...versMondeVoiture(w, 60, ud.YP + 1.5, -1.5));
+  } else if (plan.plan === "roues") {
+    // Au ras des traverses, contre la locomotive : les roues motrices et leurs bielles, le ballast qui défile.
+    camera.position.set(...versMondeVoiture(loco, -5.2, 0.75, -2.05));
+    camera.lookAt(...versMondeVoiture(loco, 4, 0.95, -1.05));
+  } else if (plan.plan === "fixe") {
+    /* La caméra est posée ; elle tourne doucement pour suivre la locomotive. Sur le quai, une fois la locomotive passée devant elle,
+       elle revient vers la voiture de John : c'est elle qu'on regarde quand le train s'arrête. */
+    camera.position.set(...plan.pos);
+    const suivi = plan.quai && t.d > plan.quai - 2 ? w : loco;
+    const cx = suivi.g.position.x, cy = suivi.g.position.y + 2, cz = suivi.g.position.z;
+    if (!v.vise) v.vise = new THREE.Vector3(cx, cy, cz);
+    v.vise.lerp(VISEE.set(cx, cy, cz), Math.min(1, dt * 2.5));
+    camera.lookAt(v.vise);
+  } else {
+    // Assis côté fenêtre, à gauche : les yeux à la hauteur des vitres, l'horizon au milieu ; un voyageur un peu plus loin sur la même banquette.
+    camera.position.set(...versMondeVoiture(w, -4.1, ud.YP + 1.2, -0.42));
+    camera.lookAt(...versMondeVoiture(w, 1.4, ud.YP + 1.26, -7.2));
+  }
   camera.userData.horizon = 0;
   camera.userData.basAngle = undefined;
   // À la gare, on se lève : la caméra reprend sa place, à côté de la voiture.
