@@ -17,7 +17,7 @@ import * as R from "./relief.js";
 import { majEau } from "./eau.js";
 import { preparerMemoire, lire, garder, ecrireMemoire } from "./memoire.js";
 import { creerEnvies } from "./envies.js";
-import { etape as morceau, duKafmonde } from "./etapes.js";
+import { etape as morceau, duKafmonde, finirTravail } from "./etapes.js";
 import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
 
 const parametres = new URLSearchParams(location.search);
@@ -69,7 +69,7 @@ K.reglerResolution(idQualite === "basse" ? 512 : idQualite === "ultra" ? 2048 : 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 9000);
 // Ce que le navigateur a gardé de la dernière visite (memoire.js) : les chevaux, les hauteurs du terrain.
-await preparerMemoire({ chevaux: ["./cheval.js", "./fabrique.js"], terrain: ["./relief.js", "./terrain.js"], relief: ["./relief.js"] });
+await preparerMemoire({ chevaux: ["./cheval.js", "./fabrique.js"], terrain: ["./relief.js", "./terrain.js"], relief: ["./relief.js"], rochers: ["./relief.js", "./plan.js"] });
 R.poserGrilleDesHauteurs(lire("relief", "grille"));
 // Les chevaux se fabriquent à part, dans leur atelier (atelier.js), pendant tout le reste.
 lancerAtelierChevaux();
@@ -272,8 +272,10 @@ addEventListener("keydown", (e) => {
     if (k === "h") document.querySelector(".aide").classList.toggle("cachee");
     if (k === "f" || k === "enter") action();
     const pasLacet = CAMERAS[idCamera].pasLacet;
-    if (pasLacet && (k === "a" || k === "q")) vue.lacetVise -= pasLacet;
-    if (pasLacet && k === "e") vue.lacetVise += pasLacet;
+    // À bord, tourner la caméra, c'est passer de l'autre côté du train : on ouvre l'autre flanc.
+    if (pasLacet && abord && !abord.voyage && (k === "a" || k === "q" || k === "e")) { if (!abord.assis) changerDeCote(); }
+    else if (pasLacet && (k === "a" || k === "q")) vue.lacetVise -= pasLacet;
+    else if (pasLacet && k === "e") vue.lacetVise += pasLacet;
   }
   touches.add(k);
 });
@@ -331,7 +333,61 @@ function envie() {
   });
 }
 
+/* À bord, rien ne passe entre l'objectif et le perso : un mur de la gare, un poteau télégraphique, un passant du quai, la plateforme
+   de la voiture voisine. Le plan proche de la caméra est posé juste devant le flanc ouvert de la voiture, et tout ce qui est plus près
+   est coupé net, d'un seul plan droit : la voiture s'ouvre comme une maison de poupée, sans trou autour du perso.
+   Le bas de l'image ne voit le sol qu'au-delà de ce plan (la caméra est plus haute que le quai) : on ne coupe jamais plus près que
+   l'endroit où le regard le touche, pour ne pas ouvrir un vide sous le train. horiz : la distance à plat entre l'objectif et le perso. */
+const PROCHE = camera.near;
+const vDevant = new THREE.Vector3();
+function regarderABord(horiz) {
+  let proche = PROCHE;
+  if (abord && !abord.voyage && horiz > 0) {
+    const flanc = horiz - (vie.VOITURE.ZV - abord.cote * abord.c.z) - 0.2;
+    camera.getWorldDirection(vDevant);
+    const n = Math.hypot(vDevant.x, vDevant.z) || 1, C = camera.position;
+    let sol = -1e9;
+    for (const k of [0.4, 0.7, 1]) sol = Math.max(sol, solSous(solides, C.x + (vDevant.x / n) * (flanc - 0.4) * k, C.z + (vDevant.z / n) * (flanc - 0.4) * k, C.y));
+    // Les profondeurs se comptent le long de l'axe de l'objectif, un peu incliné quand on regarde de haut : le haut du flanc est alors le plus près.
+    const b = Math.asin(Math.max(-1, Math.min(1, -vDevant.y))), bas = Math.max(0.05, camera.userData.basAngle ?? 0.3);
+    const toit = abord.w.g.position.y + vie.VOITURE.YM + 0.6;
+    const pFlanc = flanc * Math.cos(b) + Math.min(0, (C.y - toit) * Math.sin(b));
+    const touche = ((C.y - sol) / Math.tan(bas) - 0.3) * (Math.cos(bas - b) / Math.cos(bas));
+    proche = Math.max(PROCHE, Math.min(pFlanc, touche));
+  }
+  if (Math.abs(camera.near - proche) > 1e-3) { camera.near = proche; camera.updateProjectionMatrix(); }
+}
+
+/* Les caméras droites glissent l'image au lieu d'incliner l'objectif. Vue de haut, le cadre se retrouve loin de l'axe, et ses bords s'étirent :
+   une voiture vue d'en haut part en biais, le bas de l'image s'allonge. On mesure cet étirement dans la hauteur du cadre : le rapport entre
+   l'endroit le plus étiré et le moins étiré (1/cos² de l'angle à l'axe). Jusqu'à ETIRE0, rien ne change : la rue au tangage habituel, la
+   cavalière au téléobjectif (son étirement est égal partout, c'est sa projection). Au-delà, l'objectif s'incline peu à peu, juste assez pour
+   que le rapport tende doucement vers ETIRE_MAX ; les verticales ne convergent qu'à peine. phi : l'angle sous l'horizontale du regard vers le
+   perso ; t : la demi-ouverture (sa tangente) ; pied : où sont ses pieds à l'écran. Rend l'inclinaison de l'objectif, vers le bas. */
+const ETIRE0 = 1.15, ETIRE_MAX = 1.27;
+function etirement(phi, b, t, pied) {
+  const h = pied + Math.tan(phi - b) / t;
+  const bas = Math.atan((1 + h) * t), haut = Math.atan((h - 1) * t);
+  const s1 = 1 / Math.cos(bas) ** 2, s2 = 1 / Math.cos(haut) ** 2;
+  return Math.max(s1, s2) / (haut < 0 && bas > 0 ? 1 : Math.min(s1, s2));
+}
+function bascule(phi, t, pied) {
+  const r0 = etirement(phi, 0, t, pied);
+  if (r0 <= ETIRE0) return 0;
+  const vise = ETIRE0 + (ETIRE_MAX - ETIRE0) * (1 - Math.exp(-(r0 - ETIRE0) / (ETIRE_MAX - ETIRE0)));
+  // L'étirement baisse à mesure qu'on s'incline, jusqu'au cadre centré sur l'axe : on cherche dans cet intervalle.
+  let a = 0, z = Math.max(0, phi - Math.atan(-pied * t));
+  if (etirement(phi, z, t, pied) > vise) return z;
+  for (let i = 0; i < 22; i += 1) {
+    const m = (a + z) / 2;
+    if (etirement(phi, m, t, pied) > vise) a = m;
+    else z = m;
+  }
+  return (a + z) / 2;
+}
+
 function placerCamera(dt) {
+  camera.userData.bascule = 0;
   vue.lacet += (vue.lacetVise - vue.lacet) * Math.min(1, dt * 12);
   const lisse = Math.min(1, dt * 7);
   vue.x += (corps.x - vue.x) * lisse;
@@ -342,6 +398,7 @@ function placerCamera(dt) {
     vue.x = corps.x;
     vue.z = corps.z;
     vue.y = corps.y;
+    if (abord?.voyage) regarderABord(0);
     if (abord?.voyage) { cameraDeVoyage(dt); return; }
   }
   if (dessus) {
@@ -392,15 +449,20 @@ function placerCamera(dt) {
   camera.position.set(vue.x - Math.sin(vue.lacet) * horiz, vue.y + hautCam, vue.z + Math.cos(vue.lacet) * horiz);
   if (c.droites) {
     // La caméra reste à l'horizontale, et l'image glisse vers le haut : le perso se retrouve en bas de l'écran, l'horizon bas, les verticales droites.
-    camera.lookAt(vue.x, camera.position.y, vue.z);
+    // De très haut, elle s'incline un peu (voir bascule) : l'image glisse d'autant moins.
     const tanMoitie = Math.tan((camera.fov * Math.PI) / 360);
     const angle = Math.atan2(hautCam, horiz);
-    const horizon = c.pied + Math.tan(angle) / tanMoitie;
+    const b = bascule(angle, tanMoitie, c.pied);
+    camera.lookAt(vue.x, camera.position.y - Math.tan(b) * horiz, vue.z);
+    const horizon = c.pied + Math.tan(angle - b) / tanMoitie;
     const W = innerWidth, H = innerHeight;
     camera.setViewOffset(W, H, 0, (horizon * H) / 2, W, H);
     camera.userData.horizon = horizon;
-    camera.userData.basAngle = Math.atan((horizon + 1) * tanMoitie);
+    camera.userData.basAngle = b + Math.atan((horizon + 1) * tanMoitie);
+    camera.userData.bascule = b;
+    regarderABord(horiz);
   } else {
+    regarderABord(0);
     if (camera.view && camera.view.enabled) camera.clearViewOffset();
     camera.userData.basAngle = undefined;
     camera.lookAt(vue.x, vue.y + 1.1, vue.z);
@@ -714,7 +776,58 @@ function monter(p) {
   vue.lacet = vue.lacetVise = -w.yaw + (cote < 0 ? Math.PI : 0);
   vue.x = corps.x; vue.y = corps.y; vue.z = corps.z;
 }
+function changerDeCote() {
+  const ud = abord.w.g.userData;
+  ud.couper(0);
+  abord.cote = -abord.cote;
+  ud.couper(abord.cote);
+}
+/* S'asseoir dans le train, comme au saloon : F près d'une banquette libre. Tout se passe en coordonnées de voiture, le train emmène
+   le perso assis. La place est toujours du côté qu'on voit : si elle est du côté de la caméra (le flanc ouvert, ses banquettes effacées),
+   la caméra passe de l'autre côté du train. Une flèche relève le perso, dans l'allée. */
+function siegeABord() {
+  if (!abord || abord.assis || abord.voyage) return null;
+  const c = abord.c;
+  let mieux = null, md = 0.5;
+  for (const p of vie.PLACES) {
+    if (p.pris || Math.abs(p.z - c.z) > 0.95) continue;
+    // À égalité, la banquette d'en face plutôt que celle du côté de la caméra : on ne fait pas tourner la vue pour rien.
+    const d = Math.abs(p.x - 0.1 - c.x) + (p.s === abord.cote ? 0.12 : 0);
+    if (d < md) { md = d; mieux = p; }
+  }
+  return mieux;
+}
+function asseoirABord(p) {
+  if (p.s === abord.cote) changerDeCote();
+  abord.assis = { p, t: 0, de: { x: abord.c.x, z: abord.c.z } };
+}
+const vRegard = new THREE.Vector3();
+function assisABord(dt) {
+  const a = abord.assis, c = abord.c, p = a.p;
+  a.t = Math.min(1, a.t + dt / 0.28);
+  const k = a.t * a.t * (3 - 2 * a.t);
+  c.x = a.de.x + (p.x - a.de.x) * k;
+  c.z = a.de.z + (p.zDessin - a.de.z) * k;
+  c.yVu = c.y + (p.y - c.y) * k;
+  c.vx = c.vz = 0;
+  const moi = perso.person.body;
+  moi.sit = a.t >= 1;
+  // Il regarde vers l'avant de la voiture, à gauche ou à droite de l'écran.
+  camera.getWorldDirection(vRegard);
+  const fx = Math.cos(abord.w.yaw), fz = -Math.sin(abord.w.yaw), l = fx * -vRegard.z + fz * vRegard.x;
+  if (Math.abs(l) > 0.05) moi.d = l > 0 ? 1 : -1;
+  if (a.t >= 1 && ["arrowleft", "arrowright", "arrowup", "arrowdown"].some((t) => touches.has(t))) seLeverABord();
+}
+function seLeverABord() {
+  const p = abord.assis.p, c = abord.c;
+  abord.assis = null;
+  perso.person.body.sit = false;
+  c.x = p.x;
+  c.z = 0;
+  c.yVu = c.y;
+}
 function descendre() {
+  if (abord.assis) seLeverABord();
   const { w, c } = abord;
   const lv = vie.VOITURE.LV;
   // Par le marchepied le plus proche, du côté du quai.
@@ -745,6 +858,9 @@ function descendre() {
 }
 function action() {
   if (abord) {
+    if (abord.assis) return;
+    const p = siegeABord();
+    if (p) { asseoirABord(p); return; }
     if (vie.train.etat === "arret") descendre();
     else dire("Le train roule", "On descend à la prochaine gare.");
     return;
@@ -763,7 +879,8 @@ function majAbordMonde() {
   corps.z = z;
   const [, yv] = versMondeVoiture(w, c.x, c.yVu ?? c.y, c.z);
   corps.yVu = yv;
-  corps.solVu = yv;
+  // Assis, le perso est sur la banquette ; son ombre reste au plancher.
+  corps.solVu = abord.assis ? y : yv;
   corps.sol = true;
   corps.temps = c.temps;
   const cy = Math.cos(w.yaw), sy = Math.sin(w.yaw);
@@ -777,6 +894,7 @@ function majAbordMonde() {
   vue.lacet = vue.lacetVise;
 }
 function pasAbord(dt) {
+  if (abord.assis) { assisABord(dt); return; }
   const { w, c } = abord;
   const e = envie();
   const cy = Math.cos(w.yaw), sy = Math.sin(w.yaw);
@@ -800,9 +918,11 @@ function majInvite() {
   const t = vie.train;
   if (abord) {
     // Venu du Kafmonde, le train qui repart d'Armadillo y ramène.
-    if (duKafmonde && (kafmonde.retour || (t.etat !== "arret" && t.cible >= 1))) inviter("Prochain arrêt : le Kafmonde");
-    else if (t.etat === "arret") inviter(`${t.gare} — F pour descendre · ← → pour marcher${duKafmonde && t.cible === 0 ? " · rester à bord : retour au Kafmonde" : ""}`);
-    else inviter(t.arrets[t.cible] ? `Prochain arrêt : ${t.arrets[t.cible].nom}` : "En route");
+    // Assis, ou devant une banquette libre : F assoit, une flèche relève ; on descend par les portes, au bout de la voiture.
+    const siege = abord.assis ? "Une flèche pour te lever" : siegeABord() ? "F pour t'asseoir" : "";
+    if (duKafmonde && (kafmonde.retour || (t.etat !== "arret" && t.cible >= 1))) inviter(siege ? `${siege} · prochain arrêt : le Kafmonde` : "Prochain arrêt : le Kafmonde");
+    else if (t.etat === "arret") inviter(siege ? `${t.gare} — ${siege} · aux portes, F pour descendre` : `${t.gare} — F pour descendre · ← → pour marcher${duKafmonde && t.cible === 0 ? " · rester à bord : retour au Kafmonde" : ""}`);
+    else inviter(siege ? `${siege} · ${t.arrets[t.cible] ? `prochain arrêt : ${t.arrets[t.cible].nom}` : "en route"}` : t.arrets[t.cible] ? `Prochain arrêt : ${t.arrets[t.cible].nom}` : "En route");
     return;
   }
   { const t = envies.invite(); if (t !== null) { inviter(t); return; } }
@@ -830,7 +950,7 @@ function attendreLeKafmonde() {
   });
   // Tout est fabriqué, posé et déjà dessiné une fois (preparerLArrivee) : quelques images, et l'on se dit prête.
   let n = 0;
-  const pret = () => { if ((n += 1) < 3) requestAnimationFrame(pret); else versKafmonde("pret"); };
+  const pret = () => { if ((n += 1) < 3) requestAnimationFrame(pret); else { finirTravail(); versKafmonde("pret"); } };
   requestAnimationFrame(pret);
 }
 function suivreKafmonde() {
@@ -1123,7 +1243,7 @@ function tic(dt, now) {
   leSaloon.maj(dt, corps, e, vie.gens.liste);
   majLumieres(e);
   majLampesDehors();
-  leDecor.plantes.maj(now / 1000, corps);
+  if (!abord?.voyage) leDecor.plantes.maj(now / 1000, corps);
   leDecor.sol.userData.maj(corps.x, corps.z);
   if (anime12) {
     // Le monde s'anime à douze images par seconde, comme un dessin animé ; le regard, lui, reste fluide.
@@ -1135,6 +1255,8 @@ function tic(dt, now) {
   if (abord) {
     majAbordMonde();
     placerCamera(0);
+    // Pendant le montage de l'arrivée, la caméra est posée loin du perso : les plantes et les pierres se règlent sur elle, une fois placée pour l'image.
+    if (abord.voyage) leDecor.plantes.maj(now / 1000, camera.position);
     if (vie.train.bouclage) {
       vie.train.bouclage = false;
       rendu.oublierOmbres();

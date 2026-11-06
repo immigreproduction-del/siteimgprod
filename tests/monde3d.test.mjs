@@ -126,6 +126,43 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(enSaloon(c)[1] < 10, "le garde-corps retient");
 }
 
+/* Les marches de la gare et du dispensaire ont un giron de bois ordinaire (moins de 40 cm, et plus d'un mètre), et les gens y passent aussi :
+   leur grille (gens.js, batirCarte) ne lit la hauteur qu'au centre de chaque case, et refuse un pas de plus de MARCHE_MAX d'une case à l'autre.
+   On refait cette lecture le long de chaque escalier, de la rue au porche. */
+{
+  const g = source("gens");
+  const CELL = +g.match(/CELL = ([\d.]+)/)[1], X0 = +g.match(/X0 = (-?[\d.]+)/)[1], Z0 = +g.match(/Z0 = (-?[\d.]+)/)[1], MAX = +g.match(/MARCHE_MAX = ([\d.]+)/)[1];
+  const PLANCHER = new RegExp(g.match(/const PLANCHER = \/(.*)\/;/)[1]);
+  const planchers = P.solides().filter((s) => PLANCHER.test(s.nom || "") && s.y1 <= 1.3);
+  const hCase = (x, z) => {
+    const cx = X0 + (Math.floor((x - X0) / CELL) + 0.5) * CELL, cz = Z0 + (Math.floor((z - Z0) / CELL) + 0.5) * CELL;
+    return planchers.reduce((h, s) => (F.dedans(s.poly, cx, cz) && Math.fround(s.y1) > h ? Math.fround(s.y1) : h), 0);
+  };
+  for (const id of ["gare", "dispensaire"]) {
+    for (const m of P.BATIMENTS.find((b) => b.id === id).marches.filter((m) => m.h < 0.6)) {
+      const xs = m.poly.map((p) => p[0]), ys = m.poly.map((p) => p[1]);
+      const giron = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * P.ECHELLE;
+      assert.ok(giron > 0.25 && giron < 0.4, `une marche de ${id} a un giron de ${giron.toFixed(2)} m`);
+    }
+  }
+  // De la rue au porche, en plan : les deux escaliers côté rue, celui du nord-est, du nord, du sud, et celui du dispensaire ; au milieu et près des bords.
+  const escaliers = [[[205, 299], [178, 299]], [[205, 286], [178, 286]], [[205, 412], [181, 418]], [[194, 184], [169, 184]], [[130, 50], [130, 80]], [[78, 580], [78, 550]], [[208, 478], [180, 478]], [[208, 467.5], [180, 467.5]]];
+  for (const [a, b] of escaliers) {
+    const [ax, az] = P.versMonde(...a), [bx, bz] = P.versMonde(...b), L = Math.hypot(bx - ax, bz - az);
+    let avant = hCase(ax, az), pire = 0;
+    for (let u = 0.05; u <= L; u += 0.05) { const h = hCase(ax + ((bx - ax) * u) / L, az + ((bz - az) * u) / L); pire = Math.max(pire, Math.abs(h - avant)); avant = h; }
+    assert.ok(pire <= MAX, `les gens passent les marches de ${a} à ${b} (un pas de ${pire.toFixed(2)} m sur la grille)`);
+    assert.ok(Math.abs(avant - 0.6) < 0.01, `et arrivent au porche (${avant})`);
+    // Le perso, lui, les monte et les descend sans sauter.
+    const c = F.creerCorps(ax, az);
+    let saut = 0;
+    for (let t = 0; t < L / 4 + 0.3; t += 1 / 60) { const y = c.y; F.pas(c, { x: (bx - ax) / L, z: (bz - az) / L }, solides, 1 / 60); saut = Math.max(saut, c.y - y); assert.ok(c.sol, "on monte sans décoller"); }
+    assert.ok(Math.abs(c.y - 0.6) < 0.01 && saut <= 0.21, `le perso monte au porche (y = ${c.y}, une marche de ${saut.toFixed(2)} m)`);
+    marche(c, -(bx - ax) / L, -(bz - az) / L, L / 4 + 0.3);
+    assert.equal(c.y, 0, "et en redescend");
+  }
+}
+
 // Le saloon fait l'angle : son entrée est sur le pan coupé, tournée vers le carrefour, et ses marches y mènent.
 {
   const pan = P.SALOON.murs[P.SALOON.face], suite = P.SALOON.murs[(P.SALOON.face + 1) % P.SALOON.murs.length];
@@ -276,6 +313,18 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   }
   assert.equal(E.vertige(whisky.ivresse, 1).titube, 0, "un verre ne fait pas tituber");
   for (const a of E.CARTE) assert.ok(a.dessin && (a.plat || (a.contenant && a.gorgees >= 1)), `${a.id} : de quoi le dessiner et le servir`);
+}
+
+// Les rochers : pas de tas de blocs en pleine ville, et aucun rocher gardé ne déborde dans le vide au bord d'une falaise.
+{
+  const R = await import(`data:text/javascript,${encodeURIComponent(source("relief"))}`);
+  const enVille = R.tasDeBlocs(-240, -240, 240, 240).filter((b) => Math.abs(b.x) < 240 && Math.abs(b.z) < 240);
+  assert.equal(enVille.length, 0, "aucun tas de blocs à moins de 240 m du centre (la case (0, 0) en semait derrière H.R. Putnan's)");
+  const N = P.plantes(), gardes = N.rochers.filter((b) => !b.ecarte);
+  assert.ok(gardes.length > N.rochers.length * 0.9, "on n'écarte que les rochers du bord des falaises, pas le reste");
+  const flottent = gardes.filter((b) => b.y - 0.32 * b.s - R.solSous(b.x, b.z, b.s * 0.85, 16) > Math.max(0.1 * b.s, 0.3));
+  assert.equal(flottent.length, 0, `des rochers flottent au-dessus du sol : ${flottent.slice(0, 3).map((b) => `(${Math.round(b.x)}, ${Math.round(b.z)})`).join(" ")}`);
+  assert.ok(N.rochers.every((b) => !b.ecarte || !b.solide), "un rocher écarté n'arrête plus le perso");
 }
 
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

@@ -36,6 +36,31 @@ function surMur(contour, i, u, e = 0) {
 }
 const longueur = (contour, i) => { const a = contour[i], b = contour[(i + 1) % contour.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]); };
 
+/* Les poteaux d'angle d'un volume, arrêtés sous le toit. Ceux de A.volume montent 8 cm plus haut que le mur : là où le toit déborde
+   au-dessus de l'angle, comme à la gare, leur bout carré sortait des bardeaux. Les mêmes angles que A.volume, ceux des murs qu'il saute en moins. */
+function angles(A, contour, h, sauter = [], l = 0.2) {
+  contour.forEach(([x, z], i) => {
+    if (sauter.includes(i)) return;
+    A.boite(l, h - 0.06, l, A.m.clair).position.set(x, (h - 0.06) / 2, z);
+  });
+}
+
+/* Des marches pleines, posées sur le sable : chacune est un bloc de bois du sol à son dessus, comme le prisme qui porte le perso
+   (plan.js, solides) ; posées en dalles à leur hauteur, elles flottaient. Elles suivent les contours et les hauteurs du plan. */
+function marchesPleines(A, liste, dir) {
+  for (const s of liste) A.plancher(C(s.poly), -0.05, s.h, dir);
+}
+
+/* Une ferme d'auvent à lattes, sur un poteau : un chevron porteur du haut du poteau jusqu'au mur, juste sous les lattes, et la jambe
+   de force qui le soutient. Les lattes vont de yHaut (au mur, en xMur) à yBord (au bord, en xBord) ; la jambe finit dans le chevron,
+   pas dans le vide sous les lattes. */
+function ferme(A, x, z, xMur, xBord, yHaut, yBord, mats, parent) {
+  const ligne = (xx) => yBord + ((yHaut - yBord) * (xx - xBord)) / (xMur - xBord);
+  const s = Math.sign(xMur - x);
+  A.poutre([x, ligne(x) - 0.13, z], [xMur, ligne(xMur) - 0.13, z], 0.2, 0.12, mats.clair, parent, mats.encre);
+  A.poutre([x, yBord - 0.95, z], [x + s * 0.9, ligne(x + s * 0.9) - 0.2, z], 0.17, 0.13, mats.clair, parent, mats.encre);
+}
+
 /* Ce qui fait qu'un mur a vécu : des planches rajoutées, des affiches, un outil posé là, un clou et son fer à cheval. Tiré au sort, toujours le même, et jamais devant une ouverture. */
 const AFFICHES = [];
 function affiche(n) {
@@ -746,7 +771,8 @@ function gare() {
     { i: 3, u: 4.3, l: 1.5, y0: PERRON + 0.75, y1: PERRON + 2.75, type: "fenetre" },
     { i: 2, u: 0, l: 1.2, y0: H + 0.8, y1: H + 2.7, type: "fenetre" },
   ];
-  A.volume({ contour: hall, h: hHall, base: 0, ouvertures: [{ ...PORTE_RUE, type: "trou" }, { ...PORTE_QUAI, type: "trou" }, ...FENETRES_HALL] });
+  A.volume({ contour: hall, h: hHall, base: 0, poteaux: false, ouvertures: [{ ...PORTE_RUE, type: "trou" }, { ...PORTE_QUAI, type: "trou" }, ...FENETRES_HALL] });
+  angles(A, hall, hHall);
   salleDAttente(c, hall, hHall, H, PERRON, PORTE_RUE, PORTE_QUAI, FENETRES_HALL);
   // Le soubassement en planches sombres et la ceinture.
   for (let i = 0; i < 4; i += 1) {
@@ -774,7 +800,7 @@ function gare() {
   const nord = R(122, 128, 165, 246);   // 0 le nord, 1 l'est, 2 le sud, 3 l'ouest
   const hNord = 4.4;
   A.volume({
-    contour: nord, h: hNord, base: 0, matMur: orange, sauter: [2], ouvertures: [
+    contour: nord, h: hNord, base: 0, poteaux: false, matMur: orange, sauter: [2], ouvertures: [
       { i: 3, u: 3.6, l: 3.1, y0: H, y1: H + 2.9, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
       { i: 3, u: -3.1, l: 1.3, y0: H + 0.9, y1: H + 2.8, type: "fenetre" },
       { i: 3, u: -5.8, l: 1.3, y0: H + 0.9, y1: H + 2.8, type: "fenetre" },
@@ -783,6 +809,7 @@ function gare() {
       { i: 0, u: 0, l: 2.8, y0: H, y1: H + 2.7, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
     ],
   });
+  angles(A, nord, hNord, [2]);
   const [nx1, nz1] = M(122, 128), [nx2, nz2] = M(165, 246);
   A.toit2p(nx1, nz1, nx2, nz2, "z", hNord, 6.5, { d: 0.5, matPignon: orange });
   // La lucarne à pignon sur la voie, au milieu de l'aile.
@@ -801,13 +828,14 @@ function gare() {
   const sud = R(120, 352, 162, 384);    // 0 le nord, 1 l'est, 2 le sud, 3 l'ouest
   const hSud = 5.9;
   A.volume({
-    contour: sud, h: hSud, base: 0, sauter: [0], matMur: m.murHaut, ouvertures: [
+    contour: sud, h: hSud, base: 0, poteaux: false, sauter: [0], matMur: m.murHaut, ouvertures: [
       { i: 2, u: -2.2, l: 1.1, y0: H + 0.8, y1: H + 2.6, type: "fenetre" }, { i: 2, u: 1.6, l: 1.1, y0: H + 0.8, y1: H + 2.6, type: "fenetre" },
       { i: 2, u: 0, l: 1.3, y0: H + 3, y1: H + 4.5, type: "fenetre" },
       { i: 3, u: 0, l: 1.3, y0: H, y1: H + 2.6, type: "porte", vitree: true, couleur: "#3f6a3e" },
       { i: 1, u: 0, l: 1.1, y0: H + 0.8, y1: H + 2.6, type: "fenetre" },
     ],
   });
+  angles(A, sud, hSud, [0]);
   const [sx1, sz1] = M(120, 352), [sx2, sz2] = M(162, 384);
   A.toit2p(sx1, sz1 - 1.4, sx2, sz2, "z", hSud, 8.4, { d: 0.45, matPignon: m.murHaut });
   A.panneau([M(158, 385)[0], sz2 + 0.08], [M(124, 385)[0], sz2 + 0.08], H + 2.72, H + 3.1, "TELEGRAPH", { deuxFaces: false, fond: "#e4d6b4", taille: 0.74 });
@@ -833,7 +861,7 @@ function gare() {
   }
   // Le fond noir sous le plancher : on ne voit pas le sable au travers.
   A.plancher(C([[70, 74], [168, 74], [168, 240], [182, 240], [182, 424], [87, 424], [87, 556], [70, 556]]), 0.02, H - 0.13, 0, dessous, groupe, null);
-  A.marches(b.marches.slice(1).map((s) => ({ poly: C(s.poly), h: s.h })), 0);
+  marchesPleines(A, b.marches.slice(1), 0);
   // Le perron du hall, avec sa rive et ses deux marches.
   A.plancher(C(b.marches[0].poly), H, PERRON, Math.PI / 2);
   A.entre(M(97, 246), M(97, 352), H, PERRON - H, 0.06, poutreBois);
@@ -847,9 +875,9 @@ function gare() {
     const [x, z] = M(97, py);
     const y0 = py > 246 ? PERRON : H;
     A.boite(0.3, yBord - y0, 0.3, c.ma.clair, auvent, c.ma.encre).position.set(x, (yBord + y0) / 2, z);
-    // Les jambes de force, vers les voisins et vers le mur.
+    // Les jambes de force, vers les voisins (dans la sablière) et vers le mur (dans le chevron porteur de la ferme).
     for (const dz of py === 160 ? [1] : py === 352 ? [-1] : [1, -1]) A.poutre([x, yBord - 1, z], [x, yBord - 0.06, z + dz * 1], 0.17, 0.13, c.ma.clair, auvent, c.ma.encre);
-    A.poutre([x, yBord - 0.95, z], [x + 1, yBord + 0.04, z], 0.17, 0.13, c.ma.clair, auvent, c.ma.encre);
+    ferme(A, x, z, M(py > 246 ? 115 : 122, 0)[0], x, yHaut, yBord, c.ma, auvent);
     A.boite(0.48, 0.2, 0.48, c.ma.sombre, auvent, c.ma.encre).position.set(x, y0 + 0.1, z);
   }
   A.entre(M(97, 158), M(97, 352), yBord - 0.34, 0.22, 0.16, c.ma.clair, auvent, c.ma.encre);
@@ -860,7 +888,7 @@ function gare() {
     const [x, z] = M(184, py);
     A.boite(0.28, yBord - H, 0.28, c.ma.clair, auvent, c.ma.encre).position.set(x, (yBord + H) / 2, z);
     for (const dz of py < 260 ? [1] : py > 340 ? [-1] : [1, -1]) A.poutre([x, yBord - 0.95, z], [x, yBord - 0.06, z + dz * 0.95], 0.16, 0.12, c.ma.clair, auvent, c.ma.encre);
-    A.poutre([x, yBord - 0.95, z], [x - 0.95, yBord + 0.04, z], 0.16, 0.12, c.ma.clair, auvent, c.ma.encre);
+    ferme(A, x, z, M(168, 0)[0], M(184.5, 0)[0], yHaut, yBord, c.ma, auvent);
     A.boite(0.44, 0.18, 0.44, c.ma.sombre, auvent, c.ma.encre).position.set(x, H + 0.09, z);
   }
   A.entre(M(184, 246), M(184, 352), yBord - 0.34, 0.22, 0.16, c.ma.clair, auvent, c.ma.encre);
@@ -891,7 +919,8 @@ function gare() {
   A.panneau(M(114.9, 312), M(114.9, 326), PERRON + 1, PERRON + 2.4, "ARRIVÉES\nDÉPARTS", { deuxFaces: false, fond: "#2b2a24", couleur: "#ece4cc", taille: 0.5, cadre: true });
   A.banc(M(112, 258), M(112, 276), PERRON);
   A.banc(M(112, 322), M(112, 345), PERRON);
-  A.banc(M(170, 335), M(170, 355), H);
+  // Le dossier contre le mur du hall : on s'y assoit face à la rue, tout le banc le long du hall.
+  A.banc(M(170, 351), M(170, 332), H);
   A.tuyau(hx1 + 1.5, hz1 + 3, 6.2, 9.1);
   c.hOcc = 9;
   return c;
@@ -935,7 +964,7 @@ function docteur() {
   const [, za] = M(0, 466), [, zb] = M(0, 490);
   A.entre([xp1, zp1], [xp1, za], 0, 0.58, 0.06, A.bois("#6f5234", { debout: true, nb: 9 }));
   A.entre([xp1, zb], [xp1, zp2], 0, 0.58, 0.06, A.bois("#6f5234", { debout: true, nb: 9 }));
-  A.marches(b.marches.map((s) => ({ poly: C(s.poly), h: s.h })), Math.PI / 2);
+  marchesPleines(A, b.marches, Math.PI / 2);
   auventRue(c, [[168, 520], [168, 436]], [[188, 520], [188, 436]], 3.95, 3.35);
   // Les enseignes : le grand DOCTOR, la plaque à côté de la porte, le caducée pendu à sa potence.
   A.panneau(surMur(contour, 1, -2.9, 0.1), surMur(contour, 1, 2.9, 0.1), 4.1, 5.15, "DOCTOR", { deuxFaces: false, fond: "#efe3c6", taille: 0.74 });

@@ -7,11 +7,16 @@ const parametres = new URLSearchParams(location.search);
 export const duKafmonde = parametres.get("depuis") === "kafmonde" && window.parent !== window;
 
 let finPermis = 0, attente = null, minuteur = 0, faites = 0, permis = false;
+// Le temps de travail : de chaque permission à la demande suivante (ce que le Kafmonde a dû laisser figé), mis bout à bout.
+let travail = 0, debutPermis = 0;
+const compter = () => { if (debutPermis) { travail += performance.now() - debutPermis; debutPermis = 0; } };
 const demander = (nom) => {
+  compter();
   try { window.parent.postMessage({ type: "armadillo3d:charge", nom, faites }, location.origin); } catch {}
 };
 const avancer = (ms) => {
   permis = true;
+  debutPermis = performance.now();
   finPermis = performance.now() + ms;
   clearTimeout(minuteur);
   const ok = attente;
@@ -38,4 +43,12 @@ export function etape(nom) {
        qu'une fois à bord ; si l'on ne monte pas, le Kafmonde retire le cadre. */
     if (permis) minuteur = setTimeout(() => avancer(150), 12000);
   });
+}
+
+/* Tout est prêt (main.js) : le temps de travail de ce chargement est gardé pour le Kafmonde. La prochaine fois, son banc de brume tiendra
+   ce qu'il faut pour tout faire d'un coup (maps/armagare.js, tenueDeLaBrume) ; il se lève de toute façon dès que la 3D est prête. */
+export function finirTravail() {
+  compter();
+  if (!duKafmonde) return;
+  try { localStorage.setItem("armadillo3d-travail", String(Math.round(travail))); } catch {}
 }

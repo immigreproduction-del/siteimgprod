@@ -7,11 +7,12 @@ import { atelier, MONDE } from "./pieces.js";
 import { creerFigurant } from "./perso.js";
 import { creerTroupeau } from "./cheval.js";
 import { diligence, chariot } from "./attelages.js";
-import { creerRame, VOITURE } from "./train.js";
+import { creerRame, VOITURE, PLACES } from "./train.js";
 import { boulePiquante } from "./flore.js";
 import { creerGens } from "./gens.js";
 import { creerBetes } from "./betes.js";
 import { solSous } from "./physique.js";
+import { matieres } from "./fabrique.js";
 import { hauteurFine, TUNNEL } from "./relief.js";
 
 const M = P.versMonde;
@@ -231,6 +232,50 @@ class Attelage {
     const enVille = Math.abs(this.T.x) < 82 && Math.abs(this.T.z) < 62;
     return enVille ? this.o.pas : this.o.trot;
   }
+}
+
+// ---------------------------------------------------------------------------------------- le wagon qui cache le perso
+// La coupe d'un wagon : au-dessus du plancher, pour garder les roues, le châssis et le bas de caisse ; jamais sous la hanche du perso.
+const COUPE_WAGON = 1.45, HANCHE = 0.72, DUREE_COUPE_WAGON = 0.4;
+// Le segment (a → b) passe-t-il sur l'emprise du wagon (un rectangle le long de la voie, élargi de m), plus bas que son haut ?
+function surWagon(w, ax, ay, az, bx, by, bz, m) {
+  const p = w.g.position, ux = w.dirX, uz = w.dirZ;
+  // Dans le repère du wagon : u le long de la voie, v en travers.
+  const ua = (ax - p.x) * ux + (az - p.z) * uz, va = -(ax - p.x) * uz + (az - p.z) * ux;
+  const ub = (bx - p.x) * ux + (bz - p.z) * uz, vb = -(bx - p.x) * uz + (bz - p.z) * ux;
+  const L = w.longueur / 2 - 0.2 + m, V = 1.45 + m;
+  // Le morceau du segment qui reste dans le rectangle (Liang-Barsky) : on regarde sa hauteur à l'entrée et à la sortie.
+  let t0 = 0, t1 = 1;
+  for (const [d, q] of [[-(ub - ua), ua + L], [ub - ua, L - ua], [-(vb - va), va + V], [vb - va, V - va]]) {
+    if (Math.abs(d) < 1e-9) { if (q < 0) return false; continue; }
+    const r = q / d;
+    if (d < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r);
+    if (t0 > t1) return false;
+  }
+  return Math.min(ay + (by - ay) * t0, ay + (by - ay) * t1) < p.y + w.haut;
+}
+/* Le perso reste devant : un wagon qui passe entre lui et la caméra est coupé à hauteur de hanche, en douceur, comme un bâtiment (scene.js, efface).
+   Il garde sa base. Seul celui qui cache vraiment le perso est coupé : on suit le regard vers ses pieds et vers son buste. À bord, ou pendant l'arrivée, rien ne se coupe. */
+function couperWagon(w, camera, corps, dessus, dt) {
+  let vise = 1;
+  if (!dessus && w.g.visible) {
+    const { x: ax, y: ay, z: az } = camera.position;
+    const loin = Math.hypot(corps.x - ax, corps.z - az) || 1;
+    // On s'arrête un demi-mètre avant le perso : le wagon contre lequel il se tient ne le cache pas.
+    const k = Math.max(0, 1 - 0.5 / loin), m = w.opacite < 1 ? 0.6 : 0.25;
+    for (const h of [0.3, 1.1]) {
+      if (surWagon(w, ax, ay, az, ax + (corps.x - ax) * k, ay + (corps.y + h - ay) * k, az + (corps.z - az) * k, m)) { vise = 0; break; }
+    }
+  }
+  const avant = w.opacite;
+  w.opacite = dessus ? 1 : vise === 1 ? Math.min(1, avant + dt / DUREE_COUPE_WAGON) : Math.max(0, avant - dt / DUREE_COUPE_WAGON);
+  if (w.opacite === 1 && avant === 1) return;
+  const rail = w.g.position.y;
+  const bas = Math.max(rail + COUPE_WAGON, (corps.solVu ?? corps.y) + HANCHE), haut = Math.max(rail + w.haut, bas + 0.5) + 0.05;
+  const o = w.opacite, e = o * o * (3 - 2 * o);
+  const y = o === 1 ? 1e5 : bas + (haut - bas) * e;
+  for (const c of w.coupes) c.value = y;
+  for (const q of w.entiers) q.m.visible = y > rail + q.y;
 }
 
 // ---------------------------------------------------------------------------------------- l'ensemble
@@ -814,14 +859,47 @@ export function creerVie(scene, decor, solides) {
     solides.push(w.solide);
   }
   placerTrain();
-  // Les voyageurs assis, dans chaque voiture : on ne les dessine que si l'on est à bord. Chacun sur une banquette (une rangée tous les 1,045 m, voir train.js), tourné vers l'avant ; les banquettes devant la place de l'arrivée, côté fenêtre, restent libres pour que la vue sur le paysage soit dégagée.
+  /* Un wagon qui cache le perso est coupé comme un mur, jamais effacé en entier : on voyait à travers, et le premier passant venu semblait debout dans le wagon.
+     La coupe est réglée sur la matière (kit.js) ; celles du train sont partagées avec la ville et d'un wagon à l'autre : chaque wagon reçoit ses jumelles, qui ne coupent que lui.
+     Une matière qui n'est qu'à lui (les flancs d'une voiture, qu'elle efface elle-même quand on est à bord) reste la sienne. Ce qui ne sait pas se couper (les vitres) se cache quand la coupe passe sous son milieu. */
+  {
+    const communes = new Set(Object.values(matieres()));
+    const proprios = new Map();
+    for (const w of rame.vehicules) w.g.traverse((m) => { if (m.isMesh && m.material?.userData?.g) { if (!proprios.has(m.material)) proprios.set(m.material, new Set()); proprios.get(m.material).add(w); } });
+    const boite = new THREE.Box3();
+    for (const w of rame.vehicules) {
+      const jumelles = new Map();
+      w.coupes = [];
+      w.entiers = [];
+      w.g.updateMatrixWorld(true);
+      w.g.traverse((m) => {
+        if (!m.isMesh || !m.material || Array.isArray(m.material)) return;
+        if (!m.material.userData?.g) { boite.setFromObject(m); if (!boite.isEmpty()) w.entiers.push({ m, y: (boite.min.y + boite.max.y) / 2 - w.g.position.y }); return; }
+        let mat = m.material;
+        if (communes.has(mat) || proprios.get(mat).size > 1) {
+          if (!jumelles.has(mat)) jumelles.set(mat, K.jumelle(mat));
+          mat = m.material = jumelles.get(mat);
+        }
+        const c = (mat.userData.g.coupe ??= { value: 1e5 });
+        if (!w.coupes.includes(c)) w.coupes.push(c);
+      });
+      boite.setFromObject(w.g);
+      // Le haut du wagon (la cheminée, le lanterneau), au-dessus du rail : la coupe part de là.
+      w.haut = boite.max.y - w.g.position.y;
+      w.opacite = 1;
+    }
+  }
+  // Les voyageurs assis, dans chaque voiture : on ne les dessine que si l'on est à bord. Chacun assis pour de bon sur une banquette (une place de PLACES, dans train.js : sur le cuir, le dos au dossier, derrière l'accoudoir), tourné vers l'avant ; les banquettes devant la place de l'arrivée, côté fenêtre, restent libres pour que la vue sur le paysage soit dégagée.
   const passagers = [];
   for (const w of rame.vehicules) {
     if (w.type !== "voiture") continue;
-    for (const [lx, lz, g] of [[-4.18, 0.72, 151], [-2.09, 0.72, 158], [0, 0.72, 165], [2.09, -0.72, 172], [3.135, 0.72, 179], [4.18, -0.72, 186]]) {
+    for (const [r, s, g] of [[1, 1, 151], [3, 1, 158], [5, 1, 165], [7, -1, 172], [8, 1, 179], [9, -1, 186]]) {
       const f = creerFigurant(scene, g + w.d * 3);
       f.montrer(false);
-      passagers.push({ w, lx, lz, f });
+      f.assis = true;
+      const place = PLACES.find((p) => p.r === r && p.s === s);
+      place.pris = true;
+      passagers.push({ w, lx: place.x, lz: place.zDessin, ly: place.y, f });
     }
   }
 
@@ -839,7 +917,7 @@ export function creerVie(scene, decor, solides) {
   const couleurFumee = [0.9, 0.88, 0.84], couleurVapeur = [0.96, 0.96, 0.94], couleurPoussiere = [0.66, 0.4, 0.2];
 
   return {
-    bouffees, train, troupeau, attelages, attaches, gens: gensLa, betes, VOITURE, boules: roulantes, ventBoule,
+    bouffees, train, troupeau, attelages, attaches, gens: gensLa, betes, VOITURE, PLACES, boules: roulantes, ventBoule,
     // Les lumières qui voyagent : la lanterne de la locomotive, les lampes des voitures, les lanternes de la diligence. Le soir seulement.
     lampesMobiles(etat) {
       const liste = [];
@@ -1050,8 +1128,8 @@ export function creerVie(scene, decor, solides) {
           if (!vu) { if (q.vu) { q.f.montrer(false); q.vu = false; } continue; }
           q.vu = true;
           const c = Math.cos(q.w.yaw), s = Math.sin(q.w.yaw), g = q.w.g.position;
-          const yl = q.w.g.userData.YP + 0.22;
-          q.f.maj(g.x + c * q.lx + s * q.lz, g.y + yl + Math.sin(q.w.pente) * q.lx, g.z - s * q.lx + c * q.lz, 0, 0, camera, now, dt, etat.teinte, true, c, -s);
+          q.f.solY = g.y + q.w.g.userData.YP + 0.03 + Math.sin(q.w.pente) * q.lx;
+          q.f.maj(g.x + c * q.lx + s * q.lz, g.y + q.ly + Math.sin(q.w.pente) * q.lx, g.z - s * q.lx + c * q.lz, 0, 0, camera, now, dt, etat.teinte, true, c, -s);
         }
         // La marche du train : tout ce qui bouge suit la distance parcourue.
         const pas2 = train.d - avant;
@@ -1063,13 +1141,8 @@ export function creerVie(scene, decor, solides) {
           for (const ru of rame.roues) ru.rotation.z = -train.angle / ru.userData.rayon;
           rame.loco.userData.maj(-train.angle / rame.loco.userData.RM);
           for (const w of rame.vehicules) {
-            // Le perso reste devant : un wagon s'efface s'il se trouve entre lui et la caméra, jamais s'il est derrière. Sauf si l'on est à bord.
             const p = w.g.position;
-            if (!dessus) {
-              const ax = camera.position.x, az = camera.position.z, bx = corps.x - ax, bz = corps.z - az;
-              const q = Math.max(0, Math.min(1, ((p.x - ax) * bx + (p.z - az) * bz) / (bx * bx + bz * bz || 1)));
-              if (q > 0.02 && q < 0.97 && Math.hypot(p.x - ax - bx * q, p.z - az - bz * q) < (w.longueur / 2 + 2)) w.g.visible = false;
-            }
+            couperWagon(w, camera, corps, dessus, dt);
             // Ce qui arrête : seulement si l'on est tout près, et jamais pour celui qui est à bord.
             const s = w.solide;
             if (dessus || Math.hypot(p.x - corps.x, p.z - corps.z) > 40) { s.minX = s.maxX = 1e9; continue; }

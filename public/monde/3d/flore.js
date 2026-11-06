@@ -872,6 +872,8 @@ export function boulePiquante(graine = 3331, fin = true) {
 // ---------------------------------------------------------------------------------------- les matières
 const uTemps = { value: 0 };
 const uPerso = { value: new THREE.Vector2() };
+// uEfface : 0 pendant le montage de l'arrivée en train. La caméra y est posée loin du perso ; couper ce qui passe entre eux ferait clignoter les plantes au passage du train.
+const uEfface = { value: 1 };
 function materiau(nom, o = {}) {
   const m = new THREE.MeshBasicMaterial({ color: "#ffffff", vertexColors: true, side: o.deuxFaces ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
   m.userData.g = { rugueux: { value: o.rugueux ?? 0.85 }, encre: { value: o.encre ?? 1 }, pied: { value: o.pied ?? 0 } };
@@ -885,12 +887,12 @@ function materiau(nom, o = {}) {
           float qP = clamp(dot(oVent.xz - aP, bP) / max(dot(bP, bP), 0.001), 0.0, 1.0);
           vec2 eP = oVent.xz - aP - bP * qP;
           float rP = length(instanceMatrix[0].xyz) * 0.55 + 0.6;
-          if (qP < 0.97 && dot(eP, eP) < rP * rP) vCoupeP = oVent.y + 1.1;
+          if (uEfface > 0.5 && qP < 0.97 && dot(eP, eP) < rP * rP) vCoupeP = oVent.y + 1.1;
         }` : `
         // Une grande plante entre la caméra et le perso s'efface : son ombre reste au sol, comme pour un bâtiment.
         {
           float hPlante = length(instanceMatrix[1].xyz);
-          if (hPlante > 1.0) {
+          if (hPlante > 1.0 && uEfface > 0.5) {
             vec2 aP = cameraPosition.xz, bP = uPerso - aP;
             float qP = clamp(dot(oVent.xz - aP, bP) / max(dot(bP, bP), 0.001), 0.0, 1.0);
             vec2 eP = oVent.xz - aP - bP * qP;
@@ -901,7 +903,8 @@ function materiau(nom, o = {}) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTemps = uTemps;
     s.uniforms.uPerso = uPerso;
-    s.vertexShader = `attribute float aVent; uniform float uTemps; uniform vec2 uPerso;${o.arbre ? " varying float vCoupeP;" : ""}\n${s.vertexShader}`
+    s.uniforms.uEfface = uEfface;
+    s.vertexShader = `attribute float aVent; uniform float uTemps, uEfface; uniform vec2 uPerso;${o.arbre ? " varying float vCoupeP;" : ""}\n${s.vertexShader}`
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vec3 oVent = instanceMatrix[3].xyz;
         float vt = sin(uTemps * 1.6 + oVent.x * 0.31 + oVent.z * 0.23) * 0.5 + sin(uTemps * 3.7 + oVent.x * 0.8 + position.y * 3.0) * 0.2;
@@ -968,12 +971,13 @@ class Espece {
       this.iB.castShadow = this.ombre && this.ombreLoin;
     }
   }
-  remplir(cx, cz) {
+  // k : on repousse la bascule vers la version fine (le montage de l'arrivée, voir flore().maj). La limite lointaine, elle, ne bouge pas.
+  remplir(cx, cz, k = 1) {
     if (!this.n) return;
     this.dernier = [cx, cz];
     const L = this.liste, H = this.iH.instanceMatrix.array, CH = this.iH.instanceColor.array, B = this.iB?.instanceMatrix.array, CB = this.iB?.instanceColor.array;
     const Mo = this.iM?.instanceMatrix.array, CM = this.iM?.instanceColor.array;
-    const r1 = this.loinH * this.loinH, r2 = this.loinB * this.loinB, rM = this.loinM * this.loinM;
+    const r1 = Math.min(this.loinH * k, this.loinB) ** 2, r2 = this.loinB * this.loinB, rM = Math.max(this.loinM * this.loinM, r1);
     let nh = 0, nb = 0, nm = 0;
     for (let i = 0; i < this.n; i += 1) {
       const dx = L[i * 8] - cx, dz = L[i * 8 + 2] - cz, d = dx * dx + dz * dz;
@@ -1005,6 +1009,22 @@ class Espece {
     if (this.iM) poser(this.iM, nm);
     if (this.iB) poser(this.iB, nb);
   }
+}
+
+/* D'où l'on règle les plantes et les pierres : le perso, ou la caméra du montage de l'arrivée (main.js passe alors sa position, un Vector3).
+   saut : le centre a sauté (une coupe du montage, un perso déplacé d'un coup, le passage de l'un à l'autre). Il faut alors tout refaire sur-le-champ :
+   espèce par espèce, on verrait les plantes changer de dessin par paquets, pendant une demi-seconde, alors que rien ne bouge.
+   k : la caméra du montage est basse, au ras des herbes, et le plan est court ; le dessin fin y va un peu plus loin, pour que sa bascule se voie moins. */
+function suiviDuCentre() {
+  let ax = 1e9, az = 1e9, avantRegard = null;
+  return (c) => {
+    const regard = Boolean(c.isVector3);
+    const saut = regard !== avantRegard || Math.hypot(c.x - ax, c.z - az) > 6;
+    ax = c.x;
+    az = c.z;
+    avantRegard = regard;
+    return { regard, saut, k: regard ? 1.5 : 1 };
+  };
 }
 
 // ---------------------------------------------------------------------------------------- la population
@@ -1058,12 +1078,23 @@ export function flore(libre, qualite = {}) {
   const ton = () => { const k = 0.86 + r() * 0.28; return [k * (0.96 + r() * 0.08), k, k * (0.92 + r() * 0.12)]; };
   // Sous les chênes, c'est un pays d'herbe, pas de désert : les grands cactus s'y font rares. Le hasard est tiré quand même, le reste de la flore ne bouge pas.
   const CACTUS = /^(saguaro|figuier|cholla|barrique|josue)/;
+  /* Une plante tient-elle sur son pied ? Au bord d'une berge ou d'une paroi, le vrai sol peut tomber sous elle alors que la pente lue sur la grille paraît douce.
+     Un tronc ne doit pas montrer plus de 20 cm de vide sous lui ; une touffe, pas plus du quart de sa hauteur. Là où la grille est douce (moins de 0,2)
+     et d'accord avec le vrai sol, on ne mesure rien. Ailleurs on regarde : la grille lisse en pente de 0,3 ou 0,4 une marche d'un mètre, plus fine qu'elle. */
+  const TRONC = { saguaro: (h) => 0.15 + 0.026 * h, josue: () => 0.35, chene: () => 0.5, genevrier: () => 0.4, ocotillo: () => 0.2 };
+  const tient = (nom, x, z, y, h) => {
+    if (R.pente(x, z) < 0.2 && Math.abs(y - R.hauteur(x, z)) < 0.25) return true;
+    const famille = nom.replace(/\d+$/, ""), tronc = TRONC[famille];
+    const pied = tronc ? tronc(h) : h * (famille === "herbe" || famille === "grande" ? 0.25 : 0.3);
+    return y - R.solSous(x, z, pied, pied < 0.5 ? 4 : 8, y + 0.02) <= (tronc ? 0.2 : Math.max(0.2, h * 0.25));
+  };
   const pose = (nom, x, z, hauteur) => {
     const e = especes[nom];
     if (!e) return;
     const y = R.hauteurFine(x, z);
     const a = r() * 6.283, t = ton();
     if (CACTUS.test(nom) && densiteChene(x, z) * 1.4 > tache(x, z)) return;
+    if (!tient(nom, x, z, y - 0.02, hauteur)) return;
     e.ajoute(x, y - 0.02, z, hauteur, a, t);
   };
   // Le sol décide : en plaques, jamais de manière uniforme.
@@ -1163,7 +1194,7 @@ export function flore(libre, qualite = {}) {
   {
     const q = hasard(4321);
     const V = R.LIGNES.VOIE_FINE, i0 = R.TUNNEL ? R.TUNNEL.ib : V.length;
-    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (e) e.ajoute(x, R.hauteurFine(x, z) - 0.02, z, h, q() * 6.283, ton()); };
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (!e) return; const y = R.hauteurFine(x, z) - 0.02, a = q() * 6.283, t = ton(); if (tient(nom, x, z, y, h)) e.ajoute(x, y, z, h, a, t); };
     for (let i = i0; i < V.length - 1; i += 1) {
       const [ax, az] = V[i], [bx, bz] = V[i + 1];
       if (Math.hypot(ax, az) < 170) break;
@@ -1193,7 +1224,7 @@ export function flore(libre, qualite = {}) {
   // Le rebord du plateau : pas une dune lisse. Du maquis accroché à la pente, quelques saguaros sur le replat.
   {
     const q = hasard(5151);
-    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (e) e.ajoute(x, R.hauteurFine(x, z) - 0.02, z, h, q() * 6.283, ton()); };
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (!e) return; const y = R.hauteurFine(x, z) - 0.02, a = q() * 6.283, t = ton(); if (tient(nom, x, z, y, h)) e.ajoute(x, y, z, h, a, t); };
     const RB = R.REBORD;
     for (let i = 1; i < RB.length; i += 1) {
       const [ax, az] = RB[i - 1], [bx, bz] = RB[i], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
@@ -1212,7 +1243,7 @@ export function flore(libre, qualite = {}) {
      jusqu'aux collines du fond. Des touffes basses et des broussailles sèches ; les saguaros y restent rares. Son propre hasard : le reste de la flore ne bouge pas. */
   {
     const q = hasard(6262);
-    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (e) e.ajoute(x, R.hauteurFine(x, z) - 0.02, z, h, q() * 6.283, ton()); };
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (!e) return; const y = R.hauteurFine(x, z) - 0.02, a = q() * 6.283, t = ton(); if (tient(nom, x, z, y, h)) e.ajoute(x, y, z, h, a, t); };
     for (let k = 0, faits = 0; k < nb(4600) * 6 && faits < nb(4600); k += 1) {
       const a = Math.PI * (0.62 + q() * 0.76), d = 85 + 1300 * q() ** 1.4;
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -1282,24 +1313,28 @@ export function flore(libre, qualite = {}) {
   const liste = Object.values(especes);
   let total = 0;
   for (const e of liste) { e.batir(groupe); total += e.n || 0; }
-  // Un peu à chaque image : c'est invisible, et ça ne coûte rien.
-  let tour = 0, debut = true;
+  /* Un peu à chaque image : c'est invisible, et ça ne coûte rien. Le centre est le perso ; pendant le montage de l'arrivée en train, main.js passe
+     la position de la caméra (un Vector3) : elle est posée loin du perso, et les plantes qu'on voit sont autour d'elle, pas autour de la voiture qui passe. */
+  let tour = 0;
+  const suivi = suiviDuCentre();
   return {
     inst: groupe,
     nb: total,
     maj(t, corps) {
       uTemps.value = t;
       if (!corps) return;
+      const { regard, saut, k } = suivi(corps);
+      uEfface.value = regard ? 0 : 1;
       uPerso.value.set(corps.x, corps.z);
-      if (debut) {
-        for (const e of liste) e.remplir(corps.x, corps.z);
-        debut = false;
+      if (saut) {
+        for (const e of liste) e.remplir(corps.x, corps.z, k);
         return;
       }
-      for (let k = 0; k < 2; k += 1) {
+      // La caméra du montage file avec le train, à quinze mètres par seconde : on suit plus vite, pour que la bascule du dessin fin se fasse par petites bandes.
+      for (let i = 0, n = regard ? 8 : 2; i < n; i += 1) {
         const e = liste[tour];
         tour = (tour + 1) % liste.length;
-        if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * 0.08) e.remplir(corps.x, corps.z);
+        if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * k * 0.08) e.remplir(corps.x, corps.z, k);
       }
     },
   };
@@ -1353,12 +1388,15 @@ export function pierres(libre, qualite = {}) {
   const gros = [0, 1, 2].map((i) => new Espece(geoCaillou(31 + i * 19, 2), geoCaillou(31 + i * 19, 1), mat, 160, 2200, { ombreLoin: false }));
   const moyens = [0, 1, 2].map((i) => new Espece(geoCaillou(131 + i * 13, 1), geoCaillou(131 + i * 13, 0), mat, 70, 500));
   const gravier = [0, 1].map((i) => new Espece(geoCaillou(231 + i * 17, 1), geoCaillou(231 + i * 17, 0), mat, 22, 64, { ombre: false }));
-  const ajoute = (x, z, s, lot) => {
-    const e = lot[Math.floor(r() * lot.length)];
-    e.ajoute(x, R.hauteur(x, z) + s * 0.1, z, s, r() * 6.283, ton());
+  /* Une pierre, sur son vrai sol (relief.js, assise) : enfoncée si elle flotte un peu sur une pente, écartée si elle déborde dans le vide.
+     Les dés sont tirés avant, toujours : une pierre écartée ne change ni la forme, ni la teinte, ni le tour des suivantes. y : une hauteur déjà décidée (plan.js), ou null si on l'a écartée. */
+  const ajoute = (x, z, s, lot, y) => {
+    const e = lot[Math.floor(r() * lot.length)], a = r() * 6.283, t = ton();
+    const yP = y === undefined ? R.assise(x, z, s, R.hauteur(x, z) + s * 0.1) : y;
+    if (yP !== null) e.ajoute(x, yP, z, s, a, t);
   };
   const N = P.plantes();
-  for (const b of N.rochers) ajoute(b.x, b.z, b.s, gros);
+  for (const b of N.rochers) ajoute(b.x, b.z, b.s, gros, b.ecarte ? null : b.y);
   // Tout le long du rebord : des blocs tombés, au pied du ressaut.
   {
     const q = hasard(3141);
@@ -1426,16 +1464,20 @@ export function pierres(libre, qualite = {}) {
   }
   const liste = [...gros, ...moyens, ...gravier];
   for (const e of liste) e.batir(groupe);
-  let tour = 0, debut = true;
+  let tour = 0;
+  const suivi = suiviDuCentre();
+  // Comme pour les plantes : le centre est le perso, ou la caméra du montage ; après un saut, tout est refait d'un coup.
   groupe.userData.maj = (corps) => {
-    if (debut) {
-      for (const e of liste) e.remplir(corps.x, corps.z);
-      debut = false;
+    const { regard, saut, k } = suivi(corps);
+    if (saut) {
+      for (const e of liste) e.remplir(corps.x, corps.z, k);
       return;
     }
-    const e = liste[tour];
-    tour = (tour + 1) % liste.length;
-    if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * 0.1) e.remplir(corps.x, corps.z);
+    for (let i = 0, n = regard ? 3 : 1; i < n; i += 1) {
+      const e = liste[tour];
+      tour = (tour + 1) % liste.length;
+      if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * k * 0.1) e.remplir(corps.x, corps.z, k);
+    }
   };
   return groupe;
 }

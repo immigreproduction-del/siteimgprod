@@ -88,6 +88,13 @@ const horsTete = (X, Y) => [TETE.x + X * TU[0] + Y * TV[0], TETE.y + X * TU[1] +
    L'œil est haut et en arrière : au tiers de la tête depuis la nuque, au bord du front, là où la tête est la plus large. Il saille sur le côté :
    de face, on voit les deux yeux dépasser du contour ; de trois quarts, il est au coin du front, pas au milieu de la joue. */
 const OEIL = [0.196, -0.056, 0.11], MORS = [0.47, -0.138, 0.064];
+/* La fente de l'œil, dans le repère du cheval : une amande de 5 cm, dont le coin du nez est un peu plus bas que le coin de la tempe
+   (la tête descend de 47°, l'œil reste presque à l'horizontale). La paupière du haut monte plus que celle du bas, et culmine en arrière du milieu. */
+const AMANDE = { L: 0.0275, haut: 0.0178, bas: 0.0125, a: -0.25 };
+const AE = [Math.cos(AMANDE.a), Math.sin(AMANDE.a)], AF = [-Math.sin(AMANDE.a), Math.cos(AMANDE.a)];
+// Le bord de l'amande, pour s de -1 (la tempe) à 1 (le nez) : la hauteur de la paupière du haut et celle du bas.
+const bordHaut = (s) => AMANDE.haut * (1 - s * s) * (1 - 0.28 * s);
+const bordBas = (s) => AMANDE.bas * (1 - s * s) ** 1.1;
 const teteBrute = (X, Y, z) => {
   let d = ov(X, Y, z, 0.115, -0.075, 0, 0.15, 0.09, 0.097);                     // le crâne
   d = fond(d, ov(X, Y, z, 0.2, -0.03, 0, 0.12, 0.05, 0.102), 0.05);             // le front, large et plat
@@ -301,9 +308,10 @@ function couleurPeau(r, x, y, zz, ao, fin = 1) {
     }
     // Le museau plus sombre, la peau fine et sans poil des lèvres et des naseaux.
     c = melange(c, [0.06, 0.045, 0.04], pasDouce(0.455, 0.535, X) * 0.78);
-    // Le tour de l'œil : la paupière et le creux sous l'œil sont plus foncés.
-    const oeil = Math.hypot(X - OEIL[0], (Y - OEIL[1]) * 1.1, (z - OEIL[2]) * 0.8);
-    c = melange(c, [c[0] * 0.45, c[1] * 0.42, c[2] * 0.42], pasDouce(0.048, 0.026, oeil) * 0.6);
+    // Le tour de l'œil : la peau presque nue autour de l'amande est plus foncée, un peu plus large au-dessus (le pli de la paupière).
+    const ox = x - CENTRE_OEIL[0], oy = y - CENTRE_OEIL[1], os = (ox * AE[0] + oy * AE[1]) / AMANDE.L, ot = ox * AF[0] + oy * AF[1];
+    const oeil = Math.hypot(os * 0.9, ot / (ot > 0 ? AMANDE.haut * 1.25 : AMANDE.bas));
+    if (z > 0.05) c = melange(c, [c[0] * 0.45, c[1] * 0.42, c[2] * 0.42], pasDouce(1.75, 1.05, oeil) * 0.55);
     // Les naseaux, la bouche : de petites ombres nettes.
     if (Math.hypot((X - 0.562) / 0.02, (Y + 0.062) / 0.03, (z - 0.047) / 0.017) < 1.15) c = [0.008, 0.006, 0.006];
     if (X > 0.43 && Y < -0.14) c = melange(c, [0.05, 0.04, 0.04], 0.5);
@@ -430,11 +438,85 @@ function bride(F, projeter, lod, oeilleres = false) {
     F.dans(bx, by, bz, 0, 0, TETE.a + Math.PI / 2);
     F.tube("fer", lisser([[0, 0.022, 0, 0.0045], [0.022, 0, 0, 0.0045], [0, -0.022, 0, 0.0045], [-0.022, 0, 0, 0.0045], [0, 0.022, 0, 0.0045]], 2), { c: BOUCLE, cotes: 4, bouts: false });
     F.sors();
-    // Les œillères : deux lentilles de cuir sur le côté de l'œil, qui lui cachent l'arrière.
+    /* Les œillères d'un cheval de trait : une plaque de cuir carrée aux coins ronds, tenue à 3 cm de la joue par le montant, centrée sur l'œil,
+       le bord avant plus écarté que l'arrière (le cheval voit devant lui, pas sur les côtés). Un liseré clair et une rosette de laiton :
+       c'est une pièce du harnais, pas une tache sombre sur la tête. Ronde et brune, collée à l'œil, elle se lisait comme un œil énorme. */
     if (oeilleres) {
-      const o = projeter(...horsTete(OEIL[0] - 0.012, OEIL[1] + 0.006), s * OEIL[2], 0.012);
-      F.boule("cuir", 0.046, { x: o[0], y: o[1], z: o[2] + s * 0.014, c: "#33200f", sx: 1.05, sy: 0.85, sz: 0.3, segs: lod === 0 ? 8 : 4 });
+      // Elle pend presque d'aplomb, à peine inclinée comme la tête : penchée avec le chanfrein, le carré se lisait comme un losange.
+      const o = projeter(...horsTete(OEIL[0] - 0.008, OEIL[1] + 0.004), s * OEIL[2], 0.027), rz = TETE.a + 0.6;
+      const lw = 0.1, lh = 0.088, ec = 0.009;
+      // Le porte-œillère : une courroie qui monte du haut de la plaque au frontal, et la tient écartée.
+      const h = [o[0] - Math.sin(rz) * lh * 0.45, o[1] + Math.cos(rz) * lh * 0.45, o[2]];
+      const f = projeter(...horsTete(0.012, 0.0), s * 0.09, 0.008);
+      F.tube("cuir", lisser([[...h, t * 0.7], [(h[0] + f[0]) / 2, (h[1] + f[1]) / 2, (h[2] + f[2]) / 2 + s * 0.006, t * 0.7], [...f, t * 0.7]], 2), { c: CUIR, cotes: 4, ecr: ep, bouts: false });
+      F.dans(o[0], o[1], o[2], 0, 0, rz);
+      F.dans(0, 0, 0, 0, -s * 0.26, 0);
+      F.boite("cuir", lw, lh, ec, { c: "#23150d", ch: 0.004 });
+      if (lod === 0) {
+        // Le liseré, sur la face qui regarde dehors : un cadre aux coins ronds.
+        const zf = s * (ec / 2 + 0.001), cadre = [];
+        const rx = lw / 2 - 0.007, ry = lh / 2 - 0.007, rc = 0.014;
+        for (let k = 0; k <= 32; k += 1) {
+          const a = (k / 32) * Math.PI * 2, cx = Math.cos(a), cy = Math.sin(a);
+          // Un rectangle aux coins ronds : un cercle de rayon rc, poussé vers chaque coin.
+          cadre.push([Math.sign(cx) * (rx - rc) + cx * rc, Math.sign(cy) * (ry - rc) + cy * rc, zf, 0.0028]);
+        }
+        F.tube("cuir", cadre, { c: "#7a5232", cotes: 4, ecr: 0.6, bouts: false });
+        F.boule("laiton", 0.011, { z: s * (ec / 2), c: BOUCLE, sz: 0.4, segs: 6 });
+      }
+      F.sors();
+      F.sors();
     }
+  }
+}
+/* Les yeux : ni globe ni bouton posé sur la tête, mais une amande sombre logée dans l'orbite, qui affleure la peau.
+   La lentille épouse la joue : ses bords sont juste sous la peau (le contour de l'œil est donc la coupe nette de la peau, sans couture),
+   son milieu bombe de quelques millimètres, comme la cornée. Dessus, le liseré noir des paupières (la peau nue autour de l'œil d'un cheval),
+   plus épais en haut, où la paupière fait un pli sous l'arcade ; un petit reflet vers l'avant. De loin, la lentille seule suffit. */
+const CENTRE_OEIL = horsTete(OEIL[0], OEIL[1]);
+function surAmande(projeter, side, s, t, marge) {
+  const x = CENTRE_OEIL[0] + AE[0] * s * AMANDE.L + AF[0] * t, y = CENTRE_OEIL[1] + AE[1] * s * AMANDE.L + AF[1] * t;
+  return projeter(x, y, side * OEIL[2], marge);
+}
+function yeux(F, projeter, lod) {
+  const fin = lod === 0;
+  // Le maillage grossier de la peau, de loin, s'écarte du volume de plus d'un centimètre : la lentille s'en écarte d'autant.
+  const bord = fin ? -0.0015 : 0.003, bombe = fin ? 0.003 : 0.007;
+  const ni = fin ? 13 : 5, nj = fin ? 7 : 3;
+  const SOMBRE = [0.022, 0.013, 0.01], MILIEU = [0.05, 0.029, 0.018], FOND = [0.15, 0.085, 0.045];
+  for (const side of [-1, 1]) {
+    const grille = [];
+    for (let i = 0; i < ni; i += 1) {
+      const s = -0.97 + (1.94 * i) / (ni - 1), ligne = [];
+      for (let j = 0; j < nj; j += 1) {
+        // De ce côté-ci, on parcourt l'amande de haut en bas : la normale regarde dehors des deux côtés.
+        const u = side > 0 ? 1 - (2 * j) / (nj - 1) : -1 + (2 * j) / (nj - 1);
+        const t = u >= 0 ? u * bordHaut(s) : u * bordBas(s);
+        ligne.push(surAmande(projeter, side, s, t, bord + (bombe - bord) * (1 - s * s) * (1 - u * u)));
+      }
+      grille.push(ligne);
+    }
+    // Sombre sous la paupière du haut, un fond brun chaud vers le bas : l'iris qu'on devine dans l'œil d'un cheval.
+    F.nappe("oeil", grille, {
+      couleur: (i, j) => {
+        const u = side > 0 ? 1 - (2 * j) / (nj - 1) : -1 + (2 * j) / (nj - 1);
+        return u > 0 ? melange(MILIEU, SOMBRE, u) : melange(MILIEU, FOND, -u * 0.8);
+      },
+    });
+    if (!fin) continue;
+    // Les paupières : un liseré noir, plus épais en haut, qui finit en pointe aux deux coins.
+    for (const [haut, r0] of [[true, 0.0034], [false, 0.0021]]) {
+      const pts = [];
+      for (let k = 0; k <= 16; k += 1) {
+        const s = -1.04 + (2.08 * k) / 16, sc = Math.max(-1, Math.min(1, s));
+        const t = haut ? bordHaut(sc) + 0.0012 : -bordBas(sc) - 0.0008;
+        pts.push([...surAmande(projeter, side, s, t, 0.0012), r0 * (0.3 + 0.7 * Math.sin(((k / 16) * Math.PI)) ** 0.6)]);
+      }
+      F.tube("oeil", pts, { c: "#120a07", cotes: 5, ecr: 0.55, bouts: false });
+    }
+    // Le reflet : une petite tache claire, en haut vers l'avant.
+    const r = surAmande(projeter, side, 0.3, bordHaut(0.3) * 0.42, bombe + 0.0006);
+    F.boule("oeil", 0.0031, { x: r[0], y: r[1], z: r[2], c: "#e6ddcc", sx: 1.3, sy: 0.8, sz: 0.3, segs: 4 });
   }
 }
 // Les rênes : du mors au pommeau, ou jusqu'au garrot.
@@ -798,17 +880,8 @@ export function fabriquerModele(lod, tenue, numCouv) {
   } else {
     renes(F, lod, (s) => [0.92 - s * 0, 1.42, s * 0.2, 0.007]);
   }
-  // Les yeux : un globe brun foncé légèrement saillant, une pupille horizontale, un reflet ; la paupière est peinte sur la peau tout autour.
-  for (const s of [-1, 1]) {
-    const p = projeter(...horsTete(OEIL[0], OEIL[1]), s * OEIL[2], 0.004);
-    const sg = lod === 0 ? 8 : 4;
-    // Il regarde sur le côté et un peu vers l'avant : de face, on en voit le bord.
-    F.dans(p[0], p[1], p[2], 0, s * 0.38, 0);
-    F.boule("oeil", 0.027, { c: "#2a160c", sx: 1.15, sy: 0.86, sz: 0.62, segs: sg });
-    F.boule("oeil", 0.017, { x: 0.002, y: -0.001, z: s * 0.007, c: "#060403", sx: 1.2, sy: 0.76, sz: 0.5, segs: sg });
-    F.boule("oeil", 0.0075, { x: 0.01, y: 0.01, z: s * 0.014, c: "#f2f0ea", segs: 3 });
-    F.sors();
-  }
+  // Les yeux, logés dans l'orbite : voir yeux().
+  yeux(F, projeter, lod);
   // On rassemble : la peau, puis le reste. Chaque sommet reçoit ses os.
   const n0 = peau.pos.length / 3;
   let total = n0;
