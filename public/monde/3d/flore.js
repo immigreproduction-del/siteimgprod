@@ -1,7 +1,8 @@
 /* Armadillo en 3D — ce qui pousse et ce qui traîne par terre. Plus aucune silhouette découpée : chaque plante a de vrais volumes, écrits en code, que la lumière modèle et que le moteur encre comme le reste de la ville.
    Les saguaros ont leurs côtes, les figuiers leurs raquettes, la sauge ses feuilles, l'herbe ses brins. Le feuillage reçoit des normales « en boule » : il se modèle comme une masse, à la manière d'un décor peint, et non comme un tas de petits plans.
    Chaque plante existe en deux finesses ; une seule liste par espèce, remplie selon la distance au joueur, un peu à chaque image.
-   Ce qui pousse où suit le vrai Cholla Springs : saguaros, figuiers de Barbarie et maquis partout, cholla et chamisa par endroits, l'arbre de Josué seulement au sud-ouest, des genévriers sur les mesas. */
+   Ce qui pousse où suit le vrai Cholla Springs : saguaros, figuiers de Barbarie et maquis partout, cholla et chamisa par endroits, l'arbre de Josué seulement au sud-ouest, des genévriers sur les mesas ;
+   à l'est, sur Mescalero et autour de MacFarlane's Ranch, un pays d'herbe planté de chênes. */
 import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import * as K from "./kit.js";
@@ -14,6 +15,17 @@ function hasard(graine) {
 const mel = (a, b, t) => a + (b - a) * t;
 const hex = (s) => { const c = new THREE.Color(s); return [c.r, c.g, c.b]; };
 const melC = (a, b, t) => [mel(a[0], b[0], t), mel(a[1], b[1], t), mel(a[2], b[2], t)];
+const lisseF = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Un tirage fixé par le lieu : le même endroit donne toujours le même nombre, sans rien prendre aux suites de hasard.
+const tache = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
+/* La zone de secours des chênes, tant que le relief ne dit pas où ils poussent (couvert) : le dessus de Mescalero, une ellipse à l'est de la ville,
+   et, moins serré, le pays autour de MacFarlane's Ranch. Par plaques : des bosquets, et des prés entre eux. */
+function couvertSecours(x, z) {
+  const e = Math.hypot((x - 920) / 330, (z - 120) / 230), d = Math.hypot(x - 1480, z + 240) / 380;
+  if (e > 1 && d > 1) return 0;
+  const k = Math.max(1 - lisseF(0.72, 1, e), 0.45 * (1 - lisseF(0.6, 1, d)));
+  return k * Math.min(1, Math.max(0, (R.fbm(x * 0.007 + 13, z * 0.007 - 5, 3) - 0.26) * 3));
+}
 
 // ---------------------------------------------------------------------------------------- une forme qu'on remplit
 class Forme {
@@ -113,6 +125,17 @@ const ICO0 = new THREE.IcosahedronGeometry(1, 0);
 const ICO0_P = (() => {
   const vus = new Map(), pts = [], idx = [];
   const p = ICO0.attributes.position;
+  for (let i = 0; i < p.count; i += 1) {
+    const cle = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+    if (!vus.has(cle)) { vus.set(cle, pts.length); pts.push([p.getX(i), p.getY(i), p.getZ(i)]); }
+    idx.push(vus.get(cle));
+  }
+  return { pts, idx };
+})();
+// Plus ronde encore : les grosses masses d'un arbre vu de près, dont le contour ne doit pas montrer ses facettes.
+const ICO2_P = (() => {
+  const vus = new Map(), pts = [], idx = [];
+  const p = new THREE.IcosahedronGeometry(1, 2).attributes.position;
   for (let i = 0; i < p.count; i += 1) {
     const cle = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
     if (!vus.has(cle)) { vus.set(cle, pts.length); pts.push([p.getX(i), p.getY(i), p.getZ(i)]); }
@@ -500,6 +523,130 @@ function genevrier(graine, tons, fin) {
   }
   return F.geo();
 }
+/* Le chêne de Mescalero (le chêne bleu des collines de Californie, dans le vrai) : un tronc court et tordu, un peu penché, évasé au pied, qui se partage vers le tiers
+   de sa hauteur en deux ou trois charpentières ; chacune se divise à mi-chemin et porte quelques masses de feuillage. La couronne est aussi large que haute, faite de ces
+   masses rondes, avec des jours entre elles : de loin, ce sont elles qu'on lit, comme sur les plateaux de RDR1.
+   Le feuillage est modelé comme un décor peint, pas comme un nuage de feuilles : chaque touffe reçoit une normale mêlée de la sienne et de celle de toute la couronne.
+   La couronne entière a ainsi un côté au soleil et un côté à l'ombre, et chaque touffe y garde son relief. Le dessous et le cœur sont plus sombres, le haut plus doré.
+   Le port se tire d'abord, dans le même ordre pour les trois finesses : c'est le même arbre. finesse 2 : de près, des masses lisses, des touffes qui en débordent, des lobes
+   sur le pourtour, toutes les branches. 1 : à mi-distance, une boule par masse, les touffes en plus simple. 0 : de loin, une boule à vingt faces par masse,
+   le tronc et les charpentières, qu'on voit sous la couronne. Hauteur 1 : la taille se règle sur l'instance. */
+function chene(graine, tons, port, finesse) {
+  const F = new Forme();
+  const r = hasard(graine), rb = hasard(graine * 3 + 7);
+  const { large, haut, nb, penche, fourche, jours = 0 } = port;
+  const ecorce = [hex("#342b24"), hex("#74685a")];
+  // La fourche : au tiers, déportée du côté où l'arbre penche. La couronne penche avec lui.
+  const aP = r() * 6.283, kP = penche * (0.6 + r() * 0.8);
+  const Fk = [Math.cos(aP) * kP, fourche * (0.9 + r() * 0.2), Math.sin(aP) * kP];
+  const C = [Fk[0] * 1.6, Fk[1] + haut * 0.95, Fk[2] * 1.6];
+  // Les masses : une ceinture autour de la couronne, à des hauteurs différentes, rangée par azimut ; puis une ou deux en haut, qui ferment le dôme.
+  const M = [];
+  const rot = r() * 6.283, kR = large / 0.5;
+  for (let i = 0; i < nb; i += 1) {
+    const az = rot + (i / nb) * 6.283 + (r() - 0.5) * 0.7;
+    const el = -0.46 + r() * 0.74, k = 0.5 + r() * 0.14 + jours * 0.18, h = Math.sqrt(1 - el * el);
+    M.push({ c: [C[0] + Math.cos(az) * large * h * k, C[1] + el * haut * k, C[2] + Math.sin(az) * large * h * k], ra: (0.18 + r() * 0.07) * kR * (1 - jours * 0.14), az, el });
+  }
+  for (let i = 0; i < (jours ? 1 : 2); i += 1) {
+    const a = r() * 6.283, d = r() * large * 0.28;
+    M.push({ c: [C[0] + Math.cos(a) * d, C[1] + haut * (0.5 + r() * 0.16), C[2] + Math.sin(a) * d], ra: (0.19 + r() * 0.06) * kR, az: a, el: 1 });
+  }
+  // Au cœur, une masse qui bouche les trous de la couronne ; le vieux penché, lui, garde ses jours.
+  if (!jours) M.push({ c: [C[0], C[1] - haut * 0.1, C[2]], ra: 0.25 * kR, az: rot, el: 0.5 });
+  // Dans chaque masse, les touffes : la masse elle-même, un peu moins grosse, et une ou deux qui débordent vers dehors et vers le haut.
+  for (const m of M) {
+    m.S = [[m.c[0], m.c[1], m.c[2], m.ra * 0.86]];
+    const nS = 1 + Math.floor(r() * 1.8);
+    for (let j = 0; j < nS; j += 1) {
+      const a = m.az + (r() - 0.5) * 2.6, e = (r() - 0.2) * 1.2, d = m.ra * (0.42 + r() * 0.18);
+      m.S.push([m.c[0] + Math.cos(a) * Math.cos(e) * d, m.c[1] + Math.sin(e) * d * 0.75, m.c[2] + Math.sin(a) * Math.cos(e) * d, m.ra * (0.52 + r() * 0.16)]);
+    }
+  }
+  // Le tronc : court, tordu, évasé au pied ; l'écorce en côtes.
+  const eT = 0.05 * (0.9 + r() * 0.25);
+  const t1 = [Fk[0] * 0.15 + (r() - 0.5) * 0.04, Fk[1] * 0.36, Fk[2] * 0.15 + (r() - 0.5) * 0.04];
+  const t2 = [Fk[0] * 0.7 + (r() - 0.5) * 0.05, Fk[1] * 0.72, Fk[2] * 0.7 + (r() - 0.5) * 0.05];
+  /* Les charpentières : de la fourche, chacune vers un groupe de masses voisines ; elles se divisent au coude, et les branches gagnent chaque masse en s'arquant,
+     pour s'arrêter dans le feuillage. Les masses du haut prennent la charpentière la plus proche. */
+  const nP = jours ? 2 : 2 + Math.floor(r() * 2);
+  const ceinture = M.slice(0, nb);
+  const charp = [];
+  for (let g = 0; g < nP; g += 1) {
+    const grp = ceinture.slice(Math.floor((g * nb) / nP), Math.floor(((g + 1) * nb) / nP));
+    const mx = grp.reduce((s, m) => s + m.c[0], 0) / grp.length, my = grp.reduce((s, m) => s + m.c[1], 0) / grp.length, mz = grp.reduce((s, m) => s + m.c[2], 0) / grp.length;
+    const f = 0.42 + r() * 0.12;
+    const J = [Fk[0] + (mx - Fk[0]) * f + (r() - 0.5) * 0.04, Fk[1] + (my - Fk[1]) * f * 0.8 + 0.02, Fk[2] + (mz - Fk[2]) * f + (r() - 0.5) * 0.04];
+    const mi = [(Fk[0] + J[0]) / 2 + (r() - 0.5) * 0.04, (Fk[1] + J[1]) / 2 - 0.01, (Fk[2] + J[2]) / 2 + (r() - 0.5) * 0.04];
+    charp.push({ pts: [[Fk[0], Fk[1] - 0.04, Fk[2]], mi, J], J, grp });
+  }
+  for (const m of M.slice(nb)) charp.reduce((a, b) => (Math.hypot(a.J[0] - m.c[0], a.J[2] - m.c[2]) < Math.hypot(b.J[0] - m.c[0], b.J[2] - m.c[2]) ? a : b)).grp.push(m);
+  const branches = [];
+  for (const c of charp) {
+    for (const m of c.grp) {
+      const tg = [m.c[0] + (C[0] - m.c[0]) * 0.2, m.c[1] - m.ra * 0.3, m.c[2] + (C[2] - m.c[2]) * 0.2];
+      const mi = [(c.J[0] + tg[0]) / 2 + (r() - 0.5) * 0.04, (c.J[1] + tg[1]) / 2 + 0.02 + r() * 0.03, (c.J[2] + tg[2]) / 2 + (r() - 0.5) * 0.04];
+      branches.push({ m, pts: [c.J, mi, tg] });
+    }
+  }
+  // La hauteur de l'arbre : tout est ramené à 1.
+  const kN = 1 / Math.max(...M.map((m) => m.c[1] + m.ra * 0.82 * 1.05));
+
+  // La normale de la couronne, et le ton : sombre dessous et au cœur, doré en haut et au bord.
+  const nC = (x, y, z) => { const v = [(x - C[0]) / large, (y - C[1]) / haut, (z - C[2]) / large], l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const tonF = (x, y, z, ux, uy, uz) => {
+    const gh = Math.min(1, Math.max(0, (y - (C[1] - haut)) / (2 * haut)));
+    const n = nC(x, y, z);
+    const t = Math.min(1, Math.max(0, 0.1 + uy * 0.26 + gh * 0.5 + (n[0] * ux + n[1] * uy + n[2] * uz) * 0.2));
+    return t < 0.55 ? melC(tons[0], tons[1], t / 0.55) : melC(tons[1], tons[2], (t - 0.55) / 0.45);
+  };
+  const touffe = (cx, cy, cz, ra, src, bosses, vent) => {
+    const base = F.p.length / 3;
+    for (const [x, y, z] of src.pts) {
+      const k = 1 + (rb() - 0.5) * bosses;
+      const px = cx + x * ra * k, py = cy + y * ra * 0.82 * k, pz = cz + z * ra * k;
+      const n = nC(px, py, pz);
+      F.sommet(px, py, pz, x * 0.55 + n[0] * 0.45, y * 0.55 + n[1] * 0.45 + 0.1, z * 0.55 + n[2] * 0.45, tonF(px, py, pz, x, y, z), vent);
+    }
+    for (let i = 0; i < src.idx.length; i += 3) F.tri(base + src.idx[i], base + src.idx[i + 1], base + src.idx[i + 2]);
+  };
+  const bois = (t, cr) => melC(ecorce[0], ecorce[1], cr * 0.6 + 0.1);
+
+  // Le bois.
+  tube(F, lisser([[0, -0.04, 0], t1, t2, Fk], [1, 3, 8][finesse]), (t) => eT * (1 - t * 0.32) * (1 + Math.max(0, 0.14 - t) * 4.5), { rad: [5, 7, 11][finesse], cotes: finesse === 2 ? 6 : 0, ampl: 0.1, couleur: (t, cr) => melC(ecorce[0], ecorce[1], cr * 0.7 + t * 0.15) });
+  for (const c of charp) tube(F, lisser(c.pts, [1, 2, 4][finesse]), (t) => eT * (0.66 - t * 0.24), { rad: [3, 5, 8][finesse], couleur: bois, vent: (t) => t * 0.02 });
+  if (finesse > 0) {
+    for (const b of branches) {
+      tube(F, lisser(b.pts, finesse === 2 ? 3 : 1), (t) => eT * (0.38 - t * 0.2), { rad: finesse === 2 ? 6 : 4, couleur: bois, vent: (t) => 0.02 + t * 0.04 });
+      // De près, les rameaux : du bout de la branche vers chaque touffe qui déborde.
+      if (finesse === 2) for (const s of b.m.S.slice(1)) tube(F, [b.pts[2], [s[0], s[1] - s[3] * 0.3, s[2]]], (t) => eT * (0.17 - t * 0.09), { rad: 4, couleur: () => ecorce[0], vent: (t) => 0.06 + t * 0.06 });
+    }
+  }
+  // Le feuillage.
+  for (const m of M) {
+    // La boule qui enveloppe les touffes de la masse : un peu moins grosse que leur réunion, pour que l'arbre ne gonfle pas en s'éloignant.
+    const env = Math.max(...m.S.map((s) => Math.hypot(s[0] - m.c[0], (s[1] - m.c[1]) / 0.82, s[2] - m.c[2]) + s[3])) * 0.92;
+    if (finesse === 0) { touffe(m.c[0], m.c[1], m.c[2], env, ICO0_P, 0.16, 0.08); continue; }
+    if (finesse === 1) {
+      touffe(m.c[0], m.c[1], m.c[2], m.ra * 0.9, ICO_P, 0.16, 0.08);
+      for (const s of m.S.slice(1)) touffe(s[0], s[1], s[2], s[3] * 0.92, ICO0_P, 0.14, 0.1);
+      continue;
+    }
+    m.S.forEach((s, j) => {
+      touffe(s[0], s[1], s[2], s[3], j === 0 ? ICO2_P : ICO_P, j === 0 ? 0.05 : 0.1, 0.1);
+      // Sur le pourtour, des lobes : le contour se festonne, la masse reste une masse.
+      for (let i = 0; i < 2; i += 1) {
+        const az = rb() * 6.283, el = rb() * 1.5 - 0.35;
+        let ux = Math.cos(az) * Math.cos(el), uy = Math.sin(el), uz = Math.sin(az) * Math.cos(el);
+        const n = nC(s[0], s[1], s[2]);
+        if (ux * n[0] + uy * n[1] + uz * n[2] < 0) { ux = -ux; uz = -uz; }
+        touffe(s[0] + ux * s[3] * 0.8, s[1] + uy * s[3] * 0.66, s[2] + uz * s[3] * 0.8, s[3] * (0.36 + rb() * 0.12), ICO_P, 0.08, 0.13);
+      }
+    });
+  }
+  for (let i = 0; i < F.p.length; i += 1) F.p[i] *= kN;
+  return F.geo();
+}
 function broussaille(graine, fin) {
   const F = new Forme();
   const r = hasard(graine);
@@ -729,16 +876,17 @@ function materiau(nom, o = {}) {
   const m = new THREE.MeshBasicMaterial({ color: "#ffffff", vertexColors: true, side: o.deuxFaces ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
   m.userData.g = { rugueux: { value: o.rugueux ?? 0.85 }, encre: { value: o.encre ?? 1 }, pied: { value: o.pied ?? 0 } };
   if (o.boule) m.defines = { ...(m.defines || {}), SANS_RETOURNE: 1 };
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uTemps = uTemps;
-    s.uniforms.uPerso = uPerso;
-    s.vertexShader = `attribute float aVent; uniform float uTemps; uniform vec2 uPerso;\n${s.vertexShader}`
-      .replace("#include <begin_vertex>", `#include <begin_vertex>
-        vec3 oVent = instanceMatrix[3].xyz;
-        float vt = sin(uTemps * 1.6 + oVent.x * 0.31 + oVent.z * 0.23) * 0.5 + sin(uTemps * 3.7 + oVent.x * 0.8 + position.y * 3.0) * 0.2;
-        transformed.x += vt * aVent * 0.07;
-        transformed.z += vt * aVent * 0.04;`)
-      .replace("#include <project_vertex>", `#include <project_vertex>
+  /* Un arbre, lui, ne disparaît pas d'un coup : sa couronne cache le perso bien au-delà de son tronc. Quand il passe entre la caméra et le perso (la couronne entière compte,
+     et la caméra prise dans le feuillage aussi), il est coupé à hauteur de hanche, comme un mur : il garde son pied, et son ombre reste au sol. */
+  const efface = o.arbre ? `
+        {
+          vCoupeP = 1e5;
+          vec2 aP = cameraPosition.xz, bP = uPerso - aP;
+          float qP = clamp(dot(oVent.xz - aP, bP) / max(dot(bP, bP), 0.001), 0.0, 1.0);
+          vec2 eP = oVent.xz - aP - bP * qP;
+          float rP = length(instanceMatrix[0].xyz) * 0.55 + 0.6;
+          if (qP < 0.97 && dot(eP, eP) < rP * rP) vCoupeP = oVent.y + 1.1;
+        }` : `
         // Une grande plante entre la caméra et le perso s'efface : son ombre reste au sol, comme pour un bâtiment.
         {
           float hPlante = length(instanceMatrix[1].xyz);
@@ -749,19 +897,32 @@ function materiau(nom, o = {}) {
             float rP = 0.7 + hPlante * 0.14;
             if (qP > 0.02 && qP < 0.97 && dot(eP, eP) < rP * rP) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
           }
-        }`);
-    K.preparerG(s, m);
+        }`;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uTemps = uTemps;
+    s.uniforms.uPerso = uPerso;
+    s.vertexShader = `attribute float aVent; uniform float uTemps; uniform vec2 uPerso;${o.arbre ? " varying float vCoupeP;" : ""}\n${s.vertexShader}`
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        vec3 oVent = instanceMatrix[3].xyz;
+        float vt = sin(uTemps * 1.6 + oVent.x * 0.31 + oVent.z * 0.23) * 0.5 + sin(uTemps * 3.7 + oVent.x * 0.8 + position.y * 3.0) * 0.2;
+        transformed.x += vt * aVent * 0.07;
+        transformed.z += vt * aVent * 0.04;`)
+      .replace("#include <project_vertex>", `#include <project_vertex>${efface}`);
+    K.preparerG(s, m, o.arbre ? { declFs: "varying float vCoupeP;", avantSortie: "if (vMonde.y > vCoupeP && uCapture < 0.5) discard;" } : {});
   };
   m.customProgramCacheKey = () => `plante-${nom}`;
   return m;
 }
 
-/* Une espèce : toutes ses instances, et deux listes qu'on remplit selon la distance. */
+/* Une espèce : toutes ses instances, et deux listes qu'on remplit selon la distance. Un grand arbre, qu'on voit de près comme à des kilomètres, en a une troisième
+   entre les deux (o.moyenne, jusqu'à o.loinM). */
 class Espece {
   constructor(haute, basse, mat, loinH, loinB, o = {}) {
     this.liste = [];
     this.haute = haute;
     this.basse = basse;
+    this.moyenne = o.moyenne || null;
+    this.loinM = o.loinM ?? loinH;
     this.mat = mat;
     this.loinH = loinH;
     this.loinB = loinB;
@@ -799,20 +960,26 @@ class Espece {
       return inst;
     };
     this.iH = creer(this.haute);
+    if (this.moyenne) this.iM = creer(this.moyenne);
     if (this.basse) this.iB = creer(this.basse);
   }
   remplir(cx, cz) {
     if (!this.n) return;
     this.dernier = [cx, cz];
     const L = this.liste, H = this.iH.instanceMatrix.array, CH = this.iH.instanceColor.array, B = this.iB?.instanceMatrix.array, CB = this.iB?.instanceColor.array;
-    const r1 = this.loinH * this.loinH, r2 = this.loinB * this.loinB;
-    let nh = 0, nb = 0;
+    const Mo = this.iM?.instanceMatrix.array, CM = this.iM?.instanceColor.array;
+    const r1 = this.loinH * this.loinH, r2 = this.loinB * this.loinB, rM = this.loinM * this.loinM;
+    let nh = 0, nb = 0, nm = 0;
     for (let i = 0; i < this.n; i += 1) {
       const dx = L[i * 8] - cx, dz = L[i * 8 + 2] - cz, d = dx * dx + dz * dz;
       if (d < r1) {
         for (let k = 0; k < 16; k += 1) H[nh * 16 + k] = this.mats[i * 16 + k];
         CH[nh * 3] = L[i * 8 + 5]; CH[nh * 3 + 1] = L[i * 8 + 6]; CH[nh * 3 + 2] = L[i * 8 + 7];
         nh += 1;
+      } else if (Mo && d < rM) {
+        for (let k = 0; k < 16; k += 1) Mo[nm * 16 + k] = this.mats[i * 16 + k];
+        CM[nm * 3] = L[i * 8 + 5]; CM[nm * 3 + 1] = L[i * 8 + 6]; CM[nm * 3 + 2] = L[i * 8 + 7];
+        nm += 1;
       } else if (B && d < r2) {
         for (let k = 0; k < 16; k += 1) B[nb * 16 + k] = this.mats[i * 16 + k];
         CB[nb * 3] = L[i * 8 + 5]; CB[nb * 3 + 1] = L[i * 8 + 6]; CB[nb * 3 + 2] = L[i * 8 + 7];
@@ -830,6 +997,7 @@ class Espece {
       inst.instanceColor.needsUpdate = true;
     };
     poser(this.iH, nh);
+    if (this.iM) poser(this.iM, nm);
     if (this.iB) poser(this.iB, nb);
   }
 }
@@ -869,13 +1037,29 @@ export function flore(libre, qualite = {}) {
   tonsG.forEach((t, i) => E(`genevrier${i}`, genevrier(1201 + i * 31, t, true), genevrier(1201 + i * 31, t, false), mFeuille, 200, 3200));
   E("barrique0", barrique(true), barrique(false), mCactus, 70, 500);
   [0, 1].forEach((i) => E(`ocotillo${i}`, ocotillo(1401 + i * 7, true), ocotillo(1401 + i * 7, false), mBois, 110, 1100));
+  /* Les chênes : trois ports, le grand étalé, le rond, le vieux penché plein de jours. On les voit de très loin : trois finesses, la fine jusqu'à une centaine de mètres,
+     la moyenne jusqu'à 360, la lointaine jusqu'à 2,6 km. Un chêne deux fois plus haut n'est pas deux fois plus large : les petits sont plus trapus. */
+  const mChene = materiau("chene", { deuxFaces: true, boule: true, rugueux: 0.82, encre: 0.55, arbre: true });
+  const tonsC = [["#26351d", "#4a5f31", "#88954f"], ["#29381f", "#506537", "#8e9a58"], ["#2e391e", "#586632", "#9a9a56"]].map((t) => t.map(hex));
+  const PORTS = [
+    { large: 0.52, haut: 0.3, nb: 7, penche: 0.05, fourche: 0.26 },
+    { large: 0.45, haut: 0.34, nb: 6, penche: 0.035, fourche: 0.3 },
+    { large: 0.5, haut: 0.28, nb: 5, penche: 0.11, fourche: 0.32, jours: 1 },
+  ];
+  PORTS.forEach((p, i) => E(`chene${i}`, chene(1501 + i * 37, tonsC[i], p, 2), chene(1501 + i * 37, tonsC[i], p, 0), mChene, 110, 2600, { moyenne: chene(1501 + i * 37, tonsC[i], p, 1), loinM: 360, largeur: (h) => 1.4 + h * 0.9 }));
+  // Où poussent les chênes : le relief le dit (couvert) ; tant qu'il ne le dit pas, la zone de secours.
+  const densiteChene = typeof R.couvert === "function" ? (x, z) => R.couvert(x, z)?.chene ?? 0 : couvertSecours;
 
   const ton = () => { const k = 0.86 + r() * 0.28; return [k * (0.96 + r() * 0.08), k, k * (0.92 + r() * 0.12)]; };
+  // Sous les chênes, c'est un pays d'herbe, pas de désert : les grands cactus s'y font rares. Le hasard est tiré quand même, le reste de la flore ne bouge pas.
+  const CACTUS = /^(saguaro|figuier|cholla|barrique|josue)/;
   const pose = (nom, x, z, hauteur) => {
     const e = especes[nom];
     if (!e) return;
     const y = R.hauteurFine(x, z);
-    e.ajoute(x, y - 0.02, z, hauteur, r() * 6.283, ton());
+    const a = r() * 6.283, t = ton();
+    if (CACTUS.test(nom) && densiteChene(x, z) * 1.4 > tache(x, z)) return;
+    e.ajoute(x, y - 0.02, z, hauteur, a, t);
   };
   // Le sol décide : en plaques, jamais de manière uniforme.
   const plaques = (x, z, e, s) => R.fbm(x * e + 41, z * e - 17, 3) > s;
@@ -1033,6 +1217,61 @@ export function flore(libre, qualite = {}) {
       if (t < 0.5) poseQ(`maquis${Math.floor(q() * 4)}`, x, z, 0.6 + q() * 0.8);
       else if (t < 0.82) poseQ(`sauge${Math.floor(q() * 3)}`, x, z, 0.5 + q() * 0.6);
       else poseQ(`broussaille${Math.floor(q() * 2)}`, x, z, 0.6 + q() * 0.6);
+    }
+  }
+  /* Les chênes de Mescalero et de MacFarlane's Ranch. Jamais en forêt : des bosquets lâches de trois à huit arbres et des isolés, avec des prés entre eux.
+     Chaque case de quarante mètres reçoit un bosquet ou un isolé, d'autant plus souvent que la densité voulue est forte. Pas sur les pentes raides, ni sur les routes,
+     la voie ou les lits à sec ; rien en ville. Dans un bosquet, les couronnes se touchent à peine. Son propre hasard : le reste de la flore ne bouge pas. */
+  {
+    const q = hasard(8080);
+    const tonQ = () => { const k = 0.88 + q() * 0.24; return [k * (0.96 + q() * 0.08), k, k * (0.92 + q() * 0.1)]; };
+    const [x0, x1, z0, z1] = typeof R.couvert === "function" ? [-2600, 2600, -2600, 2600] : [560, 1880, -640, 370];
+    const CASE = 40, PAS = 16, arbres = [], voisins = new Map();
+    const placer = (x, z, h) => {
+      if ((Math.abs(x) < 260 && Math.abs(z) < 220) || Math.hypot(x - 1480, z + 240) < 45) return;
+      if (!libre(x, z, 5) || R.pente(x, z, 6) > 0.3 || R.dansArroyo(x, z) > 0.4 || R.dansPont(x, z, 10)) return;
+      const i0 = Math.floor(x / PAS), j0 = Math.floor(z / PAS);
+      for (let i = i0 - 1; i <= i0 + 1; i += 1) {
+        for (let j = j0 - 1; j <= j0 + 1; j += 1) {
+          for (const b of voisins.get(`${i},${j}`) || []) if (Math.hypot(b[0] - x, b[1] - z) < 0.36 * (b[2] + h)) return;
+        }
+      }
+      const a = [x, z, h];
+      arbres.push(a);
+      const c = `${i0},${j0}`;
+      if (!voisins.has(c)) voisins.set(c, []);
+      voisins.get(c).push(a);
+    };
+    const taille = () => 7 + q() ** 0.8 * 5;
+    for (let x = x0; x < x1; x += CASE) {
+      for (let z = z0; z < z1; z += CASE) {
+        const cx = x + q() * CASE, cz = z + q() * CASE;
+        const d = densiteChene(cx, cz);
+        if (d < 0.02 || q() > d * 0.95) continue;
+        // Un isolé : souvent le plus grand du pré.
+        if (q() < 0.38) { placer(cx, cz, Math.min(12.5, taille() + 0.8)); continue; }
+        const n = 3 + Math.floor(q() * 6), ray = 7 + n * 2.2 + q() * 6;
+        for (let k = 0; k < n; k += 1) {
+          const a = q() * 6.283, e = ray * Math.sqrt(q());
+          placer(cx + Math.cos(a) * e, cz + Math.sin(a) * e, taille() * (k === 0 ? 1.04 : 0.96));
+        }
+      }
+    }
+    // Un plafond, quelle que soit l'étendue que donne le relief ; et moins d'arbres dans les réglages légers.
+    const garde = Math.min(1, 0.4 + 0.6 * densite), plafond = 1600;
+    const retenus = arbres.filter(() => q() < garde);
+    while (retenus.length > plafond) retenus.splice(Math.floor(q() * retenus.length), 1);
+    for (const [x, z, h] of retenus) {
+      const t = q(), v = t < 0.4 ? 0 : t < 0.75 ? 1 : 2;
+      // Le pied s'enfonce un peu : sur une pente, l'évasement du tronc ne flotte pas.
+      especes[`chene${v}`].ajoute(x, R.hauteurFine(x, z) - 0.12 - R.pente(x, z, 2) * 0.6, z, h, q() * 6.283, tonQ());
+      // À son pied, de l'herbe haute, surtout vers le bord de l'ombre : l'arbre tient au sol. On ne la voit que de près.
+      for (let k = 0, n = 5 + Math.floor(q() * 5); k < n; k += 1) {
+        const a = q() * 6.283, e = 1.2 + h * (0.12 + q() * 0.4), gx = x + Math.cos(a) * e, gz = z + Math.sin(a) * e;
+        if (!libre(gx, gz, 0.2)) continue;
+        const nom = q() < 0.6 ? `grande${Math.floor(q() * 2)}` : `herbe${Math.floor(q() * 4)}`;
+        especes[nom].ajoute(gx, R.hauteurFine(gx, gz) - 0.02, gz, 0.45 + q() * 0.5, q() * 6.283, tonQ());
+      }
     }
   }
   const liste = Object.values(especes);
