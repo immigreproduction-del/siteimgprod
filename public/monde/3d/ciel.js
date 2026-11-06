@@ -3,8 +3,10 @@
    Comme dans le jeu en 2D : les lampes s'allument au crépuscule, les fenêtres s'éteignent vers 1 h, quand les gens dorment. */
 import * as THREE from "./vendor/three.module.min.js";
 import { BRUIT } from "./rendu.js";
+import { creerMeteo, VENT } from "./meteo.js";
 
 const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const lu = (c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
 
 const pal = (...c) => c.map((h) => new THREE.Color(h));
 const NUIT = pal("#040a26", "#0a1a4a", "#14286a", "#24407e");
@@ -96,7 +98,17 @@ const CIEL_FS = /* glsl */`
   uniform sampler2D tBruit;
   uniform highp sampler3D tN3;
   uniform float temps, nuit, jour, hauteurSoleil, uAplat, uCouv, uImage, uSatCiel, uForceL;
+  // La météo (meteo.js) : les voiles d'altitude, le ciel laiteux, la nappe grise, la poussière, l'orage, l'éclair, la pluie ; uDerive, le chemin fait par les nuages.
+  uniform float uCirrus, uVoile, uGris, uPous, uOrage, uEclair, uDerive, uPluie, uHorizonF;
+  uniform vec3 uPousC, uBrumeH;
+  uniform vec2 uOrageP, uEclairP;
   varying vec3 vDir;
+  // La cellule d'orage, vue d'ici : 1 en son cœur, 0 à huit kilomètres et demi.
+  float cellule(vec2 q) { return uOrage < 0.001 ? 0.0 : uOrage * smoothstep(6200.0, 1800.0, length(q - uOrageP)); }
+  // Ce que les nuages qu'on voit doivent à l'orage (pour l'à-plat, qui ne garde que trois tons).
+  float gOrage = 0.0, gEclair = 0.0;
+  // L'éclair s'allume en un point de la cellule, et la lueur s'étend à deux ou trois kilomètres autour, dans le nuage.
+  float lueur(vec2 q) { return uEclair < 0.001 ? 0.0 : uEclair * (0.2 + 0.8 * smoothstep(3400.0, 300.0, length(q - uEclairP))); }
   const float H0 = 1500.0, H1 = 3500.0;
   float bruit(vec2 p) { return texture2D(tBruit, p).r; }
   float fbm(vec2 p) { return bruit(p) * 0.52 + bruit(p * 2.13 + 0.17) * 0.28 + texture2D(tBruit, p * 4.31 + 0.41).g * 0.13 + texture2D(tBruit, p * 8.7 + 0.67).b * 0.07; }
@@ -119,6 +131,8 @@ const CIEL_FS = /* glsl */`
     float h = (p.y - H0) / (H1 - H0);
     if (h < 0.0 || h > 1.0) return 0.0;
     float wc = smoothstep(1.0 - uCouv, 1.0 - uCouv + 0.2, couverture(p.xz, vent));
+    // L'orage : une tour de nuages serrés, plus haute que les autres.
+    wc = max(wc, cellule(p.xz) * 0.96);
     if (wc < 0.002) return 0.0;
     // Une base plate, un sommet en dôme, d'autant plus haut que le nuage est dense.
     float sommet = mix(0.28, 1.0, wc);
@@ -142,8 +156,8 @@ const CIEL_FS = /* glsl */`
     float bruitPas = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * mod(uImage, 64.0), vec2(0.06711056, 0.00583715))));
     float t = t0 + pas * bruitPas;
     vec3 acc = vec3(0.0);
-    float T = 1.0, prem = -1.0;
-    vec2 vent = vec2(temps * 0.00032, temps * 0.00011);
+    float T = 1.0, prem = -1.0, accO = 0.0, accE = 0.0;
+    vec2 vent = vec2(uDerive * 0.00032, uDerive * 0.00011);
     float g1 = 0.55, g2 = -0.2;
     float hg1 = (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * cosL, 1.5), hg2 = (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * cosL, 1.5);
     float phase = (hg1 * 0.7 + hg2 * 0.3) * 0.5;
@@ -167,9 +181,17 @@ const CIEL_FS = /* glsl */`
         float h = (p.y - H0) / (H1 - H0);
         vec3 amb = mix(nuageOmbre, nuageMoyen, smoothstep(0.0, 0.7, h));
         vec3 col = amb + solC * tl * mix(0.9, poudre * 1.5, 0.6) * phase * 1.5;
+        // Sous l'orage, le nuage est lourd, son pied presque noir ; l'éclair l'allume de l'intérieur.
+        // Sous l'averse, tout ce qu'on voit du ciel est de la même eau.
+        float ce = max(cellule(p.xz), uPluie * 0.8);
+        col *= 1.0 - ce * mix(0.62, 0.3, h);
+        float le = lueur(p.xz) * ce;
+        col += vec3(0.62, 0.66, 0.9) * le * (1.5 - h);
         float ds = r * pas * sigma;
         float pasT = exp(-ds);
         acc += T * (1.0 - pasT) * col;
+        accO += T * (1.0 - pasT) * ce;
+        accE += T * (1.0 - pasT) * le;
         T *= pasT;
         if (T < 0.02) break;
       }
@@ -179,6 +201,8 @@ const CIEL_FS = /* glsl */`
     // De loin, le nuage se fond dans l'air.
     float loin = smoothstep(14000.0, 50000.0, prem);
     vec3 c = acc / max(1.0 - T, 0.001);
+    gOrage = accO / max(1.0 - T, 0.001) * (1.0 - loin * 0.5);
+    gEclair = accE / max(1.0 - T, 0.001);
     c = mix(c, horizon, loin * 0.75);
     return vec4(c, (1.0 - T) * (1.0 - loin * loin));
   }
@@ -190,21 +214,46 @@ const CIEL_FS = /* glsl */`
     float t = pow(clamp(y, 0.0, 1.0), 0.62);
     vec3 c = t < 0.2 ? mix(c3, c2, t / 0.2) : t < 0.52 ? mix(c2, c1, (t - 0.2) / 0.32) : mix(c1, c0, (t - 0.52) / 0.48);
     if (y < 0.0) c = mix(c3, c3 * 0.78, clamp(-y * 8.0, 0.0, 1.0));
+    // La chaleur : le bleu pâlit, laiteux, et l'horizon blanchit.
+    if (uVoile > 0.001) {
+      vec3 pale = mix(c3, vec3(dot(c3, vec3(0.3, 0.59, 0.11))), 0.3) * 1.05;
+      c = mix(c, pale, uVoile * mix(0.8, 0.32, clamp(y * 1.6, 0.0, 1.0)));
+    }
+    // La poussière : un ocre qui monte de l'horizon, et teinte un peu tout le ciel.
+    if (uPous > 0.001) c = mix(c, uPousC, uPous * (0.16 + 0.78 * (1.0 - smoothstep(-0.04, 0.5, y))));
+    // Le ciel couvert : une nappe grise, un peu plus claire à l'horizon.
+    if (uGris > 0.001) {
+      float g = dot(c, vec3(0.3, 0.59, 0.11));
+      vec3 nappe = vec3(g) * vec3(0.88, 0.93, 1.03) * mix(0.56, 0.74, 1.0 - clamp(y * 1.4, 0.0, 1.0));
+      c = mix(c, nappe, uGris * 0.86);
+    }
     vec3 horizon = c3;
+    if (uPous > 0.001) horizon = mix(horizon, uPousC, uPous * 0.8);
+    if (uGris > 0.001) horizon = mix(horizon, vec3(dot(horizon, vec3(0.3, 0.59, 0.11))), uGris * 0.7);
+    // Quand l'air est chargé, le ras de l'horizon prend la couleur de la brume du rendu : les lointains s'y fondent au lieu de s'en détacher.
+    if (uHorizonF > 0.001) {
+      float k = uHorizonF * (1.0 - smoothstep(-0.02, 0.24, y));
+      c = mix(c, uBrumeH, k);
+      horizon = mix(horizon, uBrumeH, uHorizonF);
+    }
     float versSoleil = max(dot(d, soleilDir), 0.0);
+    // Ce qui passe encore du soleil à travers la nappe ou la poussière : un disque pâle, une lueur plus large.
+    float perce = (1.0 - uGris * 0.82) * (1.0 - uPous * 0.45);
     // La lueur autour du soleil ; le ciel se réchauffe de son côté, surtout quand il est bas.
-    c += soleilC * (pow(versSoleil, 7.0) * mix(0.09, 0.34, 1.0 - clamp(hauteurSoleil * 1.6, 0.0, 1.0)) + pow(versSoleil, 90.0) * 0.5) * jour * mix(1.0, 0.45, uAplat);
+    c += soleilC * (pow(versSoleil, mix(7.0, 3.0, max(uGris, uPous * 0.6))) * mix(0.09, 0.34, 1.0 - clamp(hauteurSoleil * 1.6, 0.0, 1.0)) + pow(versSoleil, 90.0) * 0.5 * perce) * jour * mix(1.0, 0.45, uAplat) * mix(1.0, 0.6, uGris);
     // Les étoiles et la voie lactée.
-    if (nuit > 0.02 && y > 0.0) {
+    // Sous la nappe ou dans la poussière, les étoiles s'éteignent.
+    float clair = (1.0 - uGris * 0.92) * (1.0 - uPous * 0.75);
+    if (nuit > 0.02 && y > 0.0 && clair > 0.02) {
       vec3 axe = normalize(vec3(0.5, 0.35, 0.8));
       float n = bruit(d.xz * 2.0 + d.y);
       float bande = exp(-pow(dot(d, axe) * 3.4, 2.0)) * (0.3 + n);
-      c += vec3(0.46, 0.5, 0.78) * bande * nuit * 0.22;
-      c += vec3(1.0, 0.96, 0.86) * etoile(d) * nuit * 1.6 * smoothstep(0.0, 0.2, y);
+      c += vec3(0.46, 0.5, 0.78) * bande * nuit * 0.22 * clair;
+      c += vec3(1.0, 0.96, 0.86) * etoile(d) * nuit * 1.6 * smoothstep(0.0, 0.2, y) * clair;
     }
     // Le soleil : un disque franc, très lumineux. La lune, avec son côté sombre.
     float disque = smoothstep(0.99945, 0.99965, versSoleil);
-    c = mix(c, vec3(9.0, 7.0, 4.6), disque * jour);
+    c = mix(c, mix(vec3(1.6, 1.5, 1.35), vec3(9.0, 7.0, 4.6), perce), disque * jour * mix(1.0, 0.5, uGris));
     float l = dot(d, luneDir);
     float disqueL = smoothstep(0.9993, 0.9995, l);
     if (disqueL > 0.0) {
@@ -212,19 +261,40 @@ const CIEL_FS = /* glsl */`
       vec3 up = cross(ar, luneDir);
       vec2 q = vec2(dot(d, ar), dot(d, up)) * 26.0;
       float cratere = bruit(q * 0.8 + 0.3) * 0.5 + 0.5;
-      c = mix(c, vec3(1.9, 1.85, 1.6) * cratere, disqueL * nuit);
+      c = mix(c, vec3(1.9, 1.85, 1.6) * cratere, disqueL * nuit * mix(1.0, 0.25, uGris));
     }
     c += vec3(0.5, 0.55, 0.75) * pow(max(l, 0.0), 180.0) * 0.5 * nuit;
 
-    // Les cirrus, très haut, très étirés.
-    if (y > 0.015) {
+    // Les cirrus, très haut, très étirés. Les jours de nuages hauts, ils couvrent le ciel de longues stries.
+    if (y > 0.015 && uCirrus > 0.01) {
       vec2 p = d.xz / (y + 0.13);
       vec2 vent = vec2(temps * 0.0011, temps * 0.0004);
       vec2 q = vec2(p.x * 0.42 + p.y * 0.2, p.y * 0.1 - p.x * 0.06);
       float cirrus = fbm(q * 0.4 + vent) + (bruit(q * 2.9 + vent) - 0.5) * 0.25;
-      cirrus = smoothstep(mix(0.54, 0.6, uAplat), mix(0.8, 0.63, uAplat), cirrus) * smoothstep(0.02, 0.22, y);
-      c = mix(c, mix(nuageClair, c, mix(0.25, 0.2, uAplat)), cirrus * mix(0.62, 0.5, uAplat));
+      float plus = (uCirrus - 1.0) * 0.075;
+      cirrus = smoothstep(mix(0.54, 0.6, uAplat) - plus, mix(0.8, 0.63, uAplat) - plus, cirrus) * smoothstep(0.02, 0.22, y);
+      // Sous la nappe grise, les voiles d'altitude ne blanchissent plus le ciel : ils sont de la même grisaille.
+      vec3 voileC = mix(nuageClair, c, mix(0.25, 0.2, uAplat)) * (1.0 - 0.35 * uGris);
+      c = mix(c, voileC, cirrus * mix(0.62, 0.5, uAplat) * min(1.0, 0.35 + uCirrus * 0.65));
     }
+    // L'averse de l'orage, au loin : un rideau gris sous la cellule, du sol au pied des nuages, strié, penché par le vent.
+    if (uOrage > 0.001) {
+      float D = length(uOrageP);
+      vec2 dh = normalize(d.xz + vec2(1e-5)), az = uOrageP / max(D, 1.0);
+      float devant = dot(dh, az);
+      if (devant > 0.05) {
+        float lat = (dh.x * az.y - dh.y * az.x) * D / devant;
+        float pied = 1500.0 / max(D, 1500.0);
+        float stries = texture2D(tBruit, vec2(lat * 0.0011 + y * 3.0 - uDerive * 0.0006, y * 0.35)).r;
+        float rideau = uOrage * smoothstep(3600.0, 1400.0, abs(lat + y * D * 0.25)) * smoothstep(pied * 1.08, pied * 0.6, y) * smoothstep(-0.03, 0.0, y);
+        rideau *= mix(0.55, 0.95, smoothstep(0.35, 0.65, stries)) * smoothstep(52000.0, 20000.0, D);
+        vec3 gris = mix(nuageOmbre * 0.55, horizon, 0.25);
+        c = mix(c, gris, rideau);
+        c += vec3(0.6, 0.65, 0.85) * uEclair * rideau * 0.8;
+      }
+    }
+    // Sous l'averse, on y est : tout autour, l'horizon se perd dans la pluie.
+    if (uPluie > 0.001) c = mix(c, horizon, uPluie * 0.8 * (1.0 - smoothstep(-0.05, 0.45, y)));
     vec3 L = jour > 0.1 ? soleilDir : luneDir;
     float cosL = dot(d, L);
     vec3 solC = jour > 0.1 ? soleilC : vec3(0.45, 0.55, 0.85) * 0.35;
@@ -234,10 +304,16 @@ const CIEL_FS = /* glsl */`
     vec4 n = vec4(0.0);
     if (y > 0.008) {
       vec2 p = d.xz / (y + 0.16);
-      vec2 vent = vec2(temps * 0.0016, temps * 0.0005);
+      vec2 vent = vec2(uDerive * 0.0016, uDerive * 0.0005);
       vec2 u = p * 0.11 + vent;
       float dens = fbm(u) + (1.0 - abs(texture2D(tBruit, u * 3.4 + 0.3).g * 2.0 - 1.0)) * 0.11 - 0.05;
-      n = vec4(nuageClair, smoothstep(0.52, 0.58, dens) * smoothstep(0.012, 0.09, y));
+      // Sans volumes, l'orage n'est qu'un pan de ciel plus chargé, plus sombre, de son côté.
+      float ceB = uOrage > 0.001 ? uOrage * smoothstep(0.2, 0.9, dot(normalize(d.xz + vec2(1e-5)), normalize(uOrageP + vec2(1e-5)))) * smoothstep(30000.0, 6000.0, length(uOrageP)) : 0.0;
+      ceB = max(ceB, uPluie * 0.8);
+      float seuil = 0.75 - uCouv * 0.5 - ceB * 0.25;
+      n = vec4(mix(nuageClair, nuageOmbre * 0.7, ceB), smoothstep(seuil, seuil + 0.06, dens) * smoothstep(0.012, 0.09, y));
+      gOrage = ceB;
+      gEclair = uEclair * ceB * 0.6;
     }
     #endif
     if (uAplat > 0.001) {
@@ -248,6 +324,9 @@ const CIEL_FS = /* glsl */`
       float seuilB = dot(mix(nuageOmbre, nuageClair, 0.28), vec3(0.3, 0.59, 0.11));
       vec3 tons = mix(nuageOmbre, nuageMoyen, smoothstep(seuilB - 0.012, seuilB + 0.012, lu));
       tons = mix(tons, nuageClair, smoothstep(seuilH - 0.012, seuilH + 0.012, lu));
+      // Les trois tons ne disent pas l'orage : on les fonce d'un cran, franchement, là où il est ; l'éclair les rallume.
+      tons *= 1.0 - 0.5 * smoothstep(0.25, 0.45, gOrage) - 0.18 * smoothstep(0.55, 0.75, gOrage);
+      tons += vec3(0.62, 0.66, 0.9) * gEclair * 1.1;
       n.rgb = mix(n.rgb, tons, uAplat);
       n.a = mix(n.a, a, uAplat);
     }
@@ -264,7 +343,11 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
     nuageClair: { value: new THREE.Color() }, nuageOmbre: { value: new THREE.Color() }, nuageMoyen: { value: new THREE.Color() },
     tBruit: { value: BRUIT }, temps: { value: 0 }, nuit: { value: 0 }, jour: { value: 1 }, hauteurSoleil: { value: 1 },
     tN3: { value: qualite.nuages ? bruit3D(64) : null }, uAplat: { value: 0 }, uCouv: { value: 0.46 }, uImage: { value: 0 }, uSatCiel: { value: 1 }, uForceL: { value: 1 },
+    uCirrus: { value: 1 }, uVoile: { value: 0 }, uGris: { value: 0 }, uPous: { value: 0 }, uOrage: { value: 0 }, uEclair: { value: 0 }, uDerive: { value: 0 }, uPluie: { value: 0 },
+    uPousC: { value: new THREE.Color() }, uOrageP: { value: new THREE.Vector2(0, -9000) }, uEclairP: { value: new THREE.Vector2(0, -9000) }, uHorizonF: { value: 0 }, uBrumeH: { value: new THREE.Color() },
   };
+  // Le temps qu'il fait (meteo.js) : il suit l'horloge réelle, comme l'heure ; main.js peut en choisir un.
+  const meteo = creerMeteo();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms, vertexShader: CIEL_VS, fragmentShader: CIEL_FS, toneMapped: false, defines: { NB_N: qualite.nuages ? 1 : 0, NB_R: (qualite.nuages || 1).toFixed(1) } }));
   dome.name = "ciel";
   dome.renderOrder = -10;
@@ -287,6 +370,7 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
   return {
     etat,
     uniforms,
+    meteo,
     // La direction artistique décide de l'allure du ciel : des volumes, ou de francs à-plats.
     regler(style) {
       uniforms.uAplat.value = style.cielAplat ?? 0;
@@ -324,6 +408,16 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
       ambiance.groundColor.copy(a.set(K[4])).lerp(b.set(L[4]), k);
       ambiance.intensity = K[5] + (L[5] - K[5]) * k;
       etat.teinte = K[6] + (L[6] - K[6]) * k;
+      // Le temps qu'il fait, sur la lumière : le soleil voilé ou caché, le ciel qui prend le relais, la poussière qui roussit tout.
+      const M = meteo.maj(dt, camera.position.x, camera.position.z), m = M.p;
+      soleil.intensity *= m.soleil * (1 - 0.3 * M.pluie);
+      const gS = lu(soleil.color);
+      soleil.color.lerp(a.set("#ffbe86"), m.pous * 0.3).lerp(b.setRGB(gS, gS, gS * 1.03), m.gris * 0.5);
+      ambiance.intensity *= 1 + 0.04 * m.gris + 0.1 * m.pous - 0.12 * M.pluie;
+      const gA = lu(ambiance.color), gG = lu(ambiance.groundColor);
+      ambiance.color.lerp(a.setRGB(gA * 0.95, gA * 0.98, gA * 1.05), m.gris * 0.6).lerp(b.setRGB(gA * 1.16, gA * 0.98, gA * 0.76), m.pous * 0.35);
+      ambiance.groundColor.lerp(a.setRGB(gG, gG * 0.97, gG * 0.94), m.gris * 0.35);
+      etat.teinte *= 1 - 0.1 * m.gris - 0.08 * M.pluie;
 
       // La direction de l'ombre : le soleil le jour, la lune la nuit, jamais trop rasante pour que la carte reste nette.
       const astre = jour > 0.15 ? soleilV : luneV;
@@ -335,7 +429,16 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
       etat.ambCiel.copy(ambiance.color).multiplyScalar((ambiance.intensity * 1.3) / PI);
       etat.ambSol.copy(ambiance.groundColor).multiplyScalar((ambiance.intensity * 1.3) / PI);
       etat.rebond.copy(etat.soleilL).multiply(a.setRGB(0.62, 0.36, 0.18)).multiplyScalar(Math.max(direction.y, 0.06) * 0.9);
+      // L'éclair : un instant, tout le pays s'allume d'un bleu blanc ; la nuit surtout, et d'autant plus que l'orage est proche.
+      if (M.eclair > 0.001) {
+        const f = M.eclair * (0.3 + 2.4 * M.proche) * (0.5 + 1.6 * nuit);
+        etat.ambCiel.multiplyScalar(1 + f).add(a.setRGB(0.06, 0.07, 0.1).multiplyScalar(f));
+        etat.ambSol.multiplyScalar(1 + f * 0.5);
+      }
       etat.densAir = 0.0065 + 0.02 * (1 - lisse(0.03, 0.4, hs)) * jour + nuit * 0.003;
+      /* Dans la poussière, la chaleur, la pluie, l'air se charge : les rayons se voient de près. Un peu seulement : trop épais, cet air-là
+         (rendu.js, l'air) assombrirait le ciel derrière lui ; c'est la brume, accordée au ciel, qui fait le gros de la poussière. */
+      etat.densAir *= 1 + 0.7 * m.pous + 0.2 * m.voile * jour + 0.5 * M.pluie;
       etat.ombreX = -direction.x / direction.y;
       etat.ombreZ = -direction.z / direction.y;
       etat.forceOmbre = Math.max(0.15, Math.min(1, soleil.intensity / 2.4));
@@ -353,6 +456,25 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
       uniforms.nuageClair.value.copy(a.set("#fffaf0")).lerp(b.set("#ffd4a4"), 1 - lisse(0.04, 0.3, hs)).lerp(b.set("#46609e"), nuit);
       uniforms.nuageMoyen.value.copy(a.set("#d6dbe6")).lerp(b.set("#d99a9a"), 1 - lisse(0.04, 0.3, hs)).lerp(b.set("#26366e"), nuit);
       uniforms.nuageOmbre.value.copy(a.set("#8b95ac")).lerp(b.set("#7d5a86"), 1 - lisse(0.04, 0.3, hs)).lerp(b.set("#0c1636"), nuit);
+      // Sous la nappe grise, les nuages perdent leur couleur et foncent ; dans la poussière, ils roussissent.
+      for (const u of [uniforms.nuageClair, uniforms.nuageMoyen, uniforms.nuageOmbre]) {
+        const g = lu(u.value);
+        u.value.lerp(a.setRGB(g * 0.93, g * 0.96, g * 1.02).multiplyScalar(1 - 0.36 * m.gris), m.gris * 0.8).lerp(b.setRGB(g * 1.15, g * 0.97, g * 0.78), m.pous * 0.45);
+      }
+      // Le temps, pour le ciel peint.
+      uniforms.uCouv.value = m.couv;
+      uniforms.uCirrus.value = m.cirrus;
+      uniforms.uVoile.value = m.voile * (0.35 + 0.65 * jour);
+      uniforms.uGris.value = m.gris;
+      uniforms.uPous.value = m.pous;
+      uniforms.uOrage.value = m.orage;
+      uniforms.uOrageP.value.set(M.orageX - camera.position.x, M.orageZ - camera.position.z);
+      uniforms.uEclairP.value.set(M.eclairX - camera.position.x, M.eclairZ - camera.position.z);
+      uniforms.uEclair.value = M.eclair;
+      uniforms.uPluie.value = M.pluie;
+      // Le chemin des nuages : ils vont avec le vent, plus vite quand il souffle (une vitesse changée d'un coup les ferait sauter).
+      uniforms.uDerive.value += dt * (0.45 + 1.6 * m.vent);
+      uniforms.uPousC.value.setRGB(0.92, 0.7, 0.47).multiplyScalar((lu(uniforms.c3.value) / 0.74) * 0.97);
 
       // La brume : la couleur de l'horizon, tirée vers le rose-orangé du dessin.
       etat.brume.copy(uniforms.c3.value).lerp(b.set(nuit > 0.5 ? "#23264e" : "#eec2a0"), 0.45 * (1 - nuit));
@@ -360,8 +482,40 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
       etat.brumeC.copy(uniforms.c3.value).lerp(soleil.color, 0.55);
       etat.loin = 0.00042 + 0.00016 * (1 - lisse(0.04, 0.3, hs));
       etat.nuages = 0.72 * lisse(0.0, 0.2, hs);
+      // Le temps, dans l'air : la poussière jaunit l'horizon et le rapproche, la nappe grise l'éteint, la pluie le noie.
+      {
+        const gB = lu(etat.brume), gC = lu(etat.brumeC);
+        etat.brume.lerp(a.setRGB(0.92, 0.7, 0.47).multiplyScalar(gB / 0.74), m.pous * 0.8).lerp(b.setRGB(gB * 0.96, gB * 0.98, gB * 1.03), m.gris * 0.55);
+        etat.brumeC.lerp(a.setRGB(0.98, 0.74, 0.46).multiplyScalar(gC / 0.77), m.pous * 0.6).lerp(etat.brume, m.gris * 0.6);
+        // Sous la nappe, sous la pluie, l'air est gris et sombre aussi.
+        const gP = lu(etat.brume);
+        etat.brume.lerp(b.setRGB(gP * 0.92, gP * 0.96, gP * 1.04), M.pluie * 0.6).multiplyScalar(1 - 0.22 * m.gris - 0.3 * M.pluie);
+        etat.brumeC.lerp(etat.brume, M.pluie * 0.6).multiplyScalar(1 - 0.22 * m.gris - 0.3 * M.pluie);
+        /* L'air proche (rendu.js, la poussière des rayons) : d'habitude, il prend la lumière du ciel ; chargé de poussière ou de pluie, il prend
+           celle de la brume, sans quoi, épais, il assombrirait le ciel derrière lui alors que les lointains s'éclaircissent. */
+        etat.airVol = (etat.airVol || new THREE.Color()).copy(etat.ambCiel).lerp(a.copy(etat.brume).multiplyScalar(0.9 / 0.28), Math.min(1, Math.max(m.pous, M.pluie * 0.8, m.voile * 0.5 * jour)));
+        // Le ciel, au ras de l'horizon, prend cette couleur-là quand l'air est chargé (voir le ciel peint).
+        uniforms.uBrumeH.value.copy(etat.brume);
+        uniforms.uHorizonF.value = Math.min(1, Math.max(m.voile * 0.8 * jour, m.pous, m.gris * 0.8, M.pluie)) * 0.9;
+        etat.loin *= m.brume * (1 + 1.4 * M.pluie);
+        // Où commence la brume : à soixante mètres d'habitude ; de tout près dans la poussière ou sous l'averse.
+        etat.debutBrume = 60 * (1 - 0.8 * m.pous) * (1 - 0.6 * M.pluie);
+        // Les ombres des nuages : plus de nuages, plus d'ombres ; sous la nappe grise, plus rien de franc.
+        etat.nuages *= Math.max(0.25, Math.min(1.3, (m.couv - 0.08) / 0.4)) * (1 - 0.75 * m.gris) + 0.6 * m.orage * (1 - m.gris);
+        etat.nuagesCouv = m.couv;
+        etat.derive = uniforms.uDerive.value;
+        // L'air qui bouge (la poussière des rayons) : il file avec le vent.
+        etat.ventAir = (etat.ventAir ?? 0) + dt * (0.35 + 2.6 * VENT.force);
+        etat.vent = VENT.force;
+        etat.pluie = M.pluie;
+        etat.mouille = M.mouille;
+        // L'air qui tremble au-dessus du sol, aux heures chaudes d'un jour de chaleur.
+        etat.chaleurAir = m.voile * lisse(0.2, 0.55, hs) * 0.9;
+        // Ce que les fenêtres laissent entrer de jour dans les maisons (main.js, lumieresDedans).
+        etat.clarte = (0.45 + 0.55 * m.soleil) * (1 - 0.3 * M.pluie);
+      }
       // Les rayons : forts au ras du soleil, absents à midi.
-      etat.rayons = lisse(-0.02, 0.05, hs) * (1 - lisse(0.22, 0.55, hs)) * 0.9;
+      etat.rayons = lisse(-0.02, 0.05, hs) * (1 - lisse(0.22, 0.55, hs)) * 0.9 * (1 - 0.8 * m.gris);
       // La nuit, les couleurs de la scène sont très assombries : on les remonte pour retrouver la matière sous la lampe.
       etat.gain = 1 + nuit * 5.5;
       etat.bloom = 0.42 + nuit * 0.1;

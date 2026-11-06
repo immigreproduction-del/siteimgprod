@@ -7,6 +7,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import * as K from "./kit.js";
 import * as R from "./relief.js";
+import { VENT } from "./meteo.js";
 
 function hasard(graine) {
   let g = graine;
@@ -872,6 +873,8 @@ export function boulePiquante(graine = 3331, fin = true) {
 // ---------------------------------------------------------------------------------------- les matières
 const uTemps = { value: 0 };
 const uPerso = { value: new THREE.Vector2() };
+// Le vent du moment (meteo.js) : sa direction (x, z) et sa force rapportée à la brise ordinaire. uVentT : le temps des plantes, qui court plus vite quand il souffle.
+const uVent = { value: new THREE.Vector3(-1, 0, 1) }, uVentT = { value: 0 };
 // uEfface : 0 pendant le montage de l'arrivée en train. La caméra y est posée loin du perso ; couper ce qui passe entre eux ferait clignoter les plantes au passage du train.
 const uEfface = { value: 1 };
 function materiau(nom, o = {}) {
@@ -904,12 +907,21 @@ function materiau(nom, o = {}) {
     s.uniforms.uTemps = uTemps;
     s.uniforms.uPerso = uPerso;
     s.uniforms.uEfface = uEfface;
-    s.vertexShader = `attribute float aVent; uniform float uTemps, uEfface; uniform vec2 uPerso;${o.arbre ? " varying float vCoupeP;" : ""}\n${s.vertexShader}`
+    s.uniforms.uVent = uVent;
+    s.uniforms.uVentT = uVentT;
+    s.vertexShader = `attribute float aVent; uniform float uTemps, uEfface, uVentT; uniform vec2 uPerso; uniform vec3 uVent;${o.arbre ? " varying float vCoupeP;" : ""}\n${s.vertexShader}`
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vec3 oVent = instanceMatrix[3].xyz;
-        float vt = sin(uTemps * 1.6 + oVent.x * 0.31 + oVent.z * 0.23) * 0.5 + sin(uTemps * 3.7 + oVent.x * 0.8 + position.y * 3.0) * 0.2;
-        transformed.x += vt * aVent * 0.07;
-        transformed.z += vt * aVent * 0.04;`)
+        float vt = sin(uVentT * 1.6 + oVent.x * 0.31 + oVent.z * 0.23) * 0.5 + sin(uVentT * 3.7 + oVent.x * 0.8 + position.y * 3.0) * 0.2;
+        // Les rafales passent sur le pays comme des vagues, dans le sens du vent ; la plante se couche un peu de ce côté-là.
+        float vague = max(0.0, sin(dot(oVent.xz, uVent.xy) * 0.07 - uVentT * 1.9)) * smoothstep(1.0, 2.2, uVent.z);
+        float ampV = mix(0.75, 1.0, smoothstep(0.4, 1.0, uVent.z)) * (0.6 + 0.4 * uVent.z) * (1.0 + vague);
+        vec3 vM = vec3(uVent.x, 0.0, uVent.y);
+        vec3 vL = vec3(dot(instanceMatrix[0].xyz, vM) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, vM) / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, vM) / dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz));
+        float couche = aVent * max(0.0, uVent.z - 1.0) * 0.08 * (0.75 + 0.25 * vt + vague * 0.6);
+        transformed.x += vt * aVent * 0.07 * ampV + vL.x * couche;
+        transformed.y += vL.y * couche;
+        transformed.z += vt * aVent * 0.04 * ampV + vL.z * couche;`)
       .replace("#include <project_vertex>", `#include <project_vertex>${efface}`);
     K.preparerG(s, m, o.arbre ? { declFs: "varying float vCoupeP;", avantSortie: "if (vMonde.y > vCoupeP && uCapture < 0.5) discard;" } : {});
   };
@@ -1315,13 +1327,17 @@ export function flore(libre, qualite = {}) {
   for (const e of liste) { e.batir(groupe); total += e.n || 0; }
   /* Un peu à chaque image : c'est invisible, et ça ne coûte rien. Le centre est le perso ; pendant le montage de l'arrivée en train, main.js passe
      la position de la caméra (un Vector3) : elle est posée loin du perso, et les plantes qu'on voit sont autour d'elle, pas autour de la voiture qui passe. */
-  let tour = 0;
+  let tour = 0, tPrec = null;
   const suivi = suiviDuCentre();
   return {
     inst: groupe,
     nb: total,
     maj(t, corps) {
       uTemps.value = t;
+      // Le vent de la météo : les plantes battent plus vite et plus large quand il forcit.
+      uVentT.value += Math.max(0, Math.min(0.1, t - (tPrec ?? t))) * (0.6 + 0.4 * VENT.k);
+      tPrec = t;
+      uVent.value.set(VENT.x, VENT.z, VENT.k);
       if (!corps) return;
       const { regard, saut, k } = suivi(corps);
       uEfface.value = regard ? 0 : 1;

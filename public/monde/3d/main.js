@@ -20,6 +20,7 @@ import { preparerMemoire, lire, garder, ecrireMemoire } from "./memoire.js";
 import { creerEnvies } from "./envies.js";
 import { etape as morceau, duKafmonde, finirTravail } from "./etapes.js";
 import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
+import { creerCadreur } from "./cadres.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -52,6 +53,8 @@ const CAMERAS = {
   plans: { nom: "Plans de film (cadres fixes, on coupe)", resume: "Chaque lieu a son cadre composé, comme une planche de décor peinte. La caméra ne suit pas : elle coupe au plan suivant quand on change de lieu.", plans: true, fov: 34, distance: 15.5, tangage: 0.13, droites: true, pied: -0.66, zoom: [7, 34], tangageMin: 0.05, tangageMax: 0.75 },
   profil: { nom: "Profil au téléobjectif (théâtre de papier)", resume: "Tout s'aplatit : les façades deviennent des décors de théâtre, un plan devant l'autre, et la rangée qui nous cache s'efface.", fov: 7.5, distance: 84, tangage: 0.045, droites: true, pied: -0.56, zoom: [40, 150], lacetFixe: 0, pasLacet: Math.PI / 2, tangageMin: 0.02, tangageMax: 0.16, rail: true, coupeRangee: true },
   cavaliere: { nom: "Cavalière (RPG 16 bits)", resume: "Les façades restent des rectangles parfaits vues de face, les toits s'étalent au-dessus : la projection des grands RPG en 2D.", fov: 6.5, distance: 270, tangage: 0.5, droites: true, pied: -0.12, zoom: [120, 430], lacetFixe: 0, pasLacet: Math.PI / 2, tangageMin: 0.3, tangageMax: 1 },
+  // Dehors, c'est l'illustration ; dedans, chaque pièce est cadrée comme un décor (cadres.js).
+  decor: { nom: "Intérieurs en plan de décor", resume: "Dedans, chaque pièce est cadrée de face comme un décor de théâtre : la caméra reste posée, et ne glisse qu'un peu dans les grandes salles. A et E tournent le décor. Dehors, c'est l'illustration.", decor: true, fov: 30, distance: 15.5, tangage: 0.13, droites: true, pied: -0.66, zoom: [7, 34], tangageMax: 0.75, tangageMin: 0.05 },
   multiplan: { nom: "Multiplan (premiers plans découpés)", resume: "Comme sous la caméra d'un dessin animé : des silhouettes découpées défilent devant l'objectif, plus vite que la scène.", fov: 13, distance: 42, tangage: 0.05, droites: true, pied: -0.5, zoom: [22, 70], lacetFixe: 0, pasLacet: Math.PI / 2, tangageMin: 0.02, tangageMax: 0.2, rail: true, coupeRangee: true, avantPlans: true },
   // À bord du train : la voiture coupée en deux, le pays qui défile derrière ses fenêtres.
   abord: { nom: "À bord", cache: true, fov: 26, distance: 11, tangage: 0.05, droites: true, pied: -0.55, zoom: [7, 22], tangageMin: 0.02, tangageMax: 0.25, pasLacet: Math.PI },
@@ -139,6 +142,7 @@ function choisirCamera(id) {
   if (!c.cache) ecrireReglage("camera", id);
   if (c.resume && typeof dire === "function") dire(c.nom, c.resume);
   planActif = null;
+  cadreur.oublier();
   vue.tangage = c.tangage;
   vue.distance = c.distance;
   if (c.lacetFixe !== undefined) vue.lacet = vue.lacetVise = c.lacetFixe;
@@ -218,8 +222,23 @@ function choisirStyle(id) {
   marquerReglages();
 }
 const blocQualite = liste("La qualité", QUALITES, idQualite, (id) => { idQualite = id; rendu.reglerQualite(id); ecrireReglage("qualite", id); taille(); marquerReglages(); });
+/* Le temps qu'il fait (meteo.js, par ciel.js) : au fil des heures, comme le jour, ou celui qu'on choisit (M, ou le panneau). Il s'installe toujours
+   en douceur : quelques minutes au fil des heures, une vingtaine de secondes quand on le choisit. Le jeu dit ce qui arrive, dans le bandeau. */
+const TEMPS_CHOIX = { auto: { nom: "Au fil des heures" }, ...Object.fromEntries(Object.entries(ciel.meteo.TEMPS).map(([id, t]) => [id, { nom: t.nom }])) };
+let idMeteo = parametres.get("meteo") || lireReglage("meteo", "auto");
+if (!TEMPS_CHOIX[idMeteo]) idMeteo = "auto";
+ciel.meteo.choisir(idMeteo, true);
+ciel.meteo.etat.annoncer = (titre, texte) => dire(titre, texte);
+function choisirMeteo(id) {
+  idMeteo = id;
+  ciel.meteo.choisir(id);
+  ecrireReglage("meteo", id);
+  if (id === "auto") dire("Au fil des heures", "Le temps change de lui-même, en quelques minutes, comme le jour.");
+  marquerReglages();
+}
+const blocMeteo = liste("Le temps", TEMPS_CHOIX, idMeteo, (id) => choisirMeteo(id));
 function marquerReglages() {
-  for (const [bloc, id] of [[blocCam, idCamera], [blocStyle, idStyle], [blocQualite, idQualite]]) for (const b of bloc.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
+  for (const [bloc, id] of [[blocCam, idCamera], [blocStyle, idStyle], [blocQualite, idQualite], [blocMeteo, idMeteo]]) for (const b of bloc.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
   resumeStyle.textContent = STYLES[idStyle]?.resume || "";
 }
 document.querySelector("#ouvrir-reglages").addEventListener("click", (e) => { panneau.classList.toggle("ouvert"); e.currentTarget.blur(); });
@@ -272,6 +291,9 @@ addEventListener("keydown", (e) => {
     if (k === "r") panneau.classList.toggle("ouvert");
     if (k === "h") document.querySelector(".aide").classList.toggle("cachee");
     if (k === "f" || k === "enter") action();
+    if (k === "m") choisirMeteo(suivant(TEMPS_CHOIX, idMeteo));
+    // Dans un plan de décor, A et E tournent la pièce d'un quart.
+    if (CAMERAS[idCamera].decor && dedansPiece && (k === "a" || k === "q" || k === "e")) cadreur.tourner(k === "e" ? 1 : -1);
     const pasLacet = CAMERAS[idCamera].pasLacet;
     // À bord, tourner la caméra, c'est passer de l'autre côté du train : on ouvre l'autre flanc.
     if (pasLacet && abord && !abord.voyage && (k === "a" || k === "q" || k === "e")) { if (!abord.assis) changerDeCote(); }
@@ -323,7 +345,7 @@ function envie() {
   // Dans un plan fixe, les directions restent celles d'avant la coupe tant qu'on n'a pas lâché la touche : on ne fait pas demi-tour malgré soi.
   if (!lat && !prof) vue.lacetC = null;
   if (vue.lacetC === null || vue.lacetC === undefined) vue.lacetC = vue.lacet;
-  const base = CAMERAS[idCamera].plans ? vue.lacetC : vue.lacet;
+  const base = CAMERAS[idCamera].plans || (CAMERAS[idCamera].decor && dedansPiece) ? vue.lacetC : vue.lacet;
   const sx = Math.sin(base), cz = -Math.cos(base);
   return envies.tituber({
     x: ((lat * Math.cos(base) + prof * sx) / n),
@@ -386,6 +408,8 @@ function bascule(phi, t, pied) {
   }
   return (a + z) / 2;
 }
+// Les plans de décor des intérieurs (cadres.js) : ils posent la caméra droite comme placerCamera, avec la même bascule.
+const cadreur = creerCadreur(bascule);
 
 function placerCamera(dt) {
   camera.userData.bascule = 0;
@@ -411,6 +435,13 @@ function placerCamera(dt) {
   const c = CAMERAS[idCamera];
   // Le plan de film : la caméra est posée. Elle pivote à peine vers le perso, et coupe quand il change de lieu.
   camera.userData.coupeRangee = Boolean(c.coupeRangee) && !dedansPiece;
+  // Le plan de décor : dedans, la caméra est posée devant la pièce (cadres.js) ; dehors, elle reprend sa focale et c'est l'illustration.
+  if (c.decor && dedansPiece && !corps.abord) {
+    cadreur.placer(camera, dedansPiece, corps, vue, dt);
+    regarderABord(0);
+    return;
+  }
+  if (c.decor && camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
   if (c.plans && !dedansPiece && !corps.abord) {
     const q = choisirPlan();
     if (q) {
@@ -530,6 +561,7 @@ function changerDeMonde(cible) {
     vue.distance = P0.camera?.distance ?? Math.max(13, Math.min(21, Math.max(piece.p.w, piece.p.d) * 1.35));
     perso.mettreDans(piece.scene);
     K.trierCouches(piece.scene);
+    cadreur.oublier();
     nomPiece.textContent = PIECES[cible].nom;
     voirDehors(piece);
     lumieresDedans(piece);
@@ -621,13 +653,16 @@ const prise = new THREE.CubeCamera(1, 3000, cibleReflets);
 prise.children.forEach((c) => c.layers.enable(2));
 prise.position.set(-20, 2.2, 3);
 scene.add(prise);
-let heureReflets = -100, faceReflet = 6, prete = false;
+let heureReflets = -100, faceReflet = 6, prete = false, meteoReflets = 0;
 const domeCiel = () => scene.getObjectByName("ciel");
 function majReflets(h) {
   if (idQualite === "basse" || dedansPiece) return;
   if (faceReflet >= 6) {
-    if (Math.abs(h - heureReflets) < 0.4) return;
+    // L'heure a tourné, ou le temps (un ciel qui se couvre, la poussière) : les vitres doivent le voir aussi.
+    const m = ciel.meteo.etat.p, temps = m.gris + m.pous + m.couv * 0.5 + m.orage;
+    if (Math.abs(h - heureReflets) < 0.4 && Math.abs(temps - meteoReflets) < 0.15) return;
     heureReflets = h;
+    meteoReflets = temps;
     faceReflet = 0;
   }
   // Une face par image, pour ne jamais faire hoqueter le jeu, la première fois aussi : les reflets ne s'allument qu'une fois les six faces faites.
@@ -758,7 +793,8 @@ function majLampesMobiles() {
 function lumieresDedans(piece) {
   // Le jour entre par les fenêtres selon l'heure ; le soir, ce sont les lampes.
   const e = ciel.etat;
-  const jour = Math.max(0, Math.min(1, e.hauteur * 5));
+  // Par temps couvert ou sous l'averse, les fenêtres laissent entrer moins de jour (e.clarte, ciel.js).
+  const jour = Math.max(0, Math.min(1, e.hauteur * 5)) * (e.clarte ?? 1);
   const dore = 1 - Math.min(1, Math.max(0, (e.hauteur - 0.05) / 0.4));
   const liste = (piece.lampes || []).map((l) => (l.phase === -1 ? { ...l, i: l.i * jour, c: [1, 0.86 - dore * 0.18, 0.66 - dore * 0.34] } : { ...l, i: l.i * (1 + e.nuit * 0.25) }));
   rendu.lumieres(liste);
