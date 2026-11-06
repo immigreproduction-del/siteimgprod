@@ -1456,6 +1456,9 @@ function tic(dt, now) {
   lumiereDuTunnel(e);
   K.GLOB.uSoleilDirG.value.copy(e.soleilDir);
   K.GLOB.uSoleilCG.value.copy(e.soleilC);
+  // Le ciel que reflètent les vitres (K.verre) : celui du dôme à cette heure, et non plus celui de midi, toute la nuit.
+  K.GLOB.uCielHaut.value.copy(ciel.uniforms.c1.value);
+  K.GLOB.uCielBas.value.copy(ciel.uniforms.c3.value);
   majReflets(heure);
   majEau(now / 1000, ciel.uniforms, e);
   leSaloon.maj(dt, corps, e, vie.gens.liste);
