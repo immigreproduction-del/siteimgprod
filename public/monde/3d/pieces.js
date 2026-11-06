@@ -543,6 +543,8 @@ export function atelier(groupe, couleurs = {}) {
     const { mats = m, parent = groupe, fond = "#e0cfa8", couleur = "#3a2112", deuxFaces = true, sous = null, taille = 0.52, cadre = true, deco = null, usure = 0 } = o;
     const larg = Math.hypot(b[0] - a[0], b[1] - a[1]), haut = y1 - y0;
     const support = entre(a, b, y0, haut, 0.06, uni(c.clair), parent, mats.encre, 0.012);
+    // La planche reste droite, sa peinture avec : gauchies chacune de son côté, elles se croiseraient (voir K.fusionner).
+    support.userData.peint = true;
     const lignes = String(texte).split("\n");
     const tex = K.peinture(1024, Math.max(64, Math.round((1024 * haut) / larg)), (g, l, h) => {
       g.fillStyle = fond;
@@ -578,7 +580,8 @@ export function atelier(groupe, couleurs = {}) {
     // La face avant regarde à droite du sens de a vers b, soit dehors si l'on suit le contour.
     for (const s of faces) {
       const p = new THREE.Mesh(new THREE.PlaneGeometry(larg - 0.04, haut - 0.04), K.toon("#ffffff", { map: tex, garde: 1, pied: 0 }));
-      p.position.set(0, 0, s * 0.033);
+      p.position.set(0, 0, s * 0.036);
+      p.userData.peint = true;
       if (s < 0) p.rotation.y = Math.PI;
       support.add(p);
     }

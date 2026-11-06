@@ -652,7 +652,8 @@ export function fusionner(racine) {
         geo.computeBoundingBox();
         const bb = geo.boundingBox;
         const t = [bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z].sort((a, b) => a - b);
-        if (!o.userData.lames && t[2] < 7 && t[1] < 0.7 && t[2] > t[1] * 2.2) {
+        // Sauf ce qui porte une peinture : la planche et sa peinture se gauchiraient chacune à sa façon et se couperaient en biais.
+        if (!o.userData.lames && !o.userData.peint && t[2] < 7 && t[1] < 0.7 && t[2] > t[1] * 2.2) {
           o.getWorldPosition(axeG);
           const s = Math.sin(axeG.x * 12.9898 + axeG.y * 78.233 + axeG.z * 37.719) * 43758.5453;
           const h1 = s - Math.floor(s), h2 = (h1 * 7.13) % 1, h3 = (h1 * 13.7) % 1;
