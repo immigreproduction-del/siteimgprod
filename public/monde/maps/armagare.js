@@ -2013,8 +2013,8 @@
       sfx("vapeur", x, 700, 0.9);
       puff(x, y, 8, t, { size: 1.1, vy: -160, color: "250, 250, 255", life: 2 });
     }
-    // La loco fume : un panache régulier, plus fort quand elle tire.
-    if (train) {
+    // La loco fume : un panache régulier, plus fort quand elle tire (pas le fantôme : il n'a que sa brume, brumeSurLaVoie).
+    if (train && !train.fantome) {
       const strong = train.state === "depart" || (train.state === "arrive" && train.speed > 40);
       const every = strong ? 0.18 : 0.6;
       const [x, y] = chimneyAt(train.head);
@@ -2231,7 +2231,9 @@
     onImage(ctx, (c) => {
       water(c, t, train, dt);
       drawDrops(c, dt);
+      brumeSurLaVoie(c, t, false);
       if (train) dessinerTrain(c, train, t, crowd);
+      brumeSurLaVoie(c, t, true);
       drawPuffs(c, t, dt);
       drawWeeds(c, t);
       drawDust(c, t);
@@ -2423,15 +2425,11 @@
     drawTrain(c, tr, t, crowd);
     c.restore();
   }
-  // Une brume froide au ras des roues, et ses bruits : la vapeur à l'arrivée, les portes.
+  // Ses bruits : la vapeur à l'arrivée, les portes (sa brume, au ras des roues, est dessinée par brumeSurLaVoie).
   function brumeFantome(t, dt) {
     const tr = train;
     attenteFantome(t, dt, tr);
     if (!tr?.fantome) { fantome.vu = -1; return; }
-    if (Math.random() < dt * 6) {
-      const x = trainX(tr.head - Math.random() * LENGTH);
-      puff(x, RAIL - 18 - Math.random() * 30, 1, t, { size: 0.7 + Math.random() * 0.6, vx: (Math.random() - 0.5) * 30, vy: -10, color: "214, 230, 255", life: 2.8 });
-    }
     const avant = fantome.vu;
     fantome.vu = tr.phase + (tr.state === "depart" ? 1000 : 0);
     if (avant < 0) return;
@@ -2441,20 +2439,145 @@
     if (passe(T.open - 0.6) || passe(T.close)) sfx("portes", 1000, 800, 0.3);
     if (passe(1000.2)) sfx("vapeur", 1000, 900, 0.25);
   }
-  // Entre la sonnette et le train : la brume froide monte sur la voie, de plus en plus épaisse ; un sifflet au loin, puis la vapeur.
+  // Entre la sonnette et le train : un sifflet au loin, puis la vapeur (la brume qui monte sur la voie : brumeSurLaVoie).
   function attenteFantome(t, dt, tr) {
     if (fantome.departure === null || tr?.fantome || fantome.retour) { fantome.attente = -1; return; }
     const reste = fantome.departure - (PERIOD - T.arrive) - t;
     if (reste <= 0) return;
     const k = clamp(1 - reste / ATTENTE, 0, 1);
-    if (Math.random() < dt * (3 + 12 * k)) {
-      puff(60 + Math.random() * 1880, RAIL - 6 - Math.random() * 24, 1, t, { size: 0.6 + Math.random() * 0.7 + k * 0.6, vx: (Math.random() - 0.5) * 18, vy: -5 - Math.random() * 7, color: "214, 230, 255", life: 3.4 });
-    }
     const avant = fantome.attente;
     fantome.attente = k;
     if (avant < 0) return;
     if (avant < 0.3 && k >= 0.3) sfx("sifflet", 40, 700, 0.18);
     if (avant < 0.8 && k >= 0.8) sfx("vapeur", 60, 900, 0.22);
+  }
+  /* Sa brume, sur son horloge : de la sonnette à son entrée en gare, elle rampe sur les rails depuis le côté d'où il vient et
+     s'épaissit (au retour, il arrive avec elle, en deux secondes) ; elle tient tant qu'il est à quai ; quand il repart, elle s'en va
+     avec lui. k : de 0 à 1 jusqu'à son entrée ; part : de 0 à 1 après son départ ; u : depuis qu'elle a commencé. null : pas de brume. */
+  function voileFantome(t) {
+    if (fantome.departure === null) return null;
+    const apres = t - fantome.departure;
+    const debut = T.arrive - PERIOD - (fantome.retour ? 1 : ATTENTE);
+    const k = clamp((apres - debut) / (fantome.retour ? 2.5 : ATTENTE), 0, 1);
+    const part = smooth(0.6, FANTOME_AVANT + 1.8, apres);
+    if (k <= 0 || part >= 1) return null;
+    return { k, part, dir: fantome.dir, u: apres - debut };
+  }
+  /* La nappe : trois bancs de brume dessinés, du fond au devant (sous le bord du quai, derrière le train : on la voit à travers lui ;
+     sur les rails ; sur le sable devant), plus hauts et plus vite devant. Chacun a un dessus en boules fondues, de toutes tailles,
+     cerné d'un trait coloré comme les nuages d'ink.js (pas noir) et souligné d'un liseré clair ; il s'éclaircit vers le bas jusqu'à
+     se perdre dans le sol. Quelques filets minces traînent devant, plus vite. */
+  const NAPPE = [
+    { y: 948, bas: 1012, haut: 34, r: 42, pas: 38, bout: 340, v: 12, d: 0, seed: 3, alpha: 0.7, fill: "212, 224, 241", clair: "#f2f6fd" },
+    { y: 1000, bas: 1084, haut: 44, r: 54, pas: 48, bout: 400, v: 20, d: 0.12, seed: 11, alpha: 0.64, fill: "222, 231, 245", clair: "#f8fbff" },
+    { y: 1066, bas: 1160, haut: 52, r: 64, pas: 58, bout: 460, v: 30, d: 0.24, seed: 23, alpha: 0.58, fill: "230, 237, 248", clair: "#fcfdff" },
+  ];
+  const FILETS = [0, 1, 2].map((n) => ({ y: 910 + n * 16, long: 300 + rand(n + 40) * 220, ep: 13 + rand(n + 41) * 5, v: 40 + rand(n + 42) * 18, x: rand(n + 43) * 3000 }));
+  const ENCRE_BRUME = "rgba(84, 112, 170, .6)";
+  // Derrière le train (devant : false), puis devant lui et ses roues (true).
+  function brumeSurLaVoie(c, t, devant) {
+    const v = voileFantome(t);
+    if (!v) return;
+    c.save();
+    // Au retour, il vient de la droite : sa brume aussi.
+    if (v.dir < 0) {
+      c.translate(2000, 0);
+      c.scale(-1, 1);
+    }
+    // Elle rampe depuis le côté d'où il vient (le fond d'abord), en montant ; au départ, elle se retire derrière lui en s'affaissant.
+    const etendue = (d) => [-500 + 3000 * smooth(d * 0.5, d * 0.5 + 0.75, v.part), -500 + 3000 * clamp((v.k - d) / 0.8, 0, 1)];
+    for (const b of devant ? NAPPE.slice(1) : NAPPE.slice(0, 1)) {
+      const [queue, tete] = etendue(b.d);
+      bancDeBrume(c, b, queue, tete, (0.25 + 0.75 * smooth(b.d + 0.1, b.d + 0.85, v.k)) * (1 - 0.6 * v.part), v.u * b.v, v.u);
+    }
+    if (devant) filetsDeBrume(c, ...etendue(0.12), smooth(0.45, 1, v.k) * (1 - v.part), v.u);
+    c.restore();
+  }
+  /* Un banc de brume, de x1 à x2 : il s'amincit jusqu'à rien sur ses bouts (bout) et monte avec k (0 : rien, à plat sur le sol) ;
+     dx fait glisser ses boules (elles sont attachées à la brume), u les fait respirer. */
+  function bancDeBrume(c, b, x1, x2, k, dx, u, encre = ENCRE_BRUME) {
+    if (k < 0.01 || x2 - x1 < 40) return;
+    const { y, bas, haut, r, pas, bout, seed } = b;
+    const monte = (x) => k * smooth(0, bout, x - x1) * smooth(0, bout, x2 - x);
+    // Ses boules : de toutes tailles, à des hauteurs diverses (une grosse de temps en temps).
+    const j0 = Math.floor((x1 - dx) / pas) - 4;
+    const boules = [];
+    for (let j = j0; j * pas + dx < x2 + 4 * pas; j += 1) {
+      const x = j * pas + dx + (rand(seed + j * 7.3) - 0.5) * pas * 0.3;
+      const a = monte(x);
+      const grosse = rand(seed + j * 3.1 + 77) > 0.75 ? 1.35 : 1;
+      const base = bas - (bas - y) * a;
+      boules.push([x, base - haut * (0.05 + 0.3 * rand(seed + j * 1.7 + 33)) * a, r * (0.65 + 0.45 * rand(seed + j)) * grosse * (1 + 0.07 * Math.sin(u * 0.9 + j * 1.9)) * a]);
+    }
+    const dessus = [];
+    let haute = bas;
+    const n = Math.ceil((x2 - x1) / 6);
+    for (let i = 0; i <= n; i += 1) {
+      const x = x1 + ((x2 - x1) * i) / n;
+      let yh = bas - (bas - y + haut * 0.1) * monte(x);
+      const jb = Math.floor((x - dx) / pas) - j0;
+      for (let j = Math.max(0, jb - 3); j <= Math.min(boules.length - 1, jb + 3); j += 1) {
+        const [cx, cy, R] = boules[j];
+        const d = x - cx;
+        if (d > -R && d < R) yh = Math.min(yh, cy - Math.sqrt(R * R - d * d));
+      }
+      dessus.push([x, yh]);
+      haute = Math.min(haute, yh);
+    }
+    const trait = (dy) => {
+      const p = new Path2D();
+      dessus.forEach(([px, py], i) => (i ? p.lineTo(px, py + dy) : p.moveTo(px, py + dy)));
+      return p;
+    };
+    const forme = trait(0);
+    forme.lineTo(x2, bas);
+    forme.lineTo(x1, bas);
+    forme.closePath();
+    // Pleine en haut, elle se perd vers le bas.
+    const g = c.createLinearGradient(0, haute, 0, bas);
+    g.addColorStop(0, `rgba(${b.fill}, ${b.alpha * 0.9})`);
+    g.addColorStop(0.4, `rgba(${b.fill}, ${b.alpha})`);
+    g.addColorStop(1, `rgba(${b.fill}, 0)`);
+    c.save();
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    c.fillStyle = g;
+    c.fill(forme);
+    c.save();
+    c.clip(forme);
+    c.globalAlpha *= 0.65 * smooth(0, 0.3, k);
+    c.lineWidth = 6;
+    c.strokeStyle = b.clair;
+    c.stroke(trait(4));
+    c.restore();
+    c.globalAlpha *= smooth(0, 0.25, k);
+    c.lineWidth = 2.8;
+    c.strokeStyle = encre;
+    c.stroke(trait(0));
+    c.restore();
+  }
+  // Des filets de brume qui traînent devant elle, plus vite qu'elle : des fuseaux minces, entre x1 et x2.
+  function filetsDeBrume(c, x1, x2, k, u) {
+    if (k < 0.02) return;
+    c.save();
+    c.lineJoin = "round";
+    c.fillStyle = "#eef3fb";
+    c.strokeStyle = ENCRE_BRUME;
+    c.lineWidth = 2.4;
+    for (const f of FILETS) {
+      const x = ((f.x + u * f.v) % 3000) - 500;
+      const a = k * smooth(x1, x1 + 300, x) * smooth(x2, x2 - 300, x);
+      if (a < 0.02) continue;
+      const ep = f.ep * (0.5 + 0.5 * a);
+      c.globalAlpha = 0.85 * a;
+      c.beginPath();
+      c.moveTo(x - f.long / 2, f.y);
+      c.quadraticCurveTo(x - f.long * 0.15, f.y - ep * 1.5, x + f.long / 2, f.y - ep * 0.3);
+      c.quadraticCurveTo(x + f.long * 0.1, f.y + ep * 0.8, x - f.long / 2, f.y);
+      c.fill();
+      c.stroke();
+    }
+    c.restore();
   }
 
   /* Le trajet du fantôme, morceau par morceau, sur son horloge : le pays pâle derrière la vitre, puis un banc de brume qui tient tant
