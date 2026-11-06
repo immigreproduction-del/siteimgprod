@@ -216,6 +216,22 @@ export function atelier(groupe, couleurs = {}) {
     for (let k = 1; k <= nx; k += 1) boite(0.035, y1 - y0, 0.03, m.sombre, parent, null).position.set(u - w / 2 + (k * w) / (nx + 1), cy, -0.07);
     for (let k = 1; k <= ny; k += 1) boite(w, 0.035, 0.03, m.sombre, parent, null).position.set(u, y0 + (k * (y1 - y0)) / (ny + 1), -0.07);
   };
+  /* Le dormant : le cadre sombre de la vitre, dans le trou, à la profondeur de la vitre. Les petits bois s'arrêtent dessus :
+     sans lui, ils butaient contre l'ébrasement et semblaient traverser le chambranle dès qu'on regardait la fenêtre de biais.
+     haut : false quand une imposte ferme déjà le dessus. Rend le rectangle libre, où poser les petits bois. */
+  const DORMANT = 0.05;
+  const dormant = (r, u, w, y0, y1, haut = true) => {
+    const d = DORMANT, ys = haut ? y1 - d : y1;
+    for (const s of [-1, 1]) boite(d, y1 - y0, 0.06, m.sombre, r, null).position.set(u + s * (w / 2 - d / 2), (y0 + y1) / 2, -0.08);
+    boite(w - 2 * d, d, 0.06, m.sombre, r, null).position.set(u, y0 + d / 2, -0.08);
+    if (haut) boite(w - 2 * d, d, 0.06, m.sombre, r, null).position.set(u, y1 - d / 2, -0.08);
+    return [w - 2 * d, y0 + d, ys];
+  };
+  // Les petits bois d'une vitre, posés dans son dormant.
+  const vitrage = (r, u, w, y0, y1, nx, ny, haut = true) => {
+    const [wi, yi0, yi1] = dormant(r, u, w, y0, y1, haut);
+    croisillons(r, u, wi, yi0, yi1, nx, ny);
+  };
   // Une fenêtre : le cadre, le seuil, la vitre dans le trou. t = { u, l, y0, y1, style }.
   const fenetre = (r, t) => {
     const { u, l: w, y0, y1, style = "simple" } = t;
@@ -244,7 +260,7 @@ export function atelier(groupe, couleurs = {}) {
         seg.position.set(u + Math.cos((a1 + a2) / 2) * R, y1 - w / 2 + Math.sin((a1 + a2) / 2) * R, 0.02);
         seg.rotation.z = (a1 + a2) / 2 + Math.PI / 2;
       }
-      croisillons(r, u, w, y0, y1 - w / 2, t.nx ?? 2, t.ny ?? 2);
+      vitrage(r, u, w, y0, y1 - w / 2 - 0.025, t.nx ?? 2, t.ny ?? 2, false);
       for (const s of [-1, 1]) boite(0.07, y1 - y0 - w / 2 + 0.04, 0.2, m.clair, r).position.set(u + s * (w / 2 + 0.03), (y0 + y1 - w / 2) / 2, 0);
     } else {
       planPeint(w, y1 - y0, fond, r, cy, -0.1, u);
@@ -252,9 +268,9 @@ export function atelier(groupe, couleurs = {}) {
       boite(w + 0.14, 0.08, 0.25, m.clair, r).position.set(u, y1 + 0.03, 0.02);
     }
     boite(w + 0.2, 0.09, 0.3, m.clair, r).position.set(u, y0 - 0.045, 0.03);
-    if (style === "simple" && !t.arche) croisillons(r, u, w, y0, y1, t.nx ?? 1, t.ny ?? 2);
+    if (style === "simple" && !t.arche) vitrage(r, u, w, y0, y1, t.nx ?? 1, t.ny ?? 2);
     if (style === "chapeau") {
-      croisillons(r, u, w, y0, y1, 1, 2);
+      vitrage(r, u, w, y0, y1, 1, 2);
       // Un linteau en biseau, un chapeau, et le dessin en sablier du vrai.
       plaque([[u - 0.31, y1 - 0.02], [u + 0.31, y1 - 0.02], [u + 0.4, y1 + 0.26], [u - 0.4, y1 + 0.26]], 0.07, m.clair, r, 0, m.encre);
       boite(0.92, 0.08, 0.14, m.clair, r).position.set(u, y1 + 0.28, 0.05);
@@ -265,14 +281,15 @@ export function atelier(groupe, couleurs = {}) {
       }
     }
     if (style === "volets") {
-      if (!t.arche) croisillons(r, u, w, y0, y1, 1, 2);
+      if (!t.arche) vitrage(r, u, w, y0, y1, 1, 2);
+      // Les volets ouverts commencent après le chambranle : collés plus près, le chambranle les traversait.
       for (const s of [-1, 1]) {
         const v = boite(w * 0.55, y1 - y0, 0.04, bois(c.volets || c.sombre, { nb: 12 }), r, m.encre, 0.01);
-        v.position.set(u + s * (w / 2 + w * 0.3), cy, 0.03);
+        v.position.set(u + s * (w / 2 + 0.075 + w * 0.275), cy, 0.03);
       }
     }
     if (style === "rideaux") {
-      croisillons(r, u, w, y0, y1, 1, 2);
+      vitrage(r, u, w, y0, y1, 1, 2);
       const blanc = uni("#e8dcc4");
       for (const s of [-1, 1]) {
         const b = planPeint(w * 0.3, (y1 - y0) * 0.9, blanc, r, y1 - (y1 - y0) * 0.45, -0.05, u + s * w * 0.32);
@@ -304,15 +321,38 @@ export function atelier(groupe, couleurs = {}) {
   // Une porte fermée : un ou deux vantaux, leurs traverses, une poignée, et si l'on veut une vitre en haut.
   const porte = (r, t) => {
     const { u, l, y0, y1, vantaux = 1, vitree = false, couleur } = t;
-    planPeint(l, y1 - y0, couleur ? bois(couleur, { debout: true, nb: 6 }) : porteBois, r, (y0 + y1) / 2, -0.08, u);
-    const h = y1 - y0;
+    const h = y1 - y0, lv = l / vantaux;
+    const matPorte = couleur ? bois(couleur, { debout: true, nb: 6 }) : porteBois;
+    /* Une porte vitrée a un vrai jour dans son battant, où la vitre se pose en retrait. Peinte devant le battant à un
+       centimètre, elle se battait avec lui en profondeur et sortait en biais de son cadre. */
+    const jour = (cx) => ({ x0: cx - (lv - 0.2) / 2, x1: cx + (lv - 0.2) / 2, y0: y0 + h * 0.5 + 0.045, y1: y0 + h * 0.9 });
+    const jours = vitree ? Array.from({ length: vantaux }, (_, k) => jour(u - l / 2 + lv * (k + 0.5))) : [];
+    if (vitree) {
+      const f = new THREE.Shape([new THREE.Vector2(u - l / 2, y0), new THREE.Vector2(u + l / 2, y0), new THREE.Vector2(u + l / 2, y1), new THREE.Vector2(u - l / 2, y1)]);
+      for (const j of jours) {
+        const p = new THREE.Path();
+        p.moveTo(j.x0, j.y0); p.lineTo(j.x0, j.y1); p.lineTo(j.x1, j.y1); p.lineTo(j.x1, j.y0); p.closePath();
+        f.holes.push(p);
+      }
+      const geo = new THREE.ShapeGeometry(f);
+      // Les mêmes coordonnées de texture qu'un plan entier, pour que les planches ne bougent pas.
+      const pos = geo.attributes.position, uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i += 1) uv.setXY(i, (pos.getX(i) - (u - l / 2)) / l, (pos.getY(i) - y0) / h);
+      const battant = new THREE.Mesh(geo, matPorte);
+      battant.position.z = -0.08;
+      r.add(battant);
+    } else planPeint(l, h, matPorte, r, (y0 + y1) / 2, -0.08, u);
     for (let k = 0; k < vantaux; k += 1) {
-      const lv = l / vantaux, cx = u - l / 2 + lv * (k + 0.5);
+      const cx = u - l / 2 + lv * (k + 0.5);
       boite(lv - 0.12, 0.09, 0.03, m.sombre, r, null).position.set(cx, y0 + h * 0.28, -0.06);
       boite(lv - 0.12, 0.09, 0.03, m.sombre, r, null).position.set(cx, y0 + h * (vitree ? 0.5 : 0.72), -0.06);
       if (vitree) {
-        planPeint(lv - 0.2, h * 0.36, vitre, r, y0 + h * 0.72, -0.07, cx);
-        croisillons(r, cx, lv - 0.2, y0 + h * 0.54, y0 + h * 0.9, 1, 1);
+        // La vitre en retrait du battant, la traverse du milieu en bas, une moulure sur les trois autres côtés, et la croix.
+        const j = jours[k], gw = j.x1 - j.x0, gh = j.y1 - j.y0, d = 0.04;
+        planPeint(gw, gh, vitre, r, (j.y0 + j.y1) / 2, -0.1, cx);
+        for (const s of [-1, 1]) boite(d, gh, 0.03, m.sombre, r, null).position.set(cx + s * (gw / 2 + d / 2), (j.y0 + j.y1) / 2, -0.06);
+        boite(gw + 2 * d, d, 0.03, m.sombre, r, null).position.set(cx, j.y1 + d / 2, -0.06);
+        croisillons(r, cx, gw, j.y0, j.y1, 1, 1);
       }
     }
     if (vantaux > 1) boite(0.05, h, 0.03, m.sombre, r, null).position.set(u, (y0 + y1) / 2, -0.06);

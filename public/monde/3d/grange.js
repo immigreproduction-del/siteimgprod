@@ -40,7 +40,8 @@ function bardage(F, a, b, hHaut, trous = [], couleur = "#54392c") {
 function cadre(F, a, b, u0, u1, y0, y1, c = "#6d4a30") {
   const dx = b[0] - a[0], dz = b[1] - a[1];
   F.dans(a[0], 0, a[1], 0, Math.atan2(-dz, dx), 0);
-  for (const u of [u0 - 0.05, u1 + 0.05]) F.boite("bois", 0.1, y1 - y0 + 0.1, 0.2, { x: u, y: (y0 + y1) / 2, z: -0.09, c, fil: "y", ch: 0.01 });
+  // Les montants s'arrêtent sous le linteau : s'ils montaient dedans, leurs faces se confondaient aux coins.
+  for (const u of [u0 - 0.05, u1 + 0.05]) F.boite("bois", 0.1, y1 - y0 + 0.05, 0.2, { x: u, y: (y0 + y1 - 0.05) / 2, z: -0.09, c, fil: "y", ch: 0.01 });
   F.boite("bois", u1 - u0 + 0.2, 0.12, 0.2, { x: (u0 + u1) / 2, y: y1 + 0.06, z: -0.09, c, ch: 0.012 });
   F.sors();
 }
@@ -128,7 +129,8 @@ export function grange(scene) {
   });
   const mNom = K.toon("#ffffff", { map: nom, rugueux: 0.7, encreOk: 0, garde: 1, alphaTest: 0.5, pied: 0 });
   const pNom = new THREE.Mesh(new THREE.PlaneGeometry(L * 0.84, 3.3), mNom);
-  pNom.position.set((x0 + x1) / 2, 1.95, z1 + 0.145);
+  // Deux centimètres devant les couvre-joints (0,141 m) : plus près, le nom scintillait avec eux de loin.
+  pNom.position.set((x0 + x1) / 2, 1.95, z1 + 0.165);
   scene.add(pNom);
   qS.legers = [pNom];
 
@@ -148,7 +150,8 @@ export function grange(scene) {
     FO1.dans(x0 - 0.28, 0, zm);
     for (let k = -4; k <= 4; k += 1) FO1.boite("bois", 0.05, 3.4, 0.23, { y: 1.78, z: k * 0.235, c: varie("#5e4232"), fil: "y", ch: 0.003 });
     for (const y of [0.22, 1.78, 3.36]) FO1.boite("bois", 0.05, 0.16, 2.1, { x: -0.04, y, c: "#6d4a30", ch: 0.012 });
-    for (const q of [[0.22, 1.78, 1], [1.78, 3.36, -1]]) FO1.poutre("bois", [-0.04, q[0], -1 * q[2]], [-0.04, q[1], 1 * q[2]], 0.05, 0.13, { c: "#6d4a30" });
+    // Les écharpes, un peu en retrait des traverses : à la même profondeur, leurs bouts se battaient avec elles.
+    for (const q of [[0.22, 1.78, 1], [1.78, 3.36, -1]]) FO1.poutre("bois", [-0.03, q[0], -1 * q[2]], [-0.03, q[1], 1 * q[2]], 0.04, 0.13, { c: "#6d4a30" });
     for (const q of [-0.72, 0.72]) {
       FO1.tour("fer", [[0.02, 0, FER], [0.07, 0.01, FER], [0.07, 0.04, FER], [0.02, 0.05, FER]], { axe: "x", x: 0.02, y: 3.76, z: q, segs: 10 });
       FO1.boite("fer", 0.015, 0.34, 0.05, { x: -0.0, y: 3.6, z: q, c: "#2a2a2e", ch: 0.002 });
@@ -167,7 +170,7 @@ export function grange(scene) {
   });
   FO1.boite("bois", 0.05, 0.62, 4, { x: x0 - 0.2, y: 4.36, z: zc, c: "#3c2618", ch: 0.012 });
   const pEns = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.56), K.toon("#ffffff", { map: enseigne, rugueux: 0.6, encreOk: 0, garde: 1 }));
-  pEns.position.set(x0 - 0.232, 4.36, zc);
+  pEns.position.set(x0 - 0.24, 4.36, zc);
   pEns.rotation.y = -Math.PI / 2;
   scene.add(pEns);
   qO.legers = [pEns];
@@ -192,7 +195,8 @@ export function grange(scene) {
   const tE = [{ u0: uE(zc - 0.7), u1: uE(zc + 0.7), y0: 0, y1: 2.4 }];
   bardage(qE.F, ...A.E, (u) => dessus(z0 + u), tE);
   cadre(qE.F, ...A.E, tE[0].u0, tE[0].u1, 0, 2.4);
-  qE.F.dans(x1 + 0.1, 0, zc);
+  // Le volet se pose devant les couvre-joints (qui sortent jusqu'à 0,14 m) : à 0,1 m, ses planches étaient dans celles du mur et scintillaient avec elles.
+  qE.F.dans(x1 + 0.18, 0, zc);
   for (let k = -3; k <= 3; k += 1) qE.F.boite("bois", 0.04, 1.6, 0.22, { y: 6, z: k * 0.23, c: varie("#5e4232"), fil: "y", ch: 0.003 });
   for (const y of [5.4, 6.6]) qE.F.boite("bois", 0.05, 0.12, 1.6, { x: 0.03, y, c: "#6d4a30", ch: 0.01 });
   qE.F.sors();

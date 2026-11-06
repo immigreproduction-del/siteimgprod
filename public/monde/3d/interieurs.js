@@ -7,7 +7,7 @@ import { creerFigurant } from "./perso.js";
 import { prepare, solSous } from "./physique.js";
 import { emprise, limitesPiece, solidesPiece } from "./interieurs-plan.js";
 import { ajouterEtage } from "./etages.js";
-import { lames, leDehors } from "./saloon-dedans.js";
+import { lames } from "./saloon-dedans.js";
 import { Fabrique } from "./fabrique.js";
 
 const couleurPlanches = (hex, k) => { const c = new THREE.Color(hex); c.offsetHSL(0, 0, k); return `#${c.getHexString()}`; };
@@ -494,13 +494,16 @@ export function construirePiece(p) {
       A.panneau([-me.w / 2, 0.05], [me.w / 2, 0.05], yy, yy + l, me.texte || "", { deuxFaces: false, fond: "#e4d6b4", taille: 0.62, parent: g });
     },
     fenetre(g, e, me) {
-      boite(1.1, 1.5, 0.05, A.uni("#b98a54"), g).position.set(0, 1.85, 0.03);
+      /* Du mur vers la pièce : le cadre, la vitre, puis les petits bois et les volets, chacun à quelques centimètres du précédent.
+         Collés à un ou deux centimètres, la vitre blanche passait devant les petits bois dès qu'on regardait de loin ou de biais. */
+      boite(1.1, 1.5, 0.025, A.uni("#b98a54"), g).position.set(0, 1.85, 0.0175);
       const jourVitre = new THREE.MeshBasicMaterial({ color: new THREE.Color("#e6f2f5").multiplyScalar(1.25) });
       const v = boite(0.92, 1.32, 0.02, jourVitre, g, null);
       v.position.set(0, 1.85, 0.06);
       {
         g.updateWorldMatrix(true, false);
-        VEC.set(0, 1.85, 0.08).applyMatrix4(g.matrixWorld);
+        // La source se pose devant les petits bois et les volets : la lumière de la fenêtre n'éclaire que la pièce, pas sa propre menuiserie.
+        VEC.set(0, 1.85, 0.15).applyMatrix4(g.matrixWorld);
         const nW = new THREE.Vector3(0, 0, 1).transformDirection(g.matrixWorld);
         lampes.push({ x: VEC.x, y: VEC.y, z: VEC.z, n: [nW.x, nW.y, nW.z], hl: 0.46, hh: 0.66, nx: 1, ny: 1, recul: 2.4, r: 9, c: [1, 0.84, 0.6], i: 3.4, phase: -1 });
         // Le rai : un prisme penché de la vitre au plancher.
@@ -520,10 +523,10 @@ export function construirePiece(p) {
         rai.renderOrder = 4;
         g.add(rai);
       }
-      boite(0.03, 1.32, 0.03, sombre, g, null).position.set(0, 1.85, 0.075);
-      boite(0.92, 0.03, 0.03, sombre, g, null).position.set(0, 1.85, 0.075);
-      if (me.barreaux) for (let k = -2; k <= 2; k += 1) boite(0.025, 1.3, 0.025, fer, g, null).position.set(k * 0.18, 1.85, 0.09);
-      else for (const s of [-1, 1]) boite(0.28, 1.5, 0.03, A.uni("#c9b889"), g, null).position.set(s * 0.46, 1.86, 0.09);
+      boite(0.03, 1.32, 0.03, sombre, g, null).position.set(0, 1.85, 0.115);
+      boite(0.92, 0.03, 0.03, sombre, g, null).position.set(0, 1.85, 0.115);
+      if (me.barreaux) for (let k = -2; k <= 2; k += 1) boite(0.025, 1.3, 0.025, fer, g, null).position.set(k * 0.18, 1.85, 0.13);
+      else for (const s of [-1, 1]) boite(0.28, 1.5, 0.03, A.uni("#c9b889"), g, null).position.set(s * 0.46, 1.86, 0.125);
     },
     rideau(g, e, me) {
       boite(me.w, 2.2, 0.03, A.uni("#d8cfb6"), g, m.encre, 0.008).position.y = 1.15;
@@ -626,10 +629,21 @@ export function construirePiece(p) {
       (o.entiers ||= []).push(...entiers.map((m) => ({ m, y: Math.max(1.1, new THREE.Box3().setFromObject(m).min.y) })));
     }
   }
-  /* Une pièce à deux portes face à face (la gare) : l'une est toujours au fond, et l'on y verrait le noir. On y voit le jour, peint sur un fond
-     posé dehors, à deux mètres. Il part avec son mur quand celui-ci s'efface : il serait alors entre la caméra et la pièce. */
+  /* Une pièce à deux portes face à face (la gare) : l'une est toujours au fond, et l'on y verrait le noir. On y voit le jour, posé dehors à
+     deux mètres : un simple dégradé, ciel pâle en haut, sable en bas, sans rien dessiné dedans. Un paysage peint (un fort, des maisons) s'y voyait
+     comme un décor de théâtre ; la lumière seule se lit comme le dehors, aussi clair que les vitres. Il part avec son mur quand celui-ci s'efface :
+     il serait alors entre la caméra et la pièce. */
   if (p.porteNord) {
-    const jour = new THREE.MeshBasicMaterial({ color: "#ffffff", map: leDehors() });
+    const lumiere = K.peinture(8, 256, (g, W, H) => {
+      const d = g.createLinearGradient(0, 0, 0, H);
+      d.addColorStop(0, "#dbe7ec");
+      d.addColorStop(0.5, "#f6f1e4");
+      d.addColorStop(0.62, "#eedcb9");
+      d.addColorStop(1, "#d5b688");
+      g.fillStyle = d;
+      g.fillRect(0, 0, W, H);
+    });
+    const jour = new THREE.MeshBasicMaterial({ color: "#ffffff", map: lumiere });
     for (const [i, px, pz, rot] of [[2, u, d / 2 + 2.2, Math.PI], [0, p.porteNord.u, -d / 2 - 2.2, 0]]) {
       const v = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.6), jour);
       v.position.set(px, 1.7, pz);
