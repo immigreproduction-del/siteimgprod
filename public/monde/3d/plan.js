@@ -109,14 +109,22 @@ export const BATIMENTS = [
   {
     id: "dispensaire", nom: "Dispensaire", couleur: VERT, h: 4.2, toit: "plat",
     /* Le corps vert, et son annexe de planches brunes à droite quand on le regarde de la rue (le dessin du Kafmonde) : au nord, contre le quai,
-       sous le château d'eau. Le porche court devant les deux et rejoint le plancher du quai. */
-    poly: rect(92, 462, 168, 546),
-    face: { dir: "e", at: 168, de: 478, a: 530 }, fronton: 7, enseigne: "DOCTOR",
-    porche: rect(168, 428, 188, 546), deckH: 0.6, auvent: 3.2, poteaux: rang([186.5, 464], [186.5, 544], 3),
-    // Trois marches d'un giron de 31 cm : avec deux, une case de la grille des gens sautait celle du bas (voir la gare).
-    marches: [{ poly: rect(192.6, 492, 194.9, 516), h: 0.16 }, { poly: rect(190.3, 492, 192.6, 516), h: 0.3 }, { poly: rect(188, 492, 190.3, 516), h: 0.44 }],
+       sous le château d'eau. Le porche court devant les deux et rejoint le plancher du quai.
+       Les proportions sont celles du vrai (RDR2, capture 53), mesurées à la porte : le corps fait neuf mètres de large, l'annexe quatre, et toutes
+       deux vont jusqu'au quai, sous un même toit plat, au même niveau, derrière la fausse façade. Le porche dépasse du corps au sud. */
+    poly: rect(92, 462, 168, 529),
+    // La porte est au milieu de face.de et face.a : batiments.js (la façade) et interieurs-plan.js (la pièce) la prennent là.
+    face: { dir: "e", at: 168, de: 489.5, a: 497.5 }, fronton: 6.2, enseigne: "DOCTOR",
+    // Les poteaux du vrai : à l'angle, à gauche de la porte, après la haute fenêtre, et devant l'annexe.
+    porche: rect(168, 428, 188, 540), deckH: 0.6, auvent: 3.5, poteaux: [[186.5, 528], [186.5, 497.5], [186.5, 470], [186.5, 457]],
+    /* Quatre marches d'un giron de 31 cm, larges comme sur le vrai, entre les deux poteaux du milieu : de la porte jusqu'après la haute fenêtre.
+       Avec un giron plus court, une case de la grille des gens sautait une marche (voir la gare). */
+    marches: [
+      { poly: rect(194.9, 471.5, 197.2, 496), h: 0.12 }, { poly: rect(192.6, 471.5, 194.9, 496), h: 0.24 },
+      { poly: rect(190.3, 471.5, 192.6, 496), h: 0.36 }, { poly: rect(188, 471.5, 190.3, 496), h: 0.48 },
+    ],
   },
-  { id: "annexe", nom: "Annexe du dispensaire", couleur: BOIS, h: 3.6, toit: "plat", poly: rect(112, 432, 168, 462) },
+  { id: "annexe", nom: "Annexe du dispensaire", couleur: BOIS, h: 4.2, toit: "plat", poly: rect(92, 432, 168, 462) },
   {
     id: "boutiqueA", nom: "Boutique A", couleur: SOMBRE, h: 5, toit: "pente", faite: "ns", poly: rect(463, 182, 552, 283),
     face: { dir: "s", at: 283, de: 463, a: 552 }, fronton: 6.5, porche: rect(465, 283, 550, 300), deckH: 0.2, auvent: 3, poteaux: rang([467, 298.5], [548, 298.5], 4),

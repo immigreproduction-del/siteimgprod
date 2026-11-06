@@ -259,18 +259,63 @@ export const PIECES = {
     ],
     gens: [{ x: 5.8, z: -0.6, g: 39, va: [5.8, 0.9] }, { x: -3.2, z: -2.25, g: 41 }, { x: -4.6, z: 0.75, g: 43 }, { x: 2.2, z: 2.1, g: 44, va: [-1.2, 1.4] }],
   },
-  docteur: {
-    nom: "Docteur", entree: { x: M(168, 504)[0], z: M(168, 504)[1], nx: -1, nz: 0, l: 1.4 }, w: 10, d: 10, h: 3.4, u: 0, largeurPorte: 1.3,
-    mur: { texture: "debout", couleur: "#5d7a4f" }, sol: "#b69468",
-    meubles: [
-      { t: "lit", x: -3.8, z: -3.6 }, { t: "lit", x: -1.5, z: -3.6 }, { t: "rideau", x: -2.65, z: -3.3, q: 1, w: 2.4 }, { t: "armoire", x: 2, z: -4.4, avec: "bouteilles" }, { t: "armoire", x: 3.6, z: -4.4, avec: "bouteilles" },
-      { t: "bureau", x: 2.8, z: -0.6, q: 2 }, { t: "chaise", x: 2.8, z: -1.4 }, { t: "lampe", x: 3.3, z: -0.6, y: 0.82 }, { t: "chaise", x: 2.8, z: 0.3, q: 2 }, { t: "banc", x: -4.6, z: 2, q: 1 }, { t: "poele", x: 4.3, z: 2.8 },
-      { t: "tableau", x: -4.95, z: -1, q: 1, w: 1.5, l: 0.8, y: 1.6, texte: "DR S. JAMES\nMÉDECIN" }, { t: "fenetre", x: 4.95, z: -1.5, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.7 },
-    ],
-    // Le docteur est assis à son bureau, sur sa chaise.
-    gens: [{ x: 2.8, z: -1.4, g: 45, y: SUR_CHAISE, qui: "le docteur", assis: true }, { x: -1.5, z: -1.8, g: 47, va: [-3.5, -1.8] }],
-  },
+  /* Le dispensaire : tout le bâtiment, le corps et son annexe (batiments.js, docteur et annexe ; plan.js pour leur emprise). La pièce est tournée comme la gare :
+     son sud est la rue, à l'est de la ville, et son est le nord de la ville, où est l'annexe. Elle fait leur largeur à tous deux (13 m) et leur profondeur (10 m).
+     Une cloison, percée d'une porte, sépare la pièce du docteur de la salle de soins de l'annexe. Le mur de gauche, en entrant, est celui de la capture 54 :
+     la grande réclame rouge, l'établi et ses flacons, les caisses et la malle dessous, le comptoir et la sacoche du médecin, et dans l'angle le secrétaire,
+     sa machine à écrire et sa chaise. Derrière, la porte de service donne sur le quai. Les fenêtres sont celles de dehors, à leur place. */
+  docteur: (() => {
+    // Les deux portes de dehors (plan.js : la porte au milieu de face.de et face.a ; batiments.js : celle de derrière) ; la pièce est centrée sur le bâtiment entier.
+    const DEVANT = M(168, 493.5), DERRIERE = M(92, 505), Y0 = 480.5, X0 = 130, E = 0.135;
+    const dans = (px, py) => [+((Y0 - py) * E).toFixed(3), +((px - X0) * E).toFixed(3)];
+    const [uDevant] = dans(168, 493.5), [uDerriere] = dans(92, 505), d = 10.26;
+    return {
+      nom: "Docteur", entree: { x: DEVANT[0], z: DEVANT[1], nx: -1, nz: 0, l: 1.3 }, w: 13.1, d, h: 3.6, u: uDevant, largeurPorte: 1.1,
+      porteNord: { u: uDerriere, l: 1 },
+      entrees: [
+        { x: DEVANT[0], z: DEVANT[1], nx: -1, nz: 0, l: 1.3, lx: uDevant, lz: d / 2, ln: [0, -1], ly: 0 },
+        { x: DERRIERE[0], z: DERRIERE[1], nx: 1, nz: 0, l: 1.2, lx: uDerriere, lz: -d / 2, ln: [0, 1], ly: 0 },
+      ],
+      // Un enduit gris vert au-dessus d'un lambris sombre, comme sur le vrai ; un plancher brun.
+      mur: { texture: "enduit", couleur: "#8d8a6c", base: "#4f3524" }, sol: "#8a6040",
+      meubles: [
+        // Le mur de gauche (capture 54).
+        { t: "reclame", x: -6.5, z: 1.1, q: 1, w: 1.7, h: 2.25, y: 1.15 },
+        { t: "etabli", x: -6.27, z: 0.7, q: 1, w: 4.6 },
+        { t: "caisse", x: -5.95, z: 2.55, w: 0.75, d: 0.75, h: 0.75 }, { t: "malle", x: -5.95, z: 1.45, q: 1 }, { t: "caisse", x: -5.92, z: 0.35, w: 0.68, d: 0.68, h: 0.68 },
+        { t: "comptoirSoins", x: -4.95, z: -1.75, q: 1 },
+        { t: "secretaire", x: -5.75, z: -4.75 }, { t: "chaise", x: -5.6, z: -3.9, q: 2 },
+        { t: "fenetre", x: -6.5, z: 3.9, q: 1 },
+        // Le fond, sur le quai : la porte de service, entre le tas de planches et les tonneaux du quai, une fenêtre, le diplôme, le poêle de la salle d'attente (son tuyau sort du toit plat, dehors).
+        { t: "fenetre", x: -1.2, z: -5.08 }, { t: "tableau", x: 0.1, z: -5.08, w: 0.9, l: 0.65, y: 1.6, texte: "DR S. JAMES\nMÉDECIN" },
+        { t: "poele", x: 1.4, z: -3.6 },
+        // L'attente, côté rue : un banc sous chaque fenêtre de la façade, un autre contre la cloison, une chaise devant le comptoir.
+        { t: "fenetre", x: -3.97, z: 5.08, q: 2 }, { t: "fenetre", x: 0.32, z: 5.08, q: 2 },
+        { t: "banc", x: -3.97, z: 4.8, q: 2, w: 1.6 }, { t: "banc", x: 2.12, z: 3.4, q: 3, w: 1.8 }, { t: "chaise", x: -4, z: -1.5, q: 3 },
+        { t: "etagere", x: 2.2, z: -3, q: 3, w: 1.6, h: 2.2, avec: "livres" },
+        { t: "tapis", x: -1.4, z: 2.4, w: 3, d: 2, couleur: "#6a2f28" }, { t: "lustre", x: -2.2, z: 0.3, y: 2.8 },
+        // La cloison : la porte de la salle de soins est près de la rue, en face de l'entrée.
+        { t: "cloison", x: 2.5, z: -2.665, q: 1, w: 4.93, porte: -1 }, { t: "cloison", x: 2.5, z: 3.065, q: 1, w: 4.13, porte: 1, linteau: 1.2 },
+        // La salle de soins, dans l'annexe : la table d'examen sous sa lampe, deux lits la tête au mur, l'armoire aux flacons, la cuvette et son broc.
+        { t: "examen", x: 4.4, z: 2.6 }, { t: "lustre", x: 4.4, z: 2.4, y: 2.75 },
+        { t: "table2", x: 6.27, z: 3.4, q: 1, w: 0.9, d: 0.55 },
+        { t: "lit", x: 5.5, z: -0.6, q: 3 }, { t: "lit", x: 5.5, z: -4, q: 3 }, { t: "chaise", x: 3.6, z: -1.6, q: 1 },
+        { t: "armoire", x: 2.875, z: -3.4, q: 1, avec: "bouteilles" }, { t: "lavabo", x: 3.8, z: -4.86 },
+        { t: "fenetre", x: 6.5, z: 1, q: 3 }, { t: "fenetre", x: 6.5, z: 3.6, q: 3 }, { t: "fenetre", x: 4.59, z: -5.08 }, { t: "fenetre", x: 4.82, z: 5.08, q: 2 },
+        { t: "portePleine", x: 6.5, z: -2, q: 3 }, { t: "lustre", x: 4.6, z: -2.2, y: 2.85 },
+      ],
+      // Le docteur est assis à son secrétaire, sur sa chaise ; un patient va de la salle d'attente à la salle de soins.
+      gens: [{ x: -5.6, z: -3.9, g: 45, y: SUR_CHAISE, qui: "le docteur", assis: true }, { x: 0.8, z: 0.4, g: 47, va: [4, 0.4] }],
+    };
+  })(),
 };
+/* Les meubles du dispensaire (dispensaire-dedans.js pour leur dessin) : la réclame, l'établi, la malle, le comptoir du médecin, le secrétaire,
+   les cloisons, la table d'examen, la cuvette, et une porte fermée. */
+Object.assign(MEUBLES, {
+  reclame: [1.5, 0.04, 2], etabli: [4.6, 0.55, 0.95], malle: [0.95, 0.6, 0.95], comptoirSoins: [2.5, 0.7, 1], secretaire: [1.5, 0.75, 1.25],
+  cloison: [1, 0.16, 3.6], examen: [0.75, 1.9, 0.85], lavabo: [0.8, 0.5, 0.85], portePleine: [1, 0.05, 2.2],
+});
+SANS_OBSTACLE.add("reclame").add("portePleine");
 
 // Le contour d'un meuble, en mètres.
 export function emprise(m) {
