@@ -759,97 +759,104 @@ function gare() {
   const H = b.deckH, PERRON = 0.84;
   const R = (x1, y1, x2, y2) => C([[x1, y1], [x2, y1], [x2, y2], [x1, y2]]);
   const orange = A.bois("#c5742c", { debout: true, nb: 10 });
+  // Les lignes du plan : le bord des poteaux côté voie, le mur du hall et celui de l'aile côté voie, le mur du hall côté rue, le bord de son porche.
+  const XP = 116, XH = 134, XA = 138, XN = 176, XE = 179, XR = 195.5;
+  // La cheminée est sur le faîtage, au nord de l'enseigne.
+  const zCheminee = M(0, 272)[1];
 
-  // ---- Le grand hall, au milieu : le vert des clins, ses grandes fenêtres, ses portes des deux côtés.
-  const hall = R(115, 246, 168, 352);   // 0 le nord, 1 l'est sur la ville, 2 le sud, 3 l'ouest sur les rails
+  // ---- Le grand hall : le vert des clins, ses grandes fenêtres, ses portes des deux côtés.
+  const hall = R(XH, 246, XE, 352);   // 0 le nord, 1 l'est sur la ville, 2 le sud, 3 l'ouest sur les rails
   const hHall = 5;
   /* Les deux grandes portes se font face et restent ouvertes, comme dans l'intro de RDR1 : en descendant du train, on voit la rue
      au travers de la salle d'attente. Ce sont des trous dans le mur ; leurs battants sont rabattus dedans, contre le mur (plus bas). */
   const PORTE_RUE = { i: 1, u: 0, l: 2.4, y0: H, y1: H + 2.75 }, PORTE_QUAI = { i: 3, u: 0, l: 2.5, y0: PERRON, y1: PERRON + 2.75 };
+  /* Côté voie, la fenêtre du sud sort de l'auvent : sur le vrai et sur le dessin, le bout vert du hall n'est pas couvert. Au sud, le guichet
+     du télégraphe a sa fenêtre sur le quai (le télégraphe n'a plus son bâtiment à lui). */
   const FENETRES_HALL = [
     { i: 1, u: -4.6, l: 1.4, y0: H + 0.8, y1: H + 2.9, type: "fenetre" }, { i: 1, u: 4.6, l: 1.4, y0: H + 0.8, y1: H + 2.9, type: "fenetre" },
     { i: 1, u: -2.5, l: 1, y0: H + 0.8, y1: H + 2.9, type: "fenetre" }, { i: 1, u: 2.5, l: 1, y0: H + 0.8, y1: H + 2.9, type: "fenetre" },
     { i: 3, u: -4.6, l: 1.5, y0: PERRON + 0.75, y1: PERRON + 2.75, type: "fenetre" },
-    { i: 3, u: 4.3, l: 1.5, y0: PERRON + 0.75, y1: PERRON + 2.75, type: "fenetre" },
+    { i: 3, u: 5, l: 1.5, y0: PERRON + 0.75, y1: PERRON + 2.75, type: "fenetre" },
     { i: 2, u: 0, l: 1.2, y0: H + 0.8, y1: H + 2.7, type: "fenetre" },
   ];
   A.volume({ contour: hall, h: hHall, base: 0, poteaux: false, ouvertures: [{ ...PORTE_RUE, type: "trou" }, { ...PORTE_QUAI, type: "trou" }, ...FENETRES_HALL] });
   angles(A, hall, hHall);
   salleDAttente(c, hall, hHall, H, PERRON, PORTE_RUE, PORTE_QUAI, FENETRES_HALL);
-  // Le soubassement en planches sombres et la ceinture.
+  /* La ceinture à hauteur d'appui et la frise sous l'avant-toit. La ceinture s'arrête aux portes : posée d'un angle à l'autre,
+     elle barrait les deux grandes portes ouvertes à mi-cuisse, et se voyait au travers de la salle. */
   for (let i = 0; i < 4; i += 1) {
-    const r = A.milieuMur(hall, i);
-    A.boite(r.userData.L, 0.14, 0.09, m.clair, r).position.set(0, H + 0.72, 0.04);
-    A.boite(r.userData.L, 0.2, 0.1, m.clair, r).position.set(0, hHall - 0.12, 0.05);
+    const r = A.milieuMur(hall, i), L = r.userData.L;
+    const trous = [PORTE_RUE, PORTE_QUAI].filter((t) => t.i === i);
+    for (const [u1, u2] of horsDesTrous(L, trous, H + 0.72)) A.boite(u2 - u1, 0.14, 0.09, m.clair, r).position.set((u1 + u2) / 2, H + 0.72, 0.04);
+    A.boite(L, 0.2, 0.1, m.clair, r).position.set(0, hHall - 0.12, 0.05);
   }
-  const [hx1, hz1] = M(115, 246), [hx2, hz2] = M(168, 352);
-  const { R1, R2 } = A.toitCroupe(hx1, hz1, hx2, hz2, hHall, 8, { d: 0.6 });
-  // La crête du faîtage, et ses épis.
-  const creteY = 8.08;
+  /* Le toit en croupe, plus bas qu'avant (un tiers de pente, comme sur le vrai), qui déborde largement : on voit dessous les bouts des chevrons.
+     Les arêtiers et le faîtage ont leur couvre-joint, la crête ses épis. */
+  const [hx1, hz1] = M(XH, 246), [hx2, hz2] = M(XE, 352);
+  const yFaite = 7, debord = 0.75;
+  const { R1, R2 } = A.toitCroupe(hx1, hz1, hx2, hz2, hHall, yFaite, { d: debord });
+  const pente = (yFaite - hHall) / ((hx2 - hx1) / 2);
+  const surToit = (x) => hHall + pente * Math.min(x - hx1, hx2 - x);   // la hauteur du toit au-dessus du point x, loin des croupes
+  const creteY = yFaite + 0.08;
   const pts = [];
-  for (let z = R1[2] - 0.1; z <= R2[2] + 0.1; z += 0.42) pts.push([R1[0], creteY, z, 0.36, 0]);
+  for (let z = R1[2] - 0.1; z <= R2[2] + 0.1; z += 0.42) if (Math.abs(z - zCheminee) > 0.5) pts.push([R1[0], creteY, z, 0.3, 0]);
   A.series(geoBarreau(), pts, m.clair);
   A.series(geoPommeau(), [[R1[0], creteY, R1[2], 0.72, 0], [R2[0], creteY, R2[2], 0.72, 0]], m.clair);
-  // Le nom de la gare, sur le toit, des deux côtés, comme sur le vrai et sur le dessin.
-  const planche = { deuxFaces: false, fond: "#b4692c", couleur: "#37170a", taille: 0.66, cadre: true, usure: 0.5 };
-  const [xo] = M(127.5, 0), [xe] = M(155.5, 0);
-  const [, zs1] = M(0, 266), [, zs2] = M(0, 332);
-  A.panneau([xo, zs1], [xo, zs2], 6.7, 8.3, "ARMADILLO STATION", planche);
-  A.panneau([xe, zs2], [xe, zs1], 6.7, 8.3, "ARMADILLO STATION", planche);
-  for (const x of [xo, xe]) for (const z of [zs1 + 1, (zs1 + zs2) / 2, zs2 - 1]) A.boite(0.12, 2.4, 0.12, m.sombre, groupe, null).position.set(x + (x < hx1 + 2 ? 0.12 : -0.12), 7, z);
+  /* Le nom de la gare, posé sur le versant de chaque côté, comme sur le dessin et dans les deux jeux : le bas de la planche sur les bardeaux,
+     le haut sous le faîtage, tenu par ses jambes de force. */
+  const planche = { deuxFaces: false, fond: "#b4692c", couleur: "#37170a", taille: 0.64, cadre: true, usure: 0.5 };
+  const [, zs1] = M(0, 276), [, zs2] = M(0, 322);
+  const yBas = hHall + 0.3, yHautP = yFaite - 0.42;
+  for (const s of [-1, 1]) {
+    // x : où le versant passe à la hauteur du bas de la planche, un peu en arrière pour qu'elle y repose.
+    const x = s < 0 ? hx1 + (yBas - hHall) / pente + 0.06 : hx2 - (yBas - hHall) / pente - 0.06;
+    A.panneau(s < 0 ? [x, zs1] : [x, zs2], s < 0 ? [x, zs2] : [x, zs1], yBas, yHautP, "ARMADILLO STATION", planche);
+    for (const z of [zs1 + 0.8, (zs1 + zs2) / 2, zs2 - 0.8]) {
+      const xd = x - s * 0.1, xp = x - s * 1.05;
+      A.boite(0.1, yHautP - 0.15 - surToit(xd) + 0.1, 0.1, m.sombre, groupe, null).position.set(xd, (yHautP - 0.15 + surToit(xd) - 0.1) / 2, z);
+      A.poutre([xd, yHautP - 0.35, z], [xp, surToit(xp) - 0.02, z], 0.08, 0.08, m.sombre, groupe, null);
+    }
+  }
+  // La cheminée de briques du poêle de la salle, sur le faîtage, au nord de l'enseigne : son chapeau débordant, son solin.
+  {
+    const brique = K.briques("#a65e3e");
+    const xc = (hx1 + hx2) / 2, zc = zCheminee;
+    A.boite(0.62, 2.25, 0.62, brique, groupe).position.set(xc, yFaite + 1.25 - 2.25 / 2, zc);
+    A.boite(0.8, 0.12, 0.8, brique, groupe).position.set(xc, yFaite + 1.08, zc);
+    A.boite(0.74, 0.1, 0.74, A.uni("#3a3330"), groupe, null).position.set(xc, yFaite + 1.31, zc);
+    A.boite(0.72, 0.08, 0.72, A.uni("#4a4a4e"), groupe, null).position.set(xc, yFaite + 0.05, zc);
+    A.fumee(xc, yFaite + 1.45, zc);
+  }
 
-  // ---- L'aile des marchandises, au nord : les planches orange, debout, la grande porte coulissante, le pignon.
-  const nord = R(122, 128, 165, 246);   // 0 le nord, 1 l'est, 2 le sud, 3 l'ouest
-  const hNord = 4.4;
+  // ---- L'aile des marchandises, au nord : plus basse et plus courte que le hall, les planches orange debout, les grandes portes, le pignon.
+  const nord = R(XA, 186, XN, 246);   // 0 le nord, 1 l'est, 2 le sud (contre le hall), 3 l'ouest
+  const hNord = 4.5;
   A.volume({
     contour: nord, h: hNord, base: 0, poteaux: false, matMur: orange, sauter: [2], ouvertures: [
-      { i: 3, u: 3.6, l: 3.1, y0: H, y1: H + 2.9, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
-      { i: 3, u: -3.1, l: 1.3, y0: H + 0.9, y1: H + 2.8, type: "fenetre" },
-      { i: 3, u: -5.8, l: 1.3, y0: H + 0.9, y1: H + 2.8, type: "fenetre" },
-      { i: 1, u: 0, l: 3.1, y0: H, y1: H + 2.9, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
-      { i: 1, u: 4.8, l: 1.2, y0: H + 0.9, y1: H + 2.7, type: "fenetre" }, { i: 1, u: -4.8, l: 1.2, y0: H + 0.9, y1: H + 2.7, type: "fenetre" },
-      { i: 0, u: 0, l: 2.8, y0: H, y1: H + 2.7, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
+      { i: 3, u: -1.4, l: 2.7, y0: H, y1: H + 2.8, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
+      { i: 3, u: 2.45, l: 1.1, y0: H + 0.9, y1: H + 2.6, type: "fenetre" },
+      { i: 1, u: 0.6, l: 2.7, y0: H, y1: H + 2.8, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
+      { i: 1, u: -2.7, l: 1.1, y0: H + 0.9, y1: H + 2.6, type: "fenetre" },
+      { i: 0, u: 0, l: 2.4, y0: H, y1: H + 2.6, type: "porte", vantaux: 2, couleur: "#9a5a26", montant: 0.22 },
     ],
   });
   angles(A, nord, hNord, [2]);
-  const [nx1, nz1] = M(122, 128), [nx2, nz2] = M(165, 246);
-  A.toit2p(nx1, nz1, nx2, nz2, "z", hNord, 6.5, { d: 0.5, matPignon: orange });
-  // La lucarne à pignon sur la voie, au milieu de l'aile.
-  const [lz1, lz2] = [M(0, 172)[1], M(0, 206)[1]];
-  const lx = M(122, 0)[0], lxm = M(143.5, 0)[0];
-  A.toit2p(lx - 0.02, lz1, lxm, lz2, "x", 5.15, 6.45, { d: 0.32, pignons: true, matPignon: orange, coupe: "b2" });
-  A.entre([lx, lz1], [lx, lz2], hNord - 0.25, 5.2 - hNord + 0.25, 0.14, orange);
-  const rL = A.repere(lx - 0.09, (lz1 + lz2) / 2, -1, 0);
-  A.fenetre(rL, { u: 0, l: 1.15, y0: hNord + 0.05, y1: hNord + 1.2, type: "fenetre" });
-  // Le pignon du nord porte le nom de la compagnie, et les grandes portes leur écharpe.
+  const [nx1, nz1] = M(XA, 186), [nx2] = M(XN, 0);
+  /* Son toit à deux pentes s'arrête dans celui du hall : il y entre jusqu'à s'y enfouir, sinon on voyait son bout ouvert au-dessus de la croupe.
+     Son débord reste dans l'épaisseur des murs du hall. */
+  A.toit2p(nx1, nz1, nx2, hz1 + 1.9, "z", hNord, 6.2, { d: 0.3, matPignon: orange, coupe: "b2" });
+  // Le pignon du nord porte le nom de la compagnie au-dessus de sa grande porte, et sa lanterne.
   const rN = A.milieuMur(nord, 0);
-  A.panneau([M(158, 128)[0], nz1 - 0.1], [M(129, 128)[0], nz1 - 0.1], H + 2.95, H + 3.65, "S.W.R.R. FREIGHT", { deuxFaces: false, fond: "#2f2a22", couleur: "#ecdcb0", taille: 0.62 });
-  A.lanterne(rN, 2.1, H + 2.6);
-
-  // ---- Le télégraphe, au sud : deux niveaux de clins verts, sous un pignon qui dépasse du hall.
-  const sud = R(120, 352, 162, 384);    // 0 le nord, 1 l'est, 2 le sud, 3 l'ouest
-  const hSud = 5.9;
-  A.volume({
-    contour: sud, h: hSud, base: 0, poteaux: false, sauter: [0], matMur: m.murHaut, ouvertures: [
-      { i: 2, u: -2.2, l: 1.1, y0: H + 0.8, y1: H + 2.6, type: "fenetre" }, { i: 2, u: 1.6, l: 1.1, y0: H + 0.8, y1: H + 2.6, type: "fenetre" },
-      { i: 2, u: 0, l: 1.3, y0: H + 3, y1: H + 4.5, type: "fenetre" },
-      { i: 3, u: 0, l: 1.3, y0: H, y1: H + 2.6, type: "porte", vitree: true, couleur: "#3f6a3e" },
-      { i: 1, u: 0, l: 1.1, y0: H + 0.8, y1: H + 2.6, type: "fenetre" },
-    ],
-  });
-  angles(A, sud, hSud, [0]);
-  const [sx1, sz1] = M(120, 352), [sx2, sz2] = M(162, 384);
-  A.toit2p(sx1, sz1 - 1.4, sx2, sz2, "z", hSud, 8.4, { d: 0.45, matPignon: m.murHaut });
-  A.panneau([M(158, 385)[0], sz2 + 0.08], [M(124, 385)[0], sz2 + 0.08], H + 2.72, H + 3.1, "TELEGRAPH", { deuxFaces: false, fond: "#e4d6b4", taille: 0.74 });
-  A.tuyau(sx1 + 1.4, sz1 - 0.5, 6.2, 9.3);
+  A.panneau([M(172, 0)[0], nz1 - 0.1], [M(142, 0)[0], nz1 - 0.1], H + 2.85, H + 3.5, "S.W.R.R. FREIGHT", { deuxFaces: false, fond: "#2f2a22", couleur: "#ecdcb0", taille: 0.62 });
+  A.lanterne(rN, 1.75, H + 2.4);
 
   // ---- Le quai : un plancher épais sur sa longue poutre, elle-même sur ses plots. En dessous, le noir.
   const quai = C(b.porche);
   A.plancher(quai, H - 0.13, H, 0);
-  const cotes = [[[66, 70], [66, 560]], [[66, 560], [91, 560]], [[91, 428], [91, 560]], [[91, 428], [186, 428]], [[186, 236], [186, 428]], [[172, 236], [186, 236]], [[172, 70], [172, 236]], [[66, 70], [172, 70]]];
   const poutreBois = A.bois("#a5662e", { nb: 2 }), plot = A.bois("#b5722f", { debout: true, nb: 3 });
   const dessous = new THREE.MeshBasicMaterial({ color: "#1a0f08" });
-  for (const [a, e] of cotes) {
+  b.porche.forEach((a, i) => {
+    const e = b.porche[(i + 1) % b.porche.length];
     const [ax, az] = M(...a), [ex, ez] = M(...e);
     A.entre([ax, az], [ex, ez], H - 0.34, 0.24, 0.2, poutreBois);
     const L = Math.hypot(ex - ax, ez - az);
@@ -860,71 +867,73 @@ function gare() {
       const pl = groupe.children.at(-1);
       pl.rotation.y = -Math.atan2(ez - az, ex - ax);
     }
-  }
+  });
   // Le fond noir sous le plancher : on ne voit pas le sable au travers.
-  A.plancher(C([[70, 74], [168, 74], [168, 240], [182, 240], [182, 424], [87, 424], [87, 556], [70, 556]]), 0.02, H - 0.13, 0, dessous, groupe, null);
+  A.plancher(C([[70, 74], [179, 74], [179, 240], [193, 240], [193, 424], [87, 424], [87, 556], [70, 556]]), 0.02, H - 0.13, 0, dessous, groupe, null);
   marchesPleines(A, b.marches.slice(1), 0);
   // Le perron du hall, avec sa rive et ses deux marches.
   A.plancher(C(b.marches[0].poly), H, PERRON, Math.PI / 2);
-  A.entre(M(97, 246), M(97, 352), H, PERRON - H, 0.06, poutreBois);
+  A.entre(M(XP, 246), M(XP, 352), H, PERRON - H, 0.06, poutreBois);
 
-  // ---- L'auvent à lattes du côté des rails : ce sont ses lattes qui font les rayures d'ombre sur le mur.
-  const yHaut = 4.05, yBord = 3.3;
-  A.auvent(C([[122, 158], [122, 246]]), C([[97, 158], [97, 246]]), yHaut, yBord, { style: "lattes", parent: auvent, mats: c.ma });
-  A.auvent(C([[115, 246], [115, 352]]), C([[97, 246], [97, 352]]), yHaut, yBord, { style: "lattes", parent: auvent, mats: c.ma });
-  const pOuest = [160, 192, 224, 256, 288, 320, 352];
+  /* ---- L'auvent à lattes du côté des rails, d'un seul tenant devant l'aile et le hall : ce sont ses lattes qui font les rayures d'ombre sur le mur.
+     Il s'arrête avant le bout sud du hall, comme sur le dessin : la dernière fenêtre est au soleil. */
+  const yHaut = 4.05, yBord = 3.3, zFin = 328;
+  A.auvent(C([[XA, 186], [XA, 246]]), C([[XP, 186], [XP, 246]]), yHaut, yBord, { style: "lattes", parent: auvent, mats: c.ma });
+  A.auvent(C([[XH, 246], [XH, zFin]]), C([[XP, 246], [XP, zFin]]), yHaut, yBord, { style: "lattes", parent: auvent, mats: c.ma });
+  const pOuest = b.poteaux.filter(([x]) => x === XP).map(([, y]) => y);
   for (const py of pOuest) {
-    const [x, z] = M(97, py);
+    const [x, z] = M(XP, py);
     const y0 = py > 246 ? PERRON : H;
     A.boite(0.3, yBord - y0, 0.3, c.ma.clair, auvent, c.ma.encre).position.set(x, (yBord + y0) / 2, z);
     // Les jambes de force, vers les voisins (dans la sablière) et vers le mur (dans le chevron porteur de la ferme).
-    for (const dz of py === 160 ? [1] : py === 352 ? [-1] : [1, -1]) A.poutre([x, yBord - 1, z], [x, yBord - 0.06, z + dz * 1], 0.17, 0.13, c.ma.clair, auvent, c.ma.encre);
-    ferme(A, x, z, M(py > 246 ? 115 : 122, 0)[0], x, yHaut, yBord, c.ma, auvent);
+    for (const dz of py === pOuest[0] ? [1] : py === pOuest.at(-1) ? [-1] : [1, -1]) A.poutre([x, yBord - 1, z], [x, yBord - 0.06, z + dz * 1], 0.17, 0.13, c.ma.clair, auvent, c.ma.encre);
+    ferme(A, x, z, M(py > 246 ? XH : XA, 0)[0], x, yHaut, yBord, c.ma, auvent);
     A.boite(0.48, 0.2, 0.48, c.ma.sombre, auvent, c.ma.encre).position.set(x, y0 + 0.1, z);
   }
-  A.entre(M(97, 158), M(97, 352), yBord - 0.34, 0.22, 0.16, c.ma.clair, auvent, c.ma.encre);
+  A.entre(M(XP, 186), M(XP, zFin), yBord - 0.34, 0.22, 0.16, c.ma.clair, auvent, c.ma.encre);
 
   // L'auvent sur la ville, large, à lattes lui aussi.
-  A.auvent(C([[168, 246], [168, 352]]), C([[184.5, 246], [184.5, 352]]), yHaut, yBord, { style: "lattes", parent: auvent, mats: c.ma });
+  A.auvent(C([[XE, 246], [XE, 352]]), C([[XR, 246], [XR, 352]]), yHaut, yBord, { style: "lattes", parent: auvent, mats: c.ma });
   for (const py of [250, 277, 321, 349]) {
-    const [x, z] = M(184, py);
+    const [x, z] = M(195, py);
     A.boite(0.28, yBord - H, 0.28, c.ma.clair, auvent, c.ma.encre).position.set(x, (yBord + H) / 2, z);
     for (const dz of py < 260 ? [1] : py > 340 ? [-1] : [1, -1]) A.poutre([x, yBord - 0.95, z], [x, yBord - 0.06, z + dz * 0.95], 0.16, 0.12, c.ma.clair, auvent, c.ma.encre);
-    ferme(A, x, z, M(168, 0)[0], M(184.5, 0)[0], yHaut, yBord, c.ma, auvent);
+    ferme(A, x, z, M(XE, 0)[0], M(XR, 0)[0], yHaut, yBord, c.ma, auvent);
     A.boite(0.44, 0.18, 0.44, c.ma.sombre, auvent, c.ma.encre).position.set(x, H + 0.09, z);
   }
-  A.entre(M(184, 246), M(184, 352), yBord - 0.34, 0.22, 0.16, c.ma.clair, auvent, c.ma.encre);
+  A.entre(M(195, 246), M(195, 352), yBord - 0.34, 0.22, 0.16, c.ma.clair, auvent, c.ma.encre);
   // La rambarde du porche sur la rue, comme dans l'intro : deux lisses et des barreaux plats, ouverte devant les marches.
-  for (const [a, e] of [[250, 277], [321, 349]]) A.garde(M(184, a), M(184, e), H, { style: "plat", pas: 0.55, h: 0.95, sans: 0.2, mats: c.ma, parent: auvent });
-  c.polyAuvent = [[90, 150], [191, 150], [191, 360], [90, 360]];
+  for (const [a, e] of [[250, 277], [321, 349]]) A.garde(M(195, a), M(195, e), H, { style: "plat", pas: 0.55, h: 0.95, sans: 0.2, mats: c.ma, parent: auvent });
+  c.polyAuvent = [[108, 180], [200, 180], [200, 360], [108, 360]];
   c.hAuvent = 4.4;
 
   // ---- Les enseignes de la ville, et ce qui est accroché aux murs.
-  A.panneau(M(168.1, 335), M(168.1, 263), hHall - 0.66, hHall - 0.06, "SOUTHWESTERN RAILROAD COMPANY", { deuxFaces: false, fond: "#2f3a2c", couleur: "#ecdcb0", taille: 0.56 });
+  A.panneau(M(XE + 0.1, 335), M(XE + 0.1, 263), hHall - 0.66, hHall - 0.06, "SOUTHWESTERN RAILROAD COMPANY", { deuxFaces: false, fond: "#2f3a2c", couleur: "#ecdcb0", taille: 0.56 });
+  A.panneau(M(143, 352.1), M(170, 352.1), H + 2.95, H + 3.4, "TELEGRAPH", { deuxFaces: false, fond: "#e4d6b4", taille: 0.74 });
   const rO = A.milieuMur(hall, 3), rE = A.milieuMur(hall, 1);
   A.lanterne(rO, 1.9, PERRON + 2.6);
   A.lanterne(rO, -1.6, PERRON + 2.6);
   A.lanterne(rE, 1.7, H + 2.6);
   A.lanterne(rE, -1.7, H + 2.6);
-  // L'horloge sous l'auvent, et le tableau des trains.
+  // L'horloge pendue sous l'auvent, devant la porte du quai, et le tableau des trains.
   const horloge = A.uni("#efe3c5");
-  const [xh, zh] = M(106, 299);
-  A.boite(0.1, 0.5, 0.1, m.sombre, groupe, null).position.set(xh, yHaut - 0.45, zh);
+  const [xh, zh] = M(124, 299), [xMur] = M(XH, 0), [xBord] = M(XP, 0);
+  const sousAuvent = yBord + ((yHaut - yBord) * (xh - xBord)) / (xMur - xBord) - 0.16;
+  A.boite(0.1, 0.4, 0.1, m.sombre, groupe, null).position.set(xh, sousAuvent - 0.2, zh);
   const cad = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.1, 18), horloge);
   cad.rotation.z = Math.PI / 2;
-  cad.position.set(xh, yHaut - 0.9, zh);
+  cad.position.set(xh, sousAuvent - 0.74, zh);
   groupe.add(cad);
   const tor = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 5, 18), A.uni("#3a2112"));
   tor.rotation.y = Math.PI / 2;
   tor.position.copy(cad.position);
   groupe.add(tor);
-  A.panneau(M(114.9, 312), M(114.9, 326), PERRON + 1, PERRON + 2.4, "ARRIVÉES\nDÉPARTS", { deuxFaces: false, fond: "#2b2a24", couleur: "#ece4cc", taille: 0.5, cadre: true });
-  A.banc(M(112, 258), M(112, 276), PERRON);
-  A.banc(M(112, 322), M(112, 345), PERRON);
+  A.panneau(M(XH - 0.1, 311), M(XH - 0.1, 324), PERRON + 1, PERRON + 2.4, "ARRIVÉES\nDÉPARTS", { deuxFaces: false, fond: "#2b2a24", couleur: "#ece4cc", taille: 0.5, cadre: true });
+  A.banc(M(130.8, 258), M(130.8, 276), PERRON);
+  A.banc(M(130.8, 322), M(130.8, 345), PERRON);
   /* Le dossier contre le mur du hall : on s'y assoit face à la rue, tout le banc le long du hall. Son axe est à 43 cm du mur, pas à 27 :
      l'appui de la grande fenêtre sort de 18 cm, à la hauteur du dossier, et le traversait. */
-  A.banc(M(171.2, 351), M(171.2, 332), H);
-  A.tuyau(hx1 + 1.5, hz1 + 3, 6.2, 9.1);
+  A.banc(M(182.2, 351), M(182.2, 332), H);
   c.hOcc = 9;
   return c;
 }
@@ -941,30 +950,50 @@ function docteur() {
   // 0 le nord, 1 la façade à l'est, 2 le sud, 3 l'ouest.
   const L = longueur(contour, 1);
   const haut = droit(L, 6.1);
-  // La porte brune, six carreaux en haut ; les fenêtres à six carreaux, sans rideaux : sur le dessin, on voit le noir de la pièce.
+  /* La porte brune, six carreaux en haut ; les fenêtres à six carreaux, sans rideaux : sur le dessin, on voit le noir de la pièce.
+     Le nord est contre l'annexe : ses fenêtres sont passées au sud. Derrière, sur la voie, la porte de service donne de plain-pied sur le quai. */
   const ouv = [
     { i: 1, u: 0, l: 1.3, y0: 0.62, y1: 3, type: "porte", vitree: true, couleur: "#5c3426", carreaux: [1, 2] },
     { i: 1, u: -3.4, l: 1.3, y0: 1.3, y1: 2.9, type: "fenetre" }, { i: 1, u: 3.4, l: 1.3, y0: 1.3, y1: 2.9, type: "fenetre" },
-    { i: 0, u: -3, l: 1, y0: 1.4, y1: 2.8, type: "fenetre" }, { i: 0, u: 3, l: 1, y0: 1.4, y1: 2.8, type: "fenetre" },
-    { i: 3, u: 0, l: 1, y0: 0.2, y1: 2.3, type: "porte" },
+    { i: 2, u: -3, l: 1, y0: 1.4, y1: 2.8, type: "fenetre" }, { i: 2, u: 2.4, l: 1, y0: 1.4, y1: 2.8, type: "fenetre" },
+    { i: 3, u: -0.6, l: 1, y0: 0.62, y1: 2.75, type: "porte", vitree: true, couleur: "#5c3426", carreaux: [1, 2] },
+    { i: 3, u: 2.9, l: 1, y0: 1.4, y1: 2.8, type: "fenetre" }, { i: 3, u: -3.6, l: 0.8, y0: 1.6, y1: 2.6, type: "fenetre" },
   ];
   A.volume({ contour, h: 4.2, hauts: { 1: haut }, ouvertures: ouv, base: 0.6 });
   // Le haut de la fausse façade : une seule planche de rive, droite.
   corniche(c, 1, haut, { consoles: false, h: 0.18, e: 0.16 });
   toit(c, "x", 4.2, 5.2, { coupe: "b2" });
-  // Le plancher haut, sa jupe de bois, ses marches au milieu.
+  /* Vue de côté, une fausse façade n'est qu'un carton : on lui donne ses joues, qui reviennent d'un mètre sur les murs du nord et du sud
+     en descendant vers le toit, et derrière elle, ses étais posés sur le toit, qu'on voit en venant de la voie. */
+  {
+    const [xF, zN] = M(168, 462), [, zS] = M(0, 546), zm = (zN + zS) / 2, demi = (zS - zN) / 2;
+    const joue = [[0, 4.12], [1.1, 4.12], [1.1, 4.75], [0, 6.12]];
+    for (const [z, nz] of [[zN, -1], [zS, 1]]) {
+      const r = A.repere(xF, z, 0, nz);
+      // Le +x du repère va vers l'est au sud, vers l'ouest au nord : la joue part vers l'ouest dans les deux cas.
+      const s = nz > 0 ? -1 : 1;
+      A.plaque(joue.map(([u, y]) => [s * u, y]), 0.12, A.m.mur, r, -0.1, A.m.encre);
+      A.poutre([xF, 6.2, z], [xF - 1.15, 4.83, z], 0.14, 0.16, A.m.clair, groupe);
+    }
+    const toitEn = (z) => 4.2 + (5.2 - 4.2) * (1 - Math.abs(z - zm) / demi);
+    for (const z of [zm - 3.2, zm - 0.9, zm + 1.4, zm + 3.4]) {
+      A.poutre([xF - 0.12, 5.75, z], [xF - 1.9, toitEn(z) + 0.02, z], 0.12, 0.1, A.m.clair, groupe);
+      A.boite(0.1, 1.9, 0.12, A.m.clair, groupe, null).position.set(xF - 0.12, 5.1, z);
+    }
+  }
+  // Le plancher haut, sa jupe de bois, ses marches au milieu. Il court aussi devant l'annexe et rejoint le quai de la gare.
   trottoir(c, 0);
-  const [xp1, zp1] = M(188, 436), [, zp2] = M(188, 520);
-  const [, za] = M(0, 466), [, zb] = M(0, 490);
+  const [xp1, zp1] = M(188, 428), [, zp2] = M(188, 546);
+  const [, za] = M(0, 492), [, zb] = M(0, 516);
   A.entre([xp1, zp1], [xp1, za], 0, 0.58, 0.06, A.bois("#6f5234", { debout: true, nb: 9 }));
   A.entre([xp1, zb], [xp1, zp2], 0, 0.58, 0.06, A.bois("#6f5234", { debout: true, nb: 9 }));
   marchesPleines(A, b.marches, Math.PI / 2);
   // Le toit du porche : un fond de planches sombres, et par-dessus les planches claires qui descendent du mur, chacune arrêtée un peu plus loin que sa voisine.
   c.ma.toit = K.planches("#7a4a2e", { debout: true, nb: 8 });
   c.ma.toit.side = THREE.DoubleSide;
-  auventRue(c, [[168, 520], [168, 436]], [[188, 520], [188, 436]], 3.95, 3.35);
+  auventRue(c, [[168, 546], [168, 462]], [[188, 546], [188, 462]], 3.95, 3.35);
   {
-    const [xm] = M(168, 0), [xb] = M(188, 0), [, z1] = M(0, 436), [, z2] = M(0, 520);
+    const [xm] = M(168, 0), [xb] = M(188, 0), [, z1] = M(0, 462), [, z2] = M(0, 546);
     const pente = (3.95 - 3.35) / (xb - xm), planche = K.planches("#c0824f", { nb: 2 });
     const n = Math.round((z2 - z1) / 0.33);
     for (let k = 0; k < n; k += 1) {
@@ -992,7 +1021,7 @@ function docteur() {
   });
   A.panneau(surMur(contour, 1, -4.35, 0.06), surMur(contour, 1, -2.45, 0.06), 3.06, 3.74, "", {
     deuxFaces: false, fond: "#7a4a2e", cadre: false,
-    // La plaque claire aux coins échancrés, sur sa planche brune ; « E.J. PAULSON » en petit, « DOCTOR » en grand.
+    // La plaque claire aux coins échancrés, sur sa planche brune ; le nom du docteur de la ville, Sky James, en petit, « DOCTOR » en grand.
     deco: (g, l, h) => {
       const r = h * 0.2, m = 10;
       g.beginPath();
@@ -1011,12 +1040,28 @@ function docteur() {
       g.lineWidth = 9;
       g.strokeStyle = "#3a2216";
       g.stroke();
-      lettre(g, "- E.J. PAULSON -", l / 2, h * 0.33, h * 0.24, "#3a2216");
+      lettre(g, "- S. JAMES -", l / 2, h * 0.33, h * 0.26, "#3a2216");
       lettre(g, "DOCTOR", l / 2, h * 0.66, h * 0.36, "#3a2216");
     },
   });
-  // La potence en fer, sur le poteau du porche : la barre, sa jambe, et la volute qui les lie.
-  const [px, pz] = M(186.5, 464.7);
+  /* La plaque de laiton à côté de la porte, à hauteur d'yeux : le nom en entier, et le métier. */
+  A.panneau(surMur(contour, 1, -1.32, 0.05), surMur(contour, 1, -0.9, 0.05), 1.5, 2.04, "", {
+    deuxFaces: false, fond: "#c9a24a", cadre: false,
+    deco: (g, l, h) => {
+      g.strokeStyle = "#5a4214";
+      g.lineWidth = 14;
+      g.strokeRect(18, 18, l - 36, h - 36);
+      g.fillStyle = "rgba(255, 240, 190, 0.35)";
+      g.fillRect(30, 30, l * 0.18, h - 60);
+      lettre(g, "DR", l / 2, h * 0.2, l * 0.16, "#3b2a0e");
+      lettre(g, "SKY", l / 2, h * 0.38, l * 0.2, "#3b2a0e");
+      lettre(g, "JAMES", l / 2, h * 0.56, l * 0.2, "#3b2a0e");
+      g.fillRect(l * 0.25, h * 0.68, l * 0.5, 5);
+      lettre(g, "PHYSICIAN", l / 2, h * 0.8, l * 0.11, "#3b2a0e");
+    },
+  });
+  // La potence en fer, sur le premier poteau du porche, devant l'annexe : la barre, sa jambe, et la volute qui les lie.
+  const [px, pz] = M(186.5, 464);
   const fer = A.uni("#3a3a3e");
   A.poutre([px, 3, pz], [px + 1.1, 3, pz], 0.05, 0.05, fer);
   A.poutre([px, 2.3, pz], [px + 0.8, 3, pz], 0.04, 0.04, fer);
@@ -1086,20 +1131,37 @@ function docteur() {
   const r = A.milieuMur(contour, 1);
   A.lanterne(r, 0.95, 3.05);
   // Les bancs à 43 cm du mur, comme celui de la gare : plus près, l'appui des fenêtres traversait leur dossier.
-  A.banc(M(171.2, 458), M(171.2, 442), b.deckH);
-  A.banc(M(171.2, 512), M(171.2, 496), b.deckH);
+  A.banc(M(171.2, 484), M(171.2, 468), b.deckH);
+  A.banc(M(171.2, 538), M(171.2, 522), b.deckH);
   A.tuyau(c.bbox[0] + 3.5, c.bbox[1] + 3, 5, 6.4);
   c.hOcc = 6.6;
   return c;
 }
 
+/* L'annexe du dispensaire, comme sur le dessin du Kafmonde : à droite du corps vert quand on le regarde de la rue, plus basse, de planches brunes,
+   une fenêtre sur la rue, et le caducée qui pend devant. C'est un appentis contre le mur du nord : son toit descend vers le quai, où donne sa porte. */
 function annexe() {
   // Le même brun roux que l'aile du dessin, à côté du vert du dispensaire.
   const c = chantier("annexe", { texture: "debout", mur: "#a26a46", clair: "#7a4a2e", plancher: "#8b6239", sombre: "#4b2c1e", toit: "#7e5440", base: "#5a3826", bois: "#5c3426" });
-  const { A, contour } = c;
-  const ouv = [{ i: 1, u: 0, l: 1, y0: 0.02, y1: 2.2, type: "porte" }, { i: 2, u: 2.5, l: 0.9, y0: 1.2, y1: 2.3, type: "fenetre" }, { i: 2, u: -2.5, l: 0.9, y0: 1.2, y1: 2.3, type: "fenetre" }];
-  A.volume({ contour, h: 3.2, ouvertures: ouv, base: 0.36 });
-  toit(c, "x", 3.2, 4.3);
+  const { A, contour, groupe } = c;
+  // 0 le nord, sur le quai ; 1 l'est, sur la rue ; 2 le sud, contre le dispensaire ; 3 l'ouest, vers la voie.
+  const bas = 3.25, haut = 3.95, Le = longueur(contour, 1), Lo = longueur(contour, 3);
+  const ouv = [
+    { i: 1, u: 0.2, l: 1.1, y0: 1.35, y1: 2.65, type: "fenetre" },
+    { i: 0, u: 1.6, l: 1.1, y0: 0.62, y1: 2.75, type: "porte", couleur: "#5c3426" }, { i: 0, u: -1.9, l: 0.9, y0: 1.45, y1: 2.45, type: "fenetre" },
+    { i: 3, u: 0, l: 0.8, y0: 1.5, y1: 2.4, type: "fenetre" },
+  ];
+  A.volume({ contour, h: bas, sauter: [2], hauts: { 1: [[-Le / 2, haut], [Le / 2, bas]], 3: [[-Lo / 2, bas], [Lo / 2, haut]] }, ouvertures: ouv, base: 0.6 });
+  // Le toit en appentis, du mur du dispensaire au quai, débordant de quarante centimètres ; sa rive, et les bouts de ses chevrons.
+  const [x1, z1, x2, z2] = c.bbox, d = 0.4, p = (haut - bas) / (z2 - z1);
+  const yN = bas - p * d, yS = haut + 0.04;
+  A.carreau([[x2 + d, yS, z2], [x2 + d, yN, z1 - d], [x1 - d, yN, z1 - d], [x1 - d, yS, z2]]);
+  A.poutre([x1 - d, yN - 0.06, z1 - d], [x2 + d, yN - 0.06, z1 - d], 0.18, 0.08, A.m.clair, groupe);
+  for (const x of [x1 - d, x2 + d]) A.poutre([x, yN - 0.04, z1 - d], [x, yS - 0.02, z2], 0.16, 0.08, A.m.clair, groupe);
+  for (let k = 0; k <= 6; k += 1) {
+    const x = x1 + ((x2 - x1) * k) / 6;
+    A.poutre([x, yN - 0.03, z1 - d * 0.95], [x, bas + p * 0.2 - 0.05, z1 + 0.2], 0.09, 0.07, A.m.sombre, groupe, null);
+  }
   c.hOcc = 4.5;
   return c;
 }

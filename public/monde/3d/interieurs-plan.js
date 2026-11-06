@@ -238,34 +238,34 @@ export const PIECES = {
      les murs, le crâne de longhorn au-dessus de la porte de la rue, le guichet au fond, côté marchandises. Même disposition que ce qu'on voit
      de dehors par les portes ouvertes (batiments.js, salleDAttente). La pièce est tournée : son sud est l'est de la ville. */
   gare: {
-    nom: "Gare", entree: { x: M(168, 299)[0], z: M(168, 299)[1], nx: -1, nz: 0, l: 2.4 }, w: 14, d: 6.9, h: 3.8, u: 0, largeurPorte: 2.2,
+    nom: "Gare", entree: { x: M(179, 299)[0], z: M(179, 299)[1], nx: -1, nz: 0, l: 2.4 }, w: 14, d: 5.9, h: 3.8, u: 0, largeurPorte: 2.2,
     porteNord: { u: 0, l: 2.3 },
     entrees: [
-      { x: M(168, 299)[0], z: M(168, 299)[1], nx: -1, nz: 0, l: 2.4, lx: 0, lz: 3.45, ln: [0, -1], ly: 0 },
-      { x: M(115, 299)[0], z: M(115, 299)[1], nx: 1, nz: 0, l: 2.5, lx: 0, lz: -3.45, ln: [0, 1], ly: 0 },
+      { x: M(179, 299)[0], z: M(179, 299)[1], nx: -1, nz: 0, l: 2.4, lx: 0, lz: 2.95, ln: [0, -1], ly: 0 },
+      { x: M(134, 299)[0], z: M(134, 299)[1], nx: 1, nz: 0, l: 2.5, lx: 0, lz: -2.95, ln: [0, 1], ly: 0 },
     ],
     mur: { texture: "planches", couleur: "#cdb98f", papier: true, base: "#55361f" }, sol: "#6b4628",
     meubles: [
       { t: "guichet", x: 4.6, z: 0, q: 3, w: 5.2 }, { t: "etagere", x: 6.78, z: 0, q: 3, w: 4.6, avec: "lettres" }, { t: "caillebotis", x: 5.78, z: 0, q: 3, w: 3.1, d: 1.6 }, { t: "marche", x: 5.78, z: 1.86, q: 3, w: 0.6, d: 0.9 },
-      { t: "banc", x: -3.68, z: 3.15, q: 2, w: 3.85 }, { t: "banc", x: 2.8, z: 3.15, q: 2, w: 2.1 },
-      { t: "banc", x: -3.73, z: -3.15, w: 3.75 }, { t: "banc", x: 2.88, z: -3.15, w: 2.05 },
+      { t: "banc", x: -3.68, z: 2.65, q: 2, w: 3.85 }, { t: "banc", x: 2.8, z: 2.65, q: 2, w: 2.1 },
+      { t: "banc", x: -3.73, z: -2.65, w: 3.75 }, { t: "banc", x: 2.88, z: -2.65, w: 2.05 },
       { t: "banc", x: -4, z: -0.3, q: 2, w: 2.6 }, { t: "banc", x: -4, z: 0.3, w: 2.6 },
-      { t: "roue", x: 0, z: 0, y: 2.65 }, { t: "crane", x: 1.75, z: 3.42, q: 2, y: 2.95 },
-      { t: "fenetre", x: 2.5, z: 3.4, q: 2 }, { t: "fenetre", x: -2.5, z: 3.4, q: 2 }, { t: "fenetre", x: 4.6, z: 3.4, q: 2 }, { t: "fenetre", x: -4.6, z: 3.4, q: 2 },
-      { t: "fenetre", x: 4.6, z: -3.4 }, { t: "fenetre", x: -4.3, z: -3.4 }, { t: "fenetre", x: -6.95, z: 0, q: 1 },
-      { t: "tableau", x: -2.1, z: -3.42, w: 0.6, l: 0.8, y: 1.55, texte: "WANTED\nDEAD OR\nALIVE" }, { t: "tableau", x: -2.85, z: -3.42, w: 0.55, l: 0.7, y: 1.45, texte: "S.W.R.R.\nHORAIRES" },
-      { t: "tableau", x: 3.45, z: 3.42, q: 2, w: 0.55, l: 0.75, y: 1.5, texte: "BAL\nSAMEDI\nAU SALOON" },
-      { t: "caisse", x: -6.3, z: 2.7 }, { t: "tonneau", x: -6.3, z: -2.7 },
+      { t: "roue", x: 0, z: 0, y: 2.65 }, { t: "crane", x: 1.75, z: 2.92, q: 2, y: 2.95 },
+      { t: "fenetre", x: 2.5, z: 2.9, q: 2 }, { t: "fenetre", x: -2.5, z: 2.9, q: 2 }, { t: "fenetre", x: 4.6, z: 2.9, q: 2 }, { t: "fenetre", x: -4.6, z: 2.9, q: 2 },
+      { t: "fenetre", x: 4.6, z: -2.9 }, { t: "fenetre", x: -4.3, z: -2.9 }, { t: "fenetre", x: -6.95, z: 0, q: 1 },
+      { t: "tableau", x: -2.1, z: -2.92, w: 0.6, l: 0.8, y: 1.55, texte: "WANTED\nDEAD OR\nALIVE" }, { t: "tableau", x: -2.85, z: -2.92, w: 0.55, l: 0.7, y: 1.45, texte: "S.W.R.R.\nHORAIRES" },
+      { t: "tableau", x: 3.45, z: 2.92, q: 2, w: 0.55, l: 0.75, y: 1.5, texte: "BAL\nSAMEDI\nAU SALOON" },
+      { t: "caisse", x: -6.3, z: 2.2 }, { t: "tonneau", x: -6.3, z: -2.2 },
     ],
-    gens: [{ x: 5.8, z: -0.6, g: 39, va: [5.8, 0.9] }, { x: -3.2, z: -2.75, g: 41 }, { x: -4.6, z: 0.75, g: 43 }, { x: 2.2, z: 2.6, g: 44, va: [-1.2, 1.8] }],
+    gens: [{ x: 5.8, z: -0.6, g: 39, va: [5.8, 0.9] }, { x: -3.2, z: -2.25, g: 41 }, { x: -4.6, z: 0.75, g: 43 }, { x: 2.2, z: 2.1, g: 44, va: [-1.2, 1.4] }],
   },
   docteur: {
-    nom: "Docteur", entree: { x: M(168, 478)[0], z: M(168, 478)[1], nx: -1, nz: 0, l: 1.4 }, w: 10, d: 10, h: 3.4, u: 0, largeurPorte: 1.3,
+    nom: "Docteur", entree: { x: M(168, 504)[0], z: M(168, 504)[1], nx: -1, nz: 0, l: 1.4 }, w: 10, d: 10, h: 3.4, u: 0, largeurPorte: 1.3,
     mur: { texture: "debout", couleur: "#5d7a4f" }, sol: "#b69468",
     meubles: [
       { t: "lit", x: -3.8, z: -3.6 }, { t: "lit", x: -1.5, z: -3.6 }, { t: "rideau", x: -2.65, z: -3.3, q: 1, w: 2.4 }, { t: "armoire", x: 2, z: -4.4, avec: "bouteilles" }, { t: "armoire", x: 3.6, z: -4.4, avec: "bouteilles" },
       { t: "bureau", x: 2.8, z: -0.6, q: 2 }, { t: "chaise", x: 2.8, z: -1.4 }, { t: "lampe", x: 3.3, z: -0.6, y: 0.82 }, { t: "chaise", x: 2.8, z: 0.3, q: 2 }, { t: "banc", x: -4.6, z: 2, q: 1 }, { t: "poele", x: 4.3, z: 2.8 },
-      { t: "tableau", x: -4.95, z: -1, q: 1, w: 1.5, l: 0.8, y: 1.6, texte: "E.J. PAULSON\nDOCTEUR" }, { t: "fenetre", x: 4.95, z: -1.5, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.7 },
+      { t: "tableau", x: -4.95, z: -1, q: 1, w: 1.5, l: 0.8, y: 1.6, texte: "DR S. JAMES\nMÉDECIN" }, { t: "fenetre", x: 4.95, z: -1.5, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.7 },
     ],
     // Le docteur est assis à son bureau, sur sa chaise.
     gens: [{ x: 2.8, z: -1.4, g: 45, y: SUR_CHAISE, qui: "le docteur", assis: true }, { x: -1.5, z: -1.8, g: 47, va: [-3.5, -1.8] }],
