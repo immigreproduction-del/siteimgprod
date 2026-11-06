@@ -911,6 +911,16 @@ function animer(c, A, dt, t, cx, cz) {
   const pencheAv = -0.012 * Math.sin(u * 2 + 1) * amp, pencheAr = 0.012 * Math.sin(u * 2 + 1) * amp;
   A("avant").rotation.z = pencheAv;
   A("arriere").rotation.z = pencheAr + relache * 0.006;
+  // Au repos, de loin en loin, il piaffe (un antérieur se lève et frappe le sol, deux ou trois fois) ou secoue la tête contre les mouches.
+  c.tPiaffe = (c.tPiaffe ?? 6 + Math.random() * 30) - dt;
+  if (c.tPiaffe <= 0) {
+    c.tPiaffe = 12 + Math.random() * 30;
+    if (auRepos && c.repos > 0.8) { if (Math.random() < 0.55) { c.piaffe = 1; c.piedP = Math.random() < 0.5 ? "G" : "D"; c.coups = 2 + Math.floor(Math.random() * 2); } else c.secoue = 1; }
+  }
+  if (!auRepos) c.piaffe = c.secoue = 0;
+  c.piaffe = Math.max(0, (c.piaffe ?? 0) - dt / (0.42 * (c.coups ?? 2)));
+  c.secoue = Math.max(0, (c.secoue ?? 0) - dt * 1.1);
+  const coup = c.piaffe > 0 ? Math.max(0, Math.sin((1 - c.piaffe) * (c.coups ?? 2) * Math.PI)) : 0;
 
   for (const [k, J, Ra, lac, sens] of [["AG", JOINTS_AV, R_AV, "G", 1], ["AD", JOINTS_AV, R_AV, "D", 1], ["RG", JOINTS_AR, R_AR, "G", -1], ["RD", JOINTS_AR, R_AR, "D", -1]]) {
     const av = k[0] === "A";
@@ -935,6 +945,8 @@ function animer(c, A, dt, t, cx, cz) {
     if (seRelache) { fx = fx + relache * 0.15; fy += relache * 0.07; flex += -relache * 0.9; }
     // Quand il broute, il avance un antérieur, pour descendre le nez jusqu'à l'herbe.
     if (av && (lac === "G") === (c.reposPied === 1)) fx += c.baisse * c.repos * 0.13;
+    // Il piaffe : le sabot monte, le genou plie, et il retombe un peu en avant.
+    if (av && coup && lac === c.piedP) { fy += 0.11 * coup; fx += 0.05 * coup; flex -= 0.7 * coup; }
     // Le pied arrière se pose sous le ventre : c'est de là qu'un cheval pousse.
     fx += (av ? 0.02 : 0.11) * amp;
     const pieds = J.B;
@@ -985,9 +997,11 @@ function animer(c, A, dt, t, cx, cz) {
   const tenu = c.tenueCou ?? 0;
   const bouge = auRepos ? Math.sin(t * 0.37 + c.seed) * 0.012 : 0;
   // Pour brouter, l'encolure plonge depuis sa base et la tête se met d'aplomb, le nez vers l'herbe.
-  A("cou0").rotation.set(0, c.regard * 0.35, -c.baisse * 0.85 - hoche * 0.6 + bouge - tenu * 0.1);
-  A("cou1").rotation.set(0, c.regard * 0.4, -c.baisse * 0.5 - hoche * 0.4 + bouge - tenu * 0.2);
-  A("tete").rotation.set(Math.sin(t * 0.5 + c.seed) * 0.018 * c.repos, c.regard * 0.35, c.baisse * 0.5 + hoche * 0.7 + tenu * 0.28 + (c.baisse > 0.6 ? Math.sin(t * 6 + c.seed) * 0.02 : 0));
+  // Il secoue la tête : l'encolure se relève un peu, la tête tourne vite d'un côté et de l'autre.
+  const secoue = c.secoue * Math.sin(t * 21), leve = Math.sin(Math.PI * c.secoue) * 0.12;
+  A("cou0").rotation.set(secoue * 0.05, c.regard * 0.35 + secoue * 0.06, -c.baisse * 0.85 - hoche * 0.6 + bouge - tenu * 0.1 + leve);
+  A("cou1").rotation.set(secoue * 0.06, c.regard * 0.4 + secoue * 0.08, -c.baisse * 0.5 - hoche * 0.4 + bouge - tenu * 0.2);
+  A("tete").rotation.set(Math.sin(t * 0.5 + c.seed) * 0.018 * c.repos + secoue * 0.22, c.regard * 0.35 + secoue * 0.1, c.baisse * 0.5 + hoche * 0.7 + tenu * 0.28 + (c.baisse > 0.6 ? Math.sin(t * 6 + c.seed) * 0.02 : 0));
   // Les oreilles, indépendantes, et la queue qui chasse les mouches.
   c.tOreille -= dt;
   if (c.tOreille <= 0) { c.tOreille = 0.8 + Math.random() * 5; c.oreille = Math.floor(Math.random() * 3); }
