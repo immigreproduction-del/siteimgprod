@@ -327,4 +327,28 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(N.rochers.every((b) => !b.ecarte || !b.solide), "un rocher écarté n'arrête plus le perso");
 }
 
+// Les gens portent les persos du Kafmonde 2D : chacun de ceux qui ont un nom a sa tenue, les autres en tirent une de leur graine, tous les styles y passent,
+// le chapeau de cowboy une fois sur deux à peu près, jamais sur le Bidule (son antenne passerait au travers).
+{
+  const T = await import(`data:text/javascript,${encodeURIComponent(source("tenues"))}`);
+  const noms = (nom, re) => [...source(nom).matchAll(re)].map((m) => m[1]);
+  const qui = [...noms("gens", /\{ nom: "([^"]+)", g: /g), ...noms("interieurs-plan", /\bqui: "([^"]+)"/g), ...noms("saloon-dedans", /\bqui: "([^"]+)"/g)];
+  assert.ok(qui.includes("le shérif") && qui.length > 20, `on retrouve les gens et ceux des pièces (${qui.length})`);
+  for (const n of qui) assert.ok(T.TENUES[n], `${n} : une tenue dans tenues.js`);
+  assert.equal(T.TENUES["le shérif"].cowboy, "sherif", "le shérif a son chapeau");
+  assert.ok(T.TENUES["le shérif"].etoile, "et son étoile");
+  const styles = new Set();
+  let cowboys = 0;
+  for (let g = 0; g < 200; g += 1) {
+    const t = T.tenueDe(g);
+    styles.add(t.look.p);
+    if (t.cowboy) cowboys += 1;
+    assert.ok(!(t.look.p === 6 && t.cowboy), `graine ${g} : pas de chapeau de cowboy au Bidule`);
+    assert.ok(!(t.cowboy && t.look.h), `graine ${g} : un seul chapeau à la fois`);
+    assert.deepEqual(T.tenueDe(g), t, `graine ${g} : toujours la même tenue`);
+  }
+  assert.deepEqual([...styles].sort(), [0, 2, 3, 4, 5, 6, 7], "les sept persos du 2D");
+  assert.ok(cowboys > 60 && cowboys < 130, `des chapeaux de cowboy, pas partout (${cowboys} sur 200)`);
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

@@ -70,8 +70,9 @@ export const PIECES = {
       { t: "tableau", x: -4.05, z: 3.2, q: 1, w: 1.6, l: 1, y: 1.5, texte: "WANTED\nMORT OU VIF" }, { t: "fenetre", x: -4.05, z: 1.6, q: 1, barreaux: true }, { t: "fenetre", x: 4.05, z: -3.5, q: 3, barreaux: true },
       { t: "chaise", x: -3.6, z: 2.6, q: 1 },
     ],
-    // Le shérif est assis à son bureau, sur sa chaise.
-    gens: [{ x: -2.3, z: 0.75, g: 4, y: SUR_CHAISE }, { x: 3.2, z: -3.9, g: 17 }],
+    /* Le shérif est assis à son bureau, sur sa chaise ; son adjoint va et vient ; un prisonnier dans la cellule. qui : celui de la ville (gens.js), qu'on ne voit ici
+       que s'il y est entré, avec son apparence ; assis : sur la chaise, pour de bon. */
+    gens: [{ x: -2.3, z: 0.75, g: 4, y: SUR_CHAISE, qui: "le shérif", assis: true }, { x: 1.4, z: 0.9, g: 23, qui: "l'adjoint", va: [1.4, 2.7] }, { x: 3.2, z: -3.9, g: 17, qui: "le prisonnier" }],
   },
   hotel: {
     nom: "Hôtel", entree: { x: M(500, 283)[0], z: M(500, 283)[1], nx: 0, nz: -1, l: 1.6 }, w: 11, d: 10, h: 3.3, u: -1, largeurPorte: 1.5,
@@ -135,7 +136,7 @@ export const PIECES = {
       { t: "bureau", x: 2.2, z: 3.8, q: 2 }, { t: "chaise", x: 2.2, z: 3 }, { t: "lustre", x: 0, z: 0, y: 2.5 }, { t: "tableau", x: 0, z: -5.45, w: 1.6, l: 0.8, y: 1.5, texte: "ELDIN GRUBB\nÀ VOTRE SERVICE" }, { t: "rideau", x: -3.45, z: 2, q: 1, w: 2 },
     ],
     // Le croque-mort est assis à son bureau, sur sa chaise.
-    gens: [{ x: 2.2, z: 3, g: 15, y: SUR_CHAISE }],
+    gens: [{ x: 2.2, z: 3, g: 15, y: SUR_CHAISE, qui: "le croque-mort", assis: true }],
   },
   feed: {
     nom: "Feed & Seed", entree: { x: M(307.5, 455)[0], z: M(307.5, 455)[1], nx: 0.686, nz: 0.727, l: 1.7 }, w: 10, d: 9, h: 3.4, u: 0, largeurPorte: 1.5,
@@ -153,7 +154,7 @@ export const PIECES = {
       { t: "comptoir", x: -1, z: -2.2, w: 6 }, { t: "caillebotis", x: -0.95, z: -3.52, w: 5.7, d: 2.08 }, { t: "marche", x: 2.15, z: -3.52, w: 0.5, d: 1 }, { t: "comptoir", x: -5.4, z: -0.2, q: 1, w: 3.4 }, { t: "etagere", x: -1, z: -4.8, w: 9, avec: "boites" }, { t: "etagere", x: -6.3, z: 0.6, q: 1, w: 3.6, avec: "bouteilles" }, { t: "etagere", x: 6.3, z: -1, q: 3, w: 6, avec: "boites" },
       { t: "tonneau", x: 3, z: 0.2 }, { t: "tonneau", x: 3.1, z: 1.3 }, { t: "sacs", x: 5.3, z: 2.6 }, { t: "caisse", x: -3.2, z: 3.5 }, { t: "caisse", x: 3.5, z: 3.6 }, { t: "table2", x: 0.4, z: 1.2 }, { t: "mannequin", x: -2.2, z: 1.3 }, { t: "lustre", x: -1, z: 0, y: 2.8 },
     ],
-    gens: [{ x: -1, z: -3.95, g: 19, va: [1.6, -3.95] }, { x: 2.8, z: 2, g: 24, va: [0.4, 2.3] }, { x: 0.5, z: 3, g: 69, y: 3.5, va: [2.5, -1.5] }],
+    gens: [{ x: -1, z: -3.95, g: 19, va: [1.6, -3.95], qui: "l'épicier" }, { x: 2.8, z: 2, g: 24, va: [0.4, 2.3] }, { x: 0.5, z: 3, g: 69, y: 3.5, va: [2.5, -1.5] }],
     etage: {
       h: 3.5, papier: ["#57482c", "#6c5a36"], rideau: "#6a5a30",
       esc: { x1: 4.4, x2: 5.75, z0: -4.2, z1: 0.3, cotes: [1, 0] },
@@ -267,7 +268,7 @@ export const PIECES = {
       { t: "tableau", x: -4.95, z: -1, q: 1, w: 1.5, l: 0.8, y: 1.6, texte: "E.J. PAULSON\nDOCTEUR" }, { t: "fenetre", x: 4.95, z: -1.5, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.7 },
     ],
     // Le docteur est assis à son bureau, sur sa chaise.
-    gens: [{ x: 2.8, z: -1.4, g: 45, y: SUR_CHAISE }, { x: -1.5, z: -1.8, g: 47, va: [-3.5, -1.8] }],
+    gens: [{ x: 2.8, z: -1.4, g: 45, y: SUR_CHAISE, qui: "le docteur", assis: true }, { x: -1.5, z: -1.8, g: 47, va: [-3.5, -1.8] }],
   },
 };
 

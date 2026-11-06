@@ -1515,18 +1515,19 @@ export function construireSaloon(p) {
 
   // ---------------------------------------------------------------------------------------- les gens
   const assis = 0.24;
+  // qui : ceux du saloon du Kafmonde 2D, avec leur apparence (tenues.js).
   const qui = [
     // Le barman, le long de son comptoir, côté est.
-    { g: 2, x: 3.3, z: -1, y: H_CAILLEBOTIS, chemin: [[3.3, 1.7, 5], [3.3, -4.9, 7], [3.3, -1.2, 4]], vit: 0.9, face: [0, -1] },
+    { g: 2, qui: "le barman", x: 3.3, z: -1, y: H_CAILLEBOTIS, chemin: [[3.3, 1.7, 5], [3.3, -4.9, 7], [3.3, -1.2, 4]], vit: 0.9, face: [0, -1] },
     // Au comptoir, debout.
     { g: 5, x: 0.72, z: -3.75, face: [1.5, -3.75] }, { g: 8, x: 0.72, z: -1.45, face: [1.5, -1.45] }, { g: 11, x: 0.72, z: 0.85, face: [1.5, 0.85] }, { g: 13, x: 0.32, z: 1.2, face: [0.72, 0.85] },
     // Aux tables de la salle.
     ...[[0, 1.0, 0.3, 14], [0, -0.96, -0.3, 20], [0, 0.3, -0.98, 23], [1, -1, -0.2, 26], [1, 0.9, 0.5, 29]].map(([t, dx, dz, g]) => ({ g, x: tables[t][0] + dx, z: tables[t][1] + dz, y: assis, face: [tables[t][0], tables[t][1]] })),
     { g: 17, x: -2.52, z: 4.2, y: assis, face: [-1.8, 4.2] }, { g: 32, x: -1.08, z: 4.2, y: assis, face: [-1.8, 4.2] },
     // La serveuse, du bar aux tables.
-    { g: 38, x: 0.2, z: -6.2, chemin: [[-0.2, -5.4, 2], [-2.2, -1.5, 4], [-3.6, -2.4, 4], [-3.4, 2.9, 4], [-0.2, 3.3, 3], [0.2, -1.4, 3], [0.2, -6.2, 7]], vit: 1.15 },
+    { g: 38, qui: "la serveuse", x: 0.2, z: -6.2, chemin: [[-0.2, -5.4, 2], [-2.2, -1.5, 4], [-3.6, -2.4, 4], [-3.4, 2.9, 4], [-0.2, 3.3, 3], [0.2, -1.4, 3], [0.2, -6.2, 7]], vit: 1.15 },
     // Le pianiste.
-    { g: 41, x: -4.4, z: -7.43, y: assis, face: [-4.4, -9] },
+    { g: 41, qui: "le pianiste", x: -4.4, z: -7.43, y: assis, face: [-4.4, -9] },
     // Les joueurs de poker, dans l'arrière-salle.
     ...placer(8.45, -0.2, 5, 0.5).slice(0, 4).map(([x, z], k) => ({ g: 44 + k * 3, x, z, y: assis, face: [8.45, -0.2] })),
     // Un client qui monte, s'accoude à la galerie et redescend.
@@ -1534,7 +1535,7 @@ export function construireSaloon(p) {
     // Là-haut : un tour sur la galerie, quelqu'un à la balustrade, quelqu'un au salon.
     { g: 53, x: 3.9, z: -6, y: H1, chemin: [[3.9, 1.2, 8], [3.9, -6.6, 7]], vit: 0.8, face: [0, -3] }, { g: 56, x: -1.14, z: 2.48, y: H1, face: [-1.14, -2] }, { g: 59, x: 2.1, z: 6.3, y: H1 + assis, face: [2.1, 3] },
   ];
-  const gens = qui.map((q) => ({ f: creerFigurant(scene, q.g), ...q, xc: q.x, zc: q.z, yc: q.y ?? 0, etape: 0, attend: Math.random() * 3 }));
+  const gens = qui.map((q) => ({ f: creerFigurant(scene, q.g, q.qui), ...q, xc: q.x, zc: q.z, yc: q.y ?? 0, etape: 0, attend: Math.random() * 3 }));
   // Une chaise où un client est déjà installé n'est pas libre.
   for (const s of sieges) s.pris = gens.some((q) => !q.chemin && Math.abs(q.yc - (s.y - 0.585)) < 0.6 && Math.hypot(q.x - s.x, q.z - s.z) < 0.55);
   /* Ce que les envies du saloon ont besoin de savoir (envies.js) : où l'on s'accoude au comptoir, où le barman sert et où il prend la bouteille, le poêle et sa cafetière,

@@ -274,16 +274,31 @@ for (const id of Object.keys(PIECES)) { const q = porte(id); if (q) LIEUX[`porte
 // Les portes où l'on entre : le seuil (x, z), vers où l'on pousse (nx, nz), et l'endroit devant.
 const ENTREES = Object.entries(PIECES).filter(([, p]) => p.entree).map(([id, p]) => ({ id, e: p.entree, devant: devantLaPorte(p.entree) }));
 
-/* ---------------------------------------------------------------------------------------- les habitants. horaire : [de, à, tâches] ; une tâche : [où, quoi, durée min, durée max, poids].
-   quoi : attendre (et, souvent, s'asseoir ou s'adosser là), parler, balayer, travailler, fumer, ronde, dedans (entre par la porte du lieu), cacher (rentre chez soi, par la porte la plus proche), dormir. */
-const T = (lieu, quoi = "attendre", a = 12, b = 40, poids = 1) => ({ lieu, quoi, a, b, poids });
+/* ---------------------------------------------------------------------------------------- les habitants. horaire : [de, à, tâches] ; une tâche : [où, quoi, durée min, durée max, poids, et ce qu'on y ajoute].
+   quoi : attendre (et, souvent, s'asseoir ou s'adosser là), surveiller (debout, l'œil sur les passants), parler, balayer, travailler, fumer, ronde, dedans (entre par la porte du lieu),
+   cacher (rentre chez soi, par la porte la plus proche), dormir. dort : dedans, il dort (la pièce le montre endormi). Chacun a l'apparence de son nom (tenues.js). */
+const T = (lieu, quoi = "attendre", a = 12, b = 40, poids = 1, plus = null) => ({ lieu, quoi, a, b, poids, ...plus });
+/* Ce qu'ils disent quand on passe près d'eux (rue), ou, pour le shérif, à son bureau quand on y entre (bureau) : les répliques de leurs cartes du Kafmonde 2D
+   (armaville.js et sherif.js pour le shérif, armaville.js pour l'ivrogne, armadillo.js pour le docteur et le cowboy). */
+export const PAROLES = {
+  "le shérif": {
+    rue: ["Je vous ai à l'œil.", "On ne court pas, dans ma ville.", "Mes cellules sont fraîches. Tentant ?", "Encore lui…", "Circulez.", "Jolie tête. On dirait une affiche."],
+    bureau: ["« W… A… N… » Wagon ?", "« Mort ou vif. » Non : « Mort ou neuf. »", "Je lis. Ne me dérange pas.", "Ce mot-là, je le connais. C'est… un mot.", "Qui a encore touché à mes papiers ?", "Tu as une tête à figurer sur mon mur."],
+  },
+  "le poivrot": { rue: ["Hic.", "J'ai glissé.", "Ch'suis pas saoul. C'est le désert qui penche.", "Je reviendrai. Avec un cheval.", "Ma… mon chapeau ?"] },
+  "le docteur": { rue: ["Pas de contact. C'est contagieux.", "Prenez rendez-vous.", "Tirez la langue. Non, rentrez-la."] },
+  "un rancher": { rue: ["Hé. Doucement.", "Tu cherches les ennuis ?", "Belle tête. Pour un étranger."] },
+};
 const HABITANTS = [
+  /* Le shérif, comme au Kafmonde 2D : le plus clair de sa journée à son bureau, à essayer de lire ses avis de recherche. Il en sort faire un tour (il surveille le saloon,
+     la rue, parle à qui passe), s'assoit un moment sur son porche, et rentre. Le soir, sa ronde à la lanterne ; passé une heure, il dort à son bureau. */
   { nom: "le shérif", g: 16, vit: 1.35, lanterne: true, horaire: [
-    [6, 8, [T("sherifPorche", "attendre", 30, 80), T("porte:sherif", "dedans", 40, 90)]],
-    [8, 12, [T("sherifPorche", "attendre", 20, 60), T("rue4", "attendre", 6, 16), T("banquePorche", "parler", 12, 30), T("carrefour", "attendre", 6, 14), T("saloonTerrasse", "attendre", 10, 24), T("porte:sherif", "dedans", 30, 90)]],
-    [12, 15, [T("sherifPorche2", "attendre", 60, 140), T("porte:sherif", "dedans", 30, 60)]],
-    [15, 20, [T("rue3", "attendre", 6, 12), T("hotelPorche", "parler", 12, 24), T("potence", "attendre", 12, 22), T("sherifPorche", "attendre", 20, 60), T("saloonSud", "attendre", 10, 30)]],
-    [20, 6, [T("rue4", "ronde", 3, 8), T("rue2", "ronde", 3, 8), T("carrefour", "ronde", 3, 8), T("saloonTerrasse", "ronde", 8, 20), T("magasinPorche", "ronde", 3, 6), T("sherifPorche", "attendre", 20, 50)]],
+    [6, 9, [T("porte:sherif", "dedans", 60, 140, 2), T("sherifPorche", "attendre", 30, 80)]],
+    [9, 12, [T("porte:sherif", "dedans", 50, 120, 2), T("sherifPorche", "attendre", 20, 50), T("rue4", "surveiller", 8, 16), T("saloonTerrasse", "surveiller", 16, 32), T("banquePorche", "parler", 12, 30), T("carrefour", "surveiller", 8, 16)]],
+    [12, 15, [T("sherifPorche2", "attendre", 60, 140), T("porte:sherif", "dedans", 40, 90, 2)]],
+    [15, 20, [T("porte:sherif", "dedans", 50, 120, 2), T("rue3", "surveiller", 8, 14), T("hotelPorche", "parler", 12, 24), T("potence", "surveiller", 12, 22), T("sherifPorche", "attendre", 20, 60), T("saloonSud", "surveiller", 12, 30)]],
+    [20, 1, [T("rue4", "ronde", 3, 8), T("rue2", "ronde", 3, 8), T("carrefour", "ronde", 3, 8), T("saloonTerrasse", "ronde", 8, 20), T("magasinPorche", "ronde", 3, 6), T("sherifPorche", "attendre", 20, 50)]],
+    [1, 6, [T("porte:sherif", "dedans", 300, 600, 1, { dort: true })]],
   ] },
   { nom: "l'adjoint", g: 23, vit: 1.5, horaire: [
     [7, 19, [T("sherifPorche2", "attendre", 30, 70), T("porte:sherif", "dedans", 40, 120), T("rue5", "attendre", 5, 12), T("potence", "travailler", 30, 60)]],
@@ -381,14 +396,24 @@ const versLaRue = (x, z) => {
   return mieux;
 };
 
+/* Qui est dans une pièce. Une pièce (interieurs.js) ne montre celui de la ville qui y travaille (le shérif à son bureau, le croque-mort au sien...) que s'il y est entré :
+   on ne le croise pas sur son porche pour le retrouver à son bureau. Renvoie la personne s'il y est (sa tâche dit s'il y dort), null sinon ; sans ville, la pièce garde son monde. */
+let enVille = null;
+export function presence(nom, piece) {
+  const q = enVille?.find((o) => o.nom === nom);
+  if (!q) return { tache: null };
+  return q.cache && !q.voyage && q.entree?.id === piece ? q : null;
+}
+
 export function creerGens(scene, solides, autres) {
   let carte = null, chercheur = null;
   const toutes = [];
+  enVille = toutes;
   // Les places : les sièges des bancs et des chaises, les poteaux des trottoirs où l'on s'adosse. Une personne par place.
   const sieges = [], appuis = [];
   const fairePerso = (d) => {
     const q = {
-      ...d, f: creerFigurant(scene, d.g), x: 0, y: 0, z: 0, vx: 0, vz: 0, tache: null, chemin: null, iChemin: 0, reste: 0, cache: false, faceX: 0, faceZ: 1, cherche: false, tParle: 0, avecQui: null, bloque: 0, phase: Math.random() * 6,
+      ...d, f: creerFigurant(scene, d.g, d.nom), x: 0, y: 0, z: 0, vx: 0, vz: 0, tache: null, chemin: null, iChemin: 0, reste: 0, cache: false, faceX: 0, faceZ: 1, cherche: false, tParle: 0, avecQui: null, bloque: 0, phase: Math.random() * 6,
       ax: 0, az: 0, fondu: 1, seuil: null, place: null, assis: false, pas2: null, retard: 0, tRegard: hasard(2, 6), tMot: hasard(2, 5), salue: 0, saluePlus: 0, vuJoueur: false, essais: 0, dMeilleur: 1e9, tProgres: 0, entree: null,
     };
     // Son emprise, pour le perso : on ne traverse pas les gens. Elle n'est posée que près du perso (voir maj).
@@ -845,6 +870,14 @@ export function creerGens(scene, solides, autres) {
     if (d < 4 && memeEtage && !q.vuJoueur) {
       q.vuJoueur = true;
       if (q.saluePlus <= 0 && !q.tParle && q.tache?.quoi !== "dormir" && Math.random() < 0.55 && (!q.chemin || ex * q.vx + ez * q.vz > 0)) { q.salue = 1.8; q.saluePlus = hasard(60, 150); q.f.geste("wave", now, 1800); }
+      // Ceux qui ont leurs répliques du 2D en lâchent une, pas à chaque passage.
+      const dit = PAROLES[q.nom]?.rue;
+      if (dit && !q.tParle && q.tache?.quoi !== "dormir" && (q.tDire ?? 0) < now && Math.random() < 0.7) {
+        q.tDire = now + hasard(20, 45) * 1000;
+        q.nDire = ((q.nDire ?? Math.floor(Math.random() * dit.length)) + 1) % dit.length;
+        q.f.dire(dit[q.nDire], now, 2800);
+        if (!q.chemin) { q.faceX = ex; q.faceZ = ez; }
+      }
     } else if (d > 5.5) q.vuJoueur = false;
     if (q.salue > 0) { q.salue -= dt; if (q.salue <= 0) q.salue = 0; if (!q.chemin) { q.faceX = ex; q.faceZ = ez; } }
     if (q.chemin || !memeEtage || q.tache?.quoi === "dormir") return;
@@ -876,6 +909,7 @@ export function creerGens(scene, solides, autres) {
     f.assis = q.assis;
     f.appui = q.adosse && q.place ? q.place.poteau : null;
     f.solY = q.assis && q.place ? q.place.sol : null;
+    f.lanterne = Boolean(q.lanterne) && etat.lampes >= 0.05;
     f.maj(q.x, q.y, q.z, q.vx, q.vz, camera, now, dt, etat.teinte, vu, q.faceX, q.faceZ);
   }
   // Son emprise pour le perso : un hexagone de 22 cm de rayon, seulement s'il est là, entier, et près du perso.
