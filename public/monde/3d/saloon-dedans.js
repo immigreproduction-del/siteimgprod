@@ -4,6 +4,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import * as K from "./kit.js";
 import { Fabrique, nouvellesMatieres } from "./fabrique.js";
 import * as Mo from "./mobilier.js";
+import * as V from "./vaisselle.js";
 import { creerFigurant } from "./perso.js";
 import { prepare, solSous, dedans } from "./physique.js";
 import { SALOON } from "./plan.js";
@@ -378,7 +379,7 @@ export function construireSaloon(p) {
   const chaiseS = (F, x, z, a, o = {}) => {
     const y = o.y ?? 0;
     Mo.chaise(F, x, z, a, o);
-    R(x - 0.2, z - 0.2, x + 0.2, z + 0.2, y, y + 0.585, "chaise");
+    R(x - 0.25, z - 0.25, x + 0.25, z + 0.25, y, y + 0.585, "chaise");
     sieges.push({ x, z, y: y + 0.585, a, table: o.table || null });
   };
   const tVert = papier("#7d7d52", "#5c5e3a"), tRouge = papier("#5a1c1a", "#7a2e28"), tMed = medaillon(), tTapis = motifTapis();
@@ -885,15 +886,16 @@ export function construireSaloon(p) {
     // Le passage du barman : l'abattant relevé, contre le bout du comptoir.
     F.boite("bois", 0.9, 1.29, 0.05, { x: 1.83, y: 1.17 + 0.645, z: 4.09, c: BD, fil: "y", ch: 0.01 });
     F.boite("fer", 0.02, 0.6, 0.02, { x: 1.46, y: 1.5, z: 4.14, c: "#2b2c30", ch: 0.003 });
-    // Sur le comptoir, peu de choses : des verres, des bouteilles, deux lampes.
-    for (const [z, b] of [[-4.6, 1], [-3.9, 0], [-2.5, 1], [-1.5, 0], [-0.9, 1], [0.9, 0], [1.7, 1]]) {
-      Mo.verre(F, 1.44, 1.17, z, 0.8);
-      if (b) Mo.bout(F, 1.6, 1.17, z + 0.14, 0.86);
+    // Sur le comptoir, peu de choses : des verres, des bouteilles, deux lampes. Devant ceux qui boivent au comptoir (les gens, plus bas), leur bouteille.
+    for (const [z, quoi, b, c] of [[-4.6, "chope", 0], [-3.95, "", 1, "#3f2a12"], [-2.55, "verre", 1, "#6b4a1e"], [-1.62, "", 1, "#20391f"], [-0.9, "chope", 0], [0.72, "", 1, "#5a2a14"], [1.7, "verre", 1, "#3f2a12"]]) {
+      if (quoi === "chope") Mo.chope(F, 1.44, 1.17, z, 0.3, 0.5);
+      if (quoi === "verre") Mo.verre(F, 1.44, 1.17, z, 0.8);
+      if (b) Mo.bout(F, 1.62, 1.17, z + 0.14, 0.86, c);
     }
     Mo.bout(F, 1.5, 1.17, -5.65, 1);
-    Mo.bout(F, 1.62, 1.17, -5.55, 1);
+    Mo.bout(F, 1.66, 1.17, -5.5, 0.9, "#7a3016", "trapue");
     Mo.verre(F, 1.7, 1.17, 5.2, 0.8);
-    Mo.bout(F, 1.86, 1.17, 5.4, 0.86);
+    Mo.bout(F, 1.86, 1.17, 5.4, 0.86, "#2a2a40");
     lampeTable(F, 1.72, 1.17, -3.2);
     lampeTable(F, 1.72, 1.17, 0.2);
     // Pas de tabourets : on boit debout. Au pied du bar, deux crachoirs.
@@ -971,13 +973,15 @@ export function construireSaloon(p) {
     for (const [u, s] of [[-3.75, -3.77], [0.34, 0.42]]) {
       F.boite("bois", 1.5, 0.035, 0.3, { x: u, y: Y(1.95), z: 0.26, c: BD, ch: 0.006 });
       F.boite("bois", 0.04, Y(2.61) - Y(1.55), 0.3, { x: s, y: (Y(1.55) + Y(2.61)) / 2, z: 0.26, c: B2, fil: "y", ch: 0.006 });
-      for (let k = -3; k <= 3; k += 1) if (k) Mo.bout(F, u + k * 0.2, Y(1.95) + 0.02, 0.26, 0.74 + (k & 1) * 0.1);
+      for (let k = -3; k <= 3; k += 1) if (k) Mo.bout(F, u + k * 0.2, Y(1.95) + 0.02, 0.26, 0.74 + (k & 1) * 0.1, Mo.TEINTES_B[(k + 3 + (u > 0 ? 3 : 0)) % Mo.TEINTES_B.length], k === 2 || k === -3 ? "trapue" : "haute");
     }
-    // Ce qu'on boit, tout le long.
+    // Ce qu'on boit, tout le long : des bouteilles de toutes les couleurs, une fiole de temps en temps, des verres propres.
+    let nb = 0;
     for (let u = -4.4; u < 1.2; u += 0.38) {
       if (Math.abs(u + 1) < 0.34) continue;
-      Mo.bout(F, u, 1.18, 0.3 + ((u * 7) % 0.1), 0.86);
-      if (Math.round(u * 10) % 3 === 0) Mo.verre(F, u + 0.12, 1.18, 0.56, 0.8);
+      nb += 1;
+      Mo.bout(F, u, 1.18, 0.3 + ((u * 7) % 0.1), 0.86, Mo.TEINTES_B[(nb * 3) % Mo.TEINTES_B.length], nb % 4 === 2 ? "trapue" : "haute");
+      if (Math.round(u * 10) % 3 === 0) Mo.verre(F, u + 0.15, 1.18, 0.58, 0);
     }
     // La caisse enregistreuse, sous l'arche du milieu, à droite de la toile : grosse et ouvragée.
     F.boite("laiton", 0.5, 0.14, 0.44, { x: -1, y: 1.25, z: 0.44, c: "#8e6f36", ch: 0.02 });
@@ -1260,10 +1264,12 @@ export function construireSaloon(p) {
   // ---------------------------------------------------------------------------------------- la salle : trois tables de bois, sans tapis ; le poker est dans l'arrière-salle
   const F = socle;
   const tables = [[-2.2, -3.4, 3], [-5.1, -0.5, 3]];
+  // Ceux qui y sont attablés (voir les gens, plus bas) : la table, où ils sont par rapport à elle, leur graine. Leur verre est posé devant eux.
+  const attables = [[0, 1.0, 0.3, 14], [0, -0.96, -0.3, 20], [0, 0.3, -0.98, 23], [1, -1, -0.2, 26], [1, 0.9, 0.5, 29]];
   const placer = (x, z, n, dec = 0.3) => Array.from({ length: n }, (_, k) => { const a = dec + (k / n) * Math.PI * 2; return [x + Math.cos(a) * 1.02, z + Math.sin(a) * 1.02, a]; });
   tables.forEach(([x, z, n], i) => {
     Mo.tablePoker(F, x, z, { tapis: "#3a2214", c: "#2f1a0d" });
-    Mo.surLaTable(F, x, z, { cartes: false, joueurs: n, bouteille: true });
+    Mo.surLaTable(F, x, z, { cartes: false, places: attables.filter((q) => q[0] === i).map((q) => Math.atan2(q[2], q[1])), bouteille: true });
     placer(x, z, n, 0.3 + i).forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI, { table: { x, z, y: 0.8, r: 0.72 } }));
     R(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0, 0.78, "table");
     lampeTable(F, x + 0.18, 0.76, z - 0.12, 5.2, 1.7);
@@ -1276,8 +1282,9 @@ export function construireSaloon(p) {
     chaiseS(F, x - 0.72, z, Math.PI / 2, { table: { x, z, y: 0.77, r: 0.48 } });
     chaiseS(F, x + 0.72, z, -Math.PI / 2, { table: { x, z, y: 0.77, r: 0.48 } });
     R(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 0, 0.77, "table");
-    Mo.bout(F, x, 0.77, z, 0.86);
-    Mo.verre(F, x - 0.2, 0.77, z + 0.12, 0.8);
+    Mo.bout(F, x - 0.04, 0.77, z + 0.12, 0.86, "#20391f");
+    Mo.verre(F, x - 0.3, 0.77, z + 0.06, 0.7);
+    Mo.chope(F, x + 0.28, 0.77, z + 0.1, 0.6, -0.4);
     lampeTable(F, x + 0.22, 0.77, z - 0.2);
   }
   // Un tabouret oublié contre le mur de l'ouest.
@@ -1382,7 +1389,7 @@ export function construireSaloon(p) {
     F.boite("mat", 4.2, 0.012, 4.4, { x: 8.45, y: 0.009, z: -0.2, c: "#33201c", ch: 0.002 });
     F.boite("mat", 3.8, 0.014, 4.0, { x: 8.45, y: 0.011, z: -0.2, c: "#4a2a24", ch: 0.002 });
     Mo.tablePoker(F, 8.45, -0.2, { tapis: "#1f4f3c" });
-    Mo.surLaTable(F, 8.45, -0.2, { cartes: true, joueurs: 5, bouteille: true });
+    Mo.surLaTable(F, 8.45, -0.2, { cartes: true, places: placer(8.45, -0.2, 5, 0.5).map((q) => q[2]), bouteille: true });
     placer(8.45, -0.2, 5, 0.5).forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI, { table: { x: 8.45, z: -0.2, y: 0.8, r: 0.72, poker: true } }));
     R(7.85, -0.8, 9.05, 0.4, 0, 0.78, "table");
     Mo.lampeSuspendue(F, 8.45, 1.95, -0.2, { abat: "#2d4a3a", haut: 0.86, large: 0.34 });
@@ -1522,7 +1529,7 @@ export function construireSaloon(p) {
     // Au comptoir, debout.
     { g: 5, x: 0.72, z: -3.75, face: [1.5, -3.75] }, { g: 8, x: 0.72, z: -1.45, face: [1.5, -1.45] }, { g: 11, x: 0.72, z: 0.85, face: [1.5, 0.85] }, { g: 13, x: 0.32, z: 1.2, face: [0.72, 0.85] },
     // Aux tables de la salle.
-    ...[[0, 1.0, 0.3, 14], [0, -0.96, -0.3, 20], [0, 0.3, -0.98, 23], [1, -1, -0.2, 26], [1, 0.9, 0.5, 29]].map(([t, dx, dz, g]) => ({ g, x: tables[t][0] + dx, z: tables[t][1] + dz, y: assis, face: [tables[t][0], tables[t][1]] })),
+    ...attables.map(([t, dx, dz, g]) => ({ g, x: tables[t][0] + dx, z: tables[t][1] + dz, y: assis, face: [tables[t][0], tables[t][1]] })),
     { g: 17, x: -2.52, z: 4.2, y: assis, face: [-1.8, 4.2] }, { g: 32, x: -1.08, z: 4.2, y: assis, face: [-1.8, 4.2] },
     // La serveuse, du bar aux tables.
     { g: 38, qui: "la serveuse", x: 0.2, z: -6.2, chemin: [[-0.2, -5.4, 2], [-2.2, -1.5, 4], [-3.6, -2.4, 4], [-3.4, 2.9, 4], [-0.2, 3.3, 3], [0.2, -1.4, 3], [0.2, -6.2, 7]], vit: 1.15 },
@@ -1536,6 +1543,16 @@ export function construireSaloon(p) {
     { g: 53, x: 3.9, z: -6, y: H1, chemin: [[3.9, 1.2, 8], [3.9, -6.6, 7]], vit: 0.8, face: [0, -3] }, { g: 56, x: -1.14, z: 2.48, y: H1, face: [-1.14, -2] }, { g: 59, x: 2.1, z: 6.3, y: H1 + assis, face: [2.1, 3] },
   ];
   const gens = qui.map((q) => ({ f: creerFigurant(scene, q.g, q.qui), ...q, xc: q.x, zc: q.z, yc: q.y ?? 0, etape: 0, attend: Math.random() * 3 }));
+  /* Ceux qui boivent au comptoir ont leur verre en main : le dessin du Kafmonde (saloon-carte.js), une gorgée toutes les neuf secondes, pas tous en même temps.
+     Le verre se vide en quatre minutes, puis on le leur remplit. Ceux qui sont attablés ont le leur posé devant eux (surLaTable). */
+  const BOISSONS = { 5: "whisky", 8: "biere-tiede", 11: "whisky", 13: "biere-tiede" };
+  for (const q of gens) if (BOISSONS[q.g]) q.boit = BOISSONS[q.g];
+  const boire = (q, now) => {
+    const p = q.f.person, d = p.drink;
+    if (d && now < d.until) return;
+    const at = now - (d ? 0 : (q.g % 9) * 1000 + 30000 * Math.random());
+    p.drink = { i: V.enMain(q.boit), at, until: at + 240000, ready: 0 };
+  };
   // Une chaise où un client est déjà installé n'est pas libre.
   for (const s of sieges) s.pris = gens.some((q) => !q.chemin && Math.abs(q.yc - (s.y - 0.585)) < 0.6 && Math.hypot(q.x - s.x, q.z - s.z) < 0.55);
   /* Ce que les envies du saloon ont besoin de savoir (envies.js) : où l'on s'accoude au comptoir, où le barman sert et où il prend la bouteille, le poêle et sa cafetière,
@@ -1574,6 +1591,7 @@ export function construireSaloon(p) {
     lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.52, contour: MURS, envies,
     maj(dt, now, corps, camera) {
       for (const q of gens) {
+        if (q.boit) boire(q, now);
         let vx = 0, vz = 0;
         if (q.pilote) {
           // Mené par une envie (envies.js) : le barman qui va chercher la bouteille, la serveuse qui porte l'assiette. Tout droit, puis il attend là.
