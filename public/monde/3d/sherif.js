@@ -140,7 +140,8 @@ export function sherif() {
     p.rotation.z = a;
     r.add(p);
   }
-  A.banc([-3.95, 2.5], [-2.2, 2.5], PH);
+  // À 43 cm du mur : l'appui de la fenêtre à barreaux, derrière, entrait dans le dossier.
+  A.banc([-3.95, 2.63], [-2.2, 2.63], PH);
   A.chaise(2.5, PH, 3.2, -0.5);
   A.chaise(1.55, PH, 2.75, 0.3);
   A.tonneau(3.3, PH, 2.72);
