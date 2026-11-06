@@ -92,11 +92,15 @@ export const BATIMENTS = [
     marches: [
       // Le perron du hall, une marche au-dessus du quai.
       { poly: rect(97, 246, 115, 352), h: 0.84 },
-      { poly: rect(186, 285, 194, 313), h: 0.4 }, { poly: rect(194, 285, 202, 313), h: 0.2 },
-      { poly: rect(186, 398, 194, 426), h: 0.4 }, { poly: rect(194, 398, 202, 426), h: 0.2 },
-      { poly: rect(172, 168, 180, 200), h: 0.4 }, { poly: rect(180, 168, 188, 200), h: 0.2 },
-      { poly: rect(110, 62, 150, 70), h: 0.4 }, { poly: rect(110, 54, 150, 62), h: 0.2 },
-      { poly: rect(66, 560, 91, 568), h: 0.4 }, { poly: rect(66, 568, 91, 576), h: 0.2 },
+      /* Des marches de bois ordinaires : un giron d'une trentaine de centimètres (2,3 px), pas d'un mètre. Leur largeur suit aussi la grille
+         des gens (gens.js, une case de 50 cm, une marche d'au plus 30 cm d'une case à l'autre) : selon où tombe le bord du porche entre deux
+         centres de case, deux marches de 20 cm suffisent (côté rue), ou il en faut trois de 14 à 16 cm, sinon une case sautait une marche
+         et les gens ne passaient plus. Le test « les gens montent aux porches » le vérifie. */
+      { poly: rect(188.3, 285, 190.6, 313), h: 0.2 }, { poly: rect(186, 285, 188.3, 313), h: 0.4 },
+      { poly: rect(188.3, 398, 190.6, 426), h: 0.2 }, { poly: rect(186, 398, 188.3, 426), h: 0.4 },
+      { poly: rect(176.9, 168, 179.35, 200), h: 0.16 }, { poly: rect(174.45, 168, 176.9, 200), h: 0.32 }, { poly: rect(172, 168, 174.45, 200), h: 0.46 },
+      { poly: rect(110, 63.1, 150, 65.4), h: 0.16 }, { poly: rect(110, 65.4, 150, 67.7), h: 0.32 }, { poly: rect(110, 67.7, 150, 70), h: 0.46 },
+      { poly: rect(66, 565, 91, 567.5), h: 0.16 }, { poly: rect(66, 562.5, 91, 565), h: 0.32 }, { poly: rect(66, 560, 91, 562.5), h: 0.46 },
     ],
   },
   {
@@ -104,7 +108,8 @@ export const BATIMENTS = [
     poly: rect(92, 436, 168, 520),
     face: { dir: "e", at: 168, de: 452, a: 504 }, fronton: 7, enseigne: "DOCTOR",
     porche: rect(168, 436, 188, 520), deckH: 0.6, auvent: 3.2, poteaux: rang([186.5, 438], [186.5, 518], 3),
-    marches: [{ poly: rect(196, 466, 203, 490), h: 0.2 }, { poly: rect(188, 466, 196, 490), h: 0.4 }],
+    // Trois marches d'un giron de 31 cm : avec deux, une case de la grille des gens sautait celle du bas (voir la gare).
+    marches: [{ poly: rect(192.6, 466, 194.9, 490), h: 0.16 }, { poly: rect(190.3, 466, 192.6, 490), h: 0.3 }, { poly: rect(188, 466, 190.3, 490), h: 0.44 }],
   },
   { id: "annexe", nom: "Annexe du dispensaire", couleur: BOIS, h: 3.4, toit: "plat", poly: rect(92, 520, 158, 552) },
   {
@@ -376,7 +381,8 @@ export const BAZAR = [
   { t: "grandeCaisse", x: 124, y: 410, a: 0.05, b: D_ }, { t: "table", x: 142, y: 412, a: 0, b: D_ }, { t: "tonneau", x: 156, y: 414, b: D_ }, { t: "tonneau", x: 166, y: 410, b: D_ }, { t: "petiteCaisse", x: 125, y: 410, a: 0.4, b: D_ + 1.35, solide: false },
   { t: "bidon", x: 100, y: 234, b: D_ }, { t: "bidon", x: 103, y: 238, b: D_ }, { t: "bidon", x: 99, y: 240, b: D_ }, { t: "bidon", x: 105, y: 232, b: D_ },
   { t: "malle", x: 108, y: 340, a: 0.15, b: P_ }, { t: "petiteCaisse", x: 108, y: 330, a: 0.7, b: P_ },
-  { t: "tonneau", x: 178, y: 410, b: D_ }, { t: "sacs", x: 176, y: 262, a: 1.1, b: D_ }, { t: "malle", x: 176, y: 342, a: 1.3, b: D_ }, { t: "tonneau", x: 178, y: 330, b: D_ },
+  // Le banc du porche, côté rue (x 170, y 332 à 351), reste dégagé devant : la malle attend dans le renfoncement du mur au sud, le tonneau au bord du porche.
+  { t: "tonneau", x: 178, y: 410, b: D_ }, { t: "sacs", x: 176, y: 262, a: 1.1, b: D_ }, { t: "malle", x: 166, y: 359, a: 0.08, b: D_ }, { t: "tonneau", x: 182.5, y: 362, b: D_ },
   { t: "tonneau", x: 70, y: 520, b: D_ }, { t: "tonneau", x: 80, y: 515, b: D_ }, { t: "planches", x: 78, y: 490, a: 1.55, b: D_ },
   // La ruelle entre le saloon et l'hôtel.
   { t: "caisse", x: 430, y: 205, a: 0.15 }, { t: "caisse", x: 442, y: 200, a: -0.3 }, { t: "petiteCaisse", x: 435, y: 203, a: 0.6, b: 0.95, solide: false }, { t: "tonneau", x: 423, y: 232 }, { t: "tonneau", x: 431, y: 240 },
