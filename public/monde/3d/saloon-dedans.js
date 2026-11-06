@@ -1114,7 +1114,10 @@ export function construireSaloon(p) {
 
   // ---------------------------------------------------------------------------------------- l'escalier en L : un vol vers le nord, un palier, un long vol vers l'est
   {
-    const F = socle;
+    /* Les marches sont posées sur un massif plein : qui passe derrière, dans le couloir et la salle de bain sous la galerie, s'y devinait en
+       fantôme. L'escalier a donc son groupe, qui se coupe à la hanche du rez-de-chaussée quand il cache le perso resté en bas (scene.js, o.escalier). */
+    const qEsc = nouveau("escalier", [[XO, -5.2], [-5.4, -5.2], [-5.4, -8.59], [GO, -8.59], [GO, ZN], [XO, ZN]], H1 + 0.1, false, { escalier: true, coupeMin: Y(1.35) + 0.06 });
+    const F = qEsc.F;
     const hP = Y(1.35);    // le palier
     const marche = (x0, z0, x1, z1, h, ox, oz, r) => {
       F.boite("bois", x1 - x0, h - 0.04, z1 - z0, { x: (x0 + x1) / 2, y: (h - 0.04) / 2, z: (z0 + z1) / 2, c: "#3f2715", fil: "y", ch: 0.004 });
@@ -1498,7 +1501,7 @@ export function construireSaloon(p) {
   for (const q of groupes) {
     const gr = q.F.finir(null, q.mats);
     scene.add(gr);
-    occultants.push({ groupe: gr, poly: q.poly, h: q.h, sous: q.sous, dos: q.dos, auDessus: q.auDessus, dessusDe: q.dessusDe, siSous: q.siSous, coupeMin: q.dessusDe !== undefined ? q.dessusDe + 0.5 : undefined, opacite: 1, vise: 1, matieres: Object.values(q.mats), legers: q.legers });
+    occultants.push({ groupe: gr, poly: q.poly, h: q.h, sous: q.sous, dos: q.dos, auDessus: q.auDessus, dessusDe: q.dessusDe, siSous: q.siSous, escalier: q.escalier, coupeMin: q.coupeMin ?? (q.dessusDe !== undefined ? q.dessusDe + 0.5 : undefined), opacite: 1, vise: 1, matieres: Object.values(q.mats), legers: q.legers });
   }
 
   // ---------------------------------------------------------------------------------------- les battants

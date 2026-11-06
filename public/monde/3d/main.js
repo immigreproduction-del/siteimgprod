@@ -20,7 +20,7 @@ import { preparerMemoire, lire, garder, ecrireMemoire } from "./memoire.js";
 import { creerEnvies } from "./envies.js";
 import { etape as morceau, duKafmonde, finirTravail } from "./etapes.js";
 import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
-import { creerCadreur } from "./cadres.js";
+import { creerCadreur, ENTREES } from "./cadres.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -237,8 +237,20 @@ function choisirMeteo(id) {
   marquerReglages();
 }
 const blocMeteo = liste("Le temps", TEMPS_CHOIX, idMeteo, (id) => choisirMeteo(id));
+/* Dans la vue « Intérieurs en plan de décor », comment on entre dans une chambre que son plan regarde d'ailleurs (cadres.js, ENTREES) :
+   dans l'axe de la salle (par défaut), en pivotant doucement, ou par une coupe. B passe de l'une à l'autre. */
+let idEntree = parametres.get("entree") || lireReglage("entree", "axe");
+if (!ENTREES[idEntree]) idEntree = "axe";
+function choisirEntree(id) {
+  idEntree = id;
+  cadreur.entrer(id);
+  ecrireReglage("entree", id);
+  dire(`Entrée des chambres : ${ENTREES[id].nom}`, ENTREES[id].resume + (CAMERAS[idCamera].decor ? "" : " (Avec la vue « Intérieurs en plan de décor ».)"));
+  marquerReglages();
+}
+const blocEntree = liste("L'entrée des chambres (plan de décor)", ENTREES, idEntree, (id) => choisirEntree(id));
 function marquerReglages() {
-  for (const [bloc, id] of [[blocCam, idCamera], [blocStyle, idStyle], [blocQualite, idQualite], [blocMeteo, idMeteo]]) for (const b of bloc.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
+  for (const [bloc, id] of [[blocCam, idCamera], [blocStyle, idStyle], [blocQualite, idQualite], [blocMeteo, idMeteo], [blocEntree, idEntree]]) for (const b of bloc.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
   resumeStyle.textContent = STYLES[idStyle]?.resume || "";
 }
 document.querySelector("#ouvrir-reglages").addEventListener("click", (e) => { panneau.classList.toggle("ouvert"); e.currentTarget.blur(); });
@@ -292,6 +304,7 @@ addEventListener("keydown", (e) => {
     if (k === "h") document.querySelector(".aide").classList.toggle("cachee");
     if (k === "f" || k === "enter") action();
     if (k === "m") choisirMeteo(suivant(TEMPS_CHOIX, idMeteo));
+    if (k === "b") choisirEntree(suivant(ENTREES, idEntree));
     // Dans un plan de décor, A et E tournent la pièce d'un quart.
     if (CAMERAS[idCamera].decor && dedansPiece && (k === "a" || k === "q" || k === "e")) cadreur.tourner(k === "e" ? 1 : -1);
     const pasLacet = CAMERAS[idCamera].pasLacet;
@@ -410,6 +423,7 @@ function bascule(phi, t, pied) {
 }
 // Les plans de décor des intérieurs (cadres.js) : ils posent la caméra droite comme placerCamera, avec la même bascule.
 const cadreur = creerCadreur(bascule);
+cadreur.entrer(idEntree);
 
 function placerCamera(dt) {
   camera.userData.bascule = 0;
@@ -1410,7 +1424,8 @@ function tic(dt, now) {
   suivreKafmonde();
   majTrou();
   if (monde) {
-    efface(monde.occultants, camera, corps, dt);
+    // Dedans, la vue reste ouverte : les murs se coupent à la hanche du plancher que regarde le plan, et ne remontent qu'en douceur (scene.js).
+    efface(monde.occultants, camera, corps, dt, { interieur: true, base: cadreur.base(monde, corps) });
     const sol = solSous(monde.solides, corps.x, corps.z, corps.y + 0.01);
     monde.maj(dt, now, corps, camera, 1);
     LUMIERE_2D.ok.value = 0;

@@ -14,6 +14,20 @@ const PIED = -0.2;
 const MARGE_X = 0.93, MARGE_BAS = -0.9, MARGE_HAUT = 0.8;
 // Au plus loin : le perso (un œuf de 90 cm) reste lisible. Au plus près : on ne colle pas au décor d'une petite pièce.
 const D_MIN = 13, D_MAX = 31;
+/* Quand le perso va vers le fond, ou revient vers nous, la caméra le suit à peine : le décor reste posé, comme une scène vue du parterre. Elle ne
+   glisse davantage que s'il le faut pour garder sa tête (ou ses pieds) dans le cadre. De côté, elle suit comme avant. (Sur la galerie du saloon,
+   elle avançait de près de 4 m vers le bar.) */
+const AVANCE_FOND = 0.3, TETE_HAUT = 0.68, PIEDS_BAS = -0.82;
+/* Entrer dans une pièce qu'un autre plan regarde d'ailleurs (au saloon, la salle vue de l'ouest, les chambres de l'aile vues de l'est) :
+   - « axe » : on garde l'angle de la salle et l'on resserre sur la chambre, par-dessus la cloison coupée ; ni la position ni les flèches ne tournent ;
+   - « pivot » : un long travelling qui tourne autour du perso jusqu'au plan de la chambre ;
+   - « coupe » : le plan de la chambre, d'un coup (ce qu'il y avait jusqu'ici).
+   D'une chambre à l'autre, c'est toujours le travelling doux. */
+export const ENTREES = {
+  axe: { nom: "Dans l'axe de la salle", resume: "En entrant dans une chambre, la caméra garde l'angle de la salle et se resserre sur la pièce : rien ne tourne, les flèches gardent leur sens." },
+  pivot: { nom: "Pivot doux", resume: "En entrant dans une chambre, la caméra tourne lentement autour du perso jusqu'au plan de la chambre, vue de son mur du dehors." },
+  coupe: { nom: "Coupe au plan de la chambre", resume: "En entrant dans une chambre, on coupe au plan de la chambre, vue de son mur du dehors, comme avant." },
+};
 
 const rect = (w, d) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
 const dansPoly = (poly, x, z, marge = 0) => {
@@ -39,7 +53,8 @@ export function plansDe(p) {
     /* La grande salle, de l'ouest : le bar en face, ses trois arches, la galerie au-dessus, l'escalier à gauche. Elle est grande : la caméra suit
        un peu. Les pièces de l'aile se regardent de l'est, par leur mur du dehors qu'on ôte : chacune devient une petite scène, l'arrière-bar en fond. */
     const bas = { y: 0, yMax: H1 - 1, haut: H1, lacet: -Math.PI / 2, tangage: 0.56 };
-    const haut = { y: H1, yMin: H1 - 1, haut: HT, lacet: -Math.PI / 2, tangage: 0.6 };
+    // lacetAxe : d'où regarder la chambre quand on garde l'angle de la salle (ENTREES.axe), par-dessus la galerie et la cloison coupée.
+    const haut = { y: H1, yMin: H1 - 1, haut: HT, lacet: -Math.PI / 2, lacetAxe: Math.PI / 2, tangage: 0.6 };
     return [
       { nom: "salle", poly: salle, y: null, yBas: 0, yHaut: H1, haut: HT, lacet: Math.PI / 2, tangage: 0.44 },
       { nom: "réserve", poly: aile(-10.33, -4), ...bas },
@@ -79,13 +94,13 @@ export function creerCadreur(bascule) {
   const essai = new THREE.PerspectiveCamera(FOV_DECOR, 1, 0.5, 9000);
   const v = new THREE.Vector3(), T = new THREE.Vector3();
   const caches = new Map();
-  const etat = { piece: null, plan: null, quart: 0, T: new THREE.Vector3(), D: 15, L: 0, tangage: 0.5, sol: 0, pret: false };
+  const etat = { piece: null, plan: null, quart: 0, T: new THREE.Vector3(), D: 15, L: 0, tangage: 0.5, sol: 0, pret: false, entree: "axe", pivot: 0 };
 
   /* Cadrer un plan : la distance la plus courte qui fait tout tenir, et le point visé qui centre l'ensemble. On cherche la distance par dichotomie,
      puis on recentre, et on recommence (la perspective déplace un peu les choses). Si la pièce ne tient pas à D_MAX, on note de combien la caméra
      pourra glisser de chaque côté pour suivre le perso. */
-  function cadrer(plan, quart, aspect, sol) {
-    const L = plan.lacet + (quart * Math.PI) / 2, tg = plan.tangage;
+  function cadrer(plan, quart, aspect, sol, lacet = plan.lacet) {
+    const L = lacet + (quart * Math.PI) / 2, tg = plan.tangage;
     const fx = Math.sin(L), fz = -Math.cos(L), rx = Math.cos(L), rz = Math.sin(L);
     const cx = plan.poly.reduce((s, q) => s + q[0], 0) / plan.poly.length, cz = plan.poly.reduce((s, q) => s + q[1], 0) / plan.poly.length;
     // Les coins au sol, et le haut des murs du fond (ceux de devant sont coupés).
@@ -154,6 +169,15 @@ export function creerCadreur(bascule) {
     // Oublier où l'on en était : la prochaine image se pose d'un coup (en entrant dans une pièce, en changeant de vue).
     oublier() { etat.pret = false; etat.piece = null; },
     tourner(sens) { etat.quart = (etat.quart + sens + 4) % 4; },
+    // Comment on entre dans une pièce regardée d'ailleurs (ENTREES).
+    entrer(id) { if (ENTREES[id]) etat.entree = id; },
+    /* Le plancher que regarde le plan où est le perso, quelle que soit la caméra : le plus bas de ce plan. Dans la grande salle du saloon, c'est
+       la salle, même depuis la galerie : les murs devant elle s'y coupent (scene.js, efface), la vue reste ouverte. */
+    base(piece, corps) {
+      piece.plansDecor ??= plansDe(piece.p);
+      const q = planDuPerso(piece.plansDecor, corps);
+      return q.y ?? q.yBas ?? 0;
+    },
     /* Poser la caméra pour cette image. piece : la pièce (construite) ; vue : celle de main.js, qu'on tient à jour (lacet, tangage, distance), pour
        que les commandes et l'effacement des murs suivent. */
     placer(camera, piece, corps, vue, dt) {
@@ -173,28 +197,48 @@ export function creerCadreur(bascule) {
       const solVise = plan.y ?? solPerso;
       etat.sol = etat.pret ? etat.sol + (solVise - etat.sol) * Math.min(1, dt * 2) : solVise;
       const aspect = camera.aspect;
-      const cle = `${plans.indexOf(plan)}:${etat.quart}:${aspect.toFixed(2)}:${plan.y === null ? Math.round(etat.sol * 2) / 2 : ""}`;
+      const axe = etat.entree === "axe" && plan.lacetAxe !== undefined;
+      const cle = `${plans.indexOf(plan)}:${etat.quart}:${aspect.toFixed(2)}:${plan.y === null ? Math.round(etat.sol * 2) / 2 : ""}${axe ? ":axe" : ""}`;
       let c = caches.get(piece)?.get(cle);
       if (!c) {
         if (!caches.has(piece)) caches.set(piece, new Map());
-        c = cadrer(plan, etat.quart, aspect, plan.y === null ? Math.round(etat.sol * 2) / 2 : plan.y);
+        c = cadrer(plan, etat.quart, aspect, plan.y === null ? Math.round(etat.sol * 2) / 2 : plan.y, axe ? plan.lacetAxe : plan.lacet);
         caches.get(piece).set(cle, c);
       }
       // Le point visé : celui du cadre, glissé d'une part du chemin du perso depuis le milieu, dans les limites du décor.
       const pr = (corps.x - c.T.x) * c.rx + (corps.z - c.T.z) * c.rz, pf = (corps.x - c.T.x) * c.fx + (corps.z - c.T.z) * c.fz;
-      const gr = Math.max(-c.limR, Math.min(c.limR, pr * c.kR)), gf = Math.max(-c.limF, Math.min(c.limF, pf * c.kF));
-      const tx = c.T.x + c.rx * gr + c.fx * gf, tz = c.T.z + c.rz * gr + c.fz * gf, ty = etat.sol;
-      // D'un plan à l'autre, si l'on ne regarde plus du même côté, on coupe : un travelling qui tourne de 90° ou plus perd le spectateur.
-      const coupe = change && Math.abs(Math.atan2(Math.sin(c.L - etat.L), Math.cos(c.L - etat.L))) > 1;
+      const gr = Math.max(-c.limR, Math.min(c.limR, pr * c.kR)), gfPlein = Math.max(-c.limF, Math.min(c.limF, pf * c.kF));
+      // En profondeur, à peine : vers le fond comme vers nous, la caméra ne bouge que ce qu'il faut pour garder sa tête, ou ses pieds, dans le cadre.
+      let gf = gfPlein * AVANCE_FOND;
+      const ty = etat.sol;
+      if (gfPlein !== 0) {
+        essai.aspect = aspect;
+        essai.fov = FOV_DECOR;
+        essai.updateProjectionMatrix();
+        const yP = corps.yVu ?? corps.y;
+        for (let i = 0; i < 8 && Math.abs(gf) < Math.abs(gfPlein); i += 1) {
+          T.set(c.T.x + c.rx * gr + c.fx * gf, ty, c.T.z + c.rz * gr + c.fz * gf);
+          poser(essai, T, c.L, c.tangage, c.D, bascule, 1000 * aspect, 1000);
+          if (gfPlein > 0 ? v.set(corps.x, yP + 1.5, corps.z).project(essai).y < TETE_HAUT : v.set(corps.x, yP, corps.z).project(essai).y > PIEDS_BAS) break;
+          gf += (gfPlein * (1 - AVANCE_FOND)) / 6;
+        }
+      }
+      const tx = c.T.x + c.rx * gr + c.fx * gf, tz = c.T.z + c.rz * gr + c.fz * gf;
+      // D'un plan à l'autre, si l'on ne regarde plus du même côté : on coupe (ENTREES.coupe), ou l'on tourne lentement (pivot). En gardant l'angle (axe), rien ne tourne.
+      const tourne = change && Math.abs(Math.atan2(Math.sin(c.L - etat.L), Math.cos(c.L - etat.L))) > 1;
+      const coupe = tourne && etat.entree !== "pivot";
+      if (tourne && !coupe) etat.pivot = 2.2;
       if (!etat.pret || coupe) {
         etat.T.set(tx, ty, tz);
         etat.D = c.D;
         etat.L = c.L;
         etat.tangage = c.tangage;
         etat.pret = true;
+        etat.pivot = 0;
       } else {
-        // Dans un plan, la caméra glisse sans hâte ; d'un plan à l'autre, c'est un travelling d'une seconde à peu près.
-        const k = Math.min(1, dt * (change || etat.transition > 0 ? 3.2 : 2.2));
+        // Dans un plan, la caméra glisse sans hâte ; d'un plan à l'autre, c'est un travelling d'une seconde à peu près ; un pivot prend deux secondes.
+        etat.pivot = Math.max(0, etat.pivot - dt);
+        const k = Math.min(1, dt * (etat.pivot > 0 ? 1.6 : change || etat.transition > 0 ? 3.2 : 2.2));
         etat.transition = change ? 1.2 : Math.max(0, (etat.transition ?? 0) - dt);
         etat.T.x += (tx - etat.T.x) * k;
         etat.T.y += (ty - etat.T.y) * k;
