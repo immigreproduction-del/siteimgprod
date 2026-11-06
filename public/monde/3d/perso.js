@@ -274,6 +274,9 @@ export function creerPerso(scene) {
     mettreDans(s) { s.add(plan, ombre, ombreDessin); },
     majour(corps, sol, camera, dt, now, teinte = 1, ciel = null) {
       const { anim } = person;
+      /* Pendant le montage de l'arrivée, la caméra est dehors et le perso dans la voiture : sa silhouette passait à travers la caisse,
+         et on croyait voir un passant dans le train. Là, on ne le devine pas au travers ; on le voit par les fenêtres, ou pas du tout. */
+      silhouette.visible = !corps.abord?.voyage;
       // Ce que le dessin attend : la vitesse dans ses unités à lui (250 px/s pour la marche, 930 pour le saut).
       const vitesse = Math.hypot(corps.vx, corps.vz);
       body.vx = (vitesse / MARCHE) * 250;
