@@ -250,8 +250,10 @@ addEventListener("keydown", (e) => {
     if (k === "h") document.querySelector(".aide").classList.toggle("cachee");
     if (k === "f" || k === "enter") action();
     const pasLacet = CAMERAS[idCamera].pasLacet;
-    if (pasLacet && (k === "a" || k === "q")) vue.lacetVise -= pasLacet;
-    if (pasLacet && k === "e") vue.lacetVise += pasLacet;
+    // À bord, tourner la caméra, c'est passer de l'autre côté du train : on ouvre l'autre flanc.
+    if (pasLacet && abord && !abord.voyage && (k === "a" || k === "q" || k === "e")) changerDeCote();
+    else if (pasLacet && (k === "a" || k === "q")) vue.lacetVise -= pasLacet;
+    else if (pasLacet && k === "e") vue.lacetVise += pasLacet;
   }
   touches.add(k);
 });
@@ -309,6 +311,27 @@ function envie() {
   });
 }
 
+/* À bord, rien ne passe entre l'objectif et le perso : un mur de la gare, un poteau télégraphique, un passant du quai, la plateforme
+   de la voiture voisine. Le plan proche de la caméra est posé juste devant le flanc ouvert de la voiture, et tout ce qui est plus près
+   est coupé net, d'un seul plan droit : la voiture s'ouvre comme une maison de poupée, sans trou autour du perso.
+   Le bas de l'image ne voit le sol qu'au-delà de ce plan (la caméra est plus haute que le quai) : on ne coupe jamais plus près que
+   l'endroit où le regard le touche, pour ne pas ouvrir un vide sous le train. horiz : la distance à plat entre l'objectif et le perso. */
+const PROCHE = camera.near;
+const vDevant = new THREE.Vector3();
+function regarderABord(horiz) {
+  let proche = PROCHE;
+  if (abord && !abord.voyage && horiz > 0) {
+    const flanc = horiz - (vie.VOITURE.ZV - abord.cote * abord.c.z) - 0.2;
+    camera.getWorldDirection(vDevant);
+    const n = Math.hypot(vDevant.x, vDevant.z) || 1, C = camera.position;
+    let sol = -1e9;
+    for (const k of [0.4, 0.7, 1]) sol = Math.max(sol, solSous(solides, C.x + (vDevant.x / n) * (flanc - 0.4) * k, C.z + (vDevant.z / n) * (flanc - 0.4) * k, C.y));
+    const touche = (C.y - sol) / Math.tan(Math.max(0.05, camera.userData.basAngle ?? 0.3));
+    proche = Math.max(PROCHE, Math.min(flanc, touche - 0.3));
+  }
+  if (Math.abs(camera.near - proche) > 1e-3) { camera.near = proche; camera.updateProjectionMatrix(); }
+}
+
 function placerCamera(dt) {
   vue.lacet += (vue.lacetVise - vue.lacet) * Math.min(1, dt * 12);
   const lisse = Math.min(1, dt * 7);
@@ -320,6 +343,7 @@ function placerCamera(dt) {
     vue.x = corps.x;
     vue.z = corps.z;
     vue.y = corps.y;
+    if (abord?.voyage) regarderABord(0);
     if (abord?.voyage) { cameraDeVoyage(dt); return; }
   }
   if (dessus) {
@@ -378,7 +402,9 @@ function placerCamera(dt) {
     camera.setViewOffset(W, H, 0, (horizon * H) / 2, W, H);
     camera.userData.horizon = horizon;
     camera.userData.basAngle = Math.atan((horizon + 1) * tanMoitie);
+    regarderABord(horiz);
   } else {
+    regarderABord(0);
     if (camera.view && camera.view.enabled) camera.clearViewOffset();
     camera.userData.basAngle = undefined;
     camera.lookAt(vue.x, vue.y + 1.1, vue.z);
@@ -627,6 +653,12 @@ function monter(p) {
   majAbordMonde();
   vue.lacet = vue.lacetVise = -w.yaw + (cote < 0 ? Math.PI : 0);
   vue.x = corps.x; vue.y = corps.y; vue.z = corps.z;
+}
+function changerDeCote() {
+  const ud = abord.w.g.userData;
+  ud.couper(0);
+  abord.cote = -abord.cote;
+  ud.couper(abord.cote);
 }
 function descendre() {
   const { w, c } = abord;
