@@ -3,6 +3,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { MARCHE, RAYON, SAUT } from "./physique.js";
 import { GLOB } from "./kit.js";
+import { textureDeToile } from "./toiles.js";
 
 /* Ce que le décor dit aux dessins : la carte d'ombre la plus fine qui les couvre, la teinte de l'ombre, les lampes proches. */
 export const LUMIERE_2D = { tOmbre: { value: null }, mOmbre: { value: new THREE.Matrix4() }, ton: { value: new THREE.Color(1, 1, 1) }, ok: { value: 0 }, lampes: [] };
@@ -96,8 +97,8 @@ export function creerFigurant(scene, graine) {
   const toile = document.createElement("canvas");
   toile.width = toile.height = TOILE_FIG;
   const ctx = toile.getContext("2d");
-  const texture = new THREE.CanvasTexture(toile);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  // Envoyée à la carte par toiles.js : droit en sRGB, chaque envoi coûtait plus d'une milliseconde.
+  const texture = textureDeToile(toile);
   const taille = (COTE / ZOOM) * METRES_PAR_PIXEL;
   const plan = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), eclairerDessin(new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide })));
   plan.renderOrder = 2;
@@ -229,8 +230,7 @@ export function creerPerso(scene) {
   const toile = document.createElement("canvas");
   toile.width = toile.height = COTE;
   const ctx = toile.getContext("2d");
-  const texture = new THREE.CanvasTexture(toile);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  const texture = textureDeToile(toile);
   const taille = (COTE / ZOOM) * METRES_PAR_PIXEL;
   const plan = new THREE.Mesh(
     new THREE.PlaneGeometry(taille, taille),

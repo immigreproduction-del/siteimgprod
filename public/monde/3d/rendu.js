@@ -10,6 +10,7 @@
    Une « direction artistique » n'est qu'un jeu de réglages de toutes ces étapes. */
 import * as THREE from "./vendor/three.module.min.js";
 import { creerOmbres } from "./ombres.js";
+import { envoyerToiles } from "./toiles.js";
 
 const VS = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 
@@ -1516,6 +1517,8 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       info.autoReset = false;
       info.reset();
       renderer.autoClear = false;
+      // Les dessins repeints depuis l'image d'avant (le perso, les passants) rejoignent leur texture : ils servent dès le passage des matières.
+      envoyerToiles(renderer);
       image += 1;
       commun.uImage.value = communApres.uImage.value = image;
       const s = style;
