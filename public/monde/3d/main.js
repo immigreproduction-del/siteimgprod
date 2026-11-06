@@ -326,13 +326,46 @@ function regarderABord(horiz) {
     const n = Math.hypot(vDevant.x, vDevant.z) || 1, C = camera.position;
     let sol = -1e9;
     for (const k of [0.4, 0.7, 1]) sol = Math.max(sol, solSous(solides, C.x + (vDevant.x / n) * (flanc - 0.4) * k, C.z + (vDevant.z / n) * (flanc - 0.4) * k, C.y));
-    const touche = (C.y - sol) / Math.tan(Math.max(0.05, camera.userData.basAngle ?? 0.3));
-    proche = Math.max(PROCHE, Math.min(flanc, touche - 0.3));
+    // Les profondeurs se comptent le long de l'axe de l'objectif, un peu incliné quand on regarde de haut : le haut du flanc est alors le plus près.
+    const b = Math.asin(Math.max(-1, Math.min(1, -vDevant.y))), bas = Math.max(0.05, camera.userData.basAngle ?? 0.3);
+    const toit = abord.w.g.position.y + vie.VOITURE.YM + 0.6;
+    const pFlanc = flanc * Math.cos(b) + Math.min(0, (C.y - toit) * Math.sin(b));
+    const touche = ((C.y - sol) / Math.tan(bas) - 0.3) * (Math.cos(bas - b) / Math.cos(bas));
+    proche = Math.max(PROCHE, Math.min(pFlanc, touche));
   }
   if (Math.abs(camera.near - proche) > 1e-3) { camera.near = proche; camera.updateProjectionMatrix(); }
 }
 
+/* Les caméras droites glissent l'image au lieu d'incliner l'objectif. Vue de haut, le cadre se retrouve loin de l'axe, et ses bords s'étirent :
+   une voiture vue d'en haut part en biais, le bas de l'image s'allonge. On mesure cet étirement dans la hauteur du cadre : le rapport entre
+   l'endroit le plus étiré et le moins étiré (1/cos² de l'angle à l'axe). Jusqu'à ETIRE0, rien ne change : la rue au tangage habituel, la
+   cavalière au téléobjectif (son étirement est égal partout, c'est sa projection). Au-delà, l'objectif s'incline peu à peu, juste assez pour
+   que le rapport tende doucement vers ETIRE_MAX ; les verticales ne convergent qu'à peine. phi : l'angle sous l'horizontale du regard vers le
+   perso ; t : la demi-ouverture (sa tangente) ; pied : où sont ses pieds à l'écran. Rend l'inclinaison de l'objectif, vers le bas. */
+const ETIRE0 = 1.15, ETIRE_MAX = 1.27;
+function etirement(phi, b, t, pied) {
+  const h = pied + Math.tan(phi - b) / t;
+  const bas = Math.atan((1 + h) * t), haut = Math.atan((h - 1) * t);
+  const s1 = 1 / Math.cos(bas) ** 2, s2 = 1 / Math.cos(haut) ** 2;
+  return Math.max(s1, s2) / (haut < 0 && bas > 0 ? 1 : Math.min(s1, s2));
+}
+function bascule(phi, t, pied) {
+  const r0 = etirement(phi, 0, t, pied);
+  if (r0 <= ETIRE0) return 0;
+  const vise = ETIRE0 + (ETIRE_MAX - ETIRE0) * (1 - Math.exp(-(r0 - ETIRE0) / (ETIRE_MAX - ETIRE0)));
+  // L'étirement baisse à mesure qu'on s'incline, jusqu'au cadre centré sur l'axe : on cherche dans cet intervalle.
+  let a = 0, z = Math.max(0, phi - Math.atan(-pied * t));
+  if (etirement(phi, z, t, pied) > vise) return z;
+  for (let i = 0; i < 22; i += 1) {
+    const m = (a + z) / 2;
+    if (etirement(phi, m, t, pied) > vise) a = m;
+    else z = m;
+  }
+  return (a + z) / 2;
+}
+
 function placerCamera(dt) {
+  camera.userData.bascule = 0;
   vue.lacet += (vue.lacetVise - vue.lacet) * Math.min(1, dt * 12);
   const lisse = Math.min(1, dt * 7);
   vue.x += (corps.x - vue.x) * lisse;
@@ -394,14 +427,17 @@ function placerCamera(dt) {
   camera.position.set(vue.x - Math.sin(vue.lacet) * horiz, vue.y + hautCam, vue.z + Math.cos(vue.lacet) * horiz);
   if (c.droites) {
     // La caméra reste à l'horizontale, et l'image glisse vers le haut : le perso se retrouve en bas de l'écran, l'horizon bas, les verticales droites.
-    camera.lookAt(vue.x, camera.position.y, vue.z);
+    // De très haut, elle s'incline un peu (voir bascule) : l'image glisse d'autant moins.
     const tanMoitie = Math.tan((camera.fov * Math.PI) / 360);
     const angle = Math.atan2(hautCam, horiz);
-    const horizon = c.pied + Math.tan(angle) / tanMoitie;
+    const b = bascule(angle, tanMoitie, c.pied);
+    camera.lookAt(vue.x, camera.position.y - Math.tan(b) * horiz, vue.z);
+    const horizon = c.pied + Math.tan(angle - b) / tanMoitie;
     const W = innerWidth, H = innerHeight;
     camera.setViewOffset(W, H, 0, (horizon * H) / 2, W, H);
     camera.userData.horizon = horizon;
-    camera.userData.basAngle = Math.atan((horizon + 1) * tanMoitie);
+    camera.userData.basAngle = b + Math.atan((horizon + 1) * tanMoitie);
+    camera.userData.bascule = b;
     regarderABord(horiz);
   } else {
     regarderABord(0);

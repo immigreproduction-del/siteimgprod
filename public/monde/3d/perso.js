@@ -60,6 +60,16 @@ function lueurEn(x, y, z, sortie) {
   if (m > 0.2) sortie.multiplyScalar((0.2 + 0.12 * (1 - Math.exp(-(m - 0.2) / 0.5))) / m);
 }
 
+/* Une caméra « droite » regarde à l'horizontale : un dessin debout est parallèle à l'image, il y garde ses proportions. Vue de haut, elle
+   s'incline un peu (main.js, bascule) et le verrait tassé : vu sous le regard phi (sous l'horizontale), sa hauteur à l'écran ne fait plus
+   que cos(phi) / cos(phi - bascule) de sa largeur. On l'allonge d'autant, depuis les pieds : il reste le même dessin qu'avant. */
+function grandir(camera, x, y, z) {
+  const b = camera.userData.bascule || 0;
+  if (!b) return 1;
+  const C = camera.position, phi = Math.atan2(C.y - y - 0.65, Math.hypot(C.x - x, C.z - z));
+  return Math.min(3, Math.cos(phi - b) / Math.max(0.05, Math.cos(phi)));
+}
+
 const COTE = 400;                 // la toile, en pixels
 const ZOOM = 2.6;                 // pixels de toile par pixel du jeu 2D
 const PIEDS = 24;                 // marge sous les pieds, en pixels de toile
@@ -188,7 +198,9 @@ export function creerFigurant(scene, graine) {
         ombre.material.opacity = 0.25 * this.fondu;
       }
       const a = Math.atan2(camera.position.x - x, camera.position.z - z);
-      plan.position.set(x + Math.sin(a) * RAYON, y + decale, z + Math.cos(a) * RAYON);
+      const k = grandir(camera, x, y, z);
+      plan.scale.y = k;
+      plan.position.set(x + Math.sin(a) * RAYON, y + decale * k, z + Math.cos(a) * RAYON);
       plan.rotation.y = a;
       const sol = this.solY ?? y;
       ombre.position.set(x, sol + 0.03, z);
@@ -304,7 +316,9 @@ export function creerPerso(scene) {
       // Le dessin est plat : on l'avance jusqu'au bord du corps, côté caméra, pour qu'un montant de porte ne le coupe pas en deux.
       const versCamera = Math.atan2(camera.position.x - corps.x, camera.position.z - corps.z);
       const yv = corps.yVu ?? corps.y, xv = corps.x + (corps.ox || 0), zv = corps.z + (corps.oz || 0);
-      plan.position.set(xv + Math.sin(versCamera) * RAYON, yv + decale, zv + Math.cos(versCamera) * RAYON);
+      const k = grandir(camera, xv, yv, zv);
+      plan.scale.y = k;
+      plan.position.set(xv + Math.sin(versCamera) * RAYON, yv + decale * k, zv + Math.cos(versCamera) * RAYON);
       plan.rotation.y = versCamera;
       cielCourant = ciel || null;
       const solV = corps.solVu ?? sol;
