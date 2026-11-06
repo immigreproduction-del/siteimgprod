@@ -60,6 +60,71 @@ function matiere() {
   return m;
 }
 
+/* L'eau d'un abreuvoir. Ce n'est plus un aplat bleu posé sur une caisse : c'est une matière comme les autres (kit.js, preparerG), dont le fond
+   (des planches sous trente centimètres d'eau trouble, plus sombres contre les parois) prend le soleil, l'ombre du bac et des recoins ; par-dessus,
+   comme le lac, elle renvoie le ciel du moment en plages nettes, de plus en plus quand on la regarde de biais, et près des bords le bois mouillé
+   qui la borde. Une brise la ride à peine, plus du tout contre les planches ; un fil de lumière court le long du bois. Le soleil y pique son éclat.
+   Une seule matière pour tous les bacs : chaque nappe dit sa demi-longueur et sa demi-largeur (aDemi), elle trouve seule son orientation. */
+let bac = null;
+export function matiereBac() {
+  if (bac) return bac;
+  const m = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+  m.userData.g = { rugueux: { value: 0.1 }, encre: { value: 0.5 }, emissif: { value: new THREE.Color(0, 0, 0) }, pied: { value: 0 }, garde: { value: 0 } };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U);
+    s.uniforms.uSoleilCG = K.GLOB.uSoleilCG;
+    s.vertexShader = `attribute vec2 aDemi; varying vec2 vDemi, vLoc, vAxe;\n${s.vertexShader}`.replace("#include <project_vertex>", `#include <project_vertex>
+      vDemi = aDemi; vLoc = transformed.xz; vAxe = normalize((modelMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xz);`);
+    K.preparerG(s, m, {
+      declFs: "uniform vec3 uSoleilCG, uHaut, uBas; uniform float uTemps, uJour; varying vec2 vDemi, vLoc, vAxe; vec3 emisEau;",
+      fs: `
+        vec2 bordV = vDemi - abs(vLoc);
+        float bordE = min(bordV.x, bordV.y);
+        vec3 VE = normalize(vMonde - cameraPosition);
+        vec2 q1 = vMonde.xz * 1.1 + vec2(uTemps * 0.06, uTemps * 0.035);
+        vec2 q2 = vMonde.xz * 2.7 - vec2(uTemps * 0.045, -uTemps * 0.07);
+        vec2 rideE = (texture2D(tBruitG, q1).rg - 0.5) * 0.7 + (texture2D(tBruitG, q2).gr - 0.5) * 0.4;
+        rideE *= smoothstep(0.0, 0.1, bordE) * (1.0 - 0.7 * smoothstep(6.0, 30.0, length(vMonde - cameraPosition)));
+        vec3 NE = normalize(vec3(rideE.x * 0.08, 1.0, rideE.y * 0.08));
+        float FE = 0.05 + 0.95 * pow(1.0 - max(-VE.y, 0.0), 5.0);
+        diffuseColor.rgb = vec3(0.05, 0.068, 0.048) * mix(0.45, 1.0, smoothstep(0.0, 0.16, bordE)) * (1.0 - FE * 0.8);`,
+      normaleFs: "Nf = NE;",
+      avantSortie: `
+        {
+          vec3 Rf = reflect(VE, NE);
+          float hautCiel = smoothstep(0.08, 0.1, Rf.y) * 0.55 + smoothstep(0.3, 0.32, Rf.y) * 0.45;
+          vec3 ciel = mix(uBas, uHaut, hautCiel);
+          float nuage = smoothstep(0.55, 0.6, texture2D(tBruitG, Rf.xz / max(Rf.y, 0.05) * 0.08 + 0.3).g);
+          ciel = mix(ciel, mix(uBas, vec3(1.0), 0.5) * max(uSoleilCG.g, 0.25), nuage * 0.55);
+          // Le bois du bac, dans l'eau : le reflet part vers une paroi et l'atteint avant d'être monté plus haut que son bord.
+          vec2 perp = vec2(-vAxe.y, vAxe.x);
+          vec2 dl = vec2(dot(Rf.xz, vAxe), dot(Rf.xz, perp));
+          vec2 sg = vec2(dl.x >= 0.0 ? 1.0 : -1.0, dl.y >= 0.0 ? 1.0 : -1.0);
+          vec2 tw = (vDemi - sg * vLoc) / max(abs(dl), vec2(1e-4));
+          float mur = 1.0 - smoothstep(0.1, 0.13, Rf.y * min(tw.x, tw.y));
+          vec3 lumE = mix(vec3(0.09, 0.11, 0.18), uSoleilCG * 0.75 + uHaut * 0.35, uJour);
+          vec3 refl = mix(ciel, vec3(0.16, 0.1, 0.06) * lumE, mur);
+          emisEau = refl * FE * 0.85 + vec3(0.014, 0.034, 0.03) * lumE * (1.0 - FE) + uSoleilCG * smoothstep(0.985, 0.995, dot(Rf, uSoleilDirG)) * 1.4 * uJour * (1.0 - mur);
+          emisEau += ciel * 0.35 * (1.0 - smoothstep(0.006, 0.018, bordE));
+        }
+        #define uEmissif emisEau
+      `,
+    });
+  };
+  m.customProgramCacheKey = () => "eau-bac";
+  return (bac = m);
+}
+/* La nappe d'un bac de l*w mètres, à plat, son milieu à l'origine. Elle reste à part (vivant) : la fusion des décors ne garde pas aDemi. */
+export function nappeBac(l, w) {
+  const g = new THREE.PlaneGeometry(l, w);
+  g.rotateX(-Math.PI / 2);
+  g.setAttribute("aDemi", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2).map((_, i) => (i % 2 ? w / 2 : l / 2)), 2));
+  const e = new THREE.Mesh(g, matiereBac());
+  e.userData.vivant = true;
+  e.receiveShadow = true;
+  return e;
+}
+
 /* Une nappe à partir d'une grille de points (x, z) : on garde les triangles où l'un des sommets est sous l'eau (et dans garde, s'il y en a une). */
 function nappe(colonnes, lignes, point, niveau, garde = null) {
   const pos = new Float32Array(colonnes * lignes * 3), prof = new Float32Array(colonnes * lignes);

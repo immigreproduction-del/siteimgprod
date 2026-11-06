@@ -425,14 +425,7 @@ export function saloon() {
   // ---------------------------------------------------------------- les tonneaux, les caisses, l'abreuvoir
   for (const q of D.tonneaux) A.tonneau(q.x, q.sol, q.z);
   for (const q of D.caisses) A.caisse(q.x, q.sol, q.z, q.c, q.a || 0);
-  for (const a of D.abreuvoirs) {
-    const w = a.x2 - a.x1, d = a.z2 - a.z1;
-    const bac = boite(w, 0.55, d, K.planches("#5c3f27", { nb: 3 }), groupe);
-    bac.position.set((a.x1 + a.x2) / 2, 0.275, (a.z1 + a.z2) / 2);
-    const eau = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.02, d - 0.16), K.toon("#5fb3bd"));
-    eau.position.set((a.x1 + a.x2) / 2, 0.56, (a.z1 + a.z2) / 2);
-    groupe.add(eau);
-  }
+  for (const a of D.abreuvoirs) A.abreuvoir((a.x1 + a.x2) / 2, 0, (a.z1 + a.z2) / 2, 0, { l: a.x2 - a.x1, w: a.z2 - a.z1, h: 0.55, couleur: "#5c3f27" });
 
   // Les battants, là où ils sont dans le monde.
   const px = P.battants.x + ORIGINE_SALOON.x, pz = P.battants.z + ORIGINE_SALOON.z;
