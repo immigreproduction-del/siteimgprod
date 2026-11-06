@@ -3,8 +3,9 @@
    chaque image. Pour une carte d'ombre, seule compte la forme : on fond donc ces morceaux, case de terrain par case de terrain, en une seule forme
    par case, et c'est elle que dessinent les cartes. Les morceaux eux-mêmes restent tels quels pour l'image.
    Rien n'est figé pour autant : à chaque image on vérifie que chaque morceau est toujours à sa place, visible, et qu'il porte toujours une ombre.
-   Un morceau qui a bougé (une porte, une enseigne, un chariot) quitte sa case pour de bon et redessine son ombre lui-même ; la case est refondue
-   sans lui. Tant qu'une case n'est pas (re)fondue, ses morceaux portent leur ombre un par un, comme avant : l'ombre est toujours juste. */
+   Un morceau qui a bougé (une porte, une enseigne, un chariot) ou qui s'est caché (la coupe d'un bâtiment) quitte sa forme pour de bon et porte
+   son ombre lui-même : ses triangles y sont aplatis en un point, sans rien refondre (une case peut peser 300 000 sommets). Les cases se fondent au
+   début, une par image ; jusque-là ses morceaux portent leur ombre un par un, comme avant : l'ombre est toujours juste. */
 import * as THREE from "./vendor/three.module.min.js";
 
 // Ce qui bouge par nature : rien à y fondre.
@@ -39,7 +40,8 @@ export function regrouperLesOmbres(scene) {
       const cle = `${Math.floor(c.x / CASE)},${Math.floor(c.z / CASE)}`;
       if (!cases.has(cle)) cases.set(cle, { morceaux: [], formes: [], fondue: false });
       const k = cases.get(cle);
-      const m = { o, chaine, mat: Float64Array.from(o.matrixWorld.elements), k, seul: false };
+      // forme, debut, nb : où sont ses triangles dans la forme de sa case, une fois fondue.
+      const m = { o, chaine, mat: Float64Array.from(o.matrixWorld.elements), k, seul: false, forme: null, debut: 0, nb: 0 };
       k.morceaux.push(m);
       morceaux.push(m);
     });
@@ -61,24 +63,28 @@ export function regrouperLesOmbres(scene) {
     return true;
   };
 
-  function defondre(k) {
-    for (const f of k.formes) { scene.remove(f); f.geometry.dispose(); }
-    k.formes = [];
-    k.fondue = false;
+  // Le morceau sort de sa forme : ses triangles s'aplatissent en un point, on ne renvoie que ce bout des indices.
+  function sortir(m) {
+    m.seul = true;
+    if (!m.forme || !m.nb) return;
+    const I = m.forme.geometry.index;
+    I.array.fill(I.array[m.debut], m.debut, m.debut + m.nb);
+    I.addUpdateRange(m.debut, m.nb);
+    I.needsUpdate = true;
+    m.forme = null;
   }
   function fondre(k) {
-    defondre(k);
     const parCote = new Map();
     for (const m of k.morceaux) {
       if (m.seul) continue;
       const mat = m.o.material, cote = mat.shadowSide ?? COTE_OMBRE[mat.side];
       if (!parCote.has(cote)) parCote.set(cote, []);
-      parCote.get(cote).push(m.o);
+      parCote.get(cote).push(m);
     }
     const v = new THREE.Vector3();
     for (const [cote, liste] of parCote) {
       let nv = 0, ni = 0;
-      for (const o of liste) {
+      for (const { o } of liste) {
         const g = o.geometry, n = g.index ? g.index.count : g.attributes.position.count;
         nv += g.attributes.position.count;
         ni += Math.max(0, Math.min(n, g.drawRange.start + g.drawRange.count) - g.drawRange.start);
@@ -86,19 +92,24 @@ export function regrouperLesOmbres(scene) {
       if (!ni) continue;
       const pos = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
       let bv = 0, bi = 0;
-      for (const o of liste) {
-        const g = o.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count;
+      const morceauxForme = [];
+      for (const m of liste) {
+        const o = m.o, g = o.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count;
         for (let i = 0; i < P.count; i += 1) {
           v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld);
           pos[(bv + i) * 3] = v.x; pos[(bv + i) * 3 + 1] = v.y; pos[(bv + i) * 3 + 2] = v.z;
         }
         const a = g.drawRange.start, b = Math.min(n, a + g.drawRange.count);
+        m.debut = bi;
+        m.nb = Math.max(0, b - a);
         for (let i = a; i < b; i += 1) idx[bi++] = bv + (I ? I.getX(i) : i);
         bv += P.count;
+        morceauxForme.push(m);
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      geo.index.setUsage(THREE.DynamicDrawUsage);
       geo.computeBoundingSphere();
       const f = new THREE.Mesh(geo, matiere(cote));
       f.name = "ombres-groupees";
@@ -108,6 +119,7 @@ export function regrouperLesOmbres(scene) {
       f.layers.mask = 0;
       scene.add(f);
       k.formes.push(f);
+      for (const m of morceauxForme) m.forme = f;
     }
     k.fondue = true;
   }
@@ -119,11 +131,7 @@ export function regrouperLesOmbres(scene) {
     // Avant le passage des matières (quand des cartes d'ombre vont se faire) : vérifier, fondre une case au plus, et confier les ombres aux formes.
     avant() {
       if (tenues) this.apres();
-      for (const m of morceaux) {
-        if (m.seul || intact(m)) continue;
-        m.seul = true;
-        if (m.k.fondue) defondre(m.k);
-      }
+      for (const m of morceaux) if (!m.seul && !intact(m)) sortir(m);
       for (const k of listeCases) if (!k.fondue && k.morceaux.some((m) => !m.seul)) { fondre(k); break; }
       for (const m of morceaux) if (!m.seul && m.k.fondue) m.o.castShadow = false;
       tenues = true;
