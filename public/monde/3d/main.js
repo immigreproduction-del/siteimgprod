@@ -788,7 +788,8 @@ function majLampesMobiles() {
   const liste = nuit ? [...listeFixe, ...vie.lampesMobiles(eV), ...vie.gens.lampes(e), ...tunnel] : [...vie.lampesMobiles({ lampes: 0.2 * e.tunnel }), ...tunnel];
   const d2 = (l) => (l.x - corps.x) ** 2 + (l.z - corps.z) ** 2;
   rendu.lumieres(liste.filter((l) => d2(l) < 90000));
-  LUMIERE_2D.lampes = liste.filter((l) => d2(l) < 2500 && l.i > 0.01);
+  // Les dessins prennent la lumière de tous côtés : le phare, qui n'éclaire que devant lui, les aurait allumés jusque derrière la machine.
+  LUMIERE_2D.lampes = liste.filter((l) => d2(l) < 2500 && l.i > 0.01 && !l.cone);
 }
 function lumieresDedans(piece) {
   // Le jour entre par les fenêtres selon l'heure ; le soir, ce sont les lampes.

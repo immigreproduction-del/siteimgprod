@@ -496,12 +496,16 @@ const LUM_FS = /* glsl */`
 const LUMIERE_VS = /* glsl */`
   attribute vec4 aPos;   // où, et son rayon
   attribute vec4 aCoul;  // sa couleur, et sa phase (le tremblement de la flamme)
-  attribute vec4 aFen;   // la normale de la fenêtre, et sa demi-largeur (0 : une lampe)
-  attribute vec4 aFen2;  // sa demi-hauteur, les croisillons (x, y), et le recul de la source
+  attribute vec4 aFen;   // la normale de la fenêtre, et sa demi-largeur (0 : une lampe ; -1 : un phare, qui éclaire vers aFen.xyz)
+  attribute vec4 aFen2;  // sa demi-hauteur, les croisillons (x, y), et le recul de la source ; un phare : le cône (cos dedans, cos dehors) et sa portée
   varying vec4 vPos; varying vec4 vCoul; varying vec4 vFen; varying vec4 vFen2;
   void main() {
     vPos = aPos; vCoul = aCoul; vFen = aFen; vFen2 = aFen2;
-    gl_Position = projectionMatrix * viewMatrix * vec4(position * aPos.w * 1.2 + aPos.xyz, 1.0);
+    // Un phare n'éclaire que devant lui : sa boule est poussée en avant, deux fois plus petite (deux fois moins de pixels à passer).
+    vec3 centre = aPos.xyz;
+    float rayon = aPos.w * 1.2;
+    if (aFen.w < 0.0) { centre += aFen.xyz * aPos.w * 0.5; rayon = aPos.w * 0.75; }
+    gl_Position = projectionMatrix * viewMatrix * vec4(position * rayon + centre, 1.0);
   }
 `;
 /* La flamme. Elle respire lentement, ne frémit que par moments, et elle bouge : la source se déplace de quelques centimètres et sa lueur n'est pas la même dans toutes les directions.
@@ -602,13 +606,22 @@ const LUMIERE_FS = /* glsl */`
     if (dist > R * 1.1) discard;
     vec3 L = Lv / dist;
     if (vCoul.a > 0.0) flamme *= flammeForme(L, uTemps, vCoul.a);
+    // Le phare : son réflecteur rassemble la flamme dans un cône. Elle porte loin dans l'axe (portée), et le bord du cône est franc mais doux.
+    float portee = 0.42;
+    if (vFen.w < 0.0) {
+      masque = smoothstep(vFen2.y, vFen2.x, dot(-L, vFen.xyz));
+      if (masque <= 0.001) discard;
+      portee *= vFen2.z;
+    }
     float k1 = clamp(1.0 - (dist * dist) / (R * R), 0.0, 1.0);
-    float att = k1 * k1 / (1.9 + dist * dist * 0.42);
+    float att = k1 * k1 / (1.9 + dist * dist * portee);
     float nl = smoothstep(-0.12, 0.55, dot(N, L));
     float force = att * nl * masque;
     if (force < 0.004) discard;
     float bruit = ign(gl_FragCoord.xy);
-    float ombre = (vFen.w > 0.0 || R < 6.0) ? 1.0 : occulte(P, N, Lp, bruit);
+    // Le phare est posé sur son verre, collé au coffre de la lanterne : vue de l'écran, la lanterne le cacherait à tout ce qu'il éclaire.
+    // Ses ombres partent d'un peu plus loin devant, hors du coffre.
+    float ombre = (vFen.w > 0.0 || R < 6.0) ? 1.0 : occulte(P, N, vFen.w < 0.0 ? Lp + vFen.xyz * 0.6 : Lp, bruit);
     vec3 albedo = texture2D(tAlbedo, uv).rgb;
     force *= flamme;
     // À l'aplat, la flaque de lumière a un bord dessiné. L'ombre portée vient après : elle garde sa pénombre, sans marches.
@@ -642,6 +655,29 @@ const HALO_FS = /* glsl */`
     float s = max(dot(q, q) - b * b, 0.03);
     float ss = sqrt(s);
     float i = (atan((tMax + b) / ss) - atan(b / ss)) / ss;
+    if (vFen.w < 0.0) {
+      /* Le phare : une lueur serrée autour du verre, et le faisceau dans l'air. On marche le long du regard, là où il traverse la boule
+         de la lampe ; chaque pas compte ce que le cône y envoie (doux sur ses bords, plus faible au loin). Le pas de départ change d'un pixel
+         à l'autre et d'une image à l'autre : le lissage des images (TAA) fond les marches. */
+      float R = vPos.w;
+      float delta = b * b - (dot(q, q) - R * R);
+      float faisceau = 0.0;
+      if (delta > 0.0) {
+        float t0 = max(0.0, -b - sqrt(delta)), t1 = min(tMax, -b + sqrt(delta));
+        float pasT = (t1 - t0) / 10.0, t = t0 + pasT * ign(gl_FragCoord.xy);
+        for (int k = 0; k < 10; k++) {
+          vec3 r = uCam + v * t - Lp;
+          float dd = length(r) + 1e-3;
+          float k1 = max(0.0, 1.0 - dd * dd / (R * R));
+          faisceau += smoothstep(vFen2.y, vFen2.x, dot(r / dd, vFen.xyz)) * k1 * k1 / (2.5 + dd * dd * 0.05);
+          t += pasT;
+        }
+        faisceau *= max(0.0, pasT);
+      }
+      float verre = i * smoothstep(1.4, 0.0, s);
+      gl_FragColor = vec4(vCoul.rgb * (verre * 0.5 + faisceau * 12.0) * uHalo, 1.0);
+      return;
+    }
     float bord = smoothstep(vPos.w * vPos.w * 0.5, 0.0, s);
     gl_FragColor = vec4(vCoul.rgb * i * bord * uHalo * (vFen.w > 0.0 ? 0.35 : 1.0), 1.0);
   }
@@ -1532,7 +1568,8 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       if (mAO) { mAO.uniforms.uRes.value.set(dw, dh); mAO.uniforms.uResP.value.set(W, H); }
       debut = true;
     },
-    /* lampes : [{ x, y, z, r, c: Color ou [r, g, b], i, phase }] ; une fenêtre ajoute n: [x, y, z], hl, hh, nx, ny, recul. */
+    /* lampes : [{ x, y, z, r, c: Color ou [r, g, b], i, phase }] ; une fenêtre ajoute n: [x, y, z], hl, hh, nx, ny, recul ;
+       un phare : cone: [x, y, z] (où il éclaire, unitaire), ouverture: [demi-angle franc, demi-angle du bord], portee (1 : comme une lampe ; moins : plus loin). */
     lumieres(lampes) {
       const n = Math.min(MAX, lampes.length);
       for (let k = 0; k < n; k += 1) {
@@ -1544,6 +1581,9 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         if (l.n) {
           aFen.setXYZW(k, l.n[0], l.n[1], l.n[2], l.hl);
           aFen2.setXYZW(k, l.hh, l.nx ?? 1, l.ny ?? 2, l.recul ?? 1.5);
+        } else if (l.cone) {
+          aFen.setXYZW(k, l.cone[0], l.cone[1], l.cone[2], -1);
+          aFen2.setXYZW(k, Math.cos(l.ouverture[0]), Math.cos(l.ouverture[1]), l.portee ?? 1, 0);
         } else {
           aFen.setXYZW(k, 0, 0, 0, 0);
           aFen2.setXYZW(k, 0, 0, 0, 0);
