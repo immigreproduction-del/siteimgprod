@@ -71,3 +71,7 @@ Les modèles 3D donnés ne sont pas ici. Ce sont des fichiers FBX sans texture, 
 | 52 | 2026-11-06 | `retours/2026-11-06/52-dispensaire-3d-de-nuit.webp` | Notre dispensaire 3D, de nuit |
 | 53 | 2026-11-06 | `references/53-rdr2-dispensaire-facade.webp` | RDR2 : la façade du dispensaire, la vraie référence |
 | 54 | 2026-11-06 | `references/54-rdr2-dispensaire-interieur.webp` | RDR2 : l'intérieur du dispensaire, le mur de gauche vu de l'entrée |
+| 55 | 2026-11-07 | `retours/2026-11-07/55-diligence-en-partie-transparente.webp` | Diligence en partie transparente |
+| 56 | 2026-11-07 | `retours/2026-11-07/56-caisses-sans-collision.webp` | Caisses sans collision : le perso passe au travers (d'autres objets aussi) |
+| 57 | 2026-11-07 | `retours/2026-11-07/57-saloon-etage-jour-dans-les-murs.webp` | Saloon, 1er étage après l'escalier : du jour passe dans les murs |
+| 58 | 2026-11-07 | `retours/2026-11-07/58-saloon-chambre-ombres-instables.webp` | Chambre du saloon : ombre instable sous la chaise, sur le sol et dans les cadres de fenêtres |
