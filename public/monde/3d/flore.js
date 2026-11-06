@@ -226,7 +226,8 @@ function raquette(F, c, az, tilt, l, tons, fin, r, fruit) {
   const w = [-Math.sin(az), 0, Math.cos(az)]; // sa largeur
   const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; // sa face
   const larg = l * 0.66, epais = l * 0.1;
-  const seg = fin ? 16 : 8, anneaux = fin ? 3 : 1;
+  // De loin (fin = false), une raquette n'est plus qu'un éventail de six pointes, bombé au centre : on en voit des centaines, jusqu'à 900 m.
+  const seg = fin ? 16 : 6, anneaux = fin ? 3 : 0;
   const ctr = [c[0] + u[0] * l, c[1] + u[1] * l, c[2] + u[2] * l];
   for (const face of [1, -1]) {
     const base = F.p.length / 3;
@@ -352,7 +353,8 @@ function maquis(graine, tons, lobes, feuilles, fin = true) {
     L.push([Math.cos(a) * d, 0.2 + r() * 0.36, Math.sin(a) * d, 0.12 + r() * 0.14]);
   }
   const brindille = hex("#54402a");
-  for (let i = 0; i < (fin ? 7 : 2); i += 1) {
+  // Les brindilles ne se voient que de près.
+  for (let i = 0; i < (fin ? 7 : 0); i += 1) {
     const [x, y, z] = L[i % L.length];
     tube(F, [[(r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08], [x * 0.5, y * 0.55, z * 0.5], [x, y, z]], () => 0.012, { rad: 3, couleur: () => brindille });
   }
@@ -844,11 +846,14 @@ export function flore(libre, qualite = {}) {
   const groupe = new THREE.Group();
   groupe.name = "plantes";
   const especes = {};
-  const E = (nom, haute, basse, mat, loinH, loinB, o) => { especes[nom] = new Espece(haute, basse, mat, loinH, loinB, o); };
+  /* Jusqu'où une plante garde son dessin fin : la caméra est à une quinzaine de mètres du perso, et passé une cinquantaine de mètres un buisson
+     ne fait plus que quelques points à l'écran. En Ultra on garde les distances d'origine ; plus bas, on les resserre (c'est le gros des triangles). */
+  const fin = qualite.ao >= 16 ? 1 : qualite.ao >= 10 ? 0.6 : qualite.ao > 0 ? 0.5 : 0.45;
+  const E = (nom, haute, basse, mat, loinH, loinB, o) => { especes[nom] = new Espece(haute, basse, mat, Math.max(30, loinH * fin), loinB, o); };
   const tonsS = [["#2e4a22", "#44652a", "#6a8a34", "#a6b84c"], ["#34501f", "#4f7230", "#7a9a3e", "#b3bf52"], ["#3b4f28", "#5c7838", "#8a9e46", "#c2c45c"]].map((t) => t.map(hex));
   tonsS.forEach((t, i) => E(`sauge${i}`, sauge(11 + i * 7, t, 72), sauge(11 + i * 7, t, 12, 0.22), mFeuille, 110, 1600));
   const tonsM = [["#3f5036", "#74845c", "#a9b288"], ["#3c4e30", "#6c7f50", "#9caa6c"], ["#465236", "#83896a", "#b8ba92"], ["#4a5230", "#8b9052", "#bdbd6e"]].map((t) => t.map(hex));
-  tonsM.forEach((t, i) => E(`maquis${i}`, maquis(211 + i * 9, t, 8, 300), maquis(211 + i * 9, t, 4, 14, false), mFeuille, 110, 1600));
+  tonsM.forEach((t, i) => E(`maquis${i}`, maquis(211 + i * 9, t, 8, 300), maquis(211 + i * 9, t, 4, 6, false), mFeuille, 110, 1600));
   const tonsH = [["#d8b646", "#c49c34", "#ecd26c"], ["#ceab40", "#b48f2c", "#e2c45a"], ["#c4a650", "#a58a3c", "#d9c672"], ["#d2bb64", "#b89a44", "#e6da90"]].map((t) => t.map(hex));
   tonsH.forEach((t, i) => E(`herbe${i}`, herbe(401 + i * 13, t, 22 + i * 3), herbe(401 + i * 13, t, 7), mHerbe, 46, 240, { ombre: false }));
   tonsH.slice(0, 2).forEach((t, i) => E(`grande${i}`, herbe(451 + i * 13, t, 44), herbe(451 + i * 13, t, 12), mHerbe, 46, 240, { ombre: false }));

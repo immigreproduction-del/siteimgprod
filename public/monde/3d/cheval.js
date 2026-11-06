@@ -855,7 +855,8 @@ export function creerTroupeau(scene, qualite = {}) {
       poser(x, y, z, cap) { c.x = x; c.y = y; c.z = z; c.cap = cap; g.position.set(x, y, z); g.rotation.y = cap; },
       vivre(dt, t, cx, cz, pres = 80) {
         const d = Math.hypot(c.x - cx, c.z - cz);
-        if (lod.length === 2) { const fin = d < 42; lod[0].visible = fin; lod[1].visible = !fin; }
+        // Le modèle fin (160 000 triangles) seulement tout près : à 28 m, un cheval tient déjà moins de 80 pixels de haut.
+        if (lod.length === 2) { const fin = d < 28; lod[0].visible = fin; lod[1].visible = !fin; }
         g.visible = d < 1400;
         if (d > pres && c.vitesse < 0.01) return;
         animer(c, A, dt, t, cx, cz);
