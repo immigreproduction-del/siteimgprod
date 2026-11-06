@@ -104,11 +104,11 @@
     return y;
   }
 
-  // La taille suit la profondeur de la salle : au fond, la tête dépasse à peine du comptoir ; devant la table, on est plus
-  // grand qu'elle. La mezzanine est à la profondeur du mur du fond ; l'escalier monte de l'une à l'autre.
-  const MEZ_SIZE = 1.4;
-  const WALL_SIZE = 1.6;
-  const NEAR_SIZE = 3.2;
+  // La taille : à l'échelle des meubles (la tête dépasse du comptoir, on passe sous les lampes). La mezzanine est à la
+  // profondeur du mur du fond ; l'escalier monte de l'une à l'autre ; devant, on grandit un peu.
+  const MEZ_SIZE = 1.25;
+  const WALL_SIZE = 1.42;
+  const NEAR_SIZE = 1.75;
   function scaleAt(lane) {
     if (lane <= 495) return MEZ_SIZE;
     if (lane <= 795) return mix(MEZ_SIZE, WALL_SIZE, (lane - 495) / 300);
@@ -158,8 +158,14 @@
   // l'autre de la marche où l'on est : la rampe à gauche, le mur et le poteau à droite, on ne les traverse pas.
   // Les deux bouts de chaque marche, relevés sur l'illustration (profondeur, x) : en bas, elles vont de la rampe au
   // poteau de droite ; en haut, elles s'élargissent jusqu'au mur, sous le palier.
-  const STEP_LEFT = [[493, 1852], [527, 1848], [567, 1822], [606, 1796], [650, 1770], [692, 1745], [737, 1716], [784, 1692], [833, 1668], [856, 1668]];
-  const STEP_RIGHT = [[493, 1935], [527, 1935], [567, 1925], [606, 1905], [650, 1878], [692, 1836], [856, 1832]];
+  // Au-dessus de la dernière marche (527), il n'y a que le mur : on monte sur la mezzanine en glissant vers la gauche,
+  // derrière le poteau du haut ; la mezzanine s'arrête juste avant lui (MEZ_END), pour qu'on n'y reste pas caché.
+  const MEZ_END = 1812;
+  // RAIL_LEFT : le pied de la rampe sur chaque marche. On marche un peu à droite de la rampe (STEP_LEFT), pas collé à
+  // ses barreaux, sinon ils nous coupent en deux.
+  const RAIL_LEFT = [[493, 1806], [527, 1848], [567, 1822], [606, 1796], [650, 1770], [692, 1745], [737, 1716], [784, 1692], [833, 1668], [856, 1668]];
+  const STEP_LEFT = [[493, 1780], [527, 1896], [567, 1852], [606, 1826], [650, 1800], [692, 1775], [737, 1746], [784, 1720], [833, 1696], [856, 1668]];
+  const STEP_RIGHT = [[493, MEZ_END], [527, 1935], [567, 1925], [606, 1905], [650, 1872], [692, 1818], [856, 1812]];
   const stepEdge = (points, lane) => {
     for (let i = 1; i < points.length; i += 1) {
       const [l1, x1] = points[i - 1];
@@ -177,7 +183,7 @@
     edges: (y) => {
       const v = y / K;
       // Tout en haut, c'est la mezzanine : on y marche de côté, et l'on sort de l'escalier par la gauche.
-      if (v <= MEZ.top) return [P(MEZ.x1), P(MEZ.x2)];
+      if (v <= MEZ.top) return [P(MEZ.x1), P(MEZ_END)];
       return [P(stepEdge(STEP_LEFT, v)), P(stepEdge(STEP_RIGHT, v))];
     },
     scale: (y) => scaleAt(y / K),
@@ -197,10 +203,20 @@
   const atLane = (lane, ...list) => list.forEach((s) => { s.lane = lane; });
   const LANE = { bench: 1025, table: 1026, counter: 881, mezz: MEZ.front };
   const benchSeats = [span(810, 935, 884, { seat: true, place: [1040, 800] }), span(1440, 1540, 884, { seat: true, place: [1330, 800] })];
+  // Le bord des bancs, côté salle (↓ juste devant le banc), et leur bout libre (↓ à côté) : assis, on repasse devant le banc.
+  // stand : où l'on se relève (x, profondeur ; x null : là où l'on est assis).
+  const benchEdges = [
+    span(814, 990, 926, { seat: true, edge: true, stand: [null, 1034] }),
+    span(1354, 1544, 926, { seat: true, edge: true, stand: [null, 1034] }),
+  ];
+  const benchEnds = [
+    span(808, 828, 898, { seat: true, end: true, stand: [748, 985], face: 1 }),
+    span(1528, 1548, 898, { seat: true, end: true, stand: [1604, 985], face: -1 }),
+  ];
   const sofa = span(1188, 1300, 432, { seat: true });
   const sill = span(1150, 1300, 742, { seat: true });
   // En haut, on ne s'assoit que sur le canapé (↓ devant lui) : pas sur la rambarde.
-  const SEATS = [...benchSeats, sofa, sill];
+  const SEATS = [...benchSeats, ...benchEdges, ...benchEnds, sofa, sill];
   const counterTop = span(310, 1000, 732, { keep: true });
   const shelves = [span(340, 692, 548), span(334, 698, 458)];
   const tableTop = span(1004, 1404, 800);
@@ -209,11 +225,15 @@
   const mantel = span(1568, 1836, 283);
   const mezzFloor = span(MEZ.x1, MEZ.x2, MEZ.back + 1);
   atLane(LANE.bench, ...benchSeats);
+  atLane(1028, ...benchEdges);
+  atLane(1023, ...benchEnds);
   atLane(LANE.table, tableTop);
   atLane(LANE.counter, counterTop, ...shelves);
   atLane(797, sill);
   atLane(820, logsTop);
-  atLane(LANE.mezz, sofa, sideTable, mezzFloor);
+  atLane(LANE.mezz, sideTable, mezzFloor);
+  // Assis sur le canapé : un cran derrière qui marche sur la mezzanine, pour que le devant du canapé ne cache que lui.
+  atLane(LANE.mezz - 0.5, sofa);
   atLane(MEZ.back, mantel);
   const surfaces = [...floors, mezzFloor, ...SEATS, counterTop, ...shelves, tableTop, logsTop, sideTable, mantel];
 
@@ -696,7 +716,7 @@
     [1600, 902, 0, null, "fondue"], [1600, 1066, 0, null, "fondue"], [1180, 1066, 7, "table"],
     [1600, 1066, 0], [1600, 902, 0, null, "chocolat-chalet"], [1752, 862, 0, null, "chocolat-chalet"],
     ...STEPS_UP.map(([x, y]) => [x, y, 0, null, "chocolat-chalet"]),
-    [1894, MEZ.front, 0, null, "chocolat-chalet"], [1200, MEZ.front, 8, "canape"], [1894, MEZ.front, 0],
+    [1796, MEZ.front, 0, null, "chocolat-chalet"], [1200, MEZ.front, 8, "canape"], [1796, MEZ.front, 0],
     ...STEPS_UP.slice().reverse().map(([x, y]) => [x, y, 0]),
     [1752, 862, 0], [1600, 902, 0], [1476, 890, 0], [1476, 812, 0], [1045, 812, 0], [1040, 796, 0],
   ];
@@ -866,6 +886,8 @@
     const head = y - 150;
     const key = `assis-${person.id}`;
     if (ground === sofa) say(key, x, head, pick(["Moelleux. Trop. On ne se relève plus.", "La peau de mouton gratte un peu.", "Le meilleur siège du chalet. Le plus près du feu."], person, t), t, { dur: 2.4 });
+    else if (benchEdges.includes(ground)) say(key, x, head, pick(["Au bord du banc. Prêt à partir. Ou pas.", "Le dos à la fondue. Courageux.", "Tu surveilles la salle. Bonne place."], person, t), t, { dur: 2.2 });
+    else if (benchEnds.includes(ground)) say(key, x, head, pick(["En bout de banc. La place des retardataires.", "Un peu de travers, mais assis.", "D'ici, on voit tout le chalet."], person, t), t, { dur: 2.2 });
     else if (benchSeats.includes(ground)) say(key, x, head, pick(["Le banc grince. C'est un ancien.", "Ça sent la fondue. C'est bon signe.", "Assis. Il ne manque que le caquelon."], person, t), t, { dur: 2.2 });
     else if (ground === sill) say(key, x, head, pick(["Le rebord est froid. La vitre aussi.", "Tu regardes la neige tomber. Elle aussi te regarde."], person, t), t, { dur: 2.2 });
   }
@@ -961,10 +983,63 @@
   // ---------- L'escalier ----------
   // On le monte et on le descend soi-même. Sur la mezzanine, ↓ ne descend qu'au palier, en haut des marches (ailleurs,
   // c'est la rambarde).
-  const LANDING = 1850;
+  const LANDING = 1772;
   // Devant le canapé, ↓ fait s'y asseoir.
   const SOFA_FRONT = { x1: 1150, x2: 1320 };
+  // Les bancs : ↓ juste devant un banc, on s'assoit au bord ; ↓ à côté de son bout libre, on s'assoit au bout. Assis là,
+  // ↑ (ou ← →, ou sauter) relève, à l'endroit d'où l'on vient.
+  const downBefore = new WeakMap();
+  const benchEdgeAt = (x, lane) => (lane >= 1020 && lane <= 1046 ? benchEdges.find((e) => x >= e.x1 / K - 8 && x <= e.x2 / K + 8) : null);
+  const benchEndAt = (x, lane) => (lane >= 930 && lane <= 1034 ? benchEnds.find((e) => Math.abs(x - e.stand[0]) < 34) : null);
+  function sitBench(body, seat, x) {
+    const sx = P(x);
+    Object.assign(body, { sit: true, aisle: false, climb: false, hop: false, ground: seat, x: sx, y: seat.y1, prevX: sx, prevY: seat.y1, vx: 0, vy: 0, d: seat.face || body.d });
+  }
+  function standBench(body) {
+    const [sx, lane] = body.ground.stand;
+    const x = sx === null ? body.x : P(sx);
+    Object.assign(body, { sit: false, aisle: true, climb: true, hop: false, ground: null, x, y: P(lane), lane: P(lane), prevX: x, prevY: P(lane), vx: 0, vy: 0 });
+  }
+  function benchKeys(body, keys) {
+    const down = Boolean(keys & KEY.down);
+    const pressed = down && !downBefore.get(body);
+    downBefore.set(body, down);
+    if (body.sit && (benchEdges.includes(body.ground) || benchEnds.includes(body.ground))) {
+      const away = KEY.up | KEY.left | KEY.right | KEY.jump;
+      if (!(keys & away)) return keys;
+      standBench(body);
+      return keys & ~(KEY.up | KEY.jump);
+    }
+    if (!pressed || !body.aisle || body.hop || body.sit) return keys;
+    const x = body.x / K;
+    const lane = laneOf(body) / K;
+    const edge = benchEdgeAt(x, lane);
+    if (edge) {
+      sitBench(body, edge, clamp(x, edge.x1 / K + 10, edge.x2 / K - 10));
+      return keys & ~KEY.down;
+    }
+    const end = benchEndAt(x, lane);
+    if (end) {
+      sitBench(body, end, (end.x1 + end.x2) / 2 / K);
+      return keys & ~KEY.down;
+    }
+    return keys;
+  }
+  // Les marches (leur dessus, relevé sur l'illustration), le sol du pied, et la mezzanine en haut.
+  const TREADS = [MEZ.front, 527, 567, 606, 650, 692, 737, 784, 833, FOOT.lane - 3];
+  function onTread(body, keys) {
+    if (!body.aisle || body.hop || body.sit || keys & (KEY.up | KEY.down | KEY.jump)) return;
+    const lane = laneOf(body) / K;
+    const x = body.x / K;
+    if (lane <= MEZ.top || lane >= FOOT.lane - 3 || x < 1640) return;
+    const tread = TREADS.reduce((best, v) => (Math.abs(v - lane) < Math.abs(best - lane) ? v : best), TREADS[0]);
+    if (Math.abs(tread - lane) < 0.3) return;
+    const y = P(lane + (tread - lane) * 0.35);
+    Object.assign(body, { y, lane: y, prevY: y });
+  }
   function stairKeys(body, keys) {
+    keys = benchKeys(body, keys);
+    onTread(body, keys);
     if (!(keys & KEY.down) || !body.aisle || body.hop) return keys;
     const x = body.x / K;
     if (laneOf(body) / K <= MEZ.top && x < LANDING) {
@@ -986,16 +1061,32 @@
     { id: "banc-droit", base: 1022, x: 1344.7, y: 854.58, w: 207.06, h: 171.15, sx: 1180, sy: 0, sw: 346, sh: 286 },
     { id: "comptoir", base: 879, x: 302.21, y: 627.17, w: 731.3, h: 254.34, sx: 0, sy: 524, sw: 1222, sh: 425 },
     { id: "rambarde", base: 520, x: 948.53, y: 354.28, w: 903.05, h: 160.38, sx: 0, sy: 953, sw: 1509, sh: 268 },
-    { id: "rampe-gauche", base: 876, x: 1618.79, y: 460.2, w: 233.99, h: 421.3, sx: 1513, sy: 953, sw: 391, sh: 704 },
+    { id: "rampe-gauche", base: 876, stairs: true, x: 1618.79, y: 460.2, w: 233.99, h: 421.3, sx: 1513, sy: 953, sw: 391, sh: 704 },
     { id: "rampe-gauche-haut", base: 528, x: 1832.44, y: 358.47, w: 56.85, h: 187.91, sx: 1908, sy: 953, sw: 95, sh: 314 },
     { id: "rampe-droite", base: 907, x: 1844.4, y: 542.79, w: 125.07, h: 364.45, sx: 2007, sy: 953, sw: 209, sh: 609 },
+    // Le devant du canapé, entre les barreaux, sous la main courante : repris de la salle, il cache les jambes de qui est
+    // assis (elles pendraient entre les barreaux).
+    { id: "canape-devant", base: LANE.mezz - 0.25, x: 1140, y: 446, w: 190, h: 50, room: true },
   ].map((c) => ({ ...c, lane: c.base, x1: c.x, y1: c.y, x2: c.x + c.w, y2: c.y + c.h, cover: true }));
   function paintCover(ctx, cv) {
+    if (cv.room) {
+      const room = art().salle;
+      if (!room?.naturalWidth) return;
+      const k = room.naturalWidth / 2000;
+      ctx.drawImage(room, cv.x * k, cv.y * k, cv.w * k, cv.h * k, P(cv.x), P(cv.y), P(cv.w), P(cv.h));
+      return;
+    }
     const image = art().devant;
     if (image) ctx.drawImage(image, cv.sx, cv.sy, cv.sw, cv.sh, P(cv.x), P(cv.y), P(cv.w), P(cv.h));
   }
   COVERS.forEach((cv) => { cv.paint = (ctx) => paintCover(ctx, cv); });
   const touches = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+  // Là où un objet repasse devant quelqu'un : sa boîte ; pour la rampe de l'escalier, seulement à gauche du bout de la marche
+  // où il se tient (les barreaux des marches au-dessus sont derrière lui).
+  function coverBox(cv, f) {
+    if (!cv.stairs || f.lane >= FOOT.lane || f.lane < 527) return f;
+    return { ...f, x2: Math.min(f.x2, stepEdge(RAIL_LEFT, f.lane) + 6) };
+  }
   function clipTo(ctx, boxes) {
     ctx.beginPath();
     for (const f of boxes) ctx.rect(P(f.x1), P(f.y1), P(f.x2 - f.x1), P(f.y2 - f.y1));
@@ -1022,7 +1113,7 @@
         if (cv.lane <= item.lane || !touches(cv, item)) continue;
         // Pas devant quelqu'un qui est lui-même devant ce meuble et qui recouvre déjà cet habitant.
         ctx.save();
-        clipTo(ctx, [item]);
+        clipTo(ctx, [coverBox(cv, item)]);
         cv.paint(ctx);
         ctx.restore();
         // Ce qui est entre ce meuble et l'habitant (un autre habitant plus proche) repasse par-dessus.
@@ -1058,10 +1149,15 @@
     const items = [...COVERS, ...scene.filter((item) => item.solid)].filter((item) => item.lane > lane && item.lane <= next && done.some((f) => f.lane < item.lane && touches(item, f)))
       .sort((a, b) => a.lane - b.lane);
     if (!items.length) return;
-    ctx.save();
-    clipTo(ctx, done.filter((f) => items.some((item) => f.lane < item.lane && touches(item, f))));
-    for (const item of items) item.paint(ctx);
-    ctx.restore();
+    for (const item of items) {
+      for (const f of done) {
+        if (!(f.lane < item.lane && touches(item, f))) continue;
+        ctx.save();
+        clipTo(ctx, [coverBox(item, f)]);
+        item.paint(ctx);
+        ctx.restore();
+      }
+    }
   }
 
   // ---------- Le serveur ----------
@@ -1070,10 +1166,10 @@
   // s'y endort, assis sur son tabouret, la tête qui dodeline au-dessus du plateau de charcuterie.
   const serverPos = { x: 624, lane: 796, s: scaleAt(796), stop: "raclette", since: 0, lift: 0, d: 1 };
   // Derrière le comptoir, il se tient sur un caillebotis : assez haut pour qu'on le voie par-dessus les plats.
-  const CAILLEBOTIS = 30;
+  const CAILLEBOTIS = 40;
   // Endormi : il s'assoit sur un tabouret, accoudé : on ne voit que sa tête et ses épaules au-dessus des plats.
   const SLEEP_X = 624;
-  const SLEEP_LIFT = 0;
+  const SLEEP_LIFT = 14;
   const liftAt = (x, lane) => (lane < 850 ? CAILLEBOTIS * (1 - smooth(1000, 1040, x)) : 0);
   const serverHead = () => serverPos.lane - serverPos.lift - topOf(SERVER.person) * serverPos.s / K - 40;
   const serverAsleep = (t) => asleep("serveur", Math.floor(t / 60) * 60) && t - fx.order > 12 && t - fx.wake > WAKE_FOR;
@@ -2197,6 +2293,7 @@
     const y = b.y - topOf(me) * s - 14 + Math.sin(t * 6) * 4;
     if (b.aisle && (spotAt(b) || atCounter(b) || atDoorXY(x, lane) || atFootXY(x, lane))) A.chip(ctx, b.x, y, -1);
     else if (b.aisle && lane <= MEZ.top && x >= LANDING) A.chip(ctx, b.x, y, 1);
+    else if (b.aisle && (benchEdgeAt(x, lane) || benchEndAt(x, lane))) A.chip(ctx, b.x, y, 1);
     else if (onCounter(b)) A.chip(ctx, b.x, y, 1);
   }
 
