@@ -101,9 +101,42 @@ const FORMES = [
 ];
 /* L'éperon du tunnel : une arête de roche en travers de la voie, au nord-est. Le train la traverse en tunnel : c'est par là qu'on arrive à Armadillo,
    et c'est à la sortie qu'on découvre le pays. Il est à part : le profil de la voie ne le voit pas, elle passe dessous. */
-export const EPERON = { x: 560, z: -850, rx: 150, rz: 34, h: 46, rot: 1.107, talus: 0.42, s: 191 };
-FORMES.push(EPERON);
+export const EPERON = { x: 560, z: -850, rx: 150, rz: 34, h: 46, rot: 1.107, talus: 0.42, s: 191, horsProfil: true };
+/* La falaise du nord : à la sortie du tunnel, elle continue l'éperon à main droite. La voie la longe sur sa corniche, comme dans l'intro du jeu :
+   la paroi à droite, le vide et le bassin à gauche. */
+export const FALAISE = { x: 382, z: -826, rx: 175, rz: 22, h: 38, rot: 2.678, talus: 0.2, s: 197, horsProfil: true };
+FORMES.push(EPERON, FALAISE);
 let sansEperon = false;
+/* Le rebord du plateau. Au nord de la ville, le pays se relève d'un ressaut de seize mètres : c'est sur ce plateau qu'arrive la voie, du nord-est.
+   Elle le longe, rebord à gauche, puis descend dans le bassin en courbe, vers la ville, qu'on voit de haut. La ligne va d'est en ouest ; le plateau est à sa droite. */
+export const REBORD = [[1900, -560], [1500, -640], [1150, -700], [880, -735], [650, -790], [548, -796], [470, -772], [392, -750], [324, -709], [253, -664], [187, -618], [128, -572], [60, -560], [-60, -572], [-240, -610], [-480, -700], [-760, -800], [-1100, -860]];
+const HAUT_PLATEAU = 16;
+function plateau(x, z) {
+  if (z > -420 || z < -1500 || x > 2100 || x < -1300) return 0;
+  let dm = Infinity, signe = 1;
+  for (let i = 1; i < REBORD.length; i += 1) {
+    const [ax, az] = REBORD[i - 1], [bx, bz] = REBORD[i];
+    const vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L2));
+    const dx = x - ax - vx * t, dz = z - az - vz * t, d2 = dx * dx + dz * dz;
+    if (d2 < dm) { dm = d2; signe = vx * (z - az) - vz * (x - ax) >= 0 ? 1 : -1; }
+  }
+  // Le rebord n'est pas tiré au cordeau : des avancées, des criques.
+  const d = signe * Math.sqrt(dm) + (fbm(x * 0.011 + 3.3, z * 0.011, 3) - 0.5) * 30;
+  // En gradins : un premier ressaut raide, un replat, puis le haut.
+  return HAUT_PLATEAU * (lisse(-4, 5, d) * 0.62 + lisse(18, 30, d) * 0.38) * (1 - lisse(1700, 2050, x)) * lisse(-1250, -950, x);
+}
+/* La baie du viaduc : juste après le tunnel, le rebord s'enfonce sous la voie ; elle la franchit sur un viaduc de bois, au pied de la falaise. */
+export const BAIE = { x: 458, z: -786, ra: 74, rb: 50, rot: 2.678, prof: 15 };
+function baie(x, z) {
+  const c = Math.cos(BAIE.rot), s = Math.sin(BAIE.rot), dx = x - BAIE.x, dz = z - BAIE.z;
+  const u = (dx * c + dz * s) / BAIE.ra, v = (-dx * s + dz * c) / BAIE.rb;
+  const q = Math.hypot(u, v) * (1 + (fbm(x * 0.03, z * 0.03 + 9, 2) - 0.5) * 0.3);
+  return q > 1.2 ? 0 : BAIE.prof * (1 - lisse(0.45, 1.05, q));
+}
+let sansBaie = false;
+// La corniche : de la sortie du viaduc jusqu'au bas de la descente.
+const corniche = (x, z) => x < 420 && x > 70 && z < -540 && z > -800;
 // Gaptooth Ridge : une longue barre à l'ouest, et ses dents : des brèches régulières qui lui ont donné son nom.
 const GAPTOOTH = { x: -3100, z: -100, long: 2100, large: 300, h: 320, dents: 13 };
 
@@ -233,9 +266,10 @@ function hauteurSansPlat(x, z) {
   const m = masqueVille(x, z);
   let y = 0;
   if (m > 0) {
-    y = ondulations(x, z);
+    y = ondulations(x, z) + plateau(x, z);
+    if (!sansBaie) y -= baie(x, z);
     let dessus = 0;
-    for (const f of FORMES) if (!sansEperon || f !== EPERON) dessus = Math.max(dessus, forme(f, x, z));
+    for (const f of FORMES) if (!sansEperon || !f.horsProfil) dessus = Math.max(dessus, forme(f, x, z));
     if (x < -1600) dessus = Math.max(dessus, gaptooth(x, z));
     // Les formes se posent sur le sol, sans s'y ajouter à plat.
     y = Math.max(y, y * 0.5 + dessus) ;
@@ -305,10 +339,10 @@ ROUTES.forEach((ro, i) => {
 
 // La voie et les routes : on adoucit ce qu'elles traversent. On lit la hauteur le long de la ligne, très lissée, puis on y ramène le terrain tout près, en pente douce.
 const lignesPlates = (() => {
-  const faire = (pts, largeur, lissage, fen, voie = false) => {
-    sansEperon = voie;
+  const faire = (pts, largeur, lissage, fen, voie = false, rails = null) => {
+    sansEperon = sansBaie = voie;
     const hs = pts.map(([x, z]) => hauteurBrute(x, z));
-    sansEperon = false;
+    sansEperon = sansBaie = false;
     const ys = hs.map((_, i) => {
       let s = 0, c = 0;
       for (let k = -fen; k <= fen; k += 1) if (hs[i + k] !== undefined) { s += hs[i + k]; c += 1; }
@@ -322,17 +356,34 @@ const lignesPlates = (() => {
         if (d < p.r + 260) ys[i] = mel(p.y, ys[i], lisse(p.r, p.r + 260, d));
       }
     });
+    // Un passage à niveau : la route monte ou descend à la hauteur des rails, en rampe, au lieu de passer dessous.
+    if (rails) {
+      pts.forEach(([x, z], i) => {
+        let dm = Infinity, yv = 0;
+        for (const s of rails.seg) {
+          if (s.tube || s.pont || (Math.abs(x - s.a[0]) > 200 && Math.abs(x - s.b[0]) > 200)) continue;
+          const vx = s.b[0] - s.a[0], vz = s.b[1] - s.a[1];
+          const t = Math.max(0, Math.min(1, ((x - s.a[0]) * vx + (z - s.a[1]) * vz) / (vx * vx + vz * vz || 1)));
+          const d2 = (x - s.a[0] - vx * t) ** 2 + (z - s.a[1] - vz * t) ** 2;
+          if (d2 < dm) { dm = d2; yv = mel(s.ya, s.yb, t); }
+        }
+        if (dm < 120 * 120) ys[i] = mel(yv, ys[i], lisse(12, 120, Math.sqrt(dm)));
+      });
+    }
     const seg = [];
     let d = 0;
     for (let i = 1; i < pts.length; i += 1) {
       const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-      seg.push({ a: pts[i - 1], b: pts[i], ya: ys[i - 1], yb: ys[i], d0: d, d1: d + L, i });
+      seg.push({ a: pts[i - 1], b: pts[i], ya: ys[i - 1], yb: ys[i], d0: d, d1: d + L, i, lis: voie && corniche(pts[i - 1][0], pts[i - 1][1]) ? 9 : lissage });
       d += L;
     }
     const l = { seg, largeur, lissage, voie };
     if (voie) {
       // Le tunnel : les segments où l'éperon passe 8 m au-dessus du sol d'origine. Ses deux bouches, à la distance où ça commence et finit.
-      const dans = pts.map(([x, z]) => forme(EPERON, x, z) > 8);
+      const vrai = pts.map(([x, z]) => hauteurBrute(x, z));
+      const dans = pts.map(([x, z], i) => forme(EPERON, x, z) > 8 && vrai[i] - ys[i] > 9);
+      // Seulement dans la baie : ailleurs, un remblai suffit (le terrain est ramené à la voie).
+      for (const s of seg) s.pont = !dans[s.i] && (baie(...s.a) > 1 || baie(...s.b) > 1) && vrai[s.i] < s.yb - 2.5 && vrai[s.i - 1] < s.ya - 2.5;
       const i0 = dans.indexOf(true), i1 = dans.lastIndexOf(true);
       if (i0 > 0) {
         for (const s of seg) s.tube = s.i > i0 && s.i <= i1 + 1;
@@ -342,7 +393,8 @@ const lignesPlates = (() => {
     }
     return l;
   };
-  return [faire(VOIE_FINE, 7, 34, 24, true), ...ROUTES.map((r) => faire(r.p, r.l * 1.3, r.l * 5, 6))];
+  const voie = faire(VOIE_FINE, 7, 34, 24, true);
+  return [voie, ...ROUTES.map((r) => faire(r.p, r.l * 1.3, r.l * 5, 6, false, voie))];
 })();
 const CASE_L = 96, grilleLignes = new Map();
 const cleL = (i, j) => (i + 2000) * 5000 + j + 2000;
@@ -375,12 +427,16 @@ function aplanir(x, z, y) {
     }
     const lat = Math.sqrt(dm);
     if (sm?.tube) {
-      const T = l.tunnel, d = mel(sm.d0, sm.d1, tm);
-      if (Math.min(d - T.dA, T.dB - d) < 14 && lat < 3.4) res = Math.min(res, ym - 0.4);
+      const T = l.tunnel, d = mel(sm.d0, sm.d1, tm), bout = Math.min(d - T.dA, T.dB - d);
+      // Les premiers mètres sous la roche restent dans la tranchée : la bouche et son fronton sont dehors, devant la paroi.
+      if (bout < 4.5) { const k = 1 - lisse(l.largeur, l.largeur + 6, lat); if (k > 0) res = mel(res, ym, k); continue; }
+      if (bout < 14 && lat < 3.4) res = Math.min(res, ym - 0.4);
       else if (lat < 6.5) res = Math.max(res, ym + 8.5);
       continue;
     }
-    const k = 1 - lisse(l.largeur, l.largeur + l.lissage, lat);
+    // Sous le viaduc, le sol reste où il est : c'est le vide qu'il franchit.
+    if (sm?.pont) continue;
+    const k = 1 - lisse(l.largeur, l.largeur + (sm.lis ?? l.lissage), lat);
     if (k > 0) res = mel(res, ym, k);
   }
   return res;
@@ -398,6 +454,27 @@ export function hauteurVoie(x, z) {
     if (d2 < dm) { dm = d2; ym = mel(s.ya, s.yb, t); }
   }
   return ym * masqueVille(x, z);
+}
+// Les viaducs : les suites de segments au-dessus du vide, en distance le long de la voie, avec leurs bouts.
+export const PONTS = (() => {
+  const out = [];
+  let cur = null;
+  for (const s of LIGNE_VOIE.seg) {
+    if (s.pont) { if (!cur) out.push((cur = { dA: s.d0, a: s.a, i0: s.i })); cur.dB = s.d1; cur.b = s.b; cur.i1 = s.i; }
+    else cur = null;
+  }
+  return out;
+})();
+export function dansPont(x, z, marge = 7) {
+  for (const P0 of PONTS) {
+    for (let i = P0.i0; i <= P0.i1; i += 1) {
+      const s = LIGNE_VOIE.seg[i - 1];
+      const vx = s.b[0] - s.a[0], vz = s.b[1] - s.a[1];
+      const t = Math.max(0, Math.min(1, ((x - s.a[0]) * vx + (z - s.a[1]) * vz) / (vx * vx + vz * vz || 1)));
+      if ((x - s.a[0] - vx * t) ** 2 + (z - s.a[1] - vz * t) ** 2 < marge * marge) return true;
+    }
+  }
+  return false;
 }
 // Dans le tunnel ? Le point de la voie le plus proche est-il sous la roche.
 export function dansTunnel(x, z) {

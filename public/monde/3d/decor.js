@@ -68,7 +68,7 @@ function voie(courbe) {
       pts.push(p.x + v.z * d, p.y + y, p.z - v.x * d);
       uvs.push(uu * 0.5, (u * longueur) / 3);
     }
-    if (i < nn) for (let k = 0; k < 3; k += 1) {
+    if (i < nn && !R.dansPont(p.x, p.z, 1) && !R.dansPont(courbe.getPointAt((i + 1) / nn).x, courbe.getPointAt((i + 1) / nn).z, 1)) for (let k = 0; k < 3; k += 1) {
       const a = i * 4 + k;
       idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4);
     }
@@ -151,7 +151,8 @@ function tunnel(courbe) {
   g.add(boyau);
   // Les cadres de bois, tous les trois mètres ; et les deux bouches : des piédroits de pierre, un linteau de poutres, un fronton de moellons.
   const F = new Fabrique();
-  const BOIS = "#4a3626", POUTRE = "#5e4430", PIERRE = "#8a7866", PIERRE2 = "#6f5f51";
+  // La pierre du pays : les bouches sont taillées dans la même roche rouge que la falaise, pas maçonnées en gris.
+  const BOIS = "#4a3626", POUTRE = "#5e4430", PIERRE = "#9c5636", PIERRE2 = "#7e4430";
   for (let d = dA + 2; d < dB - 1; d += 3) {
     const { p, vx, vz } = repere(d);
     // Plus on s'enfonce, plus le bois est noir.
@@ -174,7 +175,7 @@ function tunnel(courbe) {
     F.boite("mat", 6.0, 2.6, 1.6, { y: 7.7, z: z0, c: PIERRE, ch: 0.06 });
     F.boite("mat", 14.4, 0.5, 2.0, { y: 9.15, z: z0, c: PIERRE2, ch: 0.05 });
     // Les joints : quelques assises plus sombres, que l'œil lise des pierres.
-    for (let k = 0; k < 5; k += 1) for (const s of [-1, 1]) F.boite("noir", 4.24, 0.05, 0.04, { x: s * 5.0, y: 0.8 + k * 1.6, z: z0 + sens * 0.81, c: "#4d4036", ch: 0 });
+    for (let k = 0; k < 5; k += 1) for (const s of [-1, 1]) F.boite("noir", 4.24, 0.05, 0.04, { x: s * 5.0, y: 0.8 + k * 1.6, z: z0 + sens * 0.81, c: "#5a2e20", ch: 0 });
     // Le cadre de la bouche : deux poteaux, un linteau, ses goussets.
     for (const s of [-1, 1]) F.boite("bois", 0.5, 6.1, 0.5, { x: s * 2.85, y: 2.95, z: z0 + sens * 0.6, c: POUTRE, ch: 0.03 });
     F.boite("bois", 6.6, 0.6, 0.6, { y: 6.25, z: z0 + sens * 0.6, c: POUTRE, ch: 0.03 });
@@ -182,6 +183,82 @@ function tunnel(courbe) {
     F.sors();
   }
   F.finir(g);
+  return g;
+}
+
+// ---------------------------------------------------------------------------------------- le viaduc de la baie
+/* Un viaduc de bois, comme ceux de l'Ouest : des palées tous les quatre mètres et demi, deux poteaux droits et deux en fruit,
+   un chapeau, une semelle, des croix de Saint-André à chaque étage, en travers et en long ; deux longerons sous les traverses, des garde-corps bas.
+   Chaque poteau descend jusqu'au sol, là où il est. */
+function viaducs(courbe) {
+  if (!R.PONTS.length) return null;
+  const g = new THREE.Group();
+  g.name = "viaducs";
+  const L = courbe.getLength();
+  const uDe = ([x, z]) => {
+    let m = 1e9, u = 0;
+    for (let i = 0; i <= 6000; i += 1) { const p = courbe.getPointAt(i / 6000), e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < m) { m = e; u = i / 6000; } }
+    return u;
+  };
+  const F = new Fabrique();
+  const BOIS = "#5d4b3b", BOIS2 = "#4c3d30", BOIS3 = "#6c5846";
+  const sol = (x, z) => R.hauteurPourMaillage(x, z);
+  for (const P0 of R.PONTS) {
+    const dA = uDe(P0.a) * L - 3, dB = uDe(P0.b) * L + 3;
+    const n = Math.max(2, Math.round((dB - dA) / 4.6));
+    const palees = [];
+    for (let k = 0; k <= n; k += 1) {
+      const d = dA + ((dB - dA) * k) / n, u = Math.max(0, Math.min(1, d / L));
+      const p = courbe.getPointAt(u), v = courbe.getTangentAt(u), h = Math.hypot(v.x, v.z) || 1;
+      const tx = v.x / h, tz = v.z / h, nx = tz, nz = -tx;
+      const haut = p.y + 0.02;
+      // Les quatre poteaux : leur tête sous le chapeau, leur pied au sol (les deux du bord s'écartent en descendant).
+      const pieds = [-1, -0.36, 0.36, 1].map((c) => {
+        const lt = c * 1.25;
+        const prof = haut - sol(p.x + nx * lt, p.z + nz * lt);
+        const lb = Math.abs(c) === 1 ? lt + Math.sign(c) * prof * 0.13 : lt;
+        const yb = sol(p.x + nx * lb, p.z + nz * lb) - 0.3;
+        return { lt, lb, yb };
+      });
+      const yBas = Math.min(...pieds.map((q) => q.yb));
+      if (haut - yBas < 1.2) continue;
+      const W = (l, y) => [p.x + nx * l, y, p.z + nz * l];
+      for (const q of pieds) F.poutre("bois", W(q.lt, haut - 0.42), W(q.lb, q.yb), 0.3, 0.3, { c: BOIS });
+      F.poutre("bois", W(-1.85, haut - 0.27), W(1.85, haut - 0.27), 0.32, 0.36, { c: BOIS2 });
+      // Les étages : une moise en travers, une croix.
+      const etages = Math.max(1, Math.round((haut - 0.5 - yBas) / 4.2));
+      const niveaux = [];
+      for (let e = 0; e <= etages; e += 1) niveaux.push(haut - 0.5 - ((haut - 0.5 - yBas) * e) / etages);
+      const largeA = (y) => { const f = (haut - 0.42 - y) / Math.max(0.1, haut - 0.42 - yBas); return 1.25 + (pieds[3].lb - 1.25) * f; };
+      for (let e = 1; e < niveaux.length; e += 1) {
+        const y0 = niveaux[e - 1], y1 = niveaux[e];
+        if (Math.min(sol(p.x, p.z), sol(p.x + nx * 1.5, p.z + nz * 1.5), sol(p.x - nx * 1.5, p.z - nz * 1.5)) > y1 + 0.6) break;
+        const l0 = largeA(y0), l1 = largeA(y1);
+        F.poutre("bois", W(-l1, y1), W(l1, y1), 0.12, 0.26, { c: BOIS3 });
+        F.poutre("bois", W(-l0, y0), W(l1, y1), 0.1, 0.22, { c: BOIS3 });
+        F.poutre("bois", W(l0, y0), W(-l1, y1), 0.1, 0.22, { c: BOIS3 });
+      }
+      palees.push({ p, nx, nz, tx, tz, haut, niveaux, largeA, yBas });
+    }
+    // En long : les longerons sous les rails, les garde-corps, et des croix entre deux palées, de chaque côté, à chaque étage.
+    for (let k = 1; k < palees.length; k += 1) {
+      const A = palees[k - 1], B = palees[k];
+      const WA = (l, y) => [A.p.x + A.nx * l, y, A.p.z + A.nz * l], WB = (l, y) => [B.p.x + B.nx * l, y, B.p.z + B.nz * l];
+      for (const l of [-0.72, 0.72]) F.poutre("bois", WA(l, A.haut - 0.06), WB(l, B.haut - 0.06), 0.34, 0.42, { c: BOIS2 });
+      for (const l of [-1.62, 1.62]) F.poutre("bois", WA(l, A.haut + 0.22), WB(l, B.haut + 0.22), 0.22, 0.22, { c: BOIS });
+      const nE = Math.min(A.niveaux.length, B.niveaux.length);
+      for (let e = 1; e < nE; e += 1) {
+        const ya0 = A.niveaux[e - 1], ya1 = A.niveaux[e], yb0 = B.niveaux[e - 1], yb1 = B.niveaux[e];
+        if (Math.min(ya1, yb1) < Math.max(A.yBas, B.yBas) + 0.4) break;
+        for (const c of [-1, 1]) {
+          F.poutre("bois", WA(c * A.largeA(ya0), ya0), WB(c * B.largeA(yb1), yb1), 0.1, 0.2, { c: BOIS3 });
+          F.poutre("bois", WA(c * A.largeA(ya1), ya1), WB(c * B.largeA(yb0), yb0), 0.1, 0.2, { c: BOIS3 });
+        }
+      }
+    }
+  }
+  F.finir(g);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
 
@@ -506,6 +583,8 @@ export function decor(scene, qualite) {
   scene.add(sol, K.fusionner(voie(courbe)), equipements());
   const leTunnel = tunnel(courbe);
   if (leTunnel) scene.add(leTunnel);
+  const lesViaducs = viaducs(courbe);
+  if (lesViaducs) scene.add(lesViaducs);
   const libre = P.libreDe();
   scene.add(bazar());
   const plantes = flore(libre, qualite);

@@ -243,8 +243,8 @@ function peintureCarte() {
     t.stroke();
     t.filter = "none";
   };
-  // Autour de la voie, le vert dit aussi « ici, pas de roche » : un talus n'est pas une falaise.
-  trace(R.LIGNES.VOIE_FINE, 100, "rgb(0, 14, 0)", 4);
+  // Autour de la voie, le vert dit aussi « ici, pas de roche » : un talus n'est pas une falaise. Juste le talus : la falaise de la corniche, elle, reste de la roche.
+  trace(R.LIGNES.VOIE_FINE, 30, "rgb(0, 14, 0)", 4);
   trace(R.LIGNES.VOIE_FINE, 5.6, "rgb(0, 206, 0)");
   for (const a of R.LIGNES.ARROYOS) trace(a.p, a.l * 2.4, "rgb(0, 0, 200)", 2);
   const tex = new THREE.CanvasTexture(c);

@@ -964,6 +964,56 @@ export function flore(libre, qualite = {}) {
       }
     }
   }
+  /* Le long de la voie, de la sortie du tunnel à la ville : ce qu'on voit du train dans le jeu. Sur le plateau et sa corniche, des saguaros, du maquis, des figuiers ;
+     dans le bassin, un maquis serré, gris-vert, troué de sable, et de loin en loin un saguaro. */
+  {
+    const q = hasard(4321);
+    const V = R.LIGNES.VOIE_FINE, i0 = R.TUNNEL ? R.TUNNEL.ib : V.length;
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (e) e.ajoute(x, R.hauteurFine(x, z) - 0.02, z, h, q() * 6.283, ton()); };
+    for (let i = i0; i < V.length - 1; i += 1) {
+      const [ax, az] = V[i], [bx, bz] = V[i + 1];
+      if (Math.hypot(ax, az) < 170) break;
+      const L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L, nz = (bx - ax) / L;
+      for (let k = 0; k < nb(64); k += 1) {
+        const u = q(), lat = (q() < 0.5 ? -1 : 1) * (6.5 + q() ** 1.9 * 170);
+        const x = ax + (bx - ax) * u + nx * lat, z = az + (bz - az) * u + nz * lat;
+        if (!libre(x, z, 0.4) || R.dansPont(x, z, 4)) continue;
+        const pe = R.pente(x, z);
+        if (pe > 0.62) continue;
+        const haut = R.hauteur(x, z) > 6.5, t = q();
+        if (haut) {
+          if (t < 0.13) poseQ(`saguaro${Math.floor(q() * BRAS.length)}`, x, z, 2.8 + q() * 3.2);
+          else if (t < 0.18) poseQ(`figuier${Math.floor(q() * 3)}`, x, z, 1 + q() * 0.8);
+          else if (t < 0.7) poseQ(q() < 0.45 ? `sauge${Math.floor(q() * 3)}` : `maquis${Math.floor(q() * 4)}`, x, z, 0.7 + q() * 0.9);
+          else poseQ(`herbe${Math.floor(q() * 4)}`, x, z, 0.35 + q() * 0.4);
+        } else {
+          if (pe > 0.4) continue;
+          if (t < 0.035) poseQ(`saguaro${Math.floor(q() * BRAS.length)}`, x, z, 3 + q() * 3);
+          else if (t < 0.07) poseQ(`cholla${Math.floor(q() * 3)}`, x, z, 1 + q() * 1.2);
+          else if (t < 0.84) poseQ(q() < 0.4 ? `sauge${Math.floor(q() * 3)}` : `maquis${Math.floor(q() * 4)}`, x, z, 0.85 + q() * 1.1);
+          else poseQ(`herbe${Math.floor(q() * 4)}`, x, z, 0.35 + q() * 0.45);
+        }
+      }
+    }
+  }
+  // Le rebord du plateau : pas une dune lisse. Du maquis accroché à la pente, quelques saguaros sur le replat.
+  {
+    const q = hasard(5151);
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (e) e.ajoute(x, R.hauteurFine(x, z) - 0.02, z, h, q() * 6.283, ton()); };
+    const RB = R.REBORD;
+    for (let i = 1; i < RB.length; i += 1) {
+      const [ax, az] = RB[i - 1], [bx, bz] = RB[i], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
+      for (let k = 0; k < nb(L * 0.9); k += 1) {
+        const u = q(), lat = (q() - 0.45) * 90;
+        const x = ax + (bx - ax) * u + nx * lat, z = az + (bz - az) * u + nz * lat;
+        if (!libre(x, z, 0.4) || R.pente(x, z) > 0.75 || R.dansPont(x, z, 4)) continue;
+        const t = q();
+        if (t < 0.08) poseQ(`saguaro${Math.floor(q() * BRAS.length)}`, x, z, 2.6 + q() * 3);
+        else if (t < 0.7) poseQ(q() < 0.4 ? `sauge${Math.floor(q() * 3)}` : `maquis${Math.floor(q() * 4)}`, x, z, 0.6 + q() * 0.9);
+        else poseQ(`herbe${Math.floor(q() * 4)}`, x, z, 0.3 + q() * 0.4);
+      }
+    }
+  }
   const liste = Object.values(especes);
   let total = 0;
   for (const e of liste) { e.batir(groupe); total += e.n || 0; }
@@ -1044,6 +1094,38 @@ export function pierres(libre, qualite = {}) {
   };
   const N = P.plantes();
   for (const b of N.rochers) ajoute(b.x, b.z, b.s, gros);
+  // Tout le long du rebord : des blocs tombés, au pied du ressaut.
+  {
+    const q = hasard(3141);
+    const RB = R.REBORD;
+    for (let i = 1; i < RB.length; i += 1) {
+      const [ax, az] = RB[i - 1], [bx, bz] = RB[i], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
+      for (let k = 0; k < L * 0.09 * densite; k += 1) {
+        const u = q(), lat = (q() - 0.6) * 60;
+        const x = ax + (bx - ax) * u + nx * lat, z = az + (bz - az) * u + nz * lat;
+        if (!libre(x, z, 1) || R.dansPont(x, z, 5)) continue;
+        const s = 0.5 + q() ** 2.2 * 3.2;
+        ajoute(x, z, s, s > 1.2 ? gros : moyens);
+      }
+    }
+  }
+  // Au bord du plateau, le long de la corniche : des blocs tombés du rebord, gros et moyens, comme sous la falaise dans le jeu.
+  {
+    const q = hasard(2718);
+    const V = R.LIGNES.VOIE_FINE, i0 = R.TUNNEL ? R.TUNNEL.ib : V.length;
+    for (let i = i0; i < V.length - 1; i += 1) {
+      const [ax, az] = V[i], [bx, bz] = V[i + 1];
+      if (Math.hypot(ax, az) < 450) break;
+      const L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L, nz = (bx - ax) / L;
+      for (let k = 0; k < 5 * densite; k += 1) {
+        const u = q(), lat = (q() < 0.62 ? -1 : 1) * (9 + q() * 70);
+        const x = ax + (bx - ax) * u + nx * lat, z = az + (bz - az) * u + nz * lat;
+        if (!libre(x, z, 1) || R.dansPont(x, z, 5)) continue;
+        const s = 0.5 + q() ** 2 * 2.6;
+        ajoute(x, z, s, s > 1.2 ? gros : moyens);
+      }
+    }
+  }
   const grappe = (x, z, n, s) => {
     for (let i = 0; i < n; i += 1) {
       const a = r() * 6.28, d = r() * r() * s * 8;
