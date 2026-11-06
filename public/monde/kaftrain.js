@@ -1408,8 +1408,8 @@
   const WIN = [170, 120, 860, 400];
   /* Le compartiment autour de la fenêtre : boiseries, rideaux, porte-bagages, applique, tablette et café, les deux
      banquettes face à face, un voyageur en face (companion) et moi. Rien ne bouge que par les cahots (bump) : quand la
-     voiture est calme, l'image l'est aussi. o : age, bump, day (1 le jour), me, view(c, win) (le pays derrière la vitre),
-     companion ({ person, sleep }), wood, seat (couleurs), ticket (le texte du billet). */
+     voiture est calme, l'image l'est aussi. o : age, bump, day (1 le jour), me, sit (voir plus bas), view(c, win) (le pays
+     derrière la vitre), companion ({ person, sleep }), wood, seat (couleurs), ticket (le texte du billet). */
   function compartment(c, o) {
     const [x0, y0, w, h] = WIN;
     const night = 1 - clamp(o.day ?? 1, 0, 1);
@@ -1671,19 +1671,21 @@
       }
     };
     bench(-120, 330, -110);
-    const drawSeated = (person, x, d, emote) => {
+    const drawSeated = (person, x, d, emote, g = c) => {
       if (!art || !person) return;
       const ghost = { ...person, body: { ...person.body, vx: 0, vy: 0, sit: true, ground: {}, aisle: false, climb: false, hop: false, d }, anim: { ...person.anim, turn: d }, vanish: 0, appear: 0, gesture: null, emote: emote ? { e: emote, at: performance.now() - 400, until: performance.now() + 9999 } : person.emote };
-      c.save();
-      c.translate(x, 594);
-      c.scale(2.6, 2.6);
-      art.drawCharacter(c, ghost, 0, 0, performance.now());
-      c.restore();
+      g.save();
+      g.translate(x, 594);
+      g.scale(2.6, 2.6);
+      art.drawCharacter(g, ghost, 0, 0, performance.now());
+      g.restore();
     };
     if (o.companion?.person) drawSeated(o.companion.person, 110, 1, o.companion.sleep ? 9 : 0);
-    // Ma banquette, et moi, qui regarde dehors.
+    // Ma banquette, et moi, qui regarde dehors. o.sit(c, paint), s'il est là, me peint lui-même (paint(g) : moi, dans
+    // le repère de la scène, sans les cahots) : la gare peut me peindre à part, pour découper la vitre à ma silhouette.
     bench(680, 520, 1080);
-    drawSeated(o.me, 930, -1, 0);
+    if (o.sit && o.me && art) o.sit(c, (g) => drawSeated(o.me, 930, -1, 0, g));
+    else drawSeated(o.me, 930, -1, 0);
     // Le soir : la voiture dans la pénombre, l'applique allumée.
     if (night > 0.02) {
       c.save();
@@ -1859,7 +1861,7 @@
   }
 
   /* D'Armadillo à Kafville : le désert (mesas, dunes, saguaros, rochers, un crâne de vache, un virevoltant), puis, à la
-     fin (p), la ville rose au loin, le château et ses tours, le cerisier. o : age, p, day. */
+     fin (p), la ville rose au loin, le château et ses tours, le cerisier. o : age, p, day, smoke (false : pas de fumée). */
   function desert(c, win, o) {
     const [x0, y0, w, h] = win;
     const { age, day } = o;
@@ -1958,7 +1960,7 @@
       }
     }
     poles(c, win, age, 1300);
-    smokeBy(c, win, age, day);
+    if (o.smoke !== false) smokeBy(c, win, age, day);
   }
 
   /* De Kafville à Armadillo : les lieux du Kafmonde (STAGES, trois choses chacun), des Toits aux dunes de l'Erg, et les
