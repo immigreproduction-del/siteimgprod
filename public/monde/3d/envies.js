@@ -52,7 +52,8 @@ export function vertige(iv, t) {
 const BLEU = "#3f6f9f", EMAIL = "#eef0ea", FERG = "#9aa2a8";
 /* Un peu plus grands que nature : à côté de ces personnages tout ronds, et vus de la caméra du jeu, un verre de 7 cm ne fait que trois points. Comme les chaises (mobilier.js).
    Les verres et les bouteilles sont ceux du décor (vaisselle.js), déjà à la taille du jeu : on les taille plus petits d'autant (S_V). */
-const GROS = 1.35, S_V = 1 / GROS, TASSE = 1.4;
+// La tasse suit les verres, grossis de 12 % (vaisselle.js).
+const GROS = 1.35, S_V = 1 / GROS, TASSE = 1.4 * 1.12;
 function tailler(faire) {
   const F = new Fabrique(), L = new Fabrique();
   const dessus = faire(F, L) ?? 0;
