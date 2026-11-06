@@ -1714,7 +1714,7 @@
   }
 
   // ---------- Le trajet jusqu'à la Gare (une scène par-dessus la toile, rien que pour moi) ----------
-  const trip = { departure: null, go: false, layer: null, raf: 0, started: 0, fantome: false, horloge: 0, vu: 0, retour: false };
+  const trip = { departure: null, go: false, layer: null, raf: 0, started: 0, fantome: false, horloge: 0, vu: 0, retour: false, suite: null, brumeVue: 0 };
   // Le trajet commence quand la queue du train a quitté l'écran (T.leave après le départ) : on le voit partir en entier.
   // Il dure le temps que le train met à entrer à la Gare Kafville (TRAVEL, ligne.js), moins le chargement : on y arrive
   // avec lui.
@@ -1749,7 +1749,7 @@
   function endTrip(fade = true) {
     cancelAnimationFrame(trip.raf);
     const layer = trip.layer;
-    Object.assign(trip, { layer: null, departure: null, go: false, started: 0, fantome: false, horloge: 0, vu: 0, retour: false });
+    Object.assign(trip, { layer: null, departure: null, go: false, started: 0, fantome: false, horloge: 0, vu: 0, retour: false, suite: null, brumeVue: 0 });
     if (!layer) return;
     if (!fade) { layer.remove(); return; }
     layer.style.opacity = "0";
@@ -2116,7 +2116,12 @@
     brumeFantome(t, dt);
     updateArrivals(crowd, t, train);
     // (Parti dans la 3D, ou en revenant : le trajet est fini, il ne recommence pas derrière le cadre.)
-    const ailleurs = Boolean(fantome.cadre || fantome.demande);
+    const ailleurs = Boolean(fantome.dedans || fantome.demande);
+    // Le fantôme est reparti sans moi : son cadre, ouvert à la sonnette, n'a plus lieu d'être.
+    if (fantome.cadre && !fantome.dedans && !trip.departure && fantome.departure === null && !(me && aboard.get(me.id)?.fantome)) {
+      fantome.cadre.remove();
+      Object.assign(fantome, { cadre: null, charge: false, pret3d: false, texteA: null });
+    }
     if (me && aboard.has(me.id) && train && !trip.departure && !ailleurs && (train.state === "depart" || train.phase >= T.shut)) trip.departure = train.departure;
     const boarded = me && aboard.get(me.id);
     if (boarded?.departure && !trip.departure && !ailleurs && t >= boarded.departure) trip.departure = boarded.departure;
@@ -2333,7 +2338,7 @@
   const ATTENTE = 8;           // entre la sonnette et le train : la brume monte sur la voie, un sifflet au loin
   const FANTOME_AVANT = 4;     // après son départ, le temps de le voir se dissoudre dans la brume ; puis la vitre
   const surBouton = (x, lane) => x >= BOUTON.x1 && x < BOUTON.x2 && lane >= onPorch.y1 && lane < onPorch.y2;
-  const fantome = { departure: null, dir: 1, retour: false, appui: 0, cadre: null, dedans: false, depuis: 0, minuteur: 0, demande: false, noir: null, descend: false, porte: 2, vu: -1, attente: -1, charge: false, pret3d: false, finA: null, texteA: null, ombre: 0 };
+  const fantome = { departure: null, dir: 1, retour: false, appui: 0, cadre: null, dedans: false, depuis: 0, minuteur: 0, demande: false, noir: null, descend: false, porte: 2, vu: -1, attente: -1, charge: false, pret3d: false, texteA: null, ombre: 0 };
   // Le même horaire qu'un vrai passage (T), mais à lui : il entre en gare dès qu'on l'appelle.
   function trainFantome(t) {
     if (fantome.departure === null) return null;
@@ -2375,6 +2380,7 @@
     Object.assign(fantome, { departure: t + PERIOD - T.arrive + ATTENTE, dir: 1, retour: false, vu: -1, attente: 0 });
     sfx("clac", x, 600, 0.5);
     say("bouton", x, y, "Dring, tout bas. Au loin, un sifflet qui n'est sur aucun horaire.", t, { dur: 3.4 });
+    ouvrirLa3D();
   }
   // La sonnette : une rosace de bois sombre, un bouton de laiton qui s'enfonce quand on le tient.
   function dessinerBouton(c) {
@@ -2443,38 +2449,54 @@
     if (avant < 0.8 && k >= 0.8) sfx("vapeur", 60, 900, 0.22);
   }
 
-  /* Le trajet du fantôme, morceau par morceau, sur son horloge : le pays pâle derrière la vitre, un banc de brume, encore le pays,
-     un tunnel et ses lanternes, le pays, puis le dernier tunnel, aussi long qu'il faut qu'Armadillo soit prête. Dès qu'elle l'est,
-     on file au dernier tunnel à la fin du morceau en cours. Les moments sombres (la brume épaisse, le noir entre deux lanternes) sont
-     ceux où l'on permet à la 3D de fabriquer : l'image peut s'y figer sans qu'on le voie. */
-  const MORCEAUX = [["pays", 4], ["brume", 3.6], ["pays", 3.4], ["tunnel", 4.6], ["pays", 3]];
+  /* Le trajet du fantôme, morceau par morceau, sur son horloge : le pays pâle derrière la vitre, puis un banc de brume qui tient tant
+     qu'Armadillo se fait (BRUME.tient au plus, à la montre), encore le pays, une autre brume s'il le faut… Quand elle est prête, la brume
+     se lève, un peu de pays, et le seul tunnel du trajet : ses lanternes passent sans à-coup (la 3D n'a plus rien à faire), puis on
+     bascule dans le noir entre deux d'entre elles, sur le vrai tunnel de la 3D. La brume épaisse est le seul moment où l'on permet
+     à la 3D de fabriquer : la vitre est toute blanche, rien ne bouge, l'image peut s'y figer sans qu'on le voie. */
+  const BRUME = { monte: 0.9, min: 1800, tient: 6500, descend: 0.9 };
+  const PAYS = { premier: 4, entre: 3.4, dernier: 2.6 };
   const LANTERNE = { periode: 1.15, debut: 0.6, vitesse: 1900 };
   function morceauFantome(a) {
     if (trip.retour) return { nom: "dernier", u: a + 0.4, d: Infinity };
-    const fin = fantome.finA ?? Infinity;
-    let t0 = 0;
-    for (const [nom, d] of MORCEAUX) {
-      if (t0 >= fin) break;
-      if (a < t0 + d) return { nom, u: a - t0, d, fin: t0 + d };
-      t0 += d;
+    const s = (trip.suite ||= { nom: "pays", t0: 0, d: PAYS.premier, epais: 0, leve: null });
+    for (let k = 0; k < 4; k += 1) {
+      const u = a - s.t0;
+      if (s.nom === "pays" && u >= s.d) {
+        if (fantome.pret3d) Object.assign(s, { nom: "dernier", t0: s.t0 + s.d, d: Infinity });
+        else Object.assign(s, { nom: "brume", t0: s.t0 + s.d, d: Infinity, epais: 0, leve: null });
+        continue;
+      }
+      if (s.nom === "brume") {
+        // Épaisse : on compte à la montre (les moments figés comptent aussi pour qui regarde).
+        if (u >= BRUME.monte && !s.epais) s.epais = performance.now();
+        const tenue = s.epais ? performance.now() - s.epais : 0;
+        if (s.leve === null && s.epais && tenue >= BRUME.min && (fantome.pret3d || tenue >= BRUME.tient)) s.leve = a;
+        if (s.leve !== null && a >= s.leve + BRUME.descend) {
+          Object.assign(s, { nom: "pays", t0: s.leve + BRUME.descend, d: fantome.pret3d ? PAYS.dernier : PAYS.entre });
+          continue;
+        }
+      }
+      break;
     }
-    return { nom: "dernier", u: a - t0, d: Infinity, fin: Infinity };
+    return { nom: s.nom, u: a - s.t0, d: s.d, leve: s.leve === null ? null : s.leve - s.t0, epais: s.epais };
   }
   const VITRE = [170, 120, 860, 400];
   function etatFantome(a) {
     const m = morceauFantome(a);
     const e = { m, brume: 0, noir: 0, lanternes: [], lueur: 0, sombre: false, calme: false, budget: 0, bascule: false, texte: 0 };
     if (m.nom === "brume") {
-      e.brume = smooth(0, 0.9, m.u) * (1 - smooth(m.d - 0.9, m.d, m.u));
+      e.brume = smooth(0, BRUME.monte, m.u) * (m.leve === null ? 1 : 1 - smooth(m.leve, m.leve + BRUME.descend, m.u));
       e.sombre = e.calme = e.brume > 0.995;
-      e.budget = 3500;
-    } else if (m.nom === "tunnel" || m.nom === "dernier") {
-      e.noir = smooth(0, 0.35, m.u) * (m.nom === "tunnel" ? 1 - smooth(m.d - 0.35, m.d, m.u) : 1);
+      // Plus de permission un peu avant qu'elle ne se lève : un morceau long ne la figerait pas à moitié levée.
+      e.budget = BRUME.tient - 900;
+    } else if (m.nom === "dernier") {
+      e.noir = smooth(0, 0.35, m.u);
       const [x0, , w] = VITRE;
       let pres = false;
       for (let n = 0; ; n += 1) {
         const tn = LANTERNE.debut + n * LANTERNE.periode;
-        if (tn > m.u + 1 || (m.nom === "tunnel" && tn > m.d - 0.6)) break;
+        if (tn > m.u + 1) break;
         const x = x0 + w + 160 - (m.u - tn) * LANTERNE.vitesse;
         if (x < x0 - 220 || x > x0 + w + 220) continue;
         pres = true;
@@ -2483,11 +2505,12 @@
       }
       e.sombre = e.noir > 0.98 && !pres;
       e.calme = e.noir > 0.98 && !pres;
-      e.budget = m.nom === "dernier" ? 2200 : 1500;
+      e.budget = 2200;
+      // Deux lanternes passent, puis la bascule dans le noir d'après.
       if (fantome.pret3d && !trip.retour) {
         fantome.texteA ??= a;
         e.texte = smooth(fantome.texteA, fantome.texteA + 0.6, a);
-        e.bascule = e.sombre && a > fantome.texteA + 1.4 && a > 8;
+        e.bascule = e.sombre && a > fantome.texteA + 2.5 && a > 8;
       }
     }
     return e;
@@ -2578,6 +2601,10 @@
     }
     c.restore();
     if (!e.calme && Math.floor(a / 0.7) !== Math.floor((a - 0.017) / 0.7)) window.WorldSound?.play("clac", { x: W / 2, vol: e.noir > 0.5 ? 0.35 : 0.5 });
+    const etait = trip.brumeVue ?? 0;
+    trip.brumeVue = e.brume;
+    if (etait < 0.6 && e.brume >= 0.6) window.WorldSound?.play("sifflet", { x: W * 0.8, vol: 0.16 });
+    if (etait > 0.6 && e.brume <= 0.6 && e.m.leve !== null) window.WorldSound?.play("vapeur", { x: W / 2, vol: 0.22 });
     return e;
   }
   // La conduite de la 3D : une permission par moment sombre, tant que ce noir n'a pas trop duré ; prête, la bascule dans le noir.
@@ -2593,8 +2620,13 @@
       cadre.contentWindow?.postMessage({ type: "armadillo3d:feu", ms: 280 }, location.origin);
     }
   }
-  // Le cadre de la 3D, ouvert au départ du trajet, invisible. Elle fabrique quand on le lui permet ; si elle se tait trop longtemps, on renonce.
+  /* Le cadre de la 3D, invisible : ouvert dès la sonnette, il se télécharge pendant que la brume monte et qu'on monte à bord, mais ne
+     fabrique qu'une fois le trajet commencé, quand on le lui permet. En route, si elle se tait trop longtemps, on renonce. */
   function versLa3D(me) {
+    ouvrirLa3D();
+    attendreLa3D(me, 40000);
+  }
+  function ouvrirLa3D() {
     if (fantome.cadre) return;
     const cadre = document.createElement("iframe");
     const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
@@ -2603,8 +2635,7 @@
     cadre.setAttribute("allow", "fullscreen; autoplay");
     Object.assign(cadre.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", border: "0", zIndex: "2147483000", background: "#040309", opacity: "0", pointerEvents: "none" });
     document.body.append(cadre);
-    Object.assign(fantome, { cadre, dedans: false, depuis: performance.now(), charge: false, pret3d: false, finA: null, texteA: null, ombre: 0 });
-    attendreLa3D(me, 40000);
+    Object.assign(fantome, { cadre, dedans: false, depuis: performance.now(), charge: false, pret3d: false, texteA: null, ombre: 0 });
   }
   function attendreLa3D(me, ms) {
     clearTimeout(fantome.minuteur);
@@ -2666,12 +2697,11 @@
     if (type === "armadillo3d:charge") {
       // Elle attend la permission de fabriquer le morceau suivant : elle vit, on l'attend encore.
       fantome.charge = true;
-      if (!fantome.dedans) attendreLa3D(lastCrowd.find((q) => q.isMe), 30000);
+      if (!fantome.dedans && trip.fantome) attendreLa3D(lastCrowd.find((q) => q.isMe), 30000);
     } else if (type === "armadillo3d:pret") {
+      // La brume se lève (ou le pays finit), puis le dernier tunnel (morceauFantome).
       fantome.pret3d = true;
       clearTimeout(fantome.minuteur);
-      // On file au dernier tunnel à la fin du morceau en cours (ou l'on y est déjà).
-      if (trip.fantome && fantome.finA === null) fantome.finA = morceauFantome(trip.horloge).fin;
     } else if (type === "armadillo3d:retour") revenirDeLa3D();
   });
   // Le retour : si la voie est libre, le fantôme entre en gare par la droite avec moi à sa vitre ; sinon, il m'a posé sans se montrer.
@@ -2720,7 +2750,7 @@
     fantome.cadre?.remove();
     fantome.noir?.remove();
     document.getElementById("mondeStage")?.style.removeProperty("visibility");
-    Object.assign(fantome, { departure: null, cadre: null, dedans: false, noir: null, demande: false, descend: false, appui: 0, vu: -1, attente: -1, charge: false, pret3d: false, finA: null, texteA: null, ombre: 0 });
+    Object.assign(fantome, { departure: null, cadre: null, dedans: false, noir: null, demande: false, descend: false, appui: 0, vu: -1, attente: -1, charge: false, pret3d: false, texteA: null, ombre: 0 });
   }
 
   // Partir de la gare : le trajet s'efface, ceux qu'on avait fait monter redeviennent visibles.

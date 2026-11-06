@@ -18,7 +18,7 @@ import { majEau } from "./eau.js";
 import { preparerMemoire, lire, garder, ecrireMemoire } from "./memoire.js";
 import { creerEnvies } from "./envies.js";
 import { etape as morceau, duKafmonde } from "./etapes.js";
-import { prechaufferChevaux } from "./cheval.js";
+import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -71,6 +71,8 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 9000);
 // Ce que le navigateur a gardé de la dernière visite (memoire.js) : les chevaux, les hauteurs du terrain.
 await preparerMemoire({ chevaux: ["./cheval.js", "./fabrique.js"], terrain: ["./relief.js", "./terrain.js"], relief: ["./relief.js"] });
 R.poserGrilleDesHauteurs(lire("relief", "grille"));
+// Les chevaux se fabriquent à part, dans leur atelier (atelier.js), pendant tout le reste.
+lancerAtelierChevaux();
 const { soleil, ambiance, occultants, leSaloon, leDecor } = await construire(scene, QUALITES[idQualite], morceau);
 await morceau("ciel");
 const ciel = creerCiel(scene, soleil, ambiance, QUALITES[idQualite]);
@@ -85,8 +87,8 @@ const corps = creerCorps(dx, dz);
 // On peut quitter la ville et marcher dans le désert, jusqu'à ces limites.
 const limites = P.LIMITES;
 const perso = creerPerso(scene);
-// Les chevaux d'abord, un modèle par morceau : c'est le plus long à fabriquer.
-await prechaufferChevaux(leDecor.qualite || {}, morceau);
+// Les modèles simples des chevaux, venus de leur atelier (on attend sans rien bloquer) ; les fins arriveront en route.
+await attendreChevaux(1);
 await morceau("vie");
 const vie = creerVie(scene, leDecor, solides);
 await morceau("avant-plans");
@@ -841,11 +843,75 @@ function suivreKafmonde() {
   setTimeout(() => { voile.classList.add("moyen"); voile.classList.add("noir"); }, 1900);
   setTimeout(() => versKafmonde("retour"), 3300);
 }
+/* Les dessins (les programmes de la carte graphique) se préparent en parallèle, dans le pilote, sans arrêter la page : sans cela, la première
+   image les prépare tous d'un coup (plus de 3 s la première fois). Pour n'en oublier aucun, on fait d'abord une image « à blanc » : three.js
+   passe partout où il dessinerait (les cartes d'ombre, chaque passe de l'image), mais rien n'est dessiné ; on note seulement quoi, avec quoi
+   et dans quel cadre. Puis on prépare tout cela, plus tout le monde, même ce qu'on ne voit pas encore (les lointains, les intérieurs), avec
+   les lumières de chaque couche. On attend que le pilote ait fini : la page, elle, continue de tourner. */
+async function compilerEnParallele() {
+  const vraiDessin = renderer.renderBufferDirect, vraiRendu = renderer.render;
+  const vus = new Map(), copies = new Map(), derniers = new Map();
+  let enCours = null;
+  /* three.js dessine les cartes d'ombre avant de compter les lumières de la passe : elles voient encore celles de la passe d'avant sur la même
+     scène (au jour, celle du ciel, sans lumière), mais savent déjà qu'il y a des ombres. Une couche où il n'y a aucune lumière tient lieu de « rien encore ». */
+  const SANS = 1 << 30;
+  renderer.render = function (s, c) {
+    const avant = enCours;
+    enCours = { s, masque: c.layers.mask, ombres: derniers.get(s) ?? SANS };
+    derniers.set(s, c.layers.mask);
+    try { return vraiRendu.call(this, s, c); } finally { enCours = avant; }
+  };
+  renderer.renderBufferDirect = function (cam, s, geo, mat, obj) {
+    // La matière des cartes d'ombre est une seule pour beaucoup d'objets : three.js la retouche à chacun (face, transparence découpée). On en garde une copie par réglage.
+    if (mat !== obj.material && (mat.isMeshDepthMaterial || mat.isMeshDistanceMaterial)) {
+      const k = `${mat.uuid}:${mat.side}:${mat.alphaTest > 0}:${mat.map?.uuid}:${mat.alphaMap?.uuid}:${!!mat.displacementMap}`;
+      if (!copies.has(k)) copies.set(k, mat.clone());
+      mat = copies.get(k);
+    }
+    const c = enCours || { s: scene, masque: 1, ombres: SANS }, ecran = renderer.getRenderTarget() === null;
+    const k = s ? `${s.uuid}:${c.masque}:${ecran}` : `ombre:${c.s.uuid}:${c.ombres}:${c.masque}`;
+    let g = vus.get(k);
+    if (!g) vus.set(k, (g = s ? { sc: s, masque: c.masque, ecran, liste: new Map() } : { sc: c.s, masque: c.ombres, ombreDe: c.masque, ecran, liste: new Map() }));
+    let m = g.liste.get(obj);
+    if (!m) g.liste.set(obj, (m = new Set()));
+    m.add(mat);
+  };
+  try { rendu.rendre(scene, camera, ciel.etat); } catch (e) { console.warn("image à blanc", e); }
+  finally { renderer.renderBufferDirect = vraiDessin; renderer.render = vraiRendu; }
+  rendu.oublierOmbres();
+  // Les reflets des vitres (majReflets) voient la ville et le ciel ensemble, avec le soleil : une couche de plus à préparer.
+  if (![...vus.values()].some((g) => g.sc === scene && g.masque === 5)) vus.set("reflets", { sc: scene, masque: 5, ecran: false, liste: new Map() });
+  const cible = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  const cam = new THREE.PerspectiveCamera();
+  // Pour les cartes d'ombre : une lumière qui n'en est pas une (three.js ne la compte pas), mais qui porte ombre.
+  const porteOmbre = { isLight: true, castShadow: true, layers: { test: () => true } };
+  for (const g of vus.values()) {
+    await morceau("compilation-suite");
+    cam.layers.mask = g.masque;
+    const objets = [];
+    for (const [o, mats] of g.liste) for (const m of mats) { if (m === o.material) objets.push(o); else { const p = Object.create(o); p.material = m; objets.push(p); } }
+    let cadre = g.sc;
+    if (g.ombreDe === undefined && g.sc === scene) scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.layers.test(cam.layers)) objets.push(o); });
+    if (g.ombreDe !== undefined) {
+      const sc = g.sc;
+      cadre = { traverseVisible(f) { sc.traverseVisible((o) => { if (o.isLight) f(o); }); f(porteOmbre); } };
+    }
+    renderer.setRenderTarget(g.ecran ? null : cible);
+    try { renderer.compile({ traverse: (f) => objets.forEach(f), traverseVisible() {} }, cam, cadre); } catch (e) { console.warn("compilation", e); }
+  }
+  renderer.setRenderTarget(null);
+  cible.dispose();
+  performance.mark("a3d:compilation-attente");
+  const t0 = performance.now();
+  while (!renderer.info.programs.every((p) => p.isReady()) && performance.now() - t0 < 30000) await new Promise((ok) => setTimeout(ok, 16));
+}
 /* Venue du Kafmonde : on se pose dans le tunnel, puis l'on dessine d'avance, jamais montré, ce qu'on verra en sortant et en ville : chaque
    dessin se prépare à sa première image (c'est long, la première fois), et ce sera fait dans un moment sombre du trajet, pas au grand jour. */
 async function preparerLArrivee() {
   await morceau("train");
   arriverEnTrain({ retenu: true });
+  await morceau("compilation");
+  await compilerEnParallele();
   await morceau("vue-tunnel");
   tic(1 / 60, performance.now());
   const t = vie.train, dT = t.dTunnel ?? t.arrets[0].d - 1100;
@@ -1064,6 +1130,7 @@ function tic(dt, now) {
     cumul12 += dt;
     if (cumul12 >= 1 / 12) { vie.maj(cumul12, now, corps, camera, e, innerHeight); cumul12 = 0; }
   } else vie.maj(dt, now, corps, camera, e, innerHeight);
+  vie.troupeau.affiner();
   avantPlans.maj(camera, Boolean(CAMERAS[idCamera].avantPlans) && !corps.abord, ciel.etat);
   if (abord) {
     majAbordMonde();
@@ -1141,6 +1208,7 @@ choisirCamera(idCamera);
 marquerReglages();
 const departTrain = parametres.get("depart") === "train-fantome";
 if (duKafmonde && departTrain) await preparerLArrivee();
+else { await morceau("compilation"); await compilerEnParallele(); }
 await morceau("premiere-image");
 requestAnimationFrame(image);
 
