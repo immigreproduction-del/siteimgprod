@@ -92,6 +92,8 @@ export function construirePiece(p) {
 
   // ---- Les meubles.
   const lampes = [], rais = [], miroirs = [];
+  // Ce qui montre le jour du dehors (les vitres, le fond des portes de la gare), et sa couleur de plein jour : le soir, tout s'assombrit ensemble.
+  const jours = [];
   const VEC = new THREE.Vector3();
   const ajouteLampe = (g, lx, ly, lz, o) => {
     g.updateWorldMatrix(true, false);
@@ -498,6 +500,7 @@ export function construirePiece(p) {
          Collés à un ou deux centimètres, la vitre blanche passait devant les petits bois dès qu'on regardait de loin ou de biais. */
       boite(1.1, 1.5, 0.025, A.uni("#b98a54"), g).position.set(0, 1.85, 0.0175);
       const jourVitre = new THREE.MeshBasicMaterial({ color: new THREE.Color("#e6f2f5").multiplyScalar(1.25) });
+      jours.push({ m: jourVitre, c: jourVitre.color.clone() });
       const v = boite(0.92, 1.32, 0.02, jourVitre, g, null);
       v.position.set(0, 1.85, 0.06);
       {
@@ -633,7 +636,6 @@ export function construirePiece(p) {
      deux mètres : un simple dégradé, ciel pâle en haut, sable en bas, sans rien dessiné dedans. Un paysage peint (un fort, des maisons) s'y voyait
      comme un décor de théâtre ; la lumière seule se lit comme le dehors, aussi clair que les vitres. Il part avec son mur quand celui-ci s'efface :
      il serait alors entre la caméra et la pièce. */
-  let jourPorte = null;
   if (p.porteNord) {
     const lumiere = K.peinture(8, 256, (g, W, H) => {
       const d = g.createLinearGradient(0, 0, 0, H);
@@ -646,7 +648,7 @@ export function construirePiece(p) {
     });
     const jour = new THREE.MeshBasicMaterial({ color: "#ffffff", map: lumiere });
     // Ce jour suit l'heure (main.js, lumieresDedans) : le soir, la porte ouvre sur la nuit, pas sur un plein midi.
-    jourPorte = jour;
+    jours.push({ m: jour, c: jour.color.clone() });
     for (const [i, px, pz, rot] of [[2, u, d / 2 + 2.2, Math.PI], [0, p.porteNord.u, -d / 2 - 2.2, 0]]) {
       const v = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.6), jour);
       v.position.set(px, 1.7, pz);
@@ -697,9 +699,20 @@ export function construirePiece(p) {
       mat.needsUpdate = true;
     }
   };
+  /* Le jour de la pièce, que main.js (lumieresDedans) teinte selon l'heure : celui de l'étage s'il y en a un, et celui des vitres et des portes d'en bas.
+     Les fenêtres n'éclairaient déjà plus la nuit ; leurs vitres restaient pourtant blanches comme à midi. */
+  const jourPiece = {
+    color: {
+      setRGB(r, v, b) {
+        dessus?.jour?.color.setRGB(r, v, b);
+        for (const j of jours) j.m.color.setRGB(j.c.r * r, j.c.g * v, j.c.b * b);
+        return this;
+      },
+    },
+  };
   return {
     lampes, rais, capturer,
-    p, scene, solides, limites, occultants, jour: dessus?.jour ?? jourPorte,
+    p, scene, solides, limites, occultants, jour: jourPiece,
     maj(dt, now, corps, camera) {
       for (const q of gens) {
         let vx = 0, vz = 0;
