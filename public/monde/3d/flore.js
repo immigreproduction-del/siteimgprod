@@ -872,6 +872,8 @@ export function boulePiquante(graine = 3331, fin = true) {
 // ---------------------------------------------------------------------------------------- les matières
 const uTemps = { value: 0 };
 const uPerso = { value: new THREE.Vector2() };
+// uEfface : 0 pendant le montage de l'arrivée en train. La caméra y est posée loin du perso ; couper ce qui passe entre eux ferait clignoter les plantes au passage du train.
+const uEfface = { value: 1 };
 function materiau(nom, o = {}) {
   const m = new THREE.MeshBasicMaterial({ color: "#ffffff", vertexColors: true, side: o.deuxFaces ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide });
   m.userData.g = { rugueux: { value: o.rugueux ?? 0.85 }, encre: { value: o.encre ?? 1 }, pied: { value: o.pied ?? 0 } };
@@ -885,12 +887,12 @@ function materiau(nom, o = {}) {
           float qP = clamp(dot(oVent.xz - aP, bP) / max(dot(bP, bP), 0.001), 0.0, 1.0);
           vec2 eP = oVent.xz - aP - bP * qP;
           float rP = length(instanceMatrix[0].xyz) * 0.55 + 0.6;
-          if (qP < 0.97 && dot(eP, eP) < rP * rP) vCoupeP = oVent.y + 1.1;
+          if (uEfface > 0.5 && qP < 0.97 && dot(eP, eP) < rP * rP) vCoupeP = oVent.y + 1.1;
         }` : `
         // Une grande plante entre la caméra et le perso s'efface : son ombre reste au sol, comme pour un bâtiment.
         {
           float hPlante = length(instanceMatrix[1].xyz);
-          if (hPlante > 1.0) {
+          if (hPlante > 1.0 && uEfface > 0.5) {
             vec2 aP = cameraPosition.xz, bP = uPerso - aP;
             float qP = clamp(dot(oVent.xz - aP, bP) / max(dot(bP, bP), 0.001), 0.0, 1.0);
             vec2 eP = oVent.xz - aP - bP * qP;
@@ -901,7 +903,8 @@ function materiau(nom, o = {}) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTemps = uTemps;
     s.uniforms.uPerso = uPerso;
-    s.vertexShader = `attribute float aVent; uniform float uTemps; uniform vec2 uPerso;${o.arbre ? " varying float vCoupeP;" : ""}\n${s.vertexShader}`
+    s.uniforms.uEfface = uEfface;
+    s.vertexShader = `attribute float aVent; uniform float uTemps, uEfface; uniform vec2 uPerso;${o.arbre ? " varying float vCoupeP;" : ""}\n${s.vertexShader}`
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vec3 oVent = instanceMatrix[3].xyz;
         float vt = sin(uTemps * 1.6 + oVent.x * 0.31 + oVent.z * 0.23) * 0.5 + sin(uTemps * 3.7 + oVent.x * 0.8 + position.y * 3.0) * 0.2;
@@ -968,12 +971,13 @@ class Espece {
       this.iB.castShadow = this.ombre && this.ombreLoin;
     }
   }
-  remplir(cx, cz) {
+  // k : on repousse la bascule vers la version fine (le montage de l'arrivée, voir flore().maj). La limite lointaine, elle, ne bouge pas.
+  remplir(cx, cz, k = 1) {
     if (!this.n) return;
     this.dernier = [cx, cz];
     const L = this.liste, H = this.iH.instanceMatrix.array, CH = this.iH.instanceColor.array, B = this.iB?.instanceMatrix.array, CB = this.iB?.instanceColor.array;
     const Mo = this.iM?.instanceMatrix.array, CM = this.iM?.instanceColor.array;
-    const r1 = this.loinH * this.loinH, r2 = this.loinB * this.loinB, rM = this.loinM * this.loinM;
+    const r1 = Math.min(this.loinH * k, this.loinB) ** 2, r2 = this.loinB * this.loinB, rM = Math.max(this.loinM * this.loinM, r1);
     let nh = 0, nb = 0, nm = 0;
     for (let i = 0; i < this.n; i += 1) {
       const dx = L[i * 8] - cx, dz = L[i * 8 + 2] - cz, d = dx * dx + dz * dz;
@@ -1005,6 +1009,22 @@ class Espece {
     if (this.iM) poser(this.iM, nm);
     if (this.iB) poser(this.iB, nb);
   }
+}
+
+/* D'où l'on règle les plantes et les pierres : le perso, ou la caméra du montage de l'arrivée (main.js passe alors sa position, un Vector3).
+   saut : le centre a sauté (une coupe du montage, un perso déplacé d'un coup, le passage de l'un à l'autre). Il faut alors tout refaire sur-le-champ :
+   espèce par espèce, on verrait les plantes changer de dessin par paquets, pendant une demi-seconde, alors que rien ne bouge.
+   k : la caméra du montage est basse, au ras des herbes, et le plan est court ; le dessin fin y va un peu plus loin, pour que sa bascule se voie moins. */
+function suiviDuCentre() {
+  let ax = 1e9, az = 1e9, avantRegard = null;
+  return (c) => {
+    const regard = Boolean(c.isVector3);
+    const saut = regard !== avantRegard || Math.hypot(c.x - ax, c.z - az) > 6;
+    ax = c.x;
+    az = c.z;
+    avantRegard = regard;
+    return { regard, saut, k: regard ? 1.5 : 1 };
+  };
 }
 
 // ---------------------------------------------------------------------------------------- la population
@@ -1293,24 +1313,28 @@ export function flore(libre, qualite = {}) {
   const liste = Object.values(especes);
   let total = 0;
   for (const e of liste) { e.batir(groupe); total += e.n || 0; }
-  // Un peu à chaque image : c'est invisible, et ça ne coûte rien.
-  let tour = 0, debut = true;
+  /* Un peu à chaque image : c'est invisible, et ça ne coûte rien. Le centre est le perso ; pendant le montage de l'arrivée en train, main.js passe
+     la position de la caméra (un Vector3) : elle est posée loin du perso, et les plantes qu'on voit sont autour d'elle, pas autour de la voiture qui passe. */
+  let tour = 0;
+  const suivi = suiviDuCentre();
   return {
     inst: groupe,
     nb: total,
     maj(t, corps) {
       uTemps.value = t;
       if (!corps) return;
+      const { regard, saut, k } = suivi(corps);
+      uEfface.value = regard ? 0 : 1;
       uPerso.value.set(corps.x, corps.z);
-      if (debut) {
-        for (const e of liste) e.remplir(corps.x, corps.z);
-        debut = false;
+      if (saut) {
+        for (const e of liste) e.remplir(corps.x, corps.z, k);
         return;
       }
-      for (let k = 0; k < 2; k += 1) {
+      // La caméra du montage file avec le train, à quinze mètres par seconde : on suit plus vite, pour que la bascule du dessin fin se fasse par petites bandes.
+      for (let i = 0, n = regard ? 8 : 2; i < n; i += 1) {
         const e = liste[tour];
         tour = (tour + 1) % liste.length;
-        if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * 0.08) e.remplir(corps.x, corps.z);
+        if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * k * 0.08) e.remplir(corps.x, corps.z, k);
       }
     },
   };
@@ -1440,16 +1464,20 @@ export function pierres(libre, qualite = {}) {
   }
   const liste = [...gros, ...moyens, ...gravier];
   for (const e of liste) e.batir(groupe);
-  let tour = 0, debut = true;
+  let tour = 0;
+  const suivi = suiviDuCentre();
+  // Comme pour les plantes : le centre est le perso, ou la caméra du montage ; après un saut, tout est refait d'un coup.
   groupe.userData.maj = (corps) => {
-    if (debut) {
-      for (const e of liste) e.remplir(corps.x, corps.z);
-      debut = false;
+    const { regard, saut, k } = suivi(corps);
+    if (saut) {
+      for (const e of liste) e.remplir(corps.x, corps.z, k);
       return;
     }
-    const e = liste[tour];
-    tour = (tour + 1) % liste.length;
-    if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * 0.1) e.remplir(corps.x, corps.z);
+    for (let i = 0, n = regard ? 3 : 1; i < n; i += 1) {
+      const e = liste[tour];
+      tour = (tour + 1) % liste.length;
+      if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * k * 0.1) e.remplir(corps.x, corps.z, k);
+    }
   };
   return groupe;
 }
