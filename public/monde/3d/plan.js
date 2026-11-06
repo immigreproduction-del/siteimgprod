@@ -519,8 +519,14 @@ export function plantes() {
   };
   const saguaros = [], josues = [], rochers = [];
   // Les saguaros, en colonies, de plus en plus nombreux quand on s'éloigne : on en voit des milliers de haut, disent ceux qui y sont allés.
+  /* Sauf à l'ouest, au-delà de la gare : dans l'intro de RDR1, c'est une plaine de broussailles où l'on n'en voit que de loin en loin.
+     On en garde un sur trois, au hasard de leur place (pas avec r : les rochers et les arbres de Josué tirés après ne bougent pas). */
+  const aLOuest = (x, z) => x < -75 && Math.abs(Math.atan2(z, -x)) < 1.2;
+  const auHasard = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
   tire(1500, 92, 1600, 2.2, (x, z) => fbm(x * 0.007 + 3, z * 0.007, 3) > 0.47, (x, z) => {
-    saguaros.push({ x, z, h: 2.6 + r() * 3.4, v: Math.floor(r() * 4), solide: Math.hypot(x, z) < 520 });
+    const h = 2.6 + r() * 3.4, v = Math.floor(r() * 4);
+    if (aLOuest(x, z) && auHasard(x, z) > 0.33) return;
+    saguaros.push({ x, z, h, v, solide: Math.hypot(x, z) < 520 });
   });
   // Trois tout près : on les voit depuis le dispensaire, comme sur le dessin.
   for (const [px, py] of [[40, 440], [20, 500], [12, 395]]) {
