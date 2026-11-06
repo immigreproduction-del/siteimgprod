@@ -505,7 +505,8 @@ function equipements() {
   const fils = [];
   const poteauTelegraphe = (x, z, a) => {
     const g = new THREE.Group();
-    const y0 = R.hauteur(x, z);
+    // Le pied sur le vrai sol, un peu enfoncé : la grille de hauteur() lisse les talus de la voie, et le poteau flottait au-dessus.
+    const y0 = Math.min(R.hauteur(x, z), R.solSous(x, z, 0.15)) - 0.05;
     g.position.set(x, y0, z);
     g.rotation.y = a;
     groupe.add(g);
