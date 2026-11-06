@@ -373,10 +373,13 @@ export function construireSaloon(p) {
   };
   const lampe = (x, y, z, r, i, phase, c = [1, 0.7, 0.4]) => lampes.push({ x, y, z, r, c, i, phase });
   // Une chaise : on peut monter dessus. Le dessus de son assise, une empreinte à sa mesure.
+  // Chacune est notée dans sieges, avec la table qu'elle regarde : on peut s'y asseoir (voir envies.js). Le dossier est à l'arrière : on regarde vers (sin a, cos a).
+  const sieges = [];
   const chaiseS = (F, x, z, a, o = {}) => {
     const y = o.y ?? 0;
     Mo.chaise(F, x, z, a, o);
     R(x - 0.2, z - 0.2, x + 0.2, z + 0.2, y, y + 0.585, "chaise");
+    sieges.push({ x, z, y: y + 0.585, a, table: o.table || null });
   };
   const tVert = papier("#7d7d52", "#5c5e3a"), tRouge = papier("#5a1c1a", "#7a2e28"), tMed = medaillon(), tTapis = motifTapis();
   const mTapis = () => K.toon("#ffffff", { map: tTapis, vertexColors: true, rugueux: 0.92, encreOk: 0.25, pied: 0, garde: 1 });
@@ -1261,7 +1264,7 @@ export function construireSaloon(p) {
   tables.forEach(([x, z, n], i) => {
     Mo.tablePoker(F, x, z, { tapis: "#3a2214", c: "#2f1a0d" });
     Mo.surLaTable(F, x, z, { cartes: false, joueurs: n, bouteille: true });
-    placer(x, z, n, 0.3 + i).forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI));
+    placer(x, z, n, 0.3 + i).forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI, { table: { x, z, y: 0.8, r: 0.72 } }));
     R(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0, 0.78, "table");
     lampeTable(F, x + 0.18, 0.76, z - 0.12, 5.2, 1.7);
   });
@@ -1270,8 +1273,8 @@ export function construireSaloon(p) {
     const x = -1.8, z = 4.2;
     F.boite("bois", 0.96, 0.05, 0.96, { x, y: 0.74, z, c: "#3a2214", ch: 0.012 });
     for (const [dx, dz] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) F.boite("bois", 0.06, 0.72, 0.06, { x: x + dx, y: 0.36, z: z + dz, c: "#2f1a0d", fil: "y", ch: 0.008 });
-    chaiseS(F, x - 0.72, z, Math.PI / 2);
-    chaiseS(F, x + 0.72, z, -Math.PI / 2);
+    chaiseS(F, x - 0.72, z, Math.PI / 2, { table: { x, z, y: 0.77, r: 0.48 } });
+    chaiseS(F, x + 0.72, z, -Math.PI / 2, { table: { x, z, y: 0.77, r: 0.48 } });
     R(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 0, 0.77, "table");
     Mo.bout(F, x, 0.77, z, 0.86);
     Mo.verre(F, x - 0.2, 0.77, z + 0.12, 0.8);
@@ -1380,7 +1383,7 @@ export function construireSaloon(p) {
     F.boite("mat", 3.8, 0.014, 4.0, { x: 8.45, y: 0.011, z: -0.2, c: "#4a2a24", ch: 0.002 });
     Mo.tablePoker(F, 8.45, -0.2, { tapis: "#1f4f3c" });
     Mo.surLaTable(F, 8.45, -0.2, { cartes: true, joueurs: 5, bouteille: true });
-    placer(8.45, -0.2, 5, 0.5).forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI));
+    placer(8.45, -0.2, 5, 0.5).forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI, { table: { x: 8.45, z: -0.2, y: 0.8, r: 0.72, poker: true } }));
     R(7.85, -0.8, 9.05, 0.4, 0, 0.78, "table");
     Mo.lampeSuspendue(F, 8.45, 1.95, -0.2, { abat: "#2d4a3a", haut: 0.86, large: 0.34 });
     lampe(8.45, 1.6, -0.2, 5.8, 3.0, 13);
@@ -1532,6 +1535,17 @@ export function construireSaloon(p) {
     { g: 53, x: 3.9, z: -6, y: H1, chemin: [[3.9, 1.2, 8], [3.9, -6.6, 7]], vit: 0.8, face: [0, -3] }, { g: 56, x: -1.14, z: 2.48, y: H1, face: [-1.14, -2] }, { g: 59, x: 2.1, z: 6.3, y: H1 + assis, face: [2.1, 3] },
   ];
   const gens = qui.map((q) => ({ f: creerFigurant(scene, q.g), ...q, xc: q.x, zc: q.z, yc: q.y ?? 0, etape: 0, attend: Math.random() * 3 }));
+  // Une chaise où un client est déjà installé n'est pas libre.
+  for (const s of sieges) s.pris = gens.some((q) => !q.chemin && Math.abs(q.yc - (s.y - 0.585)) < 0.6 && Math.hypot(q.x - s.x, q.z - s.z) < 0.55);
+  /* Ce que les envies du saloon ont besoin de savoir (envies.js) : où l'on s'accoude au comptoir, où le barman sert et où il prend la bouteille, le poêle et sa cafetière,
+     les chaises, le piano et les crachoirs ; et qui sert. Le comptoir court du nord au sud : le client à l'ouest (x = 0,72), le verre posé au bord (x = 1,4), le barman sur son estrade.
+     Le barman sert à plus d'un mètre du bord de son côté : plus près, le plateau du comptoir (85 cm de profondeur) cacherait son visage. Il verse devant lui, pose le verre au fond du plateau, le fait glisser. */
+  const envies = {
+    comptoir: { xClient: 0.72, xVerre: 1.4, xVerse: 1.9, yDessus: 1.17, xBarman: 3.1, xEtagere: 3.92, z0: -5.15, z1: 2.25, cafe: [3.5, 3.82], rye: -3.75, biere: 0.37 },
+    poele: { x: 3.5, y: 1.0, z: 4.5 },
+    sieges, piano: { x: -4.4, z: -7.45, y: 0.75, touches: [-4.4, -7.95] }, crachoirs: [[0.94, -5.0, 0.17], [0.94, 2.0, 0.17], [0.72, 3.05, 0.16]],
+    barman: gens.find((q) => q.g === 2), serveuse: gens.find((q) => q.g === 38), pianiste: gens.find((q) => q.g === 41),
+  };
 
   // Les murs en dernier : c'est eux qui ont le dernier mot quand un meuble nous pousse.
   // Les murs en dernier : ils ont le dernier mot sur ce qu'un meuble aurait poussé. Et on ne marche pas sur leur haut.
@@ -1556,11 +1570,16 @@ export function construireSaloon(p) {
     miroirMat.needsUpdate = true;
   };
   return {
-    lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.52, contour: MURS,
+    lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.52, contour: MURS, envies,
     maj(dt, now, corps, camera) {
       for (const q of gens) {
         let vx = 0, vz = 0;
-        if (q.chemin) {
+        if (q.pilote) {
+          // Mené par une envie (envies.js) : le barman qui va chercher la bouteille, la serveuse qui porte l'assiette. Tout droit, puis il attend là.
+          const c = q.pilote, dx = c.x - q.xc, dz = c.z - q.zc, n = Math.hypot(dx, dz);
+          c.la = n < 0.04;
+          if (!c.la) { const v = Math.min(c.vit ?? 1.6, n / Math.max(dt, 1e-3)); vx = (dx / n) * v; vz = (dz / n) * v; q.xc += vx * dt; q.zc += vz * dt; }
+        } else if (q.chemin) {
           if (q.attend > 0) q.attend -= dt;
           else {
             const c = q.chemin[q.etape];
@@ -1570,13 +1589,14 @@ export function construireSaloon(p) {
           }
         }
         // Le plancher sous ses pieds : il suit les marches de l'escalier.
-        const assisLa = q.y !== undefined && !q.chemin;
+        const assisLa = q.y !== undefined && !q.chemin && !q.pilote;
         const yVise = assisLa ? q.y : solSous(solides, q.xc, q.zc, q.yc + 0.34);
         q.yc += (yVise - q.yc) * Math.min(1, dt * 12);
-        // Tous regardent ce qui les occupe, et se tournent quand on s'approche.
+        // Tous regardent ce qui les occupe, et se tournent quand on s'approche. Celui qu'une envie mène regarde ce qu'il fait.
         const ex = corps.x - q.xc, ez = corps.z - q.zc;
         const proche = ex * ex + ez * ez < 7 && Math.abs(corps.y - q.yc) < 1;
-        const fx = proche ? ex : q.face ? q.face[0] - q.xc : 0, fz = proche ? ez : q.face ? q.face[1] - q.zc : 0;
+        const vers = q.pilote?.face || (proche ? [corps.x, corps.z] : q.face);
+        const fx = vers ? vers[0] - q.xc : 0, fz = vers ? vers[1] - q.zc : 0;
         const sur = q.yc > 2 ? occultants.find((o) => o.sous && dedans(o.poly, q.xc, q.zc)) : null;
         const vu = !(sur && sur.opacite < 0.5);
         if (vu !== q.vu) { q.f.montrer(vu); q.vu = vu; }

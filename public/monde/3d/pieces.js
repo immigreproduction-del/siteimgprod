@@ -25,8 +25,8 @@ export const geoGrosPoteau = () => geoDe("gros", GROS_POTEAU);
 export const geoPommeau = () => geoDe("pommeau", GROS_POTEAU.map(([y, w]) => [y, w * 0.72]));
 export const geoPoteauPorche = () => geoDe("porche", POTEAU_PORCHE);
 
-// Ce qui change avec l'heure, pour toute la ville : les vitres, le verre des lanternes, et où sont les lanternes.
-export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [], fenetres: [] };
+// Ce qui change avec l'heure, pour toute la ville : les vitres, le verre des lanternes, et où sont les lanternes. Et les bancs et les chaises du dehors, où l'on peut s'asseoir (envies.js).
+export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [], fenetres: [], sieges: [] };
 const VITRE_NUIT = new THREE.Color("#ffbe68").multiplyScalar(1.15), VITRE_JOUR = new THREE.Color("#2b3b55");
 const LAMPE_JOUR = new THREE.Color("#7a5a2c");
 export function majLumieres(ciel) {
@@ -659,6 +659,8 @@ export function atelier(groupe, couleurs = {}) {
   };
   // Un banc, le long d'un segment du plancher.
   const banc = (a, b, y, parent = groupe) => {
+    // L'assise est à y + 0,45, le dossier du côté opposé à la normale (nx, nz) : assis, on lui fait face.
+    MONDE.sieges.push({ type: "banc", a, b, y: y + 0.45, parent });
     entre(a, b, y + 0.42, 0.06, 0.34, m.plancher, parent);
     const nx = -(b[1] - a[1]), nz = b[0] - a[0], n = Math.hypot(nx, nz);
     const dx = (-nx / n) * 0.16, dz = (-nz / n) * 0.16;
@@ -671,6 +673,8 @@ export function atelier(groupe, couleurs = {}) {
     }
   };
   const chaise = (x, y, z, a = 0, parent = groupe) => {
+    // Le dossier est en z négatif : assis, on regarde vers (sin a, cos a).
+    MONDE.sieges.push({ type: "chaise", x, z, y: y + 0.57, a, parent });
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.y = a;
