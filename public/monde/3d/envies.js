@@ -10,6 +10,7 @@ import { Fabrique, lisser } from "./fabrique.js";
 import { MONDE } from "./pieces.js";
 import * as P from "./plan.js";
 import { solSous } from "./physique.js";
+import * as V from "./vaisselle.js";
 
 const TAU = Math.PI * 2;
 const borne = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -48,8 +49,9 @@ export function vertige(iv, t) {
 
 // ---------------------------------------------------------------------------------------- les objets 3D : un modèle par objet, taillé une fois, cloné à l'usage
 const BLEU = "#3f6f9f", EMAIL = "#eef0ea", FERG = "#9aa2a8";
-/* Un peu plus grands que nature : à côté de ces personnages tout ronds, et vus de la caméra du jeu, un verre de 7 cm ne fait que trois points. Comme les chaises (mobilier.js). */
-const GROS = 1.35;
+/* Un peu plus grands que nature : à côté de ces personnages tout ronds, et vus de la caméra du jeu, un verre de 7 cm ne fait que trois points. Comme les chaises (mobilier.js).
+   Les verres et les bouteilles sont ceux du décor (vaisselle.js), déjà à la taille du jeu : on les taille plus petits d'autant (S_V). */
+const GROS = 1.35, S_V = 1 / GROS, TASSE = 1.4;
 function tailler(faire) {
   const F = new Fabrique(), L = new Fabrique();
   const dessus = faire(F, L) ?? 0;
@@ -64,30 +66,27 @@ function tailler(faire) {
   g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   return g;
 }
-// Un verre de verre épais : le dedans est une seconde paroi, le fond un disque. Le liquide déborde d'un rien la paroi : vu de côté, on le voit au travers.
-const verreTour = (F, r0, r1, h, fond = 0.012, c = "#d3dcd6") => F.tour("verre", [[r0, 0, c, true], [r1, h, c, true], [r1 - 0.003, h, c, true], [r0 - 0.003, fond, c, true], [0, fond, c]], { segs: 12 });
 const liquideTour = (L, r0, r1, h, c, cle = "peint") => L.tour(cle, [[r0, 0, c, true], [r1, h, c, true], [0, h, c]], { segs: 12 });
 const MODELES = {
-  petitVerre: () => tailler((F, L) => { verreTour(F, 0.024, 0.028, 0.072, 0.016); liquideTour(L, 0.0255, 0.0285, 0.044, "#c47a22"); return 0.016; }),
-  chope: () => tailler((F, L) => {
-    verreTour(F, 0.036, 0.038, 0.125, 0.016);
-    F.tube("verre", lisser([[0.036, 0.035, 0, 0.009], [0.064, 0.05, 0, 0.009], [0.064, 0.09, 0, 0.009], [0.036, 0.105, 0, 0.009]], 3), { c: "#d3dcd6", cotes: 6 });
-    liquideTour(L, 0.0375, 0.0395, 0.082, "#d29a3a");
-    L.tour("peint", [[0.0395, 0.082, "#f1e6c8", true], [0.0398, 0.094, "#f4ead0", true], [0, 0.096, "#f4ead0"]], { segs: 12 });
-    return 0.016;
-  }),
+  petitVerre: () => tailler((F, L) => V.gobelet(F, L, { s: S_V })),
+  chope: () => tailler((F, L) => V.chope(F, L, { s: S_V })),
+  // La tasse de fer émaillé, à la mesure des verres.
   tasse: () => tailler((F, L) => {
+    F.dans(0, 0, 0, 0, 0, 0, TASSE);
+    L.dans(0, 0, 0, 0, 0, 0, TASSE);
     F.tour("peint", [[0.034, 0, BLEU, true], [0.037, 0.072, BLEU, true], [0.038, 0.078, FERG, true], [0.034, 0.078, FERG, true], [0.031, 0.012, BLEU, true], [0, 0.012, BLEU]], { segs: 14 });
     F.tube("peint", lisser([[0.036, 0.02, 0, 0.006], [0.058, 0.03, 0, 0.006], [0.058, 0.058, 0, 0.006], [0.037, 0.064, 0, 0.006]], 3), { c: BLEU, cotes: 5 });
     for (const [a, h] of [[0.6, 0.03], [2.1, 0.05], [3.6, 0.022], [4.9, 0.056]]) F.boule("peint", 0.004, { x: Math.cos(a) * 0.036, y: h, z: Math.sin(a) * 0.036, c: EMAIL, segs: 4 });
     liquideTour(L, 0.031, 0.033, 0.055, "#2a170c");
-    return 0.012;
+    F.sors();
+    L.sors();
+    return 0.012 * TASSE;
   }),
-  verreEau: () => tailler((F, L) => { verreTour(F, 0.029, 0.034, 0.1, 0.014); liquideTour(L, 0.0305, 0.0345, 0.07, "#a6cfd9"); return 0.014; }),
-  // La bouteille du barman : du verre brun, sans étiquette, comme dans le vrai saloon.
-  bouteilleBrune: () => tailler((F) => bouteille(F, "#6e4016", null)),
-  bouteilleBiere: () => tailler((F) => bouteille(F, "#2e2410", "#e0d5b8", 0.9)),
-  bouteilleSalse: () => tailler((F) => bouteille(F, "#5a3418", "#c8392c", 0.86, "#c9cdd1")),
+  verreEau: () => tailler((F, L) => V.grandVerre(F, L, { s: S_V })),
+  // La bouteille du barman : du verre brun, une étiquette toute simple (dans le vrai saloon, elle n'en a pas ; ici, elle doit se lire de loin).
+  bouteilleBrune: () => tailler((F) => { V.bouteille(F, { s: S_V, verre: "#7a4418", bande: "#5a2a14" }); }),
+  bouteilleBiere: () => tailler((F) => { V.bouteille(F, { s: S_V * 0.92, verre: "#3a2c12", bande: "#2f4a7a" }); }),
+  bouteilleSalse: () => tailler((F) => { V.bouteille(F, { s: S_V * 0.88, verre: "#7a3e18", etiquette: "#f0e6cc", bande: "#c8392c", bouchon: "#c9cdd1" }); }),
   // La cafetière de fer émaillé bleu, qui reste sur le poêle. Son bec est à l'ouest (x négatif) : elle verse vers le comptoir.
   cafetiere: () => tailler((F) => {
     F.tour("peint", [[0.062, 0, BLEU, true], [0.068, 0.02, BLEU], [0.074, 0.11, BLEU], [0.056, 0.16, BLEU, true], [0.034, 0.17, FERG, true], [0.034, 0.18, FERG], [0.012, 0.19, "#2b2c30"], [0.016, 0.205, "#2b2c30"], [0, 0.207, "#2b2c30"]], { segs: 16 });
@@ -133,13 +132,14 @@ const MODELES = {
 };
 /* Ce qui verse : où est son bec quand elle est debout (dans son repère, x vers l'ouest négatif), et de combien on la penche pour verser.
    Ce qui reçoit : sa hauteur, son fond, la hauteur du liquide quand il est plein. */
-const VERSEURS = { bouteilleBrune: { bec: [0, 0.32], pente: 2.05 }, bouteilleBiere: { bec: [0, 0.29], pente: 2.0 }, cruche: { bec: [-0.026, 0.235], pente: 1.55 }, cafetiere: { bec: [-0.118, 0.15], pente: 0.95 } };
-const VERRES = { petitVerre: { haut: 0.072, fond: 0.016, liquide: 0.044 }, chope: { haut: 0.125, fond: 0.016, liquide: 0.096 }, tasse: { haut: 0.078, fond: 0.012, liquide: 0.055 }, verreEau: { haut: 0.1, fond: 0.014, liquide: 0.07 }, bouteilleSalse: { haut: 0.28, fond: 0, liquide: 0 } };
+// Mesurés à la première verse : celles de la vaisselle (vaisselle.js), ramenées à la taille du modèle avant qu'on le grossisse.
+let mesures = null;
+const mesure = (m, k = S_V) => ({ haut: m.haut * k, fond: m.fond * k, liquide: m.liquide * k });
+const MESURES = () => (mesures ??= {
+  verseurs: { bouteilleBrune: { bec: [0, V.hauteurBouteille("haute", S_V)], pente: 2.05 }, bouteilleBiere: { bec: [0, V.hauteurBouteille("haute", S_V * 0.92)], pente: 2.0 }, cruche: { bec: [-0.026, 0.235], pente: 1.55 }, cafetiere: { bec: [-0.118, 0.15], pente: 0.95 } },
+  verres: { petitVerre: mesure(V.GOBELET), chope: mesure(V.CHOPE), tasse: mesure({ haut: 0.078, fond: 0.012, liquide: 0.055 }, TASSE), verreEau: mesure(V.GRAND), bouteilleSalse: { haut: V.hauteurBouteille("haute", S_V * 0.88), fond: 0, liquide: 0 } },
+});
 const tourne = ([x, y], th) => [x * Math.cos(th) - y * Math.sin(th), x * Math.sin(th) + y * Math.cos(th)];
-function bouteille(F, verre, etiquette, s = 1, bouchon = "#b09a68") {
-  F.tour("verre", [[0.038 * s, 0, verre, true], [0.04 * s, 0.15 * s, verre], [0.036 * s, 0.18 * s, verre], [0.014 * s, 0.23 * s, verre], [0.013 * s, 0.3 * s, verre], [0.016 * s, 0.305 * s, bouchon, true], [0.016 * s, 0.32 * s, bouchon, true], [0, 0.322 * s, bouchon]], { segs: 10 });
-  if (etiquette) F.tour("mat", [[0.0405 * s, 0.04 * s, etiquette, true], [0.0405 * s, 0.11 * s, etiquette]], { segs: 10 });
-}
 const modeles = new Map();
 function objet(nom) {
   if (!modeles.has(nom)) modeles.set(nom, MODELES[nom]());
@@ -557,13 +557,13 @@ export function creerEnvies(o) {
           joue: (k) => {
             /* On part de la main, on penche, ça coule, on redresse. La bouteille tourne autour de son pied, vers le nord (z négatif) :
                on place le pied pour que le bec tombe juste au-dessus du bord du verre. bec : [vers le verre, en haut], dans le repère de la bouteille. */
-            const V = VERSEURS[nomSource], R = VERRES[a.contenant], bec = [V.bec[0] * GROS, V.bec[1] * GROS];
+            const B = MESURES().verseurs[nomSource], R = MESURES().verres[a.contenant], bec = [B.bec[0] * GROS, B.bec[1] * GROS];
             const G = { x: C.xVerse, y: C.yDessus, z: zVerse };
             const aller = doux(borne(k / 0.2, 0, 1)) * (1 - doux(borne((k - 0.88) / 0.12, 0, 1)));
             const pente = doux(borne((k - 0.1) / 0.18, 0, 1)) * (1 - doux(borne((k - 0.78) / 0.14, 0, 1)));
-            const th = pente * V.pente;
+            const th = pente * B.pente;
             const cible = [G.z - 0.006, G.y + R.haut * GROS + 0.035];
-            const [bz, by] = tourne(bec, th), [pz, py] = tourne(bec, V.pente);
+            const [bz, by] = tourne(bec, th), [pz, py] = tourne(bec, B.pente);
             const m = source.userData.main;
             // Le pied est placé pour que, tout à fait penchée, le bec tombe au-dessus du verre.
             const pied = [cible[0] - pz, cible[1] - py];
@@ -1091,7 +1091,7 @@ export function creerEnvies(o) {
       const s = geste.gorgee >= 0 && geste.gorgee <= 1 ? 6.8 + 1.7 * geste.gorgee : 3;
       const at = now - s * 1000;
       const f = (1 - geste.niveau) / 0.9;
-      moi.drink = { i: geste.boisson, at, until: f > 0.001 ? at + (s * 1000) / Math.min(1, f) : now + 1e9, ready: 0, envie: true };
+      moi.drink = { i: V.enMain(geste.boisson), at, until: f > 0.001 ? at + (s * 1000) / Math.min(1, f) : now + 1e9, ready: 0, envie: true };
       moi.tabled = geste.table;
     }
     moi.windLean = geste.penche || 0;

@@ -1,5 +1,6 @@
 /* Armadillo en 3D — le mobilier, en vraie géométrie : tables de poker, chaises de bistrot, comptoir et arrière-bar, piano, billard, lustre-roue, escalier à balustres, lits de fer. Tout passe par la fabrique : une seule matière par nature, peu d'appels de dessin. */
 import { lisser, rgb } from "./fabrique.js";
+import * as V from "./vaisselle.js";
 
 const BOIS = "#6d4326", BOIS2 = "#4c2d18", BOIS3 = "#8a5a32", NOYER = "#3b2214", LAITON = "#c9a14e", FER = "#2b2c30", VERT = "#2c5a3c";
 const nuance = (hex, k) => { const c = rgb(hex); return [c[0] * k, c[1] * k, c[2] * k]; };
@@ -22,13 +23,13 @@ export function tablePoker(F, x, z, o = {}) {
   return F;
 }
 const jeu = (s, a, b) => a + ((s * 7.31) % 1) * (b - a);
-// Ce qui traîne sur une table : les cartes, les jetons, les verres, la bouteille.
+// Ce qui traîne sur une table : les cartes, les jetons, les verres, la bouteille. places : les angles où sont les joueurs (sinon, répartis au hasard).
 export function surLaTable(F, x, z, o = {}) {
-  const { y = 0.8, cartes = true, joueurs = 4, bouteille = true, r = 0.58 } = o;
+  const { y = 0.8, cartes = true, joueurs = 4, bouteille = true, r = 0.58, places = null } = o;
   const s = graine(x, z);
   F.dans(x, y, z);
-  for (let k = 0; k < joueurs; k += 1) {
-    const a = (k / joueurs) * Math.PI * 2 + s * 3;
+  const angles = places || Array.from({ length: joueurs }, (_, k) => (k / joueurs) * Math.PI * 2 + s * 3);
+  for (const [k, a] of angles.entries()) {
     const cx = Math.cos(a) * r * 0.72, cz = Math.sin(a) * r * 0.72;
     if (cartes) {
       for (let m = 0; m < 3; m += 1) F.boite("mat", 0.06, 0.003, 0.09, { x: cx + m * 0.025 - 0.02, y: 0.003 + m * 0.002, z: cz, ry: a + m * 0.2, c: "#ede6d4", ch: 0 });
@@ -38,32 +39,50 @@ export function surLaTable(F, x, z, o = {}) {
         F.tour("peint", [[0.02, 0, ["#a33a2a", "#2f5a7a", "#d8d0ba"][m], true], [0.02, hh * 0.006, ["#a33a2a", "#2f5a7a", "#d8d0ba"][m], true], [0, hh * 0.006, ["#a33a2a", "#2f5a7a", "#d8d0ba"][m]]], { x: cx * 0.72 + Math.cos(a + 1.6) * (m - 1) * 0.05, z: cz * 0.72 + Math.sin(a + 1.6) * (m - 1) * 0.05, segs: 7 });
       }
     }
-    verre(F, cx * 1.16, 0, cz * 1.16 + 0.06, 0.7);
+    // Devant chacun, une chope ou un whisky, l'anse de son côté.
+    if ((k + Math.floor(s * 10)) % 2) chope(F, cx * 1.16, 0, cz * 1.16, 0.55 + jeu(s + k, 0, 0.4), a + 1.4);
+    else verre(F, cx * 1.16, 0, cz * 1.16, 0.4 + jeu(s + k, 0, 0.5));
   }
   if (cartes) for (let m = 0; m < 5; m += 1) F.boite("mat", 0.06, 0.003, 0.09, { x: -0.16 + m * 0.08, y: 0.002, z: 0, c: "#ede6d4", ch: 0 });
-  if (bouteille) bout(F, 0.1, 0, -0.14, 0.9, s > 0.5 ? "#3f2a12" : "#20391f");
+  if (bouteille) bout(F, -0.1, 0, 0.13, 0.86, s > 0.5 ? "#3f2a12" : "#20391f");
   F.sors();
 }
+// Les verres et les bouteilles : ceux de la vaisselle du saloon (vaisselle.js), plus grands que nature. whisky, ou niveau : ce qu'il reste dedans (0 : vide).
 export const verre = (F, x, y, z, whisky = 0.5) => {
-  F.tour("verre", [[0.03, 0, "#c9d4d0", true], [0.034, 0.09, "#d9e2dc"]], { x, y, z, segs: 7 });
-  if (whisky) F.tour("peint", [[0.03, 0.005, "#a4641e"], [0.031, 0.05 * whisky + 0.01, "#b87425", true], [0, 0.05 * whisky + 0.01, "#b87425"]], { x, y, z, segs: 7 });
+  F.dans(x, y, z);
+  V.gobelet(F, F, { niveau: whisky });
+  F.sors();
 };
-export const bout = (F, x, y, z, s = 1, c = "#3f2a12") => {
-  F.tour("verre", [[0.038 * s, 0, c, true], [0.04 * s, 0.14 * s, c], [0.036 * s, 0.17 * s, c], [0.014 * s, 0.22 * s, c], [0.013 * s, 0.3 * s, c], [0.016 * s, 0.305 * s, "#b09a68", true], [0.016 * s, 0.32 * s, "#b09a68", true], [0, 0.322 * s, "#b09a68"]], { x, y, z, segs: 7 });
-  // L'étiquette.
-  F.tour("mat", [[0.0405 * s, 0.04 * s, "#e0d5b8", true], [0.0405 * s, 0.11 * s, "#e0d5b8"]], { x, y, z, segs: 7 });
+export const chope = (F, x, y, z, niveau = 0.8, anse = 0) => {
+  F.dans(x, y, z);
+  V.chope(F, F, { niveau, anse });
+  F.sors();
+};
+// Une bouteille : s, sa taille (1 : 43 cm) ; c, son verre. La couleur choisit l'étiquette et sa bande, toujours les mêmes pour la même bouteille.
+const ETIQUETTES = { "#3f2a12": ["#efe2c0", "#a8322a"], "#20391f": ["#e8dcb4", "#2f4a7a"], "#5a2a14": ["#f0d9a8", "#2a1a10"], "#2a2a40": ["#e9e2cc", "#b08a2a"], "#6b4a1e": ["#efe2c0", "#3a5a2a"], "#172a22": ["#efe6cc", "#a8322a"], "#7a3016": ["#e8dcb4", "#2a1a10"] };
+const VERRES_B = { "#3f2a12": "#7a4418", "#20391f": "#2f6a3a", "#5a2a14": "#8a3a1a", "#2a2a40": "#3a4a7a", "#6b4a1e": "#a8701e", "#172a22": "#24543e", "#7a3016": "#9a3c1a" };
+export const TEINTES_B = Object.keys(VERRES_B);
+export const bout = (F, x, y, z, s = 1, c = "#3f2a12", forme = "haute") => {
+  const [etiquette, bande] = ETIQUETTES[c] || ["#efe2c0", "#a8322a"];
+  F.dans(x, y, z);
+  V.bouteille(F, { s, verre: VERRES_B[c] || c, etiquette, bande, forme });
+  F.sors();
 };
 // ---------------------------------------------------------------------------------------- les sièges
 export function chaise(F, x, z, a, o = {}) {
   const { y = 0, c = BOIS3 } = o;
   // Un peu plus grande que nature : à côté de ces personnages tout ronds, une chaise de 45 cm paraît une chaise d'enfant.
   F.dans(x, y, z, 0, a, 0, 1.18);
-  // L'assise ronde, les quatre pieds, le dossier cintré et ses barreaux : une chaise de bistrot, un peu fatiguée.
-  F.tour("bois", [[0.2, 0.45, c, true], [0.21, 0.47, c], [0.19, 0.49, c, true], [0, 0.495, nuance(c, 1.1)]], { segs: 14 });
-  for (const [dx, dz] of [[0.14, 0.14], [-0.14, 0.14], [0.14, -0.14], [-0.14, -0.14]]) F.tube("bois", [[dx * 0.86, 0.46, dz * 0.86, 0.016], [dx * 1.2, 0, dz * 1.2, 0.013]], { c, cotes: 5 });
-  F.tube("bois", [[0.16, 0.16, 0.16, 0.009], [-0.16, 0.16, 0.16, 0.009]], { c, cotes: 4, bouts: false });
-  F.tube("bois", lisser([[0.17, 0.46, -0.12, 0.012], [0.18, 0.72, -0.2, 0.012], [0.1, 0.9, -0.24, 0.012], [0, 0.94, -0.25, 0.012], [-0.1, 0.9, -0.24, 0.012], [-0.18, 0.72, -0.2, 0.012], [-0.17, 0.46, -0.12, 0.012]], 3), { c: nuance(c, 0.86), cotes: 5 });
-  for (const q of [-0.09, -0.03, 0.03, 0.09]) F.tube("bois", [[q, 0.49, -0.15, 0.006], [q, 0.92 - Math.abs(q) * 0.3, -0.245, 0.006]], { c, cotes: 4, bouts: false });
+  /* L'assise ronde, les quatre pieds, le dossier cintré et ses barreaux : une chaise de bistrot, un peu fatiguée.
+     Large pour ces persos tout ronds (l'œuf assis fait plus de 60 cm de large) : 57 cm d'assise, un dossier aussi large qu'elle. Le dessus de l'assise reste à 58,5 cm (sieges, envies.js). */
+  F.tour("bois", [[0.228, 0.445, c, true], [0.242, 0.468, c], [0.236, 0.484, c, true], [0.2, 0.493, nuance(c, 1.1)], [0, 0.495, nuance(c, 1.1)]], { segs: 18 });
+  for (const [dx, dz] of [[0.16, 0.15], [-0.16, 0.15], [0.16, -0.14], [-0.16, -0.14]]) F.tube("bois", [[dx * 0.9, 0.46, dz * 0.9, 0.018], [dx * 1.22, 0, dz * 1.22, 0.014]], { c, cotes: 5 });
+  F.tube("bois", [[0.185, 0.16, 0.17, 0.01], [-0.185, 0.16, 0.17, 0.01]], { c, cotes: 4, bouts: false });
+  F.tube("bois", [[0.19, 0.18, -0.16, 0.009], [-0.19, 0.18, -0.16, 0.009]], { c, cotes: 4, bouts: false });
+  // Le dossier : l'arceau, un bandeau de bois cintré en haut, cinq barreaux.
+  F.tube("bois", lisser([[0.2, 0.46, -0.13, 0.014], [0.225, 0.72, -0.2, 0.014], [0.14, 0.9, -0.245, 0.014], [0, 0.94, -0.26, 0.014], [-0.14, 0.9, -0.245, 0.014], [-0.225, 0.72, -0.2, 0.014], [-0.2, 0.46, -0.13, 0.014]], 3), { c: nuance(c, 0.86), cotes: 5 });
+  F.tube("bois", lisser([[0.19, 0.77, -0.215, 0.028], [0.1, 0.8, -0.238, 0.032], [0, 0.81, -0.245, 0.032], [-0.1, 0.8, -0.238, 0.032], [-0.19, 0.77, -0.215, 0.028]], 3), { c: nuance(c, 0.94), cotes: 6, ecr: 0.36, haut: [0, 0, 1] });
+  for (const q of [-0.12, -0.06, 0, 0.06, 0.12]) F.tube("bois", [[q, 0.49, -0.16, 0.007], [q * 1.05, 0.93 - Math.abs(q) * 0.3, -0.255, 0.007]], { c, cotes: 4, bouts: false });
   F.sors();
 }
 export function tabouret(F, x, z, o = {}) {
