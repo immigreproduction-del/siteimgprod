@@ -195,8 +195,8 @@
   };
 
   // ---------- Le train ----------
-  // Le même train qu'à la Gare : ses dessins sont repris tels quels (en px de l'illustration de la Gare, 1672 de large :
-  // G les ramène à celle-ci). Il est décrit comme à l'aller (il entre par la gauche et repart à droite ; head = le nez
+  // Le même train qu'à la Gare, dessiné par kaftrain.js (en px de l'illustration de la Gare, 1672 de large : G les
+  // ramène à celle-ci). Il est décrit comme à l'aller (il entre par la gauche et repart à droite ; head = le nez
   // de la loco, à droite ; les voitures suivent à sa gauche), et retourné au retour (heading -1, MIR). L'horaire est
   // celui de la ligne (ligne.js) : chaque passage se décrit sur PERIOD s qui finissent au départ (phase).
   const LINE = window.KafLine;
@@ -205,7 +205,6 @@
   const G = 2000 / 1672;
   const RAIL = 983;              // le rail de devant, ici (où roulent les roues)
   const RAIL_Y = 858;            // le même, à la Gare
-  const TOP = 548;               // le haut des dessins du train (Gare)
   const LOCO = 360;
   const CAR = 430;
   const GAP = 10;
@@ -266,463 +265,30 @@
     c.restore();
   }
 
-  // ---------- Les dessins du train (une fois, en px de la Gare × RES) ----------
-  const RES = 1.6;
+  // ---------- Le train à l'écran ----------
+  // Ses dessins sont ceux de kaftrain.js (le même train qu'à la Gare), dans le repère de la Gare : onTrain le pose ici.
+  const Train = window.KafTrain;
   const INK = Ink.INK;
-  let backwardText = false;
-  function sprite(w, h, draw, res = 1) {
+  const WINDOWS = Train.WINDOWS;
+  // Un calque dessiné une fois (les halos de la nuit).
+  function sprite(w, h, draw) {
     const canvas = document.createElement("canvas");
-    canvas.width = Math.ceil(w * res);
-    canvas.height = Math.ceil(h * res);
-    const c = canvas.getContext("2d");
-    c.scale(res, res);
-    c.lineJoin = "round";
-    c.lineCap = "round";
-    // Les sprites du train du retour : leurs inscriptions sont écrites à l'envers, pour se lire à l'endroit une fois
-    // le train retourné.
-    if (backwardText) {
-      for (const name of ["fillText", "strokeText"]) {
-        const write = c[name].bind(c);
-        c[name] = (text, x, y) => { c.save(); c.translate(x, y); c.scale(-1, 1); write(text, 0, 0); c.restore(); };
-      }
-    }
-    draw(c);
+    canvas.width = Math.ceil(w);
+    canvas.height = Math.ceil(h);
+    draw(canvas.getContext("2d"));
     return canvas;
-  }
-  const inkT = (c, fill, line = 3) => {
-    c.fillStyle = fill;
-    c.fill();
-    c.lineWidth = line;
-    c.strokeStyle = INK;
-    c.stroke();
-  };
-  const CREAM = "#f4e6c6";
-  const GREEN = "#2f6656";
-  const GREEN_DARK = "#224c41";
-  const GOLDEN = "#e9b949";
-  const RED = "#c8503f";
-  const STEEL = "#3b3540";
-  const FRAME = "#2a2532";
-  const WINDOWS = [[18, 64], [158, 204], [226, 272], [366, 412]];
-  const WIN_Y = [606, 666];
-  const DOOR_Y = [600, 730];
-
-  // Une tête de voyageur derrière une vitre (dans le dessin : elle voyage avec le train).
-  function rider(c, x, color, eyes, turn) {
-    c.save();
-    rr(c, x - 17, 652, 34, 20, 9);
-    inkT(c, color, 2);
-    c.beginPath();
-    c.arc(x, 638, 14, 0, TAU);
-    inkT(c, color, 2);
-    c.fillStyle = "#fff";
-    for (const dx of [-5, 5]) {
-      c.beginPath();
-      c.ellipse(x + dx + turn * 3, 636, 3.2, 4, 0, 0, TAU);
-      c.fill();
-    }
-    c.fillStyle = INK;
-    for (const dx of [-5, 5]) {
-      c.beginPath();
-      c.arc(x + dx + turn * 4, 637 - eyes, 1.8, 0, TAU);
-      c.fill();
-    }
-    c.restore();
-  }
-
-  function carSprite(index, empty = false) {
-    return sprite(CAR + 8, 300, (c) => {
-      c.translate(4, -TOP);
-      // Le châssis, les coffres et les cadres des bogies (les roues tournent à part).
-      c.fillStyle = FRAME;
-      c.fillRect(10, 750, CAR - 20, 34);
-      for (const [x, w] of [[146, 54], [214, 40], [262, 34]]) {
-        rr(c, x, 758, w, 24, 4);
-        inkT(c, "#3e3746", 2);
-      }
-      for (const bx of [70, CAR - 70]) {
-        rr(c, bx - 54, 790, 108, 24, 7);
-        inkT(c, STEEL, 2.5);
-        c.strokeStyle = "#5b5363";
-        c.lineWidth = 2;
-        for (const sx of [-8, 0, 8]) {
-          c.beginPath();
-          c.moveTo(bx + sx, 794);
-          c.lineTo(bx + sx, 810);
-          c.stroke();
-        }
-      }
-      // La caisse : crème autour des vitres, vert en bas, filets dorés.
-      c.save();
-      rr(c, 0, 586, CAR, 168, 12);
-      c.clip();
-      c.fillStyle = GREEN;
-      c.fillRect(0, 586, CAR, 168);
-      c.fillStyle = CREAM;
-      c.fillRect(0, 586, CAR, 94);
-      c.fillStyle = "rgba(255, 255, 255, .35)";
-      c.fillRect(0, 588, CAR, 5);
-      c.fillStyle = "rgba(0, 0, 0, .16)";
-      c.fillRect(0, 734, CAR, 20);
-      c.fillStyle = "rgba(255, 255, 255, .12)";
-      c.fillRect(0, 686, CAR, 8);
-      c.fillStyle = GOLDEN;
-      c.fillRect(0, 678, CAR, 6);
-      c.fillRect(0, 597, CAR, 2.5);
-      c.restore();
-      rr(c, 0, 586, CAR, 168, 12);
-      c.lineWidth = 3.5;
-      c.strokeStyle = INK;
-      c.stroke();
-      // Le toit arrondi, ses aérateurs.
-      c.beginPath();
-      c.moveTo(4, 592);
-      c.quadraticCurveTo(8, 571, 32, 568);
-      c.lineTo(CAR - 32, 568);
-      c.quadraticCurveTo(CAR - 8, 571, CAR - 4, 592);
-      c.closePath();
-      inkT(c, "#4c5864", 3);
-      c.strokeStyle = "#71808e";
-      c.lineWidth = 2.5;
-      c.beginPath();
-      c.moveTo(30, 575);
-      c.lineTo(CAR - 30, 575);
-      c.stroke();
-      for (const vx of [96, 215, 334]) {
-        rr(c, vx - 16, 560, 32, 10, 4);
-        inkT(c, "#5d6a77", 2);
-      }
-      // Les vitres : trouées (on voit le quai derrière), un voile de verre et un reflet. Quelques voyageurs.
-      const riders = empty ? [] : [[[2, "#ff9b3d", 1, -1]], [[1, "#58a6ff", 2, 1], [3, "#ffd32e", 0, -1]], [[0, "#ff5c8a", 1, 1], [2, "#50d2a0", 2, -1]]][index] || [];
-      c.globalCompositeOperation = "destination-out";
-      for (const [x1, x2] of WINDOWS) {
-        rr(c, x1, WIN_Y[0], x2 - x1, WIN_Y[1] - WIN_Y[0], 9);
-        c.fill();
-      }
-      for (const dx of DOOR_AT) c.fillRect(dx - DOOR_W / 2, DOOR_Y[0], DOOR_W, DOOR_Y[1] - DOOR_Y[0]);
-      c.globalCompositeOperation = "source-over";
-      for (const [w, color, eyes, turn] of riders) rider(c, (WINDOWS[w][0] + WINDOWS[w][1]) / 2, color, eyes, turn);
-      for (const [x1, x2] of WINDOWS) {
-        rr(c, x1, WIN_Y[0], x2 - x1, WIN_Y[1] - WIN_Y[0], 9);
-        c.fillStyle = "rgba(180, 222, 245, .26)";
-        c.fill();
-        c.save();
-        c.clip();
-        c.fillStyle = "rgba(255, 255, 255, .38)";
-        c.beginPath();
-        c.moveTo(x1 + 8, WIN_Y[1]);
-        c.lineTo(x1 + 22, WIN_Y[1]);
-        c.lineTo(x2 - 4, WIN_Y[0] + 10);
-        c.lineTo(x2 - 4, WIN_Y[0]);
-        c.lineTo(x2 - 12, WIN_Y[0]);
-        c.closePath();
-        c.fill();
-        c.restore();
-        rr(c, x1, WIN_Y[0], x2 - x1, WIN_Y[1] - WIN_Y[0], 9);
-        c.lineWidth = 4;
-        c.strokeStyle = INK;
-        c.stroke();
-        rr(c, x1 - 4, WIN_Y[0] - 4, x2 - x1 + 8, WIN_Y[1] - WIN_Y[0] + 8, 12);
-        c.lineWidth = 2;
-        c.strokeStyle = "#b99a62";
-        c.stroke();
-      }
-      // L'encadrement des portes, les mains courantes dorées, la marche.
-      for (const dx of DOOR_AT) {
-        c.strokeStyle = INK;
-        c.lineWidth = 4;
-        c.strokeRect(dx - DOOR_W / 2, DOOR_Y[0], DOOR_W, DOOR_Y[1] - DOOR_Y[0]);
-        c.strokeStyle = GOLDEN;
-        c.lineWidth = 3;
-        for (const side of [-1, 1]) {
-          c.beginPath();
-          c.moveTo(dx + side * (DOOR_W / 2 + 7), 640);
-          c.lineTo(dx + side * (DOOR_W / 2 + 7), 712);
-          c.stroke();
-        }
-        rr(c, dx - DOOR_W / 2 - 4, 730, DOOR_W + 8, 12, 3);
-        inkT(c, "#4a4452", 2.5);
-      }
-      // KAFRAIL et le numéro de la voiture.
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.font = `700 22px ${Maps.SIGN}`;
-      c.lineWidth = 4;
-      c.strokeStyle = GREEN_DARK;
-      c.strokeText("KAFRAIL", 215, 712);
-      c.fillStyle = GOLDEN;
-      c.fillText("KAFRAIL", 215, 712);
-      for (const nx of [40, CAR - 40]) {
-        c.beginPath();
-        c.arc(nx, 710, 13, 0, TAU);
-        inkT(c, GOLDEN, 2.5);
-        c.font = `700 16px ${Maps.SIGN}`;
-        c.fillStyle = GREEN_DARK;
-        c.fillText(String(index + 1), nx, 711);
-      }
-    }, RES);
-  }
-
-  // La loco de la Gare (le nez à droite, à LOCO de l'arrière). Dans le dessin, l'arrière est à BACK px du bord
-  // gauche ; un point x de la loco de la Gare est à onLoco(head, x) quand son nez est en head.
-  const BACK = 8;
-  const onLoco = (head, x) => head - LOCO + x;
-  function locoSprite() {
-    return sprite(LOCO + 60, 300, (c) => {
-      c.translate(BACK, -TOP);
-      const plate = (text, x, y, size, color) => {
-        c.save();
-        c.translate(x, y);
-        c.font = `700 ${size}px ${Maps.SIGN}`;
-        c.textAlign = "center";
-        c.textBaseline = "middle";
-        c.fillStyle = color;
-        c.fillText(text, 0, 0);
-        c.restore();
-      };
-      // Le châssis, la traverse rouge et le chasse-pierres.
-      c.fillStyle = FRAME;
-      c.fillRect(0, 738, 352, 36);
-      rr(c, 340, 724, 26, 34, 4);
-      inkT(c, RED, 2.5);
-      for (const by of [732, 750]) {
-        rr(c, 364, by - 4, 12, 8, 3);
-        inkT(c, "#8a8494", 2);
-      }
-      c.beginPath();
-      c.moveTo(340, 758);
-      c.lineTo(402, 812);
-      c.lineTo(340, 812);
-      c.closePath();
-      inkT(c, RED, 3);
-      c.strokeStyle = "#8e3229";
-      c.lineWidth = 2.5;
-      for (let i = 1; i < 5; i += 1) {
-        c.beginPath();
-        c.moveTo(340 + i * 10, 758 + i * 8.7);
-        c.lineTo(340 + i * 10, 812);
-        c.stroke();
-      }
-      // La cabine : toit, grande fenêtre (trouée : le mécanicien y passe la tête), plaque K-01.
-      rr(c, 0, 574, 114, 180, 8);
-      inkT(c, GREEN, 3.5);
-      c.fillStyle = "rgba(255, 255, 255, .14)";
-      c.fillRect(4, 578, 106, 6);
-      c.fillStyle = GOLDEN;
-      c.fillRect(2, 690, 110, 5);
-      rr(c, -8, 560, 130, 18, 6);
-      inkT(c, "#3a2f3a", 3);
-      c.globalCompositeOperation = "destination-out";
-      rr(c, 20, 594, 70, 58, 10);
-      c.fill();
-      c.globalCompositeOperation = "source-over";
-      rr(c, 20, 594, 70, 58, 10);
-      c.fillStyle = "rgba(180, 222, 245, .2)";
-      c.fill();
-      c.lineWidth = 4;
-      c.strokeStyle = INK;
-      c.stroke();
-      rr(c, 28, 704, 58, 26, 5);
-      inkT(c, GOLDEN, 2.5);
-      plate("K-01", 57, 718, 17, GREEN_DARK);
-      // La chaudière, ses cerclages, ses dômes, la cheminée, la boîte à fumée et le phare.
-      rr(c, 108, 628, 214, 96, 30);
-      inkT(c, GREEN, 3.5);
-      c.fillStyle = "rgba(255, 255, 255, .2)";
-      c.fillRect(126, 636, 180, 9);
-      c.fillStyle = "rgba(0, 0, 0, .18)";
-      c.fillRect(120, 704, 196, 14);
-      for (const bx of [158, 212, 266]) {
-        c.fillStyle = GOLDEN;
-        c.fillRect(bx - 3, 630, 6, 92);
-      }
-      rr(c, 290, 622, 58, 106, 12);
-      inkT(c, "#2a2633", 3.5);
-      c.fillStyle = "#8a8494";
-      for (let ry = 640; ry < 716; ry += 14) {
-        c.beginPath();
-        c.arc(300, ry, 2, 0, TAU);
-        c.fill();
-      }
-      rr(c, 300, 566, 30, 62, 4);
-      inkT(c, "#2a2633", 3);
-      rr(c, 292, 554, 46, 16, 5);
-      inkT(c, "#2a2633", 3);
-      c.fillStyle = GOLDEN;
-      c.fillRect(294, 566, 42, 3);
-      c.beginPath();
-      c.ellipse(216, 628, 22, 18, 0, Math.PI, TAU);
-      inkT(c, "#d9a441", 3);
-      c.beginPath();
-      c.ellipse(156, 630, 14, 11, 0, Math.PI, TAU);
-      inkT(c, "#d9a441", 2.5);
-      rr(c, 118, 600, 8, 28, 3);
-      inkT(c, "#d9a441", 2);
-      rr(c, 318, 596, 30, 26, 5);
-      inkT(c, "#d9a441", 2.5);
-      c.beginPath();
-      c.arc(350, 609, 9, 0, TAU);
-      inkT(c, "#fff1b0", 2.5);
-      // La plaque KAF EXPRESS et la passerelle de la chaudière.
-      rr(c, 160, 686, 108, 24, 6);
-      inkT(c, "#d9a441", 2.5);
-      plate("KAF EXPRESS", 214, 699, 14, "#5a2a1e");
-      c.fillStyle = "#3a3442";
-      c.fillRect(108, 724, 240, 9);
-      c.strokeStyle = INK;
-      c.lineWidth = 2.5;
-      c.strokeRect(108, 724, 240, 9);
-      // Le cylindre, au-dessus de la roue avant.
-      rr(c, 282, 766, 62, 30, 8);
-      inkT(c, "#3e3746", 2.5);
-    }, RES);
-  }
-  // Un jeu de sprites par sens.
-  const sprites = {};
-  const trainSprites = () => {
-    if (!sprites[heading]) {
-      backwardText = heading < 0;
-      sprites[heading] = {
-        loco: locoSprite(),
-        cars: Array.from({ length: CARS }, (_, i) => carSprite(i)),
-        empty: Array.from({ length: CARS }, (_, i) => carSprite(i, true)),
-      };
-      backwardText = false;
-    }
-    return sprites[heading];
-  };
-
-  // Une roue : jante, rayons qui tournent (angle), moyeu.
-  function wheel(c, x, y, r, angle, color = "#3d3842") {
-    c.beginPath();
-    c.arc(x, y, r, 0, TAU);
-    inkT(c, color, 2.5);
-    c.strokeStyle = "rgba(255, 255, 255, .28)";
-    c.lineWidth = 2;
-    c.beginPath();
-    for (let i = 0; i < 6; i += 1) {
-      const a = angle + (i * TAU) / 6;
-      c.moveTo(x + Math.cos(a) * r * 0.25, y + Math.sin(a) * r * 0.25);
-      c.lineTo(x + Math.cos(a) * r * 0.82, y + Math.sin(a) * r * 0.82);
-    }
-    c.stroke();
-    c.beginPath();
-    c.arc(x, y, r * 0.22, 0, TAU);
-    inkT(c, GOLDEN, 1.8);
-  }
-
-  // Les deux battants d'une porte coulissante (open : 0 fermée, 1 ouverte), coupés au cadre.
-  function doorPanels(c, x, open, shake) {
-    if (open >= 1) return;
-    const half = DOOR_W / 2;
-    c.save();
-    c.beginPath();
-    c.rect(x - half, DOOR_Y[0] + shake, DOOR_W, DOOR_Y[1] - DOOR_Y[0]);
-    c.clip();
-    for (const side of [-1, 1]) {
-      const px = x + side * open * half + (side < 0 ? -half : 0);
-      rr(c, px + 1, DOOR_Y[0] + 2 + shake, half - 2, DOOR_Y[1] - DOOR_Y[0] - 4, 3);
-      inkT(c, RED, 2.5);
-      rr(c, px + 6, DOOR_Y[0] + 14 + shake, half - 12, 40, 5);
-      c.fillStyle = "rgba(180, 222, 245, .55)";
-      c.fill();
-      c.lineWidth = 2;
-      c.strokeStyle = INK;
-      c.stroke();
-    }
-    c.restore();
   }
 
   // Le train à l'écran (en px de cette illustration ; dedans, onTrain passe au repère de la Gare). mask : le soir,
-  // pour effacer les persos qu'il cache.
+  // pour effacer les persos qu'il cache. Ceux qui sont montés sont assis à une vitre, près de leur porte ; le
+  // mécanicien, à la sienne, salue au départ ; la nuit, les voyageurs des vitres sont couchés (la voiture roule vide).
   function drawTrain(c, train, t, crowd, mask = false) {
-    const sp = trainSprites();
-    const head = train.head;
-    const angle = (-head / 32) % TAU;
-    const shake = train.speed > 20 ? Math.sin(t * 40) * 0.8 : 0;
-    onTrain(c, (c) => {
-      // Les voitures, de la queue à la tête.
-      for (let i = CARS - 1; i >= 0; i -= 1) {
-        const left = carLeft(head, i);
-        if (left > 1700 || left + CAR < -40) continue;
-        // Ce qu'on voit par les portes ouvertes : l'intérieur, sombre, et sa lampe.
-        if (train.doors > 0) {
-          for (const dx of DOOR_AT) {
-            const x = left + dx;
-            c.fillStyle = `rgba(30, 18, 40, ${0.38 * train.doors})`;
-            c.fillRect(x - DOOR_W / 2, DOOR_Y[0], DOOR_W, DOOR_Y[1] - DOOR_Y[0]);
-            c.fillStyle = `rgba(255, 220, 150, ${0.55 * train.doors})`;
-            c.fillRect(x - DOOR_W / 2, DOOR_Y[0], DOOR_W, 5);
-          }
-        }
-        // La nuit, les voyageurs des vitres sont couchés : la voiture roule vide (sauf un couche-tard).
-        c.drawImage(riding(i, train.departure) ? sp.cars[i] : sp.empty[i], left - 4, TOP + shake, CAR + 8, 300);
-        for (const dx of DOOR_AT) doorPanels(c, left + dx, train.doors, shake);
-        for (const bx of [70, CAR - 70]) for (const wx of [-30, 30]) wheel(c, left + bx + wx, RAIL_Y - 20, 20, angle * 1.6);
-        // L'attelage avec ce qui la précède (à droite).
-        c.fillStyle = STEEL;
-        c.fillRect(left + CAR - 2, 764, GAP + 4, 8);
-      }
-      // La loco : la caisse, puis les roues motrices et la bielle.
-      const drivers = [150, 222, 294].map((x) => onLoco(head, x));
-      c.drawImage(sp.loco, head - LOCO - BACK, TOP + shake, LOCO + 60, 300);
-      wheel(c, onLoco(head, 54), RAIL_Y - 22, 22, angle * 1.45);
-      wheel(c, onLoco(head, 336), RAIL_Y - 17, 17, angle * 1.9);
-      for (const x of drivers) wheel(c, x, RAIL_Y - 32, 32, angle, "#a83a30");
-      const pin = (x) => [x - Math.cos(angle) * 15, RAIL_Y - 32 + Math.sin(angle) * 15];
-      const [ax, ay] = pin(drivers[0]);
-      const [bx, by] = pin(drivers[2]);
-      rr(c, bx - 5, by - 5, ax - bx + 10, 10, 5);
-      inkT(c, "#c9c3cf", 2.5);
-      c.strokeStyle = "#c9c3cf";
-      c.lineWidth = 6;
-      c.beginPath();
-      c.moveTo(onLoco(head, 314), 781);
-      c.lineTo(bx, by);
-      c.stroke();
-      c.strokeStyle = INK;
-      c.lineWidth = 1.5;
-      c.stroke();
-      if (mask) return;
-      driver(c, head, train);
-      // Ceux qui sont montés : à une vitre, près de leur porte.
-      for (const person of crowd) {
-        const ride = aboard.get(person.id);
-        if (ride) seated(c, person, carLeft(head, ride.car), ride.side, shake, train);
-      }
-    });
-  }
-  // Le mécanicien, à la fenêtre de la cabine : il salue au départ.
-  function driver(c, head, train) {
-    const person = DRIVER.person;
-    const art = Art();
-    if (!art) return;
-    person.body.d = 1;
-    person.anim.turn = 1;
-    person.anim.breath += 0.016;
-    if (train.state === "depart" && train.phase < 3 && !(person.gesture && performance.now() < person.gesture.until)) person.gesture = { g: 0, until: performance.now() + 1800 };
-    const x = onLoco(head, 20);
-    c.save();
-    rr(c, x, 594, 70, 58, 10);
-    c.clip();
-    c.translate(x + 38, 700);
-    c.scale(1.05 / K / G, 1.05 / K / G);
-    art.drawCharacter(c, person, 0, 0, performance.now());
-    c.restore();
-  }
-  // Un joueur monté : sa tête et ses épaules à la vitre voisine de sa porte (le reste de lui ne se voit pas).
-  function seated(c, person, carX, side, shake, train) {
-    const art = Art();
-    if (!art) return;
-    const [x1, x2] = WINDOWS[side === 0 ? 0 : 3];
-    const ghost = { ...person, body: { ...person.body, vx: 0, vy: 0, sit: true, ground: {}, aisle: false, climb: false, hop: false, d: train.speed > 0 ? 1 : -1 }, vanish: 0, appear: 0 };
-    c.save();
-    rr(c, carX + x1, WIN_Y[0] + shake, x2 - x1, WIN_Y[1] - WIN_Y[0], 9);
-    c.clip();
-    c.translate(carX + (x1 + x2) / 2, WIN_Y[0] + 16 + (topOf(ghost) * 0.9) / K / G + shake);
-    c.scale(0.9 / K / G, 0.9 / K / G);
-    art.drawCharacter(c, ghost, 0, 0, performance.now());
-    c.restore();
+    const seats = [];
+    for (const person of crowd) {
+      const ride = aboard.get(person.id);
+      if (ride) seats.push({ person, car: ride.car, side: ride.side });
+    }
+    onTrain(c, (c) => Train.draw(c, train, t, { heading, mask, riding: (i) => riding(i, train.departure), aboard: seats, driver: DRIVER.person }));
   }
 
   // ---------- Fumée, vapeur, eau, poussière ----------
@@ -731,25 +297,23 @@
     if (away) return;
     for (let i = 0; i < n; i += 1) {
       if (puffs.length > 160) puffs.shift();
-      puffs.push({ x: x + (Math.random() - 0.5) * 20, y, vx: vx + (Math.random() - 0.5) * 30, vy: vy * (0.7 + Math.random() * 0.6), r: (16 + Math.random() * 14) * size, at: t, life, color });
+      puffs.push({ x: x + (Math.random() - 0.5) * 20, y, vx: vx + (Math.random() - 0.5) * 30, vy: vy * (0.7 + Math.random() * 0.6), r: (16 + Math.random() * 14) * size, at: t, life, color, seed: Math.floor(Math.random() * 6) });
     }
   }
   function drawPuffs(c, t, dt) {
     const wind = windAt(t);
     for (let i = puffs.length - 1; i >= 0; i -= 1) {
-      const p = puffs[i];
+      const age = (t - puffs[i].at) / puffs[i].life;
+      if (age > 1 || age < 0) puffs.splice(i, 1);
+    }
+    // Des bouffées de BD (kaftrain.js), des plus vieilles aux plus jeunes : celle qui sort passe devant.
+    for (const p of puffs) {
       const age = (t - p.at) / p.life;
-      if (age > 1 || age < 0) { puffs.splice(i, 1); continue; }
       p.x += (p.vx + wind * 40) * dt;
       p.y += p.vy * dt;
       p.vy *= 1 - dt * 0.6;
-      c.globalAlpha = 0.55 * (1 - age);
-      c.fillStyle = `rgb(${p.color})`;
-      c.beginPath();
-      c.arc(p.x, p.y, p.r * (1 + age * 1.8), 0, TAU);
-      c.fill();
+      Train.puff(c, p.x, p.y, p.r * (1 + age * 1.5), 0.8 * (1 - age) ** 1.3, p.color, p.seed);
     }
-    c.globalAlpha = 1;
   }
   const drops = [];
   function drawDrops(c, dt) {
@@ -1775,7 +1339,7 @@
       window.KafmondeTrain = { to: "gare", door: ride ? ride.car * 2 + ride.side : 2, at: performance.now() };
     }
   }
-  // La scène : par la fenêtre du wagon, le désert qui défile (mesas, cactus, poteaux), puis la ville au loin.
+  // La scène : le compartiment ; par la fenêtre, le désert qui défile (mesas, saguaros, poteaux), puis la ville rose au loin.
   function drawTrip(layer, age, me) {
     placeLayer(layer);
     const c = layer.getContext("2d");
@@ -1786,103 +1350,16 @@
     const p = clamp(age / TRIP.length, 0, 1);
     c.fillStyle = "#3a2218";
     c.fillRect(0, 0, W, H);
-    c.fillStyle = "rgba(255, 220, 160, .05)";
-    for (let x = 0; x < W; x += 48) c.fillRect(x, 0, 4, H);
     c.save();
     c.translate(0, bump);
-    const win = [170, 120, 860, 400];
-    c.save();
-    rr(c, ...win, 30);
-    c.clip();
-    // Le ciel du désert, qui vire au rose en approchant de la ville.
-    const sky = c.createLinearGradient(0, win[1], 0, win[1] + win[3]);
-    sky.addColorStop(0, day > 0.5 ? "#4a9ae8" : "#141c44");
-    sky.addColorStop(1, day > 0.5 ? (p > 0.7 ? "#ffc0d8" : "#ffd6a6") : "#5a3a6e");
-    c.fillStyle = sky;
-    c.fillRect(win[0], win[1], win[2], win[3]);
-    // Les mesas au loin (lentes).
-    c.fillStyle = day > 0.5 ? "#d98a4a" : "#4a2e3a";
-    for (let i = 0; i < 6; i += 1) {
-      const x = win[0] + (((i * 260 - age * 30) % 1560) + 1560) % 1560 - 200;
-      const w = 160 + rand(i) * 120;
-      const h = 70 + rand(i + 3) * 70;
-      c.beginPath();
-      c.moveTo(x, win[1] + 290);
-      c.lineTo(x + 20, win[1] + 290 - h);
-      c.lineTo(x + w - 20, win[1] + 290 - h);
-      c.lineTo(x + w, win[1] + 290);
-      c.fill();
-    }
-    // La ville rose, à la fin.
-    const city = smooth(0.62, 1, p);
-    if (city > 0) {
-      c.fillStyle = `rgba(${day > 0.5 ? "214, 120, 170" : "90, 50, 90"}, ${city})`;
-      for (let i = 0; i < 9; i += 1) {
-        const x = win[0] + win[2] - city * 700 + i * 80;
-        const h = 90 + rand(i + 20) * 120;
-        c.fillRect(x, win[1] + 300 - h, 60, h);
-      }
-    }
-    c.fillStyle = day > 0.5 ? "#eaa556" : "#4a3428";
-    c.fillRect(win[0], win[1] + 290, win[2], 110);
-    // Les cactus et les rochers (plus vite).
-    for (let i = 0; i < 14; i += 1) {
-      const x = win[0] + win[2] + 80 + i * 150 - age * 420 * (1 - city * 0.5);
-      if (x < win[0] - 80 || x > win[0] + win[2] + 80) continue;
-      const y = win[1] + 330 + rand(i) * 40;
-      if (rand(i + 1) > 0.4 && city < 0.5) {
-        c.fillStyle = day > 0.5 ? "#4a9a46" : "#1e3a26";
-        rr(c, x - 9, y - 70, 18, 74, 9);
-        c.fill();
-        rr(c, x - 30, y - 50, 14, 28, 7);
-        c.fill();
-        rr(c, x + 14, y - 58, 14, 30, 7);
-        c.fill();
-      } else {
-        c.fillStyle = day > 0.5 ? "#c46a4a" : "#3a2428";
-        c.beginPath();
-        c.ellipse(x, y, 26, 14, 0, Math.PI, 0);
-        c.fill();
-      }
-    }
-    // Les poteaux du télégraphe, qui filent.
-    const gap = (win[2] + 300) / 2;
-    for (let i = 0; i < 2; i += 1) {
-      const x = win[0] - 150 + (((i * gap - age * 1300) % (gap * 2)) + gap * 2) % (gap * 2);
-      c.fillStyle = "#3a2418";
-      c.fillRect(x - 5, win[1] + 30, 10, win[3]);
-      c.fillRect(x - 32, win[1] + 44, 64, 7);
-    }
-    // La fumée de la loco qui passe devant la vitre.
-    c.fillStyle = "rgba(255, 255, 255, .35)";
-    for (let i = 0; i < 5; i += 1) {
-      const x = win[0] + win[2] - ((age * 300 + i * 190) % (win[2] + 200));
-      c.beginPath();
-      c.arc(x, win[1] + 40 + Math.sin(age * 2 + i) * 14, 40 + i * 6, 0, TAU);
-      c.fill();
-    }
-    c.restore();
-    rr(c, ...win, 30);
-    c.lineWidth = 22;
-    c.strokeStyle = "#6a3a1e";
-    c.stroke();
-    c.lineWidth = 5;
-    c.strokeStyle = "#c9a046";
-    c.stroke();
-    // La banquette en bois et toi, assis.
-    rr(c, 1080, 440, 150, 300, 24);
-    inked(c, "#8a5a30", 5);
-    rr(c, 680, 590, 520, 150, 22);
-    inked(c, "#9c6a3a", 5);
-    const drawArt = Art();
-    if (drawArt && me) {
-      const ghost = { ...me, body: { ...me.body, vx: 0, vy: 0, sit: true, ground: {}, aisle: false, climb: false, hop: false, d: -1 }, anim: { ...me.anim, turn: -1 }, vanish: 0, appear: 0 };
-      c.save();
-      c.translate(930, 594);
-      c.scale(2.6, 2.6);
-      drawArt.drawCharacter(c, ghost, 0, 0, performance.now());
-      c.restore();
-    }
+    // Le compartiment et le pays derrière la vitre (kaftrain.js). En face, la dame au carpetbag, montée ici, si elle est
+    // du voyage (le train fantôme, lui, roule vide).
+    const dame = TRAVELERS.find((n) => n.id === "dame");
+    const companion = !trip.fantome && dame && comes(dame, trip.departure ?? lastT) ? { person: dame.person } : null;
+    Train.compartment(c, {
+      age, bump, day, me, companion, ticket: trip.fantome ? "→ ARMADILLO" : "ARMADILLO → KAFVILLE",
+      view: (c, win) => Train.views.desert(c, win, { age, p, day }),
+    });
     c.restore();
     Ink.signText(c, `DIRECTION : ${(Maps.gare?.name || "Gare Kafville").toUpperCase()}`, W / 2, 62, { size: 40, color: "#ffd23e", seed: 5, line: 6 });
     if (age > TRIP.length - 0.4) {
@@ -1950,11 +1427,15 @@
   const trainDoor = (i) => ({ x: P(doorsFor(LINE.arriving("armagare"))[i % DOORS.length]), y: P(FRONT), d: -1, sit: true });
 
   // ---------- Le déroulé du tour : annonces, cloche, sifflets, vapeur ----------
-  // Des points de la loco, ici (x selon son nez) : le haut de la cheminée, les cylindres, le phare.
-  const chimneyAt = (head) => [trainX(head - 45), trainY(552)];
-  const cylinderAt = (head) => [trainX(onLoco(head, 314)), trainY(800)];
-  const lampAt = (head) => [trainX(head - 6), trainY(609)];
+  // Des points de la loco, ici (x selon son nez) : le haut de la cheminée, les cylindres, le phare, la soupape, le sifflet.
+  const onMap = ([x, y]) => [trainX(x), trainY(y)];
+  const chimneyAt = (head) => onMap(Train.chimney(head));
+  const cylinderAt = (head) => onMap(Train.cylinder(head));
+  const lampAt = (head) => onMap(Train.lamp(head));
+  const valveAt = (head) => onMap(Train.valve(head));
+  const whistleAt = (head) => onMap(Train.whistle(head));
   let prevPhase = null;
+  let lastChuff = null;
   function timeline(t, crowd, train) {
     const v = LINE.visit("armagare", t);
     const phase = v.phase;
@@ -1991,22 +1472,38 @@
     if (passed(PERIOD - 3)) sfx("depart", trainX(STOP), 800, 1);
     if (passed(T.close)) sfx("portes", DOORS[2], 800, 0.4);
     if (passed(T.cry)) {
-      const [x, y] = chimneyAt(STOP);
+      const [x, y] = whistleAt(STOP);
       sfx("vapeur", x, 700, 0.9);
-      puff(x, y, 8, t, { size: 1.1, vy: -160, color: "250, 250, 255", life: 2 });
+      // Le sifflet : un jet blanc, tout droit, qui s'ouvre en panache.
+      puff(x, y, 6, t, { size: 0.55, vy: -260, vx: -10 * heading, color: "252, 252, 255", life: 1.4 });
     }
-    // La loco fume : un panache régulier, plus fort quand elle tire.
+    // La loco fume au rythme des pistons (une bouffée tous les quarts de tour de roue), fort quand elle tire ; au
+    // démarrage, les purgeurs crachent de la vapeur au ras des cylindres. À l'arrêt, elle fume doucement, ses cylindres
+    // soufflent de temps en temps, et la soupape lâche un plumet de vapeur.
     if (train) {
       const strong = train.state === "depart" || (train.state === "arrive" && train.speed > 40);
-      const every = strong ? 0.18 : 0.6;
       const [x, y] = chimneyAt(train.head);
-      if (Math.floor(phase / every) !== Math.floor(prev / every)) {
-        puff(x, y, strong ? 2 : 1, t, { size: strong ? 1.1 : 0.8, vy: -110, vx: (train.state === "depart" ? -80 : -20) * heading, color: "235, 235, 240" });
-      }
+      const beat = Train.chuffs(train.head);
+      if (train.speed > 3) {
+        if (beat !== lastChuff) {
+          puff(x, y, strong ? 2 : 1, t, { size: strong ? 1.15 : 0.8, vy: strong ? -150 : -100, vx: (train.state === "depart" ? -80 : -20) * heading, color: "222, 218, 224" });
+          if (train.state === "depart" && train.phase < 3.5) {
+            const [sx, sy] = cylinderAt(train.head);
+            puff(sx, sy, 1, t, { size: 0.7, vx: -170 * heading, vy: -14, color: "250, 250, 255", life: 1 });
+            puff(sx + 50 * heading, sy, 1, t, { size: 0.6, vx: 150 * heading, vy: -10, color: "250, 250, 255", life: 0.9 });
+          }
+        }
+      } else if (Math.floor(phase / 0.7) !== Math.floor(prev / 0.7)) puff(x, y, 1, t, { size: 0.65, vy: -70, vx: -12 * heading, color: "222, 218, 224", life: 2.8 });
+      lastChuff = beat;
       if (train.state === "quai" && Math.floor(phase / 3.2) !== Math.floor(prev / 3.2)) {
         const [sx, sy] = cylinderAt(train.head);
         puff(sx, sy, 3, t, { size: 0.9, vx: -40, vy: -20, color: "250, 250, 255", life: 1.8 });
         sfx("steam", sx, 960, 0.3);
+      }
+      if (train.state === "quai" && phase > T.stop + 6 && phase < T.stop + 7.6 && Math.floor(phase * 12) !== Math.floor(prev * 12)) {
+        const [sx, sy] = valveAt(train.head);
+        puff(sx, sy, 1, t, { size: 0.45, vy: -230, vx: -20 * heading, color: "252, 252, 255", life: 1.1 });
+        if (passed(T.stop + 6.1)) sfx("steam", sx, 700, 0.35);
       }
     }
     // Le poêle de la gare fume tranquillement.
@@ -2286,6 +1783,8 @@
         for (let i = 0; i < CARS; i += 1) {
           const left = carLeft(train.head, i);
           for (const [x1, x2] of WINDOWS) glow(c, trainX(left + (x1 + x2) / 2), trainY(636), 50, 0.45 * on, "255, 200, 120");
+          // Les portes ouvertes : la lumière du vestibule sort sur le quai.
+          if (train.doors > 0) for (const dx of DOOR_AT) glow(c, trainX(left + dx), trainY(690), 80, 0.55 * on * train.doors, "255, 210, 140");
         }
       }
       c.restore();
