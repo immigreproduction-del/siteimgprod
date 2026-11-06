@@ -38,9 +38,9 @@ const PLANCHER = /porche|marche|escalier|plateforme|estrade|^sol|quai|perron/;
 // Les bancs et les chaises des trottoirs, tels que batiments.js et sherif.js les posent : [a, b] pour un banc, [x, z, angle] pour une chaise.
 const SH = (x, z) => M(...P.sherifVersPlan([x, z]));
 const BANCS = [
-  [M(478, 287), [M(478, 287)[0] + 1.8, M(478, 287)[1]]], [M(462, 441), M(447, 427)], [M(640, 428), M(620, 428)],
-  [M(112, 258), M(112, 276)], [M(112, 322), M(112, 345)], [M(170, 355), M(170, 335)], [M(170, 458), M(170, 442)], [M(170, 512), M(170, 496)],
-  [SH(-3.95, 2.5), SH(-2.2, 2.5)],
+  [M(478, 287), [M(478, 287)[0] + 1.8, M(478, 287)[1]]], [M(462, 441), M(447, 427)], [M(640, 426.8), M(620, 426.8)],
+  [M(112, 258), M(112, 276)], [M(112, 322), M(112, 345)], [M(171.2, 351), M(171.2, 332)], [M(171.2, 458), M(171.2, 442)], [M(171.2, 512), M(171.2, 496)],
+  [SH(-3.95, 2.63), SH(-2.2, 2.63)],
 ];
 // Une chaise de la ville regarde vers (sin a, cos a) ; celles du shérif sont dans son repère, tourné d'un quart de tour.
 const CHAISES = [

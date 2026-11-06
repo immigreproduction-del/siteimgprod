@@ -570,10 +570,11 @@ export function atelier(groupe, couleurs = {}) {
       }
     }
   };
-  /* Des marches : marches = [{ poly, h }, ...], limons = suite de points hauts et bas. dir : le sens des planches. */
+  /* Des marches : marches = [{ poly, h }, ...], limons = suite de points hauts et bas. dir : le sens des planches.
+     Chacune est pleine, du sable à son dessus, comme le prisme qui la fait monter : en dalle de huit centimètres à sa hauteur, elle flottait. */
   const marches = (liste, dir = 0, o = {}) => {
     const { mats = m, parent = groupe } = o;
-    for (const s of liste) plancher(s.poly, s.h - 0.08, s.h, dir, mats.plancher, parent, mats.encre);
+    for (const s of liste) plancher(s.poly, -0.05, s.h, dir, mats.plancher, parent, mats.encre);
     for (const [a, b, h = 0.34] of o.limons || []) entre(a, b, -0.02, h, 0.06, mats.sombre, parent, null);
   };
 

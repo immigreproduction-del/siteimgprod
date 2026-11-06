@@ -163,6 +163,16 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   }
 }
 
+// L'escalier de la potence se monte en marchant, de son pied jusque sur l'estrade, et se redescend.
+{
+  const c = depuis(915, 236);
+  let saut = 0;
+  for (let t = 0; t < 1; t += 1 / 60) { const y = c.y; F.pas(c, { x: 0, z: -1 }, solides, 1 / 60); saut = Math.max(saut, c.y - y); }
+  assert.ok(Math.abs(c.y - P.POTENCE.h) < 0.01 && saut <= F.ENJAMBE, `on monte sur la potence par ses marches (y = ${c.y}, une marche de ${saut.toFixed(2)} m)`);
+  marche(c, 0, 1, 2.5);
+  assert.equal(c.y, 0, "et l'on en redescend");
+}
+
 // Le saloon fait l'angle : son entrée est sur le pan coupé, tournée vers le carrefour, et ses marches y mènent.
 {
   const pan = P.SALOON.murs[P.SALOON.face], suite = P.SALOON.murs[(P.SALOON.face + 1) % P.SALOON.murs.length];

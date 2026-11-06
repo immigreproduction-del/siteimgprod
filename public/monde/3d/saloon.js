@@ -341,8 +341,9 @@ export function saloon() {
   for (const [a, b] of [[[-10.55, -4.67], [-10.55, -3.81]], [[-10.1, -3.16], [-10.1, -0.25]], [[-10.44, -0.04], [-9.83, 4.26]], [[-9.96, 4.34], [-6.19, 8.12]], [[-6.02, 8.25], [-4.12, 9.52]], [[-3.87, 9.6], [-0.87, 9.75]], [[-0.85, 9.72], [8.32, 9.72]], [[8.2, 6.5], [8.2, 9.72]], [[8.2, 6.52], [11.17, 6.52]], [[10.9, 3.6], [10.9, 6.52]], [[-10.55, -4.72], [-8.05, -4.72]]]) {
     entre(a, b, -0.05, PH - 0.08, 0.08, m.base, groupe, m.encre, 0.008);
   }
-  for (const s of D.marches) plancher(s.poly, s.h - 0.08, s.h, 0, m.plancher, groupe, m.encre);
-  // Les limons, sous les marches.
+  // Les marches pleines, du sable à leur dessus : en planches de huit centimètres, vues de biais, elles flottaient entre leurs limons.
+  for (const s of D.marches) plancher(s.poly, -0.05, s.h, 0, m.plancher, groupe, m.encre);
+  // Les limons, contre les marches.
   for (const z of [-3.18, -1.58, -0.21]) entre([-10.96, z], [-10.1, z], -0.02, 0.32, 0.06, m.sombre, groupe, null);
   for (const x of [-0.47, 2.24]) entre([x, 9.8], [x, 10.96], -0.02, 0.36, 0.06, m.sombre, groupe, null);
   for (const z of [3.98, 6.19]) entre([10.93, z], [12.11, z], -0.02, 0.36, 0.06, m.sombre, groupe, null);

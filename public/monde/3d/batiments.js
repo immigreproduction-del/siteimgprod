@@ -503,7 +503,8 @@ function banque() {
   const [x, z] = M(545, 423);
   A.chaise(x, 0.2, z, Math.PI);
   A.tonneau(x + 1.1, 0.2, z + 0.2);
-  A.banc(M(640, 428), M(620, 428), 0.2);
+  // À 43 cm du mur : l'appui de la fenêtre en arc, juste derrière, traversait le dossier.
+  A.banc(M(640, 426.8), M(620, 426.8), 0.2);
   c.hOcc = 7;
   return c;
 }
@@ -919,8 +920,9 @@ function gare() {
   A.panneau(M(114.9, 312), M(114.9, 326), PERRON + 1, PERRON + 2.4, "ARRIVÉES\nDÉPARTS", { deuxFaces: false, fond: "#2b2a24", couleur: "#ece4cc", taille: 0.5, cadre: true });
   A.banc(M(112, 258), M(112, 276), PERRON);
   A.banc(M(112, 322), M(112, 345), PERRON);
-  // Le dossier contre le mur du hall : on s'y assoit face à la rue, tout le banc le long du hall.
-  A.banc(M(170, 351), M(170, 332), H);
+  /* Le dossier contre le mur du hall : on s'y assoit face à la rue, tout le banc le long du hall. Son axe est à 43 cm du mur, pas à 27 :
+     l'appui de la grande fenêtre sort de 18 cm, à la hauteur du dossier, et le traversait. */
+  A.banc(M(171.2, 351), M(171.2, 332), H);
   A.tuyau(hx1 + 1.5, hz1 + 3, 6.2, 9.1);
   c.hOcc = 9;
   return c;
@@ -1012,8 +1014,9 @@ function docteur() {
   });
   const r = A.milieuMur(contour, 1);
   A.lanterne(r, 0.95, 3.05);
-  A.banc(M(170, 458), M(170, 442), b.deckH);
-  A.banc(M(170, 512), M(170, 496), b.deckH);
+  // Les bancs à 43 cm du mur, comme celui de la gare : plus près, l'appui des fenêtres traversait leur dossier.
+  A.banc(M(171.2, 458), M(171.2, 442), b.deckH);
+  A.banc(M(171.2, 512), M(171.2, 496), b.deckH);
   A.tuyau(c.bbox[0] + 3.5, c.bbox[1] + 3, 5, 6.4);
   c.hOcc = 6.6;
   return c;

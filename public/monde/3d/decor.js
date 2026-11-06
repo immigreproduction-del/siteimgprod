@@ -280,6 +280,46 @@ function viaducs(courbe) {
 }
 
 // ---------------------------------------------------------------------------------------- les équipements de la ville
+/* L'escalier de la potence : un vrai escalier de charpente, pas des planches posées en l'air. Deux limons de chant, du sable au bord
+   de l'estrade, portent les marches ; une contremarche ferme chaque pas ; une rampe de chaque côté, et la garde de l'estrade reprend
+   de part et d'autre de l'arrivée. Les marches et leurs hauteurs sont celles du plan (P.POTENCE.marches), celles que l'on monte. */
+function escalierPotence(A, hp, groupe) {
+  const { m, boite, poutre, plaque } = A;
+  const ms = P.POTENCE.marches, n = ms.length;
+  const xs = ms[0].poly.map(([x]) => x), x1 = Math.min(...xs), x2 = Math.max(...xs);
+  const yHaut = P.POTENCE.poly[2][1], giron = (Math.max(...ms[0].poly.map(([, y]) => y)) - yHaut - 0.1) / n;
+  const [wx1, zHaut] = M(x1, yHaut), [wx2] = M(x2, yHaut);
+  const g = giron * S, montee = hp / (n + 1), zBas = zHaut + n * g, pente = montee / g;
+  const contre = A.bois("#6a4331", { debout: true, nb: 4 });
+  for (let k = 0; k < n; k += 1) {
+    const s = ms[k], zNez = zBas - k * g;
+    A.plancher(C(s.poly), s.h - 0.06, s.h);
+    // La contremarche, sous le nez de la marche, du dessus de la précédente (ou du sable) à cette planche.
+    const b = boite(wx2 - wx1, montee, 0.03, contre);
+    b.position.set((wx1 + wx2) / 2, s.h - 0.06 - montee / 2 + 0.002, zNez - 0.03);
+  }
+  // Les limons : leur bord haut suit les nez de dix centimètres, le bas descend jusqu'au sable. u : la distance depuis le pied, vers l'estrade.
+  const L = n * g, haut = (u) => montee + pente * u + 0.1, bas = (u) => pente * u - 0.26;
+  const profil = [[0, 0], [0, haut(0)], [L, Math.min(haut(L), hp + 0.1)], [L, bas(L)], [0.26 / pente, 0]];
+  for (const [x, cote] of [[wx1, -1], [wx2, 1]]) {
+    const r = new THREE.Group();
+    r.position.set(x + (cote < 0 ? -0.07 : 0), 0, zBas);
+    r.rotation.y = Math.PI / 2;
+    groupe.add(r);
+    plaque(profil, 0.07, m.clair, r, 0, m.encre);
+    // La rampe : un poteau au pied, un en haut, la main courante entre les deux.
+    const xr = x + cote * 0.035;
+    boite(0.11, montee + 0.98, 0.11, m.clair).position.set(xr, (montee + 0.98) / 2, zBas - 0.08);
+    boite(0.11, hp + 0.95 - bas(L - 0.1), 0.11, m.clair).position.set(xr, (hp + 0.95 + bas(L - 0.1)) / 2, zHaut + 0.08);
+    poutre([xr, montee + 0.92, zBas - 0.08], [xr, hp + 0.92, zHaut + 0.08], 0.08, 0.09, m.clair);
+    poutre([xr, montee + 0.5, zBas - 0.08], [xr, hp + 0.5, zHaut + 0.08], 0.06, 0.05, m.clair);
+  }
+  // La garde de l'estrade, de chaque côté de l'arrivée de l'escalier.
+  const pc = C(P.POTENCE.poly);
+  A.garde(pc[2], [wx2 + 0.06, zHaut], hp, { h: 0.95, style: "plat", pas: 1.2 });
+  A.garde([wx1 - 0.06, zHaut], pc[3], hp, { h: 0.95, style: "plat", pas: 1.2 });
+}
+
 function equipements() {
   const groupe = new THREE.Group();
   groupe.name = "equipements";
@@ -465,10 +505,9 @@ function equipements() {
     const a = pc[i], b = pc[(i + 1) % 4];
     entre(a, b, 0.1, hp - 0.2, 0.06, A.bois("#6a4331", { debout: true, nb: 9 }));
     entre(a, b, hp, 0.1, 0.1, m.clair);
-    if (i === 2) continue;
-    A.garde(a, b, hp, { h: 0.95, style: "plat", pas: 1.2 });
+    if (i !== 2) A.garde(a, b, hp, { h: 0.95, style: "plat", pas: 1.2 });
   }
-  A.marches(P.POTENCE.marches.map((s) => ({ poly: C(s.poly), h: s.h })), 0);
+  escalierPotence(A, hp, groupe);
   const [px, pz] = M(915, 199);
   for (const a of [-1.8, 1.8]) boite(0.26, 3.6, 0.26, m.clair).position.set(px + a, hp + 1.8, pz);
   boite(4.4, 0.26, 0.26, m.clair).position.set(px, hp + 3.6, pz);
