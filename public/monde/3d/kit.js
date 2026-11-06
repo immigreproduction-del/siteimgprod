@@ -288,18 +288,20 @@ function carteDesHauteurs(c, force, largeurM, hauteurM) {
   const n = c.width;
   const src = c.getContext("2d").getImageData(0, 0, n, n).data;
   const dst = new Uint8Array(n * n * 4);
-  const fx = force * (n / largeurM) * 0.012, fy = force * (n / hauteurM) * 0.012;
-  const H = (x, y) => src[((((y + n) % n) * n + ((x + n) % n)) * 4)];
+  const fx = (force * (n / largeurM) * 0.012) / 255, fy = (force * (n / hauteurM) * 0.012) / 255;
+  // Les voisins se lisent par lignes (le motif se raccorde : la ligne d'après la dernière est la première) ; c'est la boucle la plus chaude du chargement.
   for (let y = 0; y < n; y += 1) {
+    const ici = y * n, haut = ((y + 1) % n) * n, bas = ((y + n - 1) % n) * n;
     for (let x = 0; x < n; x += 1) {
-      const dx = (H(x + 1, y) - H(x - 1, y)) * fx / 255;
-      const dy = (H(x, y + 1) - H(x, y - 1)) * fy / 255;
-      const l = Math.hypot(dx, dy, 1);
-      const i = (y * n + x) * 4;
-      dst[i] = (-dx / l) * 127 + 128;
+      const xd = x === n - 1 ? 0 : x + 1, xg = x === 0 ? n - 1 : x - 1;
+      const dx = (src[(ici + xd) * 4] - src[(ici + xg) * 4]) * fx;
+      const dy = (src[(haut + x) * 4] - src[(bas + x) * 4]) * fy;
+      const il = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+      const i = (ici + x) * 4;
+      dst[i] = -dx * il * 127 + 128;
       // Le canvas descend quand la texture monte.
-      dst[i + 1] = (dy / l) * 127 + 128;
-      dst[i + 2] = (1 / l) * 127 + 128;
+      dst[i + 1] = dy * il * 127 + 128;
+      dst[i + 2] = il * 127 + 128;
       dst[i + 3] = 255;
     }
   }
@@ -608,8 +610,14 @@ export function encrerInstances() { return {}; }
 // et l'auvent du groupe, qui s'efface seul et se fusionne de son côté.
 const ATTRIBUTS = [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]];
 // Un bruit doux dans l'espace, pour tordre un peu ce qui est construit.
+// (Un hachage entier : le sinus de chaque coin coûtait cher, une seconde ou plus au chargement, pour des milliers de planches.)
+const hacheCoin = (i, j, k) => {
+  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
 function bruit3(x, y, z) {
-  const h = (i, j, k) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+  const h = hacheCoin;
   const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
   const fx = x - ix, fy = y - iy, fz = z - iz;
   const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);

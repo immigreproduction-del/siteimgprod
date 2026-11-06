@@ -12,12 +12,12 @@ import { dedans } from "./physique.js";
 
 const { versMonde: M } = P;
 
-export function construire(scene, qualite = { ombre: 4096 }) {
+export async function construire(scene, qualite = { ombre: 4096 }, etape = () => null) {
   // Ni le ciel ni le soleil ne sont plus de vraies lumières pour three.js : ce sont des réglages, lus par le rendu (voir rendu.js et ombres.js).
   const ambiance = new THREE.HemisphereLight("#fff4df", "#b98a5e", 1.5);
   const soleil = new THREE.DirectionalLight("#fff0d6", 2.3);
 
-  const leDecor = decor(scene, qualite);
+  const leDecor = await decor(scene, qualite, etape);
   const occultants = [];
   const ajoute = (groupe, poly, h) => {
     if (groupe.userData.auvent) K.fusionner(groupe.userData.auvent);
@@ -25,20 +25,25 @@ export function construire(scene, qualite = { ombre: 4096 }) {
     scene.add(groupe);
     if (poly) occultants.push({ groupe, poly: poly.map(([x, y]) => M(x, y)), h, opacite: 1, vise: 1 });
   };
+  await etape("saloon");
   const leSaloon = saloon();
   leSaloon.groupe.userData.auvent = leSaloon.balcon;
   ajoute(leSaloon.groupe, P.SALOON.murs, 12);
   occultants.push({ groupe: leSaloon.balcon, poly: P.SALOON.deck.map(([x, y]) => M(x, y)), h: P.SALOON.hBalcon + 1, opacite: 1, vise: 1, garde: true, lie: occultants.at(-1) });
+  await etape("sherif");
   const leSherif = sherif();
   const sherifB = P.BATIMENTS.find((b) => b.id === "sherif");
   ajoute(leSherif.groupe, sherifB.poly, sherifB.fronton + 0.5);
   occultants.push({ groupe: leSherif.auvent, poly: sherifB.porche.map(([x, y]) => M(x, y)), h: 3.7, opacite: 1, vise: 1, garde: true, lie: occultants.at(-1) });
+  await etape("batiments");
   for (const c of batiments()) {
     ajoute(c.groupe, c.b.poly, c.hOcc);
     if (c.polyAuvent) occultants.push({ groupe: c.auvent, poly: c.polyAuvent.map(([x, y]) => M(x, y)), h: c.hAuvent, opacite: 1, vise: 1, garde: true, lie: occultants.at(-1) });
   }
+  await etape("grange");
   occultants.push(...grange(scene));
   occultants.push(...(leDecor.occultants || []));
+  await etape("occultants");
   separerMatieres(scene, occultants);
   for (const o of occultants) preparerOccultant(o);
   return { soleil, ambiance, occultants, leSaloon, leDecor };

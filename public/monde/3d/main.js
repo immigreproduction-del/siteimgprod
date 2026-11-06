@@ -15,14 +15,24 @@ import { creerRendu, STYLES, QUALITES } from "./rendu.js";
 import { creerAvantPlans } from "./avantplans.js";
 import * as R from "./relief.js";
 import { majEau } from "./eau.js";
+import { preparerMemoire, lire, garder, ecrireMemoire } from "./memoire.js";
 import { creerEnvies } from "./envies.js";
+import { etape as morceau, duKafmonde } from "./etapes.js";
+import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
 const ecrireReglage = (cle, v) => { try { localStorage.setItem(`armadillo3d-${cle}`, v); } catch {} };
 
+// Ouverte dans le Kafmonde, la page fabrique par morceaux, chacun dans un moment sombre du trajet (etapes.js).
+await morceau("module");
+// Dans le Kafmonde, l'écran de chargement ne se voit jamais (le cadre reste caché jusqu'à la bascule).
+if (duKafmonde) document.querySelector("#chargement")?.remove();
+// L'aide de la page d'essai reste rangée à l'arrivée du train fantôme (H la montre).
+if (duKafmonde) document.querySelector(".aide")?.classList.add("cachee");
 // Les enseignes sont peintes avec la police du jeu : on l'attend pour les dessiner.
 await document.fonts.load('700 64px "Oswald"').catch(() => {});
+await morceau("rendu");
 const toile = document.querySelector("#monde");
 const renderer = new THREE.WebGLRenderer({ canvas: toile, antialias: false, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -58,8 +68,15 @@ K.reglerResolution(idQualite === "basse" ? 512 : idQualite === "ultra" ? 2048 : 
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 9000);
-const { soleil, ambiance, occultants, leSaloon, leDecor } = construire(scene, QUALITES[idQualite]);
+// Ce que le navigateur a gardé de la dernière visite (memoire.js) : les chevaux, les hauteurs du terrain.
+await preparerMemoire({ chevaux: ["./cheval.js", "./fabrique.js"], terrain: ["./relief.js", "./terrain.js"], relief: ["./relief.js"] });
+R.poserGrilleDesHauteurs(lire("relief", "grille"));
+// Les chevaux se fabriquent à part, dans leur atelier (atelier.js), pendant tout le reste.
+lancerAtelierChevaux();
+const { soleil, ambiance, occultants, leSaloon, leDecor } = await construire(scene, QUALITES[idQualite], morceau);
+await morceau("ciel");
 const ciel = creerCiel(scene, soleil, ambiance, QUALITES[idQualite]);
+await morceau("solides");
 const solides = prepare(P.solides());
 solides.relief = R.hauteurFine;
 // La profondeur de l'eau (le lac, la rivière) : on y entre jusqu'aux genoux, pas plus.
@@ -70,7 +87,12 @@ const corps = creerCorps(dx, dz);
 // On peut quitter la ville et marcher dans le désert, jusqu'à ces limites.
 const limites = P.LIMITES;
 const perso = creerPerso(scene);
+// Les modèles simples des chevaux, venus de leur atelier (on attend sans rien bloquer) ; les fins arriveront en route.
+await attendreChevaux(1);
+await morceau("vie");
 const vie = creerVie(scene, leDecor, solides);
+await morceau("avant-plans");
+garder("relief", "grille", R.grilleDesHauteurs());
 const avantPlans = creerAvantPlans(scene);
 let anime12 = lireReglage("anime12", "0") === "1", cumul12 = 0;
 K.trierCouches(scene);
@@ -541,7 +563,7 @@ function majReflets(h) {
     heureReflets = h;
     faceReflet = 0;
   }
-  // Une face par image, pour ne jamais faire hoqueter le jeu. La toute première fois, tout d'un coup.
+  // Une face par image, pour ne jamais faire hoqueter le jeu, la première fois aussi : les reflets ne s'allument qu'une fois les six faces faites.
   const dome = domeCiel();
   const gardeDome = dome ? dome.position.clone() : null;
   if (dome) dome.position.copy(prise.position);
@@ -549,18 +571,15 @@ function majReflets(h) {
   K.GLOB.uCapSoleil.value.copy(ciel.etat.soleilL);
   K.GLOB.uCapCiel.value.copy(ciel.etat.ambCiel);
   renderer.autoClear = true;
-  if (!prete) {
-    prise.update(renderer, scene);
+  prise.updateMatrixWorld(true);
+  renderer.setRenderTarget(cibleReflets, faceReflet);
+  renderer.render(scene, prise.children[faceReflet]);
+  renderer.setRenderTarget(null);
+  faceReflet += 1;
+  if (!prete && faceReflet >= 6) {
     prete = true;
-    faceReflet = 6;
     K.GLOB.tEnv.value = cibleReflets.texture;
     K.GLOB.uEnvOk.value = 1;
-  } else {
-    prise.updateMatrixWorld(true);
-    renderer.setRenderTarget(cibleReflets, faceReflet);
-    renderer.render(scene, prise.children[faceReflet]);
-    renderer.setRenderTarget(null);
-    faceReflet += 1;
   }
   K.GLOB.uCapture.value = 0;
   if (dome) dome.position.copy(gardeDome);
@@ -594,10 +613,77 @@ function majLampesDehors(forcer = false) {
 }
 // Ce qui se déplace et éclaire : le train, la diligence, le shérif et sa lanterne.
 let listeFixe = [];
+/* Le tunnel de l'éperon, vu de la voiture : le jour n'y entre pas (le ciel n'éclaire plus, le soleil non plus), seules brillent les lanternes
+   de ses cadres (decor.js). e.tunnel : 0 dehors, 1 au fond ; il grandit sur les douze premiers mètres et retombe sur les quinze derniers. */
+const doux01 = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+function lumiereDuTunnel(e) {
+  const tun = leDecor.tunnel?.userData;
+  e.tunnel = 0;
+  if (!tun || !abord) return;
+  const dc = vie.train.d + abord.w.d;
+  const k = doux01((dc - tun.dA - 2) / 12) * (1 - doux01((dc - tun.dB + 15) / 16));
+  e.tunnel = k;
+  if (k <= 0) return;
+  const f = 1 - 0.95 * k;
+  e.ambCiel.multiplyScalar(f);
+  e.ambSol.multiplyScalar(f);
+  e.rebond.multiplyScalar(f);
+  e.soleilL.multiplyScalar(1 - k);
+}
+function lampesDuTunnel(e) {
+  const tun = leDecor.tunnel?.userData;
+  if (!tun || !(e.tunnel > 0.01)) return [];
+  const c = camera.position;
+  return tun.lanternes.filter((l) => (l.x - c.x) ** 2 + (l.z - c.z) ** 2 < 1600).map((l) => ({ x: l.x, y: l.y, z: l.z, r: 8, c: [1, 0.64, 0.32], i: 6.5, phase: l.d }));
+}
+/* L'encre du train fantôme (rendu.lavis) : à l'arrivée du Kafmonde, la voiture n'est d'abord qu'un dessin pâle, comme le train fantôme du
+   quai. Chaque lanterne qu'on longe y laisse un peu de couleur ; au sortir du tunnel, le jour la lave pour de bon, en partant de la bouche.
+   Au retour, c'est l'inverse : la couleur se retire vers le milieu, il ne reste que l'encre, puis le noir. */
+const encre = { k: 0, vise: 0, lave: -1, r: 0, cx: 1.05, cy: 0.55, retour: -1 };
+const BOUCHE = new THREE.Vector3();
+function encreDuTunnel(w, t) {
+  const tun = leDecor.tunnel?.userData;
+  if (!tun || (encre.k <= 0.001 && encre.lave < 0)) return;
+  const dCam = t.d + w.d - 4.1;
+  const gauche = tun.lanternes.filter((l) => l.cote === 1);
+  const passees = gauche.filter((l) => l.d < dCam + 1.5).length;
+  encre.vise = Math.min(encre.vise, 1 - (0.45 * passees) / Math.max(1, gauche.length));
+  if (encre.lave < 0 && dCam > tun.dB - 3) {
+    encre.lave = 0;
+    // Le lavis part de la bouche, devant nous : là où elle tombe à l'écran, ramenée au bord.
+    const { p } = surVoie(tun.dB);
+    BOUCHE.set(p.x, p.y + 3, p.z).project(camera);
+    const devant = BOUCHE.z < 1;
+    encre.cx = devant ? Math.max(-0.15, Math.min(1.15, BOUCHE.x * 0.5 + 0.5)) : 1.1;
+    encre.cy = devant ? Math.max(0.2, Math.min(0.8, BOUCHE.y * 0.5 + 0.5)) : 0.55;
+  }
+}
+function majEncre(dt) {
+  if (encre.retour >= 0) {
+    encre.retour += dt;
+    encre.k = doux01(encre.retour / 1.4);
+    encre.r = Math.max(0, 2.4 - encre.retour * 1.5);
+    encre.cx = 0.5;
+    encre.cy = 0.5;
+    rendu.lavis(encre.k, encre.cx, encre.cy, encre.r, 0);
+    return;
+  }
+  if (encre.lave >= 0) {
+    encre.lave += dt;
+    encre.r = encre.lave * 1.6;
+    if (encre.r > 2.8) Object.assign(encre, { k: 0, vise: 0, lave: -1, r: 0 });
+  } else encre.k += (encre.vise - encre.k) * Math.min(1, dt * 2.2);
+  rendu.lavis(encre.k, encre.cx, encre.cy, encre.lave >= 0 ? encre.r : 0);
+}
 function majLampesMobiles() {
   const e = ciel.etat;
-  if (e.lampes < 0.02) return;
-  const liste = [...listeFixe, ...vie.lampesMobiles(e), ...vie.gens.lampes(e)];
+  const tunnel = lampesDuTunnel(e);
+  if (e.lampes < 0.02 && !tunnel.length) return;
+  // Dans le tunnel, la voiture allume ses lampes, même en plein jour.
+  const nuit = e.lampes >= 0.02;
+  // (La nuit aussi, elles restent basses tant que la voiture n'est qu'un dessin : l'encre doit se voir.)
+  const eV = nuit && encre.k > 0.01 && e.tunnel > 0 ? { lampes: e.lampes * (1 - 0.8 * encre.k * e.tunnel) } : e;
+  const liste = nuit ? [...listeFixe, ...vie.lampesMobiles(eV), ...vie.gens.lampes(e), ...tunnel] : [...vie.lampesMobiles({ lampes: 0.2 * e.tunnel }), ...tunnel];
   const d2 = (l) => (l.x - corps.x) ** 2 + (l.z - corps.z) ** 2;
   rendu.lumieres(liste.filter((l) => d2(l) < 90000));
   LUMIERE_2D.lampes = liste.filter((l) => d2(l) < 2500 && l.i > 0.01);
@@ -853,20 +939,18 @@ function majInvite() {
    (armadillo3d:partir) : on sort du noir avec lui. Pour rentrer : rester à bord quand il quitte Armadillo, ou y remonter. Un peu
    après la gare, le noir revient et l'on rend la main (armadillo3d:retour) ; le Kafmonde nous redépose sur son quai. Ouverte
    seule (un lien, Win+R), la page ne voit rien de tout ça. */
-const duKafmonde = parametres.get("depuis") === "kafmonde" && window.parent !== window;
 const kafmonde = { parti: false, retour: false };
 const versKafmonde = (type) => { try { window.parent.postMessage({ type: `armadillo3d:${type}` }, location.origin); } catch {} };
 if (duKafmonde) voile.style.background = "#040309";
 function attendreLeKafmonde() {
-  arriverEnTrain({ retenu: true });
   addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== location.origin || e.data?.type !== "armadillo3d:partir" || kafmonde.parti) return;
     kafmonde.parti = true;
     leverLeVoile();
   });
-  // Quelques images dans le noir, le temps que tout soit compilé et posé, puis on se dit prête.
+  // Tout est fabriqué, posé et déjà dessiné une fois (preparerLArrivee) : quelques images, et l'on se dit prête.
   let n = 0;
-  const pret = () => { if ((n += 1) < 4) requestAnimationFrame(pret); else versKafmonde("pret"); };
+  const pret = () => { if ((n += 1) < 3) requestAnimationFrame(pret); else versKafmonde("pret"); };
   requestAnimationFrame(pret);
 }
 function suivreKafmonde() {
@@ -874,9 +958,106 @@ function suivreKafmonde() {
   const t = vie.train, armadillo = t.arrets[0];
   if (t.etat !== "roule" || t.cible < 1 || t.d < armadillo.d + 140) return;
   kafmonde.retour = true;
-  voile.classList.add("lent");
-  voile.classList.add("noir");
-  setTimeout(() => versKafmonde("retour"), 2600);
+  // À l'envers de l'arrivée : la couleur se retire, l'encre reste, puis le noir ; le Kafmonde reprend la main dans son tunnel.
+  encre.retour = 0;
+  setTimeout(() => { voile.classList.add("moyen"); voile.classList.add("noir"); }, 1900);
+  setTimeout(() => versKafmonde("retour"), 3300);
+}
+/* Les dessins (les programmes de la carte graphique) se préparent en parallèle, dans le pilote, sans arrêter la page : sans cela, la première
+   image les prépare tous d'un coup (plus de 3 s la première fois). Pour n'en oublier aucun, on fait d'abord une image « à blanc » : three.js
+   passe partout où il dessinerait (les cartes d'ombre, chaque passe de l'image), mais rien n'est dessiné ; on note seulement quoi, avec quoi
+   et dans quel cadre. Puis on prépare tout cela, plus tout le monde, même ce qu'on ne voit pas encore (les lointains, les intérieurs), avec
+   les lumières de chaque couche. On attend que le pilote ait fini : la page, elle, continue de tourner. */
+async function compilerEnParallele() {
+  const vraiDessin = renderer.renderBufferDirect, vraiRendu = renderer.render;
+  const vus = new Map(), copies = new Map(), derniers = new Map();
+  let enCours = null;
+  /* three.js dessine les cartes d'ombre avant de compter les lumières de la passe : elles voient encore celles de la passe d'avant sur la même
+     scène (au jour, celle du ciel, sans lumière), mais savent déjà qu'il y a des ombres. Une couche où il n'y a aucune lumière tient lieu de « rien encore ». */
+  const SANS = 1 << 30;
+  renderer.render = function (s, c) {
+    const avant = enCours;
+    enCours = { s, masque: c.layers.mask, ombres: derniers.get(s) ?? SANS };
+    derniers.set(s, c.layers.mask);
+    try { return vraiRendu.call(this, s, c); } finally { enCours = avant; }
+  };
+  renderer.renderBufferDirect = function (cam, s, geo, mat, obj) {
+    // La matière des cartes d'ombre est une seule pour beaucoup d'objets : three.js la retouche à chacun (face, transparence découpée). On en garde une copie par réglage.
+    if (mat !== obj.material && (mat.isMeshDepthMaterial || mat.isMeshDistanceMaterial)) {
+      const k = `${mat.uuid}:${mat.side}:${mat.alphaTest > 0}:${mat.map?.uuid}:${mat.alphaMap?.uuid}:${!!mat.displacementMap}`;
+      if (!copies.has(k)) copies.set(k, mat.clone());
+      mat = copies.get(k);
+    }
+    const c = enCours || { s: scene, masque: 1, ombres: SANS }, ecran = renderer.getRenderTarget() === null;
+    const k = s ? `${s.uuid}:${c.masque}:${ecran}` : `ombre:${c.s.uuid}:${c.ombres}:${c.masque}`;
+    let g = vus.get(k);
+    if (!g) vus.set(k, (g = s ? { sc: s, masque: c.masque, ecran, liste: new Map() } : { sc: c.s, masque: c.ombres, ombreDe: c.masque, ecran, liste: new Map() }));
+    let m = g.liste.get(obj);
+    if (!m) g.liste.set(obj, (m = new Set()));
+    m.add(mat);
+  };
+  try { rendu.rendre(scene, camera, ciel.etat); } catch (e) { console.warn("image à blanc", e); }
+  finally { renderer.renderBufferDirect = vraiDessin; renderer.render = vraiRendu; }
+  rendu.oublierOmbres();
+  // Les reflets des vitres (majReflets) voient la ville et le ciel ensemble, avec le soleil : une couche de plus à préparer.
+  if (![...vus.values()].some((g) => g.sc === scene && g.masque === 5)) vus.set("reflets", { sc: scene, masque: 5, ecran: false, liste: new Map() });
+  const cible = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  const cam = new THREE.PerspectiveCamera();
+  // Pour les cartes d'ombre : une lumière qui n'en est pas une (three.js ne la compte pas), mais qui porte ombre.
+  const porteOmbre = { isLight: true, castShadow: true, layers: { test: () => true } };
+  for (const g of vus.values()) {
+    await morceau("compilation-suite");
+    cam.layers.mask = g.masque;
+    const objets = [];
+    for (const [o, mats] of g.liste) for (const m of mats) { if (m === o.material) objets.push(o); else { const p = Object.create(o); p.material = m; objets.push(p); } }
+    let cadre = g.sc;
+    if (g.ombreDe === undefined && g.sc === scene) scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.layers.test(cam.layers)) objets.push(o); });
+    if (g.ombreDe !== undefined) {
+      const sc = g.sc;
+      cadre = { traverseVisible(f) { sc.traverseVisible((o) => { if (o.isLight) f(o); }); f(porteOmbre); } };
+    }
+    renderer.setRenderTarget(g.ecran ? null : cible);
+    try { renderer.compile({ traverse: (f) => objets.forEach(f), traverseVisible() {} }, cam, cadre); } catch (e) { console.warn("compilation", e); }
+  }
+  renderer.setRenderTarget(null);
+  cible.dispose();
+  performance.mark("a3d:compilation-attente");
+  const t0 = performance.now();
+  while (!renderer.info.programs.every((p) => p.isReady()) && performance.now() - t0 < 30000) await new Promise((ok) => setTimeout(ok, 16));
+}
+/* Venue du Kafmonde : on se pose dans le tunnel, puis l'on dessine d'avance, jamais montré, ce qu'on verra en sortant et en ville : chaque
+   dessin se prépare à sa première image (c'est long, la première fois), et ce sera fait dans un moment sombre du trajet, pas au grand jour. */
+async function preparerLArrivee() {
+  await morceau("train");
+  arriverEnTrain({ retenu: true });
+  await morceau("compilation");
+  await compilerEnParallele();
+  await morceau("vue-tunnel");
+  tic(1 / 60, performance.now());
+  const t = vie.train, dT = t.dTunnel ?? t.arrets[0].d - 1100;
+  const [qx, qz] = P.versMonde(70, 300), deck = P.BATIMENTS.find((b) => b.id === "gare").deckH;
+  const bouche = surVoie(dT).p;
+  const apercus = [
+    ["sortie", bordDeVoie(dT + 95, 14, 1.0), [bouche.x, bouche.y + 3, bouche.z], 46],
+    ["pays", bordDeVoie(dT + 705, 48, 10, -1), [0, 4, 0], 40],
+    ["quai", [qx, deck + 1.5, qz], [0, 3, 0], 50],
+  ];
+  for (const [nom, pos, vise, fov] of apercus) {
+    await morceau(`apercu-${nom}`);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    camera.position.set(...pos);
+    camera.lookAt(...vise);
+    camera.updateMatrixWorld();
+    rendu.rendre(scene, camera, ciel.etat);
+  }
+  await morceau("reflets");
+  for (let i = 0; i < 6; i += 1) majReflets(heure);
+  await morceau("vue-tunnel-2");
+  tic(1 / 60, performance.now());
+  // Ce qu'on a fabriqué, gardé pour la prochaine fois, ici aussi dans le noir.
+  await morceau("memoire");
+  ecrireMemoire();
 }
 /* L'arrivée du Kafmonde : on est dans une voiture, dans le noir du tunnel de l'éperon, au nord-est. Le monde a eu le temps de se faire derrière le voile.
    La lumière grandit au bout du tunnel ; on sort au jour, on longe le pays, la ville se découvre par les fenêtres de gauche. À la gare, la caméra reprend sa place. */
@@ -886,13 +1067,18 @@ function arriverEnTrain(o = {}) {
   t.cible = 0;
   t.present = true;
   const w = t.rame.vehicules[3];
-  t.d = t.dTunnel !== null && t.dTunnel !== undefined ? t.dTunnel - 78 - w.d : t.arrets[0].d - 420;
-  t.v = 10;
+  const tun = leDecor.tunnel?.userData;
+  // La voiture est déjà dans le tunnel, huit mètres après sa bouche est : par la fenêtre, rien que la paroi et ses lanternes.
+  t.d = tun ? tun.dA + 8 - w.d : t.dTunnel !== null && t.dTunnel !== undefined ? t.dTunnel - 78 - w.d : t.arrets[0].d - 420;
+  t.v = 5.5;
   vie.maj(1 / 60, performance.now(), corps, camera, ciel.etat, innerHeight);
   monter({ w, ex: 1 });
   abord.c.x = -4.9;
   abord.c.z = 0;
   abord.voyage = { t: 0, plans: montage(), i: 0 };
+  // L'encre du train fantôme ; l'œil fait au noir (le jour, au bout, éblouira).
+  Object.assign(encre, { k: 1, vise: 1, lave: -1, r: 0, retour: -1 });
+  oeil = 1.9;
   // On regarde à gauche : les voyageurs assis de ce côté-là sont là.
   abord.cote = 1;
   w.g.userData.couper(0);
@@ -903,10 +1089,11 @@ function arriverEnTrain(o = {}) {
 }
 function leverLeVoile() {
   // Retenu, il était à l'arrêt : il repart à l'allure de l'arrivée, comme s'il n'avait jamais cessé de rouler.
-  if (vie.train.retenu) vie.train.v = 10;
+  if (vie.train.retenu) vie.train.v = 5.5;
   vie.train.retenu = false;
-  setTimeout(() => { voile.classList.add("lent"); voile.classList.remove("noir"); }, 1800);
-  setTimeout(() => voile.classList.remove("lent"), 4400);
+  // On est déjà dans le noir du tunnel, à l'encre : le voile se lève tout de suite, en douceur.
+  setTimeout(() => { voile.classList.add("moyen"); voile.classList.remove("noir"); }, 150);
+  setTimeout(() => voile.classList.remove("moyen"), 1600);
 }
 /* L'arrivée est montée comme l'intro de RDR1 : une suite de plans, coupés sec. Dans le tunnel, la caméra longe la voiture et regarde le jour
    grandir au bout ; au jour, elle attend le train couchée dans les herbes, le regarde passer ; puis les roues motrices, au ras des traverses ;
@@ -933,7 +1120,8 @@ function montage() {
   // La voie longe le quai en ligne droite : la locomotive passe devant la caméra quand il lui reste ce bout-là avant son arrêt.
   const [, zArret] = P.versMonde(51, 548);
   return [
-    { jusque: sortie, plan: "tunnel" },
+    // Assis à la fenêtre, dans le noir du tunnel, les lanternes qui passent ; on reste jusqu'à ce que le jour ait lavé l'encre.
+    { jusque: sortie + 26, plan: "assis" },
     { jusque: dT + 190, plan: "fixe", pos: bordDeVoie(dT + 95, 14, 1.0), fov: 46 },
     { jusque: dT + 268, plan: "roues" },
     { jusque: dT + 560, plan: "fenetre" },
@@ -970,8 +1158,10 @@ function cameraDeVoyage(dt = 1 / 60) {
     camera.lookAt(v.vise);
   } else {
     // Assis côté fenêtre, à gauche : les yeux à la hauteur des vitres, l'horizon au milieu ; un voyageur un peu plus loin sur la même banquette.
-    camera.position.set(...versMondeVoiture(w, -4.1, ud.YP + 1.2, -0.42));
+    const cahot = plan.plan === "assis" ? Math.sin(performance.now() * 0.0083) * 0.006 + Math.sin(performance.now() * 0.0191) * 0.003 : 0;
+    camera.position.set(...versMondeVoiture(w, -4.1, ud.YP + 1.2 + cahot, -0.42));
     camera.lookAt(...versMondeVoiture(w, 1.4, ud.YP + 1.26, -7.2));
+    if (plan.plan === "assis") encreDuTunnel(w, t);
   }
   camera.userData.horizon = 0;
   camera.userData.basAngle = undefined;
@@ -1045,6 +1235,7 @@ function tic(dt, now) {
   ciel.maj(heure, camera, dt);
   const e = ciel.etat;
   e.heure = heure;
+  lumiereDuTunnel(e);
   K.GLOB.uSoleilDirG.value.copy(e.soleilDir);
   K.GLOB.uSoleilCG.value.copy(e.soleilC);
   majReflets(heure);
@@ -1059,6 +1250,7 @@ function tic(dt, now) {
     cumul12 += dt;
     if (cumul12 >= 1 / 12) { vie.maj(cumul12, now, corps, camera, e, innerHeight); cumul12 = 0; }
   } else vie.maj(dt, now, corps, camera, e, innerHeight);
+  vie.troupeau.affiner();
   avantPlans.maj(camera, Boolean(CAMERAS[idCamera].avantPlans) && !corps.abord, ciel.etat);
   if (abord) {
     majAbordMonde();
@@ -1095,8 +1287,11 @@ function tic(dt, now) {
   }
   e.centre = corps;
   e.focus = vue.distance;
-  oeil += (1 - oeil) * Math.min(1, dt * 1.6);
+  // L'œil se fait au noir du tunnel ; au sortir, il lui faut un moment pour se refaire au jour : on est ébloui.
+  const viseOeil = 1 + 0.9 * (e.tunnel || 0);
+  oeil += (viseOeil - oeil) * Math.min(1, dt * (viseOeil > oeil ? 1.6 : 0.6));
   e.expoAuto = oeil;
+  majEncre(dt);
   rendu.rendre(scene, camera, e);
 }
 
@@ -1105,6 +1300,7 @@ const compteur = document.querySelector("#perf");
 let avant = performance.now(), prochaine = avant, images = 0, cumul = 0, depuis = avant, lent = 0, aise = 0;
 function image(now) {
   requestAnimationFrame(image);
+  if (duKafmonde && departTrain && !kafmonde.parti) { avant = now; return; }
   if (now < prochaine - 1) return;
   prochaine = Math.max(prochaine + 1000 / 60, now);
   const dt = Math.min(0.05, (now - avant) / 1000);
@@ -1132,6 +1328,10 @@ function image(now) {
 taille();
 choisirCamera(idCamera);
 marquerReglages();
+const departTrain = parametres.get("depart") === "train-fantome";
+if (duKafmonde && departTrain) await preparerLArrivee();
+else { await morceau("compilation"); await compilerEnParallele(); }
+await morceau("premiere-image");
 requestAnimationFrame(image);
 
 // Pour les essais : aller quelque part, tourner la caméra, lire la position.
@@ -1141,6 +1341,9 @@ requestAnimationFrame(image);
   const tempsCharge = performance.now();
   setTimeout(() => ecran?.remove(), 9000);
   requestAnimationFrame(() => requestAnimationFrame(() => {
+    performance.mark("a3d:premiere-image-vue");
+    // Ce qu'on a fabriqué, gardé pour la prochaine fois : une fois le monde montré, sans le ralentir.
+    if (!duKafmonde) setTimeout(ecrireMemoire, 2500);
     ecran?.classList.add("fini");
     setTimeout(() => ecran?.remove(), 700);
     window.Armadillo3D.tempsChargement = tempsCharge;
@@ -1148,12 +1351,12 @@ requestAnimationFrame(image);
 }
 /* L'arrivée en train est cachée : ni bouton, ni touche. Seul ce paramètre la lance (le Kafmonde le passera quand on prendra le train fantôme),
    ou Armadillo3D.arriverEnTrain() pour l'essayer. Sans lui, on arrive à pied, comme toujours. */
-if (parametres.get("depart") === "train-fantome") {
-  if (duKafmonde) setTimeout(attendreLeKafmonde, 60);
+if (departTrain) {
+  if (duKafmonde) attendreLeKafmonde();
   else setTimeout(arriverEnTrain, 200);
 }
 window.Armadillo3D = {
-  arriverEnTrain, monter, descendre, action, envies, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
+  arriverEnTrain, monter, descendre, action, envies, encre, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
   regler(h) { heure = h; montrerHeure(); },
   style(id) { idStyle = id; rendu.regler(id); marquerReglages(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).

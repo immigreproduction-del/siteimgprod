@@ -863,6 +863,14 @@ function preparer() {
     }
   }
 }
+// La grille toute faite, pour la garder d'une visite à l'autre (memoire.js), ou pour la reprendre.
+export function grilleDesHauteurs() {
+  if (!grille) preparer();
+  return grille;
+}
+export function poserGrilleDesHauteurs(g) {
+  if (g instanceof Float32Array && g.length === (N + 1) * (N + 1)) grille = g;
+}
 export function hauteur(x, z) {
   if (Math.abs(x) <= VILLE.x && Math.abs(z) <= VILLE.z) return 0;
   if (!grille) preparer();

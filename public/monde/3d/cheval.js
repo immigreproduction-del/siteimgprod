@@ -2,6 +2,7 @@
    Les pieds ne glissent jamais : chaque sabot suit sa propre trajectoire, et la jambe s'y plie (cinématique inverse). Crinière et queue en mèches, bride, selle ou harnais en vraies pièces. Le pelage est peint par sommet.
    Deux finesses : la belle de près, la légère de loin. Le squelette n'est animé que si on le voit. */
 import * as THREE from "./vendor/three.module.min.js";
+import { lire, garder, ecrireMemoire } from "./memoire.js";
 import * as K from "./kit.js";
 import { Fabrique, lisser, peauVolume, fond, creuse, ovoide as ov, fuseau as fu } from "./fabrique.js";
 
@@ -735,9 +736,88 @@ const rgbDe = (h) => { cc.set(h); return [cc.r, cc.g, cc.b]; };
 const cacheModeles = new Map();
 const TENUES = { nue: "licol", selle: "selle", attele: "harnais" };
 const COUVERTURES = [{ a: "#a33a2a", b: "#d9b67a", c: "#6b5a44" }, { a: "#2f5a66", b: "#c9b78e", c: "#7a6a4a" }, { a: "#6a3f30", b: "#a59a70", c: "#5a4a38" }, { a: "#3f6a48", b: "#d8c9a0", c: "#6a5238" }, { a: "#8a5a2a", b: "#3a2a20", c: "#7a6a54" }];
+const cleDe = (lod, tenue, numCouv) => `${lod}-${tenue}-${tenue === "selle" ? numCouv % COUVERTURES.length : 0}`;
+// Un modèle à partir de ses tableaux (fabriqué ici, lu dans la mémoire du navigateur, ou reçu de l'atelier).
+function versModele(lod, cle, d) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(d.pos, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(d.nor, 3));
+  geo.setAttribute("skinIndex", new THREE.BufferAttribute(d.iOs, 4));
+  geo.setAttribute("skinWeight", new THREE.BufferAttribute(d.pOs, 4));
+  geo.setIndex(new THREE.BufferAttribute(d.idx, 1));
+  const m = { geo, n0: d.n0, total: d.total, teinte: d.teinte, zones: d.zones, ao: d.ao, lod, couleurs: new Map() };
+  cacheModeles.set(cle, m);
+  return m;
+}
+// Les cinq couvertures ne changent que des couleurs : la selle de la première, recolorée (avant, chacune était refaite, 0,7 s de plus).
+function recolorer(base, cle, k) {
+  const de = Object.values(COUVERTURES[0]).map(rgbDe), vers = Object.values(COUVERTURES[k]).map(rgbDe);
+  const zones = base.zones.slice();
+  for (let v = base.n0; v < base.total; v += 1) {
+    if (base.teinte[v] !== 2) continue;
+    for (let q = 0; q < 3; q += 1) {
+      if (Math.abs(zones[v * 3] - de[q][0]) < 1e-4 && Math.abs(zones[v * 3 + 1] - de[q][1]) < 1e-4 && Math.abs(zones[v * 3 + 2] - de[q][2]) < 1e-4) { zones.set(vers[q], v * 3); break; }
+    }
+  }
+  const m = { ...base, zones, couleurs: new Map() };
+  cacheModeles.set(cle, m);
+  return m;
+}
 function modele(lod, tenue, numCouv) {
-  const cle = `${lod}-${tenue}-${tenue === "selle" ? numCouv : 0}`;
+  const cle = cleDe(lod, tenue, numCouv);
   if (cacheModeles.has(cle)) return cacheModeles.get(cle);
+  if (tenue === "selle" && numCouv % COUVERTURES.length) return recolorer(modele(lod, "selle", 0), cle, numCouv % COUVERTURES.length);
+  // Déjà fabriqué : lors d'une visite précédente (memoire.js), ou à l'instant par l'atelier.
+  const deja = lire("chevaux", cle) || recus.get(cle);
+  if (deja) return versModele(lod, cle, deja);
+  const brut = fabriquerModele(lod, tenue, numCouv);
+  garder("chevaux", cle, brut);
+  return versModele(lod, cle, brut);
+}
+
+/* L'atelier des chevaux (atelier.js, un Web Worker) : leurs modèles se fabriquent dans un fil à part, pendant que la page fait le reste ;
+   ils n'arrêtent plus rien (c'était le plus long : 9 s la première fois). Les modèles simples d'abord (on en a besoin pour poser les chevaux),
+   les fins ensuite : en attendant, un cheval montre son modèle simple, même de près. Sans atelier possible, on fabrique ici, comme avant. */
+const recus = new Map();
+const attentes = new Set();
+let atelier = null;
+const disponible = (lod, tenue, numCouv) => {
+  const cle = cleDe(lod, tenue, tenue === "selle" ? 0 : numCouv);
+  return !atelier || cacheModeles.has(cle) || recus.has(cle) || Boolean(lire("chevaux", cle));
+};
+const LES_MODELES = (finSeul) => (finSeul ? [1] : [1, 0]).flatMap((lod) => ["nue", "attele", "selle"].map((tenue) => ({ lod, tenue, couv: 0 })));
+export function lancerAtelierChevaux(qualite = {}) {
+  const finSeul = qualite.ombre && qualite.ombre < 2048;
+  const liste = LES_MODELES(finSeul).map((q) => ({ ...q, cle: cleDe(q.lod, q.tenue, q.couv), peau: !peauDe(q.lod) })).filter((q) => q.peau || (!cacheModeles.has(q.cle) && !lire("chevaux", q.cle)));
+  if (!liste.length || typeof Worker === "undefined") return;
+  try {
+    atelier = new Worker(new URL("./atelier.js", import.meta.url), { type: "module" });
+  } catch { atelier = null; return; }
+  atelier.onmessage = (e) => {
+    const { cle, r, peau, couleurs, fini } = e.data || {};
+    // Tout est arrivé : on le garde pour la prochaine visite.
+    if (fini) { setTimeout(ecrireMemoire, 400); return; }
+    if (peau !== undefined && couleurs) { peaux.set(peau, couleurs); garder("chevaux", `peau${peau}`, couleurs); return; }
+    if (!cle || !r) return;
+    recus.set(cle, r);
+    garder("chevaux", cle, r);
+    for (const a of [...attentes]) if (a.verifier()) attentes.delete(a);
+  };
+  // L'atelier en panne (un module qui ne se charge pas) : on fabriquera ici ce qui manque.
+  atelier.onerror = () => { atelier = null; for (const a of [...attentes]) { a.ok(); attentes.delete(a); } };
+  atelier.postMessage(liste);
+}
+/* Attendre que les modèles d'un niveau soient là (sans rien bloquer : la page continue de tourner). */
+export function attendreChevaux(lod, qualite = {}) {
+  const finSeul = qualite.ombre && qualite.ombre < 2048;
+  const voulus = LES_MODELES(finSeul).filter((q) => q.lod === lod);
+  return new Promise((ok) => {
+    const a = { ok, verifier: () => { if (voulus.every((q) => disponible(q.lod, q.tenue, q.couv))) { ok(); return true; } return false; } };
+    if (!a.verifier()) attentes.add(a);
+  });
+}
+
+export function fabriquerModele(lod, tenue, numCouv) {
   const pas = lod === 0 ? 0.0135 : 0.034;
   let peau = cacheModeles.get(`peau${lod}`);
   if (!peau) {
@@ -834,21 +914,29 @@ function modele(lod, tenue, numCouv) {
     }
   }
   // La queue, les crins, la bride suivent leur os sans se partager avec le reste du corps.
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute("skinIndex", new THREE.BufferAttribute(iOs, 4));
-  geo.setAttribute("skinWeight", new THREE.BufferAttribute(pOs, 4));
-  geo.setIndex(total > 65535 ? new THREE.BufferAttribute(new Uint32Array(indices), 1) : new THREE.BufferAttribute(new Uint16Array(indices), 1));
-  const m = { geo, n0, total, teinte, zones, ao: peau.ao, lod, couleurs: new Map() };
-  cacheModeles.set(cle, m);
-  return m;
+  const idx = total > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  return { pos, nor, iOs, pOs, idx, n0, total, teinte, zones, ao: peau.ao };
 }
+/* La couleur de la peau ne dépend que de la robe et du niveau (la peau est la même sous tous les harnais) : l'atelier la calcule pour toutes
+   les robes (couleursDeLaPeau) et on la garde pour la prochaine visite ; ici, il ne reste que les crins et le harnais. */
+export function couleursDeLaPeau(d, lod) {
+  const res = {};
+  for (const r of ROBES) {
+    const col = new Float32Array(d.n0 * 3);
+    for (let v = 0; v < d.n0; v += 1) col.set(couleurPeau(r, d.pos[v * 3], d.pos[v * 3 + 1], d.pos[v * 3 + 2], d.ao[v], lod === 0 ? 1 : 2.4), v * 3);
+    res[r.nom] = col;
+  }
+  return res;
+}
+const peaux = new Map();
+const peauDe = (lod) => peaux.get(lod) || lire("chevaux", `peau${lod}`);
 function habiller(m, r) {
   if (m.couleurs.has(r.nom)) return m.couleurs.get(r.nom);
   const pos = m.geo.attributes.position.array;
   const col = new Float32Array(m.total * 3);
-  for (let v = 0; v < m.total; v += 1) {
+  const faite = peauDe(m.lod)?.[r.nom];
+  const v0 = faite && faite.length === m.n0 * 3 ? (col.set(faite), m.n0) : 0;
+  for (let v = v0; v < m.total; v += 1) {
     let c;
     if (v < m.n0) c = couleurPeau(r, pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], m.ao[v], m.lod === 0 ? 1 : 2.4);
     else if (m.teinte[v] === 1) {
@@ -879,6 +967,37 @@ export function creerTroupeau(scene, qualite = {}) {
   scene.add(racineS);
   const finSeul = qualite.ombre && qualite.ombre < 2048;
   const tous = [];
+  // Les chevaux qui attendent leur modèle fin (il vient de l'atelier) : on le leur accroche dès qu'il est là, deux par image.
+  const enAttente = [];
+  const maillage = (m, robe, squelette, g) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", m.geo.attributes.position);
+    geo.setAttribute("normal", m.geo.attributes.normal);
+    geo.setAttribute("skinIndex", m.geo.attributes.skinIndex);
+    geo.setAttribute("skinWeight", m.geo.attributes.skinWeight);
+    geo.setAttribute("color", habiller(m, robe));
+    geo.setIndex(m.geo.index);
+    const s = new THREE.SkinnedMesh(geo, mat);
+    // Une sphère fixe qui l'englobe : le calcul exact parcourrait tous les sommets.
+    s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.2, 1, 0), 2);
+    s.castShadow = true;
+    s.receiveShadow = true;
+    g.add(s);
+    s.bind(squelette);
+    return s;
+  };
+  const affiner = () => {
+    let n = 0;
+    for (let i = enAttente.length - 1; i >= 0 && n < 2; i -= 1) {
+      const a = enAttente[i];
+      if (!disponible(0, a.tenue, a.couv)) continue;
+      const fin = maillage(modele(0, a.tenue, a.couv), a.robe, a.squelette, a.g);
+      fin.visible = false;
+      a.lod.unshift(fin);
+      enAttente.splice(i, 1);
+      n += 1;
+    }
+  };
   const faire = (o = {}) => {
     const robe = ROBES[(o.robe ?? 0) % ROBES.length], tenue = o.tenue ?? "selle", e = o.echelle ?? 0.9;
     const g = new THREE.Group();
@@ -901,22 +1020,9 @@ export function creerTroupeau(scene, qualite = {}) {
     const squelette = new THREE.Skeleton(os);
     const lod = [];
     for (const l of finSeul ? [1] : [0, 1]) {
-      const m = modele(l, tenue, o.couv ?? 0);
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", m.geo.attributes.position);
-      geo.setAttribute("normal", m.geo.attributes.normal);
-      geo.setAttribute("skinIndex", m.geo.attributes.skinIndex);
-      geo.setAttribute("skinWeight", m.geo.attributes.skinWeight);
-      geo.setAttribute("color", habiller(m, robe));
-      geo.setIndex(m.geo.index);
-      const s = new THREE.SkinnedMesh(geo, mat);
-      // Une sphère fixe qui l'englobe : le calcul exact parcourrait tous les sommets.
-      s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.2, 1, 0), 2);
-      s.castShadow = true;
-      s.receiveShadow = true;
-      g.add(s);
-      s.bind(squelette);
-      lod.push(s);
+      // Le modèle fin pas encore arrivé de l'atelier : ce cheval attend avec le simple.
+      if (l === 0 && !disponible(0, tenue, o.couv ?? 0)) { enAttente.push({ tenue, couv: o.couv ?? 0, robe, squelette, g, lod }); continue; }
+      lod.push(maillage(modele(l, tenue, o.couv ?? 0), robe, squelette, g));
     }
     if (lod.length === 2) lod[0].visible = false;
     const A = (n) => os[NUM[n]];
@@ -938,7 +1044,7 @@ export function creerTroupeau(scene, qualite = {}) {
     tous.push(c);
     return c;
   };
-  return { faire, tous, groupe: racineS };
+  return { faire, tous, groupe: racineS, affiner, get enAttente() { return enAttente.length; } };
 }
 
 const PLIAGE = { x: 0, y: 0 };
