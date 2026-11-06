@@ -1408,7 +1408,7 @@
   const WIN = [170, 120, 860, 400];
   /* Le compartiment autour de la fenêtre : boiseries, rideaux, porte-bagages, applique, tablette et café, les deux
      banquettes face à face, un voyageur en face (companion) et moi. Rien ne bouge que par les cahots (bump) : quand la
-     voiture est calme, l'image l'est aussi. o : age, bump, day (1 le jour), me, sit (voir plus bas), view(c, win) (le pays
+     voiture est calme, l'image l'est aussi. o : age, bump, day (1 le jour), me, devant (voir plus bas), view(c, win) (le pays
      derrière la vitre), companion ({ person, sleep }), wood, seat (couleurs), ticket (le texte du billet). */
   function compartment(c, o) {
     const [x0, y0, w, h] = WIN;
@@ -1461,6 +1461,15 @@
     c.lineTo(x0 + 360, y0 + h);
     c.fill();
     c.restore();
+    /* Tout ce qui suit est devant la vitre : le cadre, les rideaux, la tablette et ce qui est posé dessus, les banquettes, les
+       voyageurs. o.devant(c), s'il est là, rend un calque vide de la taille de la scène où le peindre à part (il est posé sur la
+       scène avant la pénombre du soir) : la gare peut ainsi évider à sa forme ce qu'elle met plus tard par la vitre (la brume du
+       fantôme), qui ne cache plus rien de ce qui est devant. */
+    const scene = c;
+    if (o.devant) {
+      c = o.devant(scene);
+      c.setTransform(scene.getTransform());
+    }
     rr(c, x0, y0, w, h, 30);
     c.lineWidth = 26;
     c.strokeStyle = INK;
@@ -1681,11 +1690,16 @@
       g.restore();
     };
     if (o.companion?.person) drawSeated(o.companion.person, 110, 1, o.companion.sleep ? 9 : 0);
-    // Ma banquette, et moi, qui regarde dehors. o.sit(c, paint), s'il est là, me peint lui-même (paint(g) : moi, dans
-    // le repère de la scène, sans les cahots) : la gare peut me peindre à part, pour découper la vitre à ma silhouette.
+    // Ma banquette, et moi, qui regarde dehors.
     bench(680, 520, 1080);
-    if (o.sit && o.me && art) o.sit(c, (g) => drawSeated(o.me, 930, -1, 0, g));
-    else drawSeated(o.me, 930, -1, 0);
+    drawSeated(o.me, 930, -1, 0);
+    if (c !== scene) {
+      scene.save();
+      scene.setTransform(1, 0, 0, 1, 0, 0);
+      scene.drawImage(c.canvas, 0, 0);
+      scene.restore();
+      c = scene;
+    }
     // Le soir : la voiture dans la pénombre, l'applique allumée.
     if (night > 0.02) {
       c.save();
