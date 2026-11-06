@@ -17,7 +17,7 @@ import * as R from "./relief.js";
 import { majEau } from "./eau.js";
 import { preparerMemoire, lire, garder, ecrireMemoire } from "./memoire.js";
 import { creerEnvies } from "./envies.js";
-import { etape as morceau, duKafmonde } from "./etapes.js";
+import { etape as morceau, duKafmonde, finirTravail } from "./etapes.js";
 import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
 
 const parametres = new URLSearchParams(location.search);
@@ -69,7 +69,7 @@ K.reglerResolution(idQualite === "basse" ? 512 : idQualite === "ultra" ? 2048 : 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 9000);
 // Ce que le navigateur a gardé de la dernière visite (memoire.js) : les chevaux, les hauteurs du terrain.
-await preparerMemoire({ chevaux: ["./cheval.js", "./fabrique.js"], terrain: ["./relief.js", "./terrain.js"], relief: ["./relief.js"] });
+await preparerMemoire({ chevaux: ["./cheval.js", "./fabrique.js"], terrain: ["./relief.js", "./terrain.js"], relief: ["./relief.js"], rochers: ["./relief.js", "./plan.js"] });
 R.poserGrilleDesHauteurs(lire("relief", "grille"));
 // Les chevaux se fabriquent à part, dans leur atelier (atelier.js), pendant tout le reste.
 lancerAtelierChevaux();
@@ -950,7 +950,7 @@ function attendreLeKafmonde() {
   });
   // Tout est fabriqué, posé et déjà dessiné une fois (preparerLArrivee) : quelques images, et l'on se dit prête.
   let n = 0;
-  const pret = () => { if ((n += 1) < 3) requestAnimationFrame(pret); else versKafmonde("pret"); };
+  const pret = () => { if ((n += 1) < 3) requestAnimationFrame(pret); else { finirTravail(); versKafmonde("pret"); } };
   requestAnimationFrame(pret);
 }
 function suivreKafmonde() {

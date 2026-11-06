@@ -2455,6 +2455,13 @@
      bascule dans le noir entre deux d'entre elles, sur le vrai tunnel de la 3D. La brume épaisse est le seul moment où l'on permet
      à la 3D de fabriquer : la vitre est toute blanche, rien ne bouge, l'image peut s'y figer sans qu'on le voie. */
   const BRUME = { monte: 0.9, min: 1800, tient: 6500, descend: 0.9 };
+  /* Combien elle peut tenir : le temps de travail de la 3D la dernière fois (etapes.js, finirTravail), plus de quoi ne pas déborder d'un
+     cheveu (sinon, pour quelques millisecondes, il faudrait toute une seconde brume). La première fois, on ne sait pas : BRUME.tient. */
+  function tenueDeLaBrume() {
+    let t = 0;
+    try { t = Number(localStorage.getItem("armadillo3d-travail")) || 0; } catch {}
+    return t > 0 ? clamp(t + 1800, 5000, 9500) : BRUME.tient;
+  }
   const PAYS = { premier: 4, entre: 3.4, dernier: 2.6 };
   const LANTERNE = { periode: 1.15, debut: 0.6, vitesse: 1900 };
   function morceauFantome(a) {
@@ -2469,9 +2476,9 @@
       }
       if (s.nom === "brume") {
         // Épaisse : on compte à la montre (les moments figés comptent aussi pour qui regarde).
-        if (u >= BRUME.monte && !s.epais) s.epais = performance.now();
+        if (u >= BRUME.monte && !s.epais) { s.epais = performance.now(); s.tient = tenueDeLaBrume(); }
         const tenue = s.epais ? performance.now() - s.epais : 0;
-        if (s.leve === null && s.epais && tenue >= BRUME.min && (fantome.pret3d || tenue >= BRUME.tient)) s.leve = a;
+        if (s.leve === null && s.epais && tenue >= BRUME.min && (fantome.pret3d || tenue >= s.tient)) s.leve = a;
         if (s.leve !== null && a >= s.leve + BRUME.descend) {
           Object.assign(s, { nom: "pays", t0: s.leve + BRUME.descend, d: fantome.pret3d ? PAYS.dernier : PAYS.entre });
           continue;
@@ -2479,7 +2486,7 @@
       }
       break;
     }
-    return { nom: s.nom, u: a - s.t0, d: s.d, leve: s.leve === null ? null : s.leve - s.t0, epais: s.epais };
+    return { nom: s.nom, u: a - s.t0, d: s.d, leve: s.leve === null ? null : s.leve - s.t0, epais: s.epais, tient: s.tient || BRUME.tient };
   }
   const VITRE = [170, 120, 860, 400];
   function etatFantome(a) {
@@ -2489,7 +2496,7 @@
       e.brume = smooth(0, BRUME.monte, m.u) * (m.leve === null ? 1 : 1 - smooth(m.leve, m.leve + BRUME.descend, m.u));
       e.sombre = e.calme = e.brume > 0.995;
       // Plus de permission un peu avant qu'elle ne se lève : un morceau long ne la figerait pas à moitié levée.
-      e.budget = BRUME.tient - 900;
+      e.budget = m.tient - 900;
     } else if (m.nom === "dernier") {
       e.noir = smooth(0, 0.35, m.u);
       const [x0, , w] = VITRE;

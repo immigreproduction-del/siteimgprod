@@ -1086,7 +1086,7 @@ export function flore(libre, qualite = {}) {
     if (R.pente(x, z) < 0.2 && Math.abs(y - R.hauteur(x, z)) < 0.25) return true;
     const famille = nom.replace(/\d+$/, ""), tronc = TRONC[famille];
     const pied = tronc ? tronc(h) : h * (famille === "herbe" || famille === "grande" ? 0.25 : 0.3);
-    return y - R.solSous(x, z, pied) <= (tronc ? 0.2 : Math.max(0.2, h * 0.25));
+    return y - R.solSous(x, z, pied, pied < 0.5 ? 4 : 8, y + 0.02) <= (tronc ? 0.2 : Math.max(0.2, h * 0.25));
   };
   const pose = (nom, x, z, hauteur) => {
     const e = especes[nom];

@@ -4,6 +4,7 @@
    est un contour (poly) ; le reste décrit son volume. versMonde les change en mètres. */
 
 import { VOIE_FINE, ROUTES, LIEUX, hauteur, pente, fbm, dansTunnel, dansPont, niveauEau, tasDeBlocs, dansBloc, assise } from "./relief.js";
+import { lire, garder } from "./memoire.js";
 
 export const ECHELLE = 0.135;   // mètres par pixel du plan
 export const LARGEUR = 1080;
@@ -561,10 +562,18 @@ export function plantes() {
   /* Chaque rocher sur son vrai sol (relief.js, assise) : celui qui déborde au bord d'une falaise est écarté, celui qui flotte un peu sur une pente est enfoncé.
      L'écarté reste dans la liste, marqué : pierres() (flore.js) tire quand même ses dés, et les autres rochers gardent leur forme, leur teinte et leur tour.
      Il n'arrête plus le perso. Le reste ne bouge pas : y est la hauteur où pierres() le pose. */
-  for (const b of rochers) {
-    const y0 = hauteur(b.x, b.z) + b.s * 0.1, y = assise(b.x, b.z, b.s, y0);
+  // C'est long (le vrai sol sous chacun) : gardé d'une visite à l'autre (memoire.js), tant que relief.js et plan.js ne changent pas. NaN : écarté.
+  // (Sans la mémoire, dans les essais sous Node, on calcule.)
+  const gardee = typeof lire === "function" ? lire("rochers", "assise") : null;
+  const ys = gardee instanceof Float32Array && gardee.length === rochers.length ? gardee : null;
+  const neufs = ys ? null : new Float32Array(rochers.length);
+  rochers.forEach((b, i) => {
+    let y;
+    if (ys) y = Number.isNaN(ys[i]) ? null : ys[i];
+    else { y = assise(b.x, b.z, b.s, hauteur(b.x, b.z) + b.s * 0.1); neufs[i] = y === null ? NaN : y; }
     if (y === null) { b.ecarte = true; b.solide = false; } else b.y = y;
-  }
+  });
+  if (neufs && typeof garder === "function") garder("rochers", "assise", neufs);
   nature = { saguaros, josues, rochers };
   return nature;
 }

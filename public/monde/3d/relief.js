@@ -888,8 +888,8 @@ export function pente(x, z, e = 4) {
    sur six mètres ; au bord d'une paroi, seul le vrai sol (celui du maillage) dit si ce qu'on pose déborde dans le vide. Plus le pied est large, plus on regarde de points :
    quatre pour un caillou, huit pour une plante, seize (et huit au milieu) pour un gros bloc, dont le pied fait jusqu'à dix mètres. */
 const CERCLES = Array.from({ length: 16 }, (_, k) => [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)]);
-export function solSous(x, z, rayon, n = 8) {
-  let m = hauteurFine(x, z);
+export function solSous(x, z, rayon, n = 8, centre = hauteurFine(x, z)) {
+  let m = centre;
   for (let k = 0; k < 16; k += 16 / n) {
     const [c, s] = CERCLES[k];
     m = Math.min(m, hauteurFine(x + c * rayon, z + s * rayon));
@@ -907,7 +907,7 @@ export function solSous(x, z, rayon, n = 8) {
 export function assise(x, z, s, y) {
   const rayon = s * 0.85, tolere = Math.max(0.03 * s, 0.04), c = hauteurFine(x, z);
   if (y - 0.32 * s - c <= tolere && pente(x, z, Math.max(4, rayon)) < 0.12 && pente(x, z, Math.max(8, rayon * 2)) < 0.12 && Math.abs(c - hauteur(x, z)) < 0.1) return y;
-  const m = solSous(x, z, rayon, rayon < 0.5 ? 4 : rayon < 3 ? 8 : 16);
+  const m = solSous(x, z, rayon, rayon < 0.5 ? 4 : rayon < 3 ? 8 : 16, c);
   if (y - 0.32 * s - m <= tolere) return y;
   if (c - m > 0.5 * s) return null;
   return m + 0.3 * s;
