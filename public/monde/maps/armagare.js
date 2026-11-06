@@ -2373,15 +2373,23 @@
     const x = me.body.x / K, y = lineAbove(me);
     if (fantome.departure !== null || fantome.cadre || trip.departure || aboard.has(me.id)) return;
     if (train || !voieLibre(t)) {
-      say("bouton", x, y, "La sonnette ne sonne pas. Un vrai train est en route.", t, { dur: 2.8 });
+      say("bouton", x, y, sonnetteDit("muette"), t, { dur: 2.2 });
       return;
     }
     // Il ne vient pas tout de suite : d'abord la brume qui monte sur la voie, un sifflet au loin (attenteFantome).
     Object.assign(fantome, { departure: t + PERIOD - T.arrive + ATTENTE, dir: 1, retour: false, vu: -1, attente: 0 });
     sfx("clac", x, 600, 0.5);
-    say("bouton", x, y, "Dring, tout bas. Au loin, un sifflet qui n'est sur aucun horaire.", t, { dur: 3.4 });
+    say("bouton", x, y, sonnetteDit("appel"), t, { dur: 2.6 });
     ouvrirLa3D();
   }
+  /* Ce qu'elle dit : presque rien. Elle ne s'explique pas (un vrai train en route, la voie prise) ; quand elle sonne, ce n'est pas
+     ici. Chaque fois la phrase d'après, pour qu'on ne la lise pas deux fois de suite. */
+  const SONNETTE = {
+    muette: ["Elle ne sonne pas.", "Pas maintenant.", "Rien. Le laiton est froid."],
+    appel: ["Ça sonne. Ailleurs.", "Quelque chose a entendu.", "Au loin, on a répondu."],
+  };
+  const sonnetteDits = { muette: 0, appel: 0 };
+  const sonnetteDit = (quoi) => SONNETTE[quoi][sonnetteDits[quoi]++ % SONNETTE[quoi].length];
   // La sonnette : une rosace de bois sombre, un bouton de laiton qui s'enfonce quand on le tient.
   function dessinerBouton(c) {
     const enfonce = fantome.appui !== 0;

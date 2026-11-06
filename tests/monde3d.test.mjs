@@ -327,4 +327,17 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(N.rochers.every((b) => !b.ecarte || !b.solide), "un rocher écarté n'arrête plus le perso");
 }
 
+// La sonnette du train fantôme (Kafmonde 2D, gare d'Armadillo) parle peu : quelques mots, muette comme quand elle sonne
+// (« Cette sonnette ne fonctionne pas » était déjà trop long).
+{
+  const carte = fs.readFileSync(new URL("../public/monde/maps/armagare.js", import.meta.url), "utf8");
+  const bloc = carte.match(/const SONNETTE = (\{[\s\S]*?\r?\n\s*\});/);
+  assert.ok(bloc, "la sonnette doit avoir ses phrases (SONNETTE, dans armagare.js)");
+  const SONNETTE = Function(`return ${bloc[1]}`)();
+  for (const quoi of ["muette", "appel"]) {
+    assert.ok(SONNETTE[quoi]?.length >= 2, `la sonnette doit avoir plusieurs phrases « ${quoi} »`);
+    for (const phrase of SONNETTE[quoi]) assert.ok(phrase.length <= 26, `« ${phrase} » (${quoi}) est trop long pour la sonnette`);
+  }
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");
