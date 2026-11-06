@@ -798,6 +798,65 @@ export function fourgon() {
   return g;
 }
 
+/* Les carreaux des voitures. Ils avaient le verre de la ville (kit.js), qui peint derrière chaque vitre une pièce de 3,4 m de large : à travers
+   un carreau de 80 cm, on n'en voyait qu'un morceau de plafond, de rideau, de lampe, rose le soir ; elle glissait avec le train ; et le ciel qu'elle
+   reflétait était celui de midi, même la nuit. La voiture a un vrai intérieur, qui se dessine de toute façon : le carreau le laisse voir.
+   C'est une lame posée par-dessus, après la lumière (avec les persos) : le ciel du moment de biais, l'horizon et le quai en bas, deux éclats
+   de jour, une ombre de teinte. De face, on voit dedans ; de biais, le verre se ferme en miroir. La nuit, il ne reflète presque rien :
+   on voit la voiture allumée, ses banquettes, ses voyageurs. */
+let sceneDuTrain = null;
+function carreaux() {
+  const m = new THREE.MeshBasicMaterial({
+    color: "#000000", transparent: true, depthWrite: false, toneMapped: false,
+    // Prémultiplié : la couleur du reflet s'ajoute, l'alpha dit ce qu'on perd de l'intérieur.
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });
+  m.onBeforeCompile = (s) => {
+    // Les couleurs du ciel : celles du dôme (ciel.js), qui suivent l'heure ; GLOB n'a que celles de midi.
+    const u = sceneDuTrain?.getObjectByName("ciel")?.material?.uniforms;
+    s.uniforms.uHaut = u?.c1 ?? K.GLOB.uCielHaut;
+    s.uniforms.uBas = u?.c3 ?? K.GLOB.uCielBas;
+    s.uniforms.uJourV = u?.jour ?? { value: 1 };
+    for (const k of ["tBruitG", "uSolG", "uSoleilDirG", "uSoleilCG"]) s.uniforms[k] = K.GLOB[k];
+    s.vertexShader = `varying vec3 vMondeV; varying vec3 vNormV; varying vec2 vUvV;\n${s.vertexShader}`.replace("#include <project_vertex>", `#include <project_vertex>
+      vMondeV = (modelMatrix * vec4(transformed, 1.0)).xyz; vNormV = normalize(mat3(modelMatrix) * normal); vUvV = uv;`);
+    s.fragmentShader = `uniform sampler2D tBruitG; uniform vec3 uHaut, uBas, uSolG, uSoleilDirG, uSoleilCG; uniform float uJourV; varying vec3 vMondeV; varying vec3 vNormV; varying vec2 vUvV;\n${s.fragmentShader}`.replace("#include <opaque_fragment>", `
+      {
+        vec3 V = normalize(vMondeV - cameraPosition);
+        vec3 N = normalize(vNormV);
+        vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), N));
+        float j = clamp(uJourV, 0.0, 1.0);
+        // Combien le verre renvoie : un peu de face, presque tout de biais. Le jour, assez pour qu'on devine l'intérieur sans le voir en plein ;
+        // la nuit, la voiture allumée passe encore de biais : le ciel noir n'a presque rien à y mettre.
+        float c = max(dot(-V, N), 0.0);
+        float F = mix(mix(0.1, 0.34, j), mix(0.55, 0.92, j), pow(1.0 - c, 3.0));
+        vec3 R = reflect(V, N);
+        // Le ciel du moment ; sous l'horizon, le quai et la terre ; sur l'horizon, une ligne de mesas, d'un trait net.
+        vec3 ciel = mix(uBas, uHaut, smoothstep(0.03, 0.45, R.y));
+        float az = atan(R.x, R.z);
+        float mesa = 0.035 + 0.05 * step(0.55, texture2D(tBruitG, vec2(az * 0.21, 0.37)).r) + 0.025 * step(0.5, texture2D(tBruitG, vec2(az * 0.83, 0.71)).g);
+        vec3 loin = mix(uBas, uSolG * vec3(0.78, 0.6, 0.55), 0.55) * mix(0.35, 1.0, j);
+        vec3 refl = R.y < 0.0 ? uSolG * mix(0.08, 0.55, j) : R.y < mesa ? loin : ciel;
+        // Deux éclats en biais, le jour : ils glissent quand on passe, comme sur une vraie vitre.
+        float x = vUvV.x * 0.8 + vUvV.y * 0.55 + dot(V, T) * 0.7;
+        float e = fract(x * 0.9);
+        float eclat = (step(0.18, e) - step(0.3, e)) + 0.6 * (step(0.36, e) - step(0.4, e));
+        refl += eclat * 0.35 * j * ciel;
+        refl += uSoleilCG * pow(max(dot(R, uSoleilDirG), 0.0), 300.0) * 6.0 * j;
+        // L'ombre du verre : un rien de vert sombre, plus marqué le jour, où l'intérieur est moins clair que la rue.
+        float teinte = mix(0.05, 0.16, j) * (1.0 - F);
+        float a = clamp(F + teinte, 0.0, 1.0);
+        // La nuit, le verre lui-même prend un peu de la lumière des lampes : de loin et de biais, la voiture se lit allumée.
+        vec3 lueur = vec3(1.0, 0.62, 0.32) * 0.07 * (1.0 - j) * (0.4 + F);
+        gl_FragColor = vec4(refl * F + vec3(0.03, 0.045, 0.04) * teinte + lueur, a);
+      }
+      gAlbedo = vec4(0.0);
+      gNormal = vec4(0.0);`);
+  };
+  m.customProgramCacheKey = () => "carreaux";
+  return m;
+}
+
 // Le plan de la voiture : onze rangées, une par fenêtre. La caméra de l'arrivée s'assied sur la deuxième, côté gauche, au bord de l'allée.
 const RANGS = 11, PAS_RANG = 1.045;
 const xRang = (r) => (r - (RANGS - 1) / 2) * PAS_RANG;
@@ -936,8 +995,11 @@ export function voiture(numero = 1) {
     if (s > 0) M.tour("fer", [[0.13, YM + 0.79, FER2, true], [0.1, YM + 0.83, FER2, true], [0.07, YM + 0.86, FER2], [0.07, YM + 1.2, FER2], [0.17, YM + 1.22, FER, true], [0.17, YM + 1.26, FER, true], [0.05, YM + 1.33, FER], [0, YM + 1.34, FER]], { x: xPoele, z: zPoele, segs: 12 });
     const groupe = M.finir(null, matsFlanc[s]);
     g.add(groupe);
-    // Le verre de 1880 : le même que celui de la ville.
-    const mv = new THREE.Mesh(fusion(vg), K.verre("#232a33"));
+    /* Le verre : une lame par-dessus l'intérieur (carreaux). Après les voyageurs (leurs dessins sont à 2, perso.js), pour les voiler eux aussi ;
+       avant la fumée et la vapeur (3, vie.js), qui passent devant les voitures sur le quai. */
+    const mv = new THREE.Mesh(fusion(vg), carreaux());
+    mv.layers.set(1);
+    mv.renderOrder = 2.5;
     V.add(mv);
     g.add(V);
     flancs[s] = groupe;
@@ -974,6 +1036,7 @@ export function voiture(numero = 1) {
 
 /* La rame complète. */
 export function creerRame(scene) {
+  sceneDuTrain = scene;
   const loco = locomotive(), tend = tender(), fg = fourgon(), v1 = voiture(1), v2 = voiture(2);
   const vehicules = [];
   let d = 0;

@@ -1266,7 +1266,7 @@ export function creerVie(scene, decor, solides) {
       w.opacite = 1;
     }
   }
-  // Les voyageurs assis, dans chaque voiture : on ne les dessine que si l'on est à bord. Chacun assis pour de bon sur une banquette (une place de PLACES, dans train.js : sur le cuir, le dos au dossier, derrière l'accoudoir), tourné vers l'avant ; les banquettes devant la place de l'arrivée, côté fenêtre, restent libres pour que la vue sur le paysage soit dégagée.
+  // Les voyageurs assis, dans chaque voiture : on ne les dessine que si l'on est à bord, ou tout près sur le quai. Chacun assis pour de bon sur une banquette (une place de PLACES, dans train.js : sur le cuir, le dos au dossier, derrière l'accoudoir), tourné vers l'avant ; les banquettes devant la place de l'arrivée, côté fenêtre, restent libres pour que la vue sur le paysage soit dégagée.
   const passagers = [];
   for (const w of rame.vehicules) {
     if (w.type !== "voiture") continue;
@@ -1509,15 +1509,18 @@ export function creerVie(scene, decor, solides) {
             else train.present = false;
           }
         }
-        // Les voyageurs à bord de la voiture où l'on est, du côté qu'on voit.
+        /* Les voyageurs. À bord : ceux de la voiture où l'on est, du côté qu'on voit. Du quai, par les carreaux (train.js) : tous ceux d'une voiture
+           à moins de trente mètres et entière (coupée pour ne pas cacher le perso, ses banquettes s'arrêtent à la hanche : un voyageur flotterait
+           au-dessus). Vus de dehors, ils ne sont dessinés qu'une fois : derrière la vitre, on ne les voit pas cligner des yeux. */
         for (const q of passagers) {
           const a = corps.abord;
-          const vu = a && a.w === q.w && q.lz * a.cote < 0;
+          const gq = q.w.g.position;
+          const vu = a ? a.w === q.w && q.lz * a.cote < 0 : train.present && q.w.opacite === 1 && (camera.position.x - gq.x) ** 2 + (camera.position.z - gq.z) ** 2 < 900;
           if (!vu) { if (q.vu) { q.f.montrer(false); q.vu = false; } continue; }
           q.vu = true;
           const c = Math.cos(q.w.yaw), s = Math.sin(q.w.yaw), g = q.w.g.position;
           q.f.solY = g.y + q.w.g.userData.YP + 0.03 + Math.sin(q.w.pente) * q.lx;
-          q.f.maj(g.x + c * q.lx + s * q.lz, g.y + q.ly + Math.sin(q.w.pente) * q.lx, g.z - s * q.lx + c * q.lz, 0, 0, camera, now, dt, etat.teinte, true, c, -s);
+          q.f.maj(g.x + c * q.lx + s * q.lz, g.y + q.ly + Math.sin(q.w.pente) * q.lx, g.z - s * q.lx + c * q.lz, 0, 0, camera, now, dt, etat.teinte, !!a, c, -s);
         }
         // La marche du train : tout ce qui bouge suit la distance parcourue.
         const pas2 = train.d - avant;
