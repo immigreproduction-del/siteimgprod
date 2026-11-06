@@ -3,6 +3,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { MARCHE, RAYON, SAUT } from "./physique.js";
 import { GLOB } from "./kit.js";
+import { TENUES, tenueDe, dessinerHabille } from "./tenues.js";
 
 /* Ce que le décor dit aux dessins : la carte d'ombre la plus fine qui les couvre, la teinte de l'ombre, les lampes proches. */
 export const LUMIERE_2D = { tOmbre: { value: null }, mOmbre: { value: new THREE.Matrix4() }, ton: { value: new THREE.Color(1, 1, 1) }, ok: { value: 0 }, lampes: [] };
@@ -75,23 +76,41 @@ const ZOOM = 2.6;                 // pixels de toile par pixel du jeu 2D
 const PIEDS = 24;                 // marge sous les pieds, en pixels de toile
 const METRES_PAR_PIXEL = 0.0178;  // un pixel du jeu 2D, en mètres : le perso fait environ 1,3 m, un peu plus de la moitié d'une porte, comme sur les dessins du Kafmonde
 
+// Le perso garde l'apparence qu'on lui a choisie au Kafmonde. Un nouveau venu, qui n'en a pas : un œuf d'une couleur au hasard, coiffé d'un chapeau de cowboy.
 function apparence() {
   try {
     const look = JSON.parse(localStorage.getItem("monde-look") || "null");
-    if (look && [look.c, look.e, look.h].every(Number.isInteger)) return look;
+    if (look && [look.c, look.e, look.h].every(Number.isInteger)) return { look, tenue: {} };
   } catch {}
-  return { c: Math.floor(Math.random() * window.WorldArt.COLORS.length), e: 0, h: 0 };
+  return { look: { c: Math.floor(Math.random() * window.WorldArt.COLORS.length), e: 0, h: 0 }, tenue: { cowboy: "sable" } };
 }
 
-// Les couvre-chefs du Kafmonde qui vont dans l'Ouest : casquette, bob, haut-de-forme.
-const CHAPEAUX_OUEST = [2, 4, 11, 4, 2];
+/* ---------------------------------------------------------------------------------------- ce que disent les gens
+   Une bulle comme celles du saloon (envies.js), au-dessus de la tête. Elle suit la tête à chaque image (majBulles, appelé avec le perso) ;
+   elle s'efface à son heure, dès que celui qui parle n'est plus dans le monde du perso (il est dehors et l'on entre dans une pièce, ou l'inverse),
+   ou s'il n'est plus tenu à jour depuis une seconde. */
+const bulles = new Set();
+const vb = new THREE.Vector3();
+function majBulles(camera, now, monde) {
+  for (const b of bulles) {
+    if (now > b.fin || b.monde !== monde || now - b.f.vuA > 1000) { b.el.remove(); bulles.delete(b); continue; }
+    vb.set(b.f.tete[0], b.f.tete[1], b.f.tete[2]).project(camera);
+    const vu = vb.z < 1 && Math.abs(vb.x) < 1.1 && Math.abs(vb.y) < 1.1;
+    b.el.style.opacity = vu ? String(Math.min(1, (b.fin - now) / 300)) : "0";
+    b.el.style.left = `${((vb.x + 1) / 2) * innerWidth}px`;
+    b.el.style.top = `${((1 - vb.y) / 2) * innerHeight}px`;
+  }
+}
+
 const ANIM = () => ({ walk: 0, climb: 0, blinkAt: performance.now() + 2000 + Math.random() * 3000, blinkUntil: 0, turn: 1, breath: Math.random() * 3, still: 0, gazeX: 0, gazeY: 0 });
 const TOILE_FIG = 256, ZOOM_FIG = TOILE_FIG / (COTE / ZOOM), PIEDS_FIG = (PIEDS / COTE) * TOILE_FIG;
 let tourDeToile = 0;
-/* Un passant : le dessin du Kafmonde, avec une apparence tirée de sa graine. Toile dessinée six fois par seconde, et seulement quand il est assez près. */
+/* Un passant : le dessin du Kafmonde, avec l'apparence de son rôle (qui : un nom de TENUES, ou une tenue), sinon une apparence tirée de sa graine.
+   Toile dessinée six fois par seconde, et seulement quand il est assez près. */
 // Le ciel du moment : le perso le reçoit à chaque image, les figurants s'en servent pour leur ombre.
 let cielCourant = null;
-export function creerFigurant(scene, graine) {
+export function creerFigurant(scene, graine, qui = null) {
+  const tenue = (typeof qui === "string" ? TENUES[qui] : qui) || tenueDe(graine);
   const A = window.WorldArt;
   const toile = document.createElement("canvas");
   toile.width = toile.height = TOILE_FIG;
@@ -116,10 +135,9 @@ export function creerFigurant(scene, graine) {
   const decale = taille / 2 - (PIEDS_FIG / TOILE_FIG) * taille;
   const body = window.WorldPhysics.create({ x: 0, y: 0 });
   body.ground = {};
-  // Un chapeau presque toujours : on est dans l'Ouest.
   const person = {
     id: `figurant-${graine}`, name: "", avatar: "", xp: 0, drink: null, body, offsetX: 0, offsetY: 0,
-    look: { c: (graine * 7) % A.COLORS.length, e: 0, h: graine % 3 === 0 ? 0 : CHAPEAUX_OUEST[graine % CHAPEAUX_OUEST.length] },
+    look: { e: 0, h: 0, ...tenue.look },
     anim: ANIM(), bubbles: [], emote: null, joinedAt: performance.now(),
   };
   const vd = new THREE.Vector3();
@@ -128,15 +146,31 @@ export function creerFigurant(scene, graine) {
   return {
     // Son dessin : une envie (envies.js) lui met une bouteille en main, le fait applaudir.
     person,
+    tenue,
+    // Le haut de sa tête dans le monde (pour sa bulle), et quand on l'a tenu à jour pour la dernière fois.
+    tete: [0, 0, 0], vuA: -1e9,
+    // Il dit quelque chose : une bulle au-dessus de lui, ms millisecondes. Une seule à la fois.
+    dire(texte, now, ms = 2800) {
+      for (const b of bulles) if (b.f === this) { b.el.remove(); bulles.delete(b); }
+      const el = document.createElement("div");
+      el.className = "bulle-envie";
+      el.textContent = texte;
+      el.style.opacity = "0";
+      document.body.append(el);
+      bulles.add({ el, f: this, fin: now + ms, monde: scene });
+    },
     /* Ce que les gens font en plus de marcher (gens.js) : fondu de 0 (pas là) à 1, assis (sur un banc ou par terre), appui (le poteau [x, z] contre lequel il s'adosse),
-       solY (le sol sous un assis, pour son ombre). geste (« wave » : la main levée) et mimique (un smiley du Kafmonde : 1 rire, 4 clin d'œil, 9 dodo ; -1 pour rien) durent ms millisecondes. */
-    fondu: 1, assis: false, appui: null, solY: null,
+       solY (le sol sous un assis, pour son ombre), lanterne (la ronde du soir : il la tient allumée). geste (« wave » : la main levée) et mimique (un smiley du Kafmonde : 1 rire, 4 clin d'œil, 9 dodo ; -1 pour rien) durent ms millisecondes. */
+    fondu: 1, assis: false, appui: null, solY: null, lanterne: false,
     geste(nom, now, ms) { const g = window.WorldGestes?.LIST.findIndex((l) => l.id === nom) ?? -1; person.gesture = g >= 0 ? { g, at: now, until: now + ms } : null; },
     mimique(e, now, ms) { person.emote = e >= 0 ? { e, at: now, until: now + ms } : null; },
     montrer(oui) {
       plan.visible = oui;
       ombre.visible = oui;
-      if (!oui) ombreDessin.visible = false;
+      if (!oui) {
+        ombreDessin.visible = false;
+        for (const b of bulles) if (b.f === this) { b.el.remove(); bulles.delete(b); }
+      }
     },
     cacher() { this.montrer(false); },
     maj(x, y, z, vx, vz, camera, now, dt, teinte, pres = true, faceX = 0, faceZ = 0) {
@@ -174,7 +208,7 @@ export function creerFigurant(scene, graine) {
         ctx.save();
         ctx.translate(TOILE_FIG / 2, TOILE_FIG - PIEDS_FIG);
         ctx.scale(ZOOM_FIG, ZOOM_FIG);
-        A.drawCharacter(ctx, person, 0, 0, now);
+        dessinerHabille(ctx, person, tenue, now, this.lanterne);
         ctx.restore();
         texture.needsUpdate = true;
       }
@@ -202,6 +236,8 @@ export function creerFigurant(scene, graine) {
       plan.scale.y = k;
       plan.position.set(x + Math.sin(a) * RAYON, y + decale * k, z + Math.cos(a) * RAYON);
       plan.rotation.y = a;
+      this.vuA = now;
+      this.tete[0] = x; this.tete[1] = y + ((A.topOf(person) || 55) + 6) * METRES_PAR_PIXEL * k; this.tete[2] = z;
       const sol = this.solY ?? y;
       ombre.position.set(x, sol + 0.03, z);
       const c = cielCourant;
@@ -260,8 +296,9 @@ export function creerPerso(scene) {
   scene.add(ombreDessin);
 
   const body = window.WorldPhysics.create({ x: 0, y: 0 });
+  const { look, tenue } = apparence();
   const person = {
-    id: "moi", name: "", avatar: "", look: apparence(), xp: 0, drink: null, body, offsetX: 0, offsetY: 0,
+    id: "moi", name: "", avatar: "", look, xp: 0, drink: null, body, offsetX: 0, offsetY: 0,
     anim: { walk: 0, climb: 0, blinkAt: performance.now() + 2000, blinkUntil: 0, turn: 1, breath: 0, still: 0, gazeX: 0, gazeY: 0 },
     bubbles: [], emote: null, joinedAt: performance.now(),
   };
@@ -309,7 +346,7 @@ export function creerPerso(scene) {
         ctx.save();
         ctx.translate(COTE / 2, COTE - PIEDS);
         ctx.scale(ZOOM, ZOOM);
-        window.WorldArt.drawCharacter(ctx, person, 0, 0, now);
+        dessinerHabille(ctx, person, tenue, now);
         ctx.restore();
         texture.needsUpdate = true;
       }
@@ -324,6 +361,7 @@ export function creerPerso(scene) {
       plan.position.set(xv + Math.sin(versCamera) * RAYON, yv + decale * k, zv + Math.cos(versCamera) * RAYON);
       plan.rotation.y = versCamera;
       cielCourant = ciel || null;
+      if (bulles.size) majBulles(camera, now, plan.parent);
       const solV = corps.solVu ?? sol;
       ombre.position.set(xv, solV + 0.03, zv);
       const haut = Math.max(0, yv - solV);

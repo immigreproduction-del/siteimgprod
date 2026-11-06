@@ -5,7 +5,8 @@ import * as K from "./kit.js";
 import { atelier, geoBarreau } from "./pieces.js";
 import { creerFigurant } from "./perso.js";
 import { prepare, solSous } from "./physique.js";
-import { emprise, limitesPiece, solidesPiece } from "./interieurs-plan.js";
+import { emprise, limitesPiece, solidesPiece, PIECES } from "./interieurs-plan.js";
+import { presence, PAROLES } from "./gens.js";
 import { ajouterEtage } from "./etages.js";
 import { lames } from "./saloon-dedans.js";
 import { Fabrique } from "./fabrique.js";
@@ -675,7 +676,9 @@ export function construirePiece(p) {
   const dessus = p.etage ? ajouterEtage(p, { scene, occultants, lampes }) : null;
   // ---- Les gens.
   /* Si y est donné, il vaut (assis sur une chaise, à l'étage) ; sinon il suit le sol sous ses pieds : le plancher du sol, ou le caillebotis d'un comptoir. */
-  const gens = (p.gens || []).map((q) => ({ f: creerFigurant(scene, q.g), ...q, x0: q.x, z0: q.z, xc: q.x, zc: q.z, cible: 1, attend: Math.random() * 3 }));
+  const gens = (p.gens || []).map((q) => ({ f: creerFigurant(scene, q.g, q.qui), ...q, x0: q.x, z0: q.z, xc: q.x, zc: q.z, cible: 1, attend: Math.random() * 3 }));
+  for (const q of gens) q.f.assis = Boolean(q.assis);
+  const idPiece = Object.keys(PIECES).find((k) => PIECES[k] === p);
   const solides = prepare(solidesPiece(p));
   const limites = limitesPiece(p);
   // Les miroirs : une prise de vue de la pièce, une fois, depuis chacun d'eux.
@@ -725,8 +728,18 @@ export function construirePiece(p) {
             else { vx = (dx / n) * 1.3; vz = (dz / n) * 1.3; q.xc += vx * dt; q.zc += vz * dt; }
           }
         }
+        /* Celui de la ville qui travaille ici n'y est que s'il y est entré (gens.js) : le shérif à son bureau, sinon sa chaise vide. La nuit, il y dort.
+           À son bureau, il lit ses avis de recherche à voix haute, comme au Kafmonde 2D (sherif.js). */
+        const ici = q.qui ? presence(q.qui, idPiece) : true, dort = Boolean(ici?.tache?.dort);
+        if (dort !== q.dort) { q.dort = dort; q.f.mimique(dort ? 9 : -1, now, 3.6e6); }
+        const dit = ici && !dort && PAROLES[q.qui]?.bureau;
+        if (dit && (q.tDire = (q.tDire ?? 4) - dt) <= 0) {
+          q.tDire = 17;
+          q.nDire = ((q.nDire ?? -1) + 1) % dit.length;
+          q.f.dire(dit[q.nDire], now, 3000);
+        }
         // Ceux d'en haut : on ne les voit que si le plancher qui les porte est là.
-        const vu = !(dessus && (q.y ?? 0) > 2) || corps.y > dessus.H - 1;
+        const vu = Boolean(ici) && (!(dessus && (q.y ?? 0) > 2) || corps.y > dessus.H - 1);
         if (vu !== q.vu) { q.f.montrer(vu); q.vu = vu; }
         if (vu) q.f.maj(q.xc, q.y ?? solSous(solides, q.xc, q.zc, 1), q.zc, vx, vz, camera, now, dt, 1, true);
       }
