@@ -91,8 +91,8 @@
   const COLS = [
     { id: "table-a", x1: 895, x2: 1062, y1: 905, y2: 1024 },
     { id: "table-b", x1: 1062, x2: 1448, y1: 830, y2: 1024 },
-    { id: "banc-gauche", x1: 795, x2: 995, y1: 940, y2: 1024 },
-    { id: "banc-droit", x1: 1370, x2: 1560, y1: 940, y2: 1024 },
+    { id: "banc-gauche", x1: 768, x2: 995, y1: 940, y2: 1024 },
+    { id: "banc-droit", x1: 1370, x2: 1584, y1: 940, y2: 1024 },
   ];
   const onMezz = (x, lane) => lane <= MEZ.top && x >= MEZ.x1 - 1 && x <= MEZ.x2 + 1;
   function backAt(x, lane) {
@@ -104,11 +104,11 @@
     return y;
   }
 
-  // La taille : petits à côté des meubles (le Kafmonde est à l'échelle des persos, pas des tables). La mezzanine est à la
+  // La taille : à l'échelle des meubles (la tête dépasse du comptoir, on passe sous les lampes). La mezzanine est à la
   // profondeur du mur du fond ; l'escalier monte de l'une à l'autre ; devant, on grandit un peu.
-  const MEZ_SIZE = 1.1;
-  const WALL_SIZE = 1.22;
-  const NEAR_SIZE = 1.55;
+  const MEZ_SIZE = 1.25;
+  const WALL_SIZE = 1.42;
+  const NEAR_SIZE = 1.75;
   function scaleAt(lane) {
     if (lane <= 495) return MEZ_SIZE;
     if (lane <= 795) return mix(MEZ_SIZE, WALL_SIZE, (lane - 495) / 300);
@@ -195,13 +195,12 @@
   // ---------- Où l'on se pose ----------
   // lane : la profondeur de qui se tient dessus (la taille, et qui repasse devant qui).
   const atLane = (lane, ...list) => list.forEach((s) => { s.lane = lane; });
-  const LANE = { bench: 1025, table: 1026, counter: 881, mezz: MEZ.front, rail: 521 };
+  const LANE = { bench: 1025, table: 1026, counter: 881, mezz: MEZ.front };
   const benchSeats = [span(810, 935, 884, { seat: true, place: [1040, 800] }), span(1440, 1540, 884, { seat: true, place: [1330, 800] })];
   const sofa = span(1188, 1300, 432, { seat: true });
   const sill = span(1150, 1300, 742, { seat: true });
-  // La rambarde : là où il n'y a ni le canapé ni la table basse derrière elle (on s'y assoit d'abord).
-  const rails = [span(1040, 1180, 429, { seat: true }), span(1306, 1366, 429, { seat: true }), span(1514, 1836, 429, { seat: true })];
-  const SEATS = [...benchSeats, sofa, sill, ...rails];
+  // En haut, on ne s'assoit que sur le canapé (↓ devant lui) : pas sur la rambarde.
+  const SEATS = [...benchSeats, sofa, sill];
   const counterTop = span(310, 1000, 732, { keep: true });
   const shelves = [span(340, 692, 548), span(334, 698, 458)];
   const tableTop = span(1004, 1404, 800);
@@ -216,7 +215,6 @@
   atLane(820, logsTop);
   atLane(LANE.mezz, sofa, sideTable, mezzFloor);
   atLane(MEZ.back, mantel);
-  atLane(LANE.rail, ...rails);
   const surfaces = [...floors, mezzFloor, ...SEATS, counterTop, ...shelves, tableTop, logsTop, sideTable, mantel];
 
   // ---------- Le comptoir, la porte, les objets du fond ----------
@@ -239,7 +237,7 @@
     { id: "lanterne-g", level: "floor", x1: 1038, x2: 1096, lines: ["Une vraie flamme. Ne souffle pas.", "Elle fume un peu. C'est l'ambiance.", "Une lanterne. Le chalet n'a pas l'électricité. Si, en fait."] },
     { id: "fenetre", level: "floor", x1: 1096, x2: 1360 },
     { id: "lanterne-d", level: "floor", x1: 1360, x2: 1432, lines: ["Elle tremble quand la porte s'ouvre.", "Il y a une mouche dedans. Elle a chaud.", "Une lanterne. Elle a vu des fondues."] },
-    { id: "cloche", level: "floor", x1: 1432, x2: 1494 },
+    { id: "phono", level: "floor", x1: 1424, x2: 1498 },
     { id: "buches", level: "floor", x1: 1502, x2: 1620 },
     { id: "fenetre-haut", level: "mezz", x1: 1190, x2: 1372 },
     { id: "lampe", level: "mezz", x1: 1372, x2: 1462 },
@@ -694,7 +692,8 @@
   const STEPS_UP = [833, 784, 737, 692, 650, 606, 567, 527].map((lane) => [Math.round(stairX(lane)), lane]);
   const SERVER_STOPS = [
     [624, 796, 12, "raclette", null, -1], [846, 796, 5, "marmite", "fondue"], [1045, 812, 0, null, "fondue"], [1045, 892, 0, null, "fondue"],
-    [860, 892, 0, null, "fondue"], [760, 935, 0, null, "fondue"], [760, 1066, 0, null, "fondue"], [1180, 1066, 7, "table"],
+    [860, 892, 0, null, "fondue"], [760, 935, 0, null, "fondue"], [760, 1066, 0, null, "fondue"], [850, 1066, 0.4, "dodo", "fondue"],
+    [1180, 1066, 7, "table"],
     [1600, 1066, 0], [1600, 902, 0, null, "chocolat-chalet"], [1752, 862, 0, null, "chocolat-chalet"],
     ...STEPS_UP.map(([x, y]) => [x, y, 0, null, "chocolat-chalet"]),
     [1894, MEZ.front, 0, null, "chocolat-chalet"], [1200, MEZ.front, 8, "canape"], [1894, MEZ.front, 0],
@@ -708,8 +707,12 @@
       return { x, y, wait, name, carry, face, nx, ny, go: Math.hypot(nx - x, (ny - y) * 1.2) / speed };
     });
     const period = legs.reduce((sum, leg) => sum + leg.wait + leg.go, 0);
+    // L'heure de la tournée où il arrive à un arrêt.
+    const starts = {};
+    legs.reduce((acc, leg) => { if (leg.name && !(leg.name in starts)) starts[leg.name] = acc; return acc + leg.wait + leg.go; }, 0);
     return {
       period,
+      startOf: (name) => starts[name] ?? 0,
       at(local) {
         let acc = 0;
         for (const leg of legs) {
@@ -730,7 +733,7 @@
   const SERVER_LINES = ["Chaud devant !", "Qui a commandé la fondue ? Tout le monde.", "On ne court pas dans un chalet. Sauf moi.", "Le génépi, c'est pour la digestion. Officiellement.", "Attention, ça fond.", "Encore un qui a perdu son pain dans le caquelon."];
   const SERVER_AT = { raclette: ["Je racle, je racle.", "Raclette pour la 2 !", "Ce fromage a un caractère."], table: ["Et une fondue, une !", "Qui perd son pain paie la tournée.", "Remuez en huit, pas en rond."], canape: ["Un chocolat, au coin du feu.", "Attention, c'est chaud.", "Pas de miettes sur le canapé."] };
   const WAKE_FOR = 40;
-  const fx = { order: -99, served: -99, wake: -99, lamp: true, lampAt: -99, sparks: -99, door: -99 };
+  const fx = { order: -99, served: -99, wake: -99, lamp: true, lampAt: -99, sparks: -99, door: -99, bell: -99 };
 
   // ---------- Ce qu'on fait ----------
   const puffs = [];
@@ -771,6 +774,21 @@
         c.fillStyle = "#ffd23e";
         c.fillText("DING", p.x, p.y);
         c.restore();
+      } else if (p.kind === "music") {
+        c.save();
+        c.globalAlpha = Math.min(1, (1 - age) * 2, age * 8);
+        c.translate(p.x + Math.sin(t * 3 + p.at * 7) * 5, p.y);
+        c.rotate(Math.sin(t * 2.4 + p.at) * 0.25);
+        c.font = `800 ${Math.round(p.r * 3.4)}px ${window.WorldArt?.FONT || "sans-serif"}`;
+        c.textAlign = "center";
+        c.lineWidth = 4;
+        c.lineJoin = "round";
+        c.strokeStyle = "#2a140c";
+        const glyph = (p.at * 10) % 2 < 1 ? "♪" : "♫";
+        c.strokeText(glyph, 0, 0);
+        c.fillStyle = "#ffe08a";
+        c.fillText(glyph, 0, 0);
+        c.restore();
       } else glow(c, p.x, p.y, p.r * (1 + age), 0.5 * (1 - age), "226, 214, 200");
     }
   }
@@ -782,8 +800,8 @@
     const head = headOf(person, s) - 34;
     const key = `${spot.id}-${person.id}`;
     switch (spot.id) {
-      case "cloche":
-        ringBell(t, 1);
+      case "phono":
+        nextRecord(person, t);
         return;
       case "fenetre":
       case "fenetre-haut": {
@@ -819,6 +837,9 @@
     if (spot.lines) say(key, x, head, pick(spot.lines, person, t), t, { dur: 2.4 });
   }
   function ringBell(t, power) {
+    // Un seul « ding », puis elle se tait un moment, même si l'on repasse dessous.
+    if (t - fx.bell < 4) return;
+    fx.bell = t;
     bump("cloche", t, 0.5 * power);
     sfx("sonnaille", 1466, 620, 0.8 * power);
     puff("note", 1466, 560, t, { n: 1, spread: 0, up: 40, r: 6, life: 1.2 });
@@ -844,7 +865,6 @@
     const key = `assis-${person.id}`;
     if (ground === sofa) say(key, x, head, pick(["Moelleux. Trop. On ne se relève plus.", "La peau de mouton gratte un peu.", "Le meilleur siège du chalet. Le plus près du feu."], person, t), t, { dur: 2.4 });
     else if (benchSeats.includes(ground)) say(key, x, head, pick(["Le banc grince. C'est un ancien.", "Ça sent la fondue. C'est bon signe.", "Assis. Il ne manque que le caquelon."], person, t), t, { dur: 2.2 });
-    else if (rails.includes(ground)) say(key, x, head, pick(["Assis sur la rambarde. Le serveur n'aime pas.", "Ne te penche pas.", "Vue plongeante sur la fondue."], person, t), t, { dur: 2.2 });
     else if (ground === sill) say(key, x, head, pick(["Le rebord est froid. La vitre aussi.", "Tu regardes la neige tomber. Elle aussi te regarde."], person, t), t, { dur: 2.2 });
   }
   function landedOn(person, ground, t) {
@@ -905,15 +925,20 @@
       // La tête qui cogne : une suspension, une pomme de pin, la cloche.
       const s = depthLane(body) ? scaleAt(depthLane(body)) : 1.6;
       const head = body.y / K - topOf(person) * s / K;
-      const was = headSeen.get(person.id);
-      headSeen.set(person.id, head);
-      if (was !== undefined && Math.abs(head - was) > 0.5) {
-        const hits = (x1, x2, y1, y2) => x >= x1 && x <= x2 && head >= y1 && head <= y2;
-        if (hits(210, 360, 330, 450)) bump("lampe1", t, 0.09);
-        if (hits(400, 515, 392, 492)) bump("lampe2", t, 0.08);
-        if (hits(1440, 1494, 548, 660)) ringBell(t, 0.7);
-        for (const cone of CONES) if (hits(cone.x - 6, cone.x + cone.w + 6, cone.y, cone.y + cone.h)) bump(cone.id, t, 0.35);
-      }
+      // Seulement en y entrant (un saut, une marche) : rester dessous ne fait rien.
+      const was = headSeen.get(person.id) || new Set();
+      const now = new Set();
+      const hits = (id, x1, x2, y1, y2) => {
+        if (!(x >= x1 && x <= x2 && head >= y1 && head <= y2)) return false;
+        now.add(id);
+        return !was.has(id);
+      };
+      if (hits("lampe1", 210, 360, 330, 450)) bump("lampe1", t, 0.09);
+      if (hits("lampe2", 400, 515, 392, 492)) bump("lampe2", t, 0.08);
+      // La cloche pend haut : il faut sauter pour l'atteindre.
+      if (hits("cloche", 1440, 1494, 548, 636)) ringBell(t, 0.7);
+      for (const cone of CONES) if (hits(cone.id, cone.x - 6, cone.x + cone.w + 6, cone.y, cone.y + cone.h)) bump(cone.id, t, 0.35);
+      headSeen.set(person.id, now);
       // Le serveur qu'on bouscule.
       if (body.aisle && t - (bumpAt.get("serveur") ?? -9) > 6 && serverPos.lane && Math.abs(serverPos.x - x) < 50 && Math.abs(serverPos.lane - lane) < 20) {
         bumpAt.set("serveur", t);
@@ -935,9 +960,18 @@
   // On le monte et on le descend soi-même. Sur la mezzanine, ↓ ne descend qu'au palier, en haut des marches (ailleurs,
   // c'est la rambarde).
   const LANDING = 1850;
+  // Devant le canapé, ↓ fait s'y asseoir.
+  const SOFA_FRONT = { x1: 1150, x2: 1320 };
   function stairKeys(body, keys) {
     if (!(keys & KEY.down) || !body.aisle || body.hop) return keys;
-    if (laneOf(body) / K <= MEZ.top && body.x / K < LANDING) return keys & ~KEY.down;
+    const x = body.x / K;
+    if (laneOf(body) / K <= MEZ.top && x < LANDING) {
+      if (x >= SOFA_FRONT.x1 && x <= SOFA_FRONT.x2 && !body.sit) {
+        const sx = P(clamp(x, 1196, 1292));
+        Object.assign(body, { sit: true, aisle: false, climb: false, hop: false, ground: sofa, x: sx, y: sofa.y1, prevX: sx, prevY: sofa.y1, vx: 0, vy: 0 });
+      }
+      return keys & ~KEY.down;
+    }
     return keys;
   }
 
@@ -1019,8 +1053,7 @@
     const next = drawn[order + 1]?.lane ?? Infinity;
     if (next <= lane) return;
     const done = drawn.slice(0, order + 1);
-    const back = scene.filter((item) => !inFront(item, drawn));
-    const items = [...COVERS, ...back.filter((item) => item.solid)].filter((item) => item.lane > lane && item.lane <= next && done.some((f) => f.lane < item.lane && touches(item, f)))
+    const items = [...COVERS, ...scene.filter((item) => item.solid)].filter((item) => item.lane > lane && item.lane <= next && done.some((f) => f.lane < item.lane && touches(item, f)))
       .sort((a, b) => a.lane - b.lane);
     if (!items.length) return;
     ctx.save();
@@ -1031,10 +1064,10 @@
 
   // ---------- Le serveur ----------
   // Il suit sa tournée sur l'horloge commune (le même partout). Une commande : il presse le pas, toujours sur son chemin,
-  // jusqu'à la raclette derrière le comptoir. La nuit, il finit sa tournée jusque-là et s'endort, accoudé au comptoir.
-  const serverPos = { x: 624, lane: 796, s: scaleAt(796), stop: "raclette", since: 0, lift: 0 };
+  // jusqu'à la raclette derrière le comptoir. La nuit, il va jusqu'au banc de gauche et s'y endort, assis.
+  const serverPos = { x: 624, lane: 796, s: scaleAt(796), stop: "raclette", since: 0, lift: 0, d: 1 };
   // Derrière le comptoir, il se tient sur un caillebotis : assez haut pour qu'on le voie par-dessus les plats.
-  const CAILLEBOTIS = 50;
+  const CAILLEBOTIS = 40;
   const liftAt = (x, lane) => (lane < 850 ? CAILLEBOTIS * (1 - smooth(1000, 1040, x)) : 0);
   const serverHead = () => serverPos.lane - serverPos.lift - topOf(SERVER.person) * serverPos.s / K - 40;
   const serverAsleep = (t) => asleep("serveur", Math.floor(t / 60) * 60) && t - fx.order > 12 && t - fx.wake > WAKE_FOR;
@@ -1046,15 +1079,15 @@
     const shared = ((t % period) + period) % period;
     // Revenu d'un onglet en arrière-plan (ou à l'arrivée) : là où en est la tournée de tout le monde.
     const sleeping = serverAsleep(t);
-    // Arrivé en pleine nuit : il dort déjà, au comptoir.
-    if (serverLocal === null || gap > 2) serverLocal = sleeping ? 1 : shared;
+    // Arrivé en pleine nuit : il dort déjà, sur son banc.
+    if (serverLocal === null || gap > 2) serverLocal = sleeping ? SERVER_ROUTE.startOf("dodo") : shared;
     const rushing = t - fx.order < 25 && fx.served < fx.order;
     let r = SERVER_ROUTE.at(serverLocal);
     let rate = 1;
     if (rushing) {
       if (r.stop === "raclette") fx.served = t;
       else rate = RUSH;
-    } else if (sleeping && r.stop === "raclette") rate = 0;
+    } else if (sleeping && r.stop === "dodo") rate = 0;
     else if (Math.abs(serverLocal - shared) > 0.5 && !sleeping) {
       // Rattraper doucement la tournée commune (après une course).
       const ahead = ((serverLocal - shared) % period + period) % period;
@@ -1073,8 +1106,9 @@
     serverPos.stop = r.stop;
     serverPos.since = r.since;
     serverPos.carry = moving ? r.carry : null;
-    serverPos.sleeping = sleeping && !rushing && r.stop === "raclette";
+    serverPos.sleeping = sleeping && !rushing && r.stop === "dodo";
     SERVER.person.anim.asleep = serverPos.sleeping ? 1 : 0;
+    SERVER.person.body.sit = serverPos.sleeping;
     pose(SERVER, moving, d, moving ? 80 * rate : 0, dt);
     const key = `${Math.floor(t / period)}-${r.stop}`;
     if (r.stop && SERVER_AT[r.stop] && r.since < 0.3 && serverSaid !== key && !serverPos.sleeping) {
@@ -1086,8 +1120,10 @@
     if (!serverPos.sleeping && !moving && t % 31 < 0.05 && hash(`sv${slot}`) % 3 === 0) say("serveur", x, serverHead(), SERVER_LINES[hash(`svl${slot}`) % SERVER_LINES.length], t, { dur: 2.8 });
   }
   function addServer(t, now) {
-    const { x, lane, s, d, lift } = serverPos;
-    const feet = lane - lift;
+    const { x, s, d, lift } = serverPos;
+    // Endormi : assis sur le banc, du côté de la table.
+    const lane = serverPos.sleeping ? LANE.bench : serverPos.lane;
+    const feet = serverPos.sleeping ? 884 : lane - lift;
     const half = 40 * s;
     const top = feet - (topOf(SERVER.person) + 40) * s / K;
     add(lane, x - half, top, x + half, feet + 6, (ctx) => {
@@ -1285,7 +1321,7 @@
   const fireFlick = (t) => 0.82 + 0.1 * Math.sin(t * 7.3) * Math.sin(t * 3.1) + 0.08 * Math.sin(t * 13.7);
 
   // La vapeur : les tasses, la marmite, la fondue du comptoir, le canapé.
-  const STEAMS = [[395, 640, 1], [852, 640, 1.3], [930, 662, 0.7], [984, 662, 0.7], [1402, 400, 0.5], [1490, 400, 0.5]];
+  const STEAMS = [[400, 650, 1], [840, 652, 1.3], [917, 660, 0.7], [969, 660, 0.7], [1402, 400, 0.5], [1490, 400, 0.5]];
   function drawSteam(c, t) {
     STEAMS.forEach(([x, y, size], j) => {
       for (let i = 0; i < 3; i += 1) {
@@ -1294,37 +1330,387 @@
       }
     });
   }
-  // Le fromage de la raclette : il gonfle sous la résistance, s'étire, tombe dans l'assiette.
-  function drawRaclette(c, t) {
-    const scrape = serverPos.stop === "raclette" && !serverPos.moving && !serverPos.sleeping ? (serverPos.since ?? 0) : -1;
-    const k = (t * 0.45) % 1;
-    const len = scrape >= 0 && scrape % 3 < 1 ? 26 * (scrape % 3) : 8 + 12 * smooth(0, 0.8, k);
-    c.fillStyle = "#f6c548";
-    c.strokeStyle = "#5a2e10";
-    c.lineWidth = 2.5;
+  // ---------- Le comptoir qui vit ----------
+  // Des bulles qui gonflent, brillent et éclatent (un petit anneau), sur une surface (un fromage, une mousse).
+  function froth(c, t, { x, y, rx, ry, n, color, edge, size = 3.4, speed = 1, seed = 0 }) {
+    for (let i = 0; i < n; i += 1) {
+      const life = 0.9 + rand(seed + i * 7) * 1.1;
+      const local = (t * speed + rand(seed + i) * 10) / life;
+      const k = local % 1;
+      const cycle = Math.floor(local);
+      const a = rand(seed + i * 3 + cycle * 13) * TAU;
+      const d = Math.sqrt(rand(seed + i * 5 + cycle * 17));
+      const bx = x + Math.cos(a) * rx * d;
+      const by = y + Math.sin(a) * ry * d;
+      const r = size * (0.5 + rand(seed + i * 11 + cycle) * 0.8);
+      if (k < 0.82) {
+        const g = smooth(0, 0.82, k) * r;
+        c.beginPath();
+        c.arc(bx, by - g * 0.3, g, 0, TAU);
+        c.fillStyle = color;
+        c.fill();
+        c.lineWidth = 1.1;
+        c.strokeStyle = edge;
+        c.stroke();
+        c.fillStyle = "rgba(255, 255, 255, .8)";
+        c.beginPath();
+        c.arc(bx - g * 0.35, by - g * 0.65, g * 0.28, 0, TAU);
+        c.fill();
+      } else {
+        // L'éclatement : un anneau qui s'ouvre et s'efface.
+        const p = (k - 0.82) / 0.18;
+        c.beginPath();
+        c.ellipse(bx, by, r * (1 + p * 0.9), r * (0.4 + p * 0.3), 0, 0, TAU);
+        c.lineWidth = 1;
+        c.strokeStyle = `rgba(255, 255, 255, ${0.7 * (1 - p)})`;
+        c.stroke();
+      }
+    }
+  }
+  // Une coulée : un filet épais qui part d'en haut, s'affine, et une goutte qui gonfle au bout puis tombe.
+  function drip(c, t, { x, y, len, w, color, light, edge, period = 2.6, seed = 0 }) {
+    const k = ((t + seed) / period) % 1;
+    const grow = smooth(0, 0.7, k);
+    const reach = len * (0.35 + 0.65 * grow);
+    const sway = Math.sin(t * 1.7 + seed) * 0.8;
+    c.save();
     c.beginPath();
-    c.moveTo(526, 700);
-    c.quadraticCurveTo(522, 700 + len * 0.6, 529, 700 + len);
-    c.quadraticCurveTo(536, 700 + len * 0.6, 534, 700);
+    c.moveTo(x - w / 2, y);
+    c.bezierCurveTo(x - w * 0.45, y + reach * 0.5, x - w * 0.18 + sway, y + reach * 0.75, x - w * 0.22 + sway, y + reach);
+    c.arc(x + sway, y + reach, w * 0.3 + grow * w * 0.18, Math.PI, 0, true);
+    c.bezierCurveTo(x + w * 0.18 + sway, y + reach * 0.75, x + w * 0.45, y + reach * 0.5, x + w / 2, y);
     c.closePath();
+    const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+    g.addColorStop(0, color);
+    g.addColorStop(0.35, light);
+    g.addColorStop(1, color);
+    c.fillStyle = g;
     c.fill();
+    c.lineWidth = 1.4;
+    c.strokeStyle = edge;
     c.stroke();
-    if (k > 0.8 && scrape < 0) {
-      const fall = (k - 0.8) / 0.2;
+    // Le reflet qui glisse le long du filet.
+    const gy = y + ((t * 0.9 + seed) % 1) * reach;
+    c.fillStyle = "rgba(255, 255, 255, .75)";
+    c.beginPath();
+    c.ellipse(x - w * 0.12 + sway * (gy - y) / reach, gy, w * 0.1, w * 0.45, 0, 0, TAU);
+    c.fill();
+    c.restore();
+    // La goutte qui se détache et tombe.
+    if (k > 0.7) {
+      const f = (k - 0.7) / 0.3;
+      const fy = y + reach + f * f * 26;
       c.beginPath();
-      c.ellipse(530, 722 + fall * 8, 4, 5, 0, 0, TAU);
+      c.ellipse(x + sway, fy, w * 0.32 * (1 - f * 0.3), w * 0.42 * (1 + f * 0.4), 0, 0, TAU);
+      c.fillStyle = light;
       c.fill();
+      c.lineWidth = 1.2;
+      c.strokeStyle = edge;
       c.stroke();
     }
-    // Le fromage gratté : une nappe qui glisse dans l'assiette.
-    if (scrape >= 0 && scrape % 3 >= 1 && scrape % 3 < 2) {
-      const s = scrape % 3 - 1;
+    return k;
+  }
+  const CHEESE = "#f4b938";
+  const CHEESE_LIGHT = "#ffe796";
+  const CHEESE_EDGE = "#a5600f";
+  // La raclette : le fromage grésille sous la résistance (des bulles), coule en un filet doré dans l'assiette, où une
+  // flaque s'étale ; quand le serveur est là, il racle : une nappe se roule et glisse dans l'assiette.
+  function drawRaclette(c, t) {
+    froth(c, t, { x: 541, y: 684, rx: 36, ry: 9, n: 7, color: "#ffd257", edge: CHEESE_EDGE, size: 3.2, speed: 1.1, seed: 3 });
+    // La flaque dans l'assiette, qui s'étale puis fige.
+    const pool = (t * 0.12) % 1;
+    c.beginPath();
+    c.ellipse(538, 726, 12 + pool * 14, 3.4 + pool * 1.6, 0, 0, TAU);
+    c.fillStyle = CHEESE;
+    c.fill();
+    c.lineWidth = 1.2;
+    c.strokeStyle = CHEESE_EDGE;
+    c.stroke();
+    c.fillStyle = "rgba(255, 246, 200, .8)";
+    c.beginPath();
+    c.ellipse(533, 725, 4 + pool * 4, 1.1, 0, 0, TAU);
+    c.fill();
+    drip(c, t, { x: 538, y: 697, len: 22, w: 9, color: CHEESE, light: CHEESE_LIGHT, edge: CHEESE_EDGE, period: 2.4 });
+    const scrape = serverPos.stop === "raclette" && !serverPos.moving && !serverPos.sleeping ? (serverPos.since ?? 0) : -1;
+    if (scrape < 0) return;
+    // Le raclage, toutes les trois secondes : la nappe se décolle du bord, se roule, et tombe dans l'assiette.
+    const p = (scrape % 3) / 3;
+    if (p > 0.85) return;
+    const roll = smooth(0, 0.5, p);
+    const fall = smooth(0.45, 0.85, p);
+    const cx = mix(566, 548, fall);
+    const cy = mix(690, 722, fall);
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(mix(-0.5, 0.2, fall));
+    c.beginPath();
+    c.moveTo(-22, 0);
+    c.quadraticCurveTo(-4, -10 - roll * 6, 18, -4);
+    c.quadraticCurveTo(24 - roll * 8, 6, 12 - roll * 6, 6 + roll * 2);
+    c.quadraticCurveTo(-4, 8, -22, 0);
+    c.closePath();
+    c.fillStyle = CHEESE;
+    c.fill();
+    c.lineWidth = 1.4;
+    c.strokeStyle = CHEESE_EDGE;
+    c.stroke();
+    c.strokeStyle = CHEESE_LIGHT;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(-14, -1);
+    c.quadraticCurveTo(-2, -6 - roll * 4, 12, -3);
+    c.stroke();
+    c.restore();
+  }
+  // La fondue du comptoir : le fromage frémit, des bulles crèvent la surface, un fil de fromage remonte avec une fourchette.
+  function drawFondue(c, t) {
+    c.save();
+    c.beginPath();
+    c.ellipse(400, 664, 27, 4.6, 0, 0, TAU);
+    c.clip();
+    c.fillStyle = "#f6cf5a";
+    c.fillRect(370, 656, 60, 14);
+    c.fillStyle = "rgba(255, 240, 170, .9)";
+    c.beginPath();
+    c.ellipse(392 + Math.sin(t * 1.3) * 4, 663, 10, 1.6, 0, 0, TAU);
+    c.fill();
+    c.restore();
+    froth(c, t, { x: 400, y: 664, rx: 22, ry: 3, n: 6, color: "#ffd660", edge: CHEESE_EDGE, size: 3.3, speed: 1.4, seed: 21 });
+    // Un fil de fromage accroché à la fourchette de droite, qui s'étire et se rompt.
+    const k = (t * 0.33) % 1;
+    if (k < 0.6) {
+      const up = smooth(0, 0.6, k);
+      c.strokeStyle = "#f6cf4e";
+      c.lineWidth = 2.2 - up * 1.3;
+      c.lineCap = "round";
       c.beginPath();
-      c.ellipse(536, 712 + s * 10, 22, 6 + s * 2, 0.1, 0, TAU);
-      c.fill();
+      c.moveTo(414, 664);
+      c.quadraticCurveTo(422, 658 - up * 6, 425 + up * 3, 650 - up * 10);
       c.stroke();
     }
   }
+  // La marmite : la mousse déborde doucement, gonfle, crève en bulles ; une coulée descend le long du flanc.
+  function drawFoam(c, t) {
+    const breathe = Math.sin(t * 1.6) * 1.4;
+    c.fillStyle = "#fbf5ec";
+    c.strokeStyle = "#8a7a6a";
+    c.lineWidth = 1.3;
+    for (let i = 0; i < 7; i += 1) {
+      const bx = 812 + i * 9.5;
+      const by = 670 - Math.sin(i / 6 * Math.PI) * 6 - breathe * Math.sin(t * 2 + i);
+      const r = 5.4 + Math.sin(t * 2.4 + i * 1.7) * 1.2;
+      c.beginPath();
+      c.arc(bx, by, r, Math.PI, 0);
+      c.fill();
+      c.stroke();
+    }
+    c.fillStyle = "#fbf5ec";
+    c.fillRect(806, 668, 68, 5);
+    froth(c, t, { x: 840, y: 664, rx: 26, ry: 4, n: 6, color: "#fffdf8", edge: "#a09080", size: 3, speed: 0.9, seed: 40 });
+    drip(c, t, { x: 812, y: 674, len: 18, w: 7, color: "#f1e8da", light: "#ffffff", edge: "#8a7a6a", period: 4.2, seed: 1.3 });
+    drip(c, t, { x: 868, y: 674, len: 14, w: 6, color: "#f1e8da", light: "#ffffff", edge: "#8a7a6a", period: 5.1, seed: 2.9 });
+  }
+  // Les deux chocolats : la chantilly respire, une goutte de chocolat glisse le long de la tasse.
+  function drawCocoa(c, t) {
+    for (const [x, seed] of [[917, 0.4], [969, 2.2]]) {
+      const lean = Math.sin(t * 0.9 + seed) * 1.2;
+      c.fillStyle = "#fffaf2";
+      c.strokeStyle = "#9a8a7a";
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(x - 6, 676);
+      c.quadraticCurveTo(x + lean, 664 - Math.sin(t * 1.4 + seed), x + 6, 676);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      drip(c, t, { x: x + 8, y: 700, len: 9, w: 4.5, color: "#6a3518", light: "#a8653a", edge: "#3a1a0a", period: 5.5, seed });
+    }
+  }
+  const COUNTER_ANIMS = [
+    [360, 640, 440, 676, drawFondue],
+    [480, 660, 600, 760, drawRaclette],
+    [790, 640, 890, 702, drawFoam],
+    [880, 650, 1000, 720, drawCocoa],
+  ];
+  // ---------- Le phonographe ----------
+  // Contre le mur du fond, entre la lanterne et les bûches. ↑ devant lui : le disque suivant, puis il s'arrête, puis il
+  // repart. Le disque posé (n, à l'heure at de l'horloge commune) est partagé : tout le chalet entend la même chose.
+  const RECORDS = ["Vive le vent", "Douce nuit", "Deck the Halls", "La valse du chalet"];
+  let record = { n: 0, at: 0 };
+  const playingNow = (t) => {
+    if (record.n < 0) return -1;
+    const tune = window.WorldSound?.phonoTune?.(t);
+    return Number.isInteger(tune) && tune >= 0 ? tune : record.n;
+  };
+  function nextRecord(person, t) {
+    const playing = playingNow(t);
+    const n = playing < 0 ? 0 : playing + 1 >= RECORDS.length ? -1 : playing + 1;
+    putRecord(n, t);
+    Maps.share?.("phono", { n }, true);
+    const x = person.body.x / K;
+    const head = headOf(person, scaleAt(laneOf(person.body) / K)) - 34;
+    say(`phono-${person.id}`, x, head, n < 0 ? "Clic. Le disque s'arrête." : `♪ ${RECORDS[n]}`, t, { dur: 2.4 });
+  }
+  function putRecord(n, at) {
+    record = { n, at };
+    fx.phonoAt = at;
+    sfx("pop", 1460, 740, 0.4);
+    if (n >= 0) puff("music", 1436, 672, at, { n: 2, spread: 10, up: 30, r: 6, life: 2.2, vx: -14 });
+  }
+  function onShare(o, state, at) {
+    if (o === "phono" && Number.isInteger(state?.n) && state.n >= -1 && state.n < RECORDS.length && Number.isFinite(at)) putRecord(state.n, at);
+  }
+  // En arrivant : le dernier disque posé (par défaut, il tourne depuis toujours).
+  function shared(props) {
+    record = { n: 0, at: 0 };
+    const p = props?.phono;
+    if (Number.isInteger(p?.s?.n) && p.s.n >= -1 && p.s.n < RECORDS.length && Number.isFinite(p.at)) record = { n: p.s.n, at: p.at / 1000 };
+  }
+  const setRecordSound = () => window.WorldSound?.setPhono?.(record.n, record.at);
+  function drawPhono(c, t, dt) {
+    const on = record.n >= 0;
+    // Le meuble : un petit buffet en noyer, la grille du haut-parleur, la manivelle.
+    c.save();
+    c.lineJoin = "round";
+    c.strokeStyle = "#2a140c";
+    c.lineWidth = 2.6;
+    c.fillStyle = "#6e3618";
+    c.beginPath();
+    c.roundRect(1430, 748, 62, 46, 4);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#8a4a22";
+    c.beginPath();
+    c.roundRect(1426, 742, 70, 9, 3);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#3a1c0c";
+    c.beginPath();
+    c.roundRect(1440, 758, 42, 26, 3);
+    c.fill();
+    c.strokeStyle = "#c99a3c";
+    c.lineWidth = 1.4;
+    for (let i = 0; i < 4; i += 1) {
+      c.beginPath();
+      c.moveTo(1444, 763 + i * 6);
+      c.lineTo(1478, 763 + i * 6);
+      c.stroke();
+    }
+    // La manivelle, qui tourne quand le disque tourne.
+    const crank = on ? t * 2.2 : 0.6;
+    c.strokeStyle = "#2a140c";
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(1492, 768);
+    c.lineTo(1492 + Math.cos(crank) * 9, 768 + Math.sin(crank) * 9);
+    c.stroke();
+    c.fillStyle = "#c99a3c";
+    c.beginPath();
+    c.arc(1492 + Math.cos(crank) * 9, 768 + Math.sin(crank) * 9, 2.6, 0, TAU);
+    c.fill();
+    c.stroke();
+    // Le plateau et le disque noir, son étiquette rouge qui fait le tour.
+    c.fillStyle = "#7a1e1a";
+    c.beginPath();
+    c.ellipse(1458, 741, 25, 5.5, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#16100c";
+    c.beginPath();
+    c.ellipse(1458, 740, 21, 4.4, 0, 0, TAU);
+    c.fill();
+    const spin = on ? t * 3.4 : 1.2;
+    c.fillStyle = "#d8443a";
+    c.beginPath();
+    c.ellipse(1458 + Math.cos(spin) * 4, 740 + Math.sin(spin) * 0.9, 5, 1.4, 0, 0, TAU);
+    c.fill();
+    c.strokeStyle = "rgba(255, 255, 255, .35)";
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.ellipse(1458, 740, 15, 3, 0, Math.PI + spin % 0.6, Math.PI + 0.9 + spin % 0.6);
+    c.stroke();
+    // Le bras : posé sur le disque quand il joue, relevé sinon.
+    c.strokeStyle = "#2a140c";
+    c.lineWidth = 2.4;
+    c.fillStyle = "#c99a3c";
+    c.beginPath();
+    c.arc(1484, 738, 3.4, 0, TAU);
+    c.fill();
+    c.stroke();
+    const arm = on ? 0 : -0.5;
+    c.save();
+    c.translate(1484, 738);
+    c.rotate(arm);
+    c.strokeStyle = "#c99a3c";
+    c.lineWidth = 2.6;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.quadraticCurveTo(-10, -4, -18, 0);
+    c.stroke();
+    c.fillStyle = "#e6c26a";
+    c.fillRect(-21, -2, 5, 4);
+    c.restore();
+    // Le pavillon de cuivre : un tube qui monte de l'arrière, puis s'évase vers la salle. Il bat un peu la mesure.
+    const beat = on ? 1 + 0.025 * Math.max(0, Math.sin(t * TAU * 1.2)) : 1;
+    c.strokeStyle = "#2a140c";
+    c.lineWidth = 6;
+    c.beginPath();
+    c.moveTo(1476, 742);
+    c.quadraticCurveTo(1484, 712, 1466, 700);
+    c.stroke();
+    c.strokeStyle = "#c99a3c";
+    c.lineWidth = 3.4;
+    c.stroke();
+    c.save();
+    c.translate(1462, 698);
+    c.rotate(-0.55);
+    c.scale(beat, beat);
+    const brass = c.createLinearGradient(-4, -26, -4, 26);
+    brass.addColorStop(0, "#f6dc86");
+    brass.addColorStop(0.5, "#d9a441");
+    brass.addColorStop(1, "#9a6a20");
+    c.fillStyle = brass;
+    c.strokeStyle = "#2a140c";
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(4, -3);
+    c.quadraticCurveTo(-14, -6, -34, -24);
+    c.quadraticCurveTo(-44, 0, -34, 24);
+    c.quadraticCurveTo(-14, 6, 4, 3);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    // Les pétales du pavillon, et sa bouche sombre.
+    c.strokeStyle = "rgba(90, 52, 16, .7)";
+    c.lineWidth = 1.2;
+    for (const k of [-0.5, 0, 0.5]) {
+      c.beginPath();
+      c.moveTo(2, k * 3);
+      c.quadraticCurveTo(-18, k * 10, -38, k * 26);
+      c.stroke();
+    }
+    c.fillStyle = "#4a2a0e";
+    c.strokeStyle = "#2a140c";
+    c.lineWidth = 2.2;
+    c.beginPath();
+    c.ellipse(-35, 0, 6, 23, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#f6dc86";
+    c.beginPath();
+    c.ellipse(-35, 0, 3, 19, 0, -1.2, 0.2);
+    c.lineWidth = 1.6;
+    c.strokeStyle = "rgba(255, 236, 170, .8)";
+    c.stroke();
+    c.restore();
+    c.restore();
+    // Les notes qui s'envolent pendant qu'il joue.
+    if (on && t - (fx.noteAt ?? -99) > 1.1) {
+      fx.noteAt = t;
+      puff("music", 1434, 676, t, { n: 1, spread: 8, up: 24, r: 5.5, life: 2.4, vx: -12 });
+    }
+  }
+
   // La bougie de la table.
   function drawCandle(c, t, k) {
     const sway = Math.sin(t * 5) * 0.8 + Math.sin(t * 11.3) * 0.5;
@@ -1496,9 +1882,15 @@
         c.globalAlpha = 1;
       }
       drawBell(c, t);
-      drawRaclette(c, t);
+      drawPhono(c, t, dt);
       drawSteam(c, t);
     });
+    // Ce qui bouge sur le comptoir : posé dessus, devant le serveur quand il est derrière.
+    for (const [x1, y1, x2, y2, paint] of COUNTER_ANIMS) {
+      const item = { lane: LANE.counter - 1.5, x1, y1, x2, y2, solid: true, paint: (c) => onImage(c, (g) => paint(g, t)) };
+      scene.push(item);
+    }
+    setRecordSound();
     // Les habitants et les meubles qui passent devant eux.
     addServer(t, now);
     addClients(t, now, dt);
@@ -1508,7 +1900,8 @@
     scene.forEach((item) => { if (item.lane === LANE.table + 0.5) item.solid = true; });
     drinksOnTables(crowd, now);
     if (n > 0.02) onImage(ctx, (c) => floorShadows(c, crowd, n));
-    const back = scene.filter((item) => !inFront(item, drawn.length ? drawn : crowd.map(figureOf)));
+    // Les objets posés (solid) se dessinent toujours ici ; afterPerson les repasse devant qui est derrière eux.
+    const back = scene.filter((item) => item.solid || !inFront(item, drawn.length ? drawn : crowd.map(figureOf)));
     paintItems(ctx, back);
     onImage(ctx, (c) => drawPuffs(c, t, dt));
   }
@@ -1750,5 +2143,7 @@
     paintBack,
     animate,
     animateFront,
+    onShare,
+    shared,
   });
 })();
