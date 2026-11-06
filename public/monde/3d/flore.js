@@ -1058,12 +1058,23 @@ export function flore(libre, qualite = {}) {
   const ton = () => { const k = 0.86 + r() * 0.28; return [k * (0.96 + r() * 0.08), k, k * (0.92 + r() * 0.12)]; };
   // Sous les chênes, c'est un pays d'herbe, pas de désert : les grands cactus s'y font rares. Le hasard est tiré quand même, le reste de la flore ne bouge pas.
   const CACTUS = /^(saguaro|figuier|cholla|barrique|josue)/;
+  /* Une plante tient-elle sur son pied ? Au bord d'une berge ou d'une paroi, le vrai sol peut tomber sous elle alors que la pente lue sur la grille paraît douce.
+     Un tronc ne doit pas montrer plus de 20 cm de vide sous lui ; une touffe, pas plus du quart de sa hauteur. Là où la grille est douce (moins de 0,2)
+     et d'accord avec le vrai sol, on ne mesure rien. Ailleurs on regarde : la grille lisse en pente de 0,3 ou 0,4 une marche d'un mètre, plus fine qu'elle. */
+  const TRONC = { saguaro: (h) => 0.15 + 0.026 * h, josue: () => 0.35, chene: () => 0.5, genevrier: () => 0.4, ocotillo: () => 0.2 };
+  const tient = (nom, x, z, y, h) => {
+    if (R.pente(x, z) < 0.2 && Math.abs(y - R.hauteur(x, z)) < 0.25) return true;
+    const famille = nom.replace(/\d+$/, ""), tronc = TRONC[famille];
+    const pied = tronc ? tronc(h) : h * (famille === "herbe" || famille === "grande" ? 0.25 : 0.3);
+    return y - R.solSous(x, z, pied) <= (tronc ? 0.2 : Math.max(0.2, h * 0.25));
+  };
   const pose = (nom, x, z, hauteur) => {
     const e = especes[nom];
     if (!e) return;
     const y = R.hauteurFine(x, z);
     const a = r() * 6.283, t = ton();
     if (CACTUS.test(nom) && densiteChene(x, z) * 1.4 > tache(x, z)) return;
+    if (!tient(nom, x, z, y - 0.02, hauteur)) return;
     e.ajoute(x, y - 0.02, z, hauteur, a, t);
   };
   // Le sol décide : en plaques, jamais de manière uniforme.
@@ -1163,7 +1174,7 @@ export function flore(libre, qualite = {}) {
   {
     const q = hasard(4321);
     const V = R.LIGNES.VOIE_FINE, i0 = R.TUNNEL ? R.TUNNEL.ib : V.length;
-    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (e) e.ajoute(x, R.hauteurFine(x, z) - 0.02, z, h, q() * 6.283, ton()); };
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (!e) return; const y = R.hauteurFine(x, z) - 0.02, a = q() * 6.283, t = ton(); if (tient(nom, x, z, y, h)) e.ajoute(x, y, z, h, a, t); };
     for (let i = i0; i < V.length - 1; i += 1) {
       const [ax, az] = V[i], [bx, bz] = V[i + 1];
       if (Math.hypot(ax, az) < 170) break;
@@ -1193,7 +1204,7 @@ export function flore(libre, qualite = {}) {
   // Le rebord du plateau : pas une dune lisse. Du maquis accroché à la pente, quelques saguaros sur le replat.
   {
     const q = hasard(5151);
-    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (e) e.ajoute(x, R.hauteurFine(x, z) - 0.02, z, h, q() * 6.283, ton()); };
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (!e) return; const y = R.hauteurFine(x, z) - 0.02, a = q() * 6.283, t = ton(); if (tient(nom, x, z, y, h)) e.ajoute(x, y, z, h, a, t); };
     const RB = R.REBORD;
     for (let i = 1; i < RB.length; i += 1) {
       const [ax, az] = RB[i - 1], [bx, bz] = RB[i], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
@@ -1212,7 +1223,7 @@ export function flore(libre, qualite = {}) {
      jusqu'aux collines du fond. Des touffes basses et des broussailles sèches ; les saguaros y restent rares. Son propre hasard : le reste de la flore ne bouge pas. */
   {
     const q = hasard(6262);
-    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (e) e.ajoute(x, R.hauteurFine(x, z) - 0.02, z, h, q() * 6.283, ton()); };
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (!e) return; const y = R.hauteurFine(x, z) - 0.02, a = q() * 6.283, t = ton(); if (tient(nom, x, z, y, h)) e.ajoute(x, y, z, h, a, t); };
     for (let k = 0, faits = 0; k < nb(4600) * 6 && faits < nb(4600); k += 1) {
       const a = Math.PI * (0.62 + q() * 0.76), d = 85 + 1300 * q() ** 1.4;
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -1353,12 +1364,15 @@ export function pierres(libre, qualite = {}) {
   const gros = [0, 1, 2].map((i) => new Espece(geoCaillou(31 + i * 19, 2), geoCaillou(31 + i * 19, 1), mat, 160, 2200, { ombreLoin: false }));
   const moyens = [0, 1, 2].map((i) => new Espece(geoCaillou(131 + i * 13, 1), geoCaillou(131 + i * 13, 0), mat, 70, 500));
   const gravier = [0, 1].map((i) => new Espece(geoCaillou(231 + i * 17, 1), geoCaillou(231 + i * 17, 0), mat, 22, 64, { ombre: false }));
-  const ajoute = (x, z, s, lot) => {
-    const e = lot[Math.floor(r() * lot.length)];
-    e.ajoute(x, R.hauteur(x, z) + s * 0.1, z, s, r() * 6.283, ton());
+  /* Une pierre, sur son vrai sol (relief.js, assise) : enfoncée si elle flotte un peu sur une pente, écartée si elle déborde dans le vide.
+     Les dés sont tirés avant, toujours : une pierre écartée ne change ni la forme, ni la teinte, ni le tour des suivantes. y : une hauteur déjà décidée (plan.js), ou null si on l'a écartée. */
+  const ajoute = (x, z, s, lot, y) => {
+    const e = lot[Math.floor(r() * lot.length)], a = r() * 6.283, t = ton();
+    const yP = y === undefined ? R.assise(x, z, s, R.hauteur(x, z) + s * 0.1) : y;
+    if (yP !== null) e.ajoute(x, yP, z, s, a, t);
   };
   const N = P.plantes();
-  for (const b of N.rochers) ajoute(b.x, b.z, b.s, gros);
+  for (const b of N.rochers) ajoute(b.x, b.z, b.s, gros, b.ecarte ? null : b.y);
   // Tout le long du rebord : des blocs tombés, au pied du ressaut.
   {
     const q = hasard(3141);
