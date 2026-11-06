@@ -990,10 +990,17 @@ function descendreSeul(dt) {
   if (d.t < DESCENTE_ATTENTE) return;
   d.chemin ??= cheminDeDescente();
   const ch = d.chemin;
+  // Sur la plateforme, on laisse descendre d'abord le voyageur qui est déjà sur le marchepied ou à son pied (gens.js) : on ne lui marche pas dessus.
+  const cede = () => {
+    if (d.i !== 1 || d.u > 0 || (d.cede = (d.cede ?? 0) + dt) > 5) return false;
+    const [px, , pz] = versMondeVoiture(abord.w, ch[3].x, 0, ch[3].z), [qx, , qz] = versMondeVoiture(abord.w, ch[4].x, 0, ch[4].z);
+    return vie.gens.liste.some((g) => !g.cache && (Math.hypot(g.x - px, g.z - pz) < 1.6 || Math.hypot(g.x - qx, g.z - qz) < 1.6));
+  };
   // On avance le long du chemin, segment après segment ; la marche du marchepied est plus lente.
   let reste = dt;
   const x0 = c.x, z0 = c.z;
   while (reste > 0 && d.i < ch.length - 1) {
+    if (cede()) break;
     const a = ch[d.i], b = ch[d.i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1e-3;
     const v = b.v ?? DESCENTE_PAS;
     const u = Math.min(1, d.u + (reste * v) / l);
