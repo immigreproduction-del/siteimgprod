@@ -306,7 +306,9 @@ function ondulations(x, z) {
   const nord = lisse(-200, -700, z);
   const sudOuest = lisse(150, 900, -x + z * 0.8);
   const est = lisse(200, 750, x);
-  const ampleur = mel(1, 0.42, nord) + sudOuest * 1.5 + est * 1.1;
+  // À l'ouest, au-delà de la voie, la plaine de broussailles : à peine ondulée jusqu'aux collines rondes du fond, comme quand on quitte la ville à cheval dans le jeu.
+  const plaine = lisse(-110, -420, x) * (1 - lisse(250, 750, z)) * lisse(-1000, -650, z) * (1 - lisse(-1500, -2100, x));
+  const ampleur = (mel(1, 0.42, nord) + sudOuest * 1.5 + est * 1.1) * mel(1, 0.35, plaine);
   let y = (fbm(x * 0.0032 + 7, z * 0.0032, 4) - 0.5) * 44 * ampleur;
   y += (fbm(x * 0.012, z * 0.012 + 3, 3) - 0.5) * 9 * ampleur;
   y += (fbm(x * 0.05 + 11, z * 0.05, 2) - 0.5) * 1.5;
