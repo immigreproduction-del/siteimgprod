@@ -162,10 +162,14 @@ class Attelage {
     p.y0 = y - 1;
     p.y1 = y + 3.2;
   }
-  // Marche-t-on sur quelqu'un ? Le perso, un passant, ou l'autre attelage juste devant.
+  // Marche-t-on sur quelqu'un ? Le perso, un passant ou un chien juste devant les chevaux (ils s'écartent : voir gens.js et betes.js), ou l'autre attelage juste devant.
   bloque(corps, autres) {
     const px = corps.x - (this.g.position.x + this.dirX * 8), pz = corps.z - (this.g.position.z + this.dirZ * 8);
     if (px * px + pz * pz < 42 && !corps.abord) return true;
+    const avant = this.chevaux.reduce((m, q) => Math.max(m, q.d), 0) + 1.5, gx = this.g.position.x, gz = this.g.position.z;
+    const devant = (x, z) => { const dx = x - gx, dz = z - gz, l = dx * this.dirX + dz * this.dirZ; return l > avant - 1.2 && l < avant + 3 && Math.abs(-dx * this.dirZ + dz * this.dirX) < 1.5; };
+    for (const q of this.passants || []) if (!q.cache && q.fondu > 0.5 && devant(q.x, q.z)) return true;
+    for (const q of this.chiens || []) if (devant(q.c.x, q.c.z)) return true;
     for (const a of autres) {
       if (a === this || a.attend > 0) continue;
       const dx = a.g.position.x - this.g.position.x, dz = a.g.position.z - this.g.position.z;
@@ -822,8 +826,10 @@ export function creerVie(scene, decor, solides) {
   }
 
   // ---- Les passants : voir gens.js.
-  const gensLa = creerGens(scene, solides, () => ({ train, coche, charretier }));
-  const betes = creerBetes(scene, solides);
+  // Les chiens sont nés après les gens : on ne les demande qu'au moment de s'en écarter.
+  const gensLa = creerGens(scene, solides, () => ({ train, coche, charretier, chiens: betes.chiens }));
+  const betes = creerBetes(scene, solides, gensLa);
+  for (const a of attelages) { a.passants = gensLa.liste; a.chiens = betes.chiens; }
 
   // Où s'élèvent les fumées : pas toutes à la fois, juste celles qui se voient.
   const fumees = MONDE.fumees.slice();
@@ -966,10 +972,20 @@ export function creerVie(scene, decor, solides) {
           if (l.attend > 0) {
             l.attend -= dt;
             h.vitesse = Math.max(0, h.vitesse - dt * 1.4);
-            if (l.attend <= 0) { const q = l.enc || [ex1, ez1, ex2, ez2]; l.cible = [q[0] + Math.random() * (q[2] - q[0]), q[1] + Math.random() * (q[3] - q[1])]; }
+            if (l.attend <= 0) {
+              // Un coin de l'enclos où il n'y a pas déjà un autre cheval (ni un qui s'y rend) : ils ne se marchent pas dessus.
+              const q = l.enc || [ex1, ez1, ex2, ez2];
+              for (let k = 0; k < 8; k += 1) {
+                const c = [q[0] + 1.5 + Math.random() * (q[2] - q[0] - 3), q[1] + 1.5 + Math.random() * (q[3] - q[1] - 3)];
+                if (libres.every((o) => o === l || (Math.hypot(o.h.x - c[0], o.h.z - c[1]) > 3.5 && (!o.cible || Math.hypot(o.cible[0] - c[0], o.cible[1] - c[1]) > 3.5)))) { l.cible = c; break; }
+              }
+              if (!l.cible) l.attend = 3 + Math.random() * 5;
+            }
           } else if (l.cible) {
             const dx = l.cible[0] - h.x, dz = l.cible[1] - h.z, d = Math.hypot(dx, dz);
-            if (d < 1) { l.cible = null; l.attend = 12 + Math.random() * 30; }
+            // Un autre cheval juste devant : il s'arrête, et repartira ailleurs.
+            const gene = libres.some((o) => o !== l && Math.hypot(o.h.x - h.x, o.h.z - h.z) < 2.6 && (o.h.x - h.x) * Math.cos(h.cap) - (o.h.z - h.z) * Math.sin(h.cap) > 0.4);
+            if (d < 1 || gene) { l.cible = null; l.attend = gene ? 2 + Math.random() * 4 : 12 + Math.random() * 30; }
             else {
               // Il tourne doucement, en marchant.
               const vise = Math.atan2(-dz, dx);
@@ -1086,7 +1102,7 @@ export function creerVie(scene, decor, solides) {
 
       // Les passants.
       gensLa.maj(dt, now, corps, camera, etat);
-      betes.maj(dt, now, corps);
+      betes.maj(dt, now, corps, etat);
 
       {
         const U = bouffees.uniforms;

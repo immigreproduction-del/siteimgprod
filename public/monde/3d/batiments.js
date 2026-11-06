@@ -626,11 +626,14 @@ function salleDAttente(c, hall, hHall, H, PERRON, PORTE_RUE, PORTE_QUAI, fenetre
     }
   }
   // Les longs bancs à dossier : contre le mur de la rue et contre celui du quai, de part et d'autre des portes.
+  // Ceux-ci ne sont qu'à voir : on s'assoit sur ceux de la pièce (interieurs-plan.js), pas au travers du mur.
+  const sieges0 = MONDE.sieges.length;
   for (const [a, b] of [[zm + 1.75, zm + 5.6], [zm - 3.85, zm - 1.75]]) A.banc([x2 - 0.3, a], [x2 - 0.3, b], sol);
   for (const [a, b] of [[zm - 1.85, zm - 3.9], [zm + 5.6, zm + 1.85]]) A.banc([x1 + 0.3, a], [x1 + 0.3, b], sol);
   // Et une paire dos à dos, au milieu de la moitié sud.
   A.banc([xm - 0.3, zm + 2.7], [xm - 0.3, zm + 5.3], sol);
   A.banc([xm + 0.3, zm + 5.3], [xm + 0.3, zm + 2.7], sol);
+  MONDE.sieges.splice(sieges0);
   // Le guichet, au fond, côté marchandises : un comptoir, sa grille, son écriteau.
   {
     const zg = z1 + 2.4, w = x2 - x1 - 1.6;

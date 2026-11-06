@@ -114,10 +114,15 @@ export function creerFigurant(scene, graine) {
   };
   const vd = new THREE.Vector3();
   let compte = (tourDeToile += 1) * 3;
-  let dessine = false;
+  let dessine = false, posture = "";
   return {
     // Son dessin : une envie (envies.js) lui met une bouteille en main, le fait applaudir.
     person,
+    /* Ce que les gens font en plus de marcher (gens.js) : fondu de 0 (pas là) à 1, assis (sur un banc ou par terre), appui (le poteau [x, z] contre lequel il s'adosse),
+       solY (le sol sous un assis, pour son ombre). geste (« wave » : la main levée) et mimique (un smiley du Kafmonde : 1 rire, 4 clin d'œil, 9 dodo ; -1 pour rien) durent ms millisecondes. */
+    fondu: 1, assis: false, appui: null, solY: null,
+    geste(nom, now, ms) { const g = window.WorldGestes?.LIST.findIndex((l) => l.id === nom) ?? -1; person.gesture = g >= 0 ? { g, at: now, until: now + ms } : null; },
+    mimique(e, now, ms) { person.emote = e >= 0 ? { e, at: now, until: now + ms } : null; },
     montrer(oui) {
       plan.visible = oui;
       ombre.visible = oui;
@@ -127,6 +132,16 @@ export function creerFigurant(scene, graine) {
     maj(x, y, z, vx, vz, camera, now, dt, teinte, pres = true, faceX = 0, faceZ = 0) {
       const { anim } = person;
       if (!plan.visible) { plan.visible = true; ombre.visible = true; }
+      // Assis, adossé (penché vers le poteau, de son côté à l'écran) : la toile est redessinée tout de suite quand la posture change.
+      body.sit = this.assis;
+      person.windLean = 0;
+      if (this.appui) {
+        camera.getWorldDirection(vd);
+        const cote = (this.appui[0] - x) * -vd.z + (this.appui[1] - z) * vd.x;
+        person.windLean = Math.sign(cote) * 0.09;
+      }
+      const p = `${this.assis}${person.windLean}`;
+      if (p !== posture) { posture = p; dessine = false; }
       const vitesse = Math.hypot(vx, vz);
       body.vx = (vitesse / MARCHE) * 250;
       body.vy = 0;
@@ -167,12 +182,16 @@ export function creerFigurant(scene, graine) {
           vise = 0.28 + 0.72 * Math.min(1, Math.max(0, (dd - 0.55) / 0.5));
         }
         vise = Math.min(vise, 0.1 + 0.9 * Math.min(1, Math.max(0, (Math.hypot(wx, wy, wz) - 1.1) / 1.2)));
+        // Il passe une porte : il s'efface ou apparaît, sans délai (le fondu est déjà doux).
         plan.material.opacity += (vise - plan.material.opacity) * Math.min(1, dt * 9);
+        if (this.fondu < 1) plan.material.opacity = Math.min(plan.material.opacity, this.fondu);
+        ombre.material.opacity = 0.25 * this.fondu;
       }
       const a = Math.atan2(camera.position.x - x, camera.position.z - z);
       plan.position.set(x + Math.sin(a) * RAYON, y + decale, z + Math.cos(a) * RAYON);
       plan.rotation.y = a;
-      ombre.position.set(x, y + 0.03, z);
+      const sol = this.solY ?? y;
+      ombre.position.set(x, sol + 0.03, z);
       const c = cielCourant;
       if (c && (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 < 8100) {
         let sx = c.ombreX, sz = c.ombreZ;
@@ -182,12 +201,12 @@ export function creerFigurant(scene, graine) {
         const rx = -sz / l, rz = sx / l;
         ombreDessin.matrix.set(
           rx, sx, 0, x + sx * decale,
-          0, 0, 0, y + 0.035,
+          0, 0, 0, sol + 0.035,
           rz, sz, 0, z + sz * decale,
           0, 0, 0, 1,
         );
         ombreDessin.matrixWorldNeedsUpdate = true;
-        ombreDessin.material.opacity = 0.42 * c.forceOmbre;
+        ombreDessin.material.opacity = 0.42 * c.forceOmbre * this.fondu;
         ombreDessin.visible = true;
       } else ombreDessin.visible = false;
     },

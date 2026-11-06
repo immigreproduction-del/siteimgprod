@@ -127,13 +127,56 @@ const versAngle = (a, b, k) => {
   return a + d * k;
 };
 
-export function creerBetes(scene, solides) {
+/* gens : les habitants (gens.js). Les bêtes s'en servent pour savoir où l'on passe (sa carte : les clôtures, les tonneaux, la cage, les latrines arrêtent aussi une poule),
+   pour trouver leur chemin (un chien qui suit le perso contourne le porche au lieu de buter dedans), et pour s'écarter des passants. */
+export function creerBetes(scene, solides, gens = null) {
   const r = hasard(7321);
   const mat = K.toon("#ffffff", { vertexColors: true, rugueux: 0.92, encreOk: 0.42 });
   const racine = new THREE.Group();
   racine.name = "betes";
   scene.add(racine);
-  const libre = P.libreDe();
+  const libreRoute = P.libreDe();
+  const libre = (x, z, marge) => libreRoute(x, z, marge) && (!gens || gens.libre(x, z));
+  const surCarte = (x, z) => !gens || gens.libre(x, z);
+  // Les solides près de chaque chien, par cases de 16 m : la physique ne parcourt pas les 1 700 prismes du pays à chaque pas. Ce qui bouge (voitures, train, passants) y est toujours.
+  const CASE_S = 16, parCase = new Map(), mobiles = [];
+  const cleS = (i, j) => i * 10007 + j;
+  for (const s of solides) {
+    if (s.nom === "attelage" || s.nom === "train" || s.nom === "passant") { mobiles.push(s); continue; }
+    if (!s.poly) continue;
+    const xs = s.poly.map((p) => p[0]), zs = s.poly.map((p) => p[1]);
+    const i0 = Math.floor((Math.min(...xs) - 1) / CASE_S), i1 = Math.floor((Math.max(...xs) + 1) / CASE_S), j0 = Math.floor((Math.min(...zs) - 1) / CASE_S), j1 = Math.floor((Math.max(...zs) + 1) / CASE_S);
+    if ((i1 - i0) * (j1 - j0) > 400) continue;
+    for (let i = i0; i <= i1; i += 1) for (let j = j0; j <= j1; j += 1) { const k = cleS(i, j); if (!parCase.has(k)) parCase.set(k, []); parCase.get(k).push(s); }
+  }
+  const solidesPres = (q) => {
+    const i = Math.floor(q.c.x / CASE_S), j = Math.floor(q.c.z / CASE_S), k = cleS(i, j);
+    if (q.solK === k) return q.sol;
+    const vus = new Set(mobiles);
+    for (let di = -1; di <= 1; di += 1) for (let dj = -1; dj <= 1; dj += 1) for (const s of parCase.get(cleS(i + di, j + dj)) || []) vus.add(s);
+    q.sol = [...vus];
+    q.sol.relief = solides.relief;
+    q.solK = k;
+    return q.sol;
+  };
+  // Une voiture qui roule vers (x, z) : de quel côté se ranger. Celles qui sont arrêtées ne comptent pas (on regarde si leur emprise a bougé depuis l'image d'avant).
+  const lesVoitures = solides.filter((s) => s.nom === "attelage").map((s) => ({ s, x: 0, z: 0, roule: false }));
+  const majVoitures = () => {
+    for (const v of lesVoitures) {
+      const p = v.s.poly[0], x = p[0], z = p[1];
+      v.roule = v.s.minX < 1e8 && Math.hypot(x - v.x, z - v.z) > 0.004;
+      v.x = x; v.z = z;
+    }
+  };
+  const voitureVient = (x, z) => {
+    for (const { s, roule } of lesVoitures) {
+      if (!roule) continue;
+      const [a, b, c] = s.poly, mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, ux = b[0] - a[0], uz = b[1] - a[1], L = Math.hypot(ux, uz) || 1;
+      const dx = x - mx, dz = z - mz, l = (dx * ux + dz * uz) / L, t = (-dx * uz + dz * ux) / L;
+      if (l > -L / 2 - 1 && l < L / 2 + 9 && Math.abs(t) < 1.9) return { s: t >= 0 ? 1 : -1, nx: -uz / L, nz: ux / L };
+    }
+    return null;
+  };
   const piece = (geo, parent, ombre = true) => {
     const m = new THREE.Mesh(geo, mat);
     m.castShadow = ombre;
@@ -209,6 +252,9 @@ export function creerBetes(scene, solides) {
   const geosPoules = PLUMES.map(geoPoule);
   const geoCoq = geoPoule(COQ);
   const poules = [];
+  // Le poulailler (bazar.js : une caisse sur pattes, sa rampe vers l'avant) : le pied de la rampe, là où elles montent le soir et redescendent le matin.
+  const cage = P.BAZAR.find((c) => c.t === "cage");
+  const rampe = cage && (() => { const [x, z] = M(cage.x, cage.y), a = cage.a ?? 0; return [x + 0.2 * Math.cos(a) + 1.7 * Math.sin(a), z - 0.2 * Math.sin(a) + 1.7 * Math.cos(a)]; })();
   const lieuxPoules = P.BAZAR.filter((c) => c.t === "poule").map((c) => [c.x, c.y]).concat([[484, 150], [452, 172], [226, 108], [214, 96]]);
   lieuxPoules.forEach(([px, py], i) => {
     const [x, z] = M(px, py), coq = i === 0 || i === 7, geo = coq ? geoCoq : geosPoules[Math.floor(r() * PLUMES.length)];
@@ -235,34 +281,70 @@ export function creerBetes(scene, solides) {
       return m;
     });
     racine.add(g);
-    poules.push({ g, ct, tete, pattes, ailes, coq, x, z, hx: x, hz: z, a: g.rotation.y, etat: "picore", temps: r() * 4, geste: "pique", gt: 0, gd: 0.5, n: 1, pied: 0, bas: 0, cx: x, cz: z, vu: true, regard: 0, regardVise: 0, ph: r() * 6, nerv: 0, alerte: 0, ailesOuvertes: false });
+    poules.push({ g, ct, tete, pattes, ailes, coq, x, z, hx: x, hz: z, a: g.rotation.y, etat: "picore", temps: r() * 4, geste: "pique", gt: 0, gd: 0.5, n: 1, pied: 0, bas: 0, cx: x, cz: z, vu: true, regard: 0, regardVise: 0, ph: r() * 6, nerv: 0, alerte: 0, ailesOuvertes: false, aCage: !!rampe && Math.hypot(x - rampe[0], z - rampe[1]) < 16, rentree: false, versCage: false, decal: r() });
   });
-  const majPoule = (q, dt, t, corps) => {
+  const majPoule = (q, dt, t, corps, etat) => {
     const dj = Math.hypot(corps.x - q.x, corps.z - q.z);
-    q.g.visible = dj < 70;
+    q.g.visible = dj < 70 && !q.rentree;
+    const h = etat?.heure ?? 12;
+    // Le soir, celles qui vivent près du poulailler y rentrent : chacune à son heure, elle va au pied de la rampe, monte et disparaît ; au matin, elle redescend.
+    // (Les autres, loin de toute cage, dorment où elles sont.)
+    if (q.aCage) {
+      const soir = h >= 19.7 + q.decal * 0.7 || h < 5.5 + q.decal * 0.6;
+      if (q.rentree) {
+        if (soir) return;
+        q.rentree = false; q.versCage = false;
+        q.x = q.cx = rampe[0] + (r() - 0.5) * 0.3; q.z = q.cz = rampe[1] + 0.2 + r() * 0.3;
+        q.etat = "picore"; q.temps = 1 + r() * 2;
+        q.g.visible = dj < 70;
+      } else if (soir && (q.etat === "picore" || q.etat === "dort")) {
+        q.versCage = true; q.etat = "marche"; q.alerte = 0; q.temps = 40;
+        q.cx = rampe[0] + (r() - 0.5) * 0.2; q.cz = rampe[1] + (r() - 0.5) * 0.2;
+      } else if (!soir) q.versCage = false;
+    }
     if (dj >= 70) return;
     q.nerv = Math.max(0, q.nerv - dt);
-    // Le perso s'approche : d'abord elle se redresse et recule de quelques pas ; s'il insiste, elle file en battant des ailes.
-    if (dj < 1.7 && q.etat !== "fuit") {
+    // Ce qui l'effraie : le perso, un passant qui marche sur elle, un chien (de loin s'il court). m : la distance rapportée à celle où elle s'enfuit.
+    let mx = corps.x, mz = corps.z, m = Math.abs(corps.y - hauteurFine(q.x, q.z)) < 1 ? dj / 1.7 : 99;
+    if (gens) for (const o of gens.liste) {
+      if (o.cache) continue;
+      // Qui marche l'effraie de loin ; qui se tient là la pousse juste de quelques pas.
+      const k = Math.hypot(o.x - q.x, o.z - q.z) / (Math.abs(o.vx) + Math.abs(o.vz) < 0.3 ? 0.22 : 1.1);
+      if (k < m) { m = k; mx = o.x; mz = o.z; }
+    }
+    for (const c of chiens) {
+      const k = Math.hypot(c.c.x - q.x, c.c.z - q.z) / (c.vit > 0.5 ? 2.6 : 1.1);
+      if (k < m) { m = k; mx = c.c.x; mz = c.c.z; }
+    }
+    // Ça s'approche : d'abord elle se redresse et recule de quelques pas ; si ça insiste, elle file en battant des ailes, chacune de son côté.
+    if (m < 1 && q.etat !== "fuit") {
       q.etat = "fuit";
       q.temps = 0.9 + r() * 0.7;
       q.alerte = 0;
-      const a = Math.atan2(q.z - corps.z, q.x - corps.x) + (r() - 0.5) * 1.1;
+      const a = Math.atan2(q.z - mz, q.x - mx) + (r() - 0.5) * 1.4;
       q.cx = q.x + Math.cos(a) * 4.5;
       q.cz = q.z + Math.sin(a) * 4.5;
-    } else if (dj < 3.5 && q.etat === "picore" && !q.nerv) {
+    } else if (m < 2.05 && q.etat === "picore" && !q.nerv) {
       q.etat = "marche";
       q.alerte = 1;
       q.temps = 1.4 + r() * 0.8;
       q.nerv = 4;
-      const a = Math.atan2(q.z - corps.z, q.x - corps.x) + (r() - 0.5);
+      const a = Math.atan2(q.z - mz, q.x - mx) + (r() - 0.5);
       q.cx = q.x + Math.cos(a) * 2.4;
       q.cz = q.z + Math.sin(a) * 2.4;
     }
+    // La nuit, elles dorment, posées sur leurs pattes repliées, la tête rentrée ; un bruit tout près les réveille.
+    const nuit = h >= 20.5 || h < 5.5;
+    if (nuit && !q.aCage && q.etat === "picore" && m > 2.05) q.etat = "dort";
+    if (q.etat === "dort" && (!nuit || m < 2.05)) { q.etat = "picore"; q.temps = 1; }
     q.temps -= dt;
-    const fuit = q.etat === "fuit";
+    const fuit = q.etat === "fuit", dort = q.etat === "dort";
     let v = 0, y = 0, bas = 0, tz = -0.1, ty = 0;
-    if (q.etat === "picore") {
+    if (dort) {
+      tz = -0.75;
+      q.regard += (0.5 - q.regard) * Math.min(1, dt * 2);
+      ty = q.regard;
+    } else if (q.etat === "picore") {
       // Un geste après l'autre : piquer (un à trois coups), gratter du pied puis piquer, guetter la tête haute.
       q.gt += dt;
       if (q.gt >= q.gd) {
@@ -282,18 +364,43 @@ export function creerBetes(scene, solides) {
       q.regard += ((q.geste === "guette" ? q.regardVise : 0) - q.regard) * Math.min(1, dt * 8);
       tz = q.geste === "guette" ? 0.12 : -1.25 * bas - 0.1 * (1 - bas);
       ty = q.regard * (1 - bas);
+      // Une voisine lui marche dessus : elle s'en va picorer plus loin.
+      const voisine = poules.find((o) => o !== q && Math.hypot(o.x - q.x, o.z - q.z) < 0.2);
+      if (voisine && q.temps > 0.5) q.temps = 0;
       if (q.temps <= 0) {
         for (let i = 0; i < 6; i += 1) {
-          const a = r() * 6.28, d = 1 + r() * 5, x = q.hx + Math.cos(a) * d, z = q.hz + Math.sin(a) * d;
-          if (libre(x, z, 0.3)) { q.cx = x; q.cz = z; q.etat = "marche"; q.alerte = 0; q.temps = 6; break; }
+          const a = voisine ? Math.atan2(q.z - voisine.z, q.x - voisine.x) + (r() - 0.5) : r() * 6.28, d = voisine ? 0.6 + r() : 1 + r() * 5;
+          const x = (voisine ? q.x : q.hx) + Math.cos(a) * d, z = (voisine ? q.z : q.hz) + Math.sin(a) * d;
+          if (libre(x, z, 0.3) && poules.every((o) => o === q || Math.hypot(o.cx - x, o.cz - z) > 0.35)) { q.cx = x; q.cz = z; q.etat = "marche"; q.alerte = 0; q.temps = 6; break; }
         }
         if (q.etat === "picore") q.temps = 2;
       }
     } else {
       v = fuit ? 2.9 : q.alerte ? 1.15 : 0.6;
-      const dx = q.cx - q.x, dz = q.cz - q.z, d = Math.hypot(dx, dz) || 1;
-      const nx = q.x + (dx / d) * v * dt, nz = q.z + (dz / d) * v * dt;
-      if (libre(nx, nz, 0.15)) { q.x = nx; q.z = nz; } else q.temps = Math.min(q.temps, 0.1);
+      let dx = q.cx - q.x, dz = q.cz - q.z;
+      const d = Math.hypot(dx, dz) || 1;
+      dx /= d; dz /= d;
+      // Elle contourne ses sœurs plutôt que de leur passer dessus.
+      for (const o of poules) {
+        if (o === q) continue;
+        const ex = q.x - o.x, ez = q.z - o.z, e = Math.hypot(ex, ez);
+        if (e < 0.32 && e > 0.001) { dx += (ex / e) * (0.32 - e) * 4; dz += (ez / e) * (0.32 - e) * 4; }
+      }
+      const l = Math.hypot(dx, dz) || 1;
+      dx /= l; dz /= l;
+      const nx = q.x + dx * v * dt, nz = q.z + dz * v * dt;
+      // Prise dans quelque chose (la cage, au lever du rideau) : elle en sort, où qu'elle aille. Posée au bord d'une route (là où elles ne vont pas) : elle en sort, mais jamais à travers un mur.
+      if (libre(nx, nz, 0.15) || !surCarte(q.x, q.z) || (!libreRoute(q.x, q.z, 0.15) && surCarte(nx, nz))) { q.x = nx; q.z = nz; }
+      else if (fuit) {
+        // Un mur, une clôture dans sa fuite : elle file de biais.
+        const a = Math.atan2(q.cz - q.z, q.cx - q.x) + (r() < 0.5 ? 1 : -1) * (0.8 + r() * 0.8);
+        q.cx = q.x + Math.cos(a) * 3; q.cz = q.z + Math.sin(a) * 3;
+        v = 0;
+      } else if (q.versCage) {
+        // La cage entre elle et la rampe : elle en fait le tour, un pas de côté après l'autre.
+        const a = Math.atan2(dz, dx) + (r() < 0.5 ? 1 : -1) * (1.2 + r() * 0.6);
+        q.cx = q.x + Math.cos(a) * 1.6; q.cz = q.z + Math.sin(a) * 1.6; q.temps = 4; v = 0;
+      } else { q.temps = 0; v = 0; }
       q.a = versAngle(q.a, cap(dx, dz), Math.min(1, dt * 9));
       q.ph += dt * (fuit ? 26 : v * 34);
       const sn = Math.sin(q.ph);
@@ -301,6 +408,8 @@ export function creerBetes(scene, solides) {
       tz = fuit ? 0.05 + sn * 0.08 : q.alerte ? 0.28 + sn * 0.1 : -0.12 + sn * 0.2;
       if (q.alerte) ty = Math.max(-1, Math.min(1, ((cap(corps.x - q.x, corps.z - q.z) - q.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI));
       y = Math.abs(Math.sin(q.ph * (fuit ? 0.5 : 1))) * (fuit ? 0.09 : 0.012);
+      // Arrivée au pied de la rampe, le soir : elle monte et entre.
+      if (q.versCage && !fuit && Math.hypot(q.x - rampe[0], q.z - rampe[1]) < 0.6) { q.rentree = true; q.versCage = false; q.g.visible = false; q.etat = "picore"; return; }
       if (d < 0.15 || q.temps <= 0) { q.etat = "picore"; q.alerte = 0; q.temps = 1.5 + r() * 5; q.gt = 0; q.gd = 0.4; }
     }
     // Les pattes et les ailes ne se calculent que de près.
@@ -312,10 +421,11 @@ export function creerBetes(scene, solides) {
         q.pattes[0].position.y = 0.125 + Math.max(0, cs) * 0.012;
         q.pattes[1].position.y = 0.125 + Math.max(0, -cs) * 0.012;
       } else q.pattes[0].position.y = q.pattes[1].position.y = 0.125;
-      q.tete.position.x = 0.1 + (mv && !fuit ? sn * 0.018 : 0);
+      q.tete.position.x = dort ? 0.055 : 0.1 + (mv && !fuit ? sn * 0.018 : 0);
+      if (q.pattes[0].visible === dort) q.pattes[0].visible = q.pattes[1].visible = !dort;
       q.tete.rotation.set(0, ty, tz);
       q.ct.rotation.set(mv && !fuit ? sn * 0.05 : 0, 0, -0.3 * bas + (fuit ? -0.18 : 0) + (q.alerte ? 0.08 : 0));
-      q.ct.position.y = 0.13 + (mv ? Math.abs(sn) * 0.008 : 0);
+      q.ct.position.y = dort ? 0.035 : 0.13 + (mv ? Math.abs(sn) * 0.008 : 0);
       if (fuit !== q.ailesOuvertes) { q.ailesOuvertes = fuit; for (const a of q.ailes) a.visible = fuit; }
       if (fuit) for (let i = 0; i < 2; i += 1) { const s = i === 0 ? 1 : -1; q.ailes[i].rotation.set(s * Math.sin(t * 34 + q.ph) * 0.55, s * 1.1, 0); }
     }
@@ -325,12 +435,14 @@ export function creerBetes(scene, solides) {
 
   // ---------------------------------------------------------------- les cochons
   const PEAUX = [["#c8927a", "#b57f68"], ["#a8765e", "#946450"], ["#6a4a3a", "#584034"], ["#c8a08a", "#a97c66"]];
+  // Le corps, sans les pattes : elles sont à part, chacune pend de son épaule ou de sa hanche et marche (avant, le cochon glissait sur quatre piquets).
   const corpsCochon = PEAUX.map(([a, b]) => fondre([
     [SP, a, [0, 0.42, 0], [0, 0, 0], [0.52, 0.3, 0.3]],
     [SP, b, [-0.1, 0.5, 0], [0, 0, 0], [0.34, 0.2, 0.25]],
-    ...[[-0.3, 0.15], [-0.3, -0.15], [0.3, 0.15], [0.3, -0.15]].map(([x, z]) => [BO, b, [x, 0.1, z], [0, 0, 0], [0.09, 0.22, 0.09]]),
     [SP, b, [-0.54, 0.5, 0], [0, 0, 0], [0.04, 0.04, 0.03]],
   ]));
+  const patteCochon = PEAUX.map(([, b]) => fondre([[BO, b, [0, -0.11, 0], [0, 0, 0], [0.09, 0.22, 0.09]], [BO, "#3a2a22", [0.01, -0.215, 0], [0, 0, 0], [0.095, 0.03, 0.095]]]));
+  const PATTES_C = [[0.3, 0.15, 0], [0.3, -0.15, Math.PI], [-0.3, 0.15, Math.PI], [-0.3, -0.15, 0]];
   const teteCochon = PEAUX.map(([a, b]) => fondre([
     [SP, a, [0.17, -0.02, 0], [0, 0, 0], [0.22, 0.19, 0.19]],
     [CY, b, [0.37, -0.05, 0], [0, 0, Math.PI / 2], [0.1, 0.1, 0.095]],
@@ -342,21 +454,41 @@ export function creerBetes(scene, solides) {
   const cochons = [];
   const lieuxC = P.BAZAR.filter((c) => c.t === "cochon");
   const [cxP, czP] = M(lieuxC.reduce((s, c) => s + c.x, 0) / (lieuxC.length || 1), lieuxC.reduce((s, c) => s + c.y, 0) / (lieuxC.length || 1));
+  // L'enclos : le cadre de ses quatre clôtures, un peu rentré.
+  const enclos = (() => {
+    const cl = solides.filter((s) => s.nom === "porcherie" && s.poly);
+    if (!cl.length) return [cxP - 3, czP - 3, cxP + 3, czP + 3];
+    const xs = cl.flatMap((s) => s.poly.map((p) => p[0])), zs = cl.flatMap((s) => s.poly.map((p) => p[1]));
+    return [Math.min(...xs) + 0.7, Math.min(...zs) + 0.7, Math.max(...xs) - 0.7, Math.max(...zs) - 0.7];
+  })();
+  const dansEnclos = (x, z) => x > enclos[0] && x < enclos[2] && z > enclos[1] && z < enclos[3] && surCarte(x, z);
+  // À l'ombre ? On remonte vers le soleil : une clôture, l'abreuvoir, un poteau assez haut pour cacher le soleil à cette distance.
+  const ombreSur = (x, z, soleil) => {
+    if (!soleil || soleil.y < 0.08) return true;
+    const h = Math.hypot(soleil.x, soleil.z) || 1, sx = soleil.x / h, sz = soleil.z / h, pente = soleil.y / h, y0 = hauteurFine(x, z);
+    const k = parCase.get(cleS(Math.floor(x / CASE_S), Math.floor(z / CASE_S))) || [];
+    for (let d = 0.25; d < 6; d += 0.25) {
+      const px = x + sx * d, pz = z + sz * d, haut = y0 + 0.35 + d * pente;
+      for (const s of k) if (s.y1 > haut && s.y0 < haut && px > s.minX - 0.05 && px < s.maxX + 0.05 && pz > s.minZ - 0.05 && pz < s.maxZ + 0.05) return true;
+    }
+    return false;
+  };
   lieuxC.forEach((c, i) => {
     const [x, z] = M(c.x, c.y), k = i % PEAUX.length;
     const g = new THREE.Group();
     const corps = piece(corpsCochon[k], g);
     const tete = piece(teteCochon[k], g, false);
     tete.position.set(0.42, 0.46, 0);
+    const pattes = PATTES_C.map(([px, pz]) => { const m = piece(patteCochon[k], g, false); m.position.set(px, 0.22, pz); return m; });
     racine.add(g);
-    cochons.push({ g, corps, tete, x, z, a: c.a || 0, etat: i === 2 ? "couche" : "fouille", temps: 3 + r() * 8, cx: x, cz: z, ph: r() * 6, bas: 0 });
+    cochons.push({ g, corps, tete, pattes, x, z, a: c.a || 0, etat: i === 2 ? "couche" : "fouille", temps: 3 + r() * 8, cx: x, cz: z, ph: r() * 6, bas: 0, pas: r() * 6 });
   });
-  const majCochon = (q, dt, t, corps) => {
+  const majCochon = (q, dt, t, corps, etat) => {
     const dj = Math.hypot(corps.x - q.x, corps.z - q.z);
     q.g.visible = dj < 90;
     if (dj >= 90) return;
     q.temps -= dt;
-    let bas = 0, roule = 0, bob = 0;
+    let bas = 0, roule = 0, bob = 0, v = 0;
     if (q.etat === "couche") {
       bas = 1;
       roule = 0.32;
@@ -369,25 +501,52 @@ export function creerBetes(scene, solides) {
     } else {
       q.corps.scale.y = 1;
       const dx = q.cx - q.x, dz = q.cz - q.z, d = Math.hypot(dx, dz) || 1;
-      q.x += (dx / d) * 0.42 * dt;
-      q.z += (dz / d) * 0.42 * dt;
+      // Il tourne d'abord, puis avance : un cochon ne marche pas en crabe. Un autre cochon devant lui : il s'arrête et fouille là.
       q.a = versAngle(q.a, cap(dx, dz), Math.min(1, dt * 2.4));
+      const fx = Math.cos(q.a), fz = -Math.sin(q.a), aligne = Math.max(0, (fx * dx + fz * dz) / d);
+      v = 0.42 * aligne * aligne;
+      const nx = q.x + fx * v * dt, nz = q.z + fz * v * dt;
+      const gene = cochons.some((o) => o !== q && Math.hypot(o.x - nx, o.z - nz) < 0.95 && (o.x - q.x) * fx + (o.z - q.z) * fz > 0);
+      if (gene || (!dansEnclos(nx, nz) && dansEnclos(q.x, q.z))) { q.etat = "fouille"; q.temps = 2 + r() * 4; v = 0; }
+      else { q.x = nx; q.z = nz; }
       q.tete.rotation.z = -0.12 + Math.sin(t * 5) * 0.05;
       q.tete.rotation.y = 0;
-      bob = Math.abs(Math.sin(t * 5 + q.ph)) * 0.018;
+      bob = Math.abs(Math.sin(q.pas * 2)) * 0.018 * Math.min(1, v / 0.3);
       if (d < 0.2) q.temps = 0;
+      // Arrivé à sa place à l'ombre (ou arrêté en chemin) : il se couche.
+      if (q.coucher && (q.temps <= 0 || q.etat === "fouille")) { q.coucher = false; q.etat = "couche"; q.temps = 20 + r() * 50; }
     }
     if (q.temps <= 0) {
-      const u = r();
-      if (u < 0.4) {
-        const a = r() * 6.28, d = 0.6 + r() * 2.6;
-        q.cx = cxP + Math.cos(a) * d;
-        q.cz = czP + Math.sin(a) * d;
-        q.etat = "marche";
-        q.temps = 16;
-      } else if (u < 0.82) { q.etat = "fouille"; q.temps = 4 + r() * 9; } else { q.etat = "couche"; q.temps = 16 + r() * 40; }
+      // Aux heures chaudes, on se couche plus souvent, et à l'ombre si l'on en trouve.
+      const h = etat?.heure ?? 12, chaud = h > 10.5 && h < 17.5, u = r();
+      const place = (ombre) => {
+        let mieux = null;
+        for (let k = 0; k < 14; k += 1) {
+          const x = enclos[0] + r() * (enclos[2] - enclos[0]), z = enclos[1] + r() * (enclos[3] - enclos[1]);
+          if (!dansEnclos(x, z) || cochons.some((o) => o !== q && (Math.hypot(o.x - x, o.z - z) < 1.3 || Math.hypot(o.cx - x, o.cz - z) < 1.3))) continue;
+          mieux = [x, z];
+          if (!ombre || ombreSur(x, z, etat?.dirOmbre)) break;
+        }
+        return mieux;
+      };
+      if (u < (chaud ? 0.3 : 0.4)) {
+        const p = place(false);
+        if (p) { [q.cx, q.cz] = p; q.etat = "marche"; q.temps = 20; } else { q.etat = "fouille"; q.temps = 3; }
+      } else if (u < (chaud ? 0.55 : 0.82)) { q.etat = "fouille"; q.temps = 4 + r() * 9; }
+      else {
+        // Se coucher : d'abord y aller, si la place est ailleurs.
+        const p = chaud ? place(true) : null;
+        if (p && Math.hypot(p[0] - q.x, p[1] - q.z) > 0.5) { [q.cx, q.cz] = p; q.etat = "marche"; q.temps = 20; q.coucher = true; }
+        else { q.etat = "couche"; q.temps = 16 + r() * 40; }
+      }
     }
+    // Les pattes : en diagonale, au pas ; couché, elles se replient sous lui.
+    q.pas += v * dt * 9;
     q.bas = (q.bas ?? 0) + (bas - (q.bas ?? 0)) * Math.min(1, dt * 2);
+    if (dj < 40) {
+      const amp = Math.min(1, v / 0.3) * 0.42;
+      q.pattes.forEach((m, i) => { m.rotation.z = Math.sin(q.pas + PATTES_C[i][2]) * amp + (i < 2 ? -1.2 : 1.2) * q.bas; });
+    }
     q.g.position.set(q.x, hauteurFine(q.x, q.z) - q.bas * 0.2 + bob, q.z);
     q.g.rotation.set(roule * q.bas, q.a, 0);
   };
@@ -639,6 +798,25 @@ export function creerBetes(scene, solides) {
   };
   const PLACE = 2.3, ECARTE = 1.6, DIST_CHIENS = 1.5;
 
+  // Le chemin d'un chien vers un but : tout droit si rien ne gêne, sinon par le chercheur des gens (contourner un porche, une maison, une barrière).
+  // Un seul chemin calculé par image pour tous les chiens ; on garde le sien tant que le but ne s'en écarte pas.
+  let budgetChemin = 1;
+  const etapeVers = (q, vise, dt) => {
+    q.trajetAge = (q.trajetAge ?? 99) + dt;
+    if (!gens || !gens.pret || gens.voit(q.c.x, q.c.z, vise[0], vise[1])) { q.trajet = null; return vise; }
+    const fin = q.trajet && q.trajet[q.trajet.length - 1];
+    if ((!q.trajet || Math.hypot(fin[0] - vise[0], fin[1] - vise[1]) > 2.5 || q.trajetAge > 5) && budgetChemin > 0) {
+      budgetChemin -= 1;
+      q.trajet = gens.trouve(q.c.x, q.c.z, vise[0], vise[1]);
+      q.iT = 1;
+      q.trajetAge = 0;
+    }
+    if (!q.trajet || q.trajet.length < 2) return vise;
+    // Le point suivant : on saute ceux qu'on voit déjà en ligne droite.
+    while (q.iT < q.trajet.length - 1 && (Math.hypot(q.trajet[q.iT][0] - q.c.x, q.trajet[q.iT][1] - q.c.z) < 0.6 || gens.voit(q.c.x, q.c.z, ...q.trajet[q.iT + 1]))) q.iT += 1;
+    return q.trajet[Math.min(q.iT, q.trajet.length - 1)];
+  };
+
   const majChien = (q, dt, t, corps) => {
     const dj = Math.hypot(corps.x - q.c.x, corps.z - q.c.z);
     q.g.visible = dj < 110;
@@ -648,10 +826,12 @@ export function creerBetes(scene, solides) {
     q.envie.x = q.envie.z = 0;
     q.envie.course = false;
     let vise = null, vit = 0;
-    // Quelqu'un passe : il regarde, remue la queue ; une fois sur trois, il vient voir. Mais pas sur les planchers ni les échelles.
-    if (q.etat !== "suit" && dj < 6 && !q.repu && corps.y < 1) {
+    // Quelqu'un passe : il regarde, remue la queue ; une fois sur trois, il vient voir ; une fois sur quatre, il aboie un peu, puis s'en désintéresse. Mais pas sur les planchers ni les échelles.
+    if (q.etat !== "suit" && q.etat !== "aboie" && dj < 6.5 && !q.repu && corps.y < 1) {
       q.repu = 40;
-      if (r() < 0.36) { q.etat = "suit"; q.temps = 14 + r() * 22; q.rang = null; }
+      const u = r();
+      if (u < 0.36) { q.etat = "suit"; q.temps = 14 + r() * 22; q.rang = null; }
+      else if (u < 0.6) { q.etat = "aboie"; q.temps = 1.8 + r() * 2.2; q.jappe = 0; }
     }
     if (q.etat === "suit") {
       if (dj > 34 || q.temps <= 0 || corps.y > 2) { q.etat = "trotte"; q.temps = 30; q.rang = null; } else {
@@ -663,19 +843,27 @@ export function creerBetes(scene, solides) {
           vit = ds > 8 ? 1 : ds > 4 ? 0.7 : ds > 2 ? 0.5 : 0.34;
         }
       }
+    } else if (q.etat === "aboie") {
+      // Planté face au perso, il aboie par petites salves ; puis il renifle par terre et s'en va.
+      q.jappe += dt;
+      if (q.temps <= 0 || dj > 12) { q.etat = "debout"; q.temps = 2 + r() * 2.5; }
     } else if (q.etat === "trotte") {
       const n = q.nodes[q.i];
       vise = n;
       vit = 0.42;
-      if (Math.hypot(n[0] - q.c.x, n[1] - q.c.z) < 1.4 || q.temps <= 0) {
+      // De temps en temps, une odeur : il s'arrête, le nez au sol.
+      q.tOdeur = (q.tOdeur ?? 10 + r() * 20) - dt;
+      if (q.tOdeur <= 0) { q.tOdeur = 15 + r() * 30; q.etat = "debout"; q.temps = 2 + r() * 3; vise = null; }
+      else if (Math.hypot(n[0] - q.c.x, n[1] - q.c.z) < 1.4 || q.temps <= 0) {
         q.i += q.sens;
         if (q.i >= q.nodes.length || q.i < 0) { q.sens = -q.sens; q.i = Math.max(0, Math.min(q.nodes.length - 1, q.i + q.sens * 2)); }
+        q.trajet = null;
         const u = r();
         if (u < 0.3) { q.etat = "assis"; q.temps = 5 + r() * 14; } else if (u < 0.52) { q.etat = "couche"; q.temps = 12 + r() * 30; } else if (u < 0.7) { q.etat = "debout"; q.temps = 3 + r() * 5; } else q.temps = 30;
         vise = null;
       }
     } else if (q.temps <= 0) { q.etat = "trotte"; q.temps = 30; }
-    // Deux chiens trop proches s'écartent ; un chien trop près du perso lui laisse la place. Un chien qui dormait là se lève pour céder.
+    // Deux chiens trop proches s'écartent ; un chien trop près du perso ou d'un passant lui laisse la place. Un chien qui dormait là se lève pour céder.
     let sx = 0, sz = 0;
     for (const o of chiens) {
       if (o === q) continue;
@@ -686,18 +874,27 @@ export function creerBetes(scene, solides) {
       sx += (dx / d) * f;
       sz += (dz / d) * f;
     }
-    if (q.etat === "suit" && dj < DIST_CHIENS && dj > 0.01) {
+    if ((q.etat === "suit" || q.etat === "aboie") && dj < DIST_CHIENS && dj > 0.01) {
       const f = (1 - dj / DIST_CHIENS) * 1.2;
       sx += ((q.c.x - corps.x) / dj) * f;
       sz += ((q.c.z - corps.z) / dj) * f;
     }
+    if (gens) for (const o of gens.liste) {
+      if (o.cache) continue;
+      const dx = q.c.x - o.x, dz = q.c.z - o.z, d = Math.hypot(dx, dz);
+      if (d < 0.9 && d > 0.01 && Math.abs(o.y - q.c.y) < 1) { const f = (1 - d / 0.9) * 1.3; sx += (dx / d) * f; sz += (dz / d) * f; }
+    }
+    // Une voiture qui vient : il se range sur le côté.
+    const vv = voitureVient(q.c.x, q.c.z);
+    if (vv) { sx += vv.nx * vv.s * 1.4; sz += vv.nz * vv.s * 1.4; }
     const pousse = Math.hypot(sx, sz);
     if (pousse > 0.2 && (q.etat === "assis" || q.etat === "couche")) { q.etat = "debout"; q.temps = 2.5 + r() * 2; }
     if (vise) {
-      const dx = vise[0] - q.c.x, dz = vise[1] - q.c.z, d = Math.hypot(dx, dz) || 1;
+      const but = etapeVers(q, vise, dt);
+      const dx = but[0] - q.c.x, dz = but[1] - q.c.z, d = Math.hypot(dx, dz) || 1;
       q.envie.x = (dx / d) * vit;
       q.envie.z = (dz / d) * vit;
-    }
+    } else q.trajet = null;
     if (pousse > 0.05 && q.etat !== "assis" && q.etat !== "couche") {
       q.envie.x += sx;
       q.envie.z += sz;
@@ -705,25 +902,36 @@ export function creerBetes(scene, solides) {
       if (m > 1.2) { q.envie.x *= 1.2 / m; q.envie.z *= 1.2 / m; }
     }
     const em = Math.hypot(q.envie.x, q.envie.z);
-    if (em > 0.08) q.a = versAngle(q.a, cap(q.envie.x, q.envie.z), Math.min(1, dt * 6));
-    else if (q.etat === "suit" || (q.etat === "debout" && dj < 6)) {
-      // À l'arrêt près du perso, il se tourne vers lui, doucement.
+    if (em > 0.08) {
+      // Il tourne avant de partir : s'il doit faire demi-tour, il le fait presque sur place, au lieu de filer à reculons.
+      const vers = cap(q.envie.x, q.envie.z), al = Math.cos(ecart(vers - q.a));
+      q.a = versAngle(q.a, vers, Math.min(1, dt * (al < 0 ? 9 : 6)));
+      const k = 0.12 + 0.88 * Math.max(0, Math.cos(ecart(vers - q.a))) ** 2;
+      q.envie.x *= k; q.envie.z *= k;
+    } else if (q.etat === "suit" || q.etat === "aboie" || (q.etat === "debout" && dj < 6)) {
+      // À l'arrêt près du perso, il se tourne vers lui, doucement (vite s'il aboie).
       const v = cap(corps.x - q.c.x, corps.z - q.c.z);
-      if (Math.abs(ecart(v - q.a)) > 0.7) q.a = versAngle(q.a, v, Math.min(1, dt * 1.8));
+      if (Math.abs(ecart(v - q.a)) > (q.etat === "aboie" ? 0.15 : 0.7)) q.a = versAngle(q.a, v, Math.min(1, dt * (q.etat === "aboie" ? 5 : 1.8)));
     }
-    pas(q.c, q.envie, solides, Math.min(dt, 0.05));
+    pas(q.c, q.envie, solidesPres(q), Math.min(dt, 0.1));
     const parcouru = Math.hypot(q.c.x - q.xAv, q.c.z - q.zAv);
     q.xAv = q.c.x;
     q.zAv = q.c.z;
     const vitesse = parcouru / Math.max(dt, 0.001);
-    // Coincé contre un mur : il renonce et passe au repère suivant.
+    // Coincé : il cherche un autre chemin ; s'il bute encore, il renonce (il s'assoit, ou passe au repère suivant). Plus de petits sauts de côté.
     if (vise && vitesse < 0.1) {
       q.tenu += dt;
       if (q.tenu > 1.2) {
         q.tenu = 0;
-        if (q.etat === "suit") { q.etat = "assis"; q.temps = 4 + r() * 5; q.rang = null; } else { q.i = Math.max(0, Math.min(q.nodes.length - 1, q.i + q.sens)); q.a += 1; q.c.x += (r() - 0.5) * 0.4; q.c.z += (r() - 0.5) * 0.4; }
+        q.trajet = null;
+        q.trajetAge = 99;
+        q.coinces = (q.coinces || 0) + 1;
+        if (q.coinces > 2) {
+          q.coinces = 0;
+          if (q.etat === "suit") { q.etat = "assis"; q.temps = 4 + r() * 5; q.rang = null; } else q.i = Math.max(0, Math.min(q.nodes.length - 1, q.i + q.sens));
+        }
       }
-    } else q.tenu = 0;
+    } else { q.tenu = 0; if (vitesse > 0.3) q.coinces = 0; }
     q.calme = q.etat === "suit" && !vise && em < 0.05 ? q.calme + dt : 0;
     q.vit += (vitesse - q.vit) * Math.min(1, dt * 8);
     q.marche += Math.min(vitesse, 3.2) * dt * 7.2;
@@ -752,19 +960,21 @@ export function creerBetes(scene, solides) {
       j.o.rotation.z = (devant ? -cs * 1.0 : cs * 0.5) * A + pa[2] * pp + pc[2] * ll;
     }
     // Il regarde celui qui passe ; il flaire le sol quand il s'arrête ; sa queue et ses oreilles disent le reste. Le cou porte le gros du geste, la tête le finit.
-    q.flaire += (((q.etat === "debout" || (q.etat === "trotte" && bouge < 0.3)) && !pres ? Math.max(0, Math.sin(t * 0.9 + q.ph)) ** 0.6 : 0) - q.flaire) * Math.min(1, dt * 4);
+    q.flaire += (((q.etat === "debout" || (q.etat === "trotte" && bouge < 0.3)) && (!pres || q.repu > 25) ? Math.max(0, Math.sin(t * 0.9 + q.ph)) ** 0.6 : 0) - q.flaire) * Math.min(1, dt * 4);
     const veut = pres ? ecart(cap(corps.x - q.c.x, corps.z - q.c.z) - q.a) : Math.sin(t * 0.3 + q.sx) * 0.3 + Math.sin(t * 0.77 + q.ph) * 0.2;
     q.regard += (Math.max(-1.1, Math.min(1.1, veut)) - q.regard) * Math.min(1, dt * 5);
     const dors = 0.5 + 0.5 * Math.sin(t * 0.07 + q.ph), fl = q.flaire * ss;
+    // Il aboie : par salves de trois, le cou tendu, le nez qui se relève à chaque coup, la queue raide et haute.
+    const pj = (q.jappe ?? 0) % 0.42, jappe = q.etat === "aboie" && Math.floor((q.jappe ?? 0) / 0.42) % 4 !== 3 && pj < 0.15 ? Math.sin((pj / 0.15) * Math.PI) : 0, aboie = q.etat === "aboie" ? 1 : 0;
     // n : le cou se lève (+) ou s'abaisse (-) ; h : où pointe le nez, par rapport à l'horizontale du sol (assis, la tête reste droite quand le tronc bascule).
-    const n = -0.1 * bouge * ss - 1.45 * fl + assis.cou * pp + ll * (-0.3 - 0.5 * dors * dors);
-    const h = ss * (-0.1 - 0.06 * bouge + Math.sin(t * 1.3) * 0.02) - 0.75 * fl - th + ll * (0.05 - 0.35 * dors * dors);
+    const n = -0.1 * bouge * ss - 1.45 * fl + assis.cou * pp + ll * (-0.3 - 0.5 * dors * dors) + aboie * 0.12 + jappe * 0.1;
+    const h = ss * (-0.1 - 0.06 * bouge + Math.sin(t * 1.3) * 0.02) - 0.75 * fl - th + ll * (0.05 - 0.35 * dors * dors) + jappe * 0.3;
     q.cou.rotation.set(0, q.regard * 0.6, PENTE_COU + n);
     q.tete.rotation.set(pres ? Math.sin(t * 0.8 + q.ph) * 0.12 : 0, q.regard * 0.4, h - PENTE_COU - n);
     const vif = pres ? 1 : 0, fau = q.pal.queue === "faucille";
     // La queue pend au repos en légère courbe, se tient à mi-hauteur au trot, se relève et bat quand il est content ; la faucille du roux se recourbe vers le haut. Couché, elle s'enroule sur le côté.
-    q.queue.rotation.y = Math.sin(t * (vif ? 14 : bouge > 0.2 ? 6 : 2) + q.ph) * (vif ? 0.55 : bouge > 0.2 ? 0.2 : 0.08) * (1 - ll) + 0.8 * ll;
-    q.queue.rotation.z = ss * (vif ? (fau ? 0.1 : 0.4) : 1.05 - 0.4 * bouge) - 0.62 * pp + 0.75 * ll;
+    q.queue.rotation.y = Math.sin(t * (vif ? 14 : bouge > 0.2 ? 6 : 2) + q.ph) * (vif ? 0.55 : bouge > 0.2 ? 0.2 : 0.08) * (1 - ll) * (1 - 0.85 * aboie) + 0.8 * ll;
+    q.queue.rotation.z = ss * (vif ? (fau ? 0.1 : 0.4) : 1.05 - 0.4 * bouge) * (1 - 0.7 * aboie) - 0.62 * pp + 0.75 * ll;
     q.queue2.rotation.z = ss * (vif && fau ? -0.75 : -0.25) + Math.sin(t * 5 + q.ph) * 0.06 * vif - 0.45 * ll - 0.1 * pp;
     // Les oreilles : dressées quand on les regarde, couchées en arrière au trot ; les tombantes ballottent.
     for (let i = 0; i < 2; i += 1) {
@@ -772,7 +982,7 @@ export function creerBetes(scene, solides) {
       if (q.pal.oreilles === "tombantes") o.rotation.set(s * (0.35 + 0.1 * vif), 0, 0.05 + Math.sin(q.marche + i) * 0.15 * A - 0.2 * vif);
       else o.rotation.set(s * (0.28 - 0.1 * vif), 0, 0.15 - 0.15 * vif + 0.45 * A + 0.15 * ll);
     }
-    q.langue.visible = bouge > 0.45 || (q.etat === "suit" && dj < 8);
+    q.langue.visible = bouge > 0.45 || (q.etat === "suit" && dj < 8) || jappe > 0.3;
     if (q.langue.visible) q.langue.scale.set(1, 1 + Math.sin(t * 13) * 0.35, 1);
     q.g.position.set(q.c.x, q.c.yVu ?? q.c.y, q.c.z);
     q.g.rotation.y = q.a;
@@ -882,10 +1092,12 @@ export function creerBetes(scene, solides) {
     poules,
     cochons,
     corbeaux,
-    maj(dt, now, corps) {
+    maj(dt, now, corps, etat) {
       const t = now / 1000, d = Math.min(dt, 0.1);
-      for (const q of poules) majPoule(q, d, t, corps);
-      for (const q of cochons) majCochon(q, d, t, corps);
+      majVoitures();
+      budgetChemin = 1;
+      for (const q of poules) majPoule(q, d, t, corps, etat);
+      for (const q of cochons) majCochon(q, d, t, corps, etat);
       suivrePerso(d, corps);
       repartir();
       for (const q of chiens) majChien(q, d, t, corps);

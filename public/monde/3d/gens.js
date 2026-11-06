@@ -1,5 +1,6 @@
 /* Armadillo en 3D — les gens. Pas du RDR2, mais une ville qui tient debout : chacun a un métier et un emploi du temps, va d'un endroit à un autre par des chemins qui existent (les marches, pas à travers la rambarde),
-   entre dans les bâtiments et en ressort, s'arrête pour parler, s'écarte quand on passe. Le chef de gare sort quand le train arrive, des voyageurs en descendent, le commis décharge le chariot. La nuit, on rentre ; le shérif fait sa ronde, sa lanterne à la main. */
+   entre dans les bâtiments par leur porte et en ressort, s'assoit sur un banc, s'adosse à un poteau, s'arrête pour parler, salue celui qui passe et s'écarte pour le laisser passer.
+   Le chef de gare sort quand le train arrive, des voyageurs en descendent, le commis décharge le chariot. La nuit, on rentre ; le shérif fait sa ronde, sa lanterne à la main, et le poivrot dort dans son coin. */
 import * as P from "./plan.js";
 import { creerFigurant } from "./perso.js";
 import { PIECES, devantLaPorte } from "./interieurs-plan.js";
@@ -10,6 +11,8 @@ const M = P.versMonde;
 const CELL = 0.5, X0 = -96, Z0 = -66, NX = 384, NZ = 264;
 const idc = (i, j) => i + j * NX;
 const versI = (x) => Math.floor((x - X0) / CELL), versJ = (z) => Math.floor((z - Z0) / CELL);
+const centreDe = (c) => [X0 + ((c % NX) + 0.5) * CELL, Z0 + (Math.floor(c / NX) + 0.5) * CELL];
+const cellule = (x, z) => { const i = versI(x), j = versJ(z); return i >= 0 && j >= 0 && i < NX && j < NZ ? idc(i, j) : -1; };
 const dedansP = (poly, x, z) => {
   let oui = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
@@ -29,24 +32,44 @@ const bordP = (poly, x, z) => {
   return best;
 };
 const MARCHE_MAX = 0.3;
+/* Ce qui se marche : les porches, les marches, les escaliers, l'estrade, le sol de la ruine. Le reste arrête, même bas : on ne monte pas sur un tonneau,
+   une enclume ou une clôture pour couper au plus court (avant, tout ce qui passait sous 1,30 m comptait pour un plancher, et l'on voyait le forgeron debout sur son enclume). */
+const PLANCHER = /porche|marche|escalier|plateforme|estrade|^sol|quai|perron/;
+// Les bancs et les chaises des trottoirs, tels que batiments.js et sherif.js les posent : [a, b] pour un banc, [x, z, angle] pour une chaise.
+const SH = (x, z) => M(...P.sherifVersPlan([x, z]));
+const BANCS = [
+  [M(478, 287), [M(478, 287)[0] + 1.8, M(478, 287)[1]]], [M(462, 441), M(447, 427)], [M(640, 428), M(620, 428)],
+  [M(112, 258), M(112, 276)], [M(112, 322), M(112, 345)], [M(170, 355), M(170, 335)], [M(170, 458), M(170, 442)], [M(170, 512), M(170, 496)],
+  [SH(-3.95, 2.5), SH(-2.2, 2.5)],
+];
+// Une chaise de la ville regarde vers (sin a, cos a) ; celles du shérif sont dans son repère, tourné d'un quart de tour.
+const CHAISES = [
+  [M(478, 287)[0] + 7.6, M(478, 287)[1] + 0.1, 0.4], [...M(650, 287), 0], [...M(545, 423), Math.PI], [...M(735, 423), Math.PI],
+  [...SH(2.5, 3.2), -0.5 - Math.PI / 2], [...SH(1.55, 2.75), 0.3 - Math.PI / 2],
+];
 export function batirCarte(solides) {
   const H = new Float32Array(NX * NZ), B = new Uint8Array(NX * NZ), base = new Float32Array(NX * NZ);
   const rel = solides.relief || (() => 0);
   for (let j = 0; j < NZ; j += 1) for (let i = 0; i < NX; i += 1) { base[idc(i, j)] = H[idc(i, j)] = rel(X0 + (i + 0.5) * CELL, Z0 + (j + 0.5) * CELL); }
   const R = 0.34;
   for (const s of solides) {
-    if (!s.poly || s.nom === "attelage" || s.nom === "train") continue;
+    if (!s.poly || s.nom === "attelage" || s.nom === "train" || s.nom === "passant") continue;
     const xs = s.poly.map((p) => p[0]), zs = s.poly.map((p) => p[1]);
     const i0 = Math.max(0, versI(Math.min(...xs) - R)), i1 = Math.min(NX - 1, versI(Math.max(...xs) + R)), j0 = Math.max(0, versJ(Math.min(...zs) - R)), j1 = Math.min(NZ - 1, versJ(Math.max(...zs) + R));
     if (i0 > i1 || j0 > j1) continue;
     const yc = rel((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2);
     if (s.y0 > yc + 2.2) continue;
-    const plancher = s.y1 <= yc + 1.3;
+    const plancher = s.y1 <= yc + 1.3 && (PLANCHER.test(s.nom || "") || s.y1 <= yc + 0.25);
     for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
       const x = X0 + (i + 0.5) * CELL, z = Z0 + (j + 0.5) * CELL, c = idc(i, j);
       if (plancher) { if (dedansP(s.poly, x, z) && s.y1 > H[c]) H[c] = s.y1; }
       else if (dedansP(s.poly, x, z) || bordP(s.poly, x, z) < R) B[c] = 1;
     }
+  }
+  // Les bancs ne sont pas des solides pour le perso, mais on ne marche pas à travers : leur emprise arrête les gens.
+  for (const [a, b] of BANCS) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (let u = 0; u <= L; u += 0.25) { const c = cellule(a[0] + ((b[0] - a[0]) * u) / L, a[1] + ((b[1] - a[1]) * u) / L); if (c >= 0) B[c] = 1; }
   }
   // Un prix par case : un peu plus cher le long des murs (on marche au milieu), un peu moins sur les planches (on suit les trottoirs).
   const C = new Float32Array(NX * NZ).fill(1);
@@ -57,7 +80,30 @@ export function batirCarte(solides) {
     for (let dj = -1; dj <= 1; dj += 1) for (let di = -1; di <= 1; di += 1) if (B[idc(i + di, j + dj)]) pres += 1;
     C[c] = (pres ? 1.8 : 1) * (H[c] - base[c] > 0.12 ? 0.84 : 1);
   }
-  return { H, B, C };
+  fermerPoches(H, B);
+  // D : ce qui arrête pour un temps (une voiture à l'arrêt). Un compte, pour deux voitures qui se recouvrent.
+  return { H, B, C, D: new Uint8Array(NX * NZ) };
+}
+/* Les poches : des cases libres d'où l'on ne sort pas (entre deux caisses du magasin, derrière un tonneau). On les ferme, pour que personne n'y soit posé
+   ni n'y cherche son chemin : l'épicier, posé au matin dans l'une d'elles, y restait planté toute la journée, chaque chemin lui étant refusé.
+   On part du carrefour et l'on gagne de proche en proche, par les mêmes pas que le chercheur (une marche d'au plus trente centimètres) ; ce qu'on n'a pas atteint est fermé. */
+function fermerPoches(H, B) {
+  const vu = new Uint8Array(NX * NZ), file = new Int32Array(NX * NZ);
+  let c0 = cellule(...M(240, 370));
+  for (let r = 0; B[c0] && r < 40; r += 1) c0 += 1;
+  let tete = 0, queue = 0;
+  file[queue++] = c0; vu[c0] = 1;
+  while (tete < queue) {
+    const c = file[tete++], i = c % NX, j = Math.floor(c / NX);
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj;
+      if (ni < 1 || nj < 1 || ni >= NX - 1 || nj >= NZ - 1) continue;
+      const v = idc(ni, nj);
+      if (vu[v] || B[v] || Math.abs(H[v] - H[c]) > MARCHE_MAX) continue;
+      vu[v] = 1; file[queue++] = v;
+    }
+  }
+  for (let c = 0; c < NX * NZ; c += 1) if (!vu[c]) B[c] = 1;
 }
 class Chercheur {
   constructor(carte) {
@@ -66,13 +112,51 @@ class Chercheur {
     this.g = new Float32Array(n);
     this.de = new Int32Array(n);
     this.tag = new Uint32Array(n);
+    this.ferme = new Uint32Array(n);
     this.tour = 0;
-    this.tas = [];
+    // Le tas des cases à voir : leurs prix et leurs numéros, dans deux tableaux qui grandissent au besoin (pas un petit tableau par case : le ramasse-miettes s'en passe).
+    this.tk = new Float32Array(4096);
+    this.tv = new Int32Array(4096);
+    this.tn = 0;
   }
-  passe(a, b) { const { B, H } = this.c; return !B[b] && Math.abs(H[a] - H[b]) <= MARCHE_MAX; }
+  pousse(c, f) {
+    if (this.tn >= this.tk.length) {
+      const k = new Float32Array(this.tk.length * 2), v = new Int32Array(this.tv.length * 2);
+      k.set(this.tk); v.set(this.tv);
+      this.tk = k; this.tv = v;
+    }
+    const { tk, tv } = this;
+    let i = this.tn++;
+    while (i > 0) {
+      const m = (i - 1) >> 1;
+      if (tk[m] <= f) break;
+      tk[i] = tk[m]; tv[i] = tv[m];
+      i = m;
+    }
+    tk[i] = f; tv[i] = c;
+  }
+  prend() {
+    const { tk, tv } = this;
+    const c = tv[0], n = --this.tn;
+    if (n > 0) {
+      const f = tk[n], v = tv[n];
+      let i = 0;
+      for (;;) {
+        const a = 2 * i + 1, b = a + 1;
+        if (a >= n) break;
+        const m = b < n && tk[b] < tk[a] ? b : a;
+        if (tk[m] >= f) break;
+        tk[i] = tk[m]; tv[i] = tv[m];
+        i = m;
+      }
+      tk[i] = f; tv[i] = v;
+    }
+    return c;
+  }
+  passe(a, b) { const { B, D, H } = this.c; return !B[b] && !D[b] && Math.abs(H[a] - H[b]) <= MARCHE_MAX; }
   // La case libre la plus proche d'un point.
   proche(x, z) {
-    const { B } = this.c;
+    const { B, D } = this.c;
     const i0 = versI(x), j0 = versJ(z);
     for (let r = 0; r < 24; r += 1) {
       let mieux = -1, md = 1e9;
@@ -80,7 +164,7 @@ class Chercheur {
         if (i < 1 || j < 1 || i >= NX - 1 || j >= NZ - 1) continue;
         if (Math.max(Math.abs(i - i0), Math.abs(j - j0)) !== r) continue;
         const c = idc(i, j);
-        if (B[c]) continue;
+        if (B[c] || D[c]) continue;
         const d = (i - i0) ** 2 + (j - j0) ** 2;
         if (d < md) { md = d; mieux = c; }
       }
@@ -88,44 +172,25 @@ class Chercheur {
     }
     return -1;
   }
-  // A* : renvoie une liste de points, ou null.
+  /* A* : renvoie une liste de points, ou null. L'estimation du reste est un peu forcée (×1,1 au lieu de ×0,84, le prix le plus bas d'une case) : le chemin est à peine plus long,
+     mais on regarde bien moins de cases, et une traversée de la ville ne bute plus sur la limite (avant, du chantier ou de la forge, on ne trouvait pas le carrefour). */
   trouve(ax, az, bx, bz) {
     const dep = this.proche(ax, az), arr = this.proche(bx, bz);
     if (dep < 0 || arr < 0) return null;
     this.tour += 1;
-    const { g, de, tag, tour, tas } = this;
+    const { g, de, tag, ferme, tour } = this;
     const { C } = this.c;
-    tas.length = 0;
+    this.tn = 0;
     const ib = arr % NX, jb = Math.floor(arr / NX);
-    const h = (c) => { const i = c % NX, j = Math.floor(c / NX), dx = Math.abs(i - ib), dz = Math.abs(j - jb); return (dx + dz + (1.414 - 2) * Math.min(dx, dz)) * 0.84; };
-    const pousse = (c, f) => {
-      tas.push([f, c]);
-      let k = tas.length - 1;
-      while (k > 0) { const m = (k - 1) >> 1; if (tas[m][0] <= tas[k][0]) break; [tas[m], tas[k]] = [tas[k], tas[m]]; k = m; }
-    };
-    const prend = () => {
-      const t = tas[0], l = tas.pop();
-      if (tas.length) {
-        tas[0] = l;
-        let k = 0;
-        for (;;) {
-          const a = 2 * k + 1, b = a + 1;
-          let m = k;
-          if (a < tas.length && tas[a][0] < tas[m][0]) m = a;
-          if (b < tas.length && tas[b][0] < tas[m][0]) m = b;
-          if (m === k) break;
-          [tas[m], tas[k]] = [tas[k], tas[m]];
-          k = m;
-        }
-      }
-      return t[1];
-    };
+    const h = (c) => { const i = c % NX, j = Math.floor(c / NX), dx = Math.abs(i - ib), dz = Math.abs(j - jb); return (dx + dz + (1.414 - 2) * Math.min(dx, dz)) * 1.1; };
     g[dep] = 0; de[dep] = -1; tag[dep] = tour;
-    pousse(dep, h(dep));
+    this.pousse(dep, h(dep));
     let n = 0, ok = false;
     const VOIS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
-    while (tas.length && n < 60000) {
-      const c = prend();
+    while (this.tn && n < 60000) {
+      const c = this.prend();
+      if (ferme[c] === tour) continue;
+      ferme[c] = tour;
       n += 1;
       if (c === arr) { ok = true; break; }
       const i = c % NX, j = Math.floor(c / NX);
@@ -135,12 +200,13 @@ class Chercheur {
         const v = idc(ni, nj);
         if (!this.passe(c, v)) continue;
         if (k > 1 && (!this.passe(c, idc(ni, j)) || !this.passe(c, idc(i, nj)))) continue;
+        if (ferme[v] === tour) continue;
         const ng = g[c] + k * C[v];
         if (tag[v] === tour && g[v] <= ng) continue;
         tag[v] = tour;
         g[v] = ng;
         de[v] = c;
-        pousse(v, ng + h(v));
+        this.pousse(v, ng + h(v));
       }
     }
     if (!ok) return null;
@@ -157,22 +223,34 @@ class Chercheur {
       pts.push(brut[m]);
       k = m;
     }
-    return pts.map((c) => [X0 + ((c % NX) + 0.5) * CELL, Z0 + (Math.floor(c / NX) + 0.5) * CELL]);
+    return pts.map(centreDe);
   }
   vue(a, b) {
-    const { B, H } = this.c;
-    const ia = a % NX, ja = Math.floor(a / NX), ib = b % NX, jb = Math.floor(b / NX);
-    const n = Math.max(Math.abs(ib - ia), Math.abs(jb - ja)) * 2;
-    let av = a;
+    const { B, D, H } = this.c;
+    const [ax, az] = centreDe(a), [bx, bz] = centreDe(b), L = Math.hypot(bx - ax, bz - az);
+    if (L < 1e-6) return true;
+    // On suit le fil tous les quinze centimètres, par où passe vraiment le corps (en coupant l'angle de deux cases, on passe de l'une à l'autre sans toucher les voisines),
+    // et sur deux lignes à vingt centimètres de part et d'autre : rien qui arrête, ni de marche trop haute d'un point au suivant.
+    // Sans cela, le fil frôlait l'angle d'un perron : le corps passait au pied de la marche, butait, et le chef de gare faisait les cent pas au bas de l'escalier.
+    const n = Math.ceil(L / 0.15), ux = (bx - ax) / L, uz = (bz - az) / L;
+    const av = [a, a, a];
     for (let k = 1; k <= n; k += 1) {
-      const i = Math.round(ia + ((ib - ia) * k) / n), j = Math.round(ja + ((jb - ja) * k) / n);
-      const c = idc(i, j);
-      if (B[c] || Math.abs(H[c] - H[av]) > MARCHE_MAX) return false;
-      // Une largeur de corps : on regarde aussi les cases voisines.
-      if (B[idc(i + 1, j)] && B[idc(i - 1, j)]) return false;
-      av = c;
+      const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+      for (let s = -1; s <= 1; s += 1) {
+        // (les côtés pas aux deux bouts : on part d'un mur et l'on arrive contre un banc sans que cela compte)
+        if (s && (t * L < 0.3 || (1 - t) * L < 0.3)) continue;
+        const c = cellule(x - uz * 0.2 * s, z + ux * 0.2 * s);
+        if (c < 0 || B[c] || D[c] || Math.abs(H[c] - H[av[s + 1]]) > MARCHE_MAX) return false;
+        av[s + 1] = c;
+      }
     }
     return true;
+  }
+  // Va-t-on en ligne droite de a à b, sans rien qui arrête ?
+  voit(ax, az, bx, bz) {
+    const a = cellule(ax, az), b = cellule(bx, bz);
+    if (a < 0 || b < 0 || this.c.B[b] || this.c.D[b]) return false;
+    return a === b || this.vue(a, b);
   }
 }
 
@@ -185,7 +263,7 @@ const LIEUX = {
   magasinPorche: pl(420, 423, 0, -1), magasinBout: pl(480, 450, -0.7, -0.7), banquePorche: pl(590, 423, 0, -1), maisonSPorche: pl(700, 423, 0, -1), batCPorche: pl(340, 423, 0, -1), batCAngle: pl(275, 460, 0.6, -0.8),
   sherifPorche: pl(868, 293, -1, 0), sherifPorche2: pl(868, 252, -1, 0), maisonE1: pl(871, 355, -1, 0), maisonE2: pl(871, 425, -1, 0),
   saloonTerrasse: Sx(-9, 3), saloonSud: Sx(4, 8), saloonEst: Sx(10, 5),
-  quai1: pl(76, 230, -1, 0), quai2: pl(76, 330, -1, 0), quai3: pl(76, 450, -1, 0), garePorche: pl(177, 300, 1, 0), gareQuaiPorte: pl(100, 300, -1, 0),
+  quai1: pl(86, 250, -1, 0), quai2: pl(86, 305, -1, 0), quai3: pl(85, 445, -1, 0), garePorche: pl(177, 300, 1, 0), gareQuaiPorte: pl(100, 300, -1, 0),
   docteurPorche: pl(178, 480, 1, 0), plateforme: pl(150, 560, 0, 1),
   carrefour: pl(240, 370), rue1: pl(320, 360), rue2: pl(480, 350), rue3: pl(620, 375), rue4: pl(760, 360), rue5: pl(835, 330), nord1: pl(212, 200), nord2: pl(208, 80), sud1: pl(214, 470),
   forge: pl(364, 64, 1, 0), grangePorte: pl(240, 104, 0, -1), corral: pl(150, 42, 0, -1), corralEst: pl(178, 0, -1, 0), derriereHotel: pl(510, 170), potence: pl(915, 240, 0, -1), chantier: pl(905, 500, 0.5, 0.5), chantier2: pl(945, 560, -0.6, -0.5),
@@ -193,9 +271,11 @@ const LIEUX = {
   chariot: pl(447, 412), rueDili: pl(486, 345, 0, 1),
 };
 for (const id of Object.keys(PIECES)) { const q = porte(id); if (q) LIEUX[`porte:${id}`] = { p: q, f: [0, 0], porte: id }; }
+// Les portes où l'on entre : le seuil (x, z), vers où l'on pousse (nx, nz), et l'endroit devant.
+const ENTREES = Object.entries(PIECES).filter(([, p]) => p.entree).map(([id, p]) => ({ id, e: p.entree, devant: devantLaPorte(p.entree) }));
 
 /* ---------------------------------------------------------------------------------------- les habitants. horaire : [de, à, tâches] ; une tâche : [où, quoi, durée min, durée max, poids].
-   quoi : attendre, parler, balayer, travailler, dedans (entre dans le bâtiment du lieu), fumer, ronde. */
+   quoi : attendre (et, souvent, s'asseoir ou s'adosser là), parler, balayer, travailler, fumer, ronde, dedans (entre par la porte du lieu), cacher (rentre chez soi, par la porte la plus proche), dormir. */
 const T = (lieu, quoi = "attendre", a = 12, b = 40, poids = 1) => ({ lieu, quoi, a, b, poids });
 const HABITANTS = [
   { nom: "le shérif", g: 16, vit: 1.35, lanterne: true, horaire: [
@@ -234,9 +314,10 @@ const HABITANTS = [
     [18, 22, [T("saloonSud", "parler", 40, 90), T("porte:saloon", "dedans", 120, 240)]],
     [22, 7, [T("derriereHotel", "attendre", 2, 3), T("porte:saloon", "dedans", 300, 700)]],
   ] },
+  // Le soir, le palefrenier rentre dormir dans la grange, avec ses bêtes (il restait planté au corral toute la nuit).
   { nom: "le palefrenier", g: 65, vit: 1.4, horaire: [
     [6, 20, [T("corral", "travailler", 40, 90), T("corralEst", "attendre", 14, 30), T("grangePorte", "travailler", 30, 60), T("quai1", "attendre", 8, 16)]],
-    [20, 6, [T("corralEst", "attendre", 200, 400)]],
+    [20, 6, [T("grangePorte", "cacher", 300, 700)]],
   ] },
   { nom: "madame Finch", g: 72, vit: 1.05, horaire: [
     [8, 12, [T("maisonNPorche", "balayer", 20, 40), T("magasinPorche", "parler", 20, 50), T("porte:magasin", "dedans", 25, 60), T("rue3", "attendre", 3, 6), T("porte:poste", "dedans", 15, 40)]],
@@ -257,7 +338,7 @@ const HABITANTS = [
   { nom: "le poivrot", g: 93, vit: 0.85, titube: true, horaire: [
     [9, 13, [T("saloonEst", "attendre", 30, 70), T("carrefour", "attendre", 12, 26), T("saloonTerrasse", "attendre", 40, 90)]],
     [13, 24, [T("saloonSud", "attendre", 40, 100), T("porte:saloon", "dedans", 120, 300), T("rue1", "attendre", 10, 24)]],
-    [0, 9, [T("batCAngle", "attendre", 200, 500)]],
+    [0, 9, [T("batCAngle", "dormir", 200, 500)]],
   ] },
   { nom: "le maçon", g: 100, vit: 1.25, horaire: [
     [7, 12, [T("chantier", "travailler", 60, 130), T("chantier2", "travailler", 40, 100)]],
@@ -288,15 +369,31 @@ const pese = (liste) => {
   for (const e of liste) { t -= e.poids; if (t <= 0) return e; }
   return liste[liste.length - 1];
 };
+// Les rues : vers où regarde celui qui attend sur un trottoir.
+const RUES = [[M(175, 365), M(860, 365)], [M(835, 420), M(835, 300)], [M(835, 300), M(828, 150)], [M(214, 300), M(212, 420)]];
+const versLaRue = (x, z) => {
+  let mieux = null, md = 1e9;
+  for (const [a, b] of RUES) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+    const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(px - x, pz - z);
+    if (d < md) { md = d; mieux = [px - x, pz - z]; }
+  }
+  return mieux;
+};
 
 export function creerGens(scene, solides, autres) {
   let carte = null, chercheur = null;
   const toutes = [];
+  // Les places : les sièges des bancs et des chaises, les poteaux des trottoirs où l'on s'adosse. Une personne par place.
+  const sieges = [], appuis = [];
   const fairePerso = (d) => {
     const q = {
-      ...d, f: creerFigurant(scene, d.g), x: 0, y: 0, z: 0, vx: 0, vz: 0, vu: false, tache: null, chemin: null, iChemin: 0, reste: 0, cache: false, faceX: 0, faceZ: 1, cherche: false, tParle: 0, avecQui: null, bloque: 0, phase: Math.random() * 6,
-      ax: 0, az: 0,
+      ...d, f: creerFigurant(scene, d.g), x: 0, y: 0, z: 0, vx: 0, vz: 0, tache: null, chemin: null, iChemin: 0, reste: 0, cache: false, faceX: 0, faceZ: 1, cherche: false, tParle: 0, avecQui: null, bloque: 0, phase: Math.random() * 6,
+      ax: 0, az: 0, fondu: 1, seuil: null, place: null, assis: false, pas2: null, retard: 0, tRegard: hasard(2, 6), tMot: hasard(2, 5), salue: 0, saluePlus: 0, vuJoueur: false, essais: 0, dMeilleur: 1e9, tProgres: 0, entree: null,
     };
+    // Son emprise, pour le perso : on ne traverse pas les gens. Elle n'est posée que près du perso (voir maj).
+    q.solide = { poly: Array.from({ length: 6 }, () => [0, 0]), y0: 0, y1: 0, nom: "passant", minX: 1e9, maxX: 1e9, minZ: 1e9, maxZ: 1e9 };
+    solides.push(q.solide);
     toutes.push(q);
     return q;
   };
@@ -304,13 +401,18 @@ export function creerGens(scene, solides, autres) {
   const voyageurs = VOYAGEURS.map((d) => { const q = fairePerso(d); q.cache = true; q.voyage = "absent"; q.f.montrer(false); return q; });
 
   let heure = 12, file = [], tour = 0, pret = false;
-  const hauteurEn = (x, z) => {
-    const i = versI(x), j = versJ(z);
-    if (i < 0 || j < 0 || i >= NX || j >= NZ) return solides.relief ? solides.relief(x, z) : 0;
-    return carte.H[idc(i, j)];
-  };
+  const hauteurEn = (x, z) => { const c = cellule(x, z); return c < 0 ? (solides.relief ? solides.relief(x, z) : 0) : carte.H[c]; };
+  const libre = (c) => c >= 0 && !carte.B[c] && !carte.D[c];
   const blocDe = (q, h) => q.horaire?.find(([a, b]) => dansHeure(h, a, b));
   const lieuDe = (t) => LIEUX[t.lieu] || LIEUX.carrefour;
+  // La porte d'une tâche : celle du lieu, ou, pour rentrer chez soi, la plus proche du perron (à dix mètres au plus).
+  const entreeDe = (t) => {
+    if (t.lieu.startsWith("porte:")) return ENTREES.find((e) => e.id === t.lieu.slice(6)) || null;
+    const l = lieuDe(t);
+    let mieux = null, md = 10;
+    for (const e of ENTREES) { const d = Math.hypot(e.devant[0] - l.p[0], e.devant[1] - l.p[1]); if (d < md) { md = d; mieux = e; } }
+    return mieux;
+  };
   // Aller quelque part : la demande rejoint la file, on calcule au plus un chemin par image.
   const allerVers = (q, x, z) => {
     q.cherche = true;
@@ -323,28 +425,99 @@ export function creerGens(scene, solides, autres) {
     q.cache = true;
     q.f.montrer(false);
     q.reste = duree;
-  };
-  const sortir = (q) => { q.cache = false; q.f.montrer(true); };
-  const nouvelleTache = (q) => {
-    const b = blocDe(q, heure);
-    if (!b) return;
-    const possibles = b[2].filter((t) => t !== q.tache || b[2].length === 1);
-    const t = pese(possibles);
-    q.tache = t;
-    q.bloc = b;
-    const l = lieuDe(t);
-    q.arrive = false;
-    q.reste = hasard(t.a, t.b);
-    // Un petit écart autour du lieu : deux personnes ne se tiennent pas au même centimètre.
-    const e = t.quoi === "dedans" ? 0 : 0.9;
-    allerVers(q, l.p[0] + hasard(-e, e), l.p[1] + hasard(-e, e));
+    q.seuil = null;
+    q.solide.minX = q.solide.maxX = 1e9;
   };
   const tenir = (q, x, z) => { q.x = q.ax = x; q.z = q.az = z; q.y = hauteurEn(x, z); };
+  // Passer un seuil : quelques pas en ligne droite, en s'effaçant (on entre) ou en apparaissant (on sort). Sans porte, on s'efface sur place.
+  const passerSeuil = (q, vers, entre, y, puis) => {
+    const l = Math.hypot(vers[0] - q.x, vers[1] - q.z);
+    q.seuil = { de: [q.x, q.z], vers, entre, y, l, u: 0, duree: Math.max(0.8, l / (q.vit * 0.7)), puis };
+    q.chemin = null;
+    q.pas2 = null;
+    q.fondu = entre ? 1 : 0;
+  };
+  // Se lever, quitter sa place.
+  const lacherPlace = (q) => {
+    if (q.place) q.place.pris = null;
+    q.place = null;
+    q.assis = false;
+    q.adosse = false;
+  };
+  const placeLibre = (liste, [x, z], r) => {
+    const l = liste.filter((p) => !p.pris && Math.hypot(p.x - x, p.z - z) < r);
+    return l.length ? l[Math.floor(Math.random() * l.length)] : null;
+  };
+  const nouvelleTache = (q, t0 = null) => {
+    const b = blocDe(q, heure);
+    if (!b && !t0) return;
+    lacherPlace(q);
+    if (q.titube) q.f.mimique(-1, 0, 0);
+    let t = t0;
+    if (!t) {
+      const possibles = b[2].filter((t) => t !== q.tache || b[2].length === 1);
+      t = pese(possibles);
+      q.bloc = b;
+    }
+    q.tache = t;
+    q.arrive = false;
+    q.reste = hasard(t.a, t.b);
+    q.essais = 0;
+    q.retard = 0;
+    q.entree = null;
+    const l = lieuDe(t);
+    let x = l.p[0], z = l.p[1];
+    if (t.quoi === "dedans" || t.quoi === "cacher") {
+      q.entree = entreeDe(t);
+      if (q.entree) [x, z] = q.entree.devant;
+    } else {
+      // Un petit écart autour du lieu : deux personnes ne se tiennent pas au même centimètre.
+      x += hasard(-0.9, 0.9);
+      z += hasard(-0.9, 0.9);
+      // Attendre, c'est souvent s'asseoir sur le banc d'à côté, ou s'adosser à un poteau du trottoir.
+      if (t.quoi === "attendre" || t.quoi === "fumer") {
+        const p = (Math.random() < 0.55 && placeLibre(sieges, l.p, 7)) || (Math.random() < 0.35 && placeLibre(appuis, l.p, 5)) || null;
+        if (p) { p.pris = q; q.place = p; [x, z] = p.debout; }
+      }
+    }
+    allerVers(q, x, z);
+  };
 
   function demarrer() {
     carte = batirCarte(solides);
     chercheur = new Chercheur(carte);
     pret = true;
+    // Les sièges : deux ou trois par banc, un par chaise, à la hauteur du plancher. On s'assoit dos au dossier ; si le devant est un mur, le banc est à l'envers et l'on regarde de l'autre côté.
+    const siege = (x, z, fx, fz, h) => {
+      let dx = fx, dz = fz;
+      if (!libre(cellule(x + dx * 0.65, z + dz * 0.65))) { dx = -dx; dz = -dz; }
+      const debout = [x + dx * 0.65, z + dz * 0.65];
+      if (!libre(cellule(...debout))) return;
+      const sol = hauteurEn(...debout);
+      sieges.push({ x, z, fx: dx, fz: dz, y: sol + h, sol, debout, siege: true, pris: null });
+    };
+    for (const [a, b] of BANCS) {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+      for (const u of L > 2.2 ? [0.2, 0.5, 0.8] : [0.28, 0.72]) siege(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, nx, nz, 0.42);
+    }
+    for (const [x, z, a] of CHAISES) siege(x, z, Math.sin(a), Math.cos(a), 0.52);
+    // Les poteaux des trottoirs : on s'y adosse du côté du plancher, face à la rue.
+    for (const b of P.BATIMENTS) {
+      if (!b.poteaux || !b.porche) continue;
+      const cx = b.poly.reduce((s, p) => s + p[0], 0) / b.poly.length, cy = b.poly.reduce((s, p) => s + p[1], 0) / b.poly.length;
+      for (const [px, py] of b.poteaux) {
+        const [x, z] = M(px, py), [bx, bz] = M(cx, cy);
+        let dx = bx - x, dz = bz - z;
+        if (Math.abs(dx) > Math.abs(dz)) { dx = Math.sign(dx); dz = 0; } else { dz = Math.sign(dz); dx = 0; }
+        const sx = x + dx * 0.5, sz = z + dz * 0.5, c = cellule(sx, sz);
+        if (c < 0 || carte.H[c] < 0.1) continue;
+        // On y arrive d'une case libre toute proche (pas à travers les bidons ou les caisses qui seraient autour).
+        const p = chercheur.proche(sx, sz), [px2, pz2] = p >= 0 ? centreDe(p) : [1e9, 1e9];
+        if (Math.hypot(px2 - sx, pz2 - sz) > 0.6 || Math.abs(carte.H[p] - carte.H[c]) > 0.05) continue;
+        const r = versLaRue(sx, sz);
+        appuis.push({ x: sx, z: sz, fx: r[0], fz: r[1], debout: [px2, pz2], poteau: [x, z], sol: carte.H[c], pris: null });
+      }
+    }
     // Au lever du rideau, chacun est déjà au travail.
     for (const q of toutes) {
       if (q.voyage) continue;
@@ -355,156 +528,266 @@ export function creerGens(scene, solides, autres) {
       q.bloc = b;
       const l = lieuDe(t);
       const c = chercheur.proche(l.p[0] + hasard(-1, 1), l.p[1] + hasard(-1, 1));
-      tenir(q, X0 + ((c % NX) + 0.5) * CELL, Z0 + (Math.floor(c / NX) + 0.5) * CELL);
+      if (c < 0) continue;
+      tenir(q, ...centreDe(c));
+      if (t.quoi === "dormir") { q.assis = true; q.tMot = 0; }
       q.arrive = true;
       q.reste = hasard(t.a, t.b) * Math.random();
-      if (t.quoi === "dedans" || t.quoi === "cacher") entrerDans(q, q.reste);
+      if (t.quoi === "dedans" || t.quoi === "cacher") {
+        q.entree = entreeDe(t);
+        if (q.entree) tenir(q, q.entree.e.x + q.entree.e.nx * 0.3, q.entree.e.z + q.entree.e.nz * 0.3);
+        entrerDans(q, q.reste);
+      }
       q.faceX = l.f[0] || (Math.random() - 0.5);
       q.faceZ = l.f[1] || 0.5;
+      if (t.quoi === "balayer") commencerBalai(q);
+      if (t.quoi === "travailler") { q.vaEt = 0; }
     }
   }
 
   function faireArrivee(q) {
     q.arrive = true;
     q.chemin = null;
-    q.vx = q.vz = 0;
     const t = q.tache;
     if (!t) return;
     const l = lieuDe(t);
     if (l.f && (l.f[0] || l.f[1])) { q.faceX = l.f[0]; q.faceZ = l.f[1]; }
-    if (t.quoi === "dedans" || t.quoi === "cacher") entrerDans(q, q.reste);
-    if (t.quoi === "balayer" || t.quoi === "travailler") { q.ax = q.x; q.az = q.z; q.vaEt = 0; }
+    if (t.quoi === "dedans" || t.quoi === "cacher") {
+      // On passe la porte : un pas jusqu'au seuil, et l'on s'efface dedans. Sans porte (la grange), on s'efface sur place.
+      const e = q.entree;
+      passerSeuil(q, e ? [e.e.x + e.e.nx * 0.3, e.e.z + e.e.nz * 0.3] : [q.x, q.z], true, q.y, () => entrerDans(q, q.reste));
+      return;
+    }
+    // Le dernier pas jusqu'au banc ou au poteau : la place elle-même est sur une case qui arrête.
+    if (q.place) q.pas2 = { x: q.place.x, z: q.place.z, libre: true, v: 0.7, puis: () => { if (!q.place) return; q.assis = !!q.place.siege; q.adosse = !q.place.siege; q.faceX = q.place.fx; q.faceZ = q.place.fz; } };
+    if (t.quoi === "balayer") commencerBalai(q);
+    if (t.quoi === "travailler") { q.ax = q.x; q.az = q.z; q.vaEt = 0; }
+    if (t.quoi === "dormir") { q.assis = true; q.tMot = 0; }
   }
+  // Balayer : de petits pas d'avant en arrière le long du trottoir, là où il y a la place.
+  const commencerBalai = (q) => {
+    q.ax = q.x; q.az = q.z; q.tBalai = 0; q.axeBalai = null;
+    const c0 = cellule(q.x, q.z);
+    for (const [ux, uz] of [[1, 0], [0, 1], [0.7, 0.7], [0.7, -0.7]]) {
+      let ok = true;
+      for (const s of [-0.45, -0.2, 0.2, 0.45]) { const c = cellule(q.x + ux * s, q.z + uz * s); if (!libre(c) || Math.abs(carte.H[c] - carte.H[c0]) > 0.05) ok = false; }
+      if (ok) { q.axeBalai = [ux, uz]; break; }
+    }
+  };
   // S'arrêter pour parler : deux personnes qui se croisent, ou qui se retrouvent au même endroit.
   const parlerAvec = (a, b, d) => {
     a.avecQui = b; b.avecQui = a;
     a.tParle = b.tParle = d;
     a.vx = a.vz = b.vx = b.vz = 0;
+    a.pas2 = b.pas2 = null;
+  };
+  // Un pas : vers (ux, uz) à la vitesse vise, jamais dans une case qui arrête. Si le pas droit est bouché, on glisse le long (sur un seul axe) ; sinon on s'arrête.
+  // La vitesse est celle du déplacement réel : le dessin marche quand le corps avance, et seulement alors.
+  const avancer = (q, ux, uz, vise, dt) => {
+    const k = Math.min(1, dt * 6);
+    const vx = q.vx + (ux * vise - q.vx) * k, vz = q.vz + (uz * vise - q.vz) * k;
+    const av = cellule(q.x, q.z), coince = av < 0 || !libre(av);
+    for (const [ex, ez] of [[vx, vz], [vx, 0], [0, vz]]) {
+      if (Math.abs(ex) + Math.abs(ez) < 1e-4) continue;
+      const nx = q.x + ex * dt, nz = q.z + ez * dt, c = cellule(nx, nz);
+      if (c === av || (c >= 0 && (coince || (libre(c) && Math.abs(carte.H[c] - carte.H[av]) <= MARCHE_MAX)))) {
+        q.x = nx; q.z = nz; q.vx = ex; q.vz = ez;
+        return true;
+      }
+    }
+    q.vx = q.vz = 0;
+    return false;
+  };
+  // Quelques pas en ligne droite, sans chemin : le dernier mètre jusqu'au banc, un pas de côté, un va-et-vient au travail. libre : on ne regarde pas la carte.
+  const petitPas = (q, dt) => {
+    const p = q.pas2, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+    const v = p.v || q.vit * 0.7;
+    if (d < 0.05) { q.pas2 = null; q.vx = q.vz = 0; p.puis?.(); return; }
+    const s = Math.min(v * dt, d);
+    if (p.libre) { q.x += (dx / d) * s; q.z += (dz / d) * s; q.vx = (dx / d) * (s / dt); q.vz = (dz / d) * (s / dt); }
+    else if (!avancer(q, dx / d, dz / d, v, dt)) { q.pas2 = null; p.puis?.(); return; }
+    q.faceX = dx; q.faceZ = dz;
+  };
+  // S'écarter d'un pas (un mètre) dans la direction (ux, uz), ou de biais, là où c'est libre.
+  const ecarter = (q, ux, uz, long = 0.9) => {
+    for (const a of [0, 0.7, -0.7, 1.4, -1.4]) {
+      const c = Math.cos(a), s = Math.sin(a), dx = ux * c - uz * s, dz = ux * s + uz * c;
+      if (chercheur.voit(q.x, q.z, q.x + dx * long, q.z + dz * long)) { q.pas2 = { x: q.x + dx * long, z: q.z + dz * long, v: 1.1 }; return true; }
+    }
+    return false;
+  };
+  // Une voiture qui roule vers soi : on se range sur le côté.
+  const voitureQuiVient = (q) => {
+    const { coche, charretier } = autres();
+    for (const a of [coche, charretier]) {
+      if (a.attend > 0 || a.v < 0.15 || !a.dirX) continue;
+      const p = a.g.position, dx = q.x - p.x, dz = q.z - p.z, l = dx * a.dirX + dz * a.dirZ, t = -dx * a.dirZ + dz * a.dirX;
+      if (l > -2.5 && l < 13 && Math.abs(t) < 1.9) return { a, t };
+    }
+    return null;
   };
 
   function majPersonne(q, dt, now, corps, camera, etat) {
+    if (q.saluePlus > 0) q.saluePlus -= dt;
     if (q.cache) {
       q.reste -= dt;
-      const b = blocDe(q, heure);
-      // Sa journée change : il sort.
       if (q.voyage) return;
-      if (q.reste <= 0 || (b && b !== q.bloc && q.tache?.quoi !== "cacher")) {
-        const av = q.tache;
-        sortir(q);
-        nouvelleTache(q);
-        // S'il sortait d'un bâtiment, il apparaît sur le seuil.
-        if (av && LIEUX[av.lieu]) tenir(q, LIEUX[av.lieu].p[0], LIEUX[av.lieu].p[1]);
-      }
+      // Sa journée change, ou son temps dedans est fini : il sort par la porte, pas tous à la même seconde.
+      const b = blocDe(q, heure);
+      const change = b && b !== q.bloc && q.tache?.quoi !== "cacher";
+      if (change && q.retard <= 0 && q.reste > 0) { q.retard = hasard(2, 70); }
+      if (q.retard > 0) { q.retard -= dt; if (q.retard > 0 && q.reste > 0) return; }
+      // La nuit, celui qui dort chez lui y reste : on ne sort pas pour rentrer aussitôt.
+      if (q.reste <= 0 && !change && b && b === q.bloc && b[2].length === 1 && b[2][0] === q.tache) { q.reste = hasard(q.tache.a, q.tache.b); return; }
+      if (q.reste <= 0 || change) sortirDe(q, q.entree, () => nouvelleTache(q));
       return;
+    }
+    // Un seuil : il entre, ou il sort.
+    if (q.seuil) {
+      const s = q.seuil;
+      s.u = Math.min(1, s.u + dt / s.duree);
+      const nx = s.de[0] + (s.vers[0] - s.de[0]) * s.u, nz = s.de[1] + (s.vers[1] - s.de[1]) * s.u;
+      q.vx = (nx - q.x) / dt; q.vz = (nz - q.z) / dt;
+      if (s.l > 0.05) { q.faceX = q.vx; q.faceZ = q.vz; }
+      q.x = nx; q.z = nz;
+      q.fondu = s.entre ? Math.min(1, (1 - s.u) * 1.6) : Math.min(1, s.u * 1.6);
+      if (s.u >= 1) { q.seuil = null; q.fondu = s.entre ? 0 : 1; q.vx = q.vz = 0; s.puis?.(); }
+      if (q.cache) return;
+      return dessiner(q, dt, now, corps, camera, etat);
     }
     // Conversation en cours.
     if (q.tParle > 0) {
       q.tParle -= dt;
       const a = q.avecQui;
-      if (a) { q.faceX = a.x - q.x; q.faceZ = a.z - q.z; }
-      q.vx = q.vz = 0;
+      if (a && !a.cache) {
+        const dx = a.x - q.x, dz = a.z - q.z, d = Math.hypot(dx, dz) || 1;
+        q.faceX = dx; q.faceZ = dz;
+        // La bonne distance pour parler : un peu plus d'un mètre. Trop près, on recule d'un pas ; trop loin, on s'approche.
+        const ecart = d - 1.15;
+        if (q.pas2) petitPas(q, dt);
+        else if (!q.assis && Math.abs(ecart) > (a.assis ? 0.6 : 0.3)) {
+          // Recule d'un pas (ou s'approche) ; si un mur l'en empêche, un pas de côté.
+          if (!avancer(q, (dx / d) * Math.sign(ecart), (dz / d) * Math.sign(ecart), 0.5, dt) && ecart < 0 && !a.pas2) ecarter(q, -dx / d, -dz / d, 0.6);
+        }
+        else { q.vx *= 0.5; q.vz *= 0.5; if (Math.abs(q.vx) + Math.abs(q.vz) < 0.02) q.vx = q.vz = 0; }
+        // De temps en temps un rire, un clin d'œil.
+        q.tMot -= dt;
+        if (q.tMot <= 0) { q.tMot = hasard(3, 8); if (Math.random() < 0.45) q.f.mimique(Math.random() < 0.65 ? 1 : 4, now, 1200); }
+      } else q.tParle = 0;
       if (q.tParle <= 0) q.avecQui = null;
       return dessiner(q, dt, now, corps, camera, etat);
     }
     if (q.chemin) {
-      const cible = q.chemin[q.iChemin];
-      const dx = cible[0] - q.x, dz = cible[1] - q.z, d = Math.hypot(dx, dz);
+      let cible = q.chemin[q.iChemin];
+      let dx = cible[0] - q.x, dz = cible[1] - q.z, d = Math.hypot(dx, dz);
       if (d < 0.35) {
         q.iChemin += 1;
-        if (q.iChemin >= q.chemin.length) faireArrivee(q);
+        q.dMeilleur = 1e9;
+        if (q.iChemin >= q.chemin.length) { faireArrivee(q); return dessiner(q, dt, now, corps, camera, etat); }
+        cible = q.chemin[q.iChemin];
+        dx = cible[0] - q.x; dz = cible[1] - q.z; d = Math.hypot(dx, dz);
       }
-      if (q.chemin) {
-        let vise = q.vit;
-        if (q.titube) vise *= 0.8 + Math.sin(now * 0.0017 + q.phase) * 0.3;
-        let ux = dx / (d || 1), uz = dz / (d || 1);
-        // On s'écarte de ceux qu'on croise, et du perso. Toujours du même côté : celui de droite.
-        let px = 0, pz = 0;
-        for (const o of toutes) {
-          if (o === q || o.cache) continue;
-          const ex = o.x - q.x, ez = o.z - q.z, dd = ex * ex + ez * ez;
-          if (dd > 3.5) continue;
-          const dl = Math.sqrt(dd) || 1;
-          const devant = (ex * ux + ez * uz) / dl;
-          if (devant < 0.2) continue;
-          const f = (1 - dl / 1.87) * devant;
+      let vise = q.vit;
+      if (q.titube) vise *= 0.8 + Math.sin(now * 0.0017 + q.phase) * 0.3;
+      let ux = dx / (d || 1), uz = dz / (d || 1);
+      // On s'écarte de ceux qu'on croise, et du perso. Toujours du même côté : celui de droite.
+      let px = 0, pz = 0;
+      for (const o of toutes) {
+        if (o === q || o.cache) continue;
+        const ex = o.x - q.x, ez = o.z - q.z, dd = ex * ex + ez * ez;
+        if (dd > 3.5) continue;
+        const dl = Math.sqrt(dd) || 1;
+        const devant = (ex * ux + ez * uz) / dl;
+        if (devant < 0.2) continue;
+        const f = (1 - dl / 1.87) * devant;
+        px += -uz * f;
+        pz += ux * f;
+        if (dl < 0.8) vise *= 0.6;
+        // Deux connaissances qui se croisent : on s'arrête un instant.
+        if (dl < 1.7 && o.chemin && !q.dejaParle && !o.dejaParle && !q.voyage && !o.voyage && Math.random() < dt * 0.35) {
+          q.dejaParle = o.dejaParle = hasard(40, 90);
+          parlerAvec(q, o, hasard(6, 14));
+        }
+      }
+      // Un chien en travers : on l'enjambe pas, on le contourne.
+      for (const c of autres().chiens || []) {
+        const ex = c.c.x - q.x, ez = c.c.z - q.z, dl = Math.hypot(ex, ez);
+        if (dl > 1.6 || dl < 0.01) continue;
+        const devant = (ex * ux + ez * uz) / dl;
+        if (devant < 0.2) continue;
+        const f = (1 - dl / 1.6) * devant * 1.2;
+        px += -uz * f;
+        pz += ux * f;
+      }
+      const ex = corps.x - q.x, ez = corps.z - q.z, dl = Math.hypot(ex, ez);
+      if (dl < 2.2 && !corps.abord) {
+        const devant = (ex * ux + ez * uz) / (dl || 1);
+        if (devant > 0) {
+          const f = (1 - dl / 2.2) * 1.6;
           px += -uz * f;
           pz += ux * f;
-          if (dl < 0.8) vise *= 0.6;
-          // Deux connaissances qui se croisent : on s'arrête un instant.
-          if (dl < 1.7 && o.chemin && !q.dejaParle && !o.dejaParle && !q.voyage && !o.voyage && Math.random() < dt * 0.35) {
-            q.dejaParle = o.dejaParle = hasard(40, 90);
-            parlerAvec(q, o, hasard(6, 14));
-          }
+          if (dl < 1) vise *= 0.3;
         }
-        const ex = corps.x - q.x, ez = corps.z - q.z, dl = Math.hypot(ex, ez);
-        if (dl < 2.2 && !corps.abord) {
-          const devant = (ex * ux + ez * uz) / (dl || 1);
-          if (devant > 0) {
-            const f = (1 - dl / 2.2) * 1.6;
-            px += -uz * f;
-            pz += ux * f;
-            if (dl < 1) vise *= 0.3;
-          }
-        }
-        ux += px; uz += pz;
-        const l = Math.hypot(ux, uz) || 1;
-        ux /= l; uz /= l;
-        const k = Math.min(1, dt * 6);
-        q.vx += (ux * vise - q.vx) * k;
-        q.vz += (uz * vise - q.vz) * k;
-        const nx = q.x + q.vx * dt, nz = q.z + q.vz * dt;
-        // Jamais à travers un mur, même en s'écartant.
-        const i = versI(nx), j = versJ(nz), av = idc(versI(q.x), versJ(q.z));
-        const c = i >= 0 && j >= 0 && i < NX && j < NZ ? idc(i, j) : -1;
-        if (c >= 0 && !carte.B[c] && Math.abs(carte.H[c] - carte.H[av]) <= MARCHE_MAX) {
-          q.x = nx;
-          q.z = nz;
-          q.bloque = 0;
-        } else {
-          q.bloque += dt;
-          const px2 = q.x + (dx / (d || 1)) * vise * dt, pz2 = q.z + (dz / (d || 1)) * vise * dt;
-          q.x = px2; q.z = pz2;
-          if (q.bloque > 1.5) { allerVers(q, q.viseX, q.viseZ); q.bloque = 0; }
-        }
-        q.faceX = q.vx; q.faceZ = q.vz;
       }
+      // Une voiture vient : on s'en écarte, du côté où l'on est déjà.
+      const v = voitureQuiVient(q);
+      if (v) { const s = v.t >= 0 ? 1 : -1; px += -v.a.dirZ * s * 2.2; pz += v.a.dirX * s * 2.2; }
+      ux += px; uz += pz;
+      const l = Math.hypot(ux, uz) || 1;
+      ux /= l; uz /= l;
+      if (avancer(q, ux, uz, vise, dt)) q.bloque = Math.max(0, q.bloque - dt);
+      else q.bloque += dt;
+      // Il n'avance plus vers son prochain point (un mur, une voiture arrêtée, quelqu'un) : il cherche un autre chemin ; au bout de trois, il fait autre chose.
+      if (d < q.dMeilleur - 0.05) { q.dMeilleur = d; q.tProgres = 0; } else q.tProgres += dt;
+      if (q.bloque > 1.2 || q.tProgres > 2.5) {
+        q.bloque = 0; q.tProgres = 0; q.dMeilleur = 1e9;
+        q.essais += 1;
+        if (q.essais > 3) { q.chemin = null; q.arrive = true; q.reste = Math.min(q.reste, hasard(2, 6)); if (q.tache?.quoi === "dedans" || q.tache?.quoi === "cacher") q.tache = { ...q.tache, quoi: "attendre" }; }
+        else allerVers(q, q.viseX, q.viseZ);
+      }
+      if (q.vx || q.vz) { q.faceX = q.vx; q.faceZ = q.vz; }
+      reagir(q, dt, now, corps);
     } else if (q.cherche) {
       q.vx = q.vz = 0;
     } else if (q.arrive && q.tache) {
       // Sur place : ce qu'il fait là.
       q.reste -= dt;
-      q.vx *= Math.max(0, 1 - dt * 8);
-      q.vz *= Math.max(0, 1 - dt * 8);
       const quoi = q.tache.quoi;
-      if (quoi === "balayer") {
-        // Trois petits pas d'un côté, trois de l'autre, un nuage de poussière.
-        const u = Math.sin(now * 0.0012 + q.phase);
-        q.vx = Math.cos(q.phase) * u * 0.32;
-        q.vz = Math.sin(q.phase) * u * 0.32;
-        q.x = q.ax + Math.cos(q.phase) * Math.sin(now * 0.0012 + q.phase) * -0.8 * 0.4;
-        q.z = q.az + Math.sin(q.phase) * Math.sin(now * 0.0012 + q.phase) * -0.8 * 0.4;
+      if (q.pas2) petitPas(q, dt);
+      else { q.vx = q.vz = 0; }
+      if (quoi === "dormir") {
+        // Assis par terre dans son coin, il ronfle : la bulle au nez, des Z.
+        q.tMot -= dt;
+        if (q.tMot <= 0) { q.tMot = 30; q.f.mimique(9, now, 3.6e6); }
+      } else if (q.assis || q.adosse) {
+        if (!q.salue) { q.faceX = q.place ? q.place.fx : q.faceX; q.faceZ = q.place ? q.place.fz : q.faceZ; }
+        // Deux voisins de banc se mettent à parler.
+        if (q.place && !q.dejaParle && Math.random() < dt * 0.05) {
+          const o = toutes.find((o) => o !== q && o.assis && !o.cache && !o.tParle && Math.hypot(o.x - q.x, o.z - q.z) < 1.6);
+          if (o) { q.dejaParle = o.dejaParle = hasard(40, 80); parlerAvec(q, o, hasard(8, 18)); }
+        }
+      } else if (quoi === "balayer" && !q.pas2) {
+        // Le balai va et vient le long du trottoir ; le corps suit, à petits pas. La vitesse est la vraie dérivée du mouvement : les pieds ne glissent pas.
+        if (q.axeBalai) {
+          q.tBalai += dt;
+          const w = 1.2, a = 0.32, s = -a * Math.sin(w * q.tBalai), v = -a * w * Math.cos(w * q.tBalai);
+          q.x = q.ax + q.axeBalai[0] * s; q.z = q.az + q.axeBalai[1] * s;
+          q.vx = q.axeBalai[0] * v; q.vz = q.axeBalai[1] * v;
+          q.faceX = q.vx || q.faceX; q.faceZ = q.vz || q.faceZ;
+        }
       } else if (quoi === "travailler") {
         // Il va et vient autour de son travail, avec des temps d'arrêt.
-        q.vaEt -= dt;
-        if (q.vaEt <= 0 && !q.chemin) {
+        q.vaEt = (q.vaEt ?? 0) - dt;
+        if (q.vaEt <= 0 && !q.pas2) {
           q.vaEt = hasard(4, 12);
           const c = chercheur.proche(q.ax + hasard(-3.2, 3.2), q.az + hasard(-3.2, 3.2));
-          if (c >= 0 && Math.random() < 0.8) q.pas2 = [X0 + ((c % NX) + 0.5) * CELL, Z0 + (Math.floor(c / NX) + 0.5) * CELL];
-        }
-        if (q.pas2) {
-          const dx = q.pas2[0] - q.x, dz = q.pas2[1] - q.z, d = Math.hypot(dx, dz);
-          if (d < 0.2) q.pas2 = null;
-          else {
-            const nx = q.x + (dx / d) * q.vit * 0.75 * dt, nz = q.z + (dz / d) * q.vit * 0.75 * dt;
-            const c = idc(versI(nx), versJ(nz));
-            if (carte.B[c] || Math.abs(carte.H[c] - carte.H[idc(versI(q.x), versJ(q.z))]) > MARCHE_MAX) q.pas2 = null;
-            else { q.vx = (dx / d) * q.vit * 0.75; q.vz = (dz / d) * q.vit * 0.75; q.x = nx; q.z = nz; q.faceX = dx; q.faceZ = dz; }
-          }
+          // Pas là où un autre travaille déjà : deux maçons ne se marchent pas dessus.
+          if (c >= 0 && Math.random() < 0.8) { const [x, z] = centreDe(c); if (chercheur.voit(q.x, q.z, x, z) && toutes.every((o) => o === q || o.cache || (Math.hypot(o.x - x, o.z - z) > 1.2 && (!o.pas2 || Math.hypot(o.pas2.x - x, o.pas2.z - z) > 1.2)))) q.pas2 = { x, z, v: q.vit * 0.75 }; }
         }
       } else if (quoi === "parler" && !q.dejaParle) {
         // Il y a quelqu'un d'autre ici ? On se parle.
         for (const o of toutes) {
-          if (o === q || o.cache || o.tParle > 0 || o.chemin) continue;
+          if (o === q || o.cache || o.tParle > 0 || o.chemin || o.seuil || o.voyage) continue;
           const dd = (o.x - q.x) ** 2 + (o.z - q.z) ** 2;
           if (dd < 9) { q.dejaParle = o.dejaParle = hasard(30, 70); parlerAvec(q, o, Math.min(q.reste, hasard(10, 24))); break; }
         }
@@ -513,40 +796,168 @@ export function creerGens(scene, solides, autres) {
         const a = now * 0.0006 + q.phase;
         q.faceX = Math.cos(a);
         q.faceZ = Math.sin(a);
+      } else if (!q.pas2) {
+        // Il attend : il regarde passer les gens, la rue, puis de l'autre côté.
+        q.tRegard -= dt;
+        if (q.tRegard <= 0) {
+          q.tRegard = hasard(3, 9);
+          const o = toutes.find((o) => o !== q && !o.cache && o.chemin && Math.hypot(o.x - q.x, o.z - q.z) < 12);
+          if (o && Math.random() < 0.6) { q.faceX = o.x - q.x; q.faceZ = o.z - q.z; }
+          else { const r = versLaRue(q.x, q.z), a = hasard(-1.3, 1.3), c = Math.cos(a), s = Math.sin(a); q.faceX = r[0] * c - r[1] * s; q.faceZ = r[0] * s + r[1] * c; }
+        }
       }
-      // Tourner la tête vers le perso quand il passe tout près.
-      const ex = corps.x - q.x, ez = corps.z - q.z;
-      if (ex * ex + ez * ez < 6 && !corps.abord) { q.faceX = ex; q.faceZ = ez; }
-      if (q.reste <= 0 || (blocDe(q, heure) && blocDe(q, heure) !== q.bloc)) nouvelleTache(q);
+      reagir(q, dt, now, corps);
+      // Une voiture vient droit sur lui : il se range.
+      if (!q.pas2 && !q.assis && !q.adosse) {
+        const v = voitureQuiVient(q);
+        if (v) { const s = v.t >= 0 ? 1 : -1; lacherPlace(q); ecarter(q, -v.a.dirZ * s, v.a.dirX * s, 2.4); }
+        else {
+          // Deux personnes debout au même endroit : la seconde fait un pas de côté.
+          for (const o of toutes) {
+            if (o === q || o.cache || o.assis) continue;
+            const ex = q.x - o.x, ez = q.z - o.z, dd = Math.hypot(ex, ez);
+            if (dd < 0.55 && toutes.indexOf(o) < toutes.indexOf(q)) { ecarter(q, dd > 0.01 ? ex / dd : 1, dd > 0.01 ? ez / dd : 0, 0.7); break; }
+          }
+        }
+      }
+      // Fin de la tâche, ou sa journée change : il se lève et passe à autre chose. Quand l'heure change, pas tous à la même seconde.
+      const b = blocDe(q, heure);
+      const change = b && b !== q.bloc;
+      if (change && q.retard <= 0) q.retard = hasard(1, 60);
+      if (q.retard > 0) { q.retard -= dt; if (q.retard <= 0) q.reste = 0; }
+      if (q.reste <= 0 && !q.pas2 && !q.salue) {
+        if (q.voyage) q.reste = 5;
+        else if (q.place) {
+          // Se lever : un pas pour quitter le banc ou le poteau, puis la suite.
+          const p = q.place;
+          lacherPlace(q);
+          q.pas2 = { x: p.debout[0], z: p.debout[1], libre: true, v: 0.7, puis: () => nouvelleTache(q) };
+        } else nouvelleTache(q);
+      }
     } else nouvelleTache(q);
     if (q.dejaParle) { q.dejaParle -= dt; if (q.dejaParle <= 0) q.dejaParle = 0; }
     dessiner(q, dt, now, corps, camera, etat);
   }
+  // Ce qu'il fait quand le perso passe : il le regarde, le salue parfois de la main, lui laisse la place s'il vient sur lui.
+  function reagir(q, dt, now, corps) {
+    if (corps.abord) return;
+    const ex = corps.x - q.x, ez = corps.z - q.z, d = Math.hypot(ex, ez), memeEtage = Math.abs(corps.y - q.y) < 1.5;
+    if (d < 4 && memeEtage && !q.vuJoueur) {
+      q.vuJoueur = true;
+      if (q.saluePlus <= 0 && !q.tParle && q.tache?.quoi !== "dormir" && Math.random() < 0.55 && (!q.chemin || ex * q.vx + ez * q.vz > 0)) { q.salue = 1.8; q.saluePlus = hasard(60, 150); q.f.geste("wave", now, 1800); }
+    } else if (d > 5.5) q.vuJoueur = false;
+    if (q.salue > 0) { q.salue -= dt; if (q.salue <= 0) q.salue = 0; if (!q.chemin) { q.faceX = ex; q.faceZ = ez; } }
+    if (q.chemin || !memeEtage || q.tache?.quoi === "dormir") return;
+    if (d < 2.5) { q.faceX = ex; q.faceZ = ez; }
+    // Trop près : il lui laisse la place, d'un pas en arrière ou de côté.
+    if (d < 0.8 && !q.assis && !q.pas2) { lacherPlace(q); ecarter(q, -ex / (d || 1), -ez / (d || 1)); }
+  }
+  // Sortir d'un bâtiment : il apparaît sur le seuil, dans l'encadrement de la porte, et fait un pas dehors.
+  function sortirDe(q, e, puis) {
+    q.cache = false;
+    q.f.montrer(true);
+    q.retard = 0;
+    if (e) {
+      q.x = e.e.x + e.e.nx * 0.3; q.z = e.e.z + e.e.nz * 0.3;
+      q.y = hauteurEn(...e.devant);
+      passerSeuil(q, e.devant, false, q.y, puis);
+    } else {
+      q.y = hauteurEn(q.x, q.z);
+      passerSeuil(q, [q.x, q.z], false, q.y, puis);
+    }
+  }
   function dessiner(q, dt, now, corps, camera, etat) {
-    const yv = hauteurEn(q.x, q.z);
+    const yv = q.seuil ? q.seuil.y : q.assis && q.place ? q.place.y : hauteurEn(q.x, q.z);
     // Les marches se montent, elles ne se téléportent pas : le corps rejoint doucement la hauteur du sol.
     q.y += (yv - q.y) * Math.min(1, dt * 11);
     const vu = (q.x - corps.x) ** 2 + (q.z - corps.z) ** 2 < 6400;
-    q.f.maj(q.x, q.y, q.z, q.vx, q.vz, camera, now, dt, etat.teinte, vu, q.faceX, q.faceZ);
+    const f = q.f;
+    f.fondu = q.fondu;
+    f.assis = q.assis;
+    f.appui = q.adosse && q.place ? q.place.poteau : null;
+    f.solY = q.assis && q.place ? q.place.sol : null;
+    f.maj(q.x, q.y, q.z, q.vx, q.vz, camera, now, dt, etat.teinte, vu, q.faceX, q.faceZ);
+  }
+  // Son emprise pour le perso : un hexagone de 22 cm de rayon, seulement s'il est là, entier, et près du perso.
+  function poserSolide(q, corps) {
+    const s = q.solide;
+    if (q.cache || q.fondu < 0.6 || corps.abord || Math.abs(q.x - corps.x) > 10 || Math.abs(q.z - corps.z) > 10) { s.minX = s.maxX = 1e9; return; }
+    const r = 0.22;
+    for (let k = 0; k < 6; k += 1) { s.poly[k][0] = q.x + Math.cos((k * Math.PI) / 3) * r; s.poly[k][1] = q.z + Math.sin((k * Math.PI) / 3) * r; }
+    s.minX = q.x - r; s.maxX = q.x + r; s.minZ = q.z - r; s.maxZ = q.z + r;
+    s.y0 = q.y - 0.1; s.y1 = q.y + 1.8;
+  }
+  // Une voiture à l'arrêt arrête aussi les gens : ses cases comptent dans D tant qu'elle ne repart pas.
+  const garees = new Map();
+  function majVoitures() {
+    const { coche, charretier } = autres();
+    for (const a of [coche, charretier]) {
+      const arretee = a.attend <= 0 && a.v < 0.05 && a.solide.minX < 1e8;
+      const deja = garees.get(a);
+      if (arretee && !deja) {
+        const cases = [], poly = a.solide.poly;
+        for (let j = versJ(a.solide.minZ); j <= versJ(a.solide.maxZ); j += 1) for (let i = versI(a.solide.minX); i <= versI(a.solide.maxX); i += 1) {
+          if (i < 0 || j < 0 || i >= NX || j >= NZ) continue;
+          const x = X0 + (i + 0.5) * CELL, z = Z0 + (j + 0.5) * CELL;
+          if (dedansP(poly, x, z) || bordP(poly, x, z) < 0.3) { const c = idc(i, j); carte.D[c] += 1; cases.push(c); }
+        }
+        garees.set(a, cases);
+      } else if (!arretee && deja) {
+        for (const c of deja) carte.D[c] -= 1;
+        garees.delete(a);
+      }
+    }
+  }
+  // Où descend un voyageur : au bout d'une voiture, côté quai, sur une case d'où l'on peut aller en ville. Chacun la sienne.
+  function descenteTrain(q, train, but) {
+    const essais = [];
+    for (const w of train.rame.vehicules) if (w.type === "voiture") for (const s of [1, -1]) essais.push([w, s]);
+    const k0 = q.g % essais.length;
+    for (let k = 0; k < essais.length; k += 1) {
+      const [w, s] = essais[(k0 + k) % essais.length];
+      const p = w.g.position, dem = (w.longueur || 14) / 2 - 0.7;
+      // Le quai est à l'est de la voie.
+      let nx = -w.dirZ, nz = w.dirX;
+      if (nx < 0) { nx = -nx; nz = -nz; }
+      const px = p.x + w.dirX * dem * s, pz = p.z + w.dirZ * dem * s;
+      const c = chercheur.proche(px + nx * 2.1, pz + nz * 2.1);
+      if (c < 0) continue;
+      const [cx, cz] = centreDe(c);
+      if (Math.hypot(cx - px - nx * 2.1, cz - pz - nz * 2.1) > 1.6) continue;
+      if (toutes.some((o) => o !== q && !o.cache && Math.hypot(o.x - cx, o.z - cz) < 1)) continue;
+      const ch = chercheur.trouve(cx, cz, but[0], but[1]);
+      if (ch) return { porte: [px + nx * 1.5, pz + nz * 1.5], pied: [cx, cz], ch };
+    }
+    return null;
+  }
+  // La portière la plus proche du train, pour y monter.
+  function portiereTrain(q, train) {
+    let mieux = null, md = 1e9;
+    for (const w of train.rame.vehicules) {
+      if (w.type !== "voiture") continue;
+      let nx = -w.dirZ, nz = w.dirX;
+      if (nx < 0) { nx = -nx; nz = -nz; }
+      for (const s of [1, -1]) {
+        const dem = (w.longueur || 14) / 2 - 0.7, x = w.g.position.x + w.dirX * dem * s + nx * 1.5, z = w.g.position.z + w.dirZ * dem * s + nz * 1.5, d = Math.hypot(x - q.x, z - q.z);
+        if (d < md) { md = d; mieux = [x, z]; }
+      }
+    }
+    return md < 12 ? mieux : null;
   }
   // Le train à quai, la diligence arrêtée, le chariot à décharger : ceux que ça concerne réagissent.
   function majEvenements(dt, corps) {
     const { train, coche, charretier } = autres();
     const aQuai = train.etat === "arret" && train.cible === 0;
     for (const q of toutes) {
-      if (q.role === "gare" && !q.cache && aQuai && !q.surQuai) {
+      if (q.voyage || q.cache || q.seuil) continue;
+      if (q.role === "gare" && aQuai && !q.surQuai) {
         q.surQuai = true;
-        q.tache = T("quai2", "attendre", 30, 60);
-        q.arrive = false;
-        allerVers(q, LIEUX.quai2.p[0], LIEUX.quai2.p[1]);
+        nouvelleTache(q, T("quai2", "attendre", 30, 60));
       }
       if (q.role === "gare" && !aQuai) q.surQuai = false;
-      if (q.role === "commis" && !q.cache && charretier.pause > 0 && !q.decharge && dansHeure(heure, 8, 19)) {
+      if (q.role === "commis" && charretier.pause > 0 && !q.decharge && dansHeure(heure, 8, 19)) {
         q.decharge = true;
-        q.tache = T("chariot", "travailler", charretier.pause, charretier.pause + 2);
-        q.arrive = false;
-        q.reste = charretier.pause;
-        allerVers(q, LIEUX.chariot.p[0], LIEUX.chariot.p[1]);
+        nouvelleTache(q, T("chariot", "travailler", charretier.pause, charretier.pause + 2));
       }
       if (q.role === "commis" && charretier.pause <= 0) q.decharge = false;
     }
@@ -554,75 +965,111 @@ export function creerGens(scene, solides, autres) {
     for (const q of voyageurs) {
       if (q.voyage === "absent") {
         q.delai = (q.delai ?? hasard(0, 8)) - dt;
-        const veh = q.role === "coche" ? coche : train;
         const ok = q.role === "coche" ? coche.pause > 0 && coche.pause < 66 : aQuai && train.attend > 20;
-        if (ok && q.delai <= 0 && dansHeure(heure, 6, 22)) {
-          // Il descend : du marchepied de sa voiture, ou de la portière.
-          let x, z;
-          if (q.role === "coche") { x = veh.g.position.x + Math.sin(veh.g.rotation.y) * 1.0; z = veh.g.position.z + Math.cos(veh.g.rotation.y) * 1.0; } else {
-            const w = train.rame.vehicules[3 + (q.g % 2)];
-            const c = Math.cos(w.yaw), s = Math.sin(w.yaw);
-            const ex = (q.g % 3 === 0 ? 1 : -1) * 6.7;
-            const qx = w.g.position.x + c * ex, qz = w.g.position.z - s * ex;
-            x = qx + 2.6;
-            z = qz;
+        if (!ok || q.delai > 0 || !dansHeure(heure, 6, 22)) continue;
+        q.delai = hasard(1, 6);
+        const but = LIEUX[q.vers].p;
+        let d = null;
+        if (q.role === "coche") {
+          // Il descend du marchepied, sur le flanc de la voiture.
+          const g = coche.g, sx = Math.sin(g.rotation.y), sz = Math.cos(g.rotation.y);
+          for (const s of [1, -1]) {
+            const c = chercheur.proche(g.position.x + sx * 1.6 * s, g.position.z + sz * 1.6 * s);
+            if (c < 0) continue;
+            const pied = centreDe(c), ch = chercheur.trouve(pied[0], pied[1], but[0], but[1]);
+            if (ch) { d = { porte: [g.position.x + sx * 1.15 * s, g.position.z + sz * 1.15 * s], pied, ch }; break; }
           }
-          sortir(q);
-          tenir(q, x, z);
-          q.voyage = "arrive";
-          q.tache = T(q.vers, "dedans", 90, 180);
-          q.arrive = false;
-          q.reste = hasard(90, 180);
-          allerVers(q, LIEUX[q.vers].p[0], LIEUX[q.vers].p[1]);
-          q.delai = hasard(1, 6);
-        }
+        } else d = descenteTrain(q, train, but);
+        if (!d) continue;
+        q.cache = false;
+        q.f.montrer(true);
+        q.x = d.porte[0]; q.z = d.porte[1];
+        q.y = hauteurEn(...d.pied);
+        q.voyage = "arrive";
+        q.tache = T(q.vers, "dedans", 90, 180);
+        q.entree = entreeDe(q.tache);
+        q.reste = hasard(90, 180);
+        q.arrive = false;
+        // Il pose le pied sur le quai, puis prend son chemin.
+        passerSeuil(q, d.pied, false, q.y, () => { q.chemin = d.ch; q.iChemin = 0; q.dMeilleur = 1e9; q.essais = 0; });
       } else if (q.voyage === "arrive") {
         if (q.cache) {
           q.reste -= dt;
           if (q.reste <= 0) {
-            // Il ressort et va attendre son train.
-            sortir(q);
-            q.voyage = "repart";
-            const dest = q.role === "coche" ? LIEUX.rueDili : LIEUX[["quai1", "quai2", "quai3"][q.g % 3]];
-            q.tache = T(q.role === "coche" ? "rueDili" : ["quai1", "quai2", "quai3"][q.g % 3], "attendre", 400, 500);
-            q.arrive = false;
-            q.reste = 450;
-            allerVers(q, dest.p[0] + hasard(-1, 1), dest.p[1] + hasard(-1, 1));
+            // Il ressort et va attendre son train, ou sa diligence.
+            sortirDe(q, q.entree, () => {
+              q.voyage = "repart";
+              const lieu = q.role === "coche" ? "rueDili" : ["quai1", "quai2", "quai3"][q.g % 3];
+              q.tache = T(lieu, "attendre", 400, 500);
+              q.arrive = false;
+              q.reste = 450;
+              // Un banc de la gare, s'il y en a un de libre.
+              const p = placeLibre(sieges, LIEUX[lieu].p, 12);
+              if (p) { p.pris = q; q.place = p; allerVers(q, ...p.debout); } else allerVers(q, LIEUX[lieu].p[0] + hasard(-1, 1), LIEUX[lieu].p[1] + hasard(-1, 1));
+            });
           }
+        } else if (!q.chemin && !q.cherche && !q.seuil && q.arrive && q.tache?.quoi !== "dedans") {
+          // Il n'a pas trouvé son chemin : il rentre à la gare, et l'on n'en parle plus.
+          passerSeuil(q, [q.x, q.z], true, q.y, () => { entrerDans(q, 0); q.voyage = "absent"; q.delai = hasard(60, 160); });
         }
-      } else if (q.voyage === "repart") {
-        // Le train est là, depuis un moment : il monte.
+      } else if (q.voyage === "repart" && !q.cache && !q.seuil && !q.pas2) {
+        // Le train est là, depuis un moment : il se lève, et monte par la portière la plus proche.
         const ok = q.role === "coche" ? coche.pause > 0 && coche.pause < 25 : aQuai && train.attend < 22;
-        if (ok && q.arrive) { q.voyage = "absent"; q.cache = true; q.f.montrer(false); q.delai = hasard(30, 120); }
+        if (ok && q.arrive && q.place) {
+          const p = q.place;
+          lacherPlace(q);
+          q.pas2 = { x: p.debout[0], z: p.debout[1], libre: true, v: 0.7 };
+        } else if (ok && q.arrive) {
+          let vers = [q.x, q.z];
+          if (q.role === "coche") { const g = coche.g, sx = Math.sin(g.rotation.y), sz = Math.cos(g.rotation.y), s = (q.x - g.position.x) * sx + (q.z - g.position.z) * sz > 0 ? 1 : -1; vers = [g.position.x + sx * 1.15 * s, g.position.z + sz * 1.15 * s]; }
+          else vers = portiereTrain(q, train) || vers;
+          lacherPlace(q);
+          passerSeuil(q, vers, true, q.y, () => { entrerDans(q, 0); q.voyage = "absent"; q.delai = hasard(30, 120); });
+        }
       }
     }
   }
 
+  let horloge = 0;
   return {
     liste: toutes,
     get carte() { return carte; },
     trouve: (ax, az, bx, bz) => chercheur?.trouve(ax, az, bx, bz),
+    // Pour les bêtes : une ligne droite libre ? une case libre ?
+    voit: (ax, az, bx, bz) => (chercheur ? chercheur.voit(ax, az, bx, bz) : true),
+    libre: (x, z) => (carte ? libre(cellule(x, z)) : true),
     get pret() { return pret; },
     // Les lanternes qu'ils portent.
     lampes(etat) {
       const l = [];
       if (etat.lampes < 0.05) return l;
-      for (const q of toutes) if (q.lanterne && !q.cache) l.push({ x: q.x + 0.3, y: q.y + 0.85, z: q.z + 0.1, r: 7, c: [1, 0.66, 0.34], i: 3.4 * etat.lampes, phase: 2 });
+      for (const q of toutes) if (q.lanterne && !q.cache) l.push({ x: q.x + 0.3, y: q.y + 0.85, z: q.z + 0.1, r: 7, c: [1, 0.66, 0.34], i: 3.4 * etat.lampes * q.fondu, phase: 2 });
       return l;
     },
     maj(dt, now, corps, camera, etat) {
       tour += 1;
+      horloge = now;
       if (etat.heure !== undefined) heure = etat.heure;
       if (!pret) demarrer();
+      majVoitures();
       // Au plus un chemin calculé par image, et pas à chaque image.
       if (file.length && tour % 2 === 0) {
         const q = file.shift();
         const p = chercheur.trouve(q.x, q.z, q.viseX, q.viseZ);
         q.cherche = false;
-        if (p && p.length) { q.chemin = p; q.iChemin = 0; } else { q.chemin = null; q.arrive = true; }
+        q.dMeilleur = 1e9; q.tProgres = 0; q.bloque = 0;
+        if (p && p.length) { q.chemin = p; q.iChemin = 0; } else {
+          // Pas de chemin : il reste là un moment, puis fait autre chose (et n'entre pas par une porte qu'il n'atteint pas).
+          q.chemin = null; q.arrive = true; q.reste = Math.min(q.reste, hasard(3, 8));
+          if (q.tache && (q.tache.quoi === "dedans" || q.tache.quoi === "cacher")) q.tache = { ...q.tache, quoi: "attendre" };
+          lacherPlace(q);
+        }
       }
       majEvenements(dt, corps);
-      for (const q of toutes) if (!(q.voyage && q.cache)) majPersonne(q, dt, now, corps, camera, etat);
+      for (const q of toutes) {
+        if (!(q.voyage && q.cache)) majPersonne(q, dt, now, corps, camera, etat);
+        poserSolide(q, corps);
+      }
     },
   };
 }
