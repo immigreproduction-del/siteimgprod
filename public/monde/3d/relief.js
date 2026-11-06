@@ -423,6 +423,9 @@ function affleurementsDe(i, j) {
   // Leur densité : nulle près de la ville et sur les plateaux, forte à l'ouest et au nord-ouest.
   const ouest = lisse(-150, -900, cx), nordOuest = lisse(-200, -700, cz) * lisse(200, -300, cx);
   const dens = lisse(260, 520, r) * (0.18 + ouest * 0.4 + nordOuest * 0.35) * (1 - lisse(1200, 1500, cx)) * (1 - lisse(-700, -900, cz) * 0.8) * (1 - lisse(1000, 1300, cz));
+  /* Densité nulle : la case reste vide. Sans ce garde-fou, le tirage de la case (0, 0) vaut exactement 0 (le sinus de 0) et passe le test hA > dens :
+     un tas de gros blocs tombait en pleine ville, derrière H.R. Putnan's. */
+  if (dens <= 0) { casesA.set(c, l); return l; }
   for (let k = 0; k < 2; k += 1) {
     if (hA(i, j, k) > dens) continue;
     const x = cx + (hA(i, j, k + 3) - 0.5) * CASE_A * 0.8, z = cz + (hA(i, j, k + 5) - 0.5) * CASE_A * 0.8;
