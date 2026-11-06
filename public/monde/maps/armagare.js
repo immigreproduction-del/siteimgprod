@@ -1870,9 +1870,9 @@
       c.fillRect(x - 5, win[1] + 30, 10, win[3]);
       c.fillRect(x - 32, win[1] + 44, 64, 7);
     }
-    // La fumée de la loco qui passe devant la vitre.
+    // La fumée de la loco qui passe devant la vitre (le fantôme ne fume pas : sa brume basse traîne au ras du pays, effetsFantome).
     c.fillStyle = "rgba(255, 255, 255, .35)";
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < (fant ? 0 : 5); i += 1) {
       const x = win[0] + win[2] - ((age * 300 + i * 190) % (win[2] + 200));
       c.beginPath();
       c.arc(x, win[1] + 40 + Math.sin(age * 2 + i) * 14, 40 + i * 6, 0, TAU);
@@ -1892,17 +1892,25 @@
     rr(c, 680, 590, 520, 150, 22);
     inked(c, "#9c6a3a", 5);
     const drawArt = Art();
+    toi.pret = false;
     if (drawArt && me) {
       const ghost = { ...me, body: { ...me.body, vx: 0, vy: 0, sit: true, ground: {}, aisle: false, climb: false, hop: false, d: -1 }, anim: { ...me.anim, turn: -1 }, vanish: 0, appear: 0 };
-      c.save();
-      c.translate(930, 594);
-      c.scale(2.6, 2.6);
-      drawArt.drawCharacter(c, ghost, 0, 0, performance.now());
-      c.restore();
+      const assis = (g) => {
+        g.translate(930, 594);
+        g.scale(2.6, 2.6);
+        drawArt.drawCharacter(g, ghost, 0, 0, performance.now());
+      };
+      // Dans le fantôme, on te peint à part : ce qu'on voit par la vitre s'arrêtera à ta silhouette (effetsFantome).
+      if (fant) toiAPart(c, k, bump, assis);
+      else {
+        c.save();
+        assis(c);
+        c.restore();
+      }
     }
     c.restore();
     Ink.signText(c, trip.fantome ? "DIRECTION : ARMADILLO" : `DIRECTION : ${(Maps.gare?.name || "Gare Kafville").toUpperCase()}`, W / 2, 62, { size: 40, color: trip.fantome ? "#d6e8ff" : "#ffd23e", seed: 5, line: 6 });
-    if (fant) return effetsFantome(c, age, fant);
+    if (fant) return effetsFantome(c, age, fant, bump);
     if (age > TRIP.length - 0.4) {
       c.fillStyle = `rgba(6, 4, 18, ${clamp((age - TRIP.length + 0.4) / 0.6, 0, 1)})`;
       c.fillRect(0, 0, W, H);
@@ -2013,8 +2021,8 @@
       sfx("vapeur", x, 700, 0.9);
       puff(x, y, 8, t, { size: 1.1, vy: -160, color: "250, 250, 255", life: 2 });
     }
-    // La loco fume : un panache régulier, plus fort quand elle tire.
-    if (train) {
+    // La loco fume : un panache régulier, plus fort quand elle tire (pas le fantôme : il n'a que sa brume, brumeSurLaVoie).
+    if (train && !train.fantome) {
       const strong = train.state === "depart" || (train.state === "arrive" && train.speed > 40);
       const every = strong ? 0.18 : 0.6;
       const [x, y] = chimneyAt(train.head);
@@ -2231,7 +2239,9 @@
     onImage(ctx, (c) => {
       water(c, t, train, dt);
       drawDrops(c, dt);
+      brumeSurLaVoie(c, t, false);
       if (train) dessinerTrain(c, train, t, crowd);
+      brumeSurLaVoie(c, t, true);
       drawPuffs(c, t, dt);
       drawWeeds(c, t);
       drawDust(c, t);
@@ -2373,15 +2383,23 @@
     const x = me.body.x / K, y = lineAbove(me);
     if (fantome.departure !== null || fantome.cadre || trip.departure || aboard.has(me.id)) return;
     if (train || !voieLibre(t)) {
-      say("bouton", x, y, "La sonnette ne sonne pas. Un vrai train est en route.", t, { dur: 2.8 });
+      say("bouton", x, y, sonnetteDit("muette"), t, { dur: 2.2 });
       return;
     }
     // Il ne vient pas tout de suite : d'abord la brume qui monte sur la voie, un sifflet au loin (attenteFantome).
     Object.assign(fantome, { departure: t + PERIOD - T.arrive + ATTENTE, dir: 1, retour: false, vu: -1, attente: 0 });
     sfx("clac", x, 600, 0.5);
-    say("bouton", x, y, "Dring, tout bas. Au loin, un sifflet qui n'est sur aucun horaire.", t, { dur: 3.4 });
+    say("bouton", x, y, sonnetteDit("appel"), t, { dur: 2.6 });
     ouvrirLa3D();
   }
+  /* Ce qu'elle dit : presque rien. Elle ne s'explique pas (un vrai train en route, la voie prise) ; quand elle sonne, ce n'est pas
+     ici. Chaque fois la phrase d'après, pour qu'on ne la lise pas deux fois de suite. */
+  const SONNETTE = {
+    muette: ["Elle ne sonne pas.", "Pas maintenant.", "Rien. Le laiton est froid."],
+    appel: ["Ça sonne. Ailleurs.", "Quelque chose a entendu.", "Au loin, on a répondu."],
+  };
+  const sonnetteDits = { muette: 0, appel: 0 };
+  const sonnetteDit = (quoi) => SONNETTE[quoi][sonnetteDits[quoi]++ % SONNETTE[quoi].length];
   // La sonnette : une rosace de bois sombre, un bouton de laiton qui s'enfonce quand on le tient.
   function dessinerBouton(c) {
     const enfonce = fantome.appui !== 0;
@@ -2415,15 +2433,11 @@
     drawTrain(c, tr, t, crowd);
     c.restore();
   }
-  // Une brume froide au ras des roues, et ses bruits : la vapeur à l'arrivée, les portes.
+  // Ses bruits : la vapeur à l'arrivée, les portes (sa brume, au ras des roues, est dessinée par brumeSurLaVoie).
   function brumeFantome(t, dt) {
     const tr = train;
     attenteFantome(t, dt, tr);
     if (!tr?.fantome) { fantome.vu = -1; return; }
-    if (Math.random() < dt * 6) {
-      const x = trainX(tr.head - Math.random() * LENGTH);
-      puff(x, RAIL - 18 - Math.random() * 30, 1, t, { size: 0.7 + Math.random() * 0.6, vx: (Math.random() - 0.5) * 30, vy: -10, color: "214, 230, 255", life: 2.8 });
-    }
     const avant = fantome.vu;
     fantome.vu = tr.phase + (tr.state === "depart" ? 1000 : 0);
     if (avant < 0) return;
@@ -2433,20 +2447,145 @@
     if (passe(T.open - 0.6) || passe(T.close)) sfx("portes", 1000, 800, 0.3);
     if (passe(1000.2)) sfx("vapeur", 1000, 900, 0.25);
   }
-  // Entre la sonnette et le train : la brume froide monte sur la voie, de plus en plus épaisse ; un sifflet au loin, puis la vapeur.
+  // Entre la sonnette et le train : un sifflet au loin, puis la vapeur (la brume qui monte sur la voie : brumeSurLaVoie).
   function attenteFantome(t, dt, tr) {
     if (fantome.departure === null || tr?.fantome || fantome.retour) { fantome.attente = -1; return; }
     const reste = fantome.departure - (PERIOD - T.arrive) - t;
     if (reste <= 0) return;
     const k = clamp(1 - reste / ATTENTE, 0, 1);
-    if (Math.random() < dt * (3 + 12 * k)) {
-      puff(60 + Math.random() * 1880, RAIL - 6 - Math.random() * 24, 1, t, { size: 0.6 + Math.random() * 0.7 + k * 0.6, vx: (Math.random() - 0.5) * 18, vy: -5 - Math.random() * 7, color: "214, 230, 255", life: 3.4 });
-    }
     const avant = fantome.attente;
     fantome.attente = k;
     if (avant < 0) return;
     if (avant < 0.3 && k >= 0.3) sfx("sifflet", 40, 700, 0.18);
     if (avant < 0.8 && k >= 0.8) sfx("vapeur", 60, 900, 0.22);
+  }
+  /* Sa brume, sur son horloge : de la sonnette à son entrée en gare, elle rampe sur les rails depuis le côté d'où il vient et
+     s'épaissit (au retour, il arrive avec elle, en deux secondes) ; elle tient tant qu'il est à quai ; quand il repart, elle s'en va
+     avec lui. k : de 0 à 1 jusqu'à son entrée ; part : de 0 à 1 après son départ ; u : depuis qu'elle a commencé. null : pas de brume. */
+  function voileFantome(t) {
+    if (fantome.departure === null) return null;
+    const apres = t - fantome.departure;
+    const debut = T.arrive - PERIOD - (fantome.retour ? 1 : ATTENTE);
+    const k = clamp((apres - debut) / (fantome.retour ? 2.5 : ATTENTE), 0, 1);
+    const part = smooth(0.6, FANTOME_AVANT + 1.8, apres);
+    if (k <= 0 || part >= 1) return null;
+    return { k, part, dir: fantome.dir, u: apres - debut };
+  }
+  /* La nappe : trois bancs de brume dessinés, du fond au devant (sous le bord du quai, derrière le train : on la voit à travers lui ;
+     sur les rails ; sur le sable devant), plus hauts et plus vite devant. Chacun a un dessus en boules fondues, de toutes tailles,
+     cerné d'un trait coloré comme les nuages d'ink.js (pas noir) et souligné d'un liseré clair ; il s'éclaircit vers le bas jusqu'à
+     se perdre dans le sol. Quelques filets minces traînent devant, plus vite. */
+  const NAPPE = [
+    { y: 948, bas: 1012, haut: 34, r: 42, pas: 38, bout: 340, v: 12, d: 0, seed: 3, alpha: 0.7, fill: "212, 224, 241", clair: "#f2f6fd" },
+    { y: 1000, bas: 1084, haut: 44, r: 54, pas: 48, bout: 400, v: 20, d: 0.12, seed: 11, alpha: 0.64, fill: "222, 231, 245", clair: "#f8fbff" },
+    { y: 1066, bas: 1160, haut: 52, r: 64, pas: 58, bout: 460, v: 30, d: 0.24, seed: 23, alpha: 0.58, fill: "230, 237, 248", clair: "#fcfdff" },
+  ];
+  const FILETS = [0, 1, 2].map((n) => ({ y: 910 + n * 16, long: 300 + rand(n + 40) * 220, ep: 13 + rand(n + 41) * 5, v: 40 + rand(n + 42) * 18, x: rand(n + 43) * 3000 }));
+  const ENCRE_BRUME = "rgba(84, 112, 170, .6)";
+  // Derrière le train (devant : false), puis devant lui et ses roues (true).
+  function brumeSurLaVoie(c, t, devant) {
+    const v = voileFantome(t);
+    if (!v) return;
+    c.save();
+    // Au retour, il vient de la droite : sa brume aussi.
+    if (v.dir < 0) {
+      c.translate(2000, 0);
+      c.scale(-1, 1);
+    }
+    // Elle rampe depuis le côté d'où il vient (le fond d'abord), en montant ; au départ, elle se retire derrière lui en s'affaissant.
+    const etendue = (d) => [-500 + 3000 * smooth(d * 0.5, d * 0.5 + 0.75, v.part), -500 + 3000 * clamp((v.k - d) / 0.8, 0, 1)];
+    for (const b of devant ? NAPPE.slice(1) : NAPPE.slice(0, 1)) {
+      const [queue, tete] = etendue(b.d);
+      bancDeBrume(c, b, queue, tete, (0.25 + 0.75 * smooth(b.d + 0.1, b.d + 0.85, v.k)) * (1 - 0.6 * v.part), v.u * b.v, v.u);
+    }
+    if (devant) filetsDeBrume(c, ...etendue(0.12), smooth(0.45, 1, v.k) * (1 - v.part), v.u);
+    c.restore();
+  }
+  /* Un banc de brume, de x1 à x2 : il s'amincit jusqu'à rien sur ses bouts (bout) et monte avec k (0 : rien, à plat sur le sol) ;
+     dx fait glisser ses boules (elles sont attachées à la brume), u les fait respirer. */
+  function bancDeBrume(c, b, x1, x2, k, dx, u, encre = ENCRE_BRUME) {
+    if (k < 0.01 || x2 - x1 < 40) return;
+    const { y, bas, haut, r, pas, bout, seed } = b;
+    const monte = (x) => k * smooth(0, bout, x - x1) * smooth(0, bout, x2 - x);
+    // Ses boules : de toutes tailles, à des hauteurs diverses (une grosse de temps en temps).
+    const j0 = Math.floor((x1 - dx) / pas) - 4;
+    const boules = [];
+    for (let j = j0; j * pas + dx < x2 + 4 * pas; j += 1) {
+      const x = j * pas + dx + (rand(seed + j * 7.3) - 0.5) * pas * 0.3;
+      const a = monte(x);
+      const grosse = rand(seed + j * 3.1 + 77) > 0.75 ? 1.35 : 1;
+      const base = bas - (bas - y) * a;
+      boules.push([x, base - haut * (0.05 + 0.3 * rand(seed + j * 1.7 + 33)) * a, r * (0.65 + 0.45 * rand(seed + j)) * grosse * (1 + 0.07 * Math.sin(u * 0.9 + j * 1.9)) * a]);
+    }
+    const dessus = [];
+    let haute = bas;
+    const n = Math.ceil((x2 - x1) / 6);
+    for (let i = 0; i <= n; i += 1) {
+      const x = x1 + ((x2 - x1) * i) / n;
+      let yh = bas - (bas - y + haut * 0.1) * monte(x);
+      const jb = Math.floor((x - dx) / pas) - j0;
+      for (let j = Math.max(0, jb - 3); j <= Math.min(boules.length - 1, jb + 3); j += 1) {
+        const [cx, cy, R] = boules[j];
+        const d = x - cx;
+        if (d > -R && d < R) yh = Math.min(yh, cy - Math.sqrt(R * R - d * d));
+      }
+      dessus.push([x, yh]);
+      haute = Math.min(haute, yh);
+    }
+    const trait = (dy) => {
+      const p = new Path2D();
+      dessus.forEach(([px, py], i) => (i ? p.lineTo(px, py + dy) : p.moveTo(px, py + dy)));
+      return p;
+    };
+    const forme = trait(0);
+    forme.lineTo(x2, bas);
+    forme.lineTo(x1, bas);
+    forme.closePath();
+    // Pleine en haut, elle se perd vers le bas.
+    const g = c.createLinearGradient(0, haute, 0, bas);
+    g.addColorStop(0, `rgba(${b.fill}, ${b.alpha * 0.9})`);
+    g.addColorStop(0.4, `rgba(${b.fill}, ${b.alpha})`);
+    g.addColorStop(1, `rgba(${b.fill}, 0)`);
+    c.save();
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    c.fillStyle = g;
+    c.fill(forme);
+    c.save();
+    c.clip(forme);
+    c.globalAlpha *= 0.65 * smooth(0, 0.3, k);
+    c.lineWidth = 6;
+    c.strokeStyle = b.clair;
+    c.stroke(trait(4));
+    c.restore();
+    c.globalAlpha *= smooth(0, 0.25, k);
+    c.lineWidth = 2.8;
+    c.strokeStyle = encre;
+    c.stroke(trait(0));
+    c.restore();
+  }
+  // Des filets de brume qui traînent devant elle, plus vite qu'elle : des fuseaux minces, entre x1 et x2.
+  function filetsDeBrume(c, x1, x2, k, u) {
+    if (k < 0.02) return;
+    c.save();
+    c.lineJoin = "round";
+    c.fillStyle = "#eef3fb";
+    c.strokeStyle = ENCRE_BRUME;
+    c.lineWidth = 2.4;
+    for (const f of FILETS) {
+      const x = ((f.x + u * f.v) % 3000) - 500;
+      const a = k * smooth(x1, x1 + 300, x) * smooth(x2, x2 - 300, x);
+      if (a < 0.02) continue;
+      const ep = f.ep * (0.5 + 0.5 * a);
+      c.globalAlpha = 0.85 * a;
+      c.beginPath();
+      c.moveTo(x - f.long / 2, f.y);
+      c.quadraticCurveTo(x - f.long * 0.15, f.y - ep * 1.5, x + f.long / 2, f.y - ep * 0.3);
+      c.quadraticCurveTo(x + f.long * 0.1, f.y + ep * 0.8, x - f.long / 2, f.y);
+      c.fill();
+      c.stroke();
+    }
+    c.restore();
   }
 
   /* Le trajet du fantôme, morceau par morceau, sur son horloge : le pays pâle derrière la vitre, puis un banc de brume qui tient tant
@@ -2522,8 +2661,10 @@
     }
     return e;
   }
-  // Par-dessus la scène : l'allure du fantôme (tout pâlit et bleuit), la brume, le noir du tunnel et ses lanternes. Rend l'état du moment.
-  function effetsFantome(c, a, e) {
+  /* Par-dessus la scène : l'allure du fantôme (tout pâlit et bleuit), la brume, le noir du tunnel et ses lanternes. Rend l'état du moment.
+     Ce qu'on voit par la vitre (la brume, la paroi du tunnel, ses lanternes) passe derrière toi (parLaVitre) : tu restes assis devant,
+     la tête entière ; seules la couleur du fantôme, l'ombre du tunnel et la lueur des lanternes te touchent, comme toute la voiture. */
+  function effetsFantome(c, a, e, bump = 0) {
     const [x0, y0, w, h] = VITRE;
     c.save();
     // Le camaïeu du train pâle : la couleur s'en va, il reste un bleu froid, plus clair.
@@ -2536,69 +2677,59 @@
     c.fillStyle = "rgba(196, 216, 250, .14)";
     c.fillRect(0, 0, W, H);
     c.globalCompositeOperation = "source-over";
-    // Une brume basse qui traîne derrière la vitre, au ras du pays.
-    c.save();
-    rr(c, x0, y0, w, h, 30);
-    c.clip();
-    if (e.m.nom === "pays") {
-      for (let i = 0; i < 5; i += 1) {
-        const x = x0 + ((((i * 330 - a * 140) % 1300) + 1300) % 1300) - 200;
-        c.fillStyle = `rgba(226, 236, 250, ${0.16 + 0.06 * Math.sin(a * 0.7 + i)})`;
-        c.beginPath();
-        c.ellipse(x, y0 + 300 + rand(i + 40) * 60, 220 + rand(i) * 120, 34 + rand(i + 9) * 16, 0, 0, TAU);
-        c.fill();
+    parLaVitre(c, bump, (g) => {
+      // Une brume basse qui traîne au ras du pays, et file avec lui.
+      if (e.noir < 1) {
+        g.save();
+        g.globalAlpha = 1 - e.noir;
+        for (const b of BRUME_PAYS) bancDeBrume(g, b, x0 - 600, x0 + w + 600, 1, -a * b.v, a);
+        g.restore();
       }
-    }
-    // Le banc de brume : il avale la vitre, la tient blanche un moment, puis la rend.
-    if (e.brume > 0) {
-      const g = c.createLinearGradient(0, y0, 0, y0 + h);
-      g.addColorStop(0, "#dfe8f4");
-      g.addColorStop(1, "#c3d2e4");
-      c.globalAlpha = e.brume;
-      c.fillStyle = g;
-      c.fillRect(x0, y0, w, h);
-      c.globalAlpha = 1;
-    }
-    c.restore();
-    // Le tunnel : le noir dans la vitre et sur la banquette ; chaque lanterne passe, dore la vitre et réchauffe un instant la voiture.
+      // Le banc de brume : il entre par la droite (on file vers lui), avale la vitre, la tient blanche un moment, puis s'en va par la
+      // gauche. Épais, il la couvre toute, d'un blanc où rien ne bouge.
+      if (e.brume > 0) banc(g, e);
+      // Le tunnel : plus de pays, la paroi, de la roche et des cadres de bois qui défilent.
+      if (e.noir > 0) {
+        g.fillStyle = `rgba(20, 14, 12, ${e.noir})`;
+        g.fillRect(x0, y0, w, h);
+        g.fillStyle = `rgba(48, 32, 22, ${e.noir})`;
+        for (let i = 0; i < 6; i += 1) {
+          const x = x0 + ((((i * 190 - e.m.u * LANTERNE.vitesse) % 1140) + 1140) % 1140) - 100;
+          g.fillRect(x, y0, 26, h);
+        }
+      }
+    });
+    // Le tunnel : le noir sur la banquette (et sur toi) ; chaque lanterne passe, dore la vitre et réchauffe un instant la voiture.
     if (e.noir > 0) {
-      // Derrière la vitre, plus de pays : la paroi du tunnel, de la roche et des cadres de bois qui défilent.
-      c.save();
-      rr(c, x0, y0, w, h, 30);
-      c.clip();
-      c.fillStyle = `rgba(20, 14, 12, ${e.noir})`;
-      c.fillRect(x0, y0, w, h);
-      c.fillStyle = `rgba(48, 32, 22, ${e.noir})`;
-      for (let i = 0; i < 6; i += 1) {
-        const x = x0 + ((((i * 190 - e.m.u * LANTERNE.vitesse) % 1140) + 1140) % 1140) - 100;
-        c.fillRect(x, y0, 26, h);
-      }
-      c.restore();
       c.fillStyle = `rgba(4, 3, 9, ${0.92 * e.noir * (1 - 0.45 * e.lueur)})`;
       c.fillRect(0, 0, W, H);
-      c.save();
-      c.globalCompositeOperation = "lighter";
-      // La lanterne dans la vitre, et sa lumière qui entre dans la voiture.
-      for (const x of e.lanternes) {
+      if (e.lanternes.length) {
+        // La lanterne dans la vitre (derrière toi)…
+        parLaVitre(c, bump, (g) => {
+          g.globalCompositeOperation = "lighter";
+          for (const x of e.lanternes) {
+            const lueur = g.createRadialGradient(x, y0 + 150, 4, x, y0 + 150, 230);
+            lueur.addColorStop(0, `rgba(255, 220, 150, ${0.95 * e.noir})`);
+            lueur.addColorStop(0.18, `rgba(255, 170, 90, ${0.5 * e.noir})`);
+            lueur.addColorStop(1, "rgba(255, 140, 60, 0)");
+            g.fillStyle = lueur;
+            g.fillRect(x - 230, y0, 460, h);
+            g.fillStyle = `rgba(255, 240, 200, ${e.noir})`;
+            g.fillRect(x - 8, y0 + 136, 16, 26);
+          }
+        }, "lighter");
+        // … et sa lumière qui entre dans la voiture.
         c.save();
-        rr(c, x0, y0, w, h, 30);
-        c.clip();
-        const g = c.createRadialGradient(x, y0 + 150, 4, x, y0 + 150, 230);
-        g.addColorStop(0, `rgba(255, 220, 150, ${0.95 * e.noir})`);
-        g.addColorStop(0.18, `rgba(255, 170, 90, ${0.5 * e.noir})`);
-        g.addColorStop(1, "rgba(255, 140, 60, 0)");
-        c.fillStyle = g;
-        c.fillRect(x - 230, y0, 460, h);
-        c.fillStyle = `rgba(255, 240, 200, ${e.noir})`;
-        c.fillRect(x - 8, y0 + 136, 16, 26);
+        c.globalCompositeOperation = "lighter";
+        for (const x of e.lanternes) {
+          const lum = c.createRadialGradient(x, y0 + 200, 40, x, y0 + 300, 760);
+          lum.addColorStop(0, `rgba(255, 170, 90, ${0.16 * e.noir})`);
+          lum.addColorStop(1, "rgba(255, 140, 60, 0)");
+          c.fillStyle = lum;
+          c.fillRect(0, 0, W, H);
+        }
         c.restore();
-        const lum = c.createRadialGradient(x, y0 + 200, 40, x, y0 + 300, 760);
-        lum.addColorStop(0, `rgba(255, 170, 90, ${0.16 * e.noir})`);
-        lum.addColorStop(1, "rgba(255, 140, 60, 0)");
-        c.fillStyle = lum;
-        c.fillRect(0, 0, W, H);
       }
-      c.restore();
       if (e.texte > 0) {
         c.save();
         c.globalAlpha = e.texte;
@@ -2613,6 +2744,127 @@
     if (etait < 0.6 && e.brume >= 0.6) window.WorldSound?.play("sifflet", { x: W * 0.8, vol: 0.16 });
     if (etait > 0.6 && e.brume <= 0.6 && e.m.leve !== null) window.WorldSound?.play("vapeur", { x: W / 2, vol: 0.22 });
     return e;
+  }
+  // La brume basse du pays, derrière la vitre (en px de la scène) : deux bancs, le loin plus lent.
+  const BRUME_PAYS = [
+    { y: 438, bas: 500, haut: 18, r: 26, pas: 24, bout: 200, v: 70, seed: 31, alpha: 0.34, fill: "226, 236, 250", clair: "#f6f9ff" },
+    { y: 486, bas: 560, haut: 26, r: 36, pas: 32, bout: 200, v: 150, seed: 37, alpha: 0.4, fill: "232, 240, 251", clair: "#fbfdff" },
+  ];
+  /* Le banc de brume dans la vitre : un mur blanc au bord en boules (cerné comme la brume de la voie), qui entre par la droite quand
+     elle monte (e.brume de 0 à 1, m.leve null) et repart par la gauche quand elle se lève. Plein, il couvre la vitre d'un aplat immobile. */
+  function banc(g, e) {
+    const [x0, y0, w, h] = VITRE;
+    const fond = g.createLinearGradient(0, y0, 0, y0 + h);
+    fond.addColorStop(0, "#dfe8f4");
+    fond.addColorStop(1, "#c3d2e4");
+    g.fillStyle = fond;
+    if (e.brume >= 0.97) {
+      g.fillRect(x0, y0, w, h);
+      return;
+    }
+    // Où en est son bord (entrant, il vient de la droite ; partant, sa queue file vers la gauche), et de quel côté il bombe.
+    const leve = e.m.leve !== null;
+    const k = clamp(e.brume / 0.97, 0, 1);
+    const bord = leve ? x0 - 160 + (w + 320) * k : x0 + w + 160 - (w + 320) * k;
+    const sens = leve ? 1 : -1;
+    const boules = [];
+    for (let j = -1; j * 46 < h + 60; j += 1) boules.push([y0 + j * 46 + (rand(j + 300) - 0.5) * 20, 34 + rand(j + 310) * 30]);
+    const contour = new Path2D();
+    const trait = new Path2D();
+    const loin = leve ? x0 - 40 : x0 + w + 40;
+    contour.moveTo(loin, y0 - 30);
+    for (let y = y0 - 30; y <= y0 + h + 30; y += 5) {
+      let x = bord;
+      for (const [cy, R] of boules) {
+        const d = y - cy;
+        if (d > -R && d < R) x = sens > 0 ? Math.max(x, bord + Math.sqrt(R * R - d * d)) : Math.min(x, bord - Math.sqrt(R * R - d * d));
+      }
+      contour.lineTo(x, y);
+      if (y === y0 - 30) trait.moveTo(x, y);
+      else trait.lineTo(x, y);
+    }
+    contour.lineTo(loin, y0 + h + 30);
+    contour.closePath();
+    g.save();
+    g.globalAlpha = 0.55 + 0.45 * k;
+    g.fill(contour);
+    g.lineJoin = "round";
+    g.save();
+    g.clip(contour);
+    g.translate(-sens * 5, 0);
+    g.lineWidth = 7;
+    g.strokeStyle = "rgba(246, 249, 255, .8)";
+    g.stroke(trait);
+    g.restore();
+    g.lineWidth = 3;
+    g.strokeStyle = ENCRE_BRUME;
+    g.stroke(trait);
+    g.restore();
+  }
+  // Toi, assis dans le fantôme, peint à part à la résolution du calque : ta silhouette découpe ce qu'on voit par la vitre.
+  const toi = { canvas: null, x: 0, y: 0, pret: false };
+  const TOI = [740, 270, 380, 420];   // la boîte où tu tiens, assis (en px de la scène), chapeau compris
+  function toiAPart(c, k, bump, assis) {
+    const cv = (toi.canvas ||= document.createElement("canvas"));
+    const w = Math.ceil(TOI[2] * k);
+    const h = Math.ceil(TOI[3] * k);
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+    }
+    toi.x = Math.round(TOI[0] * k);
+    toi.y = Math.round(TOI[1] * k);
+    const g = cv.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.setTransform(k, 0, 0, k, -toi.x, -toi.y);
+    g.translate(0, bump);
+    g.save();
+    assis(g);
+    g.restore();
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(cv, toi.x, toi.y);
+    c.restore();
+    toi.pret = true;
+  }
+  /* Ce qu'on voit par la vitre, peint à part : dans le cadre (il reste entier), avec la secousse de la voiture, puis évidé de ta
+     silhouette avant d'être posé sur la scène (mode : comment ; "lighter" pour les lanternes). */
+  let vitreCanvas = null;
+  function parLaVitre(c, bump, draw, mode = "source-over") {
+    const k = c.getTransform().a;
+    const [x0, y0, w, h] = VITRE;
+    const vx = Math.floor(x0 * k);
+    const vy = Math.floor((y0 + bump) * k);
+    const cv = (vitreCanvas ||= document.createElement("canvas"));
+    const vw = Math.ceil(w * k) + 2;
+    const vh = Math.ceil(h * k) + 2;
+    if (cv.width !== vw || cv.height !== vh) {
+      cv.width = vw;
+      cv.height = vh;
+    }
+    const g = cv.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.globalAlpha = 1;
+    g.clearRect(0, 0, vw, vh);
+    g.setTransform(k, 0, 0, k, -vx, -vy);
+    g.translate(0, bump);
+    g.save();
+    rr(g, x0 + 10, y0 + 10, w - 20, h - 20, 20);
+    g.clip();
+    draw(g);
+    g.restore();
+    if (toi.pret) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = "destination-out";
+      g.drawImage(toi.canvas, toi.x - vx, toi.y - vy);
+    }
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = mode;
+    c.drawImage(cv, vx, vy);
+    c.restore();
   }
   // La conduite de la 3D : une permission par moment sombre, tant que ce noir n'a pas trop duré ; prête, la bascule dans le noir.
   function conduireLa3D(e) {
