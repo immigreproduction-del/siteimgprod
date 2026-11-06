@@ -201,8 +201,10 @@ class Attelage {
       const v = Math.max(vMin, vAutre + (s - nez - arret) * 0.45);
       if (v < vMax) { vMax = v; this.raison = quoi; }
     };
-    if (!corps.abord) voir(corps.x, corps.z, 1.55, 2, "perso");
-    for (const q of this.passants || []) if (!q.cache && q.fondu > 0.5) voir(q.x, q.z, 1.35, 1.6, "passant");
+    // Celui qui marche devant, dans notre sens, on le suit à son pas au lieu de s'arrêter et de repartir à chaque foulée.
+    const devant = (vx, vz) => Math.max(0, (vx || 0) * this.dirX + (vz || 0) * this.dirZ);
+    if (!corps.abord) voir(corps.x, corps.z, 1.55, 2, "perso", devant(corps.vx, corps.vz));
+    for (const q of this.passants || []) if (!q.cache && q.fondu > 0.5) voir(q.x, q.z, 1.35, 1.6, "passant", devant(q.vx, q.vz));
     for (const q of this.chiens || []) voir(q.c.x, q.c.z, 1.2, 1.2, "chien", 0, 0.45);
     // L'autre attelage : son arrière, son milieu et le nez de ses chevaux, s'ils sont devant notre nez. Celui qui se range sur le côté n'est plus sur notre passage ;
     // celui qui en ressort laisse passer ce qui arrive déjà à sa hauteur (il ne le voit pas devant lui), et l'autre l'attend : jamais les deux à la fois.
@@ -246,13 +248,17 @@ class Attelage {
         cible = 0;
       } else cible = Math.min(cible, Math.max(0.35, Math.sqrt(2 * 0.5 * reste)));
     }
-    if (this.placeFaite) {
+    if (this.placeFaite && this.pause <= 0) {
       cible = Math.min(cible, this.gene(corps, autres));
       // Le perso reste planté devant les chevaux : le cocher l'apostrophe, de loin en loin.
-      if (this.raison === "perso" && this.v < 0.1 && this.pause <= 0) {
+      if (this.raison === "perso" && this.v < 0.1) {
         this.tGene += dt;
         if (this.tGene > 1.4) { this.tGene = -5 - Math.random() * 3; this.conducteur?.apostropher(t * 1000); }
       } else this.tGene = 0;
+    } else {
+      // À la halte, on ne presse personne : on attend son conducteur.
+      this.raison = null;
+      this.presse = this.solide.presse = false;
     }
     const acc = cible > this.v ? 0.65 : 1.1;
     this.v = Math.abs(cible - this.v) < acc * dt ? cible : this.v + Math.sign(cible - this.v) * acc * dt;

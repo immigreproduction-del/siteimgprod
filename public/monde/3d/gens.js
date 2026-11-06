@@ -618,13 +618,21 @@ export function creerGens(scene, solides, autres) {
     }
     return false;
   };
-  // Une voiture qui roule vers soi, ou qui s'est arrêtée devant soi et attend de passer (presse, vie.js) : on se range sur le côté.
+  /* Une voiture qui roule vers soi, ou qui s'est arrêtée devant soi et attend de passer (presse, vie.js) : on se range sur le côté, du côté où l'on est déjà.
+     (nx, nz) : par où s'écarter. Celle qui attend regarde tout son passage, virages compris (au carrefour, le chariot tourne vers le nord : celui qui
+     s'était rangé en travers de sa marche se retrouvait dans le virage, et le chariot restait là). */
   const voitureQuiVient = (q) => {
     const { coche, charretier } = autres();
     for (const a of [coche, charretier]) {
       if (a.attend > 0 || (a.v < 0.15 && !a.presse) || !a.dirX) continue;
       const p = a.g.position, dx = q.x - p.x, dz = q.z - p.z, l = dx * a.dirX + dz * a.dirZ, t = -dx * a.dirZ + dz * a.dirX;
-      if (l > -2.5 && l < 13 && Math.abs(t) < 1.9) return { a, t };
+      if (l > -2.5 && l < 13 && Math.abs(t) < 1.9) { const s = t >= 0 ? 1 : -1; return { a, t, nx: -a.dirZ * s, nz: a.dirX * s }; }
+      if (!a.presse || !a.ligne) continue;
+      const sur = a.surLeTrajet(q.x, q.z, a.s + 0.5, a.s + a.avant + 9, 1.9);
+      if (sur === null) continue;
+      const L = a.ligne, i = Math.min(Math.floor(sur), L.length / 2 - 2), ax = L[2 * i], az = L[2 * i + 1], vx = L[2 * i + 2] - ax, vz = L[2 * i + 3] - az, n = Math.hypot(vx, vz) || 1;
+      const s = (-(q.x - ax) * vz + (q.z - az) * vx) / n >= 0 ? 1 : -1;
+      return { a, t: s, nx: (-vz / n) * s, nz: (vx / n) * s };
     }
     return null;
   };
@@ -733,7 +741,7 @@ export function creerGens(scene, solides, autres) {
       }
       // Une voiture vient : on s'en écarte, du côté où l'on est déjà.
       const v = voitureQuiVient(q);
-      if (v) { const s = v.t >= 0 ? 1 : -1; px += -v.a.dirZ * s * 2.2; pz += v.a.dirX * s * 2.2; }
+      if (v) { px += v.nx * 2.2; pz += v.nz * 2.2; }
       ux += px; uz += pz;
       const l = Math.hypot(ux, uz) || 1;
       ux /= l; uz /= l;
@@ -809,17 +817,15 @@ export function creerGens(scene, solides, autres) {
         }
       }
       reagir(q, dt, now, corps);
-      // Une voiture vient droit sur lui : il se range.
-      if (!q.pas2 && !q.assis && !q.adosse) {
-        const v = voitureQuiVient(q);
-        if (v) { const s = v.t >= 0 ? 1 : -1; lacherPlace(q); ecarter(q, -v.a.dirZ * s, v.a.dirX * s, 2.4); }
-        else {
-          // Deux personnes debout au même endroit : la seconde fait un pas de côté.
-          for (const o of toutes) {
-            if (o === q || o.cache || o.assis) continue;
-            const ex = q.x - o.x, ez = q.z - o.z, dd = Math.hypot(ex, ez);
-            if (dd < 0.55 && toutes.indexOf(o) < toutes.indexOf(q)) { ecarter(q, dd > 0.01 ? ex / dd : 1, dd > 0.01 ? ez / dd : 0, 0.7); break; }
-          }
+      // Une voiture vient droit sur lui : il se range. Assis ou adossé, il ne se lève que pour celle qui s'est arrêtée devant lui et attend de passer.
+      const v = q.pas2 ? null : voitureQuiVient(q);
+      if (v && (!(q.assis || q.adosse) || v.a.presse)) { lacherPlace(q); ecarter(q, v.nx, v.nz, 2.4); }
+      else if (!q.pas2 && !q.assis && !q.adosse) {
+        // Deux personnes debout au même endroit : la seconde fait un pas de côté.
+        for (const o of toutes) {
+          if (o === q || o.cache || o.assis) continue;
+          const ex = q.x - o.x, ez = q.z - o.z, dd = Math.hypot(ex, ez);
+          if (dd < 0.55 && toutes.indexOf(o) < toutes.indexOf(q)) { ecarter(q, dd > 0.01 ? ex / dd : 1, dd > 0.01 ? ez / dd : 0, 0.7); break; }
         }
       }
       // Fin de la tâche, ou sa journée change : il se lève et passe à autre chose. Quand l'heure change, pas tous à la même seconde.
