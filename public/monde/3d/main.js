@@ -1052,7 +1052,7 @@ function tic(dt, now) {
   leSaloon.maj(dt, corps, e, vie.gens.liste);
   majLumieres(e);
   majLampesDehors();
-  leDecor.plantes.maj(now / 1000, corps);
+  if (!abord?.voyage) leDecor.plantes.maj(now / 1000, corps);
   leDecor.sol.userData.maj(corps.x, corps.z);
   if (anime12) {
     // Le monde s'anime à douze images par seconde, comme un dessin animé ; le regard, lui, reste fluide.
@@ -1063,6 +1063,8 @@ function tic(dt, now) {
   if (abord) {
     majAbordMonde();
     placerCamera(0);
+    // Pendant le montage de l'arrivée, la caméra est posée loin du perso : les plantes et les pierres se règlent sur elle, une fois placée pour l'image.
+    if (abord.voyage) leDecor.plantes.maj(now / 1000, camera.position);
     if (vie.train.bouclage) {
       vie.train.bouclage = false;
       rendu.oublierOmbres();
