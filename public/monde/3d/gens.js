@@ -887,9 +887,35 @@ export function creerGens(scene, solides, autres) {
     s.minX = q.x - r; s.maxX = q.x + r; s.minZ = q.z - r; s.maxZ = q.z + r;
     s.y0 = q.y - 0.1; s.y1 = q.y + 1.8;
   }
+  /* Le train à quai, de même : l'emprise de la rame (la caisse, ses marchepieds, et une marge pour le dessin du passant) compte dans D
+     tant qu'il est là. Personne ne longe la voie à le frôler ni ne coupe entre deux voitures ; on attend qu'il soit parti pour traverser. */
+  const EMPRISE_TRAIN = 1.95;
+  let train0 = null;
+  function majTrain() {
+    const { train } = autres();
+    if (!carte || !train?.rame) return;
+    const aQuai = train.present && train.etat === "arret";
+    if (aQuai && !train0) {
+      const cases = [];
+      for (const w of train.rame.vehicules) {
+        const p = w.g.position, dem = (w.longueur || 14) / 2 + 0.3;
+        const r = dem + EMPRISE_TRAIN;
+        for (let j = versJ(p.z - r); j <= versJ(p.z + r); j += 1) for (let i = versI(p.x - r); i <= versI(p.x + r); i += 1) {
+          if (i < 0 || j < 0 || i >= NX || j >= NZ) continue;
+          const c = idc(i, j), [x, z] = centreDe(c), dx = x - p.x, dz = z - p.z;
+          if (Math.abs(dx * w.dirX + dz * w.dirZ) < dem && Math.abs(dz * w.dirX - dx * w.dirZ) < EMPRISE_TRAIN) { carte.D[c] += 1; cases.push(c); }
+        }
+      }
+      train0 = cases;
+    } else if (!aQuai && train0) {
+      for (const c of train0) carte.D[c] -= 1;
+      train0 = null;
+    }
+  }
   // Une voiture à l'arrêt arrête aussi les gens : ses cases comptent dans D tant qu'elle ne repart pas.
   const garees = new Map();
   function majVoitures() {
+    majTrain();
     const { coche, charretier } = autres();
     for (const a of [coche, charretier]) {
       const arretee = a.attend <= 0 && a.v < 0.05 && a.solide.minX < 1e8;
@@ -908,7 +934,10 @@ export function creerGens(scene, solides, autres) {
       }
     }
   }
-  // Où descend un voyageur : au bout d'une voiture, côté quai, sur une case d'où l'on peut aller en ville. Chacun la sienne.
+  /* Où descend un voyageur : au bout d'une voiture, côté quai, sur une case d'où l'on peut aller en ville. Chacun la sienne.
+     Il apparaît au pied du marchepied, sur le quai, et s'en écarte : il ne naît pas sur la marche, collé à la caisse (1,36 m de l'axe),
+     où, vu le long du train, sa tête sortait d'entre deux voitures comme s'il était dans le train. */
+  const PIED_MARCHE = 2.05, PIED_QUAI = 2.9;
   function descenteTrain(q, train, but) {
     const essais = [];
     for (const w of train.rame.vehicules) if (w.type === "voiture") for (const s of [1, -1]) essais.push([w, s]);
@@ -920,17 +949,19 @@ export function creerGens(scene, solides, autres) {
       let nx = -w.dirZ, nz = w.dirX;
       if (nx < 0) { nx = -nx; nz = -nz; }
       const px = p.x + w.dirX * dem * s, pz = p.z + w.dirZ * dem * s;
-      const c = chercheur.proche(px + nx * 2.1, pz + nz * 2.1);
+      const c = chercheur.proche(px + nx * PIED_QUAI, pz + nz * PIED_QUAI);
       if (c < 0) continue;
       const [cx, cz] = centreDe(c);
-      if (Math.hypot(cx - px - nx * 2.1, cz - pz - nz * 2.1) > 1.6) continue;
+      if (Math.hypot(cx - px - nx * PIED_QUAI, cz - pz - nz * PIED_QUAI) > 1.6) continue;
+      // La case trouvée ne doit pas être plus près de la voie que le pied du marchepied.
+      if ((cx - p.x) * nx + (cz - p.z) * nz < PIED_MARCHE + 0.3) continue;
       if (toutes.some((o) => o !== q && !o.cache && Math.hypot(o.x - cx, o.z - cz) < 1)) continue;
       const ch = chercheur.trouve(cx, cz, but[0], but[1]);
-      if (ch) return { porte: [px + nx * 1.5, pz + nz * 1.5], pied: [cx, cz], ch };
+      if (ch) return { porte: [px + nx * PIED_MARCHE, pz + nz * PIED_MARCHE], pied: [cx, cz], ch };
     }
     return null;
   }
-  // La portière la plus proche du train, pour y monter.
+  // La portière la plus proche du train, pour y monter : on s'efface au pied du marchepied, sur le quai, pas contre la caisse.
   function portiereTrain(q, train) {
     let mieux = null, md = 1e9;
     for (const w of train.rame.vehicules) {
@@ -938,7 +969,7 @@ export function creerGens(scene, solides, autres) {
       let nx = -w.dirZ, nz = w.dirX;
       if (nx < 0) { nx = -nx; nz = -nz; }
       for (const s of [1, -1]) {
-        const dem = (w.longueur || 14) / 2 - 0.7, x = w.g.position.x + w.dirX * dem * s + nx * 1.5, z = w.g.position.z + w.dirZ * dem * s + nz * 1.5, d = Math.hypot(x - q.x, z - q.z);
+        const dem = (w.longueur || 14) / 2 - 0.7, x = w.g.position.x + w.dirX * dem * s + nx * PIED_MARCHE, z = w.g.position.z + w.dirZ * dem * s + nz * PIED_MARCHE, d = Math.hypot(x - q.x, z - q.z);
         if (d < md) { md = d; mieux = [x, z]; }
       }
     }
