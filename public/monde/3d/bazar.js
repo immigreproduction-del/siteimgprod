@@ -201,18 +201,8 @@ export function bazar() {
       b.material.side = THREE.DoubleSide;
       g.add(b);
     },
-    abreuvoir: (g) => {
-      const c = A.bois("#7a5636", { nb: 3 });
-      boite(1.9, 0.08, 0.8, c, g).position.set(0, 0.34, 0);
-      for (const s of [-1, 1]) {
-        boite(1.9, 0.5, 0.07, c, g).position.set(0, 0.45, s * 0.38);
-        boite(0.07, 0.5, 0.8, c, g).position.set(s * 0.93, 0.45, 0);
-        for (const t of [-0.75, 0.75]) boite(0.1, 0.34, 0.1, m.sombre, g, null).position.set(t, 0.17, s * 0.3);
-      }
-      const eau = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.02, 0.7), A.uni("#5f7f83"));
-      eau.position.y = 0.58;
-      g.add(eau);
-    },
+    // L'abreuvoir des cours, sur ses pieds (pieces.js).
+    abreuvoir: (g) => A.abreuvoir(0, 0, 0, 0, { l: 1.9, w: 0.8, h: 0.7, pieds: 0.2, couleur: "#7a5636", parent: g }),
     brouette: (g) => {
       const bois = A.bois("#8c5a2e", { nb: 3 });
       boite(0.8, 0.05, 0.5, bois, g).position.set(0.05, 0.42, 0);

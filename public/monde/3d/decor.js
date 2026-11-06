@@ -449,10 +449,7 @@ function equipements() {
   // Un abreuvoir dans le paddock, la grange le regarde.
   {
     const [ax, az] = M(236, 34);
-    boite(2.3, 0.55, 0.7, A.bois("#5c3f27", { nb: 3 })).position.set(ax, 0.28, az);
-    const eau = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.02, 0.52), A.uni("#5fb3bd"));
-    eau.position.set(ax, 0.56, az);
-    groupe.add(eau);
+    A.abreuvoir(ax, 0, az, 0, { l: 2.3, w: 0.7, h: 0.55, couleur: "#5c3f27" });
   }
 
   // Le chantier : là où le plan a son grand muret. Une maison neuve monte : ses fondations, sa charpente, ses échafaudages, son bois empilé.
@@ -547,13 +544,7 @@ function equipements() {
     if (b.auge === false) continue;
     const ux = c[0] - a[0], uz = c[1] - a[1], L = Math.hypot(ux, uz);
     const [tx, tz] = [c[0] + (ux / L) * 1.3, c[1] + (uz / L) * 1.3];
-    const bac = boite(1.5, 0.5, 0.6, A.bois("#5c3f27", { nb: 3 }));
-    bac.position.set(tx, 0.25, tz);
-    bac.rotation.y = -Math.atan2(uz, ux);
-    const ee = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.02, 0.44), A.uni("#5fb3bd"));
-    ee.position.set(tx, 0.51, tz);
-    ee.rotation.y = -Math.atan2(uz, ux);
-    groupe.add(ee);
+    A.abreuvoir(tx, 0, tz, -Math.atan2(uz, ux), { l: 1.5, w: 0.6, h: 0.5, couleur: "#5c3f27" });
   }
 
   // Les poteaux du télégraphe de la grande rue, et ceux qui suivent la voie, reliés par leurs fils.

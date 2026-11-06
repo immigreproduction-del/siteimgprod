@@ -6,6 +6,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import * as K from "./kit.js";
 import { lamesMur, lamesPlancher, bardeaux } from "./lames.js";
+import { nappeBac } from "./eau.js";
 
 // Un fût tourné à section carrée : un profil [hauteur, largeur], tourné sur quatre faces. C'est la forme des barreaux et des poteaux du vrai.
 export function tourne(profil) {
@@ -26,7 +27,8 @@ export const geoPommeau = () => geoDe("pommeau", GROS_POTEAU.map(([y, w]) => [y,
 export const geoPoteauPorche = () => geoDe("porche", POTEAU_PORCHE);
 
 // Ce qui change avec l'heure, pour toute la ville : les vitres, le verre des lanternes, et où sont les lanternes. Et les bancs et les chaises du dehors, où l'on peut s'asseoir (envies.js).
-export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [], fenetres: [], sieges: [] };
+// portails : les portes ouvertes de la ville qui laissent voir une salle (portails.js, main.js voirDedans).
+export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [], fenetres: [], sieges: [], portails: [] };
 const VITRE_NUIT = new THREE.Color("#ffbe68").multiplyScalar(1.15), VITRE_JOUR = new THREE.Color("#2b3b55");
 const LAMPE_JOUR = new THREE.Color("#7a5a2c");
 export function majLumieres(ciel) {
@@ -318,7 +320,7 @@ export function atelier(groupe, couleurs = {}) {
     boite(l + 2 * montant + 0.1, 0.12, prof + 0.02, m.clair, parent).position.set(u, y1 + 0.06, 0);
     boite(l, 0.13, prof, m.clair, parent).position.set(u, y0 - 0.065, 0);
   };
-  // Une porte fermée : un ou deux vantaux, leurs traverses, une poignée, et si l'on veut une vitre en haut.
+  // Une porte fermée : un ou deux vantaux, leurs traverses, une poignée, et si l'on veut une vitre en haut (carreaux : ses petits bois, [en largeur, en hauteur]).
   const porte = (r, t) => {
     const { u, l, y0, y1, vantaux = 1, vitree = false, couleur } = t;
     const h = y1 - y0, lv = l / vantaux;
@@ -352,7 +354,7 @@ export function atelier(groupe, couleurs = {}) {
         planPeint(gw, gh, vitre, r, (j.y0 + j.y1) / 2, -0.1, cx);
         for (const s of [-1, 1]) boite(d, gh, 0.03, m.sombre, r, null).position.set(cx + s * (gw / 2 + d / 2), (j.y0 + j.y1) / 2, -0.06);
         boite(gw + 2 * d, d, 0.03, m.sombre, r, null).position.set(cx, j.y1 + d / 2, -0.06);
-        croisillons(r, cx, gw, j.y0, j.y1, 1, 1);
+        croisillons(r, cx, gw, j.y0, j.y1, ...(t.carreaux || [1, 1]));
       }
     }
     if (vantaux > 1) boite(0.05, h, 0.03, m.sombre, r, null).position.set(u, (y0 + y1) / 2, -0.06);
@@ -725,10 +727,41 @@ export function atelier(groupe, couleurs = {}) {
     for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) boite(0.05, dz < 0 ? 1 : 0.46, 0.05, m.sombre, g, null).position.set(dx * 0.18, dz < 0 ? 0.5 : 0.23, dz * 0.18);
     for (const h of [0.72, 0.88]) boite(0.38, 0.06, 0.03, m.plancher, g, null).position.set(0, h, -0.18);
   };
+  /* Un abreuvoir de planches, en (x, y, z), sa longueur tournée de a autour de la verticale (comme rotation.y). l, w : sa longueur, sa largeur ;
+     h : la hauteur de son bord au-dessus de y ; pieds : la hauteur de ses quatre pieds (0 : posé sur deux patins). Deux longs côtés et deux bouts
+     de planches épaisses, un rebord, des fers aux coins ; dedans, le bois mouillé au-dessus de l'eau, et l'eau à neuf centimètres sous le bord (eau.js). */
+  const abreuvoir = (x, y, z, a = 0, o = {}) => {
+    const { l = 1.9, w = 0.75, h = 0.55, pieds = 0, couleur = "#6b4a30", parent = groupe } = o;
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = a;
+    parent.add(g);
+    const planche = bois(couleur, { nb: 9 }), fer = uni("#34302c"), mouille = uni("#3a281a");
+    const e = 0.065, y0 = pieds > 0 ? pieds : 0.08, hb = h - y0, yEau = h - 0.09;
+    if (pieds > 0) for (const sx of [-1, 1]) for (const sz of [-1, 1]) boite(0.1, pieds, 0.1, m.sombre, g, null).position.set(sx * (l / 2 - 0.16), pieds / 2, sz * (w / 2 - 0.1));
+    else for (const sx of [-1, 1]) boite(0.12, y0, w + 0.1, m.sombre, g, m.encre, 0.01).position.set(sx * (l / 2 - 0.3), y0 / 2, 0);
+    for (const s of [-1, 1]) {
+      boite(l, hb, e, planche, g).position.set(0, y0 + hb / 2, s * (w / 2 - e / 2));
+      boite(e, hb, w - 2 * e, planche, g).position.set(s * (l / 2 - e / 2), y0 + hb / 2, 0);
+      // Le rebord des longs côtés, un peu plus large que la planche.
+      boite(l + 0.05, 0.04, e + 0.05, planche, g, m.encre, 0.01).position.set(0, h + 0.02, s * (w / 2 - e / 2));
+      // Le bois mouillé, juste au-dessus de l'eau, sur les quatre faces du dedans.
+      boite(l - 2 * e, 0.06, 0.004, mouille, g, null).position.set(0, yEau + 0.025, s * (w / 2 - e - 0.002));
+      boite(0.004, 0.06, w - 2 * e, mouille, g, null).position.set(s * (l / 2 - e - 0.002), yEau + 0.025, 0);
+      // Les fers : un feuillard debout près de chaque bout, et celui qui ceinture le bout.
+      for (const sz of [-1, 1]) boite(0.05, hb - 0.03, 0.012, fer, g, null).position.set(s * (l / 2 - 0.17), y0 + hb / 2, sz * (w / 2 + 0.006));
+      for (const yy of [0.28, 0.72]) boite(0.012, 0.045, w + 0.024, fer, g, null).position.set(s * (l / 2 + 0.006), y0 + hb * yy, 0);
+    }
+    boite(l - 2 * e, 0.05, w - 2 * e, planche, g, null).position.set(0, y0 + 0.025, 0);
+    const eauB = nappeBac(l - 2 * e, w - 2 * e);
+    eauB.position.y = yEau;
+    g.add(eauB);
+    return g;
+  };
 
   return {
     volumes, m, c, uni, bois, matieres, noir, vitre, lampe, boite, entre, poutre, repere, planPeint, plaque, plancher, series, milieuMur, panMur, fenetre, porte, cadrePorte, croisillons, volume, carreau, toit2p, toitCroupe, auvent,
-    poteau, garde, marches, panneau, lanterne, tuyau, fumee, tonneau, caisse, banc, chaise,
+    poteau, garde, marches, panneau, lanterne, tuyau, fumee, tonneau, caisse, banc, chaise, abreuvoir,
   };
 }
 
