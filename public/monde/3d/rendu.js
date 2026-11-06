@@ -1705,11 +1705,12 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uTaa.uCamPrecT.value.copy(uTaa.uCamT.value);
       debut = false;
 
-      // La mise au point.
+      // La mise au point. Après quelques verres (e.trouble, envies.js), elle se fait mal : tout ce qui n'est pas à la distance du perso se trouble.
       uF.uDofOk.value = 0;
-      if (s.ouverture > 0.001 || s.tilt > 0.001) {
+      const trouble = e.trouble || 0;
+      if (s.ouverture > 0.001 || s.tilt > 0.001 || trouble > 0.001) {
         mDof.uniforms.tImg.value = img.texture;
-        mDof.uniforms.uOuverture.value = s.ouverture * 1.5;
+        mDof.uniforms.uOuverture.value = (s.ouverture + trouble) * 1.5;
         mDof.uniforms.uTilt.value = s.tilt;
         mDof.uniforms.uFocus.value = e.focus ?? 15;
         mDof.uniforms.uBande.value = e.bandeNette ?? 0.3;
@@ -1753,7 +1754,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uF.uFilm.value = s.film;
       uF.uSat.value = s.sat;
       uF.uContraste.value = s.contraste;
-      uF.uVignette.value = s.vignette;
+      uF.uVignette.value = s.vignette + (e.trouble || 0) * 0.3;
       uF.uGrain.value = s.grain;
       uF.uNettete.value = s.nettete;
       uF.uCadre.value = s.cadre;

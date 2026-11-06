@@ -116,6 +116,8 @@ export function creerFigurant(scene, graine) {
   let compte = (tourDeToile += 1) * 3;
   let dessine = false;
   return {
+    // Son dessin : une envie (envies.js) lui met une bouteille en main, le fait applaudir.
+    person,
     montrer(oui) {
       plan.visible = oui;
       ombre.visible = oui;

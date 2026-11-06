@@ -39,3 +39,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; }
 
 .invite { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 8px); padding: 7px 16px; border-radius: 999px; background: rgba(24, 16, 10, 0.82); color: #f6ead6; font: 700 15px/1.3 "Oswald", Impact, sans-serif; letter-spacing: 0.03em; opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; white-space: nowrap; }
 .invite.vu { opacity: 1; transform: translate(-50%, 0); }
+
+/* Les envies (envies.js) : la carte du comptoir, et ce que disent le barman, la serveuse, le pianiste. */
+.menu-envie { position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%); width: min(430px, calc(100vw - 32px)); max-height: calc(100vh - 190px); overflow: auto; display: grid; gap: 6px; padding: 12px 12px 10px; border-radius: 12px; background: rgba(24, 16, 10, 0.9); color: #f6ead6; font: 13px/1.35 system-ui, sans-serif; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+.menu-envie[hidden] { display: none; }
+.menu-envie .tete { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px 4px; border-bottom: 1px solid rgba(246, 234, 214, 0.18); }
+.menu-envie .tete strong { font: 700 19px/1.2 "Oswald", Impact, sans-serif; letter-spacing: 0.03em; color: #f4d7a6; }
+.menu-envie .tete span { font-size: 12px; opacity: 0.8; }
+.menu-envie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.menu-envie button { width: 100%; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.menu-envie button canvas { width: 44px; height: 44px; }
+.menu-envie button.choisi { background: rgba(201, 138, 68, 0.32); box-shadow: inset 0 0 0 1px rgba(244, 215, 166, 0.5); }
+.menu-envie .texte { display: grid; gap: 1px; }
+.menu-envie .texte strong { font-weight: 600; }
+.menu-envie .texte small { font-size: 11.5px; opacity: 0.78; }
+.menu-envie .prix { font: 700 14px "Oswald", Impact, sans-serif; color: #f4d7a6; white-space: nowrap; }
+.menu-envie .pied { padding: 4px 4px 0; font-size: 11.5px; opacity: 0.7; text-align: center; }
+.bulle-envie { position: fixed; transform: translate(-50%, -100%); max-width: 240px; padding: 5px 11px; border: 2px solid #241610; border-radius: 12px; background: #f6ead6; color: #241610; font: 600 13px/1.3 system-ui, sans-serif; text-align: center; pointer-events: none; transition: opacity 0.2s ease; }
+.bulle-envie::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 10px; height: 10px; background: #f6ead6; border-right: 2px solid #241610; border-bottom: 2px solid #241610; transform: translateX(-50%) rotate(45deg); }

@@ -14,6 +14,7 @@ import { construireSaloon } from "./saloon-dedans.js";
 import { creerRendu, STYLES, QUALITES } from "./rendu.js";
 import { creerAvantPlans } from "./avantplans.js";
 import * as R from "./relief.js";
+import { creerEnvies } from "./envies.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -73,6 +74,8 @@ K.trierCouches(scene);
 
 // La caméra : elle tourne autour du perso. lacet 0 = on regarde vers le nord.
 const vue = { lacet: P.DEPART.lacet, tangage: CAMERAS[idCamera].tangage, distance: CAMERAS[idCamera].distance, x: dx, y: 0, z: dz, lacetVise: P.DEPART.lacet };
+// Les envies (envies.js) : boire et manger au saloon, s'asseoir, l'abreuvoir. Elles tiennent le perso le temps d'une scène.
+const envies = creerEnvies({ scene, perso, corps, vue, camera, solides, dire });
 const dessus = parametres.get("vue") === "dessus";
 /* Les plans de film : zx, zy, le lieu qu'il couvre ; x, y, h, d'où on regarde ; vx, vy, ce qu'on regarde ; fov, sa focale ; hz, où tombe l'horizon dans le cadre. Tout en pixels du plan, sauf h. */
 const PLANS = [
@@ -294,13 +297,13 @@ function envie() {
   if (vue.lacetC === null || vue.lacetC === undefined) vue.lacetC = vue.lacet;
   const base = CAMERAS[idCamera].plans ? vue.lacetC : vue.lacet;
   const sx = Math.sin(base), cz = -Math.cos(base);
-  return {
+  return envies.tituber({
     x: ((lat * Math.cos(base) + prof * sx) / n),
     z: ((lat * Math.sin(base) + prof * cz) / n),
     monte: prof,
     saut: touches.has(" "),
     course: touches.has("shift"),
-  };
+  });
 }
 
 function placerCamera(dt) {
@@ -654,6 +657,7 @@ function action() {
     else dire("Le train roule", "On descend à la prochaine gare.");
     return;
   }
+  if (envies.action()) return;
   if (dedansPiece) return;
   const p = porteProche();
   if (p && vie.train.etat === "arret") monter(p);
@@ -707,6 +711,7 @@ function majInvite() {
     else inviter(t.arrets[t.cible] ? `Prochain arrêt : ${t.arrets[t.cible].nom}` : "En route");
     return;
   }
+  { const t = envies.invite(); if (t !== null) { inviter(t); return; } }
   if (dedansPiece) { inviter(""); return; }
   const p = t.present ? porteProche() : null;
   if (p && t.etat === "arret") { inviter("F pour monter à bord"); return; }
@@ -767,8 +772,9 @@ function tic(dt, now) {
   }
   const monde = dedansPiece;
   if (abord) pasAbord(dt);
-  else pas(corps, envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
+  else if (!envies.tient()) pas(corps, envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
   placerCamera(dt);
+  envies.maj(dt, now, monde, monde ? etatDedans : ciel.etat);
   majInvite();
   majTrou();
   if (monde) {
@@ -917,7 +923,7 @@ requestAnimationFrame(image);
    ou Armadillo3D.arriverEnTrain() pour l'essayer. Sans lui, on arrive à pied, comme toujours. */
 if (parametres.get("depart") === "train-fantome") setTimeout(arriverEnTrain, 200);
 window.Armadillo3D = {
-  arriverEnTrain, monter, descendre, action, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
+  arriverEnTrain, monter, descendre, action, envies, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
   regler(h) { heure = h; montrerHeure(); },
   style(id) { idStyle = id; rendu.regler(id); marquerReglages(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).

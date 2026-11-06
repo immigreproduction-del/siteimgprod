@@ -240,4 +240,23 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(c.y < 0.3, "et il arrête le saut");
 }
 
+// Les envies : un whisky se dissipe en moins d'une minute, cinq en quelques minutes ; la vue tangue peu et revient droite ; la carte suit l'ardoise du saloon.
+{
+  const E = await charge("envies");
+  const apres = (iv, s) => { for (let t = 0; t < s; t += 1 / 30) iv = E.ivresseApres(iv, 1 / 30); return iv; };
+  const whisky = E.CARTE.find((a) => a.id === "whisky");
+  assert.equal(whisky.prix, 2, "le whisky est à 2 KP, comme sur l'ardoise (et à 2 $ dans RDR1)");
+  assert.ok(apres(whisky.ivresse, 50) === 0, "un whisky ne se sent plus au bout de 50 s");
+  const cinq = whisky.ivresse * 5;
+  assert.ok(apres(cinq, 60) > 0.3 && apres(cinq, 240) === 0, "cinq whiskies durent quelques minutes, pas plus");
+  const sobre = E.vertige(0, 3.7);
+  assert.ok(sobre.roulis === 0 && sobre.lacet === 0 && sobre.trouble === 0 && sobre.titube === 0, "à jeun, la vue est droite et nette");
+  for (let t = 0; t < 60; t += 0.37) {
+    const v = E.vertige(cinq, t);
+    assert.ok(Math.abs(v.roulis) < 0.045 && Math.abs(v.lacet) < 0.02 && v.trouble <= 0.42, "même ivre, la vue tangue doucement");
+  }
+  assert.equal(E.vertige(whisky.ivresse, 1).titube, 0, "un verre ne fait pas tituber");
+  for (const a of E.CARTE) assert.ok(a.dessin && (a.plat || (a.contenant && a.gorgees >= 1)), `${a.id} : de quoi le dessiner et le servir`);
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");
