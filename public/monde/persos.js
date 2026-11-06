@@ -1281,7 +1281,13 @@
   const HAT_W = [23, 24, 27, 21, 21, 27, 22];   // largeur de tête de chaque perso, pour la hauteur du chapeau
   // L'apparence complète, chaque choix à 0 quand il manque.
   const LOOK_KEYS = ["c", "e", "ec", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc"];
-  const lookOf = (look = {}) => { const o = { l: Boolean(look.l) }; for (const key of LOOK_KEYS) o[key] = look[key] || 0; return o; };
+  const lookOf = (look = {}) => {
+    const o = { l: Boolean(look.l) };
+    for (const key of LOOK_KEYS) o[key] = look[key] || 0;
+    // dress : une tenue dessinée par une carte pour un de ses PNJ (parts.js, front).
+    if (typeof look.dress === "function") o.dress = look.dress;
+    return o;
+  };
   const REST = { t: 0, pose: "idle", speed: 0, dist: 0, jump: null, beat: 0, open: 0, look: lookOf() };
   // Ce qui dépasse du crâne : le chapeau ou des oreilles hautes (unités de chapeau).
   const crown = (look) => Math.max(HAT_UP[look.h || 0] || 0, window.WorldParts?.rise(look) || 0);

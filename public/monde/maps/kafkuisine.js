@@ -459,7 +459,8 @@
     drawBin(ctx, t, image);
     drawSoup(ctx, t, soupOn, image);
 
-    const dark = A.night();
+    // L'éclairage de nuit n'arrive qu'à minuit ; avant, la pièce garde sa lumière.
+    const dark = window.WorldSky?.deepNight?.() ?? 0;
     veil(ctx, "#0f0e18", 0.55 * dark, [
       { x: 1080, y: 520, r: 380, k: 0.85 * hood.level },
       { x: 1080, y: 650, r: 270, k: 0.5 * hob.level },

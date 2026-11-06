@@ -656,6 +656,8 @@
     bell: (o) => [523, 784, 1046].forEach((f, i) => tone(o, { type: "triangle", f0: f, dur: 1.1 - i * 0.25, vol: 0.05 / (1 + i) })),
     // Armadillo : la cloche du poteau, l'enseigne qui grince, l'harmonica, le coyote, le patient, les éperons, la porte,
     // les corbeaux de la citerne.
+    // La cloche du chalet : un seul « ding » clair, qui s'éteint vite.
+    sonnaille: (o) => [[1318, 0.09, 1.4], [2637, 0.025, 0.5], [3950, 0.012, 0.25]].forEach(([f, vol, dur]) => tone(o, { f0: f, dur, vol, attack: 0.002 })),
     tintement: (o) => [740, 1110, 1480, 2220].forEach((f, i) => tone(o, { type: i ? "sine" : "triangle", f0: f * (1 + i * 0.003), dur: 1.6 - i * 0.3, vol: 0.09 / (1 + i * 0.7), attack: 0.002 })),
     grincement: (o) => {
       for (let i = 0; i < 2; i += 1) {
@@ -1477,6 +1479,23 @@
         }),
         every(20, 40, () => SFX.steam(placed(out, 0.25)))];
     },
+    // Le chalet : le feu qui crépite sans cesse, les couverts, les voix basses autour de la fondue, le vent dehors,
+    // une bûche qui craque. La nuit, il ne reste que le feu et le vent.
+    chalet: (bus) => {
+      const out = audio.createGain();
+      out.gain.value = 1.1;
+      out.connect(bus);
+      const room = loop(out, { type: "bandpass", freq: 430, q: 0.7, vol: 0.035 });
+      const fire = loop(out, { type: "lowpass", freq: 260, vol: 0.05 });
+      const wind = loop(out, { type: "bandpass", freq: 320, q: 0.8, vol: 0.025 });
+      return [room, fire, wind, lfo(fire.gain.gain, 0.6, 0.015), lfo(wind.filter.frequency, 0.06, 90), lfo(wind.gain.gain, 0.04, 0.015), hush(room, 0.035),
+        every(0.3, 1.1, () => SFX.crackle(placed(out, 0.3))),
+        every(7, 16, () => SFX.thunk(placed(out, 0.08))),
+        every(3, 8, lively(() => SFX.chatter(placed(out, 0.22), 1))),
+        every(4, 10, lively(() => SFX.clink(placed(out, 0.14)))),
+        every(12, 26, () => hiss(placed(out, 0.35), { dur: 2.6, vol: 0.03, type: "bandpass", freq: 600, f1: 1100, q: 1.5, attack: 1 })),
+        chaletPhono(out)];
+    },
   };
 
   // ---------- La platine du Kafé Chez Kaf ----------
@@ -1758,6 +1777,301 @@
     kafeRecord = n;
     kafeKick?.();
   }
+
+  // ---------- Le phonographe du chalet ----------
+  // Des airs de Noël du domaine public et des airs à nous, au coin du feu, comme sortis d'un vieux pavillon de cuivre : le
+  // son serré, le souffle et les craquements du disque. Comme le piano du saloon, il suit l'horloge commune : depuis le
+  // dernier disque posé (n, à l'heure at), chaque air passe environ une minute (plusieurs fois s'il est court), puis le
+  // suivant. setPhono(-1) : le phonographe est arrêté. melody : [note, durée en temps], 0 pour un silence. L'ordre des airs
+  // est celui des disques de maps/chalet.js (RECORDS).
+  const PHONO_CHORDS = {
+    C: [48, [60, 64, 67]], F: [41, [60, 65, 69]], G: [43, [59, 62, 67]], D: [50, [62, 66, 69]], A: [45, [61, 64, 69]],
+    Dm: [50, [62, 65, 69]], Gm: [43, [58, 62, 67]], Bb: [46, [62, 65, 70]],
+    Em: [52, [59, 64, 67]], Am: [45, [60, 64, 69]], B7: [47, [59, 63, 69]], Cm: [48, [60, 63, 67]], Eb: [51, [58, 63, 67]],
+  };
+  const JINGLE_A = [[71, 0.5], [71, 0.5], [71, 1], [71, 0.5], [71, 0.5], [71, 1], [71, 0.5], [74, 0.5], [67, 0.75], [69, 0.25], [71, 2]];
+  const JINGLE_VERSE = [
+    [62, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [62, 1.5], [62, 0.25], [62, 0.25], [62, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [64, 2],
+    [64, 0.5], [72, 0.5], [71, 0.5], [69, 0.5], [66, 2], [74, 0.5], [74, 0.5], [72, 0.5], [69, 0.5], [71, 2],
+    [62, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [62, 2], [62, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [64, 1.5], [64, 0.5],
+    [64, 0.5], [72, 0.5], [71, 0.5], [69, 0.5], [74, 0.5], [74, 0.5], [74, 0.5], [74, 0.5], [76, 0.5], [74, 0.5], [72, 0.5], [69, 0.5], [67, 2],
+  ];
+  const JINGLE_B = [[72, 0.5], [72, 0.5], [72, 0.75], [72, 0.25], [72, 0.5], [71, 0.5], [71, 0.5], [71, 0.25], [71, 0.25]];
+  const DECK_A = [[74, 1.5], [72, 0.5], [71, 1], [69, 1], [67, 1], [69, 1], [71, 1], [67, 1], [69, 0.5], [71, 0.5], [72, 0.5], [69, 0.5], [71, 1.5], [69, 0.5], [67, 1], [66, 1], [67, 2]];
+  // La polka des moufles : la partie A (en do), puis B (en fa), puis A.
+  const POLKA_A_CHORDS = "C C G G G G C C C C F F C G C C".split(" ");
+  const POLKA_A = [
+    [67, 0.5], [64, 0.5], [67, 0.5], [72, 0.5], [71, 0.5], [69, 0.5], [67, 1], [65, 0.5], [67, 0.5], [69, 0.5], [71, 0.5], [74, 1], [71, 1],
+    [65, 0.5], [62, 0.5], [65, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [65, 1], [64, 0.5], [65, 0.5], [67, 0.5], [69, 0.5], [72, 1], [67, 1],
+    [67, 0.5], [64, 0.5], [67, 0.5], [72, 0.5], [76, 0.5], [74, 0.5], [72, 1], [69, 0.5], [72, 0.5], [77, 0.5], [76, 0.5], [74, 1], [72, 1],
+    [76, 0.5], [74, 0.5], [72, 0.5], [69, 0.5], [67, 0.5], [71, 0.5], [74, 1], [72, 1], [67, 0.5], [64, 0.5], [60, 1], [0, 1]
+  ];
+  const CAROLS = [
+    // Vive le vent (Jingle Bells) : le couplet, puis le refrain. La boîte à musique, les grelots du traîneau, la basse en pizzicato.
+    { voice: "boite", bells: true, bpm: 160, beats: 2, chords: "G G G C C D D G G G G C C D D G G G G G C G A D G G G G C G D G".split(" "), melody: [
+      ...JINGLE_VERSE,
+      ...JINGLE_A, ...JINGLE_B, [71, 0.5], [69, 0.5], [69, 0.5], [71, 0.5], [69, 1], [74, 1],
+      ...JINGLE_A, ...JINGLE_B, [74, 0.5], [74, 0.5], [72, 0.5], [69, 0.5], [67, 2],
+    ] },
+    // Douce nuit : le célesta, une nappe douce, une basse qui respire.
+    { voice: "celesta", pad: true, bpm: 88, beats: 3, chords: "C C C C G G C C F F C C F F C C G G C C C G C C".split(" "), melody: [
+      [67, 1.5], [69, 0.5], [67, 1], [64, 3], [67, 1.5], [69, 0.5], [67, 1], [64, 3], [74, 2], [74, 1], [71, 3], [72, 2], [72, 1], [67, 3],
+      [69, 2], [69, 1], [72, 1.5], [71, 0.5], [69, 1], [67, 1.5], [69, 0.5], [67, 1], [64, 3],
+      [69, 2], [69, 1], [72, 1.5], [71, 0.5], [69, 1], [67, 1.5], [69, 0.5], [67, 1], [64, 3],
+      [74, 2], [74, 1], [77, 1.5], [74, 0.5], [71, 1], [72, 3], [76, 3], [72, 1.5], [67, 0.5], [64, 1], [67, 1.5], [65, 0.5], [62, 1], [60, 3], [0, 3],
+    ] },
+    // Fa la la (Deck the Halls) : l'accordéon, la basse et l'accord en « oum-pa ».
+    { voice: "accordeon", bpm: 126, beats: 4, chords: "G G C G G G C G D G A D G G C G".split(" "), melody: [
+      ...DECK_A, ...DECK_A,
+      [69, 1.5], [71, 0.5], [72, 1], [69, 1], [71, 1.5], [72, 0.5], [74, 1], [69, 1], [71, 0.5], [73, 0.5], [74, 1], [76, 0.5], [78, 0.5], [79, 1], [78, 1], [76, 1], [74, 2],
+      [74, 1.5], [72, 0.5], [71, 1], [69, 1], [67, 1], [69, 1], [71, 1], [67, 1], [76, 0.5], [76, 0.5], [76, 0.5], [76, 0.5], [74, 1.5], [72, 0.5], [71, 1], [69, 1], [67, 2],
+    ] },
+    // La valse du coin du feu : un air à nous, au piano, la main gauche en « oum-pa-pa ».
+    { voice: "piano", bpm: 104, beats: 3, chords: "F Dm Gm C F Dm Bb C F Dm Gm C Bb C F F".split(" "), melody: [
+      [69, 2], [72, 1], [74, 2], [72, 1], [70, 1.5], [69, 0.5], [67, 1], [64, 2], [67, 1],
+      [69, 2], [72, 1], [77, 2], [76, 1], [74, 1], [72, 1], [70, 1], [72, 3],
+      [77, 2], [76, 1], [74, 2], [69, 1], [70, 1], [74, 1], [72, 1], [70, 2], [67, 1],
+      [69, 1.5], [70, 0.5], [72, 1], [74, 1], [72, 1], [67, 1], [65, 3], [0, 3],
+    ] },
+    // Nous vous souhaitons un joyeux Noël (We Wish You a Merry Christmas) : le piano qui sautille.
+    { voice: "piano", bpm: 150, beats: 3, chords: "G G C A D B7 Em D G G D C D G G D G".split(" "), melody: [
+      [0, 2], [62, 1],
+      [67, 1], [67, 0.5], [69, 0.5], [67, 0.5], [66, 0.5], [64, 1], [64, 1], [64, 1],
+      [69, 1], [69, 0.5], [71, 0.5], [69, 0.5], [67, 0.5], [66, 1], [62, 1], [62, 1],
+      [71, 1], [71, 0.5], [72, 0.5], [71, 0.5], [69, 0.5], [67, 1], [64, 1], [62, 0.5], [62, 0.5],
+      [64, 1], [69, 1], [66, 1], [67, 2], [62, 1],
+      [67, 1], [67, 1], [67, 1], [66, 2], [66, 1], [67, 1], [66, 1], [64, 1], [62, 2], [69, 1],
+      [71, 1], [69, 1], [67, 1], [74, 1], [62, 1], [62, 0.5], [62, 0.5], [64, 1], [69, 1], [66, 1], [67, 2], [0, 1],
+    ] },
+    // Mon beau sapin (O Tannenbaum) : le célesta sur une nappe douce.
+    { voice: "celesta", pad: true, bpm: 92, beats: 3, chords: "C C C G C C G G C C C G C".split(" "), melody: [
+      [0, 2], [55, 1],
+      [60, 0.75], [60, 0.25], [60, 1.5], [62, 0.5], [64, 0.75], [64, 0.25], [64, 1.5], [64, 0.5],
+      [62, 0.5], [64, 0.5], [65, 1], [59, 1], [62, 1], [60, 1], [67, 1],
+      [67, 0.5], [64, 0.5], [69, 1.5], [67, 0.5], [67, 0.5], [65, 0.5], [65, 1.5], [65, 0.5],
+      [65, 0.5], [62, 0.5], [67, 1.5], [65, 0.5], [65, 1], [64, 1], [55, 1],
+      [60, 0.75], [60, 0.25], [60, 1.5], [62, 0.5], [64, 0.75], [64, 0.25], [64, 1.5], [64, 0.5],
+      [62, 0.5], [64, 0.5], [65, 1], [59, 1], [62, 1], [60, 2],
+    ] },
+    // God Rest Ye Merry Gentlemen : l'accordéon, en mineur, un vieux chant de veillée.
+    { voice: "accordeon", bpm: 132, beats: 4, chords: "Em Em Em Em B7 Em Em Em B7 Am G Em D Em B7 Em D G B7 Em".split(" "), melody: [
+      [0, 3], [64, 1],
+      [64, 1], [71, 1], [71, 1], [69, 1], [67, 1], [66, 1], [64, 1], [62, 1], [64, 1], [66, 1], [67, 1], [69, 1], [71, 3], [64, 1],
+      [64, 1], [71, 1], [71, 1], [69, 1], [67, 1], [66, 1], [64, 1], [62, 1], [64, 1], [66, 1], [67, 1], [69, 1], [71, 3], [71, 1],
+      [72, 1], [69, 1], [71, 1], [72, 1], [74, 1], [76, 1], [71, 1], [69, 1], [67, 1], [64, 1], [66, 1], [67, 1], [69, 2], [67, 1], [69, 1],
+      [71, 2], [72, 1], [71, 1], [71, 1], [69, 1], [67, 1], [66, 1], [64, 2], [67, 0.5], [66, 0.5], [64, 1], [69, 2], [67, 1], [69, 1],
+      [71, 1], [72, 1], [74, 1], [76, 1], [71, 1], [69, 1], [67, 1], [66, 1], [64, 4],
+    ] },
+    // Le chant des clochettes (Carol of the Bells) : les cloches, quatre notes qui tournent sans fin.
+    { voice: "cloches", bpm: 168, beats: 3, chords: "Gm Gm Gm Gm Gm Gm Gm Gm Eb Eb Gm Gm Cm Gm D Gm Gm Gm Gm Gm".split(" "), melody: [
+      ...[0, 1, 2, 3].flatMap(() => [[70, 1], [69, 0.5], [70, 0.5], [67, 1]]),
+      ...[0, 1, 2, 3].flatMap(() => [[74, 1], [72, 0.5], [74, 0.5], [70, 1]]),
+      ...[0, 1, 2, 3].flatMap(() => [[82, 1], [81, 0.5], [82, 0.5], [79, 1]]),
+      [79, 0.5], [79, 0.5], [79, 0.5], [77, 0.5], [75, 0.5], [74, 0.5], [72, 0.5], [72, 0.5], [72, 0.5], [70, 0.5], [69, 0.5], [67, 0.5],
+      [69, 0.5], [69, 0.5], [69, 0.5], [70, 0.5], [72, 0.5], [69, 0.5], [70, 1], [69, 0.5], [70, 0.5], [67, 1],
+      ...[0, 1, 2].flatMap(() => [[70, 1], [69, 0.5], [70, 0.5], [67, 1]]), [67, 3],
+    ] },
+    // Le premier Noël (The First Noël) : la boîte à musique, lente.
+    { voice: "boite", bpm: 100, beats: 3, chords: "C C C F C F C G C C C F C F C G C".split(" "), melody: [
+      [0, 2], [64, 0.5], [62, 0.5],
+      [60, 1.5], [62, 0.5], [64, 0.5], [65, 0.5], [67, 2], [69, 0.5], [71, 0.5], [72, 1], [71, 1], [69, 1], [67, 2], [69, 0.5], [71, 0.5],
+      [72, 1], [71, 1], [69, 1], [67, 1], [69, 1], [71, 1], [72, 1], [67, 1], [65, 1], [64, 2], [64, 0.5], [62, 0.5],
+      [60, 1.5], [62, 0.5], [64, 0.5], [65, 0.5], [67, 2], [72, 0.5], [71, 0.5], [69, 2], [69, 1], [67, 2], [72, 1],
+      [72, 1], [71, 1], [69, 1], [67, 1], [69, 1], [71, 1], [72, 1], [67, 1], [65, 1], [64, 3],
+    ] },
+    // Les anges chantent (Hark! The Herald Angels Sing) : le petit orgue de la chapelle du village.
+    { voice: "orgue", bpm: 112, beats: 4, chords: "G G D G G G D D G C G C C Am D G C Am D G".split(" "), melody: [
+      [62, 1], [67, 1], [67, 1.5], [66, 0.5], [67, 1], [71, 1], [71, 1], [69, 1], [74, 1], [74, 1], [74, 1.5], [72, 0.5], [71, 1], [69, 1], [71, 2],
+      [62, 1], [67, 1], [67, 1.5], [66, 0.5], [67, 1], [71, 1], [71, 1], [69, 1], [74, 1], [69, 1], [69, 1.5], [66, 0.5], [66, 1], [64, 1], [62, 2],
+      [74, 1], [74, 1], [74, 1], [67, 1], [72, 1], [71, 1], [71, 2], [74, 1], [74, 1], [74, 1], [67, 1], [72, 1], [71, 1], [71, 2],
+      [76, 1], [76, 1], [76, 1], [74, 1], [72, 1], [71, 1], [72, 2], [69, 1], [71, 0.5], [72, 0.5], [74, 1.5], [67, 0.5], [67, 1], [69, 1], [71, 2],
+      [76, 1.5], [76, 0.5], [76, 1], [74, 1], [72, 1], [71, 1], [72, 2], [69, 1], [71, 0.5], [72, 0.5], [74, 1.5], [67, 0.5], [67, 1], [69, 1], [67, 2],
+    ] },
+    // La berceuse du chalet : un air à nous, à la boîte à musique, pour quand il neige fort.
+    { voice: "boite", bpm: 84, beats: 3, chords: "C G F C C G G C Am Em F C C F G C".split(" "), melody: [
+      [64, 1], [67, 1], [72, 1], [71, 2], [67, 1], [69, 1], [65, 1], [69, 1], [67, 3],
+      [64, 1], [67, 1], [72, 1], [74, 2], [72, 1], [71, 1], [67, 1], [71, 1], [72, 3],
+      [76, 1], [74, 1], [72, 1], [71, 2], [69, 1], [69, 1], [72, 1], [65, 1], [67, 3],
+      [64, 1], [65, 1], [67, 1], [69, 1], [71, 1], [72, 1], [74, 1.5], [71, 0.5], [67, 1], [72, 3],
+    ] },
+    // La polka des moufles : un air à nous, l'accordéon qui fait danser le chalet (A, B, A).
+    { voice: "accordeon", bells: true, bpm: 138, beats: 2, chords: [...POLKA_A_CHORDS, ..."F F C C C C F F F F Bb Bb F C C F".split(" "), ...POLKA_A_CHORDS], melody: [
+      ...POLKA_A,
+      [69, 0.5], [72, 0.5], [77, 0.5], [72, 0.5], [69, 1], [65, 1], [67, 0.5], [70, 0.5], [72, 0.5], [70, 0.5], [67, 2],
+      [64, 0.5], [67, 0.5], [72, 0.5], [67, 0.5], [70, 1], [69, 0.5], [67, 0.5], [65, 0.5], [69, 0.5], [72, 0.5], [77, 0.5], [76, 1], [77, 1],
+      [81, 0.5], [79, 0.5], [77, 0.5], [76, 0.5], [77, 1], [72, 1], [74, 0.5], [72, 0.5], [70, 0.5], [74, 0.5], [77, 2],
+      [76, 0.5], [77, 0.5], [79, 0.5], [77, 0.5], [76, 1], [74, 0.5], [72, 0.5], [69, 0.5], [72, 0.5], [67, 0.5], [64, 0.5], [65, 2],
+      ...POLKA_A,
+    ] },
+    // Le chocolat chaud : un air à nous, lent, au célesta, comme une tasse qu'on tient à deux mains.
+    { voice: "celesta", pad: true, bpm: 76, beats: 4, chords: "F Dm Bb C F Dm Gm C F Am Bb F Gm C F F".split(" "), melody: [
+      [69, 1.5], [67, 0.5], [65, 1], [69, 1], [74, 2], [72, 2], [70, 1.5], [69, 0.5], [67, 1], [65, 1], [67, 4],
+      [69, 1.5], [67, 0.5], [65, 1], [69, 1], [74, 2], [77, 2], [76, 1.5], [74, 0.5], [72, 1], [70, 1], [72, 4],
+      [72, 1.5], [74, 0.5], [76, 1], [77, 1], [76, 2], [72, 2], [74, 1.5], [72, 0.5], [70, 1], [69, 1], [69, 4],
+      [70, 1.5], [69, 0.5], [67, 1], [65, 1], [67, 2], [72, 2], [69, 4], [0, 4],
+    ] },
+  ];
+  for (const carol of CAROLS) {
+    carol.bars = carol.chords.map(() => []);
+    let at = 0;
+    for (const [m, d] of carol.melody) {
+      if (m) carol.bars[Math.floor(at / carol.beats + 1e-6)]?.push([at % carol.beats, m, d]);
+      at += d;
+    }
+  }
+  // Chaque disque dure environ deux minutes et demie : l'air entier passe plusieurs fois, et une reprise sur deux, un autre
+  // instrument le reprend (ALT_VOICE).
+  const carolLength = (carol) => carol.chords.length * carol.beats * 60 / carol.bpm;
+  const carolTimes = (carol) => Math.max(3, Math.round(150 / carolLength(carol)));
+  const ALT_VOICE = { boite: "celesta", celesta: "piano", piano: "boite", accordeon: "piano", cloches: "celesta", orgue: "celesta" };
+  const phonoRound = CAROLS.reduce((sum, carol) => sum + carolLength(carol) * carolTimes(carol), 0);
+  let phono = { n: 0, at: 0 };
+  let phonoKick = null;
+  function phonoPlace(seconds) {
+    let left = (((seconds - phono.at) % phonoRound) + phonoRound) % phonoRound;
+    for (let i = 0; i < CAROLS.length; i += 1) {
+      const tune = (phono.n + i) % CAROLS.length;
+      const carol = CAROLS[tune];
+      const whole = carolLength(carol) * carolTimes(carol);
+      if (left < whole || i === CAROLS.length - 1) {
+        const length = carol.beats * 60 / carol.bpm;
+        const bar = Math.floor(left / length);
+        return { tune, carol, bar, length, start: seconds - (left - bar * length) };
+      }
+      left -= whole;
+    }
+    return null;
+  }
+  // Les instruments, tels que le pavillon les rend.
+  const PHONO_VOICES = {
+    boite(o, m, t0, dur, vol) {
+      tone(o, { f0: midi(m + 12), t0, dur: Math.max(0.9, dur), vol, attack: 0.002 });
+      tone(o, { f0: midi(m + 24) * 1.002, t0, dur: 0.5, vol: vol * 0.28, attack: 0.002 });
+      tone(o, { type: "triangle", f0: midi(m + 12) * 3.01, t0, dur: 0.18, vol: vol * 0.12, attack: 0.001 });
+    },
+    celesta(o, m, t0, dur, vol) {
+      tone(o, { f0: midi(m + 12), t0, dur: Math.max(1.4, dur * 1.2), vol, attack: 0.004 });
+      tone(o, { type: "triangle", f0: midi(m + 12) * 2.003, t0, dur: 0.7, vol: vol * 0.25, attack: 0.003 });
+      tone(o, { f0: midi(m), t0, dur: Math.max(1.2, dur), vol: vol * 0.35, attack: 0.01 });
+    },
+    accordeon(o, m, t0, dur, vol) {
+      const d = Math.max(0.15, dur * 0.95);
+      tone(o, { type: "sawtooth", f0: midi(m), t0, dur: d, vol: vol * 0.55, attack: 0.03, filter: { freq: 1900 } });
+      tone(o, { type: "sawtooth", f0: midi(m) * 1.006, t0, dur: d, vol: vol * 0.45, attack: 0.035, filter: { freq: 1700 } });
+      tone(o, { type: "square", f0: midi(m + 12) * 0.997, t0, dur: d, vol: vol * 0.12, attack: 0.04, filter: { freq: 2400 } });
+    },
+    piano(o, m, t0, dur, vol) {
+      pianoNote(o, m + 12, t0, Math.max(0.35, dur), vol);
+    },
+    // Des cloches tubulaires : le coup, un partiel métallique qui s'éteint vite, la résonance.
+    cloches(o, m, t0, dur, vol) {
+      tone(o, { f0: midi(m + 12), t0, dur: Math.max(1.6, dur * 1.5), vol, attack: 0.002 });
+      tone(o, { f0: midi(m + 12) * 2.76, t0, dur: 0.45, vol: vol * 0.18, attack: 0.001 });
+      tone(o, { f0: midi(m + 24), t0, dur: 0.9, vol: vol * 0.22, attack: 0.002 });
+    },
+    // Un petit orgue : des tuyaux doux, l'octave au-dessus, qui tiennent la note.
+    orgue(o, m, t0, dur, vol) {
+      const d = Math.max(0.2, dur * 0.96);
+      tone(o, { type: "square", f0: midi(m), t0, dur: d, vol: vol * 0.22, attack: 0.03, filter: { freq: 1300 } });
+      tone(o, { f0: midi(m), t0, dur: d, vol: vol * 0.5, attack: 0.03 });
+      tone(o, { f0: midi(m + 12), t0, dur: d, vol: vol * 0.3, attack: 0.04 });
+    },
+  };
+  function chaletPhono(out) {
+    // Le pavillon : pas de graves profonds, pas d'aigus, un creux au milieu ; le volume suit celui de la musique.
+    const low = audio.createBiquadFilter();
+    low.type = "highpass";
+    low.frequency.value = 120;
+    const horn = audio.createBiquadFilter();
+    horn.type = "peaking";
+    horn.frequency.value = 1400;
+    horn.gain.value = 5;
+    horn.Q.value = 0.8;
+    const high = audio.createBiquadFilter();
+    high.type = "lowpass";
+    high.frequency.value = 3800;
+    const gain = audio.createGain();
+    gain.gain.value = 1;
+    low.connect(horn);
+    horn.connect(high);
+    high.connect(gain);
+    gain.connect(out);
+    const AHEAD = 0.2;
+    let played = "";
+    let alive = true;
+    let timer = 0;
+    let surface = null;
+    let crackle = null;
+    const play = () => {
+      if (!alive) return;
+      clearTimeout(timer);
+      // Arrêté : plus de souffle ni de craquements.
+      if (!phono) {
+        surface?.stop();
+        crackle?.stop();
+        surface = crackle = null;
+        return;
+      }
+      if (!surface) {
+        surface = loop(gain, { brown: false, type: "bandpass", freq: 3200, q: 0.6, vol: 0.006 });
+        crackle = every(0.15, 0.9, () => hiss(gain, { dur: 0.006 + Math.random() * 0.012, vol: 0.015 + Math.random() * 0.03, type: "highpass", freq: 1600 + Math.random() * 3000, attack: 0.001 }));
+      }
+      const seconds = sharedNow() / 1000;
+      const { tune, carol, bar, length, start } = phonoPlace(seconds + AHEAD);
+      const beat = 60 / carol.bpm;
+      const key = `${tune}-${bar}-${phono.at}`;
+      if (audio.state === "running" && key !== played) {
+        played = key;
+        const n = bar % carol.chords.length;
+        const again = Math.floor(bar / carol.chords.length) % 2 === 1;
+        const [root, chord] = PHONO_CHORDS[carol.chords[n]];
+        const voice = PHONO_VOICES[again ? ALT_VOICE[carol.voice] || carol.voice : carol.voice];
+        // En arrivant au milieu d'une mesure, on n'en joue que la fin.
+        const at = (b) => start + b * beat - seconds;
+        const note = (fn, b) => { const t0 = at(b); if (t0 > -0.06) fn(Math.max(0, t0)); };
+        // La basse et l'accompagnement.
+        if (carol.pad) {
+          note((t0) => chord.forEach((m, i) => tone(low, { type: "triangle", f0: midi(m), t0: t0 + i * 0.04, dur: length * 1.05, vol: 0.016, attack: 0.5, filter: { freq: 1400 } })), 0);
+          note((t0) => tone(low, { type: "triangle", f0: midi(root), t0, dur: length * 0.95, vol: 0.06, attack: 0.08, filter: { freq: 500 } }), 0);
+        } else {
+          for (let b = 0; b < carol.beats; b += 1) {
+            const down = b === 0 || (carol.beats === 4 && b === 2);
+            if (down) note((t0) => tone(low, { type: "triangle", f0: midi(root + (b ? 7 : 0) - (root > 45 ? 12 : 0) + 12), t0, dur: beat * 0.6, vol: 0.075, attack: 0.008, filter: { freq: 700 } }), b);
+            else note((t0) => chord.forEach((m) => tone(low, { type: carol.voice === "accordeon" ? "sawtooth" : "triangle", f0: midi(m), t0, dur: beat * 0.35, vol: 0.012, attack: 0.01, filter: { freq: 1500 } })), b);
+          }
+        }
+        // Les grelots du traîneau.
+        if (carol.bells) for (let b = 0; b < carol.beats; b += 0.5) note((t0) => {
+          for (let i = 0; i < 3; i += 1) hiss(low, { t0: t0 + i * 0.022, dur: 0.05, vol: b % 1 ? 0.012 : 0.022, type: "bandpass", freq: 6500 + i * 900, q: 4, attack: 0.002 });
+        }, b);
+        // La mélodie.
+        const loud = !again && (carol.voice === "accordeon" || carol.voice === "orgue") ? 0.05 : 0.07;
+        for (const [b, m, d] of carol.bars[n]) note((t0) => voice(low, m, t0, d * beat, loud), b);
+      }
+      timer = setTimeout(play, Math.max(0.02, start + length - AHEAD - seconds) * 1000);
+    };
+    play();
+    phonoKick = play;
+    return {
+      stop: () => {
+        alive = false;
+        clearTimeout(timer);
+        if (phonoKick === play) phonoKick = null;
+        surface?.stop();
+        crackle?.stop();
+        gain.gain.setTargetAtTime(0, now(), 0.2);
+      },
+    };
+  }
+  // setPhono(n, at) : le disque n, posé à l'heure at de l'horloge commune ; setPhono(-1) : arrêté.
+  function setPhono(n, at = 0) {
+    if (n === phono?.n && at === phono?.at) return;
+    if (n < 0 && !phono) return;
+    phono = n < 0 ? null : { n: n % CAROLS.length, at };
+    phonoKick?.();
+  }
+  // L'air qui passe en ce moment (-1 : arrêté).
+  const phonoTune = (seconds) => (phono ? phonoPlace(seconds).tune : -1);
 
   // ---------- La musique d'une zone (plusieurs lieux voisins) ----------
   // Toute la zone d'Armadillo (dispensaire, centre, gare, saloon, bureau du shérif) partage une musique western (1 h 56 en boucle) : elle continue d'un lieu à l'autre sans
@@ -2119,6 +2433,8 @@
     setRecord,
     setPiano,
     pianoTune,
+    setPhono,
+    phonoTune,
     onRadioTitle: (fn) => { radio.onTitle = fn; },
     get radioTitle() { return radio.playing ? radio.title : ""; },
     setVolume(volume) { settings.volume = clamp(volume, 0, 1); save(); applyVolume(); },

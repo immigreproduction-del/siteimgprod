@@ -1,0 +1,2344 @@
+/* L'intérieur du chalet, en haut du télésiège : on y entre par la porte du chalet de la Station (↓ devant elle), et l'on
+   en ressort seulement par la porte de gauche (↑ contre elle).
+   Le décor est une illustration (assets/monde/chalet/salle.webp) : ses vitres sont découpées, le vrai ciel et la
+   montagne enneigée passent derrière, à l'heure réelle (WorldSky). Ce qui bouge en a été découpé (objets.webp : le
+   lustre roue, les deux suspensions, la luge, les skis, les raquettes, les pommes de pin des guirlandes) et le fond
+   repeint derrière. devant.webp garde, objet par objet, ce qui repasse devant qui est derrière : la table, les deux
+   bancs, le comptoir et ses plats, la rambarde de la mezzanine, les côtés de l'escalier (COVERS : un détourage et un
+   pied chacun).
+   Deux niveaux en 2,5D, comme au saloon (physics.js, zone walk auto) : ← / → de côté, ↑ / ↓ en profondeur.
+   - En bas : la porte, le portemanteau, le comptoir « coin bouffe » (fondue, raclette, charcuterie, patates, marmite,
+     chocolats), la grande table de ferme et ses deux bancs (on passe derrière la table), le tas de bûches.
+   - En haut, la mezzanine : le canapé, la table basse et sa lampe, la fenêtre, les bois de cerf, la cheminée.
+   - L'escalier, à droite : ↑ / ↓ marche après marche, sans rien d'automatique ; ← / → s'arrêtent à la rampe et au
+     poteau. On y entre par ↑ au pied, ou par ↓ au palier (ailleurs sur la mezzanine, ↓ ne fait rien : la rambarde).
+   Ce qui sert (la flèche jaune le dit) :
+   - ↑ contre le comptoir : la carte du chalet (map.bar, menu « chalet » : fondue, raclette, tartiflette, croûte au
+     fromage, tarte aux myrtilles, chocolat chaud, vin chaud, génépi, payés en Kafpoints) ; le serveur y court ;
+   - ↑ contre le fond : la porte (on sort), le portemanteau, les chaussures de ski, les lanternes, la fenêtre, la cloche
+     de vache (elle sonne), les bûches ; en haut : la fenêtre, la lampe (on l'allume, on l'éteint), les bois de cerf,
+     la cheminée (des étincelles), le tableau ;
+   - debout sur le comptoir, ↓ : les skis, les raquettes, la luge, la lanterne, l'affiche, les chocolats ;
+   - s'asseoir (↓) sur les bancs, le canapé, la rambarde, le rebord de la fenêtre ; sauter (Espace contre le fond, ou
+     devant la table) sur le comptoir, les étagères, la table, les bûches, la table basse, la tablette de la cheminée.
+   - Un coup de tête dans une suspension, une pomme de pin ou la cloche : elle se balance (ou sonne).
+   La vie du lieu, la même chez tout le monde (horloge commune) : le serveur, en bonnet nordique, écharpe et pull de
+   montagne (serverDress), racle la raclette et surveille la marmite derrière le comptoir, sert la table en la
+   contournant, monte porter un chocolat sur la mezzanine ; deux clients trempent leur pain dans la fondue,
+   une lectrice se chauffe au coin du feu. Le feu crépite (braises, étincelles, lueur sur les murs), le lustre et les
+   lampes se balancent, les pommes de pin aussi, la fondue et les tasses fument, le fromage de la raclette coule, la
+   bougie vacille, il neige derrière les vitres. Le soir le chalet garde sa lumière ; à minuit (WorldSky.deepNight) les
+   lampes s'éteignent, il ne reste que le feu, la bougie et les lanternes, et tout le monde dort (WorldSky.asleep).
+   Le son : sound.js, ambiance « chalet » (le feu, les couverts, les voix basses, le vent dehors).
+   Firefox : pas de shadowBlur ; les lueurs sont des calques faits une fois. */
+(() => {
+  "use strict";
+
+  const Maps = window.WorldMaps;
+  const Ink = window.Ink;
+  const A = window.Appartakaf;
+  const KEY = window.WorldPhysics.KEY;
+  const { W } = Maps;
+  const { TAU, clamp } = A;
+
+  // La Station : c'est elle qui dit où l'on ressort (fromChalet), devant la porte du chalet.
+  const STATION = "station";
+
+  // Les positions sont relevées sur l'illustration (2000 × 1126) puis ramenées à la carte (1280 × 720).
+  const K = W / 2000;
+  const P = (v) => v * K;
+  const span = (x1, x2, y, extra = {}) => ({ x1: P(x1), x2: P(x2), y1: P(y), y2: P(y), ...extra });
+  const art = () => Maps.chalet?.img || {};
+  const onImage = (ctx, draw) => {
+    ctx.save();
+    ctx.scale(K, K);
+    draw(ctx);
+    ctx.restore();
+  };
+  const sfx = (name, x, y, vol = 1) => A.sfx(name, P(x), P(y), vol);
+  const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const mix = (a, b, k) => a + (b - a) * k;
+  const hash = (text) => { let h = 7; for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+  const pick = (list, person, t) => list[(hash(person.id) + Math.floor(t / 2)) % list.length];
+  const rand = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const asleep = (seed, t) => Boolean(window.WorldSky?.asleep?.(`chalet-${seed}`, t));
+  const deep = () => window.WorldSky?.deepNight?.() ?? 0;
+  const lerpLine = (points, x) => {
+    for (let i = 1; i < points.length; i += 1) {
+      const [x1, y1] = points[i - 1];
+      const [x2, y2] = points[i];
+      if (x <= x2) return y1 + (y2 - y1) * clamp((x - x1) / (x2 - x1 || 1), 0, 1);
+    }
+    return points[points.length - 1][1];
+  };
+
+  // ---------- Géométrie ----------
+  // Relevée sur l'illustration : le pied de chaque mur et de chaque meuble, là où il touche le plancher.
+  // La mezzanine : une bande étroite derrière sa rambarde (on y marche de côté seulement ; top : on y est encore).
+  const MEZ = { x1: 1010, x2: 1944, back: 488, front: 489, top: 492 };
+  const FRONT = 1112;
+  // Le pied de l'escalier : la première marche, entre ses deux poteaux (lane : le sol juste devant elle).
+  const FOOT = { x1: 1672, x2: 1830, lane: 858 };
+  // Le pied du fond, de gauche à droite : la porte (son seuil), le pilier de pierre, le portemanteau, les chaussures de
+  // ski, le comptoir, le mur sous la mezzanine (avec la fenêtre), le tas de bûches, le poteau du bas de l'escalier, la
+  // première marche, le poteau de droite.
+  const BACK = [[20, 912], [160, 912], [162, 892], [200, 892], [202, 886], [264, 886], [266, 898], [384, 898], [386, 880], [1026, 880],
+    [1030, 795], [1416, 795], [1418, 810], [1497, 810], [1499, 818], [1624, 818], [1626, 880], [1678, 880], [1680, 858], [1845, 858], [1847, 908], [1935, 908]];
+  // Les meubles posés dans la salle : on passe derrière (y1) ou devant (y2), jamais dedans. Leur emprise déborde d'une
+  // demi-largeur de perso sur les côtés : on ne se tient jamais « dans » l'image d'un meuble, à moitié devant, à moitié
+  // derrière. Le banc de gauche et le bout de la table sont collés au comptoir : on ne passe que devant eux. Au milieu, on
+  // se glisse derrière la table contre le mur (assez loin pour que la tête dépasse du plateau) ; le banc de droite est bas.
+  const COLS = [
+    { id: "table-a", x1: 895, x2: 1062, y1: 860, y2: 1024 },
+    { id: "table-b", x1: 1062, x2: 1448, y1: 830, y2: 1024 },
+    { id: "banc-gauche", x1: 768, x2: 995, y1: 860, y2: 1024 },
+    { id: "banc-droit", x1: 1370, x2: 1584, y1: 905, y2: 1024 },
+  ];
+  const onMezz = (x, lane) => lane <= MEZ.top && x >= MEZ.x1 - 1 && x <= MEZ.x2 + 1;
+  function backAt(x, lane) {
+    if (onMezz(x, lane)) return MEZ.back;
+    // Au pied de l'escalier, ↑ avance jusque sur la première marche (l'escalier prend la suite, STAIR).
+    if (x >= FOOT.x1 && x <= FOOT.x2) return FOOT.lane - 5;
+    let y = lerpLine(BACK, x);
+    for (const f of COLS) if (x >= f.x1 && x <= f.x2 && lane > f.y1 && lane <= f.y2 + 2) y = Math.max(y, f.y2);
+    return y;
+  }
+
+  // La taille : à l'échelle des meubles (la tête dépasse du comptoir, on passe sous les lampes). La mezzanine est à la
+  // profondeur du mur du fond ; l'escalier monte de l'une à l'autre ; devant, on grandit un peu.
+  const MEZ_SIZE = 1.25;
+  const WALL_SIZE = 1.42;
+  const NEAR_SIZE = 1.75;
+  function scaleAt(lane) {
+    if (lane <= 495) return MEZ_SIZE;
+    if (lane <= 795) return mix(MEZ_SIZE, WALL_SIZE, (lane - 495) / 300);
+    return mix(WALL_SIZE, NEAR_SIZE, clamp((lane - 795) / (FRONT - 795), 0, 1));
+  }
+  // La profondeur où l'on est : celle de l'allée, celle de la surface sous les pieds, et en l'air celle d'où l'on a sauté.
+  const laneOf = (body) => (body.hop ? body.lane : body.y);
+  const seenLane = new WeakMap();
+  function depthLane(body) {
+    let lane;
+    if (body.aisle) lane = laneOf(body) / K;
+    else if (body.ground) lane = body.ground.lane ?? body.ground.y1 / K;
+    if (!Number.isFinite(lane)) lane = seenLane.get(body) ?? lerpLine(BACK, body.x / K);
+    seenLane.set(body, lane);
+    return lane;
+  }
+  const bodyScale = (body) => scaleAt(depthLane(body));
+  // Un changement de profondeur (poser le pied sur un meuble) se fait en douceur.
+  const shown = new WeakMap();
+  function easedScale(body) {
+    const size = bodyScale(body);
+    const clock = performance.now();
+    const last = shown.get(body);
+    const value = last ? last.size + (size - last.size) * (1 - Math.exp(-(clock - last.at) / 70)) : size;
+    shown.set(body, { size: value, at: clock });
+    return value;
+  }
+
+  // Le sol solide du fond, coupé sous la table et les bancs (on doit pouvoir retomber dessus).
+  function pieces() {
+    const out = [];
+    for (let i = 1; i < BACK.length; i += 1) {
+      const [a, b] = [BACK[i - 1], BACK[i]];
+      const cuts = [a[0], ...COLS.flatMap((c) => [c.x1, c.x2]).filter((x) => x > a[0] && x < b[0]), b[0]].sort((u, v) => u - v);
+      for (let j = 1; j < cuts.length; j += 1) {
+        const [u, v] = [cuts[j - 1], cuts[j]];
+        if (COLS.some((c) => (u + v) / 2 >= c.x1 && (u + v) / 2 <= c.x2)) continue;
+        out.push({ x1: P(u), x2: P(v), y1: P(lerpLine(BACK, u)), y2: P(lerpLine(BACK, v)), solid: true });
+      }
+    }
+    return out;
+  }
+  const footSurfaces = COLS.map((c) => span(c.x1, c.x2, c.y2, { hold: true }));
+  const floors = [...pieces(), ...footSurfaces];
+
+  // L'escalier : on le monte et on le descend soi-même (↑ / ↓), marche après marche, et ← / → ne vont que d'un bout à
+  // l'autre de la marche où l'on est : la rampe à gauche, le mur et le poteau à droite, on ne les traverse pas.
+  // Les deux bouts de chaque marche, relevés sur l'illustration (profondeur, x) : en bas, elles vont de la rampe au
+  // poteau de droite ; en haut, elles s'élargissent jusqu'au mur, sous le palier.
+  // Au-dessus de la dernière marche (527), il n'y a que le mur : on monte sur la mezzanine en glissant vers la gauche,
+  // derrière le poteau du haut ; la mezzanine s'arrête juste avant lui (MEZ_END), pour qu'on n'y reste pas caché.
+  const MEZ_END = 1812;
+  // RAIL_LEFT : le pied de la rampe sur chaque marche. On marche un peu à droite de la rampe (STEP_LEFT), pas collé à
+  // ses barreaux, sinon ils nous coupent en deux.
+  const RAIL_LEFT = [[493, 1806], [527, 1848], [567, 1822], [606, 1796], [650, 1770], [692, 1745], [737, 1716], [784, 1692], [833, 1668], [856, 1668]];
+  const STEP_LEFT = [[493, 1780], [527, 1896], [567, 1852], [606, 1826], [650, 1800], [692, 1775], [737, 1746], [784, 1720], [833, 1696], [856, 1668]];
+  const STEP_RIGHT = [[493, MEZ_END], [527, 1935], [567, 1925], [606, 1905], [650, 1872], [692, 1818], [856, 1812]];
+  const stepEdge = (points, lane) => {
+    for (let i = 1; i < points.length; i += 1) {
+      const [l1, x1] = points[i - 1];
+      const [l2, x2] = points[i];
+      if (lane <= l2) return mix(x1, x2, clamp((lane - l1) / (l2 - l1), 0, 1));
+    }
+    return points[points.length - 1][1];
+  };
+  // Le milieu des marches (le serveur y passe).
+  const stairX = (lane) => (stepEdge(STEP_LEFT, lane) + stepEdge(STEP_RIGHT, lane)) / 2;
+  // L'escalier commence juste derrière le sol du pied (FOOT.lane) : ↑ y entre (backAt laisse avancer jusque-là), ↓ en
+  // ressort et l'on retrouve le sol, quelques pixels plus bas. Il va jusqu'au plancher de la mezzanine, en haut.
+  const STAIR = {
+    x1: P(1650), x2: P(1945), y1: P(MEZ.back), y2: P(FOOT.lane - 3), walk: true, follow: true, floor: {},
+    edges: (y) => {
+      const v = y / K;
+      // Tout en haut, c'est la mezzanine : on y marche de côté, et l'on sort de l'escalier par la gauche.
+      if (v <= MEZ.top) return [P(MEZ.x1), P(MEZ_END)];
+      return [P(stepEdge(STEP_LEFT, v)), P(stepEdge(STEP_RIGHT, v))];
+    },
+    scale: (y) => scaleAt(y / K),
+  };
+
+  const ZONE = {
+    x1: P(22), x2: P(1935), y1: P(MEZ.back), y2: P(FRONT), walk: true, auto: true, stay: true, fallBack: true, floors,
+    back: (x, y) => P(backAt(x / K, y === undefined ? 9999 : y / K)),
+    catchY: (x, y) => P(backAt(x / K, y / K)),
+    // ↑ contre le fond sert aux objets, au comptoir, à la porte et au pied de l'escalier : là, pas de saut.
+    upLeap: (x, y) => !upUse(x / K, y / K),
+    scale: (y) => scaleAt(y / K),
+  };
+
+  // ---------- Où l'on se pose ----------
+  // lane : la profondeur de qui se tient dessus (la taille, et qui repasse devant qui).
+  const atLane = (lane, ...list) => list.forEach((s) => { s.lane = lane; });
+  const LANE = { bench: 1025, table: 1026, counter: 881, mezz: MEZ.front };
+  const benchSeats = [span(810, 935, 884, { seat: true, place: [1040, 800] }), span(1440, 1540, 884, { seat: true, place: [1330, 800] })];
+  // Le bord des bancs, côté salle (↓ juste devant le banc), et leur bout libre (↓ à côté) : assis, on repasse devant le banc.
+  // stand : où l'on se relève (x, profondeur ; x null : là où l'on est assis).
+  const benchEdges = [
+    span(814, 990, 926, { seat: true, edge: true, stand: [null, 1034] }),
+    span(1354, 1544, 926, { seat: true, edge: true, stand: [null, 1034] }),
+  ];
+  const benchEnds = [
+    span(808, 828, 898, { seat: true, end: true, stand: [748, 985], face: 1 }),
+    span(1528, 1548, 898, { seat: true, end: true, stand: [1604, 985], face: -1 }),
+  ];
+  const sofa = span(1188, 1300, 432, { seat: true });
+  const sill = span(1150, 1300, 742, { seat: true });
+  // En haut, on ne s'assoit que sur le canapé (↓ devant lui) : pas sur la rambarde.
+  const SEATS = [...benchSeats, ...benchEdges, ...benchEnds, sofa, sill];
+  const counterTop = span(310, 1000, 732, { keep: true });
+  const shelves = [span(340, 692, 548), span(334, 698, 458)];
+  const tableTop = span(1004, 1404, 800);
+  const logsTop = span(1528, 1620, 662);
+  const sideTable = span(1372, 1508, 424);
+  const mantel = span(1568, 1836, 283);
+  const mezzFloor = span(MEZ.x1, MEZ.x2, MEZ.back + 1);
+  atLane(LANE.bench, ...benchSeats);
+  atLane(1028, ...benchEdges);
+  atLane(1023, ...benchEnds);
+  atLane(LANE.table, tableTop);
+  atLane(LANE.counter, counterTop, ...shelves);
+  atLane(797, sill);
+  atLane(820, logsTop);
+  atLane(LANE.mezz, sideTable, mezzFloor);
+  // Assis sur le canapé : un cran derrière qui marche sur la mezzanine, pour que le devant du canapé ne cache que lui.
+  atLane(LANE.mezz - 0.5, sofa);
+  atLane(MEZ.back, mantel);
+  const surfaces = [...floors, mezzFloor, ...SEATS, counterTop, ...shelves, tableTop, logsTop, sideTable, mantel];
+
+  // ---------- Le comptoir, la porte, les objets du fond ----------
+  // On commande devant le comptoir, entre le portemanteau et le banc (plus loin, c'est la table).
+  const COUNTER = { x1: 392, x2: 760 };
+  const atCounterXY = (x, lane) => x >= COUNTER.x1 && x <= COUNTER.x2 && lane > 800 && lane <= backAt(x, lane) + 1.5;
+  const atCounter = (body) => body.aisle && !body.hop && !body.sit && atCounterXY(body.x / K, laneOf(body) / K);
+  const BAR = {
+    x1: P(COUNTER.x1), x2: P(COUNTER.x2), top: P(736), tap: P(640), slide: [P(330), P(1000)], menu: "chalet",
+    reach: (body) => atCounter(body),
+    up: (body) => atCounter(body),
+  };
+  const DOOR = { x1: 30, x2: 170 };
+  const atDoorXY = (x, lane) => x >= DOOR.x1 && x <= DOOR.x2 && lane <= 915;
+  const atFootXY = (x, lane) => x >= FOOT.x1 && x <= FOOT.x2 && lane >= FOOT.lane - 8 && lane <= FOOT.lane + 6;
+
+  // ↑ contre le fond : par étage (le sol, la mezzanine).
+  const SPOTS = [
+    { id: "portemanteau", level: "floor", x1: 180, x2: 300, lines: ["Un bonnet à pompon. Il a déjà une tête, merci.", "L'écharpe sent la fondue.", "Une veste. Dans la poche, un forfait périmé.", "Tout est mouillé. Il neige, dehors."] },
+    { id: "chaussures", level: "floor", x1: 300, x2: 392, lines: ["Pointure 46. Pas la tienne.", "Des chaussures de ski. Personne ne marche bien avec.", "Encore de la neige dedans."] },
+    { id: "lanterne-g", level: "floor", x1: 1038, x2: 1096, lines: ["Une vraie flamme. Ne souffle pas.", "Elle fume un peu. C'est l'ambiance.", "Une lanterne. Le chalet n'a pas l'électricité. Si, en fait."] },
+    { id: "fenetre", level: "floor", x1: 1096, x2: 1360 },
+    { id: "lanterne-d", level: "floor", x1: 1360, x2: 1432, lines: ["Elle tremble quand la porte s'ouvre.", "Il y a une mouche dedans. Elle a chaud.", "Une lanterne. Elle a vu des fondues."] },
+    { id: "phono", level: "floor", x1: 1424, x2: 1498 },
+    { id: "buches", level: "floor", x1: 1502, x2: 1620 },
+    { id: "fenetre-haut", level: "mezz", x1: 1190, x2: 1372 },
+    { id: "lampe", level: "mezz", x1: 1372, x2: 1462 },
+    { id: "cerf", level: "mezz", x1: 1462, x2: 1600, lines: ["Il te regarde. Il regarde tout le monde.", "Ses bois servent de portemanteau, parfois.", "Il s'appelle Gérard. Personne ne sait pourquoi."] },
+    { id: "cheminee", level: "mezz", x1: 1600, x2: 1770 },
+    { id: "tableau", level: "mezz", x1: 1850, x2: 1944, lines: ["Les Kafmontagnes. On est dedans.", "Un sommet, au coucher du soleil. Le peintre avait froid.", "Il penche. Le chalet aussi."] },
+  ];
+  function spotFor(x, lane) {
+    if (lane > backAt(x, lane) + 1.5) return null;
+    const level = lane <= MEZ.top ? "mezz" : "floor";
+    return SPOTS.find((s) => s.level === level && x >= s.x1 && x < s.x2) || null;
+  }
+  const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
+  const upUse = (x, lane) => Boolean(spotFor(x, lane)) || atCounterXY(x, lane) || atDoorXY(x, lane) || atFootXY(x, lane) || (lane <= MEZ.top && x >= LANDING);
+
+  // Debout sur le comptoir, ↓ : ce qui est accroché au-dessus, ou ce qui est posé sous les pieds.
+  const ON_COUNTER = [
+    { id: "skis", x1: 310, x2: 476, lines: ["Des skis en bois. Ils ont connu la guerre. Une bataille de boules de neige.", "Croisés. Comme les doigts du moniteur.", "Fartés en 1974."] },
+    { id: "raquettes", x1: 476, x2: 606, lines: ["Des raquettes. Pour marcher sur la neige sans y entrer.", "Elles servent aussi au tennis. Non.", "Le cordage tient. Ça te rassure ?"] },
+    { id: "luge", x1: 606, x2: 742, lines: ["La luge du patron. Elle a gagné une course. Contre un sapin.", "Vroum. Elle ne bouge pas. Elle est clouée.", "Des patins rouges. Pas de freins."] },
+    { id: "lanterne", x1: 742, x2: 838, lines: ["La lanterne de secours. Pour quand le feu s'éteint.", "Elle chauffe la main.", "Ne la décroche pas, elle est ancienne. Comme le serveur."] },
+    { id: "affiche", x1: 838, x2: 950, lines: ["Un skieur. Il a l'air de savoir ce qu'il fait.", "« Venez skier ». On est venus. On mange.", "L'affiche est plus vieille que la piste."] },
+    { id: "chocolats", x1: 950, x2: 1000, lines: ["Pas touche, c'est pour la mezzanine.", "La chantilly fond. Comme ta dignité, debout sur un comptoir.", "Deux chocolats. Pour quelqu'un d'autre."] },
+  ];
+  const onCounter = (body) => (body.ground === counterTop && !body.sit ? ON_COUNTER.find((o) => body.x / K >= o.x1 && body.x / K < o.x2) || null : null);
+
+  // ---------- Petits outils de dessin ----------
+  const sprites = new Map();
+  function glowSprite(rgb) {
+    if (sprites.has(rgb)) return sprites.get(rgb);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const c = canvas.getContext("2d");
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, `rgba(${rgb}, 1)`);
+    g.addColorStop(0.35, `rgba(${rgb}, .55)`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+    sprites.set(rgb, canvas);
+    return canvas;
+  }
+  function glow(c, x, y, r, alpha, rgb, sy = 1) {
+    if (alpha < 0.01) return;
+    c.globalAlpha = Math.min(1, alpha);
+    c.drawImage(glowSprite(rgb), x - r, y - r * sy, r * 2, r * 2 * sy);
+    c.globalAlpha = 1;
+  }
+  const WARM = "255, 186, 92";
+  const FLAME = "255, 214, 130";
+  const FIRE = "255, 140, 50";
+  const SNOW = "236, 244, 255";
+
+  const bubbles = A.bubbles();
+  const say = (key, x, y, text, t, extra) => bubbles.say(key, P(x), P(y), text, t, extra);
+
+  // Un objet découpé (objets.webp), à sa place, tourné autour de son point d'accroche.
+  const META = {
+    lustre: { x: 780.37, y: 0, w: 387.19, h: 303.41, sx: 0, sy: 0, sw: 647, sh: 507, pivot: [972, 0] },
+    lampe1: { x: 206.46, y: 0, w: 156.79, h: 449.43, sx: 651, sy: 0, sw: 262, sh: 751, pivot: [284, 0] },
+    lampe2: { x: 398.56, y: 390.78, w: 116.7, h: 102.93, sx: 917, sy: 0, sw: 195, sh: 172, pivot: [458, 290] },
+    luge: { x: 624.78, y: 234.59, w: 112.51, h: 186.71, sx: 1116, sy: 0, sw: 188, sh: 312, pivot: [680, 240] },
+    skis: { x: 336.33, y: 274.69, w: 139.44, h: 186.71, sx: 0, sy: 755, sw: 233, sh: 312, pivot: [405, 366] },
+    raquettes: { x: 478.76, y: 290.25, w: 124.48, h: 143.03, sx: 237, sy: 755, sw: 208, sh: 239, pivot: [541, 296] },
+  };
+  const CONES = [
+    [301.62, 188.51, 37.1, 53.26, 449, 755, 62, 89, 320, 197], [348.29, 218.43, 37.1, 53.26, 515, 755, 62, 89, 367, 226],
+    [395.57, 236.39, 37.1, 53.26, 581, 755, 62, 89, 414, 242], [448.23, 241.77, 37.1, 52.66, 647, 755, 62, 88, 467, 247],
+    [499.7, 235.79, 36.51, 52.66, 713, 755, 61, 88, 518, 244], [544.58, 218.43, 37.1, 53.26, 778, 755, 62, 89, 563, 229],
+    [599.64, 191.5, 37.1, 53.26, 844, 755, 62, 89, 618, 200], [1116.7, 533.21, 36.51, 58.05, 910, 755, 61, 97, 1135, 538],
+    [1140.63, 533.21, 37.1, 58.05, 975, 755, 62, 97, 1159, 538], [1215.44, 533.21, 37.1, 58.05, 1041, 755, 62, 97, 1234, 538],
+    [1294.43, 533.21, 37.1, 58.05, 1107, 755, 62, 97, 1313, 538], [1409.34, 533.21, 37.1, 58.05, 1173, 755, 62, 97, 1428, 538],
+    [1604.43, 533.21, 37.1, 58.05, 1239, 755, 62, 97, 1623, 538],
+  ].map(([x, y, w, h, sx, sy, sw, sh, px, py], i) => ({ id: `pomme${i}`, x, y, w, h, sx, sy, sw, sh, pivot: [px, py] }));
+  function drawCut(c, m, angle, image = art().objets) {
+    if (!image) return;
+    const [px, py] = m.pivot;
+    c.save();
+    c.translate(px, py);
+    c.rotate(angle);
+    c.drawImage(image, m.sx, m.sy, m.sw, m.sh, m.x - px, m.y - py, m.w, m.h);
+    c.restore();
+  }
+
+  // Le lustre et les suspensions éteints (à minuit) : leurs vitres et leurs ampoules, allumées sur l'illustration, repeintes
+  // en verre sombre, une fois, sur une copie de leur coin de la planche (le lustre, la grande et la petite suspension).
+  const GLASS = [[0, 330, 651, 150], [651, 628, 262, 123], [917, 92, 195, 80]];
+  let objetsOff = null;
+  function lampsOff() {
+    if (objetsOff !== null) return objetsOff || null;
+    const image = art().objets;
+    if (!image?.naturalWidth) return null;
+    objetsOff = false;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1112;
+      canvas.height = 751;
+      const c = canvas.getContext("2d");
+      c.drawImage(image, 0, 0);
+      for (const [x, y, w, h] of GLASS) {
+        const data = c.getImageData(x, y, w, h);
+        const px = data.data;
+        for (let i = 0; i < px.length; i += 4) {
+          const r = px[i];
+          const g = px[i + 1];
+          // Seulement le verre allumé (jaune ou blanc), pas la lueur orange peinte autour.
+          if (px[i + 3] < 10 || r < 200 || g < 170) continue;
+          // Plus c'était clair, plus le verre éteint garde un reflet.
+          const shine = Math.max(0, (g - 215) / 40) * 14;
+          px[i] = 58 + r * 0.12 + shine;
+          px[i + 1] = 42 + g * 0.1 + shine * 0.9;
+          px[i + 2] = 30 + px[i + 2] * 0.08 + shine * 0.8;
+        }
+        c.putImageData(data, x, y);
+      }
+      objetsOff = canvas;
+    } catch {
+      objetsOff = false;
+    }
+    return objetsOff || null;
+  }
+
+  // Ce qui se balance : chaque objet a son élan (un coup reçu à l'instant at, de force power), qui s'amortit.
+  const swings = new Map();
+  const bump = (id, t, power = 1) => {
+    const s = swings.get(id);
+    if (s && t - s.at < 0.4) return;
+    swings.set(id, { at: t, power });
+  };
+  function swingOf(id, t, rest, freq = 2.4, damp = 0.9) {
+    const s = swings.get(id);
+    if (!s) return rest;
+    const age = t - s.at;
+    if (age < 0 || age > 8) return rest;
+    return rest + s.power * Math.sin(age * freq * TAU / 2) * Math.exp(-age * damp);
+  }
+
+  // ---------- Les personnages du lieu ----------
+  function npc(id, name, look, sit = false) {
+    const body = window.WorldPhysics.create({ x: 0, y: 0, d: 1 });
+    body.ground = {};
+    body.time = 0;
+    body.sit = sit;
+    return {
+      id, name, look,
+      person: {
+        id: `pnj-${id}`, name, look, body, offsetX: 0, offsetY: 0, bubbles: [], emote: null,
+        anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 1, breath: Math.random() * 6, still: 0 },
+      },
+    };
+  }
+  // Le serveur : bonnet nordique, écharpe et pull de montagne (serverDress). Les clients : deux à la fondue, une lectrice au coin du feu.
+  const SERVER = npc("serveur", "Le serveur", { c: 7, e: 0, h: 0, p: 2, dress: serverDress });
+  const EATER_L = npc("client1", "Un skieur", { c: 3, e: 1, h: 3, p: 0 }, true);
+  const EATER_R = npc("client2", "Une skieuse", { c: 8, e: 2, h: 0, p: 7 }, true);
+  const READER = npc("lectrice", "La lectrice", { c: 5, e: 2, h: 0, p: 4 }, true);
+  const topOf = (person) => window.WorldArt?.topOf?.(person) || 60;
+  function pose(n, moving, d, speed, dt) {
+    const { body, anim } = n.person;
+    body.vx = moving ? d * speed : 0;
+    body.d = d;
+    body.time += dt;
+    anim.walk += Math.abs(body.vx) * dt * 0.052;
+    anim.turn += (d - anim.turn) * Math.min(1, dt * 10);
+    anim.breath += dt;
+  }
+  function drawPerson(ctx, n, x, y, s, now) {
+    const Art = window.WorldArt;
+    if (!Art) return;
+    ctx.save();
+    ctx.translate(P(x), P(y));
+    ctx.scale(s, s);
+    Art.drawCharacter(ctx, n.person, 0, 0, now);
+    ctx.restore();
+  }
+  // La tenue du serveur, dessinée dans le dessin même du Haricot (parts.js appelle look.dress juste avant le chapeau,
+  // dans le repère du corps : elle suit ses pas, ses sauts, son sommeil). Unités du dessin : les pieds en 0, tourné à droite.
+  const WOOL = "#f4efe6";
+  const RED = "#c8262e";
+  const BLUE = "#2f6fb4";
+  function beanShape(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(1, -56);
+    ctx.bezierCurveTo(11, -56, 15, -46, 13.5, -34);
+    ctx.bezierCurveTo(12.5, -22, 15, -9, 1, -9);
+    ctx.bezierCurveTo(-12, -9, -13, -20, -12.5, -32);
+    ctx.bezierCurveTo(-12, -47, -8, -56, 1, -56);
+    ctx.closePath();
+  }
+  const ink = (ctx, w) => { ctx.lineWidth = w; ctx.strokeStyle = Ink.INK; ctx.stroke(); };
+  function serverDress(ctx, s) {
+    const t = s.t || 0;
+    const run = clamp(s.speed || 0, 0, 1.5);
+    const asleepNow = s.pose === "sleep";
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    // Le pull : une bande nordique crème et ses losanges rouges, autour du ventre.
+    ctx.save();
+    beanShape(ctx);
+    ctx.clip();
+    ctx.fillStyle = WOOL;
+    ctx.fillRect(-16, -22.5, 34, 6);
+    ctx.fillStyle = RED;
+    for (let x = -14; x <= 16; x += 4.2) {
+      ctx.beginPath();
+      ctx.moveTo(x, -21.6);
+      ctx.lineTo(x + 1.7, -19.5);
+      ctx.lineTo(x, -17.4);
+      ctx.lineTo(x - 1.7, -19.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = "rgba(42, 20, 12, .4)";
+    ctx.fillRect(-16, -22.9, 34, 0.8);
+    ctx.fillRect(-16, -16.9, 34, 0.8);
+    ctx.restore();
+
+    // L'écharpe : deux tours au cou, rayés bleu et blanc, le nœud sur le devant et deux pans qui pendent (et volent
+    // derrière lui quand il court).
+    const flow = -run * 5.5 + Math.sin(t * 7) * run * 1.4 + Math.sin(t * 1.7) * 0.5;
+    const tail = (x0, y0, len, w, lean, phase) => {
+      const tip = x0 + lean + flow * (0.8 + phase * 0.3);
+      const mid = x0 + (lean + flow * 0.5) * 0.5 + Math.sin(t * 6 + phase) * run * 0.8;
+      const y1 = y0 + len - Math.abs(flow) * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(x0 - w / 2, y0);
+      ctx.quadraticCurveTo(mid - w / 2, (y0 + y1) / 2, tip - w / 2, y1);
+      ctx.lineTo(tip + w / 2, y1);
+      ctx.quadraticCurveTo(mid + w / 2, (y0 + y1) / 2, x0 + w / 2, y0);
+      ctx.closePath();
+      ctx.fillStyle = BLUE;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = WOOL;
+      for (let k = 0.28; k < 1; k += 0.32) ctx.fillRect(Math.min(x0, tip) - 6, mix(y0, y1, k), Math.abs(tip - x0) + 12, 1.6);
+      ctx.restore();
+      ink(ctx, 1.1);
+      // La frange.
+      ctx.strokeStyle = WOOL;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i += 1) {
+        const fx0 = tip - w / 2 + (i + 0.5) * w / 4;
+        ctx.moveTo(fx0, y1);
+        ctx.lineTo(fx0 + flow * 0.15, y1 + 2.2);
+      }
+      ctx.stroke();
+    };
+    tail(5.5, -27, asleepNow ? 9 : 13, 4.6, -1.2, 0);
+    // Le tour du cou.
+    const collar = () => {
+      ctx.beginPath();
+      ctx.moveTo(-13.6, -32.6);
+      ctx.quadraticCurveTo(0.5, -27.4, 15.2, -32.8);
+      ctx.lineTo(14.8, -25.6);
+      ctx.quadraticCurveTo(0.5, -20.6, -13.2, -25.8);
+      ctx.closePath();
+    };
+    collar();
+    ctx.fillStyle = BLUE;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = WOOL;
+    for (let x = -12; x < 16; x += 5.2) {
+      ctx.beginPath();
+      ctx.moveTo(x, -34);
+      ctx.lineTo(x + 2, -34);
+      ctx.lineTo(x + 3, -20);
+      ctx.lineTo(x + 1, -20);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Le pli du deuxième tour.
+    ctx.strokeStyle = "rgba(20, 40, 80, .55)";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-13.4, -29.2);
+    ctx.quadraticCurveTo(0.5, -24.2, 15, -29.4);
+    ctx.stroke();
+    ctx.restore();
+    collar();
+    ink(ctx, 1.3);
+    tail(9.6, -26.4, asleepNow ? 7 : 10.5, 4.2, 1.4, 1.3);
+    // Le nœud.
+    ctx.beginPath();
+    ctx.ellipse(8, -27.4, 3.4, 2.8, -0.2, 0, TAU);
+    ctx.fillStyle = BLUE;
+    ctx.fill();
+    ink(ctx, 1.1);
+    ctx.fillStyle = WOOL;
+    ctx.fillRect(7, -29, 1.4, 3.2);
+
+    // Le bonnet : de la laine rouge à motif, un revers crème torsadé, un gros pompon, et un cache-oreille tressé derrière.
+    const nod = asleepNow ? 0 : Math.sin(t * 2.2) * 0.4;
+    // Le cache-oreille, derrière la tête, et sa tresse qui se balance.
+    const swing = Math.sin(t * 3.1) * (0.6 + run * 1.6) - flow * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(-12.4, -52);
+    ctx.quadraticCurveTo(-14.6, -45, -11.4, -41.4);
+    ctx.quadraticCurveTo(-8, -40.8, -7.4, -44);
+    ctx.lineTo(-7.6, -52);
+    ctx.closePath();
+    ctx.fillStyle = RED;
+    ctx.fill();
+    ink(ctx, 1.1);
+    ctx.strokeStyle = "#e9dcc4";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-10, -41.4);
+    ctx.quadraticCurveTo(-10.4 + swing * 0.5, -37, -10 + swing, -33.2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(90, 60, 40, .6)";
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i += 1) {
+      const y = -40.4 + i * 1.9;
+      const x = -10 + swing * (i / 4);
+      ctx.moveTo(x - 0.8, y);
+      ctx.lineTo(x + 0.8, y + 0.9);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-10 + swing, -32.4, 1.8, 0, TAU);
+    ctx.fillStyle = WOOL;
+    ctx.fill();
+    ink(ctx, 0.8);
+    // La calotte.
+    const dome = () => {
+      ctx.beginPath();
+      ctx.moveTo(-13, -53);
+      ctx.bezierCurveTo(-13.6, -64, -6.4, -70.4, 1.6 + nod, -70.6);
+      ctx.bezierCurveTo(9.6 + nod, -70.4, 16.2, -64, 15.6, -53);
+      ctx.closePath();
+    };
+    dome();
+    const g = ctx.createLinearGradient(-10, -70, 10, -52);
+    g.addColorStop(0, "#f0545a");
+    g.addColorStop(0.55, RED);
+    g.addColorStop(1, "#8e1a22");
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    // La bande à motif : des zigzags crème et une rangée de points.
+    ctx.strokeStyle = WOOL;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let i = 0; i <= 8; i += 1) {
+      const x = -14 + i * 3.8;
+      ctx[i ? "lineTo" : "moveTo"](x, i % 2 ? -63.4 : -60.6);
+    }
+    ctx.stroke();
+    ctx.fillStyle = WOOL;
+    for (let x = -11; x < 16; x += 3.8) {
+      ctx.beginPath();
+      ctx.arc(x, -66.6, 0.75, 0, TAU);
+      ctx.fill();
+    }
+    // Les côtes de la laine.
+    ctx.strokeStyle = "rgba(90, 10, 20, .3)";
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    for (let x = -12; x < 16; x += 2.6) {
+      ctx.moveTo(x, -58);
+      ctx.lineTo(x + (x - 1.5) * 0.08, -54);
+    }
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 255, 255, .18)";
+    ctx.beginPath();
+    ctx.ellipse(-5, -64, 3, 4.6, -0.5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    dome();
+    ink(ctx, 1.3);
+    // Le revers, torsadé.
+    const cuff = () => {
+      ctx.beginPath();
+      ctx.moveTo(-13.8, -57.6);
+      ctx.quadraticCurveTo(1, -60.4, 16.2, -57.6);
+      ctx.lineTo(16, -51.4);
+      ctx.quadraticCurveTo(1, -54.2, -13.4, -51.2);
+      ctx.closePath();
+    };
+    cuff();
+    ctx.fillStyle = WOOL;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = "rgba(150, 120, 90, .55)";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (let x = -13; x < 17; x += 3) {
+      ctx.moveTo(x, -59);
+      ctx.quadraticCurveTo(x + 1.6, -55.6, x, -51);
+    }
+    ctx.stroke();
+    ctx.restore();
+    cuff();
+    ink(ctx, 1.2);
+    // Le pompon : une boule de laine qui rebondit à chaque pas.
+    const bob = run * Math.abs(Math.sin(t * 9)) * 1.4;
+    const px = 1.8 + nod * 1.4 - flow * 0.12;
+    const py = -73.2 - bob;
+    ctx.fillStyle = WOOL;
+    ctx.beginPath();
+    for (let i = 0; i < 9; i += 1) {
+      const a = i / 9 * TAU;
+      ctx.arc(px + Math.cos(a) * 3.6, py + Math.sin(a) * 3.4, 2.2, 0, TAU);
+    }
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px, py, 4.6, 0, TAU);
+    ctx.fill();
+    ink(ctx, 1);
+    ctx.fillStyle = "#e3d6bf";
+    ctx.beginPath();
+    ctx.arc(px + 1.4, py + 1.4, 2, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+  function snores(ctx, x, head, s, now) {
+    ctx.save();
+    ctx.font = `800 15px ${window.WorldArt?.FONT || "sans-serif"}`;
+    ctx.lineWidth = 3.5;
+    ctx.lineJoin = "round";
+    for (let i = 0; i < 3; i += 1) {
+      const p = (now / 2400 + i / 3) % 1;
+      const size = (0.7 + p * 0.7) * Math.min(1.4, s * 0.7);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p * 4) * (1 - p);
+      ctx.translate(x + (14 + p * 20 + Math.sin(p * 6 + i) * 4) * s * 0.6, head - (8 + p * 32) * s * 0.6);
+      ctx.scale(size, size);
+      ctx.rotate(-0.2);
+      ctx.strokeStyle = Ink.INK;
+      ctx.strokeText("Z", 0, 0);
+      ctx.fillStyle = "#f2f6ff";
+      ctx.fillText("Z", 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Sa tournée, sur un chemin qui ne traverse aucun meuble : derrière le comptoir (la raclette, la marmite), au bout du
+  // comptoir, le passage devant lui, à gauche du banc, devant la table (il sert), à droite de l'autre banc, l'escalier
+  // (le milieu des marches), la mezzanine (un chocolat pour le canapé), puis retour par derrière la table.
+  // [x, profondeur, attente, nom de l'arrêt, ce qu'il porte en repartant, où il regarde pendant l'arrêt]
+  // Derrière le comptoir, il s'arrête là où ce qui est posé dessus est le plus bas : le plateau de charcuterie (à côté de la
+  // raclette, qu'il racle), la marmite.
+  const STEPS_UP = [833, 784, 737, 692, 650, 606, 567, 527].map((lane) => [Math.round(stairX(lane)), lane]);
+  const SERVER_STOPS = [
+    [624, 796, 12, "raclette", null, -1], [846, 796, 5, "marmite", "fondue"], [1045, 812, 0, null, "fondue"], [1476, 812, 0, null, "fondue"],
+    [1600, 902, 0, null, "fondue"], [1600, 1066, 0, null, "fondue"], [1180, 1066, 7, "table"],
+    [1600, 1066, 0], [1600, 902, 0, null, "chocolat-chalet"], [1752, 862, 0, null, "chocolat-chalet"],
+    ...STEPS_UP.map(([x, y]) => [x, y, 0, null, "chocolat-chalet"]),
+    [1796, MEZ.front, 0, null, "chocolat-chalet"], [1200, MEZ.front, 8, "canape"], [1796, MEZ.front, 0],
+    ...STEPS_UP.slice().reverse().map(([x, y]) => [x, y, 0]),
+    [1752, 862, 0], [1600, 902, 0], [1476, 890, 0], [1476, 812, 0], [1045, 812, 0], [1040, 796, 0],
+  ];
+  // Une tournée : des arrêts parcourus à vitesse fixe ; at(local) dit où il en est.
+  function route(points, speed) {
+    const legs = points.map(([x, y, wait = 0, name = null, carry = null, face = 0], i) => {
+      const [nx, ny] = points[(i + 1) % points.length];
+      return { x, y, wait, name, carry, face, nx, ny, go: Math.hypot(nx - x, (ny - y) * 1.2) / speed };
+    });
+    const period = legs.reduce((sum, leg) => sum + leg.wait + leg.go, 0);
+    // L'heure de la tournée où il arrive à un arrêt.
+    const starts = {};
+    legs.reduce((acc, leg) => { if (leg.name && !(leg.name in starts)) starts[leg.name] = acc; return acc + leg.wait + leg.go; }, 0);
+    return {
+      period,
+      startOf: (name) => starts[name] ?? 0,
+      at(local) {
+        let acc = 0;
+        for (const leg of legs) {
+          const d = leg.nx > leg.x + 0.5 ? 1 : leg.nx < leg.x - 0.5 ? -1 : 0;
+          if (local < acc + leg.wait) return { x: leg.x, y: leg.y, moving: false, d: leg.face || d, stop: leg.name, since: local - acc };
+          acc += leg.wait;
+          if (local < acc + leg.go) {
+            const k = (local - acc) / leg.go;
+            return { x: mix(leg.x, leg.nx, k), y: mix(leg.y, leg.ny, k), moving: true, d, stop: null, carry: leg.carry };
+          }
+          acc += leg.go;
+        }
+        return { x: legs[0].x, y: legs[0].y, moving: false, d: 1, stop: legs[0].name, since: 0 };
+      },
+    };
+  }
+  const SERVER_ROUTE = route(SERVER_STOPS, 105);
+  // Personne à table (la nuit, la tablée est partie) : il reste derrière son comptoir, de la raclette à la marmite.
+  const COUNTER_ROUTE = route([[624, 796, 14, "raclette", null, -1], [846, 796, 8, "marmite", null, 1]], 70);
+  const SERVER_LINES = ["Chaud devant !", "Qui a commandé la fondue ? Tout le monde.", "On ne court pas dans un chalet. Sauf moi.", "Le génépi, c'est pour la digestion. Officiellement.", "Attention, ça fond.", "Encore un qui a perdu son pain dans le caquelon."];
+  const SERVER_AT = { raclette: ["Je racle, je racle.", "Raclette pour la 2 !", "Ce fromage a un caractère."], table: ["Et une fondue, une !", "Qui perd son pain paie la tournée.", "Remuez en huit, pas en rond."], canape: ["Un chocolat, au coin du feu.", "Attention, c'est chaud.", "Pas de miettes sur le canapé."] };
+  const WAKE_FOR = 40;
+  const fx = { order: -99, served: -99, wake: -99, lamp: true, lampAt: -99, sparks: -99, door: -99, bell: -99 };
+
+  // ---------- Ce qu'on fait ----------
+  const puffs = [];
+  function puff(kind, x, y, t, { n = 1, spread = 10, up = 20, r = 8, life = 1.2, vx = 0 } = {}) {
+    for (let i = 0; i < n; i += 1) {
+      if (puffs.length > 140) puffs.shift();
+      puffs.push({ kind, x: x + (Math.random() - 0.5) * spread, y: y - Math.random() * 6, vx: vx + (Math.random() - 0.5) * 24, vy: -up * (0.6 + Math.random() * 0.6), r: r * (0.7 + Math.random() * 0.6), at: t, life: life * (0.7 + Math.random() * 0.6) });
+    }
+  }
+  function drawPuffs(c, t, dt) {
+    for (let i = puffs.length - 1; i >= 0; i -= 1) {
+      const p = puffs[i];
+      const age = (t - p.at) / p.life;
+      if (age >= 1 || age < 0) { puffs.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.kind === "spark") {
+        p.vx += Math.sin(t * 7 + i) * 30 * dt;
+        c.fillStyle = `rgba(255, ${Math.round(200 - age * 120)}, 80, ${1 - age})`;
+        c.beginPath();
+        c.arc(p.x, p.y, p.r * (1 - age * 0.6), 0, TAU);
+        c.fill();
+      } else if (p.kind === "snow") {
+        p.vy += 120 * dt;
+        c.fillStyle = `rgba(244, 248, 255, ${0.9 * (1 - age)})`;
+        c.beginPath();
+        c.arc(p.x, p.y, p.r, 0, TAU);
+        c.fill();
+      } else if (p.kind === "note") {
+        c.save();
+        c.globalAlpha = Math.min(1, (1 - age) * 2);
+        c.font = `800 ${Math.round(p.r * 3)}px ${window.WorldArt?.FONT || "sans-serif"}`;
+        c.textAlign = "center";
+        c.lineWidth = 4;
+        c.lineJoin = "round";
+        c.strokeStyle = "#2a140c";
+        c.strokeText("DING", p.x, p.y);
+        c.fillStyle = "#ffd23e";
+        c.fillText("DING", p.x, p.y);
+        c.restore();
+      } else if (p.kind === "music") {
+        c.save();
+        c.globalAlpha = Math.min(1, (1 - age) * 2, age * 8);
+        c.translate(p.x + Math.sin(t * 3 + p.at * 7) * 5, p.y);
+        c.rotate(Math.sin(t * 2.4 + p.at) * 0.25);
+        c.font = `800 ${Math.round(p.r * 3.4)}px ${window.WorldArt?.FONT || "sans-serif"}`;
+        c.textAlign = "center";
+        c.lineWidth = 4;
+        c.lineJoin = "round";
+        c.strokeStyle = "#2a140c";
+        const glyph = (p.at * 10) % 2 < 1 ? "♪" : "♫";
+        c.strokeText(glyph, 0, 0);
+        c.fillStyle = "#ffe08a";
+        c.fillText(glyph, 0, 0);
+        c.restore();
+      } else glow(c, p.x, p.y, p.r * (1 + age), 0.5 * (1 - age), "226, 214, 200");
+    }
+  }
+
+  const headOf = (person, s) => laneOf(person.body) / K - topOf(person) * s / K;
+  function useSpot(person, spot, t) {
+    const x = person.body.x / K;
+    const s = scaleAt(laneOf(person.body) / K);
+    const head = headOf(person, s) - 34;
+    const key = `${spot.id}-${person.id}`;
+    switch (spot.id) {
+      case "phono":
+        nextRecord(person, t);
+        return;
+      case "fenetre":
+      case "fenetre-haut": {
+        sfx("pop", x, head, 0.3);
+        const hour = window.WorldSky?.parisHour?.(Date.now() / 1000) ?? new Date().getHours();
+        const night = A.night() > 0.5;
+        const lines = night
+          ? ["Il neige. On voit les flocons, pas la piste.", "Les étoiles. Et un sapin qui fait semblant d'en être une.", `${Math.floor(hour) % 24} h ${String(Math.floor((hour % 1) * 60)).padStart(2, "0")}. Il fait noir et froid. Ici, non.`]
+          : ["La montagne. Elle ne bouge pas, elle.", "Il neige. Encore. Toujours.", "Un skieur passe. Il tombe. Il repart.", `${Math.floor(hour) % 24} h ${String(Math.floor((hour % 1) * 60)).padStart(2, "0")}. Le soleil tape sur les sommets.`];
+        say(key, x, head, pick(lines, person, t), t, { dur: 2.6 });
+        return;
+      }
+      case "buches":
+        sfx("thunk", 1560, 760, 0.6);
+        puff("dust", 1560, 700, t, { n: 4, spread: 60, up: 18, r: 14 });
+        say(key, x, head, pick(["Une bûche. Tu la remets. Elle était bien là.", "Du sapin. Ça crépite plus.", "Le tas tient. Ne tire pas celle du bas.", "Bonk. Du bois bien sec."], person, t), t, { dur: 2.4 });
+        return;
+      case "lampe":
+        fx.lamp = !fx.lamp;
+        fx.lampAt = t;
+        sfx("pop", 1440, 330, 0.5);
+        say(key, x, head, fx.lamp ? "Clic. La lumière." : "Clic. Le feu suffira.", t, { dur: 1.8 });
+        return;
+      case "cheminee":
+        fx.sparks = t;
+        sfx("crackle", 1683, 400, 1);
+        puff("spark", 1683, 420, t, { n: 16, spread: 60, up: 140, r: 3, life: 1.6 });
+        say(key, x, head, pick(["Ça chauffe les mains. Et le visage. Recule.", "Le feu fait « crac ». Tu fais « aïe ».", "Une étincelle. Elle a visé ta chaussure.", "Ça sent le sapin brûlé et la raclette."], person, t), t, { dur: 2.4 });
+        return;
+      default:
+        sfx("pop", x, head, 0.35);
+    }
+    if (spot.lines) say(key, x, head, pick(spot.lines, person, t), t, { dur: 2.4 });
+  }
+  function ringBell(t, power) {
+    // Un seul « ding », puis elle se tait un moment, même si l'on repasse dessous.
+    if (t - fx.bell < 4) return;
+    fx.bell = t;
+    bump("cloche", t, 0.5 * power);
+    sfx("sonnaille", 1466, 620, 0.8 * power);
+    puff("note", 1466, 560, t, { n: 1, spread: 0, up: 40, r: 6, life: 1.2 });
+  }
+  function touchCounter(person, item, t) {
+    const x = person.body.x / K;
+    const head = 736 - topOf(person) * scaleAt(LANE.counter) / K - 34;
+    const key = `${item.id}-${person.id}`;
+    if (META[item.id]) {
+      bump(item.id, t, item.id === "luge" ? 0.12 : 0.16);
+      sfx(item.id === "luge" ? "thunk" : "clink", x, 360, 0.5);
+    } else if (item.id === "lanterne") {
+      bump("lanterne", t, 1);
+      sfx("tintement", 788, 360, 0.35);
+    } else sfx("pop", x, head, 0.35);
+    say(key, x, head, pick(item.lines, person, t), t, { dur: 2.4 });
+  }
+  function sitOn(person, ground, t) {
+    const x = person.body.x / K;
+    const y = ground?.y1 / K || 900;
+    sfx("thunk", x, y, 0.3);
+    const head = y - 150;
+    const key = `assis-${person.id}`;
+    if (ground === sofa) say(key, x, head, pick(["Moelleux. Trop. On ne se relève plus.", "La peau de mouton gratte un peu.", "Le meilleur siège du chalet. Le plus près du feu."], person, t), t, { dur: 2.4 });
+    else if (benchEdges.includes(ground)) say(key, x, head, pick(["Au bord du banc. Prêt à partir. Ou pas.", "Le dos à la fondue. Courageux.", "Tu surveilles la salle. Bonne place."], person, t), t, { dur: 2.2 });
+    else if (benchEnds.includes(ground)) say(key, x, head, pick(["En bout de banc. La place des retardataires.", "Un peu de travers, mais assis.", "D'ici, on voit tout le chalet."], person, t), t, { dur: 2.2 });
+    else if (benchSeats.includes(ground)) say(key, x, head, pick(["Le banc grince. C'est un ancien.", "Ça sent la fondue. C'est bon signe.", "Assis. Il ne manque que le caquelon."], person, t), t, { dur: 2.2 });
+    else if (ground === sill) say(key, x, head, pick(["Le rebord est froid. La vitre aussi.", "Tu regardes la neige tomber. Elle aussi te regarde."], person, t), t, { dur: 2.2 });
+  }
+  function landedOn(person, ground, t) {
+    const x = person.body.x / K;
+    if (ground === counterTop) {
+      sfx("thunk", x, 736, 0.4);
+      say("serveur", serverPos.x, serverHead(), pick(["Descends de mon comptoir.", "On mange dessus, on ne danse pas dessus.", "Tes chaussures. Mon fromage. Non."], person, t), t, { dur: 2.4 });
+    } else if (ground === tableTop) {
+      sfx("clink", x, 800, 0.6);
+      bump("lustre", t, 0.03);
+      if (!tableGone(t)) say("client1", 975, 690, pick(["Hé ! La fondue !", "On mange, là.", "Il marche dans les assiettes…"], person, t), t, { dur: 2.2 });
+    } else if (shelves.includes(ground)) {
+      sfx("clink", x, ground.y1 / K, 0.5);
+    } else if (ground === mantel) {
+      sfx("thunk", x, 283, 0.4);
+      say(`manteau-${person.id}`, x, 140, pick(["Ça chauffe sous les pieds.", "Une tablette, pas un plongeoir."], person, t), t, { dur: 2 });
+    } else if (ground === logsTop) {
+      sfx("thunk", x, 664, 0.6);
+      puff("dust", x, 660, t, { n: 3, spread: 40, up: 12, r: 12 });
+    } else if (ground === sideTable) {
+      sfx("clink", x, 424, 0.5);
+      say("lectrice", 1110, 300, "Mes tasses !", t, { dur: 1.8 });
+    }
+  }
+
+  // Ce que chacun fait : atterrir, s'asseoir, ↑ contre le fond, ↓ sur le comptoir, les coups de tête, le serveur bousculé.
+  const watch = A.watcher();
+  const upHeld = new Map();
+  const downHeld = new Map();
+  const bumpAt = new Map();
+  const seenServe = new WeakMap();
+  const headSeen = new Map();
+  function people(crowd, t) {
+    watch(crowd, {
+      sit: (person, ground) => sitOn(person, ground, t),
+      land: (person, ground) => landedOn(person, ground, t),
+    });
+    for (const person of crowd) {
+      const body = person.body;
+      const up = Boolean(body.k & KEY.up);
+      const down = Boolean(body.k & KEY.down);
+      const x = body.x / K;
+      const lane = laneOf(body) / K;
+      if (up && !upHeld.get(person.id) && !body.hop) {
+        const spot = spotAt(body);
+        if (spot) useSpot(person, spot, t);
+        if (atCounter(body) && serverAsleep(t) && t - fx.wake > WAKE_FOR) {
+          fx.wake = t;
+          say("serveur", SLEEP_X, serverHead(), pick(["Mmh… Quoi ? Une fondue ? À cette heure ?", "J'arrive, j'arrive. Je dormais pas.", "Le fromage dort aussi, tu sais.", "On est fermés. Enfin… presque. Qu'est-ce que je te sers ?"], person, t), t, { dur: 2.6 });
+        }
+      }
+      upHeld.set(person.id, up);
+      if (down && !downHeld.get(person.id)) {
+        const item = onCounter(body);
+        if (item) touchCounter(person, item, t);
+      }
+      downHeld.set(person.id, down);
+      // La tête qui cogne : une suspension, une pomme de pin, la cloche.
+      const s = depthLane(body) ? scaleAt(depthLane(body)) : 1.6;
+      const head = body.y / K - topOf(person) * s / K;
+      // Seulement en y entrant (un saut, une marche) : rester dessous ne fait rien.
+      const was = headSeen.get(person.id) || new Set();
+      const now = new Set();
+      const hits = (id, x1, x2, y1, y2) => {
+        if (!(x >= x1 && x <= x2 && head >= y1 && head <= y2)) return false;
+        now.add(id);
+        return !was.has(id);
+      };
+      if (hits("lampe1", 210, 360, 330, 450)) bump("lampe1", t, 0.09);
+      if (hits("lampe2", 400, 515, 392, 492)) bump("lampe2", t, 0.08);
+      // La cloche pend haut : il faut sauter pour l'atteindre.
+      if (hits("cloche", 1440, 1494, 548, 636)) ringBell(t, 0.7);
+      for (const cone of CONES) if (hits(cone.id, cone.x - 6, cone.x + cone.w + 6, cone.y, cone.y + cone.h)) bump(cone.id, t, 0.35);
+      headSeen.set(person.id, now);
+      // Le serveur qu'on bouscule.
+      if (body.aisle && t - (bumpAt.get("serveur") ?? -9) > 6 && serverPos.lane && Math.abs(serverPos.x - x) < 50 && Math.abs(serverPos.lane - lane) < 20) {
+        bumpAt.set("serveur", t);
+        sfx("clink", serverPos.x, serverPos.lane, 0.5);
+        say("serveur", serverPos.x, serverHead(), pick(["Attention, le plateau !", "Pardon, pardon. Non, toi : pardon.", "Ça brûle, ça brûle !"], person, t), t, { dur: 2 });
+      }
+      // Une commande : le serveur file au comptoir.
+      const serve = person.drink?.serve;
+      if (serve && seenServe.get(person) !== serve) {
+        seenServe.set(person, serve);
+        fx.order = t;
+        if (serverAsleep(t)) say("serveur", serverPos.x, serverHead(), "Mmh… Ouais. Ça vient.", t, { dur: 2.2 });
+        else say("serveur", serverPos.x, serverHead(), pick(["Ça vient !", "Bien chaud, comme d'habitude.", "Avec supplément fromage. C'est offert. Non.", "Une seconde, je racle."], person, t), t, { dur: 2 });
+      }
+    }
+  }
+
+  // ---------- L'escalier ----------
+  // On le monte et on le descend soi-même. Sur la mezzanine, ↓ ne descend qu'au palier, en haut des marches (ailleurs,
+  // c'est la rambarde).
+  const LANDING = 1772;
+  // Devant le canapé, ↓ fait s'y asseoir.
+  const SOFA_FRONT = { x1: 1150, x2: 1320 };
+  // Les bancs : ↓ juste devant un banc, on s'assoit au bord ; ↓ à côté de son bout libre, on s'assoit au bout. Assis là,
+  // ↑ (ou ← →, ou sauter) relève, à l'endroit d'où l'on vient.
+  const downBefore = new WeakMap();
+  const benchEdgeAt = (x, lane) => (lane >= 1020 && lane <= 1046 ? benchEdges.find((e) => x >= e.x1 / K - 8 && x <= e.x2 / K + 8) : null);
+  const benchEndAt = (x, lane) => (lane >= 930 && lane <= 1034 ? benchEnds.find((e) => Math.abs(x - e.stand[0]) < 34) : null);
+  function sitBench(body, seat, x) {
+    const sx = P(x);
+    Object.assign(body, { sit: true, aisle: false, climb: false, hop: false, ground: seat, x: sx, y: seat.y1, prevX: sx, prevY: seat.y1, vx: 0, vy: 0, d: seat.face || body.d });
+  }
+  function standBench(body) {
+    const [sx, lane] = body.ground.stand;
+    const x = sx === null ? body.x : P(sx);
+    Object.assign(body, { sit: false, aisle: true, climb: true, hop: false, ground: null, x, y: P(lane), lane: P(lane), prevX: x, prevY: P(lane), vx: 0, vy: 0 });
+  }
+  function benchKeys(body, keys) {
+    const down = Boolean(keys & KEY.down);
+    const pressed = down && !downBefore.get(body);
+    downBefore.set(body, down);
+    if (body.sit && (benchEdges.includes(body.ground) || benchEnds.includes(body.ground))) {
+      const away = KEY.up | KEY.left | KEY.right | KEY.jump;
+      if (!(keys & away)) return keys;
+      standBench(body);
+      return keys & ~(KEY.up | KEY.jump);
+    }
+    if (!pressed || !body.aisle || body.hop || body.sit) return keys;
+    const x = body.x / K;
+    const lane = laneOf(body) / K;
+    const edge = benchEdgeAt(x, lane);
+    if (edge) {
+      sitBench(body, edge, clamp(x, edge.x1 / K + 10, edge.x2 / K - 10));
+      return keys & ~KEY.down;
+    }
+    const end = benchEndAt(x, lane);
+    if (end) {
+      sitBench(body, end, (end.x1 + end.x2) / 2 / K);
+      return keys & ~KEY.down;
+    }
+    return keys;
+  }
+  // Les marches (leur dessus, relevé sur l'illustration), le sol du pied, et la mezzanine en haut.
+  const TREADS = [MEZ.front, 527, 567, 606, 650, 692, 737, 784, 833, FOOT.lane - 3];
+  function onTread(body, keys) {
+    if (!body.aisle || body.hop || body.sit || keys & (KEY.up | KEY.down | KEY.jump)) return;
+    const lane = laneOf(body) / K;
+    const x = body.x / K;
+    if (lane <= MEZ.top || lane >= FOOT.lane - 3 || x < 1640) return;
+    const tread = TREADS.reduce((best, v) => (Math.abs(v - lane) < Math.abs(best - lane) ? v : best), TREADS[0]);
+    if (Math.abs(tread - lane) < 0.3) return;
+    const y = P(lane + (tread - lane) * 0.35);
+    Object.assign(body, { y, lane: y, prevY: y });
+  }
+  function stairKeys(body, keys) {
+    keys = benchKeys(body, keys);
+    onTread(body, keys);
+    if (!(keys & KEY.down) || !body.aisle || body.hop) return keys;
+    const x = body.x / K;
+    if (laneOf(body) / K <= MEZ.top && x < LANDING) {
+      if (x >= SOFA_FRONT.x1 && x <= SOFA_FRONT.x2 && !body.sit) {
+        const sx = P(clamp(x, 1196, 1292));
+        Object.assign(body, { sit: true, aisle: false, climb: false, hop: false, ground: sofa, x: sx, y: sofa.y1, prevX: sx, prevY: sofa.y1, vx: 0, vy: 0 });
+      }
+      return keys & ~KEY.down;
+    }
+    return keys;
+  }
+
+  // ---------- Qui passe devant qui ----------
+  // Chaque objet qui repasse devant qui est derrière lui a son détourage sur la planche devant.webp : x, y, w, h sa place
+  // sur l'illustration ; sx, sy, sw, sh sa place sur la planche ; base, la profondeur de son pied.
+  const COVERS = [
+    { id: "table", base: 1012, x: 919.21, y: 706.16, w: 494.31, h: 311.19, sx: 0, sy: 0, sw: 826, sh: 520 },
+    { id: "banc-gauche", base: 1022, x: 798.32, y: 854.58, w: 207.06, h: 171.15, sx: 830, sy: 0, sw: 346, sh: 286 },
+    { id: "banc-droit", base: 1022, x: 1344.7, y: 854.58, w: 207.06, h: 171.15, sx: 1180, sy: 0, sw: 346, sh: 286 },
+    { id: "comptoir", base: 879, x: 302.21, y: 627.17, w: 731.3, h: 254.34, sx: 0, sy: 524, sw: 1222, sh: 425 },
+    { id: "rambarde", base: 520, x: 948.53, y: 354.28, w: 903.05, h: 160.38, sx: 0, sy: 953, sw: 1509, sh: 268 },
+    { id: "rampe-gauche", base: 876, stairs: true, x: 1618.79, y: 460.2, w: 233.99, h: 421.3, sx: 1513, sy: 953, sw: 391, sh: 704 },
+    { id: "rampe-gauche-haut", base: 528, x: 1832.44, y: 358.47, w: 56.85, h: 187.91, sx: 1908, sy: 953, sw: 95, sh: 314 },
+    { id: "rampe-droite", base: 907, x: 1844.4, y: 542.79, w: 125.07, h: 364.45, sx: 2007, sy: 953, sw: 209, sh: 609 },
+    // Le devant du canapé, entre les barreaux, sous la main courante : repris de la salle, il cache les jambes de qui est
+    // assis (elles pendraient entre les barreaux).
+    { id: "canape-devant", base: LANE.mezz - 0.25, x: 1140, y: 446, w: 190, h: 50, room: true },
+  ].map((c) => ({ ...c, lane: c.base, x1: c.x, y1: c.y, x2: c.x + c.w, y2: c.y + c.h, cover: true }));
+  function paintCover(ctx, cv) {
+    if (cv.room) {
+      const room = art().salle;
+      if (!room?.naturalWidth) return;
+      const k = room.naturalWidth / 2000;
+      ctx.drawImage(room, cv.x * k, cv.y * k, cv.w * k, cv.h * k, P(cv.x), P(cv.y), P(cv.w), P(cv.h));
+      return;
+    }
+    const image = art().devant;
+    if (image) ctx.drawImage(image, cv.sx, cv.sy, cv.sw, cv.sh, P(cv.x), P(cv.y), P(cv.w), P(cv.h));
+  }
+  COVERS.forEach((cv) => { cv.paint = (ctx) => paintCover(ctx, cv); });
+  const touches = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+  // Là où un objet repasse devant quelqu'un : sa boîte ; pour la rampe de l'escalier, seulement à gauche du bout de la marche
+  // où il se tient (les barreaux des marches au-dessus sont derrière lui).
+  function coverBox(cv, f) {
+    if (!cv.stairs || f.lane >= FOOT.lane || f.lane < 527) return f;
+    return { ...f, x2: Math.min(f.x2, stepEdge(RAIL_LEFT, f.lane) + 6) };
+  }
+  function clipTo(ctx, boxes) {
+    ctx.beginPath();
+    for (const f of boxes) ctx.rect(P(f.x1), P(f.y1), P(f.x2 - f.x1), P(f.y2 - f.y1));
+    ctx.clip();
+  }
+  // Les joueurs : la profondeur de leurs pieds, leur boîte.
+  function figureOf(p) {
+    const b = p.body;
+    const x = b.x / K;
+    const y = b.y / K;
+    const s = bodyScale(b);
+    const half = 40 * s;
+    return { lane: depthLane(b), x1: x - half, x2: x + half, y1: y - (topOf(p) + 30) * s / K, y2: y + 6 };
+  }
+  // Les habitants : une scène de choses à dessiner, chacune avec sa profondeur et sa boîte.
+  let scene = [];
+  const add = (lane, x1, y1, x2, y2, paint) => scene.push({ lane, x1, y1, x2, y2, paint });
+  // Dessiner une partie de la scène : chaque objet ne repasse que sur ce qui est derrière lui, et seulement là.
+  function paintItems(ctx, items, others = []) {
+    const list = items.slice().sort((a, b) => a.lane - b.lane);
+    for (const item of list) {
+      item.paint(ctx);
+      for (const cv of COVERS) {
+        if (cv.lane <= item.lane || !touches(cv, item)) continue;
+        // Pas devant quelqu'un qui est lui-même devant ce meuble et qui recouvre déjà cet habitant.
+        ctx.save();
+        clipTo(ctx, [coverBox(cv, item)]);
+        cv.paint(ctx);
+        ctx.restore();
+        // Ce qui est entre ce meuble et l'habitant (un autre habitant plus proche) repasse par-dessus.
+        for (const other of [...list, ...others]) {
+          if (other === item || other.lane <= item.lane || other.lane < cv.lane || !touches(other, item) || !touches(other, cv)) continue;
+          ctx.save();
+          clipTo(ctx, [item]);
+          other.paint(ctx);
+          ctx.restore();
+        }
+      }
+    }
+  }
+  // Les joueurs, du fond vers l'avant : après chacun, les objets entre lui et le suivant repassent devant ceux déjà dessinés.
+  let drawn = [];
+  let lastCrowd = [];
+  let lastT = 0;
+  // Un habitant devant un joueur (plus près, et qui le touche) se dessine après les joueurs.
+  const inFront = (item, figures) => figures.some((f) => item.lane > f.lane && touches(item, f));
+  function peopleOrder(crowd) {
+    const sorted = crowd.map((person) => ({ person, figure: figureOf(person) }))
+      .sort((a, b) => a.figure.lane - b.figure.lane || a.person.body.y - b.person.body.y || (a.person.isMe ? 1 : 0) - (b.person.isMe ? 1 : 0));
+    drawn = sorted.map((entry) => entry.figure);
+    crowd.splice(0, crowd.length, ...sorted.map((entry) => entry.person));
+    return crowd;
+  }
+  function afterPerson(ctx, order) {
+    const lane = drawn[order]?.lane;
+    if (lane === undefined) return;
+    const next = drawn[order + 1]?.lane ?? Infinity;
+    if (next <= lane) return;
+    const done = drawn.slice(0, order + 1);
+    const items = [...COVERS, ...scene.filter((item) => item.solid)].filter((item) => item.lane > lane && item.lane <= next && done.some((f) => f.lane < item.lane && touches(item, f)))
+      .sort((a, b) => a.lane - b.lane);
+    if (!items.length) return;
+    for (const item of items) {
+      for (const f of done) {
+        if (!(f.lane < item.lane && touches(item, f))) continue;
+        ctx.save();
+        clipTo(ctx, [coverBox(item, f)]);
+        item.paint(ctx);
+        ctx.restore();
+      }
+    }
+  }
+
+  // ---------- Le serveur ----------
+  // Il suit sa tournée sur l'horloge commune (le même partout). Une commande : il presse le pas, toujours sur son chemin,
+  // jusqu'à la raclette derrière le comptoir. Quand il n'y a personne à table, il reste derrière son comptoir ; la nuit, il
+  // s'y endort, assis sur son tabouret, la tête qui dodeline au-dessus du plateau de charcuterie.
+  const serverPos = { x: 624, lane: 796, s: scaleAt(796), stop: "raclette", since: 0, lift: 0, d: 1 };
+  // Derrière le comptoir, il se tient sur un caillebotis : assez haut pour qu'on le voie par-dessus les plats.
+  const CAILLEBOTIS = 40;
+  // Endormi : il s'assoit sur un tabouret, accoudé : on ne voit que sa tête et ses épaules au-dessus des plats.
+  const SLEEP_X = 624;
+  const SLEEP_LIFT = 14;
+  const liftAt = (x, lane) => (lane < 850 ? CAILLEBOTIS * (1 - smooth(1000, 1040, x)) : 0);
+  const serverHead = () => serverPos.lane - serverPos.lift - topOf(SERVER.person) * serverPos.s / K - 40;
+  const serverAsleep = (t) => asleep("serveur", Math.floor(t / 60) * 60) && t - fx.order > 12 && t - fx.wake > WAKE_FOR;
+  const RUSH = 3.2;
+  let serverLocal = null;
+  let serverSaid = "";
+  let serverRoute = null;
+  function placeServer(t, dt, gap) {
+    // Sa tournée ne sert que s'il y a des clients à table ; sinon, il reste au comptoir (la tournée finie, ou tout de suite
+    // s'il dort, ou qu'on arrive).
+    const wanted = tableGone(t) ? COUNTER_ROUTE : SERVER_ROUTE;
+    if (serverRoute === null || gap > 2) {
+      serverRoute = wanted;
+      serverLocal = null;
+    } else if (serverRoute !== wanted && !serverPos.moving && (serverPos.stop === "raclette" || serverPos.stop === "marmite")) {
+      // On change de tournée à un arrêt du comptoir, là où il est : pas de saut.
+      serverLocal = wanted.startOf(serverPos.stop) + Math.min(serverPos.since ?? 0, 1);
+      serverRoute = wanted;
+    }
+    const ROUTE = serverRoute;
+    const period = ROUTE.period;
+    const shared = ((t % period) + period) % period;
+    // Revenu d'un onglet en arrière-plan (ou à l'arrivée) : là où en est la tournée de tout le monde.
+    const sleeping = serverAsleep(t);
+    // Arrivé en pleine nuit : il dort déjà, derrière son comptoir.
+    if (serverLocal === null || gap > 2) serverLocal = sleeping ? ROUTE.startOf("raclette") : shared;
+    const rushing = t - fx.order < 25 && fx.served < fx.order;
+    let r = ROUTE.at(serverLocal);
+    let rate = 1;
+    if (rushing) {
+      if (r.stop === "raclette") fx.served = t;
+      else rate = RUSH;
+    } else if (sleeping && r.stop === "raclette") rate = 0;
+    else if (Math.abs(serverLocal - shared) > 0.5 && !sleeping) {
+      // Rattraper doucement la tournée commune (après une course).
+      const ahead = ((serverLocal - shared) % period + period) % period;
+      rate = ahead < period / 2 ? 0.6 : 1.6;
+    }
+    serverLocal = (serverLocal + dt * rate) % period;
+    r = ROUTE.at(serverLocal);
+    const { x, y: lane, moving } = r;
+    const d = r.d || serverPos.d || 1;
+    serverPos.x = x;
+    serverPos.lane = lane;
+    serverPos.lift = liftAt(x, lane);
+    serverPos.s = scaleAt(lane);
+    serverPos.moving = moving;
+    serverPos.d = d;
+    serverPos.stop = r.stop;
+    serverPos.since = r.since;
+    serverPos.carry = moving ? r.carry : null;
+    serverPos.sleeping = sleeping && !rushing && r.stop === "raclette";
+    SERVER.person.anim.asleep = serverPos.sleeping ? 1 : 0;
+    SERVER.person.body.sit = serverPos.sleeping;
+    pose(SERVER, moving, d, moving ? 80 * rate : 0, dt);
+    const key = `${Math.floor(t / period)}-${r.stop}`;
+    const nobody = (r.stop === "table" && tableGone(t)) || (r.stop === "canape" && readerAsleep(t));
+    if (r.stop && SERVER_AT[r.stop] && r.since < 0.3 && serverSaid !== key && !serverPos.sleeping && !nobody) {
+      serverSaid = key;
+      const lines = SERVER_AT[r.stop];
+      if (hash(`s${key}`) % 2 === 0) say("serveur", x, serverHead(), lines[hash(`l${key}`) % lines.length], t, { dur: 2.6 });
+    }
+    const slot = Math.floor(t / 31);
+    if (!serverPos.sleeping && !moving && t % 31 < 0.05 && hash(`sv${slot}`) % 3 === 0) say("serveur", x, serverHead(), SERVER_LINES[hash(`svl${slot}`) % SERVER_LINES.length], t, { dur: 2.8 });
+  }
+  function addServer(t, now) {
+    const { s, d, lift, lane } = serverPos;
+    // Endormi : assis sur son tabouret derrière le comptoir, juste derrière le plateau de charcuterie (le plat le plus bas).
+    const x = serverPos.sleeping ? SLEEP_X : serverPos.x;
+    const feet = lane - lift - (serverPos.sleeping ? SLEEP_LIFT : 0);
+    const half = 40 * s;
+    const top = feet - (topOf(SERVER.person) + 40) * s / K;
+    // Assis, ses jambes passent devant ses pieds : la boîte (que le comptoir recouvre) descend d'autant.
+    add(lane, x - half, top, x + half, feet + (serverPos.sleeping ? 60 : 6), (ctx) => {
+      drawPerson(ctx, SERVER, x, feet, s, now);
+      if (serverPos.sleeping) snores(ctx, P(x), P(feet) - topOf(SERVER.person) * s, s, now);
+      // Ce qu'il porte : un caquelon vers la table, un chocolat vers la mezzanine.
+      const Art = window.WorldArt;
+      const carry = serverPos.carry;
+      if (!Art || !carry || serverPos.sleeping) return;
+      ctx.save();
+      ctx.translate(P(x) + d * 20 * s, P(feet) - topOf(SERVER.person) * s * 0.42 + Math.sin(t * 9) * 1.2);
+      ctx.scale(s * 0.95, s * 0.95);
+      Art.drawDrink(ctx, carry, 0, 0, 1, 0, d);
+      ctx.restore();
+    });
+  }
+
+  // ---------- Les clients ----------
+  const tableGone = (t) => asleep("tablee", Math.floor(t / 60) * 60);
+  const readerAsleep = (t) => asleep("lectrice", Math.floor(t / 60) * 60);
+  const POT = { x: 1176, y: 806 };
+  const EATER_LINES = ["Mon pain ! Il est tombé !", "Qui perd son pain fait la vaisselle.", "Encore un peu de fromage ?", "On commande une raclette après ?", "Il fait bon, ici.", "Ma fourchette, c'est la bleue."];
+  function addClients(t, now, dt) {
+    if (!tableGone(t)) {
+      pose(EATER_L, false, 1, 0, dt);
+      pose(EATER_R, false, -1, 0, dt);
+      EATER_L.person.body.sit = true;
+      EATER_R.person.body.sit = true;
+      const s = scaleAt(LANE.bench);
+      for (const [n, x, d] of [[EATER_L, 968, 1], [EATER_R, 1384, -1]]) {
+        const half = 44 * s;
+        add(LANE.bench, x - half, 884 - (topOf(n.person) + 30) * s / K, x + half, 890, (ctx) => {
+          drawPerson(ctx, n, x, 884, s, now);
+          fork(ctx, x, d, s, t, n === EATER_L ? 0 : 1.7, n === EATER_L ? "#3a6ea8" : "#d8342c");
+        });
+      }
+      const slot = Math.floor(t / 19);
+      if (t % 19 < 0.05) say(slot % 2 ? "client2" : "client1", slot % 2 ? 1384 : 968, 690, EATER_LINES[hash(`e${slot}`) % EATER_LINES.length], t, { dur: 2.6 });
+    }
+    // La lectrice, sur le canapé, au coin du feu ; la nuit, elle dort sous la peau de mouton.
+    pose(READER, false, 1, 0, dt);
+    READER.person.body.sit = true;
+    const sleeping = readerAsleep(t);
+    const s = scaleAt(LANE.mezz);
+    add(LANE.mezz, 1110 - 44 * s, 432 - (topOf(READER.person) + 30) * s / K, 1110 + 44 * s, 440, (ctx) => {
+      drawPerson(ctx, READER, 1110, 432 + (sleeping ? 4 : 0), s, now);
+      if (sleeping) snores(ctx, P(1110), P(432) - topOf(READER.person) * s, s, now);
+      else {
+        // Son chocolat : une gorgée de temps en temps.
+        const Art = window.WorldArt;
+        const sip = (t % 14) < 1.6;
+        ctx.save();
+        ctx.translate(P(1110) + 20 * s, P(432) - topOf(READER.person) * s * (sip ? 0.62 : 0.38));
+        ctx.scale(s * 0.95, s * 0.95);
+        Art?.drawDrink(ctx, "chocolat-chalet", 0, 0, 0.6, sip ? -0.5 : 0, 1);
+        ctx.restore();
+      }
+    });
+    if (!sleeping && t % 27 < 0.05) say("lectrice", 1110, 300, ["Chut. Le chapitre est bon.", "Ce feu, c'est mieux que la télé.", "Le serveur m'a promis un autre chocolat.", "Encore trois pages. Puis trois autres."][Math.floor(t / 27) % 4], t, { dur: 2.6 });
+  }
+  // La fourchette à fondue : de la main au caquelon ; elle plonge, tourne, ressort avec son fil de fromage.
+  function fork(ctx, x, d, s, t, phase, color) {
+    const k = (Math.sin(t * 1.3 + phase) + 1) / 2;
+    const hx = P(x) + d * 20 * s;
+    const hy = P(884) - 30 * s;
+    const tipX = mix(P(POT.x) - d * 10, hx + d * 30, k * 0.6);
+    const tipY = mix(P(POT.y - 10), hy - 6, k);
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#2a140c";
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.strokeStyle = "#a9b1b9";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(mix(hx, tipX, 0.25), mix(hy, tipY, 0.25));
+    ctx.stroke();
+    // Le pain, et le fromage qui file en remontant.
+    ctx.fillStyle = "#f1cf6a";
+    ctx.strokeStyle = "#2a140c";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(tipX - 3.5, tipY - 3, 7, 6, 1.5);
+    ctx.fill();
+    ctx.stroke();
+    if (k > 0.05 && k < 0.7) {
+      ctx.strokeStyle = "#f6cf4e";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY + 2);
+      ctx.quadraticCurveTo(mix(tipX, P(POT.x), 0.5), mix(tipY, P(POT.y - 8), 0.5) + 6, P(POT.x) - d * 6, P(POT.y - 10));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Le caquelon de la table, sur son réchaud.
+  function drawPot(c, t, n) {
+    const { x, y } = POT;
+    // Le réchaud et sa flamme bleue.
+    c.lineJoin = "round";
+    c.fillStyle = "#3a3a42";
+    c.strokeStyle = "#1a1210";
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(x - 30, y);
+    c.lineTo(x - 22, y - 26);
+    c.lineTo(x + 22, y - 26);
+    c.lineTo(x + 30, y);
+    c.stroke();
+    const f = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7.3);
+    c.fillStyle = "#6ab4ff";
+    c.beginPath();
+    c.ellipse(x, y - 12, 7 * f, 9 * f, 0, 0, TAU);
+    c.fill();
+    c.fillStyle = "#e8f4ff";
+    c.beginPath();
+    c.ellipse(x, y - 10, 3, 5 * f, 0, 0, TAU);
+    c.fill();
+    // Le caquelon.
+    c.save();
+    c.translate(x, y - 24);
+    c.scale(3.2, 3.2);
+    window.WorldArt?.drawDrink(c, "fondue", 0, 0, 0.9, 0, 1);
+    c.restore();
+    if (n < 0.6) for (let i = 0; i < 3; i += 1) {
+      const p = (t * 0.35 + i / 3) % 1;
+      glow(c, x + Math.sin(p * 6 + i) * 14, y - 60 - p * 90, 14 + p * 20, 0.28 * (1 - p), SNOW);
+    }
+  }
+
+  // ---------- Les animations du décor ----------
+  // Le feu : des langues de flamme qui dansent dans l'âtre, des braises qui palpitent, des étincelles qui montent.
+  const HEARTH = { x: 1683, y: 428, w: 92 };
+  function drawFire(c, t, dt, power) {
+    const { x, y, w } = HEARTH;
+    c.save();
+    c.beginPath();
+    c.rect(x - 58, 330, 116, 100);
+    c.clip();
+    // Le fond de l'âtre, rougeoyant.
+    glow(c, x, y - 20, 70, 0.55 * power, FIRE, 0.8);
+    // Les bûches.
+    c.lineJoin = "round";
+    c.fillStyle = "#4a2414";
+    c.strokeStyle = "#1a0c06";
+    c.lineWidth = 3;
+    for (const [lx, ly, a] of [[x - 18, y - 6, 0.18], [x + 18, y - 6, -0.18]]) {
+      c.save();
+      c.translate(lx, ly);
+      c.rotate(a);
+      c.beginPath();
+      c.roundRect(-26, -6, 52, 12, 6);
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+    // Les flammes : trois couches, chacune plus petite et plus claire.
+    const layers = [["#e8461c", 1, 0], ["#ff9a1e", 0.74, 1.3], ["#ffe27a", 0.46, 2.6]];
+    for (const [color, size, seed] of layers) {
+      c.fillStyle = color;
+      c.beginPath();
+      const n = 5;
+      c.moveTo(x - w / 2 * size, y);
+      for (let i = 0; i < n; i += 1) {
+        const fx0 = x - w / 2 * size + (i + 0.5) * (w * size / n);
+        const h = (46 + 24 * Math.sin(t * (5 + i * 1.3) + seed + i) + 14 * Math.sin(t * 11.7 + i * 2.1)) * size * power;
+        const lean = Math.sin(t * 3.1 + i + seed) * 6;
+        c.quadraticCurveTo(fx0 - w / n * size * 0.5, y - h * 0.45, fx0 + lean, y - h);
+        c.quadraticCurveTo(fx0 + w / n * size * 0.5, y - h * 0.45, fx0 + w / n * size * 0.5, y - 4);
+      }
+      c.lineTo(x + w / 2 * size, y);
+      c.closePath();
+      c.fill();
+    }
+    // Les braises, sous les bûches.
+    for (let i = 0; i < 9; i += 1) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * (2 + rand(i) * 3) + i);
+      c.fillStyle = `rgba(255, ${Math.round(110 + pulse * 110)}, 40, ${0.5 + pulse * 0.5})`;
+      c.beginPath();
+      c.arc(x - 36 + rand(i + 3) * 72, y - 1 - rand(i + 5) * 4, 2.2 + pulse * 1.6, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+    // Les étincelles, de temps en temps (et en gerbe quand on s'approche ou qu'une bûche craque).
+    if (Math.random() < dt * 3 * power) puff("spark", x + (Math.random() - 0.5) * 50, y - 30, t, { n: 1, spread: 10, up: 90, r: 2.2, life: 1.4 });
+  }
+  // La lueur du feu, sur les pierres, le mur, le canapé, la mezzanine : elle respire avec les flammes.
+  const fireFlick = (t) => 0.82 + 0.1 * Math.sin(t * 7.3) * Math.sin(t * 3.1) + 0.08 * Math.sin(t * 13.7);
+
+  // La vapeur : les tasses, la marmite, la fondue du comptoir, le canapé.
+  const STEAMS = [[400, 650, 1], [840, 652, 1.3], [917, 660, 0.7], [969, 660, 0.7], [1402, 400, 0.5], [1490, 400, 0.5]];
+  function drawSteam(c, t) {
+    STEAMS.forEach(([x, y, size], j) => {
+      for (let i = 0; i < 3; i += 1) {
+        const p = (t * 0.32 + i / 3 + j * 0.13) % 1;
+        glow(c, x + Math.sin(p * 6 + i + j) * 8 * size, y - p * 80 * size, (8 + p * 18) * size, 0.32 * (1 - p) * Math.min(1, p * 5), SNOW);
+      }
+    });
+  }
+  // ---------- Le comptoir qui vit ----------
+  // Des bulles qui gonflent, brillent et éclatent (un petit anneau), sur une surface (un fromage, une mousse).
+  function froth(c, t, { x, y, rx, ry, n, color, edge, size = 3.4, speed = 1, seed = 0 }) {
+    for (let i = 0; i < n; i += 1) {
+      const life = 0.9 + rand(seed + i * 7) * 1.1;
+      const local = (t * speed + rand(seed + i) * 10) / life;
+      const k = local % 1;
+      const cycle = Math.floor(local);
+      const a = rand(seed + i * 3 + cycle * 13) * TAU;
+      const d = Math.sqrt(rand(seed + i * 5 + cycle * 17));
+      const bx = x + Math.cos(a) * rx * d;
+      const by = y + Math.sin(a) * ry * d;
+      const r = size * (0.5 + rand(seed + i * 11 + cycle) * 0.8);
+      if (k < 0.82) {
+        const g = smooth(0, 0.82, k) * r;
+        c.beginPath();
+        c.arc(bx, by - g * 0.3, g, 0, TAU);
+        c.fillStyle = color;
+        c.fill();
+        c.lineWidth = 1.1;
+        c.strokeStyle = edge;
+        c.stroke();
+        c.fillStyle = "rgba(255, 255, 255, .8)";
+        c.beginPath();
+        c.arc(bx - g * 0.35, by - g * 0.65, g * 0.28, 0, TAU);
+        c.fill();
+      } else {
+        // L'éclatement : un anneau qui s'ouvre et s'efface.
+        const p = (k - 0.82) / 0.18;
+        c.beginPath();
+        c.ellipse(bx, by, r * (1 + p * 0.9), r * (0.4 + p * 0.3), 0, 0, TAU);
+        c.lineWidth = 1;
+        c.strokeStyle = `rgba(255, 255, 255, ${0.7 * (1 - p)})`;
+        c.stroke();
+      }
+    }
+  }
+  // Une coulée : un filet épais qui part d'en haut, s'affine, et une goutte qui gonfle au bout puis tombe.
+  function drip(c, t, { x, y, len, w, color, light, edge, period = 2.6, seed = 0 }) {
+    const k = ((t + seed) / period) % 1;
+    const grow = smooth(0, 0.7, k);
+    const reach = len * (0.35 + 0.65 * grow);
+    const sway = Math.sin(t * 1.7 + seed) * 0.8;
+    c.save();
+    c.beginPath();
+    c.moveTo(x - w / 2, y);
+    c.bezierCurveTo(x - w * 0.45, y + reach * 0.5, x - w * 0.18 + sway, y + reach * 0.75, x - w * 0.22 + sway, y + reach);
+    c.arc(x + sway, y + reach, w * 0.3 + grow * w * 0.18, Math.PI, 0, true);
+    c.bezierCurveTo(x + w * 0.18 + sway, y + reach * 0.75, x + w * 0.45, y + reach * 0.5, x + w / 2, y);
+    c.closePath();
+    const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+    g.addColorStop(0, color);
+    g.addColorStop(0.35, light);
+    g.addColorStop(1, color);
+    c.fillStyle = g;
+    c.fill();
+    c.lineWidth = 1.4;
+    c.strokeStyle = edge;
+    c.stroke();
+    // Le reflet qui glisse le long du filet.
+    const gy = y + ((t * 0.9 + seed) % 1) * reach;
+    c.fillStyle = "rgba(255, 255, 255, .75)";
+    c.beginPath();
+    c.ellipse(x - w * 0.12 + sway * (gy - y) / reach, gy, w * 0.1, w * 0.45, 0, 0, TAU);
+    c.fill();
+    c.restore();
+    // La goutte qui se détache et tombe.
+    if (k > 0.7) {
+      const f = (k - 0.7) / 0.3;
+      const fy = y + reach + f * f * 26;
+      c.beginPath();
+      c.ellipse(x + sway, fy, w * 0.32 * (1 - f * 0.3), w * 0.42 * (1 + f * 0.4), 0, 0, TAU);
+      c.fillStyle = light;
+      c.fill();
+      c.lineWidth = 1.2;
+      c.strokeStyle = edge;
+      c.stroke();
+    }
+    return k;
+  }
+  const CHEESE = "#f4b938";
+  const CHEESE_LIGHT = "#ffe796";
+  const CHEESE_EDGE = "#a5600f";
+  // La raclette : le fromage grésille sous la résistance (des bulles), coule en un filet doré dans l'assiette, où une
+  // flaque s'étale ; quand le serveur est là, il racle : une nappe se roule et glisse dans l'assiette.
+  function drawRaclette(c, t) {
+    froth(c, t, { x: 541, y: 684, rx: 36, ry: 9, n: 7, color: "#ffd257", edge: CHEESE_EDGE, size: 3.2, speed: 1.1, seed: 3 });
+    // La flaque dans l'assiette, qui s'étale puis fige.
+    const pool = (t * 0.12) % 1;
+    c.beginPath();
+    c.ellipse(538, 726, 12 + pool * 14, 3.4 + pool * 1.6, 0, 0, TAU);
+    c.fillStyle = CHEESE;
+    c.fill();
+    c.lineWidth = 1.2;
+    c.strokeStyle = CHEESE_EDGE;
+    c.stroke();
+    c.fillStyle = "rgba(255, 246, 200, .8)";
+    c.beginPath();
+    c.ellipse(533, 725, 4 + pool * 4, 1.1, 0, 0, TAU);
+    c.fill();
+    drip(c, t, { x: 538, y: 697, len: 22, w: 9, color: CHEESE, light: CHEESE_LIGHT, edge: CHEESE_EDGE, period: 2.4 });
+    const scrape = serverPos.stop === "raclette" && !serverPos.moving && !serverPos.sleeping ? (serverPos.since ?? 0) : -1;
+    if (scrape < 0) return;
+    // Le raclage, toutes les trois secondes : la nappe se décolle du bord, se roule, et tombe dans l'assiette.
+    const p = (scrape % 3) / 3;
+    if (p > 0.85) return;
+    const roll = smooth(0, 0.5, p);
+    const fall = smooth(0.45, 0.85, p);
+    const cx = mix(566, 548, fall);
+    const cy = mix(690, 722, fall);
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(mix(-0.5, 0.2, fall));
+    c.beginPath();
+    c.moveTo(-22, 0);
+    c.quadraticCurveTo(-4, -10 - roll * 6, 18, -4);
+    c.quadraticCurveTo(24 - roll * 8, 6, 12 - roll * 6, 6 + roll * 2);
+    c.quadraticCurveTo(-4, 8, -22, 0);
+    c.closePath();
+    c.fillStyle = CHEESE;
+    c.fill();
+    c.lineWidth = 1.4;
+    c.strokeStyle = CHEESE_EDGE;
+    c.stroke();
+    c.strokeStyle = CHEESE_LIGHT;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(-14, -1);
+    c.quadraticCurveTo(-2, -6 - roll * 4, 12, -3);
+    c.stroke();
+    c.restore();
+  }
+  // La fondue du comptoir : le fromage frémit, des bulles crèvent la surface, un fil de fromage remonte avec une fourchette.
+  function drawFondue(c, t) {
+    c.save();
+    c.beginPath();
+    c.ellipse(400, 664, 27, 4.6, 0, 0, TAU);
+    c.clip();
+    c.fillStyle = "#f6cf5a";
+    c.fillRect(370, 656, 60, 14);
+    c.fillStyle = "rgba(255, 240, 170, .9)";
+    c.beginPath();
+    c.ellipse(392 + Math.sin(t * 1.3) * 4, 663, 10, 1.6, 0, 0, TAU);
+    c.fill();
+    c.restore();
+    froth(c, t, { x: 400, y: 664, rx: 22, ry: 3, n: 6, color: "#ffd660", edge: CHEESE_EDGE, size: 3.3, speed: 1.4, seed: 21 });
+    // Un fil de fromage accroché à la fourchette de droite, qui s'étire et se rompt.
+    const k = (t * 0.33) % 1;
+    if (k < 0.6) {
+      const up = smooth(0, 0.6, k);
+      c.strokeStyle = "#f6cf4e";
+      c.lineWidth = 2.2 - up * 1.3;
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(414, 664);
+      c.quadraticCurveTo(422, 658 - up * 6, 425 + up * 3, 650 - up * 10);
+      c.stroke();
+    }
+  }
+  // La marmite : la mousse déborde doucement, gonfle, crève en bulles ; une coulée descend le long du flanc.
+  function drawFoam(c, t) {
+    const breathe = Math.sin(t * 1.6) * 1.4;
+    c.fillStyle = "#fbf5ec";
+    c.strokeStyle = "#8a7a6a";
+    c.lineWidth = 1.3;
+    for (let i = 0; i < 7; i += 1) {
+      const bx = 812 + i * 9.5;
+      const by = 670 - Math.sin(i / 6 * Math.PI) * 6 - breathe * Math.sin(t * 2 + i);
+      const r = 5.4 + Math.sin(t * 2.4 + i * 1.7) * 1.2;
+      c.beginPath();
+      c.arc(bx, by, r, Math.PI, 0);
+      c.fill();
+      c.stroke();
+    }
+    c.fillStyle = "#fbf5ec";
+    c.fillRect(806, 668, 68, 5);
+    froth(c, t, { x: 840, y: 664, rx: 26, ry: 4, n: 6, color: "#fffdf8", edge: "#a09080", size: 3, speed: 0.9, seed: 40 });
+    drip(c, t, { x: 812, y: 674, len: 18, w: 7, color: "#f1e8da", light: "#ffffff", edge: "#8a7a6a", period: 4.2, seed: 1.3 });
+    drip(c, t, { x: 868, y: 674, len: 14, w: 6, color: "#f1e8da", light: "#ffffff", edge: "#8a7a6a", period: 5.1, seed: 2.9 });
+  }
+  // Les deux chocolats : la chantilly respire, une goutte de chocolat glisse le long de la tasse.
+  function drawCocoa(c, t) {
+    for (const [x, seed] of [[917, 0.4], [969, 2.2]]) {
+      const lean = Math.sin(t * 0.9 + seed) * 1.2;
+      c.fillStyle = "#fffaf2";
+      c.strokeStyle = "#9a8a7a";
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(x - 6, 676);
+      c.quadraticCurveTo(x + lean, 664 - Math.sin(t * 1.4 + seed), x + 6, 676);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      drip(c, t, { x: x + 8, y: 700, len: 9, w: 4.5, color: "#6a3518", light: "#a8653a", edge: "#3a1a0a", period: 5.5, seed });
+    }
+  }
+  const COUNTER_ANIMS = [
+    [360, 640, 440, 676, drawFondue],
+    [480, 660, 600, 760, drawRaclette],
+    [790, 640, 890, 702, drawFoam],
+    [880, 650, 1000, 720, drawCocoa],
+  ];
+  // ---------- Le phonographe ----------
+  // Contre le mur du fond, entre la lanterne et les bûches. ↑ devant lui : le disque suivant, puis il s'arrête, puis il
+  // repart. Le disque posé (n, à l'heure at de l'horloge commune) est partagé : tout le chalet entend la même chose.
+  // Dans l'ordre des airs du phonographe (sound.js, CAROLS).
+  const RECORDS = [
+    "Vive le vent", "Douce nuit", "Deck the Halls", "La valse du chalet", "Joyeux Noël à tous", "Mon beau sapin",
+    "God Rest Ye Merry Gentlemen", "Le chant des clochettes", "Le premier Noël", "Les anges chantent", "La berceuse du chalet",
+    "La polka des moufles", "Le chocolat chaud",
+  ];
+  let record = { n: 0, at: 0 };
+  const playingNow = (t) => {
+    if (record.n < 0) return -1;
+    const tune = window.WorldSound?.phonoTune?.(t);
+    return Number.isInteger(tune) && tune >= 0 ? tune : record.n;
+  };
+  function nextRecord(person, t) {
+    const playing = playingNow(t);
+    const n = playing < 0 ? 0 : playing + 1 >= RECORDS.length ? -1 : playing + 1;
+    putRecord(n, t);
+    Maps.share?.("phono", { n }, true);
+    const x = person.body.x / K;
+    const head = headOf(person, scaleAt(laneOf(person.body) / K)) - 34;
+    say(`phono-${person.id}`, x, head, n < 0 ? "Clic. Le disque s'arrête." : `♪ ${RECORDS[n]}`, t, { dur: 2.4 });
+  }
+  function putRecord(n, at) {
+    record = { n, at };
+    fx.phonoAt = at;
+    sfx("pop", 1460, 740, 0.4);
+    if (n >= 0) puff("music", hornMouth().x, hornMouth().y - 6, at, { n: 2, spread: 10, up: 30, r: 6, life: 2.2, vx: -14 });
+  }
+  function onShare(o, state, at) {
+    if (o === "phono" && Number.isInteger(state?.n) && state.n >= -1 && state.n < RECORDS.length && Number.isFinite(at)) putRecord(state.n, at);
+  }
+  // En arrivant : le dernier disque posé (par défaut, il tourne depuis toujours).
+  function shared(props) {
+    record = { n: 0, at: 0 };
+    const p = props?.phono;
+    if (Number.isInteger(p?.s?.n) && p.s.n >= -1 && p.s.n < RECORDS.length && Number.isFinite(p.at)) record = { n: p.s.n, at: p.at / 1000 };
+  }
+  const setRecordSound = () => window.WorldSound?.setPhono?.(record.n, record.at);
+  // Le phonographe : un petit meuble en noyer sur ses quatre pieds tournés, posé au sol contre le mur (son ombre dessous),
+  // la boîte du gramophone dessus, le disque, le bras, et le grand pavillon de cuivre tourné vers la salle.
+  const HORN = { x: 1470, y: 702, angle: Math.atan2(-24, -44), length: 50, mouth: 27 };
+  const hornMouth = () => ({ x: HORN.x + Math.cos(HORN.angle) * HORN.length, y: HORN.y + Math.sin(HORN.angle) * HORN.length });
+  function drawPhono(c, t, dt) {
+    const on = record.n >= 0;
+    const ink = "#2a140c";
+    c.save();
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    // L'ombre sur le plancher.
+    const shadow = c.createRadialGradient(1461, 808, 4, 1461, 808, 48);
+    shadow.addColorStop(0, "rgba(24, 8, 2, .55)");
+    shadow.addColorStop(1, "rgba(24, 8, 2, 0)");
+    c.fillStyle = shadow;
+    c.beginPath();
+    c.ellipse(1461, 808, 50, 8, 0, 0, TAU);
+    c.fill();
+    // Les pieds tournés (ceux du fond, plus sombres, à peine visibles).
+    for (const [x, back] of [[1438, true], [1486, true], [1430, false], [1494, false]]) {
+      c.fillStyle = back ? "#4a2410" : "#7a3c18";
+      c.strokeStyle = ink;
+      c.lineWidth = 2.4;
+      const y0 = back ? 796 : 798;
+      const y1 = back ? 804 : 809;
+      c.beginPath();
+      c.moveTo(x - 3.5, y0);
+      c.quadraticCurveTo(x - 4.5, (y0 + y1) / 2, x - 2, y1);
+      c.lineTo(x + 2, y1);
+      c.quadraticCurveTo(x + 4.5, (y0 + y1) / 2, x + 3.5, y0);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    }
+    // Le meuble : le corps, le dessus (vu un peu d'en haut), les deux portes, leurs boutons de laiton.
+    const wood = c.createLinearGradient(1424, 0, 1500, 0);
+    wood.addColorStop(0, "#6a3216");
+    wood.addColorStop(0.45, "#9a5022");
+    wood.addColorStop(1, "#5e2c12");
+    c.fillStyle = wood;
+    c.strokeStyle = ink;
+    c.lineWidth = 3;
+    c.beginPath();
+    c.roundRect(1426, 752, 70, 47, 3);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#b8672c";
+    c.beginPath();
+    c.moveTo(1421, 752);
+    c.lineTo(1426, 743);
+    c.lineTo(1496, 743);
+    c.lineTo(1501, 752);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#7a3c18";
+    c.beginPath();
+    c.roundRect(1420, 751, 82, 6, 2);
+    c.fill();
+    c.stroke();
+    c.lineWidth = 2;
+    for (const x of [1432, 1463]) {
+      c.fillStyle = "rgba(40, 14, 4, .35)";
+      c.beginPath();
+      c.roundRect(x, 761, 27, 32, 3);
+      c.fill();
+      c.stroke();
+      c.strokeStyle = "rgba(255, 200, 140, .25)";
+      c.beginPath();
+      c.moveTo(x + 4, 765);
+      c.lineTo(x + 4, 789);
+      c.stroke();
+      c.strokeStyle = ink;
+    }
+    c.fillStyle = "#e3b04a";
+    for (const x of [1457, 1467]) {
+      c.beginPath();
+      c.arc(x, 777, 2.4, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
+    // La boîte du gramophone, son liseré de laiton, la manivelle qui tourne quand le disque tourne.
+    c.lineWidth = 2.6;
+    c.fillStyle = "#8a4420";
+    c.beginPath();
+    c.roundRect(1434, 728, 54, 16, 2.5);
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "#e3b04a";
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(1437, 732);
+    c.lineTo(1485, 732);
+    c.stroke();
+    const crank = on ? t * 2.2 : 0.7;
+    c.strokeStyle = ink;
+    c.lineWidth = 2.6;
+    c.beginPath();
+    c.moveTo(1488, 737);
+    c.lineTo(1492, 737);
+    c.lineTo(1492 + Math.cos(crank) * 8, 737 + Math.sin(crank) * 8);
+    c.stroke();
+    c.fillStyle = "#e3b04a";
+    c.beginPath();
+    c.arc(1492 + Math.cos(crank) * 8, 737 + Math.sin(crank) * 8, 2.6, 0, TAU);
+    c.fill();
+    c.stroke();
+    // Le plateau, le disque noir, son étiquette qui tourne, un reflet.
+    c.fillStyle = "#6a1a16";
+    c.beginPath();
+    c.ellipse(1458, 727, 23, 5, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#14100c";
+    c.beginPath();
+    c.ellipse(1458, 726, 20, 4.2, 0, 0, TAU);
+    c.fill();
+    const spin = on ? t * 3.4 : 1.2;
+    c.fillStyle = "#d8443a";
+    c.beginPath();
+    c.ellipse(1458 + Math.cos(spin) * 4, 726 + Math.sin(spin) * 0.9, 5, 1.3, 0, 0, TAU);
+    c.fill();
+    c.strokeStyle = "rgba(255, 255, 255, .4)";
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.ellipse(1458, 726, 14, 2.8, 0, Math.PI + (spin % 0.6), Math.PI + 0.9 + (spin % 0.6));
+    c.stroke();
+    // Le bras : de son pied, à l'arrière, jusqu'au disque (relevé quand il est arrêté) ; le col du pavillon y monte.
+    const arm = on ? 0 : -0.35;
+    c.save();
+    c.translate(1478, 722);
+    c.rotate(arm);
+    c.strokeStyle = ink;
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.quadraticCurveTo(-10, -2, -18, 3);
+    c.stroke();
+    c.strokeStyle = "#e3b04a";
+    c.lineWidth = 2.6;
+    c.stroke();
+    c.fillStyle = "#c9c2b4";
+    c.strokeStyle = ink;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.arc(-19, 3.5, 3.4, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.restore();
+    // Le col : du pied du bras, il monte et se courbe jusqu'à la gorge du pavillon.
+    c.strokeStyle = ink;
+    c.lineWidth = 7;
+    c.beginPath();
+    c.moveTo(1478, 724);
+    c.quadraticCurveTo(1482, 708, HORN.x, HORN.y);
+    c.stroke();
+    c.strokeStyle = "#d9a441";
+    c.lineWidth = 4;
+    c.stroke();
+    // Le pavillon : il s'évase de la gorge à la bouche, en pétales de cuivre ; il bat un peu la mesure.
+    const beat = on ? 1 + 0.03 * Math.max(0, Math.sin(t * TAU * 1.1)) : 1;
+    const L = HORN.length;
+    const R = HORN.mouth;
+    const width = (k) => 3 + (R - 3) * Math.pow(k, 2.4);
+    c.save();
+    c.translate(HORN.x, HORN.y);
+    c.rotate(HORN.angle);
+    c.scale(1, beat);
+    const brass = c.createLinearGradient(0, -R, 0, R);
+    brass.addColorStop(0, "#fbe39a");
+    brass.addColorStop(0.35, "#e2ad4a");
+    brass.addColorStop(0.75, "#b07a26");
+    brass.addColorStop(1, "#7e5216");
+    c.fillStyle = brass;
+    c.strokeStyle = ink;
+    c.lineWidth = 2.8;
+    c.beginPath();
+    for (let i = 0; i <= 16; i += 1) c.lineTo((i / 16) * L, -width(i / 16));
+    for (let i = 16; i >= 0; i -= 1) c.lineTo((i / 16) * L, width(i / 16));
+    c.closePath();
+    c.fill();
+    c.stroke();
+    // Les coutures des pétales.
+    c.strokeStyle = "rgba(110, 66, 16, .75)";
+    c.lineWidth = 1.3;
+    for (const f of [-0.55, 0, 0.55]) {
+      c.beginPath();
+      for (let i = 2; i <= 16; i += 1) c.lineTo((i / 16) * L, f * width(i / 16));
+      c.stroke();
+    }
+    // La bouche : sombre au fond, le bord roulé clair.
+    const mouth = c.createRadialGradient(L, 0, 2, L, 0, R);
+    mouth.addColorStop(0, "#2a1606");
+    mouth.addColorStop(1, "#8a5a1c");
+    c.fillStyle = mouth;
+    c.strokeStyle = ink;
+    c.lineWidth = 2.6;
+    c.beginPath();
+    c.ellipse(L, 0, 8, R, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "rgba(255, 240, 190, .85)";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.ellipse(L, 0, 6, R - 2.5, 0, -1.9, -0.4);
+    c.stroke();
+    c.restore();
+    c.restore();
+    // Les notes qui s'envolent de la bouche pendant qu'il joue.
+    if (on && t - (fx.noteAt ?? -99) > 1.1) {
+      fx.noteAt = t;
+      const m = hornMouth();
+      puff("music", m.x, m.y - 6, t, { n: 1, spread: 10, up: 24, r: 5.5, life: 2.4, vx: -12 });
+    }
+  }
+
+  // La bougie de la table.
+  function drawCandle(c, t, k) {
+    const sway = Math.sin(t * 5) * 0.8 + Math.sin(t * 11.3) * 0.5;
+    c.save();
+    c.fillStyle = "#ffb63e";
+    c.strokeStyle = "#5a2a08";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(1221 + sway * 2, 680);
+    c.quadraticCurveTo(1230, 694, 1221, 703);
+    c.quadraticCurveTo(1212, 694, 1221 + sway * 2, 680);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#fff4c4";
+    c.beginPath();
+    c.ellipse(1221, 696, 3, 5, 0, 0, TAU);
+    c.fill();
+    c.restore();
+    glow(c, 1221, 692, 60, 0.35 * k * (0.85 + 0.15 * Math.sin(t * 9)), FLAME);
+  }
+  // La cloche de vache, pendue sous la mezzanine à sa courroie brodée.
+  function drawBell(c, t) {
+    const a = swingOf("cloche", t, Math.sin(t * 0.8) * 0.015, 2.2, 0.7);
+    c.save();
+    c.translate(1466, 548);
+    c.rotate(a);
+    c.lineJoin = "round";
+    // La courroie.
+    c.fillStyle = "#b8322c";
+    c.strokeStyle = "#2a140c";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.roundRect(-7, 0, 14, 52, 3);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#f4efe6";
+    for (let i = 0; i < 4; i += 1) {
+      c.beginPath();
+      c.arc(0, 8 + i * 12, 2.4, 0, TAU);
+      c.fill();
+    }
+    // La cloche : bronze, large en bas, son battant.
+    const clap = Math.sin((t - (swings.get("cloche")?.at ?? -99)) * 14) * 5 * Math.exp(-(t - (swings.get("cloche")?.at ?? -99)) * 1.5);
+    c.fillStyle = "#3a2410";
+    c.beginPath();
+    c.arc(clap, 98, 6, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#c99a3c";
+    c.beginPath();
+    c.moveTo(-14, 52);
+    c.lineTo(14, 52);
+    c.quadraticCurveTo(20, 74, 24, 96);
+    c.quadraticCurveTo(0, 104, -24, 96);
+    c.quadraticCurveTo(-20, 74, -14, 52);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = "rgba(255, 236, 170, .55)";
+    c.fillRect(-10, 58, 4, 30);
+    c.restore();
+  }
+  // La lanterne murale au-dessus du comptoir : elle se balance si on la touche.
+  function lanternAngle(t) { return swingOf("lanterne", t, 0, 2.6, 1.1) * 0.08; }
+
+  // ---------- Derrière les vitres : la montagne, la neige, l'heure ----------
+  const WINDOWS = [[1235, 272, 98, 82], [1167, 599, 118, 100]];
+  const flakes = Array.from({ length: 40 }, (_, i) => ({ x: rand(i + 1), y: rand(i + 50), r: 1 + rand(i + 99) * 1.8, v: 0.06 + rand(i + 7) * 0.08, sway: rand(i + 13) * TAU }));
+  function animateSky(ctx, t) {
+    if (!art().salle || !window.WorldSky) return;
+    const s = window.WorldSky.state();
+    const light = s.light ?? 1;
+    for (const [x, y, w, h] of WINDOWS) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(P(x - 2), P(y - 2), P(w + 4), P(h + 4));
+      ctx.clip();
+      onImage(ctx, (c) => {
+        // Les sommets : le lointain bleuté, puis le proche bien blanc, plus sombres la nuit.
+        const far = `rgb(${Math.round(mix(40, 176, light))}, ${Math.round(mix(52, 196, light))}, ${Math.round(mix(92, 228, light))})`;
+        const near = `rgb(${Math.round(mix(70, 244, light))}, ${Math.round(mix(84, 248, light))}, ${Math.round(mix(122, 255, light))})`;
+        const shade = `rgb(${Math.round(mix(44, 168, light))}, ${Math.round(mix(56, 186, light))}, ${Math.round(mix(100, 222, light))})`;
+        c.fillStyle = far;
+        c.beginPath();
+        c.moveTo(x - 4, y + h * 0.7);
+        c.lineTo(x + w * 0.2, y + h * 0.38);
+        c.lineTo(x + w * 0.42, y + h * 0.6);
+        c.lineTo(x + w * 0.68, y + h * 0.28);
+        c.lineTo(x + w + 4, y + h * 0.62);
+        c.lineTo(x + w + 4, y + h + 4);
+        c.lineTo(x - 4, y + h + 4);
+        c.closePath();
+        c.fill();
+        c.fillStyle = near;
+        c.beginPath();
+        c.moveTo(x - 4, y + h * 0.86);
+        c.lineTo(x + w * 0.34, y + h * 0.55);
+        c.lineTo(x + w * 0.62, y + h * 0.8);
+        c.lineTo(x + w + 4, y + h * 0.7);
+        c.lineTo(x + w + 4, y + h + 4);
+        c.lineTo(x - 4, y + h + 4);
+        c.closePath();
+        c.fill();
+        c.fillStyle = shade;
+        c.beginPath();
+        c.moveTo(x + w * 0.34, y + h * 0.55);
+        c.lineTo(x + w * 0.62, y + h * 0.8);
+        c.lineTo(x + w * 0.4, y + h + 4);
+        c.closePath();
+        c.fill();
+        // Une rangée de sapins en bas.
+        c.fillStyle = `rgb(${Math.round(mix(14, 40, light))}, ${Math.round(mix(30, 86, light))}, ${Math.round(mix(40, 70, light))})`;
+        for (let i = 0; i < 7; i += 1) {
+          const tx = x + (i + 0.3) * w / 6.5;
+          const th = h * (0.18 + rand(i + x) * 0.1);
+          c.beginPath();
+          c.moveTo(tx - th * 0.32, y + h + 2);
+          c.lineTo(tx, y + h + 2 - th);
+          c.lineTo(tx + th * 0.32, y + h + 2);
+          c.closePath();
+          c.fill();
+        }
+        // La neige qui tombe.
+        c.fillStyle = "rgba(250, 252, 255, .92)";
+        for (const f of flakes) {
+          const fy = y + (((f.y + t * f.v) % 1) * (h + 10)) - 5;
+          const fxp = x + ((f.x + Math.sin(t * 0.8 + f.sway) * 0.04) % 1) * w;
+          c.beginPath();
+          c.arc(fxp, fy, f.r, 0, TAU);
+          c.fill();
+        }
+      });
+      // Le ciel, peint par-dessous ce qu'on vient de dessiner.
+      window.WorldSky.backdrop(ctx, t);
+      ctx.restore();
+    }
+  }
+
+  // ---------- Le dessin ----------
+  function animate(ctx, t, crowd) {
+    const gap = t - lastT;
+    const dt = Math.min(0.1, Math.max(0, gap));
+    lastT = t;
+    lastCrowd = crowd;
+    const now = performance.now();
+    people(crowd, t);
+    placeServer(t, dt, gap);
+    scene = [];
+    const n = deep();
+    onImage(ctx, (c) => {
+      // Le feu et sa lueur sur les pierres.
+      drawFire(c, t, dt, 1 + 0.25 * Math.max(0, 1 - (t - fx.sparks) / 2));
+      // Ce qui pend : la guirlande, le lustre, les suspensions, les objets du mur.
+      CONES.forEach((cone, i) => drawCut(c, cone, swingOf(cone.id, t, Math.sin(t * (0.7 + rand(i) * 0.5) + i * 1.3) * 0.045, 1.8, 0.8)));
+      drawCut(c, META.skis, swingOf("skis", t, 0));
+      drawCut(c, META.raquettes, swingOf("raquettes", t, 0));
+      drawCut(c, META.luge, swingOf("luge", t, 0, 1.8));
+      const hung = [
+        [META.lampe1, swingOf("lampe1", t, Math.sin(t * 0.6) * 0.012, 1.1, 0.5)],
+        [META.lampe2, swingOf("lampe2", t, Math.sin(t * 0.7 + 1) * 0.015, 1.3, 0.5)],
+        [META.lustre, swingOf("lustre", t, Math.sin(t * 0.45) * 0.006, 0.8, 0.35)],
+      ];
+      for (const [m, angle] of hung) drawCut(c, m, angle);
+      // À minuit, les lampes s'éteignent : le verre sombre par-dessus, à mesure que la nuit vient.
+      const off = n > 0.01 ? lampsOff() : null;
+      if (off) {
+        c.globalAlpha = Math.min(1, n);
+        for (const [m, angle] of hung) drawCut(c, m, angle, off);
+        c.globalAlpha = 1;
+      }
+      drawBell(c, t);
+      drawPhono(c, t, dt);
+      drawSteam(c, t);
+    });
+    // Ce qui bouge sur le comptoir : posé dessus, devant le serveur quand il est derrière.
+    for (const [x1, y1, x2, y2, paint] of COUNTER_ANIMS) {
+      const item = { lane: LANE.counter - 1.5, x1, y1, x2, y2, solid: true, paint: (c) => onImage(c, (g) => paint(g, t)) };
+      scene.push(item);
+    }
+    setRecordSound();
+    // Les habitants et les meubles qui passent devant eux.
+    addServer(t, now);
+    addClients(t, now, dt);
+    // Le caquelon de la table, et la bougie : ils sont posés sur la table (devant qui est derrière elle).
+    if (!tableGone(t)) add(LANE.table + 0.5, POT.x - 40, POT.y - 110, POT.x + 40, POT.y + 4, (c) => onImage(c, (g) => drawPot(g, t, n)));
+    add(LANE.table + 0.5, 1200, 660, 1242, 760, (c) => onImage(c, (g) => drawCandle(g, t, 1)));
+    scene.forEach((item) => { if (item.lane === LANE.table + 0.5) item.solid = true; });
+    drinksOnTables(crowd, now);
+    if (n > 0.02) onImage(ctx, (c) => floorShadows(c, crowd, n));
+    // Les objets posés (solid) se dessinent toujours ici ; afterPerson les repasse devant qui est derrière eux.
+    const back = scene.filter((item) => item.solid || !inFront(item, drawn.length ? drawn : crowd.map(figureOf)));
+    paintItems(ctx, back);
+    onImage(ctx, (c) => drawPuffs(c, t, dt));
+  }
+
+  // Assis à la table : le plat attend devant soi, sur la table, et revient en main le temps d'une bouchée (art.js).
+  const tabledAt = new Map();
+  const REACH_MOVE = 0.15;
+  function tableSeat(body) {
+    if (!body.sit) return null;
+    return benchSeats.find((seat) => body.x >= seat.x1 && body.x <= seat.x2 && Math.abs(body.y - seat.y1) < 8) || null;
+  }
+  function drinksOnTables(crowd, now) {
+    for (const person of crowd) {
+      const seat = tableSeat(person.body);
+      person.tabled = Boolean(seat);
+      if (!seat) { tabledAt.delete(person.id); continue; }
+      if (!tabledAt.has(person.id)) tabledAt.set(person.id, now);
+      const drink = person.drink;
+      if (!drink || now < (drink.ready || 0) || now >= drink.until) continue;
+      if (person.tchin && now - person.tchin < 900) continue;
+      const Art = window.WorldArt;
+      const p = Art.sipPhase(drink, now);
+      if (p > -Art.SIP_REACH && p < 1 + Art.SIP_REACH) continue;
+      const toHand = (-Art.SIP_REACH - p) / REACH_MOVE;
+      const fromHand = (p - 1 - Art.SIP_REACH) / REACH_MOVE;
+      const k = clamp(Math.min((now - tabledAt.get(person.id)) / 280, p < 0 ? toHand : fromHand), 0, 1);
+      const body = person.body;
+      const [tx, ty] = seat.place;
+      const size = scaleAt(LANE.table);
+      const x = mix(body.x + body.d * 16 * size, P(tx), k);
+      const y = mix(body.y - 34 * size, P(ty), k);
+      const level = 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1);
+      const item = { lane: LANE.table + 0.6, x1: tx - 50, y1: ty - 70, x2: tx + 50, y2: ty + 8, solid: true };
+      item.paint = (c) => {
+        c.save();
+        c.translate(x, y);
+        c.scale(size, size);
+        Art.drawDrink(c, drink.i, 0, 0, level, 0, tx > (seat.x1 + seat.x2) / 2 / K ? 1 : -1);
+        c.restore();
+      };
+      scene.push(item);
+    }
+  }
+
+  // Les ombres au sol, la nuit : une par lumière proche (le feu, la bougie, les lanternes), à l'opposé d'elle.
+  const SHADOW_LIGHTS = [{ x: 1221, lane: 930, r: 520, a: 0.7 }, { x: 1050, lane: 800, r: 420, a: 0.5 }, { x: 1400, lane: 800, r: 420, a: 0.5 }];
+  const lampSprites = new Map();
+  function lampSprite(rgb) {
+    if (lampSprites.has(rgb)) return lampSprites.get(rgb);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const c = canvas.getContext("2d");
+    const g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
+    for (const [at, alpha] of [[0, 1], [0.18, 0.82], [0.38, 0.5], [0.6, 0.22], [0.8, 0.07], [1, 0]]) g.addColorStop(at, `rgba(${rgb}, ${alpha})`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256, 256);
+    lampSprites.set(rgb, canvas);
+    return canvas;
+  }
+  function floorShadow(c, sprite, x, lane, size, n) {
+    for (const lamp of SHADOW_LIGHTS) {
+      const dx = x - lamp.x;
+      const dz = (lane - lamp.lane) * 1.6;
+      const dist = Math.hypot(dx, dz);
+      const power = lamp.a * (1 - dist / lamp.r);
+      if (power < 0.05) continue;
+      const length = (46 + dist * 0.2) * size;
+      c.save();
+      c.translate(x, lane);
+      c.rotate(Math.atan2(dz * 0.42, dx || 0.01));
+      c.globalAlpha = Math.min(0.5, power * 0.8) * n;
+      c.drawImage(sprite, -14 * size, -13 * size, length + 28 * size, 26 * size);
+      c.restore();
+    }
+  }
+  function floorShadows(c, crowd, n) {
+    const sprite = lampSprite("5, 5, 22");
+    for (const person of crowd) {
+      const b = person.body;
+      const lane = b.y / K;
+      if (b.aisle && !b.hop && !b.sit && lane > 790) floorShadow(c, sprite, b.x / K, lane, scaleAt(lane), n);
+    }
+    if (serverPos.lane > 790) floorShadow(c, sprite, serverPos.x, serverPos.lane, serverPos.s, n);
+  }
+
+  // ---------- La nuit (à minuit) ----------
+  // Une carte de lumière posée en « multiply » sur tout : la salle dans un bleu de nuit, et autour des vraies lumières qui
+  // restent (le feu, la bougie, les lanternes, la lampe de la mezzanine si on la laisse), le décor retrouve ses couleurs.
+  const NIGHT_AMBIENT = [52, 54, 104];
+  const MAP_W = 800;
+  const MAP_H = 450;
+  const MAP_K = MAP_W / 2000;
+  let nightMap = null;
+  function paintNightMap(t, n) {
+    if (!nightMap) {
+      nightMap = document.createElement("canvas");
+      nightMap.width = MAP_W;
+      nightMap.height = MAP_H;
+    }
+    const c = nightMap.getContext("2d");
+    const warm = lampSprite("255, 190, 120");
+    const fire = lampSprite("255, 150, 70");
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+    c.fillStyle = `rgb(${NIGHT_AMBIENT.map((v) => Math.round(255 + (v - 255) * n)).join(", ")})`;
+    c.fillRect(0, 0, MAP_W, MAP_H);
+    c.setTransform(MAP_K, 0, 0, MAP_K, 0, 0);
+    c.globalCompositeOperation = "lighter";
+    const pool = (sprite, x, y, r, a, sy = 1) => {
+      c.globalAlpha = Math.min(1, a * n);
+      c.drawImage(sprite, x - r, y - r * sy, r * 2, r * 2 * sy);
+    };
+    const f = fireFlick(t);
+    pool(fire, 1683, 390, 640 * f, 0.95);
+    pool(fire, 1683, 700, 520 * f, 0.55, 0.6);
+    pool(warm, 1221, 700, 340, 0.8 * (0.9 + 0.1 * Math.sin(t * 9)), 0.8);
+    pool(warm, 1052, 620, 200, 0.6);
+    pool(warm, 1398, 620, 200, 0.6);
+    pool(warm, 788, 330, 170, 0.5);
+    if (fx.lamp) pool(warm, 1440, 300, 300, 0.8);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+  }
+  function nightOver(c, t) {
+    const n = deep();
+    if (n < 0.02) return;
+    paintNightMap(t, n);
+    c.save();
+    c.globalCompositeOperation = "multiply";
+    c.drawImage(nightMap, 0, 0, 2000, 1126);
+    c.restore();
+  }
+
+  // Les lumières, de jour comme de nuit : le lustre et les suspensions (éteints à minuit), les lanternes, la bougie, le feu.
+  const LUSTRE_LIGHTS = [[825, 248], [975, 252], [1115, 244]];
+  function lights(c, t) {
+    const n = deep();
+    const on = 1 - n;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    const flick = (i) => 0.85 + 0.15 * Math.sin(t * (3 + i * 0.7) + i) * Math.sin(t * 1.3 + i * 2);
+    // Le lustre suit son balancement.
+    const a = swingOf("lustre", t, Math.sin(t * 0.45) * 0.006, 0.8, 0.35);
+    LUSTRE_LIGHTS.forEach(([x, y], i) => {
+      const dx = x - 972;
+      const lx = 972 + dx * Math.cos(a) - y * Math.sin(a);
+      const ly = dx * Math.sin(a) + y * Math.cos(a);
+      glow(c, lx, ly, 120, 0.3 * on * flick(i), FLAME);
+    });
+    glow(c, 972, 280, 420, 0.1 * on, WARM, 0.8);
+    const a1 = swingOf("lampe1", t, Math.sin(t * 0.6) * 0.012, 1.1, 0.5);
+    glow(c, 284 - Math.sin(a1) * 420, 420, 150, 0.34 * on, FLAME, 0.9);
+    const a2 = swingOf("lampe2", t, Math.sin(t * 0.7 + 1) * 0.015, 1.3, 0.5);
+    glow(c, 458 - Math.sin(a2) * 180, 470, 120, 0.3 * on, FLAME, 0.9);
+    // Les lanternes et la lampe de la mezzanine (elle s'allume et s'éteint).
+    for (const [x, y, r, i] of [[1052, 625, 80, 4], [1398, 625, 80, 5], [788, 330, 70, 6]]) glow(c, x, y, r, 0.36 * flick(i), FLAME);
+    const lampK = fx.lamp ? smooth(0, 0.15, t - fx.lampAt) : 1 - smooth(0, 0.15, t - fx.lampAt);
+    glow(c, 1440, 300, 130, 0.36 * lampK, FLAME);
+    // Le feu : sur la cheminée, le mur, le canapé, le plancher de la mezzanine.
+    const f = fireFlick(t);
+    glow(c, 1683, 395, 160 * f, 0.5 * f, FIRE, 0.9);
+    glow(c, 1600, 400, 420 * f, 0.13 * f, FIRE, 0.6);
+    glow(c, 1683, 500, 260, 0.1 * f, FIRE, 0.4);
+    // La bougie.
+    glow(c, 1221, 700, 90, 0.22 * flick(9), FLAME);
+    // Le jour : un peu de lumière froide qui entre par les vitres.
+    const day = window.WorldSky?.state?.().light ?? 1;
+    if (day > 0.3) {
+      glow(c, 1226, 700, 200, 0.06 * day, "220, 236, 255", 0.8);
+      glow(c, 1284, 330, 160, 0.05 * day, "220, 236, 255", 0.8);
+    }
+    c.restore();
+  }
+
+  function animateFront(ctx, t, crowd) {
+    // Les habitants devant un joueur : après lui.
+    const front = scene.filter((item) => !item.solid && inFront(item, drawn));
+    if (front.length) paintItems(ctx, front, drawn.map((f) => ({ ...f, paint: () => {} })));
+    onImage(ctx, (c) => {
+      nightOver(c, t);
+      lights(c, t);
+    });
+    window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.chalet, deep());
+    // Les bulles et les flèches.
+    bubbles.draw(ctx, t);
+    A.hints(ctx, t, crowd, [], (me) => SEATS.includes(me.body.ground) && !me.body.sit);
+    const me = crowd.find((p) => p.isMe);
+    const b = me?.body;
+    if (!b || b.hop || b.sit || Math.abs(b.vx) > 30 || Math.abs(b.vy) > 30) return;
+    const x = b.x / K;
+    const lane = laneOf(b) / K;
+    const s = bodyScale(b);
+    const y = b.y - topOf(me) * s - 14 + Math.sin(t * 6) * 4;
+    if (b.aisle && (spotAt(b) || atCounter(b) || atDoorXY(x, lane) || atFootXY(x, lane))) A.chip(ctx, b.x, y, -1);
+    else if (b.aisle && lane <= MEZ.top && x >= LANDING) A.chip(ctx, b.x, y, 1);
+    else if (b.aisle && (benchEdgeAt(x, lane) || benchEndAt(x, lane))) A.chip(ctx, b.x, y, 1);
+    else if (onCounter(b)) A.chip(ctx, b.x, y, 1);
+  }
+
+  function paintBack(ctx) {
+    const image = art().salle;
+    if (!image) {
+      ctx.fillStyle = "#8a4a24";
+      ctx.fillRect(0, 0, W, Maps.H);
+      return;
+    }
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, W, Maps.H);
+  }
+
+  const FROM_STATION = { x: P(120), y: P(940), d: 1 };
+  Maps.define({
+    id: "chalet",
+    name: "Le Chalet",
+    indoor: true,
+    art: {
+      salle: "/assets/monde/chalet/salle.webp?v=1",
+      devant: "/assets/monde/chalet/devant.webp?v=6",
+      objets: "/assets/monde/chalet/objets.webp?v=1",
+    },
+    spawn: FROM_STATION,
+    // Où la Station pose qui entre : juste derrière la porte.
+    fromStation: FROM_STATION,
+    surfaces,
+    climbs: [STAIR, ZONE],
+    walls: [P(22), P(1935)],
+    keys: stairKeys,
+    peopleOrder,
+    afterPerson,
+    depth: (y, body) => easedScale(body),
+    bar: BAR,
+    exits: [
+      // La porte : seulement ↑ contre elle.
+      { side: "top", x1: P(DOOR.x1), x2: P(DOOR.x2), y: P(915), to: STATION, get spawn() { return Maps[STATION]?.fromChalet; }, aisle: true, maskUp: true },
+    ],
+    paintSky() {},
+    animateSky,
+    paintBack,
+    animate,
+    animateFront,
+    onShare,
+    shared,
+  });
+})();

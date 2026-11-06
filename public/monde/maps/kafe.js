@@ -404,7 +404,7 @@
   }
   const barista = { x: 745, d: 1, act: null, since: 0, key: "", orderAt: -9, orderFor: "", wokeAt: -99 };
 
-  // ---------- La nuit (1 h–8 h) ----------
+  // ---------- La nuit (0 h–8 h) ----------
   // Le Kafé ne ferme pas, mais il se vide : le poète et le lecteur rentrent dormir, l'habitué s'endort sur son
   // tabouret, la barista somnole au comptoir. Le dev, lui, ne dort jamais. Tout se décide au début d'un créneau
   // de conversation (80 s, heure commune), quand chacun est à sa place : on part par la porte, on revient le matin.

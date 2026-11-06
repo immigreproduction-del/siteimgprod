@@ -29,6 +29,9 @@
     // Le saloon d'Armadillo.
     whisky: { t: 12 }, bourbon: { t: 12 }, rhum: { t: 12 }, moonshine: { t: 8 }, "biere-tiede": { t: 26 }, salsepareille: { t: 38 },
     ragout: { f: 45, t: 6 }, haricots: { f: 32 },
+    // Le chalet, en haut du télésiège.
+    fondue: { f: 55, t: 4 }, raclette: { f: 55 }, tartiflette: { f: 50 }, croute: { f: 38 }, "tarte-myrtilles": { f: 24, t: 2 },
+    "chocolat-chalet": { t: 22, f: 12 }, "vin-chaud": { t: 24 }, genepi: { t: 8 },
     soda0: { t: 25 }, soda1: { t: 25 }, soda2: { t: 25 }, soda3: { t: 25 }, soda4: { t: 25 },
   };
 

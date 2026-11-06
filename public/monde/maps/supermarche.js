@@ -303,7 +303,7 @@
     n.period = total;
   }
 
-  // La nuit (1 h–8 h), le magasin reste ouvert mais se vide : chaque tour d'un client est un passage, qui n'a
+  // La nuit (0 h–8 h), le magasin reste ouvert mais se vide : chaque tour d'un client est un passage, qui n'a
   // lieu que si ce client-là est debout au début du tour (dehors ou au fond, on ne le voit ni partir ni arriver).
   // Le magasinier s'endort debout devant son rayon ; la caissière, seule à tenir, a les paupières lourdes.
   const Sky = () => window.WorldSky;

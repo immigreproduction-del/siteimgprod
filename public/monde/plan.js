@@ -13,7 +13,7 @@
   const STREET = ["pistes", "gare", "toits", "foret", "kafville", "plage", "oasis", "erg", "sahara", "armadillo", "armaville", "armagare"];
   const ABOVE = { plateau: "toits" };
   // La montagne, en haut du télésiège (de gauche à droite) : une rangée à part, au-dessus de la rue.
-  const MOUNTAIN = ["lac", "piste", "station", "sommet"];
+  const MOUNTAIN = ["lac", "piste", "station", "chalet", "sommet"];
   const INSIDE = ["boite", "vieilleboite", "kafkanap", "kafkuisine", "oubliettes", "coffre", "trone", "studio", "supermarche", "kafe", "egouts", "saloon", "sherif"];
   let options = null;
 

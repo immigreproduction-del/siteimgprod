@@ -15,7 +15,7 @@
    La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : un ivrogne est jeté dehors à travers les
    battants, le tenancier balaie le porche, le shérif fait sa ronde depuis son bureau, une diligence passe tout au fond,
    les virevoltants roulent, les corbeaux gardent les corniches, le réverbère se balance ; le soir, les fenêtres et les
-   lanternes s'allument et des ombres passent derrière les vitres ; vers 1 h, quand la ville dort, les fenêtres s'éteignent.
+   lanternes s'allument et des ombres passent derrière les vitres ; à minuit, quand la ville dort, les fenêtres s'éteignent.
    Le son : sound.js, ambiance « armaville » (vent, cigales, le piano du saloon, des rires et des verres). */
 (() => {
   "use strict";
@@ -1304,7 +1304,7 @@
 
   // ---------- La nuit ----------
   // Le soir, les fenêtres et les lanternes s'allument et des ombres passent derrière les vitres.
-  // Vers 1 h, quand la ville va dormir, les fenêtres s'éteignent ; les lanternes et le réverbère restent.
+  // À minuit, quand la ville va dormir, les fenêtres s'éteignent ; les lanternes et le réverbère restent.
   const WALL_LANTERNS = [[885, 696, 1], [1148, 696, 1], [897, 442, 0.7], [1122, 446, 0.7], [1533, 636, 0.5]];
   const BIG_WINDOWS = [[490, 400, 70, 120], [625, 385, 85, 140], [790, 385, 85, 140], [1145, 395, 80, 130], [455, 690, 80, 132], [590, 690, 72, 132], [795, 690, 67, 132]];
   const SHADOWS = [{ win: 2, period: 17, shift: 0 }, { win: 5, period: 23, shift: 7 }, { win: 3, period: 31, shift: 12 }];

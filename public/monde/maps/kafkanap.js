@@ -343,7 +343,8 @@
     });
     lamp.level += ((lampOn(t) ? 1 : 0) - lamp.level) * (1 - Math.exp(-dt * 9));
 
-    const dark = A.night();
+    // L'éclairage de nuit n'arrive qu'à minuit ; avant, la pièce garde sa lumière.
+    const dark = window.WorldSky?.deepNight?.() ?? 0;
     drawLed(ctx, t);
     drawClap(ctx, t);
     drawEvening(ctx, t, dark);

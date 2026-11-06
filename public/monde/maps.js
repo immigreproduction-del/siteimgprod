@@ -23,7 +23,7 @@
    - animateLight(ctx, t, ciel) : lumières peintes après le voile de la nuit (lampadaires…) ;
    - hideFront(ctx, t) : le soir, ce qui passe devant les persos en bougeant (un train), dessiné en
      destination-out sur leur calque, pour qu'ils ne repassent pas devant en reprenant leurs couleurs ;
-   - les gens du décor dorment la nuit : WorldSky.asleep(nom, t) dit si l'un d'eux dort (1 h–8 h, heures étalées par nom,
+   - les gens du décor dorment la nuit : WorldSky.asleep(nom, t) dit si l'un d'eux dort (0 h–8 h, heures étalées par nom,
      pareilles chez tous), WorldSky.bustle(t) la part des gens debout (1 le jour, ~0,1 au cœur de la nuit) pour régler un flux ;
    - steps : le bruit des pas au sol, "snow" (neige qui craque), ou (body) => "snow" | null selon l'endroit ;
    - leave() : appelé quand on quitte la carte, pour ranger ce qu'elle a posé hors de la toile ;

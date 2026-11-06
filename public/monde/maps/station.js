@@ -21,8 +21,8 @@
    conversations ne se répètent pas (un paquet battu sur l'horloge commune). La liftière veille dans sa cabine.
    La nuit (sky.js), chacun va se coucher à son heure : les terrasses se vident, un couche-tard monte parfois seul,
    et la liftière somnole.
-   Ce qui sert (↓, la flèche jaune le dit) : la porte du chalet (bientôt : la sortie « chalet » est prête, elle
-   s'ouvrira toute seule), les tables des terrasses (un chocolat chaud), les parasols (on y rebondit, leur neige
+   Ce qui sert (↓, la flèche jaune le dit) : la porte du chalet (↓ devant elle : on entre,
+   maps/chalet.js), les tables des terrasses (un chocolat chaud), les parasols (on y rebondit, leur neige
    tombe), les fenêtres, les jardinières et les lanternes du balcon, les cheminées, le réverbère, le grand sapin, la
    barrière, le panneau des pistes, la cabine, le siège, et la neige elle-même (un ange). S'asseoir (↓) : les
    terrasses, le balcon, les marches, les cheminées, le réverbère, le toit de la cabine, le haut de la roue.
@@ -60,7 +60,7 @@
   const slope = (x1, y1, x2, y2, extra = {}) => ({ x1, y1, x2, y2, ...extra });
   const path = (points, extra = {}) => points.slice(1).map(([x2, y2], i) => slope(points[i][0], points[i][1], x2, y2, extra));
 
-  // Les cartes voisines : les Pistes de ski à gauche, l'intérieur du chalet (plus tard), la traversée en télésiège.
+  // Les cartes voisines : les Pistes de ski à gauche, l'intérieur du chalet, la traversée en télésiège.
   const LEFT_TO = "piste";
   const CHALET_TO = "chalet";
   const LIFT_TO = "telesiege";
@@ -549,11 +549,12 @@
     c.stroke();
     c.restore();
   }
-  function bulbs(c, t, on) {
+  function bulbs(c, t, on, off = 0) {
     for (const b of GARLANDS) {
       if (b.back && b.tree) continue;
+      const lit = b.tree ? on : on * (1 - off);
       const twinkle = 0.55 + 0.45 * Math.sin(t * b.rate + b.phase);
-      c.fillStyle = on > 0.05 ? `rgba(${b.color}, ${0.5 + 0.5 * on * twinkle})` : `rgba(${b.color}, .55)`;
+      c.fillStyle = lit > 0.05 ? `rgba(${b.color}, ${0.5 + 0.5 * lit * twinkle})` : `rgba(${b.color}, .55)`;
       c.beginPath();
       c.arc(b.x, b.y + 1.5, 2.1, 0, TAU);
       c.fill();
@@ -761,7 +762,7 @@
       ["Tu as vu ma descente ?", "J'ai vu ta chute.", "C'était une descente. Avec des étapes."],
       ["Un chocolat chaud, s'il vous plaît.", "Il n'y a personne au comptoir.", "Je le commande quand même. Pour la forme."],
       ["La rouge était verglacée.", "La rouge était verte.", "Alors c'est moi qui étais rouge."],
-      ["Tu crois qu'ils ouvrent le chalet ?", "Bientôt, dit la porte.", "Elle dit ça depuis ce matin."],
+      ["Le chalet est ouvert.", "Il y a une fondue.", "Alors pourquoi on est encore dehors ?"],
       ["J'ai perdu un bâton.", "Où ?", "S'il savait où, il ne serait pas perdu."],
       ["En bas, Gaston fait encore la queue.", "Il n'y a qu'un siège, en bas.", "Il dit que c'est pour mieux connaître Inès."],
       ["On remonte après ?", "On est déjà en haut.", "Alors on redescend pour remonter."],
@@ -770,7 +771,7 @@
       ["Le moniteur dit de plier les genoux.", "Je les plie.", "Pas pour t'asseoir dans la neige."],
       ["Tu entends la roue ?", "Elle grince.", "Elle chante. Faux, mais elle chante."],
       ["Encore une piste et on rentre.", "Tu as dit ça il y a trois pistes.", "Et j'avais raison trois fois."],
-      ["On partage une raclette ?", "Le chalet est fermé.", "On la partage en pensée.", "Elle est bonne, ta pensée."],
+      ["On partage une raclette ?", "Le serveur racle pour la table du fond.", "On attend qu'il racle pour nous.", "Il racle lentement. C'est de l'art."],
       ["J'ai doublé un enfant de six ans.", "Il était assis.", "Il était quand même devant."],
     ],
     [
@@ -1509,7 +1510,8 @@
     drawParts(ctx, ["smoke"]);
     wheelTurns(ctx, t);
     garlandWire(ctx);
-    bulbs(ctx, t, smooth(0.2, 0.6, cold));
+    chaletAsleep(ctx);
+    bulbs(ctx, t, smooth(0.2, 0.6, cold), sleeping());
     icicles(ctx, t);
     signs(ctx);
     footprints(crowd, t);
@@ -1597,6 +1599,42 @@
 
   // ---------- Le soir ----------
 
+  // Le cœur de la nuit (de minuit à 8 h, WorldSky.deepNight) : le chalet dort, ses lumières s'éteignent (fenêtres,
+  // lanternes, porte, guirlandes). Le réverbère, le sapin et le télésiège restent allumés. Au rez-de-chaussée, une
+  // veilleuse : ses deux fenêtres et la porte gardent une lueur toute faible (NIGHT_LIGHT de la lumière du soir).
+  const CHALET_X = 640;
+  const NIGHT_LIGHT = 0.2;
+  const GROUND_FLOOR = [[100, 490, 130, 80], [440, 490, 100, 80]];
+  const sleeping = () => window.WorldSky?.deepNight?.() ?? 0;
+  // Les vitres du chalet peintes allumées dans l'illustration : un verre sombre posé dessus quand il dort (la forme
+  // vient du calque des lumières).
+  let darkGlass = null;
+  function chaletAsleep(ctx) {
+    const off = sleeping();
+    if (off < 0.01) return;
+    const lights = img().lights;
+    if (!darkGlass && lights?.complete !== false && lights?.width) {
+      darkGlass = document.createElement("canvas");
+      darkGlass.width = CHALET_X;
+      darkGlass.height = H;
+      const g = darkGlass.getContext("2d");
+      g.drawImage(lights, 0, 0, W, H);
+      g.globalCompositeOperation = "source-in";
+      g.fillStyle = "#1a2038";
+      g.fillRect(0, 0, CHALET_X, H);
+      g.globalCompositeOperation = "source-over";
+      g.fillStyle = "#1a2038";
+      g.beginPath();
+      doorPath(g);
+      g.fill();
+    }
+    if (!darkGlass) return;
+    ctx.save();
+    ctx.globalAlpha = 0.9 * off;
+    ctx.drawImage(darkGlass, 0, 0);
+    ctx.restore();
+  }
+
   // Les lampes : chacune s'allume à son heure au crépuscule (seuil de lumière), avec un petit raté au démarrage.
   const LAMPS = [
     { x: 663, y: 425, r: 84, at: 0.66, rgb: LAMP },        // le réverbère
@@ -1618,25 +1656,33 @@
     const light = sky.light;
     const on = smooth(0.8, 0.35, light);
     if (on > 0.01) {
+      const awake = 1 - sleeping();
       const lights = img().lights;
       if (lights) {
+        // Le chalet (à gauche) et le reste, chacun à son niveau.
+        const k = W / lights.width;
+        ctx.globalAlpha = on * awake;
+        if (awake > 0.01) ctx.drawImage(lights, 0, 0, CHALET_X / k, lights.height, 0, 0, CHALET_X, H);
+        // La veilleuse du rez-de-chaussée (les fenêtres seules, pas les lanternes).
+        ctx.globalAlpha = on * (1 - awake) * NIGHT_LIGHT;
+        if (awake < 0.99) for (const [x, y, w, h] of GROUND_FLOOR) ctx.drawImage(lights, x / k, y / k, w / k, h / k, x, y, w, h);
         ctx.globalAlpha = on;
-        ctx.drawImage(lights, 0, 0, W, H);
+        ctx.drawImage(lights, CHALET_X / k, 0, lights.width - CHALET_X / k, lights.height, CHALET_X, 0, W - CHALET_X, H);
         ctx.globalAlpha = 1;
       }
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      for (const [x, y, r] of WINDOWS) glow(ctx, x, y, r, 0.32 * on * (0.94 + 0.06 * Math.sin(t * 3 + x)), WARM);
+      for (const [x, y, r] of WINDOWS) glow(ctx, x, y, r, 0.32 * on * (x < CHALET_X ? awake : 1) * (0.94 + 0.06 * Math.sin(t * 3 + x)), WARM);
       LAMPS.forEach((l, i) => {
-        const k = lampLevel(l, i, light, t);
+        const k = lampLevel(l, i, light, t) * (l.x < CHALET_X - 40 ? awake : 1);
         const buzz = i === 0 && t - fx.lamp < 0.8 ? (Math.sin(t * 60) > 0 ? 0.3 : 1) : 1;
         const touched = l.lantern !== undefined && t - fx.lantern[l.lantern] < 1.2 ? 1.6 : 1;
         glow(ctx, l.x, l.y, l.r * touched, 0.55 * k * buzz * (0.92 + 0.08 * Math.sin(t * (7 + i))), l.rgb);
       });
-      doorGlass(ctx, on, t);
+      doorGlass(ctx, on * (awake + (1 - awake) * NIGHT_LIGHT), t);
       // Les lampes sur la neige, le reflet des terrasses.
       glow(ctx, 663, GROUND_Y - 2, 110, 0.35 * lampLevel(LAMPS[0], 0, light, t), LAMP, 0.2);
-      glow(ctx, 320, GROUND_Y - 4, 160, 0.3 * on, WARM, 0.16);
+      glow(ctx, 320, GROUND_Y - 4, 160, 0.3 * on * awake, WARM, 0.16);
       glow(ctx, 1040, 534, 140, 0.3 * on, LAMP, 0.16);
       // Les ampoules des guirlandes.
       const bulbOn = smooth(0.75, 0.45, light);
@@ -1644,12 +1690,12 @@
         GARLANDS.forEach((b) => {
           if (b.back) return;
           const twinkle = 0.55 + 0.45 * Math.sin(t * b.rate + b.phase);
-          glow(ctx, b.x, b.y + 1.5, 9, 0.75 * bulbOn * twinkle, b.color);
+          glow(ctx, b.x, b.y + 1.5, 9, 0.75 * bulbOn * (b.tree ? 1 : awake) * twinkle, b.color);
         });
       }
       ctx.restore();
       // Les ampoules elles-mêmes, nettes par-dessus leur halo.
-      bulbs(ctx, t, bulbOn);
+      bulbs(ctx, t, bulbOn, 1 - awake);
     }
     overlay(ctx, t);
   }
@@ -1657,7 +1703,19 @@
   // La vitre de la porte : ses six carreaux remplis d'une lumière chaude (dessinés, pour ne pas allumer le bois),
   // un halo doux autour, et la lumière qui tombe sur le perron.
   const DOOR_PANES = [[300, 520, 16, 16.5], [321, 520, 17.5, 16.5], [300, 539.5, 16, 15.5], [321, 539.5, 17.5, 15.5]];
+  function doorPath(c) {
+    for (const [x, y, w, h] of DOOR_PANES) c.roundRect(x, y, w, h, 1.5);
+    // L'imposte en demi-lune, coupée par son montant.
+    c.moveTo(296, 507.5);
+    c.ellipse(320, 507.5, 24, 13.5, 0, Math.PI, Math.PI * 1.47);
+    c.lineTo(317.5, 507.5);
+    c.closePath();
+    c.moveTo(322.5, 507.5);
+    c.ellipse(320, 507.5, 24, 13.5, 0, Math.PI * 1.53, 0);
+    c.closePath();
+  }
   function doorGlass(ctx, on, t) {
+    if (on < 0.01) return;
     ctx.globalAlpha = 1;
     const a = on * (0.95 + 0.05 * Math.sin(t * 2.3));
     const fill = ctx.createLinearGradient(0, 494, 0, 556);
@@ -1665,15 +1723,7 @@
     fill.addColorStop(1, `rgba(255, 170, 70, ${0.8 * a})`);
     ctx.fillStyle = fill;
     ctx.beginPath();
-    for (const [x, y, w, h] of DOOR_PANES) ctx.roundRect(x, y, w, h, 1.5);
-    // L'imposte en demi-lune, coupée par son montant.
-    ctx.moveTo(296, 507.5);
-    ctx.ellipse(320, 507.5, 24, 13.5, 0, Math.PI, Math.PI * 1.47);
-    ctx.lineTo(317.5, 507.5);
-    ctx.closePath();
-    ctx.moveTo(322.5, 507.5);
-    ctx.ellipse(320, 507.5, 24, 13.5, 0, Math.PI * 1.53, 0);
-    ctx.closePath();
+    doorPath(ctx);
     ctx.fill();
     glow(ctx, 320, 528, 44, 0.22 * a, WARM);
     glow(ctx, 320, 604, 52, 0.18 * a, WARM, 0.3);
@@ -1747,13 +1797,15 @@
         get spawn() { return Maps[LIFT_TO]?.boardDown; },
         get y() { return ride.go ? -1e6 : 1e9; },
       },
-      // Le chalet : la porte s'ouvrira toute seule le jour où sa carte existera (d'ici là, ↓ fait rire).
+      // Le chalet : ↓ devant la porte, on entre (maps/chalet.js).
       { door: { x: 320, y: 604, w: 70 }, to: CHALET_TO, get spawn() { return Maps[CHALET_TO]?.fromStation || Maps[CHALET_TO]?.spawn; } },
     ],
     // Où arrive celui qui monte en télésiège : hors de l'écran, à droite ; la carte l'assoit sur le prochain siège.
     liftLanding: { x: W + 300, y: 0, d: -1 },
     // En venant des Pistes de ski : au bord gauche, face au chalet.
     fromPiste: { x: 60, y: GROUND_Y - 6, d: 1 },
+    // En sortant du chalet : sur le perron, devant la porte.
+    fromChalet: { x: 330, y: 604, d: 1 },
     // Pour sound.js : où en sont les sièges (le clac de la pince).
     chairs: (t) => Array.from({ length: COUNT }, (_, k) => chairAt(k, t)),
     paintSky,
