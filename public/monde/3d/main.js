@@ -44,7 +44,8 @@ const CAMERAS = {
   abord: { nom: "À bord", cache: true, fov: 26, distance: 11, tangage: 0.05, droites: true, pied: -0.55, zoom: [7, 22], tangageMin: 0.02, tangageMax: 0.25, pasLacet: Math.PI },
 };
 let idCamera = parametres.get("camera") || lireReglage("camera", "illustration");
-if (!CAMERAS[idCamera]) idCamera = "illustration";
+// La caméra de bord n'est pas un choix : si l'on a quitté le jeu à bord du train, on revient avec sa caméra habituelle, à pied.
+if (!CAMERAS[idCamera] || CAMERAS[idCamera].cache) idCamera = "illustration";
 let idStyle = parametres.get("style") || lireReglage("style", "net");
 if (!STYLES[idStyle]) idStyle = "net";
 let idQualite = parametres.get("qualite") || lireReglage("qualite", "haute");
@@ -105,8 +106,8 @@ function choisirPlan() {
 }
 function choisirCamera(id) {
   idCamera = id;
-  ecrireReglage("camera", id);
   const c = CAMERAS[id];
+  if (!c.cache) ecrireReglage("camera", id);
   if (c.resume && typeof dire === "function") dire(c.nom, c.resume);
   planActif = null;
   vue.tangage = c.tangage;
@@ -912,7 +913,9 @@ requestAnimationFrame(image);
     window.Armadillo3D.tempsChargement = tempsCharge;
   }));
 }
-if (parametres.get("arrivee") === "train") setTimeout(arriverEnTrain, 200);
+/* L'arrivée en train est cachée : ni bouton, ni touche. Seul ce paramètre la lance (le Kafmonde le passera quand on prendra le train fantôme),
+   ou Armadillo3D.arriverEnTrain() pour l'essayer. Sans lui, on arrive à pied, comme toujours. */
+if (parametres.get("depart") === "train-fantome") setTimeout(arriverEnTrain, 200);
 window.Armadillo3D = {
   arriverEnTrain, monter, descendre, action, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
   regler(h) { heure = h; montrerHeure(); },
