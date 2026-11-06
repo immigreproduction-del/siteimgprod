@@ -1,8 +1,10 @@
 /* Armadillo en 3D — le relief de Cholla Springs, sans aucun dessin (rien ici ne dépend de Three.js ni de la page).
-   La ville est posée à plat au fond d'un large bassin. x vers l'est, z vers le sud, en mètres. Autour, à la place que leur donnent les deux jeux :
-   au nord le désert plat et les Twin Rocks ; au nord-est Hanging Rock ; à l'est la route qui monte vers MacFarlane's Ranch ; au sud-est Coot's Chapel ; au sud Two Crows, puis Del Lobo Rock ;
-   au sud-ouest les collines, Jorge's Gap, Mercer Station et Fort Mercer sur sa butte ; à l'ouest Odd Fellow's Rest et Ridgewood Farm, puis le mur édenté de Gaptooth Ridge ; au nord-ouest les falaises de Rattlesnake Hollow.
-   Les distances sont resserrées, comme dans le jeu : tout se voit de la ville et tout peut s'atteindre à pied.
+   La ville est posée à plat dans la plaine de Cholla Springs. x vers l'est, z vers le sud, en mètres. Chaque lieu est à la place que lui donne la carte de RDR1 (LIEUX) :
+   au nord la grande falaise par bancs (ESCARPE) et, à son pied, les deux tas de blocs des Twin Rocks ; au nord-nord-est les blocs roses de Hanging Rock ;
+   au nord-est les buttes et les arêtes de Pike's Basin ; à l'est la mesa herbeuse de Mescalero et ses chênes, puis MacFarlane's Ranch ;
+   au sud-est Coot's Chapel et le lac Don Julio ; au sud Two Crows, le canyon qui descend à la rivière San Luis, Del Lobo Rock les pieds dans l'eau ;
+   au sud-ouest la voie vers Mercer Station, Fort Mercer dans sa plaine, Plainview et ses derricks ; à l'ouest Odd Fellow's Rest, Ridgewood Farm, puis Gaptooth Ridge.
+   Partout dans la plaine, des tas de gros blocs ronds (les affleurements : de vrais rochers, voir tasDeBlocs) et de l'herbe sèche par plaques (couvert).
    Vu des rues, comme dans l'intro de RDR1 : à l'est, au bout de la grande rue, une haute crête de roche toute proche, derrière les dernières maisons ;
    à l'ouest, au-delà de la gare, une plaine de broussailles, des collines basses et rondes, et un horizon lointain presque plat. */
 
@@ -36,78 +38,115 @@ export function fbm(x, y, oct = 4) {
 }
 
 // ---------------------------------------------------------------------------------------- les lieux
+/* Relevés sur la carte de RDR1 (Map Genie, ses coordonnées propres), à l'échelle de la ville : environ 8 km par degré de la carte, Armadillo au centre.
+   Le pays est à sa vraie place : au nord la grande falaise et les Twin Rocks à son pied ; au nord-nord-est Hanging Rock ; à l'est la mesa de Mescalero,
+   Pike's Basin et MacFarlane's Ranch ; au sud-est Coot's Chapel puis le lac Don Julio ; au sud Two Crows, Riley's Charge, le canyon qui descend à la
+   rivière San Luis et Del Lobo Rock sur sa rive ; au sud-ouest Mercer Station, Fort Mercer dans sa plaine, Plainview ; à l'ouest Odd Fellow's Rest,
+   Ridgewood Farm, puis Gaptooth Ridge. */
 export const LIEUX = {
-  chapelle: { x: 430, z: 330, nom: "Coot's Chapel" },
-  corbeaux: { x: -8, z: 590, nom: "Two Crows" },
-  mercer: { x: -560, z: 887.9, nom: "Mercer Station" },
-  ranch: { x: 1290, z: 175, nom: "MacFarlane's Ranch" },
-  cimetiere: { x: -420, z: -55, nom: "Odd Fellow's Rest" },
-  ferme: { x: -880, z: -190, nom: "Ridgewood Farm" },
-  fort: { x: -1750, z: 1500, nom: "Fort Mercer" },
-  pendu: { x: 590, z: -600, nom: "Hanging Rock" },
-  jumeauxA: { x: 60, z: -930, nom: "Twin Rocks" },
-  jumeauxB: { x: 300, z: -990, nom: "Twin Rocks" },
+  chapelle: { x: 384, z: 314, nom: "Coot's Chapel" },
+  corbeaux: { x: -222, z: 560, nom: "Two Crows" },
+  riley: { x: -167, z: 723, nom: "Riley's Charge" },
+  mercer: { x: -851, z: 551.9, nom: "Mercer Station" }, // 2,9 m au sud de l'axe de la voie, comme son quai le veut
+  ranch: { x: 1477, z: -238, nom: "MacFarlane's Ranch" },
+  pike: { x: 1106, z: -254, nom: "Pike's Basin" },
+  cimetiere: { x: -946, z: 93, nom: "Odd Fellow's Rest" },
+  ferme: { x: -1362, z: 149, nom: "Ridgewood Farm" },
+  fort: { x: -668, z: 1003, nom: "Fort Mercer" },
+  pendu: { x: 220, z: -399, nom: "Hanging Rock" },
+  jumeauxA: { x: -440, z: -566, nom: "Twin Rocks" },
+  jumeauxB: { x: -372, z: -538, nom: "Twin Rocks" },
+  crotale: { x: -902, z: -458, nom: "Rattlesnake Hollow" },
+  lac: { x: 350, z: 730, nom: "Lake Don Julio" },
+  delLobo: { x: 154, z: 1187, nom: "Del Lobo Rock" },
+  plainview: { x: -1246, z: 1410, nom: "Plainview" },
+  repentance: { x: -1204, z: 847, nom: "Repentance Rock" },
 };
 
-/* Les formes : x, z, demi-axes, hauteur, rotation. hard : la raideur de la falaise. talus : la largeur de l'éboulis. */
+/* Les formes : x, z, demi-axes, hauteur, rotation. talus : la largeur de l'éboulis ; cime < 0.7 : un rocher qui finit en pointe ; rond : une colline ;
+   bloc : un gros bloc arrondi, posé (les blocs roses de Hanging Rock, de Repentance Rock) : ce sont de vrais rochers (flore.js, pierres), pas du terrain ;
+   socle : un bloc qui reste dans le terrain (celui de l'arbre de la corde). */
 const FORMES = [
-  // Les Twin Rocks : deux grands rochers de part et d'autre d'une brèche, au nord. La silhouette qu'on reconnaît de la ville.
-  { x: 60, z: -930, rx: 88, rz: 74, h: 158, rot: 0.2, talus: 0.6, cime: 0.34, s: 11 },
-  { x: 300, z: -990, rx: 104, rz: 82, h: 188, rot: -0.3, talus: 0.6, cime: 0.3, s: 23 },
-  // Les mesas à mi-distance, celles qu'on voit au bout des rues sur les dessins : rose saumon, sommet plat, un peu de maquis.
-  { x: -640, z: -600, rx: 240, rz: 118, h: 84, rot: 0.5, talus: 0.5, s: 3 },
-  { x: -180, z: -1400, rx: 340, rz: 140, h: 118, rot: -0.1, talus: 0.5, s: 7 },
-  { x: 900, z: -240, rx: 230, rz: 170, h: 100, rot: 0.35, talus: 0.55, s: 5 },
-  { x: 1320, z: -760, rx: 320, rz: 180, h: 142, rot: -0.5, talus: 0.5, s: 31 },
-  { x: 800, z: 800, rx: 190, rz: 126, h: 66, rot: 0.8, talus: 0.6, s: 13 },
-  { x: 1500, z: 420, rx: 280, rz: 190, h: 130, rot: 0.1, talus: 0.5, s: 17 },
-  // Hanging Rock : une arête basse et tourmentée.
-  { x: 610, z: -640, rx: 92, rz: 34, h: 30, rot: -0.7, talus: 0.7, cime: 0.5, s: 19 },
-  // Two Crows : un affleurement.
-  { x: 30, z: 640, rx: 56, rz: 30, h: 22, rot: 0.25, talus: 0.9, cime: 0.6, s: 29 },
-  // Le sud : Del Lobo Rock, le gros sommet en falaises, et ses voisines.
-  { x: 340, z: 2350, rx: 520, rz: 360, h: 340, rot: 0.3, talus: 0.5, cime: 0.36, s: 37 },
-  { x: -520, z: 2500, rx: 420, rz: 240, h: 190, rot: -0.2, talus: 0.5, s: 41 },
-  { x: 1400, z: 2200, rx: 500, rz: 240, h: 210, rot: 0.5, talus: 0.5, s: 43 },
-  // Le sud-ouest : les collines, puis la butte de Fort Mercer. Des collines, pas des mesas : un dos rond, pas de falaise (rond).
-  { x: -1750, z: 1500, rx: 190, rz: 150, h: 92, rot: 0.2, talus: 0.9, s: 47 },
-  { x: -1150, z: 1250, rx: 260, rz: 150, h: 46, rot: 0.7, talus: 1, rond: true, s: 53 },
-  { x: -900, z: 1750, rx: 320, rz: 190, h: 64, rot: -0.3, talus: 1, rond: true, s: 59 },
-  /* L'ouest, vu du porche du saloon au-delà de la gare : des collines basses et arrondies, couvertes de maquis, de plus en plus loin, de plus en plus pâles.
+  // Les Twin Rocks : deux tas de gros blocs ronds, d'une douzaine de mètres, au milieu de la plaine, au pied de la grande falaise (le repère du ranch).
+  { x: -440, z: -566, rx: 13, rz: 10, h: 12, rot: 0.4, bloc: true, s: 11 },
+  { x: -452, z: -552, rx: 8, rz: 6.5, h: 8, rot: 1.2, bloc: true, s: 12 },
+  { x: -426, z: -578, rx: 7, rz: 6, h: 6.5, rot: -0.3, bloc: true, s: 13 },
+  { x: -458, z: -577, rx: 5.5, rz: 4.5, h: 4.5, rot: 0.2, bloc: true, s: 14 },
+  { x: -372, z: -538, rx: 11, rz: 8.5, h: 10.5, rot: -0.3, bloc: true, s: 23 },
+  { x: -360, z: -526, rx: 7, rz: 5.5, h: 7, rot: 0.6, bloc: true, s: 24 },
+  { x: -385, z: -548, rx: 6, rz: 5, h: 5.5, rot: 1.4, bloc: true, s: 26 },
+  // Hanging Rock : un fond de vallon semé de gros blocs ronds et roses ; l'arbre de la corde est sur le plus haut. Derrière, au nord-est, des buttes plates.
+  { x: 222, z: -397, rx: 9, rz: 7, h: 4.5, rot: 0.3, bloc: true, socle: true, s: 19 },
+  { x: 236, z: -408, rx: 6, rz: 5, h: 3.4, rot: 1.1, bloc: true, s: 25 },
+  { x: 205, z: -386, rx: 7, rz: 5, h: 3, rot: -0.4, bloc: true, s: 27 },
+  { x: 244, z: -384, rx: 5, rz: 4, h: 2.6, rot: 0.8, bloc: true, s: 33 },
+  { x: 210, z: -414, rx: 5.5, rz: 4.5, h: 2.8, rot: 0.1, bloc: true, s: 35 },
+  { x: 262, z: -402, rx: 8, rz: 6, h: 3.8, rot: 0.6, bloc: true, s: 39 },
+  { x: 192, z: -404, rx: 4, rz: 3.5, h: 2.2, rot: 1.4, bloc: true, s: 45 },
+  { x: 300, z: -520, rx: 34, rz: 24, h: 34, rot: 0.4, talus: 0.8, s: 83 },
+  { x: 345, z: -566, rx: 28, rz: 20, h: 44, rot: 1.1, talus: 0.8, s: 89 },
+  { x: 258, z: -590, rx: 22, rz: 17, h: 28, rot: 0.2, talus: 0.9, s: 97 },
+  // Two Crows : un affleurement, à côté de la ruine.
+  { x: -184, z: 610, rx: 56, rz: 30, h: 20, rot: 0.25, talus: 0.9, cime: 0.6, s: 29 },
+  // Pike's Basin : des badlands, des arêtes tordues et des buttes rongées entre des ravins, au nord-est, au-dessus de la route de MacFarlane.
+  { x: 880, z: -420, rx: 90, rz: 26, h: 26, rot: 0.5, talus: 0.6, cime: 0.62, s: 241 },
+  { x: 1010, z: -350, rx: 70, rz: 22, h: 30, rot: -0.4, talus: 0.6, cime: 0.6, s: 243 },
+  { x: 1180, z: -400, rx: 80, rz: 30, h: 34, rot: 0.9, talus: 0.6, s: 247 },
+  { x: 1300, z: -470, rx: 60, rz: 40, h: 38, rot: 0.2, talus: 0.6, s: 251 },
+  { x: 960, z: -500, rx: 50, rz: 34, h: 32, rot: 1.3, talus: 0.6, s: 257 },
+  { x: 1120, z: -520, rx: 64, rz: 22, h: 26, rot: -1.1, talus: 0.6, cime: 0.62, s: 263 },
+  { x: 800, z: -330, rx: 40, rz: 18, h: 18, rot: 0.1, talus: 0.7, cime: 0.6, s: 269 },
+  { x: 640, z: -230, rx: 15, rz: 13, h: 36, rot: 0.3, talus: 0.9, cime: 0.34, s: 115 },
+  // Del Lobo Rock : un gros rocher en falaises, les pieds dans la rivière, le dessus plat un peu plus haut que la rive.
+  { x: 154, z: 1187, rx: 46, rz: 30, h: 50, rot: 0.5, talus: 0.35, s: 37, piedsDansLEau: true },
+  // Au Mexique, de l'autre côté de la rivière, au sud-est : Mesa del Sol, Mesa de la Luna, Alta Cabeza.
+  { x: 1875, z: 1146, rx: 230, rz: 150, h: 92, rot: 0.3, talus: 0.5, s: 41 },
+  { x: 1753, z: 1485, rx: 190, rz: 130, h: 108, rot: -0.2, talus: 0.5, s: 43 },
+  { x: 1799, z: 1680, rx: 70, rz: 55, h: 120, rot: 0.6, talus: 0.6, cime: 0.4, s: 271 },
+  // Le Mexique, au sud : un haut pays de collines, puis les sierras.
+  { x: -500, z: 2350, rx: 700, rz: 300, h: 120, rot: 0.15, talus: 0.9, rond: true, s: 273 },
+  { x: 700, z: 2450, rx: 760, rz: 320, h: 150, rot: -0.1, talus: 0.9, rond: true, s: 277 },
+  { x: -1700, z: 2500, rx: 600, rz: 280, h: 130, rot: 0.3, talus: 0.9, rond: true, s: 281 },
+  // Le sud-ouest, le Rio Bravo : des collines au dos rond, des affleurements, pas de falaise.
+  { x: -900, z: 1340, rx: 260, rz: 150, h: 40, rot: 0.7, talus: 1, rond: true, s: 53 },
+  { x: -1450, z: 1130, rx: 300, rz: 180, h: 42, rot: -0.3, talus: 1, rond: true, s: 59 },
+  // Repentance Rock : un champ de gros blocs.
+  { x: -1204, z: 847, rx: 10, rz: 8, h: 6, rot: 0.2, bloc: true, s: 283 },
+  { x: -1186, z: 862, rx: 8, rz: 6, h: 5, rot: 1.2, bloc: true, s: 287 },
+  { x: -1222, z: 832, rx: 7, rz: 6, h: 4.5, rot: -0.6, bloc: true, s: 289 },
+  { x: -1230, z: 868, rx: 6, rz: 5, h: 3.6, rot: 0.9, bloc: true, s: 293 },
+  { x: -1170, z: 838, rx: 6, rz: 4, h: 3.2, rot: 0.3, bloc: true, s: 307 },
+  { x: -1210, z: 885, rx: 5, rz: 4, h: 3, rot: -1.1, bloc: true, s: 311 },
+  // Jorge's Gap : un passage entre deux collines de roche.
+  { x: -560, z: 175, rx: 60, rz: 30, h: 22, rot: 0.4, talus: 0.9, cime: 0.6, s: 105 },
+  { x: -640, z: 300, rx: 64, rz: 30, h: 20, rot: 0.6, talus: 0.9, cime: 0.6, s: 111 },
+  // Ridgewood Farm : la ferme est dans un creux de collines rocheuses.
+  { x: -1250, z: 305, rx: 70, rz: 40, h: 22, rot: 0.5, talus: 0.9, cime: 0.6, s: 313 },
+  { x: -1175, z: 385, rx: 50, rz: 30, h: 16, rot: -0.2, talus: 0.9, cime: 0.6, s: 317 },
+  { x: -1520, z: -30, rx: 60, rz: 35, h: 18, rot: 0.3, talus: 0.9, cime: 0.6, s: 331 },
+  { x: -1440, z: 310, rx: 55, rz: 30, h: 20, rot: 1, talus: 0.9, cime: 0.6, s: 337 },
+  { x: -770, z: 170, rx: 130, rz: 70, h: 18, rot: 0.3, talus: 1, rond: true, s: 107 },
+  /* L'ouest, au-delà de la gare : des collines basses et arrondies, de plus en plus loin, de plus en plus pâles.
      Aucune ne monte à plus de deux degrés au-dessus de l'horizon : c'est la plaine qui domine, comme dans le jeu. */
-  { x: -1250, z: 130, rx: 250, rz: 150, h: 34, rot: 0.3, talus: 1, rond: true, s: 221 },
-  { x: -1520, z: -560, rx: 300, rz: 170, h: 46, rot: -0.2, talus: 1, rond: true, s: 223 },
-  { x: -1950, z: 380, rx: 380, rz: 210, h: 60, rot: 0.15, talus: 0.9, rond: true, s: 227 },
-  { x: -2350, z: -240, rx: 460, rz: 230, h: 70, rot: 0.4, talus: 0.9, rond: true, s: 229 },
-  { x: -1060, z: 600, rx: 210, rz: 120, h: 24, rot: -0.5, talus: 1, rond: true, s: 233 },
-  { x: -2700, z: 900, rx: 520, rz: 260, h: 80, rot: -0.3, talus: 0.9, rond: true, s: 239 },
-  // Le nord-ouest : le mur de Rattlesnake Hollow.
-  { x: -1900, z: -1780, rx: 780, rz: 170, h: 196, rot: 0.75, talus: 0.5, s: 61 },
-  { x: -1100, z: -2300, rx: 520, rz: 150, h: 170, rot: 0.25, talus: 0.5, s: 67 },
-  // Le nord lointain.
-  { x: 500, z: -2650, rx: 760, rz: 190, h: 220, rot: -0.1, talus: 0.5, s: 71 },
-  { x: 2100, z: -2000, rx: 620, rz: 220, h: 280, rot: 0.6, talus: 0.5, s: 73 },
-  // L'est lointain.
-  { x: 3000, z: 200, rx: 520, rz: 900, h: 190, rot: 0.05, talus: 0.5, s: 79 },
-  // Le plan moyen : des aiguilles détachées des mesas, de petites buttes. Ce sont elles qui donnent la profondeur quand on regarde au bout d'une rue.
-  { x: 300, z: -520, rx: 27, rz: 20, h: 58, rot: 0.4, talus: 0.8, cime: 0.4, s: 83 },
-  { x: 345, z: -566, rx: 18, rz: 15, h: 76, rot: 1.1, talus: 0.8, cime: 0.34, s: 89 },
-  { x: 258, z: -590, rx: 16, rz: 14, h: 46, rot: 0.2, talus: 0.9, cime: 0.4, s: 97 },
-  { x: 575, z: 130, rx: 62, rz: 34, h: 40, rot: 0.6, talus: 0.8, s: 101 },
-  { x: 200, z: 655, rx: 72, rz: 40, h: 34, rot: -0.4, talus: 0.8, s: 103 },
-  { x: -345, z: 365, rx: 42, rz: 26, h: 28, rot: 0.9, talus: 0.9, cime: 0.55, s: 105 },
-  { x: -770, z: 170, rx: 130, rz: 70, h: 22, rot: 0.3, talus: 1, rond: true, s: 107 },
-  { x: -525, z: -335, rx: 40, rz: 30, h: 50, rot: 0.7, talus: 0.8, cime: 0.42, s: 111 },
-  { x: -470, z: -390, rx: 17, rz: 14, h: 62, rot: 0.1, talus: 0.9, cime: 0.34, s: 113 },
-  { x: 640, z: -230, rx: 15, rz: 13, h: 54, rot: 0.3, talus: 0.9, cime: 0.34, s: 115 },
-  // Tout au loin, ce qui ferme l'horizon : le Rio Bravo au sud, les sierras partout ailleurs. La brume en fait des aplats bleutés.
-  { x: 1800, z: 5500, rx: 2100, rz: 420, h: 720, rot: 0.1, talus: 0.5, cime: 0.4, s: 139 },
-  { x: -2100, z: 5200, rx: 1500, rz: 380, h: 540, rot: -0.25, talus: 0.5, cime: 0.45, s: 149 },
+  { x: -1720, z: 300, rx: 260, rz: 150, h: 30, rot: 0.3, talus: 1, rond: true, s: 221 },
+  { x: -1950, z: 680, rx: 380, rz: 210, h: 50, rot: 0.15, talus: 0.9, rond: true, s: 227 },
+  { x: -2350, z: -60, rx: 460, rz: 230, h: 60, rot: 0.4, talus: 0.9, rond: true, s: 229 },
+  { x: -2700, z: 950, rx: 520, rz: 260, h: 80, rot: -0.3, talus: 0.9, rond: true, s: 239 },
+  // Sur le haut plateau du nord, au loin : des buttes, puis le pays qui monte vers les montagnes.
+  { x: -1900, z: -1780, rx: 780, rz: 170, h: 90, rot: 0.75, talus: 0.5, s: 61 },
+  { x: -1100, z: -2300, rx: 520, rz: 150, h: 80, rot: 0.25, talus: 0.5, s: 67 },
+  { x: 500, z: -2650, rx: 760, rz: 190, h: 110, rot: -0.1, talus: 0.5, s: 71 },
+  { x: 2100, z: -2000, rx: 620, rz: 220, h: 130, rot: 0.6, talus: 0.5, s: 73 },
+  // L'est lointain, au-delà de Hennigan's Stead.
+  { x: 3000, z: 200, rx: 520, rz: 900, h: 150, rot: 0.05, talus: 0.5, s: 79 },
+  // Tout au loin, ce qui ferme l'horizon : les sierras du Mexique au sud, les montagnes ailleurs. La brume en fait des aplats bleutés.
+  { x: 1800, z: 5500, rx: 2100, rz: 420, h: 480, rot: 0.1, talus: 0.5, cime: 0.4, s: 139 },
+  { x: -2100, z: 5200, rx: 1500, rz: 380, h: 400, rot: -0.25, talus: 0.5, cime: 0.45, s: 149 },
   { x: -5600, z: 1500, rx: 1250, rz: 360, h: 230, rot: 0.3, talus: 0.9, rond: true, s: 151 },
   { x: -5200, z: -2600, rx: 1400, rz: 400, h: 300, rot: -0.4, talus: 0.5, cime: 0.4, s: 157 },
-  { x: 900, z: -5700, rx: 1900, rz: 420, h: 640, rot: 0.05, talus: 0.5, cime: 0.42, s: 163 },
-  { x: 5200, z: -2800, rx: 1300, rz: 420, h: 580, rot: 0.6, talus: 0.5, cime: 0.42, s: 167 },
-  { x: 5600, z: 1800, rx: 1250, rz: 500, h: 500, rot: -0.2, talus: 0.5, cime: 0.45, s: 173 },
+  { x: 900, z: -5700, rx: 1900, rz: 420, h: 520, rot: 0.05, talus: 0.5, cime: 0.42, s: 163 },
+  { x: 5200, z: -2800, rx: 1300, rz: 420, h: 480, rot: 0.6, talus: 0.5, cime: 0.42, s: 167 },
+  { x: 5600, z: 1800, rx: 1250, rz: 500, h: 420, rot: -0.2, talus: 0.5, cime: 0.45, s: 173 },
 ];
 /* L'éperon du tunnel : une arête de roche en travers de la voie, au nord-est. Le train la traverse en tunnel : c'est par là qu'on arrive à Armadillo,
    et c'est à la sortie qu'on découvre le pays. Il est à part : le profil de la voie ne le voit pas, elle passe dessous. */
@@ -134,13 +173,14 @@ function plateau(x, z) {
   // Le rebord n'est pas tiré au cordeau : des avancées, des criques.
   const d = signe * Math.sqrt(dm) + (fbm(x * 0.011 + 3.3, z * 0.011, 3) - 0.5) * 30;
   // En gradins : un premier ressaut raide, un replat, puis le haut.
-  return HAUT_PLATEAU * (lisse(-4, 5, d) * 0.62 + lisse(18, 30, d) * 0.38) * (1 - lisse(1700, 2050, x)) * lisse(-1250, -950, x);
+  return HAUT_PLATEAU * (lisse(-4, 5, d) * 0.62 + lisse(18, 30, d) * 0.38) * (1 - lisse(1700, 2050, x)) * lisse(-900, -650, x);
 }
 /* La baie du viaduc : juste après le tunnel, le rebord s'enfonce sous la voie ; elle la franchit sur un viaduc de bois, au pied de la falaise. */
 export const BAIE = { x: 458, z: -786, ra: 74, rb: 50, rot: 2.678, prof: 15 };
 function baie(x, z) {
   const c = Math.cos(BAIE.rot), s = Math.sin(BAIE.rot), dx = x - BAIE.x, dz = z - BAIE.z;
   const u = (dx * c + dz * s) / BAIE.ra, v = (-dx * s + dz * c) / BAIE.rb;
+  if (u * u + v * v > 3) return 0;
   const q = Math.hypot(u, v) * (1 + (fbm(x * 0.03, z * 0.03 + 9, 2) - 0.5) * 0.3);
   return q > 1.2 ? 0 : BAIE.prof * (1 - lisse(0.45, 1.05, q));
 }
@@ -166,32 +206,259 @@ export const CRETE = {
 function crete(c, x, z) {
   const B = c.boite;
   if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return 0;
-  // Le point le plus proche de la ligne de faîte : la hauteur de la crête là, et la distance parcourue le long d'elle.
-  let dm = Infinity, hm = 0, sm = 0, s0 = 0;
+  /* Chaque tronçon de la ligne de faîte dresse sa propre arête ; la crête est la plus haute d'entre elles. Ainsi rien ne saute quand on passe
+     d'un tronçon à l'autre (prendre seulement le plus proche faisait des stries en éventail sur les flancs). */
+  let y = 0, s0 = 0;
+  const bruitPied = (fbm(x * 0.02, z * 0.02 + c.s, 2) - 0.5) * 0.35, bruitFace = fbm(x * 0.05, z * 0.05 + c.s, 2) - 0.5;
   for (let i = 1; i < c.p.length; i += 1) {
     const [ax, az, ah] = c.p[i - 1], [bx, bz, bh] = c.p[i];
     const vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz, L = Math.sqrt(L2);
     const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L2));
-    const d2 = (x - ax - vx * t) ** 2 + (z - az - vz * t) ** 2;
-    if (d2 < dm) { dm = d2; hm = mel(ah, bh, t * t * (3 - 2 * t)); sm = s0 + L * t; }
+    const dist = Math.sqrt((x - ax - vx * t) ** 2 + (z - az - vz * t) ** 2);
+    const s = s0 + L * t;
+    s0 += L;
+    if (dist > c.large * 1.6 * (1 + c.talus)) continue;
+    const hm = mel(ah, bh, t * t * (3 - 2 * t));
+    // Les éperons et les ravines : la largeur change vite le long de la crête, et un peu au hasard.
+    // Là où elle s'étrécit, c'est une ravine qui descend la paroi ; là où elle s'élargit, un éperon.
+    const rav = fbm(s * 0.05 + c.s, 3.7, 3), rav2 = fbm(s * 0.13 + c.s, 5.1, 2);
+    const large = c.large * Math.max(0.3, 1 + (rav - 0.5) * 1.9 + (rav2 - 0.5) * 0.5 + bruitPied);
+    const q = dist / large;
+    if (q > 1 + c.talus) continue;
+    // Des sommets et des selles, et des pointes sur le faîte : une crête de roche, pas un dos rond.
+    const pointe = Math.pow(1 - Math.abs(fbm(s * 0.03 + c.s, 2.9, 3) * 2 - 1), 4);
+    const h = hm * (0.74 + fbm(s * 0.011 + c.s * 0.1, 8.1, 3) * 0.36 + pointe * 0.22);
+    const hT = h * 0.16;
+    let v;
+    // L'éboulis : un tablier concave au pied de la paroi.
+    if (q >= 1) v = hT * (1 - lisse(1, 1 + c.talus, q));
+    else {
+      // La paroi : presque droite jusqu'au faîte, qui reste une arête ; par gradins (les bancs durs).
+      const prof = 1 - Math.pow(q, 0.95);
+      const gradins = Math.min(1, Math.floor(prof * 6) / 6 * 0.3 + prof * 0.7);
+      v = hT + (h - hT) * gradins + bruitFace * h * 0.1 * (1 - q);
+    }
+    if (v > y) y = v;
+  }
+  return y;
+}
+
+// La distance signée à une ligne brisée (positive à droite quand on la parcourt, sur une carte nord en haut), et où l'on est le long d'elle.
+function versBrisee(pts, x, z) {
+  let dm = Infinity, signe = 1, sm = 0, im = 1, tm = 0, s0 = 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+    const vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz, L = Math.sqrt(L2);
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L2));
+    const dx = x - ax - vx * t, dz = z - az - vz * t, d2 = dx * dx + dz * dz;
+    if (d2 < dm) { dm = d2; signe = vx * (z - az) - vz * (x - ax) >= 0 ? 1 : -1; sm = s0 + L * t; im = i; tm = t; }
     s0 += L;
   }
-  // Les éperons et les ravines : la largeur change vite le long de la crête, et un peu au hasard.
-  // Là où elle s'étrécit, c'est une ravine qui descend la paroi ; là où elle s'élargit, un éperon.
-  const rav = fbm(sm * 0.05 + c.s, 3.7, 3), rav2 = fbm(sm * 0.13 + c.s, 5.1, 2);
-  const large = c.large * Math.max(0.3, 1 + (rav - 0.5) * 1.9 + (rav2 - 0.5) * 0.5 + (fbm(x * 0.02, z * 0.02 + c.s, 2) - 0.5) * 0.35);
-  const q = Math.sqrt(dm) / large;
-  if (q > 1 + c.talus) return 0;
-  // Des sommets et des selles, et des pointes sur le faîte : une crête de roche, pas un dos rond.
-  const pointe = Math.pow(1 - Math.abs(fbm(sm * 0.03 + c.s, 2.9, 3) * 2 - 1), 4);
-  const h = hm * (0.74 + fbm(sm * 0.011 + c.s * 0.1, 8.1, 3) * 0.36 + pointe * 0.22);
-  const hT = h * 0.16;
-  // L'éboulis : un tablier concave au pied de la paroi.
-  if (q >= 1) return hT * (1 - lisse(1, 1 + c.talus, q));
-  // La paroi : presque droite jusqu'au faîte, qui reste une arête ; par gradins (les bancs durs).
-  const prof = 1 - Math.pow(q, 0.95);
-  const gradins = Math.min(1, Math.floor(prof * 6) / 6 * 0.3 + prof * 0.7);
-  return hT + (h - hT) * gradins + (fbm(x * 0.05, z * 0.05 + c.s, 2) - 0.5) * h * 0.1 * (1 - q);
+  return { d: signe * Math.sqrt(dm), s: sm, i: im, t: tm, L: s0 };
+}
+
+/* La grande falaise du nord. De la ville, c'est elle qui barre tout le nord, à moins d'un kilomètre : une paroi de roche grise et brune, en strates,
+   haute d'une centaine de mètres, avec son éboulis au pied, et au-dessus le haut plateau. Elle vient de l'ouest (Rattlesnake Hollow est dans son coude),
+   passe derrière les Twin Rocks, court au-dessus de la voie et de sa corniche, et touche l'éperon du tunnel, où elle tourne vers l'est, au nord de la voie.
+   Chaque point : x, z, hauteur. Le plateau est à droite quand on la parcourt d'ouest en est (au nord). */
+export const ESCARPE = {
+  p: [[-2900, -470, 70], [-2000, -470, 80], [-1500, -440, 90], [-1150, -420, 95], [-960, -520, 100], [-830, -690, 104], [-720, -760, 106], [-525, -815, 108],
+    [-416, -860, 110], [-290, -915, 112], [-127, -980, 112], [-36, -1005, 110], [145, -1000, 104], [290, -990, 92], [420, -1012, 74], [520, -1080, 58],
+    [700, -1185, 46], [1000, -1265, 42], [1400, -1305, 40], [2000, -1335, 40], [2800, -1360, 36]],
+  paroi: 22, eboulis: 52, s: 401,
+};
+ESCARPE.boite = [-3000, 2900, -1700, -300];
+function escarpement(x, z) {
+  const E = ESCARPE, B = E.boite;
+  if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return 0;
+  const v = versBrisee(E.p, x, z);
+  // La hauteur suit x (la ligne va d'ouest en est sans revenir) : pas de saut quand le point le plus proche change de segment.
+  let k = 1;
+  while (k < E.p.length - 1 && E.p[k][0] < x) k += 1;
+  const a = E.p[k - 1], b = E.p[k];
+  const H = mel(a[2], b[2], Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0]))));
+  // Côté plateau, d > 0 (le nord, à gauche en allant vers l'est : on retourne le signe). Le bord avance et recule : des avancées, des criques, des ravines.
+  const lobes = (fbm(x * 0.004 + E.s, z * 0.004, 3) - 0.5) * 80 + (fbm(x * 0.02, z * 0.02 + E.s, 3) - 0.5) * 26;
+  const ravine = Math.pow(Math.max(0, fbm(x * 0.016 + 3.1, z * 0.016 + E.s * 0.01, 2) - 0.56) * 2.6, 1.4) * 60;
+  const d = -v.d + lobes - ravine;
+  if (d < -E.eboulis * 1.2) return 0;
+  // L'éboulis : un tablier concave au pied ; la paroi, presque droite, par bancs ; le haut, un plateau à peine bosselé.
+  if (d < 0) return H * 0.2 * Math.pow(1 - Math.min(1, -d / E.eboulis), 1.8);
+  if (d < E.paroi) {
+    const f = d / E.paroi, bancs = Math.floor(f * 7) / 7;
+    return H * (0.2 + 0.8 * (bancs * 0.4 + f * 0.6));
+  }
+  // Le haut plateau monte doucement vers le nord, vers les montagnes.
+  return H * (1 + (fbm(x * 0.006 + E.s, z * 0.006, 3) - 0.5) * 0.1) + 40 * lisse(-1100, -2400, z) * lisse(0, 200, d);
+}
+
+/* La mesa de Mescalero, à l'est : un haut pays d'herbe et de chênes, tout plat, bordé de falaises de roche rouge, avec la route qui en fait le tour.
+   Le contour, relevé sur la carte ; la hauteur, plus forte à l'ouest, du côté de la ville. */
+export const MESCALERO = {
+  p: [[700, -60], [820, -95], [960, -90], [1100, -105], [1215, -70], [1245, 60], [1220, 190], [1170, 300], [1020, 335], [860, 330], [740, 300], [690, 190], [675, 60]],
+  s: 409,
+};
+{
+  const xs = MESCALERO.p.map((q) => q[0]), zs = MESCALERO.p.map((q) => q[1]);
+  MESCALERO.boite = [Math.min(...xs) - 90, Math.max(...xs) + 90, Math.min(...zs) - 90, Math.max(...zs) + 90];
+}
+function dansPolygone(p, x, z) {
+  let dedans = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i, i += 1) {
+    const [xi, zi] = p[i], [xj, zj] = p[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) dedans = !dedans;
+  }
+  return dedans;
+}
+function mescalero(x, z) {
+  const M = MESCALERO, B = M.boite;
+  if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return 0;
+  const p = [...M.p, M.p[0]];
+  const v = versBrisee(p, x, z);
+  const d = (dansPolygone(M.p, x, z) ? 1 : -1) * Math.abs(v.d) + (fbm(v.s * 0.012 + M.s, 4.4, 3) - 0.5) * 50 + (fbm(x * 0.03, z * 0.03 + M.s, 2) - 0.5) * 14;
+  const H = mel(54, 40, lisse(700, 1240, x));
+  if (d < -60) return 0;
+  if (d < 0) return H * 0.24 * Math.pow(1 - -d / 60, 1.6);
+  if (d < 16) { const f = d / 16; return H * (0.24 + 0.76 * (Math.floor(f * 5) / 5 * 0.35 + f * 0.65)); }
+  return H * (1 + (fbm(x * 0.008 + M.s, z * 0.008, 3) - 0.5) * 0.14);
+}
+// Où pousse quoi, pour la flore : les chênes sur Mescalero et autour de MacFarlane's Ranch, l'herbe haute de Hennigan's Stead.
+export function couvert(x, z) {
+  const M = MESCALERO, B = M.boite;
+  let chene = 0;
+  if (x > B[0] && x < B[1] && z > B[2] && z < B[3] && dansPolygone(M.p, x, z)) chene = 0.75;
+  const dr = Math.hypot(x - LIEUX.ranch.x, z - LIEUX.ranch.z);
+  chene = Math.max(chene, 0.55 * (1 - lisse(120, 420, dr)), 0.3 * lisse(1150, 1500, x) * (1 - lisse(-700, -500, z)) * lisse(900, 600, z));
+  // L'herbe sèche : une prairie sous les chênes et vers Hennigan's Stead ; des plaques dans toute la plaine de Cholla Springs, hors de la ville.
+  return { chene, herbe: Math.max(chene, lisse(1000, 1400, x), 0.34 * lisse(330, 700, Math.hypot(x, z))) };
+}
+
+/* Le sud : la plaine descend vers la rivière San Luis, la frontière, au fond de son canyon, à un peu plus d'un kilomètre. Au sud de Two Crows, un canyon
+   y descend, sa paroi de roche au sud-ouest (le Rio Bravo, plus haut, où est Fort Mercer). Au sud-est, le lac Don Julio, ses rives de roche. */
+export const RIVIERE = {
+  p: [[-2900, 1990], [-2300, 1900], [-1717, 1806], [-1200, 1720], [-700, 1520], [-300, 1335], [-127, 1255], [150, 1215], [420, 1185], [575, 1075], [640, 880],
+    [870, 740], [1110, 712], [1360, 692], [1580, 622], [1800, 552], [2100, 495], [2700, 420], [3400, 300]],
+  eau: 58, rives: 34, niveau: -38, fond: -42, s: 419,
+};
+export const GORGE = { p: [[-262, 600], [-245, 720], [-180, 860], [-60, 1010], [60, 1112], [150, 1205]], fond: 30, s: 421 };
+export const LAC = { x: 350, z: 730, rx: 205, rz: 108, rot: -0.08, profondeur: 6, s: 431, niveau: 0 };
+let sansLac = false;
+const boiteRiv = [-3000, 3500, 200, 2100];
+function versRiviere(x, z) {
+  if (x < boiteRiv[0] || x > boiteRiv[1] || z < boiteRiv[2] || z > boiteRiv[3]) return Infinity;
+  return Math.abs(versBrisee(RIVIERE.p, x + (fbm(x * 0.004, z * 0.004 + 7, 2) - 0.5) * 60, z + (fbm(z * 0.004, x * 0.004 + 3, 2) - 0.5) * 60).d);
+}
+// Le Rio Bravo, au sud-ouest du canyon, est un peu plus haut que la plaine : c'est ce qui fait la paroi du canyon.
+function rioBravo(x, z) {
+  if (x > 300 || z < 350 || x < -2200 || z > 2000) return 0;
+  const v = versBrisee(GORGE.p, x, z);
+  // Le côté sud-ouest est à droite quand on descend le canyon (d > 0).
+  const prolonge = lisse(450, 650, z) * (1 - lisse(1250, 1500, z));
+  return 14 * lisse(4, 60, v.d) * prolonge * (1 - lisse(-1800, -2100, x));
+}
+// Ce que la rivière, le canyon et le lac creusent dans le terrain y (déjà monté).
+function creuser(x, z, y) {
+  // La rivière : l'eau, puis des rives en falaises par bancs, et des ravines qui y descendent.
+  const R0 = RIVIERE, dR = versRiviere(x, z);
+  if (dR < R0.eau + R0.rives + 220) {
+    const bord = R0.eau + R0.rives * (0.7 + fbm(x * 0.02, z * 0.02 + R0.s, 2) * 0.6);
+    // Avant la paroi, le pays s'abaisse un peu, raviné : des badlands.
+    const ravins = Math.max(0, fbm(x * 0.018 + R0.s, z * 0.018, 3) - 0.48) * 40 * (1 - lisse(bord + 60, bord + 220, dR));
+    y -= ravins + 8 * (1 - lisse(bord, bord + 200, dR));
+    if (dR < bord) {
+      const f = lisse(R0.eau * 0.85, bord, dR), bancs = Math.floor(f * 5) / 5;
+      y = mel(R0.fond, y, bancs * 0.45 + f * f * 0.55);
+    }
+  }
+  // Le canyon de Two Crows : son fond descend de la plaine à la rivière ; la paroi sud-ouest est raide, l'autre rive plus douce.
+  if (x > -400 && x < 260 && z > 520 && z < 1260) {
+    const v = versBrisee(GORGE.p, x, z);
+    const u = v.s / v.L, fond = mel(-3, R0.niveau - 1, Math.pow(u, 1.3));
+    const large = GORGE.fond * (0.6 + u * 0.8) * (0.85 + fbm(v.s * 0.02, GORGE.s, 2) * 0.3);
+    const ad = Math.abs(v.d), raide = v.d > 0 ? 22 : 70;
+    if (ad < large + raide) {
+      const f = lisse(large * 0.5, large + raide, ad);
+      const g = v.d > 0 ? Math.floor(f * 4) / 4 * 0.5 + f * 0.5 : f;
+      y = Math.min(y, mel(fond, y, g));
+    }
+  }
+  // Le lac : une cuvette, ses rives de roche à l'est et au sud. Son niveau se calcule d'après ses rives, une fois (sansLac).
+  if (sansLac) return y;
+  const L = LAC, dx = x - L.x, dz = z - L.z;
+  if (Math.abs(dx) < L.rx * 2 && Math.abs(dz) < L.rz * 2.6) {
+    const c = Math.cos(L.rot), s = Math.sin(L.rot);
+    const u = (dx * c + dz * s) / L.rx, w = (-dx * s + dz * c) / L.rz, a = Math.atan2(w, u);
+    const q = Math.hypot(u, w) / (1 + (fbm(Math.cos(a) * 1.4 + L.s, Math.sin(a) * 1.4, 3) - 0.5) * 0.5);
+    const rive = Math.max(0, Math.cos(a - 0.4)) * 7 * lisse(0.95, 1.12, q) * (1 - lisse(1.4, 1.9, q));
+    y += rive * (0.6 + fbm(x * 0.05, z * 0.05 + L.s, 2) * 0.8);
+    // La berge : là où le pays est plus bas que l'eau (une ravine, l'abord de la rivière), une levée de terre la retient.
+    if (q < 1.7) y = Math.max(y, mel(L.niveau + 1.6, y, lisse(1.12, 1.7, q)));
+    if (q < 1.15) y = Math.min(y, mel(L.niveau - L.profondeur, y, lisse(0.72, 1.1, q)));
+  }
+  return y;
+}
+// Le niveau de l'eau là où il y en a (sinon -Infinity) : le lac et la rivière.
+export function niveauEau(x, z) {
+  if (versRiviere(x, z) < RIVIERE.eau + RIVIERE.rives) return RIVIERE.niveau;
+  const L = LAC, dx = x - L.x, dz = z - L.z;
+  if (Math.abs(dx) < L.rx * 1.4 && Math.abs(dz) < L.rz * 1.4) {
+    const c = Math.cos(L.rot), s = Math.sin(L.rot);
+    if (Math.hypot((dx * c + dz * s) / L.rx, (-dx * s + dz * c) / L.rz) < 1.3) return L.niveau;
+  }
+  return -Infinity;
+}
+export const dansEau = (x, z, marge = 0) => hauteurPourMaillage(x, z) < niveauEau(x, z) - marge;
+
+/* Les affleurements : partout dans Cholla Springs, des tas de gros blocs ronds posés dans la plaine (les taches sombres de la carte du jeu),
+   de 2 à 8 m de haut. Plus serrés à l'ouest et autour des Twin Rocks ; jamais en ville, ni sur une route, ni sur la voie (on les écarte une fois pour toutes, case par case). */
+const CASE_A = 80, casesA = new Map();
+const hA = (i, j, k) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+function affleurementsDe(i, j) {
+  const c = (i + 500) * 1000 + j + 500;
+  let l = casesA.get(c);
+  if (l) return l;
+  l = [];
+  const cx = (i + 0.5) * CASE_A, cz = (j + 0.5) * CASE_A;
+  const r = Math.hypot(cx, cz);
+  // Leur densité : nulle près de la ville et sur les plateaux, forte à l'ouest et au nord-ouest.
+  const ouest = lisse(-150, -900, cx), nordOuest = lisse(-200, -700, cz) * lisse(200, -300, cx);
+  const dens = lisse(260, 520, r) * (0.18 + ouest * 0.4 + nordOuest * 0.35) * (1 - lisse(1200, 1500, cx)) * (1 - lisse(-700, -900, cz) * 0.8) * (1 - lisse(1000, 1300, cz));
+  for (let k = 0; k < 2; k += 1) {
+    if (hA(i, j, k) > dens) continue;
+    const x = cx + (hA(i, j, k + 3) - 0.5) * CASE_A * 0.8, z = cz + (hA(i, j, k + 5) - 0.5) * CASE_A * 0.8;
+    // Un tas : un gros bloc et ses voisins, plus petits, serrés contre lui.
+    const h0 = 2.2 + Math.pow(hA(i, j, k + 11), 1.5) * 6, r0 = h0 * (1.1 + hA(i, j, k + 9) * 0.5);
+    const n = 1 + Math.floor(hA(i, j, k + 7) * 4.5);
+    const tas = [{ x, z, r: r0, h: h0, g: k * 7 + i * 3 + j }];
+    for (let q = 1; q <= n; q += 1) {
+      const a = hA(i, j, k + 13 + q) * 6.283, f = 0.35 + hA(i, j, k + 19 + q) * 0.55;
+      tas.push({ x: x + Math.cos(a) * r0 * (0.7 + f * 0.6), z: z + Math.sin(a) * r0 * (0.7 + f * 0.6), r: r0 * f, h: h0 * f * (0.8 + hA(i, j, k + 23 + q) * 0.3), g: k * 7 + i * 3 + j + q * 13 });
+    }
+    const etendue = r0 * 2.2;
+    let loin = true;
+    for (const ro of ROUTES) if (versLigne(ro.p, x, z) < etendue + 14) { loin = false; break; }
+    if (loin && versLigne(VOIE, x, z) < etendue + 30) loin = false;
+    for (const p of PLATS) if (Math.hypot(x - p.x, z - p.z) < p.r * 2 + etendue) loin = false;
+    if (loin) l.push(...tas);
+  }
+  casesA.set(c, l);
+  return l;
+}
+// Les blocs posés (les tas des affleurements et les blocs des FORMES) dans un cadre : de vrais rochers, que plan.js range avec les autres.
+export function tasDeBlocs(x0, z0, x1, z1) {
+  const l = [];
+  for (let i = Math.floor(x0 / CASE_A); i <= Math.floor(x1 / CASE_A); i += 1) for (let j = Math.floor(z0 / CASE_A); j <= Math.floor(z1 / CASE_A); j += 1) l.push(...affleurementsDe(i, j));
+  for (const f of FORMES) if (f.bloc && !f.socle && f.x >= x0 && f.x <= x1 && f.z >= z0 && f.z <= z1) l.push({ x: f.x, z: f.z, r: Math.max(f.rx, f.rz), h: f.h, g: f.s, forme: true });
+  return l;
+}
+// Est-on dans un bloc (à la marge près) ? Pour que rien ne pousse dedans.
+const BLOCS_FORMES = FORMES.filter((f) => f.bloc && !f.socle);
+export function dansBloc(x, z, m = 0) {
+  if (Math.abs(x) < 240 && Math.abs(z) < 240) return false;
+  const i0 = Math.floor(x / CASE_A), j0 = Math.floor(z / CASE_A);
+  for (let i = i0 - 1; i <= i0 + 1; i += 1) for (let j = j0 - 1; j <= j0 + 1; j += 1) for (const b of affleurementsDe(i, j)) if (Math.hypot(x - b.x, z - b.z) < b.r * 0.85 + m) return true;
+  for (const f of BLOCS_FORMES) if (Math.hypot(x - f.x, z - f.z) < Math.max(f.rx, f.rz) * 0.85 + m) return true;
+  return false;
 }
 
 // Le dessin d'une forme : le talus, puis la falaise, puis le plateau. Le bord est mangé par le bruit.
@@ -207,6 +474,9 @@ function forme(f, x, z) {
   // Le contour : des lobes, des baies, des éperons.
   const bord = 1 + (fbm(Math.cos(a) * 1.6 + f.s, Math.sin(a) * 1.6 - f.s, 4) - 0.5) * 0.85 + (fbm(x * 0.012 + f.s, z * 0.012, 3) - 0.5) * 0.45;
   const r = q / bord;
+  // Un bloc : un gros caillou arrondi, posé, un peu aplati dessus et bosselé ; pas d'éboulis.
+  if (f.bloc && !f.socle) return 0;
+  if (f.bloc) return r >= 1 ? 0 : f.h * Math.pow(1 - r * r, 0.42) * (0.9 + fbm(x * 0.4 + f.s, z * 0.4, 2) * 0.2);
   // Une colline : pas de falaise ni de talus, un dos rond qui se fond dans la plaine.
   if (f.rond) return f.h * lisse(1 + talus, 0, r) * (1 + (fbm(x * 0.009 + f.s, z * 0.009, 3) - 0.5) * 0.35);
   const cime = f.cime ?? 0.92;
@@ -246,31 +516,32 @@ function gaptooth(x, z) {
 // ---------------------------------------------------------------------------------------- les lignes : la voie, les routes, les lits de rivière à sec
 // La voie : elle longe la ville à l'ouest ; au nord, elle s'en va vers l'est (MacFarlane's Ranch) ; au sud, vers le sud-ouest (Two Crows, Mercer Station, Benedict Point).
 export const VOIE = [
-  [2600, -1050], [1900, -1130], [1250, -1090], [760, -950], [340, -740], [90, -560], [-34, -380], [-58, -240], [-66, -106], [-66, -60], [-66, -18], [-66, 19], [-66, 37], [-66, 60], [-67, 90], [-69, 127], [-74, 190], [-92, 300],
-  [-150, 460], [-250, 640], [-400, 790], [-468, 850], [-520, 884], [-560, 885], [-610, 885], [-668, 904], [-800, 980], [-1100, 1050], [-1500, 1180], [-2200, 1250],
+  [2600, -1050], [1900, -1130], [1250, -1090], [760, -950], [340, -740], [90, -560], [-34, -380], [-58, -240], [-66, -106], [-66, -60], [-66, -18], [-66, 19], [-66, 37], [-66, 60], [-67, 90], [-69, 127], [-74, 190],
+  // Au sud, comme sur la carte du jeu : elle tourne vers le sud-ouest, file droit devant Mercer Station, puis s'en va vers Benedict Point.
+  [-96, 262], [-150, 330], [-240, 392], [-360, 446], [-520, 494], [-690, 530], [-790, 548], [-851, 549], [-915, 549], [-1050, 580], [-1260, 680], [-1560, 840], [-1839, 1018], [-2300, 1300],
 ];
 export const ROUTES = [
-  // La route de l'est : elle sort de la grande rue et monte la grande côte vers MacFarlane's Ranch.
-  { l: 7, p: [[60, 3], [110, -18], [220, -30], [420, -60], [640, -30], [860, 70], [1100, 90], [1500, 130], [2400, 60]] },
-  // La route du nord-est, celle de la diligence.
-  { l: 5, p: [[73, -40], [120, -70], [240, -160], [420, -340], [600, -520], [820, -900], [1100, -1500]] },
+  // La route de l'est : elle sort de la grande rue, passe le col de la crête, longe Mescalero par le nord et arrive devant MacFarlane's Ranch.
+  { l: 7, p: [[60, 3], [110, -18], [220, -30], [420, -60], [560, -118], [700, -170], [880, -180], [1060, -172], [1230, -160], [1360, -230], [1440, -315], [1600, -335], [1900, -300], [2400, -240]] },
+  // La route de la diligence : Hanging Rock, au fond de son vallon de blocs, puis Pike's Basin, et elle rejoint celle de l'est.
+  { l: 5, p: [[73, -40], [120, -90], [175, -250], [170, -350], [178, -440], [250, -452], [380, -425], [520, -392], [660, -330], [780, -282], [900, -268], [1040, -252], [1106, -246], [1250, -250], [1390, -300]] },
   // Vers Coot's Chapel, au sud-est.
-  { l: 4, p: [[40, 40], [90, 90], [200, 180], [330, 270], [410, 322]] },
-  // Vers le sud : Two Crows, puis le Rio Bravo.
-  { l: 4.5, p: [[-40, 45], [-46, 110], [-40, 240], [-30, 400], [-14, 560], [40, 760], [120, 1100], [170, 1700], [120, 2300]] },
-  // Vers Mercer Station, le long de la voie, puis Fort Mercer sur sa butte.
-  { l: 4, p: [[-40, 240], [-70, 400], [-180, 560], [-300, 730], [-470, 893], [-560, 917], [-800, 1040], [-1150, 1180], [-1500, 1380], [-1700, 1470]] },
-  // Le chemin des Twin Rocks.
-  { l: 3, p: [[73, -40], [86, -300], [128, -700], [180, -900]] },
+  { l: 4, p: [[40, 40], [90, 90], [200, 180], [300, 252], [366, 306]] },
+  // Vers le sud : Two Crows, puis le canyon jusqu'à la rivière, au pied de Del Lobo Rock.
+  { l: 4.5, p: [[-40, 45], [-46, 110], [-55, 200], [-90, 320], [-150, 430], [-200, 520], [-250, 640], [-235, 730], [-170, 860], [-55, 1000], [55, 1100], [118, 1172]] },
+  // Vers Mercer Station, le long de la voie ; on la traverse avant la gare, et l'on descend à Fort Mercer, dans sa plaine.
+  { l: 4, p: [[-55, 230], [-150, 300], [-300, 385], [-470, 455], [-640, 500], [-760, 520], [-782, 600], [-765, 720], [-718, 850], [-680, 948]] },
+  // Le chemin des Twin Rocks, au nord-ouest, au pied de la grande falaise.
+  { l: 3, p: [[-20, -66], [-70, -150], [-150, -290], [-260, -420], [-350, -505], [-400, -598]] },
   // L'allée de MacFarlane's Ranch.
-  { l: 4, p: [[1292, 100], [1291, 130], [1290, 165]] },
-  // Vers l'ouest : Odd Fellow's Rest, puis Ridgewood Farm.
-  { l: 4, p: [[-68, -20], [-140, -28], [-280, -48], [-400, -60], [-640, -120], [-860, -190], [-1200, -240], [-2000, -180]] },
+  { l: 4, p: [[1478, -318], [1478, -292], [1477, -262]] },
+  // Vers l'ouest : Odd Fellow's Rest, Ridgewood Farm, puis Gaptooth Ridge.
+  { l: 4, p: [[-68, -20], [-160, 10], [-350, 60], [-560, 88], [-760, 96], [-900, 104], [-1080, 120], [-1250, 122], [-1470, 112], [-1750, 90], [-2100, 40]] },
 ];
-// Les lits de rivière à sec : Jorge's Gap au sud-ouest, un autre qui passe au sud et à l'est de la ville.
+// Les lits à sec : une ravine qui descend de la plaine du nord-ouest à la tête du canyon de Two Crows ; une autre qui coule de Mescalero au lac ; une près de Hanging Rock.
 export const ARROYOS = [
-  { l: 11, prof: 3.4, p: [[-1500, 1020], [-1180, 880], [-920, 720], [-690, 560], [-480, 470], [-310, 300], [-250, 170], [-300, 40], [-210, -120], [-260, -260], [-180, -470]] },
-  { l: 8, prof: 2.4, p: [[1200, 440], [960, 470], [720, 400], [540, 480], [380, 470], [210, 330], [120, 300], [10, 330], [-120, 300], [-250, 170]] },
+  { l: 9, prof: 2.6, p: [[-700, -200], [-560, -40], [-450, 120], [-380, 300], [-320, 460], [-262, 600]] },
+  { l: 7, prof: 2, p: [[660, 240], [570, 380], [480, 520], [425, 610]] },
   { l: 6, prof: 1.8, p: [[640, -560], [500, -420], [360, -360], [260, -220], [190, -190], [150, -110]] },
 ];
 function versSegment(px, pz, ax, az, bx, bz) {
@@ -324,14 +595,27 @@ function hauteurSansPlat(x, z) {
   const m = masqueVille(x, z);
   let y = 0;
   if (m > 0) {
-    y = ondulations(x, z) + plateau(x, z);
+    y = ondulations(x, z) + plateau(x, z) + escarpement(x, z) + mescalero(x, z) + rioBravo(x, z);
     if (!sansBaie) y -= baie(x, z);
+    // La rivière, son canyon, le lac : creusés avant qu'on y pose les rochers (Del Lobo a les pieds dans l'eau).
+    y = creuser(x, z, y);
     let dessus = 0;
-    for (const f of FORMES) if (!sansEperon || !f.horsProfil) dessus = Math.max(dessus, forme(f, x, z));
-    if (x < -2100) dessus = Math.max(dessus, gaptooth(x, z));
+    // Rien ne comble le lit de la rivière : elle traverse collines et mesas en canyon (sauf Del Lobo Rock, qui a les pieds dans l'eau).
+    let lit = -1;
+    for (const f of FORMES) {
+      if (sansEperon && f.horsProfil) continue;
+      let h = forme(f, x, z);
+      // (Seules les formes assez près de la rivière la regardent : on le sait une fois pour toutes.)
+      if (h > 0 && !f.piedsDansLEau && (f.presRiv ??= versLigne(RIVIERE.p, f.x, f.z) < Math.max(f.rx, f.rz) * (2.2 + (f.talus ?? 0.5) * 2) + RIVIERE.eau + RIVIERE.rives + 120)) {
+        if (lit < 0) lit = lisse(RIVIERE.eau * 0.9, RIVIERE.eau + RIVIERE.rives + 60, versRiviere(x, z));
+        h *= lit;
+      }
+      dessus = Math.max(dessus, h);
+    }
+    if (x < -2100) dessus = Math.max(dessus, gaptooth(x, z) * (z > 1300 ? lisse(RIVIERE.eau * 0.9, RIVIERE.eau + RIVIERE.rives + 60, versRiviere(x, z)) : 1));
     dessus = Math.max(dessus, crete(CRETE, x, z));
-    // Les formes se posent sur le sol, sans s'y ajouter à plat.
-    y = Math.max(y, y * 0.5 + dessus) ;
+    // Les formes se posent sur le sol, sans s'y ajouter à plat ; dans un creux (le lit de la rivière), elles partent du fond.
+    y = Math.max(y, (y > 0 ? y * 0.5 : y) + dessus);
     // Les lits à sec.
     for (const a of ARROYOS) {
       const d = distArroyo(a, x, z);
@@ -345,9 +629,22 @@ function hauteurSansPlat(x, z) {
 
 // Là où l'on a bâti, le terrain s'aplanit : une cour, une butte arasée.
 const PLATS = [
-  { x: 438, z: 330, r: 38 }, { x: -8, z: 590, r: 22 }, { x: -420, z: -55, r: 30 }, { x: -900, z: -190, r: 82 }, { x: -560, z: 888, r: 46, quai: true, yFixe: 9 }, { x: 1290, z: 175, r: 74 }, { x: -1750, z: 1500, r: 92 }, { x: 590, z: -600, r: 9 },
+  { x: LIEUX.chapelle.x + 8, z: LIEUX.chapelle.z, r: 38 }, { x: LIEUX.corbeaux.x, z: LIEUX.corbeaux.z, r: 22 }, { x: LIEUX.cimetiere.x, z: LIEUX.cimetiere.z, r: 30 },
+  { x: LIEUX.ferme.x - 20, z: LIEUX.ferme.z, r: 82 }, { x: LIEUX.mercer.x, z: LIEUX.mercer.z, r: 46, quai: true }, { x: LIEUX.ranch.x, z: LIEUX.ranch.z, r: 74 },
+  { x: LIEUX.fort.x, z: LIEUX.fort.z, r: 92 }, { x: LIEUX.pendu.x, z: LIEUX.pendu.z, r: 5 }, { x: LIEUX.plainview.x, z: LIEUX.plainview.z, r: 70 },
 ];
-// La gare de Mercer est à la hauteur que la voie peut atteindre sans se casser : le terrain s'entaille autour d'elle.
+// Le niveau du lac : un peu sous la plaine qui l'entoure (le bas de ses abords, sans ses ravines) ; sa berge (creuser) le retient ailleurs.
+{
+  sansLac = true;
+  const L = LAC, c = Math.cos(L.rot), s = Math.sin(L.rot), h = [];
+  for (let k = 0; k < 72; k += 1) {
+    const a = (k / 72) * 6.283, u = Math.cos(a) * L.rx * 1.3, w = Math.sin(a) * L.rz * 1.3;
+    h.push(hauteurSansPlat(L.x + u * c - w * s, L.z + u * s + w * c));
+  }
+  sansLac = false;
+  h.sort((p, q) => p - q);
+  L.niveau = h[Math.floor(h.length * 0.3)] - 1.2;
+}
 for (const p of PLATS) p.y = p.yFixe ?? hauteurSansPlat(p.x, p.z);
 export function hauteurBrute(x, z) {
   let y = hauteurSansPlat(x, z);

@@ -927,6 +927,8 @@ class Espece {
     this.loinH = loinH;
     this.loinB = loinB;
     this.ombre = o.ombre ?? true;
+    // ombreLoin : la version lointaine porte-t-elle son ombre ? De loin, elle ne se voit guère et coûte dans chaque cascade.
+    this.ombreLoin = o.ombreLoin ?? true;
     // largeur(h) : l'échelle en travers pour une plante de hauteur h. Un saguaro deux fois plus haut n'est pas deux fois plus gros.
     this.largeur = o.largeur || null;
     this.dernier = [1e9, 1e9];
@@ -961,7 +963,10 @@ class Espece {
     };
     this.iH = creer(this.haute);
     if (this.moyenne) this.iM = creer(this.moyenne);
-    if (this.basse) this.iB = creer(this.basse);
+    if (this.basse) {
+      this.iB = creer(this.basse);
+      this.iB.castShadow = this.ombre && this.ombreLoin;
+    }
   }
   remplir(cx, cz) {
     if (!this.n) return;
@@ -1046,7 +1051,7 @@ export function flore(libre, qualite = {}) {
     { large: 0.45, haut: 0.34, nb: 6, penche: 0.035, fourche: 0.3 },
     { large: 0.5, haut: 0.28, nb: 5, penche: 0.11, fourche: 0.32, jours: 1 },
   ];
-  PORTS.forEach((p, i) => E(`chene${i}`, chene(1501 + i * 37, tonsC[i], p, 2), chene(1501 + i * 37, tonsC[i], p, 0), mChene, 110, 2600, { moyenne: chene(1501 + i * 37, tonsC[i], p, 1), loinM: 360, largeur: (h) => 1.4 + h * 0.9 }));
+  PORTS.forEach((p, i) => E(`chene${i}`, chene(1501 + i * 37, tonsC[i], p, 2), chene(1501 + i * 37, tonsC[i], p, 0), mChene, 110, 2600, { moyenne: chene(1501 + i * 37, tonsC[i], p, 1), loinM: 360, largeur: (h) => 1.4 + h * 0.9, ombreLoin: false }));
   // Où poussent les chênes : le relief le dit (couvert) ; tant qu'il ne le dit pas, la zone de secours.
   const densiteChene = typeof R.couvert === "function" ? (x, z) => R.couvert(x, z)?.chene ?? 0 : couvertSecours;
 
@@ -1345,7 +1350,7 @@ export function pierres(libre, qualite = {}) {
   const mat = materiau("pierre", { rugueux: 0.9, encre: 1, pied: 0 });
   const densite = qualite.ao === 0 ? 0.5 : 1;
   // Les gros : ce sont aussi des obstacles (plan.js). Les moyens. Le gravier, qu'on ne voit que tout près.
-  const gros = [0, 1, 2].map((i) => new Espece(geoCaillou(31 + i * 19, 2), geoCaillou(31 + i * 19, 1), mat, 160, 2200));
+  const gros = [0, 1, 2].map((i) => new Espece(geoCaillou(31 + i * 19, 2), geoCaillou(31 + i * 19, 1), mat, 160, 2200, { ombreLoin: false }));
   const moyens = [0, 1, 2].map((i) => new Espece(geoCaillou(131 + i * 13, 1), geoCaillou(131 + i * 13, 0), mat, 70, 500));
   const gravier = [0, 1].map((i) => new Espece(geoCaillou(231 + i * 17, 1), geoCaillou(231 + i * 17, 0), mat, 22, 64, { ombre: false }));
   const ajoute = (x, z, s, lot) => {

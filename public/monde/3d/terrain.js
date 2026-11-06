@@ -247,6 +247,21 @@ function peintureCarte() {
   trace(R.LIGNES.VOIE_FINE, 30, "rgb(0, 14, 0)", 4);
   trace(R.LIGNES.VOIE_FINE, 5.6, "rgb(0, 206, 0)");
   for (const a of R.LIGNES.ARROYOS) trace(a.p, a.l * 2.4, "rgb(0, 0, 200)", 2);
+  // Le rouge : l'herbe sèche (relief.js, couvert), peinte en gros, un point tous les 12 m, puis étirée.
+  if (R.couvert) {
+    const m = 256, pc = document.createElement("canvas");
+    pc.width = pc.height = m;
+    const ct = pc.getContext("2d"), im = ct.createImageData(m, m);
+    for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) {
+      const o = (j * m + i) * 4;
+      im.data[o] = Math.round(R.couvert(((i + 0.5) / m) * 2 * CARTE - CARTE, ((j + 0.5) / m) * 2 * CARTE - CARTE).herbe * 255);
+      im.data[o + 3] = 255;
+    }
+    ct.putImageData(im, 0, 0);
+    t.setTransform(1, 0, 0, 1, 0, 0);
+    t.imageSmoothingEnabled = true;
+    t.drawImage(pc, 0, 0, n, n);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.NoColorSpace;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -391,6 +406,9 @@ const SOL_FS = /* glsl */`
     c = mix(c, c * vec3(0.72, 0.6, 0.5), smoothstep(0.1, 0.55, v.g) * mix(0.6, 0.34, uRelief) * (1.0 - smoothstep(30.0, 160.0, d) * 0.65));
     // L'herbe rase.
     c = mix(c, c * vec3(0.8, 0.86, 0.48), v.b * (0.3 + n4 * 0.5));
+    // L'herbe sèche du pays (le rouge de la carte) : une prairie dorée sur Mescalero et vers MacFarlane, des plaques dans la plaine.
+    float herbeS = ca.r * smoothstep(0.42, 0.62, texture2D(tBruitG, xz * 0.019).g * 0.6 + n3 * 0.25 + ca.r * 0.45);
+    c = mix(c, c * vec3(0.9, 0.94, 0.6) + vec3(0.025, 0.03, 0.0), herbeS * (1.0 - route) * 0.8);
     // Le lit à sec : du sable blanc, de la terre craquelée sur les bords.
     float lit = ca.b;
     if (lit > 0.01) {

@@ -14,6 +14,7 @@ import { construireSaloon } from "./saloon-dedans.js";
 import { creerRendu, STYLES, QUALITES } from "./rendu.js";
 import { creerAvantPlans } from "./avantplans.js";
 import * as R from "./relief.js";
+import { majEau } from "./eau.js";
 import { creerEnvies } from "./envies.js";
 
 const parametres = new URLSearchParams(location.search);
@@ -61,6 +62,8 @@ const { soleil, ambiance, occultants, leSaloon, leDecor } = construire(scene, QU
 const ciel = creerCiel(scene, soleil, ambiance, QUALITES[idQualite]);
 const solides = prepare(P.solides());
 solides.relief = R.hauteurFine;
+// La profondeur de l'eau (le lac, la rivière) : on y entre jusqu'aux genoux, pas plus.
+solides.eau = (x, z) => R.niveauEau(x, z) - R.hauteurFine(x, z);
 
 const [dx, dz] = P.versMonde(P.DEPART.x, P.DEPART.y);
 const corps = creerCorps(dx, dz);
@@ -925,6 +928,7 @@ function tic(dt, now) {
   K.GLOB.uSoleilDirG.value.copy(e.soleilDir);
   K.GLOB.uSoleilCG.value.copy(e.soleilC);
   majReflets(heure);
+  majEau(now / 1000, ciel.uniforms, e);
   leSaloon.maj(dt, corps, e, vie.gens.liste);
   majLumieres(e);
   majLampesDehors();

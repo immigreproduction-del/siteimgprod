@@ -10,6 +10,7 @@ import { Fabrique } from "./fabrique.js";
 import { terrain } from "./terrain.js";
 import { flore, pierres } from "./flore.js";
 import { environs } from "./environs.js";
+import { eau } from "./eau.js";
 import { bazar } from "./bazar.js";
 
 const { versMonde: M, ECHELLE: S, LARGEUR, HAUTEUR } = P;
@@ -593,6 +594,6 @@ export function decor(scene, qualite) {
   const majFlore = plantes.maj;
   plantes.maj = (t, corps) => { majFlore(t, corps); if (corps) cailloux.userData.maj(corps); };
   const loin = environs();
-  scene.add(loin.groupe);
+  scene.add(loin.groupe, eau());
   return { courbe, rotor: loin.rotor, plantes, sol, occultants: loin.occultants };
 }

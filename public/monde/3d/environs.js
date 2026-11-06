@@ -1,6 +1,6 @@
 /* Armadillo en 3D — ce qu'il y a autour de la ville, à sa place, pour qui connaît bien : au sud-est Coot's Chapel et son cimetière à gauche de l'église ; au sud l'affleurement de Two Crows,
-   sa ruine de brique, son chariot et ses latrines ; à l'ouest Odd Fellow's Rest puis Ridgewood Farm, sa grange, ses champs et son moulin ; au sud-ouest Mercer Station, et Fort Mercer sur sa butte ;
-   au nord-est Hanging Rock et l'arbre de la corde ; au loin les derricks de Plainview ; et aux carrefours, les poteaux qui disent où l'on va. Tout est en mètres, chaque lieu dans son repère. */
+   sa ruine de brique, son chariot et ses latrines ; à l'ouest Odd Fellow's Rest puis Ridgewood Farm, sa grange, ses champs et son moulin ; au sud-ouest Mercer Station, et Fort Mercer dans sa plaine ;
+   au nord-nord-est Hanging Rock et l'arbre de la corde ; au sud-ouest, vers la rivière, les derricks de Plainview ; et aux carrefours, les poteaux qui disent où l'on va. Tout est en mètres, chaque lieu dans son repère. */
 import * as THREE from "./vendor/three.module.min.js";
 import * as K from "./kit.js";
 import * as R from "./relief.js";
@@ -501,7 +501,7 @@ function mercer() {
   return g;
 }
 
-// ---------------------------------------------------------------------------------------- Fort Mercer, sur sa butte : une silhouette qu'on reconnaît de loin
+// ---------------------------------------------------------------------------------------- Fort Mercer, dans la plaine du Rio Bravo : une silhouette qu'on reconnaît de loin
 function fort() {
   const { x, z } = R.LIEUX.fort;
   const { g, A, m } = lieu("fort", { texture: "enduit", mur: "#cdaa82", clair: "#a58460", plancher: "#8b6239", sombre: "#54392a", toit: "#5e4e42", base: "#a58460", bois: "#5a3a24", rampe: "#a58460" }, x, z);
@@ -582,8 +582,10 @@ function derricks() {
   const A = atelier(racine, { texture: "planches", mur: "#5a4332", clair: "#6f5236", plancher: "#5a4332", sombre: "#3a2a20", toit: "#3a3532", base: "#3a2a20", bois: "#3a2a20", rampe: "#6f5236" });
   const { poutre, boite } = A;
   const bois1 = A.bois("#5a4332", { nb: 2 });
-  for (const [x, z, h] of [[70, 1470, 24], [120, 1420, 26], [188, 1500, 23], [40, 1540, 25], [240, 1450, 27], [300, 1540, 24], [150, 1580, 26]]) {
-    const y = R.hauteur(x, z);
+  // Plainview, le champ de pétrole du Rio Bravo, au sud-ouest de la ville (LIEUX.plainview).
+  const { x: px, z: pz } = R.LIEUX.plainview;
+  for (const [ox, oz, h] of [[-100, -30, 24], [-50, -80, 26], [18, 0, 23], [-130, 40, 25], [70, -50, 27], [130, 40, 24], [-20, 80, 26]]) {
+    const x = px + ox, z = pz + oz, y = R.hauteur(x, z);
     const b = 4.2, t = 0.7;
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) poutre([x + sx * b, y, z + sz * b], [x + sx * t, y + h, z + sz * t], 0.32, 0.32, bois1, racine, null);
     const nb = 7;
@@ -617,11 +619,12 @@ function poteaux() {
   };
   const L = R.LIEUX;
   const v = (l) => [l.x, l.z];
-  un(-74, -11, [["ODD FELLOW'S REST", v(L.cimetiere)], ["RIDGEWOOD FARM", [v(L.ferme)[0], v(L.ferme)[1] + 120]]]);
-  un(-46, 66, [["TWO CROWS", v(L.corbeaux)], ["PLAINVIEW", [v(L.corbeaux)[0] + 30, 900]], ["FORT MERCER", [-700, 800]]]);
-  un(66, 8, [["MACFARLANE'S RANCH", [1200, 80]], ["TWIN ROCKS", [120, -700]]]);
+  // Les flèches visent les vrais lieux (LIEUX, relief.js), là où la carte du jeu les met.
+  un(-74, -11, [["ODD FELLOW'S REST", v(L.cimetiere)], ["RIDGEWOOD FARM", v(L.ferme)]]);
+  un(-46, 66, [["TWO CROWS", v(L.corbeaux)], ["PLAINVIEW", v(L.plainview)], ["FORT MERCER", v(L.fort)]]);
+  un(66, 8, [["MACFARLANE'S RANCH", v(L.ranch)], ["TWIN ROCKS", v(L.jumeauxA)]]);
   un(48, 50, [["COOT'S CHAPEL", v(L.chapelle)]]);
-  un(78, -50, [["HANGING ROCK", v(L.pendu)], ["RATTLESNAKE HOLLOW", [-300, -1000]]]);
+  un(78, -50, [["HANGING ROCK", v(L.pendu)], ["RATTLESNAKE HOLLOW", v(L.crotale)]]);
   // Plus loin, aux embranchements, au bord de la route : celui qui les lit vient d'où il vient.
   const auBord = (i, x, z, c = 1) => {
     const ro = R.LIGNES.ROUTES[i];
@@ -631,14 +634,15 @@ function poteaux() {
     return [ro.p[m][0] - ((b[1] - a[1]) / n) * (ro.l * 0.5 + 3.4) * c, ro.p[m][1] + ((b[0] - a[0]) / n) * (ro.l * 0.5 + 3.4) * c];
   };
   const ville = [0, 0];
-  un(...auBord(3, -40, 240), [["ARMADILLO", ville], ["TWO CROWS", v(L.corbeaux)], ["MERCER STATION", v(L.mercer)]]);
-  un(...auBord(3, 40, 760), [["TWO CROWS", v(L.corbeaux)], ["PLAINVIEW", [150, 1500]], ["RIO BRAVO", [120, 2300]]]);
-  un(...auBord(4, -470, 893), [["MERCER STATION", v(L.mercer)], ["FORT MERCER", v(L.fort)], ["ARMADILLO", ville]]);
-  un(...auBord(7, -400, -60), [["ODD FELLOW'S REST", v(L.cimetiere)], ["RIDGEWOOD FARM", v(L.ferme)], ["ARMADILLO", ville]]);
-  un(...auBord(0, 640, -30), [["MACFARLANE'S RANCH", v(L.ranch)], ["ARMADILLO", ville]]);
-  un(...auBord(1, 240, -160), [["HANGING ROCK", v(L.pendu)], ["ARMADILLO", ville]]);
+  // Les mêmes points que dans plan.js (les poteaux y sont des obstacles).
+  un(...auBord(3, -60, 235), [["ARMADILLO", ville], ["TWO CROWS", v(L.corbeaux)], ["MERCER STATION", v(L.mercer)]]);
+  un(...auBord(3, -240, 600), [["TWO CROWS", v(L.corbeaux)], ["DEL LOBO ROCK", v(L.delLobo)], ["ARMADILLO", ville]]);
+  un(...auBord(4, -770, 600), [["MERCER STATION", v(L.mercer)], ["FORT MERCER", v(L.fort)], ["ARMADILLO", ville]]);
+  un(...auBord(7, -900, 100), [["ODD FELLOW'S REST", v(L.cimetiere)], ["RIDGEWOOD FARM", v(L.ferme)], ["ARMADILLO", ville]]);
+  un(...auBord(0, 600, -130), [["MACFARLANE'S RANCH", v(L.ranch)], ["ARMADILLO", ville]]);
+  un(...auBord(1, 175, -290), [["HANGING ROCK", v(L.pendu)], ["PIKE'S BASIN", [1000, -420]], ["ARMADILLO", ville]]);
   un(...auBord(2, 200, 180), [["COOT'S CHAPEL", v(L.chapelle)], ["ARMADILLO", ville]]);
-  un(...auBord(5, 86, -300), [["TWIN ROCKS", v(L.jumeauxA)], ["ARMADILLO", ville]]);
+  un(...auBord(5, -250, -410), [["TWIN ROCKS", v(L.jumeauxA)], ["ARMADILLO", ville]]);
   return K.fusionner(racine);
 }
 

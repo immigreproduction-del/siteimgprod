@@ -3,7 +3,7 @@
    Les coordonnées sont des pixels d'un plan de 1080 × 664, le nord en haut (x vers l'est, y vers le sud). Chaque bâtiment
    est un contour (poly) ; le reste décrit son volume. versMonde les change en mètres. */
 
-import { VOIE_FINE, ROUTES, LIEUX, hauteur, pente, fbm, dansTunnel, dansPont } from "./relief.js";
+import { VOIE_FINE, ROUTES, LIEUX, hauteur, pente, fbm, dansTunnel, dansPont, niveauEau, tasDeBlocs, dansBloc } from "./relief.js";
 
 export const ECHELLE = 0.135;   // mètres par pixel du plan
 export const LARGEUR = 1080;
@@ -480,24 +480,26 @@ export function libreDe() {
     });
   };
   const lieux = LIEUX_LIBRES;
-  libreCache = (x, z, marge) => boites.every(([x1, z1, x2, z2]) => x < x1 - marge || x > x2 + marge || z < z1 - marge || z > z2 + marge) && horsDeRoute(x, z, marge) && lieux.every(([lx, lz, lr]) => Math.hypot(x - lx, z - lz) > lr + marge);
+  // Hors de l'eau : on ne demande la hauteur du sol que là où il y a de l'eau.
+  const horsDeLEau = (x, z) => { const ne = niveauEau(x, z); return ne === -Infinity || hauteur(x, z) > ne + 0.4; };
+  libreCache = (x, z, marge) => boites.every(([x1, z1, x2, z2]) => x < x1 - marge || x > x2 + marge || z < z1 - marge || z > z2 + marge) && horsDeRoute(x, z, marge) && lieux.every(([lx, lz, lr]) => Math.hypot(x - lx, z - lz) > lr + marge) && horsDeLEau(x, z) && !dansBloc(x, z, marge);
   return libreCache;
 }
-// Les lieux construits, où rien ne pousse : Coot's Chapel, Two Crows, le cimetière, la ferme, Mercer Station.
-const LIEUX_LIBRES = [[445, 330, 44], [-8, 590, 26], [-420, -55, 30], [-900, -190, 78], [-560, 890, 52], [1290, 175, 72], [590, -600, 12], [-1750, 1500, 90]];
+// Les lieux construits, où rien ne pousse : Coot's Chapel, Two Crows, le cimetière, la ferme, Mercer Station… Tout suit LIEUX (relief.js).
+const LIEUX_LIBRES = [["chapelle", 44], ["corbeaux", 26], ["cimetiere", 30], ["ferme", 78], ["mercer", 52], ["ranch", 72], ["pendu", 12], ["fort", 90], ["plainview", 150]].map(([l, r]) => [LIEUX[l].x, LIEUX[l].z, r]);
 const SOLIDES_ENVIRONS = [
-  { nom: "chapelle", cx: 430, cz: 330, x1: -4.2, z1: -8, x2: 4.2, z2: 8, h: 8 }, { nom: "clocher", cx: 430, cz: 330, x1: -1.9, z1: -9.8, x2: 1.9, z2: -6, h: 12 },
-  { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: -6.5, x2: 4.5, z2: -6, h: 4 }, { nom: "ruine", cx: -8, cz: 590, x1: 4.1, z1: -6.5, x2: 4.5, z2: 6.5, h: 4 }, { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: 6.1, x2: 4.5, z2: 6.5, h: 2 }, { nom: "ruine", cx: -8, cz: 590, x1: -4.5, z1: -6.5, x2: -4.1, z2: 6.5, h: 4 },
-  { nom: "maison", cx: -880, cz: -190, x1: -30, z1: -22, x2: -18, z2: -12, h: 9 }, { nom: "grange", cx: -880, cz: -190, x1: 8, z1: -28, x2: 28, z2: -12, h: 11 }, { nom: "cuve", cx: -880, cz: -190, x1: -3.3, z1: 8, x2: 0, z2: 11.5, h: 2 },
-  { nom: "gare de Mercer", cx: -560, cz: 887.9, x1: -6, z1: 3, x2: 6, z2: 10, h: 6 },
-  { nom: "quai de Mercer", cx: -560, cz: 887.9, x1: -30, z1: -1, x2: 40, z2: 3, h: 0.5 },
-  { nom: "marche du quai", cx: -560, cz: 887.9, x1: -30, z1: 3, x2: -6, z2: 3.7, h: 0.25 },
-  { nom: "marche du quai", cx: -560, cz: 887.9, x1: 6, z1: 3, x2: 40, z2: 3.7, h: 0.25 },
-  { nom: "marche du quai", cx: -560, cz: 887.9, x1: -30.7, z1: -1, x2: -30, z2: 3.7, h: 0.25 },
-  { nom: "marche du quai", cx: -560, cz: 887.9, x1: 40, z1: -1, x2: 40.7, z2: 3.7, h: 0.25 },
-  { nom: "maison du ranch", cx: 1290, cz: 175, x1: -12, z1: -8, x2: 12, z2: 6, h: 9 },
-  { nom: "grange du ranch", cx: 1290, cz: 175, x1: 22, z1: -14, x2: 44, z2: 4, h: 11 },
-  { nom: "écurie du ranch", cx: 1290, cz: 175, x1: -36, z1: -6, x2: -20, z2: 2, h: 5 },
+  { nom: "chapelle", l: "chapelle", x1: -4.2, z1: -8, x2: 4.2, z2: 8, h: 8 }, { nom: "clocher", l: "chapelle", x1: -1.9, z1: -9.8, x2: 1.9, z2: -6, h: 12 },
+  { nom: "ruine", l: "corbeaux", x1: -4.5, z1: -6.5, x2: 4.5, z2: -6, h: 4 }, { nom: "ruine", l: "corbeaux", x1: 4.1, z1: -6.5, x2: 4.5, z2: 6.5, h: 4 }, { nom: "ruine", l: "corbeaux", x1: -4.5, z1: 6.1, x2: 4.5, z2: 6.5, h: 2 }, { nom: "ruine", l: "corbeaux", x1: -4.5, z1: -6.5, x2: -4.1, z2: 6.5, h: 4 },
+  { nom: "maison", l: "ferme", x1: -30, z1: -22, x2: -18, z2: -12, h: 9 }, { nom: "grange", l: "ferme", x1: 8, z1: -28, x2: 28, z2: -12, h: 11 }, { nom: "cuve", l: "ferme", x1: -3.3, z1: 8, x2: 0, z2: 11.5, h: 2 },
+  { nom: "gare de Mercer", l: "mercer", x1: -6, z1: 3, x2: 6, z2: 10, h: 6 },
+  { nom: "quai de Mercer", l: "mercer", x1: -30, z1: -1, x2: 40, z2: 3, h: 0.5 },
+  { nom: "marche du quai", l: "mercer", x1: -30, z1: 3, x2: -6, z2: 3.7, h: 0.25 },
+  { nom: "marche du quai", l: "mercer", x1: 6, z1: 3, x2: 40, z2: 3.7, h: 0.25 },
+  { nom: "marche du quai", l: "mercer", x1: -30.7, z1: -1, x2: -30, z2: 3.7, h: 0.25 },
+  { nom: "marche du quai", l: "mercer", x1: 40, z1: -1, x2: 40.7, z2: 3.7, h: 0.25 },
+  { nom: "maison du ranch", l: "ranch", x1: -12, z1: -8, x2: 12, z2: 6, h: 9 },
+  { nom: "grange du ranch", l: "ranch", x1: 22, z1: -14, x2: 44, z2: 4, h: 11 },
+  { nom: "écurie du ranch", l: "ranch", x1: -36, z1: -6, x2: -20, z2: 2, h: 5 },
 ];
 export function plantes() {
   if (nature) return nature;
@@ -544,6 +546,12 @@ export function plantes() {
       if (libre(px, pz, s)) rochers.push({ x: px, z: pz, s, solide: s > 0.95 && Math.hypot(px, pz) < 560 && !auCoeur(px, pz) });
     }
   });
+  /* Les tas de gros blocs ronds de Cholla Springs (relief.js : les affleurements, les Twin Rocks, Hanging Rock, Repentance Rock) : de vrais rochers.
+     Un caillou d'échelle s fait environ 1,4 s de large et 0,6 s de haut. Ils arrêtent le perso jusqu'à 1,8 km. */
+  for (const b of tasDeBlocs(-2200, -2200, 2200, 2200)) {
+    const s = b.r * (b.forme ? 1.25 : 1.3);
+    rochers.push({ x: b.x, z: b.z, s, solide: Math.hypot(b.x, b.z) < 1800, tas: true });
+  }
   nature = { saguaros, josues, rochers };
   return nature;
 }
@@ -763,7 +771,7 @@ function solidesDehors(existants) {
   }
   // Les poteaux indicateurs des carrefours (au sol de chaque point).
   gLieu = null;
-  for (const [x, z] of [[-74, -11], [-46, 66], [66, 8], [48, 50], [78, -50], auBord(3, -40, 240), auBord(3, 40, 760), auBord(4, -470, 893), auBord(7, -400, -60), auBord(0, 640, -30), auBord(1, 240, -160), auBord(2, 200, 180), auBord(5, 86, -300)]) pieu(x, z, 0.17, 3.1, "poteau indicateur");
+  for (const [x, z] of [[-74, -11], [-46, 66], [66, 8], [48, 50], [78, -50], auBord(3, -60, 235), auBord(3, -240, 600), auBord(4, -770, 600), auBord(7, -900, 100), auBord(0, 600, -130), auBord(1, 175, -290), auBord(2, 200, 180), auBord(5, -250, -410)]) pieu(x, z, 0.17, 3.1, "poteau indicateur");
   // Les poteaux du télégraphe le long de la voie : huit mètres, comme dans decor.js.
   for (const [x, z] of POTEAUX_VOIE) pieu(x, z, 0.4, HAUT_POTEAU, "poteau du télégraphe");
   // Les bords des routes : les bornes, les cairns et les croix, tirés comme dans abords() ; puis les clôtures ; puis les épaves.
@@ -938,8 +946,8 @@ export function solides() {
   for (const c of BAZAR) if (c.solide !== false) out.push(...solidesBazar(c));
   // Les lieux bâtis des environs : leurs murs, en mètres, à la hauteur du terrain.
   for (const s of SOLIDES_ENVIRONS) {
-    const y = hauteur(s.cx, s.cz);
-    out.push({ poly: rectM(s.cx + s.x1, s.cz + s.z1, s.cx + s.x2, s.cz + s.z2), y0: y - 1, y1: y + s.h, nom: s.nom });
+    const { x: cx, z: cz } = LIEUX[s.l], y = hauteur(cx, cz);
+    out.push({ poly: rectM(cx + s.x1, cz + s.z1, cx + s.x2, cz + s.z2), y0: y - 1, y1: y + s.h, nom: s.nom });
   }
   for (const p of POTEAUX) out.push(prisme(rect(p.x - 1.1, p.y - 1.1, p.x + 1.1, p.y + 1.1), 0, HAUT_POTEAU, "poteau du télégraphe"));
   for (const s of plantes().saguaros) if (s.solide) out.push({ poly: rectM(s.x - 0.32, s.z - 0.32, s.x + 0.32, s.z + 0.32), y0: hauteur(s.x, s.z) - 1, y1: hauteur(s.x, s.z) + s.h, nom: "saguaro" });

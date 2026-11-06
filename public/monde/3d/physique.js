@@ -171,6 +171,11 @@ function petitPas(c, envie, solides, limites, echelles) {
     const d = Math.hypot(c.x - avantX, c.z - avantZ);
     if (d > 0 && (la - ici) / d > 1.25) { c.x = avantX; c.z = avantZ; c.vx = 0; c.vz = 0; }
   }
+  // L'eau profonde arrête aussi : on s'y avance jusqu'aux genoux, on en ressort toujours.
+  if (solides.eau) {
+    const p = solides.eau(c.x, c.z);
+    if (p > 0.55 && p > solides.eau(avantX, avantZ)) { c.x = avantX; c.z = avantZ; c.vx = 0; c.vz = 0; }
+  }
   if (limites) {
     c.x = Math.max(limites.minX, Math.min(limites.maxX, c.x));
     c.z = Math.max(limites.minZ, Math.min(limites.maxZ, c.z));
