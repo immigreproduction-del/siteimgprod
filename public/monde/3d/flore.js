@@ -961,6 +961,11 @@ class Espece {
       inst.castShadow = this.ombre;
       inst.receiveShadow = true;
       inst.count = 0;
+      // Pour les cartes d'ombre : les distances, rangées, et ce qu'occupe la plus grande des plantes (voir ombreSeule).
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox;
+      inst.userData.tri = { d: new Float32Array(n), n: 0, haut: bb.max.y, bas: bb.min.y, large: Math.hypot(Math.max(-bb.min.x, bb.max.x), Math.max(-bb.min.z, bb.max.z)) + 0.1 };
+      ombreSeule(inst);
       groupe.add(inst);
       return inst;
     };
@@ -971,31 +976,41 @@ class Espece {
       this.iB.castShadow = this.ombre && this.ombreLoin;
     }
   }
-  // k : on repousse la bascule vers la version fine (le montage de l'arrivée, voir flore().maj). La limite lointaine, elle, ne bouge pas.
-  remplir(cx, cz, k = 1) {
+  /* k : on repousse la bascule vers la version fine (le montage de l'arrivée, voir flore().maj). La limite lointaine, elle, ne bouge pas.
+     cy : la hauteur du centre. Chaque liste est rangée du plus proche au plus loin : une carte d'ombre du soleil n'en dessine que le début (voir ombreSeule). */
+  remplir(cx, cz, k = 1, cy = undefined) {
     if (!this.n) return;
     this.dernier = [cx, cz];
-    const L = this.liste, H = this.iH.instanceMatrix.array, CH = this.iH.instanceColor.array, B = this.iB?.instanceMatrix.array, CB = this.iB?.instanceColor.array;
-    const Mo = this.iM?.instanceMatrix.array, CM = this.iM?.instanceColor.array;
+    const L = this.liste, mats = this.mats;
     const r1 = Math.min(this.loinH * k, this.loinB) ** 2, r2 = this.loinB * this.loinB, rM = Math.max(this.loinM * this.loinM, r1);
+    // Le tri : la distance (au seizième de mètre) et le numéro de la plante dans une seule clé, qu'un tableau typé range sans comparateur.
+    const N = 1048576;
+    if (!this.cles) this.cles = [new Float64Array(this.n), new Float64Array(this.n), new Float64Array(this.n)];
+    const [KH, KM, KB] = this.cles;
     let nh = 0, nb = 0, nm = 0;
     for (let i = 0; i < this.n; i += 1) {
       const dx = L[i * 8] - cx, dz = L[i * 8 + 2] - cz, d = dx * dx + dz * dz;
-      if (d < r1) {
-        for (let k = 0; k < 16; k += 1) H[nh * 16 + k] = this.mats[i * 16 + k];
-        CH[nh * 3] = L[i * 8 + 5]; CH[nh * 3 + 1] = L[i * 8 + 6]; CH[nh * 3 + 2] = L[i * 8 + 7];
-        nh += 1;
-      } else if (Mo && d < rM) {
-        for (let k = 0; k < 16; k += 1) Mo[nm * 16 + k] = this.mats[i * 16 + k];
-        CM[nm * 3] = L[i * 8 + 5]; CM[nm * 3 + 1] = L[i * 8 + 6]; CM[nm * 3 + 2] = L[i * 8 + 7];
-        nm += 1;
-      } else if (B && d < r2) {
-        for (let k = 0; k < 16; k += 1) B[nb * 16 + k] = this.mats[i * 16 + k];
-        CB[nb * 3] = L[i * 8 + 5]; CB[nb * 3 + 1] = L[i * 8 + 6]; CB[nb * 3 + 2] = L[i * 8 + 7];
-        nb += 1;
-      }
+      const cle = Math.floor(Math.sqrt(d) * 16) * N + i;
+      if (d < r1) KH[nh++] = cle;
+      else if (this.iM && d < rM) KM[nm++] = cle;
+      else if (this.iB && d < r2) KB[nb++] = cle;
     }
-    const poser = (inst, c) => {
+    const poser = (inst, K, c) => {
+      const T = inst.instanceMatrix.array, C = inst.instanceColor.array;
+      const tri = inst.userData.tri, D = tri.d;
+      K.subarray(0, c).sort();
+      let dy = 0, rho = 0;
+      for (let j = 0; j < c; j += 1) {
+        const i = K[j] % N;
+        D[j] = (K[j] - i) / N / 16;
+        for (let q = 0; q < 16; q += 1) T[j * 16 + q] = mats[i * 16 + q];
+        C[j * 3] = L[i * 8 + 5]; C[j * 3 + 1] = L[i * 8 + 6]; C[j * 3 + 2] = L[i * 8 + 7];
+        // Ce que la plante occupe : en hauteur, autour de la hauteur du centre ; en travers, autour de son pied.
+        const s = L[i * 8 + 3], sl = this.largeur ? this.largeur(s) : s;
+        dy = Math.max(dy, Math.abs(L[i * 8 + 1] + s * tri.haut - cy), Math.abs(L[i * 8 + 1] + s * tri.bas - cy));
+        rho = Math.max(rho, sl * tri.large);
+      }
+      Object.assign(tri, { n: c, cx, cz, cy, dy: cy === undefined ? Infinity : dy, rho });
       inst.count = c;
       inst.visible = c > 0;
       inst.instanceMatrix.clearUpdateRanges();
@@ -1005,10 +1020,38 @@ class Espece {
       inst.instanceColor.addUpdateRange(0, c * 3);
       inst.instanceColor.needsUpdate = true;
     };
-    poser(this.iH, nh);
-    if (this.iM) poser(this.iM, nm);
-    if (this.iB) poser(this.iB, nb);
+    poser(this.iH, KH, nh);
+    if (this.iM) poser(this.iM, KM, nm);
+    if (this.iB) poser(this.iB, KB, nb);
   }
+}
+
+/* Une carte d'ombre du soleil ne couvre qu'un carré autour du perso (44 m de côté pour la plus fine) : y dessiner toutes les plantes jusqu'à 1,6 km,
+   c'était des millions de triangles pour rien, à chaque image. Les listes étant rangées par distance, on n'en dessine que le début : tout ce qui, au
+   plus loin, peut encore tomber dans la boîte de la carte. Le compte est large (la pente du soleil, le relief, la taille de la plante) : rien de ce
+   qui porte une ombre dans la carte n'en sort. Sous un soleil très bas, la boîte s'allonge sans fin sur le sol : on dessine tout, comme avant. */
+function ombreSeule(inst) {
+  inst.onBeforeShadow = (r, o, cam, camO) => {
+    const t = o.userData.tri;
+    if (!t.n || !Number.isFinite(t.dy)) return;
+    const e = camO.matrixWorld.elements;
+    const fx = -e[8], fy = -e[9], fz = -e[10];
+    const sinE = -fy / Math.hypot(fx, fy, fz);
+    if (sinE < 0.08) return;
+    const cosE = Math.sqrt(1 - sinE * sinE);
+    // L'axe de la boîte, là où il passe à la hauteur du centre ; puis le plus loin, sur le sol, qu'un point de la boîte puisse être de cet axe.
+    const k = (e[13] - t.cy) / -fy;
+    const qx = e[12] + fx * k - t.cx, qz = e[14] + fz * k - t.cz;
+    const demi = camO.right;
+    const D = Math.hypot(qx, qz) + Math.hypot(demi, (demi + t.dy * cosE) / sinE) + t.rho;
+    let a = 0, b = t.n;
+    while (a < b) { const m = (a + b) >> 1; if (t.d[m] <= D) a = m + 1; else b = m; }
+    if (a < o.count) { t.compte = o.count; o.count = a; }
+  };
+  inst.onAfterShadow = (r, o) => {
+    const t = o.userData.tri;
+    if (t.compte !== undefined) { o.count = t.compte; t.compte = undefined; }
+  };
 }
 
 /* D'où l'on règle les plantes et les pierres : le perso, ou la caméra du montage de l'arrivée (main.js passe alors sa position, un Vector3).
@@ -1327,14 +1370,14 @@ export function flore(libre, qualite = {}) {
       uEfface.value = regard ? 0 : 1;
       uPerso.value.set(corps.x, corps.z);
       if (saut) {
-        for (const e of liste) e.remplir(corps.x, corps.z, k);
+        for (const e of liste) e.remplir(corps.x, corps.z, k, corps.y);
         return;
       }
       // La caméra du montage file avec le train, à quinze mètres par seconde : on suit plus vite, pour que la bascule du dessin fin se fasse par petites bandes.
       for (let i = 0, n = regard ? 8 : 2; i < n; i += 1) {
         const e = liste[tour];
         tour = (tour + 1) % liste.length;
-        if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * k * 0.08) e.remplir(corps.x, corps.z, k);
+        if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * k * 0.08) e.remplir(corps.x, corps.z, k, corps.y);
       }
     },
   };
@@ -1470,13 +1513,13 @@ export function pierres(libre, qualite = {}) {
   groupe.userData.maj = (corps) => {
     const { regard, saut, k } = suivi(corps);
     if (saut) {
-      for (const e of liste) e.remplir(corps.x, corps.z, k);
+      for (const e of liste) e.remplir(corps.x, corps.z, k, corps.y);
       return;
     }
     for (let i = 0, n = regard ? 3 : 1; i < n; i += 1) {
       const e = liste[tour];
       tour = (tour + 1) % liste.length;
-      if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * k * 0.1) e.remplir(corps.x, corps.z, k);
+      if (Math.hypot(corps.x - e.dernier[0], corps.z - e.dernier[1]) > e.loinH * k * 0.1) e.remplir(corps.x, corps.z, k, corps.y);
     }
   };
   return groupe;
