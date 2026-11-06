@@ -2534,19 +2534,17 @@
         for (let i = 0; i < CARS; i += 1) {
           const left = carLeft(head, i);
           for (const [x1, x2] of WINDOWS) glow(c, left + (x1 + x2) / 2, 640, 44, 0.45 * on, WARM, 0.8);
-          if (train.doors > 0) for (const dx of DOOR_AT) glow(c, left + dx, 690, 66, 0.55 * on * train.doors, WARM, 1.1);
+          // Les portes ouvertes : le vestibule éclaire le quai (par la porte d'en face) et le ballast, devant la marche.
+          if (train.doors > 0) {
+            for (const dx of DOOR_AT) {
+              glow(c, left + dx, 690, 66, 0.55 * on * train.doors, WARM, 1.1);
+              glow(c, left + dx, 872, 76, 0.4 * on * train.doors, WARM, 0.28);
+            }
+          }
         }
         const [lx, ly] = Train.lamp(head);
         glow(c, lx, ly, 70, 0.8 * on, [255, 240, 190]);
-        c.globalAlpha = 0.25 * on;
-        c.fillStyle = "rgba(255, 240, 190, 1)";
-        c.beginPath();
-        c.moveTo(lx - 4, ly - 7);
-        c.lineTo(lx + 420, ly - 69);
-        c.lineTo(lx + 420, ly + 81);
-        c.lineTo(lx - 4, ly + 7);
-        c.closePath();
-        c.fill();
+        Train.beam(c, lx, ly, 0.85 * on, 1, 520);
         c.globalAlpha = 1;
         c.restore();
       }

@@ -463,53 +463,135 @@
     }, backward);
   }
 
-  // Ce qu'on voit par une porte ouverte : le vestibule éclairé, la porte d'en face et sa vitre, la barre d'appui.
+  // Ce qu'on voit par une porte ouverte : le vestibule, un couloir court à travers la voiture, éclairé d'en haut,
+  // jusqu'à la porte d'en face, côté quai (FAR, plus petite : plus loin). Elle s'ouvre avec celle-ci ; le vestibule y
+  // est percé, si bien qu'on y voit le vrai quai que la gare a peint derrière le train (ses planches, le bas de la
+  // gare, les gens qui attendent), à la lumière de son heure.
+  const FAR = { x: 14, y: 12, w: DOOR_W - 28, h: DOOR_Y[1] - DOOR_Y[0] - 30 };
   function doorwaySprite() {
+    const w = DOOR_W;
     const h = DOOR_Y[1] - DOOR_Y[0];
-    return sprite(DOOR_W, h, (c) => {
-      // Les boiseries sombres du vestibule, éclairées d'en haut.
-      const g = c.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, "#8a5a34");
-      g.addColorStop(0.45, "#5e3a24");
-      g.addColorStop(1, "#2e1a12");
-      c.fillStyle = g;
-      c.fillRect(0, 0, DOOR_W, h);
-      // La porte d'en face, fermée : bordeaux, sa vitre où passe le ciel de l'autre côté.
-      rr(c, 13, 10, DOOR_W - 26, h - 22, 3);
-      ink(c, "#7f2f28", 2, "rgba(20, 8, 6, .8)");
-      rr(c, 17, 16, DOOR_W - 34, 40, [9, 9, 3, 3]);
-      ink(c, "#9fd0f0", 1.6, "rgba(20, 8, 6, .8)");
-      c.fillStyle = "rgba(255, 255, 255, .55)";
-      c.fillRect(20, 20, 3, 28);
-      molding(c, 17, 66, DOOR_W - 34, 36, 3, "rgba(0, 0, 0, .4)", "rgba(255, 190, 170, .2)");
-      // Le plancher, la barre d'appui de laiton.
-      c.fillStyle = "#2a160e";
-      c.fillRect(0, h - 12, DOOR_W, 12);
-      c.fillStyle = "rgba(255, 220, 170, .2)";
-      c.fillRect(0, h - 12, DOOR_W, 2);
+    const fx = FAR.x;
+    const fy = FAR.y;
+    const fx2 = FAR.x + FAR.w;
+    const fy2 = FAR.y + FAR.h;
+    return sprite(w, h, (c) => {
+      const face = (points, fill) => {
+        c.beginPath();
+        points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+        c.closePath();
+        c.fillStyle = fill;
+        c.fill();
+      };
+      // Le plafond (sous la lampe), les deux murs (celui de droite dans l'ombre), le plancher.
+      face([[0, 0], [w, 0], [fx2, fy], [fx, fy]], "#a06c40");
+      face([[0, 0], [fx, fy], [fx, fy2], [0, h]], "#74482a");
+      face([[w, 0], [fx2, fy], [fx2, fy2], [w, h]], "#5a3820");
+      face([[0, h], [fx, fy2], [fx2, fy2], [w, h]], "#3c2416");
+      // Les lambris : une cimaise qui file vers la porte d'en face, les lames du plancher.
+      c.lineWidth = 1.2;
+      c.strokeStyle = "rgba(30, 14, 8, .45)";
+      c.beginPath();
+      for (const k of [0.42, 0.62]) {
+        c.moveTo(0, h * k);
+        c.lineTo(fx, fy + (fy2 - fy) * k);
+        c.moveTo(w, h * k);
+        c.lineTo(fx2, fy + (fy2 - fy) * k);
+      }
+      for (const k of [0.25, 0.5, 0.75]) {
+        c.moveTo(w * k, h);
+        c.lineTo(fx + FAR.w * k, fy2);
+      }
+      c.stroke();
+      // La lumière du quai qui entre par la porte d'en face et s'étale sur le plancher.
+      const spill = c.createLinearGradient(0, fy2, 0, h);
+      spill.addColorStop(0, "rgba(255, 238, 205, .3)");
+      spill.addColorStop(1, "rgba(255, 238, 205, 0)");
+      face([[fx, fy2], [fx2, fy2], [w - 6, h], [6, h]], spill);
+      // Le chambranle de la porte d'en face, et son seuil de laiton.
+      c.strokeStyle = "#4a2a1a";
+      c.lineWidth = 5;
+      c.strokeRect(fx - 1.5, fy - 1.5, FAR.w + 3, FAR.h + 3);
+      c.fillStyle = BRASS;
+      c.fillRect(fx - 3, fy2, FAR.w + 6, 2.5);
+      // La barre d'appui de laiton, contre le mur de gauche.
       c.lineWidth = 5;
       c.strokeStyle = INK;
       c.beginPath();
-      c.moveTo(7, 8);
-      c.lineTo(7, h - 12);
+      c.moveTo(6, 8);
+      c.lineTo(6, h - 10);
       c.stroke();
       c.lineWidth = 3;
       c.strokeStyle = BRASS;
       c.stroke();
       // La lampe du plafond, et sa lumière chaude.
-      const lampGlow = c.createRadialGradient(DOOR_W / 2, 2, 2, DOOR_W / 2, 2, 60);
+      const lampGlow = c.createRadialGradient(w / 2, 2, 2, w / 2, 2, 60);
       lampGlow.addColorStop(0, "rgba(255, 236, 170, .95)");
       lampGlow.addColorStop(0.3, "rgba(255, 200, 120, .4)");
       lampGlow.addColorStop(1, "rgba(255, 180, 100, 0)");
       c.fillStyle = lampGlow;
-      c.fillRect(0, 0, DOOR_W, 62);
-      rr(c, DOOR_W / 2 - 7, 0, 14, 6, [0, 0, 6, 6]);
+      c.fillRect(0, 0, w, 62);
+      // Percée : là, on voit ce qu'il y a derrière le train (aplat opaque, pour que la découpe soit franche).
+      c.globalCompositeOperation = "destination-out";
+      c.fillStyle = "#000";
+      c.fillRect(fx, fy, FAR.w, FAR.h);
+      c.globalCompositeOperation = "source-over";
+      c.lineWidth = 1.6;
+      c.strokeStyle = INK;
+      c.strokeRect(fx, fy, FAR.w, FAR.h);
+      rr(c, w / 2 - 7, 0, 14, 6, [0, 0, 6, 6]);
       ink(c, "#fff3c0", 1.2);
       // L'épaisseur de la caisse, dans l'ombre, de part et d'autre.
       c.fillStyle = "rgba(0, 0, 0, .35)";
       c.fillRect(0, 0, 4, h);
-      c.fillRect(DOOR_W - 4, 0, 4, h);
+      c.fillRect(w - 4, 0, 4, h);
     });
+  }
+  // Un battant de la porte d'en face, vu de l'intérieur (dans l'ombre du vestibule) : sa vitre laisse voir le quai.
+  function farLeafSprite() {
+    const w = FAR.w / 2;
+    const h = FAR.h;
+    return sprite(w, h, (c) => {
+      rr(c, 0.8, 0.8, w - 1.6, h - 1.6, 2);
+      ink(c, "#7a2b26", 1.6);
+      rr(c, 0.8, 0.8, w - 1.6, h - 1.6, 2);
+      bands(c, [[h - 10, 10, "rgba(0, 0, 0, .25)"]]);
+      c.fillStyle = "rgba(255, 255, 255, .12)";
+      c.fillRect(2.5, 3, 2, h - 8);
+      // La vitre : percée, puis un verre à peine bleuté et un reflet.
+      rr(c, 4, 8, w - 8, 34, [6, 6, 2, 2]);
+      c.globalCompositeOperation = "destination-out";
+      c.fillStyle = "#000";
+      c.fill();
+      c.globalCompositeOperation = "source-over";
+      c.fillStyle = "rgba(190, 225, 250, .28)";
+      c.fill();
+      c.lineWidth = 1.4;
+      c.strokeStyle = "rgba(20, 8, 6, .8)";
+      c.stroke();
+      c.fillStyle = "rgba(255, 255, 255, .4)";
+      c.fillRect(6, 11, 2, 24);
+      molding(c, 4, 52, w - 8, 36, 2, "rgba(0, 0, 0, .35)", "rgba(255, 190, 170, .18)");
+      rr(c, w - 5, 46, 3, 14, 1.5);
+      ink(c, BRASS, 1);
+    });
+  }
+  // Une porte ouverte (open : 0 fermée, 1 ouverte) : le vestibule, et la porte d'en face qui s'ouvre avec elle.
+  function doorway(c, sp, x, y, open) {
+    c.drawImage(sp.doorway, x - DOOR_W / 2, y, DOOR_W, DOOR_Y[1] - DOOR_Y[0]);
+    if (open >= 1) return;
+    const half = FAR.w / 2;
+    const slide = open * (half - 1);
+    const fx = x - DOOR_W / 2 + FAR.x;
+    c.save();
+    c.beginPath();
+    c.rect(fx, y + FAR.y, FAR.w, FAR.h);
+    c.clip();
+    c.drawImage(sp.farLeaf, fx - slide, y + FAR.y, half, FAR.h);
+    c.translate(fx + FAR.w + slide, y + FAR.y);
+    c.scale(-1, 1);
+    c.drawImage(sp.farLeaf, 0, 0, half, FAR.h);
+    c.restore();
   }
   // Un battant de porte (celui de gauche ; celui de droite est le même, retourné) : bordeaux, sa vitre, sa poignée.
   function leafSprite() {
@@ -1110,6 +1192,7 @@
         cars: Array.from({ length: CARS }, (_, i) => carSprite(i, backward)),
         doorway: doorwaySprite(),
         leaf: leafSprite(),
+        farLeaf: farLeafSprite(),
       };
     }
     wheels ||= {
@@ -1254,11 +1337,9 @@
       const left = carLeft(head, i);
       if (left > 1720 || left + CAR < -60) continue;
       const dy = shakeOf(i);
-      if (train.doors > 0 && !o.mask) {
-        c.globalAlpha = Math.min(1, train.doors * 1.5);
-        for (const dx of DOOR_AT) c.drawImage(sp.doorway, left + dx - DOOR_W / 2, DOOR_Y[0] + dy, DOOR_W, DOOR_Y[1] - DOOR_Y[0]);
-        c.globalAlpha = 1;
-      }
+      // Les portes ouvertes : le vestibule et, par la porte d'en face, le quai. Aussi dans la silhouette du soir (mask) :
+      // on ne voit alors, de ceux qui attendent derrière le train, que ce que montre cette porte-là.
+      if (train.doors > 0) for (const dx of DOOR_AT) doorway(c, sp, left + dx, DOOR_Y[0] + dy, train.doors);
       // Derrière les vitres : les voyageurs du train, et les joueurs montés.
       const taken = new Set();
       for (const ride of o.aboard || []) {
@@ -2056,9 +2137,59 @@
     c.restore();
   }
 
+  // Le faisceau du phare, la nuit : un cône qui part de la lanterne, pâlit en s'éloignant et se perd tout à fait au
+  // bout, les bords fondus (pas de triangle découpé). Peint une fois, à petite résolution (c'est une lumière douce) ;
+  // les gares le posent en « screen » devant le nez, dans le sens de la marche (dir), long de length px.
+  const BEAM = { length: 520, top: -84, bottom: 104, pad: 40, res: 0.5 };
+  let beamSprite = null;
+  function beamLayer() {
+    const { length: L, top, bottom, pad, res } = BEAM;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil((L + pad * 2) * res);
+    canvas.height = Math.ceil((bottom - top + pad * 2) * res);
+    const c = canvas.getContext("2d");
+    c.scale(res, res);
+    c.translate(pad, pad - top);
+    // Plus clair près de la lanterne, puis de moins en moins, jusqu'à rien.
+    const along = c.createLinearGradient(0, 0, L, 0);
+    along.addColorStop(0, "rgba(255, 244, 205, 1)");
+    along.addColorStop(0.2, "rgba(255, 242, 200, .86)");
+    along.addColorStop(0.5, "rgba(255, 240, 195, .56)");
+    along.addColorStop(0.8, "rgba(255, 238, 190, .2)");
+    along.addColorStop(1, "rgba(255, 236, 190, 0)");
+    c.fillStyle = along;
+    // Des cônes de plus en plus ouverts, posés les uns sur les autres : le cœur est plein, les bords s'estompent.
+    if ("filter" in c) c.filter = "blur(6px)";
+    const N = 12;
+    c.globalAlpha = 0.2;
+    for (let i = 0; i < N; i += 1) {
+      const k = 0.25 + (0.8 * i) / (N - 1);
+      c.beginPath();
+      c.moveTo(-6, -5);
+      c.lineTo(L, top * k);
+      c.lineTo(L, bottom * k);
+      c.lineTo(-6, 5);
+      c.closePath();
+      c.fill();
+    }
+    return canvas;
+  }
+  function beam(c, x, y, alpha, dir = 1, length = BEAM.length) {
+    if (alpha < 0.01) return;
+    beamSprite ||= beamLayer();
+    const { length: L, top, bottom, pad } = BEAM;
+    const s = length / L;
+    c.save();
+    c.translate(x, y);
+    c.scale(dir * s, s);
+    c.globalAlpha = alpha;
+    c.drawImage(beamSprite, -pad, top - pad, L + pad * 2, bottom - top + pad * 2);
+    c.restore();
+  }
+
   window.KafTrain = {
     RAIL_Y, LOCO, CAR, GAP, CARS, LENGTH, DOOR_AT, DOOR_W, DOOR_Y, WINDOWS, WIN_Y, WIN, WORLD, CAB, TOP,
     carLeft, onLoco, chimney, cylinder, lamp, valve, whistle, chuffs,
-    draw, puff, compartment, views: { desert, kafmonde },
+    draw, puff, beam, compartment, views: { desert, kafmonde },
   };
 })();
