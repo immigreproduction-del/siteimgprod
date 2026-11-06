@@ -107,7 +107,8 @@ function patiner(c, graine = 1) {
   const fer = A.uni("#35302c");
   for (const v of A.volumes) {
     v.contour.forEach((a, i) => {
-      if (v.sauter?.includes(i)) return;
+      // c.nets : les murs qu'on laisse comme le dessin les montre, sans reprise ni affiche (la façade du dispensaire).
+      if (v.sauter?.includes(i) || c.nets?.includes(i)) return;
       const r = A.milieuMur(v.contour, i, v.parent);
       const L = r.userData.L;
       if (L < 2.5) return;
@@ -927,36 +928,27 @@ function gare() {
 }
 
 // ---------------------------------------------------------------------------------------- le docteur
+/* Le modèle est le dispensaire du Kafmonde (maps/armadillo.js, armadillo.webp) : un vert de sauge passé, une haute fausse façade au dessus droit,
+   et tout le bois d'un même brun roux, des poteaux aux cadres, de la porte à l'enseigne. Le toit du porche est fait de planches qui descendent du mur,
+   la plaque du docteur a ses coins échancrés, et le caducée pend en écusson sous une potence à volute. Les lettres ont l'empattement du dessin. */
+const LETTRES_DOCTEUR = 'Rockwell, "Rockwell Nova", Georgia, "Times New Roman", serif';
 function docteur() {
-  const c = chantier("dispensaire", { texture: "debout", mur: "#5d7a4f", clair: "#c9a976", plancher: "#a0733f", sombre: "#4a3a2c", toit: "#70533f", base: "#6f5234", bois: "#c9b889", rampe: "#c9a976" });
-  const { A, contour, b, groupe } = c;
+  const c = chantier("dispensaire", { texture: "debout", mur: "#727a5a", clair: "#9a6240", plancher: "#a36c46", sombre: "#4b2c1e", toit: "#70533f", base: "#5a3826", bois: "#5c3426", rampe: "#9a6240" });
+  const { A, contour, b, groupe, auvent } = c;
+  c.nets = [1];
   // 0 le nord, 1 la façade à l'est, 2 le sud, 3 l'ouest.
   const L = longueur(contour, 1);
-  const haut = gradins(L, 5.4, 6, 0.5);
+  const haut = droit(L, 6.1);
+  // La porte brune, six carreaux en haut ; les fenêtres à six carreaux, sans rideaux : sur le dessin, on voit le noir de la pièce.
   const ouv = [
-    { i: 1, u: 0, l: 1.3, y0: 0.62, y1: 3, type: "porte", vitree: true, couleur: "#c9b889" },
-    { i: 1, u: -3.4, l: 1.3, y0: 1.3, y1: 2.9, type: "fenetre", style: "rideaux" }, { i: 1, u: 3.4, l: 1.3, y0: 1.3, y1: 2.9, type: "fenetre", style: "rideaux" },
+    { i: 1, u: 0, l: 1.3, y0: 0.62, y1: 3, type: "porte", vitree: true, couleur: "#5c3426", carreaux: [1, 2] },
+    { i: 1, u: -3.4, l: 1.3, y0: 1.3, y1: 2.9, type: "fenetre" }, { i: 1, u: 3.4, l: 1.3, y0: 1.3, y1: 2.9, type: "fenetre" },
     { i: 0, u: -3, l: 1, y0: 1.4, y1: 2.8, type: "fenetre" }, { i: 0, u: 3, l: 1, y0: 1.4, y1: 2.8, type: "fenetre" },
     { i: 3, u: 0, l: 1, y0: 0.2, y1: 2.3, type: "porte" },
   ];
   A.volume({ contour, h: 4.2, hauts: { 1: haut }, ouvertures: ouv, base: 0.6 });
-  {
-    // Pas de corniche ici : les planches montent et s'arrêtent chacune où elle veut.
-    const r0 = A.milieuMur(contour, 1);
-    const mat = A.m.mur;
-    let s = 977;
-    const q = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    for (const [a, e] of [[haut[0], haut[1]], [haut[2], haut[3]], [haut[4], haut[5]]]) {
-      for (let u = a[0]; u < e[0] - 0.05;) {
-        const l = 0.26 + q() * 0.22;
-        const dh = 0.06 + q() * q() * 0.5;
-        const y0 = a[1] - 0.02;
-        const pl = A.boite(Math.min(l, e[0] - u), dh, 0.1, mat, r0, null);
-        pl.position.set(u + l / 2, y0 + dh / 2, -0.04);
-        u += l;
-      }
-    }
-  }
+  // Le haut de la fausse façade : une seule planche de rive, droite.
+  corniche(c, 1, haut, { consoles: false, h: 0.18, e: 0.16 });
   toit(c, "x", 4.2, 5.2, { coupe: "b2" });
   // Le plancher haut, sa jupe de bois, ses marches au milieu.
   trottoir(c, 0);
@@ -965,51 +957,130 @@ function docteur() {
   A.entre([xp1, zp1], [xp1, za], 0, 0.58, 0.06, A.bois("#6f5234", { debout: true, nb: 9 }));
   A.entre([xp1, zb], [xp1, zp2], 0, 0.58, 0.06, A.bois("#6f5234", { debout: true, nb: 9 }));
   marchesPleines(A, b.marches, Math.PI / 2);
+  // Le toit du porche : un fond de planches sombres, et par-dessus les planches claires qui descendent du mur, chacune arrêtée un peu plus loin que sa voisine.
+  c.ma.toit = K.planches("#7a4a2e", { debout: true, nb: 8 });
+  c.ma.toit.side = THREE.DoubleSide;
   auventRue(c, [[168, 520], [168, 436]], [[188, 520], [188, 436]], 3.95, 3.35);
-  // Les enseignes : le grand DOCTOR, la plaque à côté de la porte, le caducée pendu à sa potence.
-  A.panneau(surMur(contour, 1, -2.9, 0.1), surMur(contour, 1, 2.9, 0.1), 4.1, 5.15, "DOCTOR", { deuxFaces: false, fond: "#efe3c6", taille: 0.74 });
-  A.panneau(surMur(contour, 1, -1.5, 0.05), surMur(contour, 1, -0.82, 0.05), 1.55, 2.25, "E.J.\nPAULSON\nDOCTOR", { deuxFaces: false, fond: "#efe3c6", taille: 0.62 });
-  // La potence en fer, au bout du plancher.
+  {
+    const [xm] = M(168, 0), [xb] = M(188, 0), [, z1] = M(0, 436), [, z2] = M(0, 520);
+    const pente = (3.95 - 3.35) / (xb - xm), planche = K.planches("#c0824f", { nb: 2 });
+    const n = Math.round((z2 - z1) / 0.33);
+    for (let k = 0; k < n; k += 1) {
+      const z = z1 + ((z2 - z1) * (k + 0.5)) / n, bout = 0.04 + ((k * 37) % 7) * 0.018, dy = 0.022 + ((k * 13) % 5) * 0.005;
+      A.poutre([xm, 3.95 + dy, z], [xb + bout, 3.35 + dy - pente * bout, z], 0.035, (z2 - z1) / n - 0.035, planche, auvent, c.ma.encre);
+    }
+  }
+  // Les enseignes : la grande planche DOCTOR sur la fausse façade, la plaque au-dessus de la fenêtre, le caducée pendu à sa potence.
+  const lettre = (g, texte, x, y, taille, couleur) => {
+    g.fillStyle = couleur;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `700 ${Math.round(taille)}px ${LETTRES_DOCTEUR}`;
+    g.fillText(texte, x, y);
+  };
+  A.panneau(surMur(contour, 1, -2.15, 0.1), surMur(contour, 1, 2.15, 0.1), 4.32, 5.5, "", {
+    deuxFaces: false, fond: "#9b5d42", cadre: true,
+    // Deux planches, leurs clous, les lettres brun sombre gravées dans le bois.
+    deco: (g, l, h) => {
+      g.fillStyle = "rgba(58, 30, 18, 0.5)";
+      g.fillRect(0, h * 0.5 - 2, l, 4);
+      for (const [x, y] of [[0.035, 0.22], [0.965, 0.22], [0.035, 0.78], [0.965, 0.78]]) { g.beginPath(); g.arc(x * l, y * h, 7, 0, Math.PI * 2); g.fill(); }
+      lettre(g, "DOCTOR", l / 2, h * 0.53, h * 0.62, "#3a1e12");
+    },
+  });
+  A.panneau(surMur(contour, 1, -4.35, 0.06), surMur(contour, 1, -2.45, 0.06), 3.06, 3.74, "", {
+    deuxFaces: false, fond: "#7a4a2e", cadre: false,
+    // La plaque claire aux coins échancrés, sur sa planche brune ; « E.J. PAULSON » en petit, « DOCTOR » en grand.
+    deco: (g, l, h) => {
+      const r = h * 0.2, m = 10;
+      g.beginPath();
+      g.moveTo(m + r, m);
+      g.lineTo(l - m - r, m);
+      g.arc(l - m, m, r, Math.PI, Math.PI / 2, true);
+      g.lineTo(l - m, h - m - r);
+      g.arc(l - m, h - m, r, -Math.PI / 2, -Math.PI, true);
+      g.lineTo(m + r, h - m);
+      g.arc(m, h - m, r, 0, -Math.PI / 2, true);
+      g.lineTo(m, m + r);
+      g.arc(m, m, r, Math.PI / 2, 0, true);
+      g.closePath();
+      g.fillStyle = "#dcd2bf";
+      g.fill();
+      g.lineWidth = 9;
+      g.strokeStyle = "#3a2216";
+      g.stroke();
+      lettre(g, "- E.J. PAULSON -", l / 2, h * 0.33, h * 0.24, "#3a2216");
+      lettre(g, "DOCTOR", l / 2, h * 0.66, h * 0.36, "#3a2216");
+    },
+  });
+  // La potence en fer, sur le poteau du porche : la barre, sa jambe, et la volute qui les lie.
   const [px, pz] = M(186.5, 464.7);
   const fer = A.uni("#3a3a3e");
   A.poutre([px, 3, pz], [px + 1.1, 3, pz], 0.05, 0.05, fer);
   A.poutre([px, 2.3, pz], [px + 0.8, 3, pz], 0.04, 0.04, fer);
-  // L'enseigne pend à deux anneaux, à part : le vent la balance.
+  for (const [x, y, rr, a0, a] of [[px + 0.3, 2.78, 0.15, 0.2, 4.4], [px + 0.42, 2.83, 0.06, 1.2, 4.2], [px + 1.08, 2.92, 0.06, -1.2, 4]]) {
+    const volute = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.012, 5, 20, a), fer);
+    volute.position.set(x, y, pz);
+    volute.rotation.z = a0;
+    groupe.add(volute);
+  }
+  // L'enseigne pend à deux anneaux, à part : le vent la balance. Un écusson pointu, comme sur le dessin (armadillo/enseigne.webp).
   const pivotE = new THREE.Group();
   pivotE.position.set(px + 0.65, 2.97, pz);
   pivotE.userData.vivant = true;
   pivotE.userData.balance = true;
   groupe.add(pivotE);
-  for (const s of [-0.34, 0.34]) A.boite(0.014, 0.08, 0.014, fer, pivotE, null).position.set(s, -0.03, 0);
-  A.panneau([-0.45, 0], [0.45, 0], -0.86, -0.06, "+", {
-    parent: pivotE,
-    fond: "#efe3c6", couleur: "#2f6b57", taille: 0.1,
-    deco: (g, l, h) => {
-      g.strokeStyle = "#2f6b57";
-      g.lineWidth = l * 0.03;
+  for (const s of [-0.26, 0.26]) A.boite(0.014, 0.1, 0.014, fer, pivotE, null).position.set(s, -0.04, 0);
+  {
+    const ecu = [[-0.32, -0.08], [0.32, -0.08], [0.32, -0.72], [0, -0.98], [-0.32, -0.72]];
+    A.plaque(ecu, 0.05, A.uni("#7a4a2e"), pivotE, -0.025, A.m.encre);
+    const dessin = K.peinture(256, 352, (g, W, H) => {
+      const P = ecu.map(([x, y]) => [((x + 0.32) / 0.64) * W, ((-0.08 - y) / 0.9) * H]);
+      g.fillStyle = "#7a4a2e";
+      g.fillRect(0, 0, W, H);
+      g.beginPath();
+      P.forEach(([x, y], i) => { const xx = W / 2 + (x - W / 2) * 0.9, yy = H * 0.04 + y * 0.9; if (i) g.lineTo(xx, yy); else g.moveTo(xx, yy); });
+      g.closePath();
+      g.fillStyle = "#eab47a";
+      g.fill();
+      g.lineWidth = 5;
+      g.strokeStyle = "#5a3220";
+      g.stroke();
+      // Le caducée : le bâton, les deux serpents enlacés, les ailes, la boule.
+      const cx = W / 2, rouge = "#7c2f1c";
+      g.strokeStyle = rouge;
+      g.fillStyle = rouge;
       g.lineCap = "round";
-      g.beginPath();
-      g.moveTo(l / 2, h * 0.14);
-      g.lineTo(l / 2, h * 0.88);
-      g.stroke();
-      g.lineWidth = l * 0.02;
-      g.beginPath();
-      for (let k = 0; k <= 60; k += 1) {
-        const t = k / 60;
-        const x = l / 2 + Math.sin(t * Math.PI * 5) * l * 0.13, y = h * 0.24 + t * h * 0.58;
-        if (k) g.lineTo(x, y); else g.moveTo(x, y);
-      }
-      g.stroke();
-      g.fillStyle = "#2f6b57";
+      g.lineWidth = 12;
+      g.beginPath(); g.moveTo(cx, H * 0.15); g.lineTo(cx, H * 0.8); g.stroke();
+      g.beginPath(); g.arc(cx, H * 0.13, 10, 0, Math.PI * 2); g.fill();
+      g.lineWidth = 7;
       for (const s of [-1, 1]) {
         g.beginPath();
-        g.moveTo(l / 2, h * 0.2);
-        g.quadraticCurveTo(l / 2 + s * l * 0.22, h * 0.08, l / 2 + s * l * 0.32, h * 0.24);
-        g.quadraticCurveTo(l / 2 + s * l * 0.16, h * 0.22, l / 2, h * 0.27);
+        for (let k = 0; k <= 40; k += 1) {
+          const t = k / 40, x = cx + s * Math.sin(t * Math.PI * 3) * W * 0.13, y = H * 0.3 + t * H * 0.44;
+          if (k) g.lineTo(x, y); else g.moveTo(x, y);
+        }
+        g.stroke();
+        g.beginPath();
+        g.moveTo(cx, H * 0.2);
+        g.quadraticCurveTo(cx + s * W * 0.2, H * 0.1, cx + s * W * 0.34, H * 0.17);
+        g.quadraticCurveTo(cx + s * W * 0.22, H * 0.2, cx + s * W * 0.3, H * 0.24);
+        g.quadraticCurveTo(cx + s * W * 0.14, H * 0.26, cx, H * 0.27);
         g.fill();
       }
-    },
-  });
+    });
+    const face = new THREE.ShapeGeometry(new THREE.Shape(ecu.map(([x, y]) => new THREE.Vector2(x, y))));
+    const uv = face.attributes.uv, pos = face.attributes.position;
+    for (let k = 0; k < pos.count; k += 1) uv.setXY(k, (pos.getX(k) + 0.32) / 0.64, 1 - (-0.08 - pos.getY(k)) / 0.9);
+    const peint = K.toon("#ffffff", { map: dessin, garde: 1, pied: 0 });
+    for (const s of [1, -1]) {
+      const f = new THREE.Mesh(face, peint);
+      f.position.z = s * 0.032;
+      if (s < 0) f.rotation.y = Math.PI;
+      pivotE.add(f);
+    }
+  }
   const r = A.milieuMur(contour, 1);
   A.lanterne(r, 0.95, 3.05);
   A.banc(M(170, 458), M(170, 442), b.deckH);
@@ -1020,7 +1091,8 @@ function docteur() {
 }
 
 function annexe() {
-  const c = chantier("annexe", { texture: "planches", mur: "#b98f5c", clair: "#8a6a44", plancher: "#8b6239", sombre: "#54392a", toit: "#a55a35", base: "#7e5a38", bois: "#6f5234" });
+  // Le même brun roux que l'aile du dessin, à côté du vert du dispensaire.
+  const c = chantier("annexe", { texture: "debout", mur: "#a26a46", clair: "#7a4a2e", plancher: "#8b6239", sombre: "#4b2c1e", toit: "#7e5440", base: "#5a3826", bois: "#5c3426" });
   const { A, contour } = c;
   const ouv = [{ i: 1, u: 0, l: 1, y0: 0.02, y1: 2.2, type: "porte" }, { i: 2, u: 2.5, l: 0.9, y0: 1.2, y1: 2.3, type: "fenetre" }, { i: 2, u: -2.5, l: 0.9, y0: 1.2, y1: 2.3, type: "fenetre" }];
   A.volume({ contour, h: 3.2, ouvertures: ouv, base: 0.36 });

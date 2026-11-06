@@ -318,7 +318,7 @@ export function atelier(groupe, couleurs = {}) {
     boite(l + 2 * montant + 0.1, 0.12, prof + 0.02, m.clair, parent).position.set(u, y1 + 0.06, 0);
     boite(l, 0.13, prof, m.clair, parent).position.set(u, y0 - 0.065, 0);
   };
-  // Une porte fermée : un ou deux vantaux, leurs traverses, une poignée, et si l'on veut une vitre en haut.
+  // Une porte fermée : un ou deux vantaux, leurs traverses, une poignée, et si l'on veut une vitre en haut (carreaux : ses petits bois, [en largeur, en hauteur]).
   const porte = (r, t) => {
     const { u, l, y0, y1, vantaux = 1, vitree = false, couleur } = t;
     const h = y1 - y0, lv = l / vantaux;
@@ -352,7 +352,7 @@ export function atelier(groupe, couleurs = {}) {
         planPeint(gw, gh, vitre, r, (j.y0 + j.y1) / 2, -0.1, cx);
         for (const s of [-1, 1]) boite(d, gh, 0.03, m.sombre, r, null).position.set(cx + s * (gw / 2 + d / 2), (j.y0 + j.y1) / 2, -0.06);
         boite(gw + 2 * d, d, 0.03, m.sombre, r, null).position.set(cx, j.y1 + d / 2, -0.06);
-        croisillons(r, cx, gw, j.y0, j.y1, 1, 1);
+        croisillons(r, cx, gw, j.y0, j.y1, ...(t.carreaux || [1, 1]));
       }
     }
     if (vantaux > 1) boite(0.05, h, 0.03, m.sombre, r, null).position.set(u, (y0 + y1) / 2, -0.06);
