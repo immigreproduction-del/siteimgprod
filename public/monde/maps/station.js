@@ -1600,8 +1600,11 @@
   // ---------- Le soir ----------
 
   // Le cœur de la nuit (de minuit à 8 h, WorldSky.deepNight) : le chalet dort, ses lumières s'éteignent (fenêtres,
-  // lanternes, porte, guirlandes). Le réverbère, le sapin et le télésiège restent allumés.
+  // lanternes, porte, guirlandes). Le réverbère, le sapin et le télésiège restent allumés. Au rez-de-chaussée, une
+  // veilleuse : ses deux fenêtres et la porte gardent une lueur toute faible (NIGHT_LIGHT de la lumière du soir).
   const CHALET_X = 640;
+  const NIGHT_LIGHT = 0.2;
+  const GROUND_FLOOR = [[100, 490, 130, 80], [440, 490, 100, 80]];
   const sleeping = () => window.WorldSky?.deepNight?.() ?? 0;
   // Les vitres du chalet peintes allumées dans l'illustration : un verre sombre posé dessus quand il dort (la forme
   // vient du calque des lumières).
@@ -1660,6 +1663,9 @@
         const k = W / lights.width;
         ctx.globalAlpha = on * awake;
         if (awake > 0.01) ctx.drawImage(lights, 0, 0, CHALET_X / k, lights.height, 0, 0, CHALET_X, H);
+        // La veilleuse du rez-de-chaussée (les fenêtres seules, pas les lanternes).
+        ctx.globalAlpha = on * (1 - awake) * NIGHT_LIGHT;
+        if (awake < 0.99) for (const [x, y, w, h] of GROUND_FLOOR) ctx.drawImage(lights, x / k, y / k, w / k, h / k, x, y, w, h);
         ctx.globalAlpha = on;
         ctx.drawImage(lights, CHALET_X / k, 0, lights.width - CHALET_X / k, lights.height, CHALET_X, 0, W - CHALET_X, H);
         ctx.globalAlpha = 1;
@@ -1673,7 +1679,7 @@
         const touched = l.lantern !== undefined && t - fx.lantern[l.lantern] < 1.2 ? 1.6 : 1;
         glow(ctx, l.x, l.y, l.r * touched, 0.55 * k * buzz * (0.92 + 0.08 * Math.sin(t * (7 + i))), l.rgb);
       });
-      doorGlass(ctx, on * awake, t);
+      doorGlass(ctx, on * (awake + (1 - awake) * NIGHT_LIGHT), t);
       // Les lampes sur la neige, le reflet des terrasses.
       glow(ctx, 663, GROUND_Y - 2, 110, 0.35 * lampLevel(LAMPS[0], 0, light, t), LAMP, 0.2);
       glow(ctx, 320, GROUND_Y - 4, 160, 0.3 * on * awake, WARM, 0.16);
