@@ -250,8 +250,14 @@ export function diligence() {
 }
 
 // ---------------------------------------------------------------------------------------- un tonneau : debout, le fond en (x, y, z), cerclé de fer
+/* Deux fonds, enfoncés de deux centimètres dans le jable : couché et roulé, on voit l'un ou l'autre, et le bois n'a qu'une face (sans le fond du bas,
+   on voyait à travers tout le fût, un anneau vide). */
 export function tonneau(F = new Fabrique(), x = 0, y = 0, z = 0) {
-  F.tour("bois", [[0.21, 0, "#6c4a2c", true], [0.255, 0.12, "#7a5634"], [0.28, 0.32, "#7a5634"], [0.255, 0.54, "#7a5634"], [0.21, 0.66, "#6c4a2c", true], [0.19, 0.67, "#513822", true], [0, 0.67, "#513822"]], { x, y, z, segs: 14 });
+  F.tour("bois", [
+    [0, 0.025, "#513822"], [0.192, 0.025, "#513822", true], [0.2, 0, "#6c4a2c", true], [0.21, 0, "#6c4a2c", true],
+    [0.255, 0.12, "#7a5634"], [0.28, 0.32, "#7a5634"], [0.255, 0.54, "#7a5634"], [0.21, 0.67, "#6c4a2c", true],
+    [0.2, 0.67, "#6c4a2c", true], [0.192, 0.645, "#513822", true], [0, 0.645, "#513822"],
+  ], { x, y, z, segs: 14 });
   for (const yy of [0.1, 0.56]) F.anneau("fer", 0.285 - Math.abs(yy - 0.33) * 0.14, 0.2, 0.03, { x, y: y + yy, z, axe: "y", c: FER2, segs: 16 });
   return F;
 }
