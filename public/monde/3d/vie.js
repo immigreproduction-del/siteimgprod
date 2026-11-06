@@ -993,6 +993,9 @@ export function creerVie(scene, decor, solides) {
           train.attend -= dt;
           train.present = false;
           if (train.attend <= 0) { train.d = dEntree; train.v = V_TRAIN * 0.7; train.etat = "roule"; train.cible = 0; train.present = true; }
+        } else if (train.retenu) {
+          // Retenu dans le tunnel (l'arrivée du Kafmonde) : il attend le signal pour rouler.
+          train.v = 0;
         } else if (train.etat === "arret") {
           train.attend -= dt;
           train.v = 0;

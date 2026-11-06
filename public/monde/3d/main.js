@@ -703,20 +703,53 @@ function pasAbord(dt) {
 function majInvite() {
   const t = vie.train;
   if (abord) {
-    if (t.etat === "arret") inviter(`${t.gare} — F pour descendre · ← → pour marcher`);
+    // Venu du Kafmonde, le train qui repart d'Armadillo y ramène.
+    if (duKafmonde && (kafmonde.retour || (t.etat !== "arret" && t.cible >= 1))) inviter("Prochain arrêt : le Kafmonde");
+    else if (t.etat === "arret") inviter(`${t.gare} — F pour descendre · ← → pour marcher${duKafmonde && t.cible === 0 ? " · rester à bord : retour au Kafmonde" : ""}`);
     else inviter(t.arrets[t.cible] ? `Prochain arrêt : ${t.arrets[t.cible].nom}` : "En route");
     return;
   }
   if (dedansPiece) { inviter(""); return; }
   const p = t.present ? porteProche() : null;
-  if (p && t.etat === "arret") { inviter("F pour monter à bord"); return; }
+  if (p && t.etat === "arret") { inviter(duKafmonde ? "F pour monter à bord · le train ramène au Kafmonde" : "F pour monter à bord"); return; }
   if (corps.echelle) { inviter("↑ ↓ pour grimper · Espace pour sauter"); return; }
   for (const e of P.ECHELLES) if ((corps.x - e.x) ** 2 + (corps.z - e.z) ** 2 < 2.2 && corps.y < e.y1 - 0.5) { inviter("Pousse vers l'échelle pour grimper"); return; }
   inviter("");
 }
+/* Le Kafmonde. Cette page peut s'ouvrir dans le Kafmonde 2D, dans un cadre par-dessus sa page : c'est le train fantôme de la gare
+   d'Armadillo (maps/armagare.js). Elle se fait alors en cachette, derrière un voile noir, le train déjà posé dans le tunnel ; quand
+   tout est prêt et dessiné, elle le dit (armadillo3d:pret), le Kafmonde la montre, et le train ne part qu'à son signal
+   (armadillo3d:partir) : on sort du noir avec lui. Pour rentrer : rester à bord quand il quitte Armadillo, ou y remonter. Un peu
+   après la gare, le noir revient et l'on rend la main (armadillo3d:retour) ; le Kafmonde nous redépose sur son quai. Ouverte
+   seule (un lien, Win+R), la page ne voit rien de tout ça. */
+const duKafmonde = parametres.get("depuis") === "kafmonde" && window.parent !== window;
+const kafmonde = { parti: false, retour: false };
+const versKafmonde = (type) => { try { window.parent.postMessage({ type: `armadillo3d:${type}` }, location.origin); } catch {} };
+if (duKafmonde) voile.style.background = "#040309";
+function attendreLeKafmonde() {
+  arriverEnTrain({ retenu: true });
+  addEventListener("message", (e) => {
+    if (e.source !== window.parent || e.origin !== location.origin || e.data?.type !== "armadillo3d:partir" || kafmonde.parti) return;
+    kafmonde.parti = true;
+    leverLeVoile();
+  });
+  // Quelques images dans le noir, le temps que tout soit compilé et posé, puis on se dit prête.
+  let n = 0;
+  const pret = () => { if ((n += 1) < 4) requestAnimationFrame(pret); else versKafmonde("pret"); };
+  requestAnimationFrame(pret);
+}
+function suivreKafmonde() {
+  if (!duKafmonde || !kafmonde.parti || kafmonde.retour || !abord) return;
+  const t = vie.train, armadillo = t.arrets[0];
+  if (t.etat !== "roule" || t.cible < 1 || t.d < armadillo.d + 140) return;
+  kafmonde.retour = true;
+  voile.classList.add("lent");
+  voile.classList.add("noir");
+  setTimeout(() => versKafmonde("retour"), 2600);
+}
 /* L'arrivée du Kafmonde : on est dans une voiture, dans le noir du tunnel de l'éperon, au nord-est. Le monde a eu le temps de se faire derrière le voile.
    La lumière grandit au bout du tunnel ; on sort au jour, on longe le pays, la ville se découvre par les fenêtres de gauche. À la gare, la caméra reprend sa place. */
-function arriverEnTrain() {
+function arriverEnTrain(o = {}) {
   const t = vie.train;
   t.etat = "roule";
   t.cible = 0;
@@ -733,6 +766,14 @@ function arriverEnTrain() {
   abord.cote = 1;
   w.g.userData.couper(0);
   voile.classList.add("noir");
+  // Venu du Kafmonde : le train reste dans le noir du tunnel jusqu'à son signal (voir plus bas, le Kafmonde).
+  t.retenu = Boolean(o.retenu);
+  if (!t.retenu) leverLeVoile();
+}
+function leverLeVoile() {
+  // Retenu, il était à l'arrêt : il repart à l'allure de l'arrivée, comme s'il n'avait jamais cessé de rouler.
+  if (vie.train.retenu) vie.train.v = 10;
+  vie.train.retenu = false;
   setTimeout(() => { voile.classList.add("lent"); voile.classList.remove("noir"); }, 1800);
   setTimeout(() => voile.classList.remove("lent"), 4400);
 }
@@ -770,6 +811,7 @@ function tic(dt, now) {
   else pas(corps, envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
   placerCamera(dt);
   majInvite();
+  suivreKafmonde();
   majTrou();
   if (monde) {
     efface(monde.occultants, camera, corps, dt);
@@ -915,7 +957,10 @@ requestAnimationFrame(image);
 }
 /* L'arrivée en train est cachée : ni bouton, ni touche. Seul ce paramètre la lance (le Kafmonde le passera quand on prendra le train fantôme),
    ou Armadillo3D.arriverEnTrain() pour l'essayer. Sans lui, on arrive à pied, comme toujours. */
-if (parametres.get("depart") === "train-fantome") setTimeout(arriverEnTrain, 200);
+if (parametres.get("depart") === "train-fantome") {
+  if (duKafmonde) setTimeout(attendreLeKafmonde, 60);
+  else setTimeout(arriverEnTrain, 200);
+}
 window.Armadillo3D = {
   arriverEnTrain, monter, descendre, action, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
   regler(h) { heure = h; montrerHeure(); },

@@ -126,7 +126,7 @@
     back: (x, y) => P(backAt(x / K, y === undefined ? 9999 : y / K)),
     scale: (y) => scaleAt(y / K),
     // ↑ contre le fond sert l'objet devant soi (là où la flèche jaune le montre) : il n'y fait pas sauter. Ailleurs, si.
-    upLeap: (x, y) => !backSpotFor(x / K, y / K),
+    upLeap: (x, y) => !backSpotFor(x / K, y / K) && !surBouton(x / K, y / K),
   };
   const laneOf = (body) => (body.hop ? body.lane : body.y);
   const atBack = (body) => body.aisle && laneOf(body) <= P(backAt(body.x / K, laneOf(body) / K)) + 1.5;
@@ -656,7 +656,7 @@
           }
         }
         // La nuit, les voyageurs des vitres sont couchés : la voiture roule vide (sauf un couche-tard).
-        c.drawImage(riding(i, train.departure) ? sp.cars[i] : sp.empty[i], left - 4, TOP + shake, CAR + 8, 300);
+        c.drawImage(!train.fantome && riding(i, train.departure) ? sp.cars[i] : sp.empty[i], left - 4, TOP + shake, CAR + 8, 300);
         for (const dx of DOOR_AT) doorPanels(c, left + dx, train.doors, shake);
         for (const bx of [70, CAR - 70]) for (const wx of [-30, 30]) wheel(c, left + bx + wx, RAIL_Y - 20, 20, angle * 1.6);
         // L'attelage avec ce qui la précède (à droite).
@@ -684,7 +684,7 @@
       c.lineWidth = 1.5;
       c.stroke();
       if (mask) return;
-      driver(c, head, train);
+      if (!train.fantome) driver(c, head, train);
       // Ceux qui sont montés : à une vitre, près de leur porte.
       for (const person of crowd) {
         const ride = aboard.get(person.id);
@@ -1663,22 +1663,26 @@
   // ↓ au bord du quai : on monte (devant une porte ouverte), sinon on regarde la voie.
   const aboard = new Map();    // id → { car, side, at, x, lane }
   function doorFacing(body, train) {
-    if (!train || train.state !== "quai" || train.doors < 0.9 || !atFront(body)) return -1;
+    // Le fantôme qui nous ramène ne reprend personne.
+    if (!train || train.state !== "quai" || train.doors < 0.9 || !atFront(body) || (train.fantome && train.to !== "3d")) return -1;
     const x = body.x / K;
     return DOORS.findIndex((d) => Math.abs(d - x) < (DOOR_W / 2) * G - 4);
   }
   function edge(person, t, train, fresh) {
     const door = doorFacing(person.body, train);
     if (door >= 0) {
-      if (train.to !== "gare") {
+      // Le train fantôme ne prend que celui qui l'a appelé ; chez lui, les autres ne le voient même pas.
+      if (train.fantome && !person.isMe) return;
+      if (train.to !== "gare" && !train.fantome) {
         if (fresh && once(person, "terminus", t, 4)) say(`edge-${person.id}`, person.body.x / K, lineAbove(person), `Terminus. Pour Kafville : ${hhmm(nextDeparture(t, -1))}.`, t, { dur: 2.6 });
         return;
       }
       if (aboard.has(person.id)) return;
-      aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body), departure: train.departure });
+      aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body), departure: train.departure, fantome: Boolean(train.fantome) });
       person.vanish = performance.now();
       sfx("portes", DOORS[door], 800, 0.4);
-      if (person.isMe) {
+      if (person.isMe && train.fantome) say(`edge-${person.id}`, person.body.x / K, lineAbove(person), "Personne au contrôle. Les portes se ferment toutes seules.", t, { dur: 2.8 });
+      else if (person.isMe) {
         const w = where.get(CHIEF.id);
         say("pnj-chef", w ? w.x / K : 900, (w ? w.y / K : MID) - 170, Maps.gare ? "En voiture. Direction Gare Kafville." : "En voiture.", t, { dur: 2.6 });
       }
@@ -1710,7 +1714,7 @@
   }
 
   // ---------- Le trajet jusqu'à la Gare (une scène par-dessus la toile, rien que pour moi) ----------
-  const trip = { departure: null, go: false, layer: null, raf: 0, started: 0 };
+  const trip = { departure: null, go: false, layer: null, raf: 0, started: 0, fantome: false, vers3d: false };
   // Le trajet commence quand la queue du train a quitté l'écran (T.leave après le départ) : on le voit partir en entier.
   // Il dure le temps que le train met à entrer à la Gare Kafville (TRAVEL, ligne.js), moins le chargement : on y arrive
   // avec lui.
@@ -1745,7 +1749,7 @@
   function endTrip(fade = true) {
     cancelAnimationFrame(trip.raf);
     const layer = trip.layer;
-    Object.assign(trip, { layer: null, departure: null, go: false, started: 0 });
+    Object.assign(trip, { layer: null, departure: null, go: false, started: 0, fantome: false, vers3d: false });
     if (!layer) return;
     if (!fade) { layer.remove(); return; }
     layer.style.opacity = "0";
@@ -1768,6 +1772,11 @@
         trip.raf = requestAnimationFrame(loop);
       };
       loop();
+    }
+    // Le fantôme : pas de Gare au bout, un tunnel ; dans son noir, Armadillo en 3D se charge (versLa3D).
+    if (trip.fantome) {
+      if (age > TRIP.length - 0.2 && !trip.vers3d) { trip.vers3d = true; versLa3D(me); }
+      return;
     }
     if (age > TRIP.length && !trip.go) {
       trip.go = true;
@@ -1884,7 +1893,8 @@
       c.restore();
     }
     c.restore();
-    Ink.signText(c, `DIRECTION : ${(Maps.gare?.name || "Gare Kafville").toUpperCase()}`, W / 2, 62, { size: 40, color: "#ffd23e", seed: 5, line: 6 });
+    Ink.signText(c, trip.fantome ? "DIRECTION : ARMADILLO" : `DIRECTION : ${(Maps.gare?.name || "Gare Kafville").toUpperCase()}`, W / 2, 62, { size: 40, color: trip.fantome ? "#d6e8ff" : "#ffd23e", seed: 5, line: 6 });
+    if (trip.fantome) { tunnelFantome(c, age); return; }
     if (age > TRIP.length - 0.4) {
       c.fillStyle = `rgba(6, 4, 18, ${clamp((age - TRIP.length + 0.4) / 0.6, 0, 1)})`;
       c.fillRect(0, 0, W, H);
@@ -2042,7 +2052,7 @@
     here = true;
     awayTimer ||= setInterval(awayTick, 500);
     lastCrowd = crowd;
-    train = passenger(t);
+    train = trainFantome(t) || passenger(t);
     updateNpcs(t, dt);
     timeline(t, crowd, train);
     watch(crowd, {
@@ -2071,6 +2081,7 @@
         if (spot) useSpot(person, spot, t, train);
       }
       upHeld.set(person.id, up);
+      if (person.isMe) appuiBouton(person, up, t);
       const down = Boolean(body.k & KEY.down);
       const held = downHeld.get(person.id);
       if (down && !held && nearSpout(body)) useSpot(person, { id: "boire" }, t, train);
@@ -2092,10 +2103,14 @@
     updateAboard(crowd, t, train);
     const me = crowd.find((p) => p.isMe);
     myArrival(me, t, train);
+    retourFantome(me, t);
+    descenteFantome(me, t, train);
+    brumeFantome(t, dt);
     updateArrivals(crowd, t, train);
     if (me && aboard.has(me.id) && train && !trip.departure && (train.state === "depart" || train.phase >= T.shut)) trip.departure = train.departure;
     const boarded = me && aboard.get(me.id);
     if (boarded?.departure && !trip.departure && t >= boarded.departure) trip.departure = boarded.departure;
+    if (trip.departure && boarded?.fantome && !boarded.arriving) trip.fantome = true;
     tripTick(t, me);
 
     const now = performance.now();
@@ -2104,10 +2119,11 @@
       c.translate(BOARD_AT.x, BOARD_AT.y);
       c.scale(BOARD_AT.k, BOARD_AT.k);
       c.translate(-BOARD.x, -BOARD.y);
-      drawBoard(c, t, train);
+      drawBoard(c, t, train?.fantome ? null : train);
       c.restore();
       hangWanted(c, ropeAngle(t, train));
       for (const lantern of LANTERNS) drawLantern(c, lantern, t);
+      dessinerBouton(c);
       // Les lanternes (↑) : un éclat qui tremble.
       for (const { key, x, y } of LANTERNS) {
         const s = since(key, t);
@@ -2200,7 +2216,7 @@
     onImage(ctx, (c) => {
       water(c, t, train, dt);
       drawDrops(c, dt);
-      if (train) drawTrain(c, train, t, crowd);
+      if (train) dessinerTrain(c, train, t, crowd);
       drawPuffs(c, t, dt);
       drawWeeds(c, t);
       drawDust(c, t);
@@ -2216,6 +2232,7 @@
   function hideFront(ctx) {
     covers(ctx, lastCrowd);
     if (!train) return;
+    if (train.fantome) return;
     onImage(ctx, (c) => drawTrain(c, train, lastT, [], true));
   }
   // Les flèches de ma tête : ↓ au bord devant une porte ouverte, ↑ au fond devant ce qui sert, ↓ sur ce qui sert
@@ -2293,10 +2310,248 @@
     overlays(ctx, t, lastCrowd || []);
   }
 
+  // ---------- Le train fantôme : l'Armadillo d'à côté, en 3D ----------
+  /* Il n'est sur aucun horaire, et personne ne le voit que celui qui l'appelle. À droite de la porte du télégraphiste, contre le
+     chambranle, une sonnette de laiton pas plus grosse qu'un clou : on la tient enfoncée (↑, plus d'une seconde) et, si la voie
+     est libre, un train pâle entre en gare, sans cloche ni mécanicien. On y monte comme dans l'autre (↓ devant une porte) ; le
+     trajet commence pareil, puis le train entre dans un tunnel. Dans ce noir, Armadillo en 3D se charge sans qu'on le voie (un
+     cadre par-dessus la page, /monde/3d/) ; il dit quand il est prêt, on le montre, il repart : on sort au jour dans le tunnel de
+     l'éperon, au nord-est, assis à la fenêtre. Pour revenir : rester à bord quand le train quitte Armadillo, ou y remonter à la
+     gare. Le noir revient, le cadre s'en va, et le train fantôme nous ramène ici, de la droite, assis à sa vitre. */
+  const BOUTON = { x1: 1012, x2: 1038, x: 1018, y: 584 };
+  const APPUI = 1.3;           // le temps de la tenir enfoncée : on ne l'appelle pas en passant
+  const surBouton = (x, lane) => x >= BOUTON.x1 && x < BOUTON.x2 && lane >= onPorch.y1 && lane < onPorch.y2;
+  const fantome = { departure: null, dir: 1, retour: false, appui: 0, cadre: null, dedans: false, depuis: 0, minuteur: 0, demande: false, noir: null, descend: false, porte: 2, vu: -1 };
+  // Le même horaire qu'un vrai passage (T), mais à lui : il entre en gare dès qu'on l'appelle.
+  function trainFantome(t) {
+    if (fantome.departure === null) return null;
+    const apres = t - fantome.departure;
+    if (apres >= T.leave) { fantome.departure = null; return null; }
+    setHeading(fantome.dir);
+    const base = { fantome: true, departure: fantome.departure, dir: fantome.dir, to: fantome.retour ? null : "3d" };
+    if (apres >= 0) return { ...base, head: STOP + 0.5 * PULL * apres * apres, speed: PULL * apres, doors: 0, phase: apres, state: "depart" };
+    const phase = PERIOD + apres;
+    if (phase < T.arrive) return null;
+    if (phase < T.stop) {
+      const k = (phase - T.arrive) / (T.stop - T.arrive);
+      return { ...base, head: START + (STOP - START) * (1 - (1 - k) ** 2), speed: (2 * (STOP - START) / (T.stop - T.arrive)) * (1 - k), doors: 0, phase, state: "arrive" };
+    }
+    const doors = phase < T.open - 0.8 ? 0 : phase < T.open ? (phase - (T.open - 0.8)) / 0.8
+      : phase < T.close ? 1 : phase < T.shut ? 1 - (phase - T.close) / (T.shut - T.close) : 0;
+    return { ...base, head: STOP, speed: 0, doors, phase, state: "quai" };
+  }
+  // La voie est à lui si le vrai train est reparti depuis un moment et ne sera pas annoncé avant qu'il ait fini (≈ 45 s).
+  function voieLibre(t) {
+    const phase = LINE.visit("armagare", t).phase;
+    return phase > T.leave + 4 && phase < T.announce - (PERIOD - T.arrive) - T.leave - 6;
+  }
+  function appuiBouton(me, up, t) {
+    const body = me.body;
+    const dessus = up && body.aisle && !body.hop && atBack(body) && surBouton(body.x / K, laneOf(body) / K);
+    if (!dessus) { fantome.appui = 0; return; }
+    if (fantome.appui === 0) { fantome.appui = t; sfx("clink", BOUTON.x, BOUTON.y, 0.25); return; }
+    if (fantome.appui > 0 && t - fantome.appui > APPUI) { fantome.appui = -1; appelerFantome(me, t); }
+  }
+  function appelerFantome(me, t) {
+    const x = me.body.x / K, y = lineAbove(me);
+    if (fantome.departure !== null || fantome.cadre || trip.departure || aboard.has(me.id)) return;
+    if (train || !voieLibre(t)) {
+      say("bouton", x, y, "La sonnette ne sonne pas. Un vrai train est en route.", t, { dur: 2.8 });
+      return;
+    }
+    Object.assign(fantome, { departure: t + PERIOD - T.arrive, dir: 1, retour: false, vu: -1 });
+    sfx("clac", x, 600, 0.5);
+    say("bouton", x, y, "Dring, tout bas. Au loin, un sifflet qui n'est sur aucun horaire.", t, { dur: 3.4 });
+  }
+  // La sonnette : une rosace de bois sombre, un bouton de laiton qui s'enfonce quand on le tient.
+  function dessinerBouton(c) {
+    const enfonce = fantome.appui !== 0;
+    c.save();
+    c.beginPath();
+    c.arc(BOUTON.x, BOUTON.y, 5.2, 0, TAU);
+    c.fillStyle = "#4a2e1c";
+    c.fill();
+    c.beginPath();
+    c.arc(BOUTON.x, BOUTON.y + (enfonce ? 0.7 : 0), 3, 0, TAU);
+    c.fillStyle = enfonce ? "#8f6f2e" : "#c9a54e";
+    c.fill();
+    c.lineWidth = 1;
+    c.strokeStyle = INK;
+    c.stroke();
+    if (!enfonce) {
+      c.fillStyle = "rgba(255, 246, 214, .75)";
+      c.fillRect(BOUTON.x - 1.6, BOUTON.y - 1.7, 1.3, 1.1);
+    }
+    c.restore();
+  }
+  // Pâle, transparent, qui tremble un peu ; il apparaît en entrant en gare et s'efface en partant.
+  function dessinerTrain(c, tr, t, crowd) {
+    if (!tr.fantome) { drawTrain(c, tr, t, crowd); return; }
+    const entre = tr.state === "arrive" ? smooth(T.arrive, T.arrive + 4, tr.phase) : 1;
+    const sort = tr.state === "depart" ? 1 - smooth(T.leave * 0.3, T.leave * 0.9, tr.phase) : 1;
+    c.save();
+    c.globalAlpha = (0.56 + Math.sin(t * 9.1) * 0.03 + Math.sin(t * 2.3) * 0.05) * entre * sort;
+    c.filter = "grayscale(0.8) sepia(0.2) hue-rotate(170deg) saturate(1.6) brightness(1.3)";
+    drawTrain(c, tr, t, crowd);
+    c.restore();
+  }
+  // Une brume froide au ras des roues, et ses bruits : la vapeur à l'arrivée, les portes.
+  function brumeFantome(t, dt) {
+    const tr = train;
+    if (!tr?.fantome) { fantome.vu = -1; return; }
+    if (Math.random() < dt * 6) {
+      const x = trainX(tr.head - Math.random() * LENGTH);
+      puff(x, RAIL - 18 - Math.random() * 30, 1, t, { size: 0.7 + Math.random() * 0.6, vx: (Math.random() - 0.5) * 30, vy: -10, color: "214, 230, 255", life: 2.8 });
+    }
+    const avant = fantome.vu;
+    fantome.vu = tr.phase + (tr.state === "depart" ? 1000 : 0);
+    if (avant < 0) return;
+    const passe = (p) => avant < p && fantome.vu >= p;
+    if (passe(T.arrive + 0.5)) sfx("vapeur", 1000, 900, 0.3);
+    if (passe(T.stop - 1.5)) sfx("freins", 1000, 960, 0.2);
+    if (passe(T.open - 0.6) || passe(T.close)) sfx("portes", 1000, 800, 0.3);
+    if (passe(1000.2)) sfx("vapeur", 1000, 900, 0.25);
+  }
+  // Le noir du tunnel, à la fin du trajet : quelques lampes qui passent, puis le noir et la prochaine gare.
+  function tunnelFantome(c, age) {
+    const k = clamp((age - TRIP.length + 1.9) / 1.4, 0, 1);
+    if (k > 0) {
+      c.fillStyle = `rgba(4, 3, 9, ${0.94 * k})`;
+      c.fillRect(0, 0, W, H);
+      const lampe = 1 - clamp((age - TRIP.length + 0.2) / 0.5, 0, 1);
+      for (let i = 0; i < 2; i += 1) {
+        const x = W + 300 - ((age * 1100 + i * 700) % (W + 600));
+        c.fillStyle = `rgba(255, 186, 104, ${0.3 * k * lampe})`;
+        c.beginPath();
+        c.arc(x, 250, 70, 0, TAU);
+        c.fill();
+      }
+    }
+    if (age > TRIP.length - 0.2) {
+      c.fillStyle = "#040309";
+      c.fillRect(0, 0, W, H);
+      c.save();
+      c.globalAlpha = clamp((age - TRIP.length) / 0.8, 0, 1);
+      Ink.signText(c, "Prochain arrêt : Armadillo", W / 2, H - 96, { size: 32, color: "#e8dcc2", seed: 9, line: 4 });
+      c.restore();
+    }
+  }
+  // Le cadre de la 3D, ouvert dans le noir. Elle dit « prête » ; sans réponse au bout d'une minute, on renonce.
+  function versLa3D(me) {
+    if (fantome.cadre) return;
+    const cadre = document.createElement("iframe");
+    const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+    cadre.src = `${local ? "/monde/3d/index.html" : "/monde/3d/"}?depart=train-fantome&depuis=kafmonde`;
+    cadre.title = "Armadillo";
+    cadre.setAttribute("allow", "fullscreen; autoplay");
+    Object.assign(cadre.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", border: "0", zIndex: "2147483000", background: "#040309", opacity: "0", pointerEvents: "none", transition: "opacity .9s" });
+    document.body.append(cadre);
+    Object.assign(fantome, { cadre, dedans: false, depuis: performance.now() });
+    fantome.minuteur = setTimeout(() => renoncerFantome(me), 60000);
+  }
+  function entrerDansLa3D() {
+    const cadre = fantome.cadre;
+    if (!cadre || fantome.dedans) return;
+    fantome.dedans = true;
+    clearTimeout(fantome.minuteur);
+    // Un temps de noir et la prochaine gare lue, puis le cadre (noir, lui aussi) prend la place, et le train repart.
+    setTimeout(() => {
+      if (fantome.cadre !== cadre) return;
+      cadre.style.pointerEvents = "auto";
+      cadre.style.opacity = "1";
+      setTimeout(() => {
+        if (fantome.cadre !== cadre) return;
+        cadre.contentWindow?.postMessage({ type: "armadillo3d:partir" }, location.origin);
+        cadre.focus();
+        cadre.contentWindow?.focus();
+        endTrip(false);
+        document.getElementById("mondeStage")?.style.setProperty("visibility", "hidden");
+      }, 950);
+    }, Math.max(0, 1700 - (performance.now() - fantome.depuis)));
+  }
+  // De la 3D au quai : un noir à soi, le cadre s'en va, et le prochain tour d'animate fait entrer le fantôme en gare.
+  function revenirDeLa3D() {
+    if (!fantome.cadre || fantome.demande) return;
+    const noir = document.createElement("div");
+    Object.assign(noir.style, { position: "fixed", inset: "0", background: "#040309", zIndex: "2147482999", opacity: "1", transition: "opacity 1.6s", pointerEvents: "none" });
+    document.body.append(noir);
+    document.getElementById("mondeStage")?.style.removeProperty("visibility");
+    fantome.cadre.remove();
+    Object.assign(fantome, { cadre: null, dedans: false, noir, demande: true });
+    endTrip(false);
+    window.focus();
+  }
+  function renoncerFantome(me) {
+    if (!fantome.cadre || fantome.dedans) return;
+    fantome.cadre.remove();
+    Object.assign(fantome, { cadre: null, dedans: false });
+    endTrip(true);
+    if (me) {
+      aboard.delete(me.id);
+      me.vanish = 0;
+      me.appear = performance.now();
+      say("fantome", me.body.x / K, lineAbove(me), "Le tunnel ne menait nulle part, ce soir. Le train fantôme t'a redéposé.", lastT, { dur: 3.4 });
+    }
+  }
+  addEventListener("message", (e) => {
+    if (!fantome.cadre || e.source !== fantome.cadre.contentWindow || e.origin !== location.origin) return;
+    if (e.data?.type === "armadillo3d:pret") entrerDansLa3D();
+    else if (e.data?.type === "armadillo3d:retour") revenirDeLa3D();
+  });
+  // Le retour : si la voie est libre, le fantôme entre en gare par la droite avec moi à sa vitre ; sinon, il m'a posé sans se montrer.
+  function retourFantome(me, t) {
+    if (!fantome.demande || !me) return;
+    fantome.demande = false;
+    const porte = 2;
+    if (!train && voieLibre(t)) {
+      Object.assign(fantome, { departure: t + PERIOD - T.arrive - 1, dir: -1, retour: true, porte, descend: true, vu: -1 });
+      setHeading(-1);
+      aboard.set(me.id, { car: Math.floor(porte / 2), side: porte % 2, at: t, x: me.body.x, lane: laneOf(me.body), arriving: true, fantome: true });
+      me.vanish = performance.now();
+      Object.assign(me.body, { x: P(DOORS[porte]), y: P(FRONT), vx: 0, vy: 0, sit: true });
+    } else {
+      aboard.delete(me.id);
+      me.vanish = 0;
+      me.appear = performance.now();
+      Object.assign(me.body, { x: P(DOORS[porte]), y: P(FRONT) - 6, vx: 0, vy: 0, sit: false });
+    }
+    const noir = fantome.noir;
+    fantome.noir = null;
+    setTimeout(() => { if (noir) noir.style.opacity = "0"; }, 500);
+    setTimeout(() => noir?.remove(), 2400);
+  }
+  // Assis à la vitre jusqu'à l'ouverture des portes (ou une touche), puis sur le quai, devant sa porte.
+  function descenteFantome(me, t, tr) {
+    if (!fantome.descend || !me) return;
+    const body = me.body;
+    const veut = body.k & (KEY.left | KEY.right | KEY.up | KEY.down | KEY.jump);
+    const ouvert = tr?.fantome && tr.state === "quai" && tr.doors > 0.6;
+    // (Le fantôme parti sans nous ouvrir, on descend quand même : jamais coincé à sa vitre.)
+    if (!aboard.has(me.id) || fantome.departure === null || ouvert || (veut && tr?.fantome && tr.state === "quai")) {
+      fantome.descend = false;
+      aboard.delete(me.id);
+      me.vanish = 0;
+      me.appear = performance.now();
+      Object.assign(body, { sit: false, vx: 0, vy: 0, x: P(DOORS[fantome.porte]), y: P(FRONT) });
+      say("fantome", DOORS[fantome.porte], lineAbove(me), "Le train fantôme repart sans un bruit.", t + 1.5, { dur: 2.8 });
+      return;
+    }
+    Object.assign(body, { x: P(DOORS[fantome.porte]), y: P(FRONT), vx: 0, vy: 0, sit: true });
+  }
+  // On quitte la gare autrement (une autre carte) : plus de fantôme, plus de cadre.
+  function oublierFantome() {
+    clearTimeout(fantome.minuteur);
+    fantome.cadre?.remove();
+    fantome.noir?.remove();
+    document.getElementById("mondeStage")?.style.removeProperty("visibility");
+    Object.assign(fantome, { departure: null, cadre: null, dedans: false, noir: null, demande: false, descend: false, appui: 0, vu: -1 });
+  }
+
   // Partir de la gare : le trajet s'efface, ceux qu'on avait fait monter redeviennent visibles.
   function leave() {
     here = false;
     endTrip(true);
+    oublierFantome();
     for (const id of aboard.keys()) {
       const person = lastCrowd.find((p) => p.id === id);
       if (person) person.vanish = 0;
