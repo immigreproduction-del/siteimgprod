@@ -810,11 +810,11 @@ export function creerVie(scene, decor, solides) {
     solides.push(w.solide);
   }
   placerTrain();
-  // Les voyageurs assis, dans chaque voiture : on ne les dessine que si l'on est à bord.
+  // Les voyageurs assis, dans chaque voiture : on ne les dessine que si l'on est à bord. Chacun sur une banquette (une rangée tous les 1,045 m, voir train.js), tourné vers l'avant ; les banquettes devant la place de l'arrivée, côté fenêtre, restent libres pour que la vue sur le paysage soit dégagée.
   const passagers = [];
   for (const w of rame.vehicules) {
     if (w.type !== "voiture") continue;
-    for (const [lx, lz, g] of [[-4.2, 0.72, 151], [-2.0, -0.72, 158], [-0.1, 0.72, 165], [1.8, -0.72, 172], [3.7, 0.72, 179], [4.6, -0.72, 186]]) {
+    for (const [lx, lz, g] of [[-4.18, 0.72, 151], [-2.09, 0.72, 158], [0, 0.72, 165], [2.09, -0.72, 172], [3.135, 0.72, 179], [4.18, -0.72, 186]]) {
       const f = creerFigurant(scene, g + w.d * 3);
       f.montrer(false);
       passagers.push({ w, lx, lz, f });
@@ -1035,7 +1035,7 @@ export function creerVie(scene, decor, solides) {
           q.vu = true;
           const c = Math.cos(q.w.yaw), s = Math.sin(q.w.yaw), g = q.w.g.position;
           const yl = q.w.g.userData.YP + 0.22;
-          q.f.maj(g.x + c * q.lx + s * q.lz, g.y + yl + Math.sin(q.w.pente) * q.lx, g.z - s * q.lx + c * q.lz, 0, 0, camera, now, dt, etat.teinte, true, q.lx > 0 ? c : -c, q.lx > 0 ? -s : s);
+          q.f.maj(g.x + c * q.lx + s * q.lz, g.y + yl + Math.sin(q.w.pente) * q.lx, g.z - s * q.lx + c * q.lz, 0, 0, camera, now, dt, etat.teinte, true, c, -s);
         }
         // La marche du train : tout ce qui bouge suit la distance parcourue.
         const pas2 = train.d - avant;
