@@ -731,4 +731,32 @@ export function peinture(largeurPx, hauteurPx, dessine) {
   t.anisotropy = 12;
   return t;
 }
+/* Le papier peint de la salle d'attente de la gare, comme dans l'intro de RDR1 : un fond crème, un treillis de losanges fins, une petite fleur dans chacun.
+   Les coordonnées de texture sont en mètres : un motif fait 40 cm. */
+let papierLosangesFait = null;
+export function papierLosanges() {
+  if (papierLosangesFait) return papierLosangesFait;
+  const t = peinture(256, 256, (g, W) => {
+    g.fillStyle = "#cdb98f";
+    g.fillRect(0, 0, W, W);
+    g.strokeStyle = "rgba(122, 94, 58, 0.55)";
+    g.lineWidth = 3;
+    g.beginPath();
+    for (const [a, b, c, d] of [[0, W / 2, W / 2, 0], [W / 2, 0, W, W / 2], [W, W / 2, W / 2, W], [W / 2, W, 0, W / 2]]) { g.moveTo(a, b); g.lineTo(c, d); }
+    g.stroke();
+    g.fillStyle = "rgba(140, 82, 52, 0.7)";
+    for (const [x, y] of [[W / 2, W / 2], [0, 0], [W, 0], [0, W], [W, W]]) {
+      for (let k = 0; k < 4; k += 1) {
+        const a = (k * Math.PI) / 2;
+        g.beginPath();
+        g.ellipse(x + Math.cos(a) * 9, y + Math.sin(a) * 9, 7, 4, a, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / 0.4, 1 / 0.4);
+  papierLosangesFait = t;
+  return t;
+}
 export const POLICE = '"Oswald", Impact, "Arial Narrow", sans-serif';

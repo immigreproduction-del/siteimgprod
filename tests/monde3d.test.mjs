@@ -173,8 +173,27 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
     // Le saloon a ses portes à lui, et sa pièce est faite sur mesure.
     if (p.entrees) {
       for (const q of p.entrees) {
-        const dehors = { x: q.lx - q.nx * 0.5, y: q.ly, z: q.lz - q.nz * 0.5 };
+        // Dans la pièce, on entre dans le sens ln quand elle n'est pas tournée comme la ville (la gare).
+        const [nx, nz] = q.ln || [q.nx, q.nz];
+        const dehors = { x: q.lx - nx * 0.5, y: q.ly, z: q.lz - nz * 0.5 };
         assert.equal(IP.sortDeLaPiece(p, dehors), q, `${id} : la porte (${q.lx}, ${q.lz}) mène dehors`);
+        if (p.surMesure) continue;
+        // Une pièce ordinaire à deux portes : chacune se pousse de dehors ; par chacune on entre, on avance, et l'on ressort.
+        const c2 = F.creerCorps(q.x - q.nx * 3, q.z - q.nz * 3);
+        c2.y = F.solSous(solides, c2.x, c2.z, 3);
+        let pousse2 = false;
+        for (let t = 0; t < 2.5 && !pousse2; t += 1 / 60) {
+          F.pas(c2, { x: q.nx, z: q.nz, saut: false }, solides, 1 / 60, null);
+          pousse2 = IP.pousseLaPorte(q, c2);
+        }
+        assert.ok(pousse2, `${id} : on atteint sa porte de dehors (${q.x}, ${q.z})`);
+        const sp = F.prepare(IP.solidesPiece(p));
+        const d = F.creerCorps(q.lx + nx, q.lz + nz);
+        for (let t = 0; t < 2 && IP.sortDeLaPiece(p, d) !== q; t += 1 / 60) F.pas(d, { x: -nx, z: -nz, saut: false }, sp, 1 / 60, IP.limitesPiece(p));
+        assert.equal(IP.sortDeLaPiece(p, d), q, `${id} : on ressort par la porte (${q.lx}, ${q.lz})`);
+        const m = F.creerCorps(q.lx + nx, q.lz + nz);
+        for (let t = 0; t < 0.4; t += 1 / 60) F.pas(m, { x: nx, z: nz, saut: false }, sp, 1 / 60, IP.limitesPiece(p));
+        assert.ok((m.x - q.lx) * nx + (m.z - q.lz) * nz > 2, `${id} : on avance dans la pièce par la porte (${q.lx}, ${q.lz})`);
       }
       assert.equal(IP.sortDeLaPiece(p, { x: -1, y: 0, z: 0 }), null, "et le milieu de la salle, non");
       continue;

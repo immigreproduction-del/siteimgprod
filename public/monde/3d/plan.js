@@ -87,6 +87,8 @@ export const BATIMENTS = [
     porche: [[66, 70], [172, 70], [172, 236], [186, 236], [186, 428], [91, 428], [91, 560], [66, 560]],
     deckH: 0.6, auvent: 3.4,
     poteaux: [[184, 250], [184, 277], [184, 321], [184, 349], [97, 160], [97, 192], [97, 224], [97, 256], [97, 288], [97, 320], [97, 352]],
+    // La rambarde du porche sur la rue, ouverte devant les marches (intro de RDR1).
+    gardes: [[[184, 250], [184, 277]], [[184, 321], [184, 349]]],
     marches: [
       // Le perron du hall, une marche au-dessus du quai.
       { poly: rect(97, 246, 115, 352), h: 0.84 },

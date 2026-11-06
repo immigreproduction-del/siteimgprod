@@ -424,14 +424,17 @@ function changerDeMonde(cible) {
       // Par la porte qu'on a poussée, et à son étage.
       const e = porteVisee || P0.entrees[0];
       porteQuittee = e;
-      Object.assign(corps, { x: e.lx + e.nx * 1.0, z: e.lz + e.nz * 1.0, y: e.ly, yVu: e.ly, solVu: e.ly, solY: e.ly, vx: 0, vy: 0, vz: 0, ox: 0, oz: 0 });
+      // Dans la pièce, on avance dans le sens ln (une pièce ordinaire n'est pas tournée comme la ville), ou à défaut dans celui de la porte.
+      const [lnx, lnz] = e.ln || [e.nx, e.nz];
+      Object.assign(corps, { x: e.lx + lnx * 1.0, z: e.lz + lnz * 1.0, y: e.ly, yVu: e.ly, solVu: e.ly, solY: e.ly, vx: 0, vy: 0, vz: 0, ox: 0, oz: 0 });
     } else {
       const [x, z] = entreeDansLaPiece(P0);
       Object.assign(corps, { x, z, y: 0, yVu: 0, solVu: 0, solY: 0, vx: 0, vy: 0, vz: 0 });
     }
     vue.dehors = { lacet: vue.lacet, tangage: vue.tangage, distance: vue.distance };
     // On regarde la pièce dans le sens où l'on vient d'y entrer.
-    vue.lacet = vue.lacetVise = P0.entrees ? Math.atan2(porteQuittee.nx, -porteQuittee.nz) : 0;
+    const sens = porteQuittee?.ln || [porteQuittee?.nx, porteQuittee?.nz];
+    vue.lacet = vue.lacetVise = P0.entrees ? Math.atan2(sens[0], -sens[1]) : 0;
     vue.tangage = P0.camera?.tangage ?? 0.5;
     vue.distance = P0.camera?.distance ?? Math.max(13, Math.min(21, Math.max(piece.p.w, piece.p.d) * 1.35));
     perso.mettreDans(piece.scene);

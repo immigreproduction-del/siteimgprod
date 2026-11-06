@@ -7,7 +7,7 @@ import { creerFigurant } from "./perso.js";
 import { prepare, solSous } from "./physique.js";
 import { emprise, limitesPiece, solidesPiece } from "./interieurs-plan.js";
 import { ajouterEtage } from "./etages.js";
-import { lames } from "./saloon-dedans.js";
+import { lames, leDehors } from "./saloon-dedans.js";
 import { Fabrique } from "./fabrique.js";
 
 const couleurPlanches = (hex, k) => { const c = new THREE.Color(hex); c.offsetHSL(0, 0, k); return `#${c.getHexString()}`; };
@@ -47,20 +47,24 @@ export function construirePiece(p) {
   const occultants = [];
   const couleurHaut = p.mur.haut || p.mur.couleur;
   const mursDef = [
-    { a: [-w / 2, -d / 2], b: [w / 2, -d / 2] }, { a: [w / 2, -d / 2], b: [w / 2, d / 2] }, { a: [w / 2, d / 2], b: [-w / 2, d / 2], porte: true }, { a: [-w / 2, d / 2], b: [-w / 2, -d / 2] },
+    { a: [-w / 2, -d / 2], b: [w / 2, -d / 2], porte: p.porteNord || null }, { a: [w / 2, -d / 2], b: [w / 2, d / 2] }, { a: [w / 2, d / 2], b: [-w / 2, d / 2], porte: { u, l: lp } }, { a: [-w / 2, d / 2], b: [-w / 2, -d / 2] },
   ];
   for (const md of mursDef) {
     const g = new THREE.Group();
     scene.add(g);
-    const B = atelier(g, { texture: p.mur.texture, mur: couleurHaut, clair: "#b98a54", plancher: p.sol, sombre: "#54392a", toit: "#5e4a3e", base: "#6d4a30", bois: "#6f4a2e" });
+    const B = atelier(g, { texture: p.mur.texture, mur: couleurHaut, clair: "#b98a54", plancher: p.sol, sombre: "#54392a", toit: "#5e4a3e", base: p.mur.base || "#6d4a30", bois: "#6f4a2e" });
+    // Le papier peint à losanges de la gare (intro de RDR1) : les boîtes des murs ont des coordonnées de texture en mètres.
+    // Une matière par mur : chacun s'efface seul devant la caméra.
+    if (p.mur.papier) B.m.mur = K.toon("#ffffff", { map: K.papierLosanges(), rugueux: 0.85, pied: 0 });
     const dx = md.b[0] - md.a[0], dz = md.b[1] - md.a[1], L = Math.hypot(dx, dz);
     const nx = -dz / L, nz = dx / L; // vers l'intérieur
     const r = new THREE.Group();
     r.position.set((md.a[0] + md.b[0]) / 2, 0, (md.a[1] + md.b[1]) / 2);
     r.rotation.y = Math.atan2(nx, nz);
     g.add(r);
-    // Le mur, en boîtes, avec le trou de la porte dans celui du sud. Dans ce repère, +x est à droite de qui regarde le mur depuis la pièce.
-    const parts = md.porte ? [[-w / 2, u - lp / 2], [u + lp / 2, w / 2]].map(([x1, x2]) => (r.rotation.y !== 0 ? [-x2, -x1] : [x1, x2])) : [[-L / 2, L / 2]];
+    // Le mur, en boîtes, avec le trou de la porte dans celui du sud (et dans celui du nord, s'il en a une). Dans ce repère, +x est à droite de qui regarde le mur depuis la pièce.
+    const pt = md.porte;
+    const parts = pt ? [[-w / 2, pt.u - pt.l / 2], [pt.u + pt.l / 2, w / 2]].map(([x1, x2]) => (r.rotation.y !== 0 ? [-x2, -x1] : [x1, x2])) : [[-L / 2, L / 2]];
     for (const [x1, x2] of parts) {
       if (x2 - x1 < 0.01) continue;
       const pan = B.boite(x2 - x1, h, 0.3, B.m.mur, r, B.m.encre, 0.01);
@@ -69,23 +73,22 @@ export function construirePiece(p) {
       B.boite(x2 - x1, 0.08, 0.07, B.m.clair, r, B.m.encre, 0.006).position.set((x1 + x2) / 2, 0.88, 0.03);
       B.boite(x2 - x1, 0.12, 0.07, B.m.clair, r, B.m.encre, 0.006).position.set((x1 + x2) / 2, h - 0.06, 0.03);
     }
-    if (md.porte) {
-      const ux = r.rotation.y !== 0 ? -u : u;
-      for (const s of [-1, 1]) B.boite(0.14, 2.6, 0.34, B.m.clair, r).position.set(ux + s * (lp / 2 + 0.07), 1.3, -0.15);
-      B.boite(lp + 0.28, 0.16, 0.34, B.m.clair, r).position.set(ux, 2.66, -0.15);
-      B.boite(lp, Math.max(0.01, h - 2.74), 0.3, B.m.mur, r, null).position.set(ux, (2.74 + h) / 2, -0.15);
+    if (pt) {
+      const ux = r.rotation.y !== 0 ? -pt.u : pt.u;
+      for (const s of [-1, 1]) B.boite(0.14, 2.6, 0.34, B.m.clair, r).position.set(ux + s * (pt.l / 2 + 0.07), 1.3, -0.15);
+      B.boite(pt.l + 0.28, 0.16, 0.34, B.m.clair, r).position.set(ux, 2.66, -0.15);
+      B.boite(pt.l, Math.max(0.01, h - 2.74), 0.3, B.m.mur, r, null).position.set(ux, (2.74 + h) / 2, -0.15);
     }
-    K.fusionner(g);
+    // Le mur n'est fondu qu'après les meubles : ce qui y est accroché (plus bas) s'efface avec lui.
     const ep = 0.32;
     const poly = [[md.a[0] - nx * ep, md.a[1] - nz * ep], [md.b[0] - nx * ep, md.b[1] - nz * ep], [md.b[0], md.b[1]], [md.a[0], md.a[1]]];
     const o = { groupe: g, poly, h: h + 2, opacite: 1, vise: 1, matieres: [], dos: { x: md.a[0], z: md.a[1], nx, nz } };
-    g.traverse((c) => { if (c.material && !o.matieres.includes(c.material)) o.matieres.push(c.material); });
-    for (const mt of o.matieres) mt.userData.transparente = mt.transparent;
     occultants.push(o);
   }
   // Le seuil, et ce qu'on voit par la porte.
   const seuil = boite(lp + 0.3, 0.05, 0.5, A.uni("#8a6a44"));
   seuil.position.set(u, 0.02, d / 2 + 0.14);
+  if (p.porteNord) boite(p.porteNord.l + 0.3, 0.05, 0.5, A.uni("#8a6a44")).position.set(p.porteNord.u, 0.02, -d / 2 - 0.14);
 
   // ---- Les meubles.
   const lampes = [], rais = [], miroirs = [];
@@ -526,23 +529,115 @@ export function construirePiece(p) {
       boite(me.w, 2.2, 0.03, A.uni("#d8cfb6"), g, m.encre, 0.008).position.y = 1.15;
       for (let k = -2; k <= 2; k += 1) boite(0.02, 2.16, 0.04, A.uni("#b5ab92"), g, null).position.set((k * me.w) / 5, 1.15, 0);
     },
+    roue(g, e, me) {
+      const y = me.y ?? 2.6, bois = A.uni("#4a2e1a");
+      const jante = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.05, 6, 28), bois);
+      jante.rotation.x = Math.PI / 2;
+      jante.position.y = y;
+      g.add(jante);
+      const moyeu = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.18, 10), bois);
+      moyeu.position.y = y;
+      g.add(moyeu);
+      for (let k = 0; k < 10; k += 1) {
+        const a = (k / 10) * Math.PI * 2;
+        const rayon = boite(0.64, 0.04, 0.04, bois, g, null);
+        rayon.position.set(Math.cos(a) * 0.4, y, Math.sin(a) * 0.4);
+        rayon.rotation.y = -a;
+      }
+      for (let k = 0; k < 8; k += 1) {
+        const a = ((k + 0.5) / 8) * Math.PI * 2;
+        boite(0.06, 0.17, 0.06, blanc, g, null).position.set(Math.cos(a) * 0.74, y + 0.13, Math.sin(a) * 0.74);
+        const f = boite(0.035, 0.06, 0.035, A.lampe, g, null);
+        f.castShadow = false;
+        f.position.set(Math.cos(a) * 0.74, y + 0.25, Math.sin(a) * 0.74);
+      }
+      for (let k = 0; k < 4; k += 1) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        poutre([Math.cos(a) * 0.7, y, Math.sin(a) * 0.7], [0, h - 0.02, 0], 0.022, 0.022, ferLampe, g, null);
+      }
+      const halo = K.lueur("rgba(255, 214, 140, 0.8)", 3.4);
+      halo.position.y = y + 0.2;
+      g.add(halo);
+      halo.userData.vivant = true;
+      ajouteLampe(g, 0, y - 0.1, 0, { r: 11, c: [1, 0.74, 0.46], i: 2.6, phase: (lampes.length % 9) + 1 });
+    },
+    crane(g, e, me) {
+      const y = me.y ?? 2.9, os = A.uni("#e2d6ba"), plaqueM = A.uni("#3d2616");
+      const plaque = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 14), plaqueM);
+      plaque.rotation.x = Math.PI / 2;
+      plaque.scale.set(1, 1, 1.15);
+      plaque.position.set(0, y, 0.03);
+      g.add(plaque);
+      boite(0.25, 0.15, 0.14, os, g, null).position.set(0, y + 0.09, 0.12);
+      boite(0.15, 0.32, 0.12, os, g, null).position.set(0, y - 0.1, 0.14);
+      for (const s of [-1, 1]) {
+        boite(0.055, 0.05, 0.03, fer, g, null).position.set(s * 0.06, y + 0.05, 0.2);
+        poutre([s * 0.1, y + 0.12, 0.12], [s * 0.42, y + 0.16, 0.15], 0.06, 0.05, os, g, null);
+        poutre([s * 0.42, y + 0.16, 0.15], [s * 0.66, y + 0.36, 0.12], 0.045, 0.04, os, g, null);
+        poutre([s * 0.66, y + 0.36, 0.12], [s * 0.72, y + 0.47, 0.1], 0.03, 0.03, fer, g, null);
+      }
+    },
     tete(g, e, me) {
       boite(0.42, 0.5, 0.05, A.uni("#6f4426"), g).position.set(0, (me.y ?? 2.4) + 0.1, 0.02);
       boite(0.22, 0.42, 0.4, A.uni("#7a5a3a"), g).position.set(0, me.y ?? 2.4, 0.2);
       for (const s of [-1, 1]) poutre([s * 0.1, (me.y ?? 2.4) + 0.2, 0.15], [s * 0.42, (me.y ?? 2.4) + 0.65, 0.15], 0.04, 0.05, A.uni("#d9c294"), g);
     },
   };
+  /* Ce qui est accroché à un mur (une fenêtre, un tableau, un trophée) va dans le groupe de ce mur : quand le mur s'efface devant la caméra,
+     il part avec lui au lieu de flotter dans le vide. Les murs sont dans l'ordre nord, est, sud, ouest. */
+  const murDe = (me) => {
+    if (!MURAUX.has(me.t)) return null;
+    const ecarts = [Math.abs(me.z + d / 2), Math.abs(me.x - w / 2), Math.abs(me.z - d / 2), Math.abs(me.x + w / 2)];
+    const i = ecarts.indexOf(Math.min(...ecarts));
+    return ecarts[i] < 0.45 ? occultants[i] : null;
+  };
   for (const me of p.meubles) {
     const g = new THREE.Group();
     g.position.set(me.x, 0, me.z);
     g.rotation.y = ((me.q ?? 0) * Math.PI) / 2;
-    groupe.add(g);
+    const mur = murDe(me);
+    (mur ? mur.groupe : groupe).add(g);
     const fait = faire[me.t];
     if (!fait) throw new Error(`meuble inconnu : ${me.t}`);
     const e = SANS[me.t] ? { w: me.w, h: me.y } : emprise(me);
     fait(g, e, me);
+    if (mur) g.traverse((c) => { if (c.isMesh) c.userData.mural = true; });
   }
   K.fusionner(groupe);
+  /* Chaque mur, avec ce qui y pend. Les matières partagées avec le reste de la pièce y sont remplacées par leurs jumelles (K.jumelle), qui ont leur propre coupe ;
+     ce qui ne se coupe pas (une vitre éclairée, un rai de soleil) reste à part et disparaît d'un coup quand la coupe passe sous la fenêtre. */
+  for (const o of occultants) {
+    const g = o.groupe, jumelles = new Map(), entiers = [];
+    g.traverse((c) => {
+      if (!c.isMesh || !c.userData.mural) return;
+      if (c.material.userData?.g) {
+        if (!jumelles.has(c.material)) jumelles.set(c.material, K.jumelle(c.material));
+        c.material = jumelles.get(c.material);
+      } else {
+        c.userData.vivant = true;
+        entiers.push(c);
+      }
+    });
+    K.fusionner(g);
+    g.traverse((c) => { if (c.material && !c.userData.vivant && !o.matieres.includes(c.material)) o.matieres.push(c.material); });
+    for (const mt of o.matieres) mt.userData.transparente = mt.transparent;
+    if (entiers.length) {
+      g.updateMatrixWorld(true);
+      (o.entiers ||= []).push(...entiers.map((m) => ({ m, y: Math.max(1.1, new THREE.Box3().setFromObject(m).min.y) })));
+    }
+  }
+  /* Une pièce à deux portes face à face (la gare) : l'une est toujours au fond, et l'on y verrait le noir. On y voit le jour, peint sur un fond
+     posé dehors, à deux mètres. Il part avec son mur quand celui-ci s'efface : il serait alors entre la caméra et la pièce. */
+  if (p.porteNord) {
+    const jour = new THREE.MeshBasicMaterial({ color: "#ffffff", map: leDehors() });
+    for (const [i, px, pz, rot] of [[2, u, d / 2 + 2.2, Math.PI], [0, p.porteNord.u, -d / 2 - 2.2, 0]]) {
+      const v = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.6), jour);
+      v.position.set(px, 1.7, pz);
+      v.rotation.y = rot;
+      scene.add(v);
+      (occultants[i].entiers ||= []).push({ m: v, y: 3 });
+    }
+  }
 
   // Les battants du saloon.
   const pivots = [];
@@ -614,7 +709,9 @@ export function construirePiece(p) {
     },
   };
 }
-const SANS = { tapis: 1, lustre: 1, miroir: 1, tableau: 1, fenetre: 1, rideau: 1, lampe: 1, tete: 1 };
+const SANS = { tapis: 1, lustre: 1, miroir: 1, tableau: 1, fenetre: 1, rideau: 1, lampe: 1, tete: 1, roue: 1, crane: 1 };
+// Ce qui s'accroche à un mur, et s'efface avec lui.
+const MURAUX = new Set(["fenetre", "tableau", "tete", "crane"]);
 const JETON = new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8);
 const VERRE = new THREE.CylinderGeometry(0.04, 0.03, 0.12, 8);
 const BOUTEILLE = new THREE.CylinderGeometry(0.03, 0.05, 0.32, 8);

@@ -3,7 +3,7 @@
    et sur un mur, u est la distance au milieu, vers la droite de qui le regarde de dehors. La ville est tenue : rien n'y est en ruine, simplement patiné par le vent et le soleil. */
 import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
-import { atelier, geoPoteauPorche, geoPommeau, geoBarreau } from "./pieces.js";
+import { atelier, geoPoteauPorche, geoPommeau, geoBarreau, MONDE } from "./pieces.js";
 
 import * as K from "./kit.js";
 
@@ -548,6 +548,180 @@ function maisonEst(id, couleurs, nom, hauteur) {
 }
 
 // ---------------------------------------------------------------------------------------- la gare
+/* Habiller l'intérieur d'un mur (repère r, +z dehors) : des bandes [y0, y1, matière, pas de la texture], découpées autour des trous. Le revêtement est à 32 cm dedans,
+   tourné vers la pièce : assez loin pour que le mur, que K.fusionner tord un peu, ne le traverse jamais. */
+const DEDANS = -0.32;
+function revetir(r, L, trous, bandes) {
+  const coupes = [...new Set([-L / 2, L / 2, ...trous.flatMap((t) => [t.u - t.l / 2, t.u + t.l / 2]).map((u) => Math.max(-L / 2, Math.min(L / 2, u)))])].sort((a, b) => a - b);
+  for (const [ya, yb, matiere, pas] of bandes) {
+    const pos = [], uv = [];
+    for (let k = 1; k < coupes.length; k += 1) {
+      const ua = coupes[k - 1], ub = coupes[k], um = (ua + ub) / 2;
+      if (ub - ua < 0.01) continue;
+      // Ce qui reste de la bande sur cette tranche, une fois ôtés les trous qui la traversent.
+      let libres = [[ya, yb]];
+      for (const t of trous) {
+        if (Math.abs(um - t.u) > t.l / 2) continue;
+        libres = libres.flatMap(([a, b]) => [[a, Math.min(b, t.y0)], [Math.max(a, t.y1), b]].filter(([c, d]) => d - c > 0.01));
+      }
+      for (const [a, b] of libres) {
+        const A0 = [ua, a], B0 = [ub, a], C0 = [ub, b], D0 = [ua, b];
+        for (const [x, y] of [A0, C0, B0, A0, D0, C0]) { pos.push(x, y, DEDANS); uv.push(-x / pas, y / pas); }
+      }
+    }
+    if (!pos.length) continue;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, matiere);
+    mesh.receiveShadow = true;
+    r.add(mesh);
+  }
+}
+// Les morceaux d'une ligne à la hauteur y, le long d'un mur, qui ne passent devant aucun trou.
+const horsDesTrous = (L, trous, y) => {
+  let libres = [[-L / 2, L / 2]];
+  for (const t of trous) {
+    if (y < t.y0 || y > t.y1) continue;
+    libres = libres.flatMap(([a, b]) => [[a, Math.min(b, t.u - t.l / 2 - 0.2)], [Math.max(a, t.u + t.l / 2 + 0.2), b]].filter(([c, d]) => d - c > 0.05));
+  }
+  return libres;
+};
+
+/* La salle d'attente, telle qu'on la voit de dehors par ses deux portes ouvertes (intro de RDR1, quand John descend du train) : le papier peint
+   à losanges au-dessus d'un lambris sombre, le plafond à solives, une roue de chariot pendue en lustre, les longs bancs à dossier contre les murs,
+   le guichet au fond, et le crâne de longhorn sur sa plaque, au-dessus de la porte de la rue. On y entre par l'une ou l'autre porte : la pièce
+   elle-même est dans interieurs-plan.js, et elle a la même disposition. */
+function salleDAttente(c, hall, hHall, H, PERRON, PORTE_RUE, PORTE_QUAI, fenetres) {
+  const { A, groupe } = c;
+  const xs = hall.map((p) => p[0]), zs = hall.map((p) => p[1]);
+  const x1 = Math.min(...xs) - DEDANS, x2 = Math.max(...xs) + DEDANS, z1 = Math.min(...zs) - DEDANS, z2 = Math.max(...zs) + DEDANS;
+  const xm = (x1 + x2) / 2, zm = (z1 + z2) / 2;
+  const sol = PERRON, plafond = hHall - 0.4, cimaise = sol + 1.05;
+  const papierM = K.toon("#ffffff", { map: K.papierLosanges(), rugueux: 0.85, pied: 0 });
+  const lambrisM = A.bois("#55361f", { debout: true, nb: 9 });
+  const sombre = A.uni("#3d2616"), bois = A.uni("#4a2e1a"), fer = A.uni("#2c2926"), os = A.uni("#e2d6ba");
+  const sol4 = [[x1, z1], [x2, z1], [x2, z2], [x1, z2]];
+  // Le plancher, plus sombre que celui du quai ; le plafond de planches, et ses solives.
+  A.plancher(sol4, sol - 0.12, sol, 0, A.bois("#6b4628", { nb: 5 }));
+  A.plancher(sol4, plafond, plafond + 0.06, 0, A.uni("#5b3c23"), groupe, null);
+  for (let z = z1 + 0.55; z < z2 - 0.2; z += 1.3) A.boite(x2 - x1, 0.2, 0.14, sombre, groupe, null).position.set(xm, plafond - 0.1, z);
+  // Les murs, dedans : le lambris jusqu'à la cimaise, le papier au-dessus, autour des portes et des fenêtres.
+  const ouvertures = [PORTE_RUE, PORTE_QUAI, ...fenetres];
+  const reperes = [];
+  for (let i = 0; i < 4; i += 1) {
+    const r = A.milieuMur(hall, i);
+    reperes.push(r);
+    const L = r.userData.L + 2 * DEDANS, trous = ouvertures.filter((t) => t.i === i);
+    revetir(r, L, trous, [[sol, cimaise, lambrisM, 2], [cimaise, plafond, papierM, 1]]);
+    for (const [a, b] of horsDesTrous(L, trous, cimaise)) A.boite(b - a, 0.07, 0.05, sombre, r, null).position.set((a + b) / 2, cimaise, DEDANS - 0.02);
+    for (const [a, b] of horsDesTrous(L, trous, sol + 0.08)) A.boite(b - a, 0.14, 0.04, sombre, r, null).position.set((a + b) / 2, sol + 0.07, DEDANS - 0.02);
+    // L'embrasure des fenêtres, entre le mur et le revêtement.
+    for (const t of trous) {
+      if (t.type !== "fenetre") continue;
+      const zc = (DEDANS - 0.12) / 2, ep = -DEDANS - 0.1;
+      for (const s of [-1, 1]) A.boite(0.04, t.y1 - t.y0, ep, sombre, r, null).position.set(t.u + s * (t.l / 2 + 0.02), (t.y0 + t.y1) / 2, zc);
+      for (const y of [t.y0 - 0.02, t.y1 + 0.02]) A.boite(t.l + 0.08, 0.04, ep, sombre, r, null).position.set(t.u, y, zc);
+    }
+  }
+  // Les longs bancs à dossier : contre le mur de la rue et contre celui du quai, de part et d'autre des portes.
+  for (const [a, b] of [[zm + 1.75, zm + 5.6], [zm - 3.85, zm - 1.75]]) A.banc([x2 - 0.3, a], [x2 - 0.3, b], sol);
+  for (const [a, b] of [[zm - 1.85, zm - 3.9], [zm + 5.6, zm + 1.85]]) A.banc([x1 + 0.3, a], [x1 + 0.3, b], sol);
+  // Et une paire dos à dos, au milieu de la moitié sud.
+  A.banc([xm - 0.3, zm + 2.7], [xm - 0.3, zm + 5.3], sol);
+  A.banc([xm + 0.3, zm + 5.3], [xm + 0.3, zm + 2.7], sol);
+  // Le guichet, au fond, côté marchandises : un comptoir, sa grille, son écriteau.
+  {
+    const zg = z1 + 2.4, w = x2 - x1 - 1.6;
+    A.boite(w, 1.08, 0.6, A.bois("#5e3b20", { debout: true, nb: 8 }), groupe).position.set(xm, sol + 0.54, zg);
+    A.boite(w + 0.1, 0.07, 0.72, sombre, groupe).position.set(xm, sol + 1.11, zg);
+    for (let k = 0; k <= 6; k += 1) A.boite(0.05, 1.3, 0.05, k % 3 ? fer : sombre, groupe, null).position.set(xm - w / 2 + (k * w) / 6, sol + 1.8, zg);
+    A.boite(w, 0.08, 0.06, sombre, groupe, null).position.set(xm, sol + 2.47, zg);
+    A.panneau([xm - 1.1, zg + 0.04], [xm + 1.1, zg + 0.04], sol + 2.55, sol + 2.95, "TICKETS", { deuxFaces: true, fond: "#e4d6b4", taille: 0.7 });
+  }
+  // La roue de chariot, pendue en lustre au-dessus du passage, ses bougies, ses chaînes.
+  {
+    const y = plafond - 1.15;
+    const roue = new THREE.Group();
+    roue.position.set(xm, y, zm);
+    groupe.add(roue);
+    const jante = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.05, 6, 28), bois);
+    jante.rotation.x = Math.PI / 2;
+    roue.add(jante);
+    roue.add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.18, 10), bois));
+    for (let k = 0; k < 10; k += 1) {
+      const a = (k / 10) * Math.PI * 2;
+      const rayon = A.boite(0.64, 0.04, 0.04, bois, roue, null);
+      rayon.position.set(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4);
+      rayon.rotation.y = -a;
+    }
+    for (let k = 0; k < 8; k += 1) {
+      const a = ((k + 0.5) / 8) * Math.PI * 2;
+      A.boite(0.06, 0.17, 0.06, A.uni("#eee2c4"), roue, null).position.set(Math.cos(a) * 0.74, 0.13, Math.sin(a) * 0.74);
+      A.boite(0.035, 0.06, 0.035, A.lampe, roue, null).position.set(Math.cos(a) * 0.74, 0.25, Math.sin(a) * 0.74);
+    }
+    for (let k = 0; k < 4; k += 1) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      A.poutre([xm + Math.cos(a) * 0.7, y, zm + Math.sin(a) * 0.7], [xm, plafond - 0.02, zm], 0.022, 0.022, fer, groupe, null);
+    }
+    // La nuit, ses bougies éclairent la salle comme une lanterne : on la voit briller par les portes.
+    MONDE.lanternes.push(new THREE.Vector3(xm, y + 0.2, zm));
+  }
+  // Le crâne de longhorn sur sa plaque, au-dessus et à gauche de la porte de la rue, quand on vient du quai.
+  {
+    const r = reperes[PORTE_RUE.i];
+    const g = new THREE.Group();
+    g.position.set(PORTE_RUE.u + PORTE_RUE.l / 2 + 0.6, PORTE_RUE.y1 + 0.32, DEDANS - 0.02);
+    g.rotation.y = Math.PI;
+    r.add(g);
+    const plaque = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 14), sombre);
+    plaque.rotation.x = Math.PI / 2;
+    plaque.scale.set(1, 1, 1.15);
+    plaque.position.z = 0.03;
+    g.add(plaque);
+    A.boite(0.25, 0.15, 0.14, os, g, null).position.set(0, 0.09, 0.12);
+    A.boite(0.15, 0.32, 0.12, os, g, null).position.set(0, -0.1, 0.14);
+    for (const s of [-1, 1]) {
+      A.boite(0.055, 0.05, 0.03, fer, g, null).position.set(s * 0.06, 0.05, 0.2);
+      A.poutre([s * 0.1, 0.12, 0.12], [s * 0.42, 0.16, 0.15], 0.06, 0.05, os, g, null);
+      A.poutre([s * 0.42, 0.16, 0.15], [s * 0.66, 0.36, 0.12], 0.045, 0.04, os, g, null);
+      A.poutre([s * 0.66, 0.36, 0.12], [s * 0.72, 0.47, 0.1], 0.03, 0.03, fer, g, null);
+    }
+  }
+  // Les avis punaisés : sur le mur du quai à côté de la porte, et entre deux fenêtres côté rue.
+  const avis = (r, u, y, n) => {
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.7), affiche(n));
+    f.position.set(u, y, DEDANS - 0.015);
+    f.rotation.y = Math.PI;
+    r.add(f);
+  };
+  avis(reperes[PORTE_QUAI.i], -2.1, sol + 1.75, 4);
+  avis(reperes[PORTE_QUAI.i], -2.75, sol + 1.6, 0);
+  avis(reperes[PORTE_RUE.i], 3.45, sol + 1.7, 2);
+  // Les battants des deux portes, ouverts en grand vers l'intérieur. Ceux du quai sont vitrés, et verts comme le mur.
+  const battants = (t, couleur, vitree) => {
+    const r = reperes[t.i];
+    // Le chambranle va du dehors jusqu'au revêtement : on ne voit pas l'épaisseur du mur.
+    const gc = new THREE.Group();
+    gc.position.z = (DEDANS + 0.1) / 2;
+    r.add(gc);
+    A.cadrePorte(gc, t.u, t.l, t.y0, t.y1, 0.2, 0.12 - DEDANS, gc);
+    const mat = A.bois(couleur, { debout: true, nb: 6 }), h = t.y1 - t.y0 - 0.04, lv = t.l / 2 - 0.03;
+    for (const s of [-1, 1]) {
+      const g = new THREE.Group();
+      g.position.set(t.u + s * (t.l / 2 - 0.02), t.y0 + 0.02, DEDANS - 0.06);
+      g.rotation.y = -s * 1.38;
+      r.add(g);
+      A.boite(lv, h, 0.05, mat, g).position.set((-s * lv) / 2, h / 2, 0);
+      for (const y of vitree ? [0.28, 0.52] : [0.28, 0.72]) A.boite(lv - 0.12, 0.08, 0.075, sombre, g, null).position.set((-s * lv) / 2, h * y, 0);
+      if (vitree) A.boite(lv - 0.24, h * 0.34, 0.07, A.vitre, g, null).position.set((-s * lv) / 2, h * 0.75, 0);
+    }
+  };
+  battants(PORTE_RUE, "#3b2a1c", false);
+  battants(PORTE_QUAI, "#3f6a3e", true);
+}
+
 function gare() {
   const c = chantier("gare", { texture: "clins", mur: "#556f3f", murHaut: "#5f7a44", clair: "#d0913f", plancher: "#bb7d3a", sombre: "#5c3a20", toit: "#6d5848", base: "#3f3722", bois: "#3f6a3e", rampe: "#d0913f" });
   const { A, b, groupe, auvent } = c;
@@ -559,17 +733,18 @@ function gare() {
   // ---- Le grand hall, au milieu : le vert des clins, ses grandes fenêtres, ses portes des deux côtés.
   const hall = R(115, 246, 168, 352);   // 0 le nord, 1 l'est sur la ville, 2 le sud, 3 l'ouest sur les rails
   const hHall = 5;
-  A.volume({
-    contour: hall, h: hHall, base: 0, ouvertures: [
-      { i: 1, u: 0, l: 2.4, y0: H, y1: H + 2.75, type: "porte", vantaux: 2, couleur: "#3b2a1c", montant: 0.2 },
-      { i: 1, u: -4.6, l: 1.4, y0: H + 0.8, y1: H + 2.9, type: "fenetre" }, { i: 1, u: 4.6, l: 1.4, y0: H + 0.8, y1: H + 2.9, type: "fenetre" },
-      { i: 1, u: -2.5, l: 1, y0: H + 0.8, y1: H + 2.9, type: "fenetre" }, { i: 1, u: 2.5, l: 1, y0: H + 0.8, y1: H + 2.9, type: "fenetre" },
-      { i: 3, u: 0.2, l: 2.5, y0: PERRON, y1: PERRON + 2.75, type: "porte", vantaux: 2, couleur: "#3f6a3e", montant: 0.2, vitree: true },
-      { i: 3, u: -4.6, l: 1.5, y0: PERRON + 0.75, y1: PERRON + 2.75, type: "fenetre" },
-      { i: 3, u: 4.3, l: 1.5, y0: PERRON + 0.75, y1: PERRON + 2.75, type: "fenetre" },
-      { i: 2, u: 0, l: 1.2, y0: H + 0.8, y1: H + 2.7, type: "fenetre" },
-    ],
-  });
+  /* Les deux grandes portes se font face et restent ouvertes, comme dans l'intro de RDR1 : en descendant du train, on voit la rue
+     au travers de la salle d'attente. Ce sont des trous dans le mur ; leurs battants sont rabattus dedans, contre le mur (plus bas). */
+  const PORTE_RUE = { i: 1, u: 0, l: 2.4, y0: H, y1: H + 2.75 }, PORTE_QUAI = { i: 3, u: 0, l: 2.5, y0: PERRON, y1: PERRON + 2.75 };
+  const FENETRES_HALL = [
+    { i: 1, u: -4.6, l: 1.4, y0: H + 0.8, y1: H + 2.9, type: "fenetre" }, { i: 1, u: 4.6, l: 1.4, y0: H + 0.8, y1: H + 2.9, type: "fenetre" },
+    { i: 1, u: -2.5, l: 1, y0: H + 0.8, y1: H + 2.9, type: "fenetre" }, { i: 1, u: 2.5, l: 1, y0: H + 0.8, y1: H + 2.9, type: "fenetre" },
+    { i: 3, u: -4.6, l: 1.5, y0: PERRON + 0.75, y1: PERRON + 2.75, type: "fenetre" },
+    { i: 3, u: 4.3, l: 1.5, y0: PERRON + 0.75, y1: PERRON + 2.75, type: "fenetre" },
+    { i: 2, u: 0, l: 1.2, y0: H + 0.8, y1: H + 2.7, type: "fenetre" },
+  ];
+  A.volume({ contour: hall, h: hHall, base: 0, ouvertures: [{ ...PORTE_RUE, type: "trou" }, { ...PORTE_QUAI, type: "trou" }, ...FENETRES_HALL] });
+  salleDAttente(c, hall, hHall, H, PERRON, PORTE_RUE, PORTE_QUAI, FENETRES_HALL);
   // Le soubassement en planches sombres et la ceinture.
   for (let i = 0; i < 4; i += 1) {
     const r = A.milieuMur(hall, i);
@@ -686,6 +861,8 @@ function gare() {
     A.boite(0.44, 0.18, 0.44, c.ma.sombre, auvent, c.ma.encre).position.set(x, H + 0.09, z);
   }
   A.entre(M(184, 246), M(184, 352), yBord - 0.34, 0.22, 0.16, c.ma.clair, auvent, c.ma.encre);
+  // La rambarde du porche sur la rue, comme dans l'intro : deux lisses et des barreaux plats, ouverte devant les marches.
+  for (const [a, e] of [[250, 277], [321, 349]]) A.garde(M(184, a), M(184, e), H, { style: "plat", pas: 0.55, h: 0.95, sans: 0.2, mats: c.ma, parent: auvent });
   c.polyAuvent = [[90, 150], [191, 150], [191, 360], [90, 360]];
   c.hAuvent = 4.4;
 

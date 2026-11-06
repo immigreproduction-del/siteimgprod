@@ -15,7 +15,7 @@ export const MEUBLES = {
 /* Le perso est un œuf de 0,9 m (jusqu'à 1,2 m avec un chapeau haut) : derrière un comptoir ou un bureau, il disparaît. Derrière un comptoir, il se tient donc sur un caillebotis (voir plus haut). Derrière un bureau, il est assis sur sa chaise : ses pieds sont à hauteur de l'assise (58 cm), un peu enfoncés pour qu'il s'y creuse, et le bureau (82 cm) lui laisse le buste. */
 export const SUR_CHAISE = 0.46;
 // Ce qui ne gêne pas le passage.
-export const SANS_OBSTACLE = new Set(["tapis", "lustre", "miroir", "tableau", "fenetre", "rideau", "lampe", "tete"]);
+export const SANS_OBSTACLE = new Set(["tapis", "lustre", "miroir", "tableau", "fenetre", "rideau", "lampe", "tete", "roue", "crane"]);
 /* Ce sur quoi on peut sauter : la hauteur de ce qu'on a sous les pieds. On saute d'environ un mètre, et l'on enjambe 26 cm : tout ce qui fait moins de 1,25 m s'atteint.
    Une chaise, un banc, un fauteuil : on monte sur l'assise, pas sur le dossier. Ce qui est trop haut pour qu'on y monte arrête jusqu'à 2 m au moins. */
 const ASSISE = { chaise: 0.585, banc: 0.52, fauteuil: 0.5, tabouret: 0.7, lit: 0.62, cercueil: 0.6, billard: 0.88 };
@@ -232,14 +232,31 @@ export const PIECES = {
     // Le greffier est assis à son bureau, sur sa chaise.
     gens: [{ x: -1.8, z: -3, g: 37, y: SUR_CHAISE }],
   },
+  /* La gare : la salle d'attente qu'on traverse en descendant du train, dans l'intro de RDR1. Deux portes face à face, celle de la rue au sud
+     de la pièce, celle du quai au nord ; le papier peint à losanges sur un lambris sombre, la roue de chariot en lustre, les longs bancs contre
+     les murs, le crâne de longhorn au-dessus de la porte de la rue, le guichet au fond, côté marchandises. Même disposition que ce qu'on voit
+     de dehors par les portes ouvertes (batiments.js, salleDAttente). La pièce est tournée : son sud est l'est de la ville. */
   gare: {
-    nom: "Gare", entree: { x: M(168, 299)[0], z: M(168, 299)[1], nx: -1, nz: 0, l: 2.4 }, w: 13, d: 7, h: 3.6, u: 0, largeurPorte: 2.2,
-    mur: { texture: "clins", couleur: "#6f8795" }, sol: "#a0733f",
-    meubles: [
-      { t: "guichet", x: 3.6, z: -1.1, w: 5.8 }, { t: "etagere", x: 3.6, z: -3.3, w: 5.2, avec: "lettres" }, { t: "caillebotis", x: 2.55, z: -2.22, w: 3.1, d: 1.68 }, { t: "marche", x: 0.7, z: -2.22, w: 0.6, d: 0.9 }, { t: "bureau", x: 5, z: -2.4 }, { t: "banc", x: -2.6, z: -3.1 }, { t: "banc", x: -5.2, z: -3.1 }, { t: "banc", x: -2.6, z: 0.3, q: 2 }, { t: "banc", x: -5.2, z: 0.3, q: 2 },
-      { t: "caisse", x: -5.8, z: 2.6 }, { t: "tonneau", x: 5.8, z: 2.6 }, { t: "lustre", x: -3, z: -1, y: 3 }, { t: "lustre", x: 3, z: 1, y: 3 }, { t: "fenetre", x: -6.45, z: -1, q: 1 }, { t: "tableau", x: -1, z: -3.45, w: 1.8, l: 0.9, y: 1.7, texte: "HORAIRES\nKAF EXPRESS" },
+    nom: "Gare", entree: { x: M(168, 299)[0], z: M(168, 299)[1], nx: -1, nz: 0, l: 2.4 }, w: 14, d: 6.9, h: 3.8, u: 0, largeurPorte: 2.2,
+    porteNord: { u: 0, l: 2.3 },
+    entrees: [
+      { x: M(168, 299)[0], z: M(168, 299)[1], nx: -1, nz: 0, l: 2.4, lx: 0, lz: 3.45, ln: [0, -1], ly: 0 },
+      { x: M(115, 299)[0], z: M(115, 299)[1], nx: 1, nz: 0, l: 2.5, lx: 0, lz: -3.45, ln: [0, 1], ly: 0 },
     ],
-    gens: [{ x: 3.6, z: -2.8, g: 39, va: [1.8, -2.8] }, { x: -2.6, z: -2.5, g: 41 }, { x: -5, z: 1.2, g: 43, va: [-1, 1.4] }],
+    mur: { texture: "planches", couleur: "#cdb98f", papier: true, base: "#55361f" }, sol: "#6b4628",
+    meubles: [
+      { t: "guichet", x: 4.6, z: 0, q: 3, w: 5.2 }, { t: "etagere", x: 6.78, z: 0, q: 3, w: 4.6, avec: "lettres" }, { t: "caillebotis", x: 5.78, z: 0, q: 3, w: 3.1, d: 1.6 }, { t: "marche", x: 5.78, z: 1.86, q: 3, w: 0.6, d: 0.9 },
+      { t: "banc", x: -3.68, z: 3.15, q: 2, w: 3.85 }, { t: "banc", x: 2.8, z: 3.15, q: 2, w: 2.1 },
+      { t: "banc", x: -3.73, z: -3.15, w: 3.75 }, { t: "banc", x: 2.88, z: -3.15, w: 2.05 },
+      { t: "banc", x: -4, z: -0.3, q: 2, w: 2.6 }, { t: "banc", x: -4, z: 0.3, w: 2.6 },
+      { t: "roue", x: 0, z: 0, y: 2.65 }, { t: "crane", x: 1.75, z: 3.42, q: 2, y: 2.95 },
+      { t: "fenetre", x: 2.5, z: 3.4, q: 2 }, { t: "fenetre", x: -2.5, z: 3.4, q: 2 }, { t: "fenetre", x: 4.6, z: 3.4, q: 2 }, { t: "fenetre", x: -4.6, z: 3.4, q: 2 },
+      { t: "fenetre", x: 4.6, z: -3.4 }, { t: "fenetre", x: -4.3, z: -3.4 }, { t: "fenetre", x: -6.95, z: 0, q: 1 },
+      { t: "tableau", x: -2.1, z: -3.42, w: 0.6, l: 0.8, y: 1.55, texte: "WANTED\nDEAD OR\nALIVE" }, { t: "tableau", x: -2.85, z: -3.42, w: 0.55, l: 0.7, y: 1.45, texte: "S.W.R.R.\nHORAIRES" },
+      { t: "tableau", x: 3.45, z: 3.42, q: 2, w: 0.55, l: 0.75, y: 1.5, texte: "BAL\nSAMEDI\nAU SALOON" },
+      { t: "caisse", x: -6.3, z: 2.7 }, { t: "tonneau", x: -6.3, z: -2.7 },
+    ],
+    gens: [{ x: 5.8, z: -0.6, g: 39, va: [5.8, 0.9] }, { x: -3.2, z: -2.75, g: 41 }, { x: -4.6, z: 0.75, g: 43 }, { x: 2.2, z: 2.6, g: 44, va: [-1.2, 1.8] }],
   },
   docteur: {
     nom: "Docteur", entree: { x: M(168, 478)[0], z: M(168, 478)[1], nx: -1, nz: 0, l: 1.4 }, w: 10, d: 10, h: 3.4, u: 0, largeurPorte: 1.3,
@@ -320,8 +337,11 @@ export function solidesPiece(p) {
   const { w, d, u, largeurPorte: l } = p;
   const h = murHaut(p), H_MUR = h + 30;
   const R = (x1, z1, x2, z2, y1, nom) => ({ poly: rect(x1, z1, x2, z2), y0: 0, y1, nom });
+  // Le mur du nord est plein, sauf si la pièce a une seconde porte de ce côté (la gare : celle du quai).
+  const pn = p.porteNord;
+  const nord = pn ? [R(-w / 2 - EP, -d / 2 - EP, pn.u - pn.l / 2, -d / 2, H_MUR, "mur"), R(pn.u + pn.l / 2, -d / 2 - EP, w / 2 + EP, -d / 2, H_MUR, "mur")] : [R(-w / 2 - EP, -d / 2 - EP, w / 2 + EP, -d / 2, H_MUR, "mur")];
   const out = [
-    R(-w / 2 - EP, -d / 2 - EP, w / 2 + EP, -d / 2, H_MUR, "mur"), R(-w / 2 - EP, -d / 2, -w / 2, d / 2 + EP, H_MUR, "mur"), R(w / 2, -d / 2, w / 2 + EP, d / 2 + EP, H_MUR, "mur"),
+    ...nord, R(-w / 2 - EP, -d / 2, -w / 2, d / 2 + EP, H_MUR, "mur"), R(w / 2, -d / 2, w / 2 + EP, d / 2 + EP, H_MUR, "mur"),
     R(-w / 2, d / 2, u - l / 2, d / 2 + EP, H_MUR, "mur"), R(u + l / 2, d / 2, w / 2, d / 2 + EP, H_MUR, "mur"),
   ];
   if (p.etage) {
@@ -351,8 +371,8 @@ export const sortDeLaPiece = (p, corps) => {
   if (p.entrees) {
     // Plusieurs portes : est-on passé de l'autre côté de l'une d'elles, à son étage ?
     for (const e of p.entrees) {
-      const dx = corps.x - e.lx, dz = corps.z - e.lz;
-      const dedans = dx * e.nx + dz * e.nz, cote = Math.abs(dx * e.nz - dz * e.nx);
+      const dx = corps.x - e.lx, dz = corps.z - e.lz, [nx, nz] = e.ln || [e.nx, e.nz];
+      const dedans = dx * nx + dz * nz, cote = Math.abs(dx * nz - dz * nx);
       if (dedans < -0.16 && dedans > -1.2 && cote < e.l / 2 + 0.2 && Math.abs(corps.y - e.ly) < 1.5) return e;
     }
     return null;
