@@ -201,6 +201,15 @@ export function grange(scene) {
   for (const y of [5.4, 6.6]) qE.F.boite("bois", 0.05, 0.12, 1.6, { x: 0.03, y, c: "#6d4a30", ch: 0.01 });
   qE.F.sors();
 
+  /* Les quatre angles. Chaque bardage court à dix centimètres devant sa ligne et s'arrête au coin : entre les deux, il restait un vide
+     carré de toute la hauteur, par où passait le jour (et le soir, la lumière du dedans). Un poteau cornier le bouche, et ses deux planches
+     d'angle couvrent les bouts des bardages. Il part avec le pignon auquel il appartient. */
+  for (const [q, x, sx] of [[qO, x0, -1], [qE, x1, 1]]) for (const [z, sz] of [[z0, -1], [z1, 1]]) {
+    q.F.boite("bois", 0.26, hMur - 0.02, 0.26, { x, y: (hMur - 0.02) / 2, z, c: "#3f2a1e", fil: "y", ch: 0.012 });
+    q.F.boite("bois", 0.22, hMur - 0.04, 0.035, { x: x + sx * 0.065, y: (hMur - 0.04) / 2, z: z + sz * 0.158, c: "#5e4232", fil: "y", ch: 0.005 });
+    q.F.boite("bois", 0.035, hMur - 0.04, 0.22, { x: x + sx * 0.158, y: (hMur - 0.04) / 2, z: z + sz * 0.065, c: "#5e4232", fil: "y", ch: 0.005 });
+  }
+
   // ---- Le dedans : la terre battue, la paille ; les poteaux, les stalles.
   socle.boite("mat", L - 0.1, 0.03, D - 0.1, { x: (x0 + x1) / 2, y: 0.015, z: zc, c: "#6e5436", ch: 0 });
   for (let i = 0; i < 560; i += 1) {
@@ -336,15 +345,33 @@ export function grange(scene) {
   T.toit2p(x0, z0, x1, z1, "x", hMur, hFaite, { d: 0.55, pignons: false, matPignon: T.m.mur });
   const qL = nouveau({ poly, h: 0, groupeT: gT, sous: true, hS: hFaite + 2 });
   {
-    const Fl = qL.F, xm = (x0 + x1) / 2, ybase = hFaite - 0.14, c = 0.8;
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) Fl.boite("bois", 0.1, 1.1, 0.1, { x: xm + sx * c, y: ybase + 0.55, z: zc + sz * c, c: "#3f2a1e", fil: "y", ch: 0.012 });
-    for (let k = 0; k < 5; k += 1) for (const [sx, sz, w, d] of [[0, -1, 1.6, 0.03], [0, 1, 1.6, 0.03], [-1, 0, 0.03, 1.6], [1, 0, 0.03, 1.6]]) Fl.boite("bois", w, 0.05, d, { x: xm + sx * c, y: ybase + 0.2 + k * 0.17, z: zc + sz * c, rx: sx ? 0 : sz * 0.7, rz: sx ? -sx * 0.7 : 0, c: "#4a3226", ch: 0.003 });
-    // Le petit toit à quatre pans.
-    const yt = ybase + 1.1, ys = yt + 0.9, r = 1.2;
+    /* Le lanterneau : un socle bardé à cheval sur le faîte (il descend sous les deux pentes), quatre poteaux et leurs abat-vent,
+       la sablière qui les coiffe, et le petit toit à quatre pans posé dessus, avec sa planche de rive et son plafond. Avant, les
+       poteaux partaient du faîte au-dessus du vide des pentes et le toit flottait trente centimètres au-dessus d'eux. */
+    const Fl = qL.F, xm = (x0 + x1) / 2, c = 0.8, s = 0.95;
+    const pente = (hFaite - hMur) / (D / 2), yb = hFaite + 0.3, yp = yb + 0.92;
+    const ySous = hFaite - pente * s - 0.08;
+    Fl.boite("bois", s * 2, yb - ySous, s * 2, { x: xm, y: (yb + ySous) / 2, z: zc, c: "#54392c", fil: "y", ch: 0.01 });
+    for (let k = -3; k <= 3; k += 1) for (const sz of [-1, 1]) Fl.boite("bois", 0.05, yb - ySous - 0.02, 0.022, { x: xm + k * 0.27, y: (yb + ySous) / 2, z: zc + sz * (s + 0.011), c: "#47301f", fil: "y", ch: 0.004 });
+    Fl.boite("bois", s * 2 + 0.12, 0.08, s * 2 + 0.12, { x: xm, y: yb + 0.02, z: zc, c: "#6d4a30", ch: 0.012 });
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) Fl.boite("bois", 0.13, yp - yb, 0.13, { x: xm + sx * c, y: (yb + yp) / 2, z: zc + sz * c, c: "#3f2a1e", fil: "y", ch: 0.012 });
+    // Les abat-vent : le haut rentre, le bas sort, la pluie glisse dehors.
+    for (let k = 0; k < 5; k += 1) for (const [sx, sz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      const l = 2 * c - 0.12, y = yb + 0.2 + k * 0.155;
+      Fl.boite("bois", sx ? 0.024 : l, 0.15, sx ? l : 0.024, { x: xm + sx * c, y, z: zc + sz * c, rx: sx ? 0 : -sz * 0.62, rz: sx ? sx * 0.62 : 0, c: "#4a3226", ch: 0.003 });
+    }
+    for (const sz of [-1, 1]) {
+      Fl.boite("bois", 2 * c + 0.2, 0.12, 0.16, { x: xm, y: yp - 0.06, z: zc + sz * c, c: "#6d4a30", ch: 0.01 });
+      Fl.boite("bois", 0.16, 0.12, 2 * c - 0.16, { x: xm + sz * c, y: yp - 0.06, z: zc, c: "#6d4a30", ch: 0.01 });
+    }
+    // Le petit toit à quatre pans : il repose sur la sablière.
+    const r = 1.18, ye = yp + 0.08, ys = ye + 0.86;
     const coins = [[-r, -r], [r, -r], [r, r], [-r, r]];
+    Fl.quad("peint", [xm - r, yp, zc - r], [xm + r, yp, zc - r], [xm + r, yp, zc + r], [xm - r, yp, zc + r], "#3a2c22");
     for (let k = 0; k < 4; k += 1) {
       const a = coins[k], b = coins[(k + 1) % 4];
-      Fl.quad("peint", [xm + b[0], yt, zc + b[1]], [xm + a[0], yt, zc + a[1]], [xm, ys, zc], [xm, ys, zc], "#54463c");
+      Fl.quad("peint", [xm + b[0], ye, zc + b[1]], [xm + a[0], ye, zc + a[1]], [xm, ys, zc], [xm, ys, zc], "#54463c");
+      Fl.quad("bois", [xm + b[0], yp, zc + b[1]], [xm + a[0], yp, zc + a[1]], [xm + a[0], ye, zc + a[1]], [xm + b[0], ye, zc + b[1]], "#6d4a30");
     }
     Fl.tube("fer", [[xm, ys - 0.1, zc, 0.016], [xm, ys + 0.9, zc, 0.01]], { c: "#26262a", cotes: 5 });
     Fl.boule("laiton", 0.05, { x: xm, y: ys + 0.2, z: zc, c: "#b08a44", segs: 6 });
