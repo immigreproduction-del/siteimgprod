@@ -549,11 +549,12 @@
     c.stroke();
     c.restore();
   }
-  function bulbs(c, t, on) {
+  function bulbs(c, t, on, off = 0) {
     for (const b of GARLANDS) {
       if (b.back && b.tree) continue;
+      const lit = b.tree ? on : on * (1 - off);
       const twinkle = 0.55 + 0.45 * Math.sin(t * b.rate + b.phase);
-      c.fillStyle = on > 0.05 ? `rgba(${b.color}, ${0.5 + 0.5 * on * twinkle})` : `rgba(${b.color}, .55)`;
+      c.fillStyle = lit > 0.05 ? `rgba(${b.color}, ${0.5 + 0.5 * lit * twinkle})` : `rgba(${b.color}, .55)`;
       c.beginPath();
       c.arc(b.x, b.y + 1.5, 2.1, 0, TAU);
       c.fill();
@@ -1509,7 +1510,8 @@
     drawParts(ctx, ["smoke"]);
     wheelTurns(ctx, t);
     garlandWire(ctx);
-    bulbs(ctx, t, smooth(0.2, 0.6, cold));
+    chaletAsleep(ctx);
+    bulbs(ctx, t, smooth(0.2, 0.6, cold), sleeping());
     icicles(ctx, t);
     signs(ctx);
     footprints(crowd, t);
@@ -1597,6 +1599,39 @@
 
   // ---------- Le soir ----------
 
+  // Le cœur de la nuit (de minuit à 8 h, WorldSky.deepNight) : le chalet dort, ses lumières s'éteignent (fenêtres,
+  // lanternes, porte, guirlandes). Le réverbère, le sapin et le télésiège restent allumés.
+  const CHALET_X = 640;
+  const sleeping = () => window.WorldSky?.deepNight?.() ?? 0;
+  // Les vitres du chalet peintes allumées dans l'illustration : un verre sombre posé dessus quand il dort (la forme
+  // vient du calque des lumières).
+  let darkGlass = null;
+  function chaletAsleep(ctx) {
+    const off = sleeping();
+    if (off < 0.01) return;
+    const lights = img().lights;
+    if (!darkGlass && lights?.complete !== false && lights?.width) {
+      darkGlass = document.createElement("canvas");
+      darkGlass.width = CHALET_X;
+      darkGlass.height = H;
+      const g = darkGlass.getContext("2d");
+      g.drawImage(lights, 0, 0, W, H);
+      g.globalCompositeOperation = "source-in";
+      g.fillStyle = "#1a2038";
+      g.fillRect(0, 0, CHALET_X, H);
+      g.globalCompositeOperation = "source-over";
+      g.fillStyle = "#1a2038";
+      g.beginPath();
+      doorPath(g);
+      g.fill();
+    }
+    if (!darkGlass) return;
+    ctx.save();
+    ctx.globalAlpha = 0.9 * off;
+    ctx.drawImage(darkGlass, 0, 0);
+    ctx.restore();
+  }
+
   // Les lampes : chacune s'allume à son heure au crépuscule (seuil de lumière), avec un petit raté au démarrage.
   const LAMPS = [
     { x: 663, y: 425, r: 84, at: 0.66, rgb: LAMP },        // le réverbère
@@ -1618,25 +1653,30 @@
     const light = sky.light;
     const on = smooth(0.8, 0.35, light);
     if (on > 0.01) {
+      const awake = 1 - sleeping();
       const lights = img().lights;
       if (lights) {
+        // Le chalet (à gauche) et le reste, chacun à son niveau.
+        const k = W / lights.width;
+        ctx.globalAlpha = on * awake;
+        if (awake > 0.01) ctx.drawImage(lights, 0, 0, CHALET_X / k, lights.height, 0, 0, CHALET_X, H);
         ctx.globalAlpha = on;
-        ctx.drawImage(lights, 0, 0, W, H);
+        ctx.drawImage(lights, CHALET_X / k, 0, lights.width - CHALET_X / k, lights.height, CHALET_X, 0, W - CHALET_X, H);
         ctx.globalAlpha = 1;
       }
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      for (const [x, y, r] of WINDOWS) glow(ctx, x, y, r, 0.32 * on * (0.94 + 0.06 * Math.sin(t * 3 + x)), WARM);
+      for (const [x, y, r] of WINDOWS) glow(ctx, x, y, r, 0.32 * on * (x < CHALET_X ? awake : 1) * (0.94 + 0.06 * Math.sin(t * 3 + x)), WARM);
       LAMPS.forEach((l, i) => {
-        const k = lampLevel(l, i, light, t);
+        const k = lampLevel(l, i, light, t) * (l.x < CHALET_X - 40 ? awake : 1);
         const buzz = i === 0 && t - fx.lamp < 0.8 ? (Math.sin(t * 60) > 0 ? 0.3 : 1) : 1;
         const touched = l.lantern !== undefined && t - fx.lantern[l.lantern] < 1.2 ? 1.6 : 1;
         glow(ctx, l.x, l.y, l.r * touched, 0.55 * k * buzz * (0.92 + 0.08 * Math.sin(t * (7 + i))), l.rgb);
       });
-      doorGlass(ctx, on, t);
+      doorGlass(ctx, on * awake, t);
       // Les lampes sur la neige, le reflet des terrasses.
       glow(ctx, 663, GROUND_Y - 2, 110, 0.35 * lampLevel(LAMPS[0], 0, light, t), LAMP, 0.2);
-      glow(ctx, 320, GROUND_Y - 4, 160, 0.3 * on, WARM, 0.16);
+      glow(ctx, 320, GROUND_Y - 4, 160, 0.3 * on * awake, WARM, 0.16);
       glow(ctx, 1040, 534, 140, 0.3 * on, LAMP, 0.16);
       // Les ampoules des guirlandes.
       const bulbOn = smooth(0.75, 0.45, light);
@@ -1644,12 +1684,12 @@
         GARLANDS.forEach((b) => {
           if (b.back) return;
           const twinkle = 0.55 + 0.45 * Math.sin(t * b.rate + b.phase);
-          glow(ctx, b.x, b.y + 1.5, 9, 0.75 * bulbOn * twinkle, b.color);
+          glow(ctx, b.x, b.y + 1.5, 9, 0.75 * bulbOn * (b.tree ? 1 : awake) * twinkle, b.color);
         });
       }
       ctx.restore();
       // Les ampoules elles-mêmes, nettes par-dessus leur halo.
-      bulbs(ctx, t, bulbOn);
+      bulbs(ctx, t, bulbOn, 1 - awake);
     }
     overlay(ctx, t);
   }
@@ -1657,7 +1697,19 @@
   // La vitre de la porte : ses six carreaux remplis d'une lumière chaude (dessinés, pour ne pas allumer le bois),
   // un halo doux autour, et la lumière qui tombe sur le perron.
   const DOOR_PANES = [[300, 520, 16, 16.5], [321, 520, 17.5, 16.5], [300, 539.5, 16, 15.5], [321, 539.5, 17.5, 15.5]];
+  function doorPath(c) {
+    for (const [x, y, w, h] of DOOR_PANES) c.roundRect(x, y, w, h, 1.5);
+    // L'imposte en demi-lune, coupée par son montant.
+    c.moveTo(296, 507.5);
+    c.ellipse(320, 507.5, 24, 13.5, 0, Math.PI, Math.PI * 1.47);
+    c.lineTo(317.5, 507.5);
+    c.closePath();
+    c.moveTo(322.5, 507.5);
+    c.ellipse(320, 507.5, 24, 13.5, 0, Math.PI * 1.53, 0);
+    c.closePath();
+  }
   function doorGlass(ctx, on, t) {
+    if (on < 0.01) return;
     ctx.globalAlpha = 1;
     const a = on * (0.95 + 0.05 * Math.sin(t * 2.3));
     const fill = ctx.createLinearGradient(0, 494, 0, 556);
@@ -1665,15 +1717,7 @@
     fill.addColorStop(1, `rgba(255, 170, 70, ${0.8 * a})`);
     ctx.fillStyle = fill;
     ctx.beginPath();
-    for (const [x, y, w, h] of DOOR_PANES) ctx.roundRect(x, y, w, h, 1.5);
-    // L'imposte en demi-lune, coupée par son montant.
-    ctx.moveTo(296, 507.5);
-    ctx.ellipse(320, 507.5, 24, 13.5, 0, Math.PI, Math.PI * 1.47);
-    ctx.lineTo(317.5, 507.5);
-    ctx.closePath();
-    ctx.moveTo(322.5, 507.5);
-    ctx.ellipse(320, 507.5, 24, 13.5, 0, Math.PI * 1.53, 0);
-    ctx.closePath();
+    doorPath(ctx);
     ctx.fill();
     glow(ctx, 320, 528, 44, 0.22 * a, WARM);
     glow(ctx, 320, 604, 52, 0.18 * a, WARM, 0.3);
