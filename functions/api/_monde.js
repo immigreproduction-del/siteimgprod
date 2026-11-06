@@ -50,6 +50,15 @@ export const DRINKS = Object.freeze([
   { id: "salsepareille", name: "Salsepareille", detail: "Sans alcool. Le barman te regarde, mais il sert.", cost: 4, bar: "saloon" },
   { id: "ragout", name: "Ragoût de la maison", detail: "Ne demande pas ce qu'il y a dedans.", cost: 9, bar: "saloon" },
   { id: "haricots", name: "Haricots au lard", detail: "Chauds. C'est déjà ça.", cost: 6, bar: "saloon" },
+  // Le chalet, en haut du télésiège : de quoi tenir chaud après la piste.
+  { id: "fondue", name: "Fondue savoyarde", detail: "Le caquelon, sa fourchette, et le fil qui ne casse jamais.", cost: 12, bar: "chalet" },
+  { id: "raclette", name: "Raclette", detail: "Raclée devant toi, sur les patates.", cost: 12, bar: "chalet" },
+  { id: "tartiflette", name: "Tartiflette", detail: "Reblochon, lardons, oignons. Le gratin croustille.", cost: 10, bar: "chalet" },
+  { id: "croute", name: "Croûte au fromage", detail: "Pain, jambon, fromage fondu, et l'œuf dessus.", cost: 8, bar: "chalet" },
+  { id: "tarte-myrtilles", name: "Tarte aux myrtilles", detail: "Des myrtilles de la montagne. Elles tachent.", cost: 4, bar: "chalet" },
+  { id: "chocolat-chalet", name: "Chocolat du chalet", detail: "Dans la tasse rouge, chantilly et guimauves.", cost: 5, bar: "chalet" },
+  { id: "vin-chaud", name: "Vin chaud", detail: "Cannelle, orange, badiane. Ça réchauffe les oreilles.", cost: 7, bar: "chalet" },
+  { id: "genepi", name: "Génépi", detail: "Un petit verre. Pour la digestion, paraît-il.", cost: 8, bar: "chalet" },
 ]);
 
 // La cabine du DJ de la Kafboîte : un effet payé une fois, pour toute la salle.

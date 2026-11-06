@@ -879,7 +879,7 @@
   // Comme au Kafé et au saloon : une carte de lumière posée en « multiply » tout à la fin, sur le décor, les sièges et
   // les passagers. Un bleu de lune partout (les lointains plus sombres) ; les seules lumières sont les vraies : la lampe
   // de chaque pylône, qui éclaire le fût et une flaque de neige, et celle de l'avant-toit du chalet. Un passager entre
-  // dans la flaque de lumière, puis retourne au bleu. Aucune fenêtre allumée : le chalet est fermé. Rien le jour.
+  // dans la flaque de lumière, puis retourne au bleu. Les fenêtres du chalet s'éteignent : à minuit, dedans, il ne reste que le feu. Rien le jour.
   const lightNow = () => window.WorldSky?.state?.().light ?? 1;
   // L'éclairage de nuit n'arrive qu'au cœur de la nuit, quand les gens vont dormir ; avant, c'est le voile du soir.
   const deepNow = () => window.WorldSky?.deepNight?.() ?? 0;

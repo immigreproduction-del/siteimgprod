@@ -656,6 +656,8 @@
     bell: (o) => [523, 784, 1046].forEach((f, i) => tone(o, { type: "triangle", f0: f, dur: 1.1 - i * 0.25, vol: 0.05 / (1 + i) })),
     // Armadillo : la cloche du poteau, l'enseigne qui grince, l'harmonica, le coyote, le patient, les éperons, la porte,
     // les corbeaux de la citerne.
+    // La cloche de vache : un « clonk » métallique, creux, qui ne dure pas.
+    sonnaille: (o) => [[545, 0.12], [812, 0.07], [1290, 0.035], [1730, 0.02]].forEach(([f, vol], i) => tone(o, { type: i ? "sine" : "square", f0: f, dur: 0.9 - i * 0.15, vol, attack: 0.002, filter: i ? undefined : { type: "bandpass", freq: 900, q: 2 } })),
     tintement: (o) => [740, 1110, 1480, 2220].forEach((f, i) => tone(o, { type: i ? "sine" : "triangle", f0: f * (1 + i * 0.003), dur: 1.6 - i * 0.3, vol: 0.09 / (1 + i * 0.7), attack: 0.002 })),
     grincement: (o) => {
       for (let i = 0; i < 2; i += 1) {
@@ -1476,6 +1478,22 @@
           for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i += 1) tone(o, { f0: 3400 + Math.random() * 900, t0: i * 0.11, dur: 0.12, vol: 0.02 });
         }),
         every(20, 40, () => SFX.steam(placed(out, 0.25)))];
+    },
+    // Le chalet : le feu qui crépite sans cesse, les couverts, les voix basses autour de la fondue, le vent dehors,
+    // une bûche qui craque. La nuit, il ne reste que le feu et le vent.
+    chalet: (bus) => {
+      const out = audio.createGain();
+      out.gain.value = 1.1;
+      out.connect(bus);
+      const room = loop(out, { type: "bandpass", freq: 430, q: 0.7, vol: 0.035 });
+      const fire = loop(out, { type: "lowpass", freq: 260, vol: 0.05 });
+      const wind = loop(out, { type: "bandpass", freq: 320, q: 0.8, vol: 0.025 });
+      return [room, fire, wind, lfo(fire.gain.gain, 0.6, 0.015), lfo(wind.filter.frequency, 0.06, 90), lfo(wind.gain.gain, 0.04, 0.015), hush(room, 0.035),
+        every(0.3, 1.1, () => SFX.crackle(placed(out, 0.3))),
+        every(7, 16, () => SFX.thunk(placed(out, 0.08))),
+        every(3, 8, lively(() => SFX.chatter(placed(out, 0.22), 1))),
+        every(4, 10, lively(() => SFX.clink(placed(out, 0.14)))),
+        every(12, 26, () => hiss(placed(out, 0.35), { dur: 2.6, vol: 0.03, type: "bandpass", freq: 600, f1: 1100, q: 1.5, attack: 1 }))];
     },
   };
 

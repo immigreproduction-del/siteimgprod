@@ -21,8 +21,8 @@
    conversations ne se répètent pas (un paquet battu sur l'horloge commune). La liftière veille dans sa cabine.
    La nuit (sky.js), chacun va se coucher à son heure : les terrasses se vident, un couche-tard monte parfois seul,
    et la liftière somnole.
-   Ce qui sert (↓, la flèche jaune le dit) : la porte du chalet (bientôt : la sortie « chalet » est prête, elle
-   s'ouvrira toute seule), les tables des terrasses (un chocolat chaud), les parasols (on y rebondit, leur neige
+   Ce qui sert (↓, la flèche jaune le dit) : la porte du chalet (↓ devant elle : on entre,
+   maps/chalet.js), les tables des terrasses (un chocolat chaud), les parasols (on y rebondit, leur neige
    tombe), les fenêtres, les jardinières et les lanternes du balcon, les cheminées, le réverbère, le grand sapin, la
    barrière, le panneau des pistes, la cabine, le siège, et la neige elle-même (un ange). S'asseoir (↓) : les
    terrasses, le balcon, les marches, les cheminées, le réverbère, le toit de la cabine, le haut de la roue.
@@ -60,7 +60,7 @@
   const slope = (x1, y1, x2, y2, extra = {}) => ({ x1, y1, x2, y2, ...extra });
   const path = (points, extra = {}) => points.slice(1).map(([x2, y2], i) => slope(points[i][0], points[i][1], x2, y2, extra));
 
-  // Les cartes voisines : les Pistes de ski à gauche, l'intérieur du chalet (plus tard), la traversée en télésiège.
+  // Les cartes voisines : les Pistes de ski à gauche, l'intérieur du chalet, la traversée en télésiège.
   const LEFT_TO = "piste";
   const CHALET_TO = "chalet";
   const LIFT_TO = "telesiege";
@@ -761,7 +761,7 @@
       ["Tu as vu ma descente ?", "J'ai vu ta chute.", "C'était une descente. Avec des étapes."],
       ["Un chocolat chaud, s'il vous plaît.", "Il n'y a personne au comptoir.", "Je le commande quand même. Pour la forme."],
       ["La rouge était verglacée.", "La rouge était verte.", "Alors c'est moi qui étais rouge."],
-      ["Tu crois qu'ils ouvrent le chalet ?", "Bientôt, dit la porte.", "Elle dit ça depuis ce matin."],
+      ["Le chalet est ouvert.", "Il y a une fondue.", "Alors pourquoi on est encore dehors ?"],
       ["J'ai perdu un bâton.", "Où ?", "S'il savait où, il ne serait pas perdu."],
       ["En bas, Gaston fait encore la queue.", "Il n'y a qu'un siège, en bas.", "Il dit que c'est pour mieux connaître Inès."],
       ["On remonte après ?", "On est déjà en haut.", "Alors on redescend pour remonter."],
@@ -770,7 +770,7 @@
       ["Le moniteur dit de plier les genoux.", "Je les plie.", "Pas pour t'asseoir dans la neige."],
       ["Tu entends la roue ?", "Elle grince.", "Elle chante. Faux, mais elle chante."],
       ["Encore une piste et on rentre.", "Tu as dit ça il y a trois pistes.", "Et j'avais raison trois fois."],
-      ["On partage une raclette ?", "Le chalet est fermé.", "On la partage en pensée.", "Elle est bonne, ta pensée."],
+      ["On partage une raclette ?", "Le serveur racle pour la table du fond.", "On attend qu'il racle pour nous.", "Il racle lentement. C'est de l'art."],
       ["J'ai doublé un enfant de six ans.", "Il était assis.", "Il était quand même devant."],
     ],
     [
@@ -1747,13 +1747,15 @@
         get spawn() { return Maps[LIFT_TO]?.boardDown; },
         get y() { return ride.go ? -1e6 : 1e9; },
       },
-      // Le chalet : la porte s'ouvrira toute seule le jour où sa carte existera (d'ici là, ↓ fait rire).
+      // Le chalet : ↓ devant la porte, on entre (maps/chalet.js).
       { door: { x: 320, y: 604, w: 70 }, to: CHALET_TO, get spawn() { return Maps[CHALET_TO]?.fromStation || Maps[CHALET_TO]?.spawn; } },
     ],
     // Où arrive celui qui monte en télésiège : hors de l'écran, à droite ; la carte l'assoit sur le prochain siège.
     liftLanding: { x: W + 300, y: 0, d: -1 },
     // En venant des Pistes de ski : au bord gauche, face au chalet.
     fromPiste: { x: 60, y: GROUND_Y - 6, d: 1 },
+    // En sortant du chalet : sur le perron, devant la porte.
+    fromChalet: { x: 330, y: 604, d: 1 },
     // Pour sound.js : où en sont les sièges (le clac de la pince).
     chairs: (t) => Array.from({ length: COUNT }, (_, k) => chairAt(k, t)),
     paintSky,
