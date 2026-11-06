@@ -5,6 +5,7 @@ import * as K from "./kit.js";
 import * as P from "./plan.js";
 import { creerCorps, pas } from "./physique.js";
 import { hauteurFine } from "./relief.js";
+import { VENT } from "./meteo.js";
 
 const M = P.versMonde;
 function hasard(graine) {
@@ -1069,7 +1070,8 @@ export function creerBetes(scene, solides, gens = null) {
     }
     if (o.userData.balance) balances.push({ o, ph: balances.length * 2.1 });
   });
-  const vent = (t) => 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 0.31 + Math.sin(t * 0.12) * 2.2)) ** 2;
+  // La météo (meteo.js) : par temps calme le linge pend, par grand vent il claque.
+  const vent = (t) => (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 0.31 + Math.sin(t * 0.12) * 2.2)) ** 2) * Math.min(2.2, 0.3 + 0.7 * VENT.k);
   const majVent = (t, corps) => {
     const w = vent(t);
     for (const c of toiles) {

@@ -327,4 +327,45 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(N.rochers.every((b) => !b.ecarte || !b.solide), "un rocher écarté n'arrête plus le perso");
 }
 
+// La météo : le même temps pour tout le monde, des voisins seulement d'un épisode au suivant, et rien qui change d'un coup.
+{
+  const M = await import(`data:text/javascript,${encodeURIComponent(source("meteo"))}`);
+  const k0 = 1000000;
+  const vus = {};
+  for (let k = k0; k < k0 + 4000; k += 1) {
+    const avant = M.tempsDeLEpisode(k - 1), id = M.tempsDeLEpisode(k);
+    assert.ok(M.SUITE[avant][id] !== undefined, `épisode ${k} : ${avant} → ${id} n'est pas un passage permis`);
+    vus[id] = (vus[id] || 0) + 1;
+  }
+  for (const id of Object.keys(M.SUITE)) assert.ok(vus[id] > 40, `le temps « ${id} » doit revenir de temps en temps`);
+  assert.ok(vus.orage < 4000 * 0.12, "l'orage reste rare");
+  // Le même tirage, d'une page à l'autre (une mémoire neuve, dans un autre module) : tout le monde voit le même ciel.
+  const M2 = await import(`data:text/javascript,${encodeURIComponent(source("meteo") + "\n// bis")}`);
+  for (let k = k0 + 3990; k < k0 + 4000; k += 1) assert.equal(M2.tempsDeLEpisode(k), M.tempsDeLEpisode(k), "le temps ne dépend que de l'heure");
+  for (let t = k0 * M.EPISODE; t < (k0 + 200) * M.EPISODE; t += 7 * 60e3 + 13) {
+    const k = M.episodeA(t);
+    assert.ok(M.debutEpisode(k) <= t && t < M.debutEpisode(k + 1), "l'épisode d'un instant commence avant lui et finit après");
+  }
+  // Un jour au fil de l'horloge : chaque grandeur du temps bouge lentement (un nouveau temps prend au moins six minutes : moins d'un quart de son écart par minute).
+  let t = k0 * M.EPISODE;
+  const meteo = M.creerMeteo({ horloge: () => t });
+  meteo.maj(1, 0, 0);
+  const ecart = { couv: 1, gris: 1, pous: 1, soleil: 1, orage: 1, brume: 3 };
+  const prec = { ...meteo.etat.p };
+  let pire = 0, quoi = "";
+  for (let s = 1; s <= 24 * 3600; s += 1) {
+    t += 1000;
+    const e = meteo.maj(1, 0, 0);
+    assert.ok(e.pluie <= e.p.orage + 1e-9, "il ne pleut que sous un orage");
+    if (s % 60 === 0) {
+      for (const c of Object.keys(ecart)) {
+        const v = Math.abs(e.p[c] - prec[c]) / ecart[c];
+        if (v > pire) { pire = v; quoi = c; }
+        prec[c] = e.p[c];
+      }
+    }
+  }
+  assert.ok(pire < 0.25, `le temps change trop vite : ${quoi} de ${(pire * 100).toFixed(0)} % de son écart en une minute`);
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

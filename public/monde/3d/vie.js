@@ -14,6 +14,7 @@ import { creerBetes } from "./betes.js";
 import { solSous } from "./physique.js";
 import { matieres } from "./fabrique.js";
 import { hauteurFine, TUNNEL } from "./relief.js";
+import { VENT } from "./meteo.js";
 
 const M = P.versMonde;
 function hasard(graine) {
@@ -388,7 +389,8 @@ export function creerVie(scene, decor, solides) {
     W.rafale = raf;
     W.dx = Math.cos(a);
     W.dz = Math.sin(a);
-    W.v = 1.4 + 2.6 * lent + 7 * raf;
+    // La météo (meteo.js) : par temps calme, les boules traînent ; quand le vent se lève, elles filent.
+    W.v = (1.4 + 2.6 * lent + 7 * raf) * Math.min(1.8, 0.35 + 0.65 * VENT.k);
   };
   const frustumBoule = new THREE.Frustum(), mVueBoule = new THREE.Matrix4(), sphBoule = new THREE.Sphere(), vABoule = new THREE.Vector3(), vBBoule = new THREE.Vector3(), qABoule = new THREE.Quaternion(), qIBoule = new THREE.Quaternion();
   // La hauteur du centre quand la boule repose sur le sol, vu son orientation (la sienne, ou une autre q) : un ellipsoïde posé sur le plan, d'où son léger tangage quand elle roule.
@@ -963,20 +965,25 @@ export function creerVie(scene, decor, solides) {
         tFumee = 0.36;
         aFumer = (aFumer + 1) % fumees.length;
         const f = fumees[aFumer];
-        bouffees.emettre(f.x, f.y, f.z, { duree: 5, vx: 0.5 + qq() * 0.3, vy: 0.9 + qq() * 0.3, vz: qq() * 0.2 - 0.1, t0: 0.25, t1: 1.4, a: 0.7, c: couleurFumee });
+        // Un jour de grand vent (meteo.js), la fumée se couche.
+        const couche = Math.max(0, VENT.k - 1) * 0.9;
+        bouffees.emettre(f.x, f.y, f.z, { duree: 5, vx: 0.5 + qq() * 0.3 + VENT.x * couche, vy: 0.9 + qq() * 0.3 - couche * 0.15, vz: qq() * 0.2 - 0.1 + VENT.z * couche, t0: 0.25, t1: 1.4, a: 0.7, c: couleurFumee });
       }
 
-      // La poussière que soulève le vent dans la grande rue.
+      // La poussière que soulève le vent dans la grande rue. Plus il souffle (meteo.js), plus il y en a, plus elle file, haute et large ; la terre mouillée n'en donne plus.
       tPoussiere -= dt;
       if (tPoussiere <= 0) {
-        tPoussiere = 0.25;
-        const cx = corps.x + (qq() - 0.5) * 60, cz = corps.z + (qq() - 0.5) * 50;
-        bouffees.emettre(cx, 0.15 + qq() * 0.2, cz, { duree: 2.4, vx: -2.6 - qq() * 1.5, vy: 0.08, vz: 0.3, t0: 0.18, t1: 0.9, a: 0.3, c: couleurPoussiere });
+        const kv = VENT.k, fort = Math.max(0, kv - 1);
+        tPoussiere = 0.25 / Math.max(0.33, Math.min(4, kv * kv * 0.8 + 0.2));
+        if (qq() > (etat.mouille ?? 0)) {
+          const cx = corps.x + (qq() - 0.5) * 60, cz = corps.z + (qq() - 0.5) * 50, v = (2.6 + qq() * 1.5) * Math.min(kv, 2.4);
+          bouffees.emettre(cx, 0.15 + qq() * (0.2 + 0.5 * fort), cz, { duree: 2.4 + fort * 0.8, vx: VENT.x * v, vy: 0.08 + 0.1 * fort, vz: VENT.z * v + 0.3, t0: 0.18 + 0.25 * fort, t1: 0.9 + 1.3 * fort, a: 0.3 + 0.07 * fort, c: couleurPoussiere });
+        }
       }
       // Sous les pieds du perso.
       const vit = Math.hypot(corps.vx, corps.vz);
       tPas -= dt;
-      if (corps.sol && vit > 3 && tPas <= 0 && corps.y < 0.05) {
+      if (corps.sol && vit > 3 && tPas <= 0 && corps.y < 0.05 && qq() >= (etat.mouille ?? 0)) {
         tPas = 0.22;
         bouffees.emettre(corps.x + (qq() - 0.5) * 0.3, 0.12, corps.z + (qq() - 0.5) * 0.3, { duree: 0.7, vy: 0.3, t0: 0.12, t1: 0.42, a: 0.3, c: couleurPoussiere });
       }
