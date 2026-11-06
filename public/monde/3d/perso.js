@@ -72,6 +72,31 @@ function grandir(camera, x, y, z) {
   return Math.min(3, Math.cos(phi - b) / Math.max(0.05, Math.cos(phi)));
 }
 
+/* Assis : le perso est un dessin plat, la chaise est en 3D. Vu de derrière la chaise, son dossier passait devant le ventre du dessin (capture 48),
+   et le dessin, avancé vers la caméra pour ne pas être coupé par un montant de porte, s'éloignait de la table. Assis, on ne l'avance plus :
+   il reste sur l'assise, un peu vers la table, et c'est sa profondeur seule qu'on rapproche de la caméra, juste de quoi passer devant le dossier,
+   en le rapetissant d'autant pour qu'à l'écran rien ne bouge. Vu de face, la table reste devant lui et cache ses jambes, comme il se doit.
+   dossier : { fx, fz } où l'on regarde, dos (à combien derrière le milieu de l'assise passe le dossier, 0 : pas de dossier), large (sa demi-largeur), avance (vers la table). */
+export const DOSSIER_CHAISE = { dos: 0.31, large: 0.27, avance: 0.07 };
+// Le banc des trottoirs (pieces.js) : son dossier, deux planches à 16 cm derrière l'assise.
+export const DOSSIER_BANC = { dos: 0.19, large: 0.3, avance: 0 };
+function reculAssis(d, x, z, C) {
+  if (!d.dos) return 0.05;
+  const cx = C.x - x, cz = C.z - z, n = Math.hypot(cx, cz) || 1;
+  const cos = (cx * d.fx + cz * d.fz) / n, sin = Math.abs(cx * d.fz - cz * d.fx) / n;
+  // Le point du dossier le plus proche de la caméra, compté le long du regard ; de côté, le dossier est à côté du dessin : la moitié de sa largeur suffit.
+  return Math.min(0.62, Math.max(0.05, (d.large || 0) * 0.5 * sin - (d.dos + (d.avance || 0)) * cos + 0.07));
+}
+// Rapproche le dessin de la caméra de d mètres, sur le rayon qui va de l'objectif à lui, et le rapetisse d'autant : même image, autre profondeur.
+function versObjectif(plan, C, d) {
+  const D = plan.position.distanceTo(C);
+  if (D < d + 0.4) return;
+  const k = (D - d) / D;
+  plan.position.lerpVectors(C, plan.position, k);
+  plan.scale.x *= k;
+  plan.scale.y *= k;
+}
+
 const COTE = 400;                 // la toile, en pixels
 const ZOOM = 2.6;                 // pixels de toile par pixel du jeu 2D
 const PIEDS = 24;                 // marge sous les pieds, en pixels de toile
@@ -165,6 +190,8 @@ export function creerFigurant(scene, graine, qui = null) {
     /* Ce que les gens font en plus de marcher (gens.js) : fondu de 0 (pas là) à 1, assis (sur un banc ou par terre), appui (le poteau [x, z] contre lequel il s'adosse),
        solY (le sol sous un assis, pour son ombre), lanterne (la ronde du soir : il la tient allumée). geste (« wave » : la main levée) et mimique (un smiley du Kafmonde : 1 rire, 4 clin d'œil, 9 dodo ; -1 pour rien) durent ms millisecondes. */
     fondu: 1, assis: false, appui: null, solY: null, lanterne: false,
+    // Le siège où il est assis, s'il a un dossier : voir DOSSIER_CHAISE.
+    dossier: null,
     geste(nom, now, ms) { const g = window.WorldGestes?.LIST.findIndex((l) => l.id === nom) ?? -1; person.gesture = g >= 0 ? { g, at: now, until: now + ms } : null; },
     mimique(e, now, ms) { person.emote = e >= 0 ? { e, at: now, until: now + ms } : null; },
     montrer(oui) {
@@ -179,6 +206,8 @@ export function creerFigurant(scene, graine, qui = null) {
     maj(x, y, z, vx, vz, camera, now, dt, teinte, pres = true, faceX = 0, faceZ = 0) {
       const { anim } = person;
       if (!plan.visible) { plan.visible = true; ombre.visible = true; }
+      const dos = this.assis ? this.dossier : null;
+      if (dos) { x += dos.fx * (dos.avance || 0); z += dos.fz * (dos.avance || 0); }
       // Assis, adossé (penché vers le poteau, de son côté à l'écran) : la toile est redessinée tout de suite quand la posture change.
       body.sit = this.assis;
       person.windLean = 0;
@@ -236,8 +265,11 @@ export function creerFigurant(scene, graine, qui = null) {
       }
       const a = Math.atan2(camera.position.x - x, camera.position.z - z);
       const k = grandir(camera, x, y, z);
-      plan.scale.y = k;
-      plan.position.set(x + Math.sin(a) * RAYON, y + decale * k, z + Math.cos(a) * RAYON);
+      plan.scale.set(1, k, 1);
+      if (dos) {
+        plan.position.set(x, y + decale * k, z);
+        versObjectif(plan, camera.position, reculAssis(dos, x, z, camera.position));
+      } else plan.position.set(x + Math.sin(a) * RAYON, y + decale * k, z + Math.cos(a) * RAYON);
       plan.rotation.y = a;
       this.vuA = now;
       this.tete[0] = x; this.tete[1] = y + ((A.topOf(person) || 55) + 6) * METRES_PAR_PIXEL * k; this.tete[2] = z;
@@ -357,10 +389,15 @@ export function creerPerso(scene) {
       lueurEn(corps.x, corps.y, corps.z, plan.material.userData.uLampe.value);
       // Le dessin est plat : on l'avance jusqu'au bord du corps, côté caméra, pour qu'un montant de porte ne le coupe pas en deux.
       const versCamera = Math.atan2(camera.position.x - corps.x, camera.position.z - corps.z);
-      const yv = corps.yVu ?? corps.y, xv = corps.x + (corps.ox || 0), zv = corps.z + (corps.oz || 0);
+      // Assis sur une chaise (corps.dossier, posé par envies.js) : sur l'assise, devant le dossier (voir DOSSIER_CHAISE).
+      const dos = body.sit ? corps.dossier : null;
+      const yv = corps.yVu ?? corps.y, xv = corps.x + (corps.ox || 0) + (dos ? dos.fx * (dos.avance || 0) : 0), zv = corps.z + (corps.oz || 0) + (dos ? dos.fz * (dos.avance || 0) : 0);
       const k = grandir(camera, xv, yv, zv);
-      plan.scale.y = k;
-      plan.position.set(xv + Math.sin(versCamera) * RAYON, yv + decale * k, zv + Math.cos(versCamera) * RAYON);
+      plan.scale.set(1, k, 1);
+      if (dos) {
+        plan.position.set(xv, yv + decale * k, zv);
+        versObjectif(plan, camera.position, reculAssis(dos, xv, zv, camera.position));
+      } else plan.position.set(xv + Math.sin(versCamera) * RAYON, yv + decale * k, zv + Math.cos(versCamera) * RAYON);
       plan.rotation.y = versCamera;
       cielCourant = ciel || null;
       if (bulles.size) majBulles(camera, now, plan.parent);

@@ -11,6 +11,7 @@ import { MONDE } from "./pieces.js";
 import * as P from "./plan.js";
 import { solSous } from "./physique.js";
 import * as V from "./vaisselle.js";
+import { DOSSIER_CHAISE, DOSSIER_BANC } from "./perso.js";
 
 const TAU = Math.PI * 2;
 const borne = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -405,6 +406,8 @@ export function creerEnvies(o) {
     // Le sol où l'on était debout : l'ombre y reste quand on s'assoit.
     s.sol = corps.y;
     assis = s;
+    // Sur une chaise ou un banc, le dessin passe devant le dossier (perso.js) ; le tabouret du piano n'en a pas.
+    corps.dossier = s.dossier ? { fx: s.fx, fz: s.fz, ...s.dossier } : null;
     const de = { x: corps.x, z: corps.z, y: corps.y };
     jouer("asseoir", [{
       duree: 0.28,
@@ -420,6 +423,7 @@ export function creerEnvies(o) {
     const s = assis;
     assis = null;
     moi.body.sit = false;
+    corps.dossier = null;
     geste.boisson = null;
     geste.penche = 0;
     arreter("table");
@@ -995,7 +999,7 @@ export function creerEnvies(o) {
       case "chaise": {
         const d = Math.hypot(l.x - x, l.z - z);
         if (d > 0.78 || Math.abs(corps.y - (l.y - 0.58)) > 0.5) return null;
-        return { d, texte: "F pour t'asseoir", faire: () => asseoir({ x: l.x, z: l.z, y: l.y, fx: l.fx, fz: l.fz, table: l.table }, l.table && enAttente && !l.table.poker ? () => servirATable(enAttente) : l.table?.poker ? () => poker() : null) };
+        return { d, texte: "F pour t'asseoir", faire: () => asseoir({ x: l.x, z: l.z, y: l.y, fx: l.fx, fz: l.fz, table: l.table, dossier: DOSSIER_CHAISE }, l.table && enAttente && !l.table.poker ? () => servirATable(enAttente) : l.table?.poker ? () => poker() : null) };
       }
       case "banc": {
         const ux = l.bx - l.ax, uz = l.bz - l.az, L = Math.hypot(ux, uz);
@@ -1003,7 +1007,7 @@ export function creerEnvies(o) {
         const px = l.ax + ux * t, pz = l.az + uz * t;
         const d = Math.hypot(px - x, pz - z);
         if (d > 0.75 || Math.abs(corps.y - (l.y - 0.45)) > 0.5) return null;
-        return { d, texte: "F pour t'asseoir sur le banc", faire: () => asseoir({ x: px, z: pz, y: l.y, fx: l.fx, fz: l.fz }) };
+        return { d, texte: "F pour t'asseoir sur le banc", faire: () => asseoir({ x: px, z: pz, y: l.y, fx: l.fx, fz: l.fz, dossier: DOSSIER_BANC }) };
       }
       case "comptoir": {
         const C = S().comptoir;
@@ -1065,7 +1069,7 @@ export function creerEnvies(o) {
     fermerMenu();
     actes.length = 0;
     tenu = null;
-    if (assis) { assis = null; moi.body.sit = false; }
+    if (assis) { assis = null; moi.body.sit = false; corps.dossier = null; }
     geste.boisson = null;
     geste.table = false;
     geste.penche = 0;
