@@ -633,6 +633,7 @@ export function construirePiece(p) {
      deux mètres : un simple dégradé, ciel pâle en haut, sable en bas, sans rien dessiné dedans. Un paysage peint (un fort, des maisons) s'y voyait
      comme un décor de théâtre ; la lumière seule se lit comme le dehors, aussi clair que les vitres. Il part avec son mur quand celui-ci s'efface :
      il serait alors entre la caméra et la pièce. */
+  let jourPorte = null;
   if (p.porteNord) {
     const lumiere = K.peinture(8, 256, (g, W, H) => {
       const d = g.createLinearGradient(0, 0, 0, H);
@@ -644,6 +645,8 @@ export function construirePiece(p) {
       g.fillRect(0, 0, W, H);
     });
     const jour = new THREE.MeshBasicMaterial({ color: "#ffffff", map: lumiere });
+    // Ce jour suit l'heure (main.js, lumieresDedans) : le soir, la porte ouvre sur la nuit, pas sur un plein midi.
+    jourPorte = jour;
     for (const [i, px, pz, rot] of [[2, u, d / 2 + 2.2, Math.PI], [0, p.porteNord.u, -d / 2 - 2.2, 0]]) {
       const v = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.6), jour);
       v.position.set(px, 1.7, pz);
@@ -696,7 +699,7 @@ export function construirePiece(p) {
   };
   return {
     lampes, rais, capturer,
-    p, scene, solides, limites, occultants, jour: dessus?.jour,
+    p, scene, solides, limites, occultants, jour: dessus?.jour ?? jourPorte,
     maj(dt, now, corps, camera) {
       for (const q of gens) {
         let vx = 0, vz = 0;
