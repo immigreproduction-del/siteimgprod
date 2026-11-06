@@ -608,8 +608,14 @@ export function encrerInstances() { return {}; }
 // et l'auvent du groupe, qui s'efface seul et se fusionne de son côté.
 const ATTRIBUTS = [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]];
 // Un bruit doux dans l'espace, pour tordre un peu ce qui est construit.
+// (Un hachage entier : le sinus de chaque coin coûtait cher, une seconde ou plus au chargement, pour des milliers de planches.)
+const hacheCoin = (i, j, k) => {
+  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
 function bruit3(x, y, z) {
-  const h = (i, j, k) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+  const h = hacheCoin;
   const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
   const fx = x - ix, fy = y - iy, fz = z - iz;
   const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);

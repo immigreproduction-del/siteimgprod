@@ -154,14 +154,29 @@ function tunnel(courbe) {
   const F = new Fabrique();
   // La pierre du pays : les bouches sont taillées dans la même roche rouge que la falaise, pas maçonnées en gris.
   const BOIS = "#4a3626", POUTRE = "#5e4430", PIERRE = "#9c5636", PIERRE2 = "#7e4430";
-  for (let d = dA + 2; d < dB - 1; d += 3) {
-    const { p, vx, vz } = repere(d);
+  /* Les lanternes du tunnel, accrochées aux cadres : une sur trois à gauche (le côté de la ville, celui où l'on regarde en arrivant),
+     une sur trois à droite, décalée. Leur verre brille toujours ; leur lumière, main.js l'allume quand le train les longe. */
+  const lanternes = [];
+  for (let d = dA + 2, k = 0; d < dB - 1; d += 3, k += 1) {
+    const { p, vx, vz, nx, nz } = repere(d);
+    const cote = k % 3 === 1 ? 1 : k % 3 === 2 && d > dA + 6 ? -1 : 0;
     // Plus on s'enfonce, plus le bois est noir.
     const fond = Math.min(1, Math.min(d - dA, dB - d) / 14), cb = new THREE.Color(BOIS).lerp(new THREE.Color("#120d09"), fond * 0.8).getStyle();
     F.dans(p.x, p.y + 0.15, p.z, 0, Math.atan2(vx, vz), 0);
     for (const s of [-1, 1]) F.boite("bois", 0.26, 4.3, 0.26, { x: s * 2.55, y: 2.0, c: cb, ch: 0.02 });
     F.boite("bois", 5.4, 0.3, 0.3, { y: 4.25, c: cb, ch: 0.02 });
     for (const s of [-1, 1]) F.poutre("bois", [s * 2.5, 3.6, 0], [s * 1.6, 4.25, 0], 0.18, 0.18, { c: cb });
+    if (cote) {
+      // Une potence de fer sur le poteau, une cage, son verre.
+      const c0 = cote;
+      F.boite("fer", 0.3, 0.04, 0.04, { x: c0 * 2.28, y: 3.18, c: "#2a2420", ch: 0 });
+      F.boite("fer", 0.04, 0.12, 0.04, { x: c0 * 2.16, y: 3.1, c: "#2a2420", ch: 0 });
+      F.boite("fer", 0.24, 0.05, 0.24, { x: c0 * 2.16, y: 3.03, c: "#2a2420", ch: 0.01 });
+      F.boite("lueur", 0.16, 0.24, 0.16, { x: c0 * 2.16, y: 2.88, c: "#ffd08a", ch: 0 });
+      F.boite("fer", 0.22, 0.04, 0.22, { x: c0 * 2.16, y: 2.74, c: "#2a2420", ch: 0.01 });
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) F.boite("fer", 0.018, 0.26, 0.018, { x: c0 * 2.16 + a * 0.085, y: 2.88, z: b * 0.085, c: "#2a2420", ch: 0 });
+      lanternes.push({ x: p.x + nx * c0 * 1.95, y: p.y + 0.15 + 2.85, z: p.z + nz * c0 * 1.95, d, cote: c0 });
+    }
     F.sors();
   }
   for (const [d, sens] of [[dA, -1], [dB, 1]]) {
@@ -184,6 +199,7 @@ function tunnel(courbe) {
     F.sors();
   }
   F.finir(g);
+  Object.assign(g.userData, { lanternes, dA, dB });
   return g;
 }
 
@@ -578,22 +594,33 @@ const POTEAU_GEO = new THREE.CylinderGeometry(0.1, 0.13, P.HAUT_POTEAU, 7);
 }
 const ISOLATEUR = new THREE.CylinderGeometry(0.035, 0.05, 0.12, 6);
 
-export function decor(scene, qualite) {
+export async function decor(scene, qualite, etape = () => null) {
+  // Chaque morceau attend son tour (etapes.js) : ouverte dans le Kafmonde, la page ne fabrique que dans ses moments sombres.
+  await etape("voie");
   const courbe = courbeDeLaVoie();
+  await etape("terrain");
   const sol = terrain(qualite);
+  await etape("rails");
   scene.add(sol, K.fusionner(voie(courbe)), equipements());
+  await etape("tunnel");
   const leTunnel = tunnel(courbe);
   if (leTunnel) scene.add(leTunnel);
+  await etape("viaducs");
   const lesViaducs = viaducs(courbe);
   if (lesViaducs) scene.add(lesViaducs);
   const libre = P.libreDe();
+  await etape("bazar");
   scene.add(bazar());
+  await etape("flore");
   const plantes = flore(libre, qualite);
+  await etape("pierres");
   const cailloux = pierres(libre, qualite);
   scene.add(plantes.inst, cailloux);
   const majFlore = plantes.maj;
   plantes.maj = (t, corps) => { majFlore(t, corps); if (corps) cailloux.userData.maj(corps); };
+  await etape("environs");
   const loin = environs();
+  await etape("eau");
   scene.add(loin.groupe, eau());
-  return { courbe, rotor: loin.rotor, plantes, sol, occultants: loin.occultants };
+  return { courbe, rotor: loin.rotor, plantes, sol, occultants: loin.occultants, tunnel: leTunnel };
 }

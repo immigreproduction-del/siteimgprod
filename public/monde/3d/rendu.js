@@ -1090,6 +1090,8 @@ const FINAL_FS = /* glsl */`
   uniform vec2 uRes;
   uniform vec3 uCam, uOmbresC, uClairsC;
   uniform float uTemps, uBloom, uFlare, uExpo, uFilm, uSat, uContraste, uVignette, uGrain, uNettete, uDofOk, uCadre, uChaleur, uPapier, uMode, uNuit, uJour, uAspectEcran;
+  uniform float uLavis, uLavisR, uLavisOr;
+  uniform vec2 uLavisC;
   varying vec2 vUv;
   float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
   // La courbe du film (ACES simplifiée, teinte conservée en partie) ; ou une épaule très douce pour que les aplats gardent leur couleur.
@@ -1196,6 +1198,33 @@ const FINAL_FS = /* glsl */`
       // Les rayures de la plaque.
       float rayure = smoothstep(0.965, 0.975, texture2D(tBruit, vec2(vUv.x * 13.0 + 0.13, vUv.y * 0.01 + 0.2)).r) * smoothstep(0.45, 0.62, texture2D(tBruit, vec2(vUv.x * 1.1, vUv.y * 0.9 + 0.4)).g);
       fin = mix(fin, vec3(0.92, 0.86, 0.7), rayure * 0.22);
+    }
+    /* L'encre du train fantôme (l'arrivée du Kafmonde) : un dessin à la craie sur un fond bleu de nuit, comme le train pâle du quai ;
+       seul ce qu'une lanterne éclaire vraiment reprend sa couleur. La couleur revient par un
+       lavis : un disque qui grandit depuis uLavisC (en hauteurs d'écran, uLavisR), au bord doux. */
+    if (uLavis > 0.001) {
+      vec2 dv = (uv - uLavisC) * vec2(uAspectEcran, 1.0);
+      float k = uLavis * smoothstep(uLavisR - 0.45, uLavisR, length(dv));
+      if (k > 0.001) {
+        vec2 px = 1.5 / uRes;
+        float l0 = lum(texture2D(tImg, uv).rgb);
+        float lx = lum(texture2D(tImg, uv + vec2(px.x, 0.0)).rgb) - lum(texture2D(tImg, uv - vec2(px.x, 0.0)).rgb);
+        float ly = lum(texture2D(tImg, uv + vec2(0.0, px.y)).rgb) - lum(texture2D(tImg, uv - vec2(0.0, px.y)).rgb);
+        float bord = smoothstep(0.3, 0.8, length(vec2(lx, ly)) / (l0 + 0.03));
+        // Et les arêtes du relief, lues dans la profondeur : elles restent, même dans le noir complet.
+        float iz0 = izDe(texture2D(tProf, uv).r);
+        float pX = izDe(texture2D(tProf, uv + vec2(px.x, 0.0)).r) + izDe(texture2D(tProf, uv - vec2(px.x, 0.0)).r);
+        float pY = izDe(texture2D(tProf, uv + vec2(0.0, px.y)).r) + izDe(texture2D(tProf, uv - vec2(0.0, px.y)).r);
+        bord = max(bord, smoothstep(0.006, 0.03, max(abs(2.0 * iz0 - pX), abs(2.0 * iz0 - pY)) / iz0));
+        float l = lum(fin);
+        // Le fond : un bleu de nuit qui garde un peu des volumes ; le trait, pâle, comme à la craie.
+        vec3 fant = mix(vec3(0.018, 0.024, 0.048), vec3(0.15, 0.19, 0.29), smoothstep(0.02, 0.7, l));
+        fant = mix(fant, vec3(0.62, 0.75, 0.95), bord * 0.9);
+        // Ce qu'une lanterne éclaire vraiment (clair et chaud) reprend sa couleur.
+        float eclat = smoothstep(0.45, 0.9, l) * smoothstep(0.04, 0.22, fin.r - fin.b);
+        fant = mix(fant, fin, eclat * 0.85 * uLavisOr);
+        fin = mix(fin, fant, k);
+      }
     }
     // Le papier.
     if (uPapier > 0.001) {
@@ -1371,7 +1400,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
 
   const uF = {
     ...communApres, tImg: { value: null }, tBloom: { value: NOIR }, tFlare: { value: rtFlare.texture }, tDof: { value: rtDof.texture }, tBruit: { value: BRUIT }, uRes: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() }, uOmbresC: { value: new THREE.Vector3(1, 1, 1) }, uClairsC: { value: new THREE.Vector3(1, 1, 1) },
-    uTemps: uLum.uTemps, uBloom: { value: 0.5 }, uFlare: { value: 0 }, uExpo: { value: 1 }, uFilm: { value: 0 }, uSat: { value: 1 }, uContraste: { value: 1 }, uVignette: { value: 0 }, uGrain: { value: 0 }, uNettete: { value: 0.3 }, uDofOk: { value: 0 }, uCadre: { value: 0 }, uChaleur: { value: 0 }, uPapier: { value: 0 }, uMode: { value: 0 }, uNuit: uLum.uNuit, uJour: uLum.uJour, uAspectEcran: { value: 1 },
+    uTemps: uLum.uTemps, uBloom: { value: 0.5 }, uFlare: { value: 0 }, uExpo: { value: 1 }, uFilm: { value: 0 }, uSat: { value: 1 }, uContraste: { value: 1 }, uVignette: { value: 0 }, uGrain: { value: 0 }, uNettete: { value: 0.3 }, uDofOk: { value: 0 }, uCadre: { value: 0 }, uChaleur: { value: 0 }, uPapier: { value: 0 }, uMode: { value: 0 }, uNuit: uLum.uNuit, uJour: uLum.uJour, uAspectEcran: { value: 1 }, uLavis: { value: 0 }, uLavisR: { value: 0 }, uLavisOr: { value: 1 }, uLavisC: { value: new THREE.Vector2(0.5, 0.5) },
   };
   const mFinal = plein(FINAL_FS, uF);
 
@@ -1600,7 +1629,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uLum.uCielF.value = s.ciel;
       uLum.uTan.value = s.tan;
       passe(mLum, rtLum);
-      if (geoL.instanceCount > 0 && e.lampes > 0.01) {
+      if (geoL.instanceCount > 0 && (e.lampes > 0.01 || (e.tunnel ?? 0) > 0.01)) {
         uL.uCel.value = dehors ? s.cel : s.cel * 0.45;
         uL.uCam.value.copy(camera.position);
         uL.uPV.value.copy(pvJ);
@@ -1672,7 +1701,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         uAir.uVolOk.value = 1;
       }
       uAir.uHalosOk.value = 0;
-      if (geoL.instanceCount > 0 && e.lampes > 0.01 && s.vol > 0.01 && q.vol) {
+      if (geoL.instanceCount > 0 && (e.lampes > 0.01 || (e.tunnel ?? 0) > 0.01) && s.vol > 0.01 && q.vol) {
         renderer.setRenderTarget(rtHalos);
         renderer.setClearColor(0x000000, 1);
         renderer.clear(true, false, false);
@@ -1775,6 +1804,9 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       scene.background = fondScene;
     },
     oublierOmbres() { ombres.gestion?.oublier(); debut = true; },
+    // L'encre du train fantôme : sa force (0 : la couleur), le centre du lavis qui la lave (uv), son rayon (hauteurs d'écran), et si ce que
+    // la lumière dore garde sa couleur (les lanternes du tunnel, à l'aller ; pas au retour).
+    lavis(k, cx = 0.5, cy = 0.5, r = 0, or = 1) { uF.uLavis.value = k; uF.uLavisC.value.set(cx, cy); uF.uLavisR.value = r; uF.uLavisOr.value = or; },
     get ombres() { return ombres.gestion; },
     get profondeurDecor() { return rtProf.texture; },
     get tailleImage() { return [W, H]; },

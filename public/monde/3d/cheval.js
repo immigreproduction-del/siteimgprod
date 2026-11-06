@@ -2,6 +2,7 @@
    Les pieds ne glissent jamais : chaque sabot suit sa propre trajectoire, et la jambe s'y plie (cinématique inverse). Crinière et queue en mèches, bride, selle ou harnais en vraies pièces. Le pelage est peint par sommet.
    Deux finesses : la belle de près, la légère de loin. Le squelette n'est animé que si on le voit. */
 import * as THREE from "./vendor/three.module.min.js";
+import { lire, garder } from "./memoire.js";
 import * as K from "./kit.js";
 import { Fabrique, lisser, peauVolume, fond, creuse, ovoide as ov, fuseau as fu } from "./fabrique.js";
 
@@ -654,8 +655,22 @@ const cacheModeles = new Map();
 const TENUES = { nue: "licol", selle: "selle", attele: "harnais" };
 const COUVERTURES = [{ a: "#a33a2a", b: "#d9b67a", c: "#6b5a44" }, { a: "#2f5a66", b: "#c9b78e", c: "#7a6a4a" }, { a: "#6a3f30", b: "#a59a70", c: "#5a4a38" }, { a: "#3f6a48", b: "#d8c9a0", c: "#6a5238" }, { a: "#8a5a2a", b: "#3a2a20", c: "#7a6a54" }];
 function modele(lod, tenue, numCouv) {
-  const cle = `${lod}-${tenue}-${tenue === "selle" ? numCouv : 0}`;
+  // Cinq couvertures : le sixième cheval sellé reprend le modèle du premier (avant, chacun avait le sien, fabriqué à part).
+  const cle = `${lod}-${tenue}-${tenue === "selle" ? numCouv % COUVERTURES.length : 0}`;
   if (cacheModeles.has(cle)) return cacheModeles.get(cle);
+  // Déjà fabriqué lors d'une visite précédente (memoire.js) : on reprend tel quel.
+  const deja = lire("chevaux", cle);
+  if (deja) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(deja.pos, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(deja.nor, 3));
+    geo.setAttribute("skinIndex", new THREE.BufferAttribute(deja.iOs, 4));
+    geo.setAttribute("skinWeight", new THREE.BufferAttribute(deja.pOs, 4));
+    geo.setIndex(new THREE.BufferAttribute(deja.idx, 1));
+    const m = { geo, n0: deja.n0, total: deja.total, teinte: deja.teinte, zones: deja.zones, ao: deja.ao, lod, couleurs: new Map() };
+    cacheModeles.set(cle, m);
+    return m;
+  }
   const pas = lod === 0 ? 0.0135 : 0.034;
   let peau = cacheModeles.get(`peau${lod}`);
   if (!peau) {
@@ -769,6 +784,7 @@ function modele(lod, tenue, numCouv) {
   geo.setIndex(total > 65535 ? new THREE.BufferAttribute(new Uint32Array(indices), 1) : new THREE.BufferAttribute(new Uint16Array(indices), 1));
   const m = { geo, n0, total, teinte, zones, ao: peau.ao, lod, couleurs: new Map() };
   cacheModeles.set(cle, m);
+  garder("chevaux", cle, { pos, nor, iOs, pOs, idx: geo.index.array, n0, total, teinte, zones, ao: peau.ao });
   return m;
 }
 function habiller(m, r) {
@@ -797,6 +813,19 @@ const TROT = 2.35;       // au-delà de cette vitesse (m/s), il trotte
 const ANG_REPOS = (J) => ({ r1: Math.atan2(J.G[1] - J.C[1], J.G[0] - J.C[0]), r2: Math.atan2(J.B[1] - J.G[1], J.B[0] - J.G[0]), a: Math.hypot(J.G[0] - J.C[0], J.G[1] - J.C[1]), b: Math.hypot(J.B[0] - J.G[0], J.B[1] - J.G[1]) });
 const R_AV = ANG_REPOS(JOINTS_AV), R_AR = ANG_REPOS(JOINTS_AR);
 const lisse01 = (t) => t * t * (3 - 2 * t);
+
+/* Fabriquer d'avance tous les modèles, un par étape (etapes.js) : dans le Kafmonde, chacun passe dans un moment sombre du trajet. */
+export async function prechaufferChevaux(qualite = {}, etape = () => null) {
+  const finSeul = qualite.ombre && qualite.ombre < 2048;
+  for (const l of finSeul ? [1] : [0, 1]) {
+    for (const [tenue, n] of [["nue", 1], ["attele", 1], ["selle", COUVERTURES.length]]) {
+      for (let c = 0; c < n; c += 1) {
+        await etape(`cheval-${l}-${tenue}-${c}`);
+        modele(l, tenue, c);
+      }
+    }
+  }
+}
 
 export function creerTroupeau(scene, qualite = {}) {
   const mat = K.toon("#ffffff", { vertexColors: true, pied: 0.55, rugueux: 0.42, encreOk: 0.42 });

@@ -4,6 +4,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import * as P from "./plan.js";
 import * as K from "./kit.js";
 import * as R from "./relief.js";
+import { lire, garder } from "./memoire.js";
 
 const { versMonde: M, ECHELLE: S, LARGEUR, HAUTEUR } = P;
 function hasard(graine) {
@@ -493,13 +494,14 @@ export function terrain(qualite = { nom: "Haute" }) {
   };
   mat.customProgramCacheKey = () => "sol-peint";
 
-  const ajoute = (positions, index, dessous = 1) => {
+  // normales : déjà calculées (d'après les voisins de la grille), sinon on les prend sur le relief, quatre hauteurs de plus par sommet.
+  const ajoute = (positions, index, dessous = 1, normales = null) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geo.setAttribute("aDessous", new THREE.BufferAttribute(new Float32Array(positions.length / 3).fill(dessous), 1));
     geo.setIndex(index);
-    const nor = new Float32Array(positions.length);
-    for (let i = 0; i < positions.length; i += 3) {
+    const nor = normales || new Float32Array(positions.length);
+    if (!normales) for (let i = 0; i < positions.length; i += 3) {
       const x = positions[i], z = positions[i + 2];
       const e = Math.max(0.8, Math.hypot(x, z) * 0.006);
       const hx = R.hauteurPourMaillage(x + e, z) - R.hauteurPourMaillage(x - e, z), hz = R.hauteurPourMaillage(x, z + e) - R.hauteurPourMaillage(x, z - e);
@@ -534,7 +536,13 @@ export function terrain(qualite = { nom: "Haute" }) {
       const a = i + j * (nx + 1), b = a + 1, c = a + nx + 1, d = c + 1;
       idx.push(a, c, b, b, c, d);
     }
-    ajoute(p, idx);
+    const nor = new Float32Array(p.length);
+    for (let j = 0; j <= nz; j += 1) for (let i = 0; i <= nx; i += 1) {
+      const y = (ii, jj) => p[(Math.max(0, Math.min(nx, ii)) + Math.max(0, Math.min(nz, jj)) * (nx + 1)) * 3 + 1];
+      const hx = y(i + 1, j) - y(i - 1, j), hz = y(i, j + 1) - y(i, j - 1), l = Math.hypot(hx, 2 * PAS, hz), o = (i + j * (nx + 1)) * 3;
+      nor[o] = -hx / l; nor[o + 1] = (2 * PAS) / l; nor[o + 2] = -hz / l;
+    }
+    ajoute(p, idx, 1, nor);
   }
 
   // Les anneaux, découpés en secteurs pour que la carte graphique n'en dessine que ce qui est devant nous.
@@ -548,19 +556,41 @@ export function terrain(qualite = { nom: "Haute" }) {
     const dentro = Math.abs(x) < X - 3 && Math.abs(z) < Z - 3;
     return R.hauteurPourMaillage(x, z) - (dentro ? 1.2 : 0);
   };
+  /* Toutes les hauteurs des anneaux d'abord (une par sommet), puis les normales d'après les voisins, d'un anneau à l'autre et le long de chacun :
+     le chargement ne demande plus quatre hauteurs de plus par sommet, et les secteurs se raccordent sans couture. */
+  const m = anneaux.length, cosA = new Float32Array(PARTS), sinA = new Float32Array(PARTS);
+  for (let i = 0; i < PARTS; i += 1) { cosA[i] = Math.cos(i * pasA); sinA[i] = Math.sin(i * pasA); }
+  // Les hauteurs ne changent pas d'une visite à l'autre : le navigateur les garde (memoire.js).
+  let HA = lire("terrain", `anneaux-${PARTS}-${m}`);
+  if (!(HA instanceof Float32Array) || HA.length !== PARTS * m) {
+    HA = new Float32Array(PARTS * m);
+    for (let j = 0; j < m; j += 1) for (let i = 0; i < PARTS; i += 1) HA[i + j * PARTS] = yAnneau(cosA[i] * anneaux[j], sinA[i] * anneaux[j]);
+    garder("terrain", `anneaux-${PARTS}-${m}`, HA);
+  }
+  const NA = new Float32Array(PARTS * m * 3);
+  for (let j = 0; j < m; j += 1) for (let i = 0; i < PARTS; i += 1) {
+    const ip = (i + 1) % PARTS, im = (i + PARTS - 1) % PARTS, jp = Math.min(m - 1, j + 1), jm = Math.max(0, j - 1), r = anneaux[j];
+    // Le long de l'anneau (ta) et vers l'extérieur (tr).
+    const tax = (cosA[ip] - cosA[im]) * r, taz = (sinA[ip] - sinA[im]) * r, tay = HA[ip + j * PARTS] - HA[im + j * PARTS];
+    const trx = cosA[i] * (anneaux[jp] - anneaux[jm]), trz = sinA[i] * (anneaux[jp] - anneaux[jm]), try_ = HA[i + jp * PARTS] - HA[i + jm * PARTS];
+    let nx = try_ * taz - trz * tay, ny = trz * tax - trx * taz, nz = trx * tay - try_ * tax;
+    if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    const l = Math.hypot(nx, ny, nz) || 1, o = (i + j * PARTS) * 3;
+    NA[o] = nx / l; NA[o + 1] = ny / l; NA[o + 2] = nz / l;
+  }
   const parS = Math.ceil(PARTS / SECTEURS);
   for (let s = 0; s < SECTEURS; s += 1) {
     const iA = s * parS, iB = Math.min(PARTS, (s + 1) * parS);
-    const n = iB - iA, m = anneaux.length;
-    const p = new Float32Array((n + 1) * m * 3);
+    const n = iB - iA;
+    const p = new Float32Array((n + 1) * m * 3), nor = new Float32Array((n + 1) * m * 3);
     let k = 0;
     for (let j = 0; j < m; j += 1) {
       for (let i = 0; i <= n; i += 1) {
-        const a = (iA + i) * pasA, r = anneaux[j];
-        const x = Math.cos(a) * r, z = Math.sin(a) * r;
-        p[k++] = x;
-        p[k++] = yAnneau(x, z);
-        p[k++] = z;
+        const ia = (iA + i) % PARTS, o = (ia + j * PARTS) * 3;
+        nor[k] = NA[o]; nor[k + 1] = NA[o + 1]; nor[k + 2] = NA[o + 2];
+        p[k++] = cosA[ia] * anneaux[j];
+        p[k++] = HA[ia + j * PARTS];
+        p[k++] = sinA[ia] * anneaux[j];
       }
     }
     const idx = [];
@@ -568,7 +598,7 @@ export function terrain(qualite = { nom: "Haute" }) {
       const a = i + j * (n + 1), b = a + 1, c = a + n + 1, d = c + 1;
       idx.push(a, b, c, b, d, c);
     }
-    ajoute(p, idx);
+    ajoute(p, idx, 1, nor);
   }
 
   /* Le terrain fin : une grille qui suit le perso, refaite peu à peu quand il s'éloigne. De loin, les anneaux suffisent ; de près, on marche sur un sol détaillé partout, pas seulement en ville. */
