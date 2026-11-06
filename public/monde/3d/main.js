@@ -788,7 +788,8 @@ function majLampesMobiles() {
   const liste = nuit ? [...listeFixe, ...vie.lampesMobiles(eV), ...vie.gens.lampes(e), ...tunnel] : [...vie.lampesMobiles({ lampes: 0.2 * e.tunnel }), ...tunnel];
   const d2 = (l) => (l.x - corps.x) ** 2 + (l.z - corps.z) ** 2;
   rendu.lumieres(liste.filter((l) => d2(l) < 90000));
-  LUMIERE_2D.lampes = liste.filter((l) => d2(l) < 2500 && l.i > 0.01);
+  // Les dessins prennent la lumière de tous côtés : le phare, qui n'éclaire que devant lui, les aurait allumés jusque derrière la machine.
+  LUMIERE_2D.lampes = liste.filter((l) => d2(l) < 2500 && l.i > 0.01 && !l.cone);
 }
 function lumieresDedans(piece) {
   // Le jour entre par les fenêtres selon l'heure ; le soir, ce sont les lampes.
@@ -959,8 +960,113 @@ function descendre() {
   }
   vue.x = x; vue.y = y; vue.z = z;
 }
+/* L'arrivée en train se finit seule. Le train s'arrête ; on reste un instant sur le quai, avec la caméra posée là pour l'entrée en gare ;
+   puis John sort par la plateforme au bout de sa voiture, descend le marchepied du côté du quai et s'en écarte d'un pas, comme les voyageurs
+   (gens.js : au pied du marchepied, puis sur le quai). Tout se fait dans le repère de la voiture ; la caméra, elle, ne bouge pas, elle le suit
+   des yeux. Une fois à terre, la main lui revient, et la caméra glisse de son plan fixe jusqu'à la sienne (fondreCamera) : pas de coupe. */
+const DESCENTE_ATTENTE = 1.6, DESCENTE_PAS = 2.2, DESCENTE_MARCHE = 1.1, FONDU = 2.4;
+function cheminDeDescente() {
+  const { w, c } = abord;
+  const lv = vie.VOITURE.LV, zv = vie.VOITURE.ZV, yp = w.g.userData.YP + 0.03;
+  // Par la plateforme la plus proche, du côté où le sol est le plus haut : le quai.
+  const ex = c.x >= 0 ? 1 : -1, xP = ex * (lv / 2 + 0.43);
+  const [ax, , az] = versMondeVoiture(w, xP, 0, 4), [bx, , bz] = versMondeVoiture(w, xP, 0, -4);
+  const s = solSous(solides, ax, az, w.g.position.y + 3) >= solSous(solides, bx, bz, w.g.position.y + 3) ? 1 : -1;
+  const [qx, , qz] = versMondeVoiture(w, xP, 0, s * 2.9);
+  const yQ = solSous(solides, qx, qz, w.g.position.y + 1.6) - w.g.position.y;
+  return [
+    { x: c.x, y: yp, z: c.z },
+    { x: xP, y: yp, z: 0 },
+    { x: xP, y: yp, z: s * (zv + 0.3) },
+    { x: xP, y: yQ, z: s * 2.05, v: DESCENTE_MARCHE },
+    { x: xP, y: yQ, z: s * 2.9 },
+  ];
+}
+function descendreSeul(dt) {
+  const d = abord.voyage.descente, c = abord.c;
+  d.t += dt;
+  c.temps = (c.temps ?? 0) + dt;
+  c.vx = c.vz = 0;
+  if (d.t < DESCENTE_ATTENTE) return;
+  d.chemin ??= cheminDeDescente();
+  const ch = d.chemin;
+  // Sur la plateforme, on laisse descendre d'abord le voyageur qui est déjà sur le marchepied ou à son pied (gens.js) : on ne lui marche pas dessus.
+  const cede = () => {
+    if (d.i !== 1 || d.u > 0 || (d.cede = (d.cede ?? 0) + dt) > 5) return false;
+    const [px, , pz] = versMondeVoiture(abord.w, ch[3].x, 0, ch[3].z), [qx, , qz] = versMondeVoiture(abord.w, ch[4].x, 0, ch[4].z);
+    return vie.gens.liste.some((g) => !g.cache && (Math.hypot(g.x - px, g.z - pz) < 1.6 || Math.hypot(g.x - qx, g.z - qz) < 1.6));
+  };
+  // On avance le long du chemin, segment après segment ; la marche du marchepied est plus lente.
+  let reste = dt;
+  const x0 = c.x, z0 = c.z;
+  while (reste > 0 && d.i < ch.length - 1) {
+    if (cede()) break;
+    const a = ch[d.i], b = ch[d.i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1e-3;
+    const v = b.v ?? DESCENTE_PAS;
+    const u = Math.min(1, d.u + (reste * v) / l);
+    // Ce segment fini, il reste un peu de temps pour le suivant ; sinon, l'image est finie (pas de reste d'arrondi qui tourne en rond).
+    reste = u >= 1 ? reste - ((1 - d.u) * l) / v : 0;
+    d.u = u;
+    c.x = a.x + (b.x - a.x) * u;
+    c.z = a.z + (b.z - a.z) * u;
+    c.y = c.yVu = a.y + (b.y - a.y) * (b.v ? u * u * (3 - 2 * u) : u);
+    if (u >= 1) { d.i += 1; d.u = 0; }
+  }
+  if (dt > 0) { c.vx = (c.x - x0) / dt; c.vz = (c.z - z0) / dt; }
+  if (d.i >= ch.length - 1) finirLaDescente();
+}
+let fondu = null;
+function finirLaDescente() {
+  const { w, c } = abord;
+  // La caméra telle qu'on l'a vue : le fondu part d'ici.
+  fondu = { t: 0, p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, fovVrai: null };
+  const [x, , z] = versMondeVoiture(w, c.x, c.y, c.z);
+  w.g.userData.couper(0);
+  abord = null;
+  corps.abord = null;
+  const y = solSous(solides, x, z, corps.y + 1);
+  Object.assign(corps, { x, z, y, vx: 0, vy: 0, vz: 0, yVu: y, solVu: y, solY: y, sol: true });
+  const a = cameraAvantTrain ?? { id: idCamera, tangage: vue.tangage, distance: vue.distance };
+  choisirCamera(a.id);
+  vue.tangage = a.tangage;
+  vue.distance = a.distance;
+  // La caméra de jeu regarde dans le même sens que le plan du quai : le fondu avance vers John au lieu de tourner autour de lui.
+  const C = CAMERAS[idCamera];
+  let l = Math.atan2(x - fondu.p.x, -(z - fondu.p.z));
+  if (C.pasLacet) l = (C.lacetFixe ?? 0) + Math.round((l - (C.lacetFixe ?? 0)) / C.pasLacet) * C.pasLacet;
+  vue.lacet = vue.lacetVise = l;
+  vue.lacetC = null;
+  cameraAvantTrain = null;
+  vue.x = x; vue.y = y; vue.z = z;
+}
+// Du plan fixe à la caméra de jeu : chaque image, la caméra de jeu se place, et l'on s'en rapproche peu à peu depuis le plan de départ.
+const QFONDU = new THREE.Quaternion();
+function fondreCamera(dt) {
+  if (!fondu) return;
+  if (abord || dedansPiece || passage > 0) { fondu = null; return; }
+  fondu.t += dt;
+  // La focale que veut la caméra de jeu (tic la lui a rendue avant qu'elle se place : elle cadre avec).
+  fondu.fovVrai = camera.fov;
+  const u = Math.min(1, fondu.t / FONDU);
+  if (u >= 1) {
+    camera.fov = fondu.fovVrai;
+    camera.updateProjectionMatrix();
+    fondu = null;
+    return;
+  }
+  const k = u * u * u * (u * (u * 6 - 15) + 10);
+  camera.position.lerpVectors(fondu.p, camera.position, k);
+  QFONDU.copy(camera.quaternion);
+  camera.quaternion.copy(fondu.q).slerp(QFONDU, k);
+  camera.fov = fondu.fov + (fondu.fovVrai - fondu.fov) * k;
+  if (camera.view?.enabled) camera.view.offsetY *= k;
+  if (camera.userData.horizon) camera.userData.horizon *= k;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+}
 function action() {
   if (abord) {
+    if (abord.voyage?.descente) return;
     if (abord.assis) return;
     const p = siegeABord();
     if (p) { asseoirABord(p); return; }
@@ -997,6 +1103,7 @@ function majAbordMonde() {
   vue.lacet = vue.lacetVise;
 }
 function pasAbord(dt) {
+  if (abord.voyage?.descente) { descendreSeul(dt); return; }
   if (abord.assis) { assisABord(dt); return; }
   const { w, c } = abord;
   const e = envie();
@@ -1020,6 +1127,7 @@ function pasAbord(dt) {
 function majInvite() {
   const t = vie.train;
   if (abord) {
+    if (abord.voyage?.descente) { inviter(""); return; }
     // Venu du Kafmonde, le train qui repart d'Armadillo y ramène.
     // Assis, ou devant une banquette libre : F assoit, une flèche relève ; on descend par les portes, au bout de la voiture.
     const siege = abord.assis ? "Une flèche pour te lever" : siegeABord() ? "F pour t'asseoir" : "";
@@ -1239,10 +1347,17 @@ function cameraDeVoyage(dt = 1 / 60) {
   while (v.plans && v.i < v.plans.length - 1 && t.d > v.plans[v.i].jusque) { v.i += 1; v.vise = null; }
   const plan = v.plans?.[v.i] ?? { plan: "fenetre" };
   camera.clearViewOffset();
-  const fov = plan.fov ?? 58;
+  const fov = v.descente?.fov ?? plan.fov ?? 58;
   if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const loco = t.rame.vehicules[0];
-  if (plan.plan === "tunnel") {
+  if (v.descente) {
+    // On descend (descendreSeul) : la caméra reste où le train l'a laissée et suit John des yeux, de la voiture au quai.
+    const d = v.descente;
+    camera.position.copy(d.pos);
+    VISEE.set(corps.x, (corps.yVu ?? corps.y) + 1.1, corps.z);
+    d.vise.lerp(VISEE, 1 - Math.exp(-dt * 1.8));
+    camera.lookAt(d.vise);
+  } else if (plan.plan === "tunnel") {
     // Dehors, contre le flanc gauche de la voiture, à hauteur du toit : le train file vers la lumière du bout.
     camera.position.set(...versMondeVoiture(w, 2.2, ud.YP + 2.1, -2.15));
     camera.lookAt(...versMondeVoiture(w, 60, ud.YP + 1.5, -1.5));
@@ -1268,12 +1383,10 @@ function cameraDeVoyage(dt = 1 / 60) {
   }
   camera.userData.horizon = 0;
   camera.userData.basAngle = undefined;
-  // À la gare, on se lève : la caméra reprend sa place, à côté de la voiture.
-  if (vie.train.etat === "arret") {
-    abord.voyage = null;
-    ud.couper(abord.cote);
-    camera.fov = CAMERAS[idCamera].fov;
-    camera.updateProjectionMatrix();
+  // À la gare, on descend tout seul (descendreSeul) : la caméra garde son plan, et regarde désormais John.
+  if (vie.train.etat === "arret" && !v.descente) {
+    camera.getWorldDirection(VISEE);
+    v.descente = { t: 0, i: 0, u: 0, pos: camera.position.clone(), fov: camera.fov, vise: v.vise?.clone() ?? camera.position.clone().addScaledVector(VISEE, 12) };
   }
 }
 
@@ -1289,7 +1402,9 @@ function tic(dt, now) {
   const monde = dedansPiece;
   if (abord) pasAbord(dt);
   else if (!envies.tient()) pas(corps, envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
+  if (fondu?.fovVrai) camera.fov = fondu.fovVrai;
   placerCamera(dt);
+  fondreCamera(dt);
   envies.maj(dt, now, monde, monde ? etatDedans : ciel.etat);
   majInvite();
   suivreKafmonde();
@@ -1365,7 +1480,8 @@ function tic(dt, now) {
       rendu.oublierOmbres();
       dire("Quelques heures plus tard…", "Le train revient vers Armadillo.");
     }
-    if (vie.train.gare && vie.train.gare !== gareVue) dire(vie.train.gare, "F pour descendre.");
+    // À l'arrivée, on descend tout seul : le nom de la gare suffit.
+    if (vie.train.gare && vie.train.gare !== gareVue) dire(vie.train.gare, abord?.voyage ? "" : "F pour descendre.");
     gareVue = vie.train.gare;
     // Les lampes de la voiture voyagent avec elle.
   }

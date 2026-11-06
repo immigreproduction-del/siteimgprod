@@ -1307,9 +1307,18 @@ export function creerVie(scene, decor, solides) {
       }
       if (etat.lampes < 0.02) return liste;
       if (train.present) {
-        const q = rame.vehicules[0].g;
-        const y = q.rotation.y, c = Math.cos(y), s = Math.sin(y);
-        liste.push({ x: q.position.x + c * 5, y: q.position.y + 2.4, z: q.position.z - s * 5, r: 22, c: [1, 0.78, 0.46], i: 9 * etat.lampes, phase: 0 });
+        /* Le phare de la locomotive : une lampe à pétrole devant un grand réflecteur. Il éclaire droit devant, en cône, la voie et ce qui
+           la borde jusqu'à une quarantaine de mètres ; une petite lueur, autour, prend la boîte à fumée, le chasse-pierres et le ballast au
+           pied de la machine. Les deux partent du verre de la lanterne (train.js), et suivent la pente de la voie. */
+        const w = rame.vehicules[0], q = w.g;
+        const c = Math.cos(w.yaw), s = Math.sin(w.yaw), cp = Math.cos(w.pente), sp = Math.sin(w.pente);
+        const vers = (lx, ly) => [q.position.x + c * cp * lx - c * sp * ly, q.position.y + sp * lx + cp * ly, q.position.z - s * cp * lx + s * sp * ly];
+        const [vx, vy, vz] = vers(3.42, 3.25);
+        // Le faisceau pique un peu vers le sol : son bord le touche à quelques mètres devant le chasse-pierres, son axe une vingtaine plus loin.
+        const n = Math.hypot(cp, sp - 0.2);
+        liste.push({ x: vx, y: vy, z: vz, r: 55, c: [1, 0.8, 0.52], i: 3.5 * etat.lampes, phase: 0, cone: [(c * cp) / n, (sp - 0.2) / n, (-s * cp) / n], ouverture: [0.32, 0.68], portee: 0.03 });
+        const [lx, ly, lz] = vers(4.3, 1.9);
+        liste.push({ x: lx, y: ly, z: lz, r: 5.8, c: [1, 0.74, 0.44], i: 4 * etat.lampes, phase: 0 });
         for (const w of rame.vehicules) {
           if (w.type !== "voiture") continue;
           for (const l of w.g.userData.lampes) {
