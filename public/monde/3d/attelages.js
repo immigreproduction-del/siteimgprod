@@ -249,6 +249,13 @@ export function diligence() {
   return g;
 }
 
+// ---------------------------------------------------------------------------------------- un tonneau : debout, le fond en (x, y, z), cerclé de fer
+export function tonneau(F = new Fabrique(), x = 0, y = 0, z = 0) {
+  F.tour("bois", [[0.21, 0, "#6c4a2c", true], [0.255, 0.12, "#7a5634"], [0.28, 0.32, "#7a5634"], [0.255, 0.54, "#7a5634"], [0.21, 0.66, "#6c4a2c", true], [0.19, 0.67, "#513822", true], [0, 0.67, "#513822"]], { x, y, z, segs: 14 });
+  for (const yy of [0.1, 0.56]) F.anneau("fer", 0.285 - Math.abs(yy - 0.33) * 0.14, 0.2, 0.03, { x, y: y + yy, z, axe: "y", c: FER2, segs: 16 });
+  return F;
+}
+
 // ---------------------------------------------------------------------------------------- le chariot de ferme, ou bâché
 export function chariot(o = {}) {
   const { bache = false, charge = "bazar", couleur = "#5c7a55", ridelle = "#7c5c3a", roue = "#b0432e", mobile = false, usure = 1, graine = 1 } = o;
@@ -297,6 +304,7 @@ export function chariot(o = {}) {
     for (const s of [-1, 1]) F.tube("fer", lisser([[0.92, yF + 0.72, s * 0.5, 0.012], [0.88, yF + 0.56, s * 0.55, 0.012], [0.96, yF + 0.42, s * 0.56, 0.012], [0.88, yF + 0.28, s * 0.55, 0.012]], 3), { c: FER2, cotes: 5 });
   }
   // Le chargement.
+  const tonneaux = [];
   const h = () => { const s = Math.sin(graine * 91.7 + F.lots.size * 3.1) * 43758.5; return s - Math.floor(s); };
   if (charge === "foin") {
     for (let i = 0; i < 9; i += 1) {
@@ -305,9 +313,10 @@ export function chariot(o = {}) {
     }
     F.boite("toile", 2.9, 0.44, 0.96, { y: yF + 0.72, ry: 0.02, c: P("#d4b264", 1), ch: 0.08 });
   } else if (charge === "tonneaux") {
+    // Ceux qu'on décharge (o.tonneauxAPart) ne sont pas taillés dans la caisse : on donne seulement leurs places, un à un ils descendent.
     for (const [x, z] of [[-1.1, -0.28], [-1.1, 0.28], [-0.4, -0.28], [-0.4, 0.28], [0.3, -0.28], [0.3, 0.28]]) {
-      F.tour("bois", [[0.21, 0, "#6c4a2c", true], [0.255, 0.12, "#7a5634"], [0.28, 0.32, "#7a5634"], [0.255, 0.54, "#7a5634"], [0.21, 0.66, "#6c4a2c", true], [0.19, 0.67, "#513822", true], [0, 0.67, "#513822"]], { x, y: yF, z, segs: 14 });
-      for (const y of [0.1, 0.56]) F.anneau("fer", 0.285 - Math.abs(y - 0.33) * 0.14, 0.2, 0.03, { x, y: yF + y, z, axe: "y", c: FER2, segs: 16 });
+      if (o.tonneauxAPart) tonneaux.push([x, yF, z]);
+      else tonneau(F, x, yF, z);
     }
   } else if (charge === "bazar") {
     F.boite("bois", 0.8, 0.6, 0.75, { x: -0.95, y: yF + 0.3, z: -0.12, ry: 0.08, c: "#a57d4e", ch: 0.012 });
@@ -381,7 +390,7 @@ export function chariot(o = {}) {
     }
     W.finir(g);
   }
-  g.userData = { roues, longueur: L, xAv, xAr, rAv, rAr };
+  g.userData = { roues, longueur: L, xAv, xAr, rAv, rAr, tonneaux };
   return g;
 }
 

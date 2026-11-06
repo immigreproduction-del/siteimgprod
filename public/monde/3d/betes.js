@@ -165,7 +165,8 @@ export function creerBetes(scene, solides, gens = null) {
   const majVoitures = () => {
     for (const v of lesVoitures) {
       const p = v.s.poly[0], x = p[0], z = p[1];
-      v.roule = v.s.minX < 1e8 && Math.hypot(x - v.x, z - v.z) > 0.004;
+      // Arrêtée devant un chien qui l'empêche de passer (presse, vie.js), elle compte comme si elle roulait : il se lève et s'écarte.
+      v.roule = v.s.minX < 1e8 && (Math.hypot(x - v.x, z - v.z) > 0.004 || v.s.presse);
       v.x = x; v.z = z;
     }
   };

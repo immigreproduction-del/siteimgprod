@@ -415,4 +415,45 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(pire < 0.25, `le temps change trop vite : ${quoi} de ${(pire * 100).toFixed(0)} % de son écart en une minute`);
 }
 
+// Les attelages : en ville, leurs trajets ne frôlent ni les chevaux attachés, ni les barres, ni les abreuvoirs, ni les poteaux ; pour leurs haltes,
+// ils se rangent sur le côté de la grande rue (la diligence au nord, le long de l'hôtel ; le chariot au sud, à l'angle du magasin), pas au milieu.
+{
+  // La courbe de Three.js (CatmullRomCurve3, « catmullrom », tension 0,3), refaite ici : c'est elle que suivent les essieux et les chevaux.
+  const courbe = (pts, n = 40) => {
+    const p = pts.map(([x, y]) => P.versMonde(x, y)), out = [];
+    for (let i = 0; i < p.length - 1; i += 1) {
+      const a = p[i - 1] ?? [2 * p[0][0] - p[1][0], 2 * p[0][1] - p[1][1]], b = p[i], c = p[i + 1], d = p[i + 2] ?? [2 * c[0] - b[0], 2 * c[1] - b[1]];
+      for (let k = 0; k < n; k += 1) {
+        const t = k / n;
+        out.push([0, 1].map((j) => {
+          const t0 = 0.3 * (c[j] - a[j]), t1 = 0.3 * (d[j] - b[j]);
+          return b[j] + t0 * t + (-3 * b[j] + 3 * c[j] - 2 * t0 - t1) * t * t + (2 * b[j] - 2 * c[j] + t0 + t1) * t * t * t;
+        }));
+      }
+    }
+    return out;
+  };
+  const gene = solides.filter((s) => ["cheval", "barre d'attache", "abreuvoir", "poteau du télégraphe"].includes(s.nom) && Math.abs(s.minX) < 85 && Math.abs(s.minZ) < 65);
+  const distance = (s, x, z) => {
+    let d = Infinity;
+    for (let i = 0; i < s.poly.length; i += 1) {
+      const [ax, az] = s.poly[i], [bx, bz] = s.poly[(i + 1) % s.poly.length], vx = bx - ax, vz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+      d = Math.min(d, Math.hypot(x - ax - vx * t, z - az - vz * t));
+    }
+    return d;
+  };
+  for (const [nom, pts] of Object.entries(P.TRAJETS)) {
+    const c = courbe(pts).filter(([x, z]) => Math.abs(x) < 82 && Math.abs(z) < 62);
+    for (const s of gene) {
+      const d = Math.min(...c.map(([x, z]) => distance(s, x, z)));
+      assert.ok(d > 1.15, `${nom} : le trajet passe à ${d.toFixed(2)} m d'un ${s.nom} (il faut plus d'un mètre pour la voiture et ses chevaux)`);
+    }
+  }
+  const auPlusPres = (nom, x, y) => courbe(P.TRAJETS[nom]).map(([wx, wz]) => [wx / P.ECHELLE + P.LARGEUR / 2, wz / P.ECHELLE + P.HAUTEUR / 2]).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0];
+  const [, yDili] = auPlusPres("diligence", 528, 335), [, yChariot] = auPlusPres("chariot", 490, 404);
+  assert.ok(yDili < 340, `la diligence se range au nord de la rue, devant l'hôtel (y = ${yDili.toFixed(0)}, le milieu est vers 357)`);
+  assert.ok(yChariot > 398, `le chariot se range au sud de la rue, devant le magasin (y = ${yChariot.toFixed(0)})`);
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");
