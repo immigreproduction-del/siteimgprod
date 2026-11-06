@@ -87,6 +87,9 @@ function milieuDe(m) {
 }
 // Le temps que met la coupe pour descendre du faîte à la hanche, ou pour remonter.
 const DUREE_COUPE = 0.4;
+/* Dedans, un mur qui ne cache plus le perso ne se relève pas aussitôt : on attend qu'il soit vraiment sorti de son ombre, puis il remonte
+   lentement. Un mur qui se dresse d'un coup devant la caméra, au moindre pas de côté, barrait le bas de l'image (capture 49). */
+const ATTENTE_RETOUR = 0.9, DUREE_RETOUR = 1.4;
 
 // Le segment caméra → perso coupe-t-il le contour, plus bas que le bâtiment ?
 function coupe(poly, ax, ay, az, bx, by, bz, h) {
@@ -154,10 +157,15 @@ function rangerLegers(o) {
   o.haut = hautDe(o);
 }
 
-// Ce qui cache le perso descend vite jusqu'à sa coupe, et remonte ensuite. Son ombre, elle, reste : un mur coupé projette toujours la sienne.
-export function efface(occultants, camera, cible, dt) {
+/* Ce qui cache le perso descend vite jusqu'à sa coupe, et remonte ensuite. Son ombre, elle, reste : un mur coupé projette toujours la sienne.
+   Dedans (vu.interieur), la vue reste ouverte : les murs se coupent à la hanche du plancher que la caméra regarde (vu.base, le plus bas de son
+   plan : dans la grande salle du saloon, c'est la salle, même quand le perso est sur la galerie ou dans l'escalier), le regard est pris plus
+   large que le seul trait vers le perso, et ce qui a été coupé attend avant de remonter, lentement. */
+export function efface(occultants, camera, cible, dt, vu = {}) {
   const { x: ax, y: ay, z: az } = camera.position;
   const sol = cible.solVu ?? cible.y;
+  const dedansV = Boolean(vu.interieur);
+  const solCoupe = vu.base !== undefined ? Math.min(sol, vu.base) : sol;
   const raccourci = 1 - Math.min(0.08, 0.5 / (Math.hypot(cible.x - ax, cible.z - az) || 1));
   const bx = ax + (cible.x - ax) * raccourci, by = ay + (cible.y + 1 - ay) * raccourci, bz = az + (cible.z - az) * raccourci;
   // Le bas de l'écran aussi : on suit le regard jusqu'au sol, pour qu'un toit juste sous la caméra ne masque pas la rue.
@@ -166,6 +174,14 @@ export function efface(occultants, camera, cible, dt) {
   const basEcran = Math.min(vers, ay / Math.tan(Math.max(0.05, basAngle)));
   const sx = ax + ((cible.x - ax) / vers) * basEcran, sz = az + ((cible.z - az) / vers) * basEcran;
   const dirX = cible.x - ax, dirZ = cible.z - az, dirN = Math.hypot(dirX, dirZ) || 1;
+  /* Dedans, le regard pris large : à trois quarts de mètre de part et d'autre de lui (un peu en deçà, pour ne pas couper le mur qu'il longe),
+     et vers ses pieds. Un mur déjà coupé le reste tant qu'il frôle un regard plus large encore : il ne remonte pas au premier pas de côté. */
+  const cX = -dirZ / dirN, cZ = dirX / dirN, rX = bx - (dirX / dirN) * 0.4, rZ = bz - (dirZ / dirN) * 0.4;
+  const large = (o) => {
+    const m = o.opacite < 1 ? 1.4 : 0.75;
+    for (const s of [-m, m]) if (coupe(o.poly, ax, ay, az, rX + cX * s, by, rZ + cZ * s, o.h)) return true;
+    return coupe(o.poly, ax, ay, az, bx, sol + 0.15, bz, o.h);
+  };
   /* L'étage au-dessus du perso : il est sous un plancher, la caméra le regarde d'en haut. Tout l'étage s'en va, à partir de ce plancher : plancher, balustrades, meubles, cloisons.
      Il en sort, l'étage revient. Une marge au bord évite le va-et-vient. Rien n'est troué : on voit le niveau où l'on est, en entier. */
   const etages = [];
@@ -191,7 +207,7 @@ export function efface(occultants, camera, cible, dt) {
     if (!o.rangee) rangerLegers(o);
     // « dos » : un mur vu de l'extérieur, qui ne ferait que cacher la pièce. « auDessus » : une ferme de charpente, quand on regarde d'en haut. « dessusDe » : une cloison de l'étage, quand on n'y est pas.
     const deDos = o.dos && (!o.siDedans || dedans(o.siDedans, cible.x, cible.z)) && (ax - o.dos.x) * o.dos.nx + (az - o.dos.z) * o.dos.nz < 0;
-    let coupeY = null;
+    let coupeY = null, lent = false;
     const surEtage = o.dessusDe !== undefined ? etages.find((f) => Math.abs(f.h - o.dessusDe) < 0.4 && pres(f.poly, ...centreDe(o), 0.6)) : null;
     if (o.auDessus !== undefined) o.vise = ay > o.auDessus ? 0 : 1;
     else if (o.sous) { o.vise = o.etageCoupe ? 0 : 1; coupeY = o.h - 0.35; }
@@ -211,19 +227,38 @@ export function efface(occultants, camera, cible, dt) {
     } else if (surEtage) { o.vise = 0; coupeY = surEtage.h - 0.35; }
     else if (o.dessusDe !== undefined && cible.y < o.dessusDe - 1) o.vise = 0;
     else if (camera.userData.coupeRangee && ((o.centre[0] - cible.x) * dirX + (o.centre[1] - cible.z) * dirZ) / dirN < -4) o.vise = 0;
-    else o.vise = deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) ? 0 : 1;
+    else if (o.escalier) {
+      /* Un escalier plein (celui du saloon, des marches posées sur leur massif) : le perso qui passe derrière, ou dessous, dans le couloir et la
+         pièce sous la galerie, ne s'y devine plus en fantôme. Il se coupe à la hanche du rez-de-chaussée et garde ses premières marches.
+         Jamais quand on est dessus ou au pied : on y marche. */
+      const enBas = sol < (o.pied ?? 0) + 0.45 && !pres(o.poly, cible.x, cible.z, o.vise === 0 ? 0.1 : 0.2);
+      /* Le regard vers son buste et vers ses pieds, jusqu'à lui (le trait raccourci s'arrêtait avant le bout des marches quand il s'y adosse),
+         sans plus : au pied des marches, l'escalier doit rester entier. Qui y monte le retrouve aussitôt. */
+      o.vise = enBas && (coupe(o.poly, ax, ay, az, cible.x, cible.y + 1, cible.z, o.h) || coupe(o.poly, ax, ay, az, cible.x, sol + 0.15, cible.z, o.h)) ? 0 : 1;
+      lent = dedansV && enBas;
+    } else {
+      o.vise = deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) || (dedansV && large(o)) ? 0 : 1;
+      lent = dedansV;
+    }
     const avant = o.opacite;
     // Toujours le même temps, à vitesse égale : descendre du faîte à la hanche, ou remonter. Ni coup sec, ni traîne.
-    const pasC = dt / DUREE_COUPE;
-    o.opacite = o.vise > o.opacite ? Math.min(o.vise, o.opacite + pasC) : Math.max(o.vise, o.opacite - pasC);
+    // Dedans, un mur, un escalier attendent un peu avant de remonter, puis prennent leur temps. Un étage, lui, revient dès qu'on y monte.
+    let vise = o.vise;
+    if (lent && vise > o.opacite) {
+      o.attente = (o.attente ?? 0) + dt;
+      if (o.attente < ATTENTE_RETOUR) vise = o.opacite;
+    } else o.attente = 0;
+    const pasC = dt / (lent && vise > o.opacite ? DUREE_RETOUR : DUREE_COUPE);
+    o.opacite = vise > o.opacite ? Math.min(vise, o.opacite + pasC) : Math.max(vise, o.opacite - pasC);
     if (o.opacite === 1 && avant === 1) {
       if (o.legers) for (const l of o.legers) l.visible = true;
       continue;
     }
     // La coupe suit le perso : il monte l'escalier, elle monte avec lui, en glissant.
-    if (o.vise === 0) o.coupeY = coupeY ?? Math.max(sol + COUPE, o.coupeMin ?? -99);
-    const basVise = o.coupeY ?? Math.max(sol + COUPE, o.coupeMin ?? -99);
-    o.basVu = avant === 1 || o.basVu === undefined ? basVise : o.basVu + (basVise - o.basVu) * Math.min(1, dt * 8);
+    if (o.vise === 0) o.coupeY = coupeY ?? Math.max(solCoupe + COUPE, o.coupeMin ?? -99);
+    const basVise = o.coupeY ?? Math.max(solCoupe + COUPE, o.coupeMin ?? -99);
+    // Dedans, la coupe qui monte (on gravit un escalier) le fait sans hâte : elle ne doit pas barrer l'image d'un coup.
+    o.basVu = avant === 1 || o.basVu === undefined ? basVise : o.basVu + (basVise - o.basVu) * Math.min(1, dt * (dedansV && basVise > o.basVu ? 2.5 : 8));
     const bas = o.basVu;
     const haut = Math.max(o.haut ?? o.h ?? 6, bas + 0.5) + 0.05;
     const e = o.opacite * o.opacite * (3 - 2 * o.opacite);
