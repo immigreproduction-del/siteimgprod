@@ -14,7 +14,9 @@ const FEUTRES = {
 export const TENUES = {
   // Mochi, couleur glace, son chapeau sombre au ruban d'or et son étoile (sans le casque de joueur que sa carte 2D laisse dépasser sous le chapeau).
   "le shérif": { look: { p: 7, c: 6, e: 0 }, cowboy: "sherif", etoile: "#ffd23e" },
-  "l'adjoint": { look: { p: 0, c: 11, e: 1, n: 6 }, cowboy: "brun", etoile: "#c3cad4" },
+  /* L'adjoint n'a plus d'étoile : avec elle et son feutre, on le prenait pour un second shérif. Il n'y a qu'un shérif, et c'est le chat bleu.
+     Il reste le grand moustachu au chapeau brun qui garde le porche et la potence. */
+  "l'adjoint": { look: { p: 0, c: 11, e: 1, n: 6 }, cowboy: "brun" },
   "le chef de gare": { look: { p: 5, c: 3, e: 2, h: 2, a: 5 } },
   "l'épicier": { look: { p: 2, c: 8, e: 0, n: 6, a: 1 } },
   "le banquier": { look: { p: 0, c: 2, e: 1, h: 11, a: 5, n: 6 } },
@@ -33,7 +35,8 @@ export const TENUES = {
   "un passager": { look: { p: 5, c: 6, e: 4, h: 4, a: 1 } },
   "un rancher": { look: { p: 4, c: 1, e: 0 }, cowboy: "brun" },
   "le barman": { look: { p: 2, c: 5, e: 0 } },
-  "la serveuse": { look: { p: 7, c: 6, e: 2 } },
+  // Au 2D, la serveuse est aussi un Mochi couleur glace : ici, elle passe en rose, pour qu'on ne la prenne pas pour le shérif sans son chapeau.
+  "la serveuse": { look: { p: 7, c: 1, e: 2 } },
   "le pianiste": { look: { p: 0, c: 4, e: 0 } },
   "le prisonnier": { look: { p: 0, c: 10, e: 1, a: 7 }, cowboy: "noir" },
 };
@@ -41,12 +44,17 @@ export const TENUES = {
    (pas au Bidule : son antenne passerait au travers), sinon un chapeau du 2D, ou rien ; parfois une moustache, des lunettes, un monocle, des oreilles, une queue. */
 const STYLES = [0, 2, 3, 4, 5, 6, 7];
 const CHAPEAUX_2D = [0, 0, 2, 4, 11, 3, 8, 9];
+/* Les chats (le Minou, Mochi) ne sont jamais bleus ni couleur glace : le chat bleu, c'est le shérif, et il n'y en a qu'un.
+   On les décale d'une teinte, toujours la même pour une graine. */
+const CHATS = [4, 7], BLEUS = [3, 6];
+export const sembleLeSherif = (look) => CHATS.includes(look.p) && BLEUS.includes(look.c);
 const COWBOYS = ["brun", "sable", "noir", "gris", "paille", "brun", "blanc", "sable"];
 export function tenueDe(graine) {
   let g = (Math.imul(graine + 1, 2654435761) ^ 0x5bd1e995) >>> 0;
   const tire = (n) => { g = (Math.imul(g ^ (g >>> 15), 2246822519) + 0x9e3779b9) >>> 0; return g % n; };
   const p = STYLES[tire(STYLES.length)];
   const look = { p, c: tire(12), e: [0, 0, 0, 1, 1, 2, 3, 4, 7][tire(9)] };
+  if (sembleLeSherif(look)) look.c = look.c === 3 ? 4 : 1;
   let cowboy = null;
   if (p !== 6 && tire(100) < 52) cowboy = COWBOYS[tire(COWBOYS.length)];
   else look.h = p === 6 ? [0, 2, 3, 4, 11][tire(5)] : CHAPEAUX_2D[tire(CHAPEAUX_2D.length)];

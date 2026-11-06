@@ -360,6 +360,14 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   for (const n of qui) assert.ok(T.TENUES[n], `${n} : une tenue dans tenues.js`);
   assert.equal(T.TENUES["le shérif"].cowboy, "sherif", "le shérif a son chapeau");
   assert.ok(T.TENUES["le shérif"].etoile, "et son étoile");
+  // Un seul shérif : le chat bleu. Personne d'autre n'a d'étoile, son feutre, ni l'air d'un chat bleu ; pas même un passant tiré au hasard.
+  for (const [n, t] of Object.entries(T.TENUES)) if (n !== "le shérif") {
+    assert.ok(!t.etoile && t.cowboy !== "sherif", `${n} : ni l'étoile ni le chapeau du shérif`);
+    assert.ok(!T.sembleLeSherif(t.look), `${n} : pas un chat bleu`);
+  }
+  assert.ok(T.sembleLeSherif(T.TENUES["le shérif"].look), "le shérif est le chat bleu");
+  assert.equal(qui.filter((n) => n === "le shérif").length, 2, "le shérif : en ville et à son bureau, rien d'autre");
+  for (let g = 0; g < 2000; g += 1) assert.ok(!T.sembleLeSherif(T.tenueDe(g).look), `graine ${g} : pas un chat bleu`);
   const styles = new Set();
   let cowboys = 0;
   for (let g = 0; g < 200; g += 1) {
