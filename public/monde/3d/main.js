@@ -251,7 +251,7 @@ addEventListener("keydown", (e) => {
     if (k === "f" || k === "enter") action();
     const pasLacet = CAMERAS[idCamera].pasLacet;
     // À bord, tourner la caméra, c'est passer de l'autre côté du train : on ouvre l'autre flanc.
-    if (pasLacet && abord && !abord.voyage && (k === "a" || k === "q" || k === "e")) changerDeCote();
+    if (pasLacet && abord && !abord.voyage && (k === "a" || k === "q" || k === "e")) { if (!abord.assis) changerDeCote(); }
     else if (pasLacet && (k === "a" || k === "q")) vue.lacetVise -= pasLacet;
     else if (pasLacet && k === "e") vue.lacetVise += pasLacet;
   }
@@ -660,7 +660,52 @@ function changerDeCote() {
   abord.cote = -abord.cote;
   ud.couper(abord.cote);
 }
+/* S'asseoir dans le train, comme au saloon : F près d'une banquette libre. Tout se passe en coordonnées de voiture, le train emmène
+   le perso assis. La place est toujours du côté qu'on voit : si elle est du côté de la caméra (le flanc ouvert, ses banquettes effacées),
+   la caméra passe de l'autre côté du train. Une flèche relève le perso, dans l'allée. */
+function siegeABord() {
+  if (!abord || abord.assis || abord.voyage) return null;
+  const c = abord.c;
+  let mieux = null, md = 0.5;
+  for (const p of vie.PLACES) {
+    if (p.pris || Math.abs(p.z - c.z) > 0.95) continue;
+    // À égalité, la banquette d'en face plutôt que celle du côté de la caméra : on ne fait pas tourner la vue pour rien.
+    const d = Math.abs(p.x - 0.1 - c.x) + (p.s === abord.cote ? 0.12 : 0);
+    if (d < md) { md = d; mieux = p; }
+  }
+  return mieux;
+}
+function asseoirABord(p) {
+  if (p.s === abord.cote) changerDeCote();
+  abord.assis = { p, t: 0, de: { x: abord.c.x, z: abord.c.z } };
+}
+const vRegard = new THREE.Vector3();
+function assisABord(dt) {
+  const a = abord.assis, c = abord.c, p = a.p;
+  a.t = Math.min(1, a.t + dt / 0.28);
+  const k = a.t * a.t * (3 - 2 * a.t);
+  c.x = a.de.x + (p.x - a.de.x) * k;
+  c.z = a.de.z + (p.zDessin - a.de.z) * k;
+  c.yVu = c.y + (p.y - c.y) * k;
+  c.vx = c.vz = 0;
+  const moi = perso.person.body;
+  moi.sit = a.t >= 1;
+  // Il regarde vers l'avant de la voiture, à gauche ou à droite de l'écran.
+  camera.getWorldDirection(vRegard);
+  const fx = Math.cos(abord.w.yaw), fz = -Math.sin(abord.w.yaw), l = fx * -vRegard.z + fz * vRegard.x;
+  if (Math.abs(l) > 0.05) moi.d = l > 0 ? 1 : -1;
+  if (a.t >= 1 && ["arrowleft", "arrowright", "arrowup", "arrowdown"].some((t) => touches.has(t))) seLeverABord();
+}
+function seLeverABord() {
+  const p = abord.assis.p, c = abord.c;
+  abord.assis = null;
+  perso.person.body.sit = false;
+  c.x = p.x;
+  c.z = 0;
+  c.yVu = c.y;
+}
 function descendre() {
+  if (abord.assis) seLeverABord();
   const { w, c } = abord;
   const lv = vie.VOITURE.LV;
   // Par le marchepied le plus proche, du côté du quai.
@@ -691,6 +736,9 @@ function descendre() {
 }
 function action() {
   if (abord) {
+    if (abord.assis) return;
+    const p = siegeABord();
+    if (p) { asseoirABord(p); return; }
     if (vie.train.etat === "arret") descendre();
     else dire("Le train roule", "On descend à la prochaine gare.");
     return;
@@ -709,7 +757,8 @@ function majAbordMonde() {
   corps.z = z;
   const [, yv] = versMondeVoiture(w, c.x, c.yVu ?? c.y, c.z);
   corps.yVu = yv;
-  corps.solVu = yv;
+  // Assis, le perso est sur la banquette ; son ombre reste au plancher.
+  corps.solVu = abord.assis ? y : yv;
   corps.sol = true;
   corps.temps = c.temps;
   const cy = Math.cos(w.yaw), sy = Math.sin(w.yaw);
@@ -723,6 +772,7 @@ function majAbordMonde() {
   vue.lacet = vue.lacetVise;
 }
 function pasAbord(dt) {
+  if (abord.assis) { assisABord(dt); return; }
   const { w, c } = abord;
   const e = envie();
   const cy = Math.cos(w.yaw), sy = Math.sin(w.yaw);
@@ -746,9 +796,11 @@ function majInvite() {
   const t = vie.train;
   if (abord) {
     // Venu du Kafmonde, le train qui repart d'Armadillo y ramène.
-    if (duKafmonde && (kafmonde.retour || (t.etat !== "arret" && t.cible >= 1))) inviter("Prochain arrêt : le Kafmonde");
-    else if (t.etat === "arret") inviter(`${t.gare} — F pour descendre · ← → pour marcher${duKafmonde && t.cible === 0 ? " · rester à bord : retour au Kafmonde" : ""}`);
-    else inviter(t.arrets[t.cible] ? `Prochain arrêt : ${t.arrets[t.cible].nom}` : "En route");
+    // Assis, ou devant une banquette libre : F assoit, une flèche relève ; on descend par les portes, au bout de la voiture.
+    const siege = abord.assis ? "Une flèche pour te lever" : siegeABord() ? "F pour t'asseoir" : "";
+    if (duKafmonde && (kafmonde.retour || (t.etat !== "arret" && t.cible >= 1))) inviter(siege ? `${siege} · prochain arrêt : le Kafmonde` : "Prochain arrêt : le Kafmonde");
+    else if (t.etat === "arret") inviter(siege ? `${t.gare} — ${siege} · aux portes, F pour descendre` : `${t.gare} — F pour descendre · ← → pour marcher${duKafmonde && t.cible === 0 ? " · rester à bord : retour au Kafmonde" : ""}`);
+    else inviter(siege ? `${siege} · ${t.arrets[t.cible] ? `prochain arrêt : ${t.arrets[t.cible].nom}` : "en route"}` : t.arrets[t.cible] ? `Prochain arrêt : ${t.arrets[t.cible].nom}` : "En route");
     return;
   }
   { const t = envies.invite(); if (t !== null) { inviter(t); return; } }

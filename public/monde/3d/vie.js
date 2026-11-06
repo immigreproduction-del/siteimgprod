@@ -7,7 +7,7 @@ import { atelier, MONDE } from "./pieces.js";
 import { creerFigurant } from "./perso.js";
 import { creerTroupeau } from "./cheval.js";
 import { diligence, chariot } from "./attelages.js";
-import { creerRame, VOITURE } from "./train.js";
+import { creerRame, VOITURE, PLACES } from "./train.js";
 import { boulePiquante } from "./flore.js";
 import { creerGens } from "./gens.js";
 import { creerBetes } from "./betes.js";
@@ -814,14 +814,17 @@ export function creerVie(scene, decor, solides) {
     solides.push(w.solide);
   }
   placerTrain();
-  // Les voyageurs assis, dans chaque voiture : on ne les dessine que si l'on est à bord. Chacun sur une banquette (une rangée tous les 1,045 m, voir train.js), tourné vers l'avant ; les banquettes devant la place de l'arrivée, côté fenêtre, restent libres pour que la vue sur le paysage soit dégagée.
+  // Les voyageurs assis, dans chaque voiture : on ne les dessine que si l'on est à bord. Chacun assis pour de bon sur une banquette (une place de PLACES, dans train.js : sur le cuir, le dos au dossier, derrière l'accoudoir), tourné vers l'avant ; les banquettes devant la place de l'arrivée, côté fenêtre, restent libres pour que la vue sur le paysage soit dégagée.
   const passagers = [];
   for (const w of rame.vehicules) {
     if (w.type !== "voiture") continue;
-    for (const [lx, lz, g] of [[-4.18, 0.72, 151], [-2.09, 0.72, 158], [0, 0.72, 165], [2.09, -0.72, 172], [3.135, 0.72, 179], [4.18, -0.72, 186]]) {
+    for (const [r, s, g] of [[1, 1, 151], [3, 1, 158], [5, 1, 165], [7, -1, 172], [8, 1, 179], [9, -1, 186]]) {
       const f = creerFigurant(scene, g + w.d * 3);
       f.montrer(false);
-      passagers.push({ w, lx, lz, f });
+      f.assis = true;
+      const place = PLACES.find((p) => p.r === r && p.s === s);
+      place.pris = true;
+      passagers.push({ w, lx: place.x, lz: place.zDessin, ly: place.y, f });
     }
   }
 
@@ -839,7 +842,7 @@ export function creerVie(scene, decor, solides) {
   const couleurFumee = [0.9, 0.88, 0.84], couleurVapeur = [0.96, 0.96, 0.94], couleurPoussiere = [0.66, 0.4, 0.2];
 
   return {
-    bouffees, train, troupeau, attelages, attaches, gens: gensLa, betes, VOITURE, boules: roulantes, ventBoule,
+    bouffees, train, troupeau, attelages, attaches, gens: gensLa, betes, VOITURE, PLACES, boules: roulantes, ventBoule,
     // Les lumières qui voyagent : la lanterne de la locomotive, les lampes des voitures, les lanternes de la diligence. Le soir seulement.
     lampesMobiles(etat) {
       const liste = [];
@@ -1050,8 +1053,8 @@ export function creerVie(scene, decor, solides) {
           if (!vu) { if (q.vu) { q.f.montrer(false); q.vu = false; } continue; }
           q.vu = true;
           const c = Math.cos(q.w.yaw), s = Math.sin(q.w.yaw), g = q.w.g.position;
-          const yl = q.w.g.userData.YP + 0.22;
-          q.f.maj(g.x + c * q.lx + s * q.lz, g.y + yl + Math.sin(q.w.pente) * q.lx, g.z - s * q.lx + c * q.lz, 0, 0, camera, now, dt, etat.teinte, true, c, -s);
+          q.f.solY = g.y + q.w.g.userData.YP + 0.03 + Math.sin(q.w.pente) * q.lx;
+          q.f.maj(g.x + c * q.lx + s * q.lz, g.y + q.ly + Math.sin(q.w.pente) * q.lx, g.z - s * q.lx + c * q.lz, 0, 0, camera, now, dt, etat.teinte, true, c, -s);
         }
         // La marche du train : tout ce qui bouge suit la distance parcourue.
         const pas2 = train.d - avant;

@@ -803,6 +803,13 @@ const RANGS = 11, PAS_RANG = 1.045;
 const xRang = (r) => (r - (RANGS - 1) / 2) * PAS_RANG;
 const BOIS_SIEGE = "#4a2a17", BOIS_SIEGE2 = "#5e3820", CUIR_SIEGE = "#6a2a22";
 
+/* Les places assises, dans le repère de la voiture : une par banquette, côté allée (l'autre, côté fenêtre, est derrière l'accoudoir et le dossier :
+   un dessin plat y serait haché). On y regarde vers l'avant (+x). x : le dos contre le dossier, le dessin plus large que l'assise déborde
+   devant ; y : le dessus du cuir ; z : le milieu de la place, s : le côté. zDessin : là où poser celui qui s'assoit. Son dessin est avancé
+   de son rayon vers la caméra : il tombe ainsi juste derrière l'accoudoir, qui passe devant ses jambes comme devant celles d'un vrai voyageur. */
+export const PLACES = [];
+for (let r = 0; r < RANGS; r += 1) for (const s of [-1, 1]) PLACES.push({ r, s, x: xRang(r) + 0.14, z: s * 0.7, zDessin: s * 0.82, y: YP + 0.555 });
+
 // La voiture de voyageurs : deux flancs à part (on peut retirer celui qui cache la caméra quand on est dedans), un intérieur tout entier.
 export function voiture(numero = 1) {
   const g = new THREE.Group();
