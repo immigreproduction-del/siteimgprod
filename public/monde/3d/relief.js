@@ -2,7 +2,9 @@
    La ville est posée à plat au fond d'un large bassin. x vers l'est, z vers le sud, en mètres. Autour, à la place que leur donnent les deux jeux :
    au nord le désert plat et les Twin Rocks ; au nord-est Hanging Rock ; à l'est la route qui monte vers MacFarlane's Ranch ; au sud-est Coot's Chapel ; au sud Two Crows, puis Del Lobo Rock ;
    au sud-ouest les collines, Jorge's Gap, Mercer Station et Fort Mercer sur sa butte ; à l'ouest Odd Fellow's Rest et Ridgewood Farm, puis le mur édenté de Gaptooth Ridge ; au nord-ouest les falaises de Rattlesnake Hollow.
-   Les distances sont resserrées, comme dans le jeu : tout se voit de la ville et tout peut s'atteindre à pied. */
+   Les distances sont resserrées, comme dans le jeu : tout se voit de la ville et tout peut s'atteindre à pied.
+   Vu des rues, comme dans l'intro de RDR1 : à l'est, au bout de la grande rue, une haute crête de roche toute proche, derrière les dernières maisons ;
+   à l'ouest, au-delà de la gare, une plaine de broussailles, des collines basses et rondes, et un horizon lointain presque plat. */
 
 const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mel = (a, b, t) => a + (b - a) * t;
@@ -67,10 +69,18 @@ const FORMES = [
   { x: 340, z: 2350, rx: 520, rz: 360, h: 340, rot: 0.3, talus: 0.5, cime: 0.36, s: 37 },
   { x: -520, z: 2500, rx: 420, rz: 240, h: 190, rot: -0.2, talus: 0.5, s: 41 },
   { x: 1400, z: 2200, rx: 500, rz: 240, h: 210, rot: 0.5, talus: 0.5, s: 43 },
-  // Le sud-ouest : les collines, puis la butte de Fort Mercer.
+  // Le sud-ouest : les collines, puis la butte de Fort Mercer. Des collines, pas des mesas : un dos rond, pas de falaise (rond).
   { x: -1750, z: 1500, rx: 190, rz: 150, h: 92, rot: 0.2, talus: 0.9, s: 47 },
-  { x: -1150, z: 1250, rx: 230, rz: 120, h: 54, rot: 0.7, talus: 0.9, s: 53 },
-  { x: -900, z: 1750, rx: 300, rz: 160, h: 80, rot: -0.3, talus: 0.8, s: 59 },
+  { x: -1150, z: 1250, rx: 260, rz: 150, h: 46, rot: 0.7, talus: 1, rond: true, s: 53 },
+  { x: -900, z: 1750, rx: 320, rz: 190, h: 64, rot: -0.3, talus: 1, rond: true, s: 59 },
+  /* L'ouest, vu du porche du saloon au-delà de la gare : des collines basses et arrondies, couvertes de maquis, de plus en plus loin, de plus en plus pâles.
+     Aucune ne monte à plus de deux degrés au-dessus de l'horizon : c'est la plaine qui domine, comme dans le jeu. */
+  { x: -1250, z: 130, rx: 250, rz: 150, h: 34, rot: 0.3, talus: 1, rond: true, s: 221 },
+  { x: -1520, z: -560, rx: 300, rz: 170, h: 46, rot: -0.2, talus: 1, rond: true, s: 223 },
+  { x: -1950, z: 380, rx: 380, rz: 210, h: 60, rot: 0.15, talus: 0.9, rond: true, s: 227 },
+  { x: -2350, z: -240, rx: 460, rz: 230, h: 70, rot: 0.4, talus: 0.9, rond: true, s: 229 },
+  { x: -1060, z: 600, rx: 210, rz: 120, h: 24, rot: -0.5, talus: 1, rond: true, s: 233 },
+  { x: -2700, z: 900, rx: 520, rz: 260, h: 80, rot: -0.3, talus: 0.9, rond: true, s: 239 },
   // Le nord-ouest : le mur de Rattlesnake Hollow.
   { x: -1900, z: -1780, rx: 780, rz: 170, h: 196, rot: 0.75, talus: 0.5, s: 61 },
   { x: -1100, z: -2300, rx: 520, rz: 150, h: 170, rot: 0.25, talus: 0.5, s: 67 },
@@ -78,7 +88,7 @@ const FORMES = [
   { x: 500, z: -2650, rx: 760, rz: 190, h: 220, rot: -0.1, talus: 0.5, s: 71 },
   { x: 2100, z: -2000, rx: 620, rz: 220, h: 280, rot: 0.6, talus: 0.5, s: 73 },
   // L'est lointain.
-  { x: 3000, z: 200, rx: 520, rz: 900, h: 300, rot: 0.05, talus: 0.5, s: 79 },
+  { x: 3000, z: 200, rx: 520, rz: 900, h: 190, rot: 0.05, talus: 0.5, s: 79 },
   // Le plan moyen : des aiguilles détachées des mesas, de petites buttes. Ce sont elles qui donnent la profondeur quand on regarde au bout d'une rue.
   { x: 300, z: -520, rx: 27, rz: 20, h: 58, rot: 0.4, talus: 0.8, cime: 0.4, s: 83 },
   { x: 345, z: -566, rx: 18, rz: 15, h: 76, rot: 1.1, talus: 0.8, cime: 0.34, s: 89 },
@@ -86,15 +96,15 @@ const FORMES = [
   { x: 575, z: 130, rx: 62, rz: 34, h: 40, rot: 0.6, talus: 0.8, s: 101 },
   { x: 200, z: 655, rx: 72, rz: 40, h: 34, rot: -0.4, talus: 0.8, s: 103 },
   { x: -345, z: 365, rx: 42, rz: 26, h: 28, rot: 0.9, talus: 0.9, cime: 0.55, s: 105 },
-  { x: -770, z: 170, rx: 112, rz: 48, h: 42, rot: 0.3, talus: 0.8, s: 107 },
+  { x: -770, z: 170, rx: 130, rz: 70, h: 22, rot: 0.3, talus: 1, rond: true, s: 107 },
   { x: -525, z: -335, rx: 40, rz: 30, h: 50, rot: 0.7, talus: 0.8, cime: 0.42, s: 111 },
   { x: -470, z: -390, rx: 17, rz: 14, h: 62, rot: 0.1, talus: 0.9, cime: 0.34, s: 113 },
   { x: 640, z: -230, rx: 15, rz: 13, h: 54, rot: 0.3, talus: 0.9, cime: 0.34, s: 115 },
   // Tout au loin, ce qui ferme l'horizon : le Rio Bravo au sud, les sierras partout ailleurs. La brume en fait des aplats bleutés.
   { x: 1800, z: 5500, rx: 2100, rz: 420, h: 720, rot: 0.1, talus: 0.5, cime: 0.4, s: 139 },
   { x: -2100, z: 5200, rx: 1500, rz: 380, h: 540, rot: -0.25, talus: 0.5, cime: 0.45, s: 149 },
-  { x: -5600, z: 1500, rx: 1250, rz: 360, h: 520, rot: 0.3, talus: 0.5, cime: 0.42, s: 151 },
-  { x: -5200, z: -2600, rx: 1400, rz: 400, h: 620, rot: -0.4, talus: 0.5, cime: 0.4, s: 157 },
+  { x: -5600, z: 1500, rx: 1250, rz: 360, h: 230, rot: 0.3, talus: 0.9, rond: true, s: 151 },
+  { x: -5200, z: -2600, rx: 1400, rz: 400, h: 300, rot: -0.4, talus: 0.5, cime: 0.4, s: 157 },
   { x: 900, z: -5700, rx: 1900, rz: 420, h: 640, rot: 0.05, talus: 0.5, cime: 0.42, s: 163 },
   { x: 5200, z: -2800, rx: 1300, rz: 420, h: 580, rot: 0.6, talus: 0.5, cime: 0.42, s: 167 },
   { x: 5600, z: 1800, rx: 1250, rz: 500, h: 500, rot: -0.2, talus: 0.5, cime: 0.45, s: 173 },
@@ -138,7 +148,51 @@ let sansBaie = false;
 // La corniche : de la sortie du viaduc jusqu'au bas de la descente.
 const corniche = (x, z) => x < 420 && x > 70 && z < -540 && z > -800;
 // Gaptooth Ridge : une longue barre à l'ouest, et ses dents : des brèches régulières qui lui ont donné son nom.
-const GAPTOOTH = { x: -3100, z: -100, long: 2100, large: 300, h: 320, dents: 13 };
+// De la ville, on ne la devine qu'au loin, basse et pâle, derrière les collines rondes de l'ouest : ce n'est pas elle qui ferme l'horizon.
+const GAPTOOTH = { x: -3600, z: -100, long: 2100, large: 300, h: 120, dents: 13 };
+
+/* La crête de l'est : au bout de la grande rue, juste derrière les dernières maisons, une haute arête de roche, comme on la voit dans le jeu en sortant de la gare.
+   Une ligne de faîte et sa hauteur à chaque point (x, z, h) : des sommets et des selles le long, des éperons et des ravines en travers, une paroi en gradins, un éboulis au pied.
+   Plus haute vers le sud, plus basse au nord ; la route de l'est la passe par un col, caché derrière les maisons du bout de la rue. */
+export const CRETE = {
+  s: 211, large: 66, talus: 0.95,
+  p: [[400, -168, 4], [404, -124, 60], [410, -90, 66], [418, -52, 9], [425, -16, 56], [433, 32, 72], [446, 96, 84], [462, 150, 72], [480, 194, 40], [494, 224, 4]],
+};
+{
+  const m = CRETE.large * 1.6 * (1 + CRETE.talus);
+  const xs = CRETE.p.map((p) => p[0]), zs = CRETE.p.map((p) => p[1]);
+  CRETE.boite = [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m];
+}
+function crete(c, x, z) {
+  const B = c.boite;
+  if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return 0;
+  // Le point le plus proche de la ligne de faîte : la hauteur de la crête là, et la distance parcourue le long d'elle.
+  let dm = Infinity, hm = 0, sm = 0, s0 = 0;
+  for (let i = 1; i < c.p.length; i += 1) {
+    const [ax, az, ah] = c.p[i - 1], [bx, bz, bh] = c.p[i];
+    const vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz, L = Math.sqrt(L2);
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L2));
+    const d2 = (x - ax - vx * t) ** 2 + (z - az - vz * t) ** 2;
+    if (d2 < dm) { dm = d2; hm = mel(ah, bh, t * t * (3 - 2 * t)); sm = s0 + L * t; }
+    s0 += L;
+  }
+  // Les éperons et les ravines : la largeur change vite le long de la crête, et un peu au hasard.
+  // Là où elle s'étrécit, c'est une ravine qui descend la paroi ; là où elle s'élargit, un éperon.
+  const rav = fbm(sm * 0.05 + c.s, 3.7, 3), rav2 = fbm(sm * 0.13 + c.s, 5.1, 2);
+  const large = c.large * Math.max(0.3, 1 + (rav - 0.5) * 1.9 + (rav2 - 0.5) * 0.5 + (fbm(x * 0.02, z * 0.02 + c.s, 2) - 0.5) * 0.35);
+  const q = Math.sqrt(dm) / large;
+  if (q > 1 + c.talus) return 0;
+  // Des sommets et des selles, et des pointes sur le faîte : une crête de roche, pas un dos rond.
+  const pointe = Math.pow(1 - Math.abs(fbm(sm * 0.03 + c.s, 2.9, 3) * 2 - 1), 4);
+  const h = hm * (0.74 + fbm(sm * 0.011 + c.s * 0.1, 8.1, 3) * 0.36 + pointe * 0.22);
+  const hT = h * 0.16;
+  // L'éboulis : un tablier concave au pied de la paroi.
+  if (q >= 1) return hT * (1 - lisse(1, 1 + c.talus, q));
+  // La paroi : presque droite jusqu'au faîte, qui reste une arête ; par gradins (les bancs durs).
+  const prof = 1 - Math.pow(q, 0.95);
+  const gradins = Math.min(1, Math.floor(prof * 6) / 6 * 0.3 + prof * 0.7);
+  return hT + (h - hT) * gradins + (fbm(x * 0.05, z * 0.05 + c.s, 2) - 0.5) * h * 0.1 * (1 - q);
+}
 
 // Le dessin d'une forme : le talus, puis la falaise, puis le plateau. Le bord est mangé par le bruit.
 function forme(f, x, z) {
@@ -153,6 +207,8 @@ function forme(f, x, z) {
   // Le contour : des lobes, des baies, des éperons.
   const bord = 1 + (fbm(Math.cos(a) * 1.6 + f.s, Math.sin(a) * 1.6 - f.s, 4) - 0.5) * 0.85 + (fbm(x * 0.012 + f.s, z * 0.012, 3) - 0.5) * 0.45;
   const r = q / bord;
+  // Une colline : pas de falaise ni de talus, un dos rond qui se fond dans la plaine.
+  if (f.rond) return f.h * lisse(1 + talus, 0, r) * (1 + (fbm(x * 0.009 + f.s, z * 0.009, 3) - 0.5) * 0.35);
   const cime = f.cime ?? 0.92;
   // Les couches : la falaise tombe par ressauts.
   const hPied = f.h * 0.3 * lisse(1 + talus * 1.1, 1, r);
@@ -250,7 +306,9 @@ function ondulations(x, z) {
   const nord = lisse(-200, -700, z);
   const sudOuest = lisse(150, 900, -x + z * 0.8);
   const est = lisse(200, 750, x);
-  const ampleur = mel(1, 0.42, nord) + sudOuest * 1.5 + est * 1.1;
+  // À l'ouest, au-delà de la voie, la plaine de broussailles : à peine ondulée jusqu'aux collines rondes du fond, comme quand on quitte la ville à cheval dans le jeu.
+  const plaine = lisse(-110, -420, x) * (1 - lisse(250, 750, z)) * lisse(-1000, -650, z) * (1 - lisse(-1500, -2100, x));
+  const ampleur = (mel(1, 0.42, nord) + sudOuest * 1.5 + est * 1.1) * mel(1, 0.35, plaine);
   let y = (fbm(x * 0.0032 + 7, z * 0.0032, 4) - 0.5) * 44 * ampleur;
   y += (fbm(x * 0.012, z * 0.012 + 3, 3) - 0.5) * 9 * ampleur;
   y += (fbm(x * 0.05 + 11, z * 0.05, 2) - 0.5) * 1.5;
@@ -270,7 +328,8 @@ function hauteurSansPlat(x, z) {
     if (!sansBaie) y -= baie(x, z);
     let dessus = 0;
     for (const f of FORMES) if (!sansEperon || !f.horsProfil) dessus = Math.max(dessus, forme(f, x, z));
-    if (x < -1600) dessus = Math.max(dessus, gaptooth(x, z));
+    if (x < -2100) dessus = Math.max(dessus, gaptooth(x, z));
+    dessus = Math.max(dessus, crete(CRETE, x, z));
     // Les formes se posent sur le sol, sans s'y ajouter à plat.
     y = Math.max(y, y * 0.5 + dessus) ;
     // Les lits à sec.

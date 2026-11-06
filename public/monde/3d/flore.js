@@ -1019,6 +1019,22 @@ export function flore(libre, qualite = {}) {
       }
     }
   }
+  /* La plaine de l'ouest, au-delà de la gare : dans l'intro de RDR1, quand on quitte la ville à cheval, c'est un maquis bas et gris-vert, serré, troué de terre nue,
+     jusqu'aux collines du fond. Des touffes basses et des broussailles sèches ; les saguaros y restent rares. Son propre hasard : le reste de la flore ne bouge pas. */
+  {
+    const q = hasard(6262);
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (e) e.ajoute(x, R.hauteurFine(x, z) - 0.02, z, h, q() * 6.283, ton()); };
+    for (let k = 0, faits = 0; k < nb(4600) * 6 && faits < nb(4600); k += 1) {
+      const a = Math.PI * (0.62 + q() * 0.76), d = 85 + 1300 * q() ** 1.4;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (x > -75 || !plaques(x, z, 0.021, 0.31) || !libre(x, z, 0.5) || R.pente(x, z) > 0.42 || R.dansPont(x, z, 4)) continue;
+      faits += 1;
+      const t = q();
+      if (t < 0.5) poseQ(`maquis${Math.floor(q() * 4)}`, x, z, 0.6 + q() * 0.8);
+      else if (t < 0.82) poseQ(`sauge${Math.floor(q() * 3)}`, x, z, 0.5 + q() * 0.6);
+      else poseQ(`broussaille${Math.floor(q() * 2)}`, x, z, 0.6 + q() * 0.6);
+    }
+  }
   const liste = Object.values(especes);
   let total = 0;
   for (const e of liste) { e.batir(groupe); total += e.n || 0; }
