@@ -861,10 +861,22 @@
   // Fin d'un verre d'après son reçu (l'heure de la commande est dedans).
   function receiptUntil(receipt) {
     try {
-      return JSON.parse(atob(receipt.split(".")[0].replace(/-/g, "+").replace(/_/g, "/"))).iat * 1000 + Hud.state.rules.drinkSeconds * 1000;
+      const paid = JSON.parse(atob(receipt.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")));
+      // Un produit du sac (« sac-… ») ne reste que 2 minutes en main.
+      return paid.iat * 1000 + (String(paid.item).startsWith("sac-") ? 120 : Hud.state.rules.drinkSeconds) * 1000;
     } catch {
       return 0;
     }
+  }
+
+  // Un produit du sac, mangé ou bu : le serveur online le met 2 minutes dans la main, vu de tout le lieu (son reçu
+  // revient par « gifted » et le suit d'un lieu à l'autre). Hors ligne, il reste dans ma main ici seulement.
+  const BAG_SECONDS = 120;
+  function holdFromBag(id) {
+    // Tout de suite dans ma main (pas de double clic qui mangerait deux produits) ; le serveur le redit à tout le lieu.
+    const now = performance.now();
+    world.me.drink = { i: `sac-${id}`, at: now, until: now + BAG_SECONDS * 1000, serve: 0, ready: 0 };
+    if (world.online) send({ t: "sac", i: id });
   }
 
   // Un effet payé à la cabine du DJ : le serveur online le lance pour toute la salle.
@@ -2165,7 +2177,7 @@
         me.body.jumpPace = JUMP_PACE[level];
       },
     });
-    Inventory?.build({ flash, sound: (name) => Sound?.play(name, { x: world.me?.body.x }) });
+    Inventory?.build({ flash, sound: (name) => Sound?.play(name, { x: world.me?.body.x }), holding: () => holding(world.me), hold: holdFromBag });
     Art.place = () => world.mapId;
     Bar.build({ map: () => world.mapId, holding: () => holding(world.me), onReceipt: drinkPaid, onEffect: effectPaid });
     $("#mondeAction").addEventListener("click", () => (world.action.startsWith("tchin") ? tchin() : openBar()));

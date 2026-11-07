@@ -153,6 +153,9 @@
     Object.assign(DRINKS, styles);
     Object.assign(GLASSES, glasses);
   }
+  // Les animations par verre ou plat (tenus.js) : (ctx, level, t, style), le pied du verre en (0, 0).
+  const HELD_FX = {};
+  const defineFx = (fx) => Object.assign(HELD_FX, fx);
   // localDrinks : un verre qui a une autre allure selon le lieu (le café du Far West n'est pas celui du Kafé).
   let localDrink = null;
   const localDrinks = (fn) => { localDrink = fn; };
@@ -177,6 +180,8 @@
     else if (style.glass === "can") can(ctx, style, level);
     else if (GLASSES[style.glass]) GLASSES[style.glass](ctx, style, level, handle);
     else tall(ctx, style, level);
+    // L'animation propre à ce verre ou ce plat (tenus.js), par-dessus son dessin.
+    HELD_FX[item]?.(ctx, level, performance.now() / 1000, style);
     ctx.restore();
   }
 
@@ -2307,5 +2312,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { sipPhase, SIP_REACH, localDrinks, topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
+  window.WorldArt = { defineFx, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
 })();
