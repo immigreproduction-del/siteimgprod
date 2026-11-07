@@ -122,7 +122,10 @@ export const CABANE = (() => {
   // À l'ouest du chemin, entre lui et la traverse : la porte le regarde, à vingt-quatre mètres.
   const x = q.x - q.uz * 24, z = q.z + q.ux * 24;
   const dx = q.x - x, dz = q.z - z;
-  return { x, z, a: Math.atan2(-dx, -dz), y: hauteur(x, z) };
+  /* Son sol, lu à la première demande : à l'import, lire une hauteur faisait toute la grille des hauteurs (relief.js), avant que main.js ne
+     reprenne celle que le navigateur a gardée (memoire.js). La même hauteur, plus tard. */
+  let y;
+  return { x, z, a: Math.atan2(-dx, -dz), get y() { return (y ??= hauteur(x, z)); } };
 })();
 // Les morceaux de la cabane, dans son repère : ce qui est dessiné (environs.js) et ce qui arrête (plan.js).
 export const CABANE_PLAN = {
