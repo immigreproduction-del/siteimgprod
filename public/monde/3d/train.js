@@ -484,7 +484,8 @@ export function locomotive() {
     for (const o of [gC, gM, gX]) { o.userData.vivant = true; g.add(o); }
     B.push({ gC, gM, gX, dec });
   }
-  g.userData = { roues, bielles: B, xM, RM, manivelle: 0.34, longueur: 8.3, avant: 4.5 };
+  // essieux : où roulent ses roues, le long d'elle (le son claque à chaque joint des rails sous chacun, sons.js) ; cheminee : d'où part l'échappement.
+  g.userData = { roues, bielles: B, xM, RM, manivelle: 0.34, longueur: 8.3, avant: 4.5, essieux: [2.55 + 0.575, 2.55 - 0.575, ...xM], cheminee: 2.62 };
   const yCrosse = 1.08;
   g.userData.maj = (angle) => {
     for (const b of B) {
@@ -575,7 +576,7 @@ export function tender() {
     { w: 2.4, h: 0.3, uv: [0, 0, 1, 1], p: [0.1, y + 0.56, z + 0.045] },
     { w: 2.4, h: 0.3, uv: [0, 0, 1, 1], p: [0.1, y + 0.56, -z - 0.045], ry: Math.PI },
   ]);
-  g.userData = { roues: [], longueur: L + 0.5 };
+  g.userData = { roues: [], longueur: L + 0.5, essieux: [1.55 + 0.6, 1.55 - 0.6, -1.55 + 0.6, -1.55 - 0.6] };
   return g;
 }
 
@@ -794,7 +795,7 @@ export function fourgon() {
   pignons(F, c, nuance(c, 0.6));
   F.finir(g);
   bandeau(g, "KAF  EXPRESS   ·   U.S. MAIL   ·   BAGAGES");
-  g.userData = { roues: [], longueur: LV + 1.72 };
+  g.userData = { roues: [], longueur: LV + 1.72, essieux: [4.4 + 0.75, 4.4 - 0.75, -4.4 + 0.75, -4.4 - 0.75] };
   return g;
 }
 
@@ -1016,7 +1017,7 @@ export function voiture(numero = 1) {
   solides.push({ poly: [[-XS + 0.06, zPoele - 0.3], [xPoele + 0.3, zPoele - 0.3], [xPoele + 0.3, zPoele + 0.3], [-XS + 0.06, zPoele + 0.3]], y0: 0, y1: YM, nom: "poêle" });
   solides.push({ poly: [[XS - 0.72, -1.3], [XS - 0.1, -1.3], [XS - 0.1, -0.65], [XS - 0.72, -0.65]], y0: 0, y1: YM, nom: "fontaine" });
   g.userData = {
-    roues: [], longueur: LV + 1.72, flancs, vitres, noms, lampes, solides, YP,
+    roues: [], longueur: LV + 1.72, flancs, vitres, noms, lampes, solides, YP, essieux: [4.4 + 0.75, 4.4 - 0.75, -4.4 + 0.75, -4.4 - 0.75],
     // Les portes : l'accès depuis les plateformes.
     portes: [{ x: LV / 2 + 0.43 }, { x: -LV / 2 - 0.43 }],
     limites: { minX: -LV / 2 - 0.78, maxX: LV / 2 + 0.78, minZ: -ZV + 0.32, maxZ: ZV - 0.32 },

@@ -417,6 +417,17 @@
       tone(o, { f0: 140, f1: 90, t0: 0.45, dur: 0.15, vol: 0.12 });
     },
     tchou: (o) => hiss(o, { dur: 0.32, vol: 0.12, type: "bandpass", freq: 900, f1: 500, q: 0.8, attack: 0.015 }),
+    // Les trains 2D, calés sur ce qu'on voit (maps/armagare.js) : un coup d'échappement (k : la force du régulateur), les purgeurs
+    // qui crachent au démarrage, une roue sur un joint des rails.
+    coup: (o, k) => {
+      hiss(o, { dur: 0.1 + 0.16 * k, vol: 0.06 + 0.12 * k, freq: 480 + 360 * k, q: 0.85, attack: 0.006 });
+      tone(o, { f0: 92, f1: 50, dur: 0.12, vol: 0.12 * k });
+    },
+    purge: (o) => hiss(o, { dur: 0.4, vol: 0.07, type: "highpass", freq: 3200, attack: 0.03 }),
+    joint: (o) => {
+      hiss(o, { dur: 0.03, vol: 0.12, freq: 1900, q: 1.1, attack: 0.0015 });
+      tone(o, { type: "triangle", f0: 150, f1: 72, dur: 0.07, vol: 0.12 });
+    },
     roulement: (o) => hiss(o, { dur: 1.6, vol: 0.2, type: "lowpass", freq: 260, brown: true, attack: 0.3 }),
     clac: (o) => {
       tone(o, { type: "triangle", f0: 180, f1: 90, dur: 0.07, vol: 0.12 });
@@ -712,8 +723,11 @@
 
   // Joue un bruitage : x pour la gauche/droite, y en plus pour atténuer avec la distance, vol de 0 à 1.
   // Les sons d'un message reçu (message, chuchotement) : gardés, si on le veut, quand le son est coupé ou à 0.
+  let scene3D = false;
   const ALERTS = new Set(["chime", "psst"]);
   function play(name, { x, y, vol = 1, k = 1 } = {}) {
+    // Pendant qu'Armadillo 3D joue (train3d), on n'est plus dans la carte 2D : ses bruits se taisent, sauf les messages.
+    if (scene3D && !ALERTS.has(name)) return;
     if (y !== undefined) vol *= clamp(1 - Math.hypot(x - listener.x, y - listener.y) / HEAR, 0, 1) ** 0.8;
     const alert = ALERTS.has(name) && settings.alerts && (settings.muted || settings.volume === 0);
     if (!audio || (settings.muted && !alert) || vol < 0.02 || audio.state !== "running") return;
@@ -2417,6 +2431,685 @@
     });
   }
 
+  // ---------- Le train d'Armadillo 3D ----------
+  /* Armadillo en 3D (/monde/3d/) n'a pas de son à lui : c'est ce moteur qui le joue, avec les réglages du Kafmonde (volume, coupure,
+     panneau du son). Dans le Kafmonde, la 3D est un cadre posé sur la page (le train fantôme, maps/armagare.js) : elle nous envoie à
+     chaque image l'état de son train et de celui qui écoute (armadillo3d:son) ; ouverte seule, elle charge ce fichier et nous le passe
+     directement (train3d.recevoir). Pendant ce temps, les bruits de la carte 2D se taisent (on n'y est plus) : on entend l'ambiance
+     d'Armadillo et son air western, et le train.
+     Rien n'est minuté d'avance : tout se cale sur ce que fait vraiment le train de la 3D. Sa vitesse, la distance qu'il a faite et
+     l'angle de ses roues arrivent à chaque image ; on prolonge ce mouvement d'un dixième de seconde et l'on programme, à l'instant
+     juste, ce qui tombe dedans :
+     - un coup d'échappement à chaque quart de tour des roues motrices (quatre par tour, quand les bielles passent aux points morts),
+       lourd quand il tire, plus léger en ligne, aucun quand le mécanicien a fermé le régulateur (il roule sur son élan, on entend
+       les bielles) ; au démarrage, les purgeurs crachent à chaque coup ;
+     - le claquement de chaque essieu sur chaque joint des rails (un rail tous les 9,14 m, les 30 pieds de l'époque), là où il est ;
+     - le roulement, le frottement des sabots, le cri des freins qui monte quand il va s'arrêter, et se tait à l'arrêt pile ;
+     - à l'arrêt : l'air des freins qui s'échappe, la pompe à air qui bat, la soupape qui lâche, la chaudière qui frémit ;
+     - les attelages qui se tendent un à un au départ (la rame part wagon après wagon) et qui se tassent à l'arrêt.
+     La 3D décide du sifflet (avant le tunnel, en approchant de la gare, deux coups au départ), de la cloche et des portes.
+     Tout est placé : la distance (plus faible, plus sourd), le côté, l'effet Doppler du sifflet quand il passe devant soi ; dans la
+     voiture, la loco n'est plus qu'un grondement devant, ce sont les roues sous soi qui claquent et les vitres qui tremblent ;
+     dans le tunnel, tout résonne ; contre la roche de l'éperon, un écho. */
+  const C_SON = 343;
+  // Le bruit blanc et le bruit brun d'un contexte (le moteur peut jouer hors ligne, dans un autre contexte que celui du Kafmonde).
+  function bruitsPour(ctx) {
+    const faire = (brun) => {
+      const n = ctx.sampleRate * 3;
+      const b = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      let l = 0;
+      for (let i = 0; i < n; i += 1) {
+        const w = Math.random() * 2 - 1;
+        if (brun) { l = (l + 0.02 * w) / 1.02; d[i] = l * 3.5; } else d[i] = w;
+      }
+      return b;
+    };
+    return { blanc: faire(false), brun: faire(true) };
+  }
+  /* La résonance du tunnel : un boyau étroit de roche (5,6 m) ; les premiers échos rebondissent d'une paroi à l'autre (un battement
+     de 16 ms), puis tout se fond en une traîne de deux secondes qui s'assourdit. */
+  function reponseTunnel(ctx) {
+    const sr = ctx.sampleRate, n = Math.floor(sr * 2.4);
+    const b = ctx.createBuffer(2, n, sr);
+    for (let c = 0; c < 2; c += 1) {
+      const d = b.getChannelData(c);
+      let l = 0;
+      for (let i = 0; i < n; i += 1) {
+        const t = i / sr;
+        const k = 0.35 + 0.6 * Math.min(1, t / 1.2);
+        l += (Math.random() * 2 - 1 - l) * (1 - k);
+        const battement = t < 0.25 ? 1 + 2.2 * Math.max(0, Math.cos((t / 0.0163) * Math.PI * 2 + c)) : 1;
+        d[i] = l * battement * Math.exp(-t * 2.9) * (t < 0.006 ? t / 0.006 : 1);
+      }
+    }
+    return b;
+  }
+  // Quand x(Δ) = x0 + v Δ + a Δ² / 2 atteint cible en avançant (Δ ≥ −0,05), ou Infinity.
+  function quandAtteint(x0, v, a, cible) {
+    const r = cible - x0;
+    if (Math.abs(a) < 1e-4) return v > 1e-4 ? r / v : Infinity;
+    const disc = v * v + 2 * a * r;
+    if (disc < 0) return Infinity;
+    // La racine où il avance encore (sa vitesse v + a t y vaut √disc ≥ 0), écrite sans soustraire deux nombres voisins.
+    const s = Math.sqrt(disc);
+    const t = v + s > 1e-9 ? (2 * r) / (v + s) : Infinity;
+    return t >= -0.05 ? t : Infinity;
+  }
+
+  /* Le moteur, dans un contexte (celui du Kafmonde, ou un OfflineAudioContext pour les essais). quand(t) : l'instant du contexte qui
+     correspond à t (ms, horloge commune performance.timeOrigin + now) ; journal : un tableau où l'on note ce qu'on programme. */
+  function moteurTrain3D(ctx, sortie, { bruits, quand, journal = null, horsLigne = false }) {
+    const AVANCE = 0.12;
+    const RAIL = 9.144;
+    const tot = () => (horsLigne ? -1 : ctx.currentTime);
+    const lisse = (p, v, t, tau = 0.05) => p.setTargetAtTime(v, Math.max(t, tot() + 0.001), tau);
+    let tMsg = 0;
+    const noter = (t, nom, x) => { if (journal) journal.push([Math.round(tMsg + (t - tCtx) * 1000), nom, x]); };
+    let tCtx = 0;
+    // ---- Le câblage : une sortie qui écrase un peu les crêtes, une résonance de tunnel, un écho de roche.
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.knee.value = 12;
+    comp.ratio.value = 3.5;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.25;
+    const general = ctx.createGain();
+    general.gain.value = 0;
+    comp.connect(general);
+    general.connect(sortie);
+    const conv = ctx.createConvolver();
+    conv.buffer = reponseTunnel(ctx);
+    const envoiTunnel = ctx.createGain();
+    envoiTunnel.gain.value = 0;
+    envoiTunnel.connect(conv);
+    conv.connect(comp);
+    const echo = ctx.createDelay(1.5);
+    echo.delayTime.value = 0.46;
+    const filtreEcho = ctx.createBiquadFilter();
+    filtreEcho.type = "lowpass";
+    filtreEcho.frequency.value = 1900;
+    const reprise = ctx.createGain();
+    reprise.gain.value = 0.32;
+    const envoiEcho = ctx.createGain();
+    envoiEcho.gain.value = 0;
+    envoiEcho.connect(echo);
+    echo.connect(filtreEcho);
+    filtreEcho.connect(reprise);
+    reprise.connect(echo);
+    filtreEcho.connect(comp);
+    // Une source placée : son gain de distance, l'air qui mange les aigus (et les parois de la voiture), son côté.
+    function placee() {
+      const entree = ctx.createGain();
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 12000;
+      lp.Q.value = 0.5;
+      const pan = ctx.createStereoPanner();
+      entree.connect(g);
+      g.connect(lp);
+      lp.connect(pan);
+      pan.connect(comp);
+      pan.connect(envoiTunnel);
+      pan.connect(envoiEcho);
+      return { entree, g, lp, pan };
+    }
+    const loco = placee();
+    const roues = placee();
+    // Les claquements des joints ont chacun leur place ; ils passent tous par ce filtre (étouffés dans une maison).
+    const clics = ctx.createBiquadFilter();
+    clics.type = "lowpass";
+    clics.frequency.value = 14000;
+    const clicsG = ctx.createGain();
+    clics.connect(clicsG);
+    clicsG.connect(comp);
+    clicsG.connect(envoiTunnel);
+    clicsG.connect(envoiEcho);
+    // L'intérieur de la voiture : sa caisse qui gronde, sans place (on est dedans).
+    const caisse = ctx.createGain();
+    caisse.gain.value = 0;
+    caisse.connect(comp);
+    caisse.connect(envoiTunnel);
+
+    const boucle = (buf, out, { type = "lowpass", f = 400, q = 0.7, vol = 0 } = {}) => {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const fl = ctx.createBiquadFilter();
+      fl.type = type;
+      fl.frequency.value = f;
+      fl.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = vol;
+      src.connect(fl);
+      fl.connect(g);
+      g.connect(out);
+      src.start(0, Math.random() * 2);
+      return { src, fl, g };
+    };
+    const roulement = boucle(bruits.brun, roues.entree, { f: 120 });
+    const chant = boucle(bruits.blanc, roues.entree, { type: "bandpass", f: 1100, q: 2.2 });
+    const sabots = boucle(bruits.blanc, roues.entree, { type: "bandpass", f: 2900, q: 0.9 });
+    const fremit = boucle(bruits.blanc, loco.entree, { type: "highpass", f: 4200 });
+    const foyer = boucle(bruits.brun, loco.entree, { f: 110 });
+    const grondement = boucle(bruits.brun, caisse, { f: 150, q: 0.9 });
+    // Le cri des freins : deux sifflements de fonte qui frottent, qui tremblent un peu.
+    const cri = ctx.createGain();
+    cri.gain.value = 0;
+    cri.connect(roues.entree);
+    const cris = [2870, 3415].map((f, i) => {
+      const o = ctx.createOscillator();
+      o.frequency.value = f;
+      const l = ctx.createOscillator();
+      l.frequency.value = 11 + i * 4.3;
+      const lg = ctx.createGain();
+      lg.gain.value = f * 0.012;
+      l.connect(lg);
+      lg.connect(o.frequency);
+      const g = ctx.createGain();
+      g.gain.value = i ? 0.5 : 0.8;
+      o.connect(g);
+      g.connect(cri);
+      o.start(0);
+      l.start(0);
+      return o;
+    });
+
+    // ---- Les briques (temps absolus du contexte).
+    function souffle(out, t, { dur, vol, type = "bandpass", f = 1000, f1, q = 1, attaque = 0.008, brun = false, forme = "exp" }) {
+      const src = ctx.createBufferSource();
+      src.buffer = brun ? bruits.brun : bruits.blanc;
+      src.loop = true;
+      const fl = ctx.createBiquadFilter();
+      fl.type = type;
+      fl.Q.value = q;
+      fl.frequency.setValueAtTime(f, t);
+      if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + attaque);
+      if (forme === "plat") g.gain.setValueAtTime(Math.max(0.0002, vol), t + Math.max(attaque, dur - 0.25));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(fl);
+      fl.connect(g);
+      g.connect(out);
+      src.start(t, Math.random() * 2.5);
+      src.stop(t + dur + 0.05);
+    }
+    function ton(out, t, { type = "sine", f0, f1 = f0, dur, vol, attaque = 0.004 }) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + attaque);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g);
+      g.connect(out);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+      return o;
+    }
+    const placeIci = (gain, pan, out = clics) => {
+      const g = ctx.createGain();
+      g.gain.value = gain;
+      const p = ctx.createStereoPanner();
+      p.pan.value = clamp(pan, -1, 1);
+      g.connect(p);
+      p.connect(out);
+      return g;
+    };
+
+    // ---- L'état reçu de la 3D.
+    let geo = { essieux: [], cheminee: -1.9, longueur: 60, attelages: [], RM: 0.8, rail: RAIL };
+    let tr = null, ec = null;
+    let rythme = 1;
+    let precedent = null;
+    let dernierK = null, dernierAng = 0;
+    let derniersJ = [];
+    let dernierD = 0;
+    let arretDepuis = -1, soupapeFaite = false, pompeProchaine = 0, pompeN = 0;
+    let cloche = false, clocheProchaine = 0, clocheN = 0;
+    const sifflets = [];
+    let actif = false;
+    // Où est un point de la voie (à s le long d'elle) pour celui qui écoute : distance, côté, Doppler.
+    function lieu(s, vSource) {
+      const ds = s - ec.s;
+      const r = Math.max(1, Math.hypot(ds, ec.h));
+      const pan = clamp((ec.lat + ds * ec.dr) / Math.max(r, 3), -1, 1) * 0.85;
+      const doppler = clamp((C_SON + ec.vs * (ds / r)) / (C_SON + vSource * (ds / r)), 0.8, 1.25);
+      return { r, pan, doppler };
+    }
+    const gainDe = (r, r0) => r0 / (r0 + r);
+    const airDe = (r) => clamp(15000 * Math.exp(-r / 160), 900, 15000);
+
+    // Un coup d'échappement : le jet de vapeur dans la cheminée. force : le régulateur ; periode : jusqu'au suivant.
+    function coup(t, k, force, periode, purge, D) {
+      const accent = [1, 0.74, 0.9, 0.68][((k % 4) + 4) % 4];
+      const vite = clamp(periode / 0.11, 0.25, 1);
+      const dur = clamp(periode * 0.75, 0.05, 0.42);
+      const v = 0.42 * force * accent * Math.sqrt(vite);
+      souffle(loco.entree, t, { dur, vol: v, f: (430 + 420 * force) * D, q: 0.85, attaque: 0.006 });
+      souffle(loco.entree, t, { dur: dur * 0.6, vol: v * 0.32, type: "highpass", f: 2600 * D, attaque: 0.004 });
+      if (periode > 0.12) ton(loco.entree, t, { f0: 92 * D, f1: 48 * D, dur: Math.min(0.16, dur), vol: 0.34 * force * accent });
+      if (purge > 0) souffle(loco.entree, t + 0.02, { dur: 0.5, vol: 0.16 * purge, type: "highpass", f: 3300 * D, attaque: 0.03 });
+      noter(t, "coup", k);
+    }
+    // Le régulateur fermé : on n'entend que les bielles qui cognent, un peu, à chaque demi-tour.
+    function bielle(t, D) {
+      ton(loco.entree, t, { type: "triangle", f0: 620 * D, f1: 420 * D, dur: 0.05, vol: 0.05 });
+      souffle(loco.entree, t, { dur: 0.04, vol: 0.05, f: 1600 * D, q: 3 });
+    }
+    // Une roue sur un joint : le choc (une claque sèche), la caisse qui répond, et dans la voiture les vitres qui tremblent.
+    function joint(t, g, pan, vit, dans, monCar) {
+      const out = placeIci(g, pan);
+      const k = Math.pow(clamp(vit / 12, 0.08, 1.15), 0.7);
+      souffle(out, t, { dur: 0.035, vol: 0.5 * k, f: 1900, q: 1.1, attaque: 0.0015 });
+      ton(out, t, { type: "triangle", f0: 150, f1: 70, dur: 0.07, vol: 0.42 * k, attaque: 0.002 });
+      if (dans && monCar) {
+        ton(out, t, { f0: 70, f1: 45, dur: 0.12, vol: 0.32 * k, attaque: 0.003 });
+        for (let i = 0; i < 3; i += 1) souffle(out, t + 0.02 + i * 0.023 + Math.random() * 0.01, { dur: 0.018, vol: 0.06 * k, f: 3600, q: 4, attaque: 0.001 });
+      }
+    }
+    // Un attelage qui se tend ou se tasse : un choc de fer, sourd, qui sonne un peu.
+    function attelage(t, s, vol) {
+      const L = lieu(s, 0);
+      const out = placeIci(vol * gainDe(L.r, 6) * (ec.dedans ? 0.8 : 1), L.pan);
+      souffle(out, t, { dur: 0.09, vol: 0.5, f: 850, q: 2.5, attaque: 0.002 });
+      ton(out, t, { type: "triangle", f0: 210, f1: 150, dur: 0.16, vol: 0.4 });
+      ton(out, t, { f0: 1240, dur: 0.3, vol: 0.05 });
+      ton(out, t, { f0: 1835, dur: 0.2, vol: 0.035 });
+      noter(t, "attelage", Math.round(s));
+    }
+    // La cloche de la loco : elle se balance, le battant frappe d'un côté puis de l'autre.
+    function frappe(t, n) {
+      const f = 468;
+      const v = n % 2 ? 0.45 : 0.6;
+      [[0.5, 0.05, 3.2], [1, 0.11, 2.4], [1.19, 0.06, 1.6], [1.5, 0.04, 1.4], [2.0, 0.07, 1.1], [2.51, 0.03, 0.7], [2.66, 0.025, 0.6], [3.01, 0.02, 0.5]]
+        .forEach(([m, vol, dur]) => ton(loco.entree, t, { f0: f * m * (1 + (n % 2) * 0.0015), dur, vol: vol * v, attaque: 0.002 }));
+      noter(t, "cloche", n);
+    }
+    // Le sifflet : trois tuyaux d'un accord mineur, un souffle dessous ; la note monte en s'ouvrant, retombe en se fermant.
+    function sifflet(t, dur) {
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.exponentialRampToValueAtTime(1, t + 0.07);
+      out.gain.setValueAtTime(1, t + Math.max(0.08, dur - 0.16));
+      out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      out.connect(loco.entree);
+      const voix = [];
+      [247, 293.7, 370].forEach((f, i) => {
+        const o = ctx.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(f * 0.93, t);
+        o.frequency.exponentialRampToValueAtTime(f, t + 0.14);
+        o.frequency.setValueAtTime(f, t + Math.max(0.15, dur - 0.14));
+        o.frequency.exponentialRampToValueAtTime(f * 0.975, t + dur);
+        const tuyau = ctx.createBiquadFilter();
+        tuyau.type = "lowpass";
+        tuyau.frequency.value = f * 3.2;
+        tuyau.Q.value = 1.4;
+        const g = ctx.createGain();
+        g.gain.value = 0.17 - i * 0.03;
+        const vib = ctx.createOscillator();
+        vib.frequency.value = 4.6 + i * 0.7;
+        const vg = ctx.createGain();
+        vg.gain.value = f * 0.004;
+        vib.connect(vg);
+        vg.connect(o.frequency);
+        o.connect(tuyau);
+        tuyau.connect(g);
+        g.connect(out);
+        o.start(t);
+        vib.start(t);
+        o.stop(t + dur + 0.1);
+        vib.stop(t + dur + 0.1);
+        voix.push({ o, f });
+      });
+      souffle(out, t, { dur, vol: 0.1, f: 2000, q: 1.3, attaque: 0.05, forme: "plat" });
+      sifflets.push({ voix, fin: t + dur + 0.1, d: 1 });
+      noter(t, "sifflet", +dur.toFixed(2));
+    }
+    // L'air des freins qui s'échappe, à l'arrêt ; au départ, plus court (on desserre).
+    function air(t, long) {
+      souffle(loco.entree, t, { dur: long ? 2.4 : 1.1, vol: long ? 0.22 : 0.13, f: 2400, f1: 700, q: 0.7, attaque: 0.02 });
+      souffle(roues.entree, t + 0.05, { dur: long ? 1.8 : 0.8, vol: long ? 0.1 : 0.06, type: "highpass", f: 3000, attaque: 0.05 });
+      noter(t, long ? "air" : "desserre", 0);
+    }
+    // La pompe à air de Westinghouse, sur le flanc de la chaudière : le piston qui cogne, puis la vapeur qui s'en va.
+    function pompe(t) {
+      ton(loco.entree, t, { type: "triangle", f0: 180, f1: 120, dur: 0.12, vol: 0.12 });
+      souffle(loco.entree, t, { dur: 0.1, vol: 0.08, f: 900, q: 2, attaque: 0.004 });
+      souffle(loco.entree, t + 0.32, { dur: 0.32, vol: 0.06, f: 1500, f1: 900, q: 1, attaque: 0.02 });
+      noter(t, "pompe", pompeN);
+    }
+    function soupape(t) {
+      souffle(loco.entree, t, { dur: 4.2, vol: 0.2, type: "highpass", f: 3400, attaque: 0.12, forme: "plat" });
+      souffle(loco.entree, t, { dur: 4.2, vol: 0.12, f: 2350, q: 5, attaque: 0.1, forme: "plat" });
+      noter(t, "soupape", 0);
+    }
+    // Les portes de la voiture : le loquet, puis le battant de bois.
+    function porte(t, s) {
+      const L = lieu(s, 0);
+      const out = placeIci(gainDe(L.r, 5), L.pan);
+      ton(out, t, { type: "square", f0: 1400, f1: 900, dur: 0.03, vol: 0.04 });
+      souffle(out, t + 0.18, { dur: 0.12, vol: 0.4, f: 420, q: 1.5, attaque: 0.003, brun: true });
+      ton(out, t + 0.18, { type: "triangle", f0: 130, f1: 80, dur: 0.14, vol: 0.32 });
+      noter(t, "porte", Math.round(s));
+    }
+    function grincement(t, vol) {
+      const o = ton(caisse, t, { type: "sawtooth", f0: 180 + Math.random() * 120, f1: 150 + Math.random() * 200, dur: 0.25 + Math.random() * 0.3, vol, attaque: 0.06 });
+      void o;
+    }
+
+    function recevoir(m) {
+      const T = quand(m.t);
+      tMsg = m.t;
+      tCtx = T;
+      if (m.geo) {
+        geo = { ...geo, ...m.geo };
+        derniersJ = geo.essieux.map(() => null);
+      }
+      if (!actif) {
+        actif = true;
+        lisse(general.gain, 1, T, 0.15);
+      }
+      if (precedent && m.ts !== undefined && precedent.ts !== undefined && m.t > precedent.t) {
+        // La 3D ralentit quand elle peine (son pas d'image est borné) : on prolonge le mouvement à son rythme à elle.
+        const r = clamp(((m.ts - precedent.ts) * 1000) / (m.t - precedent.t), 0.2, 1.3);
+        rythme += (r - rythme) * 0.25;
+      }
+      tr = m.tr;
+      ec = m.ec;
+      const piece = Boolean(ec.piece);
+      const vu = tr.present;
+      const present = vu && !piece;
+      const v = tr.v * rythme;
+      const a = tr.a * rythme * rythme;
+      const dans = clamp(ec.dedans || 0, 0, 1);
+
+      // Les lieux : la cheminée, le bout de la rame le plus proche (le roulement).
+      const sLoco = tr.d + geo.cheminee;
+      const Lc = lieu(sLoco, tr.v);
+      const sProche = clamp(ec.s, tr.d - geo.longueur, tr.d);
+      const Lr = lieu(sProche, tr.v);
+      const etouffe = piece ? 0.3 : 1;
+      const tunL = (ec.tunL || 0) * (1 - (ec.tun || 0));
+      lisse(loco.g.gain, (vu ? 1 : 0) * gainDe(Lc.r, dans ? 7 : 11) * (dans ? 0.5 : 1) * etouffe * (1 - 0.45 * tunL), T);
+      lisse(loco.lp.frequency, Math.min(airDe(Lc.r), dans ? 650 : 15000, piece ? 380 : 15000, tunL > 0.5 ? 1200 : 15000), T);
+      lisse(loco.pan.pan, dans ? 0 : Lc.pan, T, 0.08);
+      lisse(roues.g.gain, (present ? 1 : 0) * gainDe(Lr.r, dans ? 5 : 8) * (dans ? 0.65 : 1) * etouffe, T);
+      lisse(roues.lp.frequency, Math.min(airDe(Lr.r), dans ? 900 : 15000, piece ? 380 : 15000), T);
+      lisse(roues.pan.pan, dans ? 0 : Lr.pan, T, 0.08);
+      lisse(clics.frequency, piece ? 380 : dans ? 4200 : 14000, T);
+      lisse(clicsG.gain, etouffe, T);
+      lisse(envoiTunnel.gain, 0.6 * (ec.tun || 0) + 0.35 * tunL, T, 0.2);
+      lisse(envoiEcho.gain, 0.4 * (ec.ech || 0) * (1 - (ec.tun || 0)), T, 0.3);
+
+      // Le roulement : un grondement qui monte avec la vitesse ; le chant des rails, plus haut, à pleine allure.
+      const vk = clamp(tr.v / 15, 0, 1.3);
+      lisse(roulement.g.gain, present ? 0.5 * Math.pow(vk, 1.1) : 0, T, 0.1);
+      lisse(roulement.fl.frequency, 80 + 34 * tr.v, T, 0.1);
+      lisse(roulement.src.playbackRate, Lr.doppler, T, 0.1);
+      lisse(chant.g.gain, present ? 0.07 * vk * vk : 0, T, 0.15);
+      lisse(chant.fl.frequency, (900 + 30 * tr.v) * Lr.doppler, T, 0.1);
+      // Les freins : les sabots qui frottent tant qu'il freine ; le cri, aux dernières secondes, qui se tait à l'arrêt pile.
+      const frein = present ? clamp(tr.frein || 0, 0, 1) : 0;
+      const roule = tr.v > 0.02 && tr.etat === "roule";
+      lisse(sabots.g.gain, roule ? frein * (0.03 + 0.06 * clamp(tr.v / 10, 0, 1)) : 0, T, 0.08);
+      const criK = roule ? frein * clamp((4.8 - tr.v) / 3.6, 0, 1) * clamp(tr.v / 0.25, 0, 1) : 0;
+      lisse(cri.gain, 0.05 * criK, T, roule ? 0.12 : 0.03);
+      cris.forEach((o, i) => lisse(o.frequency, (i ? 3415 : 2870) * (1 - 0.04 * (1 - clamp(tr.v / 4, 0, 1))), T, 0.2));
+      // La chaudière qui frémit, le feu.
+      lisse(fremit.g.gain, present ? (tr.etat === "arret" ? 0.022 : 0.01) : 0, T, 0.4);
+      lisse(foyer.g.gain, present ? 0.07 : 0, T, 0.4);
+      // Dans la voiture : sa caisse qui gronde avec la vitesse, le bois qui travaille.
+      lisse(grondement.g.gain, present && dans ? 0.28 * Math.pow(vk, 0.9) : 0, T, 0.15);
+      lisse(caisse.gain, piece ? 0 : 1, T);
+      if (present && dans && tr.v > 2 && Math.random() < (m.dt || 0.016) * 0.35 * vk) grincement(T + Math.random() * 0.1, 0.012 + 0.02 * Math.random());
+
+      // Les sifflets en cours suivent l'effet Doppler.
+      for (let i = sifflets.length - 1; i >= 0; i -= 1) {
+        const s = sifflets[i];
+        if (s.fin < T) { sifflets.splice(i, 1); continue; }
+        if (Math.abs(s.d - Lc.doppler) > 0.0005) {
+          s.d = Lc.doppler;
+          for (const x of s.voix) x.o.detune.setTargetAtTime(1200 * Math.log2(Lc.doppler), Math.max(T, tot() + 0.001), 0.05);
+        }
+      }
+
+      // Les événements que la 3D a décidés (sifflet, cloche, portes).
+      for (const [te, nom, x] of m.ev || []) {
+        const t = Math.max(quand(te), tot() + 0.005);
+        if (nom === "sifflet") for (const [o, d] of x) sifflet(t + o, d);
+        else if (nom === "cloche") { if (x && !cloche) { cloche = true; clocheProchaine = t; } else if (!x) cloche = false; }
+        else if (nom === "porte") porte(t, x);
+        else if (nom === "desserre") air(t, false);
+      }
+
+      // Les sauts (la rame reposée ailleurs) : on repart de là, sans rejouer ce qu'on a sauté.
+      const saut = Math.abs(tr.d - dernierD) > 40 || Math.abs(tr.ang - dernierAng) > 40;
+      dernierD = tr.d;
+      if (saut || dernierK === null) {
+        dernierK = Math.floor(tr.ang / ((Math.PI / 2) * geo.RM));
+        derniersJ = geo.essieux.map((o) => Math.floor((tr.d + o) / geo.rail));
+      }
+      dernierAng = tr.ang;
+
+      // L'arrêt et le départ.
+      const avant = precedent?.tr;
+      if (avant && present) {
+        if (avant.etat === "roule" && tr.etat === "arret") {
+          air(T + 0.05, true);
+          // Les attelages se tassent, de la loco vers la queue, très vite.
+          geo.attelages.forEach((o, i) => attelage(T + 0.04 + i * 0.07, tr.d + o, 0.45));
+          arretDepuis = T;
+          soupapeFaite = false;
+          pompeProchaine = T + 1.6;
+          pompeN = 0;
+        }
+        if (avant.etat === "arret" && tr.etat === "roule" && !tr.retenu) {
+          // La rame se tend : chaque attelage a un peu de jeu ; le wagon suivant ne part que quand il est rattrapé.
+          const aa = Math.max(0.05, a || 0.42);
+          geo.attelages.forEach((o, i) => {
+            const dt = Math.sqrt((2 * 0.09 * (i + 1)) / aa);
+            attelage(T + dt, tr.d + o, 0.55);
+          });
+          arretDepuis = -1;
+        }
+      }
+      if (tr.etat !== "arret") arretDepuis = -1;
+
+      if (present && !piece) {
+        const fin = AVANCE;
+        // Les coups d'échappement, à chaque quart de tour des roues motrices.
+        const Q = (Math.PI / 2) * geo.RM;
+        const angFin = tr.ang + v * fin + 0.5 * a * fin * fin;
+        const force = clamp(tr.reg || 0, 0, 1);
+        const purge = clamp(tr.purge || 0, 0, 1);
+        let garde = 0;
+        while ((dernierK + 1) * Q <= angFin && garde++ < 40) {
+          dernierK += 1;
+          const dt = quandAtteint(tr.ang, v, a, dernierK * Q);
+          if (!Number.isFinite(dt)) break;
+          const t = T + dt;
+          if (t < tot() - 0.03) continue;
+          const periode = Q / Math.max(0.05, tr.v + a * dt);
+          if (force > 0.02 || purge > 0.02) coup(Math.max(t, tot() + 0.002), dernierK, Math.max(force, purge * 0.6), periode, purge, Lc.doppler);
+          else if (tr.v > 0.6 && dernierK % 2 === 0) bielle(Math.max(t, tot() + 0.002), Lc.doppler);
+        }
+        // Les joints : chaque essieu, à chaque rail.
+        if (tr.v > 0.12) {
+          for (let i = 0; i < geo.essieux.length; i += 1) {
+            const o = geo.essieux[i];
+            const s0 = tr.d + o;
+            const sFin = s0 + v * fin + 0.5 * a * fin * fin;
+            let n = derniersJ[i] ?? Math.floor(s0 / geo.rail);
+            let g2 = 0;
+            while ((n + 1) * geo.rail <= sFin && g2++ < 4) {
+              n += 1;
+              const dt = quandAtteint(s0, v, a, n * geo.rail);
+              if (!Number.isFinite(dt)) break;
+              const t = T + dt;
+              if (t < tot() - 0.03) continue;
+              const L = lieu(n * geo.rail, tr.v);
+              const monCar = dans && Math.abs(n * geo.rail - ec.s) < 7;
+              const g = dans ? gainDe(L.r, 3.2) * (monCar ? 0.8 : 0.45) : gainDe(L.r, 5);
+              if (g < 0.03) continue;
+              joint(Math.max(t, tot() + 0.002), g, dans ? L.pan * 0.3 : L.pan, tr.v, dans, monCar);
+              if (L.r < 12) noter(t, "joint", i);
+            }
+            derniersJ[i] = n;
+          }
+        }
+        // La cloche.
+        if (cloche) {
+          while (clocheProchaine < T + fin) {
+            frappe(Math.max(clocheProchaine, tot() + 0.002), clocheN);
+            clocheN += 1;
+            clocheProchaine += 0.62;
+          }
+        }
+        // À quai : la pompe à air qui bat, de plus en plus lentement ; la soupape, une fois.
+        if (arretDepuis >= 0) {
+          while (pompeProchaine < T + fin) {
+            pompe(Math.max(pompeProchaine, tot() + 0.002));
+            pompeN += 1;
+            pompeProchaine += 1.15 + Math.min(1.3, pompeN * 0.07);
+          }
+          if (!soupapeFaite && T - arretDepuis > 14) { soupapeFaite = true; soupape(T); }
+        }
+      }
+      precedent = m;
+    }
+    // Plus rien ne vient (la 3D est partie) : tout s'éteint.
+    function taire(t = tot()) {
+      actif = false;
+      lisse(general.gain, 0, t, 0.25);
+    }
+    return { recevoir, taire, get actif() { return actif; } };
+  }
+
+  /* Le train 3D dans le Kafmonde : le moteur sur notre contexte, branché sur le volume général (il suit le volume et la coupure).
+     Pendant que la 3D joue, les bruits de la carte 2D se taisent et l'ambiance devient celle d'Armadillo ; quand la 3D se tait
+     (le cadre est retiré), on rend la main à la carte. */
+  const train3d = (() => {
+    let moteur = null, source = null, attente = 0, ancienne = null, dernier = 0, sortie = null;
+    /* L'ambiance d'Armadillo 3D : dehors, celle d'Armadillo (le vent, les cigales ou les grillons, un corbeau, le coyote la nuit) ; au
+       saloon, la salle et son piano ; dans les autres maisons, une pièce calme. L'air western de la zone continue dessous. En passant
+       devant le saloon, on entend son piano par les battants, de plus en plus en approchant. */
+    let lieuVu = null, piano = null, pianoG = null, pianoLoin = 0;
+    const ambianceDe = (lieu) => (!lieu ? "armadillo" : lieu === "saloon" ? "saloon" : "sherif");
+    function arreterPiano() {
+      if (!piano) return;
+      piano.stop();
+      const g = pianoG;
+      setTimeout(() => g.disconnect(), 1500);
+      piano = pianoG = null;
+      pianoLoin = 0;
+    }
+    function pianoDehors(k) {
+      if (k > 0.01 && !piano) {
+        pianoG = audio.createGain();
+        pianoG.gain.value = 0;
+        const battants = audio.createBiquadFilter();
+        battants.type = "lowpass";
+        battants.frequency.value = 1500;
+        battants.connect(pianoG);
+        pianoG.connect(ambBus);
+        piano = saloonPiano(battants);
+      }
+      if (!piano) return;
+      pianoG.gain.setTargetAtTime(0.9 * k * k, audio.currentTime, 0.4);
+      if (k > 0.01) pianoLoin = 0;
+      else if (!pianoLoin) pianoLoin = ep();
+      else if (ep() - pianoLoin > 4000) arreterPiano();
+    }
+    const ep = () => performance.timeOrigin + performance.now();
+    // L'image vue par la 3D s'affiche un peu après qu'elle l'a calculée ; le son, lui, sort avec le retard de la carte son.
+    const quand = (t) => audio.currentTime + (t - ep()) / 1000 + 0.025 - (audio.outputLatency || audio.baseLatency || 0);
+    const etat = { actif: false, journal: null };
+    function finir() {
+      if (!etat.actif) return;
+      etat.actif = false;
+      scene3D = false;
+      clearInterval(attente);
+      attente = 0;
+      source = null;
+      moteur?.taire();
+      arreterPiano();
+      lieuVu = null;
+      // On rend l'ambiance de la carte (celle qu'on avait, ou celle qu'on nous a demandée entre-temps).
+      if (ancienne !== null && audio) startAmbience(wantedAmbience);
+      ancienne = null;
+    }
+    function recevoir(m, src = null) {
+      if (!audio || audio.state !== "running" || !m?.tr) return;
+      if (!moteur) {
+        sortie = audio.createGain();
+        sortie.connect(master);
+        moteur = moteurTrain3D(audio, sortie, { bruits: noise.white ? { blanc: noise.white, brun: noise.brown } : bruitsPour(audio), quand, journal: etat.journal });
+      }
+      if (!etat.actif) {
+        etat.actif = true;
+        scene3D = true;
+        source = src;
+        ancienne = wantedAmbience;
+        // La 3D se tait (le cadre retiré, la page fermée) : une seconde et demie sans nouvelles, et l'on rend la main.
+        attente = setInterval(() => { if ((source && source.closed) || ep() - dernier > 1500) finir(); }, 250);
+      }
+      dernier = ep();
+      const amb = ambianceDe(m.ec?.lieu);
+      if (amb !== lieuVu) { lieuVu = amb; startAmbience(amb); }
+      pianoDehors(m.ec?.saloon || 0);
+      moteur.recevoir(m);
+    }
+    addEventListener("message", (e) => {
+      if (e.origin !== location.origin || e.data?.type !== "armadillo3d:son") return;
+      if (e.data.fin) { finir(); return; }
+      recevoir(e.data, e.source);
+    });
+    return {
+      recevoir,
+      finir,
+      get actif() { return etat.actif; },
+      // Pour les essais : noter ce qu'on programme (journal = []), et jouer une liste d'états reçus, hors ligne, dans un buffer.
+      get journal() { return etat.journal; },
+      set journal(j) { etat.journal = j; moteur?.taire(); moteur = null; },
+      // Pour les essais, sans rien écouter : le niveau du train seul (avant le volume général) et de tout ce qui sort (après), en dB.
+      async mesurer(ms = 500) {
+        if (!audio || !sortie) return null;
+        const prendre = (noeud) => { const an = audio.createAnalyser(); an.fftSize = 2048; noeud.connect(an); return { noeud, an, s: 0, n: 0 }; };
+        const sondes = [prendre(sortie), prendre(master)];
+        const b = new Float32Array(2048);
+        const fin = performance.now() + ms;
+        while (performance.now() < fin) {
+          for (const x of sondes) { x.an.getFloatTimeDomainData(b); for (const y of b) x.s += y * y; x.n += b.length; }
+          await new Promise((ok) => setTimeout(ok, 21));
+        }
+        const dB = (x) => +(10 * Math.log10(x.s / Math.max(1, x.n) + 1e-12)).toFixed(1);
+        sondes.forEach((x) => x.noeud.disconnect(x.an));
+        return { train: dB(sondes[0]), sortie: dB(sondes[1]), gainGeneral: +master.gain.value.toFixed(4), volume: settings.volume, coupe: settings.muted };
+      },
+      async horsLigne(messages, { sampleRate = 44100, depuis = null, jusque = null } = {}) {
+        const liste = messages.filter((m) => (depuis === null || m.t >= depuis) && (jusque === null || m.t <= jusque));
+        if (!liste.length) return null;
+        const t0 = liste[0].t;
+        const duree = (liste[liste.length - 1].t - t0) / 1000 + 3;
+        const ctx = new OfflineAudioContext(2, Math.ceil(duree * sampleRate), sampleRate);
+        const j = [];
+        const m = moteurTrain3D(ctx, ctx.destination, { bruits: bruitsPour(ctx), quand: (t) => (t - t0) / 1000, journal: j, horsLigne: true });
+        const geo = messages.find((x) => x.geo)?.geo;
+        liste.forEach((x, i) => m.recevoir(i === 0 && geo && !x.geo ? { ...x, geo } : x));
+        const buffer = await ctx.startRendering();
+        return { buffer, journal: j, t0 };
+      },
+    };
+  })();
+
   window.WorldSound = {
     settings,
     play,
@@ -2443,6 +3136,8 @@
     setRadioVolume(volume) { settings.radioVolume = clamp(volume, 0, 1); save(); radio.refresh(); },
     setBoardVolume(volume) { settings.boardVolume = clamp(volume, 0, 1); save(); applyVolume(); },
     sample,
+    // Armadillo 3D : son train et son ambiance (voir plus haut, train3d).
+    train3d,
     // Charge les sons d'avance (une fois le son débloqué), pour qu'ils partent sans attendre.
     preload(list) { if (audio) list.forEach(loadSample); },
     // Bloqué tant que le navigateur n'a pas laissé démarrer le son ; fn(bloqué) à chaque changement.
