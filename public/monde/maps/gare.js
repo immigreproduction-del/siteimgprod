@@ -2167,6 +2167,13 @@
     }
   }
 
+  /* Ce qu'on entend vient de ce qu'on voit, comme à la gare d'Armadillo (armagare.js) : un coup d'échappement à chaque bouffée de la
+     cheminée (un quart de tour des roues motrices) quand il tire, et le claquement de chaque roue sur chaque joint des rails (un rail
+     tous les RAIL_2D px). Les roues : les motrices de la loco, puis les deux bogies de chaque voiture (en px, depuis le nez). */
+  const RAIL_2D = 260;
+  const ROUES_2D = [-LOCO + 200, ...[0, 1, 2].flatMap((i) => [70, 360].map((b) => -LOCO - (i + 1) * (CAR + GAP) + b))];
+  const son = (name, x, vol, plus) => window.WorldSound?.play(name, { x: P(x), y: P(RAIL_Y), vol, ...plus });
+
   // Les sons et les annonces du train, au fil du tour (chacun les entend au même moment).
   function timeline(t, crowd) {
     const v = LINE.visit("gare", t);
@@ -2189,8 +2196,13 @@
     // En arrière-plan, le minuteur ne passe qu'une fois par seconde : les trois coups partent d'un bloc.
     if (away && passed(T.bell)) [0, 900, 1800].forEach((ms) => setTimeout(() => sfx("cloche", 702, 460, 0.9), ms));
     else if (!away) for (const at of [T.bell, T.bell + 0.9, T.bell + 1.8]) if (passed(at)) ring(t);
-    if (passed(T.arrive)) sfx("klaxon", MIR(40), undefined, 0.8);
-    if (passed(T.arrive + 5.5)) sfx("freins", MIR(1200), undefined, 0.7);
+    if (passed(T.arrive)) {
+      sfx("klaxon", MIR(40), undefined, 0.8);
+      sfx("roulement", MIR(200), undefined, 0.6);
+    }
+    // Les freins crient jusqu'à l'arrêt (ils durent 2,2 s) : ils finissent quand il s'arrête. (Partis à l'arrivée + 5,5 s, ils se taisaient
+    // 1,3 s avant que le train ne s'arrête.)
+    if (passed(T.stop - 2.3)) sfx("freins", MIR(1200), undefined, 0.7);
     if (passed(T.stop)) {
       sfx("steam", MIR(1500), undefined, 0.8);
       wake(t, "C'est mon train ?… Non.");
@@ -2217,9 +2229,9 @@
       const [x, y] = Train.whistle(STOP);
       puff(MIR(x), y, 6, t, 0.5, -heading, { rise: 240, color: "252, 252, 255", life: 1.4, spread: 12 });
     }
-    // Le départ : un vrai enregistrement (pistons qui démarrent, sifflet), lancé 3 s avant que les roues
-    // tournent : il commence par la mise en pression.
-    if (passed(PERIOD - 3)) sfx("depart", MIR(STOP - 50), undefined, 1);
+    // Le départ : il desserre ses freins juste avant que les roues tournent ; les coups d'échappement suivent ensuite les roues (plus bas).
+    // (L'enregistrement d'un départ qu'on jouait ici avait son propre tempo : ses coups tombaient à côté des bouffées.)
+    if (passed(PERIOD - 0.8)) sfx("steam", MIR(STOP - 300), undefined, 0.45);
     // La loco fume au rythme des pistons (une bouffée tous les quarts de tour de roue), fort quand elle tire ; au
     // démarrage, les purgeurs crachent de la vapeur au ras des cylindres. À l'arrêt, elle fume doucement, et la
     // soupape lâche un plumet de vapeur.
@@ -2230,6 +2242,11 @@
       if (train.speed > 3) {
         if (beat !== timeline.beat) {
           puff(MIR(x), y, strong ? 2 : 1, t, strong ? 1.1 : 0.8, -heading, { rise: strong ? 140 : 90, color: "222, 218, 224" });
+          // Il tire : le coup, avec la bouffée ; au démarrage, les purgeurs crachent avec. En arrivant, le régulateur est fermé : rien.
+          if (timeline.beat !== undefined && train.state === "depart") {
+            son("coup", MIR(x), 0.75, { k: clamp(1 - train.phase / 16, 0.45, 1) });
+            if (train.phase < 3.5) son("purge", MIR(Train.cylinder(train.head)[0]), 0.5);
+          }
           if (train.state === "depart" && train.phase < 3.5) {
             const [sx, sy] = Train.cylinder(train.head);
             puff(MIR(sx), sy, 1, t, 0.7, -heading * 4, { rise: 12, color: "250, 250, 255", life: 1 });
@@ -2238,14 +2255,24 @@
         }
       } else if (Math.floor(t / 0.8) !== Math.floor((t - 0.016) / 0.8)) puff(MIR(x), y, 1, t, 0.55, 1, { rise: 60, color: "222, 218, 224", life: 2.8 });
       timeline.beat = beat;
+      // Les joints : chaque roue qui passe sur un joint claque, là où elle est, plus fort quand il va vite.
+      const avant = timeline.head;
+      if (avant !== undefined && train.head > avant && train.head - avant < 200 && train.speed > 3) {
+        for (const o of ROUES_2D) {
+          if (Math.floor((avant + o) / RAIL_2D) === Math.floor((train.head + o) / RAIL_2D)) continue;
+          const jx = Math.floor((train.head + o) / RAIL_2D) * RAIL_2D;
+          if (jx > -100 && jx < 1772) son("joint", MIR(jx), clamp(train.speed / 260, 0.2, 1) * 0.7);
+        }
+      }
+      timeline.head = train.head;
       if (train.state === "quai" && train.phase > T.stop + 6 && train.phase < T.stop + 7.6 && Math.floor(t * 12) !== Math.floor((t - 0.016) * 12)) {
         const [vx, vy] = Train.valve(train.head);
         puff(MIR(vx), vy, 1, t, 0.45, -heading, { rise: 220, color: "252, 252, 255", life: 1.1, spread: 8 });
         if (passed(T.stop + 6.1)) sfx("steam", MIR(vx), undefined, 0.35);
       }
     }
-    if (train && train.speed > 20 && Math.floor(t * train.speed / 160) !== Math.floor((t - 0.016) * train.speed / 160)) sfx("clac", clamp(MIR(train.head - LENGTH / 2), 40, 1630), undefined, 0.35);
-    if (train && train.speed > 20 && Math.floor(t / 1.5) !== Math.floor((t - 0.016) / 1.5)) sfx("roulement", clamp(MIR(train.head - LENGTH / 2), 40, 1630), undefined, 0.5);
+    // (Avant : un « clac » et un roulement minutés, toutes les 1,5 s, sans rapport avec les joints qu'on voit passer.)
+    if (!train) timeline.head = undefined;
     // Le train de marchandises.
     if (freightRuns(n)) {
       if (passed(FREIGHT.call)) {
