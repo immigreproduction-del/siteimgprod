@@ -19,8 +19,14 @@ export const REGLAGES_VIE = {
   nuit: { nom: "Scènes en même temps, la nuit (22 h – 5 h)", v: 1, min: 0, max: 4, pas: 1 },
   matin: { nom: "Scènes en même temps, au petit matin (5 h – 8 h)", v: 2, min: 0, max: 6, pas: 1 },
   rayon: { nom: "Rayon où l'on compte les scènes autour du perso (m)", v: 60, min: 20, max: 200, pas: 5 },
-  intervalle: { nom: "Temps entre deux lancements (s)", v: 15, min: 1, max: 120, pas: 1 },
-  repos: { nom: "Repos d'une scène avant qu'elle revienne (s ; les rares, le colporteur, le prêcheur, trois fois plus)", v: 600, min: 0, max: 3600, pas: 30 },
+  // Une scène à la fois, de loin en loin : lancées toutes ensemble dès qu'une place se libère, elles se reposaient toutes ensemble, et la rue restait vide un quart d'heure.
+  intervalle: { nom: "Temps entre deux lancements (s)", v: 35, min: 1, max: 240, pas: 1 },
+  /* Planté au même endroit, on revoyait chaque scène quatre à six fois par heure : des scènes d'une ou deux minutes, dix minutes de repos.
+     Elles durent maintenant plus longtemps (on balaie, on lave une vitre, on refait une roue pour de bon), reposent un quart d'heure et plus, et la lassitude
+     fait passer avant celles qu'on n'a pas encore vues dans l'heure : deux ou trois fois par heure au plus, une pour les rares. */
+  repos: { nom: "Repos d'une scène avant qu'elle revienne (s ; les rares, le colporteur, le prêcheur, trois fois plus)", v: 1000, min: 0, max: 3600, pas: 30 },
+  lassitude: { nom: "Poids d'une scène déjà jouée dans l'heure (multiplié à chaque fois)", v: 0.35, min: 0, max: 1, pas: 0.05 },
+  finFenetre: { nom: "Une scène ne part plus dans les dernières minutes de ses heures (min)", v: 10, min: 0, max: 30, pas: 1 },
   reposLieu: { nom: "Repos d'un lieu après une scène (s)", v: 150, min: 0, max: 1200, pas: 10 },
   dureeMax: { nom: "Durée maximale d'une scène (s)", v: 360, min: 60, max: 1200, pas: 10 },
   coupsDOeil: { nom: "Coups d'œil de ceux qui attendent (par minute)", v: 8, min: 0, max: 30, pas: 1 },
@@ -208,7 +214,7 @@ export function creerDirecteur(scene, o) {
         const boire = () => { h.baisseVise = 1; h.tTete = 1; h.regardVise = 0; };
         return { lieu: ici, ou: "une barre d'attache", roles: [[q, [
           T("chateauPied", "geste", 4, 6, { objet: "seau", precis: true, face: devant("chateauPied", 3) }),
-          T(ici, "geste", 9, 14, { objet: "seauPlein", precis: true, face: nez, pendant: boire }),
+          T(ici, "geste", 20, 35, { objet: "seauPlein", precis: true, face: nez, pendant: boire }),
         ]]] };
       },
     },
@@ -218,7 +224,7 @@ export function creerDirecteur(scene, o) {
         const c = [["le croque-mort", "pompesPorche"], ["l'adjoint", "sherifPorche"], ["madame Weeks", "maisonSPorche"], ["la blanchisseuse", "hotelPorche"], ["le banquier", "banquePorche"]].filter(([n]) => libre(n));
         if (!c.length) return null;
         const [n, k] = unDe(c);
-        return { lieu: pt(k), ou: k, roles: [[libre(n), [T(k, "balayer", 35, 60)]]] };
+        return { lieu: pt(k), ou: k, roles: [[libre(n), [T(k, "balayer", 90, 160)]]] };
       },
     },
     {
@@ -226,7 +232,7 @@ export function creerDirecteur(scene, o) {
       monter() {
         const q = libre("le forgeron");
         if (!q) return null;
-        return { lieu: pt("roue"), ou: "la forge", roles: [[q, [T("roue", "geste", 55, 100, { objet: "marteau", assis: true, precis: true, face: () => [laRoue.position.x, laRoue.position.z] })]]] };
+        return { lieu: pt("roue"), ou: "la forge", roles: [[q, [T("roue", "geste", 180, 300, { objet: "marteau", assis: true, precis: true, face: () => [laRoue.position.x, laRoue.position.z] })]]] };
       },
     },
     {
@@ -236,7 +242,7 @@ export function creerDirecteur(scene, o) {
         if (!q) return null;
         const k = unDe(["poteau1", "poteau2", "poteau3"]);
         return { lieu: pt(k), ou: "un poteau du télégraphe", roles: [[q, [
-          T(k, "geste", 10, 16, { objet: "affiche", precis: true, face: devant(k, 1), dire: ["Encore un.", "Mort ou vif.", "Cinquante mille. Rien que ça."], tDire: 5 }),
+          T(k, "geste", 18, 28, { objet: "affiche", precis: true, face: devant(k, 1), dire: ["Encore un.", "Mort ou vif.", "Cinquante mille. Rien que ça."], tDire: 5 }),
           T("porte:sherif", "dedans", 30, 70, { finScene: true }),
         ]]] };
       },
@@ -247,7 +253,7 @@ export function creerDirecteur(scene, o) {
         const c = [["l'épicier", "vitreBanque"], ["la blanchisseuse", "vitreHotel"], ["madame Finch", "vitreBoutique"], ["la blanchisseuse", "vitreBanque"]].filter(([n]) => libre(n));
         if (!c.length) return null;
         const [n, k] = unDe(c);
-        return { lieu: pt(k), ou: k, roles: [[libre(n), [T(k, "geste", 30, 50, { objet: "chiffon", precis: true, face: devant(k, 2) })]]] };
+        return { lieu: pt(k), ou: k, roles: [[libre(n), [T(k, "geste", 90, 150, { objet: "chiffon", precis: true, face: devant(k, 2) })]]] };
       },
     },
     {
@@ -268,7 +274,7 @@ export function creerDirecteur(scene, o) {
         const c = [["madame Finch", "lingeN"], ["la blanchisseuse", "lingeE"], ["madame Weeks", "lingeS"], ["la blanchisseuse", "lingeS"]].filter(([n]) => libre(n));
         if (!c.length) return null;
         const [n, k] = unDe(c);
-        return { lieu: pt(k), ou: k, roles: [[libre(n), [T(k, "geste", 35, 60, { objet: (q) => (q.arrive && !q.chemin ? "drap" : "panier"), precis: true, face: devant(k, 2) })]]] };
+        return { lieu: pt(k), ou: k, roles: [[libre(n), [T(k, "geste", 120, 200, { objet: (q) => (q.arrive && !q.chemin ? "drap" : "panier"), precis: true, face: devant(k, 2) })]]] };
       },
     },
     {
@@ -289,18 +295,24 @@ export function creerDirecteur(scene, o) {
         const [sa, sb] = unDe(couples);
         const cartes = p[0].startsWith("madame") || Math.random() < 0.35;
         const qa = libre(p[0]), qb = libre(p[1]);
-        const D = hasard(100, 160);
+        const D = hasard(150, 240);
         const milieu = [(sa.x + sb.x) / 2, (sa.z + sb.z) / 2];
         const dire = cartes ? ["Je relance.", "Tu bluffes.", "Pique !", "Encore toi ?", "J'ai rien vu."] : ["À toi.", "Dame !", "Tu triches.", "Hmm…", "Je prends."];
         let assis = false;
+        const autourDuDamier = () => {
+          const ux = sb.x - sa.x, uz = sb.z - sa.z, l = Math.hypot(ux, uz) || 1, ax = (ux / l) * 0.3, az = (uz / l) * 0.3, fx = sa.fx * 0.6, fz = sa.fz * 0.6, [x, z] = milieu;
+          return [[x - ax, z - az], [x + ax, z + az], [x + ax + fx, z + az + fz], [x - ax + fx, z - az + fz]];
+        };
         const maj = () => {
           const oui = !cartes && qa.assis && qb.assis && qa.place === sa && qb.place === sb && qa.tache?.quoi === "geste";
           if (oui && !assis) { leDamier.position.set(milieu[0], sa.y + 0.005, milieu[1]); leDamier.rotation.y = Math.atan2(sb.x - sa.x, sb.z - sa.z); }
+          // Le banc arrête déjà les passants ; le damier, et les genoux des joueurs devant lui, aussi.
+          if (oui !== assis) G.bloquer?.("damier", oui ? autourDuDamier() : null, 0.25);
           assis = oui;
           leDamier.visible = oui;
         };
         return {
-          lieu: milieu, ou: "un banc", maj, fin: () => { leDamier.visible = false; },
+          lieu: milieu, ou: "un banc", maj, fin: () => { leDamier.visible = false; G.bloquer?.("damier", null); },
           avant: () => { sa.pris = qa; sb.pris = qb; },
           roles: [
             [qa, [T(milieu, "geste", D, D + 4, { siege: sa, objet: cartes ? "cartes" : (q) => (q.assis ? null : "damier"), face: () => [qb.x, qb.z], dire, tDire: 9, mimiques: [1, 6, 4] })]],
@@ -347,7 +359,7 @@ export function creerDirecteur(scene, o) {
         const client = unDe(["madame Weeks", "madame Finch", "le banquier", "le poivrot", "le maçon 2"].map((n) => libre(n)).filter(Boolean)) || null;
         const ici = pt("colporteur");
         // La carriole : devant lui, poussée par les bras, ses roues tournent ; à l'arrêt, elle se pose et l'arrête le perso.
-        let cap = 0, pose = false;
+        let cap = 0, pose = false, bloquee = false;
         const maj = (dt) => {
           const vu = !q.cache && q.fondu > 0.05 && q.programme;
           laCarriole.visible = vu;
@@ -366,14 +378,17 @@ export function creerDirecteur(scene, o) {
             solCarriole.minX = Math.min(a[0], b[0]) - 0.6; solCarriole.maxX = Math.max(a[0], b[0]) + 0.6; solCarriole.minZ = Math.min(a[1], b[1]) - 0.6; solCarriole.maxZ = Math.max(a[1], b[1]) + 0.6;
             solCarriole.y0 = hauteurFine(x, z) - 0.5; solCarriole.y1 = hauteurFine(x, z) + 1.6;
           } else solCarriole.minX = solCarriole.maxX = 1e9;
+          // Posée (il est arrivé à son coin), elle arrête aussi les passants : ils en font le tour. Pas à chaque piétinement : tant qu'il y est.
+          const garee = pose || (bloquee && q.arrive && !q.chemin && q.tache?.quoi === "geste");
+          if (garee !== bloquee) { bloquee = garee; G.bloquer?.("carriole", garee ? solCarriole.poly.map((p) => [...p]) : null, 0.5); }
         };
         const roles = [[q, [
           // Il s'arrête au bord de la rue, la carriole tournée vers les passants.
-          T("colporteur", "geste", 80, 120, { precis: true, face: [ici[0] - 3, ici[1] + 2], dire, tDire: 7, portee: 30 }),
+          T("colporteur", "geste", 150, 240, { precis: true, face: [ici[0] - 3, ici[1] + 2], dire, tDire: 7, portee: 30 }),
           T("sortieEst", "cacher", 300, 600, { finScene: true }),
         ]]];
         if (client) roles.push([client, [T("colporteur", "attendre", 18, 30, { precis: true, face: ici }), T(() => [q.x + 1.1, q.z + 0.6], "parler", 10, 16, { precis: true })]]);
-        return { lieu: ici, ou: "devant le barbier", maj, fin: () => { laCarriole.visible = false; solCarriole.minX = solCarriole.maxX = 1e9; }, roles };
+        return { lieu: ici, ou: "devant le barbier", maj, fin: () => { laCarriole.visible = false; solCarriole.minX = solCarriole.maxX = 1e9; G.bloquer?.("carriole", null); }, roles };
       },
     },
     {
@@ -384,7 +399,7 @@ export function creerDirecteur(scene, o) {
         const dire = ["Repentez-vous !", "Le désert est grand, mes frères, mais le Seigneur est plus grand !", "Le whisky est l'eau du diable !", "Shérif ! Vous aussi, repentez-vous !", "La fin est proche ! Enfin… assez proche.", "Amen !"];
         const ici = pt("precheur");
         const ecoute = unDe(["le poivrot", "madame Finch", "le maçon", "l'épicier"].map((n) => libre(n)).filter(Boolean)) || null;
-        const roles = [[q, [T("precheur", "geste", 70, 110, { objet: "bible", precis: true, face: devant("precheur", 3), dire, tDire: 6, portee: 34 }), T("sortieSud", "cacher", 300, 600, { finScene: true })]]];
+        const roles = [[q, [T("precheur", "geste", 120, 200, { objet: "bible", precis: true, face: devant("precheur", 3), dire, tDire: 6, portee: 34 }), T("sortieSud", "cacher", 300, 600, { finScene: true })]]];
         if (ecoute) roles.push([ecoute, [T([ici[0] + hasard(-1.5, 1.5), ici[1] - 3.2], "geste", 25, 45, { precis: true, face: ici, dire: ecoute.nom === "le poivrot" ? ["Amen ! Hic.", "Moi, je me repens tous les matins."] : ["Hmm.", "Il n'a pas tort."], tDire: 14 })]]);
         return { lieu: ici, ou: "le carrefour", roles };
       },
@@ -427,7 +442,7 @@ export function creerDirecteur(scene, o) {
         if (!p.length) return null;
         const [a, b] = unDe(p);
         const k = unDe(["magasinPorche", "banquePorche", "hotelBanc", "carrefour", "rue3", "maisonSPorche"]);
-        return { lieu: pt(k), ou: k, roles: [[libre(a), [T(k, "parler", 35, 60)]], [libre(b), [T(k, "parler", 35, 60)]]] };
+        return { lieu: pt(k), ou: k, roles: [[libre(a), [T(k, "parler", 80, 140)]], [libre(b), [T(k, "parler", 80, 140)]]] };
       },
     },
     {
@@ -439,7 +454,7 @@ export function creerDirecteur(scene, o) {
         const q = unDe(marcheurs);
         const c = chiens.reduce((m, c) => (Math.hypot(c.c.x - q.x, c.c.z - q.z) < Math.hypot(m.c.x - q.x, m.c.z - q.z) ? c : m));
         if (Math.hypot(c.c.x - q.x, c.c.z - q.z) > 40) return null;
-        return { lieu: [q.x, q.z], ou: `derrière ${q.nom}`, roles: [], lancer: () => betes.accompagner?.(c, q, hasard(30, 60)), finie: () => c.etat !== "accompagne" };
+        return { lieu: [q.x, q.z], ou: `derrière ${q.nom}`, roles: [], lancer: () => betes.accompagner?.(c, q, hasard(45, 90)), finie: () => c.etat !== "accompagne" };
       },
     },
     // ---- le soir et la nuit
@@ -453,8 +468,8 @@ export function creerDirecteur(scene, o) {
         const dire = ["♪ Oh my darling, Clementine… ♪", "Hic !", "Chut ! Le shérif…", "Encore une !", "Je t'aime, toi, tu sais.", "♪ … lost and gone forever… ♪"];
         const ici = pt("saloonSud");
         return { lieu: ici, ou: "devant le saloon", roles: [
-          [qa, [T("porte:saloon", "dedans", 1, 2), T("saloonSud", "geste", 16, 24, { titube: true, face: () => [qb.x, qb.z], dire, tDire: 5, mimiques: [1, 9], lanterne: true })]],
-          [qb, [T("porte:saloon", "dedans", 2, 4), T([ici[0] + 1.2, ici[1] + 0.4], "geste", 16, 24, { titube: true, face: () => [qa.x, qa.z], dire, tDire: 6, mimiques: [1] })]],
+          [qa, [T("porte:saloon", "dedans", 1, 2), T("saloonSud", "geste", 25, 40, { titube: true, face: () => [qb.x, qb.z], dire, tDire: 5, mimiques: [1, 9], lanterne: true })]],
+          [qb, [T("porte:saloon", "dedans", 2, 4), T([ici[0] + 1.2, ici[1] + 0.4], "geste", 25, 40, { titube: true, face: () => [qa.x, qa.z], dire, tDire: 6, mimiques: [1] })]],
         ] };
       },
     },
@@ -487,7 +502,7 @@ export function creerDirecteur(scene, o) {
         const s = unDe(G.sieges.filter((s) => !s.pris && s.dossier && s.x > xGare));
         if (!q.length || !s) return null;
         const p = unDe(q);
-        return { lieu: [s.x, s.z], ou: "un banc", avant: () => { s.pris = p; }, roles: [[p, [T([s.x, s.z], "geste", 60, 120, { siege: s, lanterne: true, dire: ["Belle nuit.", "Écoute les coyotes.", "Pas un nuage.", "Demain, il fera chaud."], tDire: 14 })]]] };
+        return { lieu: [s.x, s.z], ou: "un banc", avant: () => { s.pris = p; }, roles: [[p, [T([s.x, s.z], "geste", 120, 240, { siege: s, lanterne: true, dire: ["Belle nuit.", "Écoute les coyotes.", "Pas un nuage.", "Demain, il fera chaud."], tDire: 14 })]]] };
       },
     },
     {
@@ -495,7 +510,7 @@ export function creerDirecteur(scene, o) {
       monter() {
         const q = libre("le chef de gare", true);
         if (!q) return null;
-        return { lieu: pt("quai2"), ou: "le quai", roles: [[q, [T("quai2", "geste", 50, 90, { lanterne: true, face: devant("quai2", 4) }), T("porte:gare", "dedans", 300, 600, { finScene: true })]]] };
+        return { lieu: pt("quai2"), ou: "le quai", roles: [[q, [T("quai2", "geste", 90, 160, { lanterne: true, face: devant("quai2", 4) }), T("porte:gare", "dedans", 300, 600, { finScene: true })]]] };
       },
     },
   ];
@@ -505,7 +520,7 @@ export function creerDirecteur(scene, o) {
   const actives = [];
   const finieA = new Map(), lieuA = [];
   const journal = [], releve = [];
-  let horloge = 0, tDernier = -1e9, tChoix = 0, tReleve = 0, aQuaiAvant = false;
+  let horloge = 0, tDernier = -1e9, tChoix = 0, tReleve = 0, aQuaiAvant = false, roueBloquee = false;
 
   function lancer(s, m, force = false) {
     const sc = { s, id: s.id, nom: s.nom, x: m.lieu[0], z: m.lieu[1], ou: m.ou, debut: horloge, maj: m.maj, fin: m.fin, finie: m.finie, acteurs: new Set(), force };
@@ -545,10 +560,15 @@ export function creerDirecteur(scene, o) {
     const essais = [];
     for (const s of CATALOGUE) {
       if (!filtre(s) || actives.some((a) => a.id === s.id) || !dansHeure(h, ...s.heures) || (s.sec && pluie)) continue;
+      // Pas dans ses dernières minutes : la veillée lancée à 22 h 58 s'installait sur son banc passé 23 h.
+      if (!dansHeure((h + REGLAGES_VIE.finFenetre.v / 60) % 24, ...s.heures)) continue;
       if (horloge - (finieA.get(s.id) ?? -1e9) < REGLAGES_VIE.repos.v * (s.rare ?? 1)) continue;
       const m = s.monter(corps);
       if (!m) continue;
-      const w = (s.poids || 1) * poidsLieu(m.lieu[0], m.lieu[1], corps);
+      // La lassitude : chaque fois qu'elle s'est jouée dans l'heure, elle pèse moins (les autres passent avant).
+      let vues = 0;
+      for (let i = journal.length - 1; i >= 0 && horloge - journal[i].t < 3600; i -= 1) if (journal[i].id === s.id) vues += 1;
+      const w = (s.poids || 1) * poidsLieu(m.lieu[0], m.lieu[1], corps) * REGLAGES_VIE.lassitude.v ** vues;
       if (w > 0) essais.push([s, m, w]);
     }
     if (!essais.length) return null;
@@ -570,12 +590,16 @@ export function creerDirecteur(scene, o) {
       horloge += dt;
       VIE.heure = G.heure;
       if (!G.pret) return;
+      // La roue couchée devant la forge : on en fait le tour (la carte des chemins est prête).
+      if (!roueBloquee) { roueBloquee = true; const { x, z } = laRoue.position; G.bloquer?.("roue", Array.from({ length: 8 }, (_, k) => [x + Math.cos((k * Math.PI) / 4) * 0.62, z + Math.sin((k * Math.PI) / 4) * 0.62]), 0.4); }
       // Les accessoires suivent leurs acteurs ; une scène finit quand tous ont fini, ou au bout du compte.
       for (let i = actives.length - 1; i >= 0; i -= 1) {
         const sc = actives[i];
         sc.maj?.(dt);
         const fini = sc.finie ? sc.finie() : sc.acteurs.size === 0;
-        if (fini || horloge - sc.debut > REGLAGES_VIE.dureeMax.v || (sc.s.sec && G.pluie > 0.2 && !sc.arretee)) {
+        // Ses heures sont passées (la veillée, à 23 h) : chacun rend la main à sa journée, qui le ramène chez lui. Sauf celle qu'on a lancée exprès.
+        const horsHeures = !sc.force && !dansHeure(G.heure, ...sc.s.heures);
+        if (fini || horsHeures || horloge - sc.debut > REGLAGES_VIE.dureeMax.v || (sc.s.sec && G.pluie > 0.2 && !sc.arretee)) {
           if (!fini && sc.s.sec && G.pluie > 0.2) { sc.arretee = true; for (const q of sc.acteurs) G.annuler(q); continue; }
           terminer(sc, i);
         }

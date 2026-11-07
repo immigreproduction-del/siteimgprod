@@ -25,7 +25,7 @@ export function tablePoker(F, x, z, o = {}) {
 const jeu = (s, a, b) => a + ((s * 7.31) % 1) * (b - a);
 // Ce qui traîne sur une table : les cartes, les jetons, les verres, la bouteille. places : les angles où sont les joueurs (sinon, répartis au hasard).
 export function surLaTable(F, x, z, o = {}) {
-  const { y = 0.8, cartes = true, joueurs = 4, bouteille = true, r = 0.58, places = null } = o;
+  const { y = 0.8, cartes = true, joueurs = 4, bouteille = true, r = 0.58, places = null, verres = true } = o;
   const s = graine(x, z);
   F.dans(x, y, z);
   const angles = places || Array.from({ length: joueurs }, (_, k) => (k / joueurs) * Math.PI * 2 + s * 3);
@@ -39,12 +39,22 @@ export function surLaTable(F, x, z, o = {}) {
         F.tour("peint", [[0.02, 0, ["#a33a2a", "#2f5a7a", "#d8d0ba"][m], true], [0.02, hh * 0.006, ["#a33a2a", "#2f5a7a", "#d8d0ba"][m], true], [0, hh * 0.006, ["#a33a2a", "#2f5a7a", "#d8d0ba"][m]]], { x: cx * 0.72 + Math.cos(a + 1.6) * (m - 1) * 0.05, z: cz * 0.72 + Math.sin(a + 1.6) * (m - 1) * 0.05, segs: 7 });
       }
     }
-    // Devant chacun, une chope ou un whisky, l'anse de son côté.
-    if ((k + Math.floor(s * 10)) % 2) chope(F, cx * 1.16, 0, cz * 1.16, 0.55 + jeu(s + k, 0, 0.4), a + 1.4);
-    else verre(F, cx * 1.16, 0, cz * 1.16, 0.4 + jeu(s + k, 0, 0.5));
+    // Devant chacun, une chope ou un whisky, l'anse de son côté (verres : false, chacun le pose à part, avec verreDeTable).
+    if (verres) verreDe(F, s, cx, cz, a, k);
   }
   if (cartes) for (let m = 0; m < 5; m += 1) F.boite("mat", 0.06, 0.003, 0.09, { x: -0.16 + m * 0.08, y: 0.002, z: 0, c: "#ede6d4", ch: 0 });
   if (bouteille) bout(F, -0.1, 0, 0.13, 0.86, s > 0.5 ? "#3f2a12" : "#20391f");
+  F.sors();
+}
+const verreDe = (F, s, cx, cz, a, k) => {
+  if ((k + Math.floor(s * 10)) % 2) chope(F, cx * 1.16, 0, cz * 1.16, 0.55 + jeu(s + k, 0, 0.4), a + 1.4);
+  else verre(F, cx * 1.16, 0, cz * 1.16, 0.4 + jeu(s + k, 0, 0.5));
+};
+// Le verre de la place k (angle a) d'une table en (x, z), le même que surLaTable y pose : à part, il peut partir avec son buveur (saloon-dedans.js).
+export function verreDeTable(F, x, z, a, k, o = {}) {
+  const { y = 0.8, r = 0.58 } = o;
+  F.dans(x, y, z);
+  verreDe(F, graine(x, z), Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72, a, k);
   F.sors();
 }
 // Les verres et les bouteilles : ceux de la vaisselle du saloon (vaisselle.js), plus grands que nature. whisky, ou niveau : ce qu'il reste dedans (0 : vide).
