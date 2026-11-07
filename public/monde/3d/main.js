@@ -25,6 +25,7 @@ import { creerCamLibre } from "./camlibre.js";
 import { creerScenes, CAMERAS_SCENES, TRANSITIONS, REGLAGES_SCENES } from "./scenes.js";
 import { creerSons } from "./sons.js";
 import { creerReperesPortes, PRESETS_PORTES, appliquerPresetPortes } from "./portes.js";
+import { creerCavaliere, REGLAGES_CAVALIERE, SOLUTIONS_CAVALIERE, serrerProfondeur } from "./cavaliere.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -160,6 +161,8 @@ function choisirCamera(id) {
   vue.distance = c.distance;
   if (c.lacetFixe !== undefined) vue.lacet = vue.lacetVise = c.lacetFixe;
   camera.fov = c.fov;
+  // La cavalière serre le plan proche et pose le dehors sous la pièce (cavaliere.js) : les autres vues le retrouvent comme avant.
+  if (id !== "cavaliere") { cav.sortir(); camera.near = PROCHE; camera.far = 9000; }
   taille();
   marquerReglages();
 }
@@ -288,6 +291,20 @@ function choisirTransition(id) {
   marquerReglages();
 }
 const blocTransition = liste("D'une scène à l'autre (vues Scènes, P)", TRANSITIONS, idTransition, (id) => choisirTransition(id));
+/* Dans la vue cavalière, ce qu'on voit en entrant dans un bâtiment (cavaliere.js, SOLUTIONS_CAVALIERE) : la maison de poupée (par défaut), la pièce
+   en place à l'échelle du dehors, le plan de la pièce, le plan de masse. I passe de l'une à l'autre ; ?cavaliere= la choisit. */
+const R_CAV = REGLAGES_CAVALIERE.solution;
+R_CAV.v = parametres.get("cavaliere") || lireReglage("cavaliere", R_CAV.v);
+if (!SOLUTIONS_CAVALIERE[R_CAV.v]) R_CAV.v = "poupee";
+const blocCav = liste("Dedans, en vue cavalière", SOLUTIONS_CAVALIERE, R_CAV.v, (id) => choisirSolutionCav(id));
+const marquerCav = () => { for (const b of blocCav.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === R_CAV.v); };
+marquerCav();
+function choisirSolutionCav(id) {
+  R_CAV.v = id;
+  ecrireReglage("cavaliere", id);
+  dire(`Dedans, en cavalière : ${SOLUTIONS_CAVALIERE[id].nom}`, SOLUTIONS_CAVALIERE[id].resume + (idCamera === "cavaliere" ? "" : " (Avec la vue « Cavalière ».)"));
+  marquerCav();
+}
 /* Dev : la caméra libre (camlibre.js). L, ou ?camera=libre. Les murs qu'on efface devant le perso restent figés ; X les montre entiers. */
 const blocDev = liste("Dev", { libre: { nom: "Caméra libre (L)" } }, "", () => camLibre.basculer());
 const camLibre = creerCamLibre({
@@ -356,6 +373,7 @@ addEventListener("keydown", (e) => {
     if (k === "b") choisirEntree(suivant(ENTREES, idEntree));
     // P : les scènes du dehors, d'une proposition à l'autre (scenes.js).
     if (k === "p") { const ids = Object.keys(CAMERAS_SCENES), i = ids.indexOf(idCamera); choisirCamera(ids[(i + 1) % ids.length]); }
+    if (k === "i") choisirSolutionCav(suivant(SOLUTIONS_CAVALIERE, R_CAV.v));
     // Dans un plan de décor, A et E tournent la pièce d'un quart.
     if (CAMERAS[idCamera].decor && dedansPiece && (k === "a" || k === "q" || k === "e")) cadreur.tourner(k === "e" ? 1 : -1);
     const pasLacet = CAMERAS[idCamera].pasLacet;
@@ -383,6 +401,8 @@ toile.addEventListener("pointermove", (e) => {
 toile.addEventListener("wheel", (e) => {
   e.preventDefault();
   if (camLibre.actif) { camLibre.molette(e.deltaY); return; }
+  // Dedans, en cavalière : la molette resserre ou élargit le cadre de la pièce (cavaliere.js).
+  if (idCamera === "cavaliere" && dedansPiece) { cav.molette(e.deltaY); return; }
   const [a, b] = CAMERAS[idCamera].zoom;
   vue.distance = Math.max(a, Math.min(dedansPiece ? Math.min(b, 28) : b, vue.distance * (e.deltaY > 0 ? 1.08 : 0.92)));
 }, { passive: false });
@@ -484,6 +504,8 @@ const reperes = creerReperesPortes({ PIECES, sol: (x, z, yMax) => solSous(solide
 // Les scènes du dehors (scenes.js), avec la même bascule ; leur fondu croisé se pose par-dessus la toile.
 const scenes = creerScenes({ bascule, hauteur: R.hauteurFine });
 scenes.preparer(toile);
+// Dedans, en vue cavalière (cavaliere.js) : la pièce à la place du bâtiment, le dehors voilé autour.
+const cav = creerCavaliere({ fov: CAMERAS.cavaliere.fov, pied: CAMERAS.cavaliere.pied, bascule });
 
 function placerCamera(dt) {
   camera.userData.bascule = 0;
@@ -517,6 +539,12 @@ function placerCamera(dt) {
   }
   // Les scènes du dehors (scenes.js) : chaque lieu a son cadre.
   if (c.scenes && !dedansPiece && !corps.abord && scenes.placer(camera, corps, vue, dt, c.scenes)) { regarderABord(0); return; }
+  if (idCamera === "cavaliere" && dedansPiece && !corps.abord) {
+    if (cav.etat.piece !== dedansPiece) cav.adopter(dedansPiece, corps, vue.lacet, vue.dehors);
+    cav.placer(camera, dedansPiece, corps, vue, dt);
+    if (camLibre.actif) regarderABord(0);
+    return;
+  }
   if (c.decor && camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
   if (c.plans && !dedansPiece && !corps.abord) {
     const q = choisirPlan();
@@ -569,6 +597,13 @@ function placerCamera(dt) {
     camera.userData.basAngle = b + Math.atan((horizon + 1) * tanMoitie);
     camera.userData.bascule = b;
     regarderABord(horiz);
+    // En cavalière, le plan proche se pose juste devant ce qu'on peut voir : la profondeur garde sa finesse à 240 m (cavaliere.js).
+    if (idCamera === "cavaliere" && !corps.abord && !camLibre.actif) {
+      // Une colline, l'éperon du tunnel entre l'objectif et le perso : le plan proche reste devant leur sommet (quelques points du relief, au sol).
+      let relief = 0;
+      for (let k = 0.15; k < 1; k += 0.1) relief = Math.max(relief, R.hauteurFine(camera.position.x + (vue.x - camera.position.x) * k, camera.position.z + (vue.z - camera.position.z) * k) - vue.y + 25);
+      serrerProfondeur(camera, hautCam, horiz, Math.max(REGLAGES_CAVALIERE.hautMax.v, relief));
+    }
   } else {
     regarderABord(0);
     if (camera.view && camera.view.enabled) camera.clearViewOffset();
@@ -615,6 +650,8 @@ function changerDeMonde(cible) {
     const j = Math.max(0, Math.min(1, (ciel.etat.hauteur ?? 0) * 3));
     oeil = cible ? 1 - 0.55 * j : 1 + 1.3 * j;
   }
+  // Le seuil dans la ville : la vue cavalière y accroche la pièce (cavaliere.js).
+  const yDehors = corps.y;
   if (cible) {
     const P0 = PIECES[cible];
     const piece = pieces.get(cible) || pieces.set(cible, P0.surMesure ? construireSaloon(P0) : construirePiece(P0)).get(cible);
@@ -647,8 +684,11 @@ function changerDeMonde(cible) {
     cadreur.oublier();
     nomPiece.textContent = PIECES[cible].nom;
     voirDehors(piece);
+    // En cavalière, la pièce se pose à la place du bâtiment, à l'échelle du dehors ; la prise du dehors se fait à la première image.
+    if (idCamera === "cavaliere" && porteQuittee) cav.entrer(piece, porteQuittee, yDehors, vue.dehors, vue.lacet);
     lumieresDedans(piece);
   } else {
+    cav.sortir();
     const e = porteQuittee;
     const [x, z] = devantLaPorte(e);
     const y = solSous(solides, x, z, (e.yMin ?? 0) > 1 ? e.yMin + 2 : 2);
@@ -731,6 +771,37 @@ function voirDedans(piece) {
     q.U.uFond.value.set(q.n[0], 0, q.n[1], q.n[0] * q.x + q.n[1] * q.z + 7);
   }
   remettre();
+}
+/* Dedans, en cavalière : le dehors autour de la pièce (cavaliere.js). La caméra posée dans la pièce, ramenée dans la ville, prend la ville avec tout
+   le dessin, en une dizaine d'images, comme par les portes. Le bâtiment où l'on est se coupe à son pied (on garde sa base, la pièce y apparaît), ses
+   auvents jusqu'aux poteaux ; ce qui était déjà coupé devant le perso le reste. Les lampes de la ville le temps de la prise, puis celles de la pièce. */
+const camVille = new THREE.PerspectiveCamera();
+function prendreFondCavalier() {
+  const q = cav.camDehors(camera, camVille, renderer.domElement.width, renderer.domElement.height);
+  if (!q) return;
+  const coupes = [], vus = [], batiment = new Set();
+  const couper = (o, y) => {
+    for (const m of o.matieres || []) { const c = m.userData.g?.coupe; if (c) { coupes.push([c, c.value]); c.value = Math.min(c.value, y); } }
+    (o.legers || []).forEach((l, i) => { vus.push([l, l.visible]); if ((o.legersY?.[i] ?? -1e5) > y) l.visible = false; });
+    for (const e of o.entiers || []) { vus.push([e.m, e.m.visible]); if (e.y > y) e.m.visible = false; }
+  };
+  for (const o of occultants) if (!o.garde && !o.sous && o.poly && dedans(o.poly, q.centre.x, q.centre.z)) { batiment.add(o); couper(o, q.centre.y + 0.72); }
+  for (const o of occultants) if (o.garde && batiment.has(o.lie)) couper(o, o.h - 1.3);
+  const e = ciel.etat, garde = [K.GLOB.uTrouP.value.x, e.expoAuto, e.trouble, avantPlans.groupe.visible, e.centre];
+  K.GLOB.uTrouP.value.x = 0;
+  e.expoAuto = 1;
+  e.trouble = 0;
+  e.centre = q.centre;
+  avantPlans.groupe.visible = false;
+  rendu.lumieres(listeFixe);
+  rendu.oublierOmbres();
+  for (let i = 0; i < 10; i += 1) rendu.rendre(scene, camVille, e, q.cible);
+  rendu.oublierOmbres();
+  [K.GLOB.uTrouP.value.x, e.expoAuto, e.trouble, avantPlans.groupe.visible, e.centre] = garde;
+  for (const [c, v] of coupes.reverse()) c.value = v;
+  for (const [l, v] of vus.reverse()) l.visible = v;
+  cav.priseFaite(camVille);
+  if (dedansPiece) lumieresDedans(dedansPiece);
 }
 
 /* Les reflets des vitres : une prise de vue de la ville tout autour, depuis le carrefour, refaite quand l'heure a changé. Ce n'est pas exact, mais une vitre ondulée de 1880 ne l'est pas non plus. */
@@ -1585,7 +1656,9 @@ function tic(dt, now) {
   if (camLibre.fige) K.GLOB.uTrouP.value.x = 0;
   if (monde) {
     // Dedans, la vue reste ouverte : les murs se coupent à la hanche du plancher que regarde le plan, et ne remontent qu'en douceur (scene.js).
-    if (!camLibre.fige) efface(monde.occultants, camera, corps, dt, { interieur: true, base: cadreur.base(monde, corps) });
+    // En cavalière, la pièce s'ouvre d'un coup en entrant : le toit et les murs de devant sont déjà partis à la première image.
+    const ouvrir = idCamera === "cavaliere" && cav.etat.t < 0.05 ? 5 : dt;
+    if (!camLibre.fige) efface(monde.occultants, camera, corps, ouvrir, { interieur: true, base: cadreur.base(monde, corps) });
     const sol = solSous(monde.solides, corps.x, corps.z, corps.y + 0.01);
     monde.maj(dt, now, corps, camera, 1);
     LUMIERE_2D.ok.value = 0;
@@ -1613,6 +1686,8 @@ function tic(dt, now) {
     etatDedans.expoAuto = oeil;
     sons.maj(dt);
     reperes.maj(camera, corps, monde, monde.scene, passage <= 0);
+    // En cavalière : la prise du dehors, en entrant ou quand la vue a tourné (cavaliere.js).
+    if (idCamera === "cavaliere" && cav.etat.aPrendre && !camLibre.actif) prendreFondCavalier();
     rendu.rendre(monde.scene, camera, etatDedans);
     return;
   }
@@ -1624,7 +1699,8 @@ function tic(dt, now) {
       }
     }
   }
-  if (!dessus && !camLibre.fige) efface(occultants, camera, corps, dt);
+  // En cavalière, ce qui passe devant le perso se coupe plus tôt et remonte plus tard (REGLAGES_CAVALIERE).
+  if (!dessus && !camLibre.fige) efface(occultants, camera, corps, dt, idCamera === "cavaliere" && !abord ? { cav: REGLAGES_CAVALIERE } : undefined);
   const sol = solSous(solides, corps.x, corps.z, corps.y + 0.01);
   ciel.regler(rendu.style);
   ciel.maj(heure, camera, dt);
@@ -1793,3 +1869,4 @@ window.Armadillo3D = {
   },
 };
 window.Armadillo3D.sons = sons;
+window.Armadillo3D.cavaliere = { cav, REGLAGES: REGLAGES_CAVALIERE, prendre: prendreFondCavalier };

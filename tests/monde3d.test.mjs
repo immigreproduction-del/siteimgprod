@@ -903,4 +903,27 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   }
 }
 
+// La vue cavalière (cavaliere.js) : ses réglages restent dans leurs bornes, et le plan proche se pose loin devant l'objectif sans jamais
+// passer le perso. À 270 m, avec le plan proche à 50 cm, la profondeur n'avait plus que quelques millimètres de finesse : les lettres des
+// enseignes (peintes 6 mm devant leur planche) se battaient avec elle.
+{
+  const vendor = new URL("../public/monde/3d/vendor/three.module.min.js", import.meta.url).href;
+  const THREE = await import(vendor);
+  const texte = source("cavaliere").replace(/^import \* as THREE from .*$/m, `import * as THREE from "${vendor}";`).replace(/^import \{ plansDe \} from .*$/m, "const plansDe = () => [];");
+  const C = await import(`data:text/javascript,${encodeURIComponent(texte)}`);
+  for (const [cle, r] of Object.entries(C.REGLAGES_CAVALIERE)) {
+    if (r.choix) { assert.ok(r.choix.includes(r.v) && r.choix.every((id) => C.SOLUTIONS_CAVALIERE[id]), `${cle} : une solution connue`); continue; }
+    assert.ok(r.nom && r.v >= r.min && r.v <= r.max && r.pas > 0, `le réglage ${cle} doit être dans ses bornes`);
+  }
+  const cam = new THREE.PerspectiveCamera(6.5, 16 / 9, 0.5, 9000);
+  const t = Math.tan((6.5 * Math.PI) / 360), tg = 0.5, D = 270, horiz = Math.cos(tg) * D, haut = Math.sin(tg) * D + 0.35;
+  const b = 0, horizon = -0.12 + Math.tan(Math.atan2(haut, horiz) - b) / t;
+  cam.userData = { basAngle: b + Math.atan((horizon + 1) * t), bascule: b };
+  C.serrerProfondeur(cam, haut, horiz);
+  assert.ok(cam.near > 60 && cam.near < horiz * 0.8, `le plan proche de la cavalière (${cam.near.toFixed(1)} m) doit être loin devant l'objectif, et avant le perso (${horiz.toFixed(0)} m)`);
+  // Ce qui est à hautMax au-dessus du perso, au bas de l'image, reste devant le plan proche.
+  const zHaut = (haut - C.REGLAGES_CAVALIERE.hautMax.v) / Math.tan(cam.userData.basAngle);
+  assert.ok(cam.near < zHaut, "un relief de hautMax au bas de l'image ne doit pas être coupé");
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");
