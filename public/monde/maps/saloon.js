@@ -1170,58 +1170,188 @@
     if (youFan) fan(c, youFan.at[0], youFan.at[1], youFan.n, -0.08);
   }
 
+  // Le bras de fer, en 18 secondes : ils posent le coude et s'empoignent, forcent en tremblant (les mains penchent
+  // d'un côté puis de l'autre, la sueur perle), puis l'un plaque le bras de l'autre sur la table. Le gagnant lève
+  // le poing, le perdant secoue sa main. À l'heure du lieu : tout le monde voit le même match.
+  const WREST = { grip: 1.6, push: 2.4, slam: 12, slamEnd: 12.45, cheer: 12.6, rest: 16.4 };
+  // Les coudes sur le devant de la table : la lampe, au milieu, reste visible derrière les mains.
+  const WREST_ARMS = [{ color: "#8f99a3", shoulder: [1405, 858], elbow: [1443, 882] }, { color: "#e4c23a", shoulder: [1535, 874], elbow: [1497, 882] }];
+  const WREST_HAND = [1470, 882];
+  const WREST_R = 36;
+  function limb(c, a, b, color, width) {
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.strokeStyle = "#1a1208";
+    c.lineWidth = width + 4.5;
+    c.beginPath();
+    c.moveTo(a[0], a[1]);
+    c.lineTo(b[0], b[1]);
+    c.stroke();
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(a[0], a[1]);
+    c.lineTo(b[0], b[1]);
+    c.stroke();
+  }
+  function fist(c, x, y, r, color) {
+    c.fillStyle = color;
+    c.strokeStyle = "#1a1208";
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fill();
+    c.stroke();
+    // Les doigts repliés.
+    c.lineWidth = 1.5;
+    for (const k of [-0.45, 0, 0.45]) {
+      c.beginPath();
+      c.moveTo(x + k * r - 1.2, y - r * 0.15);
+      c.lineTo(x + k * r - 1.2, y + r * 0.45);
+      c.stroke();
+    }
+  }
+  function sweat(c, x, y, k) {
+    c.globalAlpha = 1 - k * k;
+    c.save();
+    c.translate(x, y);
+    c.scale(1.6, 1.6);
+    c.translate(-x, -y);
+    c.fillStyle = "#9fd8ff";
+    c.strokeStyle = "#1a1208";
+    c.lineWidth = 1.3;
+    c.beginPath();
+    c.moveTo(x, y - 5);
+    c.quadraticCurveTo(x + 3.6, y + 0.5, x, y + 2.6);
+    c.quadraticCurveTo(x - 3.6, y + 0.5, x, y - 5);
+    c.fill();
+    c.stroke();
+    c.restore();
+    c.globalAlpha = 1;
+  }
+  // Où penchent les mains : 0 au milieu, ±1 bras plaqué (du côté du perdant).
+  function wrestTilt(lap, local) {
+    const winner = hash(`bras${lap}`) % 2 ? 1 : -1;
+    if (local < WREST.push) return { tilt: 0, effort: smooth(WREST.grip, WREST.push, local), winner };
+    if (local < WREST.slam) {
+      const k = local - WREST.push;
+      // Ça tient, ça cède, ça revient : deux oscillations lentes, de plus en plus loin, qui finissent du côté du perdant.
+      const wave = Math.sin(k * 0.9 + (hash(`bw${lap}`) % 7)) * 0.32 + Math.sin(k * 2.3 + lap) * 0.1;
+      const end = smooth(WREST.slam - 2.5, WREST.slam, local) * winner * 0.55;
+      return { tilt: wave * (1 - smooth(WREST.slam - 2.5, WREST.slam, local)) + end, effort: 1, winner };
+    }
+    if (local < WREST.slamEnd) return { tilt: mix(winner * 0.55, winner, smooth(WREST.slam, WREST.slamEnd, local)), effort: 1, winner, slam: true };
+    if (local < WREST.rest) return { tilt: winner, effort: 0, winner, done: local - WREST.slamEnd };
+    return { tilt: winner * (1 - smooth(WREST.rest, WREST_PERIOD, local)), effort: 0, winner, rest: true };
+  }
+
   const WREST_PERIOD = 18;
   let wrestSlot = -1;
   function drawWrestlers(ctx, t, dt, now) {
     const lap = Math.floor(t / WREST_PERIOD);
     const local = t - lap * WREST_PERIOD;
-    const winner = hash(`bras${lap}`) % 2 ? 1 : -1;
     const seats = [{ x: 1378, y: 905, d: 1 }, { x: 1560, y: 905, d: -1 }];
     const gone = asleep("costauds", lap * WREST_PERIOD) || NIGHT_SEATS.some((seat, i) => chairTaken(seat, NIGHT_SEATS_X[i]));
     NIGHT_SEATS.forEach((seat, i) => {
       [seat.x1, seat.x2] = gone ? NIGHT_SEATS_X[i] : [-9999, -9998];
     });
     if (gone) return;
+    const m = wrestTilt(lap, local);
+    const holding = local >= WREST.grip - 0.6 && local < WREST.rest + 0.6;
+    // Qui force : il penche vers la table et tremble ; celui qui gagne pousse, celui qui perd recule.
+    const shake = (i) => (m.effort > 0 ? Math.sin(t * 47 + i * 2) * 1.4 * m.effort : 0);
+    const lean = (i) => {
+      const side = i ? -1 : 1;
+      const cheer = m.done !== undefined && side === m.winner ? Math.abs(Math.sin(m.done * 7)) * 6 : 0;
+      return { x: side * m.effort * 6 + m.tilt * 4 + shake(i), y: -cheer };
+    };
     WRESTLERS.forEach((n, i) => pose(n, false, seats[i].d, 0, dt));
     add(LANE.seated, 1290, 740, 1650, 915, (ctx) => {
       WRESTLERS.forEach((n, i) => {
-        drawPerson(ctx, n, seats[i].x, seats[i].y, SEATED, now);
-        hat(ctx, n, seats[i].x, seats[i].y, SEATED * 0.92, seats[i].d, i ? "#5a3a24" : "#8a5a32");
+        const o = lean(i);
+        drawPerson(ctx, n, seats[i].x + o.x, seats[i].y + o.y, SEATED, now);
+        hat(ctx, n, seats[i].x + o.x, seats[i].y + o.y, SEATED * 0.92, seats[i].d, i ? "#5a3a24" : "#8a5a32");
       });
     });
-    // Les bras : la main serrée oscille au-dessus de la table, puis tombe du côté du perdant.
-    const tilt = local < 12 ? Math.sin(local * 1.7) * 0.28 * Math.sin(local * 0.33 + lap) : local < 13 ? winner * mix(0.3, 1, local - 12) : local < 15 ? winner : winner * (1 - (local - 15) / 3);
-    const hx = 1468 + tilt * 34;
-    const hy = 862 + Math.abs(tilt) * 10;
-    add(LANE.onTable, 1400, 840, 1540, 890, (ctx) => onImage(ctx, (c) => {
-      c.lineCap = "round";
-      for (const [sx, col] of [[1414, "#8f99a3"], [1526, "#e4c23a"]]) {
-        c.strokeStyle = "#1a1208";
-        c.lineWidth = 13;
-        c.beginPath();
-        c.moveTo(sx, 866);
-        c.lineTo(hx, hy);
-        c.stroke();
-        c.strokeStyle = col;
-        c.lineWidth = 8;
-        c.beginPath();
-        c.moveTo(sx, 866);
-        c.lineTo(hx, hy);
-        c.stroke();
+    add(LANE.onTable, 1340, 700, 1600, 890, (ctx) => onImage(ctx, (c) => {
+      // La main serrée tourne autour du point entre les deux coudes ; ±1 = couchée sur la table.
+      const angle = m.tilt * 1.35;
+      const hand = [WREST_HAND[0] + Math.sin(angle) * WREST_R, WREST_HAND[1] - Math.cos(angle) * WREST_R];
+      WREST_ARMS.forEach((arm, i) => {
+        const o = lean(i);
+        const shoulder = [arm.shoulder[0] + o.x, arm.shoulder[1] + o.y];
+        const side = i ? -1 : 1;
+        // Le gagnant, après le plaquage, lève le poing ; le perdant secoue sa main.
+        const winnerSide = side === m.winner;
+        if (!holding && m.done === undefined) {
+          limb(c, shoulder, [arm.elbow[0] - side * 14, arm.elbow[1] - 2], arm.color, 11);
+          fist(c, arm.elbow[0] - side * 4, arm.elbow[1] - 6, 6.5, arm.color);
+          return;
+        }
+        if (m.done !== undefined && m.done > 0.25) {
+          if (winnerSide) {
+            const up = [shoulder[0] + side * 6, shoulder[1] - 58 - Math.abs(Math.sin(m.done * 7)) * 6];
+            limb(c, shoulder, [shoulder[0] + side * 16, shoulder[1] - 26], arm.color, 11);
+            limb(c, [shoulder[0] + side * 16, shoulder[1] - 26], up, arm.color, 10);
+            fist(c, up[0], up[1], 7.5, arm.color);
+          } else {
+            const wave = Math.sin(m.done * 16) * 6;
+            limb(c, shoulder, [arm.elbow[0] - side * 8, arm.elbow[1] - 4], arm.color, 11);
+            const tip = [arm.elbow[0] - side * 8 + side * 18, arm.elbow[1] - 22 + wave];
+            limb(c, [arm.elbow[0] - side * 8, arm.elbow[1] - 4], tip, arm.color, 10);
+            fist(c, tip[0], tip[1], 7, arm.color);
+          }
+          return;
+        }
+        limb(c, shoulder, arm.elbow, arm.color, 11);
+        limb(c, arm.elbow, hand, arm.color, 10);
+      });
+      if (holding && (m.done === undefined || m.done <= 0.25)) {
+        // Les deux poings serrés l'un dans l'autre.
+        fist(c, hand[0] - 3.5, hand[1] + 1, 8, WREST_ARMS[0].color);
+        fist(c, hand[0] + 3.5, hand[1] - 1, 8, WREST_ARMS[1].color);
       }
-      c.fillStyle = "#f2c9a0";
-      c.strokeStyle = "#1a1208";
-      c.lineWidth = 3;
-      c.beginPath();
-      c.arc(hx, hy, 9, 0, TAU);
-      c.fill();
-      c.stroke();
+      // L'impact : la poussière et les traits de choc.
+      if (m.slam || (m.done !== undefined && m.done < 0.6)) {
+        const k = m.done === undefined ? 0 : m.done / 0.6;
+        const x = WREST_HAND[0] + m.winner * WREST_R;
+        c.strokeStyle = `rgba(26, 18, 8, ${0.8 * (1 - k)})`;
+        c.lineWidth = 2.5;
+        c.lineCap = "round";
+        for (const a of [-2.4, -1.9, -1.2, -0.7]) {
+          c.beginPath();
+          c.moveTo(x + Math.cos(a) * (10 + k * 10), WREST_HAND[1] - 4 + Math.sin(a) * (10 + k * 10));
+          c.lineTo(x + Math.cos(a) * (20 + k * 14), WREST_HAND[1] - 4 + Math.sin(a) * (20 + k * 14));
+          c.stroke();
+        }
+        glow(c, x, WREST_HAND[1], 22 + k * 20, 0.35 * (1 - k), "235, 220, 190");
+      }
+      // La sueur qui perle et saute de leur front.
+      if (m.effort > 0.5) {
+        WRESTLERS.forEach((n, i) => {
+          const o = lean(i);
+          const head = seats[i].y - 78 + o.y;
+          const side = i ? -1 : 1;
+          for (let j = 0; j < 2; j += 1) {
+            const k = (t * 0.9 + j * 0.5 + i * 0.27) % 1;
+            sweat(c, seats[i].x + o.x - side * (6 + k * 30), head - k * 16 + k * k * 40, k);
+          }
+        });
+      }
     }));
-    if (local > 13 && wrestSlot !== lap) {
+    // Les bruits et les mots.
+    if (m.slam && wrestSlot !== lap) {
       wrestSlot = lap;
-      sfx("thunk", hx, 850, 0.9);
-      sfx("clink", hx, 850, 0.4);
-      say("costaud", winner > 0 ? 1378 : 1560, 730, ["Encore.", "Double ou rien.", "Mon bras. Mon bras !", "Le meilleur en trois. En cinq."][hash(`c${lap}`) % 4], t, { dur: 2.4 });
+      const x = WREST_HAND[0] + m.winner * WREST_R;
+      sfx("thunk", x, 860, 0.9);
+      sfx("clink", x, 860, 0.4);
+      const who = m.winner > 0 ? 0 : 1;
+      say(`costaud${who}`, seats[who].x, 730, ["Encore.", "Double ou rien.", "Trop facile.", "Le meilleur en trois. En cinq."][hash(`c${lap}`) % 4], t, { dur: 2.4 });
+      say(`costaud${1 - who}`, seats[1 - who].x, 760, ["Mon bras. Mon bras !", "J'avais glissé.", "Revanche.", "Aïe."][hash(`p${lap}`) % 4], t + 0.8, { dur: 2.2 });
+    }
+    if (local >= WREST.push && local < WREST.push + 0.6 && wrestSlot < lap) {
+      wrestSlot = lap + 0.5;
+      say("arbitre", 1470, 760, "Trois… deux… un… Tirez !", t, { dur: 1.8 });
     }
   }
 
