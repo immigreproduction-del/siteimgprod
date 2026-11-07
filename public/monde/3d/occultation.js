@@ -199,5 +199,5 @@ export function creerOccultation({ renderer, scene, version = () => 0 }) {
   AVANT_MATIERES.add(crochet);
   // Pour le banc : où en est chaque maison (sa réponse, et ~ si elle vient d'une autre prise).
   const detail = () => candidats.map((e) => `${e.o.name}:${e.res}${e.resPrise === prise.n ? "" : "~"}`).join(" ");
-  return { stats, detail, get candidats() { return candidats.map((e) => e.o.name); }, arreter() { AVANT_MATIERES.delete(crochet); } };
+  return { stats, detail, get candidats() { return candidats.map((e) => e.o.name); }, arreter() { AVANT_MATIERES.delete(crochet); }, rechoisir() { nEnfants = -1; prochainChoix = 0; } };
 }
