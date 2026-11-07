@@ -99,6 +99,8 @@ function creerFond() {
   cible.texture.minFilter = THREE.LinearMipmapLinearFilter;
   const U = {
     tVue: { value: cible.texture }, uPV: { value: new THREE.Matrix4() }, uOk: { value: 0 },
+    // La prise qui remplace la première (la rue qu'on quittait), en fondu, une fois la caméra posée : tVue2, uPV2, et sa part uMix.
+    tVue2: { value: cible.texture }, uPV2: { value: new THREE.Matrix4() }, uMix: { value: 0 },
     uCentre: { value: new THREE.Vector3() }, uRayon: { value: 8 }, uVoile: { value: new THREE.Vector4() }, uGris: { value: 0.5 }, uFlou: { value: 1 },
   };
   const m = new THREE.MeshBasicMaterial({ color: "#000000" });
@@ -106,12 +108,21 @@ function creerFond() {
     Object.assign(s.uniforms, U);
     s.vertexShader = `varying vec3 vP;\n${s.vertexShader}`.replace("#include <project_vertex>", `#include <project_vertex>
       vP = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    s.fragmentShader = `uniform sampler2D tVue; uniform mat4 uPV; uniform float uOk, uRayon, uGris, uFlou; uniform vec3 uCentre; uniform vec4 uVoile; varying vec3 vP;\n${s.fragmentShader}`.replace("#include <opaque_fragment>", `
+    s.fragmentShader = `uniform sampler2D tVue, tVue2; uniform mat4 uPV, uPV2; uniform float uOk, uRayon, uGris, uFlou, uMix; uniform vec3 uCentre; uniform vec4 uVoile; varying vec3 vP;\n${s.fragmentShader}`.replace("#include <opaque_fragment>", `
       {
         vec4 q = uPV * vec4(vP, 1.0);
         vec2 uv0 = q.xy / max(q.w, 1e-4) * 0.5 + 0.5;
         float hors = max(max(-uv0.x, uv0.x - 1.0), max(-uv0.y, uv0.y - 1.0));
         vec3 c = pow(textureLod(tVue, clamp(uv0, vec2(0.001), vec2(0.999)), uFlou).rgb, vec3(2.2));
+        if (uMix > 0.0) {
+          vec4 q2 = uPV2 * vec4(vP, 1.0);
+          vec2 uv2 = q2.xy / max(q2.w, 1e-4) * 0.5 + 0.5;
+          float hors2 = max(max(-uv2.x, uv2.x - 1.0), max(-uv2.y, uv2.y - 1.0));
+          vec3 c2 = pow(textureLod(tVue2, clamp(uv2, vec2(0.001), vec2(0.999)), uFlou).rgb, vec3(2.2));
+          float k = uMix * (1.0 - smoothstep(0.0, 0.04, hors2));
+          c = mix(c, c2, k);
+          hors = mix(hors, min(hors, hors2), uMix);
+        }
         c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), uGris);
         // Le voile s'épaissit en s'éloignant du bâtiment : on lit la pièce, on devine la rue, le reste s'éteint.
         float d = max(0.0, length(vP.xz - uCentre.xz) - uRayon);
@@ -223,7 +234,7 @@ export function creerCavaliere({ fov, pied, bascule }) {
   const etat = {
     piece: null, M: new THREE.Matrix4(), Minv: new THREE.Matrix4(), dehors: null, t: 0, zoom: 1, pret: false,
     T: new THREE.Vector3(), D: 270, L: 0, tangage: 0.5, plan: null, prise: null, aPrendre: false, centre: new THREE.Vector3(), rayon: 6,
-    de: null, depart: null, sortie: null,
+    de: null, depart: null, sortie: null, reprise: false, douce: null,
   };
 
   // Les plans de la pièce (cadres.js) au niveau du perso : celui où il est, et tous ceux du même plancher (le bâtiment entier, à cet étage).
@@ -310,6 +321,9 @@ export function creerCavaliere({ fov, pied, bascule }) {
       etat.prise = null;
       etat.aPrendre = true;
       etat.sortie = null;
+      etat.reprise = false;
+      etat.douce = null;
+      fond.U.uMix.value = 0;
       // La caméra du dehors ne sert de départ que si elle regardait cette porte (Armadillo3D.entrer, au banc, entre de n'importe où).
       if (depart && Math.hypot(depart.T.x - e.x, depart.T.z - e.z) > 30) depart = null;
       etat.depart = depart ? { T: depart.T.clone().applyMatrix4(etat.Minv), D: depart.D, tg: depart.tg } : null;
@@ -364,6 +378,9 @@ export function creerCavaliere({ fov, pied, bascule }) {
       etat.aPrendre = true;
       etat.prise = null;
       etat.depart = null;
+      etat.reprise = false;
+      etat.douce = null;
+      fond.U.uMix.value = 0;
       fond.U.uOk.value = 0;
       fond.U.tVue.value = fond.cible.texture;
       if (fond.mesh.parent !== piece.scene) piece.scene.add(fond.mesh);
@@ -413,6 +430,9 @@ export function creerCavaliere({ fov, pied, bascule }) {
         etat.D = Math.exp(Math.log(etat.de.D) + (Math.log(D) - Math.log(etat.de.D)) * s);
         etat.tangage = etat.de.tg + (tg - etat.de.tg) * s;
       } else {
+        /* Arrivé : le dehors était la rue qu'on quittait, vue de loin et agrandie, qui ne couvre pas toujours le nouveau cadre (la banque, entrée par
+           derrière). On la reprend d'ici, une fois (dix rendus), et elle remplace la première en fondu (priseFaite). */
+        if (etat.de && fond.U.tVue.value === fondu.etat.tex) { etat.aPrendre = true; etat.reprise = true; }
         etat.de = null;
         const kk = Math.min(1, dt * 2.4);
         etat.T.x += (Tx - etat.T.x) * kk;
@@ -440,6 +460,11 @@ export function creerCavaliere({ fov, pied, bascule }) {
       fond.U.uGris.value = R.gris.v * vk;
       // Le flou aussi vient peu à peu : d'un coup, la rue qu'on venait de quitter se brouillait à la première image.
       fond.U.uFlou.value = R.flou.v * vk;
+      if (etat.douce) {
+        etat.douce.t += dt;
+        fond.U.uMix.value = doux(etat.douce.t / 0.6);
+        if (etat.douce.t >= 0.6) { fond.U.tVue.value = fond.U.tVue2.value; fond.U.uPV.value.copy(fond.U.uPV2.value); fond.U.uMix.value = 0; etat.douce = null; }
+      }
       const voulu = etat.prise && !tourne && Math.abs(etat.prise.L - etat.L) < 0.01 ? 1 : 0;
       fond.U.uOk.value += (voulu - fond.U.uOk.value) * Math.min(1, dt * (voulu ? 3 : 10));
       if (!dt && voulu) fond.U.uOk.value = 1;
@@ -457,6 +482,18 @@ export function creerCavaliere({ fov, pied, bascule }) {
     },
     priseFaite(camVille) {
       camVille.updateMatrixWorld(true);
+      etat.aPrendre = false;
+      if (etat.reprise) {
+        // La reprise d'après l'entrée : elle vient en fondu par-dessus la première (placer, douce).
+        etat.reprise = false;
+        fond.U.tVue2.value = fond.cible.texture;
+        fond.U.uPV2.value.multiplyMatrices(camVille.projectionMatrix, camVille.matrixWorldInverse).multiply(etat.M);
+        fond.U.uMix.value = 0;
+        etat.douce = { t: 0 };
+        return;
+      }
+      etat.douce = null;
+      fond.U.uMix.value = 0;
       fond.U.tVue.value = fond.cible.texture;
       // La première prise en entrant se montre d'un coup (la ville est là, puis se voile) ; après un quart de tour, elle revient en fondu.
       if (!etat.prise) fond.U.uOk.value = 1;
