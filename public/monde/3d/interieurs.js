@@ -11,6 +11,7 @@ import { ajouterEtage } from "./etages.js";
 import { lames } from "./saloon-dedans.js";
 import { Fabrique } from "./fabrique.js";
 import { portail, cibleCommune } from "./portails.js";
+import { meublesDispensaire, MURAUX_DISPENSAIRE } from "./dispensaire-dedans.js";
 
 const couleurPlanches = (hex, k) => { const c = new THREE.Color(hex); c.offsetHSL(0, 0, k); return `#${c.getHexString()}`; };
 
@@ -592,6 +593,8 @@ export function construirePiece(p) {
       for (const s of [-1, 1]) poutre([s * 0.1, (me.y ?? 2.4) + 0.2, 0.15], [s * 0.42, (me.y ?? 2.4) + 0.65, 0.15], 0.04, 0.05, A.uni("#d9c294"), g);
     },
   };
+  // Les meubles du dispensaire : la réclame, l'établi, la malle, le comptoir du médecin, le secrétaire, la cloison de l'annexe…
+  Object.assign(faire, meublesDispensaire({ A, scene, occultants, ajouteLampe, p }));
   /* Ce qui est accroché à un mur (une fenêtre, un tableau, un trophée) va dans le groupe de ce mur : quand le mur s'efface devant la caméra,
      il part avec lui au lieu de flotter dans le vide. Les murs sont dans l'ordre nord, est, sud, ouest. */
   const murDe = (me) => {
@@ -749,7 +752,7 @@ export function construirePiece(p) {
 }
 const SANS = { tapis: 1, lustre: 1, miroir: 1, tableau: 1, fenetre: 1, rideau: 1, lampe: 1, tete: 1, roue: 1, crane: 1 };
 // Ce qui s'accroche à un mur, et s'efface avec lui.
-const MURAUX = new Set(["fenetre", "tableau", "tete", "crane"]);
+const MURAUX = new Set(["fenetre", "tableau", "tete", "crane", ...MURAUX_DISPENSAIRE]);
 const JETON = new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8);
 const VERRE = new THREE.CylinderGeometry(0.04, 0.03, 0.12, 8);
 const BOUTEILLE = new THREE.CylinderGeometry(0.03, 0.05, 0.32, 8);

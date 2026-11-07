@@ -79,9 +79,20 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   const ys = d.poly.map((p) => p[1]), xs = d.poly.map((p) => p[0]);
   assert.ok(Math.min(...ys) > P.CHATEAU.y + P.CHATEAU.r, "sous le château d'eau, sur le plan");
   assert.ok(Math.min(...xs) < P.CHATEAU.x && Math.max(...xs) > P.CHATEAU.x, "dans son axe");
-  const devant = depuis(215, 504);
+  const devant = depuis(215, 484);
   marche(devant, -1, 0, 4);
   assert.ok(Math.abs(devant.y - 0.6) < 0.01, `ses marches, côté est, mènent au porche (y = ${devant.y})`);
+  /* Le toit est plat partout, au même niveau sur le corps et sur l'annexe (captures 53, 41, 42) : l'annexe va jusqu'au quai comme le corps,
+     et les deux se touchent sur toute la profondeur. Le corps a la largeur du vrai, mesurée à sa porte : neuf mètres. */
+  const a = P.BATIMENTS.find((b) => b.id === "annexe");
+  assert.equal(d.toit, "plat");
+  assert.equal(a.toit, "plat");
+  assert.equal(a.h, d.h, "le toit de l'annexe est au niveau de celui du corps");
+  const xa = a.poly.map((p) => p[0]), ya = a.poly.map((p) => p[1]);
+  assert.deepEqual([Math.min(...xa), Math.max(...xa)], [Math.min(...xs), Math.max(...xs)], "l'annexe a la profondeur du corps");
+  assert.equal(Math.max(...ya), Math.min(...ys), "et le touche");
+  const large = (Math.max(...ys) - Math.min(...ys)) * P.ECHELLE;
+  assert.ok(large > 8 && large < 10, `le corps fait neuf mètres de large, comme sur le vrai (${large.toFixed(2)} m)`);
 }
 
 // La gare : on monte sur le grand quai par ses marches, puis sur le perron du hall ; le quai est long, et le train y tient en entier.
@@ -151,7 +162,7 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
     }
   }
   // De la rue au porche, en plan : les deux escaliers côté rue, celui du nord-est, du nord, du sud, et celui du dispensaire ; au milieu et près des bords.
-  const escaliers = [[[216, 299], [189, 299]], [[216, 286], [189, 286]], [[216, 412], [192, 418]], [[205, 184], [180, 184]], [[130, 50], [130, 80]], [[78, 580], [78, 550]], [[208, 504], [180, 504]], [[208, 493.5], [180, 493.5]]];
+  const escaliers = [[[216, 299], [189, 299]], [[216, 286], [189, 286]], [[216, 412], [192, 418]], [[205, 184], [180, 184]], [[130, 50], [130, 80]], [[78, 580], [78, 550]], [[208, 484], [180, 484]], [[208, 493], [180, 493]], [[208, 475], [180, 475]]];
   for (const [a, b] of escaliers) {
     const [ax, az] = P.versMonde(...a), [bx, bz] = P.versMonde(...b), L = Math.hypot(bx - ax, bz - az);
     let avant = hCase(ax, az), pire = 0;
@@ -262,6 +273,30 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
     for (let t = 0; t < 0.4; t += 1 / 60) F.pas(m, { x: 0, z: -1, saut: false }, sp, 1 / 60, IP.limitesPiece(p));
     assert.ok(z - m.z > 1, `${id} : on avance dans la pièce`);
   }
+}
+
+/* Le dispensaire occupe tout le bâtiment : de la porte de la rue, on va jusqu'à la salle de soins de l'annexe par la porte de la cloison ;
+   ailleurs, la cloison arrête. */
+{
+  const source = fs.readFileSync(new URL("../public/monde/3d/interieurs-plan.js", import.meta.url), "utf8").replace(/^import ({[^}]*}) from .*$/m, "const $1 = globalThis.__PLAN;");
+  const IP = await import(`data:text/javascript,${encodeURIComponent(source + " /* dispensaire */")}`);
+  const p = IP.PIECES.docteur, sp = F.prepare(IP.solidesPiece(p)), lim = IP.limitesPiece(p);
+  const cl = p.meubles.filter((m) => m.t === "cloison");
+  assert.equal(cl.length, 2, "une cloison en deux morceaux, et la porte entre eux");
+  const xc = cl[0].x;
+  // La pièce fait la largeur du corps et de l'annexe réunis (plan.js) ; la cloison tombe sur leur mur commun.
+  const corps = P.BATIMENTS.find((b) => b.id === "dispensaire"), annexe = P.BATIMENTS.find((b) => b.id === "annexe");
+  const ys = [...corps.poly, ...annexe.poly].map((q) => q[1]);
+  assert.ok(Math.abs(p.w - (Math.max(...ys) - Math.min(...ys)) * P.ECHELLE) < 0.1, `la pièce a la largeur du bâtiment entier (${p.w} m)`);
+  assert.ok(Math.abs(xc - (p.w / 2 - (Math.max(...annexe.poly.map((q) => q[1])) - Math.min(...annexe.poly.map((q) => q[1]))) * P.ECHELLE)) < 0.1, "la cloison est sur le mur entre le corps et l'annexe");
+  const c = F.creerCorps(...IP.entreeDansLaPiece(p));
+  const va = (x, z, s) => { for (let t = 0; t < s; t += 1 / 60) { const dx = x - c.x, dz = z - c.z, n = Math.hypot(dx, dz); if (n < 0.1) break; F.pas(c, { x: dx / n, z: dz / n, saut: false }, sp, 1 / 60, lim); } };
+  va(p.u, 0.4, 4);
+  va(xc + 2, 0.4, 3);
+  assert.ok(c.x > xc + 1.5, `on passe dans la salle de soins (x = ${c.x.toFixed(2)})`);
+  const mur = F.creerCorps(xc - 1, -1.5);
+  for (let t = 0; t < 2; t += 1 / 60) F.pas(mur, { x: 1, z: 0, saut: false }, sp, 1 / 60, lim);
+  assert.ok(mur.x < xc, "la cloison arrête");
 }
 
 // Les étages : on monte l'escalier d'une traite, on arrive sur le plancher, et on redescend.

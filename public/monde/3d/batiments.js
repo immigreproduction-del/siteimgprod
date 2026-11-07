@@ -974,69 +974,109 @@ function gare() {
 }
 
 // ---------------------------------------------------------------------------------------- le docteur
-/* Le modèle est le dispensaire du Kafmonde (maps/armadillo.js, armadillo.webp) : un vert de sauge passé, une haute fausse façade au dessus droit,
-   et tout le bois d'un même brun roux, des poteaux aux cadres, de la porte à l'enseigne. Le toit du porche est fait de planches qui descendent du mur,
-   la plaque du docteur a ses coins échancrés, et le caducée pend en écusson sous une potence à volute. Les lettres ont l'empattement du dessin. */
+/* Le modèle est le dispensaire de RDR2 (capture 53), et ses couleurs celles du Kafmonde (maps/armadillo.js, armadillo.webp) : un vert de sauge passé,
+   une haute fausse façade au dessus droit, et tout le bois d'un même brun roux, des poteaux aux cadres, de la porte à l'enseigne. Les proportions sont
+   mesurées sur le vrai, à la porte : la fausse façade monte à deux fois et demie sa hauteur au-dessus du plancher, le corps fait huit portes de large.
+   Derrière elle, le toit est plat, au même niveau que celui de l'annexe. Le toit du porche est fait de planches qui descendent du mur, la plaque du docteur
+   a ses coins échancrés, et le caducée pend en écusson sous une potence à volute. Les lettres ont l'empattement du dessin. */
 const LETTRES_DOCTEUR = 'Rockwell, "Rockwell Nova", Georgia, "Times New Roman", serif';
+
+/* Le toit plat du dispensaire et de son annexe : des planches goudronnées au ras du haut des murs, à la hauteur du plan (la même pour les deux),
+   des lattes clouées en travers, et une planche de rive tout autour. Il déborde un peu sur les côtés ; du côté de la fausse façade, il s'arrête contre elle.
+   sans : les côtés où il ne déborde pas, parce qu'un autre volume ou la fausse façade y est ("n", "e", "s", "o"). */
+function toitPlat(c, sans = []) {
+  const { A, groupe, b } = c;
+  const [x1, z1, x2, z2] = c.bbox, d = 0.16, y = b.h + 0.03;
+  const X1 = sans.includes("o") ? x1 : x1 - d, X2 = sans.includes("e") ? x2 - 0.14 : x2 + d;
+  const Z1 = sans.includes("n") ? z1 : z1 - d, Z2 = sans.includes("s") ? z2 : z2 + d;
+  // Les lattes sont du bois sombre du bâtiment : une matière de moins, un appel de dessin de moins.
+  const goudron = A.bois("#55453a", { nb: 9 }), latte = A.m.sombre;
+  A.carreau([[X1, y, Z1], [X1, y, Z2], [X2, y, Z2], [X2, y, Z1]], goudron, groupe, 0.05);
+  // Les lattes qui tiennent le papier goudronné, d'un bord à l'autre.
+  for (let x = X1 + 0.6; x < X2 - 0.3; x += 1.25) A.boite(0.05, 0.035, Z2 - Z1 - 0.1, latte, groupe, null).position.set(x, y + 0.017, (Z1 + Z2) / 2);
+  // La rive : une planche debout sur chaque côté qui déborde.
+  const rive = (a, bb) => A.poutre(a, bb, 0.24, 0.05, A.m.clair, groupe);
+  if (!sans.includes("n")) rive([X1, y - 0.08, Z1], [X2, y - 0.08, Z1]);
+  if (!sans.includes("s")) rive([X1, y - 0.08, Z2], [X2, y - 0.08, Z2]);
+  if (!sans.includes("o")) rive([X1, y - 0.08, Z1], [X1, y - 0.08, Z2]);
+  if (!sans.includes("e")) rive([X2, y - 0.08, Z1], [X2, y - 0.08, Z2]);
+}
+
 function docteur() {
   const c = chantier("dispensaire", { texture: "debout", mur: "#727a5a", clair: "#9a6240", plancher: "#a36c46", sombre: "#4b2c1e", toit: "#70533f", base: "#5a3826", bois: "#5c3426", rampe: "#9a6240" });
   const { A, contour, b, groupe, auvent } = c;
   c.nets = [1];
-  // 0 le nord, 1 la façade à l'est, 2 le sud, 3 l'ouest.
-  const L = longueur(contour, 1);
+  // 0 le nord, contre l'annexe ; 1 la façade à l'est ; 2 le sud, sur la plateforme ; 3 l'ouest, sur le quai.
+  const L = longueur(contour, 1), H = b.h, D = b.deckH;
+  const yN = Math.min(...b.poly.map((p) => p[1])), yS = Math.max(...b.poly.map((p) => p[1]));
+  // Sur la façade, u va vers le nord (la droite de qui la regarde depuis la rue) ; la porte est au milieu de face.de et face.a.
+  const uDe = (y) => ((yN + yS) / 2 - y) * P.ECHELLE;
+  const uPorte = uDe((b.face.de + b.face.a) / 2);
   const haut = droit(L, 6.1);
-  /* La porte brune, six carreaux en haut ; les fenêtres à six carreaux, sans rideaux : sur le dessin, on voit le noir de la pièce.
-     Le nord est contre l'annexe : ses fenêtres sont passées au sud. Derrière, sur la voie, la porte de service donne de plain-pied sur le quai. */
+  /* Comme sur le vrai : à gauche, une fenêtre plus large que haute, à six carreaux, sous la plaque du docteur ; la porte, vitrée en haut de six carreaux ;
+     à droite, une haute fenêtre étroite, à huit carreaux, qui descend presque au banc. Ni rideaux ni volets : on voit le noir de la pièce.
+     Au sud, une fenêtre près de la rue (la réclame et l'établi occupent le reste du mur, dedans) ; derrière, sur le quai, la porte de service, de plain-pied. */
   const ouv = [
-    { i: 1, u: 0, l: 1.3, y0: 0.62, y1: 3, type: "porte", vitree: true, couleur: "#5c3426", carreaux: [1, 2] },
-    { i: 1, u: -3.4, l: 1.3, y0: 1.3, y1: 2.9, type: "fenetre" }, { i: 1, u: 3.4, l: 1.3, y0: 1.3, y1: 2.9, type: "fenetre" },
-    { i: 2, u: -3, l: 1, y0: 1.4, y1: 2.8, type: "fenetre" }, { i: 2, u: 2.4, l: 1, y0: 1.4, y1: 2.8, type: "fenetre" },
-    { i: 3, u: -0.6, l: 1, y0: 0.62, y1: 2.75, type: "porte", vitree: true, couleur: "#5c3426", carreaux: [1, 2] },
-    { i: 3, u: 2.9, l: 1, y0: 1.4, y1: 2.8, type: "fenetre" }, { i: 3, u: -3.6, l: 0.8, y0: 1.6, y1: 2.6, type: "fenetre" },
+    { i: 1, u: uPorte, l: 1.1, y0: 0.62, y1: 2.95, type: "porte", vitree: true, couleur: "#5c3426", carreaux: [2, 1] },
+    { i: 1, u: -1.95, l: 1.25, y0: 1.6, y1: 2.6, type: "fenetre", nx: 2, ny: 1 },
+    { i: 1, u: 2.35, l: 0.85, y0: 1.12, y1: 2.95, type: "fenetre", nx: 1, ny: 3 },
+    { i: 2, u: 3.9, l: 1, y0: 1.45, y1: 2.75, type: "fenetre" },
+    { i: 3, u: 1.28, l: 1, y0: 0.62, y1: 2.75, type: "porte", vitree: true, couleur: "#5c3426", carreaux: [1, 2] },
+    { i: 3, u: -0.82, l: 1, y0: 1.45, y1: 2.75, type: "fenetre" },
   ];
-  A.volume({ contour, h: 4.2, hauts: { 1: haut }, ouvertures: ouv, base: 0.6 });
+  A.volume({ contour, h: H, hauts: { 1: haut }, ouvertures: ouv, base: 0.6 });
   // Le haut de la fausse façade : une seule planche de rive, droite.
   corniche(c, 1, haut, { consoles: false, h: 0.18, e: 0.16 });
-  toit(c, "x", 4.2, 5.2, { coupe: "b2" });
+  toitPlat(c, ["n", "e"]);
   /* Vue de côté, une fausse façade n'est qu'un carton : on lui donne ses joues, qui reviennent d'un mètre sur les murs du nord et du sud
-     en descendant vers le toit, et derrière elle, ses étais posés sur le toit, qu'on voit en venant de la voie. */
+     en descendant vers le toit, et derrière elle, ses étais posés sur le toit plat, qu'on voit en venant de la voie. */
   {
-    const [xF, zN] = M(168, 462), [, zS] = M(0, 546), zm = (zN + zS) / 2, demi = (zS - zN) / 2;
-    const joue = [[0, 4.12], [1.1, 4.12], [1.1, 4.75], [0, 6.12]];
+    const [xF, zN] = M(168, yN), [, zS] = M(0, yS), zm = (zN + zS) / 2;
+    const joue = [[0, H - 0.08], [1.1, H - 0.08], [1.1, H + 0.55], [0, 6.12]];
     for (const [z, nz] of [[zN, -1], [zS, 1]]) {
       const r = A.repere(xF, z, 0, nz);
       // Le +x du repère va vers l'est au sud, vers l'ouest au nord : la joue part vers l'ouest dans les deux cas.
       const s = nz > 0 ? -1 : 1;
       A.plaque(joue.map(([u, y]) => [s * u, y]), 0.12, A.m.mur, r, -0.1, A.m.encre);
-      A.poutre([xF, 6.2, z], [xF - 1.15, 4.83, z], 0.14, 0.16, A.m.clair, groupe);
+      A.poutre([xF, 6.2, z], [xF - 1.15, H + 0.63, z], 0.14, 0.16, A.m.clair, groupe);
     }
-    const toitEn = (z) => 4.2 + (5.2 - 4.2) * (1 - Math.abs(z - zm) / demi);
-    for (const z of [zm - 3.2, zm - 0.9, zm + 1.4, zm + 3.4]) {
-      A.poutre([xF - 0.12, 5.75, z], [xF - 1.9, toitEn(z) + 0.02, z], 0.12, 0.1, A.m.clair, groupe);
+    for (const z of [zm - 3, zm - 1, zm + 1, zm + 3]) {
+      A.poutre([xF - 0.12, 5.75, z], [xF - 1.9, H + 0.05, z], 0.12, 0.1, A.m.clair, groupe);
       A.boite(0.1, 1.9, 0.12, A.m.clair, groupe, null).position.set(xF - 0.12, 5.1, z);
     }
   }
-  // Le plancher haut, sa jupe de bois, ses marches au milieu. Il court aussi devant l'annexe et rejoint le quai de la gare.
+  // Le plancher haut, sa jupe de bois, ses marches entre les deux poteaux du milieu. Il court aussi devant l'annexe, rejoint le quai de la gare, et dépasse du corps au sud.
   trottoir(c, 0);
-  const [xp1, zp1] = M(188, 428), [, zp2] = M(188, 546);
-  const [, za] = M(0, 492), [, zb] = M(0, 516);
-  A.entre([xp1, zp1], [xp1, za], 0, 0.58, 0.06, A.bois("#6f5234", { debout: true, nb: 9 }));
-  A.entre([xp1, zb], [xp1, zp2], 0, 0.58, 0.06, A.bois("#6f5234", { debout: true, nb: 9 }));
+  const xs = b.porche.map((p) => p[0]), ys = b.porche.map((p) => p[1]);
+  const xBord = Math.max(...xs), yP1 = Math.min(...ys), yP2 = Math.max(...ys);
+  const mY = b.marches.flatMap((m) => m.poly.map((p) => p[1])), xM = Math.max(...b.marches.flatMap((m) => m.poly.map((p) => p[0])));
+  const yM1 = Math.min(...mY), yM2 = Math.max(...mY);
+  const jupe = A.bois("#6f5234", { debout: true, nb: 9 });
+  A.entre(M(xBord, yP1), M(xBord, yM1), 0, D - 0.02, 0.06, jupe);
+  A.entre(M(xBord, yM2), M(xBord, yP2), 0, D - 0.02, 0.06, jupe);
+  A.entre(M(168, yP2), M(xBord, yP2), 0, D - 0.02, 0.06, jupe);
   marchesPleines(A, b.marches, Math.PI / 2);
-  // Le toit du porche : un fond de planches sombres, et par-dessus les planches claires qui descendent du mur, chacune arrêtée un peu plus loin que sa voisine.
+  // Les limons de l'escalier, de chaque côté, du bord du plancher au sable.
+  for (const y of [yM1, yM2]) {
+    const [x0, z] = M(xBord, y), [x1] = M(xM, y);
+    A.poutre([x0, D + 0.02, z], [x1 + 0.05, 0.04, z], 0.24, 0.07, A.m.clair, groupe);
+  }
+  // Le toit du porche, du coin sud du corps jusque devant l'annexe : un fond de planches sombres, et par-dessus les planches claires qui descendent du mur, chacune arrêtée un peu plus loin que sa voisine.
+  const yA1 = 456, yA2 = yS, yIn = 4, yOut = 3.5;
   c.ma.toit = K.planches("#7a4a2e", { debout: true, nb: 8 });
   c.ma.toit.side = THREE.DoubleSide;
-  auventRue(c, [[168, 546], [168, 462]], [[188, 546], [188, 462]], 3.95, 3.35);
+  // Des poteaux droits sous la poutre, sans jambes de force, comme sur le vrai.
+  auventRue(c, [[168, yA2], [168, yA1]], [[xBord, yA2], [xBord, yA1]], yIn, yOut, { jambes: false });
   {
-    const [xm] = M(168, 0), [xb] = M(188, 0), [, z1] = M(0, 462), [, z2] = M(0, 546);
-    const pente = (3.95 - 3.35) / (xb - xm), planche = K.planches("#c0824f", { nb: 2 });
+    const [xm] = M(168, 0), [xb] = M(xBord, 0), [, z1] = M(0, yA1), [, z2] = M(0, yA2);
+    const pente = (yIn - yOut) / (xb - xm), planche = K.planches("#c0824f", { nb: 2 });
     const n = Math.round((z2 - z1) / 0.33);
     for (let k = 0; k < n; k += 1) {
       const z = z1 + ((z2 - z1) * (k + 0.5)) / n, bout = 0.04 + ((k * 37) % 7) * 0.018, dy = 0.022 + ((k * 13) % 5) * 0.005;
-      A.poutre([xm, 3.95 + dy, z], [xb + bout, 3.35 + dy - pente * bout, z], 0.035, (z2 - z1) / n - 0.035, planche, auvent, c.ma.encre);
+      A.poutre([xm, yIn + dy, z], [xb + bout, yOut + dy - pente * bout, z], 0.035, (z2 - z1) / n - 0.035, planche, auvent, c.ma.encre);
     }
   }
-  // Les enseignes : la grande planche DOCTOR sur la fausse façade, la plaque au-dessus de la fenêtre, le caducée pendu à sa potence.
+  // Les enseignes : la planche DOCTOR sur la fausse façade, la plaque au-dessus de la fenêtre, le caducée pendu à sa potence.
   const lettre = (g, texte, x, y, taille, couleur) => {
     g.fillStyle = couleur;
     g.textAlign = "center";
@@ -1044,17 +1084,18 @@ function docteur() {
     g.font = `700 ${Math.round(taille)}px ${LETTRES_DOCTEUR}`;
     g.fillText(texte, x, y);
   };
-  A.panneau(surMur(contour, 1, -2.15, 0.1), surMur(contour, 1, 2.15, 0.1), 4.32, 5.5, "", {
+  // Sur le vrai, l'enseigne est modeste : un quart de la largeur de la fausse façade, dans son tiers du bas. Un peu plus grande ici, pour qu'on la lise de la rue.
+  A.panneau(surMur(contour, 1, uPorte - 1.45, 0.1), surMur(contour, 1, uPorte + 1.45, 0.1), 4.45, 5.3, "", {
     deuxFaces: false, fond: "#9b5d42", cadre: true,
     // Deux planches, leurs clous, les lettres brun sombre gravées dans le bois.
     deco: (g, l, h) => {
       g.fillStyle = "rgba(58, 30, 18, 0.5)";
       g.fillRect(0, h * 0.5 - 2, l, 4);
       for (const [x, y] of [[0.035, 0.22], [0.965, 0.22], [0.035, 0.78], [0.965, 0.78]]) { g.beginPath(); g.arc(x * l, y * h, 7, 0, Math.PI * 2); g.fill(); }
-      lettre(g, "DOCTOR", l / 2, h * 0.53, h * 0.62, "#3a1e12");
+      lettre(g, "DOCTOR", l / 2, h * 0.53, h * 0.64, "#3a1e12");
     },
   });
-  A.panneau(surMur(contour, 1, -4.35, 0.06), surMur(contour, 1, -2.45, 0.06), 3.06, 3.74, "", {
+  A.panneau(surMur(contour, 1, -2.95, 0.06), surMur(contour, 1, -1.05, 0.06), 2.76, 3.32, "", {
     deuxFaces: false, fond: "#7a4a2e", cadre: false,
     // La plaque claire aux coins échancrés, sur sa planche brune ; le nom du docteur de la ville, Sky James, en petit, « DOCTOR » en grand.
     deco: (g, l, h) => {
@@ -1080,7 +1121,7 @@ function docteur() {
     },
   });
   /* La plaque de laiton à côté de la porte, à hauteur d'yeux : le nom en entier, et le métier. */
-  A.panneau(surMur(contour, 1, -1.32, 0.05), surMur(contour, 1, -0.9, 0.05), 1.5, 2.04, "", {
+  A.panneau(surMur(contour, 1, uPorte - 1.22, 0.05), surMur(contour, 1, uPorte - 0.8, 0.05), 1.5, 2.04, "", {
     deuxFaces: false, fond: "#c9a24a", cadre: false,
     deco: (g, l, h) => {
       g.strokeStyle = "#5a4214";
@@ -1095,8 +1136,8 @@ function docteur() {
       lettre(g, "PHYSICIAN", l / 2, h * 0.8, l * 0.11, "#3b2a0e");
     },
   });
-  // La potence en fer, sur le premier poteau du porche, devant l'annexe : la barre, sa jambe, et la volute qui les lie.
-  const [px, pz] = M(186.5, 464);
+  // La potence en fer, sur le poteau du porche devant l'annexe : la barre, sa jambe, et la volute qui les lie.
+  const [px, pz] = M(...b.poteaux.at(-1));
   const fer = A.uni("#3a3a3e");
   A.poutre([px, 3, pz], [px + 1.1, 3, pz], 0.05, 0.05, fer);
   A.poutre([px, 2.3, pz], [px + 0.8, 3, pz], 0.04, 0.04, fer);
@@ -1116,12 +1157,12 @@ function docteur() {
   {
     const ecu = [[-0.32, -0.08], [0.32, -0.08], [0.32, -0.72], [0, -0.98], [-0.32, -0.72]];
     A.plaque(ecu, 0.05, A.uni("#7a4a2e"), pivotE, -0.025, A.m.encre);
-    const dessin = K.peinture(256, 352, (g, W, H) => {
-      const P = ecu.map(([x, y]) => [((x + 0.32) / 0.64) * W, ((-0.08 - y) / 0.9) * H]);
+    const dessin = K.peinture(256, 352, (g, W, H2) => {
+      const P2 = ecu.map(([x, y]) => [((x + 0.32) / 0.64) * W, ((-0.08 - y) / 0.9) * H2]);
       g.fillStyle = "#7a4a2e";
-      g.fillRect(0, 0, W, H);
+      g.fillRect(0, 0, W, H2);
       g.beginPath();
-      P.forEach(([x, y], i) => { const xx = W / 2 + (x - W / 2) * 0.9, yy = H * 0.04 + y * 0.9; if (i) g.lineTo(xx, yy); else g.moveTo(xx, yy); });
+      P2.forEach(([x, y], i) => { const xx = W / 2 + (x - W / 2) * 0.9, yy = H2 * 0.04 + y * 0.9; if (i) g.lineTo(xx, yy); else g.moveTo(xx, yy); });
       g.closePath();
       g.fillStyle = "#eab47a";
       g.fill();
@@ -1134,21 +1175,21 @@ function docteur() {
       g.fillStyle = rouge;
       g.lineCap = "round";
       g.lineWidth = 12;
-      g.beginPath(); g.moveTo(cx, H * 0.15); g.lineTo(cx, H * 0.8); g.stroke();
-      g.beginPath(); g.arc(cx, H * 0.13, 10, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(cx, H2 * 0.15); g.lineTo(cx, H2 * 0.8); g.stroke();
+      g.beginPath(); g.arc(cx, H2 * 0.13, 10, 0, Math.PI * 2); g.fill();
       g.lineWidth = 7;
       for (const s of [-1, 1]) {
         g.beginPath();
         for (let k = 0; k <= 40; k += 1) {
-          const t = k / 40, x = cx + s * Math.sin(t * Math.PI * 3) * W * 0.13, y = H * 0.3 + t * H * 0.44;
+          const t = k / 40, x = cx + s * Math.sin(t * Math.PI * 3) * W * 0.13, y = H2 * 0.3 + t * H2 * 0.44;
           if (k) g.lineTo(x, y); else g.moveTo(x, y);
         }
         g.stroke();
         g.beginPath();
-        g.moveTo(cx, H * 0.2);
-        g.quadraticCurveTo(cx + s * W * 0.2, H * 0.1, cx + s * W * 0.34, H * 0.17);
-        g.quadraticCurveTo(cx + s * W * 0.22, H * 0.2, cx + s * W * 0.3, H * 0.24);
-        g.quadraticCurveTo(cx + s * W * 0.14, H * 0.26, cx, H * 0.27);
+        g.moveTo(cx, H2 * 0.2);
+        g.quadraticCurveTo(cx + s * W * 0.2, H2 * 0.1, cx + s * W * 0.34, H2 * 0.17);
+        g.quadraticCurveTo(cx + s * W * 0.22, H2 * 0.2, cx + s * W * 0.3, H2 * 0.24);
+        g.quadraticCurveTo(cx + s * W * 0.14, H2 * 0.26, cx, H2 * 0.27);
         g.fill();
       }
     });
@@ -1164,40 +1205,61 @@ function docteur() {
     }
   }
   const r = A.milieuMur(contour, 1);
-  A.lanterne(r, 0.95, 3.05);
-  // Les bancs à 43 cm du mur, comme celui de la gare : plus près, l'appui des fenêtres traversait leur dossier.
-  A.banc(M(171.2, 484), M(171.2, 468), b.deckH);
-  A.banc(M(171.2, 538), M(171.2, 522), b.deckH);
-  A.tuyau(c.bbox[0] + 3.5, c.bbox[1] + 3, 5, 6.4);
+  A.lanterne(r, uPorte + 1.14, 3.05);
+  // Les bancs du vrai, sous les deux fenêtres, à 43 cm du mur comme celui de la gare : plus près, l'appui des fenêtres traversait leur dossier (gens.js en a la copie).
+  A.banc(M(171.2, 516), M(171.2, 503.5), D);
+  A.banc(M(171.2, 481), M(171.2, 469), D);
+  // Le tuyau du poêle de la salle d'attente (interieurs-plan.js), qui sort du toit plat.
+  A.tuyau(...M(103.3, 470.1), H, H + 1.5);
   c.hOcc = 6.6;
   return c;
 }
 
-/* L'annexe du dispensaire, comme sur le dessin du Kafmonde : à droite du corps vert quand on le regarde de la rue, plus basse, de planches brunes,
-   une fenêtre sur la rue, et le caducée qui pend devant. C'est un appentis contre le mur du nord : son toit descend vers le quai, où donne sa porte. */
+/* L'annexe du dispensaire : à droite du corps vert quand on le regarde de la rue, de planches brunes, aussi profonde que lui et sous le même toit plat,
+   au même niveau (capture 53, et les vues de nuit 41 et 42 : un long bâtiment au toit plat). Dedans, la salle de soins, qu'une porte relie à la pièce du docteur.
+   Une fenêtre sur la rue, la plaque ovale du cabinet à côté ; sur le quai, une porte et deux fenêtres. */
 function annexe() {
   // Le même brun roux que l'aile du dessin, à côté du vert du dispensaire.
   const c = chantier("annexe", { texture: "debout", mur: "#a26a46", clair: "#7a4a2e", plancher: "#8b6239", sombre: "#4b2c1e", toit: "#7e5440", base: "#5a3826", bois: "#5c3426" });
-  const { A, contour, groupe } = c;
-  // 0 le nord, sur le quai ; 1 l'est, sur la rue ; 2 le sud, contre le dispensaire ; 3 l'ouest, vers la voie.
-  const bas = 3.25, haut = 3.95, Le = longueur(contour, 1), Lo = longueur(contour, 3);
+  const { A, contour, groupe, b } = c;
+  c.nets = [1];
+  // 0 le nord, vers le plancher du quai ; 1 l'est, sur la rue ; 2 le sud, contre le dispensaire ; 3 l'ouest, sur le quai.
   const ouv = [
-    { i: 1, u: 0.2, l: 1.1, y0: 1.35, y1: 2.65, type: "fenetre" },
-    { i: 0, u: 1.6, l: 1.1, y0: 0.62, y1: 2.75, type: "porte", couleur: "#5c3426" }, { i: 0, u: -1.9, l: 0.9, y0: 1.45, y1: 2.45, type: "fenetre" },
-    { i: 3, u: 0, l: 0.8, y0: 1.5, y1: 2.4, type: "fenetre" },
+    { i: 1, u: 0.3, l: 0.95, y0: 1.5, y1: 2.75, type: "fenetre", nx: 1, ny: 2 },
+    { i: 0, u: 2, l: 1, y0: 0.62, y1: 2.8, type: "porte", couleur: "#5c3426" },
+    { i: 0, u: -1, l: 0.95, y0: 1.5, y1: 2.6, type: "fenetre" }, { i: 0, u: -3.6, l: 0.95, y0: 1.5, y1: 2.6, type: "fenetre" },
+    { i: 3, u: 0, l: 0.8, y0: 1.5, y1: 2.5, type: "fenetre" },
   ];
-  A.volume({ contour, h: bas, sauter: [2], hauts: { 1: [[-Le / 2, haut], [Le / 2, bas]], 3: [[-Lo / 2, bas], [Lo / 2, haut]] }, ouvertures: ouv, base: 0.6 });
-  // Le toit en appentis, du mur du dispensaire au quai, débordant de quarante centimètres ; sa rive, et les bouts de ses chevrons.
-  const [x1, z1, x2, z2] = c.bbox, d = 0.4, p = (haut - bas) / (z2 - z1);
-  const yN = bas - p * d, yS = haut + 0.04;
-  A.carreau([[x2 + d, yS, z2], [x2 + d, yN, z1 - d], [x1 - d, yN, z1 - d], [x1 - d, yS, z2]]);
-  A.poutre([x1 - d, yN - 0.06, z1 - d], [x2 + d, yN - 0.06, z1 - d], 0.18, 0.08, A.m.clair, groupe);
-  for (const x of [x1 - d, x2 + d]) A.poutre([x, yN - 0.04, z1 - d], [x, yS - 0.02, z2], 0.16, 0.08, A.m.clair, groupe);
-  for (let k = 0; k <= 6; k += 1) {
-    const x = x1 + ((x2 - x1) * k) / 6;
-    A.poutre([x, yN - 0.03, z1 - d * 0.95], [x, bas + p * 0.2 - 0.05, z1 + 0.2], 0.09, 0.07, A.m.sombre, groupe, null);
+  A.volume({ contour, h: b.h, sauter: [2], ouvertures: ouv, base: 0.6 });
+  toitPlat(c, ["s"]);
+  // La plaque ovale du cabinet, à gauche de la fenêtre sur la rue, comme celle du vrai.
+  {
+    const r = A.milieuMur(contour, 1);
+    const ov = [];
+    for (let k = 0; k < 28; k += 1) { const a = (k / 28) * Math.PI * 2; ov.push([Math.cos(a) * 0.34, Math.sin(a) * 0.24]); }
+    const g = new THREE.Group();
+    g.position.set(-0.75, 2.55, 0.03);
+    r.add(g);
+    A.plaque(ov.map(([x, y]) => [x * 1.08, y * 1.1]), 0.04, A.m.sombre, g, 0, A.m.encre);
+    const dessin = K.peinture(256, 180, (t, W, H2) => {
+      t.fillStyle = "#e6dcc6";
+      t.fillRect(0, 0, W, H2);
+      t.fillStyle = "#3a2216";
+      t.textAlign = "center";
+      t.textBaseline = "middle";
+      t.font = `700 52px ${LETTRES_DOCTEUR}`;
+      t.fillText("S. JAMES", W / 2, H2 * 0.4, W * 0.8);
+      t.font = `700 24px ${LETTRES_DOCTEUR}`;
+      t.fillText("CONSULTATIONS", W / 2, H2 * 0.68, W * 0.74);
+    });
+    const face = new THREE.ShapeGeometry(new THREE.Shape(ov.map(([x, y]) => new THREE.Vector2(x, y))));
+    const uv = face.attributes.uv, pos = face.attributes.position;
+    for (let k = 0; k < pos.count; k += 1) uv.setXY(k, (pos.getX(k) + 0.34) / 0.68, (pos.getY(k) + 0.24) / 0.48);
+    const f = new THREE.Mesh(face, K.toon("#ffffff", { map: dessin, garde: 1, pied: 0 }));
+    f.position.z = 0.045;
+    g.add(f);
   }
-  c.hOcc = 4.5;
+  c.hOcc = 4.6;
   return c;
 }
 
