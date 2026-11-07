@@ -1,7 +1,7 @@
 /* La Forêt illustrée — à gauche de Kafville. Le décor est une illustration (assets/monde/foret/foret.webp) ;
    son ciel est découpé : le vrai ciel jour/nuit passe dans la trouée entre les arbres. Le code pose dessus
    les écritures (QG KOMMU, LES TOITS, KAFVILLE), le logo sur la porte de la cabane et les têtes du totem,
-   puis tout ce qui bouge : le hibou dans le creux de l'arbre tordu, les champignons Keur Keur qui
+   puis tout ce qui bouge : la chouette dans le creux de l'arbre tordu, les champignons Keur Keur qui
    rebondissent, les grenouilles, les poissons du ruisseau, les rayons de soleil, les feuilles qui tombent,
    la brume, les lucioles qui brillent la nuit et la fenêtre de la cabane qui reste allumée.
    Chemins : échelle du tronc → plancher du QG → rambarde, toit ; petit champignon → grand champignon
@@ -11,7 +11,7 @@
    au bout des branches, sur le tronc couché (les poissons viennent voir), sur le rocher, en haut du totem
    et sur les deux flèches ; faire sauter les têtes du totem en montant dessus (les quatre d'affilée : la
    kommu te salue) ; enchaîner les rebonds sur les champignons ; crier en sautant de la liane ; déranger le
-   hibou ; faire fuir les poissons à la nage ; faire voler les pétales des marguerites ; danser avec les
+   la chouette ; faire fuir les poissons à la nage ; faire voler les pétales des marguerites ; danser avec les
    lucioles. */
 (() => {
   "use strict";
@@ -87,7 +87,8 @@
     ["frc", 1445.3, 508.1, 21.8, [0.49, 0.47, 0.86]],
   ];
   const WINGS = [[1392, 482], [1495, 482]];
-  const OWL = { x: P(1135), y: P(453), s: 0.72 };
+  // La chouette : ses pattes au fond du creux de l'arbre, et l'ouverture du creux (elle reste dedans).
+  const OWL = { x: P(1133), y: P(484), hole: { x: P(1133), y: P(458.5), rx: P(20.5), ry: P(32) } };
   const WINDOW = [222, 244, 60, 56];
   // Les marguerites de l'image : on fait voler leurs pétales en passant dedans.
   const DAISIES = at([[166, 650], [348, 678], [1195, 717], [1316, 709], [1542, 682], [1636, 680]]);
@@ -164,7 +165,7 @@
 
   // ---------- Bulles et petites particules ----------
 
-  // Ce que dit le décor (la porte, le hibou, le totem…), ou un joueur qui crie (follow : son corps).
+  // Ce que dit le décor (la porte, la chouette, le totem…), ou un joueur qui crie (follow : son corps).
   const talks = [];
   function say(t, text, x, y, { delay = 0, life = 2.6, follow = null } = {}) {
     talks.push({ text, x, y, at: t + delay, until: t + delay + life, follow });
@@ -371,7 +372,7 @@
 
   // Les grenouilles du ruisseau : une sur le tronc couché, une qui va et vient vers le petit champignon.
   const FROGS = [
-    WorldFrogs.create({ spots: LOG.slice(2, 5), hat: "leaf", lines: ["l'eau est froide", "le hibou me regarde bizarre"] }),
+    WorldFrogs.create({ spots: LOG.slice(2, 5), hat: "leaf", lines: ["l'eau est froide", "la chouette me regarde bizarre"] }),
     WorldFrogs.create({ spots: [[P(590), gy(P(590))], [P(611), P(614)], [P(440), gy(P(440))]], ground: gy, range: [P(420), P(640)], shirt: "#8a5cf0", face: 1, lines: ["boing", "le QG est en haut"] }),
   ];
 
@@ -552,112 +553,328 @@
     });
   }
 
-  // Hibou dans le creux de l'arbre : tourne la tête vers le plus proche, cligne, hulule si on s'approche,
-  // et râle en battant des ailes si on vient lui coller au nez. Ses yeux (pour la nuit) sont gardés dans owlEyes.
-  const OWL_LINES = ["Hou ! C'est chez moi.", "Hou… tu m'as réveillé.", "Pas si près."];
+  // Chouette dans le creux de l'arbre. Le jour elle dort (yeux fermés, petits z) et se réveille à moitié,
+  // l'œil mauvais, quand on approche ; la nuit elle veille, les yeux grands ouverts qui luisent. Elle suit
+  // du regard le plus proche, penche la tête par curiosité, cligne, hulule en gonflant les plumes, et râle
+  // en sortant les ailes du trou si on vient lui coller au nez. Ses yeux (pour la nuit) sont gardés dans owlEyes.
+  const OWL_LINES = ["Hou ! C'est chez moi.", "Hou… tu m'as réveillée.", "Pas si près."];
+  const OWL_BODY = "#a8703f";
+  const OWL_SHADE = "#7d4d2a";
+  const OWL_LIGHT = "#cf9559";
+  const OWL_FACE = "#f1d6a6";
+  const OWL_BELLY = "#e7c590";
+  const OWL_BEAK = "#f2a33a";
   let owlTurn = 0;
+  let owlTilt = 0;
+  let owlLid = 1;
+  let owlShut = 1;
+  let owlDark = 0;
   let hootAt = -10;
   let grumpAt = -20;
+  let tiltAt = 0;
+  let tiltSide = 1;
   let owlEyes = [];
-  let owlBlink = false;
   function owl(ctx, t, crowd) {
+    const { x, y, hole } = OWL;
     let target = null;
     let best = 320;
     for (const person of crowd) {
-      const d = Math.hypot(person.body.x - OWL.x, person.body.y - 30 - OWL.y);
+      const d = Math.hypot(person.body.x - x, person.body.y - 30 - (y - 31));
       if (d < best) { best = d; target = person; }
     }
-    const want = target ? Math.max(-1, Math.min(1, (target.body.x - OWL.x) / 120)) : Math.sin(t * 0.3) * 0.6;
+    const night = owlDark > 0.5;
+    const near = target && best < 140;
+    const want = target ? clamp((target.body.x - x) / 120, -1, 1) : night ? Math.sin(t * 0.3) * 0.6 : 0;
     owlTurn += (want - owlTurn) * 0.08;
     if (target && best < 60 && t - grumpAt > 9) {
       grumpAt = t;
       hootAt = t;
-      sfx("flap", OWL.x, OWL.y);
-      say(t, pick(OWL_LINES), OWL.x, OWL.y - 34);
+      sfx("flap", x, y - 30);
+      say(t, pick(OWL_LINES), x, y - 66);
     } else if (target && best < 110 && t - hootAt > 6) {
       hootAt = t;
-      sfx("hoot", OWL.x, OWL.y);
+      sfx("hoot", x, y - 30);
     }
-    owlBlink = (t % 4.3) < 0.14;
-    const flap = t - grumpAt < 0.9 ? Math.abs(Math.sin(t * 28)) : -1;
-    const { x, y, s } = OWL;
-    owlEyes = [-1, 1].map((side) => [x + (owlTurn * 4 + side * 6 + owlTurn * 3) * s, y - 2 * s]);
+    const grumpy = t - grumpAt < 2.4;
+    // Paupières : 1 = fermées. Elles s'ouvrent vite et retombent lentement.
+    const wantLid = grumpy ? 0.3 : night ? 0 : near ? (best < 80 ? 0.2 : 0.45) : 1;
+    owlLid += (wantLid - owlLid) * (wantLid < owlLid ? 0.22 : 0.03);
+    owlShut = owlLid < 0.8 && (t % 4.3) < 0.14 ? 1 : owlLid;
+    if (owlLid < 0.5 && t - tiltAt > 7) { tiltAt = t; tiltSide = Math.random() < 0.5 ? -1 : 1; }
+    const tiltWant = t - tiltAt < 1.3 && !grumpy ? tiltSide * 0.26 : 0;
+    owlTilt += (tiltWant - owlTilt) * 0.12;
+    const since = t - hootAt;
+    const puff = since < 0.6 ? Math.sin((since / 0.6) * Math.PI) : 0;
+    const breath = Math.sin(t * (owlLid > 0.9 ? 1.4 : 2.2));
+    const flap = t - grumpAt < 1 ? Math.abs(Math.sin(t * 26)) : -1;
+    const look = owlTurn * 2.5;
+    const angle = owlTilt + owlTurn * 0.08;
+    const headX = x + owlTurn * 2;
+    const headY = y - 31 - puff * 1.5;
+    owlEyes = [-1, 1].map((side) => {
+      const ex = side * 5.4 + look;
+      return [headX + ex * Math.cos(angle) - 0.5 * Math.sin(angle), headY + ex * Math.sin(angle) + 0.5 * Math.cos(angle)];
+    });
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(hole.x, hole.y, hole.rx, hole.ry, 0, 0, TAU);
+    ctx.clip();
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(s, s);
-    ctx.translate(0, 14);
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = INK;
+    ctx.scale(1 + puff * 0.06, 1 + breath * 0.012 + puff * 0.04);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    owlBody(ctx, flap < 0);
+    ctx.translate(owlTurn * 2, -31 - puff * 1.5);
+    ctx.rotate(angle);
+    owlHead(ctx, look, grumpy, puff);
+    ctx.restore();
+    // Le bord du trou fait de l'ombre sur le haut de la chouette.
+    const shade = ctx.createLinearGradient(0, hole.y - hole.ry, 0, hole.y - hole.ry + 18);
+    shade.addColorStop(0, "rgba(28, 12, 6, 0.6)");
+    shade.addColorStop(1, "rgba(28, 12, 6, 0)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(hole.x - hole.rx, hole.y - hole.ry, hole.rx * 2, 18);
+    ctx.restore();
+
+    // Ailes qui sortent du trou quand elle râle.
     if (flap >= 0) {
       for (const side of [-1, 1]) {
         ctx.save();
-        ctx.translate(side * 11, -2);
-        ctx.rotate(side * (0.2 + flap * 0.9));
-        ctx.beginPath();
-        ctx.ellipse(side * 8, 0, 10, 5, 0, 0, TAU);
-        ctx.fillStyle = "#8a5a36";
-        ctx.fill();
-        ctx.stroke();
+        ctx.translate(x + side * 10, y - 23);
+        ctx.scale(side, 1);
+        ctx.rotate(-(0.5 + flap * 0.8));
+        owlWing(ctx, 1.25);
         ctx.restore();
       }
     }
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 14, 17, 0, 0, TAU);
-    ctx.fillStyle = "#9a6a42";
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(0, 5, 8, 10, 0, 0, TAU);
-    ctx.fillStyle = "#e8cfa4";
-    ctx.fill();
-    ctx.translate(owlTurn * 4, -16);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 15, 12, 0, 0, TAU);
-    ctx.moveTo(-12, -6);
-    ctx.lineTo(-15, -16);
-    ctx.lineTo(-6, -10);
-    ctx.moveTo(12, -6);
-    ctx.lineTo(15, -16);
-    ctx.lineTo(6, -10);
-    ctx.fillStyle = "#9a6a42";
-    ctx.fill();
-    ctx.stroke();
-    for (const side of [-1, 1]) {
-      const ex = side * 6 + owlTurn * 3;
-      ctx.beginPath();
-      ctx.arc(ex, 0, 5.4, 0, TAU);
-      ctx.fillStyle = "#ffe36b";
-      ctx.fill();
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-      if (owlBlink) {
-        ctx.fillStyle = "#9a6a42";
-        ctx.fill();
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.arc(ex + owlTurn * 2, 0.5, 2.4, 0, TAU);
-        ctx.fillStyle = INK;
-        ctx.fill();
+    if (owlShut > 0.9 && !night) {
+      // Elle dort : trois z qui montent.
+      for (let i = 0; i < 3; i += 1) {
+        const u = (t * 0.45 + i / 3) % 1;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(u * Math.PI) * 0.9;
+        Ink.signText(ctx, "z", x + 12 + u * 14, y - 48 - u * 22, { size: 8 + u * 6, color: "#fff3cf", seed: 11 + i });
+        ctx.restore();
       }
     }
-    ctx.beginPath();
-    ctx.moveTo(owlTurn * 3 - 2, 4);
-    ctx.lineTo(owlTurn * 3 + 2, 4);
-    ctx.lineTo(owlTurn * 3, 8);
-    ctx.closePath();
-    ctx.fillStyle = "#ffb13b";
-    ctx.fill();
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    ctx.restore();
-    const since = t - hootAt;
     if (since < 1.6 && hootAt !== grumpAt) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (1.6 - since) * 2);
-      Ink.signText(ctx, "Hou ?", x + 26, y - 22 - since * 10, { size: 14, color: "#fff3cf", seed: 7 });
+      Ink.signText(ctx, "Hou ?", x + 28, y - 56 - since * 10, { size: 14, color: "#fff3cf", seed: 7 });
       ctx.restore();
     }
+  }
+
+  // Une aile, épaule en 0, plumes en festons en bas.
+  function owlWing(ctx, size) {
+    ctx.save();
+    ctx.scale(size, size);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-5, 3, -6, 13, -2.5, 21);
+    ctx.quadraticCurveTo(-1, 19, 0.5, 21.5);
+    ctx.quadraticCurveTo(1.6, 19, 3, 20.5);
+    ctx.bezierCurveTo(4, 12, 3.5, 4, 0, 0);
+    ctx.closePath();
+    ctx.fillStyle = OWL_SHADE;
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-2.5, 9);
+    ctx.quadraticCurveTo(-0.5, 11, 1.8, 9);
+    ctx.moveTo(-2.4, 14);
+    ctx.quadraticCurveTo(-0.4, 16, 2.2, 14);
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = "rgba(20, 10, 5, 0.45)";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function owlBody(ctx, folded) {
+    const outline = () => {
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.bezierCurveTo(-14, -5, -14.5, -19, -10, -27);
+      ctx.lineTo(10, -27);
+      ctx.bezierCurveTo(14.5, -19, 14, -5, 8, 0);
+      ctx.closePath();
+    };
+    outline();
+    ctx.fillStyle = OWL_BODY;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = OWL_SHADE;
+    ctx.beginPath();
+    ctx.ellipse(12, -12, 7, 18, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = OWL_LIGHT;
+    ctx.beginPath();
+    ctx.ellipse(-10, -17, 2.4, 7, 0.15, 0, TAU);
+    ctx.fill();
+    // Ventre clair et ses plumes en chevrons.
+    ctx.fillStyle = OWL_BELLY;
+    ctx.beginPath();
+    ctx.ellipse(0, -10.5, 7.4, 10.5, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(90, 50, 25, 0.5)";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    for (const [cx, cy] of [[-3.5, -16], [0, -17.5], [3.5, -16], [-4.5, -11], [-1, -12], [2.5, -12], [5, -10.5], [-3, -6], [0.5, -6.5], [3.8, -5.5]]) {
+      ctx.moveTo(cx - 1.3, cy - 0.8);
+      ctx.lineTo(cx, cy + 0.4);
+      ctx.lineTo(cx + 1.3, cy - 0.8);
+    }
+    ctx.stroke();
+    ctx.restore();
+    outline();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    if (folded) {
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(side * 10.5, -23);
+        ctx.scale(side, 1);
+        ctx.rotate(-0.12);
+        owlWing(ctx, 1);
+        ctx.restore();
+      }
+    }
+    // Pattes : trois griffes de chaque côté, accrochées au bord du trou.
+    ctx.fillStyle = OWL_BEAK;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.9;
+    for (const side of [-1, 1]) {
+      for (let k = -1; k <= 1; k += 1) {
+        ctx.beginPath();
+        ctx.ellipse(side * 4.2 + k * 1.7, 0.4, 1, 1.8, k * 0.25, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+  }
+
+  function owlHead(ctx, look, grumpy, puff) {
+    // Aigrettes.
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * 9.5, -5);
+      ctx.quadraticCurveTo(side * 14, -11, side * 12.5, -16);
+      ctx.quadraticCurveTo(side * 11, -12.5, side * 9, -13);
+      ctx.quadraticCurveTo(side * 7, -10, side * 4, -9);
+      ctx.closePath();
+      ctx.fillStyle = side > 0 ? OWL_SHADE : OWL_BODY;
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 13.5, 11, 0, 0, TAU);
+    ctx.fillStyle = OWL_BODY;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = OWL_SHADE;
+    ctx.beginPath();
+    ctx.ellipse(13, 3, 6, 12, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = OWL_LIGHT;
+    ctx.beginPath();
+    ctx.ellipse(-9, -6, 3.5, 2, -0.5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 13.5, 11, 0, 0, TAU);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    // Disque facial en cœur.
+    ctx.beginPath();
+    ctx.arc(look - 5.4, 0.8, 6.6, 0, TAU);
+    ctx.arc(look + 5.4, 0.8, 6.6, 0, TAU);
+    ctx.fillStyle = OWL_FACE;
+    ctx.fill();
+    for (const side of [-1, 1]) {
+      const ex = side * 5.4 + look;
+      const ey = 0.5;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ex, ey, 4.5, 0, TAU);
+      const iris = ctx.createRadialGradient(ex, ey, 0.5, ex, ey, 4.5);
+      iris.addColorStop(0, "#ffe98a");
+      iris.addColorStop(1, "#ffb22c");
+      ctx.fillStyle = iris;
+      ctx.fill();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.arc(ex + owlTurn * 1.3, ey + 0.3, 2.3 + (1 - owlLid) * 0.4, 0, TAU);
+      ctx.fillStyle = INK;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ex - 1.4, ey - 1.5, 1, 0, TAU);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      // Paupière : tombe du haut, en biais vers le bec quand elle est fâchée.
+      if (owlShut > 0.02) {
+        const drop = -5 + 10 * owlShut;
+        ctx.translate(ex, ey);
+        ctx.rotate(grumpy ? side * -0.4 : 0);
+        ctx.fillStyle = OWL_BODY;
+        ctx.fillRect(-6, -6, 12, drop + 6);
+        ctx.beginPath();
+        ctx.moveTo(-5, drop);
+        ctx.quadraticCurveTo(0, drop + (owlShut > 0.95 ? 1.6 : 0.8), 5, drop);
+        ctx.lineWidth = 1.3;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(ex, ey, 4.5, 0, TAU);
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+    if (grumpy) {
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        ctx.moveTo(look + side * 10, -6.5);
+        ctx.lineTo(look + side * 2.2, -3.2);
+      }
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+    // Bec crochu, qui s'ouvre quand elle hulule.
+    const open = puff * 2.2;
+    if (open > 0.1) {
+      ctx.beginPath();
+      ctx.moveTo(look - 1.4, 4.2);
+      ctx.lineTo(look + 1.4, 4.2);
+      ctx.lineTo(look, 5.6 + open);
+      ctx.closePath();
+      ctx.fillStyle = "#c47820";
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(look - 2.2, 2.4);
+    ctx.quadraticCurveTo(look, 1.4, look + 2.2, 2.4);
+    ctx.quadraticCurveTo(look + 1.2, 5.2, look, 6.4);
+    ctx.quadraticCurveTo(look - 1.2, 5.2, look - 2.2, 2.4);
+    ctx.fillStyle = OWL_BEAK;
+    ctx.fill();
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
   }
 
   function fallingLeaves(ctx, t, dt) {
@@ -722,7 +939,7 @@
     drawTalks(ctx, t);
   }
 
-  // ---------- La nuit : la cabane allumée, les yeux du hibou, les lucioles ----------
+  // ---------- La nuit : la cabane allumée, les yeux de la chouette, les lucioles ----------
 
   // Les vitres jaunes de la fenêtre, découpées dans l'image : on les remet par-dessus le voile du soir.
   let glass = null;
@@ -759,6 +976,7 @@
     const dt = Math.min(0.1, Math.max(0, t - lightT));
     lightT = t;
     const dark = 1 - sky.light;
+    owlDark = dark;
     const on = smooth(0.2, 0.6, dark);
     if (on > 0.01) {
       const image = decor();
@@ -773,12 +991,13 @@
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = on;
       if (glass) ctx.drawImage(glass, P(x), P(y), P(w), P(h));
-      // Les yeux du hibou luisent dans le noir.
-      if (!owlBlink) {
+      // Les yeux de la chouette luisent dans le noir.
+      const awake = 1 - owlShut;
+      if (awake > 0.1) {
         for (const [ex, ey] of owlEyes) {
-          glow(ctx, ex, ey, 7, 0.8 * on, [255, 230, 110]);
+          glow(ctx, ex, ey, 8, 0.8 * on * awake, [255, 230, 110]);
           ctx.beginPath();
-          ctx.arc(ex, ey, 2.4, 0, TAU);
+          ctx.arc(ex, ey, 2.2 * awake, 0, TAU);
           ctx.fillStyle = "#fff6b0";
           ctx.fill();
         }
