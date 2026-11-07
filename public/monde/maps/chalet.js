@@ -5,7 +5,7 @@
    lustre roue, les deux suspensions, la luge, les skis, les raquettes, les pommes de pin des guirlandes) et le fond
    repeint derrière. devant.webp garde, objet par objet, ce qui repasse devant qui est derrière : la table, les deux
    bancs, le comptoir et ses plats, la rambarde de la mezzanine, les côtés de l'escalier, le tambour, le pouf, le
-   coussin, les accoudoirs du fauteuil (COVERS : un détourage et un pied chacun).
+   coussin (COVERS : un détourage et un pied chacun ; le fauteuil n'en a pas, on s'assoit devant lui).
    Deux niveaux en 2,5D, comme au saloon (physics.js, zone walk auto) : ← / → de côté, ↑ / ↓ en profondeur.
    - En bas : la porte, le portemanteau, le comptoir « coin bouffe » (fondue, raclette, charcuterie, patates, marmite,
      chocolats), la table de ferme collée au comptoir et ses deux bancs en long ; sous la mezzanine, le fauteuil sous la
@@ -33,8 +33,9 @@
    trempent leur pain dans la fondue,
    une lectrice se chauffe au coin du feu. Le feu crépite (braises, étincelles, lueur sur les murs), le lustre et les
    lampes se balancent, les pommes de pin aussi, la fondue et les tasses fument, le fromage de la raclette coule, la
-   bougie vacille, il neige derrière les vitres. Le soir le chalet garde sa lumière ; à minuit (WorldSky.deepNight) les
-   lampes s'éteignent, il ne reste que le feu, la bougie et les lanternes, et tout le monde dort (WorldSky.asleep).
+   bougie vacille, il neige derrière les vitres. Le soir le chalet garde sa lumière ; à minuit (WorldSky.deepNight) la
+   salle passe en nuit, le lustre et les suspensions en veilleuse ; la tablée et la lectrice sont parties, et le serveur
+   dort derrière son comptoir jusqu'à ce qu'on commande (nightAt).
    Le son : sound.js, ambiance « chalet » (le feu, les couverts, les voix basses, le vent dehors).
    Firefox : pas de shadowBlur ; les lueurs sont des calques faits une fois. */
 (() => {
@@ -68,6 +69,12 @@
   const pick = (list, person, t) => list[(hash(person.id) + Math.floor(t / 2)) % list.length];
   const rand = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const asleep = (seed, t) => Boolean(window.WorldSky?.asleep?.(`chalet-${seed}`, t));
+  // La nuit du chalet (de minuit à 8 h, heure de Paris, sur l'horloge commune) : plus de clients, plus de lectrice ; le
+  // serveur dort derrière son comptoir et ne se lève que pour une commande.
+  const nightAt = (t) => {
+    const h = window.WorldSky?.parisHour?.(t);
+    return Number.isFinite(h) && (h >= 23.9 || h < 8);
+  };
   const deep = () => window.WorldSky?.deepNight?.() ?? 0;
   const lerpLine = (points, x) => {
     for (let i = 1; i < points.length; i += 1) {
@@ -209,14 +216,21 @@
   // ---------- Où l'on se pose ----------
   // lane : la profondeur de qui se tient dessus (la taille, et qui repasse devant qui).
   const atLane = (lane, ...list) => list.forEach((s) => { s.lane = lane; });
-  // Les bancs sont en long : on s'assoit à leur bout, devant (au fond, ce sont les places des deux clients) ; assis, on
-  // passe devant le banc et le bord de la table. size : la profondeur du siège (la taille).
+  // Les bancs sont en long : deux places sur chacun. Devant, au bout du banc ; au fond, contre le comptoir, plus petit et
+  // derrière qui est assis devant. Le jour, les deux clients tiennent les places du fond : ils les laissent à qui s'y
+  // assoit. Assis, on passe devant le banc et le bord de la table. size : la profondeur du siège (la taille) ; place : où
+  // attend son plat, sur la table.
   const LANE = { bench: 1032, table: 1034, counter: 881, mezz: MEZ.front };
-  const benchSeats = [
+  const benchFront = [
     span(470, 518, 945, { seat: true, size: 985, place: [603, 912], face: 1, stand: [null, 1052] }),
     span(822, 870, 945, { seat: true, size: 985, place: [745, 912], face: -1, stand: [null, 1052] }),
   ];
-  // Le fauteuil, sous la fenêtre (ses accoudoirs cachent le bas de qui s'y assoit) ; le pouf et le coussin du coin salon.
+  const benchBack = [
+    span(506, 522, 884, { seat: true, size: 925, place: [600, 832], face: 1, stand: [null, 896] }),
+    span(818, 834, 884, { seat: true, size: 925, place: [738, 832], face: -1, stand: [null, 896] }),
+  ];
+  const benchSeats = [...benchFront, ...benchBack];
+  // Le fauteuil, sous la fenêtre (assis, on est devant lui, les jambes qui pendent) ; le pouf et le coussin du coin salon.
   const armchair = span(1372, 1418, 792, { seat: true, size: 830, stand: [null, 852] });
   const pouf = span(1396, 1450, 914, { seat: true, size: 975, stand: [null, 1030] });
   const cushion = span(1112, 1160, 972, { seat: true, size: 1000, stand: [null, 1030] });
@@ -231,7 +245,8 @@
   const sideTable = span(1372, 1508, 424);
   const mantel = span(1568, 1836, 283);
   const mezzFloor = span(MEZ.x1, MEZ.x2, MEZ.back + 1);
-  atLane(LANE.bench, ...benchSeats);
+  atLane(LANE.bench, ...benchFront);
+  atLane(LANE.bench - 0.5, ...benchBack);
   atLane(LANE.table, tableTop);
   atLane(LANE.counter, counterTop, ...shelves);
   atLane(843, armchair, logsTop);
@@ -866,7 +881,12 @@
     const head = y - 150;
     const key = `assis-${person.id}`;
     if (ground === sofa) say(key, x, head, pick(["Moelleux. Trop. On ne se relève plus.", "La peau de mouton gratte un peu.", "Le meilleur siège du chalet. Le plus près du feu."], person, t), t, { dur: 2.4 });
-    else if (benchSeats.includes(ground)) say(key, x, head, pick(["En bout de banc. La place des retardataires.", "Le banc grince. C'est un ancien.", "Ça sent la fondue. C'est bon signe.", "Assis. Il ne manque que le caquelon."], person, t), t, { dur: 2.2 });
+    else if (benchBack.includes(ground)) {
+      // Le jour, le client du fond cède sa place : c'est l'autre qui le dit.
+      const other = benchBack.indexOf(ground) ? 0 : 1;
+      if (!tableGone(t) && !seatTaken(benchBack[other])) say(other ? "client2" : "client1", EATERS[other][1], 760, pick(["Il est parti chercher du pain. Assieds-toi.", "Sa fondue refroidit. Profites-en.", "Tu as pris sa place. Il ne dira rien."], person, t), t, { dur: 2.4 });
+      else say(key, x, head, pick(["Au fond du banc. Dos au comptoir.", "Coincé contre le comptoir. Douillet.", "Le fromage est plus près, d'ici."], person, t), t, { dur: 2.2 });
+    } else if (benchSeats.includes(ground)) say(key, x, head, pick(["En bout de banc. La place des retardataires.", "Le banc grince. C'est un ancien.", "Ça sent la fondue. C'est bon signe.", "Assis. Il ne manque que le caquelon."], person, t), t, { dur: 2.2 });
     else if (ground === armchair) say(key, x, head, pick(["Le fauteuil t'avale. Tu te laisses faire.", "Le plaid gratte. Le fauteuil s'en fiche.", "D'ici, on voit tout le chalet. Et la neige."], person, t), t, { dur: 2.2 });
     else if (ground === pouf) say(key, x, head, pick(["Le pouf s'affaisse. Toi aussi.", "Un pouf en laine. Il fait « pfff ».", "Bas, mais moelleux."], person, t), t, { dur: 2.2 });
     else if (ground === cushion) say(key, x, head, pick(["Par terre, sur un coussin. La place du chat.", "Les pieds vers la lanterne. Parfait.", "Le coussin à carreaux. Il a vu des siestes."], person, t), t, { dur: 2.2 });
@@ -879,7 +899,8 @@
     } else if (ground === tableTop) {
       sfx("clink", x, 800, 0.6);
       bump("lustre", t, 0.03);
-      if (!tableGone(t)) say("client1", EATERS[0][1], 760, pick(["Hé ! La fondue !", "On mange, là.", "Il marche dans les assiettes…"], person, t), t, { dur: 2.2 });
+      const eater = [0, 1].find((i) => !seatTaken(benchBack[i]));
+      if (!tableGone(t) && eater !== undefined) say(eater ? "client2" : "client1", EATERS[eater][1], 760, pick(["Hé ! La fondue !", "On mange, là.", "Il marche dans les assiettes…"], person, t), t, { dur: 2.2 });
     } else if (shelves.includes(ground)) {
       sfx("clink", x, ground.y1 / K, 0.5);
     } else if (ground === mantel) {
@@ -973,9 +994,12 @@
   const SOFA_FRONT = { x1: 1150, x2: 1320 };
   // S'asseoir d'un geste : ↓ juste devant le bout d'un banc, le pouf ou le coussin, ou contre le fauteuil. Assis là, ↑
   // (ou ← →, ou sauter) relève, à l'endroit d'où l'on vient.
+  // Au fond d'un banc : ↓ le long du banc, entre lui et le comptoir.
   const QUICK = [
-    { seat: benchSeats[0], x1: 440, x2: 548, lane1: 1044, lane2: 1072 },
-    { seat: benchSeats[1], x1: 798, x2: 912, lane1: 1044, lane2: 1072 },
+    { seat: benchFront[0], x1: 440, x2: 548, lane1: 1044, lane2: 1072 },
+    { seat: benchFront[1], x1: 798, x2: 912, lane1: 1044, lane2: 1072 },
+    { seat: benchBack[0], x1: 404, x2: 556, lane1: 884, lane2: 1012 },
+    { seat: benchBack[1], x1: 790, x2: 944, lane1: 884, lane2: 1012 },
     { seat: armchair, x1: 1330, x2: 1460, lane1: 840, lane2: 866 },
     { seat: cushion, x1: 1070, x2: 1206, lane1: 1020, lane2: 1046 },
     { seat: pouf, x1: 1350, x2: 1500, lane1: 1020, lane2: 1046 },
@@ -1052,8 +1076,6 @@
     { id: "tambour", base: 996, x: 1114.97, y: 800.6, w: 235.93, h: 204.79, sx: 0, sy: 1162, sw: 394, sh: 342 },
     { id: "pouf", base: 998, x: 1341.32, y: 889.22, w: 159.28, h: 110.78, sx: 398, sy: 1162, sw: 266, sh: 185 },
     { id: "coussin", base: 1016, x: 1072.46, y: 907.19, w: 125.75, h: 114.37, sx: 668, sy: 1162, sw: 210, sh: 191 },
-    // Les accoudoirs et le devant de l'assise du fauteuil : seulement devant qui y est assis (un cran derrière eux).
-    { id: "fauteuil-devant", base: 843.5, x: 1302.4, y: 702.4, w: 183.23, h: 141.92, sx: 882, sy: 1162, sw: 306, sh: 237 },
   ].map((c) => ({ ...c, lane: c.base, x1: c.x, y1: c.y, x2: c.x + c.w, y2: c.y + c.h, cover: true }));
   function paintCover(ctx, cv) {
     if (cv.room) {
@@ -1086,10 +1108,9 @@
     const y = b.y / K;
     const s = bodyScale(b);
     const half = 40 * s;
-    // Assis, les jambes pendent devant le siège, comme sur une chaise : rien ne repasse devant elles. Sur le canapé de la
-    // mezzanine, la rambarde est devant (la boîte descend jusqu'aux pieds) ; dans le fauteuil, seuls les accoudoirs, au-dessus
-    // de l'assise, repassent devant (la boîte s'arrête juste au-dessus du siège : jambes et fesses par-dessus le devant).
-    const y2 = !b.sit ? y + 6 : b.ground === sofa ? y + 22 * s / K : b.ground === armchair ? y - 3 : y + 6;
+    // Assis, on est devant son siège (le fauteuil compris), les jambes qui pendent comme sur une chaise. Sur le canapé de la
+    // mezzanine seulement, la rambarde est devant : la boîte descend jusqu'aux pieds.
+    const y2 = b.sit && b.ground === sofa ? y + 22 * s / K : y + 6;
     return { lane: depthLane(b), x1: x - half, x2: x + half, y1: y - (topOf(p) + 30) * s / K, y2 };
   }
   // Les habitants : une scène de choses à dessiner, chacune avec sa profondeur et sa boîte.
@@ -1163,7 +1184,7 @@
   const SLEEP_LIFT = 14;
   const liftAt = (x, lane) => (lane < 850 ? CAILLEBOTIS * (1 - smooth(1000, 1040, x)) : 0);
   const serverHead = () => serverPos.lane - serverPos.lift - topOf(SERVER.person) * serverPos.s / K - 40;
-  const serverAsleep = (t) => asleep("serveur", Math.floor(t / 60) * 60) && t - fx.order > 12 && t - fx.wake > WAKE_FOR;
+  const serverAsleep = (t) => (nightAt(t) || asleep("serveur", Math.floor(t / 60) * 60)) && t - fx.order > 12 && t - fx.wake > WAKE_FOR;
   const RUSH = 3.2;
   let serverLocal = null;
   let serverSaid = "";
@@ -1217,7 +1238,7 @@
     SERVER.person.body.sit = serverPos.sleeping;
     pose(SERVER, moving, d, moving ? 80 * rate : 0, dt);
     const key = `${Math.floor(t / period)}-${r.stop}`;
-    const nobody = (r.stop === "table" && tableGone(t)) || (r.stop === "canape" && readerAsleep(t));
+    const nobody = (r.stop === "table" && tableGone(t)) || (r.stop === "canape" && (readerGone(t) || readerAsleep(t)));
     if (r.stop && SERVER_AT[r.stop] && r.since < 0.3 && serverSaid !== key && !serverPos.sleeping && !nobody) {
       serverSaid = key;
       const lines = SERVER_AT[r.stop];
@@ -1250,14 +1271,16 @@
   }
 
   // ---------- Les clients ----------
-  const tableGone = (t) => asleep("tablee", Math.floor(t / 60) * 60);
+  const tableGone = (t) => nightAt(t) || asleep("tablee", Math.floor(t / 60) * 60);
   const readerAsleep = (t) => asleep("lectrice", Math.floor(t / 60) * 60);
+  const readerGone = (t) => nightAt(t);
   // Le caquelon, entre les deux assiettes de devant ; les deux clients, au fond de chaque banc (leur profondeur : 925).
   const POT = { x: 674, y: 936 };
   const EATERS = [[EATER_L, 514, 1], [EATER_R, 826, -1]];
   const EATER_Y = 884;
   const EATER_SIZE = 925;
   const EATER_LINES = ["Mon pain ! Il est tombé !", "Qui perd son pain fait la vaisselle.", "Encore un peu de fromage ?", "On commande une raclette après ?", "Il fait bon, ici.", "Ma fourchette, c'est la bleue."];
+  const seatTaken = (seat) => lastCrowd.some((p) => p.body.sit && p.body.ground === seat);
   function addClients(t, now, dt) {
     if (!tableGone(t)) {
       pose(EATER_L, false, 1, 0, dt);
@@ -1265,7 +1288,9 @@
       EATER_L.person.body.sit = true;
       EATER_R.person.body.sit = true;
       const s = scaleAt(EATER_SIZE);
-      for (const [n, x, d] of EATERS) {
+      for (const [i, [n, x, d]] of EATERS.entries()) {
+        // Un joueur assis à sa place : il s'est levé (chercher du pain), il revient quand elle se libère.
+        if (seatTaken(benchBack[i])) continue;
         const half = 44 * s;
         add(LANE.bench, x - half, EATER_Y - (topOf(n.person) + 30) * s / K, x + half, EATER_Y + 6, (ctx) => {
           drawPerson(ctx, n, x, EATER_Y, s, now);
@@ -1273,9 +1298,10 @@
         });
       }
       const slot = Math.floor(t / 19);
-      if (t % 19 < 0.05) say(slot % 2 ? "client2" : "client1", EATERS[slot % 2][1], 760, EATER_LINES[hash(`e${slot}`) % EATER_LINES.length], t, { dur: 2.6 });
+      if (t % 19 < 0.05 && !seatTaken(benchBack[slot % 2])) say(slot % 2 ? "client2" : "client1", EATERS[slot % 2][1], 760, EATER_LINES[hash(`e${slot}`) % EATER_LINES.length], t, { dur: 2.6 });
     }
-    // La lectrice, sur le canapé, au coin du feu ; la nuit, elle dort sous la peau de mouton.
+    // La lectrice, sur le canapé, au coin du feu ; tard, elle dort sous la peau de mouton ; la nuit, elle est partie.
+    if (readerGone(t)) return;
     pose(READER, false, 1, 0, dt);
     READER.person.body.sit = true;
     const sleeping = readerAsleep(t);
