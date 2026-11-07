@@ -1082,4 +1082,15 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.equal((T.match(/renderOrder = ORDRE_SOL;/g) || []).length, 2, "la grille, les anneaux et le terrain fin ont tous le rang du sol");
   assert.match(source("eau"), /renderOrder = 1;/, "l'eau reste après le sol");
 }
+// Ce qui est caché ne se dessine pas (occultation.js) : la caméra ne peut bouger, avant qu'on redessine, que bien moins que la marge des boîtes essayées ;
+// rendu.js donne la caméra de l'image aux crochets des matières.
+{
+  const O = source("occultation");
+  const lire = (nom) => +O.match(new RegExp(`\\b${nom} = ([\\d.]+)`))[1];
+  assert.ok(lire("PAS_MAX") * 10 <= lire("MARGE"), "la caméra bouge bien moins que la marge en mètres");
+  assert.ok(lire("ANGLE_MAX") * 3 <= lire("MARGE_ANGLE"), "et bien moins que la marge en angle");
+  assert.match(source("rendu"), /h\.avant\(scene, pvSans, [^)]*\), camera\)/, "les crochets des matières reçoivent la caméra");
+  // La cabane du chemin de Coot's est fondue, telle quelle.
+  assert.match(source("environs"), /K\.fusionnerTelQuel\(cabane\(\)\)/, "la cabane est fondue");
+}
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

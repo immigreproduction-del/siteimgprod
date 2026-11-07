@@ -48,7 +48,7 @@ export function creerOccultation({ renderer, scene, version = () => 0 }) {
   const matBoite = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   const libres = [];
   const prendreRequete = () => libres.pop() || gl.createQuery();
-  // La profondeur de ce qui ne bouge pas, à la taille de l'image (une toile d'un octet, qu'on ne peint jamais).
+  // La profondeur de ce qui ne bouge pas, à la définition des matières (une toile d'un octet, qu'on ne peint jamais) : les mêmes pixels, les mêmes jours entre les maisons.
   let cible = null;
 
   let candidats = [], terrain = [], image = 0, nEnfants = -1, prochainChoix = 0, posee = 0, aFaire = null, actif = false;
@@ -105,7 +105,9 @@ export function creerOccultation({ renderer, scene, version = () => 0 }) {
 
   // La prise : la profondeur de ce qui ne bouge pas, puis la boîte de chaque maison contre elle.
   function prendre(camera) {
-    renderer.getDrawingBufferSize(tailleImage);
+    const g = renderer.getRenderTarget();
+    if (g) tailleImage.set(g.width, g.height);
+    else renderer.getDrawingBufferSize(tailleImage);
     if (!cible || cible.width !== tailleImage.x || cible.height !== tailleImage.y) {
       cible?.dispose();
       cible = new THREE.WebGLRenderTarget(tailleImage.x, tailleImage.y, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: true, stencilBuffer: false });
