@@ -2123,11 +2123,11 @@
      à la 3D de fabriquer : la vitre est toute blanche, rien ne bouge, l'image peut s'y figer sans qu'on le voie. */
   const BRUME = { monte: 0.9, min: 1800, tient: 6500, descend: 0.9 };
   /* Combien elle peut tenir : le temps de travail de la 3D la dernière fois (etapes.js, finirTravail), plus de quoi ne pas déborder d'un
-     cheveu (sinon, pour quelques millisecondes, il faudrait toute une seconde brume). La première fois, on ne sait pas : BRUME.tient. */
+     cheveu (sinon, pour quelques millisecondes, il faudrait toute une seconde brume). La première fois, on ne sait pas : BRUME.tient. Jamais moins que BRUME.tient : une visite froide après une chaude (4 s de travail, puis 5) ne déborde pas, et la brume se lève de toute façon dès que la 3D est prête. */
   function tenueDeLaBrume() {
     let t = 0;
     try { t = Number(localStorage.getItem("armadillo3d-travail")) || 0; } catch {}
-    return t > 0 ? clamp(t + 1800, 5000, 9500) : BRUME.tient;
+    return t > 0 ? clamp(t + 1800, BRUME.tient, 9500) : BRUME.tient;
   }
   const PAYS = { premier: 4, entre: 3.4, dernier: 2.6 };
   const LANTERNE = { periode: 1.15, debut: 0.6, vitesse: 1900 };
