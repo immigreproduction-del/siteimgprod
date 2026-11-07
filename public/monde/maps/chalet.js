@@ -1255,18 +1255,13 @@
     const half = 40 * s;
     const top = feet - (topOf(SERVER.person) + 40) * s / K;
     // Assis, ses jambes passent devant ses pieds : la boîte (que le comptoir recouvre) descend d'autant.
+    // Ce qu'il porte (un caquelon vers la table, un chocolat vers la mezzanine), dans la main, sans y goûter.
+    const carry = !serverPos.sleeping && serverPos.carry;
+    if (!carry) SERVER.person.drink = null;
+    else if (SERVER.person.drink?.i !== carry) SERVER.person.drink = { i: carry, at: now, until: now + 1e9, ready: 0, carry: true };
     add(lane, x - half, top, x + half, feet + (serverPos.sleeping ? 60 : 6), (ctx) => {
       drawPerson(ctx, SERVER, x, feet, s, now);
       if (serverPos.sleeping) snores(ctx, P(x), P(feet) - topOf(SERVER.person) * s, s, now);
-      // Ce qu'il porte : un caquelon vers la table, un chocolat vers la mezzanine.
-      const Art = window.WorldArt;
-      const carry = serverPos.carry;
-      if (!Art || !carry || serverPos.sleeping) return;
-      ctx.save();
-      ctx.translate(P(x) + d * 20 * s, P(feet) - topOf(SERVER.person) * s * 0.42 + Math.sin(t * 9) * 1.2);
-      ctx.scale(s * 0.95, s * 0.95);
-      Art.drawDrink(ctx, carry, 0, 0, 1, 0, d);
-      ctx.restore();
     });
   }
 
@@ -1303,21 +1298,14 @@
     pose(READER, false, 1, 0, dt);
     READER.person.body.sit = true;
     const sleeping = readerAsleep(t);
+    // Son chocolat, dans la patte : une gorgée de temps en temps (art.js, toutes les 9 s), déjà à moitié bu.
+    if (sleeping) READER.person.drink = null;
+    else READER.person.drink ||= { i: "chocolat-chalet", at: performance.now() - 4e8, until: performance.now() + 5e8, ready: 0 };
     const s = scaleAt(LANE.mezz);
     // Sa boîte descend jusqu'aux pattes et à la queue : la rambarde repasse devant elles, comme devant un joueur assis.
     add(LANE.mezz, 1110 - 64 * s, 432 - (topOf(READER.person) + 30) * s / K, 1110 + 50 * s, 432 + 30 * s / K, (ctx) => {
       drawPerson(ctx, READER, 1110, 432 + (sleeping ? 4 : 0), s, now);
       if (sleeping) snores(ctx, P(1110), P(432) - topOf(READER.person) * s, s, now);
-      else {
-        // Son chocolat : une gorgée de temps en temps.
-        const Art = window.WorldArt;
-        const sip = (t % 14) < 1.6;
-        ctx.save();
-        ctx.translate(P(1110) + 20 * s, P(432) - topOf(READER.person) * s * (sip ? 0.62 : 0.38));
-        ctx.scale(s * 0.95, s * 0.95);
-        Art?.drawDrink(ctx, "chocolat-chalet", 0, 0, 0.6, sip ? -0.5 : 0, 1);
-        ctx.restore();
-      }
     });
     if (!sleeping && t % 27 < 0.05) say("lectrice", 1110, 300, ["Chut. Le chapitre est bon.", "Ce feu, c'est mieux que la télé.", "Le serveur m'a promis un autre chocolat.", "Encore trois pages. Puis trois autres."][Math.floor(t / 27) % 4], t, { dur: 2.6 });
   }

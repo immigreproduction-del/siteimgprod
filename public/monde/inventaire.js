@@ -764,11 +764,11 @@
     ctx.drawImage(heldImage(id, stage), 0, 0, 64, 64);
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    FX[id]?.(ctx, t, level, stage);
+    if (!window.WorldArt?.measuring?.()) FX[id]?.(ctx, t, level, stage);
     ctx.restore();
   }
   window.WorldArt?.defineDrinks?.(
-    Object.fromEntries(Object.keys(PRODUCTS).map((id) => [`sac-${id}`, { glass: "sac", id }])),
+    Object.fromEntries(Object.keys(PRODUCTS).map((id) => [`sac-${id}`, { glass: "sac", id, food: !PRODUCTS[id].drink }])),
     { sac: drawHeld },
   );
 

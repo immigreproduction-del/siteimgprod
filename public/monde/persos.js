@@ -437,10 +437,16 @@
   // objet tenu (l'arrosoir, arrosoir.js) y soit accroché, quelle que soit la pose.
   let grip = null;
   const gripAt = (ctx, [x, y]) => { const m = ctx.getTransform(); grip = { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }; };
-  // Le verre du jeu, tenu en (x, y) : il reste droit (penché vers la bouche pendant la gorgée).
+  // Le verre du jeu, la main en (x, y) : pris par son anse ou autour de son corps (art.js, drawHeld), la patte
+  // dessinée ensuite par-dessus. Il reste droit, penché vers la bouche pendant la gorgée (un plat, bien moins).
   function cup(ctx, s, x, y, tilt, k = 0.85) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(k, k);
-    window.WorldArt.drawDrink(ctx, s.drink.i, s.mug ? 5 : 1.5, 3, s.level, 0, -1);
+    const Art = window.WorldArt;
+    ctx.save(); ctx.translate(x, y);
+    // Un plat ou un sandwich ne se penche presque pas : seule la part « gorgée » de tilt est réduite.
+    if (Art.isFood?.(s.drink.i)) tilt += s.sip * 0.6;
+    ctx.rotate(tilt + Math.sin(s.t * 2.1) * 0.03); ctx.scale(k, k);
+    if (Art.drawHeld) Art.drawHeld(ctx, s.drink.i, s.level, 0, -1);
+    else Art.drawDrink(ctx, s.drink.i, s.mug ? 5 : 1.5, 3, s.level, 0, -1);
     ctx.restore();
   }
   function shoe(ctx, x, y, ang, base, sole, k = 1) {
@@ -576,7 +582,7 @@
       tube(ctx, arms[1], 3.4, limb, true);
       const hand = arms[1][arms[1].length - 1];
       gripAt(ctx, hand);
-      if (s.drink) cup(ctx, s, hand[0] + 0.6, hand[1] + 1.4, -s.sip * 0.9 - rot);
+      if (s.drink) cup(ctx, s, hand[0], hand[1] + 0.4, -s.sip * 0.9 - rot);
       if (flips(s)) finger(ctx, s, hand[0], hand[1], "#ffffff", 1.5); else glove(ctx, hand[0], hand[1], "#ffffff");
       ctx.restore();
       ctx.restore();
@@ -661,7 +667,7 @@
       hat(ctx, s.look.h, { x: 0.5, y: -49, w: 27, ear: [-10.5, -37], mouth: [7.6, -28] }, t);
       const hand = toward(12.5, -23, arms[1], 6.5);
       gripAt(ctx, hand);
-      if (s.drink) cup(ctx, s, hand[0] + 0.6, hand[1] + 1, -s.sip * 0.9 - tilt - spin);
+      if (s.drink) cup(ctx, s, hand[0], hand[1] + 0.4, -s.sip * 0.9 - tilt - spin);
       tube(ctx, [[12.5, -23], hand], 5.5, pale);
       if (flips(s)) finger(ctx, s, hand[0], hand[1] - 1, pale, 1.6);
       ctx.restore();
@@ -806,7 +812,7 @@
       const na = chain(1.8, -13.5, A[1].a, 5.6, A[1].a + A[1].e, 5.2);
       tube(ctx, na, 3.8, col);
       gripAt(ctx, na[2]);
-      if (s.drink) cup(ctx, s, na[2][0] + 0.6, na[2][1] + 1.2, -s.sip * 0.9 - lean);
+      if (s.drink) cup(ctx, s, na[2][0], na[2][1] + 0.4, -s.sip * 0.9 - lean);
       if (flips(s)) finger(ctx, s, na[2][0], na[2][1], light, 1.4); else ball(ctx, light, na[2][0], na[2][1], 2.2, 2);
       ctx.restore();
       ctx.restore();
@@ -907,7 +913,7 @@
         gripAt(ctx, e);
         if (s.drink) {
           ctx.save(); ctx.translate(e[0], e[1]); ctx.scale(1 / g.sx, 1 / g.sy);
-          cup(ctx, s, 0.6, 1, -s.sip * 0.9 - g.lean);
+          cup(ctx, s, 0, 0.4, -s.sip * 0.9 - g.lean);
           ctx.restore();
         }
         tube(ctx, [[17, -9], e], 4.6, col);
@@ -1105,7 +1111,7 @@
       tube(ctx, near, 2.6, metal);
       ball(ctx, metal, near[1][0], near[1][1], 1.4, 1.4, 0, 0.7);
       gripAt(ctx, near[2]);
-      if (s.drink) cup(ctx, s, near[2][0] + 0.4, near[2][1] + 2.4, -s.sip * 0.9 - lean);
+      if (s.drink) cup(ctx, s, near[2][0], near[2][1] + 0.8, -s.sip * 0.9 - lean);
       if (flips(s)) finger(ctx, s, near[2][0], near[2][1], metal, 1.45); else claw(ctx, ...near[2], A[1].a + A[1].e);
       ctx.restore();
     },
@@ -1245,7 +1251,7 @@
     if (paws?.[0] === "hold") {
       raised(shoulderF, mix(1.55, 2.5, s.cheer), tint(fur, -0.15), tint(white, -0.08));
       const e = toward(shoulderN[0], shoulderN[1], mix(1.45 + s.sip * 0.4, 2.6, s.cheer), 7);
-      cup(ctx, s, e[0] + 0.2, e[1] + 1.2, -s.sip * 0.7, 0.8);
+      cup(ctx, s, e[0], e[1] + 0.4, -s.sip * 0.7, 0.8);
       raised(shoulderN, mix(1.45 + s.sip * 0.4, 2.6, s.cheer), fur, white);
     } else if (paws) {
       const e = raised(shoulderN, paws[1], fur, white);

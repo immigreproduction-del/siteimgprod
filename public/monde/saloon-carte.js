@@ -20,6 +20,7 @@
     ctx.lineWidth = width;
   }
   function steam(ctx, x, y, n = 2) {
+    if (window.WorldArt?.measuring?.()) return; // la vapeur ne compte pas dans la prise (art.js, gripOf)
     const t = clock();
     ctx.strokeStyle = "rgba(255, 255, 255, .75)";
     ctx.lineWidth = 1.1;
