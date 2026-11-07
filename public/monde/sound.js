@@ -2758,7 +2758,7 @@
     // Dans la voiture, il monte par le plancher ; dehors, on ne l'entend qu'à peine sous le roulement (toute la rame passe : bien plus d'essieux).
     function battement(t, g, pan, vit, dans) {
       const out = placeIci(g, pan);
-      const k = Math.pow(clamp(vit / 12, 0.08, 1.15), 0.7) * (0.85 + 0.3 * Math.random()) * (0.42 + 0.58 * dans);
+      const k = Math.pow(clamp(vit / 12, 0.08, 1.15), 0.7) * (0.85 + 0.3 * Math.random()) * (0.56 + 0.44 * dans);
       const monte = 0.03 + 0.02 * Math.random(), tient = 0.11, fin = t + monte + tient * 5;
       const enveloppe = (gain, v) => {
         gain.gain.setValueAtTime(0, t);
@@ -2773,7 +2773,7 @@
       fl.frequency.value = 210;
       fl.Q.value = 0.6;
       const g1 = ctx.createGain();
-      enveloppe(g1, 0.5 * k);
+      enveloppe(g1, 0.375 * k);
       src.connect(fl);
       fl.connect(g1);
       g1.connect(out);
@@ -2783,7 +2783,7 @@
       o.frequency.setValueAtTime(72, t);
       o.frequency.exponentialRampToValueAtTime(52, t + monte + tient * 3);
       const g2 = ctx.createGain();
-      enveloppe(g2, 0.22 * k);
+      enveloppe(g2, 0.165 * k);
       o.connect(g2);
       g2.connect(out);
       o.start(t);
