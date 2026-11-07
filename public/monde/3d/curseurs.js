@@ -7,7 +7,7 @@
    ouverture, et rien ne tourne à chaque image. Le haut du fichier ne dépend ni du navigateur ni de Three.js (les essais le lisent dans node). */
 
 // Les modules qui rangent des réglages. Un nouveau module qui exporte un REGLAGES_* s'ajoute ici : tous ses REGLAGES_* viennent alors au panneau.
-export const MODULES = ["rendu", "ciel", "meteo", "scenes", "cadres", "scene", "cavaliere", "portes", "routes", "directeur"];
+export const MODULES = ["rendu", "ciel", "meteo", "scenes", "cadres", "scene", "cavaliere", "portes", "portails", "routes", "directeur"];
 
 // L'ordre et le titre des groupes : d'abord ce qui fait l'image, puis la caméra, puis la ville. Un groupe inconnu vient à la fin, sous son nom.
 export const TITRES = {
@@ -21,6 +21,7 @@ export const TITRES = {
   REGLAGES_EFFACEMENT: "Ce qui cache le perso",
   REGLAGES_CAVALIERE: "La vue cavalière",
   REGLAGES_PORTES: "Les repères des portes",
+  REGLAGES_PORTAILS: "La porte du saloon (le dedans vu de la rue)",
   REGLAGES_ROUTES: "Les routes et le pays",
   REGLAGES_VIE: "La vie de la ville",
 };

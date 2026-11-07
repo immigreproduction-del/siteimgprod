@@ -31,7 +31,7 @@ export const REGLAGES_SCENES = {
   pied: { nom: "Hauteur du lieu dans l'image (−1 en bas, 1 en haut)", v: -0.22, min: -0.8, max: 0.4, pas: 0.02 },
   dSuivi: { nom: "Hors des lieux : distance de la caméra (m)", v: 24, min: 8, max: 60, pas: 0.5 },
   poteauxPres: { nom: "Un poteau du télégraphe s'efface au premier plan, à moins de cette part de la distance au perso", v: 0.95, min: 0, max: 1, pas: 0.05 },
-  poteauxMilieu: { nom: "… et s'il tombe dans cette part du milieu de l'image (0 : jamais, 1 : partout)", v: 0.72, min: 0, max: 1, pas: 0.05 },
+  poteauxMilieu: { nom: "… et s'il tombe dans cette part du milieu de l'image (0 : jamais, 1 : partout)", v: 0.72, min: 0, max: 1, pas: 0.01 },
 };
 const R = REGLAGES_SCENES;
 
