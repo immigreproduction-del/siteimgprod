@@ -502,7 +502,7 @@ cadreur.entrer(idEntree);
 // Les repères des portes, sur la caméra active (portes.js).
 const reperes = creerReperesPortes({ PIECES, sol: (x, z, yMax) => solSous(solides, x, z, yMax), occultants: (piece) => (piece ? piece.occultants : occultants) });
 // Les scènes du dehors (scenes.js), avec la même bascule ; leur fondu croisé se pose par-dessus la toile.
-const scenes = creerScenes({ bascule, hauteur: R.hauteurFine });
+const scenes = creerScenes({ bascule, hauteur: R.hauteurFine, poteaux: occultants.filter((o) => o.poteau) });
 scenes.preparer(toile);
 // Dedans, en vue cavalière (cavaliere.js) : la pièce à la place du bâtiment, le dehors voilé autour.
 const cav = creerCavaliere({ fov: CAMERAS.cavaliere.fov, pied: CAMERAS.cavaliere.pied, bascule });

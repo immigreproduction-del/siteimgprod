@@ -30,6 +30,8 @@ export const REGLAGES_SCENES = {
   marge: { nom: "Marge autour du perso, au bord de l'image (part de l'écran)", v: 0.14, min: 0, max: 0.5, pas: 0.01 },
   pied: { nom: "Hauteur du lieu dans l'image (−1 en bas, 1 en haut)", v: -0.22, min: -0.8, max: 0.4, pas: 0.02 },
   dSuivi: { nom: "Hors des lieux : distance de la caméra (m)", v: 24, min: 8, max: 60, pas: 0.5 },
+  poteauxPres: { nom: "Un poteau du télégraphe s'efface au premier plan, à moins de cette part de la distance au perso", v: 0.95, min: 0, max: 1, pas: 0.05 },
+  poteauxMilieu: { nom: "… et s'il tombe dans cette part du milieu de l'image (0 : jamais, 1 : partout)", v: 0.72, min: 0, max: 1, pas: 0.05 },
 };
 const R = REGLAGES_SCENES;
 
@@ -61,21 +63,18 @@ export const TRANSITIONS = {
    des voies), pour qu'elle ne se pose pas derrière une façade qu'il faudrait couper. rue : le sens de la rue, pour le travelling. */
 const SCENES = [
   {
-    // Le quai, vu de l'autre côté des voies comme la gare du Kafmonde 2D : le perron, l'enseigne, les tonneaux, jusqu'au château d'eau. Il est long : on le longe.
+    /* Le quai, vu de l'autre côté des voies comme la gare du Kafmonde 2D : le perron, l'enseigne, les tonneaux. Il est long : on le longe. Il s'arrête
+       avant le château d'eau : vu d'ici, ses pieds remplissaient le cadre et cachaient le perso ; le bout du quai est au dispensaire. */
     id: "quai", nom: "Le quai de gare", lacet: 1.18, tangage: 0.2, haut: 7.5,
-    zone: [[40, 40], [190, 40], [190, 186], [136, 186], [136, 432], [92, 432], [92, 560], [40, 560]], sol: rect(62, 170, 180, 352),
+    zone: [[40, 40], [190, 40], [190, 186], [136, 186], [136, 358], [92, 358], [92, 560], [40, 560]], sol: rect(62, 170, 180, 352),
     couloir: rect(-200, -200, 60, 700), rue: [0, 1],
   },
   {
-    // Le passage du château d'eau, entre la gare et le dispensaire, vu de la rue : la cuve au fond, le quai et les voies derrière.
-    id: "chateau", nom: "Le château d'eau", lacet: -1.8, tangage: 0.2, haut: 13,
-    zone: rect(136, 352, 176, 432), sol: rect(70, 352, 190, 432),
-    couloir: rect(190, 300, 360, 425),
-  },
-  {
-    // Le dispensaire de face, presque comme le dessin du Kafmonde (capture 40) : le porche, les bancs, l'annexe à droite, le château d'eau derrière.
-    id: "dispensaire", nom: "Le dispensaire", lacet: -1.2, tangage: 0.3, haut: 7.5,
-    zone: rect(168, 430, 268, 524), sol: rect(150, 432, 215, 545),
+    /* Le dispensaire de face, presque comme le dessin du Kafmonde (capture 40) : le porche, les bancs, l'annexe à droite, le château d'eau derrière.
+       Le passage du château d'eau, entre la gare et lui, et le bout du quai sont dans la même scène, du même côté : en allant du quai au dispensaire,
+       un seul passage (il y en avait deux en une seconde), et le château est toujours derrière le perso, jamais devant. */
+    id: "dispensaire", nom: "Le dispensaire et le château d'eau", lacet: -1.25, tangage: 0.3, haut: 9,
+    zone: [[92, 358], [136, 358], [136, 352], [176, 352], [176, 430], [268, 430], [268, 524], [168, 524], [168, 432], [92, 432]], sol: rect(125, 362, 215, 545),
     couloir: rect(176, 380, 700, 900),
   },
   {
@@ -86,7 +85,8 @@ const SCENES = [
   },
   {
     // Devant le saloon : les battants de face (le pan coupé regarde le carrefour), l'hôtel à droite, la grande rue qui part.
-    id: "saloon", nom: "Devant le saloon", lacet: 0.79, tangage: 0.2, haut: 10,
+    // Un peu plus de l'ouest qu'en face (0,79) : le poteau du carrefour sortait au milieu de l'image (il s'efface aussi au premier plan) ; la grande rue file mieux derrière.
+    id: "saloon", nom: "Devant le saloon", lacet: 0.9, tangage: 0.2, haut: 10,
     zone: [[242, 290], [340, 290], [340, 412], [242, 412]], sol: [[240, 280], [330, 260], [340, 400], [226, 410]],
     couloir: [[150, 300], [300, 300], [300, 700], [150, 700]],
   },
@@ -110,8 +110,8 @@ const SCENES = [
     couloir: rect(200, 296, 860, 412),
   },
   {
-    // Le bureau du shérif, au bout de la rue, de face ; la potence à gauche.
-    id: "sherif", nom: "Le bureau du shérif", lacet: 1.0, tangage: 0.2, haut: 7,
+    // Le bureau du shérif, au bout de la rue, de face ; la potence à gauche. Plus du sud qu'avant (1,0) : la fausse façade des pompes funèbres occupait le premier plan.
+    id: "sherif", nom: "Le bureau du shérif", lacet: 0.65, tangage: 0.2, haut: 7,
     zone: rect(812, 220, 900, 330), sol: rect(830, 240, 890, 310),
     couloir: rect(640, 322, 860, 420),
   },
@@ -163,8 +163,9 @@ const VOLUMES = [
 ];
 const dansUnVolume = (x, y, z) => VOLUMES.some((o) => y < o.haut && (o.r ? Math.hypot(x - o.centre[0], z - o.centre[1]) < o.r : dansPoly(o.poly, x, z)));
 
-/* bascule : celle de main.js (les caméras droites s'inclinent un peu quand on regarde de haut) ; hauteur : le sol sous un point. */
-export function creerScenes({ bascule, hauteur = () => 0 }) {
+/* bascule : celle de main.js (les caméras droites s'inclinent un peu quand on regarde de haut) ; hauteur : le sol sous un point ;
+   poteaux : les poteaux du télégraphe de la grande rue (decor.js), des occultants. */
+export function creerScenes({ bascule, hauteur = () => 0, poteaux = [] }) {
   const essai = new THREE.PerspectiveCamera(24, 1, 0.5, 9000);
   const v = new THREE.Vector3(), T = new THREE.Vector3();
   const caches = new Map();
@@ -415,11 +416,32 @@ export function creerScenes({ bascule, hauteur = () => 0 }) {
     voile.ctx = c.getContext("2d");
   }
 
+  /* Les poteaux du télégraphe tombaient au milieu des cadres (l'allée, devant le saloon) : celui qui est planté devant le perso (plus près de
+     l'objectif que lui), et pas au bord de l'image, s'efface comme une maison qui cache le perso (scene.js, efface, o.premierPlan) : coupé à
+     hauteur de hanche, on garde son pied. Tout près de l'objectif, même au bord de l'image (un tronc qui barre le côté du cadre).
+     Ceux du fond, et ceux qui encadrent l'image de plus loin, restent. */
+  function premierPlan(camera, corps) {
+    if (!poteaux.length) return;
+    camera.updateMatrixWorld();
+    const dP = Math.hypot(corps.x - camera.position.x, corps.z - camera.position.z), m = R.poteauxMilieu.v;
+    for (const o of poteaux) {
+      const [cx, cz] = o.centre ??= [o.poly.reduce((a, q) => a + q[0], 0) / o.poly.length, o.poly.reduce((a, q) => a + q[1], 0) / o.poly.length];
+      const d = Math.hypot(cx - camera.position.x, cz - camera.position.z);
+      let pres = false;
+      if (d < dP * R.poteauxPres.v) {
+        v.set(cx, hauteur(cx, cz) + 3, cz).applyMatrix4(camera.matrixWorldInverse);
+        if (v.z < 0) { v.set(cx, hauteur(cx, cz) + 3, cz).project(camera); pres = Math.abs(v.x) < (d < dP * 0.45 ? 1.05 : m); }
+      }
+      o.premierPlan = pres;
+    }
+  }
+  const rendrePoteaux = () => { for (const o of poteaux) o.premierPlan = false; };
+
   return {
     etat,
     SCENES,
-    // Oublier où l'on en était : la prochaine image se pose d'un coup (en sortant d'une pièce, en changeant de vue).
-    oublier() { etat.pret = false; etat.glisse = null; etat.scene = null; },
+    // Oublier où l'on en était : la prochaine image se pose d'un coup (en sortant d'une pièce, en changeant de vue). Les poteaux reviennent.
+    oublier() { etat.pret = false; etat.glisse = null; etat.scene = null; rendrePoteaux(); },
     // La scène où est le perso (pour le bandeau, les essais).
     get scene() { return etat.scene; },
     /* Poser la caméra pour cette image. Rend false si elle n'a rien posé (on laisse faire main.js). */
@@ -496,6 +518,7 @@ export function creerScenes({ bascule, hauteur = () => 0 }) {
       vue.lacet = vue.lacetVise = etat.L;
       vue.tangage = etat.tg;
       vue.distance = camera.position.distanceTo(v.set(corps.x, corps.yVu ?? corps.y, corps.z));
+      premierPlan(camera, corps);
       return true;
     },
     /* Après l'image : si un fondu attend, on photographie l'image qu'on quitte, et la suivante se pose sur la nouvelle scène. */
