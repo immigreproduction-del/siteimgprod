@@ -5,6 +5,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import * as K from "./kit.js";
 import * as R from "./relief.js";
 import { atelier } from "./pieces.js";
+import * as RT from "./routes.js";
 
 function hasard(graine) {
   let g = graine;
@@ -688,32 +689,8 @@ function poteaux() {
       A.panneau(a, b, yy, yy + 0.33, texte, { fond: "#c4ab7f", taille: 0.62, cadre: true, usure: 0.3 });
     });
   };
-  const L = R.LIEUX;
-  const v = (l) => [l.x, l.z];
-  // Les flèches visent les vrais lieux (LIEUX, relief.js), là où la carte du jeu les met.
-  un(-74, -11, [["ODD FELLOW'S REST", v(L.cimetiere)], ["RIDGEWOOD FARM", v(L.ferme)]]);
-  un(-46, 66, [["TWO CROWS", v(L.corbeaux)], ["PLAINVIEW", v(L.plainview)], ["FORT MERCER", v(L.fort)]]);
-  un(66, 8, [["MACFARLANE'S RANCH", v(L.ranch)], ["TWIN ROCKS", v(L.jumeauxA)]]);
-  un(48, 50, [["COOT'S CHAPEL", v(L.chapelle)]]);
-  un(78, -50, [["HANGING ROCK", v(L.pendu)], ["RATTLESNAKE HOLLOW", v(L.crotale)]]);
-  // Plus loin, aux embranchements, au bord de la route : celui qui les lit vient d'où il vient.
-  const auBord = (i, x, z, c = 1) => {
-    const ro = R.LIGNES.ROUTES[i];
-    let m = 0, md = Infinity;
-    ro.p.forEach((q, k) => { const e = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (e < md) { md = e; m = k; } });
-    const a = ro.p[Math.max(0, m - 1)], b = ro.p[Math.min(ro.p.length - 1, m + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [ro.p[m][0] - ((b[1] - a[1]) / n) * (ro.l * 0.5 + 3.4) * c, ro.p[m][1] + ((b[0] - a[0]) / n) * (ro.l * 0.5 + 3.4) * c];
-  };
-  const ville = [0, 0];
-  // Les mêmes points que dans plan.js (les poteaux y sont des obstacles).
-  un(...auBord(3, -60, 235), [["ARMADILLO", ville], ["TWO CROWS", v(L.corbeaux)], ["MERCER STATION", v(L.mercer)]]);
-  un(...auBord(3, -240, 600), [["TWO CROWS", v(L.corbeaux)], ["DEL LOBO ROCK", v(L.delLobo)], ["ARMADILLO", ville]]);
-  un(...auBord(4, -770, 600), [["MERCER STATION", v(L.mercer)], ["FORT MERCER", v(L.fort)], ["ARMADILLO", ville]]);
-  un(...auBord(7, -900, 100), [["ODD FELLOW'S REST", v(L.cimetiere)], ["RIDGEWOOD FARM", v(L.ferme)], ["ARMADILLO", ville]]);
-  un(...auBord(0, 600, -130), [["MACFARLANE'S RANCH", v(L.ranch)], ["ARMADILLO", ville]]);
-  un(...auBord(1, 175, -290), [["HANGING ROCK", v(L.pendu)], ["PIKE'S BASIN", [1000, -420]], ["ARMADILLO", ville]]);
-  un(...auBord(2, 200, 180), [["COOT'S CHAPEL", v(L.chapelle)], ["ARMADILLO", ville]]);
-  un(...auBord(5, -250, -410), [["TWIN ROCKS", v(L.jumeauxA)], ["ARMADILLO", ville]]);
+  // Les flèches visent les vrais lieux (LIEUX, relief.js), là où la carte du jeu les met. La liste est dans routes.js : plan.js en fait des obstacles aux mêmes places.
+  for (const ind of RT.INDICATEURS) un(...ind.p, ind.panneaux);
   return K.fusionner(racine);
 }
 
@@ -887,9 +864,135 @@ function abords() {
     return [ro.p[m][0] - ((b[1] - a[1]) / n) * d, ro.p[m][1] + ((b[0] - a[0]) / n) * d];
   };
   epave(...bord(0, 300, -38, 7.5), 0.5);
-  epave(...bord(3, -30, 400, -7), 2);
-  epave(...bord(4, -300, 730, 7), 4.1);
+  epave(...bord(3, -150, 450, -7), 2);
+  epave(...bord(4, -560, 532, 8), 4.1);
   return K.fusionner(racine);
+}
+
+// ---------------------------------------------------------------------------------------- les bords des routes : la cabane, les abreuvoirs, les carcasses, le bout des terres
+// La cabane du chemin de Coot's (routes.js, CABANE) : des planches grises, un toit de bardeaux, un appentis, le corral derrière, le bois coupé, les latrines.
+function cabane() {
+  const C = RT.CABANE, Pl = RT.CABANE_PLAN;
+  const { g, A, m, sol } = lieu("cabane-coot", { texture: "planches", mur: "#8a7660", murHaut: "#8a7660", clair: "#a28b6a", plancher: "#7a5c40", sombre: "#4a3828", toit: "#5e5046", base: "#5a4a3a", bois: "#5a4230", rampe: "#a28b6a" }, C.x, C.z, C.y);
+  g.rotation.y = C.a;
+  g.updateMatrixWorld(true);
+  // Le sol, dans le repère tourné de la cabane.
+  const solT = (x, z) => { const [wx, wz] = RT.dansCabane(x, z); return R.hauteurFine(wx, wz) - C.y; };
+  const { x1, z1, x2, z2, h, faite } = Pl.maison;
+  soubassement(A, g, solT, x1, z1, x2, z2, m.base);
+  A.volume({ contour: rectC(x1, z1, x2, z2), h, base: 0.35, ouvertures: [
+    { i: 0, u: -0.9, l: 1, y0: 0.35, y1: 2.3, type: "porte", couleur: "#4e3624" }, { i: 0, u: 1.9, l: 0.8, y0: 1.1, y1: 1.9, type: "fenetre" },
+    { i: 1, u: 0.4, l: 0.8, y0: 1.1, y1: 1.9, type: "fenetre" }, { i: 3, u: -0.6, l: 0.8, y0: 1.1, y1: 1.9, type: "fenetre" },
+  ] });
+  A.toit2p(x1, z1, x2, z2, "x", h, faite, { d: 0.4 });
+  // Le tuyau du poêle, sur le pan arrière.
+  const fer = A.uni("#3b3632");
+  const tuyau = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.6, 8), fer);
+  tuyau.position.set(-1.6, faite - 0.2, 1.4);
+  tuyau.castShadow = true;
+  g.add(tuyau);
+  // L'appentis, ouvert devant : le bois du poêle et les outils au sec.
+  const ap = Pl.appentis;
+  A.volume({ contour: rectC(ap.x1, ap.z1, ap.x2, ap.z2), h: ap.h, base: 0.05, ouvertures: [{ i: 0, u: 0, l: ap.x2 - ap.x1 - 0.4, y0: 0.05, y1: ap.h - 0.15, type: "trou" }] });
+  A.auvent([[ap.x1, ap.z1 - 0.3], [ap.x1, ap.z2 + 0.3]], [[ap.x2 + 0.3, ap.z1 - 0.3], [ap.x2 + 0.3, ap.z2 + 0.3]], h - 0.15, ap.h, {});
+  // Le corral : des lisses grises sur des poteaux bruts.
+  barriere(A, g, Pl.corral, A.bois("#8d7e68", { nb: 3 }), 0, 1.15, solT);
+  // Le bois coupé, empilé contre le mur.
+  const buche = A.bois("#7a5c40", { nb: 2 });
+  for (let k = 0; k < 9; k += 1) {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.9, 6), buche);
+    b.rotation.x = Math.PI / 2;
+    b.position.set(Pl.bois.x + (k % 4) * 0.25 - 0.37 + (Math.floor(k / 4) % 2) * 0.12, 0.13 + Math.floor(k / 4) * 0.22, Pl.bois.z);
+    g.add(b);
+  }
+  A.boite(0.9, 0.08, 1.4, buche, g, null).position.set(Pl.bois.x + 1.4, 0.45, Pl.bois.z - 0.4);
+  // Les latrines.
+  const lt = Pl.latrines;
+  A.volume({ contour: rectC(lt.x - 0.7, lt.z - 0.7, lt.x + 0.7, lt.z + 0.7), h: 2.2, base: 0.05, ouvertures: [{ i: 2, u: 0, l: 0.6, y0: 0.05, y1: 1.9, type: "porte", couleur: "#5a4230" }] });
+  A.toit2p(lt.x - 0.8, lt.z - 0.8, lt.x + 0.8, lt.z + 0.8, "z", 2.2, 2.5, { d: 0.1 });
+  A.abreuvoir(Pl.abreuvoir.x, solT(Pl.abreuvoir.x, Pl.abreuvoir.z), Pl.abreuvoir.z, Pl.abreuvoir.a, { l: 1.8, w: 0.6, h: 0.5, couleur: "#5c3f27" });
+  return g;
+}
+
+// Une carcasse : les côtes d'une vache (ou d'un cheval), la colonne, le crâne, quelques os épars. Blanchie par le soleil.
+function carcasse(A, g, x, z, a, cheval, r) {
+  const os = A.uni("#ddd3bc"), sec = A.uni("#7c5a3e");
+  const c = new THREE.Group();
+  c.position.set(x, Math.min(R.hauteur(x, z), R.solSous(x, z, 1.2)), z);
+  c.rotation.y = a;
+  g.add(c);
+  const L = cheval ? 1.1 : 1;
+  A.poutre([-0.9 * L, 0.32, 0], [0.9 * L, 0.36, 0.04], 0.07, 0.07, os, c, null);
+  // Les côtes, couchées sur le flanc : des arcs qui sortent du sable, cassés pour certaines.
+  for (let k = 0; k < 9; k += 1) {
+    const arc = Math.PI * (0.5 + r() * 0.42);
+    // Plus longues au milieu du coffre ; tordues, l'une tombée sur l'autre.
+    const t = new THREE.Mesh(new THREE.TorusGeometry(0.34 * L * (0.62 + 0.42 * Math.sin(((k + 0.5) / 9) * Math.PI)), 0.022, 4, 9, arc), os);
+    t.position.set((-0.55 + k * 0.14) * L, 0.02, 0);
+    t.rotation.set((r() - 0.5) * 0.35, Math.PI / 2 + (r() - 0.5) * 0.3, -0.25 + r() * 0.5);
+    t.castShadow = true;
+    c.add(t);
+  }
+  // Le bassin, le crâne et ses cornes.
+  A.boite(0.36, 0.2, 0.42, os, c, null).position.set(-1.05 * L, 0.12, 0.05);
+  const crane = A.boite(0.5 * L, 0.18, 0.22, os, c, null);
+  crane.position.set(1.35 * L, 0.1, 0.25);
+  crane.rotation.y = 0.5 + r() * 0.4;
+  if (!cheval) for (const s of [-1, 1]) A.poutre([1.18, 0.16, 0.25 + s * 0.08], [1.08, 0.36, 0.25 + s * 0.38], 0.04, 0.03, os, c, null);
+  // Les os des pattes, épars, et ce qui reste du cuir.
+  for (let k = 0; k < 4; k += 1) {
+    const px = (r() - 0.5) * 2.6, pz = 0.5 + r() * 0.9 * (r() < 0.5 ? -1 : 1), aa = r() * 6.28;
+    A.poutre([px, 0.04, pz], [px + Math.cos(aa) * 0.55, 0.05, pz + Math.sin(aa) * 0.55], 0.045, 0.045, os, c, null);
+  }
+  const cuir = A.boite(0.9, 0.025, 0.6, sec, c, null);
+  cuir.position.set(-0.2, 0.012, -0.32);
+  cuir.rotation.y = r();
+}
+
+function bordsDesRoutes() {
+  const racine = new THREE.Group();
+  racine.name = "bords des routes";
+  const A = atelier(racine, { texture: "planches", mur: "#7a5636", clair: "#94744a", plancher: "#7a5636", sombre: "#4a3323", toit: "#54443a", base: "#6d4a30", bois: "#5a3a24", rampe: "#94744a" });
+  const r = hasard(9137);
+  // Les abreuvoirs des carrefours, à moitié pleins.
+  for (const b of RT.ABREUVOIRS) A.abreuvoir(b.x, Math.min(R.hauteur(b.x, b.z), R.solSous(b.x, b.z, 1)) - 0.03, b.z, b.a, { l: 2.2, w: 0.7, h: 0.55, couleur: "#5c3f27" });
+  for (const k of RT.carcasses()) carcasse(A, racine, k.x, k.z, k.a, k.cheval, r);
+  /* Le bout des terres, à l'est : la clôture de barbelés, ses piquets de cèdre tous les huit mètres, trois fils ; sur la route, la grande barrière fermée,
+     ses deux poteaux d'angle. Là où le sol plonge (un ravin, une rive), elle s'arrête : le pays ferme de lui-même. */
+  const { pts, barriere: bar } = RT.clotureDuBout();
+  const piquet = A.bois("#6a5640", { nb: 2 });
+  const fils = [];
+  let prec = null;
+  for (const [x, z] of pts) {
+    const surRoute = Math.abs(z - bar.z) < bar.l / 2;
+    const ok = !surRoute && R.pente(x, z) < 0.55 && !R.dansEau(x, z, 0.1);
+    if (!ok) { prec = null; continue; }
+    const y = Math.min(R.hauteur(x, z), R.solSous(x, z, 0.12)) - 0.05;
+    const p = A.boite(0.12, 1.45, 0.12, piquet, racine, null);
+    p.position.set(x, y + 0.72, z);
+    p.rotation.set((r() - 0.5) * 0.06, r() * 2, (r() - 0.5) * 0.06);
+    const ici = [0.45, 0.85, 1.25].map((h) => new THREE.Vector3(x, y + h, z));
+    if (prec) for (let k = 0; k < 3; k += 1) fils.push(prec[k], ici[k]);
+    prec = ici;
+  }
+  {
+    const x = RT.BOUT_EST - 1.5, z0 = bar.z - bar.l / 2, z1 = bar.z + bar.l / 2, y = R.hauteur(x, bar.z);
+    const gros = A.bois("#54392a", { debout: true, nb: 2 });
+    for (const z of [z0, z1]) A.boite(0.3, 2.1, 0.3, gros, racine, null).position.set(x, Math.min(y, R.hauteur(x, z)) + 0.9, z);
+    // Les deux vantaux, fermés, de cinq lisses chacun, et leur écharpe.
+    for (const [za, zb] of [[z0, bar.z - 0.05], [bar.z + 0.05, z1]]) {
+      for (let k = 0; k < 5; k += 1) A.poutre([x, y + 0.25 + k * 0.28, za + 0.15], [x, y + 0.25 + k * 0.28, zb - 0.05], 0.06, 0.1, piquet, racine, null);
+      A.poutre([x, y + 0.25, za + 0.2], [x, y + 1.37, zb - 0.1], 0.05, 0.09, piquet, racine, null);
+      A.boite(0.08, 1.3, 0.1, piquet, racine, null).position.set(x, y + 0.82, zb - 0.06);
+    }
+    // La chaîne et son cadenas, au milieu.
+    A.boite(0.14, 0.16, 0.1, A.uni("#3a3430"), racine, null).position.set(x - 0.06, y + 1.05, bar.z);
+  }
+  const groupe = K.fusionner(racine);
+  groupe.add(cabane());
+  const lignes = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(fils), new THREE.LineBasicMaterial({ color: "#3a332c", transparent: true, opacity: 0.55 }));
+  lignes.userData.vivant = true;
+  return { groupe, lignes };
 }
 
 export function environs() {
@@ -904,5 +1007,7 @@ export function environs() {
   const { x: gx, z: gz } = R.LIEUX.mercer, gy = R.hauteur(gx, gz);
   const occultants = [{ groupe: gareM, poly: [[gx - 6, gz + 3], [gx + 6, gz + 3], [gx + 6, gz + 10], [gx - 6, gz + 10]], h: gy + 6.3, opacite: 1, vise: 1 }];
   groupe.add(derricks(), poteaux(), abords());
+  const bords = bordsDesRoutes();
+  groupe.add(bords.groupe, bords.lignes);
   return { groupe, rotor, occultants };
 }

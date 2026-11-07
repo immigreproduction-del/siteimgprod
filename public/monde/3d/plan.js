@@ -5,6 +5,7 @@
 
 import { VOIE_FINE, ROUTES, LIEUX, hauteur, pente, fbm, dansTunnel, dansPont, niveauEau, tasDeBlocs, dansBloc, assise } from "./relief.js";
 import { lire, garder } from "./memoire.js";
+import * as RT from "./routes.js";
 
 export const ECHELLE = 0.135;   // mètres par pixel du plan
 export const LARGEUR = 1080;
@@ -496,7 +497,9 @@ export const CAILLOUX = [
 export const RAILS = [[51, -120], [51, 80], [51, 200], [51, 340], [51, 470], [49, 590], [46, 664]];
 
 // Jusqu'où l'on peut marcher : la ville et bien au-delà, en mètres. Et jamais de l'autre côté de la voie (ligne : BORD_VOIE, plus bas).
-export const LIMITES = { minX: -1450, maxX: 1450, minZ: -1450, maxZ: 1450 };
+/* À l'est, jusqu'à la clôture du bout des terres (routes.js, BOUT_EST) : MacFarlane's Ranch, sa maison à 1477 m, ses corrals et sa grange, est dans la balade.
+   Ailleurs, le bord se sent venir : le pas ralentit dans les derniers mètres (physique.js, retenir les limites) au lieu de buter contre un mur. */
+export const LIMITES = { minX: -1450, maxX: 1600, minZ: -1450, maxZ: 1450, doux: 40 };
 
 /* Le désert autour de la ville : tout est tiré au hasard, mais toujours le même. En mètres. Rien sur les routes ni les bâtiments ;
    ce qui arrête le perso (grands saguaros, gros rochers) reste hors du cœur de la ville. */
@@ -548,7 +551,7 @@ export function libreDe() {
   return libreCache;
 }
 // Les lieux construits, où rien ne pousse : Coot's Chapel, Two Crows, le cimetière, la ferme, Mercer Station… Tout suit LIEUX (relief.js).
-const LIEUX_LIBRES = [["chapelle", 44], ["corbeaux", 26], ["cimetiere", 30], ["ferme", 78], ["mercer", 52], ["ranch", 72], ["pendu", 12], ["fort", 90], ["plainview", 150]].map(([l, r]) => [LIEUX[l].x, LIEUX[l].z, r]);
+const LIEUX_LIBRES = [["chapelle", 44], ["corbeaux", 26], ["cimetiere", 30], ["ferme", 78], ["mercer", 52], ["ranch", 72], ["pendu", 12], ["fort", 90], ["plainview", 150]].map(([l, r]) => [LIEUX[l].x, LIEUX[l].z, r]).concat([[RT.CABANE.x, RT.CABANE.z + 0, 22]]);
 const SOLIDES_ENVIRONS = [
   { nom: "chapelle", l: "chapelle", x1: -4.2, z1: -8, x2: 4.2, z2: 8, h: 8 }, { nom: "clocher", l: "chapelle", x1: -1.9, z1: -9.8, x2: 1.9, z2: -6, h: 12 },
   { nom: "ruine", l: "corbeaux", x1: -4.5, z1: -6.5, x2: 4.5, z2: -6, h: 4 }, { nom: "ruine", l: "corbeaux", x1: 4.1, z1: -6.5, x2: 4.5, z2: 6.5, h: 4 }, { nom: "ruine", l: "corbeaux", x1: -4.5, z1: 6.1, x2: 4.5, z2: 6.5, h: 2 }, { nom: "ruine", l: "corbeaux", x1: -4.5, z1: -6.5, x2: -4.1, z2: 6.5, h: 4 },
@@ -723,8 +726,8 @@ export function plantes() {
   return nature;
 }
 
-// Les poteaux du télégraphe le long de la voie, en mètres du monde : positions relevées sur la courbe de decor.js (même calcul, pas de 42 m, décalage de 5,5 m).
-const POTEAUX_VOIE = [[1432, -1119.9], [1390.3, -1115.4], [1348.6, -1110.3], [1307, -1104.6], [1265.1, -1098.1], [1224.4, -1091], [1183, -1083], [1142, -1074.3], [1101.1, -1064.8], [1060.4, -1054.5], [1019.9, -1043.5], [979.6, -1031.8], [939.5, -1019.5], [899.8, -1006.5], [860.3, -993], [820.8, -978.8], [781.5, -964.2], [742.3, -948.9], [703.6, -933], [665, -916.4], [626.8, -899.1], [588.8, -881.1], [551.1, -862.6], [513.7, -843.6], [476.6, -824], [439.7, -804], [403.1, -783.4], [366.8, -762.4], [330.6, -740.7], [295, -719], [259.4, -696.8], [224.2, -673.9], [189.5, -650.1], [155.7, -625], [123, -598.4], [91.7, -569.5], [63, -539.1], [35.8, -506.6], [10.8, -472.6], [-11.9, -436.8], [-31.6, -399.3], [-46.9, -359.5], [-55.7, -317.7], [-60.1, -275.7], [-64.2, -234.1], [-67.7, -192.2], [-69.9, -150.2], [-71.5, -108.3], [-71.5, -66.2], [-71.5, -24.4], [-71.5, 17.5], [-71.5, 59.4], [-73, 101], [-75.5, 142.8], [-78.9, 184.3], [-83.9, 225.7], [-90.3, 267], [-99.6, 307.2], [-111.7, 347.1], [-125.5, 386.4], [-140.8, 425.1], [-157.5, 463.3], [-175.3, 501.2], [-193.9, 538.5], [-213.9, 575], [-235.8, 610.3], [-260, 643.9], [-287.1, 675.3], [-316.2, 705], [-346.5, 733.7], [-377.4, 761.8], [-408.1, 790.1], [-438.8, 818.4], [-470.6, 845.2], [-503.9, 870], [-540.7, 879.8], [-582.5, 878.7], [-625.5, 882.5], [-665.9, 897], [-703.1, 917.7], [-738.1, 940.6], [-773.6, 961.7], [-811.2, 978.3], [-850.7, 990.5], [-891.2, 1000.1], [-932.1, 1008.4], [-973.1, 1016.2], [-1014.3, 1024.3], [-1055.4, 1033.1], [-1096.3, 1043.3], [-1136.6, 1055.2], [-1176.5, 1068.6], [-1215.9, 1082.8], [-1255.2, 1097.4], [-1294.4, 1112], [-1333.7, 1126.2], [-1373.2, 1139.7], [-1412.9, 1152.2]].filter(([x, z]) => !dansTunnel(x, z) && !dansPont(x, z, 9));
+// Les poteaux du télégraphe le long de la voie, et ceux de la route de l'est : les mêmes listes que decor.js (routes.js), là où ils sont dessinés.
+const POTEAUX_VOIE = RT.poteauxDeLaVoie().filter(Boolean).map((p) => [p.x, p.z]).concat(RT.poteauxDeLEst().map((p) => [p.x, p.z]));
 
 /* Les solides dehors, à leur taille. Ce qui se dessine dans bazar.js, environs.js et decor.js est repris ici en mètres, à la même place
    et avec le même angle : une meule, une caisse ou une clôture arrêtent le perso, ou on monte dessus s'il est bas. Les tombes, les
@@ -951,7 +954,7 @@ function solidesDehors(existants) {
   }
   // Les poteaux indicateurs des carrefours (au sol de chaque point).
   gLieu = null;
-  for (const [x, z] of [[-74, -11], [-46, 66], [66, 8], [48, 50], [78, -50], auBord(3, -60, 235), auBord(3, -240, 600), auBord(4, -770, 600), auBord(7, -900, 100), auBord(0, 600, -130), auBord(1, 175, -290), auBord(2, 200, 180), auBord(5, -250, -410)]) pieu(x, z, 0.17, 3.1, "poteau indicateur");
+  for (const { p: [x, z] } of RT.INDICATEURS) pieu(x, z, 0.17, 3.1, "poteau indicateur");
   // Les poteaux du télégraphe le long de la voie : huit mètres, comme dans decor.js.
   for (const [x, z] of POTEAUX_VOIE) pieu(x, z, 0.4, HAUT_POTEAU, "poteau du télégraphe");
   // Les bords des routes : les bornes, les cairns et les croix, tirés comme dans abords() ; puis les clôtures ; puis les épaves.
@@ -999,12 +1002,39 @@ function solidesDehors(existants) {
     clotureRoute(ouest, (x) => x < -780 && x > -1010, 1);
     clotureRoute(ouest, (x) => x < -700 && x > -830, -1);
     // Les épaves : la caisse de la voiture, et sa roue de face.
-    for (const [args, a] of [[[0, 300, -38, 7.5], 0.5], [[3, -30, 400, -7], 2], [[4, -300, 730, 7], 4.1]]) {
+    for (const [args, a] of [[[0, 300, -38, 7.5], 0.5], [[3, -150, 450, -7], 2], [[4, -560, 532, 8], 4.1]]) {
       const [x, z] = bord(...args);
       poser(pave(x, z, a, 0, 0, 3.4, 1.5), 1.1, "épave");
       poser(pave(x, z, a, 1.3, -0.8, 1.16, 0.1), 1.16, "épave");
       poser(pave(x, z, a, 2.95, 0.15, 2.3, 0.2), 0.62, "brancard de l'épave");
     }
+    // Les abreuvoirs des carrefours, les carcasses (on monte sur leurs os), la clôture du bout des terres et sa barrière (routes.js, comme environs.js).
+    for (const b of RT.ABREUVOIRS) poser(pave(b.x, b.z, b.a, 0, 0, 2.2, 0.7), 0.55, "abreuvoir");
+    for (const k of RT.carcasses()) poser(pave(k.x, k.z, k.a, 0, 0, 2.2, 0.8), 0.4, "carcasse");
+    const { pts, barriere: bar } = RT.clotureDuBout();
+    for (let i = 1; i < pts.length; i += 1) {
+      const [a, b] = [pts[i - 1], pts[i]];
+      if (Math.abs((a[1] + b[1]) / 2 - bar.z) < bar.l / 2 + 4) continue;
+      cloture(a, b, 1.3, "clôture du bout des terres");
+    }
+    cloture([RT.BOUT_EST - 1.5, bar.z - bar.l / 2 - 4], [RT.BOUT_EST - 1.5, bar.z + bar.l / 2 + 4], 1.6, "barrière du bout des terres");
+  }
+  // La cabane du chemin de Coot's : la maison, l'appentis, le corral, les latrines, le bois, l'abreuvoir (routes.js, CABANE_PLAN).
+  {
+    const C = RT.CABANE, Pl = RT.CABANE_PLAN, W = (x, z) => RT.dansCabane(x, z);
+    gLieu = C.y;
+    const boite = (x1, z1, x2, z2, h, nom) => poser([W(x1, z1), W(x2, z1), W(x2, z2), W(x1, z2)], h, nom);
+    boite(Pl.maison.x1, Pl.maison.z1, Pl.maison.x2, Pl.maison.z2, Pl.maison.faite, "cabane");
+    boite(Pl.appentis.x1, Pl.appentis.z1 + 0.1, Pl.appentis.x2, Pl.appentis.z1 + 0.25, Pl.appentis.h, "appentis");
+    boite(Pl.appentis.x2 - 0.15, Pl.appentis.z1, Pl.appentis.x2, Pl.appentis.z2, Pl.appentis.h, "appentis");
+    boite(Pl.appentis.x1, Pl.appentis.z2 - 0.15, Pl.appentis.x2, Pl.appentis.z2, Pl.appentis.h, "appentis");
+    boite(Pl.latrines.x - 0.7, Pl.latrines.z - 0.7, Pl.latrines.x + 0.7, Pl.latrines.z + 0.7, 2.4, "latrines");
+    boite(Pl.bois.x - 0.55, Pl.bois.z - 0.5, Pl.bois.x + 1.9, Pl.bois.z + 0.5, 0.5, "bois coupé");
+    const ab = Pl.abreuvoir;
+    boite(ab.x - 0.3, ab.z - 0.9, ab.x + 0.3, ab.z + 0.9, 0.5, "abreuvoir");
+    gLieu = null;
+    suivre(Pl.corral.map(([x, z]) => W(x, z)), 1.15, "corral");
+    gLieu = null;
   }
   // Les derniers : le bois empilé, l'échafaudage, les caisses des estrades et du quai du docteur, les abreuvoirs des barres.
   {

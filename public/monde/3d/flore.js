@@ -8,6 +8,7 @@ import * as P from "./plan.js";
 import * as K from "./kit.js";
 import * as R from "./relief.js";
 import { VENT, RAFALE_GLSL } from "./meteo.js";
+import { REGLAGES_ROUTES } from "./routes.js";
 
 function hasard(graine) {
   let g = graine;
@@ -1348,6 +1349,55 @@ export function flore(libre, qualite = {}) {
       if (t < 0.5) poseQ(`maquis${Math.floor(q() * 4)}`, x, z, 0.6 + q() * 0.8);
       else if (t < 0.82) poseQ(`sauge${Math.floor(q() * 3)}`, x, z, 0.5 + q() * 0.6);
       else poseQ(`broussaille${Math.floor(q() * 2)}`, x, z, 0.6 + q() * 0.6);
+    }
+  }
+  /* Cholla Springs, du côté où l'on marche : le même maquis gris-vert, par plaques, troué de terre nue, des touffes basses et des broussailles.
+     Et le long des routes, la végétation qui s'écarte : rien sur la terre battue, des touffes au ras du bord, puis le maquis qui revient à quelques mètres,
+     plus serré qu'ailleurs (la terre remuée et l'eau qui ruisselle du chemin). Ça dessine la route de loin. Son propre hasard : le reste de la flore ne bouge pas.
+     La densité suit REGLAGES_ROUTES.bords (routes.js), au chargement. */
+  {
+    const q = hasard(7373), dens = REGLAGES_ROUTES.bords.v;
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (!e) return; const y = R.hauteurFine(x, z) - 0.02, a = q() * 6.283, t = ton(); if (tient(nom, x, z, y, h)) e.ajoute(x, y, z, h, a, t); };
+    const buisson = (x, z, k) => {
+      const t = q();
+      if (t < 0.46) poseQ(`maquis${Math.floor(q() * 4)}`, x, z, (0.55 + q() * 0.75) * k);
+      else if (t < 0.84) poseQ(`sauge${Math.floor(q() * 3)}`, x, z, (0.5 + q() * 0.6) * k);
+      else poseQ(`broussaille${Math.floor(q() * 2)}`, x, z, (0.55 + q() * 0.55) * k);
+    };
+    const n = nb(5200 * dens);
+    for (let k = 0, faits = 0; k < n * 6 && faits < n; k += 1) {
+      const a = q() * Math.PI * 2, d = 110 + 1050 * q() ** 1.25;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (x < -75 && Math.abs(Math.atan2(z, -x)) < 1.2) continue;
+      if (!plaques(x, z, 0.017, 0.4) || !libre(x, z, 0.5) || R.pente(x, z) > 0.42 || R.dansPont(x, z, 4)) continue;
+      faits += 1;
+      buisson(x, z, 1);
+    }
+    for (const ro of R.LIGNES.ROUTES) {
+      for (let k = 1; k < ro.p.length; k += 1) {
+        const a = ro.p[k - 1], b = ro.p[k];
+        if (Math.hypot(a[0], a[1]) < 110 || Math.abs(a[0]) > 1650 || Math.abs(a[1]) > 1500) continue;
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+        for (let s = q() * 3; s < L; s += 3.2 / dens + q() * 2.4 / dens) {
+          const c = q() < 0.5 ? -1 : 1, dec = (ro.l * 0.5 + 1.4 + q() ** 1.7 * 16) * c;
+          const x = a[0] + (b[0] - a[0]) * (s / L) + nx * dec, z = a[1] + (b[1] - a[1]) * (s / L) + nz * dec;
+          if (!libre(x, z, 0.3) || R.pente(x, z) > 0.45) continue;
+          buisson(x, z, Math.abs(dec) < ro.l * 0.5 + 3 ? 0.7 : 1);
+        }
+        // L'herbe sèche : un tapis de touffes blondes jusqu'à une dizaine de mètres du bord, qui s'éclaircit en s'éloignant (là où l'on marche, seulement).
+        const dH = REGLAGES_ROUTES.herbe.v;
+        if (dH <= 0 || Math.abs(a[0]) > 1600 || Math.abs(a[1]) > 1450) continue;
+        // Par bouquets de trois à cinq touffes : c'est ainsi qu'elle pousse, et c'est ce qui fait tapis.
+        for (let s = q() * 0.5; s < L; s += 0.55 / dH + q() * 0.45 / dH) {
+          const c = q() < 0.5 ? -1 : 1, dec = (ro.l * 0.5 + 0.4 + q() ** 1.6 * 12) * c;
+          const x0 = a[0] + (b[0] - a[0]) * (s / L) + nx * dec, z0 = a[1] + (b[1] - a[1]) * (s / L) + nz * dec;
+          for (let t = 3 + Math.floor(q() * 3); t > 0; t -= 1) {
+            const x = x0 + (q() - 0.5) * 1.3, z = z0 + (q() - 0.5) * 1.3;
+            if (!libre(x, z, 0.05)) continue;
+            poseQ(q() < 0.8 ? `herbe${Math.floor(q() * 4)}` : `grande${Math.floor(q() * 2)}`, x, z, 0.32 + q() * 0.4);
+          }
+        }
+      }
     }
   }
   /* Les chênes de Mescalero et de MacFarlane's Ranch. Jamais en forêt : des bosquets lâches de trois à huit arbres et des isolés, avec des prés entre eux.

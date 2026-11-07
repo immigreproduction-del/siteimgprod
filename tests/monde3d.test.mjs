@@ -3,11 +3,15 @@ import fs from "node:fs";
 
 // Le code de la page est en modules de navigateur : on les charge tels quels.
 const source = (nom) => fs.readFileSync(new URL(`../public/monde/3d/${nom}.js`, import.meta.url), "utf8");
-// Le relief ne dépend de rien : on le lie tel quel. Les autres importations (Three.js, le dessin) sont retirées.
+// Le relief ne dépend de rien : on le lie tel quel ; les routes (routes.js) ne dépendent que de lui. Les autres importations (Three.js, le dessin) sont retirées.
+const relie = (texte, liens) => texte
+  .replace(/^import (.*) from "\.\/(relief|routes)\.js";\r?$/gm, (_, quoi, m) => `@@${quoi}@@${m}@@`)
+  .replace(/^import .*$/gm, "")
+  .replace(/@@(.*)@@(relief|routes)@@/g, (_, quoi, m) => `import ${quoi} from "${liens[m]}";`);
 const charge = (nom) => {
   const relief = `data:text/javascript,${encodeURIComponent(source("relief"))}`;
-  const texte = source(nom).replace(/^import (.*) from "\.\/relief\.js";$/gm, (_, quoi) => `@@${quoi}@@`).replace(/^import .*$/gm, "").replace(/@@(.*)@@/g, (_, quoi) => `import ${quoi} from "${relief}";`);
-  return import(`data:text/javascript,${encodeURIComponent(texte)}`);
+  const routes = `data:text/javascript,${encodeURIComponent(relie(source("routes"), { relief }))}`;
+  return import(`data:text/javascript,${encodeURIComponent(relie(source(nom), { relief, routes }))}`);
 };
 const P = await charge("plan");
 const F = await charge("physique");
@@ -826,6 +830,33 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
       for (const [x, z] of [[em.x1, em.z1], [em.x2, em.z1], [em.x2, em.z2], [em.x1, em.z2]]) assert.ok(F.dedans(p.contour, x, z) || IP.murDe(p.contour, x, z).dist < 0.03, `${id} : ${m.t} (${m.x}, ${m.z}) est dans la pièce`);
     }
   }
+}
+
+// Les routes : un embranchement touche la route qu'il quitte ; aucun poteau indicateur n'est sur la terre battue ; le bord du pays ralentit avant d'arrêter.
+{
+  const RL = await import(`data:text/javascript,${encodeURIComponent(source("relief"))}`);
+  const versLigne = (pts, x, z) => Math.min(...pts.slice(1).map((b, i) => {
+    const a = pts[i], vx = b[0] - a[0], vz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / (vx * vx + vz * vz || 1)));
+    return Math.hypot(x - a[0] - vx * t, z - a[1] - vz * t);
+  }));
+  const R2 = RL.LIGNES.ROUTES;
+  R2.forEach((ro, i) => {
+    if (ro.de !== undefined) assert.ok(versLigne(R2[ro.de].p, ...ro.p[0]) < 0.3, `la route ${i} part bien de la route ${ro.de}`);
+    if (ro.vers !== undefined) assert.ok(versLigne(R2[ro.vers].p, ...ro.p.at(-1)) < 0.3, `la route ${i} arrive bien sur la route ${ro.vers}`);
+  });
+  const sols = P.solides().filter((s) => s.nom === "poteau indicateur");
+  for (const s of sols) {
+    const [x, z] = [s.poly.reduce((a, p) => a + p[0], 0) / s.poly.length, s.poly.reduce((a, p) => a + p[1], 0) / s.poly.length];
+    for (const ro of R2) assert.ok(versLigne(ro.p, x, z) > ro.l * 0.5 + 0.5, `un poteau indicateur (${x.toFixed(0)}, ${z.toFixed(0)}) est sur une route`);
+  }
+  // On marche jusqu'à MacFarlane's Ranch ; plus loin, le pas ralentit et l'on s'arrête avant la clôture du bout des terres, sans à-coup.
+  assert.ok(P.LIMITES.maxX > RL.LIEUX.ranch.x + 60, "MacFarlane's Ranch est dans la balade");
+  const c = F.creerCorps(P.LIMITES.maxX - 80, -150);
+  const lim = { ...P.LIMITES, ligne: null };
+  const vitesses = [];
+  for (let t = 0; t < 30; t += 1 / 60) { const x0 = c.x; F.pas(c, { x: 1, z: 0 }, [], 1 / 60, lim); vitesses.push((c.x - x0) * 60); }
+  assert.ok(c.x <= P.LIMITES.maxX && c.x > P.LIMITES.maxX - 3, `on s'arrête au bord (x = ${c.x.toFixed(2)})`);
+  for (let i = 1; i < vitesses.length; i += 1) assert.ok(vitesses[i] <= vitesses[i - 1] + 0.2 || vitesses[i - 1] < 4, "pas de coup d'arrêt contre le bord");
 }
 
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");
