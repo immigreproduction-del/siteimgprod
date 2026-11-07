@@ -2209,9 +2209,9 @@
     name: "Le Chalet",
     indoor: true,
     art: {
-      salle: "/assets/monde/chalet/salle.webp?v=2",
+      salle: "/assets/monde/chalet/salle.webp?v=3",
       devant: "/assets/monde/chalet/devant.webp?v=7",
-      objets: "/assets/monde/chalet/objets.webp?v=2",
+      objets: "/assets/monde/chalet/objets.webp?v=3",
     },
     spawn: FROM_STATION,
     // Où la Station pose qui entre : juste derrière la porte.
