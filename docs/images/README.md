@@ -76,3 +76,7 @@ Les modèles 3D donnés ne sont pas ici. Ce sont des fichiers FBX sans texture, 
 | 57 | 2026-11-07 | `retours/2026-11-07/57-saloon-etage-jour-dans-les-murs.webp` | Saloon, 1er étage après l'escalier : du jour passe dans les murs |
 | 58 | 2026-11-07 | `retours/2026-11-07/58-saloon-chambre-ombres-instables.webp` | Chambre du saloon : ombre instable sous la chaise, sur le sol et dans les cadres de fenêtres |
 | 59 | 2026-11-07 | `retours/2026-11-07/59-tunnel-sortie.webp` | Sortie du tunnel d'arrivée en train : portail en planches plaqué sur la falaise, parois peintes étirées, pont à chevalets coupé net |
+| 60 | 2026-11-07 | `references/60-rdr2-armadillo-vue-plongeante.webp` | RDR2 : Armadillo vu d'en haut, du nord-ouest vers l'est ; la falaise rouge et la colline boisée derrière la ville |
+| 61 | 2026-11-07 | `retours/2026-11-07/61-armadillo-3d-vue-de-haut.webp` | Notre Armadillo 3D vu de haut : les routes ne suivent pas la carte de RDR2 |
+| 62 | 2026-11-07 | `references/62-rdr2-carte-armadillo.webp` | RDR2 : la carte autour d'Armadillo (routes, voie et sa boucle, courbes de niveau, Twin Rocks, Jorge's Gap, Mercer Station, Lake Don Julio) |
+| 63 | 2026-11-07 | `references/63-rdr1-armadillo-vue-plongeante.webp` | RDR1 : Armadillo vu d'en haut, depuis la voie ; le quai, les enclos, la falaise derrière |
