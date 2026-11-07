@@ -4,7 +4,7 @@
    tout le monde) :
    - le temps qu'il fait : des rafales qui soufflent le sable des crêtes, effacent les traces de pas et
      balancent le seau ; de temps en temps une tempête de sable, la même pour tous (annoncée par une bulle,
-     ?tempete dans l'adresse la déclenche), qui fait rouler des virevoltants et tourner la flèche ;
+     ?tempete dans l'adresse la déclenche), qui fait tourner la flèche ;
    - au loin : la chaleur qui ondule sur l'horizon, une fausse oasis qui s'évapore quand on s'en approche
      (chacun son mirage), une caravane de chameaux sur la crête, deux vautours qui tournent très haut, et
      un reflet qui brille tout au bout, à droite ;
@@ -19,8 +19,10 @@
      8 minutes), un objet ou rien ; ↓ debout sur la margelle : on crie dans le puits, il répond ;
    - la charrette : on fouille les tapis ; les jarres : on les secoue (attention au serpent) ;
    - la colonne : on la pousse, elle grince ; les cactus : on les serre dans ses bras (aïe) ;
-   - le feu de camp : on remue les braises (la nuit, ça réchauffe) ; la bûche à côté est un siège ; la
-     vieille clé plantée dans le sable juste à droite : on tire dessus (elle ne vient pas) ;
+   - le feu de camp (ou assis sur la bûche à côté) : on prend un bâton, on pique un chamallow au bout et on
+     le fait griller au-dessus des flammes (doré, brun, puis il prend feu : ↓ pour souffler) ; ↓ encore : on
+     le mange, en trois bouchées ; la vieille clé plantée dans le sable juste à droite : on tire dessus (elle
+     ne vient pas) ;
    - l'arbre mort : on toque au tronc ; au-dessus de la jarre enterrée (en coupe sous le sol) : on tape ;
    - les reflets dans le sable (trois par jour, ailleurs chaque jour) : on creuse, trois coups, et on
      déterre quelque chose ;
@@ -279,6 +281,7 @@
     pebble: { life: 1.3, gravity: 900, drag: 0.2 },
     spine: { life: 0.6, gravity: 260, drag: 2.2 },
     drop: { life: 0.8, gravity: 900, drag: 0.2 },
+    crumb: { life: 0.8, gravity: 520, drag: 0.6 },   // les miettes de chamallow
   };
   function burst(kind, x, y, count, t, { spread = 60, up = 90, area = 0, vx = 0 } = {}) {
     if (bits.length > 520) return;
@@ -334,6 +337,10 @@
         case "spark":
           c.fillStyle = age < 0.45 ? "#fff3a6" : "#ff9a3a";
           c.fillRect(b.x - 1.1, b.y - 1.1, 2.2, 2.2);
+          break;
+        case "crumb":
+          c.fillStyle = b.tint || "#fbe7c0";
+          c.fillRect(b.x - 1, b.y - 1, 2, 2);
           break;
         case "drop":
           c.fillStyle = "#8fdcff";
@@ -2007,72 +2014,204 @@
   }
   const fennecEyes = () => [FENNEC.x, FENNEC.rock[1] - FENNEC.rock[3] + 9 - fennecPeek * 13 - 1.8];
 
-  // ---------- Le feu de camp abandonné ----------
-  // Un cercle de pierres, trois bûches noircies, une tasse renversée, la bûche où s'asseoir. Le jour, les
-  // braises fument encore ; la nuit, il flambe (le vent couche les flammes). ↓ devant : on remue les braises,
-  // les étincelles montent, le feu repart un moment ; la nuit, ça réchauffe (plus de buée devant la bouche).
+  // ---------- Le feu de camp ----------
+  // Un cercle de pierres, deux bûches croisées qui se consument, un lit de braises et un vrai feu qui danse :
+  // plus petit le jour, il flambe la nuit, le vent couche les flammes, des étincelles montent. À droite, un sac
+  // de chamallows et des bâtons de rechange. La nuit, près du feu, on a chaud (plus de buée devant la bouche).
   let fireAt = -99;
   let smokeAt = 0;
+  let sparkAt = 0;
+  let fireSize = 1;
   const warmUntil = new Map();
-  const FIRE_LINES_DAY = ["les braises sont encore tièdes", "qui a laissé ça ?", "ça fume encore"];
-  const FIRE_LINES_NIGHT = ["ça réchauffe", "enfin un peu de chaleur", "le désert, la nuit : glacial"];
-  function stirFire(person, t) {
-    fireAt = t;
-    burst("spark", FIRE.x, FIRE.y - 8, 12, t, { spread: 70, up: 90, area: 16 });
-    sfx("crackle", FIRE.x, FIRE.y, 0.7);
-    const night = nightOn > 0.4;
-    if (night) warmUntil.set(person.id, t + 90);
-    else burst("smoke", FIRE.x, FIRE.y - 10, 4, t, { spread: 16, up: 20, area: 10 });
-    note("fire", P(FIRE.x), P(FIRE.y - 150), pick(night ? FIRE_LINES_NIGHT : FIRE_LINES_DAY, person, t, 49), t, { dur: 2.4 });
-  }
   const warm = (person, t) => Math.abs(person.body.x / K - FIRE.x) < 120 || (warmUntil.get(person.id) ?? -99) > t;
-  // Les pierres du fond (derrière les bûches), puis celles de devant, plus basses : on voit les bûches entre.
-  const BACK_STONES = [[-22, -6, 5.5], [-10, -8, 5.5], [3, -8.5, 5.5], [16, -7, 5.5], [26, -4, 5]];
-  const FRONT_STONES = [[-28, 0, 6.5], [-16, 3, 6.5], [-3, 4, 6.5], [10, 4, 6.5], [22, 2.5, 6.5], [31, -1, 5.5]];
-  function fireplace(c, t, day) {
+  const HEARTH = { rx: 29, ry: 7.5 };
+  // Les pierres du cercle : un tour d'ellipse, un peu irrégulier ; celles du fond plus petites (plus loin).
+  const STONE_TONES = [["#a79d94", "#7c7169", "#ddd6cc"], ["#b39a86", "#87705f", "#e6d1bd"], ["#9c968f", "#736d68", "#d3cfc8"]];
+  const STONES = Array.from({ length: 12 }, (_, i) => {
+    const random = seeded(7300 + i);
+    const a = (i / 12) * TAU + (random() - 0.5) * 0.25;
+    const front = Math.sin(a) > 0;
+    return {
+      x: Math.cos(a) * HEARTH.rx, y: Math.sin(a) * HEARTH.ry - 1,
+      r: (front ? 7.2 : 5.6) + random() * 1.6, tone: STONE_TONES[i % 3], tilt: (random() - 0.5) * 0.5, front,
+    };
+  }).sort((a, b) => a.y - b.y);
+  // Les deux bûches croisées : du bout coupé (devant, en bas) vers le fond.
+  const LOGS = [[-27, 0, 20, -13], [27, 0, -20, -13]];
+  const COALS = [[-11, -4, 2.6], [-4, -7, 2.2], [3, -3, 2.8], [10, -6, 2.3], [-1, -1, 2], [15, -2, 1.9], [-15, -1, 1.8]];
+  function stone(c, { x, y, r, tone, tilt }) {
+    c.save();
+    c.translate(FIRE.x + x, FIRE.y + y);
+    c.rotate(tilt);
+    shape(c, tone[0], () => c.ellipse(0, 0, r, r * 0.72, 0, 0, TAU), 1.4);
+    c.fillStyle = tone[1];
+    c.beginPath();
+    c.ellipse(r * 0.12, r * 0.22, r * 0.78, r * 0.4, 0, 0, Math.PI);
+    c.fill();
+    c.fillStyle = tone[2];
+    c.beginPath();
+    c.ellipse(-r * 0.34, -r * 0.3, r * 0.36, r * 0.17, -0.35, 0, TAU);
+    c.fill();
+    c.restore();
+  }
+  function log(c, [x0, y0, x1, y1], ember) {
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    c.save();
+    c.translate(FIRE.x + x0, FIRE.y + y0);
+    c.rotate(Math.atan2(y1 - y0, x1 - x0));
+    shape(c, "#8b5a34", () => Art.roundRect(c, 0, -4.6, len, 9.2, 4.6), 1.5);
+    // L'écorce.
+    c.strokeStyle = "#5c381f";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(5, -1.8);
+    c.lineTo(len * 0.3, -2.4);
+    c.moveTo(7, 2);
+    c.lineTo(len * 0.26, 1.4);
+    c.moveTo(len * 0.76, 1.8);
+    c.lineTo(len - 4, 1.2);
+    c.stroke();
+    // Le milieu charbonné, fendillé de rouge qui respire.
+    c.fillStyle = "#35221d";
+    c.fillRect(len * 0.4, -3.9, len * 0.36, 7.8);
+    c.strokeStyle = `rgba(255, ${Math.round(120 + 90 * ember)}, 50, ${0.55 + 0.45 * ember})`;
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.moveTo(len * 0.43, -1.5);
+    c.lineTo(len * 0.5, 0.6);
+    c.lineTo(len * 0.57, -1.2);
+    c.lineTo(len * 0.64, 1);
+    c.moveTo(len * 0.52, 2.6);
+    c.lineTo(len * 0.6, 2.2);
+    c.lineTo(len * 0.7, 2.8);
+    c.stroke();
+    // Le bout coupé, avec ses cernes.
+    shape(c, "#e3b57d", () => c.ellipse(0, 0, 2.7, 4.6, 0, 0, TAU), 1.3);
+    c.strokeStyle = "#b07a46";
+    c.lineWidth = 0.8;
+    c.beginPath();
+    c.ellipse(0, 0, 1.3, 2.4, 0, 0, TAU);
+    c.stroke();
+    c.restore();
+  }
+  // Les braises, qui palpitent chacune à son rythme.
+  function coals(c, t, list) {
+    for (const [dx, dy, r] of list) {
+      const p = 0.5 + 0.5 * Math.sin(t * 2.6 + dx * 0.9);
+      c.fillStyle = INK;
+      c.beginPath();
+      c.arc(FIRE.x + dx, FIRE.y + dy, r + 0.8, 0, TAU);
+      c.fill();
+      c.fillStyle = `rgb(255, ${Math.round(80 + 70 * p)}, 30)`;
+      c.beginPath();
+      c.arc(FIRE.x + dx, FIRE.y + dy, r, 0, TAU);
+      c.fill();
+      c.fillStyle = `rgba(255, 230, 140, ${0.35 + 0.5 * p})`;
+      c.beginPath();
+      c.arc(FIRE.x + dx - r * 0.25, FIRE.y + dy - r * 0.25, r * 0.45, 0, TAU);
+      c.fill();
+    }
+  }
+
+  // Les flammes : des langues en goutte, chacune avec son contour noir (dessiné d'un seul aplat dessous, ce qui
+  // ne garde que la silhouette de l'ensemble), puis rouge, orange, jaune et le cœur presque blanc. Elles
+  // vacillent chacune à leur rythme, le vent les couche, et des flammèches s'en détachent en montant.
+  const TONGUES = [[-10, 0.6, 6.4, 0], [10, 0.66, 6.4, 1.7], [-4, 0.82, 6, 4.4], [5, 0.88, 6, 5.2], [0, 1, 8.5, 3.1]];
+  const FLAME_LAYERS = [["#e2401b", 1, 1], ["#ff8a1f", 0.8, 0.72], ["#ffcd38", 0.58, 0.48], ["#fff3c4", 0.32, 0.26]];
+  function tongue(c, x, base, w, h, lean) {
+    c.moveTo(x - w, base);
+    c.bezierCurveTo(x - w * 1.15, base - h * 0.5, x + lean * 0.4 - w * 0.3, base - h * 0.78, x + lean, base - h);
+    c.bezierCurveTo(x + lean * 0.4 + w * 0.3, base - h * 0.78, x + w * 1.15, base - h * 0.5, x + w, base);
+    c.quadraticCurveTo(x, base + w * 0.75, x - w, base);
+  }
+  // Une petite flamme posée en (x, y) (sa base), de hauteur h : pour un chamallow qui brûle.
+  function lick(c, x, y, h, t, seed = 0) {
+    const w = h * 0.36;
+    const lean = -air.wind * h * 0.25 + Math.sin(t * 13 + seed) * h * 0.08;
+    const hh = h * (0.85 + 0.15 * Math.sin(t * 17 + seed * 3));
+    c.beginPath();
+    tongue(c, x, y, w + 1, hh + 1.2, lean);
+    c.fillStyle = INK;
+    c.fill();
+    for (const [color, hk, wk] of FLAME_LAYERS.slice(0, 3)) {
+      c.beginPath();
+      tongue(c, x, y, w * wk, hh * hk, lean * hk);
+      c.fillStyle = color;
+      c.fill();
+    }
+  }
+  function flames(c, t, size, alpha) {
+    if (alpha < 0.01) return;
+    const age = t - fireAt;
+    const boost = 1 + (age >= 0 ? 0.5 * Math.exp(-age * 0.6) : 0);
+    const H = 42 * size * boost;
+    const lean = -air.wind * 10 * size;
+    const base = FIRE.y - 8;
+    const list = TONGUES.map(([dx, k, w, ph]) => {
+      const flick = 0.86 + 0.09 * Math.sin(t * 9.7 + ph * 2.3) + 0.06 * Math.sin(t * 23.1 + ph * 5);
+      return { x: FIRE.x + dx * size, w: w * size, h: H * k * flick, lean: lean * (0.6 + k * 0.4) + Math.sin(t * 6.3 + ph) * 2.2 * size };
+    });
+    c.save();
+    c.globalAlpha *= alpha;
+    c.beginPath();
+    for (const g of list) tongue(c, g.x, base, g.w + 1.4, g.h + 1.8, g.lean);
+    c.fillStyle = INK;
+    c.fill();
+    for (const [color, hk, wk] of FLAME_LAYERS) {
+      c.beginPath();
+      for (const g of list) tongue(c, FIRE.x + (g.x - FIRE.x) * (0.4 + wk * 0.6), base, g.w * wk, g.h * hk, g.lean * hk);
+      c.fillStyle = color;
+      c.fill();
+    }
+    // Les flammèches qui se détachent et s'éteignent en montant.
+    for (let i = 0; i < 4; i += 1) {
+      const u = (t * 1.25 + i * 0.27 + i * i * 0.13) % 1;
+      const r = (3.4 - u * 2.8) * size;
+      if (r < 0.5) continue;
+      const wx = FIRE.x + Math.sin(i * 2.7 + t * 0.9) * 6 * size + lean * (0.7 + u);
+      const wy = base - H * (0.72 + u * 0.55);
+      c.globalAlpha = alpha * (1 - u * 0.7);
+      c.beginPath();
+      tongue(c, wx, wy, r, r * 2.6, lean * 0.2);
+      c.fillStyle = u < 0.4 ? "#ffcd38" : "#ff8a1f";
+      c.fill();
+    }
+    c.restore();
+  }
+
+  // Le foyer : le lit de cendres, les pierres du fond, les braises et les bûches, les flammes, les pierres de
+  // devant. La nuit, light le repeint par-dessus le voile, avec des pierres éclairées par le feu (sinon la
+  // lumière du décor les teinte en rose).
+  const NIGHT_STONE = ["#977566", "#5c4640", "#ffc796"];
+  function hearth(c, t, lit = false) {
     const { x, y } = FIRE;
+    const ember = 0.5 + 0.5 * Math.sin(t * 2.1);
+    const paint = (s) => stone(c, lit ? { ...s, tone: NIGHT_STONE } : s);
     c.save();
     c.lineJoin = "round";
     c.lineCap = "round";
-    shape(c, "rgba(64, 50, 56, .6)", () => c.ellipse(x, y - 1, 30, 5.5, 0, 0, TAU), 0);
-    for (const [dx, dy, r] of BACK_STONES) shape(c, "#8a7698", () => c.ellipse(x + dx, y + dy, r, r * 0.6, 0, 0, TAU), 1.2);
-    // Les bûches croisées, noircies au milieu.
-    for (const [x0, y0, x1, y1] of [[-20, -3, 16, -14], [-16, -14, 20, -3], [-4, -2, 5, -19]]) {
-      c.strokeStyle = INK;
-      c.lineWidth = 7.4;
-      c.beginPath();
-      c.moveTo(x + x0, y + y0);
-      c.lineTo(x + x1, y + y1);
-      c.stroke();
-      c.strokeStyle = "#7a4628";
-      c.lineWidth = 4.8;
-      c.stroke();
-      c.strokeStyle = "#2a1a1a";
-      c.beginPath();
-      c.moveTo(x + lerp(x0, x1, 0.38), y + lerp(y0, y1, 0.38));
-      c.lineTo(x + lerp(x0, x1, 0.62), y + lerp(y0, y1, 0.62));
-      c.stroke();
-    }
-    // Les braises qui rougeoient encore (la nuit, c'est la lumière qui les fait briller).
-    const pulse = 0.55 + 0.45 * Math.sin(t * 2.3);
-    for (const [dx, dy] of [[-9, -4], [-2, -7], [6, -4], [11, -7], [1, -2]]) {
-      c.fillStyle = `rgba(255, ${110 + Math.round(pulse * 60)}, 40, ${0.55 + 0.4 * pulse * day})`;
-      c.beginPath();
-      c.arc(x + dx, y + dy, 1.8, 0, TAU);
-      c.fill();
-    }
-    for (const [dx, dy, r] of FRONT_STONES) shape(c, "#9a86ad", () => c.ellipse(x + dx, y + dy, r, r * 0.55, 0, 0, TAU), 1.3);
-    // La tasse en fer-blanc renversée, à droite.
-    c.save();
-    c.translate(x + 42, y - 1);
-    c.rotate(1.35);
-    shape(c, "#b9c6d6", () => c.rect(-3.6, -4, 7.2, 8), 1.1);
-    c.strokeStyle = INK;
-    c.lineWidth = 1.2;
-    c.beginPath();
-    c.arc(4.6, 0, 2.4, -Math.PI / 2, Math.PI / 2);
-    c.stroke();
+    shape(c, lit ? "#3a2a28" : "#4d3d3a", () => c.ellipse(x, y - 2, HEARTH.rx - 2, HEARTH.ry - 1, 0, 0, TAU), 1.2);
+    for (const s of STONES) if (!s.front) paint(s);
+    coals(c, t, COALS.slice(0, 4));
+    for (const l of LOGS) log(c, l, ember);
+    coals(c, t, COALS.slice(4));
+    flames(c, t, fireSize, 1);
+    for (const s of STONES) if (s.front) paint(s);
     c.restore();
+  }
+  function fireplace(c, t, day) {
+    const { x, y } = FIRE;
+    fireSize = 0.7 + 0.3 * smooth(0.3, 0.8, 1 - day);
+    c.save();
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    // Le sable noirci autour.
+    c.fillStyle = "rgba(70, 40, 34, .25)";
+    c.beginPath();
+    c.ellipse(x, y + 1, HEARTH.rx + 13, HEARTH.ry + 4.5, 0, 0, TAU);
+    c.fill();
+    hearth(c, t);
+    mallowBag(c);
     // La bûche-siège, à gauche.
     const lx = (LOG.x1 + LOG.x2) / 2 / K;
     const ly = LOG.y1 / K + 5;
@@ -2088,34 +2227,390 @@
     c.lineTo(lx + 10, ly + 2);
     c.stroke();
     c.restore();
-    // Le jour, un filet de fumée.
+    // Un filet de fumée le jour, et des étincelles qui montent de temps en temps.
     if (day > 0.4 && t > smokeAt) {
-      smokeAt = t + 0.32;
-      burst("smoke", x + (Math.random() - 0.5) * 8, y - 8, 1, t, { spread: 6, up: 26 });
+      smokeAt = t + 0.3;
+      burst("smoke", x + (Math.random() - 0.5) * 8, y - 8 - 30 * fireSize, 1, t, { spread: 6, up: 26 });
+    }
+    if (t > sparkAt) {
+      sparkAt = t + 0.3 + Math.random() * 0.6;
+      burst("spark", x + (Math.random() - 0.5) * 14, y - 16, 1, t, { spread: 24, up: 60 });
     }
   }
-  // Les flammes (la nuit, peintes par-dessus le voile) : quatre langues qui dansent, couchées par le vent,
-  // plus hautes un moment quand on vient de remuer les braises.
-  function flames(c, t, on) {
-    const age = t - fireAt;
-    const boost = 1 + (age >= 0 ? 0.7 * Math.exp(-age * 0.5) : 0);
-    const lean = -air.wind * 7;
-    const { x, y } = FIRE;
-    c.save();
-    c.globalAlpha *= on;
-    for (const [dx, h0, color, w] of [[-6, 20, "#ff5a1a", 8], [6, 24, "#ff7a1a", 9], [0, 30, "#ffa62e", 8], [1, 17, "#fff0a0", 4.5]]) {
-      const h = h0 * boost * (0.82 + 0.18 * Math.sin(t * 13 + dx * 1.7) + 0.08 * Math.sin(t * 29 + dx));
-      const tipX = x + dx + lean + Math.sin(t * 9 + dx) * 2.4;
-      const tipY = y - 5 - h;
+
+  // ---------- Les chamallows ----------
+  // ↓ devant le feu ou le sac (ou assis sur la bûche) : on prend un bâton et on pique un chamallow au bout.
+  // Tourné vers le feu, on le tend au-dessus des flammes (on tient le bâton plus ou moins loin selon la
+  // distance) et il grille : blanc, doré, brun… puis il prend feu (↓ : on souffle dessus), et s'il brûle trop
+  // longtemps il tombe dans le feu. ↓ quand il y a un chamallow au bout : on le mange, en trois bouchées (on
+  // peut l'emporter et le manger plus loin). Un bâton vide : ↓ près du sac pour en remettre un. Chacun voit
+  // les chamallows des autres (leurs gestes partent avec eux) ; manger nourrit un peu, une fois de temps en temps.
+  const MALLOW_STORE = "monde.erg.chamallow";
+  const MALLOW_EVERY = 4 * 60 * 1000;
+  const BAG = { x: 375, y: floorY(375) };
+  const EAT = { reach: 0.32, bite: 0.28, bites: 3 };
+  const EAT_END = EAT.reach + EAT.bite * EAT.bites + 0.12;
+  const sticks = new Map();
+  // Du cru au charbon : la couleur suit la cuisson.
+  const ROAST = [[0, [255, 250, 242]], [0.45, [251, 231, 192]], [0.95, [234, 168, 78]], [1.3, [168, 100, 44]], [1.75, [58, 36, 24]], [3, [34, 21, 16]]];
+  function roastColor(r) {
+    let i = 0;
+    while (i < ROAST.length - 2 && r > ROAST[i + 1][0]) i += 1;
+    const [r0, a] = ROAST[i];
+    const [r1, b] = ROAST[i + 1];
+    const k = clamp((r - r0) / (r1 - r0), 0, 1);
+    return `rgb(${a.map((v, j) => Math.round(lerp(v, b[j], k))).join(", ")})`;
+  }
+  const QUALITY = [
+    { upTo: 0.3, text: "ENCORE CRU… MAIS ÇA PASSE", color: "#fff6e8", sound: "pop", food: 5 },
+    { upTo: 0.75, text: "TIÈDE ET TOUT MOU", color: "#fbe7c0", sound: "slurp", food: 6 },
+    { upTo: 1.2, text: "PARFAIT, DORÉ ET FONDANT !", color: "#ffd36b", sound: "slurp", food: 10 },
+    { upTo: 1.55, text: "BIEN GRILLÉ, CROUSTILLANT", color: "#e9a35a", sound: "crunch", food: 7 },
+    { upTo: 99, text: "BEURK. DU CHARBON.", color: "#b8b0aa", sound: "crunch", food: 2 },
+  ];
+  const quality = (r) => QUALITY.find((q) => r <= q.upTo);
+  const sayAbove = (person, text, t, opts) => note(`mallow-${person.id}`, person.body.x, person.body.y - 112, text, t, opts);
+  // La main (le bras qui pend, sur le côté où l'on regarde) et la bouche, en coordonnées de l'image : chez
+  // l'œuf elle est bas sur le ventre, chez les persos dessinés sous la tête.
+  const handOf = (person) => {
+    const body = person.body;
+    const top = (Art.topOf?.(person) || 50) / K;
+    return [body.x / K + ((body.d || 1) * 21) / K, body.y / K - top * 0.28];
+  };
+  const mouthOf = (person) => {
+    const body = person.body;
+    const top = (Art.topOf?.(person) || 50) / K;
+    const drawn = window.WorldPersos?.height?.(person);
+    return [body.x / K + ((body.d || 1) * (drawn ? 4 : 8)) / K, body.y / K - top * (drawn ? 0.66 : 0.3)];
+  };
+
+  // ↓ devant le feu ou le sac, ou assis sur la bûche.
+  function mallowUse(person, t) {
+    const s = sticks.get(person.id);
+    if (s && s.eat !== null) return;
+    if (s?.fire) return blowOut(person, s, t);
+    if (s?.mallow) return startEating(person, s, t);
+    const [hx, hy] = handOf(person);
+    sticks.set(person.id, {
+      mallow: true, roast: 0, fire: false, eat: null, bites: 0, wasFire: false,
+      ang: s ? s.ang : -Math.PI / 2 + (person.body.d || 1) * 0.6, reach: s ? s.reach : 30,
+      hand: [hx, hy], tip: [hx, hy - 30], mouth: mouthOf(person), sizzle: 0, blowAt: -9, biteAt: -9, seed: hash(person.id) % 7,
+    });
+    sfx("papier", BAG.x, BAG.y, 0.45);
+    later(t + 0.22, () => sfx("pop", BAG.x, BAG.y - 10, 0.5));
+    if (nightOn > 0.4) warmUntil.set(person.id, t + 90);
+    if (person.isMe) sayAbove(person, s ? "UN AUTRE !" : "TENDS-LE AU-DESSUS DU FEU", t, { dur: 2.2 });
+  }
+  function startEating(person, s, t) {
+    s.eat = t;
+    s.bites = 0;
+  }
+  function blowOut(person, s, t) {
+    s.fire = false;
+    s.roast = Math.max(s.roast, 1.8);
+    s.blowAt = t;
+    burst("smoke", s.tip[0], s.tip[1] - 4, 6, t, { spread: 30, up: 30, area: 6 });
+    sfx("psst", s.tip[0], s.tip[1], 0.5);
+    sayAbove(person, "PFFFT !", t, { dur: 1.4 });
+  }
+  function finishEating(person, s, t) {
+    const q = quality(s.wasFire ? 99 : s.roast);
+    s.mallow = false;
+    s.eat = null;
+    s.roast = 0;
+    sayAbove(person, q.text, t, { big: true, color: q.color, dur: 2.6 });
+    if (q.food >= 10) burst("spark", s.mouth[0], s.mouth[1] - 6, 8, t, { spread: 70, up: 50, area: 8 });
+    if (q.food <= 2) burst("smoke", s.mouth[0], s.mouth[1], 4, t, { spread: 20, up: 20, area: 4 });
+    if (!person.isMe) return;
+    let last = 0;
+    try { last = Number(localStorage.getItem(MALLOW_STORE)) || 0; } catch {}
+    if (Date.now() - last < MALLOW_EVERY) return;
+    try { localStorage.setItem(MALLOW_STORE, String(Date.now())); } catch {}
+    Maps.nourish?.({ f: q.food });
+  }
+
+  // La chaleur au point (x, y) : forte au cœur des flammes, nulle à une vingtaine d'unités.
+  function heatAt(x, y) {
+    const d = Math.hypot((x - FIRE.x) / (15 * fireSize + 3), (y - (FIRE.y - 8 - 17 * fireSize)) / (20 * fireSize + 3));
+    return clamp(1.25 - d, 0, 1);
+  }
+  function easeAngle(from, to, k) {
+    let d = to - from;
+    while (d > Math.PI) d -= TAU;
+    while (d < -Math.PI) d += TAU;
+    return from + d * k;
+  }
+  // Chaque image : où est le bâton (la main suit le perso, le bout vise le feu, la bouche ou le ciel), la
+  // cuisson, le chamallow qui prend feu ou tombe, et les bouchées.
+  function roastAll(t, dt, crowd) {
+    const here = new Set();
+    for (const person of crowd) {
+      const s = sticks.get(person.id);
+      if (!s) continue;
+      const body = person.body;
+      if (body.climb || body.swim) {
+        sticks.delete(person.id);
+        continue;
+      }
+      here.add(person.id);
+      const d = body.d || 1;
+      const [hx, hy] = handOf(person);
+      s.hand = [hx, hy];
+      s.mouth = mouthOf(person);
+      const eating = s.eat !== null ? t - s.eat : -1;
+      const toFire = FIRE.x - hx;
+      const aim = eating < 0 && s.mallow && Math.sign(toFire) === d && Math.abs(toFire) < 72 && Math.abs(body.y / K - FIRE.y) < 40;
+      let tx;
+      let ty;
+      if (eating >= 0) {
+        // Le chamallow juste devant la bouche (le bout du bâton dépasse un peu de l'autre côté).
+        tx = s.mouth[0] + d * 2;
+        ty = s.mouth[1];
+      }
+      else if (aim) {
+        tx = FIRE.x - d * 2 + Math.sin(t * 1.7 + s.seed) * 3;
+        ty = FIRE.y - 8 - 17 * fireSize + Math.sin(t * 1.1) * 3;
+      } else {
+        tx = hx + d * 20;
+        ty = hy - 28;
+      }
+      const k = 1 - Math.exp(-dt * (eating >= 0 ? 14 : 7));
+      s.ang = easeAngle(s.ang, Math.atan2(ty - hy, tx - hx), k);
+      s.reach = lerp(s.reach, clamp(Math.hypot(tx - hx, ty - hy) + (eating >= 0 ? 4 : 0), 16, 62), k);
+      s.tip = [hx + Math.cos(s.ang) * s.reach, hy + Math.sin(s.ang) * s.reach];
+      if (!s.mallow) continue;
+      if (eating < 0) {
+        const heat = heatAt(s.tip[0] - Math.cos(s.ang) * 3, s.tip[1] - Math.sin(s.ang) * 3);
+        s.roast += (heat * dt) / 6 + (s.fire ? dt * 0.12 : 0);
+        if (heat > 0.3 && t > s.sizzle) {
+          s.sizzle = t + 0.7 + Math.random() * 0.6;
+          sfx("crackle", s.tip[0], s.tip[1], 0.25);
+        }
+        if (!s.fire && s.roast > 1.5 && !s.wasFire) {
+          s.fire = true;
+          s.wasFire = true;
+          sfx("whoosh", s.tip[0], s.tip[1], 0.35);
+          if (person.isMe) sayAbove(person, "IL BRÛLE ! ↓ POUR SOUFFLER", t, { big: true, color: "#ff8a1f", dur: 2.4 });
+        }
+        if (s.fire && s.roast > 2.5) {
+          s.fire = false;
+          s.mallow = false;
+          s.roast = 0;
+          burst("spark", s.tip[0], s.tip[1], 10, t, { spread: 60, up: 40, area: 6 });
+          sfx("sss", s.tip[0], s.tip[1], 0.4);
+          sayAbove(person, "PLOC… IL EST TOMBÉ", t, { dur: 2.2 });
+        }
+        continue;
+      }
+      // Manger : le bâton vient à la bouche, trois bouchées, puis il repart vide.
+      const bites = clamp(Math.floor((eating - EAT.reach) / EAT.bite) + 1, 0, EAT.bites);
+      if (bites > s.bites) {
+        s.bites = bites;
+        s.biteAt = t;
+        const q = quality(s.wasFire ? 99 : s.roast);
+        sfx(q.sound, s.mouth[0], s.mouth[1], 0.4);
+        const from = bits.length;
+        burst("crumb", s.tip[0], s.tip[1], 4, t, { spread: 40, up: 30, area: 4 });
+        for (let i = from; i < bits.length; i += 1) bits[i].tint = roastColor(s.roast);
+      }
+      if (eating > EAT_END) finishEating(person, s, t);
+    }
+    for (const id of sticks.keys()) if (!here.has(id)) sticks.delete(id);
+  }
+
+  // Le chamallow, piqué sur le bâton (repère du bâton : x le long, vers le bout) : un petit cylindre moelleux
+  // qui gonfle en dorant puis se ratatine en brûlant, avec sa croûte, son reflet et les bouchées en moins.
+  function mallow(c, s, t) {
+    const r = s.roast;
+    const puff = 1 + 0.12 * smooth(0.3, 1, r) - 0.16 * smooth(1.3, 2.2, r);
+    const L = 11 * puff;
+    const H = 9.5 * puff;
+    const left = L * (1 - s.bites / EAT.bites);
+    if (left <= 0.3) return;
+    const x0 = -L / 2 - 2;
+    const x1 = x0 + left;
+    const body = () => {
       c.beginPath();
-      c.moveTo(x + dx - w, y - 4);
-      c.quadraticCurveTo(x + dx - w * 0.9, y - 5 - h * 0.55, tipX, tipY);
-      c.quadraticCurveTo(x + dx + w * 0.9, y - 5 - h * 0.5, x + dx + w, y - 4);
+      c.moveTo(x1, -H / 2);
+      if (s.bites > 0) {
+        c.quadraticCurveTo(x1 - H * 0.42, -H * 0.25, x1, 0);
+        c.quadraticCurveTo(x1 - H * 0.42, H * 0.25, x1, H / 2);
+      } else {
+        c.quadraticCurveTo(x1 + 2.6, -H / 2, x1 + 2.6, 0);
+        c.quadraticCurveTo(x1 + 2.6, H / 2, x1, H / 2);
+      }
+      c.lineTo(x0, H / 2);
+      c.quadraticCurveTo(x0 - 2.6, H / 2, x0 - 2.6, 0);
+      c.quadraticCurveTo(x0 - 2.6, -H / 2, x0, -H / 2);
       c.closePath();
-      c.fillStyle = color;
-      c.fill();
+    };
+    body();
+    c.fillStyle = roastColor(r);
+    c.fill();
+    c.save();
+    c.clip();
+    // La croûte qui dore par en dessous (le côté du feu), puis les cloques.
+    const crust = smooth(0.35, 1.1, r) * (1 - smooth(1.4, 1.9, r));
+    if (crust > 0.02) {
+      c.globalAlpha = crust * 0.7;
+      c.fillStyle = "#b8661f";
+      c.fillRect(x0 - 3, H * 0.18, left + 6, H);
+      c.globalAlpha = crust;
+      c.fillStyle = "#c97a2c";
+      for (const [bx, by, br] of [[0.2, -0.15, 1.1], [0.55, 0.1, 1.4], [0.8, -0.25, 0.9], [0.35, 0.3, 1]]) {
+        if (x0 + left * bx > x1 - 1) continue;
+        c.beginPath();
+        c.arc(x0 + left * bx, H * by, br, 0, TAU);
+        c.fill();
+      }
+      c.globalAlpha = 1;
+    }
+    // Brûlé : des craquelures sombres.
+    if (r > 1.35) {
+      c.strokeStyle = "rgba(20, 10, 8, .8)";
+      c.lineWidth = 0.8;
+      c.beginPath();
+      c.moveTo(x0, -1);
+      c.lineTo(x0 + left * 0.3, 1.5);
+      c.lineTo(x0 + left * 0.55, -1.5);
+      c.lineTo(x0 + left * 0.8, 1);
+      c.stroke();
     }
     c.restore();
+    body();
+    c.lineWidth = 1.2;
+    c.strokeStyle = INK;
+    c.stroke();
+    // Le reflet, qui disparaît quand il brunit.
+    const shine = 1 - smooth(0.8, 1.35, r);
+    if (shine > 0.02) {
+      c.save();
+      c.globalAlpha *= shine;
+      c.fillStyle = "#ffffff";
+      c.beginPath();
+      c.ellipse(x0 + Math.min(3, left * 0.4), -H * 0.22, Math.min(2.6, left * 0.3), 1.1, 0, 0, TAU);
+      c.fill();
+      c.restore();
+    }
+  }
+  function drawStick(c, s, t) {
+    const [hx, hy] = s.hand;
+    const ca = Math.cos(s.ang);
+    const sa = Math.sin(s.ang);
+    const [tx, ty] = s.tip;
+    c.save();
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    // Le bâton dépasse un peu derrière la main ; sa pointe sort de l'autre côté du chamallow.
+    const bx = hx - ca * 12;
+    const by = hy - sa * 12;
+    const px = tx + ca * 6.5;
+    const py = ty + sa * 6.5;
+    c.strokeStyle = INK;
+    c.lineWidth = 3.4;
+    c.beginPath();
+    c.moveTo(bx, by);
+    c.lineTo(px, py);
+    c.stroke();
+    c.strokeStyle = "#a8743f";
+    c.lineWidth = 1.8;
+    c.stroke();
+    // La pointe noircie à force de passer dans le feu.
+    c.strokeStyle = "#3a261c";
+    c.beginPath();
+    c.moveTo(tx - ca * 4, ty - sa * 4);
+    c.lineTo(px, py);
+    c.stroke();
+    if (s.mallow) {
+      c.save();
+      c.translate(tx, ty);
+      c.rotate(s.ang);
+      if (ca < 0) c.scale(1, -1);
+      mallow(c, s, t);
+      c.restore();
+      // Le fil de chamallow fondu qui s'étire entre la bouche et le bâton, juste après une bouchée.
+      const pull = t - s.biteAt;
+      if (s.eat !== null && pull < 0.22 && s.roast > 0.4 && s.roast < 1.4) {
+        const [mx, my] = s.mouth;
+        c.strokeStyle = "#fff1d6";
+        c.lineWidth = 1.3 * (1 - pull / 0.22);
+        c.beginPath();
+        c.moveTo(mx, my);
+        c.quadraticCurveTo((mx + tx) / 2, (my + ty) / 2 + 4, tx, ty);
+        c.stroke();
+      }
+      if (s.fire) lick(c, tx, ty - 3, 13, t, s.seed);
+    }
+    // On souffle : trois traits d'air de la bouche vers le bout.
+    const blowing = t - s.blowAt;
+    if (blowing >= 0 && blowing < 0.4) {
+      const [mx, my] = s.mouth;
+      c.strokeStyle = `rgba(255, 255, 255, ${0.8 * (1 - blowing / 0.4)})`;
+      c.lineWidth = 1.2;
+      for (const off of [-3, 0, 3]) {
+        c.beginPath();
+        c.moveTo(lerp(mx, tx, 0.2 + blowing), lerp(my, ty, 0.2 + blowing) + off);
+        c.lineTo(lerp(mx, tx, 0.45 + blowing), lerp(my, ty, 0.45 + blowing) + off);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+  // Devant les gens. La nuit, light les repeint par-dessus le voile quand ils sont dans la lumière du feu.
+  function drawSticks(c, t, lit = 0) {
+    for (const s of sticks.values()) {
+      if (!lit) {
+        drawStick(c, s, t);
+        continue;
+      }
+      const near = Math.max(s.fire ? 1 : 0, 1 - smooth(30, 90, Math.hypot(s.tip[0] - FIRE.x, s.tip[1] - FIRE.y + 20)));
+      if (near < 0.02) continue;
+      c.save();
+      c.globalAlpha = lit * near * 0.9;
+      drawStick(c, s, t);
+      c.restore();
+    }
+  }
+  // Le sac de chamallows ouvert (deux qui dépassent, un tombé dans le sable) et deux bâtons de rechange.
+  function mallowBag(c) {
+    const { x, y } = BAG;
+    for (const [x0, y0, x1, y1] of [[-4, 4, 20, 6.5], [-1, 6.5, 22, 3.5]]) {
+      c.strokeStyle = INK;
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(x + x0, y + y0);
+      c.lineTo(x + x1, y + y1);
+      c.stroke();
+      c.strokeStyle = "#a8743f";
+      c.lineWidth = 1.6;
+      c.stroke();
+    }
+    const puffy = (px, py, w, h) => shape(c, "#fffaf2", () => Art.roundRect(c, px - w / 2, py - h / 2, w, h, 2.2), 1.1);
+    puffy(x - 3, y - 18, 6, 5.4);
+    puffy(x + 2.6, y - 19, 6, 5.4);
+    c.beginPath();
+    c.moveTo(x - 7.5, y + 1);
+    c.lineTo(x - 8.5, y - 14);
+    c.lineTo(x - 5.5, y - 17);
+    c.lineTo(x - 2.5, y - 15);
+    c.lineTo(x + 0.8, y - 17.5);
+    c.lineTo(x + 4, y - 15);
+    c.lineTo(x + 7.5, y - 17);
+    c.lineTo(x + 8.5, y + 1);
+    c.closePath();
+    c.fillStyle = "#fff4f6";
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = "#ff9ec4";
+    for (let i = 0; i < 5; i += 1) c.fillRect(x - 8 + i * 4, y - 18, 2, 20);
+    c.restore();
+    c.lineWidth = 1.3;
+    c.strokeStyle = INK;
+    c.stroke();
+    shape(c, "#ff6fa8", () => Art.roundRect(c, x - 5, y - 10, 10, 5.5, 2), 0.9);
+    shape(c, "#fffaf2", () => Art.roundRect(c, x - 2, y - 8.8, 4, 3.2, 1.2), 0.6);
+    puffy(x + 10, y + 1, 6, 5.4);
   }
 
   // ---------- Les fouilles ----------
@@ -2243,41 +2738,6 @@
     note("key", P(405), P(560), line, t, { big: true, color: "#ffd36b", dur: 2.4 });
   }
 
-  // ---------- Les virevoltants ----------
-  // Des boules d'herbe sèche que le vent fait rouler de droite à gauche, en rebondissant. Deux toujours (à leur
-  // rythme, la même place pour tout le monde), trois de plus dans la tempête. Elles sautent par-dessus qui se
-  // trouve sur leur chemin.
-  const WEEDS = [
-    { speed: 62, gap: 1100, phase: 0, r: 34, seed: 11 },
-    { speed: 48, gap: 1700, phase: 900, r: 26, seed: 12 },
-    { speed: 150, gap: 300, phase: 300, r: 36, seed: 13, storm: true },
-    { speed: 190, gap: 500, phase: 820, r: 28, seed: 14, storm: true },
-    { speed: 170, gap: 700, phase: 1500, r: 40, seed: 15, storm: true },
-  ].map((weed) => ({ ...weed, hop: 0 }));
-  function tumbleweeds(c, t, dt, crowd) {
-    for (const weed of WEEDS) {
-      const alpha = weed.storm ? smooth(0.2, 0.6, air.storm) : 1;
-      if (alpha < 0.02) continue;
-      const lap = 1672 + 200 + weed.gap;
-      const d = (t * weed.speed + weed.phase) % lap;
-      const x = 1672 + 100 - d;
-      if (x < -100 || x > 1780) continue;
-      // Quelqu'un sur son chemin : elle saute par-dessus.
-      const blocked = crowd.some((p) => p.body.ground && Math.abs(p.body.x / K - (x - 30)) < 26 && Math.abs(p.body.y / K - floorY(x)) < 30);
-      weed.hop += ((blocked ? 1 : 0) - weed.hop) * Math.min(1, dt * 8);
-      const bounce = Math.abs(Math.sin(d / (weed.r * 3.2))) * weed.r * 0.7 + weed.hop * 46;
-      const y = floorY(clamp(x, 0, 1672)) - weed.r - bounce;
-      c.save();
-      c.globalAlpha *= alpha;
-      c.fillStyle = "rgba(120, 60, 20, .18)";
-      c.beginPath();
-      c.ellipse(x, floorY(clamp(x, 0, 1672)) - 1, weed.r * (1 - bounce / 120), 2.2, 0, 0, TAU);
-      c.fill();
-      window.Virevoltant.draw(c, x, y, weed.r, -d / weed.r, weed.seed);
-      c.restore();
-    }
-  }
-
   // ---------- Les traces de pas ----------
   // Qui marche sur le sable laisse des traces, un pied puis l'autre. Le vent les efface petit à petit (plus vite
   // dans les rafales, d'un coup dans la tempête). Chacun voit celles qu'il a vu faire.
@@ -2371,7 +2831,7 @@
   // coordonnées de l'image (debout sur le sable). hint : où mettre la flèche, si au-dessus de la tête elle
   // cacherait l'objet.
   const USES = [
-    { x: FIRE.x, half: 30, use: stirFire },
+    { x: 338, half: 48, use: mallowUse },
     { x: 405, half: 18, use: tugKey },
     { x: 610, half: 22, use: tapJar },
     { x: 700, half: 34, use: pushColumn },
@@ -2425,8 +2885,15 @@
       const was = seen.get(person) || { down: true, landed: body.landed, bounced: body.bounced, sliding: body.sliding };
       const down = Boolean(body.k & KEY.down);
       if (down && !was.down) {
-        if (body.ground === RIM && !body.sit) shout(person, t);
-        else (spotAt(person) || useAt(person))?.use(person, t);
+        const stick = sticks.get(person.id);
+        if (stick?.fire) blowOut(person, stick, t);
+        else if (body.ground === RIM && !body.sit) shout(person, t);
+        else if (body.ground === LOG) mallowUse(person, t);
+        else {
+          const spot = spotAt(person) || useAt(person);
+          if (spot) spot.use(person, t);
+          else if (stick?.mallow && stick.eat === null) startEating(person, stick, t);
+        }
       }
       if (body.landed !== was.landed && body.ground) landedOn(person, body.ground, t);
       // Les tapis roulés : on rebondit dessus, ils s'écrasent et crachent leur poussière.
@@ -2596,6 +3063,7 @@
     const night = 1 - day;
     uses(t, crowd);
     runLater(t);
+    roastAll(t, dt, crowd);
     footsteps(t, crowd);
     weatherLife(t, dt, crowd, day);
     const heat = smooth(0.55, 0.95, day) * (1 - air.storm) * (0.5 + 0.5 * clamp(sky?.altitude ?? 1, 0, 1));
@@ -2620,7 +3088,6 @@
       lizards(c, t, dt, crowd, day);
       scarab(c, t, crowd);
       fennec(c, t, dt, crowd, night);
-      tumbleweeds(c, t, dt, crowd);
       sign(c, t);
       drawTossed(c, t, dt);
       if (night < 0.5) digGlints(c, t);
@@ -2631,7 +3098,10 @@
   function animateFront(ctx, t) {
     const dt = Math.min(0.1, Math.max(0, t - frontT));
     frontT = t;
-    onImage(ctx, (c) => drawBits(c, t, dt));
+    onImage(ctx, (c) => {
+      drawSticks(c, t);
+      drawBits(c, t, dt);
+    });
     sandstorm(ctx, t, air.storm);
     // La nuit, c'est light qui dessine les bulles et la flèche, par-dessus le voile.
     if (nightOn < 0.01) {
@@ -2794,13 +3264,18 @@
       const age = t - fireAt;
       const boost = 1 + (age >= 0 ? 0.6 * Math.exp(-age * 0.5) : 0);
       glow(c, FIRE.x, FIRE.y - 16, 70 * boost, 0.5 * on * flicker, FIRE_LIGHT);
+      for (const s of sticks.values()) if (s.fire) glow(c, s.tip[0], s.tip[1] - 6, 26, 0.45 * on * flicker, FIRE_LIGHT);
       const [lx, ly] = lanternGlow(t);
       glow(c, lx, ly, 34, 0.55 * on * (0.9 + 0.1 * Math.sin(t * 11)), WARM_LIGHT);
       for (const [x, y, s] of FLOWERS) glow(c, x, y, 12 * s, 0.35 * on, PINK_LIGHT);
       // Les étincelles du feu brillent dans le noir.
       for (const b of bits) if (b.kind === "spark") glow(c, b.x, b.y, 6, 0.6 * on, FIRE_LIGHT);
       c.restore();
-      flames(c, t, on);
+      c.save();
+      c.globalAlpha = on;
+      hearth(c, t, true);
+      c.restore();
+      drawSticks(c, t, on);
       c.globalAlpha = on;
       lantern(c, t, true);
       cactusFlowers(c, smooth(0.35, 0.75, 1 - sky.light));
