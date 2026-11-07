@@ -5,7 +5,7 @@ import * as K from "./kit.js";
 import * as P from "./plan.js";
 import { creerCorps, pas } from "./physique.js";
 import { hauteurFine } from "./relief.js";
-import { VENT } from "./meteo.js";
+import { VENT, forceEn } from "./meteo.js";
 
 const M = P.versMonde;
 function hasard(graine) {
@@ -1062,32 +1062,64 @@ export function creerBetes(scene, solides, gens = null) {
   };
 
   // ---------------------------------------------------------------- le vent : le linge, l'enseigne
+  /* Le vent de la météo (meteo.js, VENT) et ses rafales, là où pend chaque chose : le linge se soulève sous le vent, du côté où il va, d'autant
+     plus haut qu'il souffle (il pend par temps calme, presque à l'horizontale au vent de poussière) ; l'enseigne penche et se balance, poussée
+     à chaque front de rafale qui passe. Chacun garde le repère de sa face (nx, nz) et de sa longueur (tx, tz), dans le monde. */
   const toiles = [], balances = [];
+  const face = (o) => {
+    o.getWorldQuaternion(quat);
+    v1.set(0, 0, 1).applyQuaternion(quat);
+    v2.set(1, 0, 0).applyQuaternion(quat);
+    const ln = Math.hypot(v1.x, v1.z) || 1, lt = Math.hypot(v2.x, v2.z) || 1;
+    const r = { nx: v1.x / ln, nz: v1.z / ln, tx: v2.x / lt, tz: v2.z / lt };
+    o.getWorldPosition(v1);
+    return Object.assign(r, { wx: v1.x, wz: v1.z });
+  };
   scene.traverse((o) => {
     if (o.userData.toile) {
       const q = o.geometry.attributes.position;
-      o.getWorldPosition(v1);
-      toiles.push({ m: o, q, x0: Float32Array.from({ length: q.count }, (_, i) => q.getX(i)), y0: Float32Array.from({ length: q.count }, (_, i) => q.getY(i)), z0: Float32Array.from({ length: q.count }, (_, i) => q.getZ(i)), l: o.geometry.parameters?.width ?? o.userData.toile.l, h: o.geometry.parameters?.height ?? o.userData.toile.h, ph: toiles.length * 1.37, wx: v1.x, wz: v1.z });
+      toiles.push({ m: o, q, x0: Float32Array.from({ length: q.count }, (_, i) => q.getX(i)), y0: Float32Array.from({ length: q.count }, (_, i) => q.getY(i)), z0: Float32Array.from({ length: q.count }, (_, i) => q.getZ(i)), l: o.geometry.parameters?.width ?? o.userData.toile.l, h: o.geometry.parameters?.height ?? o.userData.toile.h, ph: toiles.length * 1.37, ...face(o), leve: 0, biais: 0, bat: 0 });
     }
-    if (o.userData.balance) balances.push({ o, ph: balances.length * 2.1 });
+    if (o.userData.balance) balances.push({ o, ph: balances.length * 2.1, ...face(o), a: 0, w: 0 });
   });
-  // La météo (meteo.js) : par temps calme le linge pend, par grand vent il claque.
-  const vent = (t) => (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 0.31 + Math.sin(t * 0.12) * 2.2)) ** 2) * Math.min(2.2, 0.3 + 0.7 * VENT.k);
-  const majVent = (t, corps) => {
-    const w = vent(t);
+  // Combien une toile se lève pour une force du vent sur sa face : presque rien à la brise de chaleur, un tiers d'angle droit à la brise, presque l'horizontale au grand vent.
+  const leveDe = (f) => 1.45 * (1 - Math.exp(-2.4 * Math.pow(Math.max(0, f), 1.5)));
+  const majVent = (t, dt, corps) => {
+    const dl = Math.min(1, dt * 3), vx = VENT.x, vz = VENT.z;
     for (const c of toiles) {
       if (Math.hypot(c.wx - corps.x, c.wz - corps.z) > 60) continue;
+      const F = forceEn(c.wx, c.wz);
+      // Le vent de face soulève la toile ; celui qui file le long de la corde la fait pencher de côté et battre davantage.
+      const dn = vx * c.nx + vz * c.nz, dtg = vx * c.tx + vz * c.tz;
+      const viseLeve = leveDe(F * (0.25 + 0.75 * Math.abs(dn))) * Math.max(-1, Math.min(1, dn * 4));
+      // Elle met un instant à monter sous la rafale, et retombe plus doucement.
+      c.leve += (viseLeve - c.leve) * (Math.abs(viseLeve) > Math.abs(c.leve) ? dl : dl * 0.6);
+      c.biais += (Math.max(-0.4, Math.min(0.4, dtg * F * 0.6)) - c.biais) * dl;
+      c.bat += dt * (2.2 + 7 * F);
+      const amp = (0.03 + 0.3 * F) * (0.7 + 0.5 * (1 - Math.abs(dn)));
       for (let i = 0; i < c.q.count; i += 1) {
-        const u = c.x0[i] / c.l + 0.5, v = (c.h / 2 - c.y0[i]) / c.h;
-        const a = Math.pow(Math.max(0, v), 1.25) * (0.035 + 0.17 * w);
-        const s = Math.sin(t * 3.1 + u * 6 + c.ph) + 0.55 * Math.sin(t * 6.7 + u * 13 + c.ph * 2);
-        c.q.setZ(i, c.z0[i] + a * s + a * 0.75 * w);
-        c.q.setY(i, c.y0[i] + a * a * 0.9 * w);
+        const u = c.x0[i] / c.l + 0.5, v = Math.max(0, (c.h / 2 - c.y0[i]) / c.h);
+        // La toile pend de la corde : chaque point, à la profondeur d sous elle, tourne autour de la corde ; le bas plus que le haut, et le battement court du haut vers le bas.
+        const d = v * c.h;
+        const th = c.leve * (0.55 + 0.45 * v) + amp * v * (Math.sin(c.bat + u * 5 - v * 4 + c.ph) + 0.5 * Math.sin(c.bat * 1.9 + u * 11 + v * 3 + c.ph * 2));
+        const sh = Math.sin(th), ch = Math.cos(th);
+        c.q.setX(i, c.x0[i] + d * c.biais * ch);
+        c.q.setY(i, c.h / 2 - d * ch);
+        c.q.setZ(i, c.z0[i] * ch + d * sh);
       }
       c.q.needsUpdate = true;
       c.m.geometry.computeVertexNormals();
     }
-    for (const b of balances) b.o.rotation.x = (Math.sin(t * 1.7 + b.ph) * 0.05 + Math.sin(t * 3.3 + b.ph) * 0.012) * (0.35 + w) + 0.04 * w;
+    // L'enseigne : un pendule (soixante-dix centimètres, une seconde et demie l'aller-retour), que le vent penche sous lui et que chaque rafale relance.
+    const w0 = 4.1;
+    for (const b of balances) {
+      const F = forceEn(b.wx, b.wz), dn = vx * b.nx + vz * b.nz;
+      // rotation.x négative : le bas de l'enseigne part vers sa face (+z). Elle est lourde : un quart d'angle droit au plus.
+      const vise = -0.42 * (1 - Math.exp(-3 * (F * dn) ** 2)) * Math.sign(dn) + F * 0.05 * (Math.sin(t * 2.3 + b.ph) + 0.6 * Math.sin(t * 3.7 + b.ph * 1.7));
+      b.w += (-w0 * w0 * (b.a - vise) - 2 * 0.12 * w0 * b.w) * dt;
+      b.a += b.w * dt;
+      b.o.rotation.x = b.a;
+    }
   };
 
   return {
@@ -1105,7 +1137,7 @@ export function creerBetes(scene, solides, gens = null) {
       repartir();
       for (const q of chiens) majChien(q, d, t, corps);
       for (const q of corbeaux) majCorbeau(q, d, t, corps);
-      majVent(t, corps);
+      majVent(t, d, corps);
     },
   };
 }

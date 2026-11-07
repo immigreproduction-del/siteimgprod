@@ -416,7 +416,8 @@ const LUM_FS = /* glsl */`
   uniform float uDehors, uNuages, uTemps, uJour;
   uniform float uCel, uSeuil, uDoux, uAplat, uChaud, uBrille, uAoF, uAoOk, uCouvertF, uRebondF, uSoleilF, uCielF, uNuit;
   // La météo : combien le ciel a de nuages, le chemin qu'ils ont fait, le sol mouillé par l'averse.
-  uniform float uNuagesCouv, uDerive, uMouille;
+  uniform float uNuagesCouv, uMouille;
+  uniform vec2 uDerive;
   varying vec2 vUv;
   void main() {
     float d = texture2D(tProf, vUv).r;
@@ -438,7 +439,7 @@ const LUM_FS = /* glsl */`
       ombre = nl > 0.0 ? ombreSoleil(P, N, nl, bruit) : 0.0;
       // L'ombre des nuages qui passent.
       if (uNuages > 0.001) {
-        vec2 q = (P.xz + uSoleilDir.xz * 1800.0 / max(uSoleilDir.y, 0.12)) * 0.00034 + vec2(uDerive * 0.0009, uDerive * 0.00031);
+        vec2 q = (P.xz + uSoleilDir.xz * 1800.0 / max(uSoleilDir.y, 0.12)) * 0.00034 - uDerive * 0.00095;
         float n = texture2D(tBruit, q).r * 0.6 + texture2D(tBruit, q * 2.3 + 0.4).g * 0.3 + texture2D(tBruit, q * 5.1 + 0.7).b * 0.1;
         // Plus le ciel a de nuages, plus leurs ombres couvrent le sol.
         float sN = 0.54 + (0.46 - uNuagesCouv) * 0.45;
@@ -953,7 +954,8 @@ const VOL_FS = /* glsl */`
   uniform sampler2D tO1, tO2, tBruit;
   uniform mat4 uOM1, uOM2;
   uniform vec3 uCam, uSoleilDir, uSoleilC, uAirC;
-  uniform float uDens, uTemps, uPortee, uVentAir;
+  uniform float uDens, uTemps, uPortee;
+  uniform vec2 uVentAir;
   varying vec2 vUv;
   float lumiereEn(vec3 P) {
     vec4 q = uOM1 * vec4(P, 1.0);
@@ -981,9 +983,9 @@ const VOL_FS = /* glsl */`
     for (float i = 0.0; i < NB_VOL; i += 1.0) {
       vec3 Q = uCam + v * t;
       float h = exp(-max(Q.y, 0.0) * 0.085);
-      // La poussière file avec le vent (uVentAir : le chemin qu'il a fait, plus long quand il souffle fort).
-      vec2 vent = vec2(uVentAir * 0.22, uVentAir * 0.07);
-      float n = texture2D(tBruit, (Q.xz + Q.y * 0.3 + vent) * 0.018).r * 0.65 + texture2D(tBruit, (Q.xz - vent * 1.6) * 0.07).g * 0.35;
+      // La poussière file avec le vent (uVentAir : le chemin qu'il a fait, x et z, plus long quand il souffle fort) ; les deux voiles vont du même côté.
+      vec2 vent = -uVentAir * 0.23;
+      float n = texture2D(tBruit, (Q.xz + Q.y * 0.3 + vent) * 0.018).r * 0.65 + texture2D(tBruit, (Q.xz + vent * 1.6) * 0.07).g * 0.35;
       float dens = uDens * h * (0.3 + 1.5 * n * n);
       float tp = exp(-dens * pas);
       float ls = lumiereEn(Q);
@@ -1189,7 +1191,7 @@ const FINAL_FS = /* glsl */`
   uniform float uLavis, uLavisR, uLavisOr;
   uniform vec2 uLavisC;
   // L'averse (meteo.js) : sa force, où regarde la caméra (pour que la pluie ne tourne pas avec elle), sa couleur.
-  uniform float uPluie, uPluieLacet;
+  uniform float uPluie, uPluieLacet, uPluiePente;
   uniform vec3 uPluieC;
   varying vec2 vUv;
   float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
@@ -1211,7 +1213,7 @@ const FINAL_FS = /* glsl */`
       float fk = float(k);
       if (z < 3.0 * pow(2.0, fk)) continue;
       float cols = 30.0 * (1.0 + fk * 1.15), rangs = cols * 0.07;
-      vec2 p = vec2((q.x + uPluieLacet * (1.0 - fk * 0.12) + q.y * 0.1) * cols, q.y * rangs + uTemps * rangs * (1.7 - fk * 0.28));
+      vec2 p = vec2((q.x + uPluieLacet * (1.0 - fk * 0.12) + q.y * uPluiePente) * cols, q.y * rangs + uTemps * rangs * (1.7 - fk * 0.28));
       s += traits(p, fk * 17.0) * (0.55 / (1.0 + fk * 0.5));
     }
     return mix(c, uPluieC, min(1.0, s) * uPluie * 0.45);
@@ -1475,7 +1477,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
     uCam: { value: new THREE.Vector3() }, uSoleilDir: { value: new THREE.Vector3(0, 1, 0) }, uSoleilL: { value: new THREE.Color() }, uAmbCiel: { value: new THREE.Color() }, uAmbSol: { value: new THREE.Color() }, uRebond: { value: new THREE.Color() },
     uDehors: { value: 1 }, uNuages: { value: 0 }, uTemps: { value: 0 }, uJour: { value: 1 }, uNuit: { value: 0 },
     uCel: { value: 0 }, uSeuil: { value: 0.3 }, uDoux: { value: 0.05 }, uAplat: { value: 0 }, uChaud: { value: 0 }, uBrille: { value: 0 }, uAoF: { value: 1 }, uAoOk: { value: 1 }, uCouvertF: { value: 1 }, uRebondF: { value: 1 }, uSoleilF: { value: 1 }, uCielF: { value: 1 },
-    uNuagesCouv: { value: 0.46 }, uDerive: { value: 0 }, uMouille: { value: 0 },
+    uNuagesCouv: { value: 0.46 }, uDerive: { value: new THREE.Vector2() }, uMouille: { value: 0 },
   };
   const faireLum = () => plein(LUM_FS, uLum, { NB_PCF: q.pcf.toFixed(1) });
   let mLum = faireLum();
@@ -1488,7 +1490,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   const mComp = plein(COMPOSE_FS, uComp);
 
   // L'air.
-  const uVentAir = { value: 0 };
+  const uVentAir = { value: new THREE.Vector2() };
   const faireVol = (nb) => plein(VOL_FS, {
     ...communApres, tO1: { value: null }, tO2: { value: null }, tBruit: { value: BRUIT }, uOM1: uLum.uOM1, uOM2: uLum.uOM2, uCam: { value: new THREE.Vector3() }, uSoleilDir: uLum.uSoleilDir, uSoleilC: { value: new THREE.Color() }, uAirC: { value: new THREE.Color() }, uDens: { value: 0.01 }, uTemps: uLum.uTemps, uPortee: { value: 190 }, uVentAir: uVentAir,
   }, { NB_VOL: nb.toFixed(1) });
@@ -1526,7 +1528,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   const uF = {
     ...communApres, tImg: { value: null }, tBloom: { value: NOIR }, tFlare: { value: rtFlare.texture }, tDof: { value: rtDof.texture }, tBruit: { value: BRUIT }, uRes: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() }, uOmbresC: { value: new THREE.Vector3(1, 1, 1) }, uClairsC: { value: new THREE.Vector3(1, 1, 1) },
     uTemps: uLum.uTemps, uBloom: { value: 0.5 }, uFlare: { value: 0 }, uExpo: { value: 1 }, uFilm: { value: 0 }, uSat: { value: 1 }, uContraste: { value: 1 }, uVignette: { value: 0 }, uGrain: { value: 0 }, uNettete: { value: 0.3 }, uDofOk: { value: 0 }, uCadre: { value: 0 }, uChaleur: { value: 0 }, uPapier: { value: 0 }, uMode: { value: 0 }, uNuit: uLum.uNuit, uJour: uLum.uJour, uAspectEcran: { value: 1 }, uLavis: { value: 0 }, uLavisR: { value: 0 }, uLavisOr: { value: 1 }, uLavisC: { value: new THREE.Vector2(0.5, 0.5) },
-    uPluie: { value: 0 }, uPluieLacet: { value: 0 }, uPluieC: { value: new THREE.Color() },
+    uPluie: { value: 0 }, uPluieLacet: { value: 0 }, uPluiePente: { value: 0.1 }, uPluieC: { value: new THREE.Color() },
   };
   // Où regarde la caméra, d'une image à l'autre, sans saut au demi-tour : la pluie glisse quand elle tourne.
   const regardPluie = new THREE.Vector3();
@@ -1774,7 +1776,8 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uLum.uJour.value = e.jour;
       uLum.uNuit.value = e.nuit;
       uLum.uNuagesCouv.value = e.nuagesCouv ?? 0.46;
-      uLum.uDerive.value = e.derive ?? e.temps;
+      if (e.derive) uLum.uDerive.value.copy(e.derive);
+      else uLum.uDerive.value.set(-(e.temps ?? 0), 0);
       uLum.uMouille.value = dehors ? e.mouille ?? 0 : 0;
       uLum.uCel.value = s.cel;
       uLum.uSeuil.value = s.seuil;
@@ -1877,7 +1880,8 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         mVol.uniforms.uAirC.value.copy(e.airVol ?? e.ambCiel);
         // Plus d'air quand le soleil est bas, c'est là qu'on voit les rayons.
         mVol.uniforms.uDens.value = s.vol * (e.densAir ?? 0.008);
-        uVentAir.value = e.ventAir ?? e.temps;
+        if (e.ventAir) uVentAir.value.copy(e.ventAir);
+        else uVentAir.value.set(-(e.temps ?? 0), 0);
         passe(mVol, rtVol);
         uAir.uVolOk.value = 1;
       }
@@ -1979,6 +1983,9 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         if (lacetPluiePrec !== null) lacetPluie += Math.atan2(Math.sin(l - lacetPluiePrec), Math.cos(l - lacetPluiePrec));
         lacetPluiePrec = l;
         uF.uPluieLacet.value = lacetPluie / (2 * Math.tan((camera.fov * Math.PI) / 360));
+        // Elle penche avec le vent (meteo.js) : du côté où il va, vu de la caméra, d'autant plus qu'il souffle.
+        const lx = Math.hypot(regardPluie.x, regardPluie.z) || 1;
+        uF.uPluiePente.value = (((e.ventX ?? 1) * -regardPluie.z + (e.ventZ ?? 0) * regardPluie.x) / lx) * (0.06 + 0.3 * (e.vent ?? 0.35));
         uF.uPluieC.value.copy(e.brume).multiplyScalar(1.15);
       }
       uF.uPapier.value = s.papier;
