@@ -1302,19 +1302,14 @@
         every(10, 24, () => hiss(placed(out, 0.4), { dur: 2.4, vol: 0.035, type: "bandpass", freq: 650, f1: 1200, q: 1.5, attack: 1 }))];
     },
     // Le Pied des pistes : le vent froid qui siffle par moments, le câble du télésiège qui grince quand le siège
-    // roule (le même pour tous : pistes.js le calcule sur l'horloge commune), le chasse-neige qui ronronne en
-    // passant, et la nuit, plus rien que le vent.
+    // roule (le même pour tous : pistes.js le calcule sur l'horloge commune), et la nuit, plus rien que le vent.
     pistes: (out) => {
       const wind = loop(out, { type: "bandpass", freq: 300, q: 0.7, vol: 0.08 });
       const whistle = loop(out, { brown: false, type: "bandpass", freq: 1900, q: 9, vol: 0 });
-      const engine = loop(out, { freq: 70, vol: 0 });
       const map = () => window.WorldMaps?.pistes;
-      return [wind, whistle, engine, lfo(wind.filter.frequency, 0.06, 120), lfo(wind.gain.gain, 0.04, 0.03), lfo(whistle.filter.frequency, 0.13, 260),
+      return [wind, whistle, lfo(wind.filter.frequency, 0.06, 120), lfo(wind.gain.gain, 0.04, 0.03), lfo(whistle.filter.frequency, 0.13, 260),
         every(0.5, 0.5, () => {
           const s = sharedNow() / 1000;
-          const p = map()?.plow?.(s);
-          const near = p ? Math.max(0, 1 - Math.abs(p.x - 640) / 900) : 0;
-          engine.gain.gain.setTargetAtTime(0.5 * near, now(), 0.6);
           whistle.gain.gain.setTargetAtTime(Math.sin(s * 0.21) > 0.6 ? 0.006 : 0, now(), 1.2);
         }),
         every(3, 6, () => { if (map()?.lift?.(sharedNow() / 1000)?.moving) SFX.grincement(placed(out, 0.12)); }),

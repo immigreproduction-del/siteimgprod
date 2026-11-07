@@ -9,8 +9,7 @@
    dedans ; ↓ assis à quai : on descend. En haut de l'écran, la sortie (UP_TO) mène au Télésiège, la montée ; sans
    cette carte, le siège fait demi-tour et redescend avec ses passagers (une bulle le dit).
    Ce qui vit : la fumée des cheminées, les fenêtres chaudes le soir (lumieres.webp), la poulie et
-   le câble qui tournent avec le siège, les stalactites qui gouttent, le chasse-neige qui passe sur le trottoir (il
-   bouscule), une dameuse au loin sur la montagne, la buée de chacun dans le froid, les empreintes dans la neige.
+   le câble qui tournent avec le siège, les stalactites qui gouttent, une dameuse au loin sur la montagne, la buée de chacun dans le froid, les empreintes dans la neige.
    Deux skieurs, Gaston et Inès, montent l'un après l'autre (une place par siège), redescendent, vont s'asseoir
    sous l'abribus et reviennent : leurs conversations ne se répètent pas (un paquet battu sur l'horloge commune). Marcel loue des
    skis au guichet (↓ devant la vitrine : on repart avec une paire sur le dos, ↓ encore : on la rend), le liftier
@@ -689,7 +688,6 @@
     ["J'avais un bonnet à pompon.", "Il est où ?", "Le pompon est parti avec le vent.", "Et le bonnet ?", "Il l'a suivi. Par solidarité."],
     ["Tu fais du snow depuis longtemps ?", "Depuis que je suis tombée en ski.", "C'était quand ?", "La première fois que j'en ai fait."],
     ["Il paraît qu'il y a un chalet tout en haut.", "Avec une cheminée ?", "Et une fondue.", "Arrête, j'ai faim."],
-    ["Le chasse-neige est passé trois fois ce matin.", "Il chassait quoi ?", "La neige.", "Il l'a eue ?", "Pas toute. Regarde."],
     ["Tu as remarqué ? Une seule place par siège.", "C'est pour qu'on se parle moins.", "Ça marche ?", "Pas pendant la queue."],
     ["Le moniteur ne vient pas aujourd'hui ?", "Il est coincé en haut.", "Il n'y a rien, en haut.", "Voilà pourquoi il est coincé."],
     ["Si je tombe du télésiège, tu me rattrapes ?", "Je filme.", "C'est gentil.", "C'est pour les Kafpoints."],
@@ -828,162 +826,8 @@
     c.restore();
   }
 
-  // ---------- Le chasse-neige ----------
+  // ---------- La dameuse ----------
 
-  // Toutes les 150 s, il traverse le trottoir de droite à gauche en poussant la neige (horloge commune).
-  const PLOW = { period: 150, speed: 120, from: W + 220, to: -260 };
-  function plow(t) {
-    const k = ((t % PLOW.period) + PLOW.period) % PLOW.period;
-    const x = PLOW.from - k * PLOW.speed;
-    if (x < PLOW.to) return null;
-    return { x, k, near: clamp(1 - Math.abs(x - W / 2) / (W * 0.8), 0, 1) };
-  }
-  function drawPlow(c, p, t) {
-    const x = p.x;
-    const y = GROUND_Y + 2;
-    const bob = Math.sin(t * 14) * 0.8;
-    c.save();
-    c.translate(x, y);
-    c.lineJoin = "round";
-    c.lineCap = "round";
-    c.lineWidth = 3;
-    c.strokeStyle = INK;
-    // La chenille.
-    c.beginPath();
-    c.roundRect(-46, -26, 120, 26, 13);
-    c.fillStyle = "#2b2b3a";
-    c.fill();
-    c.stroke();
-    for (let i = 0; i < 4; i += 1) {
-      const wx = -32 + i * 30;
-      c.beginPath();
-      c.arc(wx, -13, 9, 0, TAU);
-      c.fillStyle = "#6b6b80";
-      c.fill();
-      c.lineWidth = 2;
-      c.stroke();
-      const a = t * 9 + i;
-      c.beginPath();
-      c.moveTo(wx + Math.cos(a) * 6, -13 + Math.sin(a) * 6);
-      c.lineTo(wx - Math.cos(a) * 6, -13 - Math.sin(a) * 6);
-      c.stroke();
-    }
-    // Les crampons qui défilent.
-    c.fillStyle = "#15151f";
-    for (let i = 0; i < 12; i += 1) {
-      const gx = -40 + ((i * 10 + t * 120) % 116);
-      c.fillRect(gx, -3, 5, 3);
-    }
-    c.translate(0, bob);
-    // La caisse.
-    c.lineWidth = 3;
-    c.beginPath();
-    c.roundRect(-34, -64, 104, 40, 8);
-    c.fillStyle = "#ff8a1f";
-    c.fill();
-    c.stroke();
-    c.fillStyle = "rgba(255, 255, 255, .35)";
-    c.fillRect(-28, -60, 92, 5);
-    // Bandes jaunes et noires.
-    c.save();
-    c.beginPath();
-    c.rect(-34, -36, 104, 8);
-    c.clip();
-    for (let i = -2; i < 14; i += 1) {
-      c.fillStyle = i % 2 ? "#1a1030" : "#ffd23e";
-      c.beginPath();
-      c.moveTo(-34 + i * 9, -28);
-      c.lineTo(-25 + i * 9, -36);
-      c.lineTo(-16 + i * 9, -36);
-      c.lineTo(-25 + i * 9, -28);
-      c.fill();
-    }
-    c.restore();
-    // La cabine et son chauffeur.
-    c.beginPath();
-    c.roundRect(4, -108, 58, 46, 9);
-    c.fillStyle = "#ff8a1f";
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.roundRect(10, -102, 46, 26, 5);
-    c.fillStyle = "#bfe6ff";
-    c.fill();
-    c.lineWidth = 2.4;
-    c.stroke();
-    c.fillStyle = "#3a2a4a";
-    c.beginPath();
-    c.arc(28, -82, 8, Math.PI, 0);
-    c.fill();
-    c.fillStyle = "#e5363a";
-    c.beginPath();
-    c.arc(28, -86, 7, Math.PI, 0);
-    c.fill();
-    c.fillStyle = "#fff";
-    c.beginPath();
-    c.arc(28, -94, 3, 0, TAU);
-    c.fill();
-    c.fillStyle = "rgba(255, 255, 255, .6)";
-    c.fillRect(40, -100, 4, 20);
-    // Le gyrophare.
-    const on = Math.sin(t * 9) > 0;
-    c.beginPath();
-    c.roundRect(26, -118, 14, 10, 4);
-    c.fillStyle = on ? "#ffcf3a" : "#c47a10";
-    c.fill();
-    c.lineWidth = 2;
-    c.stroke();
-    // Le pot d'échappement.
-    c.beginPath();
-    c.roundRect(64, -100, 6, 36, 2);
-    c.fillStyle = "#4a4a5a";
-    c.fill();
-    c.stroke();
-    // La lame, devant (à gauche : il avance vers la gauche).
-    c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(-40, -52);
-    c.quadraticCurveTo(-70, -40, -66, -2);
-    c.lineTo(-48, -2);
-    c.quadraticCurveTo(-54, -30, -34, -44);
-    c.closePath();
-    c.fillStyle = "#c9d2e0";
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.moveTo(-34, -40);
-    c.lineTo(-48, -36);
-    c.stroke();
-    // La neige poussée devant la lame.
-    c.beginPath();
-    c.ellipse(-70, -6, 16, 9 + Math.sin(t * 7) * 1.5, 0, 0, TAU);
-    c.fillStyle = "#f4f8ff";
-    c.fill();
-    c.lineWidth = 2;
-    c.strokeStyle = "rgba(60, 70, 130, .7)";
-    c.stroke();
-    c.restore();
-  }
-  function plowFx(p, t, crowd, dt) {
-    // Gerbe de neige devant la lame, fumée du pot.
-    if (Math.random() < dt * 40) puff(p.x - 70, GROUND_Y - 8, { kind: "snow", vx: -60 - Math.random() * 120, vy: -120 - Math.random() * 120, fall: 600, life: 0.7, r: 1.5 + Math.random() * 1.5 });
-    if (Math.random() < dt * 6) puff(p.x + 67, GROUND_Y - 104, { vx: 30, vy: -30, life: 1.6, r: 4, grow: 2.5, alpha: 0.35 });
-    // Il envoie valser ceux qui sont sur le trottoir devant lui : par-dessus, on retombe derrière.
-    for (const person of crowd) {
-      const b = person.body;
-      if (b.ground !== GROUND || b.sit || b.x > p.x - 40 || b.x < p.x - 80) continue;
-      b.vy = -800;
-      b.vx = 300;
-      b.ground = null;
-      b.bounced = b.time;
-      if (person.isMe || !bumped.has(person)) {
-        bumped.add(person);
-        say(`plow-${person.id}`, b.x, above(person), BUMP_LINES[(hash(person.id) + Math.floor(t / PLOW.period)) % BUMP_LINES.length], t, { dur: 2.2 });
-      }
-    }
-  }
-  const bumped = new WeakSet();
-  const BUMP_LINES = ["Hé !", "Il ne freine jamais, celui-là.", "Déneigé. Moi aussi.", "Pardon. Non, pas pardon."];
   // La dameuse, au loin sur la montagne de gauche : un point qui monte la pente, ses phares la nuit.
   function groomer(t) {
     const k = ((t / 90) % 1 + 1) % 1;
@@ -1366,6 +1210,7 @@
     const chair = chairAt(t);
     const cold = A.night();
 
+    unlit(ctx);
     drawGroomer(ctx, t);
     chimneys(t, dt);
     stepParts(dt);
@@ -1399,6 +1244,9 @@
     // Le siège, et les skieurs qui attendent sur la terrasse, derrière la rambarde.
     const waiting = skiers.filter((s) => s.at && !s.ride && s.at.y < 440).map((s) => [s.at.x - 40, s.at.y - topOf(s.person) - 30, 80, topOf(s.person) + 42]);
     railOver(ctx, "railDeck", [[chair.grip.x - 100, chair.grip.y, 200, 175], ...waiting]);
+    const climbing = skiers.filter((s) => s.at && !s.ride && s.at.y > 430 && s.at.y < GROUND_Y - 1 && s.at.x < 410)
+      .map((s) => [s.at.x - 40, s.at.y - topOf(s.person) - 30, 80, topOf(s.person) + 42]);
+    railOver(ctx, "railStairs", climbing);
 
     // Les skis loués, sur le dos des joueurs (derrière eux).
     for (const person of crowd) {
@@ -1406,12 +1254,6 @@
       if (!colors) continue;
       const b = person.body;
       drawSkis(ctx, b.x + (person.offsetX || 0), b.y + (person.offsetY || 0), b.d || 1, colors, b.sit);
-    }
-
-    const p = plow(t);
-    if (p) {
-      plowFx(p, t, crowd, dt);
-      drawPlow(ctx, p, t);
     }
 
     // La buée des joueurs (à hauteur de bouche).
@@ -1468,8 +1310,37 @@
     { x: 628, y: 500, r: 40, rgb: WARM },        // la porte
     { x: 488, y: 344, r: 46, rgb: WARM },        // la cabine
   ];
+  // L'éclairage : les lampes et les fenêtres s'allument au crépuscule, et tout s'éteint au cœur de la nuit, quand
+  // le monde dort (WorldSky.deepNight, de minuit à 8 h) : vitrine, chalet, cabine, réverbères, ville, dameuse.
+  const lampsOn = (light) => smooth(0.25, 0.7, 1 - light);
+  const awake = () => 1 - (Sky()?.deepNight?.() ?? 0);
+  // L'illustration peint ses fenêtres et ses lampes allumées : le jour, un verre posé dessus les ternit ; au cœur de
+  // la nuit, il les éteint. Sa forme vient du calque des lumières.
+  let glass = null;
+  function unlit(ctx) {
+    const light = Sky()?.state?.().light ?? 1;
+    const on = lampsOn(light);
+    const off = Math.max((1 - on) * 0.5, on * (1 - awake()) * 0.92);
+    if (off < 0.01) return;
+    const lights = img().lights;
+    if (!glass && lights?.complete !== false && lights?.width) {
+      glass = document.createElement("canvas");
+      glass.width = W;
+      glass.height = H;
+      const g = glass.getContext("2d");
+      g.drawImage(lights, 0, 0, W, H);
+      g.globalCompositeOperation = "source-in";
+      g.fillStyle = "#4b5a80";
+      g.fillRect(0, 0, W, H);
+    }
+    if (!glass) return;
+    ctx.save();
+    ctx.globalAlpha = off;
+    ctx.drawImage(glass, 0, 0);
+    ctx.restore();
+  }
   function animateLight(ctx, t, sky) {
-    const on = smooth(0.25, 0.7, 1 - sky.light);
+    const on = lampsOn(sky.light) * awake();
     if (on > 0.01) {
       const lights = img().lights;
       if (lights) {
@@ -1489,23 +1360,11 @@
       glow(ctx, 955, 624, 70, 0.3 * on, LAMP, 0.2);
       glow(ctx, 1212, 624, 90, 0.35 * on, LAMP, 0.2);
       glow(ctx, 343, 432, 110, 0.3 * on, LAMP, 0.18);
-      // Le gyrophare du chasse-neige, les phares de la dameuse.
-      const p = plow(t);
-      if (p && Math.sin(t * 9) > 0) glow(ctx, p.x + 33, GROUND_Y - 112, 40, 0.7 * on + 0.15, "255, 190, 60");
-      if (p) glow(ctx, p.x - 40, GROUND_Y - 40, 60, 0.4 * on, LAMP, 0.5);
+      // Les phares de la dameuse.
       const g = groomer(t);
       glow(ctx, g.x + g.d * 6, g.y - 2, 10, 0.9 * on, LAMP);
       glow(ctx, g.x + g.d * 26, g.y - 4, 26, 0.25 * on, LAMP, 0.4);
       ctx.restore();
-    } else {
-      // De jour, seul le gyrophare se voit.
-      const p = plow(t);
-      if (p && Math.sin(t * 9) > 0) {
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        glow(ctx, p.x + 33, GROUND_Y - 112, 26, 0.35, "255, 190, 60");
-        ctx.restore();
-      }
     }
     overlay(ctx, t);
   }
@@ -1566,7 +1425,6 @@
     lift: (t) => lift(t),
     // Où débarque celui qui redescend de la carte du télésiège : sur le quai, sous la roue.
     liftLanding: { x: 337, y: 428, d: 1 },
-    plow: (t) => plow(t),
     paintSky,
     paintBack,
     animate,
