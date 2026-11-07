@@ -106,6 +106,28 @@ export const QUALITES = {
   basse: { nom: "Basse", echelle: 0.62, ao: 0, ombre: 2048, ssombres: 0, pcf: 4, vol: 0, nuages: 0 },
 };
 
+/* La force des grands effets, par-dessus la direction artistique (curseurs.js) : la plupart multiplient ce que dit le style (1 : le style tel
+   quel), lus à chaque image. Un effet ramené à zéro ne coûte plus rien : sa passe n'est plus faite (les recoins, la lumière renvoyée, les
+   reflets, l'air). L'image reconstruite (taa) : la part de l'image nouvelle mêlée à l'historique ; moins, l'image est plus lisse et traîne
+   davantage derrière ce qui bouge. */
+export const REGLAGES_RENDU = {
+  ao: { nom: "Ombre des recoins (AO), × du style", v: 1, min: 0, max: 2, pas: 0.05 },
+  gi: { nom: "Lumière qui rebondit (GI), × du style", v: 1, min: 0, max: 2, pas: 0.05 },
+  reflet: { nom: "Reflets des planchers, vitres et métaux (SSR), × du style", v: 1, min: 0, max: 2, pas: 0.05 },
+  encre: { nom: "Encre : force des traits, × du style", v: 1, min: 0, max: 2, pas: 0.05 },
+  largeur: { nom: "Encre : épaisseur des traits, × du style", v: 1, min: 0.4, max: 2.5, pas: 0.05 },
+  contour: { nom: "Encre : contour des silhouettes, × du style", v: 1, min: 0.4, max: 2, pas: 0.05 },
+  vol: { nom: "Air : rayons et poussière dans la lumière, halo des lampes, × du style", v: 1, min: 0, max: 2.5, pas: 0.05 },
+  brume: { nom: "Air : brume, × du style", v: 1, min: 0, max: 3, pas: 0.05 },
+  taa: { nom: "Image reconstruite (TAA) : part de l'image nouvelle (moins : plus lisse, plus de traînée)", v: 0.1, min: 0.03, max: 0.5, pas: 0.01 },
+  expo: { nom: "Exposition, × du style", v: 1, min: 0.5, max: 1.6, pas: 0.01 },
+  sat: { nom: "Saturation, × du style", v: 1, min: 0, max: 1.8, pas: 0.01 },
+  contraste: { nom: "Contraste, × du style", v: 1, min: 0.6, max: 1.5, pas: 0.01 },
+  bloom: { nom: "Halo des lumières vives, × du style", v: 1, min: 0, max: 3, pas: 0.05 },
+  nettete: { nom: "Netteté de l'image, × du style", v: 1, min: 0, max: 3, pas: 0.05 },
+  vignette: { nom: "Vignette : les bords qui s'assombrissent (ajoutée au style)", v: 0, min: 0, max: 0.6, pas: 0.01 },
+};
+
 const FONCTIONS = /* glsl */`
   uniform highp sampler2D tProf;
   uniform mat4 uInvPV;
@@ -1685,6 +1707,9 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       image += 1;
       commun.uImage.value = communApres.uImage.value = image;
       const s = style;
+      // Les grands effets, tels que les curseurs les règlent (REGLAGES_RENDU) : à 1, exactement ceux du style.
+      const RR = REGLAGES_RENDU;
+      const ao = s.ao * RR.ao.v, gi = s.gi * RR.gi.v, reflet = s.reflet * RR.reflet.v, vol = s.vol * RR.vol.v, bloom = s.bloom * RR.bloom.v;
       const G = obj.GLOB_STYLE;
       G.uDetail.value = s.detail;
       G.uRelief.value = s.relief;
@@ -1766,7 +1791,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       }
 
       // Les recoins.
-      if (mAO && s.ao > 0.01) {
+      if (mAO && ao > 0.01) {
         mAO.uniforms.uProj.value.copy(camera.projectionMatrix);
         mAO.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
         passe(mAO, rtAO);
@@ -1796,7 +1821,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uLum.uAplat.value = s.aplat;
       uLum.uChaud.value = s.chaud;
       uLum.uBrille.value = s.brille;
-      uLum.uAoF.value = s.ao;
+      uLum.uAoF.value = ao;
       uLum.uCouvertF.value = s.couvert;
       uLum.uRebondF.value = s.rebond;
       uLum.uSoleilF.value = s.soleil;
@@ -1833,7 +1858,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       pvJPrec.copy(pvJ);
 
       // La lumière renvoyée : les murs se teintent du sol qu'ils regardent, le dessous des auvents s'allume, les lampes débordent sur ce qu'elles touchent.
-      if (mGI && s.gi > 0.01) {
+      if (mGI && gi > 0.01) {
         const [ga, gb] = rtGI;
         uGI.uPV.value.copy(pvJ);
         uGI.tHist.value = ga.texture;
@@ -1842,26 +1867,26 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         rtGI[0] = gb;
         rtGI[1] = ga;
         mGIPlus.uniforms.tGI.value = gb.texture;
-        mGIPlus.uniforms.uForce.value = s.gi * (dehors ? 0.72 : 0.72) * (1 - s.cel * 0.18);
+        mGIPlus.uniforms.uForce.value = gi * (dehors ? 0.72 : 0.72) * (1 - s.cel * 0.18);
         passe(mGIPlus, rtLum);
       }
       // Les reflets.
-      if (mSSR && s.reflet > 0.01) {
+      if (mSSR && reflet > 0.01) {
         mSSR.uniforms.uPV.value.copy(pvJ);
         mSSR.uniforms.uCam.value.copy(camera.position);
         mSSR.uniforms.uDehors.value = dehors ? 1 : 0;
         passe(mSSR, rtSSR);
         mSSRPlus.uniforms.uCam.value.copy(camera.position);
-        mSSRPlus.uniforms.uForce.value = s.reflet * 1.7;
+        mSSRPlus.uniforms.uForce.value = reflet * 1.7;
         passe(mSSRPlus, rtLum);
       }
 
       // L'encre.
       uComp.uCam.value.copy(camera.position);
-      uComp.uEncre.value = s.encre;
+      uComp.uEncre.value = s.encre * RR.encre.v;
       uComp.uLames.value = s.lames;
-      uComp.uLargeur.value = s.largeur;
-      uComp.uContour.value = s.contour;
+      uComp.uLargeur.value = s.largeur * RR.largeur.v;
+      uComp.uContour.value = s.contour * RR.contour.v;
       uComp.uPlis.value = s.plis;
       uComp.uIdTrait.value = s.idTrait;
       uComp.uTeinte.value = s.teinte;
@@ -1882,7 +1907,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
 
       // L'air.
       uAir.uVolOk.value = 0;
-      if (mVol && s.vol > 0.01 && dehors) {
+      if (mVol && vol > 0.01 && dehors) {
         const C = ombres.gestion.cartes;
         mVol.uniforms.tO1.value = C[1].l.shadow.map.texture;
         mVol.uniforms.tO2.value = C[2].l.shadow.map.texture;
@@ -1890,19 +1915,19 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         mVol.uniforms.uSoleilC.value.copy(e.soleilL).multiplyScalar(s.soleil);
         mVol.uniforms.uAirC.value.copy(e.airVol ?? e.ambCiel);
         // Plus d'air quand le soleil est bas, c'est là qu'on voit les rayons.
-        mVol.uniforms.uDens.value = s.vol * (e.densAir ?? 0.008);
+        mVol.uniforms.uDens.value = vol * (e.densAir ?? 0.008);
         if (e.ventAir) uVentAir.value.copy(e.ventAir);
         else uVentAir.value.set(-(e.temps ?? 0), 0);
         passe(mVol, rtVol);
         uAir.uVolOk.value = 1;
       }
       uAir.uHalosOk.value = 0;
-      if (geoL.instanceCount > 0 && (e.lampes > 0.01 || (e.tunnel ?? 0) > 0.01) && s.vol > 0.01 && q.vol) {
+      if (geoL.instanceCount > 0 && (e.lampes > 0.01 || (e.tunnel ?? 0) > 0.01) && vol > 0.01 && q.vol) {
         renderer.setRenderTarget(rtHalos);
         renderer.setClearColor(0x000000, 1);
         renderer.clear(true, false, false);
         uH.uCam.value.copy(camera.position);
-        uH.uHalo.value = 0.0035 * s.vol * (dehors ? 1 : 0.5);
+        uH.uHalo.value = 0.0035 * vol * (dehors ? 1 : 0.5);
         volumes.material = mHalo;
         renderer.render(sceneL, camera);
         volumes.material = mL;
@@ -1912,7 +1937,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uAir.uBrume.value.copy(e.brume);
       uAir.uBrumeC.value.copy(e.brumeC);
       uAir.uLoin.value = e.loin;
-      uAir.uBrumeF.value = s.brume;
+      uAir.uBrumeF.value = s.brume * RR.brume.v;
       uAir.uDebutBrume.value = e.debutBrume ?? 60;
       // Le lointain qui bleuit (ciel.js) ; dedans, il n'y en a pas.
       if (e.brumeL) { uAir.uBrumeL.value.copy(e.brumeL); uAir.uLointain.value.copy(e.lointain); } else uAir.uLointain.value.w = 0;
@@ -1925,6 +1950,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         const [hA, hB] = rtHist;
         uTaa.tHist.value = hA.texture;
         uTaa.uDebut.value = debut ? 1 : 0;
+        uTaa.uMelange.value = RR.taa.v;
         passe(mTaa, hB);
         rtHist = [hB, hA];
         img = hB;
@@ -1950,7 +1976,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       // Le halo.
       uF.tBloom.value = NOIR;
       uF.uFlare.value = 0;
-      if (s.bloom > 0.001 || s.flare > 0.001) {
+      if (bloom > 0.001 || s.flare > 0.001) {
         mSeuil.uniforms.tCouleur.value = img.texture;
         passe(mSeuil, rtBas[0]);
         for (let i = 1; i < niveaux; i += 1) {
@@ -1977,14 +2003,14 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       }
 
       uF.tImg.value = img.texture;
-      uF.uBloom.value = s.bloom * (e.bloom ?? 0.5);
-      uF.uExpo.value = s.expo * (e.expoAuto ?? 1);
+      uF.uBloom.value = bloom * (e.bloom ?? 0.5);
+      uF.uExpo.value = s.expo * RR.expo.v * (e.expoAuto ?? 1);
       uF.uFilm.value = s.film;
-      uF.uSat.value = s.sat;
-      uF.uContraste.value = s.contraste;
-      uF.uVignette.value = s.vignette + (e.trouble || 0) * 0.3;
+      uF.uSat.value = s.sat * RR.sat.v;
+      uF.uContraste.value = s.contraste * RR.contraste.v;
+      uF.uVignette.value = s.vignette + RR.vignette.v + (e.trouble || 0) * 0.3;
       uF.uGrain.value = s.grain;
-      uF.uNettete.value = s.nettete;
+      uF.uNettete.value = s.nettete * RR.nettete.v;
       uF.uCadre.value = s.cadre;
       // L'air qui tremble : celui du style, et celui d'un jour de chaleur (pas sur le pixel art, qui n'a pas de demi-mesure).
       uF.uChaleur.value = dehors ? s.chaleur + (s.mode === 4 ? 0 : e.chaleurAir ?? 0) : 0;

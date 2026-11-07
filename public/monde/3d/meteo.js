@@ -107,6 +107,13 @@ function celluleDOrage(t, k) {
    (1 : la brise ; 2 : deux fois plus). vitesse : celle de l'air au ras du sol, en m/s, là où l'on est. rafale : la rafale là où l'on est (0 à 1).
    s : le chemin fait par les fronts de rafale, en mètres (voir rafaleEn). Mis à jour par la météo, à chaque image du dehors. */
 export const VENT = { x: -1, z: 0, fond: 0.35, force: 0.35, k: 1, vitesse: 2, rafale: 0, s: 0 };
+/* Le vent, réglé à la main (curseurs.js), lu à chaque image : sa force, en part de celle du temps qu'il fait (1 : telle quelle) ; et son cap,
+   libre (au fil du temps, autour de l'ouest) ou imposé. Le cap dit vers où il va, en degrés : 0 l'est, 90 le sud, 180 l'ouest, 270 le nord. */
+export const REGLAGES_METEO = {
+  vent: { nom: "Vent : force, × de celle du temps qu'il fait", v: 1, min: 0, max: 3, pas: 0.05 },
+  capImpose: { nom: "Vent : cap imposé (1) ou libre, au fil du temps (0)", v: 0, min: 0, max: 1, pas: 1 },
+  cap: { nom: "Vent : cap imposé, vers où il va (degrés : 0 l'est, 90 le sud, 180 l'ouest, 270 le nord)", v: 180, min: 0, max: 355, pas: 5 },
+};
 
 /* Les rafales ne tombent pas partout à la fois : ce sont des fronts, larges d'une trentaine de mètres, espacés d'une centaine, qui traversent la
    ville dans le sens du vent. Ce qui est proche les reçoit ensemble ; ce qui est sous le vent, un peu après. Le front n'est pas tout droit : il
@@ -230,13 +237,14 @@ export function creerMeteo(o = {}) {
       // Le vent : sa direction flotte autour de l'ouest (là où la poussière s'en va, voir vie.js) ; des rafales passent, en fronts qui voyagent
       // avec lui (rafaleEn). On peut lui donner un cap (etat.cap, en radians, 0 : vers +x ; null : au fil du temps), pour les essais.
       const sv = t / 1000;
-      const a = etat.cap ?? Math.PI + 0.35 * onde(sv / 900, 14) + 0.12 * onde(sv / 40, 15);
+      const RM = REGLAGES_METEO, fond = p.vent * RM.vent.v;
+      const a = etat.cap ?? (RM.capImpose.v ? (RM.cap.v * Math.PI) / 180 : Math.PI + 0.35 * onde(sv / 900, 14) + 0.12 * onde(sv / 40, 15));
       VENT.x = Math.cos(a);
       VENT.z = Math.sin(a);
-      VENT.fond = p.vent;
+      VENT.fond = fond;
       // Les fronts vont à la vitesse du vent d'en haut, plus vite que l'air au ras du sol : cinq mètres par seconde à la brise, dix au vent de
       // poussière ; une rafale toutes les vingt secondes environ, plus souvent quand il souffle.
-      VENT.s += Math.min(dt, 0.25) * (2 + 8 * p.vent);
+      VENT.s += Math.min(dt, 0.25) * (2 + 8 * fond);
       const rafale = rafaleEn(x, z);
       etat.rafale = VENT.rafale = rafale;
       VENT.force = forceDe(rafale);
