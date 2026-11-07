@@ -224,6 +224,14 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
     for (const s of [-m, m]) if (coupe(o.poly, ax, ay, az, rX + cX * s, by, rZ + cZ * s, o.h)) return true;
     return coupe(o.poly, ax, ay, az, bx, sol + 0.15, bz, o.h);
   };
+  /* Dedans, le regard vers ses flancs, à sa hanche et à ses pieds. Une cloison que la caméra voit par la tranche, droit devant lui, dans l'axe : ni le regard
+     vers lui (qui frôle son bout) ni le regard large (pris en deçà, il s'en écarte trop tôt) ne la traversent, et elle lui barrait la moitié du
+     corps (l'hôtel, à l'étage, au bout de la cloison du couloir). Coupée, elle le reste tant qu'un regard un peu plus large la traverse : tous
+     les écarts jusqu'au plus large, puisqu'une cloison mince peut passer entre deux. */
+  const flancs = (o) => {
+    for (const m of o.opacite < 1 ? [0.1, 0.2, 0.3] : [0.2]) for (const s of [-m, m]) for (const y of [by, sol + 0.15]) if (coupe(o.poly, ax, ay, az, bx + cX * s, y, bz + cZ * s, o.h)) return true;
+    return false;
+  };
   /* L'étage au-dessus du perso : il est sous un plancher, la caméra le regarde d'en haut. Tout l'étage s'en va, à partir de ce plancher : plancher, balustrades, meubles, cloisons.
      Il en sort, l'étage revient. Une marge au bord évite le va-et-vient. Rien n'est troué : on voit le niveau où l'on est, en entier. */
   const etages = [];
@@ -298,7 +306,7 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
       lent = !o.parEtage;
     } else {
       // o.premierPlan : un poteau planté au milieu du premier plan d'une scène du dehors (scenes.js) s'efface aussi.
-      o.vise = deDos || o.premierPlan || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) || (dedansV && large(o)) || (cav && cachePerso(o)) ? 0 : 1;
+      o.vise = deDos || o.premierPlan || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) || (dedansV && (large(o) || flancs(o))) || (cav && cachePerso(o)) ? 0 : 1;
       if (o.vise === 0) o.parEtage = false;
       lent = (dedansV || Boolean(cav)) && !o.parEtage;
     }

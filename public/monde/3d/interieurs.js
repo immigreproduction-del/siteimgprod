@@ -630,6 +630,12 @@ export function construirePiece(p) {
       const y = me.y ?? (me.t === "roue" ? 2.6 : 3), r = me.t === "roue" ? 0.85 : 0.5;
       return { poly: [[me.x - r, me.z - r], [me.x + r, me.z - r], [me.x + r, me.z + r], [me.x - r, me.z + r]], h: sousPlafond + 0.1, suspendu: [y - 0.2, sousPlafond], legers: [] };
     }
+    /* Le poêle : de haut, son tuyau dressé jusqu'au plafond fendait en deux le perso qui passait derrière, à quatre mètres (au shérif, chez le
+       docteur). Il s'efface au-dessus du poêle, qui reste entier (coupeMin). */
+    if (me.t === "poele") {
+      const { x1, z1, x2, z2, h: hm } = emprise(me);
+      return { poly: [[x1, z1], [x2, z1], [x2, z2], [x1, z2]], h: h + 0.3, coupeMin: hm + 0.05, meuble: true, legers: [] };
+    }
     if (!HAUTS.has(me.t)) return null;
     const { x1, z1, x2, z2, h: hm } = emprise(me);
     return hm < 1.5 ? null : { poly: [[x1, z1], [x2, z1], [x2, z2], [x1, z2]], h: hm + 0.3, meuble: true, legers: [] };
