@@ -97,6 +97,38 @@ function versObjectif(plan, C, d) {
   plan.scale.y *= k;
 }
 
+/* Quand le perso passe près de quelqu'un. Le dessin est plat : se tourner vers lui, c'est le basculer tout entier d'un bord à l'autre, et cela se voit
+   de loin. Avant, tous ceux qui ne marchaient pas le faisaient dès qu'on approchait à 2,5 m (au saloon, à 2,6 m), et se retournaient en le laissant :
+   deux bascules par personne et par passage. Maintenant, la plupart continuent ce qu'ils font. On décide une fois par passage, en arrivant à 3,2 m :
+   - qui est occupé (il marche, parle, travaille, dort, joue) ou nous tourne le dos ne fait rien ;
+   - les autres le suivent parfois des yeux, sans bouger (les pupilles du dessin, anim.gazeX) ;
+   - quelques-uns se tournent vraiment, d'autant plus volontiers qu'ils nous faisaient déjà à peu près face (alors le dessin ne bascule pas, ou à peine).
+   Cela vient après un temps (0,4 à 1,3 s), dure un moment (1,8 à 3,6 s), puis il revient à ce qu'il regardait. On l'oublie au-delà de 5,5 m.
+   r : son état, gardé d'un passage à l'autre ; (ex, ez) : de lui au perso, d leur distance ; (fx, fz) : ce qu'il regarde.
+   Rend 2 : il se tourne vers le perso ; 1 : il le suit des yeux ; 0 : rien. */
+export const REGARD = { voit: 3.2, oublie: 5.5, yeux: 0.32 };
+export function regardPassant(r, ex, ez, d, fx, fz, occupe, dt) {
+  if (d > REGARD.oublie) { r.passe = false; r.mode = 0; return 0; }
+  if (!r.passe && d < REGARD.voit) {
+    r.passe = true;
+    r.mode = 0;
+    const nf = Math.hypot(fx, fz), cos = nf > 1e-3 && d > 1e-3 ? (fx * ex + fz * ez) / (nf * d) : 0;
+    // Dans son dos (au-delà d'un quart de tour et un peu), il ne nous voit pas.
+    if (!occupe && cos > -0.25) {
+      const u = Math.random(), seTourne = 0.05 + 0.25 * Math.max(0, cos);
+      r.mode = u < seTourne ? 2 : u < seTourne + REGARD.yeux ? 1 : 0;
+      r.attente = 0.4 + Math.random() * 0.9;
+      r.t = 1.8 + Math.random() * 1.8;
+    }
+  }
+  if (!r.mode) return 0;
+  if (occupe) { r.mode = 0; return 0; }
+  if (r.attente > 0) { r.attente -= dt; return 0; }
+  r.t -= dt;
+  if (r.t <= 0) r.mode = 0;
+  return r.mode;
+}
+
 const COTE = 400;                 // la toile, en pixels
 const ZOOM = 2.6;                 // pixels de toile par pixel du jeu 2D
 const PIEDS = 24;                 // marge sous les pieds, en pixels de toile
@@ -190,6 +222,8 @@ export function creerFigurant(scene, graine, qui = null) {
     /* Ce que les gens font en plus de marcher (gens.js) : fondu de 0 (pas là) à 1, assis (sur un banc ou par terre), appui (le poteau [x, z] contre lequel il s'adosse),
        solY (le sol sous un assis, pour son ombre), lanterne (la ronde du soir : il la tient allumée). geste (« wave » : la main levée) et mimique (un smiley du Kafmonde : 1 rire, 4 clin d'œil, 9 dodo ; -1 pour rien) durent ms millisecondes. */
     fondu: 1, assis: false, appui: null, solY: null, lanterne: false,
+    // oeil : [x, z], ce qu'il suit des yeux sans tourner la tête (le perso qui passe, voir regardPassant) ; null : il regarde devant lui.
+    oeil: null,
     // Le siège où il est assis, s'il a un dossier : voir DOSSIER_CHAISE.
     dossier: null,
     geste(nom, now, ms) { const g = window.WorldGestes?.LIST.findIndex((l) => l.id === nom) ?? -1; person.gesture = g >= 0 ? { g, at: now, until: now + ms } : null; },
@@ -229,6 +263,9 @@ export function creerFigurant(scene, graine, qui = null) {
         const lf = faceX * -vd.z + faceZ * vd.x;
         if (Math.abs(lf) > 0.05) body.d = lf > 0 ? 1 : -1;
       }
+      // Les pupilles glissent vers ce qu'il suit des yeux, du côté de l'écran où c'est, et reviennent au milieu. La toile se redessine à son rythme.
+      const yeux = this.oeil ? Math.sign((this.oeil[0] - x) * -vd.z + (this.oeil[1] - z) * vd.x) * 0.9 : 0;
+      anim.gazeX += (yeux - anim.gazeX) * Math.min(1, dt * 6);
       anim.walk += body.vx * dt * 0.052;
       anim.turn += (body.d - anim.turn) * Math.min(1, dt * 10);
       anim.breath += dt;
