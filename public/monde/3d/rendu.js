@@ -497,7 +497,7 @@ const LUMIERE_VS = /* glsl */`
   attribute vec4 aPos;   // où, et son rayon
   attribute vec4 aCoul;  // sa couleur, et sa phase (le tremblement de la flamme)
   attribute vec4 aFen;   // la normale de la fenêtre, et sa demi-largeur (0 : une lampe ; -1 : un phare, qui éclaire vers aFen.xyz)
-  attribute vec4 aFen2;  // sa demi-hauteur, les croisillons (x, y), et le recul de la source ; un phare : le cône (cos dedans, cos dehors) et sa portée
+  attribute vec4 aFen2;  // sa demi-hauteur, les croisillons (x, y), et le recul de la source ; un phare : le cône (cos dedans, cos dehors) et sa portée ; w, pour une lampe ou un phare : 1 s'il bouge
   varying vec4 vPos; varying vec4 vCoul; varying vec4 vFen; varying vec4 vFen2;
   void main() {
     vPos = aPos; vCoul = aCoul; vFen = aFen; vFen2 = aFen2;
@@ -530,9 +530,11 @@ const LUMIERE_FS = /* glsl */`
   uniform sampler2D tAlbedo, tNorm;
   uniform vec2 uRes;
   uniform vec3 uCam;
-  uniform float uTemps, uPas, uCel;
+  uniform float uTemps, uPas, uCel, uDirect;
   varying vec4 vPos; varying vec4 vCoul; varying vec4 vFen; varying vec4 vFen2;
   uniform mat4 uPV;
+  // Ce que l'ombre retire de la lumière : il s'accumule d'une image à l'autre (OMBRE_L_FS), la lumière elle-même reste celle de l'instant.
+  layout(location = 1) out highp vec4 gOmbre;
   /* Une ombre tirée de l'écran, vers une lampe qui a une taille (une flamme, un globe : 14 cm). On marche vers deux points de la flamme, à l'opposé l'un de l'autre,
      et les pas sont serrés près du point éclairé, là où passent les pieds de chaise. Au pied d'un objet, les deux rayons sont bouchés : l'ombre est nette.
      Plus loin, l'un passe et l'autre non : la pénombre s'élargit d'elle-même. Ce qui est loin devant le rayon (vu de l'œil) n'est pas sur son chemin : ça ne compte pas,
@@ -630,8 +632,57 @@ const LUMIERE_FS = /* glsl */`
       float t = force * marque;
       force = mix(force, (smoothstep(0.1, 0.14, t) * 0.34 + smoothstep(0.32, 0.38, t) * 0.5 + smoothstep(0.75, 0.9, t) * 0.5), uCel * 0.8);
     }
-    force *= ombre;
-    gl_FragColor = vec4(albedo * vCoul.rgb * force, 1.0);
+    vec3 sans = albedo * vCoul.rgb * force;
+    // Une lampe qui voyage garde l'ombre de l'instant : moyennée sur place, elle traînerait derrière elle.
+    bool direct = uDirect > 0.5 || (vFen.w <= 0.0 && vFen2.w > 0.5);
+    gl_FragColor = vec4(direct ? sans * ombre : sans, 1.0);
+    gOmbre = vec4(direct ? vec3(0.0) : sans * (1.0 - ombre), 0.0);
+  }
+`;
+/* L'ombre des lampes, reconstruite d'une image à l'autre. Elle est tirée de l'écran par deux rayons de six pas : d'une image à l'autre, le
+   bruit change, et surtout le décalage de l'image fait apparaître ou disparaître d'un pixel un pied de chaise, un barreau, un montant
+   dans la profondeur où marchent les rayons. Le TAA ne pouvait pas en faire la moyenne : ce qu'il voit autour d'un pixel, à l'instant, est
+   tout clair ou tout sombre, et il bride l'histoire dessus ; l'ombre sous la chaise grésillait (capture 58).
+   On garde donc, à part, ce que l'ombre retire à la lumière (et non la lumière : la flamme respire, elle ne doit pas traîner) ; on le retrouve
+   à sa place de l'image d'avant (la profondeur dit si c'est bien le même point), on le moyenne. Une lampe qui bouge (le phare, les lanternes
+   de la diligence) ne laisse pas de fantôme : l'histoire ne s'écarte jamais beaucoup de ce que montrent les voisins à l'instant. */
+const OMBRE_L_FS = /* glsl */`
+  ${FONCTIONS}
+  uniform sampler2D tLampes, tOmbre, tHist;
+  uniform mat4 uPVPrec;
+  uniform vec2 uRes;
+  uniform float uDebut, uMelange, uMarge;
+  varying vec2 vUv;
+  void main() {
+    float d = texture2D(tProf, vUv).r;
+    vec3 o = texture2D(tOmbre, vUv).rgb;
+    vec3 L = texture2D(tLampes, vUv).rgb;
+    if (d >= 0.99999 || dot(L, L) < 1e-10) { gl_FragColor = vec4(0.0); return; }
+    vec3 P = mondeDe(vUv, d);
+    float zP = 1.0 / izDe(d);
+    // L'ombre des voisins, à l'instant.
+    vec3 mn = o, mx = o;
+    for (float x = -1.0; x <= 1.0; x += 1.0) for (float y = -1.0; y <= 1.0; y += 1.0) {
+      vec3 v = texture2D(tOmbre, vUv + vec2(x, y) / uRes).rgb;
+      mn = min(mn, v); mx = max(mx, v);
+    }
+    vec4 c0 = uPVPrec * vec4(P, 1.0);
+    vec2 uvH = c0.xy / c0.w * 0.5 + 0.5;
+    vec4 h = texture2D(tHist, uvH);
+    bool ok = uDebut < 0.5 && uvH.x > 0.0 && uvH.x < 1.0 && uvH.y > 0.0 && uvH.y < 1.0 && h.a > 0.0 && abs(h.a - c0.w) < 0.02 * c0.w + 0.06;
+    // La moitié de la lumière d'écart au plus : assez pour que la pénombre se moyenne (un quart ne suffisait pas), trop peu pour qu'une ombre partie reste.
+    vec3 marge = L * uMarge;
+    vec3 hs = clamp(h.rgb, max(mn - marge, 0.0), mx + marge);
+    gl_FragColor = vec4(ok ? mix(hs, o, uMelange) : o, zP);
+  }
+`;
+const LAMPES_PLUS_FS = /* glsl */`
+  uniform sampler2D tLampes, tOmbreL;
+  varying vec2 vUv;
+  void main() {
+    vec4 l = texture2D(tLampes, vUv);
+    if (l.a <= 0.0) discard;
+    gl_FragColor = vec4(max(l.rgb - texture2D(tOmbreL, vUv).rgb, 0.0), l.a);
   }
 `;
 // La lueur dans l'air autour d'une lampe : l'intégrale exacte le long du regard.
@@ -1494,7 +1545,16 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   const aFen2 = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
   for (const [n, a] of [["aPos", aPos], ["aCoul", aCoul], ["aFen", aFen], ["aFen2", aFen2]]) { a.setUsage(THREE.DynamicDrawUsage); geoL.setAttribute(n, a); }
   const addition = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, side: THREE.BackSide, toneMapped: false };
-  const uL = { ...commun, tAlbedo: { value: rtG.textures[1] }, tNorm: { value: rtG.textures[2] }, uRes: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() }, uTemps: uLum.uTemps, uPas: { value: q.ssombres }, uPV: { value: new THREE.Matrix4() }, uCel: uLum.uCel };
+  const uL = { ...commun, tAlbedo: { value: rtG.textures[1] }, tNorm: { value: rtG.textures[2] }, uRes: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() }, uTemps: uLum.uTemps, uPas: { value: q.ssombres }, uPV: { value: new THREE.Matrix4() }, uCel: uLum.uCel, uDirect: { value: 1 } };
+  // L'ombre des lampes, à part : la lumière sans ombre et ce que l'ombre en retire (deux toiles), puis ce qu'on en retient d'une image à l'autre.
+  const rtLampes = new THREE.WebGLRenderTarget(2, 2, { count: 2, type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
+  let rtOmbreL = [flottant(2, 2), flottant(2, 2)];
+  let ombreLSuite = false;
+  const pvJPrec = new THREE.Matrix4();
+  const lampesAvant = { cles: new Set(), pos: [] };
+  const mOmbreL = plein(OMBRE_L_FS, { ...commun, tLampes: { value: rtLampes.textures[0] }, tOmbre: { value: rtLampes.textures[1] }, tHist: { value: null }, uPVPrec: { value: pvJPrec }, uRes: uL.uRes, uDebut: { value: 1 }, uMelange: { value: 0.1 }, uMarge: { value: 0.5 } });
+  const mLampesPlus = plein(LAMPES_PLUS_FS, { tLampes: { value: rtLampes.textures[0] }, tOmbreL: { value: null } });
+  Object.assign(mLampesPlus, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
   const mL = new THREE.ShaderMaterial({ vertexShader: LUMIERE_VS, fragmentShader: LUMIERE_FS, uniforms: uL, ...addition });
   const volumes = new THREE.Mesh(geoL, mL);
   volumes.frustumCulled = false;
@@ -1537,6 +1597,9 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       rtAir.setSize(W, H);
       rtHist[0].setSize(W, H);
       rtHist[1].setSize(W, H);
+      rtLampes.setSize(W, H);
+      rtOmbreL[0].setSize(W, H);
+      rtOmbreL[1].setSize(W, H);
       rtCiel.setSize(dw, dh);
       rtVol.setSize(dw, dh);
       rtHalos.setSize(dw, dh);
@@ -1572,8 +1635,12 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
        un phare : cone: [x, y, z] (où il éclaire, unitaire), ouverture: [demi-angle franc, demi-angle du bord], portee (1 : comme une lampe ; moins : plus loin). */
     lumieres(lampes) {
       const n = Math.min(MAX, lampes.length);
+      // Ce qui a bougé depuis la fois d'avant : une lampe qui n'est plus à sa place, mais qu'on retrouve à deux mètres près (une lampe nouvelle, en entrant dans une pièce, ne bouge pas).
+      const ici = new Set(), cle = (l) => `${Math.round(l.x * 200)},${Math.round(l.y * 200)},${Math.round(l.z * 200)}`;
+      const bouge = (l) => !lampesAvant.cles.has(cle(l)) && lampesAvant.pos.some(([x, y, z]) => (x - l.x) ** 2 + (y - l.y) ** 2 + (z - l.z) ** 2 < 4);
       for (let k = 0; k < n; k += 1) {
         const l = lampes[k];
+        ici.add(cle(l));
         aPos.setXYZW(k, l.x, l.y, l.z, l.r);
         const [r, g, b] = Array.isArray(l.c) ? l.c : [l.c.r, l.c.g, l.c.b];
         const i = l.i ?? 1;
@@ -1583,12 +1650,14 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
           aFen2.setXYZW(k, l.hh, l.nx ?? 1, l.ny ?? 2, l.recul ?? 1.5);
         } else if (l.cone) {
           aFen.setXYZW(k, l.cone[0], l.cone[1], l.cone[2], -1);
-          aFen2.setXYZW(k, Math.cos(l.ouverture[0]), Math.cos(l.ouverture[1]), l.portee ?? 1, 0);
+          aFen2.setXYZW(k, Math.cos(l.ouverture[0]), Math.cos(l.ouverture[1]), l.portee ?? 1, bouge(l) ? 1 : 0);
         } else {
           aFen.setXYZW(k, 0, 0, 0, 0);
-          aFen2.setXYZW(k, 0, 0, 0, 0);
+          aFen2.setXYZW(k, 0, 0, 0, bouge(l) ? 1 : 0);
         }
       }
+      lampesAvant.cles = ici;
+      lampesAvant.pos = lampes.slice(0, n).map((l) => [l.x, l.y, l.z]);
       aPos.needsUpdate = aCoul.needsUpdate = aFen.needsUpdate = aFen2.needsUpdate = true;
       geoL.instanceCount = n;
     },
@@ -1725,9 +1794,29 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         uL.uCam.value.copy(camera.position);
         uL.uPV.value.copy(pvJ);
         volumes.material = mL;
-        renderer.setRenderTarget(rtLum);
-        renderer.render(sceneL, camera);
-      }
+        if (uL.uPas.value >= 1) {
+          // Les ombres des lampes se moyennent dans le temps (voir OMBRE_L_FS).
+          uL.uDirect.value = 0;
+          renderer.setRenderTarget(rtLampes);
+          renderer.setClearColor(0x000000, 0);
+          renderer.clear(true, false, false);
+          renderer.render(sceneL, camera);
+          const [oa, ob] = rtOmbreL;
+          mOmbreL.uniforms.tHist.value = oa.texture;
+          mOmbreL.uniforms.uDebut.value = debut || !ombreLSuite ? 1 : 0;
+          passe(mOmbreL, ob);
+          rtOmbreL = [ob, oa];
+          mLampesPlus.uniforms.tOmbreL.value = ob.texture;
+          passe(mLampesPlus, rtLum);
+          ombreLSuite = true;
+        } else {
+          uL.uDirect.value = 1;
+          renderer.setRenderTarget(rtLum);
+          renderer.render(sceneL, camera);
+          ombreLSuite = false;
+        }
+      } else ombreLSuite = false;
+      pvJPrec.copy(pvJ);
 
       // La lumière renvoyée : les murs se teintent du sol qu'ils regardent, le dessous des auvents s'allume, les lampes débordent sur ce qu'elles touchent.
       if (mGI && s.gi > 0.01) {
