@@ -1281,7 +1281,8 @@ export function construireSaloon(p) {
   const chaisesDe = tables.map(([x, z, n, dec]) => placer(x, z, n, dec));
   tables.forEach(([x, z], i) => {
     Mo.tablePoker(F, x, z, { tapis: "#3a2214", c: "#2f1a0d" });
-    Mo.surLaTable(F, x, z, { cartes: false, places: attables.filter((q) => q[0] === i).map((q) => chaisesDe[i][q[1]][2]), bouteille: true });
+    // Les verres des attablés sont posés à part (plus bas) : ils s'en vont avec leur buveur.
+    Mo.surLaTable(F, x, z, { cartes: false, places: attables.filter((q) => q[0] === i).map((q) => chaisesDe[i][q[1]][2]), bouteille: true, verres: false });
     chaisesDe[i].forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI, { table: { x, z, y: 0.8, r: 0.72 } }));
     R(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0, 0.78, "table");
     lampeTable(F, x + 0.18, 0.76, z - 0.12, 5.2, 1.7);
@@ -1295,8 +1296,6 @@ export function construireSaloon(p) {
     chaiseS(F, x + 0.72, z, -Math.PI / 2, { table: { x, z, y: 0.77, r: 0.48 } });
     R(x - 0.5, z - 0.5, x + 0.5, z + 0.5, 0, 0.77, "table");
     Mo.bout(F, x - 0.04, 0.77, z + 0.12, 0.86, "#20391f");
-    Mo.verre(F, x - 0.3, 0.77, z + 0.06, 0.7);
-    Mo.chope(F, x + 0.28, 0.77, z + 0.1, 0.6, -0.4);
     lampeTable(F, x + 0.22, 0.77, z - 0.2);
   }
   // Un tabouret oublié contre le mur de l'ouest.
@@ -1401,7 +1400,7 @@ export function construireSaloon(p) {
     F.boite("mat", 4.2, 0.012, 4.4, { x: 8.45, y: 0.009, z: -0.2, c: "#33201c", ch: 0.002 });
     F.boite("mat", 3.8, 0.014, 4.0, { x: 8.45, y: 0.011, z: -0.2, c: "#4a2a24", ch: 0.002 });
     Mo.tablePoker(F, 8.45, -0.2, { tapis: "#1f4f3c" });
-    Mo.surLaTable(F, 8.45, -0.2, { cartes: true, places: placer(8.45, -0.2, 5, 0.5).map((q) => q[2]), bouteille: true });
+    Mo.surLaTable(F, 8.45, -0.2, { cartes: true, places: placer(8.45, -0.2, 5, 0.5).map((q) => q[2]), bouteille: true, verres: false });
     placer(8.45, -0.2, 5, 0.5).forEach(([cx, cz, a]) => chaiseS(F, cx, cz, -a + Math.PI / 2 + Math.PI, { table: { x: 8.45, z: -0.2, y: 0.8, r: 0.72, poker: true } }));
     R(7.85, -0.8, 9.05, 0.4, 0, 0.78, "table");
     Mo.lampeSuspendue(F, 8.45, 1.95, -0.2, { abat: "#2d4a3a", haut: 0.86, large: 0.34 });
@@ -1545,15 +1544,16 @@ export function construireSaloon(p) {
     // Au comptoir, debout.
     { g: 5, x: 0.72, z: -3.75, face: [1.5, -3.75] }, { g: 8, x: 0.72, z: -1.45, face: [1.5, -1.45] }, { g: 11, x: 0.72, z: 0.85, face: [1.5, 0.85] }, { g: 13, x: 0.32, z: 1.2, face: [0.72, 0.85] },
     // Aux tables de la salle.
-    ...attables.map(([t, k, g]) => aTable(g, chaisesDe[t][k], tables[t])),
-    { g: 17, x: -2.52, z: 4.2, y: SUR_CHAISE, face: [-1.8, 4.2], dossier: { fx: 1, fz: 0, ...DOSSIER_CHAISE } }, { g: 32, x: -1.08, z: 4.2, y: SUR_CHAISE, face: [-1.8, 4.2], dossier: { fx: -1, fz: 0, ...DOSSIER_CHAISE } },
+    ...attables.map((e) => { const [t, k, g] = e, c = chaisesDe[t][k]; return { ...aTable(g, c, tables[t]), verre: (F) => Mo.verreDeTable(F, tables[t][0], tables[t][1], c[2], attables.filter((q) => q[0] === t).indexOf(e)) }; }),
+    { g: 17, x: -2.52, z: 4.2, y: SUR_CHAISE, face: [-1.8, 4.2], dossier: { fx: 1, fz: 0, ...DOSSIER_CHAISE }, verre: (F) => Mo.verre(F, -2.1, 0.77, 4.26, 0.7) },
+    { g: 32, x: -1.08, z: 4.2, y: SUR_CHAISE, face: [-1.8, 4.2], dossier: { fx: -1, fz: 0, ...DOSSIER_CHAISE }, verre: (F) => Mo.chope(F, -1.52, 0.77, 4.3, 0.6, -0.4) },
     // La serveuse, du bar aux tables. Elle contourne la table du nord : tout droit, elle passait au travers du client assis à l'est.
     { g: 38, qui: "la serveuse", x: 0.2, z: -6.2, chemin: [[-0.2, -5.4, 2], [-0.6, -2.6, 0], [-2.2, -1.5, 4], [-3.6, -2.4, 4], [-3.4, 2.9, 4], [-0.2, 3.3, 3], [0.2, -1.4, 3], [0.2, -6.2, 7]], vit: 1.15 },
     // Le pianiste.
     // Le pianiste, sur son tabouret (sans dossier).
     { g: 41, qui: "le pianiste", x: -4.4, z: -7.45, y: 0.745, face: [-4.4, -9], dossier: { fx: 0, fz: -1, dos: 0 } },
     // Les joueurs de poker, dans l'arrière-salle.
-    ...placer(8.45, -0.2, 5, 0.5).slice(0, 4).map((c, k) => aTable(44 + k * 3, c, [8.45, -0.2])),
+    ...placer(8.45, -0.2, 5, 0.5).slice(0, 4).map((c, k) => ({ ...aTable(44 + k * 3, c, [8.45, -0.2]), verre: (F) => Mo.verreDeTable(F, 8.45, -0.2, c[2], k) })),
     // Un client qui monte, s'accoude à la galerie et redescend.
     { g: 50, x: -6.5, z: -3.6, chemin: [[-6.5, -8.6, 0.2], [-5.6, -9.9, 0.1], [-1.4, -9.9, 0.2], [0.65, -9.0, 9], [-1.4, -9.9, 0.2], [-5.6, -9.9, 0.1], [-6.5, -8.6, 0.2], [-6.5, -3.6, 12]], vit: 1.25, face: [0.65, -6] },
     // Là-haut : un tour sur la galerie, quelqu'un à la balustrade, quelqu'un au salon.
@@ -1579,6 +1579,12 @@ export function construireSaloon(p) {
   const clients = gens.filter((q) => !q.qui && !q.chemin);
   clients.forEach((q, i) => { q.rang = ((q.g * 7919) % 97) + i * 0.001; });
   clients.sort((a, b) => a.rang - b.rang).forEach((q, i) => { q.rang = i; });
+  /* Le verre de chaque attablé, posé à part : quand un client s'en va, son verre restait sur la table. Ils sont dessinés d'un bloc, dans l'ordre où
+     les clients viennent (rang) ; quand la salle se vide, on raccourcit le dessin (drawRange) au lieu d'ajouter un objet par verre. */
+  const Fv = new Fabrique(), bornes = [new Map()];
+  for (const q of [...clients].sort((a, b) => a.rang - b.rang)) { q.verre?.(Fv); bornes.push(new Map([...Fv.lots].map(([k, l]) => [k, l.i.length]))); }
+  const verresAttables = Fv.finir();
+  scene.add(verresAttables);
   const affluence = (h) => (h >= 6 && h < 11 ? REGLAGES_VIE.saloonMatin.v : h >= 11 && h < 17 ? REGLAGES_VIE.saloonJour.v : h >= 2 && h < 6 ? 0.2 : 1);
   let presents = -1;
   const remplir = () => {
@@ -1586,6 +1592,7 @@ export function construireSaloon(p) {
     if (n === presents) return;
     presents = n;
     for (const q of clients) { q.absent = q.rang >= n; if (q.absent) { q.f.montrer(false); q.vu = false; } }
+    for (const m of verresAttables.children) m.geometry.setDrawRange(0, bornes[n]?.get(m.name) ?? 0);
     chaisesPrises();
   };
   /* Ce que les envies du saloon ont besoin de savoir (envies.js) : où l'on s'accoude au comptoir, où le barman sert et où il prend la bouteille, le poêle et sa cafetière,

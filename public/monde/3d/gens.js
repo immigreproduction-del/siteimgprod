@@ -1099,6 +1099,35 @@ export function creerGens(scene, solides, autres) {
       }
     }
   }
+  /* Les accessoires des scènes (directeur.js) arrêtent les gens comme une voiture garée : la carriole du colporteur posée au bord de la rue, le damier
+     entre les deux joueurs, la roue couchée devant la forge. Ils n'étaient pas dans la carte des chemins : les passants les traversaient.
+     bloquer(cle, poly, marge) : ses cases comptent dans D (poly null : on les rend) ; ceux dont le chemin y passe en cherchent un autre. Une case libre
+     se marche jusqu'à son bord : avec des cases de 50 cm, il faut une marge d'un demi-mètre pour que le dessin du passant ne mange pas l'objet. */
+  const bloques = new Map();
+  function bloquer(cle, poly, marge = 0.3) {
+    const deja = bloques.get(cle);
+    if (deja) { for (const c of deja) carte.D[c] -= 1; bloques.delete(cle); }
+    if (!poly || !carte) return;
+    const xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]), cases = [];
+    for (let j = versJ(Math.min(...zs) - marge); j <= versJ(Math.max(...zs) + marge); j += 1) for (let i = versI(Math.min(...xs) - marge); i <= versI(Math.max(...xs) + marge); i += 1) {
+      if (i < 0 || j < 0 || i >= NX || j >= NZ) continue;
+      const x = X0 + (i + 0.5) * CELL, z = Z0 + (j + 0.5) * CELL;
+      if (dedansP(poly, x, z) || bordP(poly, x, z) < marge) { const c = idc(i, j); carte.D[c] += 1; cases.push(c); }
+    }
+    bloques.set(cle, cases);
+    const ici = new Set(cases);
+    for (const q of toutes) {
+      if (!q.chemin || q.cache) continue;
+      // Son chemin d'ici au bout : un point tous les vingt-cinq centimètres.
+      let ax = q.x, az = q.z, coupe = false;
+      for (let k = q.iChemin; k < q.chemin.length && !coupe; k += 1) {
+        const [bx, bz] = q.chemin[k], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25);
+        for (let u = 1; u <= n && !coupe; u += 1) coupe = ici.has(cellule(ax + ((bx - ax) * u) / n, az + ((bz - az) * u) / n));
+        ax = bx; az = bz;
+      }
+      if (coupe) allerVers(q, q.viseX, q.viseZ);
+    }
+  }
   /* Où descend un voyageur : au bout d'une voiture, côté quai, sur une case d'où l'on peut aller en ville. Chacun la sienne.
      Il apparaît au pied du marchepied, sur le quai, et s'en écarte : il ne naît pas sur la marche, collé à la caisse (1,36 m de l'axe),
      où, vu le long du train, sa tête sortait d'entre deux voitures comme s'il était dans le train. */
@@ -1282,6 +1311,7 @@ export function creerGens(scene, solides, autres) {
     },
     distanceA: (q, x, z) => Math.hypot(q.x - x, q.z - z),
     trouve: (ax, az, bx, bz) => chercheur?.trouve(ax, az, bx, bz),
+    bloquer,
     // Pour les bêtes : une ligne droite libre ? une case libre ?
     voit: (ax, az, bx, bz) => (chercheur ? chercheur.voit(ax, az, bx, bz) : true),
     libre: (x, z) => (carte ? libre(cellule(x, z)) : true),
