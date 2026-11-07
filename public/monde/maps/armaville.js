@@ -115,6 +115,11 @@
     upLeap: (x, y) => !spotFor(x / K, y / K),
     // La marche ralentit au loin, mais pas au point de s'y endormir.
     scale: (y, x) => Math.max(0.52, scaleAt((x ?? 0) / K, y / K)),
+    // Vers le fond de la rue, on monte comme la perspective le veut (la taille au carré) : devant, rien ne change.
+    depthScale: (y, x) => {
+      const s = scaleAt((x ?? 0) / K, y / K);
+      return s * Math.min(1, s);
+    },
     // Le petit bond rapetisse avec le reste.
     hopScale: (y) => Math.sqrt(Math.min(1, curve(y / K))),
   };

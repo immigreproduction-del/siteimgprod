@@ -312,7 +312,9 @@
           body.jumped = body.time;
         }
         body.vx = dir * WALK * (climbZone.auto ? 1 : 0.7) * s * pace;
-        body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB * (climbZone.auto ? 1.2 : 0.85) * s * pace;
+        // En profondeur, la carte peut ralentir plus que de côté (depthScale) : au loin, un pas vers le fond couvre peu d'écran.
+        const sd = climbZone.depthScale ? climbZone.depthScale(body.y, body.x) : s;
+        body.vy = ((down ? 1 : 0) - (up ? 1 : 0)) * CLIMB * (climbZone.auto ? 1.2 : 0.85) * sd * pace;
         const lane = body.lane;
         let next = Math.max(climbZone.y1, Math.min(climbZone.stay ? climbZone.y2 : Infinity, lane + body.vy * dt));
         if (typeof climbZone.back === "function") {
