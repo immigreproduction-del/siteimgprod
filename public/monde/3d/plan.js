@@ -634,8 +634,8 @@ export const BORD_VOIE = (() => {
   for (let i = N - 1, der = null; i >= 0; i -= 1) { if (enQuai[i]) der = i; if (der !== null) off[i] = Math.min(off[i], quai[der] + (s[der] - s[i]) * 0.5); }
   const pts = axe.map(([x, z], i) => [x + nor[i][0] * off[i], z + nor[i][1] * off[i]]);
   /* Les passages à niveau : là où une route croise la ligne. (x, z) : là où elle la croise ; (ax, az) : là où elle croise l'axe de la voie ;
-     (rx, rz) : son sens, de la ville vers la voie ; route : sa largeur ; l : la longueur du passage, le long de la voie (decor.js y pose ses planches,
-     la croix se tient au-delà). Le perso s'y arrête comme ailleurs. */
+     (rx, rz) : son sens, de la ville vers la voie ; route : sa largeur ; l : la longueur du passage, le long de la voie (decor.js y pose ses planches) ;
+     croix : le pied de la croix de Saint-André, côté ville, au bord de la route (decor.js la dessine, solides() l'arrête). Le perso s'y arrête comme ailleurs. */
   const passages = [];
   const PAQ = 40, paquets = [];
   for (let k = 0; k < N - 1; k += PAQ) {
@@ -663,6 +663,18 @@ export const BORD_VOIE = (() => {
         }
       }
     }
+  }
+  /* La croix : à 1,4 m de la ligne, côté ville, juste au-delà du bord de la route, du côté où la route (qui croise de biais) laisse le plus de place.
+     (u : le sens de la voie ; la route arrive à la ligne en (x, z), venant de -r.) */
+  for (const b of passages) {
+    const a0 = pts[Math.max(0, b.i - 2)], a1 = pts[Math.min(N - 1, b.i + 3)], lu = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) || 1;
+    const ux = (a1[0] - a0[0]) / lu, uz = (a1[1] - a0[1]) / lu;
+    const auRoute = ([x, z]) => {
+      const vx = -b.rx * 12, vz = -b.rz * 12, t = Math.max(0, Math.min(1, ((x - b.x) * vx + (z - b.z) * vz) / (vx * vx + vz * vz)));
+      return Math.hypot(x - b.x - vx * t, z - b.z - vz * t);
+    };
+    const [p, q] = [-1, 1].map((sg) => [b.x + sg * ux * (b.l / 2 + 0.9) + b.nx * 1.4, b.z + sg * uz * (b.l / 2 + 0.9) + b.nz * 1.4]);
+    b.croix = auRoute(p) >= auRoute(q) ? p : q;
   }
   // Là où l'on peut venir au bord : partout où l'on marche, sauf le long des quais (leur bord suffit) et autour du tunnel, taillé dans la roche.
   const dTunnel = distA((i) => dansTunnel(...axe[i]));
@@ -1240,6 +1252,10 @@ export function solides() {
   }
   for (const p of POTEAUX) out.push(prisme(rect(p.x - 1.1, p.y - 1.1, p.x + 1.1, p.y + 1.1), 0, HAUT_POTEAU, "poteau du télégraphe"));
   for (const s of plantes().saguaros) if (s.solide) out.push({ poly: rectM(s.x - 0.32, s.z - 0.32, s.x + 0.32, s.z + 0.32), y0: hauteur(s.x, s.z) - 1, y1: hauteur(s.x, s.z) + s.h, nom: "saguaro" });
+  for (const b of BORD_VOIE.passages) {
+    const [x, z] = b.croix, y = hauteur(x, z);
+    out.push({ poly: rectM(x - 0.15, z - 0.15, x + 0.15, z + 0.15), y0: y - 1, y1: y + 3.3, nom: "croix du passage à niveau" });
+  }
   for (const t of tasDeLaVoie()) {
     const y = hauteur(t.x, t.z), du = t.L / 2, dl = t.l / 2, [ux, uz] = [t.ux, t.uz];
     out.push({ poly: [[-du, -dl], [du, -dl], [du, dl], [-du, dl]].map(([a, b]) => [t.x + ux * a - uz * b, t.z + uz * a + ux * b]), y0: y - 1, y1: y + t.h, nom: t.sorte === "rails" ? "rails de rechange" : "traverses" });

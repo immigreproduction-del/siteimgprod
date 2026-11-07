@@ -338,10 +338,8 @@ function bordDeLaVoie(A, groupe) {
   const peint = K.toon("#ffffff", { map: tex, garde: 1, pied: 0 });
   for (const b of B.passages) {
     if (Math.abs(b.x) > 1460 || Math.abs(b.z) > 1460) continue;
-    // Le sens de la voie au passage ; la croix se tient au bord de la route, côté ville, un peu en retrait de la ligne.
-    const a0 = B.pts[Math.max(0, b.i - 2)], a1 = B.pts[Math.min(B.pts.length - 1, b.i + 3)], l = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) || 1;
-    const ux = (a1[0] - a0[0]) / l, uz = (a1[1] - a0[1]) / l;
-    const cx = b.x - ux * (b.l / 2 + 0.9) + b.nx * 1.4, cz = b.z - uz * (b.l / 2 + 0.9) + b.nz * 1.4, cy = sol(cx, cz);
+    // La croix se tient au bord de la route, côté ville, un peu en retrait de la ligne (plan.js, passages : croix).
+    const [cx, cz] = b.croix, cy = sol(cx, cz);
     boite(0.16, 3.3, 0.16, m.clair).position.set(cx, cy + 1.65, cz);
     const support = new THREE.Group();
     support.position.set(cx + b.nx * 0.11, cy + 2.75, cz + b.nz * 0.11);
