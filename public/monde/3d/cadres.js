@@ -28,6 +28,21 @@ export const ENTREES = {
   pivot: { nom: "Pivot doux", resume: "En entrant dans une chambre, la caméra tourne lentement autour du perso jusqu'au plan de la chambre, vue de son mur du dehors." },
   coupe: { nom: "Coupe au plan de la chambre", resume: "En entrant dans une chambre, on coupe au plan de la chambre, vue de son mur du dehors, comme avant." },
 };
+/* Le passage d'un plan à l'autre (de la galerie à une chambre, d'une chambre à l'autre, d'un étage à l'autre, de la salle de la banque à ses bureaux).
+   Avant, la caméra filait vers le nouveau plan d'un seul mouvement qui ralentit (k = 3,2 par seconde) : sa plus grande vitesse était à la toute première
+   image. De la galerie du saloon à une chambre, elle avance de 20 m : elle passait de rien à 65 m/s d'une image à l'autre, et on le sentait comme
+   une bascule. D'une chambre à l'autre (4 m), le même saut ne faisait que 14 m/s : c'est le travelling doux qu'on aimait.
+   Maintenant, la caméra suit une visée qui, elle, file vers le plan comme avant : la caméra part à l'arrêt, prend son élan, puis ralentit de la même
+   façon. Même chemin, même caractère, un rien plus long ; plus de saut au premier instant (de la galerie, 24 m/s au plus fort au lieu de 65).
+   duree : le temps du passage, jusqu'à 95 % du chemin ; depart : la douceur du départ (0 : d'un coup, comme avant ; avec depart 0 et duree 1,5,
+   c'est exactement l'ancien passage) ; pivot : le temps du pivot doux (ENTREES.pivot), plus lent. Lus à chaque image : un curseur peut les changer. */
+export const REGLAGES_ENTREE = {
+  duree: { nom: "Passage d'un plan à l'autre : durée (s)", v: 1.4, min: 0.4, max: 4, pas: 0.1 },
+  depart: { nom: "Passage d'un plan à l'autre : douceur du départ", v: 1, min: 0, max: 1, pas: 0.05 },
+  pivot: { nom: "Pivot doux : durée (s)", v: 2.8, min: 1, max: 6, pas: 0.1 },
+};
+// Deux poursuites de même vitesse à la suite, (1 + rt) e^(-rt) = 5 % : rt = 4,74. Une seule (depart 0) : e^(-rt) = 5 %, rt = 3.
+const RT95 = 4.74;
 
 const rect = (w, d) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
 const dansPoly = (poly, x, z, marge = 0) => {
@@ -96,7 +111,7 @@ export function creerCadreur(bascule) {
   const essai = new THREE.PerspectiveCamera(FOV_DECOR, 1, 0.5, 9000);
   const v = new THREE.Vector3(), T = new THREE.Vector3();
   const caches = new Map();
-  const etat = { piece: null, plan: null, quart: 0, T: new THREE.Vector3(), D: 15, L: 0, tangage: 0.5, sol: 0, pret: false, entree: "axe", pivot: 0, lacetDehors: null };
+  const etat = { piece: null, plan: null, quart: 0, T: new THREE.Vector3(), D: 15, L: 0, tangage: 0.5, sol: 0, pret: false, entree: "axe", lacetDehors: null, passage: null, vise: { T: new THREE.Vector3(), D: 15, L: 0, tangage: 0.5 } };
 
   /* Cadrer un plan : la distance la plus courte qui fait tout tenir, et le point visé qui centre l'ensemble. On cherche la distance par dichotomie,
      puis on recentre, et on recommence (la perspective déplace un peu les choses). Si la pièce ne tient pas à D_MAX, on note de combien la caméra
@@ -235,19 +250,40 @@ export function creerCadreur(bascule) {
       // D'un plan à l'autre, si l'on ne regarde plus du même côté : on coupe (ENTREES.coupe), ou l'on tourne lentement (pivot). En gardant l'angle (axe), rien ne tourne.
       const tourne = change && Math.abs(Math.atan2(Math.sin(c.L - etat.L), Math.cos(c.L - etat.L))) > 1;
       const coupe = tourne && etat.entree !== "pivot";
-      if (tourne && !coupe) etat.pivot = 2.2;
+      const V = etat.vise;
+      if (change && !coupe && etat.pret) {
+        // Un passage commence (ou reprend, si l'on fait demi-tour en chemin : la visée part d'où elle en est, la caméra ne cahote pas).
+        const duree = tourne ? REGLAGES_ENTREE.pivot.v : REGLAGES_ENTREE.duree.v;
+        etat.passage = { reste: duree * 2, duree, tourne };
+      }
       if (!etat.pret || coupe) {
         etat.T.set(tx, ty, tz);
         etat.D = c.D;
         etat.L = c.L;
         etat.tangage = c.tangage;
         etat.pret = true;
-        etat.pivot = 0;
+        etat.passage = null;
+      } else if (etat.passage) {
+        /* D'un plan à l'autre : la visée file vers le nouveau plan, la caméra la poursuit (REGLAGES_ENTREE). La durée est relue à chaque image. */
+        const p = etat.passage, R = REGLAGES_ENTREE;
+        const duree = Math.max(0.1, p.tourne ? R.pivot.v : R.duree.v), s = R.depart.v;
+        const r = (s < 0.02 ? 3 : RT95) / duree;
+        p.reste -= dt;
+        const k1 = 1 - Math.exp(-dt * r), k2 = s < 0.02 ? 1 : 1 - Math.exp((-dt * r) / s);
+        V.T.x += (tx - V.T.x) * k1;
+        V.T.y += (ty - V.T.y) * k1;
+        V.T.z += (tz - V.T.z) * k1;
+        V.D += (c.D - V.D) * k1;
+        V.tangage += (c.tangage - V.tangage) * k1;
+        V.L += Math.atan2(Math.sin(c.L - V.L), Math.cos(c.L - V.L)) * k1;
+        etat.T.lerp(V.T, k2);
+        etat.D += (V.D - etat.D) * k2;
+        etat.tangage += (V.tangage - etat.tangage) * k2;
+        etat.L += Math.atan2(Math.sin(V.L - etat.L), Math.cos(V.L - etat.L)) * k2;
+        if (p.reste <= 0) etat.passage = null;
       } else {
-        // Dans un plan, la caméra glisse sans hâte ; d'un plan à l'autre, c'est un travelling d'une seconde à peu près ; un pivot prend deux secondes.
-        etat.pivot = Math.max(0, etat.pivot - dt);
-        const k = Math.min(1, dt * (etat.pivot > 0 ? 1.6 : change || etat.transition > 0 ? 3.2 : 2.2));
-        etat.transition = change ? 1.2 : Math.max(0, (etat.transition ?? 0) - dt);
+        // Dans un plan, la caméra glisse sans hâte.
+        const k = Math.min(1, dt * 2.2);
         etat.T.x += (tx - etat.T.x) * k;
         etat.T.y += (ty - etat.T.y) * k;
         etat.T.z += (tz - etat.T.z) * k;
@@ -255,6 +291,8 @@ export function creerCadreur(bascule) {
         etat.tangage += (c.tangage - etat.tangage) * k;
         etat.L += Math.atan2(Math.sin(c.L - etat.L), Math.cos(c.L - etat.L)) * k;
       }
+      // Hors passage, la visée est la caméra : le prochain passage partira d'où elle est, à l'arrêt.
+      if (!etat.passage) { V.T.copy(etat.T); V.D = etat.D; V.L = etat.L; V.tangage = etat.tangage; }
       if (camera.fov !== FOV_DECOR) { camera.fov = FOV_DECOR; camera.updateProjectionMatrix(); }
       poser(camera, etat.T, etat.L, etat.tangage, etat.D, bascule, innerWidth, innerHeight);
       vue.lacet = vue.lacetVise = etat.L;
