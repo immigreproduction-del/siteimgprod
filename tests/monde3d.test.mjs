@@ -170,7 +170,7 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   const RLv = await import(`data:text/javascript,${encodeURIComponent(source("relief"))}`);
   const cibles = [["la porcherie", ...P.versMonde(0, 130)], ["Odd Fellow's Rest", RLv.LIEUX.cimetiere.x, RLv.LIEUX.cimetiere.z], ["les Twin Rocks", RLv.LIEUX.jumeauxB.x, RLv.LIEUX.jumeauxB.z]];
   assert.ok(cote(cibles[0][1], cibles[0][2]) < -3, "la porcherie est bien de l'autre côté");
-  assert.equal(B.passages.length, 2, "deux passages à niveau : le chemin des Twin Rocks, la route de l'ouest");
+  assert.equal(B.passages.length, 4, "quatre passages à niveau, là où les routes de la carte de RDR2 croisent la voie (routes 5, 7, 14 et 15)");
   const departs = [[...P.versMonde(100, 300), 0.6], [...P.versMonde(80, 520), 0.6], [...P.versMonde(120, 20), 0], [...P.versMonde(100, 640), 0]];
   // Et devant chaque passage à niveau, côté ville : la route droit sur les rails, et vers chaque cible.
   for (const b of B.passages) departs.push([b.x + b.nx * 6, b.z + b.nz * 6, null, [-b.nx, -b.nz]], [b.x + b.nx * 6, b.z + b.nz * 6, null, [b.rx, b.rz]]);
@@ -191,17 +191,19 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
       const c = F.creerCorps(b.x + b.nx * 9, b.z + b.nz * 9);
       c.y = F.solSous(solides, c.x, c.z, 50);
       const v = [];
+      let versRails = 0; // la vitesse vers les rails à la dernière image : dans une courbe, on glisse encore le long du bord, sans s'en approcher
       for (let t = 0; t < 4; t += 1 / 60) {
         const x0 = c.x, z0 = c.z;
         F.pas(c, { x: -b.nx, z: -b.nz, course: true }, solides, 1 / 60, P.LIMITES);
         v.push(Math.hypot(c.x - x0, c.z - z0) * 60);
+        versRails = -((c.x - x0) * b.nx + (c.z - z0) * b.nz) * 60;
       }
       const frein = Math.max(...v.slice(10).map((w, k) => (v[k + 9] - w) * 60));
       assert.ok(frein < 16, `au passage ${b.i}, on freine sans à-coup (${frein.toFixed(1)} m/s² au plus)`);
-      assert.ok(v.at(-1) < 0.05 && Math.abs(cote(c.x, c.z) - (B.off[b.i] + F.RAYON)) < 0.12, `et l'on s'arrête au pied du ballast (${cote(c.x, c.z).toFixed(2)} m de l'axe)`);
+      assert.ok(Math.abs(versRails) < 0.05 && Math.abs(cote(c.x, c.z) - (B.off[b.i] + F.RAYON)) < 0.12, `et l'on s'arrête au pied du ballast (${cote(c.x, c.z).toFixed(2)} m de l'axe, ${versRails.toFixed(3)} m/s vers les rails, passage ${b.i})`);
       n += 1;
     }
-    assert.equal(n, 2);
+    assert.equal(n, B.passages.length);
   }
   /* Tout le long de la voie, aussi loin qu'on marche : poussé vers les rails, on s'arrête avant, au pied du ballast (sauf là où un tas, un rocher
      ou le relief arrête plus tôt) ; de biais, on file le long d'eux sans rien perdre de son allure. */
