@@ -354,48 +354,6 @@
     c.restore();
   }
 
-  // Le lustre et les suspensions éteints (à minuit) : sur une copie de leur coin de la planche, tout ce qui brillait (le
-  // verre, l'ampoule, et la lueur orange peinte sur les montants) glisse en douceur vers un verre ambré sombre, d'autant
-  // plus que c'était lumineux ; le reste s'assombrit un peu. Pas d'aplat : les reflets restent.
-  let objetsOff = null;
-  function lampsOff() {
-    if (objetsOff !== null) return objetsOff || null;
-    const image = art().objets;
-    if (!image?.naturalWidth) return null;
-    objetsOff = false;
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const c = canvas.getContext("2d");
-      c.drawImage(image, 0, 0);
-      for (const m of [META.lustre, META.lampe1, META.lampe2]) {
-        const data = c.getImageData(m.sx, m.sy, m.sw, m.sh);
-        const px = data.data;
-        for (let i = 0; i < px.length; i += 4) {
-          if (px[i + 3] < 10) continue;
-          const r = px[i];
-          const g = px[i + 1];
-          const b = px[i + 2];
-          // Combien ce pixel « éclairait » : chaud et clair.
-          const lit = clamp((r - 140) / 90, 0, 1) * clamp((g - 80) / 120, 0, 1);
-          const light = (r + g + b) / 3;
-          const shine = Math.max(0, light - 225) * 0.5;
-          px[i] = mix(r * 0.8, 46 + light * 0.16 + shine, lit);
-          px[i + 1] = mix(g * 0.78, 34 + light * 0.12 + shine, lit);
-          px[i + 2] = mix(b * 0.8, 30 + light * 0.1 + shine, lit);
-          // La lueur peinte autour (à demi transparente) s'efface au lieu de virer en tache sombre.
-          if (px[i + 3] < 235) px[i + 3] *= 1 - lit;
-        }
-        c.putImageData(data, m.sx, m.sy);
-      }
-      objetsOff = canvas;
-    } catch {
-      objetsOff = false;
-    }
-    return objetsOff || null;
-  }
-
   // Ce qui se balance : chaque objet a son élan (un coup reçu à l'instant at, de force power), qui s'amortit.
   const swings = new Map();
   const bump = (id, t, power = 1) => {
@@ -1128,9 +1086,11 @@
     const y = b.y / K;
     const s = bodyScale(b);
     const half = 40 * s;
-    // Assis, les jambes pendent devant le siège, comme sur une chaise : rien ne repasse devant elles, sauf sur le canapé de
-    // la mezzanine, où la rambarde est devant (la boîte descend alors jusqu'aux pieds).
-    return { lane: depthLane(b), x1: x - half, x2: x + half, y1: y - (topOf(p) + 30) * s / K, y2: y + (b.sit && b.ground === sofa ? 22 * s / K : 6) };
+    // Assis, les jambes pendent devant le siège, comme sur une chaise : rien ne repasse devant elles. Sur le canapé de la
+    // mezzanine, la rambarde est devant (la boîte descend jusqu'aux pieds) ; dans le fauteuil, seuls les accoudoirs, au-dessus
+    // de l'assise, repassent devant (la boîte s'arrête juste au-dessus du siège : jambes et fesses par-dessus le devant).
+    const y2 = !b.sit ? y + 6 : b.ground === sofa ? y + 22 * s / K : b.ground === armchair ? y - 3 : y + 6;
+    return { lane: depthLane(b), x1: x - half, x2: x + half, y1: y - (topOf(p) + 30) * s / K, y2 };
   }
   // Les habitants : une scène de choses à dessiner, chacune avec sa profondeur et sa boîte.
   let scene = [];
@@ -2009,13 +1969,6 @@
         [META.lustre, swingOf("lustre", t, Math.sin(t * 0.45) * 0.006, 0.8, 0.35)],
       ];
       for (const [m, angle] of hung) drawCut(c, m, angle);
-      // À minuit, les lampes s'éteignent : le verre sombre par-dessus, à mesure que la nuit vient.
-      const off = n > 0.01 ? lampsOff() : null;
-      if (off) {
-        c.globalAlpha = Math.min(1, n);
-        for (const [m, angle] of hung) drawCut(c, m, angle, off);
-        c.globalAlpha = 1;
-      }
       drawBoard(c);
       drawBell(c, t);
       drawPhono(c, t);
@@ -2205,6 +2158,10 @@
     pool(warm, 1402, 620, 200, 0.6);
     pool(warm, 1243, 860, 260, 0.75 * (0.9 + 0.1 * Math.sin(t * 7)), 0.8);
     pool(warm, 788, 330, 170, 0.5);
+    // Le lustre et les deux suspensions, en veilleuse.
+    pool(warm, 972, 250, 330, 0.55);
+    pool(warm, 270, 420, 170, 0.5);
+    pool(warm, 452, 470, 130, 0.45);
     if (fx.lamp) pool(warm, 1440, 300, 300, 0.8);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = "source-over";
@@ -2220,11 +2177,12 @@
     c.restore();
   }
 
-  // Les lumières, de jour comme de nuit : le lustre et les suspensions (éteints à minuit), les lanternes, la bougie, le feu.
+  // Les lumières, de jour comme de nuit : le lustre et les suspensions (plus doux à minuit), les lanternes, la bougie, le feu.
   const LUSTRE_LIGHTS = [[825, 248], [975, 252], [1115, 244]];
   function lights(c, t) {
     const n = deep();
-    const on = 1 - n;
+    // La nuit, le lustre et les suspensions restent allumés, en veilleuse.
+    const on = 1 - 0.45 * n;
     c.save();
     c.globalCompositeOperation = "lighter";
     const flick = (i) => 0.85 + 0.15 * Math.sin(t * (3 + i * 0.7) + i) * Math.sin(t * 1.3 + i * 2);
@@ -2325,7 +2283,7 @@
     exits: [
       // La porte : ↑ contre elle, ou foncer vers la gauche à travers elle (au bord gauche, sur le plancher).
       { side: "top", x1: P(DOOR.x1), x2: P(DOOR.x2), y: P(915), to: STATION, get spawn() { return Maps[STATION]?.fromChalet; }, aisle: true, maskUp: true },
-      { side: "left", to: STATION, get spawn() { return Maps[STATION]?.fromChalet; }, when: (body) => body.aisle },
+      { side: "left", to: STATION, get spawn() { return Maps[STATION]?.fromChalet; }, when: (body) => body.aisle, hold: true },
     ],
     paintSky() {},
     animateSky,

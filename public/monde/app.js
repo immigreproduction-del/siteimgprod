@@ -1157,7 +1157,8 @@
     // Un passage qui fait demi-tour (on sort à droite, on arrive au bord droit de l'autre carte) : tant que la touche reste
     // enfoncée, ce bord ne ramène pas en arrière.
     const spawnX = exit.spawn?.x;
-    world.exitHold = exit.side === "left" && spawnX < 200 ? "left" : exit.side === "right" && spawnX > W - 200 ? "right" : null;
+    // exit.hold : la carte d'arrivée a une sortie du même côté, pas loin (le chalet → la Station) : idem, tant qu'on tient la touche.
+    world.exitHold = exit.side === "left" && (exit.hold || spawnX < 200) ? "left" : exit.side === "right" && (exit.hold || spawnX > W - 200) ? "right" : null;
     Sound?.play("whoosh");
     Maps.loadArt(Maps[exit.to]);
     if (world.next?.mapId === exit.to) return;
