@@ -1317,6 +1317,13 @@
       if (Fete) Fete.person(peopleCtx, person, x, y, now);
       else Art.drawCharacter(peopleCtx, person, x, y, now);
       Arrosoir?.drawHeld(peopleCtx, person, x, y, now);
+      // Une carte qui éclaire les persos à sa façon (map.lightPerson : la piste de la Kafboîte) : elle
+      // reçoit de quoi les redessiner à l'identique, pour les teinter de ses lumières.
+      world.map.lightPerson?.(peopleCtx, person, x, y, (target) => {
+        if (Fete) Fete.person(target, person, x, y, now);
+        else Art.drawCharacter(target, person, x, y, now);
+        Arrosoir?.drawHeld(target, person, x, y, now);
+      });
       if (depth !== 1) peopleCtx.restore();
       world.map.afterPerson?.(peopleCtx, order);
     }

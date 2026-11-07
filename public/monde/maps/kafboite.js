@@ -8,7 +8,13 @@
    L'ancienne boîte dessinée (maps/boite.js) est au bout à droite, le temps de choisir laquelle on garde.
    Chemins : sol → tabourets (↓ pour s'asseoir) → comptoir → enceintes ; sol → cabine du DJ → enceintes ;
    sol → tonneaux et guéridon. L'escalier se monte à pied, en deux volées (← vers le mur, puis → jusqu'à
-   la porte) ; en haut, ↓ devant la porte pour sortir. On arrive de Kafville par là. */
+   la porte) ; en haut, ↓ devant la porte pour sortir. On arrive de Kafville par là.
+   Lumières (v2) : chaque image, les dalles allumées et les faisceaux décident de tout le reste. Leur lueur
+   déborde sur le parquet, monte sur la cabine et les enceintes, se reflète devant la piste, sur les
+   membranes, le médaillon et la boule ; les persos (map.lightPerson), le DJ et le panneau de Kafkalino
+   en prennent la couleur par en dessous, sous la pénombre de la cave ; ceux qui dansent projettent leur
+   ombre agrandie sur la cabine, les enceintes la leur sur les pierres, et chaque projecteur une ombre
+   allongée au sol, à l'opposé. */
 (() => {
   "use strict";
 
@@ -36,6 +42,13 @@
 
   const FLOOR = P(790);
   const SCREEN = { x: P(675), y: P(246), w: P(388), h: P(178), fit: "cover" };
+  // Les lueurs et les ombres passent à côté de la vidéo (sinon elles la teinteraient).
+  function outsideScreen(ctx) {
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.rect(SCREEN.x - 4, SCREEN.y - 4, SCREEN.w + 8, SCREEN.h + 8);
+    ctx.clip("evenodd");
+  }
   const STOOLS = [1315, 1451, 1589];
   // L'escalier vers la porte de la rue, en deux volées qui suivent les marches dessinées : du pied
   // de la rampe jusqu'au mur à gauche, puis demi-tour jusqu'à la porte. Au palier, la seconde volée
@@ -138,6 +151,50 @@
     });
   }
 
+  // Lavis qui monte d'une dalle sur le fond : fort au pied du mur, s'éteint en montant, bords doux.
+  function washSprite(color) {
+    return sprite(64, 128, (c, w, h) => {
+      const g = c.createRadialGradient(w / 2, h, 0, w / 2, h, h);
+      g.addColorStop(0, rgba(color, 0.9));
+      g.addColorStop(0.3, rgba(color, 0.45));
+      g.addColorStop(1, rgba(color, 0));
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+    });
+  }
+
+  // Reflet d'une dalle sur le parquet ciré : coule vers le bas en s'effaçant, plus fin sur les côtés.
+  function reflectSprite(color) {
+    return sprite(32, 64, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, rgba(color, 0.7));
+      g.addColorStop(0.4, rgba(color, 0.25));
+      g.addColorStop(1, rgba(color, 0));
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+      c.globalCompositeOperation = "destination-in";
+      const sides = c.createLinearGradient(0, 0, w, 0);
+      sides.addColorStop(0, "rgba(0, 0, 0, 0)");
+      sides.addColorStop(0.25, "rgba(0, 0, 0, 1)");
+      sides.addColorStop(0.75, "rgba(0, 0, 0, 1)");
+      sides.addColorStop(1, "rgba(0, 0, 0, 0)");
+      c.fillStyle = sides;
+      c.fillRect(0, 0, w, h);
+    });
+  }
+
+  // Ombre douce d'un caisson (rectangle aux bords flous).
+  function softBoxSprite() {
+    return sprite(96, 128, (c, w, h) => {
+      // Le rectangle est dessiné hors du calque : seule son ombre floue y tombe (partout, même sans filter).
+      c.shadowColor = "rgb(6, 2, 16)";
+      c.shadowBlur = 10;
+      c.shadowOffsetX = 1000;
+      c.fillStyle = "#000";
+      c.fillRect(12 - 1000, 12, w - 24, h - 24);
+    });
+  }
+
   // Éclat en étoile sur la boule à facettes.
   function starSprite() {
     return sprite(32, 32, (c, w) => {
@@ -191,6 +248,10 @@
       warm: glowSprite([255, 160, 60], 0.75),
       flame: glowSprite([255, 236, 170], 1),
       fog: glowSprite([200, 160, 255], 0.5),
+      wash: by(washSprite),
+      reflect: by(reflectSprite),
+      box: softBoxSprite(),
+      blob: glowSprite([6, 2, 16], 1),
       star: starSprite(),
       band: bandSprite(),
       led: ledSprite(TICKER.w, TICKER.h),
@@ -320,7 +381,15 @@
     const kick = kickOf(beat);
     const look = sprites();
 
-    danceFloor(ctx, look, beat, kick, crowd);
+    // La lumière de cette image d'abord (dalles, faisceaux) : tout le reste s'éclaire et s'ombre d'après elle.
+    floorState(beat, kick, crowd);
+    aimBeams(t, beat, kick);
+    danceFloor(ctx, look);
+    spill(ctx, look);
+    // Les ombres après la lumière : elles la retirent là où quelqu'un ou quelque chose lui barre la route.
+    speakerShadows(ctx, look);
+    wallShadows(ctx, crowd, now);
+    beamShadows(ctx, look, crowd);
     fog(ctx, look, t);
     revellers(ctx, t, now, dt, crowd);
     bartender(ctx, image, t, now, dt, crowd);
@@ -330,13 +399,29 @@
     loveBulbs(ctx, t);
     neonPulse(ctx, look, kick, t);
     smoke(ctx, look, beat);
-    lights(ctx, look, t, beat, kick);
+    lights(ctx, look, kick);
     discoBall(ctx, look, t);
+    glints(ctx, look);
     // Rien ne déborde sur la vidéo (sinon elle serait teintée).
     ctx.clearRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h);
     ticker(ctx, look, t);
     // DJ Kafka, devant le mur et le bandeau : sa tête dépasse au-dessus des platines.
     dj(ctx, image, now, beat, kick);
+    // La piste, juste devant la cabine, l'éclaire par en dessous.
+    const below = floorLight(P(866), BACK_EDGE, 150);
+    if (below.level > 0.04) {
+      const left = floorLight(P(800), BACK_EDGE, 110);
+      const right = floorLight(P(930), BACK_EDGE, 110);
+      // Seulement lui : les platines (recopiées de l'illustration) restent hors de la passe.
+      const alone = (c) => {
+        dj(c, image, now, beat, kick);
+        c.clearRect(P(695), P(574), P(333), P(29));
+      };
+      relight(ctx, { x: P(866) - 70, y: DECK_TOP - 110, w: 140, h: 104 }, alone, {
+        shade: 0,
+        under: { level: below.level * 0.7, left: left.level > 0.01 ? left.color : below.color, right: right.level > 0.01 ? right.color : below.color },
+      });
+    }
     deckLeds(ctx, look, beat);
   }
 
@@ -357,9 +442,14 @@
       const path = new Path2D();
       quad.map(([x, y]) => [mx + (x - mx) * 0.9, my + (y - my) * 0.82]).forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
       path.closePath();
-      TILES.push({ row, col, path, color: TILE_COLORS[row][col], x1: quad[0][0], x2: quad[1][0], top: quad[0], topRight: quad[1] });
+      TILES.push({ row, col, path, color: TILE_COLORS[row][col], x1: quad[0][0], x2: quad[1][0], top: quad[0], topRight: quad[1], cx: mx, cy: my, bottom: quad[3], bottomRight: quad[2] });
     }
   }
+  // Ce que chaque dalle donne de lumière à cette image (0 éteinte, jusqu'à 0,85 sous les pieds) : tout
+  // ce qui est autour s'éclaire d'après ça (parquet, mur, enceintes, persos).
+  const TILE_LIGHT = new Float32Array(TILES.length);
+  const BACK_EDGE = P(EDGES[0][0]);
+  const FRONT_EDGE = P(EDGES[2][0]);
 
   const PATTERNS = [
     (row, col, b) => (row + col + b) % 2 === 0,
@@ -368,20 +458,47 @@
     (row, col, b) => ((col * 7 + row * 3 + b * 5) % 5) < 2,
   ];
 
-  function danceFloor(ctx, look, beat, kick, crowd) {
+  function floorState(beat, kick, crowd) {
     const b = Math.floor(beat);
     const pattern = PATTERNS[Math.floor(b / 16) % PATTERNS.length];
-    ctx.save();
-    for (const tile of TILES) {
+    TILES.forEach((tile, i) => {
       const under = tile.row === 1 && crowd.some((p) => p.body.ground && Math.abs(p.body.y - FLOOR) < 3 && p.body.x >= tile.x1 && p.body.x < tile.x2);
-      const on = under || pattern(tile.row, tile.col, b);
-      if (!on) {
+      tile.under = under;
+      TILE_LIGHT[i] = under ? 0.85 : pattern(tile.row, tile.col, b) ? 0.3 + kick * 0.5 : 0;
+    });
+  }
+
+  // La lumière de la piste en un point : la couleur mêlée des dalles proches, et sa force.
+  function floorLight(x, y, reach = 105) {
+    let r = 0;
+    let g = 0;
+    let bl = 0;
+    let sum = 0;
+    TILES.forEach((tile, i) => {
+      const level = TILE_LIGHT[i];
+      if (level <= 0.01) return;
+      const dx = (x - tile.cx) / reach;
+      const dy = (y - tile.cy) / (reach * 0.7);
+      const w = level * Math.exp(-(dx * dx + dy * dy));
+      r += tile.color[0] * w;
+      g += tile.color[1] * w;
+      bl += tile.color[2] * w;
+      sum += w;
+    });
+    return sum > 0.001 ? { color: [r / sum, g / sum, bl / sum], level: sum } : { color: VIOLET, level: 0 };
+  }
+
+  function danceFloor(ctx, look) {
+    ctx.save();
+    TILES.forEach((tile, i) => {
+      const level = TILE_LIGHT[i];
+      if (!level) {
         ctx.globalCompositeOperation = "source-over";
         ctx.fillStyle = "rgba(10, 4, 22, .5)";
         ctx.fill(tile.path);
-        continue;
+        return;
       }
-      const level = under ? 0.85 : 0.3 + kick * 0.5;
+      const under = tile.under;
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = rgba(tile.color, level * 0.45);
       ctx.fill(tile.path);
@@ -393,8 +510,328 @@
         ctx.drawImage(look.haze.get(tile.color), x1, y1 - 46, x2 - x1, 50);
         ctx.globalAlpha = 1;
       }
+    });
+    ctx.restore();
+  }
+
+  // ---------- Lumière de la piste sur ce qui l'entoure (v2) ----------
+
+  // Les dalles allumées débordent : flaque colorée sur le parquet autour, lavis qui monte sur la cabine,
+  // les enceintes et le mur, et leur reflet qui coule sur le parquet ciré devant la piste.
+  function spill(ctx, look) {
+    ctx.save();
+    outsideScreen(ctx);
+    ctx.globalCompositeOperation = "lighter";
+    TILES.forEach((tile, i) => {
+      const level = TILE_LIGHT[i];
+      if (level < 0.02) return;
+      const width = tile.x2 - tile.x1;
+      // Flaque sur le parquet, de chaque côté et devant.
+      ctx.globalAlpha = level * 0.2;
+      ctx.drawImage(look.pool.get(tile.color), tile.cx - width * 1.6, tile.cy - 40, width * 3.2, 80);
+      if (tile.row === 0) {
+        // Lavis sur le fond : cabine, enceintes, pierres, de plus en plus faible en montant.
+        ctx.globalAlpha = level * 0.11;
+        ctx.drawImage(look.wash.get(tile.color), tile.cx - width * 1.25, BACK_EDGE - 250, width * 2.5, 262);
+      } else {
+        // Reflet sur le parquet ciré, juste sous le bord de devant.
+        const [bx1] = tile.bottom;
+        const [bx2] = tile.bottomRight;
+        ctx.globalAlpha = level * 0.42;
+        ctx.drawImage(look.reflect.get(tile.color), bx1 + 3, FRONT_EDGE + 1, bx2 - bx1 - 6, 44);
+      }
+    });
+    ctx.restore();
+  }
+
+  // ---------- Ombres (v2) ----------
+
+  // Silhouette sombre et floue d'un perso (dessiné tout petit puis agrandi : le flou ne coûte rien).
+  const BLUR = 0.5;
+  let blot = null;
+  function silhouetteOf(person, now) {
+    if (!blot) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 72;
+      blot = canvas.getContext("2d");
+    }
+    blot.setTransform(1, 0, 0, 1, 0, 0);
+    blot.globalCompositeOperation = "source-over";
+    blot.clearRect(0, 0, 64, 72);
+    blot.setTransform(BLUR, 0, 0, BLUR, 32, 66);
+    Art.drawCharacter(blot, person, 0, 0, now);
+    blot.setTransform(1, 0, 0, 1, 0, 0);
+    blot.globalCompositeOperation = "source-in";
+    blot.fillStyle = "rgb(8, 3, 20)";
+    blot.fillRect(0, 0, 64, 72);
+    return blot.canvas;
+  }
+
+  const onFloorZone = (body) => body.x > P(380) && body.x < P(1360) && body.y > BACK_EDGE - 40 && body.y < FRONT_EDGE + 30;
+
+  // Éclairés par en dessous, ceux qui dansent projettent sur la cabine et les enceintes une grande
+  // ombre qui grandit avec la lumière de la piste, poussée du côté le moins éclairé.
+  function wallShadows(ctx, crowd, now) {
+    ctx.save();
+    outsideScreen(ctx);
+    // Sur le fond seulement : la piste, elle, éclaire.
+    ctx.beginPath();
+    ctx.rect(0, 0, W, BACK_EDGE + 2);
+    ctx.clip();
+    for (const person of crowd) {
+      const body = person.body;
+      if (!onFloorZone(body)) continue;
+      const here = floorLight(body.x, body.y);
+      if (here.level < 0.08) continue;
+      const left = floorLight(body.x - 45, body.y).level;
+      const right = floorLight(body.x + 45, body.y).level;
+      const shift = clamp((left - right) * 26, -34, 34);
+      const grow = 1.25 + clamp(here.level, 0, 1.4) * 0.25;
+      const shape = silhouetteOf(person, now);
+      const w = (64 / BLUR) * grow;
+      const h = (72 / BLUR) * grow;
+      ctx.globalAlpha = clamp(here.level * 0.7, 0, 0.66);
+      ctx.drawImage(shape, body.x + shift - w / 2, BACK_EDGE + 4 - (66 / BLUR) * grow, w, h);
     }
     ctx.restore();
+  }
+
+  // Les enceintes, contre le mur : la piste les éclaire de face, leur ombre déborde autour d'elles sur
+  // les pierres, du côté opposé à la piste (jamais sur les caissons eux-mêmes).
+  const STACKS = [{ box: [527, 462, 697, 731], side: -1 }, { box: [1022, 462, 1196, 731], side: 1 }];
+  function speakerShadows(ctx, look) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, BACK_EDGE);
+    for (const { box } of STACKS) {
+      const [x1, y1, x2, y2] = box.map(P);
+      ctx.rect(x1, y1, x2 - x1, y2 - y1);
+    }
+    ctx.clip("evenodd");
+    for (const { box, side } of STACKS) {
+      const [x1, y1, x2, y2] = box.map(P);
+      const light = floorLight((x1 + x2) / 2, BACK_EDGE + 10, 150).level;
+      if (light < 0.05) continue;
+      const k = clamp(light, 0, 1.3);
+      ctx.globalAlpha = clamp(light * 0.55, 0, 0.6);
+      const dx = side * (8 + k * 10);
+      const dy = -(6 + k * 10);
+      ctx.drawImage(look.box, x1 + dx - 16, y1 + dy - 16, x2 - x1 + 32, y2 - y1 + 22);
+    }
+    ctx.restore();
+  }
+
+  // Sous les projecteurs, chacun pose sur le parquet une ombre allongée, à l'opposé du projecteur :
+  // elle tourne quand le faisceau balaie.
+  function beamShadows(ctx, look, crowd) {
+    ctx.save();
+    for (const person of crowd) {
+      const body = person.body;
+      if (!body.ground || body.y < BACK_EDGE - 60) continue;
+      for (const beam of BEAMS) {
+        const hit = beam.strength * Math.exp(-(((body.x - beam.tx) / 55) ** 2));
+        if (hit < 0.06) continue;
+        const slope = (body.x - beam.ox) / Math.max(40, body.y - beam.oy);
+        const length = 26 + Math.abs(slope) * 70;
+        const dir = Math.sign(slope) || 1;
+        const cx = body.x + dir * length * 0.5;
+        ctx.globalAlpha = clamp(hit * 0.55, 0, 0.5);
+        ctx.drawImage(look.blob, cx - length / 2 - 14, body.y - 5, length + 28, 11);
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---------- Reflets (v2) ----------
+
+  // Les membranes, le médaillon doré et le bas de la boule à facettes renvoient la couleur de la piste.
+  function glints(ctx, look) {
+    ctx.save();
+    outsideScreen(ctx);
+    ctx.globalCompositeOperation = "lighter";
+    for (const [cx, cy, r] of CONES) {
+      if (r < 30) continue;
+      const here = floorLight(P(cx), BACK_EDGE, 140);
+      if (here.level < 0.05) continue;
+      const x = P(cx);
+      const y = P(cy);
+      const radius = P(r);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, TAU);
+      ctx.clip();
+      const rim = ctx.createRadialGradient(x, y - radius * 0.35, radius * 0.6, x, y - radius * 0.2, radius * 1.25);
+      rim.addColorStop(0, rgba(here.color, 0));
+      rim.addColorStop(1, rgba(here.color, clamp(here.level * 0.3, 0, 0.35)));
+      ctx.fillStyle = rim;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      ctx.restore();
+    }
+    // Le médaillon : un croissant de couleur sur son bas.
+    const medal = floorLight(MEDAL.x, BACK_EDGE, 120);
+    if (medal.level > 0.05) {
+      const { x, y, r } = MEDAL;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.clip();
+      const shine = ctx.createLinearGradient(0, y + r, 0, y - r * 0.2);
+      shine.addColorStop(0, rgba(medal.color, clamp(medal.level * 0.22, 0, 0.28)));
+      shine.addColorStop(1, rgba(medal.color, 0));
+      ctx.fillStyle = shine;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      ctx.restore();
+    }
+    // La boule : son bas prend la couleur moyenne de la piste.
+    const all = floorLight(P(BALL.x), BACK_EDGE, 400);
+    if (all.level > 0.05) {
+      const x = P(BALL.x);
+      const y = P(BALL.y);
+      const r = P(BALL.r);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.clip();
+      const under = ctx.createLinearGradient(0, y + r, 0, y);
+      under.addColorStop(0, rgba(all.color, clamp(all.level * 0.12, 0, 0.45)));
+      under.addColorStop(1, rgba(all.color, 0));
+      ctx.fillStyle = under;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // ---------- Les persos sous les lumières (v2) ----------
+
+  // Deux calques de travail : le perso redessiné tel quel, puis chaque passe de lumière.
+  const pads = {};
+  function pad(name, w, h) {
+    let c = pads[name];
+    if (!c) {
+      c = pads[name] = document.createElement("canvas").getContext("2d");
+    }
+    if (c.canvas.width < w || c.canvas.height < h) {
+      c.canvas.width = Math.max(c.canvas.width, w);
+      c.canvas.height = Math.max(c.canvas.height, h);
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+    c.clearRect(0, 0, w, h);
+    return c;
+  }
+
+  // Redessine ce que peint « paint » dans la boîte, puis le repasse : assombri par la pénombre de la cave,
+  // éclairé par en dessous par la piste (couleur de gauche → couleur de droite), et par au-dessus par
+  // les projecteurs et les lampes du bar. light = { shade, under: { left, right, level }, over: { color, level } }.
+  function relight(ctx, box, paint, light) {
+    const m = ctx.getTransform();
+    const s = Math.hypot(m.a, m.b) || 1;
+    const w = Math.ceil(box.w * s);
+    const h = Math.ceil(box.h * s);
+    if (w < 2 || h < 2) return;
+    const base = pad("base", w, h);
+    base.setTransform(s, 0, 0, s, -box.x * s, -box.y * s);
+    paint(base);
+    base.setTransform(1, 0, 0, 1, 0, 0);
+    const blit = (c, mode, alpha) => {
+      ctx.save();
+      ctx.globalCompositeOperation = mode;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(c.canvas, 0, 0, w, h, box.x, box.y, box.w, box.h);
+      ctx.restore();
+    };
+    // mode « source-in » : la couleur seule (pour la pénombre) ; « multiply » : le perso tel qu'éclairé par
+    // cette couleur (le rose sur un perso vert donne peu, le noir des contours reste noir).
+    const work = (fill, fade, mode = "source-in") => {
+      const c = pad("work", w, h);
+      c.drawImage(base.canvas, 0, 0, w, h, 0, 0, w, h);
+      c.globalCompositeOperation = mode;
+      c.fillStyle = fill(c);
+      c.fillRect(0, 0, w, h);
+      if (mode !== "source-in") {
+        c.globalCompositeOperation = "destination-in";
+        c.drawImage(base.canvas, 0, 0, w, h, 0, 0, w, h);
+      }
+      if (fade) {
+        c.globalCompositeOperation = "destination-out";
+        c.fillStyle = fade(c);
+        c.fillRect(0, 0, w, h);
+      }
+      return c;
+    };
+    // Dégradé vertical d'effacement : stops = [[position, part retirée], …].
+    const fadeOf = (stops) => (g) => {
+      const grad = g.createLinearGradient(0, 0, 0, h);
+      for (const [at, cut] of stops) grad.addColorStop(at, `rgba(0, 0, 0, ${cut})`);
+      return grad;
+    };
+    // La pénombre de la cave, un peu plus forte en haut : on part de là, la lumière remonte ensuite.
+    if (light.shade > 0.01) {
+      const c = work(() => "rgb(18, 7, 38)", fadeOf([[0, 0], [1, 0.3]]));
+      blit(c, "source-over", light.shade);
+    }
+    // La piste, par en dessous : de la couleur de gauche à celle de droite, forte aux pieds.
+    const under = light.under;
+    if (under && under.level > 0.02) {
+      const fill = (g) => {
+        const grad = g.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0, rgba(under.left, 1));
+        grad.addColorStop(1, rgba(under.right, 1));
+        return grad;
+      };
+      const fade = fadeOf([[0, 1], [0.35, 0.8], [0.62, 0.4], [0.92, 0]]);
+      // La teinte (mode « color » : la couleur de la dalle, la clarté du perso, les contours restent noirs)…
+      blit(work(fill, fade), "color", clamp(under.level * 0.55, 0, 0.6));
+      // … et la lumière qu'il reçoit vraiment, qui l'éclaircit de cette couleur.
+      blit(work(fill, fade, "multiply"), "lighter", clamp(under.level * 0.7, 0, 0.8));
+    }
+    // Les projecteurs et les lampes, par au-dessus.
+    const over = light.over;
+    if (over && over.level > 0.02) {
+      const fade = fadeOf([[0, 0], [0.5, 0.35], [1, 0.95]]);
+      blit(work(() => rgba(over.color, 1), fade), "color", clamp(over.level * 0.3, 0, 0.35));
+      blit(work(() => rgba(over.color, 1), fade, "multiply"), "lighter", clamp(over.level * 0.55, 0, 0.6));
+    }
+  }
+
+  // Ce qui éclaire quelqu'un debout en (x, y) : la piste dessous, les projecteurs, les lampes chaudes
+  // du bar et les bougies de l'escalier, et la pénombre partout ailleurs.
+  const WARM = [255, 168, 78];
+  function lightAt(x, y) {
+    const mid = floorLight(x, y);
+    const left = floorLight(x - 32, y);
+    const right = floorLight(x + 32, y);
+    const under = { level: mid.level, left: left.level > 0.01 ? left.color : mid.color, right: right.level > 0.01 ? right.color : mid.color };
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let sum = 0;
+    const add = (color, w) => {
+      if (w <= 0.005) return;
+      r += color[0] * w;
+      g += color[1] * w;
+      b += color[2] * w;
+      sum += w;
+    };
+    if (y > BACK_EDGE - 60) {
+      for (const beam of BEAMS) add(beam.color, beam.strength * 0.8 * Math.exp(-(((x - beam.tx) / 55) ** 2)));
+    }
+    // Le bar (étagères éclairées, lanternes) et les bougies de l'escalier.
+    add(WARM, 0.55 * smooth(clamp((x - P(1190)) / P(140), 0, 1)));
+    add(WARM, 0.4 * smooth(clamp((P(330) - x) / P(160), 0, 1)));
+    const over = sum > 0 ? { color: [r / sum, g / sum, b / sum], level: sum } : null;
+    // Partout la même pénombre : c'est la lumière ajoutée ensuite qui fait la différence.
+    const shade = 0.4;
+    return { shade, under, over };
+  }
+
+  function lightPerson(ctx, person, x, y, redraw) {
+    const top = Art.topOf(person);
+    const box = { x: x - 80, y: y - top - 44, w: 160, h: top + 58 };
+    relight(ctx, box, redraw, lightAt(x, y));
   }
 
   // Brume qui traîne au ras du sol.
@@ -500,6 +937,7 @@
   // Teinté une fois pour la pénombre de la cave.
   const STANDEE = { x: P(402), h: 150 };
   let cutout = null;
+  let cutoutShadow = null;
   function standee(ctx, beat, kick) {
     const image = IMG.fete;
     if (!image) return;
@@ -519,11 +957,33 @@
       g.fillStyle = light;
       g.fillRect(0, 0, canvas.width, canvas.height);
       cutout = canvas;
+      // Sa silhouette, pour l'ombre que la piste projette derrière lui.
+      const dark = document.createElement("canvas");
+      dark.width = Math.round(w * 0.5);
+      dark.height = Math.round(h * 0.5);
+      const d = dark.getContext("2d");
+      d.drawImage(image, 0, 0, dark.width, dark.height);
+      d.globalCompositeOperation = "source-in";
+      d.fillStyle = "rgb(8, 3, 20)";
+      d.fillRect(0, 0, dark.width, dark.height);
+      cutoutShadow = dark;
     }
-    // Ombre au sol et pied en carton.
+    // La piste est à sa droite : elle l'éclaire de ce côté et pousse son ombre sur les tonneaux, à gauche.
+    const lit = floorLight(STANDEE.x + 50, FLOOR, 120);
+    const sway = Math.sin(beat * Math.PI) * 0.03;
+    if (lit.level > 0.04) {
+      const k = clamp(lit.level, 0, 1.2);
+      ctx.save();
+      ctx.globalAlpha = clamp(lit.level * 0.4, 0, 0.42);
+      ctx.translate(STANDEE.x - 10 - k * 16, FLOOR - 4);
+      ctx.rotate(sway - 0.05);
+      ctx.drawImage(cutoutShadow, -w * 0.55, -h * 1.08, w * 1.1, h * 1.08);
+      ctx.restore();
+    }
+    // Ombre au sol (étirée vers la gauche, à l'opposé de la piste) et pied en carton.
     ctx.save();
-    ctx.translate(STANDEE.x, FLOOR);
-    ctx.scale(1, 0.16);
+    ctx.translate(STANDEE.x - lit.level * 10, FLOOR);
+    ctx.scale(1 + clamp(lit.level, 0, 1) * 0.35, 0.16);
     ctx.beginPath();
     ctx.arc(0, 0, w * 0.42, 0, TAU);
     ctx.fillStyle = "rgba(0, 0, 0, .4)";
@@ -536,12 +996,22 @@
     ctx.lineTo(STANDEE.x + 14, FLOOR - 48);
     ctx.lineTo(STANDEE.x - 6, FLOOR);
     ctx.fill();
-    ctx.save();
-    ctx.translate(STANDEE.x, FLOOR - 2);
-    ctx.rotate(Math.sin(beat * Math.PI) * 0.03);
-    ctx.scale(1 + kick * 0.012, 1 - kick * 0.018);
-    ctx.drawImage(cutout, -w / 2, -h, w, h);
-    ctx.restore();
+    const paint = (c) => {
+      c.save();
+      c.translate(STANDEE.x, FLOOR - 2);
+      c.rotate(sway);
+      c.scale(1 + kick * 0.012, 1 - kick * 0.018);
+      c.drawImage(cutout, -w / 2, -h, w, h);
+      c.restore();
+    };
+    paint(ctx);
+    if (lit.level > 0.04) {
+      const color = lit.color;
+      relight(ctx, { x: STANDEE.x - w / 2 - 12, y: FLOOR - h - 14, w: w + 24, h: h + 18 }, paint, {
+        shade: 0,
+        under: { level: lit.level * 0.8, left: [40, 20, 60], right: color },
+      });
+    }
   }
 
   // Les ampoules « Love » sur les piliers, de chaque côté de l'écran : lueur rose qui vacille.
@@ -676,12 +1146,13 @@
       dancer.alpha = clamp(dancer.alpha + (on >= 0 && on < wanted ? 1.2 : on < 0 ? -0.4 : -1.2) * dt, 0, 1);
       if (dancer.alpha <= 0) return;
       blink(dancer.person, now);
-      const tile = TILES.find((item) => item.row === 0 && P(dancer.x) >= item.x1 && P(dancer.x) < item.x2);
-      silhouette(ctx, dancer.person, P(dancer.x), P(768), now + dancer.lag, tile?.color || PINK, dancer.alpha);
+      // Éclairés par les dalles qui sont allumées autour d'eux, à cette image.
+      const here = floorLight(P(dancer.x), P(768));
+      silhouette(ctx, dancer.person, P(dancer.x), P(768), now + dancer.lag, here.color, dancer.alpha, here.level);
     });
   }
 
-  function silhouette(ctx, person, x, y, now, color, alpha) {
+  function silhouette(ctx, person, x, y, now, color, alpha, level = 0.6) {
     if (!shadow) {
       const canvas = document.createElement("canvas");
       canvas.width = 180;
@@ -698,7 +1169,7 @@
     // Dans la pénombre, éclairés par en dessous par la dalle sur laquelle ils dansent.
     g.globalCompositeOperation = "source-atop";
     const light = g.createLinearGradient(0, 200, 0, 0);
-    light.addColorStop(0, rgba(color, 0.7));
+    light.addColorStop(0, rgba(color, clamp(0.3 + level * 0.5, 0.3, 0.8)));
     light.addColorStop(0.35, "rgba(30, 12, 52, .55)");
     light.addColorStop(1, "rgba(22, 10, 40, .62)");
     g.fillStyle = light;
@@ -803,21 +1274,30 @@
     { x: 1305, y: 104, base: 1040, amp: 320, speed: 0.4, phase: 0.7 },
     { x: 1405, y: 103, base: 1180, amp: 260, speed: 0.34, phase: 3.3 },
   ];
-  function lights(ctx, look, t, beat, kick) {
+  // Où visent les projecteurs à cette image, de quelle couleur et avec quelle force : les faisceaux, les
+  // flaques au sol, la lumière sur les persos et leurs ombres allongées en viennent tous.
+  const BEAMS = HEADS.map(() => ({ ox: 0, oy: 0, tx: 0, ty: 0, color: PINK, strength: 0 }));
+  function aimBeams(t, beat, kick) {
     const phrase = Math.floor(beat / 32);
+    HEADS.forEach((head, i) => {
+      const beam = BEAMS[i];
+      beam.color = PALETTE[(i + phrase) % PALETTE.length];
+      beam.ox = P(head.x);
+      beam.oy = P(head.y);
+      beam.tx = P(head.base + Math.sin(t * head.speed + head.phase) * head.amp);
+      beam.ty = P(800);
+      // Un projecteur sur deux appuie les temps forts.
+      beam.strength = (i % 2 ? 0.45 + kick * 0.55 : 0.6 + kick * 0.25) * (beat % 8 < 4 || i % 3 ? 1 : 0.55);
+    });
+  }
+
+  function lights(ctx, look, kick) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    HEADS.forEach((head, i) => {
-      const color = PALETTE[(i + phrase) % PALETTE.length];
-      const ox = P(head.x);
-      const oy = P(head.y);
-      const tx = P(head.base + Math.sin(t * head.speed + head.phase) * head.amp);
-      const ty = P(800);
+    BEAMS.forEach(({ ox, oy, tx, ty, color, strength }) => {
       const dx = tx - ox;
       const dy = ty - oy;
       const length = Math.hypot(dx, dy);
-      // Un projecteur sur deux appuie les temps forts.
-      const strength = (i % 2 ? 0.45 + kick * 0.55 : 0.6 + kick * 0.25) * (beat % 8 < 4 || i % 3 ? 1 : 0.55);
       ctx.save();
       ctx.translate(ox, oy);
       ctx.rotate(Math.atan2(-dx, dy));
@@ -930,5 +1410,7 @@
     ],
     paintSky,
     animate,
+    // Chaque perso est repeint sous les lumières de la salle (piste, projecteurs, bar), voir lightPerson.
+    lightPerson,
   });
 })();
