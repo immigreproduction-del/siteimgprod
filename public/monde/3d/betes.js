@@ -829,7 +829,7 @@ export function creerBetes(scene, solides, gens = null) {
     q.envie.course = false;
     let vise = null, vit = 0;
     // Quelqu'un passe : il regarde, remue la queue ; une fois sur trois, il vient voir ; une fois sur quatre, il aboie un peu, puis s'en désintéresse. Mais pas sur les planchers ni les échelles.
-    if (q.etat !== "suit" && q.etat !== "aboie" && dj < 6.5 && !q.repu && corps.y < 1) {
+    if (q.etat !== "suit" && q.etat !== "aboie" && q.etat !== "accompagne" && dj < 6.5 && !q.repu && corps.y < 1) {
       q.repu = 40;
       const u = r();
       if (u < 0.36) { q.etat = "suit"; q.temps = 14 + r() * 22; q.rang = null; }
@@ -844,6 +844,16 @@ export function creerBetes(scene, solides, gens = null) {
           vise = [px, pz];
           vit = ds > 8 ? 1 : ds > 4 ? 0.7 : ds > 2 ? 0.5 : 0.34;
         }
+      }
+    } else if (q.etat === "accompagne") {
+      /* Il a adopté un passant (directeur.js) : il trotte derrière lui, un peu de côté, s'arrête quand il s'arrête ; au bout d'un moment, ou s'il entre quelque part, il retourne à ses affaires. */
+      const m = q.maitre;
+      if (!m || m.cache || q.temps <= 0 || Math.hypot(m.x - q.c.x, m.z - q.c.z) > 30) { q.etat = "trotte"; q.temps = 30; q.maitre = null; }
+      else {
+        const v = Math.hypot(m.vx, m.vz);
+        if (v > 0.2) { q.capM = Math.atan2(m.vz, m.vx); }
+        const a = (q.capM ?? 0) + Math.PI + 0.45, px = m.x + Math.cos(a) * 1.5, pz = m.z + Math.sin(a) * 1.5, ds = Math.hypot(px - q.c.x, pz - q.c.z);
+        if (ds > (v > 0.3 ? 0.4 : 1.1)) { vise = [px, pz]; vit = ds > 5 ? 0.85 : ds > 2 ? 0.55 : 0.38; }
       }
     } else if (q.etat === "aboie") {
       // Planté face au perso, il aboie par petites salves ; puis il renifle par terre et s'en va.
@@ -1124,6 +1134,8 @@ export function creerBetes(scene, solides, gens = null) {
 
   return {
     chiens,
+    // Un chien suit quelqu'un de la ville un moment (directeur.js).
+    accompagner(c, q, duree) { c.etat = "accompagne"; c.maitre = q; c.temps = duree; c.rang = null; c.capM = Math.atan2(q.vz, q.vx); },
     poules,
     cochons,
     corbeaux,

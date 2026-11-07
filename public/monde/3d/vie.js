@@ -11,6 +11,7 @@ import { creerRame, VOITURE, PLACES } from "./train.js";
 import { boulePiquante } from "./flore.js";
 import { creerGens } from "./gens.js";
 import { creerBetes } from "./betes.js";
+import { creerDirecteur } from "./directeur.js";
 import { solSous } from "./physique.js";
 import { matieres, Fabrique } from "./fabrique.js";
 import { hauteurFine, TUNNEL } from "./relief.js";
@@ -1289,6 +1290,8 @@ export function creerVie(scene, decor, solides) {
   const gensLa = creerGens(scene, solides, () => ({ train, coche, charretier, chiens: betes.chiens }));
   const betes = creerBetes(scene, solides, gensLa);
   for (const a of attelages) { a.passants = gensLa.liste; a.chiens = betes.chiens; }
+  // Les scènes de la ville, dosées dans le temps (directeur.js).
+  const directeur = creerDirecteur(scene, { gens: gensLa, betes, train, attaches, solides });
 
   // Où s'élèvent les fumées : pas toutes à la fois, juste celles qui se voient.
   const fumees = MONDE.fumees.slice();
@@ -1298,7 +1301,7 @@ export function creerVie(scene, decor, solides) {
   const couleurFumee = [0.9, 0.88, 0.84], couleurVapeur = [0.96, 0.96, 0.94], couleurPoussiere = [0.66, 0.4, 0.2];
 
   return {
-    bouffees, train, troupeau, attelages, attaches, gens: gensLa, betes, VOITURE, PLACES, boules: roulantes, ventBoule,
+    bouffees, train, troupeau, attelages, attaches, gens: gensLa, betes, directeur, VOITURE, PLACES, boules: roulantes, ventBoule,
     // Les lumières qui voyagent : la lanterne de la locomotive, les lampes des voitures, les lanternes de la diligence. Le soir seulement.
     lampesMobiles(etat) {
       const liste = [];
@@ -1576,6 +1579,7 @@ export function creerVie(scene, decor, solides) {
 
       // Les passants.
       gensLa.maj(dt, now, corps, camera, etat);
+      directeur.maj(dt, now, corps);
       betes.maj(dt, now, corps, etat);
 
       {

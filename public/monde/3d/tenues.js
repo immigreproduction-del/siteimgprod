@@ -39,6 +39,12 @@ export const TENUES = {
   "la serveuse": { look: { p: 7, c: 1, e: 2 } },
   "le pianiste": { look: { p: 0, c: 4, e: 0 } },
   "le prisonnier": { look: { p: 0, c: 10, e: 1, a: 7 }, cowboy: "noir" },
+  // Ceux qu'on ne voit que de loin en loin (directeur.js) : le télégraphiste en visière, la blanchisseuse, la fillette, le colporteur et son haut-de-forme fatigué, le prêcheur tout en noir.
+  "le télégraphiste": { look: { p: 5, c: 9, e: 0, h: 2 } },
+  "la blanchisseuse": { look: { p: 0, c: 1, e: 1, h: 9, l: true } },
+  "la fillette": { look: { p: 3, c: 2, e: 0, h: 8 } },
+  "le colporteur": { look: { p: 2, c: 4, e: 3, h: 11, n: 6 } },
+  "le prêcheur": { look: { p: 0, c: 10, e: 1, h: 11, a: 5 } },
 };
 /* Les autres : une apparence tirée de leur graine, toujours la même. Tous les persos, toutes les couleurs ; un chapeau de cowboy une fois sur deux
    (pas au Bidule : son antenne passerait au travers), sinon un chapeau du 2D, ou rien ; parfois une moustache, des lunettes, un monocle, des oreilles, une queue. */
@@ -243,10 +249,150 @@ function lanterne(ctx, x, y, k) {
   }
   ctx.restore();
 }
-// Dessiner un passant avec ce que son apparence du 2D n'a pas : le temps du dessin, la tête qui passe par parts.js s'habille aussi.
-export function dessinerHabille(ctx, person, tenue, now, allumee = false) {
+/* ---------------------------------------------------------------------------------------- ce qu'on a en main
+   Ce que font les gens de la ville (gens.js, directeur.js) se lit d'abord à ce qu'ils tiennent : un balai, un seau, un télégramme, un marteau…
+   Tout est dessiné comme le reste du Kafmonde, en aplats cernés d'encre, dans les pixels du jeu 2D, depuis la main (hx, hy) que persos.js a retenue.
+   s : le côté où il regarde (1 : à droite) ; sol : le niveau de ses pieds ; t : le temps, en secondes, pour ce qui bouge (le balai, le marteau). */
+const trait = (ctx, k, l = 1.2) => { ctx.lineWidth = l * k; ctx.strokeStyle = ENCRE; ctx.stroke(); };
+const plein = (ctx, c, k, l = 1.2) => { ctx.fillStyle = c; ctx.fill(); trait(ctx, k, l); };
+const feuille = (ctx, x, y, w, h, k, c = "#f4ecd8", lignes = 3) => {
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 0.8 * k); plein(ctx, c, k, 1);
+  ctx.beginPath();
+  for (let i = 0; i < lignes; i += 1) { const yy = y - h / 2 + (h * (i + 1.2)) / (lignes + 1.4); ctx.moveTo(x - w * 0.32, yy); ctx.lineTo(x + w * (i % 2 ? 0.18 : 0.32), yy); }
+  ctx.lineWidth = 0.7 * k; ctx.strokeStyle = "rgba(26,20,32,.55)"; ctx.stroke();
+};
+const seau = (ctx, x, y, k, eau) => {
+  ctx.beginPath(); ctx.arc(x, y + 2 * k, 4.6 * k, Math.PI * 1.05, Math.PI * 1.95); trait(ctx, k, 0.9);
+  ctx.beginPath(); ctx.moveTo(x - 4.6 * k, y + 2 * k); ctx.lineTo(x + 4.6 * k, y + 2 * k); ctx.lineTo(x + 3.6 * k, y + 10.5 * k); ctx.lineTo(x - 3.6 * k, y + 10.5 * k); ctx.closePath(); plein(ctx, "#8d969c", k);
+  ctx.beginPath(); for (const yy of [4.4, 8.6]) { ctx.moveTo(x - 4.3 * k + yy * 0.12 * k, y + yy * k); ctx.lineTo(x + 4.3 * k - yy * 0.12 * k, y + yy * k); } trait(ctx, k, 0.8);
+  if (eau) { ctx.beginPath(); ctx.ellipse(x, y + 2.4 * k, 4.2 * k, 1 * k, 0, 0, Math.PI * 2); ctx.fillStyle = "#6f9ab8"; ctx.fill(); }
+};
+export const OBJETS = {
+  // Le balai : le manche part de la main vers le sol, devant lui ; la paille va et vient sur les planches.
+  balai(ctx, hx, hy, s, sol, k, t) {
+    const bx = hx + s * (16 + 7 * Math.sin(t * 4.2)) * k, by = sol - 1 * k;
+    const ux = bx - hx, uy = by - hy, l = Math.hypot(ux, uy);
+    ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(hx - (ux / l) * 9 * k, hy - (uy / l) * 9 * k); ctx.lineTo(bx - (ux / l) * 6 * k, by - (uy / l) * 6 * k);
+    ctx.lineWidth = 3.2 * k; ctx.strokeStyle = ENCRE; ctx.stroke(); ctx.lineWidth = 1.6 * k; ctx.strokeStyle = "#a0703e"; ctx.stroke();
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.atan2(uy, ux) - Math.PI / 2);
+    ctx.beginPath(); ctx.moveTo(-2.2 * k, -7 * k); ctx.lineTo(2.2 * k, -7 * k); ctx.lineTo(5 * k, 1 * k); ctx.quadraticCurveTo(0, 2.6 * k, -5 * k, 1 * k); ctx.closePath(); plein(ctx, "#d6b25a", k);
+    ctx.beginPath(); for (const x of [-2.6, 0, 2.6]) { ctx.moveTo(x * 0.5 * k, -5 * k); ctx.lineTo(x * k, 1 * k); } trait(ctx, k, 0.6);
+    ctx.restore();
+  },
+  // La fourche du palefrenier, une touffe de foin piquée dessus, portée sur l'épaule.
+  fourche(ctx, hx, hy, s, sol, k) {
+    const tx = hx + s * 15 * k, ty = hy - 20 * k;
+    ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(hx - s * 8 * k, hy + 12 * k); ctx.lineTo(tx, ty); ctx.lineWidth = 3 * k; ctx.strokeStyle = ENCRE; ctx.stroke(); ctx.lineWidth = 1.5 * k; ctx.strokeStyle = "#a0703e"; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(tx + s * 2 * k, ty - 2 * k, 6 * k, 4 * k, 0.4 * s, 0, Math.PI * 2); plein(ctx, "#d8c070", k, 1);
+    ctx.beginPath(); for (const a of [-0.5, 0.1, 0.7]) { ctx.moveTo(tx + Math.cos(a) * 3 * k, ty - 3 * k + Math.sin(a) * 2 * k); ctx.lineTo(tx + Math.cos(a) * 8 * k * s, ty - 5 * k + Math.sin(a) * 3 * k); } ctx.lineWidth = 0.8 * k; ctx.strokeStyle = "#8a6a2a"; ctx.stroke();
+  },
+  seau(ctx, hx, hy, s, sol, k) { seau(ctx, hx, hy, k, false); },
+  seauPlein(ctx, hx, hy, s, sol, k) { seau(ctx, hx, hy, k, true); },
+  // Le télégramme : un pli jaune, cacheté, qu'il tient haut.
+  lettre(ctx, hx, hy, s, sol, k, t) {
+    const y = hy - 4 * k + Math.sin(t * 9) * 0.8 * k;
+    feuille(ctx, hx + s * 2 * k, y, 9 * k, 6 * k, k, "#f2df9a", 2);
+    ctx.beginPath(); ctx.arc(hx + s * 2 * k, y + 1 * k, 1.3 * k, 0, Math.PI * 2); plein(ctx, "#b5342b", k, 0.6);
+  },
+  // Le sac, au bout du bras : le courrier (bleu de poste) ou le grain (toile).
+  sac(ctx, hx, hy, s, sol, k, t, c = "#c4b28a") {
+    ctx.beginPath(); ctx.moveTo(hx - 2 * k, hy - 1 * k); ctx.lineTo(hx + 2 * k, hy - 1 * k); ctx.quadraticCurveTo(hx + 9 * k, hy + 6 * k, hx + 6 * k, hy + 15 * k);
+    ctx.quadraticCurveTo(hx, hy + 18 * k, hx - 6 * k, hy + 15 * k); ctx.quadraticCurveTo(hx - 9 * k, hy + 6 * k, hx - 2 * k, hy - 1 * k); ctx.closePath(); plein(ctx, c, k);
+    ctx.beginPath(); ctx.moveTo(hx - 3 * k, hy + 1.5 * k); ctx.lineTo(hx + 3 * k, hy + 1.5 * k); trait(ctx, k, 0.9);
+  },
+  courrier(ctx, hx, hy, s, sol, k, t) {
+    OBJETS.sac(ctx, hx, hy, s, sol, k, t, "#55667a");
+    ctx.beginPath(); ctx.roundRect(hx - 3.5 * k, hy + 7 * k, 7 * k, 4 * k, 0.6 * k); plein(ctx, "#e6dcc0", k, 0.6);
+  },
+  // Le marteau : il frappe, trois coups par seconde et demie, puis souffle un peu.
+  marteau(ctx, hx, hy, s, sol, k, t) {
+    const u = (t * 2.2) % 1, a = u < 0.7 ? -1.5 + 1.1 * Math.sin((u / 0.7) * Math.PI) : -1.5;
+    ctx.save(); ctx.translate(hx, hy); ctx.scale(s, 1); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(11 * k, 0); ctx.lineCap = "round"; ctx.lineWidth = 2.6 * k; ctx.strokeStyle = ENCRE; ctx.stroke(); ctx.lineWidth = 1.2 * k; ctx.strokeStyle = "#9a6a3a"; ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(9.5 * k, -2.6 * k, 3.6 * k, 5.2 * k, 0.6 * k); plein(ctx, "#4a4a50", k, 0.9);
+    ctx.restore();
+  },
+  // L'affiche, plaquée haut contre le poteau, et le marteau qui la cloue.
+  affiche(ctx, hx, hy, s, sol, k, t) {
+    feuille(ctx, hx + s * 7 * k, hy - 13 * k, 13 * k, 17 * k, k, "#efe2c0", 4);
+    ctx.font = `900 ${3.4 * k}px sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = ENCRE; ctx.fillText("WANTED", hx + s * 7 * k, hy - 18 * k);
+    OBJETS.marteau(ctx, hx, hy, s, sol, k, t);
+  },
+  // Le chiffon, qui tourne en rond sur la vitre.
+  chiffon(ctx, hx, hy, s, sol, k, t) {
+    const x = hx + s * (3 + Math.cos(t * 3.6) * 2.4) * k, y = hy - (6 + Math.sin(t * 3.6) * 2.4) * k;
+    ctx.beginPath(); ctx.moveTo(x - 3 * k, y - 2 * k); ctx.quadraticCurveTo(x, y - 4 * k, x + 3 * k, y - 1.5 * k); ctx.lineTo(x + 2 * k, y + 3.5 * k); ctx.quadraticCurveTo(x - 1 * k, y + 2 * k, x - 3.4 * k, y + 3 * k); ctx.closePath(); plein(ctx, "#e9e4d4", k, 1);
+  },
+  // Le mètre pliant du croque-mort, tendu devant lui, qui tremble un peu.
+  metre(ctx, hx, hy, s, sol, k, t) {
+    ctx.save(); ctx.translate(hx, hy - 2 * k); ctx.scale(s, 1); ctx.rotate(-0.25 + Math.sin(t * 1.3) * 0.08);
+    ctx.beginPath(); ctx.rect(0, -1.3 * k, 28 * k, 2.6 * k); plein(ctx, "#e8c84a", k, 0.9);
+    ctx.beginPath(); for (let x = 3; x < 28; x += 3) { ctx.moveTo(x * k, -1.3 * k); ctx.lineTo(x * k, (x % 6 ? -0.3 : 0.4) * k); } trait(ctx, k, 0.5);
+    ctx.restore();
+  },
+  // La bible du prêcheur, levée au ciel à chaque verset.
+  bible(ctx, hx, hy, s, sol, k, t) {
+    const y = hy - (5 + Math.max(0, Math.sin(t * 1.4)) * 6) * k;
+    ctx.beginPath(); ctx.roundRect(hx - 4 * k, y - 5.5 * k, 8 * k, 11 * k, 1 * k); plein(ctx, "#2a2025", k);
+    ctx.beginPath(); ctx.moveTo(hx, y - 3 * k); ctx.lineTo(hx, y + 2.5 * k); ctx.moveTo(hx - 2 * k, y - 1.2 * k); ctx.lineTo(hx + 2 * k, y - 1.2 * k); ctx.lineWidth = 0.9 * k; ctx.strokeStyle = "#d9b347"; ctx.stroke();
+  },
+  // Le journal du crieur, brandi.
+  journal(ctx, hx, hy, s, sol, k, t) { feuille(ctx, hx + s * 3 * k, hy - (6 + Math.abs(Math.sin(t * 5)) * 3) * k, 11 * k, 14 * k, k, "#ecebe2", 5); },
+  // La sacoche du docteur, noire, son fermoir de laiton.
+  sacoche(ctx, hx, hy, s, sol, k) {
+    ctx.beginPath(); ctx.arc(hx, hy + 2.5 * k, 2.4 * k, Math.PI, 0); trait(ctx, k, 1);
+    ctx.beginPath(); ctx.moveTo(hx - 6 * k, hy + 3 * k); ctx.lineTo(hx + 6 * k, hy + 3 * k); ctx.lineTo(hx + 5 * k, hy + 11 * k); ctx.lineTo(hx - 5 * k, hy + 11 * k); ctx.closePath(); plein(ctx, "#2b2224", k);
+    ctx.beginPath(); ctx.rect(hx - 1.2 * k, hy + 3.4 * k, 2.4 * k, 1.8 * k); plein(ctx, "#d1a84a", k, 0.5);
+  },
+  // Le drap qu'elle pend à la corde, tenu à bout de bras ; le vent le gonfle un peu.
+  drap(ctx, hx, hy, s, sol, k, t) {
+    const x = hx + s * 4 * k, y = hy - 16 * k, g = Math.sin(t * 2.3) * 1.6 * k;
+    ctx.beginPath(); ctx.moveTo(x - 9 * k, y); ctx.lineTo(x + 9 * k, y); ctx.quadraticCurveTo(x + 10 * k + g, y + 9 * k, x + 8 * k, y + 17 * k);
+    ctx.quadraticCurveTo(x, y + 15 * k + g, x - 8 * k, y + 17 * k); ctx.quadraticCurveTo(x - 10 * k + g, y + 9 * k, x - 9 * k, y); ctx.closePath(); plein(ctx, "#f6f2ea", k, 1);
+  },
+  // Le panier de linge, sur la hanche.
+  panier(ctx, hx, hy, s, sol, k) {
+    ctx.beginPath(); ctx.ellipse(hx + s * 2 * k, hy + 1 * k, 7 * k, 3 * k, 0, Math.PI, 0); plein(ctx, "#f3efe4", k, 0.9);
+    ctx.beginPath(); ctx.moveTo(hx + s * 2 * k - 7.5 * k, hy + 1 * k); ctx.lineTo(hx + s * 2 * k + 7.5 * k, hy + 1 * k); ctx.lineTo(hx + s * 2 * k + 6 * k, hy + 8 * k); ctx.lineTo(hx + s * 2 * k - 6 * k, hy + 8 * k); ctx.closePath(); plein(ctx, "#b98a4a", k);
+    ctx.beginPath(); for (const yy of [3.4, 5.8]) { ctx.moveTo(hx + s * 2 * k - 7 * k, hy + yy * k); ctx.lineTo(hx + s * 2 * k + 7 * k, hy + yy * k); } trait(ctx, k, 0.6);
+  },
+  // Trois cartes en éventail.
+  cartes(ctx, hx, hy, s, sol, k) {
+    for (let i = -1; i <= 1; i += 1) {
+      ctx.save(); ctx.translate(hx + s * 1.5 * k, hy - 2 * k); ctx.rotate(i * 0.32);
+      ctx.beginPath(); ctx.roundRect(-2.3 * k, -7 * k, 4.6 * k, 6.6 * k, 0.6 * k); plein(ctx, "#fbf7ee", k, 0.8);
+      ctx.beginPath(); ctx.arc(0, -4.2 * k, 0.9 * k, 0, Math.PI * 2); ctx.fillStyle = i ? "#b5342b" : ENCRE; ctx.fill();
+      ctx.restore();
+    }
+  },
+  // Le damier, sous le bras, pour aller jouer.
+  damier(ctx, hx, hy, s, sol, k) {
+    const x = hx - 5 * k, y = hy - 2 * k, c = 2.2 * k;
+    for (let i = 0; i < 4; i += 1) for (let j = 0; j < 4; j += 1) { ctx.fillStyle = (i + j) % 2 ? "#2a1e18" : "#d9c39a"; ctx.fillRect(x + i * c, y + j * c, c, c); }
+    ctx.beginPath(); ctx.rect(x, y, 4 * c, 4 * c); trait(ctx, k, 1);
+  },
+};
+// Ce qu'on a en main : son nom (OBJETS), ou rien.
+// L'œuf n'a pas de mains : il tient les choses contre son flanc, du côté où il regarde (art.js : quarante de large, quarante-six de haut, sur six de pieds).
+function objetEnMain(ctx, person, objet, now, sol, milieu, k) {
+  const f = OBJETS[objet], s = person.anim.turn >= 0 ? 1 : -1;
+  let main = person.anim.hand;
+  if (!main || main.at !== now) main = (person.look.p || 0) === 0 ? { x: milieu + s * 18 * k, y: sol - 22 * k } : null;
+  if (!f || !main) return;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.lineJoin = "round";
+  // Un peu plus grand que nature : on doit le lire de loin.
+  f(ctx, main.x, main.y, s, sol, k * 1.25, now / 1000);
+  ctx.restore();
+}
+
+// Dessiner un passant avec ce que son apparence du 2D n'a pas : le temps du dessin, la tête qui passe par parts.js s'habille aussi. objet : ce qu'il a en main (OBJETS).
+export function dessinerHabille(ctx, person, tenue, now, allumee = false, objet = null) {
   const Pt = window.WorldParts;
-  const k = Math.abs(ctx.getTransform().a);
+  const k = Math.abs(ctx.getTransform().a), sol = ctx.getTransform().f, milieu = ctx.getTransform().e;
   if (!Pt || !(tenue.cowboy || tenue.etoile || tenue.pipe)) window.WorldArt.drawCharacter(ctx, person, 0, 0, now);
   else {
     const front = Pt.front, p = person.look.p || 0, turn = person.anim.turn;
@@ -261,4 +407,5 @@ export function dessinerHabille(ctx, person, tenue, now, allumee = false) {
     lanterne(ctx, main.x, main.y, k * 0.95);
     ctx.restore();
   }
+  if (objet) objetEnMain(ctx, person, objet, now, sol, milieu, k);
 }
