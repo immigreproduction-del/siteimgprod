@@ -91,13 +91,13 @@
   const MEZ = { x1: 1010, x2: 1944, back: 488, front: 489, top: 492 };
   const FRONT = 1112;
   // Le pied de l'escalier : la première marche, entre ses deux poteaux (lane : le sol juste devant elle).
-  const FOOT = { x1: 1672, x2: 1830, lane: 858 };
+  const FOOT = { x1: 1712, x2: 1830, lane: 858 };
   // Le pied du fond, de gauche à droite : la porte (son seuil), le pilier de pierre, le portemanteau, les chaussures de
   // ski, le comptoir, le mur sous la mezzanine (avec la fenêtre), le fauteuil, le meuble du phonographe, le tas de
   // bûches, le poteau du bas de l'escalier, la première marche, le poteau de droite.
   const BACK = [[20, 912], [160, 912], [162, 892], [200, 892], [202, 886], [264, 886], [266, 898], [384, 898], [386, 880], [1026, 880],
-    [1030, 795], [1302, 795], [1304, 845], [1480, 845], [1482, 824], [1576, 824], [1578, 842], [1626, 842], [1628, 880], [1678, 880],
-    [1680, 858], [1845, 858], [1847, 908], [1935, 908]];
+    [1030, 795], [1302, 795], [1304, 845], [1480, 845], [1482, 824], [1576, 824], [1578, 842], [1626, 842], [1628, 880], [1710, 880],
+    [1712, 858], [1845, 858], [1847, 908], [1935, 908]];
   // Les meubles posés dans la salle : on passe derrière (y1) ou devant (y2), jamais dedans. La table et ses bancs sont
   // collés au comptoir : on ne passe que devant eux (et l'on commande de chaque côté). Le coin salon est au milieu : on
   // passe derrière le tambour et le pouf, entre eux et le fauteuil.
@@ -176,10 +176,10 @@
   // Au-dessus de la dernière marche (527), il n'y a que le mur : on monte sur la mezzanine en glissant vers la gauche,
   // derrière le poteau du haut ; la mezzanine s'arrête juste avant lui (MEZ_END), pour qu'on n'y reste pas caché.
   const MEZ_END = 1812;
-  // RAIL_LEFT : le pied de la rampe sur chaque marche. On marche un peu à droite de la rampe (STEP_LEFT), pas collé à
-  // ses barreaux, sinon ils nous coupent en deux.
+  // RAIL_LEFT : le pied de la rampe sur chaque marche. On marche à une bonne largeur de corps à droite de la rampe
+  // (STEP_LEFT), jamais contre ses barreaux ni le poteau du bas : sinon ils nous coupent en deux.
   const RAIL_LEFT = [[493, 1806], [527, 1848], [567, 1822], [606, 1796], [650, 1770], [692, 1745], [737, 1716], [784, 1692], [833, 1668], [856, 1668]];
-  const STEP_LEFT = [[493, 1780], [527, 1896], [567, 1852], [606, 1826], [650, 1800], [692, 1775], [737, 1746], [784, 1720], [833, 1696], [856, 1668]];
+  const STEP_LEFT = [[493, 1780], [527, 1926], [567, 1868], [606, 1842], [650, 1816], [692, 1791], [737, 1762], [784, 1738], [833, 1714], [856, 1714]];
   const STEP_RIGHT = [[493, MEZ_END], [527, 1935], [567, 1925], [606, 1905], [650, 1872], [692, 1818], [856, 1812]];
   const stepEdge = (points, lane) => {
     for (let i = 1; i < points.length; i += 1) {
@@ -1274,8 +1274,7 @@
   const tableGone = (t) => nightAt(t) || asleep("tablee", Math.floor(t / 60) * 60);
   const readerAsleep = (t) => asleep("lectrice", Math.floor(t / 60) * 60);
   const readerGone = (t) => nightAt(t);
-  // Le caquelon, entre les deux assiettes de devant ; les deux clients, au fond de chaque banc (leur profondeur : 925).
-  const POT = { x: 674, y: 936 };
+  // Les deux clients, au fond de chaque banc (leur profondeur : 925), devant leur assiette.
   const EATERS = [[EATER_L, 514, 1], [EATER_R, 826, -1]];
   const EATER_Y = 884;
   const EATER_SIZE = 925;
@@ -1294,7 +1293,6 @@
         const half = 44 * s;
         add(LANE.bench, x - half, EATER_Y - (topOf(n.person) + 30) * s / K, x + half, EATER_Y + 6, (ctx) => {
           drawPerson(ctx, n, x, EATER_Y, s, now);
-          fork(ctx, x, d, s, t, n === EATER_L ? 0 : 1.7, n === EATER_L ? "#3a6ea8" : "#d8342c");
         });
       }
       const slot = Math.floor(t / 19);
@@ -1322,78 +1320,6 @@
       }
     });
     if (!sleeping && t % 27 < 0.05) say("lectrice", 1110, 300, ["Chut. Le chapitre est bon.", "Ce feu, c'est mieux que la télé.", "Le serveur m'a promis un autre chocolat.", "Encore trois pages. Puis trois autres."][Math.floor(t / 27) % 4], t, { dur: 2.6 });
-  }
-  // La fourchette à fondue : de la main au caquelon ; elle plonge, tourne, ressort avec son fil de fromage.
-  function fork(ctx, x, d, s, t, phase, color) {
-    const k = (Math.sin(t * 1.3 + phase) + 1) / 2;
-    const hx = P(x) + d * 20 * s;
-    const hy = P(EATER_Y) - 30 * s;
-    const tipX = mix(P(POT.x) - d * 10, hx + d * 30, k * 0.6);
-    const tipY = mix(P(POT.y - 10), hy - 6, k);
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#2a140c";
-    ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    ctx.moveTo(hx, hy);
-    ctx.lineTo(tipX, tipY);
-    ctx.stroke();
-    ctx.strokeStyle = "#a9b1b9";
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(hx, hy);
-    ctx.lineTo(mix(hx, tipX, 0.25), mix(hy, tipY, 0.25));
-    ctx.stroke();
-    // Le pain, et le fromage qui file en remontant.
-    ctx.fillStyle = "#f1cf6a";
-    ctx.strokeStyle = "#2a140c";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(tipX - 3.5, tipY - 3, 7, 6, 1.5);
-    ctx.fill();
-    ctx.stroke();
-    if (k > 0.05 && k < 0.7) {
-      ctx.strokeStyle = "#f6cf4e";
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(tipX, tipY + 2);
-      ctx.quadraticCurveTo(mix(tipX, P(POT.x), 0.5), mix(tipY, P(POT.y - 8), 0.5) + 6, P(POT.x) - d * 6, P(POT.y - 10));
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-  // Le caquelon de la table, sur son réchaud.
-  function drawPot(c, t) {
-    const { x, y } = POT;
-    // Le réchaud et sa flamme bleue.
-    c.lineJoin = "round";
-    c.fillStyle = "#3a3a42";
-    c.strokeStyle = "#1a1210";
-    c.lineWidth = 4;
-    c.beginPath();
-    c.moveTo(x - 30, y);
-    c.lineTo(x - 22, y - 26);
-    c.lineTo(x + 22, y - 26);
-    c.lineTo(x + 30, y);
-    c.stroke();
-    const f = 0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7.3);
-    c.fillStyle = "#6ab4ff";
-    c.beginPath();
-    c.ellipse(x, y - 12, 7 * f, 9 * f, 0, 0, TAU);
-    c.fill();
-    c.fillStyle = "#e8f4ff";
-    c.beginPath();
-    c.ellipse(x, y - 10, 3, 5 * f, 0, 0, TAU);
-    c.fill();
-    // Le caquelon.
-    c.save();
-    c.translate(x, y - 24);
-    c.scale(3.2, 3.2);
-    window.WorldArt?.drawDrink(c, "fondue", 0, 0, 0.9, 0, 1);
-    c.restore();
   }
 
   // ---------- Les animations du décor ----------
@@ -1756,15 +1682,10 @@
     c.fill();
     c.restore();
   }
-  // Ce qui est transparent (le halo de la bougie, la vapeur du caquelon) se dessine une seule fois, après les joueurs : la
-  // bougie et le caquelon repassent devant qui est derrière eux, et un halo repeint dans sa boîte s'y ajouterait en rectangle.
+  // Ce qui est transparent (le halo de la bougie) se dessine une seule fois, après les joueurs : la bougie repasse devant
+  // qui est derrière elle, et un halo repeint dans sa boîte s'y ajouterait en rectangle.
   function drawHalos(c, t, n) {
     glow(c, CANDLE.x, CANDLE.y + 15, 60, 0.35 * (0.85 + 0.15 * Math.sin(t * 9)), FLAME);
-    if (tableGone(t) || n >= 0.6) return;
-    for (let i = 0; i < 3; i += 1) {
-      const p = (t * 0.35 + i / 3) % 1;
-      glow(c, POT.x + Math.sin(p * 6 + i) * 14, POT.y - 60 - p * 90, 14 + p * 20, 0.28 * (1 - p), SNOW);
-    }
   }
   // L'ardoise derrière le comptoir : la carte du chalet, écrite à la craie (les vrais plats et leurs prix en Kafpoints),
   // une montagne et un flocon griffonnés. Dessinée une fois sur une petite toile, posée sur le noir du tableau.
@@ -2009,8 +1930,7 @@
     // Les habitants et les meubles qui passent devant eux.
     addServer(t, now);
     addClients(t, now, dt);
-    // Le caquelon de la table, et la bougie : ils sont posés sur la table (devant qui est derrière elle).
-    if (!tableGone(t)) add(LANE.table + 0.5, POT.x - 40, POT.y - 110, POT.x + 40, POT.y + 4, (c) => onImage(c, (g) => drawPot(g, t)));
+    // La bougie : elle est posée sur la table (devant qui est derrière elle).
     add(LANE.table + 0.5, CANDLE.x - 22, CANDLE.y - 10, CANDLE.x + 22, CANDLE.y + 70, (c) => onImage(c, (g) => drawCandle(g, t)));
     scene.forEach((item) => { if (item.lane === LANE.table + 0.5) item.solid = true; });
     drinksOnTables(crowd, now);
