@@ -122,8 +122,8 @@ export function creerOmbres(renderer, scene, qualite = { ombre: 4096 }) {
   const groupees = regrouperLesOmbres(scene);
   /* Les plantes et les pierres (OMBRE_SEULE, flore.js) sont de la part fixe : elles ne bougent que quand on les range à nouveau autour du perso
      (userData.version), qu'on les cache ou qu'on les montre. Leur version monte alors. */
-  const plantes = porteurs.filter((o) => o.isInstancedMesh);
-  const empreinte = new Float64Array(plantes.length * 3);
+  const plantes = porteurs.filter((o) => o.isInstancedMesh), connues = new Set(plantes);
+  const empreinte = [];
   let versionPlantes = 0;
   function suivrePlantes() {
     let change = false;
@@ -215,6 +215,16 @@ export function creerOmbres(renderer, scene, qualite = { ombre: 4096 }) {
       const f = k.fixe;
       if (!f || f.mode === "plein" || !f.l.shadow.map) {
         if (f) f.complet = false;
+        return masqueVu | COUCHE_FIXE;
+      }
+      /* Une plante qu'on ne suivait pas encore (une liste faite après coup) : la part fixe ne l'a peut-être pas. On la suit désormais, et cette
+         fois la carte se fait d'un coup, comme avant (effacée : rien de la fois d'avant n'y reste). */
+      let neuve = false;
+      for (const o of OMBRE_SEULE) if (!connues.has(o)) { connues.add(o); plantes.push(o); neuve = true; }
+      if (neuve) {
+        versionPlantes += 1;
+        f.ok = f.complet = false;
+        effacer.call(renderer);
         return masqueVu | COUCHE_FIXE;
       }
       // La part fixe : partout si la carte vient d'ailleurs, sinon là seulement où ce qui bouge était passé.
