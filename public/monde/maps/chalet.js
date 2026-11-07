@@ -128,16 +128,25 @@
   // La profondeur où l'on est : celle de l'allée, celle de la surface sous les pieds, et en l'air celle d'où l'on a sauté.
   const laneOf = (body) => (body.hop ? body.lane : body.y);
   const seenLane = new WeakMap();
+  // Le siège de qui est assis. Un autre joueur arrive avec sa place seulement (pas son siège, et encore marqué dans
+  // l'allée) : on retrouve le siège sous lui, sinon le meuble repasserait devant lui comme s'il était au sol derrière.
+  function seatOf(body) {
+    if (!body.sit) return null;
+    if (SEATS.includes(body.ground)) return body.ground;
+    return SEATS.find((s) => Math.abs(s.y1 - body.y) < 3 && body.x >= s.x1 - 3 && body.x <= s.x2 + 3) || null;
+  }
   function depthLane(body) {
     let lane;
-    if (body.aisle) lane = laneOf(body) / K;
+    const seat = seatOf(body);
+    if (seat) lane = seat.lane;
+    else if (body.aisle) lane = laneOf(body) / K;
     else if (body.ground) lane = body.ground.lane ?? body.ground.y1 / K;
     if (!Number.isFinite(lane)) lane = seenLane.get(body) ?? lerpLine(BACK, body.x / K);
     seenLane.set(body, lane);
     return lane;
   }
   // Assis (ou debout sur un meuble), la taille suit la profondeur du siège (size), pas celle qui décide qui passe devant.
-  const sizeLane = (body) => (!body.aisle && body.ground?.size) || depthLane(body);
+  const sizeLane = (body) => seatOf(body)?.size || (!body.aisle && body.ground?.size) || depthLane(body);
   const bodyScale = (body) => scaleAt(sizeLane(body));
   // Un changement de profondeur (poser le pied sur un meuble) se fait en douceur.
   const shown = new WeakMap();
@@ -1110,7 +1119,7 @@
     const half = 40 * s;
     // Assis, on est devant son siège (le fauteuil compris), les jambes qui pendent comme sur une chaise. Sur le canapé de la
     // mezzanine seulement, la rambarde est devant : la boîte descend jusqu'aux pieds.
-    const y2 = b.sit && b.ground === sofa ? y + 22 * s / K : y + 6;
+    const y2 = seatOf(b) === sofa ? y + 22 * s / K : y + 6;
     return { lane: depthLane(b), x1: x - half, x2: x + half, y1: y - (topOf(p) + 30) * s / K, y2 };
   }
   // Les habitants : une scène de choses à dessiner, chacune avec sa profondeur et sa boîte.
@@ -1274,7 +1283,7 @@
   const EATER_Y = 884;
   const EATER_SIZE = 925;
   const EATER_LINES = ["Mon pain ! Il est tombé !", "Qui perd son pain fait la vaisselle.", "Encore un peu de fromage ?", "On commande une raclette après ?", "Il fait bon, ici.", "Ma fourchette, c'est la bleue."];
-  const seatTaken = (seat) => lastCrowd.some((p) => p.body.sit && p.body.ground === seat);
+  const seatTaken = (seat) => lastCrowd.some((p) => seatOf(p.body) === seat);
   function addClients(t, now, dt) {
     if (!tableGone(t)) {
       pose(EATER_L, false, 1, 0, dt);
@@ -1934,7 +1943,8 @@
   const REACH_MOVE = 0.15;
   function tableSeat(body) {
     if (!body.sit) return null;
-    return benchSeats.includes(body.ground) ? body.ground : null;
+    const seat = seatOf(body);
+    return benchSeats.includes(seat) ? seat : null;
   }
   function drinksOnTables(crowd, now) {
     for (const person of crowd) {
