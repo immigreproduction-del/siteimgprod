@@ -4,6 +4,10 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { regrouperLesOmbres } from "./ombres-groupees.js";
 
+/* Ce qui ne porte que son ombre pendant le passage des matières : hors de l'image (couche vide), il revient pour chaque carte (les plantes, dont un
+   double ne garde que ce que voit la caméra, voir flore.js). */
+export const OMBRE_SEULE = new Set();
+
 const haut = new THREE.Vector3(0, 1, 0);
 
 export function creerOmbres(renderer, scene, qualite = { ombre: 4096 }) {
@@ -64,6 +68,7 @@ export function creerOmbres(renderer, scene, qualite = { ombre: 4096 }) {
       placer(lumiere, vp);
       for (const o of porteurs) o.castShadow = o.userData.ombrePour(l.shadow.camera);
       groupees.avantCarte();
+      for (const o of OMBRE_SEULE) o.layers.mask = 1;
     };
   }
 

@@ -110,6 +110,11 @@ export const QUALITES = {
    quel), lus à chaque image. Un effet ramené à zéro ne coûte plus rien : sa passe n'est plus faite (les recoins, la lumière renvoyée, les
    reflets, l'air). L'image reconstruite (taa) : la part de l'image nouvelle mêlée à l'historique ; moins, l'image est plus lisse et traîne
    davantage derrière ce qui bouge. */
+/* Ce qui doit se régler sur la caméra juste avant le passage des matières, et reprendre sa place juste après : { avant(scene, pv, marge), apres() }.
+   pv : la projection et la vue de la caméra, sans le décalage de l'image ; marge : de combien élargir le cadre (une fraction de l'écran) pour couvrir
+   ce décalage. Les plantes s'y rangent (flore.js, AU_CADRE). */
+export const AVANT_MATIERES = new Set();
+
 export const REGLAGES_RENDU = {
   ao: { nom: "Ombre des recoins (AO), × du style", v: 1, min: 0, max: 2, pas: 0.05 },
   gi: { nom: "Lumière qui rebondit (GI), × du style", v: 1, min: 0, max: 2, pas: 0.05 },
@@ -1863,7 +1868,8 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       renderer.setClearColor(0x000000, 0);
       renderer.setRenderTarget(rtG);
       renderer.clear();
-      renderer.render(scene, camera);
+      for (const h of AVANT_MATIERES) h.avant(scene, pvSans, 4 / Math.min(W, H));
+      try { renderer.render(scene, camera); } finally { for (const h of AVANT_MATIERES) h.apres(); }
       mCopie.uniforms.tSrc.value = profondeur;
       passe(mCopie, rtProf);
       if (dehors) {

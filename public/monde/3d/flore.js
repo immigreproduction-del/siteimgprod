@@ -9,6 +9,8 @@ import * as K from "./kit.js";
 import * as R from "./relief.js";
 import { VENT, RAFALE_GLSL } from "./meteo.js";
 import { REGLAGES_ROUTES } from "./routes.js";
+import { AVANT_MATIERES } from "./rendu.js";
+import { OMBRE_SEULE } from "./ombres.js";
 
 function hasard(graine) {
   let g = graine;
@@ -982,6 +984,18 @@ class Espece {
       // Pour les cartes d'ombre : où commence chaque anneau de distance, et ce qu'occupe la plus grande des plantes (voir ombreSeule).
       inst.userData.tri = { debuts: new Int32Array(Espece.ANNEAUX + 1), pas: 1, n: 0 };
       groupe.add(inst);
+      // Son double, pour l'image : seulement ce que voit la caméra (voir AU_CADRE). boules : une boule autour de chaque plante de la liste.
+      const vu = new THREE.InstancedMesh(geo, this.mat, n);
+      vu.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      vu.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+      vu.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      vu.frustumCulled = false;
+      vu.castShadow = false;
+      vu.receiveShadow = true;
+      vu.count = 0;
+      vu.visible = false;
+      groupe.add(vu);
+      Object.assign(inst.userData, { vu, boules: new Float32Array(n * 4), version: 0, versionVue: -1 });
       return inst;
     };
     this.iH = creer(this.haute);
@@ -991,6 +1005,7 @@ class Espece {
       this.iB.castShadow = this.ombre && this.ombreLoin;
     }
     for (const i of [this.iH, this.iM, this.iB]) if (i?.castShadow) ombreSeule(i);
+    AU_CADRE.push({ groupe, insts: [this.iH, this.iM, this.iB].filter(Boolean) });
   }
   /* k : on repousse la bascule vers la version fine (le montage de l'arrivée, voir flore().maj). La limite lointaine, elle, ne bouge pas.
      cy : la hauteur du centre. Chaque liste est rangée par anneaux de distance au centre (64 anneaux, un tri par comptage : un saut du perso refait
@@ -1041,7 +1056,7 @@ class Espece {
       return t;
     });
     const curseur = compte.slice();
-    const TT = lods.map(([inst]) => inst?.instanceMatrix.array), CC = lods.map(([inst]) => inst?.instanceColor.array);
+    const TT = lods.map(([inst]) => inst?.instanceMatrix.array), CC = lods.map(([inst]) => inst?.instanceColor.array), BB = lods.map(([inst]) => inst?.userData.boules);
     const dy = [0, 0, 0], rho = [0, 0, 0], y0 = cy ?? 0;
     // Second passage : chaque plante à sa place dans son anneau ; ce qu'elle occupe, en hauteur autour du centre et en travers autour de son pied.
     for (let i = 0; i < this.n; i += 1) {
@@ -1050,6 +1065,10 @@ class Espece {
       const j = curseur[code[i]]++, T = TT[l], C = CC[l];
       for (let q = 0; q < 16; q += 1) T[j * 16 + q] = mats[i * 16 + q];
       C[j * 3] = L[i * 8 + 5]; C[j * 3 + 1] = L[i * 8 + 6]; C[j * 3 + 2] = L[i * 8 + 7];
+      // Sa boule : son pied, son haut, son large ; et le vent, qui peut la coucher de la moitié de sa taille.
+      const B = BB[l], hP = (E[i * 3] - E[i * 3 + 1]) * 0.5;
+      B[j * 4] = L[i * 8]; B[j * 4 + 1] = E[i * 3 + 1] + hP; B[j * 4 + 2] = L[i * 8 + 2];
+      B[j * 4 + 3] = Math.hypot(E[i * 3 + 2], hP) + L[i * 8 + 3] * 0.5 + 1;
       const h = Math.max(Math.abs(E[i * 3] - y0), Math.abs(E[i * 3 + 1] - y0));
       if (h > dy[l]) dy[l] = h;
       if (E[i * 3 + 2] > rho[l]) rho[l] = E[i * 3 + 2];
@@ -1069,10 +1088,159 @@ class Espece {
       inst.instanceColor.clearUpdateRanges();
       inst.instanceColor.addUpdateRange(0, c * 3);
       inst.instanceColor.needsUpdate = true;
+      inst.userData.version += 1;
     }
   }
 }
 Espece.ANNEAUX = 64;
+
+/* Le cadre de la caméra. Les plantes et les cailloux sont rangés autour du perso jusqu'à plus d'un kilomètre ; la caméra n'en voit souvent que
+   quelques dizaines (une rue vue d'en haut : 39 sur 40 000). Les dessiner toutes coûtait à la carte graphique autant que le reste du décor
+   (0,4 ms en 4K comme en 1600×900) : elle passe chaque sommet, même hors de l'image. Chaque finesse a donc un double, qui ne garde que ce que voit
+   la caméra (la boule de chaque plante, que le vent ne fait pas sortir, dans un cadre un peu élargi pour le décalage de l'image) ; l'original
+   garde toute la liste pour les cartes d'ombre, qui voient ailleurs. Juste avant le passage des matières (rendu.js), l'original sort de l'image
+   (il ne revient que pour les cartes, voir OMBRE_SEULE dans ombres.js) et le double y entre ; juste après, tout reprend sa place : une autre
+   prise de vue (les reflets des vitres) voit tout, comme avant.
+   Le cadre gardé est plus large que celui de la caméra (EN_PLUS de l'écran de chaque côté, sans plan proche ni lointain) : tant que celui de la
+   caméra y tient en entier (ses quatre coins proches dedans, ses quatre arêtes tournées vers l'intérieur), le tri reste bon, et on ne le refait que
+   pour une liste qui vient d'être remplie. Pour qu'il coûte peu quand la caméra bouge, chaque liste est rangée dans une grille (des cases d'une
+   quinzaine de plantes, avec leur boîte) : une case dehors est sautée, une case dedans est copiée sans regarder ses plantes. */
+const AU_CADRE = [];
+const EN_PLUS = 0.03, JEU = 0.05;
+const cadre = new THREE.Frustum(), mCadre = new THREE.Matrix4(), mInv = new THREE.Matrix4(), vC = new THREE.Vector3();
+const gardes = new WeakMap(), coins = new Float32Array(24);
+const enCours = [];
+// Le cadre de la caméra dans le repère du groupe, élargi de marge sur les côtés (une fraction de l'écran).
+function cadreDe(pv, groupe, marge) {
+  mCadre.copy(pv).multiply(groupe.matrixWorld);
+  const e = mCadre.elements, k = 1 / (1 + marge);
+  for (const i of [0, 4, 8, 12]) { e[i] *= k; e[i + 1] *= k; }
+  return mCadre;
+}
+// Les quatre côtés du cadre (un plan : sa normale vers l'intérieur et sa constante), repoussés de JEU mètres.
+function cotes(m, PL) {
+  cadre.setFromProjectionMatrix(m);
+  for (let i = 0; i < 4; i += 1) { const p = cadre.planes[i]; PL[i * 4] = p.normal.x; PL[i * 4 + 1] = p.normal.y; PL[i * 4 + 2] = p.normal.z; PL[i * 4 + 3] = p.constant + JEU; }
+}
+// Le cadre m tient-il dans les côtés PL ? Ses coins sur le plan proche, puis ses arêtes (du coin proche au coin lointain).
+function tientDans(m, PL) {
+  mInv.copy(m).invert();
+  for (let c = 0; c < 8; c += 1) {
+    vC.set(c & 1 ? 1 : -1, c & 2 ? 1 : -1, c < 4 ? -1 : 1).applyMatrix4(mInv);
+    coins[c * 3] = vC.x; coins[c * 3 + 1] = vC.y; coins[c * 3 + 2] = vC.z;
+  }
+  for (let c = 0; c < 4; c += 1) {
+    const x = coins[c * 3], y = coins[c * 3 + 1], z = coins[c * 3 + 2], dx = coins[c * 3 + 12] - x, dy = coins[c * 3 + 13] - y, dz = coins[c * 3 + 14] - z;
+    if (!Number.isFinite(dx + dy + dz + x + y + z)) return false;
+    for (let p = 0; p < 16; p += 4) {
+      if (PL[p] * x + PL[p + 1] * y + PL[p + 2] * z + PL[p + 3] < 0) return false;
+      if (PL[p] * dx + PL[p + 1] * dy + PL[p + 2] * dz < 0) return false;
+    }
+  }
+  return true;
+}
+// La grille d'une liste : ses plantes rangées case par case (ordre), où commence chaque case, et la boîte de chacune (boules comprises).
+function grille(inst) {
+  const ud = inst.userData, n = ud.tri.n, B = ud.boules;
+  const nc = Math.max(1, Math.min(32, Math.round(Math.sqrt(n / 16)))), nC = nc * nc;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let j = 0; j < n; j += 1) { const x = B[j * 4], z = B[j * 4 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  const kx = nc / Math.max(1e-3, x1 - x0) * 0.99999, kz = nc / Math.max(1e-3, z1 - z0) * 0.99999;
+  const g = ud.grille && ud.grille.ordre.length >= n && ud.grille.nC === nC ? ud.grille : { ordre: new Uint32Array(inst.instanceMatrix.count), debuts: new Int32Array(nC + 1), boites: new Float32Array(nC * 6), nC, cases: new Uint16Array(inst.instanceMatrix.count) };
+  const { ordre, debuts, boites, cases } = g;
+  debuts.fill(0);
+  boites.fill(Infinity);
+  for (let c = 0; c < nC; c += 1) { boites[c * 6 + 3] = -Infinity; boites[c * 6 + 4] = -Infinity; boites[c * 6 + 5] = -Infinity; }
+  for (let j = 0; j < n; j += 1) {
+    const x = B[j * 4], y = B[j * 4 + 1], z = B[j * 4 + 2], r = B[j * 4 + 3];
+    const c = Math.min(nc - 1, ((x - x0) * kx) | 0) * nc + Math.min(nc - 1, ((z - z0) * kz) | 0);
+    cases[j] = c;
+    debuts[c + 1] += 1;
+    const b = c * 6;
+    if (x - r < boites[b]) boites[b] = x - r; if (y - r < boites[b + 1]) boites[b + 1] = y - r; if (z - r < boites[b + 2]) boites[b + 2] = z - r;
+    if (x + r > boites[b + 3]) boites[b + 3] = x + r; if (y + r > boites[b + 4]) boites[b + 4] = y + r; if (z + r > boites[b + 5]) boites[b + 5] = z + r;
+  }
+  for (let c = 0; c < nC; c += 1) debuts[c + 1] += debuts[c];
+  const curseur = debuts.slice(0, nC);
+  for (let j = 0; j < n; j += 1) ordre[curseur[cases[j]]++] = j;
+  ud.grille = g;
+  ud.versionGrille = ud.version;
+  return g;
+}
+function trierAuCadre(inst, garde) {
+  const ud = inst.userData, vu = ud.vu, B = ud.boules, PL = garde.PL;
+  const g = ud.versionGrille === ud.version ? ud.grille : grille(inst);
+  const { ordre, debuts, boites, nC } = g;
+  const T = inst.instanceMatrix.array, C = inst.instanceColor.array, TV = vu.instanceMatrix.array, CV = vu.instanceColor.array;
+  let k = 0;
+  for (let c = 0; c < nC; c += 1) {
+    const d0 = debuts[c], d1 = debuts[c + 1];
+    if (d0 === d1) continue;
+    // La boîte de la case : dehors (tout entière derrière un côté), dedans (devant les quatre), ou à cheval.
+    const b = c * 6;
+    let dedans = true, dehors = false;
+    for (let p = 0; p < 16; p += 4) {
+      const a = PL[p], bb = PL[p + 1], cc = PL[p + 2], w = PL[p + 3];
+      const haut = a * (a > 0 ? boites[b + 3] : boites[b]) + bb * (bb > 0 ? boites[b + 4] : boites[b + 1]) + cc * (cc > 0 ? boites[b + 5] : boites[b + 2]) + w;
+      if (haut < 0) { dehors = true; break; }
+      const bas = a * (a > 0 ? boites[b] : boites[b + 3]) + bb * (bb > 0 ? boites[b + 1] : boites[b + 4]) + cc * (cc > 0 ? boites[b + 2] : boites[b + 5]) + w;
+      if (bas < 0) dedans = false;
+    }
+    if (dehors) continue;
+    for (let o = d0; o < d1; o += 1) {
+      const j = ordre[o];
+      if (!dedans) {
+        const x = B[j * 4], y = B[j * 4 + 1], z = B[j * 4 + 2], r = -B[j * 4 + 3];
+        if (PL[0] * x + PL[1] * y + PL[2] * z + PL[3] < r || PL[4] * x + PL[5] * y + PL[6] * z + PL[7] < r
+          || PL[8] * x + PL[9] * y + PL[10] * z + PL[11] < r || PL[12] * x + PL[13] * y + PL[14] * z + PL[15] < r) continue;
+      }
+      for (let q = 0; q < 16; q += 1) TV[k * 16 + q] = T[j * 16 + q];
+      CV[k * 3] = C[j * 3]; CV[k * 3 + 1] = C[j * 3 + 1]; CV[k * 3 + 2] = C[j * 3 + 2];
+      k += 1;
+    }
+  }
+  vu.count = k;
+  vu.instanceMatrix.clearUpdateRanges();
+  vu.instanceMatrix.addUpdateRange(0, k * 16);
+  vu.instanceMatrix.needsUpdate = true;
+  vu.instanceColor.clearUpdateRanges();
+  vu.instanceColor.addUpdateRange(0, k * 3);
+  vu.instanceColor.needsUpdate = true;
+  ud.versionVue = ud.version;
+  ud.gardeVue = garde.fois;
+}
+AVANT_MATIERES.add({
+  // pv : la projection et la vue de la caméra, sans le décalage de l'image ; marge : de combien on élargit le cadre (une fraction de l'écran).
+  avant(scene, pv, marge) {
+    let groupeVu = null, garde = null;
+    for (const { groupe, insts } of AU_CADRE) {
+      if (groupe.parent !== scene || !groupe.visible) continue;
+      if (groupe !== groupeVu) {
+        // Le cadre gardé pour ce groupe ; refait (fois + 1) si celui de la caméra n'y tient plus.
+        groupeVu = groupe;
+        garde = gardes.get(groupe);
+        if (!garde) { garde = { PL: new Float32Array(16), fois: 0 }; gardes.set(groupe, garde); }
+        if (!garde.fois || !tientDans(cadreDe(pv, groupe, marge), garde.PL)) { cotes(cadreDe(pv, groupe, marge + EN_PLUS), garde.PL); garde.fois += 1; }
+      }
+      for (const inst of insts) {
+        const ud = inst.userData;
+        if (ud.gardeVue !== garde.fois || ud.versionVue !== ud.version) trierAuCadre(inst, garde);
+        ud.vu.visible = inst.visible && ud.vu.count > 0;
+        inst.layers.mask = 0;
+        OMBRE_SEULE.add(inst);
+        enCours.push(inst);
+      }
+    }
+  },
+  apres() {
+    for (const inst of enCours) {
+      inst.layers.mask = 1;
+      OMBRE_SEULE.delete(inst);
+      inst.userData.vu.visible = false;
+    }
+    enCours.length = 0;
+  },
+});
 
 /* Une carte d'ombre du soleil ne couvre qu'un carré autour du perso (44 m de côté pour la plus fine) : y dessiner toutes les plantes jusqu'à 1,6 km,
    c'était des millions de triangles pour rien, à chaque image. Les listes étant rangées par anneaux de distance, on n'en dessine que le début : tout ce qui, au
