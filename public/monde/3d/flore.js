@@ -1568,6 +1568,30 @@ export function flore(libre, qualite = {}) {
       }
     }
   }
+  /* Au pied du ballast (plan.js, BORD_BALLAST), des deux côtés de la voie : de l'herbe sèche, un peu de sauge, une broussaille, là où l'eau qui
+     ruisselle des cailloux les fait pousser. Par plaques, avec des trous : un bord de voie, pas une haie. C'est là que le perso s'arrête
+     (physique.js, approcher) : il a les pieds dans l'herbe, pas contre un mur. Ni sur les quais, ni dans le tunnel ou sur le viaduc, ni sur une route.
+     Son propre hasard : le reste de la flore ne bouge pas. */
+  {
+    const q = hasard(4949), B = P.BORD_VOIE, B0 = P.BORD_BALLAST;
+    const poseQ = (nom, x, z, h) => { const e = especes[nom]; if (!e) return; const y = R.hauteurFine(x, z) - 0.02, a = q() * 6.283, t = ton(); if (tient(nom, x, z, y, h)) e.ajoute(x, y, z, h, a, t); };
+    const surRoute = (x, z) => R.LIGNES.ROUTES.some((ro) => R.LIGNES.versLigne(ro.p, x, z) < ro.l * 0.5 + 0.3);
+    for (let i = 0; i < B.axe.length; i += 1) {
+      const [ax, az] = B.axe[i], [nx, nz] = B.nor[i];
+      if (B.quai[i] || Math.abs(ax) > 1700 || Math.abs(az) > 1600 || R.dansTunnel(ax, az) || R.dansPont(ax, az, 6)) continue;
+      for (const c of [1, -1]) {
+        if (R.fbm(B.s[i] * 0.021 + (c > 0 ? 3 : 71), 5.5, 2) < 0.47 || q() > 0.5 * densite) continue;
+        const lat = c * (B0 - 0.2 + q() ** 1.5 * 1.9), le = (q() - 0.5) * 0.9;
+        const x = ax + nx * lat - nz * le, z = az + nz * lat + nx * le;
+        if (R.pente(x, z) > 0.42 || surRoute(x, z)) continue;
+        const t = q();
+        if (t < 0.7) poseQ(`herbe${Math.floor(q() * 4)}`, x, z, 0.3 + q() * 0.38);
+        else if (t < 0.82) poseQ(`grande${Math.floor(q() * 2)}`, x, z, 0.35 + q() * 0.35);
+        else if (t < 0.96) poseQ(`sauge${Math.floor(q() * 3)}`, x, z, 0.45 + q() * 0.45);
+        else poseQ(`broussaille${Math.floor(q() * 2)}`, x, z, 0.5 + q() * 0.5);
+      }
+    }
+  }
   /* Les chênes de Mescalero et de MacFarlane's Ranch. Jamais en forêt : des bosquets lâches de trois à huit arbres et des isolés, avec des prés entre eux.
      Chaque case de quarante mètres reçoit un bosquet ou un isolé, d'autant plus souvent que la densité voulue est forte. Pas sur les pentes raides, ni sur les routes,
      la voie ou les lits à sec ; rien en ville. Dans un bosquet, les couronnes se touchent à peine. Son propre hasard : le reste de la flore ne bouge pas. */

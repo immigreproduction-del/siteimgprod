@@ -571,14 +571,21 @@ const SOLIDES_ENVIRONS = [
 ];
 
 /* ---------------------------------------------------------------------------------------- le bord de la voie
-   Le joueur ne franchit pas la voie : c'est la première borne de sa balade, le pays d'en face se regarde de loin. Les gens, les attelages et le train
-   n'en savent rien. La limite est une ligne du côté de la ville, et elle se voit toujours :
-   - le long des quais, c'est leur bord : on ne descend pas sur la voie, on monte dans le train par ses portes (main.js, monter) ;
-   - ailleurs, la clôture de l'emprise du chemin de fer (decor.js, clotureDeLaVoie), juste au pied du ballast : des lisses de bois près de la ville,
-     des fils de fer au loin. Sous le viaduc, elle s'écarte des chevalets et traverse le ravin ;
-   - où une route traverse la voie, la clôture lui oppose une barrière fermée, sous sa croix de Saint-André (barrieres).
-   En mètres, dans le sens de VOIE_FINE (du nord-est au sud-ouest) ; la ville est à gauche de ce sens. physique.js (retenir) arrête le perso
-   à son RAYON de la ligne et le laisse glisser le long, comme contre un mur. */
+   Le joueur ne va pas sur la voie : c'est la première borne de sa balade, le pays d'en face se regarde de loin. Les gens, les attelages et le train
+   n'en savent rien. La limite est une ligne du côté de la ville, sans clôture (l'utilisateur, le 2026-11-07 : « la barrière tout du long je suis
+   pas fan ») :
+   - le long des quais, c'est leur bord : on ne descend pas sur la voie, on monte dans le train par ses portes (main.js, monter). Il arrête net ;
+   - ailleurs, le pied du ballast. On ne bute pas : dans les derniers mètres, le pas ralentit et se détourne le long des rails (physique.js,
+     approcher). Ce qui le dit sans le dire : le talus du ballast, des touffes à son pied, et de loin en loin les tas de l'équipe de la voie,
+     traverses et rails de rechange, et des rochers (decor.js, bordDeLaVoie ; flore.js ; plantes, plus bas). Sous le viaduc, la ligne s'écarte
+     des chevalets et traverse le ravin ;
+   - où une route traverse la voie, un vrai passage à niveau, des planches entre les rails, sous sa croix de Saint-André (passages). On ne le
+     traverse pas pour autant : les terres d'en face (la porcherie, Odd Fellow's Rest, les Twin Rocks) restent hors de portée, et les tenir
+     de l'autre côté demanderait une seconde limite en plein pays, plus visible que celle-ci. On s'arrête où l'on s'arrête devant les rails.
+   En mètres, dans le sens de VOIE_FINE (du nord-est au sud-ouest) ; la ville est à gauche de ce sens. physique.js (retenir) garde le perso
+   à son RAYON de la ligne et le laisse glisser le long ; il n'y arrive qu'au pas, après la retenue douce. */
+// Le pied du talus du ballast, en mètres de l'axe de la voie (decor.js le dessine là ; la ligne passe 20 cm plus loin).
+export const BORD_BALLAST = 2.8;
 export const BORD_VOIE = (() => {
   // La voie, un point tous les mètres ; son sens est lissé sur huit mètres, pour que la ligne ne fasse pas un coude à chaque point de VOIE_FINE.
   const axe = [], s = [];
@@ -601,12 +608,12 @@ export const BORD_VOIE = (() => {
     for (let i = N - 1, der = Infinity; i >= 0; i -= 1) { if (marque(i)) der = s[i]; out[i] = Math.min(out[i], der - s[i]); }
     return out;
   };
-  // La clôture passe au pied du ballast (2,6 m de l'axe, decor.js), à 3,5 m ; sous le viaduc, à 10 m, au large des chevalets, et elle y vient en pente douce.
-  const off = new Float64Array(N).fill(3.5);
+  // La ligne passe au pied du talus du ballast (2,8 m de l'axe, decor.js), à 3 m ; sous le viaduc, à 10 m, au large des chevalets, et elle y vient en pente douce.
+  const off = new Float64Array(N).fill(BORD_BALLAST + 0.2);
   const surPont = axe.map(([x, z]) => dansPont(x, z, 1)), dPont = distA((i) => surPont[i]);
   for (let i = 0; i < N; i += 1) off[i] = Math.max(off[i], 10 - dPont[i] * 0.35);
   /* Les quais : le grand quai de la gare, jusqu'au bout de ses marches derrière le dispensaire, et celui de Mercer Station (SOLIDES_ENVIRONS).
-     Leur bord est la limite ; la clôture en part, à son coin, et rejoint sa place en trois mètres. */
+     Leur bord est la limite ; la ligne en part, à son coin, et rejoint le pied du ballast en trois mètres. */
   const QUAIS = [
     [versMonde(66, 70), versMonde(66, 567.5)],
     [[LIEUX.mercer.x - 30.7, LIEUX.mercer.z - 1], [LIEUX.mercer.x + 40.7, LIEUX.mercer.z - 1]],
@@ -626,9 +633,10 @@ export const BORD_VOIE = (() => {
   for (let i = 0, der = null; i < N; i += 1) { if (enQuai[i]) der = i; if (der !== null) off[i] = Math.min(off[i], quai[der] + (s[i] - s[der]) * 0.5); }
   for (let i = N - 1, der = null; i >= 0; i -= 1) { if (enQuai[i]) der = i; if (der !== null) off[i] = Math.min(off[i], quai[der] + (s[der] - s[i]) * 0.5); }
   const pts = axe.map(([x, z], i) => [x + nor[i][0] * off[i], z + nor[i][1] * off[i]]);
-  /* Les passages à niveau : là où une route croise la ligne. La clôture s'y interrompt pour une barrière fermée, large comme la route.
-     Le perso s'y arrête comme ailleurs. */
-  const barrieres = [];
+  /* Les passages à niveau : là où une route croise la ligne. (x, z) : là où elle la croise ; (ax, az) : là où elle croise l'axe de la voie ;
+     (rx, rz) : son sens, de la ville vers la voie ; route : sa largeur ; l : la longueur du passage, le long de la voie (decor.js y pose ses planches,
+     la croix se tient au-delà). Le perso s'y arrête comme ailleurs. */
+  const passages = [];
   const PAQ = 40, paquets = [];
   for (let k = 0; k < N - 1; k += PAQ) {
     const fin = Math.min(N - 1, k + PAQ), xs = pts.slice(k, fin + 1).map((p) => p[0]), zs = pts.slice(k, fin + 1).map((p) => p[1]);
@@ -646,18 +654,59 @@ export const BORD_VOIE = (() => {
           const t = ((cx - ax) * uz - (cz - az) * ux) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den;
           if (t < 0 || t > 1 || u < 0 || u > 1) continue;
           const sB = s[i] + u * (s[i + 1] - s[i]);
-          if (barrieres.some((b) => Math.abs(b.s - sB) < 20)) continue;
-          barrieres.push({ s: sB, i, x: cx + ux * u, z: cz + uz * u, l: ro.l * 1.3 + 1.6, nx: nor[i][0], nz: nor[i][1] });
+          if (passages.some((b) => Math.abs(b.s - sB) < 20)) continue;
+          const lr = Math.hypot(rx, rz) || 1, sens = rx * nor[i][0] + rz * nor[i][1] > 0 ? -1 : 1;
+          // Une route qui croise de biais occupe plus de voie qu'elle n'est large.
+          const biais = Math.max(0.5, Math.abs(rx * nor[i][0] + rz * nor[i][1]) / lr);
+          const px = cx + ux * u, pz = cz + uz * u, rxN = (rx / lr) * sens, rzN = (rz / lr) * sens;
+          passages.push({ s: sB, i, x: px, z: pz, ax: px + (rxN * off[i]) / biais, az: pz + (rzN * off[i]) / biais, rx: rxN, rz: rzN, route: ro.l, l: ro.l / biais + 1, nx: nor[i][0], nz: nor[i][1] });
         }
       }
     }
   }
-  // La clôture se voit partout où l'on peut marcher, sauf le long des quais (leur bord suffit) et autour du tunnel, taillé dans la roche.
+  // Là où l'on peut venir au bord : partout où l'on marche, sauf le long des quais (leur bord suffit) et autour du tunnel, taillé dans la roche.
   const dTunnel = distA((i) => dansTunnel(...axe[i]));
   const vu = pts.map(([x, z], i) => !enQuai[i] && dTunnel[i] > 30 && Math.abs(x) < 1470 && Math.abs(z) < 1470);
-  return { pts, axe, nor, off: Array.from(off), s, quai: enQuai, vu, barrieres };
+  return { pts, axe, nor, off: Array.from(off), s, quai: enQuai, vu, passages };
 })();
 LIMITES.ligne = BORD_VOIE;
+
+/* Les tas de l'équipe de la voie : traverses de rechange empilées, rails de rechange sur leurs cales, une pile de traverses croisées. Posés au pied
+   du ballast, de loin en loin (plus serrés près de la ville et de Mercer Station, où l'équipe travaille), le plus souvent du côté de la ville :
+   ils disent le bord de la voie sans en faire une ligne, et l'on en fait le tour. decor.js (bordsDeVoie) les dessine, solides() les rend solides.
+   x, z : le milieu du tas au sol ; ux, uz : le sens de la voie ; cote : 1 du côté de la ville, -1 en face ; L, l, h : longueur, largeur, hauteur.
+   Tirés à la première demande, pas à l'import : ils lisent le sol, et la grille des hauteurs ne doit pas se faire avant qu'on en ait besoin. */
+let tasCache = null;
+export const tasDeLaVoie = () => (tasCache ??= (() => {
+  const B = BORD_VOIE, N = B.axe.length;
+  let g = 2611;
+  const r = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
+  const FORMES = { traverses: { L: 2.6, l: 1.25, h: 0.72 }, rails: { L: 9.1, l: 1.05, h: 0.46 }, croisees: { L: 2.6, l: 2.6, h: 0.9 } };
+  const surRoute = (x, z, m) => ROUTES.some((ro) => ro.p.some((p, j) => {
+    if (!j) return false;
+    const [ax, az] = ro.p[j - 1], [bx, bz] = p, vx = bx - ax, vz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+    return Math.hypot(x - ax - vx * t, z - az - vz * t) < ro.l / 2 + m;
+  }));
+  const pres = ([x, z]) => Math.hypot(x, z) < 420 || Math.hypot(x - LIEUX.mercer.x, z - LIEUX.mercer.z) < 260;
+  const out = [];
+  for (let i = 0, prochain = 0; i < N; i += 1) {
+    if (B.s[i] < prochain) continue;
+    const ici = pres(B.axe[i]);
+    prochain = B.s[i] + (ici ? 55 + r() * 85 : 170 + r() * 230);
+    const t = r(), sorte = t < 0.48 ? "traverses" : t < 0.8 ? "rails" : "croisees", F = FORMES[sorte];
+    const cote = r() < 0.72 ? 1 : -1, lat = cote * (BORD_BALLAST + 0.55 + F.l / 2 + r() * 0.7);
+    const a = B.axe[Math.max(0, i - 5)], b = B.axe[Math.min(N - 1, i + 5)], lu = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const ux = (b[0] - a[0]) / lu, uz = (b[1] - a[1]) / lu, [nx, nz] = B.nor[i];
+    const x = B.axe[i][0] + nx * lat, z = B.axe[i][1] + nz * lat;
+    // Là où l'on peut venir, hors des quais, du tunnel, du viaduc et des passages ; ni sur une route, ni dans la ville, ni en pente, ni dans l'eau.
+    if (!B.vu[i] || dansPont(x, z, 8) || B.passages.some((p) => Math.abs(p.s - B.s[i]) < F.L / 2 + 14)) continue;
+    if (Math.abs(x) < 112 && Math.abs(z) < 84) continue;
+    if (Math.hypot(x - LIEUX.mercer.x, z - LIEUX.mercer.z) < 58 || surRoute(x, z, F.L / 2 + 2) || pente(x, z) > 0.18 || niveauEau(x, z) > hauteur(x, z) - 0.5) continue;
+    out.push({ x, z, ux, uz, cote, sorte, ...F, i });
+  }
+  return out;
+})());
 
 export function plantes() {
   if (nature) return nature;
@@ -709,6 +758,28 @@ export function plantes() {
   for (const b of tasDeBlocs(-2200, -2200, 2200, 2200)) {
     const s = b.r * (b.forme ? 1.25 : 1.3);
     rochers.push({ x: b.x, z: b.z, s, solide: Math.hypot(b.x, b.z) < 1800, tas: true });
+  }
+  /* Au pied du ballast, loin de la ville : des pierres que les terrassiers ont roulées hors de l'emprise, seules ou par deux ou trois, de loin en loin ;
+     sous le viaduc, des blocs tombés dans le fond du ravin, plus serrés, là où passe la limite (à 10 m des rails, au large des chevalets).
+     Les grosses arrêtent le perso, comme un tas de traverses : on en fait le tour. Tirées à part (leur propre hasard), après tous les autres rochers. */
+  {
+    const B = BORD_VOIE, N = B.axe.length;
+    let h = 7717;
+    const q = () => { h = (h * 16807) % 2147483647; return h / 2147483647; };
+    for (let i = 0, prochain = 0; i < N; i += 1) {
+      if (B.s[i] < prochain) continue;
+      const [ax, az] = B.axe[i], [nx, nz] = B.nor[i], sousPont = dansPont(ax, az, 1);
+      prochain = B.s[i] + (sousPont ? 16 + q() * 18 : 45 + q() * 120);
+      if (!B.vu[i] || Math.hypot(ax, az) < 260 || Math.hypot(ax - LIEUX.mercer.x, az - LIEUX.mercer.z) < 75 || B.passages.some((p) => Math.abs(p.s - B.s[i]) < 20)) continue;
+      if (tasDeLaVoie().some((t) => Math.abs(B.s[t.i] - B.s[i]) < t.L / 2 + 6)) continue;
+      const cote = q() < 0.62 ? 1 : -1, n = 1 + Math.floor(q() * q() * 3);
+      for (let k = 0; k < n; k += 1) {
+        const s = 0.45 + q() ** 1.6 * 1.05, lat = cote * (B.off[i] + 0.15 + s * 0.7 + q() * 2.2), le = (q() - 0.5) * 6;
+        const x = ax + nx * lat - nz * le, z = az + nz * lat + nx * le;
+        if (niveauEau(x, z) > hauteur(x, z) - 0.3 || pente(x, z) > 0.35) continue;
+        rochers.push({ x, z, s, solide: s > 0.8, voie: true });
+      }
+    }
   }
   /* Chaque rocher sur son vrai sol (relief.js, assise) : celui qui déborde au bord d'une falaise est écarté, celui qui flotte un peu sur une pente est enfoncé.
      L'écarté reste dans la liste, marqué : pierres() (flore.js) tire quand même ses dés, et les autres rochers gardent leur forme, leur teinte et leur tour.
@@ -1169,6 +1240,10 @@ export function solides() {
   }
   for (const p of POTEAUX) out.push(prisme(rect(p.x - 1.1, p.y - 1.1, p.x + 1.1, p.y + 1.1), 0, HAUT_POTEAU, "poteau du télégraphe"));
   for (const s of plantes().saguaros) if (s.solide) out.push({ poly: rectM(s.x - 0.32, s.z - 0.32, s.x + 0.32, s.z + 0.32), y0: hauteur(s.x, s.z) - 1, y1: hauteur(s.x, s.z) + s.h, nom: "saguaro" });
+  for (const t of tasDeLaVoie()) {
+    const y = hauteur(t.x, t.z), du = t.L / 2, dl = t.l / 2, [ux, uz] = [t.ux, t.uz];
+    out.push({ poly: [[-du, -dl], [du, -dl], [du, dl], [-du, dl]].map(([a, b]) => [t.x + ux * a - uz * b, t.z + uz * a + ux * b]), y0: y - 1, y1: y + t.h, nom: t.sorte === "rails" ? "rails de rechange" : "traverses" });
+  }
   for (const b of plantes().rochers) if (b.solide) out.push({ poly: rectM(b.x - b.s * 0.7, b.z - b.s * 0.55, b.x + b.s * 0.7, b.z + b.s * 0.55), y0: hauteur(b.x, b.z) - 1, y1: hauteur(b.x, b.z) + b.s * 0.7, nom: "rocher" });
   for (const e of ESTRADES) out.push(prisme(e.poly, 0, e.h, "estrade"));
   // Le saloon : tout est en mètres, dans son repère. Ce qui est sous la terrasse et le plancher est déjà dans BATIMENTS.
