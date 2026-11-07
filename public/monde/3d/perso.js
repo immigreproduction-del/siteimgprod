@@ -309,8 +309,21 @@ export function creerPerso(scene) {
   plan.renderOrder = 2;
   const decale = taille / 2 - (PIEDS / COTE) * taille;
   scene.add(plan);
-  // Sa silhouette : quand un poteau, un meuble, une rampe le cache, on le devine au travers, en clair. Elle ne se dessine que là où il est caché.
-  const silhouette = new THREE.Mesh(plan.geometry, new THREE.MeshBasicMaterial({ map: texture, color: "#efe2cc", transparent: true, opacity: 0.5, alphaTest: 0.35, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide, forceSinglePass: true }));
+  /* Sa silhouette : quand un poteau, un meuble, une rampe, une voiture le cache, on le devine au travers, en clair. Elle ne se dessine que là où il est caché.
+     C'est une ombre chinoise : un aplat clair et son contour, sans les yeux ni la bouche. Avec tout son dessin à demi effacé, on croyait voir au travers
+     de ce qui le cache : derrière la diligence, la caisse et les roues semblaient de verre. */
+  const matSilhouette = new THREE.MeshBasicMaterial({ map: texture, color: "#efe2cc", transparent: true, opacity: 0.5, alphaTest: 0.02, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide, forceSinglePass: true });
+  matSilhouette.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", `
+      // La forme seule : l'alpha du dessin. Le contour, là où un voisin à six pixels de toile est déjà dehors.
+      float dansF = step(0.35, texture2D(map, vMapUv).a);
+      vec2 pas = vec2(6.0 / ${COTE.toFixed(1)});
+      float voisins = min(min(texture2D(map, vMapUv + vec2(pas.x, 0.0)).a, texture2D(map, vMapUv - vec2(pas.x, 0.0)).a), min(texture2D(map, vMapUv + vec2(0.0, pas.y)).a, texture2D(map, vMapUv - vec2(0.0, pas.y)).a));
+      float bord = dansF * (1.0 - step(0.35, voisins));
+      diffuseColor = vec4(mix(diffuse, vec3(0.14, 0.1, 0.07), bord), dansF * mix(opacity * 0.5, min(1.0, opacity * 1.8), bord));
+    `);
+  };
+  const silhouette = new THREE.Mesh(plan.geometry, matSilhouette);
   silhouette.renderOrder = 3;
   silhouette.layers.set(1);
   plan.add(silhouette);

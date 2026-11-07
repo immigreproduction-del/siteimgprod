@@ -142,7 +142,8 @@ export function sherif() {
     r.add(p);
   }
   // De l'autre côté de la porte, à la place des deux avis sans visage : celui du 2D, la photo à 50 000 KP, sur son panneau (affiches.js).
-  afficheClouee(r, { quoi: "kp", x: 1.14, y: 1.66, z: 0.02, l: 0.46, penche: -0.02 });
+  // Pas plus petit que l'avis sans visage d'en face : il se rapproche de la porte, où le mur a de la place, et ne touche pas le volet.
+  afficheClouee(r, { quoi: "kp", x: 1.07, y: 1.68, z: 0.02, l: 0.54, penche: -0.02 });
   // À 43 cm du mur : l'appui de la fenêtre à barreaux, derrière, entrait dans le dossier.
   A.banc([-3.95, 2.63], [-2.2, 2.63], PH);
   A.chaise(2.5, PH, 3.2, -0.5);

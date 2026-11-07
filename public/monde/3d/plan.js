@@ -387,21 +387,23 @@ export const BAZAR = [
   { t: "charrette", x: 84, y: 112, a: 1.2, b: D_ },
   { t: "tonneau", x: 112, y: 96, b: D_ }, { t: "tonneau", x: 120, y: 92, b: D_ }, { t: "tonneau", x: 116, y: 103, b: D_ }, { t: "caisse", x: 132, y: 92, a: 0.2, b: D_ },
   { t: "foin", x: 148, y: 98, a: 0.05, b: D_ }, { t: "foin", x: 148, y: 110, a: -0.04, b: D_ }, { t: "tas", x: 150, y: 90, b: D_ + 0.0 },
-  { t: "sac", x: 74, y: 190, a: 0.4, b: D_ }, { t: "couche", x: 78, y: 200, a: 0, b: D_ }, { t: "couche", x: 78, y: 210, a: 0.06, b: D_ }, { t: "couche", x: 78.5, y: 205, a: -0.05, b: D_ + 0.62, solide: false },
+  { t: "sac", x: 74, y: 190, a: 0.4, b: D_ }, { t: "couche", x: 78, y: 200, a: 0, b: D_ }, { t: "couche", x: 78, y: 210, a: 0.06, b: D_ }, { t: "couche", x: 78.5, y: 205, a: -0.05, b: D_ + 0.62 },
   { t: "tonneau", x: 76, y: 222, b: D_ }, { t: "tonneau", x: 76, y: 232, b: D_ }, { t: "tonneau", x: 84, y: 227, b: D_ },
   { t: "sacs", x: 90, y: 266, a: 0.3, b: D_ }, { t: "malle", x: 78, y: 286, a: 0.2, b: D_ }, { t: "petiteCaisse", x: 78, y: 276, a: 0.5, b: D_ },
-  { t: "caisse", x: 74, y: 322, a: 0.1, b: D_ }, { t: "caisse", x: 74, y: 334, a: -0.2, b: D_ }, { t: "caisse", x: 74, y: 328, a: 0.4, b: D_ + 0.95, solide: false },
-  { t: "grandeCaisse", x: 124, y: 410, a: 0.05, b: D_ }, { t: "table", x: 142, y: 412, a: 0, b: D_ }, { t: "tonneau", x: 156, y: 414, b: D_ }, { t: "tonneau", x: 166, y: 410, b: D_ }, { t: "petiteCaisse", x: 125, y: 410, a: 0.4, b: D_ + 1.35, solide: false },
+  { t: "caisse", x: 74, y: 322, a: 0.1, b: D_ }, { t: "caisse", x: 74, y: 334, a: -0.2, b: D_ }, { t: "caisse", x: 74, y: 328, a: 0.4, b: D_ + 0.95 },
+  /* Le pied de l'échelle du château d'eau (x 121, y 405, on y monte en venant de l'est) reste dégagé : la grande caisse et la petite posée dessus
+     attendent un peu plus au nord, à plus d'un mètre d'elle. */
+  { t: "grandeCaisse", x: 127, y: 391, a: 0.05, b: D_ }, { t: "table", x: 142, y: 412, a: 0, b: D_ }, { t: "tonneau", x: 156, y: 414, b: D_ }, { t: "tonneau", x: 166, y: 410, b: D_ }, { t: "petiteCaisse", x: 128, y: 391, a: 0.4, b: D_ + 1.35 },
   { t: "bidon", x: 100, y: 234, b: D_ }, { t: "bidon", x: 103, y: 238, b: D_ }, { t: "bidon", x: 99, y: 240, b: D_ }, { t: "bidon", x: 105, y: 232, b: D_ },
   { t: "malle", x: 127, y: 340, a: 0.15, b: P_ }, { t: "petiteCaisse", x: 127, y: 330, a: 0.7, b: P_ },
   // Le banc du porche, côté rue (x 182, y 332 à 351), reste dégagé devant : la malle attend au pied du mur du sud, le tonneau au bord du porche.
   { t: "tonneau", x: 178, y: 410, b: D_ }, { t: "sacs", x: 187, y: 262, a: 1.1, b: D_ }, { t: "malle", x: 166, y: 359, a: 0.08, b: D_ }, { t: "tonneau", x: 191, y: 362, b: D_ },
   // Le grand quai, comme sur le dessin et dans RDR2 : des tonneaux debout et couchés, des caisses, une malle, au milieu des planches.
   { t: "tonneau", x: 100, y: 262, b: D_ }, { t: "tonneau", x: 105, y: 267, b: D_ }, { t: "couche", x: 101, y: 275, a: 1.57, b: D_ }, { t: "caisse", x: 107, y: 280, a: 0.12, b: D_ },
-  { t: "tonneau", x: 96, y: 372, b: D_ }, { t: "tonneau", x: 103, y: 368, b: D_ }, { t: "caisse", x: 92, y: 380, a: -0.2, b: D_ }, { t: "petiteCaisse", x: 92, y: 380, a: 0.35, b: D_ + 0.95, solide: false },
+  { t: "tonneau", x: 96, y: 372, b: D_ }, { t: "tonneau", x: 103, y: 368, b: D_ }, { t: "caisse", x: 92, y: 380, a: -0.2, b: D_ }, { t: "petiteCaisse", x: 92, y: 380, a: 0.35, b: D_ + 0.95 },
   { t: "tonneau", x: 70, y: 520, b: D_ }, { t: "tonneau", x: 80, y: 515, b: D_ }, { t: "planches", x: 78, y: 490, a: 1.55, b: D_ },
   // La ruelle entre le saloon et l'hôtel.
-  { t: "caisse", x: 430, y: 205, a: 0.15 }, { t: "caisse", x: 442, y: 200, a: -0.3 }, { t: "petiteCaisse", x: 435, y: 203, a: 0.6, b: 0.95, solide: false }, { t: "tonneau", x: 423, y: 232 }, { t: "tonneau", x: 431, y: 240 },
+  { t: "caisse", x: 430, y: 205, a: 0.15 }, { t: "caisse", x: 442, y: 200, a: -0.3 }, { t: "petiteCaisse", x: 435, y: 203, a: 0.6, b: 0.95 }, { t: "tonneau", x: 423, y: 232 }, { t: "tonneau", x: 431, y: 240 },
   { t: "planches", x: 447, y: 262, a: 1.5 }, { t: "sacs", x: 425, y: 268, a: 0.8 }, { t: "seau", x: 438, y: 226 }, { t: "brouette", x: 452, y: 225, a: 2.1 },
   // Derrière les maisons du nord : le bois, les latrines, le linge, les poules.
   { t: "latrines", x: 505, y: 150, a: 0.15 }, { t: "latrines", x: 598, y: 160, a: -0.2 }, { t: "latrines", x: 700, y: 128, a: 0.3 },
@@ -425,6 +427,30 @@ export const BAZAR = [
   { t: "abreuvoir", x: 0, y: 106, a: 0.1 }, { t: "cochon", x: -14, y: 130, a: 0.5 }, { t: "cochon", x: 8, y: 145, a: 2.5 }, { t: "cochon", x: 16, y: 118, a: 4.1 }, { t: "cochon", x: -20, y: 152, a: 3 },
   // Près de la forge et de la grange.
   { t: "planches", x: 360, y: 120, a: 0.1 }, { t: "tonneau", x: 356, y: 106 }, { t: "foin", x: 408, y: 40, a: 0.3 }, { t: "foin", x: 416, y: 56, a: -0.2 },
+];
+/* Le mobilier des porches et des trottoirs, que batiments.js et sherif.js posent eux-mêmes (A.banc, A.chaise, A.tonneau, A.caisse) : on le voyait,
+   on passait au travers. Mêmes places qu'eux, en pixels du plan (un mètre fait 7,41 px) ; sol : le plancher sous l'objet. Un banc va de a à b ;
+   une caisse a son côté c, son angle a, et ce qui est posé dessus (sur : sa hauteur en plus). Le dispensaire et son porche sont à part (docteur()). */
+const PX = 1 / ECHELLE;
+const SPm = (x, z) => SP([x, z]);
+export const MEUBLES = [
+  // L'hôtel (hotel()) : le banc, la chaise, le tonneau du trottoir.
+  { t: "banc", a: [478, 287], b: [478 + 1.8 * PX, 287], sol: 0.2 }, { t: "chaise", x: 478 + 7.6 * PX, y: 287 + 0.1 * PX, sol: 0.2 }, { t: "tonneau", x: 547, y: 286, sol: 0.2 },
+  // Le barbier, la poste, la maison bleue.
+  { t: "chaise", x: 650, y: 287, sol: 0.2 }, { t: "caisse", x: 725, y: 285.5, sol: 0.2, c: 0.75, a: 0.2 }, { t: "tonneau", x: 690, y: 286, sol: 0.2 }, { t: "chaise", x: 735, y: 423, sol: 0.2 },
+  // Le Feed & Seed (bâtimentC()) : deux caisses et un tonneau sous l'auvent.
+  { t: "caisse", x: 350, y: 423, sol: 0.2, c: 0.9, a: 0.1 }, { t: "caisse", x: 350 - 1 * PX, y: 423, sol: 0.2, c: 0.7, a: 0.4 }, { t: "tonneau", x: 350 + 1.1 * PX, y: 423, sol: 0.2 },
+  // Le magasin général (magasin()) : deux tonneaux, deux caisses l'une sur l'autre, le banc en biais.
+  { t: "tonneau", x: 415, y: 423, sol: 0.2 }, { t: "tonneau", x: 415 + 0.9 * PX, y: 423 + 0.2 * PX, sol: 0.2 }, { t: "caisse", x: 415 + 2.2 * PX, y: 423, sol: 0.2, c: 0.9, a: 0.3, sur: 0.6 },
+  { t: "banc", a: [462, 441], b: [447, 427], sol: 0.2 },
+  // La banque (banque()) : la chaise, le tonneau, le banc sous les fenêtres.
+  { t: "chaise", x: 545, y: 423, sol: 0.2 }, { t: "tonneau", x: 545 + 1.1 * PX, y: 423 + 0.2 * PX, sol: 0.2 }, { t: "banc", a: [640, 426.8], b: [620, 426.8], sol: 0.2 },
+  // La gare (gare()) : les deux bancs du perron, côté quai, et celui du porche, côté rue.
+  { t: "banc", a: [130.8, 258], b: [130.8, 276], sol: 0.84 }, { t: "banc", a: [130.8, 322], b: [130.8, 345], sol: 0.84 }, { t: "banc", a: [182.2, 351], b: [182.2, 332], sol: 0.6 },
+  // Le shérif (sherif.js, dans son repère) : le banc, les deux chaises, le tonneau du porche ; au pied, un tonneau et une caisse.
+  { t: "banc", a: SPm(-3.95, 2.63), b: SPm(-2.2, 2.63), sol: SHERIF_PH }, ...[[2.5, 3.2], [1.55, 2.75]].map(([x, z]) => ({ t: "chaise", x: SPm(x, z)[0], y: SPm(x, z)[1], sol: SHERIF_PH })),
+  { t: "tonneau", x: SPm(3.3, 2.72)[0], y: SPm(3.3, 2.72)[1], sol: SHERIF_PH }, { t: "tonneau", x: SPm(-4.15, 5.9)[0], y: SPm(-4.15, 5.9)[1], sol: 0 },
+  { t: "caisse", x: SPm(4.55, 3.5)[0], y: SPm(4.55, 3.5)[1], sol: 0, c: 0.8, a: 0.3 + Math.PI / 2 },
 ];
 export const POTEAUX = [{ x: 205, y: 545 }, { x: 236, y: 414 }, { x: 385, y: 411 }, { x: 510, y: 411 }, { x: 640, y: 411 }, { x: 765, y: 411 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;
@@ -666,6 +692,18 @@ function solidesBazar(c) {
   }
 }
 
+/* Un meuble des porches (MEUBLES), à la taille de ce que dessine pieces.js : un banc (assise à 45 cm, dossier à 86 cm, 34 cm de profondeur
+   et le dossier derrière), une chaise (un carré de 50 cm, son dossier à 1,18 m, tournée comme on veut : un disque), un tonneau, une caisse. */
+function solidesMeuble(m) {
+  const bo = (poly, h) => ({ poly, y0: 0, y1: m.sol + h, nom: m.t });
+  if (m.t === "banc") return [bo(ruban(versMonde(...m.a), versMonde(...m.b), 0.5), 0.86)];
+  const [x, z] = versMonde(m.x, m.y);
+  if (m.t === "chaise") return [bo(disque(x, z, 0.3), 1.18)];
+  if (m.t === "tonneau") return [bo(disque(x, z, 0.36), 0.92)];
+  if (m.t === "caisse") return [bo(pave(x, z, m.a || 0, 0, 0, m.c, m.c), m.c + (m.sur || 0))];
+  return [];
+}
+
 // Les lieux et les routes : ce qui se dessine dans environs.js et decor.js, à la place de LIEUX, des routes et de la ville.
 function solidesDehors(existants) {
   const out = [];
@@ -785,7 +823,8 @@ function solidesDehors(existants) {
   {
     const [kx, kz] = [LIEUX.corbeaux.x, LIEUX.corbeaux.z];
     gLieu = hauteur(kx, kz);
-    poser(pave(kx, kz, 0, 10.5, 3.5, 3.6, 2.0, 0.8), 1.4, "chariot abandonné");
+    // Jusqu'en haut des arceaux de sa bâche : on ne se tient pas dessous, debout sur le plancher.
+    poser(pave(kx, kz, 0, 10.5, 3.5, 3.6, 2.0, 0.8), 2.3, "chariot abandonné");
     poser(pave(kx, kz, 0, -13, 5, 1.46, 1.46, 0.4), 2.45, "latrines");
     // Le panneau de Two Crows : une planche à hauteur de tête, sur ses montants.
     poser(ruban([kx - 3, kz + 8.2], [kx + 0.2, kz + 8.2], 0.1), 1.65, "panneau");
@@ -981,8 +1020,11 @@ export function solides() {
     const tx = -c.uz * 0.36, tz = c.ux * 0.36, l0 = -0.4, l1 = 2.05;
     out.push({ poly: [[c.barreX + c.ux * l0 + tx, c.barreZ + c.uz * l0 + tz], [c.barreX + c.ux * l1 + tx, c.barreZ + c.uz * l1 + tz], [c.barreX + c.ux * l1 - tx, c.barreZ + c.uz * l1 - tz], [c.barreX + c.ux * l0 - tx, c.barreZ + c.uz * l0 - tz]], y0: 0, y1: 1.5, nom: "cheval" });
   }
-  // Le bazar, à la forme de chaque objet (voir solidesBazar), puis les lieux et les routes (voir solidesDehors).
+  /* Le bazar, à la forme de chaque objet (voir solidesBazar), puis les lieux et les routes (voir solidesDehors). Ce qui est posé sur un autre objet
+     compte aussi : son prisme part du sol et monte jusqu'à son dessus. Sans lui, la pile s'arrêtait au premier étage, et la petite caisse du dessus,
+     qui déborde, se traversait. */
   for (const c of BAZAR) if (c.solide !== false) out.push(...solidesBazar(c));
+  for (const m of MEUBLES) out.push(...solidesMeuble(m));
   // Les lieux bâtis des environs : leurs murs, en mètres, à la hauteur du terrain.
   for (const s of SOLIDES_ENVIRONS) {
     const { x: cx, z: cz } = LIEUX[s.l], y = hauteur(cx, cz);
@@ -1037,10 +1079,12 @@ export function solides() {
     planche(E.x - 1.2, E.z + 1.3, E.x + 1.2, E.z + 3.5);
     planche(E.x, E.z, E.x + 2.4, E.z + 2.2);
   }
-  for (const c of CHARIOTS) {
+  /* Les chariots dételés (decor.js, SORTES) : jusqu'en haut de leur chargement, le foin, la bâche, le bazar. À 1,10 m, on sautait sur le plancher
+     et on se tenait debout dans le foin ou sous la toile. */
+  CHARIOTS.forEach((c, i) => {
     const ca = Math.cos(c.a) * 12, sa = Math.sin(c.a) * 12, cb = -Math.sin(c.a) * 7, sb = Math.cos(c.a) * 7;
-    out.push(prisme([[c.x - ca - cb, c.y - sa - sb], [c.x + ca - cb, c.y + sa - sb], [c.x + ca + cb, c.y + sa + sb], [c.x - ca + cb, c.y - sa + sb]], 0, 1.1, "chariot"));
-  }
+    out.push(prisme([[c.x - ca - cb, c.y - sa - sb], [c.x + ca - cb, c.y + sa - sb], [c.x + ca + cb, c.y + sa + sb], [c.x - ca + cb, c.y - sa + sb]], 0, [2.05, 2.75, 2.1][i % 3], "chariot"));
+  });
   // Les lieux, les routes et les pieux du dehors : en dernier, pour voir les murs déjà posés.
   out.push(...solidesDehors(out));
   return out;

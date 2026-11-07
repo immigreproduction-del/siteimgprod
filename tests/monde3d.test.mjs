@@ -326,6 +326,47 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   c.y = F.solSous(solides, c.x, c.z, e.y0 + 1);
   for (let t = 0; t < 12 && c.y < e.y1 - 0.02; t += 1 / 60) F.pas(c, { x: -e.nx, z: -e.nz, saut: false, monte: 1 }, solides, 1 / 60, null, P.ECHELLES);
   assert.ok(c.y > e.y1 - 0.2, `on monte à l'échelle (${e.nom} : y = ${c.y} pour ${e.y1})`);
+  // Et on l'atteint en marchant : rien n'encombre son pied. On part de quatre mètres, sur le quai, et on y va droit.
+  const d = F.creerCorps(e.x + e.nx * 4, e.z + e.nz * 4);
+  d.y = F.solSous(solides, d.x, d.z, 1);
+  for (let t = 0; t < 4 && !d.echelle; t += 1 / 60) F.pas(d, { x: -e.nx, z: -e.nz, saut: false }, solides, 1 / 60, null, P.ECHELLES);
+  assert.ok(d.echelle === e, `on arrive au pied de l'échelle du ${e.nom} en marchant (arrêté en ${enPlan(d).map((v) => v.toFixed(0))})`);
+}
+
+/* Ce qu'on voit, on s'y cogne : chaque objet du bazar et chaque meuble des porches a son solide, à sa place et à sa hauteur.
+   Poussé contre lui depuis quatre côtés, le perso s'arrête au bord, ou monte dessus si c'est assez bas pour s'enjamber. */
+{
+  const sansSolide = new Set(["poule", "cochon", "ech", "linge"]);
+  const pousse = (x, z, nom, hObjet) => {
+    for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const c = F.creerCorps(x - ux * 2.2, z - uz * 2.2);
+      c.y = F.solSous(solides, c.x, c.z, hObjet - 0.3);
+      if (hObjet - c.y <= F.ENJAMBE) continue;
+      // Il ne passe jamais par le milieu de l'objet plus bas que son dessus.
+      for (let t = 0; t < 1.2; t += 1 / 60) {
+        F.pas(c, { x: ux, z: uz, saut: false }, solides, 1 / 60);
+        assert.ok(Math.hypot(c.x - x, c.z - z) > 0.15 || c.y > hObjet - 0.05, `${nom} (${(x / P.ECHELLE + P.LARGEUR / 2).toFixed(0)}, ${(z / P.ECHELLE + P.HAUTEUR / 2).toFixed(0)}) : le perso le traverse`);
+      }
+    }
+  };
+  let n = 0;
+  for (const b of P.BAZAR) {
+    if (sansSolide.has(b.t)) continue;
+    const [x, z] = P.versMonde(b.x, b.y);
+    const s = solides.filter((q) => q.nom === b.t && F.dedans(q.poly, x, z));
+    assert.ok(s.length, `${b.t} du bazar en (${b.x}, ${b.y}) : pas de solide`);
+    // Ce qui est posé sur un autre objet est au-dessus de la tête : on ne pousse que ce qui est au sol, ou sur le quai.
+    if ((b.b || 0) <= 0.84) pousse(x, z, b.t, Math.max(...s.map((q) => q.y1)));
+    n += 1;
+  }
+  for (const m of P.MEUBLES) {
+    const [x, z] = m.t === "banc" ? P.versMonde((m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2) : P.versMonde(m.x, m.y);
+    const s = solides.filter((q) => q.nom === m.t && F.dedans(q.poly, x, z));
+    assert.ok(s.length, `${m.t} en (${m.x ?? m.a}, ${m.y ?? m.b}) : pas de solide`);
+    pousse(x, z, m.t, Math.max(...s.map((q) => q.y1)));
+    n += 1;
+  }
+  assert.ok(n > 120, `${n} objets éprouvés`);
 }
 
 // Personne ne sort du désert : on peut quitter la ville, pas le monde.
