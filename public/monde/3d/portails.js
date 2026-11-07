@@ -7,6 +7,15 @@
 import * as THREE from "./vendor/three.module.min.js";
 import * as K from "./kit.js";
 
+/* Les nombres qu'on voudra régler : la salle du saloon vue de la rue, la nuit. Lus à chaque image (des uniformes qui lisent .v). La nuit, le tirage
+   (rendu.js) ternit et jaunit ce qui n'est pas une lampe : la chaleur pousse donc la prise vers un ambre très saturé, qui ressort orangé. */
+export const REGLAGES_PORTAILS = {
+  lueur: { nom: "Salle vue par la porte, la nuit : éclat de la salle", v: 1.8, min: 0, max: 6, pas: 0.05 },
+  chaleur: { nom: "Salle vue par la porte, la nuit : chaleur (0 la prise telle quelle, 1 ambrée)", v: 1, min: 0, max: 1, pas: 0.05 },
+  penombre: { nom: "Salle vue par la porte, la nuit : pénombre vers les bords et au fond", v: 0.6, min: 0, max: 1, pas: 0.05 },
+};
+const lu = (cle) => ({ get value() { return REGLAGES_PORTAILS[cle].v; } });
+
 /* La toile d'une prise de vue. Ses niveaux flous servent au bord : ce que la prise n'a pas vu (le plancher tout contre le seuil) prend la couleur
    moyenne d'à côté. Les portes des pièces partagent les leurs (cibleCommune) : on n'est jamais que dans une pièce, et l'on y refait la prise en entrant. */
 function nouvelleCible() {
@@ -25,6 +34,7 @@ export function portail(repli = "jour", cible = nouvelleCible()) {
     tVue: { value: cible.texture }, uPV: { value: new THREE.Matrix4() }, uRepere: { value: new THREE.Matrix4() },
     uFond: { value: new THREE.Vector4(0, 0, 1, 10) }, uSol: { value: 0 }, uOk: { value: 0 }, uRepli: { value: repli === "salle" ? 1 : 0 },
     uTeinte: { value: new THREE.Color(1, 1, 1) }, uFenetres: K.GLOB.uFenetres,
+    uLueur: lu("lueur"), uChaleur: lu("chaleur"), uPenombre: lu("penombre"),
   };
   const m = new THREE.MeshBasicMaterial({ color: "#ffffff" });
   m.onBeforeCompile = (s) => {
@@ -32,7 +42,7 @@ export function portail(repli = "jour", cible = nouvelleCible()) {
     s.vertexShader = `varying vec3 vMondeP; varying vec2 vUvP;\n${s.vertexShader}`.replace("#include <project_vertex>", `#include <project_vertex>
       vMondeP = (modelMatrix * vec4(transformed, 1.0)).xyz;
       vUvP = uv;`);
-    s.fragmentShader = `uniform sampler2D tVue; uniform mat4 uPV, uRepere; uniform vec4 uFond; uniform float uSol, uOk, uRepli, uFenetres; uniform vec3 uTeinte; varying vec3 vMondeP; varying vec2 vUvP;
+    s.fragmentShader = `uniform sampler2D tVue; uniform mat4 uPV, uRepere; uniform vec4 uFond; uniform float uSol, uOk, uRepli, uFenetres, uLueur, uChaleur, uPenombre; uniform vec3 uTeinte; varying vec3 vMondeP; varying vec2 vUvP;
       // Une salle de saloon, en tracé de rayon dans une boîte : la porte en est l'origine, z s'enfonce dans la pièce.
       vec3 salle(vec3 ro, vec3 rd) {
         vec3 B = vec3(4.2, 3.4, 7.5);
@@ -114,17 +124,21 @@ export function portail(repli = "jour", cible = nouvelleCible()) {
           vec3 ro = (uRepere * vec4(vMondeP, 1.0)).xyz;
           c = salle(ro, normalize(mat3(uRepere) * V)) * uTeinte;
         }
-        /* Une salle vue de la rue en plein jour : l'œil est fait au soleil, elle paraît sombre. Le soir, elle luit. Par-dessus, un voile : la pénombre
-           de la salle, plus épaisse au fond et vers les bords de la porte (là où la prise de vue est la plus fausse) ; brune le jour, ambrée le soir.
-           On devine toujours la salle, ses lampes, ses gens ; plus ses défauts. */
+        /* Une salle vue de la rue en plein jour : l'œil est fait au soleil, elle paraît sombre ; une pénombre brune, plus épaisse au fond et vers
+           les bords de la porte (là où la prise de vue est la plus fausse). On devine toujours la salle, ses lampes, ses gens ; plus ses défauts.
+           Le soir, elle luit de l'intérieur. Plus de voile posé dessus (un aplat ambré la rendait laiteuse et plate) : la prise elle-même, réchauffée,
+           ses parties claires (les lampes, ce qu'elles éclairent) plus vives que ses ombres, et une pénombre ambrée qui l'assombrit vers les bords
+           et au fond. La lumière vient de la salle ; la nuit autour est plus sombre qu'elle. */
         if (uRepli > 0.5) {
           vec2 b = abs(vUvP - 0.5) * 2.0;
           float bord = smoothstep(0.45, 1.0, max(b.x, b.y * 0.85));
           float loin = smoothstep(0.8, 6.5, prof);
-          float voile = mix(0.18 + 0.3 * loin + 0.2 * bord, 0.1 + 0.22 * loin + 0.16 * bord, uFenetres);
-          // Le jour, une pénombre brune ; le soir, la lumière des lampes, plus chaude, et un halo ambré qui monte vers les bords.
-          c = mix(c * mix(0.68, 1.0, uFenetres), vec3(0.05, 0.034, 0.022), voile * (1.0 - uFenetres));
-          c = mix(c, c * (1.0 - voile) * vec3(1.3, 0.86, 0.5) + vec3(0.07, 0.034, 0.008) * (0.3 + bord + loin), uFenetres);
+          float voile = 0.18 + 0.3 * loin + 0.2 * bord;
+          vec3 jour = mix(c * 0.68, vec3(0.05, 0.034, 0.022), voile);
+          float l = dot(c, vec3(0.3, 0.59, 0.11));
+          vec3 chaud = mix(c, l * vec3(2.0, 0.62, 0.1) + c * 0.1, uChaleur);
+          vec3 nuit = chaud * uLueur * (0.6 + 1.2 * smoothstep(0.04, 0.45, l)) * (1.0 - uPenombre * (0.75 * bord + 0.45 * loin));
+          c = mix(jour, nuit, uFenetres);
         }
         outgoingLight = c;
       }
