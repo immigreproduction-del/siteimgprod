@@ -1556,6 +1556,65 @@ export const BRUIT = bruitTexture();
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 const DECALAGES = Array.from({ length: 16 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5]);
 
+/* Le ciel et ce qui est transparent ne sont qu'une poignée d'objets (le dôme ; les persos, la poussière, les lueurs), mais chacun de ces deux passages
+   parcourait toute la scène, près de 3 000 objets, pour les trouver. Chacun a donc sa liste : les objets de sa couche, les plus hauts seulement (three.js
+   descend dans leurs enfants), refaite quand la scène change de forme : un objet ajouté ou retiré n'importe où, ou qui entre dans l'une de ces deux
+   couches ou en sort (un objet de la scène, vu à la dernière liste : un objet neuf y entrera par un ajout). À chaque image, on n'en garde que ceux dont les parents sont tous visibles ; three.js fait le reste comme avant (visible,
+   couche, cadre, tri). Un groupe qui impose son ordre (renderOrder) à ce qu'il contient : on reprend toute la scène, l'ordre resterait celui-là. */
+let formeDesScenes = 0;
+const camerasDuRendu = new WeakSet(), couchesSuivies = new WeakSet();
+for (const nom of ["add", "remove"]) {
+  const f = THREE.Object3D.prototype[nom];
+  THREE.Object3D.prototype[nom] = function (...a) { formeDesScenes += 1; return f.apply(this, a); };
+}
+// Les couches 1 et 2 (6 = leurs deux bits) ; celles des caméras de l'image changent à chaque passage, elles ne comptent pas (ni les drapeaux que three.js range en couches).
+for (const nom of ["set", "enable", "enableAll", "toggle", "disable", "disableAll"]) {
+  const f = THREE.Layers.prototype[nom];
+  THREE.Layers.prototype[nom] = function (...a) {
+    const avant = this.mask & 6;
+    const r = f.apply(this, a);
+    if ((this.mask & 6) !== avant && couchesSuivies.has(this) && !camerasDuRendu.has(this)) formeDesScenes += 1;
+    return r;
+  };
+}
+const LISTES = new WeakMap();
+// La scène à donner à three.js pour le passage d'une couche : une scène de façade dont les enfants sont la liste (leurs vrais parents ne changent pas).
+function sceneDeLaCouche(scene, couche) {
+  if (!scene.visible) return scene;
+  let L = LISTES.get(scene);
+  if (!L) LISTES.set(scene, (L = {}));
+  let l = L[couche];
+  if (!l) {
+    l = L[couche] = { forme: -1, racines: [], repli: false, facade: new THREE.Scene() };
+    l.facade.matrixWorldAutoUpdate = false;
+  }
+  if (l.forme !== formeDesScenes) {
+    l.forme = formeDesScenes;
+    l.racines = [];
+    l.repli = false;
+    const bit = 1 << couche;
+    const chercher = (o) => {
+      couchesSuivies.add(o.layers);
+      if (o !== scene && o.layers.mask & bit) {
+        l.racines.push(o);
+        for (let p = o.parent; p && p !== scene; p = p.parent) if (p.isGroup && p.renderOrder) l.repli = true;
+        return;
+      }
+      for (const e of o.children) chercher(e);
+    };
+    chercher(scene);
+  }
+  if (l.repli) return scene;
+  const vus = l.facade.children;
+  vus.length = 0;
+  for (const o of l.racines) {
+    let p = o.parent;
+    while (p && p !== scene && p.visible) p = p.parent;
+    if (p === scene) vus.push(o);
+  }
+  return l.facade;
+}
+
 export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   let q = QUALITES[qualiteId] || QUALITES.haute;
   let style = STYLES[styleId] || STYLES.net;
@@ -1876,6 +1935,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
     /* e : { temps, jour, nuit, nuages, dehors, soleilDir, soleilC, soleilL, ambCiel, ambSol, rebond, brume, brumeC, loin, lampes, bloom, dirOmbre, centre } */
     rendre(scene, camera, e, cible) {
       const info = renderer.info;
+      camerasDuRendu.add(camera.layers);
       info.autoReset = false;
       info.reset();
       renderer.autoClear = false;
@@ -1936,7 +1996,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       if (dehors) {
         camera.layers.set(2);
         renderer.setRenderTarget(rtCiel);
-        renderer.render(scene, camera);
+        renderer.render(sceneDeLaCouche(scene, 2), camera);
       }
 
       // Les matières.
@@ -2080,7 +2140,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       // Ce qui est transparent : les persos, la poussière, les lueurs.
       camera.layers.set(1);
       renderer.setRenderTarget(rtComp);
-      renderer.render(scene, camera);
+      renderer.render(sceneDeLaCouche(scene, 1), camera);
       camera.layers.set(0);
 
       // L'air.
