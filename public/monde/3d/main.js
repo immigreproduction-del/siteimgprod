@@ -8,7 +8,7 @@ import { creerVie } from "./vie.js";
 import { creerCorps, dedans, pas, prepare, solSous, RAYON } from "./physique.js";
 import { creerPerso, LUMIERE_2D } from "./perso.js";
 import { creerCiel, heureDeParis } from "./ciel.js";
-import { PIECES, pousseLaPorte, devantLaPorte, sortDeLaPiece, entreeDansLaPiece } from "./interieurs-plan.js";
+import { PIECES, pousseLaPorte, devantLaPorte, sortDeLaPiece, entreeDansLaPiece, tourDe } from "./interieurs-plan.js";
 import { construirePiece } from "./interieurs.js";
 import { construireSaloon } from "./saloon-dedans.js";
 import { creerRendu, STYLES, QUALITES } from "./rendu.js";
@@ -518,7 +518,7 @@ function placerCamera(dt) {
 
 /* Dedans, dehors. Chaque pièce est une scène à part, construite la première fois qu'on y entre ; le passage se fait dans un court fondu au noir. */
 const pieces = new Map();
-let dedansPiece = null, porteQuittee = null, passage = 0, enAttente = null, porteVisee = null, oeil = 1;
+let dedansPiece = null, porteQuittee = null, passage = 0, enAttente = null, porteVisee = null, oeil = 1, tourPiece = 0;
 const voile = document.createElement("div");
 voile.className = "voile";
 document.body.append(voile);
@@ -569,9 +569,13 @@ function changerDeMonde(cible) {
       Object.assign(corps, { x, z, y: 0, yVu: 0, solVu: 0, solY: 0, vx: 0, vy: 0, vz: 0 });
     }
     vue.dehors = { lacet: vue.lacet, tangage: vue.tangage, distance: vue.distance };
-    // On regarde la pièce dans le sens où l'on vient d'y entrer.
-    const sens = porteQuittee?.ln || [porteQuittee?.nx, porteQuittee?.nz];
-    vue.lacet = vue.lacetVise = P0.entrees ? Math.atan2(sens[0], -sens[1]) : 0;
+    /* On regarde la pièce du côté d'où l'on regardait le bâtiment : chaque pièce est tournée dans la ville (tourDe), on ramène le regard du dehors dans
+       son repère. Le plan de décor se pose sur le quart de tour le plus proche (cadres.js, viser) ; les autres caméras gardent le même regard. Et la touche
+       qu'on tient encore mène toujours du même côté : à l'écran, on continue tout droit au lieu de tourner (ou de faire demi-tour, à la banque). */
+    tourPiece = porteQuittee ? tourDe(porteQuittee) : 0;
+    vue.lacet = vue.lacetVise = vue.dehors.lacet - tourPiece;
+    if (vue.lacetC !== null && vue.lacetC !== undefined) vue.lacetC -= tourPiece;
+    cadreur.viser(vue.lacet);
     vue.tangage = P0.camera?.tangage ?? 0.5;
     vue.distance = P0.camera?.distance ?? Math.max(13, Math.min(21, Math.max(piece.p.w, piece.p.d) * 1.35));
     perso.mettreDans(piece.scene);
@@ -586,6 +590,9 @@ function changerDeMonde(cible) {
     const y = solSous(solides, x, z, (e.yMin ?? 0) > 1 ? e.yMin + 2 : 2);
     Object.assign(corps, { x, z, y, yVu: y, solVu: y, solY: y, vx: 0, vy: 0, vz: 0, ox: 0, oz: 0 });
     if (vue.dehors) Object.assign(vue, vue.dehors, { lacetVise: vue.dehors.lacet });
+    // La touche tenue en sortant mène dehors du même côté que dedans.
+    if (vue.lacetC !== null && vue.lacetC !== undefined) vue.lacetC += tourPiece;
+    tourPiece = 0;
     const quittee = dedansPiece;
     dedansPiece = null;
     perso.mettreDans(scene);

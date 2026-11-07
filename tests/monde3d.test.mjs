@@ -576,4 +576,101 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(Math.abs(aire(net) - aire(brut)) < 1e-6, "le mur couvre toujours la même surface");
 }
 
+/* Chaque pièce est posée sur son bâtiment : par sa porte, elle a la place, la taille et le sens de ce qu'on voit dehors. Ses murs tombent sur ceux de la façade,
+   ses fenêtres et ses portes sur les leurs, à leur hauteur ; et la touche qu'on tient en passant la porte mène dedans du même côté que dehors.
+   Les façades sont celles que dessinent batiments.js et sherif.js : on les fait tourner sans rien dessiner, en ne gardant que leurs murs percés. */
+{
+  const vendor = new URL("../public/monde/3d/vendor/three.module.min.js", import.meta.url).href;
+  globalThis.__PLAN = P;
+  const rien = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === "then" ? undefined : rien), apply: () => rien, construct: () => rien, set: () => true });
+  const facades = [];
+  Object.assign(globalThis, { __rien: rien, __atelier: (groupe) => new Proxy({}, { get: (t, k) => (k === "volume" ? (o) => facades.push({ id: groupe.name, groupe, ...o }) : rien) }) });
+  const sansDessin = (t) => t
+    .replace(/^import \* as THREE from .*$/m, `import * as THREE from "${vendor}";`)
+    .replace(/^import \* as P from .*$/m, "const P = globalThis.__PLAN;")
+    .replace(/^import \{ ORIGINE_SHERIF \} from .*$/m, "const { ORIGINE_SHERIF } = globalThis.__PLAN;")
+    .replace(/^import \{ atelier[^}]*\} from .*$/m, "const atelier = globalThis.__atelier, geoPoteauPorche = globalThis.__rien, geoPommeau = globalThis.__rien, geoBarreau = globalThis.__rien, MONDE = globalThis.__rien;")
+    .replace(/^import \{ (Fabrique|afficheClouee) \} from .*$/m, "const $1 = globalThis.__rien;")
+    .replace(/^import \* as K from .*$/m, "const K = globalThis.__rien;");
+  const B = await import(`data:text/javascript,${encodeURIComponent(sansDessin(source("batiments")))}`);
+  const S = await import(`data:text/javascript,${encodeURIComponent(sansDessin(source("sherif")))}`);
+  B.batiments();
+  S.sherif();
+  // Dans la ville : le bureau du shérif est tourné dans son groupe (comme pieces.js le fait pour MONDE.facades).
+  for (const f of facades) {
+    f.groupe.updateWorldMatrix(true, false);
+    const m = f.groupe.matrixWorld.elements;
+    f.contour = f.contour.map(([x, z]) => [m[0] * x + m[8] * z + m[12], m[2] * x + m[10] * z + m[14]]);
+  }
+  const src = fs.readFileSync(new URL("../public/monde/3d/interieurs-plan.js", import.meta.url), "utf8").replace(/^import ({[^}]*}) from .*$/m, "const $1 = globalThis.__PLAN;");
+  const IP = await import(`data:text/javascript,${encodeURIComponent(src + " /* façades */")}`);
+  const auBord = (poly, x, z) => {
+    let d = Infinity;
+    poly.forEach((a, i) => {
+      const b = poly[(i + 1) % poly.length], ex = b[0] - a[0], ez = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1)));
+      d = Math.min(d, Math.hypot(a[0] + ex * k - x, a[1] + ez * k - z));
+    });
+    return d;
+  };
+  for (const [id, p] of Object.entries(IP.PIECES)) {
+    if (p.surMesure) continue;
+    assert.ok(p.batiment?.length, `${id} : la pièce dit quel bâtiment elle est`);
+    const e0 = p.entrees[0];
+    // La pièce dans la ville, par sa porte (le chemin inverse de versLaPiece).
+    const [lnx, lnz] = e0.ln, phi = Math.atan2(e0.nx, e0.nz) - Math.atan2(lnx, lnz), c = Math.cos(phi), s = Math.sin(phi);
+    const enVille = ([x, z]) => [e0.x + (x - e0.lx) * c + (z - e0.lz) * s, e0.z - (x - e0.lx) * s + (z - e0.lz) * c];
+    const murs = p.contour.map(enVille);
+    const vols = facades.filter((f) => p.batiment.includes(f.id));
+    // Le corps de chaque bâtiment : son premier volume (à la gare, le hall sans l'aile des marchandises ; au Feed & Seed, sans le grand corps du second plan).
+    const corps = p.batiment.map((b) => vols.find((f) => f.id === b));
+    assert.ok(corps.every(Boolean), `${id} : son bâtiment a une façade (${p.batiment})`);
+    // Ses murs sont ceux du bâtiment : chaque angle de l'un est sur un mur de l'autre (l'aile de la gare touche le hall, sans en être).
+    for (const f of corps) for (const [x, z] of f.contour) assert.ok(auBord(murs, x, z) < 0.15, `${id} : l'angle (${x.toFixed(2)}, ${z.toFixed(2)}) du bâtiment est sur un mur de la pièce (à ${auBord(murs, x, z).toFixed(2)} m)`);
+    for (const [x, z] of murs) assert.ok(Math.min(...corps.map((f) => auBord(f.contour, x, z))) < 0.15, `${id} : l'angle (${x.toFixed(2)}, ${z.toFixed(2)}) de la pièce est sur un mur du bâtiment`);
+    // Chaque porte d'entrée est dans la façade, à sa place dedans comme dehors.
+    for (const e of p.entrees) {
+      const [x, z] = enVille([e.lx, e.lz]);
+      assert.ok(Math.hypot(x - e.x, z - e.z) < 0.15, `${id} : la porte (${e.lx}, ${e.lz}) de la pièce tombe sur celle de dehors`);
+      const ouv = vols.flatMap((f) => f.ouvertures.filter((t) => t.type !== "fenetre").map((t) => {
+        const a = f.contour[t.i], b = f.contour[(t.i + 1) % f.contour.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        return Math.hypot((a[0] + b[0]) / 2 + (t.u * (b[0] - a[0])) / -L - e.x, (a[1] + b[1]) / 2 + (t.u * (b[1] - a[1])) / -L - e.z);
+      }));
+      assert.ok(Math.min(...ouv) < 0.15, `${id} : la façade a une porte là où l'on entre (à ${Math.min(...ouv).toFixed(2)} m)`);
+    }
+    // Les fenêtres et les portes fermées de la façade sont toutes dans la pièce, sur le mur qui leur fait face, à la même place.
+    const o = IP.ouverturesPiece(p, vols);
+    const enBas = [], enHaut = [];
+    for (const f of vols) for (const t of f.ouvertures) {
+      const a = f.contour[t.i], b = f.contour[(t.i + 1) % f.contour.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const X = (a[0] + b[0]) / 2 - (t.u * (b[0] - a[0])) / L, Z = (a[1] + b[1]) / 2 - (t.u * (b[1] - a[1])) / L;
+      if (t.type !== "fenetre" && p.entrees.some((e) => Math.hypot(e.x - X, e.z - Z) < 0.9)) continue;
+      if (auBord(murs, X, Z) > 0.6) continue;
+      const y1 = t.y1 - o.sol, y0 = t.y0 - o.sol;
+      if (p.etage && y0 > p.etage.h - 0.5) enHaut.push({ X, Z, t });
+      else if (y1 <= p.h + 0.05) enBas.push({ X, Z, t, y0, y1 });
+    }
+    for (const q of enBas) {
+      const m = o.meubles.find((v) => { const [x, z] = enVille([v.x, v.z]); return Math.hypot(x - q.X, z - q.Z) < 0.1; });
+      assert.ok(m, `${id} : la ${q.t.type} de dehors en (${q.X.toFixed(2)}, ${q.Z.toFixed(2)}) est dans la pièce`);
+      assert.equal(m.t, q.t.type === "fenetre" ? "fenetre" : "portePleine", `${id} : une ${q.t.type} reste une ${q.t.type}`);
+      if (m.t === "fenetre") assert.ok(Math.abs(m.y0 - q.y0) < 0.01 && Math.abs(m.l - q.t.l) < 0.01, `${id} : la fenêtre a la largeur et l'appui de dehors`);
+    }
+    assert.equal(o.meubles.length, enBas.length, `${id} : pas de fenêtre ni de porte dedans qui ne soit pas dehors`);
+    assert.equal(o.fenetres.length + o.portes.length, enHaut.length, `${id} : les fenêtres et les portes de l'étage sont celles de dehors`);
+    // Plus aucune fenêtre posée à la main : elles viendraient en plus de celles de la façade.
+    assert.ok(!p.meubles.some((m) => m.t === "fenetre") && !p.etage?.fenetres, `${id} : les fenêtres viennent de la façade`);
+    // La touche tenue en passant la porte : la direction qu'elle donne dehors est, dans la pièce, celle que donne le lacet ramené par tourDe.
+    for (const e of p.entrees) for (const L of [0, 0.43, 2, -2.5]) {
+      const tour = IP.tourDe(e), dehors = [Math.sin(L), -Math.cos(L)], dedans = IP.versLaPiece(e, dehors[0], dehors[1], true);
+      assert.ok(Math.hypot(dedans[0] - Math.sin(L - tour), dedans[1] + Math.cos(L - tour)) < 1e-6, `${id} : on continue tout droit en entrant (lacet ${L})`);
+    }
+    // Les meubles sont dans les murs.
+    for (const m of p.meubles) {
+      if (IP.SANS_OBSTACLE.has(m.t)) continue;
+      const em = IP.emprise(m);
+      for (const [x, z] of [[em.x1, em.z1], [em.x2, em.z1], [em.x2, em.z2], [em.x1, em.z2]]) assert.ok(F.dedans(p.contour, x, z) || IP.murDe(p.contour, x, z).dist < 0.03, `${id} : ${m.t} (${m.x}, ${m.z}) est dans la pièce`);
+    }
+  }
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");
