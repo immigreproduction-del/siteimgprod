@@ -233,7 +233,7 @@
   // Le battement sourd : un bruit brun très grave et une note basse, qui montent sans claquer et s'éteignent lentement, pour se fondre
   // avec le suivant. (Le moteur du train 3D a le sien, sur son contexte : battement() dans moteurTrain3D.)
   function battement(out, { t0 = 0, vol = 0.1 }) {
-    const start = now() + t0, monte = 0.03 + Math.random() * 0.02, tient = 0.11, fin = start + monte + tient * 6;
+    const start = now() + t0, monte = 0.03 + Math.random() * 0.02, tient = 0.11, fin = start + monte + tient * 5;
     const enveloppe = (g, v) => {
       g.gain.setValueAtTime(0, start);
       g.gain.linearRampToValueAtTime(v, start + monte);
@@ -2759,7 +2759,7 @@
     function battement(t, g, pan, vit, dans) {
       const out = placeIci(g, pan);
       const k = Math.pow(clamp(vit / 12, 0.08, 1.15), 0.7) * (0.85 + 0.3 * Math.random()) * (0.42 + 0.58 * dans);
-      const monte = 0.03 + 0.02 * Math.random(), tient = 0.11, fin = t + monte + tient * 6;
+      const monte = 0.03 + 0.02 * Math.random(), tient = 0.11, fin = t + monte + tient * 5;
       const enveloppe = (gain, v) => {
         gain.gain.setValueAtTime(0, t);
         gain.gain.linearRampToValueAtTime(v, t + monte);
