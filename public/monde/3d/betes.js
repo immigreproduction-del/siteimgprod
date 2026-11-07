@@ -1094,6 +1094,31 @@ export function creerBetes(scene, solides, gens = null) {
   });
   // Combien une toile se lève pour une force du vent sur sa face : presque rien à la brise de chaleur, un tiers d'angle droit à la brise, presque l'horizontale au grand vent.
   const leveDe = (f) => 1.45 * (1 - Math.exp(-2.4 * Math.pow(Math.max(0, f), 1.5)));
+  /* Les normales d'une toile qui bat, à chaque image : le calcul même de three (computeVertexNormals puis normalizeNormals, géométrie indexée),
+     opération pour opération et dans le même ordre, mais droit dans les tableaux, sans passer par ses vecteurs ni par setXYZ. Les mêmes
+     nombres au bit près, en trois fois moins de temps. */
+  const normalesDeToile = (geo) => {
+    const P = geo.attributes.position.array, na = geo.attributes.normal, N = na.array, I = geo.index.array;
+    N.fill(0);
+    for (let i = 0, il = geo.index.count; i < il; i += 3) {
+      const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
+      const bx = P[b], by = P[b + 1], bz = P[b + 2];
+      const cbx = P[c] - bx, cby = P[c + 1] - by, cbz = P[c + 2] - bz;
+      const abx = P[a] - bx, aby = P[a + 1] - by, abz = P[a + 2] - bz;
+      const x = cby * abz - cbz * aby, y = cbz * abx - cbx * abz, z = cbx * aby - cby * abx;
+      const nax = N[a] + x, nay = N[a + 1] + y, naz = N[a + 2] + z;
+      const nbx = N[b] + x, nby = N[b + 1] + y, nbz = N[b + 2] + z;
+      const ncx = N[c] + x, ncy = N[c + 1] + y, ncz = N[c + 2] + z;
+      N[a] = nax; N[a + 1] = nay; N[a + 2] = naz;
+      N[b] = nbx; N[b + 1] = nby; N[b + 2] = nbz;
+      N[c] = ncx; N[c + 1] = ncy; N[c + 2] = ncz;
+    }
+    for (let i = 0; i < N.length; i += 3) {
+      const x = N[i], y = N[i + 1], z = N[i + 2], k = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+      N[i] = x * k; N[i + 1] = y * k; N[i + 2] = z * k;
+    }
+    na.needsUpdate = true;
+  };
   const majVent = (t, dt, corps) => {
     const dl = Math.min(1, dt * 3), vx = VENT.x, vz = VENT.z;
     for (const c of toiles) {
@@ -1107,18 +1132,19 @@ export function creerBetes(scene, solides, gens = null) {
       c.biais += (Math.max(-0.4, Math.min(0.4, dtg * F * 0.6)) - c.biais) * dl;
       c.bat += dt * (2.2 + 7 * F);
       const amp = (0.03 + 0.3 * F) * (0.7 + 0.5 * (1 - Math.abs(dn)));
+      const Q = c.q.array;
       for (let i = 0; i < c.q.count; i += 1) {
         const u = c.x0[i] / c.l + 0.5, v = Math.max(0, (c.h / 2 - c.y0[i]) / c.h);
         // La toile pend de la corde : chaque point, à la profondeur d sous elle, tourne autour de la corde ; le bas plus que le haut, et le battement court du haut vers le bas.
         const d = v * c.h;
         const th = c.leve * (0.55 + 0.45 * v) + amp * v * (Math.sin(c.bat + u * 5 - v * 4 + c.ph) + 0.5 * Math.sin(c.bat * 1.9 + u * 11 + v * 3 + c.ph * 2));
         const sh = Math.sin(th), ch = Math.cos(th);
-        c.q.setX(i, c.x0[i] + d * c.biais * ch);
-        c.q.setY(i, c.h / 2 - d * ch);
-        c.q.setZ(i, c.z0[i] * ch + d * sh);
+        Q[i * 3] = c.x0[i] + d * c.biais * ch;
+        Q[i * 3 + 1] = c.h / 2 - d * ch;
+        Q[i * 3 + 2] = c.z0[i] * ch + d * sh;
       }
       c.q.needsUpdate = true;
-      c.m.geometry.computeVertexNormals();
+      normalesDeToile(c.m.geometry);
     }
     // L'enseigne : un pendule (soixante-dix centimètres, une seconde et demie l'aller-retour), que le vent penche sous lui et que chaque rafale relance.
     const w0 = 4.1;

@@ -1032,4 +1032,38 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(C.auChargement(tous.get("REGLAGES_ROUTES").telegraphe) && !C.auChargement(tous.get("REGLAGES_ROUTES").usure), "les réglages des routes qui posent des objets ne valent qu'au chargement");
 }
 
+// Les prismes rangés par cases (physique.js, prepare) : les mêmes réponses, au bit près, que la liste lue en entier ; et ceux qu'on ajoute ensuite,
+// qui bougent, sont toujours lus.
+{
+  const entiere = (l) => { const c = [...l]; c.relief = l.relief; return c; };
+  assert.ok(solides.grille, "prepare range les prismes par cases");
+  const tous = entiere(solides);
+  let graine = 7;
+  const h = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
+  const [cx, cz] = P.versMonde(P.DEPART.x, P.DEPART.y);
+  for (let k = 0; k < 4000; k += 1) {
+    const x = cx + (h() - 0.5) * 400, z = cz + (h() - 0.5) * 300, y = h() * 12 - 1, r = h() * 0.6;
+    assert.equal(F.solSous(solides, x, z, y, r), F.solSous(tous, x, z, y, r), `le sol en (${x}, ${z}, ${y})`);
+  }
+  // On marche partout, de travers, en sautant : les deux corps restent l'un sur l'autre.
+  for (let k = 0; k < 40; k += 1) {
+    const [x0, z0] = [cx + (h() - 0.5) * 300, cz + (h() - 0.5) * 200];
+    const a = F.creerCorps(x0, z0), b = F.creerCorps(x0, z0);
+    a.y = b.y = F.solSous(solides, x0, z0, 50);
+    for (let t = 0; t < 120; t += 1) {
+      const envie = { x: Math.cos(k + t * 0.05), z: Math.sin(k * 1.7 + t * 0.03), saut: t % 40 === 0, course: k % 2 === 0 };
+      F.pas(a, envie, solides, 1 / 60);
+      F.pas(b, envie, tous, 1 / 60);
+    }
+    assert.deepEqual([a.x, a.y, a.z, a.vx, a.vy, a.vz], [b.x, b.y, b.z, b.vx, b.vy, b.vz], `la marche n° ${k}`);
+  }
+  // Un prisme ajouté après prepare (un passant, une voiture) arrête toujours, même s'il bouge.
+  const mobile = { poly: [[cx - 1, cz - 1], [cx + 1, cz - 1], [cx + 1, cz + 1], [cx - 1, cz + 1]], y0: 0, y1: 3, minX: cx - 1, maxX: cx + 1, minZ: cz - 1, maxZ: cz + 1 };
+  const avec = F.prepare(P.solides());
+  avec.push(mobile);
+  assert.equal(F.solSous(avec, cx, cz, 5), 3, "le prisme ajouté porte");
+  Object.assign(mobile, { poly: mobile.poly.map(([x, z]) => [x + 50, z]), minX: cx + 49, maxX: cx + 51 });
+  assert.equal(F.solSous(avec, cx + 50, cz, 5), 3, "il porte encore, ailleurs");
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");
