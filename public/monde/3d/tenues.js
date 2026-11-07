@@ -38,6 +38,8 @@ export const TENUES = {
   // Au 2D, la serveuse est aussi un Mochi couleur glace : ici, elle passe en rose, pour qu'on ne la prenne pas pour le shérif sans son chapeau.
   "la serveuse": { look: { p: 7, c: 1, e: 2 } },
   "le pianiste": { look: { p: 0, c: 4, e: 0 } },
+  // Le second pianiste du saloon (pianistes.js), « le professeur » : crème, moustachu, chapeau melon et fixe-manches rouges.
+  "le professeur": { look: { p: 0, c: 8, e: 1, n: 6 }, melon: ["#2a2523", "#7a2a22"], fixeManches: "#c8392c" },
   "le prisonnier": { look: { p: 0, c: 10, e: 1, a: 7 }, cowboy: "noir" },
   // Ceux qu'on ne voit que de loin en loin (directeur.js) : le télégraphiste en visière, la blanchisseuse, la fillette, le colporteur et son haut-de-forme fatigué, le prêcheur tout en noir.
   "le télégraphiste": { look: { p: 5, c: 9, e: 0, h: 2 } },
@@ -211,6 +213,54 @@ function habiller(ctx, s, H, t, p, turn, allumee) {
     chapeauCowboy(ctx, FEUTRES[t.cowboy] || FEUTRES.brun, Boolean(H.front), turn);
     ctx.restore();
   }
+  if (t.melon) {
+    ctx.save();
+    ctx.translate(x + (H.front ? turn * 2 : 1.5), haut + (H.front ? 2.2 : 0));
+    ctx.scale(u, u);
+    chapeauMelon(ctx, t.melon);
+    ctx.restore();
+  }
+}
+// Le chapeau melon : une calotte ronde, un bord étroit relevé, un ruban ; dans les unités des chapeaux (la tête fait 40 de large, le haut du crâne en y = 0).
+function chapeauMelon(ctx, [feutre, ruban]) {
+  const { tint } = window.WorldPersos.kit;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(-21, -1);
+  ctx.quadraticCurveTo(0, 5, 21, -1);
+  ctx.quadraticCurveTo(0, 1.5, -21, -1);
+  ctx.closePath();
+  ctx.fillStyle = tint(feutre, -0.1);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = ENCRE;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-14, 0);
+  ctx.bezierCurveTo(-15, -19, 15, -19, 14, 0);
+  ctx.quadraticCurveTo(0, 2.5, -14, 0);
+  ctx.closePath();
+  const gr = ctx.createLinearGradient(-12, -16, 10, 0);
+  gr.addColorStop(0, tint(feutre, 0.45));
+  gr.addColorStop(0.5, feutre);
+  gr.addColorStop(1, tint(feutre, -0.2));
+  ctx.fillStyle = gr;
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-14.2, -4.2);
+  ctx.quadraticCurveTo(0, -1.8, 14.2, -4.2);
+  ctx.lineTo(14, -0.6);
+  ctx.quadraticCurveTo(0, 1.8, -14, -0.6);
+  ctx.closePath();
+  ctx.fillStyle = ruban;
+  ctx.fill();
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(-5, -12, 3.2, 1.6, -0.5, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,.28)";
+  ctx.fill();
 }
 // La lanterne de la ronde du soir, pendue à ce que le perso tient (sa main, ou sa gueule : Mochi porte entre ses dents, comme l'arrosoir du 2D), en pixels du jeu 2D.
 function lanterne(ctx, x, y, k) {
@@ -389,16 +439,90 @@ function objetEnMain(ctx, person, objet, now, sol, milieu, k) {
   ctx.restore();
 }
 
+/* ---------------------------------------------------------------------------------------- au piano
+   Le pianiste qui joue (pianistes.js, gesteAuPiano ; perso.js dit où tombe le clavier sur la toile) : deux bras qui vont du buste aux touches, et des mains
+   qui frappent les notes qu'on entend, à leur instant ; le buste qui balance, la tête qui marque le temps, et de temps en temps un regard à la salle.
+   L'œuf n'a que des moignons de bras, qu'il garde contre lui assis : on lui dessine ses bras de pianiste, du même trait. Celui qui est du côté de la salle
+   passe devant le corps, l'autre derrière ; si le clavier est derrière lui (vu de dos), les deux passent derrière.
+   L'habituel tape : il lève haut, frappe sec, sautille sur chaque temps. Le professeur garde les mains basses et souples, et balance doucement. */
+function brasDePianiste(ctx, c, sx, sy, hx, hy, coup, manche) {
+  const { shade } = window.WorldArt;
+  ctx.lineCap = ctx.lineJoin = "round";
+  const mx = (sx + hx) / 2, my = Math.max(sy, hy) + 1.5;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.quadraticCurveTo(mx, my, hx, hy);
+  ctx.lineWidth = 9.4;
+  ctx.strokeStyle = ENCRE;
+  ctx.stroke();
+  ctx.lineWidth = 6.4;
+  ctx.strokeStyle = shade(c, -0.12);
+  ctx.stroke();
+  if (manche) {
+    // Le fixe-manches du professeur : un brassard rouge, au tiers du bras.
+    const u = 0.38, bx = (1 - u) * (1 - u) * sx + 2 * u * (1 - u) * mx + u * u * hx, by = (1 - u) * (1 - u) * sy + 2 * u * (1 - u) * my + u * u * hy;
+    const ax = hx - sx, ay = hy - sy, l = Math.hypot(ax, ay) || 1;
+    ctx.beginPath();
+    ctx.moveTo(bx - (ay / l) * 3.4, by + (ax / l) * 3.4);
+    ctx.lineTo(bx + (ay / l) * 3.4, by - (ax / l) * 3.4);
+    ctx.lineWidth = 3.6;
+    ctx.strokeStyle = ENCRE;
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = manche;
+    ctx.stroke();
+  }
+  // La main : écrasée un instant sur la touche.
+  ctx.beginPath();
+  ctx.ellipse(hx, hy, 5 + coup * 0.9, 4 * (1 - 0.28 * coup), 0, 0, Math.PI * 2);
+  ctx.fillStyle = shade(c, 0.1);
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = ENCRE;
+  ctx.stroke();
+}
+function auPiano(ctx, person, tenue, now, jeu, dessiner) {
+  const c = window.WorldArt.COLORS[person.look.c]?.body || "#50d2a0";
+  const turn0 = person.anim.turn;
+  // Le côté du clavier à l'écran (perso.js) : il y regarde ; un regard à la salle le tourne vers nous.
+  const ecran = jeu.ecran || [{ dx: -24, derriere: 0 }, { dx: -24, derriere: 0 }];
+  const s = Math.sign(ecran[0].dx + ecran[1].dx) || (turn0 >= 0 ? 1 : -1);
+  person.anim.turn = s * (1 - 0.9 * jeu.regard);
+  const saut = jeu.lourd ? 2.4 * jeu.tete : 0.9 * jeu.tete;
+  ctx.save();
+  ctx.rotate(s * (jeu.balance + (jeu.lourd ? 0.05 : 0.03)));
+  ctx.translate(0, -saut);
+  // Les deux bras partent du flanc, sous la bouche (l'œuf est tout en tête : plus haut, ils lui passaient devant les yeux), du côté du clavier.
+  const bras = jeu.mains.map((m, i) => {
+    const e = ecran[i];
+    const leve = (jeu.lourd ? 9 : 4.5) * m.haut;
+    const hx = Math.max(-36, Math.min(36, e.dx)) + (i ? 2.5 : -2.5) * s, hy = -2.5 - leve + saut;
+    return { hx, hy, sx: s * 12.5 + (i ? 1.5 : -1.5) * s, sy: -9.5 + (i ? 0.8 : -0.8), coup: m.coup, derriere: e.derriere > 0.35 };
+  });
+  // La main de la salle passe devant ; c'est la droite si le clavier est à gauche (on voit son flanc droit), sinon la gauche.
+  const devant = s < 0 ? 1 : 0;
+  for (const [i, b] of bras.entries()) if (b.derriere || i !== devant) brasDePianiste(ctx, c, b.sx, b.sy, b.hx, b.hy, b.coup, tenue.fixeManches);
+  dessiner();
+  const b = bras[devant];
+  if (!b.derriere) brasDePianiste(ctx, c, b.sx, b.sy, b.hx, b.hy, b.coup, tenue.fixeManches);
+  ctx.restore();
+  person.anim.turn = turn0;
+}
 // Dessiner un passant avec ce que son apparence du 2D n'a pas : le temps du dessin, la tête qui passe par parts.js s'habille aussi. objet : ce qu'il a en main (OBJETS).
-export function dessinerHabille(ctx, person, tenue, now, allumee = false, objet = null) {
+// jeu : il est au piano et joue (voir auPiano).
+export function dessinerHabille(ctx, person, tenue, now, allumee = false, objet = null, jeu = null) {
   const Pt = window.WorldParts;
   const k = Math.abs(ctx.getTransform().a), sol = ctx.getTransform().f, milieu = ctx.getTransform().e;
-  if (!Pt || !(tenue.cowboy || tenue.etoile || tenue.pipe)) window.WorldArt.drawCharacter(ctx, person, 0, 0, now);
-  else {
-    const front = Pt.front, p = person.look.p || 0, turn = person.anim.turn;
-    Pt.front = (c, s, H, col) => { front(c, s, H, col); habiller(c, s, H, tenue, p, turn, allumee); };
-    try { window.WorldArt.drawCharacter(ctx, person, 0, 0, now); } finally { Pt.front = front; }
-  }
+  const dessiner = () => {
+    if (!Pt || !(tenue.cowboy || tenue.etoile || tenue.pipe || tenue.melon)) window.WorldArt.drawCharacter(ctx, person, 0, 0, now);
+    else {
+      const front = Pt.front, p = person.look.p || 0, turn = person.anim.turn;
+      Pt.front = (c, s, H, col) => { front(c, s, H, col); habiller(c, s, H, tenue, p, turn, allumee); };
+      try { window.WorldArt.drawCharacter(ctx, person, 0, 0, now); } finally { Pt.front = front; }
+    }
+  };
+  if (jeu) auPiano(ctx, person, tenue, now, jeu, dessiner);
+  else dessiner();
   // persos.js retient où est la main (anim.hand, en pixels de la toile) ; l'œuf n'en dit rien, il n'a pas de lanterne.
   const main = person.anim.hand;
   if (allumee && main && main.at === now && person.look.p !== 7) {

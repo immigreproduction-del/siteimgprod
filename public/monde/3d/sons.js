@@ -10,6 +10,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import * as PL from "./plan.js";
 import { PIECES } from "./interieurs-plan.js";
+import { messagePiano, ecoute } from "./pianistes.js";
 
 // Le ?v= de sound.js dans monde/index.html : la page seule charge le même fichier.
 const SON_V = 65;
@@ -47,14 +48,16 @@ export function creerSons({ vie, camera, courbe, tunnel, corps, abord, piece, ac
     return { essieux, attelages, cheminee: +(loco.d + (loco.g.userData.cheminee ?? 2.62)).toFixed(2), longueur: rame.longueurTotale, RM: rame.loco.userData.RM ?? 0.8, rail: RAIL };
   })();
 
-  // Le saloon, pour son piano qu'on entend de la rue en passant devant (le milieu de son plan).
-  const saloon = (() => {
-    const b = PL.BATIMENTS.find((x) => x.id === "saloon");
-    if (!b?.poly) return null;
-    const xs = b.poly.map((p) => p[0]), ys = b.poly.map((p) => p[1]);
-    return PL.versMonde((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2);
-  })();
   const idPiece = (p) => (p ? Object.keys(PIECES).find((k) => PIECES[k] === p.p) ?? "piece" : "");
+  /* Le saloon et son piano (pianistes.js) : on l'entend d'après la place du perso, pas celle de la caméra. Dedans plein ; dehors par les battants, et un peu
+     au travers des murs près du piano, étouffé ; à quelques mètres, plus rien. Tout dans le repère du saloon (dedans, le perso y est déjà). */
+  const geoSaloon = { murs: PL.SALOON.m.murs, battants: PL.SALOON.m.portes.battants, piano: [-4.4, -7.45] };
+  const O = PL.ORIGINE_SALOON;
+  function ecouteDuPiano(ab) {
+    const p = piece(), lieu = idPiece(p);
+    if (ab || (p && lieu !== "saloon")) return { k: 0, f: 9000 };
+    return p ? ecoute(geoSaloon, corps.x, corps.z, { dedans: true, y: corps.y }) : ecoute(geoSaloon, corps.x - O.x, corps.z - O.z);
+  }
   const L = courbe.getLength();
   const P = new THREE.Vector3(), TG = new THREE.Vector3(), D = new THREE.Vector3(), OU = new THREE.Vector3();
   const point = (s) => courbe.getPointAt(clamp(s / L, 0, 1), P);
@@ -164,9 +167,11 @@ export function creerSons({ vie, camera, courbe, tunnel, corps, abord, piece, ac
     const m = {
       type: "armadillo3d:son", t: ici, ts, dt,
       tr: { d: t.d, v: t.v, a: aL, ang: t.angle, etat: t.etat, present: t.present, retenu: Boolean(t.retenu), reg, frein, purge },
-      ec: { s, h, lat, dr, vs: vsL, dedans: dehors ? 0 : 1, piece: piece() ? 1 : 0, tun: tunE, tunL, ech, lieu: idPiece(piece()), saloon: saloon && !piece() ? +clamp(1 - (Math.hypot(o.x - saloon[0], o.z - saloon[1]) - 9) / 30, 0, 1).toFixed(3) : 0 },
+      ec: { s, h, lat, dr, vs: vsL, dedans: dehors ? 0 : 1, piece: piece() ? 1 : 0, tun: tunE, tunL, ech, lieu: idPiece(piece()) },
       ev,
     };
+    // Le piano du saloon : qui joue, quoi, depuis quand ; et ce qu'en entend le perso.
+    { const e = ecouteDuPiano(ab); m.piano = { ...messagePiano(), k: +e.k.toFixed(3), f: Math.round(e.f) }; }
     if (n++ % 120 === 0) m.geo = geo;
     envoyer(m);
     api.dernier = m;

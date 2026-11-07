@@ -1266,13 +1266,13 @@
         every(10, 24, () => SFX.grincement(placed(out, 0.14))),
         every(14, 34, lively(() => SFX.clink(placed(out, 0.1))))];
     },
-    // Le saloon : la salle pleine, les verres, les jetons, le plancher, et le piano mécanique.
+    // Le saloon : la salle pleine, les verres, les jetons, le plancher, et le piano mécanique (dans Armadillo 3D, le piano est celui des pianistes : piano3d).
     saloon: (bus) => {
       const out = audio.createGain();
       out.gain.value = 1.2;
       out.connect(bus);
       const room = loop(out, { type: "bandpass", freq: 520, q: 0.7, vol: 0.055 });
-      return [room, saloonPiano(out), lfo(room.gain.gain, 0.09, 0.02), hush(room, 0.055),
+      return [room, ...(scene3D ? [] : [saloonPiano(out)]), lfo(room.gain.gain, 0.09, 0.02), hush(room, 0.055),
         every(2.5, 7, lively(() => SFX.chatter(placed(out, 0.4), Math.random() < 0.4 ? 2 : 1))),
         every(3, 8, lively(() => SFX.clink(placed(out, 0.2)))),
         every(6, 15, lively(() => SFX.jetons(placed(out, 0.3)))),
@@ -1834,6 +1834,142 @@
   }
   // L'air qui passe en ce moment, à l'heure de l'horloge commune.
   const pianoTune = (seconds) => (saloonTune ? pianoPlace(seconds).tune : -1);
+
+  /* Le piano du saloon d'Armadillo 3D. La 3D décide de tout (3d/pianistes.js) : qui joue, quel air, à quelle heure il a commencé, et elle envoie la
+     partition elle-même, note à note, jouée à sa façon (l'habituel tape tout, le professeur nuance) ; les mains du pianiste frappent ces mêmes notes.
+     Ici on la joue telle quelle, à l'heure dite, sur un piano droit un peu désaccordé : deux cordes par note, un rien l'une de l'autre, le son clair au
+     coup de marteau qui s'assourdit en tenant ; l'étouffoir à la fin de la note (la pédale, c'est la partition qui la fait, en tenant les notes).
+     Puis l'étouffé de la distance (les battants, les murs) et le volume, d'après la place du perso, que la 3D calcule aussi.
+     ctx : le contexte (celui du Kafmonde, ou un OfflineAudioContext pour les essais) ; quand(ms) : l'heure du contexte pour une heure de la 3D. */
+  const ondesPiano = new WeakMap();
+  function ondePiano(ctx) {
+    let o = ondesPiano.get(ctx);
+    if (!o) {
+      // Les harmoniques d'une corde frappée : fortes d'abord, puis vite plus faibles, avec un creux là où frappe le marteau (vers la septième).
+      const n = 24, re = new Float32Array(n), im = new Float32Array(n);
+      for (let h = 1; h < n; h += 1) im[h] = (1 / h ** 1.25) * Math.abs(Math.sin((h * Math.PI) / 7.3)) ** 0.6;
+      o = ctx.createPeriodicWave(re, im);
+      ondesPiano.set(ctx, o);
+    }
+    return o;
+  }
+  function cordesDuPiano(ctx, out, t0, m, d, v, brillance, vivantes) {
+    const f = 440 * 2 ** ((m - 69) / 12);
+    // Le désaccord : chaque note a le sien, toujours le même (de 3 à 10 cents entre ses deux cordes), et sa justesse à elle, à peine fausse.
+    const ecartC = 3 + ((m * 37) % 8), juste = ((m * 53) % 7) - 3;
+    const tenue = Math.max(0.5, 3.2 - (m - 36) * 0.045);
+    const crete = 0.1 * Math.max(0.05, v) ** 1.5;
+    const corps = ctx.createGain(), etouffoir = ctx.createGain(), filtre = ctx.createBiquadFilter();
+    filtre.type = "lowpass";
+    filtre.Q.value = 0.4;
+    filtre.frequency.setValueAtTime(Math.min(15000, f * (3 + 10 * v * brillance)), t0);
+    filtre.frequency.setTargetAtTime(Math.min(7000, f * 2.4), t0 + 0.005, 0.18 + 0.2 * brillance);
+    corps.gain.setValueAtTime(0, t0);
+    corps.gain.linearRampToValueAtTime(crete, t0 + 0.004);
+    corps.gain.setTargetAtTime(crete * 0.4, t0 + 0.004, 0.07);
+    corps.gain.setTargetAtTime(0, t0 + 0.09, tenue / 5);
+    const fin = t0 + Math.max(0.07, d);
+    etouffoir.gain.setValueAtTime(1, fin);
+    etouffoir.gain.setTargetAtTime(0, fin, 0.045 + 0.04 * (m < 48 ? 1 : 0));
+    filtre.connect(corps);
+    corps.connect(etouffoir);
+    etouffoir.connect(out);
+    const onde = ondePiano(ctx), oscs = [];
+    for (const c of [juste - ecartC / 2, juste + ecartC / 2]) {
+      const o = ctx.createOscillator();
+      o.setPeriodicWave(onde);
+      o.frequency.value = f;
+      o.detune.value = c;
+      o.connect(filtre);
+      o.start(t0);
+      o.stop(fin + 0.35);
+      oscs.push(o);
+    }
+    vivantes?.push({ t0, fin: fin + 0.35, oscs, etouffoir });
+  }
+  function moteurPiano3D(ctx, sortie, { quand, airs = new Map() }) {
+    // Les notes → l'étouffé de la distance → le volume → la sortie.
+    const mur = ctx.createBiquadFilter();
+    mur.type = "lowpass";
+    mur.frequency.value = 9000;
+    mur.Q.value = 0.5;
+    const volume = ctx.createGain();
+    volume.gain.value = 0;
+    mur.connect(volume);
+    volume.connect(sortie);
+    // Ce qui est joué : [id, at, fin] (ms ; fin 0 : en boucle). Pour chaque air, jusqu'où ses notes sont programmées, et celles qui sonnent ou vont sonner.
+    let jeu = [], qui = 0, brillance = 0.5;
+    const suivis = new Map();
+    const AVANCE = 0.3;
+    function couper(cle, t) {
+      const s = suivis.get(cle);
+      if (!s) return;
+      for (const n of s.vivantes) {
+        if (n.fin < t) continue;
+        if (n.t0 > t) for (const o of n.oscs) { try { o.stop(t); } catch {} }
+        else n.etouffoir.gain.setTargetAtTime(0, t, 0.06);
+      }
+      suivis.delete(cle);
+    }
+    // Programmer les notes de [de, jusqua] (heure du contexte) : chaque tour de l'air, chaque note dans la fenêtre.
+    function programmer(de, jusqua) {
+      if (!qui) return;
+      for (const [id, at, fin] of jeu) {
+        const a = airs.get(id);
+        if (!a) continue;
+        const cle = `${id}@${at}`;
+        let s = suivis.get(cle);
+        if (!s) { s = { jusqua: de, vivantes: [] }; suivis.set(cle, s); }
+        const t0 = quand(at), tFin = fin ? quand(fin) : Infinity, l = a.l, n = a.n;
+        const debut = Math.max(s.jusqua, de, t0), finF = Math.min(jusqua, tFin);
+        if (finF <= debut) { s.jusqua = Math.max(s.jusqua, jusqua); continue; }
+        for (let k = Math.max(0, Math.floor((debut - t0) / l)); t0 + k * l < finF; k += 1) {
+          const base = t0 + k * l;
+          for (let i = 0; i < n.length; i += 5) {
+            const t = base + n[i];
+            if (t < debut || t >= finF) continue;
+            cordesDuPiano(ctx, mur, t, n[i + 1], Math.min(n[i + 2], tFin - t), n[i + 3], brillance, s.vivantes);
+          }
+        }
+        s.jusqua = finF;
+        s.vivantes = s.vivantes.filter((x) => x.fin > de);
+      }
+    }
+    return {
+      airs,
+      programmer,
+      // L'état reçu de la 3D (pianistes.js, messagePiano) et l'écoute : k (0 à 1), f (Hz).
+      recevoir(pi, maintenant = ctx.currentTime) {
+        if (pi.airs) for (const [id, a] of Object.entries(pi.airs)) airs.set(id, a);
+        const cles = new Set((pi.qui ? pi.jeu : []).map(([id, at]) => `${id}@${at}`));
+        for (const cle of [...suivis.keys()]) if (!cles.has(cle)) couper(cle, maintenant);
+        qui = pi.qui;
+        jeu = pi.qui ? pi.jeu : [];
+        brillance = 0.45 + 0.4 * (pi.dur || 0);
+        const k = Math.max(0, Math.min(1, pi.k ?? 0));
+        volume.gain.setTargetAtTime(BASE_PIANO * k * k * 10 ** ((pi.vol || 0) / 20), maintenant, 0.12);
+        mur.frequency.setTargetAtTime(Math.max(200, Math.min(12000, pi.f || 9000)), maintenant, 0.12);
+        programmer(maintenant, maintenant + AVANCE);
+      },
+      taire(t = ctx.currentTime) {
+        for (const cle of [...suivis.keys()]) couper(cle, t);
+        volume.gain.setTargetAtTime(0, t, 0.1);
+        setTimeout(() => { try { volume.disconnect(); } catch {} }, 1200);
+      },
+    };
+  }
+  // Le niveau du piano : le professeur, dans la salle, sonne comme l'ancien piano du saloon, à 1 dB près (mesuré hors ligne) ; l'habituel, lui, joue plus fort.
+  const BASE_PIANO = 0.6;
+  /* Pour les essais, sans rien écouter : une partition (celle de pianistes.js, interpreter) rendue dans un OfflineAudioContext, à l'écoute k, f et à la
+     force vol (dB). Rend le buffer. */
+  async function pianoHorsLigne(p, { duree = p.l, k = 1, f = 9000, vol = 0, dur = 0, sampleRate = 44100 } = {}) {
+    const ctx = new OfflineAudioContext(1, Math.ceil((duree + 1.5) * sampleRate), sampleRate);
+    const airs = new Map([[p.id, { n: p.n, l: p.l }]]);
+    const moteur = moteurPiano3D(ctx, ctx.destination, { quand: (ms) => ms / 1000, airs });
+    moteur.recevoir({ qui: 1, jeu: [[p.id, 0, duree * 1000]], k, f, vol, dur }, 0);
+    moteur.programmer(0, duree + 0.01);
+    return ctx.startRendering();
+  }
   // Un autre disque : il part tout de suite (la mesure en cours finit sous le scratch).
   function setRecord(n) {
     if (n === kafeRecord) return;
@@ -3087,34 +3223,28 @@
   const train3d = (() => {
     let moteur = null, source = null, attente = 0, ancienne = null, dernier = 0, sortie = null;
     /* L'ambiance d'Armadillo 3D : dehors, celle d'Armadillo (le vent, les cigales ou les grillons, un corbeau, le coyote la nuit) ; au
-       saloon, la salle et son piano ; dans les autres maisons, une pièce calme. L'air western de la zone continue dessous. En passant
-       devant le saloon, on entend son piano par les battants, de plus en plus en approchant. */
-    let lieuVu = null, piano = null, pianoG = null, pianoLoin = 0;
+       saloon, la salle (sans son piano mécanique) ; dans les autres maisons, une pièce calme. L'air western de la zone continue dessous.
+       Le piano du saloon est celui de la 3D (moteurPiano3D) : il ne joue que quand quelqu'un est assis au piano, et ne s'entend que du
+       saloon, de son porche et devant ses battants, d'après la place du perso (3d/pianistes.js, ecoute). */
+    let lieuVu = null, piano = null, pianoMuet = 0;
+    const airsDuPiano = new Map();
     const ambianceDe = (lieu) => (!lieu ? "armadillo" : lieu === "saloon" ? "saloon" : "sherif");
     function arreterPiano() {
-      if (!piano) return;
-      piano.stop();
-      const g = pianoG;
-      setTimeout(() => g.disconnect(), 1500);
-      piano = pianoG = null;
-      pianoLoin = 0;
+      piano?.taire();
+      piano = null;
+      pianoMuet = 0;
     }
-    function pianoDehors(k) {
-      if (k > 0.01 && !piano) {
-        pianoG = audio.createGain();
-        pianoG.gain.value = 0;
-        const battants = audio.createBiquadFilter();
-        battants.type = "lowpass";
-        battants.frequency.value = 1500;
-        battants.connect(pianoG);
-        pianoG.connect(ambBus);
-        piano = saloonPiano(battants);
-      }
+    function pianoDu3D(pi) {
+      if (!pi) return;
+      if (pi.airs) for (const [id, a] of Object.entries(pi.airs)) airsDuPiano.set(id, a);
+      const entendu = pi.qui && pi.k > 0;
+      if (entendu && !piano) piano = moteurPiano3D(audio, ambBus, { quand, airs: airsDuPiano });
       if (!piano) return;
-      pianoG.gain.setTargetAtTime(0.9 * k * k, audio.currentTime, 0.4);
-      if (k > 0.01) pianoLoin = 0;
-      else if (!pianoLoin) pianoLoin = ep();
-      else if (ep() - pianoLoin > 4000) arreterPiano();
+      piano.recevoir(pi);
+      // Personne au piano, ou trop loin : quatre secondes, et l'on rend ses voix.
+      if (entendu) pianoMuet = 0;
+      else if (!pianoMuet) pianoMuet = ep();
+      else if (ep() - pianoMuet > 4000) arreterPiano();
     }
     const ep = () => performance.timeOrigin + performance.now();
     // L'image vue par la 3D s'affiche un peu après qu'elle l'a calculée ; le son, lui, sort avec le retard de la carte son.
@@ -3152,7 +3282,7 @@
       dernier = ep();
       const amb = ambianceDe(m.ec?.lieu);
       if (amb !== lieuVu) { lieuVu = amb; startAmbience(amb); }
-      pianoDehors(m.ec?.saloon || 0);
+      pianoDu3D(m.piano);
       moteur.recevoir(m);
     }
     addEventListener("message", (e) => {
@@ -3182,6 +3312,9 @@
         sondes.forEach((x) => x.noeud.disconnect(x.an));
         return { train: dB(sondes[0]), sortie: dB(sondes[1]), gainGeneral: +master.gain.value.toFixed(4), volume: settings.volume, coupe: settings.muted };
       },
+      // Le piano de la 3D, hors ligne : une partition de 3d/pianistes.js (interpreter), à l'écoute { k, f, vol, dur }.
+      pianoHorsLigne,
+      get piano() { return piano; },
       async horsLigne(messages, { sampleRate = 44100, depuis = null, jusque = null } = {}) {
         const liste = messages.filter((m) => (depuis === null || m.t >= depuis) && (jusque === null || m.t <= jusque));
         if (!liste.length) return null;

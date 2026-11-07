@@ -1193,4 +1193,87 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   // La cabane du chemin de Coot's est fondue, telle quelle.
   assert.match(source("environs"), /K\.fusionnerTelQuel\(cabane\(\)\)/, "la cabane est fondue");
 }
+/* Le piano du saloon (pianistes.js). Les partitions : chaque air tombe juste sur ses mesures, et chaque note longue posée sur un temps est dans l'accord,
+   ou de passage (par degrés conjoints, des deux côtés) ; ce qui est joué reste sur le clavier. Les pianistes : qui joue quand, la musique qui s'arrête quand
+   personne n'est au piano, l'habituel chassé qui reste parti, le professeur seul la nuit. L'écoute : pleine dans la salle, étouffée aux battants, rien dans la rue. */
+{
+  const Pi = await import(`data:text/javascript,${encodeURIComponent(source("pianistes"))}`);
+  for (const [id, air] of Object.entries(Pi.AIRS)) {
+    const M = Pi.mesures(air);
+    assert.ok(Math.abs(air.melodie.reduce((s, [, d]) => s + d, 0) - M.length * air.temps) < 1e-9, `${air.nom} : la mélodie remplit ses ${M.length} mesures`);
+    let pos = 0;
+    const notes = air.melodie.map(([m, d]) => { const n = { m, d, pos }; pos += d; return n; }).filter((n) => n.m);
+    notes.forEach((n, i) => {
+      const a = Pi.accordA(air, M, n.pos);
+      if (!a || n.d < 1 || Math.abs(n.pos - Math.round(n.pos)) > 1e-9 || a.pcs.includes(n.m % 12)) return;
+      const pas = (x, y) => x && y && x.m !== y.m && Math.abs(x.m - y.m) <= 2;
+      assert.ok(pas(notes[i - 1], n) && pas(n, notes[i + 1]), `${air.nom}, mesure ${Math.floor(n.pos / air.temps) + 1} : une note longue hors de l'accord ${a.nom}, et pas de passage`);
+    });
+    for (const style of ["fin", "lourd", "joueur"]) {
+      const p = Pi.interpreter(id, style), n = p.n;
+      assert.ok(n.length > 0 && n.length % 5 === 0 && p.l > 0, `${air.nom} (${style}) : une partition`);
+      for (let i = 0; i < n.length; i += 5) {
+        assert.ok(n[i] >= 0 && n[i] < p.l + 0.05 && (i === 0 || n[i] >= n[i - 5]), `${air.nom} (${style}) : les notes dans l'ordre, dans l'air`);
+        assert.ok(n[i + 1] >= 24 && n[i + 1] <= 100 && n[i + 2] > 0 && n[i + 3] > 0 && n[i + 3] <= 1, `${air.nom} (${style}) : une note jouable`);
+      }
+    }
+  }
+  // L'habituel tape : à air égal, ses notes sont bien plus fortes que celles du professeur.
+  const energie = (p) => { let s = 0; for (let i = 3; i < p.n.length; i += 5) s += p.n[i] ** 3; return s / p.l; };
+  assert.ok(energie(Pi.interpreter("susanna", "lourd")) > 2 * energie(Pi.interpreter("susanna", "fin")), "l'habituel joue bien plus fort");
+
+  // Les pianistes, minute après minute (le hasard fixé au milieu : les durées sont celles des réglages).
+  const Pn = Pi.PIANO, R = Pi.REGLAGES_PIANO;
+  const remettre = (heure) => { Object.assign(Pn, { pret: false, etat: "vide", qui: null, part: null, vient: null, jeu: [], chasseJusqua: 0, joueurAssis: false, dernier: null, hasard: () => 0.5 }); Pi.majPiano(0, 0, heure); };
+  let ms = 0;
+  const avancer = (s, heure, voir = () => {}) => { for (let t = 0; t < s; t += 0.5) { ms += 500; Pi.majPiano(0.5, ms, heure); voir(); } };
+  const muet = () => { if (Pn.etat !== "joue") assert.equal(Pn.jeu.length, 0, `personne au piano (${Pn.etat}) : pas de musique`); };
+  remettre(14);
+  assert.equal(Pn.qui, "habituel", "l'après-midi, l'habituel joue");
+  assert.ok(Number.isFinite(Pn.jeu[0].p.l) && Pn.jeu[0].fin === Infinity, "il joue son air en boucle");
+  // Quatre demandes : il s'en va ; le piano se tait ; c'est le professeur qui vient, et l'habituel ne revient pas avant son heure.
+  assert.equal(Pi.demanderAir(ms).reponse, "reprend");
+  Pi.demanderAir(ms); Pi.demanderAir(ms);
+  const chasse = Pi.demanderAir(ms);
+  assert.equal(chasse.reponse, "chasse", "à la quatrième demande, il s'en va");
+  assert.equal(Pi.messagePiano().qui, 0, "le son sait que personne ne joue");
+  const parti = ms;
+  let silence = 0, revenu = null, vu = new Set();
+  avancer(R.chasse.v * 60 * 3, 14, () => { muet(); if (!Pn.qui) silence += 0.5; else vu.add(Pn.qui); if (Pn.qui === "habituel" && revenu === null) revenu = ms; });
+  assert.ok(silence >= R.silence.v * 0.5, `le piano reste muet un vrai moment (${silence} s)`);
+  assert.ok(vu.has("second"), "le professeur prend la suite");
+  assert.ok(revenu !== null && revenu - parti >= R.chasse.v * 60000 * (1 - R.ecart.v), `l'habituel revient, mais pas avant son heure (${((revenu - parti) / 60000).toFixed(1)} min)`);
+  // Le perso au tabouret : la musique reprend avec lui ; il se lève, elle s'arrête.
+  remettre(14);
+  Pi.demanderAir(ms); Pi.demanderAir(ms); Pi.demanderAir(ms); Pi.demanderAir(ms);
+  Pi.joueurAuPiano(true, ms);
+  assert.equal(Pn.qui, "joueur");
+  assert.ok(Pn.jeu.length === 1, "le perso joue");
+  avancer(300, 14);
+  assert.equal(Pn.qui, "joueur", "tant qu'il est au piano, personne ne vient le déloger");
+  Pi.joueurAuPiano(false, ms);
+  assert.equal(Pn.jeu.length, 0, "il se lève : la musique s'arrête");
+  // La nuit, le professeur seul, ses airs lents.
+  remettre(3);
+  vu = new Set();
+  avancer(3600, 3, () => { muet(); if (Pn.qui) vu.add(Pn.qui); if (Pn.qui === "second") assert.ok(Pi.REPERTOIRE.nuit.includes(Pn.jeu[0]?.p.air), "la nuit, ses airs lents"); });
+  assert.deepEqual([...vu], ["second"], "la nuit, seul le professeur joue");
+  // Les mains frappent les notes : à l'instant d'une note, la main est sur la touche.
+  remettre(20);
+  const j = Pn.jeu[0], g = Pi.gestesDe(j.p), t = g[1].t[5];
+  const geste = Pi.gesteAuPiano("second", j.at + t * 1000);
+  assert.ok(geste.mains[1].haut < 0.05 && geste.mains[1].coup > 0.4, "à l'instant d'une note, la main droite frappe");
+
+  // L'écoute, d'après la place du perso (repère du saloon).
+  const geo = { murs: P.SALOON.m.murs, battants: P.SALOON.m.portes.battants, piano: [-4.4, -7.45] };
+  const b = geo.battants, dehors = (d) => [b.x - Math.SQRT1_2 * d, b.z + Math.SQRT1_2 * d];
+  assert.equal(Pi.ecoute(geo, -4.4, -6.5, { dedans: true }).k, 1, "près du piano : plein");
+  assert.ok(Pi.ecoute(geo, 0, 0, { dedans: true }).k > 0.9, "dans la salle : plein");
+  const seuil = Pi.ecoute(geo, ...dehors(0.6));
+  assert.ok(seuil.k > 0.4 && seuil.k < 0.7 && seuil.f <= R.etouffe.v * 1.3, "devant les battants : étouffé");
+  assert.ok(Pi.ecoute(geo, ...dehors(3)).k < seuil.k * 0.7, "sur le porche : plus loin, moins fort");
+  assert.equal(Pi.ecoute(geo, ...dehors(R.porte.v + 0.5)).k, 0, "quelques mètres plus loin : plus rien");
+  const [rx, rz] = P.versMonde(P.DEPART.x, P.DEPART.y);
+  assert.equal(Pi.ecoute(geo, rx - P.ORIGINE_SALOON.x, rz - P.ORIGINE_SALOON.z).k, 0, "rien depuis la grande rue");
+}
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

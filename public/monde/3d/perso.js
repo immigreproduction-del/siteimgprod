@@ -226,9 +226,11 @@ export function creerFigurant(scene, graine, qui = null) {
     oeil: null,
     // Le siège où il est assis, s'il a un dossier : voir DOSSIER_CHAISE.
     dossier: null,
-    /* objet : ce qu'il a en main (OBJETS, tenues.js : un balai, un seau, un télégramme…). penche : [x, z], le vent qu'il prend (sa force, de 0 à 1, dans sa direction) :
+    /* jeu : il est au piano et joue (pianistes.js, gesteAuPiano, plus clavier : [x, z] le milieu des touches, long : leur sens) ; sa toile est alors
+       redessinée une image sur deux, pour que les mains tombent sur les notes.
+       objet : ce qu'il a en main (OBJETS, tenues.js : un balai, un seau, un télégramme…). penche : [x, z], le vent qu'il prend (sa force, de 0 à 1, dans sa direction) :
        il se penche dedans, par crans, pour que la toile ne soit pas redessinée à chaque souffle (voir gens.js). */
-    objet: null, penche: null,
+    objet: null, penche: null, jeu: null,
     geste(nom, now, ms) { const g = window.WorldGestes?.LIST.findIndex((l) => l.id === nom) ?? -1; person.gesture = g >= 0 ? { g, at: now, until: now + ms } : null; },
     mimique(e, now, ms) { person.emote = e >= 0 ? { e, at: now, until: now + ms } : null; },
     montrer(oui) {
@@ -278,13 +280,22 @@ export function creerFigurant(scene, graine, qui = null) {
       anim.breath += dt;
       if (now > anim.blinkAt) { anim.blinkUntil = now + 130; anim.blinkAt = now + 1800 + Math.random() * 4200; }
       compte += 1;
-      if ((pres && compte % 10 === 0) || !dessine) {
+      const jeu = this.jeu;
+      if (jeu) {
+        // Le clavier vu d'ici : pour chaque main, de combien sa touche est à côté de lui sur l'écran (en pixels du jeu 2D), et si elle est derrière lui.
+        const rx = -vd.z, rz = vd.x;
+        jeu.ecran = jeu.mains.map((m) => {
+          const ex = jeu.clavier[0] + jeu.long[0] * m.x * 0.55 - x, ez = jeu.clavier[1] + jeu.long[1] * m.x * 0.55 - z;
+          return { dx: (ex * rx + ez * rz) / METRES_PAR_PIXEL, derriere: (ex * vd.x + ez * vd.z) / Math.max(0.1, Math.hypot(ex, ez)) };
+        });
+      }
+      if ((pres && compte % (jeu ? 2 : 10) === 0) || !dessine) {
         dessine = true;
         ctx.clearRect(0, 0, TOILE_FIG, TOILE_FIG);
         ctx.save();
         ctx.translate(TOILE_FIG / 2, TOILE_FIG - PIEDS_FIG);
         ctx.scale(ZOOM_FIG, ZOOM_FIG);
-        dessinerHabille(ctx, person, tenue, now, this.lanterne, this.objet);
+        dessinerHabille(ctx, person, tenue, now, this.lanterne, this.objet, jeu);
         ctx.restore();
         texture.needsUpdate = true;
       }
