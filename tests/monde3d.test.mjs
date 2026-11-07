@@ -118,6 +118,84 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok((Math.min(...perron) - bordQuai) * P.ECHELLE > 6.5, "le quai est profond devant le perron");
 }
 
+/* La voie ne se franchit pas (plan.js, BORD_VOIE ; physique.js, retenir) : depuis le quai, on ne descend pas sur la voie ; nulle part on ne passe
+   de l'autre côté, ni aux passages à niveau, ni en sautant. On s'arrête au bord et l'on glisse le long. La montée dans le train marche toujours. */
+{
+  const B = P.BORD_VOIE;
+  const marcheL = (corps, x, z, secondes, saut = false, garde = null) => {
+    for (let t = 0; t < secondes; t += 1 / 60) {
+      F.pas(corps, { x, z, saut: saut && Math.floor(t * 3) % 2 === 0 }, solides, 1 / 60, P.LIMITES);
+      if (garde) garde(corps);
+    }
+  };
+  // De quel côté de l'axe de la voie : positif du côté de la ville.
+  const cote = (x, z) => {
+    let m = Infinity, s = 0;
+    for (let i = 1; i < B.axe.length; i += 1) {
+      const [ax, az] = B.axe[i - 1], [bx, bz] = B.axe[i];
+      if (Math.abs(ax - x) > 40 || Math.abs(az - z) > 40) continue;
+      const vx = bx - ax, vz = bz - az, l = Math.hypot(vx, vz), t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (l * l)));
+      const d = Math.hypot(x - ax - vx * t, z - az - vz * t);
+      if (d < m) { m = d; s = ((x - ax) * vz - (z - az) * vx) / l; }
+    }
+    return s;
+  };
+  const jamaisDeLAutreCote = (nom) => (c) => assert.ok(cote(c.x, c.z) > 0.5, `${nom} : le perso a passé la voie (${c.x.toFixed(2)}, ${c.z.toFixed(2)})`);
+
+  // Depuis le quai, droit vers la voie : on s'arrête au bord des planches, sans en tomber ; poussé en biais, on glisse le long, sans à-coup.
+  const bord = P.versMonde(66, 0)[0];
+  const q = depuis(100, 300);
+  q.y = 0.6;
+  marcheL(q, -1, 0, 4, false, jamaisDeLAutreCote("quai"));
+  assert.ok(Math.abs(q.x - (bord + F.RAYON)) < 0.02 && Math.abs(q.y - 0.6) < 0.01, `on s'arrête au bord du quai, dessus (x = ${q.x}, y = ${q.y})`);
+  const z0 = q.z, xs = [];
+  marcheL(q, -0.7, -0.7, 2, false, (c) => xs.push(c.x));
+  assert.ok(q.z < z0 - 4, `poussé en biais, on glisse le long du bord (${(z0 - q.z).toFixed(2)} m)`);
+  assert.ok(Math.max(...xs) - Math.min(...xs) < 0.005, "sans trembler");
+
+  // Un point de l'autre côté de la voie (la porcherie) : inatteignable, quel que soit l'endroit d'où l'on part, en marchant, en courant ou en sautant.
+  const [px, pz] = P.versMonde(0, 130);
+  assert.ok(cote(px, pz) < -3, "la porcherie est bien de l'autre côté");
+  const departs = [[...P.versMonde(100, 300), 0.6], [...P.versMonde(80, 520), 0.6], [...P.versMonde(120, 20), 0], [...P.versMonde(100, 640), 0]];
+  // Et devant chaque passage à niveau, côté ville, la route droit sur la barrière.
+  for (const b of B.barrieres) departs.push([b.x + b.nx * 6, b.z + b.nz * 6, null, [-b.nx, -b.nz]]);
+  for (const [x, z, y, dir] of departs) {
+    const c = F.creerCorps(x, z);
+    c.y = y ?? F.solSous(solides, x, z, 50);
+    const [vx, vz] = dir ?? [px - x, pz - z], l = Math.hypot(vx, vz);
+    marcheL(c, vx / l, vz / l, 6, true, jamaisDeLAutreCote(`depuis (${x.toFixed(0)}, ${z.toFixed(0)})`));
+    assert.ok(cote(c.x, c.z) > 2, `on reste du côté de la ville (${c.x.toFixed(2)}, ${c.z.toFixed(2)})`);
+  }
+  // Tout le long de la voie, aussi loin qu'on marche : poussé vers les rails, on s'arrête avant.
+  for (let i = 0; i < B.pts.length; i += 150) {
+    const [x, z] = B.pts[i], [nx, nz] = B.nor[i];
+    if (Math.abs(x) > 1440 || Math.abs(z) > 1440) continue;
+    const c = F.creerCorps(x + nx * 5, z + nz * 5);
+    c.y = F.solSous(solides, c.x, c.z, 500);
+    marcheL(c, -nx, -nz, 3, false, jamaisDeLAutreCote(`le long de la voie, au point ${i}`));
+  }
+
+  /* La montée dans le train (main.js) : contre le bord du quai, on est à portée des portes d'une voiture à quai (porteProche : 2,3 m d'un point
+     à ZV + 0,3 m de l'axe), et là où l'on en redescend (descendre : ZV + 1,05 m ; descendreSeul : 2,9 m), on reste où l'on est posé, à Armadillo
+     comme à Mercer Station. */
+  const [, LV, ZV] = source("train").match(/const LV = ([\d.]+), ZV = ([\d.]+)/).map(Number);
+  assert.ok(LV > 10, "les mesures des voitures se lisent dans train.js");
+  const axeQuai = B.axe.find(([x, z]) => Math.abs(z - q.z) < 0.6)[0];
+  assert.ok(Math.abs(q.x - (axeQuai + ZV + 0.3)) < 2.3 - 0.5, `contre le bord du quai, la porte est à portée (${(q.x - axeQuai - ZV - 0.3).toFixed(2)} m)`);
+  for (const [nom, lx, lz] of [["Armadillo", ...P.versMonde(80, 260)], ["Mercer Station", -851, 551]]) {
+    let i = 0, m = Infinity;
+    B.axe.forEach(([x, z], k) => { const d = Math.hypot(x - lx, z - lz); if (d < m) { m = d; i = k; } });
+    for (const d of [ZV + 1.05, 2.9]) {
+      const [ax, az] = B.axe[i], [nx, nz] = B.nor[i];
+      const c = F.creerCorps(ax + nx * d, az + nz * d);
+      c.y = F.solSous(solides, c.x, c.z, 500);
+      const [x0, z0b] = [c.x, c.z];
+      marcheL(c, 0, 0, 1);
+      assert.ok(Math.hypot(c.x - x0, c.z - z0b) < 0.01, `${nom} : descendu à ${d.toFixed(2)} m de l'axe, on n'est pas déplacé`);
+    }
+  }
+}
+
 // Le bazar ne bouche ni la grande rue, ni les portes de la gare.
 {
   const c = depuis(240, 365);

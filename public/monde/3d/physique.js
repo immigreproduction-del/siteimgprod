@@ -83,6 +83,60 @@ function repousse(solides, c) {
   }
 }
 
+/* Une ligne qu'on ne franchit pas (plan.js, BORD_VOIE : le bord de la voie). pts : ses points, dans l'ordre ; le côté permis est à leur gauche
+   (d'un point (ax, az) au suivant (bx, bz), la normale qui y mène est (bz - az, ax - bx)). Le perso s'arrête à son RAYON de la ligne et glisse le long,
+   comme contre un mur, sans y perdre de vitesse ; loin d'elle, rien ne se passe. Les segments sont rangés par cases : on ne lit que ceux de la sienne. */
+const CASE_LIGNE = 16;
+const cleLigne = (x, z) => (Math.floor(x / CASE_LIGNE) + 3000) * 8000 + Math.floor(z / CASE_LIGNE) + 3000;
+function grilleDeLigne({ pts }) {
+  const segs = [];
+  for (let i = 1; i < pts.length; i += 1) {
+    const [ax, az] = pts[i - 1], [bx, bz] = pts[i], L = Math.hypot(bx - ax, bz - az) || 1e-6;
+    segs.push({ ax, az, bx, bz, nx: (bz - az) / L, nz: (ax - bx) / L });
+  }
+  // Au sommet de deux segments, le côté se lit sur la moyenne de leurs normales.
+  segs.forEach((g, i) => {
+    const av = segs[i - 1] ?? g, ap = segs[i + 1] ?? g;
+    const sa = [g.nx + av.nx, g.nz + av.nz], sb = [g.nx + ap.nx, g.nz + ap.nz], la = Math.hypot(...sa) || 1, lb = Math.hypot(...sb) || 1;
+    g.na = [sa[0] / la, sa[1] / la];
+    g.nb = [sb[0] / lb, sb[1] / lb];
+  });
+  const cases = new Map(), m = 3;
+  for (const g of segs) {
+    for (let i = Math.floor((Math.min(g.ax, g.bx) - m) / CASE_LIGNE); i <= Math.floor((Math.max(g.ax, g.bx) + m) / CASE_LIGNE); i += 1) {
+      for (let j = Math.floor((Math.min(g.az, g.bz) - m) / CASE_LIGNE); j <= Math.floor((Math.max(g.az, g.bz) + m) / CASE_LIGNE); j += 1) {
+        const c = (i + 3000) * 8000 + j + 3000;
+        if (!cases.has(c)) cases.set(c, []);
+        cases.get(c).push(g);
+      }
+    }
+  }
+  return cases;
+}
+export function retenir(ligne, c) {
+  const cases = (ligne.cases ??= grilleDeLigne(ligne));
+  for (let tour = 0; tour < 2; tour += 1) {
+    const liste = cases.get(cleLigne(c.x, c.z));
+    if (!liste) return;
+    let mieux = null, d2 = Infinity, qx = 0, qz = 0, n = null;
+    for (const g of liste) {
+      const vx = g.bx - g.ax, vz = g.bz - g.az;
+      const t = Math.max(0, Math.min(1, ((c.x - g.ax) * vx + (c.z - g.az) * vz) / (vx * vx + vz * vz || 1)));
+      const px = g.ax + vx * t, pz = g.az + vz * t, e = (c.x - px) ** 2 + (c.z - pz) ** 2;
+      if (e < d2) { d2 = e; mieux = g; qx = px; qz = pz; n = t <= 0 ? g.na : t >= 1 ? g.nb : [g.nx, g.nz]; }
+    }
+    if (!mieux) return;
+    // Au-delà de deux mètres de l'autre côté, on n'y touche pas : on n'y arrive pas en marchant.
+    const dist = Math.sqrt(d2), cote = (c.x - qx) * n[0] + (c.z - qz) * n[1] >= 0 ? dist : -dist;
+    if (cote >= RAYON || cote < -2) return;
+    const ux = cote > 1e-4 ? (c.x - qx) / dist : n[0], uz = cote > 1e-4 ? (c.z - qz) / dist : n[1];
+    c.x = qx + ux * RAYON;
+    c.z = qz + uz * RAYON;
+    const vn = c.vx * ux + c.vz * uz;
+    if (vn < 0) { c.vx -= vn * ux; c.vz -= vn * uz; }
+  }
+}
+
 /* Une échelle : un point au pied (x, z), une normale qui en sort (nx, nz), deux hauteurs, et le point où l'on prend pied en haut (sx, sz). On s'y accroche en poussant vers elle, on monte et on descend avec les flèches, Espace pour sauter à terre. */
 function surLEchelle(c, envie, solides, dt) {
   const e = c.echelle;
@@ -179,6 +233,7 @@ function petitPas(c, envie, solides, limites, echelles) {
   if (limites) {
     c.x = Math.max(limites.minX, Math.min(limites.maxX, c.x));
     c.z = Math.max(limites.minZ, Math.min(limites.maxZ, c.z));
+    if (limites.ligne) retenir(limites.ligne, c);
   }
 
   c.vy -= GRAVITE * dt;

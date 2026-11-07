@@ -347,6 +347,12 @@ ECHELLES.push({ nom: "fenil", x: GRANGE.xEchelle, z: GRANGE.zc + GRANGE.allee - 
 export const BARRIERE_PADDOCK = [[230, 98], [230, 112]];
 export const ENCLOS_GRANGE = { x1: 226, x2: 244, y1: -6, y2: 92 };
 export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
+/* À gauche du dispensaire vu de la rue (capture 53) : le plancher du porche continue le long du mur du sud, au même niveau, jusqu'au quai
+   derrière et à la plateforme de la citerne, une marche plus bas. Deux marches au bout, vers le sud. batiments.js (docteur) le dessine. */
+export const PLANCHER_DOCTEUR = {
+  poly: [[91, 529], [168, 529], [168, 540], [188, 540], [188, 552], [91, 552]], h: 0.6,
+  marches: [{ poly: rect(176, 554.3, 188, 556.6), h: 0.2 }, { poly: rect(176, 552, 188, 554.3), h: 0.4 }],
+};
 export const POTENCE = {
   poly: rect(888, 182, 943, 216), h: 1.8,
   // Sept marches sur le côté du sud, chacune assez basse pour se monter en marchant.
@@ -402,6 +408,8 @@ export const BAZAR = [
   { t: "tonneau", x: 100, y: 262, b: D_ }, { t: "tonneau", x: 105, y: 267, b: D_ }, { t: "couche", x: 101, y: 275, a: 1.57, b: D_ }, { t: "caisse", x: 107, y: 280, a: 0.12, b: D_ },
   { t: "tonneau", x: 96, y: 372, b: D_ }, { t: "tonneau", x: 103, y: 368, b: D_ }, { t: "caisse", x: 92, y: 380, a: -0.2, b: D_ }, { t: "petiteCaisse", x: 92, y: 380, a: 0.35, b: D_ + 0.95 },
   { t: "tonneau", x: 70, y: 520, b: D_ }, { t: "tonneau", x: 80, y: 515, b: D_ }, { t: "planches", x: 78, y: 490, a: 1.55, b: D_ },
+  // Le plancher du sud du dispensaire (capture 53) : du bois neuf bien rangé, le tonneau de pluie au coin, une caisse de fournitures.
+  { t: "planches", x: 100, y: 545, a: 0.02, b: D_ }, { t: "planches", x: 100.5, y: 545.3, a: -0.03, b: D_ + 0.5 }, { t: "tonneau", x: 141, y: 533, b: D_ }, { t: "caisse", x: 152, y: 547, a: 0.12, b: D_ },
   // La ruelle entre le saloon et l'hôtel.
   { t: "caisse", x: 430, y: 205, a: 0.15 }, { t: "caisse", x: 442, y: 200, a: -0.3 }, { t: "petiteCaisse", x: 435, y: 203, a: 0.6, b: 0.95 }, { t: "tonneau", x: 423, y: 232 }, { t: "tonneau", x: 431, y: 240 },
   { t: "planches", x: 447, y: 262, a: 1.5 }, { t: "sacs", x: 425, y: 268, a: 0.8 }, { t: "seau", x: 438, y: 226 }, { t: "brouette", x: 452, y: 225, a: 2.1 },
@@ -453,6 +461,8 @@ export const MEUBLES = [
   { t: "caisse", x: SPm(4.55, 3.5)[0], y: SPm(4.55, 3.5)[1], sol: 0, c: 0.8, a: 0.3 + Math.PI / 2 },
   // Le dispensaire (docteur()) : les deux bancs du porche, sous les fenêtres.
   { t: "banc", a: [171.2, 516], b: [171.2, 503.5], sol: 0.6 }, { t: "banc", a: [171.2, 481], b: [171.2, 469], sol: 0.6 },
+  // Et celui du plancher du sud (PLANCHER_DOCTEUR), contre le mur, à l'écart de la fenêtre.
+  { t: "banc", a: [116, 532.2], b: [134, 532.2], sol: 0.6 },
 ];
 export const POTEAUX = [{ x: 205, y: 545 }, { x: 236, y: 414 }, { x: 385, y: 411 }, { x: 510, y: 411 }, { x: 640, y: 411 }, { x: 765, y: 411 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;
@@ -485,7 +495,7 @@ export const CAILLOUX = [
 ];
 export const RAILS = [[51, -120], [51, 80], [51, 200], [51, 340], [51, 470], [49, 590], [46, 664]];
 
-// Jusqu'où l'on peut marcher : la ville et bien au-delà, en mètres.
+// Jusqu'où l'on peut marcher : la ville et bien au-delà, en mètres. Et jamais de l'autre côté de la voie (ligne : BORD_VOIE, plus bas).
 export const LIMITES = { minX: -1450, maxX: 1450, minZ: -1450, maxZ: 1450 };
 
 /* Le désert autour de la ville : tout est tiré au hasard, mais toujours le même. En mètres. Rien sur les routes ni les bâtiments ;
@@ -494,7 +504,7 @@ let nature = null, libreCache = null;
 export function libreDe() {
   if (libreCache) return libreCache;
   const boites = BATIMENTS.flatMap((b) => [b.poly, b.porche, ...(b.marches || []).map((m) => m.poly)].filter(Boolean))
-    .concat(MURETS.map((m) => m.points), [rect(192, -16, 392, 102), RUINE, PLATEFORME.poly, POTENCE.poly, ...ESTRADES.map((e) => e.poly)])
+    .concat(MURETS.map((m) => m.points), [rect(192, -16, 392, 102), RUINE, PLATEFORME.poly, PLANCHER_DOCTEUR.poly, POTENCE.poly, ...ESTRADES.map((e) => e.poly)])
     .map((poly) => {
       const pts = poly.map(([x, y]) => versMonde(x, y));
       return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
@@ -553,6 +563,96 @@ const SOLIDES_ENVIRONS = [
   { nom: "grange du ranch", l: "ranch", x1: 22, z1: -14, x2: 44, z2: 4, h: 11 },
   { nom: "écurie du ranch", l: "ranch", x1: -36, z1: -6, x2: -20, z2: 2, h: 5 },
 ];
+
+/* ---------------------------------------------------------------------------------------- le bord de la voie
+   Le joueur ne franchit pas la voie : c'est la première borne de sa balade, le pays d'en face se regarde de loin. Les gens, les attelages et le train
+   n'en savent rien. La limite est une ligne du côté de la ville, et elle se voit toujours :
+   - le long des quais, c'est leur bord : on ne descend pas sur la voie, on monte dans le train par ses portes (main.js, monter) ;
+   - ailleurs, la clôture de l'emprise du chemin de fer (decor.js, clotureDeLaVoie), juste au pied du ballast : des lisses de bois près de la ville,
+     des fils de fer au loin. Sous le viaduc, elle s'écarte des chevalets et traverse le ravin ;
+   - où une route traverse la voie, la clôture lui oppose une barrière fermée, sous sa croix de Saint-André (barrieres).
+   En mètres, dans le sens de VOIE_FINE (du nord-est au sud-ouest) ; la ville est à gauche de ce sens. physique.js (retenir) arrête le perso
+   à son RAYON de la ligne et le laisse glisser le long, comme contre un mur. */
+export const BORD_VOIE = (() => {
+  // La voie, un point tous les mètres ; son sens est lissé sur huit mètres, pour que la ligne ne fasse pas un coude à chaque point de VOIE_FINE.
+  const axe = [], s = [];
+  let d = 0;
+  for (let i = 1; i < VOIE_FINE.length; i += 1) {
+    const [ax, az] = VOIE_FINE[i - 1], [bx, bz] = VOIE_FINE[i];
+    const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L));
+    for (let k = i === 1 ? 0 : 1; k <= n; k += 1) { axe.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]); s.push(d + (L * k) / n); }
+    d += L;
+  }
+  const N = axe.length;
+  const nor = axe.map((_, i) => {
+    const a = axe[Math.max(0, i - 4)], b = axe[Math.min(N - 1, i + 4)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+  });
+  // Pour chaque point, la distance (le long de la voie) au plus proche des points marqués : de quoi faire des rampes douces.
+  const distA = (marque) => {
+    const out = new Float64Array(N).fill(Infinity);
+    for (let i = 0, der = -Infinity; i < N; i += 1) { if (marque(i)) der = s[i]; out[i] = s[i] - der; }
+    for (let i = N - 1, der = Infinity; i >= 0; i -= 1) { if (marque(i)) der = s[i]; out[i] = Math.min(out[i], der - s[i]); }
+    return out;
+  };
+  // La clôture passe au pied du ballast (2,6 m de l'axe, decor.js), à 3,5 m ; sous le viaduc, à 10 m, au large des chevalets, et elle y vient en pente douce.
+  const off = new Float64Array(N).fill(3.5);
+  const surPont = axe.map(([x, z]) => dansPont(x, z, 1)), dPont = distA((i) => surPont[i]);
+  for (let i = 0; i < N; i += 1) off[i] = Math.max(off[i], 10 - dPont[i] * 0.35);
+  /* Les quais : le grand quai de la gare, jusqu'au bout de ses marches derrière le dispensaire, et celui de Mercer Station (SOLIDES_ENVIRONS).
+     Leur bord est la limite ; la clôture en part, à son coin, et rejoint sa place en trois mètres. */
+  const QUAIS = [
+    [versMonde(66, 70), versMonde(66, 567.5)],
+    [[LIEUX.mercer.x - 30.7, LIEUX.mercer.z - 1], [LIEUX.mercer.x + 40.7, LIEUX.mercer.z - 1]],
+  ];
+  const quai = axe.map(([px, pz], i) => {
+    const [nx, nz] = nor[i];
+    for (const [[ax, az], [bx, bz]] of QUAIS) {
+      // Le rayon qui part de l'axe vers la ville rencontre-t-il le bord du quai ?
+      const ex = bx - ax, ez = bz - az, den = nx * ez - nz * ex;
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((ax - px) * ez - (az - pz) * ex) / den, u = ((ax - px) * nz - (az - pz) * nx) / den;
+      if (u >= 0 && u <= 1 && t > 0 && t < 6) return t;
+    }
+    return null;
+  });
+  const enQuai = quai.map((t) => t !== null);
+  for (let i = 0, der = null; i < N; i += 1) { if (enQuai[i]) der = i; if (der !== null) off[i] = Math.min(off[i], quai[der] + (s[i] - s[der]) * 0.5); }
+  for (let i = N - 1, der = null; i >= 0; i -= 1) { if (enQuai[i]) der = i; if (der !== null) off[i] = Math.min(off[i], quai[der] + (s[der] - s[i]) * 0.5); }
+  const pts = axe.map(([x, z], i) => [x + nor[i][0] * off[i], z + nor[i][1] * off[i]]);
+  /* Les passages à niveau : là où une route croise la ligne. La clôture s'y interrompt pour une barrière fermée, large comme la route.
+     Le perso s'y arrête comme ailleurs. */
+  const barrieres = [];
+  const PAQ = 40, paquets = [];
+  for (let k = 0; k < N - 1; k += PAQ) {
+    const fin = Math.min(N - 1, k + PAQ), xs = pts.slice(k, fin + 1).map((p) => p[0]), zs = pts.slice(k, fin + 1).map((p) => p[1]);
+    paquets.push({ k, fin, x1: Math.min(...xs), x2: Math.max(...xs), z1: Math.min(...zs), z2: Math.max(...zs) });
+  }
+  for (const ro of ROUTES) {
+    for (let j = 1; j < ro.p.length; j += 1) {
+      const [ax, az] = ro.p[j - 1], [bx, bz] = ro.p[j];
+      for (const q of paquets) {
+        if (Math.max(ax, bx) < q.x1 || Math.min(ax, bx) > q.x2 || Math.max(az, bz) < q.z1 || Math.min(az, bz) > q.z2) continue;
+        for (let i = q.k; i < q.fin; i += 1) {
+          const [cx, cz] = pts[i], [dx, dz] = pts[i + 1];
+          const rx = bx - ax, rz = bz - az, ux = dx - cx, uz = dz - cz, den = rx * uz - rz * ux;
+          if (Math.abs(den) < 1e-9) continue;
+          const t = ((cx - ax) * uz - (cz - az) * ux) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den;
+          if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          const sB = s[i] + u * (s[i + 1] - s[i]);
+          if (barrieres.some((b) => Math.abs(b.s - sB) < 20)) continue;
+          barrieres.push({ s: sB, i, x: cx + ux * u, z: cz + uz * u, l: ro.l * 1.3 + 1.6, nx: nor[i][0], nz: nor[i][1] });
+        }
+      }
+    }
+  }
+  // La clôture se voit partout où l'on peut marcher, sauf le long des quais (leur bord suffit) et autour du tunnel, taillé dans la roche.
+  const dTunnel = distA((i) => dansTunnel(...axe[i]));
+  const vu = pts.map(([x, z], i) => !enQuai[i] && dTunnel[i] > 30 && Math.abs(x) < 1470 && Math.abs(z) < 1470);
+  return { pts, axe, nor, off: Array.from(off), s, quai: enQuai, vu, barrieres };
+})();
+LIMITES.ligne = BORD_VOIE;
+
 export function plantes() {
   if (nature) return nature;
   let g = 90210;
@@ -1010,6 +1110,8 @@ export function solides() {
   }
   out.push(prisme(RUINE, 0, 0.12, "sol de la ruine"));
   out.push(prisme(PLATEFORME.poly, 0, PLATEFORME.h, "plateforme"));
+  out.push(prisme(PLANCHER_DOCTEUR.poly, 0, PLANCHER_DOCTEUR.h, "plancher du dispensaire"));
+  for (const m of PLANCHER_DOCTEUR.marches) out.push(prisme(m.poly, 0, m.h, "marche du dispensaire"));
   out.push(prisme(POTENCE.poly, 0, POTENCE.h, "potence"));
   for (const m of POTENCE.marches) out.push(prisme(m.poly, 0, m.h, "marche de la potence"));
   for (const b of BARRES) {
