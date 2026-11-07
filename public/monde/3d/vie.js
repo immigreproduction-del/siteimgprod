@@ -1091,9 +1091,11 @@ export function creerVie(scene, decor, solides) {
   const seauChezLui = () => { poserA(seau, M(522.5, 311.5), 0.4); seau.userData.eau.visible = false; };
   seauChezLui();
   // Les tonneaux du chariot, chacun à sa place : deux maillages pour les six (un par matière). On éteint celui qu'on décharge.
+  /* Chacun sa jumelle de matière (K.jumelle : même dessin, même encre) : le bois et le fer de la fabrique servent aussi à des maillages simples, et
+     three, qui passe d'une version à l'autre de leur programme (instanciée ou non) à chaque fois, le recalculait quatre fois par image. */
   const placesT = charretier.d.tonneaux;
   const tonneauxCharges = tonneau().finir().children.map((m) => {
-    const im = new THREE.InstancedMesh(m.geometry, m.material, placesT.length);
+    const im = new THREE.InstancedMesh(m.geometry, K.jumelle(m.material), placesT.length);
     im.castShadow = im.receiveShadow = true;
     charretier.g.add(im);
     return im;
