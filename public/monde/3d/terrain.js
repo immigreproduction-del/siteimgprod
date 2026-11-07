@@ -548,6 +548,17 @@ const SOL_FS = /* glsl */`
       // Pas de bancs : à six kilomètres, les couches de 160 m feraient des rayures fines comme un défaut. Une roche par grandes plages ; le relief fait le reste.
       float nb = texture2D(tBruitG, xz * 0.0013 + 0.4).r * 0.7 + texture2D(tBruitG, xz * 0.006 + 0.1).g * 0.3;
       c = mix(c, vec3(0.6, 0.53, 0.47) * (0.86 + nb * 0.28), mont * 0.88);
+      /* Au téléobjectif, les flancs n'étaient que de grands pans lisses (le maillage a un sommet tous les soixante-dix mètres, là-bas) :
+         des côtes et des ravines qui descendent la pente, à l'échelle de quarante à cent mètres, dans la lumière et dans la couleur. */
+      float raide = smoothstep(0.97, 0.75, Nw.y) * mont;
+      if (raide > 0.01) {
+        vec2 bas = normalize(Nw.xz + vec2(1e-4, 0.0)), tra = vec2(-bas.y, bas.x);
+        float a0 = dot(xz, tra), b0 = dot(xz, bas) * 0.0016;
+        float cot = texture2D(tBruitG, vec2(a0 * 0.011, b0) + 0.27).r * 0.65 + texture2D(tBruitG, vec2(a0 * 0.027, b0 * 2.0) + 0.61).g * 0.35;
+        float dCot = (texture2D(tBruitG, vec2((a0 + 9.0) * 0.011, b0) + 0.27).r - texture2D(tBruitG, vec2((a0 - 9.0) * 0.011, b0) + 0.27).r) * 6.0;
+        sNp = normalize(sNp + vec3(tra.x, 0.0, tra.y) * dCot * raide);
+        c *= 1.0 + (cot - 0.5) * 0.7 * raide;
+      }
       float neige = smoothstep(-25.0, 25.0, wp.y + (nb - 0.5) * 160.0 - uNeigeAlt) * smoothstep(0.42, 0.66, Nw.y) * uNeigeF;
       c = mix(c, vec3(0.9, 0.93, 0.97), neige);
     }

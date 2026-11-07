@@ -220,7 +220,7 @@ export const CRETE = {
 }
 /* La crête de l'est en table (passe 6) : sa hauteur rapportée à celle de la ligne de faîte (elle montait jusqu'à 84 m, des pics ; elle s'arrête
    vers 55 m, soit six à sept degrés vue de la ville, comme l'escarpement de RDR2 derrière la gare), et la part du dessus qui reste à plat. */
-export const TABLE_EST = { hauteur: 0.66, dessus: 0.36 };
+export const TABLE_EST = { hauteur: 0.66, dessus: 0.36, chute: 0.5 };
 function crete(c, x, z) {
   const B = c.boite;
   if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return 0;
@@ -252,8 +252,11 @@ function crete(c, x, z) {
     if (q >= 1) v = hT * (1 - lisse(1, 1 + c.talus, q));
     else if (q < TABLE_EST.dessus) v = h * (1 + bruitFace * 0.03);
     else {
-      // La paroi : droite sous le rebord, par gradins (les bancs durs), qui s'évase vers le pied.
-      const prof = Math.pow((1 - q) / (1 - TABLE_EST.dessus), 0.62);
+      /* La paroi : droite sous le rebord, par gradins (les bancs durs), qui s'évase vers le pied. u : 0 au rebord, 1 au pied.
+         Avant, (1 - u)^0,62 : douce sous le rebord et raide au pied, le contraire. Là où la table est basse (la moitié nord, 40 m), le haut de la paroi
+         passait sous la pente de la roche et se peignait en sable : on y lisait une butte de sable. 1 - u^0,5 : le rebord tombe à pic, le pied s'évase. */
+      const u = (q - TABLE_EST.dessus) / (1 - TABLE_EST.dessus);
+      const prof = 1 - Math.pow(u, TABLE_EST.chute);
       const gradins = Math.min(1, Math.floor(prof * 6) / 6 * 0.35 + prof * 0.65);
       v = hT + (h - hT) * gradins + bruitFace * h * 0.08 * (1 - q);
     }
@@ -531,7 +534,9 @@ function chaine(f, u, v) {
   const n = fbm(t, 4.7 + f.s * 0.01, 2) * 2 - 1, pic = 1 - n * n;
   // Et, à plus petite échelle, des épaules et des brèches, pour que le faîte ne soit pas un dos de baleine.
   const r2 = 1 - Math.abs(fbm(t * 3.1, 6.3 + f.s * 0.01, 2) * 2 - 1);
-  const hC = f.h * (0.28 + 0.38 * grand + 0.36 * pic + 0.14 * r2) * (1 - lisse(0.62, 1.15, Math.abs(u)));
+  // Et plus fin encore, des dents de deux à trois cents mètres : au téléobjectif, le faîte était trop lisse (le maillage, là-bas, en tient tout juste).
+  const r3 = 1 - Math.abs(fbm(t * 7.4, 8.7 + f.s * 0.01, 2) * 2 - 1);
+  const hC = f.h * (0.25 + 0.38 * grand + 0.36 * pic + 0.14 * r2 + 0.07 * r3) * (1 - lisse(0.62, 1.15, Math.abs(u)));
   // Le faîte n'est pas tiré au cordeau, et la chaîne s'élargit aux éperons, s'étrécit aux ravines.
   const axe = (fbm(t * 0.35, 9.1 + f.s * 0.01, 2) - 0.5) * 0.5;
   const large = 1 + (fbm(t * 2.3, 2.9 + f.s * 0.01, 2) - 0.5) * 0.8;
@@ -876,8 +881,10 @@ function aplanir(x, z, y) {
     if (sm?.tube) {
       const T = l.tunnel, d = mel(sm.d0, sm.d1, tm), bout = Math.min(d - T.dA, T.dB - d);
       /* Les premiers mètres sous la roche restent dans la tranchée : la bouche et sa paroi taillée sont dehors. La tranchée est large (une
-         plate-forme de 50 m au pied de la paroi) : l'éboulis ne vient pas enterrer les flancs de la bouche. */
-      if (bout < 4.5) { const k = 1 - lisse(l.largeur + 18, l.largeur + 24, lat); if (k > 0) res = mel(res, ym, k); continue; }
+         plate-forme de 50 m au pied de la paroi) : l'éboulis ne vient pas enterrer les flancs de la bouche.
+         Elle va jusqu'à 7,5 m sous la roche, au milieu du bloc de la paroi (tunnel.js : sa face à 4 m, 4,5 m d'épaisseur) : à 4,5 m, le maillage fin
+         (2,2 m, qui ne suit pas la voie) tirait la marche de l'éperon au travers de la face, en pointes de terre pâle devant la bouche de l'est. */
+      if (bout < 7.5) { const k = 1 - lisse(l.largeur + 18, l.largeur + 24, lat); if (k > 0) res = mel(res, ym, k); continue; }
       /* Au-dessus du boyau, d'une bouche à l'autre, une saignée : sans elle, le maillage passerait d'un sommet sous la voie à un sommet
          sur l'éperon au travers du boyau. Le bouchon de roche du tunnel (tunnel.js) la referme par-dessus. */
       if (lat < 3.4) res = Math.min(res, ym - 0.4);
