@@ -500,7 +500,7 @@ function bascule(phi, t, pied) {
 const cadreur = creerCadreur(bascule);
 cadreur.entrer(idEntree);
 // Les repères des portes, sur la caméra active (portes.js).
-const reperes = creerReperesPortes({ PIECES, sol: (x, z, yMax) => solSous(solides, x, z, yMax) });
+const reperes = creerReperesPortes({ PIECES, sol: (x, z, yMax) => solSous(solides, x, z, yMax), occultants: (piece) => (piece ? piece.occultants : occultants) });
 // Les scènes du dehors (scenes.js), avec la même bascule ; leur fondu croisé se pose par-dessus la toile.
 const scenes = creerScenes({ bascule, hauteur: R.hauteurFine });
 scenes.preparer(toile);

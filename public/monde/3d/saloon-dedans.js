@@ -1157,7 +1157,8 @@ export function construireSaloon(p) {
 
     // Du bas au palier : le premier poteau, le panneau, les fuseaux espacés.
     const A = [-5.38, -5.95], B = [-5.34, zE1], C = [-5.34, -8.6], D2 = [-4.84, -8.63], E = [-2.35, -8.6], G = [-1.44, GN];
-    const q1 = nouveau("rampe", polyBande(A, C, 0.2), 2.1);
+    // Les rampes sont ajourées : une porte derrière elles n'est pas cachée (portes.js).
+    const q1 = nouveau("rampe", polyBande(A, C, 0.2), 2.1, false, { ajoure: true });
     const haut1 = (z) => r1 * ((zE0 - z) / d1) + 0.08;
     pente(q1.F, A, B, haut1(A[1]), haut1(B[1]));
     q1.F.boite("bois", 0.05, hP + 0.06, C[1] - B[1] < 0 ? B[1] - C[1] : 0.01, { x: -5.34, y: (hP + 0.06) / 2, z: (B[1] + C[1]) / 2, c: BH, fil: "y", ch: 0.006 });
@@ -1174,7 +1175,7 @@ export function construireSaloon(p) {
     bande(B, C, 0.12, 0, 2.1, "rampe");
     bande(C, D2, 0.12, 0, 2.1, "rampe");
     // Le long vol : un mur plein dessous, une longue rampe à fuseaux espacés, un poteau juste avant l'arrivée.
-    const q2 = nouveau("rampe2", polyBande([-5.34, -8.62], G, 0.2), H1 + 1.1);
+    const q2 = nouveau("rampe2", polyBande([-5.34, -8.62], G, 0.2), H1 + 1.1, false, { ajoure: true });
     const haut2 = (x) => hP + r2 * Math.max(0, Math.min(n2, (x + 5) / d2)) + 0.1;
     pente(q2.F, [-5.34, -8.62], D2, hP + 0.06, haut2(D2[0]));
     pente(q2.F, D2, [GO, GN], haut2(D2[0]), haut2(GO));
@@ -1506,7 +1507,7 @@ export function construireSaloon(p) {
   for (const q of groupes) {
     const gr = q.F.finir(null, q.mats);
     scene.add(gr);
-    occultants.push({ groupe: gr, poly: q.poly, h: q.h, sous: q.sous, dos: q.dos, auDessus: q.auDessus, dessusDe: q.dessusDe, siSous: q.siSous, escalier: q.escalier, coupeMin: q.coupeMin ?? (q.dessusDe !== undefined ? q.dessusDe + 0.5 : undefined), opacite: 1, vise: 1, matieres: Object.values(q.mats), legers: q.legers });
+    occultants.push({ groupe: gr, poly: q.poly, h: q.h, sous: q.sous, dos: q.dos, auDessus: q.auDessus, dessusDe: q.dessusDe, siSous: q.siSous, escalier: q.escalier, ajoure: q.ajoure, coupeMin: q.coupeMin ?? (q.dessusDe !== undefined ? q.dessusDe + 0.5 : undefined), opacite: 1, vise: 1, matieres: Object.values(q.mats), legers: q.legers });
   }
 
   // ---------------------------------------------------------------------------------------- les battants
@@ -1622,6 +1623,11 @@ export function construireSaloon(p) {
   };
   return {
     lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.52, contour: MURS, envies, passages,
+    // L'escalier en L, comme un passage (portes.js) : au pied du premier vol, vers la galerie ; en haut du second, vers la salle.
+    escaliers: [
+      { x: (XO - 5.46) / 2, y: 0, z: -4.85, nx: 0, nz: -1, l: 2.4, nom: "Galerie" },
+      { x: GO + 0.35, y: H1, z: (ZN - 8.59) / 2, nx: -1, nz: 0, l: 2.5, nom: "Salle" },
+    ],
     maj(dt, now, corps, camera) {
       remplir();
       for (const q of gens) {
