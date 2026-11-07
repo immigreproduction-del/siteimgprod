@@ -1314,29 +1314,59 @@
   // le monde dort (WorldSky.deepNight, de minuit à 8 h) : vitrine, chalet, cabine, réverbères, ville, dameuse.
   const lampsOn = (light) => smooth(0.25, 0.7, 1 - light);
   const awake = () => 1 - (Sky()?.deepNight?.() ?? 0);
-  // L'illustration peint ses fenêtres et ses lampes allumées : le jour, un verre posé dessus les ternit ; au cœur de
-  // la nuit, il les éteint. Sa forme vient du calque des lumières.
-  let glass = null;
+  // L'illustration peint ses fenêtres et ses lampes allumées. Éteintes, on les repeint à partir de l'illustration
+  // elle-même (cadres, croisillons, reflets gardés) : le jour, une vitre qui renvoie le ciel ; au cœur de la nuit,
+  // une vitre sombre, bleu nuit. La forme vient du calque des lumières.
+  let panes = null;
+  function makePane(decor, lights, filter, tint, shine) {
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d");
+    g.filter = filter;
+    g.drawImage(decor, 0, 0, W, H);
+    g.filter = "none";
+    g.globalCompositeOperation = "multiply";
+    g.fillStyle = tint;
+    g.fillRect(0, 0, W, H);
+    // Un reflet en biais, discret, comme sur une vraie vitre.
+    g.globalCompositeOperation = "lighter";
+    for (let x = -H; x < W; x += 46) {
+      g.fillStyle = `rgba(255, 255, 255, ${shine})`;
+      g.beginPath();
+      g.moveTo(x, H);
+      g.lineTo(x + 9, H);
+      g.lineTo(x + 9 + H, 0);
+      g.lineTo(x + H, 0);
+      g.fill();
+    }
+    g.globalCompositeOperation = "destination-in";
+    g.drawImage(lights, 0, 0, W, H);
+    return c;
+  }
   function unlit(ctx) {
     const light = Sky()?.state?.().light ?? 1;
     const on = lampsOn(light);
-    const off = Math.max((1 - on) * 0.5, on * (1 - awake()) * 0.92);
-    if (off < 0.01) return;
-    const lights = img().lights;
-    if (!glass && lights?.complete !== false && lights?.width) {
-      glass = document.createElement("canvas");
-      glass.width = W;
-      glass.height = H;
-      const g = glass.getContext("2d");
-      g.drawImage(lights, 0, 0, W, H);
-      g.globalCompositeOperation = "source-in";
-      g.fillStyle = "#4b5a80";
-      g.fillRect(0, 0, W, H);
+    const day = 1 - on;
+    const night = on * (1 - awake());
+    if (day < 0.01 && night < 0.01) return;
+    const { decor, lights } = img();
+    if (!panes && decor?.width && lights?.width) {
+      panes = {
+        day: makePane(decor, lights, "grayscale(1) brightness(0.95) contrast(0.7)", "#9db2dc", 0.07),
+        night: makePane(decor, lights, "grayscale(1) brightness(0.32) contrast(0.85)", "#46557f", 0.03),
+      };
     }
-    if (!glass) return;
+    if (!panes) return;
     ctx.save();
-    ctx.globalAlpha = off;
-    ctx.drawImage(glass, 0, 0);
+    if (day > 0.01) {
+      ctx.globalAlpha = day;
+      ctx.drawImage(panes.day, 0, 0);
+    }
+    if (night > 0.01) {
+      ctx.globalAlpha = night;
+      ctx.drawImage(panes.night, 0, 0);
+    }
     ctx.restore();
   }
   function animateLight(ctx, t, sky) {
