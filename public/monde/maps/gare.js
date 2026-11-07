@@ -1700,7 +1700,8 @@
       c.fillStyle = `rgba(6, 4, 18, ${clamp((age - TRIP.length + 0.4) / 0.6, 0, 1)})`;
       c.fillRect(0, 0, W, H);
     }
-    if (Math.floor(age / 0.62) !== Math.floor((age - 0.017) / 0.62)) window.WorldSound?.play("clac", { x: W / 2, vol: 0.5 });
+    // Un battement sourd à chaque cahot de la voiture (les bogies sur un joint), comme dans les trains d'Armadillo (avant, un « clac » sec).
+    if (Math.floor(age / 0.62) !== Math.floor((age - 0.017) / 0.62)) window.WorldSound?.play("cahot", { x: W / 2, vol: 0.5 });
   }
 
   // ---------- Le tableau des départs ----------
@@ -2168,7 +2169,7 @@
   }
 
   /* Ce qu'on entend vient de ce qu'on voit, comme à la gare d'Armadillo (armagare.js) : un coup d'échappement à chaque bouffée de la
-     cheminée (un quart de tour des roues motrices) quand il tire, et le claquement de chaque roue sur chaque joint des rails (un rail
+     cheminée (un quart de tour des roues motrices) quand il tire, et le battement sourd de chaque roue sur chaque joint des rails (un rail
      tous les RAIL_2D px). Les roues : les motrices de la loco, puis les deux bogies de chaque voiture (en px, depuis le nez). */
   const RAIL_2D = 260;
   const ROUES_2D = [-LOCO + 200, ...[0, 1, 2].flatMap((i) => [70, 360].map((b) => -LOCO - (i + 1) * (CAR + GAP) + b))];
@@ -2255,7 +2256,7 @@
         }
       } else if (Math.floor(t / 0.8) !== Math.floor((t - 0.016) / 0.8)) puff(MIR(x), y, 1, t, 0.55, 1, { rise: 60, color: "222, 218, 224", life: 2.8 });
       timeline.beat = beat;
-      // Les joints : chaque roue qui passe sur un joint claque, là où elle est, plus fort quand il va vite.
+      // Les joints : chaque roue qui passe sur un joint bat (sourd, voir JOINTS dans sound.js), là où elle est, plus fort quand il va vite.
       const avant = timeline.head;
       if (avant !== undefined && train.head > avant && train.head - avant < 200 && train.speed > 3) {
         for (const o of ROUES_2D) {
@@ -2288,7 +2289,8 @@
         gust(t);
       }
       if (passed(FREIGHT.at + 1.2)) sfx("roulement", 500, undefined, 1);
-      if (goods && Math.floor(t * 12) !== Math.floor((t - 0.016) * 12)) sfx("clac", 836, undefined, 0.4);
+      // Ses roues sur les joints, à toute allure : une suite de battements sourds qui se fondent en grondement (avant, des « clac » secs).
+      if (goods && Math.floor(t * 12) !== Math.floor((t - 0.016) * 12)) sfx("joint", 836, undefined, 0.4);
     }
     // Ceux qui sont sur la passerelle voient le train passer dessous.
     const moving = (train && train.speed > 30) || goods;

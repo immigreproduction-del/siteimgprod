@@ -12,8 +12,8 @@ import * as PL from "./plan.js";
 import { PIECES } from "./interieurs-plan.js";
 
 // Le ?v= de sound.js dans monde/index.html : la page seule charge le même fichier.
-const SON_V = 64;
-// Un rail tous les 30 pieds, comme en 1880 (9,14 m) : un joint, un claquement sous chaque essieu.
+const SON_V = 65;
+// Un rail tous les 30 pieds, comme en 1880 (9,14 m) : un joint, un battement (sourd, voir JOINTS dans sound.js) sous chaque essieu.
 const RAIL = 9.144;
 // Les essieux de chaque véhicule, s'ils ne sont pas dans son userData (train.js les y met) : leur place le long du véhicule.
 const ESSIEUX = { locomotive: [3.125, 1.975, -0.05, -1.95], tender: [2.15, 0.95, -0.95, -2.15], fourgon: [5.15, 3.65, -3.65, -5.15], voiture: [5.15, 3.65, -3.65, -5.15] };

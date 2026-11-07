@@ -726,6 +726,29 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.equal(quandAtteint(0, 1, -2, 1), Infinity, "un train qui s'arrête avant le joint ne le passe pas");
 }
 
+// Les joints des rails (sound.js, JOINTS) : joués secs, ils tombaient en rafales de quatre claques. Par défaut, un battement sourd, partout où roulent
+// des trains (le moteur 3D, les gares et les trajets 2D, qui jouent « joint » et « cahot ») ; ?joints= pour comparer. Et la page seule de la 3D charge
+// le même sound.js que le Kafmonde.
+{
+  const lire = (chemin) => fs.readFileSync(new URL(`../public/monde/${chemin}`, import.meta.url), "utf8");
+  const son = lire("sound.js");
+  const JOINTS = JSON.parse(son.match(/const JOINTS = (\[[^\]]*\]);/)?.[1] ?? "null");
+  const init = son.match(/let joints = (\(\(\) => \{[\s\S]*?\}\)\(\));/)?.[1];
+  assert.ok(JOINTS && init, "sound.js doit dire comment jouer les joints");
+  const pour = (search) => new Function("JOINTS", "location", `return ${init};`)(JOINTS, { search });
+  assert.equal(pour(""), "sourd", "par défaut, les joints sont sourds");
+  assert.equal(pour("?joints=sec"), "sec", "?joints=sec rend l'ancienne claque");
+  assert.equal(pour("?joints=aucun"), "aucun", "?joints=aucun les retire");
+  assert.equal(pour("?joints=n-importe"), "sourd", "un choix inconnu laisse le défaut");
+  for (const carte of ["maps/armagare.js", "maps/gare.js"]) {
+    const t = lire(carte);
+    assert.match(t, /play\("cahot"/, `${carte} : le compartiment bat sourd à chaque cahot`);
+    assert.doesNotMatch(t, /play\("clac"/, `${carte} : plus de « clac » sec dans le compartiment`);
+  }
+  assert.match(lire("maps/gare.js"), /goods && [^\n]*sfx\("joint"/, "le marchandises de Kafville passe lui aussi sur des joints sourds");
+  assert.equal(source("sons").match(/const SON_V = (\d+);/)?.[1], lire("index.html").match(/\/monde\/sound\.js\?v=(\d+)/)?.[1], "la 3D seule charge le sound.js du Kafmonde");
+}
+
 // Le tunnel de l'éperon : assez long pour que toute la rame (59 m) y tienne au départ de l'arrivée, la locomotive à 25 m de la sortie,
 // avec encore du noir derrière elle ; sa sortie n'a pas bougé (le trajet jusqu'à la gare dure ce qu'il durait) ; rien du relief dans le boyau.
 {

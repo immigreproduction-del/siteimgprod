@@ -1391,9 +1391,10 @@
       c.fillStyle = `rgba(6, 4, 18, ${clamp((age - TRIP.length + 0.4) / 0.6, 0, 1)})`;
       c.fillRect(0, 0, W, H);
     }
-    // Un claquement par cahot (toutes les 0,7 s), quelle que soit la cadence des images, comme au train fantôme (effetsFantome).
+    // Un battement sourd par cahot (toutes les 0,7 s), quelle que soit la cadence des images, comme au train fantôme (effetsFantome) :
+    // les bogies de la voiture sur un joint, comme dans la voiture d'Armadillo 3D (« cahot » dans sound.js ; avant, un « clac » sec).
     const cahot = Math.floor(age / 0.7);
-    if (trip.cahot !== undefined && cahot !== trip.cahot) window.WorldSound?.play("clac", { x: W / 2, vol: 0.5 });
+    if (trip.cahot !== undefined && cahot !== trip.cahot) window.WorldSound?.play("cahot", { x: W / 2, vol: 0.5 });
     trip.cahot = cahot;
   }
 
@@ -1465,7 +1466,7 @@
   let prevPhase = null;
   let lastChuff = null;
   /* Ce qu'on entend vient de ce qu'on voit : un coup d'échappement à chaque bouffée de la cheminée (un quart de tour des roues
-     motrices) quand il tire, et le claquement de chaque roue sur chaque joint des rails (un rail tous les RAIL_2D px de la Gare). Les
+     motrices) quand il tire, et le battement sourd de chaque roue sur chaque joint des rails (un rail tous les RAIL_2D px de la Gare). Les
      roues : les motrices de la loco, puis les deux bogies de chaque voiture (en px de la Gare, depuis le nez). */
   const RAIL_2D = 260;
   const ROUES_2D = [-LOCO + 200, ...[0, 1, 2].flatMap((i) => [70, 360].map((b) => -LOCO - (i + 1) * (CAR + GAP) + b))];
@@ -1536,7 +1537,7 @@
         }
       } else if (Math.floor(phase / 0.7) !== Math.floor(prev / 0.7)) puff(x, y, 1, t, { size: 0.65, vy: -70, vx: -12 * heading, color: "222, 218, 224", life: 2.8 });
       lastChuff = beat;
-      // Les joints : chaque roue qui passe sur un joint claque, là où elle est, plus fort quand il va vite.
+      // Les joints : chaque roue qui passe sur un joint bat (sourd, voir JOINTS dans sound.js), là où elle est, plus fort quand il va vite.
       if (lastHead !== null && train.head > lastHead && train.head - lastHead < 200 && train.speed > 3) {
         for (const o of ROUES_2D) {
           if (Math.floor((lastHead + o) / RAIL_2D) !== Math.floor((train.head + o) / RAIL_2D)) {
@@ -2262,10 +2263,10 @@
       // Plus de « Prochain arrêt » écrit dans le noir : e.texte ne sert plus qu'à compter le temps jusqu'à la bascule.
     }
     c.restore();
-    // Un claquement par cahot de la voiture (toutes les 0,7 s du trajet), quelle que soit la cadence des images (avant : une image de
+    // Un battement sourd par cahot de la voiture (toutes les 0,7 s du trajet), quelle que soit la cadence des images (avant : une image de
     // 17 ms supposée : à 30 images/s, un cahot sur deux passait sans bruit ; au-dessus de 60, il sonnait plusieurs fois).
     const cahot = Math.floor(a / 0.7);
-    if (!e.calme && clacFantome !== null && cahot !== clacFantome) window.WorldSound?.play("clac", { x: W / 2, vol: e.noir > 0.5 ? 0.35 : 0.5 });
+    if (!e.calme && clacFantome !== null && cahot !== clacFantome) window.WorldSound?.play("cahot", { x: W / 2, vol: e.noir > 0.5 ? 0.35 : 0.5 });
     clacFantome = cahot;
     const etait = trip.brumeVue ?? 0;
     trip.brumeVue = e.brume;

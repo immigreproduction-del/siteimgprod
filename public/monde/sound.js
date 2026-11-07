@@ -223,6 +223,47 @@
     return osc;
   }
 
+  /* Les joints des rails, sous les roues de tous les trains (ceux des gares 2D et de leurs trajets, celui d'Armadillo 3D). Joués secs, une
+     claque par essieu, ils tombaient en rafales de quatre : dans la voiture, on est assis au-dessus de deux bogies voisins (le sien et celui
+     de la voiture d'après), dont les quatre essieux passent le même joint à 0,1 s d'écart, puis plus rien pendant 0,3 s. Désagréable à la
+     longue. Par défaut, un battement sourd et lointain, sans attaque, où les coups se fondent au lieu de se compter (« sourd »). Pour
+     comparer : ?joints=sec rend l'ancienne claque, ?joints=aucun les retire ; WorldSound.joints les change en direct. */
+  const JOINTS = ["sourd", "sec", "aucun"];
+  let joints = (() => { try { const j = new URLSearchParams(location.search).get("joints"); return JOINTS.includes(j) ? j : "sourd"; } catch { return "sourd"; } })();
+  // Le battement sourd : un bruit brun très grave et une note basse, qui montent sans claquer et s'éteignent lentement, pour se fondre
+  // avec le suivant. (Le moteur du train 3D a le sien, sur son contexte : battement() dans moteurTrain3D.)
+  function battement(out, { t0 = 0, vol = 0.1 }) {
+    const start = now() + t0, monte = 0.03 + Math.random() * 0.02, tient = 0.11, fin = start + monte + tient * 5;
+    const enveloppe = (g, v) => {
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(v, start + monte);
+      g.gain.setTargetAtTime(0, start + monte, tient);
+    };
+    const src = audio.createBufferSource();
+    src.buffer = noise.brown;
+    src.loop = true;
+    const biquad = audio.createBiquadFilter();
+    biquad.type = "lowpass";
+    biquad.frequency.value = 210;
+    biquad.Q.value = 0.6;
+    const gain = audio.createGain();
+    enveloppe(gain, vol);
+    src.connect(biquad);
+    biquad.connect(gain);
+    gain.connect(out);
+    src.start(start, Math.random() * 2);
+    src.stop(fin);
+    const osc = audio.createOscillator();
+    osc.frequency.setValueAtTime(72, start);
+    osc.frequency.exponentialRampToValueAtTime(52, start + monte + tient * 3);
+    const g2 = audio.createGain();
+    enveloppe(g2, vol * 0.44);
+    osc.connect(g2);
+    g2.connect(out);
+    osc.start(start);
+    osc.stop(fin);
+  }
+
   // ---------- Bruitages ----------
 
   const SFX = {
@@ -418,15 +459,23 @@
     },
     tchou: (o) => hiss(o, { dur: 0.32, vol: 0.12, type: "bandpass", freq: 900, f1: 500, q: 0.8, attack: 0.015 }),
     // Les trains 2D, calés sur ce qu'on voit (maps/armagare.js) : un coup d'échappement (k : la force du régulateur), les purgeurs
-    // qui crachent au démarrage, une roue sur un joint des rails.
+    // qui crachent au démarrage, une roue sur un joint des rails (sourde par défaut, voir JOINTS), et dans le compartiment, le cahot
+    // de la voiture sur un joint (ses deux bogies, l'un après l'autre).
     coup: (o, k) => {
       hiss(o, { dur: 0.1 + 0.16 * k, vol: 0.06 + 0.12 * k, freq: 480 + 360 * k, q: 0.85, attack: 0.006 });
       tone(o, { f0: 92, f1: 50, dur: 0.12, vol: 0.12 * k });
     },
     purge: (o) => hiss(o, { dur: 0.4, vol: 0.07, type: "highpass", freq: 3200, attack: 0.03 }),
     joint: (o) => {
-      hiss(o, { dur: 0.03, vol: 0.12, freq: 1900, q: 1.1, attack: 0.0015 });
-      tone(o, { type: "triangle", f0: 150, f1: 72, dur: 0.07, vol: 0.12 });
+      if (joints === "sourd") battement(o, { vol: 0.04 });
+      else if (joints === "sec") {
+        hiss(o, { dur: 0.03, vol: 0.12, freq: 1900, q: 1.1, attack: 0.0015 });
+        tone(o, { type: "triangle", f0: 150, f1: 72, dur: 0.07, vol: 0.12 });
+      }
+    },
+    cahot: (o) => {
+      if (joints === "sourd") { battement(o, { vol: 0.035 }); battement(o, { t0: 0.11, vol: 0.028 }); }
+      else if (joints === "sec") SFX.clac(o);
     },
     roulement: (o) => hiss(o, { dur: 1.6, vol: 0.2, type: "lowpass", freq: 260, brown: true, attack: 0.3 }),
     clac: (o) => {
@@ -2443,13 +2492,14 @@
      - un coup d'échappement à chaque quart de tour des roues motrices (quatre par tour, quand les bielles passent aux points morts),
        lourd quand il tire, plus léger en ligne, aucun quand le mécanicien a fermé le régulateur (il roule sur son élan, on entend
        les bielles) ; au démarrage, les purgeurs crachent à chaque coup ;
-     - le claquement de chaque essieu sur chaque joint des rails (un rail tous les 9,14 m, les 30 pieds de l'époque), là où il est ;
+     - le battement de chaque essieu sur chaque joint des rails (un rail tous les 9,14 m, les 30 pieds de l'époque), là où il est : sourd,
+       ils se fondent (voir JOINTS) ;
      - le roulement, le frottement des sabots, le cri des freins qui monte quand il va s'arrêter, et se tait à l'arrêt pile ;
      - à l'arrêt : l'air des freins qui s'échappe, la pompe à air qui bat, la soupape qui lâche, la chaudière qui frémit ;
      - les attelages qui se tendent un à un au départ (la rame part wagon après wagon) et qui se tassent à l'arrêt.
      La 3D décide du sifflet (avant le tunnel, en approchant de la gare, deux coups au départ), de la cloche et des portes.
      Tout est placé : la distance (plus faible, plus sourd), le côté, l'effet Doppler du sifflet quand il passe devant soi ; dans la
-     voiture, la loco n'est plus qu'un grondement devant, ce sont les roues sous soi qui claquent et les vitres qui tremblent ;
+     voiture, la loco n'est plus qu'un grondement devant, ce sont les roues sous soi qui battent ;
      dans le tunnel, tout résonne ; contre la roche de l'éperon, un écho. */
   const C_SON = 343;
   // Le bruit blanc et le bruit brun d'un contexte (le moteur peut jouer hors ligne, dans un autre contexte que celui du Kafmonde).
@@ -2703,7 +2753,43 @@
       ton(loco.entree, t, { type: "triangle", f0: 620 * D, f1: 420 * D, dur: 0.05, vol: 0.05 });
       souffle(loco.entree, t, { dur: 0.04, vol: 0.05, f: 1600 * D, q: 3 });
     }
-    // Une roue sur un joint : le choc (une claque sèche), la caisse qui répond, et dans la voiture les vitres qui tremblent.
+    // Une roue sur un joint, assourdie (le défaut, voir JOINTS) : pas de claque, un battement grave qui monte sans attaque et s'éteint
+    // lentement ; les quatre essieux d'un bout de voiture (0,1 s d'écart à pleine allure) s'y fondent en une seule houle qu'on ne compte plus.
+    // Dans la voiture, il monte par le plancher ; dehors, on ne l'entend qu'à peine sous le roulement (toute la rame passe : bien plus d'essieux).
+    function battement(t, g, pan, vit, dans) {
+      const out = placeIci(g, pan);
+      const k = Math.pow(clamp(vit / 12, 0.08, 1.15), 0.7) * (0.85 + 0.3 * Math.random()) * (0.56 + 0.44 * dans);
+      const monte = 0.03 + 0.02 * Math.random(), tient = 0.11, fin = t + monte + tient * 5;
+      const enveloppe = (gain, v) => {
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(v, t + monte);
+        gain.gain.setTargetAtTime(0, t + monte, tient);
+      };
+      const src = ctx.createBufferSource();
+      src.buffer = bruits.brun;
+      src.loop = true;
+      const fl = ctx.createBiquadFilter();
+      fl.type = "lowpass";
+      fl.frequency.value = 210;
+      fl.Q.value = 0.6;
+      const g1 = ctx.createGain();
+      enveloppe(g1, 0.375 * k);
+      src.connect(fl);
+      fl.connect(g1);
+      g1.connect(out);
+      src.start(t, Math.random() * 2.5);
+      src.stop(fin);
+      const o = ctx.createOscillator();
+      o.frequency.setValueAtTime(72, t);
+      o.frequency.exponentialRampToValueAtTime(52, t + monte + tient * 3);
+      const g2 = ctx.createGain();
+      enveloppe(g2, 0.165 * k);
+      o.connect(g2);
+      g2.connect(out);
+      o.start(t);
+      o.stop(fin);
+    }
+    // Une roue sur un joint, jouée sèche (?joints=sec, l'ancienne) : le choc (une claque sèche), la caisse qui répond, et dans la voiture les vitres qui tremblent.
     function joint(t, g, pan, vit, dans, monCar) {
       const out = placeIci(g, pan);
       const k = Math.pow(clamp(vit / 12, 0.08, 1.15), 0.7);
@@ -2941,8 +3027,9 @@
           if (force > 0.02 || purge > 0.02) coup(Math.max(t, tot() + 0.002), dernierK, Math.max(force, purge * 0.6), periode, purge, Lc.doppler);
           else if (tr.v > 0.6 && dernierK % 2 === 0) bielle(Math.max(t, tot() + 0.002), Lc.doppler);
         }
-        // Les joints : chaque essieu, à chaque rail.
-        if (tr.v > 0.12) {
+        // Les joints : chaque essieu, à chaque rail (sauf ?joints=aucun : on n'en garde que le compte, pour ne rien rejouer si on les remet).
+        if (joints === "aucun") derniersJ = geo.essieux.map((o) => Math.floor((tr.d + o) / geo.rail));
+        else if (tr.v > 0.12) {
           for (let i = 0; i < geo.essieux.length; i += 1) {
             const o = geo.essieux[i];
             const s0 = tr.d + o;
@@ -2959,7 +3046,8 @@
               const monCar = dans && Math.abs(n * geo.rail - ec.s) < 7;
               const g = dans ? gainDe(L.r, 3.2) * (monCar ? 0.8 : 0.45) : gainDe(L.r, 5);
               if (g < 0.03) continue;
-              joint(Math.max(t, tot() + 0.002), g, dans ? L.pan * 0.3 : L.pan, tr.v, dans, monCar);
+              if (joints === "sec") joint(Math.max(t, tot() + 0.002), g, dans ? L.pan * 0.3 : L.pan, tr.v, dans, monCar);
+              else battement(Math.max(t, tot() + 0.002), g, dans ? L.pan * 0.3 : L.pan, tr.v, dans);
               if (L.r < 12) noter(t, "joint", i);
             }
             derniersJ[i] = n;
@@ -3138,6 +3226,9 @@
     sample,
     // Armadillo 3D : son train et son ambiance (voir plus haut, train3d).
     train3d,
+    // Les joints des rails de tous les trains : « sourd » (par défaut), « sec » (l'ancienne claque) ou « aucun » (voir JOINTS).
+    get joints() { return joints; },
+    set joints(j) { if (JOINTS.includes(j)) joints = j; },
     // Charge les sons d'avance (une fois le son débloqué), pour qu'ils partent sans attendre.
     preload(list) { if (audio) list.forEach(loadSample); },
     // Bloqué tant que le navigateur n'a pas laissé démarrer le son ; fn(bloqué) à chaque changement.
