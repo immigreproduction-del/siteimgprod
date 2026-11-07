@@ -1437,7 +1437,7 @@
     art: {
       decor: "/assets/monde/pistes/pistes.webp?v=1",
       chair: "/assets/monde/pistes/telesiege.webp?v=1",
-      lights: "/assets/monde/pistes/lumieres.webp?v=1",
+      lights: "/assets/monde/pistes/lumieres.webp?v=2",
       railDeck: "/assets/monde/pistes/rail-deck.webp?v=1",
       railStairs: "/assets/monde/pistes/rail-stairs.webp?v=1",
     },
