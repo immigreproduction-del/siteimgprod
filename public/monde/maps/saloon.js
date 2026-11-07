@@ -1236,10 +1236,10 @@
       hat(ctx, DRUNK, x, y + 10, s * 0.95, -1, "#6a5a3a");
       snores(ctx, P(x), P(y) - topOf(DRUNK.person) * s, s, now);
     });
-    // Sa bouteille vide, couchée sur la table, qui roule un peu.
-    add(LANE.onTable, 490, 800, 560, 870, (ctx) => onImage(ctx, (c) => {
+    // Sa bouteille vide, couchée sur la table devant lui, à côté de la lampe, qui roule un peu.
+    add(LANE.onTable, 550, 835, 620, 885, (ctx) => onImage(ctx, (c) => {
       c.save();
-      c.translate(525 + Math.sin(t * 0.5) * 6, 840);
+      c.translate(582 + Math.sin(t * 0.5) * 4, 868);
       c.rotate(1.4 + Math.sin(t * 0.5) * 0.25);
       c.fillStyle = "#3e6b34";
       c.strokeStyle = "#1a1208";
