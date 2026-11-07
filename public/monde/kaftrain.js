@@ -1406,6 +1406,17 @@
   // ---------- Le compartiment (la scène du trajet) ----------
   // La fenêtre est là où la gare l'attend (la même vitre [x, y, l, h] que les effets qui se posent dessus).
   const WIN = [170, 120, 860, 400];
+  /* L'échelle du compartiment, prise sur le quai d'Armadillo. Les portes des voitures y font 100 px du monde, l'appui de leurs
+     vitres est à 47 px du plancher ; au bord du quai, là où l'on monte, le perso est dessiné à 1,25 (la profondeur du quai) :
+     67 px debout, 56 assis, deux tiers d'une porte. Ici, un px du monde fait DECOR px : le plancher est sous le bas de la scène
+     (732), l'appui de la vitre tombe à 520 comme il se doit ; les voyageurs sont à la taille qu'ils ont au bord du quai (PERSO),
+     la tête au-dessus de l'appui et contre le haut du dossier. */
+  const DECOR = 4.4;
+  const PERSO = DECOR * 1.25;
+  const ASSISE = 640;           // le dessus du coussin, où l'on s'assoit
+  const ASSIS_X = 1006;         // où je suis assis (le voyageur d'en face, en miroir)
+  const ACAJOU = "#6e3a22";
+  const LACE = "#f4ead6";
   /* Le compartiment autour de la fenêtre : boiseries, rideaux, porte-bagages, applique, tablette et café, les deux
      banquettes face à face, un voyageur en face (companion) et moi. Rien ne bouge que par les cahots (bump) : quand la
      voiture est calme, l'image l'est aussi. o : age, bump, day (1 le jour), me, devant (voir plus bas), view(c, win) (le pays
@@ -1564,13 +1575,48 @@
     c.restore();
     rr(c, 1128, 120, 44, 16, 6);
     ink(c, BRASS, 2.6);
-    // Le porte-bagages, au-dessus de ma banquette : une valise et un carton à chapeau.
+    // Le porte-bagages, au-dessus de ma banquette : une valise sanglée, un carton à chapeau, un parapluie pendu à la tringle.
     rr(c, 1052, 276, 120, 40, 6);
     ink(c, "#b5713a", 3);
     c.fillStyle = "rgba(255, 255, 255, .25)";
     c.fillRect(1058, 280, 108, 4);
+    for (const sx of [1076, 1142]) {
+      c.fillStyle = "#6b3a1c";
+      c.fillRect(sx, 276, 9, 40);
+      rr(c, sx - 2, 290, 13, 10, 2);
+      ink(c, null, 2.2, BRASS);
+    }
+    for (const [cx, cy] of [[1056, 280], [1168, 280], [1056, 312], [1168, 312]]) {
+      c.beginPath();
+      c.arc(cx, cy, 4, 0, TAU);
+      ink(c, BRASS, 1.6);
+    }
     rr(c, 1092, 268, 34, 10, 4);
     ink(c, "#6b3a1c", 2.4);
+    c.save();
+    c.translate(1100, 326);
+    c.rotate(0.06 + sway * 3);
+    c.lineCap = "round";
+    c.lineWidth = 6;
+    c.strokeStyle = INK;
+    c.beginPath();
+    c.arc(-8, 6, 8, Math.PI, 0);
+    c.lineTo(0, 92);
+    c.stroke();
+    c.lineWidth = 3;
+    c.strokeStyle = "#3b2b22";
+    c.stroke();
+    c.beginPath();
+    c.moveTo(0, 30);
+    c.quadraticCurveTo(-13, 70, -4, 100);
+    c.lineTo(4, 100);
+    c.quadraticCurveTo(13, 70, 0, 30);
+    c.closePath();
+    ink(c, "#24303a", 3);
+    c.beginPath();
+    c.arc(0, 104, 3, 0, TAU);
+    ink(c, BRASS, 1.6);
+    c.restore();
     c.beginPath();
     c.ellipse(1212, 300, 34, 16, 0, Math.PI, 0);
     c.lineTo(1246, 316);
@@ -1634,7 +1680,7 @@
     if (art?.drawDrink) {
       c.save();
       c.translate(560, 517);
-      c.scale(3.2, 3.2);
+      c.scale(DECOR, DECOR);
       art.drawDrink(c, "cafe", 0, 0, 0.8, sway * 0.6);
       c.restore();
     }
@@ -1651,48 +1697,213 @@
     c.fillStyle = "#2a1418";
     c.fillText(o.ticket || "KAFRAIL", -34, -1);
     c.restore();
-    // La banquette d'en face, et son voyageur, tourné vers moi.
-    const seatColor = o.seat || "#2f6f5c";
-    const bench = (x, wBack, back) => {
-      rr(c, back, 420, 150, 330, 30);
-      ink(c, seatColor, 5);
-      rr(c, back, 420, 150, 330, 30);
-      bands(c, [[424, 10, "rgba(255, 255, 255, .16)"]]);
-      c.fillStyle = "rgba(0, 0, 0, .25)";
-      for (let y = 470; y < 560; y += 44) {
-        for (let bx = back + 34; bx < back + 140; bx += 42) {
-          c.beginPath();
-          c.arc(bx, y, 4, 0, TAU);
-          c.fill();
+    /* Les deux banquettes face à face, vues de profil de part et d'autre de la vitre : la mienne à droite (je regarde vers la
+       gauche), celle d'en face en miroir. Un bâti d'acajou, un haut dossier capitonné qui finit en boudin d'appui-tête sous
+       sa têtière de dentelle, le coussin bordé d'une frange, le soubassement à panneaux, et l'accoudoir devant nous. */
+    const velours = o.seat || "#2f6f5c";
+    const miroir = (draw) => {
+      c.save();
+      c.translate(1280, 0);
+      c.scale(-1, 1);
+      draw(c);
+      c.restore();
+    };
+    const banquette = (g) => {
+      const S = ASSISE;
+      // Le bâti du dossier, contre la cloison : un montant d'acajou qui monte en crosse.
+      g.beginPath();
+      g.moveTo(1188, 760);
+      g.lineTo(1190, S - 40);
+      g.lineTo(1204, 404);
+      g.quadraticCurveTo(1208, 362, 1244, 358);
+      g.lineTo(1266, 358);
+      g.quadraticCurveTo(1286, 362, 1280, 388);
+      g.lineTo(1268, 760);
+      g.closePath();
+      ink(g, ACAJOU, 5);
+      g.save();
+      g.clip();
+      g.fillStyle = "rgba(255, 220, 170, .14)";
+      g.fillRect(1200, 340, 12, 420);
+      g.fillStyle = "rgba(0, 0, 0, .22)";
+      g.fillRect(1250, 340, 40, 420);
+      g.restore();
+      g.lineWidth = 2.4;
+      g.strokeStyle = "rgba(0, 0, 0, .32)";
+      g.beginPath();
+      g.moveTo(1222, 750);
+      g.lineTo(1222, 420);
+      g.quadraticCurveTo(1226, 384, 1250, 380);
+      g.stroke();
+      g.beginPath();
+      g.arc(1262, 374, 7, 0, TAU);
+      ink(g, BRASS, 2.4);
+      // Le dossier capitonné : il monte en s'inclinant, jusqu'au boudin de l'appui-tête.
+      const dos = new Path2D();
+      dos.moveTo(1136, S + 6);
+      dos.quadraticCurveTo(1132, S - 90, 1150, 462);
+      dos.lineTo(1158, 440);
+      dos.arc(1188, 428, 32, Math.PI * 0.9, Math.PI * 1.95);
+      dos.lineTo(1212, 452);
+      dos.lineTo(1196, S + 6);
+      dos.closePath();
+      g.fillStyle = velours;
+      g.fill(dos);
+      g.save();
+      g.clip(dos);
+      g.fillStyle = "rgba(255, 255, 255, .14)";
+      g.fillRect(1120, 380, 26, 300);
+      g.fillStyle = "rgba(0, 0, 0, .2)";
+      g.fillRect(1186, 440, 40, 260);
+      // Les plis du capiton, en losanges, et ses boutons.
+      g.strokeStyle = "rgba(0, 0, 0, .3)";
+      g.lineWidth = 2.6;
+      const boutons = [[1160, 490], [1168, 548], [1176, 606], [1148, 519], [1156, 577]];
+      g.beginPath();
+      for (const [bx, by] of boutons.slice(0, 3)) {
+        g.moveTo(bx - 30, by - 29);
+        g.lineTo(bx, by);
+        g.lineTo(bx - 30, by + 29);
+        g.moveTo(bx + 40, by - 29);
+        g.lineTo(bx, by);
+        g.lineTo(bx + 40, by + 29);
+      }
+      g.stroke();
+      for (const [bx, by] of boutons) {
+        g.beginPath();
+        g.arc(bx, by, 4.2, 0, TAU);
+        g.fillStyle = "rgba(0, 0, 0, .4)";
+        g.fill();
+        g.beginPath();
+        g.arc(bx - 1, by - 1.2, 1.6, 0, TAU);
+        g.fillStyle = "rgba(255, 255, 255, .35)";
+        g.fill();
+      }
+      g.restore();
+      g.lineWidth = 5;
+      g.strokeStyle = INK;
+      g.lineJoin = "round";
+      g.stroke(dos);
+      // La têtière de dentelle, sur le boudin.
+      g.beginPath();
+      g.moveTo(1152, 420);
+      g.quadraticCurveTo(1180, 396, 1214, 408);
+      g.lineTo(1210, 470);
+      for (let i = 0; i < 4; i += 1) {
+        const ax = 1210 - i * 14.5;
+        g.quadraticCurveTo(ax - 7, 484 - i * 1.5, ax - 14.5, 470 - i * 1.5);
+      }
+      g.closePath();
+      ink(g, LACE, 3);
+      g.fillStyle = "rgba(160, 130, 100, .45)";
+      for (let i = 0; i < 4; i += 1) {
+        for (let j = 0; j < 3; j += 1) {
+          g.beginPath();
+          g.arc(1164 + i * 13 + (j % 2) * 6, 428 + j * 13, 2.2, 0, TAU);
+          g.fill();
         }
       }
-      rr(c, x, 590, wBack, 160, 30);
-      ink(c, seatColor, 5);
-      rr(c, x, 590, wBack, 160, 30);
-      bands(c, [[594, 10, "rgba(255, 255, 255, .2)"], [700, 50, "rgba(0, 0, 0, .2)"]]);
-      c.strokeStyle = "rgba(0, 0, 0, .2)";
-      c.lineWidth = 4;
-      for (let sx = x + 130; sx < x + wBack - 40; sx += 130) {
-        c.beginPath();
-        c.moveTo(sx, 600);
-        c.lineTo(sx, 646);
-        c.stroke();
+      // Le soubassement : un caisson d'acajou à panneaux sous le coussin.
+      rr(g, 892, S + 22, 300, 140, 8);
+      ink(g, ACAJOU, 5);
+      rr(g, 892, S + 22, 300, 140, 8);
+      bands(g, [[S + 22, 8, "rgba(0, 0, 0, .3)"]]);
+      for (const px of [910, 1046]) molding(g, px, S + 42, 122, 80, 6, "rgba(0, 0, 0, .4)", "rgba(255, 220, 170, .2)");
+      // Le coussin, bombé devant, gansé, sa frange d'or dessous.
+      g.lineWidth = 2.4;
+      g.strokeStyle = GOLD_DARK;
+      g.beginPath();
+      for (let x = 900; x < 1186; x += 7) {
+        g.moveTo(x, S + 22);
+        g.lineTo(x + 1, S + 36);
+      }
+      g.stroke();
+      g.lineWidth = 3;
+      g.strokeStyle = GOLD;
+      g.beginPath();
+      g.moveTo(896, S + 23);
+      g.lineTo(1188, S + 23);
+      g.stroke();
+      rr(g, 878, S - 30, 324, 54, 26);
+      ink(g, velours, 5);
+      rr(g, 878, S - 30, 324, 54, 26);
+      bands(g, [[S - 30, 9, "rgba(255, 255, 255, .2)"], [S + 8, 20, "rgba(0, 0, 0, .22)"]]);
+      g.lineWidth = 2;
+      g.strokeStyle = "rgba(255, 255, 255, .28)";
+      rr(g, 888, S - 20, 304, 34, 18);
+      g.stroke();
+      for (const bx of [940, 1020, 1100]) {
+        g.beginPath();
+        g.arc(bx, S - 4, 3.6, 0, TAU);
+        g.fillStyle = "rgba(0, 0, 0, .38)";
+        g.fill();
       }
     };
-    bench(-120, 330, -110);
+    // L'accoudoir, du côté du couloir : devant le voyageur. Une volute au bout, une manchette de velours dessus.
+    const accoudoir = (g) => {
+      const y = ASSISE - 30;
+      g.beginPath();
+      g.moveTo(956, y + 20);
+      g.quadraticCurveTo(948, ASSISE + 4, 958, ASSISE + 26);
+      g.lineTo(982, ASSISE + 26);
+      g.quadraticCurveTo(976, ASSISE + 4, 978, y + 20);
+      g.closePath();
+      ink(g, ACAJOU, 4);
+      g.beginPath();
+      g.ellipse(968, ASSISE + 8, 15, 6, 0, 0, TAU);
+      ink(g, ACAJOU, 3);
+      rr(g, 950, y, 252, 24, 12);
+      ink(g, ACAJOU, 4.4);
+      rr(g, 950, y, 252, 24, 12);
+      bands(g, [[y, 5, "rgba(255, 220, 170, .25)"], [y + 16, 8, "rgba(0, 0, 0, .25)"]]);
+      rr(g, 990, y - 7, 190, 10, 5);
+      ink(g, velours, 3.4);
+      g.beginPath();
+      g.arc(962, y + 12, 15, 0, TAU);
+      ink(g, ACAJOU, 4);
+      g.lineWidth = 2.6;
+      g.strokeStyle = GOLD_DARK;
+      g.beginPath();
+      for (let a = 0; a < 9; a += 0.25) {
+        const r = 11 - a * 1.1;
+        const px = 962 + Math.cos(a + 1) * r;
+        const py = y + 12 + Math.sin(a + 1) * r;
+        if (a === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
+      g.stroke();
+    };
     const drawSeated = (person, x, d, emote, g = c) => {
       if (!art || !person) return;
       const ghost = { ...person, body: { ...person.body, vx: 0, vy: 0, sit: true, ground: {}, aisle: false, climb: false, hop: false, d }, anim: { ...person.anim, turn: d }, vanish: 0, appear: 0, gesture: null, emote: emote ? { e: emote, at: performance.now() - 400, until: performance.now() + 9999 } : person.emote };
       g.save();
-      g.translate(x, 594);
-      g.scale(2.6, 2.6);
+      g.translate(x, ASSISE);
+      g.scale(PERSO, PERSO);
       art.drawCharacter(g, ghost, 0, 0, performance.now());
       g.restore();
     };
-    if (o.companion?.person) drawSeated(o.companion.person, 110, 1, o.companion.sleep ? 9 : 0);
-    // Ma banquette, et moi, qui regarde dehors.
-    bench(680, 520, 1080);
-    drawSeated(o.me, 930, -1, 0);
+    // La courroie de cuir de la glace (on la tire pour la baisser), pendue sous l'appui, ses trous et son bout de laiton.
+    c.save();
+    c.translate(846, 524);
+    c.rotate(sway);
+    rr(c, -9, 0, 18, 92, 4);
+    ink(c, "#7a4524", 3);
+    c.fillStyle = "rgba(0, 0, 0, .45)";
+    for (let y = 30; y < 84; y += 13) {
+      c.beginPath();
+      c.arc(0, y, 2.4, 0, TAU);
+      c.fill();
+    }
+    rr(c, -11, -4, 22, 12, 3);
+    ink(c, BRASS, 2.4);
+    c.restore();
+    miroir(banquette);
+    banquette(c);
+    // En face, le voyageur tourné vers moi ; moi, qui regarde dehors.
+    if (o.companion?.person) drawSeated(o.companion.person, 1280 - ASSIS_X, 1, o.companion.sleep ? 9 : 0);
+    drawSeated(o.me, ASSIS_X, -1, 0);
+    miroir(accoudoir);
+    accoudoir(c);
     if (c !== scene) {
       scene.save();
       scene.setTransform(1, 0, 0, 1, 0, 0);
