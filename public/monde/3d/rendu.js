@@ -999,8 +999,10 @@ const VOL_FS = /* glsl */`
 const AIR_FS = /* glsl */`
   ${FONCTIONS}
   uniform sampler2D tComp, tVol, tHalos;
-  uniform vec3 uCam, uSoleilDir, uBrume, uBrumeC;
+  uniform vec3 uCam, uSoleilDir, uBrume, uBrumeC, uBrumeL;
   uniform float uLoin, uDehors, uBrumeF, uVolOk, uHalosOk, uDebutBrume;
+  // Le lointain (ciel.js, REGLAGES_HORIZON) : x, y, d'où à où l'air bleuit ; z, ce qu'il couvre au plus loin ; w, combien il bleuit.
+  uniform vec4 uLointain;
   varying vec2 vUv;
   void main() {
     vec3 c = texture2D(tComp, vUv).rgb;
@@ -1018,7 +1020,16 @@ const AIR_FS = /* glsl */`
       float h = clamp(P.y / 280.0, 0.0, 1.0);
       float dens = 1.0 - exp(-max(dist - uDebutBrume, 0.0) * uLoin * uBrumeF * (1.0 - h * 0.65));
       float vs = clamp(dot(vue, uSoleilDir), 0.0, 1.0);
-      c = mix(c, mix(uBrume, uBrumeC, pow(vs, 5.0)), dens);
+      vec3 air = mix(uBrume, uBrumeC, pow(vs, 5.0));
+      /* La perspective aérienne : de près, la poussière chaude ; à quelques kilomètres, l'air bleuit, et les montagnes du fond deviennent des
+         aplats bleutés, plus pâles à chaque plan, sans jamais se fondre tout à fait dans le ciel : leur silhouette reste, comme sur un décor peint. */
+      float kL = smoothstep(uLointain.x, uLointain.y, dist) * uLointain.w;
+      if (kL > 0.0) {
+        c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), kL * 0.5);
+        air = mix(air, uBrumeL, kL);
+        dens = mix(dens, uLointain.z, kL);
+      }
+      c = mix(c, air, dens);
     }
     if (uHalosOk > 0.5) c += texture2D(tHalos, vUv).rgb;
     gl_FragColor = vec4(c, 1.0);
@@ -1495,7 +1506,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
     ...communApres, tO1: { value: null }, tO2: { value: null }, tBruit: { value: BRUIT }, uOM1: uLum.uOM1, uOM2: uLum.uOM2, uCam: { value: new THREE.Vector3() }, uSoleilDir: uLum.uSoleilDir, uSoleilC: { value: new THREE.Color() }, uAirC: { value: new THREE.Color() }, uDens: { value: 0.01 }, uTemps: uLum.uTemps, uPortee: { value: 190 }, uVentAir: uVentAir,
   }, { NB_VOL: nb.toFixed(1) });
   let mVol = q.vol ? faireVol(q.vol) : null;
-  const uAir = { ...communApres, tComp: { value: rtComp.texture }, tVol: { value: rtVol.texture }, tHalos: { value: rtHalos.texture }, uCam: { value: new THREE.Vector3() }, uSoleilDir: uLum.uSoleilDir, uBrume: { value: new THREE.Color() }, uBrumeC: { value: new THREE.Color() }, uLoin: { value: 0.0005 }, uDehors: uLum.uDehors, uBrumeF: { value: 1 }, uVolOk: { value: 0 }, uHalosOk: { value: 0 }, uDebutBrume: { value: 60 } };
+  const uAir = { ...communApres, tComp: { value: rtComp.texture }, tVol: { value: rtVol.texture }, tHalos: { value: rtHalos.texture }, uCam: { value: new THREE.Vector3() }, uSoleilDir: uLum.uSoleilDir, uBrume: { value: new THREE.Color() }, uBrumeC: { value: new THREE.Color() }, uBrumeL: { value: new THREE.Color() }, uLointain: { value: new THREE.Vector4(1e5, 2e5, 1, 0) }, uLoin: { value: 0.0005 }, uDehors: uLum.uDehors, uBrumeF: { value: 1 }, uVolOk: { value: 0 }, uHalosOk: { value: 0 }, uDebutBrume: { value: 60 } };
   const mAir = plein(AIR_FS, uAir);
 
   // La reconstruction.
@@ -1903,6 +1914,8 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uAir.uLoin.value = e.loin;
       uAir.uBrumeF.value = s.brume;
       uAir.uDebutBrume.value = e.debutBrume ?? 60;
+      // Le lointain qui bleuit (ciel.js) ; dedans, il n'y en a pas.
+      if (e.brumeL) { uAir.uBrumeL.value.copy(e.brumeL); uAir.uLointain.value.copy(e.lointain); } else uAir.uLointain.value.w = 0;
       passe(mAir, rtAir);
 
       // L'image se reconstruit.

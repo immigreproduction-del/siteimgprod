@@ -103,10 +103,11 @@ const FORMES = [
   { x: 1875, z: 1146, rx: 230, rz: 150, h: 92, rot: 0.3, talus: 0.5, s: 41 },
   { x: 1753, z: 1485, rx: 190, rz: 130, h: 108, rot: -0.2, talus: 0.5, s: 43 },
   { x: 1799, z: 1680, rx: 70, rz: 55, h: 120, rot: 0.6, talus: 0.6, cime: 0.4, s: 271 },
-  // Le Mexique, au sud : un haut pays de collines, puis les sierras.
-  { x: -500, z: 2350, rx: 700, rz: 300, h: 120, rot: 0.15, talus: 0.9, rond: true, s: 273 },
-  { x: 700, z: 2450, rx: 760, rz: 320, h: 150, rot: -0.1, talus: 0.9, rond: true, s: 277 },
-  { x: -1700, z: 2500, rx: 600, rz: 280, h: 130, rot: 0.3, talus: 0.9, rond: true, s: 281 },
+  /* Le Mexique, au sud, de l'autre côté de la rivière : d'abord des mesas à dessus plat (Nuevo Paraíso), à moins de trois kilomètres, puis les sierras.
+     Deux plans, comme sur l'intro de RDR1 (capture 14) : une table de roche, et derrière elle des chaînes plus hautes et plus bleues. */
+  { x: -500, z: 2450, rx: 520, rz: 240, h: 120, rot: 0.15, talus: 0.6, s: 273 },
+  { x: 800, z: 2600, rx: 620, rz: 260, h: 150, rot: -0.1, talus: 0.6, s: 277 },
+  { x: -1700, z: 2650, rx: 480, rz: 220, h: 130, rot: 0.3, talus: 0.6, s: 281 },
   // Le sud-ouest, le Rio Bravo : des collines au dos rond, des affleurements, pas de falaise.
   { x: -900, z: 1340, rx: 260, rz: 150, h: 40, rot: 0.7, talus: 1, rond: true, s: 53 },
   { x: -1450, z: 1130, rx: 300, rz: 180, h: 42, rot: -0.3, talus: 1, rond: true, s: 59 },
@@ -139,14 +140,24 @@ const FORMES = [
   { x: 2100, z: -2000, rx: 620, rz: 220, h: 130, rot: 0.6, talus: 0.5, s: 73 },
   // L'est lointain, au-delà de Hennigan's Stead.
   { x: 3000, z: 200, rx: 520, rz: 900, h: 150, rot: 0.05, talus: 0.5, s: 79 },
-  // Tout au loin, ce qui ferme l'horizon : les sierras du Mexique au sud, les montagnes ailleurs. La brume en fait des aplats bleutés.
-  { x: 1800, z: 5500, rx: 2100, rz: 420, h: 480, rot: 0.1, talus: 0.5, cime: 0.4, s: 139 },
-  { x: -2100, z: 5200, rx: 1500, rz: 380, h: 400, rot: -0.25, talus: 0.5, cime: 0.45, s: 149 },
+  /* Tout au loin, ce qui ferme l'horizon, à six kilomètres : des chaînes (chaine : une ligne de faîte, ses pics et ses selles, ses éperons).
+     La perspective aérienne (rendu.js, ciel.js : REGLAGES_HORIZON) en fait des aplats bleutés, plus pâles que ce qui est devant, mais qui restent lisibles.
+     Au sud, les sierras du Mexique, en deux plans ; au sud-ouest, le pays montagneux du Rio Bravo, au nord de la rivière. */
+  { x: 1500, z: 5600, rx: 2300, rz: 640, h: 560, rot: 0.08, chaine: true, pics: 3, s: 139 },
+  { x: -2300, z: 5300, rx: 1700, rz: 560, h: 470, rot: -0.3, chaine: true, pics: 2.5, s: 149 },
+  { x: -2650, z: 1350, rx: 1000, rz: 330, h: 190, rot: 0.85, chaine: true, pics: 2.5, s: 153 },
+  // À l'ouest, derrière Gaptooth Ridge : des collines rondes.
   { x: -5600, z: 1500, rx: 1250, rz: 360, h: 230, rot: 0.3, talus: 0.9, rond: true, s: 151 },
-  { x: -5200, z: -2600, rx: 1400, rz: 400, h: 300, rot: -0.4, talus: 0.5, cime: 0.4, s: 157 },
-  { x: 900, z: -5700, rx: 1900, rz: 420, h: 520, rot: 0.05, talus: 0.5, cime: 0.42, s: 163 },
-  { x: 5200, z: -2800, rx: 1300, rz: 420, h: 480, rot: 0.6, talus: 0.5, cime: 0.42, s: 167 },
-  { x: 5600, z: 1800, rx: 1250, rz: 500, h: 420, rot: -0.2, talus: 0.5, cime: 0.45, s: 173 },
+  /* Au nord, de hautes montagnes passent la tête au-dessus de la grande falaise ; aux deux coins, la neige : au nord-ouest, le coin de New Austin
+     où il neige, au nord-est, celle qu'on trouve au nord de MacFarlane's Ranch (terrain.js, la neige des sommets). */
+  { x: -5300, z: -2900, rx: 1500, rz: 780, h: 900, rot: -1.1, chaine: true, pics: 2.5, s: 157 },
+  { x: 700, z: -6100, rx: 2300, rz: 800, h: 820, rot: 0.05, chaine: true, pics: 3.5, s: 163 },
+  { x: 5100, z: -3100, rx: 1500, rz: 860, h: 900, rot: 1.05, chaine: true, pics: 2.5, s: 167 },
+  { x: 3300, z: -5300, rx: 1100, rz: 640, h: 720, rot: 0.55, chaine: true, pics: 2, s: 169 },
+  // Au sud-est, au-delà du lac et de la rivière, l'est du Mexique.
+  { x: 4800, z: 4300, rx: 1500, rz: 560, h: 480, rot: -0.85, chaine: true, pics: 2.5, s: 171 },
+  // À l'est, au-delà de Hennigan's Stead : un pays de collines, plus bas ; de la ville, la crête de l'est le cache.
+  { x: 5600, z: 1800, rx: 1250, rz: 500, h: 380, rot: -0.2, talus: 0.9, rond: true, s: 173 },
 ];
 /* L'éperon du tunnel : une arête de roche en travers de la voie, au nord-est. Le train la traverse en tunnel : c'est par là qu'on arrive à Armadillo,
    et c'est à la sortie qu'on découvre le pays. Il est à part : le profil de la voie ne le voit pas, elle passe dessous. */
@@ -191,8 +202,9 @@ let sansBaie = false;
 // La corniche : de la sortie du viaduc jusqu'au bas de la descente.
 const corniche = (x, z) => x < 420 && x > 70 && z < -540 && z > -800;
 // Gaptooth Ridge : une longue barre à l'ouest, et ses dents : des brèches régulières qui lui ont donné son nom.
-// De la ville, on ne la devine qu'au loin, basse et pâle, derrière les collines rondes de l'ouest : ce n'est pas elle qui ferme l'horizon.
-const GAPTOOTH = { x: -3600, z: -100, long: 2100, large: 300, h: 120, dents: 13 };
+/* De la ville, elle est au loin, derrière les collines rondes de l'ouest : une barre bleutée de deux ou trois degrés, assez haute pour qu'on lise
+   ses dents sur le ciel quand on regarde au-delà de la gare (avant, à 120 m, la brume l'effaçait tout à fait). */
+const GAPTOOTH = { x: -3600, z: -100, long: 2100, large: 300, h: 190, dents: 13 };
 
 /* La crête de l'est : au bout de la grande rue, juste derrière les dernières maisons, une haute arête de roche, comme on la voit dans le jeu en sortant de la gare.
    Une ligne de faîte et sa hauteur à chaque point (x, z, h) : des sommets et des selles le long, des éperons et des ravines en travers, une paroi en gradins, un éboulis au pied.
@@ -206,6 +218,9 @@ export const CRETE = {
   const xs = CRETE.p.map((p) => p[0]), zs = CRETE.p.map((p) => p[1]);
   CRETE.boite = [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m];
 }
+/* La crête de l'est en table (passe 6) : sa hauteur rapportée à celle de la ligne de faîte (elle montait jusqu'à 84 m, des pics ; elle s'arrête
+   vers 55 m, soit six à sept degrés vue de la ville, comme l'escarpement de RDR2 derrière la gare), et la part du dessus qui reste à plat. */
+export const TABLE_EST = { hauteur: 0.66, dessus: 0.36 };
 function crete(c, x, z) {
   const B = c.boite;
   if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return 0;
@@ -228,18 +243,19 @@ function crete(c, x, z) {
     const large = c.large * Math.max(0.3, 1 + (rav - 0.5) * 1.9 + (rav2 - 0.5) * 0.5 + bruitPied);
     const q = dist / large;
     if (q > 1 + c.talus) continue;
-    // Des sommets et des selles, et des pointes sur le faîte : une crête de roche, pas un dos rond.
-    const pointe = Math.pow(1 - Math.abs(fbm(s * 0.03 + c.s, 2.9, 3) * 2 - 1), 4);
-    const h = hm * (0.74 + fbm(s * 0.011 + c.s * 0.1, 8.1, 3) * 0.36 + pointe * 0.22);
+    /* Le dessus : une table, à peine ondulée, au rebord net. C'est ainsi qu'on la voit dans RDR2, de la gare et du bout de la grande rue
+       (captures 38 et références de la passe 6) : un long escarpement de grès à dessus plat, quelques arbres sur le rebord, pas des pics. */
+    const h = hm * TABLE_EST.hauteur * (0.93 + fbm(s * 0.011 + c.s * 0.1, 8.1, 3) * 0.12);
     const hT = h * 0.16;
     let v;
     // L'éboulis : un tablier concave au pied de la paroi.
     if (q >= 1) v = hT * (1 - lisse(1, 1 + c.talus, q));
+    else if (q < TABLE_EST.dessus) v = h * (1 + bruitFace * 0.03);
     else {
-      // La paroi : presque droite jusqu'au faîte, qui reste une arête ; par gradins (les bancs durs).
-      const prof = 1 - Math.pow(q, 0.95);
-      const gradins = Math.min(1, Math.floor(prof * 6) / 6 * 0.3 + prof * 0.7);
-      v = hT + (h - hT) * gradins + bruitFace * h * 0.1 * (1 - q);
+      // La paroi : droite sous le rebord, par gradins (les bancs durs), qui s'évase vers le pied.
+      const prof = Math.pow((1 - q) / (1 - TABLE_EST.dessus), 0.62);
+      const gradins = Math.min(1, Math.floor(prof * 6) / 6 * 0.35 + prof * 0.65);
+      v = hT + (h - hT) * gradins + bruitFace * h * 0.08 * (1 - q);
     }
     if (v > y) y = v;
   }
@@ -332,6 +348,12 @@ export function couvert(x, z) {
   if (x > B[0] && x < B[1] && z > B[2] && z < B[3] && dansPolygone(M.p, x, z)) chene = 0.75;
   const dr = Math.hypot(x - LIEUX.ranch.x, z - LIEUX.ranch.z);
   chene = Math.max(chene, 0.55 * (1 - lisse(120, 420, dr)), 0.3 * lisse(1150, 1500, x) * (1 - lisse(-700, -500, z)) * lisse(900, 600, z));
+  // Sur le dessus plat de la table de l'est, des arbres épars : de la ville, des boules sombres le long du rebord, comme dans RDR2.
+  const hc = crete(CRETE, x, z);
+  if (hc > 18) {
+    const plat = Math.abs(crete(CRETE, x + 6, z) - hc) + Math.abs(crete(CRETE, x, z + 6) - hc);
+    chene = Math.max(chene, 0.3 * (1 - lisse(1.5, 4, plat)) * lisse(18, 26, hc));
+  }
   // L'herbe sèche : une prairie sous les chênes et vers Hennigan's Stead ; des plaques dans toute la plaine de Cholla Springs, hors de la ville.
   return { chene, herbe: Math.max(chene, lisse(1000, 1400, x), 0.34 * lisse(330, 700, Math.hypot(x, z))) };
 }
@@ -473,6 +495,7 @@ function forme(f, x, z) {
   if (Math.abs(dx) > f.rx * 3 + f.rz * 2 || Math.abs(dz) > f.rx * 2 + f.rz * 3) return 0;
   const c = Math.cos(f.rot), s = Math.sin(f.rot);
   const u = (dx * c + dz * s) / f.rx, v = (-dx * s + dz * c) / f.rz;
+  if (f.chaine) return chaine(f, u, v);
   const a = Math.atan2(v, u);
   const q = Math.hypot(u, v);
   const talus = f.talus ?? 0.5;
@@ -497,6 +520,27 @@ function forme(f, x, z) {
   }
   return y;
 }
+/* Une chaîne de montagnes, au loin. u : le long de la chaîne (de −1 à 1), v : en travers. On la voit à six kilomètres, où le maillage a un sommet
+   tous les soixante-dix mètres : tout y est à grands traits. Une ligne de faîte, des pics (un bruit « en crêtes ») et des selles sur de grandes
+   ondulations, les bouts qui s'abaissent ; en travers, des éperons et des ravines ; des flancs raides en haut, adoucis au pied. */
+function chaine(f, u, v) {
+  if (Math.abs(u) > 1.2 || Math.abs(v) > 1.7) return 0;
+  const t = u * (f.pics ?? 5) + f.s * 0.13;
+  const grand = fbm(t * 0.27, 1.3 + f.s * 0.01, 2);
+  // Des sommets arrondis, massifs (comme ceux, bleutés, des vues de RDR1), pas des dents : au loin, une pointe se lit comme une erreur.
+  const n = fbm(t, 4.7 + f.s * 0.01, 2) * 2 - 1, pic = 1 - n * n;
+  // Et, à plus petite échelle, des épaules et des brèches, pour que le faîte ne soit pas un dos de baleine.
+  const r2 = 1 - Math.abs(fbm(t * 3.1, 6.3 + f.s * 0.01, 2) * 2 - 1);
+  const hC = f.h * (0.28 + 0.38 * grand + 0.36 * pic + 0.14 * r2) * (1 - lisse(0.62, 1.15, Math.abs(u)));
+  // Le faîte n'est pas tiré au cordeau, et la chaîne s'élargit aux éperons, s'étrécit aux ravines.
+  const axe = (fbm(t * 0.35, 9.1 + f.s * 0.01, 2) - 0.5) * 0.5;
+  const large = 1 + (fbm(t * 2.3, 2.9 + f.s * 0.01, 2) - 0.5) * 0.8;
+  const q = Math.abs(v - axe) / large;
+  if (q >= 1.3) return 0;
+  // Un faîte arrondi, des flancs qui s'adoucissent vers le pied, creusés de ravines qui descendent droit (plus marquées à mi-pente).
+  const ravine = Math.max(0, fbm(t * 7.3, 3.9 + v * 0.8 + f.s * 0.01, 2) - 0.45) * 2.2;
+  return hC * lisse(0, 1, 1 - q / 1.3) * (1 - ravine * 0.22 * Math.min(1, q * 1.6));
+}
 function gaptooth(x, z) {
   const g = GAPTOOTH;
   const dz = (z - g.z) / g.long;
@@ -512,7 +556,8 @@ function gaptooth(x, z) {
   const t = Math.max(0, tw + (fbm(tw * 6.3, 2.2, 2) - 0.5) * 0.12) * g.dents;
   const it = Math.floor(t), ft = t - it;
   const aleaA = fbm(it * 2.7 + 0.4, 4.1, 2), aleaB = fbm(it * 5.3 + 0.9, 8.3, 2), aleaC = fbm(it * 1.9 + 0.2, 13.7, 2);
-  const creux = 0.08 + aleaB * 0.34;
+  // Des brèches étroites dans une barre continue (c'est une crête ébréchée, pas une rangée de pyramides).
+  const creux = 0.05 + aleaB * 0.13;
   const dent = lisse(creux + 0.14, creux, Math.abs(ft - 0.5));
   const penche = 1 + (ft - 0.5) * (aleaC - 0.5) * 1.3;
   const hd = g.h * (0.54 + aleaA * 0.88) * penche * (1 - dent * (0.36 + aleaC * 0.5)) * (1 + (fbm(z * 0.006, 1.3, 3) - 0.5) * 0.3);
