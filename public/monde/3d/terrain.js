@@ -7,6 +7,7 @@ import * as R from "./relief.js";
 import { lire, garder } from "./memoire.js";
 import { REGLAGES_HORIZON } from "./ciel.js";
 import { REGLAGES_ROUTES } from "./routes.js";
+import { precalcule } from "./precalculs.js";
 
 const { versMonde: M, ECHELLE: S, LARGEUR, HAUTEUR } = P;
 function hasard(graine) {
@@ -29,7 +30,8 @@ function bruitPeriodique(per, graine) {
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   };
 }
-function matiereSable() {
+// (Le calcul seul, sans la texture : dans le Kafmonde, l'atelier du pays le fait à part, pendant le trajet, precalculs.js.)
+export function donneesDuSable() {
   const n = 1024;
   const d = new Uint8Array(n * n * 4);
   const fbmP = (per, oct, graine) => {
@@ -62,6 +64,11 @@ function matiereSable() {
       d[k + 3] = Math.round(grains(u * 256, v * 256) * 255);
     }
   }
+  return d;
+}
+function matiereSable() {
+  const n = 1024, pris = precalcule("sable");
+  const d = pris instanceof Uint8Array && pris.length === n * n * 4 ? pris : donneesDuSable();
   const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
   t.colorSpace = THREE.NoColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -293,7 +300,8 @@ function peintureCarte() {
    Rouge : la distance au bord, ramenée à une route de 5,6 m (une route étroite part simplement de plus loin) ; c'est elle qui dit où finit la terre battue.
    Vert : la vraie distance au milieu, avec son signe (128 au milieu, 8 par mètre) : les ornières sont à leur place quelle que soit la largeur, et l'on sait de quel côté on est. */
 const BORD_ROUTE = 2.8;
-function peintureRoutes() {
+// (Le calcul seul, comme celui du sable : l'atelier du pays le fait aussi à part.)
+export function donneesDesRoutes() {
   const n = 4096, RAMPE = 16, k = n / (CARTE * 2);
   const buf = new Uint8Array(n * n * 2);
   for (const ro of R.LIGNES.ROUTES) {
@@ -320,6 +328,11 @@ function peintureRoutes() {
       }
     }
   }
+  return buf;
+}
+function peintureRoutes() {
+  const n = 4096, pris = precalcule("routes");
+  const buf = pris instanceof Uint8Array && pris.length === n * n * 2 ? pris : donneesDesRoutes();
   const tex = new THREE.DataTexture(buf, n, n, THREE.RGFormat, THREE.UnsignedByteType);
   tex.colorSpace = THREE.NoColorSpace;
   tex.magFilter = THREE.LinearFilter;
@@ -572,6 +585,31 @@ const SOL_NORMALE = /* glsl */`
   encreS = mix(mix(1.0, 0.42, max(sRoche, sLoin)), sRoche * 0.42, sHors);
 `;
 
+// La grille fine de la ville (terrain) : son demi-côté, en mètres.
+const GRILLE_X = 150, GRILLE_Z = 112;
+// Les anneaux autour d'elle, de 90 m à 7,2 km, et leurs directions : PARTS sommets par anneau (selon la qualité).
+function anneauxDe(qualite) {
+  const PARTS = qualite.ao === 0 ? 300 : qualite.ao >= 16 ? 760 : 520;
+  const pasA = (Math.PI * 2) / PARTS;
+  const anneaux = [90];
+  while (anneaux.at(-1) < 7200) anneaux.push(anneaux.at(-1) * (1 + pasA));
+  const cosA = new Float32Array(PARTS), sinA = new Float32Array(PARTS);
+  for (let i = 0; i < PARTS; i += 1) { cosA[i] = Math.cos(i * pasA); sinA[i] = Math.sin(i * pasA); }
+  return { PARTS, anneaux, cosA, sinA };
+}
+// Leurs hauteurs, une par sommet : du calcul seul (l'atelier du pays le fait aussi, à part).
+export function hauteursDesAnneaux(qualite) {
+  const { PARTS, anneaux, cosA, sinA } = anneauxDe(qualite), m = anneaux.length;
+  // Sous la grille de la ville, les anneaux plongent : la grille passe devant, le raccord ne se voit pas.
+  const yAnneau = (x, z) => {
+    const dentro = Math.abs(x) < GRILLE_X - 3 && Math.abs(z) < GRILLE_Z - 3;
+    return R.hauteurPourMaillage(x, z) - (dentro ? 1.2 : 0);
+  };
+  const HA = new Float32Array(PARTS * m);
+  for (let j = 0; j < m; j += 1) for (let i = 0; i < PARTS; i += 1) HA[i + j * PARTS] = yAnneau(cosA[i] * anneaux[j], sinA[i] * anneaux[j]);
+  return HA;
+}
+
 export function terrain(qualite = { nom: "Haute" }) {
   const g = new THREE.Group();
   g.name = "terrain";
@@ -626,7 +664,7 @@ export function terrain(qualite = { nom: "Haute" }) {
   };
 
   // La grille de la ville.
-  const X = 150, Z = 112, PAS = qualite.ao === 0 ? 3 : 2;
+  const X = GRILLE_X, Z = GRILLE_Z, PAS = qualite.ao === 0 ? 3 : 2;
   const nx = Math.round((2 * X) / PAS), nz = Math.round((2 * Z) / PAS);
   {
     const p = new Float32Array((nx + 1) * (nz + 1) * 3);
@@ -653,24 +691,16 @@ export function terrain(qualite = { nom: "Haute" }) {
 
   // Les anneaux, découpés en secteurs pour que la carte graphique n'en dessine que ce qui est devant nous.
   const SECTEURS = 24;
-  const PARTS = qualite.ao === 0 ? 300 : qualite.ao >= 16 ? 760 : 520;
-  const pasA = (Math.PI * 2) / PARTS;
-  const anneaux = [90];
-  while (anneaux.at(-1) < 7200) anneaux.push(anneaux.at(-1) * (1 + pasA));
-  // Sous la grille de la ville, les anneaux plongent : la grille passe devant, le raccord ne se voit pas.
-  const yAnneau = (x, z) => {
-    const dentro = Math.abs(x) < X - 3 && Math.abs(z) < Z - 3;
-    return R.hauteurPourMaillage(x, z) - (dentro ? 1.2 : 0);
-  };
+  const { PARTS, anneaux, cosA, sinA } = anneauxDe(qualite);
   /* Toutes les hauteurs des anneaux d'abord (une par sommet), puis les normales d'après les voisins, d'un anneau à l'autre et le long de chacun :
      le chargement ne demande plus quatre hauteurs de plus par sommet, et les secteurs se raccordent sans couture. */
-  const m = anneaux.length, cosA = new Float32Array(PARTS), sinA = new Float32Array(PARTS);
-  for (let i = 0; i < PARTS; i += 1) { cosA[i] = Math.cos(i * pasA); sinA[i] = Math.sin(i * pasA); }
-  // Les hauteurs ne changent pas d'une visite à l'autre : le navigateur les garde (memoire.js).
+  const m = anneaux.length;
+  /* Les hauteurs ne changent pas d'une visite à l'autre : le navigateur les garde (memoire.js). La première fois, dans le Kafmonde, l'atelier du pays
+     les a faites à part pendant le trajet (precalculs.js). */
+  const prises = precalcule("anneaux");
   let HA = lire("terrain", `anneaux-${PARTS}-${m}`);
   if (!(HA instanceof Float32Array) || HA.length !== PARTS * m) {
-    HA = new Float32Array(PARTS * m);
-    for (let j = 0; j < m; j += 1) for (let i = 0; i < PARTS; i += 1) HA[i + j * PARTS] = yAnneau(cosA[i] * anneaux[j], sinA[i] * anneaux[j]);
+    HA = prises instanceof Float32Array && prises.length === PARTS * m ? prises : hauteursDesAnneaux(qualite);
     garder("terrain", `anneaux-${PARTS}-${m}`, HA);
   }
   const NA = new Float32Array(PARTS * m * 3);
