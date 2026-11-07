@@ -111,7 +111,7 @@
   // La taille : à l'échelle des meubles (la tête dépasse du comptoir, on passe sous les lampes). La mezzanine est à la
   // profondeur du mur du fond ; l'escalier monte de l'une à l'autre ; devant, on grandit un peu.
   const MEZ_SIZE = 1.25;
-  const WALL_SIZE = 1.42;
+  const WALL_SIZE = 1.32;
   const NEAR_SIZE = 1.75;
   function scaleAt(lane) {
     if (lane <= 495) return MEZ_SIZE;
@@ -1092,9 +1092,6 @@
     { id: "coussin", base: 1016, x: 1072.46, y: 907.19, w: 125.75, h: 114.37, sx: 668, sy: 1162, sw: 210, sh: 191 },
     // Les accoudoirs et le devant de l'assise du fauteuil : seulement devant qui y est assis (un cran derrière eux).
     { id: "fauteuil-devant", base: 843.5, x: 1302.4, y: 702.4, w: 183.23, h: 141.92, sx: 882, sy: 1162, sw: 306, sh: 237 },
-    // Le devant du canapé, entre les barreaux, sous la main courante : repris de la salle, il cache les jambes de qui est
-    // assis (elles pendraient entre les barreaux).
-    { id: "canape-devant", base: LANE.mezz - 0.25, x: 1140, y: 446, w: 190, h: 50, room: true },
   ].map((c) => ({ ...c, lane: c.base, x1: c.x, y1: c.y, x2: c.x + c.w, y2: c.y + c.h, cover: true }));
   function paintCover(ctx, cv) {
     if (cv.room) {
@@ -1127,7 +1124,8 @@
     const y = b.y / K;
     const s = bodyScale(b);
     const half = 40 * s;
-    return { lane: depthLane(b), x1: x - half, x2: x + half, y1: y - (topOf(p) + 30) * s / K, y2: y + 6 };
+    // Assis, les jambes pendent sous le dessus du siège : elles restent dans la boîte (le fauteuil, la rambarde les cachent).
+    return { lane: depthLane(b), x1: x - half, x2: x + half, y1: y - (topOf(p) + 30) * s / K, y2: y + (b.sit ? 22 * s / K : 6) };
   }
   // Les habitants : une scène de choses à dessiner, chacune avec sa profondeur et sa boîte.
   let scene = [];
@@ -1940,7 +1938,7 @@
     add(LANE.table + 0.5, CANDLE.x - 22, CANDLE.y - 10, CANDLE.x + 22, CANDLE.y + 70, (c) => onImage(c, (g) => drawCandle(g, t, 1)));
     scene.forEach((item) => { if (item.lane === LANE.table + 0.5) item.solid = true; });
     drinksOnTables(crowd, now);
-    if (n > 0.02) onImage(ctx, (c) => floorShadows(c, crowd, n));
+    if (n > 0.02) castShadows(ctx, crowd, n);
     // Les objets posés (solid) se dessinent toujours ici ; afterPerson les repasse devant qui est derrière eux.
     const back = scene.filter((item) => item.solid || !inFront(item, drawn.length ? drawn : crowd.map(figureOf)));
     paintItems(ctx, back);
@@ -2003,12 +2001,14 @@
     return canvas;
   }
   function floorShadow(c, sprite, x, lane, size, n) {
+    let drew = false;
     for (const lamp of SHADOW_LIGHTS) {
       const dx = x - lamp.x;
       const dz = (lane - lamp.lane) * 1.6;
       const dist = Math.hypot(dx, dz);
       const power = lamp.a * (1 - dist / lamp.r);
       if (power < 0.05) continue;
+      drew = true;
       const length = (46 + dist * 0.2) * size;
       c.save();
       c.translate(x, lane);
@@ -2017,15 +2017,57 @@
       c.drawImage(sprite, -14 * size, -13 * size, length + 28 * size, 26 * size);
       c.restore();
     }
+    return drew;
   }
   function floorShadows(c, crowd, n) {
     const sprite = lampSprite("5, 5, 22");
+    let any = false;
     for (const person of crowd) {
       const b = person.body;
       const lane = b.y / K;
-      if (b.aisle && !b.hop && !b.sit && lane > 790) floorShadow(c, sprite, b.x / K, lane, scaleAt(lane), n);
+      if (b.aisle && !b.hop && !b.sit && lane > BACK_MIN) any = floorShadow(c, sprite, b.x / K, lane, scaleAt(lane), n) || any;
     }
-    if (serverPos.lane > 790) floorShadow(c, sprite, serverPos.x, serverPos.lane, serverPos.s, n);
+    if (serverPos.lane > BACK_MIN) any = floorShadow(c, sprite, serverPos.x, serverPos.lane, serverPos.s, n) || any;
+    return any;
+  }
+  // Les ombres se font sur un calque à part : seulement sur le plancher (sous la ligne du fond : ni le mur, ni le comptoir,
+  // ni les marches), et jamais sous un meuble qui repasse devant quelqu'un (sinon, repeint dans la boîte d'un joueur, il
+  // effacerait l'ombre en rectangle).
+  const BACK_MIN = Math.min(...BACK.map(([, y]) => y));
+  let shadowLayer = null;
+  function castShadows(ctx, crowd, n) {
+    const { width, height } = ctx.canvas;
+    if (!shadowLayer) shadowLayer = document.createElement("canvas");
+    if (shadowLayer.width !== width || shadowLayer.height !== height) {
+      shadowLayer.width = width;
+      shadowLayer.height = height;
+    }
+    const g = shadowLayer.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.globalAlpha = 1;
+    g.clearRect(0, 0, width, height);
+    g.setTransform(ctx.getTransform());
+    let any = false;
+    onImage(g, (c) => {
+      c.beginPath();
+      c.moveTo(0, 1126);
+      c.lineTo(0, BACK[0][1]);
+      for (const [x, y] of BACK) c.lineTo(x, y);
+      c.lineTo(2000, BACK[BACK.length - 1][1]);
+      c.lineTo(2000, 1126);
+      c.closePath();
+      c.clip();
+      any = floorShadows(c, crowd, n);
+    });
+    if (!any) return;
+    g.globalCompositeOperation = "destination-out";
+    for (const cv of COVERS) cv.paint(g);
+    g.globalCompositeOperation = "source-over";
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(shadowLayer, 0, 0);
+    ctx.restore();
   }
 
   // ---------- La nuit (à minuit) ----------
