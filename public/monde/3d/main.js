@@ -22,6 +22,7 @@ import { etape as morceau, duKafmonde, finirTravail } from "./etapes.js";
 import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
 import { creerCadreur, ENTREES } from "./cadres.js";
 import { creerCamLibre } from "./camlibre.js";
+import { creerSons } from "./sons.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -99,6 +100,8 @@ const perso = creerPerso(scene);
 await attendreChevaux(1);
 await morceau("vie");
 const vie = creerVie(scene, leDecor, solides);
+// Le son : ce que fait le train et où l'on écoute, à chaque image, pour le moteur du Kafmonde (sons.js). Venue du Kafmonde, on se tait tant qu'il ne nous montre pas.
+const sons = creerSons({ vie, camera, corps, courbe: leDecor.courbe, tunnel: () => leDecor.tunnel?.userData, abord: () => abord, piece: () => dedansPiece, actif: () => !duKafmonde || kafmonde.parti, duKafmonde });
 await morceau("avant-plans");
 garder("relief", "grille", R.grilleDesHauteurs());
 const avantPlans = creerAvantPlans(scene);
@@ -1556,6 +1559,7 @@ function tic(dt, now) {
     etatDedans.focus = vue.distance;
     oeil += (1 - oeil) * Math.min(1, dt * 1.3);
     etatDedans.expoAuto = oeil;
+    sons.maj(dt);
     rendu.rendre(monde.scene, camera, etatDedans);
     return;
   }
@@ -1635,6 +1639,7 @@ function tic(dt, now) {
   oeil += (viseOeil - oeil) * Math.min(1, dt * (viseOeil > oeil ? 1.6 : 0.6));
   e.expoAuto = oeil;
   majEncre(dt);
+  sons.maj(dt);
   rendu.rendre(scene, camera, e);
 }
 
@@ -1732,3 +1737,4 @@ window.Armadillo3D = {
     return { ms: Number(ms.toFixed(1)), fps: Math.round(1000 / ms), dessins: renderer.info.render.calls, triangles: renderer.info.render.triangles, w: renderer.domElement.width, h: renderer.domElement.height };
   },
 };
+window.Armadillo3D.sons = sons;

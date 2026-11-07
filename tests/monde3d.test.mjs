@@ -699,4 +699,21 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.equal(touches(main, "SIENNES"), touches(gare, "toucheDuKafmonde"), "la 3D et le Kafmonde doivent s'entendre sur ses raccourcis");
 }
 
+// Le son du train 3D (sound.js) se cale sur le mouvement : il prolonge la marche du train et programme chaque coup à l'instant où
+// elle atteint son quart de tour ou son joint. Ce calcul doit tomber juste, à vitesse constante, en accélérant, en freinant.
+{
+  const texte = fs.readFileSync(new URL("../public/monde/sound.js", import.meta.url), "utf8");
+  const bloc = texte.match(/function quandAtteint\(x0, v, a, cible\) \{[\s\S]*?\r?\n  \}/)?.[0];
+  assert.ok(bloc, "sound.js doit avoir quandAtteint");
+  const quandAtteint = new Function(`${bloc}; return quandAtteint;`)();
+  const x = (v, a, t) => v * t + (a * t * t) / 2;
+  for (const [v, a] of [[15, 0], [2, 0.42], [6, -0.4], [0, 0.42]]) {
+    for (const t of [0.01, 0.05, 0.11]) {
+      const dt = quandAtteint(0, v, a, x(v, a, t));
+      assert.ok(Math.abs(dt - t) < 1e-9, `quandAtteint(v = ${v}, a = ${a}) doit tomber à ${t} s, pas ${dt}`);
+    }
+  }
+  assert.equal(quandAtteint(0, 1, -2, 1), Infinity, "un train qui s'arrête avant le joint ne le passe pas");
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

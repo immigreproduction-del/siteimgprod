@@ -1461,6 +1461,12 @@
   const whistleAt = (head) => onMap(Train.whistle(head));
   let prevPhase = null;
   let lastChuff = null;
+  /* Ce qu'on entend vient de ce qu'on voit : un coup d'échappement à chaque bouffée de la cheminée (un quart de tour des roues
+     motrices) quand il tire, et le claquement de chaque roue sur chaque joint des rails (un rail tous les RAIL_2D px de la Gare). Les
+     roues : les motrices de la loco, puis les deux bogies de chaque voiture (en px de la Gare, depuis le nez). */
+  const RAIL_2D = 260;
+  const ROUES_2D = [-LOCO + 200, ...[0, 1, 2].flatMap((i) => [70, 360].map((b) => -LOCO - (i + 1) * (CAR + GAP) + b))];
+  let lastHead = null;
   function timeline(t, crowd, train) {
     const v = LINE.visit("armagare", t);
     const phase = v.phase;
@@ -1482,7 +1488,8 @@
     if (passed(T.whistleFar)) sfx("vapeur", mx(0), 900, 0.35);
     if (passed(T.bell)) sfx("cloche", 1200, 600, 0.6);
     if (passed(T.arrive)) sfx("roulement", mx(200), 980, 0.8);
-    if (passed(T.arrive + 6)) sfx("freins", mx(1100), 980, 0.8);
+    // Les freins crient jusqu'à l'arrêt (ils durent 2,2 s) : ils finissent quand il s'arrête, pas avant.
+    if (passed(T.stop - 2.3)) sfx("freins", mx(1100), 980, 0.8);
     if (passed(T.stop)) {
       const [x, y] = cylinderAt(STOP);
       sfx("steam", x, 950, 0.8);
@@ -1492,9 +1499,9 @@
     if (passed(T.open)) sfx("portes", DOORS[1], 800, 0.4);
     if (passed(T.call)) say("pnj-chef", cx, cy, retour ? `En voiture ! Départ pour ${dest} à ${hhmm(v.departure)}.` : "Terminus ! Il repart à vide.", t, { dur: 3.4 });
     if (passed(T.whistle)) sfx("sifflet", cx, 700, 0.8);
-    // Le départ : un vrai enregistrement (pistons qui démarrent, sifflet), à la hauteur de la loco, lancé
-    // 3 s avant que les roues tournent : il commence par la mise en pression.
-    if (passed(PERIOD - 3)) sfx("depart", trainX(STOP), 800, 1);
+    // Le départ : il desserre ses freins juste avant que les roues tournent ; les coups d'échappement suivent ensuite les roues (plus bas).
+    // (L'enregistrement d'un départ qu'on jouait ici avait son propre tempo : ses coups tombaient jusqu'à 0,7 s à côté des bouffées.)
+    if (passed(PERIOD - 0.8)) sfx("steam", trainX(STOP - 300), 960, 0.45);
     if (passed(T.close)) sfx("portes", DOORS[2], 800, 0.4);
     if (passed(T.cry)) {
       const [x, y] = whistleAt(STOP);
@@ -1505,6 +1512,7 @@
     // La loco fume au rythme des pistons (une bouffée tous les quarts de tour de roue), fort quand elle tire ; au
     // démarrage, les purgeurs crachent de la vapeur au ras des cylindres. À l'arrêt, elle fume doucement, ses cylindres
     // soufflent de temps en temps, et la soupape lâche un plumet de vapeur.
+    if (!train || train.fantome) lastHead = null;
     if (train && !train.fantome) {
       const strong = train.state === "depart" || (train.state === "arrive" && train.speed > 40);
       const [x, y] = chimneyAt(train.head);
@@ -1512,6 +1520,11 @@
       if (train.speed > 3) {
         if (beat !== lastChuff) {
           puff(x, y, strong ? 2 : 1, t, { size: strong ? 1.15 : 0.8, vy: strong ? -150 : -100, vx: (train.state === "depart" ? -80 : -20) * heading, color: "222, 218, 224" });
+          // Il tire : le coup, avec la bouffée ; au démarrage, les purgeurs crachent avec. En arrivant, le régulateur est fermé : rien.
+          if (lastChuff !== null && train.state === "depart") {
+            window.WorldSound?.play("coup", { x: P(x), y: P(y + 300), vol: 0.75, k: clamp(1 - train.phase / 16, 0.45, 1) });
+            if (train.phase < 3.5) window.WorldSound?.play("purge", { x: P(cylinderAt(train.head)[0]), y: P(960), vol: 0.5 });
+          }
           if (train.state === "depart" && train.phase < 3.5) {
             const [sx, sy] = cylinderAt(train.head);
             puff(sx, sy, 1, t, { size: 0.7, vx: -170 * heading, vy: -14, color: "250, 250, 255", life: 1 });
@@ -1520,6 +1533,16 @@
         }
       } else if (Math.floor(phase / 0.7) !== Math.floor(prev / 0.7)) puff(x, y, 1, t, { size: 0.65, vy: -70, vx: -12 * heading, color: "222, 218, 224", life: 2.8 });
       lastChuff = beat;
+      // Les joints : chaque roue qui passe sur un joint claque, là où elle est, plus fort quand il va vite.
+      if (lastHead !== null && train.head > lastHead && train.head - lastHead < 200 && train.speed > 3) {
+        for (const o of ROUES_2D) {
+          if (Math.floor((lastHead + o) / RAIL_2D) !== Math.floor((train.head + o) / RAIL_2D)) {
+            const jx = trainX(Math.floor((train.head + o) / RAIL_2D) * RAIL_2D);
+            if (jx > -100 && jx < 2100) window.WorldSound?.play("joint", { x: P(jx), y: P(960), vol: clamp(train.speed / 260, 0.2, 1) * 0.7 });
+          }
+        }
+      }
+      lastHead = train.head;
       if (train.state === "quai" && Math.floor(phase / 3.2) !== Math.floor(prev / 3.2)) {
         const [sx, sy] = cylinderAt(train.head);
         puff(sx, sy, 3, t, { size: 0.9, vx: -40, vy: -20, color: "250, 250, 255", life: 1.8 });
@@ -1943,7 +1966,7 @@
     if (avant < 0) return;
     const passe = (p) => avant < p && fantome.vu >= p;
     if (passe(T.arrive + 0.5)) sfx("vapeur", 1000, 900, 0.3);
-    if (passe(T.stop - 1.5)) sfx("freins", 1000, 960, 0.2);
+    if (passe(T.stop - 2.3)) sfx("freins", 1000, 960, 0.2);
     if (passe(T.open - 0.6) || passe(T.close)) sfx("portes", 1000, 800, 0.3);
     if (passe(1000.2)) sfx("vapeur", 1000, 900, 0.25);
   }
@@ -2164,6 +2187,7 @@
   /* Par-dessus la scène : l'allure du fantôme (tout pâlit et bleuit), la brume, le noir du tunnel et ses lanternes. Rend l'état du moment.
      Ce qu'on voit par la vitre (la brume, la paroi du tunnel, ses lanternes) passe derrière tout ce qui est devant elle (parLaVitre) :
      le cadre, la tablette et le billet, toi, assis la tête entière ; seules la couleur du fantôme, l'ombre du tunnel et la lueur des lanternes te touchent, comme toute la voiture. */
+  let clacFantome = null;
   function effetsFantome(c, a, e, bump = 0) {
     const [x0, y0, w, h] = VITRE;
     c.save();
@@ -2233,7 +2257,11 @@
       // Plus de « Prochain arrêt » écrit dans le noir : e.texte ne sert plus qu'à compter le temps jusqu'à la bascule.
     }
     c.restore();
-    if (!e.calme && Math.floor(a / 0.7) !== Math.floor((a - 0.017) / 0.7)) window.WorldSound?.play("clac", { x: W / 2, vol: e.noir > 0.5 ? 0.35 : 0.5 });
+    // Un claquement par cahot de la voiture (toutes les 0,7 s du trajet), quelle que soit la cadence des images (avant : une image de
+    // 17 ms supposée : à 30 images/s, un cahot sur deux passait sans bruit ; au-dessus de 60, il sonnait plusieurs fois).
+    const cahot = Math.floor(a / 0.7);
+    if (!e.calme && clacFantome !== null && cahot !== clacFantome) window.WorldSound?.play("clac", { x: W / 2, vol: e.noir > 0.5 ? 0.35 : 0.5 });
+    clacFantome = cahot;
     const etait = trip.brumeVue ?? 0;
     trip.brumeVue = e.brume;
     if (etait < 0.6 && e.brume >= 0.6) window.WorldSound?.play("sifflet", { x: W * 0.8, vol: 0.16 });
