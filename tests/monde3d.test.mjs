@@ -716,4 +716,19 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.equal(quandAtteint(0, 1, -2, 1), Infinity, "un train qui s'arrête avant le joint ne le passe pas");
 }
 
+// Le tunnel de l'éperon : assez long pour que toute la rame (59 m) y tienne au départ de l'arrivée, la locomotive à 25 m de la sortie,
+// avec encore du noir derrière elle ; sa sortie n'a pas bougé (le trajet jusqu'à la gare dure ce qu'il durait) ; rien du relief dans le boyau.
+{
+  const R = await import(`data:text/javascript,${encodeURIComponent(source("relief"))}`);
+  const T = R.TUNNEL;
+  assert.ok(T, "le tunnel existe");
+  assert.ok(T.dB - T.dA > 25 + 59.2 + 20, `le tunnel doit tenir la rame, et du noir derrière (${(T.dB - T.dA).toFixed(1)} m)`);
+  assert.ok(Math.hypot(T.b[0] - 514.1, T.b[1] + 837.6) < 1, `la sortie reste où elle était (${T.b[0].toFixed(1)}, ${T.b[1].toFixed(1)})`);
+  const [ax, az] = T.a, [bx, bz] = T.b;
+  for (let k = 0.1; k < 0.95; k += 0.05) {
+    const x = ax + (bx - ax) * k, z = az + (bz - az) * k;
+    assert.ok(R.hauteurPourMaillage(x, z) < R.hauteurVoie(x, z), `le relief ne doit pas traverser le boyau (à ${(k * 100).toFixed(0)} %)`);
+  }
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");
