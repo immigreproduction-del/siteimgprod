@@ -1645,12 +1645,42 @@
     { x: 1016, y: 404, r: 56, at: 0.64, rgb: LAMP },       // les lampes sous la roue
     { x: 1082, y: 418, r: 50, at: 0.63, rgb: LAMP },
   ];
-  const WINDOWS = [[163, 360, 50], [327, 360, 56], [492, 360, 50], [145, 530, 50], [490, 530, 50], [925, 470, 64]];
+  const WINDOWS = [[163, 360, 50], [327, 360, 56], [492, 360, 50], [145, 530, 50], [490, 530, 50]];
   function lampLevel(l, i, light, t) {
     const k = smooth(l.at, l.at - 0.12, light);
     // Le raté : en s'allumant, elle clignote deux ou trois fois.
     if (k > 0 && k < 0.6) return Math.sin(t * (23 + i * 3)) > 0.2 ? k : k * 0.2;
     return k;
+  }
+  // La vitre allumée de la cabine et son halo, sur un calque à part : les sièges qui passent devant (montée,
+  // plateforme) y sont découpés, pour qu'ils passent devant la lumière et pas dedans.
+  const BOOTH_LIGHT = [850, 400, 160, 140];
+  let booth = null;
+  function boothLight(ctx, on, t, lights, k) {
+    const [bx, by, bw, bh] = BOOTH_LIGHT;
+    if (!booth) {
+      booth = document.createElement("canvas");
+      booth.width = bw;
+      booth.height = bh;
+    }
+    const b = booth.getContext("2d");
+    b.setTransform(1, 0, 0, 1, 0, 0);
+    b.globalCompositeOperation = "source-over";
+    b.globalAlpha = 1;
+    b.clearRect(0, 0, bw, bh);
+    b.translate(-bx, -by);
+    b.globalAlpha = on;
+    b.drawImage(lights, bx / k, by / k, bw / k, bh / k, bx, by, bw, bh);
+    b.globalCompositeOperation = "lighter";
+    glow(b, 925, 470, 64, 0.32 * on * (0.94 + 0.06 * Math.sin(t * 3 + 925)), WARM);
+    b.globalCompositeOperation = "destination-out";
+    b.globalAlpha = 1;
+    for (let i = 0; i < COUNT; i += 1) {
+      const ch = chairAt(i, t);
+      if ((ch.part === "up" || ch.part === "front") && ch.x > bx - 60 && ch.x < bx + bw + 60) drawChair(b, ch);
+    }
+    ctx.globalAlpha = 1;
+    ctx.drawImage(booth, bx, by);
   }
   function animateLight(ctx, t, sky) {
     const light = sky.light;
@@ -1666,9 +1696,16 @@
         // La veilleuse du rez-de-chaussée (les fenêtres seules, pas les lanternes).
         ctx.globalAlpha = on * (1 - awake) * NIGHT_LIGHT;
         if (awake < 0.99) for (const [x, y, w, h] of GROUND_FLOOR) ctx.drawImage(lights, x / k, y / k, w / k, h / k, x, y, w, h);
+        // Le reste, sauf la vitre de la cabine (boothLight).
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(CHALET_X, 0, W - CHALET_X, H);
+        ctx.rect(...BOOTH_LIGHT);
+        ctx.clip("evenodd");
         ctx.globalAlpha = on;
         ctx.drawImage(lights, CHALET_X / k, 0, lights.width - CHALET_X / k, lights.height, CHALET_X, 0, W - CHALET_X, H);
-        ctx.globalAlpha = 1;
+        ctx.restore();
+        boothLight(ctx, on, t, lights, k);
       }
       ctx.save();
       ctx.globalCompositeOperation = "lighter";

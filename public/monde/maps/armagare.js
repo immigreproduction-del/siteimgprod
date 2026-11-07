@@ -126,7 +126,7 @@
     back: (x, y) => P(backAt(x / K, y === undefined ? 9999 : y / K)),
     scale: (y) => scaleAt(y / K),
     // ↑ contre le fond sert l'objet devant soi (là où la flèche jaune le montre) : il n'y fait pas sauter. Ailleurs, si.
-    upLeap: (x, y) => !backSpotFor(x / K, y / K),
+    upLeap: (x, y) => !backSpotFor(x / K, y / K) && !surBouton(x / K, y / K),
   };
   const laneOf = (body) => (body.hop ? body.lane : body.y);
   const atBack = (body) => body.aisle && laneOf(body) <= P(backAt(body.x / K, laneOf(body) / K)) + 1.5;
@@ -1573,6 +1573,7 @@
         if (spot) useSpot(person, spot, t, train);
       }
       upHeld.set(person.id, up);
+      if (person.isMe) appuiBouton(person, up, t);
       const down = Boolean(body.k & KEY.down);
       const held = downHeld.get(person.id);
       if (down && !held && nearSpout(body)) useSpot(person, { id: "boire" }, t, train);
@@ -1610,6 +1611,7 @@
       c.restore();
       hangWanted(c, ropeAngle(t, train));
       for (const lantern of LANTERNS) drawLantern(c, lantern, t);
+      dessinerBouton(c);
       // Les lanternes (↑) : un éclat qui tremble.
       for (const { key, x, y } of LANTERNS) {
         const s = since(key, t);
@@ -1797,6 +1799,71 @@
       c.restore();
     });
     overlays(ctx, t, lastCrowd || []);
+  }
+
+  // ---------- Le train fantôme : l'Armadillo d'à côté, en 3D ----------
+  /* Il n'est sur aucun horaire, et personne ne le voit que celui qui l'appelle. À droite de la porte du télégraphiste, contre le
+     chambranle, une sonnette de laiton pas plus grosse qu'un clou : on la tient enfoncée (↑, plus d'une seconde) et, si la voie
+     est libre, un train pâle entre en gare, sans cloche ni mécanicien. On y monte comme dans l'autre (↓ devant une porte) ; le
+     trajet commence pareil, puis le train entre dans un tunnel. Dans ce noir, Armadillo en 3D se charge sans qu'on le voie (un
+     cadre par-dessus la page, /monde/3d/) ; il dit quand il est prêt, on le montre, il repart : on sort au jour dans le tunnel de
+     l'éperon, au nord-est, assis à la fenêtre. Pour revenir : rester à bord quand le train quitte Armadillo, ou y remonter à la
+     gare. Le noir revient, le cadre s'en va, et le train fantôme nous ramène ici, de la droite, assis à sa vitre. */
+  const BOUTON = { x1: 1012, x2: 1038, x: 1018, y: 584 };
+  const APPUI = 1.3;           // le temps de la tenir enfoncée : on ne l'appelle pas en passant
+  const ATTENTE = 8;           // entre la sonnette et le train : la brume monte sur la voie, un sifflet au loin
+  const FANTOME_AVANT = 4;     // après son départ, le temps de le voir se dissoudre dans la brume ; puis la vitre
+  const surBouton = (x, lane) => x >= BOUTON.x1 && x < BOUTON.x2 && lane >= onPorch.y1 && lane < onPorch.y2;
+  const fantome = { departure: null, dir: 1, retour: false, appui: 0, cadre: null, dedans: false, depuis: 0, minuteur: 0, demande: false, noir: null, descend: false, porte: 2, vu: -1, attente: -1, charge: false, pret3d: false, texteA: null, ombre: 0 };
+  // La voie est à lui si le vrai train est reparti depuis un moment et ne sera pas annoncé avant qu'il ait fini (≈ 55 s).
+  function voieLibre(t) {
+    // Pas encore : la sonnette est posée, mais le train fantôme n'est pas en service (il viendra avec Armadillo 3D). D'ici là,
+    // la voie n'est jamais à lui et elle reste muette.
+    return false;
+  }
+  function appuiBouton(me, up, t) {
+    const body = me.body;
+    const dessus = up && body.aisle && !body.hop && atBack(body) && surBouton(body.x / K, laneOf(body) / K);
+    if (!dessus) { fantome.appui = 0; return; }
+    if (fantome.appui === 0) { fantome.appui = t; sfx("clink", BOUTON.x, BOUTON.y, 0.25); return; }
+    if (fantome.appui > 0 && t - fantome.appui > APPUI) { fantome.appui = -1; appelerFantome(me, t); }
+  }
+  function appelerFantome(me, t) {
+    const x = me.body.x / K, y = lineAbove(me);
+    if (fantome.departure !== null || fantome.cadre || trip.departure || aboard.has(me.id)) return;
+    if (train || !voieLibre(t)) {
+      say("bouton", x, y, sonnetteDit("muette"), t, { dur: 2.2 });
+      return;
+    }
+  }
+  /* Ce qu'elle dit : presque rien. Elle ne s'explique pas (un vrai train en route, la voie prise) ; quand elle sonne, ce n'est pas
+     ici. Chaque fois la phrase d'après, pour qu'on ne la lise pas deux fois de suite. */
+  const SONNETTE = {
+    muette: ["Elle ne sonne pas.", "Pas maintenant.", "Rien. Le laiton est froid."],
+    appel: ["Ça sonne. Ailleurs.", "Quelque chose a entendu.", "Au loin, on a répondu."],
+  };
+  const sonnetteDits = { muette: 0, appel: 0 };
+  const sonnetteDit = (quoi) => SONNETTE[quoi][sonnetteDits[quoi]++ % SONNETTE[quoi].length];
+  // La sonnette : une rosace de bois sombre, un bouton de laiton qui s'enfonce quand on le tient.
+  function dessinerBouton(c) {
+    const enfonce = fantome.appui !== 0;
+    c.save();
+    c.beginPath();
+    c.arc(BOUTON.x, BOUTON.y, 5.2, 0, TAU);
+    c.fillStyle = "#4a2e1c";
+    c.fill();
+    c.beginPath();
+    c.arc(BOUTON.x, BOUTON.y + (enfonce ? 0.7 : 0), 3, 0, TAU);
+    c.fillStyle = enfonce ? "#8f6f2e" : "#c9a54e";
+    c.fill();
+    c.lineWidth = 1;
+    c.strokeStyle = INK;
+    c.stroke();
+    if (!enfonce) {
+      c.fillStyle = "rgba(255, 246, 214, .75)";
+      c.fillRect(BOUTON.x - 1.6, BOUTON.y - 1.7, 1.3, 1.1);
+    }
+    c.restore();
   }
 
   // Partir de la gare : le trajet s'efface, ceux qu'on avait fait monter redeviennent visibles.
