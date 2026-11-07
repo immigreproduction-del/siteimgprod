@@ -22,6 +22,7 @@ import { etape as morceau, duKafmonde, finirTravail } from "./etapes.js";
 import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
 import { creerCadreur, ENTREES } from "./cadres.js";
 import { creerCamLibre } from "./camlibre.js";
+import { creerScenes, CAMERAS_SCENES, TRANSITIONS, REGLAGES_SCENES } from "./scenes.js";
 import { creerSons } from "./sons.js";
 import { creerReperesPortes, PRESETS_PORTES, appliquerPresetPortes } from "./portes.js";
 
@@ -58,14 +59,16 @@ const CAMERAS = {
   cavaliere: { nom: "Cavalière (RPG 16 bits)", resume: "Les façades restent des rectangles parfaits vues de face, les toits s'étalent au-dessus : la projection des grands RPG en 2D.", fov: 6.5, distance: 270, tangage: 0.5, droites: true, pied: -0.12, zoom: [120, 430], lacetFixe: 0, pasLacet: Math.PI / 2, tangageMin: 0.3, tangageMax: 1 },
   // Dehors, c'est l'illustration ; dedans, chaque pièce est cadrée comme un décor (cadres.js).
   decor: { nom: "Intérieurs en plan de décor", resume: "Dedans, chaque pièce est cadrée de face comme un décor de théâtre : la caméra reste posée, et ne glisse qu'un peu dans les grandes salles. A et E tournent le décor. Dehors, c'est l'illustration.", decor: true, fov: 30, distance: 15.5, tangage: 0.13, droites: true, pied: -0.66, zoom: [7, 34], tangageMax: 0.75, tangageMin: 0.05 },
+  // Dehors, les scènes de la ville, chacune son cadre ; dedans, le plan de décor (scenes.js). P passe de l'une à l'autre.
+  ...CAMERAS_SCENES,
   multiplan: { nom: "Multiplan (premiers plans découpés)", resume: "Comme sous la caméra d'un dessin animé : des silhouettes découpées défilent devant l'objectif, plus vite que la scène.", fov: 13, distance: 42, tangage: 0.05, droites: true, pied: -0.5, zoom: [22, 70], lacetFixe: 0, pasLacet: Math.PI / 2, tangageMin: 0.02, tangageMax: 0.2, rail: true, coupeRangee: true, avantPlans: true },
   // À bord du train : la voiture coupée en deux, le pays qui défile derrière ses fenêtres.
   abord: { nom: "À bord", cache: true, fov: 26, distance: 11, tangage: 0.05, droites: true, pied: -0.55, zoom: [7, 22], tangageMin: 0.02, tangageMax: 0.25, pasLacet: Math.PI },
 };
-// Par défaut : dehors l'illustration, dedans le plan de décor, la caméra que préfère l'utilisateur (2026-11-07).
+// Par défaut : dedans le plan de décor, la caméra que préfère l'utilisateur (2026-11-07) ; dehors, depuis la passe 6, les scènes posées (scenes.js).
 // ?camera=libre : la caméra libre de développement (camlibre.js), par-dessus la caméra habituelle ; la perspective classique reste au panneau.
 const camLibreDemandee = parametres.get("camera") === "libre";
-let idCamera = (!camLibreDemandee && parametres.get("camera")) || lireReglage("camera", "decor");
+let idCamera = (!camLibreDemandee && parametres.get("camera")) || lireReglage("camera", "scenes");
 // La caméra de bord n'est pas un choix : si l'on a quitté le jeu à bord du train, on revient avec sa caméra habituelle, à pied.
 if (!CAMERAS[idCamera] || CAMERAS[idCamera].cache) idCamera = "illustration";
 let idStyle = parametres.get("style") || lireReglage("style", "net");
@@ -151,6 +154,8 @@ function choisirCamera(id) {
   if (c.resume && typeof dire === "function") dire(c.nom, c.resume);
   planActif = null;
   cadreur.oublier();
+  scenes.oublier();
+  scenes.lever();
   vue.tangage = c.tangage;
   vue.distance = c.distance;
   if (c.lacetFixe !== undefined) vue.lacet = vue.lacetVise = c.lacetFixe;
@@ -271,6 +276,18 @@ function choisirPortes(id) {
   for (const b of blocPortes.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
 }
 for (const b of blocPortes.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === idPortes);
+/* Les scènes du dehors (scenes.js) : comment on passe d'un lieu à l'autre. ?transition=glissement|fondu|angle. */
+let idTransition = parametres.get("transition") || lireReglage("transition", "angle");
+if (!TRANSITIONS[idTransition]) idTransition = "angle";
+REGLAGES_SCENES.transition.v = TRANSITIONS[idTransition].v;
+function choisirTransition(id) {
+  idTransition = id;
+  REGLAGES_SCENES.transition.v = TRANSITIONS[id].v;
+  ecrireReglage("transition", id);
+  dire(`D'une scène à l'autre : ${TRANSITIONS[id].nom}`, TRANSITIONS[id].resume + (CAMERAS[idCamera].scenes ? "" : " (Avec les vues « Scènes », « Travelling » ou « Tableaux » : touche P.)"));
+  marquerReglages();
+}
+const blocTransition = liste("D'une scène à l'autre (vues Scènes, P)", TRANSITIONS, idTransition, (id) => choisirTransition(id));
 /* Dev : la caméra libre (camlibre.js). L, ou ?camera=libre. Les murs qu'on efface devant le perso restent figés ; X les montre entiers. */
 const blocDev = liste("Dev", { libre: { nom: "Caméra libre (L)" } }, "", () => camLibre.basculer());
 const camLibre = creerCamLibre({
@@ -281,7 +298,7 @@ const camLibre = creerCamLibre({
 });
 if (camLibreDemandee) camLibre.demander();
 function marquerReglages() {
-  for (const [bloc, id] of [[blocCam, idCamera], [blocStyle, idStyle], [blocQualite, idQualite], [blocMeteo, idMeteo], [blocEntree, idEntree]]) for (const b of bloc.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
+  for (const [bloc, id] of [[blocCam, idCamera], [blocStyle, idStyle], [blocQualite, idQualite], [blocMeteo, idMeteo], [blocEntree, idEntree], [blocTransition, idTransition]]) for (const b of bloc.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
   resumeStyle.textContent = STYLES[idStyle]?.resume || "";
 }
 document.querySelector("#ouvrir-reglages").addEventListener("click", (e) => { panneau.classList.toggle("ouvert"); e.currentTarget.blur(); });
@@ -337,6 +354,8 @@ addEventListener("keydown", (e) => {
     if (k === "f" || k === "enter") action();
     if (k === "m") choisirMeteo(suivant(TEMPS_CHOIX, idMeteo));
     if (k === "b") choisirEntree(suivant(ENTREES, idEntree));
+    // P : les scènes du dehors, d'une proposition à l'autre (scenes.js).
+    if (k === "p") { const ids = Object.keys(CAMERAS_SCENES), i = ids.indexOf(idCamera); choisirCamera(ids[(i + 1) % ids.length]); }
     // Dans un plan de décor, A et E tournent la pièce d'un quart.
     if (CAMERAS[idCamera].decor && dedansPiece && (k === "a" || k === "q" || k === "e")) cadreur.tourner(k === "e" ? 1 : -1);
     const pasLacet = CAMERAS[idCamera].pasLacet;
@@ -394,7 +413,7 @@ function envie() {
   // Dans un plan fixe, les directions restent celles d'avant la coupe tant qu'on n'a pas lâché la touche : on ne fait pas demi-tour malgré soi.
   if (!lat && !prof) vue.lacetC = null;
   if (vue.lacetC === null || vue.lacetC === undefined) vue.lacetC = vue.lacet;
-  const base = CAMERAS[idCamera].plans || (CAMERAS[idCamera].decor && dedansPiece) ? vue.lacetC : vue.lacet;
+  const base = CAMERAS[idCamera].plans || CAMERAS[idCamera].scenes || (CAMERAS[idCamera].decor && dedansPiece) ? vue.lacetC : vue.lacet;
   const sx = Math.sin(base), cz = -Math.cos(base);
   return envies.tituber({
     x: ((lat * Math.cos(base) + prof * sx) / n),
@@ -462,6 +481,9 @@ const cadreur = creerCadreur(bascule);
 cadreur.entrer(idEntree);
 // Les repères des portes, sur la caméra active (portes.js).
 const reperes = creerReperesPortes({ PIECES, sol: (x, z, yMax) => solSous(solides, x, z, yMax) });
+// Les scènes du dehors (scenes.js), avec la même bascule ; leur fondu croisé se pose par-dessus la toile.
+const scenes = creerScenes({ bascule, hauteur: R.hauteurFine });
+scenes.preparer(toile);
 
 function placerCamera(dt) {
   camera.userData.bascule = 0;
@@ -493,6 +515,8 @@ function placerCamera(dt) {
     regarderABord(0);
     return;
   }
+  // Les scènes du dehors (scenes.js) : chaque lieu a son cadre.
+  if (c.scenes && !dedansPiece && !corps.abord && scenes.placer(camera, corps, vue, dt, c.scenes)) { regarderABord(0); return; }
   if (c.decor && camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
   if (c.plans && !dedansPiece && !corps.abord) {
     const q = choisirPlan();
@@ -583,6 +607,9 @@ function majTrou() {
 let tempsHors = 0;
 const dernierSur = { monde: null, x: 0, y: 0, z: 0 };
 function changerDeMonde(cible) {
+  // Les scènes du dehors se reposent d'un coup au retour, sans fondu en cours.
+  scenes.oublier();
+  scenes.lever();
   // Sous l'heure du soleil, on passe d'un monde à l'autre comme dans la vraie vie.
   {
     const j = Math.max(0, Math.min(1, (ciel.etat.hauteur ?? 0) * 3));
@@ -1668,6 +1695,7 @@ function tic(dt, now) {
   sons.maj(dt);
   reperes.maj(camera, corps, null, scene, passage <= 0 && !abord && !dessus);
   rendu.rendre(scene, camera, e);
+  scenes.apresImage(toile);
 }
 
 // 60 images par seconde suffisent, même sur un écran plus rapide. Le compteur en bas de l'aide dit ce que ça coûte.
@@ -1731,7 +1759,7 @@ if (departTrain) {
   else setTimeout(arriverEnTrain, 200);
 }
 window.Armadillo3D = {
-  arriverEnTrain, monter, descendre, action, envies, encre, camLibre, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
+  arriverEnTrain, monter, descendre, action, envies, encre, camLibre, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS, scenes, REGLAGES_SCENES,
   regler(h) { heure = h; montrerHeure(); },
   style(id) { idStyle = id; rendu.regler(id); marquerReglages(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).
