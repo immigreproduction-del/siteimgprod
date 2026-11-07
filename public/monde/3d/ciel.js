@@ -8,6 +8,22 @@ import { creerMeteo, VENT } from "./meteo.js";
 const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lu = (c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
 
+/* Le paysage lointain : la perspective aérienne (rendu.js, l'air) et la neige des sommets du fond (terrain.js). Lu à chaque image : un curseur
+   peut le changer en direct. Le défaut : l'air bleuit à partir d'un kilomètre, tout à fait vers cinq ; au fond, les montagnes gardent un quart
+   de leur couleur, assez pour qu'on lise leur silhouette sur le ciel (dans les vues de RDR, elles sont un aplat gris-bleu, jamais effacées). */
+export const REGLAGES_HORIZON = {
+  debut: { nom: "Lointain : l'air bleuit à partir de (m)", v: 1000, min: 200, max: 4000, pas: 50 },
+  fin: { nom: "Lointain : tout à fait bleu à (m)", v: 5200, min: 1500, max: 8000, pas: 100 },
+  plafond: { nom: "Lointain : part de l'air au plus loin", v: 0.74, min: 0.3, max: 1, pas: 0.01 },
+  bleu: { nom: "Lointain : force du bleuissement", v: 1, min: 0, max: 1, pas: 0.05 },
+  teinte: { nom: "Lointain : du bleu du ciel (0) au ton de l'horizon (1)", v: 0.42, min: 0, max: 1, pas: 0.02 },
+  sombre: { nom: "Lointain : clarté des montagnes du fond, le jour", v: 0.9, min: 0.5, max: 1.2, pas: 0.01 },
+  sombreNuit: { nom: "Lointain : clarté des montagnes du fond, la nuit", v: 0.55, min: 0.2, max: 1, pas: 0.01 },
+  gris: { nom: "Lointain : part de gris dans le bleu", v: 0.3, min: 0, max: 1, pas: 0.02 },
+  neige: { nom: "Neige des sommets : altitude (m)", v: 700, min: 300, max: 1500, pas: 10 },
+  neigeForce: { nom: "Neige des sommets : force", v: 0.85, min: 0, max: 1, pas: 0.05 },
+};
+
 const pal = (...c) => c.map((h) => new THREE.Color(h));
 const NUIT = pal("#040a26", "#0a1a4a", "#14286a", "#24407e");
 const CREPUSCULE = pal("#1a2360", "#4d4290", "#c0608a", "#ff8f60");
@@ -359,7 +375,7 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
   const a = new THREE.Color(), b = new THREE.Color();
   const etat = {
     nuit: 0, lampes: 0, fenetres: 0, teinte: 1, jour: 1, hauteur: 1,
-    soleilDir: soleilV, soleilC: new THREE.Color(), brume: new THREE.Color(), brumeC: new THREE.Color(), loin: 0.0006, nuages: 0.6, rayons: 0, gain: 1, bloom: 0.5, dehors: true, temps: 0,
+    soleilDir: soleilV, soleilC: new THREE.Color(), brume: new THREE.Color(), brumeC: new THREE.Color(), brumeL: new THREE.Color(), lointain: new THREE.Vector4(), loin: 0.0006, nuages: 0.6, rayons: 0, gain: 1, bloom: 0.5, dehors: true, temps: 0,
     ombreX: 0, ombreZ: 0, forceOmbre: 1,
     // Ce que lit le rendu : la lumière du soleil (ou de la lune), celle du ciel et du sol, ce que renvoie le sable au soleil.
     soleilL: new THREE.Color(), ambCiel: new THREE.Color(), ambSol: new THREE.Color(), rebond: new THREE.Color(), dirOmbre: direction, soleilDirVrai: direction, densAir: 0.008,
@@ -502,6 +518,16 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
         etat.loin *= m.brume * (1 + 1.4 * M.pluie);
         // Où commence la brume : à soixante mètres d'habitude ; de tout près dans la poussière ou sous l'averse.
         etat.debutBrume = 60 * (1 - 0.8 * m.pous) * (1 - 0.6 * M.pluie);
+        /* Le lointain : le bleu du ciel, tiré vers l'horizon, grisé, un peu plus sombre que lui ; le soir il mauvit, la nuit il devient un bleu
+           d'encre plus sombre que le ciel : les montagnes du fond se lisent toujours en silhouette. Dans la poussière, sous la nappe ou l'averse,
+           il prend la couleur de la brume et couvre tout : le fond disparaît, comme il se doit. */
+        const RH = REGLAGES_HORIZON;
+        const bL = etat.brumeL.copy(uniforms.c1.value).lerp(uniforms.c3.value, RH.teinte.v);
+        const gL = lu(bL);
+        bL.lerp(a.setRGB(gL, gL, gL * 1.04), RH.gris.v).multiplyScalar(RH.sombre.v + (RH.sombreNuit.v - RH.sombre.v) * nuit);
+        const charge = Math.min(1, Math.max(m.pous * 1.2, M.pluie, m.gris * 0.6, m.voile * 0.5 * jour));
+        bL.lerp(etat.brume, charge);
+        etat.lointain.set(RH.debut.v * (1 - 0.5 * charge), Math.max(RH.debut.v + 100, RH.fin.v * (1 - 0.4 * charge)), RH.plafond.v + (1 - RH.plafond.v) * charge, RH.bleu.v);
         // Les ombres des nuages : plus de nuages, plus d'ombres ; sous la nappe grise, plus rien de franc.
         etat.nuages *= Math.max(0.25, Math.min(1.3, (m.couv - 0.08) / 0.4)) * (1 - 0.75 * m.gris) + 0.6 * m.orage * (1 - m.gris);
         etat.nuagesCouv = m.couv;

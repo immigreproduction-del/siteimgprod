@@ -731,6 +731,21 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   }
 }
 
+/* Le lointain, vu du château d'eau (12 m) : dans chaque direction, quelque chose ferme l'horizon (au moins un degré : plus de plaine qui file à l'infini),
+   rien ne monte au-delà de onze degrés ; à l'est, la table de grès reste sous huit ; et tout le relief tient dans les anneaux du terrain (7,2 km). */
+{
+  const R = await import(`data:text/javascript,${encodeURIComponent(source("relief") + "\n// lointain")}`);
+  for (let az = 0; az < 360; az += 10) {
+    const dx = Math.sin((az * Math.PI) / 180), dz = -Math.cos((az * Math.PI) / 180);
+    let haut = -90;
+    for (let d = 120; d <= 7200; d *= 1.03) haut = Math.max(haut, (Math.atan2(R.hauteurPourMaillage(dx * d, dz * d) - 12, d) * 180) / Math.PI);
+    assert.ok(haut > 1, `vers ${az}°, l'horizon doit monter d'au moins un degré (${haut.toFixed(2)}°)`);
+    assert.ok(haut < 11, `vers ${az}°, rien ne doit monter à plus de onze degrés (${haut.toFixed(2)}°)`);
+    if (az >= 80 && az <= 100) assert.ok(haut < 8, `la table de l'est reste sous huit degrés (${haut.toFixed(2)}°)`);
+  }
+  assert.ok(R.hauteurPourMaillage(7300, 0) < 60 && R.hauteurPourMaillage(0, -7300) < 60 && R.hauteurPourMaillage(-7300, 0) < 60 && R.hauteurPourMaillage(0, 7300) < 60, "au-delà des anneaux, plus de montagne");
+}
+
 /* Chaque pièce est posée sur son bâtiment : par sa porte, elle a la place, la taille et le sens de ce qu'on voit dehors. Ses murs tombent sur ceux de la façade,
    ses fenêtres et ses portes sur les leurs, à leur hauteur ; et la touche qu'on tient en passant la porte mène dedans du même côté que dehors.
    Les façades sont celles que dessinent batiments.js et sherif.js : on les fait tourner sans rien dessiner, en ne gardant que leurs murs percés. */

@@ -5,6 +5,7 @@ import * as P from "./plan.js";
 import * as K from "./kit.js";
 import * as R from "./relief.js";
 import { lire, garder } from "./memoire.js";
+import { REGLAGES_HORIZON } from "./ciel.js";
 
 const { versMonde: M, ECHELLE: S, LARGEUR, HAUTEUR } = P;
 function hasard(graine) {
@@ -331,6 +332,7 @@ function peintureRoutes() {
 const SOL_DECL = /* glsl */`
   uniform sampler2D tGrain, tVille, tCarte, tStrates, tRoutes;
   uniform vec3 cOrange, cOcre, cRouge, cPale;
+  uniform float uNeigeAlt, uNeigeF;
   vec3 villeDe(vec2 xz) {
     vec2 uvV = xz / vec2(320.0, 240.0) + 0.5;
     if (uvV.x <= 0.0 || uvV.x >= 1.0 || uvV.y <= 0.0 || uvV.y >= 1.0) return vec3(0.0);
@@ -487,6 +489,18 @@ const SOL_FS = /* glsl */`
       float t = smoothstep(0.55, 0.66, texture2D(tBruitG, xz * 0.05).g * 0.6 + n3 * 0.4);
       c = mix(c, vec3(0.2, 0.22, 0.06), hautP * t * 0.72);
     }
+    /* Les montagnes du fond, passé trois cents mètres d'altitude : une roche grise et brune plutôt que les bancs rouges de Cholla Springs ;
+       et sur les plus hautes, au nord-ouest et au nord-est, la neige (ciel.js, REGLAGES_HORIZON : son altitude, sa force), par plaques,
+       qui tient sur les pentes moyennes et lâche les parois. */
+    // (Et, passé quatre kilomètres et demi, tout ce qui est roche : le pied des chaînes du fond aussi.)
+    float mont = max(smoothstep(240.0, 420.0, wp.y), smoothstep(4500.0, 5800.0, d) * sRoche);
+    if (mont > 0.0) {
+      // Pas de bancs : à six kilomètres, les couches de 160 m feraient des rayures fines comme un défaut. Une roche par grandes plages ; le relief fait le reste.
+      float nb = texture2D(tBruitG, xz * 0.0013 + 0.4).r * 0.7 + texture2D(tBruitG, xz * 0.006 + 0.1).g * 0.3;
+      c = mix(c, vec3(0.6, 0.53, 0.47) * (0.86 + nb * 0.28), mont * 0.88);
+      float neige = smoothstep(-25.0, 25.0, wp.y + (nb - 0.5) * 160.0 - uNeigeAlt) * smoothstep(0.42, 0.66, Nw.y) * uNeigeF;
+      c = mix(c, vec3(0.9, 0.93, 0.97), neige);
+    }
     diffuseColor.rgb = c;
   }
 `;
@@ -503,6 +517,8 @@ export function terrain(qualite = { nom: "Haute" }) {
   const U = {
     tGrain: { value: matiereSable() }, tVille: { value: peintureVille() }, tCarte: { value: peintureCarte() }, tRoutes: { value: peintureRoutes() }, tStrates: { value: pileDeStrates() },
     cOrange: { value: new THREE.Color("#d99a60") }, cOcre: { value: new THREE.Color("#e2b273") }, cRouge: { value: new THREE.Color("#c98050") }, cPale: { value: new THREE.Color("#ebcda0") },
+    // La neige des sommets du fond : lue à chaque image dans les réglages (un curseur la change en direct).
+    uNeigeAlt: { get value() { return REGLAGES_HORIZON.neige.v; } }, uNeigeF: { get value() { return REGLAGES_HORIZON.neigeForce.v; } },
   };
   const uPatch = { value: new THREE.Vector3(0, 0, 0) };
   const mat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
