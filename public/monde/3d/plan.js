@@ -347,6 +347,12 @@ ECHELLES.push({ nom: "fenil", x: GRANGE.xEchelle, z: GRANGE.zc + GRANGE.allee - 
 export const BARRIERE_PADDOCK = [[230, 98], [230, 112]];
 export const ENCLOS_GRANGE = { x1: 226, x2: 244, y1: -6, y2: 92 };
 export const PLATEFORME = { poly: rect(92, 552, 176, 600), h: 0.35 };
+/* À gauche du dispensaire vu de la rue (capture 53) : le plancher du porche continue le long du mur du sud, au même niveau, jusqu'au quai
+   derrière et à la plateforme de la citerne, une marche plus bas. Deux marches au bout, vers le sud. batiments.js (docteur) le dessine. */
+export const PLANCHER_DOCTEUR = {
+  poly: [[91, 529], [168, 529], [168, 540], [188, 540], [188, 552], [91, 552]], h: 0.6,
+  marches: [{ poly: rect(176, 554.3, 188, 556.6), h: 0.2 }, { poly: rect(176, 552, 188, 554.3), h: 0.4 }],
+};
 export const POTENCE = {
   poly: rect(888, 182, 943, 216), h: 1.8,
   // Sept marches sur le côté du sud, chacune assez basse pour se monter en marchant.
@@ -402,6 +408,8 @@ export const BAZAR = [
   { t: "tonneau", x: 100, y: 262, b: D_ }, { t: "tonneau", x: 105, y: 267, b: D_ }, { t: "couche", x: 101, y: 275, a: 1.57, b: D_ }, { t: "caisse", x: 107, y: 280, a: 0.12, b: D_ },
   { t: "tonneau", x: 96, y: 372, b: D_ }, { t: "tonneau", x: 103, y: 368, b: D_ }, { t: "caisse", x: 92, y: 380, a: -0.2, b: D_ }, { t: "petiteCaisse", x: 92, y: 380, a: 0.35, b: D_ + 0.95 },
   { t: "tonneau", x: 70, y: 520, b: D_ }, { t: "tonneau", x: 80, y: 515, b: D_ }, { t: "planches", x: 78, y: 490, a: 1.55, b: D_ },
+  // Le plancher du sud du dispensaire (capture 53) : du bois neuf bien rangé, le tonneau de pluie au coin, une caisse de fournitures.
+  { t: "planches", x: 100, y: 545, a: 0.02, b: D_ }, { t: "planches", x: 100.5, y: 545.3, a: -0.03, b: D_ + 0.5 }, { t: "tonneau", x: 141, y: 533, b: D_ }, { t: "caisse", x: 152, y: 547, a: 0.12, b: D_ },
   // La ruelle entre le saloon et l'hôtel.
   { t: "caisse", x: 430, y: 205, a: 0.15 }, { t: "caisse", x: 442, y: 200, a: -0.3 }, { t: "petiteCaisse", x: 435, y: 203, a: 0.6, b: 0.95 }, { t: "tonneau", x: 423, y: 232 }, { t: "tonneau", x: 431, y: 240 },
   { t: "planches", x: 447, y: 262, a: 1.5 }, { t: "sacs", x: 425, y: 268, a: 0.8 }, { t: "seau", x: 438, y: 226 }, { t: "brouette", x: 452, y: 225, a: 2.1 },
@@ -453,6 +461,8 @@ export const MEUBLES = [
   { t: "caisse", x: SPm(4.55, 3.5)[0], y: SPm(4.55, 3.5)[1], sol: 0, c: 0.8, a: 0.3 + Math.PI / 2 },
   // Le dispensaire (docteur()) : les deux bancs du porche, sous les fenêtres.
   { t: "banc", a: [171.2, 516], b: [171.2, 503.5], sol: 0.6 }, { t: "banc", a: [171.2, 481], b: [171.2, 469], sol: 0.6 },
+  // Et celui du plancher du sud (PLANCHER_DOCTEUR), contre le mur, à l'écart de la fenêtre.
+  { t: "banc", a: [116, 532.2], b: [134, 532.2], sol: 0.6 },
 ];
 export const POTEAUX = [{ x: 205, y: 545 }, { x: 236, y: 414 }, { x: 385, y: 411 }, { x: 510, y: 411 }, { x: 640, y: 411 }, { x: 765, y: 411 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;
@@ -494,7 +504,7 @@ let nature = null, libreCache = null;
 export function libreDe() {
   if (libreCache) return libreCache;
   const boites = BATIMENTS.flatMap((b) => [b.poly, b.porche, ...(b.marches || []).map((m) => m.poly)].filter(Boolean))
-    .concat(MURETS.map((m) => m.points), [rect(192, -16, 392, 102), RUINE, PLATEFORME.poly, POTENCE.poly, ...ESTRADES.map((e) => e.poly)])
+    .concat(MURETS.map((m) => m.points), [rect(192, -16, 392, 102), RUINE, PLATEFORME.poly, PLANCHER_DOCTEUR.poly, POTENCE.poly, ...ESTRADES.map((e) => e.poly)])
     .map((poly) => {
       const pts = poly.map(([x, y]) => versMonde(x, y));
       return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
@@ -1100,6 +1110,8 @@ export function solides() {
   }
   out.push(prisme(RUINE, 0, 0.12, "sol de la ruine"));
   out.push(prisme(PLATEFORME.poly, 0, PLATEFORME.h, "plateforme"));
+  out.push(prisme(PLANCHER_DOCTEUR.poly, 0, PLANCHER_DOCTEUR.h, "plancher du dispensaire"));
+  for (const m of PLANCHER_DOCTEUR.marches) out.push(prisme(m.poly, 0, m.h, "marche du dispensaire"));
   out.push(prisme(POTENCE.poly, 0, POTENCE.h, "potence"));
   for (const m of POTENCE.marches) out.push(prisme(m.poly, 0, m.h, "marche de la potence"));
   for (const b of BARRES) {

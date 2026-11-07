@@ -1056,6 +1056,16 @@ function docteur() {
   A.entre(M(xBord, yM2), M(xBord, yP2), 0, D - 0.02, 0.06, jupe);
   A.entre(M(168, yP2), M(xBord, yP2), 0, D - 0.02, 0.06, jupe);
   marchesPleines(A, b.marches, Math.PI / 2);
+  /* À gauche, vu de la rue (capture 53) : le plancher continue le long du mur du sud, au même niveau, jusqu'au quai derrière et à la plateforme
+     de la citerne (plan.js, PLANCHER_DOCTEUR). Sa jupe au-dessus de la plateforme et au bout, ses deux marches vers le sud, son banc contre le mur. */
+  {
+    const PD = P.PLANCHER_DOCTEUR;
+    A.plancher(C(PD.poly), -0.04, D, 0);
+    A.entre(M(91, 552), M(176, 552), 0, D - 0.02, 0.06, jupe);
+    A.entre(M(xBord, 540), M(xBord, 552), 0, D - 0.02, 0.06, jupe);
+    marchesPleines(A, PD.marches, 0);
+    A.banc(M(116, 532.2), M(134, 532.2), D);
+  }
   // Les limons de l'escalier, de chaque côté, du bord du plancher au sable.
   for (const y of [yM1, yM2]) {
     const [x0, z] = M(xBord, y), [x1] = M(xM, y);
