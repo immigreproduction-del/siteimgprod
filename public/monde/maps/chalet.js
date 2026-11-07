@@ -4,27 +4,33 @@
    montagne enneigée passent derrière, à l'heure réelle (WorldSky). Ce qui bouge en a été découpé (objets.webp : le
    lustre roue, les deux suspensions, la luge, les skis, les raquettes, les pommes de pin des guirlandes) et le fond
    repeint derrière. devant.webp garde, objet par objet, ce qui repasse devant qui est derrière : la table, les deux
-   bancs, le comptoir et ses plats, la rambarde de la mezzanine, les côtés de l'escalier (COVERS : un détourage et un
-   pied chacun).
+   bancs, le comptoir et ses plats, la rambarde de la mezzanine, les côtés de l'escalier, le tambour, le pouf, le
+   coussin, les accoudoirs du fauteuil (COVERS : un détourage et un pied chacun).
    Deux niveaux en 2,5D, comme au saloon (physics.js, zone walk auto) : ← / → de côté, ↑ / ↓ en profondeur.
    - En bas : la porte, le portemanteau, le comptoir « coin bouffe » (fondue, raclette, charcuterie, patates, marmite,
-     chocolats), la grande table de ferme et ses deux bancs (on passe derrière la table), le tas de bûches.
+     chocolats), la table de ferme collée au comptoir et ses deux bancs en long ; sous la mezzanine, le fauteuil sous la
+     fenêtre, le phonographe sur son meuble, le tas de bûches ; au milieu, le coin salon sur sa peau de mouton (le
+     tambour qui sert de table basse, sa lanterne, ses livres, sa tasse ; le pouf ; le coussin) : on passe derrière.
    - En haut, la mezzanine : le canapé, la table basse et sa lampe, la fenêtre, les bois de cerf, la cheminée.
    - L'escalier, à droite : ↑ / ↓ marche après marche, sans rien d'automatique ; ← / → s'arrêtent à la rampe et au
      poteau. On y entre par ↑ au pied, ou par ↓ au palier (ailleurs sur la mezzanine, ↓ ne fait rien : la rambarde).
    Ce qui sert (la flèche jaune le dit) :
-   - ↑ contre le comptoir : la carte du chalet (map.bar, menu « chalet » : fondue, raclette, tartiflette, croûte au
+   - ↑ contre le comptoir (de chaque côté de la table) : la carte du chalet (map.bar, menu « chalet » : fondue, raclette, tartiflette, croûte au
      fromage, tarte aux myrtilles, chocolat chaud, vin chaud, génépi, payés en Kafpoints) ; le serveur y court ;
-   - ↑ contre le fond : la porte (on sort), le portemanteau, les chaussures de ski, les lanternes, la fenêtre, la cloche
-     de vache (elle sonne), les bûches ; en haut : la fenêtre, la lampe (on l'allume, on l'éteint), les bois de cerf,
-     la cheminée (des étincelles), le tableau ;
-   - debout sur le comptoir, ↓ : les skis, les raquettes, la luge, la lanterne, l'affiche, les chocolats ;
-   - s'asseoir (↓) sur les bancs, le canapé, la rambarde, le rebord de la fenêtre ; sauter (Espace contre le fond, ou
-     devant la table) sur le comptoir, les étagères, la table, les bûches, la table basse, la tablette de la cheminée.
-   - Un coup de tête dans une suspension, une pomme de pin ou la cloche : elle se balance (ou sonne).
+   - ↑ contre le fond : la porte (on sort), le portemanteau, les chaussures de ski, la lanterne, la fenêtre, le
+     fauteuil, le phonographe (le disque suivant), les bûches ; en haut : la fenêtre, la lampe (on l'allume, on
+     l'éteint), les bois de cerf, la cheminée (des étincelles), le tableau ;
+   - debout sur le comptoir, ↓ : les skis, les raquettes, la luge, la lanterne, l'affiche, les chocolats ; debout sur le
+     tambour, ↓ : les livres, la lanterne, la tasse ;
+   - s'asseoir (↓) : au bout de chaque banc (devant lui), dans le fauteuil (contre lui), sur le pouf et le coussin
+     (devant eux), sur le canapé ; sauter (Espace contre le fond, ou devant un meuble) sur le comptoir, les étagères, la
+     table, le tambour, les bûches, la table basse, la tablette de la cheminée.
+   - Un coup de tête dans une suspension, une pomme de pin ou la cloche (pendue au-dessus des bûches) : elle se balance
+     (ou sonne).
    La vie du lieu, la même chez tout le monde (horloge commune) : le serveur, en bonnet nordique, écharpe et pull de
-   montagne (serverDress), racle la raclette et surveille la marmite derrière le comptoir, sert la table en la
-   contournant, monte porter un chocolat sur la mezzanine ; deux clients trempent leur pain dans la fondue,
+   montagne (serverDress), racle la raclette et surveille la marmite derrière le comptoir, sert la table par devant,
+   monte porter un chocolat sur la mezzanine et revient par derrière le coin salon ; deux clients, chacun sur son banc,
+   trempent leur pain dans la fondue,
    une lectrice se chauffe au coin du feu. Le feu crépite (braises, étincelles, lueur sur les murs), le lustre et les
    lampes se balancent, les pommes de pin aussi, la fondue et les tasses fument, le fromage de la raclette coule, la
    bougie vacille, il neige derrière les vitres. Le soir le chalet garde sa lumière ; à minuit (WorldSky.deepNight) les
@@ -80,19 +86,17 @@
   // Le pied de l'escalier : la première marche, entre ses deux poteaux (lane : le sol juste devant elle).
   const FOOT = { x1: 1672, x2: 1830, lane: 858 };
   // Le pied du fond, de gauche à droite : la porte (son seuil), le pilier de pierre, le portemanteau, les chaussures de
-  // ski, le comptoir, le mur sous la mezzanine (avec la fenêtre), le tas de bûches, le poteau du bas de l'escalier, la
-  // première marche, le poteau de droite.
+  // ski, le comptoir, le mur sous la mezzanine (avec la fenêtre), le fauteuil, le meuble du phonographe, le tas de
+  // bûches, le poteau du bas de l'escalier, la première marche, le poteau de droite.
   const BACK = [[20, 912], [160, 912], [162, 892], [200, 892], [202, 886], [264, 886], [266, 898], [384, 898], [386, 880], [1026, 880],
-    [1030, 795], [1416, 795], [1418, 810], [1497, 810], [1499, 818], [1624, 818], [1626, 880], [1678, 880], [1680, 858], [1845, 858], [1847, 908], [1935, 908]];
-  // Les meubles posés dans la salle : on passe derrière (y1) ou devant (y2), jamais dedans. Leur emprise déborde d'une
-  // demi-largeur de perso sur les côtés : on ne se tient jamais « dans » l'image d'un meuble, à moitié devant, à moitié
-  // derrière. Le banc de gauche et le bout de la table sont collés au comptoir : on ne passe que devant eux. Au milieu, on
-  // se glisse derrière la table contre le mur (assez loin pour que la tête dépasse du plateau) ; le banc de droite est bas.
+    [1030, 795], [1302, 795], [1304, 845], [1480, 845], [1482, 824], [1576, 824], [1578, 842], [1626, 842], [1628, 880], [1678, 880],
+    [1680, 858], [1845, 858], [1847, 908], [1935, 908]];
+  // Les meubles posés dans la salle : on passe derrière (y1) ou devant (y2), jamais dedans. La table et ses bancs sont
+  // collés au comptoir : on ne passe que devant eux (et l'on commande de chaque côté). Le coin salon est au milieu : on
+  // passe derrière le tambour et le pouf, entre eux et le fauteuil.
   const COLS = [
-    { id: "table-a", x1: 895, x2: 1062, y1: 860, y2: 1024 },
-    { id: "table-b", x1: 1062, x2: 1448, y1: 830, y2: 1024 },
-    { id: "banc-gauche", x1: 768, x2: 995, y1: 860, y2: 1024 },
-    { id: "banc-droit", x1: 1370, x2: 1584, y1: 905, y2: 1024 },
+    { id: "tablee", x1: 432, x2: 916, y1: 880, y2: 1046 },
+    { id: "salon", x1: 1066, x2: 1508, y1: 968, y2: 1022 },
   ];
   const onMezz = (x, lane) => lane <= MEZ.top && x >= MEZ.x1 - 1 && x <= MEZ.x2 + 1;
   function backAt(x, lane) {
@@ -125,7 +129,9 @@
     seenLane.set(body, lane);
     return lane;
   }
-  const bodyScale = (body) => scaleAt(depthLane(body));
+  // Assis (ou debout sur un meuble), la taille suit la profondeur du siège (size), pas celle qui décide qui passe devant.
+  const sizeLane = (body) => (!body.aisle && body.ground?.size) || depthLane(body);
+  const bodyScale = (body) => scaleAt(sizeLane(body));
   // Un changement de profondeur (poser le pied sur un meuble) se fait en douceur.
   const shown = new WeakMap();
   function easedScale(body) {
@@ -137,15 +143,17 @@
     return value;
   }
 
-  // Le sol solide du fond, coupé sous la table et les bancs (on doit pouvoir retomber dessus).
+  // Le sol solide du fond, coupé sous les meubles : en sautant devant eux, on retombe sur eux (ou devant), pas sur le
+  // mur du fond (derrière le coin salon, la salle reprend pied à la profondeur d'où l'on a sauté : fallBack).
+  const WALLED = COLS;
   function pieces() {
     const out = [];
     for (let i = 1; i < BACK.length; i += 1) {
       const [a, b] = [BACK[i - 1], BACK[i]];
-      const cuts = [a[0], ...COLS.flatMap((c) => [c.x1, c.x2]).filter((x) => x > a[0] && x < b[0]), b[0]].sort((u, v) => u - v);
+      const cuts = [a[0], ...WALLED.flatMap((c) => [c.x1, c.x2]).filter((x) => x > a[0] && x < b[0]), b[0]].sort((u, v) => u - v);
       for (let j = 1; j < cuts.length; j += 1) {
         const [u, v] = [cuts[j - 1], cuts[j]];
-        if (COLS.some((c) => (u + v) / 2 >= c.x1 && (u + v) / 2 <= c.x2)) continue;
+        if (WALLED.some((c) => (u + v) / 2 >= c.x1 && (u + v) / 2 <= c.x2)) continue;
         out.push({ x1: P(u), x2: P(v), y1: P(lerpLine(BACK, u)), y2: P(lerpLine(BACK, v)), solid: true });
       }
     }
@@ -201,46 +209,45 @@
   // ---------- Où l'on se pose ----------
   // lane : la profondeur de qui se tient dessus (la taille, et qui repasse devant qui).
   const atLane = (lane, ...list) => list.forEach((s) => { s.lane = lane; });
-  const LANE = { bench: 1025, table: 1026, counter: 881, mezz: MEZ.front };
-  const benchSeats = [span(810, 935, 884, { seat: true, place: [1040, 800] }), span(1440, 1540, 884, { seat: true, place: [1330, 800] })];
-  // Le bord des bancs, côté salle (↓ juste devant le banc), et leur bout libre (↓ à côté) : assis, on repasse devant le banc.
-  // stand : où l'on se relève (x, profondeur ; x null : là où l'on est assis).
-  const benchEdges = [
-    span(814, 990, 926, { seat: true, edge: true, stand: [null, 1034] }),
-    span(1354, 1544, 926, { seat: true, edge: true, stand: [null, 1034] }),
+  // Les bancs sont en long : on s'assoit à leur bout, devant (au fond, ce sont les places des deux clients) ; assis, on
+  // passe devant le banc et le bord de la table. size : la profondeur du siège (la taille).
+  const LANE = { bench: 1032, table: 1034, counter: 881, mezz: MEZ.front };
+  const benchSeats = [
+    span(470, 518, 945, { seat: true, size: 985, place: [603, 912], face: 1, stand: [null, 1052] }),
+    span(822, 870, 945, { seat: true, size: 985, place: [745, 912], face: -1, stand: [null, 1052] }),
   ];
-  const benchEnds = [
-    span(808, 828, 898, { seat: true, end: true, stand: [748, 985], face: 1 }),
-    span(1528, 1548, 898, { seat: true, end: true, stand: [1604, 985], face: -1 }),
-  ];
+  // Le fauteuil, sous la fenêtre (ses accoudoirs cachent le bas de qui s'y assoit) ; le pouf et le coussin du coin salon.
+  const armchair = span(1372, 1418, 792, { seat: true, size: 830, stand: [null, 852] });
+  const pouf = span(1396, 1450, 914, { seat: true, size: 975, stand: [null, 1030] });
+  const cushion = span(1112, 1160, 972, { seat: true, size: 1000, stand: [null, 1030] });
   const sofa = span(1188, 1300, 432, { seat: true });
-  const sill = span(1150, 1300, 742, { seat: true });
   // En haut, on ne s'assoit que sur le canapé (↓ devant lui) : pas sur la rambarde.
-  const SEATS = [...benchSeats, ...benchEdges, ...benchEnds, sofa, sill];
+  const SEATS = [...benchSeats, armchair, pouf, cushion, sofa];
   const counterTop = span(310, 1000, 732, { keep: true });
   const shelves = [span(340, 692, 548), span(334, 698, 458)];
-  const tableTop = span(1004, 1404, 800);
-  const logsTop = span(1528, 1620, 662);
+  const tableTop = span(560, 798, 884, { size: 905 });
+  const drumTop = span(1136, 1326, 904, { size: 950, keep: true });
+  const logsTop = span(1584, 1634, 700);
   const sideTable = span(1372, 1508, 424);
   const mantel = span(1568, 1836, 283);
   const mezzFloor = span(MEZ.x1, MEZ.x2, MEZ.back + 1);
   atLane(LANE.bench, ...benchSeats);
-  atLane(1028, ...benchEdges);
-  atLane(1023, ...benchEnds);
   atLane(LANE.table, tableTop);
   atLane(LANE.counter, counterTop, ...shelves);
-  atLane(797, sill);
-  atLane(820, logsTop);
+  atLane(843, armchair, logsTop);
+  atLane(999, pouf);
+  atLane(997, drumTop);
+  atLane(1017, cushion);
   atLane(LANE.mezz, sideTable, mezzFloor);
   // Assis sur le canapé : un cran derrière qui marche sur la mezzanine, pour que le devant du canapé ne cache que lui.
   atLane(LANE.mezz - 0.5, sofa);
   atLane(MEZ.back, mantel);
-  const surfaces = [...floors, mezzFloor, ...SEATS, counterTop, ...shelves, tableTop, logsTop, sideTable, mantel];
+  const surfaces = [...floors, mezzFloor, ...SEATS, counterTop, ...shelves, tableTop, drumTop, logsTop, sideTable, mantel];
 
   // ---------- Le comptoir, la porte, les objets du fond ----------
-  // On commande devant le comptoir, entre le portemanteau et le banc (plus loin, c'est la table).
-  const COUNTER = { x1: 392, x2: 760 };
-  const atCounterXY = (x, lane) => x >= COUNTER.x1 && x <= COUNTER.x2 && lane > 800 && lane <= backAt(x, lane) + 1.5;
+  // On commande contre le comptoir, de chaque côté de la table (devant elle, c'est la table, pas le comptoir).
+  const COUNTER = { x1: 386, x2: 1026 };
+  const atCounterXY = (x, lane) => x >= COUNTER.x1 && x <= COUNTER.x2 && lane > 800 && lane <= 900 && lane <= backAt(x, lane) + 1.5;
   const atCounter = (body) => body.aisle && !body.hop && !body.sit && atCounterXY(body.x / K, laneOf(body) / K);
   const BAR = {
     x1: P(COUNTER.x1), x2: P(COUNTER.x2), top: P(736), tap: P(640), slide: [P(330), P(1000)], menu: "chalet",
@@ -255,11 +262,11 @@
   const SPOTS = [
     { id: "portemanteau", level: "floor", x1: 180, x2: 300, lines: ["Un bonnet à pompon. Il a déjà une tête, merci.", "L'écharpe sent la fondue.", "Une veste. Dans la poche, un forfait périmé.", "Tout est mouillé. Il neige, dehors."] },
     { id: "chaussures", level: "floor", x1: 300, x2: 392, lines: ["Pointure 46. Pas la tienne.", "Des chaussures de ski. Personne ne marche bien avec.", "Encore de la neige dedans."] },
-    { id: "lanterne-g", level: "floor", x1: 1038, x2: 1096, lines: ["Une vraie flamme. Ne souffle pas.", "Elle fume un peu. C'est l'ambiance.", "Une lanterne. Le chalet n'a pas l'électricité. Si, en fait."] },
-    { id: "fenetre", level: "floor", x1: 1096, x2: 1360 },
-    { id: "lanterne-d", level: "floor", x1: 1360, x2: 1432, lines: ["Elle tremble quand la porte s'ouvre.", "Il y a une mouche dedans. Elle a chaud.", "Une lanterne. Elle a vu des fondues."] },
-    { id: "phono", level: "floor", x1: 1424, x2: 1498 },
-    { id: "buches", level: "floor", x1: 1502, x2: 1620 },
+    { id: "lanterne-g", level: "floor", x1: 1030, x2: 1100, lines: ["Une vraie flamme. Ne souffle pas.", "Elle fume un peu. C'est l'ambiance.", "Une lanterne. Le chalet n'a pas l'électricité. Si, en fait."] },
+    { id: "fenetre", level: "floor", x1: 1100, x2: 1304 },
+    { id: "fauteuil", level: "floor", x1: 1304, x2: 1480, lines: ["Le fauteuil du patron. Il le sait, que tu es là ?", "La lanterne au-dessus tremble quand la porte s'ouvre.", "Un plaid, une peau de mouton, un coussin. Il manque une sieste."] },
+    { id: "phono", level: "floor", x1: 1480, x2: 1578 },
+    { id: "buches", level: "floor", x1: 1578, x2: 1628 },
     { id: "fenetre-haut", level: "mezz", x1: 1190, x2: 1372 },
     { id: "lampe", level: "mezz", x1: 1372, x2: 1462 },
     { id: "cerf", level: "mezz", x1: 1462, x2: 1600, lines: ["Il te regarde. Il regarde tout le monde.", "Ses bois servent de portemanteau, parfois.", "Il s'appelle Gérard. Personne ne sait pourquoi."] },
@@ -284,6 +291,13 @@
     { id: "chocolats", x1: 950, x2: 1000, lines: ["Pas touche, c'est pour la mezzanine.", "La chantilly fond. Comme ta dignité, debout sur un comptoir.", "Deux chocolats. Pour quelqu'un d'autre."] },
   ];
   const onCounter = (body) => (body.ground === counterTop && !body.sit ? ON_COUNTER.find((o) => body.x / K >= o.x1 && body.x / K < o.x2) || null : null);
+  // Debout sur le tambour, ↓ : ce qui est posé dessus.
+  const ON_DRUM = [
+    { id: "livres", x1: 1100, x2: 1212, lines: ["Deux livres. « La fondue pour les nuls », tome 2.", "Un roman de montagne. Tout le monde meurt de froid à la fin.", "Les pages sentent le feu de bois."] },
+    { id: "lanterne-salon", x1: 1212, x2: 1274, lines: ["Elle chauffe les chevilles. Pas le reste.", "Une lanterne posée sur un tambour. Le chalet a des idées.", "Ne la renverse pas. La peau de mouton n'aimerait pas."] },
+    { id: "tasse", x1: 1274, x2: 1360, lines: ["Un vin chaud. Froid, maintenant.", "Une tasse avec une fleur. Elle n'est à personne. Tout le monde dit ça.", "Il reste un fond. Tu n'y touches pas."] },
+  ];
+  const onDrum = (body) => (body.ground === drumTop && !body.sit ? ON_DRUM.find((o) => body.x / K >= o.x1 && body.x / K < o.x2) || null : null);
 
   // ---------- Petits outils de dessin ----------
   const sprites = new Map();
@@ -317,21 +331,18 @@
 
   // Un objet découpé (objets.webp), à sa place, tourné autour de son point d'accroche.
   const META = {
-    lustre: { x: 780.37, y: 0, w: 387.19, h: 303.41, sx: 0, sy: 0, sw: 647, sh: 507, pivot: [972, 0] },
-    lampe1: { x: 206.46, y: 0, w: 156.79, h: 449.43, sx: 651, sy: 0, sw: 262, sh: 751, pivot: [284, 0] },
-    lampe2: { x: 398.56, y: 390.78, w: 116.7, h: 102.93, sx: 917, sy: 0, sw: 195, sh: 172, pivot: [458, 290] },
-    luge: { x: 624.78, y: 234.59, w: 112.51, h: 186.71, sx: 1116, sy: 0, sw: 188, sh: 312, pivot: [680, 240] },
-    skis: { x: 336.33, y: 274.69, w: 139.44, h: 186.71, sx: 0, sy: 755, sw: 233, sh: 312, pivot: [405, 366] },
-    raquettes: { x: 478.76, y: 290.25, w: 124.48, h: 143.03, sx: 237, sy: 755, sw: 208, sh: 239, pivot: [541, 296] },
+    lustre: { x: 780.24, y: 0, w: 387.43, h: 303.59, sx: 0, sy: 0, sw: 647, sh: 507, pivot: [972, 0] },
+    lampe1: { x: 206.59, y: 0, w: 156.89, h: 449.7, sx: 651, sy: 0, sw: 262, sh: 751, pivot: [284, 0] },
+    lampe2: { x: 398.8, y: 390.42, w: 116.77, h: 102.99, sx: 917, sy: 0, sw: 195, sh: 172, pivot: [458, 290] },
+    luge: { x: 624.55, y: 234.73, w: 113.17, h: 186.83, sx: 1116, sy: 0, sw: 189, sh: 312, pivot: [680, 240] },
+    skis: { x: 336.53, y: 274.25, w: 138.92, h: 187.43, sx: 0, sy: 755, sw: 232, sh: 313, pivot: [405, 366] },
+    raquettes: { x: 478.44, y: 290.42, w: 125.15, h: 143.11, sx: 236, sy: 755, sw: 209, sh: 239, pivot: [541, 296] },
   };
   const CONES = [
-    [301.62, 188.51, 37.1, 53.26, 449, 755, 62, 89, 320, 197], [348.29, 218.43, 37.1, 53.26, 515, 755, 62, 89, 367, 226],
-    [395.57, 236.39, 37.1, 53.26, 581, 755, 62, 89, 414, 242], [448.23, 241.77, 37.1, 52.66, 647, 755, 62, 88, 467, 247],
-    [499.7, 235.79, 36.51, 52.66, 713, 755, 61, 88, 518, 244], [544.58, 218.43, 37.1, 53.26, 778, 755, 62, 89, 563, 229],
-    [599.64, 191.5, 37.1, 53.26, 844, 755, 62, 89, 618, 200], [1116.7, 533.21, 36.51, 58.05, 910, 755, 61, 97, 1135, 538],
-    [1140.63, 533.21, 37.1, 58.05, 975, 755, 62, 97, 1159, 538], [1215.44, 533.21, 37.1, 58.05, 1041, 755, 62, 97, 1234, 538],
-    [1294.43, 533.21, 37.1, 58.05, 1107, 755, 62, 97, 1313, 538], [1409.34, 533.21, 37.1, 58.05, 1173, 755, 62, 97, 1428, 538],
-    [1604.43, 533.21, 37.1, 58.05, 1239, 755, 62, 97, 1623, 538],
+    [301.8, 188.62, 36.53, 52.69, 449, 755, 61, 88, 320, 197], [348.5, 218.56, 37.13, 52.69, 514, 755, 62, 88, 367, 226],
+    [395.21, 236.53, 37.13, 52.69, 580, 755, 62, 88, 414, 242], [448.5, 241.32, 37.13, 53.29, 646, 755, 62, 89, 467, 247],
+    [499.4, 235.33, 37.13, 53.29, 712, 755, 62, 89, 518, 244], [544.31, 218.56, 37.13, 52.69, 778, 755, 62, 88, 563, 229],
+    [599.4, 191.62, 37.13, 52.69, 844, 755, 62, 88, 618, 200],
   ].map(([x, y, w, h, sx, sy, sw, sh, px, py], i) => ({ id: `pomme${i}`, x, y, w, h, sx, sy, sw, sh, pivot: [px, py] }));
   function drawCut(c, m, angle, image = art().objets) {
     if (!image) return;
@@ -705,20 +716,20 @@
   }
 
   // Sa tournée, sur un chemin qui ne traverse aucun meuble : derrière le comptoir (la raclette, la marmite), au bout du
-  // comptoir, le passage devant lui, à gauche du banc, devant la table (il sert), à droite de l'autre banc, l'escalier
-  // (le milieu des marches), la mezzanine (un chocolat pour le canapé), puis retour par derrière la table.
+  // comptoir, à droite du banc, devant la table (il sert), devant le coin salon, l'escalier (le milieu des marches), la
+  // mezzanine (un chocolat pour le canapé), puis retour par derrière le coin salon, devant le fauteuil.
   // [x, profondeur, attente, nom de l'arrêt, ce qu'il porte en repartant, où il regarde pendant l'arrêt]
   // Derrière le comptoir, il s'arrête là où ce qui est posé dessus est le plus bas : le plateau de charcuterie (à côté de la
   // raclette, qu'il racle), la marmite.
   const STEPS_UP = [833, 784, 737, 692, 650, 606, 567, 527].map((lane) => [Math.round(stairX(lane)), lane]);
   const SERVER_STOPS = [
-    [624, 796, 12, "raclette", null, -1], [846, 796, 5, "marmite", "fondue"], [1045, 812, 0, null, "fondue"], [1476, 812, 0, null, "fondue"],
-    [1600, 902, 0, null, "fondue"], [1600, 1066, 0, null, "fondue"], [1180, 1066, 7, "table"],
-    [1600, 1066, 0], [1600, 902, 0, null, "chocolat-chalet"], [1752, 862, 0, null, "chocolat-chalet"],
+    [624, 796, 12, "raclette", null, -1], [846, 796, 5, "marmite", "fondue"], [1045, 812, 0, null, "fondue"], [962, 962, 0, null, "fondue"],
+    [962, 1068, 0, null, "fondue"], [674, 1068, 7, "table"],
+    [962, 1068, 0], [1540, 1068, 0], [1602, 900, 0, null, "chocolat-chalet"], [1752, 862, 0, null, "chocolat-chalet"],
     ...STEPS_UP.map(([x, y]) => [x, y, 0, null, "chocolat-chalet"]),
     [1796, MEZ.front, 0, null, "chocolat-chalet"], [1200, MEZ.front, 8, "canape"], [1796, MEZ.front, 0],
     ...STEPS_UP.slice().reverse().map(([x, y]) => [x, y, 0]),
-    [1752, 862, 0], [1600, 902, 0], [1476, 890, 0], [1476, 812, 0], [1045, 812, 0], [1040, 796, 0],
+    [1752, 862, 0], [1602, 900, 0], [1050, 900, 0], [1045, 812, 0], [1040, 796, 0],
   ];
   // Une tournée : des arrêts parcourus à vitesse fixe ; at(local) dit où il en est.
   function route(points, speed) {
@@ -837,8 +848,8 @@
         return;
       }
       case "buches":
-        sfx("thunk", 1560, 760, 0.6);
-        puff("dust", 1560, 700, t, { n: 4, spread: 60, up: 18, r: 14 });
+        sfx("thunk", 1606, 770, 0.6);
+        puff("dust", 1606, 720, t, { n: 4, spread: 40, up: 18, r: 14 });
         say(key, x, head, pick(["Une bûche. Tu la remets. Elle était bien là.", "Du sapin. Ça crépite plus.", "Le tas tient. Ne tire pas celle du bas.", "Bonk. Du bois bien sec."], person, t), t, { dur: 2.4 });
         return;
       case "lampe":
@@ -849,8 +860,8 @@
         return;
       case "cheminee":
         fx.sparks = t;
-        sfx("crackle", 1683, 400, 1);
-        puff("spark", 1683, 420, t, { n: 16, spread: 60, up: 140, r: 3, life: 1.6 });
+        sfx("crackle", 1687, 400, 1);
+        puff("spark", 1687, 420, t, { n: 16, spread: 60, up: 140, r: 3, life: 1.6 });
         say(key, x, head, pick(["Ça chauffe les mains. Et le visage. Recule.", "Le feu fait « crac ». Tu fais « aïe ».", "Une étincelle. Elle a visé ta chaussure.", "Ça sent le sapin brûlé et la raclette."], person, t), t, { dur: 2.4 });
         return;
       default:
@@ -863,8 +874,15 @@
     if (t - fx.bell < 4) return;
     fx.bell = t;
     bump("cloche", t, 0.5 * power);
-    sfx("sonnaille", 1466, 620, 0.8 * power);
-    puff("note", 1466, 560, t, { n: 1, spread: 0, up: 40, r: 6, life: 1.2 });
+    sfx("sonnaille", BELL.x, 620, 0.8 * power);
+    puff("note", BELL.x, 570, t, { n: 1, spread: 0, up: 40, r: 6, life: 1.2 });
+  }
+  function touchDrum(person, item, t) {
+    const x = person.body.x / K;
+    const head = 904 - topOf(person) * scaleAt(950) / K - 34;
+    if (item.id === "lanterne-salon") sfx("tintement", 1243, 840, 0.4);
+    else sfx(item.id === "tasse" ? "clink" : "pop", x, 880, 0.4);
+    say(`${item.id}-${person.id}`, x, head, pick(item.lines, person, t), t, { dur: 2.4 });
   }
   function touchCounter(person, item, t) {
     const x = person.body.x / K;
@@ -886,10 +904,10 @@
     const head = y - 150;
     const key = `assis-${person.id}`;
     if (ground === sofa) say(key, x, head, pick(["Moelleux. Trop. On ne se relève plus.", "La peau de mouton gratte un peu.", "Le meilleur siège du chalet. Le plus près du feu."], person, t), t, { dur: 2.4 });
-    else if (benchEdges.includes(ground)) say(key, x, head, pick(["Au bord du banc. Prêt à partir. Ou pas.", "Le dos à la fondue. Courageux.", "Tu surveilles la salle. Bonne place."], person, t), t, { dur: 2.2 });
-    else if (benchEnds.includes(ground)) say(key, x, head, pick(["En bout de banc. La place des retardataires.", "Un peu de travers, mais assis.", "D'ici, on voit tout le chalet."], person, t), t, { dur: 2.2 });
-    else if (benchSeats.includes(ground)) say(key, x, head, pick(["Le banc grince. C'est un ancien.", "Ça sent la fondue. C'est bon signe.", "Assis. Il ne manque que le caquelon."], person, t), t, { dur: 2.2 });
-    else if (ground === sill) say(key, x, head, pick(["Le rebord est froid. La vitre aussi.", "Tu regardes la neige tomber. Elle aussi te regarde."], person, t), t, { dur: 2.2 });
+    else if (benchSeats.includes(ground)) say(key, x, head, pick(["En bout de banc. La place des retardataires.", "Le banc grince. C'est un ancien.", "Ça sent la fondue. C'est bon signe.", "Assis. Il ne manque que le caquelon."], person, t), t, { dur: 2.2 });
+    else if (ground === armchair) say(key, x, head, pick(["Le fauteuil t'avale. Tu te laisses faire.", "Le plaid gratte. Le fauteuil s'en fiche.", "D'ici, on voit tout le chalet. Et la neige."], person, t), t, { dur: 2.2 });
+    else if (ground === pouf) say(key, x, head, pick(["Le pouf s'affaisse. Toi aussi.", "Un pouf en laine. Il fait « pfff ».", "Bas, mais moelleux."], person, t), t, { dur: 2.2 });
+    else if (ground === cushion) say(key, x, head, pick(["Par terre, sur un coussin. La place du chat.", "Les pieds vers la lanterne. Parfait.", "Le coussin à carreaux. Il a vu des siestes."], person, t), t, { dur: 2.2 });
   }
   function landedOn(person, ground, t) {
     const x = person.body.x / K;
@@ -899,15 +917,18 @@
     } else if (ground === tableTop) {
       sfx("clink", x, 800, 0.6);
       bump("lustre", t, 0.03);
-      if (!tableGone(t)) say("client1", 975, 690, pick(["Hé ! La fondue !", "On mange, là.", "Il marche dans les assiettes…"], person, t), t, { dur: 2.2 });
+      if (!tableGone(t)) say("client1", EATERS[0][1], 760, pick(["Hé ! La fondue !", "On mange, là.", "Il marche dans les assiettes…"], person, t), t, { dur: 2.2 });
     } else if (shelves.includes(ground)) {
       sfx("clink", x, ground.y1 / K, 0.5);
     } else if (ground === mantel) {
       sfx("thunk", x, 283, 0.4);
       say(`manteau-${person.id}`, x, 140, pick(["Ça chauffe sous les pieds.", "Une tablette, pas un plongeoir."], person, t), t, { dur: 2 });
+    } else if (ground === drumTop) {
+      sfx("thunk", x, 904, 0.5);
+      sfx("tintement", 1243, 840, 0.25);
     } else if (ground === logsTop) {
-      sfx("thunk", x, 664, 0.6);
-      puff("dust", x, 660, t, { n: 3, spread: 40, up: 12, r: 12 });
+      sfx("thunk", x, 700, 0.6);
+      puff("dust", x, 696, t, { n: 3, spread: 30, up: 12, r: 12 });
     } else if (ground === sideTable) {
       sfx("clink", x, 424, 0.5);
       say("lectrice", 1110, 300, "Mes tasses !", t, { dur: 1.8 });
@@ -944,10 +965,12 @@
       if (down && !downHeld.get(person.id)) {
         const item = onCounter(body);
         if (item) touchCounter(person, item, t);
+        const thing = onDrum(body);
+        if (thing) touchDrum(person, thing, t);
       }
       downHeld.set(person.id, down);
       // La tête qui cogne : une suspension, une pomme de pin, la cloche.
-      const s = depthLane(body) ? scaleAt(depthLane(body)) : 1.6;
+      const s = scaleAt(sizeLane(body));
       const head = body.y / K - topOf(person) * s / K;
       // Seulement en y entrant (un saut, une marche) : rester dessous ne fait rien.
       const was = headSeen.get(person.id) || new Set();
@@ -960,7 +983,7 @@
       if (hits("lampe1", 210, 360, 330, 450)) bump("lampe1", t, 0.09);
       if (hits("lampe2", 400, 515, 392, 492)) bump("lampe2", t, 0.08);
       // La cloche pend haut : il faut sauter pour l'atteindre.
-      if (hits("cloche", 1440, 1494, 548, 636)) ringBell(t, 0.7);
+      if (hits("cloche", BELL.x - 26, BELL.x + 26, BELL.y, BELL.y + 88)) ringBell(t, 0.7);
       for (const cone of CONES) if (hits(cone.id, cone.x - 6, cone.x + cone.w + 6, cone.y, cone.y + cone.h)) bump(cone.id, t, 0.35);
       headSeen.set(person.id, now);
       // Le serveur qu'on bouscule.
@@ -986,16 +1009,23 @@
   const LANDING = 1772;
   // Devant le canapé, ↓ fait s'y asseoir.
   const SOFA_FRONT = { x1: 1150, x2: 1320 };
-  // Les bancs : ↓ juste devant un banc, on s'assoit au bord ; ↓ à côté de son bout libre, on s'assoit au bout. Assis là,
-  // ↑ (ou ← →, ou sauter) relève, à l'endroit d'où l'on vient.
+  // S'asseoir d'un geste : ↓ juste devant le bout d'un banc, le pouf ou le coussin, ou contre le fauteuil. Assis là, ↑
+  // (ou ← →, ou sauter) relève, à l'endroit d'où l'on vient.
+  const QUICK = [
+    { seat: benchSeats[0], x1: 440, x2: 548, lane1: 1044, lane2: 1072 },
+    { seat: benchSeats[1], x1: 798, x2: 912, lane1: 1044, lane2: 1072 },
+    { seat: armchair, x1: 1330, x2: 1460, lane1: 840, lane2: 866 },
+    { seat: cushion, x1: 1070, x2: 1206, lane1: 1020, lane2: 1046 },
+    { seat: pouf, x1: 1350, x2: 1500, lane1: 1020, lane2: 1046 },
+  ];
+  const QUICK_SEATS = QUICK.map((q) => q.seat);
   const downBefore = new WeakMap();
-  const benchEdgeAt = (x, lane) => (lane >= 1020 && lane <= 1046 ? benchEdges.find((e) => x >= e.x1 / K - 8 && x <= e.x2 / K + 8) : null);
-  const benchEndAt = (x, lane) => (lane >= 930 && lane <= 1034 ? benchEnds.find((e) => Math.abs(x - e.stand[0]) < 34) : null);
-  function sitBench(body, seat, x) {
+  const quickAt = (x, lane) => QUICK.find((q) => x >= q.x1 && x <= q.x2 && lane >= q.lane1 && lane <= q.lane2) || null;
+  function sitQuick(body, seat, x) {
     const sx = P(x);
     Object.assign(body, { sit: true, aisle: false, climb: false, hop: false, ground: seat, x: sx, y: seat.y1, prevX: sx, prevY: seat.y1, vx: 0, vy: 0, d: seat.face || body.d });
   }
-  function standBench(body) {
+  function standQuick(body) {
     const [sx, lane] = body.ground.stand;
     const x = sx === null ? body.x : P(sx);
     Object.assign(body, { sit: false, aisle: true, climb: true, hop: false, ground: null, x, y: P(lane), lane: P(lane), prevX: x, prevY: P(lane), vx: 0, vy: 0 });
@@ -1004,26 +1034,17 @@
     const down = Boolean(keys & KEY.down);
     const pressed = down && !downBefore.get(body);
     downBefore.set(body, down);
-    if (body.sit && (benchEdges.includes(body.ground) || benchEnds.includes(body.ground))) {
+    if (body.sit && QUICK_SEATS.includes(body.ground) && body.ground.stand) {
       const away = KEY.up | KEY.left | KEY.right | KEY.jump;
       if (!(keys & away)) return keys;
-      standBench(body);
+      standQuick(body);
       return keys & ~(KEY.up | KEY.jump);
     }
     if (!pressed || !body.aisle || body.hop || body.sit) return keys;
-    const x = body.x / K;
-    const lane = laneOf(body) / K;
-    const edge = benchEdgeAt(x, lane);
-    if (edge) {
-      sitBench(body, edge, clamp(x, edge.x1 / K + 10, edge.x2 / K - 10));
-      return keys & ~KEY.down;
-    }
-    const end = benchEndAt(x, lane);
-    if (end) {
-      sitBench(body, end, (end.x1 + end.x2) / 2 / K);
-      return keys & ~KEY.down;
-    }
-    return keys;
+    const q = quickAt(body.x / K, laneOf(body) / K);
+    if (!q) return keys;
+    sitQuick(body, q.seat, clamp(body.x / K, q.seat.x1 / K, q.seat.x2 / K));
+    return keys & ~KEY.down;
   }
   // Les marches (leur dessus, relevé sur l'illustration), le sol du pied, et la mezzanine en haut.
   const TREADS = [MEZ.front, 527, 567, 606, 650, 692, 737, 784, 833, FOOT.lane - 3];
@@ -1056,14 +1077,21 @@
   // Chaque objet qui repasse devant qui est derrière lui a son détourage sur la planche devant.webp : x, y, w, h sa place
   // sur l'illustration ; sx, sy, sw, sh sa place sur la planche ; base, la profondeur de son pied.
   const COVERS = [
-    { id: "table", base: 1012, x: 919.21, y: 706.16, w: 494.31, h: 311.19, sx: 0, sy: 0, sw: 826, sh: 520 },
-    { id: "banc-gauche", base: 1022, x: 798.32, y: 854.58, w: 207.06, h: 171.15, sx: 830, sy: 0, sw: 346, sh: 286 },
-    { id: "banc-droit", base: 1022, x: 1344.7, y: 854.58, w: 207.06, h: 171.15, sx: 1180, sy: 0, sw: 346, sh: 286 },
-    { id: "comptoir", base: 879, x: 302.21, y: 627.17, w: 731.3, h: 254.34, sx: 0, sy: 524, sw: 1222, sh: 425 },
-    { id: "rambarde", base: 520, x: 948.53, y: 354.28, w: 903.05, h: 160.38, sx: 0, sy: 953, sw: 1509, sh: 268 },
-    { id: "rampe-gauche", base: 876, stairs: true, x: 1618.79, y: 460.2, w: 233.99, h: 421.3, sx: 1513, sy: 953, sw: 391, sh: 704 },
-    { id: "rampe-gauche-haut", base: 528, x: 1832.44, y: 358.47, w: 56.85, h: 187.91, sx: 1908, sy: 953, sw: 95, sh: 314 },
-    { id: "rampe-droite", base: 907, x: 1844.4, y: 542.79, w: 125.07, h: 364.45, sx: 2007, sy: 953, sw: 209, sh: 609 },
+    // La table et ses bancs (assis au bout d'un banc, on passe devant eux : LANE.bench).
+    { id: "table", base: 1030, x: 531.74, y: 775.45, w: 283.83, h: 269.46, sx: 0, sy: 0, sw: 474, sh: 450 },
+    { id: "banc-gauche", base: 1031, x: 444.91, y: 858.08, w: 97.01, h: 183.83, sx: 478, sy: 0, sw: 162, sh: 307 },
+    { id: "banc-droit", base: 1031, x: 797.6, y: 859.88, w: 104.79, h: 183.23, sx: 644, sy: 0, sw: 175, sh: 306 },
+    { id: "comptoir", base: 879, x: 302.4, y: 626.95, w: 731.14, h: 254.49, sx: 823, sy: 0, sw: 1221, sh: 425 },
+    { id: "rambarde", base: 520, x: 952.69, y: 366.47, w: 901.8, h: 149.1, sx: 0, sy: 454, sw: 1506, sh: 249 },
+    { id: "rampe-gauche", base: 876, stairs: true, x: 1619.76, y: 461.68, w: 234.13, h: 421.56, sx: 1510, sy: 454, sw: 391, sh: 704 },
+    { id: "rampe-gauche-haut", base: 528, x: 1834.13, y: 359.88, w: 56.89, h: 188.02, sx: 1905, sy: 454, sw: 95, sh: 314 },
+    { id: "rampe-droite", base: 907, x: 1846.11, y: 544.31, w: 125.15, h: 364.67, sx: 2004, sy: 454, sw: 209, sh: 609 },
+    // Le coin salon : le tambour (sa lanterne, ses livres, sa tasse), le pouf, le coussin posé contre le tambour.
+    { id: "tambour", base: 996, x: 1114.97, y: 800.6, w: 235.93, h: 204.79, sx: 0, sy: 1162, sw: 394, sh: 342 },
+    { id: "pouf", base: 998, x: 1341.32, y: 889.22, w: 159.28, h: 110.78, sx: 398, sy: 1162, sw: 266, sh: 185 },
+    { id: "coussin", base: 1016, x: 1072.46, y: 907.19, w: 125.75, h: 114.37, sx: 668, sy: 1162, sw: 210, sh: 191 },
+    // Les accoudoirs et le devant de l'assise du fauteuil : seulement devant qui y est assis (un cran derrière eux).
+    { id: "fauteuil-devant", base: 843.5, x: 1302.4, y: 702.4, w: 183.23, h: 141.92, sx: 882, sy: 1162, sw: 306, sh: 237 },
     // Le devant du canapé, entre les barreaux, sous la main courante : repris de la salle, il cache les jambes de qui est
     // assis (elles pendraient entre les barreaux).
     { id: "canape-devant", base: LANE.mezz - 0.25, x: 1140, y: 446, w: 190, h: 50, room: true },
@@ -1261,7 +1289,11 @@
   // ---------- Les clients ----------
   const tableGone = (t) => asleep("tablee", Math.floor(t / 60) * 60);
   const readerAsleep = (t) => asleep("lectrice", Math.floor(t / 60) * 60);
-  const POT = { x: 1176, y: 806 };
+  // Le caquelon, entre les deux assiettes de devant ; les deux clients, au fond de chaque banc (leur profondeur : 925).
+  const POT = { x: 674, y: 936 };
+  const EATERS = [[EATER_L, 514, 1], [EATER_R, 826, -1]];
+  const EATER_Y = 884;
+  const EATER_SIZE = 925;
   const EATER_LINES = ["Mon pain ! Il est tombé !", "Qui perd son pain fait la vaisselle.", "Encore un peu de fromage ?", "On commande une raclette après ?", "Il fait bon, ici.", "Ma fourchette, c'est la bleue."];
   function addClients(t, now, dt) {
     if (!tableGone(t)) {
@@ -1269,16 +1301,16 @@
       pose(EATER_R, false, -1, 0, dt);
       EATER_L.person.body.sit = true;
       EATER_R.person.body.sit = true;
-      const s = scaleAt(LANE.bench);
-      for (const [n, x, d] of [[EATER_L, 968, 1], [EATER_R, 1384, -1]]) {
+      const s = scaleAt(EATER_SIZE);
+      for (const [n, x, d] of EATERS) {
         const half = 44 * s;
-        add(LANE.bench, x - half, 884 - (topOf(n.person) + 30) * s / K, x + half, 890, (ctx) => {
-          drawPerson(ctx, n, x, 884, s, now);
+        add(LANE.bench, x - half, EATER_Y - (topOf(n.person) + 30) * s / K, x + half, EATER_Y + 6, (ctx) => {
+          drawPerson(ctx, n, x, EATER_Y, s, now);
           fork(ctx, x, d, s, t, n === EATER_L ? 0 : 1.7, n === EATER_L ? "#3a6ea8" : "#d8342c");
         });
       }
       const slot = Math.floor(t / 19);
-      if (t % 19 < 0.05) say(slot % 2 ? "client2" : "client1", slot % 2 ? 1384 : 968, 690, EATER_LINES[hash(`e${slot}`) % EATER_LINES.length], t, { dur: 2.6 });
+      if (t % 19 < 0.05) say(slot % 2 ? "client2" : "client1", EATERS[slot % 2][1], 760, EATER_LINES[hash(`e${slot}`) % EATER_LINES.length], t, { dur: 2.6 });
     }
     // La lectrice, sur le canapé, au coin du feu ; la nuit, elle dort sous la peau de mouton.
     pose(READER, false, 1, 0, dt);
@@ -1305,7 +1337,7 @@
   function fork(ctx, x, d, s, t, phase, color) {
     const k = (Math.sin(t * 1.3 + phase) + 1) / 2;
     const hx = P(x) + d * 20 * s;
-    const hy = P(884) - 30 * s;
+    const hy = P(EATER_Y) - 30 * s;
     const tipX = mix(P(POT.x) - d * 10, hx + d * 30, k * 0.6);
     const tipY = mix(P(POT.y - 10), hy - 6, k);
     ctx.save();
@@ -1380,7 +1412,7 @@
 
   // ---------- Les animations du décor ----------
   // Le feu : des langues de flamme qui dansent dans l'âtre, des braises qui palpitent, des étincelles qui montent.
-  const HEARTH = { x: 1683, y: 428, w: 92 };
+  const HEARTH = { x: 1687, y: 428, w: 92 };
   function drawFire(c, t, dt, power) {
     const { x, y, w } = HEARTH;
     c.save();
@@ -1438,7 +1470,7 @@
   const fireFlick = (t) => 0.82 + 0.1 * Math.sin(t * 7.3) * Math.sin(t * 3.1) + 0.08 * Math.sin(t * 13.7);
 
   // La vapeur : les tasses, la marmite, la fondue du comptoir, le canapé.
-  const STEAMS = [[400, 650, 1], [840, 652, 1.3], [917, 660, 0.7], [969, 660, 0.7], [1402, 400, 0.5], [1490, 400, 0.5]];
+  const STEAMS = [[400, 650, 1], [840, 652, 1.3], [917, 660, 0.7], [969, 660, 0.7], [1402, 400, 0.5], [1490, 400, 0.5], [1302, 850, 0.45]];
   function drawSteam(c, t) {
     STEAMS.forEach(([x, y, size], j) => {
       for (let i = 0; i < 3; i += 1) {
@@ -1676,7 +1708,7 @@
   function putRecord(n, at) {
     record = { n, at };
     fx.phonoAt = at;
-    sfx("pop", 1460, 740, 0.4);
+    sfx("pop", DISC.x, 700, 0.4);
     if (n >= 0) puff("music", hornMouth().x, hornMouth().y - 6, at, { n: 2, spread: 10, up: 30, r: 6, life: 2.2, vx: -14 });
   }
   function onShare(o, state, at) {
@@ -1689,247 +1721,62 @@
     if (Number.isInteger(p?.s?.n) && p.s.n >= -1 && p.s.n < RECORDS.length && Number.isFinite(p.at)) record = { n: p.s.n, at: p.at / 1000 };
   }
   const setRecordSound = () => window.WorldSound?.setPhono?.(record.n, record.at);
-  // Le phonographe : un petit meuble en noyer sur ses quatre pieds tournés, posé au sol contre le mur (son ombre dessous),
-  // la boîte du gramophone dessus, le disque, le bras, et le grand pavillon de cuivre tourné vers la salle.
-  const HORN = { x: 1470, y: 702, angle: Math.atan2(-24, -44), length: 50, mouth: 27 };
-  const hornMouth = () => ({ x: HORN.x + Math.cos(HORN.angle) * HORN.length, y: HORN.y + Math.sin(HORN.angle) * HORN.length });
-  function drawPhono(c, t, dt) {
-    const on = record.n >= 0;
-    const ink = "#2a140c";
+  // Le phonographe est dans l'illustration, sur son petit meuble : quand il joue, le disque tourne (l'étiquette rouge, un
+  // reflet qui file), le pavillon bat la mesure d'une lueur, et des notes s'envolent de sa bouche.
+  const DISC = { x: 1515, y: 693, rx: 21, ry: 4 };
+  const MOUTH = { x: 1484, y: 632 };
+  const hornMouth = () => MOUTH;
+  function drawPhono(c, t) {
+    if (record.n < 0) return;
+    const spin = t * 3.4;
     c.save();
-    c.lineJoin = "round";
-    c.lineCap = "round";
-    // L'ombre sur le plancher.
-    const shadow = c.createRadialGradient(1461, 808, 4, 1461, 808, 48);
-    shadow.addColorStop(0, "rgba(24, 8, 2, .55)");
-    shadow.addColorStop(1, "rgba(24, 8, 2, 0)");
-    c.fillStyle = shadow;
+    c.fillStyle = "#c8342c";
     c.beginPath();
-    c.ellipse(1461, 808, 50, 8, 0, 0, TAU);
+    c.ellipse(DISC.x + Math.cos(spin) * 3, DISC.y + Math.sin(spin) * 0.7, 5, 1.3, 0, 0, TAU);
     c.fill();
-    // Les pieds tournés (ceux du fond, plus sombres, à peine visibles).
-    for (const [x, back] of [[1438, true], [1486, true], [1430, false], [1494, false]]) {
-      c.fillStyle = back ? "#4a2410" : "#7a3c18";
-      c.strokeStyle = ink;
-      c.lineWidth = 2.4;
-      const y0 = back ? 796 : 798;
-      const y1 = back ? 804 : 809;
-      c.beginPath();
-      c.moveTo(x - 3.5, y0);
-      c.quadraticCurveTo(x - 4.5, (y0 + y1) / 2, x - 2, y1);
-      c.lineTo(x + 2, y1);
-      c.quadraticCurveTo(x + 4.5, (y0 + y1) / 2, x + 3.5, y0);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    }
-    // Le meuble : le corps, le dessus (vu un peu d'en haut), les deux portes, leurs boutons de laiton.
-    const wood = c.createLinearGradient(1424, 0, 1500, 0);
-    wood.addColorStop(0, "#6a3216");
-    wood.addColorStop(0.45, "#9a5022");
-    wood.addColorStop(1, "#5e2c12");
-    c.fillStyle = wood;
-    c.strokeStyle = ink;
-    c.lineWidth = 3;
-    c.beginPath();
-    c.roundRect(1426, 752, 70, 47, 3);
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#b8672c";
-    c.beginPath();
-    c.moveTo(1421, 752);
-    c.lineTo(1426, 743);
-    c.lineTo(1496, 743);
-    c.lineTo(1501, 752);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#7a3c18";
-    c.beginPath();
-    c.roundRect(1420, 751, 82, 6, 2);
-    c.fill();
-    c.stroke();
-    c.lineWidth = 2;
-    for (const x of [1432, 1463]) {
-      c.fillStyle = "rgba(40, 14, 4, .35)";
-      c.beginPath();
-      c.roundRect(x, 761, 27, 32, 3);
-      c.fill();
-      c.stroke();
-      c.strokeStyle = "rgba(255, 200, 140, .25)";
-      c.beginPath();
-      c.moveTo(x + 4, 765);
-      c.lineTo(x + 4, 789);
-      c.stroke();
-      c.strokeStyle = ink;
-    }
-    c.fillStyle = "#e3b04a";
-    for (const x of [1457, 1467]) {
-      c.beginPath();
-      c.arc(x, 777, 2.4, 0, TAU);
-      c.fill();
-      c.stroke();
-    }
-    // La boîte du gramophone, son liseré de laiton, la manivelle qui tourne quand le disque tourne.
-    c.lineWidth = 2.6;
-    c.fillStyle = "#8a4420";
-    c.beginPath();
-    c.roundRect(1434, 728, 54, 16, 2.5);
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "#e3b04a";
-    c.lineWidth = 1.4;
-    c.beginPath();
-    c.moveTo(1437, 732);
-    c.lineTo(1485, 732);
-    c.stroke();
-    const crank = on ? t * 2.2 : 0.7;
-    c.strokeStyle = ink;
-    c.lineWidth = 2.6;
-    c.beginPath();
-    c.moveTo(1488, 737);
-    c.lineTo(1492, 737);
-    c.lineTo(1492 + Math.cos(crank) * 8, 737 + Math.sin(crank) * 8);
-    c.stroke();
-    c.fillStyle = "#e3b04a";
-    c.beginPath();
-    c.arc(1492 + Math.cos(crank) * 8, 737 + Math.sin(crank) * 8, 2.6, 0, TAU);
-    c.fill();
-    c.stroke();
-    // Le plateau, le disque noir, son étiquette qui tourne, un reflet.
-    c.fillStyle = "#6a1a16";
-    c.beginPath();
-    c.ellipse(1458, 727, 23, 5, 0, 0, TAU);
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#14100c";
-    c.beginPath();
-    c.ellipse(1458, 726, 20, 4.2, 0, 0, TAU);
-    c.fill();
-    const spin = on ? t * 3.4 : 1.2;
-    c.fillStyle = "#d8443a";
-    c.beginPath();
-    c.ellipse(1458 + Math.cos(spin) * 4, 726 + Math.sin(spin) * 0.9, 5, 1.3, 0, 0, TAU);
-    c.fill();
-    c.strokeStyle = "rgba(255, 255, 255, .4)";
+    c.strokeStyle = "rgba(255, 255, 255, .45)";
     c.lineWidth = 1.2;
     c.beginPath();
-    c.ellipse(1458, 726, 14, 2.8, 0, Math.PI + (spin % 0.6), Math.PI + 0.9 + (spin % 0.6));
-    c.stroke();
-    // Le bras : de son pied, à l'arrière, jusqu'au disque (relevé quand il est arrêté) ; le col du pavillon y monte.
-    const arm = on ? 0 : -0.35;
-    c.save();
-    c.translate(1478, 722);
-    c.rotate(arm);
-    c.strokeStyle = ink;
-    c.lineWidth = 5;
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.quadraticCurveTo(-10, -2, -18, 3);
-    c.stroke();
-    c.strokeStyle = "#e3b04a";
-    c.lineWidth = 2.6;
-    c.stroke();
-    c.fillStyle = "#c9c2b4";
-    c.strokeStyle = ink;
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.arc(-19, 3.5, 3.4, 0, TAU);
-    c.fill();
+    c.ellipse(DISC.x, DISC.y, DISC.rx * 0.7, DISC.ry * 0.7, 0, Math.PI + (spin % 0.6), Math.PI + 0.9 + (spin % 0.6));
     c.stroke();
     c.restore();
-    // Le col : du pied du bras, il monte et se courbe jusqu'à la gorge du pavillon.
-    c.strokeStyle = ink;
-    c.lineWidth = 7;
-    c.beginPath();
-    c.moveTo(1478, 724);
-    c.quadraticCurveTo(1482, 708, HORN.x, HORN.y);
-    c.stroke();
-    c.strokeStyle = "#d9a441";
-    c.lineWidth = 4;
-    c.stroke();
-    // Le pavillon : il s'évase de la gorge à la bouche, en pétales de cuivre ; il bat un peu la mesure.
-    const beat = on ? 1 + 0.03 * Math.max(0, Math.sin(t * TAU * 1.1)) : 1;
-    const L = HORN.length;
-    const R = HORN.mouth;
-    const width = (k) => 3 + (R - 3) * Math.pow(k, 2.4);
-    c.save();
-    c.translate(HORN.x, HORN.y);
-    c.rotate(HORN.angle);
-    c.scale(1, beat);
-    const brass = c.createLinearGradient(0, -R, 0, R);
-    brass.addColorStop(0, "#fbe39a");
-    brass.addColorStop(0.35, "#e2ad4a");
-    brass.addColorStop(0.75, "#b07a26");
-    brass.addColorStop(1, "#7e5216");
-    c.fillStyle = brass;
-    c.strokeStyle = ink;
-    c.lineWidth = 2.8;
-    c.beginPath();
-    for (let i = 0; i <= 16; i += 1) c.lineTo((i / 16) * L, -width(i / 16));
-    for (let i = 16; i >= 0; i -= 1) c.lineTo((i / 16) * L, width(i / 16));
-    c.closePath();
-    c.fill();
-    c.stroke();
-    // Les coutures des pétales.
-    c.strokeStyle = "rgba(110, 66, 16, .75)";
-    c.lineWidth = 1.3;
-    for (const f of [-0.55, 0, 0.55]) {
-      c.beginPath();
-      for (let i = 2; i <= 16; i += 1) c.lineTo((i / 16) * L, f * width(i / 16));
-      c.stroke();
-    }
-    // La bouche : sombre au fond, le bord roulé clair.
-    const mouth = c.createRadialGradient(L, 0, 2, L, 0, R);
-    mouth.addColorStop(0, "#2a1606");
-    mouth.addColorStop(1, "#8a5a1c");
-    c.fillStyle = mouth;
-    c.strokeStyle = ink;
-    c.lineWidth = 2.6;
-    c.beginPath();
-    c.ellipse(L, 0, 8, R, 0, 0, TAU);
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "rgba(255, 240, 190, .85)";
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.ellipse(L, 0, 6, R - 2.5, 0, -1.9, -0.4);
-    c.stroke();
-    c.restore();
-    c.restore();
+    glow(c, MOUTH.x + 6, MOUTH.y + 4, 34, 0.12 * Math.max(0, Math.sin(t * TAU * 1.1)), "255, 220, 140");
     // Les notes qui s'envolent de la bouche pendant qu'il joue.
-    if (on && t - (fx.noteAt ?? -99) > 1.1) {
+    if (t - (fx.noteAt ?? -99) > 1.1) {
       fx.noteAt = t;
-      const m = hornMouth();
-      puff("music", m.x, m.y - 6, t, { n: 1, spread: 10, up: 24, r: 5.5, life: 2.4, vx: -12 });
+      puff("music", MOUTH.x, MOUTH.y - 6, t, { n: 1, spread: 10, up: 24, r: 5.5, life: 2.4, vx: -12 });
     }
   }
 
   // La bougie de la table.
+  const CANDLE = { x: 676, y: 776 };
   function drawCandle(c, t, k) {
     const sway = Math.sin(t * 5) * 0.8 + Math.sin(t * 11.3) * 0.5;
     c.save();
+    c.translate(CANDLE.x, CANDLE.y);
+    c.scale(1.2, 1.2);
     c.fillStyle = "#ffb63e";
     c.strokeStyle = "#5a2a08";
     c.lineWidth = 2;
     c.beginPath();
-    c.moveTo(1221 + sway * 2, 680);
-    c.quadraticCurveTo(1230, 694, 1221, 703);
-    c.quadraticCurveTo(1212, 694, 1221 + sway * 2, 680);
+    c.moveTo(sway * 2, 0);
+    c.quadraticCurveTo(9, 14, 0, 23);
+    c.quadraticCurveTo(-9, 14, sway * 2, 0);
     c.fill();
     c.stroke();
     c.fillStyle = "#fff4c4";
     c.beginPath();
-    c.ellipse(1221, 696, 3, 5, 0, 0, TAU);
+    c.ellipse(0, 16, 3, 5, 0, 0, TAU);
     c.fill();
     c.restore();
-    glow(c, 1221, 692, 60, 0.35 * k * (0.85 + 0.15 * Math.sin(t * 9)), FLAME);
+    glow(c, CANDLE.x, CANDLE.y + 15, 60, 0.35 * k * (0.85 + 0.15 * Math.sin(t * 9)), FLAME);
   }
-  // La cloche de vache, pendue sous la mezzanine à sa courroie brodée.
+  // La cloche de vache, pendue sous la mezzanine à sa courroie brodée, au-dessus du tas de bûches.
+  const BELL = { x: 1594, y: 558 };
   function drawBell(c, t) {
     const a = swingOf("cloche", t, Math.sin(t * 0.8) * 0.015, 2.2, 0.7);
     c.save();
-    c.translate(1466, 548);
+    c.translate(BELL.x, BELL.y);
     c.rotate(a);
     c.lineJoin = "round";
     // La courroie.
@@ -1971,7 +1818,7 @@
   function lanternAngle(t) { return swingOf("lanterne", t, 0, 2.6, 1.1) * 0.08; }
 
   // ---------- Derrière les vitres : la montagne, la neige, l'heure ----------
-  const WINDOWS = [[1235, 272, 98, 82], [1167, 599, 118, 100]];
+  const WINDOWS = [[1237, 272, 98, 83], [1167, 599, 120, 104]];
   const flakes = Array.from({ length: 40 }, (_, i) => ({ x: rand(i + 1), y: rand(i + 50), r: 1 + rand(i + 99) * 1.8, v: 0.06 + rand(i + 7) * 0.08, sway: rand(i + 13) * TAU }));
   function animateSky(ctx, t) {
     if (!art().salle || !window.WorldSky) return;
@@ -2076,7 +1923,7 @@
         c.globalAlpha = 1;
       }
       drawBell(c, t);
-      drawPhono(c, t, dt);
+      drawPhono(c, t);
       drawSteam(c, t);
     });
     // Ce qui bouge sur le comptoir : posé dessus, devant le serveur quand il est derrière.
@@ -2090,7 +1937,7 @@
     addClients(t, now, dt);
     // Le caquelon de la table, et la bougie : ils sont posés sur la table (devant qui est derrière elle).
     if (!tableGone(t)) add(LANE.table + 0.5, POT.x - 40, POT.y - 110, POT.x + 40, POT.y + 4, (c) => onImage(c, (g) => drawPot(g, t, n)));
-    add(LANE.table + 0.5, 1200, 660, 1242, 760, (c) => onImage(c, (g) => drawCandle(g, t, 1)));
+    add(LANE.table + 0.5, CANDLE.x - 22, CANDLE.y - 10, CANDLE.x + 22, CANDLE.y + 70, (c) => onImage(c, (g) => drawCandle(g, t, 1)));
     scene.forEach((item) => { if (item.lane === LANE.table + 0.5) item.solid = true; });
     drinksOnTables(crowd, now);
     if (n > 0.02) onImage(ctx, (c) => floorShadows(c, crowd, n));
@@ -2105,7 +1952,7 @@
   const REACH_MOVE = 0.15;
   function tableSeat(body) {
     if (!body.sit) return null;
-    return benchSeats.find((seat) => body.x >= seat.x1 && body.x <= seat.x2 && Math.abs(body.y - seat.y1) < 8) || null;
+    return benchSeats.includes(body.ground) ? body.ground : null;
   }
   function drinksOnTables(crowd, now) {
     for (const person of crowd) {
@@ -2124,7 +1971,7 @@
       const k = clamp(Math.min((now - tabledAt.get(person.id)) / 280, p < 0 ? toHand : fromHand), 0, 1);
       const body = person.body;
       const [tx, ty] = seat.place;
-      const size = scaleAt(LANE.table);
+      const size = scaleAt(seat.size);
       const x = mix(body.x + body.d * 16 * size, P(tx), k);
       const y = mix(body.y - 34 * size, P(ty), k);
       const level = 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1);
@@ -2133,7 +1980,7 @@
         c.save();
         c.translate(x, y);
         c.scale(size, size);
-        Art.drawDrink(c, drink.i, 0, 0, level, 0, tx > (seat.x1 + seat.x2) / 2 / K ? 1 : -1);
+        Art.drawDrink(c, drink.i, 0, 0, level, 0, seat.face || 1);
         c.restore();
       };
       scene.push(item);
@@ -2141,7 +1988,7 @@
   }
 
   // Les ombres au sol, la nuit : une par lumière proche (le feu, la bougie, les lanternes), à l'opposé d'elle.
-  const SHADOW_LIGHTS = [{ x: 1221, lane: 930, r: 520, a: 0.7 }, { x: 1050, lane: 800, r: 420, a: 0.5 }, { x: 1400, lane: 800, r: 420, a: 0.5 }];
+  const SHADOW_LIGHTS = [{ x: 676, lane: 900, r: 520, a: 0.7 }, { x: 1052, lane: 800, r: 420, a: 0.5 }, { x: 1402, lane: 800, r: 420, a: 0.5 }, { x: 1243, lane: 985, r: 420, a: 0.6 }];
   const lampSprites = new Map();
   function lampSprite(rgb) {
     if (lampSprites.has(rgb)) return lampSprites.get(rgb);
@@ -2210,11 +2057,12 @@
       c.drawImage(sprite, x - r, y - r * sy, r * 2, r * 2 * sy);
     };
     const f = fireFlick(t);
-    pool(fire, 1683, 390, 640 * f, 0.95);
-    pool(fire, 1683, 700, 520 * f, 0.55, 0.6);
-    pool(warm, 1221, 700, 340, 0.8 * (0.9 + 0.1 * Math.sin(t * 9)), 0.8);
+    pool(fire, 1687, 390, 640 * f, 0.95);
+    pool(fire, 1687, 700, 520 * f, 0.55, 0.6);
+    pool(warm, 676, 800, 340, 0.8 * (0.9 + 0.1 * Math.sin(t * 9)), 0.8);
     pool(warm, 1052, 620, 200, 0.6);
-    pool(warm, 1398, 620, 200, 0.6);
+    pool(warm, 1402, 620, 200, 0.6);
+    pool(warm, 1243, 860, 260, 0.75 * (0.9 + 0.1 * Math.sin(t * 7)), 0.8);
     pool(warm, 788, 330, 170, 0.5);
     if (fx.lamp) pool(warm, 1440, 300, 300, 0.8);
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -2253,20 +2101,20 @@
     const a2 = swingOf("lampe2", t, Math.sin(t * 0.7 + 1) * 0.015, 1.3, 0.5);
     glow(c, 458 - Math.sin(a2) * 180, 470, 120, 0.3 * on, FLAME, 0.9);
     // Les lanternes et la lampe de la mezzanine (elle s'allume et s'éteint).
-    for (const [x, y, r, i] of [[1052, 625, 80, 4], [1398, 625, 80, 5], [788, 330, 70, 6]]) glow(c, x, y, r, 0.36 * flick(i), FLAME);
+    for (const [x, y, r, i] of [[1052, 625, 80, 4], [1402, 625, 80, 5], [788, 330, 70, 6], [1243, 852, 84, 7]]) glow(c, x, y, r, 0.36 * flick(i), FLAME);
     const lampK = fx.lamp ? smooth(0, 0.15, t - fx.lampAt) : 1 - smooth(0, 0.15, t - fx.lampAt);
     glow(c, 1440, 300, 130, 0.36 * lampK, FLAME);
     // Le feu : sur la cheminée, le mur, le canapé, le plancher de la mezzanine.
     const f = fireFlick(t);
-    glow(c, 1683, 395, 160 * f, 0.5 * f, FIRE, 0.9);
-    glow(c, 1600, 400, 420 * f, 0.13 * f, FIRE, 0.6);
-    glow(c, 1683, 500, 260, 0.1 * f, FIRE, 0.4);
+    glow(c, 1687, 395, 160 * f, 0.5 * f, FIRE, 0.9);
+    glow(c, 1604, 400, 420 * f, 0.13 * f, FIRE, 0.6);
+    glow(c, 1687, 500, 260, 0.1 * f, FIRE, 0.4);
     // La bougie.
-    glow(c, 1221, 700, 90, 0.22 * flick(9), FLAME);
+    glow(c, CANDLE.x, CANDLE.y + 20, 90, 0.22 * flick(9), FLAME);
     // Le jour : un peu de lumière froide qui entre par les vitres.
     const day = window.WorldSky?.state?.().light ?? 1;
     if (day > 0.3) {
-      glow(c, 1226, 700, 200, 0.06 * day, "220, 236, 255", 0.8);
+      glow(c, 1227, 700, 200, 0.06 * day, "220, 236, 255", 0.8);
       glow(c, 1284, 330, 160, 0.05 * day, "220, 236, 255", 0.8);
     }
     c.restore();
@@ -2293,8 +2141,8 @@
     const y = b.y - topOf(me) * s - 14 + Math.sin(t * 6) * 4;
     if (b.aisle && (spotAt(b) || atCounter(b) || atDoorXY(x, lane) || atFootXY(x, lane))) A.chip(ctx, b.x, y, -1);
     else if (b.aisle && lane <= MEZ.top && x >= LANDING) A.chip(ctx, b.x, y, 1);
-    else if (b.aisle && (benchEdgeAt(x, lane) || benchEndAt(x, lane))) A.chip(ctx, b.x, y, 1);
-    else if (onCounter(b)) A.chip(ctx, b.x, y, 1);
+    else if (b.aisle && quickAt(x, lane)) A.chip(ctx, b.x, y, 1);
+    else if (onCounter(b) || onDrum(b)) A.chip(ctx, b.x, y, 1);
   }
 
   function paintBack(ctx) {
@@ -2314,9 +2162,9 @@
     name: "Le Chalet",
     indoor: true,
     art: {
-      salle: "/assets/monde/chalet/salle.webp?v=1",
-      devant: "/assets/monde/chalet/devant.webp?v=6",
-      objets: "/assets/monde/chalet/objets.webp?v=1",
+      salle: "/assets/monde/chalet/salle.webp?v=2",
+      devant: "/assets/monde/chalet/devant.webp?v=7",
+      objets: "/assets/monde/chalet/objets.webp?v=2",
     },
     spawn: FROM_STATION,
     // Où la Station pose qui entre : juste derrière la porte.
