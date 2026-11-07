@@ -258,8 +258,9 @@
   function makeCuts() {
     if (cuts || !img().decor) return cuts;
     cuts = {
-      // La roue, ses poutres, ses piliers, ses lampes, la cabine : devant les sièges qui repassent derrière.
-      lift: cutout([{ x: 1023, y: 345, rx: 150, ry: 38 }, [1158, 334, 46, 38], [899, 364, 234, 33], [902, 364, 30, 46], [1092, 364, 39, 172], [994, 372, 44, 52], [1060, 392, 44, 44], [867, 402, 136, 134], [834, 527, 364, 42]]),
+      // La roue, ses poutres, ses piliers, ses lampes, la cabine, et tout le vide entre les piliers (on n'y voit
+      // pas un bout de siège entre deux poutres) : devant les sièges qui repassent derrière.
+      lift: cutout([{ x: 1023, y: 345, rx: 150, ry: 38 }, [1158, 334, 46, 38], [899, 364, 234, 33], [902, 364, 30, 46], [1092, 364, 39, 172], [994, 372, 44, 52], [1060, 392, 44, 44], [900, 364, 232, 172], [867, 402, 136, 134], [834, 527, 364, 42]]),
       // Les barrières de la plateforme (le bois sombre, la neige de la main courante), sans la cabine ni le pilier.
       deckRail: cutout([[834, 482, 364, 54]], (r, g, b, x, y) => {
         const l = luma(r, g, b);
@@ -1564,7 +1565,9 @@
     const at = n.at;
     if (at.off || at.x < -80 || at.x > W + 80) return;
     const body = n.person.body;
-    if (at.skis === "shoulder" || at.skis === "plant" || at.skis === "sit") drawSkis(c, at.x, at.y, body.d || 1, n.skis, at.skis === "sit" ? "sit" : "shoulder");
+    // Derrière la roue, les skis du passager dépasseraient au-dessus d'elle : on ne les voit pas.
+    const hidden = at.ride && (at.ride.part === "back" || at.ride.part === "down");
+    if (!hidden && (at.skis === "shoulder" || at.skis === "plant" || at.skis === "sit")) drawSkis(c, at.x, at.y, body.d || 1, n.skis, at.skis === "sit" ? "sit" : "shoulder");
     drawPerson(c, n, at.x, at.y, 1, now);
     breathe(n.person, at.x, at.y - topOf(n.person) * 0.52, body.d || 1, t, cold);
     // Une tasse fumante devant ceux qui sont attablés.
