@@ -451,16 +451,30 @@
   // Des couloirs de neige sous la ligne, du haut à gauche vers le bas à droite (relevés sur l'illustration, en px
   // de la carte), avec la taille du skieur au départ et à l'arrivée.
   const LANES = [
-    { pts: [[537, 468], [652, 522], [767, 568], [883, 614], [998, 660]], size: [0.5, 0.68], wide: 14 },
-    { pts: [[583, 537], [700, 580], [820, 625], [960, 680], [1060, 712]], size: [0.58, 0.75], wide: 16 },
+    { pts: [[537, 468], [652, 522], [767, 568], [883, 614], [998, 660]], size: [0.7, 0.86], wide: 14 },
+    { pts: [[583, 537], [700, 580], [820, 625], [960, 680], [1060, 712]], size: [0.78, 0.95], wide: 16 },
   ];
-  const JACKETS = ["#e2483d", "#2f7fe0", "#f2b630", "#33a36b", "#a659d8", "#f07aa8"];
+  // De vrais persos du Kafmonde (comme sur la Piste), skis aux pieds, en position de glisse : chaque descente a son
+  // skieur, tiré de la liste des persos sur l'horloge commune (le même chez tout le monde).
+  const SKI_COLORS = [["#ff7a1a", "#ffb01f"], ["#3c7bff", "#7ab0ff"], ["#e8384f", "#ff8aa0"], ["#20c08a", "#7ee0b8"], ["#9b5cff", "#c9a5ff"], ["#ffd23e", "#ff9f1c"]];
   const SKIERS = [
     { lane: 0, period: 23, off: 0, run: 9 },
     { lane: 1, period: 31, off: 11, run: 10 },
     { lane: 1, period: 19, off: 5, run: 8 },
     { lane: 0, period: 37, off: 22, run: 11 },
   ];
+  const persoList = () => window.WorldPersos?.LIST?.map((p) => p.value) || [0];
+  // Un perso par skieur, gardé d'une image à l'autre (son souffle, ses clignements) ; son allure change à chaque descente.
+  const skierPeople = SKIERS.map((_, i) => ({
+    id: `pnj-telesiege-skieur${i}`, name: "", look: {}, offsetX: 0, offsetY: 0, bubbles: [], emote: null, windLean: 0,
+    body: { x: 0, y: 0, prevX: 0, prevY: 0, vx: 0, vy: 0, d: 1, k: 0, ground: {}, sliding: true, time: 0 },
+    anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 1, breath: i * 1.7, still: 0 },
+  }));
+  function lookOf(i, round) {
+    const h = hash(`skieur-${i}-${round}`);
+    const list = persoList();
+    return { c: h % 12, e: (h >> 4) % 3, h: [2, 4, 8][(h >> 6) % 3], p: list[(h >> 8) % list.length] || 0, a: (h >> 11) % 2 };
+  }
   function along(pts, u) {
     const lens = [];
     let total = 0;
@@ -481,9 +495,41 @@
     }
     return { x: pts[0][0], y: pts[0][1], a: 0 };
   }
+  // Une paire de skis aux pieds, le long de la pente (angle), pointes vers la droite.
+  function drawSkisOn(c, angle, colors) {
+    c.save();
+    c.rotate(angle);
+    for (let k = 0; k < 2; k += 1) {
+      c.save();
+      c.translate(k ? -3 : 2, k ? 1.5 : -0.5);
+      c.beginPath();
+      c.moveTo(-22, -1.8);
+      c.lineTo(20, -1.8);
+      c.quadraticCurveTo(27, -2, 28, -7);
+      c.lineTo(24, -1);
+      c.quadraticCurveTo(22, 1.6, 20, 1.6);
+      c.lineTo(-22, 1.6);
+      c.closePath();
+      c.fillStyle = colors[k];
+      c.fill();
+      c.lineWidth = 1.3;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.restore();
+    }
+    c.fillStyle = "#2a2a3a";
+    c.fillRect(-4, -4.4, 9, 3);
+    c.restore();
+  }
+  let skiersAt = 0;
   function drawSkiers(ctx, t) {
     // La nuit, les pistes sont fermées.
     if ((window.WorldSky?.state?.().light ?? 1) < 0.35) return;
+    const Art = window.WorldArt;
+    if (!Art) return;
+    const now = performance.now();
+    const dt = clamp((now - (skiersAt || now)) / 1000, 0, 0.1);
+    skiersAt = now;
     SKIERS.forEach((skier, i) => {
       const round = Math.floor((t + skier.off) / skier.period);
       const age = mod(t + skier.off, skier.period);
@@ -493,74 +539,44 @@
       const lane = LANES[skier.lane];
       const u = age / skier.run;
       const p = along(lane.pts, u);
-      // Le slalom : de part et d'autre du couloir.
+      // Le slalom : de part et d'autre du couloir ; on se penche dans le virage.
       const wave = Math.sin(u * TAU * 3 + round);
+      const carve = Math.cos(u * TAU * 3 + round);
       const nx = -Math.sin(p.a);
       const ny = Math.cos(p.a);
       const x = p.x + nx * wave * lane.wide;
       const y = p.y + ny * wave * lane.wide * 0.5;
       const s = lane.size[0] + (lane.size[1] - lane.size[0]) * u;
       const fade = Math.min(1, age / 0.6, (skier.run - age) / 0.6);
-      const carve = Math.cos(u * TAU * 3 + round);
-      const jacket = JACKETS[(i + round) % JACKETS.length];
+      const person = skierPeople[i];
+      person.look = lookOf(i, round);
+      const body = person.body;
+      Object.assign(body, { x, y, prevX: x, prevY: y, vx: 260, d: 1, sliding: true });
+      body.time += dt;
+      person.windLean = carve * 0.12;
+      person.anim.turn = 1;
+      person.anim.breath += dt;
       ctx.save();
       ctx.globalAlpha = fade;
-      // La gerbe de neige dans les virages.
+      // L'ombre sur la neige, puis la gerbe dans les virages.
+      ctx.fillStyle = "rgba(70, 80, 130, .22)";
+      ctx.beginPath();
+      ctx.ellipse(x - 2 * s, y + 2 * s, 24 * s, 5 * s, p.a * 0.6, 0, TAU);
+      ctx.fill();
       if (Math.abs(carve) > 0.6) {
-        ctx.fillStyle = "rgba(250, 252, 255, .8)";
-        for (let j = 0; j < 4; j += 1) {
+        ctx.fillStyle = "rgba(250, 252, 255, .85)";
+        for (let j = 0; j < 5; j += 1) {
           ctx.beginPath();
-          ctx.arc(x - Math.cos(p.a) * (8 + j * 5) * s + carve * j * 2, y - 2 - j * 2 * s, (3 + j) * s, 0, TAU);
+          ctx.arc(x - Math.cos(p.a) * (16 + j * 6) * s, y - (3 + j * 3 + carve * j) * s, (3 + j * 1.2) * s, 0, TAU);
           ctx.fill();
         }
       }
       ctx.translate(x, y);
       ctx.scale(s, s);
-      ctx.rotate(p.a * 0.35 + carve * 0.18);
-      ctx.lineCap = "round";
-      // Les skis.
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(-14, 0);
-      ctx.lineTo(16, 0);
-      ctx.moveTo(-12, 3);
-      ctx.lineTo(18, 3);
-      ctx.stroke();
-      // Les bâtons.
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-2, -18);
-      ctx.lineTo(-14, -2);
-      ctx.moveTo(6, -18);
-      ctx.lineTo(-6, 0);
-      ctx.stroke();
-      // Le corps, accroupi, et la tête au bonnet.
-      ctx.fillStyle = jacket;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(1, -12, 7, 10, 0.35, 0, TAU);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#2b2b3a";
-      ctx.beginPath();
-      ctx.roundRect(-4, -5, 11, 6, 2);
-      ctx.fill();
-      ctx.fillStyle = "#ffd7b8";
-      ctx.beginPath();
-      ctx.arc(6, -25, 5.5, 0, TAU);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = JACKETS[(i + round + 2) % JACKETS.length];
-      ctx.beginPath();
-      ctx.arc(6, -26, 5.8, Math.PI, 0);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#f5f0e6";
-      ctx.beginPath();
-      ctx.arc(6, -32, 2.2, 0, TAU);
-      ctx.fill();
+      drawSkisOn(ctx, p.a * 0.75 + carve * 0.12, SKI_COLORS[(i + round) % SKI_COLORS.length]);
+      const Fete = window.WorldFete;
+      if (Fete) Fete.person(ctx, person, 0, 0, now);
+      else Art.drawCharacter(ctx, person, 0, 0, now);
       ctx.restore();
     });
   }
