@@ -571,23 +571,37 @@ export const VOIE = [
   // Au sud, comme sur la carte du jeu : elle tourne vers le sud-ouest, file droit devant Mercer Station, puis s'en va vers Benedict Point.
   [-96, 262], [-150, 330], [-240, 392], [-360, 446], [-520, 494], [-690, 530], [-790, 548], [-851, 549], [-915, 549], [-1050, 580], [-1260, 680], [-1560, 840], [-1839, 1018], [-2300, 1300],
 ];
+/* Les routes, d'après la carte de RDR2 autour d'Armadillo (relevée au mètre près sur la carte du jeu, passe 6), à l'échelle de nos lieux :
+   - à l'est, la grande rue se prolonge en route vers MacFarlane's Ranch ; à 170 m, la traverse du sud s'en détache, à 240 m, le chemin de Coot's Chapel :
+     en venant du ranch, on garde la droite au carrefour, Coot's Chapel à gauche, et l'on entre par la grande rue (comme dans le jeu) ;
+   - au nord, la route longe la voie, côté ville, puis tourne au nord-est vers Hanging Rock ; celle de la diligence y monte aussi par l'angle nord-est ;
+   - au sud, une seule route sort par l'angle sud-ouest : la traverse la rejoint, puis la route de Mercer s'en détache, le long de la voie ;
+   - à l'ouest, on passe la voie au sud de la gare, et l'on file droit vers Odd Fellow's Rest ; au nord-ouest, le chemin des Twin Rocks la passe aussi.
+   l : la largeur de terre battue, en mètres. de / vers : la route qu'elle quitte ou rejoint (on y raccorde son bout, après les méandres, plus bas).
+   Les numéros de 0 à 7 ne changent pas : environs.js et plan.js y posent leurs poteaux. */
 export const ROUTES = [
-  // La route de l'est : elle sort de la grande rue, passe le col de la crête, longe Mescalero par le nord et arrive devant MacFarlane's Ranch.
-  { l: 7, p: [[60, 3], [110, -18], [220, -30], [420, -60], [560, -118], [700, -170], [880, -180], [1060, -172], [1230, -160], [1360, -230], [1440, -315], [1600, -335], [1900, -300], [2400, -240]] },
-  // La route de la diligence : Hanging Rock, au fond de son vallon de blocs, puis Pike's Basin, et elle rejoint celle de l'est.
-  { l: 5, p: [[73, -40], [120, -90], [175, -250], [170, -350], [178, -440], [250, -452], [380, -425], [520, -392], [660, -330], [780, -282], [900, -268], [1040, -252], [1106, -246], [1250, -250], [1390, -300]] },
-  // Vers Coot's Chapel, au sud-est.
-  { l: 4, p: [[40, 40], [90, 90], [200, 180], [300, 252], [366, 306]] },
-  // Vers le sud : Two Crows, puis le canyon jusqu'à la rivière, au pied de Del Lobo Rock.
-  { l: 4.5, p: [[-40, 45], [-46, 110], [-55, 200], [-90, 320], [-150, 430], [-200, 520], [-250, 640], [-235, 730], [-170, 860], [-55, 1000], [55, 1100], [118, 1172]] },
-  // Vers Mercer Station, le long de la voie ; on la traverse avant la gare, et l'on descend à Fort Mercer, dans sa plaine.
-  { l: 4, p: [[-55, 230], [-150, 300], [-300, 385], [-470, 455], [-640, 500], [-760, 520], [-782, 600], [-765, 720], [-718, 850], [-680, 948]] },
-  // Le chemin des Twin Rocks, au nord-ouest, au pied de la grande falaise.
-  { l: 3, p: [[-20, -66], [-70, -150], [-150, -290], [-260, -420], [-350, -505], [-400, -598]] },
-  // L'allée de MacFarlane's Ranch.
+  // 0. La route de l'est : elle sort de la grande rue, passe le col de la crête, longe Mescalero par le nord et arrive devant MacFarlane's Ranch.
+  { l: 5.6, p: [[60, 3], [110, -12], [200, -24], [300, -38], [420, -60], [560, -118], [700, -170], [880, -180], [1060, -172], [1230, -160], [1360, -230], [1440, -315], [1600, -335], [1900, -300], [2400, -240]] },
+  // 1. La route de la diligence : de l'angle nord-est, Hanging Rock, au fond de son vallon de blocs, puis Pike's Basin, et elle rejoint celle de l'est.
+  { l: 4.6, p: [[73, -40], [120, -90], [175, -250], [170, -350], [178, -440], [250, -452], [380, -425], [520, -392], [660, -330], [780, -282], [900, -268], [1040, -252], [1106, -246], [1250, -250], [1390, -300]] },
+  // 2. Vers Coot's Chapel, au sud-est : elle quitte la route de l'est passé le premier carrefour, et descend au pied de la crête.
+  { l: 4.2, de: 0, p: [[240, -29], [250, 30], [264, 110], [294, 200], [334, 270], [366, 306]] },
+  // 3. Vers le sud : Two Crows, puis le canyon jusqu'à la rivière, au pied de Del Lobo Rock. Elle reste du côté de la ville : on la suit à pied.
+  { l: 4.6, p: [[-40, 45], [-46, 110], [-52, 175], [-62, 240], [-82, 320], [-112, 390], [-152, 452], [-200, 520], [-250, 640], [-235, 730], [-170, 860], [-55, 1000], [55, 1100], [118, 1172]] },
+  // 4. Vers Mercer Station et Fort Mercer : elle quitte celle de Two Crows et suit la voie à quarante mètres, sans la passer, jusqu'à la gare ; puis descend au fort.
+  { l: 4.4, de: 3, p: [[-112, 390], [-200, 432], [-330, 470], [-470, 514], [-640, 550], [-762, 574], [-790, 612], [-778, 700], [-740, 820], [-690, 940]] },
+  // 5. Le chemin des Twin Rocks, au nord-ouest, au pied de la grande falaise : il part de la rue de derrière, rejoint la route du nord et passe la voie.
+  { l: 3.6, p: [[-22, -50], [-34, -92], [-48, -124], [-82, -152], [-150, -250], [-260, -400], [-350, -505], [-400, -598]] },
+  // 6. L'allée de MacFarlane's Ranch.
   { l: 4, p: [[1478, -318], [1478, -292], [1477, -262]] },
-  // Vers l'ouest : Odd Fellow's Rest, Ridgewood Farm, puis Gaptooth Ridge.
-  { l: 4, p: [[-68, -20], [-160, 10], [-350, 60], [-560, 88], [-760, 96], [-900, 104], [-1080, 120], [-1250, 122], [-1470, 112], [-1750, 90], [-2100, 40]] },
+  // 7. Vers l'ouest : on passe la voie au sud de la gare, puis droit vers Odd Fellow's Rest, Ridgewood Farm, et Gaptooth Ridge.
+  { l: 4.4, de: 3, p: [[-45, 86], [-72, 96], [-140, 104], [-260, 108], [-400, 104], [-560, 96], [-760, 96], [-900, 104], [-1080, 120], [-1250, 122], [-1470, 112], [-1750, 90], [-2100, 40]] },
+  // 8. La traverse du sud : de la route de l'est à celle de Two Crows, au large des dernières maisons. Avec elles, un triangle, comme dans le jeu.
+  { l: 3.8, de: 0, vers: 3, p: [[170, -20], [166, 40], [125, 100], [45, 140], [-25, 162], [-52, 176]] },
+  // 9. La route du nord : elle longe la voie, du côté de la ville, puis tourne vers Hanging Rock et y rejoint celle de la diligence.
+  { l: 4.6, vers: 1, p: [[-46, -48], [-45, -100], [-40, -170], [-26, -250], [0, -315], [45, -358], [110, -378], [171, -350]] },
+  // 10. Le bout de Mercer Station : de la route au pied de la gare.
+  { l: 3.6, de: 4, p: [[-762, 574], [-805, 572], [-842, 567]] },
 ];
 // Les lits à sec : une ravine qui descend de la plaine du nord-ouest à la tête du canyon de Two Crows ; une autre qui coule de Mescalero au lac ; une près de Hanging Rock.
 export const ARROYOS = [
@@ -742,6 +756,32 @@ ROUTES.forEach((ro, i) => {
     const f = masqueVille(x, z) * lisse(0, 70, s) * lisse(0, 70, L - s);
     return [x - ((b[1] - a[1]) / ln) * onde * f, z + ((b[0] - a[0]) / ln) * onde * f];
   });
+});
+/* Les embranchements : la route qui en quitte une autre (de) ou la rejoint (vers) y est raccordée après les méandres. Son bout va au point le plus proche
+   de l'autre, et les cinquante premiers mètres suivent en douceur : pas de route qui s'arrête à deux mètres d'une autre. */
+ROUTES.forEach((ro) => {
+  const raccorder = (autre, debut) => {
+    const q = debut ? ro.p[0] : ro.p[ro.p.length - 1];
+    let m = Infinity, cible = q;
+    for (let i = 1; i < autre.p.length; i += 1) {
+      const [ax, az] = autre.p[i - 1], [bx, bz] = autre.p[i], vx = bx - ax, vz = bz - az;
+      const t = Math.max(0, Math.min(1, ((q[0] - ax) * vx + (q[1] - az) * vz) / (vx * vx + vz * vz || 1)));
+      const d = Math.hypot(q[0] - ax - vx * t, q[1] - az - vz * t);
+      if (d < m) { m = d; cible = [ax + vx * t, az + vz * t]; }
+    }
+    const dx = cible[0] - q[0], dz = cible[1] - q[1];
+    const n = ro.p.length;
+    let s = 0;
+    for (let k = 0; k < n; k += 1) {
+      const i = debut ? k : n - 1 - k;
+      if (k) s += Math.hypot(ro.p[i][0] - ro.p[debut ? i - 1 : i + 1][0], ro.p[i][1] - ro.p[debut ? i - 1 : i + 1][1]);
+      if (s > 50) break;
+      const f = 1 - lisse(0, 50, s);
+      ro.p[i] = [ro.p[i][0] + dx * f, ro.p[i][1] + dz * f];
+    }
+  };
+  if (ro.de !== undefined) raccorder(ROUTES[ro.de], true);
+  if (ro.vers !== undefined) raccorder(ROUTES[ro.vers], false);
 });
 
 // La voie et les routes : on adoucit ce qu'elles traversent. On lit la hauteur le long de la ligne, très lissée, puis on y ramène le terrain tout près, en pente douce.

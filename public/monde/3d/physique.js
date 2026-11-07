@@ -231,6 +231,22 @@ function petitPas(c, envie, solides, limites, echelles) {
     if (p > 0.55 && p > solides.eau(avantX, avantZ)) { c.x = avantX; c.z = avantZ; c.vx = 0; c.vz = 0; }
   }
   if (limites) {
+    /* Le bord du pays (doux : en mètres) : dans les derniers mètres, la vitesse vers le dehors est bornée, de moins en moins (la course d'abord,
+       la marche ensuite, jusqu'au pas lent) ; on arrive au bord doucement et l'on s'y arrête, sans buter contre un mur. Vers l'intérieur, rien ne retient. */
+    if (limites.doux) {
+      const D = limites.doux, vMax = MARCHE * 1.85;
+      const borne = (v, reste) => Math.min(v, vMax * Math.max(0.12, Math.min(1, reste / D)));
+      const freiner = (axe, avant, bas, haut) => {
+        const v = axe === "x" ? c.vx : c.vz;
+        const w = v > 0 ? borne(v, haut - avant) : -borne(-v, avant - bas);
+        if (w === v || v === 0) return;
+        const p = axe === "x" ? "x" : "z";
+        c[p] = avant + (c[p] - avant) * (w / v);
+        if (axe === "x") c.vx = w; else c.vz = w;
+      };
+      freiner("x", avantX, limites.minX, limites.maxX);
+      freiner("z", avantZ, limites.minZ, limites.maxZ);
+    }
     c.x = Math.max(limites.minX, Math.min(limites.maxX, c.x));
     c.z = Math.max(limites.minZ, Math.min(limites.maxZ, c.z));
     if (limites.ligne) retenir(limites.ligne, c);

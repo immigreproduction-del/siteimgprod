@@ -6,6 +6,7 @@ import * as K from "./kit.js";
 import * as R from "./relief.js";
 import { lire, garder } from "./memoire.js";
 import { REGLAGES_HORIZON } from "./ciel.js";
+import { REGLAGES_ROUTES } from "./routes.js";
 
 const { versMonde: M, ECHELLE: S, LARGEUR, HAUTEUR } = P;
 function hasard(graine) {
@@ -154,12 +155,7 @@ function peintureVille() {
     chemin(ch.p, ch.l + 4, "rgba(150, 0, 0, 1)");
     t.filter = "none";
   }
-  // Les routes qui s'en vont.
-  for (const ro of R.LIGNES.ROUTES) {
-    t.filter = `blur(${Math.round(k * 1.2)}px)`;
-    chemin(ro.p, ro.l + 1, "rgba(120, 0, 0, 1)");
-    t.filter = "none";
-  }
+  // Les routes qui s'en vont ne sont pas peintes ici : le shader les dessine jusqu'au bout des rues (routeEn), là où cette peinture s'arrête.
   // Les ornières : deux sillons parallèles qui ondulent, plusieurs passages qui se croisent. Le vert dit leur profondeur, le relief fait le reste.
   const traces = (pts, ecart, nb) => {
     for (let n = 0; n < nb; n += 1) {
@@ -192,7 +188,6 @@ function peintureVille() {
   const grande = chemins[0].p;
   traces(grande, 2.6, 5);
   for (let i = 1; i < chemins.length; i += 1) traces(chemins[i].p, chemins[i].l * 0.16, 2);
-  for (const ro of R.LIGNES.ROUTES) traces(ro.p.filter(([x, z]) => Math.abs(x) < 170 && Math.abs(z) < 130), ro.l * 0.2, 2);
   // Les sabots et les bottes, partout dans les rues : de petits creux ronds.
   for (const ch of chemins) {
     for (let i = 1; i < ch.p.length; i += 1) {
@@ -294,12 +289,15 @@ function peintureCarte() {
   return tex;
 }
 
-/* Les routes : pas une tache, une distance. Chaque point sait à combien de mètres il est du milieu de la route, sur 16 m ; c'est ce qui permet au shader de dessiner net, de tout près, les ornières, la crête d'herbe et les bords, avec un texel de 73 cm. Une route étroite part simplement de plus loin. */
+/* Les routes : pas une tache, une distance. Chaque point sait à combien de mètres il est du milieu de la route, sur 16 m ; c'est ce qui permet au shader de dessiner net, de tout près, les ornières, la crête d'herbe et les bords, avec un texel de 73 cm.
+   Rouge : la distance au bord, ramenée à une route de 5,6 m (une route étroite part simplement de plus loin) ; c'est elle qui dit où finit la terre battue.
+   Vert : la vraie distance au milieu, avec son signe (128 au milieu, 8 par mètre) : les ornières sont à leur place quelle que soit la largeur, et l'on sait de quel côté on est. */
+const BORD_ROUTE = 2.8;
 function peintureRoutes() {
   const n = 4096, RAMPE = 16, k = n / (CARTE * 2);
-  const buf = new Uint8Array(n * n);
+  const buf = new Uint8Array(n * n * 2);
   for (const ro of R.LIGNES.ROUTES) {
-    const delta = Math.max(0, (7 - ro.l) * 0.4), m = RAMPE - delta;
+    const delta = Math.max(0, BORD_ROUTE - ro.l * 0.5), m = RAMPE - delta;
     for (let s = 1; s < ro.p.length; s += 1) {
       const [ax, az] = ro.p[s - 1], [bx, bz] = ro.p[s];
       const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - m + CARTE) * k)), i1 = Math.min(n - 1, Math.ceil((Math.max(ax, bx) + m + CARTE) * k));
@@ -310,15 +308,19 @@ function peintureRoutes() {
         for (let i = i0; i <= i1; i += 1) {
           const x = (i + 0.5) / k - CARTE;
           const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
-          const d = Math.hypot(x - ax - vx * t, z - az - vz * t) + delta;
+          const vrai = Math.hypot(x - ax - vx * t, z - az - vz * t), d = vrai + delta;
           if (d >= RAMPE) continue;
-          const v = Math.round(255 * (1 - d / RAMPE)), q = i + j * n;
-          if (v > buf[q]) buf[q] = v;
+          const v = Math.round(255 * (1 - d / RAMPE)), q = (i + j * n) * 2;
+          if (v <= buf[q]) continue;
+          buf[q] = v;
+          // Le signe : à gauche ou à droite dans le sens de la route.
+          const cote = vx * (z - az) - vz * (x - ax) >= 0 ? 1 : -1;
+          buf[q + 1] = Math.max(1, Math.min(255, Math.round(128 + cote * vrai * 8)));
         }
       }
     }
   }
-  const tex = new THREE.DataTexture(buf, n, n, THREE.RedFormat, THREE.UnsignedByteType);
+  const tex = new THREE.DataTexture(buf, n, n, THREE.RGFormat, THREE.UnsignedByteType);
   tex.colorSpace = THREE.NoColorSpace;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -333,6 +335,23 @@ const SOL_DECL = /* glsl */`
   uniform sampler2D tGrain, tVille, tCarte, tStrates, tRoutes;
   uniform vec3 cOrange, cOcre, cRouge, cPale;
   uniform float uNeigeAlt, uNeigeF;
+  uniform float uRouteLarge, uRouteUsure, uRoutePale, uRouteCrete, uRouteCaillou, uRouteSabot, uPaysPale;
+  const float BORD_R = ${BORD_ROUTE.toFixed(2)};
+  // La route du pays sous ce point : x, la distance au bord ramenée à une route de 5,6 m ; y, la vraie distance au milieu, signée ; z, la présence.
+  vec3 routeEn(vec2 xz) {
+    vec2 t = texture2D(tRoutes, xz / 3000.0 + 0.5).rg;
+    return vec3((1.0 - t.r) * 16.0, (t.g * 255.0 - 128.0) / 8.0, t.r);
+  }
+  // Où sont les ornières, en travers : la paire des roues (1,5 m d'écartement), qui ondule à peine ; une seconde paire, plus légère, décalée d'un côté, par endroits.
+  // flou : la largeur du bord des sillons (la couleur les veut nets, le relief les veut doux : la lumière rasante du soir en ferait des filets brillants).
+  vec2 orniereEn(vec2 xz, float s, float flou) {
+    float mouv = (texture2D(tBruitG, xz * 0.011).r - 0.5) * 0.5;
+    float u = s - mouv;
+    float a = 1.0 - smoothstep(0.06 * flou, 0.22 * flou, abs(abs(u) - 0.74));
+    float dec = 0.95 + texture2D(tBruitG, xz * 0.006 + 0.4).g * 0.6;
+    float b = (1.0 - smoothstep(0.05 * flou, 0.18 * flou, abs(abs(u - dec) - 0.74))) * smoothstep(0.45, 0.62, texture2D(tBruitG, xz * 0.0045 + 0.7).b);
+    return vec2(a, b);
+  }
   vec3 villeDe(vec2 xz) {
     vec2 uvV = xz / vec2(320.0, 240.0) + 0.5;
     if (uvV.x <= 0.0 || uvV.x >= 1.0 || uvV.y <= 0.0 || uvV.y >= 1.0) return vec3(0.0);
@@ -340,11 +359,12 @@ const SOL_DECL = /* glsl */`
     return texture2D(tVille, vec2(uvV.x, 1.0 - uvV.y)).rgb * clamp(min(bordV.x, bordV.y), 0.0, 1.0);
   }
   // Le creux des ornières sur les routes du pays.
-  float sillonRoute(vec2 xz) {
-    float r = texture2D(tRoutes, xz / 3000.0 + 0.5).r;
-    if (r < 0.5) return 0.0;
-    float dR = (1.0 - r) * 16.0;
-    return (1.0 - smoothstep(0.1, 0.42, abs(dR - 1.0))) * 0.07 + (1.0 - smoothstep(0.1, 0.5, abs(dR - 2.35))) * 0.05;
+  float sillonRoute(vec2 xz, vec3 ro) {
+    if (ro.z < 0.5 || ro.x > 3.6) return 0.0;
+    vec2 o = orniereEn(xz, ro.y, 2.2);
+    // Les ornières creusent ; la crête du milieu et les bourrelets du bord restent un peu plus haut.
+    float bourrelet = (1.0 - smoothstep(0.0, 0.35, abs(ro.x - BORD_R * uRouteLarge - 0.1))) * 0.025;
+    return ((o.x * 0.035 + o.y * 0.018) - bourrelet * 0.6) * uRouteUsure;
   }
   // Le relief du sol, en mètres : des bosses à plusieurs échelles, de petites rides de vent, les ornières et les empreintes.
   float solH(vec2 xz, float prochePres) {
@@ -352,8 +372,11 @@ const SOL_DECL = /* glsl */`
     float a = texture2D(tGrain, xz / 7.0).r;
     float b = texture2D(tGrain, q2 / 23.0 + 0.37).r;
     float vent = sin((xz.x * 0.94 + xz.y * 0.34) * 7.0 + b * 16.0);
-    float rides = vent * vent * smoothstep(0.42, 0.62, texture2D(tGrain, q2 / 61.0).g);
-    return (a - 0.5) * 0.05 * prochePres + (b - 0.5) * 0.1 + rides * 0.008 * prochePres - villeDe(xz).g * 0.075 - sillonRoute(xz);
+    // Sur la terre battue, les roues ont effacé les rides du vent.
+    vec3 ro = routeEn(xz);
+    float surR = ro.z > 0.004 ? 1.0 - smoothstep(BORD_R * uRouteLarge - 0.2, BORD_R * uRouteLarge + 0.8, ro.x) : 0.0;
+    float rides = vent * vent * smoothstep(0.42, 0.62, texture2D(tGrain, q2 / 61.0).g) * (1.0 - surR);
+    return (a - 0.5) * 0.05 * prochePres + (b - 0.5) * 0.1 + rides * 0.008 * prochePres - villeDe(xz).g * 0.075 - sillonRoute(xz, ro);
   }
 `;
 const SOL_FS = /* glsl */`
@@ -383,6 +406,12 @@ const SOL_FS = /* glsl */`
     c = mix(c, c * vec3(0.93, 0.98, 1.06), hors * 0.7);
     c = mix(c, c * vec3(0.72, 0.7, 0.66) + vec3(0.015, 0.016, 0.018), hors * smoothstep(0.5, 0.72, zA) * 0.42);
     c = mix(c, mix(cPale, vec3(0.82, 0.74, 0.6), 0.5), hors * smoothstep(0.5, 0.78, zB) * 0.26);
+    /* Cholla Springs, là où l'on marche : sous le maquis, la terre est un beige de caliche, plus pâle et moins orange que le sable peint de la ville
+       (comme en sortant d'Armadillo dans les deux jeux). Passé deux kilomètres et demi, le lointain garde sa couleur. */
+    float lumP = dot(c, vec3(0.3, 0.55, 0.15));
+    // Dans la ville aussi, à moitié : pas de tache orange au bout des rues.
+    float horsL = mix(0.5, 1.0, smoothstep(-10.0, 120.0, max(abs(xz.x) - 96.0, abs(xz.y) - 66.0)));
+    c = mix(c, mix(vec3(lumP) * vec3(1.13, 1.0, 0.8), cPale, 0.3), horsL * uPaysPale * (1.0 - smoothstep(1500.0, 2600.0, length(xz))));
 
     // Les nappes : des aplats à bord net, comme un décor de bande dessinée. Trois niveaux, à trois tailles.
     vec2 q2 = vec2(xz.x * 0.82 - xz.y * 0.57, xz.x * 0.57 + xz.y * 0.82);
@@ -408,25 +437,41 @@ const SOL_FS = /* glsl */`
     // Dans la ville et le pays : les rues, les ornières, les routes, la voie, les lits à sec.
     vec3 v = villeDe(xz);
     vec3 ca = texture2D(tCarte, vec2(xz.x / 3000.0 + 0.5, 0.5 - xz.y / 3000.0)).rgb;
-    float rR = texture2D(tRoutes, xz / 3000.0 + 0.5).r;
-    float dR = (1.0 - rR) * 16.0;
-    float largeR = 2.7 + texture2D(tBruitG, xz * 0.017).g * 2.0;
-    float routeD = rR > 0.004 ? (1.0 - smoothstep(largeR - 0.9, largeR + 0.5 + n4 * 1.6, dR)) * hors : 0.0;
+    vec3 ro = routeEn(xz);
+    float rR = ro.z, dR = ro.x, sR = ro.y;
+    // Le bord de la terre battue : il va et vient d'un demi-mètre, comme là où les roues ont bien voulu passer.
+    float bordR = BORD_R * uRouteLarge + (texture2D(tBruitG, xz * 0.021).g - 0.5) * 0.8;
+    // Le raccord : la route prend la suite de la rue là où la peinture de la ville s'efface.
+    float horsR = 1.0 - smoothstep(0.2, 0.7, v.r);
+    float routeD = rR > 0.004 ? (1.0 - smoothstep(bordR - 0.3, bordR + 0.35 + n4 * 0.7, dR)) * horsR : 0.0;
     float route = max(v.r, routeD);
     // La terre tassée : plus claire, moins rouge ; le bord un peu sale.
     c = mix(c, c * vec3(0.93, 0.88, 0.8) + vec3(0.02, 0.016, 0.009), route * 0.72);
     c *= 1.0 - smoothstep(0.05, 0.7, route) * (1.0 - smoothstep(0.7, 1.0, route)) * 0.08;
-    // Sur les routes du pays : de la terre battue pâle et poudreuse, deux paires d'ornières, une crête d'herbe rase au milieu, un bord plus sombre.
-    if (routeD > 0.0) {
-      c = mix(c, mix(cPale, c, 0.25) * vec3(0.96, 0.91, 0.82), routeD * 0.8);
+    /* Sur les routes du pays, un vrai chemin de terre de 1880 : la terre battue pâle et poudreuse ; une paire d'ornières à l'écartement des roues,
+       et par endroits une seconde, plus légère, d'un côté ; entre les roues, la crête d'herbe rase et les traces des sabots ; au bord, la terre meuble
+       repoussée par les roues, plus sombre, semée de cailloux, avant que le pays reprenne. */
+    if (rR > 0.004 && dR < bordR + 3.4 && horsR > 0.0) {
       float fR = 1.0 - smoothstep(40.0, 320.0, d);
-      float mouv = (texture2D(tBruitG, xz * 0.011).r - 0.5) * 0.7;
-      float rut1 = 1.0 - smoothstep(0.1, 0.42, abs(dR - 1.0 - mouv * 0.5));
-      float rut2 = 1.0 - smoothstep(0.1, 0.5, abs(dR - 2.35 + mouv));
-      c = mix(c, c * vec3(0.7, 0.58, 0.48), max(rut1 * 0.8, rut2 * 0.55) * routeD * fR);
-      c = mix(c, c * vec3(0.8, 0.84, 0.5), (1.0 - smoothstep(0.2, 0.62, dR)) * smoothstep(0.35, 0.7, n4) * 0.5 * fR);
-      float berme = smoothstep(largeR - 0.5, largeR + 0.2, dR) * (1.0 - smoothstep(largeR + 0.2, largeR + 1.8, dR));
-      c *= 1.0 - berme * 0.16 * (1.0 - smoothstep(120.0, 500.0, d));
+      float pres = 1.0 - smoothstep(14.0, 50.0, d);
+      vec3 battue = mix(cPale * vec3(1.0, 0.955, 0.89), c, 0.2);
+      c = mix(c, battue, routeD * uRoutePale);
+      vec2 o = orniereEn(xz, sR, 1.0);
+      float orn = max(o.x, o.y * 0.6) * min(1.0, uRouteUsure);
+      c = mix(c, c * vec3(0.8, 0.7, 0.6), orn * routeD * mix(0.3, 0.75, fR));
+      // La crête du milieu.
+      float crete = 1.0 - smoothstep(0.2, 0.4, abs(sR - (texture2D(tBruitG, xz * 0.011).r - 0.5) * 0.5));
+      float touffes = smoothstep(0.5, 0.64, texture2D(tGrain, xz / 2.3 + 0.17).g * 0.6 + n4 * 0.4);
+      c = mix(c, c * vec3(0.72, 0.79, 0.45), crete * touffes * uRouteCrete * routeD * fR * 0.8);
+      // Les sabots : de petits creux ronds, entre les roues, là où marchent les chevaux.
+      float sab = smoothstep(0.8, 0.88, texture2D(tGrain, xz / 0.83 + 0.31).a);
+      c *= 1.0 - sab * (1.0 - smoothstep(0.25, 0.6, abs(sR))) * 0.2 * uRouteSabot * pres * routeD;
+      // Les bas-côtés : la terre meuble, plus sombre, et les cailloux que les roues ont chassés.
+      float bas = smoothstep(bordR - 0.5, bordR + 0.1, dR) * (1.0 - smoothstep(bordR + 0.5, bordR + 2.4, dR));
+      c *= 1.0 - bas * 0.13 * horsR * (1.0 - smoothstep(120.0, 500.0, d));
+      float cail = texture2D(tGrain, xz / 0.71 + 0.53).r;
+      float caillou = smoothstep(0.71, 0.75, cail) * smoothstep(bordR - 1.0, bordR + 0.1, dR) * (1.0 - smoothstep(bordR + 1.2, bordR + 3.2, dR)) * pres * horsR;
+      c = mix(c, mix(vec3(0.46, 0.4, 0.35), vec3(0.8, 0.74, 0.64), step(0.5, fract(cail * 37.0))), caillou * uRouteCaillou * 0.8);
     }
     // Le fond des sillons, plus sombre et plus rouge ; pas d'encre ni de tirets.
     c = mix(c, c * vec3(0.72, 0.6, 0.5), smoothstep(0.1, 0.55, v.g) * mix(0.6, 0.34, uRelief) * (1.0 - smoothstep(30.0, 160.0, d) * 0.65));
@@ -520,6 +565,10 @@ export function terrain(qualite = { nom: "Haute" }) {
     // La neige des sommets du fond : lue à chaque image dans les réglages (un curseur la change en direct).
     uNeigeAlt: { get value() { return REGLAGES_HORIZON.neige.v; } }, uNeigeF: { get value() { return REGLAGES_HORIZON.neigeForce.v; } },
   };
+  // Les réglages des routes (routes.js), lus à chaque image : un curseur les change en direct.
+  for (const [u, k] of [["uRouteLarge", "largeur"], ["uRouteUsure", "usure"], ["uRoutePale", "paleur"], ["uRouteCrete", "crete"], ["uRouteCaillou", "cailloux"], ["uRouteSabot", "sabots"], ["uPaysPale", "pays"]]) {
+    U[u] = { get value() { return REGLAGES_ROUTES[k].v; } };
+  }
   const uPatch = { value: new THREE.Vector3(0, 0, 0) };
   const mat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
   mat.userData.g = { rugueux: { value: 0.92 }, pied: { value: 0 } };

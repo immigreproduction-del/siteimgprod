@@ -14,6 +14,7 @@ import { eau } from "./eau.js";
 import { bazar } from "./bazar.js";
 import { afficheClouee } from "./affiches.js";
 import { tunnel, culee } from "./tunnel.js";
+import * as RT from "./routes.js";
 
 const { versMonde: M, ECHELLE: S, LARGEUR, HAUTEUR } = P;
 const C = (poly) => poly.map(([x, y]) => M(x, y));
@@ -671,16 +672,12 @@ function equipements() {
     return poteauTelegraphe(x, z, 0);
   });
   relie(rue);
+  /* Le long de la route de l'est : la ligne de la grande rue continue vers MacFarlane's Ranch (routes.js). Son premier fil part du dernier poteau de la rue.
+     Les poteaux de la voie viennent de la même liste que leurs solides (plan.js) : hors du tunnel et du viaduc, la ligne s'interrompt. */
+  const est = RT.poteauxDeLEst().map((p) => poteauTelegraphe(p.x, p.z, p.a));
+  if (est.length) relie([rue[rue.length - 1], ...est]);
   // Le long de la voie.
-  const courbe = courbeDeLaVoie();
-  const lignes = [];
-  const n = Math.round(courbe.getLength() / 42);
-  for (let i = 1; i < n; i += 1) {
-    const u = i / n;
-    const p = courbe.getPointAt(u), v = courbe.getTangentAt(u);
-    const x = p.x - v.z * 5.5, z = p.z + v.x * 5.5;
-    lignes.push(poteauTelegraphe(x, z, Math.atan2(v.x, v.z) + Math.PI / 2));
-  }
+  const lignes = RT.poteauxDeLaVoie().map((p) => (p ? poteauTelegraphe(p.x, p.z, p.a) : null));
   let tronçon = [];
   for (const a of lignes) {
     if (a) tronçon.push(a);
