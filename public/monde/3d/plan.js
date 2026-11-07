@@ -485,7 +485,7 @@ export const CAILLOUX = [
 ];
 export const RAILS = [[51, -120], [51, 80], [51, 200], [51, 340], [51, 470], [49, 590], [46, 664]];
 
-// Jusqu'où l'on peut marcher : la ville et bien au-delà, en mètres.
+// Jusqu'où l'on peut marcher : la ville et bien au-delà, en mètres. Et jamais de l'autre côté de la voie (ligne : BORD_VOIE, plus bas).
 export const LIMITES = { minX: -1450, maxX: 1450, minZ: -1450, maxZ: 1450 };
 
 /* Le désert autour de la ville : tout est tiré au hasard, mais toujours le même. En mètres. Rien sur les routes ni les bâtiments ;
@@ -553,6 +553,96 @@ const SOLIDES_ENVIRONS = [
   { nom: "grange du ranch", l: "ranch", x1: 22, z1: -14, x2: 44, z2: 4, h: 11 },
   { nom: "écurie du ranch", l: "ranch", x1: -36, z1: -6, x2: -20, z2: 2, h: 5 },
 ];
+
+/* ---------------------------------------------------------------------------------------- le bord de la voie
+   Le joueur ne franchit pas la voie : c'est la première borne de sa balade, le pays d'en face se regarde de loin. Les gens, les attelages et le train
+   n'en savent rien. La limite est une ligne du côté de la ville, et elle se voit toujours :
+   - le long des quais, c'est leur bord : on ne descend pas sur la voie, on monte dans le train par ses portes (main.js, monter) ;
+   - ailleurs, la clôture de l'emprise du chemin de fer (decor.js, clotureDeLaVoie), juste au pied du ballast : des lisses de bois près de la ville,
+     des fils de fer au loin. Sous le viaduc, elle s'écarte des chevalets et traverse le ravin ;
+   - où une route traverse la voie, la clôture lui oppose une barrière fermée, sous sa croix de Saint-André (barrieres).
+   En mètres, dans le sens de VOIE_FINE (du nord-est au sud-ouest) ; la ville est à gauche de ce sens. physique.js (retenir) arrête le perso
+   à son RAYON de la ligne et le laisse glisser le long, comme contre un mur. */
+export const BORD_VOIE = (() => {
+  // La voie, un point tous les mètres ; son sens est lissé sur huit mètres, pour que la ligne ne fasse pas un coude à chaque point de VOIE_FINE.
+  const axe = [], s = [];
+  let d = 0;
+  for (let i = 1; i < VOIE_FINE.length; i += 1) {
+    const [ax, az] = VOIE_FINE[i - 1], [bx, bz] = VOIE_FINE[i];
+    const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L));
+    for (let k = i === 1 ? 0 : 1; k <= n; k += 1) { axe.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]); s.push(d + (L * k) / n); }
+    d += L;
+  }
+  const N = axe.length;
+  const nor = axe.map((_, i) => {
+    const a = axe[Math.max(0, i - 4)], b = axe[Math.min(N - 1, i + 4)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+  });
+  // Pour chaque point, la distance (le long de la voie) au plus proche des points marqués : de quoi faire des rampes douces.
+  const distA = (marque) => {
+    const out = new Float64Array(N).fill(Infinity);
+    for (let i = 0, der = -Infinity; i < N; i += 1) { if (marque(i)) der = s[i]; out[i] = s[i] - der; }
+    for (let i = N - 1, der = Infinity; i >= 0; i -= 1) { if (marque(i)) der = s[i]; out[i] = Math.min(out[i], der - s[i]); }
+    return out;
+  };
+  // La clôture passe au pied du ballast (2,6 m de l'axe, decor.js), à 3,5 m ; sous le viaduc, à 10 m, au large des chevalets, et elle y vient en pente douce.
+  const off = new Float64Array(N).fill(3.5);
+  const surPont = axe.map(([x, z]) => dansPont(x, z, 1)), dPont = distA((i) => surPont[i]);
+  for (let i = 0; i < N; i += 1) off[i] = Math.max(off[i], 10 - dPont[i] * 0.35);
+  /* Les quais : le grand quai de la gare, jusqu'au bout de ses marches derrière le dispensaire, et celui de Mercer Station (SOLIDES_ENVIRONS).
+     Leur bord est la limite ; la clôture en part, à son coin, et rejoint sa place en trois mètres. */
+  const QUAIS = [
+    [versMonde(66, 70), versMonde(66, 567.5)],
+    [[LIEUX.mercer.x - 30.7, LIEUX.mercer.z - 1], [LIEUX.mercer.x + 40.7, LIEUX.mercer.z - 1]],
+  ];
+  const quai = axe.map(([px, pz], i) => {
+    const [nx, nz] = nor[i];
+    for (const [[ax, az], [bx, bz]] of QUAIS) {
+      // Le rayon qui part de l'axe vers la ville rencontre-t-il le bord du quai ?
+      const ex = bx - ax, ez = bz - az, den = nx * ez - nz * ex;
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((ax - px) * ez - (az - pz) * ex) / den, u = ((ax - px) * nz - (az - pz) * nx) / den;
+      if (u >= 0 && u <= 1 && t > 0 && t < 6) return t;
+    }
+    return null;
+  });
+  const enQuai = quai.map((t) => t !== null);
+  for (let i = 0, der = null; i < N; i += 1) { if (enQuai[i]) der = i; if (der !== null) off[i] = Math.min(off[i], quai[der] + (s[i] - s[der]) * 0.5); }
+  for (let i = N - 1, der = null; i >= 0; i -= 1) { if (enQuai[i]) der = i; if (der !== null) off[i] = Math.min(off[i], quai[der] + (s[der] - s[i]) * 0.5); }
+  const pts = axe.map(([x, z], i) => [x + nor[i][0] * off[i], z + nor[i][1] * off[i]]);
+  /* Les passages à niveau : là où une route croise la ligne. La clôture s'y interrompt pour une barrière fermée, large comme la route.
+     Le perso s'y arrête comme ailleurs. */
+  const barrieres = [];
+  const PAQ = 40, paquets = [];
+  for (let k = 0; k < N - 1; k += PAQ) {
+    const fin = Math.min(N - 1, k + PAQ), xs = pts.slice(k, fin + 1).map((p) => p[0]), zs = pts.slice(k, fin + 1).map((p) => p[1]);
+    paquets.push({ k, fin, x1: Math.min(...xs), x2: Math.max(...xs), z1: Math.min(...zs), z2: Math.max(...zs) });
+  }
+  for (const ro of ROUTES) {
+    for (let j = 1; j < ro.p.length; j += 1) {
+      const [ax, az] = ro.p[j - 1], [bx, bz] = ro.p[j];
+      for (const q of paquets) {
+        if (Math.max(ax, bx) < q.x1 || Math.min(ax, bx) > q.x2 || Math.max(az, bz) < q.z1 || Math.min(az, bz) > q.z2) continue;
+        for (let i = q.k; i < q.fin; i += 1) {
+          const [cx, cz] = pts[i], [dx, dz] = pts[i + 1];
+          const rx = bx - ax, rz = bz - az, ux = dx - cx, uz = dz - cz, den = rx * uz - rz * ux;
+          if (Math.abs(den) < 1e-9) continue;
+          const t = ((cx - ax) * uz - (cz - az) * ux) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den;
+          if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+          const sB = s[i] + u * (s[i + 1] - s[i]);
+          if (barrieres.some((b) => Math.abs(b.s - sB) < 20)) continue;
+          barrieres.push({ s: sB, i, x: cx + ux * u, z: cz + uz * u, l: ro.l * 1.3 + 1.6, nx: nor[i][0], nz: nor[i][1] });
+        }
+      }
+    }
+  }
+  // La clôture se voit partout où l'on peut marcher, sauf le long des quais (leur bord suffit) et autour du tunnel, taillé dans la roche.
+  const dTunnel = distA((i) => dansTunnel(...axe[i]));
+  const vu = pts.map(([x, z], i) => !enQuai[i] && dTunnel[i] > 30 && Math.abs(x) < 1470 && Math.abs(z) < 1470);
+  return { pts, axe, nor, off: Array.from(off), s, quai: enQuai, vu, barrieres };
+})();
+LIMITES.ligne = BORD_VOIE;
+
 export function plantes() {
   if (nature) return nature;
   let g = 90210;
