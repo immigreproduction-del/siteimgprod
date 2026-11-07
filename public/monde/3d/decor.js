@@ -35,6 +35,10 @@ const courbeDeLaVoie = () => {
 };
 function voie(courbe) {
   const g = new THREE.Group();
+  /* Une voie se pose au cordeau : la fusion ne la gauchit pas (kit.js, precis). Gauchis, le ballast et les rails montaient de 5 % de leur
+     profondeur sous le niveau zéro (kit.js, tordre) : au sud-ouest de la ville, à 3 ou 4 m sous elle, le ballast recouvrait les traverses
+     sur des centaines de mètres, et les rails couraient seuls sur les cailloux. */
+  g.userData.precis = true;
   const longueur = courbe.getLength();
   const n = Math.round(longueur / 0.72);
   const bois = K.toon("#7a5636"), acier = K.toon("#5b5659");
@@ -51,7 +55,8 @@ function voie(courbe) {
   }
   traverse.receiveShadow = true;
   g.add(traverse);
-  // Le ballast : un long ruban en bosse, de cailloux gris.
+  /* Le ballast : un long ruban en bosse, de cailloux gris. Son talus descend jusqu'à 2,8 m de l'axe (plan.js, BORD_BALLAST) et s'enfonce un peu dans
+     le sol : c'est là que le perso s'arrête, au pied des cailloux. */
   const texBallast = K.peinture(256, 256, (t, w, h) => {
     t.fillStyle = "#8b857a";
     t.fillRect(0, 0, w, h);
@@ -64,7 +69,7 @@ function voie(courbe) {
   texBallast.wrapS = texBallast.wrapT = THREE.RepeatWrapping;
   const pts = [], uvs = [], idx = [];
   const nn = Math.round(longueur / 3);
-  const profil = [[-2.6, -0.1, 0], [-1.6, 0.1, 1.4], [1.6, 0.1, 4.6], [2.6, -0.1, 6]];
+  const B0 = P.BORD_BALLAST, profil = [[-B0, -0.15, 0], [-B0 + 0.55, -0.02, 0.8], [-1.7, 0.1, 1.5], [1.7, 0.1, 4.5], [B0 - 0.55, -0.02, 5.2], [B0, -0.15, 6]];
   for (let i = 0; i <= nn; i += 1) {
     const u = i / nn;
     const p = courbe.getPointAt(u), v = courbe.getTangentAt(u);
@@ -72,9 +77,10 @@ function voie(courbe) {
       pts.push(p.x + v.z * d, p.y + y, p.z - v.x * d);
       uvs.push(uu * 0.5, (u * longueur) / 3);
     }
-    if (i < nn && !R.dansPont(p.x, p.z, 1) && !R.dansPont(courbe.getPointAt((i + 1) / nn).x, courbe.getPointAt((i + 1) / nn).z, 1)) for (let k = 0; k < 3; k += 1) {
-      const a = i * 4 + k;
-      idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4);
+    const np = profil.length;
+    if (i < nn && !R.dansPont(p.x, p.z, 1) && !R.dansPont(courbe.getPointAt((i + 1) / nn).x, courbe.getPointAt((i + 1) / nn).z, 1)) for (let k = 0; k < np - 1; k += 1) {
+      const a = i * np + k;
+      idx.push(a, a + 1, a + np, a + 1, a + np + 1, a + np);
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -98,7 +104,71 @@ function voie(courbe) {
     tube.castShadow = true;
     g.add(tube);
   }
+  bordsDeVoie(g, courbe, bois, acier);
   return g;
+}
+
+/* Ce qui se pose avec la voie, et se fond avec elle : le bois avec le bois (un seul dessin pour tous les tas et toutes les planches), l'acier
+   avec les rails. Une pièce : une boîte de L (le long de u) × h × l, son milieu en (x, y, z). u : le sens de la voie, (ux, uz). */
+function bordsDeVoie(g, courbe, bois, acier) {
+  const piece = (mat, L, h, l, x, y, z, ux, uz, tourne = 0) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(L, h, l), mat);
+    b.position.set(x, y, z);
+    b.rotation.y = Math.atan2(-uz, ux) + tourne;
+    b.castShadow = true;
+    b.receiveShadow = mat === bois;
+    g.add(b);
+    return b;
+  };
+  const B = P.BORD_VOIE;
+  /* Les passages à niveau : des planches posées sur les traverses, à fleur des rails, le long d'eux, sur la largeur de la route ; quatre entre les rails,
+     deux de chaque côté, avec le jour qu'il faut aux boudins des roues. */
+  for (const p of B.passages) {
+    // Sur la courbe des rails eux-mêmes (pas sur l'axe de la limite, qui en diffère de quelques centimètres) : les planches tombent entre eux.
+    let u = 0, m = Infinity;
+    for (let i = 0; i <= 6000; i += 1) { const q = courbe.getPointAt(i / 6000), e = (q.x - p.ax) ** 2 + (q.z - p.az) ** 2; if (e < m) { m = e; u = i / 6000; } }
+    const c = courbe.getPointAt(u), v = courbe.getTangentAt(u), lu = Math.hypot(v.x, v.z) || 1, ux = v.x / lu, uz = v.z / lu, y = c.y + 0.245;
+    for (const d of [-1.27, -0.98, -0.45, -0.15, 0.15, 0.45, 0.98, 1.27]) {
+      const j = Math.sin(d * 91.7 + p.s) * 0.04;
+      piece(bois, p.l + j, 0.1, 0.27, c.x + uz * d + ux * j, y, c.z - ux * d + uz * j, ux, uz);
+    }
+  }
+  /* Les tas de l'équipe de la voie (plan.js, tasDeLaVoie). Les traverses en pile, cinq de front et quatre de haut, une ou deux tombées à côté ;
+     les traverses croisées, en cinq lits alternés ; les rails de rechange, neuf de long, sur trois cales. Rien n'y est tout à fait d'équerre. */
+  const tire = (k) => { const s = Math.sin(k * 12.9898) * 43758.5453; return s - Math.floor(s); };
+  const TL = 2.6, TH = 0.18, TW = 0.23;
+  P.tasDeLaVoie().forEach((t, it) => {
+    const { ux, uz } = t, px = -uz, pz = ux, y0 = R.hauteurFine(t.x, t.z) - 0.03;
+    const en = (a, b) => [t.x + ux * a + px * b, t.z + uz * a + pz * b];
+    const k = (n) => tire(it * 37 + n);
+    if (t.sorte === "traverses") {
+      for (let c = 0; c < 4; c += 1) for (let r = 0; r < 5; r += 1) {
+        const [x, z] = en((k(c * 5 + r) - 0.5) * 0.12, (r - 2) * (TW + 0.025) * (t.l / 1.25));
+        piece(bois, TL, TH, TW, x, y0 + TH / 2 + c * TH, z, ux, uz, (k(c * 5 + r + 50) - 0.5) * 0.05);
+      }
+      for (let n = 0; n < 1 + Math.floor(k(90) * 2); n += 1) {
+        const s = k(91 + n) < 0.5 ? -1 : 1, [x, z] = en(s * (TL / 2 + 0.3 + k(93 + n) * 0.6), (k(95 + n) - 0.5) * 1.2);
+        piece(bois, TL, TH, TW, x, y0 + TH / 2, z, ux, uz, 0.9 + k(97 + n) * 1.2);
+      }
+    } else if (t.sorte === "croisees") {
+      for (let c = 0; c < 5; c += 1) for (let r = 0; r < 3; r += 1) {
+        const o = (r - 1) * 1.08 + (k(c * 3 + r) - 0.5) * 0.08, [x, z] = c % 2 ? en(o, 0) : en(0, o);
+        piece(bois, TL, TH, TW, x, y0 + TH / 2 + c * TH, z, ux, uz, (c % 2 ? Math.PI / 2 : 0) + (k(c * 3 + r + 40) - 0.5) * 0.05);
+      }
+    } else {
+      // Trois cales, puis un lit de six rails et un de trois. Un rail : le patin, l'âme, le champignon.
+      for (const a of [-3.4, 0, 3.4]) { const [x, z] = en(a, 0); piece(bois, 0.24, 0.15, 1.3, x, y0 + 0.075, z, ux, uz, (k(a + 7) - 0.5) * 0.08); }
+      [[6, 0], [3, 1]].forEach(([n, lit]) => {
+        for (let r = 0; r < n; r += 1) {
+          const b = (r - (n - 1) / 2) * 0.17, a = (k(lit * 10 + r) - 0.5) * 0.5, yb = y0 + 0.15 + lit * 0.155;
+          const [x, z] = en(a, b);
+          piece(acier, 9.1, 0.025, 0.13, x, yb + 0.0125, z, ux, uz);
+          piece(acier, 9.1, 0.09, 0.025, x, yb + 0.07, z, ux, uz);
+          piece(acier, 9.1, 0.04, 0.065, x, yb + 0.135, z, ux, uz);
+        }
+      });
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------------------- le viaduc de la baie
@@ -235,99 +305,23 @@ function escalierPotence(A, hp, groupe) {
   A.garde([wx1 - 0.06, zHaut], pc[3], hp, { h: 0.95, style: "plat", pas: 1.2 });
 }
 
-/* ---------------------------------------------------------------------------------------- la clôture de la voie
-   Ce qui empêche de passer la voie (plan.js, BORD_VOIE), et qui se voit : la ligne elle-même, faite clôture. Près de la ville, des poteaux et deux lisses
-   de bois, comme le corral de la gare ; au-delà, des piquets et trois fils de fer, comme on en tendait le long des lignes pour garder le bétail
-   des rails. Le long des quais, rien que leur bord, chaulé ; aux routes, une barrière fermée et la croix de Saint-André du passage à niveau. */
-const RAYON_LISSES = 240;   // jusque-là (en mètres du centre de la ville), des lisses de bois ; au-delà, du fil de fer
-function clotureDeLaVoie(A, groupe, fils) {
-  const B = P.BORD_VOIE, { boite, poutre, m } = A;
-  const lisse = A.bois("#9c7650", { nb: 2 }), piquet = A.uni("#7e6248"), chaux = A.bois("#ddd5c4", { nb: 3 });
+/* ---------------------------------------------------------------------------------------- le bord de la voie
+   Ce qui empêche d'aller sur la voie (plan.js, BORD_VOIE) ne se voit plus d'un bout à l'autre : plus de clôture (l'utilisateur, le 2026-11-07,
+   « la barrière tout du long je suis pas fan »). Le perso ralentit et se détourne au pied du ballast (physique.js, approcher) ; ce qui le dit
+   sans le dire est posé avec la voie (voie : le talus du ballast, les tas de l'équipe) et dans la flore (les touffes du pied du ballast). Ici :
+   le bord des quais, chaulé ; et à chaque passage à niveau, côté ville, au bord de la route, la croix de Saint-André du chemin de fer. */
+function bordDeLaVoie(A, groupe) {
+  const B = P.BORD_VOIE, { boite, m } = A;
+  const chaux = A.bois("#ddd5c4", { nb: 3 });
   const sol = (x, z) => R.hauteurFine(x, z) - 0.08;
-  // Les deux gonds d'une barrière, de part et d'autre de la route, sur la ligne.
-  for (const b of B.barrieres) {
-    const a0 = B.pts[Math.max(0, b.i - 2)], a1 = B.pts[Math.min(B.pts.length - 1, b.i + 3)], l = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) || 1;
-    b.ux = (a1[0] - a0[0]) / l;
-    b.uz = (a1[1] - a0[1]) / l;
-    b.gonds = [-1, 1].map((s) => { const x = b.x + b.ux * (b.l / 2) * s, z = b.z + b.uz * (b.l / 2) * s; return { x, z, y: sol(x, z) }; });
-  }
-  const barriereEn = (i) => B.barrieres.find((b) => Math.abs(B.s[i] - b.s) < b.l / 2 + 0.3);
-  const gondVers = (b, [x, z]) => { const [g, h] = b.gonds; const p = Math.hypot(g.x - x, g.z - z) < Math.hypot(h.x - x, h.z - z) ? g : h; return [p.x, p.z]; };
-  /* Les tronçons à clore : là où la ligne se voit, hors des barrières. Chacun part du coin du quai qu'il quitte, ou du gond de la barrière qui l'interrompt,
-     et y finit. */
-  const troncons = [];
-  let cur = null;
-  for (let i = 0; i < B.pts.length; i += 1) {
-    const ok = B.vu[i] && !barriereEn(i);
-    if (ok && !cur) {
-      troncons.push((cur = []));
-      if (B.quai[i - 1]) cur.push(B.pts[i - 1]);
-      const b = i > 0 && barriereEn(i - 1);
-      if (b) cur.push(gondVers(b, B.pts[i]));
-      cur.push(B.pts[i]);
-    } else if (ok) cur.push(B.pts[i]);
-    else if (cur) {
-      if (B.quai[i]) cur.push(B.pts[i]);
-      const b = barriereEn(i);
-      if (b) cur.push(gondVers(b, B.pts[i - 1]));
-      cur = null;
-    }
-  }
-  const tire = (i) => { const s = Math.sin(i * 12.9898) * 43758.5453; return s - Math.floor(s); };
-  troncons.forEach((t, it) => {
-    // Des poteaux à pas régulier le long de la ligne, le premier et le dernier aux bouts.
-    let L = 0;
-    const cumul = [0];
-    for (let k = 1; k < t.length; k += 1) cumul.push((L += Math.hypot(t[k][0] - t[k - 1][0], t[k][1] - t[k - 1][1])));
-    if (L < 1) return;
-    const [mx, mz] = t[t.length >> 1];
-    const bois = Math.hypot(mx, mz) < RAYON_LISSES;
-    const n = Math.max(1, Math.round(L / (bois ? 2.6 : 4.6)));
-    const poteaux = [];
-    for (let k = 0, j = 0; k <= n; k += 1) {
-      const u = (k / n) * L;
-      while (j < cumul.length - 2 && cumul[j + 1] < u) j += 1;
-      const f = (u - cumul[j]) / (cumul[j + 1] - cumul[j] || 1), a = t[j], b = t[j + 1];
-      const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
-      poteaux.push({ x, z, y: sol(x, z), bout: k === 0 || k === n, rocher: R.dansBloc(x, z, 0.1) });
-    }
-    poteaux.forEach((p, k) => {
-      if (p.rocher) return;
-      if (bois) {
-        const h = p.bout ? 1.45 : 1.3, e = p.bout ? 0.22 : 0.15;
-        const q = boite(e, h, e, m.clair);
-        q.position.set(p.x, p.y + h / 2, p.z);
-        q.rotation.y = tire(k + it * 101) * 1.2;
-      } else {
-        // Un piquet sur dix est un poteau de tension, plus gros : c'est lui qui tient les fils.
-        const fort = p.bout || k % 10 === 0, h = fort ? 1.35 : 1.22, e = fort ? 0.2 : 0.11;
-        const q = boite(e, h, e, piquet, groupe, null);
-        q.position.set(p.x, p.y + h / 2, p.z);
-        q.rotation.set((tire(k * 3 + it * 101) - 0.5) * 0.06, tire(k + it * 101) * 1.5, (tire(k * 7 + it * 101) - 0.5) * 0.06);
-      }
-    });
-    for (let k = 1; k < poteaux.length; k += 1) {
-      const a = poteaux[k - 1], b = poteaux[k];
-      if (a.rocher || b.rocher) continue;
-      if (bois) for (const y of [0.55, 1.05]) poutre([a.x, a.y + y, a.z], [b.x, b.y + y, b.z], 0.1, 0.05, lisse);
-      // Trois fils, à peine tendus.
-      else for (const y of [0.42, 0.74, 1.06]) {
-        const pa = new THREE.Vector3(a.x, a.y + y, a.z), pb = new THREE.Vector3(b.x, b.y + y, b.z);
-        const mi = new THREE.Vector3().lerpVectors(pa, pb, 0.5);
-        mi.y -= 0.025;
-        fils.push(pa, mi, mi.clone(), pb);
-      }
-    }
-  });
-
   // Le bord des quais d'Armadillo : une lisse de rive chaulée, au ras des planches. Le perso s'y arrête, la pointe des pieds dessus.
   {
     const [x] = M(66, 0), [, z1] = M(0, 70), [, z2] = M(0, 560);
     boite(0.17, 0.07, z2 - z1, chaux).position.set(x + 0.085, 0.6 + 0.035, (z1 + z2) / 2);
   }
 
-  /* Les passages à niveau : la route traverse la voie, mais la clôture lui oppose une barrière à cinq lisses, en deux vantaux, fermée.
-     Côté ville, au bord de la route, la croix de Saint-André du chemin de fer : RAILROAD CROSSING. */
+  /* Les passages à niveau : la route traverse la voie sur des planches (voie). Côté ville, au bord de la route, avant les rails, la croix de
+     Saint-André du chemin de fer : RAILROAD CROSSING. */
   const tex = K.peinture(512, 128, (g, l, h) => {
     g.fillStyle = "#ece6d6";
     g.fillRect(0, 0, l, h);
@@ -342,24 +336,10 @@ function clotureDeLaVoie(A, groupe, fils) {
     g.fillText("CROSSING", l / 2, h * 0.76);
   });
   const peint = K.toon("#ffffff", { map: tex, garde: 1, pied: 0 });
-  for (const b of B.barrieres) {
+  for (const b of B.passages) {
     if (Math.abs(b.x) > 1460 || Math.abs(b.z) > 1460) continue;
-    const { ux, uz, gonds } = b, demi = b.l / 2;
-    for (const g of gonds) {
-      boite(0.26, 1.75, 0.26, m.clair).position.set(g.x, g.y + 0.875, g.z);
-      boite(0.32, 0.08, 0.32, m.clair).position.set(g.x, g.y + 1.79, g.z);
-    }
-    // Chaque vantail, de son gond au milieu de la route : un montant à chaque bout, cinq lisses, une écharpe en biais. Les deux se touchent, fermés.
-    const yM = Math.min(gonds[0].y, gonds[1].y);
-    for (const g of gonds) {
-      const k1 = 0.17 / demi, k2 = 0.015;
-      const ax = g.x + (b.x - g.x) * k1, az = g.z + (b.z - g.z) * k1, cx = b.x + (g.x - b.x) * k2, cz = b.z + (g.z - b.z) * k2;
-      for (const [x, z] of [[ax, az], [cx, cz]]) boite(0.12, 1.3, 0.08, lisse, groupe, m.encre).position.set(x, yM + 0.77, z);
-      for (let k = 0; k < 5; k += 1) poutre([ax, yM + 0.25 + k * 0.25, az], [cx, yM + 0.25 + k * 0.25, cz], 0.1, 0.045, lisse);
-      poutre([ax, yM + 0.3, az], [cx, yM + 1.2, cz], 0.1, 0.05, lisse);
-    }
-    // La croix, côté ville, au bord de la route.
-    const g = gonds[0], cx = g.x - ux * 0.9 + b.nx * 1.4, cz = g.z - uz * 0.9 + b.nz * 1.4, cy = sol(cx, cz);
+    // La croix se tient au bord de la route, côté ville, un peu en retrait de la ligne (plan.js, passages : croix).
+    const [cx, cz] = b.croix, cy = sol(cx, cz);
     boite(0.16, 3.3, 0.16, m.clair).position.set(cx, cy + 1.65, cz);
     const support = new THREE.Group();
     support.position.set(cx + b.nx * 0.11, cy + 2.75, cz + b.nz * 0.11);
@@ -691,8 +671,8 @@ function equipements() {
     else { relie(tronçon); tronçon = []; }
   }
   relie(tronçon);
-  // La clôture de la voie : ses fils de fer vont avec ceux du télégraphe.
-  clotureDeLaVoie(A, groupe, fils);
+  // Le bord des quais, et les croix des passages à niveau.
+  bordDeLaVoie(A, groupe);
   const lignesFils = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(fils), new THREE.LineBasicMaterial({ color: "#2b1d16", transparent: true, opacity: 0.6 }));
   lignesFils.userData.vivant = true;
 

@@ -158,14 +158,20 @@ function repousse(solides, c) {
 
 /* Une ligne qu'on ne franchit pas (plan.js, BORD_VOIE : le bord de la voie). pts : ses points, dans l'ordre ; le côté permis est à leur gauche
    (d'un point (ax, az) au suivant (bx, bz), la normale qui y mène est (bz - az, ax - bx)). Le perso s'arrête à son RAYON de la ligne et glisse le long,
-   comme contre un mur, sans y perdre de vitesse ; loin d'elle, rien ne se passe. Les segments sont rangés par cases : on ne lit que ceux de la sienne. */
+   comme contre un mur, sans y perdre de vitesse ; loin d'elle, rien ne se passe. Les segments sont rangés par cases : on ne lit que ceux de la sienne.
+   Avant d'y arriver, la retenue douce (approcher, plus bas) l'a déjà ralenti et détourné : le mur n'est plus qu'une garde, qu'on ne sent pas en marchant.
+   Le long des quais (quai : un drapeau par point), le bord des planches arrête net, comme avant : on le voit, et l'on y attend le train. */
+export const REGLAGES_VOIE = {
+  bande: { nom: "Bord de la voie : on ralentit sur les derniers mètres (m)", v: 3, min: 0.5, max: 8, pas: 0.25 },
+  detour: { nom: "Bord de la voie : ce qu'on pousse vers les rails tourne le long d'eux (0 : on s'arrête, 1 : on garde son allure)", v: 1, min: 0, max: 1, pas: 0.05 },
+};
 const CASE_LIGNE = 16;
 const cleLigne = (x, z) => (Math.floor(x / CASE_LIGNE) + 3000) * 8000 + Math.floor(z / CASE_LIGNE) + 3000;
-function grilleDeLigne({ pts }) {
+function grilleDeLigne({ pts, quai }) {
   const segs = [];
   for (let i = 1; i < pts.length; i += 1) {
     const [ax, az] = pts[i - 1], [bx, bz] = pts[i], L = Math.hypot(bx - ax, bz - az) || 1e-6;
-    segs.push({ ax, az, bx, bz, nx: (bz - az) / L, nz: (ax - bx) / L });
+    segs.push({ ax, az, bx, bz, nx: (bz - az) / L, nz: (ax - bx) / L, net: Boolean(quai && (quai[i - 1] || quai[i])) });
   }
   // Au sommet de deux segments, le côté se lit sur la moyenne de leurs normales.
   segs.forEach((g, i) => {
@@ -174,7 +180,8 @@ function grilleDeLigne({ pts }) {
     g.na = [sa[0] / la, sa[1] / la];
     g.nb = [sb[0] / lb, sb[1] / lb];
   });
-  const cases = new Map(), m = 3;
+  // Chaque case tient les segments à portée de la retenue douce, la plus large qu'on puisse régler.
+  const cases = new Map(), m = REGLAGES_VOIE.bande.max + 1;
   for (const g of segs) {
     for (let i = Math.floor((Math.min(g.ax, g.bx) - m) / CASE_LIGNE); i <= Math.floor((Math.max(g.ax, g.bx) + m) / CASE_LIGNE); i += 1) {
       for (let j = Math.floor((Math.min(g.az, g.bz) - m) / CASE_LIGNE); j <= Math.floor((Math.max(g.az, g.bz) + m) / CASE_LIGNE); j += 1) {
@@ -186,28 +193,68 @@ function grilleDeLigne({ pts }) {
   }
   return cases;
 }
+/* Le point de la ligne le plus proche de (x, z) : où il est (qx, qz), de quel côté l'on est et à quelle distance (cote, positive du côté permis),
+   la direction qui s'en éloigne vers ce côté (ux, uz), et si l'on y est le long d'un quai (net). null loin de la ligne. */
+const PROCHE = { qx: 0, qz: 0, cote: 0, ux: 0, uz: 0, net: false };
+function plusProche(cases, x, z) {
+  const liste = cases.get(cleLigne(x, z));
+  if (!liste) return null;
+  let mieux = null, d2 = Infinity, qx = 0, qz = 0, n = null;
+  for (const g of liste) {
+    const vx = g.bx - g.ax, vz = g.bz - g.az;
+    const t = Math.max(0, Math.min(1, ((x - g.ax) * vx + (z - g.az) * vz) / (vx * vx + vz * vz || 1)));
+    const px = g.ax + vx * t, pz = g.az + vz * t, e = (x - px) ** 2 + (z - pz) ** 2;
+    if (e < d2) { d2 = e; mieux = g; qx = px; qz = pz; n = t <= 0 ? g.na : t >= 1 ? g.nb : [g.nx, g.nz]; }
+  }
+  if (!mieux) return null;
+  const dist = Math.sqrt(d2), cote = (x - qx) * n[0] + (z - qz) * n[1] >= 0 ? dist : -dist;
+  Object.assign(PROCHE, { qx, qz, cote, ux: cote > 1e-4 ? (x - qx) / dist : n[0], uz: cote > 1e-4 ? (z - qz) / dist : n[1], net: mieux.net });
+  return PROCHE;
+}
 export function retenir(ligne, c) {
   const cases = (ligne.cases ??= grilleDeLigne(ligne));
   for (let tour = 0; tour < 2; tour += 1) {
-    const liste = cases.get(cleLigne(c.x, c.z));
-    if (!liste) return;
-    let mieux = null, d2 = Infinity, qx = 0, qz = 0, n = null;
-    for (const g of liste) {
-      const vx = g.bx - g.ax, vz = g.bz - g.az;
-      const t = Math.max(0, Math.min(1, ((c.x - g.ax) * vx + (c.z - g.az) * vz) / (vx * vx + vz * vz || 1)));
-      const px = g.ax + vx * t, pz = g.az + vz * t, e = (c.x - px) ** 2 + (c.z - pz) ** 2;
-      if (e < d2) { d2 = e; mieux = g; qx = px; qz = pz; n = t <= 0 ? g.na : t >= 1 ? g.nb : [g.nx, g.nz]; }
-    }
-    if (!mieux) return;
+    const b = plusProche(cases, c.x, c.z);
     // Au-delà de deux mètres de l'autre côté, on n'y touche pas : on n'y arrive pas en marchant.
-    const dist = Math.sqrt(d2), cote = (c.x - qx) * n[0] + (c.z - qz) * n[1] >= 0 ? dist : -dist;
-    if (cote >= RAYON || cote < -2) return;
-    const ux = cote > 1e-4 ? (c.x - qx) / dist : n[0], uz = cote > 1e-4 ? (c.z - qz) / dist : n[1];
-    c.x = qx + ux * RAYON;
-    c.z = qz + uz * RAYON;
+    if (!b || b.cote >= RAYON || b.cote < -2) return;
+    const { ux, uz } = b;
+    c.x = b.qx + ux * RAYON;
+    c.z = b.qz + uz * RAYON;
     const vn = c.vx * ux + c.vz * uz;
     if (vn < 0) { c.vx -= vn * ux; c.vz -= vn * uz; }
   }
+}
+
+/* La retenue douce, avant le pas. Dans la bande (REGLAGES_VOIE.bande) qui précède la ligne, k va de 1 à son entrée à 0 contre elle ; ce qu'on pousse
+   vers les rails n'y passe qu'à proportion de √k : on freine d'un ralentissement égal, comme qui hésite, et l'on s'arrête juste au pied du ballast,
+   sans buter. Ce qu'on perd ainsi tourne le long de la ligne (detour), du côté où l'on allait déjà, sans jamais aller plus vite qu'on ne voulait :
+   de biais, on est détourné et l'on file le long de la voie ; droit dessus, on n'a pas de côté, on s'arrête. vise : la vitesse voulue, retouchée.
+   Rend de quoi borner la vraie vitesse après l'élan (borner, plus bas), ou null. */
+function approcher(ligne, c, vise) {
+  const b = plusProche((ligne.cases ??= grilleDeLigne(ligne)), c.x, c.z);
+  if (!b || b.net || b.cote < 0) return null;
+  const k = (b.cote - RAYON) / REGLAGES_VOIE.bande.v;
+  if (k >= 1) return null;
+  const f = Math.sqrt(Math.max(0, k)), { ux, uz } = b, tx = -uz, tz = ux;
+  const wn = vise.x * ux + vise.z * uz;
+  if (wn < 0) {
+    const w = Math.hypot(vise.x, vise.z), wt = vise.x * tx + vise.z * tz, reste = -wn * f, perdu = -wn - reste;
+    // Presque droit sur la voie, on ne choisit pas de côté : le détour vient avec le biais, sans à-coup d'un côté à l'autre.
+    const biais = Math.min(1, Math.max(0, (Math.abs(wt) / (w || 1) - 0.04) / 0.26));
+    const t = Math.min(Math.abs(wt) + perdu * biais * biais * (3 - 2 * biais) * REGLAGES_VOIE.detour.v, Math.sqrt(Math.max(0, w * w - reste * reste)));
+    vise.x = tx * Math.sign(wt) * t - ux * reste;
+    vise.z = tz * Math.sign(wt) * t - uz * reste;
+  }
+  BORNE.ux = ux;
+  BORNE.uz = uz;
+  BORNE.v = MARCHE * 1.85 * f;
+  return BORNE;
+}
+const BORNE = { ux: 0, uz: 0, v: 0 };
+// Après l'élan, la vitesse vers la voie ne dépasse pas ce que la bande permet là où l'on est (un saut, une course lancée y compris).
+function borner(c, b) {
+  const vn = c.vx * b.ux + c.vz * b.uz;
+  if (vn < -b.v) { c.vx -= (vn + b.v) * b.ux; c.vz -= (vn + b.v) * b.uz; }
 }
 
 /* Une échelle : un point au pied (x, z), une normale qui en sort (nx, nz), deux hauteurs, et le point où l'on prend pied en haut (sx, sz). On s'y accroche en poussant vers elle, on monte et on descend avec les flèches, Espace pour sauter à terre. */
@@ -275,11 +322,14 @@ function petitPas(c, envie, solides, limites, echelles) {
   // envie : la direction voulue, de longueur 0 à 1.
   const allure = envie.course ? 1.85 : 1;
   const vise = { x: envie.x * MARCHE * allure, z: envie.z * MARCHE * allure };
+  // Près de la voie, on ralentit et l'on se détourne avant d'y être (approcher).
+  const borne = limites?.ligne ? approcher(limites.ligne, c, vise) : null;
   const dvx = vise.x - c.vx, dvz = vise.z - c.vz;
   const d = Math.hypot(dvx, dvz);
   const max = ACCEL * (c.sol ? 1 : 0.45) * dt;
   if (d > max) { c.vx += (dvx / d) * max; c.vz += (dvz / d) * max; }
   else { c.vx = vise.x; c.vz = vise.z; }
+  if (borne) borner(c, borne);
 
   if (envie.saut && c.sol && !c.sautDemande) {
     c.vy = SAUT;

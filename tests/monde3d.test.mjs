@@ -128,8 +128,10 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok((Math.min(...perron) - bordQuai) * P.ECHELLE > 6.5, "le quai est profond devant le perron");
 }
 
-/* La voie ne se franchit pas (plan.js, BORD_VOIE ; physique.js, retenir) : depuis le quai, on ne descend pas sur la voie ; nulle part on ne passe
-   de l'autre côté, ni aux passages à niveau, ni en sautant. On s'arrête au bord et l'on glisse le long. La montée dans le train marche toujours. */
+/* La voie ne se franchit pas (plan.js, BORD_VOIE ; physique.js, approcher et retenir) : depuis le quai, on ne descend pas sur la voie ; nulle part
+   on ne passe de l'autre côté, ni aux passages à niveau, ni en sautant. Le long des quais, leur bord arrête net et l'on glisse le long ; ailleurs,
+   sans clôture, on ralentit sans à-coup jusqu'au pied du ballast, et de biais on file le long des rails sans perdre son allure.
+   La montée dans le train marche toujours. */
 {
   const B = P.BORD_VOIE;
   const marcheL = (corps, x, z, secondes, saut = false, garde = null) => {
@@ -163,26 +165,75 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(q.z < z0 - 4, `poussé en biais, on glisse le long du bord (${(z0 - q.z).toFixed(2)} m)`);
   assert.ok(Math.max(...xs) - Math.min(...xs) < 0.005, "sans trembler");
 
-  // Un point de l'autre côté de la voie (la porcherie) : inatteignable, quel que soit l'endroit d'où l'on part, en marchant, en courant ou en sautant.
-  const [px, pz] = P.versMonde(0, 130);
-  assert.ok(cote(px, pz) < -3, "la porcherie est bien de l'autre côté");
+  /* Les terres d'en face (la porcherie, Odd Fellow's Rest, les Twin Rocks) : inatteignables, quel que soit l'endroit d'où l'on part, en marchant,
+     en courant ou en sautant. Ni par les passages à niveau : la route y passe sur des planches, pas le perso. */
+  const RLv = await import(`data:text/javascript,${encodeURIComponent(source("relief"))}`);
+  const cibles = [["la porcherie", ...P.versMonde(0, 130)], ["Odd Fellow's Rest", RLv.LIEUX.cimetiere.x, RLv.LIEUX.cimetiere.z], ["les Twin Rocks", RLv.LIEUX.jumeauxB.x, RLv.LIEUX.jumeauxB.z]];
+  assert.ok(cote(cibles[0][1], cibles[0][2]) < -3, "la porcherie est bien de l'autre côté");
+  assert.equal(B.passages.length, 2, "deux passages à niveau : le chemin des Twin Rocks, la route de l'ouest");
   const departs = [[...P.versMonde(100, 300), 0.6], [...P.versMonde(80, 520), 0.6], [...P.versMonde(120, 20), 0], [...P.versMonde(100, 640), 0]];
-  // Et devant chaque passage à niveau, côté ville, la route droit sur la barrière.
-  for (const b of B.barrieres) departs.push([b.x + b.nx * 6, b.z + b.nz * 6, null, [-b.nx, -b.nz]]);
-  for (const [x, z, y, dir] of departs) {
-    const c = F.creerCorps(x, z);
-    c.y = y ?? F.solSous(solides, x, z, 50);
-    const [vx, vz] = dir ?? [px - x, pz - z], l = Math.hypot(vx, vz);
-    marcheL(c, vx / l, vz / l, 6, true, jamaisDeLAutreCote(`depuis (${x.toFixed(0)}, ${z.toFixed(0)})`));
-    assert.ok(cote(c.x, c.z) > 2, `on reste du côté de la ville (${c.x.toFixed(2)}, ${c.z.toFixed(2)})`);
+  // Et devant chaque passage à niveau, côté ville : la route droit sur les rails, et vers chaque cible.
+  for (const b of B.passages) departs.push([b.x + b.nx * 6, b.z + b.nz * 6, null, [-b.nx, -b.nz]], [b.x + b.nx * 6, b.z + b.nz * 6, null, [b.rx, b.rz]]);
+  for (const [nom, px, pz] of cibles) {
+    for (const [x, z, y, dir] of departs) {
+      const c = F.creerCorps(x, z);
+      c.y = y ?? F.solSous(solides, x, z, 50);
+      const [vx, vz] = dir ?? [px - x, pz - z], l = Math.hypot(vx, vz);
+      marcheL(c, vx / l, vz / l, 6, true, jamaisDeLAutreCote(`vers ${nom}, depuis (${x.toFixed(0)}, ${z.toFixed(0)})`));
+      assert.ok(cote(c.x, c.z) > 2, `on reste du côté de la ville (${c.x.toFixed(2)}, ${c.z.toFixed(2)})`);
+      if (dir) break;
+    }
   }
-  // Tout le long de la voie, aussi loin qu'on marche : poussé vers les rails, on s'arrête avant.
+  // Pas de mur sec : en courant droit sur la voie, loin des quais, on freine d'un ralentissement égal, pas d'un coup.
+  {
+    let n = 0;
+    for (const b of B.passages) {
+      const c = F.creerCorps(b.x + b.nx * 9, b.z + b.nz * 9);
+      c.y = F.solSous(solides, c.x, c.z, 50);
+      const v = [];
+      for (let t = 0; t < 4; t += 1 / 60) {
+        const x0 = c.x, z0 = c.z;
+        F.pas(c, { x: -b.nx, z: -b.nz, course: true }, solides, 1 / 60, P.LIMITES);
+        v.push(Math.hypot(c.x - x0, c.z - z0) * 60);
+      }
+      const frein = Math.max(...v.slice(10).map((w, k) => (v[k + 9] - w) * 60));
+      assert.ok(frein < 16, `au passage ${b.i}, on freine sans à-coup (${frein.toFixed(1)} m/s² au plus)`);
+      assert.ok(v.at(-1) < 0.05 && Math.abs(cote(c.x, c.z) - (B.off[b.i] + F.RAYON)) < 0.12, `et l'on s'arrête au pied du ballast (${cote(c.x, c.z).toFixed(2)} m de l'axe)`);
+      n += 1;
+    }
+    assert.equal(n, 2);
+  }
+  /* Tout le long de la voie, aussi loin qu'on marche : poussé vers les rails, on s'arrête avant, au pied du ballast (sauf là où un tas, un rocher
+     ou le relief arrête plus tôt) ; de biais, on file le long d'eux sans rien perdre de son allure. */
+  let auPied = 0, essais = 0;
   for (let i = 0; i < B.pts.length; i += 150) {
     const [x, z] = B.pts[i], [nx, nz] = B.nor[i];
     if (Math.abs(x) > 1440 || Math.abs(z) > 1440) continue;
     const c = F.creerCorps(x + nx * 5, z + nz * 5);
     c.y = F.solSous(solides, c.x, c.z, 500);
     marcheL(c, -nx, -nz, 3, false, jamaisDeLAutreCote(`le long de la voie, au point ${i}`));
+    if (!B.vu[i]) continue;
+    essais += 1;
+    if (Math.abs(cote(c.x, c.z) - (B.off[i] + F.RAYON)) < 0.12) auPied += 1;
+    // De biais (35°), en courant.
+    const [tx, tz] = [-nz, nx], k = Math.sin(0.61), j = Math.cos(0.61);
+    const d = F.creerCorps(x + nx * 8 - tx * 7, z + nz * 8 - tz * 7);
+    d.y = F.solSous(solides, d.x, d.z, 500);
+    let w = 0;
+    for (let t = 0; t < 3; t += 1 / 60) { const x0 = d.x, z0 = d.z; F.pas(d, { x: -nx * j + tx * k, z: -nz * j + tz * k, course: true }, solides, 1 / 60, P.LIMITES); w = Math.hypot(d.x - x0, d.z - z0) * 60; jamaisDeLAutreCote(`de biais, au point ${i}`)(d); }
+    // (Loin du bord du pays, où le pas ralentit de toute façon : LIMITES.doux.)
+    const auLarge = d.x > P.LIMITES.minX + P.LIMITES.doux && d.x < P.LIMITES.maxX - P.LIMITES.doux && d.z > P.LIMITES.minZ + P.LIMITES.doux && d.z < P.LIMITES.maxZ - P.LIMITES.doux;
+    if (auLarge && Math.abs(cote(d.x, d.z) - (B.off[i] + F.RAYON)) < 0.12) assert.ok(w > F.MARCHE * 1.85 * 0.95, `de biais, au point ${i}, on file le long des rails (${w.toFixed(2)} m/s)`);
+  }
+  assert.ok(auPied >= essais * 0.8, `droit sur la voie, on s'arrête presque partout au pied du ballast (${auPied} sur ${essais})`);
+  // Les tas de l'équipe de la voie (plan.js, tasDeLaVoie) : solides, juste au pied du ballast, loin des passages à niveau.
+  const tas = P.tasDeLaVoie();
+  assert.ok(tas.length >= 10, `des tas de loin en loin (${tas.length})`);
+  assert.equal(P.solides().filter((s) => s.nom === "traverses" || s.nom === "rails de rechange").length, tas.length, "chaque tas arrête le perso");
+  for (const t of tas) {
+    const pres = Math.abs(cote(t.x, t.z)) - t.l / 2;
+    assert.ok(pres > P.BORD_BALLAST + 0.4 && pres < P.BORD_BALLAST + 1.4, `un tas (${t.x.toFixed(0)}, ${t.z.toFixed(0)}) est au pied du ballast (${pres.toFixed(2)} m)`);
+    assert.ok(B.passages.every((p) => Math.abs(p.s - B.s[t.i]) > t.L / 2 + 10), `un tas (${t.x.toFixed(0)}, ${t.z.toFixed(0)}) est loin des passages`);
   }
 
   /* La montée dans le train (main.js) : contre le bord du quai, on est à portée des portes d'une voiture à quai (porteProche : 2,3 m d'un point
