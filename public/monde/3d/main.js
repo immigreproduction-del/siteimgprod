@@ -18,7 +18,7 @@ import { majEau } from "./eau.js";
 import { pieceVersVille } from "./portails.js";
 import { preparerMemoire, lire, garder, ecrireMemoire } from "./memoire.js";
 import { creerEnvies } from "./envies.js";
-import { etape as morceau, duKafmonde, finirTravail } from "./etapes.js";
+import { etape as etapeDeFabrique, duKafmonde, finirTravail } from "./etapes.js";
 import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
 import { creerCadreur, ENTREES } from "./cadres.js";
 import { creerCamLibre } from "./camlibre.js";
@@ -27,12 +27,19 @@ import { creerSons } from "./sons.js";
 import { creerReperesPortes, PRESETS_PORTES, appliquerPresetPortes } from "./portes.js";
 import { creerCavaliere, REGLAGES_CAVALIERE, SOLUTIONS_CAVALIERE, serrerProfondeur } from "./cavaliere.js";
 import { creerCurseurs } from "./curseurs.js";
+import { lancerPrecalculs, precalcule } from "./precalculs.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
 const ecrireReglage = (cle, v) => { try { localStorage.setItem(`armadillo3d-${cle}`, v); } catch {} };
 
 // Ouverte dans le Kafmonde, la page fabrique par morceaux, chacun dans un moment sombre du trajet (etapes.js).
+// Entre deux morceaux, une fois la scène là : ce qui est déjà fait part à la carte graphique (envoyerCeQuiEstFait).
+let entreDeuxMorceaux = null;
+const morceau = (nom) => { entreDeuxMorceaux?.(); return etapeDeFabrique(nom); };
+/* Venue du Kafmonde, la première permission n'arrive qu'au premier banc de brume, une quarantaine de secondes après la sonnette : ce qui n'est que
+   du calcul (le sable, les routes de la grande carte, les nuages, la première fois les hauteurs) se fait pendant ce temps, à part (precalculs.js). */
+if (duKafmonde) lancerPrecalculs(["sable", "routes", "nuages", "grille", "anneaux"], QUALITES[parametres.get("qualite") || lireReglage("qualite", "haute")] || QUALITES.haute);
 await morceau("module");
 // Dans le Kafmonde, l'écran de chargement ne se voit jamais (le cadre reste caché jusqu'à la bascule).
 if (duKafmonde) document.querySelector("#chargement")?.remove();
@@ -101,9 +108,46 @@ K.reglerResolution(idQualite === "basse" ? 512 : idQualite === "ultra" ? 2048 : 
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 9000);
+/* Les textures montent à la carte graphique au fil de la fabrique, avant chaque morceau : le pilote les envoie (et fait leurs mipmaps) pendant
+   qu'on fabrique la suite. Sans cela, la première image les envoyait toutes d'un coup (plus de 170 dans le Kafmonde) et la page attendait qu'il
+   ait fini, près d'une seconde d'un seul tenant. Ce sont les mêmes, envoyées plus tôt ; une matière déjà vue n'est plus fouillée. Une fois les
+   dessins préparés (compilerEnParallele), on prend aussi celles que les matières n'ont qu'au moment de se préparer (onBeforeCompile : le sol…). */
+const envoyerCeQuiEstFait = (() => {
+  const envoyees = new WeakSet(), vues = new WeakSet(), preparees = new WeakSet();
+  const envoyer = (t) => {
+    if (!t?.isTexture || t.isRenderTargetTexture || t.isDepthTexture || t.isFramebufferTexture || envoyees.has(t)) return;
+    envoyees.add(t);
+    renderer.initTexture(t);
+  };
+  const fouiller = (o) => { if (o && typeof o === "object") for (const v of Object.values(o)) { envoyer(v); if (v && typeof v === "object") envoyer(v.value); } };
+  return (apresCompilation = false) => {
+    scene.traverse((o) => {
+      for (const m of [].concat(o.material || [])) {
+        if (!m) continue;
+        if (!vues.has(m)) {
+          vues.add(m);
+          fouiller(m);
+          fouiller(m.uniforms);
+          fouiller(m.userData);
+          fouiller(m.userData.g);
+        }
+        if (apresCompilation && !preparees.has(m)) {
+          const u = renderer.properties.get(m).uniforms;
+          if (u) { preparees.add(m); fouiller(u); }
+        }
+      }
+    });
+    fouiller(K.GLOB);
+  };
+})();
+entreDeuxMorceaux = envoyerCeQuiEstFait;
 // Ce que le navigateur a gardé de la dernière visite (memoire.js) : les chevaux, les hauteurs du terrain.
 await preparerMemoire({ chevaux: ["./cheval.js", "./fabrique.js"], terrain: ["./relief.js", "./terrain.js"], relief: ["./relief.js"], rochers: ["./relief.js", "./plan.js"] });
-R.poserGrilleDesHauteurs(lire("relief", "grille"));
+// La grille des hauteurs : gardée par le navigateur, ou, la première fois dans le Kafmonde, faite à part pendant le trajet.
+{
+  const faite = precalcule("grille");
+  R.poserGrilleDesHauteurs(lire("relief", "grille") ?? faite);
+}
 // Les chevaux se fabriquent à part, dans leur atelier (atelier.js), pendant tout le reste.
 lancerAtelierChevaux();
 const { soleil, ambiance, occultants, leSaloon, leDecor } = await construire(scene, QUALITES[idQualite], morceau);
@@ -1458,7 +1502,7 @@ if (duKafmonde) {
    passe partout où il dessinerait (les cartes d'ombre, chaque passe de l'image), mais rien n'est dessiné ; on note seulement quoi, avec quoi
    et dans quel cadre. Puis on prépare tout cela, plus tout le monde, même ce qu'on ne voit pas encore (les lointains, les intérieurs), avec
    les lumières de chaque couche. On attend que le pilote ait fini : la page, elle, continue de tourner. */
-async function compilerEnParallele() {
+async function compilerEnParallele(o = {}) {
   const vraiDessin = renderer.renderBufferDirect, vraiRendu = renderer.render;
   const vus = new Map(), copies = new Map(), derniers = new Map();
   let enCours = null;
@@ -1486,8 +1530,13 @@ async function compilerEnParallele() {
     if (!m) g.liste.set(obj, (m = new Set()));
     m.add(mat);
   };
-  try { rendu.rendre(scene, camera, ciel.etat); } catch (e) { console.warn("image à blanc", e); }
+  /* Venue du Kafmonde, la première image est dans le tunnel, ses lanternes allumées : l'image à blanc en allume une devant l'objectif, pour que les
+     passes des lampes (leurs volumes, leurs ombres, leurs halos) se préparent avec le reste. Sinon, la première image les préparait d'un coup,
+     page arrêtée. On l'éteint ensuite : la première vraie image allume les siennes. */
+  if (o.lampes) rendu.lumieres([{ x: camera.position.x, y: camera.position.y, z: camera.position.z, r: 8, c: [1, 0.64, 0.32], i: 1 }]);
+  try { rendu.rendre(scene, camera, o.lampes ? { ...ciel.etat, lampes: 1, tunnel: 1 } : ciel.etat); } catch (e) { console.warn("image à blanc", e); }
   finally { renderer.renderBufferDirect = vraiDessin; renderer.render = vraiRendu; }
+  if (o.lampes) rendu.lumieres([]);
   rendu.oublierOmbres();
   // Les reflets des vitres (majReflets) voient la ville et le ciel ensemble, avec le soleil : une couche de plus à préparer.
   if (![...vus.values()].some((g) => g.sc === scene && g.masque === 5)) vus.set("reflets", { sc: scene, masque: 5, ecran: false, liste: new Map() });
@@ -1511,6 +1560,8 @@ async function compilerEnParallele() {
   }
   renderer.setRenderTarget(null);
   cible.dispose();
+  // Pendant que le pilote prépare les dessins, il envoie aussi ce qu'ils lisent et qui n'était pas encore parti.
+  envoyerCeQuiEstFait(true);
   performance.mark("a3d:compilation-attente");
   const t0 = performance.now();
   while (!renderer.info.programs.every((p) => p.isReady()) && performance.now() - t0 < 30000) await new Promise((ok) => setTimeout(ok, 16));
@@ -1521,7 +1572,7 @@ async function preparerLArrivee() {
   await morceau("train");
   arriverEnTrain({ retenu: true });
   await morceau("compilation");
-  await compilerEnParallele();
+  await compilerEnParallele({ lampes: true });
   await morceau("vue-tunnel");
   tic(1 / 60, performance.now());
   const t = vie.train, dT = t.dTunnel ?? t.arrets[0].d - 1100;
