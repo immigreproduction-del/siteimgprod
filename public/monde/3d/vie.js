@@ -1551,9 +1551,13 @@ export function creerVie(scene, decor, solides) {
           const q = rame.vehicules[0].g;
           const c = Math.cos(q.rotation.y), s = Math.sin(q.rotation.y);
           const roule = train.v > 0.3;
-          if (Math.random() < dt * (roule ? 18 + train.v * 1.2 : 2.6)) {
-            const x = q.position.x + c * 2.62, z = q.position.z - s * 2.62;
-            bouffees.emettre(x, q.position.y + 4.85, z, { duree: roule ? 3.8 : 5.5, vx: -c * train.v * 0.42 + 0.3, vy: 1.3 + train.v * 0.05, vz: s * train.v * 0.42, t0: 0.55, t1: 3.1, a: 0.82, c: [0.54, 0.51, 0.48] });
+          /* En roulant : des bouffées franches, qui montent et s'ouvrent vite, et non plus un long boudin couché sur les voitures (de loin, au soir,
+             il faisait un nuage sombre posé bas dans le plan). */
+          if (Math.random() < dt * (roule ? 6 + train.v * 0.35 : 2.6)) {
+            const x = q.position.x + c * 2.62, z = q.position.z - s * 2.62, l = (Math.random() - 0.5) * 0.8;
+            bouffees.emettre(x, q.position.y + 4.85, z, roule
+              ? { duree: 2.4, vx: -c * train.v * 0.2 + s * l + 0.3, vy: 3.2 + train.v * 0.08 + Math.random() * 0.9, vz: s * train.v * 0.2 + c * l, t0: 0.6, t1: 3.8, a: 0.56, c: [0.54, 0.51, 0.48] }
+              : { duree: 5.5, vx: 0.3, vy: 1.3, vz: 0, t0: 0.55, t1: 3.1, a: 0.82, c: [0.54, 0.51, 0.48] });
           }
           if (train.etat === "arret" ? Math.random() < dt * 2.4 : (train.v > 0.1 && train.v < 2.4 && Math.random() < dt * 26)) {
             for (const lat of [-1, 1]) {
