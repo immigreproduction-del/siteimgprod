@@ -1865,7 +1865,8 @@ function tic(dt, now) {
     // Dedans, la vue reste ouverte : les murs se coupent à la hanche du plancher que regarde le plan, et ne remontent qu'en douceur (scene.js).
     // En cavalière, la pièce s'ouvre d'un coup en entrant : le toit et les murs de devant sont déjà partis à la première image.
     const ouvrir = idCamera === "cavaliere" && cav.etat.t < 0.05 ? 5 : dt;
-    if (!camLibre.fige) efface(monde.occultants, camera, corps, ouvrir, { interieur: true, base: cadreur.base(monde, corps) });
+    const RC = REGLAGES_CAVALIERE, vu = idCamera === "cavaliere" ? { socle: RC.socle.v, arret: RC.arret.v } : null;
+    if (!camLibre.fige) efface(monde.occultants, camera, corps, ouvrir, { interieur: true, base: cadreur.base(monde, corps), ...vu });
     const sol = solSous(monde.solides, corps.x, corps.z, corps.y + 0.01);
     monde.maj(dt, now, corps, camera, 1);
     LUMIERE_2D.ok.value = 0;

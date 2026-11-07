@@ -38,6 +38,10 @@ export const REGLAGES_CAVALIERE = {
   fermer: { nom: "En sortant : le bâtiment se referme, du pied au faîte (s)", v: 1.1, min: 0.1, max: 3, pas: 0.05 },
   suivi: { nom: "Part du pas du perso que suit la caméra, dedans", v: 0.18, min: 0, max: 1, pas: 0.01 },
   pieceMin: { nom: "Plan de la pièce : ce qu'on voit au moins autour d'elle (m)", v: 12, min: 4, max: 30, pas: 0.5 },
+  /* Dedans, ce qui se coupe devant le perso (scene.js, efface) : de haut et de loin, une base de 72 cm cachait les deux tiers de l'œuf qui longe le
+     mur de devant ; et le regard vers lui, qui s'arrêtait à 50 cm, laissait debout une cloison dressée juste devant lui. */
+  socle: { nom: "Dedans : hauteur de la base qu'on garde aux murs coupés (m)", v: 0.45, min: 0.1, max: 1.2, pas: 0.05 },
+  arret: { nom: "Dedans : le regard vers le perso s'arrête à (m devant lui)", v: 0.15, min: 0, max: 1, pas: 0.05 },
   voisins: { nom: "Prise du dehors : on coupe aussi les maisons devant, jusqu'à (m du bâtiment)", v: 9, min: 0, max: 30, pas: 0.5 },
   plongee: { nom: "Plongée de la vue « plan de masse » (rad)", v: 0.98, min: 0.5, max: 1.4, pas: 0.01 },
   voile: { nom: "Voile sur le dehors, près du bâtiment", v: 0.55, min: 0, max: 1, pas: 0.01 },

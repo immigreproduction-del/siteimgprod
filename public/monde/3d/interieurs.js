@@ -621,17 +621,37 @@ export function construirePiece(p) {
   };
   // Les fenêtres et les portes fermées de la façade, à leur place (interieurs-plan.js, ouverturesPiece) ; celles de l'étage vont à l'étage.
   const ouv = ouverturesPiece(p, MONDE.facades);
+  /* Ce qui se dresse dans la pièce (une étagère, une armoire, le guichet de la banque) et ce qui pend du plafond (un lustre, la roue de la gare) :
+     de haut et de loin, en cavalière, l'un cache ce qui est derrière lui sur plusieurs mètres, l'autre passe devant la tête du perso. Chacun a son
+     groupe, comme un mur, et s'efface seul quand il le cache (scene.js, efface : un meuble se coupe à sa base, une lampe pendue s'en va). */
+  const sousPlafond = p.etage?.h ?? h;
+  const aPart = (me) => {
+    if (PENDUS.has(me.t)) {
+      const y = me.y ?? (me.t === "roue" ? 2.6 : 3), r = me.t === "roue" ? 0.85 : 0.5;
+      return { poly: [[me.x - r, me.z - r], [me.x + r, me.z - r], [me.x + r, me.z + r], [me.x - r, me.z + r]], h: sousPlafond + 0.1, suspendu: [y - 0.2, sousPlafond], legers: [] };
+    }
+    if (!HAUTS.has(me.t)) return null;
+    const { x1, z1, x2, z2, h: hm } = emprise(me);
+    return hm < 1.5 ? null : { poly: [[x1, z1], [x2, z1], [x2, z2], [x1, z2]], h: hm + 0.3, meuble: true, legers: [] };
+  };
   for (const me of [...p.meubles, ...ouv.meubles]) {
     const g = new THREE.Group();
     g.position.set(me.x, 0, me.z);
     g.rotation.y = me.a ?? ((me.q ?? 0) * Math.PI) / 2;
-    const mur = murDe(me);
-    (mur ? mur.groupe : groupe).add(g);
+    const mur = murDe(me), seul = mur ? null : aPart(me);
+    if (seul) {
+      Object.assign(seul, { groupe: new THREE.Group(), opacite: 1, vise: 1, matieres: [] });
+      scene.add(seul.groupe);
+      occultants.push(seul);
+    }
+    (mur ? mur.groupe : seul ? seul.groupe : groupe).add(g);
     const fait = faire[me.t];
     if (!fait) throw new Error(`meuble inconnu : ${me.t}`);
     const e = SANS[me.t] ? { w: me.w, h: me.y } : emprise(me);
     fait(g, e, me);
-    if (mur) g.traverse((c) => { if (c.isMesh) c.userData.mural = true; });
+    if (mur || seul) g.traverse((c) => { if (c.isMesh) c.userData.mural = true; });
+    // Sa lueur (un sprite) part avec lui quand la coupe passe dessous.
+    if (seul) g.traverse((c) => { if (c.isSprite) seul.legers.push(c); });
   }
   K.fusionner(groupe);
   /* Chaque mur, avec ce qui y pend. Les matières partagées avec le reste de la pièce y sont remplacées par leurs jumelles (K.jumelle), qui ont leur propre coupe ;
@@ -788,6 +808,9 @@ export function construirePiece(p) {
 const q0 = (geos, n) => geos[0].attributes[n].itemSize;
 const SANS = { tapis: 1, lustre: 1, miroir: 1, tableau: 1, fenetre: 1, rideau: 1, lampe: 1, tete: 1, roue: 1, crane: 1 };
 // Ce qui s'accroche à un mur, et s'efface avec lui.
+// Ce qu'on coupe seul, en cavalière (s'il fait plus de 1,5 m) ; ce qui pend du plafond.
+const HAUTS = new Set(["etagere", "armoire", "coffre", "guichet", "cercueilDebout", "mannequin"]);
+const PENDUS = new Set(["lustre", "roue"]);
 const MURAUX = new Set(["fenetre", "tableau", "tete", "crane", ...MURAUX_DISPENSAIRE]);
 const JETON = new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8);
 const VERRE = new THREE.CylinderGeometry(0.04, 0.03, 0.12, 8);

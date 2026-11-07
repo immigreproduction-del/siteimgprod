@@ -111,6 +111,21 @@ function coupe(poly, ax, ay, az, bx, by, bz, h) {
   return false;
 }
 
+/* Le regard de l'objectif vers le perso (ses pieds, sa hanche, sa tête) passe-t-il, entre les hauteurs o.suspendu, au-dessus du contour de la lampe
+   (à m près) ? On suit chaque regard à quatre hauteurs dans cette tranche. */
+function suspenduDevant(o, ax, ay, az, cible, m) {
+  const [y0, y1] = o.suspendu;
+  for (const h of [0.15, 0.5, 0.9]) {
+    const by = (cible.yVu ?? cible.y) + h;
+    if (ay <= y1 || by >= y0) continue;
+    for (let k = 0; k < 4; k += 1) {
+      const y = y1 + ((y0 - y1) * k) / 3, s = (y - ay) / (by - ay);
+      if (s > 0 && s < 1 && pres(o.poly, ax + (cible.x - ax) * s, az + (cible.z - az) * s, m)) return true;
+    }
+  }
+  return false;
+}
+
 // Les matières de chaque bâtiment, pour les effacer d'un coup. Ce qui est déjà transparent (une lueur, un rai de lumière) se contente de disparaître.
 export function preparerOccultant(o) {
   if (!o.groupe) return;
@@ -174,7 +189,11 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
   // La vue cavalière (cavaliere.js, REGLAGES_CAVALIERE) : on coupe plus tôt, d'un regard plus large, et l'on remonte plus tard, plus doucement.
   const cav = vu.cav;
   const solCoupe = vu.base !== undefined ? Math.min(sol, vu.base) : sol;
-  const raccourci = 1 - Math.min(0.08, 0.5 / (Math.hypot(cible.x - ax, cible.z - az) || 1));
+  /* vu.socle : la hauteur de la base qu'on garde, si elle n'est pas celle de RE.base ; vu.arret : où s'arrête le regard vers le perso, devant lui.
+     Dedans, en cavalière (main.js, REGLAGES_CAVALIERE) : de haut, une base de 72 cm cachait les deux tiers de l'œuf qui longe le mur de devant, et
+     une cloison dressée à quarante centimètres devant lui (à l'étage) ne se coupait pas, le regard s'arrêtant à cinquante. */
+  const hBase = vu.socle ?? RE.base.v;
+  const raccourci = 1 - Math.min(0.08, (vu.arret ?? 0.5) / (Math.hypot(cible.x - ax, cible.z - az) || 1));
   const bx = ax + (cible.x - ax) * raccourci, by = ay + (cible.y + 1 - ay) * raccourci, bz = az + (cible.z - az) * raccourci;
   // Le bas de l'écran aussi : on suit le regard jusqu'au sol, pour qu'un toit juste sous la caméra ne masque pas la rue.
   const vers = Math.hypot(cible.x - ax, cible.z - az) || 1;
@@ -232,6 +251,11 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
     const deDos = o.dos && (!o.siDedans || dedans(o.siDedans, cible.x, cible.z)) && (ax - o.dos.x) * o.dos.nx + (az - o.dos.z) * o.dos.nz < 0;
     let coupeY = null, lent = false;
     const surEtage = o.dessusDe !== undefined ? etages.find((f) => Math.abs(f.h - o.dessusDe) < 0.4 && pres(f.poly, ...centreDe(o), 0.6)) : null;
+    /* Ce qui est parti avec l'étage (on était en bas) revient avec lui quand on y monte, sans attendre, comme le plancher : en cavalière, on arrivait
+       en haut sur un plancher semé de moignons de cloisons et d'armoires, qui ne se relevaient qu'au bout de deux secondes. Ce qui s'est coupé devant
+       le perso, lui, attend toujours avant de remonter. */
+    if (surEtage || (o.dessusDe !== undefined && cible.y < o.dessusDe - 1)) o.parEtage = true;
+    else if (o.opacite >= 1) o.parEtage = false;
     if (o.auDessus !== undefined) o.vise = ay > o.auDessus ? 0 : 1;
     else if (o.sous) { o.vise = o.etageCoupe ? 0 : 1; coupeY = o.h - 0.35; }
     else if (o.siSous) {
@@ -265,10 +289,18 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
          sans plus : au pied des marches, l'escalier doit rester entier. Qui y monte le retrouve aussitôt. */
       o.vise = enBas && (coupe(o.poly, ax, ay, az, cible.x, cible.y + 1, cible.z, o.h) || coupe(o.poly, ax, ay, az, cible.x, sol + 0.15, cible.z, o.h)) ? 0 : 1;
       lent = dedansV && enBas;
+    } else if (o.suspendu) {
+      /* Une lampe pendue au plafond, un lustre (interieurs.js, etages.js) : de haut, elle passe devant le perso bien plus souvent qu'un meuble. Elle
+         s'en va (le perso est un œuf de 90 cm : un anneau de fer devant sa tête suffit à le perdre) quand le regard vers lui traverse sa hauteur
+         au-dessus de son contour, élargi de la carrure du perso ; elle revient doucement. */
+      o.vise = suspenduDevant(o, ax, ay, az, cible, o.opacite < 1 ? 0.6 : 0.35) ? 0 : 1;
+      if (o.vise === 0) o.parEtage = false;
+      lent = !o.parEtage;
     } else {
       // o.premierPlan : un poteau planté au milieu du premier plan d'une scène du dehors (scenes.js) s'efface aussi.
       o.vise = deDos || o.premierPlan || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) || (dedansV && large(o)) || (cav && cachePerso(o)) ? 0 : 1;
-      lent = dedansV || Boolean(cav);
+      if (o.vise === 0) o.parEtage = false;
+      lent = (dedansV || Boolean(cav)) && !o.parEtage;
     }
     /* Le passage d'une seule caméra, en cavalière (main.js, cavaliere.js) : le bâtiment où l'on entre s'ouvre du faîte au pied avant qu'on y
        entre, avec ses auvents et les maisons de devant ; en sortant, il est encore ouvert, et se referme pendant que la caméra s'élargit.
@@ -293,8 +325,8 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
       continue;
     }
     // La coupe suit le perso : il monte l'escalier, elle monte avec lui, en glissant.
-    if (o.vise === 0) o.coupeY = coupeY ?? Math.max(solCoupe + RE.base.v, o.coupeMin ?? -99);
-    const basVise = o.coupeY ?? Math.max(solCoupe + RE.base.v, o.coupeMin ?? -99);
+    if (o.vise === 0) o.coupeY = coupeY ?? Math.max(solCoupe + hBase, o.coupeMin ?? -99);
+    const basVise = o.coupeY ?? Math.max(solCoupe + hBase, o.coupeMin ?? -99);
     // Dedans, la coupe qui monte (on gravit un escalier) le fait sans hâte : elle ne doit pas barrer l'image d'un coup.
     o.basVu = avant === 1 || o.basVu === undefined ? basVise : o.basVu + (basVise - o.basVu) * Math.min(1, dt * (dedansV && basVise > o.basVu ? 2.5 : 8));
     const bas = o.basVu;
