@@ -1090,12 +1090,32 @@
 
   let lastT = 0;
   const upHeld = new Map();
+  // Suis-je encore devant le meuble dont la liste est ouverte (un peu de marge, pour ne pas la fermer au moindre pas) ?
+  function nearPart(me, mine) {
+    const b = me?.body;
+    if (!b) return false;
+    if (mine.spot === "boulangerie") return b.ground === pallet || (Math.abs(b.x / K - mine.x) < 60 && b.y < P(640));
+    const lane = laneOf(b);
+    if (mine.spot === "frais") return Boolean(b.aisle) && lane <= P(BACK) + 30;
+    const spot = SPOTS.find((s) => s.id === mine.spot);
+    return Boolean(spot) && b.x >= P(spot.x1 - 20) && b.x <= P(spot.x2 + 20) && Math.abs(b.x / K - mine.x) < 140
+      && (b.hop || !b.aisle || lane <= P(backAt(b.x / K)) + 30);
+  }
+  function closeMine() {
+    if (document.getElementById("mondeShelf")?.hidden === false) Inv()?.closeShelf();
+    myPart = null;
+  }
+
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
     // Ma liste de rayon encore affichée : son meuble reste ouvert.
-    if (myPart && !document.getElementById("mondeShelf")?.hidden) openPart(myPart.part, t, 0.3);
+    const shelfShown = document.getElementById("mondeShelf")?.hidden === false;
+    if (myPart && !shelfShown) myPart = null;
+    // M'éloigner du meuble referme sa liste : on n'achète que devant le rayon.
+    if (myPart && !nearPart(crowd.find((p) => p.isMe), myPart)) closeMine();
+    if (myPart) openPart(myPart.part, t, 0.3);
     stepParts(t, dt);
     watch(crowd, {
       sit: (person, ground) => sitOn(person, ground, t),
@@ -1333,5 +1353,7 @@
     animate,
     animateFront,
     onShare,
+    // En quittant le magasin, la liste d'un rayon ouverte se ferme.
+    leave: closeMine,
   });
 })();
