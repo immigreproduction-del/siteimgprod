@@ -140,7 +140,10 @@
   const RAIL = span(1108, 1650, 340);
   const NEWEL = span(1518, 1542, 316, { seat: true });
   const STAIRS = { x1: P(1600), y1: P(395), x2: P(1648), y2: P(FLOOR), stairs: true };
-  const HORN = { x: 1229, mouth: [1218, 262], seat: span(1210, 1250, 250, { seat: true }), table: [1233, 1307] };
+  const HORN = { x: 1229, mouth: [1218, 262], seat: span(1210, 1250, 250, { seat: true }), table: [1233, 1307], front: [1248, 236, 1300, 300] };
+  // La rambarde vue de face : ceux qui marchent sur la galerie passent derrière.
+  const RAIL_FRONT = [1100, 330, 1600, 400];
+  const onGallery = (body) => body.x >= P(RAIL_FRONT[0]) && body.x <= P(RAIL_FRONT[2]) && body.y >= P(365) && body.y <= P(402);
   const RECORDS = [
     { x: 1406, y: 189, r: 25, top: span(1373, 1440, 153), angle: 0, speed: 0 },
     { x: 1406, y: 278, r: 25, top: span(1373, 1440, 243), angle: 0, speed: 0 },
@@ -281,9 +284,53 @@
   function cutsFor(image) {
     if (cuts?.image === image) return cuts;
     const s = pixels(image);
-    cuts = { image, banners: BANNERS.map((b) => clothCut(image, s, b)), helmets: ARMORS.map((a) => helmetCut(image, s, a)) };
+    cuts = {
+      image,
+      banners: BANNERS.map((b) => clothCut(image, s, b)),
+      helmets: ARMORS.map((a) => helmetCut(image, s, a)),
+      // Le pavillon du phonographe, qui déborde devant le cadre du Masqué (tout sauf le fond du tableau).
+      horn: keepCut(image, s, HORN.front, (r, g, b) => !(r > 70 && r < 170 && g < 60 && b < 95 && b > g)),
+      // La rambarde de la galerie : les balustres, la main courante et le phonographe derrière (tout ce qui est
+      // or, bois ou trait d'encre ; pas le mur rose ni violet qui se voit entre les balustres).
+      // Devant la boîte du phonographe, seulement le balustre qui la coupe : on passe devant la boîte, derrière lui.
+      rail: keepCut(image, s, RAIL_FRONT, (r, g, b, x, y) => (x > 1221 && x < 1303 && y > 352 && y < 388 && (x < 1247 || x > 1270) ? false : g >= b || Math.max(r, g, b) < 75)),
+    };
     return cuts;
   }
+
+  // Une partie de l'illustration, ses seuls pixels retenus par keep (r, g, b) : à reposer par-dessus.
+  function keepCut(image, s, box, keep) {
+    const { w, h, data: d } = grab(image, s, box);
+    const piece = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i += 1) {
+      if (!keep(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], box[0] + (i % w) / s, box[1] + Math.floor(i / w) / s)) continue;
+      for (let c = 0; c < 4; c += 1) piece[i * 4 + c] = d[i * 4 + c];
+    }
+    return { box, canvas: layer(w, h, piece) };
+  }
+  // shade : le voile du soir à remettre dessus (posé après le voile, la pièce serait plus claire que le reste).
+  const putCut = (c, part, shade = 0) => {
+    const [x1, y1, x2, y2] = part.box;
+    let canvas = part.canvas;
+    if (shade > 0.01) {
+      const key = shade.toFixed(2);
+      if (part.shadeKey !== key) {
+        part.shadeKey = key;
+        part.shaded ||= canvasOf(canvas.width, canvas.height);
+        const g = part.shaded.getContext("2d");
+        g.globalCompositeOperation = "source-over";
+        g.clearRect(0, 0, canvas.width, canvas.height);
+        g.drawImage(canvas, 0, 0);
+        g.globalCompositeOperation = "source-atop";
+        g.globalAlpha = shade;
+        g.fillStyle = "#170c28";
+        g.fillRect(0, 0, canvas.width, canvas.height);
+        g.globalAlpha = 1;
+      }
+      canvas = part.shaded;
+    }
+    c.drawImage(canvas, x1, y1, x2 - x1, y2 - y1);
+  };
 
   function grab(image, s, [x1, y1, x2, y2]) {
     const w = Math.round((x2 - x1) * s);
@@ -651,153 +698,241 @@
     }
   }
 
-  // Le lustre en couronne d'or : la chaîne, une couronne, quatre chaînettes, le grand anneau et ses bougies,
-  // les pampilles, et dessous les branches qui se rejoignent au médaillon K, un cœur au bout. Dessiné autour
-  // de son crochet, penché de l'angle du moment.
-  const CH_CANDLES = [-70, -42, -14, 14, 42, 70];
+  // Le lustre (v2) : une chaîne, une couronne, un fût d'or tourné (bulbes, urne, la boule du moyeu frappée
+  // du K, la coupe et la pointe), deux étages de bras en S (4 en haut, 6 en bas, sur une ellipse : ceux du
+  // fond passent derrière le fût), une bougie et sa bobèche au bout de chaque bras, des guirlandes de
+  // cristaux entre les bras du bas et une larme sous chaque bobèche, un cœur au bout. Dessiné autour de son
+  // crochet, penché de l'angle du moment ; les bras tournent un peu avec le balancement.
+  const CH_UPPER = { y: 112, rx: 48, ry: 8, from: 124, count: 4, turn: Math.PI / 4 };
+  const CH_LOWER = { y: CHANDELIER.rope, rx: 94, ry: 15, from: CHANDELIER.rope - 6, count: 6, turn: Math.PI / 6 };
+  const CANDLE = 17;
+  // Les bouts des bras (où sont les bougies), en coordonnées du lustre, du fond vers le devant.
+  function chTips(t) {
+    const spin = swingAngle(t) * 1.6;
+    const tips = [];
+    for (const tier of [CH_UPPER, CH_LOWER]) {
+      for (let k = 0; k < tier.count; k += 1) {
+        const angle = tier.turn + (k * TAU) / tier.count + spin;
+        const depth = Math.sin(angle);
+        tips.push({ tier, k, x: Math.cos(angle) * tier.rx, y: tier.y + depth * tier.ry, depth });
+      }
+    }
+    return tips.sort((p, q) => p.depth - q.depth);
+  }
+  const goldSide = (c, x1, x2) => {
+    const g = c.createLinearGradient(x1, 0, x2, 0);
+    g.addColorStop(0, "#fff3b0");
+    g.addColorStop(0.35, "#f6c73e");
+    g.addColorStop(1, "#b8740c");
+    return g;
+  };
+  // Le fût tourné : [hauteur, demi-largeur] de haut en bas.
+  const STEM = [[84, 4], [90, 8], [97, 5], [104, 11], [113, 13], [121, 9], [126, 5], [134, 7], [142, 4], [150, 5], [157, 12], [163, 17], [172, 17], [178, 12], [184, 6], [190, 11], [198, 13], [205, 7], [214, 2.5], [222, 0]];
+  function chStem(c) {
+    c.beginPath();
+    c.moveTo(-STEM[0][1], STEM[0][0]);
+    for (let i = 1; i < STEM.length; i += 1) {
+      const [y0, r0] = STEM[i - 1];
+      const [y, r] = STEM[i];
+      c.quadraticCurveTo(-Math.max(r0, r) - 1.5, (y0 + y) / 2, -r, y);
+    }
+    for (let i = STEM.length - 2; i >= 0; i -= 1) {
+      const [y0, r0] = STEM[i + 1];
+      const [y, r] = STEM[i];
+      c.quadraticCurveTo(Math.max(r0, r) + 1.5, (y0 + y) / 2, r, y);
+    }
+    c.closePath();
+    c.fillStyle = goldSide(c, -17, 17);
+    c.fill();
+    c.lineWidth = 2.2;
+    c.strokeStyle = INK;
+    c.stroke();
+    // Les bagues entre les bulbes.
+    for (const y of [97, 126, 142, 178, 205]) {
+      c.beginPath();
+      c.ellipse(0, y, 6.5, 2, 0, 0, TAU);
+      c.fillStyle = "#b8740c";
+      c.fill();
+      c.lineWidth = 1.4;
+      c.stroke();
+    }
+    goldCoin(c, 0, 167, 11);
+  }
+  // Un bras en S, du fût jusqu'à la bobèche.
+  function chArm(c, tip) {
+    const { tier, x, y } = tip;
+    const side = Math.sign(x) || 1;
+    const sag = tier === CH_LOWER ? 22 : 14;
+    c.beginPath();
+    c.moveTo(side * 4, tier.from);
+    c.bezierCurveTo(x * 0.35, tier.from + sag, x * 0.85, y + sag * 1.1, x * 0.98, y + 8);
+    c.quadraticCurveTo(x, y + 4, x, y + 2);
+    c.lineWidth = 6.4;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.lineWidth = 3.6;
+    c.strokeStyle = tip.depth < 0 ? "#d79a1c" : "#f6c73e";
+    c.stroke();
+    // La volute sous le bras.
+    c.beginPath();
+    c.arc(x * 0.55, tier.from + sag * 0.9, 4.5, 0, Math.PI * 1.6);
+    c.lineWidth = 2.6;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.lineWidth = 1.2;
+    c.strokeStyle = "#f6c73e";
+    c.stroke();
+  }
+  // Une larme de cristal pendue en (x, y), qui balance un peu.
+  function drop(c, x, y, len, t, seed) {
+    const swing = Math.sin(t * 2.2 + seed) * 0.15;
+    c.save();
+    c.translate(x, y);
+    c.rotate(swing);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(0, len);
+    c.lineWidth = 0.9;
+    c.strokeStyle = "rgba(70, 40, 60, .7)";
+    c.stroke();
+    c.beginPath();
+    c.moveTo(0, len - 1);
+    c.quadraticCurveTo(4.2, len + 5, 0, len + 10);
+    c.quadraticCurveTo(-4.2, len + 5, 0, len - 1);
+    const glass = c.createLinearGradient(-4, len, 4, len + 10);
+    glass.addColorStop(0, "#ffffff");
+    glass.addColorStop(0.5, seed % 2 ? "#ffd3ee" : "#d8f0ff");
+    glass.addColorStop(1, "#b9a8e8");
+    c.fillStyle = glass;
+    c.fill();
+    c.lineWidth = 1.1;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.restore();
+  }
+  // Une guirlande de perles de cristal entre deux bras, une larme au milieu.
+  function swag(c, p, q, t, seed) {
+    const mx = (p.x + q.x) / 2;
+    const my = Math.max(p.y, q.y) + 20;
+    const back = (p.depth + q.depth) / 2 < 0;
+    c.save();
+    if (back) c.globalAlpha = 0.6;
+    for (let i = 1; i < 10; i += 1) {
+      const k = i / 10;
+      const x = (1 - k) * (1 - k) * p.x + 2 * k * (1 - k) * mx + k * k * q.x;
+      const y = (1 - k) * (1 - k) * (p.y + 6) + 2 * k * (1 - k) * my + k * k * (q.y + 6);
+      c.beginPath();
+      c.arc(x, y, 1.9, 0, TAU);
+      c.fillStyle = i % 2 ? "#f4fbff" : "#ffd9f0";
+      c.fill();
+      c.lineWidth = 0.7;
+      c.strokeStyle = "rgba(60, 30, 50, .8)";
+      c.stroke();
+    }
+    c.restore();
+    if (!back) drop(c, mx, my - 6, 7, t, seed);
+  }
+  // La bougie et sa bobèche au bout d'un bras.
+  function chCandle(c, tip, level) {
+    const { x, y } = tip;
+    Art.roundRect(c, x - 3.6, y - CANDLE, 7.2, CANDLE, 2);
+    c.fillStyle = tip.depth < 0 ? "#efe4d2" : "#fff8ec";
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = INK;
+    c.stroke();
+    // Une coulure de cire.
+    c.beginPath();
+    c.moveTo(x - 3.6, y - CANDLE + 3);
+    c.quadraticCurveTo(x - 1.5, y - CANDLE + 9, x - 0.5, y - CANDLE + 3);
+    c.fillStyle = "#fffdf6";
+    c.fill();
+    c.beginPath();
+    c.ellipse(x, y, 8, 3, 0, 0, TAU);
+    c.fillStyle = goldSide(c, x - 8, x + 8);
+    c.fill();
+    c.lineWidth = 1.5;
+    c.stroke();
+    if (level < 0.5) {
+      c.beginPath();
+      c.moveTo(x, y - CANDLE);
+      c.lineTo(x + 0.6, y - CANDLE - 4);
+      c.lineWidth = 1.4;
+      c.strokeStyle = "#2a1a20";
+      c.stroke();
+    }
+  }
   function chandelier(c, t, level, lightsOnly = false) {
     const a = swingAngle(t);
-    const R = CHANDELIER.rope;
+    const tips = chTips(t);
     c.save();
     c.translate(CHANDELIER.x, CHANDELIER.y);
     c.rotate(-a);
     c.lineJoin = "round";
     c.lineCap = "round";
-    if (!lightsOnly) {
-      // La chaîne.
-      for (let y = 6, i = 0; y < 74; y += 7, i += 1) {
-        c.beginPath();
-        c.ellipse(0, y, i % 2 ? 1.6 : 3, 4.2, 0, 0, TAU);
-        c.lineWidth = 3.4;
-        c.strokeStyle = INK;
-        c.stroke();
-        c.lineWidth = 1.7;
-        c.strokeStyle = "#e9b23a";
-        c.stroke();
-      }
-      const gold = (y1, y2) => {
-        const g = c.createLinearGradient(0, y1, 0, y2);
-        g.addColorStop(0, "#fff0a0");
-        g.addColorStop(0.55, "#f4c23a");
-        g.addColorStop(1, "#c9850f");
-        return g;
-      };
-      // Quatre chaînettes, de la couronne au grand anneau.
-      for (const [from, x, y] of [[-8, -36, R - 10], [8, 36, R - 10], [-18, -84, R - 1], [18, 84, R - 1]]) {
-        c.beginPath();
-        c.moveTo(from, R - 68);
-        c.lineTo(x, y);
-        c.lineWidth = 3;
-        c.strokeStyle = INK;
-        c.stroke();
-        c.lineWidth = 1.5;
-        c.strokeStyle = "#f2bd34";
-        c.stroke();
-      }
-      // La couronne où tout est pendu.
-      crown(c, 0, R - 66, 52, t);
-      // Sous l'anneau : les branches dorées qui se rejoignent au médaillon K.
-      for (const [x, bend] of [[-80, -72], [-38, -30], [38, 30], [80, 72]]) {
-        c.beginPath();
-        c.moveTo(x, R + 6);
-        c.bezierCurveTo(bend, R + 36, x * 0.25, R + 46, 0, R + 46);
-        c.lineWidth = 6;
-        c.strokeStyle = INK;
-        c.stroke();
-        c.lineWidth = 3.4;
-        c.strokeStyle = "#f2bd34";
-        c.stroke();
-      }
-      // Le grand anneau.
-      c.beginPath();
-      c.ellipse(0, R, 86, 12, 0, 0, TAU);
-      c.fillStyle = gold(R - 12, R + 12);
-      c.fill();
-      c.lineWidth = 2.6;
-      c.strokeStyle = INK;
-      c.stroke();
-      c.beginPath();
-      c.ellipse(0, R - 2, 74, 6, 0, 0, TAU);
-      c.fillStyle = "rgba(150, 82, 8, .55)";
-      c.fill();
-      // Les pampilles, qui tintent un peu à contretemps.
-      for (let i = 0; i < 9; i += 1) {
-        const x = -72 + i * 18;
-        const len = 9 + (i % 3) * 4;
-        const lag = Math.sin(t * 2.3 + i * 0.9) * 0.18 + a * 0.6;
-        c.save();
-        c.translate(x, R + 10);
-        c.rotate(lag);
-        c.beginPath();
-        c.moveTo(0, 0);
-        c.lineTo(0, len);
-        c.lineWidth = 1;
-        c.strokeStyle = "rgba(60, 30, 50, .7)";
-        c.stroke();
-        c.beginPath();
-        c.moveTo(0, len - 1);
-        c.quadraticCurveTo(4, len + 5, 0, len + 9);
-        c.quadraticCurveTo(-4, len + 5, 0, len - 1);
-        c.fillStyle = i % 2 ? "#ffd9f0" : "#f4fbff";
-        c.fill();
-        c.lineWidth = 1.1;
-        c.strokeStyle = INK;
-        c.stroke();
-        c.restore();
-      }
-      // Le médaillon K, et le cœur pendu dessous.
-      c.beginPath();
-      c.moveTo(0, R + 54);
-      c.lineTo(0, R + 64);
-      c.lineWidth = 2;
-      c.strokeStyle = INK;
-      c.stroke();
-      goldCoin(c, 0, R + 46, 12);
-      Art.heart(c, 0, R + 72, 16);
-      c.fillStyle = "#e3263a";
-      c.fill();
-      c.lineWidth = 1.6;
-      c.strokeStyle = INK;
-      c.stroke();
-      // Les bougies, debout sur l'anneau.
-      CH_CANDLES.forEach((x) => {
-        const base = R - 6 - (Math.abs(x) < 30 ? 3 : 0);
-        Art.roundRect(c, x - 4, base - 20, 8, 20, 2);
-        c.fillStyle = "#fff8ec";
-        c.fill();
-        c.lineWidth = 1.6;
-        c.strokeStyle = INK;
-        c.stroke();
-        c.beginPath();
-        c.ellipse(x, base, 7, 2.6, 0, 0, TAU);
-        c.fillStyle = "#f2bd34";
-        c.fill();
-        c.lineWidth = 1.4;
-        c.stroke();
-        if (level < 0.5) {
-          c.beginPath();
-          c.moveTo(x, base - 20);
-          c.lineTo(x + 0.5, base - 24);
-          c.lineWidth = 1.4;
-          c.strokeStyle = "#2a1a20";
-          c.stroke();
-        }
-      });
-    } else {
-      // Allumé : les flammes et leur halo.
+    if (lightsOnly) {
       c.save();
       c.globalCompositeOperation = "lighter";
-      halo(c, 0, R - 30, 150, 0.2 * level, haloColor());
+      halo(c, 0, CHANDELIER.rope - 30, 160, 0.22 * level, haloColor());
       c.restore();
-      CH_CANDLES.forEach((x, i) => {
-        const base = R - 6 - (Math.abs(x) < 30 ? 3 : 0);
+      tips.forEach((tip, i) => {
         c.save();
-        c.translate(x, base - 20);
+        c.translate(tip.x, tip.y - CANDLE);
         c.rotate(a);
-        flame(c, 0, 0, level * flick(t, i + 10), t, i + 10);
+        flame(c, 0, 0, level * flick(t, i + 10) * (tip.depth < 0 ? 0.85 : 1), t, i + 10);
         c.restore();
       });
+      // Les cristaux scintillent (l'heure commune choisit lesquels).
+      const n = Math.floor(t / 0.4);
+      const age = t - n * 0.4;
+      for (let k = 0; k < 2; k += 1) {
+        const tip = tips[Math.floor(seeded(n * 5 + k)() * tips.length)];
+        sparkle(c, tip.x + 3, tip.y + 12, (6 + 4 * level) * Math.sin((age / 0.4) * Math.PI), "#fffbe0");
+      }
+      c.restore();
+      return;
     }
+    // La chaîne, puis la couronne où tout est pendu.
+    for (let y = 6, i = 0; y < 62; y += 7, i += 1) {
+      c.beginPath();
+      c.ellipse(0, y, i % 2 ? 1.6 : 3, 4.2, 0, 0, TAU);
+      c.lineWidth = 3.4;
+      c.strokeStyle = INK;
+      c.stroke();
+      c.lineWidth = 1.7;
+      c.strokeStyle = "#e9b23a";
+      c.stroke();
+    }
+    crown(c, 0, 88, 40, t);
+    const ring = tips.filter((tip) => tip.tier === CH_LOWER).sort((p, q) => p.k - q.k);
+    const swags = ring.map((p, i) => [p, ring[(i + 1) % ring.length], i]);
+    const drawTip = (tip) => {
+      chArm(c, tip);
+      chCandle(c, tip, level);
+      drop(c, tip.x, tip.y + 3, tip.tier === CH_LOWER ? 8 : 5, t, tip.k + (tip.tier === CH_LOWER ? 10 : 0));
+    };
+    // Le fond (guirlandes et bras de derrière), le fût, puis le devant.
+    for (const [p, q, i] of swags) if ((p.depth + q.depth) / 2 < 0) swag(c, p, q, t, i);
+    tips.filter((tip) => tip.depth < 0).forEach(drawTip);
+    chStem(c);
+    tips.filter((tip) => tip.depth >= 0).forEach(drawTip);
+    for (const [p, q, i] of swags) if ((p.depth + q.depth) / 2 >= 0) swag(c, p, q, t, i);
+    // Le cœur au bout de la pointe.
+    c.beginPath();
+    c.moveTo(0, 220);
+    c.lineTo(0, 228);
+    c.lineWidth = 2;
+    c.strokeStyle = INK;
+    c.stroke();
+    Art.heart(c, 0, 238, 18);
+    c.fillStyle = "#e3263a";
+    c.fill();
+    c.lineWidth = 1.8;
+    c.strokeStyle = "#f6c73e";
+    c.stroke();
+    c.lineWidth = 1;
+    c.strokeStyle = INK;
+    c.stroke();
     c.restore();
   }
 
@@ -1795,6 +1930,7 @@
       windowLight(c);
       banners(c, image, t, crowd);
       PORTRAITS.forEach((p, i) => painting(c, p, i, t));
+      putCut(c, cutsFor(image).horn);
       plaque(c);
       records(c, image, t, dt);
       helmets(c, image, t, dt);
@@ -1840,6 +1976,7 @@
         cover(c, image, TRAP.x - TRAP.rx - 6, TRAP.y, TRAP.x + TRAP.rx + 6, 941);
         c.restore();
       }
+      if (image && crowd.some((p) => onGallery(p.body))) putCut(c, cutsFor(image).rail, 0.52 * night());
       drawBits(c, t, dt);
     });
     meals(ctx, t, crowd);

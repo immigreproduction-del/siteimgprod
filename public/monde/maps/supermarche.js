@@ -4,19 +4,24 @@
    Tout le magasin est en 2,5D (physics.js, zone walk auto) : sur le carrelage, ← / → vont de côté et ↑ / ↓
    vers le fond ou vers l'écran, et l'on rapetisse en s'éloignant (map.depth) ; la grande allée du milieu
    s'enfonce jusqu'au fond, où ↑ encore ouvre le rayon frais. Sauter fait un petit bond, sauf contre les rayons
-   du fond : un vrai saut, pour grimper sur le décor comme avant.
+   du fond : un vrai saut, pour grimper sur le décor comme avant (Espace ; ↑ y ouvre le rayon).
    Ce qui sert (↑ contre le rayon, la flèche jaune le dit) :
-   - le frigo des boissons, le congélateur, l'épicerie, les fruits et légumes : un rayon s'ouvre (inventaire.js),
-     chaque produit se paie en Kafpoints et file dans le sac, et le décor réagit (lumière froide, buée, un
-     produit qui saute). Manger ou boire depuis le sac (bouton en haut) remplit les jauges de faim et de soif ;
+   - le frigo des boissons, le congélateur, l'épicerie, les fruits et légumes : un rayon s'ouvre (inventaire.js)
+     et le meuble aussi (la porte vitrée du frigo pivote, la vitre du congélateur coulisse, l'étagère tremble) ;
+     il reste ouvert tant que la liste est affichée. Chaque produit se paie en Kafpoints : il sort du meuble,
+     vole jusqu'au-dessus de la tête de l'acheteur, le prix s'affiche, puis il file dans le sac (tout le lieu
+     le voit : Maps.share « achat »). Manger ou boire depuis le sac (bouton en haut) remplit les jauges ;
    - la palette (↓ pour s'y asseoir, après un saut) : la boulangerie, baguettes et tarte aux courges ;
    - les caisses : bip, rayon rouge, ticket ; les chariots : ils tremblent. S'asseoir (↓) sur les couvercles du
      congélateur, les comptoirs, les chariots et le bord du bac de fruits ;
    - les clients : leur rentrer dedans les fait parler.
-   La vie du magasin, la même chez tout le monde (réglée sur l'heure commune) : des clients poussent leur chariot
-   jusqu'au fond de l'allée puis passent en caisse, un gamin court aux bonbons, le magasinier remplit les rayons,
-   la caissière bipe derrière son comptoir, le sol mouillé fait glisser ; une annonce passe au haut-parleur
-   toutes les 50 s. Le son (sound.js, ambiance « supermarche ») : musique d'ascenseur, frigos, rumeur, bips.
+   La vie du magasin, la même chez tout le monde (réglée sur l'heure commune) : des clients poussent leur chariot,
+   se servent à leurs arrêts (le meuble s'ouvre, le produit tombe dans le chariot), puis passent en caisse où
+   leurs articles défilent sur le tapis jusqu'au scanner ; un gamin court aux pommes et aux bonbons, le
+   magasinier range son carton dans le rayon, la caissière bipe ; un chariot fou traverse le magasin (après
+   l'annonce), une pomme roule de l'étal, une mouche tourne autour des fruits, un reflet passe sur les vitres
+   du frigo ; le sol mouillé fait glisser ; une annonce passe au haut-parleur toutes les 50 s.
+   Tout le monde y est un peu plus grand qu'ailleurs (GROW). Le son (sound.js, ambiance « supermarche ») : musique d'ascenseur, frigos, rumeur, bips.
    Chemins : sol → palette → tarte → panier de baguettes → étagères → bocal de bonbons ; palette → couvercles du
    congélateur → rayon de gauche (planches) → auvent du frigo → pot de plantes, cartons ; sol → cartons → comptoir
    → bac de fruits → étagères de primeurs → frigo du fond ; cartons → chariots, rayon de droite, panier suspendu. */
@@ -46,6 +51,8 @@
     ctx.restore();
   };
   const sfx = (name, x, y, vol = 1) => A.sfx(name, P(x), P(y), vol);
+  // Ici, tout le monde (joueurs et clients) est dessiné un peu plus grand qu'ailleurs.
+  const GROW = 1.25;
 
   // ---------- Géométrie ----------
 
@@ -102,6 +109,7 @@
     back: (x) => P(backAt(x / K)),
     // Un vrai saut (vers les plateformes) depuis le pied des meubles, pas du fond de l'allée.
     leap: (x) => !inAisle(x),
+    upLeap: (x) => !SPOTS.some((spot) => spot.shelf && x >= P(spot.x1) && x < P(spot.x2)),
     scale: (y) => scaleAt(y / K),
   };
   const inAisle = (x) => x >= P(700) && x <= P(1002);
@@ -174,20 +182,19 @@
   function useSpot(person, spot, t) {
     fx[spot.id] = t;
     const x = person.body.x / K;
-    const where = spot.at;
+    const part = partOf(spot.id, x);
+    openPart(part, t, 2.4);
+    if (person.isMe && spot.shelf) myPart = { part, spot: spot.id, x };
     switch (spot.id) {
       case "frigo":
         sfx("thunk", x, FLOOR, 0.5);
         sfx("psst", x, FLOOR, 0.5);
-        burst("mist", 60, 560, 4, t, { spread: 40, up: 70 });
-        burst("mist", 170, 560, 4, t, { spread: 40, up: 70 });
-        burst("mist", 265, 560, 3, t, { spread: 30, up: 70 });
+        burst("mist", FROM(spot.id, x)[0], 520, 6, t, { spread: 60, up: 70 });
         break;
       case "congelo":
         sfx("thunk", x, FLOOR, 0.4);
         sfx("psst", x, FLOOR, 0.6);
-        burst("mist", 120, 575, 5, t, { spread: 160, up: 50 });
-        burst("mist", 320, 545, 4, t, { spread: 140, up: 50 });
+        burst("mist", FROM(spot.id, x)[0], 560, 7, t, { spread: 120, up: 60 });
         break;
       case "frais":
         sfx("psst", x, FLOOR, 0.4);
@@ -203,11 +210,11 @@
         break;
       default:
         sfx("pop", x, FLOOR, 0.6);
+        shook[spot.id] = t;
     }
-    say(`${spot.id}-${person.id}`, person.body.x / K, person.body.y / K - 118, pick(spot.lines, person, t), t, { dur: 2 });
-    const items = Inv()?.shelves[spot.shelf]?.items;
-    if (items) hop(items[Math.floor(t * 3 + hash(person.id)) % items.length], where[0], where[1], t);
-    if (person.isMe && spot.shelf) Inv()?.openShelf(spot.shelf, (id) => hop(id, where[0], where[1], performance.now() / 1000));
+    // (Pas de phrase pour moi : la liste du rayon s'ouvre, et le produit acheté flottera là.)
+    if (!person.isMe || !spot.shelf) say(`${spot.id}-${person.id}`, person.body.x / K, person.body.y / K - 118 * GROW * scaleAt(laneOf(person.body) / K), pick(spot.lines, person, t), t, { dur: 2 });
+    if (person.isMe && spot.shelf) Inv()?.openShelf(spot.shelf, (id) => bought(spot.id, x, id));
   }
 
   function sitOn(person, ground, t) {
@@ -221,7 +228,10 @@
       fx.pallet = t;
       sfx("thunk", x, 600, 0.4);
       say(`pallet-${person.id}`, x, 500, "Assis sur la palette. Pain frais, à ta gauche.", t, { dur: 2.4 });
-      if (person.isMe) Inv()?.openShelf("boulangerie", (id) => hop(id, 520, 480, performance.now() / 1000));
+      if (person.isMe) {
+        myPart = { part: "boulangerie", spot: "boulangerie", x };
+        Inv()?.openShelf("boulangerie", (id) => bought("boulangerie", x, id));
+      }
     } else if (ground === counterOne || ground === counterTwo) {
       fx.caisse = t;
       sfx("blip", x, 500, 0.7);
@@ -260,18 +270,18 @@
   const persoOf = (i) => LIST[i % LIST.length] || 0;
   const NPCS = [
     {
-      id: "mamie", name: "Mamie Kafette", look: { c: 5, e: 1, h: 0, p: persoOf(3) }, speed: 70, cart: ["lait", "baguette", "pomme"], offset: 0,
-      path: [[-80, 880, 0], [150, 808, 2.5, "Encore des pizzas…"], [850, 840, 0], [850, 640, 0], [830, 528, 6, "Le lait a encore augmenté."], [880, 660, 0], [1100, 870, 0], [1290, 806, 4.5, "Bonjour madame la caissière."], [-90, 905, 30]],
+      id: "mamie", name: "Mamie Kafette", look: { c: 5, e: 1, h: 0, p: persoOf(3) }, speed: 70, cart: true, offset: 0,
+      path: [[-80, 880, 0], [150, 808, 3, "Encore des pizzas…", "congelo:pizza"], [560, 700, 2.5, "Une baguette, pas trop cuite.", "boulangerie:baguette"], [850, 840, 0], [850, 640, 0], [830, 528, 6, "Le lait a encore augmenté.", "frais:lait"], [880, 660, 0], [1120, 672, 2.5, "Deux pommes.", "primeurs:pomme"], [1290, 806, 5, "Bonjour madame la caissière.", "pay"], [-90, 905, 30]],
       talk: ["Laisse-moi passer, jeune.", "De mon temps, le kebab coûtait 1 Kafpoint.", "Tu as vu le prix du lait ?"],
     },
     {
       id: "gamin", name: "Petit Kafou", look: { c: 2, e: 0, h: 1, p: persoOf(1) }, speed: 170, kid: true, offset: 21,
-      path: [[700, 524, 0], [830, 528, 0], [900, 700, 0], [1120, 672, 2, "Une pomme !"], [560, 690, 2.5, "DES BONBONS !"], [700, 900, 0], [800, 790, 0], [830, 528, 0], [690, 524, 40]],
+      path: [[700, 524, 0], [830, 528, 0], [900, 700, 0], [1120, 672, 2, "Une pomme !", "primeurs:pomme"], [560, 690, 2.5, "DES BONBONS !", "epicerie:bonbons"], [700, 900, 0], [800, 790, 0], [830, 528, 0], [690, 524, 40]],
       talk: ["Tu me donnes des Kafpoints ?", "Ma mère est au fond.", "J'ai pas volé de bonbons."],
     },
     {
-      id: "cadet", name: "Monsieur Kafé", look: { c: 7, e: 2, h: 3, p: persoOf(5) }, speed: 85, cart: ["pizza", "cola", "chips", "chips"], offset: 47,
-      path: [[990, 524, 0], [880, 528, 0], [870, 760, 0], [1100, 905, 3, "Pas de kebab en rayon ?"], [1320, 815, 4, "Je paie en Kafpoints."], [-90, 860, 26]],
+      id: "cadet", name: "Monsieur Kafé", look: { c: 7, e: 2, h: 3, p: persoOf(5) }, speed: 85, cart: true, offset: 47,
+      path: [[990, 524, 0], [880, 528, 0], [870, 760, 0], [170, 800, 2.5, "Un Kaf Cola, bien frais.", "frigo:cola"], [330, 790, 2.5, "Et une glace.", "congelo:glace"], [600, 690, 2.5, "Des chips au paprika.", "epicerie:chips"], [1100, 905, 3, "Pas de kebab en rayon ?"], [1320, 815, 5, "Je paie en Kafpoints.", "pay"], [-90, 860, 26]],
       talk: ["Tu connais le code wifi ?", "Je cherche les chips au paprika.", "Ce magasin est trop grand."],
     },
   ];
@@ -293,11 +303,13 @@
   for (const n of NPCS) {
     n.legs = [];
     let total = 0;
-    n.path.forEach(([x, y, wait = 0, line], i) => {
+    n.path.forEach(([x, y, wait = 0, line, act], i) => {
       const [nx, ny] = n.path[(i + 1) % n.path.length];
       const len = Math.hypot(nx - x, (ny - y) * 1.6);
       const walk = i === n.path.length - 1 ? 0.01 : len / (n.speed * (scaleAt(y) + scaleAt(ny)) / 2);
-      n.legs.push({ from: [x, y], to: [nx, ny], wait, line, walkStart: total + wait, end: total + wait + walk });
+      // act : « rayon:produit » (il se sert à cet arrêt) ou « pay » (il passe en caisse).
+      const take = act && act !== "pay" ? act.split(":") : null;
+      n.legs.push({ from: [x, y], to: [nx, ny], wait, line, take, pay: act === "pay", start: total, walkStart: total + wait, end: total + wait + walk });
       total += wait + walk;
     });
     n.period = total;
@@ -317,9 +329,11 @@
     const local = t + n.offset - lap * n.period;
     const leg = n.legs.find((l) => local < l.end) || n.legs[n.legs.length - 1];
     const d = Math.sign(leg.to[0] - leg.from[0]) || 1;
-    if (local < leg.walkStart) return { x: leg.from[0], y: leg.from[1], moving: false, d, leg, lap };
+    const idx = n.legs.indexOf(leg);
+    const since = local - leg.start;   // depuis l'arrivée à cet arrêt
+    if (local < leg.walkStart) return { x: leg.from[0], y: leg.from[1], moving: false, d, leg, lap, idx, since };
     const k = clamp((local - leg.walkStart) / (leg.end - leg.walkStart || 1), 0, 1);
-    return { x: leg.from[0] + (leg.to[0] - leg.from[0]) * k, y: leg.from[1] + (leg.to[1] - leg.from[1]) * k, moving: true, d, leg, lap };
+    return { x: leg.from[0] + (leg.to[0] - leg.from[0]) * k, y: leg.from[1] + (leg.to[1] - leg.from[1]) * k, moving: true, d, leg, lap, idx, since };
   }
 
   const topOf = (person) => window.WorldArt?.topOf?.(person) || 60;
@@ -339,9 +353,24 @@
     for (const n of NPCS) {
       const at = npcAt(n, t);
       if (!visit(n, at.lap)) { where.delete(n.id); continue; }
-      const s = scaleAt(at.y);
+      const s = scaleAt(at.y) * GROW;
       pose(n, at.moving, at.d, at.moving ? n.speed * (n.kid ? 1.8 : 1.4) : 0, dt);
       where.set(n.id, { x: P(at.x), y: P(at.y), s, d: at.d });
+      // À un arrêt où il se sert : le meuble s'ouvre et le produit vole jusqu'à lui (puis dans son chariot).
+      const tookKey = `${at.lap}-${at.idx}`;
+      if (!at.moving && at.leg.take && n.took !== tookKey) {
+        if (at.since < 1) startTake({ npc: n }, at.leg.take[0], at.leg.take[1], t - at.since + 0.4, 0, at.x);
+        n.took = tookKey;
+      }
+      // En caisse : ses articles passent un à un du chariot au tapis ; ensuite il repart avec un sac en papier.
+      n.items = cartOf(n, at);
+      const payIdx = n.legs.findIndex((l) => l.pay);
+      n.paid = payIdx >= 0 && (at.idx > payIdx || (at.idx === payIdx && at.moving));
+      if (at.idx === payIdx && !at.moving) {
+        belts.set(n.id, { items: n.items, start: t - at.since, x: at.x + at.d * 30, y: at.y - 40 });
+        n.items = n.items.filter((_, j) => at.since < BELT0 + j * BELT_STEP);
+        if (!n.items.length && at.since > BELT0) n.paid = true;
+      } else belts.delete(n.id);
       // Arrivé à une pause qui a sa phrase : il la dit (une fois par tour), avec sa petite voix.
       const key = `${at.lap}-${n.legs.indexOf(at.leg)}`;
       if (!at.moving && at.leg.line && n.said !== key) {
@@ -365,7 +394,7 @@
     const gap = goal - clerk.y;
     clerk.y += Math.sign(gap) * Math.min(Math.abs(gap), 12 * dt);
     const cy = clerk.y;
-    const cs = scaleAt(cy);
+    const cs = scaleAt(cy) * GROW;
     pose(CLERK, clerk.dozing ? Math.abs(gap) > 0.5 : Math.abs(swing) > 0.35, -1, 30, dt);
     CLERK.person.anim.asleep = nap(CLERK.person.anim.asleep, clerk.dozing && Math.abs(gap) < 0.5, dt);
     const cx = edgesAt(cy)[0] + 14;
@@ -374,6 +403,11 @@
       say("pnj-magasinier", cx, cy - topOf(CLERK.person) * cs / K - 30, CLERK.talk[Math.floor(t / 23) % CLERK.talk.length], t, { dur: 2.4 });
       sfx("thunk", cx, cy, 0.25);
     }
+    // Toutes les 9 s, il sort un produit de son carton et le pose dans le rayon de gauche.
+    if (Math.floor(t / 9) !== Math.floor((t - dt) / 9) && !clerk.dozing) {
+      const items = Inv()?.shelves.epicerie?.items || [];
+      if (items.length) hop(items[Math.floor(t / 9) % items.length], cx - 34, cy - 70 * cs, t);
+    }
     // La caissière se tourne vers le tapis puis vers le client.
     pose(CASHIER, false, Math.sin(t * 0.7) > 0 ? 1 : -1, 0, dt);
     CASHIER.person.anim.sleepy = 1 - (Sky()?.bustle(t) ?? 1);
@@ -381,7 +415,7 @@
   }
 
   // Un chariot en fil de fer devant son client, rempli de produits du magasin.
-  function drawCart(ctx, x, y, d, s, items) {
+  function drawCart(ctx, x, y, d, s, items, bag = false) {
     ctx.save();
     ctx.translate(x + d * 30 * s, y);
     ctx.scale(s * d, s);
@@ -390,6 +424,24 @@
       const image = Inv()?.icon?.(id, 48);
       if (image) ctx.drawImage(image, -18 + i * 8, -52 - (i % 2) * 5, 20, 20);
     });
+    // Payé : un sac en papier kraft, plein.
+    if (bag) {
+      ctx.fillStyle = "#c99a5e";
+      ctx.strokeStyle = "#2a1d33";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-14, -34);
+      ctx.lineTo(8, -34);
+      ctx.lineTo(10, -58);
+      ctx.lineTo(-16, -58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#a87d47";
+      ctx.fillRect(-16, -58, 26, 4);
+      const image = Inv()?.icon?.("baguette", 48);
+      if (image) ctx.drawImage(image, -6, -74, 16, 16);
+    }
     ctx.fillStyle = "rgba(210, 220, 232, .35)";
     ctx.strokeStyle = "#2a1d33";
     ctx.lineWidth = 2;
@@ -438,10 +490,12 @@
       ctx.rect(P(lo) - 6, 0, P(hi - lo) + 12, w.y + 4);
       ctx.clip();
     }
-    if (n.cart) drawCart(ctx, w.x, w.y, w.d, w.s, n.cart);
+    if (n.cart) drawCart(ctx, w.x, w.y, w.d, w.s, n.paid ? [] : n.items || [], n.paid);
     ctx.translate(w.x, w.y);
     ctx.scale(w.s, w.s);
     art.drawCharacter(ctx, n.person, 0, 0, now);
+    // Le magasinier porte son carton de produits contre lui.
+    if (n === CLERK && !clerk.dozing) crate3d(ctx, -18, -topOf(n.person) * 0.42);
     ctx.restore();
   }
 
@@ -487,6 +541,495 @@
     const lines = n === CLERK && clerk.dozing ? ["Zzz…", "Mmh… rupture de stock…", "Je ne dors pas. Je range."] : n.talk;
     say(`pnj-${n.id}`, w.x / K, w.y / K - topOf(n.person) * w.s / K - 30, pick(lines, person, t), t, { dur: 2.6 });
     sfx("chatter", w.x / K, w.y / K, 0.8);
+  }
+
+  // ---------- Les meubles qui s'ouvrent ----------
+  // Les trois portes vitrées du frigo (charnière à gauche ou à droite), les deux vitres du congélateur, et les
+  // rayons qui tremblent quand on y prend quelque chose (coordonnées de l'illustration).
+  const DOORS = [
+    { x1: 0, x2: 112, y1: 196, y2: 562, hinge: 0 },
+    { x1: 116, x2: 220, y1: 210, y2: 548, hinge: 1 },
+    { x1: 222, x2: 305, y1: 238, y2: 536, hinge: 1 },
+  ];
+  // Les vitres bombées des deux congélateurs, relevées sur l'illustration : le haut (back) et le bas (front) du
+  // verre, de gauche à droite, et seam, où la vitre de gauche rejoint celle de droite (fraction de la longueur).
+  const LIDS = {
+    lidL: { back: [[2, 586], [60, 574], [110, 566], [150, 562], [195, 566], [214, 578]], front: [[40, 628], [62, 640], [140, 624], [225, 606]], seam: 0.68 },
+    lidR: { back: [[178, 556], [230, 545], [277, 538], [310, 534], [350, 540], [392, 560]], front: [[232, 606], [300, 590], [360, 576], [408, 566]], seam: 0.45 },
+  };
+  const SHAKES = { epicerie: [478, 250, 214, 272], boulangerie: [462, 370, 156, 166], primeurs: [998, 410, 248, 240] };
+  const open = {};    // part → 0 (fermé) … 1 (grand ouvert)
+  const until = {};   // part → jusqu'à quand il reste ouvert
+  const shook = {};   // rayon → quand il a tremblé
+  let myPart = null;  // le meuble de la liste que j'ai ouverte
+  let lastCrowd = [];
+
+  const doorOf = (x) => (x < 114 ? 0 : x < 221 ? 1 : 2);
+  const partOf = (spotId, x) => (spotId === "frigo" ? `door${doorOf(x)}` : spotId === "congelo" ? (x < 226 ? "lidL" : "lidR") : spotId);
+  // D'où sort le produit, selon le meuble (et la porte ou la vitre la plus proche).
+  function FROM(spotId, x) {
+    if (spotId === "frigo") { const d = DOORS[doorOf(x)]; return [(d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2 + 40]; }
+    if (spotId === "congelo") return x < 226 ? [116, 580] : [318, 556];
+    return { epicerie: [585, 400], boulangerie: [530, 470], primeurs: [1120, 520], frais: [840, 470] }[spotId] || [836, 500];
+  }
+  function openPart(part, t, dur) {
+    if (part) until[part] = Math.max(until[part] ?? -9, t + dur);
+  }
+  function stepParts(t, dt) {
+    for (const part of Object.keys(until)) {
+      const goal = t < until[part] ? 1 : 0;
+      open[part] = (open[part] || 0) + (goal - (open[part] || 0)) * Math.min(1, dt * 8);
+    }
+  }
+  // Quelqu'un se sert à ce meuble : il s'ouvre (ou tremble), un peu de buée, le bruit qui va avec.
+  function serve(spotId, x, t, dur = 1.8) {
+    fx[spotId] = t;
+    openPart(partOf(spotId, x), t, dur);
+    const [fx0, fy0] = FROM(spotId, x);
+    if (spotId === "frigo" || spotId === "congelo" || spotId === "frais") {
+      sfx("psst", fx0, FLOOR, 0.35);
+      burst("mist", fx0, fy0, 4, t, { spread: 50, up: 60 });
+    } else {
+      shook[spotId] = t;
+      sfx("pop", fx0, FLOOR, 0.4);
+    }
+  }
+
+  const lerpPts = (points, f) => {
+    const x = points[0][0] + (points[points.length - 1][0] - points[0][0]) * f;
+    return [x, lerpLine(points, x)];
+  };
+  // La vitre du congélateur entre les fractions f1 et f2 de sa longueur.
+  function lidQuad(c, lid, f1, f2) {
+    const a = lerpPts(lid.back, f1);
+    const b = lerpPts(lid.back, f2);
+    const d = lerpPts(lid.front, f2);
+    const e = lerpPts(lid.front, f1);
+    c.beginPath();
+    c.moveTo(...a);
+    for (let f = f1; f < f2; f += 0.1) c.lineTo(...lerpPts(lid.back, f));
+    c.lineTo(...b);
+    c.lineTo(...d);
+    for (let f = f2; f > f1; f -= 0.1) c.lineTo(...lerpPts(lid.front, f));
+    c.lineTo(...e);
+    c.closePath();
+  }
+
+  // Une porte ouverte : l'intérieur s'éclaire, la vitre pivote vers nous (elle s'amincit et grandit côté libre).
+  function doors(c, t) {
+    DOORS.forEach((d, i) => {
+      const k = open[`door${i}`] || 0;
+      if (k < 0.01) return;
+      const angle = k * 1.35;
+      const w = d.x2 - d.x1;
+      const hx = d.hinge ? d.x2 : d.x1;
+      const fx1 = hx + (d.hinge ? -1 : 1) * w * Math.cos(angle);
+      const grow = Math.sin(angle) * 40;
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      c.fillStyle = `rgba(170, 225, 255, ${0.42 * k})`;
+      c.fillRect(d.x1 + 4, d.y1 + 4, w - 8, d.y2 - d.y1 - 8);
+      c.restore();
+      c.save();
+      c.lineJoin = "round";
+      c.beginPath();
+      c.moveTo(hx, d.y1);
+      c.lineTo(fx1, d.y1 - grow * 0.6);
+      c.lineTo(fx1, d.y2 + grow * 0.6);
+      c.lineTo(hx, d.y2);
+      c.closePath();
+      c.fillStyle = "rgba(205, 238, 255, .3)";
+      c.fill();
+      c.strokeStyle = "#c8d3dd";
+      c.lineWidth = 7;
+      c.stroke();
+      c.strokeStyle = "#2a1d33";
+      c.lineWidth = 2.4;
+      c.stroke();
+      // Un reflet en biais et la poignée, côté libre.
+      c.clip();
+      c.fillStyle = "rgba(255, 255, 255, .35)";
+      const mid = (hx + fx1) / 2;
+      c.beginPath();
+      c.moveTo(mid - 10, d.y1);
+      c.lineTo(mid + 6, d.y1);
+      c.lineTo(mid - 30, d.y2);
+      c.lineTo(mid - 46, d.y2);
+      c.closePath();
+      c.fill();
+      c.restore();
+      c.save();
+      c.fillStyle = "#e9eef3";
+      c.strokeStyle = "#2a1d33";
+      c.lineWidth = 2;
+      const hxh = fx1 + (d.hinge ? 8 : -8) * Math.cos(angle);
+      c.fillRect(hxh - 3, (d.y1 + d.y2) / 2 - 40, 6, 80);
+      c.strokeRect(hxh - 3, (d.y1 + d.y2) / 2 - 40, 6, 80);
+      c.restore();
+    });
+  }
+
+  // Une vitre de congélateur qui coulisse : la vitre de gauche glisse par-dessus sa voisine ; là où elle était, le froid se montre et la buée monte.
+  function lids(c, t) {
+    for (const [part, lid] of Object.entries(LIDS)) {
+      const k = open[part] || 0;
+      if (k < 0.01) continue;
+      const move = Math.min(lid.seam, 1 - lid.seam) * ease(Math.min(1, k));
+      // Le déplacement : la moyenne de celui du haut et du bas du verre (il suit la pente du meuble).
+      const shift = (points) => {
+        const [x0, y0] = lerpPts(points, 0);
+        const [x1, y1] = lerpPts(points, move);
+        return [x1 - x0, y1 - y0];
+      };
+      const [bx, by] = shift(lid.back);
+      const [fx2, fy2] = shift(lid.front);
+      const dx = (bx + fx2) / 2;
+      const dy = (by + fy2) / 2;
+      // L'ouverture : le froid, sans le reflet du verre.
+      c.save();
+      lidQuad(c, lid, 0, move);
+      c.clip();
+      c.globalCompositeOperation = "lighter";
+      c.fillStyle = `rgba(150, 215, 255, ${0.16 * k})`;
+      c.fillRect(0, 500, 420, 160);
+      c.restore();
+      // La vitre qui glisse, avec son cadre gris.
+      c.save();
+      c.translate(dx, dy);
+      lidQuad(c, lid, 0, lid.seam);
+      c.save();
+      c.clip();
+      // Du verre seulement : on voit toujours les produits au travers, avec deux reflets en biais.
+      c.fillStyle = "rgba(225, 244, 255, .14)";
+      c.fill();
+      c.fillStyle = "rgba(255, 255, 255, .5)";
+      for (const f of [0.18, 0.3]) {
+        const [gx, gy] = lerpPts(lid.back, f * lid.seam / 0.5);
+        c.beginPath();
+        c.moveTo(gx, gy + 4);
+        c.lineTo(gx + 8, gy + 4);
+        c.lineTo(gx + 20, gy + 50);
+        c.lineTo(gx + 12, gy + 50);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+      c.lineJoin = "round";
+      c.strokeStyle = "rgba(42, 29, 51, .6)";
+      c.lineWidth = 1.6;
+      c.stroke();
+      // Les deux montants de la vitre (gris, cernés), bien visibles : celui de gauche montre où s'ouvre le meuble.
+      c.lineCap = "round";
+      for (const f of [0, lid.seam]) {
+        const [ax, ay] = lerpPts(lid.back, f);
+        const [ex, ey] = lerpPts(lid.front, f);
+        c.beginPath();
+        c.moveTo(ax, ay);
+        c.lineTo(ex, ey);
+        c.strokeStyle = "#2a1d33";
+        c.lineWidth = 7;
+        c.stroke();
+        c.strokeStyle = "#9eabb9";
+        c.lineWidth = 4;
+        c.stroke();
+        c.strokeStyle = "rgba(255, 255, 255, .7)";
+        c.lineWidth = 1.2;
+        c.stroke();
+      }
+      c.restore();
+      if (Math.random() < k * 0.1) {
+        const [mx, my] = lerpPts(lid.back, Math.random() * move);
+        burst("mist", mx, my + 14, 1, t, { spread: 10, up: 50 });
+      }
+    }
+  }
+
+  // Le rayon où l'on vient de prendre quelque chose tremble un instant (on repeint ce bout de l'illustration).
+  function shakes(c, t) {
+    const image = salle();
+    if (!image) return;
+    const s = (image.naturalWidth || image.width) / 1672;
+    for (const [id, [x, y, w, h]] of Object.entries(SHAKES)) {
+      const age = t - (shook[id] ?? -9);
+      if (age < 0 || age > 0.6) continue;
+      const jx = Math.sin(age * 60) * 3 * (1 - age / 0.6);
+      c.drawImage(image, x * s, y * s, w * s, h * s, x + jx, y - Math.abs(jx) * 0.3, w, h);
+    }
+  }
+
+  // Un reflet qui balaie les vitres du frigo, toutes les 7 s.
+  function glint(c, t) {
+    const k = (t % 7) / 1.4;
+    if (k > 1) return;
+    c.save();
+    c.beginPath();
+    for (const d of DOORS) c.rect(d.x1 + 6, d.y1 + 6, d.x2 - d.x1 - 12, d.y2 - d.y1 - 12);
+    c.clip();
+    c.globalCompositeOperation = "lighter";
+    const x = -120 + k * 520;
+    c.fillStyle = "rgba(255, 255, 255, .18)";
+    c.beginPath();
+    c.moveTo(x, 190);
+    c.lineTo(x + 40, 190);
+    c.lineTo(x - 80, 570);
+    c.lineTo(x - 120, 570);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+
+  // ---------- Les achats qui volent ----------
+  // Le produit sort du meuble, monte au-dessus de la tête de l'acheteur, s'y arrête (le prix s'affiche pour moi)
+  // et file dans le sac ; pour un client, il tombe dans son chariot.
+  const takes = [];
+  const SPOT_IDS = ["frigo", "congelo", "epicerie", "boulangerie", "primeurs", "frais"];
+  function startTake(who, spotId, id, t, price = 0, x = 0) {
+    if (!Inv()?.products?.[id]) return;
+    serve(spotId, x, t);
+    takes.push({ who, id, at: t, price, from: FROM(spotId, x).map(P) });
+    if (takes.length > 12) takes.shift();
+  }
+  function bought(spotId, x, id) {
+    const t = lastT;
+    const me = lastCrowd.find((p) => p.isMe);
+    const price = Number(window.WorldHud?.state.shop?.[id]) || 0;
+    startTake({ person: me?.id }, spotId, id, t, price, me ? me.body.x / K : x);
+    Maps.share?.("achat", { i: id, s: spotId });
+  }
+  // Un autre joueur du lieu a acheté : on voit son produit voler jusqu'à lui (l'écho de mon propre achat est ignoré).
+  function onShare(o, state, at, person, t) {
+    if (o !== "achat" || !person || person.isMe || !state || typeof state.i !== "string" || !SPOT_IDS.includes(state.s)) return;
+    const when = Math.min(t, at);
+    if (t - when > 2) return;
+    startTake({ person: person.id }, state.s, state.i, when, 0, person.body.x / K);
+  }
+  // Ce qu'un client a dans son chariot à ce moment du tour : ce qu'il a déjà pris.
+  const cartOf = (n, at) => n.legs.filter((l, i) => l.take && (i < at.idx || (i === at.idx && at.since > 1.3))).map((l) => l.take[1]);
+
+  const ease = (k) => k * k * (3 - 2 * k);
+  function drawTakes(ctx, t) {
+    for (let i = takes.length - 1; i >= 0; i -= 1) {
+      const tk = takes[i];
+      const age = t - tk.at;
+      const npc = tk.who.npc;
+      const life = npc ? 1.25 : 1.75;
+      if (age > life) { takes.splice(i, 1); continue; }
+      if (age < 0) continue;
+      // Là où il va : au-dessus de la tête (joueur), ou dans le chariot (client).
+      let head;
+      if (npc) {
+        const w = where.get(npc.id);
+        if (!w) { takes.splice(i, 1); continue; }
+        head = npc.cart ? [w.x + w.d * 30 * w.s, w.y - 46 * w.s] : [w.x, w.y - topOf(npc.person) * w.s - 10];
+      } else {
+        const p = lastCrowd.find((q) => q.id === tk.who.person);
+        if (!p) { takes.splice(i, 1); continue; }
+        head = [p.body.x, p.body.y - topOf(p) * (p.depthScale || 1) - 64];   // au-dessus de son nom
+      }
+      const [sx, sy] = tk.from;
+      let x;
+      let y;
+      let size = 52;
+      let alpha = 1;
+      if (age < 0.25) {
+        const k = age / 0.25;
+        x = sx;
+        y = sy - 14 * k;
+        size = 52 * (0.3 + 0.7 * ease(k));
+      } else if (age < 0.85) {
+        const k = ease((age - 0.25) / 0.6);
+        x = sx + (head[0] - sx) * k;
+        y = sy - 14 + (head[1] - sy + 14) * k - Math.sin(k * Math.PI) * 70;
+      } else if (npc) {
+        const k = Math.min(1, (age - 0.85) / 0.4);
+        x = head[0];
+        y = head[1] + 10 * k;
+        size = 52 * (1 - 0.5 * k);
+        alpha = 1 - k;
+      } else if (age < 1.45) {
+        x = head[0];
+        y = head[1] + Math.sin((age - 0.85) * 9) * 3;
+        size = 56;
+      } else {
+        const k = (age - 1.45) / 0.3;
+        x = head[0];
+        y = head[1] + 30 * ease(k);
+        size = 56 * (1 - ease(k));
+        alpha = 1 - k * 0.5;
+        if (!tk.bagged && tk.price) {
+          tk.bagged = true;
+          document.getElementById("mondeBagOpen")?.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.35)" }, { transform: "scale(1)" }], { duration: 380, easing: "ease-out" });
+        }
+      }
+      const image = Inv()?.icon?.(tk.id, 96);
+      if (!image) continue;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      // Un petit éclat derrière lui pendant qu'il flotte au-dessus de la tête.
+      if (!npc && age > 0.8 && age < 1.5) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, size);
+        g.addColorStop(0, "rgba(255, 240, 160, .55)");
+        g.addColorStop(1, "rgba(255, 240, 160, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(x - size, y - size, size * 2, size * 2);
+        ctx.fillStyle = "#fff6c8";
+        for (let j = 0; j < 4; j += 1) {
+          const a = t * 3 + j * TAU / 4;
+          const r = size * 0.75;
+          ctx.fillRect(x + Math.cos(a) * r - 1.5, y + Math.sin(a) * r * 0.6 - 1.5, 3, 3);
+        }
+      }
+      ctx.translate(x, y);
+      ctx.rotate(age < 0.85 ? Math.sin(age * 10) * 0.25 : 0);
+      ctx.drawImage(image, -size / 2, -size / 2, size, size);
+      ctx.restore();
+      // Le prix qui monte, pour moi seul.
+      if (tk.price && age > 0.85 && age < 1.75) {
+        const k = (age - 0.85) / 0.9;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
+        ctx.font = "bold 15px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#2a1d33";
+        ctx.fillStyle = "#ffd23e";
+        ctx.strokeText(`−${tk.price} KP`, head[0], head[1] - 30 - k * 16);
+        ctx.fillText(`−${tk.price} KP`, head[0], head[1] - 30 - k * 16);
+        ctx.restore();
+      }
+    }
+  }
+
+  // ---------- La caisse des clients : les articles défilent sur le tapis ----------
+  const belts = new Map();   // client → { items, start }
+  const BELT0 = 0.6;
+  const BELT_STEP = 1;
+  let beltT = 0;
+  function belt(c, t) {
+    for (const [, b] of belts) {
+      b.items.forEach((id, j) => {
+        const start = b.start + BELT0 + j * BELT_STEP;
+        const age = t - start;
+        if (age >= 1.1 && beltT - start < 1.1 && beltT > 0) {
+          fx.caisse = t;
+          sfx("beep", 1340, 470, 0.55);
+        }
+        if (age < 0 || age > 1.3) return;
+        const image = Inv()?.icon?.(id, 64);
+        if (!image) return;
+        let x;
+        let y;
+        if (age < 0.4) {
+          const k = ease(age / 0.4);
+          x = b.x + (1440 - b.x) * k;
+          y = b.y + (482 - b.y) * k - Math.sin(k * Math.PI) * 60;
+        } else {
+          const k = Math.min(1, (age - 0.4) / 0.7);
+          x = 1440 + (1352 - 1440) * k;
+          y = 482;
+        }
+        c.save();
+        c.globalAlpha = age > 1.1 ? 1 - (age - 1.1) / 0.2 : 1;
+        c.drawImage(image, x - 18, y - 30, 36, 36);
+        c.restore();
+      });
+    }
+    beltT = t;
+  }
+
+  // Le magasinier porte son carton.
+  function crate3d(ctx, x, y) {
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.fillStyle = "#c08a4e";
+    ctx.strokeStyle = "#2a1d33";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.rect(x - 15, y - 11, 30, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#d9a86a";
+    ctx.beginPath();
+    ctx.moveTo(x - 15, y - 11);
+    ctx.lineTo(x - 10, y - 17);
+    ctx.lineTo(x + 20, y - 17);
+    ctx.lineTo(x + 15, y - 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#e8d7a8";
+    ctx.fillRect(x - 3, y - 11, 6, 22);
+    ctx.restore();
+  }
+
+  // ---------- Petits riens du magasin ----------
+  // Un chariot fou traverse le carrelage de droite à gauche, juste après l'annonce qui le signale.
+  const RUN_Y = 885;
+  const runawayAt = (t) => {
+    const slot = Math.floor(t / 50);
+    const k = (t % 50 - 3) / 7;
+    return ANNOUNCES[slot % ANNOUNCES.length].includes("chariot s'est échappé") && k >= 0 && k <= 1 ? 1720 - k * 1800 : null;
+  };
+  let runRattle = 0;
+  function runaway(ctx, t, crowd, front) {
+    const x = runawayAt(t);
+    if (x === null) return;
+    const s = scaleAt(RUN_Y) * GROW;
+    const w = { x: P(x), y: P(RUN_Y) + Math.sin(t * 30) * 1.2, s };
+    if (inFront(w, crowd) !== front) return;
+    if (!front) {
+      if (t - runRattle > 0.35) { runRattle = t; sfx("cart", x, RUN_Y, 0.45); }
+      for (const p of crowd) {
+        const lane = laneOf(p.body);
+        if (!p.body.aisle || Math.abs(p.body.x - w.x) > 34 || Math.abs(lane - w.y) > 26) continue;
+        if (t - (talked.get(`run-${p.id}`) ?? -9) < 3) continue;
+        talked.set(`run-${p.id}`, t);
+        sfx("thunk", x, RUN_Y, 0.6);
+        say(`run-${p.id}`, p.body.x / K, p.body.y / K - 118 * GROW * scaleAt(lane / K), ["Aïe !", "Il ne s'arrête pas.", "Chariot fou. Noté."][hash(p.id + Math.floor(t)) % 3], t, { dur: 1.6 });
+      }
+    }
+    ctx.save();
+    ctx.translate(w.x, w.y);
+    ctx.rotate(Math.sin(t * 17) * 0.03);
+    ctx.translate(-w.x, -w.y);
+    drawCart(ctx, w.x, w.y, -1, s, ["pizza", "chips"]);
+    ctx.restore();
+  }
+
+  // Une pomme roule de l'étal toutes les 37 s.
+  function apple(c, t) {
+    const age = t % 37;
+    if (age > 2.6) return;
+    if (age < 0.05 && Math.floor(t / 37) !== Math.floor((t - 0.1) / 37)) sfx("pop", 1150, 600, 0.35);
+    const image = Inv()?.icon?.("pomme", 48);
+    if (!image) return;
+    const fall = Math.min(1, age / 0.55);
+    const x = 1150 - age * 70;
+    const y = age < 0.55 ? 600 + fall * fall * 200 : 800 - Math.abs(Math.sin((age - 0.55) * 6)) * 26 * Math.max(0, 1 - (age - 0.55) / 1.2);
+    c.save();
+    c.globalAlpha = age > 2.2 ? 1 - (age - 2.2) / 0.4 : 1;
+    c.translate(x, y - 14);
+    c.rotate(-age * 5);
+    c.drawImage(image, -15, -15, 30, 30);
+    c.restore();
+  }
+
+  // Une mouche qui tourne autour des fruits.
+  function fly(c, t) {
+    const x = 1110 + 60 * Math.sin(t * 1.7) + 20 * Math.sin(t * 5.3);
+    const y = 470 + 30 * Math.sin(t * 2.3) + 10 * Math.cos(t * 7);
+    c.save();
+    c.fillStyle = "rgba(230, 240, 255, .7)";
+    const flap = 2 + Math.abs(Math.sin(t * 60)) * 3;
+    c.beginPath();
+    c.ellipse(x - 2, y - 3, 2.5, flap, -0.4, 0, TAU);
+    c.ellipse(x + 2, y - 3, 2.5, flap, 0.4, 0, TAU);
+    c.fill();
+    c.fillStyle = "#1c1424";
+    c.beginPath();
+    c.arc(x, y, 2.6, 0, TAU);
+    c.fill();
+    c.restore();
   }
 
   // ---------- Le sol mouillé ----------
@@ -539,7 +1082,7 @@
       slipped.set(p.id, t);
       sfx("squeak", b.x / K, b.y / K, 0.8);
       burst("drop", b.x / K, b.y / K - 4, 6, t, { spread: 30, up: 120 });
-      say(`slip-${p.id}`, b.x / K, b.y / K - 118 * scaleAt(b.y / K), ["Oups.", "Ça glisse.", "Sol mouillé. Noté."][hash(p.id + Math.floor(t)) % 3], t, { dur: 1.6 });
+      say(`slip-${p.id}`, b.x / K, b.y / K - 118 * GROW * scaleAt(b.y / K), ["Oups.", "Ça glisse.", "Sol mouillé. Noté."][hash(p.id + Math.floor(t)) % 3], t, { dur: 1.6 });
     }
   }
 
@@ -547,9 +1090,33 @@
 
   let lastT = 0;
   const upHeld = new Map();
+  // Suis-je encore devant le meuble dont la liste est ouverte (un peu de marge, pour ne pas la fermer au moindre pas) ?
+  function nearPart(me, mine) {
+    const b = me?.body;
+    if (!b) return false;
+    if (mine.spot === "boulangerie") return b.ground === pallet || (Math.abs(b.x / K - mine.x) < 60 && b.y < P(640));
+    const lane = laneOf(b);
+    if (mine.spot === "frais") return Boolean(b.aisle) && lane <= P(BACK) + 30;
+    const spot = SPOTS.find((s) => s.id === mine.spot);
+    return Boolean(spot) && b.x >= P(spot.x1 - 20) && b.x <= P(spot.x2 + 20) && Math.abs(b.x / K - mine.x) < 140
+      && (b.hop || !b.aisle || lane <= P(backAt(b.x / K)) + 30);
+  }
+  function closeMine() {
+    if (document.getElementById("mondeShelf")?.hidden === false) Inv()?.closeShelf();
+    myPart = null;
+  }
+
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
+    lastCrowd = crowd;
+    // Ma liste de rayon encore affichée : son meuble reste ouvert.
+    const shelfShown = document.getElementById("mondeShelf")?.hidden === false;
+    if (myPart && !shelfShown) myPart = null;
+    // M'éloigner du meuble referme sa liste : on n'achète que devant le rayon.
+    if (myPart && !nearPart(crowd.find((p) => p.isMe), myPart)) closeMine();
+    if (myPart) openPart(myPart.part, t, 0.3);
+    stepParts(t, dt);
     watch(crowd, {
       sit: (person, ground) => sitOn(person, ground, t),
     });
@@ -577,13 +1144,21 @@
     bumps(crowd, t);
     const now = performance.now();
     onImage(ctx, (c) => {
+      shakes(c, t);
       lights(c, t);
+      glint(c, t);
+      doors(c, t);
+      lids(c, t);
       frigoLight(c, t);
       checkout(c, t);
       carts(c, t);
       wetFloor(c, t);
+      apple(c, t);
+      fly(c, t);
     });
     drawCashier(ctx, now);
+    onImage(ctx, (c) => belt(c, t));
+    runaway(ctx, t, crowd, false);
     for (const n of walkers()) if (!inFront(where.get(n.id), crowd)) drawNpc(ctx, n, now);
     onImage(ctx, (c) => drawBits(c, t, dt));
   }
@@ -731,13 +1306,15 @@
     // Les clients qui passent devant un joueur plus au fond qu'eux.
     const now = performance.now();
     for (const n of walkers()) if (inFront(where.get(n.id), crowd)) drawNpc(ctx, n, now);
+    runaway(ctx, t, crowd, true);
+    drawTakes(ctx, t);
     bubbles.draw(ctx, t);
     A.hints(ctx, t, crowd, [], (me) => SEATS.includes(me.body.ground));
     // Contre un rayon (ou tout au fond de l'allée), immobile : ↑ l'ouvre.
     const me = crowd.find((p) => p.isMe);
     const b = me?.body;
-    if (b && !b.hop && Math.abs(b.vx) < 30 && Math.abs(b.vy) < 30 && (atBack(b) || shelfAt(b))) {
-      A.chip(ctx, b.x, b.y - 92 * scaleAt(b.y / K) + Math.sin(t * 6) * 4, -1);
+    if (b && !b.hop && document.getElementById("mondeShelf")?.hidden !== false && Math.abs(b.vx) < 30 && Math.abs(b.vy) < 30 && (atBack(b) || shelfAt(b))) {
+      A.chip(ctx, b.x, b.y - 92 * GROW * scaleAt(b.y / K) + Math.sin(t * 6) * 4, -1);
     }
   }
 
@@ -767,7 +1344,7 @@
     spawn: { x: P(150), y: P(FLOOR), d: 1 },
     surfaces,
     climbs: [ZONE],
-    depth: (y, body) => scaleAt(y === null ? backAt(body.x / K) : y / K),
+    depth: (y, body) => GROW * scaleAt(y === null ? backAt(body.x / K) : y / K),
     exits: [
       // Le bord gauche : on ressort devant la porte de la laverie, sur les Toits.
       { side: "left", to: "toits", spawn: { x: 567, y: 631, d: 1 } },
@@ -775,5 +1352,8 @@
     paintSky,
     animate,
     animateFront,
+    onShare,
+    // En quittant le magasin, la liste d'un rayon ouverte se ferme.
+    leave: closeMine,
   });
 })();

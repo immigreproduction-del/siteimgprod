@@ -30,6 +30,7 @@
   }
   // De la vapeur qui ondule (moins quand il n'en reste plus beaucoup).
   function steam(ctx, y, spread, level) {
+    if (window.WorldArt?.measuring?.()) return; // la vapeur ne compte pas dans la prise (art.js, gripOf)
     if (level < 0.05) return;
     const t = clock();
     ctx.save();

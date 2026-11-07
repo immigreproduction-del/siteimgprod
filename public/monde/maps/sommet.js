@@ -53,7 +53,7 @@
   const FRONT = 570;    // le premier plan, au bord des nuages
   // Les bords du sentier à chaque profondeur [y, gauche, droite] : il monte en biais vers la pointe.
   const EDGES = [
-    [298, 340, 552], [320, 345, 568], [345, 395, 590], [370, 440, 610], [395, 480, 640], [420, 520, 660], [435, 545, 860],
+    [298, 340, 552], [320, 345, 568], [345, 395, 590], [370, 440, 610], [395, 480, 640], [420, 520, 660], [433, 540, 662], [435, 545, 860],
     // Au milieu, le sentier passe par-dessus le tas de neige (les traces y montent), pas à travers.
     [445, 600, 960], [455, 690, 1010], [470, 945, 1040], [490, 1000, 1070], [510, 1035, 1130], [530, 1075, 1190],
     [550, 1120, W - 14], [570, 1150, W - 14],
@@ -621,60 +621,254 @@
 
   // ---------- Les oiseaux ----------
 
-  // Un oiseau vu de côté, les ailes à l'angle donné (0 : planées, + : levées).
-  function bird(c, x, y, size, d, flap, bank, colors) {
-    c.save();
-    c.translate(x, y);
-    c.scale(d * size / 20, size / 20);
-    c.rotate(bank);
-    c.fillStyle = colors.body;
-    c.strokeStyle = INK;
-    c.lineWidth = 1.4;
-    c.lineJoin = "round";
-    // L'aile du fond, puis le corps, puis l'aile de devant.
-    for (const back of [true, false]) {
-      const lift = flap * (back ? 0.8 : 1);
+  // Dessinés à l'encre comme le décor : un corps en goutte (ventre plus sombre), une tête ronde avec son œil, le bec,
+  // une queue en éventail et deux ailes à « doigts » (les rémiges écartées au bout) qui battent ; l'aile du fond
+  // est plus sombre. Repère : l'oiseau regarde vers +x, environ 50 unités du bout de la queue au bec.
+  const EAGLE = {
+    body: "#6a4326", dark: "#3c2415", light: "#9a683a", belly: "#4e301b", head: "#d9a64e", nape: "#b07a34",
+    beak: "#f4c531", hook: "#3b2a1f", tail: "#5a3820", band: "#d8c9a8", foot: "#f2c230", eye: "#f2a51f",
+    span: 36, chord: 13, fingers: 6, headR: 5.2, unit: 26, brow: true,
+  };
+  const CHOUGH = {
+    body: "#25222f", dark: "#121019", light: "#4a4766", belly: "#1c1a25", head: "#25222f", nape: "#25222f",
+    beak: "#ffd43f", hook: "#e7b11d", tail: "#201d29", band: null, foot: "#e4432f", eye: "#140f12",
+    span: 27, chord: 9, fingers: 5, headR: 4.6, unit: 20, brow: false,
+  };
+
+  // Une aile vue à plat dans son repère : x le long de l'envergure (0 à l'épaule), y vers le bord de fuite.
+  function wingShape(c, k, far) {
+    const L = k.span;
+    const h = k.chord;
+    // Les rémiges du bout, écartées en éventail, la plus longue au milieu.
+    c.fillStyle = k.dark;
+    for (let i = k.fingers - 1; i >= 0; i -= 1) {
+      const u = i / (k.fingers - 1);
+      const bx = L * 0.6;
+      const by = -h * 0.3 + u * h * 0.78;
+      const tx = L * (0.88 + 0.12 * Math.sin(Math.PI * (0.25 + 0.6 * u)));
+      const ty = -h * 0.42 + u * h * 1.1;
+      const w = h * 0.11;
       c.beginPath();
-      c.moveTo(-3, -1);
-      c.quadraticCurveTo(-6, -8 - lift * 10, -16 + (back ? 3 : 0), -10 - lift * 14);
-      c.quadraticCurveTo(-8, -3 - lift * 4, 4, -1);
+      c.moveTo(bx, by - w);
+      c.quadraticCurveTo((bx + tx) / 2, (by + ty) / 2 - w * 1.4, tx, ty);
+      c.quadraticCurveTo((bx + tx) / 2 + 1, (by + ty) / 2 + w * 1.4, bx, by + w);
       c.closePath();
-      c.globalAlpha = back ? 0.75 : 1;
       c.fill();
       c.stroke();
-      c.globalAlpha = 1;
-      if (back) {
-        c.beginPath();
-        c.ellipse(0, 0, 11, 3.6, 0, 0, TAU);
-        c.fill();
-        c.stroke();
-        // La queue.
-        c.beginPath();
-        c.moveTo(-10, -1);
-        c.lineTo(-16, -3);
-        c.lineTo(-16, 3);
-        c.closePath();
-        c.fill();
-        c.stroke();
-        c.fillStyle = colors.head || colors.body;
-        c.beginPath();
-        c.arc(10, -1.5, 3.2, 0, TAU);
-        c.fill();
-        c.stroke();
-        c.fillStyle = colors.beak;
-        c.beginPath();
-        c.moveTo(12.6, -2.4);
-        c.lineTo(17, -0.6);
-        c.lineTo(12.4, 0.2);
-        c.closePath();
-        c.fill();
-        c.fillStyle = colors.body;
-      }
     }
+    // Le bras : bord d'attaque bombé jusqu'au poignet, bord de fuite festonné (les rémiges secondaires).
+    c.fillStyle = far ? k.belly : k.body;
+    c.beginPath();
+    c.moveTo(-1, -h * 0.3);
+    c.quadraticCurveTo(L * 0.3, -h * 0.66, L * 0.68, -h * 0.4);
+    c.quadraticCurveTo(L * 0.74, h * 0.05, L * 0.66, h * 0.58);
+    const n = 4;
+    for (let j = 0; j < n; j += 1) {
+      const xa = L * 0.66 * (1 - j / n);
+      const xb = L * 0.66 * (1 - (j + 1) / n);
+      c.quadraticCurveTo((xa + xb) / 2, h * 0.88, xb, h * 0.52);
+    }
+    c.closePath();
+    c.fill();
+    c.stroke();
+    if (far) return;
+    // Les couvertures, plus claires le long du bord d'attaque, et la ligne des secondaires.
+    c.save();
+    c.clip();
+    c.fillStyle = k.light;
+    c.beginPath();
+    c.moveTo(-2, -h * 0.4);
+    c.quadraticCurveTo(L * 0.3, -h * 0.72, L * 0.7, -h * 0.5);
+    c.lineTo(L * 0.66, h * 0.02);
+    c.quadraticCurveTo(L * 0.3, -h * 0.1, -2, h * 0.08);
+    c.closePath();
+    c.fill();
+    c.restore();
+    c.save();
+    c.lineWidth *= 0.6;
+    c.beginPath();
+    c.moveTo(L * 0.05, h * 0.12);
+    c.quadraticCurveTo(L * 0.32, -h * 0.02, L * 0.64, h * 0.06);
+    c.stroke();
     c.restore();
   }
-  const EAGLE = { body: "#5a3a26", head: "#c89a4c", beak: "#f2c230" };
-  const CHOUGH = { body: "#1d1a24", beak: "#ffd23e" };
+  // Place une aile : levée (lift > 0) ou baissée, ramenée vers l'arrière, raccourcie quand elle pointe vers nous.
+  function wing(c, k, sx, sy, lift, far) {
+    const vx = -0.6;
+    const vy = -Math.sin(lift);
+    const len = Math.hypot(vx, vy);
+    const ux = vx / len;
+    const uy = vy / len;
+    // Le bord d'attaque reste devant (vers +x) : on choisit la perpendiculaire en conséquence.
+    const [px, py] = vy < 0 ? [uy, -ux] : [-uy, ux];
+    c.save();
+    c.translate(sx, sy);
+    c.transform(ux * len, uy * len, px, py, 0, 0);
+    wingShape(c, k, far);
+    c.restore();
+  }
+  // L'aile repliée d'un oiseau posé.
+  function foldedWing(c, k) {
+    c.fillStyle = k.body;
+    c.beginPath();
+    c.moveTo(7, -4);
+    c.quadraticCurveTo(-4, -8, -21, -1.5);
+    c.quadraticCurveTo(-8, 3.5, 6, 1.5);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = k.light;
+    c.beginPath();
+    c.moveTo(6, -3.4);
+    c.quadraticCurveTo(-2, -6.5, -9, -4.2);
+    c.quadraticCurveTo(-2, -2.4, 5, -1);
+    c.closePath();
+    c.fill();
+    c.save();
+    c.lineWidth *= 0.6;
+    c.beginPath();
+    c.moveTo(-8, -2.6);
+    c.lineTo(-19, -1.2);
+    c.moveTo(-8, -0.6);
+    c.lineTo(-17, 0.2);
+    c.stroke();
+    c.restore();
+  }
+  // L'oiseau entier. flap : l'angle des ailes (0 : planées en V léger, + : levées, - : baissées).
+  function bird(c, x, y, size, d, flap, bank, k, perched = false) {
+    const s = size / k.unit;
+    c.save();
+    c.translate(x, y);
+    c.scale(d * s, s);
+    c.rotate(bank);
+    c.strokeStyle = INK;
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    c.lineWidth = Math.max(0.9, 1.5 * s) / s;
+    const lift = 0.45 + flap * 1.2;
+    if (!perched) wing(c, k, 1, -4.5, lift + 0.18, true);
+    // La queue en éventail, avec sa barre claire chez l'aigle.
+    c.fillStyle = k.tail;
+    c.beginPath();
+    c.moveTo(-12, -3);
+    c.lineTo(-25, -5.5);
+    c.quadraticCurveTo(-28.5, 0.5, -25, 5.5);
+    c.lineTo(-12, 3);
+    c.closePath();
+    c.fill();
+    if (k.band) {
+      c.save();
+      c.clip();
+      c.fillStyle = k.band;
+      c.fillRect(-28.5, -7, 3.2, 14);
+      c.restore();
+    }
+    c.stroke();
+    // Les pattes : rentrées sous le ventre en vol, dépliées une fois posé.
+    c.fillStyle = k.foot;
+    if (perched) {
+      c.save();
+      c.strokeStyle = k.foot;
+      c.lineWidth = Math.max(1, 1.6 * s) / s;
+      c.beginPath();
+      c.moveTo(-2, 4);
+      c.lineTo(-3, 11);
+      c.lineTo(0, 11.5);
+      c.moveTo(2, 4);
+      c.lineTo(2, 11);
+      c.lineTo(5, 11.5);
+      c.stroke();
+      c.restore();
+    } else {
+      c.beginPath();
+      c.ellipse(-7, 5.2, 3.2, 1.8, -0.3, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
+    // Le corps : dos en courbe, poitrine ronde, ventre plus sombre.
+    c.fillStyle = k.body;
+    c.beginPath();
+    c.moveTo(13, -5);
+    c.bezierCurveTo(6, -9.5, -6, -7.5, -14, -3);
+    c.lineTo(-14, 3);
+    c.bezierCurveTo(-6, 8.5, 8, 8, 14, 1);
+    c.closePath();
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = k.belly;
+    c.beginPath();
+    c.ellipse(-1, 7.5, 16, 4.6, -0.08, 0, TAU);
+    c.fill();
+    c.fillStyle = k.light;
+    c.globalAlpha *= 0.55;
+    c.beginPath();
+    c.ellipse(1, -6.6, 10, 2, -0.05, 0, TAU);
+    c.fill();
+    c.restore();
+    c.stroke();
+    // La tête, la nuque dorée de l'aigle, l'œil (sourcil froncé chez l'aigle) et le bec.
+    const hx = 13;
+    const hy = -4.2;
+    c.fillStyle = k.head;
+    c.beginPath();
+    c.arc(hx, hy, k.headR, 0, TAU);
+    c.fill();
+    if (k.nape !== k.head) {
+      c.save();
+      c.clip();
+      c.fillStyle = k.nape;
+      c.beginPath();
+      c.ellipse(hx - 4, hy + 3, 5, 4, 0.3, 0, TAU);
+      c.fill();
+      c.restore();
+    }
+    c.stroke();
+    c.fillStyle = k.beak;
+    c.beginPath();
+    if (k.brow) {
+      // Le bec crochu, jaune à la base, sombre au bout.
+      c.moveTo(16.4, -6.4);
+      c.quadraticCurveTo(22, -6.6, 22.6, -2.6);
+      c.quadraticCurveTo(22.2, -1.2, 20.8, -2.2);
+      c.quadraticCurveTo(19.6, -2.6, 16.6, -1.6);
+    } else {
+      // Le long bec fin et arqué du choucas.
+      c.moveTo(16.6, -5.2);
+      c.quadraticCurveTo(21.5, -5, 24.4, -1.6);
+      c.quadraticCurveTo(21, -2.4, 16.8, -2.4);
+    }
+    c.closePath();
+    c.fill();
+    if (k.brow) {
+      c.save();
+      c.clip();
+      c.fillStyle = k.hook;
+      c.fillRect(20.2, -8, 4, 8);
+      c.restore();
+    }
+    c.stroke();
+    c.fillStyle = k.brow ? k.eye : "#f6f2ea";
+    c.beginPath();
+    c.arc(hx + 1.8, hy - 1, k.brow ? 1.5 : 1.25, 0, TAU);
+    c.fill();
+    c.fillStyle = INK;
+    c.beginPath();
+    c.arc(hx + 2.2, hy - 1, k.brow ? 0.8 : 0.85, 0, TAU);
+    c.fill();
+    if (k.brow) {
+      c.save();
+      c.lineWidth *= 1.2;
+      c.beginPath();
+      c.moveTo(hx - 0.6, hy - 3.4);
+      c.lineTo(hx + 4.4, hy - 2.2);
+      c.stroke();
+      c.restore();
+    }
+    if (perched) foldedWing(c, k);
+    else wing(c, k, 3, -3.5, lift, false);
+    c.restore();
+  }
   // L'aigle tourne au-dessus du vide, à gauche ; il bat des ailes trois fois de temps en temps.
   function eagleAt(t) {
     const a = (t / 38) * TAU;
@@ -682,18 +876,18 @@
     const y = 170 + 46 * Math.sin(a) + 12 * Math.sin(t * 0.4);
     const d = Math.sin(a) > 0 ? -1 : 1;
     const beat = mod(t, 13) < 1.2 ? Math.sin(mod(t, 13) * 16) * 0.8 : 0.05 * Math.sin(t * 2);
-    return { x, y, d, flap: beat, bank: 0.12 * Math.cos(a) * d, size: 26 - 6 * Math.sin(a) };
+    return { x, y, d, flap: beat, bank: 0.12 * Math.cos(a) * d, size: 31 - 8 * Math.sin(a) };
   }
   // Les choucas jouent dans le vent au-dessus de la crête (des huit, des piqués) ; de temps en temps l'un se pose
   // sur la longue-vue, et file si quelqu'un s'en approche.
-  const PERCH = { x: 516, y: 216, every: 80, stay: 26 };
+  const PERCH = { x: 516, y: 214.5, every: 80, stay: 26 };
   function choughAt(i, t) {
     const p = t * (0.31 + i * 0.07) + i * 2.1;
     const x = 690 + 130 * Math.sin(p) + 40 * Math.sin(p * 2.3 + i);
     const y = 205 + 45 * Math.sin(p * 2) + 14 * Math.sin(t * 1.3 + i);
     const vx = Math.cos(p) * 130 + Math.cos(p * 2.3 + i) * 92;
     const flap = mod(t + i * 1.7, 4.2) < 0.7 ? Math.sin(t * 24 + i) * 0.9 : 0.1 * Math.sin(t * 3 + i);
-    return { x, y, d: vx >= 0 ? 1 : -1, flap, bank: -0.25 * Math.sin(p * 2), size: 11 };
+    return { x, y, d: vx >= 0 ? 1 : -1, flap, bank: -0.25 * Math.sin(p * 2), size: 15 };
   }
   let scared = -99;
   function perchState(t, crowd) {
@@ -708,7 +902,7 @@
     const hop = k > 0.98 && mod(into, 5.3) < 0.3 ? -4 * Math.sin(mod(into, 5.3) / 0.3 * Math.PI) : 0;
     return {
       x: from.x + (PERCH.x - from.x) * k, y: from.y + (PERCH.y - from.y) * k + hop, d: k > 0.98 ? (mod(into, 9) < 4.5 ? -1 : 1) : from.d,
-      flap: k > 0.98 ? -0.4 : Math.sin(t * 22) * 0.9, bank: 0, size: 11, perched: k > 0.98,
+      flap: k > 0.98 ? -0.4 : Math.sin(t * 22) * 0.9, bank: 0, size: 15, perched: k > 0.98,
     };
   }
   let cawAt = -99;
@@ -723,20 +917,7 @@
       bird(c, b.x, b.y, b.size, b.d, b.flap, b.bank, CHOUGH);
     }
     const perched = perchState(t, crowd);
-    if (perched) {
-      bird(c, perched.x, perched.y, perched.size, perched.d, perched.flap, perched.bank, CHOUGH);
-      if (perched.perched) {
-        // Les pattes rouges, posées sur le tube.
-        c.strokeStyle = "#e0402e";
-        c.lineWidth = 1.2;
-        c.beginPath();
-        c.moveTo(perched.x - 1, perched.y + 3);
-        c.lineTo(perched.x - 1, perched.y + 7);
-        c.moveTo(perched.x + 2, perched.y + 3);
-        c.lineTo(perched.x + 2, perched.y + 7);
-        c.stroke();
-      }
-    }
+    if (perched) bird(c, perched.x, perched.y, perched.size, perched.d, perched.flap, perched.bank, CHOUGH, perched.perched);
     c.globalAlpha = 1;
     // Un cri de choucas de loin en loin (pas en rafale au retour d'un onglet caché).
     const slot = Math.floor(t / 17);

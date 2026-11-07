@@ -12,10 +12,12 @@
      personne : on ne peut enfermer que soi-même ;
    - ↑ contre le fond : les barreaux, les affiches, les avis de recherche (on les lit en grand), le portemanteau, la fenêtre, le trophée ;
      devant le bureau : la lampe, les livres, les lettres (la convocation du juge, sur papier déchiré), la plume, le coffret ;
-   - dans la cellule, ↑ contre le fond : le lit, le tabouret (on s'y assoit), la cruche, le règlement ;
+   - dans la cellule, ↑ contre le fond : le lit (tout du long), le tabouret, le bord de la table (on s'y assoit), la cruche, le règlement ;
    - ↓ derrière le bureau : le fauteuil du shérif, s'il n'y est pas ; ↓ sur le banc : on s'y assoit.
-   La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : la cellule est vide. Le shérif est à son bureau et n'arrive pas à lire ; il part faire sa ronde (on le voit
-   ensuite dans la rue du centre, sur la même horloge) et revient. La nuit, tout le monde dort.
+   La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : la cellule est vide. Le shérif part faire sa ronde (on le voit
+   ensuite dans la rue du centre, sur la même horloge) et revient. Entre deux rondes, un programme tiré de la ronde : il lit à
+   l'envers, tamponne, boit son kafé, pique un somme, va voir les avis, la grille, la fenêtre, son manteau, fait les cent pas ;
+   si quelqu'un a pris son fauteuil, il attend à côté puis le pousse. La nuit, il dort à son bureau et parle en dormant.
    Le son : sound.js, ambiance « sherif », sous l'air western de la zone.
    La nuit : une carte de lumière calculée une fois, posée en « multiply » sur tout (voir buildNightMap).
    Firefox : pas de shadowBlur ; les lueurs sont un calque fait une fois. */
@@ -160,11 +162,13 @@
     span(1852, 1926, 372), // le portemanteau
     lanternTop,
   ];
-  // Les sièges de la cellule et le fauteuil : posés derrière quelque chose, on n'y arrive pas en sautant (hold) ; la carte nous y assoit.
-  const bedSeat = span(722, 880, 646, { hold: true, seat: true, keep: true, exit: CELL.lane, x: 840 });
-  const stoolSeat = span(1262, 1335, 640, { hold: true, seat: true, keep: true, exit: CELL.lane, x: 1298 });
-  const armchair = span(370, 450, 668, { hold: true, seat: true, keep: true, exit: 680, x: 408 });
-  const HELD = [bedSeat, stoolSeat, armchair];
+  // Les sièges de la cellule et le fauteuil : posés derrière quelque chose, on n'y arrive pas en sautant (hold) ; la carte nous y assoit,
+  // là où l'on est le long du siège (tout le lit, le tabouret, le bord de la table de la cruche), à plusieurs s'il le faut.
+  const bedSeat = span(712, 866, 612, { hold: true, seat: true, keep: true, exit: CELL.lane });
+  const stoolSeat = span(1266, 1330, 640, { hold: true, seat: true, keep: true, exit: CELL.lane });
+  const tableSeat = span(1354, 1398, 614, { hold: true, seat: true, keep: true, exit: CELL.lane });
+  const armchair = span(400, 416, 668, { hold: true, seat: true, keep: true, exit: 680 });
+  const HELD = [bedSeat, stoolSeat, tableSeat, armchair];
   surfaces.push(...HELD);
 
   // ---------- Petits outils de dessin ----------
@@ -290,6 +294,48 @@
     ctx.stroke();
     ctx.restore();
   }
+  // Le journal du shérif : un avis à l'en-tête rouge. Une fois sur deux, il le tient à l'envers.
+  function journal(ctx, x, y, s, upside) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.rotate(upside ? Math.PI - 0.08 : -0.08);
+    ctx.lineJoin = "round";
+    ctx.fillStyle = "#efe0bc";
+    ctx.strokeStyle = "#2a1a12";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.rect(-11, -15, 22, 28);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#b8352a";
+    ctx.fillRect(-8, -12, 16, 5);
+    ctx.fillStyle = "#7a6248";
+    for (let i = 0; i < 4; i += 1) ctx.fillRect(-8, -3 + i * 4, i % 2 ? 11 : 16, 1.6);
+    ctx.restore();
+  }
+  // Le tampon : il monte, il tape, toutes les 1,6 s.
+  function stamp(ctx, x, y, s, since) {
+    const p = (since % 1.6) / 1.6;
+    const lift = p < 0.8 ? Math.sin(Math.PI * p / 0.8) * 16 : 0;
+    ctx.save();
+    ctx.translate(x, y - lift * s);
+    ctx.scale(s, s);
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#2a1a12";
+    ctx.lineWidth = 1.6;
+    ctx.fillStyle = "#8a5a34";
+    ctx.beginPath();
+    ctx.ellipse(0, -11, 4.5, 4.5, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(-2, -8, 4, 7);
+    ctx.strokeRect(-2, -8, 4, 7);
+    ctx.fillStyle = "#b8352a";
+    ctx.fillRect(-7, -2, 14, 4);
+    ctx.strokeRect(-7, -2, 14, 4);
+    ctx.restore();
+  }
   function snores(ctx, x, head, s, now) {
     ctx.save();
     ctx.font = `800 15px ${window.WorldArt?.FONT || "sans-serif"}`;
@@ -339,13 +385,86 @@
   }
 
   // Le shérif : la même ronde que dans la rue du centre (armaville.js : période 120 s, décalage 40 s, 25 s dehors). Avant de
-  // sortir et après être rentré, il traverse la pièce.
+  // sortir et après être rentré, il traverse la pièce. Entre les deux (77 s), un programme tiré de la ronde : le même chez tout
+  // le monde, jamais le même deux rondes de suite. Assis : il lit (à l'envers), tamponne, boit son kafé, pique un somme. Debout :
+  // il va voir les avis de recherche, secoue la grille, regarde la rue, fouille son manteau, fait les cent pas sur le tapis.
   const SH_PERIOD = 120;
   const SH_OUT = 25;
   const SH_WALK = 9;
+  const SH_IN = SH_OUT + SH_WALK;
+  const SH_LEAVE = SH_PERIOD - SH_WALK;
   const SH_CHAIR = { x: 408, y: 672 };
   const SH_ROUTE = [[408, 680], [530, 680], [628, 772], [700, 800], [1000, 900], [2030, 900]];
-  const SH_LINES = ["« W… A… N… » Wagon ?", "« Mort ou vif. » Non : « Mort ou neuf. »", "Je lis. Ne me dérange pas.", "Ce mot-là, je le connais. C'est… un mot.", "Qui a encore touché à mes papiers ?", "Tu as une tête à figurer sur mon mur."];
+  // Debout à côté de son fauteuil, quand quelqu'un s'y est mis.
+  const SH_BESIDE = { x: 486, y: 680 };
+  const SH_STEP = 165;
+  const FROM_DESK = [[408, 680], [530, 680], [628, 772], [700, 800]];
+  const OUTINGS = {
+    affiches: { path: [...FROM_DESK, [1120, 872], [1652, 846]], d: 1, stay: [7, 10] },
+    grille: { path: [...FROM_DESK, [1012, 790]], d: 1, stay: [6, 8] },
+    fenetre: { path: [[408, 680], [258, 680], [150, 812], [112, 846]], d: -1, stay: [6, 9] },
+    manteau: { path: [...FROM_DESK, [1320, 902], [1886, 872]], d: 1, stay: [5, 7] },
+    tapis: { path: [...FROM_DESK, [880, 900]], d: 1, stay: [8.4, 8.4], pace: true },
+  };
+  const pathLength = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
+  for (const o of Object.values(OUTINGS)) o.go = pathLength(o.path) / SH_STEP;
+  const SEATED = ["lire", "tampon", "kafe", "lire", "tampon", "kafe", "sieste"];
+  const SH_SAY = {
+    lire: ["« W… A… N… » Wagon ?", "« Mort ou vif. » Non : « Mort ou neuf. »", "Je lis. Ne me dérange pas.", "Ce mot-là, je le connais. C'est… un mot.", "Il manque des lettres, dans ce journal.", "Page 3. Il y a un dessin. Enfin."],
+    tampon: ["Refusé.", "Accordé. Je crois.", "Tamponné. Je sais pas quoi, mais c'est tamponné.", "Un coup de tampon, et c'est la loi.", "Celui-là, deux fois. Il l'a mérité."],
+    kafe: ["Le kafé de la ville. Il a goût de cartouche.", "Froid. Comme la justice.", "Le troisième. La loi ne dort jamais.", "Qui a mis du sel dedans ?"],
+    sieste: ["Je ne dormais pas. Je réfléchissais les yeux fermés.", "Hein ? Qui a dit « shérif » ?", "Je surveillais. Avec les paupières."],
+    affiches: ["Celui-là, je l'ai vu. Ou son frère.", "Mille kafs. Ça fait combien de bières ?", "Il a une tête de Wagon, celui-là.", "Recherché. Par moi. Pas très fort.", "Lui, s'il entre, je fais semblant de dormir."],
+    grille: ["Ça tient.", "Cellule vide. Ça m'inquiète.", "Bonne grille. Mauvaise serrure.", "Personne ne s'est évadé. Personne n'est entré non plus."],
+    fenetre: ["La rue est calme. Trop calme.", "Le cheval me regarde encore.", "Rien. Rien. Un chien. Rien.", "Si quelqu'un vient, je ne suis pas là."],
+    manteau: ["Elle est où, cette clé…", "Un mouchoir. Une balle. Un vieux biscuit.", "Ma poche droite me ment depuis des années.", "Il me va encore. Presque."],
+    tapis: ["Réfléchir. Ça fatigue.", "Un shérif, ça arpente.", "Encore un tour. Ça fait travailler.", "Ce tapis sonne creux. Je ne veux pas savoir."],
+    entre: ["Rien à signaler. Comme d'hab.", "La rue est à moi. Le fauteuil aussi.", "Ma ronde est faite. Ma journée aussi.", "Ça sent le kafé froid, ici."],
+    sort: ["Je vais faire ma ronde. Touchez à rien.", "La ville a besoin de moi. Elle ne le sait pas.", "Je reviens. Ne vous évadez pas.", "Ronde. Personne ne bouge."],
+    debout: ["Mon fauteuil. Debout.", "Tu es assis sur trente ans de carrière.", "Je compte jusqu'à trois. Je sais compter jusqu'à trois.", "C'est le fauteuil de la loi. Pas un banc."],
+    prisonnier: ["Le prisonnier, au calme.", "Toi, là-dedans, tu restes là.", "Profite du lit. Il est compris.", "Tu as droit à un repas. Je l'ai mangé."],
+    nuit: ["Mmh… mort ou… neuf…", "Pas… le cheval…", "W… A… N… Wanda ?", "Maman… je sais lire…", "Lâche… ce tampon…", "Touchez… à rien…"],
+  };
+  const programs = new Map();
+  // Le programme d'une ronde : des activités bout à bout, sur l'horloge locale de la ronde (de SH_IN à SH_LEAVE).
+  function programFor(lap) {
+    if (programs.has(lap)) return programs.get(lap);
+    let i = 0;
+    const r = () => rand(lap * 7.31 + (i += 1) * 1.913);
+    const acts = [];
+    let t = SH_IN;
+    let last = "";
+    let napped = false;
+    let lastOut = "";
+    const seated = (dur) => {
+      const kinds = SEATED.filter((k) => k !== last && !(k === "sieste" && napped));
+      const kind = kinds[Math.floor(r() * kinds.length)];
+      napped ||= kind === "sieste";
+      acts.push({ kind, seated: true, t0: t, t1: t + dur });
+      last = kind;
+      t += dur;
+    };
+    seated(6 + r() * 6);
+    while (SH_LEAVE - t > 6) {
+      const names = Object.keys(OUTINGS).filter((k) => k !== lastOut);
+      const name = names[Math.floor(r() * names.length)];
+      const out = OUTINGS[name];
+      const stay = mix(out.stay[0], out.stay[1], r());
+      if (r() < 0.85 && out.go * 2 + stay + 6 <= SH_LEAVE - t) {
+        acts.push({ kind: name, out, go: out.go, stay, t0: t, t1: t + out.go * 2 + stay });
+        last = name;
+        lastOut = name;
+        t += out.go * 2 + stay;
+      }
+      seated(Math.min(SH_LEAVE - t, 6 + r() * 5));
+    }
+    acts[acts.length - 1].t1 = SH_LEAVE;
+    programs.set(lap, acts);
+    if (programs.size > 4) programs.delete(programs.keys().next().value);
+    return acts;
+  }
+  // Quelqu'un dans son fauteuil (mis à jour par people()) : il reste debout à côté.
+  let chairTaken = false;
   function pathAt(points, k) {
     const legs = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
     let left = legs.reduce((a, b) => a + b, 0) * clamp(k, 0, 1);
@@ -358,17 +477,46 @@
     }
     return { x: points[0][0], y: points[0][1] };
   }
+  // Le sens de la marche le long d'un chemin, à la fraction k.
+  function headingAt(points, k, back) {
+    const a = pathAt(points, k);
+    const b = pathAt(points, back ? k - 0.01 : k + 0.01);
+    return b.x >= a.x ? 1 : -1;
+  }
   function sheriffAt(t) {
     const lap = Math.floor((t + 40) / SH_PERIOD);
     const start = lap * SH_PERIOD - 40;
     const local = t - start;
     // Comme la rue : la nuit, il ne sort pas. Il dort à son bureau.
     const sleeping = Boolean(window.WorldSky?.asleep?.("armaville-sherif", start));
-    if (sleeping) return { ...SH_CHAIR, seated: true, asleep: true, moving: false, d: 1, lap };
+    if (sleeping) return { ...SH_CHAIR, seated: true, asleep: true, moving: false, d: 1, lap, act: { kind: "nuit" }, seg: -1, since: local };
     if (local < SH_OUT) return null;
-    if (local < SH_OUT + SH_WALK) return { ...pathAt(SH_ROUTE, 1 - (local - SH_OUT) / SH_WALK), moving: true, d: -1, lap };
-    if (local > SH_PERIOD - SH_WALK) return { ...pathAt(SH_ROUTE, (local - (SH_PERIOD - SH_WALK)) / SH_WALK), moving: true, d: 1, lap };
-    return { ...SH_CHAIR, seated: true, moving: false, d: 1, lap, since: local - SH_OUT - SH_WALK };
+    if (local < SH_IN) return { ...pathAt(SH_ROUTE, 1 - (local - SH_OUT) / SH_WALK), moving: true, d: -1, lap, act: { kind: "entre" }, seg: -2, since: local - SH_OUT };
+    if (local > SH_LEAVE) return { ...pathAt(SH_ROUTE, (local - SH_LEAVE) / SH_WALK), moving: true, d: 1, lap, act: { kind: "sort" }, seg: -3, since: local - SH_LEAVE };
+    const acts = programFor(lap);
+    let seg = acts.findIndex((a) => local < a.t1);
+    if (seg < 0) seg = acts.length - 1;
+    const act = acts[seg];
+    const since = local - act.t0;
+    const base = { lap, act, seg, since };
+    if (act.seated) {
+      if (chairTaken) return { ...SH_BESIDE, seated: false, moving: false, d: -1, cross: true, ...base };
+      return { ...SH_CHAIR, seated: true, moving: false, d: 1, asleep: act.kind === "sieste" && since > 1.2 && since < act.t1 - act.t0 - 1.5, ...base };
+    }
+    const { out, go, stay } = act;
+    if (since < go) return { ...pathAt(out.path, since / go), moving: true, d: headingAt(out.path, since / go), ...base };
+    if (since > go + stay) {
+      const k = 1 - (since - go - stay) / go;
+      return { ...pathAt(out.path, k), moving: true, d: headingAt(out.path, k, true), ...base };
+    }
+    const [x, y] = out.path[out.path.length - 1];
+    // Les cent pas : un aller-retour sur le tapis, d'un bout de l'étoile à l'autre.
+    if (out.pace) {
+      const u = (since - go) / 4.2;
+      const k = Math.abs(((u + 1) % 2) - 1);
+      return { x: x + k * 300, y, moving: true, d: Math.floor(u) % 2 ? -1 : 1, there: true, ...base };
+    }
+    return { x, y, moving: false, d: out.d, there: true, ...base };
   }
 
   // ---------- Ce qu'on peut faire (↑ contre le fond) ----------
@@ -393,8 +541,9 @@
     { id: "cellule", level: "cell", x1: 905, x2: 990, lines: ["Quelqu'un a compté les jours. Il s'est arrêté à 3.", "Le mur est froid. Pas toi ?"] },
     { id: "reglement", level: "cell", x1: 990, x2: 1082, lines: ["Règlement : article 1, ne pas sortir. Article 2, voir article 1.", "Le shérif l'a fait écrire. Il le croit plus sévère.", "En bas, à la main : « le lit n'est pas compris »."] },
     { id: "cellule", level: "cell", x1: 1082, x2: 1242, lines: ["Une fenêtre à barreaux. Par-dessus d'autres barreaux. On n'est jamais trop sûr.", "Ça sent le remède. Et le pied."] },
-    { id: "tabouret", level: "cell", x1: 1242, x2: 1350 },
-    { id: "cruche", level: "cell", x1: 1350, x2: CELL.x2 + 2 },
+    { id: "tabouret", level: "cell", x1: 1242, x2: 1342 },
+    { id: "table", level: "cell", x1: 1342, x2: 1404 },
+    { id: "cruche", level: "cell", x1: 1404, x2: CELL.x2 + 2 },
   ];
   function levelAt(x, lane) {
     if (inCellLane(x, lane)) return "cell";
@@ -408,7 +557,7 @@
   }
   const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
 
-  const fx = { lantern: -99, lamp: -99, bars: -99, barsX: 0, coffre: 0, bump: -99 };
+  const fx = { lantern: -99, lamp: -99, bars: -99, barsX: 0, coffre: 0, bump: -99, cross: null };
 
   function openGate(t) {
     if (!gate.want) sfx("grincement", 1040, 560, 0.8);
@@ -427,7 +576,7 @@
     b.climb = false;
     b.aisle = false;
     b.hop = false;
-    b.x = P(seat.x);
+    b.x = clamp(b.x, seat.x1, seat.x2);
     b.y = seat.y1;
     b.vx = 0;
     b.vy = 0;
@@ -582,6 +731,11 @@
         seatOn(person, stoolSeat);
         sfx("thunk", 1298, 640, 0.3);
         return;
+      case "table":
+        seatOn(person, tableSeat);
+        sfx("thunk", 1376, 614, 0.3);
+        if (person.isMe) say(key, 1376, 470, pick(["Assis sur la table. Le règlement ne l'interdit pas. Il ne dit rien du tout.", "La cruche te regarde de haut.", "D'ici, on voit la rue. Elle ne te voit pas."], person, t), t, { dur: 2.4 });
+        return;
       case "cruche":
         sfx("clink", 1410, 540, 0.5);
         say(key, x, head, pick(["De l'eau. Tiède. On a connu pire.", "Tu bois. Ça a un goût de cuivre.", "Une mouche nage dedans. Elle a l'air d'y purger une peine."], person, t), t, { dur: 2.2 });
@@ -599,7 +753,9 @@
       if (person.isMe) say(`lanterne-${person.id}`, x, 70, pick(["Elle tient. Pour l'instant.", "D'ici, tout le monde a l'air coupable.", "Ça balance."], person, t), t, { dur: 2.2 });
     } else if (ground === deskTop) {
       sfx("thunk", x, 684, 0.4);
-      if (sheriffAt(t)?.seated) say("sherif-pnj", 408, 520, pick(["Descends de là. C'est un meuble de l'État.", "Tes bottes sur mes dossiers.", "Tu marches sur la loi."], person, t), t, { dur: 2.4 });
+      const boss = sheriffAt(t);
+      if (boss?.seated && !boss.asleep) say("sherif-pnj", 408, 520, pick(["Descends de là. C'est un meuble de l'État.", "Tes bottes sur mes dossiers.", "Tu marches sur la loi."], person, t), t, { dur: 2.4 });
+      else if (boss?.asleep) say("sherif-pnj", 408, 520, pick(["Mmh… descends…", "Zz… la loi… zz…"], person, t), t, { dur: 2 });
     } else if (ground === bench) sfx("thunk", x, 700, 0.3);
   }
 
@@ -607,8 +763,11 @@
   const upHeld = new Map();
   const downHeld = new Map();
   const standing = new Map();
+  const inChair = (b) => b.sit && (b.ground === armchair || (b.x / K > 365 && b.x / K < 455 && b.y / K > 640 && b.y / K < 690));
   function people(crowd, t) {
     watch(crowd, { land: (person, ground) => landedOn(person, ground, t) });
+    chairTaken = crowd.some((p) => inChair(p.body));
+    prisoner = crowd.some((p) => inCell(p.body.x / K) && (p.body.sit ? p.body.y / K > 560 : laneOf(p.body) / K <= CELL.front + 1));
     for (const person of crowd) {
       const body = person.body;
       const up = Boolean(body.k & KEY.up);
@@ -617,6 +776,15 @@
       const lane = laneOf(body) / K;
       if (person.isMe) {
         if (body.aisle) meInCell = inCellLane(x, lane);
+        // Assis dans son fauteuil quand il revient : il attend un peu à côté, puis il te pousse.
+        if (inChair(body) && fx.cross !== null && t - fx.cross > 6) {
+          leaveSeat(body);
+          body.x = P(318);
+          sfx("thunk", 408, 668, 0.5);
+          say("sherif-pnj", 408, 500, pick(["Merci. La loi se rassoit.", "Dehors. Enfin, debout.", "Tu me l'as chauffé. C'est déjà ça."], person, t), t, { dur: 2.4 });
+          fx.cross = null;
+          continue;
+        }
         if (body.sit && HELD.includes(body.ground) && (body.k & (KEY.left | KEY.right | KEY.up | KEY.jump))) {
           if (!upHeld.get(person.id)) {
             leaveSeat(body);
@@ -644,7 +812,8 @@
         }
         // ↓ derrière le bureau : le fauteuil.
         if (x >= 370 && x <= 450 && behindDesk(x, lane)) {
-          if (sheriffAt(t)?.seated) say("sherif-pnj", 408, 520, "Mon fauteuil. Mon bureau. Ma ville.", t, { dur: 2.2 });
+          const boss = sheriffAt(t);
+          if (boss?.seated) say("sherif-pnj", 408, 520, boss.asleep ? "Mmh… mon… fauteuil…" : pick(["Mon fauteuil. Mon bureau. Ma ville.", "Il est pris. Par la loi.", "Tu vois quelqu'un assis ? C'est moi."], person, t), t, { dur: 2.2 });
           else {
             seatOn(person, armchair);
             sfx("thunk", 408, 668, 0.3);
@@ -871,9 +1040,40 @@
 
   // ---------- Qui est où ----------
   const cast = [];
+  let prisoner = false;
+  let fxKey = "";
+  let stamps = -1;
   function locals(t, dt) {
     cast.length = 0;
     const boss = sheriffAt(t);
+    const now = performance.now();
+    const me = SHERIFF.person;
+    // Son kafé : en main tant qu'il le boit (art.js le porte à la bouche toutes les 9 s).
+    if (boss?.act?.kind === "kafe" && boss.seated) me.drink ||= { i: "cafe", at: now - 4000, until: now + 1e9, ready: 0 };
+    else me.drink = null;
+    // Quelqu'un dans son fauteuil : il fume.
+    fx.cross = boss?.cross ? (fx.cross ?? t) : null;
+    if (boss?.cross && !(me.emote && me.emote.until > now + 100)) me.emote = { e: 6, at: now, until: now + 1600 };
+    // Une fois arrivé quelque part : ce qu'il y fait.
+    const key = boss ? `${boss.lap}:${boss.seg}:${boss.there ? 1 : 0}` : "";
+    if (boss && key !== fxKey) {
+      fxKey = key;
+      const kind = boss.act?.kind;
+      if (boss.there && kind === "affiches") me.emote = { e: 5, at: now, until: now + 1600 };
+      if (boss.there && kind === "grille") shakeBars(1012, t);
+      if (boss.there && kind === "manteau") sfx("thunk", 1890, 560, 0.3);
+      if (kind === "sort" && boss.since < 1) me.gesture = { g: 0, at: now, until: now + 1800 };
+    }
+    // Il secoue la grille une deuxième fois, pour être sûr.
+    if (boss?.there && boss.act.kind === "grille" && boss.since - boss.act.go > 3.4 && fx.bars < t - 3) shakeBars(1012, t);
+    // Le tampon : un coup toutes les 1,6 s.
+    if (boss?.seated && !boss.asleep && boss.act?.kind === "tampon") {
+      const n = Math.floor(boss.since / 1.6);
+      if (n !== stamps) {
+        stamps = n;
+        sfx("thunk", 470, 660, 0.3);
+      }
+    }
     if (boss) {
       const bossLane = boss.seated ? CHAIR_LANE + 2 : boss.y;
       SHERIFF.person.body.sit = Boolean(boss.seated);
@@ -881,17 +1081,55 @@
       cast.push({ n: SHERIFF, ...boss, lane: bossLane, s: boss.seated ? scaleBehind(boss.x, bossLane) : depthAt(boss.x, bossLane) });
     }
   }
-  // Les bulles de la vie du lieu.
-  let lastBoss = -1;
+  // Ce que dit le shérif : une réplique en arrivant à chaque activité, puis de loin en loin. Tirée de la ronde et de l'activité,
+  // donc la même chez tout le monde, et jamais la même boucle. Il remarque aussi qui est en cellule ; la nuit, il parle en dormant.
+  let lastSaid = "";
   function chatter(t) {
     const boss = sheriffAt(t);
-    if (boss?.seated && !boss.asleep) {
-      const slot = Math.floor(t / 17);
-      if (slot !== lastBoss) {
-        lastBoss = slot;
-        say("sherif-pnj", boss.x, 520, SH_LINES[slot % SH_LINES.length], t, { dur: 3 });
-      }
+    if (!boss) return;
+    const act = boss.act || {};
+    const kind = act.kind;
+    const since = boss.since || 0;
+    let slot = -1;
+    let at = 0;
+    let list = SH_SAY[kind];
+    if (kind === "nuit") {
+      slot = Math.floor(since / 21);
+      at = slot * 21 + 4;
+      if (hash(`${boss.lap}:${slot}`) % 3) return;
+    } else if (kind === "entre") {
+      at = 4;
+      slot = hash(`${boss.lap}:entre`) % 5 < 3 ? 0 : -1;
+    } else if (kind === "sort") {
+      at = 0.2;
+      slot = 0;
+    } else if (boss.cross) {
+      list = SH_SAY.debout;
+      slot = 100 + Math.floor(since / 6);
+      at = since;
+    } else if (kind === "sieste") {
+      at = act.t1 - act.t0 - 1.4;
+      slot = 0;
+    } else if (act.seated) {
+      slot = Math.max(0, Math.floor((since - 1) / 11));
+      at = 1 + slot * 11;
+      if (since > act.t1 - act.t0 - 2) return;
+      if (slot > 0 && prisoner) list = SH_SAY.prisonnier;
+    } else if (boss.there) {
+      const there = since - act.go;
+      slot = there < 5 ? 0 : 1;
+      at = act.go + (slot ? 5.5 : 0.6);
+      if (slot && (act.stay < 8 || kind === "grille")) return;
+      if (slot && kind === "grille" && prisoner) list = SH_SAY.prisonnier;
     }
+    if (slot < 0 || since < at || since > at + 2 || !list) return;
+    const key = `${boss.lap}:${boss.seg}:${kind}:${slot}`;
+    if (key === lastSaid) return;
+    lastSaid = key;
+    const w = cast.find((c) => c.n === SHERIFF);
+    const s = w?.s || 1;
+    const y = boss.seated ? 520 : boss.y - (topOf(SHERIFF.person) + 46) * s / K;
+    say("sherif-pnj", boss.x, y, list[hash(key) % list.length], t, { dur: kind === "nuit" ? 2.4 : 3 });
   }
 
   // ---------- Qui passe devant qui ----------
@@ -912,8 +1150,11 @@
         drawPerson(ctx, w.n, w.x, w.y, w.s, now);
         const head = P(w.y) - topOf(w.n.person) * w.s;
         if (w.n === SHERIFF) {
-          hat(ctx, P(w.x) + w.d * 1.5 * w.s, head + 8 * w.s, w.s, w.d);
-          star(ctx, P(w.x) + w.d * 7 * w.s, P(w.y) - 28 * w.s, w.s);
+          // Le chat est de profil : la tête est devant, le chapeau s'y pose ; l'étoile au collier. Assis, il est de face.
+          hat(ctx, P(w.x) + w.d * (w.seated ? 2 : 13) * w.s, head + (w.seated ? 11 : 17) * w.s, w.s, w.d);
+          star(ctx, P(w.x) + w.d * (w.seated ? 2 : 4) * w.s, P(w.y) - 16 * w.s, w.s);
+          if (w.seated && !w.asleep && w.act?.kind === "lire") journal(ctx, P(w.x) + w.d * 17 * w.s, P(w.y) - 34 * w.s, w.s, Math.floor(w.since / 6) % 2);
+          if (w.seated && !w.asleep && w.act?.kind === "tampon") stamp(ctx, P(w.x) + w.d * 20 * w.s, P(w.y) - 22 * w.s, w.s, w.since);
         }
         if (w.asleep) snores(ctx, P(w.x), head, w.s * 0.8, now);
       });

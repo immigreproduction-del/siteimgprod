@@ -30,7 +30,8 @@
    - screen : {x, y, w, h, fit}, l'écran géant où passe la vidéo de screen.js (trou laissé dans paintSky) ;
      fit: "cover" remplit l'écran quitte à rogner le haut et le bas de la vidéo ;
    - bar : {x1, x2, top, tap, nozzle?, slide: [x1, x2]}, le comptoir où l'on commande (de x1 à x2, sous
-     top) ; le verre servi part de la tireuse (tap) et glisse sur le comptoir (top) ;
+     top) ; le verre servi part de la tireuse (tap) et glisse sur le comptoir (top) ; serve(ctx, perso, verre, k)
+     le dessine autrement (k de 0 à 1) et pour : le son du service à la place de « pour » ;
    - art : {clé: adresse}, les illustrations de la carte, chargées à la demande dans map.img. */
 (() => {
   "use strict";

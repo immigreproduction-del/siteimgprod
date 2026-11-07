@@ -15,7 +15,7 @@
    La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : un ivrogne est jeté dehors à travers les
    battants, le tenancier balaie le porche, le shérif fait sa ronde depuis son bureau, une diligence passe tout au fond,
    les virevoltants roulent, les corbeaux gardent les corniches, le réverbère se balance ; le soir, les fenêtres et les
-   lanternes s'allument et des ombres passent derrière les vitres ; à minuit, quand la ville dort, les fenêtres s'éteignent.
+   lanternes s'allument ; à minuit, quand la ville dort, les fenêtres s'éteignent.
    Le son : sound.js, ambiance « armaville » (vent, cigales, le piano du saloon, des rires et des verres). */
 (() => {
   "use strict";
@@ -115,6 +115,11 @@
     upLeap: (x, y) => !spotFor(x / K, y / K),
     // La marche ralentit au loin, mais pas au point de s'y endormir.
     scale: (y, x) => Math.max(0.52, scaleAt((x ?? 0) / K, y / K)),
+    // Vers le fond de la rue, on monte comme la perspective le veut (la taille au carré) : devant, rien ne change.
+    depthScale: (y, x) => {
+      const s = scaleAt((x ?? 0) / K, y / K);
+      return s * Math.min(1, s);
+    },
     // Le petit bond rapetisse avec le reste.
     hopScale: (y) => Math.sqrt(Math.min(1, curve(y / K))),
   };
@@ -1106,8 +1111,10 @@
       if (w.angle && Math.abs(w.angle) > 0.2) continue;
       const head = P(w.y) - topOf(n.person) * w.s;
       if (w.id === "sherif") {
-        hat(ctx, P(w.x) + w.d * 1.5 * w.s, head + 8 * w.s, w.s, w.d, "#3a2a22", "#c79a3a");
-        star(ctx, P(w.x) + w.d * 7 * w.s, P(w.y) - 28 * w.s, w.s);
+        // Le chat est de profil : la tête est devant, le chapeau s'y pose ; l'étoile au collier. Assis, il est de face.
+        const sit = n.person.body.sit;
+        hat(ctx, P(w.x) + w.d * (sit ? 2 : 13) * w.s, head + (sit ? 11 : 17) * w.s, w.s, w.d, "#3a2a22", "#c79a3a");
+        star(ctx, P(w.x) + w.d * (sit ? 2 : 4) * w.s, P(w.y) - 16 * w.s, w.s);
       }
       if (w.id === "tenancier" && w.sweeping) broom(ctx, P(w.x) + w.d * 20 * w.s, P(w.y) - 18 * w.s, w.s, w.d, Math.sin(t * 5));
     }
@@ -1303,11 +1310,10 @@
   }
 
   // ---------- La nuit ----------
-  // Le soir, les fenêtres et les lanternes s'allument et des ombres passent derrière les vitres.
+  // Le soir, les fenêtres et les lanternes s'allument.
   // À minuit, quand la ville va dormir, les fenêtres s'éteignent ; les lanternes et le réverbère restent.
   const WALL_LANTERNS = [[885, 696, 1], [1148, 696, 1], [897, 442, 0.7], [1122, 446, 0.7], [1533, 636, 0.5]];
   const BIG_WINDOWS = [[490, 400, 70, 120], [625, 385, 85, 140], [790, 385, 85, 140], [1145, 395, 80, 130], [455, 690, 80, 132], [590, 690, 72, 132], [795, 690, 67, 132]];
-  const SHADOWS = [{ win: 2, period: 17, shift: 0 }, { win: 5, period: 23, shift: 7 }, { win: 3, period: 31, shift: 12 }];
   let mask = null;
   let lit = null;
   function maskCtx() {
@@ -1328,7 +1334,7 @@
     const flick = 0.9 + 0.1 * Math.sin(t * 2.3) * Math.sin(t * 0.9);
     const awake = on * (1 - (window.WorldSky?.deepNight?.() ?? 0));
     if (glass && awake > 0.01) {
-      // Sur un calque : le verre, les ombres, puis le trou des personnages du lieu.
+      // Sur un calque : le verre, puis le trou des personnages du lieu.
       if (!lit) {
         lit = document.createElement("canvas");
         lit.width = W;
@@ -1339,23 +1345,6 @@
       l.globalCompositeOperation = "source-over";
       l.clearRect(0, 0, lit.width, lit.height);
       l.drawImage(glass, 0, 0, W, Maps.H);
-      l.setTransform(K, 0, 0, K, 0, 0);
-      l.globalCompositeOperation = "source-atop";
-      l.fillStyle = "#3a1a0a";
-      for (const sh of SHADOWS) {
-        const [x, y, w, h] = BIG_WINDOWS[sh.win];
-        const local = (t + sh.shift) % sh.period;
-        if (local > 7) continue;
-        const px = x - 30 + (w + 60) * (local / 7);
-        const py = y + h * 0.55;
-        l.beginPath();
-        l.arc(px, py - 22, 15, 0, TAU);
-        l.fill();
-        l.beginPath();
-        l.roundRect(px - 18, py - 8, 36, 90, 10);
-        l.fill();
-      }
-      l.setTransform(1, 0, 0, 1, 0, 0);
       l.globalCompositeOperation = "destination-out";
       l.drawImage(maskCtx().canvas, 0, 0);
       ctx.save();

@@ -885,77 +885,277 @@
     if (sleeping) snores(ctx, P(x), P(y) - topOf(PIANIST.person) * s, s, now);
   }
 
-  const POKER_SEATS = [{ x: 1560, y: 742, d: 1 }, { x: 1642, y: 706, d: 1 }, { x: 1776, y: 706, d: -1 }];
-  const POKER_LINES = ["Je relance.", "Je suis. Je suis toujours.", "Tu bluffes.", "Encore cette dame.", "Trois cartes.", "Celle-là, elle sort d'où ?", "Parole.", "Tapis. Enfin, mes bottes."];
+  // Le poker : une vraie main de poker fermé en 34 secondes. On bat, on donne cinq cartes, on mise, chacun change
+  // ses cartes, on remise, on abat, le pot file chez le gagnant, on ramasse. Tout se lit à l'heure du lieu : chacun
+  // voit la même main au même moment. Un joueur assis sur la chaise libre au début d'une main est servi aussi.
+  const POKER_SEATS = [
+    { x: 1560, y: 742, d: 1, hand: [1601, 690], chips: [1634, 724], show: [1650, 724] },
+    { x: 1642, y: 706, d: 1, hand: [1660, 668], chips: [1668, 706], show: [1668, 701] },
+    { x: 1776, y: 706, d: -1, hand: [1758, 668], chips: [1756, 708], show: [1754, 701] },
+  ];
+  const POKER_YOU = { x: 1855, y: 738, d: -1, you: true, hand: [1822, 692], chips: [1798, 724], show: [1770, 724] };
+  const DECK = [1712, 712];
+  const POT = [1708, 720];
+  const DISCARD = [1684, 716];
   const POKER_PERIOD = 34;
-  let pokerSlot = -1;
-  const CARD = { w: 16, h: 22 };
-  function card(c, x, y, angle, up) {
+  const PK = { shuffle: 1.6, deal: 1.6, dealEnd: 4.6, bet1: 5, draw: 12, bet2: 16.4, show: 23.6, win: 26.6, gather: 30, end: 33.4 };
+  const BET_LINES = ["Je relance.", "Je suis.", "Parole.", "Je suis. Je suis toujours.", "Tu bluffes.", "Tapis. Enfin, mes bottes."];
+  const DRAW_LINES = ["Servi.", "Une carte.", "Deux cartes.", "Trois cartes."];
+  const RANKS = ["A", "R", "D", "V", "10", "9", "8", "7"];
+  const SUITS = [["♠", "#1a1208"], ["♥", "#c8302a"], ["♦", "#c8302a"], ["♣", "#1a1208"]];
+  let pokerEvents = new Set();
+  let youLap = -1;
+  let youSince = null;
+  let youFan = null;
+  const CARD = { w: 13, h: 18 };
+
+  function cardBack(c) {
+    c.fillStyle = "#8c2f2a";
+    c.strokeStyle = "#1a1208";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.roundRect(-CARD.w / 2, -CARD.h / 2, CARD.w, CARD.h, 2);
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "#e9c98a";
+    c.lineWidth = 0.9;
+    c.beginPath();
+    c.roundRect(-CARD.w / 2 + 2, -CARD.h / 2 + 2, CARD.w - 4, CARD.h - 4, 1);
+    c.stroke();
+  }
+  function cardFace(c, rank, suit) {
+    c.fillStyle = "#f6eedc";
+    c.strokeStyle = "#1a1208";
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.roundRect(-CARD.w / 2, -CARD.h / 2, CARD.w, CARD.h, 2);
+    c.fill();
+    c.stroke();
+    const [sym, col] = SUITS[suit];
+    c.fillStyle = col;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = `bold ${rank.length > 1 ? 5.5 : 7}px ${window.WorldArt?.FONT || "sans-serif"}`;
+    c.fillText(rank, 0, -3);
+    c.font = `7px ${window.WorldArt?.FONT || "sans-serif"}`;
+    c.fillText(sym, 0, 3.6);
+  }
+  // Une carte : à plat sur le tapis (écrasée en hauteur), ou debout dans les airs.
+  function card(c, x, y, angle, face, flat = 1) {
     c.save();
     c.translate(x, y);
     c.rotate(angle);
-    c.fillStyle = up ? "#f6eedc" : "#8c2f2a";
-    c.strokeStyle = "#1a1208";
-    c.lineWidth = 2;
-    c.beginPath();
-    c.roundRect(-CARD.w / 2, -CARD.h / 2, CARD.w, CARD.h, 2.5);
-    c.fill();
-    c.stroke();
+    c.scale(1, flat);
+    if (face) cardFace(c, face.rank, face.suit);
+    else cardBack(c);
     c.restore();
   }
+  function chip(c, x, y, i) {
+    c.fillStyle = ["#d84a3a", "#f2e6cc", "#3a78c8", "#2f8a4a"][i % 4];
+    c.strokeStyle = "#1a1208";
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.ellipse(x, y, 7.5, 3.2, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+  }
+  function stack(c, x, y, n, seed) {
+    for (let i = 0; i < n; i += 1) chip(c, x + ((hash(`${seed}.${i}`) % 3) - 1) * 0.8, y - i * 3.1, hash(`${seed}c${i}`));
+  }
+  // L'éventail que l'on tient, dos vers la salle.
+  function fan(c, x, y, n, tilt) {
+    if (n <= 0) return;
+    for (let i = 0; i < n; i += 1) {
+      const a = (i - (n - 1) / 2) * 0.26 + tilt;
+      c.save();
+      c.translate(x, y + 6);
+      c.rotate(a);
+      c.translate(0, -10);
+      cardBack(c);
+      c.restore();
+    }
+  }
+  const flyArc = (a, b, k, h = 14) => [mix(a[0], b[0], k), mix(a[1], b[1], k) - Math.sin(Math.PI * k) * h];
+
+  // Ce que la main contient à l'instant local : les cartes en main, en vol, sur le tapis, les jetons.
+  function pokerHand(lap, local, seats) {
+    const np = seats.length;
+    const winner = hash(`gagne${lap}`) % np;
+    const cheat = hash(`triche${lap}`) % 4 === 0;
+    const flights = [];
+    const held = seats.map(() => 0);
+    // La donne : cinq cartes chacun, une par une, dans l'ordre de la table.
+    const per = (PK.dealEnd - PK.deal) / (5 * np);
+    for (let j = 0; j < 5 * np; j += 1) {
+      const i = j % np;
+      const k = (local - PK.deal - j * per) / 0.35;
+      if (k >= 1) held[i] += 1;
+      else if (k > 0) flights.push({ from: DECK, to: seats[i].hand, k });
+    }
+    // L'échange : chacun à son tour jette de zéro à trois cartes, et en reçoit autant.
+    const drawn = seats.map((s, i) => hash(`ech${lap}.${i}`) % 4);
+    let discard = 0;
+    seats.forEach((s, i) => {
+      const at = PK.draw + i * 1.1;
+      for (let j = 0; j < drawn[i]; j += 1) {
+        const out = (local - at - j * 0.12) / 0.3;
+        if (out >= 1) { held[i] -= 1; discard += 1; } else if (out > 0) { held[i] -= 1; flights.push({ from: s.hand, to: DISCARD, k: out }); }
+        const back = (local - at - 0.55 - j * 0.15) / 0.3;
+        if (back >= 1) held[i] += 1;
+        else if (back > 0) flights.push({ from: DECK, to: s.hand, k: back });
+      }
+    });
+    // Les mises : un joueur à la fois, dans l'ordre, deux tours.
+    const bets = [];
+    const turns = [[PK.bet1, 1.7, 4], [PK.bet2, 1.4, 5]];
+    for (const [start, step, count] of turns) {
+      for (let j = 0; j < count; j += 1) {
+        const i = (j + Math.floor(start)) % np;
+        const r = hash(`mise${lap}.${start}.${j}`);
+        bets.push({ i, at: start + j * step, chips: r % 3 === 0 ? 0 : 1 + (r % 3), r });
+      }
+    }
+    const given = seats.map(() => 0);
+    let pot = 0;
+    for (const b of bets) {
+      for (let j = 0; j < b.chips; j += 1) {
+        const k = (local - b.at - j * 0.12) / 0.45;
+        if (k >= 1) { given[b.i] += 1; pot += 1; } else if (k > 0) { given[b.i] += 1; flights.push({ from: seats[b.i].chips, to: POT, k, chip: j + b.r }); }
+      }
+    }
+    // L'abattage : les mains se posent face visible ; le tricheur a cinq as.
+    const shown = seats.map((s, i) => smooth(PK.show + i * 0.5, PK.show + i * 0.5 + 0.4, local));
+    shown.forEach((k, i) => { if (k > 0) held[i] = 0; });
+    // Le pot part chez le gagnant.
+    const won = smooth(PK.win, PK.win + 0.9, local);
+    // On ramasse.
+    const gather = smooth(PK.gather, PK.gather + 1.6, local);
+    return { winner, cheat, flights, held, discard, bets, given, pot, shown, won, gather, drawn };
+  }
+  function handOf(lap, i, cheat) {
+    return Array.from({ length: 5 }, (_, j) => (cheat ? { rank: "A", suit: j % 4 } : { rank: RANKS[hash(`r${lap}.${i}.${j}`) % RANKS.length], suit: hash(`s${lap}.${i}.${j}`) % 4 }));
+  }
+
   const pokerAsleep = (t) => asleep("poker", Math.floor(t / POKER_PERIOD) * POKER_PERIOD);
   function drawPoker(ctx, t, dt, now) {
     const lap = Math.floor(t / POKER_PERIOD);
-    // La nuit, ils sont rentrés : il ne reste que la table.
-    if (pokerAsleep(t)) return;
     const local = t - lap * POKER_PERIOD;
-    const cheat = hash(`triche${lap}`) % 4 === 0;
-    const row = (x) => (x > 28 ? 1 : 0);
-    const standing = cheat && local > 27 && local < 32;
+    youFan = null;
+    // La nuit, ils sont rentrés : il reste les cartes en tas et quelques jetons.
+    if (pokerAsleep(t)) {
+      onImage(ctx, (c) => {
+        for (let i = 0; i < 6; i += 1) card(c, DECK[0] + i * 0.4, DECK[1] - i * 0.9, 0.1, null, 0.62);
+        [[1662, 712, 0.5], [1748, 708, -0.4], [1690, 704, 1.1]].forEach(([x, y, a], i) => card(c, x, y, a, i === 1 ? { rank: "D", suit: 1 } : null, 0.62));
+        stack(c, 1650, 722, 3, "nuit1");
+        stack(c, 1768, 716, 2, "nuit2");
+      });
+      return;
+    }
+    // Un joueur assis sur la chaise libre au début de la main est servi ; s'il se lève, il se couche.
+    const seatTaken = chairTaken(seatPoker, [seatPoker.x1, seatPoker.x2]);
+    if (!seatTaken) youSince = null;
+    else if (youSince === null) youSince = t;
+    const youIn = seatTaken && youSince <= lap * POKER_PERIOD + PK.deal;
+    if (lap !== youLap) {
+      youLap = lap;
+      pokerEvents = new Set();
+    }
+    const seats = youIn ? [...POKER_SEATS, POKER_YOU] : POKER_SEATS;
+    const h = pokerHand(lap, local, seats);
+    const winnerSeat = seats[h.winner];
+    const accuser = h.cheat ? (h.winner + 1 + (hash(`qui${lap}`) % 2)) % 3 : -1;
+    const standing = h.cheat && local > PK.win + 0.6 && local < PK.end - 1;
+    // Qui joue en ce moment : il se penche un peu.
+    const acting = h.bets.find((b) => local >= b.at - 0.15 && local < b.at + 0.6);
     POKER.forEach((n, i) => {
       const seat = POKER_SEATS[i];
       pose(n, false, seat.d, 0, dt);
-      n.person.body.sit = !(standing && i === hash(`qui${lap}`) % 3);
-      drawPerson(ctx, n, seat.x, seat.y - (n.person.body.sit ? 0 : 16), FAR, now);
-      hat(ctx, n, seat.x, seat.y - (n.person.body.sit ? 0 : 16), FAR * 0.92, seat.d, i === 1 ? "#3e3a34" : i === 2 ? "#a06a38" : "#8a5a32");
+      const up = standing && i === accuser;
+      n.person.body.sit = !up;
+      let lift = up ? 16 : 0;
+      if (acting?.i === i) lift += Math.sin(clamp((local - acting.at + 0.15) / 0.75, 0, 1) * Math.PI) * 4;
+      if (h.won > 0 && h.won < 1 && h.winner === i) lift += Math.abs(Math.sin(local * 9)) * 5;
+      drawPerson(ctx, n, seat.x, seat.y - lift, FAR, now);
+      hat(ctx, n, seat.x, seat.y - lift, FAR * 0.92, seat.d, i === 1 ? "#3e3a34" : i === 2 ? "#a06a38" : "#8a5a32");
     });
     // La table repasse devant eux ; les cartes et les jetons sont dessus.
     tableFront(ctx, 1590, 660, 1822, 802);
     onImage(ctx, (c) => {
-      const deal = clamp(local / 3, 0, 1);
-      for (let i = 0; i < 6; i += 1) {
-        const k = clamp(deal * 6 - i, 0, 1);
-        const seat = POKER_SEATS[i % 3];
-        const dest = [seat.x + (seat.d > 0 ? 62 : -62), 702 + (i % 3 === 0 ? 8 : 0)];
-        card(c, mix(1705, dest[0] + i * 2, k), mix(712, dest[1], k), (i - 3) * 0.2 * k, local > 25 && local < POKER_PERIOD - 2);
+      // Les tas de chacun : ce qu'il avait, moins ce qu'il a misé ; le pot, puis chez le gagnant.
+      seats.forEach((s, i) => {
+        const base = 5 + (hash(`banque${lap}.${i}`) % 5);
+        stack(c, s.chips[0], s.chips[1], Math.max(1, base - h.given[i]), `pile${lap}.${i}`);
+      });
+      for (let j = 0; j < h.pot; j += 1) {
+        const k = h.won;
+        const delay = clamp(k * 1.6 - (j / Math.max(1, h.pot)) * 0.6, 0, 1);
+        const [x, y] = flyArc([POT[0] + ((j * 5) % 9) - 4, POT[1] - Math.floor(j / 3) * 2.6], [winnerSeat.chips[0] + 7, winnerSeat.chips[1] - j * 2.2], delay, 10);
+        chip(c, x, y, hash(`pot${lap}.${j}`));
       }
-      // Les jetons de la mise, qui montent, puis filent chez le gagnant.
-      const stack = Math.min(5, Math.floor(local / 5));
-      const winner = POKER_SEATS[hash(`gagne${lap}`) % 3];
-      const gone = smooth(26, 28, local);
-      for (let i = 0; i < stack; i += 1) {
-        c.fillStyle = ["#d84a3a", "#f2e6cc", "#3a78c8"][i % 3];
-        c.strokeStyle = "#1a1208";
-        c.lineWidth = 2;
-        c.beginPath();
-        c.ellipse(mix(1700, winner.x + 40, gone) + (i % 2) * 3, mix(712, 700, gone) - i * 4, 8, 3.5, 0, 0, TAU);
-        c.fill();
-        c.stroke();
+      // Le paquet : battu en deux moitiés au début, plus mince à mesure qu'on donne, regonflé quand on ramasse.
+      const riffle = local < PK.shuffle ? Math.sin((local / PK.shuffle) * Math.PI * 3) : 0;
+      const dealt = h.held.reduce((a, b) => a + b, 0);
+      const thick = Math.max(2, 8 - Math.floor(dealt / 3));
+      for (let i = 0; i < thick; i += 1) {
+        const half = local < PK.shuffle ? (i % 2 ? 1 : -1) * Math.abs(riffle) * 7 : 0;
+        card(c, DECK[0] + half + i * 0.3, DECK[1] - i * 0.8, 0.08, null, 0.62);
       }
+      // La défausse, face cachée.
+      const discards = Math.round(h.discard * (1 - h.gather));
+      for (let i = 0; i < Math.min(discards, 6); i += 1) card(c, DISCARD[0] + ((i * 7) % 5) - 2, DISCARD[1] - i * 0.6, (hash(`df${lap}.${i}`) % 7 - 3) * 0.12, null, 0.62);
+      // Les mains abattues, face visible, puis ramassées vers le paquet.
+      seats.forEach((s, i) => {
+        const k = h.shown[i];
+        if (k <= 0 || h.gather >= 1) return;
+        const faces = handOf(lap, i, h.cheat && i === h.winner);
+        faces.forEach((face, j) => {
+          const spot = [s.show[0] + (j - 2) * 9.5, s.show[1] + Math.abs(j - 2) * 0.6];
+          const [x, y] = h.gather > 0 ? flyArc(spot, DECK, h.gather, 8) : flyArc(s.hand, spot, k, 6);
+          const flip = h.gather > 0 ? 0.62 : mix(1, 0.8, k);
+          card(c, x, y, (j - 2) * 0.06, k > 0.5 && h.gather < 0.5 ? face : null, flip);
+        });
+        // La main gagnante brille.
+        if (i === h.winner && h.won > 0 && h.gather < 1) glow(c, s.show[0], s.show[1], 30, 0.35 * (1 - h.gather), "255, 220, 120");
+      });
+      // Ce qui vole : les cartes données ou changées, les jetons misés.
+      for (const f of h.flights) {
+        const [x, y] = flyArc(f.from, f.to, f.k, f.chip === undefined ? 12 : 8);
+        if (f.chip !== undefined) chip(c, x, y, f.chip);
+        else card(c, x, y, f.k * 5, null, mix(0.8, 1, Math.sin(Math.PI * f.k)));
+      }
+      // Les cartes en main, dos vers la salle.
+      POKER.forEach((n, i) => {
+        const s = POKER_SEATS[i];
+        const lift = standing && i === accuser ? 16 : acting?.i === i ? Math.sin(clamp((local - acting.at + 0.15) / 0.75, 0, 1) * Math.PI) * 4 : 0;
+        fan(c, s.hand[0], s.hand[1] - lift, h.held[i], s.d * 0.08);
+      });
     });
-    if (row(local) && pokerSlot !== lap) {
-      pokerSlot = lap;
-      if (cheat) {
-        const who = POKER_SEATS[hash(`qui${lap}`) % 3];
-        say("poker", who.x, 560, pick(["Tricheur !", "C'est quoi, cette manche ?", "Cinq as. Dans un jeu de quatre."], { id: `${lap}` }, 0), t, { dur: 3, color: "#ffd23e" });
-        sfx("thunk", who.x, 720, 0.8);
-        sfx("jetons", who.x, 720, 0.8);
-      } else sfx("jetons", 1700, 720, 0.45);
-    }
-    const slot = Math.floor(local / 7);
-    if (local % 7 < 0.05 && local < 25 && local > 4) {
-      const i = hash(`p${lap}.${slot}`) % 3;
-      say(`poker${i}`, POKER_SEATS[i].x, 590, POKER_LINES[hash(`pl${lap}.${slot}`) % POKER_LINES.length], t, { dur: 2.4 });
+    if (youIn) youFan = { n: h.held[3], at: POKER_YOU.hand };
+    // Les bruits et les mots, une fois chacun.
+    const once = (key, fn) => { if (!pokerEvents.has(key)) { pokerEvents.add(key); fn(); } };
+    if (local < PK.shuffle) once("bat", () => sfx("jetons", DECK[0], DECK[1], 0.25));
+    h.bets.forEach((b, j) => {
+      if (local < b.at || local > b.at + 1) return;
+      once(`mise${j}`, () => {
+        if (b.chips) sfx("jetons", seats[b.i].chips[0], 720, 0.35);
+        else sfx("thunk", seats[b.i].chips[0], 720, 0.25);
+        if (b.i < 3 && b.r % 2 === 0) say(`poker${b.i}`, POKER_SEATS[b.i].x, 590, b.chips ? BET_LINES[b.r % BET_LINES.length] : "Parole.", t, { dur: 2 });
+      });
+    });
+    seats.forEach((s, i) => {
+      const at = PK.draw + i * 1.1;
+      if (i < 3 && local >= at && local < at + 1) once(`ech${i}`, () => say(`poker${i}`, s.x, 590, DRAW_LINES[h.drawn[i]], t, { dur: 1.8 }));
+    });
+    if (local >= PK.win && local < PK.win + 1) {
+      once("gagne", () => {
+        sfx("jetons", winnerSeat.chips[0], 720, 0.8);
+        if (h.cheat) {
+          const who = POKER_SEATS[accuser];
+          say("poker", who.x, 560, pick(["Tricheur !", "C'est quoi, cette manche ?", "Cinq as. Dans un jeu de quatre."], { id: `${lap}` }, 0), t, { dur: 3, color: "#ffd23e" });
+          sfx("thunk", who.x, 720, 0.8);
+        } else if (h.winner < 3) say(`poker${h.winner}`, winnerSeat.x, 590, pick(["Merci, messieurs.", "Brelan.", "La chance ? Non. Le talent.", "Full aux dames."], { id: `${lap}` }, 0), t, { dur: 2.2 });
+        else say("poker", 1700, 560, pick(["Le nouveau gagne. Méfiance.", "Pas mal, l'étranger.", "Chance de débutant."], { id: `${lap}` }, 0), t, { dur: 2.4 });
+      });
     }
     // La fumée du cigare.
     onImage(ctx, (c) => {
@@ -965,59 +1165,193 @@
       }
     });
   }
+  // Les cartes du joueur assis à la table, par-dessus lui.
+  function drawPokerFront(c) {
+    if (youFan) fan(c, youFan.at[0], youFan.at[1], youFan.n, -0.08);
+  }
+
+  // Le bras de fer, en 18 secondes : ils posent le coude et s'empoignent, forcent en tremblant (les mains penchent
+  // d'un côté puis de l'autre, la sueur perle), puis l'un plaque le bras de l'autre sur la table. Le gagnant lève
+  // le poing, le perdant secoue sa main. À l'heure du lieu : tout le monde voit le même match.
+  const WREST = { grip: 1.6, push: 2.4, slam: 12, slamEnd: 12.45, cheer: 12.6, rest: 16.4 };
+  // Les coudes sur le devant de la table : la lampe, au milieu, reste visible derrière les mains.
+  const WREST_ARMS = [{ color: "#8f99a3", shoulder: [1405, 858], elbow: [1443, 882] }, { color: "#e4c23a", shoulder: [1535, 874], elbow: [1497, 882] }];
+  const WREST_HAND = [1470, 882];
+  const WREST_R = 36;
+  function limb(c, a, b, color, width) {
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.strokeStyle = "#1a1208";
+    c.lineWidth = width + 4.5;
+    c.beginPath();
+    c.moveTo(a[0], a[1]);
+    c.lineTo(b[0], b[1]);
+    c.stroke();
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(a[0], a[1]);
+    c.lineTo(b[0], b[1]);
+    c.stroke();
+  }
+  function fist(c, x, y, r, color) {
+    c.fillStyle = color;
+    c.strokeStyle = "#1a1208";
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fill();
+    c.stroke();
+    // Les doigts repliés.
+    c.lineWidth = 1.5;
+    for (const k of [-0.45, 0, 0.45]) {
+      c.beginPath();
+      c.moveTo(x + k * r - 1.2, y - r * 0.15);
+      c.lineTo(x + k * r - 1.2, y + r * 0.45);
+      c.stroke();
+    }
+  }
+  function sweat(c, x, y, k) {
+    c.globalAlpha = 1 - k * k;
+    c.save();
+    c.translate(x, y);
+    c.scale(1.6, 1.6);
+    c.translate(-x, -y);
+    c.fillStyle = "#9fd8ff";
+    c.strokeStyle = "#1a1208";
+    c.lineWidth = 1.3;
+    c.beginPath();
+    c.moveTo(x, y - 5);
+    c.quadraticCurveTo(x + 3.6, y + 0.5, x, y + 2.6);
+    c.quadraticCurveTo(x - 3.6, y + 0.5, x, y - 5);
+    c.fill();
+    c.stroke();
+    c.restore();
+    c.globalAlpha = 1;
+  }
+  // Où penchent les mains : 0 au milieu, ±1 bras plaqué (du côté du perdant).
+  function wrestTilt(lap, local) {
+    const winner = hash(`bras${lap}`) % 2 ? 1 : -1;
+    if (local < WREST.push) return { tilt: 0, effort: smooth(WREST.grip, WREST.push, local), winner };
+    if (local < WREST.slam) {
+      const k = local - WREST.push;
+      // Ça tient, ça cède, ça revient : deux oscillations lentes, de plus en plus loin, qui finissent du côté du perdant.
+      const wave = Math.sin(k * 0.9 + (hash(`bw${lap}`) % 7)) * 0.32 + Math.sin(k * 2.3 + lap) * 0.1;
+      const end = smooth(WREST.slam - 2.5, WREST.slam, local) * winner * 0.55;
+      return { tilt: wave * (1 - smooth(WREST.slam - 2.5, WREST.slam, local)) + end, effort: 1, winner };
+    }
+    if (local < WREST.slamEnd) return { tilt: mix(winner * 0.55, winner, smooth(WREST.slam, WREST.slamEnd, local)), effort: 1, winner, slam: true };
+    if (local < WREST.rest) return { tilt: winner, effort: 0, winner, done: local - WREST.slamEnd };
+    return { tilt: winner * (1 - smooth(WREST.rest, WREST_PERIOD, local)), effort: 0, winner, rest: true };
+  }
 
   const WREST_PERIOD = 18;
   let wrestSlot = -1;
   function drawWrestlers(ctx, t, dt, now) {
     const lap = Math.floor(t / WREST_PERIOD);
     const local = t - lap * WREST_PERIOD;
-    const winner = hash(`bras${lap}`) % 2 ? 1 : -1;
     const seats = [{ x: 1378, y: 905, d: 1 }, { x: 1560, y: 905, d: -1 }];
     const gone = asleep("costauds", lap * WREST_PERIOD) || NIGHT_SEATS.some((seat, i) => chairTaken(seat, NIGHT_SEATS_X[i]));
     NIGHT_SEATS.forEach((seat, i) => {
       [seat.x1, seat.x2] = gone ? NIGHT_SEATS_X[i] : [-9999, -9998];
     });
     if (gone) return;
+    const m = wrestTilt(lap, local);
+    const holding = local >= WREST.grip - 0.6 && local < WREST.rest + 0.6;
+    // Qui force : il penche vers la table et tremble ; celui qui gagne pousse, celui qui perd recule.
+    const shake = (i) => (m.effort > 0 ? Math.sin(t * 47 + i * 2) * 1.4 * m.effort : 0);
+    const lean = (i) => {
+      const side = i ? -1 : 1;
+      const cheer = m.done !== undefined && side === m.winner ? Math.abs(Math.sin(m.done * 7)) * 6 : 0;
+      return { x: side * m.effort * 6 + m.tilt * 4 + shake(i), y: -cheer };
+    };
     WRESTLERS.forEach((n, i) => pose(n, false, seats[i].d, 0, dt));
     add(LANE.seated, 1290, 740, 1650, 915, (ctx) => {
       WRESTLERS.forEach((n, i) => {
-        drawPerson(ctx, n, seats[i].x, seats[i].y, SEATED, now);
-        hat(ctx, n, seats[i].x, seats[i].y, SEATED * 0.92, seats[i].d, i ? "#5a3a24" : "#8a5a32");
+        const o = lean(i);
+        drawPerson(ctx, n, seats[i].x + o.x, seats[i].y + o.y, SEATED, now);
+        hat(ctx, n, seats[i].x + o.x, seats[i].y + o.y, SEATED * 0.92, seats[i].d, i ? "#5a3a24" : "#8a5a32");
       });
     });
-    // Les bras : la main serrée oscille au-dessus de la table, puis tombe du côté du perdant.
-    const tilt = local < 12 ? Math.sin(local * 1.7) * 0.28 * Math.sin(local * 0.33 + lap) : local < 13 ? winner * mix(0.3, 1, local - 12) : local < 15 ? winner : winner * (1 - (local - 15) / 3);
-    const hx = 1468 + tilt * 34;
-    const hy = 862 + Math.abs(tilt) * 10;
-    add(LANE.onTable, 1400, 840, 1540, 890, (ctx) => onImage(ctx, (c) => {
-      c.lineCap = "round";
-      for (const [sx, col] of [[1414, "#8f99a3"], [1526, "#e4c23a"]]) {
-        c.strokeStyle = "#1a1208";
-        c.lineWidth = 13;
-        c.beginPath();
-        c.moveTo(sx, 866);
-        c.lineTo(hx, hy);
-        c.stroke();
-        c.strokeStyle = col;
-        c.lineWidth = 8;
-        c.beginPath();
-        c.moveTo(sx, 866);
-        c.lineTo(hx, hy);
-        c.stroke();
+    add(LANE.onTable, 1340, 700, 1600, 890, (ctx) => onImage(ctx, (c) => {
+      // La main serrée tourne autour du point entre les deux coudes ; ±1 = couchée sur la table.
+      const angle = m.tilt * 1.35;
+      const hand = [WREST_HAND[0] + Math.sin(angle) * WREST_R, WREST_HAND[1] - Math.cos(angle) * WREST_R];
+      WREST_ARMS.forEach((arm, i) => {
+        const o = lean(i);
+        const shoulder = [arm.shoulder[0] + o.x, arm.shoulder[1] + o.y];
+        const side = i ? -1 : 1;
+        // Le gagnant, après le plaquage, lève le poing ; le perdant secoue sa main.
+        const winnerSide = side === m.winner;
+        if (!holding && m.done === undefined) {
+          limb(c, shoulder, [arm.elbow[0] - side * 14, arm.elbow[1] - 2], arm.color, 11);
+          fist(c, arm.elbow[0] - side * 4, arm.elbow[1] - 6, 6.5, arm.color);
+          return;
+        }
+        if (m.done !== undefined && m.done > 0.25) {
+          if (winnerSide) {
+            const up = [shoulder[0] + side * 6, shoulder[1] - 58 - Math.abs(Math.sin(m.done * 7)) * 6];
+            limb(c, shoulder, [shoulder[0] + side * 16, shoulder[1] - 26], arm.color, 11);
+            limb(c, [shoulder[0] + side * 16, shoulder[1] - 26], up, arm.color, 10);
+            fist(c, up[0], up[1], 7.5, arm.color);
+          } else {
+            const wave = Math.sin(m.done * 16) * 6;
+            limb(c, shoulder, [arm.elbow[0] - side * 8, arm.elbow[1] - 4], arm.color, 11);
+            const tip = [arm.elbow[0] - side * 8 + side * 18, arm.elbow[1] - 22 + wave];
+            limb(c, [arm.elbow[0] - side * 8, arm.elbow[1] - 4], tip, arm.color, 10);
+            fist(c, tip[0], tip[1], 7, arm.color);
+          }
+          return;
+        }
+        limb(c, shoulder, arm.elbow, arm.color, 11);
+        limb(c, arm.elbow, hand, arm.color, 10);
+      });
+      if (holding && (m.done === undefined || m.done <= 0.25)) {
+        // Les deux poings serrés l'un dans l'autre.
+        fist(c, hand[0] - 3.5, hand[1] + 1, 8, WREST_ARMS[0].color);
+        fist(c, hand[0] + 3.5, hand[1] - 1, 8, WREST_ARMS[1].color);
       }
-      c.fillStyle = "#f2c9a0";
-      c.strokeStyle = "#1a1208";
-      c.lineWidth = 3;
-      c.beginPath();
-      c.arc(hx, hy, 9, 0, TAU);
-      c.fill();
-      c.stroke();
+      // L'impact : la poussière et les traits de choc.
+      if (m.slam || (m.done !== undefined && m.done < 0.6)) {
+        const k = m.done === undefined ? 0 : m.done / 0.6;
+        const x = WREST_HAND[0] + m.winner * WREST_R;
+        c.strokeStyle = `rgba(26, 18, 8, ${0.8 * (1 - k)})`;
+        c.lineWidth = 2.5;
+        c.lineCap = "round";
+        for (const a of [-2.4, -1.9, -1.2, -0.7]) {
+          c.beginPath();
+          c.moveTo(x + Math.cos(a) * (10 + k * 10), WREST_HAND[1] - 4 + Math.sin(a) * (10 + k * 10));
+          c.lineTo(x + Math.cos(a) * (20 + k * 14), WREST_HAND[1] - 4 + Math.sin(a) * (20 + k * 14));
+          c.stroke();
+        }
+        glow(c, x, WREST_HAND[1], 22 + k * 20, 0.35 * (1 - k), "235, 220, 190");
+      }
+      // La sueur qui perle et saute de leur front.
+      if (m.effort > 0.5) {
+        WRESTLERS.forEach((n, i) => {
+          const o = lean(i);
+          const head = seats[i].y - 78 + o.y;
+          const side = i ? -1 : 1;
+          for (let j = 0; j < 2; j += 1) {
+            const k = (t * 0.9 + j * 0.5 + i * 0.27) % 1;
+            sweat(c, seats[i].x + o.x - side * (6 + k * 30), head - k * 16 + k * k * 40, k);
+          }
+        });
+      }
     }));
-    if (local > 13 && wrestSlot !== lap) {
+    // Les bruits et les mots.
+    if (m.slam && wrestSlot !== lap) {
       wrestSlot = lap;
-      sfx("thunk", hx, 850, 0.9);
-      sfx("clink", hx, 850, 0.4);
-      say("costaud", winner > 0 ? 1378 : 1560, 730, ["Encore.", "Double ou rien.", "Mon bras. Mon bras !", "Le meilleur en trois. En cinq."][hash(`c${lap}`) % 4], t, { dur: 2.4 });
+      const x = WREST_HAND[0] + m.winner * WREST_R;
+      sfx("thunk", x, 860, 0.9);
+      sfx("clink", x, 860, 0.4);
+      const who = m.winner > 0 ? 0 : 1;
+      say(`costaud${who}`, seats[who].x, 730, ["Encore.", "Double ou rien.", "Trop facile.", "Le meilleur en trois. En cinq."][hash(`c${lap}`) % 4], t, { dur: 2.4 });
+      say(`costaud${1 - who}`, seats[1 - who].x, 760, ["Mon bras. Mon bras !", "J'avais glissé.", "Revanche.", "Aïe."][hash(`p${lap}`) % 4], t + 0.8, { dur: 2.2 });
+    }
+    if (local >= WREST.push && local < WREST.push + 0.6 && wrestSlot < lap) {
+      wrestSlot = lap + 0.5;
+      say("arbitre", 1470, 760, "Trois… deux… un… Tirez !", t, { dur: 1.8 });
     }
   }
 
@@ -1032,10 +1366,10 @@
       hat(ctx, DRUNK, x, y + 10, s * 0.95, -1, "#6a5a3a");
       snores(ctx, P(x), P(y) - topOf(DRUNK.person) * s, s, now);
     });
-    // Sa bouteille vide, couchée sur la table, qui roule un peu.
-    add(LANE.onTable, 490, 800, 560, 870, (ctx) => onImage(ctx, (c) => {
+    // Sa bouteille vide, couchée sur la table devant lui, à côté de la lampe, qui roule un peu.
+    add(LANE.onTable, 550, 835, 620, 885, (ctx) => onImage(ctx, (c) => {
       c.save();
-      c.translate(525 + Math.sin(t * 0.5) * 6, 840);
+      c.translate(582 + Math.sin(t * 0.5) * 4, 868);
       c.rotate(1.4 + Math.sin(t * 0.5) * 0.25);
       c.fillStyle = "#3e6b34";
       c.strokeStyle = "#1a1208";
@@ -1776,6 +2110,7 @@
   function animateFront(ctx, t, crowd) {
     onImage(ctx, (c) => {
       drawBrawl(c, t);
+      drawPokerFront(c);
       nightOver(c, t);
       lights(c, t);
     });

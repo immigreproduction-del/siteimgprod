@@ -153,6 +153,9 @@
     Object.assign(DRINKS, styles);
     Object.assign(GLASSES, glasses);
   }
+  // Les animations par verre ou plat (tenus.js) : (ctx, level, t, style), le pied du verre en (0, 0).
+  const HELD_FX = {};
+  const defineFx = (fx) => Object.assign(HELD_FX, fx);
   // localDrinks : un verre qui a une autre allure selon le lieu (le café du Far West n'est pas celui du Kafé).
   let localDrink = null;
   const localDrinks = (fn) => { localDrink = fn; };
@@ -177,7 +180,82 @@
     else if (style.glass === "can") can(ctx, style, level);
     else if (GLASSES[style.glass]) GLASSES[style.glass](ctx, style, level, handle);
     else tall(ctx, style, level);
+    // L'animation propre à ce verre ou ce plat (tenus.js), par-dessus son dessin.
+    if (!measuring) HELD_FX[item]?.(ctx, level, performance.now() / 1000, style);
     ctx.restore();
+  }
+
+  // ---------- Tenir un objet ----------
+  // Où la main prend chaque verre ou plat : mesuré une fois sur son propre dessin (sa boîte, le pied en (0, 0)),
+  // pour que la main soit dessus et pas à côté. Une anse (le dessin change d'un côté à l'autre) : la main la
+  // prend. Un plat large et bas : il repose sur la paume. Le reste : la main l'entoure, un peu sous le milieu.
+  const FOOD_GLASSES = new Set(["kebab", "bowl", "pastry", "tarte", "tartiflette", "stew", "raclette", "fondue", "croute", "beans"]);
+  const grips = new WeakMap();
+  let measuring = false;
+  function boxOf(item, handle) {
+    const c = document.createElement("canvas");
+    c.width = 96;
+    c.height = 96;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    measuring = true;
+    try { drawDrink(g, item, 48, 72, 1, 0, handle); } finally { measuring = false; }
+    const data = g.getImageData(0, 0, 96, 96).data;
+    let x1 = 96, y1 = 96, x2 = -1, y2 = -1;
+    for (let y = 0; y < 96; y += 1) for (let x = 0; x < 96; x += 1) {
+      if (data[(y * 96 + x) * 4 + 3] < 40) continue;
+      if (x < x1) x1 = x;
+      if (x > x2) x2 = x;
+      if (y < y1) y1 = y;
+      if (y > y2) y2 = y;
+    }
+    if (x2 < 0) return null;
+    // La largeur d'une ligne : pour reconnaître une soucoupe (le pied bien plus large que le milieu).
+    const rowWidth = (y) => {
+      let a = -1, b = -1;
+      for (let x = 0; x < 96; x += 1) if (data[(y * 96 + x) * 4 + 3] >= 40) { if (a < 0) a = x; b = x; }
+      return a < 0 ? 0 : b - a + 1;
+    };
+    return { x1: x1 - 48, x2: x2 + 1 - 48, y1: y1 - 72, y2: y2 + 1 - 72, foot: rowWidth(y2 - 1), mid: rowWidth(Math.round((y1 + y2) / 2)) };
+  }
+  function gripOf(item) {
+    const style = localDrink?.(item) || DRINKS[item] || DRINKS.pression;
+    let grip = grips.get(style);
+    if (grip) return grip;
+    const food = Boolean(style.food) || FOOD_GLASSES.has(style.glass);
+    grip = { kind: "wrap", x: 0, y: -7, food, w: 10, h: 14 };
+    try {
+      const right = boxOf(item, 1);
+      const left = boxOf(item, -1);
+      if (right) {
+        const w = right.x2 - right.x1;
+        const h = right.y2 - right.y1;
+        grip.w = w;
+        grip.h = h;
+        if (left && right.x2 - left.x2 > 2.5 && right.x1 - left.x1 > 2.5) {
+          // L'anse est du côté « handle » : la main la prend, à mi-hauteur.
+          grip = { ...grip, kind: "handle", x: right.x2 - 2, y: right.y1 + h * 0.5 };
+        } else if (w > h * 1.45 || (right.foot > right.mid * 1.35 && right.foot >= 14)) {
+          // Un plat, ou une tasse sur sa soucoupe : la paume dessous.
+          grip = { ...grip, kind: "plate", x: (right.x1 + right.x2) / 2, y: right.y2 + 0.5 };
+        } else {
+          grip = { ...grip, x: (right.x1 + right.x2) / 2, y: right.y2 - h * 0.4 };
+        }
+      }
+    } catch {}
+    grips.set(style, grip);
+    return grip;
+  }
+  const isFood = (item) => gripOf(item).food;
+  // L'objet tenu, sa prise en (0, 0) : là où est la main. handle : le côté de l'anse (vers le poignet). tilt
+  // le penche autour de la main (un plat ou un sandwich se penche bien moins qu'un verre).
+  function drawHeld(ctx, item, level = 1, tilt = 0, handle = 1) {
+    const grip = gripOf(item);
+    const x = grip.kind === "handle" ? -grip.x * handle : -grip.x;
+    ctx.save();
+    ctx.rotate(grip.food || grip.kind === "plate" ? tilt * 0.35 : tilt);
+    drawDrink(ctx, item, x, -grip.y, level, 0, handle);
+    ctx.restore();
+    return grip;
   }
 
   // Une canette de soda : le corps de sa couleur, une bande claire, le dessus en alu avec sa languette. Elle ne
@@ -215,7 +293,7 @@
 
   // De la vapeur qui ondule au-dessus d'une boisson chaude (moins quand il n'en reste plus beaucoup).
   function steam(ctx, y, spread, level) {
-    if (level < 0.05) return;
+    if (level < 0.05 || measuring) return;
     const t = performance.now() / 1000;
     ctx.save();
     ctx.lineWidth = 1.3;
@@ -1831,15 +1909,19 @@
       if (back) ctx.translate(cx + side * BODY_W * 0.36, cy - BODY_H * 0.04 - reach * 3);
       else ctx.translate(cx + side * BODY_W * 0.46, cy + BODY_H * 0.12);
       ctx.rotate(angle);
-      if (holds) {
-        // Le verre reste droit (penché vers la bouche pendant la gorgée), la main par-dessus.
+      // Le verre reste droit (penché vers la bouche pendant la gorgée), pris dans la main : au bout du bras, à
+      // son anse ou autour de son corps ; un plat repose sur la paume, par-dessus le bras.
+      const level = holds ? 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1) : 1;
+      const grip = holds ? gripOf(drink.i) : null;
+      const held = () => {
         ctx.save();
-        ctx.translate(0, 13);
-        ctx.rotate(-angle - lean - side * (1.05 * sip - 0.12 * cheer));
-        const level = 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1);
-        drawDrink(ctx, drink.i, side * (mug ? 7 : 2.5), 7, level, 0, -side);
+        ctx.translate(0, 13.5);
+        // Le verre suit à peine le pas (il tangue un peu, en retard sur le bras).
+        ctx.rotate(-angle - lean - side * ((grip.food || grip.kind === "plate" ? 0.35 : 1.05) * sip - 0.12 * cheer) + Math.sin(time * 2.1 + phase) * 0.035);
+        drawHeld(ctx, drink.i, level, 0, -side);
         ctx.restore();
-      }
+      };
+      if (holds && grip.kind !== "plate") held();
       ctx.beginPath();
       if (back) ctx.ellipse(0, 11, 5, 12, 0, 0, Math.PI * 2);
       else ctx.ellipse(0, 7, 4.5, 8, 0, 0, Math.PI * 2);
@@ -1848,6 +1930,16 @@
       ctx.lineWidth = 2;
       ctx.strokeStyle = INK;
       ctx.stroke();
+      if (holds && grip.kind === "plate") held();
+      // La main sur le verre : le pouce et les doigts repliés par-devant.
+      else if (holds && !back) {
+        ctx.beginPath();
+        ctx.ellipse(-side * 0.6, 13.6, 3.6, 3, 0, 0, Math.PI * 2);
+        ctx.fillStyle = shade(color, -0.06);
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
       // Le doigt d'honneur au bout du bras, tourné vers le haut.
       if (raised && gesture === "finger" && !back) window.WorldGestes.hand(ctx, 0, 14, Math.PI + angle + lean, shade(color, -0.12), 2);
       if (back) {
@@ -1916,7 +2008,8 @@
     let cheer = 0;
     if (drink) {
       const p = sipPhase(drink, now);
-      sip = p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0;
+      // Un plat porté pour quelqu'un d'autre (carry, un serveur) : on n'y goûte pas.
+      sip = p > 0 && p < 1 && !drink.carry ? Math.sin(Math.PI * p) : 0;
       if (person.tchin && now - person.tchin < 900) cheer = Math.sin(Math.PI * (now - person.tchin) / 900);
       // Assis à une table (tabled, mis par la carte) : le verre attend sur la table, il ne revient en main que pour la gorgée.
       if (person.tabled && !cheer && !(p > -SIP_REACH && p < 1 + SIP_REACH)) return { drink: null, sip: 0, cheer: 0, mug: false };
@@ -2307,5 +2400,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { sipPhase, SIP_REACH, localDrinks, topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
+  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
 })();

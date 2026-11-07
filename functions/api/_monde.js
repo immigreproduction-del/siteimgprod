@@ -59,6 +59,20 @@ export const DRINKS = Object.freeze([
   { id: "chocolat-chalet", name: "Chocolat du chalet", detail: "Dans la tasse rouge, chantilly et guimauves.", cost: 5, bar: "chalet" },
   { id: "vin-chaud", name: "Vin chaud", detail: "Cannelle, orange, badiane. Ça réchauffe les oreilles.", cost: 7, bar: "chalet" },
   { id: "genepi", name: "Génépi", detail: "Un petit verre. Pour la digestion, paraît-il.", cost: 8, bar: "chalet" },
+  // Le distributeur de la Gare Kafville : canettes et bouteilles, toutes à 2 KP.
+  { id: "kafcola", name: "Kaf Cola", detail: "Le classique. Ça pique le nez.", cost: 2, bar: "distributeur" },
+  { id: "kafcola-zero", name: "Kaf Cola Zéro", detail: "Le même goût. C'est ce qu'ils disent.", cost: 2, bar: "distributeur" },
+  { id: "orange-bulles", name: "Orange à bulles", detail: "Secoue-la avant. Ou pas.", cost: 2, bar: "distributeur" },
+  { id: "limonade", name: "Limonade", detail: "Citron, sucre, bulles. C'est tout.", cost: 2, bar: "distributeur" },
+  { id: "pomme-bulles", name: "Pomme pétillante", detail: "Une pomme verte qui fait pschitt.", cost: 2, bar: "distributeur" },
+  { id: "soda-fraise", name: "Soda fraise", detail: "Rose fluo. Goût fraise, paraît-il.", cost: 2, bar: "distributeur" },
+  { id: "tropical", name: "Tropical", detail: "Mangue, ananas, et un parasol imaginaire.", cost: 2, bar: "distributeur" },
+  { id: "menthe-glacee", name: "Menthe glacée", detail: "Ça rafraîchit jusqu'aux oreilles.", cost: 2, bar: "distributeur" },
+  { id: "the-peche", name: "Thé glacé pêche", detail: "Ça désaltère. Ça colle aussi.", cost: 2, bar: "distributeur" },
+  { id: "kafe-glace", name: "Kafé glacé", detail: "Un kafé froid en canette. Pour tenir jusqu'au train.", cost: 2, bar: "distributeur" },
+  { id: "kafeine", name: "Kaféine", detail: "La boisson énergisante. Le cœur suit.", cost: 2, bar: "distributeur" },
+  { id: "eau", name: "Eau minérale", detail: "De l'eau. Fraîche, au moins.", cost: 2, bar: "distributeur" },
+  { id: "eau-gazeuse", name: "Eau gazeuse", detail: "De l'eau avec des bulles. Pas plus.", cost: 2, bar: "distributeur" },
 ]);
 
 // La cabine du DJ de la Kafboîte : un effet payé une fois, pour toute la salle.

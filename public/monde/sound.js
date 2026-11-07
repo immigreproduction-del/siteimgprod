@@ -627,6 +627,27 @@
       hiss(o, { t0: 0.03, dur: 0.12, vol: 0.08, type: "bandpass", freq: 900, q: 2, attack: 0.003 });
       tone(o, { f0: 2600, f1: 380, t0: 0.02, dur: 0.32, vol: 0.06, attack: 0.004 });
     },
+    // La glace fine qui cède : un claquement en rafale, le coup sourd de la plaque qui tombe, le plouf, puis les
+    // éclats qui tintent en retombant sur la glace et le glouglou de l'eau qui remonte.
+    debacle: (o) => {
+      for (let i = 0; i < 4; i += 1) hiss(o, { t0: i * 0.035 + Math.random() * 0.02, dur: 0.05, vol: 0.2 - i * 0.03, type: "highpass", freq: 2200 + i * 300, attack: 0.002 });
+      tone(o, { f0: 3000, f1: 300, t0: 0.02, dur: 0.4, vol: 0.07, attack: 0.003 });
+      tone(o, { f0: 120, f1: 38, t0: 0.08, dur: 0.5, vol: 0.32, attack: 0.004 });
+      hiss(o, { t0: 0.1, dur: 0.3, vol: 0.18, type: "lowpass", freq: 600, f1: 140, brown: true, attack: 0.01 });
+      hiss(o, { t0: 0.16, dur: 0.7, vol: 0.3, freq: 1400, f1: 380, q: 0.7, attack: 0.01 });
+      for (let i = 0; i < 7; i += 1) {
+        const f = 1800 + Math.random() * 2600;
+        tone(o, { type: "triangle", f0: f, f1: f * 0.98, t0: 0.35 + i * 0.07 + Math.random() * 0.06, dur: 0.18, vol: 0.035, attack: 0.002 });
+      }
+      for (let i = 0; i < 4; i += 1) tone(o, { f0: 260 + Math.random() * 200, f1: 700 + Math.random() * 500, t0: 0.6 + i * 0.13 + Math.random() * 0.05, dur: 0.07, vol: 0.06 });
+    },
+    // La glace fine qui ploie sous les pas : un gémissement grave qui glisse, comme un ventre qui grogne sous le lac.
+    grogne: (o) => {
+      const f = 70 + Math.random() * 25;
+      tone(o, { type: "sawtooth", f0: f, f1: f * 0.7, dur: 0.9, vol: 0.07, attack: 0.15, filter: { type: "lowpass", freq: 420 } });
+      tone(o, { f0: f * 3.1, f1: f * 2.2, t0: 0.1, dur: 0.7, vol: 0.03, attack: 0.1 });
+      hiss(o, { t0: 0.05, dur: 0.6, vol: 0.05, type: "bandpass", freq: 260, q: 3, attack: 0.1 });
+    },
     // Le studio Immigré : la batterie des pads et du beatmaker (k choisit le pad), le scratch des platines,
     // la voix de la cabine (k : la hauteur de la note), le clavier sous les pieds (k : la touche), le
     // caisson de basse, la canette du frigo, le larsen du rack et l'écho.
@@ -757,6 +778,17 @@
         wobble(osc.frequency, 5, 6, 0, 1.5);
       });
       hiss(o, { dur: 1.6, vol: 0.08, type: "bandpass", freq: 2200, q: 1.2, attack: 0.05 });
+    },
+    // La marmotte des Pistes : un sifflet perçant et très court, qui retombe à peine.
+    marmotte: (o) => {
+      const osc = tone(o, { type: "sine", f0: 2950, f1: 2450, dur: 0.34, vol: 0.055, attack: 0.012 });
+      wobble(osc.frequency, 28, 45, 0, 0.34);
+      tone(o, { type: "sine", f0: 5900, f1: 4900, dur: 0.22, vol: 0.01, attack: 0.012 });
+    },
+    // Le chien du secours : un « wouf » grave et rond, une bouffée de souffle dessous.
+    wouf: (o) => {
+      vocal(o, { dur: 0.17, f0: 220, f1: 150, from: [720, 1250, 2500], to: [520, 1000, 2300], vol: 0.15 });
+      hiss(o, { dur: 0.11, vol: 0.045, type: "lowpass", freq: 900, brown: true, attack: 0.004 });
     },
     corbeau: (o) => {
       for (let i = 0; i < 3; i += 1) {
@@ -1365,19 +1397,14 @@
         every(10, 24, () => hiss(placed(out, 0.4), { dur: 2.4, vol: 0.035, type: "bandpass", freq: 650, f1: 1200, q: 1.5, attack: 1 }))];
     },
     // Le Pied des pistes : le vent froid qui siffle par moments, le câble du télésiège qui grince quand le siège
-    // roule (le même pour tous : pistes.js le calcule sur l'horloge commune), le chasse-neige qui ronronne en
-    // passant, et la nuit, plus rien que le vent.
+    // roule (le même pour tous : pistes.js le calcule sur l'horloge commune), et la nuit, plus rien que le vent.
     pistes: (out) => {
       const wind = loop(out, { type: "bandpass", freq: 300, q: 0.7, vol: 0.08 });
       const whistle = loop(out, { brown: false, type: "bandpass", freq: 1900, q: 9, vol: 0 });
-      const engine = loop(out, { freq: 70, vol: 0 });
       const map = () => window.WorldMaps?.pistes;
-      return [wind, whistle, engine, lfo(wind.filter.frequency, 0.06, 120), lfo(wind.gain.gain, 0.04, 0.03), lfo(whistle.filter.frequency, 0.13, 260),
+      return [wind, whistle, lfo(wind.filter.frequency, 0.06, 120), lfo(wind.gain.gain, 0.04, 0.03), lfo(whistle.filter.frequency, 0.13, 260),
         every(0.5, 0.5, () => {
           const s = sharedNow() / 1000;
-          const p = map()?.plow?.(s);
-          const near = p ? Math.max(0, 1 - Math.abs(p.x - 640) / 900) : 0;
-          engine.gain.gain.setTargetAtTime(0.5 * near, now(), 0.6);
           whistle.gain.gain.setTargetAtTime(Math.sin(s * 0.21) > 0.6 ? 0.006 : 0, now(), 1.2);
         }),
         every(3, 6, () => { if (map()?.lift?.(sharedNow() / 1000)?.moving) SFX.grincement(placed(out, 0.12)); }),
@@ -1425,15 +1452,27 @@
     },
     // Les Pistes : le vent sur la pente, le moteur du tire-fesse qui ronronne et ses perches qui claquent au départ
     // (sur l'horloge commune : piste.js donne l'écart entre deux perches), et le chuintement de ma glisse, plus fort
-    // avec la vitesse, qui râpe quand je freine et se tait quand je décolle.
+    // avec la vitesse, qui râpe quand je freine et se tait quand je décolle. La météo (piste.js, la même pour tous) :
+    // la tempête hurle ; le soir, la dameuse gronde de plus en plus fort en approchant ; de jour, l'hélico bat l'air.
     piste: (out) => {
       const wind = loop(out, { type: "bandpass", freq: 320, q: 0.6, vol: 0.07 });
       const motor = loop(out, { type: "lowpass", freq: 110, vol: 0.06 });
       const swish = loop(out, { brown: false, type: "bandpass", freq: 1400, q: 0.9, vol: 0 });
+      const storm = loop(out, { brown: false, type: "bandpass", freq: 900, q: 0.5, vol: 0 });
+      const engine = loop(out, { type: "lowpass", freq: 95, q: 3, vol: 0 });
       const map = () => window.WorldMaps?.piste;
       let lastPerch = -1;
-      return [wind, motor, swish, lfo(wind.filter.frequency, 0.07, 130), lfo(wind.gain.gain, 0.05, 0.03),
+      return [wind, motor, swish, storm, engine, lfo(wind.filter.frequency, 0.07, 130), lfo(wind.gain.gain, 0.05, 0.03),
+        lfo(storm.filter.frequency, 0.13, 380),
         every(0.08, 0.08, () => {
+          const w = map()?.weather?.() || {};
+          storm.gain.gain.setTargetAtTime(0.11 * (w.storm || 0), now(), 0.6);
+          const m = map()?.machines?.() || {};
+          const near = (x) => clamp(1 - Math.abs(x - listener.x) / 1100, 0, 1);
+          const gr = m.groomer;
+          engine.gain.gain.setTargetAtTime(gr ? 0.22 * near(gr.x) ** 1.5 : 0, now(), 0.35);
+          engine.filter.frequency.setTargetAtTime(gr?.climb ? 150 : 95, now(), 0.5);
+          if (m.heli) hiss(placed(out, 0.5 * near(m.heli.x)), { dur: 0.07, vol: 0.05, type: "lowpass", freq: 210, brown: true, attack: 0.006 });
           const g = map()?.glide?.() || {};
           const speed = g.air ? 0 : Math.min(1, (g.speed || 0) / 700);
           swish.gain.gain.setTargetAtTime((g.braking ? 0.16 : 0.1) * Math.sqrt(speed) * (g.gear === "luge" ? 0.75 : 1), now(), 0.06);

@@ -258,8 +258,9 @@
   function makeCuts() {
     if (cuts || !img().decor) return cuts;
     cuts = {
-      // La roue, ses poutres, ses piliers, ses lampes, la cabine : devant les sièges qui repassent derrière.
-      lift: cutout([{ x: 1023, y: 345, rx: 150, ry: 38 }, [1158, 334, 46, 38], [899, 364, 234, 33], [902, 364, 30, 46], [1092, 364, 39, 172], [994, 372, 44, 52], [1060, 392, 44, 44], [867, 402, 136, 134], [834, 527, 364, 42]]),
+      // La roue, ses poutres, ses piliers, ses lampes, la cabine, et tout le vide entre les piliers (on n'y voit
+      // pas un bout de siège entre deux poutres) : devant les sièges qui repassent derrière.
+      lift: cutout([{ x: 1023, y: 345, rx: 150, ry: 38 }, [1158, 334, 46, 38], [899, 364, 234, 33], [902, 364, 30, 46], [1092, 364, 39, 172], [994, 372, 44, 52], [1060, 392, 44, 44], [900, 364, 232, 172], [867, 402, 136, 134], [834, 527, 364, 42]]),
       // Les barrières de la plateforme (le bois sombre, la neige de la main courante), sans la cabine ni le pilier.
       deckRail: cutout([[834, 482, 364, 54]], (r, g, b, x, y) => {
         const l = luma(r, g, b);
@@ -1564,7 +1565,9 @@
     const at = n.at;
     if (at.off || at.x < -80 || at.x > W + 80) return;
     const body = n.person.body;
-    if (at.skis === "shoulder" || at.skis === "plant" || at.skis === "sit") drawSkis(c, at.x, at.y, body.d || 1, n.skis, at.skis === "sit" ? "sit" : "shoulder");
+    // Derrière la roue, les skis du passager dépasseraient au-dessus d'elle : on ne les voit pas.
+    const hidden = at.ride && (at.ride.part === "back" || at.ride.part === "down");
+    if (!hidden && (at.skis === "shoulder" || at.skis === "plant" || at.skis === "sit")) drawSkis(c, at.x, at.y, body.d || 1, n.skis, at.skis === "sit" ? "sit" : "shoulder");
     drawPerson(c, n, at.x, at.y, 1, now);
     breathe(n.person, at.x, at.y - topOf(n.person) * 0.52, body.d || 1, t, cold);
     // Une tasse fumante devant ceux qui sont attablés.
@@ -1645,12 +1648,42 @@
     { x: 1016, y: 404, r: 56, at: 0.64, rgb: LAMP },       // les lampes sous la roue
     { x: 1082, y: 418, r: 50, at: 0.63, rgb: LAMP },
   ];
-  const WINDOWS = [[163, 360, 50], [327, 360, 56], [492, 360, 50], [145, 530, 50], [490, 530, 50], [925, 470, 64]];
+  const WINDOWS = [[163, 360, 50], [327, 360, 56], [492, 360, 50], [145, 530, 50], [490, 530, 50]];
   function lampLevel(l, i, light, t) {
     const k = smooth(l.at, l.at - 0.12, light);
     // Le raté : en s'allumant, elle clignote deux ou trois fois.
     if (k > 0 && k < 0.6) return Math.sin(t * (23 + i * 3)) > 0.2 ? k : k * 0.2;
     return k;
+  }
+  // La vitre allumée de la cabine et son halo, sur un calque à part : les sièges qui passent devant (montée,
+  // plateforme) y sont découpés, pour qu'ils passent devant la lumière et pas dedans.
+  const BOOTH_LIGHT = [850, 400, 160, 140];
+  let booth = null;
+  function boothLight(ctx, on, t, lights, k) {
+    const [bx, by, bw, bh] = BOOTH_LIGHT;
+    if (!booth) {
+      booth = document.createElement("canvas");
+      booth.width = bw;
+      booth.height = bh;
+    }
+    const b = booth.getContext("2d");
+    b.setTransform(1, 0, 0, 1, 0, 0);
+    b.globalCompositeOperation = "source-over";
+    b.globalAlpha = 1;
+    b.clearRect(0, 0, bw, bh);
+    b.translate(-bx, -by);
+    b.globalAlpha = on;
+    b.drawImage(lights, bx / k, by / k, bw / k, bh / k, bx, by, bw, bh);
+    b.globalCompositeOperation = "lighter";
+    glow(b, 925, 470, 64, 0.32 * on * (0.94 + 0.06 * Math.sin(t * 3 + 925)), WARM);
+    b.globalCompositeOperation = "destination-out";
+    b.globalAlpha = 1;
+    for (let i = 0; i < COUNT; i += 1) {
+      const ch = chairAt(i, t);
+      if ((ch.part === "up" || ch.part === "front") && ch.x > bx - 60 && ch.x < bx + bw + 60) drawChair(b, ch);
+    }
+    ctx.globalAlpha = 1;
+    ctx.drawImage(booth, bx, by);
   }
   function animateLight(ctx, t, sky) {
     const light = sky.light;
@@ -1666,9 +1699,16 @@
         // La veilleuse du rez-de-chaussée (les fenêtres seules, pas les lanternes).
         ctx.globalAlpha = on * (1 - awake) * NIGHT_LIGHT;
         if (awake < 0.99) for (const [x, y, w, h] of GROUND_FLOOR) ctx.drawImage(lights, x / k, y / k, w / k, h / k, x, y, w, h);
+        // Le reste, sauf la vitre de la cabine (boothLight).
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(CHALET_X, 0, W - CHALET_X, H);
+        ctx.rect(...BOOTH_LIGHT);
+        ctx.clip("evenodd");
         ctx.globalAlpha = on;
         ctx.drawImage(lights, CHALET_X / k, 0, lights.width - CHALET_X / k, lights.height, CHALET_X, 0, W - CHALET_X, H);
-        ctx.globalAlpha = 1;
+        ctx.restore();
+        boothLight(ctx, on, t, lights, k);
       }
       ctx.save();
       ctx.globalCompositeOperation = "lighter";

@@ -21,6 +21,7 @@
   }
   // La vapeur : deux ou trois volutes qui ondulent.
   function steam(ctx, x, y, n = 2, spread = 4) {
+    if (window.WorldArt?.measuring?.()) return; // la vapeur ne compte pas dans la prise (art.js, gripOf)
     const t = clock();
     ctx.save();
     ctx.lineCap = "round";

@@ -236,8 +236,8 @@
   // Les barreaux de la rambarde (x, largeur) : ce qui est sur la mezzanine passe derrière.
   const RAIL_POSTS = [[1122, 16], [1166, 9], [1219, 9], [1278, 9], [1336, 9], [1486, 18]];
   const RAIL = span(1128, 1500, 238, { seat: true });
-  const SOFA_READER = span(1400, 1458, 292);
-  const SOFA = span(1458, 1505, 292, { seat: true });
+  const SOFA_READER = span(1400, 1458, 271);
+  const SOFA = span(1458, 1505, 271, { seat: true });
   // L'escalier en deux volées qui se rejoignent au palier, à droite ; la première part du carrelage.
   const LANDING = { x: 1650, y: 535 };
   const FLIGHTS = [
@@ -245,12 +245,24 @@
     { x1: P(1514), y1: P(324), x2: P(LANDING.x), y2: P(LANDING.y - 1), stairs: true },
   ];
   // Les suspensions : le point d'accroche du cordon (x, top) et l'abat-jour (x, y, w, h) qui se balance.
+  // shape : la silhouette de l'abat-jour (le culot, le col, le dôme, le bord ovale), pour ne balancer qu'elle.
   const LAMPS = [
-    { x: 337, top: 124, shade: [290, 122, 94, 64] },
-    { x: 431, top: 146, shade: [378, 144, 104, 90] },
-    { x: 1052, top: 152, shade: [1004, 150, 96, 64] },
-    { x: 1347, top: 92, shade: [1310, 90, 74, 54] },
+    { x: 337, top: 124, shade: [290, 122, 94, 64], shape: { cx: 336, cap: 14, y0: 122, neck: 139, rx: 46.5, rim: 176.5, ry: 9 } },
+    { x: 431, top: 146, shade: [378, 144, 104, 90], shape: { cx: 433.5, cap: 17, y0: 144, neck: 168, rx: 56, rim: 218, ry: 13 } },
+    { x: 1052, top: 152, shade: [1004, 150, 96, 64], shape: { cx: 1052.5, cap: 16.5, y0: 150, neck: 166, rx: 47.5, rim: 204.5, ry: 11 } },
+    { x: 1347, top: 92, shade: [1310, 90, 74, 54], shape: { cx: 1346.5, cap: 12.5, y0: 90, neck: 103, rx: 38, rim: 131.5, ry: 8 } },
   ];
+  function shadePath(c, { cx, cap, y0, neck, rx, rim, ry }) {
+    const h = rim - neck;
+    c.beginPath();
+    c.moveTo(cx - cap, y0);
+    c.lineTo(cx + cap, y0);
+    c.lineTo(cx + cap, neck);
+    c.bezierCurveTo(cx + rx * 0.6, neck, cx + rx + 1, rim - h * 0.5, cx + rx + 1, rim);
+    c.ellipse(cx, rim, rx + 1, ry + 1.5, 0, 0, Math.PI);
+    c.bezierCurveTo(cx - rx - 1, rim - h * 0.5, cx - rx * 0.6, neck, cx - cap, neck);
+    c.closePath();
+  }
   const LAMP_TOPS = LAMPS.map((l) => span(l.x - 20, l.x + 20, l.top));
 
   const SEATS = [BENCH, ...CHAIRS, ...TABLES, STOOL, MARQUEE_TOP, STAGE_FLOOR[0], STAGE_FLOOR[2], STAGE_STOOL, RAIL, SOFA];
@@ -556,7 +568,7 @@
   const REG_TRIP = REG_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
   // Le développeur : son portable → le canapé, à côté du lecteur (et retour).
   const DEV_HOME = [1196, MEZZ.y];
-  const DEV_PATH = [[DEV_HOME[0], DEV_HOME[1], 1.9, false], [1462, MEZZ.y, 0.5, true], [1480, 292]];
+  const DEV_PATH = [[DEV_HOME[0], DEV_HOME[1], 1.9, false], [1462, MEZZ.y, 0.5, true], [1480, 271]];
   const DEV_BACK = [...DEV_PATH].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? DEV_PATH[list.length - 2 - i].slice(2) : [])]);
   const DEV_TRIP = DEV_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
   function travel(path, back, trip, local, home) {
@@ -584,21 +596,21 @@
   }
   // Le lecteur se lève de temps en temps (hors conversation sur le canapé) : il longe la rambarde en lisant,
   // s'arrête au-dessus de la salle, puis retourne s'asseoir.
-  const READ_PATH = [[1428, 292, 0.5, true], [1404, MEZZ.y, 3.4, false], [1300, MEZZ.y]];
+  const READ_PATH = [[1428, 271, 0.5, true], [1404, MEZZ.y, 3.4, false], [1300, MEZZ.y]];
   const READ_BACK = [...READ_PATH].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? READ_PATH[list.length - 2 - i].slice(2) : [])]);
   const READ_TRIP = READ_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
   // La nuit, il descend l'escalier et sort par la porte (le matin, l'inverse).
-  const READ_OUT = [[1428, 292, 0.5, true], [1446, MEZZ.y, 0.5, false], [1514, MEZZ.y, 1.8, false], [LANDING.x, LANDING.y, 2.4, false], [1431, FLOOR_Y, 9.4, false], [DOOR.x + 12, FLOOR_Y]];
+  const READ_OUT = [[1428, 271, 0.5, true], [1446, MEZZ.y, 0.5, false], [1514, MEZZ.y, 1.8, false], [LANDING.x, LANDING.y, 2.4, false], [1431, FLOOR_Y, 9.4, false], [DOOR.x + 12, FLOOR_Y]];
   function readerAt(scene) {
     const night = nightOf(READER, scene.slot * SLOT);
-    if (night === "gone") return { state: "gone", x: 1428, y: 292, d: 1 };
-    if (night !== "here") return doorway(READ_OUT, night, scene.local) || { state: "home", x: 1428, y: 292, d: 1 };
+    if (night === "gone") return { state: "gone", x: 1428, y: 271, d: 1 };
+    if (night !== "here") return doorway(READ_OUT, night, scene.local) || { state: "home", x: 1428, y: 271, d: 1 };
     const local = scene.local - 12;
-    if (scene.kind === "mezz" || local < 0) return { state: "home", x: 1428, y: 292, d: 1 };
+    if (scene.kind === "mezz" || local < 0) return { state: "home", x: 1428, y: 271, d: 1 };
     if (local < READ_TRIP) return { state: "walk", ...along(READ_PATH, local) };
     if (local < 40) return { state: "away", x: 1300, y: MEZZ.y, d: Math.floor(local / 9) % 2 ? 1 : -1 };
     if (local < 40 + READ_TRIP) return { state: "walk", ...along(READ_BACK, local - 40) };
-    return { state: "home", x: 1428, y: 292, d: 1 };
+    return { state: "home", x: 1428, y: 271, d: 1 };
   }
   let scene = sceneAt(0);
   let rd = readerAt(scene);
@@ -760,7 +772,7 @@
       const age = t - k * STREET.slot - 1;
       const h = hash(`rue-${k}`);
       const d = h % 2 ? 1 : -1;
-      const speed = 24 + (h >> 3) % 14;
+      const speed = 24 + (h >>> 3) % 14;
       const x = d > 0 ? STREET.x1 - 20 + age * speed : STREET.x2 + 20 - age * speed;
       if (age < 0 || x < STREET.x1 - 30 || x > STREET.x2 + 30) continue;
       if (h % 7 === 3) {
@@ -768,7 +780,7 @@
         continue;
       }
       if (window.WorldSky?.asleep(`rue-${k}`, k * STREET.slot)) continue;
-      const person = PASSERS[(h >> 5) % PASSERS.length];
+      const person = PASSERS[(h >>> 5) % PASSERS.length];
       pose(person, { moving: true, d, speed: speed * 4, dt });
       drawPerson(ctx, person, x, STREET.y, STREET.s, now);
     }
@@ -989,7 +1001,10 @@
       c.translate(lamp.x, lamp.top);
       c.rotate(angle);
       c.scale(1.03, 1.03);
-      patch(c, image, x, y, w, h, x - lamp.x, y - lamp.top, w, h);
+      c.translate(-lamp.x, -lamp.top);
+      shadePath(c, lamp.shape);
+      c.clip();
+      patch(c, image, x, y, w, h);
       c.restore();
       // La lumière suit l'abat-jour : un halo sous l'ampoule et un cône très doux vers le sol.
       const bulbY = y + h - 10 - lamp.top;
@@ -1457,7 +1472,7 @@
     g.stroke();
   }, 2);
   // Le lecteur, sur le bout gauche du canapé de la mezzanine.
-  const READER_AT = [1428, 292];
+  const READER_AT = [1428, 271];
   function drawReader(ctx, t, now) {
     if (rd.state === "gone") return;
     const { x, y } = rd;
@@ -1709,7 +1724,7 @@
     const x = person.body.x / K;
     const lamp = LAMP_TOPS.indexOf(ground);
     if (lamp >= 0) {
-      lampKick[lamp] = { at: t, amp: 0.24, dir: person.body.vx >= 0 ? 1 : -1 };
+      lampKick[lamp] = { at: t, amp: 0.14, dir: person.body.vx >= 0 ? 1 : -1 };
       sfx("clong", x, ground.y1 / K, 0.3);
     } else if (ground === MARQUEE_TOP) fx.marquee = t;
     else if (ground === BENCH_CAT) {
@@ -1813,82 +1828,224 @@
     g.fillText("z", 7, 8);
   }, 2);
 
+  // Moka, roulé en boule au bout de la banquette : un tigré roux à l'encre, comme l'illustration.
+  const MOKA = { ink: "#2a1424", fur: "#ee9a45", light: "#ffc67c", shade: "#c8682b", stripe: "#a9521c", cream: "#fde6c4", pink: "#ff9fb4" };
+  function mokaBody(c) {
+    c.beginPath();
+    c.moveTo(-15, 0);
+    c.bezierCurveTo(-24, -3, -22, -17, -10, -20);
+    c.bezierCurveTo(0, -25.5, 16, -24.5, 23, -16);
+    c.bezierCurveTo(29, -9, 27.5, -1, 19, 0);
+    c.closePath();
+  }
   function drawCat(c, t) {
     const age = t - moka.poke;
     const awake = age >= 0 && age < 3 ? Math.min(1, age / 0.25, (3 - age) / 0.6) : 0;
-    const breath = 1 + Math.sin(t * 1.6) * 0.04 * (1 - awake);
+    const breath = 1 + Math.sin(t * 1.6) * 0.045 * (1 - awake);
+    const K = MOKA;
     c.save();
-    c.translate(CAT.x, CAT.y - 1);
+    c.translate(CAT.x + 6, CAT.y - 1);
+    c.scale(1.3, 1.3);
     c.lineJoin = "round";
     c.lineCap = "round";
-    c.strokeStyle = "#2a1424";
-    // Le corps en boule, ses rayures.
+    // L'ombre sur le cuir.
+    c.fillStyle = "rgba(60, 8, 20, .28)";
     c.beginPath();
-    c.ellipse(3, -11 * breath, 20, 11.5 * breath, 0, 0, TAU);
-    c.fillStyle = "#f0a04a";
+    c.ellipse(3, 0.5, 30, 3.6, 0, 0, TAU);
     c.fill();
-    c.lineWidth = 2.2;
-    c.stroke();
-    c.strokeStyle = "#c46a24";
-    c.lineWidth = 2;
-    for (const x of [-2, 6, 14]) {
+    // Le corps : il respire (le dos monte et descend, le ventre reste posé).
+    c.save();
+    c.scale(1, breath);
+    mokaBody(c);
+    c.fillStyle = K.fur;
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = K.shade;
+    c.beginPath();
+    c.ellipse(5, 2, 32, 8.5, 0, 0, TAU);
+    c.fill();
+    c.globalAlpha = 0.75;
+    c.fillStyle = K.light;
+    c.beginPath();
+    c.ellipse(4, -21, 15, 3.6, -0.08, 0, TAU);
+    c.fill();
+    c.globalAlpha = 1;
+    // Les rayures du dos, qui suivent la courbe.
+    c.strokeStyle = K.stripe;
+    c.lineWidth = 2.6;
+    for (const [x, top] of [[-7, -20], [0, -23], [7, -24], [14, -22.5], [20, -19]]) {
       c.beginPath();
-      c.arc(x, -6 * breath, 7, -2.2, -1.2);
+      c.moveTo(x, top);
+      c.quadraticCurveTo(x + 3.5, top + 4, x + 2, top + 8.5);
+      c.stroke();
+    }
+    // La cuisse repliée.
+    c.strokeStyle = K.ink;
+    c.globalAlpha = 0.7;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.arc(15, -6, 8.5, Math.PI * 1.02, Math.PI * 1.85);
+    c.stroke();
+    c.globalAlpha = 1;
+    c.restore();
+    c.strokeStyle = K.ink;
+    c.lineWidth = 2.3;
+    mokaBody(c);
+    c.stroke();
+    c.restore();
+    // La queue qui s'enroule devant, rayée, le bout plus foncé ; il bat (vite quand on l'a réveillé).
+    const flick = Math.sin(t * 1.2) * 1.6 + awake * Math.sin(t * 11) * 3.5;
+    const tail = () => {
+      c.beginPath();
+      c.moveTo(22, -3);
+      c.bezierCurveTo(29, 3, 12, 4.5, 0, 3);
+      c.quadraticCurveTo(-12, 1.5, -21, -2 + flick);
+    };
+    tail();
+    c.strokeStyle = K.ink;
+    c.lineWidth = 8;
+    c.stroke();
+    c.strokeStyle = K.fur;
+    c.lineWidth = 5.2;
+    c.stroke();
+    c.setLineDash([2.6, 4.2]);
+    c.strokeStyle = K.stripe;
+    c.stroke();
+    c.setLineDash([]);
+    c.fillStyle = K.stripe;
+    c.beginPath();
+    c.arc(-20.5, -2 + flick, 2.5, 0, TAU);
+    c.fill();
+    // Les pattes avant, sous le menton.
+    for (const [x, y] of [[-21, -2.6], [-13, -2]]) {
+      c.beginPath();
+      c.ellipse(x, y, 5, 3, 0, 0, TAU);
+      c.fillStyle = K.cream;
+      c.fill();
+      c.strokeStyle = K.ink;
+      c.lineWidth = 1.6;
+      c.stroke();
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x - 1.6, y + 0.4);
+      c.lineTo(x - 1.6, y + 2.6);
+      c.moveTo(x + 1.6, y + 0.4);
+      c.lineTo(x + 1.6, y + 2.6);
       c.stroke();
     }
     // La tête, posée sur les pattes (relevée quand il se réveille).
-    const hy = -9 - awake * 9;
     c.save();
-    c.translate(-14, hy);
-    c.rotate(-0.15 - awake * 0.1);
-    c.fillStyle = "#f0a04a";
-    c.strokeStyle = "#2a1424";
-    c.lineWidth = 2;
+    c.translate(-17, -11.5 - awake * 8);
+    c.rotate(-0.14 - awake * 0.06);
+    c.strokeStyle = K.ink;
     for (const side of [-1, 1]) {
       c.beginPath();
-      c.moveTo(side * 3, -6);
-      c.lineTo(side * 7.5, -12 - awake * 2);
-      c.lineTo(side * 8.5, -3);
+      c.moveTo(side * 9.6, -4);
+      c.quadraticCurveTo(side * 10.5, -12, side * 9.2, -16 - awake * 1.5);
+      c.quadraticCurveTo(side * 5, -12.5, side * 2.4, -8.6);
       c.closePath();
+      c.fillStyle = K.fur;
       c.fill();
+      c.lineWidth = 2;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(side * 8.2, -6.5);
+      c.quadraticCurveTo(side * 8.8, -11, side * 8.4, -13 - awake * 1.2);
+      c.quadraticCurveTo(side * 6, -11, side * 4.6, -8.6);
+      c.closePath();
+      c.fillStyle = K.pink;
+      c.fill();
+    }
+    // Le crâne et ses joues ébouriffées.
+    c.beginPath();
+    c.moveTo(-11, -1);
+    c.bezierCurveTo(-12, -9, -6, -11.5, 0, -11.5);
+    c.bezierCurveTo(6, -11.5, 12, -9, 11, -1);
+    c.lineTo(13.4, 2);
+    c.lineTo(10.4, 3.2);
+    c.lineTo(12, 5.6);
+    c.bezierCurveTo(7, 9.5, -7, 9.5, -12, 5.6);
+    c.lineTo(-10.4, 3.2);
+    c.lineTo(-13.4, 2);
+    c.closePath();
+    c.fillStyle = K.fur;
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = K.light;
+    c.globalAlpha = 0.7;
+    c.beginPath();
+    c.ellipse(-2, -9.5, 7, 2.4, -0.1, 0, TAU);
+    c.fill();
+    c.globalAlpha = 1;
+    c.fillStyle = K.cream;
+    c.beginPath();
+    c.ellipse(0, 4.4, 5.4, 3.6, 0, 0, TAU);
+    c.fill();
+    c.restore();
+    c.lineWidth = 2.1;
+    c.stroke();
+    // Le « M » du tigré sur le front.
+    c.strokeStyle = K.stripe;
+    c.lineWidth = 1.7;
+    for (const [x0, x1] of [[-3.4, -2.4], [0, 0], [3.4, 2.4]]) {
+      c.beginPath();
+      c.moveTo(x0, -10.5);
+      c.lineTo(x1, -6.6);
       c.stroke();
     }
-    c.beginPath();
-    c.ellipse(0, 0, 9.5, 8, 0, 0, TAU);
-    c.fill();
-    c.stroke();
-    c.lineWidth = 1.5;
+    // Les yeux : deux traits fermés quand il dort, des yeux verts en amande quand on le réveille.
+    c.strokeStyle = K.ink;
     if (awake > 0.5) {
-      c.fillStyle = "#2a1424";
       for (const side of [-1, 1]) {
         c.beginPath();
-        c.ellipse(side * 3.6, -1, 1.3, 2.2, 0, 0, TAU);
+        c.ellipse(side * 4.8, -1.2, 2.5, 2.9, 0, 0, TAU);
+        c.fillStyle = "#a8e06a";
         c.fill();
+        c.lineWidth = 1.3;
+        c.stroke();
+        c.fillStyle = K.ink;
+        c.beginPath();
+        c.ellipse(side * 4.8, -1.2, 0.85, 2.4, 0, 0, TAU);
+        c.fill();
+        c.fillStyle = "#fff";
+        c.fillRect(side * 4.8 + 0.4, -2.8, 1, 1);
       }
     } else {
+      c.lineWidth = 1.2;
       for (const side of [-1, 1]) {
         c.beginPath();
-        c.arc(side * 3.6, -1.4, 2.2, 0.3, Math.PI - 0.3);
+        c.arc(side * 4.8, -2.2, 2.7, 0.2 * Math.PI, 0.8 * Math.PI);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(side * 4.8 + side * 2.6, -0.8);
+        c.lineTo(side * 4.8 + side * 3.8, -0.2);
         c.stroke();
       }
     }
-    c.fillStyle = "#ff8aa8";
+    // Les joues roses, la truffe, la bouche en « w ».
+    c.fillStyle = "rgba(255, 140, 160, .45)";
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(side * 7.4, 2.4, 2.4, 1.5, 0, 0, TAU);
+      c.fill();
+    }
+    c.fillStyle = K.pink;
     c.beginPath();
-    c.arc(0, 2.2, 1.3, 0, TAU);
+    c.moveTo(-1.8, 1.4);
+    c.lineTo(1.8, 1.4);
+    c.lineTo(0, 3.2);
+    c.closePath();
     c.fill();
-    c.restore();
-    // La queue qui s'enroule devant, son bout bat (vite quand on l'a réveillé).
-    const flick = Math.sin(t * 1.2) * 3 + awake * Math.sin(t * 11) * 4;
+    c.lineWidth = 0.9;
+    c.stroke();
+    c.lineWidth = 1;
     c.beginPath();
-    c.moveTo(20, -6);
-    c.quadraticCurveTo(26, 2, 8, 0);
-    c.quadraticCurveTo(-4, -1, -10 + flick * 0.4, -4 + flick);
-    c.lineWidth = 7.5;
-    c.strokeStyle = "#2a1424";
+    c.arc(-1.2, 3.6, 1.2, 0, Math.PI);
+    c.arc(1.2, 3.6, 1.2, 0, Math.PI);
     c.stroke();
-    c.lineWidth = 4.5;
-    c.strokeStyle = "#f0a04a";
-    c.stroke();
+    c.restore();
     c.restore();
     // Les « z » qui montent quand il dort.
     if (awake < 0.1) {
@@ -1896,7 +2053,7 @@
         const p = (t * 0.28 + k * 0.5) % 1;
         c.globalAlpha = Math.sin(p * Math.PI) * 0.9;
         const s = 0.6 + p * 0.6;
-        c.drawImage(zGlyph, CAT.x - 20 + p * 10 + Math.sin(t * 2 + k) * 3, CAT.y - 30 - p * 34, 14 * s, 16 * s);
+        c.drawImage(zGlyph, CAT.x - 18 + p * 10 + Math.sin(t * 2 + k) * 3, CAT.y - 40 - p * 34, 14 * s, 16 * s);
       }
       c.globalAlpha = 1;
     }

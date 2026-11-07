@@ -471,7 +471,7 @@
           world.clinks.push({ x: person.body.x, y: person.body.y - 70, at: now + (served ? SERVE_MS : 0), text: "Cadeau !" });
           if (!served) Sound?.play("clink", { x: person.body.x, vol: person.isMe || giver.isMe ? 1 : hearing(person) });
         }
-        if (served) Sound?.play("pour", { x: bar.tap, vol: person.isMe || giver?.isMe ? 1 : hearing(person) });
+        if (served) Sound?.play(bar.pour || "pour", { x: bar.tap, vol: person.isMe || giver?.isMe ? 1 : hearing(person) });
         break;
       }
       // On m'a offert un verre : son reçu me suit, il reste dans ma main d'un lieu à l'autre.
@@ -773,6 +773,8 @@
       if (!drink?.serve) continue;
       const k = (now - drink.serve) / SERVE_MS;
       if (k < 0 || k >= 1) continue;
+      // Un comptoir qui sert à sa façon (le distributeur de la gare : la canette tombe dans le bac).
+      if (bar.serve) { bar.serve(ctx, person, drink, k); continue; }
       const stop = clamp(person.body.x, bar.slide[0], bar.slide[1]);
       let x = bar.tap;
       let y = bar.top;
@@ -859,10 +861,22 @@
   // Fin d'un verre d'après son reçu (l'heure de la commande est dedans).
   function receiptUntil(receipt) {
     try {
-      return JSON.parse(atob(receipt.split(".")[0].replace(/-/g, "+").replace(/_/g, "/"))).iat * 1000 + Hud.state.rules.drinkSeconds * 1000;
+      const paid = JSON.parse(atob(receipt.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")));
+      // Un produit du sac (« sac-… ») ne reste que 2 minutes en main.
+      return paid.iat * 1000 + (String(paid.item).startsWith("sac-") ? 120 : Hud.state.rules.drinkSeconds) * 1000;
     } catch {
       return 0;
     }
+  }
+
+  // Un produit du sac, mangé ou bu : le serveur online le met 2 minutes dans la main, vu de tout le lieu (son reçu
+  // revient par « gifted » et le suit d'un lieu à l'autre). Hors ligne, il reste dans ma main ici seulement.
+  const BAG_SECONDS = 120;
+  function holdFromBag(id) {
+    // Tout de suite dans ma main (pas de double clic qui mangerait deux produits) ; le serveur le redit à tout le lieu.
+    const now = performance.now();
+    world.me.drink = { i: `sac-${id}`, at: now, until: now + BAG_SECONDS * 1000, serve: 0, ready: 0 };
+    if (world.online) send({ t: "sac", i: id });
   }
 
   // Un effet payé à la cabine du DJ : le serveur online le lance pour toute la salle.
@@ -1154,7 +1168,8 @@
     // Un passage qui fait demi-tour (on sort à droite, on arrive au bord droit de l'autre carte) : tant que la touche reste
     // enfoncée, ce bord ne ramène pas en arrière.
     const spawnX = exit.spawn?.x;
-    world.exitHold = exit.side === "left" && spawnX < 200 ? "left" : exit.side === "right" && spawnX > W - 200 ? "right" : null;
+    // exit.hold : la carte d'arrivée a une sortie du même côté, pas loin (le chalet → la Station) : idem, tant qu'on tient la touche.
+    world.exitHold = exit.side === "left" && (exit.hold || spawnX < 200) ? "left" : exit.side === "right" && (exit.hold || spawnX > W - 200) ? "right" : null;
     Sound?.play("whoosh");
     Maps.loadArt(Maps[exit.to]);
     if (world.next?.mapId === exit.to) return;
@@ -1326,6 +1341,13 @@
       if (Fete) Fete.person(peopleCtx, person, x, y, now);
       else Art.drawCharacter(peopleCtx, person, x, y, now);
       Arrosoir?.drawHeld(peopleCtx, person, x, y, now);
+      // Une carte qui éclaire les persos à sa façon (map.lightPerson : la piste de la Kafboîte) : elle
+      // reçoit de quoi les redessiner à l'identique, pour les teinter de ses lumières.
+      world.map.lightPerson?.(peopleCtx, person, x, y, (target) => {
+        if (Fete) Fete.person(target, person, x, y, now);
+        else Art.drawCharacter(target, person, x, y, now);
+        Arrosoir?.drawHeld(target, person, x, y, now);
+      });
       if (depth !== 1) peopleCtx.restore();
       world.map.afterPerson?.(peopleCtx, order);
     }
@@ -2174,7 +2196,7 @@
         me.body.jumpPace = JUMP_PACE[level];
       },
     });
-    Inventory?.build({ flash, sound: (name) => Sound?.play(name, { x: world.me?.body.x }) });
+    Inventory?.build({ flash, sound: (name) => Sound?.play(name, { x: world.me?.body.x }), holding: () => holding(world.me), hold: holdFromBag });
     Art.place = () => world.mapId;
     Bar.build({ map: () => world.mapId, holding: () => holding(world.me), onReceipt: drinkPaid, onEffect: effectPaid });
     $("#mondeAction").addEventListener("click", () => (world.action.startsWith("tchin") ? tchin() : openBar()));

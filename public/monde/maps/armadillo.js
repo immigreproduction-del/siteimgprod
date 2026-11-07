@@ -219,10 +219,25 @@
 
   // Le docteur : toutes les 80 s, il sort fumer sa pipe sur le porche (la porte s'ouvre, il va jusqu'au patient), puis
   // rentre. La porte : 0 fermée, 1 grande ouverte.
+  // Une réplique d'une liste, la n-ième : toute la liste passe avant qu'une phrase revienne, dans un ordre qui change
+  // à chaque tour (pas qui divise la longueur).
+  function nth(list, n) {
+    const len = list.length;
+    const lap = Math.floor(n / len);
+    let step = 1 + ((lap * 5) % (len - 1));
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    while (gcd(step, len) !== 1) step += 1;
+    return list[((n % len) * step + lap * 3) % len];
+  }
   const DOC_PERIOD = 80;
   const DOOR = { x: 550, y: 441, w: 82, h: 177 };
   const DOC_SPOT = 500;
-  const DOC_LINES = ["Suivant. Dans une heure.", "Respirez. Pas trop.", "La chaleur, ça tue. Moi, je soigne.", "Patience. C'est dans le nom.", "Ne mourez pas sur mon porche.", "Une saignée, peut-être."];
+  const DOC_LINES = ["Suivant. Dans une heure.", "Respirez. Pas trop.", "La chaleur, ça tue. Moi, je soigne.", "Patience. C'est dans le nom.",
+    "Ne mourez pas sur mon porche.", "Une saignée, peut-être.", "Tirez la langue. Rangez-la.", "Ça, c'est le whisky. Ça, c'est le remède. Même bouteille.",
+    "J'ai fait mes études. Par correspondance.", "Toussez. Plus fort. Voilà, vous êtes guéri.", "Le prochain qui saigne sur mes planches les cire.",
+    "Une pipe, et je reviens. Ne mourez pas d'ici là.", "Votre cas m'intéresse. Un peu.", "Vous, je vous garde pour la fin.",
+    "La scie ? Pour le bois. En général.", "Mon diplôme est encadré. Quelque part.", "Le désert soigne tout. Ou il vous enterre.",
+    "Trois gouttes, pas quatre. Quatre, c'est la fin.", "On ne se plaint pas, on attend."];
   function doctorAt(t) {
     const local = ((t % DOC_PERIOD) + DOC_PERIOD) % DOC_PERIOD;
     // Couché : il ne sort plus fumer (décidé au début de chaque sortie : il ne disparaît pas sur le porche).
@@ -241,13 +256,25 @@
 
   // Le patient : sur le banc de gauche, il attend (et gémit) ; la nuit, il joue de l'harmonica.
   const PATIENT_AT = { x: 412, y: 577 };
-  const MOANS = ["Aïe.", "Ma jambe…", "Docteur ?", "Trois jours que j'attends.", "C'est grave, vous croyez ?", "Ça lance.", "J'ai mal partout. Surtout là."];
+  const MOANS = ["Aïe.", "Ma jambe…", "Docteur ?", "Trois jours que j'attends.", "C'est grave, vous croyez ?", "Ça lance.", "J'ai mal partout. Surtout là.",
+    "Il est où, le docteur ?", "J'ai compté les planches. Quarante-deux.", "Un vautour me regarde.", "Je crois que c'est la jambe. Ou l'autre.",
+    "On m'a dit dix minutes. Mardi.", "Ça va mieux. Non, ça revient.", "Quelqu'un a de l'eau ?", "Je ne sens plus mon pied. C'est bon signe ?",
+    "J'étais premier. Je suis toujours premier.", "Si je meurs, dites au doc que j'ai attendu.", "Le banc est dur. Comme la vie.",
+    "Ce n'est rien. C'est juste horrible.", "J'ai une écharde. Grosse comme un poteau."];
+  // Quand le docteur est sur le porche : ce que le patient lui dit, puis ce qu'il répond (2,4 s plus tard).
+  const PLEAS = [["Docteur ! C'est mon tour ?", "Bientôt. Peut-être."], ["Docteur, ça saigne.", "C'est bon signe. Ça circule."],
+    ["Docteur ! Ma jambe !", "Je la vois. Elle va bien."], ["Vous fumez, là ?", "Je réfléchis. Ça fume."],
+    ["Docteur, j'ai de la fièvre.", "Moi aussi. C'est le désert."], ["Je peux entrer ?", "Après ma pipe."],
+    ["Docteur… vous m'avez oublié ?", "Jamais. Rappelez-moi votre nom ?"], ["Ça fait trois jours !", "Et vous êtes encore là. Remarquable."],
+    ["Docteur, c'est grave ?", "Tout est grave. Rien n'est urgent."], ["Docteur, regardez !", "Je regarde la route."]];
 
   // Le cowboy : il traverse la terre toutes les 55 s, s'arrête au milieu pour saluer, éperons qui tintent.
   const COW_PERIOD = 55;
   const COW_PATH = [[-80, 880, 0], [820, 846, 4, "Howdy."], [1760, 866, 0]];
   const COW_SPEED = 95;
-  const COW_LINES = ["Howdy.", "Belle journée pour mourir de soif.", "Le doc est là ?", "J'ai vu un tatou. Gros comme un chien.", "On m'a parlé d'un erg.", "Rien à voir ici. Circulez."];
+  const COW_LINES = ["Howdy.", "Belle journée pour mourir de soif.", "Le doc est là ?", "J'ai vu un tatou. Gros comme un chien.", "On m'a parlé d'un erg.",
+    "Rien à voir ici. Circulez.", "Mon cheval est parti. Il avait raison.", "Le train ? Il passe. Parfois.", "Tu as vu l'affiche ? Pas moi.",
+    "Le shérif dort. Moi je marche.", "Mes éperons, c'est pour la musique.", "Il fait chaud. Comme hier. Comme demain.", "J'ai perdu mon chapeau. Non, il est là."];
   function cowboyAt(t) {
     const local = ((t + 13) % COW_PERIOD + COW_PERIOD) % COW_PERIOD;
     const lap = Math.floor((t + 13) / COW_PERIOD);
@@ -1114,6 +1141,8 @@
   let lastT = 0;
   let lastCrowd = [];
   let lastMoan = null;
+  let lastPlea = null;
+  let pleaVisit = null;
   let lastHowl = null;
   let lastSpur = 0;
   let lastCowLine = null;
@@ -1141,9 +1170,10 @@
       pose(DOCTOR, doc.moving, doc.d, doc.moving ? 70 : 0, dt);
       where.set("docteur", { x: doc.x, y: doc.y, s: scaleAt(doc.y), d: doc.d });
       const slot = Math.floor((doc.local - 5) / 7);
-      if (!doc.moving && doc.local > 5 && slot !== lastDocLine) {
+      // Deux répliques par sortie (le créneau du milieu laisse la place au patient).
+      if (!doc.moving && doc.local > 5 && slot !== lastDocLine && slot !== 1) {
         lastDocLine = slot;
-        const line = DOC_LINES[(Math.floor(t / DOC_PERIOD) * 3 + slot) % DOC_LINES.length];
+        const line = nth(DOC_LINES, Math.floor(t / DOC_PERIOD) * 3 + slot);
         say("docteur", doc.x, doc.y - 120, line, t, { dur: 2.8 });
         sfx("chatter", doc.x, doc.y, 0.5);
       }
@@ -1167,8 +1197,19 @@
           lastHarmonica = t;
         } else {
           const docOut = doctorAt(t).out;
-          say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, docOut ? "Docteur ! Docteur !" : MOANS[moan % MOANS.length], t, { dur: 2.4 });
-          sfx("gemissement", PATIENT_AT.x, PATIENT_AT.y, 0.6);
+          // Il ne parle qu'un tour sur deux (le silence compte aussi) ; au docteur, une fois par sortie.
+          const doc = doctorAt(t);
+          if (doc.out && moan !== lastPlea && Math.floor(t / DOC_PERIOD) !== pleaVisit) {
+            pleaVisit = Math.floor(t / DOC_PERIOD);
+            lastPlea = moan;
+            const [ask, answer] = nth(PLEAS, pleaVisit);
+            say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, ask, t, { dur: 2.4 });
+            say("docteur", doc.x, doc.y - 120, answer, t + 2.4, { dur: 2.6 });
+            sfx("gemissement", PATIENT_AT.x, PATIENT_AT.y, 0.5);
+          } else if (!doc.out && moan % 2 === 0) {
+            say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, nth(MOANS, moan / 2), t, { dur: 2.4 });
+            sfx("gemissement", PATIENT_AT.x, PATIENT_AT.y, 0.6);
+          }
         }
       }
       lastMoan = moan;
@@ -1186,7 +1227,7 @@
       }
       if (cow.pause && lastCowLine !== cow.lap) {
         lastCowLine = cow.lap;
-        say("cowboy", cow.x, cow.y - 130, COW_LINES[cow.lap % COW_LINES.length], t, { dur: 2.8 });
+        say("cowboy", cow.x, cow.y - 130, nth(COW_LINES, cow.lap), t, { dur: 2.8 });
         sfx("chatter", cow.x, cow.y, 0.6);
       }
     } else where.delete("cowboy");
@@ -1350,33 +1391,43 @@
     c.globalAlpha = smooth(0.35, 0.6, n);
     c.translate(1576, 322);
     c.fillStyle = "#1c1424";
+    // La queue touffue, posée derrière lui.
     c.beginPath();
-    c.moveTo(-14, 0);
-    c.quadraticCurveTo(-16, -14, -6, -18);
-    c.quadraticCurveTo(2, -20, 6, -12);
-    c.lineTo(8, 0);
+    c.moveTo(-12, -5);
+    c.quadraticCurveTo(-24, -9, -31, 0);
+    c.quadraticCurveTo(-22, 2, -12, 0);
     c.closePath();
     c.fill();
-    c.save();
-    c.translate(4, -17);
-    c.rotate(-0.4 - raise * 0.7);
+    // Le corps assis : arrière-train rond, dos qui monte, poitrail, pattes avant droites.
     c.beginPath();
-    c.moveTo(-4, 2);
-    c.lineTo(-3, -7);
-    c.lineTo(0, -3);
-    c.lineTo(3, -8);
-    c.lineTo(5, -2);
-    c.lineTo(13, 0);
-    c.lineTo(4, 5);
+    c.moveTo(3, -25);
+    c.quadraticCurveTo(10, -18, 9, -8);
+    c.lineTo(10, 0);
+    c.lineTo(5, 0);
+    c.lineTo(4, -8);
+    c.quadraticCurveTo(0, -3, -4, 0);
+    c.lineTo(-14, 0);
+    c.quadraticCurveTo(-17, -9, -10, -15);
+    c.quadraticCurveTo(-4, -21, -1, -27);
+    c.closePath();
+    c.fill();
+    // La tête : grandes oreilles pointues, long museau ; elle se lève pour hurler.
+    c.save();
+    c.translate(2, -27);
+    c.rotate(-0.1 - raise * 0.85);
+    c.beginPath();
+    c.moveTo(-3, 4);
+    c.lineTo(-5, -3);
+    c.lineTo(-5, -12);
+    c.lineTo(-1, -5);
+    c.lineTo(1, -12);
+    c.lineTo(3, -4);
+    c.quadraticCurveTo(10, -4, 17, 0);
+    c.lineTo(15, 2.5);
+    c.quadraticCurveTo(8, 3, 4, 6);
     c.closePath();
     c.fill();
     c.restore();
-    c.beginPath();
-    c.moveTo(-13, -3);
-    c.quadraticCurveTo(-24, 0, -27, -6);
-    c.lineWidth = 3.4;
-    c.strokeStyle = "#1c1424";
-    c.stroke();
     c.restore();
   }
 
@@ -1601,7 +1652,7 @@
         glow(c, ex + 12, ey, 7, 0.9 * on * peek, EYES);
       }
       // Les yeux du coyote.
-      glow(c, 1584, 306, 4, 0.8 * on, EYES);
+      glow(c, 1583, 296, 3.5, 0.8 * on, EYES);
       c.restore();
       // Le verre allumé (la porte ouverte n'a plus ses carreaux), puis la lueur qui déborde autour.
       const glass = art().vitres;
