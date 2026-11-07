@@ -236,8 +236,8 @@
   // Les barreaux de la rambarde (x, largeur) : ce qui est sur la mezzanine passe derrière.
   const RAIL_POSTS = [[1122, 16], [1166, 9], [1219, 9], [1278, 9], [1336, 9], [1486, 18]];
   const RAIL = span(1128, 1500, 238, { seat: true });
-  const SOFA_READER = span(1400, 1458, 292);
-  const SOFA = span(1458, 1505, 292, { seat: true });
+  const SOFA_READER = span(1400, 1458, 271);
+  const SOFA = span(1458, 1505, 271, { seat: true });
   // L'escalier en deux volées qui se rejoignent au palier, à droite ; la première part du carrelage.
   const LANDING = { x: 1650, y: 535 };
   const FLIGHTS = [
@@ -568,7 +568,7 @@
   const REG_TRIP = REG_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
   // Le développeur : son portable → le canapé, à côté du lecteur (et retour).
   const DEV_HOME = [1196, MEZZ.y];
-  const DEV_PATH = [[DEV_HOME[0], DEV_HOME[1], 1.9, false], [1462, MEZZ.y, 0.5, true], [1480, 292]];
+  const DEV_PATH = [[DEV_HOME[0], DEV_HOME[1], 1.9, false], [1462, MEZZ.y, 0.5, true], [1480, 271]];
   const DEV_BACK = [...DEV_PATH].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? DEV_PATH[list.length - 2 - i].slice(2) : [])]);
   const DEV_TRIP = DEV_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
   function travel(path, back, trip, local, home) {
@@ -596,21 +596,21 @@
   }
   // Le lecteur se lève de temps en temps (hors conversation sur le canapé) : il longe la rambarde en lisant,
   // s'arrête au-dessus de la salle, puis retourne s'asseoir.
-  const READ_PATH = [[1428, 292, 0.5, true], [1404, MEZZ.y, 3.4, false], [1300, MEZZ.y]];
+  const READ_PATH = [[1428, 271, 0.5, true], [1404, MEZZ.y, 3.4, false], [1300, MEZZ.y]];
   const READ_BACK = [...READ_PATH].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? READ_PATH[list.length - 2 - i].slice(2) : [])]);
   const READ_TRIP = READ_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
   // La nuit, il descend l'escalier et sort par la porte (le matin, l'inverse).
-  const READ_OUT = [[1428, 292, 0.5, true], [1446, MEZZ.y, 0.5, false], [1514, MEZZ.y, 1.8, false], [LANDING.x, LANDING.y, 2.4, false], [1431, FLOOR_Y, 9.4, false], [DOOR.x + 12, FLOOR_Y]];
+  const READ_OUT = [[1428, 271, 0.5, true], [1446, MEZZ.y, 0.5, false], [1514, MEZZ.y, 1.8, false], [LANDING.x, LANDING.y, 2.4, false], [1431, FLOOR_Y, 9.4, false], [DOOR.x + 12, FLOOR_Y]];
   function readerAt(scene) {
     const night = nightOf(READER, scene.slot * SLOT);
-    if (night === "gone") return { state: "gone", x: 1428, y: 292, d: 1 };
-    if (night !== "here") return doorway(READ_OUT, night, scene.local) || { state: "home", x: 1428, y: 292, d: 1 };
+    if (night === "gone") return { state: "gone", x: 1428, y: 271, d: 1 };
+    if (night !== "here") return doorway(READ_OUT, night, scene.local) || { state: "home", x: 1428, y: 271, d: 1 };
     const local = scene.local - 12;
-    if (scene.kind === "mezz" || local < 0) return { state: "home", x: 1428, y: 292, d: 1 };
+    if (scene.kind === "mezz" || local < 0) return { state: "home", x: 1428, y: 271, d: 1 };
     if (local < READ_TRIP) return { state: "walk", ...along(READ_PATH, local) };
     if (local < 40) return { state: "away", x: 1300, y: MEZZ.y, d: Math.floor(local / 9) % 2 ? 1 : -1 };
     if (local < 40 + READ_TRIP) return { state: "walk", ...along(READ_BACK, local - 40) };
-    return { state: "home", x: 1428, y: 292, d: 1 };
+    return { state: "home", x: 1428, y: 271, d: 1 };
   }
   let scene = sceneAt(0);
   let rd = readerAt(scene);
@@ -1472,7 +1472,7 @@
     g.stroke();
   }, 2);
   // Le lecteur, sur le bout gauche du canapé de la mezzanine.
-  const READER_AT = [1428, 292];
+  const READER_AT = [1428, 271];
   function drawReader(ctx, t, now) {
     if (rd.state === "gone") return;
     const { x, y } = rd;
