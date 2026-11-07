@@ -828,4 +828,55 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   }
 }
 
+// Les scènes du dehors (scenes.js) : chaque lieu se cadre, le perso reste à l'image où qu'il soit dans sa scène, la caméra n'est dans aucune maison,
+// et l'on ne bascule pas d'une scène à l'autre en piétinant à la frontière.
+{
+  globalThis.__THREE = await import(new URL("../public/monde/3d/vendor/three.module.min.js", import.meta.url));
+  globalThis.__P = P;
+  globalThis.innerWidth = 1600;
+  globalThis.innerHeight = 900;
+  const texte = source("scenes").replace(/^import \* as THREE from .*$/m, "const THREE = globalThis.__THREE;").replace(/^import \{(.*)\} from "\.\/plan\.js";$/m, (_, q) => `const {${q}} = globalThis.__P;`);
+  const S = await import(`data:text/javascript,${encodeURIComponent(texte)}`);
+  for (const [, r] of Object.entries(S.REGLAGES_SCENES)) assert.ok(r.v >= r.min && r.v <= r.max && r.nom, `réglage des scènes hors bornes : ${r.nom}`);
+  const V = globalThis.__THREE;
+  const dansMaison = (x, z) => P.BATIMENTS.some((b) => F.dedans(b.poly.map(([a, c]) => P.versMonde(a, c)), x, z));
+  for (const idProp of Object.keys(S.PROPOSITIONS)) {
+    const sc = S.creerScenes({ bascule: () => 0 });
+    const camera = new V.PerspectiveCamera(24, 16 / 9, 0.5, 9000);
+    const vue = {};
+    let t = 0;
+    for (const q of sc.SCENES) {
+      if ((q.pour && q.pour !== idProp) || q.sauf === idProp) continue;
+      const xs = q.zone.map((p) => p[0]), ys = q.zone.map((p) => p[1]);
+      let vus = 0;
+      for (let x = Math.min(...xs) + 4; x < Math.max(...xs); x += 14) for (let y = Math.min(...ys) + 4; y < Math.max(...ys); y += 14) {
+        const [wx, wz] = P.versMonde(x, y);
+        if (!F.dedans(q.zone.map(([a, c]) => P.versMonde(a, c)), wx, wz) || dansMaison(wx, wz)) continue;
+        const corps = { x: wx, z: wz, y: 0 };
+        sc.oublier();
+        t += 1000;
+        sc.placer(camera, corps, vue, 1 / 30, idProp, t);
+        if (sc.scene !== q) continue;
+        vus += 1;
+        const p = new V.Vector3(wx, 0.8, wz).project(camera);
+        assert.ok(Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1, `${idProp}, ${q.id} : le perso (${x}, ${y}) doit être à l'image (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`);
+        const c = camera.position;
+        assert.ok(!P.BATIMENTS.some((b) => c.y < b.h + 1 && F.dedans(b.poly.map(([a, e]) => P.versMonde(a, e)), c.x, c.z)), `${idProp}, ${q.id} : la caméra ne doit pas être dans une maison (perso ${x}, ${y} ; caméra ${(c.x / P.ECHELLE + P.LARGEUR / 2).toFixed(0)}, ${(c.z / P.ECHELLE + P.HAUTEUR / 2).toFixed(0)}, ${c.y.toFixed(1)} m)`);
+      }
+      assert.ok(vus > 0, `${idProp}, ${q.id} : la scène doit servir quelque part`);
+    }
+    // À la frontière entre la grande rue et le devant du saloon (x = 340), un pas de part et d'autre ne change pas de scène.
+    const corps = { x: P.versMonde(330, 365)[0], z: P.versMonde(330, 365)[1], y: 0 };
+    sc.oublier();
+    for (let i = 0; i < 90; i += 1) { t += 33; sc.placer(camera, corps, vue, 1 / 30, idProp, t); }
+    const avant = sc.scene;
+    for (let i = 0; i < 240; i += 1) {
+      corps.x = P.versMonde(340 + 5 * Math.sin(i / 12), 365)[0];
+      t += 33;
+      sc.placer(camera, corps, vue, 1 / 30, idProp, t);
+      assert.equal(sc.scene, avant, `${idProp} : on ne doit pas changer de scène en piétinant à la frontière`);
+    }
+  }
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");
