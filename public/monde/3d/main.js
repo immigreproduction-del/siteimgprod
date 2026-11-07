@@ -25,7 +25,7 @@ import { creerCamLibre } from "./camlibre.js";
 import { creerScenes, CAMERAS_SCENES, TRANSITIONS, REGLAGES_SCENES } from "./scenes.js";
 import { creerSons } from "./sons.js";
 import { creerReperesPortes, PRESETS_PORTES, appliquerPresetPortes } from "./portes.js";
-import { creerCavaliere, REGLAGES_CAVALIERE, SOLUTIONS_CAVALIERE, serrerProfondeur } from "./cavaliere.js";
+import { creerCavaliere, REGLAGES_CAVALIERE, SOLUTIONS_CAVALIERE, TRANSITIONS_CAVALIERE, serrerProfondeur } from "./cavaliere.js";
 import { creerCurseurs } from "./curseurs.js";
 import { lancerPrecalculs, precalcule } from "./precalculs.js";
 import { creerOccultation } from "./occultation.js";
@@ -228,7 +228,7 @@ function choisirCamera(id) {
   if (c.lacetFixe !== undefined) vue.lacet = vue.lacetVise = c.lacetFixe;
   camera.fov = fovDe(c);
   // La cavalière serre le plan proche et pose le dehors sous la pièce (cavaliere.js) : les autres vues le retrouvent comme avant.
-  if (id !== "cavaliere") { cav.sortir(); camera.near = PROCHE; camera.far = 9000; }
+  if (id !== "cavaliere") { cav.sortir(); cav.fondu.arreter(); camera.near = PROCHE; camera.far = 9000; }
   taille();
   marquerReglages();
 }
@@ -388,6 +388,18 @@ function choisirSolutionCav(id) {
   dire(`Dedans, en cavalière : ${SOLUTIONS_CAVALIERE[id].nom}`, SOLUTIONS_CAVALIERE[id].resume + (idCamera === "cavaliere" ? "" : " (Avec la vue « Cavalière ».)"));
   marquerCav();
 }
+/* En cavalière, entrer et sortir (cavaliere.js, TRANSITIONS_CAVALIERE) : une seule caméra, qui se resserre sur le bâtiment (par défaut), ou
+   l'ancien fondu au noir. ?seuil= la choisit. */
+const R_SEUIL = REGLAGES_CAVALIERE.transition;
+R_SEUIL.v = parametres.get("seuil") || lireReglage("seuil", R_SEUIL.v);
+if (!TRANSITIONS_CAVALIERE[R_SEUIL.v]) R_SEUIL.v = "camera";
+const blocSeuil = liste("Entrer, sortir, en vue cavalière", TRANSITIONS_CAVALIERE, R_SEUIL.v, (id) => {
+  R_SEUIL.v = id;
+  ecrireReglage("seuil", id);
+  dire(`En cavalière : ${TRANSITIONS_CAVALIERE[id].nom}`, TRANSITIONS_CAVALIERE[id].resume);
+  for (const b of blocSeuil.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
+});
+for (const b of blocSeuil.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === R_SEUIL.v);
 // Les réglages fins (curseurs.js) : K, ou ce bouton. Ce qu'on y a gardé passe par-dessus les choix ci-dessus (les portes).
 liste("Réglages fins", { fins: { nom: "Curseurs et préréglages (K)" } }, "", () => { curseurs.basculer(); panneau.classList.remove("ouvert"); });
 curseurs.reprendre();
@@ -595,6 +607,7 @@ const scenes = creerScenes({ bascule, hauteur: R.hauteurFine, poteaux: occultant
 scenes.preparer(toile);
 // Dedans, en vue cavalière (cavaliere.js) : la pièce à la place du bâtiment, le dehors voilé autour.
 const cav = creerCavaliere({ fov: CAMERAS.cavaliere.fov, pied: CAMERAS.cavaliere.pied, bascule });
+const VISE_CAV = new THREE.Vector3();
 
 function placerCamera(dt) {
   camera.userData.bascule = 0;
@@ -672,17 +685,28 @@ function placerCamera(dt) {
   }
   // Dedans, on regarde de plus haut : les murs du devant s'effacent, et il faut voir le sol de la pièce.
   // Les retouches de la vue (REGLAGES_VUE) : la distance et la plongée, par-dessus la molette et le glisser.
-  const RV = REGLAGES_VUE, tangage = vue.tangage + (RV.plongee.v * Math.PI) / 180, recul = vue.distance * RV.recul.v, piedVue = c.pied + RV.pied.v;
+  const RV = REGLAGES_VUE, piedVue = c.pied + RV.pied.v;
+  let tangage = vue.tangage + (RV.plongee.v * Math.PI) / 180, recul = vue.distance * RV.recul.v;
+  // Le point visé : le perso (vue). En sortant d'une pièce en cavalière, la caméra part de celle de la pièce et s'élargit jusqu'ici (cavaliere.js, dehors).
+  let vx = vue.x, vy = vue.y, vz = vue.z;
+  if (idCamera === "cavaliere" && !corps.abord) {
+    const g = cav.dehors(dt, VISE_CAV.set(vx, vy, vz), recul, tangage);
+    if (g) { ({ x: vx, y: vy, z: vz } = g.T); recul = g.D; tangage = g.tg; }
+    // Telle qu'elle est posée : en entrant, la caméra de la pièce part d'ici (changerDeMonde, cav.entrer).
+    poseCav.T.set(vx, vy, vz);
+    poseCav.D = recul;
+    poseCav.tg = tangage;
+  }
   const horiz = Math.cos(tangage) * recul;
   const hautCam = Math.sin(tangage) * recul + (c.droites ? 0.35 : 1);
-  camera.position.set(vue.x - Math.sin(vue.lacet) * horiz, vue.y + hautCam, vue.z + Math.cos(vue.lacet) * horiz);
+  camera.position.set(vx - Math.sin(vue.lacet) * horiz, vy + hautCam, vz + Math.cos(vue.lacet) * horiz);
   if (c.droites) {
     // La caméra reste à l'horizontale, et l'image glisse vers le haut : le perso se retrouve en bas de l'écran, l'horizon bas, les verticales droites.
     // De très haut, elle s'incline un peu (voir bascule) : l'image glisse d'autant moins.
     const tanMoitie = Math.tan((camera.fov * Math.PI) / 360);
     const angle = Math.atan2(hautCam, horiz);
     const b = bascule(angle, tanMoitie, piedVue);
-    camera.lookAt(vue.x, camera.position.y - Math.tan(b) * horiz, vue.z);
+    camera.lookAt(vx, camera.position.y - Math.tan(b) * horiz, vz);
     const horizon = piedVue + Math.tan(angle - b) / tanMoitie;
     const W = innerWidth, H = innerHeight;
     camera.setViewOffset(W, H, 0, (horizon * H) / 2, W, H);
@@ -694,7 +718,7 @@ function placerCamera(dt) {
     if (idCamera === "cavaliere" && !corps.abord && !camLibre.actif) {
       // Une colline, l'éperon du tunnel entre l'objectif et le perso : le plan proche reste devant leur sommet (quelques points du relief, au sol).
       let relief = 0;
-      for (let k = 0.15; k < 1; k += 0.1) relief = Math.max(relief, R.hauteurFine(camera.position.x + (vue.x - camera.position.x) * k, camera.position.z + (vue.z - camera.position.z) * k) - vue.y + 25);
+      for (let k = 0.15; k < 1; k += 0.1) relief = Math.max(relief, R.hauteurFine(camera.position.x + (vx - camera.position.x) * k, camera.position.z + (vz - camera.position.z) * k) - vy + 25);
       serrerProfondeur(camera, hautCam, horiz, Math.max(REGLAGES_CAVALIERE.hautMax.v, relief));
     }
   } else {
@@ -714,11 +738,57 @@ document.body.append(voile);
 const nomPiece = document.createElement("div");
 nomPiece.className = "nom-piece";
 document.body.append(nomPiece);
+/* En cavalière, une seule caméra (cavaliere.js, REGLAGES_CAVALIERE.transition) : pas de noir. En entrant, le bâtiment s'ouvre du faîte au pied
+   (ouvre), on prend la dernière image de la rue sans le perso (photo), on passe dans la pièce posée à sa place, de la même caméra (bascule), et
+   la rue s'efface sur elle (fondu) pendant que la caméra se resserre. En sortant, la dernière image de la pièce, puis la rue, le bâtiment encore
+   ouvert, qui se referme pendant que la caméra s'élargit. passageCav : { etape, t, cible, centre : le milieu du bâtiment, dans le monde de la photo }. */
+let passageCav = null;
+const poseCav = { T: new THREE.Vector3(), D: 270, tg: 0.5 };
 function aller(cible) {
-  if (passage > 0) return;
+  if (passage > 0 || passageCav) return;
+  if (idCamera === "cavaliere" && !corps.abord && !camLibre.actif && REGLAGES_CAVALIERE.transition.v === "camera") {
+    passageCav = { etape: cible ? "ouvre" : "photo", t: 0, cible, centre: cible ? ouvrirLeBatiment(cible) : cav.etat.centre.clone() };
+    return;
+  }
   passage = 0.34;
   enAttente = cible;
   voile.classList.add("noir");
+}
+/* Le bâtiment d'une pièce, en cavalière, et les maisons entre lui et l'objectif, tout près (au shérif, celle du sud) : ce qui s'ouvre en entrant,
+   ce que la prise du dehors coupe à son pied. ids : ceux de la pièce (interieurs-plan.js, batiment : le dispensaire et son annexe) ; centre : le
+   milieu du bâtiment ; depuis : l'objectif. Une maison n'en est que si elle est devant lui, à moins de REGLAGES_CAVALIERE.voisins de sa façade, et
+   qu'elle le recouvre de côté : les voisines, côte à côte dans la rangée, ne le cachent pas (elles partaient toutes, et la rue avec). */
+function batimentEtVoisins(ids, centre, depuis) {
+  const batiment = new Set();
+  for (const o of occultants) if (!o.garde && !o.sous && o.poly && (ids?.includes(o.id) || dedans(o.poly, centre.x, centre.z))) batiment.add(o);
+  // À plat : vers l'objectif (p, la profondeur) et de côté (l), l'étendue du bâtiment et celle de chaque maison.
+  const vn = Math.hypot(depuis.x - centre.x, depuis.z - centre.z) || 1, dx = (depuis.x - centre.x) / vn, dz = (depuis.z - centre.z) / vn;
+  const etendue = (polys) => {
+    const E = { l0: 1e9, l1: -1e9, p0: 1e9, p1: -1e9 };
+    for (const poly of polys) for (const [x, z] of poly) {
+      const l = -x * dz + z * dx, p = x * dx + z * dz;
+      E.l0 = Math.min(E.l0, l); E.l1 = Math.max(E.l1, l); E.p0 = Math.min(E.p0, p); E.p1 = Math.max(E.p1, p);
+    }
+    return E;
+  };
+  const B = etendue([...batiment].map((o) => o.poly));
+  for (const o of occultants) {
+    if (o.garde || o.sous || !o.poly || batiment.has(o)) continue;
+    const H = etendue([o.poly]);
+    if (H.p0 > B.p1 - 1 && H.p0 - B.p1 < REGLAGES_CAVALIERE.voisins.v && Math.min(B.l1, H.l1) - Math.max(B.l0, H.l0) > 1) batiment.add(o);
+  }
+  return batiment;
+}
+const idsDe = (P0, id) => P0.batiment || [id];
+/* Avant d'entrer, en cavalière : le bâtiment s'ouvre du faîte au pied, avec ses auvents et les maisons de devant (scene.js, efface, o.force). Il
+   reste ouvert tant qu'on est dedans ; en sortant, il se referme (changerDeMonde). Rend son milieu, au sol. */
+function ouvrirLeBatiment(cible) {
+  const P0 = PIECES[cible], ids = idsDe(P0, cible), e = porteVisee || P0.entrees?.[0] || P0.entree;
+  const pts = occultants.filter((o) => !o.garde && !o.sous && o.poly && ids.includes(o.id)).flatMap((o) => o.poly);
+  const centre = pts.length ? new THREE.Vector3(pts.reduce((s, q) => s + q[0], 0) / pts.length, corps.y, pts.reduce((s, q) => s + q[1], 0) / pts.length) : new THREE.Vector3(e.x + e.nx * 4, corps.y, e.z + e.nz * 4);
+  const ouverts = batimentEtVoisins(ids, centre, camera.position), RC = REGLAGES_CAVALIERE;
+  for (const o of occultants) if (ouverts.has(o) || (o.garde && ouverts.has(o.lie))) o.force = { t: 1e9, baisse: RC.ouvre.v, remonte: RC.fermer.v };
+  return centre;
 }
 // Ce qui passe entre la caméra et le perso s'ouvre autour de lui (voir kit.js).
 function majTrou() {
@@ -742,6 +812,8 @@ function changerDeMonde(cible) {
   {
     const j = Math.max(0, Math.min(1, (ciel.etat.hauteur ?? 0) * 3));
     oeil = cible ? 1 - 0.55 * j : 1 + 1.3 * j;
+    // Sauf en cavalière : on regarde la ville de loin, on n'y entre pas. Le dehors qu'on voit autour de la pièce ne doit ni s'éteindre ni brûler.
+    if (idCamera === "cavaliere") oeil = 1;
   }
   // Le seuil dans la ville : la vue cavalière y accroche la pièce (cavaliere.js).
   const yDehors = corps.y;
@@ -777,16 +849,35 @@ function changerDeMonde(cible) {
     cadreur.oublier();
     nomPiece.textContent = PIECES[cible].nom;
     voirDehors(piece);
-    // En cavalière, la pièce se pose à la place du bâtiment, à l'échelle du dehors ; la prise du dehors se fait à la première image.
-    if (idCamera === "cavaliere" && porteQuittee) cav.entrer(piece, porteQuittee, yDehors, vue.dehors, vue.lacet);
+    /* En cavalière, la pièce se pose à la place du bâtiment, à l'échelle du dehors, et la caméra part de celle du dehors (poseCav). Le dehors
+       autour d'elle : la dernière image de la rue (une seule caméra), ou une prise à la première image (après le noir). */
+    if (idCamera === "cavaliere" && porteQuittee) cav.entrer(piece, porteQuittee, yDehors, vue.dehors, vue.lacet, { ...poseCav, photo: Boolean(passageCav) });
     lumieresDedans(piece);
   } else {
+    // En cavalière, d'une seule caméra : elle part de celle de la pièce, ramenée dans la ville (cavaliere.js, quitter, puis dehors).
+    const de = idCamera === "cavaliere" && passageCav ? cav.quitter() : null;
+    const depuis = de ? camera.position.clone().applyMatrix4(cav.etat.M) : null;
+    if (de) cav.fondu.etat.versIci.copy(cav.etat.M);
+    const idQuittee = de ? Object.keys(PIECES).find((k) => PIECES[k] === dedansPiece?.p) : null;
     cav.sortir();
     const e = porteQuittee;
     const [x, z] = devantLaPorte(e);
     const y = solSous(solides, x, z, (e.yMin ?? 0) > 1 ? e.yMin + 2 : 2);
     Object.assign(corps, { x, z, y, yVu: y, solVu: y, solY: y, vx: 0, vy: 0, vz: 0, ox: 0, oz: 0 });
     if (vue.dehors) Object.assign(vue, vue.dehors, { lacetVise: vue.dehors.lacet });
+    /* Le bâtiment qu'on quitte se referme : ouvert à la première image (comme on le voyait de dedans), il remonte du pied au faîte pendant que la
+       caméra s'élargit. Ce qu'une autre vue avait laissé ouvert se referme aussi. On regarde du côté où l'on regardait dans la pièce. */
+    for (const o of occultants) if (o.force) o.force.t = 0;
+    if (de) {
+      const L = de.L + tourPiece, quart = Math.PI / 2, Lq = Math.round(L / quart) * quart;
+      vue.lacet = Math.abs(L - Lq) < 0.01 ? Lq : L;
+      vue.lacetVise = Lq;
+      const RC = REGLAGES_CAVALIERE, ouverts = batimentEtVoisins(idQuittee ? idsDe(PIECES[idQuittee], idQuittee) : null, de.centre, depuis);
+      for (const o of occultants) {
+        if (!ouverts.has(o) && !(o.garde && ouverts.has(o.lie))) continue;
+        Object.assign(o, { opacite: 0, vise: 0, basVu: undefined, force: { t: RC.fondu.v * 0.6, baisse: 0.01, remonte: RC.fermer.v } });
+      }
+    }
     // La touche tenue en sortant mène dehors du même côté que dedans.
     if (vue.lacetC !== null && vue.lacetC !== undefined) vue.lacetC += tourPiece;
     tourPiece = 0;
@@ -880,15 +971,10 @@ function prendreFondCavalier() {
   };
   // Au pied du bâtiment, même quand on entre par l'étage (le balcon du saloon) : sinon son rez-de-chaussée et son porche restaient debout sous la pièce.
   const pied = Math.min(q.centre.y, solSous(solides, q.centre.x, q.centre.z, 1.2)) + 0.72;
-  for (const o of occultants) if (!o.garde && !o.sous && o.poly && dedans(o.poly, q.centre.x, q.centre.z)) { batiment.add(o); couper(o, pied); }
-  /* Les maisons entre l'objectif et le bâtiment, tout près (au shérif, celle du sud) : la prise les voyait debout, posées sur le sol autour de la pièce.
-     Elles se coupent aussi à leur pied, avec leurs auvents. */
-  const vx = camVille.position.x - q.centre.x, vz = camVille.position.z - q.centre.z, vn = Math.hypot(vx, vz) || 1, loin = q.rayon + REGLAGES_CAVALIERE.voisins.v;
-  for (const o of occultants) {
-    if (o.garde || o.sous || !o.poly || batiment.has(o)) continue;
-    const devant = o.poly.some(([x, z]) => Math.hypot(x - q.centre.x, z - q.centre.z) < loin && ((x - q.centre.x) * vx + (z - q.centre.z) * vz) / vn > q.rayon * 0.3);
-    if (devant) { batiment.add(o); couper(o, pied); }
-  }
+  /* Le bâtiment (tous ceux de la pièce : le dispensaire et son annexe), et les maisons entre l'objectif et lui, tout près : la prise les voyait
+     debout, posées sur le sol autour de la pièce. Elles se coupent aussi à leur pied, avec leurs auvents. */
+  const idPiece = dedansPiece ? Object.keys(PIECES).find((k) => PIECES[k] === dedansPiece.p) : null;
+  for (const o of batimentEtVoisins(idPiece ? idsDe(PIECES[idPiece], idPiece) : null, q.centre, camVille.position)) { batiment.add(o); couper(o, pied); }
   for (const o of occultants) if (o.garde && batiment.has(o.lie)) couper(o, o.h - 1.3);
   const e = ciel.etat, garde = [K.GLOB.uTrouP.value.x, e.expoAuto, e.trouble, avantPlans.groupe.visible, e.centre];
   K.GLOB.uTrouP.value.x = 0;
@@ -1750,14 +1836,25 @@ function tic(dt, now) {
       voile.classList.remove("noir");
     }
   }
+  // En cavalière, d'une seule caméra (aller) : le bâtiment s'est ouvert, on prend la rue sans le perso ; la photo faite, on passe.
+  if (passageCav) {
+    passageCav.t += dt;
+    if (passageCav.etape === "bascule") { passageCav.etape = "fondu"; changerDeMonde(passageCav.cible || null); }
+    else if (passageCav.etape === "ouvre" && passageCav.t >= REGLAGES_CAVALIERE.ouvre.v + 0.05) { passageCav.etape = "photo"; perso.retirer(); }
+  }
   const monde = dedansPiece;
+  // Pendant que le bâtiment s'ouvre, le perso attend à la porte.
+  const retenu = camLibre.actif || (passageCav && passageCav.etape !== "fondu");
   if (abord) pasAbord(dt);
-  else if (!envies.tient()) pas(corps, camLibre.actif ? IMMOBILE : envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
+  else if (!envies.tient()) pas(corps, retenu ? IMMOBILE : envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
   if (fondu?.fovVrai) camera.fov = fondu.fovVrai;
   camLibre.avant();
   placerCamera(dt);
   fondreCamera(dt);
   camLibre.placer(dt);
+  // L'image d'avant s'efface en suivant la caméra (cavaliere.js, creerFondu) ; le passage est fini quand elle n'est plus là.
+  cav.fondu.maj(camera, toile, dt, REGLAGES_CAVALIERE.fondu.v);
+  if (passageCav?.etape === "fondu" && !cav.fondu.etat.actif) passageCav = null;
   envies.maj(dt, now, monde, monde ? etatDedans : ciel.etat);
   majInvite();
   suivreKafmonde();
@@ -1768,7 +1865,8 @@ function tic(dt, now) {
     // Dedans, la vue reste ouverte : les murs se coupent à la hanche du plancher que regarde le plan, et ne remontent qu'en douceur (scene.js).
     // En cavalière, la pièce s'ouvre d'un coup en entrant : le toit et les murs de devant sont déjà partis à la première image.
     const ouvrir = idCamera === "cavaliere" && cav.etat.t < 0.05 ? 5 : dt;
-    if (!camLibre.fige) efface(monde.occultants, camera, corps, ouvrir, { interieur: true, base: cadreur.base(monde, corps) });
+    const RC = REGLAGES_CAVALIERE, vu = idCamera === "cavaliere" ? { socle: RC.socle.v, arret: RC.arret.v } : null;
+    if (!camLibre.fige) efface(monde.occultants, camera, corps, ouvrir, { interieur: true, base: cadreur.base(monde, corps), ...vu });
     const sol = solSous(monde.solides, corps.x, corps.z, corps.y + 0.01);
     monde.maj(dt, now, corps, camera, 1);
     LUMIERE_2D.ok.value = 0;
@@ -1795,10 +1893,11 @@ function tic(dt, now) {
     oeil += (1 - oeil) * Math.min(1, dt * 1.3);
     etatDedans.expoAuto = oeil;
     sons.maj(dt);
-    reperes.maj(camera, corps, monde, monde.scene, passage <= 0);
+    reperes.maj(camera, corps, monde, monde.scene, passage <= 0 && !passageCav);
     // En cavalière : la prise du dehors, en entrant ou quand la vue a tourné (cavaliere.js).
     if (idCamera === "cavaliere" && cav.etat.aPrendre && !camLibre.actif) prendreFondCavalier();
     rendu.rendre(monde.scene, camera, etatDedans);
+    photoCav();
     return;
   }
   if (!abord) {
@@ -1879,9 +1978,16 @@ function tic(dt, now) {
   e.expoAuto = oeil;
   majEncre(dt);
   sons.maj(dt);
-  reperes.maj(camera, corps, null, scene, passage <= 0 && !abord && !dessus);
+  reperes.maj(camera, corps, null, scene, passage <= 0 && !passageCav && !abord && !dessus);
   rendu.rendre(scene, camera, e);
   scenes.apresImage(toile);
+  photoCav();
+}
+// En cavalière, d'une seule caméra : la dernière image d'avant, juste rendue, va dans le fondu (aller, cavaliere.js).
+function photoCav() {
+  if (passageCav?.etape !== "photo") return;
+  cav.fondu.photographier(toile, camera, passageCav.centre);
+  passageCav.etape = "bascule";
 }
 
 // 60 images par seconde suffisent, même sur un écran plus rapide (ou moins : la cadence, panneau R). Le compteur en bas de l'aide dit ce que ça coûte.
@@ -1982,4 +2088,4 @@ window.Armadillo3D = {
 window.Armadillo3D.sons = sons;
 window.Armadillo3D.curseurs = curseurs;
 window.Armadillo3D.occultation = occultation;
-window.Armadillo3D.cavaliere = { cav, REGLAGES: REGLAGES_CAVALIERE, prendre: prendreFondCavalier };
+window.Armadillo3D.cavaliere = { cav, REGLAGES: REGLAGES_CAVALIERE, prendre: prendreFondCavalier, get passage() { return passageCav; } };

@@ -98,11 +98,14 @@ export function ajouterEtage(p, { scene, occultants, lampes }) {
     b(HM - 0.14, HM, (c, g) => F.boite("bois", L, g - c, 0.1, { x: xm, y: (c + g) / 2, z: 0.05, c: "#3a2214", ch: 0.018 }));
   };
 
-  // ---- Les marches : elles restent quand on est en bas ; on voit où ça monte.
+  /* ---- Les marches : elles restent quand on est en bas ; on voit où ça monte. Elles sont un escalier qui se coupe (scene.js, efface) : de haut, en
+     cavalière, la volée cachait le coin sous le palier (à l'hôtel, le perso qui longe le mur de l'ouest, derrière elle). Elle se coupe à la hanche du
+     bas, en gardant ses premières marches ; jamais quand on est dessus ou au pied. */
   const socle = new Fabrique();
   const { esc } = e;
   const n = nbMarches(e);
-  Mo.escalier(socle, esc.x1, esc.x2, esc.z0, esc.z1, 0, H, n, { c: "#6d4326", rampe: false });
+  const qEsc = nouveau(rectM(Math.min(esc.x1, esc.x2), Math.min(esc.z0, esc.z1), Math.max(esc.x1, esc.x2), Math.max(esc.z0, esc.z1)), H + 0.1, { escalier: true, coupeMin: 0.9 });
+  Mo.escalier(qEsc.F, esc.x1, esc.x2, esc.z0, esc.z1, 0, H, n, { c: "#6d4326", rampe: false });
   void marchesEtage;
   (esc.cotes || [1, 1]).forEach((c, s) => {
     if (!c) return;
@@ -120,9 +123,17 @@ export function ajouterEtage(p, { scene, occultants, lampes }) {
     qP.F.boite("bois", x2 - x1, 0.22, z2 - z1, { x: (x1 + x2) / 2, y: H - 0.13, z: (z1 + z2) / 2, c: "#3a2616", ch: 0.004 });
   }
   for (const [a, b] of e.gardes || []) Mo.balustrade(qP.F, a, b, H, { debut: true, fin: true });
-  for (const m of e.meubles) meuble(qP.F, m, H);
+  /* Une armoire, des rayons : chacun son groupe, qui se coupe à sa base quand il cache le perso (de haut, une armoire de 2 m cache quatre mètres
+     de plancher derrière elle) ; une lampe pendue s'en va (efface, o.suspendu). Tous partent avec l'étage quand on est en bas (dessusDe). */
+  for (const m of e.meubles) {
+    if (m.t !== "armoire" && m.t !== "rayons") { meuble(qP.F, m, H); continue; }
+    const [lw, ld] = m.t === "armoire" ? [1.3, 0.6] : [(m.w ?? 2.4) + 0.06, 0.46], a = m.a ?? 0, c = Math.cos(a), s = Math.sin(a);
+    const coins = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [m.x + (u * lw * c + v * ld * s) / 2, m.z + (-u * lw * s + v * ld * c) / 2]);
+    meuble(nouveau(coins, H + 2.4, { dessusDe: H }).F, m, H);
+  }
   for (const [x, z] of e.lampes || []) {
-    Mo.lampeSuspendue(qP.F, x, H + 2.25, z, { abat: "#6d4a30", haut: 0.5, large: 0.2 });
+    const qL = nouveau(rectM(x - 0.4, z - 0.4, x + 0.4, z + 0.4), HM + 0.1, { dessusDe: H, suspendu: [H + 2, HM] });
+    Mo.lampeSuspendue(qL.F, x, H + 2.25, z, { abat: "#6d4a30", haut: 0.5, large: 0.2 });
     lampes.push({ x, y: H + 1.9, z, r: 6, c: [1, 0.72, 0.42], i: 2.1, phase: 30 + x });
   }
 
@@ -211,7 +222,7 @@ export function ajouterEtage(p, { scene, occultants, lampes }) {
   for (const q of groupes) {
     const gr = q.F.finir(null, q.mats);
     scene.add(gr);
-    occultants.push({ groupe: gr, poly: q.poly, h: q.h, sous: q.sous, dos: q.dos, dessusDe: q.dessusDe, coupeMin: q.dessusDe !== undefined ? q.dessusDe + 0.5 : undefined, opacite: 1, vise: 1, matieres: Object.values(q.mats), legers: q.legers });
+    occultants.push({ groupe: gr, poly: q.poly, h: q.h, sous: q.sous, dos: q.dos, dessusDe: q.dessusDe, escalier: q.escalier, suspendu: q.suspendu, coupeMin: q.coupeMin ?? (q.dessusDe !== undefined ? q.dessusDe + 0.5 : undefined), opacite: 1, vise: 1, matieres: Object.values(q.mats), legers: q.legers });
   }
   void murHaut;
   return { jour, H };

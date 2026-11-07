@@ -1114,10 +1114,11 @@ export function construireSaloon(p) {
   parapet("z", GX, [GN, -5.96, -3.28, -0.57, GS], [-7.35, -4.68, -1.92, 0.67], gE);
   parapet("x", GS, [XO, -7.46, -4.91, -2.36, 0.16, GX], [-6.24, -3.69, -1.14, 1.42], gS);
   parapet("x", GN, [-1.44, GX], [-0.05, 1.36], gN);
-  // Ce qui monte du sol : le pilier isolé, le poteau qui sort du comptoir, les colonnes aux bouts du bar.
+  /* Ce qui monte du sol : le pilier isolé, le poteau qui sort du comptoir, les colonnes aux bouts du bar. Chacun son groupe, qui se coupe à sa
+     base quand il cache le perso (scene.js, efface) : de haut, en cavalière, le pilier le fendait en deux de la tête aux pieds. */
   {
-    const F = qS.F;
     const x = -0.9, z = GS + 0.02;
+    const F = nouveau("pilier", rectM(x - 0.22, z - 0.22, x + 0.22, z + 0.22), Y(3.24) + 0.1).F;
     F.boite("bois", 0.42, 0.06, 0.42, { x, y: 0.03, z, c: "#3f2715", ch: 0.012 });
     F.boite("bois", 0.38, Y(1.02) - 0.06, 0.38, { x, y: (Y(1.02) + 0.06) / 2, z, c: BH, fil: "y", ch: 0.018 });
     tronc(F, x, z, Y(1.02), Y(1.1), 0.19, 0.13, BM, false);
@@ -1125,11 +1126,12 @@ export function construireSaloon(p) {
     tronc(F, x, z, Y(2.72), Y(2.9), 0.13, 0.17, "#a89a78", false);
     F.boite("bois", 0.36, Y(3.24) - Y(2.9), 0.36, { x, y: (Y(2.9) + Y(3.24)) / 2, z, c: "#a89a78", fil: "y", ch: 0.012 });
     R(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0, 2.8, "pilier");
-    F.boite("bois", 0.22, H1 - 1.17, 0.22, { x: 1.58, y: (H1 + 1.17) / 2, z: 2.11, c: BM, fil: "y", ch: 0.018 });
-    colonne(F, 2.74, 2.02);
-    colonne(F, 2.69, 2.66);
+    nouveau("poteau", rectM(1.45, 1.98, 1.71, 2.24), H1).F.boite("bois", 0.22, H1 - 1.17, 0.22, { x: 1.58, y: (H1 + 1.17) / 2, z: 2.11, c: BM, fil: "y", ch: 0.018 });
+    const C = nouveau("colonne", rectM(2.59, 1.92, 2.84, 2.76), Y(3.24) + 0.1).F;
+    colonne(C, 2.74, 2.02);
+    colonne(C, 2.69, 2.66);
     R(2.59, 1.92, 2.84, 2.76, 0, 2.8, "colonne");
-    const G = qE.F;
+    const G = nouveau("colonne", rectM(2.59, -6.06, 2.83, -5.14), Y(3.24) + 0.1).F;
     colonne(G, 2.73, -5.96);
     colonne(G, 2.69, -5.24);
     R(2.59, -6.06, 2.83, -5.14, 0, 2.8, "colonne");

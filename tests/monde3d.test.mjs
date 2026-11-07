@@ -996,7 +996,7 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   const texte = source("cavaliere").replace(/^import \* as THREE from .*$/m, `import * as THREE from "${vendor}";`).replace(/^import \{ plansDe \} from .*$/m, "const plansDe = () => [];");
   const C = await import(`data:text/javascript,${encodeURIComponent(texte)}`);
   for (const [cle, r] of Object.entries(C.REGLAGES_CAVALIERE)) {
-    if (r.choix) { assert.ok(r.choix.includes(r.v) && r.choix.every((id) => C.SOLUTIONS_CAVALIERE[id]), `${cle} : une solution connue`); continue; }
+    if (r.choix) { const connues = cle === "transition" ? C.TRANSITIONS_CAVALIERE : C.SOLUTIONS_CAVALIERE; assert.ok(r.choix.includes(r.v) && r.choix.every((id) => connues[id]), `${cle} : une solution connue`); continue; }
     assert.ok(r.nom && r.v >= r.min && r.v <= r.max && r.pas > 0, `le réglage ${cle} doit être dans ses bornes`);
   }
   const cam = new THREE.PerspectiveCamera(6.5, 16 / 9, 0.5, 9000);
