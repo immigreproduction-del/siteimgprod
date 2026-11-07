@@ -19,25 +19,26 @@ export async function construire(scene, qualite = { ombre: 4096 }, etape = () =>
 
   const leDecor = await decor(scene, qualite, etape);
   const occultants = [];
-  const ajoute = (groupe, poly, h) => {
+  // id : celui du bâtiment dans plan.js ; une pièce dit lesquels elle occupe (interieurs-plan.js, batiment), la vue cavalière les ouvre en entrant.
+  const ajoute = (groupe, poly, h, id) => {
     if (groupe.userData.auvent) K.fusionner(groupe.userData.auvent);
     K.fusionner(groupe);
     scene.add(groupe);
-    if (poly) occultants.push({ groupe, poly: poly.map(([x, y]) => M(x, y)), h, opacite: 1, vise: 1 });
+    if (poly) occultants.push({ groupe, poly: poly.map(([x, y]) => M(x, y)), h, opacite: 1, vise: 1, id });
   };
   await etape("saloon");
   const leSaloon = saloon();
   leSaloon.groupe.userData.auvent = leSaloon.balcon;
-  ajoute(leSaloon.groupe, P.SALOON.murs, 12);
+  ajoute(leSaloon.groupe, P.SALOON.murs, 12, "saloon");
   occultants.push({ groupe: leSaloon.balcon, poly: P.SALOON.deck.map(([x, y]) => M(x, y)), h: P.SALOON.hBalcon + 1, opacite: 1, vise: 1, garde: true, lie: occultants.at(-1) });
   await etape("sherif");
   const leSherif = sherif();
   const sherifB = P.BATIMENTS.find((b) => b.id === "sherif");
-  ajoute(leSherif.groupe, sherifB.poly, sherifB.fronton + 0.5);
+  ajoute(leSherif.groupe, sherifB.poly, sherifB.fronton + 0.5, "sherif");
   occultants.push({ groupe: leSherif.auvent, poly: sherifB.porche.map(([x, y]) => M(x, y)), h: 3.7, opacite: 1, vise: 1, garde: true, lie: occultants.at(-1) });
   await etape("batiments");
   for (const c of batiments()) {
-    ajoute(c.groupe, c.b.poly, c.hOcc);
+    ajoute(c.groupe, c.b.poly, c.hOcc, c.b.id);
     if (c.polyAuvent) occultants.push({ groupe: c.auvent, poly: c.polyAuvent.map(([x, y]) => M(x, y)), h: c.hAuvent, opacite: 1, vise: 1, garde: true, lie: occultants.at(-1) });
   }
   await etape("grange");
@@ -269,15 +270,23 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
       o.vise = deDos || o.premierPlan || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) || (dedansV && large(o)) || (cav && cachePerso(o)) ? 0 : 1;
       lent = dedansV || Boolean(cav);
     }
+    /* Le passage d'une seule caméra, en cavalière (main.js, cavaliere.js) : le bâtiment où l'on entre s'ouvre du faîte au pied avant qu'on y
+       entre, avec ses auvents et les maisons de devant ; en sortant, il est encore ouvert, et se referme pendant que la caméra s'élargit.
+       o.force : { t : le temps qu'il reste ouvert, baisse, remonte : les durées }. Après, la règle d'ordinaire reprend, sans attendre. */
+    if (o.force) {
+      o.force.t -= dt;
+      if (o.force.t > 0) { o.vise = 0; if (!o.garde) coupeY = null; }
+      else if (o.opacite >= 1 || o.vise === 0) o.force = null;
+    }
     const avant = o.opacite;
     // Toujours le même temps, à vitesse égale : descendre du faîte à la hanche, ou remonter. Ni coup sec, ni traîne.
     // Dedans, un mur, un escalier attendent un peu avant de remonter, puis prennent leur temps. Un étage, lui, revient dès qu'on y monte.
     let vise = o.vise;
-    if (lent && vise > o.opacite) {
+    if (lent && vise > o.opacite && !o.force) {
       o.attente = (o.attente ?? 0) + dt;
       if (o.attente < (cav ? cav.attente.v : RE.attente.v)) vise = o.opacite;
     } else o.attente = 0;
-    const pasC = dt / (lent && vise > o.opacite ? (cav ? cav.remonte.v : RE.retour.v) : cav ? cav.baisse.v : RE.coupe.v);
+    const pasC = dt / (o.force ? (vise > o.opacite ? o.force.remonte : o.force.baisse) : lent && vise > o.opacite ? (cav ? cav.remonte.v : RE.retour.v) : cav ? cav.baisse.v : RE.coupe.v);
     o.opacite = vise > o.opacite ? Math.min(vise, o.opacite + pasC) : Math.max(vise, o.opacite - pasC);
     if (o.opacite === 1 && avant === 1) {
       if (o.legers) for (const l of o.legers) l.visible = true;

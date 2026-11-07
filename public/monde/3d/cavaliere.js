@@ -29,6 +29,13 @@ export const REGLAGES_CAVALIERE = {
   solution: { nom: "Dedans", v: "poupee", choix: ["poupee", "enplace", "piece", "plongee"] },
   remplir: { nom: "Part de l'écran que prend le bâtiment ouvert", v: 0.8, min: 0.4, max: 1, pas: 0.01 },
   dureeEntree: { nom: "Durée du resserrement en entrant (s)", v: 1.6, min: 0, max: 4, pas: 0.05 },
+  /* Entrer, sortir : « camera », une seule caméra, celle du dehors, qui se resserre sur le bâtiment (le toit et les murs s'en vont du faîte au
+     pied, la pièce paraît à leur place, le dehors se voile) et s'élargit en sortant, le bâtiment se refermant ; « noir », l'ancien fondu au noir. */
+  transition: { nom: "Entrer, sortir", v: "camera", choix: ["camera", "noir"] },
+  ouvre: { nom: "En entrant : le bâtiment s'ouvre, du faîte au pied (s)", v: 0.45, min: 0.1, max: 2, pas: 0.05 },
+  fondu: { nom: "Le dehors laisse place au dedans, et l'inverse (s)", v: 0.5, min: 0.1, max: 2, pas: 0.05 },
+  dureeSortie: { nom: "En sortant : la caméra s'élargit jusqu'à la vue du dehors (s)", v: 1.6, min: 0.2, max: 4, pas: 0.05 },
+  fermer: { nom: "En sortant : le bâtiment se referme, du pied au faîte (s)", v: 1.1, min: 0.1, max: 3, pas: 0.05 },
   suivi: { nom: "Part du pas du perso que suit la caméra, dedans", v: 0.18, min: 0, max: 1, pas: 0.01 },
   pieceMin: { nom: "Plan de la pièce : ce qu'on voit au moins autour d'elle (m)", v: 12, min: 4, max: 30, pas: 0.5 },
   voisins: { nom: "Prise du dehors : on coupe aussi les maisons devant, jusqu'à (m du bâtiment)", v: 9, min: 0, max: 30, pas: 0.5 },
@@ -41,6 +48,11 @@ export const REGLAGES_CAVALIERE = {
 };
 const R = REGLAGES_CAVALIERE;
 
+/* Entrer et sortir, en cavalière (REGLAGES_CAVALIERE.transition, ?seuil=). */
+export const TRANSITIONS_CAVALIERE = {
+  camera: { nom: "Une seule caméra (par défaut)", resume: "La caméra du dehors se resserre sur le bâtiment : son toit et ses murs s'en vont du faîte au pied, la pièce paraît à leur place, le dehors se voile autour. En sortant, l'inverse : elle s'élargit, et le bâtiment se referme." },
+  noir: { nom: "Fondu au noir", resume: "Comme avant : un court noir, puis la pièce à la place du bâtiment, et la caméra qui se resserre." },
+};
 /* Dedans, en cavalière. Chacune garde l'angle du dehors ; on entre toujours depuis la vue du dehors, telle qu'elle était, et l'on va vers son cadre. */
 export const SOLUTIONS_CAVALIERE = {
   poupee: { nom: "Maison de poupée (par défaut)", resume: "Le toit et les murs de devant s'en vont, la pièce apparaît à la place du bâtiment ; puis la caméra se resserre doucement jusqu'à ce que le bâtiment ouvert remplisse l'écran. Le dehors reste autour, voilé." },
@@ -117,6 +129,75 @@ function creerFond() {
   return { mesh, U, cible };
 }
 
+/* Le fondu d'une seule caméra : la dernière image d'avant (la rue en entrant, la pièce en sortant), posée par-dessus la toile, qui s'efface.
+   Elle est prise du même objectif, au même endroit que la première image d'après : seul change ce qui doit changer (le bâtiment ouvert, qui
+   laisse voir la pièce ; le voile du dehors). Si la caméra glisse pendant le fondu, l'image d'avant la suit : au téléobjectif, un pas de côté
+   ou un resserrement n'est, à l'écran, qu'un glissement et un agrandissement, que deux points suffisent à dire. En entrant, la même image
+   sert de dehors à la pièce (creerFond) : la rue telle qu'on la quittait, sans dix rendus de plus au moment d'entrer. */
+function creerFondu() {
+  const f = { toile: null, ctx: null, tex: null, t: 0, actif: false, opacite: 0, tx: 0, ty: 0, s: 1, P: [new THREE.Vector3(), new THREE.Vector3()], a: [new THREE.Vector2(), new THREE.Vector2()], b: [new THREE.Vector2(), new THREE.Vector2()], versIci: new THREE.Matrix4(), PV: new THREE.Matrix4() };
+  const v = new THREE.Vector3(), droite = new THREE.Vector3();
+  // Où tombe un point sur la toile, en pixels de son image.
+  const ecran = (p, cam, toile, sortie) => { v.copy(p).project(cam); return sortie.set((v.x * 0.5 + 0.5) * toile.width, (0.5 - v.y * 0.5) * toile.height); };
+  const neuve = (c) => { const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
+  return {
+    etat: f,
+    /* Juste après le rendu de la dernière image d'avant (la toile n'est pas gardée d'une image à l'autre). centre : un point du bâtiment, au sol,
+       dans le monde de cette image ; versIci (plus tard) le ramène dans celui d'après. */
+    photographier(toile, camera, centre) {
+      if (!f.toile) {
+        const c = document.createElement("canvas");
+        c.className = "fondu-cavaliere";
+        Object.assign(c.style, { position: getComputedStyle(toile).position === "fixed" ? "fixed" : "absolute", left: "0", top: "0", width: "100%", height: "100%", pointerEvents: "none", opacity: "0", display: "none", transformOrigin: "0 0" });
+        toile.after(c);
+        f.toile = c;
+        f.ctx = c.getContext("2d");
+        f.tex = neuve(c);
+      }
+      if (f.toile.width !== toile.width || f.toile.height !== toile.height) {
+        f.toile.width = toile.width;
+        f.toile.height = toile.height;
+        f.tex.dispose();
+        f.tex = neuve(f.toile);
+      }
+      f.ctx.drawImage(toile, 0, 0);
+      f.tex.needsUpdate = true;
+      camera.updateMatrixWorld();
+      f.PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      droite.setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+      f.P[0].copy(centre);
+      f.P[1].copy(centre).addScaledVector(droite, 10);
+      ecran(f.P[0], camera, toile, f.a[0]);
+      ecran(f.P[1], camera, toile, f.a[1]);
+      f.versIci.identity();
+      Object.assign(f, { t: 0, actif: true, opacite: 1, tx: 0, ty: 0, s: 1 });
+      Object.assign(f.toile.style, { opacity: "1", display: "block", transform: "none" });
+    },
+    // À chaque image, une fois la caméra posée : l'image d'avant s'efface en suivant la caméra.
+    maj(camera, toile, dt, duree) {
+      if (!f.actif) return;
+      f.t += dt;
+      const u = Math.min(1, f.t / Math.max(0.01, duree));
+      f.opacite = 1 - u * u * (3 - 2 * u);
+      camera.updateMatrixWorld();
+      ecran(droite.copy(f.P[0]).applyMatrix4(f.versIci), camera, toile, f.b[0]);
+      ecran(droite.copy(f.P[1]).applyMatrix4(f.versIci), camera, toile, f.b[1]);
+      f.s = f.b[0].distanceTo(f.b[1]) / Math.max(1e-3, f.a[0].distanceTo(f.a[1]));
+      f.tx = f.b[0].x - f.s * f.a[0].x;
+      f.ty = f.b[0].y - f.s * f.a[0].y;
+      const k = (toile.clientWidth || toile.width) / toile.width;
+      f.toile.style.transform = `translate(${(f.tx * k).toFixed(2)}px, ${(f.ty * k).toFixed(2)}px) scale(${f.s.toFixed(5)})`;
+      f.toile.style.opacity = f.opacite.toFixed(3);
+      if (u >= 1) this.arreter();
+    },
+    arreter() {
+      f.actif = false;
+      f.opacite = 0;
+      if (f.toile) Object.assign(f.toile.style, { opacity: "0", display: "none", transform: "none" });
+    },
+  };
+}
+
 // Le point est-il dans le contour ?
 const dansPoly = (poly, x, z) => {
   let d = false;
@@ -133,12 +214,16 @@ const doux = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 -
 /* La caméra des pièces en cavalière. fov, pied : ceux de la vue (main.js, CAMERAS.cavaliere) ; bascule : celle de main.js. */
 export function creerCavaliere({ fov, pied, bascule }) {
   const essai = new THREE.PerspectiveCamera(fov, 1, 1, 9000);
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), vise = new THREE.Vector3();
   const fond = creerFond();
+  const fondu = creerFondu();
   const caches = new Map();
+  /* de : d'où part la caméra en entrant (celle du dehors, ramenée dans la pièce) ; depart : ce qu'en dit main.js ; sortie : le chemin de la
+     caméra dans la ville en sortant (de la pièce à la vue du dehors). */
   const etat = {
     piece: null, M: new THREE.Matrix4(), Minv: new THREE.Matrix4(), dehors: null, t: 0, zoom: 1, pret: false,
     T: new THREE.Vector3(), D: 270, L: 0, tangage: 0.5, plan: null, prise: null, aPrendre: false, centre: new THREE.Vector3(), rayon: 6,
+    de: null, depart: null, sortie: null,
   };
 
   // Les plans de la pièce (cadres.js) au niveau du perso : celui où il est, et tous ceux du même plancher (le bâtiment entier, à cet étage).
@@ -206,9 +291,11 @@ export function creerCavaliere({ fov, pied, bascule }) {
   return {
     etat,
     fond,
+    fondu,
     /* En entrant. piece : la pièce construite ; e : la porte poussée ; yDehors : où était le perso dans la ville (le seuil) ; dehors : la vue du dehors
-       (lacet, tangage, distance), déjà ramenée dans la pièce par main.js pour le lacet. */
-    entrer(piece, e, yDehors, dehors, lacet) {
+       (lacet, tangage, distance), déjà ramenée dans la pièce par main.js pour le lacet. depart : la caméra du dehors à la dernière image, telle
+       qu'elle était posée (T, le point visé dans la ville ; D, tg) ; photo : cette image est dans le fondu (une seule caméra), elle sert de dehors. */
+    entrer(piece, e, yDehors, dehors, lacet, depart = null) {
       const [lnx, lnz] = e.ln || [e.nx, e.nz];
       const phi = Math.atan2(e.nx, e.nz) - Math.atan2(lnx, lnz);
       etat.M.makeTranslation(e.x, yDehors, e.z).multiply(new THREE.Matrix4().makeRotationY(phi)).multiply(new THREE.Matrix4().makeTranslation(-e.lx, -(e.ly ?? 0), -e.lz));
@@ -222,7 +309,21 @@ export function creerCavaliere({ fov, pied, bascule }) {
       etat.plan = null;
       etat.prise = null;
       etat.aPrendre = true;
+      etat.sortie = null;
+      // La caméra du dehors ne sert de départ que si elle regardait cette porte (Armadillo3D.entrer, au banc, entre de n'importe où).
+      if (depart && Math.hypot(depart.T.x - e.x, depart.T.z - e.z) > 30) depart = null;
+      etat.depart = depart ? { T: depart.T.clone().applyMatrix4(etat.Minv), D: depart.D, tg: depart.tg } : null;
       fond.U.uOk.value = 0;
+      fond.U.tVue.value = fond.cible.texture;
+      if (depart?.photo && fondu.etat.tex) {
+        // Le dehors de la pièce : l'image qu'on vient de quitter, prise de la même caméra, le bâtiment déjà ouvert.
+        fond.U.tVue.value = fondu.etat.tex;
+        fond.U.uPV.value.multiplyMatrices(fondu.etat.PV, etat.M);
+        fondu.etat.versIci.copy(etat.Minv);
+        etat.prise = { L: lacet };
+        etat.aPrendre = false;
+        fond.U.uOk.value = 1;
+      }
       piece.scene.add(fond.mesh);
       // Sous le plancher, mais au-dessus du sol sombre qui entoure chaque pièce (à -13 cm).
       fond.mesh.position.y = (e.ly ?? 0) - 0.07;
@@ -232,6 +333,25 @@ export function creerCavaliere({ fov, pied, bascule }) {
       etat.piece = null;
       etat.prise = null;
       fond.U.uOk.value = 0;
+    },
+    /* En sortant, la caméra de la pièce telle qu'elle est posée, ramenée dans la ville : le point visé, la distance, la plongée, le lacet (celui
+       de la pièce ; main.js y ajoute le tour de la pièce). Puis elle s'élargit jusqu'à la vue du dehors (dehors, dans placerCamera). */
+    quitter() {
+      if (!etat.piece || !etat.pret) return null;
+      const de = { T: etat.T.clone().applyMatrix4(etat.M), D: etat.D, tg: etat.tangage, L: etat.L, centre: etat.centre.clone().applyMatrix4(etat.M), rayon: fond.U.uRayon.value / 0.85 };
+      etat.sortie = { t: 0, de };
+      return de;
+    },
+    /* Le chemin de la caméra dans la ville, en sortant : de la pose de la pièce (quitter) à celle du dehors (T, le point visé ; D, tg), en
+       douceur. Rend la pose de cette image, ou null quand on est arrivé. */
+    dehors(dt, T, D, tg) {
+      const s0 = etat.sortie;
+      if (!s0) return null;
+      s0.t += dt;
+      const u = Math.min(1, s0.t / Math.max(0.05, R.dureeSortie.v));
+      if (u >= 1) { etat.sortie = null; return null; }
+      const s = doux(u);
+      return { T: vise.copy(s0.de.T).lerp(T, s), D: Math.exp(Math.log(s0.de.D) + (Math.log(D) - Math.log(s0.de.D)) * s), tg: s0.de.tg + (tg - s0.de.tg) * s };
     },
     // La vue cavalière choisie alors qu'on est déjà dedans : on part de la pièce telle quelle, à l'échelle du dehors qu'on avait.
     adopter(piece, corps, lacet, dehors) {
@@ -243,7 +363,9 @@ export function creerCavaliere({ fov, pied, bascule }) {
       etat.pret = false;
       etat.aPrendre = true;
       etat.prise = null;
+      etat.depart = null;
       fond.U.uOk.value = 0;
+      fond.U.tVue.value = fond.cible.texture;
       if (fond.mesh.parent !== piece.scene) piece.scene.add(fond.mesh);
     },
     molette(dy) { etat.zoom = Math.max(0.45, Math.min(2.6, etat.zoom * (dy > 0 ? 1.08 : 0.92))); },
@@ -275,17 +397,24 @@ export function creerCavaliere({ fov, pied, bascule }) {
       const Tx = c.T.x + (corps.x - c.T.x) * k, Tz = c.T.z + (corps.z - c.T.z) * k, Ty = sol0.sol;
       etat.t += dt;
       if (!etat.pret) {
-        // On part du cadre du dehors, tel quel : visé sur le perso, à la même distance. Pas de saut à l'image.
-        etat.T.set(corps.x, Ty, corps.z);
-        etat.D = D0;
-        etat.tangage = tg0;
+        /* On part de la caméra du dehors, telle qu'elle était posée à la dernière image (depart, ramené dans la pièce) : même point visé, même
+           distance, même plongée. Pas de saut à l'image. Sans elle (la vue choisie alors qu'on est dedans), du perso, à l'échelle du dehors. */
+        if (etat.depart) { etat.T.copy(etat.depart.T); etat.D = etat.depart.D; etat.tangage = etat.depart.tg; }
+        else { etat.T.set(corps.x, Ty, corps.z); etat.D = D0; etat.tangage = tg0; }
+        etat.de = { T: etat.T.clone(), D: etat.D, tg: etat.tangage };
         etat.pret = true;
       }
-      // En entrant : de la vue du dehors au cadre choisi, en douceur, après un court temps où l'on voit le bâtiment s'ouvrir.
+      /* En entrant : de la vue du dehors au cadre choisi, d'un seul mouvement qui part doucement et se pose doucement (le bâtiment s'est ouvert
+         dehors, avant qu'on entre). Le cadre visé peut bouger en chemin (le perso entraîne un peu le cadre) : on va vers lui tel qu'il est. */
       const entree = R.dureeEntree.v;
-      const u = entree > 0 ? doux((etat.t - 0.35) / entree) : 1;
-      const kk = etat.t < 0.35 + entree ? (u >= 1 ? 1 : Math.min(1, dt * (0.6 + 5 * u))) : Math.min(1, dt * 2.4);
-      if (etat.t >= 0.35) {
+      if (etat.de && etat.t < entree) {
+        const s = doux(etat.t / entree);
+        etat.T.copy(etat.de.T).lerp(vise.set(Tx, Ty, Tz), s);
+        etat.D = Math.exp(Math.log(etat.de.D) + (Math.log(D) - Math.log(etat.de.D)) * s);
+        etat.tangage = etat.de.tg + (tg - etat.de.tg) * s;
+      } else {
+        etat.de = null;
+        const kk = Math.min(1, dt * 2.4);
         etat.T.x += (Tx - etat.T.x) * kk;
         etat.T.y += (Ty - etat.T.y) * Math.min(1, dt * 2);
         etat.T.z += (Tz - etat.T.z) * kk;
@@ -309,7 +438,8 @@ export function creerCavaliere({ fov, pied, bascule }) {
       const noir = id === "piece" ? 1 : 0, vk = doux(etat.t / 0.9);
       fond.U.uVoile.value.set((R.voile.v + (1 - R.voile.v) * noir) * vk, (R.voileLoin.v + (1 - R.voileLoin.v) * noir) * vk, R.voileRayon.v, 0);
       fond.U.uGris.value = R.gris.v * vk;
-      fond.U.uFlou.value = R.flou.v;
+      // Le flou aussi vient peu à peu : d'un coup, la rue qu'on venait de quitter se brouillait à la première image.
+      fond.U.uFlou.value = R.flou.v * vk;
       const voulu = etat.prise && !tourne && Math.abs(etat.prise.L - etat.L) < 0.01 ? 1 : 0;
       fond.U.uOk.value += (voulu - fond.U.uOk.value) * Math.min(1, dt * (voulu ? 3 : 10));
       if (!dt && voulu) fond.U.uOk.value = 1;
@@ -327,6 +457,7 @@ export function creerCavaliere({ fov, pied, bascule }) {
     },
     priseFaite(camVille) {
       camVille.updateMatrixWorld(true);
+      fond.U.tVue.value = fond.cible.texture;
       // La première prise en entrant se montre d'un coup (la ville est là, puis se voile) ; après un quart de tour, elle revient en fondu.
       if (!etat.prise) fond.U.uOk.value = 1;
       fond.U.uPV.value.multiplyMatrices(camVille.projectionMatrix, camVille.matrixWorldInverse).multiply(etat.M);

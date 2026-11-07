@@ -26,8 +26,8 @@ export const TITRES = {
   REGLAGES_VIE: "La vie de la ville",
 };
 
-// Ce qu'un choix du panneau R tient déjà, avec sa touche et sa mémoire (la transition, touche P ; dedans en cavalière, touche I) : pas en double ici.
-export const AILLEURS = { REGLAGES_SCENES: ["transition"], REGLAGES_CAVALIERE: ["solution"] };
+// Ce qu'un choix du panneau R tient déjà, avec sa touche et sa mémoire (la transition, touche P ; dedans en cavalière, touche I ; entrer et sortir en cavalière) : pas en double ici.
+export const AILLEURS = { REGLAGES_SCENES: ["transition"], REGLAGES_CAVALIERE: ["solution", "transition"] };
 
 // Un réglage qui ne sert qu'au chargement (il pose des objets) : son nom le dit (« au chargement »), ou il porte charge: true.
 export const auChargement = (r) => Boolean(r.charge) || /au chargement/i.test(r.nom);
