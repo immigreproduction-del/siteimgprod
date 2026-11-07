@@ -547,7 +547,10 @@ export function libreDe() {
   const lieux = LIEUX_LIBRES;
   // Hors de l'eau : on ne demande la hauteur du sol que là où il y a de l'eau.
   const horsDeLEau = (x, z) => { const ne = niveauEau(x, z); return ne === -Infinity || hauteur(x, z) > ne + 0.4; };
-  libreCache = (x, z, marge) => boites.every(([x1, z1, x2, z2]) => x < x1 - marge || x > x2 + marge || z < z1 - marge || z > z2 + marge) && horsDeRoute(x, z, marge) && lieux.every(([lx, lz, lr]) => Math.hypot(x - lx, z - lz) > lr + marge) && horsDeLEau(x, z) && !dansBloc(x, z, marge);
+  // Toutes les boîtes tiennent dans la ville : au-delà de leur enveloppe, un point est hors de chacune, sans les passer une à une.
+  const env = boites.reduce((e, [x1, z1, x2, z2]) => [Math.min(e[0], x1), Math.min(e[1], z1), Math.max(e[2], x2), Math.max(e[3], z2)], [Infinity, Infinity, -Infinity, -Infinity]);
+  const horsDesBoites = (x, z, marge) => x < env[0] - marge || x > env[2] + marge || z < env[1] - marge || z > env[3] + marge || boites.every(([x1, z1, x2, z2]) => x < x1 - marge || x > x2 + marge || z < z1 - marge || z > z2 + marge);
+  libreCache = (x, z, marge) => horsDesBoites(x, z, marge) && horsDeRoute(x, z, marge) && lieux.every(([lx, lz, lr]) => Math.hypot(x - lx, z - lz) > lr + marge) && horsDeLEau(x, z) && !dansBloc(x, z, marge);
   return libreCache;
 }
 // Les lieux construits, où rien ne pousse : Coot's Chapel, Two Crows, le cimetière, la ferme, Mercer Station… Tout suit LIEUX (relief.js).
