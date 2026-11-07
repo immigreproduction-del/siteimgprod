@@ -765,6 +765,64 @@ export function fusionner(racine) {
   return racine;
 }
 
+/* Fondre sans rien changer : ce qui partage une matière (et ses ombres, son rang, ses couches, ses attributs) devient un seul objet, tel quel,
+   sans le gauchir ni le tordre comme fusionner. Pour un lieu qui ne l'avait jamais été (la cabane du chemin de Coot's, 237 objets) : il garde
+   sa forme exacte, et ne coûte plus que quelques appels de dessin. Restent à part : les instances, ce qui a plusieurs matières, ce qui est vivant. */
+export function fusionnerTelQuel(racine) {
+  racine.updateMatrixWorld(true);
+  const inverse = new THREE.Matrix4().copy(racine.matrixWorld).invert();
+  const relatif = new THREE.Matrix4();
+  const lots = new Map(), retires = [];
+  const visite = (o) => {
+    if (o.userData.vivant) return;
+    if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && o.visible) {
+      const noms = Object.keys(o.geometry.attributes).sort();
+      const cle = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder, o.layers.mask, o.frustumCulled, noms.join("+")].join();
+      if (!lots.has(cle)) lots.set(cle, { exemple: o, noms, geos: [] });
+      const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      geo.applyMatrix4(relatif.multiplyMatrices(inverse, o.matrixWorld));
+      lots.get(cle).geos.push(geo);
+      retires.push(o);
+    }
+    o.children.forEach(visite);
+  };
+  racine.children.forEach(visite);
+  for (const { exemple, noms, geos } of lots.values()) {
+    if (geos.length < 2) continue;
+    const total = geos.reduce((n, g) => n + g.attributes.position.count, 0);
+    const geo = new THREE.BufferGeometry();
+    for (const nom of noms) {
+      const taille = geos[0].attributes[nom].itemSize;
+      const valeurs = new Float32Array(total * taille);
+      let ici = 0;
+      for (const g of geos) {
+        const at = g.attributes[nom];
+        for (let i = 0; i < at.count; i += 1) for (let c = 0; c < taille; c += 1) valeurs[ici + i * taille + c] = at.getComponent(i, c);
+        ici += at.count * taille;
+      }
+      geo.setAttribute(nom, new THREE.BufferAttribute(valeurs, taille, geos[0].attributes[nom].normalized));
+    }
+    const m = new THREE.Mesh(geo, exemple.material);
+    m.castShadow = exemple.castShadow;
+    m.receiveShadow = exemple.receiveShadow;
+    m.renderOrder = exemple.renderOrder;
+    m.layers.mask = exemple.layers.mask;
+    m.frustumCulled = exemple.frustumCulled;
+    m.matrixAutoUpdate = false;
+    racine.add(m);
+    for (const g of geos) g.dispose();
+  }
+  // Ce qui était seul de sa matière reste tel quel, à sa place.
+  const seuls = new Set([...lots.values()].filter((l) => l.geos.length < 2).map((l) => l.exemple));
+  for (const o of retires) if (!seuls.has(o)) o.parent?.remove(o);
+  const vide = (o) => {
+    for (const c of [...o.children]) vide(c);
+    if (o !== racine && o.isGroup && o.children.length === 0 && !o.userData.vivant) o.parent?.remove(o);
+  };
+  vide(racine);
+  return racine;
+}
+
 // Une lueur douce autour d'une lampe, pour la nuit.
 export function lueur(couleur, taille) {
   const c = document.createElement("canvas");
