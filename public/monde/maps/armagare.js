@@ -1391,7 +1391,10 @@
       c.fillStyle = `rgba(6, 4, 18, ${clamp((age - TRIP.length + 0.4) / 0.6, 0, 1)})`;
       c.fillRect(0, 0, W, H);
     }
-    if (Math.floor(age / 0.7) !== Math.floor((age - 0.017) / 0.7)) window.WorldSound?.play("clac", { x: W / 2, vol: 0.5 });
+    // Un claquement par cahot (toutes les 0,7 s), quelle que soit la cadence des images, comme au train fantôme (effetsFantome).
+    const cahot = Math.floor(age / 0.7);
+    if (trip.cahot !== undefined && cahot !== trip.cahot) window.WorldSound?.play("clac", { x: W / 2, vol: 0.5 });
+    trip.cahot = cahot;
   }
 
   // ---------- Arriver en train ----------
