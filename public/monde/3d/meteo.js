@@ -101,9 +101,36 @@ function celluleDOrage(t, k) {
   return { x: Math.cos(az) * dmin - Math.sin(az) * v * s, z: Math.sin(az) * dmin + Math.cos(az) * v * s, pres };
 }
 
-/* Le vent, pour tout ce qui bouge avec lui : sa direction (x, z, unitaire), sa force (0,35 : la brise d'avant ; 1 et plus : le vent de poussière),
-   et k, sa force rapportée à cette brise (1 : rien ne change ; 2 : deux fois plus). Mis à jour par la météo, à chaque image du dehors. */
-export const VENT = { x: -1, z: 0, force: 0.35, k: 1 };
+/* Le vent, la seule source pour tout ce qui bouge avec lui (le linge, l'enseigne, les fumées, la poussière, les virevoltants, les plantes, l'air,
+   les nuages, la pluie) : qu'ils disent tous la même chose. x, z : où il va (unitaire ; la poussière part de ce côté). fond : sa force sans les
+   rafales (0,35 : la brise ordinaire ; 1 : le vent de poussière). force et k : la force là où l'on est, rafale comprise, et rapportée à la brise
+   (1 : la brise ; 2 : deux fois plus). vitesse : celle de l'air au ras du sol, en m/s, là où l'on est. rafale : la rafale là où l'on est (0 à 1).
+   s : le chemin fait par les fronts de rafale, en mètres (voir rafaleEn). Mis à jour par la météo, à chaque image du dehors. */
+export const VENT = { x: -1, z: 0, fond: 0.35, force: 0.35, k: 1, vitesse: 2, rafale: 0, s: 0 };
+
+/* Les rafales ne tombent pas partout à la fois : ce sont des fronts, larges d'une trentaine de mètres, espacés d'une centaine, qui traversent la
+   ville dans le sens du vent. Ce qui est proche les reçoit ensemble ; ce qui est sous le vent, un peu après. Le front n'est pas tout droit : il
+   ondule sur sa longueur. s : la distance le long du vent (VENT.s moins la position projetée), q : en travers. Rend de 0 à 1. La même fonction
+   existe pour les shaders (RAFALE_GLSL) : les plantes se couchent sous la même rafale que le linge. */
+export function profilRafale(s, q) {
+  const a = s + 9 * Math.sin(q * 0.029) + 5 * Math.sin(q * 0.071 + 2);
+  const g = 0.55 * Math.sin(a * 0.047) + 0.32 * Math.sin(a * 0.113 + 1.7) + 0.22 * Math.sin(a * 0.0213 + 4.2);
+  const r = Math.min(1, Math.max(0, (g - 0.2) / 0.75));
+  return r * r * (3 - 2 * r);
+}
+export const RAFALE_GLSL = `float profilRafale(float s, float q) {
+    float a = s + 9.0 * sin(q * 0.029) + 5.0 * sin(q * 0.071 + 2.0);
+    float g = 0.55 * sin(a * 0.047) + 0.32 * sin(a * 0.113 + 1.7) + 0.22 * sin(a * 0.0213 + 4.2);
+    float r = clamp((g - 0.2) / 0.75, 0.0, 1.0);
+    return r * r * (3.0 - 2.0 * r);
+  }`;
+// La rafale au point (x, z), à cet instant.
+export const rafaleEn = (x, z, V = VENT) => profilRafale(V.s - (x * V.x + z * V.z), z * V.x - x * V.z);
+// La force du vent pour une rafale donnée (même échelle que VENT.force), et au point (x, z).
+export const forceDe = (rafale, V = VENT) => V.fond * (0.85 + 0.55 * rafale);
+export const forceEn = (x, z, V = VENT) => forceDe(rafaleEn(x, z, V), V);
+// La vitesse de l'air au ras du sol (m/s) pour une force : un souffle par temps de chaleur, deux mètres par seconde à la brise, plus de cinq au vent de poussière.
+export const vitesseAir = (force) => 0.3 + 5 * force;
 
 export function creerMeteo(o = {}) {
   const horloge = o.horloge || (() => Date.now());
@@ -112,7 +139,7 @@ export function creerMeteo(o = {}) {
   const etat = {
     p, id: "beau", choix: o.choix && TEMPS[o.choix] ? o.choix : "auto", decalage: 0,
     // La cellule d'orage (en mètres, monde), la pluie ici, l'éclair, le sol mouillé.
-    orageX: 0, orageZ: -9000, pluie: 0, eclair: 0, eclairX: 0, eclairZ: -9000, mouille: 0, rafale: 0,
+    orageX: 0, orageZ: -9000, pluie: 0, eclair: 0, eclairX: 0, eclairZ: -9000, mouille: 0, rafale: 0, cap: null,
     annoncer: null,
   };
   let premier = true, tau = 1.5, dernierAnnonce = null, averseAnnoncee = false, depuisChoix = 0;
@@ -200,15 +227,21 @@ export function creerMeteo(o = {}) {
       }
       etat.proche = lisse(12000, 2500, dOrage);
 
-      // Le vent : sa direction flotte autour de l'ouest (là où la poussière s'en va, voir vie.js) ; des rafales passent.
+      // Le vent : sa direction flotte autour de l'ouest (là où la poussière s'en va, voir vie.js) ; des rafales passent, en fronts qui voyagent
+      // avec lui (rafaleEn). On peut lui donner un cap (etat.cap, en radians, 0 : vers +x ; null : au fil du temps), pour les essais.
       const sv = t / 1000;
-      const a = Math.PI + 0.35 * onde(sv / 900, 14) + 0.12 * onde(sv / 40, 15);
-      const rafale = Math.max(0, onde(sv / 9, 16)) ** 2;
-      etat.rafale = rafale;
+      const a = etat.cap ?? Math.PI + 0.35 * onde(sv / 900, 14) + 0.12 * onde(sv / 40, 15);
       VENT.x = Math.cos(a);
       VENT.z = Math.sin(a);
-      VENT.force = p.vent * (0.85 + 0.55 * rafale);
+      VENT.fond = p.vent;
+      // Les fronts vont à la vitesse du vent d'en haut, plus vite que l'air au ras du sol : cinq mètres par seconde à la brise, dix au vent de
+      // poussière ; une rafale toutes les vingt secondes environ, plus souvent quand il souffle.
+      VENT.s += Math.min(dt, 0.25) * (2 + 8 * p.vent);
+      const rafale = rafaleEn(x, z);
+      etat.rafale = VENT.rafale = rafale;
+      VENT.force = forceDe(rafale);
       VENT.k = Math.max(0.35, Math.min(3, VENT.force / 0.35));
+      VENT.vitesse = vitesseAir(VENT.force);
 
       // On dit ce qui arrive : un nouveau temps qui s'installe, l'averse.
       etat.vers = vers;

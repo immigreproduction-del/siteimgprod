@@ -98,8 +98,9 @@ const CIEL_FS = /* glsl */`
   uniform sampler2D tBruit;
   uniform highp sampler3D tN3;
   uniform float temps, nuit, jour, hauteurSoleil, uAplat, uCouv, uImage, uSatCiel, uForceL;
-  // La météo (meteo.js) : les voiles d'altitude, le ciel laiteux, la nappe grise, la poussière, l'orage, l'éclair, la pluie ; uDerive, le chemin fait par les nuages.
-  uniform float uCirrus, uVoile, uGris, uPous, uOrage, uEclair, uDerive, uPluie, uHorizonF;
+  // La météo (meteo.js) : les voiles d'altitude, le ciel laiteux, la nappe grise, la poussière, l'orage, l'éclair, la pluie ; uDerive, le chemin fait par les nuages (x, z : ils vont où va le vent).
+  uniform float uCirrus, uVoile, uGris, uPous, uOrage, uEclair, uPluie, uHorizonF;
+  uniform vec2 uDerive;
   uniform vec3 uPousC, uBrumeH;
   uniform vec2 uOrageP, uEclairP;
   varying vec3 vDir;
@@ -157,7 +158,7 @@ const CIEL_FS = /* glsl */`
     float t = t0 + pas * bruitPas;
     vec3 acc = vec3(0.0);
     float T = 1.0, prem = -1.0, accO = 0.0, accE = 0.0;
-    vec2 vent = vec2(uDerive * 0.00032, uDerive * 0.00011);
+    vec2 vent = -uDerive * 0.00034;
     float g1 = 0.55, g2 = -0.2;
     float hg1 = (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * cosL, 1.5), hg2 = (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * cosL, 1.5);
     float phase = (hg1 * 0.7 + hg2 * 0.3) * 0.5;
@@ -285,7 +286,7 @@ const CIEL_FS = /* glsl */`
       if (devant > 0.05) {
         float lat = (dh.x * az.y - dh.y * az.x) * D / devant;
         float pied = 1500.0 / max(D, 1500.0);
-        float stries = texture2D(tBruit, vec2(lat * 0.0011 + y * 3.0 - uDerive * 0.0006, y * 0.35)).r;
+        float stries = texture2D(tBruit, vec2(lat * 0.0011 + y * 3.0 + uDerive.x * 0.0006, y * 0.35)).r;
         float rideau = uOrage * smoothstep(3600.0, 1400.0, abs(lat + y * D * 0.25)) * smoothstep(pied * 1.08, pied * 0.6, y) * smoothstep(-0.03, 0.0, y);
         rideau *= mix(0.55, 0.95, smoothstep(0.35, 0.65, stries)) * smoothstep(52000.0, 20000.0, D);
         vec3 gris = mix(nuageOmbre * 0.55, horizon, 0.25);
@@ -304,7 +305,7 @@ const CIEL_FS = /* glsl */`
     vec4 n = vec4(0.0);
     if (y > 0.008) {
       vec2 p = d.xz / (y + 0.16);
-      vec2 vent = vec2(uDerive * 0.0016, uDerive * 0.0005);
+      vec2 vent = -uDerive * 0.00168;
       vec2 u = p * 0.11 + vent;
       float dens = fbm(u) + (1.0 - abs(texture2D(tBruit, u * 3.4 + 0.3).g * 2.0 - 1.0)) * 0.11 - 0.05;
       // Sans volumes, l'orage n'est qu'un pan de ciel plus chargé, plus sombre, de son côté.
@@ -343,7 +344,7 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
     nuageClair: { value: new THREE.Color() }, nuageOmbre: { value: new THREE.Color() }, nuageMoyen: { value: new THREE.Color() },
     tBruit: { value: BRUIT }, temps: { value: 0 }, nuit: { value: 0 }, jour: { value: 1 }, hauteurSoleil: { value: 1 },
     tN3: { value: qualite.nuages ? bruit3D(64) : null }, uAplat: { value: 0 }, uCouv: { value: 0.46 }, uImage: { value: 0 }, uSatCiel: { value: 1 }, uForceL: { value: 1 },
-    uCirrus: { value: 1 }, uVoile: { value: 0 }, uGris: { value: 0 }, uPous: { value: 0 }, uOrage: { value: 0 }, uEclair: { value: 0 }, uDerive: { value: 0 }, uPluie: { value: 0 },
+    uCirrus: { value: 1 }, uVoile: { value: 0 }, uGris: { value: 0 }, uPous: { value: 0 }, uOrage: { value: 0 }, uEclair: { value: 0 }, uDerive: { value: new THREE.Vector2() }, uPluie: { value: 0 },
     uPousC: { value: new THREE.Color() }, uOrageP: { value: new THREE.Vector2(0, -9000) }, uEclairP: { value: new THREE.Vector2(0, -9000) }, uHorizonF: { value: 0 }, uBrumeH: { value: new THREE.Color() },
   };
   // Le temps qu'il fait (meteo.js) : il suit l'horloge réelle, comme l'heure ; main.js peut en choisir un.
@@ -472,8 +473,9 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
       uniforms.uEclairP.value.set(M.eclairX - camera.position.x, M.eclairZ - camera.position.z);
       uniforms.uEclair.value = M.eclair;
       uniforms.uPluie.value = M.pluie;
-      // Le chemin des nuages : ils vont avec le vent, plus vite quand il souffle (une vitesse changée d'un coup les ferait sauter).
-      uniforms.uDerive.value += dt * (0.45 + 1.6 * m.vent);
+      // Le chemin des nuages : ils vont avec le vent (meteo.js, VENT), plus vite quand il souffle (une vitesse changée d'un coup les ferait sauter).
+      uniforms.uDerive.value.x += dt * (0.45 + 1.6 * m.vent) * VENT.x;
+      uniforms.uDerive.value.y += dt * (0.45 + 1.6 * m.vent) * VENT.z;
       uniforms.uPousC.value.setRGB(0.92, 0.7, 0.47).multiplyScalar((lu(uniforms.c3.value) / 0.74) * 0.97);
 
       // La brume : la couleur de l'horizon, tirée vers le rose-orangé du dessin.
@@ -505,8 +507,13 @@ export function creerCiel(scene, soleil, ambiance, qualite = { nuages: 26 }) {
         etat.nuagesCouv = m.couv;
         etat.derive = uniforms.uDerive.value;
         // L'air qui bouge (la poussière des rayons) : il file avec le vent.
-        etat.ventAir = (etat.ventAir ?? 0) + dt * (0.35 + 2.6 * VENT.force);
+        etat.ventAir = etat.ventAir || new THREE.Vector2();
+        etat.ventAir.x += dt * (0.35 + 2.6 * VENT.force) * VENT.x;
+        etat.ventAir.y += dt * (0.35 + 2.6 * VENT.force) * VENT.z;
         etat.vent = VENT.force;
+        // Où il va : la pluie penche de ce côté (rendu.js).
+        etat.ventX = VENT.x;
+        etat.ventZ = VENT.z;
         etat.pluie = M.pluie;
         etat.mouille = M.mouille;
         // L'air qui tremble au-dessus du sol, aux heures chaudes d'un jour de chaleur.

@@ -506,6 +506,38 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(pire < 0.25, `le temps change trop vite : ${quoi} de ${(pire * 100).toFixed(0)} % de son écart en une minute`);
 }
 
+// Le vent : une seule source (meteo.js, VENT). Les rafales sont des fronts qui voyagent dans le sens du vent ; le shader des plantes a la même
+// fonction que le reste ; et tout ce qui bouge au vent la lit, au lieu d'avoir son sinus à lui.
+{
+  const M = await import(`data:text/javascript,${encodeURIComponent(source("meteo") + "\n// vent")}`);
+  const V = { x: Math.cos(2.3), z: Math.sin(2.3), fond: 0.6, s: 1234 };
+  // Ce qui arrive en (x, z) arrive, d mètres plus loin sous le vent, quand le front a fait d mètres de plus.
+  for (const [x, z, d] of [[0, 0, 17], [40, -25, 33], [-80, 60, 5]]) {
+    const ici = M.rafaleEn(x, z, V), plusLoin = M.rafaleEn(x + V.x * d, z + V.z * d, { ...V, s: V.s + d });
+    assert.ok(Math.abs(ici - plusLoin) < 1e-9, `le front de rafale doit voyager avec le vent (${ici} / ${plusLoin})`);
+  }
+  // Deux voisins (3 m en travers) reçoivent presque la même rafale ; il y a des rafales, et des accalmies.
+  let rafales = 0, max = 0;
+  for (let s = 0; s < 4000; s += 1) {
+    const r = M.rafaleEn(0, 0, { ...V, s });
+    assert.ok(Math.abs(r - M.rafaleEn(V.z * 3, -V.x * 3, { ...V, s })) < 0.35, "la rafale ne doit pas changer d'un voisin à l'autre");
+    if (r > 0.5) rafales += 1;
+    max = Math.max(max, r);
+  }
+  assert.ok(rafales > 200 && rafales < 1500 && max > 0.95, `des rafales de temps en temps (${rafales} sur 4000)`);
+  // Le shader des plantes : les mêmes nombres que la fonction de meteo.js.
+  const nombres = (t) => t.slice(t.indexOf("{")).match(/\d+\.\d+|\d+/g).map(Number).filter((n) => n !== 0 && n !== 1);
+  assert.deepEqual(nombres(M.RAFALE_GLSL), nombres(M.profilRafale.toString()), "RAFALE_GLSL doit rester la copie de profilRafale");
+  // La force suit le temps : à peine un souffle en rafale par temps calme, bien plus que la brise au vent de poussière.
+  assert.ok(M.forceDe(1, { fond: 0.14 }) < 0.25 && M.forceDe(1, { fond: 1 }) > 1.3, "la rafale suit la force du temps");
+  // Tout ce qui bouge au vent lit la source commune.
+  for (const [nom, quoi] of [["betes", "forceEn"], ["vie", "rafaleEn"], ["flore", "RAFALE_GLSL"], ["ciel", "VENT"]]) {
+    assert.match(source(nom), new RegExp(`import \\{[^}]*\\b${quoi}\\b[^}]*\\} from "\\./meteo\\.js"`), `${nom}.js doit lire le vent de meteo.js (${quoi})`);
+  }
+  assert.ok(!source("betes").includes("Math.sin(t * 0.31"), "le linge n'a plus son vent à lui");
+  assert.ok(!source("vie").includes("0.38 * Math.sin(t * 0.071)"), "les virevoltants n'ont plus leur vent à eux");
+}
+
 // Les attelages : en ville, leurs trajets ne frôlent ni les chevaux attachés, ni les barres, ni les abreuvoirs, ni les poteaux ; pour leurs haltes,
 // ils se rangent sur le côté de la grande rue (la diligence au nord, le long de l'hôtel ; le chariot au sud, à l'angle du magasin), pas au milieu.
 {
