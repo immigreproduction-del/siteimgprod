@@ -349,6 +349,22 @@ const falaises = () => K.peinture(640, 400, (g, W, H) => {
 /* Les murs, les ouvertures, la galerie, l'escalier, le bar, l'arrière-bar, la charpente et les cloisons sont relevés sur le modèle du vrai bâtiment. Ses cotes ont leur plancher à 0,44 m : Y() les ramène au nôtre.
    Le modèle n'a ni meubles ni couleurs. Leur place et leurs teintes viennent d'une visite filmée du jeu (voir l'historique du dépôt), lue sur des images très sombres : les teintes restent à peu près, et la chambre du barman, qu'on ne voit pas, est imaginée. */
 const Y = (y) => y - 0.44;
+/* Une matière transparente à deux faces (un rai de lumière) : three la dessine en deux fois, le dos puis la face, et recalcule son programme avant
+   chacune (needsUpdate). Dix-neuf rais au saloon : trente-huit recalculs à chaque image, le tiers de ce que coûte la pièce au processeur. Ici, deux
+   matières, l'une pour le dos, l'autre pour la face, et chaque géométrie en deux groupes (geoDosPuisFace) : three les range l'un après l'autre,
+   dans cet ordre. Les mêmes dessins, dans le même ordre, avec les mêmes programmes : la même image, au pixel près, sans rien recalculer. */
+export function dosPuisFace(mat) {
+  const dos = mat.clone(), face = mat.clone();
+  dos.side = THREE.BackSide;
+  face.side = THREE.FrontSide;
+  return [dos, face];
+}
+export function geoDosPuisFace(geo) {
+  geo.clearGroups();
+  geo.addGroup(0, Infinity, 0);
+  geo.addGroup(0, Infinity, 1);
+  return geo;
+}
 const H_CAILLEBOTIS = 0.4;    // l'estrade du barman : à 40 cm, le comptoir ne lui arrive plus qu'à la taille
 const XO = -7.97, ZN = -11.23, ZS = 6.81;    // les murs de la salle ; à l'est, la cloison de l'aile
 const XE = 5.04;
@@ -388,7 +404,6 @@ export function construireSaloon(p) {
   const tDehors = leDehors();
   const jour = new THREE.MeshBasicMaterial({ color: "#ffffff", map: tDehors });
   const mRai = new THREE.MeshBasicMaterial({ color: "#ffdba6", vertexColors: true, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  rais.push(mRai);
   mRai.userData.fort = 0.07;
   mRai.vertexColors = false;
   mRai.map = K.peinture(64, 64, (g, W, H) => {
@@ -402,6 +417,9 @@ export function construireSaloon(p) {
     g.putImageData(im, 0, 0);
   });
   mRai.map.flipY = false;
+  // Le dos, puis la face (dosPuisFace) : ce sont elles que l'heure règle (main.js, lumieresDedans).
+  const mRais = dosPuisFace(mRai);
+  rais.push(...mRais);
 
   const grain = K.grainBois();
   const mPlancher = () => K.toon("#ffffff", { vertexColors: true, map: grain.map, relief: grain.relief, rugueux: 0.3, encreOk: 0.42, pied: 0 });
@@ -761,7 +779,7 @@ export function construireSaloon(p) {
       gr.setAttribute("position", new THREE.Float32BufferAttribute(tri, 3));
       gr.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
       gr.computeVertexNormals();
-      const mr = new THREE.Mesh(gr, mRai);
+      const mr = new THREE.Mesh(geoDosPuisFace(gr), mRais);
       mr.renderOrder = 4;
       scene.add(mr);
     }
