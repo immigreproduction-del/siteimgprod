@@ -1076,9 +1076,9 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
 // et là où un objet le touche à la même profondeur, c'est l'objet qui reste (terrain.js, ORDRE_SOL).
 {
   const T = source("terrain");
-  const ordre = +T.match(/export const ORDRE_SOL = ([d.]+);/)[1];
+  const ordre = +T.match(/export const ORDRE_SOL = ([\d.]+);/)[1];
   assert.ok(ordre > 0 && ordre < 1, "le sol entre l'opaque (0) et l'eau (1)");
-  assert.match(T, /mat.depthFunc = THREE.LessDepth;/, "le sol en profondeur stricte");
+  assert.match(T, /mat\.depthFunc = THREE\.LessDepth;/, "le sol en profondeur stricte");
   assert.equal((T.match(/renderOrder = ORDRE_SOL;/g) || []).length, 2, "la grille, les anneaux et le terrain fin ont tous le rang du sol");
   assert.match(source("eau"), /renderOrder = 1;/, "l'eau reste après le sol");
 }
