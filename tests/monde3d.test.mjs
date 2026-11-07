@@ -978,6 +978,36 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   for (let i = 1; i < vitesses.length; i += 1) assert.ok(vitesses[i] <= vitesses[i - 1] + 0.2 || vitesses[i - 1] < 4, "pas de coup d'arrêt contre le bord");
 }
 
+/* Le calage de la carte de RDR2 (docs/images/references/62) sur notre monde (relief.js, CALAGE) : 1,17 m par pixel, le nord en haut (pas de
+   rotation), la voie à la gare (724, 1008 px) tombe sur la nôtre. Des points relevés sur les traits de la carte (au milieu du trait sombre), passés
+   en mètres, tombent sur nos routes et sur notre voie au sud, à quelques mètres près (les routes ondulent encore un peu ; la route de Mercer de la
+   carte, qui longe la voie, s'en tient à quinze mètres). */
+{
+  const RL = await import(`data:text/javascript,${encodeURIComponent(source("relief"))}`);
+  const K = RL.CALAGE;
+  assert.equal(K.mParPixel, 1.17, "l'échelle du calage : 1,17 m par pixel de la carte");
+  assert.equal(K.rotation, 0, "la carte a le nord en haut, comme notre monde");
+  const versLigne = (pts, x, z) => Math.min(...pts.slice(1).map((b, i) => {
+    const a = pts[i], vx = b[0] - a[0], vz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / (vx * vx + vz * vz || 1)));
+    return Math.hypot(x - a[0] - vx * t, z - a[1] - vz * t);
+  }));
+  const V = RL.LIGNES.VOIE, RO = RL.LIGNES.ROUTES;
+  assert.ok(versLigne(V, ...RL.depuisLaCarte([724, 1008])) < 1, "la voie de la carte, à la gare, tombe sur la nôtre");
+  // [x, y] en pixels de la carte, la route (son numéro, ou -1 pour la voie), l'écart permis en mètres.
+  const points = [
+    [[941, 1002], 0, 4], [[1044, 1033], 0, 4], [[1134, 1038], 0, 4], [[1362, 1113], 0, 4], [[1364, 1157], 0, 6],
+    [[962, 922], 1, 5], [[965, 799], 1, 6], [[1009, 747], 1, 8], [[1169, 718], 1, 4], [[1261, 778], 1, 5],
+    [[1039, 633], 9, 3], [[1015, 683], 11, 3], [[1085, 1104], 2, 5], [[899, 1135], 8, 3], [[823, 1075], 12, 5],
+    [[730, 1100], 3, 3], [[717, 1083], 7, 3], [[323, 1082], 7, 4], [[636, 1182], 14, 3], [[298, 1487], 4, 3],
+    [[740, 1522], 13, 3], [[888, 1539], 13, 4], [[646, 848], 5, 4], [[513, 700], 5, 3], [[673, 676], 16, 3], [[287, 709], 17, 3],
+    [[468, 1309], 15, 9], [[655, 1221], -1, 6], [[456, 1332], -1, 6], [[308, 1469], -1, 6],
+  ];
+  for (const [px, i, e] of points) {
+    const [x, z] = RL.depuisLaCarte(px), d = versLigne(i < 0 ? V : RO[i].p, x, z);
+    assert.ok(d < e, `le point (${px}) de la carte tombe à ${d.toFixed(1)} m de ${i < 0 ? "la voie" : `la route ${i}`} (au plus ${e} m)`);
+  }
+}
+
 /* Les réglages fins (curseurs.js). Chaque REGLAGES_* a un nom, des bornes, un pas, et son défaut dans ses bornes, sur la grille du pas (sans quoi le
    curseur ne pourrait pas y revenir) ; le panneau les trouve tous (chaque module qui en exporte est dans MODULES) ; copier puis coller redonne les
    mêmes valeurs ; chaque préréglage nommé ne parle que de réglages qui existent, dans leurs bornes. */
