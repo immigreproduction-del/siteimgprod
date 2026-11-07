@@ -1166,7 +1166,7 @@ function majInvite() {
    après la gare, le noir revient et l'on rend la main (armadillo3d:retour) ; le Kafmonde nous redépose sur son quai. Ouverte
    seule (un lien, Win+R), la page ne voit rien de tout ça. */
 const kafmonde = { parti: false, retour: false };
-const versKafmonde = (type) => { try { window.parent.postMessage({ type: `armadillo3d:${type}` }, location.origin); } catch {} };
+const versKafmonde = (type, d = {}) => { try { window.parent.postMessage({ type: `armadillo3d:${type}`, ...d }, location.origin); } catch {} };
 if (duKafmonde) voile.style.background = "#040309";
 function attendreLeKafmonde() {
   addEventListener("message", (e) => {
@@ -1188,6 +1188,86 @@ function suivreKafmonde() {
   encre.retour = 0;
   setTimeout(() => { voile.classList.add("moyen"); voile.classList.add("noir"); }, 1900);
   setTimeout(() => versKafmonde("retour"), 3300);
+}
+/* Dans le Kafmonde, la page est un lieu sous son interface (l'en-tête, le tchat, les panneaux, maps/armagare.js), à la place de sa toile.
+   Ses raccourcis à lui (Entrée parler, M le plan, 0 à 9 la danse et les smileys, Échap fermer) lui reviennent ; le menu du bar (envies.js),
+   ouvert, garde les siens (il passe avant). On lui dit où l'on est (le nom du lieu dans son en-tête) et qu'on joue (pas de dodo, l'XP
+   compte) ; son logo nous fait rentrer comme le train ; et ce que fait son perso, le nôtre le fait ici : ce qu'on dit au tchat (une
+   bulle), les smileys, les gestes, la danse. Bouger y met fin, comme au Kafmonde. */
+const moiKaf = { bulle: null, fin: 0, raf: 0, actifA: 0, lieu: "" };
+const vMoi = new THREE.Vector3();
+const SIENNES = (e) => e.key === "Enter" || e.key === "Escape" || /^[0-9]$/.test(e.key) || e.key === "m" || e.key === "M";
+function direMoi(texte, ms) {
+  moiKaf.bulle?.remove();
+  const el = (moiKaf.bulle = document.createElement("div"));
+  el.className = "bulle-envie bulle-moi";
+  el.textContent = texte;
+  el.style.opacity = "0";
+  document.body.append(el);
+  moiKaf.fin = performance.now() + Math.max(2500, Math.min(12000, ms || 4000));
+  cancelAnimationFrame(moiKaf.raf);
+  const suivre = () => {
+    const now = performance.now();
+    if (now > moiKaf.fin || moiKaf.bulle !== el) { el.remove(); if (moiKaf.bulle === el) moiKaf.bulle = null; return; }
+    // Au-dessus de la tête du dessin, grandi comme lui (perso.js, grandir) dans les vues aux verticales droites.
+    const y = corps.yVu ?? corps.y, b = camera.userData.bascule || 0, C = camera.position;
+    const phi = Math.atan2(C.y - y - 0.65, Math.hypot(C.x - corps.x, C.z - corps.z));
+    const k = b ? Math.min(3, Math.cos(phi - b) / Math.max(0.05, Math.cos(phi))) : 1;
+    vMoi.set(corps.x, y + ((window.WorldArt?.topOf?.(perso.person) || 55) + 6) * 0.0178 * k, corps.z).project(camera);
+    const vu = vMoi.z < 1 && Math.abs(vMoi.x) < 1.1 && Math.abs(vMoi.y) < 1.1 && !corps.abord?.voyage;
+    el.style.opacity = vu ? String(Math.min(1, (moiKaf.fin - now) / 300)) : "0";
+    el.style.left = `${((vMoi.x + 1) / 2) * innerWidth}px`;
+    el.style.top = `${((1 - vMoi.y) / 2) * innerHeight}px`;
+    moiKaf.raf = requestAnimationFrame(suivre);
+  };
+  suivre();
+}
+function moiDuKafmonde(d) {
+  const p = perso.person, now = performance.now();
+  if (typeof d.dire === "string" && d.dire) direMoi(d.dire, d.ms);
+  if (Number.isInteger(d.mimique)) p.emote = { e: d.mimique, at: now, until: now + 600000 };
+  if (Number.isInteger(d.geste)) p.gesture = { g: d.geste, to: "", at: now, until: now + Math.min(6000, d.gesteMs || 1500) };
+  if (typeof d.danse === "boolean") p.body.dance = d.danse;
+}
+if (duKafmonde) {
+  document.documentElement.classList.add("dans-kafmonde");
+  addEventListener("keydown", (e) => {
+    if (!kafmonde.parti) return;
+    const p = perso.person, now = performance.now();
+    // On bouge : le smiley et la danse s'arrêtent, ici et au Kafmonde ; et l'on est éveillé.
+    const bouge = e.key.startsWith("Arrow") || e.key === " ";
+    const finit = bouge && (p.emote || p.body.dance);
+    if (finit) { p.emote = null; p.body.dance = false; }
+    if (finit || now - moiKaf.actifA > 4000) { moiKaf.actifA = now; versKafmonde("actif", { bouge }); }
+    if (e.ctrlKey || e.metaKey || e.altKey || !SIENNES(e)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.key === "Escape") panneau.classList.remove("ouvert");
+    versKafmonde("touche", { key: e.key, code: e.code, repeat: e.repeat, shiftKey: e.shiftKey });
+  }, true);
+  // Un clic ici est un clic à côté de ses panneaux : il les ferme, comme un clic sur sa toile (armadillo3d:clic).
+  addEventListener("pointerdown", () => {
+    if (!kafmonde.parti) return;
+    versKafmonde("clic");
+    if (performance.now() - moiKaf.actifA > 4000) { moiKaf.actifA = performance.now(); versKafmonde("actif", { bouge: false }); }
+  }, true);
+  setInterval(() => {
+    if (!kafmonde.parti) return;
+    const nom = abord ? "Armadillo · à bord du train" : nomPiece.textContent ? `Armadillo · ${nomPiece.textContent}` : "Armadillo";
+    if (nom !== moiKaf.lieu) { moiKaf.lieu = nom; versKafmonde("lieu", { nom }); }
+  }, 250);
+  addEventListener("message", (e) => {
+    if (e.source !== window.parent || e.origin !== location.origin || !kafmonde.parti) return;
+    const d = e.data || {};
+    if (d.type === "armadillo3d:moi") moiDuKafmonde(d);
+    else if (d.type === "armadillo3d:rentrer" && !kafmonde.retour) {
+      // Le logo : comme le train qui repart, la couleur se retire, puis le noir, et le Kafmonde reprend la main sur son quai.
+      kafmonde.retour = true;
+      encre.retour = 0;
+      setTimeout(() => voile.classList.add("moyen", "noir"), 600);
+      setTimeout(() => versKafmonde("retour"), 1900);
+    }
+  });
 }
 /* Les dessins (les programmes de la carte graphique) se préparent en parallèle, dans le pilote, sans arrêter la page : sans cela, la première
    image les prépare tous d'un coup (plus de 3 s la première fois). Pour n'en oublier aucun, on fait d'abord une image « à blanc » : three.js

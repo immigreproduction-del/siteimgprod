@@ -2380,8 +2380,10 @@
     cadre.src = `${local ? "/monde/3d/index.html" : "/monde/3d/"}?depart=train-fantome&depuis=kafmonde`;
     cadre.title = "Armadillo";
     cadre.setAttribute("allow", "fullscreen; autoplay");
-    Object.assign(cadre.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", border: "0", zIndex: "2147483000", background: "#040309", opacity: "0", pointerEvents: "none" });
-    document.body.append(cadre);
+    /* Armadillo est un lieu du Kafmonde comme un autre : la 3D prend la place de la toile, au même endroit et à la même taille
+       (.monde-3d, monde.css), sous l'en-tête, les panneaux, les toasts et le tchat, qui restent là et vivants. */
+    cadre.className = "monde-3d";
+    (document.getElementById("mondeStage") || document.body).append(cadre);
     Object.assign(fantome, { cadre, dedans: false, depuis: performance.now(), charge: false, pret3d: false, texteA: null, ombre: 0 });
   }
   function attendreLa3D(me, ms) {
@@ -2394,21 +2396,20 @@
     if (!cadre || fantome.dedans) return;
     fantome.dedans = true;
     clearTimeout(fantome.minuteur);
-    cadre.style.opacity = "1";
-    cadre.style.pointerEvents = "auto";
+    cadre.classList.add("dedans");
     cadre.contentWindow?.postMessage({ type: "armadillo3d:partir" }, location.origin);
     cadre.focus();
     cadre.contentWindow?.focus();
     endTrip(false);
-    document.getElementById("mondeStage")?.style.setProperty("visibility", "hidden");
+    entrerEn3D();
   }
-  // De la 3D au quai : un noir à soi, le cadre s'en va, et le prochain tour d'animate fait entrer le fantôme en gare.
+  // De la 3D au quai : un noir à soi sur la toile (l'interface reste), le cadre s'en va, et le prochain tour d'animate fait entrer le fantôme en gare.
   function revenirDeLa3D() {
     if (!fantome.cadre || fantome.demande) return;
     const noir = document.createElement("div");
-    Object.assign(noir.style, { position: "fixed", inset: "0", background: "#040309", zIndex: "2147482999", opacity: "1", transition: "opacity .5s", pointerEvents: "none" });
-    document.body.append(noir);
-    document.getElementById("mondeStage")?.style.removeProperty("visibility");
+    noir.className = "monde-3d-noir";
+    (document.getElementById("mondeStage") || document.body).append(noir);
+    sortirDeLa3D();
     fantome.cadre.remove();
     clearTimeout(fantome.minuteur);
     Object.assign(fantome, { cadre: null, dedans: false, noir, demande: true });
@@ -2418,6 +2419,7 @@
     const me = lastCrowd.find((q) => q.isMe);
     const layer = tripLayer();
     if (!layer) return;
+    layer.after(noir);
     placeLayer(layer);
     layer.style.transition = "none";
     layer.style.opacity = "1";
@@ -2450,7 +2452,143 @@
       fantome.pret3d = true;
       clearTimeout(fantome.minuteur);
     } else if (type === "armadillo3d:retour") revenirDeLa3D();
+    else if (fantome.dedans && type === "armadillo3d:touche") toucheDeLa3D(e.data);
+    else if (fantome.dedans && type === "armadillo3d:lieu") montrerLieu(String(e.data.nom || ""));
+    else if (fantome.dedans && type === "armadillo3d:actif") eveil(e.data);
+    // Un clic dans la 3D : pour les panneaux, un clic à côté d'eux (ils se ferment, comme d'un clic sur la toile).
+    else if (fantome.dedans && type === "armadillo3d:clic") fantome.cadre.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   });
+
+  /* ---------- L'interface du Kafmonde autour de la 3D ----------
+     En 3D, on est toujours dans le Kafmonde : l'en-tête (le nom du lieu dit où l'on est), les panneaux, les toasts, le tchat restent là.
+     Le clavier va au jeu, sauf les raccourcis du Kafmonde (Entrée parler, M le plan, 0 à 9 la danse et les smileys, Échap fermer), que la
+     3D nous renvoie (armadillo3d:touche) pour app.js. Après un clic sur l'interface, la main revient au jeu, sauf dans un champ où l'on
+     écrit ; une touche du jeu tapée pendant que la page a la main y va aussi, sans être perdue. Le logo (le retour) ne quitte pas le
+     Kafmonde depuis Armadillo : il fait ce que fait le train, il nous ramène sur le quai. */
+  const autour = { titre: "", lieu: "", retour: null, relais: 0, eveil: 0, vu: null, minuteur: 0 };
+  const toucheDuKafmonde = (e) => e.key === "Enter" || e.key === "Escape" || /^[0-9]$/.test(e.key) || e.key === "m" || e.key === "M";
+  const champ = (el) => Boolean(el && (el.isContentEditable || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el.tagName === "INPUT" && !/^(range|checkbox|radio|button|submit|reset|color)$/.test(el.type))));
+  function rendreLaMain() {
+    const cadre = fantome.cadre;
+    if (!cadre || !fantome.dedans || !document.hasFocus() || champ(document.activeElement)) return;
+    if (document.activeElement !== cadre) cadre.focus();
+    cadre.contentWindow?.focus();
+  }
+  // Une touche tapée ici (la page avait la main, après un clic) : celles du jeu partent à la 3D, qui reprend la main.
+  function clavierAutour(e) {
+    if (!fantome.dedans || !fantome.cadre || !e.isTrusted || e.ctrlKey || e.metaKey || e.altKey || champ(e.target) || toucheDuKafmonde(e)) return;
+    // Tab, F1…F12 et les autres touches de la page restent à la page.
+    if (!(e.key.length === 1 || e.key.startsWith("Arrow") || e.key === "Shift")) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.type !== "keydown") return;
+    const fen = fantome.cadre.contentWindow;
+    rendreLaMain();
+    try { fen.dispatchEvent(new fen.KeyboardEvent("keydown", { key: e.key, code: e.code, repeat: e.repeat, shiftKey: e.shiftKey, bubbles: true, cancelable: true })); } catch {}
+  }
+  // Un raccourci du Kafmonde tapé dans la 3D : comme s'il avait été tapé ici.
+  function toucheDeLa3D(d) {
+    const { key = "", code = "", repeat = false, shiftKey = false } = d || {};
+    document.dispatchEvent(new KeyboardEvent("keydown", { key, code, repeat, shiftKey, bubbles: true, cancelable: true }));
+  }
+  function clicAutour(e) {
+    if (!fantome.dedans) return;
+    if (e.target.closest?.("#mondeBack")) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      rentrerDeLa3D();
+      return;
+    }
+    setTimeout(rendreLaMain, 0);
+  }
+  const focusPerdu = () => setTimeout(rendreLaMain, 0);
+  // Le logo depuis Armadillo : la 3D se retire dans le noir et rend la main, comme quand le train repart (armadillo3d:rentrer) ; si elle ne
+  // répond pas, on rentre quand même.
+  function rentrerDeLa3D() {
+    if (!fantome.cadre || fantome.demande) return;
+    fantome.cadre.contentWindow?.postMessage({ type: "armadillo3d:rentrer" }, location.origin);
+    clearTimeout(autour.minuteur);
+    autour.minuteur = setTimeout(() => { if (fantome.dedans) revenirDeLa3D(); }, 2600);
+  }
+  // Le nom du lieu, sous KAFMONDE : Armadillo, la pièce où l'on est, le train. app.js le réécrit en changeant de carte : on le remet.
+  function montrerLieu(nom) {
+    if (nom) autour.lieu = nom;
+    const el = document.getElementById("mondeMapName");
+    if (el && autour.lieu && el.textContent !== autour.lieu) el.textContent = autour.lieu;
+  }
+  /* On joue en 3D : pour le Kafmonde, on est éveillé (pas de dodo, la faim et la soif au rythme de l'éveil), et l'état repart vers le
+     serveur de temps en temps, pour qu'il compte ces tranches de 30 s comme celles où l'on bouge ici (l'XP). On y marche : le smiley
+     et la danse s'arrêtent, comme quand on bouge ici. */
+  function eveil(d) {
+    const now = performance.now();
+    const me = lastCrowd.find((q) => q.isMe);
+    let envoyer = now - autour.eveil > 20000;
+    if (d?.bouge && me && (me.emote || me.body?.dance)) {
+      me.emote = null;
+      me.body.dance = false;
+      if (autour.vu) autour.vu.danse = false;
+      envoyer = true;
+    }
+    if (envoyer) autour.eveil = now;
+    window.WorldEveil?.(envoyer);
+  }
+  /* Ce que mon perso fait au Kafmonde (une bulle du tchat, un smiley, un geste, la danse), mon perso de la 3D le fait aussi. */
+  function relayer() {
+    if (!fantome.dedans || !fantome.cadre) return;
+    autour.relais = requestAnimationFrame(relayer);
+    montrerLieu("");
+    const me = lastCrowd.find((q) => q.isMe);
+    if (!me) return;
+    const v = autour.vu, d = {};
+    const bulle = me.bubbles?.[me.bubbles.length - 1];
+    if (bulle && bulle.at > v.dit) { v.dit = bulle.at; Object.assign(d, { dire: bulle.text, ms: bulle.until - bulle.at }); }
+    if (me.emote && me.emote.at > v.mine) { v.mine = me.emote.at; d.mimique = me.emote.e; }
+    if (me.gesture && me.gesture.at > v.geste) { v.geste = me.gesture.at; Object.assign(d, { geste: me.gesture.g, gesteMs: me.gesture.until - me.gesture.at }); }
+    const danse = Boolean(me.body?.dance);
+    if (danse !== v.danse) { v.danse = danse; d.danse = danse; }
+    if (Object.keys(d).length) fantome.cadre.contentWindow?.postMessage({ type: "armadillo3d:moi", ...d }, location.origin);
+  }
+  function entrerEn3D() {
+    document.getElementById("mondeCanvas")?.style.setProperty("visibility", "hidden");
+    document.getElementById("monde")?.classList.add("en-3d");
+    const nom = document.getElementById("mondeMapName");
+    autour.titre = nom?.textContent || "";
+    montrerLieu("Armadillo");
+    const logo = document.getElementById("mondeBack");
+    if (logo) {
+      autour.retour = { titre: logo.getAttribute("title"), aria: logo.getAttribute("aria-label") };
+      logo.title = "Rentrer au Kafmonde : le train te ramène sur le quai de la gare d'Armadillo";
+      logo.setAttribute("aria-label", "Rentrer au Kafmonde, sur le quai de la gare d'Armadillo");
+    }
+    const me = lastCrowd.find((q) => q.isMe);
+    const now = performance.now();
+    autour.vu = { dit: now, mine: now, geste: now, danse: Boolean(me?.body?.dance) };
+    addEventListener("keydown", clavierAutour, true);
+    addEventListener("keyup", clavierAutour, true);
+    addEventListener("click", clicAutour, true);
+    document.addEventListener("focusout", focusPerdu);
+    cancelAnimationFrame(autour.relais);
+    relayer();
+  }
+  function sortirDeLa3D() {
+    cancelAnimationFrame(autour.relais);
+    clearTimeout(autour.minuteur);
+    removeEventListener("keydown", clavierAutour, true);
+    removeEventListener("keyup", clavierAutour, true);
+    removeEventListener("click", clicAutour, true);
+    document.removeEventListener("focusout", focusPerdu);
+    document.getElementById("mondeCanvas")?.style.removeProperty("visibility");
+    document.getElementById("monde")?.classList.remove("en-3d");
+    const nom = document.getElementById("mondeMapName");
+    if (nom && autour.titre) nom.textContent = autour.titre;
+    const logo = document.getElementById("mondeBack");
+    if (logo && autour.retour) {
+      if (autour.retour.titre === null) logo.removeAttribute("title");
+      else logo.title = autour.retour.titre;
+      if (autour.retour.aria !== null) logo.setAttribute("aria-label", autour.retour.aria);
+    }
+    Object.assign(autour, { titre: "", lieu: "", retour: null });
+  }
   // Le retour : si la voie est libre, le fantôme entre en gare par la droite avec moi à sa vitre ; sinon, il m'a posé sans se montrer.
   function retourFantome(me, t) {
     if (!fantome.demande || !me) return;
@@ -2494,9 +2632,9 @@
   // On quitte la gare autrement (une autre carte) : plus de fantôme, plus de cadre.
   function oublierFantome() {
     clearTimeout(fantome.minuteur);
+    if (fantome.dedans) sortirDeLa3D();
     fantome.cadre?.remove();
     fantome.noir?.remove();
-    document.getElementById("mondeStage")?.style.removeProperty("visibility");
     Object.assign(fantome, { departure: null, cadre: null, dedans: false, noir: null, demande: false, descend: false, appui: 0, vu: -1, attente: -1, charge: false, pret3d: false, texteA: null, ombre: 0 });
   }
 

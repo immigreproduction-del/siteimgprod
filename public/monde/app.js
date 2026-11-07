@@ -946,6 +946,14 @@
     world.lastJumped = me.body.jumped;
     Needs?.tick(dt, { awake: (me.anim.still || 0) < ASLEEP_AFTER, moving: Math.abs(me.body.vx) > 20 || deep(me.body) || !me.body.ground || climbing(me.body), jumps });
   }
+  // On joue ailleurs dans le Kafmonde (Armadillo en 3D, maps/armagare.js) : pas de dodo ici. envoyer : mon état repart vers le
+  // serveur, qui compte la tranche de 30 s comme éveillée, comme quand on bouge (l'XP).
+  window.WorldEveil = (envoyer) => {
+    const me = world.me;
+    if (!me) return;
+    me.anim.still = 0;
+    if (envoyer) world.sentKeys = -1;
+  };
 
   function animate(dt, now) {
     const smoothing = Math.exp(-dt / 0.12);

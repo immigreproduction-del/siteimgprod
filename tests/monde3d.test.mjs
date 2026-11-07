@@ -576,4 +576,17 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(Math.abs(aire(net) - aire(brut)) < 1e-6, "le mur couvre toujours la même surface");
 }
 
+// Un seul univers : la 3D du train fantôme est posée à la place de la toile du Kafmonde, sous son interface (pas par-dessus toute la page),
+// et les raccourcis que la 3D lui renvoie sont ceux que la page laisse passer (sinon une touche se perdrait entre les deux).
+{
+  const lire = (chemin) => fs.readFileSync(new URL(`../public/monde/${chemin}`, import.meta.url), "utf8");
+  const gare = lire("maps/armagare.js"), css = lire("monde.css"), main = source("main");
+  assert.ok(/cadre\.className = "monde-3d"/.test(gare) && /getElementById\("mondeStage"\)[^;]*\.append\(cadre\)/.test(gare), "le cadre de la 3D doit aller dans la scène du Kafmonde");
+  assert.ok(!/2147483000/.test(gare), "le cadre de la 3D ne doit plus couvrir l'en-tête ni le tchat");
+  assert.ok(/\.monde-3d[^{]*\{[^}]*width: var\(--cw\)[^}]*height: var\(--ch\)/.test(css), "la 3D doit avoir la taille de la toile");
+  const touches = (texte, nom) => texte.match(new RegExp(`const ${nom} = \\(e\\) => ([^;]*);`))?.[1];
+  assert.ok(touches(gare, "toucheDuKafmonde"), "armagare.js doit dire quels sont les raccourcis du Kafmonde");
+  assert.equal(touches(main, "SIENNES"), touches(gare, "toucheDuKafmonde"), "la 3D et le Kafmonde doivent s'entendre sur ses raccourcis");
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

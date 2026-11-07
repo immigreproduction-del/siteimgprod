@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=33" />
+    <link rel="stylesheet" href="/monde/monde.css?v=34" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -92,8 +92,17 @@
 
         <section class="monde-help monde-panel" id="mondeHelp" hidden aria-labelledby="mondeHelpTitle">
           <h2 id="mondeHelpTitle">Les commandes</h2>
-          <h3>Bouger</h3>
-          <ul>
+          <!-- À Armadillo en 3D (le train fantôme), ses commandes à elle prennent la place de « Bouger » (classe en-3d sur #monde). -->
+          <h3 class="monde-help-3d">À Armadillo, en 3D</h3>
+          <ul class="monde-help-3d">
+            <li><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> marcher · <kbd>Maj</kbd> courir · <kbd>Espace</kbd> sauter</li>
+            <li><kbd>A</kbd><kbd>E</kbd> ou glisser à la souris : tourner la vue · molette : s'approcher</li>
+            <li><kbd>F</kbd> monter dans le train, en descendre, commander au bar, s'asseoir ; une flèche pour se lever. Pousse une porte pour entrer.</li>
+            <li>Pour rentrer : reste à bord quand le train quitte Armadillo, ou clique sur le logo en haut à gauche.</li>
+            <li><kbd>R</kbd> les réglages de la 3D (la vue, le style, le temps) · <kbd>N</kbd> l'heure</li>
+          </ul>
+          <h3 class="monde-help-2d">Bouger</h3>
+          <ul class="monde-help-2d">
             <li><kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> marcher · <kbd>Espace</kbd> sauter (reste appuyé pour sauter plus haut)</li>
             <li><kbd>↑</kbd> grimper aux échelles et aux arbres, nager</li>
             <li><kbd>↓</kbd> entrer par une porte, s'asseoir, descendre d'une plateforme, plonger. Une flèche jaune montre ce qui réagit à <kbd>↓</kbd>.</li>
@@ -367,6 +376,6 @@
     <script src="/monde/inventaire.js?v=5" defer></script>
     <script src="/monde/arrosoir.js?v=3" defer></script>
     <script src="/monde/compte.js?v=1" defer></script>
-    <script src="/monde/app.js?v=77" defer></script>
+    <script src="/monde/app.js?v=78" defer></script>
   </body>
 </html>
