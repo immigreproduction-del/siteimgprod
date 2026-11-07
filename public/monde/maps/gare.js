@@ -182,7 +182,7 @@
   const SEATS = surfaces.filter((s) => s.seat);
   // Ceux qui sont sur une terrasse : sa rambarde repasse devant eux, en transparence (elle est presque aussi
   // haute qu'eux). Sur la passerelle, on marche devant la sienne : on doit se voir regarder passer les trains.
-  const BEHIND_RAILS = new Map([[TERRACE, "terrace"], [KIOSK_ROOF, "kiosk"], [CRATES, "kiosk"]]);
+  const BEHIND_RAILS = new Map([[TERRACE, "terrace"], [KIOSK_ROOF, "kiosk"], [CRATES, "kiosk"], [DECK, "deck"]]);
 
   // ---------- Ce qu'on fait contre le décor (↑ au fond du quai) ----------
 
@@ -423,13 +423,14 @@
   const VENDING_ART = [848, 550, 96, 142];
   const BOOTH_ART = [902, 510, 112, 182];
   const BRIDGE_ART = [790, 140, 640, 410];
-  const RAILS_ART = { terrace: [648, 300, 166, 76], kiosk: [158, 392, 236, 54] };
+  const RAILS_ART = { terrace: [648, 300, 166, 76], kiosk: [158, 392, 236, 54], deck: [966, 318, 428, 82] };
   const LIT = (r, g, b) => r > 215 && g > 150 && b < 170;
   const LAMP_LIT = (r, g, b) => r > 225 && g > 175;
+  const TEAL = (r, g, b) => g > r + 14 && b > r - 12 && r < 170;
   const GLASS_PANE = (r, g, b) => b > 170 && g > 170 && r < 205 && b - r > 25;
   const warmer = (r, g, b) => [255, Math.min(255, g + 18), Math.min(220, b + 50)];
   const LIGHTS = {
-    windows: [[412, 326, 58, 68], [728, 480, 66, 82], [244, 542, 84, 102], [470, 428, 160, 236], [828, 542, 52, 90], [926, 522, 74, 26]],
+    windows: [[412, 326, 58, 68], [728, 480, 66, 82], [244, 542, 84, 102], [482, 452, 136, 210], [828, 542, 52, 90], [926, 522, 74, 26]],
     lamps: [[192, 272, 54, 66], [396, 458, 48, 56], [656, 478, 58, 58], [1406, 474, 60, 62], [1462, 266, 60, 62],
       [1006, 282, 60, 30], [1146, 282, 60, 30], [1284, 282, 62, 30], [1066, 410, 56, 26], [1154, 410, 56, 26], [1242, 410, 56, 26]],
     glass: [[800, 180, 600, 230], [1380, 300, 60, 140]],
@@ -445,8 +446,12 @@
       vending: cut(VENDING_ART),
       booth: cut(BOOTH_ART),
       bridge: cut(BRIDGE_ART),
-      rails: Object.fromEntries(Object.entries(RAILS_ART).map(([key, rect]) => [key, pickPixels(image, rect, (r, g, b) => r + g + b < 330)])),
+      // La passerelle : toute sa rambarde (le ciel entre les barreaux est déjà découpé).
+      rails: Object.fromEntries(Object.entries(RAILS_ART).map(([key, rect]) => [key, pickPixels(image, rect, key === "deck" ? () => true : (r, g, b) => r + g + b < 330)])),
       counter: cut([474, 603, 152, 60]),
+      // Sur le comptoir : la vitre de l'hygiaphone (bleu-vert), puis tout ce qui n'est pas le mur jaune ni les montants bruns.
+      counterGlass: pickPixels(image, [541, 556, 44, 48], TEAL),
+      counterStuff: pickPixels(image, [478, 556, 146, 48], (r, g, b) => !(r - b > 60 && r >= g) && !TEAL(r, g, b)),
       windows: LIGHTS.windows.map((rect) => pickPixels(image, rect, LIT, warmer)).filter(Boolean),
       lamps: LIGHTS.lamps.map((rect) => pickPixels(image, rect, LAMP_LIT, warmer)).filter(Boolean),
       lampsOff: LIGHTS.lamps.map((rect) => pickPixels(image, rect, LAMP_LIT, (r, g, b) => [r * 0.45, g * 0.42, b * 0.5])),
@@ -769,6 +774,7 @@
   const CHIEF = npc("chef", "Le chef de gare", { c: 3, e: 2, h: 2, p: persoOf(5), a: 5 }, {
     talk: ["Le train part à l'heure. Toi, je ne sais pas.", "Pas de photos pendant le service.", "Derrière la bande jaune.", "Mon sifflet a plus d'autorité que toi.", "Trente ans de service. Jamais un retard.", "Le quai n'est pas une piste de danse.", "Le dormeur ? Il a un abonnement."],
   });
+  const CLERK_X = 550;         // le milieu du guichet, derrière la vitre
   const CLERK = npc("guichetier", "Le guichetier", { c: 8, e: 1, h: 0, p: persoOf(4), a: 1 });
   const VENDOR = npc("vendeur", "Le vendeur de journaux", { c: 11, e: 0, h: 4, p: persoOf(3) });
   const SLEEPER = npc("dormeur", "Le dormeur", { c: 5, e: 3, h: 3, p: persoOf(1) });
@@ -1097,19 +1103,36 @@
     ctx.restore();
   }
 
+  // Le guichetier, au milieu du guichet, derrière la vitre de l'hygiaphone : il dépasse du comptoir de la tête et
+  // des épaules, quelle que soit sa taille. Le comptoir, ce qui est posé dessus (boîtes, cadres, tampon) et la vitre
+  // (à demi transparente) repassent devant lui. Le soir, animateLight le repeint par-dessus la lumière du guichet.
+  function drawClerk(ctx, now) {
+    const art = Art();
+    if (!art) return;
+    const clerkTop = (topOf(CLERK.person) * 0.92) / K;
+    const feet = P(Math.min(668, 515 + clerkTop));
+    ctx.save();
+    ctx.translate(P(CLERK_X), feet);
+    ctx.scale(0.92, 0.92);
+    art.drawCharacter(ctx, CLERK.person, 0, 0, now);
+    ctx.restore();
+    if (picked) {
+      onImage(ctx, (g) => {
+        drawPiece(g, picked.counter);
+        drawPiece(g, picked.counterStuff);
+        g.save();
+        g.globalAlpha *= 0.62;
+        drawPiece(g, picked.counterGlass);
+        g.restore();
+      });
+    }
+    if (CLERK.person.anim.asleep) snores(ctx, P(CLERK_X), feet - topOf(CLERK.person) * 0.92, now);
+  }
   // Le guichetier derrière son comptoir, le vendeur dans la vitrine du kiosque, le dormeur sur le banc.
   function drawStaff(ctx, c, now) {
     const art = Art();
     if (!art) return;
-    // Le guichetier dépasse du comptoir de la tête et des épaules, quelle que soit sa taille.
-    const clerkTop = (topOf(CLERK.person) * 0.92) / K;
-    ctx.save();
-    ctx.translate(P(596), P(Math.min(668, 603 - 64 + clerkTop)));
-    ctx.scale(0.92, 0.92);
-    art.drawCharacter(ctx, CLERK.person, 0, 0, now);
-    ctx.restore();
-    if (picked?.counter) onImage(ctx, (g) => drawPiece(g, picked.counter));
-    if (CLERK.person.anim.asleep) snores(ctx, P(596), P(Math.min(668, 603 - 64 + clerkTop)) - topOf(CLERK.person) * 0.92, now);
+    drawClerk(ctx, now);
     if (!VENDOR.gone) {
       ctx.save();
       ctx.beginPath();
@@ -1374,11 +1397,11 @@
         // Endormi : le billet sort quand même, il ne se réveille qu'à moitié.
         if (CLERK.dozing) {
           CLERK.wokeAt = t;
-          say("guichetier", 596, 520, pick(["Mmh… servez-vous.", "Zzz… Composté. Zzz…", "Le guichet dort. Moi aussi."], person, t), t, { dur: 2.6 });
+          say("guichetier", CLERK_X, 520, pick(["Mmh… servez-vous.", "Zzz… Composté. Zzz…", "Le guichet dort. Moi aussi."], person, t), t, { dur: 2.6 });
           break;
         }
-        say("guichetier", 596, 520, CLERK_LINES[Math.floor(t * 3 + hash(person.id)) % CLERK_LINES.length].replace("{heure}", hhmm(nextDeparture(t, 1))), t, { dur: 3.2 });
-        sfx("chatter", 596, 600, 0.6);
+        say("guichetier", CLERK_X, 520, CLERK_LINES[Math.floor(t * 3 + hash(person.id)) % CLERK_LINES.length].replace("{heure}", hhmm(nextDeparture(t, 1))), t, { dur: 3.2 });
+        sfx("chatter", CLERK_X, 600, 0.6);
         break;
       case "applique":
       case "lampadaire":
@@ -1472,7 +1495,7 @@
     else if (ground === AWNING) { kick("awning", t); sfx("bounce", x, 552, 0.6); }
     else if (ground === VENDING) { kick("vending", t); sfx("thunk", x, 530, 0.5); }
     else if (ground === BOOTH) { kick("booth", t); sfx("thunk", x, 517, 0.5); }
-    else if (ground === COUNTER) say("guichetier", 596, 520, "Descends de mon comptoir.", t, { dur: 2.2 });
+    else if (ground === COUNTER) say("guichetier", CLERK_X, 520, "Descends de mon comptoir.", t, { dur: 2.2 });
     else if (GLASS.includes(ground) && once(person, "glass", t, 4)) {
       sfx("chime", x, 230, 0.4);
       say(`glass-${person.id}`, x, lineAbove(person), "Le verre tient. Pour l'instant.", t, { dur: 2.2 });
@@ -2384,7 +2407,7 @@
     frontT = t;
     const now = performance.now();
     for (const n of walkers()) if (inFront(where.get(n.id), crowd)) drawNpc(ctx, n, now);
-    // La rambarde des terrasses repasse devant ceux qui sont derrière, en transparence.
+    // La rambarde des terrasses repasse devant ceux qui sont derrière, en transparence ; celle de la passerelle, pleine.
     if (picked) {
       for (const person of crowd) {
         const rail = BEHIND_RAILS.get(person.body.ground);
@@ -2395,7 +2418,7 @@
         ctx.beginPath();
         ctx.rect(person.body.x - 40, person.body.y - top - 10, 80, top + 14);
         ctx.clip();
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = rail === "deck" ? 1 : 0.55;
         onImage(ctx, (c) => drawPiece(c, piece));
         ctx.restore();
       }
@@ -2441,8 +2464,8 @@
   const MOON = [48, 54, 84];
   // [x, y, rayon, couleur, force, étirement vertical], en coordonnées de l'image.
   const NIGHT_LIGHTS = [
-    [218, 330, 150, WARM, 0.3, 1], [286, 640, 140, WARM, 0.3, 0.6], [552, 560, 190, GOLD, 0.36, 0.9], [420, 500, 90, WARM, 0.26, 1],
-    [685, 560, 150, WARM, 0.32, 1], [760, 520, 90, WARM, 0.22, 1], [850, 600, 80, COLD, 0.2, 1], [962, 560, 90, [255, 120, 110], 0.18, 1],
+    [218, 330, 150, WARM, 0.3, 1], [286, 640, 140, WARM, 0.3, 0.6], [550, 640, 150, GOLD, 0.3, 0.6], [430, 488, 90, WARM, 0.26, 1],
+    [685, 560, 150, WARM, 0.32, 1], [760, 520, 90, WARM, 0.22, 1], [896, 612, 80, COLD, 0.2, 1], [962, 560, 90, [255, 120, 110], 0.18, 1],
     [1180, 330, 240, GOLD, 0.26, 0.7], [1180, 470, 170, AMBER, 0.2, 0.6], [1436, 560, 150, WARM, 0.32, 1], [1491, 300, 120, WARM, 0.26, 1],
   ];
   let lightField = null;
@@ -2484,6 +2507,12 @@
         // La verrière de la passerelle, éclairée de l'intérieur.
         c.globalAlpha = on * (0.75 + 0.05 * Math.sin(t * 1.3));
         picked.glass.forEach((piece) => drawPiece(c, piece));
+        // Le guichetier et son comptoir, dans la lumière du guichet (sinon elle passe sur lui).
+        c.save();
+        c.globalAlpha = on;
+        c.scale(1 / K, 1 / K);
+        drawClerk(c, performance.now());
+        c.restore();
         c.globalAlpha = on;
         picked.lamps.forEach((piece, i) => {
           const lamp = ["applique", "lampadaire", "lampadaire2"].find((key) => since(key, t) >= 0 && since(key, t) < 1.2 && LAMP_KEYS[key] === i);
@@ -2491,7 +2520,7 @@
         });
       }
       c.globalCompositeOperation = "screen";
-      for (const [x, y] of [[218, 300], [420, 485], [685, 505], [1436, 503], [1491, 296], [560, 465], [500, 525], [625, 525]]) glow(c, x, y, 54, 0.55 * on, WARM);
+      for (const [x, y] of [[218, 300], [430, 475], [685, 507], [1436, 503], [1491, 296], [562, 458], [495, 512], [627, 512]]) glow(c, x, y, 54, 0.55 * on, WARM);
       for (const [x, y] of [[1036, 300], [1175, 300], [1314, 300], [1092, 427], [1180, 427], [1270, 427]]) glow(c, x, y + 10, 40, 0.5 * on, GOLD, 1.3);
       // La vitrine du distributeur, éclairée de l'intérieur.
       glow(c, 905, 606, 46, 0.55 * on, [150, 210, 255], 1.1);
