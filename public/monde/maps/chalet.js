@@ -354,9 +354,9 @@
     c.restore();
   }
 
-  // Le lustre et les suspensions éteints (à minuit) : leurs vitres et leurs ampoules, allumées sur l'illustration, repeintes
-  // en verre sombre, une fois, sur une copie de leur coin de la planche (le lustre, la grande et la petite suspension).
-  const GLASS = [[0, 330, 651, 150], [651, 628, 262, 123], [917, 92, 195, 80]];
+  // Le lustre et les suspensions éteints (à minuit) : sur une copie de leur coin de la planche, tout ce qui brillait (le
+  // verre, l'ampoule, et la lueur orange peinte sur les montants) glisse en douceur vers un verre ambré sombre, d'autant
+  // plus que c'était lumineux ; le reste s'assombrit un peu. Pas d'aplat : les reflets restent.
   let objetsOff = null;
   function lampsOff() {
     if (objetsOff !== null) return objetsOff || null;
@@ -365,25 +365,29 @@
     objetsOff = false;
     try {
       const canvas = document.createElement("canvas");
-      canvas.width = 1112;
-      canvas.height = 751;
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
       const c = canvas.getContext("2d");
       c.drawImage(image, 0, 0);
-      for (const [x, y, w, h] of GLASS) {
-        const data = c.getImageData(x, y, w, h);
+      for (const m of [META.lustre, META.lampe1, META.lampe2]) {
+        const data = c.getImageData(m.sx, m.sy, m.sw, m.sh);
         const px = data.data;
         for (let i = 0; i < px.length; i += 4) {
+          if (px[i + 3] < 10) continue;
           const r = px[i];
           const g = px[i + 1];
-          // Seulement le verre allumé (jaune ou blanc), pas la lueur orange peinte autour.
-          if (px[i + 3] < 10 || r < 200 || g < 170) continue;
-          // Plus c'était clair, plus le verre éteint garde un reflet.
-          const shine = Math.max(0, (g - 215) / 40) * 14;
-          px[i] = 58 + r * 0.12 + shine;
-          px[i + 1] = 42 + g * 0.1 + shine * 0.9;
-          px[i + 2] = 30 + px[i + 2] * 0.08 + shine * 0.8;
+          const b = px[i + 2];
+          // Combien ce pixel « éclairait » : chaud et clair.
+          const lit = clamp((r - 140) / 90, 0, 1) * clamp((g - 80) / 120, 0, 1);
+          const light = (r + g + b) / 3;
+          const shine = Math.max(0, light - 225) * 0.5;
+          px[i] = mix(r * 0.8, 46 + light * 0.16 + shine, lit);
+          px[i + 1] = mix(g * 0.78, 34 + light * 0.12 + shine, lit);
+          px[i + 2] = mix(b * 0.8, 30 + light * 0.1 + shine, lit);
+          // La lueur peinte autour (à demi transparente) s'efface au lieu de virer en tache sombre.
+          if (px[i + 3] < 235) px[i + 3] *= 1 - lit;
         }
-        c.putImageData(data, x, y);
+        c.putImageData(data, m.sx, m.sy);
       }
       objetsOff = canvas;
     } catch {
@@ -1124,8 +1128,9 @@
     const y = b.y / K;
     const s = bodyScale(b);
     const half = 40 * s;
-    // Assis, les jambes pendent sous le dessus du siège : elles restent dans la boîte (le fauteuil, la rambarde les cachent).
-    return { lane: depthLane(b), x1: x - half, x2: x + half, y1: y - (topOf(p) + 30) * s / K, y2: y + (b.sit ? 22 * s / K : 6) };
+    // Assis, les jambes pendent devant le siège, comme sur une chaise : rien ne repasse devant elles, sauf sur le canapé de
+    // la mezzanine, où la rambarde est devant (la boîte descend alors jusqu'aux pieds).
+    return { lane: depthLane(b), x1: x - half, x2: x + half, y1: y - (topOf(p) + 30) * s / K, y2: y + (b.sit && b.ground === sofa ? 22 * s / K : 6) };
   }
   // Les habitants : une scène de choses à dessiner, chacune avec sa profondeur et sa boîte.
   let scene = [];
@@ -1374,7 +1379,7 @@
     ctx.restore();
   }
   // Le caquelon de la table, sur son réchaud.
-  function drawPot(c, t, n) {
+  function drawPot(c, t) {
     const { x, y } = POT;
     // Le réchaud et sa flamme bleue.
     c.lineJoin = "round";
@@ -1402,10 +1407,6 @@
     c.scale(3.2, 3.2);
     window.WorldArt?.drawDrink(c, "fondue", 0, 0, 0.9, 0, 1);
     c.restore();
-    if (n < 0.6) for (let i = 0; i < 3; i += 1) {
-      const p = (t * 0.35 + i / 3) % 1;
-      glow(c, x + Math.sin(p * 6 + i) * 14, y - 60 - p * 90, 14 + p * 20, 0.28 * (1 - p), SNOW);
-    }
   }
 
   // ---------- Les animations du décor ----------
@@ -1748,7 +1749,7 @@
 
   // La bougie de la table.
   const CANDLE = { x: 676, y: 776 };
-  function drawCandle(c, t, k) {
+  function drawCandle(c, t) {
     const sway = Math.sin(t * 5) * 0.8 + Math.sin(t * 11.3) * 0.5;
     c.save();
     c.translate(CANDLE.x, CANDLE.y);
@@ -1767,7 +1768,16 @@
     c.ellipse(0, 16, 3, 5, 0, 0, TAU);
     c.fill();
     c.restore();
-    glow(c, CANDLE.x, CANDLE.y + 15, 60, 0.35 * k * (0.85 + 0.15 * Math.sin(t * 9)), FLAME);
+  }
+  // Ce qui est transparent (le halo de la bougie, la vapeur du caquelon) se dessine une seule fois, après les joueurs : la
+  // bougie et le caquelon repassent devant qui est derrière eux, et un halo repeint dans sa boîte s'y ajouterait en rectangle.
+  function drawHalos(c, t, n) {
+    glow(c, CANDLE.x, CANDLE.y + 15, 60, 0.35 * (0.85 + 0.15 * Math.sin(t * 9)), FLAME);
+    if (tableGone(t) || n >= 0.6) return;
+    for (let i = 0; i < 3; i += 1) {
+      const p = (t * 0.35 + i / 3) % 1;
+      glow(c, POT.x + Math.sin(p * 6 + i) * 14, POT.y - 60 - p * 90, 14 + p * 20, 0.28 * (1 - p), SNOW);
+    }
   }
   // La cloche de vache, pendue sous la mezzanine à sa courroie brodée, au-dessus du tas de bûches.
   const BELL = { x: 1594, y: 558 };
@@ -1934,8 +1944,8 @@
     addServer(t, now);
     addClients(t, now, dt);
     // Le caquelon de la table, et la bougie : ils sont posés sur la table (devant qui est derrière elle).
-    if (!tableGone(t)) add(LANE.table + 0.5, POT.x - 40, POT.y - 110, POT.x + 40, POT.y + 4, (c) => onImage(c, (g) => drawPot(g, t, n)));
-    add(LANE.table + 0.5, CANDLE.x - 22, CANDLE.y - 10, CANDLE.x + 22, CANDLE.y + 70, (c) => onImage(c, (g) => drawCandle(g, t, 1)));
+    if (!tableGone(t)) add(LANE.table + 0.5, POT.x - 40, POT.y - 110, POT.x + 40, POT.y + 4, (c) => onImage(c, (g) => drawPot(g, t)));
+    add(LANE.table + 0.5, CANDLE.x - 22, CANDLE.y - 10, CANDLE.x + 22, CANDLE.y + 70, (c) => onImage(c, (g) => drawCandle(g, t)));
     scene.forEach((item) => { if (item.lane === LANE.table + 0.5) item.solid = true; });
     drinksOnTables(crowd, now);
     if (n > 0.02) castShadows(ctx, crowd, n);
@@ -2167,6 +2177,7 @@
     const front = scene.filter((item) => !item.solid && inFront(item, drawn));
     if (front.length) paintItems(ctx, front, drawn.map((f) => ({ ...f, paint: () => {} })));
     onImage(ctx, (c) => {
+      drawHalos(c, t, deep());
       nightOver(c, t);
       lights(c, t);
     });
@@ -2195,7 +2206,10 @@
       return;
     }
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(image, 0, 0, W, Maps.H);
+    // À l'échelle de sa largeur, sans l'écraser : l'illustration fait 3340 × 1884, un poil plus haute que 2000 × 1126 (les
+    // deux derniers px de référence sortent en bas). Tout le reste (devant.webp, objets.webp, les relevés) est sur cette
+    // échelle-là ; étirée à 1126, un meuble repeint devant ou derrière un joueur tombait 1 à 3 px plus bas, en rectangle.
+    ctx.drawImage(image, 0, 0, W, W * image.naturalHeight / image.naturalWidth);
   }
 
   const FROM_STATION = { x: P(120), y: P(940), d: 1 };
