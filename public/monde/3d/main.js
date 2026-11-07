@@ -59,7 +59,8 @@ const CAMERAS = {
   // À bord du train : la voiture coupée en deux, le pays qui défile derrière ses fenêtres.
   abord: { nom: "À bord", cache: true, fov: 26, distance: 11, tangage: 0.05, droites: true, pied: -0.55, zoom: [7, 22], tangageMin: 0.02, tangageMax: 0.25, pasLacet: Math.PI },
 };
-let idCamera = parametres.get("camera") || lireReglage("camera", "illustration");
+// Par défaut : dehors l'illustration, dedans le plan de décor, la caméra que préfère l'utilisateur (2026-11-07).
+let idCamera = parametres.get("camera") || lireReglage("camera", "decor");
 // La caméra de bord n'est pas un choix : si l'on a quitté le jeu à bord du train, on revient avec sa caméra habituelle, à pied.
 if (!CAMERAS[idCamera] || CAMERAS[idCamera].cache) idCamera = "illustration";
 let idStyle = parametres.get("style") || lireReglage("style", "net");
