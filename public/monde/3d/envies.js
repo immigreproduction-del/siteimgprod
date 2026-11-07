@@ -816,9 +816,10 @@ export function creerEnvies(o) {
     for (let k = 0; k < 5; k += 1) lancerNote(k * 0.12);
   }
   /* Où sont les deux pianistes, d'après l'état du piano : au piano (et ses mains jouent), en chemin, au comptoir (l'habituel, qui boude), dehors.
-     Les chemins vont du tabouret au comptoir (au nord de la grande table) et aux battants (par l'allée de la serveuse, entre les tables). */
+     Les chemins vont du tabouret au comptoir (le long du comptoir, jusqu'au trou entre deux buveurs, là où on le voit de loin) et aux battants
+     (par l'allée de la serveuse, entre les tables). */
   const CHEMINS = {
-    habituel: [[-4.4, -7.45], [-3.5, -6.6], [-0.7, -5.45], [0.45, -4.6]],
+    habituel: [[-4.4, -7.45], [-3.5, -6.6], [-0.7, -5.45], [0.15, -4.4], [0.2, -1.0], [0.72, -0.3]],
     second: [[-4.4, -7.45], [-3.7, -6.5], [-3.6, -2.4], [-3.4, 2.6], [-4.86, 4.12]],
   };
   function surChemin(ch, k) {

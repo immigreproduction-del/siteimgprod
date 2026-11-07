@@ -262,7 +262,7 @@ export function partition(air, style, reprises) {
   return p;
 }
 const STYLE = { habituel: "lourd", second: "fin", joueur: "joueur" };
-const MARCHE = { habituel: 7, second: 12 };
+const MARCHE = { habituel: 9, second: 12 };
 export const nuitEn = (h) => h >= 1 && h < 7;
 const soirEn = (h) => h >= 18 || h < 1;
 
