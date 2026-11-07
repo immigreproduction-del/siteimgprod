@@ -1568,9 +1568,9 @@ export function construireSaloon(p) {
     { g: 32, x: -1.08, z: 4.2, y: SUR_CHAISE, face: [-1.8, 4.2], dossier: { fx: -1, fz: 0, ...DOSSIER_CHAISE }, verre: (F) => Mo.chope(F, -1.52, 0.77, 4.3, 0.6, -0.4) },
     // La serveuse, du bar aux tables. Elle contourne la table du nord : tout droit, elle passait au travers du client assis à l'est.
     { g: 38, qui: "la serveuse", x: 0.2, z: -6.2, chemin: [[-0.2, -5.4, 2], [-0.6, -2.6, 0], [-2.2, -1.5, 4], [-3.6, -2.4, 4], [-3.4, 2.9, 4], [-0.2, 3.3, 3], [0.2, -1.4, 3], [0.2, -6.2, 7]], vit: 1.15 },
-    // Le pianiste.
-    // Le pianiste, sur son tabouret (sans dossier).
+    // Les deux pianistes, sur le même tabouret (sans dossier), chacun à son tour (pianistes.js) : l'habituel, et le professeur.
     { g: 41, qui: "le pianiste", x: -4.4, z: -7.45, y: 0.745, face: [-4.4, -9], dossier: { fx: 0, fz: -1, dos: 0 } },
+    { g: 42, qui: "le professeur", x: -4.4, z: -7.45, y: 0.745, face: [-4.4, -9], dossier: { fx: 0, fz: -1, dos: 0 } },
     // Les joueurs de poker, dans l'arrière-salle.
     ...placer(8.45, -0.2, 5, 0.5).slice(0, 4).map((c, k) => ({ ...aTable(44 + k * 3, c, [8.45, -0.2]), verre: (F) => Mo.verreDeTable(F, 8.45, -0.2, c[2], k) })),
     // Un client qui monte, s'accoude à la galerie et redescend.
@@ -1621,7 +1621,7 @@ export function construireSaloon(p) {
     comptoir: { xClient: 0.72, xVerre: 1.4, xVerse: 1.9, yDessus: 1.17, xBarman: 3.1, xEtagere: 3.92, z0: -5.15, z1: 2.25, cafe: [3.5, 3.82], rye: -3.75, biere: 0.37 },
     poele: { x: 3.5, y: 1.0, z: 4.5 },
     sieges, piano: { x: -4.4, z: -7.45, y: 0.75, touches: [-4.4, -7.95] }, crachoirs: [[0.94, -5.0, 0.17], [0.94, 2.0, 0.17], [0.72, 3.05, 0.16]],
-    barman: gens.find((q) => q.g === 2), serveuse: gens.find((q) => q.g === 38), pianiste: gens.find((q) => q.g === 41),
+    barman: gens.find((q) => q.g === 2), serveuse: gens.find((q) => q.g === 38), pianiste: gens.find((q) => q.g === 41), pianiste2: gens.find((q) => q.g === 42),
   };
 
   // Les murs en dernier : c'est eux qui ont le dernier mot quand un meuble nous pousse.
@@ -1675,13 +1675,15 @@ export function construireSaloon(p) {
         }
         // Le plancher sous ses pieds : il suit les marches de l'escalier.
         const assisLa = q.y !== undefined && !q.chemin && !q.pilote;
+        // Un pianiste qui se lève marche debout ; rassis, il reprend la pose.
+        if (q.dossier) q.f.assis = !q.pilote;
         const yVise = assisLa ? q.y : solSous(solides, q.xc, q.zc, q.yc + 0.34);
         q.yc += (yVise - q.yc) * Math.min(1, dt * 12);
         /* Tous regardent ce qui les occupe. Quand on passe, la plupart continuent ; certains nous suivent des yeux, quelques-uns se tournent
            (perso.js, regardPassant). Celui qu'une envie mène, celui qui marche, le pianiste, ne lèvent pas le nez. */
         const ex = corps.x - q.xc, ez = corps.z - q.zc;
         const memeEtage = Math.abs(corps.y - q.yc) < 1;
-        const occupe = Boolean(q.pilote || vx || vz) || q === envies.pianiste;
+        const occupe = Boolean(q.pilote || vx || vz) || q === envies.pianiste || q === envies.pianiste2;
         const fx0 = q.face ? q.face[0] - q.xc : 0, fz0 = q.face ? q.face[1] - q.zc : 0;
         const regard = regardPassant(q.regardP ||= {}, ex, ez, memeEtage ? Math.hypot(ex, ez) : 1e9, fx0, fz0, occupe, dt);
         q.f.oeil = regard === 1 ? [corps.x, corps.z] : null;

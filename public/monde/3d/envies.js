@@ -1,6 +1,6 @@
 /* Armadillo en 3D — les envies : ce que le perso fait de ses mains, repris du Kafmonde 2D (bar.js, saloon-carte.js, maps/saloon.js, maps/armagare.js) et rapproché du vrai Armadillo.
    Au saloon, on commande au comptoir : le barman va prendre la bouteille sur l'arrière-bar (la cafetière sur le poêle), verse, fait glisser le verre jusqu'à nous ; on le boit d'un geste, le verre vide reste sur le comptoir jusqu'à ce qu'il le reprenne.
-   On s'assoit à une table : la serveuse apporte l'assiette et les couverts, ou le verre. On demande un air au pianiste, on finit par prendre sa place ; on vise le crachoir.
+   On s'assoit à une table : la serveuse apporte l'assiette et les couverts, ou le verre. On demande un air au pianiste (l'habituel reprend le sien, le professeur en change : pianistes.js), on prend le tabouret quand il est libre ; on vise le crachoir.
    En ville et dans les autres maisons : on s'assoit sur les bancs et les chaises, on boit à l'abreuvoir, on passe sous le bec du château d'eau.
    Une envie est une petite scène en étapes (voir jouer). Tant qu'elle dure, le module tient le perso, met ses gestes sur le dessin du Kafmonde (le verre en main, la gorgée, l'assise, le buste penché) et anime les objets 3D.
    Ce qui vient du vrai jeu (RDR1, 1911) : le verre au bar à 2 $, servi d'une bouteille d'alcool brun sans étiquette ; cinq ou six verres d'affilée et l'on titube ; le poker dans l'arrière-salle.
@@ -12,6 +12,8 @@ import * as P from "./plan.js";
 import { solSous } from "./physique.js";
 import * as V from "./vaisselle.js";
 import { DOSSIER_CHAISE, DOSSIER_BANC } from "./perso.js";
+import { PIANO, majPiano, demanderAir, joueurAuPiano, ouEst, gesteAuPiano } from "./pianistes.js";
+import { VIE } from "./directeur.js";
 
 const TAU = Math.PI * 2;
 const borne = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -239,7 +241,8 @@ export function creerEnvies(o) {
   let enAttente = null;     // un plat commandé au comptoir, à servir à table
   let cadre = null, avantCadre = null;
   const vides = [];         // ce qui reste sur le comptoir et les tables : { g, x, z, depuis, monde }
-  let piano = { demandes: 0, parti: false, notes: [], prochaine: 0, depuis: 0 };
+  // Les notes qui montent du piano ; qui joue, et quand, c'est pianistes.js (PIANO).
+  let piano = { notes: [], prochaine: 0 };
 
   const sceneDu = () => (monde ? monde.scene : ville);
   const solidesDu = () => (monde ? monde.solides : solidesVille);
@@ -438,7 +441,8 @@ export function creerEnvies(o) {
     Object.assign(corps, { x, z, y, yVu: y, solVu: y, solY: y, vx: 0, vy: 0, vz: 0 });
     tenu = null;
     finCadre();
-    if (s.piano) pianisteRevient();
+    // Du tabouret : le piano se tait, le pianiste dont c'est le tour ne tardera pas.
+    if (s.piano) joueurAuPiano(false);
     if (s.table) serveuseRepart();
   }
 
@@ -801,31 +805,64 @@ export function creerEnvies(o) {
     jouer("boire", etapes, () => { geste.boisson = null; geste.table = false; verre.visible = true; });
   }
 
-  // Le piano : on demande un air ; à la quatrième demande, le pianiste va boire un coup et l'on prend sa place.
+  /* Le piano (pianistes.js) : on demande un air au pianiste. L'habituel reprend le sien, plus fort ; à la quatrième demande, il va bouder au comptoir,
+     et le tabouret est libre. Le professeur passe à l'air suivant et dit lequel. */
   function auPiano() {
-    const s = S(), pi = s.pianiste;
-    piano.demandes += 1;
+    const r = demanderAir(PIANO.ms);
+    if (!r) return;
     piano.prochaine = 0;
-    if (piano.demandes < 3) bulle(auHasard(["Un autre ? Comme tu veux.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."]), teteDe(pi));
-    else if (piano.demandes === 3) bulle("Encore une, et je m'en vais.", teteDe(pi));
-    else {
-      piano.parti = true;
-      piano.depuis = horloge;
-      bulle("Tiens, joue, toi. Je vais boire un coup.", teteDe(pi), 3);
-      mener(pi, 0.45, -4.4, [1.5, -4.4], 1.3);
-    }
-    // Un air nouveau : les notes repartent de plus belle.
+    bulle(r.texte, teteDe(r.qui === "habituel" ? S().pianiste : S().pianiste2), r.reponse === "chasse" ? 3 : 2.6);
+    // Un air repris : les notes repartent de plus belle.
     for (let k = 0; k < 5; k += 1) lancerNote(k * 0.12);
   }
-  function pianisteRevient() {
-    const pi = S()?.pianiste;
-    if (!pi || enCours("pianiste")) return;
-    piano.demandes = 0;
-    jouer("pianiste", [
-      { duree: 2 },
-      { debut: () => mener(pi, -4.4, -7.43, [-4.4, -9], 1.2), jusqua: () => pi.pilote?.la },
-      { fin: () => { liberer(pi); piano.parti = false; bulle("Merci de l'avoir gardé chaud.", teteDe(pi), 2.4); } },
-    ]);
+  /* Où sont les deux pianistes, d'après l'état du piano : au piano (et ses mains jouent), en chemin, au comptoir (l'habituel, qui boude), dehors.
+     Les chemins vont du tabouret au comptoir (au nord de la grande table) et aux battants (par l'allée de la serveuse, entre les tables). */
+  const CHEMINS = {
+    habituel: [[-4.4, -7.45], [-3.5, -6.6], [-0.7, -5.45], [0.45, -4.6]],
+    second: [[-4.4, -7.45], [-3.7, -6.5], [-3.6, -2.4], [-3.4, 2.6], [-4.86, 4.12]],
+  };
+  function surChemin(ch, k) {
+    let L = 0;
+    for (let i = 1; i < ch.length; i += 1) L += Math.hypot(ch[i][0] - ch[i - 1][0], ch[i][1] - ch[i - 1][1]);
+    let reste = borne(k, 0, 1) * L;
+    for (let i = 1; i < ch.length; i += 1) {
+      const l = Math.hypot(ch[i][0] - ch[i - 1][0], ch[i][1] - ch[i - 1][1]);
+      if (reste <= l || i === ch.length - 1) { const u = l ? Math.min(1, reste / l) : 1; return [ch[i - 1][0] + (ch[i][0] - ch[i - 1][0]) * u, ch[i - 1][1] + (ch[i][1] - ch[i - 1][1]) * u]; }
+      reste -= l;
+    }
+    return ch[ch.length - 1];
+  }
+  function placerPianistes() {
+    const s = S();
+    for (const qui of ["habituel", "second"]) {
+      const q = qui === "habituel" ? s.pianiste : s.pianiste2;
+      if (!q) continue;
+      const o = ouEst(qui), ch = CHEMINS[qui];
+      let absent = false;
+      q.f.jeu = null;
+      if (o.ou === "piano") {
+        q.pilote = null;
+        q.xc = ch[0][0];
+        q.zc = ch[0][1];
+        const g = gesteAuPiano(qui, PIANO.ms);
+        // Les mains vont au clavier : là où il est, le long du piano (perso.js les place à l'écran, tenues.js les dessine).
+        if (g) q.f.jeu = { ...g, clavier: s.piano.touches, long: [1, 0] };
+      } else if (o.ou === "marche") {
+        // Le long du chemin, de son bout (le tabouret, k = 0) à l'autre ; il regarde où il va.
+        const k = o.vers === "piano" ? 1 - o.k : o.k, k2 = o.vers === "piano" ? k - 0.04 : k + 0.04;
+        const [x, z] = surChemin(ch, k), [fx, fz] = surChemin(ch, k2);
+        q.pilote = { x, z, face: [fx + (fx - x) * 10, fz + (fz - z) * 10], vit: 6, la: false };
+      } else if (o.ou === "bar") {
+        const [x, z] = ch[ch.length - 1];
+        q.pilote = { x, z, face: [x + 1, z], vit: 1.2, la: false };
+      } else absent = true;
+      // Au comptoir, il boit (saloon-dedans.js lui met le verre en main) ; ailleurs, plus de verre.
+      const boit = o.ou === "bar" ? "whisky" : null;
+      if (q.boit !== boit) { q.boit = boit; if (!boit) q.f.person.drink = null; }
+      if (absent !== Boolean(q.absent)) { q.absent = absent; q.f.montrer(!absent); q.vu = !absent; }
+    }
+    // Ce qu'ils disent en arrivant au piano : seulement si l'on est là pour l'entendre.
+    while (PIANO.dits.length) { const d = PIANO.dits.shift(); bulle(d.texte, teteDe(d.qui === "habituel" ? s.pianiste : s.pianiste2), 2.6); }
   }
   function lancerNote(retard = 0) {
     const s = S();
@@ -838,13 +875,11 @@ export function creerEnvies(o) {
   }
   function majNotes(dt) {
     const s = S();
-    // Le pianiste joue toujours un peu ; on joue, nous, un peu plus fort.
-    const joue = s && (!piano.parti || assis?.piano);
-    // Si l'on n'a pas pris sa place au bout d'une demi-minute, ou qu'on est parti loin du piano, le pianiste revient.
-    if (s && piano.parti && !assis?.piano && horloge - piano.depuis > 8 && (horloge - piano.depuis > 30 || Math.hypot(corps.x - s.piano.x, corps.z - s.piano.z) > 6)) pianisteRevient();
-    if (joue) {
+    // Les notes montent tant que quelqu'un joue : l'habituel en fait monter plus (il tape), le perso aussi.
+    const qui = s && PIANO.qui;
+    if (qui) {
       piano.prochaine -= dt;
-      if (piano.prochaine <= 0) { lancerNote(); piano.prochaine = assis?.piano ? 0.45 : 1.3 + Math.random(); }
+      if (piano.prochaine <= 0) { lancerNote(); piano.prochaine = qui === "joueur" ? 0.45 : qui === "habituel" ? 0.7 + 0.5 * Math.random() : 1.3 + Math.random(); }
     }
     for (let i = piano.notes.length - 1; i >= 0; i -= 1) {
       const n = piano.notes[i], u = n.userData;
@@ -1019,9 +1054,10 @@ export function creerEnvies(o) {
         const p = S().piano;
         const d = Math.hypot(p.x - x, p.z + 0.35 - z);
         if (d > 1.1 || corps.y > 0.3) return null;
-        if (piano.parti && !S().pianiste.pilote?.la) return null;
-        if (piano.parti) return { d, texte: "F pour t'asseoir au piano", faire: () => asseoir({ x: p.x, z: p.z, y: p.y, fx: 0, fz: -1, piano: true }) };
-        return { d, texte: "F pour demander un air", faire: auPiano };
+        // Quelqu'un joue : on lui demande un air. Le tabouret libre (personne ne vient ni ne s'en va) : on s'y assoit, et l'on joue.
+        if (PIANO.qui && PIANO.qui !== "joueur") return { d, texte: PIANO.qui === "habituel" ? "F pour lui demander un autre air" : "F pour demander un air", faire: auPiano };
+        if (!PIANO.qui && !PIANO.vient) return { d, texte: "F pour t'asseoir au piano", faire: () => asseoir({ x: p.x, z: p.z, y: p.y, fx: 0, fz: -1, piano: true }, () => joueurAuPiano(true)) };
+        return null;
       }
       case "crachoir": {
         const [cx, cz] = l.c;
@@ -1062,7 +1098,7 @@ export function creerEnvies(o) {
     if (s) {
       // La cafetière sur le poêle : elle y est toujours, le barman la prend pour servir le café.
       cafetiere = poser(objet("cafetiere"), s.poele.x - 0.05, s.poele.y, s.poele.z - 0.1, 0.4);
-      piano = { demandes: 0, parti: false, notes: [], prochaine: 0.5, depuis: 0 };
+      piano = { notes: [], prochaine: 0.5 };
     }
   }
   function changeDeMonde() {
@@ -1070,7 +1106,7 @@ export function creerEnvies(o) {
     fermerMenu();
     actes.length = 0;
     tenu = null;
-    if (assis) { assis = null; moi.body.sit = false; corps.dossier = null; }
+    if (assis) { if (assis.piano) joueurAuPiano(false); assis = null; moi.body.sit = false; corps.dossier = null; }
     geste.boisson = null;
     geste.table = false;
     geste.penche = 0;
@@ -1082,7 +1118,7 @@ export function creerEnvies(o) {
     for (const n of piano.notes) ote(n);
     piano.notes = [];
     enAttente = null;
-    if (mondeVu) { for (const q of ["barman", "serveuse", "pianiste"]) if (mondeVu.envies?.[q]) mondeVu.envies[q].pilote = null; }
+    if (mondeVu) { for (const q of ["barman", "serveuse", "pianiste", "pianiste2"]) if (mondeVu.envies?.[q]) mondeVu.envies[q].pilote = null; }
     mondeVu = monde;
     preparerMonde();
   }
@@ -1147,6 +1183,8 @@ export function creerEnvies(o) {
     maj(dt, now, mondeActuel, etat) {
       horloge += dt;
       maintenant = now;
+      // Le piano du saloon vit aussi quand on n'y est pas : ses pianistes vont et viennent, ses airs se suivent (pianistes.js).
+      majPiano(dt, performance.timeOrigin + now, VIE.heure);
       monde = mondeActuel || null;
       if (monde !== mondeVu) changeDeMonde();
       for (const a of actes) if (!a.fini) derouler(a, dt);
@@ -1161,7 +1199,7 @@ export function creerEnvies(o) {
           if (r && r.d < md) { md = r.d; lieuProche = r; }
         }
       }
-      if (S()) { majNotes(dt); if (Math.random() < dt) debarrasser(); }
+      if (S()) { placerPianistes(); majNotes(dt); if (Math.random() < dt) debarrasser(); }
       appliquerGeste(now);
       majCadre(dt);
       majBulles();

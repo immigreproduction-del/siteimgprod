@@ -7,7 +7,7 @@
    ouverture, et rien ne tourne à chaque image. Le haut du fichier ne dépend ni du navigateur ni de Three.js (les essais le lisent dans node). */
 
 // Les modules qui rangent des réglages. Un nouveau module qui exporte un REGLAGES_* s'ajoute ici : tous ses REGLAGES_* viennent alors au panneau.
-export const MODULES = ["rendu", "ciel", "meteo", "scenes", "cadres", "scene", "cavaliere", "portes", "portails", "routes", "directeur"];
+export const MODULES = ["rendu", "ciel", "meteo", "scenes", "cadres", "scene", "cavaliere", "portes", "portails", "routes", "directeur", "pianistes"];
 
 // L'ordre et le titre des groupes : d'abord ce qui fait l'image, puis la caméra, puis la ville. Un groupe inconnu vient à la fin, sous son nom.
 export const TITRES = {
@@ -24,6 +24,7 @@ export const TITRES = {
   REGLAGES_PORTAILS: "La porte du saloon (le dedans vu de la rue)",
   REGLAGES_ROUTES: "Les routes et le pays",
   REGLAGES_VIE: "La vie de la ville",
+  REGLAGES_PIANO: "Le piano du saloon (ses pianistes, jusqu'où on l'entend)",
 };
 
 // Ce qu'un choix du panneau R tient déjà, avec sa touche et sa mémoire (la transition, touche P ; dedans en cavalière, touche I) : pas en double ici.
