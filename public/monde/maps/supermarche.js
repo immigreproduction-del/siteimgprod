@@ -359,7 +359,7 @@
       // À un arrêt où il se sert : le meuble s'ouvre et le produit vole jusqu'à lui (puis dans son chariot).
       const tookKey = `${at.lap}-${at.idx}`;
       if (!at.moving && at.leg.take && n.took !== tookKey) {
-        if (n.took !== undefined && at.since < 1) startTake({ npc: n }, at.leg.take[0], at.leg.take[1], t - at.since + 0.4, 0, at.x);
+        if (at.since < 1) startTake({ npc: n }, at.leg.take[0], at.leg.take[1], t - at.since + 0.4, 0, at.x);
         n.took = tookKey;
       }
       // En caisse : ses articles passent un à un du chariot au tapis ; ensuite il repart avec un sac en papier.
@@ -551,10 +551,11 @@
     { x1: 116, x2: 220, y1: 210, y2: 548, hinge: 1 },
     { x1: 222, x2: 305, y1: 238, y2: 536, hinge: 1 },
   ];
-  // Le bord avant et le bord arrière de chaque vitre de congélateur (de gauche à droite).
+  // Les vitres bombées des deux congélateurs, relevées sur l'illustration : le haut (back) et le bas (front) du
+  // verre, de gauche à droite, et seam, où la vitre de gauche rejoint celle de droite (fraction de la longueur).
   const LIDS = {
-    lidL: { front: [[10, 600], [120, 588], [224, 614]], back: [[10, 562], [120, 552], [224, 580]] },
-    lidR: { front: [[230, 572], [330, 560], [408, 588]], back: [[230, 536], [330, 526], [408, 548]] },
+    lidL: { back: [[2, 586], [60, 574], [110, 566], [150, 562], [195, 566], [214, 578]], front: [[40, 628], [62, 640], [140, 624], [225, 606]], seam: 0.68 },
+    lidR: { back: [[178, 556], [230, 545], [277, 538], [310, 534], [350, 540], [392, 560]], front: [[232, 606], [300, 590], [360, 576], [408, 566]], seam: 0.45 },
   };
   const SHAKES = { epicerie: [478, 250, 214, 272], boulangerie: [462, 370, 156, 166], primeurs: [998, 410, 248, 240] };
   const open = {};    // part → 0 (fermé) … 1 (grand ouvert)
@@ -668,35 +669,78 @@
     });
   }
 
-  // Une vitre de congélateur qui coulisse : le froid se montre là où elle s'est ouverte.
+  // Une vitre de congélateur qui coulisse : la vitre de gauche glisse par-dessus sa voisine ; là où elle était, le froid se montre et la buée monte.
   function lids(c, t) {
     for (const [part, lid] of Object.entries(LIDS)) {
       const k = open[part] || 0;
       if (k < 0.01) continue;
-      const slide = 0.45 * k;
+      const move = Math.min(lid.seam, 1 - lid.seam) * ease(Math.min(1, k));
+      // Le déplacement : la moyenne de celui du haut et du bas du verre (il suit la pente du meuble).
+      const shift = (points) => {
+        const [x0, y0] = lerpPts(points, 0);
+        const [x1, y1] = lerpPts(points, move);
+        return [x1 - x0, y1 - y0];
+      };
+      const [bx, by] = shift(lid.back);
+      const [fx2, fy2] = shift(lid.front);
+      const dx = (bx + fx2) / 2;
+      const dy = (by + fy2) / 2;
+      // L'ouverture : le froid, sans le reflet du verre.
       c.save();
-      c.globalCompositeOperation = "lighter";
-      lidQuad(c, lid, 0.02, 0.02 + slide);
-      c.fillStyle = `rgba(160, 220, 255, ${0.65 * k})`;
-      c.fill();
-      c.restore();
-      c.save();
-      lidQuad(c, lid, 0.02 + slide, 0.5 + slide);
-      c.fillStyle = "rgba(225, 244, 255, .55)";
-      c.fill();
-      c.lineJoin = "round";
-      c.strokeStyle = "#e8eef4";
-      c.lineWidth = 7;
-      c.stroke();
-      c.strokeStyle = "#2a1d33";
-      c.lineWidth = 2.4;
-      c.stroke();
+      lidQuad(c, lid, 0, move);
       c.clip();
-      c.fillStyle = "rgba(255, 255, 255, .45)";
-      const [gx, gy] = lerpPts(lid.back, 0.15 + slide);
-      c.fillRect(gx, gy - 10, 12, 80);
+      c.globalCompositeOperation = "lighter";
+      c.fillStyle = `rgba(150, 215, 255, ${0.16 * k})`;
+      c.fillRect(0, 500, 420, 160);
       c.restore();
-      if (Math.random() < k * 0.08) burst("mist", lerpPts(lid.back, 0.02 + Math.random() * slide)[0], lerpPts(lid.back, 0.2)[1] + 10, 1, t, { spread: 10, up: 50 });
+      // La vitre qui glisse, avec son cadre gris.
+      c.save();
+      c.translate(dx, dy);
+      lidQuad(c, lid, 0, lid.seam);
+      c.save();
+      c.clip();
+      // Du verre seulement : on voit toujours les produits au travers, avec deux reflets en biais.
+      c.fillStyle = "rgba(225, 244, 255, .14)";
+      c.fill();
+      c.fillStyle = "rgba(255, 255, 255, .5)";
+      for (const f of [0.18, 0.3]) {
+        const [gx, gy] = lerpPts(lid.back, f * lid.seam / 0.5);
+        c.beginPath();
+        c.moveTo(gx, gy + 4);
+        c.lineTo(gx + 8, gy + 4);
+        c.lineTo(gx + 20, gy + 50);
+        c.lineTo(gx + 12, gy + 50);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+      c.lineJoin = "round";
+      c.strokeStyle = "rgba(42, 29, 51, .6)";
+      c.lineWidth = 1.6;
+      c.stroke();
+      // Les deux montants de la vitre (gris, cernés), bien visibles : celui de gauche montre où s'ouvre le meuble.
+      c.lineCap = "round";
+      for (const f of [0, lid.seam]) {
+        const [ax, ay] = lerpPts(lid.back, f);
+        const [ex, ey] = lerpPts(lid.front, f);
+        c.beginPath();
+        c.moveTo(ax, ay);
+        c.lineTo(ex, ey);
+        c.strokeStyle = "#2a1d33";
+        c.lineWidth = 7;
+        c.stroke();
+        c.strokeStyle = "#9eabb9";
+        c.lineWidth = 4;
+        c.stroke();
+        c.strokeStyle = "rgba(255, 255, 255, .7)";
+        c.lineWidth = 1.2;
+        c.stroke();
+      }
+      c.restore();
+      if (Math.random() < k * 0.1) {
+        const [mx, my] = lerpPts(lid.back, Math.random() * move);
+        burst("mist", mx, my + 14, 1, t, { spread: 10, up: 50 });
+      }
     }
   }
 
