@@ -471,4 +471,33 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(yChariot > 398, `le chariot se range au sud de la rue, devant le magasin (y = ${yChariot.toFixed(0)})`);
 }
 
+// Un mur percé de trois fenêtres au même appui (le balcon du saloon, capture 57) : earcut tire une arête le long de la rangée, qui passe
+// sur les coins des autres fenêtres. Une fois coupée, aucun sommet n'est plus posé au milieu d'une arête : tordu, le mur ne s'ouvre pas.
+{
+  const vendor = new URL("../public/monde/3d/vendor/three.module.min.js", import.meta.url).href;
+  const THREE = await import(vendor);
+  const texte = source("kit").replace(/^import \* as THREE from .*$/m, `import * as THREE from "${vendor}";`).replace(/^import \{ BRUIT \} from .*$/m, "const BRUIT = null;");
+  const K = await import(`data:text/javascript,${encodeURIComponent(texte)}`);
+  const forme = new THREE.Shape([new THREE.Vector2(-6, 3.45), new THREE.Vector2(6, 3.45), new THREE.Vector2(6, 6.8), new THREE.Vector2(-6, 6.8)]);
+  for (const u of [-4, 0, 3.2]) forme.holes.push(new THREE.Path([new THREE.Vector2(u - 0.38, 4.52), new THREE.Vector2(u - 0.38, 5.58), new THREE.Vector2(u + 0.38, 5.58), new THREE.Vector2(u + 0.38, 4.52)]));
+  const enT = (geo) => {
+    const p = geo.attributes.position, n = p.count, v = (i) => new THREE.Vector3().fromBufferAttribute(p, i);
+    let nb = 0;
+    for (let t = 0; t < n; t += 3) for (let e = 0; e < 3; e += 1) {
+      const a = v(t + e), b = v(t + ((e + 1) % 3)), ab = b.clone().sub(a);
+      for (let i = 0; i < n; i += 1) {
+        const q = v(i).sub(a), s = q.dot(ab) / ab.lengthSq();
+        if (s > 1e-3 && s < 1 - 1e-3 && q.sub(ab.clone().multiplyScalar(s)).length() < 1e-5) { nb += 1; break; }
+      }
+    }
+    return nb;
+  };
+  const brut = new THREE.ExtrudeGeometry(forme, { depth: 0.14, bevelEnabled: false });
+  assert.ok(enT(brut) > 0, "le mur brut doit avoir des jointures en T (sinon le test ne prouve rien)");
+  const net = K.sansJointuresEnT(brut);
+  assert.equal(enT(net), 0, "après coupe, aucune arête ne doit passer sur un sommet");
+  const aire = (geo) => { const p = geo.attributes.position; let s = 0; for (let t = 0; t < p.count; t += 3) { const a = new THREE.Vector3().fromBufferAttribute(p, t), b = new THREE.Vector3().fromBufferAttribute(p, t + 1), c = new THREE.Vector3().fromBufferAttribute(p, t + 2); s += b.sub(a).cross(c.sub(a)).length() / 2; } return s; };
+  assert.ok(Math.abs(aire(net) - aire(brut)) < 1e-6, "le mur couvre toujours la même surface");
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");
