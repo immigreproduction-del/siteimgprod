@@ -28,6 +28,7 @@ import { creerReperesPortes, PRESETS_PORTES, appliquerPresetPortes } from "./por
 import { creerCavaliere, REGLAGES_CAVALIERE, SOLUTIONS_CAVALIERE, serrerProfondeur } from "./cavaliere.js";
 import { creerCurseurs } from "./curseurs.js";
 import { lancerPrecalculs, precalcule } from "./precalculs.js";
+import { creerOccultation } from "./occultation.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -173,6 +174,8 @@ const sons = creerSons({ vie, camera, corps, courbe: leDecor.courbe, tunnel: () 
 await morceau("avant-plans");
 garder("relief", "grille", R.grilleDesHauteurs());
 const avantPlans = creerAvantPlans(scene);
+// Ce qui est caché derrière la gare, les maisons ou les collines ne se dessine pas (occultation.js). Ce qui coupe une maison (l'effacement) le rend douteux.
+const occultation = creerOccultation({ renderer, scene, version: () => { let s = K.GLOB.uTrouP.value.x; for (const o of occultants) s += (o.opacite ?? 1) * 7 + (o.basVu ?? 0); return s; } });
 let anime12 = lireReglage("anime12", "0") === "1", cumul12 = 0;
 K.trierCouches(scene);
 
@@ -1978,4 +1981,5 @@ window.Armadillo3D = {
 };
 window.Armadillo3D.sons = sons;
 window.Armadillo3D.curseurs = curseurs;
+window.Armadillo3D.occultation = occultation;
 window.Armadillo3D.cavaliere = { cav, REGLAGES: REGLAGES_CAVALIERE, prendre: prendreFondCavalier };
