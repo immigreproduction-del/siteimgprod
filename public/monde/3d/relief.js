@@ -1032,6 +1032,8 @@ export function grilleDesHauteurs() {
 export function poserGrilleDesHauteurs(g) {
   if (g instanceof Float32Array && g.length === (N + 1) * (N + 1)) grille = g;
 }
+// Faite ou reprise ? (Pour les essais : rien, à l'import des modules, ne doit la demander.)
+export const grilleFaite = () => grille !== null;
 export function hauteur(x, z) {
   if (Math.abs(x) <= VILLE.x && Math.abs(z) <= VILLE.z) return 0;
   if (!grille) preparer();
