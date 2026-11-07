@@ -1,10 +1,9 @@
 /* Le studio Immigré Production — l'intérieur du bâtiment en briques rouges des Toits (↓ devant sa porte, la
    porte capitonnée ramène devant). Le décor est une illustration (assets/monde/studio/salle.webp) où l'écran
    et les carreaux de la fenêtre sont troués : par l'écran passe la vidéo (screen.js), par la fenêtre le vrai
-   ciel. Le code écrit ce que l'illustration laisse vide (le logo dans la médaille, les affiches, les plaques
-   des disques d'or, ON AIR, le bandeau du titre) et fait vivre le reste : les VU-mètres et les LED de la
-   console, les membranes des enceintes et du caisson, les platines, les pads, les lampes, le frigo, la
-   grenouille ingé son de la mezzanine.
+   ciel. Le code écrit ce que l'illustration laisse vide (le logo dans la médaille, les affiches, les vraies
+   pochettes des singles dans les cadres de la mezzanine, ON AIR, le bandeau du titre) et fait vivre le reste : les VU-mètres et les LED de la
+   console, les membranes des enceintes et du caisson, les platines, les pads, les lampes, le frigo.
    Le grand écran reste éteint tant que personne n'a rien lancé (pas de musique en continu, ce n'est pas la
    boîte) ; ↓ devant la console ouvre la régie (regie.js), où l'on colle un lien YouTube : il part une fois au lieu (Maps.share), qui le relaie avec son heure, et tout le studio
    voit et entend la même vidéo au même moment, ceux qui entrent ensuite compris.
@@ -20,7 +19,7 @@
      portemanteau, les enceintes (la membrane cogne), l'ampli, la console (les LED s'affolent), le pot à
      crayons (ils volent), le fauteuil, l'écran (on te le fait remarquer), la cabine, la médaille (elle
      tourne), les platines, les pads, le clavier (un accord), l'étagère de droite (la lampe de bureau
-     dessous s'éteint), le bac de vinyles, la rambarde, le canapé, le dossier (le disque d'or au-dessus
+     dessous s'éteint), le bac de vinyles, la rambarde, le canapé, le dossier (la pochette au-dessus
      brille), les plantes, le frigo ;
    - sans touche : le clavier joue sous les pieds, les pads sonnent sous les pas, le caisson est un
      trampoline qui fait tout trembler (BOOM), les enceintes battent sur la vidéo.
@@ -258,9 +257,9 @@
     ctx.drawImage(image, 0, 0, W, Maps.H);
     if (!picked) picked = readArt(image);
     if (leaf === undefined) leaf = readLeaf(image);
+    if (bulb === undefined) bulb = readBulb(image);
     onImage(ctx, (c) => {
       posters(c);
-      plaques(c);
       if (leaf) c.drawImage(leaf.canvas, leaf.x, leaf.y, leaf.w, leaf.h);
     });
     // Le trou où passe la vidéo (screen.js la glisse sous la toile).
@@ -294,6 +293,47 @@
   // sombre, pour les repeindre par-dessus l'affiche (undefined : pas encore lu, null : illisible).
   const LEAF = [60, 200, 120, 90];
   let leaf;
+  // L'ampoule de la lampe de bureau, éteinte : les pixels jaunes de l'illustration (sous l'abat-jour), passés
+  // en verre gris sombre, pour les poser sur l'ampoule quand la lampe est coupée (undefined : pas encore lue).
+  const BULB = [1508, 560, 56, 34];
+  let bulb;
+  function readBulb(image) {
+    try {
+      const [x, y, w, h] = BULB;
+      const s = pixels(image);
+      const cw = Math.round(w * s);
+      const ch = Math.round(h * s);
+      const canvas = document.createElement("canvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const g = canvas.getContext("2d");
+      g.drawImage(image, x * s, y * s, w * s, h * s, 0, 0, cw, ch);
+      const data = g.getImageData(0, 0, cw, ch);
+      const px = data.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i];
+        const gr = px[i + 1];
+        const b = px[i + 2];
+        // Jaune et orangé chaud (l'ampoule et son bord), pas le métal noir de l'abat-jour ni le mur rouge.
+        const warm = r > 150 && gr > 95 && gr > b * 1.35 && gr > r * 0.45;
+        if (!warm) {
+          px[i + 3] = 0;
+          continue;
+        }
+        // On garde le modelé de l'ampoule (plus claire au centre), en gris bleuté éteint.
+        const light = (r + gr) / 510;
+        px[i] = 44 + 40 * light;
+        px[i + 1] = 40 + 38 * light;
+        px[i + 2] = 52 + 44 * light;
+        px[i + 3] = 255;
+      }
+      g.putImageData(data, 0, 0);
+      return { canvas, x, y, w, h };
+    } catch {
+      return null;
+    }
+  }
+
   function readLeaf(image) {
     try {
       const [x, y, w, h] = LEAF;
@@ -424,18 +464,91 @@
     Ink.signText(c, "LOGISTICS", x3 + w3 / 2, y3 + 72, { size: 14, color: "#ffd23e", seed: 10, line: 2.6 });
   }
 
-  // Les plaques sous les disques d'or : trois sons de la maison.
+  // La plaque sous un cadre : le titre du son, rapetissé pour tenir sur la plaque (et coupé s'il le faut).
   const DISC_TITLES = ["OUGA x REVIVE", "LPS 2", "AEEM"];
-  function plaques(c) {
-    DISCS.forEach(([x], i) => {
-      c.save();
-      c.font = `700 8px ${SIGN}`;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillStyle = "#3a2a10";
-      c.fillText(DISC_TITLES[i], x + 1, 168);
-      c.restore();
-    });
+  const PLAQUE_W = 46;
+  function plaque(c, x, title) {
+    let text = String(title).toUpperCase();
+    c.save();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#3a2a10";
+    let size = 8;
+    c.font = `700 ${size}px ${SIGN}`;
+    while (size > 5 && c.measureText(text).width > PLAQUE_W) {
+      size -= 0.5;
+      c.font = `700 ${size}px ${SIGN}`;
+    }
+    while (text.length > 3 && c.measureText(text).width > PLAQUE_W) text = `${text.slice(0, -2).trimEnd()}…`;
+    c.fillText(text, x + 1, 168);
+    c.restore();
+  }
+
+  // ---------- Les pochettes des singles ----------
+  // Les trois cadres de la mezzanine montrent de vraies pochettes des sons d'Immigré Production (le catalogue
+  // SoundCloud du site, /api/tracks, chaque pochette une seule fois) : trois autres chaque jour, changées à
+  // minuit heure de Paris, le même tirage pour tout le monde. Tant qu'elles ne sont pas là (catalogue
+  // injoignable, image pas encore chargée), le disque d'or de l'illustration reste, avec son titre d'origine.
+  const PARIS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
+  const parisDay = () => Math.round(Date.parse(`${PARIS_DAY.format(new Date())}T00:00:00Z`) / 86400000);
+  const COVER = 72;   // le côté d'une pochette, dans le fond sombre du cadre (coordonnées de l'image)
+  let singles = null; // [{ title, art }], trié par pochette pour que tout le monde tire dans le même ordre
+  let wall = { day: -1, count: -1, covers: [], checked: -99 };
+  function loadSingles() {
+    if (singles) return;
+    singles = [];
+    fetch("/api/tracks")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        const seen = new Set();
+        for (const track of data?.tracks || []) {
+          const art = String(track.artwork || "");
+          if (!/^https:\/\/i\d\.sndcdn\.com\/artworks-/.test(art) || seen.has(art)) continue;
+          seen.add(art);
+          singles.push({ title: String(track.title || "").trim(), art: art.replace("-t500x500.", "-t300x300.") });
+        }
+        singles.sort((a, b) => (a.art < b.art ? -1 : 1));
+      })
+      .catch(() => {});
+  }
+  // Les pochettes du jour (on regarde l'heure de Paris toutes les 10 s, pour changer à minuit pile).
+  function todaysCovers(t) {
+    loadSingles();
+    if (t - wall.checked < 10 && wall.count === singles.length) return wall.covers;
+    wall.checked = t;
+    const day = parisDay();
+    if (day === wall.day && wall.count === singles.length) return wall.covers;
+    const rand = seeded(day * 7919 + 13);
+    const pool = singles.slice();
+    const covers = [];
+    while (covers.length < DISCS.length && pool.length) {
+      const pick = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.decoding = "async";
+      img.src = pick.art;
+      covers.push({ title: pick.title, img });
+    }
+    wall = { day, count: singles.length, covers, checked: t };
+    return covers;
+  }
+  // Une pochette posée dans le cadre : un liseré sombre, une ombre portée dans le fond, un léger vernis.
+  function drawCover(c, img, x, y) {
+    const h = COVER / 2;
+    c.save();
+    c.fillStyle = "rgba(0, 0, 0, .45)";
+    c.fillRect(x - h + 2, y - h + 3, COVER, COVER);
+    c.drawImage(img, x - h, y - h, COVER, COVER);
+    const gloss = c.createLinearGradient(x - h, y - h, x + h, y + h);
+    gloss.addColorStop(0, "rgba(255, 255, 255, .14)");
+    gloss.addColorStop(0.45, "rgba(255, 255, 255, 0)");
+    gloss.addColorStop(1, "rgba(0, 0, 0, .12)");
+    c.fillStyle = gloss;
+    c.fillRect(x - h, y - h, COVER, COVER);
+    c.lineWidth = 2;
+    c.strokeStyle = "#141018";
+    c.strokeRect(x - h, y - h, COVER, COVER);
+    c.restore();
   }
 
   // ---------- Bulles et petites particules ----------
@@ -945,13 +1058,15 @@
     shine(c, x, y, face - 0.5, t, 11);
   }
 
-  // Un reflet qui balaie un disque doré, de temps en temps (period s), ou tout de suite (kicked).
-  function shine(c, x, y, r, t, period, kicked = -99) {
+  // Un reflet qui balaie un disque doré (ou une pochette carrée), de temps en temps (period s), ou tout de
+  // suite (kicked).
+  function shine(c, x, y, r, t, period, kicked = -99, square = false) {
     const p = kicked >= 0 && kicked < 1.1 ? kicked / 1.1 : ((t + x * 0.013) % period) / 1.1;
     if (p > 1) return;
     c.save();
     c.beginPath();
-    c.arc(x, y, r, 0, TAU);
+    if (square) c.rect(x - r, y - r, r * 2, r * 2);
+    else c.arc(x, y, r, 0, TAU);
     c.clip();
     c.globalCompositeOperation = "screen";
     const sx = x - r * 1.6 + p * r * 3.2;
@@ -966,11 +1081,18 @@
     c.restore();
   }
 
-  // Les disques d'or : ils brillent chacun leur tour, et tout de suite quand on se tient sous eux.
+  // Les cadres : la pochette du jour (ou le disque d'or tant qu'elle n'est pas là) et son titre ; ils
+  // brillent chacun leur tour, et tout de suite quand on se tient sous eux.
   function discs(c, t) {
+    const covers = todaysCovers(t);
     DISCS.forEach(([x, y], i) => {
       const age = since(`disc${i}`, t);
-      shine(c, x, y, DISC_R, t, 8 + i * 1.3, age);
+      const cover = covers[i];
+      const ready = Boolean(cover?.img.complete && cover.img.naturalWidth);
+      if (ready) drawCover(c, cover.img, x, y);
+      plaque(c, x, ready ? cover.title : DISC_TITLES[i]);
+      if (ready) shine(c, x, y, COVER / 2, t, 8 + i * 1.3, age, true);
+      else shine(c, x, y, DISC_R, t, 8 + i * 1.3, age);
       if (age < 0.9) {
         c.save();
         c.globalAlpha = 1 - age / 0.9;
@@ -998,13 +1120,21 @@
   function deskLamp(c, t) {
     boing(c, picked?.lamp, "desklamp", t, 0.12);
     if (!lampOn(t)) {
+      // Éteinte : la lueur peinte sur le mur s'efface en douceur (un dégradé sans bord), et l'ampoule devient grise.
+      const [bx, by] = LAMP.bulb;
       c.save();
       c.globalCompositeOperation = "multiply";
-      c.fillStyle = "rgba(90, 70, 90, .55)";
-      c.beginPath();
-      c.ellipse(LAMP.bulb[0], LAMP.bulb[1] + 40, 90, 70, 0, 0, TAU);
-      c.fill();
+      c.translate(bx - 4, by + 26);
+      c.scale(1.25, 1);
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, 96);
+      g.addColorStop(0, "rgba(70, 52, 84, .62)");
+      g.addColorStop(0.45, "rgba(70, 52, 84, .4)");
+      g.addColorStop(0.8, "rgba(70, 52, 84, .12)");
+      g.addColorStop(1, "rgba(70, 52, 84, 0)");
+      c.fillStyle = g;
+      c.fillRect(-96, -96, 192, 192);
       c.restore();
+      if (bulb) c.drawImage(bulb.canvas, bulb.x, bulb.y, bulb.w, bulb.h);
       return;
     }
     c.save();
@@ -1027,15 +1157,6 @@
     drawPiece(c, piece);
     c.restore();
   }
-
-  // ---------- La grenouille ingé son ----------
-
-  // Elle traîne sur la mezzanine, casque sur les oreilles, et commente.
-  const FROGS = [window.WorldFrogs.create({
-    spots: [[P(870), P(MEZZ)], [P(1000), P(MEZZ)], [P(1200), P(MEZZ)], [P(1480), P(MEZZ)]],
-    range: [P(850), P(1525)], music: true, hat: "headphones", shirt: "#c8282e",
-    lines: ["monte le son", "c'est une prod Immigré ça", "touche pas à mes faders", "le kick il tape", "on refait une prise ?", "t'as la voix aujourd'hui", "le caisson, doucement", "OUGA OUGA"],
-  })];
 
   // ---------- Ce qu'on peut faire avec le décor ----------
   // Les touches de chacun partent avec ses gestes : un appui sur ↓ devant le micro se voit chez tout le
@@ -1541,10 +1662,6 @@
       sub(c, t);
     });
     veil(ctx, t);
-    for (const frog of FROGS) {
-      frog.update(dt, t, crowd);
-      frog.draw(ctx, t);
-    }
   }
 
   // ---------- Devant : la canette, les particules, la nuit, les bulles ----------
