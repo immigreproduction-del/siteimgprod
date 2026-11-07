@@ -288,7 +288,7 @@ export function creerReperesPortes({ PIECES, sol, occultants = () => [] }) {
     for (const r of bords) montrer(r, false);
     for (const d of liste || []) { if (d.contour) d.contour.visible = false; if (d.seuil) d.seuil.visible = false; }
   }
-  let derniere = null, avant = performance.now();
+  let derniere = null, avant = performance.now(), tour = 0;
 
   return {
     dehors,
@@ -304,6 +304,8 @@ export function creerReperesPortes({ PIECES, sol, occultants = () => [] }) {
       const yP = corps.yVu ?? corps.y;
       const now = performance.now(), dt = Math.min(0.1, (now - avant) / 1000);
       avant = now;
+      // On ne regarde ce qui cache chaque porte qu'une image sur trois (à tour de rôle) : le contour vient en un quart de seconde, ça ne se voit pas.
+      tour = (tour + 1) % 3;
       const occ = occultants(piece) || [];
       // Les distances, et le côté de la caméra.
       for (const d of liste) d.d = Math.hypot(corps.x - d.x, corps.z - d.z) + Math.max(0, Math.abs(yP - d.y) - 1) * 3;
@@ -321,7 +323,7 @@ export function creerReperesPortes({ PIECES, sol, occultants = () => [] }) {
            ne dit rien ; il s'efface. */
         const fondu = k * Math.min(1, Math.max(0, (d.d - 1.2) / 1.5)) * Math.min(1, Math.max(0, (Math.abs(face) - 0.25) / 0.3));
         // Vraiment cachée (partCachee) : le contour vient et s'en va en un quart de seconde ; un escalier n'a pas de cadre.
-        const cachee = !d.escalier && R.contour.v > 0.5 && fondu > 0.01 && partCachee(d, C, occ, cote, !piece) >= R.partCachee.v * (d.vuCache > 0.5 ? 0.7 : 1);
+        const cachee = !d.escalier && R.contour.v > 0.5 && fondu > 0.01 && (d.partC = (tour + d.d * 7) % 3 < 1 || d.partC === undefined ? partCachee(d, C, occ, cote, !piece) : d.partC) >= R.partCachee.v * (d.vuCache > 0.5 ? 0.7 : 1);
         d.vuCache = Math.max(0, Math.min(1, (d.vuCache || 0) + (cachee ? dt : -dt) * 4));
         d.contour.visible = d.vuCache > 0.01;
         if (d.contour.visible) {
