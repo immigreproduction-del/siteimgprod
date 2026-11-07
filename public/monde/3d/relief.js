@@ -5,8 +5,23 @@
    au sud-est Coot's Chapel et le lac Don Julio ; au sud Two Crows, le canyon qui descend à la rivière San Luis, Del Lobo Rock les pieds dans l'eau ;
    au sud-ouest la voie vers Mercer Station, Fort Mercer dans sa plaine, Plainview et ses derricks ; à l'ouest Odd Fellow's Rest, Ridgewood Farm, puis Gaptooth Ridge.
    Partout dans la plaine, des tas de gros blocs ronds (les affleurements : de vrais rochers, voir tasDeBlocs) et de l'herbe sèche par plaques (couvert).
-   Vu des rues, comme dans l'intro de RDR1 : à l'est, au bout de la grande rue, une haute crête de roche toute proche, derrière les dernières maisons ;
-   à l'ouest, au-delà de la gare, une plaine de broussailles, des collines basses et rondes, et un horizon lointain presque plat. */
+   Vu des rues, comme sur les vues plongeantes de RDR2 et de RDR1 (captures 60 et 63) : à l'est, à un demi-kilomètre, une longue falaise continue,
+   le rebord des hautes terres de Hennigan's Stead (FALAISE_EST), avec à sa gauche, au nord-est, une grosse colline boisée (COLLINE) ;
+   à l'ouest, au-delà de la gare, une plaine de broussailles, puis les collines de Springs, et un horizon lointain presque plat.
+
+   Le calage sur la carte de RDR2 (docs/images/references/62-rdr2-carte-armadillo.webp, 1872 × 1732 px), mesuré à la passe dehors10 (CALAGE) :
+   - l'orientation : le nord en haut des deux côtés, sans rotation. Le long de la gare, la voie de la carte est droite nord-sud (x = 724 px, de 880 à
+     1140 px) comme la nôtre (x = -66 m) ; la grande rue va d'est en ouest sur les deux ;
+   - l'échelle : 1,17 m par pixel. De la voie au bout est de la grande rue, la carte a 116 px et nous 136 m ; du nord des boutiques au sud de la banque,
+     52 px et 61 m ; nos bâtiments tombent sur ceux de la carte (la banque en L sur son L, la ruine de biais sur le bâtiment de biais) ;
+   - le point d'ancrage : le pixel (724, 1008), la voie au droit de la grande rue, tombe en (-66, 3,3).
+   Les lieux relevés jadis sur la carte de RDR1 y tombent à moins de 100 m (Mercer Station, le lac, Coot's Chapel) : ils restent, sauf ceux qu'on voit
+   de la ville (Hanging Rock sur la butte, les Twin Rocks). La voie, au sud, et les routes jusqu'à un kilomètre et demi sont relevées sur la carte
+   calée (dehors10/outils : chaque trait accroché au milieu du trait sombre de la carte, puis passé en mètres). Au nord, la voie garde son tracé de RDR1
+   (l'éperon, le tunnel, la corniche : l'arrivée en train) : la carte de RDR2 la fait monter droit au nord, puis tourner en boucle. */
+export const CALAGE = { mParPixel: 1.17, rotation: 0, pixel: [724, 1008], monde: [-66, 3.3] };
+// Un point de la carte de RDR2 (en pixels), chez nous (en mètres).
+export const depuisLaCarte = ([px, py]) => [(px - CALAGE.pixel[0]) * CALAGE.mParPixel + CALAGE.monde[0], (py - CALAGE.pixel[1]) * CALAGE.mParPixel + CALAGE.monde[1]];
 
 const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mel = (a, b, t) => a + (b - a) * t;
@@ -42,9 +57,11 @@ export function fbm(x, y, oct = 4) {
    Le pays est à sa vraie place : au nord la grande falaise et les Twin Rocks à son pied ; au nord-nord-est Hanging Rock ; à l'est la mesa de Mescalero,
    Pike's Basin et MacFarlane's Ranch ; au sud-est Coot's Chapel puis le lac Don Julio ; au sud Two Crows, Riley's Charge, le canyon qui descend à la
    rivière San Luis et Del Lobo Rock sur sa rive ; au sud-ouest Mercer Station, Fort Mercer dans sa plaine, Plainview ; à l'ouest Odd Fellow's Rest,
-   Ridgewood Farm, puis Gaptooth Ridge. */
+   Ridgewood Farm, puis Gaptooth Ridge.
+   Calés sur la carte de RDR2 (CALAGE) : Coot's Chapel au bout de son chemin, Hanging Rock sur la butte que la route du nord-est contourne,
+   les Twin Rocks au nord de leur crête de roche, le lac un peu plus à l'est. */
 export const LIEUX = {
-  chapelle: { x: 384, z: 314, nom: "Coot's Chapel" },
+  chapelle: { x: 410, z: 292, nom: "Coot's Chapel" },
   corbeaux: { x: -222, z: 560, nom: "Two Crows" },
   riley: { x: -167, z: 723, nom: "Riley's Charge" },
   mercer: { x: -851, z: 551.9, nom: "Mercer Station" }, // 2,9 m au sud de l'axe de la voie, comme son quai le veut
@@ -53,11 +70,11 @@ export const LIEUX = {
   cimetiere: { x: -946, z: 93, nom: "Odd Fellow's Rest" },
   ferme: { x: -1362, z: 149, nom: "Ridgewood Farm" },
   fort: { x: -668, z: 1003, nom: "Fort Mercer" },
-  pendu: { x: 220, z: -399, nom: "Hanging Rock" },
-  jumeauxA: { x: -440, z: -566, nom: "Twin Rocks" },
-  jumeauxB: { x: -372, z: -538, nom: "Twin Rocks" },
+  pendu: { x: 288, z: -406, nom: "Hanging Rock" },
+  jumeauxA: { x: -350, z: -572, nom: "Twin Rocks" },
+  jumeauxB: { x: -292, z: -548, nom: "Twin Rocks" },
   crotale: { x: -902, z: -458, nom: "Rattlesnake Hollow" },
-  lac: { x: 350, z: 730, nom: "Lake Don Julio" },
+  lac: { x: 410, z: 730, nom: "Lake Don Julio" },
   delLobo: { x: 154, z: 1187, nom: "Del Lobo Rock" },
   plainview: { x: -1246, z: 1410, nom: "Plainview" },
   repentance: { x: -1204, z: 847, nom: "Repentance Rock" },
@@ -67,36 +84,46 @@ export const LIEUX = {
    bloc : un gros bloc arrondi, posé (les blocs roses de Hanging Rock, de Repentance Rock) : ce sont de vrais rochers (flore.js, pierres), pas du terrain ;
    socle : un bloc qui reste dans le terrain (celui de l'arbre de la corde). */
 const FORMES = [
-  // Les Twin Rocks : deux tas de gros blocs ronds, d'une douzaine de mètres, au milieu de la plaine, au pied de la grande falaise (le repère du ranch).
-  { x: -440, z: -566, rx: 13, rz: 10, h: 12, rot: 0.4, bloc: true, s: 11 },
-  { x: -452, z: -552, rx: 8, rz: 6.5, h: 8, rot: 1.2, bloc: true, s: 12 },
-  { x: -426, z: -578, rx: 7, rz: 6, h: 6.5, rot: -0.3, bloc: true, s: 13 },
-  { x: -458, z: -577, rx: 5.5, rz: 4.5, h: 4.5, rot: 0.2, bloc: true, s: 14 },
-  { x: -372, z: -538, rx: 11, rz: 8.5, h: 10.5, rot: -0.3, bloc: true, s: 23 },
-  { x: -360, z: -526, rx: 7, rz: 5.5, h: 7, rot: 0.6, bloc: true, s: 24 },
-  { x: -385, z: -548, rx: 6, rz: 5, h: 5.5, rot: 1.4, bloc: true, s: 26 },
-  // Hanging Rock : un fond de vallon semé de gros blocs ronds et roses ; l'arbre de la corde est sur le plus haut. Derrière, au nord-est, des buttes plates.
-  { x: 222, z: -397, rx: 9, rz: 7, h: 4.5, rot: 0.3, bloc: true, socle: true, s: 19 },
-  { x: 236, z: -408, rx: 6, rz: 5, h: 3.4, rot: 1.1, bloc: true, s: 25 },
-  { x: 205, z: -386, rx: 7, rz: 5, h: 3, rot: -0.4, bloc: true, s: 27 },
-  { x: 244, z: -384, rx: 5, rz: 4, h: 2.6, rot: 0.8, bloc: true, s: 33 },
-  { x: 210, z: -414, rx: 5.5, rz: 4.5, h: 2.8, rot: 0.1, bloc: true, s: 35 },
-  { x: 262, z: -402, rx: 8, rz: 6, h: 3.8, rot: 0.6, bloc: true, s: 39 },
-  { x: 192, z: -404, rx: 4, rz: 3.5, h: 2.2, rot: 1.4, bloc: true, s: 45 },
-  { x: 300, z: -520, rx: 34, rz: 24, h: 34, rot: 0.4, talus: 0.8, s: 83 },
-  { x: 345, z: -566, rx: 28, rz: 20, h: 44, rot: 1.1, talus: 0.8, s: 89 },
-  { x: 258, z: -590, rx: 22, rz: 17, h: 28, rot: 0.2, talus: 0.9, s: 97 },
+  /* Les Twin Rocks : deux tas de gros blocs ronds, d'une douzaine de mètres, au nord de leur crête de roche (carte de RDR2 : le camp est là,
+     au bout du chemin qui fait le tour de la crête). */
+  { x: -350, z: -572, rx: 13, rz: 10, h: 12, rot: 0.4, bloc: true, s: 11 },
+  { x: -362, z: -558, rx: 8, rz: 6.5, h: 8, rot: 1.2, bloc: true, s: 12 },
+  { x: -336, z: -584, rx: 7, rz: 6, h: 6.5, rot: -0.3, bloc: true, s: 13 },
+  { x: -368, z: -583, rx: 5.5, rz: 4.5, h: 4.5, rot: 0.2, bloc: true, s: 14 },
+  { x: -292, z: -548, rx: 11, rz: 8.5, h: 10.5, rot: -0.3, bloc: true, s: 23 },
+  { x: -280, z: -536, rx: 7, rz: 5.5, h: 7, rot: 0.6, bloc: true, s: 24 },
+  { x: -305, z: -558, rx: 6, rz: 5, h: 5.5, rot: 1.4, bloc: true, s: 26 },
+  /* La crête des Twin Rocks : une arête de roche nord-sud, à trois ou quatre cents mètres au nord-ouest de la gare, de l'autre côté de la voie ;
+     les chemins en font le tour (carte de RDR2 : la tache ombrée entre les deux branches de la boucle). */
+  { x: -202, z: -390, rx: 26, rz: 100, h: 20, rot: -0.12, talus: 0.8, cime: 0.6, s: 611 },
+  { x: -172, z: -296, rx: 22, rz: 38, h: 13, rot: 0.3, talus: 0.8, cime: 0.6, s: 613 },
+  /* Hanging Rock : la butte que la route du nord-est contourne (carte de RDR2 : la petite boucle, ses courbes serrées), semée de gros blocs ronds et
+     roses ; l'arbre de la corde est sur le plus haut, au sommet. Derrière, au nord-est, la colline boisée (COLLINE, plus bas). */
+  { x: 288, z: -406, rx: 24, rz: 18, h: 14, rot: 0.15, talus: 0.7, cime: 0.62, s: 601 },
+  { x: 288, z: -397, rx: 9, rz: 7, h: 4.5, rot: 0.3, bloc: true, socle: true, s: 19 },
+  { x: 302, z: -417, rx: 6, rz: 5, h: 3.4, rot: 1.1, bloc: true, s: 25 },
+  { x: 271, z: -395, rx: 7, rz: 5, h: 3, rot: -0.4, bloc: true, s: 27 },
+  { x: 310, z: -393, rx: 5, rz: 4, h: 2.6, rot: 0.8, bloc: true, s: 33 },
+  { x: 276, z: -423, rx: 5.5, rz: 4.5, h: 2.8, rot: 0.1, bloc: true, s: 35 },
+  { x: 318, z: -411, rx: 8, rz: 6, h: 3.8, rot: 0.6, bloc: true, s: 39 },
+  { x: 258, z: -413, rx: 4, rz: 3.5, h: 2.2, rot: 1.4, bloc: true, s: 45 },
+  /* Les collines de Springs, à l'ouest, au-delà de la plaine de la gare (carte de RDR2 : les courbes serrées sous « SPRINGS ») : des dos ronds et bas ;
+     la route de l'ouest passe au pied de la première, celle de Springs au nord. */
+  { x: -420, z: -60, rx: 120, rz: 80, h: 15, rot: 0.3, talus: 1, rond: true, s: 617 },
+  { x: -590, z: 10, rx: 100, rz: 60, h: 12, rot: -0.2, talus: 1, rond: true, s: 619 },
+  { x: -440, z: -420, rx: 90, rz: 70, h: 14, rot: 0.2, talus: 0.9, rond: true, s: 621 },
+  // Au sud de la ville, entre la traverse et la voie : une ondulation large (carte de RDR2 : les courbes autour du « S » d'AUSTIN).
+  { x: 45, z: 285, rx: 110, rz: 65, h: 9, rot: 0.25, talus: 0.9, rond: true, s: 623 },
   // Two Crows : un affleurement, à côté de la ruine.
   { x: -184, z: 610, rx: 56, rz: 30, h: 20, rot: 0.25, talus: 0.9, cime: 0.6, s: 29 },
-  // Pike's Basin : des badlands, des arêtes tordues et des buttes rongées entre des ravins, au nord-est, au-dessus de la route de MacFarlane.
+  /* Pike's Basin : des badlands, des arêtes tordues et des buttes rongées entre des ravins, au nord-est, sur les hautes terres, au-dessus de la route
+     de MacFarlane. (L'aiguille qui était au bord de la plaine, à 640 m, est partie : la route y monte par la brèche de la falaise.) */
   { x: 880, z: -420, rx: 90, rz: 26, h: 26, rot: 0.5, talus: 0.6, cime: 0.62, s: 241 },
   { x: 1010, z: -350, rx: 70, rz: 22, h: 30, rot: -0.4, talus: 0.6, cime: 0.6, s: 243 },
   { x: 1180, z: -400, rx: 80, rz: 30, h: 34, rot: 0.9, talus: 0.6, s: 247 },
   { x: 1300, z: -470, rx: 60, rz: 40, h: 38, rot: 0.2, talus: 0.6, s: 251 },
   { x: 960, z: -500, rx: 50, rz: 34, h: 32, rot: 1.3, talus: 0.6, s: 257 },
   { x: 1120, z: -520, rx: 64, rz: 22, h: 26, rot: -1.1, talus: 0.6, cime: 0.62, s: 263 },
-  { x: 800, z: -330, rx: 40, rz: 18, h: 18, rot: 0.1, talus: 0.7, cime: 0.6, s: 269 },
-  { x: 640, z: -230, rx: 15, rz: 13, h: 36, rot: 0.3, talus: 0.9, cime: 0.34, s: 115 },
   // Del Lobo Rock : un gros rocher en falaises, les pieds dans la rivière, le dessus plat un peu plus haut que la rive.
   { x: 154, z: 1187, rx: 46, rz: 30, h: 50, rot: 0.5, talus: 0.35, s: 37, piedsDansLEau: true },
   // Au Mexique, de l'autre côté de la rivière, au sud-est : Mesa del Sol, Mesa de la Luna, Alta Cabeza.
@@ -168,7 +195,11 @@ export const FALAISE = { x: 382, z: -826, rx: 175, rz: 22, h: 38, rot: 2.678, ta
 /* L'épaule de l'éperon, côté est : la crête s'y épaissit, là où la voie y entre. Le tunnel en devient assez long pour que la rame entière
    y tienne au départ de l'arrivée, avec encore du noir derrière elle. La face ouest, celle de la sortie, ne bouge pas. */
 export const EPAULE = { x: 593, z: -877, rx: 70, rz: 30, h: 42, rot: 1.107, talus: 0.42, s: 199, horsProfil: true };
-FORMES.push(EPERON, FALAISE, EPAULE);
+/* La colline boisée du nord-est : sur la vue plongeante de RDR2 (60), à gauche de la falaise de l'est, une grosse colline ronde plantée d'arbres, plus
+   haute qu'elle. Couchée le long de la voie, à plus de soixante mètres de son emprise (le profil des rails, le tunnel et la corniche n'en voient rien),
+   entre la butte de Hanging Rock et l'éperon. Ses chênes : couvert. */
+export const COLLINE = { x: 470, z: -540, rx: 200, rz: 110, h: 72, rot: -0.557, talus: 0.6, rond: true, doux: true, s: 607 };
+FORMES.push(EPERON, FALAISE, EPAULE, COLLINE);
 /* Les formes rangées par cases de 128 m : une hauteur en interrogeait plus de quatre-vingts, et presque toutes valent 0, exactement, hors de leur
    boîte (forme, chaine). Pour un point, on ne regarde que celles dont la boîte touche sa case, dans leur ordre : la même hauteur, au bit près.
    La boîte : celle du premier test de forme, ou plus serrée, celle de son ellipse (le rectangle d'une chaîne), à 4 m près. Un gros bloc posé
@@ -231,63 +262,68 @@ const corniche = (x, z) => x < 420 && x > 70 && z < -540 && z > -800;
    ses dents sur le ciel quand on regarde au-delà de la gare (avant, à 120 m, la brume l'effaçait tout à fait). */
 const GAPTOOTH = { x: -3600, z: -100, long: 2100, large: 300, h: 190, dents: 13 };
 
-/* La crête de l'est : au bout de la grande rue, juste derrière les dernières maisons, une haute arête de roche, comme on la voit dans le jeu en sortant de la gare.
-   Une ligne de faîte et sa hauteur à chaque point (x, z, h) : des sommets et des selles le long, des éperons et des ravines en travers, une paroi en gradins, un éboulis au pied.
-   Plus haute vers le sud, plus basse au nord ; la route de l'est la passe par un col, caché derrière les maisons du bout de la rue. */
-export const CRETE = {
-  s: 211, large: 66, talus: 0.95,
-  p: [[400, -168, 4], [404, -124, 60], [410, -90, 66], [418, -52, 9], [425, -16, 56], [433, 32, 72], [446, 96, 84], [462, 150, 72], [480, 194, 40], [494, 224, 4]],
+/* La falaise de l'est : le rebord des hautes terres de Hennigan's Stead, à cinq ou six cents mètres de la ville. Sur la carte de RDR2 (62), c'est la bande
+   ombrée qui suit la limite des comtés, du nord au sud-est ; sur les vues plongeantes (60, 63), une longue paroi continue qui ferme l'horizon à l'est,
+   rouge, par bancs, un éboulis de sauge au pied et quelques arbres sur le rebord. La grande route de l'est y arrive et la longe vers le sud-est ;
+   celle de MacFarlane y monte par une brèche, au nord-est (carte : le canyon où elle passe la limite).
+   Son pied, du nord au sud (z croît toujours) : x, z, H la hauteur du haut pays au rebord, k la part de H que fait la paroi (1 : une falaise ; moins :
+   une brèche, et le haut pays remonte doucement derrière jusqu'à H). Le haut pays est à gauche quand on la descend vers le sud : à l'est. */
+export const FALAISE_EST = {
+  p: [[640, -560, 34, 1], [612, -480, 54, 1], [592, -410, 58, 1], [586, -340, 58, 0.75], [583, -290, 56, 0.3], [583, -240, 56, 0.3], [566, -195, 58, 0.8],
+    [534, -145, 60, 1], [521, -95, 62, 1], [531, -50, 62, 1], [582, -40, 60, 1], [650, -15, 58, 1], [700, 22, 55, 1], [722, 62, 53, 1], [726, 112, 51, 1],
+    [729, 162, 48, 1], [740, 206, 45, 1], [762, 252, 42, 1], [796, 310, 39, 1], [833, 366, 36, 1], [868, 428, 33, 1], [898, 492, 28, 1], [916, 560, 18, 1],
+    [926, 625, 0, 1]],
+  paroi: 22, eboulis: 46, s: 503,
 };
-{
-  const m = CRETE.large * 1.6 * (1 + CRETE.talus);
-  const xs = CRETE.p.map((p) => p[0]), zs = CRETE.p.map((p) => p[1]);
-  CRETE.boite = [Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m];
-}
-/* La crête de l'est en table (passe 6) : sa hauteur rapportée à celle de la ligne de faîte (elle montait jusqu'à 84 m, des pics ; elle s'arrête
-   vers 55 m, soit six à sept degrés vue de la ville, comme l'escarpement de RDR2 derrière la gare), et la part du dessus qui reste à plat. */
-export const TABLE_EST = { hauteur: 0.66, dessus: 0.36, chute: 0.5 };
-function crete(c, x, z) {
-  const B = c.boite;
-  if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return 0;
-  /* Chaque tronçon de la ligne de faîte dresse sa propre arête ; la crête est la plus haute d'entre elles. Ainsi rien ne saute quand on passe
-     d'un tronçon à l'autre (prendre seulement le plus proche faisait des stries en éventail sur les flancs). */
-  let y = 0, s0 = 0;
-  const bruitPied = (fbm(x * 0.02, z * 0.02 + c.s, 2) - 0.5) * 0.35, bruitFace = fbm(x * 0.05, z * 0.05 + c.s, 2) - 0.5;
-  for (let i = 1; i < c.p.length; i += 1) {
-    const [ax, az, ah] = c.p[i - 1], [bx, bz, bh] = c.p[i];
-    const vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz, L = Math.sqrt(L2);
-    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L2));
-    const dist = Math.sqrt((x - ax - vx * t) ** 2 + (z - az - vz * t) ** 2);
-    const s = s0 + L * t;
-    s0 += L;
-    if (dist > c.large * 1.6 * (1 + c.talus)) continue;
-    const hm = mel(ah, bh, t * t * (3 - 2 * t));
-    // Les éperons et les ravines : la largeur change vite le long de la crête, et un peu au hasard.
-    // Là où elle s'étrécit, c'est une ravine qui descend la paroi ; là où elle s'élargit, un éperon.
-    const rav = fbm(s * 0.05 + c.s, 3.7, 3), rav2 = fbm(s * 0.13 + c.s, 5.1, 2);
-    const large = c.large * Math.max(0.3, 1 + (rav - 0.5) * 1.9 + (rav2 - 0.5) * 0.5 + bruitPied);
-    const q = dist / large;
-    if (q > 1 + c.talus) continue;
-    /* Le dessus : une table, à peine ondulée, au rebord net. C'est ainsi qu'on la voit dans RDR2, de la gare et du bout de la grande rue
-       (captures 38 et références de la passe 6) : un long escarpement de grès à dessus plat, quelques arbres sur le rebord, pas des pics. */
-    const h = hm * TABLE_EST.hauteur * (0.93 + fbm(s * 0.011 + c.s * 0.1, 8.1, 3) * 0.12);
-    const hT = h * 0.16;
-    let v;
-    // L'éboulis : un tablier concave au pied de la paroi.
-    if (q >= 1) v = hT * (1 - lisse(1, 1 + c.talus, q));
-    else if (q < TABLE_EST.dessus) v = h * (1 + bruitFace * 0.03);
-    else {
-      /* La paroi : droite sous le rebord, par gradins (les bancs durs), qui s'évase vers le pied. u : 0 au rebord, 1 au pied.
-         Avant, (1 - u)^0,62 : douce sous le rebord et raide au pied, le contraire. Là où la table est basse (la moitié nord, 40 m), le haut de la paroi
-         passait sous la pente de la roche et se peignait en sable : on y lisait une butte de sable. 1 - u^0,5 : le rebord tombe à pic, le pied s'évase. */
-      const u = (q - TABLE_EST.dessus) / (1 - TABLE_EST.dessus);
-      const prof = 1 - Math.pow(u, TABLE_EST.chute);
-      const gradins = Math.min(1, Math.floor(prof * 6) / 6 * 0.35 + prof * 0.65);
-      v = hT + (h - hT) * gradins + bruitFace * h * 0.08 * (1 - q);
-    }
-    if (v > y) y = v;
+// Les hautes terres s'abaissent passé trois kilomètres, derrière les collines de l'est lointain : au-delà des anneaux du terrain, plus rien.
+FALAISE_EST.boite = [420, 3400, -760, 700];
+/* Ses segments, une fois pour toutes, avec leur boîte. La distance au pied est celle de versBrisee, au bit près (le même segment gagne, à égalité le
+   premier) ; mais on commence par le segment au z du point, presque toujours le plus proche, et l'on ne mesure les autres que si leur boîte est plus
+   près : sur les hautes terres, il y en avait vingt-trois à mesurer pour chaque hauteur. */
+const SEG_EST = FALAISE_EST.p.slice(1).map((b, k) => {
+  const a = FALAISE_EST.p[k];
+  return { ax: a[0], az: a[1], vx: b[0] - a[0], vz: b[1] - a[1], x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), z0: Math.min(a[1], b[1]), z1: Math.max(a[1], b[1]) };
+});
+function versPiedEst(x, z, k0) {
+  let dm = Infinity, signe = 1, km = -1;
+  const essai = (k) => {
+    const s = SEG_EST[k], L2 = s.vx * s.vx + s.vz * s.vz;
+    const q = Math.max(0, Math.min(1, ((x - s.ax) * s.vx + (z - s.az) * s.vz) / L2));
+    const dx = x - s.ax - s.vx * q, dz = z - s.az - s.vz * q, d2 = dx * dx + dz * dz;
+    if (d2 < dm || (d2 === dm && k < km)) { dm = d2; km = k; signe = s.vx * (z - s.az) - s.vz * (x - s.ax) >= 0 ? 1 : -1; }
+  };
+  essai(k0);
+  for (let k = 0; k < SEG_EST.length; k += 1) {
+    if (k === k0) continue;
+    const s = SEG_EST[k], bx = x < s.x0 ? s.x0 - x : x > s.x1 ? x - s.x1 : 0, bz = z < s.z0 ? s.z0 - z : z > s.z1 ? z - s.z1 : 0;
+    if (bx * bx + bz * bz > dm) continue;
+    essai(k);
   }
-  return y;
+  return signe * Math.sqrt(dm);
+}
+/* Où l'on est par rapport à elle : e, la distance au pied (positive vers le haut pays, l'est ; négative dans la plaine), mangée de lobes et de ravines ;
+   H et k au même z ; nord, ce qui en reste vers le nord (rien au-delà de z = -760 : l'éperon, le tunnel et la voie n'en voient rien). null hors de sa boîte. */
+function versFalaiseEst(x, z) {
+  const F = FALAISE_EST, B = F.boite;
+  if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return null;
+  // H et k suivent z (la ligne descend vers le sud sans revenir) : pas de saut quand le point le plus proche change de segment.
+  let i = 1;
+  while (i < F.p.length - 1 && F.p[i][1] < z) i += 1;
+  const a = F.p[i - 1], b = F.p[i], t = Math.max(0, Math.min(1, (z - a[1]) / (b[1] - a[1])));
+  const lobes = (fbm(x * 0.005 + F.s, z * 0.005, 3) - 0.5) * 40 + (fbm(x * 0.022, z * 0.022 + F.s, 3) - 0.5) * 16;
+  const ravine = Math.pow(Math.max(0, fbm(x * 0.018 + 5.3, z * 0.018 + F.s * 0.01, 2) - 0.56) * 2.6, 1.4) * 40;
+  return { e: -versPiedEst(x, z, i - 1) + lobes - ravine, H: mel(a[2], b[2], t), k: mel(a[3], b[3], t), nord: lisse(-760, -520, z) };
+}
+function falaiseEst(x, z) {
+  const f = versFalaiseEst(x, z);
+  if (!f || f.e < -FALAISE_EST.eboulis * 1.2 || f.H <= 0) return 0;
+  const { e, H, k } = f, P = FALAISE_EST.paroi, Hp = H * k;
+  let y;
+  // L'éboulis : un tablier concave au pied ; la paroi, presque droite, par bancs ; le haut pays, à peine bosselé, qui monte encore un peu vers l'est.
+  if (e < 0) y = Hp * 0.2 * Math.pow(1 - Math.min(1, -e / FALAISE_EST.eboulis), 1.8);
+  else if (e < P) { const g = e / P, bancs = Math.floor(g * 7) / 7; y = Hp * (0.2 + 0.8 * (bancs * 0.4 + g * 0.6)); }
+  else y = (Hp + (H - Hp) * lisse(P, P + 300, e)) * (1 + (fbm(x * 0.006 + FALAISE_EST.s, z * 0.006, 3) - 0.5) * 0.1) + 8 * lisse(P, 600, e);
+  return y * f.nord * (1 - lisse(2600, 3400, x));
 }
 
 // La distance signée à une ligne brisée (positive à droite quand on la parcourt, sur une carte nord en haut), et où l'on est le long d'elle.
@@ -339,51 +375,26 @@ function escarpement(x, z) {
   return H * (1 + (fbm(x * 0.006 + E.s, z * 0.006, 3) - 0.5) * 0.1) + 40 * lisse(-1100, -2400, z) * lisse(0, 200, d);
 }
 
-/* La mesa de Mescalero, à l'est : un haut pays d'herbe et de chênes, tout plat, bordé de falaises de roche rouge, avec la route qui en fait le tour.
-   Le contour, relevé sur la carte ; la hauteur, plus forte à l'ouest, du côté de la ville. */
-export const MESCALERO = {
-  p: [[700, -60], [820, -95], [960, -90], [1100, -105], [1215, -70], [1245, 60], [1220, 190], [1170, 300], [1020, 335], [860, 330], [740, 300], [690, 190], [675, 60]],
-  s: 409,
-};
-{
-  const xs = MESCALERO.p.map((q) => q[0]), zs = MESCALERO.p.map((q) => q[1]);
-  MESCALERO.boite = [Math.min(...xs) - 90, Math.max(...xs) + 90, Math.min(...zs) - 90, Math.max(...zs) + 90];
-}
-function dansPolygone(p, x, z) {
-  let dedans = false;
-  for (let i = 0, j = p.length - 1; i < p.length; j = i, i += 1) {
-    const [xi, zi] = p[i], [xj, zj] = p[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) dedans = !dedans;
-  }
-  return dedans;
-}
-function mescalero(x, z) {
-  const M = MESCALERO, B = M.boite;
-  if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return 0;
-  const p = [...M.p, M.p[0]];
-  const v = versBrisee(p, x, z);
-  const d = (dansPolygone(M.p, x, z) ? 1 : -1) * Math.abs(v.d) + (fbm(v.s * 0.012 + M.s, 4.4, 3) - 0.5) * 50 + (fbm(x * 0.03, z * 0.03 + M.s, 2) - 0.5) * 14;
-  const H = mel(54, 40, lisse(700, 1240, x));
-  if (d < -60) return 0;
-  if (d < 0) return H * 0.24 * Math.pow(1 - -d / 60, 1.6);
-  if (d < 16) { const f = d / 16; return H * (0.24 + 0.76 * (Math.floor(f * 5) / 5 * 0.35 + f * 0.65)); }
-  return H * (1 + (fbm(x * 0.008 + M.s, z * 0.008, 3) - 0.5) * 0.14);
-}
-// Où pousse quoi, pour la flore : les chênes sur Mescalero et autour de MacFarlane's Ranch, l'herbe haute de Hennigan's Stead.
+/* Où pousse quoi, pour la flore : les chênes de la colline boisée du nord-est, ceux du rebord de la falaise de l'est (des boules sombres sur le ciel,
+   vues de la ville, comme dans RDR2), des bosquets épars sur les hautes terres, et autour de MacFarlane's Ranch ; l'herbe haute de Hennigan's Stead.
+   (La mesa de Mescalero, qui était là, est devenue ces hautes terres : la falaise de l'est en est le rebord.) */
+const COL_C = Math.cos(COLLINE.rot), COL_S = Math.sin(COLLINE.rot);
 export function couvert(x, z) {
-  const M = MESCALERO, B = M.boite;
   let chene = 0;
-  if (x > B[0] && x < B[1] && z > B[2] && z < B[3] && dansPolygone(M.p, x, z)) chene = 0.75;
+  // La colline boisée : des chênes jusqu'au pied, plus clairs vers le bas.
+  const dx = x - COLLINE.x, dz = z - COLLINE.z;
+  if (Math.abs(dx) < 420 && Math.abs(dz) < 420) {
+    const u = (dx * COL_C + dz * COL_S) / COLLINE.rx, w = (-dx * COL_S + dz * COL_C) / COLLINE.rz;
+    chene = 0.95 * (1 - lisse(0.85, 1.45, Math.hypot(u, w)));
+  }
+  // Le rebord de la falaise, juste derrière la paroi, et le haut pays derrière lui.
+  const f = versFalaiseEst(x, z);
+  if (f && f.e > 0 && f.H > 0) chene = Math.max(chene, (0.42 * lisse(14, 30, f.e) * (1 - lisse(70, 200, f.e)) + 0.14 * lisse(150, 400, f.e)) * f.nord);
   const dr = Math.hypot(x - LIEUX.ranch.x, z - LIEUX.ranch.z);
   chene = Math.max(chene, 0.55 * (1 - lisse(120, 420, dr)), 0.3 * lisse(1150, 1500, x) * (1 - lisse(-700, -500, z)) * lisse(900, 600, z));
-  // Sur le dessus plat de la table de l'est, des arbres épars : de la ville, des boules sombres le long du rebord, comme dans RDR2.
-  const hc = crete(CRETE, x, z);
-  if (hc > 18) {
-    const plat = Math.abs(crete(CRETE, x + 6, z) - hc) + Math.abs(crete(CRETE, x, z + 6) - hc);
-    chene = Math.max(chene, 0.3 * (1 - lisse(1.5, 4, plat)) * lisse(18, 26, hc));
-  }
-  // L'herbe sèche : une prairie sous les chênes et vers Hennigan's Stead ; des plaques dans toute la plaine de Cholla Springs, hors de la ville.
-  return { chene, herbe: Math.max(chene, lisse(1000, 1400, x), 0.34 * lisse(330, 700, Math.hypot(x, z))) };
+  // L'herbe sèche : une prairie sur les hautes terres et sous les chênes ; des plaques dans toute la plaine de Cholla Springs, hors de la ville.
+  const haut = f && f.e > 0 ? 0.62 * lisse(20, 120, f.e) * f.nord : 0;
+  return { chene, herbe: Math.max(chene, haut, lisse(1000, 1400, x), 0.34 * lisse(330, 700, Math.hypot(x, z))) };
 }
 
 /* Le sud : la plaine descend vers la rivière San Luis, la frontière, au fond de son canyon, à un peu plus d'un kilomètre. Au sud de Two Crows, un canyon
@@ -394,7 +405,7 @@ export const RIVIERE = {
   eau: 58, rives: 34, niveau: -38, fond: -42, s: 419,
 };
 export const GORGE = { p: [[-262, 600], [-245, 720], [-180, 860], [-60, 1010], [60, 1112], [150, 1205]], fond: 30, s: 421 };
-export const LAC = { x: 350, z: 730, rx: 205, rz: 108, rot: -0.08, profondeur: 6, s: 431, niveau: 0 };
+export const LAC = { x: 410, z: 730, rx: 205, rz: 108, rot: -0.08, profondeur: 6, s: 431, niveau: 0 };
 const LAC_C = Math.cos(LAC.rot), LAC_S = Math.sin(LAC.rot);
 let sansLac = false;
 const boiteRiv = [-3000, 3500, 200, 2100];
@@ -551,7 +562,9 @@ function forme(f, x, z) {
   if (f.bloc && !f.socle) return 0;
   // Le contour : des lobes, des baies, des éperons.
   const a = Math.atan2(v, u);
-  const bord = 1 + (fbm(Math.cos(a) * 1.6 + f.s, Math.sin(a) * 1.6 - f.s, 4) - 0.5) * 0.85 + (fbm(x * 0.012 + f.s, z * 0.012, 3) - 0.5) * 0.45;
+  // doux : une grande colline ronde ; ses lobes sont larges et peu marqués (le bruit fin de l'angle, sur deux cents mètres, y traçait des rayons).
+  const bord = f.doux ? 1 + (fbm(Math.cos(a) * 0.9 + f.s, Math.sin(a) * 0.9 - f.s, 2) - 0.5) * 0.4 + (fbm(x * 0.005 + f.s, z * 0.005, 2) - 0.5) * 0.3
+    : 1 + (fbm(Math.cos(a) * 1.6 + f.s, Math.sin(a) * 1.6 - f.s, 4) - 0.5) * 0.85 + (fbm(x * 0.012 + f.s, z * 0.012, 3) - 0.5) * 0.45;
   const r = q / bord;
   // Un bloc : un gros caillou arrondi, posé, un peu aplati dessus et bosselé ; pas d'éboulis.
   if (f.bloc) return r >= 1 ? 0 : f.h * Math.pow(1 - r * r, 0.42) * (0.9 + fbm(x * 0.4 + f.s, z * 0.4, 2) * 0.2);
@@ -618,47 +631,80 @@ function gaptooth(x, z) {
 // ---------------------------------------------------------------------------------------- les lignes : la voie, les routes, les lits de rivière à sec
 // La voie : elle longe la ville à l'ouest ; au nord, elle s'en va vers l'est (MacFarlane's Ranch) ; au sud, vers le sud-ouest (Two Crows, Mercer Station, Benedict Point).
 export const VOIE = [
-  [2600, -1050], [1900, -1130], [1250, -1090], [760, -950], [340, -740], [90, -560], [-34, -380], [-58, -240], [-66, -106], [-66, -60], [-66, -18], [-66, 19], [-66, 37], [-66, 60], [-67, 90], [-69, 127], [-74, 190],
-  // Au sud, comme sur la carte du jeu : elle tourne vers le sud-ouest, file droit devant Mercer Station, puis s'en va vers Benedict Point.
-  [-96, 262], [-150, 330], [-240, 392], [-360, 446], [-520, 494], [-690, 530], [-790, 548], [-851, 549], [-915, 549], [-1050, 580], [-1260, 680], [-1560, 840], [-1839, 1018], [-2300, 1300],
+  [2600, -1050], [1900, -1130], [1250, -1090], [760, -950], [340, -740], [90, -560], [-34, -380], [-58, -240], [-66, -106], [-66, -60], [-66, -18], [-66, 19], [-66, 37], [-66, 60], [-67, 90], [-69, 127],
+  /* Au sud, relevée sur la carte de RDR2 calée (CALAGE ; les points blancs de la voie, de 1133 à 1476 px) : passé la ville, elle tourne tôt vers
+     l'ouest-sud-ouest, file vers le sud-ouest, puis droit vers l'ouest devant Mercer Station, et s'en va vers Benedict Point. */
+  [-72, 160], [-80, 190], [-96, 216], [-122, 238], [-155, 253], [-195, 264], [-240, 278], [-287, 301], [-332, 334], [-370, 374], [-407, 421], [-442, 464],
+  [-480, 501], [-525, 530], [-575, 545], [-640, 548], [-703, 548], [-790, 548], [-851, 549], [-915, 549], [-1050, 580], [-1260, 680], [-1560, 840], [-1839, 1018], [-2300, 1300],
 ];
-/* Les routes, d'après la carte de RDR2 autour d'Armadillo (relevée au mètre près sur la carte du jeu, passe 6), à l'échelle de nos lieux :
-   - à l'est, la grande rue se prolonge en route vers MacFarlane's Ranch ; à 170 m, la traverse du sud s'en détache, à 240 m, le chemin de Coot's Chapel :
-     en venant du ranch, on garde la droite au carrefour, Coot's Chapel à gauche, et l'on entre par la grande rue (comme dans le jeu) ;
-   - au nord, la route longe la voie, côté ville, puis tourne au nord-est vers Hanging Rock ; celle de la diligence y monte aussi par l'angle nord-est ;
-   - au sud, une seule route sort par l'angle sud-ouest : la traverse la rejoint, puis la route de Mercer s'en détache, le long de la voie ;
-   - à l'ouest, on passe la voie au sud de la gare, et l'on file droit vers Odd Fellow's Rest ; au nord-ouest, le chemin des Twin Rocks la passe aussi.
+/* Les routes, relevées sur la carte de RDR2 calée sur la ville (CALAGE, plus haut) : chaque trait de la carte, accroché au milieu de son trait sombre,
+   passé en mètres, puis tenu à l'écart de notre voie là où elle ne suit pas celle de la carte (au nord). carte : relevée, elle ondule à peine (ses
+   courbes sont celles de la carte). Jusqu'à un kilomètre et demi de la ville, et plus loin là où l'on voit loin.
+   - à l'est, la grande route (0) sort par le bout de la grande rue, monte doucement vers la falaise, en touche le pied et la longe vers le sud-est ;
+     la traverse du sud (8) et le chemin de Coot's Chapel (2) s'en détachent ;
+   - au nord-est, la route de MacFarlane (1) quitte la grande route, monte au nord jusqu'à la butte de Hanging Rock, passe la falaise par sa brèche
+     et file sur les hautes terres vers Pike's Basin et le ranch ;
+   - au nord, la route qui longe la voie côté ville (9) tourne au nord-est vers la butte, dont elle fait le tour avec (11) ;
+   - au sud, sous la ville, deux chemins (3, 12) et la traverse font une boucle, comme sur la carte ; le chemin du sud (3) file vers Two Crows,
+     la route de Mercer (4) et celle du lac (13) partent de son carrefour ; de l'autre côté de la voie, la route de Mercer de la carte (15) la longe ;
+   - à l'ouest, on passe la voie au sud de la gare (7), vers Odd Fellow's Rest ; un chemin y revient en repassant la voie (14) ;
+   - au nord-ouest, on passe la voie au nord de la gare (5) vers les Twin Rocks, en faisant le tour de leur crête (16), et la route de Springs (17).
    l : la largeur de terre battue, en mètres. de / vers : la route qu'elle quitte ou rejoint (on y raccorde son bout, après les méandres, plus bas).
-   Les numéros de 0 à 7 ne changent pas : environs.js et plan.js y posent leurs poteaux. */
+   Les numéros gardent leur rôle (environs.js, plan.js et routes.js y posent poteaux, épaves, clôtures) : 0 la grande route de l'est, 1 celle de
+   MacFarlane, 2 Coot's Chapel, 3 le sud, 4 Mercer, 5 les Twin Rocks, 6 l'allée du ranch, 7 l'ouest, 8 la traverse, 9 le nord, 10 Mercer Station. */
 export const ROUTES = [
-  // 0. La route de l'est : elle sort de la grande rue, passe le col de la crête, longe Mescalero par le nord et arrive devant MacFarlane's Ranch.
-  { l: 5.6, p: [[60, 3], [110, -12], [200, -24], [300, -38], [420, -60], [560, -118], [700, -170], [880, -180], [1060, -172], [1230, -160], [1360, -230], [1440, -315], [1600, -335], [1900, -300], [2400, -240]] },
-  // 1. La route de la diligence : de l'angle nord-est, Hanging Rock, au fond de son vallon de blocs, puis Pike's Basin, et elle rejoint celle de l'est.
-  { l: 4.6, p: [[73, -40], [120, -90], [175, -250], [170, -350], [178, -440], [250, -452], [380, -425], [520, -392], [660, -330], [780, -282], [900, -268], [1040, -252], [1106, -246], [1250, -250], [1390, -300]] },
-  // 2. Vers Coot's Chapel, au sud-est : elle quitte la route de l'est passé le premier carrefour, et descend au pied de la crête.
-  { l: 4.2, de: 0, p: [[240, -29], [250, 30], [264, 110], [294, 200], [334, 270], [366, 306]] },
-  // 3. Vers le sud : Two Crows, puis le canyon jusqu'à la rivière, au pied de Del Lobo Rock. Elle reste du côté de la ville : on la suit à pied.
-  { l: 4.6, p: [[-40, 45], [-46, 110], [-52, 175], [-62, 240], [-82, 320], [-112, 390], [-152, 452], [-200, 520], [-250, 640], [-235, 730], [-170, 860], [-55, 1000], [55, 1100], [118, 1172]] },
-  // 4. Vers Mercer Station et Fort Mercer : elle quitte celle de Two Crows et suit la voie à quarante mètres, sans la passer, jusqu'à la gare ; puis descend au fort.
-  { l: 4.4, de: 3, p: [[-112, 390], [-200, 432], [-330, 470], [-470, 514], [-640, 550], [-762, 574], [-790, 612], [-778, 700], [-740, 820], [-690, 940]] },
-  // 5. Le chemin des Twin Rocks, au nord-ouest, au pied de la grande falaise : il part de la rue de derrière, rejoint la route du nord et passe la voie.
-  { l: 3.6, p: [[-22, -50], [-34, -92], [-48, -124], [-82, -152], [-150, -250], [-260, -400], [-350, -505], [-400, -598]] },
-  // 6. L'allée de MacFarlane's Ranch.
-  { l: 4, p: [[1478, -318], [1478, -292], [1477, -262]] },
-  // 7. Vers l'ouest : on passe la voie au sud de la gare, puis droit vers Odd Fellow's Rest, Ridgewood Farm, et Gaptooth Ridge.
-  { l: 4.4, de: 3, p: [[-45, 86], [-72, 96], [-140, 104], [-260, 108], [-400, 104], [-560, 96], [-760, 96], [-900, 104], [-1080, 120], [-1250, 122], [-1470, 112], [-1750, 90], [-2100, 40]] },
-  // 8. La traverse du sud : de la route de l'est à celle de Two Crows, au large des dernières maisons. Avec elles, un triangle, comme dans le jeu.
-  { l: 3.8, de: 0, vers: 3, p: [[170, -20], [166, 40], [125, 100], [45, 140], [-25, 162], [-52, 176]] },
-  // 9. La route du nord : elle longe la voie, du côté de la ville, puis tourne vers Hanging Rock et y rejoint celle de la diligence.
-  { l: 4.6, vers: 1, p: [[-46, -48], [-45, -100], [-40, -170], [-26, -250], [0, -315], [45, -358], [110, -378], [171, -350]] },
-  // 10. Le bout de Mercer Station : de la route au pied de la gare.
-  { l: 3.6, de: 4, p: [[-762, 574], [-805, 572], [-842, 567]] },
+  { l: 5.6, carte: true, p: [[60, 3], [78, -14], [105, -22], [135, -19], [168, -9], [205, 3], [245, 15], [290, 26], [330, 35], [380, 41], [415, 39], [462, 28], [500, 10], [530, -4],
+    [557, -13], [581, -13], [602, -4], [645, 20], [666, 40], [677, 63], [678, 100], [680, 140], [684, 175], [698, 200], [709, 230], [731, 275], [760, 322], [795, 368],
+    [830, 420], [860, 480], [880, 540], [890, 600]] },
+  { l: 4.8, carte: true, de: 0, p: [[178, -5], [183, -30], [192, -55], [205, -75], [211, -100], [214, -125], [222, -150], [224, -175], [220, -205], [216, -235], [225, -252],
+    [240, -275], [258, -293], [280, -300], [298, -310], [307, -330], [313, -355], [318, -375], [326, -396], [340, -396], [376, -391], [420, -377], [446, -352], [456, -330],
+    [466, -310], [482, -299], [526, -296], [548, -287], [562, -268], [580, -260], [592, -243], [625, -218], [661, -202], [690, -181], [720, -168], [775, -162], [850, -175],
+    [930, -200], [1010, -225], [1106, -246], [1200, -245], [1300, -260], [1380, -295], [1440, -318], [1520, -330], [1600, -335], [1900, -300], [2400, -240]] },
+  { l: 4.2, carte: true, de: 0, p: [[318, 36], [330, 63], [337, 80], [352, 110], [366, 150], [378, 190], [392, 230], [402, 256], [408, 272]] },
+  { l: 4.6, carte: true, p: [[-31, 46], [-46, 61], [-55, 86], [-59, 111], [-57, 135], [-48, 165], [-30, 187], [-48, 214], [-85, 250], [-128, 278], [-162, 298], [-177, 330],
+    [-184, 358], [-200, 383], [-238, 391], [-270, 398], [-293, 412], [-305, 435], [-312, 487], [-322, 525], [-326, 552], [-300, 595], [-262, 640], [-240, 700], [-235, 730],
+    [-170, 860], [-55, 1000], [55, 1100], [118, 1172]] },
+  { l: 4.4, carte: true, de: 3, p: [[-326, 552], [-360, 565], [-410, 568], [-455, 575], [-504, 568], [-545, 558], [-595, 572], [-645, 574], [-695, 580], [-740, 584], [-765, 580],
+    [-790, 612], [-778, 700], [-740, 820], [-690, 940]] },
+  { l: 3.6, carte: true, de: 9, p: [[-46, -105], [-58, -120], [-70, -128], [-82, -134], [-95, -146], [-109, -157], [-127, -177], [-152, -183], [-170, -197], [-187, -205],
+    [-220, -212], [-238, -223], [-249, -237], [-255, -255], [-274, -271], [-284, -292], [-302, -310], [-306, -330], [-313, -357], [-321, -380], [-332, -407], [-337, -440],
+    [-335, -470], [-325, -488], [-322, -500], [-328, -520], [-322, -540]] },
+  { l: 4, de: 1, p: [[1478, -324], [1478, -292], [1477, -262]] },
+  { l: 4.4, carte: true, de: 3, p: [[-41, 56], [-59, 70], [-74, 90], [-90, 103], [-115, 122], [-135, 123], [-181, 128], [-240, 131], [-288, 130], [-310, 118], [-333, 95],
+    [-360, 82], [-385, 60], [-406, 51], [-433, 52], [-460, 47], [-497, 64], [-520, 83], [-545, 95], [-593, 99], [-614, 98], [-657, 111], [-700, 112], [-738, 110], [-769, 100],
+    [-794, 93], [-829, 100], [-911, 120], [-1080, 120], [-1250, 122], [-1470, 112], [-1750, 90], [-2100, 40]] },
+  { l: 3.8, carte: true, de: 0, vers: 3, p: [[245, 15], [234, 38], [222, 62], [205, 82], [186, 102], [165, 127], [139, 152], [106, 175], [78, 186], [48, 187], [16, 181],
+    [-10, 184], [-30, 187]] },
+  { l: 4.6, carte: true, vers: 1, p: [[-46, -48], [-47, -100], [-48, -160], [-46, -215], [-40, -262], [-28, -305], [-12, -345], [8, -385], [30, -420], [52, -452], [75, -478],
+    [100, -492], [135, -484], [178, -459], [225, -430], [248, -421], [256, -428], [280, -431], [302, -435], [322, -430], [330, -411], [328, -396]] },
+  { l: 3.6, de: 4, p: [[-765, 580], [-805, 572], [-842, 567]] },
+  // 11. Le tour de la butte de Hanging Rock, par le sud.
+  { l: 4, carte: true, de: 9, vers: 1, p: [[248, -421], [247, -403], [254, -388], [274, -377], [302, -383], [318, -392], [326, -396]] },
+  // 12. Le chemin du milieu, sous la ville : du bout de la grande rue à la traverse.
+  { l: 3.6, carte: true, de: 0, vers: 8, p: [[64, 6], [76, 22], [80, 42], [72, 62], [55, 80], [35, 100], [22, 125], [16, 155], [16, 181]] },
+  // 13. La route du lac : du carrefour de Mercer, par Two Crows, au nord du lac Don Julio, jusqu'à la grande route, au pied de la falaise.
+  { l: 4.2, carte: true, de: 3, vers: 0, p: [[-326, 552], [-300, 553], [-273, 546], [-245, 538], [-222, 535], [-200, 545], [-188, 568], [-177, 594], [-141, 594], [-90, 600],
+    [-48, 604], [-24, 614], [-8, 635], [6, 658], [36, 657], [65, 658], [92, 651], [110, 640], [128, 622], [142, 600], [163, 573], [180, 562], [200, 555], [253, 555], [310, 560],
+    [350, 558], [430, 556], [500, 555], [560, 552], [604, 562], [640, 565], [700, 573], [760, 575], [820, 568], [875, 558]] },
+  // 14. De la route de l'ouest au chemin du sud, en repassant la voie (carte : la route qui croise deux fois la voie au sud de la ville).
+  { l: 4, carte: true, de: 7, vers: 3, p: [[-115, 122], [-128, 138], [-151, 159], [-162, 176], [-167, 195], [-169, 230], [-169, 260], [-170, 290], [-175, 315], [-177, 330]] },
+  // 15. La route de Mercer de la carte, de l'autre côté de la voie : elle la passe sous la ville et la longe à quinze mètres jusqu'au-delà de Mercer Station.
+  { l: 4, carte: true, de: 3, p: [[-30, 187], [-52, 195], [-76, 199], [-102, 201], [-130, 225], [-172, 243], [-210, 253], [-258, 269], [-295, 288], [-331, 313], [-363, 343],
+    [-389, 374], [-419, 412], [-444, 444], [-471, 473], [-510, 504], [-553, 525], [-601, 532], [-640, 533], [-690, 533], [-740, 533], [-790, 533], [-839, 534], [-888, 533],
+    [-928, 536], [-967, 542], [-1010, 552], [-1055, 566], [-1091, 580], [-1128, 597]] },
+  // 16. Le tour de la crête des Twin Rocks, par l'est, le long de la voie de la carte.
+  { l: 3.6, carte: true, de: 5, vers: 5, p: [[-95, -146], [-100, -185], [-110, -215], [-115, -250], [-117, -285], [-123, -320], [-124, -368], [-130, -400], [-142, -430],
+    [-155, -462], [-175, -476], [-205, -494], [-235, -498], [-268, -503], [-322, -488]] },
+  // 17. La route de Springs, vers l'ouest, entre les collines.
+  { l: 3.6, carte: true, de: 5, p: [[-284, -292], [-312, -280], [-336, -273], [-360, -285], [-403, -291], [-454, -307], [-501, -338], [-525, -352], [-578, -346], [-632, -336],
+    [-673, -313], [-700, -275], [-708, -230], [-709, -190]] },
 ];
-// Les lits à sec : une ravine qui descend de la plaine du nord-ouest à la tête du canyon de Two Crows ; une autre qui coule de Mescalero au lac ; une près de Hanging Rock.
+// Les lits à sec : une ravine qui descend de la plaine du nord-ouest à la tête du canyon de Two Crows ; une autre qui coule de la falaise de l'est au lac ;
+// une qui descend de la colline boisée, au pied de la butte de Hanging Rock, vers la ville.
 export const ARROYOS = [
   { l: 9, prof: 2.6, p: [[-700, -200], [-560, -40], [-450, 120], [-380, 300], [-320, 460], [-262, 600]] },
   { l: 7, prof: 2, p: [[660, 240], [570, 380], [480, 520], [425, 610]] },
-  { l: 6, prof: 1.8, p: [[640, -560], [500, -420], [360, -360], [260, -220], [190, -190], [150, -110]] },
+  { l: 6, prof: 1.8, p: [[420, -470], [360, -400], [322, -330], [272, -250], [215, -185], [160, -120], [120, -75]] },
 ];
 function versSegment(px, pz, ax, az, bx, bz) {
   const vx = bx - ax, vz = bz - az;
@@ -708,8 +754,9 @@ function ondulations(x, z) {
   y += (fbm(x * 0.05 + 11, z * 0.05, 2) - 0.5) * 1.5;
   // Les dunes basses : du sable poussé par le vent d'ouest.
   y += Math.sin((x + z * 0.4) * 0.05 + fbm(x * 0.01, z * 0.01, 2) * 8) * 0.28 * (1 - nord * 0.5);
-  // La grande côte de l'est, celle que descend la route.
-  y += est * 26 * lisse(450, 1100, x);
+  /* La grande côte de l'est. Et, de la ville au pied de la falaise, le pays monte doucement (carte de RDR2 : les courbes serrées entre la ville et
+     la limite des comtés) ; la marche elle-même, c'est la falaise (falaiseEst). Rien au nord de z = -560 : la voie et sa corniche n'en voient rien. */
+  y += est * 26 * lisse(450, 1100, x) + 9 * lisse(140, 540, x) * lisse(-560, -440, z) * (1 - lisse(520, 800, z));
   y -= 2;
   return y;
 }
@@ -718,7 +765,7 @@ function hauteurSansPlat(x, z) {
   const m = masqueVille(x, z);
   let y = 0;
   if (m > 0) {
-    y = ondulations(x, z) + plateau(x, z) + escarpement(x, z) + mescalero(x, z) + rioBravo(x, z);
+    y = ondulations(x, z) + plateau(x, z) + escarpement(x, z) + falaiseEst(x, z) + rioBravo(x, z);
     if (!sansBaie) y -= baie(x, z);
     // La rivière, son canyon, le lac : creusés avant qu'on y pose les rochers (Del Lobo a les pieds dans l'eau).
     y = creuser(x, z, y);
@@ -736,7 +783,6 @@ function hauteurSansPlat(x, z) {
       dessus = Math.max(dessus, h);
     }
     if (x < -2100) dessus = Math.max(dessus, gaptooth(x, z) * (z > 1300 ? lisse(RIVIERE.eau * 0.9, RIVIERE.eau + RIVIERE.rives + 60, versRiviere(x, z)) : 1));
-    dessus = Math.max(dessus, crete(CRETE, x, z));
     // Les formes se posent sur le sol, sans s'y ajouter à plat ; dans un creux (le lit de la rivière), elles partent du fond.
     y = Math.max(y, (y > 0 ? y * 0.5 : y) + dessus);
     // Les lits à sec.
@@ -818,7 +864,9 @@ ROUTES.forEach((ro, i) => {
     const ln = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     if (k) s += Math.hypot(x - brut[k - 1][0], z - brut[k - 1][1]);
     const onde = (fbm(s * 0.0085 + i * 9.7, 3.3 + i, 2) - 0.5) * 2 * ro.l * 1.7 + (fbm(s * 0.03, 7.7 + i, 2) - 0.5) * ro.l * 0.5;
-    const f = masqueVille(x, z) * lisse(0, 70, s) * lisse(0, 70, L - s);
+    // Une route relevée sur la carte a déjà les courbes de la carte : elle n'ondule plus que d'un tiers.
+    const ampleur = ro.carte ? 0.3 : 1;
+    const f = masqueVille(x, z) * lisse(0, 70, s) * lisse(0, 70, L - s) * ampleur;
     return [x - ((b[1] - a[1]) / ln) * onde * f, z + ((b[0] - a[0]) / ln) * onde * f];
   });
 });
