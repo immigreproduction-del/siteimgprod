@@ -245,12 +245,24 @@
     { x1: P(1514), y1: P(324), x2: P(LANDING.x), y2: P(LANDING.y - 1), stairs: true },
   ];
   // Les suspensions : le point d'accroche du cordon (x, top) et l'abat-jour (x, y, w, h) qui se balance.
+  // shape : la silhouette de l'abat-jour (le culot, le col, le dôme, le bord ovale), pour ne balancer qu'elle.
   const LAMPS = [
-    { x: 337, top: 124, shade: [290, 122, 94, 64] },
-    { x: 431, top: 146, shade: [378, 144, 104, 90] },
-    { x: 1052, top: 152, shade: [1004, 150, 96, 64] },
-    { x: 1347, top: 92, shade: [1310, 90, 74, 54] },
+    { x: 337, top: 124, shade: [290, 122, 94, 64], shape: { cx: 336, cap: 14, y0: 122, neck: 139, rx: 46.5, rim: 176.5, ry: 9 } },
+    { x: 431, top: 146, shade: [378, 144, 104, 90], shape: { cx: 433.5, cap: 17, y0: 144, neck: 168, rx: 56, rim: 218, ry: 13 } },
+    { x: 1052, top: 152, shade: [1004, 150, 96, 64], shape: { cx: 1052.5, cap: 16.5, y0: 150, neck: 166, rx: 47.5, rim: 204.5, ry: 11 } },
+    { x: 1347, top: 92, shade: [1310, 90, 74, 54], shape: { cx: 1346.5, cap: 12.5, y0: 90, neck: 103, rx: 38, rim: 131.5, ry: 8 } },
   ];
+  function shadePath(c, { cx, cap, y0, neck, rx, rim, ry }) {
+    const h = rim - neck;
+    c.beginPath();
+    c.moveTo(cx - cap, y0);
+    c.lineTo(cx + cap, y0);
+    c.lineTo(cx + cap, neck);
+    c.bezierCurveTo(cx + rx * 0.6, neck, cx + rx + 1, rim - h * 0.5, cx + rx + 1, rim);
+    c.ellipse(cx, rim, rx + 1, ry + 1.5, 0, 0, Math.PI);
+    c.bezierCurveTo(cx - rx - 1, rim - h * 0.5, cx - rx * 0.6, neck, cx - cap, neck);
+    c.closePath();
+  }
   const LAMP_TOPS = LAMPS.map((l) => span(l.x - 20, l.x + 20, l.top));
 
   const SEATS = [BENCH, ...CHAIRS, ...TABLES, STOOL, MARQUEE_TOP, STAGE_FLOOR[0], STAGE_FLOOR[2], STAGE_STOOL, RAIL, SOFA];
@@ -760,7 +772,7 @@
       const age = t - k * STREET.slot - 1;
       const h = hash(`rue-${k}`);
       const d = h % 2 ? 1 : -1;
-      const speed = 24 + (h >> 3) % 14;
+      const speed = 24 + (h >>> 3) % 14;
       const x = d > 0 ? STREET.x1 - 20 + age * speed : STREET.x2 + 20 - age * speed;
       if (age < 0 || x < STREET.x1 - 30 || x > STREET.x2 + 30) continue;
       if (h % 7 === 3) {
@@ -768,7 +780,7 @@
         continue;
       }
       if (window.WorldSky?.asleep(`rue-${k}`, k * STREET.slot)) continue;
-      const person = PASSERS[(h >> 5) % PASSERS.length];
+      const person = PASSERS[(h >>> 5) % PASSERS.length];
       pose(person, { moving: true, d, speed: speed * 4, dt });
       drawPerson(ctx, person, x, STREET.y, STREET.s, now);
     }
@@ -989,7 +1001,10 @@
       c.translate(lamp.x, lamp.top);
       c.rotate(angle);
       c.scale(1.03, 1.03);
-      patch(c, image, x, y, w, h, x - lamp.x, y - lamp.top, w, h);
+      c.translate(-lamp.x, -lamp.top);
+      shadePath(c, lamp.shape);
+      c.clip();
+      patch(c, image, x, y, w, h);
       c.restore();
       // La lumière suit l'abat-jour : un halo sous l'ampoule et un cône très doux vers le sol.
       const bulbY = y + h - 10 - lamp.top;
@@ -1709,7 +1724,7 @@
     const x = person.body.x / K;
     const lamp = LAMP_TOPS.indexOf(ground);
     if (lamp >= 0) {
-      lampKick[lamp] = { at: t, amp: 0.24, dir: person.body.vx >= 0 ? 1 : -1 };
+      lampKick[lamp] = { at: t, amp: 0.14, dir: person.body.vx >= 0 ? 1 : -1 };
       sfx("clong", x, ground.y1 / K, 0.3);
     } else if (ground === MARQUEE_TOP) fx.marquee = t;
     else if (ground === BENCH_CAT) {
