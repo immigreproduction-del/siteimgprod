@@ -1568,9 +1568,10 @@ export function flore(libre, qualite = {}) {
       }
     }
   }
-  /* Au pied du ballast (plan.js, BORD_BALLAST), des deux côtés de la voie : de l'herbe sèche, un peu de sauge, une broussaille, là où l'eau qui
-     ruisselle des cailloux les fait pousser. Par plaques, avec des trous : un bord de voie, pas une haie. C'est là que le perso s'arrête
-     (physique.js, approcher) : il a les pieds dans l'herbe, pas contre un mur. Ni sur les quais, ni dans le tunnel ou sur le viaduc, ni sur une route.
+  /* Au pied du ballast (plan.js, BORD_BALLAST), des deux côtés de la voie : de l'herbe sèche et un peu de sauge, là où l'eau qui ruisselle des
+     cailloux les fait pousser. Par plaques, avec des trous : un bord de voie, pas une haie. C'est là que le perso s'arrête (physique.js, approcher) :
+     il a les pieds dans l'herbe, pas contre un mur. Ni sur les quais, ni dans le tunnel ou sur le viaduc, ni sur une route. Une seule sauge, et des
+     herbes qui ne portent pas d'ombre : loin de la ville, où rien d'autre ne pousse, chaque espèce qu'on y ajoute est un dessin de plus.
      Son propre hasard : le reste de la flore ne bouge pas. */
   {
     const q = hasard(4949), B = P.BORD_VOIE, B0 = P.BORD_BALLAST;
@@ -1585,10 +1586,9 @@ export function flore(libre, qualite = {}) {
         const x = ax + nx * lat - nz * le, z = az + nz * lat + nx * le;
         if (R.pente(x, z) > 0.42 || surRoute(x, z)) continue;
         const t = q();
-        if (t < 0.7) poseQ(`herbe${Math.floor(q() * 4)}`, x, z, 0.3 + q() * 0.38);
-        else if (t < 0.82) poseQ(`grande${Math.floor(q() * 2)}`, x, z, 0.35 + q() * 0.35);
-        else if (t < 0.96) poseQ(`sauge${Math.floor(q() * 3)}`, x, z, 0.45 + q() * 0.45);
-        else poseQ(`broussaille${Math.floor(q() * 2)}`, x, z, 0.5 + q() * 0.5);
+        if (t < 0.72) poseQ(`herbe${Math.floor(q() * 4)}`, x, z, 0.3 + q() * 0.38);
+        else if (t < 0.86) poseQ(`grande${Math.floor(q() * 2)}`, x, z, 0.35 + q() * 0.35);
+        else poseQ("sauge0", x, z, 0.45 + q() * 0.45);
       }
     }
   }
