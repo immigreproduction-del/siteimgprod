@@ -1258,6 +1258,8 @@ if (duKafmonde) {
     if (finit) { p.emote = null; p.body.dance = false; }
     if (finit || now - moiKaf.actifA > 4000) { moiKaf.actifA = now; versKafmonde("actif", { bouge }); }
     if (e.ctrlKey || e.metaKey || e.altKey || !SIENNES(e)) return;
+    // Échap ferme d'abord la caméra libre de dev : elle est à nous, pas au Kafmonde.
+    if (e.key === "Escape" && camLibre.actif) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.key === "Escape") panneau.classList.remove("ouvert");
