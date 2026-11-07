@@ -508,8 +508,8 @@ function distanceAuPoly(poly, x, z) {
 export function ecoute(geo, x, z, { dedans = false, y = 0 } = {}) {
   const [px, pz] = geo.piano, dPiano = Math.hypot(x - px, z - pz);
   if (dedans) {
-    // La salle à double hauteur porte le son partout ; dans l'aile et les chambres, un peu moins, un peu sourd.
-    const loin = lisse(9, 17, dPiano), haut = y > 2.5 ? 0.15 : 0;
+    // La salle à double hauteur porte le son partout, jusqu'aux battants (à 12 m du piano) ; dans l'aile et les chambres, un peu moins, un peu sourd.
+    const loin = lisse(13, 20, dPiano), haut = y > 2.5 ? 0.15 : 0;
     return { k: 1 - 0.45 * loin - haut, f: 9000 - 5500 * loin - (haut ? 2500 : 0) };
   }
   const R = REGLAGES_PIANO, b = geo.battants;
