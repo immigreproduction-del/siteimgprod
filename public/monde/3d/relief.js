@@ -306,10 +306,11 @@ function versPiedEst(x, z, k0) {
 function versFalaiseEst(x, z) {
   const F = FALAISE_EST, B = F.boite;
   if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) return null;
-  // H et k suivent z (la ligne descend vers le sud sans revenir) : pas de saut quand le point le plus proche change de segment.
+  /* H et k suivent z (la ligne descend vers le sud sans revenir) : pas de saut quand le point le plus proche change de segment ; et en douceur d'un
+     point à l'autre (sans quoi chaque point de la ligne tirait, en travers du haut pays, un pli droit d'est en ouest). */
   let i = 1;
   while (i < F.p.length - 1 && F.p[i][1] < z) i += 1;
-  const a = F.p[i - 1], b = F.p[i], t = Math.max(0, Math.min(1, (z - a[1]) / (b[1] - a[1])));
+  const a = F.p[i - 1], b = F.p[i], t = lisse(a[1], b[1], z);
   const lobes = (fbm(x * 0.005 + F.s, z * 0.005, 3) - 0.5) * 40 + (fbm(x * 0.022, z * 0.022 + F.s, 3) - 0.5) * 16;
   const ravine = Math.pow(Math.max(0, fbm(x * 0.018 + 5.3, z * 0.018 + F.s * 0.01, 2) - 0.56) * 2.6, 1.4) * 40;
   return { e: -versPiedEst(x, z, i - 1) + lobes - ravine, H: mel(a[2], b[2], t), k: mel(a[3], b[3], t), nord: lisse(-760, -520, z) };
