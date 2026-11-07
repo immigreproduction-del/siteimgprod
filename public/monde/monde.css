@@ -206,6 +206,18 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 @keyframes monde-pulse { to { opacity: .55; } }
 .monde-toast { position: absolute; bottom: 14px; left: 50%; z-index: 3; margin: 0; padding: 8px 15px; border: 1px solid var(--line); border-radius: 999px; background: rgba(16, 11, 28, .92); font-size: 13px; font-weight: 600; transform: translateX(-50%); white-space: nowrap; animation: monde-fade .18s ease-out; }
 
+/* Armadillo en 3D (le train fantôme, maps/armagare.js) : un lieu comme un autre. La 3D prend la place de la toile, même endroit, même
+   taille, mêmes coins ; les toasts, le statut, les fiches et les panneaux passent par-dessus, l'en-tête et le tchat restent autour.
+   Invisible tant qu'elle se fait pendant le trajet ; le noir du retour ne couvre que la toile. */
+.monde-3d, .monde-3d-noir { position: absolute; inset: 0; width: var(--cw); height: var(--ch); margin: auto; border: 0; border-radius: var(--radius); background: #040309; pointer-events: none; }
+.monde-3d { z-index: 2; opacity: 0; }
+.monde-3d.dedans { box-shadow: var(--shadow), 0 0 0 1px rgba(255, 255, 255, .07); opacity: 1; pointer-events: auto; }
+.monde-3d-noir { z-index: 4; transition: opacity .5s; }
+.monde .monde-help-3d, .monde.en-3d .monde-help-2d { display: none; }
+.monde.en-3d .monde-help-3d { display: grid; }
+/* La manette tactile mène le perso de la toile, resté à bord : en 3D, elle n'a rien à faire. */
+.monde.en-3d .monde-move { display: none; }
+
 .monde-loading { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; border-radius: var(--radius); background: var(--bg); }
 .monde-loading span { width: 44px; height: 44px; border: 3px solid rgba(255, 210, 62, .25); border-top-color: var(--gold); border-radius: 50%; animation: monde-spin .8s linear infinite; }
 @keyframes monde-spin { to { transform: rotate(360deg); } }

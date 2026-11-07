@@ -1,62 +1,92 @@
 @font-face { font-family: "Oswald"; src: url("/assets/minigame/oswald-bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+/* L'interface de la 3D parle comme celle du Kafmonde (monde.css) : nuit violette, or du logo, néon cyan des comptoirs, pastilles
+   arrondies, la même police. Ouverte dans le Kafmonde, elle se range autour de la sienne (plus bas, html.dans-kafmonde). */
+:root {
+  --k-fond: rgba(16, 11, 28, 0.9);
+  --k-panneau: rgba(24, 17, 39, 0.96);
+  --k-ligne: rgba(255, 255, 255, 0.08);
+  --k-ligne-forte: rgba(255, 255, 255, 0.15);
+  --k-texte: #f7f2ff;
+  --k-muet: #a99cc2;
+  --k-or: #ffd23e;
+  --k-cyan: #9eeaff;
+  --k-ombre: 0 18px 50px rgba(0, 0, 0, 0.5);
+  --k-police: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --k-enseigne: "Oswald", Impact, sans-serif;
+}
 html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; }
 #monde { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
 #monde:active { cursor: grabbing; }
 .aide {
-  position: fixed; left: 16px; top: 16px; display: grid; gap: 4px; padding: 10px 14px; border-radius: 10px;
-  background: rgba(35, 25, 18, 0.72); color: #f6ead6; font: 13px/1.5 system-ui, sans-serif; pointer-events: none;
+  position: fixed; left: 16px; top: 16px; display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--k-ligne-forte); border-radius: 16px;
+  background: var(--k-panneau); color: var(--k-texte); font: 13px/1.5 var(--k-police); box-shadow: var(--k-ombre); pointer-events: none;
 }
-.aide strong { font-size: 14px; }
+.aide strong { margin-bottom: 2px; color: var(--k-or); font: 700 17px var(--k-enseigne); letter-spacing: 0.05em; }
 .aide kbd {
-  display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.16);
-  font: inherit; text-align: center;
+  display: inline-block; min-width: 18px; padding: 0 5px; border: 1px solid #4a3d66; border-bottom-width: 3px; border-radius: 6px; background: #2a2040;
+  color: #fff; font: 700 11px/1.5 var(--k-police); text-align: center;
 }
 .aide .heure { display: grid; gap: 2px; margin-top: 4px; pointer-events: auto; }
-.aide .heure input { width: 100%; accent-color: #e0a860; }
+.aide .heure input { width: 100%; accent-color: var(--k-or); }
 
-#chargement { position: fixed; inset: 0; display: grid; place-items: center; background: #1c100a; color: #e8d9b6; font: 600 20px/1.2 "Oswald", Impact, sans-serif; letter-spacing: 0.04em; transition: opacity 0.5s ease; pointer-events: none; }
+#chargement { position: fixed; inset: 0; display: grid; place-items: center; background: #0d0a16; color: var(--k-or); font: 700 20px/1.2 var(--k-enseigne); letter-spacing: 0.05em; transition: opacity 0.5s ease; pointer-events: none; }
 #chargement.fini { opacity: 0; }
 .voile { position: fixed; inset: 0; background: #120a06; opacity: 0; pointer-events: none; transition: opacity 0.16s linear; }
 .voile.noir { opacity: 1; }
 .voile.lent { transition: opacity 2.2s ease-in; }
 .voile.moyen { transition: opacity 1.2s ease-out; }
-.nom-piece { position: fixed; right: 18px; top: 16px; color: #f6ead6; font: 700 22px "Oswald", Impact, sans-serif; letter-spacing: 0.04em; text-shadow: 0 2px 0 #241610, 0 0 12px rgba(0, 0, 0, 0.5); pointer-events: none; }
+.nom-piece { position: fixed; right: 18px; top: 16px; padding: 4px 14px; border: 1px solid var(--k-ligne); border-radius: 999px; background: var(--k-fond); color: var(--k-texte); font: 700 18px/1.3 var(--k-enseigne); letter-spacing: 0.05em; pointer-events: none; }
+.nom-piece:empty { display: none; }
 
 .aide.cachee { display: none; }
-#ouvrir-reglages { pointer-events: auto; margin-top: 4px; padding: 3px 8px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, 0.14); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-#ouvrir-reglages:hover { background: rgba(255, 255, 255, 0.24); }
-#reglages { display: none; position: fixed; right: 16px; top: 52px; max-height: calc(100vh - 80px); overflow: auto; padding: 12px 14px; border-radius: 10px; background: rgba(35, 25, 18, 0.86); color: #f6ead6; font: 13px/1.4 system-ui, sans-serif; }
+#ouvrir-reglages { pointer-events: auto; margin-top: 6px; padding: 4px 12px; border: 1px solid var(--k-ligne-forte); border-radius: 999px; background: #231936; color: inherit; font: 700 12px var(--k-police); text-align: left; cursor: pointer; }
+#ouvrir-reglages:hover { background: #2e2246; }
+#reglages { display: none; position: fixed; right: 16px; top: 52px; max-height: calc(100vh - 80px); overflow: auto; padding: 14px 14px 12px; border: 1px solid var(--k-ligne-forte); border-radius: 16px; background: var(--k-panneau); color: var(--k-texte); font: 13px/1.4 var(--k-police); box-shadow: var(--k-ombre); scrollbar-width: thin; scrollbar-color: #4a3d66 transparent; }
 #reglages.ouvert { display: grid; gap: 12px; }
 #reglages .bloc { display: grid; gap: 3px; }
-#reglages strong { font-size: 13px; margin-bottom: 2px; color: #e7c48c; }
-#reglages button { padding: 4px 9px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-#reglages button:hover { background: rgba(255, 255, 255, 0.18); }
-#reglages button.choisi { background: #c98a44; color: #241610; font-weight: 600; }
+#reglages strong { margin: 0 2px 3px; color: var(--k-muet); font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+#reglages button { padding: 5px 11px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.04); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+#reglages button:hover { background: rgba(255, 255, 255, 0.1); }
+#reglages button.choisi { background: linear-gradient(180deg, #ffe27a, #ffb81c); color: #2a1900; font-weight: 700; }
 
-#reglages .resume { margin: 4px 0 0; max-width: 260px; font-size: 12px; line-height: 1.4; color: #e8d9b6; opacity: 0.85; }
-.bandeau-style { position: fixed; left: 50%; bottom: 34px; transform: translate(-50%, 10px); max-width: min(720px, calc(100vw - 32px)); display: grid; gap: 2px; padding: 10px 18px; border-radius: 10px; background: rgba(24, 16, 10, 0.78); color: #f6ead6; font: 13px/1.45 system-ui, sans-serif; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; }
-.bandeau-style strong { font: 700 19px/1.25 "Oswald", Impact, sans-serif; letter-spacing: 0.03em; color: #f4d7a6; }
+#reglages .resume { margin: 4px 2px 0; max-width: 260px; font-size: 12px; line-height: 1.4; color: var(--k-muet); }
+.bandeau-style { position: fixed; left: 50%; bottom: 34px; transform: translate(-50%, 10px); max-width: min(720px, calc(100vw - 32px)); display: grid; gap: 3px; padding: 11px 20px 12px; border: 1px solid var(--k-ligne-forte); border-radius: 16px; background: var(--k-panneau); color: var(--k-texte); font: 13px/1.45 var(--k-police); text-align: center; box-shadow: var(--k-ombre); opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; }
+.bandeau-style strong { font: 700 20px/1.25 var(--k-enseigne); letter-spacing: 0.05em; color: var(--k-or); }
+.bandeau-style span:empty { display: none; }
 .bandeau-style.vu { opacity: 1; transform: translate(-50%, 0); }
 
-.invite { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 8px); padding: 7px 16px; border-radius: 999px; background: rgba(24, 16, 10, 0.82); color: #f6ead6; font: 700 15px/1.3 "Oswald", Impact, sans-serif; letter-spacing: 0.03em; opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; white-space: nowrap; }
+/* Ce que le jeu propose de faire (monter, descendre, grimper) : la pastille d'action du Kafmonde (.monde-action). */
+.invite { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 8px); padding: 9px 18px; border: 1px solid rgba(98, 217, 255, 0.6); border-radius: 999px; background: linear-gradient(180deg, rgba(52, 36, 84, 0.96), rgba(26, 18, 44, 0.96)); color: #eafaff; font: 700 14px/1.3 var(--k-police); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 20px rgba(98, 217, 255, 0.28); opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; white-space: nowrap; }
 .invite.vu { opacity: 1; transform: translate(-50%, 0); }
 
-/* Les envies (envies.js) : la carte du comptoir, et ce que disent le barman, la serveuse, le pianiste. */
-.menu-envie { position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%); width: min(430px, calc(100vw - 32px)); max-height: calc(100vh - 190px); overflow: auto; display: grid; gap: 6px; padding: 12px 12px 10px; border-radius: 12px; background: rgba(24, 16, 10, 0.9); color: #f6ead6; font: 13px/1.35 system-ui, sans-serif; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+/* Les envies (envies.js) : la carte du comptoir, comme celle du KafBar, et ce que disent le barman, la serveuse, le pianiste. */
+.menu-envie { position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%); width: min(430px, calc(100vw - 32px)); max-height: calc(100vh - 190px); overflow: auto; display: grid; gap: 6px; padding: 14px 12px 10px; border: 1px solid rgba(98, 217, 255, 0.4); border-radius: 16px; background: rgba(24, 17, 39, 0.97); color: var(--k-texte); font: 13px/1.35 var(--k-police); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 34px rgba(98, 217, 255, 0.14); scrollbar-width: thin; scrollbar-color: #4a3d66 transparent; }
 .menu-envie[hidden] { display: none; }
-.menu-envie .tete { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px 4px; border-bottom: 1px solid rgba(246, 234, 214, 0.18); }
-.menu-envie .tete strong { font: 700 19px/1.2 "Oswald", Impact, sans-serif; letter-spacing: 0.03em; color: #f4d7a6; }
-.menu-envie .tete span { font-size: 12px; opacity: 0.8; }
+.menu-envie .tete { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px 6px; border-bottom: 1px solid var(--k-ligne); }
+.menu-envie .tete strong { font: 700 20px/1.2 var(--k-enseigne); letter-spacing: 0.14em; color: var(--k-cyan); text-shadow: 0 0 14px rgba(98, 217, 255, 0.7); }
+.menu-envie .tete span { font-size: 12px; color: var(--k-muet); }
 .menu-envie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.menu-envie button { width: 100%; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.menu-envie button { width: 100%; display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .menu-envie button canvas { width: 44px; height: 44px; }
-.menu-envie button.choisi { background: rgba(201, 138, 68, 0.32); box-shadow: inset 0 0 0 1px rgba(244, 215, 166, 0.5); }
+.menu-envie button.choisi { background: rgba(98, 217, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(98, 217, 255, 0.5); }
 .menu-envie .texte { display: grid; gap: 1px; }
-.menu-envie .texte strong { font-weight: 600; }
-.menu-envie .texte small { font-size: 11.5px; opacity: 0.78; }
-.menu-envie .prix { font: 700 14px "Oswald", Impact, sans-serif; color: #f4d7a6; white-space: nowrap; }
-.menu-envie .pied { padding: 4px 4px 0; font-size: 11.5px; opacity: 0.7; text-align: center; }
-/* Les bulles des gens (envies.js, et dire() dans perso.js). À 13 px, on les lisait mal à la distance du jeu : la taille suit l'écran, 17-18 px en 1600×900,
-   21 px en 1920×1080, 22 au plus. Tout est en em pour que la bulle et sa pointe grandissent ensemble ; la pointe vise le haut de la tête. */
-.bulle-envie { position: fixed; transform: translate(-50%, calc(-100% - 0.55em)); max-width: 15em; padding: 0.32em 0.75em 0.36em; border: 2px solid #241610; border-radius: 0.8em; background: #f6ead6; color: #241610; font: 600 clamp(15px, calc(0.6vw + 0.9vh), 22px)/1.28 system-ui, sans-serif; text-align: center; box-shadow: 0 2px 0 rgba(36, 22, 16, 0.35), 0 4px 14px rgba(0, 0, 0, 0.22); pointer-events: none; transition: opacity 0.2s ease; }
-.bulle-envie::after { content: ""; position: absolute; left: 50%; bottom: -0.42em; width: 0.62em; height: 0.62em; background: #f6ead6; border-right: 2px solid #241610; border-bottom: 2px solid #241610; transform: translateX(-50%) rotate(45deg); }
+.menu-envie .texte strong { font-weight: 700; }
+.menu-envie .texte small { font-size: 11.5px; color: var(--k-muet); }
+.menu-envie .prix { font: 700 14px var(--k-enseigne); color: var(--k-or); white-space: nowrap; }
+.menu-envie .pied { padding: 4px 4px 0; font-size: 11.5px; color: var(--k-muet); text-align: center; }
+/* Les bulles des gens (envies.js, et dire() dans perso.js), celles du Kafmonde (art.js) : rose pâle, contour prune, texte foncé. À 13 px, on les
+   lisait mal à la distance du jeu : la taille suit l'écran, 17-18 px en 1600×900, 21 px en 1920×1080, 22 au plus. Tout est en em pour que la
+   bulle et sa pointe grandissent ensemble ; la pointe vise le haut de la tête. */
+.bulle-envie { position: fixed; transform: translate(-50%, calc(-100% - 0.55em)); max-width: 15em; padding: 0.32em 0.75em 0.36em; border: 2px solid #5b4a60; border-radius: 0.7em; background: #f0deee; color: #2a2230; font: 600 clamp(15px, calc(0.6vw + 0.9vh), 22px)/1.28 var(--k-police); text-align: center; box-shadow: 0 2px 0 rgba(42, 34, 48, 0.3), 0 4px 14px rgba(13, 10, 22, 0.28); pointer-events: none; transition: opacity 0.2s ease; }
+.bulle-envie::after { content: ""; position: absolute; left: 50%; bottom: -0.42em; width: 0.62em; height: 0.62em; background: #f0deee; border-right: 2px solid #5b4a60; border-bottom: 2px solid #5b4a60; transform: translateX(-50%) rotate(45deg); }
+
+/* Dans le Kafmonde (main.js, le train fantôme) : la page est à la place de sa toile, sous son interface. Le nom de la pièce est dans son
+   en-tête ; ses panneaux s'ouvrent en haut à droite, les nôtres (les réglages, l'aide) à gauche ; ses toasts naissent en bas, au centre :
+   ce que le jeu propose et ce qu'il annonce montent au-dessus. Le cadre est plus petit que l'écran : les bulles se règlent sur lui. */
+.dans-kafmonde .nom-piece { display: none; }
+.dans-kafmonde #reglages { left: 12px; right: auto; top: 12px; max-height: calc(100vh - 24px); }
+.dans-kafmonde .aide { left: 12px; top: auto; bottom: 12px; }
+.dans-kafmonde .invite { bottom: 62px; }
+.dans-kafmonde .bandeau-style { bottom: 112px; }
+.dans-kafmonde .menu-envie { bottom: 112px; max-height: calc(100vh - 136px); }
+.dans-kafmonde .bulle-envie { font-size: clamp(16px, calc(0.82vw + 1.1vh), 22px); }
