@@ -8,7 +8,7 @@ import { prepare, solSous } from "./physique.js";
 import { emprise, limitesPiece, solidesPiece, PIECES, mursPiece, murDe as murLePlusProche, ouverturesPiece } from "./interieurs-plan.js";
 import { presence, PAROLES } from "./gens.js";
 import { ajouterEtage } from "./etages.js";
-import { lames } from "./saloon-dedans.js";
+import { lames, dosPuisFace } from "./saloon-dedans.js";
 import { Fabrique } from "./fabrique.js";
 import { portail, cibleCommune } from "./portails.js";
 import { meublesDispensaire, MURAUX_DISPENSAIRE } from "./dispensaire-dedans.js";
@@ -112,7 +112,10 @@ export function construirePiece(p) {
   };
   let jourVitre = null;
   const matRai = new THREE.MeshBasicMaterial({ color: "#ffdba6", transparent: true, opacity: 0.03, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  rais.push(matRai);
+  /* Les rais des fenêtres, dos puis face en deux matières comme ceux du saloon : la même image qu'un DoubleSide transparent, sans que three
+     recalcule leur programme deux fois à chaque dessin. */
+  const raisDosFace = dosPuisFace(matRai);
+  rais.push(...raisDosFace);
   const faire = {
     comptoir(g, e) {
       boite(e.w, e.h - 0.08, e.d - 0.12, A.bois("#6f4426", { debout: true, nb: 7 }), g).position.set(0, (e.h - 0.08) / 2, 0.02);
@@ -538,9 +541,11 @@ export function construirePiece(p) {
         const geoRai = new THREE.BufferGeometry();
         geoRai.setAttribute("position", new THREE.Float32BufferAttribute(tri, 3));
         geoRai.computeVertexNormals();
-        const rai = new THREE.Mesh(geoRai, matRai);
-        rai.renderOrder = 4;
-        g.add(rai);
+        for (const mt of raisDosFace) {
+          const rai = new THREE.Mesh(geoRai, mt);
+          rai.renderOrder = 4;
+          g.add(rai);
+        }
       }
       boite(0.03, H, 0.03, sombre, g, null).position.set(0, ym, 0.115);
       boite(L, 0.03, 0.03, sombre, g, null).position.set(0, ym, 0.115);
