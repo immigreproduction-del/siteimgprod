@@ -26,6 +26,7 @@ import { creerScenes, CAMERAS_SCENES, TRANSITIONS, REGLAGES_SCENES } from "./sce
 import { creerSons } from "./sons.js";
 import { creerReperesPortes, PRESETS_PORTES, appliquerPresetPortes } from "./portes.js";
 import { creerCavaliere, REGLAGES_CAVALIERE, SOLUTIONS_CAVALIERE, serrerProfondeur } from "./cavaliere.js";
+import { creerCurseurs } from "./curseurs.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -66,6 +67,24 @@ const CAMERAS = {
   // À bord du train : la voiture coupée en deux, le pays qui défile derrière ses fenêtres.
   abord: { nom: "À bord", cache: true, fov: 26, distance: 11, tangage: 0.05, droites: true, pied: -0.55, zoom: [7, 22], tangageMin: 0.02, tangageMax: 0.25, pasLacet: Math.PI },
 };
+/* La vue active, retouchée à la main (curseurs.js, touche K) : par-dessus ce que dit sa ligne de CAMERAS, lu à chaque image. Les scènes du dehors
+   ont les leurs (REGLAGES_SCENES), le plan de décor des intérieurs aussi (REGLAGES_DECOR, cadres.js) : ceux-ci valent pour les autres vues
+   (l'illustration, de côté, cavalière, plongeante, le dehors de la vue en plan de décor…). À 1 et à 0, la vue est telle quelle. */
+const REGLAGES_VUE = {
+  focale: { nom: "Autres vues : focale, × de celle de la vue", v: 1, min: 0.5, max: 2, pas: 0.01 },
+  recul: { nom: "Autres vues : distance au perso, × (s'ajoute à la molette)", v: 1, min: 0.5, max: 2, pas: 0.01 },
+  plongee: { nom: "Autres vues : plongée ajoutée (degrés)", v: 0, min: -15, max: 25, pas: 0.5 },
+  pied: { nom: "Autres vues : hauteur du perso dans l'image, ajoutée (−1 en bas, 1 en haut)", v: 0, min: -0.5, max: 0.5, pas: 0.01 },
+};
+const fovDe = (c) => c.fov * REGLAGES_VUE.focale.v;
+let focaleVue = REGLAGES_VUE.focale.v;
+/* Les réglages fins (curseurs.js, touche K, panneau R) : tous les REGLAGES_* en curseurs, et les préréglages nommés. Créés avant la ville : ce que
+   le navigateur a gardé est repris avant qu'on la construise (certains réglages des routes ne valent qu'au chargement). La copie dit ce qu'on regardait. */
+const curseurs = await creerCurseurs({
+  extra: { REGLAGES_VUE },
+  dire: (titre, texte) => dire(titre, texte),
+  contexte: () => ({ camera: idCamera, style: idStyle, qualite: idQualite, meteo: idMeteo, heure: Math.round(heure * 100) / 100, lieu: dedansPiece ? nomPiece.textContent : "dehors" }),
+});
 // Par défaut : dedans le plan de décor, la caméra que préfère l'utilisateur (2026-11-07) ; dehors, depuis la passe 6, les scènes posées (scenes.js).
 // ?camera=libre : la caméra libre de développement (camlibre.js), par-dessus la caméra habituelle ; la perspective classique reste au panneau.
 const camLibreDemandee = parametres.get("camera") === "libre";
@@ -160,7 +179,7 @@ function choisirCamera(id) {
   vue.tangage = c.tangage;
   vue.distance = c.distance;
   if (c.lacetFixe !== undefined) vue.lacet = vue.lacetVise = c.lacetFixe;
-  camera.fov = c.fov;
+  camera.fov = fovDe(c);
   // La cavalière serre le plan proche et pose le dehors sous la pièce (cavaliere.js) : les autres vues le retrouvent comme avant.
   if (id !== "cavaliere") { cav.sortir(); camera.near = PROCHE; camera.far = 9000; }
   taille();
@@ -305,6 +324,9 @@ function choisirSolutionCav(id) {
   dire(`Dedans, en cavalière : ${SOLUTIONS_CAVALIERE[id].nom}`, SOLUTIONS_CAVALIERE[id].resume + (idCamera === "cavaliere" ? "" : " (Avec la vue « Cavalière ».)"));
   marquerCav();
 }
+// Les réglages fins (curseurs.js) : K, ou ce bouton. Ce qu'on y a gardé passe par-dessus les choix ci-dessus (les portes).
+liste("Réglages fins", { fins: { nom: "Curseurs et préréglages (K)" } }, "", () => { curseurs.basculer(); panneau.classList.remove("ouvert"); });
+curseurs.reprendre();
 /* Dev : la caméra libre (camlibre.js). L, ou ?camera=libre. Les murs qu'on efface devant le perso restent figés ; X les montre entiers. */
 const blocDev = liste("Dev", { libre: { nom: "Caméra libre (L)" } }, "", () => camLibre.basculer());
 const camLibre = creerCamLibre({
@@ -374,6 +396,9 @@ addEventListener("keydown", (e) => {
     // P : les scènes du dehors, d'une proposition à l'autre (scenes.js).
     if (k === "p") { const ids = Object.keys(CAMERAS_SCENES), i = ids.indexOf(idCamera); choisirCamera(ids[(i + 1) % ids.length]); }
     if (k === "i") choisirSolutionCav(suivant(SOLUTIONS_CAVALIERE, R_CAV.v));
+    // K : les réglages fins (curseurs.js). Échap les ferme.
+    if (k === "k") curseurs.basculer();
+    if (k === "escape") curseurs.fermer();
     // Dans un plan de décor, A et E tournent la pièce d'un quart.
     if (CAMERAS[idCamera].decor && dedansPiece && (k === "a" || k === "q" || k === "e")) cadreur.tourner(k === "e" ? 1 : -1);
     const pasLacet = CAMERAS[idCamera].pasLacet;
@@ -415,7 +440,7 @@ function taille() {
   renderer.setSize(w, h, false);
   rendu.redim(w * renderer.getPixelRatio() * finesse, h * renderer.getPixelRatio() * finesse);
   camera.aspect = w / h;
-  camera.fov = CAMERAS[idCamera].fov;
+  camera.fov = fovDe(CAMERAS[idCamera]);
   camera.updateProjectionMatrix();
 }
 addEventListener("resize", taille);
@@ -545,7 +570,9 @@ function placerCamera(dt) {
     if (camLibre.actif) regarderABord(0);
     return;
   }
-  if (c.decor && camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+  // Dehors, la vue en plan de décor reprend sa focale (dedans, c'était celle du décor) ; les autres la reprennent quand le curseur change (REGLAGES_VUE).
+  if ((c.decor || focaleVue !== REGLAGES_VUE.focale.v) && camera.fov !== fovDe(c)) { camera.fov = fovDe(c); camera.updateProjectionMatrix(); }
+  focaleVue = REGLAGES_VUE.focale.v;
   if (c.plans && !dedansPiece && !corps.abord) {
     const q = choisirPlan();
     if (q) {
@@ -571,7 +598,7 @@ function placerCamera(dt) {
       return;
     }
     planActif = null;
-    if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+    if (camera.fov !== fovDe(c)) { camera.fov = fovDe(c); camera.updateProjectionMatrix(); }
   }
   // Sur le rail : dans la ville, la caméra de profil garde sa distance à la rue ; le perso monte et descend dans le cadre.
   if (c.rail && !dedansPiece && !corps.abord) {
@@ -580,17 +607,19 @@ function placerCamera(dt) {
     if (s < 0.05 && dansVille) vue.z = zr + (corps.z - zr) * 0.3;
   }
   // Dedans, on regarde de plus haut : les murs du devant s'effacent, et il faut voir le sol de la pièce.
-  const horiz = Math.cos(vue.tangage) * vue.distance;
-  const hautCam = Math.sin(vue.tangage) * vue.distance + (c.droites ? 0.35 : 1);
+  // Les retouches de la vue (REGLAGES_VUE) : la distance et la plongée, par-dessus la molette et le glisser.
+  const RV = REGLAGES_VUE, tangage = vue.tangage + (RV.plongee.v * Math.PI) / 180, recul = vue.distance * RV.recul.v, piedVue = c.pied + RV.pied.v;
+  const horiz = Math.cos(tangage) * recul;
+  const hautCam = Math.sin(tangage) * recul + (c.droites ? 0.35 : 1);
   camera.position.set(vue.x - Math.sin(vue.lacet) * horiz, vue.y + hautCam, vue.z + Math.cos(vue.lacet) * horiz);
   if (c.droites) {
     // La caméra reste à l'horizontale, et l'image glisse vers le haut : le perso se retrouve en bas de l'écran, l'horizon bas, les verticales droites.
     // De très haut, elle s'incline un peu (voir bascule) : l'image glisse d'autant moins.
     const tanMoitie = Math.tan((camera.fov * Math.PI) / 360);
     const angle = Math.atan2(hautCam, horiz);
-    const b = bascule(angle, tanMoitie, c.pied);
+    const b = bascule(angle, tanMoitie, piedVue);
     camera.lookAt(vue.x, camera.position.y - Math.tan(b) * horiz, vue.z);
-    const horizon = c.pied + Math.tan(angle - b) / tanMoitie;
+    const horizon = piedVue + Math.tan(angle - b) / tanMoitie;
     const W = innerWidth, H = innerHeight;
     camera.setViewOffset(W, H, 0, (horizon * H) / 2, W, H);
     camera.userData.horizon = horizon;
@@ -1387,7 +1416,7 @@ if (duKafmonde) {
     if (e.key === "Escape" && camLibre.actif) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (e.key === "Escape") panneau.classList.remove("ouvert");
+    if (e.key === "Escape") { panneau.classList.remove("ouvert"); curseurs.fermer(); }
     versKafmonde("touche", { key: e.key, code: e.code, repeat: e.repeat, shiftKey: e.shiftKey });
   }, true);
   // Un clic ici est un clic à côté de ses panneaux : il les ferme, comme un clic sur sa toile (armadillo3d:clic).
@@ -1869,4 +1898,5 @@ window.Armadillo3D = {
   },
 };
 window.Armadillo3D.sons = sons;
+window.Armadillo3D.curseurs = curseurs;
 window.Armadillo3D.cavaliere = { cav, REGLAGES: REGLAGES_CAVALIERE, prendre: prendreFondCavalier };
