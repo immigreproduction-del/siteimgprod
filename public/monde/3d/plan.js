@@ -430,7 +430,7 @@ export const BAZAR = [
 ];
 /* Le mobilier des porches et des trottoirs, que batiments.js et sherif.js posent eux-mêmes (A.banc, A.chaise, A.tonneau, A.caisse) : on le voyait,
    on passait au travers. Mêmes places qu'eux, en pixels du plan (un mètre fait 7,41 px) ; sol : le plancher sous l'objet. Un banc va de a à b ;
-   une caisse a son côté c, son angle a, et ce qui est posé dessus (sur : sa hauteur en plus). Le dispensaire et son porche sont à part (docteur()). */
+   une caisse a son côté c, son angle a, et ce qui est posé dessus (sur : sa hauteur en plus). */
 const PX = 1 / ECHELLE;
 const SPm = (x, z) => SP([x, z]);
 export const MEUBLES = [
@@ -451,6 +451,8 @@ export const MEUBLES = [
   { t: "banc", a: SPm(-3.95, 2.63), b: SPm(-2.2, 2.63), sol: SHERIF_PH }, ...[[2.5, 3.2], [1.55, 2.75]].map(([x, z]) => ({ t: "chaise", x: SPm(x, z)[0], y: SPm(x, z)[1], sol: SHERIF_PH })),
   { t: "tonneau", x: SPm(3.3, 2.72)[0], y: SPm(3.3, 2.72)[1], sol: SHERIF_PH }, { t: "tonneau", x: SPm(-4.15, 5.9)[0], y: SPm(-4.15, 5.9)[1], sol: 0 },
   { t: "caisse", x: SPm(4.55, 3.5)[0], y: SPm(4.55, 3.5)[1], sol: 0, c: 0.8, a: 0.3 + Math.PI / 2 },
+  // Le dispensaire (docteur()) : les deux bancs du porche, sous les fenêtres.
+  { t: "banc", a: [171.2, 516], b: [171.2, 503.5], sol: 0.6 }, { t: "banc", a: [171.2, 481], b: [171.2, 469], sol: 0.6 },
 ];
 export const POTEAUX = [{ x: 205, y: 545 }, { x: 236, y: 414 }, { x: 385, y: 411 }, { x: 510, y: 411 }, { x: 640, y: 411 }, { x: 765, y: 411 }, { x: 852, y: 404 }];
 export const HAUT_POTEAU = 8;
