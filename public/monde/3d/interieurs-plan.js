@@ -60,14 +60,19 @@ export const PIECES = {
     ],
     gens: [{ x: 1.5, z: -6, g: 2, va: [4, -6] }, { x: -2.3, z: 0.9, g: 5 }, { x: 0, z: -0.9, g: 8 }, { x: -6.6, z: -1.5, g: 11 }, { x: -7.3, z: 3, g: 14, y: 0.26, va: [-7.3, 5.6] }, { x: 4.4, z: 2.4, g: 21, va: [6.3, 2.2] }],
   },
+  /* Chaque pièce a la taille de son bâtiment (batiment : son id dans plan.js et batiments.js), et sa porte est à la place de celle de la façade.
+     Ses fenêtres et ses portes fermées ne sont pas ici : ce sont celles de la façade, posées en construisant la pièce (ouverturesPiece, plus bas).
+     Le mobilier évite leurs jours ; ce qui était contre un mur l'est resté quand la pièce a pris les mesures du bâtiment. */
   sherif: {
-    nom: "Shérif", entree: (() => { const [px, py] = sherifVersPlan([-0.3, 2.2]); const [x, z] = M(px, py); return { x, z, nx: 1, nz: 0, l: 1.1 }; })(), w: 8.2, d: 9, h: 3.2, u: 0, largeurPorte: 1,
+    nom: "Shérif", entree: (() => { const [px, py] = sherifVersPlan([-0.3, 2.2]); const [x, z] = M(px, py); return { x, z, nx: 1, nz: 0, l: 1.1 }; })(), w: 8.32, d: 9.05, h: 3.2, u: -0.06, largeurPorte: 1, batiment: ["sherif"],
     mur: { texture: "enduit", couleur: "#d8b687" }, sol: "#8b6239",
     meubles: [
-      { t: "cellule", x: -2.2, z: -1.6, w: 3.8 }, { t: "cellule", x: 2.2, z: -1.6, w: 3.8 }, { t: "cellule", x: 0, z: -3, q: 1, w: 2.8, sansPorte: true },
-      { t: "lit", x: -3.3, z: -3.2, d: 1.9 }, { t: "lit", x: 3.3, z: -3.2, d: 1.9 },
-      { t: "bureau", x: -2.3, z: 1.6, q: 2 }, { t: "chaise", x: -2.3, z: 0.75 }, { t: "lampe", x: -2.7, z: 1.6, y: 0.82 }, { t: "poele", x: 3.3, z: 0.4 }, { t: "armoire", x: 3.6, z: 2.6, q: 3, avec: "fusils" },
-      { t: "tableau", x: -4.05, z: 3.2, q: 1, w: 1.6, l: 1, y: 1.5, texte: "WANTED\nMORT OU VIF" }, { t: "fenetre", x: -4.05, z: 1.6, q: 1, barreaux: true }, { t: "fenetre", x: 4.05, z: -3.5, q: 3, barreaux: true },
+      { t: "cellule", x: -2.23, z: -1.6, w: 3.86 }, { t: "cellule", x: 2.23, z: -1.6, w: 3.86 }, { t: "cellule", x: 0, z: -3.06, q: 1, w: 2.93, sansPorte: true },
+      { t: "lit", x: -3.33, z: -3.3, d: 1.9 }, { t: "lit", x: 3.33, z: -3.3, d: 1.9 },
+      { t: "bureau", x: -2.3, z: 1.6, q: 2 }, { t: "chaise", x: -2.3, z: 0.75 }, { t: "lampe", x: -2.7, z: 1.6, y: 0.82 }, { t: "poele", x: 3.3, z: 0.4 },
+      // L'armoire aux fusils contre la façade, entre la porte et la fenêtre : le mur de l'est a les siennes.
+      { t: "armoire", x: 1.25, z: 4.2, q: 2, avec: "fusils" },
+      { t: "tableau", x: -4.11, z: 3.45, q: 1, w: 1.6, l: 1, y: 1.5, texte: "WANTED\nMORT OU VIF" },
       { t: "chaise", x: -3.6, z: 2.6, q: 1 },
     ],
     /* Le shérif est assis à son bureau, sur sa chaise ; son adjoint va et vient ; un prisonnier dans la cellule. qui : celui de la ville (gens.js), qu'on ne voit ici
@@ -75,186 +80,216 @@ export const PIECES = {
     gens: [{ x: -2.3, z: 0.75, g: 4, y: SUR_CHAISE, qui: "le shérif", assis: true }, { x: 1.4, z: 0.9, g: 23, qui: "l'adjoint", va: [1.4, 2.7] }, { x: 3.2, z: -3.9, g: 17, qui: "le prisonnier" }],
   },
   hotel: {
-    nom: "Hôtel", entree: { x: M(500, 283)[0], z: M(500, 283)[1], nx: 0, nz: -1, l: 1.6 }, w: 11, d: 10, h: 3.3, u: -1, largeurPorte: 1.5,
+    nom: "Hôtel", entree: { x: M(500, 283)[0], z: M(500, 283)[1], nx: 0, nz: -1, l: 1.6 }, w: 12.02, d: 13.63, h: 3.3, u: -1.01, largeurPorte: 1.5, batiment: ["boutiqueA"],
     mur: { texture: "clins", couleur: "#b98a55" }, sol: "#9a7043",
     meubles: [
-      { t: "comptoir", x: 2.6, z: -2.5, w: 4 }, { t: "etagere", x: 2.6, z: -4.8, w: 3.6, avec: "cles" },
-      { t: "caillebotis", x: 2.6, z: -3.67, w: 3.6, d: 1.78 }, { t: "marche", x: 0.5, z: -3.67, w: 0.6, d: 1 },
-      { t: "tapis", x: 0, z: 1.2, w: 4.5, d: 3.2, couleur: "#3f5f6a" }, { t: "table", x: 0, z: 1.2, avec: "verres" }, { t: "chaise", x: -1.1, z: 1.2, q: 1 }, { t: "chaise", x: 1.1, z: 1.2, q: 3 },
-      { t: "banc", x: 4.7, z: 2, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.6 }, { t: "tableau", x: -1.5, z: -4.95, w: 1.5, l: 1, y: 1.6, texte: "CHAMBRES\n5 KP LA NUIT" }, { t: "fenetre", x: 5.45, z: -1, q: 3 }, { t: "fenetre", x: -5.45, z: 2.5, q: 1 },
+      // La réception au fond, à droite de la porte de derrière : la fenêtre du fond reste au-dessus du comptoir, les clés à côté d'elle.
+      { t: "comptoir", x: 3.6, z: -4.315, w: 4 }, { t: "etagere", x: 4.55, z: -6.615, w: 2.8, avec: "cles" },
+      { t: "caillebotis", x: 3.6, z: -5.485, w: 3.6, d: 1.78 }, { t: "marche", x: 1.5, z: -5.485, w: 0.6, d: 1 },
+      { t: "tapis", x: 0, z: 3, w: 4.5, d: 3.2, couleur: "#3f5f6a" }, { t: "table", x: 0, z: 3, avec: "verres" }, { t: "chaise", x: -1.1, z: 3, q: 1 }, { t: "chaise", x: 1.1, z: 3, q: 3 },
+      { t: "banc", x: 5.21, z: 3.8, q: 3 }, { t: "lustre", x: 0, z: 1, y: 2.6 }, { t: "lustre", x: 3, z: -2.6, y: 2.6 },
+      { t: "fauteuil", x: -3.2, z: -3.6, q: 2 }, { t: "poele", x: -3.2, z: -5.7 },
+      { t: "tableau", x: -3.4, z: -6.765, w: 1.5, l: 1, y: 1.6, texte: "CHAMBRES\n5 KP LA NUIT" },
     ],
-    gens: [{ x: 2.6, z: -4.29, g: 7, va: [1.4, -4.29] }, { x: 1.1, z: 2.2, g: 12 }, { x: -2, z: -4.25, g: 61, y: 3.3, va: [4, -4.25] }, { x: 1.6, z: 0.8, g: 63, y: 3.3 }],
-    // Trois chambres sur le couloir, un escalier clos qui y mène.
+    gens: [{ x: 3.6, z: -6.05, g: 7, va: [2.2, -6.05] }, { x: 1.1, z: 4, g: 12 }, { x: -2, z: -2.6, g: 61, y: 3.3, va: [4, -2.6] }, { x: 1.6, z: 2.6, g: 63, y: 3.3 }],
+    /* Trois chambres sur la rue, comme les trois fenêtres de la façade ; la porte du balcon est dans celle de l'ouest. Derrière elles, le couloir et le palier,
+       où arrive l'escalier, le long du mur de l'ouest. */
     etage: {
       h: 3.3, papier: ["#4c2a24", "#68402f"], rideau: "#3f5a6a",
-      esc: { x1: -5.35, x2: -4, z0: 1.3, z1: -3.5, cotes: [0, 1] },
-      cloisons: [[-3.7, -3.5, 5.5, -3.5, [1.7, 4.9, 7.9]], [-3.7, -3.5, -3.7, 1.3, []], [-5.5, 1.3, -3.7, 1.3, []], [-0.2, -3.5, -0.2, 5, []], [2.8, -3.5, 2.8, 5, []]],
+      esc: { x1: -5.86, x2: -4.5, z0: 1.6, z1: -3.2, cotes: [0, 1] },
+      cloisons: [[-4.3, -1.6, 6.01, -1.6, [2.3, 6.4, 7.7]], [-4.3, -3.3, -4.3, 1.6, []], [-6.01, 1.6, -4.3, 1.6, []], [-0.2, -1.6, -0.2, 6.815, []], [2.8, -1.6, 2.8, 6.815, []]],
       meubles: [
-        { t: "lit", x: -2.2, z: 3.8, a: Math.PI, couv: "#8a3a30" }, { t: "commode", x: -3, z: -3.15 }, { t: "chaise", x: -1, z: 1.2, a: 0.5 }, { t: "tapis", x: -2.2, z: 1.4, w: 1.8, d: 1.2, c: "#7a3a2a" },
-        { t: "coffre", x: -4.6, z: 4.5 },
-        { t: "lit", x: 1.3, z: 3.8, a: Math.PI, couv: "#3f5a6a" }, { t: "commode", x: 2, z: -3.15 }, { t: "chaise", x: 0.4, z: -0.5, a: -0.6 }, { t: "tapis", x: 1.3, z: 1.4, w: 1.8, d: 1.2, c: "#3f5a6a", c2: "#2f4450" },
-        { t: "lit", x: 4.15, z: 3.8, a: Math.PI, couv: "#6a5a30" }, { t: "commode", x: 3.6, z: -3.15 }, { t: "armoire", x: 5.2, z: 0.6, a: -Math.PI / 2 },
-        { t: "tapis", x: 1, z: -4.25, w: 8, d: 0.9, c: "#5a2a24", c2: "#6e3a2a" }, { t: "coffre", x: 4.8, z: -4.68 },
+        { t: "lit", x: -3.55, z: 5.7, a: Math.PI, couv: "#8a3a30" }, { t: "commode", x: -3.05, z: -1.25 }, { t: "chaise", x: -1, z: 3, a: 0.5 }, { t: "tapis", x: -2.2, z: 3.2, w: 1.8, d: 1.2, c: "#7a3a2a" },
+        { t: "coffre", x: -4.9, z: 6.3 },
+        { t: "lit", x: 0.7, z: -0.45, couv: "#3f5a6a" }, { t: "commode", x: 2.5, z: 3, a: -Math.PI / 2 }, { t: "chaise", x: 0.4, z: 1.6, a: -0.6 }, { t: "tapis", x: 1.3, z: 3.2, w: 1.8, d: 1.2, c: "#3f5a6a", c2: "#2f4450" },
+        { t: "lit", x: 4.9, z: -0.45, couv: "#6a5a30" }, { t: "commode", x: 3.5, z: 6.4, a: Math.PI }, { t: "armoire", x: 5.71, z: 2, a: -Math.PI / 2 },
+        { t: "tapis", x: 1.5, z: -2.45, w: 7, d: 0.9, c: "#5a2a24", c2: "#6e3a2a" }, { t: "coffre", x: 4.8, z: -6.45 }, { t: "commode", x: -2.6, z: -6.5 }, { t: "armoire", x: -0.8, z: -6.5 },
       ],
-      fenetres: [[2, 7.7], [2, 4.2], [2, 1.35], [1, 0.75], [1, 6], [3, 2], [0, 1.6]],
-      lampes: [[-2.2, 0.5], [1.3, 0.5], [4.1, 0.5], [1, -4.25]],
+      lampes: [[-2.2, 2.3], [1.3, 2.3], [4.4, 2.3], [1, -4]],
     },
   },
   armurier: {
-    nom: "Armurier", entree: { x: M(581.5, 283)[0], z: M(581.5, 283)[1], nx: 0, nz: -1, l: 1.3 }, w: 7, d: 10, h: 3.3, u: 0, largeurPorte: 1.2,
+    nom: "Armurier", entree: { x: M(581.5, 283)[0], z: M(581.5, 283)[1], nx: 0, nz: -1, l: 1.3 }, w: 7.42, d: 13.63, h: 3.3, u: 0, largeurPorte: 1.2, batiment: ["boutiqueB"],
     mur: { texture: "clins", couleur: "#cfc6d6" }, sol: "#8b6239",
     meubles: [
-      { t: "comptoir", x: 0, z: -1.8, w: 5 }, { t: "etagere", x: 0, z: -4.8, w: 6, avec: "fusils" }, { t: "caillebotis", x: 0, z: -3.32, w: 4.4, d: 2.48 }, { t: "marche", x: 2.5, z: -2.7, w: 0.6, d: 0.8 }, { t: "etagere", x: -3.28, z: 1.8, q: 1, w: 4, avec: "fusils" }, { t: "etagere", x: 3.28, z: 1.8, q: 3, w: 4, avec: "boites" },
-      { t: "caisse", x: 2.7, z: -3.6, w: 0.8, h: 0.8, d: 0.8 }, { t: "caisse", x: -2.7, z: -3.7, w: 0.8, h: 0.8, d: 0.8 }, { t: "lustre", x: 0, z: 0, y: 2.6 }, { t: "lampe", x: -1.6, z: -1.8, y: 1 },
+      // Le comptoir au fond ; derrière, les râteliers de part et d'autre de la porte de derrière. Le long des murs, les râteliers entre les fenêtres.
+      { t: "comptoir", x: 0, z: -3.615, w: 5 }, { t: "etagere", x: -2.1, z: -6.615, w: 2.9, avec: "fusils" }, { t: "etagere", x: 2.1, z: -6.615, w: 2.9, avec: "fusils" },
+      { t: "caillebotis", x: 0, z: -4.85, w: 4.4, d: 1.9 }, { t: "marche", x: 2.5, z: -4.515, w: 0.6, d: 0.8 },
+      { t: "etagere", x: -3.49, z: 2.75, q: 1, w: 2.4, avec: "fusils" }, { t: "etagere", x: -3.49, z: -1, q: 1, w: 2.4, avec: "fusils" },
+      { t: "etagere", x: 3.49, z: 1, q: 3, w: 2.4, avec: "boites" }, { t: "etagere", x: 3.49, z: 5.15, q: 3, w: 2.4, avec: "boites" },
+      { t: "caisse", x: 2.7, z: -5.4, w: 0.8, h: 0.8, d: 0.8 }, { t: "caisse", x: -2.7, z: -5.5, w: 0.8, h: 0.8, d: 0.8 }, { t: "table2", x: 1.4, z: 1 }, { t: "caisse", x: -2.5, z: 5.7, w: 0.7, h: 0.7, d: 0.7 },
+      { t: "lustre", x: 0, z: 1.5, y: 2.6 }, { t: "lustre", x: 0, z: -3, y: 2.6 }, { t: "lampe", x: -1.6, z: -3.615, y: 1 },
     ],
-    gens: [{ x: 0, z: -3.7, g: 6, va: [1.8, -3.7] }],
+    gens: [{ x: 0, z: -5.5, g: 6, va: [1.8, -5.5] }],
   },
   barbier: {
-    nom: "Barbier", entree: { x: M(639.5, 283)[0], z: M(639.5, 283)[1], nx: 0, nz: -1, l: 1.3 }, w: 7, d: 9, h: 3.1, u: 0, largeurPorte: 1.15,
+    nom: "Barbier", entree: { x: M(639.5, 283)[0], z: M(639.5, 283)[1], nx: 0, nz: -1, l: 1.3 }, w: 7.42, d: 13.63, h: 3.1, u: 0, largeurPorte: 1.15, batiment: ["maisonN"],
     mur: { texture: "clins", couleur: "#6c8ea3" }, sol: "#b69468",
     meubles: [
-      { t: "fauteuil", x: -1.7, z: -2.6 }, { t: "fauteuil", x: 1.7, z: -2.6 }, { t: "miroir", x: -1.7, z: -4.4, w: 1.5, y: 1, l: 1.2 }, { t: "miroir", x: 1.7, z: -4.4, w: 1.5, y: 1, l: 1.2 },
-      { t: "etagere", x: 0, z: -4.25, w: 1.2, h: 1.8, avec: "bouteilles" }, { t: "banc", x: -3.15, z: 1.8, q: 1 }, { t: "banc", x: 3.15, z: 1.8, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.5 },
-      { t: "tableau", x: 3.45, z: -1, q: 3, w: 1.1, l: 0.7, y: 1.7, texte: "COUPE 1 KP" },
+      // Les deux fauteuils face au mur du fond, chacun son miroir ; entre eux, l'étagère, et la porte de derrière à gauche.
+      { t: "fauteuil", x: -2.6, z: -4.915 }, { t: "fauteuil", x: 2, z: -4.915 }, { t: "miroir", x: -2.6, z: -6.715, w: 1.2, y: 1, l: 1.2 }, { t: "miroir", x: 2, z: -6.715, w: 1.3, y: 1, l: 1.2 },
+      { t: "etagere", x: 0.35, z: -6.565, w: 0.9, h: 1.8, avec: "bouteilles" }, { t: "banc", x: -3.36, z: 4.1, q: 1 }, { t: "banc", x: 3.36, z: 4.1, q: 3 },
+      { t: "lustre", x: 0, z: 2, y: 2.5 }, { t: "lustre", x: 0, z: -3.5, y: 2.5 }, { t: "poele", x: -2.6, z: 1.6 },
+      { t: "tableau", x: 3.66, z: -2, q: 3, w: 1.1, l: 0.7, y: 1.7, texte: "COUPE 1 KP" },
     ],
-    gens: [{ x: 1.7, z: -1.7, g: 9, va: [-1.7, -1.7] }, { x: -1.7, z: -2.6, g: 22, y: 0.42 }],
+    gens: [{ x: 2, z: -3.9, g: 9, va: [-2.6, -3.9] }, { x: -2.6, z: -4.915, g: 22, y: 0.42 }],
   },
   poste: {
-    nom: "Poste", entree: { x: M(706, 283)[0], z: M(706, 283)[1], nx: 0, nz: -1, l: 1.3 }, w: 7, d: 8, h: 3, u: 0, largeurPorte: 1.2,
+    nom: "Poste", entree: { x: M(706, 283)[0], z: M(706, 283)[1], nx: 0, nz: -1, l: 1.3 }, w: 7.02, d: 11.47, h: 3, u: 0, largeurPorte: 1.2, batiment: ["pompes"],
     mur: { texture: "clins", couleur: "#46607a" }, sol: "#8b6239",
     meubles: [
-      { t: "guichet", x: 0, z: -1.4, w: 6.8 }, { t: "etagere", x: 0, z: -3.8, w: 6, avec: "lettres" }, { t: "caillebotis", x: 0.25, z: -2.62, w: 4, d: 1.88 }, { t: "caisse", x: 2.7, z: -2.7, w: 0.7, h: 0.7, d: 0.7 }, { t: "sacs", x: -2.4, z: -2.8 },
-      { t: "banc", x: -3.15, z: 2, q: 1 }, { t: "table2", x: 2.6, z: 1.6, q: 1 }, { t: "lustre", x: 0, z: 1, y: 2.4 },
+      // Le guichet d'un mur à l'autre ; derrière, l'employé, sa fenêtre, et la porte de derrière entre les casiers.
+      { t: "guichet", x: 0, z: -2, w: 6.9 }, { t: "etagere", x: -2, z: -5.535, w: 2.6, avec: "lettres" }, { t: "etagere", x: 2, z: -5.535, w: 2.6, avec: "lettres" },
+      { t: "caillebotis", x: 0.25, z: -3.3, w: 4, d: 1.88 }, { t: "caisse", x: 2.7, z: -4.6, w: 0.7, h: 0.7, d: 0.7 }, { t: "sacs", x: -2.4, z: -4.6 },
+      { t: "banc", x: -3.21, z: 3.8, q: 1 }, { t: "table2", x: 2.6, z: 3.3, q: 1 }, { t: "lustre", x: 0, z: 2, y: 2.4 }, { t: "lustre", x: 0, z: -3.6, y: 2.4 },
     ],
-    gens: [{ x: 0.2, z: -3.2, g: 13, va: [-1.2, -3.2] }],
+    gens: [{ x: 0.2, z: -3.4, g: 13, va: [-1.2, -3.4] }],
   },
   pompes: {
-    nom: "Pompes funèbres", entree: { x: M(756, 283)[0], z: M(756, 283)[1], nx: 0, nz: -1, l: 1.5 }, w: 7, d: 11, h: 3.3, u: 0, largeurPorte: 1.4,
+    nom: "Pompes funèbres", entree: { x: M(756, 283)[0], z: M(756, 283)[1], nx: 0, nz: -1, l: 1.5 }, w: 7.29, d: 18.23, h: 3.3, u: 0, largeurPorte: 1.4, batiment: ["pompesHaut"],
     mur: { texture: "clins", couleur: "#34506e" }, sol: "#6a4e34",
+    // Le bâtiment a dix-huit mètres de fond : le salon sur la rue, l'atelier derrière une cloison. Chacun a son plan (cadres.js).
+    parties: [{ nom: "salon", poly: rect(-3.645, -1.95, 3.645, 9.115) }, { nom: "atelier", poly: rect(-3.645, -9.115, 3.645, -1.95) }],
     meubles: [
-      { t: "cercueil", x: -1.7, z: 0.2 }, { t: "cercueil", x: 1.7, z: 0.2 }, { t: "cercueil", x: 0, z: -3 }, { t: "cercueilDebout", x: -3, z: -5.1 }, { t: "cercueilDebout", x: -2, z: -5.1 }, { t: "cercueilDebout", x: 2.5, z: -5.1 },
-      { t: "bureau", x: 2.2, z: 3.8, q: 2 }, { t: "chaise", x: 2.2, z: 3 }, { t: "lustre", x: 0, z: 0, y: 2.5 }, { t: "tableau", x: 0, z: -5.45, w: 1.6, l: 0.8, y: 1.5, texte: "ELDIN GRUBB\nÀ VOTRE SERVICE" }, { t: "rideau", x: -3.45, z: 2, q: 1, w: 2 },
+      { t: "cercueil", x: -1.7, z: 3.815 }, { t: "cercueil", x: 1.7, z: 3.815 }, { t: "cercueil", x: 0, z: 0.615 }, { t: "cercueilDebout", x: -2.4, z: -1.5 }, { t: "cercueilDebout", x: -1.5, z: -1.5 }, { t: "cercueilDebout", x: 1.4, z: -1.5 },
+      { t: "bureau", x: 2.2, z: 7.415, q: 2 }, { t: "chaise", x: 2.2, z: 6.615 }, { t: "lustre", x: 0, z: 3.615, y: 2.5 }, { t: "tableau", x: -0.1, z: -1.85, w: 1.6, l: 0.8, y: 1.5, texte: "ELDIN GRUBB\nÀ VOTRE SERVICE" }, { t: "rideau", x: -3.6, z: 5.615, q: 1, w: 2 },
+      { t: "cloison", x: -0.75, z: -1.95, w: 5.79, porte: 1 }, { t: "cloison", x: 3.445, z: -1.95, w: 0.4, porte: -1, linteau: 1.1 },
+      // L'atelier : l'établi, un cercueil qu'on finit, ceux qui attendent debout contre le mur du fond, de part et d'autre de la grande porte.
+      { t: "table2", x: -1.4, z: -5.4, w: 2.2, d: 0.9 }, { t: "cercueil", x: 1.5, z: -5.2 }, { t: "cercueilDebout", x: -2.6, z: -8.95 }, { t: "cercueilDebout", x: -1.7, z: -8.95 }, { t: "cercueilDebout", x: 2.6, z: -8.95 },
+      { t: "caisse", x: 2.9, z: -7.4, w: 0.8, h: 0.8, d: 0.8 }, { t: "tonneau", x: -3, z: -2.8 }, { t: "lustre", x: 0, z: -5.5, y: 2.5 },
     ],
-    // Le croque-mort est assis à son bureau, sur sa chaise.
-    gens: [{ x: 2.2, z: 3, g: 15, y: SUR_CHAISE, qui: "le croque-mort", assis: true }],
+    // Le croque-mort est assis à son bureau, sur sa chaise ; son aide travaille à l'atelier.
+    gens: [{ x: 2.2, z: 6.615, g: 15, y: SUR_CHAISE, qui: "le croque-mort", assis: true }, { x: -1.4, z: -4.6, g: 52, va: [1.5, -4.4] }],
   },
+  /* Le Feed & Seed : le bâtiment a son angle coupé sur la rue, et la porte dans ce pan coupé. La pièce a le même contour, dans un repère tourné
+     d'un demi-tour (son sud est la rue, au nord de la ville) : la boutique devant, le grain derrière une cloison. */
   feed: {
-    nom: "Feed & Seed", entree: { x: M(307.5, 455)[0], z: M(307.5, 455)[1], nx: 0.686, nz: 0.727, l: 1.7 }, w: 10, d: 9, h: 3.4, u: 0, largeurPorte: 1.5,
+    nom: "Feed & Seed", entree: { x: M(307.5, 455)[0], z: M(307.5, 455)[1], nx: 0.686, nz: 0.727, l: 1.7 }, h: 3.4, largeurPorte: 1.5, batiment: ["batimentC"],
+    contour: [[-1.35, 11.4075], [-5.805, 11.4075], [-5.805, -11.4075], [5.805, -11.4075], [5.805, 4.6575]],
+    entrees: [{ x: M(307.5, 455)[0], z: M(307.5, 455)[1], nx: 0.686, nz: 0.727, l: 1.7, lx: 2.2275, lz: 8.0325, ln: [-0.686, -0.727], ly: 0 }],
+    parties: [{ nom: "boutique", poly: [[-1.35, 11.4075], [-5.805, 11.4075], [-5.805, -1], [5.805, -1], [5.805, 4.6575]] }, { nom: "grain", poly: rect(-5.805, -11.4075, 5.805, -1) }],
     mur: { texture: "clins", couleur: "#c09a64" }, sol: "#9a7043",
     meubles: [
-      { t: "comptoir", x: -2.2, z: -2.1, w: 4 }, { t: "etagere", x: -2.2, z: -4.3, w: 4, avec: "boites" }, { t: "caillebotis", x: -2.2, z: -3.22, w: 3.6, d: 1.68 }, { t: "marche", x: -0.15, z: -3.22, w: 0.5, d: 0.9 }, { t: "sacs", x: 3.2, z: -3.7 }, { t: "sacs", x: 3.2, z: -2.6 }, { t: "sacs", x: 4.2, z: -3.2 }, { t: "sacs", x: 4.2, z: 1 }, { t: "sacs", x: 4.2, z: 2.1 },
-      { t: "tonneau", x: -4.3, z: 2 }, { t: "tonneau", x: -4.3, z: 3.1 }, { t: "caisse", x: 1.8, z: 3 }, { t: "lustre", x: 0, z: 0, y: 2.7 },
+      { t: "comptoir", x: -2.2, z: 1.55, w: 4 }, { t: "etagere", x: -2.2, z: -0.72, w: 4, avec: "boites" }, { t: "caillebotis", x: -2.2, z: 0.35, w: 3.6, d: 1.68 }, { t: "marche", x: -0.15, z: 0.35, w: 0.5, d: 0.9 },
+      { t: "sacs", x: 3.4, z: 0.3 }, { t: "sacs", x: 4.6, z: 0.3 }, { t: "sacs", x: 4, z: 1.2 }, { t: "sacs", x: 4.6, z: 3.2 },
+      { t: "tonneau", x: -5, z: 4 }, { t: "tonneau", x: -5, z: 5 }, { t: "caisse", x: -1.9, z: 10.2 }, { t: "lustre", x: 0, z: 5, y: 2.7 }, { t: "lustre", x: -2.2, z: 2.6, y: 2.7 },
+      { t: "cloison", x: -2.4025, z: -1, w: 6.805, porte: 1 }, { t: "cloison", x: 4.0025, z: -1, w: 3.605, porte: -1, linteau: 1.2 },
+      // Le grain : les sacs en tas, les tonneaux, les caisses, de part et d'autre de l'allée qui mène à la porte de derrière.
+      { t: "sacs", x: 3.5, z: -3.6 }, { t: "sacs", x: 4.7, z: -3.6 }, { t: "sacs", x: 4.1, z: -2.7 }, { t: "sacs", x: 4.7, z: -7.4 }, { t: "sacs", x: 3.5, z: -7.4 },
+      { t: "tonneau", x: -4.9, z: -5.4 }, { t: "tonneau", x: -4.9, z: -6.4 }, { t: "tonneau", x: -4, z: -5.9 }, { t: "caisse", x: 1, z: -9.8 }, { t: "caisse", x: 2.1, z: -10.2, w: 0.8, h: 0.8, d: 0.8 },
+      { t: "lustre", x: 0, z: -6, y: 2.7 },
     ],
-    gens: [{ x: -2.2, z: -3.8, g: 18, va: [-0.8, -3.8] }],
+    gens: [{ x: -2.2, z: 0.1, g: 18, va: [-0.8, 0.1] }, { x: 1, z: -6, g: 56, va: [1.6, -2.4] }],
   },
+  /* Le magasin général : lui aussi a son angle coupé, la porte et deux vitrines dedans. Même repère tourné que le Feed & Seed. La boutique devant ;
+     derrière une cloison, la réserve, où l'épicier a son lit (il n'y a pas d'étage : dehors, le bâtiment n'a de fenêtres qu'en bas). */
   magasin: {
-    nom: "General Store", entree: { x: M(456.5, 457)[0], z: M(456.5, 457)[1], nx: -0.714, nz: 0.7, l: 2 }, w: 13, d: 10, h: 3.5, u: 0, largeurPorte: 1.8,
+    nom: "General Store", entree: { x: M(456.5, 457)[0], z: M(456.5, 457)[1], nx: -0.714, nz: 0.7, l: 2 }, h: 3.5, largeurPorte: 1.8, batiment: ["magasin"],
+    contour: [[4.455, 8.0325], [0.27, 8.0325], [-6.885, 0.7425], [-6.885, -8.0325], [6.885, -8.0325], [6.885, 3.3075], [4.455, 3.3075]],
+    entrees: [{ x: M(456.5, 457)[0], z: M(456.5, 457)[1], nx: -0.714, nz: 0.7, l: 2, lx: -3.3075, lz: 4.3875, ln: [0.714, -0.7], ly: 0 }],
+    parties: [{ nom: "boutique", poly: [[4.455, 8.0325], [0.27, 8.0325], [-6.885, 0.7425], [-6.885, -3.4], [6.885, -3.4], [6.885, 3.3075], [4.455, 3.3075]] }, { nom: "réserve", poly: rect(-6.885, -8.0325, 6.885, -3.4) }],
     mur: { texture: "clins", couleur: "#c9a25a" }, sol: "#9a7043",
     meubles: [
-      { t: "comptoir", x: -1, z: -2.2, w: 6 }, { t: "caillebotis", x: -0.95, z: -3.52, w: 5.7, d: 2.08 }, { t: "marche", x: 2.15, z: -3.52, w: 0.5, d: 1 }, { t: "comptoir", x: -5.4, z: -0.2, q: 1, w: 3.4 }, { t: "etagere", x: -1, z: -4.8, w: 9, avec: "boites" }, { t: "etagere", x: -6.3, z: 0.6, q: 1, w: 3.6, avec: "bouteilles" }, { t: "etagere", x: 6.3, z: -1, q: 3, w: 6, avec: "boites" },
-      { t: "tonneau", x: 3, z: 0.2 }, { t: "tonneau", x: 3.1, z: 1.3 }, { t: "sacs", x: 5.3, z: 2.6 }, { t: "caisse", x: -3.2, z: 3.5 }, { t: "caisse", x: 3.5, z: 3.6 }, { t: "table2", x: 0.4, z: 1.2 }, { t: "mannequin", x: -2.2, z: 1.3 }, { t: "lustre", x: -1, z: 0, y: 2.8 },
+      { t: "comptoir", x: 1.5, z: -0.6, w: 6 }, { t: "caillebotis", x: 1.55, z: -1.92, w: 5.7, d: 2.08 }, { t: "marche", x: -1.55, z: -1.92, w: 0.5, d: 1 }, { t: "etagere", x: 1.5, z: -3.15, w: 6.6, avec: "boites" },
+      { t: "comptoir", x: 5.3, z: 1.2, q: 3, w: 3.4 }, { t: "etagere", x: 6.69, z: 1.2, q: 3, w: 3.6, avec: "bouteilles" },
+      { t: "tonneau", x: 3.6, z: 5.4 }, { t: "tonneau", x: 3.6, z: 6.4 }, { t: "sacs", x: -5.6, z: -2.7 }, { t: "caisse", x: -2.2, z: 0.8 }, { t: "caisse", x: 1.6, z: 6.9 },
+      { t: "table2", x: 0.8, z: 3 }, { t: "mannequin", x: -5.4, z: -0.4 }, { t: "lustre", x: 0, z: 3, y: 2.8 }, { t: "lustre", x: 1.5, z: -1.2, y: 2.8 },
+      { t: "cloison", x: -5.2425, z: -3.4, w: 3.285, porte: 1 }, { t: "cloison", x: 2.2425, z: -3.4, w: 9.285, porte: -1, linteau: 1.2 },
+      // La réserve : les caisses, les tonneaux et les sacs qui étaient à l'étage, l'allée vers la porte de derrière, et le coin de l'épicier.
+      { t: "caisse", x: 2.5, z: -5 }, { t: "caisse", x: 3.4, z: -5.2, w: 0.62, h: 0.62, d: 0.62 }, { t: "caisse", x: 2.6, z: -6.1, w: 0.68, h: 0.68, d: 0.68 },
+      { t: "tonneau", x: 5.6, z: -7.2 }, { t: "tonneau", x: 4.6, z: -7.3 }, { t: "tonneau", x: 5.2, z: -6.3 }, { t: "sacs", x: 2.2, z: -7.3 }, { t: "sacs", x: 6.1, z: -4.4 },
+      { t: "etagere", x: 0.2, z: -7.84, w: 2.4, avec: "boites" },
+      { t: "lit", x: -6.3, z: -6.9 }, { t: "armoire", x: -6.6, z: -4.2, q: 1 }, { t: "chaise", x: -4.6, z: -6.2, q: 3 }, { t: "lustre", x: 0, z: -5.7, y: 2.8 },
     ],
-    gens: [{ x: -1, z: -3.95, g: 19, va: [1.6, -3.95], qui: "l'épicier" }, { x: 2.8, z: 2, g: 24, va: [0.4, 2.3] }, { x: 0.5, z: 3, g: 69, y: 3.5, va: [2.5, -1.5] }],
-    etage: {
-      h: 3.5, papier: ["#57482c", "#6c5a36"], rideau: "#6a5a30",
-      esc: { x1: 4.4, x2: 5.75, z0: -4.2, z1: 0.3, cotes: [1, 0] },
-      gardes: [[[4.3, 0.3], [4.3, -4.2]], [[4.3, -4.2], [5.85, -4.2]], [[5.85, -4.2], [5.85, 0.3]]],
-      cloisons: [[-1, -5, -1, 5, [7]]],
-      meubles: [
-        { t: "rayons", x: 1.8, z: -4.7, w: 2.4 }, { t: "caisse", x: 0.2, z: 0.2, a: 0.2 }, { t: "caisse", x: 1.2, z: 0.3, s: 0.62, a: -0.2 }, { t: "caisse", x: 0.3, z: 1.3, s: 0.68, a: 0.5 },
-        { t: "tonneau", x: 3, z: 3.8 }, { t: "tonneau", x: 3.9, z: 3.9 }, { t: "tonneau", x: 3.4, z: 2.9 }, { t: "sacs", x: 0.9, z: 4 }, { t: "sacs", x: 5.3, z: 3.7 },
-        { t: "caisse", x: 2.8, z: -2.9, a: 0.1 }, { t: "caisse", x: 2.7, z: -1.8, s: 0.6, a: -0.3 },
-        { t: "lit", x: -3.8, z: 3.8, a: Math.PI, couv: "#6a4a3a" }, { t: "commode", x: -2.2, z: -4.7 }, { t: "armoire", x: -6.1, z: -0.5, a: Math.PI / 2 }, { t: "chaise", x: -2.2, z: 2, a: 0.8 }, { t: "tapis", x: -3.8, z: 1, w: 2.2, d: 1.5, c: "#6a4a3a", c2: "#54392a" },
-        { t: "table", x: -3.8, z: -2.4 }, { t: "chaise", x: -5, z: -2.4, a: Math.PI / 2 }, { t: "chaise", x: -2.6, z: -2.4, a: -Math.PI / 2 },
-      ],
-      fenetres: [[2, 4.5], [2, 10.3], [0, 2.7], [0, 7.5], [1, 7.5], [3, 4]],
-      lampes: [[1.5, 1], [-3.8, 0.5]],
-    },
+    gens: [{ x: 1.5, z: -1.95, g: 19, va: [3.6, -1.95], qui: "l'épicier" }, { x: 0.5, z: 2, g: 24, va: [-1.5, 1.5] }, { x: 2.5, z: -6.9, g: 69, va: [4.6, -4.6] }],
   },
+  /* La banque : la salle des guichets sur la rue, et derrière, l'aile plus étroite (le décroché du plan) : le bureau du directeur et les archives.
+     Ils étaient à un étage que la banque n'a pas : dehors, elle n'a qu'un niveau, son toit plat à 4,7 m. Même repère qu'avant (son sud est la rue). */
   banque: {
-    nom: "Banque", entree: { x: M(590, 430)[0], z: M(590, 430)[1], nx: 0, nz: 1, l: 1.8 }, w: 15, d: 10, h: 4, u: 0, largeurPorte: 1.7,
+    nom: "Banque", entree: { x: M(590, 430)[0], z: M(590, 430)[1], nx: 0, nz: 1, l: 1.8 }, h: 4, largeurPorte: 1.7, batiment: ["banque"],
+    contour: [[8.1, 5.7375], [-8.1, 5.7375], [-8.1, -5.7375], [-1.485, -5.7375], [-1.485, -14.7825], [8.1, -14.7825]],
+    entrees: [{ x: M(590, 430)[0], z: M(590, 430)[1], nx: 0, nz: 1, l: 1.8, lx: 0, lz: 5.7375, ln: [0, -1], ly: 0 }],
+    parties: [{ nom: "salle", poly: rect(-8.1, -5.7375, 8.1, 5.7375) }, { nom: "bureaux", poly: rect(-1.485, -14.7825, 8.1, -5.7375) }],
     mur: { texture: "briques", couleur: "#ab5e40" }, sol: "#a97c4d",
     meubles: [
-      { t: "guichet", x: -1.2, z: -1.1, w: 12.4 }, { t: "coffre", x: 0, z: -4.5 }, { t: "bureau", x: -4.6, z: -4.1 }, { t: "chaise", x: -4.6, z: -4.72 }, { t: "bureau", x: 4.2, z: -4.1 }, { t: "chaise", x: 4.2, z: -4.72 },
+      { t: "guichet", x: -1.55, z: -0.3625, w: 13.1 }, { t: "coffre", x: 0, z: -3.7625 }, { t: "bureau", x: -4.6, z: -3.3625 }, { t: "chaise", x: -4.6, z: -3.9825 }, { t: "bureau", x: 4.2, z: -3.3625 }, { t: "chaise", x: 4.2, z: -3.9825 },
       // Les caissiers montent sur un caillebotis derrière le guichet, avec une marche à chaque bout.
-      { t: "caillebotis", x: -0.3, z: -2.49, w: 8.2, d: 2.22 }, { t: "marche", x: -4.65, z: -2.49, w: 0.5, d: 0.9 }, { t: "marche", x: 4.05, z: -2.49, w: 0.5, d: 0.9 },
-      { t: "tapis", x: 0, z: 2, w: 5, d: 4.4, couleur: "#3f6a4a" }, { t: "banc", x: -6.9, z: 2.6, q: 1 }, { t: "banc", x: 6.9, z: 2.6, q: 3 }, { t: "lustre", x: 0, z: 1.5, y: 3.1 }, { t: "lustre", x: 0, z: -3, y: 3.1 },
-      { t: "tableau", x: -7.45, z: -3.5, q: 1, w: 1.6, l: 1, y: 1.8, texte: "BANK OF\nARMADILLO" },
+      { t: "caillebotis", x: -0.3, z: -1.7525, w: 8.2, d: 2.22 }, { t: "marche", x: -4.65, z: -1.7525, w: 0.5, d: 0.9 }, { t: "marche", x: 4.05, z: -1.7525, w: 0.5, d: 0.9 },
+      { t: "tapis", x: 0, z: 2.7375, w: 5, d: 4.4, couleur: "#3f6a4a" }, { t: "banc", x: -7.5, z: 3.3375, q: 1 }, { t: "banc", x: 7.5, z: 3.3375, q: 3 }, { t: "lustre", x: 0, z: 2.2375, y: 3.1 }, { t: "lustre", x: 0, z: -2.2625, y: 3.1 },
+      { t: "tableau", x: -8.05, z: -4.9, q: 1, w: 1.6, l: 1, y: 1.8, texte: "BANK OF\nARMADILLO" },
+      { t: "cloison", x: 0.2575, z: -5.7375, w: 3.485, porte: 1 }, { t: "cloison", x: 5.55, z: -5.7375, w: 5.1, porte: -1, linteau: 1 },
+      // Derrière : le directeur à son bureau, face à la porte ; les archives le long du mur ; une table pour recevoir ; le poêle.
+      { t: "tapis", x: 3.3, z: -8.6, w: 4, d: 3.2, couleur: "#3f6a4a" }, { t: "bureau", x: 3.3, z: -8.6, q: 2 }, { t: "chaise", x: 3.3, z: -9.45 }, { t: "chaise", x: 2.7, z: -7.5, q: 2 }, { t: "chaise", x: 3.9, z: -7.5, q: 2 },
+      { t: "etagere", x: -1.29, z: -8.6, q: 1, w: 4, avec: "livres" }, { t: "etagere", x: -1.29, z: -12.9, q: 1, w: 3, avec: "livres" }, { t: "etagere", x: 0.6, z: -14.59, w: 2.6, avec: "livres" },
+      { t: "table", x: 5.6, z: -11.2 }, { t: "chaise", x: 4.5, z: -11.2, q: 1 }, { t: "chaise", x: 6.7, z: -11.2, q: 3 }, { t: "poele", x: 7.2, z: -13.6 }, { t: "armoire", x: 6, z: -14.5 },
+      { t: "lustre", x: 3.3, z: -9.6, y: 3.1 },
     ],
-    gens: [{ x: -3, z: -2.8, g: 26, va: [-1.2, -2.8] }, { x: 3.2, z: -2.8, g: 28 }, { x: 0, z: 1, g: 31 }, { x: 2, z: -3.5, g: 65, y: 4 + SUR_CHAISE }, { x: -3, z: -1.9, g: 67, y: 4, va: [-6, -1.9] }],
-    etage: {
-      h: 4, papier: ["#2c4034", "#3e5a48"], rideau: "#2f4a3a",
-      esc: { x1: 5.7, x2: 7.1, z0: -4.2, z1: 1, cotes: [1, 0] },
-      cloisons: [[5.5, -5, 5.5, 5, [8]], [-1.5, -5, -1.5, 5, [5]]],
-      meubles: [
-        { t: "bureau", x: 2, z: -2.6 }, { t: "chaise", x: 2, z: -3.5, a: Math.PI }, { t: "rayons", x: 2, z: -4.72, w: 2.4 }, { t: "chaise", x: 1.2, z: -1.4 }, { t: "chaise", x: 2.8, z: -1.4 },
-        { t: "tapis", x: 2, z: -1.8, w: 4, d: 3.2, c: "#3f6a4a", c2: "#2f5038" }, { t: "poele", x: 4.8, z: 3.8 }, { t: "armoire", x: -0.8, z: 4.6, a: Math.PI }, { t: "table", x: 2, z: 2.6 }, { t: "chaise", x: 0.9, z: 2.6, a: Math.PI / 2 }, { t: "chaise", x: 3.1, z: 2.6, a: -Math.PI / 2 },
-        { t: "rayons", x: -5.9, z: -3.4, w: 2.4 }, { t: "rayons", x: -3.3, z: -3.4, w: 2.4 }, { t: "rayons", x: -5.9, z: -0.6, w: 2.4 }, { t: "rayons", x: -3.3, z: -0.6, w: 2.4 }, { t: "rayons", x: -5.9, z: 2, w: 2.4 }, { t: "rayons", x: -3.3, z: 2, w: 2.4 },
-        { t: "caisse", x: -6.9, z: 4.3, s: 0.62 }, { t: "coffre", x: 6.5, z: 4.66 },
-      ],
-      fenetres: [[2, 5.5], [2, 12], [0, 9.5], [0, 3], [3, 5], [1, 8]],
-      lampes: [[2, -1], [2, 2.6], [-4.5, -1.9], [-4.5, 3.4], [6.5, 3]],
-    },
+    gens: [{ x: -3, z: -2.06, g: 26, va: [-1.2, -2.06] }, { x: 3.2, z: -2.06, g: 28 }, { x: 0, z: 1.74, g: 31 }, { x: 3.3, z: -9.45, g: 65, y: SUR_CHAISE, assis: true }, { x: 0.5, z: -11.5, g: 67, va: [0.5, -7.5] }],
   },
   maisonBleue: {
-    nom: "Rooms", entree: { x: M(733, 430)[0], z: M(733, 430)[1], nx: 0, nz: 1, l: 1.4 }, w: 9, d: 9, h: 3.2, u: 0, largeurPorte: 1.25,
+    nom: "Rooms", entree: { x: M(733, 430)[0], z: M(733, 430)[1], nx: 0, nz: 1, l: 1.4 }, w: 11.74, d: 16.07, h: 3.2, u: -3.6, largeurPorte: 1.25, batiment: ["maisonS"],
     mur: { texture: "clins", couleur: "#5f87a0" }, sol: "#96683b",
     meubles: [
-      { t: "lit", x: -3.2, z: -3 }, { t: "lit", x: 3.2, z: -3 }, { t: "armoire", x: 0, z: -4.1 }, { t: "table", x: 0, z: 0.4, avec: "verres" }, { t: "chaise", x: -1.1, z: 0.4, q: 1 }, { t: "chaise", x: 1.1, z: 0.4, q: 3 }, { t: "tapis", x: 0, z: 0.4, w: 3, d: 2.6, couleur: "#8e3425" }, { t: "poele", x: -3.8, z: 2.2 }, { t: "fenetre", x: 4.45, z: 0, q: 3 }, { t: "lustre", x: 0, z: 0, y: 2.5 },
+      // La salle sur la rue ; au fond, deux lits de part et d'autre de la porte de derrière ; l'escalier contre le mur de l'est.
+      { t: "table", x: 0.4, z: 3.6, avec: "verres" }, { t: "chaise", x: -0.7, z: 3.6, q: 1 }, { t: "chaise", x: 1.5, z: 3.6, q: 3 }, { t: "tapis", x: 0.4, z: 3.6, w: 3, d: 2.6, couleur: "#8e3425" },
+      { t: "poele", x: -4.6, z: 2 }, { t: "lustre", x: 0.4, z: 3, y: 2.5 }, { t: "lustre", x: 0.4, z: -4.5, y: 2.5 },
+      { t: "lit", x: -3.2, z: -6.95 }, { t: "lit", x: 2.6, z: -6.95 }, { t: "armoire", x: -5.595, z: -6.2, q: 1 },
     ],
-    gens: [{ x: 1.1, z: 1.5, g: 33 }, { x: -1, z: 2, g: 71, y: 3.2 }],
+    gens: [{ x: 1.6, z: 4.6, g: 33 }, { x: -1, z: 4, g: 71, y: 3.2 }],
+    /* En haut : la chambre sur la rue, avec la porte du balcon au milieu de la façade ; derrière une cloison, la chambre aux deux lits, où arrive l'escalier. */
     etage: {
       h: 3.2, papier: ["#39505c", "#4a6673"], rideau: "#5f4a30",
-      esc: { x1: 3, x2: 4.35, z0: 3.2, z1: -1.2, cotes: [1, 0] },
-      gardes: [[[2.9, -1.2], [2.9, 3.2]], [[2.9, 3.2], [4.5, 3.2]]],
-      cloisons: [[-4.5, 0, 2.9, 0, [6]]],
+      esc: { x1: 4.37, x2: 5.72, z0: 2, z1: -2.4, cotes: [1, 0] },
+      gardes: [[[4.27, -2.5], [4.27, 2.1]], [[4.27, 2.1], [5.87, 2.1]]],
+      cloisons: [[-5.87, 1, 4.17, 1, [8.47]]],
       meubles: [
-        { t: "lit", x: -3.4, z: -3.3, couv: "#8a3a30" }, { t: "lit", x: 0.9, z: -3.3, couv: "#3f5a6a" }, { t: "commode", x: -1.2, z: -4.2 }, { t: "chaise", x: 0, z: -1, a: 0.7 }, { t: "tapis", x: -1.5, z: -1.8, w: 2, d: 1.4, c: "#7a3a2a" },
-        { t: "lit", x: -3.6, z: 3.3, a: Math.PI, couv: "#6a5a30" }, { t: "armoire", x: -4.15, z: 1, a: Math.PI / 2 }, { t: "table", x: 0.9, z: 2.6 }, { t: "chaise", x: -0.3, z: 2.6, a: Math.PI / 2 }, { t: "tapis", x: -1, z: 2.2, w: 2, d: 1.4, c: "#3f5a6a", c2: "#2f4450" },
+        { t: "lit", x: -3.4, z: -6.9, couv: "#8a3a30" }, { t: "lit", x: 0.9, z: -6.9, couv: "#3f5a6a" }, { t: "commode", x: -1.25, z: -7.75 }, { t: "chaise", x: 0, z: -4.5, a: 0.7 }, { t: "tapis", x: -1.5, z: -5, w: 2, d: 1.4, c: "#7a3a2a" },
+        { t: "lit", x: -1.9, z: 6.95, a: Math.PI, couv: "#6a5a30" }, { t: "armoire", x: -5.58, z: 2.3, a: Math.PI / 2 }, { t: "table", x: 2.2, z: 4.6 }, { t: "chaise", x: 1, z: 4.6, a: Math.PI / 2 }, { t: "tapis", x: 0.8, z: 4.2, w: 2, d: 1.4, c: "#3f5a6a", c2: "#2f4450" },
       ],
-      fenetres: [[0, 3.1], [2, 6.9], [2, 3.5], [3, 6.5], [3, 2.5], [1, 7.6]],
-      lampes: [[-1.5, -2], [-1, 2.4]],
+      lampes: [[-1.5, -5], [-1, 4.4]],
     },
   },
   essai: {
-    nom: "Assay Office", entree: { x: M(881, 346)[0], z: M(881, 346)[1], nx: 1, nz: 0, l: 1.3 }, w: 7.5, d: 9, h: 3, u: 0, largeurPorte: 1.15,
+    nom: "Assay Office", entree: { x: M(881, 346)[0], z: M(881, 346)[1], nx: 1, nz: 0, l: 1.3 }, w: 7.16, d: 11.34, h: 3, u: -1.4, largeurPorte: 1.15, batiment: ["maisonE1"],
     mur: { texture: "clins", couleur: "#7c3a2e" }, sol: "#8b6239",
     meubles: [
-      { t: "comptoir", x: 0, z: -1.6, w: 5 }, { t: "etagere", x: 0, z: -4.3, w: 6, avec: "bouteilles" }, { t: "caillebotis", x: 0, z: -2.97, w: 4.8, d: 2.18 }, { t: "marche", x: -2.7, z: -2.97, w: 0.6, d: 1 }, { t: "coffre", x: 3, z: -3.5, w: 1.1, d: 0.7, h: 1.5 }, { t: "table2", x: -2.6, z: 1.8, q: 1 }, { t: "lampe", x: -2.6, z: 1.6, y: 0.78 }, { t: "lustre", x: 0, z: 0, y: 2.4 },
+      { t: "comptoir", x: 0, z: -2.77, w: 5 }, { t: "etagere", x: -2, z: -5.47, w: 2.6, avec: "bouteilles" }, { t: "etagere", x: 2, z: -5.47, w: 2.6, avec: "bouteilles" },
+      { t: "caillebotis", x: 0, z: -3.95, w: 4.8, d: 1.8 }, { t: "marche", x: -2.7, z: -3.95, w: 0.6, d: 1 }, { t: "coffre", x: 3, z: -4.67, w: 1.1, d: 0.7, h: 1.5 },
+      { t: "table2", x: -2.9, z: 2, q: 1 }, { t: "lampe", x: -2.9, z: 1.8, y: 0.78 }, { t: "banc", x: 3.33, z: 1.8, q: 3 }, { t: "lustre", x: 0, z: 1.5, y: 2.4 }, { t: "lustre", x: 0, z: -2.5, y: 2.4 },
     ],
-    gens: [{ x: 0, z: -3.4, g: 35 }],
+    gens: [{ x: 0, z: -4.6, g: 35 }],
   },
   cadastre: {
-    nom: "Land Office", entree: { x: M(879, 413)[0], z: M(879, 413)[1], nx: 1, nz: 0, l: 1.3 }, w: 7.5, d: 9, h: 3, u: 0, largeurPorte: 1.15,
+    nom: "Land Office", entree: { x: M(879, 413)[0], z: M(879, 413)[1], nx: 1, nz: 0, l: 1.3 }, w: 7.16, d: 11.75, h: 3, u: -1.41, largeurPorte: 1.15, batiment: ["maisonE2"],
     mur: { texture: "clins", couleur: "#8f877b" }, sol: "#8b6239",
     meubles: [
-      { t: "bureau", x: -1.8, z: -2.2, q: 2 }, { t: "chaise", x: -1.8, z: -3 }, { t: "etagere", x: 0, z: -4.1, w: 6.4, avec: "livres" }, { t: "table2", x: 2, z: 0, q: 1 }, { t: "tableau", x: -3.7, z: 0.5, q: 1, w: 2.4, l: 1.3, y: 1.2, texte: "CHOLLA SPRINGS\nPARCELLES" }, { t: "lustre", x: 0, z: 0, y: 2.4 },
+      { t: "bureau", x: -1.8, z: -3.575, q: 2 }, { t: "chaise", x: -1.8, z: -4.375 }, { t: "etagere", x: -2.05, z: -5.675, w: 2.7, avec: "livres" }, { t: "etagere", x: 2.05, z: -5.675, w: 2.7, avec: "livres" },
+      { t: "table2", x: 2.2, z: 1.5, q: 1 }, { t: "tableau", x: -3.53, z: 1.8, q: 1, w: 2.2, l: 1.3, y: 1.2, texte: "CHOLLA SPRINGS\nPARCELLES" }, { t: "banc", x: 3.33, z: -1.9, q: 3 },
+      { t: "lustre", x: 0, z: 1, y: 2.4 }, { t: "lustre", x: 0, z: -2.5, y: 2.4 },
     ],
     // Le greffier est assis à son bureau, sur sa chaise.
-    gens: [{ x: -1.8, z: -3, g: 37, y: SUR_CHAISE }],
+    gens: [{ x: -1.8, z: -4.375, g: 37, y: SUR_CHAISE }],
   },
   /* La gare : la salle d'attente qu'on traverse en descendant du train, dans l'intro de RDR1. Deux portes face à face, celle de la rue au sud
      de la pièce, celle du quai au nord ; le papier peint à losanges sur un lambris sombre, la roue de chariot en lustre, les longs bancs contre
      les murs, le crâne de longhorn au-dessus de la porte de la rue, le guichet au fond, côté marchandises. Même disposition que ce qu'on voit
      de dehors par les portes ouvertes (batiments.js, salleDAttente). La pièce est tournée : son sud est l'est de la ville. */
   gare: {
-    nom: "Gare", entree: { x: M(179, 299)[0], z: M(179, 299)[1], nx: -1, nz: 0, l: 2.4 }, w: 14, d: 5.9, h: 3.8, u: 0, largeurPorte: 2.2,
+    nom: "Gare", entree: { x: M(179, 299)[0], z: M(179, 299)[1], nx: -1, nz: 0, l: 2.4 }, w: 14.31, d: 6.075, h: 3.8, u: 0, largeurPorte: 2.2, batiment: ["gare"],
     porteNord: { u: 0, l: 2.3 },
     entrees: [
-      { x: M(179, 299)[0], z: M(179, 299)[1], nx: -1, nz: 0, l: 2.4, lx: 0, lz: 2.95, ln: [0, -1], ly: 0 },
-      { x: M(134, 299)[0], z: M(134, 299)[1], nx: 1, nz: 0, l: 2.5, lx: 0, lz: -2.95, ln: [0, 1], ly: 0 },
+      { x: M(179, 299)[0], z: M(179, 299)[1], nx: -1, nz: 0, l: 2.4, lx: 0, lz: 3.0375, ln: [0, -1], ly: 0 },
+      { x: M(134, 299)[0], z: M(134, 299)[1], nx: 1, nz: 0, l: 2.5, lx: 0, lz: -3.0375, ln: [0, 1], ly: 0 },
     ],
     mur: { texture: "planches", couleur: "#cdb98f", papier: true, base: "#55361f" }, sol: "#6b4628",
     meubles: [
-      { t: "guichet", x: 4.6, z: 0, q: 3, w: 5.2 }, { t: "etagere", x: 6.78, z: 0, q: 3, w: 4.6, avec: "lettres" }, { t: "caillebotis", x: 5.78, z: 0, q: 3, w: 3.1, d: 1.6 }, { t: "marche", x: 5.78, z: 1.86, q: 3, w: 0.6, d: 0.9 },
-      { t: "banc", x: -3.68, z: 2.65, q: 2, w: 3.85 }, { t: "banc", x: 2.8, z: 2.65, q: 2, w: 2.1 },
-      { t: "banc", x: -3.73, z: -2.65, w: 3.75 }, { t: "banc", x: 2.88, z: -2.65, w: 2.05 },
+      { t: "guichet", x: 4.6, z: 0, q: 3, w: 5.2 }, { t: "etagere", x: 6.935, z: 0, q: 3, w: 4.6, avec: "lettres" }, { t: "caillebotis", x: 5.78, z: 0, q: 3, w: 3.1, d: 1.6 }, { t: "marche", x: 5.78, z: 1.86, q: 3, w: 0.6, d: 0.9 },
+      { t: "banc", x: -3.68, z: 2.74, q: 2, w: 3.85 }, { t: "banc", x: 2.8, z: 2.74, q: 2, w: 2.1 },
+      { t: "banc", x: -3.73, z: -2.74, w: 3.75 }, { t: "banc", x: 2.88, z: -2.74, w: 2.05 },
       { t: "banc", x: -4, z: -0.3, q: 2, w: 2.6 }, { t: "banc", x: -4, z: 0.3, w: 2.6 },
-      { t: "roue", x: 0, z: 0, y: 2.65 }, { t: "crane", x: 1.75, z: 2.92, q: 2, y: 2.95 },
-      { t: "fenetre", x: 2.5, z: 2.9, q: 2 }, { t: "fenetre", x: -2.5, z: 2.9, q: 2 }, { t: "fenetre", x: 4.6, z: 2.9, q: 2 }, { t: "fenetre", x: -4.6, z: 2.9, q: 2 },
-      { t: "fenetre", x: 4.6, z: -2.9 }, { t: "fenetre", x: -4.3, z: -2.9 }, { t: "fenetre", x: -6.95, z: 0, q: 1 },
-      { t: "tableau", x: -2.1, z: -2.92, w: 0.6, l: 0.8, y: 1.55, texte: "WANTED\nDEAD OR\nALIVE" }, { t: "tableau", x: -2.85, z: -2.92, w: 0.55, l: 0.7, y: 1.45, texte: "S.W.R.R.\nHORAIRES" },
-      { t: "tableau", x: 3.45, z: 2.92, q: 2, w: 0.55, l: 0.75, y: 1.5, texte: "BAL\nSAMEDI\nAU SALOON" },
+      { t: "roue", x: 0, z: 0, y: 2.65 }, { t: "crane", x: 1.75, z: 3.01, q: 2, y: 2.95 },
+      { t: "tableau", x: -2.1, z: -3.01, w: 0.6, l: 0.8, y: 1.55, texte: "WANTED\nDEAD OR\nALIVE" }, { t: "tableau", x: -2.85, z: -3.01, w: 0.55, l: 0.7, y: 1.45, texte: "S.W.R.R.\nHORAIRES" },
+      { t: "tableau", x: 3.45, z: 3.01, q: 2, w: 0.55, l: 0.75, y: 1.5, texte: "BAL\nSAMEDI\nAU SALOON" },
       { t: "caisse", x: -6.3, z: 2.2 }, { t: "tonneau", x: -6.3, z: -2.2 },
     ],
     gens: [{ x: 5.8, z: -0.6, g: 39, va: [5.8, 0.9] }, { x: -3.2, z: -2.25, g: 41 }, { x: -4.6, z: 0.75, g: 43 }, { x: 2.2, z: 2.1, g: 44, va: [-1.2, 1.4] }],
@@ -270,7 +305,7 @@ export const PIECES = {
     const dans = (px, py) => [+((Y0 - py) * E).toFixed(3), +((px - X0) * E).toFixed(3)];
     const [uDevant] = dans(168, 493.5), [uDerriere] = dans(92, 505), d = 10.26;
     return {
-      nom: "Docteur", entree: { x: DEVANT[0], z: DEVANT[1], nx: -1, nz: 0, l: 1.3 }, w: 13.1, d, h: 3.6, u: uDevant, largeurPorte: 1.1,
+      nom: "Docteur", entree: { x: DEVANT[0], z: DEVANT[1], nx: -1, nz: 0, l: 1.3 }, w: 13.1, d, h: 3.6, u: uDevant, largeurPorte: 1.1, batiment: ["dispensaire", "annexe"],
       porteNord: { u: uDerriere, l: 1 },
       entrees: [
         { x: DEVANT[0], z: DEVANT[1], nx: -1, nz: 0, l: 1.3, lx: uDevant, lz: d / 2, ln: [0, -1], ly: 0 },
@@ -285,12 +320,10 @@ export const PIECES = {
         { t: "caisse", x: -5.95, z: 2.55, w: 0.75, d: 0.75, h: 0.75 }, { t: "malle", x: -5.95, z: 1.45, q: 1 }, { t: "caisse", x: -5.92, z: 0.35, w: 0.68, d: 0.68, h: 0.68 },
         { t: "comptoirSoins", x: -4.95, z: -1.75, q: 1 },
         { t: "secretaire", x: -5.75, z: -4.75 }, { t: "chaise", x: -5.6, z: -3.9, q: 2 },
-        { t: "fenetre", x: -6.5, z: 3.9, q: 1 },
         // Le fond, sur le quai : la porte de service, entre le tas de planches et les tonneaux du quai, une fenêtre, le diplôme, le poêle de la salle d'attente (son tuyau sort du toit plat, dehors).
-        { t: "fenetre", x: -1.2, z: -5.08 }, { t: "tableau", x: 0.1, z: -5.08, w: 0.9, l: 0.65, y: 1.6, texte: "DR S. JAMES\nMÉDECIN" },
+        { t: "tableau", x: 0.1, z: -5.08, w: 0.9, l: 0.65, y: 1.6, texte: "DR S. JAMES\nMÉDECIN" },
         { t: "poele", x: 1.4, z: -3.6 },
         // L'attente, côté rue : un banc sous chaque fenêtre de la façade, un autre contre la cloison, une chaise devant le comptoir.
-        { t: "fenetre", x: -3.97, z: 5.08, q: 2 }, { t: "fenetre", x: 0.32, z: 5.08, q: 2 },
         { t: "banc", x: -3.97, z: 4.8, q: 2, w: 1.6 }, { t: "banc", x: 2.12, z: 3.4, q: 3, w: 1.8 }, { t: "chaise", x: -4, z: -1.5, q: 3 },
         { t: "etagere", x: 2.2, z: -3, q: 3, w: 1.6, h: 2.2, avec: "livres" },
         { t: "tapis", x: -1.4, z: 2.4, w: 3, d: 2, couleur: "#6a2f28" }, { t: "lustre", x: -2.2, z: 0.3, y: 2.8 },
@@ -301,8 +334,7 @@ export const PIECES = {
         { t: "table2", x: 6.27, z: 3.4, q: 1, w: 0.9, d: 0.55 },
         { t: "lit", x: 5.5, z: -0.6, q: 3 }, { t: "lit", x: 5.5, z: -4, q: 3 }, { t: "chaise", x: 3.6, z: -1.6, q: 1 },
         { t: "armoire", x: 2.875, z: -3.4, q: 1, avec: "bouteilles" }, { t: "lavabo", x: 3.8, z: -4.86 },
-        { t: "fenetre", x: 6.5, z: 1, q: 3 }, { t: "fenetre", x: 6.5, z: 3.6, q: 3 }, { t: "fenetre", x: 4.59, z: -5.08 }, { t: "fenetre", x: 4.82, z: 5.08, q: 2 },
-        { t: "portePleine", x: 6.5, z: -2, q: 3 }, { t: "lustre", x: 4.6, z: -2.2, y: 2.85 },
+        { t: "lustre", x: 4.6, z: -2.2, y: 2.85 },
       ],
       // Le docteur est assis à son secrétaire, sur sa chaise ; un patient va de la salle d'attente à la salle de soins.
       gens: [{ x: -5.6, z: -3.9, g: 45, y: SUR_CHAISE, qui: "le docteur", assis: true }, { x: 0.8, z: 0.4, g: 47, va: [4, 0.4] }],
@@ -379,21 +411,55 @@ function solidesEtage(p) {
   }
   return out;
 }
+/* Les murs d'une pièce, d'après son contour (dans le sens de rect : l'intérieur à gauche de qui longe le mur, le nord d'abord) : pour chacun, ses deux bouts,
+   sa direction t, sa normale vers dedans n, et les portes qu'on y passe (les entrées qui tombent dessus), avec leur place s depuis le premier bout. */
+export function mursPiece(p) {
+  const c = p.contour;
+  return c.map((a, i) => {
+    const b = c[(i + 1) % c.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    const portes = p.entrees.filter((e) => murDe(c, e.lx, e.lz).i === i).map((e) => ({ e, s: (e.lx - a[0]) * t[0] + (e.lz - a[1]) * t[1], l: e.lp }));
+    return { a, b, L, t, n: [-t[1], t[0]], portes };
+  });
+}
+// Le mur le plus proche d'un point : son numéro, la distance, et la place du pied du point le long du mur.
+export function murDe(c, x, z) {
+  let best = { i: -1, dist: Infinity, s: 0 };
+  c.forEach((a, i) => {
+    const b = c[(i + 1) % c.length], ex = b[0] - a[0], ez = b[1] - a[1], L2 = ex * ex + ez * ez || 1;
+    const k = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / L2));
+    const dist = Math.hypot(a[0] + ex * k - x, a[1] + ez * k - z);
+    if (dist < best.dist) best = { i, dist, s: k * Math.sqrt(L2) };
+  });
+  return best;
+}
 export function solidesPiece(p) {
-  const { w, d, u, largeurPorte: l } = p;
   const h = murHaut(p), H_MUR = h + 30;
   const R = (x1, z1, x2, z2, y1, nom) => ({ poly: rect(x1, z1, x2, z2), y0: 0, y1, nom });
-  // Le mur du nord est plein, sauf si la pièce a une seconde porte de ce côté (la gare : celle du quai).
-  const pn = p.porteNord;
-  const nord = pn ? [R(-w / 2 - EP, -d / 2 - EP, pn.u - pn.l / 2, -d / 2, H_MUR, "mur"), R(pn.u + pn.l / 2, -d / 2 - EP, w / 2 + EP, -d / 2, H_MUR, "mur")] : [R(-w / 2 - EP, -d / 2 - EP, w / 2 + EP, -d / 2, H_MUR, "mur")];
-  const out = [
-    ...nord, R(-w / 2 - EP, -d / 2, -w / 2, d / 2 + EP, H_MUR, "mur"), R(w / 2, -d / 2, w / 2 + EP, d / 2 + EP, H_MUR, "mur"),
-    R(-w / 2, d / 2, u - l / 2, d / 2 + EP, H_MUR, "mur"), R(u + l / 2, d / 2, w / 2, d / 2 + EP, H_MUR, "mur"),
-  ];
-  if (p.etage) {
-    out.push({ poly: rect(u - l / 2, d / 2, u + l / 2, d / 2 + EP), y0: 2.7, y1: H_MUR, nom: "linteau" });
-    out.push(...solidesEtage(p));
-  }
+  /* Chaque mur : une bande d'un demi-mètre côté dehors, coupée aux portes ; aux angles saillants, un carré qui ferme le coin. Les angles rentrants
+     (la banque, le magasin) n'en ont pas besoin : les bandes s'y croisent dehors. */
+  const out = [];
+  const bande = (m, s0, s1, y0, nom) => {
+    const [a, t, n] = [m.a, m.t, m.n], P = (s, e) => [a[0] + t[0] * s - n[0] * e, a[1] + t[1] * s - n[1] * e];
+    out.push({ poly: [P(s0, 0), P(s1, 0), P(s1, EP), P(s0, EP)], y0, y1: H_MUR, nom });
+  };
+  const murs = mursPiece(p);
+  murs.forEach((m, i) => {
+    let s = 0;
+    for (const q of [...m.portes].sort((x, y) => x.s - y.s)) {
+      if (q.s - q.l / 2 > s) bande(m, s, q.s - q.l / 2, 0, "mur");
+      // Au-dessus d'une porte, à l'étage : le linteau (on ne saute pas dehors par-dessus).
+      if (p.etage) bande(m, q.s - q.l / 2, q.s + q.l / 2, 2.7, "linteau");
+      s = q.s + q.l / 2;
+    }
+    if (m.L > s) bande(m, s, m.L, 0, "mur");
+    const av = murs[(i + murs.length - 1) % murs.length];
+    // Le coin au premier bout : saillant si le mur d'avant tourne vers dedans.
+    if (av.t[0] * m.t[1] - av.t[1] * m.t[0] > 1e-6) {
+      const [x, z] = m.a, ox = -(m.n[0] + av.n[0]) * EP, oz = -(m.n[1] + av.n[1]) * EP;
+      out.push({ poly: rect(Math.min(x, x + ox), Math.min(z, z + oz), Math.max(x, x + ox), Math.max(z, z + oz)), y0: 0, y1: H_MUR, nom: "mur" });
+    }
+  });
+  if (p.etage) out.push(...solidesEtage(p));
   for (const m of p.meubles) {
     if (SANS_OBSTACLE.has(m.t)) continue;
     const e = emprise(m);
@@ -425,6 +491,79 @@ export const sortDeLaPiece = (p, corps) => {
   }
   return corps.z > p.d / 2 + 0.05 && Math.abs(corps.x - p.u) < p.largeurPorte / 2 + 0.3;
 };
-export const entreeDansLaPiece = (p) => [p.u, p.d / 2 - 0.9];
-// Une scène vide n'a pas de limites propres : les murs suffisent, mais on borne pour rester à côté de la porte.
-export const limitesPiece = (p) => ({ minX: -p.w / 2 - 0.5, maxX: p.w / 2 + 0.5, minZ: -p.d / 2 - 0.5, maxZ: p.d / 2 + 1.5 });
+export const entreeDansLaPiece = (p) => (p.entrees?.[0]?.ln ? [p.entrees[0].lx + p.entrees[0].ln[0] * 0.9, p.entrees[0].lz + p.entrees[0].ln[1] * 0.9] : [p.u, p.d / 2 - 0.9]);
+// Une scène vide n'a pas de limites propres : les murs suffisent, mais on borne pour rester à côté des portes.
+export const limitesPiece = (p) => {
+  if (!p.contour) return { minX: -p.w / 2 - 0.5, maxX: p.w / 2 + 0.5, minZ: -p.d / 2 - 0.5, maxZ: p.d / 2 + 1.5 };
+  const xs = p.contour.map((q) => q[0]), zs = p.contour.map((q) => q[1]);
+  return { minX: Math.min(...xs) - 1.5, maxX: Math.max(...xs) + 1.5, minZ: Math.min(...zs) - 1.5, maxZ: Math.max(...zs) + 1.5 };
+};
+
+/* De combien la pièce est tournée par rapport à la ville, vue par la porte e : un lacet de la pièce plus tour donne celui de la ville (0 au saloon,
+   qui est dans le repère de la ville ; π à la banque, dont le sud est le nord de la ville). Le lacet 0 regarde vers le -z. */
+export const tourDe = (e) => {
+  const [lx, lz] = e.ln || [e.nx, e.nz];
+  return Math.atan2(e.nx, -e.nz) - Math.atan2(lx, -lz);
+};
+// De la ville à la pièce, par la porte e (le même passage que portails.js, pieceVersVille, à l'envers).
+export function versLaPiece(e, X, Z, direction = false) {
+  const [lnx, lnz] = e.ln || [e.nx, e.nz];
+  const phi = Math.atan2(e.nx, e.nz) - Math.atan2(lnx, lnz), c = Math.cos(phi), s = Math.sin(phi);
+  const dx = direction ? X : X - e.x, dz = direction ? Z : Z - e.z;
+  const x = dx * c - dz * s, z = dx * s + dz * c;
+  return direction ? [x, z] : [e.lx + x, e.lz + z];
+}
+
+/* Les fenêtres et les portes de la pièce : celles de sa façade (pieces.js, MONDE.facades : chaque bâtiment y laisse ses murs percés), ramenées dans la
+   pièce par sa porte. Dehors, l'ouverture est mesurée depuis le sol ; dedans, depuis le plancher, qui est au seuil de la porte d'entrée.
+   En bas : une fenêtre (sa largeur, son appui, son linteau), ou une porte fermée. À l'étage (les pièces qui en ont un) : [mur, place, largeur, appui, linteau],
+   comptés depuis le plancher du haut, dans les fenêtres ou les portes de l'étage (etages.js). Ce qui ne tombe sur aucun mur de la pièce (l'aile de la gare)
+   ou plus haut que ses murs (l'étage d'un bâtiment dont on ne visite que le bas) n'y est pas. */
+export function ouverturesPiece(p, facades) {
+  const ids = p.batiment || [], e0 = p.entrees[0];
+  const toutes = [];
+  for (const f of facades) {
+    if (!ids.includes(f.id)) continue;
+    for (const t of f.ouvertures) {
+      const a = f.contour[t.i], b = f.contour[(t.i + 1) % f.contour.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
+      const X = (a[0] + b[0]) / 2 + t.u * nz, Z = (a[1] + b[1]) / 2 - t.u * nx;
+      toutes.push({ ...t, X, Z, P: versLaPiece(e0, X, Z), N: versLaPiece(e0, nx, nz, true) });
+    }
+  }
+  // Le plancher : le seuil de la porte par où l'on entre.
+  const seuil = toutes.filter((t) => t.type !== "fenetre").sort((q, r) => Math.hypot(q.X - e0.x, q.Z - e0.z) - Math.hypot(r.X - e0.x, r.Z - e0.z))[0];
+  const sol = seuil && Math.hypot(seuil.X - e0.x, seuil.Z - e0.z) < 1 ? seuil.y0 : 0;
+  const murs = mursPiece(p), haut = p.etage?.h, out = { meubles: [], fenetres: [], portes: [], sol };
+  for (const t of toutes) {
+    const { i, dist, s } = murDe(p.contour, t.P[0], t.P[1]);
+    const m = murs[i];
+    // Sur un mur de la pièce, et tourné comme lui (vers dehors).
+    if (i < 0 || dist > 0.6 || t.N[0] * -m.n[0] + t.N[1] * -m.n[1] < 0.7) continue;
+    // Les portes par où l'on entre sont déjà des trous dans le mur.
+    if (t.type !== "fenetre" && p.entrees.some((e) => Math.hypot(e.lx - t.P[0], e.lz - t.P[1]) < 0.9)) continue;
+    const y0 = +(t.y0 - sol).toFixed(3), y1 = +(t.y1 - sol).toFixed(3);
+    if (haut !== undefined && y0 > haut - 0.5) {
+      if (y1 - haut > murHaut(p) - haut) continue;
+      (t.type === "fenetre" ? out.fenetres : out.portes).push([i, +s.toFixed(3), t.l, +(y0 - haut).toFixed(3), +(y1 - haut).toFixed(3)]);
+      continue;
+    }
+    if (y1 > p.h + 0.05) continue;
+    // Contre le mur, côté pièce, à cinq centimètres de lui ; a : vers où il regarde (sa face vers dedans).
+    const x = m.a[0] + m.t[0] * s + m.n[0] * 0.05, z = m.a[1] + m.t[1] * s + m.n[1] * 0.05, a = Math.atan2(m.n[0], m.n[1]);
+    if (t.type === "fenetre") out.meubles.push({ t: "fenetre", x: +x.toFixed(3), z: +z.toFixed(3), a, l: t.l, y0, y1, barreaux: t.style === "barreaux" });
+    else out.meubles.push({ t: "portePleine", x: +x.toFixed(3), z: +z.toFixed(3), a, w: t.l, h: +(y1 - Math.max(0, y0)).toFixed(3) });
+  }
+  return out;
+}
+
+/* Chaque pièce ordinaire a son contour (un rectangle w × d, sauf la banque, le magasin et le Feed & Seed) et ses entrées, comme la gare : où est la porte
+   dehors (x, z, nx, nz, l), où elle est dans la pièce (lx, lz, ln : vers où l'on entre), et sa largeur dedans (lp). */
+for (const p of Object.values(PIECES)) {
+  if (p.surMesure) continue;
+  p.contour ??= rect(-p.w / 2, -p.d / 2, p.w / 2, p.d / 2);
+  // Le contour tourne dans le sens de rect : l'intérieur est à gauche de qui longe ses murs (mursPiece).
+  if (p.contour.reduce((s, [x, z], i) => { const [x2, z2] = p.contour[(i + 1) % p.contour.length]; return s + x * z2 - x2 * z; }, 0) < 0) p.contour.reverse();
+  p.entrees ??= [{ ...p.entree, lx: p.u, lz: p.d / 2, ln: [0, -1], ly: 0 }];
+  for (const e of p.entrees) e.lp ??= e.lz < 0 && p.porteNord ? p.porteNord.l : p.largeurPorte;
+}

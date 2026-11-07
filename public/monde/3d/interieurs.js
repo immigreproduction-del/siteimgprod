@@ -2,10 +2,10 @@
    La pièce n'a pas de plafond et ses murs s'effacent devant la caméra : on regarde une maison de poupée, le même dessin que dehors. */
 import * as THREE from "./vendor/three.module.min.js";
 import * as K from "./kit.js";
-import { atelier, geoBarreau } from "./pieces.js";
+import { atelier, geoBarreau, MONDE } from "./pieces.js";
 import { creerFigurant } from "./perso.js";
 import { prepare, solSous } from "./physique.js";
-import { emprise, limitesPiece, solidesPiece, PIECES } from "./interieurs-plan.js";
+import { emprise, limitesPiece, solidesPiece, PIECES, mursPiece, murDe as murLePlusProche, ouverturesPiece } from "./interieurs-plan.js";
 import { presence, PAROLES } from "./gens.js";
 import { ajouterEtage } from "./etages.js";
 import { lames } from "./saloon-dedans.js";
@@ -42,16 +42,15 @@ export function construirePiece(p) {
     // De vraies lames, coupées juste, de la couleur du sol de la pièce.
     const Fs = new Fabrique(), g = K.grainBois();
     const cs = new THREE.Color(p.sol);
-    lames(Fs, [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], 0, [cs.r * 0.92, cs.g * 0.92, cs.b * 0.92], "x");
+    lames(Fs, p.contour, 0, [cs.r * 0.92, cs.g * 0.92, cs.b * 0.92], "x");
     scene.add(Fs.finir(null, { plancher: K.toon("#ffffff", { vertexColors: true, map: g.map, relief: g.relief, rugueux: 0.46, encreOk: 0.42, pied: 0 }) }));
   }
 
   // ---- Les murs : chacun dans son groupe, avec ses matières, pour s'effacer seul devant la caméra.
   const occultants = [];
   const couleurHaut = p.mur.haut || p.mur.couleur;
-  const mursDef = [
-    { a: [-w / 2, -d / 2], b: [w / 2, -d / 2], porte: p.porteNord || null }, { a: [w / 2, -d / 2], b: [w / 2, d / 2] }, { a: [w / 2, d / 2], b: [-w / 2, d / 2], porte: { u, l: lp } }, { a: [-w / 2, d / 2], b: [-w / 2, -d / 2] },
-  ];
+  // Les murs : ceux du contour de la pièce (interieurs-plan.js, mursPiece), percés de ses portes.
+  const mursDef = mursPiece(p);
   for (const md of mursDef) {
     const g = new THREE.Group();
     scene.add(g);
@@ -65,9 +64,14 @@ export function construirePiece(p) {
     r.position.set((md.a[0] + md.b[0]) / 2, 0, (md.a[1] + md.b[1]) / 2);
     r.rotation.y = Math.atan2(nx, nz);
     g.add(r);
-    // Le mur, en boîtes, avec le trou de la porte dans celui du sud (et dans celui du nord, s'il en a une). Dans ce repère, +x est à droite de qui regarde le mur depuis la pièce.
-    const pt = md.porte;
-    const parts = pt ? [[-w / 2, pt.u - pt.l / 2], [pt.u + pt.l / 2, w / 2]].map(([x1, x2]) => (r.rotation.y !== 0 ? [-x2, -x1] : [x1, x2])) : [[-L / 2, L / 2]];
+    // Le mur, en boîtes, avec le trou de chacune de ses portes. Dans ce repère, +x va du premier bout au second : à droite de qui regarde le mur depuis la pièce.
+    const parts = [];
+    let x0 = -L / 2;
+    for (const q of [...md.portes].sort((q1, q2) => q1.s - q2.s)) {
+      parts.push([x0, q.s - L / 2 - q.l / 2]);
+      x0 = q.s - L / 2 + q.l / 2;
+    }
+    parts.push([x0, L / 2]);
     for (const [x1, x2] of parts) {
       if (x2 - x1 < 0.01) continue;
       const pan = B.boite(x2 - x1, h, 0.3, B.m.mur, r, B.m.encre, 0.01);
@@ -76,8 +80,8 @@ export function construirePiece(p) {
       B.boite(x2 - x1, 0.08, 0.07, B.m.clair, r, B.m.encre, 0.006).position.set((x1 + x2) / 2, 0.88, 0.03);
       B.boite(x2 - x1, 0.12, 0.07, B.m.clair, r, B.m.encre, 0.006).position.set((x1 + x2) / 2, h - 0.06, 0.03);
     }
-    if (pt) {
-      const ux = r.rotation.y !== 0 ? -pt.u : pt.u;
+    for (const pt of md.portes) {
+      const ux = pt.s - L / 2;
       // Le chambranle avance d'un centimètre dans la porte : au ras, sa face tombait pile sur la tranche du mur et grésillait.
       for (const s of [-1, 1]) B.boite(0.14, 2.6, 0.34, B.m.clair, r).position.set(ux + s * (pt.l / 2 + 0.06), 1.3, -0.15);
       B.boite(pt.l + 0.28, 0.16, 0.34, B.m.clair, r).position.set(ux, 2.66, -0.15);
@@ -89,10 +93,12 @@ export function construirePiece(p) {
     const o = { groupe: g, poly, h: h + 2, opacite: 1, vise: 1, matieres: [], dos: { x: md.a[0], z: md.a[1], nx, nz } };
     occultants.push(o);
   }
-  // Le seuil, et ce qu'on voit par la porte.
-  const seuil = boite(lp + 0.3, 0.05, 0.5, A.uni("#8a6a44"));
-  seuil.position.set(u, 0.02, d / 2 + 0.14);
-  if (p.porteNord) boite(p.porteNord.l + 0.3, 0.05, 0.5, A.uni("#8a6a44")).position.set(p.porteNord.u, 0.02, -d / 2 - 0.14);
+  // Le seuil de chaque porte, et ce qu'on voit par elle.
+  for (const e of p.entrees) {
+    const seuil = boite(e.lp + 0.3, 0.05, 0.5, A.uni("#8a6a44"));
+    seuil.position.set(e.lx - e.ln[0] * 0.14, 0.02, e.lz - e.ln[1] * 0.14);
+    seuil.rotation.y = Math.atan2(e.ln[0], e.ln[1]);
+  }
 
   // ---- Les meubles.
   const lampes = [], rais = [], miroirs = [];
@@ -104,6 +110,7 @@ export function construirePiece(p) {
     VEC.set(lx, ly, lz).applyMatrix4(g.matrixWorld);
     lampes.push({ x: VEC.x, y: VEC.y, z: VEC.z, ...o });
   };
+  let jourVitre = null;
   const matRai = new THREE.MeshBasicMaterial({ color: "#ffdba6", transparent: true, opacity: 0.03, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   rais.push(matRai);
   const faire = {
@@ -501,23 +508,28 @@ export function construirePiece(p) {
     },
     fenetre(g, e, me) {
       /* Du mur vers la pièce : le cadre, la vitre, puis les petits bois et les volets, chacun à quelques centimètres du précédent.
-         Collés à un ou deux centimètres, la vitre blanche passait devant les petits bois dès qu'on regardait de loin ou de biais. */
-      boite(1.1, 1.5, 0.025, A.uni("#b98a54"), g).position.set(0, 1.85, 0.0175);
-      const jourVitre = new THREE.MeshBasicMaterial({ color: new THREE.Color("#e6f2f5").multiplyScalar(1.25) });
-      jours.push({ m: jourVitre, c: jourVitre.color.clone() });
-      const v = boite(0.92, 1.32, 0.02, jourVitre, g, null);
-      v.position.set(0, 1.85, 0.06);
+         Collés à un ou deux centimètres, la vitre blanche passait devant les petits bois dès qu'on regardait de loin ou de biais.
+         l, y0, y1 : le jour de la fenêtre, tel qu'il est dans la façade (interieurs-plan.js, ouverturesPiece) ; sans eux, une fenêtre ordinaire. */
+      const L = me.l ? me.l - 0.08 : 0.92, y0 = me.y0 ?? 1.19, y1 = me.y1 ?? 2.51, ym = (y0 + y1) / 2, H = y1 - y0;
+      boite(L + 0.18, H + 0.18, 0.025, A.uni("#b98a54"), g).position.set(0, ym, 0.0175);
+      // Une seule vitre pour toute la pièce : les fenêtres d'un même mur se dessinent d'un seul coup.
+      if (!jourVitre) {
+        jourVitre = new THREE.MeshBasicMaterial({ color: new THREE.Color("#e6f2f5").multiplyScalar(1.25) });
+        jours.push({ m: jourVitre, c: jourVitre.color.clone() });
+      }
+      const v = boite(L, H, 0.02, jourVitre, g, null);
+      v.position.set(0, ym, 0.06);
       {
         g.updateWorldMatrix(true, false);
         // La source se pose devant les petits bois et les volets : la lumière de la fenêtre n'éclaire que la pièce, pas sa propre menuiserie.
-        VEC.set(0, 1.85, 0.15).applyMatrix4(g.matrixWorld);
+        VEC.set(0, ym, 0.15).applyMatrix4(g.matrixWorld);
         const nW = new THREE.Vector3(0, 0, 1).transformDirection(g.matrixWorld);
-        lampes.push({ x: VEC.x, y: VEC.y, z: VEC.z, n: [nW.x, nW.y, nW.z], hl: 0.46, hh: 0.66, nx: 1, ny: 1, recul: 2.4, r: 9, c: [1, 0.84, 0.6], i: 3.4, phase: -1 });
+        lampes.push({ x: VEC.x, y: VEC.y, z: VEC.z, n: [nW.x, nW.y, nW.z], hl: L / 2, hh: H / 2, nx: 1, ny: 1, recul: 2.4, r: 9, c: [1, 0.84, 0.6], i: 3.4, phase: -1 });
         // Le rai : un prisme penché de la vitre au plancher.
         const R0 = (x, y) => [x, y, 0.09];
         const pente = 1 / 1.15, decale = 0.25 / 1.15;
         const R1 = (x, y) => [x - y * decale, 0.01, 0.09 + y * pente];
-        const coins = [[-0.46, 1.19], [0.46, 1.19], [0.46, 2.51], [-0.46, 2.51]];
+        const coins = [[-L / 2, y0], [L / 2, y0], [L / 2, y1], [-L / 2, y1]];
         const tri = [];
         for (let k = 0; k < 4; k += 1) {
           const a = coins[k], b = coins[(k + 1) % 4];
@@ -530,10 +542,10 @@ export function construirePiece(p) {
         rai.renderOrder = 4;
         g.add(rai);
       }
-      boite(0.03, 1.32, 0.03, sombre, g, null).position.set(0, 1.85, 0.115);
-      boite(0.92, 0.03, 0.03, sombre, g, null).position.set(0, 1.85, 0.115);
-      if (me.barreaux) for (let k = -2; k <= 2; k += 1) boite(0.025, 1.3, 0.025, fer, g, null).position.set(k * 0.18, 1.85, 0.13);
-      else for (const s of [-1, 1]) boite(0.28, 1.5, 0.03, A.uni("#c9b889"), g, null).position.set(s * 0.46, 1.86, 0.125);
+      boite(0.03, H, 0.03, sombre, g, null).position.set(0, ym, 0.115);
+      boite(L, 0.03, 0.03, sombre, g, null).position.set(0, ym, 0.115);
+      if (me.barreaux) { const n = Math.max(2, Math.round(L / 0.18)); for (let k = 0; k <= n; k += 1) if (k > 0 && k < n) boite(0.025, H - 0.02, 0.025, fer, g, null).position.set(-L / 2 + (k * L) / n, ym, 0.13); }
+      else for (const s of [-1, 1]) boite(0.28, H + 0.18, 0.03, A.uni("#c9b889"), g, null).position.set(s * L / 2, ym + 0.01, 0.125);
     },
     rideau(g, e, me) {
       boite(me.w, 2.2, 0.03, A.uni("#d8cfb6"), g, m.encre, 0.008).position.y = 1.15;
@@ -596,17 +608,18 @@ export function construirePiece(p) {
   // Les meubles du dispensaire : la réclame, l'établi, la malle, le comptoir du médecin, le secrétaire, la cloison de l'annexe…
   Object.assign(faire, meublesDispensaire({ A, scene, occultants, ajouteLampe, p }));
   /* Ce qui est accroché à un mur (une fenêtre, un tableau, un trophée) va dans le groupe de ce mur : quand le mur s'efface devant la caméra,
-     il part avec lui au lieu de flotter dans le vide. Les murs sont dans l'ordre nord, est, sud, ouest. */
+     il part avec lui au lieu de flotter dans le vide. Les murs sont ceux du contour, dans son ordre (le nord d'abord). */
   const murDe = (me) => {
     if (!MURAUX.has(me.t)) return null;
-    const ecarts = [Math.abs(me.z + d / 2), Math.abs(me.x - w / 2), Math.abs(me.z - d / 2), Math.abs(me.x + w / 2)];
-    const i = ecarts.indexOf(Math.min(...ecarts));
-    return ecarts[i] < 0.45 ? occultants[i] : null;
+    const { i, dist } = murLePlusProche(p.contour, me.x, me.z);
+    return dist < 0.45 ? occultants[i] : null;
   };
-  for (const me of p.meubles) {
+  // Les fenêtres et les portes fermées de la façade, à leur place (interieurs-plan.js, ouverturesPiece) ; celles de l'étage vont à l'étage.
+  const ouv = ouverturesPiece(p, MONDE.facades);
+  for (const me of [...p.meubles, ...ouv.meubles]) {
     const g = new THREE.Group();
     g.position.set(me.x, 0, me.z);
-    g.rotation.y = ((me.q ?? 0) * Math.PI) / 2;
+    g.rotation.y = me.a ?? ((me.q ?? 0) * Math.PI) / 2;
     const mur = murDe(me);
     (mur ? mur.groupe : groupe).add(g);
     const fait = faire[me.t];
@@ -631,6 +644,24 @@ export function construirePiece(p) {
       }
     });
     K.fusionner(g);
+    /* Les vitres d'un même mur, et leurs rais, en un seul dessin chacun : elles partent ensemble quand la coupe passe sous elles (elles sont à la même
+       hauteur, à peu de chose près). Une pièce qui a toutes les fenêtres de sa façade en aurait sinon deux appels de dessin chacune. */
+    const parMatiere = new Map();
+    for (const c of entiers) parMatiere.set(c.material, [...(parMatiere.get(c.material) || []), c]);
+    for (const [mat, liste] of parMatiere) {
+      if (liste.length < 2 || !liste.every((c) => c.geometry.attributes.position && !c.children.length)) continue;
+      g.updateMatrixWorld(true);
+      const inverse = new THREE.Matrix4().copy(g.matrixWorld).invert(), geos = liste.map((c) => { const q = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); return q.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, c.matrixWorld)); });
+      const noms = Object.keys(geos[0].attributes).filter((n) => geos.every((q) => q.attributes[n]));
+      const tout = new THREE.BufferGeometry();
+      for (const n of noms) tout.setAttribute(n, new THREE.Float32BufferAttribute(geos.flatMap((q) => [...q.attributes[n].array]), q0(geos, n)));
+      const un = new THREE.Mesh(tout, mat);
+      Object.assign(un.userData, liste[0].userData);
+      un.renderOrder = liste[0].renderOrder;
+      for (const c of liste) { c.parent.remove(c); entiers.splice(entiers.indexOf(c), 1); }
+      g.add(un);
+      entiers.push(un);
+    }
     g.traverse((c) => { if (c.material && !c.userData.vivant && !o.matieres.includes(c.material)) o.matieres.push(c.material); });
     for (const mt of o.matieres) mt.userData.transparente = mt.transparent;
     if (entiers.length) {
@@ -643,19 +674,18 @@ export function construirePiece(p) {
      sans elle, la porte montre encore ce jour, qui suit l'heure (main.js, lumieresDedans). Chaque porte a le sien, posé dans le trou du mur, au ras
      de sa face de dehors ; il part avec son mur quand celui-ci s'efface. */
   const portails = [];
-  const portes = [[2, u, lp, d / 2, [0, -1], p.entrees ? p.entrees.find((e) => e.lz > 0) : p.entree]];
-  if (p.porteNord) portes.push([0, p.porteNord.u, p.porteNord.l, -d / 2, [0, 1], p.entrees?.find((e) => e.lz < 0)]);
-  for (const [i, pu, pl, pz, ln, e] of portes) {
-    if (!e) continue;
-    const P = portail("jour", cibleCommune(portails.length));
-    const v = new THREE.Mesh(new THREE.PlaneGeometry(pl + 0.12, 2.72), P.m);
-    v.position.set(pu, 1.36, pz + Math.sign(pz) * 0.31);
-    v.rotation.y = pz > 0 ? Math.PI : 0;
-    scene.add(v);
-    (occultants[i].entiers ||= []).push({ m: v, y: 2.2 });
-    jours.push({ m: { color: P.U.uTeinte.value }, c: new THREE.Color(1, 1, 1) });
-    portails.push({ ...P, lx: pu, lz: pz, ln, entree: e });
-  }
+  mursDef.forEach((md, i) => {
+    for (const { e, l: pl } of md.portes) {
+      const P = portail("jour", cibleCommune(portails.length));
+      const v = new THREE.Mesh(new THREE.PlaneGeometry(pl + 0.12, 2.72), P.m);
+      v.position.set(e.lx - e.ln[0] * 0.31, 1.36, e.lz - e.ln[1] * 0.31);
+      v.rotation.y = Math.atan2(e.ln[0], e.ln[1]);
+      scene.add(v);
+      (occultants[i].entiers ||= []).push({ m: v, y: 2.2 });
+      jours.push({ m: { color: P.U.uTeinte.value }, c: new THREE.Color(1, 1, 1) });
+      portails.push({ ...P, lx: e.lx, lz: e.lz, ln: e.ln, entree: e });
+    }
+  });
 
   // Les battants du saloon.
   const pivots = [];
@@ -671,7 +701,7 @@ export function construirePiece(p) {
     }
   }
 
-  const dessus = p.etage ? ajouterEtage(p, { scene, occultants, lampes }) : null;
+  const dessus = p.etage ? ajouterEtage({ ...p, etage: { ...p.etage, fenetres: ouv.fenetres, portes: ouv.portes } }, { scene, occultants, lampes }) : null;
   // ---- Les gens.
   /* Si y est donné, il vaut (assis sur une chaise, à l'étage) ; sinon il suit le sol sous ses pieds : le plancher du sol, ou le caillebotis d'un comptoir. */
   const gens = (p.gens || []).map((q) => ({ f: creerFigurant(scene, q.g, q.qui), ...q, x0: q.x, z0: q.z, xc: q.x, zc: q.z, cible: 1, attend: Math.random() * 3 }));
@@ -713,7 +743,7 @@ export function construirePiece(p) {
   };
   return {
     lampes, rais, capturer, portails,
-    p, scene, solides, limites, occultants, jour: jourPiece,
+    p, scene, solides, limites, occultants, jour: jourPiece, contour: p.contour,
     maj(dt, now, corps, camera) {
       for (const q of gens) {
         let vx = 0, vz = 0;
@@ -750,6 +780,7 @@ export function construirePiece(p) {
     },
   };
 }
+const q0 = (geos, n) => geos[0].attributes[n].itemSize;
 const SANS = { tapis: 1, lustre: 1, miroir: 1, tableau: 1, fenetre: 1, rideau: 1, lampe: 1, tete: 1, roue: 1, crane: 1 };
 // Ce qui s'accroche à un mur, et s'efface avec lui.
 const MURAUX = new Set(["fenetre", "tableau", "tete", "crane", ...MURAUX_DISPENSAIRE]);

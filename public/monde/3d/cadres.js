@@ -64,7 +64,9 @@ export function plansDe(p) {
       { nom: "chambre du sud", poly: aile(-1.2, 3.55), ...haut },
     ];
   }
-  const poly = rect(p.w, p.d);
+  const poly = p.contour || rect(p.w, p.d);
+  // Une pièce en plusieurs parties (une boutique et son arrière-boutique) : un plan pour chacune, le perso passe de l'un à l'autre par un travelling.
+  if (p.parties) return p.parties.map((q) => ({ nom: q.nom, poly: q.poly, y: 0, haut: p.h, lacet: 0, tangage: 0.42 }));
   if (!p.etage) return [{ nom: "piece", poly, y: 0, haut: p.h, lacet: 0, tangage: 0.42 }];
   const h = p.etage.h;
   return [
@@ -94,7 +96,7 @@ export function creerCadreur(bascule) {
   const essai = new THREE.PerspectiveCamera(FOV_DECOR, 1, 0.5, 9000);
   const v = new THREE.Vector3(), T = new THREE.Vector3();
   const caches = new Map();
-  const etat = { piece: null, plan: null, quart: 0, T: new THREE.Vector3(), D: 15, L: 0, tangage: 0.5, sol: 0, pret: false, entree: "axe", pivot: 0 };
+  const etat = { piece: null, plan: null, quart: 0, T: new THREE.Vector3(), D: 15, L: 0, tangage: 0.5, sol: 0, pret: false, entree: "axe", pivot: 0, lacetDehors: null };
 
   /* Cadrer un plan : la distance la plus courte qui fait tout tenir, et le point visé qui centre l'ensemble. On cherche la distance par dichotomie,
      puis on recentre, et on recommence (la perspective déplace un peu les choses). Si la pièce ne tient pas à D_MAX, on note de combien la caméra
@@ -168,6 +170,9 @@ export function creerCadreur(bascule) {
     etat,
     // Oublier où l'on en était : la prochaine image se pose d'un coup (en entrant dans une pièce, en changeant de vue).
     oublier() { etat.pret = false; etat.piece = null; },
+    /* En entrant : le lacet de la caméra du dehors, ramené dans la pièce (main.js, changerDeMonde). Le décor se pose sur le quart de tour le plus proche :
+       on continue de marcher dans le même sens à l'écran, on voit la pièce du côté d'où l'on voyait le bâtiment. Le saloon garde ses plans à lui. */
+    viser(lacet) { etat.lacetDehors = lacet; },
     tourner(sens) { etat.quart = (etat.quart + sens + 4) % 4; },
     // Comment on entre dans une pièce regardée d'ailleurs (ENTREES).
     entrer(id) { if (ENTREES[id]) etat.entree = id; },
@@ -182,7 +187,8 @@ export function creerCadreur(bascule) {
        que les commandes et l'effacement des murs suivent. */
     placer(camera, piece, corps, vue, dt) {
       const p = piece.p;
-      if (etat.piece !== piece) {
+      const nouvelle = etat.piece !== piece;
+      if (nouvelle) {
         etat.piece = piece;
         etat.pret = false;
         etat.quart = 0;
@@ -190,6 +196,8 @@ export function creerCadreur(bascule) {
       }
       const plans = piece.plansDecor;
       const plan = planDuPerso(plans, corps);
+      if (nouvelle && etat.lacetDehors !== null && !p.surMesure) etat.quart = (((Math.round((etat.lacetDehors - plan.lacet) / (Math.PI / 2)) % 4) + 4) % 4);
+      if (nouvelle) etat.lacetDehors = null;
       const change = plan !== etat.plan;
       etat.plan = plan;
       // Le plancher : celui du plan, ou celui sous les pieds (dans la grande salle du saloon, la galerie est au même plan), sans les sauts.

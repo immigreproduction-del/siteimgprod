@@ -133,8 +133,9 @@ export function ajouterEtage(p, { scene, occultants, lampes }) {
     const nx = -dz / L, nz = dx / L;
     const q = nouveau(bandeM(a, b, 0.4), HM + 2, { dessusDe: H, dos: { x: a[0], z: a[1], nx, nz } });
     const F = q.F;
-    const fen = (e.fenetres || []).filter((f) => f[0] === i).map((f) => f[1]).sort((u1, u2) => u1 - u2);
-    const LF = 0.8, Y0 = H + 0.92, Y1 = H + 2.2;
+    /* Les fenêtres de ce mur, et ses portes (sur le balcon) : [mur, place depuis le premier bout, largeur, appui, linteau], l'appui et le linteau
+       comptés depuis le plancher du haut, tels que dans la façade (interieurs-plan.js, ouverturesPiece). Sans largeur ni hauteur, une fenêtre ordinaire. */
+    const fen = [...(e.fenetres || []).map((f) => [f, false]), ...(e.portes || []).map((f) => [f, true])].filter(([f]) => f[0] === i).sort(([f1], [f2]) => f1[1] - f2[1]);
     F.dans(a[0], 0, a[1], 0, th, 0);
     let u = 0;
     const plein = (ua, ub, y0, y1) => {
@@ -142,7 +143,8 @@ export function ajouterEtage(p, { scene, occultants, lampes }) {
       F.boite("bois", ub - ua, y1 - y0, 0.2, { x: (ua + ub) / 2, y: (y0 + y1) / 2, z: -0.1, c: "#3a2616", fil: "y", ch: 0.002 });
       habille(F, ua, ub, y0, y1);
     };
-    for (const uf of fen) {
+    for (const [f, porte] of fen) {
+      const uf = f[1], LF = f[2] ? f[2] - 0.1 : 0.8, Y0 = porte ? H : H + (f[3] ?? 0.92), Y1 = Math.min(HM - 0.2, H + (f[4] ?? 2.2));
       plein(u, uf - LF / 2, H, HM);
       plein(uf - LF / 2, uf + LF / 2, H, Y0);
       plein(uf - LF / 2, uf + LF / 2, Y1, HM);
@@ -154,21 +156,27 @@ export function ajouterEtage(p, { scene, occultants, lampes }) {
         F.boite("mat", 0.2, Y1 - Y0 + 0.2, 0.03, { x: uf + s * (LF / 2 + 0.04), y: (Y0 + Y1) / 2 - 0.02, z: 0.1, c: e.rideau ?? "#7c2a24", ch: 0.012 });
       }
       F.boite("bois", LF + 0.24, 0.12, 0.28, { x: uf, y: Y1 + 0.05, z: -0.04, c: "#6d4a30", ch: 0.014 });
-      F.boite("bois", LF + 0.2, 0.06, 0.3, { x: uf, y: Y0 - 0.02, z: -0.02, c: "#7a5636", ch: 0.012 });
-      F.boite("bois", 0.026, Y1 - Y0, 0.03, { x: uf, y: (Y0 + Y1) / 2, z: -0.1, c: "#6d4a30", fil: "y", ch: 0.003 });
-      F.boite("bois", LF, 0.026, 0.03, { x: uf, y: (Y0 + Y1) / 2, z: -0.1, c: "#6d4a30", ch: 0.003 });
+      // Une porte : pas d'appui, un battant plein jusqu'à mi-hauteur, vitré au-dessus. Elle reste fermée : le balcon est dehors.
+      const yv = porte ? H + 1.05 : Y0;
+      if (porte) {
+        F.boite("bois", LF, yv - H, 0.06, { x: uf, y: (H + yv) / 2, z: -0.07, c: "#5c3a22", fil: "y", ch: 0.008 });
+        F.boite("bois", LF - 0.2, yv - H - 0.3, 0.02, { x: uf, y: (H + yv) / 2, z: -0.035, c: "#6d4a30", ch: 0.004 });
+        F.boite("laiton", 0.05, 0.05, 0.05, { x: uf + LF / 2 - 0.1, y: H + 1.05, z: -0.02, c: "#d8b24e", ch: 0.003 });
+      } else F.boite("bois", LF + 0.2, 0.06, 0.3, { x: uf, y: Y0 - 0.02, z: -0.02, c: "#7a5636", ch: 0.012 });
+      F.boite("bois", 0.026, Y1 - yv, 0.03, { x: uf, y: (yv + Y1) / 2, z: -0.1, c: "#6d4a30", fil: "y", ch: 0.003 });
+      F.boite("bois", LF, 0.026, 0.03, { x: uf, y: (yv + Y1) / 2, z: -0.1, c: "#6d4a30", ch: 0.003 });
       F.boite("laiton", LF + 0.6, 0.02, 0.02, { x: uf, y: Y1 + 0.16, z: 0.1, c: "#b09a68", ch: 0.003 });
       // Le jour, et ce qu'il projette dans la chambre.
-      const cx = a[0] + (dx / L) * uf, cz = a[1] + (dz / L) * uf, ym = (Y0 + Y1) / 2;
-      const ge = new THREE.PlaneGeometry(LF + 0.06, Y1 - Y0 + 0.06);
+      const cx = a[0] + (dx / L) * uf, cz = a[1] + (dz / L) * uf, ym = (yv + Y1) / 2;
+      const ge = new THREE.PlaneGeometry(LF + 0.06, Y1 - yv + 0.06);
       const uvs = ge.attributes.uv, u0 = ((i * 0.37 + uf * 0.083) % 0.8) + 0.02;
-      for (let k = 0; k < uvs.count; k += 1) uvs.setXY(k, u0 + uvs.getX(k) * ((LF + 0.06) / 11), 0.42 + uvs.getY(k) * ((Y1 - Y0 + 0.06) / 5.5));
+      for (let k = 0; k < uvs.count; k += 1) uvs.setXY(k, u0 + uvs.getX(k) * ((LF + 0.06) / 11), 0.42 + uvs.getY(k) * ((Y1 - yv + 0.06) / 5.5));
       const pl = new THREE.Mesh(ge, jour);
       pl.position.set(cx - nx * 0.17, ym, cz - nz * 0.17);
       pl.rotation.y = Math.atan2(nx, nz);
       scene.add(pl);
       q.legers.push(pl);
-      lampes.push({ x: cx + nx * 0.04, y: ym, z: cz + nz * 0.04, n: [nx, 0, nz], hl: LF / 2, hh: (Y1 - Y0) / 2, nx: 2, ny: 2, recul: 2.2, r: 8.5, c: [1, 0.84, 0.6], i: 3.0, phase: -1 });
+      lampes.push({ x: cx + nx * 0.04, y: ym, z: cz + nz * 0.04, n: [nx, 0, nz], hl: LF / 2, hh: (Y1 - yv) / 2, nx: 2, ny: 2, recul: 2.2, r: 8.5, c: [1, 0.84, 0.6], i: 3.0, phase: -1 });
     }
     plein(u, L, H, HM);
     F.sors();

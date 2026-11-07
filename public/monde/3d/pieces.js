@@ -28,7 +28,9 @@ export const geoPoteauPorche = () => geoDe("porche", POTEAU_PORCHE);
 
 // Ce qui change avec l'heure, pour toute la ville : les vitres, le verre des lanternes, et où sont les lanternes. Et les bancs et les chaises du dehors, où l'on peut s'asseoir (envies.js).
 // portails : les portes ouvertes de la ville qui laissent voir une salle (portails.js, main.js voirDedans).
-export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [], fenetres: [], sieges: [], portails: [] };
+/* facades : les murs percés de chaque bâtiment, dans la ville (id du bâtiment, contour en mètres, ouvertures) ; les pièces y prennent leurs fenêtres
+   et leurs portes (interieurs-plan.js, ouverturesPiece) : dedans, on les voit là où elles sont dehors. */
+export const MONDE = { vitres: [], lampes: [], lanternes: [], fumees: [], fenetres: [], sieges: [], portails: [], facades: [] };
 const VITRE_NUIT = new THREE.Color("#ffbe68").multiplyScalar(1.15), VITRE_JOUR = new THREE.Color("#2b3b55");
 const LAMPE_JOUR = new THREE.Color("#7a5a2c");
 export function majLumieres(ciel) {
@@ -371,6 +373,16 @@ export function atelier(groupe, couleurs = {}) {
     const parMur = contour.map(() => []);
     for (const t of ouvertures) parMur[t.i].push(t);
     volumes.push({ contour, h, hauts, parMur, parent, sauter, matMur });
+    // Pour les pièces : ce mur percé, dans la ville (le bureau du shérif est tourné dans son groupe). Un bâtiment refait remplace l'ancien.
+    {
+      const id = parent.name || groupe.name;
+      parent.updateWorldMatrix(true, false);
+      const V = new THREE.Vector3(), dansVille = contour.map(([x, z]) => { V.set(x, 0, z).applyMatrix4(parent.matrixWorld); return [V.x, V.z]; });
+      const cle = `${id}:${dansVille[0].map((v) => v.toFixed(2))}`;
+      const k = MONDE.facades.findIndex((f) => f.cle === cle);
+      const f = { id, cle, contour: dansVille, ouvertures: ouvertures.map(({ i, u, l, y0, y1, type, style }) => ({ i, u, l, y0, y1, type, style })) };
+      if (k < 0) MONDE.facades.push(f); else MONDE.facades[k] = f;
+    }
     contour.forEach((a, i) => {
       if (sauter.includes(i)) return;
       const r = milieuMur(contour, i, parent);
