@@ -4,6 +4,8 @@
 import * as P from "./plan.js";
 import { creerFigurant, DOSSIER_CHAISE, DOSSIER_BANC, regardPassant } from "./perso.js";
 import { PIECES, devantLaPorte } from "./interieurs-plan.js";
+import { VENT, forceEn } from "./meteo.js";
+import { REGLAGES_VIE } from "./directeur.js";
 
 const M = P.versMonde;
 
@@ -271,7 +273,17 @@ const LIEUX = {
   // Les attelages se rangent sur le côté pour leurs haltes (plan.js, TRAJETS) : le commis attend le chariot sur le porche, près de la porte du magasin, hors du passage
   // des tonneaux ; le voyageur attend la diligence sur le porche de l'hôtel, à deux pas de sa portière.
   chariot: pl(468, 462, 0.35, -0.94), rueDili: pl(532, 296, 0, 1),
+  /* Les lieux des scènes (directeur.js). Les vitres : on se tient sur le porche, face à la façade. Les poteaux du télégraphe, côté rue. Le pied du château d'eau,
+     près de son échelle. Le linge : sous les cordes de derrière les maisons du nord, de la ruelle du sud, d'entre les maisons de l'est. Le coin du colporteur,
+     au bord de la rue devant le barbier ; celui du prêcheur, au carrefour, devant le Feed & Seed ; la roue à refaire, contre la forge. */
+  vitreMagasin: pl(432, 427, 0, 1), vitreBanque: pl(570, 427, 0, 1), vitreHotel: pl(522, 286, 0, -1), vitreBoutique: pl(590, 286, 0, -1),
+  poteau1: pl(385, 405, 0, 1), poteau2: pl(640, 405, 0, 1), poteau3: pl(765, 405, 0, 1),
+  chateauPied: pl(124, 418, -1, 0), lingeN: pl(588, 141, 0, -1), lingeS: pl(508, 552, 0, -1), lingeE: pl(914, 387, 0, 1),
+  colporteur: pl(652, 312, 0, 1), precheur: pl(304, 398, 0, -1), roue: pl(372, 74, -0.7, -0.7),
+  bout1: pl(708, 360), bout2: pl(400, 365), rueNord: pl(212, 140),
 };
+// Ceux qui restent au sec quand il pleut : les porches, sous l'auvent ; la terrasse du saloon ; le quai, sous le toit de la gare.
+const ABRIS = ["hotelPorche", "hotelBanc", "boutiquePorche", "maisonNPorche", "pompesPorche", "magasinPorche", "banquePorche", "maisonSPorche", "batCPorche", "sherifPorche", "sherifPorche2", "maisonE1", "maisonE2", "saloonTerrasse", "garePorche", "gareQuaiPorte", "docteurPorche", "vitreMagasin", "vitreBanque", "vitreHotel", "vitreBoutique", "forge", "grangePorte"];
 for (const id of Object.keys(PIECES)) { const q = porte(id); if (q) LIEUX[`porte:${id}`] = { p: q, f: [0, 0], porte: id }; }
 // Les portes où l'on entre : le seuil (x, z), vers où l'on pousse (nx, nz), et l'endroit devant.
 const ENTREES = Object.entries(PIECES).filter(([, p]) => p.entree).map(([id, p]) => ({ id, e: p.entree, devant: devantLaPorte(p.entree) }));
@@ -373,6 +385,13 @@ const HABITANTS = [
     [13, 19, [T("derriereHotel", "attendre", 12, 24), T("rue3", "attendre", 3, 8), T("quai2", "attendre", 8, 18), T("chantier", "attendre", 8, 18)]],
     [19, 8, [T("maisonNPorche", "cacher", 300, 700)]],
   ] },
+  /* Ceux qu'on ne voit que de loin en loin : ils restent chez eux (ou sur la route, pour le colporteur et le prêcheur, qui ne sont pas d'ici) tant que
+     le directeur des scènes (directeur.js) ne les appelle pas. Le télégraphiste attend derrière son guichet, à la poste. */
+  { nom: "le télégraphiste", g: 149, occasionnel: true, vit: 1.3, horaire: [[0, 24, [T("porte:poste", "dedans", 300, 700)]]] },
+  { nom: "la blanchisseuse", g: 156, occasionnel: true, vit: 1.1, horaire: [[0, 24, [T("maisonE2", "cacher", 300, 700)]]] },
+  { nom: "la fillette", g: 163, occasionnel: true, vit: 1.9, horaire: [[0, 24, [T("maisonNPorche", "cacher", 300, 700)]]] },
+  { nom: "le colporteur", g: 170, occasionnel: true, vit: 0.95, horaire: [[0, 24, [T("sortieEst", "cacher", 300, 700)]]] },
+  { nom: "le prêcheur", g: 177, occasionnel: true, vit: 1, horaire: [[0, 24, [T("sortieSud", "cacher", 300, 700)]]] },
 ];
 // Les voyageurs : ils descendent du train ou de la diligence, vont à l'hôtel, reviennent prendre le suivant.
 const VOYAGEURS = [{ nom: "un voyageur", g: 121, vit: 1.3, role: "train", vers: "porte:hotel" }, { nom: "une voyageuse", g: 128, vit: 1.15, role: "train", vers: "porte:magasin" }, { nom: "un passager", g: 135, vit: 1.25, role: "coche", vers: "porte:hotel" }, { nom: "un rancher", g: 142, vit: 1.35, role: "train", vers: "porte:banque" }];
@@ -431,10 +450,15 @@ export function creerGens(scene, solides, autres) {
   const hauteurEn = (x, z) => { const c = cellule(x, z); return c < 0 ? (solides.relief ? solides.relief(x, z) : 0) : carte.H[c]; };
   const libre = (c) => c >= 0 && !carte.B[c] && !carte.D[c];
   const blocDe = (q, h) => q.horaire?.find(([a, b]) => dansHeure(h, a, b));
-  const lieuDe = (t) => LIEUX[t.lieu] || LIEUX.carrefour;
+  // Le lieu d'une tâche : un nom de LIEUX, ou, pour une scène (directeur.js), un point [x, z] ou ce qui le donne au moment d'y aller (on va voir quelqu'un là où il est).
+  const lieuDe = (t) => {
+    if (typeof t.lieu === "string") return LIEUX[t.lieu] || LIEUX.carrefour;
+    const p = typeof t.lieu === "function" ? t.lieu() : t.lieu;
+    return { p: p || LIEUX.carrefour.p, f: t.f || [0, 0] };
+  };
   // La porte d'une tâche : celle du lieu, ou, pour rentrer chez soi, la plus proche du perron (à dix mètres au plus).
   const entreeDe = (t) => {
-    if (t.lieu.startsWith("porte:")) return ENTREES.find((e) => e.id === t.lieu.slice(6)) || null;
+    if (typeof t.lieu === "string" && t.lieu.startsWith("porte:")) return ENTREES.find((e) => e.id === t.lieu.slice(6)) || null;
     const l = lieuDe(t);
     let mieux = null, md = 10;
     for (const e of ENTREES) { const d = Math.hypot(e.devant[0] - l.p[0], e.devant[1] - l.p[1]); if (d < md) { md = d; mieux = e; } }
@@ -475,16 +499,42 @@ export function creerGens(scene, solides, autres) {
     const l = liste.filter((p) => !p.pris && Math.hypot(p.x - x, p.z - z) < r);
     return l.length ? l[Math.floor(Math.random() * l.length)] : null;
   };
+  /* Il pleut : ceux qui n'ont rien à faire dehors vont attendre sous un auvent, le plus proche de là où ils allaient. */
+  const SEUIL_PLUIE = 0.2;
+  let pluie = 0;
+  const abrite = (t) => t.quoi === "dedans" || t.quoi === "cacher" || t.quoi === "dormir" || (typeof t.lieu === "string" && ABRIS.includes(t.lieu));
+  const abriPour = (q, t) => {
+    const l = lieuDe(t).p;
+    let mieux = "hotelPorche", md = 1e9;
+    for (const k of ABRIS) { const p = LIEUX[k].p, d = Math.hypot(p[0] - l[0], p[1] - l[1]) + Math.hypot(p[0] - q.x, p[1] - q.z); if (d < md) { md = d; mieux = k; } }
+    return T(mieux, "attendre", t.a, t.b);
+  };
+  // Une scène (directeur.js) est finie, ou interrompue : il rend la main à sa journée, et le directeur le sait.
+  const finirProgramme = (q) => {
+    const f = q.finProgramme;
+    q.programme = null;
+    q.finProgramme = null;
+    f?.(q);
+  };
   const nouvelleTache = (q, t0 = null) => {
+    // La tâche qu'on quitte a peut-être quelque chose à ranger (le damier, le seau).
+    const avant = q.tache;
+    if (avant?.apres) { avant.apres(q); avant.apres = null; }
+    let t = t0;
+    // Une scène en cours : sa tâche suivante ; à la fin, sa journée reprend.
+    if (!t && q.programme) {
+      if (q.programme.length) t = q.programme.shift();
+      else finirProgramme(q);
+    }
     const b = blocDe(q, heure);
-    if (!b && !t0) return;
+    if (!b && !t) return;
     lacherPlace(q);
     if (q.titube) q.f.mimique(-1, 0, 0);
-    let t = t0;
     if (!t) {
       const possibles = b[2].filter((t) => t !== q.tache || b[2].length === 1);
       t = pese(possibles);
       q.bloc = b;
+      if (pluie > SEUIL_PLUIE && !abrite(t)) t = abriPour(q, t);
     }
     q.tache = t;
     q.arrive = false;
@@ -497,12 +547,18 @@ export function creerGens(scene, solides, autres) {
     if (t.quoi === "dedans" || t.quoi === "cacher") {
       q.entree = entreeDe(t);
       if (q.entree) [x, z] = q.entree.devant;
+    } else if (t.siege) {
+      // Une scène lui a gardé sa place (la partie de dames, sur un banc).
+      lacherPlace(q);
+      t.siege.pris = q; q.place = t.siege; [x, z] = t.siege.debout;
     } else {
-      // Un petit écart autour du lieu : deux personnes ne se tiennent pas au même centimètre.
-      x += hasard(-0.9, 0.9);
-      z += hasard(-0.9, 0.9);
+      // Un petit écart autour du lieu : deux personnes ne se tiennent pas au même centimètre. Sauf pour une scène, qui veut sa vitre ou son poteau.
+      if (!t.precis) {
+        x += hasard(-0.9, 0.9);
+        z += hasard(-0.9, 0.9);
+      }
       // Attendre, c'est souvent s'asseoir sur le banc d'à côté, ou s'adosser à un poteau du trottoir.
-      if (t.quoi === "attendre" || t.quoi === "fumer") {
+      if ((t.quoi === "attendre" || t.quoi === "fumer") && !t.precis) {
         const p = (Math.random() < 0.55 && placeLibre(sieges, l.p, 7)) || (Math.random() < 0.35 && placeLibre(appuis, l.p, 5)) || null;
         if (p) { p.pris = q; q.place = p; [x, z] = p.debout; }
       }
@@ -580,6 +636,8 @@ export function creerGens(scene, solides, autres) {
     if (!t) return;
     const l = lieuDe(t);
     if (l.f && (l.f[0] || l.f[1])) { q.faceX = l.f[0]; q.faceZ = l.f[1]; }
+    // Le retour chez soi d'une scène : elle est finie dès qu'on y arrive (le directeur peut en lancer une autre), même s'il y reste un moment.
+    if (t.finScene && q.programme && !q.programme.length) finirProgramme(q);
     if (t.quoi === "dedans" || t.quoi === "cacher") {
       // On passe la porte : un pas jusqu'au seuil, et l'on s'efface dedans. Sans porte (la grange), on s'efface sur place.
       const e = q.entree;
@@ -591,6 +649,9 @@ export function creerGens(scene, solides, autres) {
     if (t.quoi === "balayer") commencerBalai(q);
     if (t.quoi === "travailler") { q.ax = q.x; q.az = q.z; q.vaEt = 0; }
     if (t.quoi === "dormir") { q.assis = true; q.tMot = 0; }
+    // Une scène : il s'assoit par terre s'il le faut (la roue à refaire), dit sa première réplique un peu après, et ce qu'il est venu faire commence.
+    if (t.quoi === "geste") { q.tDireT = hasard(0.8, 3); if (t.assis && !q.place) q.assis = true; }
+    t.arrivee?.(q, horloge);
   }
   // Balayer : de petits pas d'avant en arrière le long du trottoir, là où il y a la place.
   const commencerBalai = (q) => {
@@ -601,13 +662,30 @@ export function creerGens(scene, solides, autres) {
       for (const s of [-0.45, -0.2, 0.2, 0.45]) { const c = cellule(q.x + ux * s, q.z + uz * s); if (!libre(c) || Math.abs(carte.H[c] - carte.H[c0]) > 0.05) ok = false; }
       if (ok) { q.axeBalai = [ux, uz]; break; }
     }
+    // Il balaie tourné d'un seul côté : le balai va et vient dans le dessin (tenues.js), les pieds suivent à petits pas.
+    if (q.axeBalai) { q.faceX = q.axeBalai[0]; q.faceZ = q.axeBalai[1]; }
   };
+  // Ce qu'il dit pendant une scène (les répliques de la tâche, une toutes les quelques secondes), seulement si le perso est assez près pour l'entendre.
+  const direScene = (q, dt, now, corps, liste) => {
+    q.tDireT = (q.tDireT ?? 1) - dt;
+    if (q.tDireT > 0 || !liste?.length) return;
+    const t = q.tache;
+    q.tDireT = t.tDire ? hasard(t.tDire * 0.8, t.tDire * 1.3) : hasard(6, 11);
+    if (Math.hypot(corps.x - q.x, corps.z - q.z) > (t.portee ?? 22)) return;
+    q.nDireT = ((q.nDireT ?? Math.floor(Math.random() * liste.length)) + 1) % liste.length;
+    q.f.dire(liste[q.nDireT], now, 3000);
+    if (t.mimiques && Math.random() < 0.4) q.f.mimique(t.mimiques[Math.floor(Math.random() * t.mimiques.length)], now, 1400);
+  };
+  // Où regarde celui qui fait une scène : vers ce qu'elle dit (un point, ou ce qui le donne), sinon vers le côté de son lieu.
+  const viseScene = (t) => (typeof t.face === "function" ? t.face() : t.face) || null;
   // S'arrêter pour parler : deux personnes qui se croisent, ou qui se retrouvent au même endroit.
   const parlerAvec = (a, b, d) => {
     a.avecQui = b; b.avecQui = a;
     a.tParle = b.tParle = d;
     a.vx = a.vz = b.vx = b.vz = 0;
     a.pas2 = b.pas2 = null;
+    // On se salue d'abord, de la main, une fois sur deux.
+    if (Math.random() < 0.5) (Math.random() < 0.5 ? a : b).f.geste("wave", horloge, 1500);
   };
   // Un pas : vers (ux, uz) à la vitesse vise, jamais dans une case qui arrête. Si le pas droit est bouché, on glisse le long (sur un seul axe) ; sinon on s'arrête.
   // La vitesse est celle du déplacement réel : le dessin marche quand le corps avance, et seulement alors.
@@ -670,11 +748,13 @@ export function creerGens(scene, solides, autres) {
       if (q.voyage) return;
       // Sa journée change, ou son temps dedans est fini : il sort par la porte, pas tous à la même seconde.
       const b = blocDe(q, heure);
-      const change = b && b !== q.bloc && q.tache?.quoi !== "cacher";
+      const change = b && b !== q.bloc && q.tache?.quoi !== "cacher" && !q.programme;
       if (change && q.retard <= 0 && q.reste > 0) { q.retard = hasard(2, 70); }
       if (q.retard > 0) { q.retard -= dt; if (q.retard > 0 && q.reste > 0) return; }
       // La nuit, celui qui dort chez lui y reste : on ne sort pas pour rentrer aussitôt.
-      if (q.reste <= 0 && !change && b && b === q.bloc && b[2].length === 1 && b[2][0] === q.tache) { q.reste = hasard(q.tache.a, q.tache.b); return; }
+      // (Revenu d'une scène là où sa journée le veut, à la poste, sur la route : il y reste aussi.)
+      if (q.reste <= 0 && !q.programme && q.tache?.finScene && b && b[2].length === 1 && b[2][0].lieu === q.tache.lieu) { q.bloc = b; q.tache = b[2][0]; }
+      if (q.reste <= 0 && !change && !q.programme && b && b === q.bloc && b[2].length === 1 && b[2][0] === q.tache) { q.reste = hasard(q.tache.a, q.tache.b); return; }
       if (q.reste <= 0 || change) sortirDe(q, q.entree, () => nouvelleTache(q));
       return;
     }
@@ -723,8 +803,11 @@ export function creerGens(scene, solides, autres) {
         cible = q.chemin[q.iChemin];
         dx = cible[0] - q.x; dz = cible[1] - q.z; d = Math.hypot(dx, dz);
       }
-      let vise = q.vit;
-      if (q.titube) vise *= 0.8 + Math.sin(now * 0.0017 + q.phase) * 0.3;
+      // Son allure : la sienne, ou celle de la scène (le télégraphiste court) ; plus vite sous la pluie, moins vite contre le vent.
+      let vise = q.tache?.vit ?? q.vit;
+      if (q.titube || q.tache?.titube) vise *= 0.8 + Math.sin(now * 0.0017 + q.phase) * 0.3;
+      if (pluie > SEUIL_PLUIE && !q.voyage) vise *= 1.25;
+      if (q.f.penche) vise *= 1 - 0.18 * Math.max(0, -(q.f.penche[0] * dx + q.f.penche[1] * dz) / (d || 1));
       let ux = dx / (d || 1), uz = dz / (d || 1);
       // On s'écarte de ceux qu'on croise, et du perso. Toujours du même côté : celui de droite.
       let px = 0, pz = 0;
@@ -740,7 +823,7 @@ export function creerGens(scene, solides, autres) {
         pz += ux * f;
         if (dl < 0.8) vise *= 0.6;
         // Deux connaissances qui se croisent : on s'arrête un instant.
-        if (dl < 1.7 && o.chemin && !q.dejaParle && !o.dejaParle && !q.voyage && !o.voyage && Math.random() < dt * 0.35) {
+        if (dl < 1.7 && o.chemin && !q.dejaParle && !o.dejaParle && !q.voyage && !o.voyage && !q.tache?.vit && !o.tache?.vit && Math.random() < dt * REGLAGES_VIE.rencontres.v) {
           q.dejaParle = o.dejaParle = hasard(40, 90);
           parlerAvec(q, o, hasard(6, 14));
         }
@@ -782,6 +865,8 @@ export function creerGens(scene, solides, autres) {
         else allerVers(q, q.viseX, q.viseZ);
       }
       if (q.vx || q.vz) { q.faceX = q.vx; q.faceZ = q.vz; }
+      // Celui qui court porter un télégramme, le crieur : ils le disent en chemin.
+      if (q.tache?.crie) direScene(q, dt, now, corps, q.tache.crie);
       reagir(q, dt, now, corps);
     } else if (q.cherche) {
       q.vx = q.vz = 0;
@@ -795,6 +880,11 @@ export function creerGens(scene, solides, autres) {
         // Assis par terre dans son coin, il ronfle : la bulle au nez, des Z.
         q.tMot -= dt;
         if (q.tMot <= 0) { q.tMot = 30; q.f.mimique(9, now, 3.6e6); }
+      } else if (quoi === "geste") {
+        // Une scène (directeur.js) : il fait ce qu'il est venu faire, tourné vers son ouvrage ; ce qu'il a en main bouge dans le dessin (tenues.js). Il en dit un mot de temps en temps.
+        const v = viseScene(q.tache);
+        if (v && !q.pas2) { q.faceX = v[0] - q.x; q.faceZ = v[1] - q.z; }
+        direScene(q, dt, now, corps, q.tache.dire);
       } else if (q.assis || q.adosse) {
         if (!q.salue) { q.faceX = q.place ? q.place.fx : q.faceX; q.faceZ = q.place ? q.place.fz : q.faceZ; }
         // Deux voisins de banc se mettent à parler.
@@ -804,12 +894,12 @@ export function creerGens(scene, solides, autres) {
         }
       } else if (quoi === "balayer" && !q.pas2) {
         // Le balai va et vient le long du trottoir ; le corps suit, à petits pas. La vitesse est la vraie dérivée du mouvement : les pieds ne glissent pas.
+        // Lentement (moins de vingt centimètres par seconde) : le dessin ne se retourne pas à chaque aller et retour.
         if (q.axeBalai) {
           q.tBalai += dt;
-          const w = 1.2, a = 0.32, s = -a * Math.sin(w * q.tBalai), v = -a * w * Math.cos(w * q.tBalai);
+          const w = 0.45, a = 0.34, s = -a * Math.sin(w * q.tBalai), v = -a * w * Math.cos(w * q.tBalai);
           q.x = q.ax + q.axeBalai[0] * s; q.z = q.az + q.axeBalai[1] * s;
           q.vx = q.axeBalai[0] * v; q.vz = q.axeBalai[1] * v;
-          q.faceX = q.vx || q.faceX; q.faceZ = q.vz || q.faceZ;
         }
       } else if (quoi === "travailler") {
         // Il va et vient autour de son travail, avec des temps d'arrêt.
@@ -833,15 +923,22 @@ export function creerGens(scene, solides, autres) {
         q.faceX = Math.cos(a);
         q.faceZ = Math.sin(a);
       } else if (!q.pas2) {
-        // Il attend : il regarde passer les gens, la rue, puis de l'autre côté.
+        /* Il attend : il regarde passer les gens, la rue, puis de l'autre côté. Des yeux d'abord (f.oeil, les pupilles du dessin) ; le corps ne suit que de loin
+           en loin (REGLAGES_VIE.corpsTourne). Se tourner, pour un dessin plat, c'est basculer tout entier d'un bord à l'autre : avant, celui qui attendait le
+           faisait toutes les trois à neuf secondes, et toute la rue clignotait. */
         q.tRegard -= dt;
         if (q.tRegard <= 0) {
-          q.tRegard = hasard(3, 9);
+          const R = REGLAGES_VIE;
+          q.tRegard = hasard(0.6, 1.4) * (60 / Math.max(0.5, R.coupsDOeil.v));
           const o = toutes.find((o) => o !== q && !o.cache && o.chemin && Math.hypot(o.x - q.x, o.z - q.z) < 12);
-          if (o && Math.random() < 0.6) { q.faceX = o.x - q.x; q.faceZ = o.z - q.z; }
-          else { const r = versLaRue(q.x, q.z), a = hasard(-1.3, 1.3), c = Math.cos(a), s = Math.sin(a); q.faceX = r[0] * c - r[1] * s; q.faceZ = r[0] * s + r[1] * c; }
+          let vx, vz;
+          if (o && Math.random() < 0.6) { vx = o.x - q.x; vz = o.z - q.z; }
+          else { const r = versLaRue(q.x, q.z), a = hasard(-1.3, 1.3), c = Math.cos(a), s = Math.sin(a); vx = r[0] * c - r[1] * s; vz = r[0] * s + r[1] * c; }
+          if (Math.random() < R.corpsTourne.v) { q.faceX = vx; q.faceZ = vz; q.tOeil = 0; }
+          else { q.oeilVise = [q.x + vx, q.z + vz]; q.tOeil = hasard(1.5, 3.5); }
         }
       }
+      q.tache?.pendant?.(q, dt, now);
       reagir(q, dt, now, corps);
       // Une voiture vient droit sur lui : il se range. Assis ou adossé, il ne se lève que pour celle qui s'est arrêtée devant lui et attend de passer.
       const v = q.pas2 ? null : voitureQuiVient(q);
@@ -856,7 +953,7 @@ export function creerGens(scene, solides, autres) {
       }
       // Fin de la tâche, ou sa journée change : il se lève et passe à autre chose. Quand l'heure change, pas tous à la même seconde.
       const b = blocDe(q, heure);
-      const change = b && b !== q.bloc;
+      const change = b && b !== q.bloc && !q.programme;
       if (change && q.retard <= 0) q.retard = hasard(1, 60);
       if (q.retard > 0) { q.retard -= dt; if (q.retard <= 0) q.reste = 0; }
       if (q.reste <= 0 && !q.pas2 && !q.salue) {
@@ -875,7 +972,7 @@ export function creerGens(scene, solides, autres) {
   /* Ce qu'il fait quand le perso passe : la plupart continuent ce qu'ils font ; certains le suivent des yeux, quelques-uns se tournent vers lui
      un moment (perso.js, regardPassant). Celui qui marche le salue parfois de la main s'il vient vers lui ; celui qui se tourne aussi. Et l'on
      lui laisse la place s'il vient dessus. */
-  const OCCUPE = new Set(["dormir", "balayer", "travailler", "ronde"]);
+  const OCCUPE = new Set(["dormir", "balayer", "travailler", "ronde", "geste", "courir"]);
   function reagir(q, dt, now, corps) {
     if (corps.abord) { q.f.oeil = null; return; }
     const ex = corps.x - q.x, ez = corps.z - q.z, d = Math.hypot(ex, ez), memeEtage = Math.abs(corps.y - q.y) < 1.5;
@@ -905,7 +1002,9 @@ export function creerGens(scene, solides, autres) {
       if (!q.chemin && !q.pas2) [q.faceX, q.faceZ] = r.garde;
       r.garde = null;
     }
-    q.f.oeil = regard === 1 ? [corps.x, corps.z] : null;
+    // Les yeux : le perso qui passe, sinon ce qu'il guettait de lui-même (le train qui entre, celui qui passe dans la rue).
+    if (q.tOeil > 0) q.tOeil -= dt;
+    q.f.oeil = regard === 1 ? [corps.x, corps.z] : q.tOeil > 0 ? q.oeilVise : null;
     if (q.chemin || !memeEtage || q.tache?.quoi === "dormir") return;
     // Trop près : il lui laisse la place, d'un pas en arrière ou de côté.
     if (d < 0.8 && !q.assis && !q.pas2) { lacherPlace(q); ecarter(q, -ex / (d || 1), -ez / (d || 1)); }
@@ -935,7 +1034,13 @@ export function creerGens(scene, solides, autres) {
     f.appui = q.adosse && q.place ? q.place.poteau : null;
     f.solY = q.assis && q.place ? q.place.sol : null;
     f.dossier = q.assis && q.place ? q.place.dossier || null : null;
-    f.lanterne = Boolean(q.lanterne) && etat.lampes >= 0.05;
+    f.lanterne = Boolean(q.lanterne || q.tache?.lanterne) && etat.lampes >= 0.05;
+    // Ce qu'il a en main : ce que dit sa tâche (une scène), ou le balai de celui qui balaie.
+    const t = q.tache, o = q.cache ? null : t?.objet ? (typeof t.objet === "function" ? t.objet(q) : t.objet) : t?.quoi === "balayer" && q.arrive && !q.chemin ? "balai" : null;
+    f.objet = o || null;
+    // Le vent : au-delà de la brise, il s'y penche (perso.js), d'autant plus qu'il souffle fort là où il est.
+    const vent = VENT.fond > 0.45 && !q.assis && !q.adosse ? Math.min(1, Math.max(0, (forceEn(q.x, q.z) - 0.5) / 0.55)) : 0;
+    f.penche = vent > 0.1 ? [VENT.x * vent, VENT.z * vent] : null;
     f.maj(q.x, q.y, q.z, q.vx, q.vz, camera, now, dt, etat.teinte, vu, q.faceX, q.faceZ);
   }
   // Son emprise pour le perso : un hexagone de 22 cm de rayon, seulement s'il est là, entier, et près du perso.
@@ -1036,11 +1141,32 @@ export function creerGens(scene, solides, autres) {
     return md < 12 ? mieux : null;
   }
   // Le train à quai, la diligence arrêtée, le chariot à décharger : ceux que ça concerne réagissent.
+  let aQuaiAvant = false, pluieAvant = 0;
   function majEvenements(dt, corps) {
     const { train, coche, charretier } = autres();
     const aQuai = train.etat === "arret" && train.cible === 0;
+    /* Le train entre en gare : ceux qui sont dehors, pas trop loin, lèvent les yeux vers lui ; quelques-uns se tournent. Ceux qui marchent, qui parlent, qui dorment, non. */
+    if (aQuai && !aQuaiAvant && train.rame) {
+      const loco = train.rame.vehicules[0].g.position;
+      for (const q of toutes) {
+        if (q.cache || q.voyage || q.chemin || q.seuil || q.tParle > 0 || q.tache?.quoi === "dormir" || Math.hypot(q.x - loco.x, q.z - loco.z) > 95 || Math.random() > 0.65) continue;
+        q.oeilVise = [loco.x, loco.z];
+        q.tOeil = hasard(3, 7);
+        if (!q.assis && !q.adosse && Math.random() < REGLAGES_VIE.corpsTourne.v * 2) { q.faceX = loco.x - q.x; q.faceZ = loco.z - q.z; }
+      }
+    }
+    aQuaiAvant = aQuai;
+    // La pluie commence : ceux qui sont dehors, à découvert, vont s'abriter (nouvelleTache leur trouve un auvent), en pressant le pas.
+    if (pluie > SEUIL_PLUIE && pluieAvant <= SEUIL_PLUIE) {
+      for (const q of toutes) {
+        if (q.cache || q.voyage || q.programme || q.seuil || !q.tache || abrite(q.tache)) continue;
+        if (q.chemin || q.cherche) nouvelleTache(q);
+        else { q.reste = Math.min(q.reste, hasard(0.3, 4)); q.retard = 0; }
+      }
+    }
+    pluieAvant = pluie;
     for (const q of toutes) {
-      if (q.voyage || q.cache || q.seuil) continue;
+      if (q.voyage || q.cache || q.seuil || q.programme) continue;
       if (q.role === "gare" && aQuai && !q.surQuai) {
         q.surQuai = true;
         nouvelleTache(q, T("quai2", "attendre", 30, 60));
@@ -1126,6 +1252,35 @@ export function creerGens(scene, solides, autres) {
   return {
     liste: toutes,
     get carte() { return carte; },
+    /* Pour le directeur des scènes (directeur.js). donner : une suite de tâches à jouer (T), puis fin(q) ; annuler : il s'arrête là (la pluie, une scène qui n'a plus de sens).
+       disponible : il peut jouer une scène (ni en voyage, ni déjà pris, ni en train de passer une porte ; chezSoi : même s'il est rentré pour la nuit). */
+    T, LIEUX, ABRIS,
+    get heure() { return heure; },
+    get pluie() { return pluie; },
+    get sieges() { return sieges; },
+    trouver: (nom) => toutes.find((q) => q.nom === nom) || null,
+    disponible(q, chezSoi = false) {
+      if (!q || q.voyage || q.programme || q.seuil || q.tParle > 0 || q.tache?.quoi === "dormir" || q.tache?.dort) return false;
+      if (q.occasionnel || chezSoi) return true;
+      const b = blocDe(q, heure);
+      return !(b && b[2].length === 1 && (b[2][0].quoi === "cacher" || b[2][0].quoi === "dedans") && b[2][0].a >= 200);
+    },
+    donner(q, taches, fin) {
+      q.programme = taches.slice();
+      q.finProgramme = fin;
+      q.retard = 0;
+      // Il est dedans : il sortira par sa porte. Il passe une porte : on le prend de l'autre côté. Il marche, attend, est assis : il y va maintenant (en se levant d'abord).
+      if (q.cache || q.seuil) { q.reste = 0; return; }
+      if (q.chemin || q.cherche || !q.arrive) { nouvelleTache(q); return; }
+      q.reste = 0;
+    },
+    annuler(q) {
+      if (!q.programme) return;
+      q.programme.length = 0;
+      if (q.chemin || q.cherche) nouvelleTache(q);
+      else if (!q.cache && !q.seuil) q.reste = Math.min(q.reste, 0.5);
+    },
+    distanceA: (q, x, z) => Math.hypot(q.x - x, q.z - z),
     trouve: (ax, az, bx, bz) => chercheur?.trouve(ax, az, bx, bz),
     // Pour les bêtes : une ligne droite libre ? une case libre ?
     voit: (ax, az, bx, bz) => (chercheur ? chercheur.voit(ax, az, bx, bz) : true),
@@ -1135,13 +1290,14 @@ export function creerGens(scene, solides, autres) {
     lampes(etat) {
       const l = [];
       if (etat.lampes < 0.05) return l;
-      for (const q of toutes) if (q.lanterne && !q.cache) l.push({ x: q.x + 0.3, y: q.y + 0.85, z: q.z + 0.1, r: 7, c: [1, 0.66, 0.34], i: 3.4 * etat.lampes * q.fondu, phase: 2 });
+      for (const q of toutes) if ((q.lanterne || q.tache?.lanterne) && !q.cache) l.push({ x: q.x + 0.3, y: q.y + 0.85, z: q.z + 0.1, r: 7, c: [1, 0.66, 0.34], i: 3.4 * etat.lampes * q.fondu, phase: 2 });
       return l;
     },
     maj(dt, now, corps, camera, etat) {
       tour += 1;
       horloge = now;
       if (etat.heure !== undefined) heure = etat.heure;
+      pluie = etat.pluie ?? 0;
       if (!pret) demarrer();
       majVoitures();
       // Au plus un chemin calculé par image, et pas à chaque image.

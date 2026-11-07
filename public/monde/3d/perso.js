@@ -226,6 +226,9 @@ export function creerFigurant(scene, graine, qui = null) {
     oeil: null,
     // Le siège où il est assis, s'il a un dossier : voir DOSSIER_CHAISE.
     dossier: null,
+    /* objet : ce qu'il a en main (OBJETS, tenues.js : un balai, un seau, un télégramme…). penche : [x, z], le vent qu'il prend (sa force, de 0 à 1, dans sa direction) :
+       il se penche dedans, par crans, pour que la toile ne soit pas redessinée à chaque souffle (voir gens.js). */
+    objet: null, penche: null,
     geste(nom, now, ms) { const g = window.WorldGestes?.LIST.findIndex((l) => l.id === nom) ?? -1; person.gesture = g >= 0 ? { g, at: now, until: now + ms } : null; },
     mimique(e, now, ms) { person.emote = e >= 0 ? { e, at: now, until: now + ms } : null; },
     montrer(oui) {
@@ -249,8 +252,12 @@ export function creerFigurant(scene, graine, qui = null) {
         camera.getWorldDirection(vd);
         const cote = (this.appui[0] - x) * -vd.z + (this.appui[1] - z) * vd.x;
         person.windLean = Math.sign(cote) * 0.09;
+      } else if (this.penche && !this.assis) {
+        camera.getWorldDirection(vd);
+        const lat = this.penche[0] * -vd.z + this.penche[1] * vd.x;
+        person.windLean = -Math.round(lat * 2) * 0.035;
       }
-      const p = `${this.assis}${person.windLean}`;
+      const p = `${this.assis}${person.windLean}${this.objet}`;
       if (p !== posture) { posture = p; dessine = false; }
       const vitesse = Math.hypot(vx, vz);
       body.vx = (vitesse / MARCHE) * 250;
@@ -277,7 +284,7 @@ export function creerFigurant(scene, graine, qui = null) {
         ctx.save();
         ctx.translate(TOILE_FIG / 2, TOILE_FIG - PIEDS_FIG);
         ctx.scale(ZOOM_FIG, ZOOM_FIG);
-        dessinerHabille(ctx, person, tenue, now, this.lanterne);
+        dessinerHabille(ctx, person, tenue, now, this.lanterne, this.objet);
         ctx.restore();
         texture.needsUpdate = true;
       }

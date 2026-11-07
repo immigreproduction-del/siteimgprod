@@ -926,4 +926,19 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.ok(cam.near < zHaut, "un relief de hautMax au bas de l'image ne doit pas être coupé");
 }
 
+/* Les scènes de la ville (directeur.js) : leurs réglages ont tous un nom, une valeur dans leurs bornes et un pas (les curseurs viendront) ;
+   ce que leurs acteurs ont en main est dessiné par tenues.js ; ceux qu'elles appellent existent en ville, et le dosage tient compte de l'heure. */
+{
+  const T = await import(`data:text/javascript,${encodeURIComponent(source("tenues") + "\n// objets")}`);
+  const texte = source("directeur").replace(/\r\n/g, "\n");
+  const bloc = texte.match(/export const REGLAGES_VIE = (\{[\s\S]*?\n\});/);
+  assert.ok(bloc, "directeur.js exporte REGLAGES_VIE");
+  const R = Function(`return ${bloc[1]}`)();
+  for (const [k, r] of Object.entries(R)) assert.ok(r.nom && r.v >= r.min && r.v <= r.max && r.pas > 0, `REGLAGES_VIE.${k} : nom, valeur dans ses bornes, pas`);
+  assert.ok(R.nuit.v < R.jour.v, "la nuit, moins de scènes en même temps que le jour");
+  for (const [, o] of texte.matchAll(/objet: "([a-zA-Z]+)"/g)) assert.ok(T.OBJETS[o], `l'objet « ${o} » est dessiné (tenues.js)`);
+  const gens = source("gens");
+  for (const [, n] of texte.matchAll(/libre\("([^"]+)"/g)) assert.ok(gens.includes(`{ nom: "${n}"`), `« ${n} » vit à Armadillo (gens.js)`);
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

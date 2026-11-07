@@ -8,6 +8,7 @@ import * as V from "./vaisselle.js";
 import { creerFigurant, DOSSIER_CHAISE, regardPassant } from "./perso.js";
 import { prepare, solSous, dedans } from "./physique.js";
 import { SALOON } from "./plan.js";
+import { VIE, REGLAGES_VIE } from "./directeur.js";
 
 export const H1 = 3.12, HT = 6.2;    // le plancher de l'étage, le haut des murs
 const D = SALOON.m;
@@ -1571,7 +1572,22 @@ export function construireSaloon(p) {
     p.drink = { i: V.enMain(q.boit), at, until: at + 240000, ready: 0 };
   };
   // Une chaise où un client est déjà installé n'est pas libre.
-  for (const s of sieges) s.pris = gens.some((q) => !q.chemin && Math.abs(q.yc - (s.y - 0.585)) < 0.6 && Math.hypot(q.x - s.x, q.z - s.z) < 0.55);
+  const chaisesPrises = () => { for (const s of sieges) s.pris = gens.some((q) => !q.absent && !q.chemin && Math.abs(q.yc - (s.y - 0.585)) < 0.6 && Math.hypot(q.x - s.x, q.z - s.z) < 0.55); };
+  chaisesPrises();
+  /* La salle se remplit avec l'heure (REGLAGES_VIE, directeur.js) : quelques habitués le matin, du monde l'après-midi, salle comble le soir, presque vide
+     au petit jour. Ceux qui servent, ceux qui vont et viennent restent ; les autres viennent dans un ordre toujours le même (on retrouve les mêmes têtes). */
+  const clients = gens.filter((q) => !q.qui && !q.chemin);
+  clients.forEach((q, i) => { q.rang = ((q.g * 7919) % 97) + i * 0.001; });
+  clients.sort((a, b) => a.rang - b.rang).forEach((q, i) => { q.rang = i; });
+  const affluence = (h) => (h >= 6 && h < 11 ? REGLAGES_VIE.saloonMatin.v : h >= 11 && h < 17 ? REGLAGES_VIE.saloonJour.v : h >= 2 && h < 6 ? 0.2 : 1);
+  let presents = -1;
+  const remplir = () => {
+    const n = Math.round(affluence(VIE.heure) * clients.length);
+    if (n === presents) return;
+    presents = n;
+    for (const q of clients) { q.absent = q.rang >= n; if (q.absent) { q.f.montrer(false); q.vu = false; } }
+    chaisesPrises();
+  };
   /* Ce que les envies du saloon ont besoin de savoir (envies.js) : où l'on s'accoude au comptoir, où le barman sert et où il prend la bouteille, le poêle et sa cafetière,
      les chaises, le piano et les crachoirs ; et qui sert. Le comptoir court du nord au sud : le client à l'ouest (x = 0,72), le verre posé au bord (x = 1,4), le barman sur son estrade.
      Le barman sert à plus d'un mètre du bord de son côté : plus près, le plateau du comptoir (85 cm de profondeur) cacherait son visage. Il verse devant lui, pose le verre au fond du plateau, le fait glisser. */
@@ -1607,7 +1623,9 @@ export function construireSaloon(p) {
   return {
     lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.52, contour: MURS, envies, passages,
     maj(dt, now, corps, camera) {
+      remplir();
       for (const q of gens) {
+        if (q.absent) continue;
         if (q.boit) boire(q, now);
         let vx = 0, vz = 0;
         if (q.pilote) {
