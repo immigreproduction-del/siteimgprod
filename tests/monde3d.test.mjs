@@ -972,4 +972,64 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   for (let i = 1; i < vitesses.length; i += 1) assert.ok(vitesses[i] <= vitesses[i - 1] + 0.2 || vitesses[i - 1] < 4, "pas de coup d'arrêt contre le bord");
 }
 
+/* Les réglages fins (curseurs.js). Chaque REGLAGES_* a un nom, des bornes, un pas, et son défaut dans ses bornes, sur la grille du pas (sans quoi le
+   curseur ne pourrait pas y revenir) ; le panneau les trouve tous (chaque module qui en exporte est dans MODULES) ; copier puis coller redonne les
+   mêmes valeurs ; chaque préréglage nommé ne parle que de réglages qui existent, dans leurs bornes. */
+{
+  const dossier = new URL("../public/monde/3d/", import.meta.url);
+  const tous = new Map(), parModule = new Map();
+  for (const f of fs.readdirSync(dossier).filter((f) => f.endsWith(".js"))) {
+    const texte = fs.readFileSync(new URL(f, dossier), "utf8");
+    for (const [, exporte, id, bloc] of texte.matchAll(/^(export )?const (REGLAGES_\w+) = (\{[\s\S]*?\r?\n\});/gm)) {
+      const R = new Function(`return (${bloc});`)();
+      tous.set(id, R);
+      if (exporte) (parModule.get(f.replace(/\.js$/, "")) ?? parModule.set(f.replace(/\.js$/, ""), {}).get(f.replace(/\.js$/, "")))[id] = R;
+      for (const [k, r] of Object.entries(R)) {
+        assert.ok(typeof r.nom === "string" && r.nom.length > 3, `${id}.${k} : un nom`);
+        if (r.choix) { assert.ok(r.choix.includes(r.v), `${id}.${k} : le défaut est l'un des choix`); continue; }
+        assert.ok(r.min < r.max && r.pas > 0, `${id}.${k} : des bornes et un pas`);
+        assert.ok(r.v >= r.min && r.v <= r.max, `${id}.${k} : le défaut ${r.v} est dans ses bornes [${r.min}, ${r.max}]`);
+        const g = (r.v - r.min) / r.pas;
+        assert.ok(Math.abs(g - Math.round(g)) < 1e-6, `${id}.${k} : le défaut ${r.v} est sur la grille du pas (${r.pas} depuis ${r.min})`);
+      }
+    }
+  }
+  for (const id of ["REGLAGES_SCENES", "REGLAGES_CAVALIERE", "REGLAGES_ENTREE", "REGLAGES_PORTES", "REGLAGES_VIE", "REGLAGES_ROUTES", "REGLAGES_HORIZON", "REGLAGES_RENDU", "REGLAGES_DECOR", "REGLAGES_EFFACEMENT", "REGLAGES_METEO", "REGLAGES_VUE"]) assert.ok(tous.has(id), `${id} existe`);
+  const C = await import(`data:text/javascript,${encodeURIComponent(source("curseurs"))}`);
+  for (const m of parModule.keys()) assert.ok(C.MODULES.includes(m), `${m}.js exporte des réglages : il doit être dans MODULES (curseurs.js)`);
+  for (const m of C.MODULES) assert.ok(parModule.has(m), `${m}.js, dans MODULES, exporte des réglages`);
+  const groupes = C.collecter([...parModule, ["main", { REGLAGES_VUE: tous.get("REGLAGES_VUE") }]]);
+  assert.deepEqual(groupes.map((g) => g.id).sort(), [...tous.keys()].sort(), "le panneau trouve tous les groupes");
+  assert.ok(groupes.every((g) => C.TITRES[g.id]), "chaque groupe a son titre");
+  assert.ok(!groupes.find((g) => g.id === "REGLAGES_SCENES").cles.includes("transition"), "la transition reste au panneau R");
+  const defauts = C.instantane(groupes);
+  for (const [id, p] of Object.entries(C.PRESETS)) {
+    for (const [gid, vg] of Object.entries(p.v)) for (const [k, v] of Object.entries(vg)) {
+      const r = tous.get(gid)?.[k];
+      assert.ok(r && v >= r.min && v <= r.max, `le préréglage ${id} : ${gid}.${k} = ${v} existe et tient dans ses bornes`);
+    }
+    C.remettre(groupes, defauts);
+    C.appliquer(groupes, p.v);
+    assert.equal(C.presetDe(groupes, defauts, C.instantane(groupes)), id, `le préréglage ${id} se reconnaît`);
+  }
+  // Copier puis coller : on part du préréglage Cinéma et de quelques curseurs à la main.
+  C.remettre(groupes, defauts);
+  C.appliquer(groupes, C.PRESETS.cinema.v);
+  C.appliquer(groupes, { REGLAGES_DECOR: { focale: 30 }, REGLAGES_EFFACEMENT: { base: 1.1 }, REGLAGES_ROUTES: { telegraphe: 0 }, REGLAGES_CAVALIERE: { solution: "piece" } });
+  const avantCopie = C.instantane(groupes);
+  const texte = C.texteDe(C.ecarts(groupes, defauts), { camera: "scenes" });
+  assert.ok(!texte.includes("REGLAGES_VIE"), "on ne copie que ce qui a changé");
+  C.remettre(groupes, defauts);
+  assert.deepEqual(C.ecarts(groupes, defauts), {}, "tout remis");
+  const n = C.appliquer(groupes, C.lireTexte(`Voici mes réglages :\n${texte}\nMerci !`));
+  assert.ok(n > 5, "le texte collé, même dans un message, s'applique");
+  assert.deepEqual(C.instantane(groupes), avantCopie, "copier puis coller redonne les mêmes valeurs");
+  // Ce qui n'a pas de sens est ignoré ou borné.
+  C.appliquer(groupes, { REGLAGES_RENDU: { brume: 99, ao: "x" }, REGLAGES_INCONNU: { a: 1 } });
+  assert.equal(tous.get("REGLAGES_RENDU").brume.v, tous.get("REGLAGES_RENDU").brume.max, "une valeur hors bornes est ramenée au bord");
+  assert.equal(C.lireTexte("rien"), null);
+  C.remettre(groupes, defauts);
+  assert.ok(C.auChargement(tous.get("REGLAGES_ROUTES").telegraphe) && !C.auChargement(tous.get("REGLAGES_ROUTES").usure), "les réglages des routes qui posent des objets ne valent qu'au chargement");
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

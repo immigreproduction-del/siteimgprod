@@ -85,11 +85,17 @@ function milieuDe(m) {
   boite.setFromObject(m);
   return boite.isEmpty() ? 0 : (boite.min.y + boite.max.y) / 2;
 }
-// Le temps que met la coupe pour descendre du faîte à la hanche, ou pour remonter.
-const DUREE_COUPE = 0.4;
-/* Dedans, un mur qui ne cache plus le perso ne se relève pas aussitôt : on attend qu'il soit vraiment sorti de son ombre, puis il remonte
-   lentement. Un mur qui se dresse d'un coup devant la caméra, au moindre pas de côté, barrait le bas de l'image (capture 49). */
-const ATTENTE_RETOUR = 0.9, DUREE_RETOUR = 1.4;
+/* L'effacement de ce qui cache le perso, lu à chaque image (un curseur peut le changer, curseurs.js). coupe : le temps que met la coupe pour
+   descendre du faîte à la hanche, ou pour remonter. Dedans, un mur qui ne cache plus le perso ne se relève pas aussitôt : on attend qu'il soit
+   vraiment sorti de son ombre (attente), puis il remonte lentement (retour). Un mur qui se dresse d'un coup devant la caméra, au moindre pas de
+   côté, barrait le bas de l'image (capture 49). base : la hauteur de la base qu'on garde (voir plus bas). */
+export const REGLAGES_EFFACEMENT = {
+  coupe: { nom: "Ce qui cache le perso : durée de la coupe (s)", v: 0.4, min: 0.05, max: 1.5, pas: 0.05 },
+  attente: { nom: "Dedans : attente avant qu'un mur remonte (s)", v: 0.9, min: 0, max: 4, pas: 0.05 },
+  retour: { nom: "Dedans : durée de la remontée (s)", v: 1.4, min: 0.2, max: 4, pas: 0.05 },
+  base: { nom: "Hauteur de la base qu'on garde, au-dessus du sol (m)", v: 0.72, min: 0.2, max: 2, pas: 0.02 },
+};
+const RE = REGLAGES_EFFACEMENT;
 
 // Le segment caméra → perso coupe-t-il le contour, plus bas que le bâtiment ?
 function coupe(poly, ax, ay, az, bx, by, bz, h) {
@@ -121,8 +127,7 @@ export function preparerOccultant(o) {
    - Un mur, un bâtiment : coupé à hauteur de hanche, on sait où il passe.
    - Un plancher, ce qu'il porte, un auvent (o.sous, o.siSous, o.garde) : rien ne bouge, c'est le trou autour du perso, dans kit.js, qui l'ouvre. La balustrade garde son sol.
    - Un plafond, une charpente : ils sont au-dessus de la coupe, donc partis. Rien ne voile l'image.
-   o.coupeMin : la coupe ne descend pas plus bas (une cloison d'étage garde son pied, posé sur le plancher). */
-const COUPE = 0.72;
+   o.coupeMin : la coupe ne descend pas plus bas (une cloison d'étage garde son pied, posé sur le plancher). La hauteur de la coupe : RE.base. */
 // Le point est-il dans le contour, ou à moins de m de son bord ?
 function pres(poly, x, z, m = 0) {
   if (dedans(poly, x, z)) return true;
@@ -269,17 +274,17 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
     let vise = o.vise;
     if (lent && vise > o.opacite) {
       o.attente = (o.attente ?? 0) + dt;
-      if (o.attente < (cav ? cav.attente.v : ATTENTE_RETOUR)) vise = o.opacite;
+      if (o.attente < (cav ? cav.attente.v : RE.attente.v)) vise = o.opacite;
     } else o.attente = 0;
-    const pasC = dt / (lent && vise > o.opacite ? (cav ? cav.remonte.v : DUREE_RETOUR) : cav ? cav.baisse.v : DUREE_COUPE);
+    const pasC = dt / (lent && vise > o.opacite ? (cav ? cav.remonte.v : RE.retour.v) : cav ? cav.baisse.v : RE.coupe.v);
     o.opacite = vise > o.opacite ? Math.min(vise, o.opacite + pasC) : Math.max(vise, o.opacite - pasC);
     if (o.opacite === 1 && avant === 1) {
       if (o.legers) for (const l of o.legers) l.visible = true;
       continue;
     }
     // La coupe suit le perso : il monte l'escalier, elle monte avec lui, en glissant.
-    if (o.vise === 0) o.coupeY = coupeY ?? Math.max(solCoupe + COUPE, o.coupeMin ?? -99);
-    const basVise = o.coupeY ?? Math.max(solCoupe + COUPE, o.coupeMin ?? -99);
+    if (o.vise === 0) o.coupeY = coupeY ?? Math.max(solCoupe + RE.base.v, o.coupeMin ?? -99);
+    const basVise = o.coupeY ?? Math.max(solCoupe + RE.base.v, o.coupeMin ?? -99);
     // Dedans, la coupe qui monte (on gravit un escalier) le fait sans hâte : elle ne doit pas barrer l'image d'un coup.
     o.basVu = avant === 1 || o.basVu === undefined ? basVise : o.basVu + (basVise - o.basVu) * Math.min(1, dt * (dedansV && basVise > o.basVu ? 2.5 : 8));
     const bas = o.basVu;

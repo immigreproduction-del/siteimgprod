@@ -90,3 +90,44 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; }
 .dans-kafmonde .bandeau-style { bottom: 112px; }
 .dans-kafmonde .menu-envie { bottom: 112px; max-height: calc(100vh - 136px); }
 .dans-kafmonde .bulle-envie { font-size: clamp(16px, calc(0.82vw + 1.1vh), 22px); }
+/* Les réglages fins (curseurs.js, touche K) : un panneau du Kafmonde, nuit violette et titres or, à gauche (le panneau R est à droite). Un groupe
+   par REGLAGES_* qu'on replie ; un point jaune devant ce qui n'est plus au préréglage de l'équipe. Dans le Kafmonde, il passe à droite. */
+.curseurs { display: none; position: fixed; left: 16px; top: 16px; z-index: 6; width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; box-sizing: border-box; padding: 12px 14px 14px; border: 1px solid var(--k-ligne-forte); border-radius: 16px; background: var(--k-panneau); color: var(--k-texte); font: 13px/1.4 var(--k-police); box-shadow: var(--k-ombre); scrollbar-width: thin; scrollbar-color: #4a3d66 transparent; }
+.curseurs.ouvert { display: grid; gap: 8px; align-content: start; }
+.curseurs .tete { display: flex; align-items: center; justify-content: space-between; }
+.curseurs .tete strong { color: var(--k-or); font: 700 20px/1.2 var(--k-enseigne); letter-spacing: 0.05em; }
+.curseurs button { padding: 4px 10px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; cursor: pointer; }
+.curseurs button:hover { background: rgba(255, 255, 255, 0.11); }
+.curseurs button.fort { background: rgba(255, 210, 62, 0.16); color: var(--k-or); font-weight: 700; }
+.curseurs button.choisi { background: linear-gradient(180deg, #ffe27a, #ffb81c); color: #2a1900; font-weight: 700; }
+.curseurs .tete .fermer { padding: 0 9px; font-size: 18px; line-height: 1.4; color: var(--k-muet); }
+.curseurs .aide-curseurs, .curseurs .resume-preset { margin: 0 2px; font-size: 12px; line-height: 1.4; color: var(--k-muet); }
+.curseurs .resume-preset { min-height: 2.8em; }
+.curseurs h3 { margin: 4px 2px 0; color: var(--k-or); font: 700 12px var(--k-police); letter-spacing: 0.12em; text-transform: uppercase; }
+.curseurs .presets, .curseurs .actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.curseurs .coller { display: grid; gap: 4px; }
+.curseurs .coller[hidden] { display: none; }
+.curseurs textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--k-ligne-forte); border-radius: 10px; background: #150f22; color: var(--k-texte); font: 12px/1.35 ui-monospace, Consolas, monospace; resize: vertical; }
+.curseurs .groupe { border-top: 1px solid var(--k-ligne); padding-top: 4px; }
+.curseurs .groupe .titre { display: flex; align-items: center; gap: 4px; }
+.curseurs .plier { flex: 1; display: flex; align-items: baseline; gap: 6px; padding: 5px 4px; background: transparent; text-align: left; color: var(--k-or); font: 700 15px/1.25 var(--k-enseigne); letter-spacing: 0.04em; }
+.curseurs .plier .fleche { display: inline-block; width: 10px; color: var(--k-muet); font: 11px var(--k-police); transition: transform 0.15s ease; }
+.curseurs .groupe.ouvert .plier .fleche { transform: rotate(90deg); }
+.curseurs .plier .nb { margin-left: auto; color: var(--k-cyan); font: 600 11px var(--k-police); letter-spacing: 0; white-space: nowrap; }
+.curseurs .remettre-groupe { padding: 2px 8px; font-size: 11px; color: var(--k-muet); visibility: hidden; }
+.curseurs .groupe.change .remettre-groupe { visibility: visible; }
+.curseurs .lignes { display: none; gap: 7px; padding: 4px 2px 8px 6px; }
+.curseurs .groupe.ouvert .lignes { display: grid; }
+.curseurs .ligne { display: grid; gap: 1px; }
+.curseurs .ligne .haut { display: grid; grid-template-columns: 9px 1fr auto auto; align-items: baseline; gap: 6px; }
+.curseurs .ligne .point { width: 7px; height: 7px; border-radius: 50%; background: transparent; align-self: center; }
+.curseurs .ligne.change .point { background: var(--k-or); box-shadow: 0 0 6px rgba(255, 210, 62, 0.7); }
+.curseurs .ligne .nom { font-size: 12px; color: #ddd3ee; }
+.curseurs .ligne .valeur { min-width: 3.5em; text-align: right; font: 700 12px var(--k-police); font-variant-numeric: tabular-nums; color: var(--k-texte); }
+.curseurs .ligne.change .valeur { color: var(--k-or); }
+.curseurs .ligne .un { padding: 0 6px; font-size: 13px; color: var(--k-muet); visibility: hidden; }
+.curseurs .ligne.change .un { visibility: visible; }
+.curseurs .ligne input[type="range"] { width: 100%; margin: 0; accent-color: var(--k-or); }
+.curseurs .ligne select { padding: 3px 6px; border: 1px solid var(--k-ligne-forte); border-radius: 8px; background: #231936; color: inherit; font: inherit; }
+.curseurs .ligne .charge { margin-left: 15px; color: var(--k-cyan); font-size: 11px; }
+.dans-kafmonde .curseurs { left: auto; right: 12px; top: 12px; max-height: calc(100vh - 24px); }
