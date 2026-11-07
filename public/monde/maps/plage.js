@@ -95,11 +95,6 @@
   const BOLLARD = span(802, 834, 614);
   const SPRING = span(1022, 1068, 653, { bounce: 1180 });
   const POSTS = [742, 817, 902, 982, 1052].map(P);
-  // Le feu de camp, entre le panneau KAFVILLE et le bar : une bûche à gauche, le rocher du décor à droite
-  // (log : on y fait griller une guimauve). On arrive de Kafville juste à gauche de la bûche.
-  const FIRE = { x: P(100), y: gy(P(100)) };
-  const LOG = { x1: P(56), x2: P(86), y1: gy(P(71)) - 9, y2: gy(P(71)) - 9, seat: true, log: true };
-  const ROCK_SEAT = { x1: P(122), x2: P(139), y1: P(672), y2: P(672), seat: true, log: true };
   // La tortue de mer traverse la baie, aller et retour (horloge commune). Sa carapace est un siège au
   // fond de l'eau : on plonge dessus en tenant ↓ et elle nous emmène.
   const TURTLE = { x1: P(830), x2: P(1290), y: P(796), period: 56 };
@@ -145,8 +140,6 @@
     PARASOL,
     TRANSAT,
     SAND_COIN,
-    LOG,
-    ROCK_SEAT,
     { x1: P(646), x2: P(676), y1: P(679), y2: P(657) },                                   // marche du sable au ponton
     PIER,
     BOLLARD,
@@ -265,8 +258,6 @@
     ctx.drawImage(decor, 0, 0, W, H);
     signs(ctx);
     slideTower(ctx);
-    campfireBack(ctx);
-    oasisSign(ctx);
   }
 
   // Le grand toboggan, posé sur le ponton : supports, tour en bois, échelle, plateforme, toit rayé
@@ -439,7 +430,6 @@
     goldCoin(ctx, t);
     sandCastle(ctx, t);
     lighthouseWindow(ctx, t);
-    campfire(ctx, t, dt);
     beachBall(ctx, t, dt, crowd);
     for (const frog of FROGS) {
       frog.update(dt, t, crowd);
@@ -981,7 +971,7 @@
   // mêmes partout). ↓ ne sert à ça que sur le sable et en haut de la falaise : sur le ponton, les toits et
   // les plateformes il fait descendre, sur un siège il fait s'asseoir, au comptoir il ouvre la carte.
   // Le reste réagit quand on y atterrit, qu'on s'y assoit, qu'on y rebondit ou qu'on y glisse.
-  // Ce qui garde un état (ballon, noix de coco, château, feu, crabe) ne bouge que chez celui qui le
+  // Ce qui garde un état (ballon, noix de coco, château, crabe) ne bouge que chez celui qui le
   // touche, qui le partage (Maps.share) : le lieu le relaie aux autres (onShare) et le redonne à ceux
   // qui arrivent (shared). Tout le monde voit la même chose, et le ballon reste où on l'a laissé.
   const KEY = Physics.KEY;
@@ -1009,7 +999,6 @@
     transat: ["aaah, les vacances", "réveillez-moi pour l'apéro", "personne me dérange", "crème solaire ?"],
     pedalo: ["pouet pouet", "en avant !", "cap sur le phare", "ça pédale fort"],
     turtle: ["en route, la tortue !", "tortue express", "on va où, là ?", "plus vite !"],
-    oasis: ["l'Oasis, c'est pour bientôt", "pas encore ouvert par là", "bientôt, l'Oasis"],
     zap: ["bzzzt !", "ça pique !", "aïe aïe aïe", "méduse 1, moi 0", "je brille, là ?"],
     radio: ["On est en direct !", "Immigré FM, j'écoute ?", "Pas de dédicace sans bière.", "Chut, ça enregistre.", "Qui c'est ?", "Repasse après l'émission."],
   };
@@ -1093,14 +1082,12 @@
     if (nut) return { x: nut.x, use: (p, t) => crackNut(nut, p, t), shared: true };
     if (crabState.mode === "hidden" && Math.abs(crabState.x - b.x) < 36) return { x: crabState.x, use: digCrab, shared: true };
     if (ball.state === "ground" && Math.abs(ball.x - b.x) < 28 && Math.abs(ball.y + BALL.r - b.y) < 20) return { x: ball.x, use: lobBall, shared: true };
-    if (Math.abs(b.x - FIRE.x) <= P(12)) return { x: FIRE.x, use: stokeFire, shared: true };
     if (Math.abs(b.x - BUCKET.x) <= BUCKET.half) return { x: BUCKET.x, use: buildCastle, shared: true };
     if (Math.abs(b.x - DOOR.x) <= DOOR.half) return { x: DOOR.x, use: knock };
     return null;
   }
 
   const seen = new WeakMap();
-  let oasisAt = -99;
   function uses(t, dt, crowd) {
     for (const person of crowd) {
       const b = person.body;
@@ -1116,11 +1103,6 @@
       // Le grand toboggan : un whoosh au départ, et l'eau gicle derrière tout le long.
       if (slide && !was.slide) sfx("whoosh", b.x, b.y);
       if (slide && Math.random() < dt * 30) burst("spray", b.x - b.d * 10, b.y - 4, 1, { spread: 40, up: 160 });
-      // Au bord droit, vers l'Oasis qui n'existe pas encore.
-      if (b.k & KEY.right && b.ground && b.x >= W - 15 && t - oasisAt > 8) {
-        oasisAt = t;
-        talk("oasis", b.x, headY(person) - 48, pick(LINES.oasis, person, t, 11), t);
-      }
       seen.set(person, { down, landed: b.landed, bounced: b.bounced, sit: b.sit, slide });
     }
   }
@@ -1386,155 +1368,6 @@
     stroke(ctx, [[x + 1, y + h * 0.55], [x + w - 1, y + h * 0.55]], { width: 2.4, color: "#5a3a1a" });
   }
 
-  // ---------- Le feu de camp ----------
-  // Il s'allume tout seul le soir. Le jour, ↓ devant l'allume un moment ; quand il brûle, ↓ y jette une
-  // bûche (les flammes montent, gerbe d'étincelles). Assis sur la bûche ou le rocher quand il brûle, on
-  // fait griller une guimauve : dorée (elle brille), puis brune, puis elle prend feu et on en pique une
-  // autre.
-  const fire = { litUntil: -99, boost: -99, crackle: 0 };
-  const fireLevel = (t) => {
-    const sky = window.WorldSky?.state();
-    const night = sky ? smooth(0.35, 0.65, 1 - sky.light) : 0;
-    return Math.max(night, clamp((fire.litUntil - t) / 5, 0, 1));
-  };
-  function stokeFire(person, t) {
-    fireStoked(fireLevel(t) < 0.3 ? t + 90 : fire.litUntil, t);
-    share("fire", { until: round1(fire.litUntil), boost: round1(t) });
-  }
-  function fireStoked(until, t) {
-    fire.litUntil = until;
-    fire.boost = t;
-    burst("ember", FIRE.x, FIRE.y - 16, 12, { spread: 60, up: 140 });
-    sfx("whoosh", FIRE.x, FIRE.y, 0.6);
-  }
-
-  // La bûche et le foyer (galets, bois noirci), dans le décor fixe.
-  function campfireBack(ctx) {
-    const y = LOG.y1 + 6;
-    paint(ctx, hand([[LOG.x1, y - 6], [LOG.x2, y - 6], [LOG.x2 + 1, y + 6], [LOG.x1 - 1, y + 6]], { seed: 231, amp: 0.5, round: 5 }), { ...WOOD, shadow: [0, 3], shine: [0, 2], line: 2.4 });
-    stroke(ctx, [[LOG.x1 + 6, y - 1], [LOG.x2 - 8, y - 2]], { width: 1.4, color: "rgba(90, 40, 10, .45)" });
-    // Le bout coupé et ses cernes.
-    ctx.beginPath();
-    ctx.ellipse(LOG.x1, y, 4.5, 6.5, 0, 0, TAU);
-    ctx.fillStyle = "#e8c38a";
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(LOG.x1, y, 2.2, 3.4, 0, 0, TAU);
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = "rgba(140, 80, 30, .7)";
-    ctx.stroke();
-    const { x, y: ground } = FIRE;
-    for (const [a, b] of [[[-13, -2], [10, -9]], [[-10, -9], [13, -2]]]) stroke(ctx, [[x + a[0], ground + a[1]], [x + b[0], ground + b[1]]], { width: 7, color: INK, inner: "#5a3018", innerWidth: 4.2 });
-    [[-19, 0], [-11, 2], [-3, 3], [5, 3], [13, 2], [20, 0]].forEach(([dx, dy], i) => {
-      paint(ctx, hand([[x + dx - 4.5, ground + dy + 2], [x + dx + 4.5, ground + dy + 2], [x + dx + 3.5, ground + dy - 3.5], [x + dx - 3.5, ground + dy - 3.5]], { seed: 220 + i, amp: 0.5, round: 2 }), { fill: "#aba5ba", dark: "rgba(40, 30, 60, .4)", light: "rgba(255, 255, 255, .5)", shadow: [1, 2], shine: [1, 1], line: 1.8, heavy: false });
-    });
-  }
-
-  // Les flammes (trois couches qui dansent), les étincelles et le crépitement ; éteint, les braises fument.
-  function campfire(ctx, t, dt) {
-    const level = fireLevel(t);
-    const { x, y } = FIRE;
-    if (level < 0.02) {
-      for (let i = 0; i < 3; i += 1) {
-        const u = (t * 0.25 + i / 3) % 1;
-        ctx.beginPath();
-        ctx.arc(x + Math.sin(u * 5 + i) * 5, y - 10 - u * 46, 3 + u * 6, 0, TAU);
-        ctx.fillStyle = `rgba(200, 195, 210, ${0.35 * (1 - u)})`;
-        ctx.fill();
-      }
-      return;
-    }
-    flames(ctx, t, level, true);
-    if (Math.random() < dt * 5 * level) burst("ember", x + (Math.random() - 0.5) * 12, y - 12, 1, { spread: 20, up: 70 });
-    fire.crackle -= dt;
-    if (fire.crackle < 0) {
-      fire.crackle = 0.8 + Math.random() * 2.2;
-      sfx("pop", x, y, 0.25 * level);
-    }
-  }
-
-  // Les trois flammes (rouge, orange, jaune) ; redessinées la nuit dans la lumière pour rester vives.
-  function flames(ctx, t, level, outline) {
-    const { x, y } = FIRE;
-    const boost = Math.exp(-Math.max(0, t - fire.boost) * 1.6);
-    const h = (26 + Math.sin(t * 9) * 3 + Math.sin(t * 14.3 + 1) * 2) * level * (1 + boost * 0.8);
-    [[1, "#ff6a3d"], [0.7, "#ffb13b"], [0.42, "#fff1a8"]].forEach(([k, color], i) => {
-      const w = 14 * k * (0.6 + level * 0.4);
-      const tip = h * k;
-      const sway = Math.sin(t * 6 + i) * 3 * k;
-      const base = y - 6;
-      ctx.beginPath();
-      ctx.moveTo(x - w, base);
-      ctx.bezierCurveTo(x - w, base - tip * 0.5, x - w * 0.3 + sway, base - tip * 0.7, x + sway * 1.4, base - tip);
-      ctx.bezierCurveTo(x + w * 0.3 + sway, base - tip * 0.7, x + w, base - tip * 0.5, x + w, base);
-      ctx.closePath();
-      ctx.fillStyle = color;
-      ctx.fill();
-      if (!i && outline) {
-        ctx.lineWidth = 2.2;
-        ctx.strokeStyle = "rgba(110, 30, 10, .85)";
-        ctx.stroke();
-      }
-    });
-  }
-
-  // Les guimauves de ceux qui sont assis au coin du feu (le bâton part de leur main vers les flammes).
-  const toasts = new WeakMap();
-  const MALLOW = ["#fffaf0", "#f2c46b", "#9a5a2a", "#2a1a12"];
-  const mix = (a, b, k) => {
-    const ca = parseInt(a.slice(1), 16);
-    const cb = parseInt(b.slice(1), 16);
-    const channel = (shift) => Math.round(((ca >> shift) & 255) * (1 - k) + ((cb >> shift) & 255) * k);
-    return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
-  };
-  function marshmallows(ctx, t, crowd) {
-    const level = fireLevel(t);
-    for (const person of crowd) {
-      const b = person.body;
-      if (!b.sit || !b.ground?.log || level < 0.2) {
-        toasts.delete(person);
-        continue;
-      }
-      if (!toasts.has(person)) toasts.set(person, t);
-      const u = (t - toasts.get(person)) / 14;
-      const side = Math.sign(FIRE.x - b.x) || 1;
-      const tip = [FIRE.x - side * 3, FIRE.y - 40];
-      // Trop grillée : elle flambe un instant, puis on en pique une autre.
-      if (u > 1.1) {
-        toasts.set(person, t);
-        burst("ember", tip[0], tip[1], 6, { spread: 40, up: 60 });
-        sfx("pop", tip[0], tip[1], 0.5);
-        continue;
-      }
-      const grip = [b.x + side * 9, b.y - 18];
-      stroke(ctx, [grip, tip], { width: 3.4, color: INK, inner: "#c99a5a", innerWidth: 1.6 });
-      const k = clamp(u, 0, 0.999) * 3;
-      const i = Math.floor(k);
-      ctx.save();
-      ctx.translate(tip[0], tip[1]);
-      ctx.rotate(Math.atan2(tip[1] - grip[1], tip[0] - grip[0]));
-      Art.roundRect(ctx, -4, -5, 12, 10, 3.5);
-      ctx.fillStyle = mix(MALLOW[i], MALLOW[i + 1], k - i);
-      ctx.fill();
-      ctx.lineWidth = 1.8;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.restore();
-      // Pile dorée : elle brille. Brûlée : une petite flamme dessus.
-      if (u > 0.42 && u < 0.58) sparkle(ctx, tip[0] + 7, tip[1] - 8, 5 * Math.sin(((u - 0.42) / 0.16) * Math.PI), "#fff6a0");
-      if (u > 1) {
-        ctx.beginPath();
-        ctx.moveTo(tip[0] - 4, tip[1] - 3);
-        ctx.quadraticCurveTo(tip[0] + Math.sin(t * 20) * 2, tip[1] - 16, tip[0] + 4, tip[1] - 3);
-        ctx.fillStyle = "#ffb13b";
-        ctx.fill();
-      }
-    }
-  }
-
   // ---------- Le ballon de plage ----------
   // On le pousse en marchant dedans, on le reprend de la tête quand il retombe, on le chasse en lui
   // tombant dessus, et ↓ à côté le lance en l'air. Il rebondit, roule, flotte et revient au rivage.
@@ -1725,7 +1558,7 @@
   // ---------- Les objets partagés ----------
 
   // En arrivant : l'état gardé par le lieu, rattrapé jusqu'à maintenant (sans bruit). Ce qui n'y est
-  // pas n'a pas bougé : la noix est sur l'arbre, le château pas construit, le feu éteint.
+  // pas n'a pas bougé : la noix est sur l'arbre, le château pas construit.
   function shared(props, t) {
     const entry = (o) => (props[o]?.s && Number.isFinite(props[o].at) ? { state: props[o].s, at: Math.min(t, props[o].at / 1000) } : null);
     const ballEntry = entry("ball");
@@ -1739,8 +1572,6 @@
     const castleEntry = entry("castle");
     Object.assign(castle, { stage: castleEntry ? num(castleEntry.state.n, 0, 4, 0) : 0, at: castleEntry ? castleEntry.at - 1 : -99 });
     erodeCastle(t, true);
-    const fireEntry = entry("fire");
-    fire.litUntil = fireEntry ? num(fireEntry.state.until, t - 200, t + 200, -99) : -99;
   }
 
   // Un objet bougé (at : quand, à l'heure commune). Le lieu me renvoie aussi mes propres coups : le
@@ -1758,46 +1589,11 @@
     else if (o === "castle") {
       const n = num(state.n, 0, 4, null);
       if (n !== null) setCastle(n, at);
-    } else if (o === "fire") {
-      const until = num(state.until, t - 200, t + 200, null);
-      if (until !== null) fireStoked(until, at);
     } else if (o === "crab") {
       const from = num(state.from, CRAB_MIN - 40, CRAB_MAX + 40, null);
       const to = num(state.to, CRAB_MIN, CRAB_MAX, null);
       if (from !== null && to !== null) crabLeap(from, to, num(state.l, 0, LINES.crab.length - 1, 0), at);
     }
-  }
-
-  // ---------- Le bord droit ----------
-  // L'Oasis n'est pas encore là : un panneau fléché sur la falaise, avec son étiquette « bientôt ».
-  function oasisSign(ctx) {
-    const x = P(1652);
-    const ground = gy(x);
-    post(ctx, x, ground - 46, ground + 3, 8, 241);
-    const y = ground - 38;
-    const x0 = P(1600);
-    paint(ctx, hand([[x0, y - 10], [x + 6, y - 10], [x + 16, y], [x + 6, y + 10], [x0, y + 10]], { seed: 242, amp: 0.6, step: 14 }), { fill: "#f3dcae", dark: "rgba(110, 60, 20, .35)", light: "rgba(255, 255, 255, .5)", shadow: [0, 3], shine: [0, 2], line: 2.4 });
-    ctx.save();
-    ctx.fillStyle = INK;
-    ctx.font = `700 12px ${SIGN}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("OASIS", (x0 + x + 6) / 2, y + 1);
-    ctx.restore();
-    // L'étiquette, pendue à deux ficelles.
-    const tx = (x0 + x + 6) / 2;
-    const ty = y + 22;
-    for (const side of [-1, 1]) stroke(ctx, [[tx + side * 14, y + 9], [tx + side * 14, ty - 6]], { width: 1.4, color: INK });
-    ctx.save();
-    ctx.translate(tx, ty);
-    ctx.rotate(-0.06);
-    paint(ctx, hand([[-24, -7], [24, -7], [24, 7], [-24, 7]], { seed: 243, amp: 0.4, round: 2 }), { fill: "#ff5c8a", dark: "rgba(120, 10, 40, .4)", light: "rgba(255, 220, 230, .5)", shadow: [0, 2], shine: [0, 1], line: 2 });
-    ctx.fillStyle = "#fff6e0";
-    ctx.font = `700 10px ${SIGN}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("bientôt", 0, 1);
-    ctx.restore();
   }
 
   // La petite flèche ↓ au-dessus de ma tête, devant ce qui s'utilise (comme à Kafville), et sur un siège
@@ -2487,13 +2283,6 @@
     if (night > 0.01) {
       glow(ctx, P(1551), P(474), 46, 0.6 * night, "255, 200, 110");
       glow(ctx, P(282), P(600), 130, 0.3 * night, "255, 170, 90");
-      const flame = fireLevel(t);
-      if (flame > 0.02) {
-        glow(ctx, FIRE.x, FIRE.y - 18, 150, 0.5 * flame * night * (0.85 + 0.15 * Math.sin(t * 11)), "255, 140, 50");
-        ctx.globalAlpha = night;
-        flames(ctx, t, flame, false);
-        ctx.globalAlpha = 1;
-      }
       for (const j of JELLIES) glow(ctx, j.at[0], j.at[1], 34, (0.35 + 0.15 * Math.sin(t * 3 + j.phase)) * night, j.rgb);
       BULBS.forEach(([bx, by], i) => glow(ctx, bx, by + 4, 16, 0.55 * night * bulbOn(t, i), ["255, 210, 62", "255, 92, 138", "98, 217, 255", "143, 227, 107"][i % 4]));
     }
@@ -2565,7 +2354,6 @@
     }
     // Ce qu'on fait avec le décor : sable, coco, étincelles, puis les bulles et la flèche ↓.
     shocks(ctx, t, crowd);
-    marshmallows(ctx, t, crowd);
     drawBits(ctx, dt);
     drawTalks(ctx, t);
     useHint(ctx, t, crowd);
@@ -2584,8 +2372,8 @@
     // le micro, faible le long du toboggan.
     radios: [{ x: MIC.x, y: MIC.top.y1, y2: GALLERY.y1, full: 40, peak: 230, range: 520, zone: { x1: LANDING.x1 - 12, x2: 1300, y1: 60, y2: LANDING.y1 + 14, level: 0.9 } }],
     exits: [
-      { side: "left", to: "kafville", spawn: { x: 1240, y: 502, d: -1 } },
-      { side: "right", to: "oasis", spawn: { x: 44, y: 560, d: 1 } },
+      { side: "left", to: "kafville", spawn: { x: 1240, y: 522, d: -1 } },
+      { side: "right", to: "oasis", spawn: { x: 44, y: 308, d: 1 } },
     ],
     sky: SKY,
     paintSky,
