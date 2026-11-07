@@ -567,6 +567,27 @@
       hiss(o, { t0: 0.03, dur: 0.12, vol: 0.08, type: "bandpass", freq: 900, q: 2, attack: 0.003 });
       tone(o, { f0: 2600, f1: 380, t0: 0.02, dur: 0.32, vol: 0.06, attack: 0.004 });
     },
+    // La glace fine qui cède : un claquement en rafale, le coup sourd de la plaque qui tombe, le plouf, puis les
+    // éclats qui tintent en retombant sur la glace et le glouglou de l'eau qui remonte.
+    debacle: (o) => {
+      for (let i = 0; i < 4; i += 1) hiss(o, { t0: i * 0.035 + Math.random() * 0.02, dur: 0.05, vol: 0.2 - i * 0.03, type: "highpass", freq: 2200 + i * 300, attack: 0.002 });
+      tone(o, { f0: 3000, f1: 300, t0: 0.02, dur: 0.4, vol: 0.07, attack: 0.003 });
+      tone(o, { f0: 120, f1: 38, t0: 0.08, dur: 0.5, vol: 0.32, attack: 0.004 });
+      hiss(o, { t0: 0.1, dur: 0.3, vol: 0.18, type: "lowpass", freq: 600, f1: 140, brown: true, attack: 0.01 });
+      hiss(o, { t0: 0.16, dur: 0.7, vol: 0.3, freq: 1400, f1: 380, q: 0.7, attack: 0.01 });
+      for (let i = 0; i < 7; i += 1) {
+        const f = 1800 + Math.random() * 2600;
+        tone(o, { type: "triangle", f0: f, f1: f * 0.98, t0: 0.35 + i * 0.07 + Math.random() * 0.06, dur: 0.18, vol: 0.035, attack: 0.002 });
+      }
+      for (let i = 0; i < 4; i += 1) tone(o, { f0: 260 + Math.random() * 200, f1: 700 + Math.random() * 500, t0: 0.6 + i * 0.13 + Math.random() * 0.05, dur: 0.07, vol: 0.06 });
+    },
+    // La glace fine qui ploie sous les pas : un gémissement grave qui glisse, comme un ventre qui grogne sous le lac.
+    grogne: (o) => {
+      const f = 70 + Math.random() * 25;
+      tone(o, { type: "sawtooth", f0: f, f1: f * 0.7, dur: 0.9, vol: 0.07, attack: 0.15, filter: { type: "lowpass", freq: 420 } });
+      tone(o, { f0: f * 3.1, f1: f * 2.2, t0: 0.1, dur: 0.7, vol: 0.03, attack: 0.1 });
+      hiss(o, { t0: 0.05, dur: 0.6, vol: 0.05, type: "bandpass", freq: 260, q: 3, attack: 0.1 });
+    },
     // Le studio Immigré : la batterie des pads et du beatmaker (k choisit le pad), le scratch des platines,
     // la voix de la cabine (k : la hauteur de la note), le clavier sous les pieds (k : la touche), le
     // caisson de basse, la canette du frigo, le larsen du rack et l'écho.
