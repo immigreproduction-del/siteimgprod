@@ -1828,82 +1828,224 @@
     g.fillText("z", 7, 8);
   }, 2);
 
+  // Moka, roulé en boule au bout de la banquette : un tigré roux à l'encre, comme l'illustration.
+  const MOKA = { ink: "#2a1424", fur: "#ee9a45", light: "#ffc67c", shade: "#c8682b", stripe: "#a9521c", cream: "#fde6c4", pink: "#ff9fb4" };
+  function mokaBody(c) {
+    c.beginPath();
+    c.moveTo(-15, 0);
+    c.bezierCurveTo(-24, -3, -22, -17, -10, -20);
+    c.bezierCurveTo(0, -25.5, 16, -24.5, 23, -16);
+    c.bezierCurveTo(29, -9, 27.5, -1, 19, 0);
+    c.closePath();
+  }
   function drawCat(c, t) {
     const age = t - moka.poke;
     const awake = age >= 0 && age < 3 ? Math.min(1, age / 0.25, (3 - age) / 0.6) : 0;
-    const breath = 1 + Math.sin(t * 1.6) * 0.04 * (1 - awake);
+    const breath = 1 + Math.sin(t * 1.6) * 0.045 * (1 - awake);
+    const K = MOKA;
     c.save();
-    c.translate(CAT.x, CAT.y - 1);
+    c.translate(CAT.x + 6, CAT.y - 1);
+    c.scale(1.3, 1.3);
     c.lineJoin = "round";
     c.lineCap = "round";
-    c.strokeStyle = "#2a1424";
-    // Le corps en boule, ses rayures.
+    // L'ombre sur le cuir.
+    c.fillStyle = "rgba(60, 8, 20, .28)";
     c.beginPath();
-    c.ellipse(3, -11 * breath, 20, 11.5 * breath, 0, 0, TAU);
-    c.fillStyle = "#f0a04a";
+    c.ellipse(3, 0.5, 30, 3.6, 0, 0, TAU);
     c.fill();
-    c.lineWidth = 2.2;
-    c.stroke();
-    c.strokeStyle = "#c46a24";
-    c.lineWidth = 2;
-    for (const x of [-2, 6, 14]) {
+    // Le corps : il respire (le dos monte et descend, le ventre reste posé).
+    c.save();
+    c.scale(1, breath);
+    mokaBody(c);
+    c.fillStyle = K.fur;
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = K.shade;
+    c.beginPath();
+    c.ellipse(5, 2, 32, 8.5, 0, 0, TAU);
+    c.fill();
+    c.globalAlpha = 0.75;
+    c.fillStyle = K.light;
+    c.beginPath();
+    c.ellipse(4, -21, 15, 3.6, -0.08, 0, TAU);
+    c.fill();
+    c.globalAlpha = 1;
+    // Les rayures du dos, qui suivent la courbe.
+    c.strokeStyle = K.stripe;
+    c.lineWidth = 2.6;
+    for (const [x, top] of [[-7, -20], [0, -23], [7, -24], [14, -22.5], [20, -19]]) {
       c.beginPath();
-      c.arc(x, -6 * breath, 7, -2.2, -1.2);
+      c.moveTo(x, top);
+      c.quadraticCurveTo(x + 3.5, top + 4, x + 2, top + 8.5);
+      c.stroke();
+    }
+    // La cuisse repliée.
+    c.strokeStyle = K.ink;
+    c.globalAlpha = 0.7;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.arc(15, -6, 8.5, Math.PI * 1.02, Math.PI * 1.85);
+    c.stroke();
+    c.globalAlpha = 1;
+    c.restore();
+    c.strokeStyle = K.ink;
+    c.lineWidth = 2.3;
+    mokaBody(c);
+    c.stroke();
+    c.restore();
+    // La queue qui s'enroule devant, rayée, le bout plus foncé ; il bat (vite quand on l'a réveillé).
+    const flick = Math.sin(t * 1.2) * 1.6 + awake * Math.sin(t * 11) * 3.5;
+    const tail = () => {
+      c.beginPath();
+      c.moveTo(22, -3);
+      c.bezierCurveTo(29, 3, 12, 4.5, 0, 3);
+      c.quadraticCurveTo(-12, 1.5, -21, -2 + flick);
+    };
+    tail();
+    c.strokeStyle = K.ink;
+    c.lineWidth = 8;
+    c.stroke();
+    c.strokeStyle = K.fur;
+    c.lineWidth = 5.2;
+    c.stroke();
+    c.setLineDash([2.6, 4.2]);
+    c.strokeStyle = K.stripe;
+    c.stroke();
+    c.setLineDash([]);
+    c.fillStyle = K.stripe;
+    c.beginPath();
+    c.arc(-20.5, -2 + flick, 2.5, 0, TAU);
+    c.fill();
+    // Les pattes avant, sous le menton.
+    for (const [x, y] of [[-21, -2.6], [-13, -2]]) {
+      c.beginPath();
+      c.ellipse(x, y, 5, 3, 0, 0, TAU);
+      c.fillStyle = K.cream;
+      c.fill();
+      c.strokeStyle = K.ink;
+      c.lineWidth = 1.6;
+      c.stroke();
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x - 1.6, y + 0.4);
+      c.lineTo(x - 1.6, y + 2.6);
+      c.moveTo(x + 1.6, y + 0.4);
+      c.lineTo(x + 1.6, y + 2.6);
       c.stroke();
     }
     // La tête, posée sur les pattes (relevée quand il se réveille).
-    const hy = -9 - awake * 9;
     c.save();
-    c.translate(-14, hy);
-    c.rotate(-0.15 - awake * 0.1);
-    c.fillStyle = "#f0a04a";
-    c.strokeStyle = "#2a1424";
-    c.lineWidth = 2;
+    c.translate(-17, -11.5 - awake * 8);
+    c.rotate(-0.14 - awake * 0.06);
+    c.strokeStyle = K.ink;
     for (const side of [-1, 1]) {
       c.beginPath();
-      c.moveTo(side * 3, -6);
-      c.lineTo(side * 7.5, -12 - awake * 2);
-      c.lineTo(side * 8.5, -3);
+      c.moveTo(side * 9.6, -4);
+      c.quadraticCurveTo(side * 10.5, -12, side * 9.2, -16 - awake * 1.5);
+      c.quadraticCurveTo(side * 5, -12.5, side * 2.4, -8.6);
       c.closePath();
+      c.fillStyle = K.fur;
       c.fill();
+      c.lineWidth = 2;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(side * 8.2, -6.5);
+      c.quadraticCurveTo(side * 8.8, -11, side * 8.4, -13 - awake * 1.2);
+      c.quadraticCurveTo(side * 6, -11, side * 4.6, -8.6);
+      c.closePath();
+      c.fillStyle = K.pink;
+      c.fill();
+    }
+    // Le crâne et ses joues ébouriffées.
+    c.beginPath();
+    c.moveTo(-11, -1);
+    c.bezierCurveTo(-12, -9, -6, -11.5, 0, -11.5);
+    c.bezierCurveTo(6, -11.5, 12, -9, 11, -1);
+    c.lineTo(13.4, 2);
+    c.lineTo(10.4, 3.2);
+    c.lineTo(12, 5.6);
+    c.bezierCurveTo(7, 9.5, -7, 9.5, -12, 5.6);
+    c.lineTo(-10.4, 3.2);
+    c.lineTo(-13.4, 2);
+    c.closePath();
+    c.fillStyle = K.fur;
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = K.light;
+    c.globalAlpha = 0.7;
+    c.beginPath();
+    c.ellipse(-2, -9.5, 7, 2.4, -0.1, 0, TAU);
+    c.fill();
+    c.globalAlpha = 1;
+    c.fillStyle = K.cream;
+    c.beginPath();
+    c.ellipse(0, 4.4, 5.4, 3.6, 0, 0, TAU);
+    c.fill();
+    c.restore();
+    c.lineWidth = 2.1;
+    c.stroke();
+    // Le « M » du tigré sur le front.
+    c.strokeStyle = K.stripe;
+    c.lineWidth = 1.7;
+    for (const [x0, x1] of [[-3.4, -2.4], [0, 0], [3.4, 2.4]]) {
+      c.beginPath();
+      c.moveTo(x0, -10.5);
+      c.lineTo(x1, -6.6);
       c.stroke();
     }
-    c.beginPath();
-    c.ellipse(0, 0, 9.5, 8, 0, 0, TAU);
-    c.fill();
-    c.stroke();
-    c.lineWidth = 1.5;
+    // Les yeux : deux traits fermés quand il dort, des yeux verts en amande quand on le réveille.
+    c.strokeStyle = K.ink;
     if (awake > 0.5) {
-      c.fillStyle = "#2a1424";
       for (const side of [-1, 1]) {
         c.beginPath();
-        c.ellipse(side * 3.6, -1, 1.3, 2.2, 0, 0, TAU);
+        c.ellipse(side * 4.8, -1.2, 2.5, 2.9, 0, 0, TAU);
+        c.fillStyle = "#a8e06a";
         c.fill();
+        c.lineWidth = 1.3;
+        c.stroke();
+        c.fillStyle = K.ink;
+        c.beginPath();
+        c.ellipse(side * 4.8, -1.2, 0.85, 2.4, 0, 0, TAU);
+        c.fill();
+        c.fillStyle = "#fff";
+        c.fillRect(side * 4.8 + 0.4, -2.8, 1, 1);
       }
     } else {
+      c.lineWidth = 1.2;
       for (const side of [-1, 1]) {
         c.beginPath();
-        c.arc(side * 3.6, -1.4, 2.2, 0.3, Math.PI - 0.3);
+        c.arc(side * 4.8, -2.2, 2.7, 0.2 * Math.PI, 0.8 * Math.PI);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(side * 4.8 + side * 2.6, -0.8);
+        c.lineTo(side * 4.8 + side * 3.8, -0.2);
         c.stroke();
       }
     }
-    c.fillStyle = "#ff8aa8";
+    // Les joues roses, la truffe, la bouche en « w ».
+    c.fillStyle = "rgba(255, 140, 160, .45)";
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(side * 7.4, 2.4, 2.4, 1.5, 0, 0, TAU);
+      c.fill();
+    }
+    c.fillStyle = K.pink;
     c.beginPath();
-    c.arc(0, 2.2, 1.3, 0, TAU);
+    c.moveTo(-1.8, 1.4);
+    c.lineTo(1.8, 1.4);
+    c.lineTo(0, 3.2);
+    c.closePath();
     c.fill();
-    c.restore();
-    // La queue qui s'enroule devant, son bout bat (vite quand on l'a réveillé).
-    const flick = Math.sin(t * 1.2) * 3 + awake * Math.sin(t * 11) * 4;
+    c.lineWidth = 0.9;
+    c.stroke();
+    c.lineWidth = 1;
     c.beginPath();
-    c.moveTo(20, -6);
-    c.quadraticCurveTo(26, 2, 8, 0);
-    c.quadraticCurveTo(-4, -1, -10 + flick * 0.4, -4 + flick);
-    c.lineWidth = 7.5;
-    c.strokeStyle = "#2a1424";
+    c.arc(-1.2, 3.6, 1.2, 0, Math.PI);
+    c.arc(1.2, 3.6, 1.2, 0, Math.PI);
     c.stroke();
-    c.lineWidth = 4.5;
-    c.strokeStyle = "#f0a04a";
-    c.stroke();
+    c.restore();
     c.restore();
     // Les « z » qui montent quand il dort.
     if (awake < 0.1) {
@@ -1911,7 +2053,7 @@
         const p = (t * 0.28 + k * 0.5) % 1;
         c.globalAlpha = Math.sin(p * Math.PI) * 0.9;
         const s = 0.6 + p * 0.6;
-        c.drawImage(zGlyph, CAT.x - 20 + p * 10 + Math.sin(t * 2 + k) * 3, CAT.y - 30 - p * 34, 14 * s, 16 * s);
+        c.drawImage(zGlyph, CAT.x - 18 + p * 10 + Math.sin(t * 2 + k) * 3, CAT.y - 40 - p * 34, 14 * s, 16 * s);
       }
       c.globalAlpha = 1;
     }
