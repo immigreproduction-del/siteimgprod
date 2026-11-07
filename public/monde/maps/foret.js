@@ -79,7 +79,13 @@
   // Les blocs du totem, du bas vers le haut (gauche, droite, dessus) ; on s'assoit tout en haut.
   const TOTEM = [[1424, 1509, 653], [1407, 1488, 596], [1418, 1498, 538], [1407, 1475, 481]].map(([x1, x2, y], i) => span(x1, x2, y, i === 3 ? { seat: true } : {}));
   // La tête de chaque bloc (clé, centre, rayon), dans le même ordre.
-  const FACES = [["kafka", 1474, 686, 24], ["omega", 1442, 625, 22], ["fafanou", 1465, 564, 23], ["frc", 1446, 510, 22]];
+  // Le rond de chaque bloc (x, y, r relevés sur l'anneau) et le cadrage du portrait : centre du visage et côté, en part de l'image.
+  const FACES = [
+    ["kafka", 1473.3, 681.9, 24, [0.44, 0.14, 0.3]],
+    ["omega", 1445.2, 623.1, 22.3, [0.5, 0.39, 0.5]],
+    ["fafanou", 1464.3, 565.3, 22.2, [0.57, 0.47, 0.85]],
+    ["frc", 1445.3, 508.1, 21.8, [0.49, 0.47, 0.86]],
+  ];
   const WINGS = [[1392, 482], [1495, 482]];
   const OWL = { x: P(1135), y: P(453), s: 0.72 };
   const WINDOW = [222, 244, 60, 56];
@@ -133,13 +139,16 @@
   }
 
   // Une image ronde cerclée d'or (logo sur la porte, têtes du totem).
-  function medallion(ctx, image, x, y, r, focus) {
+  function medallion(ctx, image, x, y, r, focus, crop) {
     if (!image) return;
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     ctx.clip();
-    Maps.imageCover(ctx, image, x - r, y - r, r * 2, r * 2, focus);
+    if (crop) {
+      const side = crop[2] * image.height;
+      ctx.drawImage(image, crop[0] * image.width - side / 2, crop[1] * image.height - side / 2, side, side, x - r, y - r, r * 2, r * 2);
+    } else Maps.imageCover(ctx, image, x - r, y - r, r * 2, r * 2, focus);
     ctx.restore();
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
@@ -532,13 +541,13 @@
 
   // Les têtes du totem, qui sautent quand on atterrit sur leur bloc.
   function totemFaces(ctx, t) {
-    FACES.forEach(([key, x, y, r], i) => {
+    FACES.forEach(([key, x, y, r, crop], i) => {
       const u = (t - pops[i]) / 0.45;
       const s = u >= 0 && u < 1 ? 1 + 0.22 * Math.sin(u * Math.PI) : 1;
       ctx.save();
       ctx.translate(P(x), P(y) - (s - 1) * 10);
       ctx.scale(s, s);
-      medallion(ctx, IMG[key], 0, 0, P(r) - 2, key === "kafka" ? 0.1 : 0.22);
+      medallion(ctx, IMG[key], 0, 0, P(r), 0.5, crop);
       ctx.restore();
     });
   }
@@ -817,7 +826,7 @@
     waters: [STREAM],
     exits: [
       { side: "left", to: "toits", spawn: { x: 1236, y: 531, d: -1 } },
-      { side: "right", to: "kafville", spawn: { x: 44, y: 404, d: 1 } },
+      { side: "right", to: "kafville", spawn: { x: 44, y: 454, d: 1 } },
     ],
     sky: SKY,
     art: { decor: "/assets/monde/foret/foret.webp?v=1" },
