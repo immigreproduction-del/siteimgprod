@@ -14,6 +14,7 @@ export const REGLAGES_SCENES = {
   dureeFondu: { nom: "Durée du fondu croisé (s)", v: 0.7, min: 0.15, max: 2.5, pas: 0.05 },
   transition: { nom: "Transition : 0 glissement, 1 fondu croisé, 2 selon l'angle", v: 2, min: 0, max: 2, pas: 1 },
   angleFondu: { nom: "Au-delà de cet angle, fondu plutôt que glissement (degrés)", v: 70, min: 0, max: 180, pas: 5 },
+  trajetFondu: { nom: "Au-delà de ce trajet de la caméra, fondu plutôt que glissement (m)", v: 22, min: 4, max: 80, pas: 1 },
   hysteresis: { nom: "On garde une scène tant qu'on n'en est pas sorti de (m)", v: 2.5, min: 0, max: 8, pas: 0.25 },
   tempsMin: { nom: "Temps passé dans une scène avant d'en changer (s)", v: 0.6, min: 0, max: 3, pas: 0.1 },
   douceur: { nom: "Vivacité du suivi dans une scène", v: 2, min: 0.3, max: 10, pas: 0.1 },
@@ -388,6 +389,10 @@ export function creerScenes({ bascule, hauteur = () => 0 }) {
 
   /* Le glissement d'ici jusqu'à vise passerait-il au travers d'une maison, ou derrière ? On regarde où serait l'objectif à quelques instants du trajet. */
   function traverse(vise) {
+    // Un long trajet au-dessus d'une ville serrée finit toujours par frôler un toit : au-delà de R.trajetFondu, on ne glisse pas.
+    const oeil = (T0, L, tg, D) => [T0.x - Math.sin(L) * Math.cos(tg) * D, T0.z + Math.cos(L) * Math.cos(tg) * D];
+    const [ax, az] = oeil(etat.T, etat.L, etat.tg, etat.D), [bx, bz] = oeil(vise.T, vise.L, vise.tg, vise.D);
+    if (Math.hypot(bx - ax, bz - az) > R.trajetFondu.v) return true;
     for (let i = 1; i < 10; i += 1) {
       const u = lisse(i / 10);
       const L = etat.L + angle(vise.L - etat.L) * u, tg = etat.tg + (vise.tg - etat.tg) * u, D = etat.D + (vise.D - etat.D) * u;
