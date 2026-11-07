@@ -626,8 +626,13 @@ function equipements() {
 
   // Les poteaux du télégraphe de la grande rue, et ceux qui suivent la voie, reliés par leurs fils.
   const fils = [];
-  const poteauTelegraphe = (x, z, a) => {
+  const poteauTelegraphe = (x, z, a, seul = false) => {
     const g = new THREE.Group();
+    // Un poteau de la grande rue reste à part (vivant : pas fondu avec le reste) : il s'efface comme une maison (scenes.js, scene.js).
+    if (seul) {
+      g.name = "poteau-rue";
+      POTEAUX_RUE.push({ groupe: g, poly: [[x - 0.35, z - 0.35], [x + 0.35, z - 0.35], [x + 0.35, z + 0.35], [x - 0.35, z + 0.35]], h: P.HAUT_POTEAU + 0.3, opacite: 1, vise: 1, poteau: true });
+    }
     // Le pied sur le vrai sol, un peu enfoncé : la grille de hauteur() lisse les talus de la voie, et le poteau flottait au-dessus.
     const y0 = Math.min(R.hauteur(x, z), R.solSous(x, z, 0.15)) - 0.05;
     g.position.set(x, y0, z);
@@ -651,6 +656,8 @@ function equipements() {
         }
       }
     }
+    // Un poteau à part se fond en lui-même (une poignée de dessins), avant d'être marqué vivant : fusionner ne descend pas dans ce qui l'est.
+    if (seul) { K.fusionner(g); g.userData.vivant = true; }
     const o2 = (dx, y) => new THREE.Vector3(x + Math.cos(a) * dx, y0 + y, z - Math.sin(a) * dx);
     return [-0.94, 0.94].map((d) => o2(d, h - 0.3)).concat([-0.72, 0.72].map((d) => o2(d, h - 0.9)));
   };
@@ -669,7 +676,7 @@ function equipements() {
   // Dans la grande rue : du haut de chaque rangée vers l'autre, dans l'ordre où elles vont.
   const rue = P.POTEAUX.map((p) => {
     const [x, z] = M(p.x, p.y);
-    return poteauTelegraphe(x, z, 0);
+    return poteauTelegraphe(x, z, 0, true);
   });
   relie(rue);
   /* Le long de la route de l'est : la ligne de la grande rue continue vers MacFarlane's Ranch (routes.js). Son premier fil part du dernier poteau de la rue.
@@ -699,6 +706,8 @@ const POTEAU_GEO = new THREE.CylinderGeometry(0.1, 0.13, P.HAUT_POTEAU, 7);
   for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getX(i) * 0.7, uv.getY(i) * P.HAUT_POTEAU);
 }
 const ISOLATEUR = new THREE.CylinderGeometry(0.035, 0.05, 0.12, 6);
+// Les poteaux du télégraphe de la grande rue, comme des occultants (equipements les remplit).
+const POTEAUX_RUE = [];
 
 export async function decor(scene, qualite, etape = () => null) {
   // Chaque morceau attend son tour (etapes.js) : ouverte dans le Kafmonde, la page ne fabrique que dans ses moments sombres.
@@ -728,5 +737,5 @@ export async function decor(scene, qualite, etape = () => null) {
   const loin = environs();
   await etape("eau");
   scene.add(loin.groupe, eau());
-  return { courbe, rotor: loin.rotor, plantes, sol, occultants: loin.occultants, tunnel: leTunnel };
+  return { courbe, rotor: loin.rotor, plantes, sol, occultants: [...loin.occultants, ...POTEAUX_RUE], tunnel: leTunnel };
 }

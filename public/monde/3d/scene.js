@@ -265,7 +265,8 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
       o.vise = enBas && (coupe(o.poly, ax, ay, az, cible.x, cible.y + 1, cible.z, o.h) || coupe(o.poly, ax, ay, az, cible.x, sol + 0.15, cible.z, o.h)) ? 0 : 1;
       lent = dedansV && enBas;
     } else {
-      o.vise = deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) || (dedansV && large(o)) || (cav && cachePerso(o)) ? 0 : 1;
+      // o.premierPlan : un poteau planté au milieu du premier plan d'une scène du dehors (scenes.js) s'efface aussi.
+      o.vise = deDos || o.premierPlan || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) || (dedansV && large(o)) || (cav && cachePerso(o)) ? 0 : 1;
       lent = dedansV || Boolean(cav);
     }
     const avant = o.opacite;

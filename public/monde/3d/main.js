@@ -525,9 +525,9 @@ function bascule(phi, t, pied) {
 const cadreur = creerCadreur(bascule);
 cadreur.entrer(idEntree);
 // Les repères des portes, sur la caméra active (portes.js).
-const reperes = creerReperesPortes({ PIECES, sol: (x, z, yMax) => solSous(solides, x, z, yMax) });
+const reperes = creerReperesPortes({ PIECES, sol: (x, z, yMax) => solSous(solides, x, z, yMax), occultants: (piece) => (piece ? piece.occultants : occultants) });
 // Les scènes du dehors (scenes.js), avec la même bascule ; leur fondu croisé se pose par-dessus la toile.
-const scenes = creerScenes({ bascule, hauteur: R.hauteurFine });
+const scenes = creerScenes({ bascule, hauteur: R.hauteurFine, poteaux: occultants.filter((o) => o.poteau) });
 scenes.preparer(toile);
 // Dedans, en vue cavalière (cavaliere.js) : la pièce à la place du bâtiment, le dehors voilé autour.
 const cav = creerCavaliere({ fov: CAMERAS.cavaliere.fov, pied: CAMERAS.cavaliere.pied, bascule });
@@ -814,7 +814,17 @@ function prendreFondCavalier() {
     (o.legers || []).forEach((l, i) => { vus.push([l, l.visible]); if ((o.legersY?.[i] ?? -1e5) > y) l.visible = false; });
     for (const e of o.entiers || []) { vus.push([e.m, e.m.visible]); if (e.y > y) e.m.visible = false; }
   };
-  for (const o of occultants) if (!o.garde && !o.sous && o.poly && dedans(o.poly, q.centre.x, q.centre.z)) { batiment.add(o); couper(o, q.centre.y + 0.72); }
+  // Au pied du bâtiment, même quand on entre par l'étage (le balcon du saloon) : sinon son rez-de-chaussée et son porche restaient debout sous la pièce.
+  const pied = Math.min(q.centre.y, solSous(solides, q.centre.x, q.centre.z, 1.2)) + 0.72;
+  for (const o of occultants) if (!o.garde && !o.sous && o.poly && dedans(o.poly, q.centre.x, q.centre.z)) { batiment.add(o); couper(o, pied); }
+  /* Les maisons entre l'objectif et le bâtiment, tout près (au shérif, celle du sud) : la prise les voyait debout, posées sur le sol autour de la pièce.
+     Elles se coupent aussi à leur pied, avec leurs auvents. */
+  const vx = camVille.position.x - q.centre.x, vz = camVille.position.z - q.centre.z, vn = Math.hypot(vx, vz) || 1, loin = q.rayon + REGLAGES_CAVALIERE.voisins.v;
+  for (const o of occultants) {
+    if (o.garde || o.sous || !o.poly || batiment.has(o)) continue;
+    const devant = o.poly.some(([x, z]) => Math.hypot(x - q.centre.x, z - q.centre.z) < loin && ((x - q.centre.x) * vx + (z - q.centre.z) * vz) / vn > q.rayon * 0.3);
+    if (devant) { batiment.add(o); couper(o, pied); }
+  }
   for (const o of occultants) if (o.garde && batiment.has(o.lie)) couper(o, o.h - 1.3);
   const e = ciel.etat, garde = [K.GLOB.uTrouP.value.x, e.expoAuto, e.trouble, avantPlans.groupe.visible, e.centre];
   K.GLOB.uTrouP.value.x = 0;

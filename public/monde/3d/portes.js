@@ -24,6 +24,8 @@ export const REGLAGES_PORTES = {
   porteeContour: { nom: "Contour : à moins de (m)", v: 24, min: 4, max: 50, pas: 1 },
   nbBord: { nom: "Bord : combien de portes au plus", v: 2, min: 1, max: 6, pas: 1 },
   intensite: { nom: "Intensité des repères", v: 1, min: 0, max: 2, pas: 0.05 },
+  trait: { nom: "Contour : épaisseur du trait (pixels)", v: 2, min: 1, max: 5, pas: 0.25 },
+  partCachee: { nom: "Contour : part de la porte qui doit être cachée", v: 0.5, min: 0.1, max: 1, pas: 0.05 },
 };
 /* Les préréglages (panneau R, ?portes=). Par défaut « sobre » : le rappel, le bord et le contour, à courte portée ; deux repères au bord au plus.
    C'est le moins qui réponde aux trois cas (devant, hors champ, caché) ; le contour ne se voit que là où la porte est cachée, le bord que quand
@@ -81,24 +83,74 @@ function montrer(r, vu, x = 0, y = 0, texte = "", a = 1) {
 }
 
 /* Le cadre d'une porte, en jaune, qui ne se dessine que là où elle est cachée (depthFunc : plus loin que ce qui est déjà peint), comme la silhouette du
-   perso. Trois traits (les montants, le linteau), un halo, un fond à peine teinté ; plus léger vers le seuil. Il est posé un peu en avant de la porte,
-   du côté de la caméra : une porte qu'on voit le cache, il disparaît. */
+   perso. Un trait net (les montants, le linteau), d'épaisseur constante à l'écran, doublé d'un filet d'encre à l'intérieur pour se lire sur un mur
+   clair ; rien dedans : un fond teinté et un halo faisaient, sous un auvent, un panneau jaune pâle qu'on prenait pour un défaut. Plus léger vers le
+   seuil. Il est posé un peu en avant de la porte, du côté de la caméra : une porte qu'on voit le cache, il disparaît. */
 const geoPorte = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
 function matContour() {
   return new THREE.ShaderMaterial({
-    uniforms: { uTaille: { value: new THREE.Vector2(1, 2) }, uA: { value: 0 } },
+    uniforms: { uTaille: { value: new THREE.Vector2(1, 2) }, uA: { value: 0 }, uTrait: { value: REGLAGES_PORTES.trait.v } },
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform vec2 uTaille; uniform float uA; varying vec2 vUv;
+    fragmentShader: `uniform vec2 uTaille; uniform float uA, uTrait; varying vec2 vUv;
       void main() {
         vec2 m = vUv * uTaille;
+        // La distance au bord le plus proche (les montants, le linteau), en mètres puis en pixels.
         float d = min(min(m.x, uTaille.x - m.x), uTaille.y - m.y);
-        float trait = 1.0 - smoothstep(0.05, 0.095, d);
-        float halo = (1.0 - smoothstep(0.095, 0.45, d)) * 0.34;
-        float a = max(trait * 0.95, max(halo, 0.14)) * mix(0.45, 1.0, smoothstep(0.0, 0.7, m.y));
-        gl_FragColor = vec4(mix(vec3(1.0, 0.83, 0.18), vec3(1.0, 0.95, 0.7), trait * 0.4), a * uA);
+        float px = d / max(fwidth(d), 1e-5);
+        float trait = 1.0 - smoothstep(uTrait - 0.5, uTrait + 0.5, px);
+        float encre = (1.0 - smoothstep(uTrait + 0.9, uTrait + 1.9, px)) * (1.0 - trait);
+        float a = max(trait, encre * 0.8) * mix(0.4, 1.0, smoothstep(0.0, 0.7, m.y));
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(mix(vec3(0.12, 0.07, 0.15), vec3(1.0, 0.83, 0.18), trait), a * uA);
       }`,
     transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide,
   });
+}
+
+/* Une porte vraiment cachée ? Le contour ne dit rien quand elle se voit à peine moins bien (le bord d'un auvent sur le haut du chambranle, une rampe
+   à fuseaux) : on regarde neuf points de la porte, et l'on compte ceux qu'un occultant cache. Un auvent, un plancher (garde, sous) cachent par leur
+   dessus ; un bâtiment, un mur, par leur volume ; une balustrade, une rampe ajourée ne cachent rien ; ce qui est déjà coupé non plus. */
+function traverse(poly, ax, ay, az, bx, by, bz, h) {
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+    const [cx, cz] = poly[j], [dx, dz] = poly[i];
+    const d = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx);
+    if (Math.abs(d) < 1e-9) continue;
+    const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / d;
+    const u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / d;
+    if (t >= 0 && t <= 1 && u >= 0 && u <= 1 && ay + (by - ay) * t < h) return true;
+  }
+  return false;
+}
+function boiteDe(o) {
+  if (o.boitePortes) return o.boitePortes;
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const [x, z] of o.poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  return (o.boitePortes = [x0, x1, z0, z1]);
+}
+function cachePar(o, C, P) {
+  if (!o.poly || o.siSous || o.ajoure || o.auDessus !== undefined || (o.opacite ?? 1) < 0.98) return false;
+  const [x0, x1, z0, z1] = boiteDe(o);
+  if (Math.max(C.x, P.x) < x0 || Math.min(C.x, P.x) > x1 || Math.max(C.z, P.z) < z0 || Math.min(C.z, P.z) > z1) return false;
+  if (o.sous || o.garde) {
+    const y = o.h - 0.2, t = (y - C.y) / (P.y - C.y || 1e-6);
+    return t > 0 && t < 1 && dansPoly(o.poly, C.x + (P.x - C.x) * t, C.z + (P.z - C.z) * t);
+  }
+  // Le bâtiment de la porte (son contour prend souvent le porche) : il ne la cache que vue de derrière, ce que partCachee sait déjà.
+  if (dansPoly(o.poly, P.x, P.z)) return false;
+  return traverse(o.poly, C.x, C.y, C.z, P.x, P.y, P.z, o.h);
+}
+const sonde = new THREE.Vector3();
+function partCachee(d, C, occultants, cote, dehors) {
+  // Dehors, une porte qu'on voit de derrière son bâtiment : toute cachée. (Dedans, son mur est coupé quand on est derrière lui.)
+  if (dehors && !d.passage && cote > 0) return 1;
+  let n = 0;
+  const rx = d.nz, rz = -d.nx;
+  for (const u of [-0.3, 0, 0.3]) for (const v of [0.3, 0.55, 0.8]) {
+    // Du côté de la caméra, à 35 cm du mur : hors de son épaisseur, devant le chambranle.
+    sonde.set(d.x + rx * u * d.l + d.nx * 0.35 * cote, d.y + v * d.h, d.z + rz * u * d.l + d.nz * 0.35 * cote);
+    for (const o of occultants) if (cachePar(o, C, sonde)) { n += 1; break; }
+  }
+  return n / 9;
 }
 // Le seuil : une flaque de lumière chaude, au sol, devant la porte (des deux côtés pour un passage).
 function matSeuil() {
@@ -150,10 +202,25 @@ function portesDePiece(piece) {
   }
   // Les portes des cloisons de l'étage (les chambres) : un mètre de large, au plancher du haut.
   const e = p.etage;
+  /* Leur nom : « Chambre » du côté où il y a un lit, « Couloir » de l'autre (l'hôtel) ; les deux plans de l'étage n'en ont pas (« haut »). nomsEtage[0] :
+     ce qu'il y a du côté où l'on pousse (n), [1] : de l'autre. */
+  const lits = (e?.meubles || []).filter((m) => m.t === "lit");
+  const nomCote = (x, z, nx, nz) => (lits.some((m) => Math.hypot(m.x - x, m.z - z) < 12 && (m.x - x) * nx + (m.z - z) * nz > 0.3) ? "Chambre" : "Couloir");
   for (const [x1, z1, x2, z2, places] of e?.cloisons || []) {
     const L = Math.hypot(x2 - x1, z2 - z1), ux = (x2 - x1) / L, uz = (z2 - z1) / L;
-    for (const t of places || []) liste.push(porte({ x: x1 + ux * t, y: e.h, z: z1 + uz * t, nx: -uz, nz: ux, l: 1, h: 2.1, passage: true }));
+    for (const t of places || []) {
+      const x = x1 + ux * t, z = z1 + uz * t;
+      liste.push(porte({ x, y: e.h, z, nx: -uz, nz: ux, l: 1, h: 2.1, passage: true, nomsEtage: [nomCote(x, z, -uz, ux), nomCote(x, z, uz, -ux)] }));
+    }
   }
+  /* Les escaliers sont des passages aussi : un repère au pied (vers l'étage), un en haut (vers le bas). Pas de cadre à dessiner : seulement le rond.
+     Ceux du saloon viennent de saloon-dedans.js (escaliers). */
+  if (e?.esc) {
+    const s = e.esc, sens = Math.sign(s.z1 - s.z0) || 1, x = (s.x1 + s.x2) / 2, l = Math.abs(s.x2 - s.x1);
+    liste.push(porte({ x, y: 0, z: s.z0 - sens * 0.3, nx: 0, nz: sens, l, h: 1.4, escalier: true, nom: "Étage" }));
+    liste.push(porte({ x, y: e.h, z: s.z1 + sens * 0.3, nx: 0, nz: -sens, l, h: 1.4, escalier: true, nom: "En bas" }));
+  }
+  for (const q of piece.escaliers || []) liste.push(porte({ h: 1.4, ...q, escalier: true }));
   // Le saloon : ses portes intérieures ouvertes, relevées en construisant ses murs (saloon-dedans.js, passages).
   for (const q of piece.passages || []) liste.push(porte({ x: q.x, y: q.y, z: q.z, nx: q.nx, nz: q.nz, l: q.l, h: Math.min(2.25, q.h || 2.2), passage: true }));
   /* De chaque côté d'une porte, le plan (cadres.js) où l'on est : une porte ne se montre que du plan qui y mène (de la galerie du saloon, les portes des
@@ -162,7 +229,7 @@ function portesDePiece(piece) {
   for (const d of liste) {
     const planEn = (s) => planOu(plans, d.x + d.nx * 1.2 * s, d.y + 0.5, d.z + d.nz * 1.2 * s);
     d.cotes = d.passage ? [planEn(1), planEn(-1)] : [null, planEn(-1)];
-    if (d.passage) d.noms = d.cotes.map((q) => (q && !["piece", "bas", "haut"].includes(q.nom) ? capital(q.nom) : ""));
+    if (d.passage) d.noms = d.cotes.map((q, i) => (q && !["piece", "bas", "haut"].includes(q.nom) ? capital(q.nom) : d.nomsEtage?.[i] || ""));
   }
   return liste;
 }
@@ -171,7 +238,8 @@ function planOu(plans, x, y, z) {
 }
 
 /* PIECES : les pièces (interieurs-plan.js) ; sol(x, z, yMax) : le sol de la ville sous un point. */
-export function creerReperesPortes({ PIECES, sol }) {
+/* occultants() : ce qui peut cacher une porte, là où l'on est (dehors, ou la pièce). */
+export function creerReperesPortes({ PIECES, sol, occultants = () => [] }) {
   poserStyle();
   const dehors = [];
   for (const [id, P0] of Object.entries(PIECES)) {
@@ -220,7 +288,7 @@ export function creerReperesPortes({ PIECES, sol }) {
     for (const r of bords) montrer(r, false);
     for (const d of liste || []) { if (d.contour) d.contour.visible = false; if (d.seuil) d.seuil.visible = false; }
   }
-  let derniere = null;
+  let derniere = null, avant = performance.now(), tour = 0;
 
   return {
     dehors,
@@ -234,6 +302,11 @@ export function creerReperesPortes({ PIECES, sol }) {
       if (scenePosee !== scene || !liste[0]?.contour) { poser(scene, liste); scenePosee = scene; }
       const I = R.intensite.v, W = innerWidth, H = innerHeight;
       const yP = corps.yVu ?? corps.y;
+      const now = performance.now(), dt = Math.min(0.1, (now - avant) / 1000);
+      avant = now;
+      // On ne regarde ce qui cache chaque porte qu'une image sur trois (à tour de rôle) : le contour vient en un quart de seconde, ça ne se voit pas.
+      tour = (tour + 1) % 3;
+      const occ = occultants(piece) || [];
       // Les distances, et le côté de la caméra.
       for (const d of liste) d.d = Math.hypot(corps.x - d.x, corps.z - d.z) + Math.max(0, Math.abs(yP - d.y) - 1) * 3;
       const C = camera.position;
@@ -249,13 +322,17 @@ export function creerReperesPortes({ PIECES, sol }) {
         /* Tout contre la porte, on la voit : pas de contour sous le perso. Vue de profil, une porte n'est qu'un trait : son contour, une baguette jaune qui
            ne dit rien ; il s'efface. */
         const fondu = k * Math.min(1, Math.max(0, (d.d - 1.2) / 1.5)) * Math.min(1, Math.max(0, (Math.abs(face) - 0.25) / 0.3));
-        d.contour.visible = R.contour.v > 0.5 && fondu > 0.01;
+        // Vraiment cachée (partCachee) : le contour vient et s'en va en un quart de seconde ; un escalier n'a pas de cadre.
+        const cachee = !d.escalier && R.contour.v > 0.5 && fondu > 0.01 && (d.partC = (tour + d.d * 7) % 3 < 1 || d.partC === undefined ? partCachee(d, C, occ, cote, !piece) : d.partC) >= R.partCachee.v * (d.vuCache > 0.5 ? 0.7 : 1);
+        d.vuCache = Math.max(0, Math.min(1, (d.vuCache || 0) + (cachee ? dt : -dt) * 4));
+        d.contour.visible = d.vuCache > 0.01;
         if (d.contour.visible) {
           // En avant de l'épaisseur du mur et du chambranle : une porte qu'on voit le cache tout entier.
           d.contour.position.set(d.x + d.nx * 0.32 * cote, d.y, d.z + d.nz * 0.32 * cote);
-          d.contour.material.uniforms.uA.value = fondu * I;
+          d.contour.material.uniforms.uA.value = fondu * d.vuCache * I;
+          d.contour.material.uniforms.uTrait.value = R.trait.v;
         }
-        d.seuil.visible = R.seuil.v > 0.5 && k > 0.01;
+        d.seuil.visible = R.seuil.v > 0.5 && k > 0.01 && !d.escalier;
         if (d.seuil.visible) d.seuil.material.uniforms.uA.value = k * I;
         if (Math.abs(yP - d.y) > 2.4) continue;
         // Où tombe la porte à l'écran (le milieu de son linteau), et si elle est derrière nous.
@@ -277,7 +354,7 @@ export function creerReperesPortes({ PIECES, sol }) {
         const d = q.d;
         /* Au-dessus du linteau ; mais dedans, une porte dont le mur est entre la caméra et la pièce est dans un mur coupé (scene.js, efface) : le linteau
            n'y est plus, le rond flotterait au milieu de la pièce. Il se pose alors à hauteur de hanche, sur le seuil. */
-        const coupe = piece && (camera.position.x - d.x) * d.nx + (camera.position.z - d.z) * d.nz > 0 && !d.passage;
+        const coupe = piece && (camera.position.x - d.x) * d.nx + (camera.position.z - d.z) * d.nz > 0 && !d.passage && !d.escalier;
         v.set(d.x, d.y + (coupe ? 1.1 : d.h + 0.55), d.z).project(camera);
         let nom = d.nom || "";
         if (d.noms) nom = d.noms[(corps.x - d.x) * d.nx + (corps.z - d.z) * d.nz > 0 ? 1 : 0];

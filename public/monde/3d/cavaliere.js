@@ -30,6 +30,8 @@ export const REGLAGES_CAVALIERE = {
   remplir: { nom: "Part de l'écran que prend le bâtiment ouvert", v: 0.8, min: 0.4, max: 1, pas: 0.01 },
   dureeEntree: { nom: "Durée du resserrement en entrant (s)", v: 1.6, min: 0, max: 4, pas: 0.05 },
   suivi: { nom: "Part du pas du perso que suit la caméra, dedans", v: 0.18, min: 0, max: 1, pas: 0.01 },
+  pieceMin: { nom: "Plan de la pièce : ce qu'on voit au moins autour d'elle (m)", v: 12, min: 4, max: 30, pas: 0.5 },
+  voisins: { nom: "Prise du dehors : on coupe aussi les maisons devant, jusqu'à (m du bâtiment)", v: 9, min: 0, max: 30, pas: 0.5 },
   plongee: { nom: "Plongée de la vue « plan de masse » (rad)", v: 0.98, min: 0.5, max: 1.4, pas: 0.01 },
   voile: { nom: "Voile sur le dehors, près du bâtiment", v: 0.55, min: 0, max: 1, pas: 0.01 },
   voileLoin: { nom: "Voile sur le dehors, au loin", v: 0.86, min: 0, max: 1, pas: 0.01 },
@@ -155,16 +157,21 @@ export function creerCavaliere({ fov, pied, bascule }) {
   /* Le cadre qui fait tenir ces plans : le point visé (au milieu) et la distance où ils remplissent la part `remplir` de l'écran.
      On cherche la distance par dichotomie, puis on recentre, et l'on recommence. */
   /* o.basc : une autre bascule (le plan de masse incline l'objectif) ; o.mur : la hauteur des murs qu'il faut voir en entier (sinon toute) ;
-     o.remplir : une autre part de l'écran. */
+     o.remplir : une autre part de l'écran ; o.min : un carré de ce côté, au moins, autour du milieu (une petite chambre ne remplit pas l'écran à elle
+     seule : le perso y devenait énorme, et l'on ne savait plus où l'on était). */
   function cadrer(liste, sol, L, tg, aspect, o = {}) {
     const remplir = o.remplir ?? R.remplir.v, basc = o.basc || bascule;
-    const cle = `${liste.map((q) => q.nom).join(",")}:${sol.toFixed(1)}:${L.toFixed(3)}:${tg.toFixed(3)}:${aspect.toFixed(2)}:${remplir}:${o.mur ?? ""}:${o.basc ? "b" : ""}`;
+    const cle = `${liste.map((q) => q.nom).join(",")}:${sol.toFixed(1)}:${L.toFixed(3)}:${tg.toFixed(3)}:${aspect.toFixed(2)}:${remplir}:${o.mur ?? ""}:${o.basc ? "b" : ""}:${o.min ?? ""}`;
     if (caches.has(cle)) return caches.get(cle);
     const points = [];
     let cx = 0, cz = 0, n = 0;
     for (const q of liste) {
       const haut = o.mur ?? Math.min(4.5, Math.max(2.5, (q.haut ?? sol + 3.2) - sol));
       for (const [x, z] of q.poly) { points.push([x, sol, z], [x, sol + haut, z]); cx += x; cz += z; n += 1; }
+    }
+    if (o.min) {
+      const m = o.min / 2, mx = cx / n, mz = cz / n;
+      for (const [x, z] of [[mx - m, mz - m], [mx + m, mz - m], [mx + m, mz + m], [mx - m, mz + m]]) points.push([x, sol, z], [x, sol + (o.mur ?? 2.5), z]);
     }
     essai.fov = fov;
     essai.aspect = aspect;
@@ -258,7 +265,7 @@ export function creerCavaliere({ fov, pied, bascule }) {
       let c, D;
       if (id === "enplace") { c = tout; D = D0; }
       // Le plan de la pièce : la partie où l'on est, cadrée serré (le haut des murs du fond peut sortir du cadre), et qui suit davantage le perso.
-      else if (id === "piece") { c = cadrer([sol0.ici], sol0.sol, etat.L, tg0, aspect, { mur: 2.2, remplir: 0.94 }); D = c.D; }
+      else if (id === "piece") { c = cadrer([sol0.ici], sol0.sol, etat.L, tg0, aspect, { mur: 2.2, remplir: 0.94, min: R.pieceMin.v }); D = c.D; }
       // Le plan de masse : l'objectif s'incline vers le bâtiment (au téléobjectif, les verticales ne convergent pas), sinon le cadre décentré s'étire.
       else if (id === "plongee") { c = cadrer(sol0.niveau, sol0.sol, etat.L, tg, aspect, { basc: incline }); D = c.D; }
       else { c = tout; D = c.D; }
@@ -316,7 +323,7 @@ export function creerCavaliere({ fov, pied, bascule }) {
       camVille.matrixWorld.multiplyMatrices(etat.M, camera.matrixWorld);
       camVille.matrixWorld.decompose(camVille.position, camVille.quaternion, camVille.scale);
       camVille.updateMatrixWorld(true);
-      return { cible: fond.cible, centre: v.copy(etat.centre).applyMatrix4(etat.M).clone(), M: etat.M };
+      return { cible: fond.cible, centre: v.copy(etat.centre).applyMatrix4(etat.M).clone(), M: etat.M, rayon: fond.U.uRayon.value / 0.85 };
     },
     priseFaite(camVille) {
       camVille.updateMatrixWorld(true);
