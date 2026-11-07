@@ -703,8 +703,9 @@ export function construireSaloon(p) {
     for (const t of trous) {
       const x0 = t.u - t.l / 2, x1 = t.u + t.l / 2;
       const c = t.porte ? "#2f2018" : "#3a281a";
-      for (const x of [x0 - 0.05, x1 + 0.05]) F.boite("bois", 0.1, t.y1 - t.y0 + 0.1, 0.26, { x, y: (t.y0 + t.y1) / 2 + 0.02, z: -0.08, c, fil: "y", ch: 0.01 });
-      F.boite("bois", t.l + 0.3, 0.14, 0.28, { x: t.u, y: t.y1 + 0.07, z: -0.08, c, ch: 0.014 });
+      // Le chambranle avance d'un centimètre dans le trou, le linteau descend d'autant : au ras, leurs faces tombaient pile sur la tranche du mur et grésillaient.
+      for (const x of [x0 - 0.04, x1 + 0.04]) F.boite("bois", 0.1, t.y1 - t.y0 + 0.1, 0.26, { x, y: (t.y0 + t.y1) / 2 + 0.02, z: -0.08, c, fil: "y", ch: 0.01 });
+      F.boite("bois", t.l + 0.3, 0.14, 0.28, { x: t.u, y: t.y1 + 0.06, z: -0.08, c, ch: 0.014 });
       if (t.y0 > 0.2 && !t.porte) F.boite("bois", t.l + 0.24, 0.07, 0.3, { x: t.u, y: t.y0 - 0.02, z: -0.02, c, ch: 0.012 });
       if (!t.porte) {
         // Les petits bois ; des planches clouées, là où il ne faut pas voir la partie.

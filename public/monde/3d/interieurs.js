@@ -77,7 +77,8 @@ export function construirePiece(p) {
     }
     if (pt) {
       const ux = r.rotation.y !== 0 ? -pt.u : pt.u;
-      for (const s of [-1, 1]) B.boite(0.14, 2.6, 0.34, B.m.clair, r).position.set(ux + s * (pt.l / 2 + 0.07), 1.3, -0.15);
+      // Le chambranle avance d'un centimètre dans la porte : au ras, sa face tombait pile sur la tranche du mur et grésillait.
+      for (const s of [-1, 1]) B.boite(0.14, 2.6, 0.34, B.m.clair, r).position.set(ux + s * (pt.l / 2 + 0.06), 1.3, -0.15);
       B.boite(pt.l + 0.28, 0.16, 0.34, B.m.clair, r).position.set(ux, 2.66, -0.15);
       B.boite(pt.l, Math.max(0.01, h - 2.74), 0.3, B.m.mur, r, null).position.set(ux, (2.74 + h) / 2, -0.15);
     }

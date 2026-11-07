@@ -147,11 +147,13 @@ export function ajouterEtage(p, { scene, occultants, lampes }) {
       plein(uf - LF / 2, uf + LF / 2, H, Y0);
       plein(uf - LF / 2, uf + LF / 2, Y1, HM);
       u = uf + LF / 2;
+      /* Le chambranle avance d'un centimètre dans le jour, le linteau descend d'autant : posés au ras du mur, leurs faces tombaient pile sur la tranche
+         du mur, et les deux se disputaient chaque pixel ; d'une image à l'autre, le cadre grésillait (capture 58). */
       for (const s of [-1, 1]) {
-        F.boite("bois", 0.09, Y1 - Y0 + 0.1, 0.26, { x: uf + s * (LF / 2 + 0.045), y: (Y0 + Y1) / 2, z: -0.04, c: "#6d4a30", fil: "y", ch: 0.01 });
+        F.boite("bois", 0.09, Y1 - Y0 + 0.1, 0.26, { x: uf + s * (LF / 2 + 0.035), y: (Y0 + Y1) / 2, z: -0.04, c: "#6d4a30", fil: "y", ch: 0.01 });
         F.boite("mat", 0.2, Y1 - Y0 + 0.2, 0.03, { x: uf + s * (LF / 2 + 0.04), y: (Y0 + Y1) / 2 - 0.02, z: 0.1, c: e.rideau ?? "#7c2a24", ch: 0.012 });
       }
-      F.boite("bois", LF + 0.24, 0.12, 0.28, { x: uf, y: Y1 + 0.06, z: -0.04, c: "#6d4a30", ch: 0.014 });
+      F.boite("bois", LF + 0.24, 0.12, 0.28, { x: uf, y: Y1 + 0.05, z: -0.04, c: "#6d4a30", ch: 0.014 });
       F.boite("bois", LF + 0.2, 0.06, 0.3, { x: uf, y: Y0 - 0.02, z: -0.02, c: "#7a5636", ch: 0.012 });
       F.boite("bois", 0.026, Y1 - Y0, 0.03, { x: uf, y: (Y0 + Y1) / 2, z: -0.1, c: "#6d4a30", fil: "y", ch: 0.003 });
       F.boite("bois", LF, 0.026, 0.03, { x: uf, y: (Y0 + Y1) / 2, z: -0.1, c: "#6d4a30", ch: 0.003 });
