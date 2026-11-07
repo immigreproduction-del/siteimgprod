@@ -2230,12 +2230,7 @@
         }
         c.restore();
       }
-      if (e.texte > 0) {
-        c.save();
-        c.globalAlpha = e.texte;
-        Ink.signText(c, "Prochain arrêt : Armadillo", W / 2, H - 96, { size: 32, color: "#e8dcc2", seed: 9, line: 4 });
-        c.restore();
-      }
+      // Plus de « Prochain arrêt » écrit dans le noir : e.texte ne sert plus qu'à compter le temps jusqu'à la bascule.
     }
     c.restore();
     if (!e.calme && Math.floor(a / 0.7) !== Math.floor((a - 0.017) / 0.7)) window.WorldSound?.play("clac", { x: W / 2, vol: e.noir > 0.5 ? 0.35 : 0.5 });
