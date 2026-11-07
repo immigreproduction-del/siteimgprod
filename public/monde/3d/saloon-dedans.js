@@ -5,7 +5,7 @@ import * as K from "./kit.js";
 import { Fabrique, nouvellesMatieres } from "./fabrique.js";
 import * as Mo from "./mobilier.js";
 import * as V from "./vaisselle.js";
-import { creerFigurant, DOSSIER_CHAISE } from "./perso.js";
+import { creerFigurant, DOSSIER_CHAISE, regardPassant } from "./perso.js";
 import { prepare, solSous, dedans } from "./physique.js";
 import { SALOON } from "./plan.js";
 
@@ -1625,10 +1625,15 @@ export function construireSaloon(p) {
         const assisLa = q.y !== undefined && !q.chemin && !q.pilote;
         const yVise = assisLa ? q.y : solSous(solides, q.xc, q.zc, q.yc + 0.34);
         q.yc += (yVise - q.yc) * Math.min(1, dt * 12);
-        // Tous regardent ce qui les occupe, et se tournent quand on s'approche. Celui qu'une envie mène regarde ce qu'il fait.
+        /* Tous regardent ce qui les occupe. Quand on passe, la plupart continuent ; certains nous suivent des yeux, quelques-uns se tournent
+           (perso.js, regardPassant). Celui qu'une envie mène, celui qui marche, le pianiste, ne lèvent pas le nez. */
         const ex = corps.x - q.xc, ez = corps.z - q.zc;
-        const proche = ex * ex + ez * ez < 7 && Math.abs(corps.y - q.yc) < 1;
-        const vers = q.pilote?.face || (proche ? [corps.x, corps.z] : q.face);
+        const memeEtage = Math.abs(corps.y - q.yc) < 1;
+        const occupe = Boolean(q.pilote || vx || vz) || q === envies.pianiste;
+        const fx0 = q.face ? q.face[0] - q.xc : 0, fz0 = q.face ? q.face[1] - q.zc : 0;
+        const regard = regardPassant(q.regardP ||= {}, ex, ez, memeEtage ? Math.hypot(ex, ez) : 1e9, fx0, fz0, occupe, dt);
+        q.f.oeil = regard === 1 ? [corps.x, corps.z] : null;
+        const vers = q.pilote?.face || (regard === 2 ? [corps.x, corps.z] : q.face);
         const fx = vers ? vers[0] - q.xc : 0, fz = vers ? vers[1] - q.zc : 0;
         const sur = q.yc > 2 ? occultants.find((o) => o.sous && dedans(o.poly, q.xc, q.zc)) : null;
         const vu = !(sur && sur.opacite < 0.5);

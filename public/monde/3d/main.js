@@ -21,6 +21,7 @@ import { creerEnvies } from "./envies.js";
 import { etape as morceau, duKafmonde, finirTravail } from "./etapes.js";
 import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
 import { creerCadreur, ENTREES } from "./cadres.js";
+import { creerCamLibre } from "./camlibre.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -60,7 +61,9 @@ const CAMERAS = {
   abord: { nom: "À bord", cache: true, fov: 26, distance: 11, tangage: 0.05, droites: true, pied: -0.55, zoom: [7, 22], tangageMin: 0.02, tangageMax: 0.25, pasLacet: Math.PI },
 };
 // Par défaut : dehors l'illustration, dedans le plan de décor, la caméra que préfère l'utilisateur (2026-11-07).
-let idCamera = parametres.get("camera") || lireReglage("camera", "decor");
+// ?camera=libre : la caméra libre de développement (camlibre.js), par-dessus la caméra habituelle ; la perspective classique reste au panneau.
+const camLibreDemandee = parametres.get("camera") === "libre";
+let idCamera = (!camLibreDemandee && parametres.get("camera")) || lireReglage("camera", "decor");
 // La caméra de bord n'est pas un choix : si l'on a quitté le jeu à bord du train, on revient avec sa caméra habituelle, à pied.
 if (!CAMERAS[idCamera] || CAMERAS[idCamera].cache) idCamera = "illustration";
 let idStyle = parametres.get("style") || lireReglage("style", "net");
@@ -250,6 +253,15 @@ function choisirEntree(id) {
   marquerReglages();
 }
 const blocEntree = liste("L'entrée des chambres (plan de décor)", ENTREES, idEntree, (id) => choisirEntree(id));
+/* Dev : la caméra libre (camlibre.js). L, ou ?camera=libre. Les murs qu'on efface devant le perso restent figés ; X les montre entiers. */
+const blocDev = liste("Dev", { libre: { nom: "Caméra libre (L)" } }, "", () => camLibre.basculer());
+const camLibre = creerCamLibre({
+  camera,
+  perso: corps,
+  toutMontrer: () => { const r = toutMontrer(dedansPiece ? dedansPiece.occultants : occultants); K.GLOB.uTrouP.value.x = 0; return r; },
+  change: (oui) => { touches.clear(); corps.vx = corps.vz = 0; for (const b of blocDev.querySelectorAll("button")) b.classList.toggle("choisi", oui); },
+});
+if (camLibreDemandee) camLibre.demander();
 function marquerReglages() {
   for (const [bloc, id] of [[blocCam, idCamera], [blocStyle, idStyle], [blocQualite, idQualite], [blocMeteo, idMeteo], [blocEntree, idEntree]]) for (const b of bloc.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
   resumeStyle.textContent = STYLES[idStyle]?.resume || "";
@@ -289,6 +301,7 @@ const touches = new Set();
 const FLECHES = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "]);
 const suivant = (table, id) => { const k = Object.keys(table); return k[(k.indexOf(id) + 1) % k.length]; };
 addEventListener("keydown", (e) => {
+  if (camLibre.clavier(e, true)) return;
   if (FLECHES.has(e.key)) e.preventDefault();
   const k = e.key.toLowerCase();
   if (!e.repeat) {
@@ -316,7 +329,7 @@ addEventListener("keydown", (e) => {
   }
   touches.add(k);
 });
-addEventListener("keyup", (e) => touches.delete(e.key.toLowerCase()));
+addEventListener("keyup", (e) => { if (!camLibre.clavier(e, false)) touches.delete(e.key.toLowerCase()); });
 addEventListener("blur", () => touches.clear());
 
 let tire = null;
@@ -324,6 +337,7 @@ toile.addEventListener("pointerdown", (e) => { tire = { x: e.clientX, y: e.clien
 toile.addEventListener("pointerup", () => { tire = null; });
 toile.addEventListener("pointermove", (e) => {
   if (!tire) return;
+  if (camLibre.actif) { camLibre.glisser(e.clientX - tire.x, e.clientY - tire.y); tire = { x: e.clientX, y: e.clientY }; return; }
   const c = CAMERAS[idCamera];
   if (!c.pasLacet) vue.lacetVise -= (e.clientX - tire.x) * 0.006;
   vue.tangage = Math.max(c.tangageMin, Math.min(c.tangageMax, vue.tangage + (e.clientY - tire.y) * 0.004));
@@ -331,6 +345,7 @@ toile.addEventListener("pointermove", (e) => {
 });
 toile.addEventListener("wheel", (e) => {
   e.preventDefault();
+  if (camLibre.actif) { camLibre.molette(e.deltaY); return; }
   const [a, b] = CAMERAS[idCamera].zoom;
   vue.distance = Math.max(a, Math.min(dedansPiece ? Math.min(b, 28) : b, vue.distance * (e.deltaY > 0 ? 1.08 : 0.92)));
 }, { passive: false });
@@ -348,6 +363,8 @@ function taille() {
 }
 addEventListener("resize", taille);
 
+// Pendant la caméra libre, le perso ne bouge pas (mais il retombe s'il était en l'air).
+const IMMOBILE = { x: 0, z: 0, monte: 0, saut: false, course: false };
 function envie() {
   const pasLacet = CAMERAS[idCamera].pasLacet;
   const tourne = pasLacet ? 0 : (touches.has("e") ? 1 : 0) - (touches.has("a") || touches.has("q") ? 1 : 0);
@@ -1417,17 +1434,21 @@ function tic(dt, now) {
   }
   const monde = dedansPiece;
   if (abord) pasAbord(dt);
-  else if (!envies.tient()) pas(corps, envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
+  else if (!envies.tient()) pas(corps, camLibre.actif ? IMMOBILE : envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
   if (fondu?.fovVrai) camera.fov = fondu.fovVrai;
+  camLibre.avant();
   placerCamera(dt);
   fondreCamera(dt);
+  camLibre.placer(dt);
   envies.maj(dt, now, monde, monde ? etatDedans : ciel.etat);
   majInvite();
   suivreKafmonde();
   majTrou();
+  // La caméra libre : pas de trou autour du perso, et les murs restent comme elle les a trouvés (camlibre.js).
+  if (camLibre.fige) K.GLOB.uTrouP.value.x = 0;
   if (monde) {
     // Dedans, la vue reste ouverte : les murs se coupent à la hanche du plancher que regarde le plan, et ne remontent qu'en douceur (scene.js).
-    efface(monde.occultants, camera, corps, dt, { interieur: true, base: cadreur.base(monde, corps) });
+    if (!camLibre.fige) efface(monde.occultants, camera, corps, dt, { interieur: true, base: cadreur.base(monde, corps) });
     const sol = solSous(monde.solides, corps.x, corps.z, corps.y + 0.01);
     monde.maj(dt, now, corps, camera, 1);
     LUMIERE_2D.ok.value = 0;
@@ -1464,7 +1485,7 @@ function tic(dt, now) {
       }
     }
   }
-  if (!dessus) efface(occultants, camera, corps, dt);
+  if (!dessus && !camLibre.fige) efface(occultants, camera, corps, dt);
   const sol = solSous(solides, corps.x, corps.z, corps.y + 0.01);
   ciel.regler(rendu.style);
   ciel.maj(heure, camera, dt);
@@ -1493,6 +1514,7 @@ function tic(dt, now) {
   if (abord) {
     majAbordMonde();
     placerCamera(0);
+    if (camLibre.fige) camLibre.placer(0);
     // Pendant le montage de l'arrivée, la caméra est posée loin du perso : les plantes et les pierres se règlent sur elle, une fois placée pour l'image.
     if (abord.voyage) leDecor.plantes.maj(now / 1000, camera.position);
     if (vie.train.bouclage) {
@@ -1595,7 +1617,7 @@ if (departTrain) {
   else setTimeout(arriverEnTrain, 200);
 }
 window.Armadillo3D = {
-  arriverEnTrain, monter, descendre, action, envies, encre, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
+  arriverEnTrain, monter, descendre, action, envies, encre, camLibre, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS,
   regler(h) { heure = h; montrerHeure(); },
   style(id) { idStyle = id; rendu.regler(id); marquerReglages(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).

@@ -2,7 +2,7 @@
    entre dans les bâtiments par leur porte et en ressort, s'assoit sur un banc, s'adosse à un poteau, s'arrête pour parler, salue celui qui passe et s'écarte pour le laisser passer.
    Le chef de gare sort quand le train arrive, des voyageurs en descendent, le commis décharge le chariot. La nuit, on rentre ; le shérif fait sa ronde, sa lanterne à la main, et le poivrot dort dans son coin. */
 import * as P from "./plan.js";
-import { creerFigurant, DOSSIER_CHAISE, DOSSIER_BANC } from "./perso.js";
+import { creerFigurant, DOSSIER_CHAISE, DOSSIER_BANC, regardPassant } from "./perso.js";
 import { PIECES, devantLaPorte } from "./interieurs-plan.js";
 
 const M = P.versMonde;
@@ -872,25 +872,41 @@ export function creerGens(scene, solides, autres) {
     if (q.dejaParle) { q.dejaParle -= dt; if (q.dejaParle <= 0) q.dejaParle = 0; }
     dessiner(q, dt, now, corps, camera, etat);
   }
-  // Ce qu'il fait quand le perso passe : il le regarde, le salue parfois de la main, lui laisse la place s'il vient sur lui.
+  /* Ce qu'il fait quand le perso passe : la plupart continuent ce qu'ils font ; certains le suivent des yeux, quelques-uns se tournent vers lui
+     un moment (perso.js, regardPassant). Celui qui marche le salue parfois de la main s'il vient vers lui ; celui qui se tourne aussi. Et l'on
+     lui laisse la place s'il vient dessus. */
+  const OCCUPE = new Set(["dormir", "balayer", "travailler", "ronde"]);
   function reagir(q, dt, now, corps) {
-    if (corps.abord) return;
+    if (corps.abord) { q.f.oeil = null; return; }
     const ex = corps.x - q.x, ez = corps.z - q.z, d = Math.hypot(ex, ez), memeEtage = Math.abs(corps.y - q.y) < 1.5;
+    const occupe = Boolean(q.chemin || q.pas2 || q.seuil || q.tParle > 0) || OCCUPE.has(q.tache?.quoi);
+    const r = (q.regardP ||= { garde: null });
+    const regard = memeEtage ? regardPassant(r, ex, ez, d, q.faceX, q.faceZ, occupe, dt) : regardPassant(r, 0, 0, 1e9, 0, 0, true, dt);
     if (d < 4 && memeEtage && !q.vuJoueur) {
       q.vuJoueur = true;
-      if (q.saluePlus <= 0 && !q.tParle && q.tache?.quoi !== "dormir" && Math.random() < 0.55 && (!q.chemin || ex * q.vx + ez * q.vz > 0)) { q.salue = 1.8; q.saluePlus = hasard(60, 150); q.f.geste("wave", now, 1800); }
-      // Ceux qui ont leurs répliques du 2D en lâchent une, pas à chaque passage.
+      if (q.saluePlus <= 0 && !q.tParle && q.tache?.quoi !== "dormir" && Math.random() < 0.55 && q.chemin && ex * q.vx + ez * q.vz > 0) { q.salue = 1.8; q.saluePlus = hasard(60, 150); q.f.geste("wave", now, 1800); }
+      // Ceux qui ont leurs répliques du 2D en lâchent une, pas à chaque passage ; sans forcément se tourner.
       const dit = PAROLES[q.nom]?.rue;
       if (dit && !q.tParle && q.tache?.quoi !== "dormir" && (q.tDire ?? 0) < now && Math.random() < 0.7) {
         q.tDire = now + hasard(20, 45) * 1000;
         q.nDire = ((q.nDire ?? Math.floor(Math.random() * dit.length)) + 1) % dit.length;
         q.f.dire(dit[q.nDire], now, 2800);
-        if (!q.chemin) { q.faceX = ex; q.faceZ = ez; }
       }
     } else if (d > 5.5) q.vuJoueur = false;
-    if (q.salue > 0) { q.salue -= dt; if (q.salue <= 0) q.salue = 0; if (!q.chemin) { q.faceX = ex; q.faceZ = ez; } }
+    if (q.salue > 0) { q.salue -= dt; if (q.salue <= 0) q.salue = 0; }
+    // Il se tourne : on garde ce qu'il regardait, il y revient ensuite. Celui qui se tourne salue parfois.
+    if (regard === 2 && !q.chemin) {
+      if (!r.garde) {
+        r.garde = [q.faceX, q.faceZ];
+        if (q.saluePlus <= 0 && Math.random() < 0.4) { q.salue = 1.8; q.saluePlus = hasard(60, 150); q.f.geste("wave", now, 1800); }
+      }
+      q.faceX = ex; q.faceZ = ez;
+    } else if (r.garde) {
+      if (!q.chemin && !q.pas2) [q.faceX, q.faceZ] = r.garde;
+      r.garde = null;
+    }
+    q.f.oeil = regard === 1 ? [corps.x, corps.z] : null;
     if (q.chemin || !memeEtage || q.tache?.quoi === "dormir") return;
-    if (d < 2.5) { q.faceX = ex; q.faceZ = ez; }
     // Trop près : il lui laisse la place, d'un pas en arrière ou de côté.
     if (d < 0.8 && !q.assis && !q.pas2) { lacherPlace(q); ecarter(q, -ex / (d || 1), -ez / (d || 1)); }
   }
