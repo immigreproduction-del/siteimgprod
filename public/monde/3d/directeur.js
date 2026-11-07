@@ -24,7 +24,7 @@ export const REGLAGES_VIE = {
   /* Planté au même endroit, on revoyait chaque scène quatre à six fois par heure : des scènes d'une ou deux minutes, dix minutes de repos.
      Elles durent maintenant plus longtemps (on balaie, on lave une vitre, on refait une roue pour de bon), reposent un quart d'heure et plus, et la lassitude
      fait passer avant celles qu'on n'a pas encore vues dans l'heure : deux ou trois fois par heure au plus, une pour les rares. */
-  repos: { nom: "Repos d'une scène avant qu'elle revienne (s ; les rares, le colporteur, le prêcheur, trois fois plus)", v: 1000, min: 0, max: 3600, pas: 30 },
+  repos: { nom: "Repos d'une scène avant qu'elle revienne (s ; les rares, le colporteur, le prêcheur, trois fois plus)", v: 1000, min: 0, max: 3600, pas: 10 },
   lassitude: { nom: "Poids d'une scène déjà jouée dans l'heure (multiplié à chaque fois)", v: 0.35, min: 0, max: 1, pas: 0.05 },
   finFenetre: { nom: "Une scène ne part plus dans les dernières minutes de ses heures (min)", v: 10, min: 0, max: 30, pas: 1 },
   reposLieu: { nom: "Repos d'un lieu après une scène (s)", v: 150, min: 0, max: 1200, pas: 10 },
