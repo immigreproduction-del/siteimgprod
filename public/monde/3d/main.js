@@ -557,7 +557,12 @@ function placerCamera(dt) {
     camera.userData.bascule = b;
     regarderABord(horiz);
     // En cavalière, le plan proche se pose juste devant ce qu'on peut voir : la profondeur garde sa finesse à 240 m (cavaliere.js).
-    if (idCamera === "cavaliere" && !corps.abord && !camLibre.actif) serrerProfondeur(camera, hautCam, horiz);
+    if (idCamera === "cavaliere" && !corps.abord && !camLibre.actif) {
+      // Une colline, l'éperon du tunnel entre l'objectif et le perso : le plan proche reste devant leur sommet (quelques points du relief, au sol).
+      let relief = 0;
+      for (let k = 0.15; k < 1; k += 0.1) relief = Math.max(relief, R.hauteurFine(camera.position.x + (vue.x - camera.position.x) * k, camera.position.z + (vue.z - camera.position.z) * k) - vue.y + 25);
+      serrerProfondeur(camera, hautCam, horiz, Math.max(REGLAGES_CAVALIERE.hautMax.v, relief));
+    }
   } else {
     regarderABord(0);
     if (camera.view && camera.view.enabled) camera.clearViewOffset();
