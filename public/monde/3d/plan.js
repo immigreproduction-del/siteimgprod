@@ -1081,14 +1081,14 @@ function solidesDehors(existants) {
         }
       }
     };
-    const [est, , , , , , , ouest] = ROUTES;
+    const [, est, , , , , , ouest] = ROUTES;
     clotureRoute(est, (x) => x > 1130 && x < 1270, 1);
     clotureRoute(est, (x) => x > 1310 && x < 1450, 1);
     clotureRoute(est, (x) => x > 1180 && x < 1420, -1);
     clotureRoute(ouest, (x) => x < -780 && x > -1010, 1);
     clotureRoute(ouest, (x) => x < -700 && x > -830, -1);
     // Les épaves : la caisse de la voiture, et sa roue de face.
-    for (const [args, a] of [[[0, 300, -38, 7.5], 0.5], [[3, -150, 450, -7], 2], [[4, -560, 532, 8], 4.1]]) {
+    for (const [args, a] of [[[0, 300, 28, 7.5], 0.5], [[3, -240, 392, -7], 2], [[4, -560, 560, 8], 4.1]]) {
       const [x, z] = bord(...args);
       poser(pave(x, z, a, 0, 0, 3.4, 1.5), 1.1, "épave");
       poser(pave(x, z, a, 1.3, -0.8, 1.16, 0.1), 1.16, "épave");

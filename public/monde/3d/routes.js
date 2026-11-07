@@ -57,23 +57,26 @@ export function aLaDistance(i, s) {
 const L = LIEUX;
 const v = (l) => [l.x, l.z];
 const VILLE = [0, 0];
+/* Les routes ont été relevées sur la carte de RDR2 (relief.js, ROUTES) : les poteaux sont aux sorties et aux carrefours de ce tracé. La route de MacFarlane
+   quitte la grande route de l'est à 180 m de la ville et monte au nord ; la grande route va au pied de la falaise et la longe vers le lac. */
 export const INDICATEURS = [
   // Les sorties de la ville.
-  { p: [66, 8], panneaux: [["MACFARLANE'S RANCH", v(L.ranch)], ["COOT'S CHAPEL", v(L.chapelle)]] },
+  { p: auBord(0, 92, -19), panneaux: [["MACFARLANE'S RANCH", v(L.ranch)], ["COOT'S CHAPEL", v(L.chapelle)], ["LAKE DON JULIO", v(L.lac)]] },
   { p: [-36, 62], panneaux: [["TWO CROWS", v(L.corbeaux)], ["MERCER STATION", v(L.mercer)], ["FORT MERCER", v(L.fort)], ["ODD FELLOW'S REST", v(L.cimetiere)]] },
-  { p: [78, -50], panneaux: [["HANGING ROCK", v(L.pendu)], ["PIKE'S BASIN", [1000, -420]]] },
   { p: [-36, -56], panneaux: [["HANGING ROCK", v(L.pendu)], ["TWIN ROCKS", v(L.jumeauxA)]] },
   // Les embranchements.
-  { p: auBord(0, 240, -29, -1), panneaux: [["COOT'S CHAPEL", v(L.chapelle)], ["MACFARLANE'S RANCH", v(L.ranch)], ["ARMADILLO", VILLE]] },
-  { p: auBord(8, 168, 10, -1), panneaux: [["TWO CROWS", v(L.corbeaux)], ["MERCER STATION", v(L.mercer)], ["ARMADILLO", VILLE]] },
-  { p: auBord(3, -112, 390, -1), panneaux: [["ARMADILLO", VILLE], ["TWO CROWS", v(L.corbeaux)], ["MERCER STATION", v(L.mercer)]] },
-  { p: auBord(3, -240, 600), panneaux: [["TWO CROWS", v(L.corbeaux)], ["DEL LOBO ROCK", v(L.delLobo)], ["ARMADILLO", VILLE]] },
+  { p: auBord(1, 190, -45, -1), panneaux: [["HANGING ROCK", v(L.pendu)], ["MACFARLANE'S RANCH", v(L.ranch)], ["ARMADILLO", VILLE]] },
+  { p: auBord(0, 330, 35), panneaux: [["COOT'S CHAPEL", v(L.chapelle)], ["LAKE DON JULIO", v(L.lac)], ["ARMADILLO", VILLE]] },
+  { p: auBord(0, 575, -13), panneaux: [["LAKE DON JULIO", v(L.lac)], ["ARMADILLO", VILLE]] },
+  { p: auBord(8, 230, 45, -1), panneaux: [["TWO CROWS", v(L.corbeaux)], ["MERCER STATION", v(L.mercer)], ["ARMADILLO", VILLE]] },
+  { p: auBord(3, -184, 358, -1), panneaux: [["ARMADILLO", VILLE], ["TWO CROWS", v(L.corbeaux)], ["MERCER STATION", v(L.mercer)]] },
+  { p: auBord(3, -316, 520), panneaux: [["TWO CROWS", v(L.corbeaux)], ["MERCER STATION", v(L.mercer)], ["DEL LOBO ROCK", v(L.delLobo)], ["ARMADILLO", VILLE]] },
   { p: auBord(4, -770, 600), panneaux: [["MERCER STATION", v(L.mercer)], ["FORT MERCER", v(L.fort)], ["ARMADILLO", VILLE]] },
   { p: auBord(7, -900, 100), panneaux: [["ODD FELLOW'S REST", v(L.cimetiere)], ["RIDGEWOOD FARM", v(L.ferme)], ["ARMADILLO", VILLE]] },
-  { p: auBord(0, 600, -130), panneaux: [["MACFARLANE'S RANCH", v(L.ranch)], ["ARMADILLO", VILLE]] },
-  { p: auBord(1, 175, -290), panneaux: [["HANGING ROCK", v(L.pendu)], ["PIKE'S BASIN", [1000, -420]], ["ARMADILLO", VILLE]] },
-  { p: auBord(2, 290, 190), panneaux: [["COOT'S CHAPEL", v(L.chapelle)], ["ARMADILLO", VILLE]] },
-  { p: auBord(5, -250, -410), panneaux: [["TWIN ROCKS", v(L.jumeauxA)], ["ARMADILLO", VILLE]] },
+  { p: auBord(1, 545, -292), panneaux: [["MACFARLANE'S RANCH", v(L.ranch)], ["PIKE'S BASIN", v(L.pike)], ["ARMADILLO", VILLE]] },
+  { p: auBord(1, 300, -312, -1), panneaux: [["HANGING ROCK", v(L.pendu)], ["MACFARLANE'S RANCH", v(L.ranch)], ["ARMADILLO", VILLE]] },
+  { p: auBord(2, 372, 175), panneaux: [["COOT'S CHAPEL", v(L.chapelle)], ["ARMADILLO", VILLE]] },
+  { p: auBord(5, -334, -421), panneaux: [["TWIN ROCKS", v(L.jumeauxA)], ["ARMADILLO", VILLE]] },
 ];
 
 // ---------------------------------------------------------------------------------------- le télégraphe
@@ -95,12 +98,14 @@ export function poteauxDeLaVoie() {
   }
   return out;
 }
-/* Le long de la route de l'est : la ligne de la grande rue continue vers MacFarlane's Ranch, côté nord, à sept mètres du milieu, un poteau tous les 46 m.
-   Dans le jeu, le fil suit les routes autant que la voie ; c'est lui qui dit, de loin, où va la route. */
+/* Le long de la grande route de l'est : la ligne de la grande rue continue, côté nord (côté falaise, quand elle la longe), à sept mètres du milieu,
+   un poteau tous les 46 m, jusqu'au bout de la route. Dans le jeu, le fil suit les routes autant que la voie ; c'est lui qui dit, de loin, où va la route. */
 export function poteauxDeLEst() {
   if (!REGLAGES_ROUTES.telegraphe.v) return [];
-  const out = [];
-  for (let s = 34; ; s += 46) {
+  const out = [], p = ROUTES[0].p;
+  let long = 0;
+  for (let k = 1; k < p.length; k += 1) long += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]);
+  for (let s = 34; s < long - 20; s += 46) {
     const q = aLaDistance(0, s);
     if (!q || q.x > 1440) break;
     // Côté nord : à gauche quand on va vers l'est (z vers le sud).
@@ -114,11 +119,12 @@ export function poteauxDeLEst() {
 // Un nombre au hasard, toujours le même.
 const alea = (graine) => { let g = graine; return () => { g = (g * 16807) % 2147483647; return g / 2147483647; }; };
 
-/* La cabane du chemin de Coot's : dans le jeu, quelques cabanes isolées entre la route de l'est et celle de la chapelle, au sud-est de la ville.
-   Une cabane de planches, son appentis, un petit corral, le bois coupé, les latrines, un abreuvoir. Tournée vers le chemin.
+/* La cabane du chemin de Coot's : dans le jeu, quelques cabanes isolées le long du chemin de la chapelle, au sud-est de la ville (carte de RDR2 : les
+   petits carrés à l'ouest du chemin, à 120 m de la grande route). Une cabane de planches, son appentis, un petit corral, le bois coupé, les latrines,
+   un abreuvoir. Tournée vers le chemin.
    Son repère : x en travers, z de l'avant (négatif, côté porte) vers l'arrière ; a la tourne (comme rotation.y), y est son sol. */
 export const CABANE = (() => {
-  const q = surRoute(2, 262, 100);
+  const q = surRoute(2, 352, 112);
   // À l'ouest du chemin, entre lui et la traverse : la porte le regarde, à vingt-quatre mètres.
   const x = q.x - q.uz * 24, z = q.z + q.ux * 24;
   const dx = q.x - x, dz = q.z - z;
@@ -144,16 +150,16 @@ export const dansCabane = (x, z) => {
 
 // Les abreuvoirs des carrefours : une auge de planches sur ses pieds, pour les chevaux des voyageurs.
 export const ABREUVOIRS = [
-  { p: auBordDe(0, 222, -27, -6.4), a: 0 },
+  { p: auBordDe(0, 262, 19, 6.4), a: -0.25 },
   { p: auBordDe(9, -44, -230, 5.8), a: 1.5 },
-  { p: auBordDe(3, -130, 420, -6), a: 1.1 },
+  { p: auBordDe(3, -170, 312, -6.4), a: 1.2 },
 ].map(({ p, a }) => ({ x: p[0], z: p[1], a }));
 
 /* Les carcasses : une vache ou un cheval tombés au bord du chemin, ce qu'il en reste. Seulement là où l'on marche, et pas près de la ville. */
 export function carcasses() {
   if (!REGLAGES_ROUTES.carcasses.v) return [];
   const r = alea(7717);
-  return [[0, 760, -186, 9], [2, 300, 230, -8], [3, -175, 485, 8.5], [9, -10, -300, 8], [1, 450, -410, -9], [4, -420, 500, 8]].map(([i, x, z, d]) => {
+  return [[0, 700, 205, 9], [2, 385, 212, -8], [3, -300, 440, 8.5], [9, -20, -320, 8], [1, 455, -335, -9], [4, -480, 571, 8]].map(([i, x, z, d]) => {
     const [px, pz] = auBordDe(i, x, z, d);
     return { x: px, z: pz, a: r() * 6.283, cheval: r() < 0.35 };
   });
@@ -168,6 +174,7 @@ export function clotureDuBout() {
     const x = BOUT_EST - 1.5 + Math.sin(z * 0.013) * 1.2;
     pts.push([x, z]);
   }
-  const route = surRoute(0, BOUT_EST, -320);
-  return { pts, barriere: { z: route.z, l: ROUTES[0].l + 2.4 } };
+  // La barrière est sur la route de MacFarlane (1) : c'est elle qui passe le bout des terres ; la grande route (0) reste au pied de la falaise.
+  const route = surRoute(1, BOUT_EST, -320);
+  return { pts, barriere: { z: route.z, l: ROUTES[1].l + 2.4 } };
 }

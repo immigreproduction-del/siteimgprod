@@ -819,7 +819,8 @@ function abords() {
       }
     }
   };
-  const [est, , , , , , , ouest] = R.LIGNES.ROUTES;
+  // Les terres de MacFarlane : le long de la route du ranch (1), sur les hautes terres. À l'ouest, celles d'Odd Fellow's Rest.
+  const [, est, , , , , , ouest] = R.LIGNES.ROUTES;
   cloture(est, (x) => x > 1130 && x < 1270, 1);
   cloture(est, (x) => x > 1310 && x < 1450, 1);
   cloture(est, (x) => x > 1180 && x < 1420, -1);
@@ -864,9 +865,9 @@ function abords() {
     const a = ro.p[Math.max(0, m - 1)], b = ro.p[Math.min(ro.p.length - 1, m + 1)], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [ro.p[m][0] - ((b[1] - a[1]) / n) * d, ro.p[m][1] + ((b[0] - a[0]) / n) * d];
   };
-  epave(...bord(0, 300, -38, 7.5), 0.5);
-  epave(...bord(3, -150, 450, -7), 2);
-  epave(...bord(4, -560, 532, 8), 4.1);
+  epave(...bord(0, 300, 28, 7.5), 0.5);
+  epave(...bord(3, -240, 392, -7), 2);
+  epave(...bord(4, -560, 560, 8), 4.1);
   return K.fusionner(racine);
 }
 
