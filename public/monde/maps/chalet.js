@@ -1320,7 +1320,8 @@
     READER.person.body.sit = true;
     const sleeping = readerAsleep(t);
     const s = scaleAt(LANE.mezz);
-    add(LANE.mezz, 1110 - 44 * s, 432 - (topOf(READER.person) + 30) * s / K, 1110 + 44 * s, 440, (ctx) => {
+    // Sa boîte descend jusqu'aux pattes et à la queue : la rambarde repasse devant elles, comme devant un joueur assis.
+    add(LANE.mezz, 1110 - 64 * s, 432 - (topOf(READER.person) + 30) * s / K, 1110 + 50 * s, 432 + 30 * s / K, (ctx) => {
       drawPerson(ctx, READER, 1110, 432 + (sleeping ? 4 : 0), s, now);
       if (sleeping) snores(ctx, P(1110), P(432) - topOf(READER.person) * s, s, now);
       else {
@@ -1779,6 +1780,91 @@
       glow(c, POT.x + Math.sin(p * 6 + i) * 14, POT.y - 60 - p * 90, 14 + p * 20, 0.28 * (1 - p), SNOW);
     }
   }
+  // L'ardoise derrière le comptoir : la carte du chalet, écrite à la craie (les vrais plats et leurs prix en Kafpoints),
+  // une montagne et un flocon griffonnés. Dessinée une fois sur une petite toile, posée sur le noir du tableau.
+  const BOARD = { x: 722, y: 503, w: 166, h: 113 };
+  const BOARD_K = 3;
+  const MENU = [["Fondue", 12], ["Raclette", 12], ["Tartiflette", 10], ["Croûte", 8], ["Tarte myrt.", 4], ["Chocolat", 5], ["Vin chaud", 7], ["Génépi", 8]];
+  let boardArt = null;
+  function chalkBoard() {
+    const canvas = document.createElement("canvas");
+    canvas.width = BOARD.w * BOARD_K;
+    canvas.height = BOARD.h * BOARD_K;
+    const c = canvas.getContext("2d");
+    c.scale(BOARD_K, BOARD_K);
+    const hand = '"Segoe Print", "Comic Sans MS", "Chalkboard SE", "Marker Felt", cursive';
+    const chalk = "rgba(238, 236, 226, .9)";
+    c.fillStyle = chalk;
+    c.strokeStyle = chalk;
+    c.lineCap = "round";
+    c.textBaseline = "alphabetic";
+    // Le titre, souligné d'un trait qui tremble.
+    c.save();
+    c.translate(BOARD.w / 2, 20);
+    c.rotate(-0.03);
+    c.font = `700 17px ${hand}`;
+    c.textAlign = "center";
+    c.fillText("La carte", 0, 0);
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(-38, 5);
+    c.quadraticCurveTo(0, 8, 40, 3);
+    c.stroke();
+    c.restore();
+    // Deux colonnes : le plat, et son prix en KP.
+    c.font = `600 8.6px ${hand}`;
+    MENU.forEach(([name, cost], i) => {
+      const col = i < 4 ? 0 : 1;
+      const x = 8 + col * 80;
+      const y = 42 + (i % 4) * 15 + col * 1.5;
+      c.save();
+      c.translate(x, y);
+      c.rotate(-0.015 + rand(i + 3) * 0.03);
+      c.textAlign = "left";
+      c.fillText(name, 0, 0);
+      c.textAlign = "right";
+      c.fillText(`${cost}`, 72, 0);
+      c.restore();
+    });
+    // Une petite montagne et un flocon, dans les coins.
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.moveTo(8, 108);
+    c.lineTo(20, 94);
+    c.lineTo(26, 101);
+    c.lineTo(33, 90);
+    c.lineTo(46, 108);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(29, 95);
+    c.lineTo(33, 90);
+    c.lineTo(37, 96);
+    c.stroke();
+    c.save();
+    c.translate(150, 101);
+    for (let k = 0; k < 3; k += 1) {
+      c.rotate(Math.PI / 3);
+      c.beginPath();
+      c.moveTo(-6, 0);
+      c.lineTo(6, 0);
+      c.stroke();
+    }
+    c.restore();
+    c.font = `600 7px ${hand}`;
+    c.textAlign = "center";
+    c.fillText("prix en KP", BOARD.w / 2 + 6, 106);
+    // Le grain de la craie : des petits trous au hasard.
+    c.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < 900; i += 1) {
+      c.globalAlpha = 0.25 + rand(i * 7.3) * 0.5;
+      c.fillRect(rand(i * 1.7) * BOARD.w, rand(i * 2.9 + 5) * BOARD.h, 0.7, 0.7);
+    }
+    return canvas;
+  }
+  function drawBoard(c) {
+    if (!boardArt) boardArt = chalkBoard();
+    c.drawImage(boardArt, BOARD.x, BOARD.y, BOARD.w, BOARD.h);
+  }
   // La cloche de vache, pendue sous la mezzanine à sa courroie brodée, au-dessus du tas de bûches.
   const BELL = { x: 1594, y: 558 };
   function drawBell(c, t) {
@@ -1930,6 +2016,7 @@
         for (const [m, angle] of hung) drawCut(c, m, angle, off);
         c.globalAlpha = 1;
       }
+      drawBoard(c);
       drawBell(c, t);
       drawPhono(c, t);
       drawSteam(c, t);
