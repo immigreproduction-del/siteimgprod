@@ -2035,7 +2035,9 @@
     for (const person of crowd) {
       const b = person.body;
       const lane = b.y / K;
-      if (b.aisle && !b.hop && !b.sit && lane > BACK_MIN) any = floorShadow(c, sprite, b.x / K, lane, scaleAt(lane), n) || any;
+      // Derrière la table ou le coin salon, les pieds sont cachés : pas d'ombre (elle tomberait sur le meuble).
+      const hidden = COLS.some((f) => b.x / K >= f.x1 && b.x / K <= f.x2 && lane < f.y2);
+      if (b.aisle && !b.hop && !b.sit && !hidden && lane > BACK_MIN) any = floorShadow(c, sprite, b.x / K, lane, scaleAt(lane), n) || any;
     }
     if (serverPos.lane > BACK_MIN) any = floorShadow(c, sprite, serverPos.x, serverPos.lane, serverPos.s, n) || any;
     return any;
