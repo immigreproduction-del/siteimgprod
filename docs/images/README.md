@@ -75,3 +75,4 @@ Les modèles 3D donnés ne sont pas ici. Ce sont des fichiers FBX sans texture, 
 | 56 | 2026-11-07 | `retours/2026-11-07/56-caisses-sans-collision.webp` | Caisses sans collision : le perso passe au travers (d'autres objets aussi) |
 | 57 | 2026-11-07 | `retours/2026-11-07/57-saloon-etage-jour-dans-les-murs.webp` | Saloon, 1er étage après l'escalier : du jour passe dans les murs |
 | 58 | 2026-11-07 | `retours/2026-11-07/58-saloon-chambre-ombres-instables.webp` | Chambre du saloon : ombre instable sous la chaise, sur le sol et dans les cadres de fenêtres |
+| 59 | 2026-11-07 | `retours/2026-11-07/59-tunnel-sortie.webp` | Sortie du tunnel d'arrivée en train : portail en planches plaqué sur la falaise, parois peintes étirées, pont à chevalets coupé net |
