@@ -516,21 +516,6 @@ const LUM_FS = /* glsl */`
 `;
 
 // ---------------------------------------------------------------------------------------- les lumières locales : une sphère par lumière, qui n'allume que les pixels qu'elle touche
-const LUMIERE_VS = /* glsl */`
-  attribute vec4 aPos;   // où, et son rayon
-  attribute vec4 aCoul;  // sa couleur, et sa phase (le tremblement de la flamme)
-  attribute vec4 aFen;   // la normale de la fenêtre, et sa demi-largeur (0 : une lampe ; -1 : un phare, qui éclaire vers aFen.xyz)
-  attribute vec4 aFen2;  // sa demi-hauteur, les croisillons (x, y), et le recul de la source ; un phare : le cône (cos dedans, cos dehors) et sa portée ; w, pour une lampe ou un phare : 1 s'il bouge
-  varying vec4 vPos; varying vec4 vCoul; varying vec4 vFen; varying vec4 vFen2;
-  void main() {
-    vPos = aPos; vCoul = aCoul; vFen = aFen; vFen2 = aFen2;
-    // Un phare n'éclaire que devant lui : sa boule est poussée en avant, deux fois plus petite (deux fois moins de pixels à passer).
-    vec3 centre = aPos.xyz;
-    float rayon = aPos.w * 1.2;
-    if (aFen.w < 0.0) { centre += aFen.xyz * aPos.w * 0.5; rayon = aPos.w * 0.75; }
-    gl_Position = projectionMatrix * viewMatrix * vec4(position * rayon + centre, 1.0);
-  }
-`;
 /* La flamme. Elle respire lentement, ne frémit que par moments, et elle bouge : la source se déplace de quelques centimètres et sa lueur n'est pas la même dans toutes les directions.
    La lumière ne pulse donc plus d'un bloc depuis un point fixe : la flaque change un peu de forme, les ombres remuent à peine. a : la phase propre à chaque lampe. */
 const FLAMME = /* glsl */`
@@ -547,6 +532,39 @@ const FLAMME = /* glsl */`
     return 1.0 + 0.055 * sin(dot(L, vec3(2.3, 1.1, -1.7)) * 2.6 + t * 0.9 + a * 1.7) + 0.035 * sin(dot(L, vec3(-1.3, 2.1, 1.9)) * 4.3 - t * 1.37 + a * 4.1);
   }
 `;
+const LUMIERE_VS = /* glsl */`
+  attribute vec4 aPos;   // où, et son rayon
+  attribute vec4 aCoul;  // sa couleur, et sa phase (le tremblement de la flamme)
+  attribute vec4 aFen;   // la normale de la fenêtre, et sa demi-largeur (0 : une lampe ; -1 : un phare, qui éclaire vers aFen.xyz)
+  attribute vec4 aFen2;  // sa demi-hauteur, les croisillons (x, y), et le recul de la source ; un phare : le cône (cos dedans, cos dehors) et sa portée ; w, pour une lampe ou un phare : 1 s'il bouge
+  uniform float uTemps;
+  varying vec4 vPos; varying vec4 vCoul; varying vec4 vFen; varying vec4 vFen2;
+  /* Le souffle de la flamme (sa force, et de combien la source se déplace) ne dépend que de l'instant et de la phase de la lampe : on le calcule ici,
+     une fois par sommet de la boule, et non plus à chaque pixel qu'elle touche (vingt sinus par pixel et par lampe, même pour ceux qu'elle n'éclaire pas). */
+  flat varying vec4 vFlamme;
+  ${FLAMME}
+  void main() {
+    vPos = aPos; vCoul = aCoul; vFen = aFen; vFen2 = aFen2;
+    vFlamme = aCoul.a > 0.0 ? vec4(flammeForce(uTemps, aCoul.a), flammeDecal(uTemps, aCoul.a)) : vec4(1.0, 0.0, 0.0, 0.0);
+    #ifdef PYRAMIDE
+    /* Une fenêtre : la source et le plan où l'on mesure l'ouverture, comme dans LUMIERE_FS. Chaque arête part de la source et passe par un coin de
+       l'ouverture élargie d'un dixième (la lumière s'éteint à 1,06) ; le fond est à la portée de la lumière, mesurée le long de la normale. */
+    vec3 nF = aFen.xyz, W = aPos.xyz, Y = vec3(0.0, 1.0, 0.0);
+    float recul = aFen2.w;
+    vec3 Lp = W - nF * recul + (aCoul.a < 0.0 ? vec3(0.25 * recul, recul * 1.15, 0.0) : vec3(0.0, -aFen2.x * 0.42, 0.0));
+    vec3 uF = normalize(cross(Y, nF));
+    vec3 o = Lp - W + nF * recul;
+    vec3 arete = nF * recul + uF * (position.x * 1.1 * aFen.w - dot(o, uF)) + Y * (position.y * 1.1 * aFen2.x - o.y);
+    gl_Position = projectionMatrix * viewMatrix * vec4(Lp + arete * (position.z * (aPos.w + 0.05) / recul), 1.0);
+    return;
+    #endif
+    // Un phare n'éclaire que devant lui : sa boule est poussée en avant, deux fois plus petite (deux fois moins de pixels à passer).
+    vec3 centre = aPos.xyz;
+    float rayon = aPos.w * 1.2;
+    if (aFen.w < 0.0) { centre += aFen.xyz * aPos.w * 0.5; rayon = aPos.w * 0.75; }
+    gl_Position = projectionMatrix * viewMatrix * vec4(position * rayon + centre, 1.0);
+  }
+`;
 const LUMIERE_FS = /* glsl */`
   ${FONCTIONS}
   ${FLAMME}
@@ -555,6 +573,7 @@ const LUMIERE_FS = /* glsl */`
   uniform vec3 uCam;
   uniform float uTemps, uPas, uCel, uDirect;
   varying vec4 vPos; varying vec4 vCoul; varying vec4 vFen; varying vec4 vFen2;
+  flat varying vec4 vFlamme;
   uniform mat4 uPV;
   // Ce que l'ombre retire de la lumière : il s'accumule d'une image à l'autre (OMBRE_L_FS), la lumière elle-même reste celle de l'instant.
   layout(location = 1) out highp vec4 gOmbre;
@@ -563,46 +582,61 @@ const LUMIERE_FS = /* glsl */`
      Plus loin, l'un passe et l'autre non : la pénombre s'élargit d'elle-même. Ce qui est loin devant le rayon (vu de l'œil) n'est pas sur son chemin : ça ne compte pas,
      sinon l'ombre d'une chaise changeait de forme quand on tournait autour. */
   float occulte(vec3 P, vec3 N, vec3 Lp, float bruit) {
-    if (uPas < 1.0) return 1.0;
+    #if NB_PAS_L < 1
+    return 1.0;
+    #else
     P += N * 0.02;
     vec3 w = normalize(Lp - P);
     vec3 u = normalize(cross(w, abs(w.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 v = cross(w, u);
     float t0 = 0.03 / max(length(Lp - P), 0.1);
+    // La projection est linéaire : un pas entre le point éclairé et la flamme se projette entre leurs deux projections. Deux produits par rayon, au lieu d'un par pas.
+    vec4 cP = uPV * vec4(P, 1.0);
     float vu = 0.0;
-    for (float r = 0.0; r < 2.0; r += 1.0) {
-      float a = (bruit + r * 0.5) * 6.2831853;
+    for (int r = 0; r < 2; r += 1) {
+      float a = (bruit + float(r) * 0.5) * 6.2831853;
       vec3 S = Lp + (u * cos(a) + v * sin(a)) * 0.14;
+      vec4 cS = uPV * vec4(S, 1.0);
+      float dec = fract(bruit * 1.618 + float(r) * 0.5);
+      /* Les profondeurs de tout le rayon d'abord, d'un seul coup : la carte graphique les attend ensemble, et non plus l'une après l'autre (chaque
+         lecture attendait la précédente, pour savoir s'il fallait continuer). La marche elle-même, avec ses arrêts, est la même. */
+      float zs[NB_PAS_L], cw[NB_PAS_L], hors[NB_PAS_L];
+      for (int i = 0; i < NB_PAS_L; i += 1) {
+        float s = (float(i) + dec) / float(NB_PAS_L);
+        vec4 c = mix(cP, cS, mix(t0, 0.92, s * s));
+        vec2 uvR = c.xy / c.w * 0.5 + 0.5;
+        hors[i] = uvR.x < 0.0 || uvR.x > 1.0 || uvR.y < 0.0 || uvR.y > 1.0 ? 1.0 : 0.0;
+        zs[i] = texture2D(tProf, uvR).r;
+        cw[i] = c.w;
+      }
       float vis = 1.0;
-      float dec = fract(bruit * 1.618 + r * 0.5);
-      for (float i = 0.0; i < uPas; i += 1.0) {
-        float s = (i + dec) / uPas;
-        vec3 Q = mix(P, S, mix(t0, 0.92, s * s));
-        vec4 c = uPV * vec4(Q, 1.0);
-        vec2 uv = c.xy / c.w * 0.5 + 0.5;
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
-        float e = c.w - 1.0 / izDe(texture2D(tProf, uv).r);
+      for (int i = 0; i < NB_PAS_L; i += 1) {
+        if (hors[i] > 0.5) break;
+        float e = cw[i] - 1.0 / izDe(zs[i]);
         vis = min(vis, 1.0 - smoothstep(0.03, 0.08, e) * (1.0 - smoothstep(0.4, 0.8, e)));
         if (vis < 0.01) break;
       }
       vu += vis;
     }
     return mix(0.1, 1.0, vu * 0.5);
+    #endif
   }
   void main() {
     vec2 uv = gl_FragCoord.xy / uRes;
     float d = texture2D(tProf, uv).r;
     if (d >= 0.99999) discard;
-    vec4 nr = texture2D(tNorm, uv);
-    if (dot(nr.xyz, nr.xyz) < 0.01) discard;
-    vec3 N = normalize(nr.xyz);
     vec3 P = mondeDe(uv, d);
     vec3 Lp = vPos.xyz;
     float R = vPos.w;
+    /* Une source n'éclaire rien au-delà de son rayon (k1 s'y annule) : tout ce qui ne dépend que de la profondeur se décide d'abord, et la normale, la
+       couleur, l'ombre ne sont lues que pour les pixels vraiment éclairés. Une lampe ou un phare : dès le début (la flamme ne déplace la source que de
+       deux centimètres). */
+    vec3 loinL = P - Lp;
+    if (vFen.w <= 0.0 && dot(loinL, loinL) > (R + 0.05) * (R + 0.05)) discard;
     float flamme = 1.0;
     if (vCoul.a > 0.0) {
-      flamme = flammeForce(uTemps, vCoul.a);
-      Lp += flammeDecal(uTemps, vCoul.a);
+      flamme = vFlamme.x;
+      Lp += vFlamme.yzw;
     }
     float masque = 1.0;
     if (vFen.w > 0.0) {
@@ -629,8 +663,9 @@ const LUMIERE_FS = /* glsl */`
     vec3 Lv = Lp - P;
     float dist = length(Lv);
     if (dist > R * 1.1) discard;
+    float k1 = clamp(1.0 - (dist * dist) / (R * R), 0.0, 1.0);
+    if (k1 <= 0.0) discard;
     vec3 L = Lv / dist;
-    if (vCoul.a > 0.0) flamme *= flammeForme(L, uTemps, vCoul.a);
     // Le phare : son réflecteur rassemble la flamme dans un cône. Elle porte loin dans l'axe (portée), et le bord du cône est franc mais doux.
     float portee = 0.42;
     if (vFen.w < 0.0) {
@@ -638,7 +673,10 @@ const LUMIERE_FS = /* glsl */`
       if (masque <= 0.001) discard;
       portee *= vFen2.z;
     }
-    float k1 = clamp(1.0 - (dist * dist) / (R * R), 0.0, 1.0);
+    vec4 nr = texture2D(tNorm, uv);
+    if (dot(nr.xyz, nr.xyz) < 0.01) discard;
+    vec3 N = normalize(nr.xyz);
+    if (vCoul.a > 0.0) flamme *= flammeForme(L, uTemps, vCoul.a);
     float att = k1 * k1 / (1.9 + dist * dist * portee);
     float nl = smoothstep(-0.12, 0.55, dot(N, L));
     float force = att * nl * masque;
@@ -717,14 +755,23 @@ const HALO_FS = /* glsl */`
   varying vec4 vPos; varying vec4 vCoul; varying vec4 vFen; varying vec4 vFen2;
   void main() {
     vec2 uv = gl_FragCoord.xy / uRes;
+    vec3 Lp = vPos.xyz;
+    if (vFen.w > 0.0) Lp += vFen.xyz * 0.6;
+    vec3 q = uCam - Lp;
+    {
+      /* Un regard qui passe loin de la lampe n'en reçoit rien (la lueur s'éteint à 0,7 fois son rayon ; un phare, hors de sa boule et loin de son verre) :
+         la direction du regard ne dépend que du pixel, on l'écarte donc avant de lire la profondeur. Une marge couvre l'arrondi. */
+      vec3 v0 = normalize(mondeDe(uv, 1.0) - uCam);
+      float b0 = dot(v0, q);
+      float s0 = dot(q, q) - b0 * b0;
+      float bout = vFen.w < 0.0 ? max(1.4, vPos.w * vPos.w) : vPos.w * vPos.w * 0.5;
+      if (s0 > bout + 0.01 + dot(q, q) * 1e-4) discard;
+    }
     float d = texture2D(tProf, uv).r;
     vec3 P = mondeDe(uv, d);
     vec3 v = P - uCam;
     float tMax = length(v);
     v /= tMax;
-    vec3 Lp = vPos.xyz;
-    if (vFen.w > 0.0) Lp += vFen.xyz * 0.6;
-    vec3 q = uCam - Lp;
     float b = dot(v, q);
     float s = max(dot(q, q) - b * b, 0.03);
     float ss = sqrt(s);
@@ -1474,7 +1521,6 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   // Les trois toiles des matières : 0, ce qui brille par soi-même (et si l'on y met de l'encre) ; 1, la couleur (et le numéro de la matière) ; 2, l'orientation (et le poli).
   const rtG = new THREE.WebGLRenderTarget(2, 2, { count: 3, type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, depthTexture: profondeur, generateMipmaps: false });
   const rtProf = new THREE.WebGLRenderTarget(2, 2, { format: THREE.RedFormat, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
-  const rtProf2 = rtProf.clone();
   const rtCiel = flottant(2, 2);
   const rtLum = flottant(2, 2);
   const rtComp = flottant(2, 2, { depthBuffer: true, depthTexture: profondeur });
@@ -1493,7 +1539,10 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   NOIR.needsUpdate = true;
 
   const commun = { tProf: { value: rtProf.texture }, uInvPV: { value: new THREE.Matrix4() }, uNear: { value: 0.5 }, uFar: { value: 8000 }, uImage: { value: 0 } };
-  const communApres = { ...commun, tProf: { value: rtProf2.texture } };
+  /* Après ce qui est transparent, la profondeur (persos compris) est lue telle quelle : plus rien ne s'y dessine jusqu'à l'image suivante. Avant, on la
+     recopiait d'abord dans une toile à part, une passe plein écran de plus (33 Mo lus et écrits en 4K). Avant les transparents, la copie reste : ils
+     se dessinent dans cette profondeur tout en lisant celle du décor (la fumée qui se fond dans ce qu'elle touche). */
+  const communApres = { ...commun, tProf: { value: profondeur } };
   const mCopie = plein(COPIE_PROF_FS, { tSrc: { value: profondeur } });
   const mCopieCoul = plein("uniform sampler2D tSrc; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tSrc, vUv); }", { tSrc: { value: null } });
 
@@ -1570,19 +1619,53 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
 
   // Les lumières locales.
   const MAX = 256;
-  const geoL = new THREE.InstancedBufferGeometry();
   const ico = new THREE.IcosahedronGeometry(1, 1);
-  geoL.index = ico.index;
-  geoL.setAttribute("position", ico.attributes.position);
-  const aPos = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
-  const aCoul = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
-  const aFen = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
-  const aFen2 = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
-  for (const [n, a] of [["aPos", aPos], ["aCoul", aCoul], ["aFen", aFen], ["aFen2", aFen2]]) { a.setUsage(THREE.DynamicDrawUsage); geoL.setAttribute(n, a); }
+  /* La pyramide d'une fenêtre : sa pointe à la source (derrière la vitre), ses arêtes par les coins de l'ouverture (un peu plus large que ce que la
+     lumière en laisse passer), son fond à la portée de la lumière. x, y : le coin (-1 ou 1), z : 0 à la pointe, 1 au fond (voir LUMIERE_VS). */
+  const pyramide = new THREE.BufferGeometry();
+  {
+    const C = [[0, 0, 0], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]];
+    const T = [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1], [1, 2, 3], [1, 3, 4]];
+    const pos = [];
+    // Chaque face tournée vers le dehors (on dessine les faces arrière, comme pour les boules).
+    for (const t of T) {
+      const [a, b, c] = t.map((i) => new THREE.Vector3(...C[i]));
+      const n = b.clone().sub(a).cross(c.clone().sub(a));
+      const m = a.clone().add(b).add(c).multiplyScalar(1 / 3).sub(new THREE.Vector3(0, 0, 0.6));
+      for (const p of n.dot(m) > 0 ? [a, b, c] : [a, c, b]) pos.push(p.x, p.y, p.z);
+    }
+    pyramide.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  }
+  /* Trois lots. Les lampes : tout ce qu'elles éclairent tient dans leur boule. Les fenêtres : dans leur pyramide, bien plus petite que leur boule
+     (le faisceau qui passe par la vitre). Les deux ne sont donc dessinées que là où leur volume passe derrière le décor : le test de profondeur sur
+     leurs faces arrière écarte d'avance les pixels plus loin qu'elles, qui n'en recevaient rien. Les phares (et une fenêtre qui ne serait pas
+     d'aplomb) : leur boule ne contient pas tout ce qu'ils éclairent, ils passent partout, comme avant. Les lueurs dans l'air (HALO_FS) gardent les
+     boules, pour tous. */
+  const lot = (base) => {
+    const faire = (forme) => {
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.index = forme.index;
+      geo.setAttribute("position", forme.attributes.position);
+      geo.instanceCount = 0;
+      return geo;
+    };
+    const L = { geo: faire(base) };
+    L.geoH = base === ico ? L.geo : faire(ico);
+    for (const n of ["aPos", "aCoul", "aFen", "aFen2"]) {
+      L[n] = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4);
+      L[n].setUsage(THREE.DynamicDrawUsage);
+      L.geo.setAttribute(n, L[n]);
+      if (L.geoH !== L.geo) L.geoH.setAttribute(n, L[n]);
+    }
+    return L;
+  };
+  const lots = [lot(ico), lot(pyramide), lot(ico)];
+  let nLampes = 0;
   const addition = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, side: THREE.BackSide, toneMapped: false };
   const uL = { ...commun, tAlbedo: { value: rtG.textures[1] }, tNorm: { value: rtG.textures[2] }, uRes: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() }, uTemps: uLum.uTemps, uPas: { value: q.ssombres }, uPV: { value: new THREE.Matrix4() }, uCel: uLum.uCel, uDirect: { value: 1 } };
   // L'ombre des lampes, à part : la lumière sans ombre et ce que l'ombre en retire (deux toiles), puis ce qu'on en retient d'une image à l'autre.
-  const rtLampes = new THREE.WebGLRenderTarget(2, 2, { count: 2, type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
+  // Elle porte la profondeur du décor (lue, jamais écrite) : le test des boules des lampes s'y fait.
+  const rtLampes = new THREE.WebGLRenderTarget(2, 2, { count: 2, type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, depthTexture: profondeur, generateMipmaps: false });
   let rtOmbreL = [flottant(2, 2), flottant(2, 2)];
   let ombreLSuite = false;
   const pvJPrec = new THREE.Matrix4();
@@ -1590,13 +1673,19 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   const mOmbreL = plein(OMBRE_L_FS, { ...commun, tLampes: { value: rtLampes.textures[0] }, tOmbre: { value: rtLampes.textures[1] }, tHist: { value: null }, uPVPrec: { value: pvJPrec }, uRes: uL.uRes, uDebut: { value: 1 }, uMelange: { value: 0.1 }, uMarge: { value: 0.5 } });
   const mLampesPlus = plein(LAMPES_PLUS_FS, { tLampes: { value: rtLampes.textures[0] }, tOmbreL: { value: null } });
   Object.assign(mLampesPlus, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
-  const mL = new THREE.ShaderMaterial({ vertexShader: LUMIERE_VS, fragmentShader: LUMIERE_FS, uniforms: uL, ...addition });
-  const volumes = new THREE.Mesh(geoL, mL);
-  volumes.frustumCulled = false;
-  const sceneL = new THREE.Scene();
-  sceneL.add(volumes);
+  // Le nombre de pas des ombres des lampes est fixé à la compilation (la qualité le change : voir reglerQualite).
+  const mL = new THREE.ShaderMaterial({ vertexShader: LUMIERE_VS, fragmentShader: LUMIERE_FS, uniforms: uL, defines: { NB_PAS_L: q.ssombres }, ...addition });
+  const mLP = new THREE.ShaderMaterial({ vertexShader: LUMIERE_VS, fragmentShader: LUMIERE_FS, uniforms: uL, defines: { NB_PAS_L: q.ssombres }, ...addition, depthTest: true, depthFunc: THREE.GreaterEqualDepth });
+  const mLF = new THREE.ShaderMaterial({ vertexShader: LUMIERE_VS, fragmentShader: LUMIERE_FS, uniforms: uL, defines: { NB_PAS_L: q.ssombres, PYRAMIDE: 1 }, ...addition, depthTest: true, depthFunc: THREE.GreaterEqualDepth });
   const uH = { ...communApres, uRes: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() }, uHalo: { value: 0.018 } };
   const mHalo = new THREE.ShaderMaterial({ vertexShader: LUMIERE_VS, fragmentShader: HALO_FS, uniforms: uH, ...addition });
+  const maillage = (geo, m) => { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; return o; };
+  const volumes = [maillage(lots[0].geo, mLP), maillage(lots[1].geo, mLF), maillage(lots[2].geo, mL)];
+  const volumesH = lots.map((L) => maillage(L.geoH, mHalo));
+  const sceneL = new THREE.Scene();
+  sceneL.add(...volumes);
+  const sceneH = new THREE.Scene();
+  sceneH.add(...volumesH);
 
   const ombres = { gestion: null };
   const pvSans = new THREE.Matrix4(), pvJ = new THREE.Matrix4();
@@ -1616,6 +1705,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       mVol = q.vol ? faireVol(q.vol) : null;
       mLum = faireLum();
       uL.uPas.value = q.ssombres;
+      for (const m of [mL, mLP, mLF]) { m.defines.NB_PAS_L = q.ssombres; m.needsUpdate = true; }
       obj.echelleAvant = obj.echelleAvant || 1;
       this.redim(W / (obj.echelleAvant || 1), H / (obj.echelleAvant || 1));
     },
@@ -1627,7 +1717,6 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       rtG.setSize(W, H);
       rtComp.setSize(W, H);
       rtProf.setSize(W, H);
-      rtProf2.setSize(W, H);
       rtLum.setSize(W, H);
       rtAir.setSize(W, H);
       rtHist[0].setSize(W, H);
@@ -1670,31 +1759,40 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
        un phare : cone: [x, y, z] (où il éclaire, unitaire), ouverture: [demi-angle franc, demi-angle du bord], portee (1 : comme une lampe ; moins : plus loin). */
     lumieres(lampes) {
       const n = Math.min(MAX, lampes.length);
+      const nb = [0, 0, 0];
       // Ce qui a bougé depuis la fois d'avant : une lampe qui n'est plus à sa place, mais qu'on retrouve à deux mètres près (une lampe nouvelle, en entrant dans une pièce, ne bouge pas).
       const ici = new Set(), cle = (l) => `${Math.round(l.x * 200)},${Math.round(l.y * 200)},${Math.round(l.z * 200)}`;
       const bouge = (l) => !lampesAvant.cles.has(cle(l)) && lampesAvant.pos.some(([x, y, z]) => (x - l.x) ** 2 + (y - l.y) ** 2 + (z - l.z) ** 2 < 4);
       for (let k = 0; k < n; k += 1) {
         const l = lampes[k];
         ici.add(cle(l));
-        aPos.setXYZW(k, l.x, l.y, l.z, l.r);
+        // Une fenêtre d'aplomb dans sa pyramide ; un phare, ou une fenêtre penchée, avec sa boule et sans test de profondeur.
+        const j = l.cone || (l.n && Math.abs(l.n[1]) > 1e-3) ? 2 : l.n ? 1 : 0, { aPos, aCoul, aFen, aFen2 } = lots[j];
+        // Sa place dans son lot.
+        const m = nb[j]++;
+        aPos.setXYZW(m, l.x, l.y, l.z, l.r);
         const [r, g, b] = Array.isArray(l.c) ? l.c : [l.c.r, l.c.g, l.c.b];
         const i = l.i ?? 1;
-        aCoul.setXYZW(k, r * i, g * i, b * i, l.phase ?? 0);
+        aCoul.setXYZW(m, r * i, g * i, b * i, l.phase ?? 0);
         if (l.n) {
-          aFen.setXYZW(k, l.n[0], l.n[1], l.n[2], l.hl);
-          aFen2.setXYZW(k, l.hh, l.nx ?? 1, l.ny ?? 2, l.recul ?? 1.5);
+          aFen.setXYZW(m, l.n[0], l.n[1], l.n[2], l.hl);
+          aFen2.setXYZW(m, l.hh, l.nx ?? 1, l.ny ?? 2, l.recul ?? 1.5);
         } else if (l.cone) {
-          aFen.setXYZW(k, l.cone[0], l.cone[1], l.cone[2], -1);
-          aFen2.setXYZW(k, Math.cos(l.ouverture[0]), Math.cos(l.ouverture[1]), l.portee ?? 1, bouge(l) ? 1 : 0);
+          aFen.setXYZW(m, l.cone[0], l.cone[1], l.cone[2], -1);
+          aFen2.setXYZW(m, Math.cos(l.ouverture[0]), Math.cos(l.ouverture[1]), l.portee ?? 1, bouge(l) ? 1 : 0);
         } else {
-          aFen.setXYZW(k, 0, 0, 0, 0);
-          aFen2.setXYZW(k, 0, 0, 0, bouge(l) ? 1 : 0);
+          aFen.setXYZW(m, 0, 0, 0, 0);
+          aFen2.setXYZW(m, 0, 0, 0, bouge(l) ? 1 : 0);
         }
       }
       lampesAvant.cles = ici;
       lampesAvant.pos = lampes.slice(0, n).map((l) => [l.x, l.y, l.z]);
-      aPos.needsUpdate = aCoul.needsUpdate = aFen.needsUpdate = aFen2.needsUpdate = true;
-      geoL.instanceCount = n;
+      lots.forEach((L, j) => {
+        L.aPos.needsUpdate = L.aCoul.needsUpdate = L.aFen.needsUpdate = L.aFen2.needsUpdate = true;
+        L.geo.instanceCount = L.geoH.instanceCount = nb[j];
+        volumes[j].visible = volumesH[j].visible = nb[j] > 0;
+      });
+      nLampes = n;
     },
     /* e : { temps, jour, nuit, nuages, dehors, soleilDir, soleilC, soleilL, ambCiel, ambSol, rebond, brume, brumeC, loin, lampes, bloom, dirOmbre, centre } */
     rendre(scene, camera, e, cible) {
@@ -1828,11 +1926,10 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uLum.uCielF.value = s.ciel;
       uLum.uTan.value = s.tan;
       passe(mLum, rtLum);
-      if (geoL.instanceCount > 0 && (e.lampes > 0.01 || (e.tunnel ?? 0) > 0.01)) {
+      if (nLampes > 0 && (e.lampes > 0.01 || (e.tunnel ?? 0) > 0.01)) {
         uL.uCel.value = dehors ? s.cel : s.cel * 0.45;
         uL.uCam.value.copy(camera.position);
         uL.uPV.value.copy(pvJ);
-        volumes.material = mL;
         if (uL.uPas.value >= 1) {
           // Les ombres des lampes se moyennent dans le temps (voir OMBRE_L_FS).
           uL.uDirect.value = 0;
@@ -1903,7 +2000,6 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       renderer.setRenderTarget(rtComp);
       renderer.render(scene, camera);
       camera.layers.set(0);
-      passe(mCopie, rtProf2);
 
       // L'air.
       uAir.uVolOk.value = 0;
@@ -1922,15 +2018,13 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         uAir.uVolOk.value = 1;
       }
       uAir.uHalosOk.value = 0;
-      if (geoL.instanceCount > 0 && (e.lampes > 0.01 || (e.tunnel ?? 0) > 0.01) && vol > 0.01 && q.vol) {
+      if (nLampes > 0 && (e.lampes > 0.01 || (e.tunnel ?? 0) > 0.01) && vol > 0.01 && q.vol) {
         renderer.setRenderTarget(rtHalos);
         renderer.setClearColor(0x000000, 1);
         renderer.clear(true, false, false);
         uH.uCam.value.copy(camera.position);
         uH.uHalo.value = 0.0035 * vol * (dehors ? 1 : 0.5);
-        volumes.material = mHalo;
-        renderer.render(sceneL, camera);
-        volumes.material = mL;
+        renderer.render(sceneH, camera);
         uAir.uHalosOk.value = 1;
       }
       uAir.uCam.value.copy(camera.position);
