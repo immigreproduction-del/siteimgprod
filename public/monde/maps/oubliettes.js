@@ -835,54 +835,173 @@
     c.restore();
   }
 
-  // Les flammes des torches : trois couches qui dansent, des braises qui montent, une lueur sur le mur.
-  const flick = (t, i) => 0.82 + 0.1 * Math.sin(t * 9.3 + i * 1.7) + 0.08 * Math.sin(t * 14.1 + i * 2.9);
-  function torches(c, image, t) {
-    c.save();
-    c.globalCompositeOperation = "lighter";
+  // ---------- Les torches ----------
+  // Un vrai feu dans chaque coupe : un corps de flamme en dégradé, des langues qui montent, rapetissent et virent du blanc au
+  // rouge, une base bleutée, des braises et un filet de fumée. La lueur vacille sur un bruit lisse (jamais en boucle) ;
+  // la coupe porte son ombre sur le mur en dessous. Le mur est déjà peint éclairé : on ne fait que faire vivre la lumière.
+  const fireHash = (n) => {
+    const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const fireNoise = (x) => {
+    const i = Math.floor(x);
+    const f = x - i;
+    const u = f * f * (3 - 2 * f);
+    return fireHash(i) * (1 - u) + fireHash(i + 1) * u;
+  };
+  const flick = (t, i) => 0.74 + 0.16 * fireNoise(t * 6.3 + i * 17) + 0.1 * fireNoise(t * 15.7 + i * 41);
+  const wind = (t, i) => (fireNoise(t * 1.1 + i * 7) - 0.5) * 2 + (fireNoise(t * 4.3 + i * 3) - 0.5) * 0.8;
+  const FIRE_COLORS = { core: "255, 248, 225", yellow: "255, 206, 96", orange: "255, 132, 40", red: "196, 52, 24", blue: "90, 130, 255", ember: "255, 170, 70" };
+  const fireSprites = {};
+  const fireSprite = (key) => {
+    if (fireSprites[key]) return fireSprites[key];
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const g = canvas.getContext("2d");
+    const dot = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    dot.addColorStop(0, `rgba(${FIRE_COLORS[key]}, 1)`);
+    dot.addColorStop(0.4, `rgba(${FIRE_COLORS[key]}, .55)`);
+    dot.addColorStop(1, `rgba(${FIRE_COLORS[key]}, 0)`);
+    g.fillStyle = dot;
+    g.fillRect(0, 0, 64, 64);
+    return (fireSprites[key] = canvas);
+  };
+  const puff = (c, key, x, y, r, alpha) => {
+    if (alpha < 0.01 || r < 0.5) return;
+    c.globalAlpha = Math.min(1, alpha);
+    c.drawImage(fireSprite(key), x - r, y - r, r * 2, r * 2);
+  };
+
+  // La lumière sur le mur (de jour, par-dessus la lueur peinte) et l'ombre de la coupe en dessous.
+  function torchLight(c, t) {
     TORCHES.forEach(([x, y], i) => {
-      const glow = c.createRadialGradient(x, y - 18, 4, x, y - 18, 110);
-      glow.addColorStop(0, `rgba(255, 170, 70, ${0.36 * flick(t, i)})`);
-      glow.addColorStop(1, "rgba(255, 120, 40, 0)");
-      c.fillStyle = glow;
-      c.fillRect(x - 110, y - 128, 220, 220);
-    });
-    c.restore();
-    TORCHES.forEach(([x, y], i) => {
-      const sway = 2.4 * Math.sin(t * 7.7 + i * 2) + 1.1 * Math.sin(t * 19 + i);
-      const h = 36 * (0.92 + 0.12 * Math.sin(t * 10.3 + i * 1.3) + 0.05 * Math.sin(t * 23 + i));
-      tongue(c, x, y + 3, 12, h, sway, "#ff7a1a", true);
-      tongue(c, x, y + 3, 8, h * 0.72, sway * 0.8, "#ffc43a");
-      tongue(c, x, y + 3, 4, h * 0.42, sway * 0.5, "#fff4c8");
-      // Des braises qui s'envolent.
-      for (let k = 0; k < 3; k += 1) {
-        const life = (t * 0.7 + k / 3 + i * 0.37) % 1;
-        const ex = x + Math.sin(life * 7 + k * 2 + i) * 7 + sway * life;
-        const ey = y - 14 - life * 54;
-        c.globalAlpha = (1 - life) * 0.9;
-        c.fillStyle = k % 2 ? "#ffd27a" : "#ff9a3a";
-        c.fillRect(ex - 1.2, ey - 1.2, 2.4, 2.4);
-      }
-      c.globalAlpha = 1;
-      // Le bord de la coupe repasse devant le pied de la flamme.
-      if (image) cover(c, image, x - 36, y + 3, x + 36, y + 14);
+      const fl = flick(t, i);
+      const lean = wind(t, i) * 4;
+      c.save();
+      // L'ombre de la coupe : une tache douce sous la coupe, poussée à l'opposé de la flamme.
+      c.save();
+      c.translate(x - lean * 2, y + 92);
+      c.scale(1, 1.6);
+      const shade = c.createRadialGradient(0, 0, 0, 0, 0, 64);
+      shade.addColorStop(0, `rgba(58, 14, 44, ${0.12 + 0.06 * fl})`);
+      shade.addColorStop(1, "rgba(58, 14, 44, 0)");
+      c.fillStyle = shade;
+      c.fillRect(-64, -64, 128, 128);
+      c.restore();
+      // La lumière : large et douce au-dessus de la coupe, vive autour de la flamme, et qui suit son penchant.
+      c.globalCompositeOperation = "lighter";
+      c.translate(x + lean, y - 34);
+      c.scale(1, 1.2);
+      const wide = c.createRadialGradient(0, 0, 0, 0, 0, 150);
+      wide.addColorStop(0, `rgba(255, 168, 82, ${0.05 + 0.1 * fl})`);
+      wide.addColorStop(0.5, `rgba(255, 140, 60, ${0.03 + 0.05 * fl})`);
+      wide.addColorStop(1, "rgba(255, 120, 50, 0)");
+      c.fillStyle = wide;
+      c.fillRect(-150, -150, 300, 300);
+      const near = c.createRadialGradient(0, 14, 0, 0, 14, 52);
+      near.addColorStop(0, `rgba(255, 196, 120, ${0.22 * fl})`);
+      near.addColorStop(1, "rgba(255, 180, 100, 0)");
+      c.fillStyle = near;
+      c.fillRect(-52, -38, 104, 104);
+      c.restore();
     });
   }
 
-  function tongue(c, x, y, w, h, sway, color, outline = false) {
-    c.beginPath();
-    c.moveTo(x - w, y);
-    c.bezierCurveTo(x - w, y - h * 0.45, x + sway - w * 0.35, y - h * 0.72, x + sway, y - h);
-    c.bezierCurveTo(x + sway + w * 0.35, y - h * 0.72, x + w, y - h * 0.45, x + w, y);
-    c.quadraticCurveTo(x, y + w * 0.5, x - w, y);
-    c.closePath();
-    c.fillStyle = color;
-    c.fill();
-    if (outline) {
-      c.lineWidth = 1.6;
-      c.strokeStyle = "rgba(90, 30, 10, .55)";
-      c.stroke();
+  // Le feu d'une torche (coordonnées de l'image) ; « strength » le pose plus ou moins fort (la nuit, par-dessus le noir).
+  function fire(c, x, y, t, i, strength = 1) {
+    const fl = flick(t, i);
+    const lean = wind(t, i) * 7;
+    const h = 52 * (0.8 + 0.35 * fireNoise(t * 5.1 + i * 9));
+    const w = 14 * (0.9 + 0.2 * fl);
+    const tip = x + lean;
+    const a = strength;
+    c.save();
+    // Le halo, puis les langues qui se détachent du haut de la flamme et s'éteignent en rougissant.
+    c.globalCompositeOperation = "lighter";
+    puff(c, "orange", x + lean * 0.4, y - h * 0.4, 30, 0.2 * a * fl);
+    for (let k = 0; k < 10; k += 1) {
+      const p = t * 2.1 + k / 10 + i * 0.31;
+      const cycle = Math.floor(p);
+      const life = p - cycle;
+      const r0 = fireHash(cycle * 13.7 + k * 3.1 + i * 7.3);
+      const r1 = fireHash(cycle * 5.3 + k * 11.9 + i * 2.1);
+      const px = x + (r0 - 0.5) * 12 + lean * (0.5 + life * 1.4) + Math.sin(life * 7 + r1 * 9 + t * 3) * 3 * life;
+      const py = y - h * 0.3 - life * (h * 0.7 + r1 * 22);
+      const rad = (6 + r0 * 4) * (1 - life * 0.7);
+      const key = life < 0.45 ? "yellow" : life < 0.75 ? "orange" : "red";
+      puff(c, key, px, py, rad, 0.42 * Math.min(1, life * 6) * (1 - life) * a);
     }
+    // La flamme : trois couches peintes l'une dans l'autre, du rouge au bord au jaune pâle du cœur,
+    // et une petite langue de côté qui rend la silhouette irrégulière.
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+    const layer = (lx, ly, lw, lh, ltip, stops) => {
+      const g = c.createLinearGradient(0, ly, 0, ly - lh);
+      stops.forEach(([at, rgb, alpha]) => g.addColorStop(at, `rgba(${rgb}, ${alpha * a})`));
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(lx - lw, ly);
+      c.bezierCurveTo(lx - lw * 1.15, ly - lh * 0.38, ltip - lw * 0.45, ly - lh * 0.7, ltip, ly - lh);
+      c.bezierCurveTo(ltip + lw * 0.45, ly - lh * 0.7, lx + lw * 1.15, ly - lh * 0.38, lx + lw, ly);
+      c.quadraticCurveTo(lx, ly + lw * 0.35, lx - lw, ly);
+      c.closePath();
+      c.fill();
+    };
+    const OUTER = [[0, "255, 150, 34", 0.95], [0.55, "236, 80, 22", 0.85], [1, "190, 40, 20", 0]];
+    const side = (fireNoise(t * 3.7 + i * 23) - 0.5) * 14;
+    layer(x + side * 0.5, y + 2, w * 0.5, h * (0.45 + 0.2 * fireNoise(t * 6 + i)), x + side + lean * 1.3, OUTER);
+    layer(x, y + 2, w, h, tip, OUTER);
+    layer(x + lean * 0.1, y + 2, w * 0.68, h * 0.7, x + lean * 0.75, [[0, "255, 222, 96", 1], [0.6, "255, 168, 44", 0.85], [1, "255, 130, 30", 0]]);
+    layer(x + lean * 0.05, y + 2, w * 0.36, h * 0.4, x + lean * 0.4, [[0, "255, 252, 222", 1], [0.7, "255, 236, 150", 0.8], [1, "255, 220, 120", 0]]);
+    // La base bleutée, au ras du combustible.
+    c.globalCompositeOperation = "lighter";
+    puff(c, "blue", x, y + 1, 9, 0.16 * a);
+    // Les braises : chacune sa trajectoire, tirée à chaque envol.
+    for (let k = 0; k < 4; k += 1) {
+      const p = t * 0.5 + k / 4 + i * 0.37;
+      const cycle = Math.floor(p);
+      const life = p - cycle;
+      const r = fireHash(cycle * 9.1 + k * 4.7 + i * 3.3);
+      if (r < 0.3) continue;
+      const ex = x + (r - 0.5) * 18 + Math.sin(life * 5 + r * 6) * 9 * life + lean * life * 3;
+      const ey = y - 12 - life * (60 + r * 50);
+      const a = (1 - life) * strength;
+      puff(c, "ember", ex, ey, 4.5, 0.5 * a);
+      puff(c, "core", ex, ey, 1.6, 0.9 * a);
+    }
+    c.restore();
+    if (strength < 1) return;
+    // Un filet de fumée, à peine visible, qui s'élargit en montant.
+    c.save();
+    for (let k = 0; k < 4; k += 1) {
+      const life = (t * 0.42 + k / 4 + i * 0.21) % 1;
+      const sx = x + lean * (1 + life * 2) + Math.sin(life * 4 + k + t) * 6 * life;
+      const sy = y - h * 0.8 - life * 80;
+      const sr = 6 + life * 18;
+      const smoke = c.createRadialGradient(sx, sy, 0, sx, sy, sr);
+      smoke.addColorStop(0, `rgba(70, 52, 72, ${0.09 * Math.sin(Math.PI * life)})`);
+      smoke.addColorStop(1, "rgba(70, 52, 72, 0)");
+      c.fillStyle = smoke;
+      c.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+    }
+    c.restore();
+  }
+
+  function torches(c, image, t) {
+    torchLight(c, t);
+    TORCHES.forEach(([x, y], i) => {
+      fire(c, x, y + 4, t, i);
+      // Le bord de la coupe repasse devant le pied du feu, puis la flamme l'éclaire par en dessus.
+      if (image) cover(c, image, x - 36, y + 3, x + 36, y + 14);
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      const rim = c.createRadialGradient(x, y + 4, 0, x, y + 4, 34);
+      rim.addColorStop(0, `rgba(255, 196, 110, ${0.28 * flick(t, i)})`);
+      rim.addColorStop(1, "rgba(255, 160, 80, 0)");
+      c.fillStyle = rim;
+      c.fillRect(x - 34, y - 2, 68, 14);
+      c.restore();
+    });
   }
 
   // Les chaînes et leur planche.
@@ -1339,7 +1458,12 @@
     if (n <= 0.01) return;
     c.save();
     c.globalCompositeOperation = "lighter";
-    TORCHES.forEach(([x, y], i) => glow(c, x, y - 18, 120, 0.34 * n * flick(t, i), WARM));
+    TORCHES.forEach(([x, y], i) => glow(c, x + wind(t, i) * 4, y - 22, 130, 0.3 * n * flick(t, i), WARM));
+    c.restore();
+    // Une flamme ne s'assombrit pas : le feu repasse par-dessus le noir.
+    TORCHES.forEach(([x, y], i) => fire(c, x, y + 4, t, i, 0.75 * n));
+    c.save();
+    c.globalCompositeOperation = "lighter";
     glow(c, PIT.x, PIT.y, 120, (0.12 + 0.05 * Math.sin(t * 1.3)) * n, "90, 230, 110", 0.2);
     c.restore();
   }
@@ -1367,7 +1491,7 @@
       c.globalCompositeOperation = "screen";
       TORCHES.forEach(([x, y], i) => {
         const light = c.createRadialGradient(x, y + 40, 10, x, y + 40, 230);
-        light.addColorStop(0, `rgba(255, 150, 60, ${0.13 * flick(t, i)})`);
+        light.addColorStop(0, `rgba(255, 150, 60, ${0.15 * flick(t, i)})`);
         light.addColorStop(1, "rgba(255, 120, 40, 0)");
         c.fillStyle = light;
         c.fillRect(x - 230, y - 190, 460, 460);
