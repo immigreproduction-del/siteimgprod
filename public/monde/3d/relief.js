@@ -154,7 +154,10 @@ export const EPERON = { x: 560, z: -850, rx: 150, rz: 34, h: 46, rot: 1.107, tal
 /* La falaise du nord : à la sortie du tunnel, elle continue l'éperon à main droite. La voie la longe sur sa corniche, comme dans l'intro du jeu :
    la paroi à droite, le vide et le bassin à gauche. */
 export const FALAISE = { x: 382, z: -826, rx: 175, rz: 22, h: 38, rot: 2.678, talus: 0.2, s: 197, horsProfil: true };
-FORMES.push(EPERON, FALAISE);
+/* L'épaule de l'éperon, côté est : la crête s'y épaissit, là où la voie y entre. Le tunnel en devient assez long pour que la rame entière
+   y tienne au départ de l'arrivée, avec encore du noir derrière elle. La face ouest, celle de la sortie, ne bouge pas. */
+export const EPAULE = { x: 593, z: -877, rx: 70, rz: 30, h: 42, rot: 1.107, talus: 0.42, s: 199, horsProfil: true };
+FORMES.push(EPERON, FALAISE, EPAULE);
 let sansEperon = false;
 /* Le rebord du plateau. Au nord de la ville, le pays se relève d'un ressaut de seize mètres : c'est sur ce plateau qu'arrive la voie, du nord-est.
    Elle le longe, rebord à gauche, puis descend dans le bassin en courbe, vers la ville, qu'on voit de haut. La ligne va d'est en ouest ; le plateau est à sa droite. */
@@ -740,7 +743,7 @@ const lignesPlates = (() => {
     if (voie) {
       // Le tunnel : les segments où l'éperon passe 8 m au-dessus du sol d'origine. Ses deux bouches, à la distance où ça commence et finit.
       const vrai = pts.map(([x, z]) => hauteurBrute(x, z));
-      const dans = pts.map(([x, z], i) => forme(EPERON, x, z) > 8 && vrai[i] - ys[i] > 9);
+      const dans = pts.map(([x, z], i) => Math.max(forme(EPERON, x, z), forme(EPAULE, x, z)) > 8 && vrai[i] - ys[i] > 9);
       // Seulement dans la baie : ailleurs, un remblai suffit (le terrain est ramené à la voie).
       for (const s of seg) s.pont = !dans[s.i] && (baie(...s.a) > 1 || baie(...s.b) > 1) && vrai[s.i] < s.yb - 2.5 && vrai[s.i - 1] < s.ya - 2.5;
       const i0 = dans.indexOf(true), i1 = dans.lastIndexOf(true);
@@ -787,15 +790,21 @@ function aplanir(x, z, y) {
     const lat = Math.sqrt(dm);
     if (sm?.tube) {
       const T = l.tunnel, d = mel(sm.d0, sm.d1, tm), bout = Math.min(d - T.dA, T.dB - d);
-      // Les premiers mètres sous la roche restent dans la tranchée : la bouche et son fronton sont dehors, devant la paroi.
-      if (bout < 4.5) { const k = 1 - lisse(l.largeur, l.largeur + 6, lat); if (k > 0) res = mel(res, ym, k); continue; }
-      if (bout < 14 && lat < 3.4) res = Math.min(res, ym - 0.4);
+      /* Les premiers mètres sous la roche restent dans la tranchée : la bouche et sa paroi taillée sont dehors. La tranchée est large (une
+         plate-forme de 50 m au pied de la paroi) : l'éboulis ne vient pas enterrer les flancs de la bouche. */
+      if (bout < 4.5) { const k = 1 - lisse(l.largeur + 18, l.largeur + 24, lat); if (k > 0) res = mel(res, ym, k); continue; }
+      /* Au-dessus du boyau, d'une bouche à l'autre, une saignée : sans elle, le maillage passerait d'un sommet sous la voie à un sommet
+         sur l'éperon au travers du boyau. Le bouchon de roche du tunnel (tunnel.js) la referme par-dessus. */
+      if (lat < 3.4) res = Math.min(res, ym - 0.4);
       else if (lat < 6.5) res = Math.max(res, ym + 8.5);
       continue;
     }
     // Sous le viaduc, le sol reste où il est : c'est le vide qu'il franchit.
     if (sm?.pont) continue;
-    const k = 1 - lisse(l.largeur, l.largeur + (sm.lis ?? l.lissage), lat);
+    // Devant les bouches, la plate-forme de la tranchée se prolonge une dizaine de mètres avant de reprendre la largeur de la voie.
+    let large = l.largeur;
+    if (l.tunnel) { const d = mel(sm.d0, sm.d1, tm), hors = Math.min(Math.abs(d - l.tunnel.dB), Math.abs(l.tunnel.dA - d)); if (hors < 14) large += 18 * (1 - lisse(4, 14, hors)); }
+    const k = 1 - lisse(large, large + (sm.lis ?? l.lissage), lat);
     if (k > 0) res = mel(res, ym, k);
   }
   return res;

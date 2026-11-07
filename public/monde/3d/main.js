@@ -1294,8 +1294,9 @@ function arriverEnTrain(o = {}) {
   t.present = true;
   const w = t.rame.vehicules[3];
   const tun = leDecor.tunnel?.userData;
-  // La voiture est déjà dans le tunnel, huit mètres après sa bouche est : par la fenêtre, rien que la paroi et ses lanternes.
-  t.d = tun ? tun.dA + 8 - w.d : t.dTunnel !== null && t.dTunnel !== undefined ? t.dTunnel - 78 - w.d : t.arrets[0].d - 420;
+  /* La rame est déjà dans le tunnel, toute entière, du noir derrière elle : la locomotive à 25 m de la bouche ouest, la voiture à 63 m. Par la
+     fenêtre, rien que la paroi et ses lanternes. Compté depuis la sortie : le trajet jusqu'à la gare dure ce qu'il a toujours duré. */
+  t.d = tun && t.dTunnel !== null && t.dTunnel !== undefined ? t.dTunnel - 25.2 : t.arrets[0].d - 420;
   t.v = 5.5;
   vie.maj(1 / 60, performance.now(), corps, camera, ciel.etat, innerHeight);
   monter({ w, ex: 1 });

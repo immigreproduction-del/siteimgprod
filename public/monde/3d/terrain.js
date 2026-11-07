@@ -74,24 +74,7 @@ function matiereSable() {
 function pileDeStrates() {
   const n = 1024;
   const d = new Uint8Array(n * 4);
-  const r = hasard(1871);
-  const tons = [
-    { c: "#c75a3e", dur: 0.55 }, { c: "#e8926a", dur: 0.25 }, { c: "#a8432f", dur: 0.8 }, { c: "#efb48a", dur: 0.35 },
-    { c: "#d46e4c", dur: 0.45 }, { c: "#f3cfa2", dur: 0.95 }, { c: "#b34f3a", dur: 0.2 }, { c: "#8c3a30", dur: 0.7 },
-  ].map((x) => ({ ...x, v: new THREE.Color(x.c) }));
-  const bandes = [];
-  let y = 0;
-  let dernier = -1;
-  while (y < n) {
-    let k = Math.floor(r() * tons.length);
-    if (k === dernier) k = (k + 1) % tons.length;
-    dernier = k;
-    const dur = tons[k].dur;
-    // Les bancs durs sont plus minces et nets, les couches tendres plus épaisses.
-    const h = (dur > 0.6 ? 10 + r() * 22 : 22 + r() * 70);
-    bandes.push({ y0: y, y1: Math.min(n, y + h), k, ton: 0.94 + r() * 0.12 });
-    y += h;
-  }
+  const { bandes, tons } = pile();
   for (const b of bandes) {
     const ton = tons[b.k];
     for (let i = Math.floor(b.y0); i < b.y1; i += 1) {
@@ -110,6 +93,35 @@ function pileDeStrates() {
   t.generateMipmaps = true;
   t.needsUpdate = true;
   return t;
+}
+function pile() {
+  const n = 1024;
+  const r = hasard(1871);
+  const tons = [
+    { c: "#c75a3e", dur: 0.55 }, { c: "#e8926a", dur: 0.25 }, { c: "#a8432f", dur: 0.8 }, { c: "#efb48a", dur: 0.35 },
+    { c: "#d46e4c", dur: 0.45 }, { c: "#f3cfa2", dur: 0.95 }, { c: "#b34f3a", dur: 0.2 }, { c: "#8c3a30", dur: 0.7 },
+  ].map((x) => ({ ...x, v: new THREE.Color(x.c) }));
+  const bandes = [];
+  let y = 0;
+  let dernier = -1;
+  while (y < n) {
+    let k = Math.floor(r() * tons.length);
+    if (k === dernier) k = (k + 1) % tons.length;
+    dernier = k;
+    const dur = tons[k].dur;
+    // Les bancs durs sont plus minces et nets, les couches tendres plus épaisses.
+    const h = (dur > 0.6 ? 10 + r() * 22 : 22 + r() * 70);
+    bandes.push({ y0: y, y1: Math.min(n, y + h), k, ton: 0.94 + r() * 0.12 });
+    y += h;
+  }
+  return { bandes, tons };
+}
+/* Les couches elles-mêmes, en mètres de roche : la falaise taillée de la sortie du tunnel (tunnel.js) prend les mêmes que le relief peint.
+   Le pixel i de la pile est à la hauteur (i / 1024 − 0,13) × 160 m (le décalage du shader, plus bas). */
+export function bandesDeStrates() {
+  const { bandes, tons } = pile();
+  const m = (i) => (i / 1024 - 0.13) * 160;
+  return bandes.map((b) => ({ y0: m(b.y0), y1: m(b.y1), c: tons[b.k].v.clone().multiplyScalar(b.ton), dur: tons[b.k].dur }));
 }
 
 /* La ville, vue de dessus, à 14 pixels par mètre : le rouge dit la route (plus sombre, plus tassée), le vert dit les ornières et les traces, le bleu l'herbe rase, l'alpha ne sert pas. */
@@ -245,8 +257,19 @@ function peintureCarte() {
     t.filter = "none";
   };
   // Autour de la voie, le vert dit aussi « ici, pas de roche » : un talus n'est pas une falaise. Juste le talus : la falaise de la corniche, elle, reste de la roche.
-  trace(R.LIGNES.VOIE_FINE, 30, "rgb(0, 14, 0)", 4);
-  trace(R.LIGNES.VOIE_FINE, 5.6, "rgb(0, 206, 0)");
+  /* Pas sous l'éperon : le tunnel passe dessous, et la paroi au-dessus des bouches reste de la roche (sans quoi le ballast y peint une bande grise,
+     du pied au sommet). Pas de ballast non plus sous le viaduc : la pente qu'il franchit reste de la terre. */
+  const V = R.LIGNES.VOIE_FINE, T = R.TUNNEL;
+  const morceaux = (trous) => {
+    const out = [];
+    let a = 0;
+    for (const [i, j] of trous.sort((p, q) => p[0] - q[0])) { out.push(V.slice(a, i + 1)); a = j; }
+    out.push(V.slice(a));
+    return out.filter((p) => p.length > 1);
+  };
+  const sousTunnel = T ? [[T.ia, T.ib]] : [];
+  for (const p of morceaux([...sousTunnel])) trace(p, 30, "rgb(0, 14, 0)", 4);
+  for (const p of morceaux([...sousTunnel, ...R.PONTS.map((q) => [q.i0 - 1, q.i1])])) trace(p, 5.6, "rgb(0, 206, 0)");
   for (const a of R.LIGNES.ARROYOS) trace(a.p, a.l * 2.4, "rgb(0, 0, 200)", 2);
   // Le rouge : l'herbe sèche (relief.js, couvert), peinte en gros, un point tous les 12 m, puis étirée.
   if (R.couvert) {
@@ -489,7 +512,9 @@ export function terrain(qualite = { nom: "Haute" }) {
     s.vertexShader = `attribute float aDessous; uniform vec3 uPatch;\n${s.vertexShader}`
       .replace("#include <begin_vertex>", `#include <begin_vertex>
       // Sous le morceau de terrain fin qui suit le perso, le terrain grossier s'efface vers le bas.
-      if (aDessous > 0.5 && max(abs(position.x - uPatch.x), abs(position.z - uPatch.y)) < uPatch.z) transformed.y -= 3.0;`);
+      // Bien en dedans, il plonge de soixante mètres : ses grands triangles, qui coupent les falaises en biais, ne ressortent plus en pointes devant elles.
+      float dPatch = uPatch.z - max(abs(position.x - uPatch.x), abs(position.z - uPatch.y));
+      if (aDessous > 0.5 && dPatch > 0.0) transformed.y -= 3.0 + 57.0 * smoothstep(15.0, 70.0, dPatch);`);
     K.preparerG(s, mat, { fs: SOL_FS, declFs: SOL_DECL, normaleFs: SOL_NORMALE, sansTrou: true });
   };
   mat.customProgramCacheKey = () => "sol-peint";
