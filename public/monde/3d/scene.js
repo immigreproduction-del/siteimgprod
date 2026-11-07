@@ -165,6 +165,8 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
   const { x: ax, y: ay, z: az } = camera.position;
   const sol = cible.solVu ?? cible.y;
   const dedansV = Boolean(vu.interieur);
+  // La vue cavalière (cavaliere.js, REGLAGES_CAVALIERE) : on coupe plus tôt, d'un regard plus large, et l'on remonte plus tard, plus doucement.
+  const cav = vu.cav;
   const solCoupe = vu.base !== undefined ? Math.min(sol, vu.base) : sol;
   const raccourci = 1 - Math.min(0.08, 0.5 / (Math.hypot(cible.x - ax, cible.z - az) || 1));
   const bx = ax + (cible.x - ax) * raccourci, by = ay + (cible.y + 1 - ay) * raccourci, bz = az + (cible.z - az) * raccourci;
@@ -177,6 +179,21 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
   /* Dedans, le regard pris large : à trois quarts de mètre de part et d'autre de lui (un peu en deçà, pour ne pas couper le mur qu'il longe),
      et vers ses pieds. Un mur déjà coupé le reste tant qu'il frôle un regard plus large encore : il ne remonte pas au premier pas de côté. */
   const cX = -dirZ / dirN, cZ = dirX / dirN, rX = bx - (dirX / dirN) * 0.4, rZ = bz - (dirZ / dirN) * 0.4;
+  /* En cavalière, de très loin, le perso est petit : un toit qui ne cache encore que ses pieds, ou qu'il croisera au pas suivant, le cachera dans
+     un instant. On vise ses pieds, sa hanche et au-dessus de sa tête (tete), de part et d'autre de lui (marge), là où il est et là où il sera dans
+     `anticipe` secondes. Ce qui est déjà coupé le reste tant qu'il frôle un regard plus large encore (margeGarde). */
+  const visees = [];
+  if (cav) {
+    const ant = cav.anticipe.v;
+    for (const [px, pz] of [[cible.x, cible.z], [cible.x + (cible.vx || 0) * ant, cible.z + (cible.vz || 0) * ant]]) {
+      for (const h of [0.15, 1, cav.tete.v]) visees.push([ax + (px - ax) * raccourci, ay + ((h < 0.5 ? sol : cible.y) + h - ay) * raccourci, az + (pz - az) * raccourci]);
+    }
+  }
+  const cachePerso = (o) => {
+    const m = o.opacite < 1 ? cav.margeGarde.v : cav.marge.v;
+    for (const [px, py, pz] of visees) for (const s of [0, -m, m]) if (coupe(o.poly, ax, ay, az, px + cX * s, py, pz + cZ * s, o.h)) return true;
+    return false;
+  };
   const large = (o) => {
     const m = o.opacite < 1 ? 1.4 : 0.75;
     for (const s of [-m, m]) if (coupe(o.poly, ax, ay, az, rX + cX * s, by, rZ + cZ * s, o.h)) return true;
@@ -221,8 +238,14 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
       if (o.lie?.vise === 0) o.vise = 0;
       else {
         o.dessous = ay > o.h - 0.2 && cible.y < o.h - 1.2 && pres(o.poly, cible.x, cible.z, o.dessous ? 0.8 : 0);
+        // En cavalière : un peu avant d'y passer (là où il va), et il reste ouvert tant qu'on le frôle ; il ne remonte qu'ensuite, doucement.
+        if (cav && !o.dessous && ay > o.h - 0.2 && cible.y < o.h - 1.2) {
+          const ant = cav.anticipe.v;
+          o.dessous = pres(o.poly, cible.x, cible.z, o.opacite < 1 ? cav.margeGarde.v * 0.6 : 0.35) || pres(o.poly, cible.x + (cible.vx || 0) * ant, cible.z + (cible.vz || 0) * ant, 0.2);
+        }
         o.vise = o.dessous ? 0 : 1;
         coupeY = o.h - 1.3;
+        lent = Boolean(cav);
       }
     } else if (surEtage) { o.vise = 0; coupeY = surEtage.h - 0.35; }
     else if (o.dessusDe !== undefined && cible.y < o.dessusDe - 1) o.vise = 0;
@@ -237,8 +260,8 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
       o.vise = enBas && (coupe(o.poly, ax, ay, az, cible.x, cible.y + 1, cible.z, o.h) || coupe(o.poly, ax, ay, az, cible.x, sol + 0.15, cible.z, o.h)) ? 0 : 1;
       lent = dedansV && enBas;
     } else {
-      o.vise = deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) || (dedansV && large(o)) ? 0 : 1;
-      lent = dedansV;
+      o.vise = deDos || coupe(o.poly, ax, ay, az, bx, by, bz, o.h) || coupe(o.poly, ax, ay, az, sx, cible.y, sz, o.h) || (dedansV && large(o)) || (cav && cachePerso(o)) ? 0 : 1;
+      lent = dedansV || Boolean(cav);
     }
     const avant = o.opacite;
     // Toujours le même temps, à vitesse égale : descendre du faîte à la hanche, ou remonter. Ni coup sec, ni traîne.
@@ -246,9 +269,9 @@ export function efface(occultants, camera, cible, dt, vu = {}) {
     let vise = o.vise;
     if (lent && vise > o.opacite) {
       o.attente = (o.attente ?? 0) + dt;
-      if (o.attente < ATTENTE_RETOUR) vise = o.opacite;
+      if (o.attente < (cav ? cav.attente.v : ATTENTE_RETOUR)) vise = o.opacite;
     } else o.attente = 0;
-    const pasC = dt / (lent && vise > o.opacite ? DUREE_RETOUR : DUREE_COUPE);
+    const pasC = dt / (lent && vise > o.opacite ? (cav ? cav.remonte.v : DUREE_RETOUR) : cav ? cav.baisse.v : DUREE_COUPE);
     o.opacite = vise > o.opacite ? Math.min(vise, o.opacite + pasC) : Math.max(vise, o.opacite - pasC);
     if (o.opacite === 1 && avant === 1) {
       if (o.legers) for (const l of o.legers) l.visible = true;
