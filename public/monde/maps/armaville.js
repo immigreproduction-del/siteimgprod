@@ -1111,8 +1111,10 @@
       if (w.angle && Math.abs(w.angle) > 0.2) continue;
       const head = P(w.y) - topOf(n.person) * w.s;
       if (w.id === "sherif") {
-        hat(ctx, P(w.x) + w.d * 1.5 * w.s, head + 8 * w.s, w.s, w.d, "#3a2a22", "#c79a3a");
-        star(ctx, P(w.x) + w.d * 7 * w.s, P(w.y) - 28 * w.s, w.s);
+        // Le chat est de profil : la tête est devant, le chapeau s'y pose ; l'étoile au collier. Assis, il est de face.
+        const sit = n.person.body.sit;
+        hat(ctx, P(w.x) + w.d * (sit ? 2 : 13) * w.s, head + (sit ? 11 : 17) * w.s, w.s, w.d, "#3a2a22", "#c79a3a");
+        star(ctx, P(w.x) + w.d * (sit ? 2 : 4) * w.s, P(w.y) - 16 * w.s, w.s);
       }
       if (w.id === "tenancier" && w.sweeping) broom(ctx, P(w.x) + w.d * 20 * w.s, P(w.y) - 18 * w.s, w.s, w.d, Math.sin(t * 5));
     }

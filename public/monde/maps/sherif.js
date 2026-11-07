@@ -164,7 +164,7 @@
   ];
   // Les sièges de la cellule et le fauteuil : posés derrière quelque chose, on n'y arrive pas en sautant (hold) ; la carte nous y assoit,
   // là où l'on est le long du siège (tout le lit, le tabouret, le bord de la table de la cruche), à plusieurs s'il le faut.
-  const bedSeat = span(712, 866, 646, { hold: true, seat: true, keep: true, exit: CELL.lane });
+  const bedSeat = span(712, 866, 612, { hold: true, seat: true, keep: true, exit: CELL.lane });
   const stoolSeat = span(1266, 1330, 640, { hold: true, seat: true, keep: true, exit: CELL.lane });
   const tableSeat = span(1354, 1398, 614, { hold: true, seat: true, keep: true, exit: CELL.lane });
   const armchair = span(400, 416, 668, { hold: true, seat: true, keep: true, exit: 680 });
@@ -1150,8 +1150,9 @@
         drawPerson(ctx, w.n, w.x, w.y, w.s, now);
         const head = P(w.y) - topOf(w.n.person) * w.s;
         if (w.n === SHERIFF) {
-          hat(ctx, P(w.x) + w.d * 1.5 * w.s, head + 8 * w.s, w.s, w.d);
-          star(ctx, P(w.x) + w.d * 7 * w.s, P(w.y) - 28 * w.s, w.s);
+          // Le chat est de profil : la tête est devant, le chapeau s'y pose ; l'étoile au collier. Assis, il est de face.
+          hat(ctx, P(w.x) + w.d * (w.seated ? 2 : 13) * w.s, head + (w.seated ? 11 : 17) * w.s, w.s, w.d);
+          star(ctx, P(w.x) + w.d * (w.seated ? 2 : 4) * w.s, P(w.y) - 16 * w.s, w.s);
           if (w.seated && !w.asleep && w.act?.kind === "lire") journal(ctx, P(w.x) + w.d * 17 * w.s, P(w.y) - 34 * w.s, w.s, Math.floor(w.since / 6) % 2);
           if (w.seated && !w.asleep && w.act?.kind === "tampon") stamp(ctx, P(w.x) + w.d * 20 * w.s, P(w.y) - 22 * w.s, w.s, w.since);
         }
