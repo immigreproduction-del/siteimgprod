@@ -1016,7 +1016,8 @@ function bordsDesRoutes() {
     A.boite(0.14, 0.16, 0.1, A.uni("#3a3430"), racine, null).position.set(x - 0.06, y + 1.05, bar.z);
   }
   const groupe = K.fusionner(racine);
-  groupe.add(cabane());
+  // La cabane n'était pas fondue : 237 objets, autant d'appels à chaque image où le train passe devant. Fondue telle quelle, sans être tordue.
+  groupe.add(K.fusionnerTelQuel(cabane()));
   const lignes = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(fils), new THREE.LineBasicMaterial({ color: "#3a332c", transparent: true, opacity: 0.55 }));
   lignes.userData.vivant = true;
   return { groupe, lignes };
