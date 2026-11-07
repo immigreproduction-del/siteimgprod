@@ -14,6 +14,12 @@ const charge = (nom) => {
   return import(`data:text/javascript,${encodeURIComponent(relie(source(nom), { relief, routes }))}`);
 };
 const P = await charge("plan");
+/* L'import du relief, des routes et du plan ne fait pas la grille des hauteurs : c'était 800 ms à la sonnette du Kafmonde, et la grille gardée
+   par le navigateur (memoire.js), que main.js reprend ensuite, ne servait plus. (Le même module que celui du plan : la même adresse.) */
+{
+  const R = await import(`data:text/javascript,${encodeURIComponent(source("relief"))}`);
+  assert.ok(!R.grilleFaite(), "rien, à l'import des modules, ne doit demander la grille des hauteurs");
+}
 const F = await charge("physique");
 const solides = F.prepare(P.solides());
 

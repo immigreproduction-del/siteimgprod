@@ -169,6 +169,28 @@ export const FALAISE = { x: 382, z: -826, rx: 175, rz: 22, h: 38, rot: 2.678, ta
    y tienne au départ de l'arrivée, avec encore du noir derrière elle. La face ouest, celle de la sortie, ne bouge pas. */
 export const EPAULE = { x: 593, z: -877, rx: 70, rz: 30, h: 42, rot: 1.107, talus: 0.42, s: 199, horsProfil: true };
 FORMES.push(EPERON, FALAISE, EPAULE);
+/* Les formes rangées par cases de 128 m : une hauteur en interrogeait plus de quatre-vingts, et presque toutes valent 0, exactement, hors de leur
+   boîte (forme, chaine). Pour un point, on ne regarde que celles dont la boîte touche sa case, dans leur ordre : la même hauteur, au bit près.
+   La boîte : celle du premier test de forme, ou plus serrée, celle de son ellipse (le rectangle d'une chaîne), à 4 m près. Un gros bloc posé
+   n'est jamais du terrain (c'est un rocher, tasDeBlocs) : il vaut 0 partout, on ne le range pas. */
+const CASE_F = 128, casesF = new Map(), AUCUNE_FORME = [];
+const cleF = (i, j) => (i + 4000) * 8000 + j + 4000;
+for (const f of FORMES) {
+  f.cos = Math.cos(f.rot);
+  f.sin = Math.sin(f.rot);
+  if (f.bloc && !f.socle && !f.chaine) continue;
+  const ac = Math.abs(f.cos), as = Math.abs(f.sin), k = 1.05 + (f.talus ?? 0.5) * 1.6;
+  const ex = Math.min(f.rx * 3 + f.rz * 2, f.chaine ? 1.2 * f.rx * ac + 1.7 * f.rz * as : k * Math.hypot(f.rx * ac, f.rz * as)) + 4;
+  const ez = Math.min(f.rx * 2 + f.rz * 3, f.chaine ? 1.2 * f.rx * as + 1.7 * f.rz * ac : k * Math.hypot(f.rx * as, f.rz * ac)) + 4;
+  for (let i = Math.floor((f.x - ex) / CASE_F); i <= Math.floor((f.x + ex) / CASE_F); i += 1) {
+    for (let j = Math.floor((f.z - ez) / CASE_F); j <= Math.floor((f.z + ez) / CASE_F); j += 1) {
+      const c = cleF(i, j);
+      if (!casesF.has(c)) casesF.set(c, []);
+      casesF.get(c).push(f);
+    }
+  }
+}
+const formesEn = (x, z) => casesF.get(cleF(Math.floor(x / CASE_F), Math.floor(z / CASE_F))) || AUCUNE_FORME;
 let sansEperon = false;
 /* Le rebord du plateau. Au nord de la ville, le pays se relève d'un ressaut de seize mètres : c'est sur ce plateau qu'arrive la voie, du nord-est.
    Elle le longe, rebord à gauche, puis descend dans le bassin en courbe, vers la ville, qu'on voit de haut. La ligne va d'est en ouest ; le plateau est à sa droite. */
@@ -191,8 +213,11 @@ function plateau(x, z) {
 }
 /* La baie du viaduc : juste après le tunnel, le rebord s'enfonce sous la voie ; elle la franchit sur un viaduc de bois, au pied de la falaise. */
 export const BAIE = { x: 458, z: -786, ra: 74, rb: 50, rot: 2.678, prof: 15 };
+// Son tour, une fois pour toutes ; et loin d'elle (plus que son ellipse u² + v² = 3, qui tient dans ce carré), rien à calculer : elle vaut 0.
+const BAIE_C = Math.cos(BAIE.rot), BAIE_S = Math.sin(BAIE.rot), BAIE_LOIN = (BAIE.ra + BAIE.rb) * 1.8;
 function baie(x, z) {
-  const c = Math.cos(BAIE.rot), s = Math.sin(BAIE.rot), dx = x - BAIE.x, dz = z - BAIE.z;
+  const c = BAIE_C, s = BAIE_S, dx = x - BAIE.x, dz = z - BAIE.z;
+  if (Math.abs(dx) > BAIE_LOIN || Math.abs(dz) > BAIE_LOIN) return 0;
   const u = (dx * c + dz * s) / BAIE.ra, v = (-dx * s + dz * c) / BAIE.rb;
   if (u * u + v * v > 3) return 0;
   const q = Math.hypot(u, v) * (1 + (fbm(x * 0.03, z * 0.03 + 9, 2) - 0.5) * 0.3);
@@ -370,11 +395,28 @@ export const RIVIERE = {
 };
 export const GORGE = { p: [[-262, 600], [-245, 720], [-180, 860], [-60, 1010], [60, 1112], [150, 1205]], fond: 30, s: 421 };
 export const LAC = { x: 350, z: 730, rx: 205, rz: 108, rot: -0.08, profondeur: 6, s: 431, niveau: 0 };
+const LAC_C = Math.cos(LAC.rot), LAC_S = Math.sin(LAC.rot);
 let sansLac = false;
 const boiteRiv = [-3000, 3500, 200, 2100];
+/* Une même hauteur la demande jusqu'à trois fois (le creusement, les formes au bord de l'eau, Gaptooth) : on garde la dernière.
+   La distance elle-même n'a pas besoin de son signe : le plus petit carré, sa racine (la même que celle de versBrisee, au bit près). */
+let rivX = NaN, rivZ = NaN, rivD = Infinity;
 function versRiviere(x, z) {
   if (x < boiteRiv[0] || x > boiteRiv[1] || z < boiteRiv[2] || z > boiteRiv[3]) return Infinity;
-  return Math.abs(versBrisee(RIVIERE.p, x + (fbm(x * 0.004, z * 0.004 + 7, 2) - 0.5) * 60, z + (fbm(z * 0.004, x * 0.004 + 3, 2) - 0.5) * 60).d);
+  if (x === rivX && z === rivZ) return rivD;
+  const px = x + (fbm(x * 0.004, z * 0.004 + 7, 2) - 0.5) * 60, pz = z + (fbm(z * 0.004, x * 0.004 + 3, 2) - 0.5) * 60;
+  const P = RIVIERE.p;
+  let dm = Infinity;
+  for (let i = 1; i < P.length; i += 1) {
+    const ax = P[i - 1][0], az = P[i - 1][1], vx = P[i][0] - ax, vz = P[i][1] - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
+    const dx = px - ax - vx * t, dz = pz - az - vz * t, d2 = dx * dx + dz * dz;
+    if (d2 < dm) dm = d2;
+  }
+  rivX = x;
+  rivZ = z;
+  rivD = Math.sqrt(dm);
+  return rivD;
 }
 // Le Rio Bravo, au sud-ouest du canyon, est un peu plus haut que la plaine : c'est ce qui fait la paroi du canyon.
 function rioBravo(x, z) {
@@ -414,7 +456,7 @@ function creuser(x, z, y) {
   if (sansLac) return y;
   const L = LAC, dx = x - L.x, dz = z - L.z;
   if (Math.abs(dx) < L.rx * 2 && Math.abs(dz) < L.rz * 2.6) {
-    const c = Math.cos(L.rot), s = Math.sin(L.rot);
+    const c = LAC_C, s = LAC_S;
     const u = (dx * c + dz * s) / L.rx, w = (-dx * s + dz * c) / L.rz, a = Math.atan2(w, u);
     const q = Math.hypot(u, w) / (1 + (fbm(Math.cos(a) * 1.4 + L.s, Math.sin(a) * 1.4, 3) - 0.5) * 0.5);
     const rive = Math.max(0, Math.cos(a - 0.4)) * 7 * lisse(0.95, 1.12, q) * (1 - lisse(1.4, 1.9, q));
@@ -430,7 +472,7 @@ export function niveauEau(x, z) {
   if (versRiviere(x, z) < RIVIERE.eau + RIVIERE.rives) return RIVIERE.niveau;
   const L = LAC, dx = x - L.x, dz = z - L.z;
   if (Math.abs(dx) < L.rx * 1.4 && Math.abs(dz) < L.rz * 1.4) {
-    const c = Math.cos(L.rot), s = Math.sin(L.rot);
+    const c = LAC_C, s = LAC_S;
     if (Math.hypot((dx * c + dz * s) / L.rx, (-dx * s + dz * c) / L.rz) < 1.3) return L.niveau;
   }
   return -Infinity;
@@ -487,8 +529,10 @@ const BLOCS_FORMES = FORMES.filter((f) => f.bloc && !f.socle);
 export function dansBloc(x, z, m = 0) {
   if (Math.abs(x) < 240 && Math.abs(z) < 240) return false;
   const i0 = Math.floor(x / CASE_A), j0 = Math.floor(z / CASE_A);
-  for (let i = i0 - 1; i <= i0 + 1; i += 1) for (let j = j0 - 1; j <= j0 + 1; j += 1) for (const b of affleurementsDe(i, j)) if (Math.hypot(x - b.x, z - b.z) < b.r * 0.85 + m) return true;
-  for (const f of BLOCS_FORMES) if (Math.hypot(x - f.x, z - f.z) < Math.max(f.rx, f.rz) * 0.85 + m) return true;
+  // (Plus loin que son rayon sur l'un des deux axes, un bloc ne touche pas : on ne mesure la distance que tout près.)
+  const pres = (bx, bz, e) => { const dx = x - bx, dz = z - bz; return Math.abs(dx) < e && Math.abs(dz) < e && Math.hypot(dx, dz) < e; };
+  for (let i = i0 - 1; i <= i0 + 1; i += 1) for (let j = j0 - 1; j <= j0 + 1; j += 1) for (const b of affleurementsDe(i, j)) if (pres(b.x, b.z, b.r * 0.85 + m)) return true;
+  for (const f of BLOCS_FORMES) if (pres(f.x, f.z, Math.max(f.rx, f.rz) * 0.85 + m)) return true;
   return false;
 }
 
@@ -496,18 +540,20 @@ export function dansBloc(x, z, m = 0) {
 function forme(f, x, z) {
   const dx = x - f.x, dz = z - f.z;
   if (Math.abs(dx) > f.rx * 3 + f.rz * 2 || Math.abs(dz) > f.rx * 2 + f.rz * 3) return 0;
-  const c = Math.cos(f.rot), s = Math.sin(f.rot);
+  // Le cosinus et le sinus de son tour : calculés une fois pour toutes (plus bas, avec le rangement des formes par cases).
+  const c = f.cos, s = f.sin;
   const u = (dx * c + dz * s) / f.rx, v = (-dx * s + dz * c) / f.rz;
   if (f.chaine) return chaine(f, u, v);
-  const a = Math.atan2(v, u);
   const q = Math.hypot(u, v);
   const talus = f.talus ?? 0.5;
   if (q > 1.05 + talus * 1.6) return 0;
+  // Un gros bloc posé n'est pas du terrain : c'est un rocher (tasDeBlocs). Rien à tirer de son contour.
+  if (f.bloc && !f.socle) return 0;
   // Le contour : des lobes, des baies, des éperons.
+  const a = Math.atan2(v, u);
   const bord = 1 + (fbm(Math.cos(a) * 1.6 + f.s, Math.sin(a) * 1.6 - f.s, 4) - 0.5) * 0.85 + (fbm(x * 0.012 + f.s, z * 0.012, 3) - 0.5) * 0.45;
   const r = q / bord;
   // Un bloc : un gros caillou arrondi, posé, un peu aplati dessus et bosselé ; pas d'éboulis.
-  if (f.bloc && !f.socle) return 0;
   if (f.bloc) return r >= 1 ? 0 : f.h * Math.pow(1 - r * r, 0.42) * (0.9 + fbm(x * 0.4 + f.s, z * 0.4, 2) * 0.2);
   // Une colline : pas de falaise ni de talus, un dos rond qui se fond dans la plaine.
   if (f.rond) return f.h * lisse(1 + talus, 0, r) * (1 + (fbm(x * 0.009 + f.s, z * 0.009, 3) - 0.5) * 0.35);
@@ -632,8 +678,15 @@ function versLigne(pts, x, z) {
   }
   return Math.sqrt(m);
 }
-// Les méandres : un peu de bruit sur la distance fait onduler le lit.
-const distArroyo = (a, x, z) => versLigne(a.p, x + (fbm(x * 0.009, z * 0.009, 2) - 0.5) * 70, z + (fbm(z * 0.009, x * 0.009, 2) - 0.5) * 70);
+// Les méandres : un peu de bruit sur la distance fait onduler le lit. Le point déplacé est le même pour tous les lits (de 35 m au plus).
+const meandre = (x, z) => [x + (fbm(x * 0.009, z * 0.009, 2) - 0.5) * 70, z + (fbm(z * 0.009, x * 0.009, 2) - 0.5) * 70];
+/* Loin de la boîte d'un lit, de plus de ce qu'on y regarde, sa distance n'importe pas : on ne la mesure pas (ni, plus loin encore, les méandres).
+   Ce qu'on en tire ne change pas d'un bit. */
+for (const a of ARROYOS) {
+  const xs = a.p.map((q) => q[0]), zs = a.p.map((q) => q[1]);
+  a.boite = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+}
+const loinDuLit = (a, x, z, d) => x < a.boite[0] - d || x > a.boite[1] + d || z < a.boite[2] - d || z > a.boite[3] + d;
 
 // ---------------------------------------------------------------------------------------- la hauteur
 // Le rectangle de la ville, où tout reste à plat. Passé cela, le terrain se met à vivre.
@@ -672,7 +725,7 @@ function hauteurSansPlat(x, z) {
     let dessus = 0;
     // Rien ne comble le lit de la rivière : elle traverse collines et mesas en canyon (sauf Del Lobo Rock, qui a les pieds dans l'eau).
     let lit = -1;
-    for (const f of FORMES) {
+    for (const f of formesEn(x, z)) {
       if (sansEperon && f.horsProfil) continue;
       let h = forme(f, x, z);
       // (Seules les formes assez près de la rivière la regardent : on le sait une fois pour toutes.)
@@ -687,8 +740,12 @@ function hauteurSansPlat(x, z) {
     // Les formes se posent sur le sol, sans s'y ajouter à plat ; dans un creux (le lit de la rivière), elles partent du fond.
     y = Math.max(y, (y > 0 ? y * 0.5 : y) + dessus);
     // Les lits à sec.
+    let ax = NaN, az = NaN;
     for (const a of ARROYOS) {
-      const d = distArroyo(a, x, z);
+      if (loinDuLit(a, x, z, a.l * 2.4 + 36)) continue;
+      if (ax !== ax) [ax, az] = meandre(x, z);
+      if (loinDuLit(a, ax, az, a.l * 2.4 + 1)) continue;
+      const d = versLigne(a.p, ax, az);
       if (d < a.l * 2.4) y -= a.prof * (1 - lisse(a.l * 0.45, a.l * 2.4, d));
     }
     y *= m;
@@ -719,8 +776,11 @@ for (const p of PLATS) p.y = p.yFixe ?? hauteurSansPlat(p.x, p.z);
 export function hauteurBrute(x, z) {
   let y = hauteurSansPlat(x, z);
   for (const p of PLATS) {
-    const d = Math.hypot(x - p.x, z - p.z);
-    if (d < p.r * 1.8) y += (p.y - y) * lisse(p.r * 1.8, p.r, d);
+    // Plus loin qu'elle sur l'un des deux axes, une cour ne compte pas : la distance ne serait pas plus petite.
+    const dx = x - p.x, dz = z - p.z, r = p.r * 1.8;
+    if (Math.abs(dx) >= r || Math.abs(dz) >= r) continue;
+    const d = Math.hypot(dx, dz);
+    if (d < r) y += (p.y - y) * lisse(r, p.r, d);
   }
   return y;
 }
@@ -972,6 +1032,8 @@ export function grilleDesHauteurs() {
 export function poserGrilleDesHauteurs(g) {
   if (g instanceof Float32Array && g.length === (N + 1) * (N + 1)) grille = g;
 }
+// Faite ou reprise ? (Pour les essais : rien, à l'import des modules, ne doit la demander.)
+export const grilleFaite = () => grille !== null;
 export function hauteur(x, z) {
   if (Math.abs(x) <= VILLE.x && Math.abs(z) <= VILLE.z) return 0;
   if (!grille) preparer();
@@ -1015,9 +1077,12 @@ export function assise(x, z, s, y) {
 }
 // À quel point on est dans un lit de rivière à sec (0 à 1) : sert au dessin du sol et à la flore.
 export function dansArroyo(x, z) {
-  let k = 0;
+  let k = 0, ax = NaN, az = NaN;
   for (const a of ARROYOS) {
-    const d = distArroyo(a, x, z);
+    if (loinDuLit(a, x, z, a.l * 1.5 + 36)) continue;
+    if (ax !== ax) [ax, az] = meandre(x, z);
+    if (loinDuLit(a, ax, az, a.l * 1.5 + 1)) continue;
+    const d = versLigne(a.p, ax, az);
     if (d < a.l * 1.5) k = Math.max(k, 1 - lisse(a.l * 0.5, a.l * 1.5, d));
   }
   return k;

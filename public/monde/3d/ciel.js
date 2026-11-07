@@ -4,6 +4,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { BRUIT } from "./rendu.js";
 import { creerMeteo, VENT } from "./meteo.js";
+import { precalcule } from "./precalculs.js";
 
 const lisse = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lu = (c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
@@ -46,8 +47,9 @@ const LUMIERES = [
   [1, "#fff0d6", 2.85, "#fff4e2", "#c99c70", 1.48, 1],
 ];
 
-/* Le bruit en trois dimensions d'où sortent les nuages : des boules (bruit de Worley) sculptées dans du bruit doux, à trois échelles. Calculé une fois, au chargement. */
-function bruit3D(n = 64) {
+/* Le bruit en trois dimensions d'où sortent les nuages : des boules (bruit de Worley) sculptées dans du bruit doux, à trois échelles. Calculé une fois, au chargement
+   (dans le Kafmonde, à part, pendant le trajet : precalculs.js, atelier-pays.js). */
+export function donneesDesNuages(n = 64) {
   const data = new Uint8Array(n * n * n * 4);
   let g = 41731;
   const rd = () => { g = (g * 16807) % 2147483647; return g / 2147483647; };
@@ -98,6 +100,11 @@ function bruit3D(n = 64) {
     data[i + 3] = 255;
     i += 4;
   }
+  return data;
+}
+function bruit3D(n = 64) {
+  const pris = precalcule("nuages");
+  const data = pris instanceof Uint8Array && pris.length === n * n * n * 4 ? pris : donneesDesNuages(n);
   const t = new THREE.Data3DTexture(data, n, n, n);
   t.format = THREE.RGBAFormat;
   t.type = THREE.UnsignedByteType;
