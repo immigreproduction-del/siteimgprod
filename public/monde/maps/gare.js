@@ -16,7 +16,7 @@
    Le bord gauche mène au Pied des pistes, par le trottoir.
    Ce qui sert (↑ contre le décor, la flèche jaune le dit) : le panneau des pistes (une boule de neige passe
    par-dessus la palissade), le kiosque (un journal et sa une), le guichet (un billet et une réplique), la
-   corde de la cloche, le distributeur (une canette tombe et désaltère), le Photomaton (trois flashs, puis la
+   corde de la cloche, le distributeur (sa carte : treize boissons à 2 KP, la canette tombe dans le bac), le Photomaton (trois flashs, puis la
    bande de photos de ton perso), la balustrade (la vue), le chariot à bagages (il roule), les lampes (elles
    grésillent). S'asseoir (↓) : le banc (à côté du dormeur) et son dossier, les marches des deux escaliers,
    les terrasses, les valises, le panneau, la palissade, les lampadaires, la balustrade, le haut de l'horloge.
@@ -420,7 +420,7 @@
   const CART_ART = [1246, 560, 166, 146];
   const AWNING_ART = [150, 444, 252, 122];
   const SIGN_ART = [18, 538, 136, 156];
-  const VENDING_ART = [806, 522, 96, 170];
+  const VENDING_ART = [848, 550, 96, 142];
   const BOOTH_ART = [902, 510, 112, 182];
   const BRIDGE_ART = [790, 140, 640, 410];
   const RAILS_ART = { terrace: [648, 300, 166, 76], kiosk: [158, 392, 236, 54] };
@@ -458,7 +458,7 @@
   const kicks = new Map();
   const kick = (key, t) => kicks.set(key, t);
   const since = (key, t) => t - (kicks.get(key) ?? -99);
-  function boing(c, piece, key, t, amount = 0.15, top = false) {
+  function boing(c, piece, key, t, amount = 0.15, top = false, extra = null) {
     const age = since(key, t);
     if (!piece || age < 0 || age > 1.2) return;
     const e = Math.exp(-age * 3.6);
@@ -470,6 +470,7 @@
     c.scale(1 + amount * 0.55 * Math.max(0, -wave) * e, 1 + amount * Math.max(0, wave) * e);
     c.translate(-ax, -ay);
     drawPiece(c, piece);
+    extra?.(c);
     c.restore();
   }
 
@@ -1311,7 +1312,7 @@
 
   // ---------- Ce qui réagit (horodaté sur l'heure commune) ----------
 
-  const fx = { ball: null, can: null, photo: null, cases: null, ticket: null, paper: null };
+  const fx = { ball: null, photo: null, cases: null, ticket: null, paper: null };
   const used = new Map();      // dernière fois que chacun s'est servi de chaque chose (anti-rafale)
   const once = (person, id, t, gap = 1.2) => {
     const key = `${person.id}-${id}`;
@@ -1394,14 +1395,8 @@
         wake(t, "Hmm ? Pas mon train.");
         break;
       case "distributeur":
+        // ↑ ouvre la carte du distributeur (map.bar) ; la machine sursaute pour tout le quai.
         kick("vending", t);
-        fx.can = { at: t, x, color: ["#e5484d", "#58a6ff", "#ffd32e", "#50d2a0"][Math.floor(t * 5) % 4], id: person.id };
-        sfx("canette", 852, 660, 0.8);
-        if (person.isMe && t - (canAt ?? -999) > 90) {
-          canAt = t;
-          Maps.nourish?.({ t: 18 });
-        }
-        say(key, x, y, pick(["Glou glou.", "Une canette. Tiède.", "Clonk. Désaltérant."], person, t + 1), t + 1.2, { dur: 2 });
         break;
       case "photomaton":
         fx.photo = { at: t, person, strip: null };
@@ -1435,7 +1430,6 @@
       default:
     }
   }
-  let canAt = null;
   let ticketHeld = null;
 
   function ring(t) {
@@ -1861,6 +1855,7 @@
     if (!picked) picked = readArt(image);
     onImage(ctx, (c) => {
       clockFace(c);
+      vendingFront(c);
       // Le panneau des pistes, sur la planche vide : une flèche vers la gauche, le Pied des pistes et son télésiège.
       c.save();
       c.translate(84, 594);
@@ -2037,7 +2032,7 @@
 
     boing(c, picked.awning, "awning", t, 0.12, true);
     boing(c, picked.sign, "sign", t, 0.2);
-    boing(c, picked.vending, "vending", t, 0.08);
+    boing(c, picked.vending, "vending", t, 0.08, false, vendingFront);
     boing(c, picked.booth, "booth", t, 0.06);
     // Le chariot roule un peu, revient ; une valise s'ouvre parfois et du linge s'envole.
     const cartAge = since("cart", t);
@@ -2111,25 +2106,6 @@
         }
         c.restore();
         if (age > 1 && age - 0.02 < 1) sfx("splat", 160, 714, 0.5);
-      }
-    }
-    // La canette tombe dans le distributeur, saute dans les mains.
-    const can = fx.can;
-    if (can) {
-      const age = t - can.at;
-      if (age > 1.4) fx.can = null;
-      else if (age >= 0) {
-        const k = clamp(age / 1.4, 0, 1);
-        const cx = 852 + (can.x - 852) * k;
-        const cy = age < 0.4 ? 560 + age * 250 : 660 - Math.sin(((age - 0.4) / 1) * Math.PI) * 70 - (age - 0.4) * 40;
-        c.save();
-        c.translate(cx, cy);
-        c.rotate(age * 5);
-        rr(c, -6, -11, 12, 22, 3);
-        inked(c, can.color, 2);
-        c.fillStyle = "#e8e8f0";
-        c.fillRect(-6, -11, 12, 4);
-        c.restore();
       }
     }
     // Le Photomaton : trois flashs derrière le rideau.
@@ -2517,6 +2493,8 @@
       c.globalCompositeOperation = "screen";
       for (const [x, y] of [[218, 300], [420, 485], [685, 505], [1436, 503], [1491, 296], [560, 465], [500, 525], [625, 525]]) glow(c, x, y, 54, 0.55 * on, WARM);
       for (const [x, y] of [[1036, 300], [1175, 300], [1314, 300], [1092, 427], [1180, 427], [1270, 427]]) glow(c, x, y + 10, 40, 0.5 * on, GOLD, 1.3);
+      // La vitrine du distributeur, éclairée de l'intérieur.
+      glow(c, 905, 606, 46, 0.55 * on, [150, 210, 255], 1.1);
       glow(c, 1179, 474, 150, 0.22 * on, AMBER, 0.45);
       if (board.canvas) {
         c.globalCompositeOperation = "lighter";
@@ -2572,6 +2550,89 @@
   // Monter dans le train : une sortie par le bas qui ne s'ouvre que pour moi, quand le trajet est fini.
   const TRAIN_EXIT = { side: "bottom", to: "armagare", get spawn() { return Maps.armagare?.trainDoor?.(window.KafmondeTrain?.door ?? 1) || armaSpawn(); }, get y() { return trip.go ? -1e6 : 1e9; } };
 
+  // ---------- Le distributeur ----------
+
+  // Sa vitrine repeinte (en px de l'illustration) : cinq rayons de quatre boissons, celles de sa carte (distributeur-carte.js),
+  // une étiquette jaune sous chacune, le reflet de la vitre et « 2 KP » sur le fronton. Peinte une fois dans un sprite.
+  const SHOWCASE = { x: 879, y: 567, w: 51, h: 82, rows: 5, cols: 4 };
+  let showcase = null;
+  function vendingFront(c) {
+    const art = Art();
+    if (!art?.drawDrink) return;
+    showcase ||= sprite(92, 100, (g) => {
+      g.translate(-850, -553);
+      const { x, y, w, h, rows, cols } = SHOWCASE;
+      const list = window.WorldVending || ["kafcola"];
+      g.fillStyle = "#1c2233";
+      g.fillRect(x, y, w, h);
+      g.fillStyle = "#2b3550";
+      g.fillRect(x, y, w, h * 0.45);
+      const rowH = h / rows;
+      for (let r = 0; r < rows; r += 1) {
+        const shelf = y + (r + 1) * rowH - 2;
+        for (let i = 0; i < cols; i += 1) {
+          const cx = x + (i + 0.5) * (w / cols);
+          g.save();
+          g.translate(cx, shelf);
+          g.scale(0.72, 0.72);
+          art.drawDrink(g, list[(r * cols + i) % list.length], 0, 0, 1);
+          g.restore();
+          g.fillStyle = "#ffd23e";
+          g.fillRect(cx - 2.2, shelf + 0.6, 4.4, 1.6);
+        }
+        g.fillStyle = "#c9ced8";
+        g.fillRect(x, shelf, w, 0.8);
+      }
+      // Le reflet de la vitre.
+      g.fillStyle = "rgba(255, 255, 255, .13)";
+      g.beginPath();
+      g.moveTo(x + w * 0.55, y);
+      g.lineTo(x + w * 0.8, y);
+      g.lineTo(x + w * 0.3, y + h);
+      g.lineTo(x + w * 0.05, y + h);
+      g.closePath();
+      g.fill();
+      // Le fronton.
+      g.font = `700 10px ${Maps.SIGN}`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.lineWidth = 2.6;
+      g.strokeStyle = "#5a1d0c";
+      g.strokeText("2 KP", 904, 560.5);
+      g.fillStyle = "#ffe27a";
+      g.fillText("2 KP", 904, 560.5);
+    });
+    c.drawImage(showcase, 850, 553, 92, 100);
+  }
+
+  // ↑ devant la machine ouvre sa carte (bar.js, menu « distributeur ») : la canette tombe dans le bac, puis saute dans la main.
+  const TRAY = { x: 904, y: 679 };
+  const atVending = (body) => spotAt(body)?.id === "distributeur";
+  const BAR = {
+    x1: P(806), x2: P(904), top: P(600), tap: P(TRAY.x), slide: [P(TRAY.x), P(TRAY.x)], menu: "distributeur", pour: "canette",
+    reach: atVending,
+    up: atVending,
+    serve(ctx, person, drink, k) {
+      const art = Art();
+      if (!art?.drawDrink) return;
+      let x = P(TRAY.x);
+      let y = P(TRAY.y);
+      let size = 0.8;
+      if (k < 0.3) y -= P(14) * (1 - (k / 0.3) ** 2);
+      else if (k > 0.6) {
+        const s = (k - 0.6) / 0.4;
+        x += (person.body.x + (person.anim.turn >= 0 ? 16 : -16) - x) * s;
+        y += (person.body.y - 14 - y) * s - Math.sin(Math.PI * s) * 30;
+        size += 0.2 * s;
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size, size);
+      art.drawDrink(ctx, drink.i, 0, 0, 1);
+      ctx.restore();
+    },
+  };
+
   Maps.define({
     id: "gare",
     trainDoor,
@@ -2597,5 +2658,6 @@
     hideFront,
     animateLight,
     leave,
+    bar: BAR,
   });
 })();

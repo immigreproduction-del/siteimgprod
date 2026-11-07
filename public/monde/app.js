@@ -471,7 +471,7 @@
           world.clinks.push({ x: person.body.x, y: person.body.y - 70, at: now + (served ? SERVE_MS : 0), text: "Cadeau !" });
           if (!served) Sound?.play("clink", { x: person.body.x, vol: person.isMe || giver.isMe ? 1 : hearing(person) });
         }
-        if (served) Sound?.play("pour", { x: bar.tap, vol: person.isMe || giver?.isMe ? 1 : hearing(person) });
+        if (served) Sound?.play(bar.pour || "pour", { x: bar.tap, vol: person.isMe || giver?.isMe ? 1 : hearing(person) });
         break;
       }
       // On m'a offert un verre : son reçu me suit, il reste dans ma main d'un lieu à l'autre.
@@ -773,6 +773,8 @@
       if (!drink?.serve) continue;
       const k = (now - drink.serve) / SERVE_MS;
       if (k < 0 || k >= 1) continue;
+      // Un comptoir qui sert à sa façon (le distributeur de la gare : la canette tombe dans le bac).
+      if (bar.serve) { bar.serve(ctx, person, drink, k); continue; }
       const stop = clamp(person.body.x, bar.slide[0], bar.slide[1]);
       let x = bar.tap;
       let y = bar.top;

@@ -32,6 +32,10 @@
     // Le chalet, en haut du télésiège.
     fondue: { f: 55, t: 4 }, raclette: { f: 55 }, tartiflette: { f: 50 }, croute: { f: 38 }, "tarte-myrtilles": { f: 24, t: 2 },
     "chocolat-chalet": { t: 22, f: 12 }, "vin-chaud": { t: 24 }, genepi: { t: 8 },
+    // Le distributeur de la Gare Kafville.
+    kafcola: { t: 28 }, "kafcola-zero": { t: 28 }, "orange-bulles": { t: 28 }, limonade: { t: 30 }, "pomme-bulles": { t: 28 },
+    "soda-fraise": { t: 28 }, tropical: { t: 28 }, "menthe-glacee": { t: 32 }, "the-peche": { t: 32 }, "kafe-glace": { t: 22, f: 3 },
+    kafeine: { t: 20, f: 2 }, eau: { t: 40 }, "eau-gazeuse": { t: 36 },
     soda0: { t: 25 }, soda1: { t: 25 }, soda2: { t: 25 }, soda3: { t: 25 }, soda4: { t: 25 },
   };
 
