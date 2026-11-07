@@ -1072,4 +1072,29 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   assert.equal(F.solSous(avec, cx + 50, cz, 5), 3, "il porte encore, ailleurs");
 }
 
+// Les cartes d'ombre : ce qui a des instances ou un squelette prend sa jumelle de profondeur, une par sorte (three.js ne change plus de programme
+// d'un objet à l'autre). Ce dont la matière découpe sa transparence garde la copie que fait three.js ; une matière donnée à la main reste la sienne.
+{
+  const vendor = new URL("../public/monde/3d/vendor/three.module.min.js", import.meta.url).href;
+  const THREE = await import(vendor);
+  const avecThree = (t) => t.replace(/^import \* as THREE from .*$/m, `import * as THREE from "${vendor}";`);
+  const G = `data:text/javascript,${encodeURIComponent(avecThree(source("ombres-groupees")))}`;
+  const O = await import(`data:text/javascript,${encodeURIComponent(avecThree(source("ombres")).replace("./ombres-groupees.js", G))}`);
+  const geo = new THREE.BoxGeometry(), mat = new THREE.MeshBasicMaterial();
+  const a = new THREE.InstancedMesh(geo, mat, 4), b = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), 9);
+  assert.ok(a.customDepthMaterial?.isMeshDepthMaterial, "une plante (des instances) a sa jumelle de profondeur");
+  assert.equal(a.customDepthMaterial.depthPacking, THREE.RGBADepthPacking, "la jumelle écrit la profondeur comme la matière commune");
+  assert.equal(a.customDepthMaterial, b.customDepthMaterial, "une seule jumelle pour toutes les instances de la même sorte");
+  b.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(27), 3);
+  assert.notEqual(a.customDepthMaterial, b.customDepthMaterial, "des instances colorées ont un autre programme : une autre jumelle");
+  const s = new THREE.SkinnedMesh(geo, mat);
+  assert.ok(s.customDepthMaterial && s.customDepthMaterial !== a.customDepthMaterial, "un cheval (un squelette) a la sienne");
+  assert.equal(new THREE.Mesh(geo, mat).customDepthMaterial, undefined, "un objet simple garde la matière commune de three.js");
+  const decoupe = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.Texture(), alphaTest: 0.5 }), 2);
+  assert.equal(decoupe.customDepthMaterial, undefined, "une matière qui découpe sa transparence garde la copie de three.js");
+  const propre = new THREE.MeshDepthMaterial();
+  a.customDepthMaterial = propre;
+  assert.equal(a.customDepthMaterial, propre, "une matière de profondeur donnée à la main reste la sienne");
+  assert.equal(O.jumelleProfondeur(b), b.customDepthMaterial);
+}
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

@@ -13,6 +13,9 @@ const BOUGENT = /^(chevaux|betes|diligence|chariot|locomotive|tender|fourgon|voi
 const CASE = 40;
 const COTE_OMBRE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 const avantOmbreParDefaut = THREE.Object3D.prototype.onBeforeShadow;
+/* La couche des formes, le temps des cartes : à part de celle de l'image (1), pour qu'une carte puisse les dessiner seules (la part fixe, gardée
+   d'une image à l'autre, voir ombres.js) ou tout sauf elles (ce qui bouge, par-dessus). */
+export const COUCHE_FIXE = 1 << 29;
 
 // Un morceau dont l'ombre ne dépend que de sa forme : la carte d'ombre le dessine avec la matière de profondeur ordinaire de three.
 function fondable(o) {
@@ -53,6 +56,8 @@ export function regrouperLesOmbres(scene) {
     return matieres.get(cote);
   };
   let tenues = false;
+  // Monte à chaque fois que les formes changent (une case fondue, un morceau sorti) : la part fixe des cartes est alors à refaire.
+  let version = 0;
 
   // Toujours là, visible, à sa place, et porteur d'ombre ?
   const intact = (m) => {
@@ -72,6 +77,7 @@ export function regrouperLesOmbres(scene) {
     I.addUpdateRange(m.debut, m.nb);
     I.needsUpdate = true;
     m.forme = null;
+    version += 1;
   }
   function fondre(k) {
     const parCote = new Map();
@@ -122,11 +128,13 @@ export function regrouperLesOmbres(scene) {
       for (const m of morceauxForme) m.forme = f;
     }
     k.fondue = true;
+    version += 1;
   }
 
   return {
     get nbCases() { return listeCases.length; },
     get nbFondues() { return listeCases.filter((k) => k.fondue).length; },
+    get version() { return version; },
     get seuls() { return morceaux.filter((m) => m.seul).map((m) => m.chaine.map((p) => p.name).filter(Boolean).reverse().join("/")); },
     // Avant le passage des matières (quand des cartes d'ombre vont se faire) : vérifier, fondre une case au plus, et confier les ombres aux formes.
     avant() {
@@ -136,9 +144,9 @@ export function regrouperLesOmbres(scene) {
       for (const m of morceaux) if (!m.seul && m.k.fondue) m.o.castShadow = false;
       tenues = true;
     },
-    // Juste avant chaque carte : les formes entrent sur la couche de l'image, le temps des cartes (la liste de l'image est déjà faite).
+    // Juste avant chaque carte : les formes entrent sur leur couche (la liste de l'image est déjà faite ; ombres.js dit à chaque carte si elle la voit).
     avantCarte() {
-      for (const k of listeCases) for (const f of k.formes) f.layers.mask = 1;
+      for (const k of listeCases) for (const f of k.formes) f.layers.mask = COUCHE_FIXE;
     },
     // Après le passage des matières : chacun reprend son ombre, les formes ressortent.
     apres() {
