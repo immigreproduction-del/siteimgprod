@@ -23,6 +23,7 @@ import { lancerAtelierChevaux, attendreChevaux } from "./cheval.js";
 import { creerCadreur, ENTREES } from "./cadres.js";
 import { creerCamLibre } from "./camlibre.js";
 import { creerSons } from "./sons.js";
+import { creerReperesPortes, PRESETS_PORTES, appliquerPresetPortes } from "./portes.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -256,6 +257,20 @@ function choisirEntree(id) {
   marquerReglages();
 }
 const blocEntree = liste("L'entrée des chambres (plan de décor)", ENTREES, idEntree, (id) => choisirEntree(id));
+/* Où sont les portes (portes.js) : le rond jaune au-dessus d'une porte proche, une porte hors champ au bord de l'écran, une porte cachée en jaune
+   au travers du mur. Un préréglage (panneau R, ?portes=), « sobre » par défaut ; le détail est dans REGLAGES_PORTES. */
+let idPortes = parametres.get("portes") || lireReglage("portes", "sobre");
+if (!PRESETS_PORTES[idPortes]) idPortes = "sobre";
+appliquerPresetPortes(idPortes);
+const blocPortes = liste("Où sont les portes", PRESETS_PORTES, idPortes, (id) => choisirPortes(id));
+function choisirPortes(id) {
+  idPortes = id;
+  appliquerPresetPortes(id);
+  ecrireReglage("portes", id);
+  dire(`Les portes : ${PRESETS_PORTES[id].nom}`, PRESETS_PORTES[id].resume);
+  for (const b of blocPortes.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
+}
+for (const b of blocPortes.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === idPortes);
 /* Dev : la caméra libre (camlibre.js). L, ou ?camera=libre. Les murs qu'on efface devant le perso restent figés ; X les montre entiers. */
 const blocDev = liste("Dev", { libre: { nom: "Caméra libre (L)" } }, "", () => camLibre.basculer());
 const camLibre = creerCamLibre({
@@ -445,6 +460,8 @@ function bascule(phi, t, pied) {
 // Les plans de décor des intérieurs (cadres.js) : ils posent la caméra droite comme placerCamera, avec la même bascule.
 const cadreur = creerCadreur(bascule);
 cadreur.entrer(idEntree);
+// Les repères des portes, sur la caméra active (portes.js).
+const reperes = creerReperesPortes({ PIECES, sol: (x, z, yMax) => solSous(solides, x, z, yMax) });
 
 function placerCamera(dt) {
   camera.userData.bascule = 0;
@@ -1568,6 +1585,7 @@ function tic(dt, now) {
     oeil += (1 - oeil) * Math.min(1, dt * 1.3);
     etatDedans.expoAuto = oeil;
     sons.maj(dt);
+    reperes.maj(camera, corps, monde, monde.scene, passage <= 0);
     rendu.rendre(monde.scene, camera, etatDedans);
     return;
   }
@@ -1648,6 +1666,7 @@ function tic(dt, now) {
   e.expoAuto = oeil;
   majEncre(dt);
   sons.maj(dt);
+  reperes.maj(camera, corps, null, scene, passage <= 0 && !abord && !dessus);
   rendu.rendre(scene, camera, e);
 }
 

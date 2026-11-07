@@ -677,9 +677,12 @@ export function construireSaloon(p) {
     bande2(5.98, HT, (c, d) => plat(c, d, 0.12, "#3a2214"));
   };
   let legerDuMur = null;
+  // Les portes ouvertes d'un mur du dedans à l'autre : portes.js les montre quand elles sont hors champ ou cachées.
+  const passages = [];
   // st : { a, b, coupes } — l'habillage de chaque face, et où il change.
   const mur = (i, a, b, trous, F, yBas = 0, yHaut = HT, dehors = true, deuxFaces = false, solide = true, st = {}) => {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), th = Math.atan2(-dz, dx);
+    if (!dehors) for (const t of trous) if (t.porte && !t.ferme) passages.push({ x: a[0] + (dx / L) * t.u, y: t.y0, z: a[1] + (dz / L) * t.u, nx: -dz / L, nz: dx / L, l: t.l, h: t.y1 - t.y0 });
     F.dans(a[0], 0, a[1], 0, th, 0);
     // Les tranches verticales entre les ouvertures.
     const bords = new Set([0, L]);
@@ -1602,7 +1605,7 @@ export function construireSaloon(p) {
     miroirMat.needsUpdate = true;
   };
   return {
-    lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.52, contour: MURS, envies,
+    lampes, rais, capturer, p, scene, solides, limites, occultants, jour, ambiance: 0.52, contour: MURS, envies, passages,
     maj(dt, now, corps, camera) {
       for (const q of gens) {
         if (q.boit) boire(q, now);
