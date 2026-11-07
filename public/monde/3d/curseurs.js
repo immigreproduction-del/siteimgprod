@@ -119,7 +119,8 @@ export function lireTexte(texte) {
    - Cinéma : plus d'air et de lumière (les rayons dans la poussière, la brume, le halo), un peu plus de contraste et de vignette, le lointain qui
      bleuit plus tôt : un plan de western au soleil bas.
    - Économie : les effets les plus chers pour la carte graphique coupés (l'ombre des recoins, la lumière renvoyée, les reflets, les rayons et le
-     halo des lampes) : quatre à cinq passes de moins par image, l'encre et les couleurs gardées. La vraie passe d'optimisation viendra après. */
+     halo des lampes) : quatre à cinq passes de moins par image, l'encre et les couleurs gardées ; et l'image calculée aux trois quarts de la
+     définition de l'écran (un peu moins de six pixels sur dix), reconstruite à la définition de l'écran par le TAA (rendu.js, « definition »). */
 export const PRESETS = {
   equipe: { nom: "L'équipe (par défaut)", resume: "Les choix d'aujourd'hui, tels quels : c'est le point de départ de tous les curseurs.", v: {} },
   net: {
@@ -140,8 +141,8 @@ export const PRESETS = {
   },
   economie: {
     nom: "Économie",
-    resume: "Pour la carte graphique : sans l'ombre des recoins (AO), la lumière qui rebondit (GI), les reflets (SSR), ni les rayons et le halo des lampes. L'encre et les couleurs restent.",
-    v: { REGLAGES_RENDU: { ao: 0, gi: 0, reflet: 0, vol: 0 } },
+    resume: "Pour la carte graphique : sans l'ombre des recoins (AO), la lumière qui rebondit (GI), les reflets (SSR), ni les rayons et le halo des lampes ; l'image calculée aux trois quarts de la définition de l'écran, puis reconstruite. L'encre et les couleurs restent.",
+    v: { REGLAGES_RENDU: { ao: 0, gi: 0, reflet: 0, vol: 0, definition: 0.75 } },
   },
 };
 // Le préréglage dont les écarts sont exactement ceux-là (null : des réglages à soi).

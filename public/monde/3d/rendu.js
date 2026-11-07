@@ -131,6 +131,7 @@ export const REGLAGES_RENDU = {
   bloom: { nom: "Halo des lumières vives, × du style", v: 1, min: 0, max: 3, pas: 0.05 },
   nettete: { nom: "Netteté de l'image, × du style", v: 1, min: 0, max: 3, pas: 0.05 },
   vignette: { nom: "Vignette : les bords qui s'assombrissent (ajoutée au style)", v: 0, min: 0, max: 0.6, pas: 0.01 },
+  definition: { nom: "Définition de l'image calculée, × de celle de l'écran (moins : plus léger pour la carte graphique ; l'image se reconstruit à la définition de l'écran)", v: 1, min: 0.5, max: 1, pas: 0.05 },
 };
 
 const FONCTIONS = /* glsl */`
@@ -1141,6 +1142,7 @@ const TAA_FS = /* glsl */`
     float somme = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
     return max(s / somme, vec3(0.0));
   }
+  #ifndef AGRANDI
   void main() {
     vec2 px = 1.0 / uRes;
     vec3 c = tasse(texture2D(tCourant, vUv).rgb);
@@ -1180,6 +1182,56 @@ const TAA_FS = /* glsl */`
     vec3 s = mix(h, vers(c), k);
     gl_FragColor = vec4(detasse(depuis(s)), dIci);
   }
+  #else
+  /* L'image calculée plus petite que l'écran (la définition, la qualité, la finesse qui s'adapte) : l'histoire, elle, garde la définition de
+     l'écran (uRes), et chaque image nouvelle (uResC) y dépose ses points là où le décalage de l'image les a pris (uJit). Un pixel de l'écran prend
+     d'autant plus de l'image nouvelle que l'un de ses points tombe près de lui ; image après image, les décalages les font passer partout, et le
+     détail revient. uPoids : ce qu'il faut pour qu'en moyenne, il en prenne autant qu'à pleine définition. */
+  uniform vec2 uResC, uJit;
+  uniform float uPoids;
+  void main() {
+    vec2 px = 1.0 / uResC;
+    vec2 uvN = (floor((vUv - uJit) * uResC) + 0.5) * px;
+    vec2 ecart = (vUv - uvN - uJit) * uRes;
+    float w = exp(-2.0 * dot(ecart, ecart));
+    vec3 c = tasse(texture2D(tCourant, uvN).rgb);
+    // L'image nouvelle, lissée : pour ce qui n'a pas d'histoire.
+    vec3 cL = tasse(texture2D(tCourant, vUv - uJit).rgb);
+    vec3 m1 = vec3(0.0), m2 = vec3(0.0), mn = vec3(1e9), mx = vec3(-1e9);
+    float dMin = 1.0;
+    for (float x = -1.0; x <= 1.0; x += 1.0) for (float y = -1.0; y <= 1.0; y += 1.0) {
+      vec2 o = vec2(x, y) * px;
+      vec3 s = vers(tasse(texture2D(tCourant, uvN + o).rgb));
+      m1 += s; m2 += s * s;
+      mn = min(mn, s); mx = max(mx, s);
+      dMin = min(dMin, texture2D(tProf, uvN + o).r);
+    }
+    m1 /= 9.0; m2 /= 9.0;
+    vec3 sigma = sqrt(max(m2 - m1 * m1, vec3(0.0)));
+    vec4 pS = uInvSans * vec4(vUv * 2.0 - 1.0, dMin * 2.0 - 1.0, 1.0);
+    vec3 Pw = pS.xyz / pS.w;
+    vec4 q = uPVPrec * vec4(Pw, 1.0);
+    vec2 uvP = q.xy / q.w * 0.5 + 0.5;
+    float dIci = length(Pw - uCamT);
+    float vitesse = length((uvP - vUv) * uRes);
+    if (uDebut > 0.5 || uvP.x < 0.0 || uvP.x > 1.0 || uvP.y < 0.0 || uvP.y > 1.0) {
+      gl_FragColor = vec4(detasse(cL), dIci);
+      return;
+    }
+    float dAvant = texture2D(tHist, uvP).a;
+    float dAttendu = length(Pw - uCamPrecT);
+    float decouvert = smoothstep(0.02, 0.06, abs(dAvant - dAttendu) / max(dAttendu, 0.3));
+    float bride = mix(mix(2.2, 1.15, smoothstep(0.0, 1.5, vitesse)), 0.5, decouvert);
+    vec3 bas = max(m1 - sigma * bride, mn), hauts = min(m1 + sigma * bride, mx);
+    vec3 h = vers(tasse(histoire(uvP)));
+    h = clamp(h, bas, hauts);
+    float k = mix(mix(uMelange * 0.5, min(uMelange * 2.4, 0.5), smoothstep(0.0, 14.0, vitesse)), 0.65, decouvert);
+    // Ce qui vient d'être découvert prend l'image lissée, tout de suite.
+    float kN = mix(min(k * w * uPoids, 0.9), k, decouvert);
+    vec3 s = mix(h, vers(mix(c, cL, decouvert)), kN);
+    gl_FragColor = vec4(detasse(depuis(s)), dIci);
+  }
+  #endif
 `;
 
 // ---------------------------------------------------------------------------------------- le halo
@@ -1588,6 +1640,8 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   // La reconstruction.
   const uTaa = { ...communApres, tCourant: { value: rtAir.texture }, tHist: { value: rtHist[0].texture }, uRes: { value: new THREE.Vector2() }, uPVPrec: { value: new THREE.Matrix4() }, uInvSans: { value: new THREE.Matrix4() }, uCamT: { value: new THREE.Vector3() }, uCamPrecT: { value: new THREE.Vector3() }, uDebut: { value: 1 }, uMelange: { value: 0.1 } };
   const mTaa = plein(TAA_FS, uTaa);
+  const uTaaA = { ...uTaa, uResC: { value: new THREE.Vector2() }, uJit: { value: new THREE.Vector2() }, uPoids: { value: 1 } };
+  const mTaaA = plein(TAA_FS, uTaaA, { AGRANDI: 1 });
   // La lumière qui rebondit, et les reflets : ce qu'on ajoute à la lumière du dessous, avant l'encre.
   const ajout = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, transparent: true };
   let rtGI = null, mGI = null, mGIPlus = null;
@@ -1696,6 +1750,13 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   const pvSans = new THREE.Matrix4(), pvJ = new THREE.Matrix4();
   const centre = new THREE.Vector3();
   let image = 0, debut = true, jx = 0, jy = 0;
+  /* La définition : ce que demande l'écran (redim), la part retenue (REGLAGES_RENDU.definition), et ce qui sort de la reconstruction : la
+     définition de l'écran quand l'image est calculée plus petite (agrandi), celle de l'image sinon (tout comme avant). */
+  const demande = [2, 2], tampon = new THREE.Vector2();
+  let defFaite = 1, agrandi = false, Ws = 2, Hs = 2, netteteEnPlus = 0;
+  // La moyenne de exp(-2 x²) pour x tiré dans un segment de longueur L centré (le poids d'un point de l'image nouvelle, voir TAA_FS).
+  const erf = (x) => { const t = 1 / (1 + 0.3275911 * x); return 1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x); };
+  const moyenne = (L) => (Math.sqrt(Math.PI / 2) * erf(Math.SQRT2 * L * 0.5)) / L;
 
   const obj = {
     get style() { return style; },
@@ -1711,21 +1772,33 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       mLum = faireLum();
       uL.uPas.value = q.ssombres;
       for (const m of [mL, mLP, mLF]) { m.defines.NB_PAS_L = q.ssombres; m.needsUpdate = true; }
-      obj.echelleAvant = obj.echelleAvant || 1;
-      this.redim(W / (obj.echelleAvant || 1), H / (obj.echelleAvant || 1));
+      this.redim(demande[0], demande[1]);
     },
     redim(w, h) {
-      obj.echelleAvant = q.echelle;
-      W = Math.max(2, Math.round(w * q.echelle));
-      H = Math.max(2, Math.round(h * q.echelle));
+      demande[0] = w;
+      demande[1] = h;
+      defFaite = REGLAGES_RENDU.definition.v;
+      W = Math.max(2, Math.round(w * q.echelle * defFaite));
+      H = Math.max(2, Math.round(h * q.echelle * defFaite));
+      // La sortie : le tampon de l'écran, si l'image est calculée nettement plus petite ; sinon l'image elle-même.
+      renderer.getDrawingBufferSize(tampon);
+      agrandi = W < tampon.x - 1 || H < tampon.y - 1;
+      Ws = agrandi ? tampon.x : W;
+      Hs = agrandi ? tampon.y : H;
+      if (agrandi) {
+        uTaaA.uResC.value.set(W, H);
+        uTaaA.uPoids.value = 1 / (moyenne(Ws / W) * moyenne(Hs / H));
+      }
+      // Un peu plus de netteté au tirage, quand l'image est reconstruite.
+      netteteEnPlus = agrandi ? (1 - Math.sqrt((W * H) / (Ws * Hs))) * 0.3 : 0;
       const dw = Math.max(2, W >> 1), dh = Math.max(2, H >> 1);
       rtG.setSize(W, H);
       rtComp.setSize(W, H);
       rtProf.setSize(W, H);
       rtLum.setSize(W, H);
       rtAir.setSize(W, H);
-      rtHist[0].setSize(W, H);
-      rtHist[1].setSize(W, H);
+      rtHist[0].setSize(Ws, Hs);
+      rtHist[1].setSize(Ws, Hs);
       rtLampes.setSize(W, H);
       rtOmbreL[0].setSize(W, H);
       rtOmbreL[1].setSize(W, H);
@@ -1744,17 +1817,18 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         rtSSR.setSize(dw, dh);
         mSSRPlus.uniforms.uResG.value.set(dw, dh);
       }
-      rtFlare.setSize(Math.max(2, W >> 3), Math.max(2, H >> 3));
+      // Le halo part de l'image reconstruite : sa première moitié est celle de la sortie (sinon il sauterait des pixels, et scintillerait).
+      rtFlare.setSize(Math.max(2, Ws >> 3), Math.max(2, Hs >> 3));
       for (let i = 0; i < niveaux; i += 1) {
         const k = 2 ** (i + 1);
-        rtBas[i].setSize(Math.max(2, Math.round(W / k)), Math.max(2, Math.round(H / k)));
-        rtHaut[i].setSize(Math.max(2, Math.round(W / k)), Math.max(2, Math.round(H / k)));
+        rtBas[i].setSize(Math.max(2, Math.round(Ws / k)), Math.max(2, Math.round(Hs / k)));
+        rtHaut[i].setSize(Math.max(2, Math.round(Ws / k)), Math.max(2, Math.round(Hs / k)));
       }
-      uF.uRes.value.set(W, H);
+      uF.uRes.value.set(Ws, Hs);
       uL.uRes.value.set(W, H);
       uH.uRes.value.set(dw, dh);
       uComp.uRes.value.set(W, H);
-      uTaa.uRes.value.set(W, H);
+      uTaa.uRes.value.set(Ws, Hs);
       mDof.uniforms.uRes.value.set(dw, dh);
       mAOFlou.uniforms.uRes.value.set(dw, dh);
       if (mAO) { mAO.uniforms.uRes.value.set(dw, dh); mAO.uniforms.uResP.value.set(W, H); }
@@ -1812,6 +1886,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       const s = style;
       // Les grands effets, tels que les curseurs les règlent (REGLAGES_RENDU) : à 1, exactement ceux du style.
       const RR = REGLAGES_RENDU;
+      if (RR.definition.v !== defFaite) obj.redim(demande[0], demande[1]);
       const ao = s.ao * RR.ao.v, gi = s.gi * RR.gi.v, reflet = s.reflet * RR.reflet.v, vol = s.vol * RR.vol.v, bloom = s.bloom * RR.bloom.v;
       const G = obj.GLOB_STYLE;
       G.uDetail.value = s.detail;
@@ -1846,6 +1921,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uTaa.uCamT.value.setFromMatrixPosition(camera.matrixWorld);
       jx = (dj[0] * v.fullWidth) / W;
       jy = (dj[1] * v.fullHeight) / H;
+      uTaaA.uJit.value.set(dj[0] / W, -dj[1] / H);
       v.offsetX = bx + jx;
       v.offsetY = by + jy;
       camera.updateProjectionMatrix();
@@ -2051,7 +2127,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
         uTaa.tHist.value = hA.texture;
         uTaa.uDebut.value = debut ? 1 : 0;
         uTaa.uMelange.value = RR.taa.v;
-        passe(mTaa, hB);
+        passe(agrandi ? mTaaA : mTaa, hB);
         rtHist = [hB, hA];
         img = hB;
       }
@@ -2110,7 +2186,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       uF.uContraste.value = s.contraste * RR.contraste.v;
       uF.uVignette.value = s.vignette + RR.vignette.v + (e.trouble || 0) * 0.3;
       uF.uGrain.value = s.grain;
-      uF.uNettete.value = s.nettete * RR.nettete.v;
+      uF.uNettete.value = s.nettete * RR.nettete.v + netteteEnPlus;
       uF.uCadre.value = s.cadre;
       // L'air qui tremble : celui du style, et celui d'un jour de chaleur (pas sur le pixel art, qui n'a pas de demi-mesure).
       uF.uChaleur.value = dehors ? s.chaleur + (s.mode === 4 ? 0 : e.chaleurAir ?? 0) : 0;
