@@ -929,7 +929,10 @@
       checkExits(now);
       updateAction(now);
       animate(dt, now);
-      draw(now, accumulator / STEP);
+      /* Une carte peut cacher la toile sous autre chose (map.cachee : Armadillo en 3D, maps/armagare.js) : on ne la peint plus, rien ne la
+         verrait, et la 3D, sur le même fil, a besoin de chaque milliseconde. La carte vit quand même (map.animate, sans toile : ctx null). */
+      if (world.map.cachee?.()) world.map.animate?.(null, clock(), people());
+      else draw(now, accumulator / STEP);
     }
     requestAnimationFrame(frame);
   }

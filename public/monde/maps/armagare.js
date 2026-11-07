@@ -1658,6 +1658,8 @@
     if (trip.departure && boarded?.fantome && !boarded.arriving) trip.fantome = true;
     tripTick(t, me);
 
+    // En 3D, la toile est cachée (cachee) : la gare vit, mais ne se dessine pas.
+    if (!ctx) return;
     const now = performance.now();
     onImage(ctx, (c) => {
       c.save();
@@ -2712,6 +2714,8 @@
     animateFront,
     hideFront,
     animateLight,
+    // Pendant la 3D, la toile est sous le cadre : app.js ne la peint plus (seul animate tourne, sans toile).
+    cachee: () => fantome.dedans,
     leave,
   });
 })();

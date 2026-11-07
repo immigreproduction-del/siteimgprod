@@ -41,18 +41,90 @@ function bordProche(poly, x, z) {
 // Un cercle de rayon r touche-t-il le contour ?
 const touche = (poly, x, z, r) => dedans(poly, x, z) || bordProche(poly, x, z).d < r;
 
-// Pré-calcule un cadre par prisme : c'est lui qui écarte vite ceux qui sont loin.
+// Pré-calcule un cadre par prisme : c'est lui qui écarte vite ceux qui sont loin. Et les range par cases (voir ranger).
 export function prepare(solides) {
-  return solides.map((s) => {
+  const prets = solides.map((s) => {
     const xs = s.poly.map((p) => p[0]), zs = s.poly.map((p) => p[1]);
     return { ...s, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
   });
+  Object.defineProperty(prets, "grille", { value: ranger(prets), writable: true, configurable: true });
+  return prets;
 }
 const pres = (s, x, z, r) => x > s.minX - r && x < s.maxX + r && z > s.minZ - r && z < s.maxZ + r;
+
+/* Dehors, il y a plus de quatre mille prismes, et chaque image en lisait la liste entière une vingtaine de fois (le sol sous le perso, ce qui
+   l'arrête, les boules d'herbe…) : un quart de milliseconde pour n'en garder que trois ou quatre. Ceux que prepare a reçus ne bougent plus : ils
+   sont rangés par cases de huit mètres, et une question ne lit que ceux des cases qu'elle touche, dans l'ordre de la liste. Ceux qu'on ajoute
+   ensuite (les passants, les attelages, les wagons, la carriole) bougent : ils sont lus tous, à la fin, comme avant. Les réponses sont les mêmes,
+   au bit près : un prisme écarté par sa case l'aurait été par son cadre (pres). */
+const CASE_S = 8, AUCUN = [];
+const cleCase = (i, j) => (i + 4096) * 8192 + j + 4096;
+function ranger(solides) {
+  const cases = new Map();
+  solides.forEach((s, n) => {
+    if (!(Number.isFinite(s.minX) && Number.isFinite(s.maxX) && Number.isFinite(s.minZ) && Number.isFinite(s.maxZ))) return;
+    for (let i = Math.floor(s.minX / CASE_S); i <= Math.floor(s.maxX / CASE_S); i += 1) {
+      for (let j = Math.floor(s.minZ / CASE_S); j <= Math.floor(s.maxZ / CASE_S); j += 1) {
+        const k = cleCase(i, j);
+        if (!cases.has(k)) cases.set(k, []);
+        cases.get(k).push(n);
+      }
+    }
+  });
+  // Un prisme sans cadre fini (il n'y en a pas) serait lu à chaque fois, avec ceux qui bougent.
+  const toujours = solides.map((s, n) => n).filter((n) => !(Number.isFinite(solides[n].minX) && Number.isFinite(solides[n].maxX) && Number.isFinite(solides[n].minZ) && Number.isFinite(solides[n].maxZ)));
+  return { n: solides.length, cases, toujours, vu: new Uint32Array(solides.length), marque: 0 };
+}
+// La grille, si la question s'y prête (une liste préparée, un point fini).
+const grilleDe = (solides, x, z) => (solides.grille && Number.isFinite(x) && Number.isFinite(z) ? solides.grille : null);
+// Les numéros des prismes rangés dont une case touche le carré (x ± r, z ± r), dans l'ordre de la liste.
+function autour(G, x, z, r) {
+  const i0 = Math.floor((x - r) / CASE_S), i1 = Math.floor((x + r) / CASE_S), j0 = Math.floor((z - r) / CASE_S), j1 = Math.floor((z + r) / CASE_S);
+  if (i0 === i1 && j0 === j1 && !G.toujours.length) return G.cases.get(cleCase(i0, j0)) || AUCUN;
+  G.marque = (G.marque + 1) >>> 0;
+  if (G.marque === 0) { G.vu.fill(0); G.marque = 1; }
+  const liste = [];
+  for (let i = i0; i <= i1; i += 1) {
+    for (let j = j0; j <= j1; j += 1) {
+      const l = G.cases.get(cleCase(i, j));
+      if (l) for (const n of l) if (G.vu[n] !== G.marque) { G.vu[n] = G.marque; liste.push(n); }
+    }
+  }
+  for (const n of G.toujours) if (G.vu[n] !== G.marque) { G.vu[n] = G.marque; liste.push(n); }
+  return liste.sort((a, b) => a - b);
+}
+/* Chacun des prismes qu'un cercle (p.x, p.z, r) peut toucher, dans l'ordre de la liste, ceux qui bougent à la fin : f(s) les reçoit, comme le
+   ferait une boucle sur la liste entière. f rend vrai quand elle a déplacé p : la suite se reprend autour de la nouvelle place, après s. */
+export function parcourir(solides, p, r, f) {
+  const G = grilleDe(solides, p.x, p.z);
+  if (!G) { for (const s of solides) f(s); return; }
+  let liste = autour(G, p.x, p.z, r), apres = -1;
+  for (let k = 0; k < liste.length; k += 1) {
+    const n = liste[k];
+    if (n <= apres) continue;
+    if (f(solides[n]) && Number.isFinite(p.x) && Number.isFinite(p.z)) { apres = n; liste = autour(G, p.x, p.z, r); k = -1; }
+  }
+  for (let n = G.n; n < solides.length; n += 1) f(solides[n]);
+}
 
 // La hauteur du sol sous le perso : le plus haut dessus qu'il peut atteindre depuis y.
 export function solSous(solides, x, z, y, r = RAYON * 0.7) {
   let h = solides.relief ? solides.relief(x, z) : 0;
+  const G = grilleDe(solides, x, z);
+  if (G) {
+    // Le plus haut, quel que soit l'ordre : seuls comptent ceux qui touchent.
+    for (const n of autour(G, x, z, r)) {
+      const s = solides[n];
+      if (s.y1 <= h || s.y1 > y + ENJAMBE || !pres(s, x, z, r)) continue;
+      if (touche(s.poly, x, z, r)) h = s.y1;
+    }
+    for (let n = G.n; n < solides.length; n += 1) {
+      const s = solides[n];
+      if (s.y1 <= h || s.y1 > y + ENJAMBE || !pres(s, x, z, r)) continue;
+      if (touche(s.poly, x, z, r)) h = s.y1;
+    }
+    return h;
+  }
   for (const s of solides) {
     if (s.y1 <= h || s.y1 > y + ENJAMBE || !pres(s, x, z, r)) continue;
     if (touche(s.poly, x, z, r)) h = s.y1;
@@ -64,21 +136,22 @@ export function solSous(solides, x, z, y, r = RAYON * 0.7) {
 function repousse(solides, c) {
   for (let tour = 0; tour < 3; tour += 1) {
     let bouge = false;
-    for (const s of solides) {
-      if (s.y1 <= c.y + ENJAMBE || s.y0 >= c.y + TAILLE || s.y0 > c.y + 0.5 || !pres(s, c.x, c.z, RAYON)) continue;
+    parcourir(solides, c, RAYON, (s) => {
+      if (s.y1 <= c.y + ENJAMBE || s.y0 >= c.y + TAILLE || s.y0 > c.y + 0.5 || !pres(s, c.x, c.z, RAYON)) return false;
       const bord = bordProche(s.poly, c.x, c.z);
       if (dedans(s.poly, c.x, c.z)) {
         const d = bord.d || 1e-4;
         c.x = bord.x + ((bord.x - c.x) / d) * RAYON;
         c.z = bord.z + ((bord.z - c.z) / d) * RAYON;
-        bouge = true;
+        return (bouge = true);
       } else if (bord.d < RAYON) {
         const d = bord.d || 1e-4;
         c.x = bord.x + ((c.x - bord.x) / d) * RAYON;
         c.z = bord.z + ((c.z - bord.z) / d) * RAYON;
-        bouge = true;
+        return (bouge = true);
       }
-    }
+      return false;
+    });
     if (!bouge) break;
   }
 }
@@ -256,9 +329,10 @@ function petitPas(c, envie, solides, limites, echelles) {
   c.y += c.vy * dt;
   // Un plafond (le dessous d'un auvent n'en est pas un : seuls les prismes comptent).
   if (c.vy > 0) {
-    for (const s of solides) {
+    parcourir(solides, c, RAYON, (s) => {
       if (s.y0 > 0 && s.y0 < c.y + TAILLE && s.y0 > c.y + 0.5 && pres(s, c.x, c.z, RAYON) && touche(s.poly, c.x, c.z, RAYON * 0.7)) c.vy = 0;
-    }
+      return false;
+    });
   }
   const sol = solSous(solides, c.x, c.z, c.y);
   c.solY = sol;

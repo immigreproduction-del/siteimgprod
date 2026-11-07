@@ -12,7 +12,7 @@ import { boulePiquante } from "./flore.js";
 import { creerGens } from "./gens.js";
 import { creerBetes } from "./betes.js";
 import { creerDirecteur } from "./directeur.js";
-import { solSous } from "./physique.js";
+import { solSous, parcourir } from "./physique.js";
 import { matieres, Fabrique } from "./fabrique.js";
 import { hauteurFine, TUNNEL } from "./relief.js";
 import { VENT, rafaleEn, forceDe, vitesseAir } from "./meteo.js";
@@ -645,13 +645,16 @@ export function creerVie(scene, decor, solides) {
     return procheBoule;
   };
   // Un cercle (x, z, rr) entre y0 et y1 touche-t-il un mur ? Les marches basses ne comptent pas : la boule les monte en roulant.
+  // Seuls les prismes de sa case (parcourir, physique.js) : la ville en compte plus de quatre mille.
   const toucheMur = (x, z, rr, bas, haut) => {
-    for (const s of solides) {
-      if (x < s.minX - rr || x > s.maxX + rr || z < s.minZ - rr || z > s.maxZ + rr || s.y1 <= bas + 0.26 || s.y0 > haut) continue;
+    let oui = false;
+    parcourir(solides, { x, z }, rr, (s) => {
+      if (oui || x < s.minX - rr || x > s.maxX + rr || z < s.minZ - rr || z > s.maxZ + rr || s.y1 <= bas + 0.26 || s.y0 > haut) return false;
       const e = bordBoule(s.poly, x, z);
-      if (e.dans || e.d2 < rr * rr) return true;
-    }
-    return false;
+      if (e.dans || e.d2 < rr * rr) oui = true;
+      return false;
+    });
+    return oui;
   };
   // La pente de ses bosses : de combien son centre monte quand elle roule d'un rien vers l'avant.
   const qBBoule = new THREE.Quaternion();
@@ -743,10 +746,11 @@ export function creerVie(scene, decor, solides) {
       const rr = b.R * 0.92, bas = b.y - haut, hh = b.y + b.R;
       for (let tour = 0; tour < 2; tour += 1) {
         let touche = false;
-        for (const s of solides) {
-          if (b.x < s.minX - rr || b.x > s.maxX + rr || b.z < s.minZ - rr || b.z > s.maxZ + rr || s.y1 <= bas + 0.26 || s.y0 > hh) continue;
+        // Dans l'ordre de la liste, ceux de sa case seulement ; après un rebond, la suite se reprend autour de sa nouvelle place (parcourir).
+        parcourir(solides, b, rr, (s) => {
+          if (b.x < s.minX - rr || b.x > s.maxX + rr || b.z < s.minZ - rr || b.z > s.maxZ + rr || s.y1 <= bas + 0.26 || s.y0 > hh) return false;
           const e = bordBoule(s.poly, b.x, b.z);
-          if (!e.dans && e.d2 >= rr * rr) continue;
+          if (!e.dans && e.d2 >= rr * rr) return false;
           const d = Math.sqrt(e.d2) || 1e-4;
           // La normale qui sort du mur, vers la boule.
           const nx = e.dans ? (e.px - b.x) / d : (b.x - e.px) / d, nz = e.dans ? (e.pz - b.z) / d : (b.z - e.pz) / d;
@@ -760,7 +764,8 @@ export function creerVie(scene, decor, solides) {
             if (vn < -1.5 && b.sol) { b.vy = Math.min(2.2, -vn * 0.3); b.sol = false; }
           }
           touche = true;
-        }
+          return true;
+        });
         if (!touche) break;
       }
     }
@@ -1086,9 +1091,11 @@ export function creerVie(scene, decor, solides) {
   const seauChezLui = () => { poserA(seau, M(522.5, 311.5), 0.4); seau.userData.eau.visible = false; };
   seauChezLui();
   // Les tonneaux du chariot, chacun à sa place : deux maillages pour les six (un par matière). On éteint celui qu'on décharge.
+  /* Chacun sa jumelle de matière (K.jumelle : même dessin, même encre) : le bois et le fer de la fabrique servent aussi à des maillages simples, et
+     three, qui passe d'une version à l'autre de leur programme (instanciée ou non) à chaque fois, le recalculait quatre fois par image. */
   const placesT = charretier.d.tonneaux;
   const tonneauxCharges = tonneau().finir().children.map((m) => {
-    const im = new THREE.InstancedMesh(m.geometry, m.material, placesT.length);
+    const im = new THREE.InstancedMesh(m.geometry, K.jumelle(m.material), placesT.length);
     im.castShadow = im.receiveShadow = true;
     charretier.g.add(im);
     return im;

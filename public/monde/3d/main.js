@@ -257,6 +257,23 @@ function choisirStyle(id) {
   marquerReglages();
 }
 const blocQualite = liste("La qualité", QUALITES, idQualite, (id) => { idQualite = id; rendu.reglerQualite(id); ecrireReglage("qualite", id); taille(); marquerReglages(); });
+/* La cadence (panneau R, ?cadence=) : combien d'images par seconde on dessine au plus. Par défaut, comme toujours, celle de l'écran jusqu'à 60.
+   À 45 ou 30, la carte graphique et le processeur travaillent d'autant moins, pour qui préfère un PC plus calme ; le monde, lui, ne va ni plus
+   vite ni plus lentement (le pas de temps suit). */
+const CADENCES = {
+  ecran: { nom: "Celle de l'écran, jusqu'à 60 images/s", ips: 60, resume: "Comme toujours." },
+  45: { nom: "45 images/s", ips: 45, resume: "Un quart de travail en moins pour le PC, encore fluide." },
+  30: { nom: "30 images/s", ips: 30, resume: "Moitié moins de travail pour le PC ; un peu moins fluide." },
+};
+let idCadence = parametres.get("cadence") || lireReglage("cadence", "ecran");
+if (!CADENCES[idCadence]) idCadence = "ecran";
+const blocCadence = liste("La cadence", CADENCES, idCadence, (id) => {
+  idCadence = id;
+  ecrireReglage("cadence", id);
+  dire(`La cadence : ${CADENCES[id].nom}`, CADENCES[id].resume);
+  for (const b of blocCadence.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === id);
+});
+for (const b of blocCadence.querySelectorAll("button")) b.classList.toggle("choisi", b.dataset.id === idCadence);
 /* Le temps qu'il fait (meteo.js, par ciel.js) : au fil des heures, comme le jour, ou celui qu'on choisit (M, ou le panneau). Il s'installe toujours
    en douceur : quelques minutes au fil des heures, une vingtaine de secondes quand on le choisit. Le jeu dit ce qui arrive, dans le bandeau. */
 const TEMPS_CHOIX = { auto: { nom: "Au fil des heures" }, ...Object.fromEntries(Object.entries(ciel.meteo.TEMPS).map(([id, t]) => [id, { nom: t.nom }])) };
@@ -1813,14 +1830,15 @@ function tic(dt, now) {
   scenes.apresImage(toile);
 }
 
-// 60 images par seconde suffisent, même sur un écran plus rapide. Le compteur en bas de l'aide dit ce que ça coûte.
+// 60 images par seconde suffisent, même sur un écran plus rapide (ou moins : la cadence, panneau R). Le compteur en bas de l'aide dit ce que ça coûte.
 const compteur = document.querySelector("#perf");
 let avant = performance.now(), prochaine = avant, images = 0, cumul = 0, depuis = avant, lent = 0, aise = 0;
 function image(now) {
   requestAnimationFrame(image);
   if (duKafmonde && departTrain && !kafmonde.parti) { avant = now; return; }
   if (now < prochaine - 1) return;
-  prochaine = Math.max(prochaine + 1000 / 60, now);
+  const ipsVise = CADENCES[idCadence].ips;
+  prochaine = Math.max(prochaine + 1000 / ipsVise, now);
   const dt = Math.min(0.05, (now - avant) / 1000);
   avant = now;
   const debut = performance.now();
@@ -1829,11 +1847,11 @@ function image(now) {
   images += 1;
   if (now - depuis >= 1000) {
     compteur.textContent = `${Math.round((images * 1000) / (now - depuis))} images/s · ${(cumul / images).toFixed(1)} ms · ${renderer.info.render.calls} dessins · ${Math.round(renderer.info.render.triangles / 1000)} k tri.`;
-    // Trois secondes de suite sous 40 images/s : on baisse d'un cran. Dix secondes bien à l'aise : on remonte.
+    // Trois secondes de suite sous 40 images/s : on baisse d'un cran. Dix secondes bien à l'aise : on remonte. (À une cadence plus basse, les mêmes parts de ce qu'on vise.)
     const ips = (images * 1000) / (now - depuis);
     if (!document.hidden && document.hasFocus()) {
-      lent = ips < 40 ? lent + 1 : 0;
-      aise = ips > 57 && cumul / images < 9 ? aise + 1 : 0;
+      lent = ips < (40 * ipsVise) / 60 ? lent + 1 : 0;
+      aise = ips > (57 * ipsVise) / 60 && cumul / images < 9 ? aise + 1 : 0;
       if (lent >= 3 && finesse > 0.6) { finesse = Math.max(0.6, finesse - 0.1); lent = 0; aise = 0; taille(); }
       if (aise >= 10 && finesse < 1) { finesse = Math.min(1, finesse + 0.1); lent = 0; aise = 0; taille(); }
     }
