@@ -1146,7 +1146,8 @@ function majInvite() {
     // Venu du Kafmonde, le train qui repart d'Armadillo y ramène.
     // Assis, ou devant une banquette libre : F assoit, une flèche relève ; on descend par les portes, au bout de la voiture.
     const siege = abord.assis ? "Une flèche pour te lever" : siegeABord() ? "F pour t'asseoir" : "";
-    if (duKafmonde && (kafmonde.retour || (t.etat !== "arret" && t.cible >= 1))) inviter(siege ? `${siege} · prochain arrêt : le Kafmonde` : "Prochain arrêt : le Kafmonde");
+    // Le trajet du Kafmonde (l'arrivée comme le retour) ne dit pas le prochain arrêt : seulement ce qui se joue à bord.
+    if (duKafmonde && (kafmonde.retour || t.etat !== "arret")) inviter(siege);
     else if (t.etat === "arret") inviter(siege ? `${t.gare} — ${siege} · aux portes, F pour descendre` : `${t.gare} — F pour descendre · ← → pour marcher${duKafmonde && t.cible === 0 ? " · rester à bord : retour au Kafmonde" : ""}`);
     else inviter(siege ? `${siege} · ${t.arrets[t.cible] ? `prochain arrêt : ${t.arrets[t.cible].nom}` : "en route"}` : t.arrets[t.cible] ? `Prochain arrêt : ${t.arrets[t.cible].nom}` : "En route");
     return;
