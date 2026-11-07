@@ -367,7 +367,8 @@ const SOL_DECL = /* glsl */`
     return ((o.x * 0.035 + o.y * 0.018) - bourrelet * 0.6) * uRouteUsure;
   }
   // Le relief du sol, en mètres : des bosses à plusieurs échelles, de petites rides de vent, les ornières et les empreintes.
-  float solH(vec2 xz, float prochePres) {
+  // kSillon : la part des ornières dans ce relief (on l'ôte sous le soleil rasant, voir plus bas).
+  float solH(vec2 xz, float prochePres, float kSillon) {
     vec2 q2 = vec2(xz.x * 0.82 - xz.y * 0.57, xz.x * 0.57 + xz.y * 0.82);
     float a = texture2D(tGrain, xz / 7.0).r;
     float b = texture2D(tGrain, q2 / 23.0 + 0.37).r;
@@ -376,7 +377,7 @@ const SOL_DECL = /* glsl */`
     vec3 ro = routeEn(xz);
     float surR = ro.z > 0.004 ? 1.0 - smoothstep(BORD_R * uRouteLarge - 0.2, BORD_R * uRouteLarge + 0.8, ro.x) : 0.0;
     float rides = vent * vent * smoothstep(0.42, 0.62, texture2D(tGrain, q2 / 61.0).g) * (1.0 - surR);
-    return (a - 0.5) * 0.05 * prochePres + (b - 0.5) * 0.1 + rides * 0.008 * prochePres - villeDe(xz).g * 0.075 - sillonRoute(xz, ro);
+    return (a - 0.5) * 0.05 * prochePres + (b - 0.5) * 0.1 + rides * 0.008 * prochePres - (villeDe(xz).g * 0.075 + sillonRoute(xz, ro)) * kSillon;
   }
 `;
 const SOL_FS = /* glsl */`
@@ -409,8 +410,9 @@ const SOL_FS = /* glsl */`
     /* Cholla Springs, là où l'on marche : sous le maquis, la terre est un beige de caliche, plus pâle et moins orange que le sable peint de la ville
        (comme en sortant d'Armadillo dans les deux jeux). Passé deux kilomètres et demi, le lointain garde sa couleur. */
     float lumP = dot(c, vec3(0.3, 0.55, 0.15));
-    // Dans la ville aussi, à moitié : pas de tache orange au bout des rues.
-    float horsL = mix(0.5, 1.0, smoothstep(-10.0, 120.0, max(abs(xz.x) - 96.0, abs(xz.y) - 66.0)));
+    /* La ville garde sa terre chaude, le sable peint du Kafmonde : le caliche ne commence qu'à sa lisière (avant, il la pâlissait à moitié, rues comprises).
+       Il gagne sur une centaine de mètres, sans bord : pas de tache orange découpée au bout des rues. */
+    float horsL = smoothstep(-6.0, 110.0, max(abs(xz.x) - 96.0, abs(xz.y) - 66.0));
     c = mix(c, mix(vec3(lumP) * vec3(1.13, 1.0, 0.8), cPale, 0.3), horsL * uPaysPale * (1.0 - smoothstep(1500.0, 2600.0, length(xz))));
 
     // Les nappes : des aplats à bord net, comme un décor de bande dessinée. Trois niveaux, à trois tailles.
@@ -425,7 +427,10 @@ const SOL_FS = /* glsl */`
     // Le relief : on le calcule ici, il sert deux fois.
     float pr = 1.0 - smoothstep(14.0, 60.0, d);
     float eH = max(0.035, d * 0.0016);
-    float h0 = solH(xz, pr), hX = solH(xz + vec2(eH, 0.0), pr), hZ = solH(xz + vec2(0.0, eH), pr);
+    /* Au soir, la lumière rasante (lumB, plus bas, est presque à plat) faisait du bord de chaque ornière un filet brillant, sur des centaines de mètres.
+       Son relief s'efface quand le soleil descend sous 25° environ (aux trois quarts sous 7°) ; le creux, lui, fonce d'autant dans la couleur : il reste lisible. */
+    float kSillon = mix(0.25, 1.0, smoothstep(0.12, 0.42, uSoleilDirG.y));
+    float h0 = solH(xz, pr, kSillon), hX = solH(xz + vec2(eH, 0.0), pr, kSillon), hZ = solH(xz + vec2(0.0, eH), pr, kSillon);
     vec2 gH = vec2(hX - h0, hZ - h0) / eH * fonduPres;
     sNp = normalize(Nw - vec3(gH.x, 0.0, gH.y) * 1.2);
     // Dans les styles à aplats, la lumière est tranchée et ne verrait pas ce relief : on l'inscrit donc dans la couleur, ce qu'il faut.
@@ -458,7 +463,7 @@ const SOL_FS = /* glsl */`
       c = mix(c, battue, routeD * uRoutePale);
       vec2 o = orniereEn(xz, sR, 1.0);
       float orn = max(o.x, o.y * 0.6) * min(1.0, uRouteUsure);
-      c = mix(c, c * vec3(0.8, 0.7, 0.6), orn * routeD * mix(0.3, 0.75, fR));
+      c = mix(c, c * vec3(0.8, 0.7, 0.6), min(1.0, orn * routeD * mix(0.3, 0.75, fR) * (1.0 + (1.0 - kSillon) * 0.8)));
       // La crête du milieu.
       float crete = 1.0 - smoothstep(0.2, 0.4, abs(sR - (texture2D(tBruitG, xz * 0.011).r - 0.5) * 0.5));
       float touffes = smoothstep(0.5, 0.64, texture2D(tGrain, xz / 2.3 + 0.17).g * 0.6 + n4 * 0.4);

@@ -5,6 +5,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import * as K from "./kit.js";
 import * as R from "./relief.js";
 import { atelier } from "./pieces.js";
+import { Fabrique } from "./fabrique.js";
 import * as RT from "./routes.js";
 
 function hasard(graine) {
@@ -914,39 +915,65 @@ function cabane() {
   return g;
 }
 
-// Une carcasse : les côtes d'une vache (ou d'un cheval), la colonne, le crâne, quelques os épars. Blanchie par le soleil.
+/* Une carcasse : les côtes d'une vache (ou d'un cheval), la colonne, le crâne, quelques os épars. Blanchie par le soleil.
+   Taillée d'un bloc (fabrique.js) : avant, des boîtes et des tores, le crâne n'était qu'une boîte. Maintenant un vrai crâne de vache, comme ceux
+   qu'on cloue au-dessus des portes : la boîte crânienne ronde, le chanfrein qui s'effile jusqu'au mufle, les orbites creuses, les naseaux,
+   les cornes en lyre, la mâchoire tombée à côté. Celui du cheval est long et sans cornes. La colonne en vertèbres, le bassin en ailes. */
 function carcasse(A, g, x, z, a, cheval, r) {
-  const os = A.uni("#ddd3bc"), sec = A.uni("#7c5a3e");
+  const OS = "#ddd3bc", PATINE = "#c4b796", TROU = "#3b2f25", CORNE = "#d2c39a", POINTE = "#5d4c3a", CUIR = "#7c5a3e";
   const c = new THREE.Group();
   c.position.set(x, Math.min(R.hauteur(x, z), R.solSous(x, z, 1.2)), z);
   c.rotation.y = a;
   g.add(c);
   const L = cheval ? 1.1 : 1;
-  A.poutre([-0.9 * L, 0.32, 0], [0.9 * L, 0.36, 0.04], 0.07, 0.07, os, c, null);
-  // Les côtes, couchées sur le flanc : des arcs qui sortent du sable, cassés pour certaines.
+  const F = new Fabrique();
+  // La colonne : une vertèbre tous les dix centimètres (le fil se gonfle et se pince), et leurs épines, dressées.
+  const col = [];
+  for (let k = 0; k <= 22; k += 1) { const u = k / 22; col.push([(-0.95 + 1.9 * u) * L, 0.3 + 0.05 * Math.sin(u * Math.PI), 0.025 * Math.sin(u * 6), k % 2 ? 0.045 : 0.066]); }
+  F.tube("mat", col, { c: OS, cotes: 7 });
+  for (let k = 2; k < 20; k += 2) { const [px, py, pz] = col[k]; F.tube("mat", [[px, py + 0.03, pz, 0.026], [px - 0.03, py + 0.13 + 0.05 * Math.sin((k / 22) * Math.PI), pz, 0.01]], { c: OS, cotes: 5 }); }
+  // Les côtes, couchées sur le flanc : des arcs qui sortent du sable et retombent par-dessus la colonne, cassés pour certaines.
   for (let k = 0; k < 9; k += 1) {
-    const arc = Math.PI * (0.5 + r() * 0.42);
-    // Plus longues au milieu du coffre ; tordues, l'une tombée sur l'autre.
-    const t = new THREE.Mesh(new THREE.TorusGeometry(0.34 * L * (0.62 + 0.42 * Math.sin(((k + 0.5) / 9) * Math.PI)), 0.022, 4, 9, arc), os);
-    t.position.set((-0.55 + k * 0.14) * L, 0.02, 0);
-    t.rotation.set((r() - 0.5) * 0.35, Math.PI / 2 + (r() - 0.5) * 0.3, -0.25 + r() * 0.5);
-    t.castShadow = true;
-    c.add(t);
+    const R0 = 0.34 * L * (0.62 + 0.42 * Math.sin(((k + 0.5) / 9) * Math.PI)), arc = Math.PI * (0.5 + r() * 0.42);
+    const x0 = (-0.55 + k * 0.14) * L, pench = (r() - 0.5) * 0.35, tord = (r() - 0.5) * 0.3, pts = [];
+    for (let j = 0; j <= 8; j += 1) {
+      const t = (j / 8) * arc, ry = Math.sin(t) * R0, rz = Math.cos(t) * R0;
+      pts.push([x0 + rz * tord + ry * pench * 0.5, 0.02 + ry, rz, 0.024 - 0.01 * (j / 8)]);
+    }
+    F.tube("mat", pts, { couleurs: pts.map((_, j) => (j < 2 ? PATINE : OS)), cotes: 5 });
   }
-  // Le bassin, le crâne et ses cornes.
-  A.boite(0.36, 0.2, 0.42, os, c, null).position.set(-1.05 * L, 0.12, 0.05);
-  const crane = A.boite(0.5 * L, 0.18, 0.22, os, c, null);
-  crane.position.set(1.35 * L, 0.1, 0.25);
-  crane.rotation.y = 0.5 + r() * 0.4;
-  if (!cheval) for (const s of [-1, 1]) A.poutre([1.18, 0.16, 0.25 + s * 0.08], [1.08, 0.36, 0.25 + s * 0.38], 0.04, 0.03, os, c, null);
-  // Les os des pattes, épars, et ce qui reste du cuir.
+  // Le bassin : deux ailes plates, relevées de part et d'autre de la colonne, percées chacune d'un trou.
+  for (const s of [-1, 1]) {
+    F.dans(-1.02 * L, 0.2, s * 0.12, s * 0.65, 0, 0);
+    F.boule("mat", 0.17, { sx: 0.7, sy: 0.16, sz: 0.9, c: OS, segs: 8 });
+    F.boule("noir", 0.035, { x: 0.02, y: 0.02, z: s * 0.03, sx: 1, sy: 0.5, sz: 1, c: TROU, segs: 6 });
+    F.sors();
+  }
+  // Le crâne, à part du corps, un peu tourné : la nuque vers la colonne, le mufle vers l'extérieur.
+  F.dans(1.35 * L, 0, 0.25, 0, -(0.5 + r() * 0.4), 0);
+  const lg = cheval ? 1.35 : 1;
+  F.boule("mat", 0.11, { x: 0, y: 0.12, z: 0, sx: 1, sy: 0.85, sz: 1.2, c: OS, segs: 10 });
+  F.tube("mat", [[0.03, 0.13, 0, 0.1], [0.16 * lg, 0.11, 0, 0.082], [0.3 * lg, 0.085, 0, 0.06], [0.43 * lg, 0.065, 0, 0.044], [0.47 * lg, 0.06, 0, 0.03]], { c: OS, cotes: 8, ecr: 0.75, haut: [0, 1, 0] });
+  for (const s of [-1, 1]) {
+    // Les orbites, deux creux sombres au bord du front ; les naseaux, au bout.
+    F.boule("noir", 0.038, { x: 0.08 * lg, y: 0.16, z: s * 0.085, sx: 1, sy: 0.85, sz: 0.7, c: TROU, segs: 6 });
+    F.boule("noir", 0.016, { x: 0.47 * lg, y: 0.075, z: s * 0.018, c: TROU, segs: 5 });
+    // Les cornes en lyre : elles partent du haut du crâne, filent de côté, remontent et pointent vers l'avant.
+    if (!cheval) F.tube("mat", [[-0.03, 0.18, s * 0.1, 0.032], [-0.05, 0.21, s * 0.22, 0.026], [-0.01, 0.28, s * 0.32, 0.018], [0.06, 0.35, s * 0.36, 0.009], [0.11, 0.38, s * 0.36, 0.003]], { couleurs: [CORNE, CORNE, CORNE, POINTE, POINTE], cotes: 6 });
+  }
+  // La mâchoire, tombée à côté.
+  F.tube("mat", [[0.06, 0.025, 0.16, 0.026], [0.25 * lg, 0.02, 0.19, 0.02], [0.44 * lg, 0.018, 0.2, 0.014]], { c: PATINE, cotes: 5 });
+  F.sors();
+  // Les os des pattes, épars, leurs têtes plus grosses que le fût ; et ce qui reste du cuir.
   for (let k = 0; k < 4; k += 1) {
-    const px = (r() - 0.5) * 2.6, pz = 0.5 + r() * 0.9 * (r() < 0.5 ? -1 : 1), aa = r() * 6.28;
-    A.poutre([px, 0.04, pz], [px + Math.cos(aa) * 0.55, 0.05, pz + Math.sin(aa) * 0.55], 0.045, 0.045, os, c, null);
+    const px = (r() - 0.5) * 2.6, pz = 0.5 + r() * 0.9 * (r() < 0.5 ? -1 : 1), aa = r() * 6.28, qx = px + Math.cos(aa) * 0.55, qz = pz + Math.sin(aa) * 0.55;
+    F.tube("mat", [[px, 0.045, pz, 0.05], [px + (qx - px) * 0.15, 0.04, pz + (qz - pz) * 0.15, 0.03], [px + (qx - px) * 0.85, 0.04, pz + (qz - pz) * 0.85, 0.026], [qx, 0.045, qz, 0.045]], { c: OS, cotes: 6 });
   }
-  const cuir = A.boite(0.9, 0.025, 0.6, sec, c, null);
-  cuir.position.set(-0.2, 0.012, -0.32);
-  cuir.rotation.y = r();
+  // Le cuir : un lambeau plat, déchiré, collé au sable.
+  const bords = Array.from({ length: 11 }, () => 0.7 + r() * 0.5), rc = r() * 6.28;
+  F.nappe("cuir", [0.05, 0.55, 1].map((u) => bords.map((b, j) => { const t = (j / bords.length) * Math.PI * 2 + rc; return [-0.2 + Math.cos(t) * 0.45 * u * b, 0.025 + 0.012 * (1 - u), -0.32 + Math.sin(t) * 0.3 * u * b]; })), { c: CUIR, boucleJ: true });
+  F.finir(c);
+  void A;
 }
 
 function bordsDesRoutes() {
