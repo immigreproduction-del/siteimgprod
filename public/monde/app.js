@@ -2033,6 +2033,13 @@
         open.setAttribute("aria-expanded", "false");
       }
     });
+    // Échap le ferme, comme les autres panneaux (en 3D aussi : armagare.js renvoie la touche à la page).
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || panel.hidden) return;
+      if (panel.contains(document.activeElement)) open.focus();
+      panel.hidden = true;
+      open.setAttribute("aria-expanded", "false");
+    });
     render();
   }
 
