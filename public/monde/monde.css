@@ -215,6 +215,8 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-3d-noir { z-index: 4; transition: opacity .5s; }
 .monde .monde-help-3d, .monde.en-3d .monde-help-2d { display: none; }
 .monde.en-3d .monde-help-3d { display: grid; }
+/* La manette tactile mène le perso de la toile, resté à bord : en 3D, elle n'a rien à faire. */
+.monde.en-3d .monde-move { display: none; }
 
 .monde-loading { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; border-radius: var(--radius); background: var(--bg); }
 .monde-loading span { width: 44px; height: 44px; border: 3px solid rgba(255, 210, 62, .25); border-top-color: var(--gold); border-radius: 50%; animation: monde-spin .8s linear infinite; }
