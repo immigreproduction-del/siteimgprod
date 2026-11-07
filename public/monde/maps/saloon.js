@@ -11,8 +11,8 @@
    - ↑ contre le comptoir : la carte du saloon (map.bar, menu « saloon » : whisky, bourbon, rhum, moonshine, bière tiède,
      salsepareille, kafé, ragoût, haricots, payés en Kafpoints) ; le barman va chercher la bouteille, le verre glisse ;
    - ↑ contre le fond : le piano (un autre air ; à la quatrième demande de suite, le pianiste s'en va, et ↑ fait s'asseoir sur son tabouret pour jouer), l'horloge, l'avis de recherche, les fusils, la table de poker (une main
-     perdue d'avance), la roue (elle tourne), les portes des chambres, les fenêtres, le tableau, les crânes ;
-   - ↓ pour s'asseoir sur les chaises libres et le canapé ; ↓ derrière un tonneau ou une caisse : on y tape.
+     perdue d'avance), la roue (elle tourne), le canapé, les portes des chambres, les fenêtres, le tableau, les crânes ;
+   - ↑ devant le canapé pour s'y asseoir ; ↓ pour s'asseoir sur les chaises libres ; ↓ derrière un tonneau ou une caisse : on y tape.
    La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : le barman essuie ses verres, deux serveurs
    font leur tournée (l'une monte à l'étage), le pianiste joue, on triche au poker, deux costauds font un bras de fer,
    un ivrogne ronfle sur sa table, le Dr Sky James vient boire son remède,
@@ -502,6 +502,7 @@
     { id: "chambre2", level: "gal", x1: 1644, x2: 1752, room: true, lines: ["Ça ronfle.", "Chambre deux. Payée en KP. Enfin, promis.", "Une voix : « Pas maintenant, je compte. »"] },
     { id: "chambre3", level: "gal", x1: 1790, x2: GAL.x2 + 2, room: true, lines: ["Fermé à clé. De l'intérieur.", "Quelqu'un chante. Mal.", "Ça sent la poudre. Et le pied."] },
     { id: "piano", level: "floor", x1: 165, x2: 328 },
+    { id: "canape", level: "floor", x1: 328, x2: 456 },
     { id: "lampe", level: "floor", x1: 456, x2: 526, lines: ["Elle chauffe.", "Ne pas renverser. C'est du bois, ici.", "Une lampe. Rien à signaler."] },
     { id: "horloge", level: "floor", x1: 530, x2: 622 },
     { id: "avis", level: "floor", x1: 1425, x2: 1510, lines: ["WANTED. 50 000 KP. Toujours pas attrapé.", "Mort ou vif. Le barman préfère vif, pour l'ardoise.", "Le dessin ne lui rend pas justice."] },
@@ -543,6 +544,10 @@
     const head = y - topOf(person) * scaleAt(y) / K - 30;
     const key = `${spot.id}-${person.id}`;
     switch (spot.id) {
+      // Le canapé : ↑ devant, on s'y assoit (une fois ↑ relâché, sinon on se relèverait aussitôt).
+      case "canape":
+        if (person.isMe) sofaAsked = true;
+        return;
       case "piano": {
         if (song.left) {
           if (!person.isMe) return;
@@ -642,6 +647,10 @@
       if (person.isMe && stoolAsked && !up) {
         stoolAsked = false;
         if (stoolOpen() && !stoolTaken()) sitAtPiano(person, t);
+      }
+      if (person.isMe && sofaAsked && !up) {
+        sofaAsked = false;
+        if (spotAt(body)?.id === "canape") sitOnSofa(person);
       }
       if (down && !downHeld.get(person.id) && body.aisle && !body.hop) {
         const stuff = STUFF.find((s) => x >= s.x1 && x <= s.x2 && Math.abs(lane - s.y1) < 3);
@@ -764,6 +773,14 @@
   let asks = 0;
   let askAt = -99;
   let stoolAsked = false;
+  let sofaAsked = false;
+  // Sur le canapé, à l'endroit où l'on était, sans dépasser ses accoudoirs.
+  function sitOnSofa(person) {
+    const body = person.body;
+    const x = P(clamp(body.x / K, 368, 452));
+    const y = sofa.y1;
+    Object.assign(body, { sit: true, aisle: false, climb: false, hop: false, ground: sofa, x, y, prevX: x, prevY: y, vx: 0, vy: 0 });
+  }
   let waited = false;
   let backFrom = 0;
   function askTune(t) {
