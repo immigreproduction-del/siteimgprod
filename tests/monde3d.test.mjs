@@ -828,4 +828,13 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   }
 }
 
+// La silhouette « ombre chinoise » est à tout joueur (le nôtre et ceux des autres, creerJoueur), pas aux figurants.
+{
+  const src = source("perso").replace(/\r\n/g, "\n");
+  const corps = (nom) => { const i = src.indexOf(`export function ${nom}(`); return src.slice(i, src.indexOf("\n}\n", i)); };
+  assert.ok(/export const creerJoueur = \(scene, o\) => creerPerso\(/.test(src), "un autre joueur se fait comme le nôtre (creerJoueur → creerPerso)");
+  assert.ok(corps("creerPerso").includes("silhouetteDe(plan, texture)"), "tout joueur a sa silhouette");
+  assert.ok(!corps("creerFigurant").includes("silhouetteDe"), "les figurants n'en ont pas");
+}
+
 console.log("Armadillo 3D : plan, marche, murs, marches et sauts sont bons.");

@@ -333,7 +333,39 @@ export function creerFigurant(scene, graine, qui = null) {
   };
 }
 
-export function creerPerso(scene) {
+/* La silhouette d'un joueur : quand un poteau, un meuble, une rampe, une voiture le cache, on le devine au travers, en clair. Elle ne se dessine que là où
+   il est caché (depthFunc : plus loin que ce qui est déjà peint). C'est une ombre chinoise : un aplat clair et son contour, sans les yeux ni la bouche.
+   Avec tout son dessin à demi effacé, on croyait voir au travers de ce qui le cache : derrière la diligence, la caisse et les roues semblaient de verre.
+   Elle est à tout joueur, le nôtre comme ceux des autres (creerPerso, creerJoueur) : rien n'est à faire de plus pour un joueur ajouté plus tard.
+   Les figurants n'en ont pas : ils sont des dizaines, souvent derrière un étal ou une voiture, et la ville se remplirait de fantômes ; la silhouette
+   dit « c'est un joueur ». Pour nous, les murs et les auvents s'abaissent devant le perso (scene.js, efface) : elle ne sert que derrière ce qui reste.
+   Pour un autre joueur rien ne s'abaisse : on le devine aussi derrière une façade, ce qui aide à se retrouver. */
+function silhouetteDe(plan, texture) {
+  const mat = new THREE.MeshBasicMaterial({ map: texture, color: "#efe2cc", transparent: true, opacity: 0.5, alphaTest: 0.02, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide, forceSinglePass: true });
+  mat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", `
+      // La forme seule : l'alpha du dessin. Le contour, là où un voisin à six pixels de toile est déjà dehors.
+      float dansF = step(0.35, texture2D(map, vMapUv).a);
+      vec2 pas = vec2(6.0 / ${COTE.toFixed(1)});
+      float voisins = min(min(texture2D(map, vMapUv + vec2(pas.x, 0.0)).a, texture2D(map, vMapUv - vec2(pas.x, 0.0)).a), min(texture2D(map, vMapUv + vec2(0.0, pas.y)).a, texture2D(map, vMapUv - vec2(0.0, pas.y)).a));
+      float bord = dansF * (1.0 - step(0.35, voisins));
+      diffuseColor = vec4(mix(diffuse, vec3(0.14, 0.1, 0.07), bord), dansF * mix(opacity * 0.5, min(1.0, opacity * 1.8), bord));
+    `);
+  };
+  // Tous les joueurs partagent le même programme : la même clé.
+  mat.customProgramCacheKey = () => "silhouette-joueur";
+  const silhouette = new THREE.Mesh(plan.geometry, mat);
+  silhouette.renderOrder = 3;
+  silhouette.layers.set(1);
+  silhouette.name = "silhouette";
+  plan.add(silhouette);
+  return silhouette;
+}
+
+/* Un joueur : le nôtre (sans options), ou un autre (creerJoueur). o.id : le sien au Kafmonde ; o.look, o.tenue : son apparence (sinon la nôtre,
+   gardée au Kafmonde). Seul le nôtre mène les bulles des figurants et dit le ciel aux dessins. */
+export function creerPerso(scene, o = {}) {
+  const local = !o.id;
   const toile = document.createElement("canvas");
   toile.width = toile.height = COTE;
   const ctx = toile.getContext("2d");
@@ -346,24 +378,8 @@ export function creerPerso(scene) {
   plan.renderOrder = 2;
   const decale = taille / 2 - (PIEDS / COTE) * taille;
   scene.add(plan);
-  /* Sa silhouette : quand un poteau, un meuble, une rampe, une voiture le cache, on le devine au travers, en clair. Elle ne se dessine que là où il est caché.
-     C'est une ombre chinoise : un aplat clair et son contour, sans les yeux ni la bouche. Avec tout son dessin à demi effacé, on croyait voir au travers
-     de ce qui le cache : derrière la diligence, la caisse et les roues semblaient de verre. */
-  const matSilhouette = new THREE.MeshBasicMaterial({ map: texture, color: "#efe2cc", transparent: true, opacity: 0.5, alphaTest: 0.02, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide, forceSinglePass: true });
-  matSilhouette.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", `
-      // La forme seule : l'alpha du dessin. Le contour, là où un voisin à six pixels de toile est déjà dehors.
-      float dansF = step(0.35, texture2D(map, vMapUv).a);
-      vec2 pas = vec2(6.0 / ${COTE.toFixed(1)});
-      float voisins = min(min(texture2D(map, vMapUv + vec2(pas.x, 0.0)).a, texture2D(map, vMapUv - vec2(pas.x, 0.0)).a), min(texture2D(map, vMapUv + vec2(0.0, pas.y)).a, texture2D(map, vMapUv - vec2(0.0, pas.y)).a));
-      float bord = dansF * (1.0 - step(0.35, voisins));
-      diffuseColor = vec4(mix(diffuse, vec3(0.14, 0.1, 0.07), bord), dansF * mix(opacity * 0.5, min(1.0, opacity * 1.8), bord));
-    `);
-  };
-  const silhouette = new THREE.Mesh(plan.geometry, matSilhouette);
-  silhouette.renderOrder = 3;
-  silhouette.layers.set(1);
-  plan.add(silhouette);
+  // Sa silhouette, derrière ce qui le cache (silhouetteDe) : celle de tout joueur.
+  const silhouette = silhouetteDe(plan, texture);
 
   const ombre = new THREE.Mesh(
     new THREE.CircleGeometry(0.34, 20),
@@ -380,9 +396,9 @@ export function creerPerso(scene) {
   scene.add(ombreDessin);
 
   const body = window.WorldPhysics.create({ x: 0, y: 0 });
-  const { look, tenue } = apparence();
+  const { look, tenue } = o.look ? { look: { e: 0, h: 0, ...o.look }, tenue: o.tenue || {} } : apparence();
   const person = {
-    id: "moi", name: "", avatar: "", look, xp: 0, drink: null, body, offsetX: 0, offsetY: 0,
+    id: o.id || "moi", joueur: true, name: "", avatar: "", look, xp: 0, drink: null, body, offsetX: 0, offsetY: 0,
     anim: { walk: 0, climb: 0, blinkAt: performance.now() + 2000, blinkUntil: 0, turn: 1, breath: 0, still: 0, gazeX: 0, gazeY: 0 },
     bubbles: [], emote: null, joinedAt: performance.now(),
   };
@@ -391,8 +407,11 @@ export function creerPerso(scene) {
 
   return {
     person,
+    silhouette,
     // Passer d'une scène à l'autre : dehors, ou dans une pièce.
     mettreDans(s) { s.add(plan, ombre, ombreDessin); },
+    // Un autre joueur s'en va (il quitte Armadillo) : on le retire de sa scène.
+    retirer() { for (const m of [plan, ombre, ombreDessin]) m.parent?.remove(m); },
     majour(corps, sol, camera, dt, now, teinte = 1, ciel = null) {
       const { anim } = person;
       /* Pendant le montage de l'arrivée, la caméra est dehors et le perso dans la voiture : sa silhouette passait à travers la caisse,
@@ -449,8 +468,10 @@ export function creerPerso(scene) {
         versObjectif(plan, camera.position, reculAssis(dos, xv, zv, camera.position));
       } else plan.position.set(xv + Math.sin(versCamera) * RAYON, yv + decale * k, zv + Math.cos(versCamera) * RAYON);
       plan.rotation.y = versCamera;
-      cielCourant = ciel || null;
-      if (bulles.size) majBulles(camera, now, plan.parent);
+      if (local) {
+        cielCourant = ciel || null;
+        if (bulles.size) majBulles(camera, now, plan.parent);
+      }
       const solV = corps.solVu ?? sol;
       ombre.position.set(xv, solV + 0.03, zv);
       const haut = Math.max(0, yv - solV);
@@ -477,3 +498,8 @@ export function creerPerso(scene) {
     },
   };
 }
+
+/* Un autre joueur, venu du Kafmonde : le même dessin que le nôtre, avec son apparence, et sa silhouette derrière ce qui le cache. On le mène comme
+   le nôtre : majour(corps, sol, camera, dt, now, teinte, ciel), avec un corps { x, y, z, vx, vy, vz, sol } tenu à jour par le réseau.
+   Il faut l'avoir mis dans la scène où il est (mettreDans). */
+export const creerJoueur = (scene, o) => creerPerso(scene, { ...o, id: o?.id || `joueur-${Math.random().toString(36).slice(2, 8)}` });
