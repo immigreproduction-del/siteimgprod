@@ -1,5 +1,5 @@
 /* L'intérieur du chalet, en haut du télésiège : on y entre par la porte du chalet de la Station (↓ devant elle), et l'on
-   en ressort seulement par la porte de gauche (↑ contre elle).
+   en ressort par la porte de gauche (↑ contre elle, ou en fonçant vers la gauche).
    Le décor est une illustration (assets/monde/chalet/salle.webp) : ses vitres sont découpées, le vrai ciel et la
    montagne enneigée passent derrière, à l'heure réelle (WorldSky). Ce qui bouge en a été découpé (objets.webp : le
    lustre roue, les deux suspensions, la luge, les skis, les raquettes, les pommes de pin des guirlandes) et le fond
@@ -2323,8 +2323,9 @@
     depth: (y, body) => easedScale(body),
     bar: BAR,
     exits: [
-      // La porte : seulement ↑ contre elle.
+      // La porte : ↑ contre elle, ou foncer vers la gauche à travers elle (au bord gauche, sur le plancher).
       { side: "top", x1: P(DOOR.x1), x2: P(DOOR.x2), y: P(915), to: STATION, get spawn() { return Maps[STATION]?.fromChalet; }, aisle: true, maskUp: true },
+      { side: "left", to: STATION, get spawn() { return Maps[STATION]?.fromChalet; }, when: (body) => body.aisle },
     ],
     paintSky() {},
     animateSky,
