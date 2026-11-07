@@ -452,10 +452,10 @@ function brasDePianiste(ctx, c, sx, sy, hx, hy, coup, manche) {
   ctx.beginPath();
   ctx.moveTo(sx, sy);
   ctx.quadraticCurveTo(mx, my, hx, hy);
-  ctx.lineWidth = 8.6;
+  ctx.lineWidth = 9.4;
   ctx.strokeStyle = ENCRE;
   ctx.stroke();
-  ctx.lineWidth = 5.6;
+  ctx.lineWidth = 6.4;
   ctx.strokeStyle = shade(c, -0.12);
   ctx.stroke();
   if (manche) {
@@ -474,7 +474,7 @@ function brasDePianiste(ctx, c, sx, sy, hx, hy, coup, manche) {
   }
   // La main : écrasée un instant sur la touche.
   ctx.beginPath();
-  ctx.ellipse(hx, hy, 4.4 + coup * 0.8, 3.5 * (1 - 0.28 * coup), 0, 0, Math.PI * 2);
+  ctx.ellipse(hx, hy, 5 + coup * 0.9, 4 * (1 - 0.28 * coup), 0, 0, Math.PI * 2);
   ctx.fillStyle = shade(c, 0.1);
   ctx.fill();
   ctx.lineWidth = 1.8;
@@ -492,12 +492,12 @@ function auPiano(ctx, person, tenue, now, jeu, dessiner) {
   ctx.save();
   ctx.rotate(s * (jeu.balance + (jeu.lourd ? 0.05 : 0.03)));
   ctx.translate(0, -saut);
-  // Les deux bras partent du haut du buste, du côté du clavier ; celui de la salle un peu plus bas et plus en avant.
+  // Les deux bras partent du flanc, sous la bouche (l'œuf est tout en tête : plus haut, ils lui passaient devant les yeux), du côté du clavier.
   const bras = jeu.mains.map((m, i) => {
     const e = ecran[i];
     const leve = (jeu.lourd ? 9 : 4.5) * m.haut;
     const hx = Math.max(-36, Math.min(36, e.dx)) + (i ? 2.5 : -2.5) * s, hy = -2.5 - leve + saut;
-    return { hx, hy, sx: s * 9 + (i ? 3 : -3) * s, sy: -21 + (i ? 1 : -1), coup: m.coup, derriere: e.derriere > 0.35 };
+    return { hx, hy, sx: s * 12.5 + (i ? 1.5 : -1.5) * s, sy: -9.5 + (i ? 0.8 : -0.8), coup: m.coup, derriere: e.derriere > 0.35 };
   });
   // La main de la salle passe devant ; c'est la droite si le clavier est à gauche (on voit son flanc droit), sinon la gauche.
   const devant = s < 0 ? 1 : 0;

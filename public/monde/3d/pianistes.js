@@ -457,8 +457,8 @@ export function gesteAuPiano(qui, ms) {
   if (!j || P.qui !== qui) return null;
   const p = j.p, air = AIRS[p.air], lourd = qui === "habituel";
   let tau = (ms - j.at) / 1000;
-  if (Number.isFinite(j.fin) && j.fin) tau = Math.min(tau, (j.fin - j.at) / 1000);
-  const enAttente = tau < 0;
+  // Avant l'air (il pose les mains), ou entre deux airs (on applaudit, il regarde la salle) : les mains au repos.
+  const entre = Number.isFinite(j.fin) && ms >= j.fin, enAttente = tau < 0 || entre;
   tau = ((tau % p.l) + p.l) % p.l;
   const g = gestesDe(p);
   const mains = g.map((h, i) => {
@@ -485,7 +485,7 @@ export function gesteAuPiano(qui, ms) {
   // Un regard à la salle de temps en temps : 1,2 à 2 s toutes les 7 à 16 s (le même tirage pour une période donnée).
   const per = Math.floor(ms / 11000), r = ((per * 2654435761) >>> 0) / 4294967296, debut = per * 11000 + r * 6000, duree = 1200 + r * 800;
   const x = (ms - debut) / duree;
-  const regard = x > 0 && x < 1 ? Math.sin(Math.PI * x) ** 0.5 : 0;
+  const regard = entre ? 1 : x > 0 && x < 1 ? Math.sin(Math.PI * x) ** 0.5 : 0;
   return { mains, tete, balance, regard, lourd, enAttente };
 }
 
