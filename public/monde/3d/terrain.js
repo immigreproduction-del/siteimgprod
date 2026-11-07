@@ -610,6 +610,8 @@ export function hauteursDesAnneaux(qualite) {
   return HA;
 }
 
+// Le rang du sol parmi les matières : après tout l'opaque ordinaire (0), avant l'eau et ce qui se pose par-dessus (1).
+export const ORDRE_SOL = 0.5;
 export function terrain(qualite = { nom: "Haute" }) {
   const g = new THREE.Group();
   g.name = "terrain";
@@ -637,6 +639,10 @@ export function terrain(qualite = { nom: "Haute" }) {
     K.preparerG(s, mat, { fs: SOL_FS, declFs: SOL_DECL, normaleFs: SOL_NORMALE, sansTrou: true });
   };
   mat.customProgramCacheKey = () => "sol-peint";
+  /* Le sol se peint après ce qui est posé dessus (ORDRE_SOL), et seulement là où rien n'est plus près (LessDepth) : son shader est le plus cher
+     des matières, et peint en premier il l'était partout, même sous le train et les maisons qui le recouvrent ensuite (0,5 ms en 4K à la gare).
+     Strict et non « inférieur ou égal » : là où un objet touche le sol à la même profondeur, c'est l'objet qui reste, comme quand le sol passait avant. */
+  mat.depthFunc = THREE.LessDepth;
 
   // normales : déjà calculées (d'après les voisins de la grille), sinon on les prend sur le relief, quatre hauteurs de plus par sommet.
   const ajoute = (positions, index, dessous = 1, normales = null) => {
@@ -659,6 +665,7 @@ export function terrain(qualite = { nom: "Haute" }) {
     const m = new THREE.Mesh(geo, mat);
     m.receiveShadow = true;
     m.matrixAutoUpdate = false;
+    m.renderOrder = ORDRE_SOL;
     g.add(m);
     return m;
   };
@@ -757,6 +764,7 @@ export function terrain(qualite = { nom: "Haute" }) {
   fin.receiveShadow = true;
   fin.matrixAutoUpdate = false;
   fin.frustumCulled = false;
+  fin.renderOrder = ORDRE_SOL;
   fin.visible = false;
   g.add(fin);
   const ys = new Float32Array(N1 * N1);
