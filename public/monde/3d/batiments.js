@@ -989,7 +989,8 @@ function toitPlat(c, sans = []) {
   const [x1, z1, x2, z2] = c.bbox, d = 0.16, y = b.h + 0.03;
   const X1 = sans.includes("o") ? x1 : x1 - d, X2 = sans.includes("e") ? x2 - 0.14 : x2 + d;
   const Z1 = sans.includes("n") ? z1 : z1 - d, Z2 = sans.includes("s") ? z2 : z2 + d;
-  const goudron = A.bois("#55453a", { nb: 9 }), latte = A.bois("#6d5845", { nb: 2 });
+  // Les lattes sont du bois sombre du bâtiment : une matière de moins, un appel de dessin de moins.
+  const goudron = A.bois("#55453a", { nb: 9 }), latte = A.m.sombre;
   A.carreau([[X1, y, Z1], [X1, y, Z2], [X2, y, Z2], [X2, y, Z1]], goudron, groupe, 0.05);
   // Les lattes qui tiennent le papier goudronné, d'un bord à l'autre.
   for (let x = X1 + 0.6; x < X2 - 0.3; x += 1.25) A.boite(0.05, 0.035, Z2 - Z1 - 0.1, latte, groupe, null).position.set(x, y + 0.017, (Z1 + Z2) / 2);
@@ -1239,7 +1240,7 @@ function annexe() {
     const g = new THREE.Group();
     g.position.set(-0.75, 2.55, 0.03);
     r.add(g);
-    A.plaque(ov.map(([x, y]) => [x * 1.08, y * 1.1]), 0.04, A.uni("#3a2216"), g, 0, A.m.encre);
+    A.plaque(ov.map(([x, y]) => [x * 1.08, y * 1.1]), 0.04, A.m.sombre, g, 0, A.m.encre);
     const dessin = K.peinture(256, 180, (t, W, H2) => {
       t.fillStyle = "#e6dcc6";
       t.fillRect(0, 0, W, H2);
