@@ -21,6 +21,7 @@ const MARGE = 0.25, MARGE_ANGLE = 0.006;
 // Ce que la caméra peut avoir bougé depuis la prise (en mètres, en radians, et le décalage du cadre en coordonnées d'écran) : bien moins que la marge.
 const PAS_MAX = 0.002, ANGLE_MAX = 0.0017, CADRE_MAX = 0.004;
 // Combien d'images posées avant de prendre, et pas plus d'une prise par tant d'images (une prise coûte autant qu'une image de maisons).
+// Posée : d'une image à l'autre, moins d'un huitième de ce qu'on tolère ; une caméra qui glisse lentement (un travelling) ne déclenche pas de prise pour rien.
 const POSEE = 3, ENTRE_PRISES = 30;
 // La couche de ce qui cache (les parties fixes des maisons, le sol) et des boîtes essayées.
 const COUCHE = 7;
@@ -100,7 +101,7 @@ export function creerOccultation({ renderer, scene, version = () => 0 }) {
     out[3] = me[8] / l; out[4] = me[9] / l; out[5] = me[10] / l;
     out[6] = pe[0] * pe[5]; out[7] = pe[8]; out[8] = pe[9];
   };
-  const pres = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= PAS_MAX && a[3] * b[3] + a[4] * b[4] + a[5] * b[5] >= Math.cos(ANGLE_MAX)
+  const pres = (a, b, k = 1) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= PAS_MAX * k && a[3] * b[3] + a[4] * b[4] + a[5] * b[5] >= Math.cos(ANGLE_MAX * k)
     && Math.abs(a[6] / b[6] - 1) < 1e-4 && Math.abs(a[7] - b[7]) < CADRE_MAX && Math.abs(a[8] - b[8]) < CADRE_MAX;
 
   // La prise : la profondeur de ce qui ne bouge pas, puis la boîte de chaque maison contre elle.
@@ -164,7 +165,7 @@ export function creerOccultation({ renderer, scene, version = () => 0 }) {
       image += 1;
       if (scene.children.length !== nEnfants && image >= prochainChoix) { nEnfants = scene.children.length; prochainChoix = image + 300; choisir(); }
       noterPose(camera, ici);
-      posee = pres(ici, derniere) ? posee + 1 : 0;
+      posee = pres(ici, derniere, 1 / 8) ? posee + 1 : 0;
       derniere.set(ici);
       // Les réponses arrivées ; celles d'une prise périmée ne servent plus.
       for (const e of candidats) {
