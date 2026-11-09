@@ -2484,9 +2484,16 @@
     else if (fantome.dedans && type === "armadillo3d:touche") toucheDeLa3D(e.data);
     else if (fantome.dedans && type === "armadillo3d:lieu") montrerLieu(String(e.data.nom || ""));
     else if (fantome.dedans && type === "armadillo3d:actif") eveil(e.data);
+    else if (fantome.dedans && type === "armadillo3d:position") Maps.share?.("armadillo3d", e.data.etat);
     // Un clic dans la 3D : pour les panneaux, un clic à côté d'eux (ils se ferment, comme d'un clic sur la toile).
     else if (fantome.dedans && type === "armadillo3d:clic") fantome.cadre.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   });
+
+  // Les positions passent par les objets partagés de la gare, avec l'identité attribuée par le serveur.
+  function onShare(o, etat, at, personne) {
+    if (o !== "armadillo3d" || !fantome.dedans || !fantome.cadre || !personne || personne.isMe) return;
+    fantome.cadre.contentWindow?.postMessage({ type: "armadillo3d:autre", id: personne.id, look: personne.look, etat }, location.origin);
+  }
 
   /* ---------- L'interface du Kafmonde autour de la 3D ----------
      En 3D, on est toujours dans le Kafmonde : l'en-tête (le nom du lieu dit où l'on est), les panneaux, les toasts, le tchat restent là.
@@ -2717,6 +2724,7 @@
     animateLight,
     // Pendant la 3D, la toile est sous le cadre : app.js ne la peint plus (seul animate tourne, sans toile).
     cachee: () => fantome.dedans,
+    onShare,
     leave,
   });
 })();
