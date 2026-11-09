@@ -6,7 +6,7 @@ import { construire, efface } from "./scene.js";
 import { majLumieres, MONDE } from "./pieces.js";
 import { creerVie } from "./vie.js";
 import { creerCorps, dedans, pas, prepare, solSous, RAYON } from "./physique.js";
-import { creerPerso, LUMIERE_2D } from "./perso.js";
+import { creerPerso, creerJoueur, LUMIERE_2D } from "./perso.js";
 import { creerCiel, heureDeParis } from "./ciel.js";
 import { PIECES, pousseLaPorte, devantLaPorte, sortDeLaPiece, entreeDansLaPiece, tourDe } from "./interieurs-plan.js";
 import { construirePiece } from "./interieurs.js";
@@ -1499,6 +1499,49 @@ function majInvite() {
    seule (un lien, Win+R), la page ne voit rien de tout ça. */
 const kafmonde = { parti: false, retour: false };
 const versKafmonde = (type, d = {}) => { try { window.parent.postMessage({ type: `armadillo3d:${type}`, ...d }, location.origin); } catch {} };
+// Prototype : les autres voyageurs utilisent la connexion déjà ouverte par la gare 2D.
+const voyageurs3d = new Map();
+let prochainEnvoi3d = 0;
+addEventListener("message", (e) => {
+  if (!duKafmonde || e.origin !== location.origin || e.source !== window.parent || e.data?.type !== "armadillo3d:autre") return;
+  const { id, look, etat } = e.data;
+  if (typeof id !== "string" || !id || !etat || ![etat.x, etat.y, etat.z].every(Number.isFinite)) return;
+  if ([etat.x, etat.y, etat.z].some((n) => Math.abs(n) > 10000) || typeof etat.lieu !== "string" || etat.lieu.length > 80) return;
+  let v = voyageurs3d.get(id);
+  if (!v) {
+    const dessin = creerJoueur(scene, { id, look });
+    v = { dessin, corps: creerCorps(etat.x, etat.z), scene: null };
+    Object.assign(v.corps, { y: etat.y, solVu: etat.y });
+    voyageurs3d.set(id, v);
+  }
+  if (look && [look.c, look.e, look.h].every(Number.isInteger)) v.dessin.person.look = look;
+  v.etat = etat;
+  v.recu = performance.now();
+});
+function majVoyageurs3d(dt, now, monde, sol, ciel) {
+  if (!duKafmonde || !kafmonde.parti || kafmonde.retour) return;
+  const lieu = monde ? Object.keys(PIECES).find((k) => PIECES[k] === monde.p) || "" : "dehors";
+  if (now >= prochainEnvoi3d) {
+    prochainEnvoi3d = now + 1000;
+    const arrondir = (n) => Math.round(n * 100) / 100;
+    versKafmonde("position", { etat: { x: arrondir(corps.x), y: arrondir(corps.y), z: arrondir(corps.z), lieu: abord ? "train" : lieu, sol: Boolean(corps.sol) } });
+  }
+  for (const [id, v] of voyageurs3d) {
+    if (now - v.recu > 6000) { v.dessin.detruire(); voyageurs3d.delete(id); continue; }
+    const cible = v.etat;
+    const visible = cible.lieu === lieu && !abord;
+    const s = monde ? monde.scene : scene;
+    if (!visible) { if (v.scene) v.dessin.retirer(); v.scene = null; continue; }
+    if (v.scene !== s) { v.dessin.mettreDans(s); v.scene = s; }
+    const b = v.corps, k = Math.min(1, dt * 5);
+    const x = b.x, y = b.y, z = b.z;
+    b.x += (cible.x - b.x) * k; b.y += (cible.y - b.y) * k; b.z += (cible.z - b.z) * k;
+    b.vx = (b.x - x) / Math.max(dt, 0.001); b.vy = (b.y - y) / Math.max(dt, 0.001); b.vz = (b.z - z) / Math.max(dt, 0.001);
+    b.sol = Boolean(cible.sol); b.temps += dt;
+    b.solVu = solSous(monde ? monde.solides : solides, b.x, b.z, b.y + 0.01);
+    v.dessin.majour(b, b.solVu, camera, dt, now, ciel?.teinte ?? 1, ciel);
+  }
+}
 if (duKafmonde) voile.style.background = "#040309";
 function attendreLeKafmonde() {
   addEventListener("message", (e) => {
@@ -1871,6 +1914,7 @@ function tic(dt, now) {
     monde.maj(dt, now, corps, camera, 1);
     LUMIERE_2D.ok.value = 0;
     perso.majour(corps, sol, camera, dt, now, 1, null);
+    majVoyageurs3d(dt, now, monde, sol, null);
     {
       const s = sortDeLaPiece(monde.p, corps);
       if (s) { if (s !== true) porteQuittee = s; aller(""); }
@@ -1959,6 +2003,7 @@ function tic(dt, now) {
     U.uNF.value.set(camera.near, camera.far);
   }
   perso.majour(corps, sol, camera, dt, now, e.teinte, e);
+  majVoyageurs3d(dt, now, null, sol, e);
   // L'ombre qui tombe sur les dessins : la deuxième carte du soleil, assez large pour tous ceux qu'on voit de près.
   {
     const carte = rendu.ombres?.cartes[1];

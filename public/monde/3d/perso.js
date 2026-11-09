@@ -430,6 +430,11 @@ export function creerPerso(scene, o = {}) {
     mettreDans(s) { s.add(plan, ombre, ombreDessin); },
     // Un autre joueur s'en va (il quitte Armadillo) : on le retire de sa scène.
     retirer() { for (const m of [plan, ombre, ombreDessin]) m.parent?.remove(m); },
+    detruire() {
+      for (const m of [plan, ombre, ombreDessin]) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
+      silhouette.material.dispose();
+      texture.dispose();
+    },
     majour(corps, sol, camera, dt, now, teinte = 1, ciel = null) {
       const { anim } = person;
       /* Pendant le montage de l'arrivée, la caméra est dehors et le perso dans la voiture : sa silhouette passait à travers la caisse,
