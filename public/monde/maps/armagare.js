@@ -288,7 +288,7 @@
     const seats = [];
     for (const person of crowd) {
       const ride = aboard.get(person.id);
-      if (ride) seats.push({ person, car: ride.car, side: ride.side });
+      if (ride && !ride.loin) seats.push({ person, car: ride.car, side: ride.side });
     }
     onTrain(c, (c) => Train.draw(c, train, t, { heading, mask, riding: (i) => riding(i, train.departure), aboard: seats, driver: DRIVER.person }));
   }
@@ -1231,6 +1231,9 @@
   // ---------- Monter dans le train ----------
   // ↓ au bord du quai : on monte (devant une porte ouverte), sinon on regarde la voie.
   const aboard = new Map();    // id → { car, side, at, x, lane }
+  // Ceux qui sont à Armadillo, en 3D : id → l'heure de leur dernier signe (onShare). Tant qu'ils y sont, on ne les voit pas sur le quai.
+  const en3d = new Map();
+  const EN_3D = 8;             // sans signe pendant ce temps (leur battement est de 2 s), ils sont revenus ou partis
   function doorFacing(body, train) {
     // Le fantôme qui nous ramène ne reprend personne.
     if (!train || train.state !== "quai" || train.doors < 0.9 || !atFront(body) || (train.fantome && train.to !== "3d")) return -1;
@@ -1240,8 +1243,7 @@
   function edge(person, t, train, fresh) {
     const door = doorFacing(person.body, train);
     if (door >= 0) {
-      // Le train fantôme ne prend que celui qui l'a appelé ; chez lui, les autres ne le voient même pas.
-      if (train.fantome && !person.isMe) return;
+      // Le train fantôme est à tout le monde (l'appel est partagé, fantomePartage) : chacun y monte, et le voit monter.
       if (train.to !== "gare" && !train.fantome) {
         if (fresh && once(person, "terminus", t, 4)) say(`edge-${person.id}`, person.body.x / K, lineAbove(person), `Terminus. Pour Kafville : ${hhmm(nextDeparture(t, HOME))}.`, t, { dur: 2.6 });
         return;
@@ -1250,8 +1252,11 @@
       aboard.set(person.id, { car: Math.floor(door / 2), side: door % 2, at: t, x: person.body.x, lane: laneOf(person.body), departure: train.departure, fantome: Boolean(train.fantome) });
       person.vanish = performance.now();
       sfx("portes", DOORS[door], 800, 0.4);
-      if (person.isMe && train.fantome) say(`edge-${person.id}`, person.body.x / K, lineAbove(person), "Personne au contrôle. Les portes se ferment toutes seules.", t, { dur: 2.8 });
-      else if (person.isMe) {
+      if (person.isMe && train.fantome) {
+        say(`edge-${person.id}`, person.body.x / K, lineAbove(person), "Personne au contrôle. Les portes se ferment toutes seules.", t, { dur: 2.8 });
+        // Je n'ai pas sonné (c'est un autre qui l'a appelé) : la 3D commence à se charger dès que je monte.
+        ouvrirLa3D();
+      } else if (person.isMe) {
         const w = where.get(CHIEF.id);
         say("pnj-chef", w ? w.x / K : 900, (w ? w.y / K : MID) - 170, Maps.gare ? "En voiture. Direction Gare Kafville." : "En voiture.", t, { dur: 2.6 });
       }
@@ -1269,6 +1274,16 @@
       const person = crowd.find((p) => p.id === id);
       if (!person) { aboard.delete(id); continue; }
       if (ride.arriving) continue;
+      // Parti en 3D par le train fantôme : il reste hors du quai tant qu'il donne signe de vie là-bas, et reparaît dès qu'il en revient.
+      const signe = person.isMe ? undefined : en3d.get(id);
+      if (signe !== undefined) {
+        if (t - signe < EN_3D) { ride.loin = true; continue; }
+        en3d.delete(id);
+        aboard.delete(id);
+        person.vanish = 0;
+        person.appear = performance.now();
+        continue;
+      }
       // Onglet en arrière-plan pendant le départ : le jeu s'arrête, et au retour le train est déjà parti. On reste dedans,
       // et moi aussi longtemps que je suis parti (le trajet démarre à mon retour).
       if (ride.departure && t >= ride.departure - 2 && (person.isMe || t < ride.departure + TRIP.before + TRIP.length + 30)) continue;
@@ -1877,12 +1892,12 @@
   const ATTENTE = 8;           // entre la sonnette et le train : la brume monte sur la voie, un sifflet au loin
   const FANTOME_AVANT = 4;     // après son départ, le temps de le voir se dissoudre dans la brume ; puis la vitre
   const surBouton = (x, lane) => x >= BOUTON.x1 && x < BOUTON.x2 && lane >= onPorch.y1 && lane < onPorch.y2;
-  const fantome = { departure: null, dir: 1, retour: false, appui: 0, cadre: null, dedans: false, depuis: 0, minuteur: 0, demande: false, noir: null, descend: false, porte: 2, vu: -1, attente: -1, charge: false, pret3d: false, texteA: null, ombre: 0 };
+  const fantome = { departure: null, dir: 1, retour: false, appui: 0, cadre: null, dedans: false, depuis: 0, minuteur: 0, demande: false, noir: null, descend: false, porte: 2, vu: -1, attente: -1, charge: false, pret3d: false, texteA: null, ombre: 0, attendu: false };
   // Le même horaire qu'un vrai passage (T), mais à lui : il entre en gare dès qu'on l'appelle.
   function trainFantome(t) {
     if (fantome.departure === null) return null;
     const apres = t - fantome.departure;
-    if (apres >= T.leave) { fantome.departure = null; return null; }
+    if (apres >= T.leave) { fantome.departure = null; fantome.attendu = false; return null; }
     setHeading(fantome.dir);
     const base = { fantome: true, departure: fantome.departure, dir: fantome.dir, to: fantome.retour ? null : "3d" };
     if (apres >= 0) return { ...base, head: STOP + 0.5 * PULL * apres * apres, speed: PULL * apres, doors: 0, phase: apres, state: "depart" };
@@ -1910,16 +1925,46 @@
   }
   function appelerFantome(me, t) {
     const x = me.body.x / K, y = lineAbove(me);
-    if (fantome.departure !== null || fantome.cadre || trip.departure || aboard.has(me.id)) return;
+    if (fantome.departure !== null || fantome.cadre || fantome.demande || fantome.descend || trip.departure || aboard.has(me.id)) return;
     if (train || !voieLibre(t)) {
       say("bouton", x, y, sonnetteDit("muette"), t, { dur: 2.2 });
       return;
     }
     // Il ne vient pas tout de suite : d'abord la brume qui monte sur la voie, un sifflet au loin (attenteFantome).
     Object.assign(fantome, { departure: t + PERIOD - T.arrive + ATTENTE, dir: 1, retour: false, vu: -1, attente: 0 });
+    // L'appel est à tout le lieu : je pars tout de suite sur mon heure, et je me recale sur celle du serveur quand il me
+    // renvoie l'appel (fantomePartage) ; hors ligne, rien ne revient et l'horaire reste le mien.
+    fantome.attendu = Boolean(Maps.share?.("fantome", { n: 1 }, true));
     sfx("clac", x, 600, 0.5);
     say("bouton", x, y, sonnetteDit("appel"), t, { dur: 2.6 });
     ouvrirLa3D();
+  }
+  /* L'appel partagé : { n: 1 } sur l'objet « fantome » (gardé par le lieu), à l'heure du serveur (at). Le train en découle, pour tout
+     le monde pareil : départ = at + (PERIOD - T.arrive) + ATTENTE. Le premier appel reçu gagne ; ceux d'après sont ignorés, partout.
+     Ce qui vient d'un autre client est vérifié : une heure plausible, une voie vraiment libre à cette heure-là. */
+  function fantomePartage(etat, at, personne, t) {
+    if (!etat || typeof etat !== "object" || !Number.isFinite(at) || !Number.isFinite(t) || at < t - 900 || at > t + 30) return;
+    const moi = Boolean(personne?.isMe);
+    const attendu = moi && fantome.attendu;
+    const depart = at + PERIOD - T.arrive + ATTENTE;
+    // Trop vieux (déjà passé et reparti), ou plus de voie libre à l'heure de l'appel (le vrai train, à quelques secondes près).
+    const valide = t < depart + T.leave && (voieLibre(at - 3) || voieLibre(at));
+    if (!valide) {
+      // Mon appel optimiste n'est pas confirmé : il n'a pas eu lieu (le cadre 3D ouvert pour rien est retiré par animate).
+      if (attendu) Object.assign(fantome, { departure: null, attendu: false, attente: -1 });
+      return;
+    }
+    if (attendu) { fantome.attendu = false; fantome.departure = depart; return; }
+    // Occupé : un fantôme déjà annoncé ou présent (le premier gagne, mon appel optimiste y compris, qui s'efface devant lui),
+    // ou moi dans la 3D, au retour ou en voyage : le retour reste à moi seul, rien ne doit s'y mêler.
+    if (fantome.departure !== null && !fantome.attendu) return;
+    if (fantome.dedans || fantome.demande || fantome.descend || fantome.retour || trip.departure) return;
+    Object.assign(fantome, { departure: depart, dir: 1, retour: false, vu: -1, attente: 0, attendu: false });
+  }
+  // En arrivant : l'appel gardé par le lieu, s'il est encore en cours (sinon il est ignoré : trop ancien).
+  function fantomeGarde(props, t) {
+    const garde = props?.fantome;
+    if (garde?.s && Number.isFinite(garde.at)) fantomePartage(garde.s, garde.at / 1000, null, t);
   }
   /* Ce qu'elle dit : presque rien. Elle ne s'explique pas (un vrai train en route, la voie prise) ; quand elle sonne, ce n'est pas
      ici. Chaque fois la phrase d'après, pour qu'on ne la lise pas deux fois de suite. */
@@ -2484,15 +2529,29 @@
     else if (fantome.dedans && type === "armadillo3d:touche") toucheDeLa3D(e.data);
     else if (fantome.dedans && type === "armadillo3d:lieu") montrerLieu(String(e.data.nom || ""));
     else if (fantome.dedans && type === "armadillo3d:actif") eveil(e.data);
-    else if (fantome.dedans && type === "armadillo3d:position") Maps.share?.("armadillo3d", e.data.etat);
+    // Notre état en 3D (3d/reseau.js : ≈ 10 par seconde en marchant, un battement au repos, le dernier mot en partant) : aux autres, tel quel.
+    else if (fantome.dedans && type === "armadillo3d:position" && e.data.etat && typeof e.data.etat === "object") Maps.share?.("armadillo3d", e.data.etat);
     // Un clic dans la 3D : pour les panneaux, un clic à côté d'eux (ils se ferment, comme d'un clic sur la toile).
     else if (fantome.dedans && type === "armadillo3d:clic") fantome.cadre.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   });
 
   // Les positions passent par les objets partagés de la gare, avec l'identité attribuée par le serveur.
-  function onShare(o, etat, at, personne) {
-    if (o !== "armadillo3d" || !fantome.dedans || !fantome.cadre || !personne || personne.isMe) return;
-    fantome.cadre.contentWindow?.postMessage({ type: "armadillo3d:autre", id: personne.id, look: personne.look, etat }, location.origin);
+  function onShare(o, etat, at, personne, t) {
+    if (o === "fantome") return fantomePartage(etat, at, personne, t);
+    if (o !== "armadillo3d" || !personne || personne.isMe || !etat || typeof etat !== "object") return;
+    // Il est en 3D (ou vient d'en repartir : p, son dernier mot) : même pour qui est resté en gare, il n'est plus sur le quai.
+    // Arrivé après son départ, on ne l'a pas vu monter : on le retire du quai ici.
+    if (Number.isFinite(t)) {
+      en3d.set(personne.id, etat.p ? t - EN_3D + 4 : t);
+      if (!etat.p && !aboard.has(personne.id)) {
+        aboard.set(personne.id, { car: 0, side: 0, at: t, x: personne.body.x, lane: laneOf(personne.body), fantome: true, loin: true });
+        personne.vanish = performance.now();
+      }
+    }
+    if (!fantome.dedans || !fantome.cadre) return;
+    // at : l'heure du serveur (en ms), sur laquelle la 3D cale ses instantanés ; nom : pour l'étiquette au-dessus de lui.
+    const nom = typeof personne.name === "string" ? personne.name.slice(0, 40) : "";
+    fantome.cadre.contentWindow?.postMessage({ type: "armadillo3d:autre", id: personne.id, look: personne.look, nom, at: at * 1000, etat }, location.origin);
   }
 
   /* ---------- L'interface du Kafmonde autour de la 3D ----------
@@ -2517,8 +2576,14 @@
     if (!(e.key.length === 1 || e.key.startsWith("Arrow") || e.key === "Shift")) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (e.type !== "keydown") return;
     const fen = fantome.cadre.contentWindow;
+    /* Le relâché suit le même chemin : si la main n'a pas pu revenir à la 3D (le navigateur ne la rend pas toujours au milieu d'une touche),
+       c'est ici qu'il arrive ; avalé, la 3D croyait la flèche toujours enfoncée et le perso partait tout seul. */
+    if (e.type === "keyup") {
+      try { fen.dispatchEvent(new fen.KeyboardEvent("keyup", { key: e.key, code: e.code, shiftKey: e.shiftKey, bubbles: true, cancelable: true })); } catch {}
+      return;
+    }
+    if (e.type !== "keydown") return;
     rendreLaMain();
     try { fen.dispatchEvent(new fen.KeyboardEvent("keydown", { key: e.key, code: e.code, repeat: e.repeat, shiftKey: e.shiftKey, bubbles: true, cancelable: true })); } catch {}
   }
@@ -2671,7 +2736,7 @@
     if (fantome.dedans) sortirDeLa3D();
     fantome.cadre?.remove();
     fantome.noir?.remove();
-    Object.assign(fantome, { departure: null, cadre: null, dedans: false, noir: null, demande: false, descend: false, appui: 0, vu: -1, attente: -1, charge: false, pret3d: false, texteA: null, ombre: 0 });
+    Object.assign(fantome, { departure: null, cadre: null, dedans: false, noir: null, demande: false, descend: false, appui: 0, vu: -1, attente: -1, charge: false, pret3d: false, texteA: null, ombre: 0, attendu: false });
   }
 
   // Partir de la gare : le trajet s'efface, ceux qu'on avait fait monter redeviennent visibles.
@@ -2684,6 +2749,7 @@
       if (person) person.vanish = 0;
     }
     aboard.clear();
+    en3d.clear();
     myRide = undefined;
   }
 
@@ -2725,6 +2791,7 @@
     // Pendant la 3D, la toile est sous le cadre : app.js ne la peint plus (seul animate tourne, sans toile).
     cachee: () => fantome.dedans,
     onShare,
+    shared: fantomeGarde,
     leave,
   });
 })();

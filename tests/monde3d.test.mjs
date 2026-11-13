@@ -572,6 +572,20 @@ const HP = P.SALOON.hDeck, HB = P.SALOON.hBalcon;
   }
 }
 
+// Le train fantôme est partagé : l'appel passe par le lieu (objet « fantome », gardé), le départ vient de l'heure du serveur, tout le monde peut y monter,
+// le premier appel gagne, et sans réseau la sonnette garde son horaire local.
+{
+  const carte = fs.readFileSync(new URL("../public/monde/maps/armagare.js", import.meta.url), "utf8");
+  assert.match(carte, /Maps\.share\?\.\("fantome", \{ n: 1 \}, true\)/, "l'appel du fantôme est partagé et gardé par le lieu");
+  assert.match(carte, /if \(o === "fantome"\) return fantomePartage\(/, "onShare passe l'objet « fantome » à fantomePartage");
+  assert.match(carte, /shared: fantomeGarde/, "ceux qui arrivent retrouvent l'appel en cours");
+  assert.doesNotMatch(carte, /train\.fantome && !person\.isMe/, "le train fantôme n'est plus réservé à celui qui l'a appelé");
+  const bloc = carte.match(/function fantomePartage\([\s\S]*?\r?\n  \}\r?\n/)?.[0] || "";
+  assert.match(bloc, /at \+ PERIOD - T\.arrive \+ ATTENTE/, "le départ se déduit de l'heure du serveur");
+  assert.match(bloc, /Number\.isFinite\(at\)/, "l'heure reçue est vérifiée");
+  assert.match(bloc, /fantome\.retour/, "un appel reçu ne se mêle pas au retour");
+}
+
 // Les gens portent les persos du Kafmonde 2D : chacun de ceux qui ont un nom a sa tenue, les autres en tirent une de leur graine, tous les styles y passent,
 // le chapeau de cowboy une fois sur deux à peu près, jamais sur le Bidule (son antenne passerait au travers).
 {

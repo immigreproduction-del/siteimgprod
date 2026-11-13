@@ -115,6 +115,20 @@ export const QUALITES = {
    ce décalage ; camera : la caméra de l'image. Les plantes s'y rangent (flore.js, AU_CADRE), et les bâtiments cachés (occultation.js). */
 export const AVANT_MATIERES = new Set();
 
+/* Ce qui bouge de soi-même (les persos dessinés, leur ombre) : l'image reconstruite (TAA_FS) ne savait suivre que la caméra. Caméra posée, elle
+   prenait le perso qui passe pour du décor immobile, gardait 95 % de l'image d'avant à chaque pixel et le laissait traîner derrière lui : un flou
+   sur tout ce qui bouge, d'autant plus long que les images sont rares (à 30 images/s, deux fois plus long qu'à 60) ou l'image calculée petite
+   (la qualité moyenne ou basse, la finesse qui baisse d'elle-même sur une machine qui peine). Ce qui est rangé ici est redessiné, après les
+   transparents, dans une toile de vitesses (sa place à l'écran, moins celle de l'image d'avant) : la reconstruction va chercher l'histoire là où
+   il était. o : un objet de la scène (ses enfants suivent) ; voile : il ne fait que se poser sur ce qui est dessous (une ombre au sol), on suit
+   ce dessous (immobile) et l'on se méfie de l'histoire ; dessin : son dessin change sur place (la marche, les gestes), on n'en garde que peu d'images.
+   Un objet sorti de la scène est oublié au bout de quelques secondes. */
+export const MOBILES = new Map();
+export function marquerMobile(o, { voile = false, dessin = false } = {}) {
+  if (o) MOBILES.set(o, { voile, dessin, absent: 0 });
+  return o;
+}
+
 export const REGLAGES_RENDU = {
   ao: { nom: "Ombre des recoins (AO), × du style", v: 1, min: 0, max: 2, pas: 0.05 },
   gi: { nom: "Lumière qui rebondit (GI), × du style", v: 1, min: 0, max: 2, pas: 0.05 },
@@ -1119,7 +1133,19 @@ const TAA_FS = /* glsl */`
   uniform mat4 uPVPrec, uInvSans;
   uniform vec3 uCamT, uCamPrecT;
   uniform float uDebut, uMelange;
+  // Les vitesses de ce qui bouge de soi-même (MOBILES) : xy, le chemin à l'écran depuis l'image d'avant ; z, il y en a ; w, c'est un dessin qui s'anime.
+  uniform sampler2D tVit;
+  uniform float uMobiles, uCadence;
   varying vec2 vUv;
+  /* Ce qui bouge suit sa vitesse plutôt que celle de la caméra. Puis le dosage : la bride (combien l'histoire peut s'écarter des voisins) et k
+     (la part de l'image nouvelle), comme avant pour le décor. Un dessin qui s'anime ne garde que peu d'images, bridé serré. Et ce qui bouge
+     oublie au même rythme par seconde à toute cadence : k est celui de 60 images/s (uCadence : la durée de l'image, en 60es de seconde). */
+  vec2 suivre(vec4 vit, vec2 uv, vec2 uvP) { return vit.z > 0.5 ? uv - vit.xy : uvP; }
+  float doser(float k, float vitesse, vec4 vit) {
+    float mobile = step(0.5, vit.z), dessin = mobile * vit.w;
+    k = max(k, 0.22 * dessin);
+    return mix(k, 1.0 - pow(1.0 - k, uCadence), max(smoothstep(0.0, 1.5, vitesse), mobile));
+  }
   vec3 vers(vec3 c) { return vec3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b, -0.25 * c.r + 0.5 * c.g - 0.25 * c.b); }
   vec3 depuis(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
   vec3 tasse(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
@@ -1148,19 +1174,23 @@ const TAA_FS = /* glsl */`
     vec3 c = tasse(texture2D(tCourant, vUv).rgb);
     vec3 m1 = vec3(0.0), m2 = vec3(0.0), mn = vec3(1e9), mx = vec3(-1e9);
     float dMin = 1.0;
+    vec2 oMin = vec2(0.0);
     for (float x = -1.0; x <= 1.0; x += 1.0) for (float y = -1.0; y <= 1.0; y += 1.0) {
       vec2 o = vec2(x, y) * px;
       vec3 s = vers(tasse(texture2D(tCourant, vUv + o).rgb));
       m1 += s; m2 += s * s;
       mn = min(mn, s); mx = max(mx, s);
-      dMin = min(dMin, texture2D(tProf, vUv + o).r);
+      float dS = texture2D(tProf, vUv + o).r;
+      if (dS < dMin) { dMin = dS; oMin = o; }
     }
     m1 /= 9.0; m2 /= 9.0;
     vec3 sigma = sqrt(max(m2 - m1 * m1, vec3(0.0)));
+    // La vitesse du voisin le plus proche de l'objectif : le bord de ce qui bouge déborde d'un pixel sur le fond, et l'emmène avec lui.
+    vec4 vit = uMobiles > 0.5 ? texture2D(tVit, vUv + oMin) : vec4(0.0);
     vec4 pS = uInvSans * vec4(vUv * 2.0 - 1.0, dMin * 2.0 - 1.0, 1.0);
     vec3 Pw = pS.xyz / pS.w;
     vec4 q = uPVPrec * vec4(Pw, 1.0);
-    vec2 uvP = q.xy / q.w * 0.5 + 0.5;
+    vec2 uvP = suivre(vit, vUv, q.xy / q.w * 0.5 + 0.5);
     // La distance de ce point à l'objectif, gardée avec l'image : à l'image suivante, elle dit si on voyait déjà ce point.
     float dIci = length(Pw - uCamT);
     // Caméra immobile : l'histoire a raison, on la bride moins. Sinon le décalage de chaque image la bouscule, et les traits fins grésillent.
@@ -1170,15 +1200,19 @@ const TAA_FS = /* glsl */`
       return;
     }
     // Découvert : ce point était caché à l'image d'avant (le trou qui avance, un mur qu'on vient de couper, un perso qui passe). Ce que l'histoire montre à cet endroit, c'est l'autre chose : on l'oublie, sinon elle traîne derrière.
+    // Ce qui bouge de soi-même était ailleurs : on ne sait pas à quelle distance, on la suppose à peu près la même (plus de marge).
     float dAvant = texture2D(tHist, uvP).a;
-    float dAttendu = length(Pw - uCamPrecT);
-    float decouvert = smoothstep(0.02, 0.06, abs(dAvant - dAttendu) / max(dAttendu, 0.3));
+    float dAttendu = vit.z > 0.5 ? dIci : length(Pw - uCamPrecT);
+    float ecartD = abs(dAvant - dAttendu) / max(dAttendu, 0.3);
+    float decouvert = vit.z > 0.5 ? smoothstep(0.06, 0.15, ecartD) : smoothstep(0.02, 0.06, ecartD);
     float bride = mix(mix(2.2, 1.15, smoothstep(0.0, 1.5, vitesse)), 0.5, decouvert);
+    bride = mix(bride, min(bride, 1.0), step(0.5, vit.z) * vit.w);
     // Jamais au-delà de ce que montrent les voisins : une couleur qui n'y est plus ne survit pas.
     vec3 bas = max(m1 - sigma * bride, mn), hauts = min(m1 + sigma * bride, mx);
     vec3 h = vers(tasse(histoire(uvP)));
     h = clamp(h, bas, hauts);
     float k = mix(mix(uMelange * 0.5, min(uMelange * 2.4, 0.5), smoothstep(0.0, 14.0, vitesse)), 0.65, decouvert);
+    k = doser(k, vitesse, vit);
     vec3 s = mix(h, vers(c), k);
     gl_FragColor = vec4(detasse(depuis(s)), dIci);
   }
@@ -1199,19 +1233,23 @@ const TAA_FS = /* glsl */`
     vec3 cL = tasse(texture2D(tCourant, vUv - uJit).rgb);
     vec3 m1 = vec3(0.0), m2 = vec3(0.0), mn = vec3(1e9), mx = vec3(-1e9);
     float dMin = 1.0;
+    vec2 oMin = vec2(0.0);
     for (float x = -1.0; x <= 1.0; x += 1.0) for (float y = -1.0; y <= 1.0; y += 1.0) {
       vec2 o = vec2(x, y) * px;
       vec3 s = vers(tasse(texture2D(tCourant, uvN + o).rgb));
       m1 += s; m2 += s * s;
       mn = min(mn, s); mx = max(mx, s);
-      dMin = min(dMin, texture2D(tProf, uvN + o).r);
+      float dS = texture2D(tProf, uvN + o).r;
+      if (dS < dMin) { dMin = dS; oMin = o; }
     }
     m1 /= 9.0; m2 /= 9.0;
     vec3 sigma = sqrt(max(m2 - m1 * m1, vec3(0.0)));
+    // La toile des vitesses est à la définition de l'image calculée, comme la profondeur.
+    vec4 vit = uMobiles > 0.5 ? texture2D(tVit, uvN + oMin) : vec4(0.0);
     vec4 pS = uInvSans * vec4(vUv * 2.0 - 1.0, dMin * 2.0 - 1.0, 1.0);
     vec3 Pw = pS.xyz / pS.w;
     vec4 q = uPVPrec * vec4(Pw, 1.0);
-    vec2 uvP = q.xy / q.w * 0.5 + 0.5;
+    vec2 uvP = suivre(vit, vUv, q.xy / q.w * 0.5 + 0.5);
     float dIci = length(Pw - uCamT);
     float vitesse = length((uvP - vUv) * uRes);
     if (uDebut > 0.5 || uvP.x < 0.0 || uvP.x > 1.0 || uvP.y < 0.0 || uvP.y > 1.0) {
@@ -1219,15 +1257,19 @@ const TAA_FS = /* glsl */`
       return;
     }
     float dAvant = texture2D(tHist, uvP).a;
-    float dAttendu = length(Pw - uCamPrecT);
-    float decouvert = smoothstep(0.02, 0.06, abs(dAvant - dAttendu) / max(dAttendu, 0.3));
+    float dAttendu = vit.z > 0.5 ? dIci : length(Pw - uCamPrecT);
+    float ecartD = abs(dAvant - dAttendu) / max(dAttendu, 0.3);
+    float decouvert = vit.z > 0.5 ? smoothstep(0.06, 0.15, ecartD) : smoothstep(0.02, 0.06, ecartD);
     float bride = mix(mix(2.2, 1.15, smoothstep(0.0, 1.5, vitesse)), 0.5, decouvert);
+    bride = mix(bride, min(bride, 1.0), step(0.5, vit.z) * vit.w);
     vec3 bas = max(m1 - sigma * bride, mn), hauts = min(m1 + sigma * bride, mx);
     vec3 h = vers(tasse(histoire(uvP)));
     h = clamp(h, bas, hauts);
     float k = mix(mix(uMelange * 0.5, min(uMelange * 2.4, 0.5), smoothstep(0.0, 14.0, vitesse)), 0.65, decouvert);
-    // Ce qui vient d'être découvert prend l'image lissée, tout de suite.
-    float kN = mix(min(k * w * uPoids, 0.9), k, decouvert);
+    k = doser(k, vitesse, vit);
+    /* Ce qui vient d'être découvert prend l'image lissée, tout de suite. Ce qui bouge aussi, pour une bonne part : un point de l'image nouvelle
+       ne tombe qu'à peu de pixels de l'écran (w), et l'histoire qu'il remplace, même suivie, est celle d'un dessin qui a changé. */
+    float kN = mix(min(k * w * uPoids, 0.9), k, max(decouvert, step(0.5, vit.z) * 0.5));
     vec3 s = mix(h, vers(mix(c, cL, decouvert)), kN);
     gl_FragColor = vec4(detasse(depuis(s)), dIci);
   }
@@ -1646,6 +1688,8 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   let rtHist = [flottant(2, 2), flottant(2, 2)];
   const rtDof = flottant(2, 2);
   const rtFlare = flottant(2, 2);
+  // Les vitesses de ce qui bouge de soi-même (MOBILES), testées contre la profondeur de l'image (persos compris), sans y écrire.
+  const rtVit = flottant(2, 2, { depthBuffer: true, depthTexture: profondeur, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const rtAO = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
   const rtAO2 = rtAO.clone();
   const niveaux = 6;
@@ -1697,10 +1741,76 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   const mAir = plein(AIR_FS, uAir);
 
   // La reconstruction.
-  const uTaa = { ...communApres, tCourant: { value: rtAir.texture }, tHist: { value: rtHist[0].texture }, uRes: { value: new THREE.Vector2() }, uPVPrec: { value: new THREE.Matrix4() }, uInvSans: { value: new THREE.Matrix4() }, uCamT: { value: new THREE.Vector3() }, uCamPrecT: { value: new THREE.Vector3() }, uDebut: { value: 1 }, uMelange: { value: 0.1 } };
+  const uTaa = { ...communApres, tCourant: { value: rtAir.texture }, tHist: { value: rtHist[0].texture }, uRes: { value: new THREE.Vector2() }, uPVPrec: { value: new THREE.Matrix4() }, uInvSans: { value: new THREE.Matrix4() }, uCamT: { value: new THREE.Vector3() }, uCamPrecT: { value: new THREE.Vector3() }, uDebut: { value: 1 }, uMelange: { value: 0.1 },
+    tVit: { value: rtVit.texture }, uMobiles: { value: 0 }, uCadence: { value: 1 } };
   const mTaa = plein(TAA_FS, uTaa);
   const uTaaA = { ...uTaa, uResC: { value: new THREE.Vector2() }, uJit: { value: new THREE.Vector2() }, uPoids: { value: 1 } };
   const mTaaA = plein(TAA_FS, uTaaA, { AGRANDI: 1 });
+  /* Les vitesses (voir MOBILES). Chaque objet est redessiné tel quel, avec aussi sa place à l'image d'avant (uModeleAvant, gardée d'une image
+     à l'autre) : la différence des deux à l'écran, sans le décalage de l'image. Le test de profondeur ne garde que ce qu'on voit : tiré d'un rien
+     vers l'objectif (0,2 % de sa distance, sans bouger à l'écran), il passe là où l'objet s'est dessiné, pas derrière ce qui le cache. Un dessin
+     ne marque que sa forme (l'alpha de sa carte), pas le carré de sa toile. */
+  const BLANC = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  BLANC.needsUpdate = true;
+  const uVit = { uPVSans: { value: new THREE.Matrix4() }, uPVAvant: uTaa.uPVPrec, uModeleAvant: { value: new THREE.Matrix4() }, tCarte: { value: BLANC }, uSeuilA: { value: -1 }, uDessin: { value: 0 } };
+  const mVit = new THREE.ShaderMaterial({
+    uniforms: uVit,
+    vertexShader: /* glsl */`
+      #include <common>
+      #include <skinning_pars_vertex>
+      uniform mat4 uPVSans, uPVAvant, uModeleAvant;
+      varying vec4 vIci, vAvant;
+      varying vec2 vUvC;
+      void main() {
+        #include <begin_vertex>
+        #include <skinbase_vertex>
+        #include <skinning_vertex>
+        vec4 p = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+        p = instanceMatrix * p;
+        #endif
+        vUvC = uv;
+        vIci = uPVSans * modelMatrix * p;
+        vAvant = uPVAvant * uModeleAvant * p;
+        vec4 mv = modelViewMatrix * p;
+        mv.xyz *= 0.998;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D tCarte;
+      uniform float uSeuilA, uDessin;
+      varying vec4 vIci, vAvant;
+      varying vec2 vUvC;
+      void main() {
+        if (uSeuilA >= 0.0 && texture2D(tCarte, vUvC).a < uSeuilA) discard;
+        // Derrière l'objectif à l'image d'avant, ou un saut (une porte, une téléportation) : pas d'histoire du tout (hors de l'écran, voir TAA_FS).
+        vec2 v = vAvant.w > 1e-4 ? (vIci.xy / vIci.w - vAvant.xy / vAvant.w) * 0.5 : vec2(2.0);
+        if (!(abs(v.x) < 1.0 && abs(v.y) < 1.0)) v = vec2(2.0);
+        gl_FragColor = vec4(v, 1.0, uDessin);
+      }`,
+    side: THREE.DoubleSide, depthTest: true, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
+  });
+  // La place de chacun à l'image d'avant ; un objet qu'on n'a pas vu à l'image d'avant (il vient d'apparaître, d'entrer) part de là où il est.
+  const placesAvant = new WeakMap();
+  mVit.onBeforeRender = (r, s, c, g, o) => {
+    let p = o, info;
+    while (p && !(info = MOBILES.get(p))) p = p.parent;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    const carte = m?.map || null;
+    uVit.tCarte.value = carte || BLANC;
+    uVit.uSeuilA.value = carte ? Math.max(m.alphaTest || 0, 0.04) : -1;
+    uVit.uDessin.value = info?.dessin ? 1 : 0;
+    let a = placesAvant.get(o);
+    if (!a) placesAvant.set(o, (a = { m: new THREE.Matrix4(), image: -9 }));
+    // Un voile (une ombre au sol) est suivi comme ce qui est dessous : immobile, seule la caméra le déplace à l'écran.
+    uVit.uModeleAvant.value.copy(a.image === image - 1 && !info?.voile ? a.m : o.matrixWorld);
+    a.m.copy(o.matrixWorld);
+    a.image = image;
+    mVit.uniformsNeedUpdate = true;
+  };
+  const facadeMobiles = new THREE.Scene();
+  facadeMobiles.matrixWorldAutoUpdate = false;
+  facadeMobiles.overrideMaterial = mVit;
   // La lumière qui rebondit, et les reflets : ce qu'on ajoute à la lumière du dessous, avant l'encre.
   const ajout = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, transparent: true };
   let rtGI = null, mGI = null, mGIPlus = null;
@@ -1808,7 +1918,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
   const ombres = { gestion: null };
   const pvSans = new THREE.Matrix4(), pvJ = new THREE.Matrix4();
   const centre = new THREE.Vector3();
-  let image = 0, debut = true, jx = 0, jy = 0;
+  let image = 0, debut = true, jx = 0, jy = 0, tRenduPrec = 0;
   /* La définition : ce que demande l'écran (redim), la part retenue (REGLAGES_RENDU.definition), et ce qui sort de la reconstruction : la
      définition de l'écran quand l'image est calculée plus petite (agrandi), celle de l'image sinon (tout comme avant). */
   const demande = [2, 2], tampon = new THREE.Vector2();
@@ -1856,6 +1966,7 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       rtProf.setSize(W, H);
       rtLum.setSize(W, H);
       rtAir.setSize(W, H);
+      rtVit.setSize(W, H);
       rtHist[0].setSize(Ws, Hs);
       rtHist[1].setSize(Ws, Hs);
       rtLampes.setSize(W, H);
@@ -1943,6 +2054,10 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       envoyerToiles(renderer);
       image += 1;
       commun.uImage.value = communApres.uImage.value = image;
+      // La durée de l'image, en 60es de seconde (de 1 à 4) : ce qui bouge s'oublie au même rythme par seconde à toute cadence (TAA_FS, doser).
+      const tRendu = performance.now();
+      uTaa.uCadence.value = tRenduPrec ? Math.min(4, Math.max(1, (tRendu - tRenduPrec) * 0.06)) : 1;
+      tRenduPrec = tRendu;
       const s = style;
       // Les grands effets, tels que les curseurs les règlent (REGLAGES_RENDU) : à 1, exactement ceux du style.
       const RR = REGLAGES_RENDU;
@@ -2142,6 +2257,27 @@ export function creerRendu(renderer, qualiteId = "haute", styleId = "net") {
       renderer.setRenderTarget(rtComp);
       renderer.render(sceneDeLaCouche(scene, 1), camera);
       camera.layers.set(0);
+
+      // Ce qui bouge de soi-même (MOBILES) : ses vitesses, maintenant que la profondeur a les persos. Ceux de cette scène, visibles.
+      const mobiles = facadeMobiles.children;
+      mobiles.length = 0;
+      for (const [o, info] of MOBILES) {
+        if (!o.parent) { if ((info.absent += 1) > 600) MOBILES.delete(o); continue; }
+        info.absent = 0;
+        let p = o;
+        while (p && p !== scene && p.visible) p = p.parent;
+        if (p === scene) mobiles.push(o);
+      }
+      uTaa.uMobiles.value = mobiles.length && !fige ? 1 : 0;
+      if (uTaa.uMobiles.value) {
+        uVit.uPVSans.value.copy(pvSans);
+        renderer.setRenderTarget(rtVit);
+        renderer.setClearColor(0x000000, 0);
+        renderer.clear(true, false, false);
+        // Leurs enfants aussi, quelle que soit leur couche (le perso est dans la 1, sa silhouette aussi).
+        camera.layers.enableAll();
+        try { renderer.render(facadeMobiles, camera); } finally { camera.layers.set(0); }
+      }
 
       // L'air.
       uAir.uVolOk.value = 0;

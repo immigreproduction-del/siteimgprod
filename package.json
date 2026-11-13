@@ -19,6 +19,7 @@
     "test:emotes": "node tests/emote-catalog.test.cjs",
     "test:layout": "node tests/repo-layout.test.cjs",
     "test:monde3d": "node tests/monde3d.test.mjs",
+    "test:monde3d-reseau": "node tests/monde3d-reseau.test.mjs",
     "dev": "node scripts/dev-server.mjs",
     "preview:v2": "node scripts/preview-v2.mjs",
     "android:sync": "node scripts/prepare-android.mjs && cap sync android",

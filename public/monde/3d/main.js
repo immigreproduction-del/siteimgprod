@@ -6,8 +6,9 @@ import { construire, efface } from "./scene.js";
 import { majLumieres, MONDE } from "./pieces.js";
 import { creerVie } from "./vie.js";
 import { creerCorps, dedans, pas, prepare, solSous, RAYON } from "./physique.js";
-import { creerPerso, creerJoueur, LUMIERE_2D } from "./perso.js?v=multijoueur1";
+import { creerPerso, creerJoueur, LUMIERE_2D } from "./perso.js";
 import { creerCiel, heureDeParis } from "./ciel.js";
+import { RESEAU, DRAPEAUX, lirePaquet, creerHorloge, creerEmetteur, creerPiste } from "./reseau.js";
 import { PIECES, pousseLaPorte, devantLaPorte, sortDeLaPiece, entreeDansLaPiece, tourDe } from "./interieurs-plan.js";
 import { construirePiece } from "./interieurs.js";
 import { construireSaloon } from "./saloon-dedans.js";
@@ -523,10 +524,11 @@ addEventListener("resize", taille);
 
 // Pendant la caméra libre, le perso ne bouge pas (mais il retombe s'il était en l'air).
 const IMMOBILE = { x: 0, z: 0, monte: 0, saut: false, course: false };
-function envie() {
+function envie(dt = 1 / 60) {
   const pasLacet = CAMERAS[idCamera].pasLacet;
   const tourne = pasLacet ? 0 : (touches.has("e") ? 1 : 0) - (touches.has("a") || touches.has("q") ? 1 : 0);
-  if (tourne) vue.lacetVise += tourne * 0.03;
+  // 0,03 par image à 60 images/s : 1,8 radian par seconde, à toute cadence (à 30 images/s, on tournait deux fois moins vite).
+  if (tourne) vue.lacetVise += tourne * 1.8 * Math.min(dt, 0.1);
   const lat = (touches.has("arrowright") ? 1 : 0) - (touches.has("arrowleft") ? 1 : 0);
   const prof = (touches.has("arrowup") ? 1 : 0) - (touches.has("arrowdown") ? 1 : 0);
   const n = Math.hypot(lat, prof) || 1;
@@ -609,13 +611,17 @@ scenes.preparer(toile);
 const cav = creerCavaliere({ fov: CAMERAS.cavaliere.fov, pied: CAMERAS.cavaliere.pied, bascule });
 const VISE_CAV = new THREE.Vector3();
 
+/* La part du chemin que la caméra fait en dt, pour une vitesse de rattrapage v (par seconde) : exactement min(1, v·dt) à 60 images/s, et la même
+   courbe à toute cadence. Le simple min(1, v·dt) ne l'est pas : le retard sur le perso dépend de la durée de l'image, et quand elle alterne
+   (14 et 21 ms sur un écran à 144 Hz), le perso tremble à l'écran de quelques centimètres d'une image à l'autre. */
+const rattrape = (v, dt) => 1 - Math.pow(Math.max(0, 1 - v / 60), Math.min(dt, 0.25) * 60);
 function placerCamera(dt) {
   camera.userData.bascule = 0;
-  vue.lacet += (vue.lacetVise - vue.lacet) * Math.min(1, dt * 12);
-  const lisse = Math.min(1, dt * 7);
+  vue.lacet += (vue.lacetVise - vue.lacet) * rattrape(12, dt);
+  const lisse = rattrape(7, dt);
   vue.x += (corps.x - vue.x) * lisse;
   vue.z += (corps.z - vue.z) * lisse;
-  vue.y += ((corps.yVu ?? corps.y) - vue.y) * Math.min(1, dt * 4);
+  vue.y += ((corps.yVu ?? corps.y) - vue.y) * rattrape(4, dt);
   if (corps.abord) {
     // À bord, la caméra voyage avec le train : elle ne le suit pas, elle est dedans.
     vue.x = corps.x;
@@ -1452,7 +1458,7 @@ function pasAbord(dt) {
   if (abord.voyage?.descente) { descendreSeul(dt); return; }
   if (abord.assis) { assisABord(dt); return; }
   const { w, c } = abord;
-  const e = envie();
+  const e = envie(dt);
   const cy = Math.cos(w.yaw), sy = Math.sin(w.yaw);
   const local = { x: e.x * cy - e.z * sy, z: e.x * sy + e.z * cy, saut: e.saut, course: e.course };
   const ud = w.g.userData;
@@ -1499,45 +1505,65 @@ function majInvite() {
    seule (un lien, Win+R), la page ne voit rien de tout ça. */
 const kafmonde = { parti: false, retour: false };
 const versKafmonde = (type, d = {}) => { try { window.parent.postMessage({ type: `armadillo3d:${type}`, ...d }, location.origin); } catch {} };
-// Prototype : les autres voyageurs utilisent la connexion déjà ouverte par la gare 2D.
+/* Les autres voyageurs, par la connexion déjà ouverte de la gare 2D (le serveur relaie, rien de plus) : le réseau est dans reseau.js. On
+   envoie notre état (armadillo3d:position, au rythme de RESEAU.envoiMs en marchant) ; on reçoit le leur (armadillo3d:autre, avec l'heure du
+   serveur), qu'on montre un peu dans le passé, entre deux instantanés. */
 const voyageurs3d = new Map();
-let prochainEnvoi3d = 0;
+const horloge3d = creerHorloge(), emetteur3d = creerEmetteur();
+const reseau3d = { lieu: "dehors", adieu: false };
+const monEtat3d = () => {
+  const b = perso.person.body;
+  const f = (corps.sol ? DRAPEAUX.sol : 0) | (corps.echelle ? DRAPEAUX.echelle : 0) | (b.sit ? DRAPEAUX.assis : 0) | (b.dance ? DRAPEAUX.danse : 0);
+  return { x: corps.x, y: corps.y, z: corps.z, vx: corps.vx, vy: corps.vy, vz: corps.vz, l: reseau3d.lieu, f };
+};
+const envoyer3d = (p) => { if (p) versKafmonde("position", { etat: p }); };
 addEventListener("message", (e) => {
   if (!duKafmonde || e.origin !== location.origin || e.source !== window.parent || e.data?.type !== "armadillo3d:autre") return;
-  const { id, look, etat } = e.data;
-  if (typeof id !== "string" || !id || !etat || ![etat.x, etat.y, etat.z].every(Number.isFinite)) return;
-  if ([etat.x, etat.y, etat.z].some((n) => Math.abs(n) > 10000) || typeof etat.lieu !== "string" || etat.lieu.length > 80) return;
+  const { id, look, nom, at } = e.data, p = lirePaquet(e.data.etat);
+  if (typeof id !== "string" || !id || id.length > 64 || !p || !Number.isFinite(at) || at <= 0) return;
+  const now = performance.now();
+  horloge3d.noter(now, at);
   let v = voyageurs3d.get(id);
+  // Son dernier mot : il quitte Armadillo, on le retire tout de suite.
+  if (p.parti) { if (v) { v.dessin.detruire(); voyageurs3d.delete(id); } return; }
   if (!v) {
-    const dessin = creerJoueur(scene, { id, look });
-    v = { dessin, corps: creerCorps(etat.x, etat.z), scene: null };
-    Object.assign(v.corps, { y: etat.y, solVu: etat.y });
+    if (voyageurs3d.size >= RESEAU.joueursMax) return;
+    // creerJoueur le pose dehors (scene) : on le note, pour l'en retirer s'il est ailleurs.
+    v = { dessin: creerJoueur(scene, { id, look }), corps: creerCorps(p.x, p.z), piste: creerPiste(), scene, nom: "" };
     voyageurs3d.set(id, v);
   }
   if (look && [look.c, look.e, look.h].every(Number.isInteger)) v.dessin.person.look = look;
-  v.etat = etat;
-  v.recu = performance.now();
+  if (typeof nom === "string" && nom.length <= 40 && nom !== v.nom) { v.nom = nom; v.dessin.nommer?.(nom); }
+  // Un nouveau venu (ou revenu) ne nous voit pas encore : on se montre sans attendre le battement.
+  if (v.piste.ajouter(p, at, now, horloge3d) === "reprise" || !v.vu) { v.vu = true; emetteur3d.repondre(now); }
+  v.recu = now;
 });
+// Page cachée, plus d'images : seul ce battement nous garde présents chez les autres.
+if (duKafmonde) setInterval(() => {
+  if (document.hidden && kafmonde.parti && !kafmonde.retour) envoyer3d(emetteur3d.etat(monEtat3d(), performance.now(), true));
+}, RESEAU.battementMs);
 function majVoyageurs3d(dt, now, monde, sol, ciel) {
-  if (!duKafmonde || !kafmonde.parti || kafmonde.retour) return;
+  if (!duKafmonde || !kafmonde.parti) return;
   const lieu = monde ? Object.keys(PIECES).find((k) => PIECES[k] === monde.p) || "" : "dehors";
-  if (now >= prochainEnvoi3d) {
-    prochainEnvoi3d = now + 1000;
-    const arrondir = (n) => Math.round(n * 100) / 100;
-    versKafmonde("position", { etat: { x: arrondir(corps.x), y: arrondir(corps.y), z: arrondir(corps.z), lieu: abord ? "train" : lieu, sol: Boolean(corps.sol) } });
-  }
+  reseau3d.lieu = abord ? "train" : lieu;
+  // On repart (le train, le logo) : un dernier mot, pour que les autres nous retirent aussitôt plutôt qu'au bout de RESEAU.absentMs.
+  if (kafmonde.retour) { if (!reseau3d.adieu) { reseau3d.adieu = true; envoyer3d(emetteur3d.parti(now)); } }
+  else envoyer3d(emetteur3d.etat(monEtat3d(), now));
   for (const [id, v] of voyageurs3d) {
-    if (now - v.recu > 6000) { v.dessin.detruire(); voyageurs3d.delete(id); continue; }
-    const cible = v.etat;
-    const visible = cible.lieu === lieu && !abord;
+    if (now - v.recu > RESEAU.absentMs) { v.dessin.detruire(); voyageurs3d.delete(id); continue; }
+    const r = v.piste.lire(now, horloge3d);
     const s = monde ? monde.scene : scene;
-    if (!visible) { if (v.scene) v.dessin.retirer(); v.scene = null; continue; }
+    if (!r || r.l !== lieu || abord) { if (v.scene) v.dessin.retirer(); v.scene = null; continue; }
     if (v.scene !== s) { v.dessin.mettreDans(s); v.scene = s; }
-    const b = v.corps, k = Math.min(1, dt * 5);
-    const x = b.x, y = b.y, z = b.z;
-    b.x += (cible.x - b.x) * k; b.y += (cible.y - b.y) * k; b.z += (cible.z - b.z) * k;
-    b.vx = (b.x - x) / Math.max(dt, 0.001); b.vy = (b.y - y) / Math.max(dt, 0.001); b.vz = (b.z - z) / Math.max(dt, 0.001);
-    b.sol = Boolean(cible.sol); b.temps += dt;
+    // Le corps suit ce que dit la piste ; la vitesse est celle du mouvement montré, l'animation de marche colle.
+    const b = v.corps, etaitAuSol = b.sol, vyAvant = b.vy;
+    b.x = r.x; b.y = r.y; b.z = r.z; b.vx = r.vx; b.vy = r.vy; b.vz = r.vz;
+    b.sol = Boolean(r.f & DRAPEAUX.sol); b.echelle = r.f & DRAPEAUX.echelle ? true : null; b.temps += dt;
+    // Le saut et l'atterrissage, comme physique.js les note pour le nôtre (perso.js en fait la pose).
+    if (!r.saute && etaitAuSol && !b.sol && !b.echelle && b.vy > 0.5) b.saute = b.temps;
+    if (!r.saute && !etaitAuSol && b.sol && vyAvant < -2) { b.atterri = b.temps; b.chute = -vyAvant; }
+    v.dessin.person.body.sit = Boolean(r.f & DRAPEAUX.assis);
+    v.dessin.person.body.dance = Boolean(r.f & DRAPEAUX.danse);
     b.solVu = solSous(monde ? monde.solides : solides, b.x, b.z, b.y + 0.01);
     v.dessin.majour(b, b.solVu, camera, dt, now, ciel?.teinte ?? 1, ciel);
   }
@@ -1889,7 +1915,7 @@ function tic(dt, now) {
   // Pendant que le bâtiment s'ouvre, le perso attend à la porte.
   const retenu = camLibre.actif || (passageCav && passageCav.etape !== "fondu");
   if (abord) pasAbord(dt);
-  else if (!envies.tient()) pas(corps, retenu ? IMMOBILE : envie(), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
+  else if (!envies.tient()) pas(corps, retenu ? IMMOBILE : envie(dt), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
   if (fondu?.fovVrai) camera.fov = fondu.fovVrai;
   camLibre.avant();
   placerCamera(dt);
@@ -2038,13 +2064,35 @@ function photoCav() {
 // 60 images par seconde suffisent, même sur un écran plus rapide (ou moins : la cadence, panneau R). Le compteur en bas de l'aide dit ce que ça coûte.
 const compteur = document.querySelector("#perf");
 let avant = performance.now(), prochaine = avant, images = 0, cumul = 0, depuis = avant, lent = 0, aise = 0;
+/* Le rythme de l'écran : la durée d'un rafraîchissement, lue sur les appels de requestAnimationFrame (une image manquée, deux fois plus longue,
+   n'y compte pas). Sur un écran à 75, 90, 144 ou 165 Hz, garder 60 images/s en sautant un rafraîchissement de temps en temps les espaçait
+   de façon inégale (à 144 Hz : 21, 14, 21, 14 ms…) : tout ce qui bouge avançait par à-coups, le perso le premier. On garde donc une image tous
+   les n rafraîchissements, n choisi pour tomber près de la cadence voulue (75 Hz : chacun ; 144 Hz : un sur deux, 72 images/s ; 165 Hz : un sur
+   trois, 55) ; si aucun n ne tombe assez près (45 images/s sur un écran à 60 Hz), on garde l'ancienne façon. */
+let periodeEcran = 1000 / 60, rafPrec = 0;
+function imagesParRafraichissement(ips) {
+  const hz = 1000 / periodeEcran;
+  for (let n = 1; n <= 8; n += 1) if (hz / n <= ips * 1.25 && hz / n >= ips * 0.74) return n;
+  return 0;
+}
 function image(now) {
   requestAnimationFrame(image);
+  const dRaf = now - rafPrec;
+  rafPrec = now;
+  if (dRaf > 1.5 && dRaf < periodeEcran * 1.5) periodeEcran += (dRaf - periodeEcran) * 0.05;
   if (duKafmonde && departTrain && !kafmonde.parti) { avant = now; return; }
-  if (now < prochaine - 1) return;
   const ipsVise = CADENCES[idCadence].ips;
-  prochaine = Math.max(prochaine + 1000 / ipsVise, now);
-  const dt = Math.min(0.05, (now - avant) / 1000);
+  const n = imagesParRafraichissement(ipsVise);
+  if (n) {
+    // À un demi-rafraîchissement près : les instants de requestAnimationFrame tombent sur ceux de l'écran.
+    if (now < prochaine - periodeEcran * 0.5) return;
+    prochaine = now + n * periodeEcran;
+  } else {
+    if (now < prochaine - 1) return;
+    prochaine = Math.max(prochaine + 1000 / ipsVise, now);
+  }
+  // Jusqu'à 10 images/s, le jeu garde son allure (au-delà, il ralentit plutôt que de faire des bonds). Avant, c'était dès 20 images/s.
+  const dt = Math.min(0.1, (now - avant) / 1000);
   avant = now;
   const debut = performance.now();
   tic(dt, now);
@@ -2054,9 +2102,11 @@ function image(now) {
     compteur.textContent = `${Math.round((images * 1000) / (now - depuis))} images/s · ${(cumul / images).toFixed(1)} ms · ${renderer.info.render.calls} dessins · ${Math.round(renderer.info.render.triangles / 1000)} k tri.`;
     // Trois secondes de suite sous 40 images/s : on baisse d'un cran. Dix secondes bien à l'aise : on remonte. (À une cadence plus basse, les mêmes parts de ce qu'on vise.)
     const ips = (images * 1000) / (now - depuis);
+    // Ce qu'on vise vraiment : la cadence calée sur l'écran (45 à 90 Hz), sinon celle qu'on a choisie ; jamais plus (72 à 144 Hz ne doit pas faire baisser la finesse).
+    const ipsCible = n ? Math.min(ipsVise, 1000 / (n * periodeEcran)) : ipsVise;
     if (!document.hidden && document.hasFocus()) {
-      lent = ips < (40 * ipsVise) / 60 ? lent + 1 : 0;
-      aise = ips > (57 * ipsVise) / 60 && cumul / images < 9 ? aise + 1 : 0;
+      lent = ips < (40 * ipsCible) / 60 ? lent + 1 : 0;
+      aise = ips > (57 * ipsCible) / 60 && cumul / images < 9 ? aise + 1 : 0;
       if (lent >= 3 && finesse > 0.6) { finesse = Math.max(0.6, finesse - 0.1); lent = 0; aise = 0; taille(); }
       if (aise >= 10 && finesse < 1) { finesse = Math.min(1, finesse + 0.1); lent = 0; aise = 0; taille(); }
     }

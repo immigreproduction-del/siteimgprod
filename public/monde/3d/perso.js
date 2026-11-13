@@ -3,6 +3,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { MARCHE, RAYON, SAUT } from "./physique.js";
 import { GLOB } from "./kit.js";
+import { marquerMobile } from "./rendu.js";
 import { TENUES, tenueDe, dessinerHabille } from "./tenues.js";
 import { textureDeToile } from "./toiles.js";
 
@@ -181,6 +182,8 @@ export function creerFigurant(scene, graine, qui = null) {
   const plan = new THREE.Mesh(new THREE.PlaneGeometry(taille, taille), eclairerDessin(new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, forceSinglePass: true })));
   plan.renderOrder = 2;
   scene.add(plan);
+  // Il marche : la reconstruction de l'image le suit (rendu.js, MOBILES). Son ombre, non : ils sont des dizaines, et elle se voit peu.
+  marquerMobile(plan, { dessin: true });
   const ombre = new THREE.Mesh(new THREE.CircleGeometry(0.4, 14), new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.25, depthWrite: false }));
   ombre.rotation.x = -Math.PI / 2;
   ombre.renderOrder = 1;
@@ -412,6 +415,11 @@ export function creerPerso(scene, o = {}) {
   ombreDessin.matrixAutoUpdate = false;
   ombreDessin.frustumCulled = false;
   scene.add(ombreDessin);
+  /* Caméra posée, c'est lui qui bouge le plus : la reconstruction de l'image le suit (rendu.js, MOBILES), au lieu de le laisser traîner
+     derrière lui. Ses ombres ne font que glisser sur le sol : on ne garde là que peu de l'image d'avant. */
+  marquerMobile(plan, { dessin: true });
+  marquerMobile(ombre, { voile: true, dessin: true });
+  marquerMobile(ombreDessin, { voile: true, dessin: true });
 
   const body = window.WorldPhysics.create({ x: 0, y: 0 });
   const { look, tenue } = o.look ? { look: { e: 0, h: 0, ...o.look }, tenue: o.tenue || {} } : apparence();
@@ -422,16 +430,87 @@ export function creerPerso(scene, o = {}) {
   };
   const droite = new THREE.Vector3();
   let tour = 0;
+  let etiquette = null, nomAffiche = "";
+  const retirerEtiquette = () => {
+    if (!etiquette) return;
+    etiquette.parent?.remove(etiquette);
+    etiquette.geometry.dispose();
+    etiquette.material.map?.dispose();
+    etiquette.material.dispose();
+    etiquette = null;
+  };
 
   return {
     person,
     silhouette,
     // Passer d'une scène à l'autre : dehors, ou dans une pièce.
-    mettreDans(s) { s.add(plan, ombre, ombreDessin); },
+    mettreDans(s) {
+      s.add(plan, ombre, ombreDessin);
+      if (etiquette) s.add(etiquette);
+      // Resté hors de toute scène un moment (un autre joueur, dans une autre pièce), le rendu l'a oublié de ses mobiles : on le lui redit.
+      marquerMobile(plan, { dessin: true });
+      marquerMobile(ombre, { voile: true, dessin: true });
+      marquerMobile(ombreDessin, { voile: true, dessin: true });
+      marquerMobile(etiquette);
+    },
     // Un autre joueur s'en va (il quitte Armadillo) : on le retire de sa scène.
-    retirer() { for (const m of [plan, ombre, ombreDessin]) m.parent?.remove(m); },
+    retirer() { for (const m of [plan, ombre, ombreDessin, etiquette]) m?.parent?.remove(m); },
+    // Le nom au-dessus de sa tête (les autres joueurs seulement) ; vide, il disparaît. Même nom : rien à refaire.
+    nommer(nom) {
+      if (local) return;
+      let t = typeof nom === "string" ? nom.replace(/\s+/g, " ").trim() : "";
+      if (t.length > 18) t = `${t.slice(0, 17)}…`;
+      if (t === nomAffiche) return;
+      nomAffiche = t;
+      if (!t) { retirerEtiquette(); return; }
+      const echelle = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+      const police = `600 ${13 * echelle}px "Inter", system-ui, -apple-system, "Segoe UI", sans-serif`;
+      const mesure = document.createElement("canvas").getContext("2d");
+      mesure.font = police;
+      const marge = 5 * echelle;
+      const w = Math.ceil(mesure.measureText(t).width + marge * 2), h = Math.ceil(13 * echelle * 1.5 + marge);
+      const toileN = document.createElement("canvas");
+      toileN.width = w;
+      toileN.height = h;
+      const c = toileN.getContext("2d");
+      c.font = police;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.lineJoin = "round";
+      c.lineWidth = 3.5 * echelle;
+      c.strokeStyle = "rgba(30, 20, 40, .85)";
+      c.strokeText(t, w / 2, h / 2);
+      c.fillStyle = "#f4eef8";
+      c.fillText(t, w / 2, h / 2);
+      // Une nouvelle texture à chaque nom (la taille change : une texture déjà envoyée ne peut pas grandir).
+      const tex = new THREE.CanvasTexture(toileN);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = false;
+      tex.minFilter = tex.magFilter = THREE.LinearFilter;
+      if (!etiquette) {
+        // Testé contre le décor (pas de nom à travers un mur), sans y écrire ; devant le dessin et sa silhouette.
+        etiquette = new THREE.Mesh(
+          new THREE.PlaneGeometry(1, 1),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }),
+        );
+        etiquette.renderOrder = 4;
+        etiquette.name = "nom";
+        etiquette.castShadow = etiquette.receiveShadow = false;
+        etiquette.frustumCulled = false;
+        etiquette.visible = false;
+        plan.parent?.add(etiquette);
+        // Le nom suit un perso qui marche : sans ses vitesses, il bavait derrière lui quand la caméra ne bouge pas.
+        marquerMobile(etiquette);
+      } else {
+        etiquette.material.map?.dispose();
+        etiquette.material.map = tex;
+        etiquette.material.needsUpdate = true;
+      }
+      etiquette.userData.ratio = w / h;
+    },
     detruire() {
       for (const m of [plan, ombre, ombreDessin]) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
+      retirerEtiquette();
       silhouette.material.dispose();
       texture.dispose();
     },
@@ -518,6 +597,23 @@ export function creerPerso(scene, o = {}) {
         ombreDessin.material.opacity = 0.42 * ciel.forceOmbre * Math.max(0.2, 1 - haut * 0.3);
         ombreDessin.visible = true;
       } else ombreDessin.visible = false;
+      if (etiquette) {
+        // Au-dessus de la tête (un peu plus de 1,3 m, étiré comme le dessin), face à l'écran ; taille à peu près constante à l'écran, bornée.
+        const dx = camera.position.x - xv, dy = camera.position.y - (yv + 1.5 * k), dz = camera.position.z - zv;
+        const dist = Math.hypot(dx, dy, dz);
+        const h = Math.min(0.8, Math.max(0.2, dist * 0.05));
+        // Plein jusqu'à 24 m, plus rien à 38 m ; s'efface aussi quand la caméra est tout contre (moins de 2,2 m, rien à 1,2 m).
+        const fondu = Math.min(1, Math.max(0, (38 - dist) / 14)) * Math.min(1, Math.max(0, (dist - 1.2) / 1));
+        etiquette.visible = fondu > 0.02 && !corps.abord?.voyage;
+        if (etiquette.visible) {
+          etiquette.scale.set(h * etiquette.userData.ratio, h, 1);
+          etiquette.position.set(plan.position.x, yv + 1.38 * k + 0.1 + h / 2, plan.position.z);
+          etiquette.quaternion.copy(camera.quaternion);
+          etiquette.material.opacity = fondu;
+          // La nuit, le nom s'assombrit un peu avec le décor, sans jamais devenir illisible.
+          etiquette.material.color.setScalar(0.6 + 0.4 * Math.min(1, teinte));
+        }
+      }
     },
   };
 }

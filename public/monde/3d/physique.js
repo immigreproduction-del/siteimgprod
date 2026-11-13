@@ -313,8 +313,7 @@ function saisirEchelle(c, envie, echelles) {
   }
 }
 
-function petitPas(c, envie, solides, limites, echelles) {
-  const dt = PAS;
+function petitPas(c, envie, solides, limites, echelles, dt = PAS) {
   if (c.echelle) { surLEchelle(c, envie, solides, dt); return; }
   if (echelles) saisirEchelle(c, envie, echelles);
   if (c.echelle) return;
@@ -401,8 +400,13 @@ function petitPas(c, envie, solides, limites, echelles) {
 }
 
 export function pas(c, envie, solides, dt, limites = null, echelles = null) {
-  const n = Math.max(1, Math.min(24, Math.round(dt / PAS)));
-  for (let i = 0; i < n; i += 1) petitPas(c, envie, solides, limites, echelles);
+  /* Le temps de l'image, tout entier, en petits pas égaux d'au plus PAS (un rien de plus, pour l'imprécision des horloges). Avant, on faisait
+     round(dt / PAS) pas de PAS : le temps joué n'était celui de l'image qu'à 60 et 30 images/s. À 50 Hz (2 pas pour 20 ms), on marchait à 83 %
+     de son allure ; à 75 Hz, ou quand la cadence hésite entre deux et trois pas (48 images/s), l'allure sautait d'une image à l'autre de ±20 %.
+     À 60 images/s, rien ne change : deux pas de 1/120 s. */
+  const n = Math.max(1, Math.min(24, Math.ceil(dt / PAS - 0.05)));
+  const h = Math.min(dt, PAS * 24) / n;
+  for (let i = 0; i < n; i += 1) petitPas(c, envie, solides, limites, echelles, h);
   // Pour l'œil : le corps rejoint la marche d'un mouvement souple, l'ombre aussi. La vraie hauteur reste la vraie (celle de la physique).
   if (c.yVu === undefined) { c.yVu = c.y; c.solVu = c.solY ?? c.y; }
   if (c.echelle || !c.sol) c.yVu += (c.y - c.yVu) * (1 - Math.exp(-dt * 40));
