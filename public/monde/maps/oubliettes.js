@@ -97,7 +97,8 @@
   ];
   const CORNICHE = span(1394, 1720, 289);
   // Le sol de la cellule, pour qui y est enfermé (« !prison ») : hors de portée tant que je ne le suis pas.
-  const JAIL = { x1: 540, x2: 1140, spawn: 640, seconds: 60 };
+  // Assez loin des bords : à gauche, la margelle de l'oubliette passe devant la cellule ; à droite, le levier.
+  const JAIL = { x1: 600, x2: 1050, spawn: 700, seconds: 60 };
   const cellS = span(JAIL.x1, JAIL.x2, CELL_FLOOR);
   const CELL_SPAN = [cellS.x1, cellS.x2];
   cellS.x1 = -9999;
@@ -1259,7 +1260,7 @@
     {
       x: 840, half: 236,
       use: (p, t) => {
-        if (doorOpen(t)) return;
+        if (doorOpen(t) || jailedNow(p, t)) return;
         shake.at = t;
         shake.line = pick(asleep(t) ? SLEEPY_LINES : PLIZ_LINES, p, t, 1);
         sfx("clong", 822, 600, 0.7);
@@ -1331,60 +1332,91 @@
   // ---------- Ce qui bouge ----------
 
   // ---------- « !prison » : une minute dans la cellule ----------
-  // roster : id → fin de la peine (secondes, horloge commune). Moi : app.js pose Maps.jail avant de m'envoyer ici.
+  // Ma peine (sentence, en secondes sur l'horloge commune) est à part : en arrivant, je m'appelle encore « me »
+  // le temps que le lieu m'accueille, et un rôle rangé sous cet id-là se perdait (on arrivait libre, devant la cellule).
+  // Elle est gardée sur l'appareil (JAIL_STORE) : recharger la page ne fait pas sortir.
+  // roster : les autres enfermés, id → fin de leur peine, reçus du lieu (Maps.share « jail »).
+  const JAIL_STORE = "monde-prison";
   const roster = new Map();
+  let sentence = 0;
+  let toldAs = "";
   let jailNote = -1;
-  const jailBusy = (t) => [...roster.values()].some((until) => t < until);
-  const jailedNow = (person, t) => roster.has(person.id) && t < roster.get(person.id) + 0.9;
-  const tellJail = (t) => Maps.share?.("jail", Object.fromEntries([...roster].filter(([, until]) => until > t).slice(-8).map(([id, until]) => [id, Math.round(until * 1000)])));
+  const keepSentence = (until, t) => { try { localStorage.setItem(JAIL_STORE, String(Math.round(Date.now() + (until - t) * 1000))); } catch {} };
+  const storedSentence = (t) => { try { const end = Number(localStorage.getItem(JAIL_STORE)) || 0; return end > Date.now() ? t + (end - Date.now()) / 1000 : 0; } catch { return 0; } };
+  // Quelqu'un purge sa peine (moi compris) : le levier est verrouillé, pour tout le monde.
+  const jailBusy = (t) => t < sentence || [...roster.values()].some((until) => t < until);
+  const endOf = (person) => (person.isMe ? sentence : roster.get(person.id) || 0);
+  const jailedNow = (person, t) => t < endOf(person) + 0.9;
+  const tellJail = (t, me) => {
+    const list = [...roster].filter(([id, until]) => until > t && id !== me?.id);
+    if (me && sentence > t && me.id !== "me") list.push([me.id, sentence]);
+    Maps.share?.("jail", Object.fromEntries(list.slice(-8).map(([id, until]) => [id, Math.round(until * 1000)])));
+  };
   function readJail(list) {
     if (!list || typeof list !== "object") return;
     for (const [id, until] of Object.entries(list)) if (Number.isFinite(until)) roster.set(id, until / 1000);
   }
+  function lockUp(person, t) {
+    Object.assign(person.body, { x: P(JAIL.spawn), y: P(CELL_FLOOR), prevX: P(JAIL.spawn), prevY: P(CELL_FLOOR), vx: 0, vy: 0, climb: false, sit: false, swim: false, ground: cellS });
+  }
   function jail(t, crowd) {
     const me = crowd.find((p) => p.isMe);
-    // J'arrive condamné : dans la cellule, et tout le lieu le sait.
-    if (me && Maps.jail > t) {
-      roster.set(me.id, Maps.jail);
-      Maps.jail = 0;
-      Object.assign(me.body, { x: P(JAIL.spawn), y: P(CELL_FLOOR), prevX: P(JAIL.spawn), prevY: P(CELL_FLOOR), vx: 0, vy: 0, climb: false, sit: false });
-      tellJail(t);
-      note("jail", P(840), P(CELL.y1 - 30), "AU CACHOT ! UNE MINUTE.", t, { big: true, color: "#ff8a8a", dur: 3 });
-      sfx("clong", DOOR.way, 600, 0.8);
+    // J'arrive condamné (« !prison », ou une peine pas finie gardée sur l'appareil) : dans la cellule.
+    const fresh = Math.max(Maps.jail || 0, sentence ? 0 : storedSentence(t));
+    Maps.jail = 0;
+    if (me && fresh > t && fresh > sentence) {
+      const first = sentence <= t;
+      sentence = fresh;
+      keepSentence(sentence, t);
+      cellS.x1 = CELL_SPAN[0];
+      cellS.x2 = CELL_SPAN[1];
+      lockUp(me, t);
+      if (first) {
+        note("jail", P(840), P(CELL.y1 - 30), "AU CACHOT ! UNE MINUTE.", t, { big: true, color: "#ff8a8a", dur: 3 });
+        sfx("clong", DOOR.way, 600, 0.8);
+      }
+      toldAs = "";
+    }
+    // Tout le lieu le sait, dès que j'ai mon vrai nom (et de nouveau si je l'ai changé en route).
+    if (me && sentence > t && me.id !== "me" && toldAs !== me.id) {
+      toldAs = me.id;
+      tellJail(t, me);
     }
     const mine = Boolean(me && jailedNow(me, t));
     cellS.x1 = mine ? CELL_SPAN[0] : -9999;
     cellS.x2 = mine ? CELL_SPAN[1] : -9998;
-    for (const [id, until] of roster) {
-      const person = crowd.find((p) => p.id === id);
-      // La minute est finie : la porte s'ouvre (le prisonnier en profite), et l'on se retrouve devant elle.
-      if (t >= until + 0.9) {
-        roster.delete(id);
-        if (person?.isMe) {
-          Object.assign(person.body, { x: P(866), y: P(FLOOR), prevX: P(866), prevY: P(FLOOR), vx: 0, vy: 0, ground: null });
-          note("jail", P(840), P(CELL.y1 - 30), "LIBRE !", t, { big: true, color: "#8fe36a", dur: 2.4 });
-        }
-        continue;
-      }
-      if (t >= until && !doorOpen(t)) { door.at = t; sfx("clong", DOOR.way, 600, 0.55); }
-      if (!person) continue;
+    for (const [id, until] of roster) if (t >= until + 0.9 || (me && id === me.id)) roster.delete(id);
+    const inside = crowd.filter((person) => jailedNow(person, t));
+    // La fin d'une peine : la porte s'ouvre (le prisonnier en profite).
+    const ends = [sentence, ...roster.values()];
+    if (ends.some((until) => t >= until && t < until + 0.9) && !doorOpen(t)) { door.at = t; sfx("clong", DOOR.way, 600, 0.55); }
+    // Ma minute est finie : je me retrouve devant la porte.
+    if (me && sentence && t >= sentence + 0.9) {
+      sentence = 0;
+      try { localStorage.removeItem(JAIL_STORE); } catch {}
+      Object.assign(me.body, { x: P(866), y: P(FLOOR), prevX: P(866), prevY: P(FLOOR), vx: 0, vy: 0, ground: null });
+      note("jail", P(840), P(CELL.y1 - 30), "LIBRE !", t, { big: true, color: "#8fe36a", dur: 2.4 });
+    }
+    for (const person of inside) {
       const body = person.body;
-      // Derrière les barreaux : pas plus loin que les murs de la cellule, pas plus bas que son sol.
+      // Derrière les barreaux : pas plus loin que les murs de la cellule, pas plus bas que son sol, pas d'échelle ni de chaîne.
       body.x = clamp(body.x, CELL_SPAN[0] + 10, CELL_SPAN[1] - 10);
+      if (body.y < P(CELL.y1 + 60)) Object.assign(body, { y: P(CELL.y1 + 60), vy: Math.max(0, body.vy) });
+      if (body.climb || body.sit) Object.assign(body, { climb: false, sit: false });
       if (body.y >= P(CELL_FLOOR) && body.vy >= 0) Object.assign(body, { y: P(CELL_FLOOR), vy: 0, ground: cellS });
-      if (person.isMe && t < until) {
-        const left = Math.ceil(until - t);
-        if (left !== jailNote && (left % 10 === 0 || left <= 5)) {
-          jailNote = left;
-          note("jail", P(840), P(CELL.y1 - 30), `ENCORE ${left} S`, t, { color: "#ffd98a", dur: 1.6 });
-        }
+    }
+    if (me && t < sentence) {
+      const left = Math.ceil(sentence - t);
+      if (left !== jailNote && (left % 10 === 0 || left <= 5)) {
+        jailNote = left;
+        note("jail", P(840), P(CELL.y1 - 30), `ENCORE ${left} S`, t, { color: "#ffd98a", dur: 1.6 });
       }
     }
   }
   // Les enfermés sont derrière les barreaux et la porte : on les repeint par-dessus eux, autour de chacun seulement
   // (qui passe devant la cellule, libre, reste devant).
   function jailBars(c, image, t, crowd) {
-    const inside = crowd.filter((p) => jailedNow(p, t) && t < roster.get(p.id));
+    const inside = crowd.filter((p) => t < endOf(p));
     if (!inside.length || !image) return;
     const parts = cellCut(image);
     c.save();
