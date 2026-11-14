@@ -2135,14 +2135,21 @@
         c.stroke();
       }
       c.restore();
-      const image = images[f.art];
-      if (!image) continue;
-      c.save();
-      c.translate(x, f.cy + iy + f.dip);
-      c.rotate(tilt + f.vx * 0.004 + f.vdip * 0.0016);
-      c.drawImage(image, -w / 2, -h / 2, w, h);
-      c.restore();
+      floater(c, f, t);
     }
+  }
+  // Un flotteur, là où il en est (coordonnées de l'illustration).
+  function floater(c, f, t) {
+    const image = Maps.kafville?.img?.[f.art];
+    if (!image) return;
+    const [ix, iy, tilt] = idle(f, t);
+    const w = f.box[2] - f.box[0];
+    const h = f.box[3] - f.box[1];
+    c.save();
+    c.translate(f.cx + ix + f.dx, f.cy + iy + f.dip);
+    c.rotate(tilt + f.vx * 0.004 + f.vdip * 0.0016);
+    c.drawImage(image, -w / 2, -h / 2, w, h);
+    c.restore();
   }
 
   // Bouée Kafky : quand quelqu'un rebondit dessus, des ronds dans l'eau autour du cochon.
@@ -3207,9 +3214,22 @@
         const left = x - 36;
         ctx.save();
         ctx.clip(pond);
+        // Seulement autour du nageur, jusque sous ses pieds, en arrondi : pas une colonne d'eau jusqu'au fond de la mare,
+        // qui se voyait comme un rectangle (elle lavait les ronds dans l'eau et tout ce qui flotte).
+        ctx.beginPath();
+        ctx.ellipse(x, WATER.y, 34, Math.max(10, y - WATER.y + 12), 0, 0, Math.PI);
+        ctx.clip();
         ctx.globalAlpha = 0.8;
         const s = pixels(image) / K;
         ctx.drawImage(image, left * s, WATER.y * s, 72 * s, h * s, left, WATER.y, 72, h);
+        // L'eau recopiée n'a plus ni cochon ni nénuphars (ils sont détachés de l'image) : on les repose par-dessus,
+        // dans la même découpe, sinon un rectangle d'eau les efface autour du nageur.
+        ctx.beginPath();
+        ctx.rect(left, WATER.y, 72, h);
+        ctx.clip();
+        ctx.globalAlpha = 1;
+        ctx.scale(K, K);
+        for (const f of FLOATERS) floater(ctx, f, t);
         ctx.restore();
       }
     }
