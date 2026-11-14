@@ -345,6 +345,8 @@
         }
         body.lane = next;
         if (body.hop) {
+          // Relâcher Espace tôt coupe le petit saut, comme un saut ordinaire : on dose sa hauteur.
+          if (!(k & KEY.jump) && body.hopV > JUMP * JUMP_CUT) body.hopV = JUMP * JUMP_CUT;
           body.hopV -= GRAVITY * dt;
           body.hopZ += body.hopV * dt;
           if (body.hopZ <= 0) {
