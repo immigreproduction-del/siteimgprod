@@ -87,8 +87,9 @@
   const PORCH = { x1: 303, x2: 1090, back: 632, front: 652 };
   const STAIRS = { x1: 880, x2: 1072 };
   const DECK_BACK = [
-    [0, 692], [47, 684], [296, 623], [298, 692], [1424, 692], [1426, 652],
-    [1500, 652], [1502, 672], [1547, 672], [1548, 786], [1701, 786], [1702, 722], [1932, 722], [1933, 752], [2000, 752],
+    // Du porche à la grande caisse, le fond est une seule ligne droite : personne ne se glisse derrière la barrière
+    // FERMÉ, ni dans le recoin des caisses à côté d'elle.
+    [0, 692], [47, 684], [296, 623], [298, 692], [1547, 692], [1548, 786], [1701, 786], [1702, 722], [1932, 722], [1933, 752], [2000, 752],
   ];
   const ISLANDS = [
     [297, 312, 600, 692],      // le coin du porche : le bout de l'allée
@@ -621,7 +622,7 @@
     { id: "caisses", x1: 680, x2: 745, ...onDeck },
     { id: "tonneau", x1: 1098, x2: 1205, ...onDeck },
     { id: "tonneau", x1: 1268, x2: 1362, ...onDeck },
-    { id: "caisses", x1: 1426, x2: 1547, y1: 640, y2: 690 },
+    { id: "caisses", x1: 1450, x2: 1547, ...onDeck },
     { id: "saloon", x1: 240, x2: 296, y1: 620, y2: 660 },
     { id: "chariot", x1: 40, x2: 272, y1: 835, y2: 845 },
     { id: "tonneau", x1: 272, x2: 430, y1: 800, y2: 812 },
@@ -1323,31 +1324,73 @@
     if (sub) Ink.signText(c, sub, 0, 12, { size: 9, color: "#ffd98a", seed: 38 });
     c.restore();
   }
-  // Le coin du fond, entre les tonneaux et les caisses, barré : une planche FERMÉ sur deux tréteaux.
+  // Le coin du fond, entre les tonneaux et les caisses, barré : une barrière de chantier de l'Ouest jusqu'à la grande caisse, trois tréteaux,
+  // une traverse rayée rouge et crème, et la pancarte FERMÉ pendue dessous à deux cordes.
   function barricade(c) {
-    const foot = 690;
-    const trestle = (x) => {
-      c.lineCap = "round";
-      for (const [color, w] of [["#2a1712", 8], ["#8a5530", 4.4]]) {
+    const foot = 692;
+    const x1 = 1336;
+    const x2 = 1542;
+    const mid = (x1 + x2) / 2;
+    c.save();
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.fillStyle = "rgba(42, 23, 18, .28)";
+    c.beginPath();
+    c.ellipse(mid, foot + 1, 108, 6, 0, 0, TAU);
+    c.fill();
+    // Les tréteaux : deux pieds en A et leur entretoise.
+    for (const x of [x1 + 16, mid, x2 - 16]) {
+      for (const [color, w] of [["#2a1712", 9], ["#9a6236", 5]]) {
         c.strokeStyle = color;
         c.lineWidth = w;
         c.beginPath();
-        c.moveTo(x - 13, foot);
-        c.lineTo(x + 8, foot - 42);
-        c.moveTo(x + 13, foot);
-        c.lineTo(x - 8, foot - 42);
+        c.moveTo(x - 15, foot);
+        c.lineTo(x, foot - 62);
+        c.lineTo(x + 15, foot);
+        c.moveTo(x - 9, foot - 22);
+        c.lineTo(x + 9, foot - 22);
         c.stroke();
       }
-    };
-    c.fillStyle = "rgba(42, 23, 18, .25)";
+    }
+    // La traverse rayée.
+    const top = foot - 70;
+    rr(c, x1, top, x2 - x1, 15, 4);
+    inked(c, "#f3e2b8", 3);
+    c.save();
+    rr(c, x1 + 1.5, top + 1.5, x2 - x1 - 3, 12, 3);
+    c.clip();
+    c.fillStyle = "#c8382c";
+    for (let x = x1 - 10; x < x2; x += 24) {
+      c.beginPath();
+      c.moveTo(x, top + 16);
+      c.lineTo(x + 12, top + 16);
+      c.lineTo(x + 24, top - 1);
+      c.lineTo(x + 12, top - 1);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+    // La pancarte, pendue à deux cordes, un peu de travers.
+    c.strokeStyle = "#5a3a22";
+    c.lineWidth = 2;
     c.beginPath();
-    c.ellipse(1394, foot + 1, 46, 5, 0, 0, TAU);
-    c.fill();
-    trestle(1372);
-    trestle(1416);
-    rr(c, 1350, foot - 52, 88, 20, 3);
-    inked(c, "#d8b47a", 3);
-    Ink.signText(c, "FERMÉ", 1394, foot - 42, { size: 14, color: "#8a2a1a", seed: 41 });
+    c.moveTo(mid - 30, top + 15);
+    c.lineTo(mid - 30, top + 24);
+    c.moveTo(mid + 30, top + 15);
+    c.lineTo(mid + 30, top + 25);
+    c.stroke();
+    c.translate(mid, top + 38);
+    c.rotate(0.02);
+    rr(c, -44, -15, 88, 30, 5);
+    inked(c, "#e9cf96", 3);
+    c.strokeStyle = "rgba(122, 74, 36, .55)";
+    c.lineWidth = 1.2;
+    rr(c, -40, -11, 80, 22, 3);
+    c.stroke();
+    c.fillStyle = "#3a2318";
+    for (const [nx, ny] of [[-38, -9], [38, -9], [-38, 9], [38, 9]]) { c.beginPath(); c.arc(nx, ny, 1.6, 0, TAU); c.fill(); }
+    Ink.signText(c, "FERMÉ", 0, 1, { size: 19, color: "#b02a1e", seed: 41, line: 3 });
+    c.restore();
   }
 
   // Le ciel derrière l'image : de temps en temps deux vautours qui tournent très haut.
