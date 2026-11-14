@@ -7,7 +7,7 @@
    - le bord droit mène au bord droit du Dispensaire, et on en revient à droite, sur les ornières de la rue.
    Toute la carte est en 2,5D (physics.js, zone walk auto à deux niveaux) : sur la terre, ← / → vont de côté et ↑ / ↓ en
    profondeur ; les marches montent au porche, et la grande rue s'enfonce jusqu'au bureau du shérif, tout au fond (on y
-   rapetisse beaucoup). Un saut contre le fond retombe sur le porche, l'escalier extérieur (↑ à son pied, puis il se marche),
+   rapetisse beaucoup, et l'on y avance lentement : c'est loin). Un saut contre le fond retombe sur le porche, l'escalier extérieur (↑ à son pied, puis il se marche),
    les tonneaux, les caisses, les enseignes, les corniches, les toits, le réverbère…
    Les portes (↑ contre le fond, la flèche jaune le dit ; sur le balcon, ↑ devant la porte) :
    - les battants du saloon en bas, sa porte du balcon en haut, le bureau du shérif au fond. Leurs cartes viendront :
@@ -106,6 +106,10 @@
   // Là-haut (balcon, escalier, toits) : un peu plus loin que le porche ; dans la rue, la taille du pied du fond.
   const airScale = (x, y) => (x > 1505 ? curve(dirtBack(x)) : 0.98 + (PORCH_SCALE - 0.98) * smooth(640, 900, y));
 
+  // Le tronçon de la grande rue qui s'enfonce vers le shérif (entre le réverbère et la maison d'en face, derrière le pied
+  // du porche) : l'avancée en profondeur y est freinée, en douceur, pour ne pas changer d'allure d'un coup.
+  const STREET_PACE = 0.45;
+  const streetPace = (x, lane) => 1 - (1 - STREET_PACE) * smooth(945, 900, lane) * smooth(1470, 1530, x) * (1 - smooth(1870, 1930, x));
   const floors = path(DIRT, { solid: true });
   const ZONE = {
     x1: 14, x2: W - 14, y1: P(FAR), y2: P(FRONT), walk: true, auto: true, stay: true, floors,
@@ -116,9 +120,11 @@
     // La marche ralentit au loin, mais pas au point de s'y endormir.
     scale: (y, x) => Math.max(0.52, scaleAt((x ?? 0) / K, y / K)),
     // Vers le fond de la rue, on monte comme la perspective le veut (la taille au carré) : devant, rien ne change.
+    // Sur la grande rue, vers le bureau du shérif, on avance en plus deux fois moins vite (STREET_PACE) : le trajet dure,
+    // on rapetisse peu à peu, on a le temps de sentir qu'on va loin.
     depthScale: (y, x) => {
       const s = scaleAt((x ?? 0) / K, y / K);
-      return s * Math.min(1, s);
+      return s * Math.min(1, s) * streetPace((x ?? 0) / K, y / K);
     },
     // Le petit bond rapetisse avec le reste.
     hopScale: (y) => Math.sqrt(Math.min(1, curve(y / K))),
@@ -126,9 +132,11 @@
   const laneOf = (body) => (body.hop ? body.lane : body.y);
 
   // depth : la profondeur de qui se tient sur cette surface (voir COVERS). L'escalier extérieur suit ses marches : ↑ à son
-  // pied, sur le porche, y pose ; → monte, ← redescend. Il arrive devant les enseignes, puis le balcon passe derrière sa balustrade.
+  // pied, sur le porche ou dans la terre devant, y pose ; → monte, ← redescend. Il arrive devant les enseignes, puis le balcon
+  // passe derrière sa balustrade. La ligne suit le milieu des marches (relevé sur l'illustration) ; la rampe (main courante,
+  // barreaux, limon) repasse devant qui y monte (COVERS, rampe-escalier).
   const STEP_DEPTH = 945;
-  const STAIR_LINE = [[172, 896], [372, 597]];
+  const STAIR_LINE = [[186, 896], [372, 597]];
   const stairway = path(STAIR_LINE, { depth: STEP_DEPTH });
   const balcony = [...path([[372, 597], [507, 596]], { depth: STEP_DEPTH }), ...path([[507, 596], [1268, 596], [1410, 622], [1492, 650]], { depth: 870 })];
   const BALCONY_DOOR = { x1: P(932), x2: P(1098), y1: P(596) - 2, y2: P(596) + 2 };
@@ -435,6 +443,8 @@
     { id: "affiche", level: "porch", x1: 1115, x2: 1190, lines: ["RECHERCHÉ : Mr SkyJames. Exercice illégal de la médecine.", "Prime : 50 000 KP. Ou un bon whisky.", "On a dessiné une moustache sur l'avis. Bien vu."] },
     { id: "fenetre", level: "porch", x1: 1280, x2: 1324, lines: ["Le tenancier compte la caisse. Deux fois.", "On joue au poker. Avec de vrais tatous, en jetons."] },
     { id: "fenetre", level: "porch", x1: 1344, x2: 1392, lines: ["Un escalier, au fond. Ça monte aux chambres.", "Personne. Enfin, plus personne."] },
+    // Dans la terre, au pied de l'escalier : ↑ y monte aussi (le porche, à gauche, ne se rejoint pas à pied).
+    { id: "escalier", level: "dirt", x1: 134, x2: 232 },
     { id: "forge", level: "dirt", x1: 0, x2: 96, lines: ["SHILLING & SONS. Fermé pour cause de Sons.", "Ça sent le fer et le cheval.", "Quelqu'un tape, de l'autre côté. Clang."] },
     { id: "tonneau", level: "dirt", x1: 410, x2: 582, lines: ["Bonk. Vide.", "Bonk. Plein. De quoi ?", "Ça sent le whisky. Ou le dissolvant."] },
     { id: "caisse", level: "dirt", x1: 618, x2: 734, lines: ["BOUTEILLES. FRAGILE. Ça cliquette moins qu'hier.", "Expédié de Kafville. Enfin, de ce qu'il en reste.", "Ça sent la corde et l'ennui."] },
@@ -484,7 +494,7 @@
       case "escalier": {
         if (!person.isMe) return;
         const b = person.body;
-        const x0 = Math.max(x, 178);
+        const x0 = clamp(x, STAIR_LINE[0][0], 205);
         b.x = b.prevX = P(x0);
         b.y = b.prevY = P(lerpLine(STAIR_LINE, x0));
         Object.assign(b, { ground: stairway[0], climb: false, aisle: false, hop: false, vx: 0, vy: 0, fromLane: undefined });
@@ -1163,7 +1173,24 @@
   // ---------- Devant les personnages ----------
   // Chaque objet qui repasse devant qui est derrière lui a son propre détourage sur la planche devant.webp :
   // x, y, w, h sa place sur l'illustration ; sx, sy, sw, sh sa place sur la planche ; base, la profondeur de son pied.
+  // La rampe de l'escalier extérieur n'est pas sur la planche : elle se découpe dans le décor lui-même, pièce par pièce (polys,
+  // relevés sur l'illustration) : la main courante, le limon, et chaque barreau à part (entre eux, on voit qui monte).
+  const railUnder = (x) => 795 - (x - 131) * 1.333;
+  const stringerTop = (x) => 867 - (x - 123.5) * 1.27;
+  const STAIR_RAIL = [
+    [[126, 774], [306, 534], [306, 564], [126, 804]],
+    [[121, 868], [306, 633], [306, 681], [124, 909]],
+    ...[[140, 153], [158, 172], [182, 197], [208, 220], [233, 247], [259, 272], [283, 297]]
+      .map(([a, b]) => [[a, railUnder(a) - 2], [b, railUnder(b) - 2], [b, stringerTop(b) + 3], [a, stringerTop(a) + 3]]),
+  ];
+  // La flèche de la gare, clouée sur le premier poteau de l'escalier : elle repasse devant avec lui.
+  const GARE_SIGN = { x: 74, y: 834 };
   const COVERS = [
+    { id: "rampe-escalier", base: 950, x: 118, y: 530, w: 192, h: 382, polys: STAIR_RAIL },
+    // Sous la volée haute (les marches et le caisson en croisillons) : qui longe le porche par là passe derrière l'escalier,
+    // pas à travers ; qui est sur les marches reste devant.
+    { id: "dessous-escalier", base: 930, x: 213, y: 676, w: 95, h: 232, polys: [[[215, 795], [306, 681], [306, 906], [215, 906]]] },
+    { id: "fleche-gare", base: 954, x: GARE_SIGN.x - 74, y: GARE_SIGN.y - 22, w: 132, h: 44, sign: true },
     { id: "poteau-escalier", base: 954, x: 97.66, y: 765.63, w: 35.94, h: 186.72, sx: 843, sy: 0, sw: 46, sh: 239 },
     { id: "poteau-1", base: 960, x: 298.44, y: 519.53, w: 82.03, h: 439.84, sx: 485, sy: 0, sw: 105, sh: 563 },
     { id: "poteau-2", base: 930, x: 445.31, y: 503.91, w: 127.34, h: 342.19, sx: 677, sy: 0, sw: 163, sh: 438 },
@@ -1240,7 +1267,21 @@
   }
   function paintCover(ctx, cv, t) {
     if (cv.tree) window.WorldNoel.repaintCactus(ctx, cv.tree, t, performance.now());
-    else ctx.drawImage(art().devant, cv.sx, cv.sy, cv.sw, cv.sh, P(cv.x), P(cv.y), P(cv.w), P(cv.h));
+    else if (cv.sign) onImage(ctx, gareSign);
+    else if (cv.polys) {
+      const image = art().decor;
+      if (!image) return;
+      const s = (image.naturalWidth || image.width) / 2000;
+      ctx.save();
+      ctx.beginPath();
+      for (const poly of cv.polys) {
+        poly.forEach(([x, y], i) => (i ? ctx.lineTo(P(x), P(y)) : ctx.moveTo(P(x), P(y))));
+        ctx.closePath();
+      }
+      ctx.clip();
+      ctx.drawImage(image, cv.x * s, cv.y * s, cv.w * s, cv.h * s, P(cv.x), P(cv.y), P(cv.w), P(cv.h));
+      ctx.restore();
+    } else ctx.drawImage(art().devant, cv.sx, cv.sy, cv.sw, cv.sh, P(cv.x), P(cv.y), P(cv.w), P(cv.h));
   }
   // Les habitants : un objet ne se repeint que sur ceux qui sont derrière lui, jamais sur qui se tient devant.
   function coverLocals(ctx, group, others, t) {
@@ -1447,6 +1488,90 @@
     c.restore();
   }
 
+  // La gare : la flèche clouée sur le premier poteau de l'escalier, pointe à gauche ; deux clous dans la queue, sur le poteau.
+  function gareSign(c) {
+    arrow(c, GARE_SIGN.x, GARE_SIGN.y, -1, "GARE", 20, 91);
+    c.fillStyle = "#2a1a12";
+    for (const dy of [-8, 8]) {
+      c.beginPath();
+      c.arc(GARE_SIGN.x + 44, GARE_SIGN.y + dy, 2.4, 0, TAU);
+      c.fill();
+    }
+  }
+  // Le Dispensaire : le piquet a disparu, il ne reste que la planche, tombée dans la poussière. Elle est à plat (la terre
+  // l'écrase en perspective), de travers, le bout arraché hérissé d'échardes ; la pointe montre toujours la droite.
+  function fallenSign(c, x, y, text, size, seed) {
+    const half = 26 + text.length * size * 0.32;
+    const plank = () => {
+      c.beginPath();
+      c.moveTo(-half, -17);
+      c.lineTo(half - 2, -17);
+      c.lineTo(half + 18, 0);
+      c.lineTo(half - 2, 17);
+      c.lineTo(-half + 3, 17);
+      // La cassure : des échardes, là où la planche tenait au piquet.
+      c.lineTo(-half - 9, 12);
+      c.lineTo(-half + 1, 7);
+      c.lineTo(-half - 13, 1);
+      c.lineTo(-half - 2, -4);
+      c.lineTo(-half - 8, -11);
+      c.closePath();
+    };
+    c.save();
+    c.translate(x, y);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    // Son ombre dans la terre.
+    c.fillStyle = "rgba(90, 50, 20, .26)";
+    c.beginPath();
+    c.ellipse(4, 9, half + 24, 15, -0.07, 0, TAU);
+    c.fill();
+    c.rotate(-0.07);
+    c.scale(1, 0.64);
+    c.strokeStyle = "#2a1a12";
+    c.lineWidth = 3.5;
+    // L'épaisseur de la planche, vue par la tranche.
+    c.save();
+    c.translate(0, 9);
+    c.fillStyle = "#5a3820";
+    plank();
+    c.fill();
+    c.stroke();
+    c.restore();
+    c.fillStyle = "#9a6438";
+    plank();
+    c.fill();
+    c.stroke();
+    // Une fente dans le bois, depuis la cassure.
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-half + 2, -9);
+    c.lineTo(-half + 26, -11);
+    c.stroke();
+    Ink.signText(c, text, -4, 0, { size, color: "#fff2c4", seed });
+    c.restore();
+    // Un bout du piquet cassé, tombé à côté.
+    c.save();
+    c.translate(x - half - 34, y + 14);
+    c.rotate(0.22);
+    c.scale(1, 0.64);
+    c.fillStyle = "#6a4426";
+    c.strokeStyle = "#2a1a12";
+    c.lineWidth = 3;
+    c.lineJoin = "round";
+    c.beginPath();
+    c.moveTo(-26, -6);
+    c.lineTo(20, -6);
+    c.lineTo(25, -1);
+    c.lineTo(19, 1);
+    c.lineTo(26, 6);
+    c.lineTo(-26, 6);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
   function paintBack(ctx) {
     const image = art().decor;
     if (!image) {
@@ -1457,9 +1582,9 @@
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, 0, 0, W, Maps.H);
     onImage(ctx, (c) => {
-      // Les flèches des deux bords : la gare, clouée sur la clôture ; le Dispensaire, sur son piquet.
-      arrow(c, 52, 864, -1, "GARE", 20, 91);
-      arrow(c, 1912, 920, 1, "DISPENSAIRE", 17, 93, 90);
+      // Les flèches des deux bords : la gare, clouée sur le premier poteau de l'escalier ; le Dispensaire, tombé par terre.
+      gareSign(c);
+      fallenSign(c, 1836, 1050, "DISPENSAIRE", 19, 93);
     });
   }
 

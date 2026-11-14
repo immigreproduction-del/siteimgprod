@@ -2,7 +2,8 @@
    On y entre par la loge des Toits (la porte de gauche, la seule).
    Le décor est une illustration (assets/monde/plateau/studio.webp) : l'écran rond et sa couronne
    d'ampoules, les gradins de velours rouge, le pupitre du présentateur, le buzzer, les quatre pupitres
-   de réponse, la grue caméra, la régie et son échelle. Tout ce qui bouge est posé par-dessus : le logo
+   de réponse, la grue caméra, la régie et son échelle. La rambarde de la passerelle est aussi détourée (rambarde.png) et
+   repeinte devant les joueurs qui y sont : ils passent derrière. Tout ce qui bouge est posé par-dessus : le logo
    du jeu et le quiz sur l'écran, les ampoules (chenillard, puis chrono), le public, les lettres A B C D,
    le petit voyant de la caméra, Mr SkyJames qui passe derrière son pupitre.
    Le quiz se joue à plusieurs : on saute sur le buzzer pour dire qu'on est prêt, la partie part quand
@@ -124,7 +125,42 @@
     ["J'ai une idée de question…", "idea"],
     ["Lunettes. Plateau. Classe.", "cool"],
     ["Le casque, c'est pour la régie.", "headset"],
+    ["Un joker ? Ça se mérite.", "point"],
+    ["Les Kafpoints, ça ne se gagne pas en dormant.", "money"],
+    ["La kommu a voté : t'es prêt.", "thumbs"],
+    ["Kafkalino te regarde. Ne tremble pas.", "evil"],
+    ["Keur keur si c'est bon, ouin ouin sinon.", "heart"],
+    ["Ne regarde pas le public, regarde la question.", "side"],
+    ["Cinquante-cinquante ? Même pas en rêve.", "stop"],
+    ["Sourire, on tourne !", "cool"],
+    ["Bonne réponse, et le plateau applaudit.", "win"],
+    ["Mauvaise réponse ? Ouin ouin.", "surprise"],
+    ["Un appel à un ami ? Il dort sûrement.", "cup"],
+    ["Pas de panique, c'est juste de la télé.", "shush"],
+    ["Ici, on joue pour les Kafpoints. Et pour l'honneur.", "money"],
+    ["Mes lunettes ne mentent jamais.", "cool"],
+    ["Pose ton doigt sur le buzzer, pas sur ton nez.", "think"],
+    ["Plus qu'une question et c'est la gloire.", "idea"],
+    ["Silence, ça va être beau.", "headset"],
   ];
+  // Les répliques défilent par paquets mélangés (même ordre chez tous) : aucune ne revient deux fois de suite.
+  const lineOf = (n) => {
+    const deck = (k) => {
+      const random = seeded(k * 31 + 7);
+      const list = TALK.map((_, i) => i);
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+      return list;
+    };
+    const k = Math.floor(n / TALK.length);
+    const list = deck(k);
+    // Au début d'un paquet, on évite de répéter la dernière réplique du précédent.
+    if (k > 0 && n % TALK.length === 0 && list[0] === deck(k - 1)[TALK.length - 1]) return TALK[list[1]];
+    if (k > 0 && n % TALK.length === 1 && list[0] === deck(k - 1)[TALK.length - 1]) return TALK[list[0]];
+    return TALK[list[n % TALK.length]];
+  };
   // Ses arrêts sur la scène : son pupitre, entre les pupitres de réponse, au bout (jamais devant le buzzer).
   // La nuit (WorldSky.asleep), il descend de la scène par la droite et sort ; il revient le matin, ou pour
   // présenter une partie.
@@ -145,7 +181,7 @@
     const walk = clamp(Math.abs(to - from) / 75, 1.5, from === OFF || to === OFF ? 9 : 6);
     const p = clamp(k / walk, 0, 1);
     const x = lerp(from, to, ease(p));
-    const [text, pose] = TALK[Math.floor(seeded(n * 13 + 5)() * TALK.length)];
+    const [text, pose] = lineOf(n);
     return {
       x, y: hostY(x), walking: p < 1, dir: Math.sign(to - from) || 1, step: k,
       line: to !== OFF && k > walk + 0.4 && k < walk + 5 ? text : "", pose: p < 1 ? "thumb" : pose,
@@ -189,7 +225,7 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#0d4a24";
-    ctx.fillText("TOITS", P(63), P(568));
+    ctx.fillText("TOITS", P(63.7), P(569.3) + 1.5);
   }
 
   // ---------- Le quiz ----------
@@ -915,6 +951,24 @@
     ctx.restore();
   }
 
+  // La rambarde de la passerelle (détourée de l'illustration : rambarde.png, 1240–1672 × 270–450), repeinte
+  // par-dessus ceux qui sont sur la passerelle (ou qui en sautent) : ils passent derrière.
+  const RAIL = { x: P(1240), y: P(270), w: P(432), h: P(180) };
+  function railing(ctx, list) {
+    const image = Maps.plateau?.img?.rambarde;
+    if (!image) return;
+    for (const person of list) {
+      const body = person.body;
+      if (body.x < P(1250) || body.y > CATWALK + 4 || body.y < CATWALK - 160) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(body.x - 70, body.y - 150, 140, 156);
+      ctx.clip();
+      ctx.drawImage(image, RAIL.x, RAIL.y, RAIL.w, RAIL.h);
+      ctx.restore();
+    }
+  }
+
   // Mr SkyJames : sa photo du jeu (selon ce qu'il dit) posée sur des jambes de costume qui marchent.
   function skyJames(ctx, t, now, phase) {
     const me = host(t, phase);
@@ -1187,6 +1241,7 @@
   // Devant les personnages : les faisceaux des projecteurs qui balaient, les « +1 », mon petit mot, les confettis.
   let lastFront = 0;
   function animateFront(ctx, t, list) {
+    railing(ctx, list);
     const now = performance.now() / 1000;
     const dt = Math.min(0.1, Math.max(0, now - lastFront));
     lastFront = now;
@@ -1292,7 +1347,7 @@
     exits: [
       { to: "toits", door: { x: DOOR.x, w: DOOR.w }, spawn: { x: 240, y: 218, d: 1 } },
     ],
-    art: { studio: "/assets/monde/plateau/studio.webp?v=1" },
+    art: { studio: "/assets/monde/plateau/studio.webp?v=1", rambarde: "/assets/monde/plateau/rambarde.png?v=1" },
     paintSky,
     animate,
     animateFront,

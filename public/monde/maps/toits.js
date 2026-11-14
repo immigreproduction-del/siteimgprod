@@ -2,8 +2,8 @@
    mène à la Gare). Le décor est une
    illustration (assets/monde/toits/toits.webp) dont le ciel est découpé : le vrai ciel de jour et de nuit
    passe derrière. Le code y écrit les enseignes (PLATEAU, SUPERMARCHÉ, la plaque Immigré, KAFÉ CHEZ KAF,
-   KAFPOINTS, LA FORÊT) et dessine ce qui bouge : la corde à linge et son linge, le panneau ON AIR et le
-   voyant du mât, le néon KAFPOINTS, la vitrine du supermarché (l'ancienne laverie : ses rayons remplacent
+   LA FORÊT) et dessine ce qui bouge : la corde à linge et son linge, le panneau ON AIR et le
+   voyant du mât, l'affiche GTA VI du panneau, la vitrine du supermarché (l'ancienne laverie : ses rayons remplacent
    les machines), la vapeur de l'égout et de la clim, la télé du vieux monsieur, les pigeons, la grenouille
    du Kafé.
    Tout le décor réagit (ce que chacun fait se voit chez tous) :
@@ -14,21 +14,22 @@
      la vitrine du Kafé (l'expresso coule, une tasse fume sur la table), la porte du Kafé (on entre au Kafé
      Chez Kaf, sa clochette tinte), le réverbère
      (il grésille), la flèche LA FORÊT ;
-   - s'asseoir (↓) : les chaises du Kafé (une tasse arrive), les rebords de fenêtre, le pilier du coin, le
+   - s'asseoir (↓) : les chaises du Kafé (une tasse arrive ; ou bien le verre ou le plat qu'on tient se pose
+     sur la table, et revient en main le temps d'une gorgée, comme au saloon), les rebords de fenêtre, le pilier du coin, le
      bord du toit, l'étoile de la loge, les bords de la plateforme de l'antenne et du panneau, la flèche ;
    - atterrir : la benne (CLONG), les paliers de l'escalier de secours (ils sonnent ; de la benne au toit,
      le temps s'affiche), l'étoile, l'antenne râteau (la télé passe en neige), le toit de tôle, le château
      d'eau (il éclabousse), la corde (le linge danse, une chaussette tombe parfois), la table, les chaises,
      le réverbère, la flèche, les rebords de fenêtre (on te le fait remarquer) ;
-   - sans touche : les jets de vapeur (égout, clim du supermarché) propulsent ; monter sur le panneau allume tout le
-     néon et fait pleuvoir des pièces ; monter à l'antenne passe ON AIR en direct (Immigré FM s'y entend) ;
+   - sans touche : les jets de vapeur (égout, clim du supermarché) propulsent ; monter sur le panneau allume l'affiche
+     (le titre brille, les palmiers dansent) et fait pleuvoir des Kafpoints ; monter à l'antenne passe ON AIR en direct (Immigré FM s'y entend) ;
      le store rebondit ; les pigeons s'envolent.
-   Le soir, les fenêtres et les vitrines s'allument ; à minuit, quand le quartier dort, les fenêtres s'éteignent, le Kafé passe en veilleuse et le supermarché reste allumé. Toute la nuit, le réverbère, le néon, ON AIR et l'étoile brillent, et le
+   Le soir, les fenêtres et les vitrines s'allument ; à minuit, quand le quartier dort, les fenêtres s'éteignent, le Kafé passe en veilleuse et le supermarché reste allumé. Toute la nuit, le réverbère, l'affiche sous ses projecteurs, ON AIR et l'étoile brillent, et le
    projecteur du Plateau balaie le ciel.
    Chemins : rue → benne → escalier de secours → toit → loge du Plateau, étoile, antenne râteau ;
    rue → corniche de la vitrine → enseigne SUPERMARCHÉ → toit du supermarché (ou l'échelle, ou la vapeur de
    l'égout) → château d'eau → corde à linge → toit du studio → pylône → plateforme → mât ; rue → rebords
-   de fenêtre du studio → toit ; toit du studio → toit du Kafé → rambarde → panneau KAFPOINTS (ou son
+   de fenêtre du studio → toit ; toit du studio → toit du Kafé → rambarde → panneau GTA VI (ou son
    échelle) ; rue → table → store (rebond) → rebords → toit du Kafé ; réverbère ; marches → talus de la
    Forêt. */
 (() => {
@@ -131,7 +132,7 @@
   const ON_AIR = { x: 954, y: 300, w: 86, h: 28 };
   const STUDIO_WINDOWS = [[887, 535, 52, 70], [987, 535, 52, 70], [987, 668, 52, 74], [955, 420, 36, 52]];
 
-  // Le Kafé Chez Kaf : son toit, la rambarde, le panneau KAFPOINTS (son échelle à gauche), les rebords de
+  // Le Kafé Chez Kaf : son toit, la rambarde, le panneau de l'affiche GTA VI (son échelle à gauche), les rebords de
   // fenêtre, le store (il fait rebondir), la table et les deux chaises de la terrasse.
   const CAFE = { roof: 467, door: 1352, shop: 1212 };
   const CAFE_ROOF = span(1098, 1425, CAFE.roof);
@@ -167,7 +168,7 @@
   ];
 
   // Échelle du supermarché (du mur jusqu'au-dessus du toit, vers le château d'eau), pylône de l'antenne
-  // (jusqu'à sa plateforme), mât (au-dessus), échelle du panneau KAFPOINTS.
+  // (jusqu'à sa plateforme), mât (au-dessus), échelle du panneau GTA VI.
   const climbs = [
     { x1: P(LADDER.x1), x2: P(LADDER.x2), y1: P(LADDER.top), y2: P(LADDER.bottom) },
     { x1: P(TOWER.x1), x2: P(TOWER.x2), y1: P(TOWER.top), y2: P(TOWER.bottom) },
@@ -1013,42 +1014,178 @@
     }
   }
 
-  // Le néon KAFPOINTS du panneau : une lettre grésille ; tout s'allume (et il pleut des pièces) quand
-  // quelqu'un monte sur le panneau ou sur la rambarde.
-  const NEON = "KAFPOINTS";
+  // L'affiche GTA VI collée sur le panneau (à la place du néon KAFPOINTS) : coucher de soleil rose et
+  // orange sur la mer, palmiers en silhouette, le titre en grosses lettres. Les palmiers se balancent ;
+  // le « I » du titre, en tube, grésille ; tout s'allume (le titre brille, les palmiers dansent, et il
+  // pleut des Kafpoints) quand quelqu'un monte sur le panneau ou sur la rambarde.
+  const POSTER_TITLE = "GTA VI";
+  const HORIZON = 382;
   let neonFull = 0;
   let neonLit = false;
   const onBoard = (crowd) => crowd.some((p) => BOARD_TOP.includes(p.body.ground) || p.body.ground === RAIL);
+  // Le fond de l'affiche (ciel, soleil, mer) ne bouge pas : peint une fois, à deux fois la finesse de l'image.
+  let posterBack = null;
+  function paintPosterBack() {
+    const [px, py, pw, ph] = BOARD.panel;
+    const s = 4;
+    const canvas = document.createElement("canvas");
+    canvas.width = pw * s;
+    canvas.height = ph * s;
+    const g = canvas.getContext("2d");
+    g.scale(s, s);
+    g.translate(-px, -py);
+    const sky = g.createLinearGradient(0, py, 0, HORIZON);
+    sky.addColorStop(0, "#3a1f78");
+    sky.addColorStop(0.38, "#b23a9c");
+    sky.addColorStop(0.72, "#ff6f6a");
+    sky.addColorStop(1, "#ffb648");
+    g.fillStyle = sky;
+    g.fillRect(px, py, pw, HORIZON - py);
+    // Le soleil couchant, rayé comme sur les vieilles affiches, à moitié dans la mer.
+    const sx = px + pw * 0.62;
+    const sun = g.createLinearGradient(0, HORIZON - 34, 0, HORIZON);
+    sun.addColorStop(0, "#fff27a");
+    sun.addColorStop(1, "#ff8a3d");
+    g.save();
+    g.beginPath();
+    g.arc(sx, HORIZON, 32, Math.PI, 0);
+    g.closePath();
+    g.clip();
+    g.fillStyle = sun;
+    g.fillRect(sx - 34, HORIZON - 34, 68, 34);
+    g.fillStyle = "#ff6f6a";
+    for (const [y, h] of [[HORIZON - 12, 2], [HORIZON - 7, 2.6], [HORIZON - 3, 3]]) g.fillRect(sx - 34, y, 68, h);
+    g.restore();
+    // Deux petits nuages roses.
+    g.fillStyle = "rgba(255, 170, 210, .55)";
+    for (const [x, y, w] of [[px + 30, py + 18, 34], [px + pw - 60, py + 26, 42]]) {
+      g.beginPath();
+      g.ellipse(x, y, w / 2, 3.2, 0, 0, TAU);
+      g.ellipse(x + w * 0.2, y - 3, w / 4, 3, 0, 0, TAU);
+      g.fill();
+    }
+    // La mer, et le reflet du soleil.
+    const sea = g.createLinearGradient(0, HORIZON, 0, py + ph);
+    sea.addColorStop(0, "#5a2f8e");
+    sea.addColorStop(1, "#1f1650");
+    g.fillStyle = sea;
+    g.fillRect(px, HORIZON, pw, py + ph - HORIZON);
+    g.fillStyle = "rgba(255, 190, 120, .75)";
+    [[38, 1.6], [28, 1.6], [18, 1.4], [10, 1.2]].forEach(([w, h], i) => g.fillRect(sx - w / 2, HORIZON + 3 + i * 5, w, h));
+    // Le sable, en bas à gauche, sous les palmiers.
+    g.fillStyle = "#2a1640";
+    g.beginPath();
+    g.moveTo(px, py + ph);
+    g.lineTo(px, HORIZON + 6);
+    g.quadraticCurveTo(px + 50, HORIZON + 4, px + 92, py + ph);
+    g.closePath();
+    g.fill();
+    g.beginPath();
+    g.moveTo(px + pw, py + ph);
+    g.lineTo(px + pw, HORIZON + 8);
+    g.quadraticCurveTo(px + pw - 30, HORIZON + 8, px + pw - 58, py + ph);
+    g.closePath();
+    g.fill();
+    return canvas;
+  }
+  // Un palmier en silhouette : le tronc courbé, cinq palmes qui retombent ; sway le fait se balancer.
+  function palm(c, x, y, h, lean, sway) {
+    const tx = x + lean + sway * 2;
+    const ty = y - h;
+    c.fillStyle = "#1e1030";
+    c.strokeStyle = "#1e1030";
+    c.lineCap = "round";
+    c.lineWidth = 3.4;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.quadraticCurveTo(x + lean * 0.15, y - h * 0.55, tx, ty);
+    c.stroke();
+    for (const [a, len] of [[-2.8, 24], [-2.25, 21], [-1.6, 14], [-0.95, 21], [-0.35, 24]]) {
+      const ang = a + sway * 0.12;
+      const ex = tx + Math.cos(ang) * len;
+      const ey = ty + Math.sin(ang) * len * 0.55 + 7;
+      const mx = tx + Math.cos(ang) * len * 0.5;
+      const my = ty + Math.sin(ang) * len * 0.5 - 3;
+      c.beginPath();
+      c.moveTo(tx, ty);
+      c.quadraticCurveTo(mx, my - 5, ex, ey);
+      c.quadraticCurveTo(mx, my + 3.5, tx, ty + 2.5);
+      c.fill();
+    }
+    c.beginPath();
+    c.arc(tx, ty + 1, 2.4, 0, TAU);
+    c.fill();
+  }
   function neon(c, t, night = 0) {
     const [px, py, pw, ph] = BOARD.panel;
+    const alpha = c.globalAlpha;
     c.save();
-    c.font = `700 62px ${SIGN}`;
+    // L'affiche, aux coins arrondis, dans le cadre du panneau.
+    c.beginPath();
+    c.roundRect(px + 1, py + 1, pw - 2, ph - 2, 3);
+    c.clip();
+    if (!posterBack) posterBack = paintPosterBack();
+    c.drawImage(posterBack, px, py, pw, ph);
+    // Les palmiers : sur l'horloge commune, plus fort quand quelqu'un est sur le panneau.
+    const wind = 1 + neonFull * 1.6;
+    palm(c, px + 16, py + ph + 2, 66, 10, Math.sin(t * 1.3) * wind);
+    palm(c, px + 40, py + ph + 2, 46, 14, Math.sin(t * 1.1 + 1) * wind);
+    palm(c, px + pw - 20, py + ph + 2, 60, -12, Math.sin(t * 1.2 + 2) * wind);
+    // La nuit, seuls les projecteurs éclairent : le bas de l'affiche reste plus sombre.
+    if (night > 0) {
+      const shade = c.createLinearGradient(0, py, 0, py + ph);
+      shade.addColorStop(0, "rgba(20, 10, 40, 0)");
+      shade.addColorStop(1, `rgba(20, 10, 40, ${0.4 * night})`);
+      c.fillStyle = shade;
+      c.fillRect(px, py, pw, ph);
+    }
+    // Le titre, lettre par lettre : GTA en blanc, VI dans les couleurs du couchant.
+    c.font = `700 58px ${SIGN}`;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    const widths = [...NEON].map((ch) => c.measureText(ch).width);
-    const gap = 5;
-    const total = widths.reduce((a, b) => a + b, 0) + (NEON.length - 1) * gap;
-    const fit = Math.min(1, (pw - 24) / total);
-    c.translate(px + pw / 2, py + ph / 2 + 3);
+    c.lineJoin = "round";
+    const letters = [...POSTER_TITLE];
+    const widths = letters.map((ch) => (ch === " " ? 12 : c.measureText(ch).width));
+    const gap = 3;
+    const total = widths.reduce((a, b) => a + b, 0) + (letters.length - 1) * gap;
+    const fit = Math.min(1, (pw - 70) / total);
+    c.translate(px + pw / 2 - 4, py + 40 - neonFull * 2 * Math.abs(Math.sin(t * 5)));
     c.scale(fit, 1);
+    const vice = c.createLinearGradient(0, -24, 0, 24);
+    vice.addColorStop(0, "#ffe36e");
+    vice.addColorStop(0.5, "#ff8a3d");
+    vice.addColorStop(1, "#ff3f9c");
     let cursor = -total / 2;
-    [...NEON].forEach((ch, i) => {
+    letters.forEach((ch, i) => {
       const cx = cursor + widths[i] / 2;
       cursor += widths[i] + gap;
-      // Le « I » est fatigué : il grésille, sauf quand quelqu'un est là.
-      const broken = i === 5 && neonFull < 0.5;
-      const buzz = broken ? (Math.sin(t * 31) * Math.sin(t * 7.7) > 0.2 ? 1 : 0.12) : 1;
-      const on = buzz * (0.55 + 0.25 * neonFull + 0.2 * night);
-      const pink = i < 3;
-      c.shadowColor = pink ? "#ff5cc8" : "#5ce8ff";
-      c.shadowBlur = (8 + 18 * night) * on + 12 * neonFull;
-      c.lineWidth = 6;
-      c.strokeStyle = `rgba(20, 10, 40, ${0.55 + 0.4 * (1 - on)})`;
+      if (ch === " ") return;
+      // Le « I » est un vieux tube : il grésille, sauf quand quelqu'un est là.
+      const broken = i === letters.length - 1 && neonFull < 0.5;
+      const on = broken ? (Math.sin(t * 31) * Math.sin(t * 7.7) > 0.2 ? 1 : 0.55) : 1;
+      const big = i > 3;
+      c.shadowColor = big ? "#ff5cc8" : "#fff2c0";
+      c.shadowBlur = ((6 + 14 * night) * on + 14 * neonFull) * (big ? 1 : 0.5);
+      c.lineWidth = 9;
+      c.strokeStyle = INK;
       c.strokeText(ch, cx, 0);
-      c.fillStyle = pink ? `rgba(255, ${130 + 90 * on}, 230, ${0.35 + 0.65 * on})` : `rgba(${140 + 90 * on}, 250, 255, ${0.35 + 0.65 * on})`;
+      c.shadowBlur = 0;
+      c.globalAlpha = alpha * (0.4 + 0.6 * on);
+      c.fillStyle = big ? vice : "#fff8e6";
       c.fillText(ch, cx, 0);
+      c.globalAlpha = alpha;
     });
     c.restore();
+    // Les quatre boulons du panneau tiennent l'affiche.
+    c.fillStyle = "#c86a4a";
+    c.strokeStyle = INK;
+    c.lineWidth = 1;
+    for (const [bx, by] of [[1155, 318], [1409, 318], [1155, 401], [1409, 401]]) {
+      c.beginPath();
+      c.arc(bx, by, 2.2, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
   }
   function coinRain(c, t) {
     if (neonFull < 0.3) return;
@@ -1138,14 +1275,67 @@
     }
     c.restore();
   }
+  // Ce qui est posé sur la table. Le soir, la vitrine rallumée repasse dessus : on le redessine alors
+  // par-dessus elle (light), éclairé par la vitrine.
+  function onTable(g, t) {
+    const now = performance.now();
+    // Qui s'assoit avec son verre ou son plat le pose à sa place : la tasse du Kafé n'arrive pas.
+    CHAIRS.forEach((chair, i) => { if (seated[i] && !servedOn(i, now)) cupOn(g, chair.cup, TABLE.y - 2, t, i); });
+    if (t - espressoAt < 12) cupOn(g, TABLE.x, TABLE.y - 2, t, 2);
+    g.save();
+    g.scale(1 / K, 1 / K);
+    drinksOnTable(g, now);
+    g.restore();
+  }
   function terrace(c, t) {
-    boing(c, picked?.table, "table", t, 0.16, {
-      draw: (g) => {
-        CHAIRS.forEach((chair, i) => { if (seated[i]) cupOn(g, chair.cup, TABLE.y - 2, t, i); });
-        if (t - espressoAt < 12) cupOn(g, TABLE.x, TABLE.y - 2, t, 2);
-      },
-    });
+    boing(c, picked?.table, "table", t, 0.16, { draw: (g) => onTable(g, t) });
     CHAIRS.forEach((_, i) => boing(c, picked?.chairs[i], `chair${i}`, t, 0.12));
+  }
+
+  // Assis sur une chaise de la terrasse, comme au saloon : le verre ou le plat attend sur la table devant
+  // soi, et revient en main le temps d'une gorgée ou d'une bouchée (art.js, drinking, lit person.tabled).
+  // Les gorgées suivent l'horloge du verre (drink.at) : le même geste chez tout le monde.
+  const tabledAt = new Map();
+  const REACH_MOVE = 0.15; // en phase de gorgée (1 = 1,7 s) : le trajet de la table à la main
+  const chairOf = (body) => (body.sit ? CHAIR_SEATS.indexOf(body.ground) : -1);
+  const holding = (person, now) => {
+    const drink = person.drink;
+    return Boolean(drink && now >= (drink.ready || 0) && now < drink.until);
+  };
+  const servedOn = (i, now) => lastCrowd.some((p) => chairOf(p.body) === i && holding(p, now));
+  function tableUp(crowd, now) {
+    for (const person of crowd) {
+      const sitting = chairOf(person.body) >= 0;
+      person.tabled = sitting;
+      if (!sitting) tabledAt.delete(person.id);
+      else if (!tabledAt.has(person.id)) tabledAt.set(person.id, now);
+    }
+  }
+  function drinksOnTable(c, now) {
+    const Art = window.WorldArt;
+    if (!Art?.sipPhase) return;
+    for (const person of lastCrowd) {
+      const i = chairOf(person.body);
+      if (i < 0 || !holding(person, now)) continue;
+      if (person.tchin && now - person.tchin < 900) continue;
+      const drink = person.drink;
+      const p = Art.sipPhase(drink, now);
+      if (p > -Art.SIP_REACH && p < 1 + Art.SIP_REACH) continue;
+      // k : 1 sur la table, 0 dans la main.
+      const toHand = (-Art.SIP_REACH - p) / REACH_MOVE;
+      const fromHand = (p - 1 - Art.SIP_REACH) / REACH_MOVE;
+      const k = clamp(Math.min((now - (tabledAt.get(person.id) ?? now)) / 280, p < 0 ? toHand : fromHand), 0, 1);
+      const body = person.body;
+      const size = 0.95;
+      const x = lerp(body.x + body.d * 16 * size, P(CHAIRS[i].cup), k);
+      const y = lerp(body.y - 34 * size, P(TABLE.y), k);
+      const level = 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1);
+      c.save();
+      c.translate(x, y);
+      c.scale(size, size);
+      Art.drawDrink(c, drink.i, 0, 0, level, 0, CHAIRS[i].cup > CHAIRS[i].x ? 1 : -1);
+      c.restore();
+    }
   }
 
   // Le réverbère : il grésille (↓ devant, ou quand on lui saute dessus) et s'éteint un instant.
@@ -1160,10 +1350,11 @@
     if (lampOn(t) < 0.5) drawPicked(c, picked?.lampOff);
   }
 
-  // La flèche de la Forêt : son texte suit son « boing ».
+  // La flèche de la Forêt : son texte suit son « boing ». Il est centré sur toute la planche, pointe
+  // comprise (du bord gauche, 1555, au bout de la pointe, 1652 ; du haut, 622, au bas, 657).
   function arrow(c, t) {
     boing(c, picked?.arrow, "arrow", t, 0.18, {
-      draw: (g) => Ink.signText(g, "LA FORÊT", 1588, 630, { size: 15, color: "#fff3cf", seed: 51, line: 2.6 }),
+      draw: (g) => Ink.signText(g, "LA FORÊT", 1604, 640, { size: 15, color: "#fff3cf", seed: 51, line: 2.6 }),
     });
   }
 
@@ -1308,27 +1499,35 @@
   }
 
   // L'escalier de secours : chaque palier sonne sous les pieds ; de la benne au toit d'une traite, le
-  // temps s'affiche.
+  // temps s'affiche. Chaque étage compte dès qu'on est sur son palier ou sur la volée qui en repart (on
+  // peut tourner avant le bout du palier) ; l'arrivée compte dès les dernières marches de la volée du
+  // haut (STAIRS_TOP), sans avoir à faire un pas de plus sur le toit.
+  const STAIRS_TOP = 242;
   const climbsOf = new WeakMap();
-  function stairs(person, ground, t) {
+  function stairsDone(person, t) {
+    const run = climbsOf.get(person);
+    if (run?.step !== 3) return;
+    const time = t - run.at;
+    climbsOf.delete(person);
+    if (time < 30) {
+      sfx(time < 6 ? "jackpot" : "coin", person.body.x / K, LOGE.floor);
+      note(`stairs-${person.id}`, person.body.x, person.body.y - 96, `escalier : ${time.toFixed(1).replace(".", ",")} s`, t, { big: true, color: "#ffd23e", dur: 3 });
+    }
+  }
+  function stairs(person, ground, t, before) {
     const i = LANDINGS.indexOf(ground);
     if (i >= 0) {
       kick(`landing${i}`, t);
       sfx("clink", (ground.x1 + ground.x2) / 2 / K, ground.y1 / K, 0.3);
-      const run = climbsOf.get(person);
-      if (i === 0) climbsOf.set(person, { step: 1, at: t });
-      else if (run && run.step === i) run.step = i + 1;
-      return;
     }
+    // L'étage atteint : le palier i, ou la volée i + 1 qui en repart.
+    const level = i >= 0 ? i : FLIGHTS.indexOf(ground) - 1;
     const run = climbsOf.get(person);
-    if (ground === ROOF && run?.step === 3) {
-      const time = t - run.at;
-      climbsOf.delete(person);
-      if (time < 30) {
-        sfx(time < 6 ? "jackpot" : "coin", person.body.x / K, LOGE.floor);
-        note(`stairs-${person.id}`, person.body.x, person.body.y - 96, `escalier : ${time.toFixed(1).replace(".", ",")} s`, t, { big: true, color: "#ffd23e", dur: 3 });
-      }
-    } else if (land.surfaces.includes(ground)) climbsOf.delete(person);
+    if (level === 0 && (i === 0 ? !run || run.step > 1 : before === FLIGHTS[0])) climbsOf.set(person, { step: 1, at: run && run.step === 1 ? run.at : t });
+    else if (level > 0 && run && run.step === level) run.step = level + 1;
+    if (level >= 0) return;
+    if (ground === ROOF) stairsDone(person, t);
+    else if (land.surfaces.includes(ground)) climbsOf.delete(person);
   }
 
   // Ce qui se passe quand on atterrit sur quelque chose (même instant chez tout le monde : body.landed).
@@ -1414,18 +1613,20 @@
       const down = Boolean(body.k & KEY.down);
       if (down && !was.down) useAt(person)?.use(person, t);
       if (body.landed !== was.landed && body.ground) landedOn(person, body.ground, t);
-      if (body.ground !== was.ground && body.ground) stairs(person, body.ground, t);
+      if (body.ground !== was.ground && body.ground) stairs(person, body.ground, t, was.ground);
+      if (body.ground === FLIGHTS[3] && body.x / K <= STAIRS_TOP) stairsDone(person, t);
       // Le store (le trampoline d'ici) s'enfonce et remonte à chaque rebond.
       if (body.bounced !== was.bounced) kick("awning", t);
       seen.set(person, { down, landed: body.landed, bounced: body.bounced, ground: body.ground, sit: body.sit });
     }
+    tableUp(crowd, performance.now());
     // Une tasse devant chaque chaise occupée.
     CHAIR_SEATS.forEach((seat, i) => {
       const now = crowd.some((p) => p.body.sit && p.body.ground === seat);
       if (now && !seated[i]) sfx("clink", CHAIRS[i].cup, TABLE.y, 0.4);
       seated[i] = now;
     });
-    // Le néon s'allume en entier quand quelqu'un est sur le panneau ; ON AIR passe en direct à l'antenne.
+    // L'affiche s'allume quand quelqu'un est sur le panneau ; ON AIR passe en direct à l'antenne.
     const up = onBoard(crowd);
     if (up && !neonLit) sfx("coin", 1282, BOARD.top);
     neonLit = up;
@@ -1689,6 +1890,8 @@
         drawStore(c);
         drawPicked(c, picked.storeDoor);
         if (lit > 0.5) drawPicked(c, picked.lampGlass);
+        // La vitrine du Kafé vient de repasser sur ce qui est posé sur la table : on le remet devant.
+        onTable(c, t);
       }
       // Le soir, le vieux monsieur regarde sa télé. Une fois couché, elle ne se rallume que si on le réveille.
       if ((deep < 0.5 && !oldAsleep(t)) || t - tvAt < 60 || t - snowAt < 2.4) {

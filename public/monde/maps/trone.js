@@ -308,24 +308,25 @@
     }
     return { box, canvas: layer(w, h, piece) };
   }
-  // shade : le voile du soir à remettre dessus (posé après le voile, la pièce serait plus claire que le reste).
-  const putCut = (c, part, shade = 0) => {
+  // dark : le voile de nuit tel qu'il est peint derrière les joueurs (veil.layer()). Posée après lui, la pièce
+  // serait plus claire que le reste : on lui remet EXACTEMENT la tranche de voile qui couvre l'illustration à
+  // cet endroit (trouée par les lumières comme elle), refaite seulement quand le voile change. Sans voile (il
+  // n'y en a qu'au cœur de la nuit), la pièce est posée telle quelle, aux couleurs de l'image.
+  const putCut = (c, part, dark = null) => {
     const [x1, y1, x2, y2] = part.box;
     let canvas = part.canvas;
-    if (shade > 0.01) {
-      const key = shade.toFixed(2);
-      if (part.shadeKey !== key) {
-        part.shadeKey = key;
+    if (dark) {
+      if (part.shadeRev !== dark.rev) {
+        part.shadeRev = dark.rev;
         part.shaded ||= canvasOf(canvas.width, canvas.height);
         const g = part.shaded.getContext("2d");
         g.globalCompositeOperation = "source-over";
         g.clearRect(0, 0, canvas.width, canvas.height);
         g.drawImage(canvas, 0, 0);
         g.globalCompositeOperation = "source-atop";
-        g.globalAlpha = shade;
-        g.fillStyle = "#170c28";
-        g.fillRect(0, 0, canvas.width, canvas.height);
-        g.globalAlpha = 1;
+        // Le voile est à demi-résolution de la carte : la tranche sous la pièce, ramenée à ses pixels.
+        g.drawImage(dark.canvas, x1 * K / 2, y1 * K / 2, (x2 - x1) * K / 2, (y2 - y1) * K / 2, 0, 0, canvas.width, canvas.height);
+        g.globalCompositeOperation = "source-over";
       }
       canvas = part.shaded;
     }
@@ -990,8 +991,12 @@
     let canvas = null;
     let g = null;
     let last = "";
-    return (ctx, alpha, holes) => {
-      if (alpha < 0.01) return;
+    let rev = 0;
+    const draw = (ctx, alpha, holes) => {
+      if (alpha < 0.01) {
+        last = "";
+        return;
+      }
       if (!canvas) {
         canvas = canvasOf(W / 2, H / 2);
         g = canvas.getContext("2d");
@@ -999,6 +1004,7 @@
       const key = `${alpha.toFixed(2)}|${holes.map((l) => l.k.toFixed(2)).join(",")}`;
       if (key !== last) {
         last = key;
+        rev += 1;
         g.setTransform(0.5, 0, 0, 0.5, 0, 0);
         g.globalCompositeOperation = "source-over";
         g.clearRect(0, 0, W, H);
@@ -1019,6 +1025,9 @@
       }
       ctx.drawImage(canvas, 0, 0, W, H);
     };
+    // Le voile peint à cette image (calque et numéro de version), ou null quand il n'y en a pas.
+    draw.layer = () => (last ? { canvas, rev } : null);
+    return draw;
   })();
 
   // ---------- Les tapisseries ----------
@@ -1976,7 +1985,7 @@
         cover(c, image, TRAP.x - TRAP.rx - 6, TRAP.y, TRAP.x + TRAP.rx + 6, 941);
         c.restore();
       }
-      if (image && crowd.some((p) => onGallery(p.body))) putCut(c, cutsFor(image).rail, 0.52 * night());
+      if (image && crowd.some((p) => onGallery(p.body))) putCut(c, cutsFor(image).rail, veil.layer());
       drawBits(c, t, dt);
     });
     meals(ctx, t, crowd);

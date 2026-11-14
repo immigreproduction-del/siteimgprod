@@ -27,8 +27,8 @@
     macchiato: { t: 22, f: 6 }, "the-cannelle": { t: 35 },
     croissant: { f: 22 }, cookie: { f: 16 }, muffin: { f: 24 }, fraisier: { f: 28, t: 4 }, fondant: { f: 30 },
     // Le saloon d'Armadillo.
-    whisky: { t: 12 }, bourbon: { t: 12 }, rhum: { t: 12 }, moonshine: { t: 8 }, "biere-tiede": { t: 26 }, salsepareille: { t: 38 },
-    ragout: { f: 45, t: 6 }, haricots: { f: 32 },
+    whisky: { t: 8 }, bourbon: { t: 10 }, rhum: { t: 8 }, moonshine: { t: 5 }, "biere-tiede": { t: 20 }, salsepareille: { t: 36 },
+    ragout: { f: 50, t: 8 }, haricots: { f: 35 },
     // Le chalet, en haut du télésiège.
     fondue: { f: 55, t: 4 }, raclette: { f: 55 }, tartiflette: { f: 50 }, croute: { f: 38 }, "tarte-myrtilles": { f: 24, t: 2 },
     "chocolat-chalet": { t: 22, f: 12 }, "vin-chaud": { t: 24 }, genepi: { t: 8 },

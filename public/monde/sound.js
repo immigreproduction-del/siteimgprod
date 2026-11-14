@@ -947,7 +947,8 @@
   // Un fichier du jeu joué dans le graphe (volume général, coupure, onglet caché).
   // seek(durée) : où commencer (secondes), calculé quand la durée est connue ; loop : en boucle ; fade : montée en secondes.
   function track(out, name, { vol = 1, onEnd, seek, loop = false, fade = 0 } = {}) {
-    const element = new Audio(`${MEDIA}${name}.mp3`);
+    // Un nom qui commence par « / » est une adresse entière (un fichier d'une autre carte).
+    const element = new Audio(name.startsWith("/") ? name : `${MEDIA}${name}.mp3`);
     element.preload = "auto";
     element.loop = loop;
     if (seek) element.addEventListener("loadedmetadata", () => { try { element.currentTime = Math.max(0, seek(element.duration)); } catch {} }, { once: true });
@@ -1606,6 +1607,14 @@
   // et les craquements du vinyle par-dessus.
   let kafeRecord = 0;
   let kafeKick = null;
+  // La fête de minuit du Kafé (maps/kafe.js) : son départ en ms sur l'horloge commune, ou null.
+  const KAFE_PARTY = { file: "/assets/monde/kafe/fete-minuit.mp3?v=1", seconds: 172 };
+  let kafeParty = null;
+  let kafePartyKick = null;
+  function setKafeParty(at) {
+    kafeParty = Number.isFinite(at) ? at : null;
+    kafePartyKick?.();
+  }
   const DISCS = [
     // Jazz : ii-V-I-VI en fa, une ligne de basse qui marche, la ride en swing, le piano en Charleston.
     {
@@ -1733,14 +1742,35 @@
       bar += 1;
       timer = setTimeout(play, beat * (disc === 3 ? 1 : 4) * 1000);
     };
-    play();
-    kafeKick = play;
+    // La fête de minuit (setKafeParty) : le vrai morceau à la place du disque, calé sur l'horloge commune (qui entre
+    // en cours de route le prend là où il en est). Fini, le disque reprend.
+    let feast = null;
+    const party = () => {
+      if (!alive) return;
+      const at = kafeParty;
+      if (at === null || sharedNow() - at > KAFE_PARTY.seconds * 1000) {
+        if (feast) { feast.handle.stop(); feast = null; play(); }
+        return;
+      }
+      if (feast?.at === at) return;
+      feast?.handle.stop();
+      clearTimeout(timer);
+      const handle = track(out, KAFE_PARTY.file, { vol: 0.85, fade: 0.3, seek: () => Math.max(0, (sharedNow() - at) / 1000), onEnd: () => { if (feast?.handle === handle) { feast = null; if (kafeParty === at) kafeParty = null; play(); } } });
+      feast = { at, handle };
+    };
+    const play0 = play;
+    kafePartyKick = party;
+    party();
+    if (!feast) play();
+    kafeKick = () => { if (!feast) play0(); };
     const crackle = every(0.2, 1.1, () => hiss(gain, { dur: 0.008 + Math.random() * 0.014, vol: 0.012 + Math.random() * 0.025, type: "highpass", freq: 1800 + Math.random() * 3200, attack: 0.001 }));
     return {
       stop: () => {
         alive = false;
         clearTimeout(timer);
-        if (kafeKick === play) kafeKick = null;
+        kafeKick = null;
+        if (kafePartyKick === party) kafePartyKick = null;
+        feast?.handle.stop();
         surface.stop();
         crackle.stop();
         gain.gain.setTargetAtTime(0, now(), 0.2);
@@ -3384,6 +3414,7 @@
     gameMusic(name, startedAt) { gameWant = name ? { name, at: Number(startedAt) || sharedNow() } : null; themeCtl?.apply(); },
     jingle,
     setRecord,
+    setKafeParty,
     setPiano,
     pianoTune,
     setPhono,

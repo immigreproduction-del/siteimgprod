@@ -25,7 +25,7 @@
     kafkebab: { title: "Kebab des Sables", icon: "kebab", offer: "Offrir un kebab", wait: "La broche tourne…", waitFor: "La broche tourne pour", served: "Servi sur le comptoir.", full: "Finis d'abord ce que tu as en main." },
     kafe: { title: "Kafé Chez Kaf", icon: "cappu-vanille", order: ["cafe", "cappu-vanille", "cappu-noisette", "cappu-pistache", "macchiato", "the", "the-cannelle", "chocolat"], offer: "Offrir un kafé", wait: "La machine siffle…", waitFor: "La machine siffle pour", served: "Servi au comptoir, à boire sur place.", full: "Finis d'abord ce que tu as en main." },
     chalet: { title: "Le Chalet", icon: "fondue", order: ["fondue", "raclette", "tartiflette", "croute", "tarte-myrtilles", "chocolat-chalet", "vin-chaud", "genepi"], offer: "Offrir un plat", wait: "Le serveur file en cuisine…", waitFor: "Le serveur file en cuisine pour", served: "Servi bien chaud.", full: "Finis d'abord ce que tu as en main." },
-    saloon: { title: "Saloon d'Armadillo", icon: "whisky", order: ["whisky", "bourbon", "rhum", "moonshine", "biere-tiede", "salsepareille", "cafe", "ragout", "haricots"], offer: "Offrir un verre", wait: "Le barman attrape la bouteille…", waitFor: "Le barman attrape la bouteille pour", served: "Servi sec, sur le comptoir.", full: "Finis d'abord ce que tu as en main." },
+    saloon: { title: "Saloon d'Armadillo", icon: "whisky", order: ["moonshine", "whisky", "rhum", "bourbon", "biere-tiede", "salsepareille", "cafe", "haricots", "ragout"], offer: "Offrir un verre", wait: "Le barman attrape la bouteille…", waitFor: "Le barman attrape la bouteille pour", served: "Servi sec, sur le comptoir.", full: "Finis d'abord ce que tu as en main." },
     distributeur: { title: "Distributeur", icon: "kafcola", order: ["kafcola", "kafcola-zero", "orange-bulles", "limonade", "pomme-bulles", "soda-fraise", "tropical", "menthe-glacee", "the-peche", "kafe-glace", "kafeine", "eau", "eau-gazeuse"], offer: "Offrir une canette", wait: "La machine ronronne…", waitFor: "La machine ronronne pour", served: "Clonk. Dans le bac.", full: "Finis d'abord ce que tu as en main." },
     kafevitrine: { title: "Vitrine du Kafé", icon: "croissant", order: ["croissant", "cookie", "muffin", "fraisier", "fondant"], offer: "Offrir une douceur", wait: "Kafette sort une assiette…", waitFor: "Kafette sort une assiette pour", served: "À manger sur place.", full: "Finis d'abord ce que tu as en main." },
   };
@@ -195,6 +195,16 @@
     $("#mondeBarClose").addEventListener("click", close);
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
     Hud.on("change", () => { if (isOpen() && !busy) render(); });
+    // Le bouton du comptoir (en bas à droite) montre la touche qui l'ouvre : ↓ en général, ↑ là où la carte le dit
+    // (map.bar.up : un sol en profondeur, où ↓ ramène dans la salle). app.js y écrit ↓ : on remet la vraie touche.
+    const key = $("#mondeActionKey");
+    if (key && window.MutationObserver) {
+      const fix = () => {
+        const up = window.WorldMaps?.[options.map?.()]?.bar?.up;
+        if (up && $("#mondeAction")?.dataset.action === "bar" && key.textContent === "↓") key.textContent = "↑";
+      };
+      new MutationObserver(fix).observe(key, { childList: true, characterData: true, subtree: true });
+    }
   }
 
   // Ce qui est ouvert : « bar », « gift », « dj » ou rien.

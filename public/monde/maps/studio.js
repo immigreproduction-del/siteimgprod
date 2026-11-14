@@ -1,7 +1,8 @@
 /* Le studio Immigré Production — l'intérieur du bâtiment en briques rouges des Toits (↓ devant sa porte, la
    porte capitonnée ramène devant). Le décor est une illustration (assets/monde/studio/salle.webp) où l'écran
    et les carreaux de la fenêtre sont troués : par l'écran passe la vidéo (screen.js), par la fenêtre le vrai
-   ciel. Le code écrit ce que l'illustration laisse vide (le logo dans la médaille, les affiches, les vraies
+   ciel. Le code écrit ce que l'illustration laisse vide (le logo dans la médaille, les affiches (la maison, puis les pochettes
+   d'OUGA SEXE et de K Kom Kanet, de vrais sons : affiche-*.webp), les vraies
    pochettes des singles dans les cadres de la mezzanine, ON AIR, le bandeau du titre) et fait vivre le reste : les VU-mètres et les LED de la
    console, les membranes des enceintes et du caisson, les platines, les pads, les lampes, le frigo.
    Le grand écran reste éteint tant que personne n'a rien lancé (pas de musique en continu, ce n'est pas la
@@ -376,7 +377,7 @@
     }
   }
 
-  // Les trois affiches du mur : la maison, puis deux sons d'Immigré Production.
+  // Les trois affiches du mur : la maison, puis deux vrais sons d'Immigré Production (OUGA SEXE, K Kom Kanet).
   function posters(c) {
     const [x1, y1, w1, h1] = POSTERS[0];
     c.save();
@@ -406,81 +407,56 @@
     Ink.signText(c, "STUDIO", x1 + w1 / 2, y1 + 18, { size: 17, color: "#ffe9b0", seed: 4, line: 3 });
     Ink.signText(c, "ON ENREGISTRE ICI", x1 + w1 / 2, y1 + 140, { size: 11, color: "#ffd23e", seed: 5, line: 2.4 });
 
-    const [x2, y2, w2, h2] = POSTERS[1];
-    c.save();
-    c.beginPath();
-    c.rect(x2, y2, w2, h2);
-    c.clip();
-    c.fillStyle = "#c81e2a";
-    c.fillRect(x2, y2, w2, h2);
-    c.fillStyle = "rgba(255, 210, 62, .22)";
-    for (let i = 0; i < 9; i += 1) {
-      c.beginPath();
-      c.moveTo(x2 + w2 / 2, y2 + h2 * 0.46);
-      c.arc(x2 + w2 / 2, y2 + h2 * 0.46, 120, (i / 9) * TAU, (i / 9) * TAU + 0.28);
-      c.closePath();
-      c.fill();
-    }
-    c.restore();
-    Ink.signText(c, "OUGA", x2 + w2 / 2, y2 + 44, { size: 30, color: "#ffd23e", seed: 6, tilt: -0.06 });
-    Ink.signText(c, "OUGA", x2 + w2 / 2, y2 + 76, { size: 30, color: "#fff6d8", seed: 7, tilt: 0.05 });
-    Ink.signText(c, "REMIX 2026", x2 + w2 / 2, y2 + 108, { size: 12, color: "#fff6d8", seed: 8, line: 2.4 });
+    // Les deux affiches de droite : de vrais sons d'Immigré Production, avec leur vraie pochette (la
+    // pochette en carré, le titre en dessous sur un bandeau sombre, lisible de loin).
+    affiche(c, POSTERS[1], salle() && Maps.studio?.img?.ouga, ["OUGA SEXE"], "#c81e2a");
+    affiche(c, POSTERS[2], salle() && Maps.studio?.img?.kkk, ["K KOM KANET", "SYNTHWAVE"], "#2b1d52");
+  }
 
-    const [x3, y3, w3, h3] = POSTERS[2];
+  // Une affiche de son : fond de la couleur du son, la pochette en carré en haut, le titre dessous.
+  function affiche(c, [x, y, w, h], img, lines, color) {
     c.save();
     c.beginPath();
-    c.rect(x3, y3, w3, h3);
+    c.rect(x, y, w, h);
     c.clip();
-    const sky = c.createLinearGradient(0, y3, 0, y3 + h3);
-    sky.addColorStop(0, "#2b1d52");
-    sky.addColorStop(0.6, "#c2408c");
-    sky.addColorStop(1, "#ffb347");
-    c.fillStyle = sky;
-    c.fillRect(x3, y3, w3, h3);
-    // Le soleil synthwave et sa grille.
-    c.fillStyle = "#ffd23e";
-    c.beginPath();
-    c.arc(x3 + w3 / 2, y3 + 112, 30, Math.PI, 0);
-    c.fill();
-    c.fillStyle = "#2b1d52";
-    for (let i = 0; i < 4; i += 1) c.fillRect(x3, y3 + 92 + i * 6, w3, 2);
-    c.strokeStyle = "rgba(255, 95, 180, .8)";
-    c.lineWidth = 1.4;
-    for (let i = -4; i <= 4; i += 1) {
-      c.beginPath();
-      c.moveTo(x3 + w3 / 2 + i * 8, y3 + 114);
-      c.lineTo(x3 + w3 / 2 + i * 40, y3 + h3);
-      c.stroke();
-    }
-    for (let i = 0; i < 4; i += 1) {
-      const gy = y3 + 120 + i * i * 6;
-      c.beginPath();
-      c.moveTo(x3, gy);
-      c.lineTo(x3 + w3, gy);
-      c.stroke();
-    }
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+    c.fillStyle = "rgba(0, 0, 0, .28)";
+    c.fillRect(x, y + w, w, h - w);
+    if (img && img.complete && img.naturalWidth) c.drawImage(img, x, y, w, w);
     c.restore();
-    Ink.signText(c, "LPS", x3 + w3 / 2, y3 + 40, { size: 40, color: "#fff6d8", seed: 9 });
-    Ink.signText(c, "LOGISTICS", x3 + w3 / 2, y3 + 72, { size: 14, color: "#ffd23e", seed: 10, line: 2.6 });
+    const room = h - w;
+    Ink.signText(c, lines[0], x + w / 2, y + w + room * (lines[1] ? 0.36 : 0.5), { size: lines[1] ? 15 : 18, color: "#fff6d8", seed: 6, line: 1.6 });
+    if (lines[1]) Ink.signText(c, lines[1], x + w / 2, y + w + room * 0.74, { size: 10, color: "#ffd23e", seed: 8, line: 2.2 });
   }
 
   // La plaque sous un cadre : le titre du son, rapetissé pour tenir sur la plaque (et coupé s'il le faut).
   const DISC_TITLES = ["OUGA x REVIVE", "LPS 2", "AEEM"];
-  const PLAQUE_W = 46;
+  // Un bandeau sombre à liseré doré posé sur le bas du cadre (il recouvre la petite plaque de l'illustration,
+  // trop minuscule pour qu'on y lise quoi que ce soit) : le titre en lettres dorées, rapetissé pour tenir.
+  const PLAQUE_W = 88;
   function plaque(c, x, title) {
     let text = String(title).toUpperCase();
     c.save();
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillStyle = "#3a2a10";
-    let size = 8;
-    c.font = `700 ${size}px ${SIGN}`;
-    while (size > 5 && c.measureText(text).width > PLAQUE_W) {
+    let size = 11.5;
+    c.font = `800 ${size}px ${SIGN}`;
+    while (size > 8.5 && c.measureText(text).width > PLAQUE_W - 8) {
       size -= 0.5;
-      c.font = `700 ${size}px ${SIGN}`;
+      c.font = `800 ${size}px ${SIGN}`;
     }
-    while (text.length > 3 && c.measureText(text).width > PLAQUE_W) text = `${text.slice(0, -2).trimEnd()}…`;
-    c.fillText(text, x + 1, 168);
+    // Encore trop long : on laisse tomber la parenthèse (« (Synthwave) »), puis on coupe.
+    if (c.measureText(text).width > PLAQUE_W - 8) text = text.replace(/s*[([].*$/, "") || text;
+    while (text.length > 3 && c.measureText(text).width > PLAQUE_W - 8) text = `${text.slice(0, -2).trimEnd()}…`;
+    Art.roundRect(c, x - PLAQUE_W / 2, 159, PLAQUE_W, 18, 3);
+    c.fillStyle = "#21140a";
+    c.fill();
+    c.lineWidth = 1.6;
+    c.strokeStyle = "#e0a93a";
+    c.stroke();
+    c.fillStyle = "#ffe29a";
+    c.fillText(text, x, 168.5);
     c.restore();
   }
 
@@ -1773,7 +1749,7 @@
     id: "studio",
     name: "Le studio Immigré",
     indoor: true,
-    art: { salle: "/assets/monde/studio/salle.webp?v=1" },
+    art: { salle: "/assets/monde/studio/salle.webp?v=1", ouga: "/assets/monde/studio/affiche-ouga-sexe.webp?v=1", kkk: "/assets/monde/studio/affiche-k-kom-kanet.webp?v=1" },
     spawn: SPAWN,
     surfaces,
     climbs,

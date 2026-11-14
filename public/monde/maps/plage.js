@@ -393,18 +393,36 @@
     ctx.textBaseline = "middle";
     ctx.fillText("KAFVILLE", P(58), P(630));
     ctx.restore();
-    // Micro-Phare : panneau de la galerie et logo dans le hublot doré.
-    Ink.signText(ctx, "IMMIGRÉ FM", P(1541), P(288), { size: 14, color: "#ffd23e", seed: 106 });
-    if (IMG.ip) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(P(1551), P(377), P(19), 0, TAU);
-      ctx.fillStyle = "#120c10";
-      ctx.fill();
-      ctx.clip();
-      Maps.imageCover(ctx, IMG.ip, P(1532), P(358), P(38), P(38), 0.45);
-      ctx.restore();
-    }
+    // Micro-Phare : panneau de la galerie (le hublot doré en dessous reste tel que l'illustration le peint).
+    centeredSign(ctx, "IMMIGRÉ FM", PHARE_SIGN, { color: "#ffd23e", seed: 106 });
+  }
+
+  // Le cartouche violet de la galerie du phare (relevé sur l'illustration).
+  const PHARE_SIGN = { x1: P(1484), x2: P(1594), y1: P(277), y2: P(302) };
+  // Texte d'enseigne centré sur son encre (pas sur la ligne « middle » de la police, qui décale les
+  // capitales), à la plus grande taille qui tient dans le cartouche.
+  function centeredSign(ctx, text, box, options) {
+    const font = '"Monde Oswald", Impact, sans-serif';
+    const w = box.x2 - box.x1;
+    const h = box.y2 - box.y1;
+    ctx.save();
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.font = `700 100px ${font}`;
+    const m = ctx.measureText(text);
+    // La hauteur se prend sur les capitales sans accent : l'oeil centre les lettres, pas l'accent.
+    const caps = ctx.measureText(text.normalize("NFD").replace(/\p{M}/gu, ""));
+    ctx.restore();
+    // À 100 px : largeur d'encre, hauteur des capitales, et hauteur avec l'accent (qui ne doit pas toucher le cadre).
+    const inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight || m.width;
+    const capsH = caps.actualBoundingBoxAscent + caps.actualBoundingBoxDescent || 70;
+    const fullH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent || 80;
+    const size = Math.min(100 * (w * 0.8) / inkW, 100 * (h * 0.64) / capsH, 100 * (h * 0.84) / fullH);
+    const k = size / 100;
+    // signText part de -largeur/2 : on décale pour que le milieu de l'encre tombe au milieu du cartouche.
+    const dx = -k * ((m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 - m.width / 2);
+    const dy = -k * (caps.actualBoundingBoxDescent - caps.actualBoundingBoxAscent) / 2;
+    Ink.signText(ctx, text, (box.x1 + box.x2) / 2 + dx, (box.y1 + box.y2) / 2 + dy, { size, font, line: Math.max(2.4, size * 0.2), ...options });
   }
 
   // ---------- Ce qui bouge ----------
@@ -1780,80 +1798,265 @@
     return best;
   };
 
-  // Pieuvre cachée derrière son rocher : elle sort la tête quand personne n'approche, pose un
-  // tentacule sur le rocher, et replonge derrière (avec un nuage d'encre si on lui fonce dessus).
+  // Pieuvre cachée derrière son rocher (le rocher du milieu, relevé sur l'illustration). Elle sort la
+  // tête à son rythme (horloge commune : tout le monde la voit sortir en même temps), respire, cligne
+  // des yeux, suit des yeux le nageur le plus proche, pose un tentacule sur le rocher et le tapote, en
+  // agite un autre qui dépasse à droite. Un nageur s'approche : elle ne laisse plus dépasser que le
+  // haut des yeux ; il lui fonce dessus : elle écarquille les yeux, lâche un nuage d'encre et replonge.
+  // Tout ce qui est derrière le rocher est découpé par sa forme (ellipse ROCK) et par le sable (SAND).
   const ROCK = { x: P(793), y: P(872), rx: P(51), ry: P(53) };
-  const OCTO = { x: P(806), hide: P(884), peek: P(826) };
-  const octo = { show: 0, want: 1, until: 0, inked: -9 };
+  const OCTO = { x: P(800), hide: P(858), peek: P(805), sand: P(866) };
+  const OCTO_COLORS = { light: "#ecc2ff", mid: "#b56be8", dark: "#7a35b8", spot: "rgba(98, 34, 150, .5)", sucker: "#ffd6ef" };
+  const octo = { show: 0, inked: -9, fright: -9 };
   const inks = [];
+  const octoRandom = (n) => Ink.seeded(n * 7919 + 131)();
+  // Sortie de la pieuvre à l'horloge commune : 9 à 13 s dehors puis cachée jusqu'au cycle suivant (15 s).
+  const octoOut = (t) => (t % 15) < 9 + octoRandom(Math.floor(t / 15)) * 4;
+  // Clignement : une fois toutes les ~3,7 s (parfois deux fois de suite), 0 = ouvert, 1 = fermé.
+  const octoBlink = (t) => {
+    const n = Math.floor(t / 3.7);
+    const u = t - n * 3.7 - octoRandom(n + 999) * 2.4;
+    const lid = (v) => (v >= 0 && v < 0.16 ? 1 - Math.abs(v / 0.08 - 1) : 0);
+    return Math.max(lid(u), octoRandom(n + 555) < 0.3 ? lid(u - 0.26) : 0);
+  };
+
+  // Tentacule effilé : ligne médiane, largeur de la base à la pointe, ventouses sur un côté.
+  function tentacle(ctx, line, w0, w1, suckers) {
+    const n = line.length;
+    const left = [];
+    const right = [];
+    const normals = [];
+    for (let i = 0; i < n; i += 1) {
+      const a = line[Math.max(0, i - 1)];
+      const b = line[Math.min(n - 1, i + 1)];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / len;
+      const ny = (b[0] - a[0]) / len;
+      const w = lerp(w0, w1, i / (n - 1)) / 2;
+      normals.push([nx, ny, w]);
+      left.push([line[i][0] + nx * w, line[i][1] + ny * w]);
+      right.push([line[i][0] - nx * w, line[i][1] - ny * w]);
+    }
+    const tip = line[n - 1];
+    ctx.beginPath();
+    left.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.arc(tip[0], tip[1], w1 / 2, Math.atan2(normals[n - 1][1], normals[n - 1][0]), Math.atan2(-normals[n - 1][1], -normals[n - 1][0]));
+    for (let i = n - 1; i >= 0; i -= 1) ctx.lineTo(right[i][0], right[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = OCTO_COLORS.mid;
+    ctx.fill();
+    // Dos plus foncé (côté opposé aux ventouses), puis le contour d'encre.
+    ctx.save();
+    ctx.clip();
+    ctx.beginPath();
+    (suckers > 0 ? right : left).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.strokeStyle = OCTO_COLORS.dark;
+    ctx.lineWidth = w0 * 0.55;
+    ctx.stroke();
+    ctx.restore();
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    if (!suckers) return;
+    for (let i = 2; i < n - 1; i += 2) {
+      const [nx, ny, w] = normals[i];
+      const r = Math.max(0.9, w * 0.42);
+      const sx = line[i][0] + nx * w * 0.55 * suckers;
+      const sy = line[i][1] + ny * w * 0.55 * suckers;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, TAU);
+      ctx.fillStyle = OCTO_COLORS.sucker;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(31, 18, 38, .75)";
+      ctx.stroke();
+    }
+  }
+
+  // Ligne d'un tentacule qui ondule : la vague part de la base vers la pointe, qui s'enroule.
+  function octoArm(x, y, angle, length, curl, t, phase, amp, count = 12) {
+    const line = [[x, y]];
+    let a = angle;
+    for (let i = 1; i <= count; i += 1) {
+      const u = i / count;
+      a += (curl * u * 2.2 + Math.sin(t * 2.3 - u * 5 + phase) * amp * (0.3 + u)) / count;
+      x += Math.cos(a) * length / count;
+      y += Math.sin(a) * length / count;
+      line.push([x, y]);
+    }
+    return line;
+  }
+
   function octopus(ctx, t, dt, crowd) {
     const threat = swimmerDistance(crowd, OCTO.x, OCTO.peek);
-    if (threat < 130) {
-      if (threat < 80 && octo.show > 0.5 && t - octo.inked > 4) {
+    let want = octoOut(t) ? 1 : 0;
+    if (threat < 150) want = 0.86;           // méfiante : juste le haut des yeux au-dessus du rocher
+    if (threat < 85) {
+      want = 0;
+      if (octo.show > 0.5 && t - octo.inked > 4) {
         octo.inked = t;
-        for (let i = 0; i < 7; i += 1) inks.push({ x: OCTO.x + (Math.random() - 0.5) * 20, y: OCTO.peek + (Math.random() - 0.5) * 14, vx: (Math.random() - 0.5) * 50, vy: -10 - Math.random() * 30, r: 5 + Math.random() * 5, life: 1.6 });
+        octo.fright = t;
+        const random = Ink.seeded(Math.floor(t * 10));
+        for (let i = 0; i < 9; i += 1) inks.push({ x: OCTO.x + (random() - 0.5) * 24, y: OCTO.peek + 4 + (random() - 0.5) * 14, vx: (random() - 0.5) * 60, vy: -14 - random() * 34, r: 5 + random() * 6, life: 1.8 + random() * 0.6 });
         sfx("plop", OCTO.x, OCTO.peek);
       }
-      octo.want = 0;
-      octo.until = t + 3;
-    } else if (t > octo.until) {
-      octo.want = 1 - octo.want;
-      octo.until = t + (octo.want ? 7 + Math.random() * 6 : 2 + Math.random() * 3);
     }
-    octo.show += (octo.want - octo.show) * Math.min(1, dt * (octo.want ? 2 : 8));
+    // Elle sort doucement, et rentre vite (après un petit sursaut quand elle a eu peur).
+    const scared = t - octo.fright < 0.25;
+    if (!scared) octo.show += (want - octo.show) * Math.min(1, dt * (want > octo.show ? 1.8 : 7));
+    const show = octo.show;
+    const breath = Math.sin(t * 1.9);
     const x = OCTO.x + Math.sin(t * 0.9) * 2;
-    const y = lerp(OCTO.hide, OCTO.peek, octo.show) + Math.sin(t * 1.6) * 1.5;
-    if (octo.show > 0.03) {
-      // Tout ce qui est derrière le rocher est caché : on découpe sa forme.
+    const y = lerp(OCTO.hide, OCTO.peek, show) + Math.sin(t * 1.6) * 1.4 - (scared ? 3 : 0);
+    if (show > 0.02) {
+      // Le tentacule posé sur le rocher (devant lui), qui tapote : il se déroule quand elle est sortie.
+      const reach = smooth(0.6, 1, show);
+      if (reach > 0.02) {
+        const tap = Math.max(0, Math.sin(t * 3.2)) * 5;
+        const tipX = ROCK.x - P(34);
+        const top = ROCK.y - ROCK.ry * Math.sqrt(1 - ((tipX - ROCK.x) / ROCK.rx) ** 2);
+        const base = [x - 9, y + 12];
+        const tip = [lerp(base[0], tipX, reach), lerp(base[1], top + 1, reach) - tap * reach];
+        const mid = [(base[0] + tip[0]) / 2 + Math.sin(t * 1.3) * 2, Math.min(base[1], tip[1]) - 7 * reach];
+        const line = spline([base, mid, tip], 3);
+        // La pointe s'enroule un peu sur elle-même.
+        const end = line[line.length - 1];
+        const curlA = Math.atan2(end[1] - line[line.length - 2][1], end[0] - line[line.length - 2][0]);
+        for (let i = 1; i <= 4; i += 1) line.push([end[0] + Math.cos(curlA - i * 0.6) * 1.6 * i, end[1] + Math.sin(curlA - i * 0.6) * 1.6 * i]);
+        tentacle(ctx, line, 7.5, 2.6, 1);
+      }
       ctx.save();
+      // Derrière le rocher et sous le sable, rien ne se voit.
       ctx.beginPath();
-      ctx.rect(x - 70, y - 50, 140, 160);
+      ctx.rect(x - 80, y - 60, 160, OCTO.sand - (y - 60));
+      ctx.clip();
+      ctx.beginPath();
+      ctx.rect(x - 80, y - 60, 160, 200);
       ctx.ellipse(ROCK.x, ROCK.y, ROCK.rx, ROCK.ry, 0, 0, TAU);
       ctx.clip("evenodd");
-      for (const side of [-1, 1]) {
-        const line = [];
-        for (let k = 0; k <= 6; k += 1) {
-          const u = k / 6;
-          line.push([x + side * (6 + u * 12) + Math.sin(t * 2.4 + u * 4 + side) * 4 * u, y + 8 + u * 30]);
-        }
-        stroke(ctx, line, { width: 8, color: INK, inner: "#c77dff", innerWidth: 5 });
+      // Les tentacules derrière, dont un qui ondule et dépasse à droite du rocher.
+      for (const [dx, angle, len, curl, phase] of [[-6, 1.9, 26, 0.6, 0], [4, 1.4, 26, -0.6, 1.7]]) {
+        tentacle(ctx, octoArm(x + dx, y + 10, angle, len, curl, t, phase, 0.7, 8), 7, 2.4, 0);
       }
-      ctx.drawImage(octoHead(ctx), x - 20, y - 20, 40, 34);
-      // Les yeux suivent le nageur le plus proche.
-      const eye = octoEye(crowd, x, y);
-      for (const side of [-1, 1]) {
+      tentacle(ctx, octoArm(x + 12, y + 9, 0.35, 42 * (0.45 + 0.55 * show), -1.9, t, 0.6, 1.1), 7.5, 2.2, -1);
+      // Le manteau : un ballon qui respire, dégradé, taches et reflets.
+      const rx = 18 * (1 - 0.035 * breath);
+      const ry = 20 * (1 + 0.05 * breath);
+      ctx.beginPath();
+      ctx.moveTo(x - rx, y);
+      ctx.bezierCurveTo(x - rx, y - ry * 1.35, x + rx, y - ry * 1.35, x + rx, y);
+      ctx.bezierCurveTo(x + rx, y + 9, x + rx * 0.62, y + 14, x, y + 14);
+      ctx.bezierCurveTo(x - rx * 0.62, y + 14, x - rx, y + 9, x - rx, y);
+      ctx.closePath();
+      const body = ctx.createRadialGradient(x - 6, y - 12, 2, x, y - 2, 26);
+      body.addColorStop(0, OCTO_COLORS.light);
+      body.addColorStop(0.45, OCTO_COLORS.mid);
+      body.addColorStop(1, OCTO_COLORS.dark);
+      ctx.fillStyle = body;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = OCTO_COLORS.spot;
+      for (const [sx, sy, sr] of [[-9, -12, 3], [3, -17, 2.3], [11, -9, 2.6], [-14, -2, 1.8], [7, -3, 1.5]]) {
         ctx.beginPath();
-        ctx.ellipse(x + side * 7, y - 4, 4.6, 5.4, 0, 0, TAU);
-        ctx.fillStyle = "#fff";
-        ctx.fill();
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(x + side * 7 + eye[0] * 1.8, y - 4 + eye[1] * 2, 2.1, 0, TAU);
-        ctx.fillStyle = INK;
+        ctx.ellipse(x + sx, y + sy * (ry / 20), sr * 1.2, sr, 0.3, 0, TAU);
         ctx.fill();
       }
       ctx.restore();
-      // Un tentacule posé sur le rocher, qui tapote.
-      if (octo.show > 0.6) {
-        const a = (octo.show - 0.6) / 0.4;
-        const tap = Math.sin(t * 3) * 3;
-        const base = [x - 14, y + 10];
-        const tip = [ROCK.x - 22, ROCK.y - ROCK.ry + 8 + tap];
-        stroke(ctx, [base, [lerp(base[0], tip[0], 0.5), Math.min(base[1], tip[1]) - 6 * a], tip], { width: 8, color: INK, inner: "#c77dff", innerWidth: 5 });
+      ctx.beginPath();
+      ctx.ellipse(x - 7, y - 13 * (ry / 20), 5.5, 3, -0.6, 0, TAU);
+      ctx.fillStyle = "rgba(255, 255, 255, .7)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x + 1, y - 19 * (ry / 20), 1.4, 0, TAU);
+      ctx.fill();
+      // Les joues roses, la bouche (un « o » quand elle a peur).
+      ctx.fillStyle = "rgba(255, 110, 170, .45)";
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(x + side * 12, y + 7, 3.4, 2, 0, 0, TAU);
+        ctx.fill();
       }
+      const afraid = t - octo.fright < 1.2 || want < 1;
+      ctx.beginPath();
+      if (afraid) ctx.ellipse(x, y + 9, 1.8, 2.2, 0, 0, TAU);
+      else ctx.arc(x, y + 7, 3, 0.25, Math.PI - 0.25);
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      // Les yeux suivent le nageur le plus proche, s'écarquillent quand elle a peur, et clignent.
+      const eye = octoEye(crowd, x, y);
+      const wide = t - octo.fright < 1.2 ? 1.22 : 1;
+      const blink = afraid ? 0 : octoBlink(t);
+      for (const side of [-1, 1]) {
+        const ex = x + side * 7.5;
+        const ey = y + 1;
+        const erx = 5 * wide;
+        const ery = 6.2 * wide;
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, erx, ery, 0, 0, TAU);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        ctx.beginPath();
+        ctx.arc(ex + eye[0] * 1.8, ey + eye[1] * 2.2 + 0.6, wide > 1 ? 1.8 : 2.8, 0, TAU);
+        ctx.fillStyle = INK;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(ex + eye[0] * 1.8 - 1, ey + eye[1] * 2.2 - 0.6, 0.9, 0, TAU);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+        if (blink > 0) {
+          // La paupière descend, couleur du manteau, bordée d'un trait d'encre.
+          const lidY = ey - ery + ery * 2 * blink;
+          ctx.fillStyle = OCTO_COLORS.mid;
+          ctx.fillRect(ex - erx - 1, ey - ery - 1, erx * 2 + 2, lidY - (ey - ery) + 1);
+          ctx.beginPath();
+          ctx.moveTo(ex - erx, lidY);
+          ctx.quadraticCurveTo(ex, lidY + 1.5, ex + erx, lidY);
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = INK;
+          ctx.stroke();
+        }
+        ctx.restore();
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, erx, ery, 0, 0, TAU);
+        ctx.lineWidth = 1.9;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        // Sourcil : relevé quand elle a peur, posé sinon.
+        ctx.beginPath();
+        ctx.moveTo(ex - side * 3.5, ey - ery - (afraid ? 4 : 2.2));
+        ctx.quadraticCurveTo(ex + side * 0.5, ey - ery - (afraid ? 6 : 3.2), ex + side * 4, ey - ery - (afraid ? 3 : 1.6));
+        ctx.lineWidth = 1.7;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
+    // Le nuage d'encre : des bouffées violet sombre qui gonflent et s'effacent.
     for (let i = inks.length - 1; i >= 0; i -= 1) {
       const s = inks[i];
       s.life -= dt;
       if (s.life <= 0) { inks.splice(i, 1); continue; }
       s.x += s.vx * dt;
       s.y += s.vy * dt;
-      s.r += 14 * dt;
+      s.vx *= 1 - dt * 1.5;
+      s.vy *= 1 - dt * 1.5;
+      s.r += 12 * dt;
+      const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
+      const a = 0.6 * Math.min(1, s.life);
+      g.addColorStop(0, `rgba(40, 20, 64, ${a})`);
+      g.addColorStop(0.7, `rgba(55, 28, 85, ${a * 0.7})`);
+      g.addColorStop(1, "rgba(55, 28, 85, 0)");
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, TAU);
-      ctx.fillStyle = `rgba(45, 25, 70, ${0.55 * Math.min(1, s.life)})`;
+      ctx.fillStyle = g;
       ctx.fill();
     }
   }
@@ -1868,21 +2071,6 @@
     const d = Math.hypot(best.x - x, best.y - 30 - y) || 1;
     return [(best.x - x) / d, (best.y - 30 - y) / d];
   };
-
-  const octoHead = (ctx) => Ink.sprite(ctx, "plage-octopus", 40, 34, (g) => {
-    g.translate(20, 20);
-    const mantle = [];
-    for (let i = 0; i <= 24; i += 1) {
-      const a = Math.PI + (i / 24) * Math.PI;
-      mantle.push([Math.cos(a) * 17, Math.sin(a) * 19]);
-    }
-    mantle.push([16, 6], [10, 12], [-10, 12], [-16, 6]);
-    paint(g, Ink.soften(mantle, 1, true), { fill: "#c77dff", dark: "rgba(70, 20, 110, .5)", light: "rgba(240, 210, 255, .6)", shadow: [3, 3], shine: [3, 3], line: 2.6 });
-    g.fillStyle = "rgba(255, 120, 170, .45)";
-    for (const side of [-1, 1]) { g.beginPath(); g.ellipse(side * 11, 5, 3.4, 2, 0, 0, TAU); g.fill(); }
-    g.fillStyle = "rgba(120, 50, 170, .45)";
-    for (const [sx, sy, r] of [[-6, -13, 2.2], [4, -15, 1.6], [9, -10, 1.4]]) { g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.fill(); }
-  });
 
   // Tortue de mer : traverse lentement (voir turtleAt) et rentre la tête quand un nageur s'approche,
   // sauf si quelqu'un est assis sur sa carapace : là, elle se balade fièrement.

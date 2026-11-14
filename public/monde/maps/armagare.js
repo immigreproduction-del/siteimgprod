@@ -1,6 +1,7 @@
-/* La gare d'Armadillo (ARMADILLO STATION) — derrière le dispensaire : on y arrive du dispensaire par le coin du fond, à
-   droite (là où était la bâche, à Armadillo), entre les tonneaux et les caisses. Au bout de l'allée de gauche, le long de
-   la clôture : le saloon (la sortie est prête : elle s'ouvre le jour où la carte du centre d'Armadillo existe).
+/* La gare d'Armadillo (ARMADILLO STATION) — au bout de la ligne Dispensaire ↔ centre ↔ Gare : on y arrive du centre
+   d'Armadillo (armaville) par l'allée de gauche, le long de la clôture (le panneau SALOON cloué sur la barrière montre le
+   fond de l'allée), ou en train. Le coin du fond, à droite, entre les tonneaux et les caisses, est barré (des tréteaux) :
+   plus de passage vers le dispensaire.
    Le décor est une illustration (assets/monde/armadillo-gare/gare.webp, ciel détouré : le vrai ciel passe derrière) ;
    devant.webp garde ce qui repasse devant qui est derrière (le chariot, les tonneaux, les sacs, le drap, les poteaux du
    porche). L'affiche WANTED pend au bec du château d'eau, les lanternes sous l'auvent.
@@ -79,14 +80,14 @@
 
   // ---------- Le quai, en profondeur ----------
   // Deux niveaux : les grandes planches, le plancher du porche (reliés par les marches). Le fond des planches suit le pied
-  // du décor : la clôture de l'allée, le soubassement du porche, la rangée de tonneaux, le coin du fond (vers le
-  // dispensaire), les caisses, la grande caisse du château d'eau, le dessous de la cuve. Sur les planches, des
+  // du décor : la clôture de l'allée, le soubassement du porche, la rangée de tonneaux, le coin du fond (barré par
+  // les tréteaux), les caisses, la grande caisse du château d'eau, le dessous de la cuve. Sur les planches, des
   // îlots (le chariot, les tonneaux, les sacs, le drap) : on passe devant ou derrière, pas au travers.
   const FRONT = 858;
   const PORCH = { x1: 303, x2: 1090, back: 632, front: 652 };
   const STAIRS = { x1: 880, x2: 1072 };
   const DECK_BACK = [
-    [0, 692], [47, 684], [296, 623], [298, 692], [1362, 692], [1368, 640], [1390, 622], [1424, 622], [1426, 652],
+    [0, 692], [47, 684], [296, 623], [298, 692], [1424, 692], [1426, 652],
     [1500, 652], [1502, 672], [1547, 672], [1548, 786], [1701, 786], [1702, 722], [1932, 722], [1933, 752], [2000, 752],
   ];
   const ISLANDS = [
@@ -428,7 +429,7 @@
   const TRAVELERS = [
     npc("prospectrice", "La prospectrice", { c: 6, e: 1, h: 4, p: persoOf(3) }, {
       when: (n) => n % 2 === 0,
-      keys: [[162.2, 1400, EDGE, { pop: true, door: true }], [163, 1400, EDGE - 4, { step: 20 }], [167, 1230, EDGE - 6], [170, 1300, MID, { say: "De l'or ? Non. Du sable. Encore." }], [175, 1440, 700], [179.5, 1380, 640]],
+      keys: [[162.2, 1400, EDGE, { pop: true, door: true }], [163, 1400, EDGE - 4, { step: 20 }], [167, 1230, EDGE - 6], [170, 1300, MID, { say: "De l'or ? Non. Du sable. Encore." }], [172, 1200, 705], [178.6, 330, 700], [179.5, 280, 640]],
       talk: ["J'ai trouvé une pépite. C'était une dent.", "Le désert, ça creuse.", "Mon pic a plus de vécu que toi.", "On m'a promis un filon. On m'a menti.", "Tu sens ? Ça sent la fortune. Ou le crottin.", "Je repars demain. Comme hier."],
     }),
     npc("joueur", "Le joueur de cartes", { c: 10, e: 2, h: 11, p: persoOf(4) }, {
@@ -1011,13 +1012,49 @@
   }
 
   // ---------- Le tableau des départs ----------
-  // Une ardoise sous un petit toit de bardeaux, clouée à la façade, sous l'auvent : la destination et l'heure du
-  // prochain train, où il en est, et dans combien de temps. Quand une ligne change, le chef l'efface et la réécrit à
-  // la craie, lettre après lettre.
+  // Une ardoise dans un cadre de planches, pendue par deux chaînes à la poutre de l'auvent, entre les deux poteaux du
+  // porche, devant le mur de planches (son ombre y tombe) : la destination et l'heure du prochain train, où il en est,
+  // et dans combien de temps. Quand une ligne change, le chef l'efface et la réécrit à la craie, lettre après lettre.
   const BOARD = { x: 174, y: 540, w: 194, h: 142 };
   const SLATE = { x: 178, y: 574, w: 186, h: 102 };
-  // Dessiné dans son repère, puis posé ici, à l'échelle de la façade.
-  const BOARD_AT = { x: 481, y: 502, k: 0.85 };
+  const BOARD_HOOKS = [BOARD.x + 22, BOARD.x + BOARD.w - 22];
+  // Dessiné dans son repère, puis posé ici, à l'échelle de la façade (centré entre les poteaux, x 478 et 650).
+  const BOARD_AT = { x: 494, y: 504, k: 0.72 };
+  const BEAM_Y = 497;            // le dessous de la poutre de l'auvent, où pendent les chaînes
+  // Du repère du tableau à celui de l'illustration.
+  const boardX = (x) => BOARD_AT.x + (x - BOARD.x) * BOARD_AT.k;
+  const boardY = (y) => BOARD_AT.y + (y - BOARD.y) * BOARD_AT.k;
+  // Les chaînes et l'ombre portée sur le mur, sous le tableau (il bouge à peine : elles ne le suivent pas).
+  function hangBoard(c) {
+    const k = BOARD_AT.k;
+    c.fillStyle = "rgba(30, 14, 8, .3)";
+    rr(c, boardX(BOARD.x + 4) + 7, boardY(BOARD.y + 14) + 9, (BOARD.w - 8) * k, (BOARD.h - 18) * k, 5);
+    c.fill();
+    c.lineCap = "round";
+    for (const hx of BOARD_HOOKS) {
+      const x = boardX(hx);
+      const y2 = boardY(BOARD.y + 14);
+      c.strokeStyle = "#2a1712";
+      c.lineWidth = 3.4;
+      c.beginPath();
+      c.moveTo(x, BEAM_Y);
+      c.lineTo(x, y2);
+      c.stroke();
+      // Les maillons.
+      c.strokeStyle = "#a9abb2";
+      c.lineWidth = 1.4;
+      for (let y = BEAM_Y + 1; y < y2 - 1; y += 4) {
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x, y + 2.2);
+        c.stroke();
+      }
+      // L'œillet vissé sous la poutre.
+      c.beginPath();
+      c.arc(x, BEAM_Y + 1, 2.6, 0, TAU);
+      inked(c, "#8d8f96", 1.4);
+    }
+  }
   const board = { canvas: null, rows: [], key: "" };
   function boardRows(t, train) {
     const next = nextDeparture(t, HOME);
@@ -1132,22 +1169,16 @@
     c.textBaseline = "middle";
     c.fillStyle = "#4a1e14";
     c.fillText("DÉPARTS", BOARD.x + BOARD.w / 2, BOARD.y + 27);
-    // Le petit toit de bardeaux.
-    c.beginPath();
-    c.moveTo(BOARD.x - 8, BOARD.y + 16);
-    c.lineTo(BOARD.x + 16, BOARD.y - 2);
-    c.lineTo(BOARD.x + BOARD.w - 16, BOARD.y - 2);
-    c.lineTo(BOARD.x + BOARD.w + 8, BOARD.y + 16);
-    c.closePath();
-    inked(c, "#7a3a2a", 3);
-    c.strokeStyle = "rgba(42, 23, 18, .45)";
-    c.lineWidth = 1.6;
-    for (let x = BOARD.x + 6; x < BOARD.x + BOARD.w; x += 14) {
+    // Les pitons des chaînes, sur le haut du cadre.
+    for (const x of BOARD_HOOKS) {
       c.beginPath();
-      c.moveTo(x, BOARD.y + 2);
-      c.lineTo(x - 4, BOARD.y + 14);
-      c.stroke();
+      c.arc(x, BOARD.y + 14, 4, 0, TAU);
+      inked(c, "#8d8f96", 2);
     }
+    // L'ombre du soleil (il vient d'en haut à gauche, comme les rayures de lumière sur la façade) : le bas du cadre plus sombre.
+    c.fillStyle = "rgba(42, 23, 18, .18)";
+    rr(c, BOARD.x + 6, BOARD.y + BOARD.h - 14, BOARD.w - 12, 8, 3);
+    c.fill();
     // Les clous et la craie posée sur le rebord.
     c.fillStyle = "#c9c4bc";
     for (const [x, y] of [[BOARD.x + 12, BOARD.y + 24], [BOARD.x + BOARD.w - 12, BOARD.y + 24], [BOARD.x + 12, BOARD.y + BOARD.h - 12], [BOARD.x + BOARD.w - 12, BOARD.y + BOARD.h - 12]]) {
@@ -1164,33 +1195,6 @@
   }
 
   // ---------- Le décor fixe ----------
-  // Un panneau-flèche, comme à Armadillo : un poteau et une planche pointue. dir : 1 vers la droite, -1 vers la gauche.
-  function arrowSign(c, x, y, dir, text, sub, size = 1) {
-    c.save();
-    c.translate(x, y);
-    c.scale(size, size);
-    c.fillStyle = "#6a4426";
-    c.strokeStyle = "#2a1a12";
-    c.lineWidth = 3;
-    c.fillRect(-4, -78, 8, 78);
-    c.strokeRect(-4, -78, 8, 78);
-    c.rotate(0.04 * dir);
-    c.scale(dir, 1);
-    c.beginPath();
-    c.moveTo(-52, -86);
-    c.lineTo(34, -86);
-    c.lineTo(50, -70);
-    c.lineTo(34, -54);
-    c.lineTo(-52, -54);
-    c.closePath();
-    c.fillStyle = "#9a6438";
-    c.fill();
-    c.stroke();
-    c.scale(dir, 1);
-    Ink.signText(c, text, -4 * dir, sub ? -76 : -70, { size: 15, color: "#fff2c4", seed: 37 });
-    if (sub) Ink.signText(c, sub, -4 * dir, -62, { size: 10, color: "#ffd98a", seed: 38 });
-    c.restore();
-  }
   function paintBack(ctx) {
     const image = art().decor;
     if (!image) {
@@ -1202,10 +1206,148 @@
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, 0, 0, W, H);
     onImage(ctx, (c) => {
-      // Au bout de l'allée, le saloon ; dans le coin du fond, le chemin du dispensaire.
-      arrowSign(c, 268, 628, 1, "SALOON", Maps.armaville ? "" : "bientôt", 1.1);
-      arrowSign(c, 1408, 622, -1, "ARMADILLO", null, 0.9);
+      mendRoof(c, image);
+      fenceSign(c, Maps.armaville ? "" : "bientôt");
+      barricade(c);
     });
+  }
+  /* Le toit du pignon vert, à droite, et la mesa derrière, là où monte la fumée du poêle : le détourage du ciel les avait
+     mangés en escalier (le coin du pignon coupé en biais, le haut de la mesa en marches). On les rend, sous l'image
+     (destination-over : seulement dans ces trous) : le coin du pignon, en miroir de son coin gauche (il est symétrique,
+     autour de x 1006) ; la mesa et ses buissons, recopiés un peu plus à droite (leur ciel reste transparent). */
+  const GABLE_AXIS = 1006;
+  function mendRoof(c, image) {
+    const R = (image.naturalWidth || image.width) / 2000;
+    c.save();
+    c.globalCompositeOperation = "destination-over";
+    c.save();
+    c.beginPath();
+    c.moveTo(1072, 281);
+    c.lineTo(1123, 303);
+    c.lineTo(1123, 319);
+    c.lineTo(1108, 321);
+    c.lineTo(1108, 344);
+    c.lineTo(1072, 344);
+    c.closePath();
+    c.clip();
+    c.translate(GABLE_AXIS * 2, 0);
+    c.scale(-1, 1);
+    c.drawImage(image, 880 * R, 270 * R, 70 * R, 80 * R, 880, 270, 70, 80);
+    c.restore();
+    // La mesa finit à gauche en coin arrondi, cerné ; ses buissons commencent à x 1190 (recopiés de 135 px plus à droite :
+    // les creux entre deux buissons tombent sur les bords).
+    const corner = new Path2D();
+    corner.moveTo(1140, 300);
+    corner.quadraticCurveTo(1148, 262, 1190, 252);
+    const mesa = new Path2D(corner);
+    mesa.lineTo(1190, 196);
+    mesa.lineTo(1254, 196);
+    mesa.lineTo(1254, 346);
+    mesa.lineTo(1100, 346);
+    mesa.lineTo(1100, 322);
+    mesa.closePath();
+    c.save();
+    c.clip(mesa);
+    c.drawImage(image, 1235 * R, 196 * R, 154 * R, 150 * R, 1100, 196, 154, 150);
+    c.restore();
+    // Au-dessus de x 1190, le bord rogné en V du détourage reste visible sous les buissons : on le recouvre.
+    c.save();
+    c.globalCompositeOperation = "source-over";
+    c.beginPath();
+    c.rect(1190, 196, 64, 92);
+    c.clip();
+    c.drawImage(image, 1325 * R, 196 * R, 64 * R, 92 * R, 1190, 196, 64, 92);
+    c.restore();
+    c.lineWidth = 3;
+    c.lineCap = "round";
+    c.strokeStyle = "#7a2e24";
+    c.stroke(corner);
+    c.restore();
+  }
+  /* Le panneau SALOON, cloué sur la barrière à gauche de l'allée (entre ses poteaux x 135 et 209), à plat sur elle : il
+     fuit avec elle vers le fond à droite (même pente que ses lisses, plus petit au loin), et sa pointe montre le bout de
+     l'allée, où l'on passe au centre d'Armadillo. */
+  const FENCE_SLOPE = -0.143;    // la pente des lisses de la barrière
+  const railY = (x) => 630 + FENCE_SLOPE * x;
+  function fenceSign(c, sub) {
+    const x1 = 122;
+    const x2 = 218;
+    const tip = 240;
+    const hAt = (x) => 34 - (x - x1) * 0.075;
+    const top = (x) => railY(x) - 11 + (34 - hAt(x)) * 0.35;
+    const bottom = (x) => top(x) + hAt(x);
+    const mid = (x) => (top(x) + bottom(x)) / 2;
+    // L'ombre sur les planches de la barrière.
+    c.fillStyle = "rgba(42, 23, 18, .28)";
+    c.beginPath();
+    c.moveTo(x1 + 3, top(x1) + 5);
+    c.lineTo(x2 + 3, top(x2) + 5);
+    c.lineTo(tip + 2, mid(tip) + 5);
+    c.lineTo(x2 + 3, bottom(x2) + 5);
+    c.lineTo(x1 + 3, bottom(x1) + 5);
+    c.closePath();
+    c.fill();
+    // La planche pointue.
+    c.beginPath();
+    c.moveTo(x1, top(x1));
+    c.lineTo(x2, top(x2));
+    c.lineTo(tip, mid(tip));
+    c.lineTo(x2, bottom(x2));
+    c.lineTo(x1, bottom(x1));
+    c.closePath();
+    c.lineJoin = "round";
+    inked(c, "#9a6438", 3);
+    // Le fil du bois, le long de la planche.
+    c.strokeStyle = "rgba(42, 23, 18, .3)";
+    c.lineWidth = 1.2;
+    for (const k of [0.3, 0.72]) {
+      c.beginPath();
+      c.moveTo(x1 + 5, top(x1) + hAt(x1) * k);
+      c.lineTo(x2 - 4, top(x2 - 4) + hAt(x2 - 4) * k);
+      c.stroke();
+    }
+    // Les clous, sur les poteaux.
+    for (const x of [135, 176, 209]) {
+      for (const k of [0.2, 0.8]) {
+        c.beginPath();
+        c.arc(x, top(x) + hAt(x) * k, 1.8, 0, TAU);
+        inked(c, "#8d8f96", 1);
+      }
+    }
+    // Les lettres, couchées sur la planche (cisaillées comme elle).
+    c.save();
+    const cx = (x1 + x2) / 2 + 4;
+    c.translate(cx, mid(cx) + (sub ? -4 : 0));
+    c.transform(1, FENCE_SLOPE, 0, 1, 0, 0);
+    Ink.signText(c, "SALOON", 0, 0, { size: 15, color: "#fff2c4", seed: 37 });
+    if (sub) Ink.signText(c, sub, 0, 12, { size: 9, color: "#ffd98a", seed: 38 });
+    c.restore();
+  }
+  // Le coin du fond, entre les tonneaux et les caisses, barré : une planche FERMÉ sur deux tréteaux.
+  function barricade(c) {
+    const foot = 690;
+    const trestle = (x) => {
+      c.lineCap = "round";
+      for (const [color, w] of [["#2a1712", 8], ["#8a5530", 4.4]]) {
+        c.strokeStyle = color;
+        c.lineWidth = w;
+        c.beginPath();
+        c.moveTo(x - 13, foot);
+        c.lineTo(x + 8, foot - 42);
+        c.moveTo(x + 13, foot);
+        c.lineTo(x - 8, foot - 42);
+        c.stroke();
+      }
+    };
+    c.fillStyle = "rgba(42, 23, 18, .25)";
+    c.beginPath();
+    c.ellipse(1394, foot + 1, 46, 5, 0, 0, TAU);
+    c.fill();
+    trestle(1372);
+    trestle(1416);
+    rr(c, 1350, foot - 52, 88, 20, 3);
+    inked(c, "#d8b47a", 3);
+    Ink.signText(c, "FERMÉ", 1394, foot - 42, { size: 14, color: "#8a2a1a", seed: 41 });
   }
 
   // Le ciel derrière l'image : de temps en temps deux vautours qui tournent très haut.
@@ -1678,6 +1820,7 @@
     if (!ctx) return;
     const now = performance.now();
     onImage(ctx, (c) => {
+      hangBoard(c);
       c.save();
       c.translate(BOARD_AT.x, BOARD_AT.y);
       c.scale(BOARD_AT.k, BOARD_AT.k);
@@ -1710,9 +1853,10 @@
       drawCrows(c, t);
     });
     for (const n of walkers()) if (!inFront(where.get(n.id), crowd)) drawNpc(ctx, n, now);
+    npcCovers(ctx, crowd);
   }
 
-  // Ce qui repasse devant qui est derrière (calque devant.webp), sauf si quelqu'un d'autre est devant au même endroit.
+  // Ce qui repasse devant qui est derrière (calque devant.webp), chaque objet à son tour (afterPerson, plus bas).
   // [x1, y1, x2, y2] : la boîte ; base : la profondeur de son pied.
   const COVERS = [
     // Chaque objet jusqu'à son pied (le devant de son îlot) : qui se tient à côté, plus au fond que ce pied, reste derrière.
@@ -1729,33 +1873,55 @@
     { x1: 859, y1: 500, x2: 876, y2: 652, base: PORCH.front },
     { x1: 1068, y1: 500, x2: 1086, y2: 652, base: PORCH.front },
   ];
-  // Qui est où : les joueurs en profondeur et les personnages de la gare. { x, lane, top, bottom } en px de l'illustration.
-  function figures(crowd) {
-    const list = [];
-    for (const p of crowd) {
-      const b = p.body;
-      if (aboard.has(p.id)) continue;
-      // Debout sur un objet ou en plein saut : devant tout ce qui repasse devant.
-      const lane = b.aisle ? laneOf(b) / K : Infinity;
-      const s = b.aisle ? scaleAt(lane) : 1;
-      list.push({ x: b.x / K, lane, top: b.y / K - topOf(p) * s / K, bottom: b.y / K, half: 26 * s });
-    }
-    for (const n of walkers()) {
-      const w = where.get(n.id);
-      list.push({ x: w.x / K, lane: w.y / K, top: w.y / K - topOf(n.person) * w.s / K, bottom: w.y / K, half: 26 * w.s });
-    }
-    return list;
+  /* Qui est où, en px de l'illustration : { x, lane (la profondeur du pied), top, bottom, half }. Debout sur un objet ou
+     en plein saut : lane Infinity, devant tout ce qui repasse devant. */
+  function figureOf(p) {
+    const b = p.body;
+    const lane = b.aisle ? laneOf(b) / K : Infinity;
+    const s = b.aisle ? scaleAt(lane) : 1;
+    return { x: b.x / K, lane, top: b.y / K - topOf(p) * s / K, bottom: b.y / K, half: 26 * s, hidden: aboard.has(p.id) };
   }
-  function covers(ctx, crowd) {
+  const npcFigure = (n) => {
+    const w = where.get(n.id);
+    return { x: w.x / K, lane: w.y / K, top: w.y / K - topOf(n.person) * w.s / K, bottom: w.y / K, half: 26 * w.s };
+  };
+  const overCover = (f, cv) => !f.hidden && f.lane < cv.base && f.x + f.half > cv.x1 && f.x - f.half < cv.x2 && f.bottom > cv.y1 && f.top < cv.y2;
+  /* Un objet repasse devant qui est derrière lui. Chacun à son tour : les joueurs sont dessinés du fond vers l'avant
+     (peopleOrder), et l'objet est repeint juste après le dernier joueur plus au fond que son pied (afterPerson) : celui
+     qui est devant passe devant lui, même au même endroit. Le soir, les joueurs sont sur un calque à part, repeint
+     par-dessus les lumières : l'objet y efface ceux qu'il cache (le décor dessous est déjà le bon). */
+  function drawCover(ctx, cv) {
     const image = art().devant;
     if (!image) return;
     const s = (image.naturalWidth || image.width) / 2000;
-    const all = figures(crowd);
+    ctx.drawImage(image, cv.x1 * s, cv.y1 * s, (cv.x2 - cv.x1) * s, (cv.y2 - cv.y1) * s, P(cv.x1), P(cv.y1), P(cv.x2 - cv.x1), P(cv.y2 - cv.y1));
+  }
+  let drawOrder = [];
+  function peopleOrder(crowd) {
+    const list = crowd.map((p) => ({ p, f: figureOf(p) }));
+    list.sort((l, r) => l.f.lane - r.f.lane || l.p.body.y - r.p.body.y || (l.p.isMe ? 1 : 0) - (r.p.isMe ? 1 : 0));
+    drawOrder = list.map((e) => e.f);
+    return list.map((e) => e.p);
+  }
+  function afterPerson(ctx, i) {
+    const f = drawOrder[i];
+    if (!f || f.lane === Infinity) return;
+    const next = drawOrder[i + 1]?.lane ?? Infinity;
+    const layer = ctx.canvas?.id !== "mondeCanvas";
     for (const cv of COVERS) {
-      const over = (f) => f.x + f.half > cv.x1 && f.x - f.half < cv.x2 && f.bottom > cv.y1 && f.top < cv.y2;
-      if (!all.some((f) => f.lane < cv.base && over(f)) || all.some((f) => f.lane >= cv.base && over(f))) continue;
-      ctx.drawImage(image, cv.x1 * s, cv.y1 * s, (cv.x2 - cv.x1) * s, (cv.y2 - cv.y1) * s, P(cv.x1), P(cv.y1), P(cv.x2 - cv.x1), P(cv.y2 - cv.y1));
+      if (cv.base <= f.lane || cv.base > next) continue;
+      if (!drawOrder.slice(0, i + 1).some((g) => overCover(g, cv))) continue;
+      if (!layer) { drawCover(ctx, cv); continue; }
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-out";
+      drawCover(ctx, cv);
+      ctx.restore();
     }
+  }
+  // Les gens de la gare dessinés derrière les joueurs (animate) : leurs objets, avant les joueurs.
+  function npcCovers(ctx, crowd) {
+    const behind = walkers().filter((n) => !inFront(where.get(n.id), crowd)).map(npcFigure);
+    for (const cv of COVERS) if (behind.some((f) => overCover(f, cv))) drawCover(ctx, cv);
   }
   // Au bout de l'allée, tant que le saloon n'existe pas : on le dit, plutôt que de buter en silence.
   function saloonEnd(crowd, t) {
@@ -1773,7 +1939,6 @@
     const dt = Math.min(0.1, Math.max(0, t - frontT));
     frontT = t;
     const now = performance.now();
-    covers(ctx, crowd, t);
     for (const n of walkers()) if (inFront(where.get(n.id), crowd)) drawNpc(ctx, n, now);
     saloonEnd(crowd, t);
     onImage(ctx, (c) => {
@@ -1794,8 +1959,8 @@
     hints(ctx, t, crowd);
   }
   // Le soir, le moteur repeint les persos par-dessus les lumières : le train les efface de ce calque-là.
+  // (Les objets du quai, eux, effacent déjà ceux qu'ils cachent de ce calque : afterPerson.)
   function hideFront(ctx) {
-    covers(ctx, lastCrowd);
     if (!train) return;
     if (train.fantome) return;
     onImage(ctx, (c) => drawTrain(c, train, lastT, [], true));
@@ -2767,16 +2932,14 @@
       devant: "/assets/monde/armadillo-gare/devant.webp?v=1",
       lanterne: "/assets/monde/armadillo-gare/lanterne.webp?v=1",
     },
-    // On arrive dans le coin du fond, à droite, en venant du dispensaire.
-    spawn: { x: P(1405), y: P(668), d: -1 },
+    // Sans porte d'arrivée : au milieu du quai, devant la gare.
+    spawn: { x: P(800), y: P(720), d: 1 },
     surfaces,
     climbs,
     // En l'air ou sur le décor : la taille de la profondeur d'où l'on a sauté.
     depth: (y, body) => scaleAt(y === null ? (body.fromLane ?? P(backAt(body.x / K, 9999))) / K : y / K),
     sky: { colors: ["#3d8fe8", "#86c2f6", "#ffd6a6", "#ffeacc"], bottom: P(470) },
     exits: [
-      // Le coin du fond : retour à Armadillo, là où était la bâche, sur sa plateforme.
-      { side: "top", aisle: true, to: "armadillo", x1: P(1375), x2: P(1440), y: P(632), spawn: { x: 968, y: 511, d: 1 } },
       // Le bout de l'allée, le long de la clôture : le saloon (dès que la carte existe).
       { side: "top", aisle: true, to: "armaville", x1: P(262), x2: P(297), y: P(636), spawn: { x: 40, y: 630, d: 1 } },
       TRAIN_EXIT,
@@ -2787,6 +2950,8 @@
     animate,
     animateFront,
     hideFront,
+    peopleOrder,
+    afterPerson,
     animateLight,
     // Pendant la 3D, la toile est sous le cadre : app.js ne la peint plus (seul animate tourne, sans toile).
     cachee: () => fantome.dedans,

@@ -3,7 +3,8 @@
    cale un peu). Les rayons du supermarché (maps/supermarche.js) l'ouvrent avec openShelf(rayon) : chaque produit
    se paie en Kafpoints (le site encaisse, les prix sont ceux de functions/api/_monde.js) et file dans le sac,
    dans la limite de sa place. Le sac se rouvre n'importe où (bouton en haut, près des jauges) : manger ou boire
-   un produit remplit les jauges (besoins.js), et il reste 2 minutes dans la main, animé, vu de tout le lieu ;
+   un produit remplit les jauges (besoins.js), et il reste 10, 20 ou 30 secondes dans la main selon sa taille (seconds),
+   animé, vu de tout le lieu ;
    on ne prend le suivant qu'une fois la main libre.
    Le contenu du sac reste sur l'appareil, par compte, comme les jauges ; seul l'achat passe par le site. */
 (() => {
@@ -303,9 +304,13 @@
   };
 
   // ---------- En main ----------
-  // Le produit qu'on mange ou boit reste 2 minutes dans la main (le serveur online le montre à tout le lieu, sous l'id
+  // Le produit qu'on mange ou boit reste 10, 20 ou 30 secondes dans la main (le serveur online le montre à tout le lieu, sous l'id
   // « sac-<produit> », comme un verre du bar). Il se dessine à la taille d'un verre (art.js, drawDrink : le pied en
-  // (0, 0), level = ce qu'il en reste), se croque au fil des minutes, et chacun a sa petite animation.
+  // (0, 0), level = ce qu'il en reste), se croque au fil des secondes, et chacun a sa petite animation.
+  // Le temps en main suit la taille du produit (ce qu'il rend de mieux, faim ou soif) : 10 s pour un petit (la petite eau,
+  // un fruit), 20 s pour un moyen, 30 s pour un gros (la grande eau, la pizza). Jamais plus de 30 s. Le serveur online
+  // tient la même liste (bot/online/src/world.js, BAG) : les deux changent ensemble.
+  const seconds = (id) => { const p = PRODUCTS[id]; const most = Math.max(p?.f || 0, p?.t || 0); return most <= 16 ? 10 : most <= 30 ? 20 : 30; };
 
   const HELD = 0.3;           // grille de 64 → un peu plus qu'une canette en main
   // Le bas du dessin (là où la main le tient), quand il n'est pas en 60.
@@ -1024,5 +1029,5 @@
     Hud()?.on?.("change", () => { if (shelfOpen()) renderShelf(); });
   }
 
-  window.WorldInventory = { build, start, buy, give, use, count, total, icon, openShelf, closeShelf, openBag, isOpen: () => bagOpen() || shelfOpen(), products: PRODUCTS, shelves: SHELVES };
+  window.WorldInventory = { build, start, buy, give, use, count, total, icon, openShelf, closeShelf, openBag, isOpen: () => bagOpen() || shelfOpen(), seconds, products: PRODUCTS, shelves: SHELVES };
 })();

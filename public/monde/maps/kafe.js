@@ -15,6 +15,9 @@
    - ↓ au micro, sur la scène : on est sur scène (larsen, projecteur, son nom sur l'enseigne, le haut-parleur bat
      à chaque bulle, la salle réagit) et l'on est applaudi en descendant ;
    - ↓ sur la mezzanine, devant la platine : un autre disque (jazz, bossa, lo-fi, puis le silence) ;
+   - la fête de minuit (un secret) : ↓ devant la platine entre 00 h 00 et 00 h 05 lance le morceau de la fête pour tout
+     le lieu (Maps.share « fete », gardé par le serveur : qui entre en cours de route le retrouve au bon endroit). Tant
+     qu'il joue, la platine ne change plus de disque, les PNJ dansent, les projecteurs tournent, il pleut des confettis ;
    - ↓ sur le comptoir devant la machine (un jet de vapeur), sur les tasses du haut, devant les bocaux (le
      couvercle saute) ; s'asseoir (↓) sur la banquette, la chaise et le tabouret libres, les tables, le bord de la
      scène, le tabouret du poète, la rambarde, le canapé, l'enseigne ; une lampe se balance quand on y atterrit.
@@ -26,7 +29,8 @@
    de rôle et des éclats brillent sur les gâteaux ; l'habitué sirote au comptoir, le lecteur tourne les pages de
    L'Immigré sur le canapé de la mezzanine, le développeur tape à côté (et trouve un bug), le poète monte au micro
    toutes les quatre minutes ; des passants et un chat passent derrière la vitrine, qui suit l'heure (la nuit, les
-   fenêtres d'en face s'allument). Le ventilateur tourne, l'enseigne clignote et dit ce qui se passe, l'ardoise
+   fenêtres d'en face s'allument). Le ventilateur tourne, l'enseigne clignote et affiche la boisson du jour
+   (ou le nom de qui tient le micro), l'ardoise
    donne la carte (la boisson et la pâtisserie du jour changent chaque jour), le petit cadre donne l'heure.
    Le son (sound.js, ambiance « kafe ») : la salle, les tasses, la machine, le disque de la platine.
    Chemins : sol → tabouret → comptoir → machine → étagères → enseigne → poutre ; sol → banquette → dossier →
@@ -244,23 +248,32 @@
     { x1: P(1431), y1: P(FLOOR_Y), x2: P(LANDING.x), y2: P(LANDING.y + 1), stairs: true },
     { x1: P(1514), y1: P(324), x2: P(LANDING.x), y2: P(LANDING.y - 1), stairs: true },
   ];
-  // Les suspensions : le point d'accroche du cordon (x, top) et l'abat-jour (x, y, w, h) qui se balance.
-  // shape : la silhouette de l'abat-jour (le culot, le col, le dôme, le bord ovale), pour ne balancer qu'elle.
+  // Les suspensions : le haut du culot, où l'on se pose et d'où pend l'abat-jour (x, top), et l'abat-jour
+  // (x, y, w, h) qui se balance. shape : sa silhouette relevée lampe par lampe sur l'illustration — le culot sombre
+  // (du haut knob jusqu'à y0, demi-largeur kw, coins arrondis), le col rouge qui s'évase (de col à cap, de y0 à
+  // neck), le dôme et le bord ovale. Elle sert à ne balancer que l'abat-jour et à le repeindre devant qui passe
+  // derrière, sans les coins de mur d'un rectangle.
   const LAMPS = [
-    { x: 337, top: 124, shade: [290, 122, 94, 64], shape: { cx: 336, cap: 14, y0: 122, neck: 139, rx: 46.5, rim: 176.5, ry: 9 } },
-    { x: 431, top: 146, shade: [378, 144, 104, 90], shape: { cx: 433.5, cap: 17, y0: 144, neck: 168, rx: 56, rim: 218, ry: 13 } },
-    { x: 1052, top: 152, shade: [1004, 150, 96, 64], shape: { cx: 1052.5, cap: 16.5, y0: 150, neck: 166, rx: 47.5, rim: 204.5, ry: 11 } },
-    { x: 1347, top: 92, shade: [1310, 90, 74, 54], shape: { cx: 1346.5, cap: 12.5, y0: 90, neck: 103, rx: 38, rim: 131.5, ry: 8 } },
+    { x: 336, top: 118, shade: [288, 116, 96, 70], shape: { cx: 336, knob: 118, kw: 7.5, y0: 124, col: 11.5, cap: 14, neck: 139, rx: 46.5, rim: 176.5, ry: 9 } },
+    { x: 433.5, top: 143, shade: [376, 141, 108, 93], shape: { cx: 433.5, knob: 143, kw: 12, y0: 155, col: 12, cap: 17, neck: 168, rx: 56, rim: 218, ry: 13 } },
+    { x: 1052.5, top: 144, shade: [1003, 142, 100, 72], shape: { cx: 1052.5, knob: 144, kw: 11, y0: 150, col: 15, cap: 16.5, neck: 166, rx: 47.5, rim: 204.5, ry: 11 } },
+    { x: 1346.5, top: 85, shade: [1307, 83, 80, 61], shape: { cx: 1346.5, knob: 85, kw: 6, y0: 90, col: 9.6, cap: 12.5, neck: 103, rx: 38, rim: 131.5, ry: 8 } },
   ];
-  function shadePath(c, { cx, cap, y0, neck, rx, rim, ry }) {
+  function shadePath(c, { cx, knob, kw, y0, col, cap, neck, rx, rim, ry }) {
     const h = rim - neck;
+    const r = Math.min(kw, y0 - knob) * 0.7;
     c.beginPath();
-    c.moveTo(cx - cap, y0);
-    c.lineTo(cx + cap, y0);
+    c.moveTo(cx - kw, y0);
+    c.lineTo(cx - kw, knob + r);
+    c.arcTo(cx - kw, knob, cx, knob, r);
+    c.arcTo(cx + kw, knob, cx + kw, knob + r, r);
+    c.lineTo(cx + kw, y0);
+    c.lineTo(cx + col, y0);
     c.lineTo(cx + cap, neck);
     c.bezierCurveTo(cx + rx * 0.6, neck, cx + rx + 1, rim - h * 0.5, cx + rx + 1, rim);
     c.ellipse(cx, rim, rx + 1, ry + 1.5, 0, 0, Math.PI);
     c.bezierCurveTo(cx - rx - 1, rim - h * 0.5, cx - rx * 0.6, neck, cx - cap, neck);
+    c.lineTo(cx - col, y0);
     c.closePath();
   }
   const LAMP_TOPS = LAMPS.map((l) => span(l.x - 20, l.x + 20, l.top));
@@ -650,6 +663,22 @@
   let changes = 0;
   let record = -1;
   const recordAt = (t) => (Math.floor(t / 900) + changes) % RECORDS.length;
+  // La fête de minuit : { at } = son départ, en secondes sur l'horloge commune. PARTY.len : la durée du morceau
+  // (la même que dans sound.js, KAFE_PARTY).
+  // bpm, first : le tempo du morceau et son premier temps (mesurés sur le fichier : 90 à la noire, 0,354 s).
+  const PARTY = { len: 172, bpm: 90, first: 0.354, until: 5 / 60 };
+  let party = null;
+  const partying = (t) => Boolean(party) && t - party.at < PARTY.len;
+  function startParty(at, t) {
+    if (!Number.isFinite(at) || t - at >= PARTY.len || party?.at === at) return;
+    const fresh = t - at < 3;
+    party = { at };
+    window.WorldSound?.setKafeParty?.(at * 1000);
+    if (fresh) {
+      say("disque", 1390, 140, "♪ C'EST LA FÊTE !", t, { big: true, dur: 3.4, color: "#ffd23e" });
+      puff("confetti", 1390, 200, t, { n: 30, spread: 160, vy: -90, life: 2.6, r: 3 });
+    }
+  }
   const seenDrinks = new Map();
   const talked = new Map();
   const present = new Set();
@@ -991,31 +1020,117 @@
     const breeze = (i === 2 ? 0.045 : 0.018) * Math.sin(t * (1.1 + i * 0.13) + i * 1.7);
     return breeze + (age >= 0 && age < 6 ? kick.amp * kick.dir * Math.exp(-age * 0.9) * Math.sin(age * 4.4) : 0);
   }
+  // Le mur derrière chaque abat-jour (fait une fois) : chaque ligne passe en dégradé du mur à gauche au mur à
+  // droite. Posé sous l'abat-jour qui se balance, l'abat-jour de l'illustration ne se voit plus en double à côté.
+  const walls = new Map();
+  function wallBehind(lamp, image) {
+    if (walls.has(lamp)) return walls.get(lamp);
+    const { cx, rx, knob, rim, ry } = lamp.shape;
+    const s = pixels(image);
+    const x1 = Math.floor(cx - rx - 6), x2 = Math.ceil(cx + rx + 6);
+    const y1 = Math.floor(knob - 2), y2 = Math.ceil(rim + ry + 4);
+    const w = Math.round((x2 - x1) * s), h = Math.round((y2 - y1) * s);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const g = canvas.getContext("2d");
+    g.drawImage(image, x1 * s, y1 * s, w, h, 0, 0, w, h);
+    try {
+      const data = g.getImageData(0, 0, w, h);
+      const d = data.data;
+      // La moyenne de quelques pixels du mur de chaque côté, pour ne pas prendre un trait de contour.
+      const side = (row, from, to) => {
+        const sum = [0, 0, 0];
+        for (let x = from; x < to; x += 1) for (let k = 0; k < 3; k += 1) sum[k] += d[(row * w + x) * 4 + k];
+        return sum.map((v) => v / (to - from));
+      };
+      const edge = Math.max(2, Math.round(3 * s));
+      for (let row = 0; row < h; row += 1) {
+        const left = side(row, 0, edge);
+        const right = side(row, w - edge, w);
+        for (let x = 0; x < w; x += 1) {
+          const k = x / (w - 1);
+          for (let c = 0; c < 3; c += 1) d[(row * w + x) * 4 + c] = left[c] + (right[c] - left[c]) * k;
+          d[(row * w + x) * 4 + 3] = 255;
+        }
+      }
+      g.putImageData(data, 0, 0);
+    } catch {
+      // Image d'une autre origine (ne devrait pas arriver) : on garde l'illustration telle quelle.
+    }
+    const wall = { canvas, x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    walls.set(lamp, wall);
+    return wall;
+  }
+  // L'abat-jour seul, à son angle (coordonnées de l'illustration).
+  function drawShade(c, image, lamp, angle) {
+    const [x, y, w, h] = lamp.shade;
+    c.save();
+    c.translate(lamp.x, lamp.top);
+    c.rotate(angle);
+    c.scale(1.03, 1.03);
+    c.translate(-lamp.x, -lamp.top);
+    shadePath(c, lamp.shape);
+    c.clip();
+    patch(c, image, x, y, w, h);
+    c.restore();
+  }
+  function bulbOf(lamp, angle) {
+    const [, y, , h] = lamp.shade;
+    const bulbY = y + h - 10 - lamp.top;
+    return [lamp.x - Math.sin(angle) * bulbY, lamp.top + Math.cos(angle) * bulbY];
+  }
+  const lampFlick = (i, t) => 0.94 + 0.06 * Math.sin(t * 7.3 + i * 2) * Math.sin(t * 2.1 + i);
   function lamps(c, t, dark) {
     const image = salle();
     if (!image) return;
     LAMPS.forEach((lamp, i) => {
-      const [x, y, w, h] = lamp.shade;
       const angle = lampAngle(i, t);
-      c.save();
-      c.translate(lamp.x, lamp.top);
-      c.rotate(angle);
-      c.scale(1.03, 1.03);
-      c.translate(-lamp.x, -lamp.top);
-      shadePath(c, lamp.shape);
-      c.clip();
-      patch(c, image, x, y, w, h);
-      c.restore();
+      // Dès qu'elle bouge, on efface d'abord l'abat-jour peint dans l'illustration (le mur reprend sa place).
+      if (Math.abs(angle) > 0.004) {
+        const wall = wallBehind(lamp, image);
+        c.save();
+        shadePath(c, lamp.shape);
+        c.clip();
+        c.drawImage(wall.canvas, wall.x, wall.y, wall.w, wall.h);
+        c.restore();
+      }
+      drawShade(c, image, lamp, angle);
       // La lumière suit l'abat-jour : un halo sous l'ampoule et un cône très doux vers le sol.
-      const bulbY = y + h - 10 - lamp.top;
-      const bx = lamp.x - Math.sin(angle) * bulbY;
-      const by = lamp.top + Math.cos(angle) * bulbY;
-      const flick = 0.94 + 0.06 * Math.sin(t * 7.3 + i * 2) * Math.sin(t * 2.1 + i);
+      const [bx, by] = bulbOf(lamp, angle);
+      const flick = lampFlick(i, t);
       c.save();
       c.globalCompositeOperation = "lighter";
       shine(c, "255, 206, 120", bx, by, 54, (0.32 + 0.22 * dark) * flick);
       beam(c, "255, 214, 140", bx, by, angle, 330, 220, (0.07 + 0.08 * dark) * flick);
       c.restore();
+    });
+  }
+  // Devant les personnages : chaque abat-jour se repeint sur qui passe derrière lui (sur l'étagère, en sautant
+  // à travers pour s'y poser). Qui est posé dessus a les pieds sur son haut : l'abat-jour, qui commence là, ne le
+  // touche pas, et le fil reste derrière lui (il est dans l'illustration).
+  function lampsFront(ctx, crowd, t, dark) {
+    const image = salle();
+    if (!image) return;
+    LAMPS.forEach((lamp, i) => {
+      const [x, y, w, h] = lamp.shade;
+      const behind = crowd.some((p) => {
+        const b = p.body;
+        if (b.ground === LAMP_TOPS[i]) return false;
+        const half = 26 * SCALE;
+        const head = b.y - topOf(p) * SCALE;
+        return b.x + half > P(x - 6) && b.x - half < P(x + w + 6) && b.y > P(lamp.top) + 1 && head < P(y + h + 6);
+      });
+      if (!behind) return;
+      const angle = lampAngle(i, t);
+      onImage(ctx, (c) => {
+        drawShade(c, image, lamp, angle);
+        const [bx, by] = bulbOf(lamp, angle);
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        shine(c, "255, 206, 120", bx, by, 54, (0.32 + 0.22 * dark) * lampFlick(i, t));
+        c.restore();
+      });
     });
   }
   // Les autres lampes : la suspension de la vitrine, le lampadaire de la mezzanine, les appliques, le projecteur.
@@ -1059,37 +1174,30 @@
       g.fillText(text, w / 2, h / 2 + 2);
     });
   }
-  // Ce que dit l'enseigne : qui est sur scène, sinon un message toutes les 6 s.
-  function marqueeMessages() {
-    const hour = Math.floor(hourNow());
-    const [hh, mm] = clockText();
-    const day = dayIndex();
-    return [
-      "KAFÉ CHEZ KAF",
-      `BOISSON DU JOUR : ${DRINK_OF_DAY[day % DRINK_OF_DAY.length][0]}`,
-      hour >= 21 || hour < 2 ? "OPEN MIC EN COURS" : "OPEN MIC CE SOIR · 21 H",
-      `IL EST ${hh}:${mm}`,
-      `PÂTISSERIE DU JOUR : ${CAKE_OF_DAY[day % CAKE_OF_DAY.length][0]}`,
-      "PAS DE WIFI. PARLEZ-VOUS.",
-      "LA SCÈNE EST OUVERTE · ↓ AU MICRO",
-    ];
+  // Ce que dit l'enseigne : un texte calme, presque fixe — la boisson du jour (tirée de la carte du Kafé, la même
+  // pour tous, elle change une fois par jour). Quand quelqu'un tient le micro, son nom la remplace. Jamais l'heure
+  // (le petit cadre la donne), pas de défilement : on passe d'un texte à l'autre en fondu, une seconde.
+  const sign = { text: "", before: "", at: -9 };
+  function marqueeMessage(performer) {
+    if (performer) return `SUR SCÈNE : ${performer.toUpperCase()}`;
+    return `BOISSON DU JOUR : ${DRINK_OF_DAY[dayIndex() % DRINK_OF_DAY.length][0]}`;
   }
   function marquee(c, t, performer) {
     const [x, y, w, h] = MARQUEE.text;
-    const messages = marqueeMessages();
-    const slot = Math.floor(t / 6);
-    const k = ease((t - slot * 6) / 0.45);
-    const current = performer ? `SUR SCÈNE : ${performer.toUpperCase()}` : messages[slot % messages.length];
-    const before = performer ? current : messages[(slot + messages.length - 1) % messages.length];
-    c.save();
-    c.beginPath();
-    c.rect(x, y, w, h);
-    c.clip();
-    if (k < 1 && before !== current) {
-      c.drawImage(marqueeText(before), x, y - k * h, w, h);
-      c.drawImage(marqueeText(current), x, y + (1 - k) * h, w, h);
-    } else c.drawImage(marqueeText(current), x, y, w, h);
-    c.restore();
+    const current = marqueeMessage(performer);
+    if (current !== sign.text) {
+      sign.before = sign.text;
+      sign.text = current;
+      sign.at = sign.before ? t : -9;
+    }
+    const k = ease((t - sign.at) / 1);
+    if (k < 1 && sign.before) {
+      c.globalAlpha = 1 - k;
+      c.drawImage(marqueeText(sign.before), x, y, w, h);
+      c.globalAlpha = k;
+    }
+    c.drawImage(marqueeText(current), x, y, w, h);
+    c.globalAlpha = 1;
     // Les ampoules : une vague qui fait le tour ; tout clignote ensemble quand on monte dessus ou sur scène.
     const flash = t - fx.marquee < 2.4 || performer;
     c.save();
@@ -1675,6 +1783,20 @@
       sfx("larsen", x, 600, 0.45);
       fx.marquee = t;
     } else if (ground === DECK) {
+      // Pendant la fête, on ne touche plus au disque.
+      if (partying(t)) {
+        if (person.isMe && t - (talked.get("fete") ?? -9) > 3) {
+          talked.set("fete", t);
+          say("disque", 1390, 140, "Pas touche. C'est la fête.", t, { dur: 2.2, color: "#ffd98a" });
+        }
+        return;
+      }
+      // Entre 00 h 00 et 00 h 05 : la fête, pour tout le lieu (hors ligne : pour moi seul).
+      if (hourNow() < PARTY.until) {
+        if (person.isMe && !Maps.share?.("fete", { on: 1 }, true)) startParty(t, t);
+        sfx("scratch", x, 300, 0.7);
+        return;
+      }
       changes += 1;
       sfx("scratch", x, 300, 0.7);
     } else if (ground === DEV_SPOT) {
@@ -2332,9 +2454,20 @@
         }
       }
     }
+    // La fête : tout le monde danse (même ceux qui étaient assis, ou qui dormaient) ; finie, chacun reprend sa place.
+    const feast = partying(t);
+    if (party && !feast) {
+      party = null;
+      window.WorldSound?.setKafeParty?.(null);
+      say("disque", 1390, 140, "La fête est finie.", t, { dur: 2.6, color: "#ffd98a" });
+    }
+    for (const who of [BARISTA, REGULAR, READER, DEV, POET]) {
+      who.body.dance = feast;
+      if (feast) { who.body.sit = false; who.anim.asleep = 0; }
+    }
     // Le disque.
     const next = recordAt(t);
-    if (next !== record) {
+    if (next !== record && !feast) {
       const changed = record >= 0;
       record = next;
       window.WorldSound?.setRecord?.(record);
@@ -2525,6 +2658,93 @@
     return targets;
   }
 
+  // La fête de minuit, par-dessus la salle : une pénombre violette, des projecteurs de couleur qui balaient en
+  // mesure, des reflets de boule à facettes, et une pluie de confettis et d'étoiles. Tout suit l'horloge commune
+  // (aucun hasard) : chacun voit la même fête.
+  const PARTY_RGB = ["255, 90, 170", "255, 210, 62", "110, 210, 255", "140, 255, 150", "190, 130, 255"];
+  const frac = (n) => n - Math.floor(n);
+  function partyShow(ctx, t) {
+    const age = t - party.at;
+    const k = Math.min(1, age / 1.2, (PARTY.len - age) / 3);
+    if (k <= 0) return;
+    const H = Maps.H;
+    // Le battement suit le morceau lui-même (et non l'heure) : un grand coup sur chaque temps, un petit sur le contretemps.
+    const phase = (age - PARTY.first) * PARTY.bpm / 60;
+    const beat = Math.max(0, Math.cos(phase * TAU)) ** 6 + 0.45 * Math.max(0, Math.cos((phase + 0.5) * TAU)) ** 6;
+    ctx.save();
+    ctx.fillStyle = `rgba(26, 8, 48, ${0.3 * k})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "lighter";
+    PARTY_RGB.forEach((rgb, i) => {
+      const x = W * (0.1 + 0.2 * i);
+      const angle = Math.sin(t * (0.8 + i * 0.17) + i * 2.1) * 0.6;
+      const len = H * 1.25;
+      const cone = ctx.createLinearGradient(0, 0, 0, len);
+      cone.addColorStop(0, `rgba(${rgb}, ${(0.22 + 0.3 * beat) * k})`);
+      cone.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.save();
+      ctx.translate(x, -12);
+      ctx.rotate(angle);
+      ctx.fillStyle = cone;
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.lineTo(8, 0);
+      ctx.lineTo(len * 0.17, len);
+      ctx.lineTo(-len * 0.17, len);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+    // La boule à facettes : des pastilles de lumière qui glissent sur les murs.
+    for (let i = 0; i < 34; i += 1) {
+      const x = frac(i * 0.618 + t * 0.045) * W;
+      const y = frac(i * 0.381 + Math.sin(t * 0.3 + i) * 0.03) * H;
+      const r = 5 + (i % 4) * 2;
+      ctx.fillStyle = `rgba(${PARTY_RGB[i % 5]}, ${(0.16 + 0.14 * Math.sin(t * 3 + i * 1.7) ** 2) * k})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r * 1.6, r, 0.4, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+    // La pluie : trois confettis pour une étoile.
+    ctx.save();
+    for (let i = 0; i < 120; i += 1) {
+      const u = frac(i * 0.6180339);
+      const v = frac(i * 0.7548777);
+      const speed = 60 + v * 95;
+      const y = (age * speed + u * 977) % (H + 40) - 20;
+      // Au début, la pluie descend du plafond ; elle ne surgit pas au milieu de la salle.
+      if (age * speed < y) continue;
+      const x = frac(u * 7.13 + i * 0.137) * W + Math.sin(age * (1 + v) + i) * 20;
+      ctx.save();
+      ctx.translate(x, y);
+      if (i % 4 === 0) {
+        const tw = 0.6 + 0.4 * Math.sin(t * 5 + i);
+        const r = (4 + v * 5) * tw;
+        ctx.globalAlpha = k;
+        ctx.fillStyle = "#fff3a0";
+        ctx.strokeStyle = "rgba(255, 190, 60, .9)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let b = 0; b < 8; b += 1) {
+          const arm = b % 2 ? r * 0.36 : r;
+          ctx.lineTo(Math.cos(b * TAU / 8 + age) * arm, Math.sin(b * TAU / 8 + age) * arm);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.globalAlpha = 0.95 * k;
+        ctx.rotate(age * (2 + v * 4) + i);
+        ctx.scale(1, Math.cos(age * (3 + u * 4) + i));
+        ctx.fillStyle = ["#ff6fa8", "#ffd23e", "#7dd3ff", "#8dff9a", "#c59bff"][i % 5];
+        ctx.fillRect(-4, -2.5, 8, 5);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   // Passé ce seuil, le projecteur et les petits effets se peignent après la carte de lumière.
   const NIGHT_FRONT = 0.3;
   let frameDt = 0;
@@ -2573,6 +2793,7 @@
   function animateFront(ctx, t, crowd) {
     benchFront(ctx, crowd);
     railFront(ctx);
+    lampsFront(ctx, crowd, t, night());
     const dark = deep();
     if (dark > 0.01) {
       nightMap ||= buildNightMap();
@@ -2589,6 +2810,7 @@
         }
       });
     }
+    if (partying(t)) partyShow(ctx, t);
     bubbles.draw(ctx, t);
     // ↓ sur un siège libre, un objet qui sert, ou devant un client (le comptoir et la vitrine ont la flèche du bar).
     A.hints(ctx, t, crowd, [], (me) => {
@@ -2642,6 +2864,9 @@
     paintSky,
     animate,
     animateFront,
+    // La fête de minuit, lancée par quelqu'un du lieu (at : l'heure du serveur), ou déjà en cours quand j'arrive.
+    onShare(o, s, at, person, t) { if (o === "fete" && s.on) startParty(at, t); },
+    shared(props, t) { const fete = props.fete; if (fete?.s?.on) startParty(fete.at / 1000, t); },
     leave,
   });
 })();

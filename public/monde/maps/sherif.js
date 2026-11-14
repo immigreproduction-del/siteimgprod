@@ -1,6 +1,8 @@
 /* Le bureau du shérif, à Armadillo : un intérieur en 2,5D. On y entre par la porte tout au fond de la grande rue du centre :
-   on arrive à droite de la pièce, et continuer vers la droite ramène dehors.
-   Le décor est une illustration (assets/monde/sherif/salle.webp, rallongée d'un plancher par le bas). En sont découpés, pour
+   on arrive à gauche de la pièce, devant la fenêtre, et continuer vers la gauche (tout devant) ramène dehors ; le shérif sort et
+   rentre par là aussi.
+   Le décor est une illustration (assets/monde/sherif/salle.webp, rallongée d'un plancher par le bas ; les portraits des deux avis
+   de recherche y sont repeints en sépia : Mr SkyJames, avec le visuel du Kafmonde, et Fafanou). En sont découpés, pour
    repasser devant qui est derrière eux : le bureau (bureau.webp), la chaise, les barreaux, et pour bouger : la grille de la
    cellule, la lanterne. La fenêtre donne sur un vrai dehors, qui suit l'heure ; les vitres de la cellule s'éteignent la nuit.
    Toute la carte est un sol en profondeur (physics.js, zone walk auto) : ← / → de côté, ↑ / ↓ en profondeur. On passe derrière
@@ -141,7 +143,8 @@
     scale: (y) => mix(0.82, 1.25, clamp((y / K - CELL.lane) / (FRONT - CELL.lane), 0, 1)),
   };
   const laneOf = (body) => (body.hop ? body.lane : body.y);
-  const FROM_RIGHT = { x: P(1900), y: P(960), d: -1 };
+  // La porte de la rue est à gauche (le bureau est au fond de la grande rue du centre) : on arrive devant le pilier, sous la fenêtre.
+  const FROM_LEFT = { x: P(100), y: P(960), d: 1 };
 
   // Où l'on retombe d'un vrai saut.
   const bench = span(1572, 1834, 700, { seat: true });
@@ -385,7 +388,7 @@
   }
 
   // Le shérif : la même ronde que dans la rue du centre (armaville.js : période 120 s, décalage 40 s, 25 s dehors). Avant de
-  // sortir et après être rentré, il traverse la pièce. Entre les deux (77 s), un programme tiré de la ronde : le même chez tout
+  // sortir et après être rentré, il longe le mur de la fenêtre jusqu'à la porte de gauche. Entre les deux (77 s), un programme tiré de la ronde : le même chez tout
   // le monde, jamais le même deux rondes de suite. Assis : il lit (à l'envers), tamponne, boit son kafé, pique un somme. Debout :
   // il va voir les avis de recherche, secoue la grille, regarde la rue, fouille son manteau, fait les cent pas sur le tapis.
   const SH_PERIOD = 120;
@@ -394,7 +397,8 @@
   const SH_IN = SH_OUT + SH_WALK;
   const SH_LEAVE = SH_PERIOD - SH_WALK;
   const SH_CHAIR = { x: 408, y: 672 };
-  const SH_ROUTE = [[408, 680], [530, 680], [628, 772], [700, 800], [1000, 900], [2030, 900]];
+  // Sa sortie : de son fauteuil, le long du mur de la fenêtre, puis par la porte de gauche, comme les joueurs.
+  const SH_ROUTE = [[408, 680], [258, 680], [150, 812], [60, 920], [-150, 960]];
   // Debout à côté de son fauteuil, quand quelqu'un s'y est mis.
   const SH_BESIDE = { x: 486, y: 680 };
   const SH_STEP = 165;
@@ -408,6 +412,8 @@
   };
   const pathLength = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
   for (const o of Object.values(OUTINGS)) o.go = pathLength(o.path) / SH_STEP;
+  // La traversée vers la porte, au même pas : le reste de SH_WALK, il est dehors (en sortant) ou pas encore entré.
+  const SH_GO = Math.min(SH_WALK, pathLength(SH_ROUTE) / SH_STEP);
   const SEATED = ["lire", "tampon", "kafe", "lire", "tampon", "kafe", "sieste"];
   const SH_SAY = {
     lire: ["« W… A… N… » Wagon ?", "« Mort ou vif. » Non : « Mort ou neuf. »", "Je lis. Ne me dérange pas.", "Ce mot-là, je le connais. C'est… un mot.", "Il manque des lettres, dans ce journal.", "Page 3. Il y a un dessin. Enfin."],
@@ -491,8 +497,14 @@
     const sleeping = Boolean(window.WorldSky?.asleep?.("armaville-sherif", start));
     if (sleeping) return { ...SH_CHAIR, seated: true, asleep: true, moving: false, d: 1, lap, act: { kind: "nuit" }, seg: -1, since: local };
     if (local < SH_OUT) return null;
-    if (local < SH_IN) return { ...pathAt(SH_ROUTE, 1 - (local - SH_OUT) / SH_WALK), moving: true, d: -1, lap, act: { kind: "entre" }, seg: -2, since: local - SH_OUT };
-    if (local > SH_LEAVE) return { ...pathAt(SH_ROUTE, (local - SH_LEAVE) / SH_WALK), moving: true, d: 1, lap, act: { kind: "sort" }, seg: -3, since: local - SH_LEAVE };
+    if (local < SH_IN) {
+      const k = clamp((SH_IN - local) / SH_GO, 0, 1);
+      return { ...pathAt(SH_ROUTE, k), moving: k < 1, d: headingAt(SH_ROUTE, k, true), lap, act: { kind: "entre" }, seg: -2, since: local - (SH_IN - SH_GO) };
+    }
+    if (local > SH_LEAVE) {
+      const k = clamp((local - SH_LEAVE) / SH_GO, 0, 1);
+      return { ...pathAt(SH_ROUTE, k), moving: k < 1, d: k < 1 ? headingAt(SH_ROUTE, k) : -1, lap, act: { kind: "sort" }, seg: -3, since: local - SH_LEAVE };
+    }
     const acts = programFor(lap);
     let seg = acts.findIndex((a) => local < a.t1);
     if (seg < 0) seg = acts.length - 1;
@@ -595,9 +607,10 @@
   }
   // ---------- Les papiers : les lettres du bureau et les avis de recherche, qu'on lit en grand ----------
   // Une feuille par-dessus la toile. Tant qu'elle est ouverte, les touches lui reviennent : ← / → tournent, ↓ repose.
-  const paperUrl = (name) => `/assets/monde/sherif/${name}.webp?v=1`;
+  const paperUrl = (name) => `/assets/monde/sherif/${name}.webp?v=2`;
   const LETTERS = { pages: ["lettre1", "lettre2", "lettre3"], alt: ["La sommation du juge Duncan.", "La convocation du juge Duncan, adressée à Sky James.", "Une lettre de menaces anonyme, adressée à Sky James."], more: "autre lettre", lines: ["C'est pour un certain Sky. Je crois.", "Ça dit quoi ? Non. Je sais. Je vérifiais.", "Repose ça. C'est de la justice.", "Le juge écrit beaucoup. Je réponds par une croix."] };
-  const POSTERS = { pages: ["wanted1", "wanted2"], alt: ["Avis de recherche : 50 000 KP.", "Avis de recherche : 50 000 KP."], more: "autre affiche", lines: ["Si tu les croises : 50 000 KP. Pour moi.", "Je les reconnaîtrais entre mille. Sauf de face.", "Mort ou neuf, c'est écrit."] };
+  // Les deux avis : Mr SkyJames (le visuel du Kafmonde, SOURCES.sky de maps.js) et Fafanou (SOURCES.fafanou), en sépia.
+  const POSTERS = { pages: ["wanted1", "wanted2"], alt: ["Avis de recherche : Mr SkyJames, 50 000 KP.", "Avis de recherche : Fafanou, 50 000 KP."], more: "autre affiche", lines: ["Si tu les croises : 50 000 KP. Pour moi.", "Je les reconnaîtrais entre mille. Sauf de face.", "Mort ou neuf, c'est écrit.", "Le monsieur au casque, il sourit trop pour être honnête."] };
   const paper = { set: null, i: 0, held: 0, mute: 0, seen: 0, box: null, image: null, help: null };
   function paperBox() {
     if (paper.box) return paper.box;
@@ -1410,11 +1423,11 @@
       if (x >= 370 && x <= 450 && behindDesk(x, lane) && !sheriffAt(t)?.seated) A.chip(ctx, b.x, y, 1);
       else if (spotAt(b)) A.chip(ctx, b.x, y, -1);
       else if (inner && lane >= CELL.front - 3) A.chip(ctx, b.x, y, 1);
-      else if (x > 1880 && lane >= EXIT_LANE) {
-        // La rue est par là : la flèche pointe à droite.
+      else if (x < 120 && lane >= EXIT_LANE) {
+        // La rue est par là : la flèche pointe à gauche.
         ctx.save();
         ctx.translate(b.x, y);
-        ctx.rotate(-Math.PI / 2);
+        ctx.rotate(Math.PI / 2);
         A.chip(ctx, 0, 0, 1);
         ctx.restore();
       }
@@ -1437,7 +1450,7 @@
     name: "Le Bureau du shérif",
     indoor: true,
     art: {
-      salle: "/assets/monde/sherif/salle.webp?v=2",
+      salle: "/assets/monde/sherif/salle.webp?v=3",
       bureau: "/assets/monde/sherif/bureau.webp?v=2",
       chaise: "/assets/monde/sherif/chaise.webp?v=1",
       barreaux: "/assets/monde/sherif/barreaux.webp?v=1",
@@ -1448,9 +1461,9 @@
       taches1: "/assets/monde/sherif/taches1.webp?v=1",
       taches2: "/assets/monde/sherif/taches2.webp?v=1",
     },
-    spawn: FROM_RIGHT,
-    // Où armaville pose qui entre : à droite de la pièce.
-    fromCentre: FROM_RIGHT,
+    spawn: FROM_LEFT,
+    // Où armaville pose qui entre : à gauche de la pièce.
+    fromCentre: FROM_LEFT,
     surfaces,
     climbs: [ZONE],
     depth: (y, body) => (y === null ? mapDepth(body) : depthAt(body.x / K, y / K)),
@@ -1458,8 +1471,8 @@
     peopleOrder,
     afterPerson,
     exits: [
-      // Le bord droit de la pièce : la grande rue du centre d'Armadillo.
-      { side: "right", to: CENTRE, get spawn() { return Maps[CENTRE]?.returns?.sherif; }, when: (body) => body.aisle && !body.hop && laneOf(body) >= P(EXIT_LANE) },
+      // Le bord gauche de la pièce : la grande rue du centre d'Armadillo.
+      { side: "left", to: CENTRE, get spawn() { return Maps[CENTRE]?.returns?.sherif; }, when: (body) => body.aisle && !body.hop && laneOf(body) >= P(EXIT_LANE) },
     ],
     paintSky() {},
     paintBack,

@@ -11,7 +11,7 @@
    - la nuit : des étoiles immenses et la Voie lactée, le froid (de la buée devant la bouche, sauf près du
      feu), le feu de camp abandonné qui flambe, la lanterne de la charrette, les fleurs des cactus qui
      s'ouvrent, le reflet de la lune au fond du puits, un fennec derrière le rocher, une chouette dans le
-     tronc, deux yeux dans la jarre enterrée ;
+     tronc, une lueur rose dans la jarre enterrée ;
    - les bêtes : un vautour perché en haut de l'arbre mort (il s'envole quand on monte dans l'arbre et fait
      sa ronde de temps en temps), des lézards sur les pierres, un scarabée qui pousse sa boule.
    ↓ devant un objet (flèche jaune) :
@@ -2262,11 +2262,11 @@
     return `rgb(${a.map((v, j) => Math.round(lerp(v, b[j], k))).join(", ")})`;
   }
   const QUALITY = [
-    { upTo: 0.3, text: "ENCORE CRU… MAIS ÇA PASSE", color: "#fff6e8", sound: "pop", food: 5 },
-    { upTo: 0.75, text: "TIÈDE ET TOUT MOU", color: "#fbe7c0", sound: "slurp", food: 6 },
-    { upTo: 1.2, text: "PARFAIT, DORÉ ET FONDANT !", color: "#ffd36b", sound: "slurp", food: 10 },
-    { upTo: 1.55, text: "BIEN GRILLÉ, CROUSTILLANT", color: "#e9a35a", sound: "crunch", food: 7 },
-    { upTo: 99, text: "BEURK. DU CHARBON.", color: "#b8b0aa", sound: "crunch", food: 2 },
+    { upTo: 0.3, text: "ENCORE CRU… MAIS ÇA PASSE", color: "#fff6e8", sound: "pop", food: 6 },
+    { upTo: 0.75, text: "TIÈDE ET TOUT MOU", color: "#fbe7c0", sound: "slurp", food: 8 },
+    { upTo: 1.2, text: "PARFAIT, DORÉ ET FONDANT !", color: "#ffd36b", sound: "slurp", food: 12 },
+    { upTo: 1.55, text: "BIEN GRILLÉ, CROUSTILLANT", color: "#e9a35a", sound: "crunch", food: 9 },
+    { upTo: 99, text: "BEURK. DU CHARBON.", color: "#b8b0aa", sound: "crunch", food: 3 },
   ];
   const quality = (r) => QUALITY.find((q) => r <= q.upTo);
   const sayAbove = (person, text, t, opts) => note(`mallow-${person.id}`, person.body.x, person.body.y - 112, text, t, opts);
@@ -2322,11 +2322,16 @@
     if (q.food >= 10) burst("spark", s.mouth[0], s.mouth[1] - 6, 8, t, { spread: 70, up: 50, area: 8 });
     if (q.food <= 2) burst("smoke", s.mouth[0], s.mouth[1], 4, t, { spread: 20, up: 20, area: 4 });
     if (!person.isMe) return;
+    // Un petit apport (3 à 12 points de faim sur 100), une fois toutes les 4 minutes : le reste du temps,
+    // c'est juste bon. Le délai ne part pas si la faim est déjà pleine (rien de gagné, rien de perdu).
     let last = 0;
     try { last = Number(localStorage.getItem(MALLOW_STORE)) || 0; } catch {}
+    const needs = window.WorldNeeds?.state;
+    if (needs?.ready && needs.food >= 99) return;
     if (Date.now() - last < MALLOW_EVERY) return;
     try { localStorage.setItem(MALLOW_STORE, String(Date.now())); } catch {}
     Maps.nourish?.({ f: q.food });
+    note(`mallow-faim-${person.id}`, person.body.x, person.body.y - 132, `+${q.food} FAIM`, t, { color: "#ffd36b", dur: 1.8 });
   }
 
   // La chaleur au point (x, y) : forte au cœur des flammes, nulle à une vingtaine d'unités.
@@ -3309,7 +3314,7 @@
   }
 
   // Les yeux dans le noir : la chouette dans le tronc (grands ouverts si on vient de toquer), le fennec derrière
-  // son rocher, et ce qui vit dans la jarre enterrée (qui ouvre l'œil quand on tape du pied au-dessus).
+  // son rocher, et la lueur rose au fond de la jarre enterrée (elle s'avive quand on tape du pied au-dessus ; plus d'yeux).
   function eyes(c, t, on) {
     const blink = (seed) => ((t + seed) % 4.2 < 0.14 ? 0.15 : 1);
     const pair = (x, y, gap, r, open, color) => {
@@ -3337,7 +3342,6 @@
     }
     const tapped = t - buriedAt < 4 && t >= buriedAt;
     glow(c, BURIED_MOUTH[0], BURIED_MOUTH[1], tapped ? 16 : 11, (tapped ? 0.45 : 0.25) * on, PINK_LIGHT);
-    pair(BURIED_MOUTH[0], BURIED_MOUTH[1], 4.4, tapped ? 2.8 : 2.1, blink(2.6) * (tapped ? 1 : 0.8), "#ff6a8a");
     c.restore();
   }
 

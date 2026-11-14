@@ -750,7 +750,8 @@
     button.dataset.action = action;
     const place = Bar.counter(world.map.bar?.menu);
     $("#mondeActionLabel").textContent = action === "bar" ? place.title : action === "dj" ? "Cabine du DJ" : `Trinquer avec ${partner.name}`;
-    $("#mondeActionKey").textContent = action === "tchin" ? "T" : "↓";
+    // Un comptoir où l'on commande avec ↑ (bar.up : le saloon, le chalet) l'annonce avec la bonne touche.
+    $("#mondeActionKey").textContent = action === "tchin" ? "T" : action === "bar" && world.map.bar?.up ? "↑" : "↓";
     const icon = $("#mondeActionIcon").getContext("2d");
     icon.setTransform(1, 0, 0, 1, 0, 0);
     icon.clearRect(0, 0, 48, 48);
@@ -862,20 +863,20 @@
   function receiptUntil(receipt) {
     try {
       const paid = JSON.parse(atob(receipt.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")));
-      // Un produit du sac (« sac-… ») ne reste que 2 minutes en main.
-      return paid.iat * 1000 + (String(paid.item).startsWith("sac-") ? 120 : Hud.state.rules.drinkSeconds) * 1000;
+      // Un produit du sac (« sac-… ») ne reste que 10 à 30 secondes en main, selon sa taille.
+      return paid.iat * 1000 + (String(paid.item).startsWith("sac-") ? bagSeconds(String(paid.item).slice(4)) : Hud.state.rules.drinkSeconds) * 1000;
     } catch {
       return 0;
     }
   }
 
-  // Un produit du sac, mangé ou bu : le serveur online le met 2 minutes dans la main, vu de tout le lieu (son reçu
+  // Un produit du sac, mangé ou bu : le serveur online le met 10, 20 ou 30 secondes dans la main (selon sa taille, inventaire.js), vu de tout le lieu (son reçu
   // revient par « gifted » et le suit d'un lieu à l'autre). Hors ligne, il reste dans ma main ici seulement.
-  const BAG_SECONDS = 120;
+  const bagSeconds = (id) => Inventory?.seconds(id) || 30;
   function holdFromBag(id) {
     // Tout de suite dans ma main (pas de double clic qui mangerait deux produits) ; le serveur le redit à tout le lieu.
     const now = performance.now();
-    world.me.drink = { i: `sac-${id}`, at: now, until: now + BAG_SECONDS * 1000, serve: 0, ready: 0 };
+    world.me.drink = { i: `sac-${id}`, at: now, until: now + bagSeconds(id) * 1000, serve: 0, ready: 0 };
     if (world.online) send({ t: "sac", i: id });
   }
 

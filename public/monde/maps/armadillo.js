@@ -18,8 +18,8 @@
    le patient attend en gémissant (et joue de l'harmonica la nuit), un cowboy passe en faisant sonner ses éperons, le tatou
    sort de sous le porche, les boules d'herbe sèche roulent avec le vent, les vautours tournent, les corbeaux gardent la
    citerne, la chaleur fait onduler les mesas ; la nuit, les fenêtres s'allument et un coyote hurle sur la mesa.
-   Le bord droit mène au bord droit du centre-ville (armaville, la flèche CENTRE, au bout de la plateforme).
-   Le passage au fond de la plateforme, sous la citerne, mène à la gare d'Armadillo (la flèche GARE).
+   Le bord droit mène au bord droit du centre-ville (armaville, la flèche CENTRE, au bout de la plateforme). La zone se
+   parcourt en ligne (Sahara ↔ Dispensaire ↔ centre ↔ gare) : d'ici, plus de passage direct vers la gare, on y va par le centre.
    Le son : sound.js, ambiance « armadillo » (vent, cigales ou grillons, harmonica au loin, coyote). */
 (() => {
   "use strict";
@@ -61,8 +61,6 @@
   const STAIRS = { x1: 562, x2: 806 };
   const DECK = { x1: 1158, x2: 1672, back: 664, front: 698 };
   const STEP = { x1: 1388, x2: 1454 };
-  // Le passage vers la gare, au fond de la plateforme : on la remonte (↑) et l'on arrive dans le coin de la gare.
-  const PASSAGE = { x1: 1240, x2: 1290, back: 630, exit: 640 };
   const FRONT = 936;
   // Le pied du soubassement, de la clôture, du poteau et de la plateforme : le fond de la terre.
   const DIRT = [[0, 694], [50, 700], [150, 748], [1110, 748], [1170, 724], [1320, 724], [1346, 738], [1394, 738], [1420, 724], [1672, 724]];
@@ -83,7 +81,7 @@
     if (inStairs(x)) return PORCH.back;
     if (inStep(x)) return DECK.back;
     if (inPorch(x) && lane <= PORCH.front + 1) return PORCH.back;
-    if (inDeck(x) && lane <= DECK.front + 1) return x >= PASSAGE.x1 && x <= PASSAGE.x2 ? PASSAGE.back : DECK.back;
+    if (inDeck(x) && lane <= DECK.front + 1) return DECK.back;
     return dirtBack(x);
   }
   // Le niveau d'une profondeur à cette abscisse.
@@ -1262,7 +1260,7 @@
     // Un coyote hurle sur la mesa, la nuit, toutes les 26 s.
     const howl = Math.floor(t / 26);
     if (howl !== lastHowl) {
-      if (lastHowl !== null && n > 0.5) sfx("hurlement", 1560, 330, 0.7);
+      if (lastHowl !== null && n > 0.5) sfx("hurlement", COYOTE.x, COYOTE.y, 0.7);
       lastHowl = howl;
     }
 
@@ -1382,51 +1380,180 @@
     }
   }
 
-  // Le coyote, assis sur la crête de la mesa : la nuit seulement ; il lève la tête pour hurler.
+  // Le coyote, assis sur la crête de la mesa de droite : la nuit seulement. Ses pattes et sa queue sont posées sur la
+  // crête relevée sur l'illustration (y ≈ 328 sous lui) ; il respire, remue la queue, tourne la tête, bouge une oreille,
+  // et toutes les 26 s lève le museau et ouvre la gueule pour hurler. Cerné d'encre comme le décor.
+  const COYOTE = { x: 1562, y: 329, s: 1.15 };
+  const coyoteEye = { x: 0, y: 0 };
   function coyote(c, t, n) {
+    coyoteEye.x = 0;
     if (n < 0.35) return;
     const local = t % 26;
-    const raise = local < 3 ? Math.sin(local / 3 * Math.PI) : 0;
+    const raise = local < 3.4 ? Math.sin(local / 3.4 * Math.PI) : 0;
+    const open = local > 0.5 && local < 2.9 ? Math.sin((local - 0.5) / 2.4 * Math.PI) : 0;
+    // Hors du hurlement : il regarde la plaine, puis la lune, et une oreille tressaille de temps en temps.
+    const look = raise > 0 ? 0 : Math.sin(t * 0.35) * 0.12 + (Math.sin(t * 0.11) > 0.5 ? 0.1 : 0);
+    const flick = Math.max(0, Math.sin(t * 2.3)) ** 24;
+    const breath = Math.sin(t * 2.1) * 0.6;
+    const wag = Math.sin(t * 1.4) * 0.12 + Math.sin(t * 3.1) * 0.04;
+    const INK = "#1c1424";
+    const FUR = "#8a7260";
+    const DARK = "#6a5446";
+    const PALE = "#d8c3a2";
     c.save();
     c.globalAlpha = smooth(0.35, 0.6, n);
-    c.translate(1576, 322);
-    c.fillStyle = "#1c1424";
-    // La queue touffue, posée derrière lui.
+    c.translate(COYOTE.x, COYOTE.y);
+    c.scale(COYOTE.s, COYOTE.s);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    c.strokeStyle = INK;
+    c.lineWidth = 2;
+    // L'ombre sous lui, sur la roche.
+    c.fillStyle = "rgba(40, 20, 30, .35)";
     c.beginPath();
-    c.moveTo(-12, -5);
-    c.quadraticCurveTo(-24, -9, -31, 0);
-    c.quadraticCurveTo(-22, 2, -12, 0);
-    c.closePath();
+    c.ellipse(-6, 0.5, 22, 2.6, 0, 0, TAU);
     c.fill();
-    // Le corps assis : arrière-train rond, dos qui monte, poitrail, pattes avant droites.
-    c.beginPath();
-    c.moveTo(3, -25);
-    c.quadraticCurveTo(10, -18, 9, -8);
-    c.lineTo(10, 0);
-    c.lineTo(5, 0);
-    c.lineTo(4, -8);
-    c.quadraticCurveTo(0, -3, -4, 0);
-    c.lineTo(-14, 0);
-    c.quadraticCurveTo(-17, -9, -10, -15);
-    c.quadraticCurveTo(-4, -21, -1, -27);
-    c.closePath();
-    c.fill();
-    // La tête : grandes oreilles pointues, long museau ; elle se lève pour hurler.
+    // La queue touffue, posée sur la roche derrière lui, le bout qui pend au bord de la falaise : elle remue.
     c.save();
-    c.translate(2, -27);
-    c.rotate(-0.1 - raise * 0.85);
+    c.translate(-15, -3);
+    c.rotate(-0.18 + wag);
+    c.fillStyle = FUR;
     c.beginPath();
-    c.moveTo(-3, 4);
-    c.lineTo(-5, -3);
-    c.lineTo(-5, -12);
-    c.lineTo(-1, -5);
-    c.lineTo(1, -12);
-    c.lineTo(3, -4);
-    c.quadraticCurveTo(10, -4, 17, 0);
-    c.lineTo(15, 2.5);
-    c.quadraticCurveTo(8, 3, 4, 6);
+    c.moveTo(2, -3);
+    c.quadraticCurveTo(-10, -7, -21, 0);
+    c.quadraticCurveTo(-24, 3.5, -19, 3.5);
+    c.quadraticCurveTo(-8, 4, 2, 3);
     c.closePath();
     c.fill();
+    c.stroke();
+    c.fillStyle = INK;
+    c.beginPath();
+    c.moveTo(-17, -1.5);
+    c.quadraticCurveTo(-23, 0, -21, 3.2);
+    c.quadraticCurveTo(-19, 3.5, -16, 3);
+    c.closePath();
+    c.fill();
+    c.restore();
+    // La patte avant de l'autre côté, un peu en retrait.
+    c.fillStyle = DARK;
+    c.beginPath();
+    c.roundRect(3, -12, 3.6, 12, 1.5);
+    c.fill();
+    c.stroke();
+    // Le corps assis : l'arrière-train rond, le dos qui monte, le poitrail, la patte avant droite.
+    c.fillStyle = FUR;
+    c.beginPath();
+    c.moveTo(-18, -1);
+    c.quadraticCurveTo(-22, -14, -11, -21 - breath * 0.3);
+    c.quadraticCurveTo(-4, -26 - breath * 0.5, 0, -33);
+    c.lineTo(8, -31);
+    c.quadraticCurveTo(12 + breath * 0.4, -22, 11, -13);
+    c.lineTo(11.5, -1);
+    c.quadraticCurveTo(12.5, 0.5, 14, 0.5);
+    c.lineTo(7, 0.5);
+    c.lineTo(7.2, -11);
+    c.quadraticCurveTo(4, -7, 1, -3);
+    c.lineTo(4, 0.5);
+    c.lineTo(-14, 0.5);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    // La cuisse repliée, et le poitrail clair.
+    c.lineWidth = 1.3;
+    c.beginPath();
+    c.arc(-8, -7.5, 8, Math.PI * 0.95, Math.PI * 2.05);
+    c.stroke();
+    c.fillStyle = PALE;
+    c.beginPath();
+    c.moveTo(4, -30);
+    c.quadraticCurveTo(10.5 + breath * 0.4, -22, 9.5, -13);
+    c.quadraticCurveTo(6, -17, 4, -30);
+    c.closePath();
+    c.fill();
+    // La tête : grandes oreilles pointues, long museau. Elle se lève pour hurler, la gueule s'ouvre.
+    c.save();
+    c.translate(4, -31);
+    c.rotate(-0.08 + look - raise * 0.95);
+    c.lineWidth = 2;
+    // La mâchoire du bas, sous la tête : elle s'ouvre (le dedans de la gueule entre les deux).
+    c.save();
+    c.translate(6, 1);
+    c.rotate(open * 0.45);
+    c.fillStyle = "#5a2a30";
+    c.beginPath();
+    c.moveTo(0, -2.5);
+    c.lineTo(12, -3.2);
+    c.lineTo(12, -1);
+    c.lineTo(0, 1);
+    c.closePath();
+    c.fill();
+    c.fillStyle = FUR;
+    c.beginPath();
+    c.moveTo(-2, -1);
+    c.lineTo(11.5, -1.6);
+    c.quadraticCurveTo(12, 0.5, 10, 0.8);
+    c.quadraticCurveTo(4, 2.5, -3, 3);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+    // L'oreille de derrière, puis la tête.
+    c.fillStyle = DARK;
+    c.beginPath();
+    c.moveTo(-4, -6);
+    c.lineTo(-7.5, -16 - flick * 2);
+    c.lineTo(-1, -9);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = FUR;
+    c.beginPath();
+    c.moveTo(-4, 4);
+    c.quadraticCurveTo(-7, -2, -4, -7);
+    c.lineTo(-1, -17);
+    c.lineTo(3.5, -8.5);
+    c.quadraticCurveTo(9, -8, 15, -4.5);
+    c.quadraticCurveTo(18.5, -3.6, 18.5, -2.2);
+    c.quadraticCurveTo(14, -0.6, 7, 0);
+    c.quadraticCurveTo(2, 4, -4, 4);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    // Le dedans de l'oreille, la joue claire, la truffe, l'œil.
+    c.fillStyle = "#b08470";
+    c.beginPath();
+    c.moveTo(-1.2, -14);
+    c.lineTo(1.6, -9);
+    c.lineTo(-2.2, -8.5);
+    c.closePath();
+    c.fill();
+    c.fillStyle = PALE;
+    c.beginPath();
+    c.moveTo(3, 1.5);
+    c.quadraticCurveTo(8, -2.5, 14, -1);
+    c.quadraticCurveTo(8, 0.5, 3, 1.5);
+    c.closePath();
+    c.fill();
+    c.fillStyle = INK;
+    c.beginPath();
+    c.ellipse(18, -2.8, 1.6, 1.3, 0, 0, TAU);
+    c.fill();
+    c.beginPath();
+    if (raise > 0.3) {
+      // Les yeux plissés pendant le hurlement.
+      c.lineWidth = 1.1;
+      c.moveTo(4.4, -5.6);
+      c.quadraticCurveTo(6, -6.8, 7.6, -5.8);
+      c.stroke();
+    } else {
+      c.ellipse(6, -5.4, 1.2, 1.5, 0, 0, TAU);
+      c.fill();
+    }
+    // Où est l'œil sur la carte (illustration) : la lueur de la nuit s'y pose (light).
+    const turn = -0.08 + look - raise * 0.95;
+    coyoteEye.x = COYOTE.x + COYOTE.s * (4 + 6 * Math.cos(turn) + 5.4 * Math.sin(turn));
+    coyoteEye.y = COYOTE.y + COYOTE.s * (-31 + 6 * Math.sin(turn) - 5.4 * Math.cos(turn));
+    coyoteEye.closed = raise > 0.3;
     c.restore();
     c.restore();
   }
@@ -1651,8 +1778,8 @@
         glow(c, ex, ey, 7, 0.9 * on * peek, EYES);
         glow(c, ex + 12, ey, 7, 0.9 * on * peek, EYES);
       }
-      // Les yeux du coyote.
-      glow(c, 1583, 296, 3.5, 0.8 * on, EYES);
+      // L'œil du coyote (il suit sa tête ; fermé pendant qu'il hurle).
+      if (coyoteEye.x && !coyoteEye.closed) glow(c, coyoteEye.x, coyoteEye.y, 3.5, 0.8 * on, EYES);
       c.restore();
       // Le verre allumé (la porte ouverte n'a plus ses carreaux), puis la lueur qui déborde autour.
       const glass = art().vitres;
@@ -2021,46 +2148,49 @@
     c.restore();
   }
 
-  // « AH » : des cailloux et quelques brins d'herbe sèche, posés comme par hasard. Vu de biais, il faut le chercher.
+  // « AH » : des cailloux et quelques brins d'herbe sèche, posés comme par hasard. Couché dans la perspective du sol
+  // (écrasé en hauteur, penché comme un italique), de la couleur du sable : il faut le chercher.
   function pebbledAH(c) {
     let seed = 41;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    // Les traits de chaque lettre (largeur 40, hauteur 30, couchées sur le sol), empattements compris.
+    // Les traits de chaque lettre (largeur 40, hauteur 30, dessinées à plat), empattements compris.
     const strokes = [[0, 30, 16, 0], [16, 0, 32, 30], [7, 18, 25, 18], [-5, 30, 6, 30], [26, 30, 38, 30],
       [52, 0, 52, 30], [80, 0, 80, 30], [52, 15, 80, 15], [46, 0, 58, 0], [74, 0, 86, 0], [46, 30, 58, 30], [74, 30, 86, 30]];
+    // Du dessin à plat au sol vu de biais : plus étroit, écrasé de moitié, le haut des lettres poussé vers la droite.
+    const flat = (x, y) => [x * 0.8 + (30 - y) * 0.3, y * 0.52 + x * 0.025];
     c.save();
-    c.translate(238, 858);
+    c.translate(244, 866);
     c.lineJoin = "round";
     c.lineCap = "round";
     for (const [x1, y1, x2, y2] of strokes) {
-      const n = Math.max(2, Math.round(Math.hypot(x2 - x1, (y2 - y1) * 1.6) / 6.5));
+      const n = Math.max(2, Math.round(Math.hypot(x2 - x1, (y2 - y1) * 1.6) / 5.2));
       for (let i = 0; i <= n; i += 1) {
         const bar = y1 === y2 && x2 - x1 > 15;
-        if (!bar && rnd() < 0.1) continue;
+        if (!bar && rnd() < 0.05) continue;
         const k = i / n;
-        const x = x1 + (x2 - x1) * k + (rnd() - 0.5) * 3;
-        const y = y1 + (y2 - y1) * k + (rnd() - 0.5) * 2;
-        if (!bar && rnd() < 0.2) {
-          c.strokeStyle = "#8d6a30";
-          c.lineWidth = 0.9;
+        const [x, y] = flat(x1 + (x2 - x1) * k + (rnd() - 0.5) * 2.4, y1 + (y2 - y1) * k + (rnd() - 0.5) * 1.6);
+        if (!bar && rnd() < 0.12) {
+          c.strokeStyle = "rgba(141, 106, 48, .7)";
+          c.lineWidth = 0.8;
           for (let b = -1; b <= 1; b += 1) {
             c.beginPath();
             c.moveTo(x, y + 1);
-            c.quadraticCurveTo(x + b * 1.5, y - 3, x + b * 3.2, y - 5 - rnd() * 2);
+            c.quadraticCurveTo(x + b * 1.2, y - 2.5, x + b * 2.6, y - 4 - rnd() * 1.5);
             c.stroke();
           }
           continue;
         }
-        const r = 1.7 + rnd() * 1.5;
-        c.fillStyle = "rgba(90, 50, 20, .25)";
+        // Des cailloux plats, à peine plus sombres que le sable.
+        const r = 1.3 + rnd() * 1.1;
+        c.fillStyle = "rgba(90, 50, 20, .14)";
         c.beginPath();
-        c.ellipse(x + 0.7, y + 1, r * 1.2, r * 0.45, 0, 0, TAU);
+        c.ellipse(x + 0.6, y + 0.7, r * 1.15, r * 0.35, 0, 0, TAU);
         c.fill();
-        c.fillStyle = rnd() < 0.5 ? "#7f5f50" : "#94725c";
-        c.strokeStyle = "rgba(42, 28, 34, .5)";
-        c.lineWidth = 0.7;
+        c.fillStyle = rnd() < 0.5 ? "#a8805f" : "#b48c69";
+        c.strokeStyle = "rgba(42, 28, 34, .28)";
+        c.lineWidth = 0.6;
         c.beginPath();
-        c.ellipse(x, y, r, r * 0.65, rnd(), 0, TAU);
+        c.ellipse(x, y, r, r * 0.5, (rnd() - 0.5) * 0.4, 0, TAU);
         c.fill();
         c.stroke();
       }
@@ -2104,8 +2234,8 @@
       c.stroke();
       Ink.signText(c, "GRAND ERG", -6, 22, { size: 14, color: "#fff2c4", seed: 33 });
       c.restore();
-      // Les flèches : au pied du passage, la gare ; au bout de la plateforme, à droite, le centre.
-      for (const [x, y, word] of [[1206, 666, "GARE"], [1640, 728, "CENTRE"]]) {
+      // La flèche du bout de la plateforme, à droite : le centre (la seule suite de la zone d'ici ; la gare est après lui).
+      for (const [x, y, word] of [[1640, 728, "CENTRE"]]) {
         c.save();
         c.translate(x, y);
         c.fillStyle = "#6a4426";
@@ -2127,12 +2257,21 @@
         Ink.signText(c, word, -6, -72, { size: 15, color: "#fff2c4", seed: 37 });
         c.restore();
       }
-      // « FRAGILE » au pochoir sur la caisse.
+      // « FRAGILE » au pochoir sur la face de la caisse de droite (x 1318–1352, vue de face : pas de biais), tenu
+      // dans sa largeur, à hauteur du panneau : il ne déborde ni sur la caisse de gauche ni sur le poteau.
       c.save();
-      c.translate(1324, 640);
-      c.rotate(-0.02);
-      c.globalAlpha = 0.75;
-      Ink.signText(c, "FRAGILE", 0, 0, { size: 11, color: "#c23a2a", seed: 39 });
+      c.translate(1335, 641);
+      c.font = '700 12px "Monde Oswald", Impact, sans-serif';
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.scale(Math.min(1, 28 / c.measureText("FRAGILE").width), 1);
+      c.globalAlpha = 0.85;
+      c.lineJoin = "round";
+      c.lineWidth = 2;
+      c.strokeStyle = "rgba(42, 20, 16, .6)";
+      c.strokeText("FRAGILE", 0, 0.5);
+      c.fillStyle = "#c23a2a";
+      c.fillText("FRAGILE", 0, 0.5);
       c.restore();
       // L'enseigne du porche porte son nom : l'ancien est repeint.
       c.save();
@@ -2173,8 +2312,6 @@
       { side: "left", to: "sahara", spawn: { x: 1240, y: 518, d: -1 } },
       // Le bord droit : le centre d'Armadillo, sur les ornières de sa rue, à droite.
       { side: "right", to: "armaville", spawn: { x: 1240, y: 665, d: -1 } },
-      // Le passage : la gare d'Armadillo, dans son coin du fond.
-      { side: "top", aisle: true, to: "armagare", x1: P(PASSAGE.x1), x2: P(PASSAGE.x2), y: P(PASSAGE.exit), spawn: { x: 899, y: 428, d: -1 } },
     ],
     paintSky() {},
     animateSky,

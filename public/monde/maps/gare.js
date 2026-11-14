@@ -1204,12 +1204,15 @@
   // ---------- Les pigeons ----------
 
   const PIGEONS = [
-    { home: [352, 712], perch: [300, 393] },
-    { home: [560, 716], perch: [430, 282] },
-    { home: [604, 706], perch: [742, 313] },
-    { home: [1080, 708], perch: [1110, 331] },
-    { home: [1150, 714], perch: [1236, 331] },
-    { home: [1500, 712], perch: [1600, 165] },
+    // perch : où se posent les pattes (px de l'illustration), relevé sur le vrai dessus de chaque support :
+    // les caisses du kiosque, le rebord rose de la gare, la main courante de la terrasse, celle de la passerelle
+    // (deux fois) et le haut arrondi du mur rose.
+    { home: [352, 712], perch: [300, 385] },
+    { home: [560, 716], perch: [430, 280] },
+    { home: [604, 706], perch: [742, 337] },
+    { home: [1080, 708], perch: [1110, 346] },
+    { home: [1150, 714], perch: [1236, 346] },
+    { home: [1500, 712], perch: [1616, 156] },
   ].map((p, i) => ({ ...p, i, mode: "ground", at: -99, x: p.home[0], y: p.home[1], d: i % 2 ? 1 : -1 }));
 
   function scare(pigeon, t) {

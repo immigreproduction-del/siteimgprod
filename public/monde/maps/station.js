@@ -21,12 +21,14 @@
    conversations ne se répètent pas (un paquet battu sur l'horloge commune). La liftière veille dans sa cabine.
    La nuit (sky.js), chacun va se coucher à son heure : les terrasses se vident, un couche-tard monte parfois seul,
    et la liftière somnole.
-   Ce qui sert (↓, la flèche jaune le dit) : la porte du chalet (↓ devant elle : on entre,
+   Ce qui sert (↓, la flèche jaune le dit) : la porte du chalet (↑ au pied des marches, qui sont en légère profondeur
+   comme au Supermarché : on les monte vers le fond, et ↑ encore en haut, on entre ; ↓ redescend. On longe la façade
+   au pied des marches sans les monter ; vers
    maps/chalet.js), les tables des terrasses (un chocolat chaud), les parasols (on y rebondit, leur neige
    tombe), les fenêtres, les jardinières et les lanternes du balcon, les cheminées, le réverbère, le grand sapin, la
    barrière, le panneau des pistes, la cabine, le siège, et la neige elle-même (un ange). S'asseoir (↓) : les
-   terrasses, le balcon, les marches, les cheminées, le réverbère, le toit de la cabine, le haut de la roue.
-   Chemins : neige → marches → porte ; neige → terrasses (saut) → parasols (rebond) → balcon → toit → cheminées ;
+   terrasses, le balcon, les cheminées, le réverbère, le toit de la cabine, le haut de la roue.
+   Chemins : neige → marches (↑) → porte ; neige → terrasses (saut) → parasols (rebond) → balcon → toit → cheminées ;
    neige → escalier → plateforme → toit de la cabine → roue. Le bord gauche mène aux Pistes de ski (« piste »). */
 (() => {
   "use strict";
@@ -72,9 +74,22 @@
   // Le bord droit est repoussé (walls) pour que les sièges sortent avec leurs passagers : un mur invisible très
   // haut arrête ceux qui marchent, comme le bord habituel.
   const WALL = span(W - 14, W + 700, -3000, { solid: true });
-  const STEP_1 = span(250, 380, 632, { seat: true });              // les marches de la porte
-  const STEP_2 = span(255, 375, 618, { seat: true });
   const PORCH = span(262, 368, 604, { seat: true, keep: true });    // le perron, devant la porte
+  // Les marches de la porte, en légère profondeur (2,5D, physics.js : zone walk) : on passe devant au pied sans
+  // les monter ; ↑ au pied y entre et monte vers la porte (on rapetisse un peu, depth), ↓ redescend, ← → de côté
+  // entre les rampes. En haut, ↑ encore pousse la porte (la sortie « top » vers le chalet). STEPS : le sol prêté aux
+  // pieds dans l'escalier (hors de surfaces : personne n'y tombe dessus).
+  const STEPS = span(252, 378, GROUND_Y);
+  const ENTRY = {
+    walk: true, x1: 252, x2: 378, y1: PORCH.y1, y2: GROUND_Y, floor: STEPS,
+    edges: (y) => {
+      const k = clamp((GROUND_Y - y) / (GROUND_Y - PORCH.y1), 0, 1);
+      return [252 + 10 * k, 378 - 10 * k];
+    },
+  };
+  const ENTRY_SHRINK = 0.07;
+  const entryDepth = (y) => 1 - ENTRY_SHRINK * clamp((GROUND_Y - y) / (GROUND_Y - PORCH.y1), 0, 1);
+  const DOOR_GAP = [290, 350];   // ↑ en haut des marches, entre ces x : on entre
   const TERRACE_L = span(8, 206, 588, { seat: true, keep: true });  // les terrasses, derrière leur barrière
   const TERRACE_R = span(410, 600, 588, { seat: true, keep: true });
   const PARASOL_L = path([[70, 497], [138, 455], [209, 497]], { bounce: 860 });
@@ -88,7 +103,7 @@
   const STAIRS = slope(1042, 533, 1150, GROUND_Y, { stairs: true, seat: true });
   const BOOTH_ROOF = span(872, 997, 408, { seat: true });
   const WHEEL_TOP = span(892, 1158, 316, { seat: true });
-  const SNOWY = new Set([GROUND, STEP_1, STEP_2, PORCH, BALCONY, ...ROOF, CHIMNEY_L, CHIMNEY_R, DECK, BOOTH_ROOF, WHEEL_TOP, LAMP_TOP, ...PARASOL_L, ...PARASOL_R]);
+  const SNOWY = new Set([GROUND, STEPS, PORCH, BALCONY, ...ROOF, CHIMNEY_L, CHIMNEY_R, DECK, BOOTH_ROOF, WHEEL_TOP, LAMP_TOP, ...PARASOL_L, ...PARASOL_R]);
 
   // ---------- Le télésiège ----------
 
@@ -162,7 +177,7 @@
   const inBoard = (u) => u >= BOARD[0] && u <= BOARD[1];
 
   const surfaces = [
-    GROUND, WALL, STEP_1, STEP_2, PORCH, TERRACE_L, TERRACE_R, ...PARASOL_L, ...PARASOL_R, BALCONY, ...ROOF, CHIMNEY_L, CHIMNEY_R,
+    GROUND, WALL, PORCH, TERRACE_L, TERRACE_R, ...PARASOL_L, ...PARASOL_R, BALCONY, ...ROOF, CHIMNEY_L, CHIMNEY_R,
     LAMP_TOP, DECK, STAIRS, BOOTH_ROOF, WHEEL_TOP, ...CHAIRS,
   ];
 
@@ -1246,6 +1261,15 @@
       if (c.part === "down" && c.seatX > W + 40) ride.go = true;
     }
   }
+  // Debout sur le perron (en sortant du chalet, ou d'un saut) : on est en haut des marches, dans leur profondeur,
+  // pour que ↓ redescende vers nous au lieu de rouvrir la porte. Mon état part avec le drapeau climb : les autres suivent.
+  function porchToSteps(me) {
+    const b = me.body;
+    if (b.ground !== PORCH || b.sit || b.climb || Math.abs(b.vy) > 1) return;
+    const [lo, hi] = ENTRY.edges(PORCH.y1);
+    const x = clamp(b.x, lo, hi);
+    Object.assign(b, { climb: true, aisle: true, hop: false, ground: STEPS, x, y: PORCH.y1, lane: PORCH.y1, prevX: x, prevY: PORCH.y1, vx: 0, vy: 0 });
+  }
   // Qui est sur un siège qui repasse derrière la roue (ou repart par le câble du fond).
   const behindWheel = (person, t) => {
     const k = chairOf(person.body);
@@ -1503,6 +1527,7 @@
     const cold = A.night();
     const me = crowd.find((p) => p.isMe);
     if (me) myLift(me, t);
+    if (me) porchToSteps(me);
     makeCuts();
 
     drawSnow(ctx, t, false);
@@ -1779,6 +1804,12 @@
     const k = chairOf(b);
     if (k !== null && b.x > W - 10 && chairAt(k, t).part === "up") caption(ctx, "Ton siège arrive à la Station…");
     if (k !== null && chairAt(k, t).part !== "up" && chairAt(k, t).part !== "front") caption(ctx, "Tu redescends. Accroche-toi.");
+    // Les marches de la porte : ↑ au pied (on monte) et en haut devant la porte (on entre).
+    if (Maps[CHALET_TO]?.name && Math.abs(b.vx) < 60 && !b.sit && !b.hop && b.x >= DOOR_GAP[0] && b.x <= DOOR_GAP[1]
+      && ((b.ground === GROUND && !b.climb) || (b.aisle && b.y <= PORCH.y1 + 1))) {
+      A.chip(ctx, b.x, b.y - topOf(me) * (b.aisle ? entryDepth(b.y) : 1) - 26 + Math.sin(t * 6) * 4, -1);
+      return;
+    }
     const spot = spotFor(b);
     if (!spot) return;
     if (spot.id === "embarquer" && !boardable(b, t)) return;
@@ -1837,9 +1868,15 @@
         get spawn() { return Maps[LIFT_TO]?.boardDown; },
         get y() { return ride.go ? -1e6 : 1e9; },
       },
-      // Le chalet : ↓ devant la porte, on entre (maps/chalet.js).
+      // Le chalet : en haut des marches, ↑ pousse la porte (maps/chalet.js). maskUp : ↑ encore tenu à l'arrivée ne
+      // fait pas ressortir aussitôt par la porte d'en face.
+      { side: "top", aisle: true, maskUp: true, x1: DOOR_GAP[0], x2: DOOR_GAP[1], y: PORCH.y1 + 1, to: CHALET_TO, get spawn() { return Maps[CHALET_TO]?.fromStation || Maps[CHALET_TO]?.spawn; } },
+      // Et ↓ debout sur le perron (le seul instant où l'on y est hors des marches : porchToSteps), comme avant.
       { door: { x: 320, y: 604, w: 70 }, to: CHALET_TO, get spawn() { return Maps[CHALET_TO]?.fromStation || Maps[CHALET_TO]?.spawn; } },
     ],
+    climbs: [ENTRY],
+    // Dans les marches de la porte, on rapetisse un peu en montant vers elle.
+    depth: (y) => (y === null ? 1 : entryDepth(y)),
     // Où arrive celui qui monte en télésiège : hors de l'écran, à droite ; la carte l'assoit sur le prochain siège.
     liftLanding: { x: W + 300, y: 0, d: -1 },
     // En venant des Pistes de ski : au bord gauche, face au chalet.

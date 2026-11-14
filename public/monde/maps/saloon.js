@@ -8,13 +8,13 @@
    derrière les tables ; contre le fond ou juste devant une table, sauter fait un vrai saut (chaises, tables, comptoir,
    étagères, piano, horloge, galerie, rambarde, lustre, poutres). L'escalier (STAIR, stairKeys) relie le sol à la galerie : ↑ au pied, ou ← jusqu'au bord de l'image ; ↓ sur le palier. On y marche tout seul, sur les vraies marches.
    Ce qui sert :
-   - ↑ contre le comptoir : la carte du saloon (map.bar, menu « saloon » : whisky, bourbon, rhum, moonshine, bière tiède,
-     salsepareille, kafé, ragoût, haricots, payés en Kafpoints) ; le barman va chercher la bouteille, le verre glisse ;
+   - ↑ devant le comptoir (jusqu'à un pas de la première table ; ↑ n'y saute pas, Espace si) : la carte du saloon (map.bar, menu « saloon » : moonshine, whisky, rhum, bourbon, bière tiède,
+     salsepareille, kafé, haricots, ragoût, payés en Kafpoints ; l'alcool fort désaltère peu, les plats nourrissent) ; le barman va chercher la bouteille, le verre glisse ;
    - ↑ contre le fond : le piano (un autre air ; à la quatrième demande de suite, le pianiste s'en va, et ↑ fait s'asseoir sur son tabouret pour jouer), l'horloge, l'avis de recherche, les fusils, la table de poker (une main
      perdue d'avance), la roue (elle tourne), le canapé, les portes des chambres, les fenêtres, le tableau, les crânes ;
    - ↑ devant le canapé pour s'y asseoir ; ↓ pour s'asseoir sur les chaises libres ; ↓ derrière un tonneau ou une caisse : on y tape.
    La vie du lieu, la même chez tout le monde (réglée sur l'heure commune) : le barman essuie ses verres, deux serveurs
-   font leur tournée (l'une monte à l'étage), le pianiste joue, on triche au poker, deux costauds font un bras de fer,
+   font leur tournée (en bas seulement : l'étage donne sur le balcon), le pianiste joue, on triche au poker, deux costauds font un bras de fer,
    un ivrogne ronfle sur sa table, le Dr Sky James vient boire son remède,
    et toutes les cinq minutes une bagarre finit par un client jeté dehors. La nuit, le monde dort : barman et pianiste
    s'assoupissent, les fenêtres sont noires, les lampes font tout.
@@ -157,7 +157,9 @@
       const col = colAt(x / K);
       return !col || y === undefined || y / K < 470 || y / K > col.y1;
     },
-    upLeap: (x, y) => !spotFor(x / K, y / K) && !(onGallery(x / K, y / K) && inDoor(x / K)),
+    // ↑ contre le fond saute, sauf là où il sert à autre chose : un objet du fond, la porte de la galerie, le pied de
+    // l'escalier (on y monte), le comptoir (on y commande). Espace, lui, saute partout.
+    upLeap: (x, y) => !spotFor(x / K, y / K) && !(onGallery(x / K, y / K) && inDoor(x / K)) && !atFoot(x / K, y / K) && !counterAt(x / K, y / K),
     scale: (y) => scaleAt(y / K),
   };
   // L'escalier : le milieu des vraies marches, derrière la rampe. Tout en bas, hors de l'image, on passe du sol à la première
@@ -176,22 +178,24 @@
     scale: (y) => scaleAt(y / K),
   };
   const laneOf = (body) => (body.hop ? body.lane : body.y);
+  // Le pied de l'escalier : ↑ y fait monter, il ne saute pas.
+  const atFoot = (x, lane) => lane >= 869 && lane <= 885 && x <= 125;
+  // Devant le comptoir, de tout contre lui jusqu'à un pas de la première table : là où le bouton du comptoir s'affiche.
+  const COUNTER_REACH = 880;
+  const counterAt = (x, lane) => x >= 660 && x <= 1390 && lane > 470 && lane <= COUNTER_REACH;
   const BAR = {
     x1: P(660), x2: P(1390), top: P(680), tap: P(745), slide: [P(680), P(1380)], menu: "saloon",
-    reach: (body) => body.aisle && !body.hop && laneOf(body) <= P(880) && laneOf(body) > P(470),
-    // ↑ contre le comptoir ouvre la carte.
+    reach: (body) => body.aisle && !body.hop && laneOf(body) <= P(COUNTER_REACH) && laneOf(body) > P(470),
+    // ↑ devant le comptoir ouvre la carte, partout où il est à portée (et ↑ n'y saute pas : ZONE.upLeap).
     up: (body) => atCounter(body),
   };
-  const atCounter = (body) => {
-    if (!body.aisle || body.hop || body.sit) return false;
-    const x = body.x / K;
-    const lane = laneOf(body) / K;
-    return x >= 660 && x <= 1390 && lane > 470 && lane <= backAt(x, lane) + 1.5;
-  };
+  const atCounter = (body) => body.aisle && !body.hop && !body.sit && counterAt(body.x / K, laneOf(body) / K);
   let ride = 0; // -1 : on monte, 1 : on descend, 2 : on revient du pied de l'escalier
   let rideSeen = 0;
   let rideFrom = 0;
   let stoolUp = false;
+  // Arrivé en haut (ou revenu en bas) en tenant ←, il faut relâcher ← avant qu'il relance l'escalier dans l'autre sens.
+  let leftLock = false;
   function stairKeys(body, keys) {
     if (body.sit && body.ground === stool) {
       if (keys & KEY.up && !stoolUp) nextTune(lastT);
@@ -199,6 +203,7 @@
       return keys & ~KEY.up;
     }
     stoolUp = false;
+    if (!(keys & KEY.left)) leftLock = false;
     const x = body.x / K;
     const lane = laneOf(body) / K;
     const clock = performance.now();
@@ -212,14 +217,14 @@
     const onFoot = !body.hop && lane >= 869 && lane <= 885 && x <= 125;
     const onLanding = !body.hop && lane <= GAL.front + 1 && x < STAIR_TOP;
     if (!ride) {
-      if (onFoot && (keys & KEY.up || (keys & KEY.left && x <= 20))) ride = -1;
-      else if (onLanding && (keys & KEY.down || (keys & KEY.left && x <= GAL.x1 + 2))) ride = 1;
+      if (onFoot && (keys & KEY.up || (keys & KEY.left && x <= 20 && !leftLock))) ride = -1;
+      else if (onLanding && (keys & KEY.down || (keys & KEY.left && x <= GAL.x1 + 2 && !leftLock))) ride = 1;
       else if (onSteps && body.climb) ride = keys & KEY.down ? 1 : -1;
     } else if (ride < 0 && keys & KEY.down && onSteps) ride = 1;
     else if (ride === 1 && keys & KEY.up && onSteps) ride = -1;
     if (ride && !was) rideFrom = clock;
     if (ride < 0) {
-      if (lane <= GAL.front + 1) { ride = 0; return keys; }
+      if (lane <= GAL.front + 1) { ride = 0; leftLock = Boolean(keys & KEY.left); return keys; }
       if (lane >= 869 && x > FOOT_X + 6) return lane > 871 ? KEY.left | KEY.up : KEY.left;
       if (lane >= 869 && x < FOOT_X - 6) return KEY.right;
       return KEY.up;
@@ -228,7 +233,7 @@
       // Revenu au sol, hors de l'image : on rentre dans la salle.
       if (lane >= 869 && !body.climb) ride = 2;
       if (ride === 2) {
-        if (x >= 30) { ride = 0; return keys; }
+        if (x >= 30) { ride = 0; leftLock = Boolean(keys & KEY.left); return keys; }
         return KEY.right;
       }
       if (lane <= GAL.front + 1) {
@@ -443,7 +448,9 @@
     };
   }
   const WAITER_ROUTE = route([[1420, 830, 4], [1500, 860, 0], [1540, 850, 5], [1640, 900, 0], [1640, 1005, 0], [1460, 1012, 4], [1000, 1022, 5], [540, 1020, 5], [360, 1010, 0], [340, 900, 4], [700, 870, 0]], 120);
-  const WAITRESS_ROUTE = route([[1395, 815, 5], [500, 860, 0], [150, 880, 0], [FOOT_X, 872, 0], [FOOT_X, 830, 0], [160, 452, 0], [660, 450, 3], [1300, 450, 3], [1700, 450, 5], [160, 452, 0], [FOOT_X, 830, 0], [FOOT_X, 872, 0], [150, 880, 0], [760, 900, 4]], 105);
+  // Elle reste en bas : l'étage donne sur le balcon, la rue ; un service ne sort pas par là. Elle change de rang entre les
+  // tables par les passages (x < 398, 1208–1322), jamais à travers.
+  const WAITRESS_ROUTE = route([[1395, 815, 5], [1250, 870, 0], [740, 880, 4], [420, 880, 4], [330, 900, 0], [330, 1015, 0], [880, 1025, 5], [1265, 1020, 0], [1265, 900, 0], [1700, 830, 5], [1500, 820, 0]], 105);
   const WAITER_LINES = ["Chaud devant.", "Et deux bières tièdes.", "La 3 veut l'addition. Elle n'a pas de 3.", "On ne court pas avec un plateau.", "Pourboire ? Non ? D'accord."];
   const WAITRESS_LINES = ["Tu as les mains sales, cowboy.", "La chambre 2 ne paie pas.", "Le ragoût ? Je te le déconseille.", "Si ça tire, je me baisse.", "Encore un qui cherche le docteur."];
 
