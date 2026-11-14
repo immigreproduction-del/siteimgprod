@@ -18,6 +18,9 @@
    - la fête de minuit (un secret) : ↓ devant la platine entre 00 h 00 et 00 h 05 lance le morceau de la fête pour tout
      le lieu (Maps.share « fete », gardé par le serveur : qui entre en cours de route le retrouve au bon endroit). Tant
      qu'il joue, la platine ne change plus de disque, les PNJ dansent, les projecteurs tournent, il pleut des confettis ;
+     douze invités entrent par la porte l'un après l'autre (on est en pleine nuit, le Kafé était presque vide), se
+     placent partout (sur la piste, au comptoir, sur les tabourets, sur la scène) et dansent, tout sourire ; la musique
+     finie, ils repartent par la porte. La salle s'allume pour l'occasion ;
    - ↓ sur le comptoir devant la machine (un jet de vapeur), sur les tasses du haut, devant les bocaux (le
      couvercle saute) ; s'asseoir (↓) sur la banquette, la chaise et le tabouret libres, les tables, le bord de la
      scène, le tabouret du poète, la rambarde, le canapé, l'enseigne ; une lampe se balance quand on y atterrit.
@@ -668,11 +671,14 @@
   // bpm, first : le tempo du morceau et son premier temps (mesurés sur le fichier : 90 à la noire, 0,354 s).
   const PARTY = { len: 172, bpm: 90, first: 0.354, until: 5 / 60 };
   let party = null;
+  // Les invités suivent leur propre fête (guests.at) : ils repartent après la musique, quand party est déjà fini.
+  let guests = null;
   const partying = (t) => Boolean(party) && t - party.at < PARTY.len;
   function startParty(at, t) {
     if (!Number.isFinite(at) || t - at >= PARTY.len || party?.at === at) return;
     const fresh = t - at < 3;
     party = { at };
+    guests = { at };
     window.WorldSound?.setKafeParty?.(at * 1000);
     if (fresh) {
       say("disque", 1390, 140, "♪ C'EST LA FÊTE !", t, { big: true, dur: 3.4, color: "#ffd23e" });
@@ -708,6 +714,64 @@
   const CAKE_OF_DAY = [["FONDANT AU CHOCOLAT", "Fondant", 4], ["CROISSANT TOUT CHAUD", "Croissant", 2], ["PART DE FRAISIER", "Fraisier", 4],
     ["MUFFIN MYRTILLE", "Muffin", 3], ["COOKIE MOELLEUX", "Cookie", 2]];
   const dayIndex = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+
+  // ---------- Les invités de la fête de minuit ----------
+  // Douze personnages qui entrent par la porte, l'un après l'autre, marchent jusqu'à leur place (un saut pour monter
+  // sur le comptoir, un tabouret ou la scène), dansent tout le morceau avec des têtes joyeuses, puis repartent par la
+  // porte. Tout se déduit du départ de la fête (horloge commune) : chacun voit les mêmes invités au même endroit.
+  // [x, y, monté ?] : leur place, en coordonnées de l'illustration.
+  const GUEST_SPOTS = [
+    [972, 657, true], [640, 616, true], [250, 806], [1140, 657, true], [860, 616, true], [420, 806],
+    [1330, 655, true], [600, 806], [780, 806], [960, 806], [1150, 806], [330, 806],
+  ];
+  const GUEST_NAMES = ["Kafbiz", "Lulu", "Momo", "Zaza", "Titi", "Nono", "Gégé", "Fifi", "Bibou", "Loulou", "Kiki", "Doudou"];
+  const GUESTS = GUEST_SPOTS.map(([x, y, up], i) => {
+    const who = npc(`invite-${i}`, GUEST_NAMES[i], { c: (i * 5 + 2) % 12, e: i % 3, h: (i * 7 + 1) % 9, p: persoOf(i + 7) });
+    const from = [DOOR.x + 12, FLOOR_Y];
+    // À pied jusqu'au pied de sa place, puis un saut pour y monter.
+    const foot = up ? x - 60 : x;
+    const walk = Math.max(0.4, Math.abs(foot - from[0]) / 240);
+    const path = up ? [[from[0], from[1], walk, false], [foot, FLOOR_Y, 0.6, true], [x, y]] : [[from[0], from[1], walk, false], [x, y]];
+    return { who, x, y, path, back: reverse(path), trip: walk + (up ? 0.6 : 0), enter: 1 + i * 0.85, exit: 0.6 + i * 0.6 };
+  });
+  const GUEST_LEAVE = 1 + GUESTS.length * 0.6 + 7;
+  const HAPPY = [0, 1, 2, 4, 8];
+  const guestState = new Map();
+  // Où en est un invité : dehors, en route, ou à sa place.
+  function guestAt(g, age) {
+    if (age < g.enter) return null;
+    if (age < g.enter + g.trip) return { state: "in", ...along(g.path, age - g.enter) };
+    const out = age - PARTY.len - g.exit;
+    if (out < 0) return { state: "dance", x: g.x, y: g.y, d: Math.floor(age / 2.6 + g.enter) % 2 ? 1 : -1, moving: false, air: false };
+    if (out < g.trip) return { state: "out", ...along(g.back, out) };
+    return null;
+  }
+  // La part de lumière de la fête (la salle s'allume), de 0 à 1.
+  const guestGlow = (t) => (guests ? clamp(Math.min((t - guests.at) / 2, (PARTY.len + GUEST_LEAVE - (t - guests.at)) / 3), 0, 1) : 0);
+  function drawGuests(ctx, t, dt, now) {
+    if (!guests) return;
+    const age = t - guests.at;
+    if (age > PARTY.len + GUEST_LEAVE) { guests = null; guestState.clear(); return; }
+    // Du fond vers l'avant : ceux qui sont plus haut (comptoir, tabourets, scène) d'abord.
+    const list = GUESTS.map((g) => [g, guestAt(g, age)]).filter(([, at]) => at).sort((a, b) => a[1].y - b[1].y);
+    for (const [g, at] of list) {
+      const was = guestState.get(g);
+      guestState.set(g, at.state);
+      // La clochette de la porte, pour qui entre ou sort (pas pour tous : un sur trois).
+      if (was !== at.state && (at.state === "in" || at.state === "out") && GUESTS.indexOf(g) % 3 === 0 && !firstFrame) ring(t);
+      const who = g.who;
+      const dancing = at.state === "dance";
+      pose(who, { moving: at.moving, d: at.d, speed: 160, dt });
+      who.body.ground = at.air ? null : {};
+      who.body.dance = dancing;
+      who.anim.asleep = 0;
+      // Toujours une tête joyeuse : sourire, fou rire, cœurs, clin d'œil, lunettes de star, à tour de rôle.
+      const i = GUESTS.indexOf(g);
+      who.emote = { e: HAPPY[(i + Math.floor(age / 3.2)) % HAPPY.length], at: now - ((age % 3.2) * 1000), until: now + 500 };
+      drawPerson(ctx, who, at.x, at.y, SCALE, now);
+    }
+    for (const [g] of GUESTS.map((g) => [g, null])) if (!list.some(([h]) => h === g)) guestState.delete(g);
+  }
 
   // ---------- Dessin : la vitrine et la rue ----------
 
@@ -2463,7 +2527,12 @@
     }
     for (const who of [BARISTA, REGULAR, READER, DEV, POET]) {
       who.body.dance = feast;
-      if (feast) { who.body.sit = false; who.anim.asleep = 0; }
+      if (feast) {
+        who.body.sit = false;
+        who.anim.asleep = 0;
+        const now = performance.now();
+        who.emote = { e: HAPPY[Math.floor(t / 3.2 + who.id.length) % HAPPY.length], at: now - ((t % 3.2) * 1000), until: now + 500 };
+      }
     }
     // Le disque.
     const next = recordAt(t);
@@ -2781,6 +2850,7 @@
     drawReader(ctx, t, now);
     drawDev(ctx, t, now);
     drawPoet(ctx, now);
+    drawGuests(ctx, t, dt, now);
     // Les PNJ assis sur la banquette passent derrière la table et la chaise (les joueurs sont dessinés après).
     if (reg.state === "away" || poet.state === "seat") benchProps(ctx);
     // La nuit, les vapeurs et les mots flottants passent après la carte de lumière (animateFront).
@@ -2794,7 +2864,8 @@
     benchFront(ctx, crowd);
     railFront(ctx);
     lampsFront(ctx, crowd, t, night());
-    const dark = deep();
+    // Pendant la fête de minuit, la salle s'allume : la nuit pèse bien moins.
+    const dark = deep() * (1 - 0.7 * guestGlow(t));
     if (dark > 0.01) {
       nightMap ||= buildNightMap();
       ctx.save();
