@@ -331,6 +331,71 @@
 
   function send(message) { return world.connection?.send(message) || false; }
 
+  // Les mots du tchat qui font quelque chose (le message part quand même, tout le monde le lit).
+  const LOVE = /^!love\b/i;
+  const PRISON = /^!prison\b/i;
+  // Au cachot : la carte des Oubliettes lit Maps.jail (la fin de la peine, en secondes sur l'horloge commune) en m'accueillant.
+  function toJail() {
+    if (!world.me || world.leaving || !Maps.oubliettes) return;
+    Maps.jail = clock() + 60;
+    if (world.mapId === "oubliettes") return;
+    leave({ to: "oubliettes", spawn: Maps.oubliettes.jailSpawn || Maps.oubliettes.spawn }, performance.now());
+    Object.assign(world.me.body, { vx: 0, vy: 0 });
+  }
+
+  // L'aura de « !love » : un halo rose qui bat comme un cœur, et des cœurs qui montent en tournant autour du perso.
+  // Derrière lui (back) puis devant : la moitié des cœurs passe dans son dos.
+  function loveAura(ctx, person, x, y, now, back) {
+    const love = person.love;
+    if (!love) return;
+    if (now >= love.until) { person.love = null; return; }
+    const age = (now - love.at) / 1000;
+    const k = Math.min(1, age / 0.6, (love.until - now) / 1500);
+    const top = Art?.topOf?.(person) || 60;
+    const beat = 1 + 0.08 * Math.max(0, Math.sin(age * 7.2)) ** 3;
+    ctx.save();
+    ctx.translate(x, y);
+    if (back) {
+      const glow = ctx.createRadialGradient(0, -top * 0.5, 4, 0, -top * 0.5, top * 1.05 * beat);
+      glow.addColorStop(0, `rgba(255, 110, 170, ${0.5 * k})`);
+      glow.addColorStop(0.6, `rgba(255, 90, 160, ${0.2 * k})`);
+      glow.addColorStop(1, "rgba(255, 90, 160, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, -top * 0.5, top * 1.05 * beat, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 9; i += 1) {
+      // Chaque cœur monte en spirale, du sol au-dessus de la tête, puis recommence.
+      const u = (age * 0.32 + i / 9) % 1;
+      const angle = age * 1.9 + i * 2.4;
+      const behind = Math.sin(angle) < 0;
+      if (behind !== back) continue;
+      const hx = Math.cos(angle) * (24 + 8 * Math.sin(u * Math.PI));
+      const hy = -u * (top + 26) + 4;
+      const size = (5 + (i % 3) * 1.6) * (behind ? 0.8 : 1) * (0.6 + 0.4 * Math.sin(u * Math.PI));
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(Math.sin(age * 3 + i) * 0.25);
+      ctx.globalAlpha = k * Math.min(1, u * 6, (1 - u) * 4) * (behind ? 0.7 : 1);
+      ctx.beginPath();
+      ctx.moveTo(0, size * 0.9);
+      ctx.bezierCurveTo(-size * 1.5, -size * 0.2, -size * 0.7, -size * 1.2, 0, -size * 0.35);
+      ctx.bezierCurveTo(size * 0.7, -size * 1.2, size * 1.5, -size * 0.2, 0, size * 0.9);
+      ctx.fillStyle = i % 3 ? "#ff4f8f" : "#ff9ac4";
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "#7a1440";
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255, 255, 255, .75)";
+      ctx.beginPath();
+      ctx.arc(-size * 0.4, -size * 0.35, size * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   // Les objets d'une carte (le ballon de la plage…) : celui qui en bouge un partage son nouvel état
   // (o : le nom de l'objet, s : son état, keep : à retrouver en revenant). Le lieu le relaie aux
   // autres avec son heure (map.onShare) et le redonne à ceux qui arrivent (map.shared).
@@ -547,6 +612,10 @@
         const person = world.people.get(message.id);
         Chat.say(message, { color: colorOf(person), mine: message.id === world.me?.id });
         if (person && !world.muted.has(message.id)) addBubble(person, message.text);
+        // « !love » : une aura d'amour autour de lui pendant une minute (loveAura), vue de tout le lieu.
+        if (person && LOVE.test(message.text)) person.love = { at: performance.now(), until: performance.now() + 60_000 };
+        // « !prison » : je file au cachot des Oubliettes, enfermé une minute avec le prisonnier (maps/oubliettes.js).
+        if (person === world.me && PRISON.test(message.text)) toJail();
         break;
       }
       case "snd": {
@@ -1339,9 +1408,11 @@
         peopleCtx.scale(depth, depth);
         peopleCtx.translate(-x, -y);
       }
+      loveAura(peopleCtx, person, x, y, now, true);
       if (Fete) Fete.person(peopleCtx, person, x, y, now);
       else Art.drawCharacter(peopleCtx, person, x, y, now);
       Arrosoir?.drawHeld(peopleCtx, person, x, y, now);
+      loveAura(peopleCtx, person, x, y, now, false);
       // Une carte qui éclaire les persos à sa façon (map.lightPerson : la piste de la Kafboîte) : elle
       // reçoit de quoi les redessiner à l'identique, pour les teinter de ses lumières.
       world.map.lightPerson?.(peopleCtx, person, x, y, (target) => {
@@ -1528,8 +1599,8 @@
     if (on && !liveTold) {
       liveTold = true;
       const here = world.mapId === "kafville";
-      if (starting) flash(here ? "Kafkalino lance le live, sur l'écran géant !" : "Kafkalino lance le live ! Va voir l'écran de Kafville.", 6000);
-      else flash(here ? "Kafkalino est en live sur l'écran géant !" : "Kafkalino est en live sur l'écran de Kafville !", 6000);
+      if (starting) flash(here ? "Kafkalino lance le live, sur le panneau !" : "Kafkalino lance le live ! Va voir le panneau de l'Accueil.", 6000);
+      else flash(here ? "Kafkalino est en live sur le panneau !" : "Kafkalino est en live sur le panneau de l'Accueil !", 6000);
     }
     Plan?.update();
   }

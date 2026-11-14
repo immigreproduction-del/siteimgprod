@@ -8,6 +8,9 @@
      Tocar, le fou du roi enfermé pour une blague. Il fait les cent pas, parle, pleure (Pleur) de temps
      en temps ; ↓ devant les barreaux les secoue et il supplie (Pliz). Stopchouine en pancarte sur la porte ;
    - le levier, à droite de la cellule : la porte s'ouvre 10 s, le prisonnier sort faire un tour… et rentre ;
+   - « !prison », tapé dans le tchat n'importe où : on arrive enfermé dans la cellule, avec le prisonnier, pour une
+     minute (le levier est verrouillé). La liste des enfermés et la fin de leur peine se partagent (Maps.share
+     « jail ») : chacun les voit derrière les barreaux. Au bout de la minute, la porte s'ouvre et l'on est dehors ;
    - les flammes des trois torches, les chaînes pendues aux anneaux du plafond (on s'y assoit, elles se
      balancent), la goutte qui tombe de la grille, le jour qui passe par la grille ;
    - l'oubliette : qui tombe dans le trou est oublié… et recraché par une cascade, dans les Égouts (une lueur
@@ -93,8 +96,15 @@
     { x1: P(PIT.x2), x2: W + 40, y1: P(FLOOR), y2: P(FLOOR), solid: true },
   ];
   const CORNICHE = span(1394, 1720, 289);
+  // Le sol de la cellule, pour qui y est enfermé (« !prison ») : hors de portée tant que je ne le suis pas.
+  const JAIL = { x1: 540, x2: 1140, spawn: 640, seconds: 60 };
+  const cellS = span(JAIL.x1, JAIL.x2, CELL_FLOOR);
+  const CELL_SPAN = [cellS.x1, cellS.x2];
+  cellS.x1 = -9999;
+  cellS.x2 = -9998;
   const SEATS = SWINGS.map((s) => s.seat);
   const surfaces = [
+    cellS,
     ...FLOORS,
     // À gauche : tonneaux, caisses, le rebord de pierre et sa marche (l'échelle passe devant).
     span(16, 80, 532),                                     // tonneau du haut
@@ -1239,6 +1249,8 @@
       use: (p, t) => {
         sfx("thunk", LEVER.x, FLOOR - 40, 0.7);
         if (doorOpen(t)) return;
+        // Quelqu'un purge sa minute : le levier ne bouge pas.
+        if (jailBusy(t)) return note("lever", P(LEVER.x), P(FLOOR - 120), "VERROUILLÉ", t, { big: true, color: "#ff8a8a", dur: 1.4 });
         door.at = t;
         sfx("clong", DOOR.way, 600, 0.55);
         note("lever", P(LEVER.x), P(FLOOR - 120), "CLAC !", t, { big: true, color: "#ffd23e", dur: 1.4 });
@@ -1318,7 +1330,74 @@
 
   // ---------- Ce qui bouge ----------
 
+  // ---------- « !prison » : une minute dans la cellule ----------
+  // roster : id → fin de la peine (secondes, horloge commune). Moi : app.js pose Maps.jail avant de m'envoyer ici.
+  const roster = new Map();
+  let jailNote = -1;
+  const jailBusy = (t) => [...roster.values()].some((until) => t < until);
+  const jailedNow = (person, t) => roster.has(person.id) && t < roster.get(person.id) + 0.9;
+  const tellJail = (t) => Maps.share?.("jail", Object.fromEntries([...roster].filter(([, until]) => until > t).slice(-8).map(([id, until]) => [id, Math.round(until * 1000)])));
+  function readJail(list) {
+    if (!list || typeof list !== "object") return;
+    for (const [id, until] of Object.entries(list)) if (Number.isFinite(until)) roster.set(id, until / 1000);
+  }
+  function jail(t, crowd) {
+    const me = crowd.find((p) => p.isMe);
+    // J'arrive condamné : dans la cellule, et tout le lieu le sait.
+    if (me && Maps.jail > t) {
+      roster.set(me.id, Maps.jail);
+      Maps.jail = 0;
+      Object.assign(me.body, { x: P(JAIL.spawn), y: P(CELL_FLOOR), prevX: P(JAIL.spawn), prevY: P(CELL_FLOOR), vx: 0, vy: 0, climb: false, sit: false });
+      tellJail(t);
+      note("jail", P(840), P(CELL.y1 - 30), "AU CACHOT ! UNE MINUTE.", t, { big: true, color: "#ff8a8a", dur: 3 });
+      sfx("clong", DOOR.way, 600, 0.8);
+    }
+    const mine = Boolean(me && jailedNow(me, t));
+    cellS.x1 = mine ? CELL_SPAN[0] : -9999;
+    cellS.x2 = mine ? CELL_SPAN[1] : -9998;
+    for (const [id, until] of roster) {
+      const person = crowd.find((p) => p.id === id);
+      // La minute est finie : la porte s'ouvre (le prisonnier en profite), et l'on se retrouve devant elle.
+      if (t >= until + 0.9) {
+        roster.delete(id);
+        if (person?.isMe) {
+          Object.assign(person.body, { x: P(866), y: P(FLOOR), prevX: P(866), prevY: P(FLOOR), vx: 0, vy: 0, ground: null });
+          note("jail", P(840), P(CELL.y1 - 30), "LIBRE !", t, { big: true, color: "#8fe36a", dur: 2.4 });
+        }
+        continue;
+      }
+      if (t >= until && !doorOpen(t)) { door.at = t; sfx("clong", DOOR.way, 600, 0.55); }
+      if (!person) continue;
+      const body = person.body;
+      // Derrière les barreaux : pas plus loin que les murs de la cellule, pas plus bas que son sol.
+      body.x = clamp(body.x, CELL_SPAN[0] + 10, CELL_SPAN[1] - 10);
+      if (body.y >= P(CELL_FLOOR) && body.vy >= 0) Object.assign(body, { y: P(CELL_FLOOR), vy: 0, ground: cellS });
+      if (person.isMe && t < until) {
+        const left = Math.ceil(until - t);
+        if (left !== jailNote && (left % 10 === 0 || left <= 5)) {
+          jailNote = left;
+          note("jail", P(840), P(CELL.y1 - 30), `ENCORE ${left} S`, t, { color: "#ffd98a", dur: 1.6 });
+        }
+      }
+    }
+  }
+  // Les enfermés sont derrière les barreaux et la porte : on les repeint par-dessus eux, autour de chacun seulement
+  // (qui passe devant la cellule, libre, reste devant).
+  function jailBars(c, image, t, crowd) {
+    const inside = crowd.filter((p) => jailedNow(p, t) && t < roster.get(p.id));
+    if (!inside.length || !image) return;
+    const parts = cellCut(image);
+    c.save();
+    c.beginPath();
+    for (const p of inside) c.rect(p.body.x / K - 46, p.body.y / K - 150, 92, 160);
+    c.clip();
+    c.drawImage(parts.bars, CELL.x1, CELL.y1, CELL.x2 - CELL.x1, CELL.y2 - CELL.y1);
+    if (doorAngle(t) < 0.001) c.drawImage(parts.leaf, DOOR.x1, DOOR.y1, DOOR.x2 - DOOR.x1, DOOR.y2 - DOOR.y1);
+    c.restore();
+  }
+
   function animate(ctx, t, crowd) {
+    jail(t, crowd);
     uses(t, crowd);
     const image = salle();
     if (!image) return;
@@ -1476,6 +1555,7 @@
     frontT = t;
     const image = salle();
     onImage(ctx, (c) => {
+      jailBars(c, image, t, crowd);
       if (image && crowd.some((p) => inPit(p.body))) {
         c.save();
         c.beginPath();
@@ -1528,6 +1608,10 @@
       // Au fond de l'oubliette : on est recraché dans les Égouts, par la cascade de droite.
       { side: "bottom", x1: P(PIT.x1), x2: P(PIT.x2), y: P(FLOOR + 80), to: "egouts", spawn: { x: 1132, y: 520, d: -1 } },
     ],
+    // Où arrive qui a tapé « !prison » : dans la cellule.
+    jailSpawn: { x: P(JAIL.spawn), y: P(CELL_FLOOR), d: 1 },
+    onShare(o, s) { if (o === "jail") readJail(s); },
+    shared(props) { readJail(props.jail?.s); },
     paintSky,
     animateSky,
     animate,

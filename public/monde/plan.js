@@ -54,12 +54,12 @@
       badge.setAttribute("aria-label", `${count} présent${count > 1 ? "s" : ""}`);
       item.append(badge);
     }
-    // Kafkalino en direct : son live passe sur l'écran géant de Kafville.
+    // Kafkalino en direct : son live passe sur le panneau de l'Accueil.
     if (id === "kafville" && options.live?.()) {
       const tag = document.createElement("span");
       tag.className = "monde-plan-live";
       tag.textContent = "En direct";
-      item.title += " — Kafkalino en direct sur l'écran géant";
+      item.title += " — Kafkalino en direct sur le panneau";
       item.append(tag);
     }
     if (mates.length) {

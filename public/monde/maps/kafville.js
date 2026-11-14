@@ -1,10 +1,10 @@
-/* Kafville — la carte d'accueil, au pays de Kafkalino. Le décor est une illustration
+/* L'Accueil (son id reste « kafville ») — la carte d'accueil, au pays de Kafkalino. Le décor est une illustration
    (assets/monde/kafville/place.webp) dont le ciel est découpé : le vrai ciel de jour et de nuit passe
    derrière, avec ses nuages et la montgolfière Kafky. Tout ce qui bouge ou s'écrit est posé par-dessus :
    les lettres KAFKALINO plantées sur la colline lilas, le décibelmètre (il mesure le bruit qu'on fait
    autour de lui) et, en dessous, la roue du kaf'rageux, qui n'a rien à voir avec lui, les panneaux
    keur keur / ouin ouin de l'îlot du vote du jour (branchés sur le vrai vote du site) et sa pièce qui tourne, la
-   bouteille à la mer, la balançoire sous l'arbre en fleurs, la façade de la Kafboîte (enseigne au néon,
+   mare vivante (le cochon-bouée et les nénuphars, détachés de l'image, flottent et réagissent), la balançoire sous l'arbre en fleurs, la façade de la Kafboîte (enseigne au néon,
    « ♥ !love », affiche de la fête), le panneau du live, les ampoules du Love pendues aux lampadaires,
    Pepe, la grenouille, l'oiseau sur la couronne et le ver de terre.
    La nuit, ce sont les vraies vitres de l'image qui s'allument (découpées par couleur), plus les néons,
@@ -97,6 +97,22 @@
   const COIN_TOP = span(COIN.x - 15, COIN.x + 15, COIN.y - COIN.r);
   const SOCLE = span(838, 912, 392);
   const BRANCHES = [span(1032, 1235, 486), span(1305, 1440, 417)];
+  // ---------- La mare vivante ----------
+  // Le cochon-bouée et les trois nénuphars sont détachés de l'illustration (mare-*.webp ; l'eau est refaite dessous).
+  // Chacun flotte : il dérive, monte et descend, penche, sur l'horloge commune (pareil chez tous, et la surface où l'on
+  // se pose suit : floatOf). Par-dessus, ce que les joueurs lui font, chez soi : qui nage contre lui le pousse, qui
+  // atterrit ou rebondit dessus l'enfonce, et il revient en se balançant, avec des ronds dans l'eau.
+  // box : sa place dans l'illustration ; line : sa ligne de flottaison ; drift, bob, tilt : l'ampleur de son flottement.
+  const FLOATERS = [
+    { art: "cochon", box: [915, 734, 1046, 797], line: 789, drift: 5, bob: 2.4, tilt: 0.04, pace: 1, reach: 74 },
+    { art: "nenupharA", box: [788, 738, 858, 772], line: 765, drift: 3, bob: 1.1, tilt: 0.035, pace: 1.3, reach: 42 },
+    { art: "nenupharB", box: [750, 757, 814, 789], line: 783, drift: 3.4, bob: 1.2, tilt: 0.04, pace: 1.15, reach: 40 },
+    { art: "nenupharC", box: [822, 778, 884, 801], line: 795, drift: 4, bob: 1, tilt: 0.045, pace: 0.9, reach: 40 },
+  ].map((f, i) => ({ ...f, i, cx: (f.box[0] + f.box[2]) / 2, cy: (f.box[1] + f.box[3]) / 2, dx: 0, vx: 0, dip: 0, vdip: 0, rings: [] }));
+  const idle = (f, t) => [Math.sin(t * 0.31 * f.pace + f.i * 1.9) * f.drift, Math.sin(t * 0.9 * f.pace + f.i * 2.3) * f.bob, Math.sin(t * 0.55 * f.pace + f.i * 1.1) * f.tilt];
+  // Le déplacement d'une surface posée sur un flotteur (px de la carte), pour physics.js.
+  const floatOf = (i, t) => { const [x, y] = idle(FLOATERS[i], t); return [P(x), P(y)]; };
+
   const surfaces = [
     ...land.surfaces,
     RAMPART,                                               // chemin de ronde
@@ -106,10 +122,10 @@
     ISLAND,
     SOCLE,                                                 // le socle de la pièce
     COIN_TOP,                                              // sur la pièce
-    span(797, 845, 758),                                   // nénuphar
+    span(797, 845, 758, { move: (t) => floatOf(1, t) }),   // nénuphar (il flotte : la surface suit)
     // Bouée Kafky trampoline. Le ponton, juste derrière elle sur l'image, reste un décor : il
     // rattraperait ceux qui retombent avant la bouée.
-    span(PIG.x1, PIG.x2, PIG.y, { bounce: 1320 }),
+    span(PIG.x1, PIG.x2, PIG.y, { bounce: 1320, move: (t) => floatOf(0, t) }),
     ...BRANCHES,                                           // branche basse, branche haute
     { x1: SWING.x - SWING_HALF, x2: SWING.x + SWING_HALF, y1: SWING.y + SWING.rope, y2: SWING.y + SWING.rope, seat: true, move: swingOffset },
     span(1392, 1582, 551, { bounce: 980 }),                // auvent de la Kafboîte
@@ -972,6 +988,9 @@
   }
 
   // ---------- L'écran volant, quand Kafkalino est en direct ----------
+  // RETIRÉ le 14 novembre 2026, à la demande de Luigi : l'écran ne descend plus (airUpdate le garde en l'air, airMix à 0).
+  // En direct, le live passe dans le panneau en haut à droite, comme avant ; les panneaux du vote et la pièce ne bougent plus.
+  // Ce qui suit décrit l'écran tel qu'il était, et son code reste là, éteint :
   // En direct, les panneaux keur keur / ouin ouin descendent au bord de la mare (on y vote en sautant
   // dessous, depuis le sol) et un écran géant, porté par deux montgolfières Kafky, descend au-dessus de
   // l'îlot : le live y passe en grand, net (le lecteur est à sa vraie taille). La pièce et son socle
@@ -988,7 +1007,8 @@
 
   // L'écran descend (ou remonte) en trois secondes ; à mi-course la pièce et son socle disparaissent.
   function airUpdate(dt) {
-    const target = onAir() ? 1 : 0;
+    // L'écran géant est retiré : il ne descend plus, même en direct.
+    const target = 0;
     airMix = target > airMix ? Math.min(target, airMix + dt / 3) : Math.max(target, airMix - dt / 3);
     for (const hidden of HIDDEN) {
       hidden.surface.x1 = aired() ? -9999 : hidden.x1;
@@ -2067,6 +2087,64 @@
     portholes(c, t, crowd, false);
   }
 
+  // La mare vivante : chaque flotteur à sa place du moment, ses ronds dans l'eau, et ce qu'on lui fait.
+  const floatSeen = new WeakMap();
+  function pondLife(c, t, dt, crowd) {
+    const images = Maps.kafville?.img || {};
+    for (const person of crowd) {
+      const body = person.body;
+      const x = body.x / K;
+      const y = body.y / K;
+      const was = floatSeen.get(person) || { landed: body.landed, bounced: body.bounced };
+      const hit = body.landed !== was.landed || body.bounced !== was.bounced;
+      floatSeen.set(person, { landed: body.landed, bounced: body.bounced });
+      for (const f of FLOATERS) {
+        const off = x - (f.cx + f.dx);
+        // Dessus : il s'enfonce d'un coup. Dans l'eau contre lui : il s'écarte.
+        if (hit && Math.abs(off) < (f.box[2] - f.box[0]) / 2 + 6 && Math.abs(y - f.line) < 46) {
+          f.vdip += 70;
+          f.vx += off * -0.6;
+          f.rings.push(t);
+        } else if (body.swim && Math.abs(off) < f.reach && y > f.line - 30) {
+          const push = (1 - Math.abs(off) / f.reach) * 260 * dt;
+          f.vx += (off > 0 ? -1 : 1) * push + (body.vx / K) * 0.5 * dt;
+          if (!f.rings.length || t - f.rings[f.rings.length - 1] > 0.9) f.rings.push(t);
+        }
+      }
+    }
+    for (const f of FLOATERS) {
+      // Deux ressorts amortis : la dérive de côté, l'enfoncement.
+      f.vx += (-22 * f.dx - 3.2 * f.vx) * dt;
+      f.dx = clamp(f.dx + f.vx * dt, -16, 16);
+      f.vdip += (-60 * f.dip - 6 * f.vdip) * dt;
+      f.dip = clamp(f.dip + f.vdip * dt, -5, 9);
+      while (f.rings.length && t - f.rings[0] > 1.6) f.rings.shift();
+      const [ix, iy, tilt] = idle(f, t);
+      const w = f.box[2] - f.box[0];
+      const h = f.box[3] - f.box[1];
+      const x = f.cx + ix + f.dx;
+      // Les ronds : un qui respire en permanence autour de lui, et ceux des chocs.
+      c.save();
+      c.lineWidth = 2;
+      for (const born of [...f.rings, t - ((t * 0.32 + f.i * 0.37) % 1) * 1.6]) {
+        const k = (t - born) / 1.6;
+        if (k < 0 || k > 1) continue;
+        c.beginPath();
+        c.ellipse(x, f.line + 1, w * 0.46 + k * w * 0.42, h * 0.13 + k * h * 0.2, 0, 0, TAU);
+        c.strokeStyle = `rgba(255, 255, 255, ${(f.rings.includes(born) ? 0.75 : 0.4) * (1 - k)})`;
+        c.stroke();
+      }
+      c.restore();
+      const image = images[f.art];
+      if (!image) continue;
+      c.save();
+      c.translate(x, f.cy + iy + f.dip);
+      c.rotate(tilt + f.vx * 0.004 + f.vdip * 0.0016);
+      c.drawImage(image, -w / 2, -h / 2, w, h);
+      c.restore();
+    }
+  }
+
   // Bouée Kafky : quand quelqu'un rebondit dessus, des ronds dans l'eau autour du cochon.
   function pigRipples(c, crowd) {
     for (const person of crowd) {
@@ -2083,22 +2161,6 @@
         c.stroke();
       }
     }
-  }
-
-  // Bouteille à la mer (!bouteille) : elle dérive doucement entre la bouée et les rochers, un message dedans.
-  const bottleX = (t) => P(1060) + Math.sin(t * 0.13) * 5;
-  function bottle(ctx, t) {
-    const x = bottleX(t);
-    const y = Props.surface(WATER, x, t, 1) + 2;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(-0.5 + Math.sin(t * 1.3) * 0.15);
-    paint(ctx, hand([[-14, -5], [6, -6], [12, -3], [20, -3], [20, 3], [12, 3], [6, 6], [-14, 5]], { seed: 151, amp: 0.2, round: 2 }), { fill: "rgba(90, 190, 140, .75)", light: "rgba(255,255,255,.6)", shine: [1, 1], line: 2.2 });
-    ctx.fillStyle = "#c98a4a";
-    ctx.fillRect(19, -2.5, 5, 5);
-    ctx.fillStyle = "#fff6dc";
-    ctx.fillRect(-9, -2.5, 13, 5);
-    ctx.restore();
   }
 
   // Ver de terre qui fait des allers-retours dans sa galerie.
@@ -2174,45 +2236,50 @@
   // arrosoir.js et le serveur du jeu). Tous les trois arrosages il passe un cap : pousse, feuilles, tige, tronc,
   // branches, couronne, fleurs, petites pommes vertes, puis adulte, couvert de pommes rouges. ↓ dessus avec
   // l'arrosoir plein : on l'arrose ; sans : il dit où il en est ; adulte, une pomme tombe (elle cale un peu
-  // la faim, une toutes les 20 minutes).
-  // Dessiné comme le cerisier de l'illustration : feuillage en touffes à trois tons, tronc évasé, encre épaisse.
+  // la faim et la soif, une toutes les 20 minutes).
+  // Dessiné comme le cerisier de l'illustration : un tronc noueux qui se divise en branches, et de gros bouquets de
+  // feuilles séparés (ceux du fond plus sombres), chacun en touffes à trois tons cernées d'encre, entre lesquels on
+  // voit les branches ; les pommes pendent au bord des bouquets.
   const POMMIER = { x: 478, y: 648 };
   const GROWN = 10.5;                         // jours pour être adulte
   const APPLE_EVERY = 20 * 60_000;
   const APPLE_STORE = "monde-pommier";
   // Il ne pousse que si on l'arrose (arrosoir.js, serveur tree.js) : trois arrosages valent un jour.
   const treeAge = () => window.WorldArrosoir?.age() || 0;
-  const LEAF = { dark: "#2e8a3c", mid: "#4cb848", light: "#86d957", shine: "#c6f27e" };
+  const LEAF = { dark: "#2a7d3a", mid: "#45b34a", light: "#82dc58", shine: "#cdf78e" };
+  const LEAF_BACK = { dark: "#1f6632", mid: "#31933f", light: "#58bb4b", shine: "#8fdc6a" };
   const BARK = { base: "#8b5a2f", dark: "#5e3a1c", light: "#b5804a" };
   let shaken = -99;
   let falling = null;   // { at, x, y } : la pomme qui tombe
 
-  // Les étapes, une par jour : h hauteur du tronc, w son épaisseur, crown rayon du feuillage, leaves paires de
-  // feuilles sur la tige (avant le tronc), flowers fleurs, green / red pommes.
+  // Les étapes, une par jour : h hauteur du tronc, w son épaisseur, crown rayon du feuillage, n le nombre de bouquets,
+  // leaves paires de feuilles sur la tige (avant le tronc), flowers fleurs, green / red pommes.
   const STAGES = [
     { h: 10, w: 2.4, leaves: 1 },
     { h: 18, w: 2.8, leaves: 2 },
     { h: 28, w: 3.2, leaves: 3 },
     { h: 40, w: 4.5, leaves: 4 },
-    { h: 50, w: 6, crown: 22 },
-    { h: 62, w: 7.5, crown: 31 },
-    { h: 72, w: 9, crown: 39 },
-    { h: 80, w: 10, crown: 45, flowers: 7 },
-    { h: 86, w: 11, crown: 50, flowers: 14 },
-    { h: 90, w: 12, crown: 54, flowers: 5, green: 7 },
-    { h: 93, w: 12.5, crown: 57, green: 4, red: 5 },
-    { h: 95, w: 13, crown: 60, red: 11 },
+    { h: 56, w: 7, crown: 26, n: 3 },
+    { h: 70, w: 9, crown: 38, n: 5 },
+    { h: 84, w: 11, crown: 50, n: 6 },
+    { h: 96, w: 12.5, crown: 60, n: 7, flowers: 8 },
+    { h: 104, w: 14, crown: 68, n: 8, flowers: 16 },
+    { h: 110, w: 15, crown: 73, n: 8, flowers: 6, green: 8 },
+    { h: 114, w: 15.5, crown: 76, n: 8, green: 5, red: 7 },
+    { h: 118, w: 16, crown: 78, n: 8, red: 13 },
   ];
   const stageOf = (age) => (age >= GROWN ? STAGES.length - 1 : Math.min(STAGES.length - 2, Math.floor(age)));
+  // Le milieu du feuillage, au-dessus du pied.
+  const crownY = (stage) => -stage.h - stage.crown * 0.2;
 
-  // Les touffes du feuillage (x, y, rayon, en fractions du rayon de la couronne) : un gros nuage bosselé,
-  // plus large en bas. Et les places des fleurs et des pommes, toujours les mêmes.
-  const PUFFS = [
-    [0, -0.05, 0.55], [-0.45, 0.18, 0.42], [0.47, 0.16, 0.44], [-0.28, -0.42, 0.42], [0.3, -0.45, 0.43],
-    [0, -0.7, 0.36], [-0.72, -0.08, 0.32], [0.74, -0.1, 0.33], [-0.18, 0.36, 0.38], [0.22, 0.38, 0.38],
-    [-0.62, -0.45, 0.26], [0.6, -0.5, 0.27], [-0.78, 0.28, 0.24], [0.8, 0.26, 0.25],
+  // Les bouquets (x, y, rayon, en fractions du rayon de la couronne ; back : ceux du fond), dans l'ordre où ils
+  // viennent en grandissant. Et les places des fleurs et des pommes, au bord des bouquets, toujours les mêmes.
+  const BOUQUETS = [
+    [0, -0.1, 0.5], [0.02, -0.6, 0.42, true], [-0.6, 0.04, 0.4], [0.6, 0.02, 0.4],
+    [-0.5, -0.44, 0.4, true], [0.5, -0.47, 0.4, true], [-0.3, 0.32, 0.36], [0.32, 0.3, 0.36],
   ];
-  const SPOTS = [[-0.42, 0.22], [0.44, 0.3], [0.04, 0.44], [-0.2, -0.32], [0.36, -0.22], [-0.64, -0.08], [0.66, 0.04], [0.16, 0.06], [-0.3, -0.62], [0.24, -0.66], [-0.06, -0.12], [0.55, -0.48], [-0.55, 0.42], [0.02, -0.5]];
+  const SPOTS = [[-0.62, 0.3], [0.62, 0.28], [-0.3, 0.58], [0.32, 0.56], [0, 0.22], [-0.86, 0], [0.86, -0.02], [-0.42, -0.2], [0.4, -0.24],
+    [0.02, -0.46], [-0.2, 0.04], [0.22, 0.06], [-0.56, -0.56], [0.56, -0.6], [0, -0.88], [0.72, -0.3]];
 
   // Une feuille pointue avec sa nervure.
   function leaf(c, len, wide) {
@@ -2316,46 +2383,60 @@
     c.stroke(path);
   }
 
-  // Le feuillage : contour d'encre, base sombre, touffes moyennes décalées vers le haut, reflets clairs,
-  // et de petites virgules de feuilles pour la texture.
-  function foliage(c, R, cy, t) {
-    const breathe = 1 + Math.sin(t * 1.1) * 0.012;
-    const puff = (k, dx, dy, grow) => {
+  // Un bouquet de feuilles : sept touffes rondes (une au milieu, six autour), cernées d'encre d'un seul trait, puis
+  // trois tons qui montent vers la lumière (en haut à gauche), deux reflets, et de petites feuilles dans l'ombre du bas.
+  function bouquet(c, x, y, r, seed, tones) {
+    const lumps = [[0, 0, 0.68]];
+    for (let i = 0; i < 6; i += 1) {
+      const a = seed * 1.7 + i * TAU / 6;
+      lumps.push([Math.cos(a) * 0.5, Math.sin(a) * 0.42, 0.44 + 0.07 * Math.sin(seed * 5 + i * 2.3)]);
+    }
+    const blob = (grow, dx, dy, k, keep) => {
       c.beginPath();
-      for (const [px, py, pr] of PUFFS) {
-        const x = px * R * breathe + dx * pr * R;
-        const y = cy + py * R + dy * pr * R;
-        const r = pr * R * grow + k;
-        c.moveTo(x + r, y);
-        c.arc(x, y, r, 0, TAU);
+      for (const [lx, ly, lr] of lumps) {
+        if (keep && !keep(lx, ly)) continue;
+        const px = x + (lx + dx) * r;
+        const py = y + (ly + dy) * r;
+        c.moveTo(px + lr * r * k + grow, py);
+        c.arc(px, py, lr * r * k + grow, 0, TAU);
       }
     };
-    puff(2.6, 0, 0, 1);
+    blob(2.4, 0, 0, 1);
     c.fillStyle = INK;
     c.fill();
-    puff(0, 0, 0, 1);
-    c.fillStyle = LEAF.dark;
+    blob(0, 0, 0, 1);
+    c.fillStyle = tones.dark;
     c.fill();
-    puff(0, -0.12, -0.2, 0.8);
-    c.fillStyle = LEAF.mid;
+    blob(0, -0.07, -0.13, 0.84);
+    c.fillStyle = tones.mid;
     c.fill();
-    puff(0, -0.3, -0.42, 0.42);
-    c.fillStyle = LEAF.light;
+    blob(0, -0.13, -0.26, 0.52, (lx, ly) => ly < 0.2);
+    c.fillStyle = tones.light;
     c.fill();
-    puff(0, -0.45, -0.58, 0.16);
-    c.fillStyle = LEAF.shine;
-    c.fill();
-    // Petites courbes de feuilles dans l'ombre du bas.
-    c.lineWidth = 1.4;
-    c.strokeStyle = "rgba(20, 70, 30, .55)";
-    for (const [px, py, pr] of PUFFS) {
-      if (py < 0) continue;
-      const x = px * R;
-      const y = cy + py * R + pr * R * 0.45;
+    // Deux reflets en virgule, en haut à gauche.
+    c.lineCap = "round";
+    c.lineWidth = Math.max(1.4, r * 0.07);
+    c.strokeStyle = tones.shine;
+    for (const [ax, ay, ar] of [[-0.3, -0.38, 0.26], [0.12, -0.5, 0.18]]) {
       c.beginPath();
-      c.arc(x, y - pr * R * 0.2, pr * R * 0.35, 0.3, Math.PI - 0.3);
+      c.arc(x + ax * r, y + ay * r, ar * r, Math.PI * 1.1, Math.PI * 1.55);
       c.stroke();
     }
+    // Les petites feuilles de l'ombre : des arcs sombres, en bas.
+    c.lineWidth = Math.max(1.2, r * 0.05);
+    c.strokeStyle = "rgba(16, 60, 28, .5)";
+    for (const [ax, ay] of [[-0.42, 0.34], [0.08, 0.46], [0.5, 0.26]]) {
+      c.beginPath();
+      c.arc(x + ax * r, y + ay * r - r * 0.12, r * 0.2, 0.35, Math.PI - 0.35);
+      c.stroke();
+    }
+  }
+
+  // Une branche : du tronc vers un bouquet, en courbe, cernée d'encre.
+  function branch(c, from, to, width) {
+    const mid = [lerp(from[0], to[0], 0.55), lerp(from[1], to[1], 0.3)];
+    stroke(c, [from, mid, to], { width: width + 3, color: INK, inner: BARK.base, innerWidth: width });
+    stroke(c, [[from[0] - width * 0.18, from[1]], [mid[0] - width * 0.18, mid[1]], [to[0] - width * 0.1, to[1]]], { width: Math.max(1, width * 0.22), color: BARK.light });
   }
 
   function tree(c, t) {
@@ -2371,7 +2452,7 @@
     // L'ombre du feuillage au sol, puis un petit monticule de terre fraîche au pied.
     if (stage.crown) {
       c.beginPath();
-      c.ellipse(4, 2, stage.crown * 0.85, 6, 0, 0, TAU);
+      c.ellipse(4, 2, stage.crown * 0.95, 7, 0, 0, TAU);
       c.fillStyle = "rgba(30, 20, 10, .22)";
       c.fill();
     }
@@ -2418,20 +2499,32 @@
       c.restore();
       return;
     }
-    // Le tronc, deux branches qui plongent dans le feuillage, puis la couronne.
+    // Les bouquets du fond, le tronc et ses branches, puis les bouquets de devant ; chaque bouquet respire à son rythme.
     const R = stage.crown;
-    const cy = -h;
-    trunk(c, h, w, cy + R * 0.2);
-    for (const side of [-1, 1]) {
-      const y = -h * 0.62;
-      stroke(c, [[side * w * 0.2, y], [side * R * 0.3, y - R * 0.25], [side * R * 0.5, y - R * 0.5]], { width: w * 0.4 + 3, color: INK, inner: BARK.base, innerWidth: w * 0.4 });
+    const cy = crownY(stage);
+    const shown = BOUQUETS.slice(0, stage.n);
+    const at = (i, bx, by) => [bx * R + Math.sin(t * 1.05 + i * 1.7) * R * 0.012, cy + by * R + Math.sin(t * 0.8 + i * 2.6) * R * 0.01];
+    shown.forEach(([bx, by, br, back], i) => { if (back) bouquet(c, ...at(i, bx, by), br * R, i + 1, LEAF_BACK); });
+    trunk(c, h, w, cy + R * 0.15);
+    // Les racines, et le nœud du tronc.
+    for (const side of [-1, 1]) stroke(c, [[side * w * 0.7, -2], [side * w * 1.5, -1], [side * w * 2.1, 2]], { width: w * 0.3 + 2.6, color: INK, inner: BARK.base, innerWidth: w * 0.3 });
+    if (w > 9) {
+      c.beginPath();
+      c.ellipse(-w * 0.12, -h * 0.4, w * 0.2, w * 0.3, 0.2, 0, TAU);
+      c.fillStyle = BARK.dark;
+      c.fill();
+      c.lineWidth = 1.4;
+      c.strokeStyle = INK;
+      c.stroke();
     }
-    foliage(c, R, cy, t);
+    const fork = [0, -h * 0.66];
+    shown.forEach(([bx, by, , back], i) => { if (i && (back || Math.abs(bx) > 0.5)) branch(c, [fork[0] + Math.sign(bx) * w * 0.2, fork[1] - (back ? h * 0.14 : 0)], [bx * R * 0.86, cy + by * R + R * 0.12], Math.max(2.4, w * (back ? 0.3 : 0.38))); });
+    shown.forEach(([bx, by, br, back], i) => { if (!back) bouquet(c, ...at(i, bx, by), br * R, i + 1, LEAF); });
     let spot = 0;
-    const at = () => SPOTS[spot % SPOTS.length];
-    for (let n = 0; n < (stage.flowers || 0); n++, spot++) blossom(c, at()[0] * R, cy + at()[1] * R, 3.6);
-    for (let n = 0; n < (stage.green || 0); n++, spot++) fruit(c, at()[0] * R, cy + at()[1] * R + 3, 3.6, false);
-    for (let n = 0; n < (stage.red || 0); n++, spot++) fruit(c, at()[0] * R, cy + at()[1] * R + 3, 5.2, true);
+    const place = () => SPOTS[spot % SPOTS.length];
+    for (let n = 0; n < (stage.flowers || 0); n++, spot++) blossom(c, place()[0] * R, cy + place()[1] * R, 4.6);
+    for (let n = 0; n < (stage.green || 0); n++, spot++) fruit(c, place()[0] * R, cy + place()[1] * R + 4, 4.4, false);
+    for (let n = 0; n < (stage.red || 0); n++, spot++) fruit(c, place()[0] * R, cy + place()[1] * R + 4 + Math.sin(t * 1.6 + n * 1.3) * 0.5, 6.2, true);
     c.restore();
     // La pomme cueillie tombe au pied de l'arbre, rebondit, et s'efface.
     if (falling) {
@@ -2441,7 +2534,7 @@
       const y = falling.y + (POMMIER.y - 6 - falling.y) * fall * fall - (age > 0.55 ? Math.sin(Math.min(1, (age - 0.55) / 0.3) * Math.PI) * 6 : 0);
       c.save();
       c.globalAlpha = 1 - smooth(1.2, 1.6, age);
-      fruit(c, falling.x, y, 5.2, true);
+      fruit(c, falling.x, y, 6.2, true);
       c.restore();
     }
   }
@@ -2462,10 +2555,10 @@
       else {
         text = "UNE POMME !";
         const spot = SPOTS[Math.floor(t * 7) % stage.red] || SPOTS[0];
-        falling = { at: t, x: POMMIER.x + spot[0] * stage.crown, y: POMMIER.y - stage.h + spot[1] * stage.crown + 3 };
+        falling = { at: t, x: POMMIER.x + spot[0] * stage.crown, y: POMMIER.y + crownY(stage) + spot[1] * stage.crown + 4 };
         if (p.isMe) {
           try { localStorage.setItem(APPLE_STORE, String(Date.now())); } catch {}
-          Maps.nourish?.({ f: 15 });
+          Maps.nourish?.({ f: 14, t: 10 });
         }
       }
     } else {
@@ -2827,7 +2920,6 @@
     note("jail", P(132), P(442), line, t, { dur: 2.8 });
     sfx("clong", 132, 482, 0.8);
   }
-  const BOTTLE_LINES = ["« tape !bouteille »", "un message pour toi : !bouteille", "!bouteille, qu'il dit"];
 
   // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image. (Devant le cachot, ↓ descend
   // par la grille : voir uses.)
@@ -2933,7 +3025,6 @@
   }
 
   const seen = new WeakMap();
-  let bottleAt = -99;
   function uses(t, crowd) {
     for (const person of crowd) {
       const body = person.body;
@@ -2967,12 +3058,6 @@
         }
       }
       seen.set(person, { down, jumped: body.jumped, landed: body.landed });
-      // Qui nage jusqu'à la bouteille à la mer en lit le message.
-      if (body.swim && t - bottleAt > 8 && Math.abs(body.x - bottleX(t)) < 26) {
-        bottleAt = t;
-        note("bottle", bottleX(t), WATER.y - 34, pick(BOTTLE_LINES, person, t, 6), t, { dur: 3.2 });
-        sfx("plop", bottleX(t) / K, WATER.y / K);
-      }
     }
   }
 
@@ -3067,7 +3152,7 @@
     });
 
     worm(ctx, t);
-    bottle(ctx, t);
+    onImage(ctx, (c) => pondLife(c, t, dt, crowd));
     swingSeat(ctx, t);
 
     for (const frog of FROGS) {
@@ -3341,8 +3426,8 @@
 
   Maps.define({
     id: "kafville",
-    name: "Kafville",
-    art: { place: "/assets/monde/kafville/place.webp?v=4" },
+    name: "Accueil",
+    art: { place: "/assets/monde/kafville/place.webp?v=5", cochon: "/assets/monde/kafville/mare-cochon.webp?v=1", nenupharA: "/assets/monde/kafville/mare-nenuphar-a.webp?v=1", nenupharB: "/assets/monde/kafville/mare-nenuphar-b.webp?v=1", nenupharC: "/assets/monde/kafville/mare-nenuphar-c.webp?v=1" },
     spawn: { x: P(300), y: gy(P(300)) },
     surfaces,
     climbs,
