@@ -2065,6 +2065,8 @@
         const [hx, hy] = lampAt(train.head);
         glow(c, hx, hy, 90, 0.9 * on, "255, 240, 190");
         Train.beam(c, hx, hy, 0.85 * on, heading, 600);
+        // À Noël, les ampoules de ses guirlandes.
+        onTrain(c, (tc) => Train.noelLights?.(tc, train.head, t, on));
         for (let i = 0; i < CARS; i += 1) {
           const left = carLeft(train.head, i);
           for (const [x1, x2] of WINDOWS) glow(c, trainX(left + (x1 + x2) / 2), trainY(636), 50, 0.45 * on, "255, 200, 120");

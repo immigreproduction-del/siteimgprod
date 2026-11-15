@@ -2118,6 +2118,8 @@
 
   // Pseudo au-dessus de la tête (juste le texte, cerné d'encre) ; la bulle au-dessus du pseudo,
   // décalée sur le côté, sa pointe vers la tête. Les plus anciennes s'empilent au-dessus et pâlissent.
+  let namesHidden = false;
+  const WOOL_LIFT = [0, 22, 20, 10, 0, 4];   // Aucun, Pompon, Lutin, Chapka, Bandeau, Cache-oreilles
   function drawLabel(ctx, person, x, y, now, selected) {
     let appear = 1;
     if (person.appear) appear = clamp((now - person.appear) / 300, 0, 1);
@@ -2125,7 +2127,9 @@
     if (appear <= 0.01) return;
     ctx.save();
     ctx.globalAlpha = appear;
-    const head = y - topOf(person);
+    // Un bonnet d'hiver (habits.js, à Noël) dépasse du crâne : le pseudo monte d'autant.
+    const wool = person.look?.wh && window.WorldHabits?.forLook?.(person.look) ? WOOL_LIFT[person.look.wh] || 0 : 0;
+    const head = y - topOf(person) - wool;
 
     const name = person.name.length > 18 ? `${person.name.slice(0, 17)}…` : person.name;
     ctx.font = `600 13px ${FONT}`;
@@ -2133,10 +2137,13 @@
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
     ctx.lineWidth = 3.5;
-    ctx.strokeStyle = "rgba(30, 20, 40, .85)";
-    ctx.strokeText(name, x, head - 9);
-    ctx.fillStyle = person.isMe ? "#ffe08a" : "#f4eef8";
-    ctx.fillText(name, x, head - 9);
+    // Réglage « Masquer les pseudos » : on garde le sien et celui qu'on a sélectionné.
+    if (!namesHidden || person.isMe || selected) {
+      ctx.strokeStyle = "rgba(30, 20, 40, .85)";
+      ctx.strokeText(name, x, head - 9);
+      ctx.fillStyle = person.isMe ? "#ffe08a" : "#f4eef8";
+      ctx.fillText(name, x, head - 9);
+    }
     const nameWidth = ctx.measureText(name).width;
     if (selected) {
       ctx.fillStyle = "#ffd32e";
@@ -2400,5 +2407,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
+  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
 })();

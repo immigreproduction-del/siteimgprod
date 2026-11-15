@@ -27,6 +27,25 @@
   const W = 1280;
   const H = 720;
   const LOOK_KEY = "monde-look";
+  // Pendant le chargement : une astuce au hasard sous la roue.
+  const TIPS = [
+    "Devant un objet qui brille, <b>↓</b> pour t'en servir.",
+    "Le plan du Kafmonde te montre où sont les autres joueurs.",
+    "À minuit pile, il se passe toujours quelque chose au Kafé.",
+    "À minuit et demi, le Chalet veille au coin du feu.",
+    "Clique sur un joueur pour voir son profil ou lui chuchoter.",
+    "Le Kafexpress part à heure fixe : regarde le panneau de la gare.",
+    "Ton perso se change dans <b>Apparence</b>.",
+    "Dans les réglages du son : <b>Masquer les pseudos</b>.",
+  ];
+  {
+    const box = document.getElementById("mondeLoading");
+    if (box && !box.querySelector("p")) {
+      const tip = document.createElement("p");
+      tip.innerHTML = TIPS[Math.floor(Math.random() * TIPS.length)];
+      box.append(tip);
+    }
+  }
   const LOOK_AUTO_KEY = "monde-look-auto";   // l'apparence est encore celle tirée au hasard
   // Cette page : le serveur n'en garde qu'une en ligne par compte (une nouvelle page coupe l'ancienne).
   const TAB = Array.from(crypto.getRandomValues(new Uint8Array(9)), (byte) => (byte % 36).toString(36)).join("");
@@ -1666,6 +1685,29 @@
     flashTimer = setTimeout(() => { toast.hidden = true; }, ms);
   }
 
+  // Les rendez-vous de la nuit : quand la fenêtre d'une fête s'ouvre (à l'heure du ciel), tout le Kafmonde est prévenu,
+  // sauf ceux qui y sont déjà. Une fois par nuit et par fête (on ne déclenche rien : il faut y aller).
+  const RENDEZVOUS = [
+    { map: "kafe", from: 0, until: 5 / 60, text: "Minuit ! Au Kafé chez Kaf, la fête n'attend que toi (jusqu'à 0 h 05).", icon: "🎉" },
+    { map: "chalet", from: 0.5, until: 0.5 + 5 / 60, text: "Minuit et demie : au Chalet, c'est l'heure de la veillée (jusqu'à 0 h 35).", icon: "🕯️" },
+  ];
+  const told = new Set();
+  function rendezvous() {
+    const hour = window.WorldSky?.state?.().hour;
+    if (!Number.isFinite(hour) || !world.me || world.leaving) return;
+    const night = new Date(Date.now() - 6 * 3600_000).toDateString();
+    for (const meet of RENDEZVOUS) {
+      const key = `${meet.map}|${night}`;
+      if (hour < meet.from || hour >= meet.until || told.has(key)) continue;
+      told.add(key);
+      if (world.mapId === meet.map) continue;
+      flash(`${meet.icon} ${meet.text}`, 7000);
+      Chat?.system([meet.text], { icon: meet.icon });
+      Sound?.play?.("pop");
+    }
+  }
+  setInterval(rendezvous, 4000);
+
   // Le visage reste jusqu'à ce que le perso bouge (une touche, un pas, une échelle) ; le plafond ci-dessous n'est
   // que pour un perso qu'on ne verrait jamais bouger (veille, hors champ).
   const EMOTE_MAX_MS = 10 * 60_000;
@@ -1906,6 +1948,9 @@
       ["Accessoires", [["a", Parts?.WEAR || [], "ACCESSOIRES"]]],
       ["Chapeau", [["h", Art.HATS, "CHAPEAU"]]],
     ];
+    // Le vestiaire d'hiver (habits.js) : son onglet n'apparaît qu'à Noël.
+    const Wardrobe = window.WorldHabits?.WARDROBE;
+    if (Wardrobe) pages.push(["Hiver", [["wh", Wardrobe.wh, "BONNET"], ["ws", Wardrobe.ws, "AU COU"], ["wg", Wardrobe.wg, "LUNETTES DE SKI"], ["wt", Wardrobe.wt, "LE HAUT (HARICOT)"], ["wc", Wardrobe.wc, "COULEUR DE LA LAINE"]], "noel"]);
     const options = panel.querySelector(".monde-look-options");
     const tabs = document.createElement("div");
     tabs.className = "monde-look-tabs";
@@ -1915,11 +1960,12 @@
       for (const tab of tabs.children) tab.setAttribute("aria-selected", String(tab.textContent === name));
       for (const page of options.querySelectorAll(".monde-look-page")) page.hidden = page.dataset.page !== name;
     };
-    for (const [name, groups] of pages) {
+    for (const [name, groups, season] of pages) {
       const tab = document.createElement("button");
       tab.type = "button";
       tab.setAttribute("role", "tab");
       tab.textContent = name;
+      if (season) { tab.dataset.season = season; tab.hidden = Fete?.season() !== season; }
       tab.addEventListener("click", () => show(name));
       tabs.append(tab);
       const page = document.createElement("div");
@@ -2277,6 +2323,20 @@
     buildAppli();
     buildSound();
     Net.build();
+    // Masquer les pseudos des autres (le sien et celui qu'on sélectionne restent).
+    {
+      const box = $("#mondeNamesHide");
+      let hidden = false;
+      try { hidden = localStorage.getItem("monde-pseudos") === "0"; } catch {}
+      Art.hideNames?.(hidden);
+      if (box) {
+        box.checked = hidden;
+        box.addEventListener("change", () => {
+          Art.hideNames?.(box.checked);
+          try { localStorage.setItem("monde-pseudos", box.checked ? "0" : "1"); } catch {}
+        });
+      }
+    }
     // Immigré FM suit l'horloge du serveur : même titre, même seconde pour tout le monde.
     Sound?.setClock(() => clock() * 1000);
     Chat.build({

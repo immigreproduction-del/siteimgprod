@@ -436,5 +436,40 @@
     };
   }
 
-  window.WorldHabits = { CATALOG, HATS: Object.keys(HATS), dress };
+  // ---------- Le vestiaire des joueurs (Apparence → Hiver, à Noël) ----------
+  // Dans l'apparence du joueur (look, gardée par le serveur online : LOOK de world.js) : wh le bonnet, ws le cou, wg les
+  // lunettes de ski, wt le haut (le Haricot seulement), wc la couleur de la laine. 0 : rien. Portés pendant la saison de
+  // Noël seulement (fete.js), comme le bonnet de Noël.
+  const COLORS = [
+    { label: "Rouge", color: "#c8262e" }, { label: "Bleu", color: "#2f6fb4" }, { label: "Jaune", color: "#f2c230" },
+    { label: "Sapin", color: "#2e8f6a" }, { label: "Violet", color: "#6b3fa0" }, { label: "Rose", color: "#ff8fb0" },
+    { label: "Orange", color: "#e8743b" }, { label: "Canard", color: "#1f7a6b" }, { label: "Nuit", color: "#24324f" },
+    { label: "Crème", color: "#efe8da" }, { label: "Brique", color: "#8a3b2a" }, { label: "Ciel", color: "#4f8fd9" },
+  ];
+  const WARDROBE = {
+    wh: [{ label: "Pas de bonnet", short: "Aucun" }, { label: "Bonnet à pompon", short: "Pompon", id: "bonnet" }, { label: "Bonnet de lutin", short: "Lutin", id: "bonnet-long" },
+      { label: "Chapka", short: "Chapka", id: "chapka" }, { label: "Bandeau tricoté", short: "Bandeau", id: "bandeau" }, { label: "Cache-oreilles", short: "Cache-oreilles", id: "cache-oreilles" }],
+    ws: [{ label: "Rien au cou", short: "Aucun" }, { label: "Écharpe rayée", short: "Écharpe", id: "echarpe" }, { label: "Snood", short: "Snood", id: "snood" }],
+    wg: [{ label: "Pas de lunettes", short: "Aucune" }, { label: "Lunettes de ski orange", color: "#ffb347" }, { label: "Lunettes de ski bleues", color: "#7ee0ff" }, { label: "Lunettes de ski violettes", color: "#c9a5ff" }],
+    wt: [{ label: "Pas de haut (le Haricot seulement)", short: "Aucun" }, { label: "Doudoune (le Haricot seulement)", short: "Doudoune", id: "doudoune" }, { label: "Pull jacquard (le Haricot seulement)", short: "Pull", id: "pull" }],
+    wc: COLORS,
+  };
+  const outfits = new Map();
+  function forLook(look) {
+    if (!look || !(look.wh || look.ws || look.wg || look.wt) || window.WorldFete?.season?.() !== "noel") return null;
+    const key = `${look.wh | 0}-${look.ws | 0}-${look.wg | 0}-${look.wt | 0}-${look.wc | 0}`;
+    if (!outfits.has(key)) {
+      const color = (COLORS[look.wc | 0] || COLORS[0]).color;
+      const light = color === "#efe8da";
+      outfits.set(key, dress({
+        hat: WARDROBE.wh[look.wh | 0]?.id, hatColor: color, hatColor2: light ? "#c8262e" : WOOL, pom: light ? "#c8262e" : WOOL,
+        scarf: WARDROBE.ws[look.ws | 0]?.id, scarfColor: color, scarfStripe: light ? "#c8262e" : WOOL,
+        goggles: WARDROBE.wg[look.wg | 0]?.color || null,
+        top: WARDROBE.wt[look.wt | 0]?.id, topColor: color, topColor2: light ? "#c8262e" : WOOL,
+      }));
+    }
+    return outfits.get(key);
+  }
+
+  window.WorldHabits = { CATALOG, HATS: Object.keys(HATS), dress, WARDROBE, forLook };
 })();

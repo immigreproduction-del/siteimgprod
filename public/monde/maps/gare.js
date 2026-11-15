@@ -2584,6 +2584,8 @@
         const [lx, ly] = Train.lamp(head);
         glow(c, lx, ly, 70, 0.8 * on, [255, 240, 190]);
         Train.beam(c, lx, ly, 0.85 * on, 1, 520);
+        // À Noël, les ampoules de ses guirlandes.
+        Train.noelLights?.(c, head, t, on);
         c.globalAlpha = 1;
         c.restore();
       }

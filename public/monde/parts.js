@@ -397,7 +397,9 @@
     front(ctx, s, H, col) {
       ears(ctx, s, H, col, true); nose(ctx, s, H, col); wear(ctx, s, H);
       // La tenue d'un PNJ (look.dress, posée par sa carte), dans le repère du corps.
-      if (typeof s.look?.dress === "function") s.look.dress(ctx, s, H, col);
+      // Sinon, à Noël, le vestiaire d'hiver du joueur (habits.js).
+      const dress = typeof s.look?.dress === "function" ? s.look.dress : window.WorldHabits?.forLook?.(s.look);
+      if (dress) dress(ctx, s, H, col);
     },
     tail,
     glasses,

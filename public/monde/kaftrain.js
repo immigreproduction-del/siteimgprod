@@ -1175,6 +1175,240 @@
     c.restore();
   }
 
+  // ---------- Noël ----------
+  // À Noël (fete.js : du 1er décembre au 6 janvier, ou choisi par Luigi ; ?fete=noel hors saison), la KAF EXPRESS se
+  // décore : de la neige sur les toits, une guirlande de sapin et ses ampoules sous l'avant-toit de chaque voiture, des
+  // nœuds rouges à ses crochets, une couronne sur chaque porte fermée, une autre autour du jeton K de la loco ; dans le
+  // compartiment, la guirlande au-dessus de la fenêtre et une couronne au mur. Les ampoules suivent les mêmes jeux de
+  // lumière que les guirlandes de noel.js (une heure commune, un jeu différent toutes les 8 s).
+  const noel = () => window.WorldFete?.season?.() === "noel";
+  const XMAS = [[255, 77, 94], [255, 211, 46], [79, 195, 255], [255, 122, 217], [125, 255, 122]];
+  const tint = ([r, g, b], a = 1) => `rgba(${r}, ${g}, ${b}, ${a})`;
+  function blink(i, t) {
+    const mode = Math.floor(t / 8) % 3;
+    if (mode === 0) return 0.5 + 0.5 * Math.sin(t * 2.6 + i * 2.1);
+    if (mode === 1) return (i + Math.floor(t * 5)) % 3 === 0 ? 1 : 0.18;
+    return 0.75 + 0.25 * Math.sin(t * 1.6);
+  }
+  function xmasBulb(c, x, y, color, glow, k = 1) {
+    c.beginPath();
+    c.ellipse(x, y + 3 * k, 2.6 * k, 3.6 * k, 0, 0, TAU);
+    c.fillStyle = "#2a2340";
+    c.fill();
+    c.globalAlpha = 0.35 + 0.65 * glow;
+    c.fillStyle = tint(color);
+    c.fill();
+    c.globalAlpha = 1;
+    c.lineWidth = 1 * k;
+    c.strokeStyle = INK;
+    c.stroke();
+    if (glow > 0.55) {
+      c.beginPath();
+      c.arc(x - 0.8 * k, y + 2.2 * k, 0.9 * k, 0, TAU);
+      c.fillStyle = "rgba(255, 255, 255, .85)";
+      c.fill();
+    }
+    c.fillStyle = "#1f4a2a";
+    c.fillRect(x - 1.4 * k, y - 0.8 * k, 2.8 * k, 1.8 * k);
+  }
+  function xmasHalo(c, x, y, color, a, r) {
+    if (a < 0.03) return;
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, tint(color, 0.55 * a));
+    g.addColorStop(0.35, tint(color, 0.22 * a));
+    g.addColorStop(1, tint(color, 0));
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // Un nœud rouge, ses deux boucles et ses deux pans.
+  function bow(c, x, y, k = 1) {
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    c.fillStyle = "#d8283a";
+    c.strokeStyle = INK;
+    c.lineWidth = 1.2;
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(side * 0.5, 1);
+      c.lineTo(side * 4, 9.5);
+      c.lineTo(side * 1.4, 8.6);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(side * 7.5, -6.5, side * 8.5, 0);
+      c.quadraticCurveTo(side * 7, 5, 0, 0);
+      c.fill();
+      c.stroke();
+    }
+    c.beginPath();
+    c.arc(0, 0, 2.3, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+  // Une guirlande de sapin pendue entre des crochets (elle pend de sag entre deux), ses aiguilles, ses ampoules, un nœud
+  // à chaque crochet. Rend ses ampoules ([x, y, couleur, n°]).
+  function ropePoints(hooks, sag, k) {
+    const pts = [];
+    for (let i = 1; i < hooks.length; i += 1) {
+      const [x0, y0] = hooks[i - 1];
+      const [x1, y1] = hooks[i];
+      const n = Math.max(6, Math.round(Math.hypot(x1 - x0, y1 - y0) / (6 * k)));
+      for (let j = i === 1 ? 0 : 1; j <= n; j += 1) {
+        const u = j / n;
+        pts.push([x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + Math.sin(u * Math.PI) * sag]);
+      }
+    }
+    return pts;
+  }
+  function ropeBulbs(pts, k, seed) {
+    const bulbs = [];
+    pts.forEach(([x, y], i) => { if (i % 3 === 1) bulbs.push([x, y + 2.5 * k, XMAS[bulbs.length % XMAS.length], bulbs.length + seed]); });
+    return bulbs;
+  }
+  function firRope(c, hooks, sag, t, k = 1, seed = 0) {
+    const pts = ropePoints(hooks, sag, k);
+    const trace = () => {
+      c.beginPath();
+      pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    };
+    trace();
+    c.lineWidth = 9 * k;
+    c.strokeStyle = INK;
+    c.stroke();
+    trace();
+    c.lineWidth = 6.4 * k;
+    c.strokeStyle = "#2f7d3e";
+    c.stroke();
+    c.beginPath();
+    pts.forEach(([x, y], i) => {
+      const a = rand(seed + i * 1.3) * TAU;
+      c.moveTo(x + Math.cos(a) * 1.5 * k, y + Math.sin(a) * 1.5 * k);
+      c.lineTo(x + Math.cos(a) * 4.6 * k, y + Math.sin(a) * 4.6 * k);
+    });
+    c.lineWidth = 1.5 * k;
+    c.strokeStyle = "#62bd6b";
+    c.stroke();
+    const bulbs = ropeBulbs(pts, k, seed);
+    for (const [x, y, color, n] of bulbs) xmasBulb(c, x, y, color, blink(n, t), k);
+    for (const [x, y] of hooks) bow(c, x, y, k);
+    return bulbs;
+  }
+  // Une couronne de sapin : l'anneau, ses aiguilles, ses baies de houx, le nœud en bas.
+  function wreath(c, x, y, r, seed = 0) {
+    c.save();
+    c.translate(x, y);
+    c.beginPath();
+    c.arc(0, 0, r, 0, TAU);
+    c.lineWidth = r * 0.62 + 2.6;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.lineWidth = r * 0.62;
+    c.strokeStyle = "#2f7d3e";
+    c.stroke();
+    c.beginPath();
+    for (let i = 0; i < 30; i += 1) {
+      const a = (i / 30) * TAU;
+      const d = r + (rand(seed + i) - 0.5) * r * 0.45;
+      const px = Math.cos(a) * d;
+      const py = Math.sin(a) * d;
+      c.moveTo(px, py);
+      c.lineTo(px + Math.cos(a + 1.3) * r * 0.3, py + Math.sin(a + 1.3) * r * 0.3);
+    }
+    c.lineWidth = Math.max(1, r * 0.09);
+    c.strokeStyle = "#62bd6b";
+    c.stroke();
+    for (let i = 0; i < 7; i += 1) {
+      const a = (i / 7) * TAU + 0.5;
+      c.beginPath();
+      c.arc(Math.cos(a) * r * 1.05, Math.sin(a) * r * 1.05, Math.max(1.6, r * 0.13), 0, TAU);
+      c.fillStyle = "#e0262f";
+      c.fill();
+      c.lineWidth = 0.9;
+      c.strokeStyle = INK;
+      c.stroke();
+    }
+    c.restore();
+    bow(c, x, y + r * 0.95, Math.max(0.8, r / 12));
+  }
+  // De la neige posée sur un bord, de x1 à x2 (son dessus bosselé, quelques coulures dessous).
+  function snowOn(c, x1, x2, y, thick, seed = 0) {
+    c.beginPath();
+    c.moveTo(x1, y + 1);
+    for (let x = x1; x < x2; x += 14) {
+      const nx = Math.min(x2, x + 14);
+      c.quadraticCurveTo((x + nx) / 2, y - thick * (0.6 + rand(seed + x) * 0.6), nx, y);
+    }
+    for (let x = x2; x > x1; x -= 16) {
+      const nx = Math.max(x1, x - 16);
+      const drip = rand(seed + x * 0.7) > 0.62 ? thick * 1.5 : thick * 0.35;
+      c.quadraticCurveTo((x + nx) / 2, y + drip, nx, y + 1);
+    }
+    c.closePath();
+    c.fillStyle = "#f6f9ff";
+    c.fill();
+    c.lineWidth = 1.6;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.fillStyle = "rgba(150, 180, 230, .35)";
+    c.fillRect(x1 + 4, y + 0.5, x2 - x1 - 8, 1.6);
+  }
+  // Une voiture (left : son bout gauche) : la neige sur le toit et le lanterneau, la guirlande sous l'avant-toit, les
+  // couronnes sur les portes fermées.
+  function carNoel(c, left, dy, t, doors, i) {
+    c.save();
+    c.translate(left, dy);
+    snowOn(c, 16, CAR - 16, 575, 7, i * 31);
+    snowOn(c, 38, CAR - 38, 549, 5, i * 31 + 7);
+    firRope(c, CAR_HOOKS, 10, t, 1, i * 9);
+    if (doors < 0.05) for (const dx of DOOR_AT) wreath(c, dx, 640, 12, i * 13 + dx);
+    c.restore();
+  }
+  // La loco (back : son arrière) : la neige sur la cabine et la chaudière, la guirlande au bord du toit de la cabine,
+  // la couronne autour du jeton K.
+  function locoNoel(c, back, dy, t) {
+    c.save();
+    c.translate(back, dy);
+    snowOn(c, 0, 120, 587, 7, 101);
+    snowOn(c, 126, 296, 628, 5, 113);
+    firRope(c, LOCO_HOOKS, 7, t, 1, 50);
+    wreath(c, 328, 690, 16, 77);
+    c.restore();
+  }
+  // Le compartiment : la guirlande au-dessus de la fenêtre, une couronne au mur. Rend ses ampoules (pour leur lueur, le soir).
+  // Les crochets des guirlandes : sous l'avant-toit de chaque voiture, au bord du toit de la cabine.
+  const CAR_HOOKS = [[2, 597], [DOOR_AT[0], 597], [215, 597], [DOOR_AT[1], 597], [CAR - 2, 597]];
+  const LOCO_HOOKS = [[6, 598], [60, 598], [114, 598]];
+  // Le soir, dans la passe des lumières de la gare (repère du train, en mode écran) : la lueur des ampoules, par-dessus
+  // le voile de la nuit qui les éteindrait.
+  function noelLights(c, head, t, on) {
+    if (!noel() || on < 0.02) return;
+    const strands = [[head - LOCO, ropeBulbs(ropePoints(LOCO_HOOKS, 7, 1), 1, 50)]];
+    for (let i = 0; i < CARS; i += 1) strands.push([carLeft(head, i), ropeBulbs(ropePoints(CAR_HOOKS, 10, 1), 1, i * 9)]);
+    for (const [x0, bulbs] of strands) {
+      for (const [x, y, color, n] of bulbs) {
+        const g = blink(n, t);
+        xmasHalo(c, x0 + x, y + 3, color, g * on, 15);
+        if (g > 0.3) {
+          c.globalAlpha = on * g;
+          xmasBulb(c, x0 + x, y, color, 1);
+          c.globalAlpha = 1;
+        }
+      }
+    }
+  }
+  function compartmentNoel(c, t) {
+    const [x0, y0, w] = WIN;
+    const hooks = [];
+    for (let k = 0; k <= 4; k += 1) hooks.push([x0 - 50 + ((w + 100) * k) / 4, y0 - 30]);
+    const bulbs = firRope(c, hooks, 34, t, 2.2, 200);
+    wreath(c, 84, 300, 40, 300);
+    return bulbs;
+  }
+
   // ---------- Le train à l'écran ----------
   const sprites = {};
   let wheels = null;
@@ -1332,6 +1566,7 @@
     const people = !o.mask && !train.fantome;
     const shakeOf = (k) => (moving ? Math.sin(t * 40 + k * 1.7) * 0.8 : 0);
     const spin = Math.abs(train.speed) / WHEEL_R;
+    const xmas = noel() && !o.mask;
     // Les voitures, de la queue à la tête.
     for (let i = CARS - 1; i >= 0; i -= 1) {
       const left = carLeft(head, i);
@@ -1367,6 +1602,7 @@
       for (const bx of BOGIES) for (const wx of [-30, 30]) wheel(c, wheels.car, left + bx + wx, RAIL_Y - WHEEL_R, head / WHEEL_R + i, spin);
       c.drawImage(sp.cars[i], left - M, TOP + dy, CAR + M * 2, SPRITE_H);
       for (const dx of DOOR_AT) doorLeaves(c, sp, left + dx, train.doors, dy);
+      if (xmas) carNoel(c, left, dy, t, train.doors, i);
       // L'attelage avec ce qui la précède (à droite).
       rr(c, left + CAR + 2, 765 + dy, GAP - 4, 5, 2);
       ink(c, "#5d5666", 1.2);
@@ -1381,6 +1617,7 @@
     wheel(c, wheels.lead, back + LEAD.x, RAIL_Y - LEAD.r, head / LEAD.r, Math.abs(train.speed) / LEAD.r);
     for (const x of DRIVERS) wheel(c, wheels.driver, back + x, AXLE, a, Math.abs(train.speed) / DRIVER_R);
     motion(c, back, a, dy);
+    if (xmas) locoNoel(c, back, dy, t);
     // Au bout du freinage, les sabots crissent : des étincelles jaillissent sous les roues, vers l'arrière.
     if (train.state === "arrive" && train.speed > 12 && train.speed < 140 && !o.mask) {
       const k = smooth(140, 60, train.speed);
@@ -1904,6 +2141,7 @@
     drawSeated(o.me, ASSIS_X, -1, 0);
     miroir(accoudoir);
     accoudoir(c);
+    const lights = noel() ? compartmentNoel(c, performance.now() / 1000) : null;
     if (c !== scene) {
       scene.save();
       scene.setTransform(1, 0, 0, 1, 0, 0);
@@ -1925,6 +2163,14 @@
       g.addColorStop(1, "rgba(255, 160, 80, 0)");
       c.fillStyle = g;
       c.fillRect(600, -10, 700, 760);
+      c.restore();
+    }
+    // Les ampoules de Noël brillent dans la pénombre.
+    if (lights) {
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      const t = performance.now() / 1000;
+      for (const [x, y, color, n] of lights) xmasHalo(c, x, y + 6, color, blink(n, t) * (0.25 + 0.6 * night), 30);
       c.restore();
     }
   }
@@ -2417,6 +2663,6 @@
   window.KafTrain = {
     RAIL_Y, LOCO, CAR, GAP, CARS, LENGTH, DOOR_AT, DOOR_W, DOOR_Y, WINDOWS, WIN_Y, WIN, WORLD, CAB, TOP,
     carLeft, onLoco, chimney, cylinder, lamp, valve, whistle, chuffs,
-    draw, puff, beam, compartment, views: { desert, kafmonde },
+    draw, puff, beam, compartment, noelLights, views: { desert, kafmonde },
   };
 })();

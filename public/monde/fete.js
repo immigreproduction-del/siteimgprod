@@ -49,6 +49,7 @@
 
   // La ligne de l'aide qui va avec la saison (Halloween ou Noël).
   function helps() {
+    document.documentElement.dataset.season = season();   // l'habillage de l'interface (monde.css)
     for (const [id, name] of [["mondeHelpFete", "halloween"], ["mondeHelpNoel", "noel"]]) {
       const help = document.getElementById(id);
       if (help) help.hidden = season() !== name;
@@ -771,6 +772,7 @@
   function build(given) {
     options = given || {};
     helps();
+    setInterval(helps, 60000);   // en « automatique », la saison change toute seule le 1er décembre
   }
 
   // Les outils de dessin que noel.js reprend : petit mot, flèche ↓, calque pour teinter un joueur.
