@@ -18,33 +18,8 @@
   const PLACES = new Set(["kafville", "kafe", "plage", "toits", "foret"]);
 
   // L'heure (de Paris) où chacun arrive quelque part ; null : il dort, ou il est ailleurs.
-  const PEOPLE = [
-    {
-      id: "meme", perso: 5, name: "Mémé Biscotte", look: { c: 6, e: 1, h: 4, p: 0 },
-      day: [[7.5, "kafe"], [9.5, "toits"], [11, "kafville"], [12.5, null], [14, "kafville"], [16.5, "plage"], [18.5, "kafville"], [20, null]],
-      lines: ["Bonjour mon petit.", "De mon temps, c'était mieux.", "Tu manges assez, toi ?", "Quel temps !", "Je cherche mes lunettes."],
-    },
-    {
-      id: "facteur", perso: 2, name: "Jean-Kaf le facteur", look: { c: 2, e: 0, h: 3, p: 0 },
-      day: [[7, "foret"], [8.5, "kafville"], [10, "toits"], [11, "kafe"], [12, "foret"], [14, "kafville"], [16, "plage"], [17.5, "foret"], [19, null]],
-      lines: ["Du courrier pour personne.", "Encore une lettre de Kafkalino.", "Signez ici. Non, là.", "Ma tournée n'en finit pas."],
-    },
-    {
-      id: "pepito", perso: 9, name: "Pépito", look: { c: 10, e: 2, h: 7, p: 0 },
-      day: [[8, null], [12, "kafville"], [13.5, "plage"], [16.5, "kafville"], [18, "toits"], [19, "plage"], [20.5, null]],
-      lines: ["On fait la course ?", "J'ai trouvé un caillou !", "T'es qui toi ?", "Chat, c'est toi !", "J'ai faim."],
-    },
-    {
-      id: "merguez", perso: 3, name: "Tonton Merguez", look: { c: 0, e: 1, h: 2, p: 0 },
-      day: [[10, "toits"], [11.5, "kafville"], [13, "kafe"], [15, "plage"], [18, "kafe"], [20, "kafville"], [21.5, "kafe"], [23.5, null]],
-      lines: ["Ça sent le barbecue, non ?", "Je connais un raccourci.", "On se fait une partie de pétanque ?", "Ah, la belle vie."],
-    },
-    {
-      id: "josette", perso: 7, name: "Josette", look: { c: 4, e: 0, h: 6, p: 0 },
-      day: [[9, null], [14, "kafville"], [15.5, "toits"], [17, "kafe"], [19, "foret"], [20, "kafville"], [22, "kafe"], [1, null]],
-      lines: ["Tu as entendu la dernière ?", "Je ne dis rien, mais…", "Il paraît qu'il y a une fête à minuit.", "Moi, je sais tout."],
-    },
-  ];
+  // Vide : Mémé Biscotte, Jean-Kaf, Pépito, Tonton Merguez et Josette ont été retirés (le reste du module sert aussi aux événements).
+  const PEOPLE = [];
 
   // Un peu plus de phrases selon le lieu et l'heure, mêlées aux leurs.
   const PLACE_LINES = {
