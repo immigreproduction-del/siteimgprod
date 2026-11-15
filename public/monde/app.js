@@ -206,10 +206,13 @@
     body.jumpPace = JUMP_PACE[person.tier];
     body.ground = null;
     if (s.k & FLAG.ground) {
-      // Au sol chez lui : on le pose sur la même surface ici, sans fausse retombée.
-      const ground = nearestSurface(body.x, body.y);
-      if (ground) { body.ground = ground.surface; body.y = ground.y; }
+      // Au sol chez lui : on le pose sur la même surface ici, sans fausse retombée. Sur une plateforme qui bouge (le
+      // siège du télésiège, une perche du tire-fesse), son état est parti un peu avant d'arriver ici et la plateforme a
+      // avancé entre-temps : on le remet dessus, là où elle est maintenant, au lieu de le laisser tomber dans le vide.
+      const ground = nearestSurface(body.x, body.y) || rideOf(person, body.x, body.y);
+      if (ground) { body.ground = ground.surface; body.x = ground.x ?? body.x; body.y = ground.y; }
     }
+    person.ride = body.ground?.move ? body.ground : null;
     // Assis au bord d'un sol en profondeur (dans le train qui entre en gare, devant sa porte) : pas de surface sous
     // lui, mais le sol de la zone le porte ; sans lui, la physique le relèverait aussitôt ici.
     if (body.sit && !body.ground) body.ground = zoneFloor(body);
@@ -221,6 +224,25 @@
   function zoneFloor(body) {
     const zone = world.map.climbs?.find((z) => z.walk && z.auto && body.x >= z.x1 && body.x <= z.x2 && body.y >= z.y1 - 1 && body.y <= z.y2 + 1);
     return zone?.floor || zone?.floors?.[0] || null;
+  }
+
+  // La plateforme mobile qui porte un joueur d'ailleurs : celle d'avant s'il y était déjà (une perche ne se change pas
+  // en une autre), sinon la plus proche ; x ramené dessus si le retard l'en a fait sortir. null : aucune assez près.
+  const RIDE_REACH = { x: 48, y: 64 };
+  function rideOf(person, x, y) {
+    const t = world.map.t || clock();
+    let best = null;
+    for (const surface of world.map.surfaces) {
+      if (!surface.move) continue;
+      const [ox] = surface.move(t);
+      const lx = Math.max(surface.x1, Math.min(surface.x2, x - ox));
+      if (Math.abs(lx - (x - ox)) > RIDE_REACH.x) continue;
+      const sy = window.WorldPhysics.surfaceY(surface, lx + ox, t);
+      if (sy === null || Math.abs(sy - y) > RIDE_REACH.y) continue;
+      const score = Math.abs(sy - y) + Math.abs(lx - (x - ox)) - (surface === person.ride ? 1000 : 0);
+      if (!best || score < best.score) best = { surface, x: lx + ox, y: sy, score };
+    }
+    return best;
   }
 
   function nearestSurface(x, y) {
