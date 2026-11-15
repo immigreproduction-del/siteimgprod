@@ -254,11 +254,13 @@
   const logsTop = span(1584, 1634, 700);
   const sideTable = span(1372, 1508, 424);
   const mantel = span(1568, 1836, 283);
+  // Le dessus des deux suspensions (leur abat-jour) : on peut s'y poser, et sauter dessus (le secret de la veillée).
+  const lampTops = { lampe1: span(232, 334, 363, { keep: true }), lampe2: span(424, 494, 428, { keep: true }) };
   const mezzFloor = span(MEZ.x1, MEZ.x2, MEZ.back + 1);
   atLane(LANE.bench, ...benchFront);
   atLane(LANE.bench - 0.5, ...benchBack);
   atLane(LANE.table, tableTop);
-  atLane(LANE.counter, counterTop, ...shelves);
+  atLane(LANE.counter, counterTop, ...shelves, lampTops.lampe1, lampTops.lampe2);
   atLane(843, armchair, logsTop);
   atLane(999, pouf);
   atLane(997, drumTop);
@@ -267,7 +269,7 @@
   // Assis sur le canapé : un cran derrière qui marche sur la mezzanine, pour que le devant du canapé ne cache que lui.
   atLane(LANE.mezz - 0.5, sofa);
   atLane(MEZ.back, mantel);
-  const surfaces = [...floors, mezzFloor, ...SEATS, counterTop, ...shelves, tableTop, drumTop, logsTop, sideTable, mantel];
+  const surfaces = [...floors, mezzFloor, ...SEATS, counterTop, ...shelves, tableTop, drumTop, logsTop, sideTable, mantel, lampTops.lampe1, lampTops.lampe2];
 
   // ---------- Le comptoir, la porte, les objets du fond ----------
   // On commande contre le comptoir, de chaque côté de la table (devant elle, c'est la table, pas le comptoir).
@@ -1016,6 +1018,12 @@
     } else if (ground === logsTop) {
       sfx("thunk", x, 700, 0.6);
       puff("dust", x, 696, t, { n: 3, spread: 30, up: 12, r: 12 });
+    } else if (ground === lampTops.lampe1 || ground === lampTops.lampe2) {
+      // Sur une suspension : elle se balance et tinte ; quinze sauts sur l'une puis sur l'autre lancent la veillée.
+      const id = ground === lampTops.lampe1 ? "lampe1" : "lampe2";
+      bump(id, t, 0.12);
+      sfx("tintement", x, ground.y1 / K, 0.3);
+      if (person.isMe) lampVeillee(id, t);
     } else if (ground === sideTable) {
       sfx("clink", x, 424, 0.5);
       say("lectrice", 1110, 300, "Mes tasses !", t, { dur: 1.8 });
@@ -1067,14 +1075,8 @@
         now.add(id);
         return !was.has(id);
       };
-      if (hits("lampe1", 210, 360, 330, 450)) {
-        bump("lampe1", t, 0.09);
-        if (person.isMe) lampVeillee("lampe1", t);
-      }
-      if (hits("lampe2", 400, 515, 392, 492)) {
-        bump("lampe2", t, 0.08);
-        if (person.isMe) lampVeillee("lampe2", t);
-      }
+      if (hits("lampe1", 210, 360, 330, 450)) bump("lampe1", t, 0.09);
+      if (hits("lampe2", 400, 515, 392, 492)) bump("lampe2", t, 0.08);
       // La cloche pend haut : il faut sauter pour l'atteindre.
       if (hits("cloche", BELL.x - 26, BELL.x + 26, BELL.y, BELL.y + 88)) ringBell(t, 0.7);
       for (const cone of CONES) if (hits(cone.id, cone.x - 6, cone.x + cone.w + 6, cone.y, cone.y + cone.h)) bump(cone.id, t, 0.35);
@@ -2050,8 +2052,8 @@
   // ---------- La veillée de minuit et demie ----------
   // Un slow au coin du feu, sur le vrai morceau (assets/monde/chalet/veillee.mp3, sound.js : setChaletVeillee). Entre
   // 00 h 30 et 00 h 35, ↑ devant le phonographe la lance pour tout le chalet (Maps.share « veillee », gardé par le serveur :
-  // qui entre en cours de route la retrouve où elle en est) ; à toute heure, quinze coups de tête dans la grande suspension
-  // de gauche, puis quinze dans la petite à sa droite, aussi.
+  // qui entre en cours de route la retrouve où elle en est) ; à toute heure, quinze sauts sur la grande suspension
+  // de gauche, puis quinze sur la petite à sa droite, aussi.
   // Le morceau, analysé sur le fichier (énergie des graves et des aigus, mesure par mesure) : 96,55 à la noire, premier
   // temps à 0,075 s, une mesure = 2,486 s. Intro jusqu'à 10 s, couplet, refrain 1 de 39,8 à 59,7 s, couplet 2, refrain 2 de
   // 87,1 s qui s'enchaîne sur la grande montée jusqu'à 136,8 s (le plus fort de 126,8 à 131,8 s), une respiration (une
@@ -2251,10 +2253,10 @@
     }
   }
 
-  // Le secret des suspensions : quinze coups de tête dans la grande (à gauche), puis quinze dans la petite (à sa droite).
+  // Le secret des suspensions : quinze sauts sur la grande (à gauche), puis quinze sur la petite (à sa droite).
   // Le compte est le mien ; il repart de zéro si je reste LAMP_VEILLEE.gap secondes sans retoucher la bonne. Elles
   // donnent des indices.
-  const LAMP_VEILLEE = { steps: [["lampe1", 15], ["lampe2", 15]], gap: 25 };
+  const LAMP_VEILLEE = { steps: [["lampe1", 15], ["lampe2", 15]], gap: 40 };
   const LAMP_TIP = { lampe1: [284, 330], lampe2: [458, 372] };
   const lampCount = { step: 0, n: 0, at: -99 };
   function lampVeillee(id, t) {
