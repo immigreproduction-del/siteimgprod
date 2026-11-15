@@ -1597,7 +1597,7 @@
         every(3, 8, lively(() => SFX.chatter(placed(out, 0.22), 1))),
         every(4, 10, lively(() => SFX.clink(placed(out, 0.14)))),
         every(12, 26, () => hiss(placed(out, 0.35), { dur: 2.6, vol: 0.03, type: "bandpass", freq: 600, f1: 1100, q: 1.5, attack: 1 })),
-        chaletPhono(out)];
+        chaletPhono(out), chaletSong(out)];
     },
   };
 
@@ -2245,6 +2245,46 @@
       tone(o, { f0: midi(m + 12), t0, dur: d, vol: vol * 0.3, attack: 0.04 });
     },
   };
+  // La veillée de minuit et demie du chalet (maps/chalet.js) : son départ en ms sur l'horloge commune, ou null. Le vrai
+  // morceau, calé sur l'horloge commune (qui entre en cours de route le prend là où il en est) ; le phonographe se tait.
+  const CHALET_VEILLEE = { file: "/assets/monde/chalet/veillee.mp3?v=1", seconds: 161 };
+  let chaletVeillee = null;
+  let veilleeKick = null;
+  const veilleeOn = () => chaletVeillee !== null && sharedNow() - chaletVeillee < CHALET_VEILLEE.seconds * 1000;
+  function setChaletVeillee(at) {
+    const next = Number.isFinite(at) ? at : null;
+    if (next === chaletVeillee) return;
+    chaletVeillee = next;
+    veilleeKick?.();
+    phonoKick?.();
+  }
+  function chaletSong(out) {
+    let alive = true;
+    let song = null;
+    const kick = () => {
+      if (!alive) return;
+      const at = chaletVeillee;
+      if (!veilleeOn()) {
+        song?.handle.stop();
+        song = null;
+        return;
+      }
+      if (song?.at === at) return;
+      song?.handle.stop();
+      const handle = track(out, CHALET_VEILLEE.file, { vol: 0.9, fade: 0.5, seek: () => Math.max(0, (sharedNow() - at) / 1000), onEnd: () => { if (song?.handle === handle) { song = null; phonoKick?.(); } } });
+      song = { at, handle };
+    };
+    veilleeKick = kick;
+    kick();
+    return {
+      stop: () => {
+        alive = false;
+        if (veilleeKick === kick) veilleeKick = null;
+        song?.handle.stop();
+        song = null;
+      },
+    };
+  }
   function chaletPhono(out) {
     // Le pavillon : pas de graves profonds, pas d'aigus, un creux au milieu ; le volume suit celui de la musique.
     const low = audio.createBiquadFilter();
@@ -2273,7 +2313,14 @@
     const play = () => {
       if (!alive) return;
       clearTimeout(timer);
-      // Arrêté : plus de souffle ni de craquements.
+      // Arrêté (ou la veillée a pris sa place, et il reprendra après) : plus de souffle ni de craquements.
+      if (veilleeOn()) {
+        surface?.stop();
+        crackle?.stop();
+        surface = crackle = null;
+        timer = setTimeout(play, 1000);
+        return;
+      }
       if (!phono) {
         surface?.stop();
         crackle?.stop();
@@ -3415,6 +3462,7 @@
     jingle,
     setRecord,
     setKafeParty,
+    setChaletVeillee,
     setPiano,
     pianoTune,
     setPhono,
