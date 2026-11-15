@@ -53,6 +53,7 @@
   const PLACE_KEY = "monde-place";      // où j'étais en partant (carte et position), sur cet appareil
   const RECEIPT_KEY = "monde-verre";    // le reçu de mon verre en cours, pour cet onglet
   const RESYNC_MS = 1500;           // en mouvement, un rappel de position de temps en temps
+  const RESYNC_AIR_MS = 400;        // en l'air ou sur ce qui bouge (télésiège, perche, train) : les écarts grandissent vite
   const BUBBLE_MS = 6500;
 
   const SOUND_MS = 1500;            // le nom d'un son de la soundboard au-dessus de la tête
@@ -207,7 +208,9 @@
   const colorOf = (person) => (person ? Art.shade(Art.COLORS[person.look?.c]?.body || Art.COLORS[0].body, 0.3) : "");
   const who = (person) => ({ id: person.id, name: person.name, color: colorOf(person) });
 
-  function applyState(person, s, smooth = true) {
+  // age : depuis combien de secondes cet état est parti de chez lui (le trajet réseau). On rejoue ce temps-là avec la
+  // même physique, pour le voir là où il est vraiment, et pas là où il était quand il a appuyé.
+  function applyState(person, s, smooth = true, age = 0) {
     const body = person.body;
     const beforeX = body.x + person.offsetX;
     const beforeY = body.y + person.offsetY;
@@ -231,6 +234,14 @@
       // avancé entre-temps : on le remet dessus, là où elle est maintenant, au lieu de le laisser tomber dans le vide.
       const ground = nearestSurface(body.x, body.y) || rideOf(person, body.x, body.y);
       if (ground) { body.ground = ground.surface; body.x = ground.x ?? body.x; body.y = ground.y; }
+    }
+    // Rattraper le trajet : seulement s'il bouge, et pas sur une plateforme mobile (rideOf l'y remet déjà où elle est).
+    const moving = Math.abs(body.vx) > 1 || !body.ground;
+    if (age > 0 && moving && !body.ground?.move && !body.sit && world.map) {
+      const steps = Math.min(15, Math.round(Math.min(age, 0.25) / STEP));
+      for (let i = 0; i < steps; i += 1) step(body, world.map);
+      body.prevX = body.x;
+      body.prevY = body.y;
     }
     person.ride = body.ground?.move ? body.ground : null;
     // Assis au bord d'un sol en profondeur (dans le train qui entre en gare, devant sa porte) : pas de surface sous
@@ -385,7 +396,12 @@
       },
       onRefused: (message) => { if (live()) setStatus("off", message.message); },
       onMessage: (message) => { if (live()) receive(message); else next.messages.push(message); },
-      onPing: (ms) => { if (live()) Net.ping(ms); },
+      onPing: (ms) => {
+        if (!live()) return;
+        // Ping lissé ; un pic isolé (onglet qui reprend la main) compte peu.
+        world.rtt = world.rtt ? world.rtt * 0.75 + Math.min(ms, world.rtt * 2) * 0.25 : ms;
+        Net.ping(ms);
+      },
     }, { query: `tab=${TAB}`, background: true });
     return next;
   }
@@ -652,7 +668,8 @@
       }
       case "m": {
         const person = world.people.get(message.id);
-        if (person && !person.isMe) applyState(person, message, true);
+        // Son trajet jusqu'au serveur (l, qu'il mesure lui-même) plus le mien depuis le serveur : la moitié de mon ping.
+        if (person && !person.isMe) applyState(person, message, true, ((Number(message.l) || 0) + (world.rtt || 0) / 2) / 1000);
         break;
       }
       case "look": {
@@ -744,9 +761,11 @@
     // Arrêté (glissade finie, retombé) : un dernier envoi, pour que ceux qui arrivent me voient au
     // repos. Sinon ils rejouent ma glissade, et je ne dors plus pour eux même si je dors depuis longtemps.
     const settled = !moving && world.sentMoving;
-    if (!changed && !settled && !(moving && now - world.lastSent > RESYNC_MS)) return;
+    const every = !body.ground || body.ground.move ? RESYNC_AIR_MS : RESYNC_MS;
+    if (!changed && !settled && !(moving && now - world.lastSent > every)) return;
     if (!world.online) return;
-    if (send({ t: "m", ...stateOf(body) })) {
+    // l : mon trajet jusqu'au serveur (la moitié de mon ping), pour que les autres le rattrapent.
+    if (send({ t: "m", ...stateOf(body), l: Math.round((world.rtt || 0) / 2) })) {
       world.sentKeys = body.k;
       world.sentTier = body.tier || 0;
       world.sentGear = body.gear || null;
@@ -1114,9 +1133,12 @@
   };
 
   function animate(dt, now) {
-    const smoothing = Math.exp(-dt / 0.12);
+    // Le rattrapage d'un autre joueur dépend de l'écart : un petit se fond lentement (on ne le voit pas), un moyen en
+    // un dixième de seconde, un grand vite ; un énorme (téléporté, revenu d'ailleurs) se règle d'un coup, sans glissade.
     for (const person of people()) {
       const { body, anim } = person;
+      const gap = Math.hypot(person.offsetX, person.offsetY);
+      const smoothing = gap > 160 ? 0 : Math.exp(-dt / (gap < 8 ? 0.22 : gap < 48 ? 0.12 : 0.07));
       person.offsetX *= smoothing;
       person.offsetY *= smoothing;
       if (Math.abs(person.offsetX) < 0.05) person.offsetX = 0;
@@ -1744,6 +1766,8 @@
     }
   }
   setInterval(rendezvous, 4000);
+  // Le ping, mesuré toutes les 6 s (le serveur répond tout seul, sans se réveiller) : sert à rattraper le retard des autres.
+  setInterval(() => { if (!document.hidden) world.connection?.ping?.(); }, 6000);
 
   // Le visage reste jusqu'à ce que le perso bouge (une touche, un pas, une échelle) ; le plafond ci-dessous n'est
   // que pour un perso qu'on ne verrait jamais bouger (veille, hors champ).
