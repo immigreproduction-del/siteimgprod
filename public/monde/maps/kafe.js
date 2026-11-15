@@ -679,8 +679,6 @@
   const SONG = { choruses: [[32.35, 53.69], [80.35, 101.69], [139.02, 160.35]], round: 32.35, arms: 165.69, last: 170.0, end: 170.4 };
   const songBeat = (age) => ((age - PARTY.first) * PARTY.bpm) / 60;
   const chorusAt = (age) => SONG.choruses.find(([a, b]) => age >= a && age < b) || null;
-  // Les boissons de la tournée (la carte du Kafé) ; le serveur ne donne que celles-là, au Kafé, pendant la fête, une par joueur.
-  const ROUND_ITEMS = ["cappu-pistache", "cappu-vanille", "cappu-noisette", "chocolat", "macchiato"];
   let party = null;
   // Les invités suivent leur propre fête (guests.at) : ils repartent après la musique, quand party est déjà fini.
   let guests = null;
@@ -693,6 +691,7 @@
     const fresh = t - at < 3;
     party = { at };
     guests = { at };
+    lineup(at);
     window.WorldSound?.setKafeParty?.(at * 1000);
     if (fresh) {
       say("disque", 1390, 140, "♪ C'EST LA FÊTE !", t, { big: true, dur: 3.4, color: "#ffd23e" });
@@ -734,43 +733,101 @@
   // sur le comptoir, un tabouret ou la scène), dansent tout le morceau avec des têtes joyeuses, puis repartent par la
   // porte. Tout se déduit du départ de la fête (horloge commune) : chacun voit les mêmes invités au même endroit.
   // [x, y, monté ?] : leur place, en coordonnées de l'illustration.
+  // Les places possibles (plus que d'invités) : [x, y, monté ?] en coordonnées de l'illustration ; « haut » : la mezzanine.
+  // À chaque fête, un tirage (sur son heure de départ, donc le même chez tous) choisit qui vient (GUEST_COUNT parmi
+  // GUEST_POOL), dans quel ordre il entre et où il se met : jamais deux fêtes pareilles. Au moins MIN_FLOOR sur la piste,
+  // pour la chenille.
   const GUEST_SPOTS = [
-    [972, 657, true], [640, 616, true], [250, 806], [1430, 655, true], [860, 616, true], [420, 806],
-    [1330, 655, true], [600, 806], [780, 806], [960, 806], [1150, 806], [330, 806],
-    // Trois montent à l'étage par l'escalier, et dansent sur la mezzanine (« haut »).
+    [972, 657, true], [640, 616, true], [760, 616, true], [860, 616, true], [1430, 655, true], [1330, 655, true], [408, 676, true],
+    [250, 806], [330, 806], [420, 806], [510, 806], [600, 806], [690, 806], [780, 806], [870, 806], [960, 806], [1060, 806], [1150, 806], [1250, 806],
     [1110, MEZZ.y, "haut"], [1380, MEZZ.y, "haut"], [1495, MEZZ.y, "haut"],
   ];
-  const GUEST_NAMES = ["Kafbiz", "Lulu", "Momo", "Zaza", "Titi", "Nono", "Gégé", "Fifi", "Bibou", "Loulou", "Kiki", "Doudou", "Pupuce", "Chouchou", "Biscotte"];
-  const GUESTS = GUEST_SPOTS.map(([x, y, up], i) => {
-    const who = npc(`invite-${i}`, GUEST_NAMES[i], { c: (i * 5 + 2) % 12, e: i % 3, h: (i * 7 + 1) % 9, p: persoOf(i + 7) });
+  const GUEST_COUNT = 15;
+  const MIN_FLOOR = 6;
+  const GUEST_NAMES = ["Kafbiz", "Lulu", "Momo", "Zaza", "Titi", "Nono", "Gégé", "Fifi", "Bibou", "Loulou", "Kiki", "Doudou", "Pupuce", "Chouchou",
+    "Biscotte", "Riri", "Coco", "Jojo", "Mimi", "Pépette", "Dédé", "Lolo", "Fanfan", "Bichette", "Tutu", "Zouzou", "Mamour", "Papou"];
+  // Un tirage de 0 à 1, le même chez tous pour une même fête (seed) et un même numéro.
+  const draw = (seed, n) => {
+    let h = hash(`${seed}|${n}`);
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 0x45d9f3b) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const shuffled = (list, seed, key) => list.map((v, i) => [draw(seed, `${key}${i}`), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+  // Les personnages (refaits à chaque fête : un autre nom, une autre tête).
+  const GUEST_PEOPLE = Array.from({ length: GUEST_COUNT }, (_, i) => npc(`invite-${i}`, "", { c: 0, e: 0, h: 0, p: 0 }));
+  let GUESTS = [];
+  let CONGA = [];
+  // L'invité numéro i à la place [x, y, up] : son chemin depuis la porte, et ses heures d'entrée et de sortie.
+  function guestOf(i, [x, y, up], seed) {
+    const who = GUEST_PEOPLE[i];
+    const pick = (k, n) => Math.floor(draw(seed, `${k}${i}`) * n);
+    who.name = shuffled(GUEST_NAMES, seed, "nom")[i];
+    who.look = { c: pick("c", 12), e: pick("e", 3), h: pick("h", 9), p: persoOf(pick("p", 40)) };
+    who.drink = null;
     const from = [DOOR.x + 12, FLOOR_Y];
-    // À pied jusqu'au pied de sa place, puis un saut pour y monter.
+    const enter = 1 + i * 0.85;
+    const exit = 0.6 + i * 0.6;
     if (up === "haut") {
       // Par la salle jusqu'au pied de l'escalier, l'escalier jusqu'au palier, la fin des marches, puis la mezzanine.
       const walk = (1431 - from[0]) / 240;
       const top = Math.abs(1514 - x) / 200 + 0.3;
       const path = [[from[0], from[1], walk, false], [1431, FLOOR_Y, 1.6, false], [LANDING.x, LANDING.y, 1.3, false], [1514, MEZZ.y, top, false], [x, y]];
-      return { who, x, y, path, back: reverse(path), trip: walk + 1.6 + 1.3 + top, enter: 1 + i * 0.85, exit: 0.6 + i * 0.6 };
+      return { who, x, y, path, back: reverse(path), trip: walk + 1.6 + 1.3 + top, enter, exit };
     }
+    // À pied jusqu'au pied de sa place, puis un saut pour y monter.
     const foot = up ? x - 60 : x;
     const walk = Math.max(0.4, Math.abs(foot - from[0]) / 240);
     const path = up ? [[from[0], from[1], walk, false], [foot, FLOOR_Y, 0.6, true], [x, y]] : [[from[0], from[1], walk, false], [x, y]];
-    return { who, x, y, path, back: reverse(path), trip: walk + (up ? 0.6 : 0), enter: 1 + i * 0.85, exit: 0.6 + i * 0.6, floor: !up };
-  });
-  // La chenille : ceux de la piste, à la queue leu leu, dans l'ordre de leur place (de gauche à droite).
-  const CONGA = GUESTS.filter((g) => g.floor).sort((a, b) => a.x - b.x);
-  CONGA.forEach((g, rank) => { g.rank = rank; });
-  const CONGA_ROW = { x1: 230, x2: 1250, speed: 135, gap: 0.6 };
-  // La tête de file va et vient sur toute la piste ; chacun suit, un peu plus tard (gap secondes, ~80 px derrière).
+    return { who, x, y, path, back: reverse(path), trip: walk + (up ? 0.6 : 0), enter, exit, floor: !up };
+  }
+  // Le tirage d'une fête : les places (au moins MIN_FLOOR sur la piste), puis chacun la sienne.
+  function lineup(seed) {
+    const floor = shuffled(GUEST_SPOTS.filter(([, , up]) => !up), seed, "piste");
+    const rest = shuffled([...floor.slice(MIN_FLOOR), ...GUEST_SPOTS.filter(([, , up]) => up)], seed, "places");
+    const spots = shuffled([...floor.slice(0, MIN_FLOOR), ...rest.slice(0, GUEST_COUNT - MIN_FLOOR)], seed, "ordre");
+    GUESTS = spots.map((spot, i) => guestOf(i, spot, seed));
+    // La chenille : ceux de la piste, à la queue leu leu, dans l'ordre de leur place (de gauche à droite).
+    CONGA = GUESTS.filter((g) => g.floor).sort((a, b) => a.x - b.x);
+    CONGA.forEach((g, rank) => { g.rank = rank; });
+  }
+  const CONGA_ROW = { x1: 230, x2: 1250, speed: 135, gap: 0.6, ready: 3, release: 1.6 };
+  // La tête de file va et vient sur toute la piste ; chacun suit, un peu plus tard (gap secondes, ~80 px derrière). Le
+  // rang -1 est devant la tête, CONGA.length derrière le dernier (un joueur qui s'y accroche).
   function congaAt(rank, tau) {
     const span = CONGA_ROW.x2 - CONGA_ROW.x1;
     const p = (((tau + (CONGA.length - 1 - rank) * CONGA_ROW.gap) * CONGA_ROW.speed) % (2 * span) + 2 * span) % (2 * span);
     return p < span ? { x: CONGA_ROW.x1 + p, d: 1 } : { x: CONGA_ROW.x1 + 2 * span - p, d: -1 };
   }
-  const GUEST_LEAVE = 1 + GUESTS.length * 0.6 + 7;
+  // Le refrain dont c'est la chenille, préparation (ready secondes avant) et dispersion (release après) comprises.
+  const congaChorus = (age) => SONG.choruses.find(([a, b]) => age >= a - CONGA_ROW.ready && age < b + CONGA_ROW.release) || null;
+  // Où est le rang rank de la chenille à l'âge age de la fête : en place ready secondes avant le refrain (on s'y met en
+  // marchant), elle part pile au début du refrain, s'arrête à sa fin ; w : de 0 (à sa place) à 1 (dans la file).
+  function congaPlace(rank, age, ch, fromX) {
+    const [a, b] = ch;
+    const tau = age - a;
+    const w = clamp(Math.min((tau + CONGA_ROW.ready) / (CONGA_ROW.ready - 0.4), (b - a + CONGA_ROW.release - tau) / CONGA_ROW.release), 0, 1);
+    const c = congaAt(rank, clamp(tau, 0, b - a));
+    const going = tau >= 0 && tau <= b - a;
+    const inBar = ((songBeat(age) % 4) + 4) % 4;
+    const hop = going && inBar >= 3 ? Math.sin((inBar - 3) * Math.PI) * 16 * w : 0;
+    const x = fromX + (c.x - fromX) * w;
+    const ready = !going && w >= 1;
+    return { x, hop, w, going, d: ready || w > 0.5 ? c.d : c.x >= fromX ? 1 : -1, moving: going || (w > 0 && w < 1) };
+  }
+  const GUEST_LEAVE = 1 + GUEST_COUNT * 0.6 + 7;
   const HAPPY = [0, 1, 2, 4, 8];
   // La fin du morceau : les bras en l'air (le geste « check », main levée bien haut) sur l'avant-dernière mesure, puis
   // tout le monde applaudit (« bravo ») quelques secondes.
+  // La tournée de la maison : à partir du premier refrain, tout le monde ici a une bière en main jusqu'à la fin de la fête.
+  // (Le verre trinque une fois en arrivant.) Hors de ce moment, on la leur reprend.
+  function roundBeer(who, age, now) {
+    const on = age >= SONG.round && age < PARTY.len;
+    if (on && !who.drink?.round) {
+      who.drink = { i: "pression", at: now, until: now + (PARTY.len - age) * 1000, ready: now + 500, round: true };
+      who.tchin = now + 600;
+    } else if (!on && who.drink?.round) who.drink = null;
+  }
   function finale(who, age, now) {
     const G = window.WorldGestes?.LIST;
     if (!G) return;
@@ -786,21 +843,55 @@
     const out = age - PARTY.len - g.exit;
     if (out < 0) {
       const spot = { state: "dance", x: g.x, y: g.y, d: Math.floor(age / 2.6 + g.enter) % 2 ? 1 : -1, moving: false, air: false };
-      const ch = g.floor && chorusAt(age);
+      const ch = g.floor && congaChorus(age);
       if (!ch) return spot;
-      // Au refrain : la chenille. On la rejoint en 1,6 s, on la quitte pareil avant la fin du refrain ; sur le 4e temps
-      // de chaque mesure, tout le monde fait un petit saut (le « kick » de la conga).
-      const tau = age - ch[0];
-      const w = clamp(Math.min(tau / 1.6, (ch[1] - ch[0] - tau) / 1.6), 0, 1);
-      const c = congaAt(g.rank, tau);
-      const inBar = ((songBeat(age) % 4) + 4) % 4;
-      const hop = inBar >= 3 ? Math.sin((inBar - 3) * Math.PI) * 16 * w : 0;
-      const x = g.x + (c.x - g.x) * w;
-      return { state: "conga", x, y: g.y - hop, d: w > 0.5 ? c.d : c.x >= g.x ? 1 : -1, moving: true, air: hop > 2 };
+      // Au refrain : la chenille. Trois secondes avant, chacun va se mettre en file ; elle part pile au début du refrain
+      // et se défait à sa fin ; sur le 4e temps de chaque mesure, tout le monde fait un petit saut (le « kick »).
+      const c = congaPlace(g.rank, age, ch, g.x);
+      if (c.w <= 0) return spot;
+      return { state: "conga", x: c.x, y: g.y - c.hop, d: c.d, moving: c.moving, air: c.hop > 2 };
     }
     if (out < g.trip) return { state: "out", ...along(g.back, out) };
     return null;
   }
+  // Un joueur peut s'accrocher à la chenille : collé à la tête ou au dernier, sur la piste, pendant le refrain. La carte
+  // marche alors à sa place (map.keys) : il suit la file, devant la tête ou derrière le dernier, et fait le petit saut
+  // avec les autres. ↑ ou Espace le décroche ; la fin du refrain aussi.
+  let myConga = null;
+  const CONGA_GRAB = 46;
+  function congaKeys(body, k) {
+    const KEY = window.WorldPhysics.KEY;
+    const t = lastT;
+    if (!guests || !CONGA.length) { myConga = null; return k; }
+    const age = t - guests.at;
+    const ch = congaChorus(age);
+    const going = ch && age >= ch[0] && age < ch[1];
+    if (myConga && (!going || myConga.party !== guests.at || k & (KEY.up | KEY.jump))) {
+      myConga = null;
+      return k & ~KEY.jump;
+    }
+    if (!myConga) {
+      if (!going || body.ground !== FLOOR) return k;
+      const x = body.x / K;
+      const head = congaAt(0, age - ch[0]).x;
+      const tail = congaAt(CONGA.length - 1, age - ch[0]).x;
+      const joined = Math.abs(x - head) < CONGA_GRAB ? -1 : Math.abs(x - tail) < CONGA_GRAB ? CONGA.length : null;
+      if (joined === null) return k;
+      myConga = { rank: joined, party: guests.at };
+      say(`chenille-${joined}`, x, FLOOR_Y - 150, joined < 0 ? "En tête de la chenille !" : "Accroché à la chenille !", t, { dur: 2, color: "#ffd98a" });
+    }
+    const c = congaAt(myConga.rank, age - ch[0]);
+    const dx = P(c.x) - body.x;
+    let keys = 0;
+    if (dx > 4) keys |= KEY.right;
+    else if (dx < -4) keys |= KEY.left;
+    else body.d = c.d;
+    // Le kick : un petit saut sur le 4e temps.
+    const inBar = ((songBeat(age) % 4) + 4) % 4;
+    if (inBar >= 3 && inBar < 3.12) keys |= KEY.jump;
+    return keys;
+  }
+
   // La part de lumière de la fête (la salle s'allume), de 0 à 1.
   const guestGlow = (t) => (guests ? clamp(Math.min((t - guests.at) / 2, (PARTY.len + GUEST_LEAVE - (t - guests.at)) / 3), 0, 1) : 0);
   function drawGuests(ctx, t, dt, now) {
@@ -824,6 +915,7 @@
       const i = GUESTS.indexOf(g);
       who.emote = { e: HAPPY[(i + Math.floor(age / 3.2)) % HAPPY.length], at: now - ((age % 3.2) * 1000), until: now + 500 };
       if (at.state === "dance") finale(who, age, now);
+      roundBeer(who, age, now);
       drawPerson(ctx, who, at.x, at.y, SCALE, now);
     }
     for (const [g] of GUESTS.map((g) => [g, null])) if (!list.some(([h]) => h === g)) guestState.delete(g);
@@ -2778,16 +2870,17 @@
         who.emote = { e: HAPPY[Math.floor(t / 3.2 + who.id.length) % HAPPY.length], at: now - ((t % 3.2) * 1000), until: now + 500 };
         finale(who, t - party.at, now);
       }
+      roundBeer(who, party ? t - party.at : -1, performance.now());
     }
     // La tournée de la maison, au premier refrain (ou en arrivant après) : la barista l'annonce, et le serveur me met une
     // boisson du Kafé en main (une par joueur et par fête ; pas si j'ai déjà quelque chose en main).
     if (feast && t - party.at >= SONG.round && t - party.at < PARTY.len - 10 && roundFor !== party.at) {
       roundFor = party.at;
       if (t - party.at - SONG.round < 4) {
-        npcSay("barista", "Tournée générale ! C'est la maison qui offre !", t, 3.6);
+        npcSay("barista", "Tournée générale ! Une bière pour tout le monde !", t, 3.6);
         sfx("clink", barista.x, 560, 0.6);
       }
-      Maps.round?.(ROUND_ITEMS[Math.floor(Math.random() * ROUND_ITEMS.length)]);
+      Maps.round?.("pression");
     }
     // Le final : le dernier coup du morceau, les applaudissements.
     if (guests && t - guests.at >= SONG.end && finalFor !== guests.at) {
@@ -3120,6 +3213,7 @@
     for (const person of crowd) {
       if (!person.habitant) continue;
       person.body.dance = partying(t);
+      roundBeer(person, party ? t - party.at : -1, now);
       if (person.body.dance) person.emote = { e: HAPPY[Math.floor(t / 3.2 + person.id.length) % HAPPY.length], at: now - ((t % 3.2) * 1000), until: now + 500 };
     }
     // Les PNJ assis sur la banquette passent derrière la table et la chaise (les joueurs sont dessinés après).
@@ -3203,6 +3297,8 @@
       "On dit qu'il se passe quelque chose ici, juste après minuit.",
     ],
     indoor: true,
+    // La chenille : un joueur collé à la tête ou au dernier, au refrain, la suit tout seul.
+    keys: congaKeys,
     art: { salle: "/assets/monde/kafe/salle.webp?v=3" },
     spawn: { x: P(150), y: P(FLOOR_Y), d: 1 },
     walls: [P(DOOR.x), W - 14],
