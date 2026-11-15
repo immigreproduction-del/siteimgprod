@@ -83,7 +83,8 @@
   const LAMP_FEET = [744, 1136];
 
   const SWING = { x: P(1172), y: P(522), rope: P(134) };
-  const swingAngle = (t) => 0.3 * Math.sin(t * 1.9);
+  // L'élan monte et redescend doucement (pareil chez tous : horloge commune) ; la planche suit (swingOffset).
+  const swingAngle = (t) => (0.26 + 0.08 * Math.sin(t * 0.23)) * Math.sin(t * 1.9);
   // Décalage de la planche par rapport au repos : un pendule remonte en bout de course.
   const swingOffset = (t) => {
     const a = swingAngle(t);
@@ -2205,35 +2206,191 @@
     ctx.fill();
   }
 
-  // La balançoire sous la branche basse.
+  // La balançoire sous la branche basse : deux cordes tressées, nouées autour de la branche et enroulées de lierre
+  // fleuri, une planche sculptée d'un cœur, une guirlande de fleurs qui pend dessous et traîne un peu derrière le
+  // mouvement, et des pétales qui s'envolent en haut de chaque élan. Tout suit l'horloge commune (pareil chez tous).
+  const ROPE = { dark: "#8a6234", mid: "#d9b27a", light: "#f3dcae" };
   function swingSeat(ctx, t) {
+    const a = swingAngle(t);
+    const speed = (swingAngle(t + 0.05) - swingAngle(t - 0.05)) / 0.1;   // vitesse angulaire, pour les cordes et la guirlande
     const [ox, oy] = swingOffset(t);
     const tx = SWING.x + ox;
-    const ty = SWING.y + SWING.rope + oy;
-    for (const side of [-1, 1]) {
-      const top = [SWING.x + side * (SWING_HALF - 8), SWING.y - 2];
-      const end = [tx + side * (SWING_HALF - 4), ty + 1];
-      // Corde légèrement détendue, nouée sous la branche.
-      const mid = [(top[0] + end[0]) / 2 + side * 1.5, (top[1] + end[1]) / 2];
-      stroke(ctx, spline([top, mid, end], 10), { width: 4.4, color: INK, inner: "#e2c28f", innerWidth: 2.2 });
+    const ty = SWING.y + SWING.rope + oy + 4;
+    // La planche penche avec les cordes (à moitié : on s'y tient debout).
+    const tilt = a * 0.5;
+    const cos = Math.cos(tilt), sin = Math.sin(tilt);
+    const along = (d) => [tx + cos * d, ty + sin * d];
+
+    // Les pétales d'abord (derrière) : chacun s'est détaché de la planche il y a « age » secondes.
+    for (let k = 0; k < 7; k += 1) {
+      const life = 3.2;
+      const age = (t + k * (life / 7)) % life;
+      const born = t - age;
+      const swingThen = Math.abs(swingAngle(born));
+      if (swingThen < 0.16) continue;   // seulement lâchés en haut d'un élan
+      const [bx, by] = swingOffset(born);
+      const side = k % 2 ? 1 : -1;
+      const px = SWING.x + bx + side * (10 + k * 3) + Math.sin(age * 2.6 + k) * 9 + age * 7 * side;
+      const py = SWING.y + SWING.rope + by - 2 + age * 22 - Math.sin(Math.min(age, 0.5) * Math.PI) * 10;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, age * 4) * Math.max(0, 1 - age / life) * 0.95;
+      ctx.translate(px, py);
+      ctx.rotate(age * 3 + k);
+      ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(age * 4 + k)));
       ctx.beginPath();
-      ctx.arc(top[0], top[1] + 2, 3.4, 0, TAU);
-      ctx.fillStyle = "#c9a46b";
+      ctx.ellipse(0, 0, 3.6, 2.2, 0, 0, TAU);
+      ctx.fillStyle = k % 3 ? "#ffc2d9" : "#fff1f6";
       ctx.fill();
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = "rgba(120, 40, 70, .55)";
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const side of [-1, 1]) {
+      const top = [SWING.x + side * (SWING_HALF - 6), SWING.y - 4];
+      const end = along(side * (SWING_HALF - 5));
+      // Les cordes ploient un peu à l'opposé du mouvement, comme si elles traînaient dans l'air.
+      const bow = -speed * 5;
+      const mid = [(top[0] + end[0]) / 2 + bow + side * 1.2, (top[1] + end[1]) / 2];
+      const rope = spline([top, mid, end], 6);
+      stroke(ctx, rope, { width: 6, color: INK, inner: ROPE.mid, innerWidth: 3.6 });
+      // Le tressage : de petits traits en biais, un sur deux plus clair.
+      for (let i = 1; i < rope.length - 1; i += 1) {
+        const [x0, y0] = rope[i - 1];
+        const [x1, y1] = rope[i + 1];
+        const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+        const nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+        const [x, y] = rope[i];
+        ctx.beginPath();
+        ctx.moveTo(x - nx * 1.6, y - ny * 1.6 - 1.4);
+        ctx.lineTo(x + nx * 1.6, y + ny * 1.6 + 1.4);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = i % 2 ? ROPE.dark : ROPE.light;
+        ctx.stroke();
+      }
+      // Le lierre qui s'enroule (une vrille verte qui passe devant puis derrière la corde), des feuilles, des fleurs.
+      ctx.beginPath();
+      rope.forEach(([x, y], i) => {
+        const [qx, qy] = rope[Math.min(rope.length - 1, i + 1)];
+        const [px0, py0] = rope[Math.max(0, i - 1)];
+        const len = Math.hypot(qx - px0, qy - py0) || 1;
+        const w = Math.sin(i * 1.15 + side) * 3;
+        const vx = x - (qy - py0) / len * w, vy = y + (qx - px0) / len * w;
+        if (i) ctx.lineTo(vx, vy); else ctx.moveTo(vx, vy);
+      });
       ctx.lineWidth = 1.8;
+      ctx.strokeStyle = LEAF.dark;
+      ctx.stroke();
+      for (const [f, flip] of [[0.18, 1], [0.42, -1], [0.66, 1], [0.86, -1]]) {
+        const i = Math.round(f * (rope.length - 1));
+        const [x, y] = rope[i];
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(flip * side * 0.9 + Math.sin(t * 2.2 + f * 9) * 0.15 + (flip > 0 ? 0 : Math.PI));
+        leaf(ctx, 9, 3.6);
+        ctx.restore();
+      }
+      for (const f of [0.3, 0.74]) {
+        const [x, y] = rope[Math.round(f * (rope.length - 1))];
+        blossom(ctx, x + side * 2, y, 4.6 + Math.sin(t * 3 + f * 7 + side) * 0.35);
+      }
+      // Le nœud autour de la branche : trois tours de corde.
+      for (let r = 0; r < 3; r += 1) {
+        ctx.beginPath();
+        ctx.ellipse(top[0], top[1] - 2 + r * 3.4, 6.5, 2.6, 0, 0, TAU);
+        ctx.fillStyle = r % 2 ? ROPE.mid : ROPE.light;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+      }
+    }
+    blossom(ctx, SWING.x - SWING_HALF + 1, SWING.y - 8, 5.6);
+    blossom(ctx, SWING.x + SWING_HALF - 4, SWING.y - 9, 4.6);
+
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(tilt);
+    // La guirlande sous la planche : un feston de fleurs qui traîne derrière le mouvement.
+    const lag = Math.max(-0.5, Math.min(0.5, -speed * 0.6));
+    ctx.beginPath();
+    const garland = [];
+    for (let i = 0; i <= 8; i += 1) {
+      const u = i / 8;
+      const gx = (u - 0.5) * (SWING_HALF * 2 - 8);
+      const sag = Math.sin(u * Math.PI) * 11;
+      garland.push([gx + Math.sin(u * Math.PI) * lag * 10, 6 + sag]);
+    }
+    garland.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = LEAF.dark;
+    ctx.stroke();
+    for (const i of [1, 3, 5, 7]) {
+      const [x, y] = garland[i];
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(i < 4 ? 2.4 : 0.7);
+      leaf(ctx, 7, 2.8);
+      ctx.restore();
+    }
+    for (const i of [2, 4, 6]) blossom(ctx, garland[i][0], garland[i][1] + 1, i === 4 ? 5 : 4);
+    // Un petit cœur suspendu au milieu, qui se balance au bout de son fil.
+    const charm = lag * 0.9 + Math.sin(t * 3.1) * 0.12;
+    ctx.save();
+    ctx.translate(garland[4][0], garland[4][1] + 4);
+    ctx.rotate(charm);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 7);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    heart(ctx, 0, 11, 4.2);
+    ctx.fillStyle = "#ff5f9e";
+    ctx.fill();
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.restore();
+
+    // La planche : épaisse, bouts arrondis, le dessus plus clair, des veines, un cœur sculpté et deux anneaux de laiton.
+    const half = SWING_HALF + 3;
+    ctx.beginPath();
+    ctx.roundRect(-half, -5, half * 2, 11, 4);
+    ctx.fillStyle = "#a8662f";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(-half + 1, -5, half * 2 - 2, 5, [4, 4, 1, 1]);
+    ctx.fillStyle = "#d89a58";
+    ctx.fill();
+    ctx.beginPath();
+    for (const [x0, x1, y] of [[-half + 6, -6, -2.6], [5, half - 8, -2.2], [-half + 10, half - 14, 2.6]]) {
+      ctx.moveTo(x0, y);
+      ctx.quadraticCurveTo((x0 + x1) / 2, y + 1.2, x1, y);
+    }
+    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = "rgba(90, 40, 10, .45)";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-half, -5, half * 2, 11, 4);
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    heart(ctx, 0, 0.6, 3.4);
+    ctx.fillStyle = "#ff7fb0";
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = "#5a2a12";
+    ctx.stroke();
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(side * (SWING_HALF - 5), -4, 3, 0, TAU);
+      ctx.lineWidth = 2.6;
       ctx.strokeStyle = INK;
       ctx.stroke();
-    }
-    // Planche, un peu de travers dans le sens du balancement.
-    ctx.save();
-    ctx.translate(tx, ty + 4);
-    ctx.rotate(-swingAngle(t) * 0.12);
-    paint(ctx, hand([[-SWING_HALF, -4], [SWING_HALF, -5], [SWING_HALF + 1, 4], [-SWING_HALF - 1, 5]], { seed: 77, amp: 0.5, step: 12 }), { ...WOOD, shadow: [0, 3], shine: [0, 2], line: 2.6 });
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(side * (SWING_HALF - 4), 0, 2.2, 0, TAU);
-      ctx.fillStyle = INK;
-      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "#f2c94c";
+      ctx.stroke();
     }
     ctx.restore();
   }

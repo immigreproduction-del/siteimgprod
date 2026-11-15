@@ -38,7 +38,6 @@
     "Ton perso se change dans <b>Apparence</b>.",
     "Le bouton 🔊 cache aussi les réglages : pseudos, mode léger…",
     "Range jusqu'à trois tenues dans <b>Apparence</b>, et change de look en un clic.",
-    "Près d'un bord de l'écran, une étiquette te dit où il mène.",
   ];
   {
     const box = document.getElementById("mondeLoading");
@@ -1593,8 +1592,7 @@
   }
   const easeOut = (value) => 1 - (1 - value) ** 3;
 
-  // Se repérer : le nom du lieu en grand à l'arrivée, et près d'un bord de l'écran qui mène ailleurs,
-  // une étiquette « ‹ Le lieu d'à côté ».
+  // Se repérer : le nom du lieu en grand à l'arrivée.
   function drawWayfinding(now) {
     const me = world.me;
     if (!me || !world.map) return;
@@ -1624,35 +1622,6 @@
       const width = ctx.measureText(label).width;
       ctx.fillStyle = "rgba(255, 210, 62, .75)";
       ctx.fillRect(W / 2 - width / 2, 100 + rise, width, 2);
-    }
-    // Les bords : seulement à pied, près du bord, vers un lieu qui existe.
-    if (!world.leaving && !world.map.still) {
-      const body = me.body;
-      for (const exit of world.map.exits || []) {
-        if ((exit.side !== "left" && exit.side !== "right") || !Maps[exit.to] || exit.x1 !== undefined) continue;
-        if (exit.when && !exit.when(body)) continue;
-        const wall = exit.side === "left" ? world.map.walls[0] : world.map.walls[1];
-        const near = 1 - Math.abs(body.x - wall) / 190;
-        if (near <= 0) continue;
-        const name = Maps[exit.to].name || "";
-        if (!name) continue;
-        ctx.globalAlpha = Math.min(1, near * 1.8) * Math.min(1, world.fade);
-        ctx.font = `700 15px ${Art.FONT}`;
-        const text = exit.side === "left" ? `‹  ${name}` : `${name}  ›`;
-        const w = ctx.measureText(text).width + 24;
-        const y = Math.max(30, Math.min(H - 30, body.y - (Art.topOf(me) || 60) - 44));
-        const x = exit.side === "left" ? 14 : W - 14 - w;
-        const nudge = Math.sin(now / 260) * 3 * (exit.side === "left" ? -1 : 1);
-        ctx.fillStyle = "rgba(18, 11, 32, .82)";
-        Art.roundRect(ctx, x + nudge, y - 15, w, 30, 15);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(255, 210, 62, .7)";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.fillStyle = "#ffe9a8";
-        ctx.textAlign = "center";
-        ctx.fillText(text, x + nudge + w / 2, y + 1);
-      }
     }
     ctx.restore();
   }
@@ -1834,11 +1803,6 @@
   }
   function startGesture(person, index, to, now) {
     const def = Gestes.LIST[index];
-    // Un check ou un câlin rendu (l'autre vient de me faire le même, tout près) : le tchat le dit.
-    const other = to && (to === world.me?.id ? world.me : world.people.get(to));
-    if (other && (def.id === "five" || def.id === "hug") && Gestes.active(other, now) === def.id && other.gesture.to === person.id && Math.abs(other.body.x - person.body.x) <= Gestes.REACH) {
-      Chat.system([who(person), def.id === "five" ? " et " : " et ", who(other), def.id === "five" ? " se tapent dans la main !" : " se font un gros câlin."], { icon: def.short });
-    }
     person.gesture = { g: index, to: to || "", at: now, until: now + def.ms };
     Sound?.play(def.sound, { x: person.body.x, vol: person.isMe ? 1 : hearing(person) });
   }

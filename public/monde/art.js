@@ -1884,8 +1884,8 @@
       const holds = Boolean(drink) && side === holdSide;
       if (holds !== front) continue;
       // Coucou (smiley Sourire, gestes coucou et bisou) ou doigt d'honneur : le bras du devant se lève.
-      const raised = (emote === 0 || gesture === "wave" || gesture === "kiss" || gesture === "finger" || gesture === "five" || gesture === "hug") && !holds && side === (turn >= 0 ? 1 : -1);
-      const wave = !raised ? 0 : gesture === "finger" || gesture === "five" ? -2.7 : gesture === "kiss" || gesture === "hug" ? -1.6 : Math.sin(time * 12) * 0.4 - 2.75;
+      const raised = (emote === 0 || gesture === "wave" || gesture === "kiss" || gesture === "finger") && !holds && side === (turn >= 0 ? 1 : -1);
+      const wave = !raised ? 0 : gesture === "finger" ? -2.7 : gesture === "kiss" ? -1.6 : Math.sin(time * 12) * 0.4 - 2.75;
       let angle;
       // Un angle négatif côté droit (positif côté gauche) écarte le bras du corps.
       const reach = pose === "climb" ? Math.sin(phase + (side > 0 ? 0 : Math.PI)) : 0;
@@ -2131,7 +2131,7 @@
     const wool = person.look?.wh && window.WorldHabits?.forLook?.(person.look) ? WOOL_LIFT[person.look.wh] || 0 : 0;
     const head = y - topOf(person) - wool;
 
-    const name = person.name.length > 18 ? `${person.name.slice(0, 17)}…` : person.name;
+    const name = person.name.length > 28 ? `${person.name.slice(0, 27)}…` : person.name;
     ctx.font = `600 13px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";

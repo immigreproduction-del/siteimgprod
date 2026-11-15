@@ -1,7 +1,5 @@
 /* Kafmonde — les gestes entre persos : coucou (avec un petit « hey ! »), doigt d'honneur (bip de
-   censure), bisou (un cœur qui s'envole vers l'autre), bravo, prout, check (tape-m'en cinq) et câlin.
-   Le check et le câlin se font à deux : adressés à quelqu'un tout près (REACH), ils se voient entre les deux ; et si
-   l'autre fait le même geste en retour pendant que le premier dure, c'est un vrai check (CLAC !) ou un gros câlin. Lancés depuis le menu des
+   censure), bisou (un cœur qui s'envole vers l'autre), bravo et prout. Lancés depuis le menu des
    smileys, ou depuis la fiche de quelqu'un : le geste lui est adressé et on se tourne vers lui.
    Le serveur les relaie ; ici, ce qu'on voit (la main du doigt d'honneur, les effets) et ce qu'on
    entend (les sons de sound.js). */
@@ -17,12 +15,9 @@
     { id: "kiss", label: "Bisou", tag: "Bisou", short: "😘", sound: "mwah", ms: 1900, to: "fait un bisou à" },
     { id: "clap", label: "Bravo", tag: "Bravo", short: "👏", sound: "clap", ms: 2000, to: "applaudit" },
     { id: "fart", label: "Prout", tag: "Prout", short: "💨", sound: "prout", ms: 2300, to: "pète au nez de" },
-    // Le serveur accepte 8 gestes (GESTURES.count, bot/online/src/world.js) : il en reste un de libre.
-    { id: "five", label: "Check", tag: "Check", short: "✋", sound: "clap", ms: 1800, to: "tape dans la main de" },
-    { id: "hug", label: "Câlin", tag: "Câlin", short: "🤗", sound: "mwah", ms: 2400, to: "fait un câlin à" },
+    // Le serveur accepte 8 gestes (GESTURES.count, bot/online/src/world.js). Les places 5 et 6 (check et câlin, retirés :
+    // ils ne changeaient rien aux autres) restent vides : un vieux client qui les envoie n'est pas vu.
   ];
-  // À cette distance (px) ou moins, le check et le câlin se font vraiment entre les deux.
-  const REACH = 150;
   const easeOutBack = (u) => 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -102,68 +97,6 @@
         ctx.beginPath(); for (const a of [-2.4, -1.57, -0.74]) { ctx.moveTo(Math.cos(a) * 13, Math.sin(a) * 13 - 3); ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20 - 3); }
         ctx.lineWidth = 2.6; ctx.strokeStyle = "#ffe14d"; ctx.stroke();
       }
-    } else if (id === "five" || id === "hug") {
-      const close = to && Math.abs(to.x - x) <= REACH;
-      // Un geste rendu : l'autre fait le même vers moi en même temps. Dessiné une fois, par le second.
-      const back = close && to.person && active(to.person, now) === id && to.person.gesture.to === person.id;
-      if (back && to.person.gesture.at > g.at) { ctx.restore(); return; }
-      const both = back ? Math.max(0, (now - Math.max(g.at, to.person.gesture.at)) / 1000) : age;
-      const mx = close ? (x + to.x) / 2 : x + face * 34;
-      const my = close ? Math.min(top, to.top) + 4 : top + 10;
-      if (id === "five") {
-        // Deux mains qui se rejoignent au-dessus, CLAC, des éclats ; seul : une main levée qui attend.
-        const meet = clamp(both / 0.3, 0, 1);
-        const gap = close ? 16 * (1 - meet) : 0;
-        ctx.globalAlpha = fade;
-        ctx.fillStyle = "#fff6e8"; ctx.strokeStyle = Art.INK; ctx.lineWidth = 2;
-        for (const side of close ? [-1, 1] : [face]) {
-          ctx.save(); ctx.translate(mx + side * (gap + (close ? 9 : 0)), my - 8); ctx.rotate(side * 0.25); ctx.scale(1.5, 1.5);
-          ctx.beginPath(); ctx.roundRect(-5, -9, 10, 15, 4); ctx.fill(); ctx.stroke();
-          ctx.beginPath(); for (const fx2 of [-2.4, 0, 2.4]) { ctx.moveTo(fx2, -8); ctx.lineTo(fx2, -3.5); } ctx.lineWidth = 1.1; ctx.stroke();
-          ctx.restore();
-        }
-        if (close && both > 0.28) {
-          const u = clamp((both - 0.28) / 0.7, 0, 1);
-          const big = back ? 1.6 : 1;
-          ctx.globalAlpha = (1 - u) * fade;
-          ctx.strokeStyle = back ? "#ffd84d" : "#fff1a0"; ctx.lineWidth = 3;
-          ctx.beginPath();
-          for (let i = 0; i < 8; i++) {
-            const a = i * TAU / 8 + 0.2;
-            ctx.moveTo(mx + Math.cos(a) * (12 + u * 10) * big, my - 8 + Math.sin(a) * (12 + u * 10) * big);
-            ctx.lineTo(mx + Math.cos(a) * (20 + u * 22) * big, my - 8 + Math.sin(a) * (20 + u * 22) * big);
-          }
-          ctx.stroke();
-          const pop = easeOutBack(clamp((both - 0.28) / 0.25, 0, 1));
-          ctx.globalAlpha = clamp((1.6 - both) / 0.4, 0, 1) * fade;
-          ctx.translate(mx, my - 40 - u * 10); ctx.scale(pop * big * 0.9, pop * big * 0.9);
-          ctx.font = `900 18px ${Art.FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.lineWidth = 5; ctx.strokeStyle = Art.INK; ctx.strokeText(back ? "CHECK !" : "CLAC !", 0, 0);
-          ctx.fillStyle = back ? "#ffd84d" : "#fff"; ctx.fillText(back ? "CHECK !" : "CLAC !", 0, 0);
-        }
-      } else {
-        // Le câlin : un grand cœur qui bat entre les deux, des petits cœurs qui montent ; rendu, il y en a deux fois plus.
-        const pop = easeOutBack(clamp(both / 0.35, 0, 1));
-        const beat = 1 + Math.max(0, Math.sin(both * 9)) * 0.12;
-        ctx.globalAlpha = fade;
-        heart(ctx, mx, my - 14, (close ? (back ? 30 : 24) : 16) * pop * beat);
-        ctx.fillStyle = "#ff4f8b"; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = Art.INK; ctx.stroke();
-        const many = back ? 8 : close ? 4 : 2;
-        for (let k = 0; k < many; k++) {
-          const u = ((both * 0.8 + k / many) % 1);
-          const hx = mx + Math.sin(k * 2.4 + u * 5) * (16 + k * 4), hy = my - 20 - u * 60;
-          ctx.globalAlpha = fade * (1 - u);
-          heart(ctx, hx, hy, 8 + (k % 3) * 2);
-          ctx.fillStyle = k % 2 ? "#ff8fb8" : "#ff4f8b"; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = Art.INK; ctx.stroke();
-        }
-        if (back && both > 0.3) {
-          ctx.globalAlpha = clamp((2.2 - both) / 0.4, 0, 1) * fade;
-          ctx.translate(mx, my - 62); ctx.scale(pop * 0.9, pop * 0.9);
-          ctx.font = `900 16px ${Art.FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.lineWidth = 5; ctx.strokeStyle = Art.INK; ctx.strokeText("GROS CÂLIN", 0, 0);
-          ctx.fillStyle = "#ffc2d8"; ctx.fillText("GROS CÂLIN", 0, 0);
-        }
-      }
     } else if (id === "fart") {
       // Des bouffées verdâtres qui sortent par derrière, enflent et s'en vont, avec des traits qui ondulent.
       const bx = x - face * 14, by = y - 12;
@@ -188,5 +121,5 @@
     ctx.restore();
   }
 
-  window.WorldGestes = { LIST, REACH, active, hand, fx };
+  window.WorldGestes = { LIST, active, hand, fx };
 })();
