@@ -2550,6 +2550,13 @@
   Maps.define({
     id: "plage",
     name: "La Plage",
+    // Le carnet (H) : ce qu'on peut faire ici.
+    tips: [
+      "↓ au comptoir du Kaf'Bar : commande un verre au barman.",
+      "↓ au seau : un château de sable. ↓ près d'une noix de coco tombée : bois-la.",
+      "↓ à la fenêtre du phare pour toquer, ↓ sur le crabe enterré pour le déloger.",
+      "Assieds-toi au transat ou dans le pédalo ; le toboggan finit en plouf.",
+    ],
     art: { decor: "/assets/monde/plage/plage.webp?v=2", mer: "/assets/monde/plage/mer.webp?v=2" },
     spawn: { x: P(440), y: gy(P(440)) - 2 },
     surfaces,

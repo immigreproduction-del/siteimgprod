@@ -1625,6 +1625,13 @@
   Maps.define({
     id: "oubliettes",
     name: "Les Oubliettes",
+    // Le carnet (H) : ce qu'on peut faire ici.
+    tips: [
+      "Le levier, à droite de la cellule, ouvre la porte 10 secondes.",
+      "↓ devant les barreaux : secoue-les, le prisonnier supplie.",
+      "Gare au trou : qui tombe dedans finit dans les Égouts.",
+      "↓ devant le coffre-fort : la salle des Kafpoints du Bon Roi. L'échelle remonte à l'Accueil.",
+    ],
     indoor: true,
     art: { salle: "/assets/monde/oubliettes/salle.webp?v=1" },
     spawn: RESPAWN,

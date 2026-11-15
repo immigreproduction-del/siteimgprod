@@ -1884,8 +1884,8 @@
       const holds = Boolean(drink) && side === holdSide;
       if (holds !== front) continue;
       // Coucou (smiley Sourire, gestes coucou et bisou) ou doigt d'honneur : le bras du devant se lève.
-      const raised = (emote === 0 || gesture === "wave" || gesture === "kiss" || gesture === "finger") && !holds && side === (turn >= 0 ? 1 : -1);
-      const wave = !raised ? 0 : gesture === "finger" ? -2.7 : gesture === "kiss" ? -1.6 : Math.sin(time * 12) * 0.4 - 2.75;
+      const raised = (emote === 0 || gesture === "wave" || gesture === "kiss" || gesture === "finger" || gesture === "five" || gesture === "hug") && !holds && side === (turn >= 0 ? 1 : -1);
+      const wave = !raised ? 0 : gesture === "finger" || gesture === "five" ? -2.7 : gesture === "kiss" || gesture === "hug" ? -1.6 : Math.sin(time * 12) * 0.4 - 2.75;
       let angle;
       // Un angle négatif côté droit (positif côté gauche) écarte le bras du corps.
       const reach = pose === "climb" ? Math.sin(phase + (side > 0 ? 0 : Math.PI)) : 0;

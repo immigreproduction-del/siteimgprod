@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=34" />
+    <link rel="stylesheet" href="/monde/monde.css?v=35" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -91,7 +91,11 @@
         </section>
 
         <section class="monde-help monde-panel" id="mondeHelp" hidden aria-labelledby="mondeHelpTitle">
-          <h2 id="mondeHelpTitle">Les commandes</h2>
+          <h2 id="mondeHelpTitle">Le carnet des commandes</h2>
+          <p class="monde-help-key">Touche <kbd>H</kbd> pour l'ouvrir ou le fermer, n'importe quand.</p>
+          <!-- Ce qu'on peut faire dans le lieu où l'on est (map.tips), rempli à l'ouverture (app.js, toggleHelp). -->
+          <h3 id="mondeHelpHereTitle" class="monde-help-here" hidden>Ici</h3>
+          <ul id="mondeHelpHereList" class="monde-help-here" hidden></ul>
           <!-- À Armadillo en 3D (le train fantôme), ses commandes à elle prennent la place de « Bouger » (classe en-3d sur #monde). -->
           <h3 class="monde-help-3d">À Armadillo, en 3D</h3>
           <ul class="monde-help-3d">
@@ -116,7 +120,13 @@
             <li><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
             <li>Tape <b>:)</b> <b>:D</b> <b>&lt;3</b> <b>;)</b> <b>:(</b> dans le tchat : ton perso fait la tête qui va avec.</li>
             <li>KafBar, cabine du DJ, Kebab des Sables : <kbd>↓</kbd> devant le comptoir, ça se paie en Kafpoints. <kbd>T</kbd> trinquer avec quelqu'un qui a un verre.</li>
-            <li>Gestes (coucou, doigt, bisou, bravo, prout) : bouton 👋 en bas à droite, ils vont au joueur le plus proche.</li>
+            <li>Gestes (coucou, doigt, bisou, bravo, prout, check, câlin) : bouton 👋 en bas à droite, ils vont au joueur le plus proche. Faites un <b>check</b> ou un <b>câlin</b> l'un à l'autre en même temps, collés : ça fait un vrai check, un gros câlin.</li>
+          </ul>
+          <h3>Les commandes du tchat</h3>
+          <ul>
+            <li><b>!love</b> : une aura d'amour autour de toi pendant une minute.</li>
+            <li><b>!prison</b> : direct au cachot des Oubliettes, enfermé une minute. Personne ne peut te libérer.</li>
+            <li><b>/r</b> suivi d'un message : répondre au dernier qui t'a chuchoté.</li>
           </ul>
           <h3>Avec les autres</h3>
           <ul>
@@ -128,6 +138,7 @@
           <ul>
             <li>Être éveillé (pas en dodo) te fait gagner de l'XP : 1 XP toutes les 3 minutes.</li>
             <li>Les deux jauges en haut, <b>faim</b> et <b>soif</b>, baissent quand tu joues. Presque vides, tu traînes. Bois un verre ou mange au KafBar ou au Kebab des Sables, prends une canette gratuite au frigo du studio, ou une cuisse au banquet du Trône. Pas de game over : même épuisé, on avance, très lentement.</li>
+            <li>Des habitants vivent leur journée d'un lieu à l'autre selon l'heure, et il se passe parfois des choses rares : le tchat te prévient, ouvre l'œil.</li>
             <li>Le bouton ⟳ en haut recharge le jeu sans perdre ta place ; un point rose dessus : une nouvelle version est en ligne.</li>
             <li id="mondeHelpAppli" hidden>Le Kafmonde existe en appli Windows, dans sa propre fenêtre : bouton ⬇ en haut.</li>
             <li id="mondeHelpFete" hidden>Halloween : <kbd>↓</kbd> devant une citrouille, bonbon ou un sort.</li>
@@ -312,21 +323,21 @@
 
     <script src="/online-client.js?v=6" defer></script>
     <script src="/monde/physics.js?v=38" defer></script>
-    <script src="/monde/art.js?v=36" defer></script>
-    <script src="/monde/persos.js?v=14" defer></script>
+    <script src="/monde/art.js?v=37" defer></script>
+    <script src="/monde/persos.js?v=15" defer></script>
     <script src="/monde/parts.js?v=3" defer></script>
-    <script src="/monde/gestes.js?v=2" defer></script>
+    <script src="/monde/gestes.js?v=3" defer></script>
     <script src="/monde/ink.js?v=2" defer></script>
     <script src="/monde/virevoltant.js?v=1" defer></script>
     <script src="/monde/props.js?v=1" defer></script>
     <script src="/monde/sky.js?v=7" defer></script>
     <script src="/monde/frogs.js?v=8" defer></script>
     <script src="/monde/sound.js?v=68" defer></script>
-    <script src="/monde/maps.js?v=15" defer></script>
+    <script src="/monde/maps.js?v=16" defer></script>
     <script src="/monde/ligne.js?v=4" defer></script>
     <script src="/monde/kaftrain.js?v=5" defer></script>
-    <script src="/monde/maps/kafville.js?v=45" defer></script>
-    <script src="/monde/maps/plage.js?v=19" defer></script>
+    <script src="/monde/maps/kafville.js?v=46" defer></script>
+    <script src="/monde/maps/plage.js?v=20" defer></script>
     <script src="/monde/maps/oasis.js?v=7" defer></script>
     <script src="/monde/maps/erg.js?v=8" defer></script>
     <script src="/monde/maps/foret.js?v=11" defer></script>
@@ -338,14 +349,14 @@
     <script src="/monde/maps/kafkanap.js?v=6" defer></script>
     <script src="/monde/maps/kafkuisine.js?v=7" defer></script>
     <script src="/monde/maps/kafsetup.js?v=3" defer></script>
-    <script src="/monde/maps/oubliettes.js?v=12" defer></script>
+    <script src="/monde/maps/oubliettes.js?v=13" defer></script>
     <script src="/monde/maps/coffre.js?v=4" defer></script>
     <script src="/monde/maps/egouts.js?v=2" defer></script>
     <script src="/monde/maps/trone.js?v=9" defer></script>
-    <script src="/monde/maps/supermarche.js?v=8" defer></script>
-    <script src="/monde/maps/gare.js?v=31" defer></script>
+    <script src="/monde/maps/supermarche.js?v=9" defer></script>
+    <script src="/monde/maps/gare.js?v=32" defer></script>
     <script src="/monde/maps/studio.js?v=10" defer></script>
-    <script src="/monde/maps/kafe.js?v=20" defer></script>
+    <script src="/monde/maps/kafe.js?v=21" defer></script>
     <script src="/monde/kafe-carte.js?v=2" defer></script>
     <script src="/monde/saloon-carte.js?v=3" defer></script>
     <script src="/monde/maps/sahara.js?v=1" defer></script>
@@ -370,6 +381,8 @@
     <script src="/monde/board.js?v=2" defer></script>
     <script src="/monde/tour.js?v=8" defer></script>
     <script src="/monde/hud.js?v=3" defer></script>
+    <script src="/monde/habitants.js?v=1" defer></script>
+    <script src="/monde/evenements.js?v=1" defer></script>
     <script src="/monde/bar.js?v=12" defer></script>
     <script src="/monde/chat.js?v=5" defer></script>
     <script src="/monde/amis.js?v=3" defer></script>
@@ -381,6 +394,6 @@
     <script src="/monde/inventaire.js?v=8" defer></script>
     <script src="/monde/arrosoir.js?v=3" defer></script>
     <script src="/monde/compte.js?v=1" defer></script>
-    <script src="/monde/app.js?v=84" defer></script>
+    <script src="/monde/app.js?v=85" defer></script>
   </body>
 </html>

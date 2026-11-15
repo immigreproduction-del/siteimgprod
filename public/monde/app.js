@@ -16,6 +16,9 @@
   const Inventory = window.WorldInventory;
   const Arrosoir = window.WorldArrosoir;
   const Gestes = window.WorldGestes;
+  // Les habitants qui vivent leur journée d'un lieu à l'autre (habitants.js), et les événements rares (evenements.js).
+  const Habitants = window.WorldHabitants;
+  const Events = window.WorldEvenements;
   const Amis = window.WorldAmis;
   const Plan = window.WorldPlan;
   const Fete = window.WorldFete;
@@ -275,7 +278,7 @@
     checkVersion();
     Maps.loadArt(map).then(() => {
       if (world.map === map && map.art) buildLayers();
-      setTimeout(() => { for (const exit of map.exits || []) Maps.loadArt(Maps[exit.to]); }, 2500);
+      prepareNeighbours(map);
     });
     const start = arrival(world.map, spawn || world.map.spawn);
     const before = world.me;
@@ -307,6 +310,22 @@
       setStatus(...next.status);
     }
     for (const message of next.messages.splice(0)) receive(message);
+  }
+
+  // Les lieux voisins (ceux où mènent les sorties) : leurs illustrations se chargent une à une, quand le jeu est libre,
+  // la sortie la plus proche de moi d'abord. Les autres restent prêtes en mémoire (Maps.keepArt les garde).
+  function prepareNeighbours(map) {
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
+    const next = () => {
+      if (world.map !== map) return;
+      const me = world.me?.body;
+      const exits = (map.exits || []).filter((exit) => Maps[exit.to]?.art && !Maps[exit.to].artReady);
+      if (!exits.length) return;
+      const where = (exit) => (exit.door ? exit.door.x : exit.side === "left" ? 0 : exit.side === "right" ? W : me?.x ?? W / 2);
+      exits.sort((a, b) => Math.abs(where(a) - (me?.x ?? 0)) - Math.abs(where(b) - (me?.x ?? 0)));
+      Maps.loadArt(Maps[exits[0].to]).then(() => idle(next, { timeout: 1500 }));
+    };
+    setTimeout(() => idle(next, { timeout: 1500 }), 600);
   }
 
   // Connexion à un lieu. Ouverte d'avance (pendant le fondu du départ), elle garde son état et ses
@@ -878,6 +897,7 @@
     if (typing() || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !world.me) return;
     if (event.code === "KeyT" && holding(world.me)) { event.preventDefault(); tchin(); }
     if (event.key === "m" || event.key === "M") { event.preventDefault(); Plan?.toggle(); }
+    if (event.key === "h" || event.key === "H") { event.preventDefault(); toggleHelp(); }
   });
 
   // Les effets de la cabine du DJ, par-dessus la salle et les fêtards.
@@ -1013,6 +1033,7 @@
       checkExits(now);
       updateAction(now);
       animate(dt, now);
+      world.habitants = (world.fade > 0 || !world.leaving) && Habitants ? Habitants.list(world.mapId, world.map, clock(), dt, now) : [];
       /* Une carte peut cacher la toile sous autre chose (map.cachee : Armadillo en 3D, maps/armagare.js) : on ne la peint plus, rien ne la
          verrait, et la 3D, sur le même fil, a besoin de chaque milliseconde. La carte vit quand même (map.animate, sans toile : ctx null). */
       if (world.map.cachee?.()) world.map.animate?.(null, clock(), people());
@@ -1374,7 +1395,7 @@
     }
     if (world.layers?.back) ctx.drawImage(world.layers.back, 0, 0);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const crowd = people();
+    const crowd = [...people(), ...(world.habitants || [])];
     world.map.animate?.(ctx, clock(), crowd);
     drawServes(now);
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
@@ -1488,9 +1509,11 @@
         ctx.closePath();
         ctx.clip("evenodd");
       }
+      Events?.sky(ctx, world.mapId, world.map, clock());
       Sky.backdrop(ctx, clock(), world.map.sky);
       if (hole) ctx.restore();
     }
+    Events?.front(ctx, world.mapId, world.map, clock(), (text, icon) => { if (world.fade > 0.5) Chat.system([text], { icon }); });
     doorHint(now);
     // Noms et bulles toujours lisibles, au-dessus du décor.
     for (const person of list) {
@@ -1504,7 +1527,7 @@
       Art.drawLabel(ctx, person, x, y, now, person.id === world.selected);
       if (person.gesture && Gestes) {
         const target = person.gesture.to ? world.people.get(person.gesture.to) : null;
-        Gestes.fx(ctx, person, x, y, y - Art.topOf(person), now, target && { x: target.body.x, top: target.body.y - Art.topOf(target) });
+        Gestes.fx(ctx, person, x, y, y - Art.topOf(person), now, target && { x: target.body.x, top: target.body.y - Art.topOf(target), person: target });
       }
     }
     Fete?.top(ctx, now, world.me);
@@ -1672,6 +1695,11 @@
   }
   function startGesture(person, index, to, now) {
     const def = Gestes.LIST[index];
+    // Un check ou un câlin rendu (l'autre vient de me faire le même, tout près) : le tchat le dit.
+    const other = to && (to === world.me?.id ? world.me : world.people.get(to));
+    if (other && (def.id === "five" || def.id === "hug") && Gestes.active(other, now) === def.id && other.gesture.to === person.id && Math.abs(other.body.x - person.body.x) <= Gestes.REACH) {
+      Chat.system([who(person), def.id === "five" ? " et " : " et ", who(other), def.id === "five" ? " se tapent dans la main !" : " se font un gros câlin."], { icon: def.short });
+    }
     person.gesture = { g: index, to: to || "", at: now, until: now + def.ms };
     Sound?.play(def.sound, { x: person.body.x, vol: person.isMe ? 1 : hearing(person) });
   }
@@ -1974,6 +2002,22 @@
       },
     });
   }
+  // Le carnet : ouvert, il dit aussi ce qu'il y a à faire dans le lieu où l'on est (map.tips).
+  function toggleHelp(open) {
+    const help = $("#mondeHelp");
+    const show = open ?? help.hidden;
+    if (show) {
+      const tips = world.map?.tips || [];
+      const title = $("#mondeHelpHereTitle");
+      const here = $("#mondeHelpHereList");
+      if (title && here) {
+        title.hidden = here.hidden = !tips.length;
+        title.textContent = `Ici : ${world.map?.name || ""}`;
+        here.replaceChildren(...tips.map((tip) => Object.assign(document.createElement("li"), { textContent: tip })));
+      }
+    }
+    help.hidden = !show;
+  }
   function buildHelp() {
     const help = $("#mondeHelp");
     const close = () => {
@@ -1981,7 +2025,7 @@
       try { localStorage.setItem(HELP_KEY, "1"); } catch {}
       canvas.focus?.();
     };
-    $("#mondeHelpOpen").addEventListener("click", () => { help.hidden = !help.hidden; });
+    $("#mondeHelpOpen").addEventListener("click", () => toggleHelp());
     $("#mondeHelpClose").addEventListener("click", close);
     $("#mondeHelpTour").addEventListener("click", () => { help.hidden = true; startTour(); });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") { close(); $("#mondeLook").hidden = true; openCard(null); } });

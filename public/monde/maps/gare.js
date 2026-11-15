@@ -2698,6 +2698,13 @@
     id: "gare",
     trainDoor,
     name: "Gare Kafville",
+    // Le carnet (H) : ce qu'on peut faire ici.
+    tips: [
+      "Le quai se parcourt en profondeur : ↑ / ↓ vers les bâtiments ou vers la bande jaune.",
+      "Train venu de la gauche, portes ouvertes : ↓ au bord du quai pour monter, il t'emmène à Armadillo.",
+      "↑ contre le kiosque, le guichet, la cloche, le distributeur ou le Photomaton.",
+      "Le tableau des départs dit quand passe le prochain train, et où il y a du monde.",
+    ],
     art: { scene: "/assets/monde/gare/gare.webp?v=1" },
     spawn: { x: P(1560), y: P(700), d: -1 },
     surfaces,

@@ -1339,6 +1339,13 @@
   Maps.define({
     id: "supermarche",
     name: "Le Supermarché",
+    // Le carnet (H) : ce qu'on peut faire ici.
+    tips: [
+      "Ici on marche en profondeur : ↑ / ↓ vers le fond ou vers l'écran.",
+      "↑ contre un rayon (frigo, congélateur, épicerie, fruits et légumes) : il s'ouvre ; ce que tu achètes va dans le sac.",
+      "Mange ou bois depuis le sac (bouton en haut) pour remplir tes jauges.",
+      "Rentre dans les clients : ils râlent.",
+    ],
     indoor: true,
     art: { salle: "/assets/monde/supermarche/salle.webp?v=1" },
     spawn: { x: P(150), y: P(FLOOR), d: 1 },

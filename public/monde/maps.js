@@ -67,7 +67,13 @@
   const load = (key, src, into = IMG) => new Promise((resolve) => {
     const image = new Image();
     image.decoding = "async";
-    image.onload = () => { into[key] = image; resolve(); };
+    // Prête dès qu'elle est arrivée ; et décodée en arrière-plan (sans l'attendre) : en arrivant sur un lieu préparé
+    // d'avance, son premier dessin ne fige plus le jeu le temps de décompresser une grande illustration.
+    image.onload = () => {
+      into[key] = image;
+      resolve();
+      image.decode?.().catch(() => {});
+    };
     image.onerror = () => resolve();
     image.src = src;
   });

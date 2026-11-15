@@ -3447,6 +3447,15 @@
   Maps.define({
     id: "kafville",
     name: "Accueil",
+    // Le carnet (H) : ce qu'on peut faire ici.
+    tips: [
+      "↓ devant la grande porte du château : l'Appartakaf, chez Kafkalino. ↓ devant la porte de droite : la Kafboîte.",
+      "↓ sur la grille au sol, devant le cachot : les Oubliettes du Bon Roi.",
+      "La mare : nage, rebondis sur le cochon-bouée ; il bouge, comme les nénuphars, quand on le touche.",
+      "Le pommier donne une pomme de temps en temps : elle cale la faim et la soif.",
+      "Le décibelmètre mesure le bruit que vous faites autour de lui.",
+      "Grimpe : l'échelle mène aux remparts et au trône, le tronc aux branches et à la passerelle du panneau.",
+    ],
     art: { place: "/assets/monde/kafville/place.webp?v=5", cochon: "/assets/monde/kafville/mare-cochon.webp?v=1", nenupharA: "/assets/monde/kafville/mare-nenuphar-a.webp?v=1", nenupharB: "/assets/monde/kafville/mare-nenuphar-b.webp?v=1", nenupharC: "/assets/monde/kafville/mare-nenuphar-c.webp?v=1" },
     spawn: { x: P(300), y: gy(P(300)) },
     surfaces,

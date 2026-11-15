@@ -168,7 +168,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-emotes button:active { transform: scale(.92); }
 .monde-emotes canvas { width: 30px; height: 30px; }
 .monde-gestes-open { font-size: 20px; line-height: 1; }
-.monde-gestes { grid-template-columns: repeat(5, 58px); }
+.monde-gestes { grid-template-columns: repeat(4, 58px); }
 .monde-gestes button { width: 58px; height: 58px; align-content: center; gap: 3px; }
 .monde-gestes span { font-size: 24px; line-height: 1; }
 .monde-gestes small { color: var(--muted); font-size: 10px; font-weight: 800; }
@@ -229,6 +229,9 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 /* Aide */
 .monde-help { position: absolute; top: 50%; left: 50%; z-index: 5; width: min(430px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 22px 24px 20px; overflow: auto; transform: translate(-50%, -50%); animation: monde-pop .25s ease-out; }
 .monde-help ul { display: grid; gap: 7px; margin: 0 0 16px; padding: 0; list-style: none; color: #e8e2f3; font-size: 14px; line-height: 1.45; }
+.monde-help [hidden] { display: none; }
+.monde-help-key { margin: -4px 0 14px; color: var(--muted); font-size: 13px; }
+.monde-help h3.monde-help-here { color: #ffd84d; }
 .monde-help h3 { margin: 0 0 7px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .monde-help footer { display: flex; justify-content: space-between; gap: 10px; }
 
@@ -239,7 +242,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-card strong { max-width: 100%; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .monde-card-level { margin-top: -6px; color: var(--gold); font-size: 12px; font-weight: 700; }
 .monde-card-actions { display: grid; gap: 6px; width: 100%; }
-.monde-card-gestes { display: flex; justify-content: center; gap: 4px; width: 100%; }
+.monde-card-gestes { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: 100%; }
 .monde-card-gestes[hidden] { display: none; }
 .monde-card-gestes button { display: grid; width: 34px; height: 34px; padding: 0; place-items: center; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); font-size: 18px; line-height: 1; }
 .monde-card-gestes button:hover { background: var(--surface-3); }

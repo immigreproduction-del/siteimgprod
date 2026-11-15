@@ -459,9 +459,9 @@
     ctx.restore();
   }
   // Coucou de la main (smiley Sourire, gestes coucou et bisou), ou le doigt d'honneur, sauf quand la main est déjà prise.
-  const waving = (s) => (s.em === 0 || s.ges === "wave" || s.ges === "kiss" || s.ges === "finger") && !s.drink && ["idle", "walk", "sit", "talk"].includes(s.pose);
+  const waving = (s) => (s.em === 0 || s.ges === "wave" || s.ges === "kiss" || s.ges === "finger" || s.ges === "five" || s.ges === "hug") && !s.drink && ["idle", "walk", "sit", "talk"].includes(s.pose);
   // La main levée bouge (coucou), ou reste en l'air (doigt, bisou) : de -1 à 1.
-  const wag = (s) => (s.ges === "finger" ? 1 : s.ges === "kiss" ? 0.3 : Math.sin(s.t * 12));
+  const wag = (s) => (s.ges === "finger" || s.ges === "five" ? 1 : s.ges === "kiss" || s.ges === "hug" ? 0.3 : Math.sin(s.t * 12));
   const flips = (s) => s.ges === "finger" && waving(s);
   // Le doigt d'honneur, au bout de la main levée (vers le haut, un peu en avant).
   const finger = (ctx, s, x, y, fill, k = 1) => window.WorldGestes?.hand(ctx, x, y, Math.PI * 0.92, fill, k);

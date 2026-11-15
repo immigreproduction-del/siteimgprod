@@ -2921,6 +2921,15 @@
   Maps.define({
     id: "kafe",
     name: "Kafé Chez Kaf",
+    // Le carnet (H) : ce qu'on peut faire ici.
+    tips: [
+      "↓ devant le comptoir : la carte du Kafé. ↓ devant la vitrine : les pâtisseries.",
+      "↓ devant les clients (le poète, l'habitué, le lecteur, le développeur) : ils te répondent.",
+      "↓ au micro, sur la scène : à toi la scène, la salle réagit.",
+      "↓ devant la platine, sur la mezzanine : un autre disque.",
+      "↓ pour t'asseoir : banquette, chaises, tabourets, canapé, bord de la scène…",
+      "On dit qu'il se passe quelque chose ici, juste après minuit.",
+    ],
     indoor: true,
     art: { salle: "/assets/monde/kafe/salle.webp?v=3" },
     spawn: { x: P(150), y: P(FLOOR_Y), d: 1 },
