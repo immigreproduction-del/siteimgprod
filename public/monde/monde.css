@@ -402,7 +402,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 /* Apparence */
 .monde-look { position: absolute; top: 50%; left: 50%; z-index: 5; width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 18px 20px 20px; overflow: auto; transform: translate(-50%, -50%); animation: monde-pop .22s ease-out; }
 .monde-look-body { display: grid; grid-template-columns: 160px 1fr; gap: 18px; align-items: start; }
-.monde-look-body canvas { width: 160px; height: 160px; border-radius: 14px; background: radial-gradient(circle at 50% 70%, #3b2470, #160d2e); box-shadow: inset 0 0 0 1px var(--line); }
+.monde-look-body #mondeLookPreview { width: 160px; height: 160px; border-radius: 14px; background: radial-gradient(circle at 50% 70%, #3b2470, #160d2e); box-shadow: inset 0 0 0 1px var(--line); }
 .monde-look-options { display: grid; gap: 14px; }
 .monde-look-group { display: flex; flex-wrap: wrap; gap: 6px; }
 .monde-look-group small { flex-basis: 100%; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
@@ -715,3 +715,48 @@ html[data-season="halloween"] .monde-stage canvas#mondeCanvas { box-shadow: var(
 .monde-loading { grid-auto-flow: row; align-content: center; gap: 16px; }
 .monde-loading p { max-width: 340px; margin: 0; padding: 0 16px; color: var(--muted); font-size: 13px; line-height: 1.45; text-align: center; }
 .monde-loading p b { color: var(--gold); font-weight: 700; }
+
+/* Apparence : un grand aperçu qui bouge, les poses, au hasard / annuler, les tenues rangées */
+.monde-look { width: min(680px, calc(100% - 24px)); }
+.monde-look-body { grid-template-columns: 200px 1fr; }
+.monde-look-side { display: grid; gap: 10px; align-content: start; }
+.monde-look-body .monde-look-side canvas#mondeLookPreview { width: 200px; height: 200px; border-radius: 16px; background: radial-gradient(ellipse 60% 14% at 50% 87%, rgba(0, 0, 0, .38), transparent 70%), radial-gradient(circle at 50% 62%, #4a2c88, #160d2e 72%); }
+.monde-look-poses { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(0, 0, 0, .25); }
+.monde-look-poses button { height: 26px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 12px; font-weight: 700; }
+.monde-look-poses button:hover { color: var(--text); }
+.monde-look-poses button[aria-pressed="true"] { background: var(--surface-3); color: var(--gold); }
+.monde-look-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.monde-look-acts .monde-button { min-width: 0; height: 32px; padding: 0 8px; font-size: 12px; }
+.monde-look-acts .monde-button:disabled { opacity: .4; cursor: default; }
+.monde-look-outfits { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.monde-look-outfits small { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.monde-look-outfits p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.35; }
+.monde-look-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.monde-look-slot { position: relative; }
+.monde-look-slot-wear { display: grid; width: 100%; aspect-ratio: 1; padding: 0; place-items: center; border: 1px solid var(--line-strong); border-radius: 12px; background: radial-gradient(circle at 50% 65%, #33205e, #160d2e 75%); color: var(--muted); font-size: 11px; font-weight: 700; }
+.monde-look-slot-wear:not(:disabled):hover { border-color: var(--gold); }
+.monde-look-slot-wear:disabled { border-style: dashed; background: rgba(255, 255, 255, .02); cursor: default; }
+.monde-look-slot-wear canvas { width: 100%; height: 100%; border-radius: 11px; }
+.monde-look-slot-keep { position: absolute; top: -6px; right: -6px; display: grid; width: 22px; height: 22px; padding: 0; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--surface-3); color: var(--gold); font-size: 13px; font-weight: 800; line-height: 1; }
+.monde-look-slot-keep:hover { background: var(--gold); color: #2a1900; }
+@media (max-width: 560px) { .monde-look-body { grid-template-columns: 1fr; } .monde-look-side { justify-items: center; } .monde-look-poses, .monde-look-acts, .monde-look-outfits { width: 200px; } }
+
+/* Réglages : le son, puis l'affichage */
+.monde-sound { width: 280px; max-height: calc(100% - 20px); overflow-y: auto; scrollbar-width: thin; }
+.monde-sound-head { margin: 2px 0 0; color: var(--gold); font: 700 15px var(--sign); letter-spacing: .08em; text-transform: uppercase; }
+.monde-sound-head ~ .monde-sound-head { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* La barre du bas sur grand écran : chaque bouton dit ce qu'il fait, et les sons ont leur titre. */
+@media (min-width: 1180px) {
+  .monde-side > :is(.monde-dance, .monde-quick) { width: auto; padding: 0 13px 0 7px; }
+  .monde-side > :is(.monde-dance, .monde-quick)::after { content: attr(aria-label); color: var(--text); font-size: 12px; font-weight: 700; }
+  .monde-side-title { order: 0; align-items: center; gap: 7px; margin: 0 2px 0 4px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+}
+
+/* Le chargement : le logo, le nom, la roue et une astuce. */
+.monde-loading-mark { width: 74px; height: 74px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 210, 62, .5), 0 0 34px rgba(255, 184, 28, .4); animation: monde-breathe 2.4s ease-in-out infinite; }
+.monde-loading strong { font: 700 26px var(--sign); letter-spacing: .14em; background: linear-gradient(180deg, #fff6d6, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.monde-loading { justify-items: center; }
+.monde-loading span { width: 30px; height: 30px; }
+@keyframes monde-breathe { 50% { transform: scale(1.05); box-shadow: 0 0 0 1px rgba(255, 210, 62, .7), 0 0 48px rgba(255, 184, 28, .55); } }
+@media (prefers-reduced-motion: reduce) { .monde-loading-mark { animation: none; } }

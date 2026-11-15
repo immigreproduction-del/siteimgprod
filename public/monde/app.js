@@ -36,7 +36,9 @@
     "Clique sur un joueur pour voir son profil ou lui chuchoter.",
     "Le Kafexpress part à heure fixe : regarde le panneau de la gare.",
     "Ton perso se change dans <b>Apparence</b>.",
-    "Dans les réglages du son : <b>Masquer les pseudos</b>.",
+    "Le bouton 🔊 cache aussi les réglages : pseudos, mode léger…",
+    "Range jusqu'à trois tenues dans <b>Apparence</b>, et change de look en un clic.",
+    "Près d'un bord de l'écran, une étiquette te dit où il mène.",
   ];
   {
     const box = document.getElementById("mondeLoading");
@@ -1085,7 +1087,8 @@
       /* Une carte peut cacher la toile sous autre chose (map.cachee : Armadillo en 3D, maps/armagare.js) : on ne la peint plus, rien ne la
          verrait, et la 3D, sur le même fil, a besoin de chaque milliseconde. La carte vit quand même (map.animate, sans toile : ctx null). */
       if (world.map.cachee?.()) world.map.animate?.(null, clock(), people());
-      else draw(now, accumulator / STEP);
+      // Mode léger (réglages) : une image sur deux environ, 30 par seconde ; le jeu, lui, avance toujours au même pas.
+      else if (!world.lite || now - (world.drawnAt || 0) >= 31) { world.drawnAt = now; draw(now, accumulator / STEP); }
     }
     requestAnimationFrame(frame);
   }
@@ -1368,7 +1371,7 @@
     Chat.keepOpen(narrow.matches);
     const scale = Math.min(width / W, height / H);
     if (!(scale > 0)) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = world.lite ? 1 : Math.min(2, window.devicePixelRatio || 1);
     const cssW = Math.floor(W * scale);
     const cssH = Math.floor(H * scale);
     if (cssW === world.cssW && cssH === world.cssH && dpr === world.dpr) return placeMove();
@@ -1581,6 +1584,7 @@
     Fete?.top(ctx, now, world.me);
     Noel?.top(ctx, now, world.me);
     drawClinks(now);
+    drawWayfinding(now);
     if (world.fade < 1) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = `rgba(6, 4, 18, ${1 - easeOut(world.fade)})`;
@@ -1588,6 +1592,70 @@
     }
   }
   const easeOut = (value) => 1 - (1 - value) ** 3;
+
+  // Se repérer : le nom du lieu en grand à l'arrivée, et près d'un bord de l'écran qui mène ailleurs,
+  // une étiquette « ‹ Le lieu d'à côté ».
+  function drawWayfinding(now) {
+    const me = world.me;
+    if (!me || !world.map) return;
+    const ratio = world.scale * world.dpr;
+    ctx.save();
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.textBaseline = "middle";
+    // Le titre : une fois par lieu nouveau, quand le fondu d'arrivée est presque fini.
+    if (world.titleMap !== world.mapId && world.fade > 0.6 && !world.leaving) { world.titleMap = world.mapId; world.titleAt = now; }
+    const since = now - (world.titleAt || -1e9);
+    if (since < 2800 && world.map.name) {
+      const a = Math.min(1, since / 350) * Math.min(1, (2800 - since) / 600);
+      const rise = (1 - Math.min(1, since / 450)) * 10;
+      ctx.globalAlpha = a;
+      ctx.textAlign = "center";
+      ctx.font = `700 42px "Monde Oswald", Impact, sans-serif`;
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "rgba(14, 8, 26, .8)";
+      const label = world.map.name.toUpperCase();
+      ctx.strokeText(label, W / 2, 74 + rise);
+      const glow = ctx.createLinearGradient(0, 52, 0, 96);
+      glow.addColorStop(0, "#fff6d6");
+      glow.addColorStop(1, "#ffd23e");
+      ctx.fillStyle = glow;
+      ctx.fillText(label, W / 2, 74 + rise);
+      const width = ctx.measureText(label).width;
+      ctx.fillStyle = "rgba(255, 210, 62, .75)";
+      ctx.fillRect(W / 2 - width / 2, 100 + rise, width, 2);
+    }
+    // Les bords : seulement à pied, près du bord, vers un lieu qui existe.
+    if (!world.leaving && !world.map.still) {
+      const body = me.body;
+      for (const exit of world.map.exits || []) {
+        if ((exit.side !== "left" && exit.side !== "right") || !Maps[exit.to] || exit.x1 !== undefined) continue;
+        if (exit.when && !exit.when(body)) continue;
+        const wall = exit.side === "left" ? world.map.walls[0] : world.map.walls[1];
+        const near = 1 - Math.abs(body.x - wall) / 190;
+        if (near <= 0) continue;
+        const name = Maps[exit.to].name || "";
+        if (!name) continue;
+        ctx.globalAlpha = Math.min(1, near * 1.8) * Math.min(1, world.fade);
+        ctx.font = `700 15px ${Art.FONT}`;
+        const text = exit.side === "left" ? `‹  ${name}` : `${name}  ›`;
+        const w = ctx.measureText(text).width + 24;
+        const y = Math.max(30, Math.min(H - 30, body.y - (Art.topOf(me) || 60) - 44));
+        const x = exit.side === "left" ? 14 : W - 14 - w;
+        const nudge = Math.sin(now / 260) * 3 * (exit.side === "left" ? -1 : 1);
+        ctx.fillStyle = "rgba(18, 11, 32, .82)";
+        Art.roundRect(ctx, x + nudge, y - 15, w, 30, 15);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 210, 62, .7)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#ffe9a8";
+        ctx.textAlign = "center";
+        ctx.fillText(text, x + nudge + w / 2, y + 1);
+      }
+    }
+    ctx.restore();
+  }
 
   // Devant une porte : une petite flèche ↓ qui sautille au-dessus de la tête. Pareil en arrivant au
   // comptoir du KafBar ou à la cabine du DJ, quelques secondes (on y reste longtemps).
@@ -1892,20 +1960,38 @@
   function buildLook() {
     const panel = $("#mondeLook");
     const preview = $("#mondeLookPreview");
-    const render = () => {
-      const previewCtx = preview.getContext("2d");
-      previewCtx.setTransform(1, 0, 0, 1, 0, 0);
-      previewCtx.clearRect(0, 0, preview.width, preview.height);
+    let pose = "idle";
+    let opened = null;   // l'apparence à l'ouverture du panneau, pour « Annuler »
+    // Un perso dessiné dans une petite toile (l'aperçu, les tenues rangées), debout, en marche ou en danse.
+    const portrait = (target, look, how, now) => {
+      const c = target.getContext("2d");
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, target.width, target.height);
       // Agrandi pour l'aperçu (les personnages sont à la taille du monde, petits), moins pour les
       // grands persos et les chapeaux hauts, qui doivent tenir en entier.
-      const fake = character({ id: "preview", name: "", look: world.look }, { x: 0, y: 0 });
+      const fake = character({ id: "preview", name: "", look }, { x: 0, y: 0 });
       const tall = window.WorldPersos?.height(fake) || 0;
-      const zoom = tall ? Math.min(2.7, (preview.height - 36) / tall) : 2.7;
-      previewCtx.setTransform(zoom, 0, 0, zoom, 0, 0);
+      const room = target.height * 0.12;
+      const zoom = (tall ? Math.min(3.4, (target.height - room * 1.8) / tall) : 3.4) * target.width / 300;
+      c.setTransform(zoom, 0, 0, zoom, 0, 0);
       fake.body.ground = {};
-      Art.drawCharacter(previewCtx, fake, preview.width / 2 / zoom, (preview.height - 20) / zoom, performance.now());
+      if (how === "dance") fake.body.dance = true;
+      if (how === "walk") { fake.body.vx = 230; fake.anim.walk = now / 1000 * 10; }
+      Art.drawCharacter(c, fake, target.width / 2 / zoom, (target.height - room) / zoom, now);
+    };
+    const render = () => {
+      portrait(preview, world.look, pose, performance.now());
       panel.querySelectorAll("[data-season]").forEach((button) => { button.hidden = Fete?.season() !== button.dataset.season; });
       panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String((world.look[button.dataset.look] || 0) === Number(button.dataset.value))));
+      $("#mondeLookUndo").disabled = !opened || JSON.stringify(opened) === JSON.stringify(world.look);
+    };
+    // Mettre une apparence entière (au hasard, annuler, une tenue rangée) : gardée, montrée aux autres.
+    const wear = (look) => {
+      world.look = { ...look };
+      saveLook(true);
+      if (world.me) world.me.look = world.look;
+      send({ t: "look", look: world.look });
+      render();
     };
     const group = (page, key, items, label) => {
       const box = document.createElement("div");
@@ -1925,13 +2011,7 @@
         if (item.season) { button.dataset.season = item.season; button.hidden = Fete?.season() !== item.season; }
         if (item.color) button.style.setProperty("--swatch", item.color);
         else button.textContent = item.short || item.label;
-        button.addEventListener("click", () => {
-          world.look = { ...world.look, [key]: value };
-          saveLook(true);
-          if (world.me) world.me.look = world.look;
-          send({ t: "look", look: world.look });
-          render();
-        });
+        button.addEventListener("click", () => wear({ ...world.look, [key]: value }));
         box.append(button);
       });
       page.append(box);
@@ -1976,7 +2056,82 @@
       for (const [key, items, label] of groups) group(page, key, items, label);
     }
     show("Perso");
-    $("#mondeLookOpen").addEventListener("click", () => { panel.hidden = !panel.hidden; if (!panel.hidden) render(); });
+
+    // La pose de l'aperçu.
+    const poses = $("#mondeLookPoses");
+    poses?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-pose]");
+      if (!button) return;
+      pose = button.dataset.pose;
+      for (const other of poses.children) other.setAttribute("aria-pressed", String(other === button));
+    });
+
+    // Au hasard : un choix dans chaque liste de l'année (le vestiaire de saison reste tel quel).
+    $("#mondeLookRandom")?.addEventListener("click", () => {
+      const look = { ...world.look };
+      for (const [, groups, season] of pages) {
+        if (season) continue;
+        for (const [key, items] of groups) {
+          const choices = items.map((item, index) => item.value ?? index).filter((value, index) => !items[index].season);
+          // Un peu de retenue : la moitié du temps, pas d'oreilles, de nez, de queue, d'accessoire ni de chapeau en plus.
+          const plain = ["o", "n", "q", "a", "h"].includes(key) && Math.random() < 0.5;
+          if (choices.length) look[key] = plain ? 0 : choices[Math.floor(Math.random() * choices.length)];
+        }
+      }
+      wear(look);
+    });
+    $("#mondeLookUndo")?.addEventListener("click", () => { if (opened) wear(opened); });
+
+    // Trois tenues rangées sur cet appareil : clic pour la mettre, ＋ pour y ranger le look du moment.
+    const OUTFITS_KEY = "monde-tenues";
+    let outfits = [null, null, null];
+    try { const kept = JSON.parse(localStorage.getItem(OUTFITS_KEY) || "null"); if (Array.isArray(kept)) outfits = [0, 1, 2].map((i) => (kept[i] && typeof kept[i] === "object" ? kept[i] : null)); } catch {}
+    const slots = $("#mondeLookSlots");
+    const drawSlots = () => {
+      if (!slots) return;
+      slots.replaceChildren();
+      outfits.forEach((look, index) => {
+        const slot = document.createElement("div");
+        slot.className = "monde-look-slot";
+        const put = document.createElement("button");
+        put.type = "button";
+        put.className = "monde-look-slot-wear";
+        if (look) {
+          put.title = `Mettre la tenue ${index + 1}`;
+          put.setAttribute("aria-label", put.title);
+          const face = document.createElement("canvas");
+          face.width = 120; face.height = 120;
+          portrait(face, look, "idle", 0);
+          put.append(face);
+          put.addEventListener("click", () => wear(look));
+        } else {
+          put.disabled = true;
+          put.textContent = "Vide";
+        }
+        const keep = document.createElement("button");
+        keep.type = "button";
+        keep.className = "monde-look-slot-keep";
+        keep.textContent = "＋";
+        keep.title = look ? `Remplacer la tenue ${index + 1} par ton look actuel` : `Ranger ton look actuel dans la tenue ${index + 1}`;
+        keep.setAttribute("aria-label", keep.title);
+        keep.addEventListener("click", () => {
+          outfits[index] = { ...world.look };
+          try { localStorage.setItem(OUTFITS_KEY, JSON.stringify(outfits)); } catch {}
+          drawSlots();
+          flash(`Tenue ${index + 1} rangée.`, 1800);
+        });
+        slot.append(put, keep);
+        slots.append(slot);
+      });
+    };
+
+    const open = () => {
+      panel.hidden = false;
+      opened = { ...world.look };
+      drawSlots();
+      render();
+    };
+    $("#mondeLookOpen").addEventListener("click", () => { if (panel.hidden) open(); else panel.hidden = true; });
     $("#mondeLookClose").addEventListener("click", () => { panel.hidden = true; });
     setInterval(() => { if (!panel.hidden) render(); }, 1000 / 30);
   }
@@ -2334,6 +2489,21 @@
         box.addEventListener("change", () => {
           Art.hideNames?.(box.checked);
           try { localStorage.setItem("monde-pseudos", box.checked ? "0" : "1"); } catch {}
+        });
+      }
+    }
+    // Mode léger : image moins fine et 30 images par seconde, pour les petits PC.
+    {
+      const box = $("#mondeLite");
+      try { world.lite = localStorage.getItem("monde-leger") === "1"; } catch {}
+      if (world.lite) resize();
+      if (box) {
+        box.checked = world.lite;
+        box.addEventListener("change", () => {
+          world.lite = box.checked;
+          try { localStorage.setItem("monde-leger", world.lite ? "1" : "0"); } catch {}
+          world.dpr = 0;   // force le recalcul de la toile
+          resize();
         });
       }
     }
