@@ -434,6 +434,13 @@
     return send({ t: "soda", c: color }) ? "" : "hors ligne";
   };
 
+  // La tournée de la maison, à la fête du Kafé (maps/kafe.js) : le serveur me met en main une boisson de la carte du Kafé,
+  // une seule par fête, seulement au Kafé et pendant la fête ; pas si je tiens déjà quelque chose.
+  Maps.round = (item) => {
+    if (!world.online || holding(world.me)) return false;
+    return send({ t: "tournee", i: item });
+  };
+
   function receive(message) {
     const now = performance.now();
     switch (message.t) {

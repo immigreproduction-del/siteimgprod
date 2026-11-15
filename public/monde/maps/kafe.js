@@ -18,8 +18,8 @@
    - la fête de minuit (un secret) : ↓ devant la platine entre 00 h 00 et 00 h 05 lance le morceau de la fête pour tout
      le lieu (Maps.share « fete », gardé par le serveur : qui entre en cours de route le retrouve au bon endroit). Tant
      qu'il joue, la platine ne change plus de disque, les PNJ dansent, les projecteurs tournent, il pleut des confettis ;
-     douze invités entrent par la porte l'un après l'autre (on est en pleine nuit, le Kafé était presque vide), se
-     placent partout (sur la piste, au comptoir, sur les tabourets, sur la scène) et dansent, tout sourire ; la musique
+     quinze invités entrent par la porte l'un après l'autre (on est en pleine nuit, le Kafé était presque vide), se
+     placent partout (sur la piste, au comptoir, sur les tabourets, sur la scène, et trois montent sur la mezzanine) et dansent, tout sourire ; la musique
      finie, ils repartent par la porte. La salle s'allume pour l'occasion ;
    - ↓ sur le comptoir devant la machine (un jet de vapeur), sur les tasses du haut, devant les bocaux (le
      couvercle saute) ; s'asseoir (↓) sur la banquette, la chaise et le tabouret libres, les tables, le bord de la
@@ -670,9 +670,23 @@
   // (la même que dans sound.js, KAFE_PARTY).
   // bpm, first : le tempo du morceau et son premier temps (mesurés sur le fichier : 90 à la noire, 0,354 s).
   const PARTY = { len: 172, bpm: 90, first: 0.354, until: 5 / 60 };
+  // Le morceau, analysé sur le fichier (énergie par mesure, graves et aigus, empreinte harmonique ; une mesure = 4 temps =
+  // 2,667 s) : intro jusqu'à 11 s, couplet, refrain 1 de 32,35 à 53,69 s, couplet 2, refrain 2 de 80,35 à 101,69 s, break
+  // (la basse s'arrête net à 117,69 s), le refrain revient de 139,02 à 160,35 s, puis la fin : les bras se lèvent à
+  // 165,69 s (avant-dernière mesure), dernier coup à 170,0 s, fin sèche à 170,4 s.
+  // Aux refrains, la chenille ; au premier, la tournée de la maison ; des feux d'artifice derrière les vitres sur les
+  // refrains (à chaque temps au dernier) et à la fin ; le final, une pluie de confettis géante et les applaudissements.
+  const SONG = { choruses: [[32.35, 53.69], [80.35, 101.69], [139.02, 160.35]], round: 32.35, arms: 165.69, last: 170.0, end: 170.4 };
+  const songBeat = (age) => ((age - PARTY.first) * PARTY.bpm) / 60;
+  const chorusAt = (age) => SONG.choruses.find(([a, b]) => age >= a && age < b) || null;
+  // Les boissons de la tournée (la carte du Kafé) ; le serveur ne donne que celles-là, au Kafé, pendant la fête, une par joueur.
+  const ROUND_ITEMS = ["cappu-pistache", "cappu-vanille", "cappu-noisette", "chocolat", "macchiato"];
   let party = null;
   // Les invités suivent leur propre fête (guests.at) : ils repartent après la musique, quand party est déjà fini.
   let guests = null;
+  // La fête pour laquelle j'ai déjà demandé ma tournée, et celle dont le final est passé.
+  let roundFor = null;
+  let finalFor = null;
   const partying = (t) => Boolean(party) && t - party.at < PARTY.len;
   function startParty(at, t) {
     if (!Number.isFinite(at) || t - at >= PARTY.len || party?.at === at) return;
@@ -721,28 +735,69 @@
   // porte. Tout se déduit du départ de la fête (horloge commune) : chacun voit les mêmes invités au même endroit.
   // [x, y, monté ?] : leur place, en coordonnées de l'illustration.
   const GUEST_SPOTS = [
-    [972, 657, true], [640, 616, true], [250, 806], [1140, 657, true], [860, 616, true], [420, 806],
+    [972, 657, true], [640, 616, true], [250, 806], [1430, 655, true], [860, 616, true], [420, 806],
     [1330, 655, true], [600, 806], [780, 806], [960, 806], [1150, 806], [330, 806],
+    // Trois montent à l'étage par l'escalier, et dansent sur la mezzanine (« haut »).
+    [1110, MEZZ.y, "haut"], [1380, MEZZ.y, "haut"], [1495, MEZZ.y, "haut"],
   ];
-  const GUEST_NAMES = ["Kafbiz", "Lulu", "Momo", "Zaza", "Titi", "Nono", "Gégé", "Fifi", "Bibou", "Loulou", "Kiki", "Doudou"];
+  const GUEST_NAMES = ["Kafbiz", "Lulu", "Momo", "Zaza", "Titi", "Nono", "Gégé", "Fifi", "Bibou", "Loulou", "Kiki", "Doudou", "Pupuce", "Chouchou", "Biscotte"];
   const GUESTS = GUEST_SPOTS.map(([x, y, up], i) => {
     const who = npc(`invite-${i}`, GUEST_NAMES[i], { c: (i * 5 + 2) % 12, e: i % 3, h: (i * 7 + 1) % 9, p: persoOf(i + 7) });
     const from = [DOOR.x + 12, FLOOR_Y];
     // À pied jusqu'au pied de sa place, puis un saut pour y monter.
+    if (up === "haut") {
+      // Par la salle jusqu'au pied de l'escalier, l'escalier jusqu'au palier, la fin des marches, puis la mezzanine.
+      const walk = (1431 - from[0]) / 240;
+      const top = Math.abs(1514 - x) / 200 + 0.3;
+      const path = [[from[0], from[1], walk, false], [1431, FLOOR_Y, 1.6, false], [LANDING.x, LANDING.y, 1.3, false], [1514, MEZZ.y, top, false], [x, y]];
+      return { who, x, y, path, back: reverse(path), trip: walk + 1.6 + 1.3 + top, enter: 1 + i * 0.85, exit: 0.6 + i * 0.6 };
+    }
     const foot = up ? x - 60 : x;
     const walk = Math.max(0.4, Math.abs(foot - from[0]) / 240);
     const path = up ? [[from[0], from[1], walk, false], [foot, FLOOR_Y, 0.6, true], [x, y]] : [[from[0], from[1], walk, false], [x, y]];
-    return { who, x, y, path, back: reverse(path), trip: walk + (up ? 0.6 : 0), enter: 1 + i * 0.85, exit: 0.6 + i * 0.6 };
+    return { who, x, y, path, back: reverse(path), trip: walk + (up ? 0.6 : 0), enter: 1 + i * 0.85, exit: 0.6 + i * 0.6, floor: !up };
   });
+  // La chenille : ceux de la piste, à la queue leu leu, dans l'ordre de leur place (de gauche à droite).
+  const CONGA = GUESTS.filter((g) => g.floor).sort((a, b) => a.x - b.x);
+  CONGA.forEach((g, rank) => { g.rank = rank; });
+  const CONGA_ROW = { x1: 230, x2: 1250, speed: 135, gap: 0.6 };
+  // La tête de file va et vient sur toute la piste ; chacun suit, un peu plus tard (gap secondes, ~80 px derrière).
+  function congaAt(rank, tau) {
+    const span = CONGA_ROW.x2 - CONGA_ROW.x1;
+    const p = (((tau + (CONGA.length - 1 - rank) * CONGA_ROW.gap) * CONGA_ROW.speed) % (2 * span) + 2 * span) % (2 * span);
+    return p < span ? { x: CONGA_ROW.x1 + p, d: 1 } : { x: CONGA_ROW.x1 + 2 * span - p, d: -1 };
+  }
   const GUEST_LEAVE = 1 + GUESTS.length * 0.6 + 7;
   const HAPPY = [0, 1, 2, 4, 8];
+  // La fin du morceau : les bras en l'air (le geste « check », main levée bien haut) sur l'avant-dernière mesure, puis
+  // tout le monde applaudit (« bravo ») quelques secondes.
+  function finale(who, age, now) {
+    const G = window.WorldGestes?.LIST;
+    if (!G) return;
+    const id = age >= SONG.arms && age < SONG.end ? "five" : age >= SONG.end && age < SONG.end + 4 ? "clap" : null;
+    const g = id ? G.findIndex((x) => x.id === id) : -1;
+    if (g >= 0) who.gesture = { g, to: "", at: now - 200, until: now + 400 };
+  }
   const guestState = new Map();
   // Où en est un invité : dehors, en route, ou à sa place.
   function guestAt(g, age) {
     if (age < g.enter) return null;
     if (age < g.enter + g.trip) return { state: "in", ...along(g.path, age - g.enter) };
     const out = age - PARTY.len - g.exit;
-    if (out < 0) return { state: "dance", x: g.x, y: g.y, d: Math.floor(age / 2.6 + g.enter) % 2 ? 1 : -1, moving: false, air: false };
+    if (out < 0) {
+      const spot = { state: "dance", x: g.x, y: g.y, d: Math.floor(age / 2.6 + g.enter) % 2 ? 1 : -1, moving: false, air: false };
+      const ch = g.floor && chorusAt(age);
+      if (!ch) return spot;
+      // Au refrain : la chenille. On la rejoint en 1,6 s, on la quitte pareil avant la fin du refrain ; sur le 4e temps
+      // de chaque mesure, tout le monde fait un petit saut (le « kick » de la conga).
+      const tau = age - ch[0];
+      const w = clamp(Math.min(tau / 1.6, (ch[1] - ch[0] - tau) / 1.6), 0, 1);
+      const c = congaAt(g.rank, tau);
+      const inBar = ((songBeat(age) % 4) + 4) % 4;
+      const hop = inBar >= 3 ? Math.sin((inBar - 3) * Math.PI) * 16 * w : 0;
+      const x = g.x + (c.x - g.x) * w;
+      return { state: "conga", x, y: g.y - hop, d: w > 0.5 ? c.d : c.x >= g.x ? 1 : -1, moving: true, air: hop > 2 };
+    }
     if (out < g.trip) return { state: "out", ...along(g.back, out) };
     return null;
   }
@@ -768,9 +823,142 @@
       // Toujours une tête joyeuse : sourire, fou rire, cœurs, clin d'œil, lunettes de star, à tour de rôle.
       const i = GUESTS.indexOf(g);
       who.emote = { e: HAPPY[(i + Math.floor(age / 3.2)) % HAPPY.length], at: now - ((age % 3.2) * 1000), until: now + 500 };
+      if (at.state === "dance") finale(who, age, now);
       drawPerson(ctx, who, at.x, at.y, SCALE, now);
     }
     for (const [g] of GUESTS.map((g) => [g, null])) if (!list.some(([h]) => h === g)) guestState.delete(g);
+  }
+
+  // ---------- Les feux d'artifice, derrière les vitres ----------
+  // Sur les refrains, une gerbe tous les deux temps (à chaque temps au dernier refrain), et sur toute la fin du morceau,
+  // à chaque demi-temps, avec la plus grosse sur le dernier coup. Chaque gerbe : une fusée qui monte, puis des étincelles
+  // qui s'ouvrent en rond, retombent et s'éteignent. Dessinées dans les vitres (la vitrine, la porte, l'œil-de-bœuf),
+  // en lumière qui s'ajoute, sur l'horloge commune.
+  const FIREWORK_RGB = ["255, 90, 150", "255, 214, 90", "120, 220, 255", "170, 255, 120", "210, 140, 255", "255, 150, 80"];
+  const FW_PANES = [[180, 300, 290, 430, 1], [64, 132, 262, 330, 0.55], [1192, 1244, 162, 220, 0.4]];
+  function fireworkSteps(age) {
+    if (age >= SONG.arms - 2.67 && age < SONG.end + 1) return 0.5;
+    const ch = chorusAt(age);
+    if (!ch) return 0;
+    return ch === SONG.choruses[2] ? 1 : 2;
+  }
+  function fireworks(ctx, t) {
+    if (!guests) return;
+    const age = t - guests.at;
+    if (age < SONG.choruses[0][0] || age > SONG.end + 4) return;
+    onImage(ctx, (c) => {
+      c.save();
+      c.beginPath();
+      glass(c);
+      DOOR_GLASS(c);
+      archPath(c);
+      c.clip();
+      c.globalCompositeOperation = "lighter";
+      // Les gerbes des 2,5 dernières secondes : on regarde les temps passés, et celles qui étaient lancées.
+      const now = songBeat(age);
+      for (let n = Math.floor((now - 4) * 2) / 2; n <= now; n += 0.5) {
+        const at = PARTY.first + (n * 60) / PARTY.bpm;
+        const step = fireworkSteps(at + 0.01);
+        if (!step || Math.abs(n / step - Math.round(n / step)) > 0.01) continue;
+        const life = age - at;
+        if (life < 0 || life > 2.4) continue;
+        const big = Math.abs(at - SONG.last) < 0.35;
+        const h = hash(`fw-${n}`);
+        const pane = FW_PANES[big ? 0 : h % 5 < 3 ? 0 : h % 5 === 3 ? 1 : 2];
+        const x = pane[0] + ((h >>> 3) % 100) / 100 * (pane[1] - pane[0]);
+        const y = pane[2] + ((h >>> 10) % 100) / 100 * (pane[3] - pane[2]);
+        const rgb = FIREWORK_RGB[(h >>> 4) % FIREWORK_RGB.length];
+        const size = (big ? 2.2 : 1) * pane[4];
+        // La fusée : un trait qui monte pendant 0,35 s.
+        if (life < 0.35) {
+          const u = life / 0.35;
+          c.strokeStyle = `rgba(255, 240, 200, ${0.9 * (1 - u * 0.4)})`;
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(x, y + 70 * size * (1 - u) + 14);
+          c.lineTo(x, y + 70 * size * (1 - u));
+          c.stroke();
+          continue;
+        }
+        const u = (life - 0.35) / 2.05;
+        const r = 70 * size * (1 - (1 - Math.min(1, u * 1.6)) ** 3);
+        const fade = Math.min(1, 1.6 * (1 - u) ** 1.2);
+        // Le flash de l'éclatement, puis les étincelles.
+        if (u < 0.12) {
+          const glow = c.createRadialGradient(x, y, 0, x, y, 60 * size);
+          glow.addColorStop(0, `rgba(${rgb}, ${0.8 * (1 - u / 0.12)})`);
+          glow.addColorStop(1, `rgba(${rgb}, 0)`);
+          c.fillStyle = glow;
+          c.fillRect(x - 60 * size, y - 60 * size, 120 * size, 120 * size);
+        }
+        const sparks = big ? 28 : 18;
+        for (let k = 0; k < sparks; k += 1) {
+          const a = (k / sparks) * TAU + h * 0.001;
+          const sx = x + Math.cos(a) * r;
+          const sy = y + Math.sin(a) * r + 26 * size * u * u;
+          c.fillStyle = `rgba(${k % 3 ? rgb : "255, 250, 230"}, ${fade})`;
+          c.beginPath();
+          c.arc(sx, sy, (big ? 4 : 3.2) * (1 - u * 0.5), 0, TAU);
+          c.fill();
+          // La traînée de chaque étincelle.
+          c.strokeStyle = `rgba(${rgb}, ${0.7 * fade})`;
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(sx, sy);
+          c.lineTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7 + 20 * size * u * u);
+          c.stroke();
+        }
+      }
+      c.restore();
+    });
+  }
+
+  // ---------- Le final : la pluie de confettis géante ----------
+  // Sur le dernier coup (SONG.last), un éclair blanc, puis des centaines de confettis et d'étoiles qui tombent de tout le
+  // plafond, plus gros et plus serrés que pendant la fête, pendant 7 s.
+  function finaleShow(ctx, t) {
+    if (!guests) return;
+    const age = t - guests.at - SONG.last;
+    if (age < 0 || age > 7) return;
+    const H = Maps.H;
+    ctx.save();
+    if (age < 0.5) {
+      ctx.fillStyle = `rgba(255, 250, 235, ${0.55 * (1 - age / 0.5)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    const k = Math.min(1, (7 - age) / 1.5);
+    for (let i = 0; i < 260; i += 1) {
+      const u = frac(i * 0.6180339 + 0.3);
+      const v = frac(i * 0.7548777 + 0.1);
+      const y = -30 + age * (110 + v * 150) - u * 120;
+      if (y < -30 || y > H + 20) continue;
+      const x = frac(u * 5.31 + i * 0.211) * W + Math.sin(age * (1.4 + v) + i) * 26;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = k;
+      if (i % 5 === 0) {
+        const r = 5 + v * 6;
+        ctx.fillStyle = "#fff3a0";
+        ctx.strokeStyle = "rgba(255, 190, 60, .9)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let j = 0; j < 10; j += 1) {
+          const a = age * 3 + j * Math.PI / 5 - Math.PI / 2;
+          const rr = j % 2 ? r * 0.45 : r;
+          ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.rotate(age * (3 + v * 5) + i);
+        ctx.scale(1, Math.cos(age * (5 + u * 4) + i));
+        ctx.fillStyle = `rgb(${PARTY_RGB[i % PARTY_RGB.length]})`;
+        ctx.fillRect(-5, -3, 10, 6);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   // ---------- Dessin : la vitrine et la rue ----------
@@ -1649,7 +1837,7 @@
     if (rd.state === "gone") return;
     const { x, y } = rd;
     const s = SCALE;
-    pose(READER, { moving: rd.moving, d: rd.d, speed: 140, sit: rd.state === "home" });
+    pose(READER, { moving: rd.moving, d: rd.d, speed: 140, sit: rd.state === "home" && !partying(lastT) });
     READER.body.ground = rd.air ? null : {};
     drawPerson(ctx, READER, x, y, s, now);
     const top = topOf(READER);
@@ -1667,7 +1855,7 @@
   const DEV_AT = [1196, MEZZ.y];
   function drawDev(ctx, t, now) {
     const [x, y] = DEV_AT;
-    pose(DEV, { moving: dev.moving, d: dev.d, speed: 140, sit: dev.state !== "walk" });
+    pose(DEV, { moving: dev.moving, d: dev.d, speed: 140, sit: dev.state !== "walk" && !partying(lastT) });
     DEV.body.ground = dev.air ? null : {};
     drawPerson(ctx, DEV, dev.x, dev.y, SCALE, now);
     const bug = t - fx.bug < 1.8 || (t % 47) < 1.5;
@@ -1699,13 +1887,13 @@
     });
   }
   function drawRegular(ctx, now) {
-    pose(REGULAR, { moving: reg.moving, d: reg.d, speed: 140, sit: reg.state !== "walk" });
+    pose(REGULAR, { moving: reg.moving, d: reg.d, speed: 140, sit: reg.state !== "walk" && !partying(lastT) });
     REGULAR.body.ground = reg.air ? null : {};
     drawPerson(ctx, REGULAR, reg.x, reg.y, SCALE, now);
   }
   function drawPoet(ctx, now) {
     if (poet.state === "gone") return;
-    pose(POET, { moving: poet.moving, d: poet.d, speed: 140, sit: poet.state === "seat" || poet.state === "show", dt: 0 });
+    pose(POET, { moving: poet.moving, d: poet.d, speed: 140, sit: (poet.state === "seat" || poet.state === "show") && !partying(lastT), dt: 0 });
     POET.body.ground = poet.air ? null : {};
     drawPerson(ctx, POET, poet.x, poet.y, SCALE, now);
   }
@@ -2055,11 +2243,20 @@
   }
   function drawCat(c, t) {
     const age = t - moka.poke;
-    const awake = age >= 0 && age < 3 ? Math.min(1, age / 0.25, (3 - age) / 0.6) : 0;
+    // Pendant la fête de minuit, Moka est debout… enfin, réveillé : il sautille sur les temps, se dandine, la queue
+    // bat la mesure et des notes s'envolent.
+    const dancing = partying(t);
+    const beat = dancing ? (((t - party.at - PARTY.first) * PARTY.bpm) / 60) % 1 : 0;
+    const awake = dancing ? 1 : age >= 0 && age < 3 ? Math.min(1, age / 0.25, (3 - age) / 0.6) : 0;
     const breath = 1 + Math.sin(t * 1.6) * 0.045 * (1 - awake);
     const K = MOKA;
     c.save();
     c.translate(CAT.x + 6, CAT.y - 1);
+    if (dancing) {
+      // Un petit bond à chaque temps, et il se dandine d'un côté puis de l'autre (une mesure sur deux temps).
+      c.translate(0, -Math.abs(Math.sin(beat * Math.PI)) * 7);
+      c.rotate(Math.sin((((t - party.at - PARTY.first) * PARTY.bpm) / 60) * Math.PI) * 0.09);
+    }
     c.scale(1.3, 1.3);
     c.lineJoin = "round";
     c.lineCap = "round";
@@ -2262,6 +2459,24 @@
     c.stroke();
     c.restore();
     c.restore();
+    // Ses notes de musique, pendant la fête.
+    if (dancing) {
+      c.save();
+      c.font = `700 16px ${Art.FONT}`;
+      c.textAlign = "center";
+      c.lineWidth = 3;
+      c.strokeStyle = MOKA.ink;
+      for (let k = 0; k < 2; k += 1) {
+        const p = (t * 0.5 + k * 0.5) % 1;
+        c.globalAlpha = Math.sin(p * Math.PI);
+        const nx = CAT.x - 10 + k * 26 + Math.sin(t * 3 + k * 2) * 5;
+        const ny = CAT.y - 46 - p * 38;
+        c.strokeText(k ? "♫" : "♪", nx, ny);
+        c.fillStyle = k ? "#ffd84d" : "#ff9fc0";
+        c.fillText(k ? "♫" : "♪", nx, ny);
+      }
+      c.restore();
+    }
     // Les « z » qui montent quand il dort.
     if (awake < 0.1) {
       for (let k = 0; k < 2; k += 1) {
@@ -2504,7 +2719,7 @@
     rd = readerAt(scene);
     if ((was.state === "gone") !== (rd.state === "gone") && !firstFrame) ring(t);
     // La nuit, l'habitué ne rentre pas : il s'endort sur son tabouret.
-    reg.sleep = dort(REGULAR, scene.slot * SLOT);
+    reg.sleep = dort(REGULAR, scene.slot * SLOT) && !partying(t);
     REGULAR.anim.asleep = nap(REGULAR.anim.asleep, reg.sleep, dt);
     for (const [person, at] of [[REGULAR, reg], [DEV, dev], [READER, rd]]) {
       person.anim.walk += at.moving ? 140 * dt * 0.052 : 0;
@@ -2561,6 +2776,26 @@
         who.anim.asleep = 0;
         const now = performance.now();
         who.emote = { e: HAPPY[Math.floor(t / 3.2 + who.id.length) % HAPPY.length], at: now - ((t % 3.2) * 1000), until: now + 500 };
+        finale(who, t - party.at, now);
+      }
+    }
+    // La tournée de la maison, au premier refrain (ou en arrivant après) : la barista l'annonce, et le serveur me met une
+    // boisson du Kafé en main (une par joueur et par fête ; pas si j'ai déjà quelque chose en main).
+    if (feast && t - party.at >= SONG.round && t - party.at < PARTY.len - 10 && roundFor !== party.at) {
+      roundFor = party.at;
+      if (t - party.at - SONG.round < 4) {
+        npcSay("barista", "Tournée générale ! C'est la maison qui offre !", t, 3.6);
+        sfx("clink", barista.x, 560, 0.6);
+      }
+      Maps.round?.(ROUND_ITEMS[Math.floor(Math.random() * ROUND_ITEMS.length)]);
+    }
+    // Le final : le dernier coup du morceau, les applaudissements.
+    if (guests && t - guests.at >= SONG.end && finalFor !== guests.at) {
+      finalFor = guests.at;
+      if (t - guests.at - SONG.end < 3) {
+        sfx("boom", 240, 400, 0.5);
+        sfx("applause", 700, 600, 0.8);
+        say("disque", 1390, 140, "BRAVO !", t, { big: true, dur: 3, color: "#ffd98a" });
       }
     }
     // Le disque.
@@ -2856,6 +3091,7 @@
     watch(crowd, t);
     door(crowd, t);
     street(ctx, t, dt, now, dark);
+    fireworks(ctx, t);
     const performer = stage ? stage.name : poet.state === "show" ? POET.name : null;
     onImage(ctx, (c) => {
       fan(c, t);
@@ -2880,6 +3116,12 @@
     drawDev(ctx, t, now);
     drawPoet(ctx, now);
     drawGuests(ctx, t, dt, now);
+    // Les habitants de passage (habitants.js) font la fête aussi, tout sourire.
+    for (const person of crowd) {
+      if (!person.habitant) continue;
+      person.body.dance = partying(t);
+      if (person.body.dance) person.emote = { e: HAPPY[Math.floor(t / 3.2 + person.id.length) % HAPPY.length], at: now - ((t % 3.2) * 1000), until: now + 500 };
+    }
     // Les PNJ assis sur la banquette passent derrière la table et la chaise (les joueurs sont dessinés après).
     if (reg.state === "away" || poet.state === "seat") benchProps(ctx);
     // La nuit, les vapeurs et les mots flottants passent après la carte de lumière (animateFront).
@@ -2911,6 +3153,7 @@
       });
     }
     if (partying(t)) partyShow(ctx, t);
+    finaleShow(ctx, t);
     bubbles.draw(ctx, t);
     // ↓ sur un siège libre, un objet qui sert, ou devant un client (le comptoir et la vitrine ont la flèche du bar).
     A.hints(ctx, t, crowd, [], (me) => {

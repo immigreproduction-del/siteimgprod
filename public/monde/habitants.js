@@ -186,6 +186,8 @@
       body.prevY = body.y = ln.at(x);
       body.vx = moving ? d * SPEED : 0;
       body.vy = 0;
+      // Une carte peut les faire danser (la fête du Kafé) : elle le redit à chaque image.
+      body.dance = false;
       body.d = d;
       body.ground = ln.on(x);
       const anim = person.anim;
