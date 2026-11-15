@@ -24,21 +24,24 @@
     { id: "bandeau", name: "Bandeau tricoté", slot: "hat" },
     { id: "cache-oreilles", name: "Cache-oreilles en fourrure", slot: "hat" },
     { id: "lunettes", name: "Lunettes de ski", slot: "face" },
-    { id: "echarpe", name: "Écharpe rayée", slot: "neck" },
-    { id: "snood", name: "Snood en grosse maille", slot: "neck" },
+    { id: "echarpe", name: "Écharpe rayée", slot: "neck", not: "gloop" },
+    { id: "snood", name: "Snood en grosse maille", slot: "neck", not: "gloop" },
     { id: "doudoune", name: "Doudoune", slot: "top", only: "haricot" },
     { id: "pull", name: "Pull jacquard", slot: "top", only: "haricot" },
   ];
 
   // ---------- La tête ----------
-  // Repère de la tête : (0, 0) au sommet du crâne, au milieu ; x vers le visage ; u : l'échelle (la tête du Haricot = 1).
-  function headFrame(ctx, H, draw) {
-    const u = H.rx / 12.5;
-    const v = H.ry / 14;
+  // La largeur du crâne de chaque perso, là où se pose un chapeau (les mêmes que les chapeaux de persos.js) : le Haricot,
+  // le Kafantôme, le Minou, le Gloop, le Bidule, Mochi.
+  const HEAD_W = { 2: 24, 3: 27, 4: 21, 5: 21, 6: 27, 7: 22 };
+  // Repère de la tête : (0, 0) au sommet du crâne, au milieu ; x vers le visage ; une seule échelle (le Haricot = 1), pour
+  // que rien ne s'étire sur une tête ovale (le Gloop).
+  function headFrame(ctx, H, p, draw) {
+    const u = (HEAD_W[p] || H.rx * 2 - 1) / 24;
     ctx.save();
-    ctx.translate(H.x, H.y - H.ry);
-    ctx.scale(u, v);
-    draw(H.rx / u);
+    ctx.translate(H.x, H.y - H.ry + 0.5 * u);
+    ctx.scale(u, u);
+    draw(12.5);
     ctx.restore();
   }
   // La calotte d'un bonnet : du front (y = 6) au-dessus du crâne (y = -14).
@@ -155,9 +158,9 @@
       const fur = o.hatColor2 || "#e9e0d0";
       const leather = o.hatColor;
       const flap = Math.sin(t * 3) * 0.6;
-      // L'oreillette de derrière.
+      // L'oreillette, sur l'oreille (on est de profil : l'autre est cachée par la tête).
       ctx.beginPath();
-      ctx.ellipse(-w + 1.5, 9 + flap, 4.4, 8, 0.15, 0, TAU);
+      ctx.ellipse(-w + 2, 9 + flap, 4.6, 8, 0.15, 0, TAU);
       ctx.fillStyle = fur;
       ctx.fill();
       ink(ctx, 1.1);
@@ -185,12 +188,6 @@
       ctx.fillStyle = fur;
       ctx.fill();
       ink(ctx, 1.2);
-      // L'oreillette de devant.
-      ctx.beginPath();
-      ctx.ellipse(w - 2, 9.5 - flap, 3.6, 7, -0.2, 0, TAU);
-      ctx.fillStyle = fur;
-      ctx.fill();
-      ink(ctx, 1.1);
     },
     // Le bandeau tricoté : il couvre les oreilles, le crâne reste à l'air.
     bandeau(ctx, o, w) {
@@ -228,18 +225,19 @@
       ctx.fill();
       ink(ctx, 1);
     },
-    // Les cache-oreilles : un arceau fin, deux grosses boules de fourrure sur les oreilles.
+    // Les cache-oreilles : un arceau fin qui passe sur le crâne, une grosse boule de fourrure sur l'oreille (de profil,
+    // l'autre est derrière la tête : elle ne cache plus les yeux).
     "cache-oreilles"(ctx, o, w) {
       ctx.beginPath();
-      ctx.moveTo(-w + 1, 9);
-      ctx.bezierCurveTo(-w, -6, w * 0.2, -4.5, w * 0.3 + 1, 9);
+      ctx.moveTo(-w + 2, 9);
+      ctx.bezierCurveTo(-w, -5, w * 0.1, -4.2, w * 0.45, -0.6);
       ctx.lineWidth = 3.2;
       ctx.strokeStyle = INK;
       ctx.stroke();
       ctx.lineWidth = 1.6;
       ctx.strokeStyle = o.hatColor2 || "#c0c4cc";
       ctx.stroke();
-      for (const [x, r] of [[-w + 1, 5.4], [w * 0.3 + 1, 4.6]]) {
+      for (const [x, r] of [[-w + 2, 5.6]]) {
         ctx.beginPath();
         for (let i = 0; i < 10; i += 1) {
           const a = (i / 10) * TAU;
@@ -366,25 +364,25 @@
     ctx.clip();
     if (o.top === "doudoune") {
       ctx.fillStyle = o.topColor;
-      ctx.fillRect(-16, -29, 34, 21);
+      ctx.fillRect(-16, -34, 34, 26);
       ctx.strokeStyle = "rgba(20, 12, 30, .35)";
       ctx.lineWidth = 0.9;
       ctx.beginPath();
-      for (const y of [-23, -17, -11.5]) {
+      for (const y of [-27, -21, -15]) {
         ctx.moveTo(-16, y);
         ctx.quadraticCurveTo(1, y + 1.6, 18, y);
       }
-      ctx.moveTo(2.5, -27);
+      ctx.moveTo(2.5, -32);
       ctx.lineTo(2.5, -8);
       ctx.stroke();
       ctx.fillStyle = "rgba(255, 255, 255, .22)";
       ctx.beginPath();
-      ctx.ellipse(-6, -20, 4, 1.6, -0.1, 0, TAU);
-      ctx.ellipse(-6, -14.2, 3.4, 1.3, -0.1, 0, TAU);
+      ctx.ellipse(-6, -24, 4, 1.6, -0.1, 0, TAU);
+      ctx.ellipse(-6, -18.2, 3.4, 1.3, -0.1, 0, TAU);
       ctx.fill();
     } else if (o.top === "pull") {
       ctx.fillStyle = o.topColor;
-      ctx.fillRect(-16, -29, 34, 21);
+      ctx.fillRect(-16, -34, 34, 26);
       ctx.fillStyle = o.topColor2 || WOOL;
       ctx.fillRect(-16, -22.5, 34, 6);
       ctx.fillStyle = o.topColor;
@@ -424,11 +422,12 @@
       ctx.lineCap = "round";
       // Le haut ne va qu'au Haricot (look.p 2), seul perso dont on connaît la silhouette.
       if (o.top && s.look?.p === 2 && s.pose !== "sleep") top(ctx, o);
-      if (o.scarf) scarf(ctx, o, H, t, run, o.scarf);
+      // Le Gloop n'a pas de cou : une écharpe lui ferait une jupe.
+      if (o.scarf && s.look?.p !== 5) scarf(ctx, o, H, t, run, o.scarf);
       const hat = HATS[o.hat];
       if (hat || o.goggles) {
-        headFrame(ctx, H, (w0) => {
-          const w = Math.max(10, Math.min(16, w0 + 0.6));
+        headFrame(ctx, H, s.look?.p, (w0) => {
+          const w = w0 + 0.6;
           hat?.(ctx, o, w, t, run);
           if (o.goggles) goggles(ctx, o, w);
         });

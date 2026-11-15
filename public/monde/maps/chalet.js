@@ -2590,6 +2590,10 @@
       veillee.cocoa = true;
       say("serveur", serverPos.x, serverHead(), "Chocolat chaud pour tout le monde !", t, { dur: 3.4 });
       sfx("clink", serverPos.x, 780, 0.7);
+    }
+    // Le mien : à l'annonce, ou en arrivant après (une fois par veillée, le serveur en ligne y veille).
+    if (age >= TUNE.cocoa && age < VEILLEE.len - 10 && veillee.mine !== veillee.at) {
+      veillee.mine = veillee.at;
       Maps.round?.("chocolat-chalet");
     }
     if (age >= TUNE.cocoa) {
@@ -2621,7 +2625,7 @@
     const age = t - veillee.at;
     if (age < 0) return 0;
     const breath = age >= TUNE.breath[0] && age < TUNE.breath[1] ? 0.12 : 0;
-    return Math.min(smooth(0, 6, age), 1 - smooth(TUNE.end - 0.5, TUNE.end + 4, age)) * (0.74 + breath);
+    return Math.min(smooth(0, 6, age), 1 - smooth(TUNE.end - 0.5, TUNE.end + 4, age)) * (0.48 + breath);
   }
   // L'aurore boréale : derrière les vitres à la grande montée, partout au final.
   function auroraAt(t) {
@@ -2718,6 +2722,18 @@
       const k = smooth(FLAKE_FROM, TUNE.last, age);
       const a = smooth(FLAKE_FROM, FLAKE_FROM + 2, age);
       giantFlake(c, 1000 + Math.sin(age * 0.7) * 34, mix(-70, FLAKE_STOP, k), 38 + 6 * Math.sin(tuneBeat(age) * Math.PI), age * 0.35, a);
+    }
+    // La lueur du feu et des bougies sur la piste : les danseurs ressortent de la pénombre (plus chaude aux refrains).
+    const warm = Math.min(smooth(0, 6, age), 1 - smooth(TUNE.end - 0.5, TUNE.end + 4, age));
+    if (warm > 0.01) {
+      c.save();
+      c.globalCompositeOperation = "screen";
+      const lift = danceAt(age) ? 1 : 0.75;
+      glow(c, 1000, 1030, 1050, 0.24 * warm * lift, WARM, 0.32);
+      glow(c, 1500, 900, 520, 0.22 * warm * lift, FIRE, 0.5);
+      glow(c, 420, 980, 480, 0.18 * warm * lift, FLAME, 0.45);
+      glow(c, 1250, 470, 420, 0.16 * warm, WARM, 0.4);
+      c.restore();
     }
     // La respiration : tout se fige, les bords de la salle s'assombrissent.
     const hold = Math.min(smooth(TUNE.breath[0] - 0.2, TUNE.breath[0] + 0.5, age), 1 - smooth(TUNE.breath[1] - 0.4, TUNE.breath[1] + 0.3, age));
