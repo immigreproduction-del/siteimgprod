@@ -1310,7 +1310,7 @@
   function placeServer(t, dt, gap) {
     // Sa tournée ne sert que s'il y a des clients à table ; sinon, il reste au comptoir (la tournée finie, ou tout de suite
     // s'il dort, ou qu'on arrive).
-    const wanted = tableGone(t) ? COUNTER_ROUTE : SERVER_ROUTE;
+    const wanted = tableGone(t) && !songOn(t) ? COUNTER_ROUTE : SERVER_ROUTE;
     if (serverRoute === null || gap > 2) {
       serverRoute = wanted;
       serverLocal = null;
@@ -2058,13 +2058,16 @@
   // temps à 0,075 s, une mesure = 2,486 s. Intro jusqu'à 10 s, couplet, refrain 1 de 39,8 à 59,7 s, couplet 2, refrain 2 de
   // 87,1 s qui s'enchaîne sur la grande montée jusqu'à 136,8 s (le plus fort de 126,8 à 131,8 s), une respiration (une
   // mesure presque vide), le final de 139,3 à 159,2 s, puis la dernière note qui s'éteint jusqu'à 160,8 s.
-  // Ce qui se passe : la salle se tamise à la lueur du feu ; des invités en tenue de montagne (doudoune, écharpe, bonnet à
-  // pompon) entrent par la porte et se mettent par deux ; aux refrains, ils dansent un slow (ils se balancent ensemble, et
-  // tournent l'un autour de l'autre au début de chaque phrase), des cœurs montent au-dessus d'eux, il neige doucement dans
-  // la salle, les braises montent du feu, les suspensions se balancent en mesure ; au couplet 2, le serveur offre un
-  // chocolat chaud à tout le monde (les joueurs aussi, s'ils n'ont rien en main) ; à la grande montée, une aurore boréale
-  // apparaît derrière les vitres ; à la respiration, tout se fige ; au final, l'aurore envahit le plafond, le lustre
-  // s'embrase, les cœurs pleuvent ; sur la dernière note, tout le monde lève sa tasse. Puis les invités repartent.
+  // Ce qui se passe : la salle se tamise à la lueur du feu ; des invités de tous les persos, en tenue de montagne (habits.js),
+  // entrent par la porte en secouant la neige de leurs bottes : six couples, un accordéoniste, trois sous un plaid sur le
+  // canapé de la mezzanine, un spectateur à la fenêtre, et un timide qui attend contre le mur avant d'oser (au 2e refrain).
+  // Aux couplets, les couples se promènent et bavardent ; aux refrains, ils dansent un slow (un tour l'un autour de
+  // l'autre, un tour sous le bras, une révérence en fin de phrase), des cœurs montent, il neige doucement dans la salle ;
+  // au couplet 2, le serveur fait sa tournée et chacun reçoit son chocolat (les joueurs aussi) ; à la grande montée, tout
+  // le monde se met en ligne à l'avant et se balance ensemble, une aurore boréale apparaît derrière les vitres ; à la
+  // respiration, tout se fige ; au final, les couples se retrouvent, l'aurore envahit le plafond, le lustre s'embrase, un
+  // grand flocon descend du plafond et éclate sur la dernière note, où tout le monde lève sa tasse. Les joueurs qui se
+  // tiennent près de quelqu'un pendant un refrain dansent aussi.
   // Tout se déduit du départ (horloge commune) : chacun voit les mêmes invités, aux mêmes places, au même moment.
   const VEILLEE = { len: 161, bpm: 96.55, first: 0.075, from: 0.5, until: 0.5 + 5 / 60 };
   const TUNE = { dances: [[39.8, 59.7], [87.1, 136.8], [139.3, 159.2]], cocoa: 62.2, lift: 107, peak: [126.8, 131.8], breath: [136.8, 139.3], finale: 139.3, last: 159.2, end: 160.8 };
@@ -2091,40 +2094,57 @@
   };
   const shuffled = (list, seed, key) => list.map((v, i) => [draw(seed, key + i), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
 
-  // Les couples : le milieu de leur piste [x, profondeur] (devant la salle, devant le coin salon, derrière lui, à droite
-  // près de l'escalier, devant la table). Chacun se tient à COUPLE_GAP de ce milieu.
+  // Les invités : six couples sur le plancher, un musicien à l'accordéon près des bûches, trois sur le canapé de la
+  // mezzanine sous un plaid, et un timide qui attend contre le mur avant d'oser rejoindre sa cavalière (au 2e refrain).
+  // Tous les persos du Kafmonde (le Haricot, le Kafantôme, le Minou, le Gloop, le Bidule, Mochi), en habits d'hiver
+  // (habits.js : bonnet, bonnet de lutin, chapka, bandeau, cache-oreilles, lunettes de ski, écharpe, snood, doudoune, pull).
   const COUPLE_SPOTS = [[330, 1082], [1012, 1094], [1215, 936], [1372, 1086], [1640, 1004], [668, 1102]];
   const COUPLE_GAP = 36;
+  const ACCORDION = [1548, 905];
+  const SOFA_SEATS = [1205, 1247, 1289];
+  const SOFA_Y = 432;
+  const SHY_WALL = [250, 965];
+  const SHY_GO = 83.6;
+  const ROW_LANE = 1078;
   const VEIL_NAMES = ["Gaspard", "Léonie", "Jules", "Margaux", "Basile", "Capucine", "Anatole", "Zélie", "Firmin", "Rosalie", "Augustin", "Mila",
-    "Victor", "Lison", "Hector", "Albane", "Célestin", "Romy", "Barnabé", "Suzon", "Edmond", "Iris", "Marius", "Apolline"];
-  // Les tenues : la doudoune, le bonnet, l'écharpe, le pompon.
-  const OUTFITS = [
-    { coat: "#2f6fb4", hat: "#f2c230", scarf: "#c8262e", wool: WOOL },
-    { coat: "#c8262e", hat: "#2e8f6a", scarf: WOOL, wool: "#f4efe6", pom: "#c8262e" },
-    { coat: "#6b3fa0", hat: "#ff8fb0", scarf: "#f4efe6", wool: WOOL },
-    { coat: "#1f7a6b", hat: "#e8743b", scarf: "#f2c230", wool: WOOL },
-    { coat: "#efe8da", hat: "#2f6fb4", scarf: "#2f6fb4", wool: WOOL, flap: true },
-    { coat: "#d9502a", hat: "#3a3a4a", scarf: "#efe8da", wool: WOOL, pom: "#d9502a" },
-    { coat: "#3b5a2a", hat: "#c8262e", scarf: "#c8262e", wool: WOOL, flap: true },
-    { coat: "#f2c230", hat: "#6b3fa0", scarf: "#6b3fa0", wool: WOOL },
-    { coat: "#24324f", hat: "#f4efe6", scarf: "#ff8fb0", wool: "#ff8fb0", pom: "#ff8fb0" },
-    { coat: "#8a3b2a", hat: "#1f7a6b", scarf: "#f2c230", wool: WOOL, flap: true },
-    { coat: "#ff8fb0", hat: "#24324f", scarf: "#f4efe6", wool: WOOL },
-    { coat: "#4f8fd9", hat: "#c8262e", scarf: "#f4efe6", wool: WOOL, flap: true },
-  ];
-  const VEIL_PEOPLE = Array.from({ length: COUPLE_SPOTS.length * 2 }, (_, i) => npc(`veillee-${i}`, "", { c: 0 }));
+    "Victor", "Lison", "Hector", "Albane", "Célestin", "Romy", "Barnabé", "Suzon", "Edmond", "Iris", "Marius", "Apolline", "Félicien", "Gisèle",
+    "Ernest", "Philomène"];
+  const WINTER = ["#c8262e", "#2f6fb4", "#f2c230", "#2e8f6a", "#6b3fa0", "#ff8fb0", "#e8743b", "#1f7a6b", "#24324f", "#efe8da", "#8a3b2a", "#4f8fd9"];
+  const HAT_KINDS = ["bonnet", "bonnet", "bonnet-long", "chapka", "bandeau", "cache-oreilles"];
+  // La tenue de l'invité i (habits.js), tirée pour cette veillée.
+  function outfitOf(seed, i) {
+    const r = (k) => draw(seed, k + i);
+    const pickOf = (list, k) => list[Math.floor(r(k) * list.length)];
+    const hatColor2 = pickOf(["#f4efe6", "#f4efe6", "#f2c230", "#e9e0d0"], "h2");
+    return {
+      hat: pickOf(HAT_KINDS, "hat"), hatColor: pickOf(WINTER, "hc"), hatColor2, pom: pickOf(["#f4efe6", "#f4efe6", hatColor2, "#ff8fb0"], "pom"),
+      scarf: r("sc") < 0.12 ? null : r("sn") < 0.3 ? "snood" : "echarpe", scarfColor: pickOf(WINTER, "scc"), scarfStripe: pickOf(["#f4efe6", "#f2c230", "#24324f"], "scs"),
+      top: r("top") < 0.15 ? null : r("tp") < 0.6 ? "doudoune" : "pull", topColor: pickOf(WINTER, "tc"), topColor2: "#f4efe6",
+      goggles: r("gg") < 0.22 ? pickOf(["#ffb347", "#7ee0ff", "#c9a5ff"], "ggc") : null,
+    };
+  }
+  const VEIL_COUNT = COUPLE_SPOTS.length * 2 + 2 + SOFA_SEATS.length;
+  const VEIL_PEOPLE = Array.from({ length: VEIL_COUNT }, (_, i) => npc(`veillee-${i}`, "", { c: 0 }));
   let VEIL_GUESTS = [];
-  const DOOR_IN = [110, 922];
+  const ENTRY = [[110, 922], [170, 1086]];
   const WALK = 250;
-  // Le chemin de la porte à sa place : un pas vers l'avant de la salle, le long de la salle, puis vers sa profondeur
-  // (derrière le coin salon : par sa droite, devant le phonographe).
-  function pathTo(x, lane) {
-    const pts = [DOOR_IN, [170, 1086]];
-    if (lane < 1050 && x > 1060 && x < 1530) pts.push([1540, 1086], [1540, lane]);
-    else if (lane < 1050) pts.push([x, 1086]);
-    pts.push([x, lane]);
+  const STOMP = 1.1;
+  // Le chemin d'un point du plancher à un autre sans traverser de meuble : par l'avant de la salle quand l'un des deux est
+  // plus au fond, et par la droite du coin salon (x 1540) pour ce qui est derrière lui.
+  const behindSalon = ([x, lane]) => lane < 1050 && x > 1060 && x < 1530;
+  function link(a, b) {
+    const pts = [a];
+    if (a[1] < 1050 || b[1] < 1050) {
+      if (behindSalon(a)) pts.push([1540, a[1]], [1540, 1086]);
+      else if (a[1] < 1050) pts.push([a[0], 1086]);
+      if (behindSalon(b)) pts.push([1540, 1086], [1540, b[1]]);
+      else if (b[1] < 1050) pts.push([b[0], 1086]);
+    }
+    pts.push(b);
     return pts;
   }
+  // Par l'escalier jusqu'à la mezzanine (le chemin du serveur).
+  const STAIRS_UP = [[1540, 1068], [1602, 900], [1752, 862], ...STEPS_UP, [1796, MEZ.front]];
   const lengthOf = (pts) => pts.slice(1).reduce((sum, q, i) => sum + Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]), 0);
   function along(pts, dist) {
     for (let i = 1; i < pts.length; i += 1) {
@@ -2140,55 +2160,120 @@
     const [x, lane] = pts[pts.length - 1];
     return { x, lane, d: 0 };
   }
-  // Le tirage d'une veillée : qui vient, dans quelle tenue, avec qui, à quelle place, dans quel ordre.
+  // Un trajet fait en un temps donné (k de 0 à 1).
+  const walked = (pts, k) => { const at = along(pts, lengthOf(pts) * clamp(k, 0, 1)); return { x: at.x, lane: at.lane, d: at.d || 1, moving: k > 0 && k < 1, tilt: 0, bob: 0 }; };
+
+  // Le tirage d'une veillée : qui vient, quel perso, quelle tenue, quel rôle, avec qui, à quelle place, dans quel ordre.
   function lineupVeillee(seed) {
     const names = shuffled(VEIL_NAMES, seed, "nom");
-    const outfits = shuffled(OUTFITS, seed, "tenue");
     const spots = shuffled(COUPLE_SPOTS, seed, "piste");
     const order = shuffled(VEIL_PEOPLE.map((_, i) => i), seed, "porte");
+    const persoShift = Math.floor(draw(seed, "perso") * 6);
+    const shyCouple = Math.floor(draw(seed, "timide") * spots.length);
     VEIL_GUESTS = [];
-    spots.forEach(([cx, lane], k) => {
-      for (const side of [-1, 1]) {
-        const i = k * 2 + (side > 0 ? 1 : 0);
-        const n = VEIL_PEOPLE[i];
-        const pick = (key, m) => Math.floor(draw(seed, key + i) * m);
-        // Surtout des Haricots en doudoune ; quelques autres persos, en bonnet à pompon.
-        const look = draw(seed, "p" + i) < 0.75
-          ? { c: pick("c", 12), e: pick("e", 3), h: 0, p: 2, dress: mountainDress(outfits[i % outfits.length]) }
-          : { c: pick("c", 12), e: pick("e", 3), h: 3, p: 3 + pick("q", 5) };
-        n.name = n.person.name = names[i];
-        n.look = n.person.look = look;
-        n.person.drink = null;
-        n.person.tchin = 0;
-        const x = cx + side * COUPLE_GAP;
-        const path = pathTo(x, lane);
-        const rank = order.indexOf(i);
-        VEIL_GUESTS.push({ n, cx, lane, side, couple: k, path, back: path.slice().reverse(), trip: lengthOf(path) / WALK, enter: 0.8 + rank * 0.7, exit: TUNE.end + 1.2 + rank * 0.45 });
+    VEIL_PEOPLE.forEach((n, i) => {
+      // Les six persos, à tour de rôle (le tirage décale qui commence).
+      const p = 2 + ((i + persoShift) % 6);
+      const look = { c: Math.floor(draw(seed, "c" + i) * 12), e: Math.floor(draw(seed, "e" + i) * 3), h: 0, p, dress: window.WorldHabits?.dress(outfitOf(seed, i)) };
+      n.name = n.person.name = names[i];
+      n.look = n.person.look = look;
+      n.person.drink = null;
+      n.person.tchin = 0;
+      n.person.emote = null;
+      n.person.body.sit = false;
+      const rank = order.indexOf(i);
+      const g = { n, i, rank, enter: 0.8 + rank * 0.62, exit: TUNE.end + 1.2 + rank * 0.42, couple: -1, side: 0 };
+      if (i < spots.length * 2) {
+        const k = Math.floor(i / 2);
+        const [cx, lane] = spots[k];
+        g.side = i % 2 ? 1 : -1;
+        g.couple = k;
+        g.cx = cx;
+        g.lane = lane;
+        g.home = [cx + g.side * COUPLE_GAP, lane];
+        g.role = k === shyCouple && g.side > 0 ? "shy" : "couple";
+        g.alone = k === shyCouple && g.side < 0;
+        g.stand = g.role === "shy" ? SHY_WALL : g.home;
+        if (g.role === "shy") g.join = link(SHY_WALL, g.home);
+      } else if (i === spots.length * 2) {
+        g.role = "accordion";
+        g.stand = ACCORDION;
+        g.cx = ACCORDION[0];
+        g.lane = ACCORDION[1];
+      } else if (i === spots.length * 2 + 1) {
+        // Un spectateur qui se réchauffe devant la fenêtre et applaudit les danseurs.
+        g.role = "fan";
+        g.stand = [1240, 870];
+        g.cx = 1240;
+        g.lane = 870;
+      } else {
+        g.role = "sofa";
+        g.seat = SOFA_SEATS[i - spots.length * 2 - 2];
+        g.cx = g.seat;
+        g.lane = LANE.mezz;
       }
+      g.path = g.role === "sofa" ? [...ENTRY, ...STAIRS_UP, [g.seat, MEZ.front]] : [ENTRY[0], ...link(ENTRY[1], g.stand)];
+      g.back = g.path.slice().reverse();
+      g.trip = lengthOf(g.path) / WALK;
+      VEIL_GUESTS.push(g);
+    });
+    // La grande ligne de la montée : ceux du plancher, rangés de gauche à droite comme ils sont, au bord de l'avant.
+    const floor = VEIL_GUESTS.filter((g) => g.home).sort((a, b) => a.home[0] - b.home[0]);
+    floor.forEach((g, k) => {
+      g.row = [250 + (k * 1450) / Math.max(1, floor.length - 1), ROW_LANE + (k % 2 ? 12 : -4)];
+      g.toRow = link(g.home, g.row);
+      g.fromRow = link(g.row, g.home);
     });
   }
-  const VEIL_DONE = TUNE.end + 1.2 + 24 * 0.45 + 12;
+  const VEIL_DONE = TUNE.end + 1.2 + VEIL_COUNT * 0.42 + 24;
+  const ROW_IN = 3.4;
+  const ROW_OUT = 2.6;
 
-  // Le slow, à l'âge age du morceau : le balancement (sw, de -1 à 1, une mesure pour aller et revenir), le tour l'un autour
-  // de l'autre (spin, en tours ; un tour complet sur les deux premières mesures de chaque phrase de quatre), et combien.
-  function slowAt(age) {
-    const dance = danceAt(age);
-    const beat = tuneBeat(age);
-    const breath = age >= TUNE.breath[0] && age < TUNE.breath[1];
-    // Entre deux refrains, on se balance à peine (la tasse à la main) ; à la respiration, tout le monde se fige.
-    let amp = breath ? 0 : 0.35;
-    let spin = 0;
-    if (dance) {
-      const [a, b] = dance;
-      amp = clamp(Math.min((age - a) / 1.2, (b - age) / 1.2), 0.35, 1);
-      const bars = (age - a) / BAR_LEN;
-      const phrase = bars % 4;
-      spin = smooth(0, 2, phrase) * (phrase < 2 ? 1 : 0) + (phrase >= 2 ? 0 : 0);
-      if (phrase >= 2) spin = 0;
-    }
-    return { sw: Math.sin((beat * Math.PI) / 2) * amp, spin, amp, dance };
+  // Le balancement commun (sw : de -1 à 1, une mesure pour aller et revenir) ; figé à la respiration.
+  const frozen = (age) => (age >= TUNE.breath[0] && age < TUNE.breath[1] ? TUNE.breath[0] : age);
+  function swayAt(age) {
+    const a = frozen(age);
+    const beat = tuneBeat(a);
+    const dance = danceAt(a);
+    const amp = dance ? clamp(Math.min((a - dance[0]) / 1.2, (dance[1] - a) / 1.2), 0.35, 1) : 0.35;
+    return { sw: Math.sin((beat * Math.PI) / 2) * amp, amp, beat, a };
   }
-  // Où est l'invité g à l'âge age : null s'il n'est pas (encore, ou plus) là.
+  // Un couple (ou le timide, ou sa cavalière) chez lui : le slow aux refrains, la promenade aux couplets.
+  function coupleAt(g, age) {
+    const { sw, amp, beat, a } = swayAt(age);
+    const dance = danceAt(a);
+    const alone = g.alone && a < SHY_GO + 3.4;
+    // Promenade : le couple glisse doucement d'un côté puis de l'autre (aux couplets), ou dérive (aux refrains).
+    const drift = (dance ? 26 : 44) * Math.sin(((a - VEILLEE.first) / BAR_LEN / 8) * TAU + g.couple * 1.3);
+    const speed = Math.abs((dance ? 26 : 44) * Math.cos(((a - VEILLEE.first) / BAR_LEN / 8) * TAU + g.couple * 1.3) * (TAU / (BAR_LEN * 8)));
+    let spin = 0;
+    let twirl = 0;
+    let dip = 0;
+    if (dance && !alone) {
+      const bars = (a - dance[0]) / BAR_LEN;
+      const finale = dance[0] >= TUNE.finale;
+      const phrase = finale ? (bars % 2) * 2 : bars % 4;
+      if (phrase < 2) spin = smooth(0, 2, phrase);
+      else if (phrase < 3) twirl = phrase - 2;
+      else if (phrase >= 3.5) dip = Math.sin(((phrase - 3.5) / 0.5) * Math.PI);
+    }
+    const th = spin * TAU;
+    const x = (alone ? g.cx : g.cx + g.side * COUPLE_GAP * Math.cos(th)) + drift + sw * 7;
+    const lane = g.lane + g.side * 15 * Math.sin(th);
+    let d = alone ? (Math.sin(a * 0.5) > 0 ? 1 : -1) : -g.side * Math.sign(Math.cos(th) || 1);
+    let tilt = sw * 0.065;
+    let emote = dance ? [2, 0, 4, 2][(g.couple + Math.floor(a / 3.4)) % 4] : null;
+    // Le tour sous le bras : la cavalière (side +1) tourne sur elle-même, le cavalier lève le bras.
+    if (twirl > 0) {
+      if (g.side > 0) d = Math.sin(twirl * Math.PI * 4) >= 0 ? -1 : 1;
+      else emote = 0;
+    }
+    // La révérence en fin de phrase : elle se penche en arrière, il se penche vers elle.
+    if (dip > 0) tilt += g.side > 0 ? 0.34 * dip : 0.12 * dip;
+    if (alone) emote = a > 70 ? 7 : null;
+    return { x, lane, d, moving: !dance && speed > 9, speed: 60, tilt, bob: (1 - Math.cos(beat * Math.PI)) * 1.2 * amp, emote };
+  }
+  // Où est l'invité g à l'âge age, et ce qu'il fait : null s'il n'est pas (encore, ou plus) là.
   function veilGuestAt(g, age) {
     if (age < g.enter) return null;
     if (age >= g.exit) {
@@ -2197,48 +2282,173 @@
       const at = along(g.back, dist);
       return { x: at.x, lane: at.lane, d: at.d || -1, moving: true, tilt: 0, bob: 0 };
     }
-    const dist = (age - g.enter) * WALK;
+    // En entrant : on tape ses bottes et on secoue la neige, puis on marche jusqu'à sa place.
+    const since = age - g.enter;
+    if (since < STOMP) {
+      const [x, lane] = ENTRY[0];
+      return { x, lane, d: 1, moving: false, tilt: Math.sin(since * 26) * 0.07, bob: Math.abs(Math.sin(since * 16)) * 3, stomp: true };
+    }
+    const dist = (since - STOMP) * WALK;
     if (dist < g.trip * WALK) {
       const at = along(g.path, dist);
       return { x: at.x, lane: at.lane, d: at.d || 1, moving: true, tilt: 0, bob: 0 };
     }
-    // À sa place : face à l'autre, on se balance ensemble ; au début de chaque phrase, on tourne l'un autour de l'autre
-    // (en profondeur : celui qui passe devant grandit un peu).
-    const { sw, spin, amp } = slowAt(age);
-    const th = spin * TAU;
-    const x = g.cx + g.side * COUPLE_GAP * Math.cos(th) + sw * 7;
-    const lane = g.lane + g.side * 15 * Math.sin(th);
-    const face = -g.side * Math.sign(Math.cos(th) || 1);
-    const beat = tuneBeat(age);
-    return { x, lane, d: face, moving: false, tilt: sw * 0.065, bob: (1 - Math.cos(beat * Math.PI)) * 1.2 * amp, dancing: true };
+    const { sw, beat, a } = swayAt(age);
+    const dance = danceAt(a);
+    if (g.role === "sofa") {
+      // Assis sous le plaid : on se balance d'une épaule à l'autre, on lève les bras au plus fort du morceau.
+      const peak = a >= TUNE.peak[0] && a < TUNE.peak[1];
+      return { x: g.seat, lane: LANE.mezz, y: SOFA_Y, d: g.seat < 1247 ? 1 : -1, sit: true, tilt: sw * (dance ? 0.08 : 0.03), bob: 0, emote: peak ? 0 : dance ? 2 : null };
+    }
+    if (g.role === "accordion") {
+      const playing = a >= 6;
+      return { x: ACCORDION[0], lane: ACCORDION[1], d: -1, moving: false, tilt: sw * 0.09, bob: playing ? Math.abs(Math.sin(beat * Math.PI)) * 2.4 : 0, accordion: playing, beat, emote: dance ? 0 : null };
+    }
+    if (g.role === "fan") {
+      // Le spectateur : il se réchauffe à la fenêtre, se retourne pour regarder danser, applaudit aux refrains.
+      return { x: g.cx + sw * 4, lane: g.lane, d: dance ? -1 : (Math.floor(a / 9) % 2 ? 1 : -1), moving: false, tilt: sw * 0.05, bob: dance ? Math.abs(Math.sin(beat * Math.PI * 2)) * 2 : 0, emote: dance ? 1 : null, clap: Boolean(dance) };
+    }
+    // Ceux du plancher : la grande ligne de la montée, et le retour en couple au final.
+    if (g.row) {
+      if (a >= TUNE.lift && a < TUNE.lift + ROW_IN) return walked(g.toRow, (a - TUNE.lift) / ROW_IN);
+      if (a >= TUNE.lift + ROW_IN && a < TUNE.finale) {
+        // Tous ensemble, épaule contre épaule, face au milieu de la salle : le même balancement, plus grand au plus fort.
+        const peak = a >= TUNE.peak[0] && a < TUNE.peak[1];
+        const big = peak ? 1.8 : 1;
+        return { x: g.row[0] + sw * 9 * big, lane: g.row[1], d: g.row[0] < 980 ? 1 : -1, moving: false, tilt: sw * 0.1 * big, bob: (1 - Math.cos(beat * Math.PI)) * 2 * big, emote: peak ? 1 : 2 };
+      }
+      if (a >= TUNE.finale && a < TUNE.finale + ROW_OUT) return walked(g.fromRow, (a - TUNE.finale) / ROW_OUT);
+    }
+    // Le timide : il attend contre le mur, puis traverse la salle pour rejoindre sa cavalière, juste avant le 2e refrain.
+    if (g.role === "shy" && a < SHY_GO + 3.4) {
+      if (a < SHY_GO) return { x: SHY_WALL[0], lane: SHY_WALL[1], d: Math.sin(a * 0.4) > 0 ? 1 : -1, moving: false, tilt: sw * 0.03, bob: 0, emote: a > 60 ? 7 : null };
+      return walked(g.join, (a - SHY_GO) / 3.4);
+    }
+    return coupleAt(g, age);
   }
-  const SOFT = [2, 0, 4, 2, 0];
+
+  // L'accordéon, dans les mains du musicien (dans le repère du perso, tourné à droite) : deux claviers et un soufflet qui
+  // s'ouvre et se ferme sur les temps.
+  function drawAccordion(ctx, person, beat) {
+    const top = topOf(person);
+    const open = 9 + 7 * (0.5 + 0.5 * Math.sin(beat * Math.PI));
+    ctx.save();
+    ctx.translate(6, -top * 0.4);
+    ctx.scale(1.3, 1.3);
+    ctx.lineJoin = "round";
+    // Le soufflet : des plis clairs et foncés.
+    const n = 6;
+    for (let i = 0; i < n; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(-open / 2 + (i * open) / n, -9);
+      ctx.lineTo(-open / 2 + ((i + 0.5) * open) / n, -10.5);
+      ctx.lineTo(-open / 2 + ((i + 1) * open) / n, -9);
+      ctx.lineTo(-open / 2 + ((i + 1) * open) / n, 9);
+      ctx.lineTo(-open / 2 + ((i + 0.5) * open) / n, 10.5);
+      ctx.lineTo(-open / 2 + (i * open) / n, 9);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 ? "#3a2a4a" : "#c8262e";
+      ctx.fill();
+    }
+    ctx.strokeStyle = Ink.INK;
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(-open / 2, -10, open, 20);
+    // Les deux claviers.
+    for (const side of [-1, 1]) {
+      const x = side * (open / 2 + 3);
+      ctx.beginPath();
+      ctx.roundRect(x - 3, -11, 6, 22, 1.5);
+      ctx.fillStyle = "#f4efe6";
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = side > 0 ? "#1f1226" : "#c9a24a";
+      for (let k = 0; k < 4; k += 1) {
+        ctx.beginPath();
+        ctx.arc(x, -7 + k * 4.6, 1.1, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  // Le plaid sur les genoux des trois du canapé : un tartan rouge, une frange.
+  function drawPlaid(c) {
+    {
+      c.save();
+      c.scale(K, K);
+      c.beginPath();
+      c.moveTo(1180, 410);
+      c.quadraticCurveTo(1246, 398, 1314, 410);
+      c.lineTo(1310, 442);
+      c.quadraticCurveTo(1246, 450, 1184, 442);
+      c.closePath();
+      c.fillStyle = "#b8232c";
+      c.fill();
+      c.save();
+      c.clip();
+      c.fillStyle = "rgba(20, 30, 60, .35)";
+      for (let x = 1186; x < 1314; x += 18) c.fillRect(x, 400, 6, 50);
+      for (let y = 412; y < 448; y += 12) c.fillRect(1176, y, 140, 4);
+      c.fillStyle = "rgba(255, 230, 160, .45)";
+      for (let x = 1193; x < 1314; x += 18) c.fillRect(x, 400, 1.4, 50);
+      c.restore();
+      c.lineWidth = 2.4;
+      c.strokeStyle = Ink.INK;
+      c.stroke();
+      c.strokeStyle = "#f4efe6";
+      c.lineWidth = 1.4;
+      c.beginPath();
+      for (let x = 1188; x < 1310; x += 5) {
+        c.moveTo(x, 444);
+        c.lineTo(x + 0.6, 450);
+      }
+      c.stroke();
+      c.restore();
+    }
+  }
   function addVeilGuests(t, now, dt) {
     if (!veillee) return;
     const age = t - veillee.at;
     const Art = window.WorldArt;
     if (!Art) return;
+    let seated = 0;
     for (const g of VEIL_GUESTS) {
       const at = veilGuestAt(g, age);
+      g.now = null;
       if (!at) continue;
       const { n } = g;
-      pose(n, at.moving, at.d, at.moving ? 150 : 0, dt);
-      n.person.body.sit = false;
-      if (at.dancing && danceAt(age)) n.person.emote = { e: SOFT[(g.couple + Math.floor(age / 3.4)) % SOFT.length], at: now - ((age % 3.4) * 1000), until: now + 500 };
+      pose(n, at.moving, at.d, at.moving ? at.speed || 150 : 0, dt);
+      n.person.body.sit = Boolean(at.sit);
+      if (at.emote !== undefined && at.emote !== null) n.person.emote = { e: at.emote, at: now - ((age % 3.4) * 1000), until: now + 500 };
       else n.person.emote = null;
+      // Les mains qui applaudissent (gestes.js) pour le spectateur, aux refrains.
+      const clap = window.WorldGestes?.LIST?.findIndex?.((x) => x.id === "clap") ?? -1;
+      if (at.clap && clap >= 0 && !(n.person.gesture && now < n.person.gesture.until)) n.person.gesture = { g: clap, at: now, until: now + 2000 };
+      if (at.sit) seated += 1;
+      // En entrant, la neige tombe de ses épaules.
+      if (at.stomp && g.stomped !== veillee.at) {
+        g.stomped = veillee.at;
+        puff("snow", at.x, at.lane - 120, t, { n: 9, spread: 40, up: 30, r: 3.2, life: 1 });
+      }
       const sc = scaleAt(at.lane);
+      const feet = at.y ?? at.lane;
       const half = HALF * sc / K;
-      const top = at.lane - (topOf(n.person) + 30) * sc / K;
-      g.head = top;
-      add(at.lane, at.x - half, top, at.x + half, at.lane + 10 * sc / K, (ctx) => {
+      const top = feet - (topOf(n.person) + 30) * sc / K;
+      g.now = { x: at.x, lane: at.lane, head: top + 20 };
+      add(at.lane, at.x - half, top, at.x + half, feet + (at.sit ? 30 : 10) * sc / K, (ctx) => {
         ctx.save();
-        ctx.translate(P(at.x), P(at.lane) - at.bob);
+        ctx.translate(P(at.x), P(feet) - at.bob);
         ctx.rotate(at.tilt);
         ctx.scale(sc, sc);
         Art.drawCharacter(ctx, n.person, 0, 0, now);
+        if (at.accordion) {
+          ctx.scale(at.d, 1);
+          drawAccordion(ctx, n.person, at.beat);
+        }
         ctx.restore();
       });
     }
+    if (seated >= 2) add(LANE.mezz + 0.2, 1176, 396, 1318, 452, drawPlaid);
   }
 
   function startVeillee(at, t) {
@@ -2284,7 +2494,34 @@
   }
 
   // Ce qui suit la musique : une fois par mesure (les suspensions, les cœurs, les braises), le chocolat, la dernière note.
+  // Les joueurs qui se tiennent tout près d'un invité ou d'un autre joueur, immobiles, pendant un refrain : ils dansent
+  // (body.dance, comme la touche danse ; on ne défait que ce qu'on a fait).
+  const veilDancers = new Set();
+  function veilDance(crowd, t) {
+    const age = veillee ? t - veillee.at : -1;
+    const on = Boolean(veillee) && danceAt(age) && age < VEILLEE.len;
+    for (const person of crowd) {
+      const b = person.body;
+      let near = false;
+      if (on && b.ground && !b.sit && Math.abs(b.vx) < 5) {
+        near = crowd.some((o) => o !== person && Math.abs(o.body.x - b.x) < P(110) && Math.abs(o.body.y - b.y) < P(40))
+          || VEIL_GUESTS.some((g) => g.now && Math.abs(P(g.now.x) - b.x) < P(110) && Math.abs(P(g.now.lane) - b.y) < P(40));
+      }
+      if (near && !b.dance) {
+        b.dance = true;
+        veilDancers.add(person);
+      } else if (!near && veilDancers.has(person)) {
+        b.dance = false;
+        veilDancers.delete(person);
+      }
+    }
+    for (const person of veilDancers) if (!crowd.includes(person)) veilDancers.delete(person);
+  }
+  // Ce qu'on se dit entre deux refrains.
+  const VEIL_CHAT = ["Tu danses ?", "Il neige encore.", "Ce chocolat…", "Chut. J'adore ce passage.", "T'as froid ?", "Elle te va bien, ta chapka.",
+    "On reste jusqu'à la fin ?", "Regarde le feu.", "Mes bottes sont trempées.", "Demain, on skie ?", "Tu sens la cannelle ?", "Encore une chanson."];
   function veilleeStep(t, now, crowd) {
+    veilDance(crowd, t);
     if (!veillee) return;
     const age = t - veillee.at;
     if (age >= VEILLEE.len && !veillee.over) {
@@ -2294,7 +2531,10 @@
     }
     if (age > VEIL_DONE) {
       veillee = null;
-      for (const g of VEIL_GUESTS) g.n.person.drink = null;
+      for (const g of VEIL_GUESTS) {
+        g.n.person.drink = null;
+        g.now = null;
+      }
       return;
     }
     if (age < 0 || age >= VEILLEE.len) return;
@@ -2312,23 +2552,38 @@
         CONES.forEach((cone, i) => { if ((bar + i) % 2 === 0) bump(cone.id, t, 0.18); });
         // Des cœurs au-dessus de chaque couple (plus nombreux au fil du morceau), et des joueurs qui dansent à deux.
         const many = dance === TUNE.dances[0] ? 1 : dance === TUNE.dances[1] ? (age >= TUNE.lift ? 2 : 1) : 2;
+        const row = age >= TUNE.lift && age < TUNE.finale;
         const seen = new Set();
         for (const g of VEIL_GUESTS) {
-          if (seen.has(g.couple) || !Number.isFinite(g.head) || age < g.enter + g.trip) continue;
+          if (!g.now || age < g.enter + STOMP + g.trip) continue;
+          if (row) {
+            // En ligne : des cœurs ici et là au-dessus de la rangée.
+            if (g.row && (g.i + bar) % 3 === 0) puff("heart", g.now.x, g.now.head - 14, t, { n: 1, spread: 20, up: 34, r: 9 + Math.random() * 3, life: 3 });
+            continue;
+          }
+          if (g.couple < 0 || seen.has(g.couple) || (g.couple >= 0 && VEIL_GUESTS.some((o) => o.couple === g.couple && o.role === "shy" && age < SHY_GO + 3.4))) continue;
           seen.add(g.couple);
-          puff("heart", g.cx, g.head - 14, t, { n: many, spread: 40, up: 34, r: 9 + Math.random() * 3, life: 3 });
+          puff("heart", g.now.x - g.side * COUPLE_GAP * 0.8, g.now.head - 14, t, { n: many, spread: 40, up: 34, r: 9 + Math.random() * 3, life: 3 });
         }
         for (const person of crowd) {
           const b = person.body;
-          const near = crowd.some((o) => o !== person && Math.abs(o.body.x - b.x) < P(110) && Math.abs(o.body.y - b.y) < P(40))
-            || VEIL_GUESTS.some((g) => Math.abs(P(g.cx) - b.x) < P(120) && Math.abs(P(g.lane) - b.y) < P(40));
-          if (!near) continue;
+          if (!b.dance) continue;
           const sc = scaleAt(laneOf(b) / K);
           puff("heart", b.x / K, headOf(person, sc) - 20, t, { n: 1, spread: 16, up: 30, r: 9, life: 2.6 });
         }
         // Des braises qui montent du feu.
         puff("spark", 1687, 420, t, { n: finale ? 7 : 4, spread: 60, up: 120, r: 3, life: 1.8 });
+      } else if (bar % 2 === 0 && age > 12 && age < TUNE.lift) {
+        // Entre deux refrains : on bavarde, deux par deux.
+        const talkers = VEIL_GUESTS.filter((g) => g.now && g.couple >= 0 && g.role === "couple" && age > g.enter + STOMP + g.trip);
+        if (talkers.length) {
+          const g = talkers[Math.floor(draw(veillee.at, "parle" + bar) * talkers.length)];
+          say(`veil-${g.i}`, g.now.x, g.now.head - 6, VEIL_CHAT[Math.floor(draw(veillee.at, "phrase" + bar) * VEIL_CHAT.length)], t, { dur: 2.6 });
+        }
       }
+      // L'accordéon : des notes qui s'envolent.
+      const acc = VEIL_GUESTS.find((g) => g.role === "accordion" && g.now);
+      if (acc && age >= 6 && !(age >= TUNE.breath[0] && age < TUNE.breath[1])) puff("music", acc.now.x - 24, acc.now.head + 46, t, { n: 1, spread: 10, up: 26, r: 5.5, life: 2.4, vx: -10 });
     }
     // Le chocolat de la maison : à tous les invités, et aux joueurs qui n'ont rien en main (le serveur en ligne le donne).
     if (!veillee.cocoa && age >= TUNE.cocoa) {
@@ -2339,14 +2594,19 @@
     }
     if (age >= TUNE.cocoa) {
       for (const g of VEIL_GUESTS) {
-        if (g.n.person.drink || age < g.enter + g.trip) continue;
-        g.n.person.drink = { i: "chocolat-chalet", at: now, until: now + (TUNE.end + 8 - age) * 1000, ready: now + 400 + g.couple * 120 };
+        // Le serveur passe de l'un à l'autre : chacun reçoit sa tasse à son tour (sauf le musicien, les mains prises).
+        if (g.n.person.drink || g.role === "accordion" || age < g.enter + STOMP + g.trip || age < TUNE.cocoa + 1 + g.rank * 0.5) continue;
+        g.n.person.drink = { i: "chocolat-chalet", at: now, until: now + (TUNE.end + 8 - age) * 1000, ready: now + 300 };
+        if (g.now) puff("snow", g.now.x, g.now.head + 20, t, { n: 3, spread: 12, up: 40, r: 2.2, life: 0.8 });
       }
     }
     // La dernière note : tout le monde lève sa tasse.
     if (!veillee.last && age >= TUNE.last) {
       veillee.last = true;
-      for (const g of VEIL_GUESTS) g.n.person.tchin = now + g.couple * 60;
+      for (const g of VEIL_GUESTS) g.n.person.tchin = now + g.rank * 50;
+      // Le grand flocon éclate.
+      puff("snow", 1000, FLAKE_STOP, t, { n: 46, spread: 120, up: 200, r: 3.4, life: 2.6 });
+      puff("spark", 1000, FLAKE_STOP, t, { n: 24, spread: 80, up: 160, r: 3.2, life: 1.8 });
       say("veillee", 1000, 170, "♥ DOUCE NUIT ♥", t, { big: true, dur: 4, color: "#ffb3c8" });
       puff("heart", 1000, 520, t, { n: 26, spread: 900, up: 70, r: 8, life: 3.6 });
       sfx("tintement", 1000, 700, 0.9);
@@ -2425,20 +2685,21 @@
       c.save();
       c.globalCompositeOperation = "lighter";
       const bands = [["90, 255, 170", 70, 0], ["80, 220, 255", 140, 1.7], ["190, 120, 255", 215, 3.1]];
-      for (const [rgb, y0, ph] of bands) {
-        for (let x = -20; x < 2020; x += 14) {
-          const wave = Math.sin(x * 0.004 + t * 0.5 + ph) * 46 + Math.sin(x * 0.011 - t * 0.8 + ph) * 18;
-          const top = y0 + wave;
-          const tall = 120 + Math.sin(x * 0.007 + t * 0.6 + ph * 2) * 50;
-          const a = (0.17 + 0.09 * Math.sin(x * 0.02 + t * 1.3 + ph)) * ceil;
-          const g = c.createLinearGradient(0, top, 0, top + tall);
-          g.addColorStop(0, `rgba(${rgb}, 0)`);
-          g.addColorStop(0.25, `rgba(${rgb}, ${a.toFixed(3)})`);
-          g.addColorStop(1, `rgba(${rgb}, 0)`);
-          c.fillStyle = g;
-          c.fillRect(x, top, 15, tall);
+      // Peint en petit puis agrandi : les bords des voiles se fondent d'eux-mêmes.
+      const soft = softLayer("plafond", 2040, 560, 0.08, (o) => {
+        o.translate(20, 0);
+        for (const [rgb, y0, ph] of bands) {
+          // Trois plis par voile, décalés : d'un seul tenant chacun (pas de bandes qui se chevauchent).
+          for (let f = 0; f < 3; f += 1) {
+            const q = ph + f * 0.9;
+            const topAt = (x) => y0 + f * 12 + Math.sin(x * 0.004 + t * 0.5 + q) * 46 + Math.sin(x * 0.011 - t * 0.8 + q) * 18;
+            auroraVeil(o, -20, 2020, 40, topAt, 120 + f * 20, rgb, (f ? 0.11 : 0.19) * ceil * (0.85 + 0.15 * Math.sin(t * 1.3 + q)));
+          }
         }
-      }
+      });
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = "high";
+      c.drawImage(soft, -20, 0, 2040, 560);
       c.restore();
     }
     // La lumière de l'aurore qui entre par les vitres (dessinée ici, par-dessus la pénombre : la nuit l'éteindrait), et
@@ -2451,6 +2712,21 @@
       glow(c, 1227, 660, 260, 0.22 * au, rgb, 0.9);
       glow(c, 1286, 320, 200, 0.2 * au, rgb, 0.9);
       glow(c, 100, 640, 220, 0.12 * au, rgb, 1.4);
+    }
+    // Le grand flocon du final : il descend lentement du plafond jusqu'à la dernière note, où il éclate.
+    if (age >= FLAKE_FROM && age < TUNE.last) {
+      const k = smooth(FLAKE_FROM, TUNE.last, age);
+      const a = smooth(FLAKE_FROM, FLAKE_FROM + 2, age);
+      giantFlake(c, 1000 + Math.sin(age * 0.7) * 34, mix(-70, FLAKE_STOP, k), 38 + 6 * Math.sin(tuneBeat(age) * Math.PI), age * 0.35, a);
+    }
+    // La respiration : tout se fige, les bords de la salle s'assombrissent.
+    const hold = Math.min(smooth(TUNE.breath[0] - 0.2, TUNE.breath[0] + 0.5, age), 1 - smooth(TUNE.breath[1] - 0.4, TUNE.breath[1] + 0.3, age));
+    if (hold > 0.01) {
+      const v = c.createRadialGradient(1000, 640, 260, 1000, 640, 1150);
+      v.addColorStop(0, "rgba(8, 6, 20, 0)");
+      v.addColorStop(1, `rgba(8, 6, 20, ${(0.62 * hold).toFixed(3)})`);
+      c.fillStyle = v;
+      c.fillRect(0, 0, 2000, 1126);
     }
     // Les braises dorées qui flottent dans la salle.
     const sn = snowAt(t);
@@ -2485,19 +2761,91 @@
     c.rect(x - 2, y - 2, w + 4, h * 0.62);
     c.clip();
     c.globalCompositeOperation = "lighter";
-    for (const [rgb, ph, base] of [["90, 255, 170", 0, 0.12], ["120, 200, 255", 2.1, 0.24], ["200, 130, 255", 4.2, 0.05]]) {
-      for (let i = -2; i < w + 4; i += 3) {
-        const xx = x + i;
-        const top = y + h * base + Math.sin(xx * 0.06 + t * 0.9 + ph) * 7 + Math.sin(xx * 0.13 - t * 1.4) * 3;
-        const tall = h * (0.4 + 0.12 * Math.sin(xx * 0.05 + t + ph));
-        const g = c.createLinearGradient(0, top, 0, top + tall);
-        g.addColorStop(0, `rgba(${rgb}, 0)`);
-        g.addColorStop(0.3, `rgba(${rgb}, ${(0.55 * au).toFixed(3)})`);
-        g.addColorStop(1, `rgba(${rgb}, 0)`);
-        c.fillStyle = g;
-        c.fillRect(xx, top, 3.2, tall);
+    const soft = softLayer(`vitre-${x}`, w + 8, h, 0.3, (o) => {
+      o.translate(-(x - 4), -y);
+      for (const [rgb, ph, base] of [["90, 255, 170", 0, 0.1], ["120, 200, 255", 2.1, 0.24], ["200, 130, 255", 4.2, 0.03]]) {
+        const topAt = (xx) => y + h * base + Math.sin(xx * 0.06 + t * 0.9 + ph) * 7 + Math.sin(xx * 0.13 - t * 1.4) * 3;
+        auroraVeil(o, x - 4, x + w + 4, 6, topAt, h * 0.3, rgb, 0.5 * au);
       }
+    });
+    c.imageSmoothingEnabled = true;
+    c.drawImage(soft, x - 4, y, w + 8, h);
+    c.restore();
+  }
+  // Un petit calque de travail (un par usage), effacé puis repeint à l'échelle k, en lumière additive.
+  const softBufs = new Map();
+  function softLayer(key, w, h, k, paint) {
+    let b = softBufs.get(key);
+    if (!b) {
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(2, Math.ceil(w * k));
+      cv.height = Math.max(2, Math.ceil(h * k));
+      b = { cv, c: cv.getContext("2d") };
+      softBufs.set(key, b);
     }
+    b.c.setTransform(1, 0, 0, 1, 0, 0);
+    b.c.clearRect(0, 0, b.cv.width, b.cv.height);
+    b.c.setTransform(k, 0, 0, k, 0, 0);
+    b.c.globalCompositeOperation = "lighter";
+    paint(b.c);
+    return b.cv;
+  }
+  // Un voile d'aurore : d'un seul tenant, le haut qui ondule (topAt), la lumière qui s'éteint vers le bas sur tall.
+  function auroraVeil(c, x0, x1, step, topAt, tall, rgb, alpha) {
+    if (alpha < 0.005) return;
+    let mean = 0;
+    let n = 0;
+    c.beginPath();
+    for (let x = x0; ; x += step) {
+      const xx = Math.min(x, x1);
+      const y = topAt(xx);
+      mean += y;
+      n += 1;
+      if (n === 1) c.moveTo(xx, y);
+      else c.lineTo(xx, y);
+      if (xx >= x1) break;
+    }
+    mean /= n;
+    c.lineTo(x1, mean + tall * 1.6);
+    c.lineTo(x0, mean + tall * 1.6);
+    c.closePath();
+    const g = c.createLinearGradient(0, mean - tall * 0.35, 0, mean + tall * 1.3);
+    g.addColorStop(0, `rgba(${rgb}, 0)`);
+    g.addColorStop(0.28, `rgba(${rgb}, ${alpha.toFixed(3)})`);
+    g.addColorStop(0.55, `rgba(${rgb}, ${(alpha * 0.55).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    c.fillStyle = g;
+    c.fill();
+  }
+  // Le grand flocon : six branches, deux paires de rameaux par branche, un halo bleuté.
+  const FLAKE_FROM = TUNE.last - 14;
+  const FLAKE_STOP = 470;
+  function giantFlake(c, x, y, r, rot, a) {
+    glow(c, x, y, r * 3.4, 0.5 * a, "200, 230, 255");
+    c.save();
+    c.translate(x, y);
+    c.rotate(rot);
+    c.strokeStyle = `rgba(246, 250, 255, ${a.toFixed(3)})`;
+    c.lineCap = "round";
+    c.lineWidth = r * 0.12;
+    for (let k = 0; k < 6; k += 1) {
+      c.rotate(TAU / 6);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(0, -r);
+      for (const f of [0.42, 0.7]) {
+        const s = r * (f === 0.42 ? 0.26 : 0.18);
+        c.moveTo(0, -r * f);
+        c.lineTo(s, -r * f - s);
+        c.moveTo(0, -r * f);
+        c.lineTo(-s, -r * f - s);
+      }
+      c.stroke();
+    }
+    c.beginPath();
+    c.arc(0, 0, r * 0.12, 0, TAU);
+    c.fillStyle = c.strokeStyle;
+    c.fill();
     c.restore();
   }
 
