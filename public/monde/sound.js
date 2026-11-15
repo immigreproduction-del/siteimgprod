@@ -2658,10 +2658,29 @@
         return;
       }
       if (!this.playing) { this.widget.play(); return; }
-      // Rattrape le direct si on a dérivé (chargement, onglet en pause…).
+      // Rattrape le direct si on a vraiment dérivé. Chaque saut recharge le son (plusieurs secondes de silence) : on ne saute
+      // donc qu'à coup sûr. Pas pendant que le lecteur charge (sa position n'avance pas : la lire ferait sauter pour rien,
+      // et le saut rechargerait encore), seulement si l'écart se confirme d'une vérification à l'autre, jamais deux fois de
+      // suite en moins de 20 s, et onglet caché, seulement si l'on est perdu de beaucoup. Exception : juste après le
+      // lancement d'un titre (position presque nulle), on rejoint tout de suite le direct, comme à la vraie radio.
       this.widget.getPosition((position) => {
-        const wanted = onAirNow().index === this.track ? onAirNow().at : null;
-        if (wanted !== null && Math.abs(position - wanted) > 2500) this.widget.seekTo(wanted);
+        const clockAt = performance.now();
+        const live = onAirNow();
+        const wanted = live.index === this.track ? live.at : null;
+        const last = this.lastPosition;
+        this.lastPosition = { position, at: clockAt, track: this.track };
+        if (wanted === null) return;
+        const drift = Math.abs(position - wanted);
+        const joining = position < 1500 && wanted > 4000;
+        const advancing = last && last.track === this.track && position - last.position > (clockAt - last.at) * 0.6;
+        const limit = document.hidden ? 20000 : 4000;
+        const settled = clockAt - (this.seekedAt || 0) > 20000;
+        if (joining || (drift > limit && advancing && this.drifting && settled)) {
+          this.widget.seekTo(wanted);
+          this.seekedAt = clockAt;
+          this.drifting = false;
+          this.lastPosition = null;
+        } else this.drifting = drift > limit && advancing;
       });
     },
 
