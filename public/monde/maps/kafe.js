@@ -1906,12 +1906,41 @@
       }
     }
   }
+  // L'autre secret de la fête : sauter 15 fois sur la grosse lampe (la deuxième en partant de la gauche), puis 15 fois
+  // sur celle à sa gauche, la lance à toute heure, pour tout le lieu, exactement comme la platine à minuit (Maps.share
+  // « fete »). LAMP_PARTY.steps : les lampes dans l'ordre et combien de sauts sur chacune. Le compte est le mien ; il
+  // repart de zéro si je reste LAMP_PARTY.gap secondes sans retomber sur la bonne lampe. Les lampes donnent des indices.
+  const LAMP_PARTY = { steps: [[1, 15], [0, 15]], gap: 25 };
+  const lampCount = { step: 0, n: 0, at: -99 };
+  function lampParty(lamp, t) {
+    if (partying(t)) return;
+    if (t - lampCount.at > LAMP_PARTY.gap) Object.assign(lampCount, { step: 0, n: 0 });
+    const [want, jumps] = LAMP_PARTY.steps[lampCount.step];
+    if (lamp !== want) return;
+    lampCount.at = t;
+    lampCount.n += 1;
+    const n = lampCount.n;
+    const hint = (i, text) => say("lampe", LAMPS[i].x, LAMPS[i].top - 30, text, t, { dur: 2, color: "#ffd98a" });
+    if (lampCount.step === 0 && n === 8) hint(lamp, "Ça grince…");
+    if (lampCount.step === 1 && n === 8) hint(lamp, "Elle aussi, elle grince…");
+    if (lampCount.step === 1 && n === 13) hint(lamp, "Encore un peu…");
+    if (n < jumps) return;
+    lampCount.step += 1;
+    lampCount.n = 0;
+    if (lampCount.step < LAMP_PARTY.steps.length) {
+      hint(LAMP_PARTY.steps[lampCount.step][0], "Et moi ?");
+      return;
+    }
+    Object.assign(lampCount, { step: 0, n: 0 });
+    if (!Maps.share?.("fete", { on: 1 }, true)) startParty(t, t);
+  }
   function landOn(person, ground, t) {
     const x = person.body.x / K;
     const lamp = LAMP_TOPS.indexOf(ground);
     if (lamp >= 0) {
       lampKick[lamp] = { at: t, amp: 0.14, dir: person.body.vx >= 0 ? 1 : -1 };
       sfx("clong", x, ground.y1 / K, 0.3);
+      if (person.isMe) lampParty(lamp, t);
     } else if (ground === MARQUEE_TOP) fx.marquee = t;
     else if (ground === BENCH_CAT) {
       moka.poke = t;
