@@ -9,7 +9,7 @@
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/monde/monde.css?v=39" />
-    <link rel="stylesheet" href="/monde/mobile.css?v=5" />
+    <link rel="stylesheet" href="/monde/mobile.css?v=6" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -108,6 +108,16 @@
             <li><kbd>P</kbd> les scènes du dehors (posées, travelling, tableaux) · <kbd>I</kbd> dedans, en vue cavalière · <kbd>B</kbd> l'entrée des chambres</li>
             <li><kbd>K</kbd> les réglages fins de la 3D : des curseurs, des préréglages (Net, Cinéma, Économie), « Copier mes réglages » pour les envoyer</li>
           </ul>
+          <!-- Sur téléphone (mobile.css) : ces lignes remplacent celles du clavier. -->
+          <h3 class="monde-help-phone">Sur ton téléphone</h3>
+          <ul class="monde-help-phone">
+            <li><b>◀ ▶</b> marcher · <b>Sauter</b> (reste appuyé pour sauter plus haut).</li>
+            <li><b>▲</b> grimper aux échelles et aux arbres, nager.</li>
+            <li><b>▼</b> entrer par une porte, s'asseoir, descendre d'une plateforme, plonger. Une flèche jaune montre ce qui réagit, et un bouton apparaît sur la scène pour le faire d'un doigt.</li>
+            <li>Marche jusqu'au bord de l'écran pour changer de lieu.</li>
+            <li><b>Émotes</b> : danser, smileys, gestes au joueur le plus proche, sons. <b>Sac</b> : manger, boire. <b>Plan</b> et <b>Amis</b> : qui est où.</li>
+            <li>Touche un joueur pour voir sa fiche. Debout ou couché, les deux marchent : tourne ton téléphone comme tu préfères.</li>
+          </ul>
           <h3 class="monde-help-2d">Bouger</h3>
           <ul class="monde-help-2d">
             <li><kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> marcher · <kbd>Espace</kbd> sauter (reste appuyé pour sauter plus haut)</li>
@@ -118,7 +128,7 @@
           </ul>
           <h3>Parler et s'amuser</h3>
           <ul>
-            <li><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
+            <li class="monde-help-kbd"><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
             <li>Tape <b>:)</b> <b>:D</b> <b>&lt;3</b> <b>;)</b> <b>:(</b> dans le tchat : ton perso fait la tête qui va avec.</li>
             <li>KafBar, cabine du DJ, Kebab des Sables : <kbd>↓</kbd> devant le comptoir, ça se paie en Kafpoints. <kbd>T</kbd> trinquer avec quelqu'un qui a un verre.</li>
             <li>Gestes (coucou, doigt, bisou, bravo, prout) : bouton 👋 en bas à droite, ils vont au joueur le plus proche.</li>
@@ -439,7 +449,7 @@
     <script src="/monde/habitants.js?v=3" defer></script>
     <script src="/monde/evenements.js?v=1" defer></script>
     <script src="/monde/bar.js?v=12" defer></script>
-    <script src="/monde/mobile.js?v=1" defer></script>
+    <script src="/monde/mobile.js?v=2" defer></script>
     <script src="/monde/chat.js?v=6" defer></script>
     <script src="/monde/amis.js?v=3" defer></script>
     <script src="/monde/plan.js?v=26" defer></script>

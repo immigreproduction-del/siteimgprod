@@ -116,8 +116,13 @@
   });
 
   // Le fond assombri derrière une feuille ouverte, et l'onglet allumé qui va avec.
+  let planShown = false;
   function sync() {
     const panel = openSheet();
+    // Le plan qui s'ouvre : on fait défiler la rue jusqu'à l'endroit où je suis.
+    const plan = panel?.id === "mondePlan";
+    if (plan && !planShown) requestAnimationFrame(() => $("#mondePlan [data-here='true']")?.scrollIntoView({ block: "nearest", inline: "center" }));
+    planShown = plan;
     const emotes = root.classList.contains("m-emotes");
     const sheet = Boolean(panel) || !menu.hidden || emotes;
     root.classList.toggle("m-sheet", sheet);
@@ -125,6 +130,18 @@
     const current = !menu.hidden ? "menu" : emotes ? "emotes" : root.classList.contains("m-chat") ? "chat"
       : panel?.id === "mondePlan" ? "plan" : panel?.id === "mondeFriends" ? "friends" : panel?.id === "mondeBag" ? "bag" : panel?.id === "mondeLook" ? "look" : "";
     for (const tab of document.querySelectorAll("#mtabs [data-m]")) tab.classList.toggle("is-on", tab.dataset.m === current);
+  }
+  // Une feuille sans croix (Son et réglages, sur ordinateur un menu déroulant) : on lui en met une.
+  for (const selector of SHEETS) {
+    const panel = $(selector);
+    if (!panel || panel.querySelector(":scope > .monde-close, :scope > header .monde-close")) continue;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "monde-close mhud-sheet-close";
+    close.setAttribute("aria-label", "Fermer");
+    close.textContent = "×";
+    close.addEventListener("click", closeAll);
+    panel.prepend(close);
   }
   const watch = new MutationObserver(sync);
   for (const selector of SHEETS) { const panel = $(selector); if (panel) watch.observe(panel, { attributes: true, attributeFilter: ["hidden"] }); }
@@ -145,6 +162,8 @@
   }, 60));
   addEventListener("resize", orientation);
   // Un appui long sur l'interface n'ouvre ni loupe ni menu du navigateur.
-  for (const element of [$("#mtabs"), $("#mhudTop"), $("#mondeMove")]) element?.addEventListener("contextmenu", (event) => event.preventDefault());
+  for (const element of [$("#mtabs"), $("#mhudTop"), $("#mondeMove"), $("#mondeStage")]) element?.addEventListener("contextmenu", (event) => event.preventDefault());
+  // iPhone : pincer l'écran zoomait toute la page (Safari ignore « user-scalable=no ») et la manette sortait du cadre.
+  for (const type of ["gesturestart", "gesturechange"]) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
   sync();
 })();

@@ -19,6 +19,10 @@ html.is-phone {
   -webkit-tap-highlight-color: transparent;
 }
 html.is-phone body { overscroll-behavior: none; touch-action: manipulation; }
+/* Un appui long sur le jeu ou l'interface ne sélectionne pas de texte et n'ouvre pas la loupe (iPhone). */
+html.is-phone :is(.monde-stage, .mhud-top, .mtabs, .mmenu-grid, .monde-action) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* 16 px au moins : l'iPhone zoome sur un champ écrit plus petit (recherche d'amis, message privé…). */
+html.is-phone :is(input, textarea, select) { font-size: max(16px, 1em); }
 html.is-phone .monde { display: grid; gap: 0; height: 100vh; height: 100dvh; padding: 0; background: var(--bg); }
 html.is-phone .monde-top { display: none; }
 html.is-phone .monde-bottom { display: contents; }
@@ -215,3 +219,21 @@ html.is-phone .monde.m-sheet .monde-move, html.is-phone .monde.m-sheet .monde-ac
 @keyframes m-left { from { transform: translateX(40px); opacity: 0; } }
 @keyframes m-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { html.is-phone * { animation-duration: .01ms !important; } }
+
+/* Le plan debout : les rues (12 lieux) défilent de côté, en cases lisibles, au lieu d'être écrasées dans la largeur.
+   Les titres et les lieux « à l'intérieur » restent en place (sticky). mobile.js centre le plan sur l'endroit où je suis. */
+html.is-phone.is-port .monde-plan-body { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+html.is-phone.is-port .monde-plan-body::-webkit-scrollbar { display: none; }
+html.is-phone.is-port .monde-plan-row:is(.is-street, .is-above) { width: max-content; grid-template-columns: repeat(var(--n, 4), 86px); }
+html.is-phone.is-port .monde-plan-body > :not(.is-street):not(.is-above) { position: sticky; left: 0; }
+html.is-phone.is-port .monde-plan-name { padding: 22px 5px 5px; font-size: 11.5px; }
+html.is-phone.is-port .monde-plan-row.is-inside { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.is-phone.is-port .monde-plan-row.is-inside .monde-plan-place { min-height: 50px; }
+/* La croix ajoutée par mobile.js aux feuilles qui n'en avaient pas. */
+.mhud-sheet-close { display: none; }
+html.is-phone .mhud-sheet-close { position: sticky; top: 0; z-index: 2; display: grid; float: right; justify-self: end; align-self: flex-end; margin: -4px -4px -30px auto; }
+/* Le carnet : sur téléphone, les boutons à l'écran plutôt que les touches du clavier. */
+.monde-help-phone { display: none; }
+html.is-phone h3.monde-help-phone { display: block; }
+html.is-phone ul.monde-help-phone { display: grid; }
+html.is-phone :is(.monde-help-key, .monde-help-2d, .monde-help-kbd) { display: none; }
