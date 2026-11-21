@@ -184,6 +184,16 @@
       if (picked) localStorage.removeItem(LOOK_AUTO_KEY);
     } catch {}
   }
+  // Changer un bout de l'apparence depuis ailleurs (le sac : le montrer sur le dos ou le ranger) : gardée, montrée aux autres.
+  window.WorldLook = {
+    get: () => world.look || {},
+    set(patch) {
+      world.look = { ...world.look, ...patch };
+      saveLook(true);
+      if (world.me) world.me.look = world.look;
+      send({ t: "look", look: world.look });
+    },
+  };
 
   // ---------- Personnages ----------
 
@@ -2096,7 +2106,8 @@
     };
     // Le perso d'abord (l'œuf ou un des persos dessinés), puis ce qu'il porte : tous prennent tout le reste.
     const Parts = window.WorldParts;
-    const paint = Parts ? Parts.PAINT.map((color) => (color.body ? { label: color.label, color: color.body } : { label: "Couleur naturelle", short: "Naturel" })) : [];
+    const Gear = window.WorldGear;
+    const paint =Parts ? Parts.PAINT.map((color) => (color.body ? { label: color.label, color: color.body } : { label: "Couleur naturelle", short: "Naturel" })) : [];
     const pages = [
       ["Perso", [["p", window.WorldPersos?.LIST || [], "PERSO"], ["c", Art.COLORS.map((color) => ({ label: color.label, color: color.body })), "COULEUR"]]],
       ["Yeux", [["e", Parts?.EYES || [], "YEUX"], ["ec", (Parts?.IRIS || []).map((color) => (color.body ? { label: color.label, color: color.body } : { label: "Couleur naturelle", short: "Naturel" })), "LEUR COULEUR"], ["l", [{ label: "Sans cils", short: "Sans" }, { label: "Avec cils", short: "Avec" }], "CILS"]]],
@@ -2105,6 +2116,11 @@
       ["Queue", [["q", Parts?.TAILS || [], "QUEUE"], ["qc", paint, "SA COULEUR"]]],
       ["Accessoires", [["a", Parts?.WEAR || [], "ACCESSOIRES"]]],
       ["Chapeau", [["h", Art.HATS, "CHAPEAU"]]],
+      // Le sac à dos (c'est l'inventaire : on choisit de le montrer ou non) et ce qu'on porte au cou (equipement.js).
+      ...(Gear ? [
+        ["Sac à dos", [["bs", Gear.SHOW, "SUR LE DOS"], ["b", Gear.PACKS, "COULEUR DU SAC"]]],
+        ["Cou", [["k", Gear.NECKS, "AU COU"], ["kc", Gear.NECK_COLORS, "SA COULEUR"]]],
+      ] : []),
       // La couleur du pseudo, au-dessus du perso et dans le tchat (le petit téléphone des joueurs sur mobile la prend aussi).
       ["Pseudo", [["pc", Art.NAME_COLORS || [], "COULEUR DU PSEUDO"]]],
     ];

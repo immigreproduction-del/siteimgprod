@@ -1894,8 +1894,18 @@
       Parts?.tail(ctx, ps, back ? { x: 0, y: cy + BODY_H * 0.3, a: Math.PI * 0.8, u: 1.3 } : { x: -BODY_W * 0.4, y: cy + BODY_H * 0.26, a: -2.1, u: 1.3 }, color);
       ctx.restore();
     };
+    // Le sac à dos (equipement.js) : de face, il dépasse derrière, du côté opposé au regard ; de dos (grimpe), on le
+    // voit en entier, posé sur l'œuf.
+    const Gear = window.WorldGear;
+    const packed = Gear?.shown(look);
     if (!back) {
       tail();
+      if (packed) {
+        ctx.save();
+        ctx.scale(holdSide, 1);
+        Gear.pack(ctx, ps, { x: -BODY_W * 0.3 + turn * holdSide * 3, y: cy - BODY_H * 0.36, u: 1.05, a: -0.12 });
+        ctx.restore();
+      }
       Parts?.back(ctx, ps, head, color);
     }
 
@@ -1997,12 +2007,19 @@
 
     if (back) {
       Parts?.back(ctx, ps, head, color);
+      if (packed) Gear.packBack(ctx, ps, cx, cy + BODY_H * 0.08, BODY_W * 0.7);
       tail();
       drawHat(ctx, look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, 0, time, true);
       arms();
     } else {
       const blink = performance.now() < anim.blinkUntil;
       drawFace(ctx, cx, cy, BODY_W, BODY_H, look || { c: 0, e: 0, h: 0 }, emote, turn, blink, time, anim);
+      // Les deux bretelles sur les épaules, de face ; le cou sous la bouche.
+      if (packed) for (const side of [-1, 1]) {
+        const x = cx + side * BODY_W * 0.37 + look1 * 0.4;
+        Gear.strap(ctx, ps, [x - side * 0.5, cy - BODY_H * 0.38, x + side * 1.6, cy - BODY_H * 0.2, x + side * 1, cy - BODY_H * 0.02, x + side * 0.6, cy + BODY_H * 0.13, x + side * 2, cy + BODY_H * 0.27], 2.6);
+      }
+      Gear?.neck(ctx, ps, { x: cx + look1 * 0.4, y: cy + BODY_H * 0.25, w: BODY_W * 0.42, f: cx + look1 * 0.9, sag: 3, u: 1.6 });
       Parts?.front(ctx, ps, head, color);
       drawHat(ctx, look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, turn, time);
       if (drink) arms(true);

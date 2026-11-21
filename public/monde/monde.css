@@ -353,6 +353,10 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-shelf .monde-bar-item:hover:not(:disabled) { border-color: rgba(120, 230, 150, .6); background: rgba(120, 230, 150, .1); }
 .monde-bag-panel { border-color: rgba(255, 184, 107, .45); box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 34px rgba(255, 150, 60, .14); }
 .monde-bag-panel h2 { color: #ffd2a0; text-shadow: 0 0 14px rgba(255, 150, 60, .6); }
+.monde-bag-wear { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 0 0 8px; padding: 8px 10px; border: 1px solid rgba(255, 184, 107, .4); border-radius: 10px; background: rgba(255, 184, 107, .08); color: #ffd2a0; font: inherit; font-weight: 700; cursor: pointer; }
+.monde-bag-wear:hover { background: rgba(255, 184, 107, .16); }
+.monde-bag-wear[aria-pressed="true"] { border-color: rgba(255, 184, 107, .8); background: rgba(255, 184, 107, .22); color: #fff1df; }
+.monde-bag-wear[hidden] { display: none; }
 .monde-bag-panel .monde-bar-item:hover:not(:disabled) { border-color: rgba(255, 184, 107, .65); background: rgba(255, 184, 107, .1); }
 /* La régie du studio Immigré (regie.js) : ce que passe le grand écran, pour tout le studio. */
 .monde-regie { border-color: rgba(255, 210, 62, .45); box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 34px rgba(255, 180, 60, .16); }
