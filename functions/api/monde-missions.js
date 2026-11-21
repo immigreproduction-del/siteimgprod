@@ -3,7 +3,7 @@ import { balanceOf } from "./_monde.js";
 import { claimMission, missionState } from "./_monde-missions.js";
 
 // Kafmonde — les missions du jour (le catalogue et le tirage : _monde-missions.js). GET = mes 3 missions du jour ;
-// POST { action: "claim", id } = une mission réussie, payée une fois (20 Kafpoints, 30 de bonus avec la troisième).
+// POST { action: "claim", id } = une mission réussie, payée une fois (10 Kafpoints, 30 de bonus avec la troisième).
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 }

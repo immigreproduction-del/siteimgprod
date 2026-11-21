@@ -167,24 +167,109 @@
     ctx.restore();
   }
 
+  // Une étoile filante toutes les 23 s environ, d'un bord ou de l'autre.
+  const FLIGHT = 1.5;
   function shootingStar(ctx, t, alpha) {
     const lap = t % 23;
-    if (lap > 1.1) return;
+    if (lap > FLIGHT) return;
     const random = Ink.seeded(Math.floor(t / 23));
-    const x0 = 200 + random() * 800;
+    const dir = random() < 0.5 ? 1 : -1;
+    const x0 = dir > 0 ? 160 + random() * 640 : 480 + random() * 640;
     const y0 = 40 + random() * 120;
-    const k = lap / 1.1;
-    const x = x0 + k * 260;
-    const y = y0 + k * 110;
-    const trail = ctx.createLinearGradient(x - 90, y - 38, x, y);
-    trail.addColorStop(0, "rgba(255, 250, 230, 0)");
-    trail.addColorStop(1, `rgba(255, 250, 230, ${alpha * Math.sin(k * Math.PI)})`);
-    ctx.strokeStyle = trail;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x - 90, y - 38);
-    ctx.lineTo(x, y);
-    ctx.stroke();
+    const angle = 0.32 + random() * 0.2;
+    meteor(ctx, { x: x0, y: y0, dx: dir * Math.cos(angle), dy: Math.sin(angle), travel: 380, len: 150 + random() * 60, k: lap / FLIGHT, alpha, seed: Math.floor(t / 23), t, under: true });
+  }
+
+  // Une étoile filante, au moment k (0 → 1) de son vol : une tête qui brille (halo, cœur blanc, petite étoile à quatre
+  // branches), une traînée qui s'affine et passe du blanc à l'or puis au rose, et quelques paillettes qu'elle sème.
+  // Elle part vite et ralentit en s'éteignant ; la traînée pousse au départ au lieu d'apparaître d'un coup.
+  // under : on peint par-dessous (destination-over) : l'ordre des couches est retourné.
+  function meteor(ctx, { x, y, dx, dy, travel = 380, len = 170, k, alpha = 1, seed = 0, t = 0, under = false, size = 1 }) {
+    if (k <= 0 || k >= 1 || alpha <= 0.01) return;
+    const go = 1 - (1 - k) ** 2.2;
+    const hx = x + dx * travel * go;
+    const hy = y + dy * travel * go;
+    const a = alpha * Math.min(1, k / 0.08) * Math.min(1, (1 - k) / 0.45);
+    const tail = len * size * Math.min(1, 0.25 + k / 0.3) * (1 - 0.35 * k);
+    const tx = hx - dx * tail;
+    const ty = hy - dy * tail;
+    const px = -dy, py = dx;   // la perpendiculaire, pour la largeur
+    const layers = [];
+    // La traînée : un fuseau, large près de la tête, en pointe au bout ; un voile plus large autour.
+    const wedge = (width, stops) => () => {
+      const g = ctx.createLinearGradient(hx, hy, tx, ty);
+      for (const [at, color] of stops) g.addColorStop(at, color);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(hx + px * width, hy + py * width);
+      ctx.quadraticCurveTo(hx - dx * tail * 0.35 + px * width * 0.55, hy - dy * tail * 0.35 + py * width * 0.55, tx, ty);
+      ctx.quadraticCurveTo(hx - dx * tail * 0.35 - px * width * 0.55, hy - dy * tail * 0.35 - py * width * 0.55, hx - px * width, hy - py * width);
+      ctx.arc(hx, hy, width, Math.atan2(-py, -px), Math.atan2(py, px), dx * py - dy * px > 0);
+      ctx.closePath();
+      ctx.fill();
+    };
+    layers.push(wedge(9 * size, [[0, `rgba(255, 214, 120, ${0.22 * a})`], [0.4, `rgba(255, 140, 210, ${0.12 * a})`], [1, "rgba(160, 120, 255, 0)"]]));
+    layers.push(wedge(3.4 * size, [[0, `rgba(255, 255, 248, ${a})`], [0.18, `rgba(255, 232, 150, ${0.85 * a})`], [0.55, `rgba(255, 150, 205, ${0.4 * a})`], [1, "rgba(190, 140, 255, 0)"]]));
+    // Les paillettes semées derrière : elles restent sur place, tombent un peu et s'éteignent.
+    layers.push(() => {
+      for (let i = 0; i < 7; i += 1) {
+        const r = Ink.seeded(seed * 31 + i);
+        const born = 0.08 + r() * 0.7;
+        if (k < born) continue;
+        const life = (k - born) / 0.35;
+        if (life >= 1) continue;
+        const at = 1 - (1 - born) ** 2.2;
+        const sx = x + dx * travel * at + px * (r() - 0.5) * 10 * size;
+        const sy = y + dy * travel * at + py * (r() - 0.5) * 10 * size + life * 14 * size;
+        const s = (1.1 + r() * 1.3) * size * (1 - life * 0.6);
+        ctx.fillStyle = `rgba(255, 228, 150, ${a * (1 - life) * (0.6 + 0.4 * Math.sin(t * 30 + i))})`;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - s * 2);
+        ctx.lineTo(sx + s * 0.5, sy - s * 0.5);
+        ctx.lineTo(sx + s * 2, sy);
+        ctx.lineTo(sx + s * 0.5, sy + s * 0.5);
+        ctx.lineTo(sx, sy + s * 2);
+        ctx.lineTo(sx - s * 0.5, sy + s * 0.5);
+        ctx.lineTo(sx - s * 2, sy);
+        ctx.lineTo(sx - s * 0.5, sy - s * 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+    // La tête : un halo doré, la petite étoile à quatre branches qui scintille, le cœur blanc.
+    layers.push(() => {
+      const halo = ctx.createRadialGradient(hx, hy, 0, hx, hy, 18 * size);
+      halo.addColorStop(0, `rgba(255, 250, 225, ${0.75 * a})`);
+      halo.addColorStop(0.35, `rgba(255, 215, 120, ${0.35 * a})`);
+      halo.addColorStop(1, "rgba(255, 190, 120, 0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(hx - 18 * size, hy - 18 * size, 36 * size, 36 * size);
+    });
+    layers.push(() => {
+      const s = (7 + Math.sin(t * 18 + seed) * 1.5) * size;
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(t * 2 + seed);
+      ctx.fillStyle = `rgba(255, 255, 245, ${0.9 * a})`;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i += 1) {
+        const r = i % 2 ? s * 0.16 : s;
+        const an = (i * Math.PI) / 4;
+        ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+    layers.push(() => {
+      ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 2.3 * size, 0, TAU);
+      ctx.fill();
+    });
+    ctx.save();
+    for (const layer of under ? layers.reverse() : layers) layer();
+    ctx.restore();
   }
 
   // Le soleil à lunettes de Kafville : rayons qui tournent, disque qui respire, plus orange quand il est bas.
@@ -366,5 +451,5 @@
     return bustleAt.k;
   }
 
-  window.WorldSky = { state, veil, backdrop, asleep, bustle, parisHour, deepNight };
+  window.WorldSky = { state, veil, backdrop, meteor, asleep, bustle, parisHour, deepNight };
 })();

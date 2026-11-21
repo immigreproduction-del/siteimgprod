@@ -2,14 +2,14 @@ import { awardKafpoints, ensureKafpointsSchema, kafDay, kafDayStart } from "./_k
 
 // Kafmonde — les missions du jour. Chaque jour (minuit, heure de Paris), chaque joueur tire 3 missions : une facile, une
 // moyenne et une « aventure », chacune d'un genre différent (explorer, manger et boire, la kommu, bouger, jouer). Le tirage
-// vient de son id et du jour : il retombe pareil toute la journée, sans rien écrire. 20 Kafpoints par mission, 30 de bonus
+// vient de son id et du jour : il retombe pareil toute la journée, sans rien écrire. 10 Kafpoints par mission, 30 de bonus
 // quand les trois sont faites.
 // Le catalogue est fait de modèles croisés avec les lieux, les comptoirs et leurs plats : plusieurs centaines de missions.
 // Ce que le site voit lui-même (les commandes au comptoir, le supermarché, les vœux, les effets du DJ, le quiz) est vérifié
 // ici avant de payer ; le reste (aller quelque part, danser, parler…) est compté par le jeu (monde/missions.js), et le
 // plafond du jour (3 missions, 1 bonus) borne ce qu'on peut en tirer.
 
-export const MISSION_POINTS = 20;
+export const MISSION_POINTS = 10;
 export const MISSION_BONUS = 30;
 export const MISSIONS_PER_DAY = 3;
 const ACTION = "monde-mission";

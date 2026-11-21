@@ -4,7 +4,7 @@
    les messages, émotes et gestes envoyés, les canettes, les défis joués. Les commandes au comptoir, le supermarché, les
    vœux, la cabine du DJ et le quiz, c'est le site qui les compte (progress) : on lui redemande après chaque achat.
    La progression du jour est gardée sur l'appareil ; une mission finie est envoyée au site (claim), qui la paie une fois
-   (20 Kafpoints, 30 de bonus avec la troisième). Branchements : app.js (tick à chaque image, sent à chaque message),
+   (10 Kafpoints, 30 de bonus avec la troisième). Branchements : app.js (tick à chaque image, sent à chaque message),
    duels.js (fin d'un défi), hud.js (un achat : le solde a bougé). */
 (() => {
   "use strict";
@@ -21,7 +21,7 @@
 
   const state = {
     status: "loading",   // loading, guest, ready, error
-    day: "", missions: [], reward: 20, bonus: 30, bonusDone: false,
+    day: "", missions: [], reward: 10, bonus: 30, bonusDone: false,
     local: { p: {}, maps: [] },
     claiming: new Set(), retryAt: {},
   };

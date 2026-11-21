@@ -78,17 +78,10 @@
       const u = (age - n * 1.6) / 1.2;
       if (u < 0 || u > 1) continue;
       const x = 120 + rnd(n, "fx") * 1000, y = 30 + rnd(n, "fy") * 200, dir = rnd(n, "fd") < 0.5 ? 1 : -1;
-      const len = 120 + rnd(n, "fl") * 120;
-      const hx = x + dir * u * 420, hy = y + u * 170;
-      const grad = ctx.createLinearGradient(hx, hy, hx - dir * len, hy - len * 0.4);
-      grad.addColorStop(0, `rgba(255, 250, 220, ${k * (1 - u * 0.6)})`);
-      grad.addColorStop(1, "rgba(255, 250, 220, 0)");
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - dir * len, hy - len * 0.4); ctx.stroke();
-      ctx.fillStyle = `rgba(255, 255, 240, ${k})`;
-      ctx.beginPath(); ctx.arc(hx, hy, 2.6, 0, TAU); ctx.fill();
+      const len = 130 + rnd(n, "fl") * 110;
+      // Le dessin est celui du ciel (sky.js) : tête qui brille, traînée qui s'affine, paillettes.
+      const norm = Math.hypot(420, 170);
+      window.WorldSky?.meteor?.(ctx, { x, y, dx: (dir * 420) / norm, dy: 170 / norm, travel: 430, len, k: u, alpha: k, seed: n, t: age, size: 0.9 + rnd(n, "fs") * 0.35 });
     }
   }
 
