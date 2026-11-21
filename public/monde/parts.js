@@ -82,12 +82,15 @@
     { label: "Masque", short: "Masque" },
   ];
   // Couleurs des oreilles, du nez et de la queue : « Naturel », puis celles des persos et quelques autres.
+  // L'ordre ne bouge pas (un look enregistré garde son numéro) : les 12 premières des persos, Blanc, Noir, Rose, puis les
+  // couleurs de persos ajoutées après (art.js, à partir de Corail).
   const PAINT = [
     { label: "Naturel", body: "" },
-    ...window.WorldArt.COLORS,
+    ...window.WorldArt.COLORS.slice(0, 12),
     { label: "Blanc", body: "#f7f3ee" },
     { label: "Noir", body: "#25222b" },
     { label: "Rose", body: "#ffb3c7" },
+    ...window.WorldArt.COLORS.slice(15),
   ];
   const paint = (index, natural) => (index > 0 && PAINT[index]?.body) || natural;
 

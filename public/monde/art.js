@@ -21,6 +21,27 @@
     { label: "Gris", body: "#a3a9b3" },
     { label: "Nuit", body: "#3b3f4a" },
     { label: "Caramel", body: "#c07a45" },
+    // Les trois en plus des oreilles, du nez et de la queue (parts.js, PAINT), puis d'autres. Toujours ajouter à la fin :
+    // un look enregistré garde son numéro (et le serveur, LOOK.c dans bot/online/src/world.js, borne le nombre).
+    { label: "Blanc", body: "#f7f3ee" },
+    { label: "Noir", body: "#25222b" },
+    { label: "Rose", body: "#ffb3c7" },
+    { label: "Corail", body: "#ff8066" },
+    { label: "Pêche", body: "#ffb38a" },
+    { label: "Citron", body: "#e8ff6a" },
+    { label: "Menthe", body: "#8dffb8" },
+    { label: "Sapin", body: "#2f8f5b" },
+    { label: "Turquoise", body: "#2ec4b6" },
+    { label: "Ciel", body: "#9fd8ff" },
+    { label: "Marine", body: "#2a4a8a" },
+    { label: "Lavande", body: "#c3a6ff" },
+    { label: "Prune", body: "#7a2e6b" },
+    { label: "Fuchsia", body: "#e83fbf" },
+    { label: "Bordeaux", body: "#8a2232" },
+    { label: "Chocolat", body: "#6b4226" },
+    { label: "Sable", body: "#e0c48a" },
+    { label: "Kaki", body: "#8a8a4a" },
+    { label: "Ardoise", body: "#5f7488" },
   ];
   const HATS = [
     { label: "Aucun", short: "—" },
