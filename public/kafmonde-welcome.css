@@ -78,6 +78,7 @@ body.kmw-open { overflow: hidden; }
 .kmw.is-ready .kmw-hint { opacity: 1; }
 
 /* ---------- Le texte ---------- */
+.kmw-stage, .kmw-text, .kmw-actions { min-height: fit-content; }
 .kmw-text { display: grid; justify-items: center; gap: 6px; padding: 10px 22px 0; text-align: center; }
 .kmw-kicker { margin: 0; color: #ffe08a; font-size: .68rem; font-weight: 900; letter-spacing: .24em; }
 .kmw h2 { margin: 0; font-size: clamp(1.7rem, 8vw, 2.3rem); font-weight: 900; line-height: 1.02; letter-spacing: -.025em; background: linear-gradient(100deg, #ffe08a 0%, #ff9a3c 25%, #ff7ac8 48%, #fff 52%, #7fdcff 62%, #ffe08a 90%); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(255, 122, 200, .35)); }
@@ -91,7 +92,8 @@ body.kmw-open { overflow: hidden; }
 .kmw.is-ready .kmw-actions { transition-delay: .15s; }
 
 /* Cartes de nouveautés. */
-.kmw-cards { display: grid; grid-auto-columns: calc(100% - 64px); grid-auto-flow: column; gap: 12px; overflow-x: auto; padding: 4px 32px; scroll-padding: 0 32px; scroll-snap-type: x mandatory; scrollbar-width: none; outline: 0; }
+/* min-height : une zone qui défile peut sinon être écrasée par la grille quand l'écran manque de hauteur (texte coupé). */
+.kmw-cards { min-height: fit-content; display: grid; grid-auto-columns: calc(100% - 64px); grid-auto-flow: column; gap: 12px; overflow-x: auto; padding: 4px 32px; scroll-padding: 0 32px; scroll-snap-type: x mandatory; scrollbar-width: none; outline: 0; }
 .kmw-cards::-webkit-scrollbar { display: none; }
 .kmw-cards article { position: relative; display: grid; grid-template-columns: 44px 1fr; align-items: center; column-gap: 12px; min-height: 80px; padding: 13px 15px; overflow: hidden; border-radius: 20px; background: linear-gradient(135deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .025)); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); scroll-snap-align: start; }
 .kmw-cards article::before { position: absolute; inset: 0; content: ""; border-radius: inherit; padding: 1px; background: linear-gradient(120deg, rgba(255, 224, 138, .8), transparent 40%, transparent 60%, rgba(255, 122, 200, .7)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
