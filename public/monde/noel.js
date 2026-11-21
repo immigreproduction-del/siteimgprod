@@ -94,6 +94,9 @@
     piste: [{ x: 175, y: 652, h: 100, reach: 22 }],
     lac: [{ x: 1160, y: 618, h: 104, reach: 22 }],
     sommet: [{ x: 760, y: 470, h: 72, reach: 22, open: true, fixed: true }],
+    // Le Chalet (en 2,5D) : dans le coin entre le bout du comptoir et la fenêtre du bas, contre le mur sous la
+    // mezzanine (la lanterne du mur, au-dessus, se sert avec ↑).
+    chalet: [{ x: 684, y: 509, h: 86, reach: 22, open: true, fixed: true }],
   };
 
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
@@ -149,6 +152,9 @@
     sommet: [{ at: [[392, 252], [430, 256], [468, 252]] }],
     // Le Télésiège : les bras des deux pylônes.
     telesiege: [{ at: [[178, 74], [255, 82], [330, 74]] }, { at: [[772, 370], [842, 378], [912, 370]] }],
+    // Le Chalet : sous le bord de la mezzanine (pas sur la rambarde : elle repasse devant), et en haut du mur du
+    // coin bouffe.
+    chalet: [{ at: [[604, 343], [750, 346], [896, 346], [1040, 346], [1180, 343]] }, { at: [[180, 154], [345, 158], [512, 154]] }],
   };
 
   // Dehors : la neige qui tombe (melt : les flocons fondent entre ces deux hauteurs) et la neige tenue au
