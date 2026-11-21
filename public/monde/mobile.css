@@ -242,3 +242,9 @@ html.is-phone :is(.monde-help-key, .monde-help-2d, .monde-help-kbd) { display: n
 html.is-phone.is-land .mhud-peek:not([hidden]) { position: fixed; top: calc(max(6px, var(--m-safe-t)) + 50px); right: 0; left: 0; z-index: 8; display: block; width: max-content; max-width: min(480px, calc(100vw - 170px)); margin: 0 auto; padding: 6px 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: rgba(13, 10, 22, .82); color: var(--text); font-size: 13px; line-height: 1.3; text-align: left; text-overflow: ellipsis; white-space: nowrap; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 html.is-phone.is-land .mhud-peek.is-in { animation: mhud-peek 4.5s ease forwards; }
 @keyframes mhud-peek { 0% { opacity: 0; transform: translateY(-8px); } 6%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+/* Debout, la barre du haut manquait de place pour le nom du lieu (« KAFÉ CH… ») : faim et soif en pastilles
+   étroites (l'icône sur sa jauge), et le nom rapetisse un peu avant d'être coupé. */
+html.is-phone.is-port .mhud-stats .monde-need:not(.monde-bag) { flex-direction: column; justify-content: center; gap: 3px; width: 34px; padding: 0; }
+html.is-phone.is-port .mhud-stats .monde-need:not(.monde-bag) svg { width: 13px; height: 13px; }
+html.is-phone.is-port .mhud-stats .monde-need-bar { width: 20px; height: 4px; }
+html.is-phone.is-port .mhud-place b { font-size: clamp(13px, 4.1vw, 16px); }

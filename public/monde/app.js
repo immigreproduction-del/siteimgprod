@@ -2189,7 +2189,10 @@
     const x = (event.clientX - rect.left) / world.scale;
     const y = (event.clientY - rect.top) / world.scale;
     // Jusqu'en haut de la tête (les persos dessinés peuvent être plus grands que l'œuf).
-    const hit = people().filter((person) => !person.isMe && Math.abs(person.body.x - x) < 32 && y < person.body.y + 6 && y > person.body.y - Math.max(72, (window.WorldPersos?.height(person) || 0) + 8))
+    // Au doigt, sur un petit écran, un perso fait 15 px de large : on vise large (26 px à l'écran au moins), pseudo compris.
+    const reach = Math.max(32, TOUCH ? 26 / world.scale : 0);
+    const above = TOUCH ? 30 : 8;
+    const hit = people().filter((person) => !person.isMe && Math.abs(person.body.x - x) < reach && y < person.body.y + 6 && y > person.body.y - Math.max(72, (window.WorldPersos?.height(person) || 0) + above))
       .sort((left, right) => Math.abs(left.body.x - x) - Math.abs(right.body.x - x))[0];
     // Un clic sur le comptoir ou le barman, quand on est au bar : la carte.
     const bar = world.map?.bar;
