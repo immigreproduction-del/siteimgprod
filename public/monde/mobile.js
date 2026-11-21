@@ -152,6 +152,41 @@
     if (orient === "land" && $("#mondeHistory").hidden && root.classList.contains("m-chat") && !typing()) { root.classList.remove("m-chat"); sync(); }
   }).observe($("#mondeHistory"), { attributes: true, attributeFilter: ["hidden"] });
 
+  // Couché, tchat fermé : un nouveau message s'affiche quelques secondes sous la barre du haut (un appui ouvre le tchat).
+  const history = $("#mondeHistory");
+  const peek = document.createElement("button");
+  peek.type = "button";
+  peek.className = "mhud-peek";
+  peek.hidden = true;
+  peek.setAttribute("aria-label", "Ouvrir le tchat");
+  root.append(peek);
+  let peekTimer = 0;
+  peek.addEventListener("click", () => { peek.hidden = true; ACTIONS.chat(); });
+  history && new MutationObserver((records) => {
+    if (orient !== "land" || root.classList.contains("m-chat") || root.classList.contains("m-sheet")) return;
+    // Une ligne ajoutée (pas tout le fil redessiné, en changeant de lieu), et un message, pas une ligne du lieu.
+    const record = records.findLast((entry) => entry.addedNodes.length === 1 && !entry.removedNodes.length);
+    const line = record?.addedNodes[0];
+    if (line?.nodeType !== 1 || line.classList.contains("is-system") || !line.textContent.trim()) return;
+    const copy = line.cloneNode(true);
+    // Les pseudos (des boutons dans le fil) deviennent du texte, avec leur couleur.
+    copy.querySelectorAll("button").forEach((button) => {
+      const span = document.createElement("span");
+      span.className = button.className;
+      span.style.cssText = button.style.cssText;
+      span.append(...button.childNodes);
+      button.replaceWith(span);
+    });
+    copy.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+    peek.replaceChildren(...copy.childNodes);
+    peek.hidden = false;
+    peek.classList.remove("is-in");
+    void peek.offsetWidth;
+    peek.classList.add("is-in");
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => { peek.hidden = true; }, 4500);
+  }).observe(history, { childList: true });
+
   // En train d'écrire : la manette et les onglets laissent la place au clavier.
   document.addEventListener("focusin", () => { if (typing()) html.classList.add("m-typing"); });
   document.addEventListener("focusout", () => setTimeout(() => {
