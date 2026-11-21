@@ -2635,6 +2635,19 @@
     }
     localStorage.setItem("immigre-app-launched", "1");
     if (!knownDevice) { localStorage.setItem(key, "1"); return; }
+    // Le Kafmonde sur téléphone (3.1) : qui n'a jamais vu la fenêtre de la V3 (APK pas mis à jour depuis) la voit
+    // d'abord, puis celle du Kafmonde s'enchaîne. Les autres n'ont que celle du Kafmonde.
+    if (version.startsWith("3.1") && window.ImmigreKafmondeWelcome) {
+      localStorage.setItem(key, "1");
+      document.body.classList.remove("app-intro-welcome-open");
+      const v3Key = "immigre-app-content-update-3.0.0-welcome";
+      const kafmonde = () => window.ImmigreKafmondeWelcome.open(config);
+      if (localStorage.getItem(v3Key) !== "1" && window.ImmigreV3Welcome) {
+        localStorage.setItem(v3Key, "1");
+        window.ImmigreV3Welcome.open({}, () => setTimeout(kafmonde, 250));
+      } else kafmonde();
+      return;
+    }
     if (version.startsWith("3") && window.ImmigreV3Welcome) {
       localStorage.setItem(key, "1");
       document.body.classList.remove("app-intro-welcome-open");
@@ -2771,9 +2784,15 @@
           if (config.mandatory) {
             document.documentElement.dataset.updateBlocked = "1";
             modal.classList.add("is-v3-teaser");
-            $("#hubNativeUpdateVersion").textContent = "LA V3 ARRIVE";
-            $("#hubNativeUpdateTitle").textContent = "Mets à jour pour découvrir la V3";
-            $("#hubNativeUpdateNotes").textContent = "Une toute nouvelle Immigré App t’attend : tout a été repensé. Installe la mise à jour pour l’ouvrir.";
+            // Déjà passé par la V3 : la bande-annonce parle du Kafmonde sur téléphone. Sinon, de la V3 (puis du Kafmonde).
+            const sawV3 = localStorage.getItem("immigre-app-content-update-3.0.0-welcome") === "1";
+            const digit = modal.querySelector(".hub-update-teaser-digit");
+            if (digit) digit.textContent = sawV3 ? "K" : "3";
+            $("#hubNativeUpdateVersion").textContent = sawV3 ? "LE KAFMONDE ARRIVE" : "LA V3 ARRIVE";
+            $("#hubNativeUpdateTitle").textContent = sawV3 ? "Mets à jour pour jouer au Kafmonde" : "Mets à jour pour découvrir la V3";
+            $("#hubNativeUpdateNotes").textContent = sawV3
+              ? "Le Kafmonde s’ouvre à tous, pensé pour ton téléphone. Installe la mise à jour pour y entrer."
+              : "Une toute nouvelle Immigré App t’attend, et le Kafmonde avec. Installe la mise à jour pour l’ouvrir.";
           } else {
             $("#hubNativeUpdateVersion").textContent = `Version ${config.versionName || config.versionCode}`;
             $("#hubNativeUpdateNotes").textContent = config.message || "Cette mise à jour est nécessaire pour continuer à utiliser Immigré App.";

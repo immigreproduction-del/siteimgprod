@@ -19,7 +19,8 @@
 
   let root = null;
 
-  function open(config = {}) {
+  // done : appelé une fois la fenêtre fermée (la fenêtre suivante, celle du Kafmonde, s'enchaîne dessus).
+  function open(config = {}, done) {
     if (root) return;
     const quiet = reduced();
     root = document.createElement("div");
@@ -93,6 +94,7 @@
         root = null;
         document.body.classList.remove("v3w-open");
         then?.();
+        done?.();
       }, quiet ? 150 : 1100);
     };
     const onKey = (event) => { if (event.key === "Escape") close(); };

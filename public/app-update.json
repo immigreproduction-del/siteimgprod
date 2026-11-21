@@ -1,22 +1,22 @@
 {
-  "versionCode": 24,
-  "versionName": "2.0.4",
+  "versionCode": 26,
+  "versionName": "2.0.6",
   "mandatory": true,
-  "apkUrl": "/assets/downloads/Immigre-App-v2.0.4.apk",
-  "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v2.0.4.apk",
-  "message": "V2.0.4 : les Kapsules s'ouvrent directement sur l'appareil photo, comme sur Instagram.",
-  "contentVersion": "3.0.0-welcome",
-  "contentLabel": "VERSION 3 · LA REFONTE",
-  "contentTitle": "Bienvenue dans la V3",
-  "contentMessage": "La refonte totale. Tout a été repensé, du premier écran au dernier bouton.",
+  "apkUrl": "/assets/downloads/Immigre-App-v2.0.6.apk",
+  "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v2.0.6.apk",
+  "message": "V2.0.6 : le Kafmonde arrive sur ton téléphone, en plein écran, avec le clavier et le bouton retour qui suivent.",
+  "contentVersion": "3.1.0-kafmonde",
+  "contentLabel": "LE KAFMONDE · SUR TON TÉLÉPHONE",
+  "contentTitle": "Le Kafmonde dans ta poche",
+  "contentMessage": "Le monde de la kommu s’ouvre à tout le monde, sur Android comme sur iPhone. Balade-toi, tchatte, danse, où que tu sois.",
   "contentNotes": [
-    "Refonte totale de tous les écrans",
-    "Kapsules : tes moments visibles 24 h",
-    "QVGDK en studio TV, Kafblindtest néon",
-    "Lecteur V3 et nouveau mode soirée",
-    "Navigation au swipe, 6 nouvelles missions"
+    "Le Kafmonde ouvert à tous, sur Android et iPhone",
+    "Écran pensé pour le téléphone, debout ou couché",
+    "Mode Qualité ou Performance au choix",
+    "Couleur de pseudo et petit téléphone à côté du nom",
+    "Le son dès l’entrée, Immigré FM sur iPhone"
   ],
-  "contentImage": "/assets/announcements/immigre-app-v2-celebration.png",
-  "contentImageAlt": "Célébration de la V2 d’Immigré App",
-  "contentActionLabel": "Voir le patch complet de la V3"
+  "contentImage": "/assets/app-preview/kafmonde-banner.webp",
+  "contentImageAlt": "Le Kafmonde",
+  "contentActionLabel": "Entrer dans le Kafmonde"
 }

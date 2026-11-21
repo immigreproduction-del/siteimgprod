@@ -74,9 +74,32 @@
       const element = new Audio(silentUrl);
       return element.play().then(() => { element.pause(); players.push({ element, source: null, blessed: true }); });
     });
+    // Et les deux d'Immigré FM (voir radio) : l'un pour le mixage (crossOrigin), l'autre joué tel quel.
+    for (const kind of ["graph", "direct"]) {
+      if (radioPlayers[kind]) continue;
+      const element = new Audio();
+      if (kind === "graph") element.crossOrigin = "anonymous";
+      element.src = silentUrl;
+      tries.push(element.play().then(() => { element.pause(); radioPlayers[kind] ||= { element, source: null, gain: null }; }));
+    }
     // Refusé (ce geste ne comptait pas pour le navigateur) : on réessaiera au suivant.
     Promise.allSettled(tries).then(() => { blessing = false; });
   }
+
+  // Ouvert depuis l'app Immigré Prod (kafmonde-app.js) : l'app a démarré le son pendant le toucher qui a ouvert le
+  // Kafmonde (un toucher dans l'app ne compte pas pour cette page, sur iPhone). On prend son contexte et ses lecteurs :
+  // tout joue dès l'arrivée, sans devoir d'abord bouger ou sauter.
+  const radioPlayers = { graph: null, direct: null };
+  let hostContext = null;
+  try {
+    const host = window.parent !== window ? window.parent.ImmigreKafmondeAudio?.take?.(window) : null;
+    if (host) {
+      hostContext = host.context;
+      host.players.forEach((element) => players.push({ element, source: null, blessed: true }));
+      if (host.radio.graph) radioPlayers.graph = { element: host.radio.graph, source: null, gain: null };
+      if (host.radio.direct) radioPlayers.direct = { element: host.radio.direct, source: null, gain: null };
+    }
+  } catch {}
 
   function unlock(event) {
     // iPhone en mode silencieux : sans ça, tout le son du web est coupé (Safari 16.4+).
@@ -85,7 +108,7 @@
     if (!audio) {
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) return;
-      audio = new Context();
+      audio = hostContext && hostContext.state !== "closed" ? hostContext : new Context();
       muffle = audio.createBiquadFilter();
       muffle.type = "lowpass";
       muffle.frequency.value = 20000;
@@ -2594,7 +2617,8 @@
           .filter((track) => /^https:\/\/soundcloud\.com\//.test(track.srcUrl || "") && Number(track.durationMs) > 30000)
           .sort((a, b) => String(a.soundcloudId).localeCompare(String(b.soundcloudId), "en", { numeric: true }));
         if (tracks.length < 2) return;
-        PLAYLIST = tracks.map((track) => [track.srcUrl, Number(track.durationMs)]);
+        // [page SoundCloud, durée, flux direct (/api/audio), format du flux (mp3 ou hls), titre]
+        PLAYLIST = tracks.map((track) => [track.srcUrl, Number(track.durationMs), track.streamUrl || "", track.streamFormat || "", track.title || ""]);
         LOOP = PLAYLIST.reduce((sum, [, ms]) => sum + ms, 0);
         order = null;
       })
@@ -2644,7 +2668,18 @@
     return { index: 0, at: 0 };
   }
 
+  // Immigré FM sur iPhone : le lecteur SoundCloud intégré (une iframe) ne s'y lance pas sans un toucher dans l'iframe même,
+  // et iOS ignore son volume. On y joue donc le flux du morceau (/api/audio, le même que le lecteur de l'app) dans nos lecteurs
+  // déjà « bénis » : un mp3 passe par le mixage (le volume suit la distance à l'antenne), un flux HLS (que le mixage de
+  // Safari rendrait muet) joue tel quel et se coupe quand on s'éloigne.
+  // ?radio-native : le même mode ailleurs, pour l'essayer.
+  const NATIVE_RADIO = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+    || new URLSearchParams(location.search).has("radio-native");
+
   const radio = {
+    native: NATIVE_RADIO,
+    current: null,
+    retriedAt: 0,
     unlocked: false,
     level: 0,
     frame: null,
@@ -2663,19 +2698,27 @@
     // Niveau voulu (0 = loin de toute antenne, 1 = au pied), appelé à chaque image.
     set(level) {
       this.level = level;
-      if (level > 0.01 && settings.radioVolume > 0 && !settings.muted && this.unlocked) {
+      // iPhone, flux HLS : son volume ne baisse pas (iOS l'ignore) ; on ne l'entend donc que vraiment près d'une antenne.
+      const hearing = this.native && this.current && this.current === radioPlayers.direct ? 0.12 : 0.01;
+      if (level > hearing && settings.radioVolume > 0 && !settings.muted && this.unlocked) {
         this.quietSince = 0;
         this.ensure();
         if (this.ready) this.tune();
       } else if (this.playing) {
         if (!this.quietSince) this.quietSince = performance.now();
-        else if (performance.now() - this.quietSince > 4000) this.widget.pause();
+        else if (performance.now() - this.quietSince > 4000) this.pause();
       }
       this.refresh();
     },
 
     // Se cale sur la grille : bon titre, bonne seconde. Vérifié toutes les 5 s au plus (1 s tant que ça ne joue pas).
+    pause() {
+      if (this.native) this.current?.element.pause();
+      else this.widget?.pause();
+    },
+
     tune(force = false) {
+      if (this.native) { this.tuneNative(force); return; }
       if (this.switching) return;
       const moment = performance.now();
       if (!force && moment - this.checkedAt < (this.playing ? 5000 : 1000)) return;
@@ -2722,9 +2765,90 @@
       });
     },
 
+    // Le même calage que tune(), avec nos lecteurs : bon morceau, bonne seconde, vérifié toutes les 5 s (1 s s'il ne joue pas).
+    tuneNative(force) {
+      const moment = performance.now();
+      if (!force && moment - this.checkedAt < (this.playing ? 5000 : 1000)) return;
+      this.checkedAt = moment;
+      const { index, at } = onAirNow();
+      const entry = PLAYLIST[index];
+      if (!entry?.[2]) return;
+      const player = radioPlayers[entry[3] === "mp3" ? "graph" : "direct"];
+      if (!player) return;
+      const { element } = player;
+      if (index !== this.track || player !== this.current) {
+        if (this.current && this.current !== player) this.current.element.pause();
+        this.track = index;
+        this.current = player;
+        this.playing = false;
+        this.lastPosition = null;
+        this.listen(player);
+        if (player === radioPlayers.graph && !player.source && audio) {
+          player.source = audio.createMediaElementSource(element);
+          player.gain = audio.createGain();
+          player.gain.gain.value = 0;
+          player.source.connect(player.gain);
+          player.gain.connect(audio.destination);
+        }
+        element.src = entry[2];
+        element.preload = "auto";
+        // On arrive en cours de morceau, comme à la vraie radio.
+        element.addEventListener("loadedmetadata", () => {
+          const live = onAirNow();
+          if (live.index === this.track) { try { element.currentTime = live.at / 1000; } catch {} }
+        }, { once: true });
+        this.sentVolume = -1;
+        this.refresh();
+        element.play().catch(() => {});
+        if (entry[4] && entry[4] !== this.title) { this.title = entry[4]; this.onTitle?.(entry[4]); }
+        return;
+      }
+      if (element.paused) { element.play().catch(() => {}); return; }
+      // Rattrape le direct seulement si l'écart dépasse 6 s, et pas plus d'une fois toutes les 20 s (chaque saut recharge).
+      if (element.readyState < 2 || element.seeking) return;
+      const drift = Math.abs(element.currentTime * 1000 - at);
+      if (drift > 6000 && moment - (this.seekedAt || 0) > 20000) {
+        try { element.currentTime = at / 1000; } catch {}
+        this.seekedAt = moment;
+      }
+    },
+
+    // Les événements d'un de nos lecteurs, branchés une fois.
+    listen(player) {
+      if (player.listening) return;
+      player.listening = true;
+      const { element } = player;
+      element.addEventListener("playing", () => { if (this.current === player) { this.playing = true; this.refresh(); } });
+      element.addEventListener("pause", () => { if (this.current === player) this.playing = false; });
+      element.addEventListener("ended", () => {
+        if (this.current !== player) return;
+        this.playing = false;
+        this.track = -1;
+        setTimeout(() => this.tune(true), 300);
+      });
+      // Le lien du flux a expiré (ils ne durent qu'un temps) : on relit le catalogue, une fois par minute au plus.
+      element.addEventListener("error", () => {
+        if (this.current !== player || !element.getAttribute("src") || element.src.startsWith("blob:")) return;
+        this.playing = false;
+        this.track = -1;
+        const moment = performance.now();
+        if (moment - this.retriedAt < 60000) return;
+        this.retriedAt = moment;
+        catalog = null;
+        loadCatalog().then(() => this.tune(true));
+      });
+    },
+
     refresh() {
       if (!this.ready || this.switching) return;
       const out = settings.muted ? 0 : this.level ** 1.3 * settings.radioVolume ** 1.4 * (underwater ? 0.35 : 1);
+      if (this.native) {
+        const player = this.current;
+        if (!player) return;
+        if (player.gain && audio) player.gain.gain.setTargetAtTime(out, audio.currentTime, 0.15);
+        else player.element.volume = Math.max(0, Math.min(1, out));
+        return;
+      }
       const volume = Math.round(out * 100);
       if (Math.abs(volume - this.sentVolume) >= 2 || (volume === 0) !== (this.sentVolume === 0)) {
         this.sentVolume = volume;
@@ -2734,6 +2858,13 @@
 
     ensure() {
       if (this.loading) return;
+      if (this.native) {
+        this.loading = loadCatalog().then(() => {
+          this.ready = true;
+          if (this.level > 0.01) this.tune(true);
+        });
+        return;
+      }
       this.loading = Promise.all([loadScript("https://w.soundcloud.com/player/api.js"), loadCatalog()]).then(() => {
         const frame = document.createElement("iframe");
         frame.allow = "autoplay";

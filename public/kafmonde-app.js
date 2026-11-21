@@ -4,9 +4,8 @@
 // Sur Android, on passe aussi l'écran en plein écran et on tente de le coucher (paysage) ; l'iPhone ne le
 // permet pas : le Kafmonde demande lui-même de tourner le téléphone.
 (() => {
-  // Phase de test : seuls Luigi et Misty voient le Kafmonde dans l'app (mêmes comptes que les testeurs de QVGDK).
-  // Pour l'ouvrir à tous : PUBLIC = true.
-  const PUBLIC = false;
+  // Ouvert à tous depuis l'APK 2.0.6. PUBLIC = false le remet en test : seuls les comptes de TESTERS le voient.
+  const PUBLIC = true;
   const TESTERS = new Set(["luigi", "louisdegigi", "misty"]);
   const normalize = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
   let allowed = PUBLIC;
@@ -107,9 +106,76 @@
     statusHidden = false;
     document.documentElement.style.overflow = "";
     document.documentElement.classList.remove("kafmonde-open");
+    releaseAudio();
     release();
     if (!fromHistory && history.state?.kafmonde) history.back();
   }
+
+  // ---------- Le son dès l'entrée ----------
+  // Sur iPhone, une page ne peut jouer du son qu'après un toucher dans cette page même. Le toucher qui ouvre le Kafmonde
+  // (Qualité / Performance) a lieu ici, dans l'app : c'est donc ici, pendant ce geste, qu'on démarre le son (un contexte
+  // audio) et qu'on « bénit » quelques lecteurs en jouant un silence. Le Kafmonde les prend en arrivant
+  // (ImmigreKafmondeAudio.take, monde/sound.js) : musiques, ambiances et Immigré FM partent sans qu'on ait à bouger.
+  let hostAudio = null;
+  let silentUrl = "";
+  function silence() {
+    if (silentUrl) return silentUrl;
+    const samples = 800;
+    const view = new DataView(new ArrayBuffer(44 + samples * 2));
+    const text = (at, value) => [...value].forEach((char, i) => view.setUint8(at + i, char.charCodeAt(0)));
+    text(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); text(8, "WAVEfmt "); view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 16000, true);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, "data"); view.setUint32(40, samples * 2, true);
+    silentUrl = URL.createObjectURL(new Blob([view], { type: "audio/wav" }));
+    return silentUrl;
+  }
+  function prepareAudio() {
+    releaseAudio();
+    try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch {}
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    try {
+      const context = new Context();
+      context.resume?.().catch(() => {});
+      const tick = context.createBufferSource();
+      tick.buffer = context.createBuffer(1, 1, 22050);
+      tick.connect(context.destination);
+      tick.start(0);
+      // Six lecteurs pour les musiques et les ambiances, deux pour Immigré FM (l'un passe par le mixage du jeu et
+      // doit donc être en mode « crossOrigin », l'autre joue tel quel).
+      const bless = (cross) => {
+        const element = new Audio();
+        if (cross) element.crossOrigin = "anonymous";
+        element.src = silence();
+        const player = { element, blessed: false };
+        element.play().then(() => { element.pause(); player.blessed = true; }).catch(() => {});
+        return player;
+      };
+      hostAudio = { context, players: Array.from({ length: 6 }, () => bless(false)), radio: { graph: bless(true), direct: bless(false) } };
+    } catch { hostAudio = null; }
+  }
+  function releaseAudio() {
+    if (!hostAudio) return;
+    const { context, players, radio } = hostAudio;
+    hostAudio = null;
+    for (const player of [...players, radio.graph, radio.direct]) { try { player.element.pause(); player.element.removeAttribute("src"); player.element.load(); } catch {} }
+    try { context.close(); } catch {}
+  }
+  window.ImmigreKafmondeAudio = {
+    // Appelé par le Kafmonde (dans le cadre) à son chargement. Une seule fois : un rechargement du jeu repart de zéro.
+    take(win) {
+      if (!hostAudio || hostAudio.taken || !frame || win !== frame.contentWindow) return null;
+      hostAudio.taken = true;
+      // Le jeu quitte la page (fermé, rechargé) : tout ce qu'il jouait s'arrête avec.
+      win.addEventListener("pagehide", releaseAudio, { once: true });
+      const ready = (player) => (player.blessed ? player.element : null);
+      return {
+        context: hostAudio.context,
+        players: hostAudio.players.map(ready).filter(Boolean),
+        radio: { graph: ready(hostAudio.radio.graph), direct: ready(hostAudio.radio.direct) },
+      };
+    },
+  };
 
   // Avant d'entrer : Qualité (téléphone récent) ou Performance (vieux téléphone). Le dernier choix est mis en avant,
   // et le Kafmonde le garde (?rendu=, monde/app.js) ; il se change aussi dans Menu › Son et réglages.
@@ -152,6 +218,7 @@
     if (frame || !allowed) return;
     // Sur ordinateur (le site, pas l'app), autant ouvrir la vraie page : plus de place, et l'appli Windows.
     if (!matchMedia("(pointer: coarse)").matches && !/Capacitor|wv\)/i.test(navigator.userAgent)) { location.href = "/monde/"; return; }
+    prepareAudio();
     void immerse();
     frame = document.createElement("iframe");
     frame.src = rendu ? `/monde/?rendu=${rendu}` : "/monde/";
