@@ -339,7 +339,7 @@
     });
     const start = arrival(world.map, spawn || world.map.spawn);
     const before = world.me;
-    world.me = character({ id: "me", name: before?.name, avatar: before?.avatar, look: world.look, xp: before?.xp }, { x: start.x, y: start.y, d: start.d || 1 });
+    world.me = character({ id: "me", name: before?.name, avatar: before?.avatar, look: world.look, xp: before?.xp, mob: TOUCH }, { x: start.x, y: start.y, d: start.d || 1 });
     world.me.isMe = true;
     // Un point d'arrivée peut nous poser assis (à la fenêtre du train qui entre en gare) : « hello » le dit déjà.
     if (start.sit) Object.assign(world.me.body, { sit: true, ground: zoneFloor(start) });
@@ -1459,17 +1459,36 @@
   function buildLayers() {
     if (!world.map) return;
     const ratio = world.scale * world.dpr;
+    // Safari (iPhone) a un budget de mémoire pour toutes les toiles : on rend tout de suite celle des anciens
+    // calques au lieu d'attendre le ménage du navigateur, sinon les nouveaux restent vides (le décor manquait).
+    releaseLayers();
     const layer = (paint) => {
       if (!paint) return null;
       const surface = document.createElement("canvas");
       surface.width = Math.round(W * ratio);
       surface.height = Math.round(H * ratio);
       const layerCtx = surface.getContext("2d");
+      // Budget dépassé quand même : pas de calque, le décor sera peint directement à chaque image (paintLayer).
+      if (!layerCtx) { surface.width = surface.height = 0; return { paint }; }
       layerCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
       paint(layerCtx, W, H);
       return surface;
     };
     world.layers = { sky: layer(world.map.paintSky), back: layer(world.map.paintBack), front: layer(world.map.paintFront) };
+  }
+  function releaseLayers() {
+    for (const surface of Object.values(world.layers || {})) if (surface?.getContext) { surface.width = 0; surface.height = 0; }
+    world.layers = null;
+  }
+  // Un calque (toile toute prête) ou, faute de place, sa peinture refaite sur la toile.
+  function paintLayer(layer, target = ctx) {
+    if (!layer) return;
+    if (layer.getContext) { target.drawImage(layer, 0, 0); return; }
+    const ratio = world.scale * world.dpr;
+    target.save();
+    target.setTransform(ratio, 0, 0, ratio, 0, 0);
+    layer.paint(target, W, H);
+    target.restore();
   }
 
   // Calques de travail de la taille de la toile, vidés à chaque fois qu'on les reprend.
@@ -1495,12 +1514,12 @@
     // Le ciel est peint à la fin, par-dessous le décor (WorldSky.backdrop) : on part d'une toile vide.
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (world.layers?.sky) {
-      ctx.drawImage(world.layers.sky, 0, 0);
+      paintLayer(world.layers.sky);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       world.map.animateSky?.(ctx, clock());
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
-    if (world.layers?.back) ctx.drawImage(world.layers.back, 0, 0);
+    paintLayer(world.layers?.back);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const crowd = [...people(), ...(world.habitants || [])];
     world.map.animate?.(ctx, clock(), crowd);
@@ -1568,12 +1587,12 @@
     drawEffects(now);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (world.layers?.front) {
-      ctx.drawImage(world.layers.front, 0, 0);
+      paintLayer(world.layers.front);
       // Caché derrière le décor de devant : ce bout-là n'a pas à repasser devant les lumières.
       if (lit) {
         peopleCtx.setTransform(1, 0, 0, 1, 0, 0);
         peopleCtx.globalCompositeOperation = "destination-out";
-        peopleCtx.drawImage(world.layers.front, 0, 0);
+        paintLayer(world.layers.front, peopleCtx);
         peopleCtx.globalCompositeOperation = "source-over";
       }
     }

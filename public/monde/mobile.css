@@ -177,15 +177,17 @@ html.is-phone.is-land :is(.mtab-menu, .mtab-chat) { top: max(8px, var(--m-safe-t
 html.is-phone.is-land :is(.mtab-plan, .mtab-emotes) { top: calc(max(8px, var(--m-safe-t)) + 60px); }
 html.is-phone.is-land :is(.mtab-friends, .mtab-bag) { top: calc(max(8px, var(--m-safe-t)) + 120px); }
 html.is-phone.is-land .mtab-look { display: none; }
-/* La manette dans les coins bas : ◀ ▶ à gauche ; ↑ sur ↓ et un grand Sauter à droite. */
+/* La manette dans les coins bas : ◀ ▶ à gauche ; ↑ sur ↓ et Sauter à droite. */
 html.is-phone.is-land .monde-move { position: fixed; right: 0; bottom: 0; left: 0; z-index: 7; padding: 0 max(12px, var(--m-safe-r)) max(12px, var(--m-safe-b)) max(12px, var(--m-safe-l)); pointer-events: none; align-items: flex-end; }
 html.is-phone.is-land .monde-move-side { pointer-events: auto; }
-html.is-phone.is-land .monde-move button { width: 66px; height: 62px; background: rgba(28, 20, 46, .72); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-html.is-phone.is-land .monde-move-side:last-child { display: grid; grid-template: "up jump" 54px "down jump" 54px / 58px 86px; gap: 8px; }
+html.is-phone.is-land .monde-move button { width: 60px; height: 56px; background: rgba(28, 20, 46, .72); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+/* Sauter : un rond doré, à côté de ↑ ↓ (plus le gros pavé, qui mangeait le coin de l'écran). */
+html.is-phone.is-land .monde-move-side:last-child { display: grid; grid-template: "up jump" 48px "down jump" 48px / 54px 72px; gap: 6px 10px; align-items: center; }
 html.is-phone.is-land .monde-move-side:last-child button { width: auto; height: auto; }
+html.is-phone.is-land .monde-move-side:last-child .monde-move-jump { width: 72px; height: 72px; border-radius: 50%; font-size: 13px; letter-spacing: .04em; }
 html.is-phone.is-land .monde-move [data-key="up"] { grid-area: up; }
 html.is-phone.is-land .monde-move [data-key="down"] { grid-area: down; }
-html.is-phone.is-land .monde-move .monde-move-jump { grid-area: jump; border-radius: 22px; background: linear-gradient(180deg, rgba(255, 226, 122, .92), rgba(255, 184, 28, .92)); }
+html.is-phone.is-land .monde-move .monde-move-jump { grid-area: jump; background: linear-gradient(180deg, rgba(255, 226, 122, .92), rgba(255, 184, 28, .92)); }
 html.is-phone.is-land .monde-action { position: fixed; right: auto; bottom: max(14px, var(--m-safe-b)); left: 50%; z-index: 8; transform: translateX(-50%); }
 html.is-phone.is-land .monde-status, html.is-phone.is-land .monde-net { top: calc(max(6px, var(--m-safe-t)) + 48px); }
 html.is-phone.is-land .monde-net { right: auto; left: 50%; transform: translateX(-50%); }

@@ -2145,6 +2145,23 @@
       ctx.fillText(name, x, head - 9);
     }
     const nameWidth = ctx.measureText(name).width;
+    // Joueur sur téléphone : un petit téléphone à droite du pseudo (comme le 📱 du tchat).
+    if (person.mob && (!namesHidden || person.isMe || selected)) {
+      const px = x + nameWidth / 2 + 5;
+      const py = head - 17;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(px, py, 11, 16, 2.5) : ctx.rect(px, py, 11, 16);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(30, 20, 40, .9)";
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.fillStyle = "#4a3a7a";
+      ctx.fillRect(px + 2, py + 2, 7, 10);
+      ctx.fillStyle = "#4a3a7a";
+      ctx.fillRect(px + 4, py + 13, 3, 1.5);
+      ctx.lineWidth = 3.5;
+    }
     if (selected) {
       ctx.fillStyle = "#ffd32e";
       ctx.fillRect(x - nameWidth / 2, head - 1, nameWidth, 2);

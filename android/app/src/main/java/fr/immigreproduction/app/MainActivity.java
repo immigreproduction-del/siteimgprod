@@ -12,6 +12,7 @@ import com.getcapacitor.BridgeActivity;
 import fr.immigreproduction.app.audio.ImmigreAudioPlugin;
 import fr.immigreproduction.app.files.ImmigreFilesPlugin;
 import fr.immigreproduction.app.notifications.ImmigreNotificationsPlugin;
+import fr.immigreproduction.app.screen.ImmigreScreenPlugin;
 import fr.immigreproduction.app.update.ImmigreUpdatePlugin;
 
 public class MainActivity extends BridgeActivity {
@@ -21,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ImmigreFilesPlugin.class);
         registerPlugin(ImmigreNotificationsPlugin.class);
         registerPlugin(ImmigreUpdatePlugin.class);
+        registerPlugin(ImmigreScreenPlugin.class);
         super.onCreate(savedInstanceState);
 
         WebView webView = getBridge().getWebView();

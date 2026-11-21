@@ -32,6 +32,7 @@
     try { screen.orientation?.unlock?.(); } catch {}
     try { if (document.fullscreenElement) document.exitFullscreen?.(); } catch {}
     try { statusBar?.show?.(); } catch {}
+    try { nativeScreen?.setImmersive?.({ enabled: false }); } catch {}
   }
 
   // Les barres du téléphone (heure, notifications, boutons ◁ ○ □) se dessinent par-dessus l'app. Une iframe ne
@@ -40,8 +41,17 @@
   // et si le WebView ne donne aucune marge, on réserve la place de la barre de navigation.
   const androidApp = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
   const statusBar = androidApp ? window.Capacitor?.Plugins?.StatusBar : null;
+  // APK 2.0.5 et plus : vrai plein écran (barre d'état et boutons ◁ ○ □ cachés, un glissement les rappelle) et la
+  // vraie place des barres. On garde quand même la marge de la barre de navigation : quand elle revient, elle ne
+  // tombe pas sur les boutons du jeu.
+  const nativeScreen = androidApp && window.Capacitor?.isPluginAvailable?.("ImmigreScreen") ? window.Capacitor.Plugins.ImmigreScreen : null;
+  let nativeInsets = null;
   let statusHidden = false;
   function measureInsets() {
+    if (nativeInsets) {
+      const n = nativeInsets;
+      return { top: n.cutoutTop || 0, right: Math.max(n.navRight || 0, n.cutoutRight || 0), bottom: n.navBottom || 0, left: Math.max(n.navLeft || 0, n.cutoutLeft || 0) };
+    }
     const probe = document.createElement("div");
     probe.style.cssText = "position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
     document.body.append(probe);
@@ -68,7 +78,12 @@
   function shareInsetsSoon() {
     clearTimeout(insetTimer);
     // Après une rotation, les marges arrivent un peu après le redimensionnement.
-    insetTimer = setTimeout(() => { shareInsets(); insetTimer = setTimeout(shareInsets, 400); }, 120);
+    insetTimer = setTimeout(() => { refreshNative().then(shareInsets); insetTimer = setTimeout(() => refreshNative().then(shareInsets), 400); }, 120);
+  }
+  // Les barres changent de côté en tournant le téléphone : on redemande leur place.
+  function refreshNative() {
+    if (!nativeScreen || !frame) return Promise.resolve();
+    return nativeScreen.getInsets().then((insets) => { nativeInsets = insets; }).catch(() => {});
   }
   addEventListener("resize", () => { if (frame) shareInsetsSoon(); });
   screen.orientation?.addEventListener?.("change", () => { if (frame) shareInsetsSoon(); });
@@ -136,7 +151,8 @@
     // mobile.js lit les marges dès le début : on les donne aussi tôt que possible.
     frame.addEventListener("load", shareInsets);
     document.body.append(frame);
-    if (statusBar?.hide) statusBar.hide().then(() => { statusHidden = true; shareInsetsSoon(); }).catch(() => {});
+    if (nativeScreen) nativeScreen.setImmersive({ enabled: true }).then((insets) => { nativeInsets = insets; shareInsetsSoon(); }).catch(() => {});
+    else if (statusBar?.hide) statusBar.hide().then(() => { statusHidden = true; shareInsetsSoon(); }).catch(() => {});
     document.documentElement.style.overflow = "hidden";
     // L'app reste chargée derrière : on arrête de la dessiner et on coupe ce qui joue, sinon le jeu rame.
     document.documentElement.classList.add("kafmonde-open");
