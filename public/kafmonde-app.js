@@ -31,12 +31,53 @@
   function release() {
     try { screen.orientation?.unlock?.(); } catch {}
     try { if (document.fullscreenElement) document.exitFullscreen?.(); } catch {}
+    try { statusBar?.show?.(); } catch {}
   }
+
+  // Les barres du téléphone (heure, notifications, boutons ◁ ○ □) se dessinent par-dessus l'app. Une iframe ne
+  // reçoit pas les marges env(safe-area-inset-*) : on les mesure ici et on les donne au Kafmonde (--host-safe-*,
+  // monde/mobile.css). L'APK Android ne passe pas en vrai plein écran : on cache la barre d'état pendant le jeu,
+  // et si le WebView ne donne aucune marge, on réserve la place de la barre de navigation.
+  const androidApp = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
+  const statusBar = androidApp ? window.Capacitor?.Plugins?.StatusBar : null;
+  let statusHidden = false;
+  function measureInsets() {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;inset:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+    document.body.append(probe);
+    const style = getComputedStyle(probe);
+    const insets = { top: parseFloat(style.paddingTop) || 0, right: parseFloat(style.paddingRight) || 0, bottom: parseFloat(style.paddingBottom) || 0, left: parseFloat(style.paddingLeft) || 0 };
+    probe.remove();
+    if (androidApp && !insets.top && !insets.right && !insets.bottom && !insets.left) {
+      const landscape = innerWidth > innerHeight;
+      if (!statusHidden) insets.top = 28;
+      if (!landscape) insets.bottom = 48;
+      else if (/secondary/.test(screen.orientation?.type || "")) insets.left = 48;
+      else insets.right = 48;
+    }
+    return insets;
+  }
+  function shareInsets() {
+    const root = frame?.contentDocument?.documentElement;
+    if (!root) return;
+    const insets = measureInsets();
+    for (const side of ["top", "right", "bottom", "left"]) root.style.setProperty(`--host-safe-${side}`, `${Math.round(insets[side])}px`);
+    frame.contentWindow.dispatchEvent(new Event("resize"));
+  }
+  let insetTimer = 0;
+  function shareInsetsSoon() {
+    clearTimeout(insetTimer);
+    // Après une rotation, les marges arrivent un peu après le redimensionnement.
+    insetTimer = setTimeout(() => { shareInsets(); insetTimer = setTimeout(shareInsets, 400); }, 120);
+  }
+  addEventListener("resize", () => { if (frame) shareInsetsSoon(); });
+  screen.orientation?.addEventListener?.("change", () => { if (frame) shareInsetsSoon(); });
 
   function close(fromHistory) {
     if (!frame) return;
     frame.remove();
     frame = null;
+    statusHidden = false;
     document.documentElement.style.overflow = "";
     document.documentElement.classList.remove("kafmonde-open");
     release();
@@ -91,7 +132,11 @@
     frame.title = "Kafmonde";
     frame.className = "kafmonde-frame";
     frame.style.cssText = "position:fixed;inset:0;z-index:2147483000;width:100%;height:100%;border:0;background:#0d0a16";
+    frame.addEventListener("load", shareInsetsSoon);
+    // mobile.js lit les marges dès le début : on les donne aussi tôt que possible.
+    frame.addEventListener("load", shareInsets);
     document.body.append(frame);
+    if (statusBar?.hide) statusBar.hide().then(() => { statusHidden = true; shareInsetsSoon(); }).catch(() => {});
     document.documentElement.style.overflow = "hidden";
     // L'app reste chargée derrière : on arrête de la dessiner et on coupe ce qui joue, sinon le jeu rame.
     document.documentElement.classList.add("kafmonde-open");

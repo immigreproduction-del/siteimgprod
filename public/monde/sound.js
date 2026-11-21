@@ -52,7 +52,36 @@
     for (const watcher of lockWatchers) watcher(locked());
   };
 
+  // iPhone : un lecteur mp3 créé hors d'un geste reste muet (la fête du Kafé, le phonographe, les thèmes…). Au premier
+  // vrai geste, on lance donc en silence quelques lecteurs ; track() les réutilise ensuite, sans geste.
+  const players = [];
+  const PLAYER_POOL = 6;
+  let blessing = false;
+  let silentUrl = "";
+  function blessPlayers(event) {
+    if (blessing || players.length || !/^(touchend|click|keydown|pointerup)$/.test(event.type)) return;
+    if (!silentUrl) {
+      const samples = 800;
+      const view = new DataView(new ArrayBuffer(44 + samples * 2));
+      const text = (at, value) => [...value].forEach((char, i) => view.setUint8(at + i, char.charCodeAt(0)));
+      text(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); text(8, "WAVEfmt "); view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 16000, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, "data"); view.setUint32(40, samples * 2, true);
+      silentUrl = URL.createObjectURL(new Blob([view], { type: "audio/wav" }));
+    }
+    blessing = true;
+    const tries = Array.from({ length: PLAYER_POOL }, () => {
+      const element = new Audio(silentUrl);
+      return element.play().then(() => { element.pause(); players.push({ element, source: null, blessed: true }); });
+    });
+    // Refusé (ce geste ne comptait pas pour le navigateur) : on réessaiera au suivant.
+    Promise.allSettled(tries).then(() => { blessing = false; });
+  }
+
   function unlock(event) {
+    // iPhone en mode silencieux : sans ça, tout le son du web est coupé (Safari 16.4+).
+    try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch {}
+    if (event) blessPlayers(event);
     if (!audio) {
       const Context = window.AudioContext || window.webkitAudioContext;
       if (!Context) return;
@@ -948,11 +977,17 @@
   // seek(durée) : où commencer (secondes), calculé quand la durée est connue ; loop : en boucle ; fade : montée en secondes.
   function track(out, name, { vol = 1, onEnd, seek, loop = false, fade = 0 } = {}) {
     // Un nom qui commence par « / » est une adresse entière (un fichier d'une autre carte).
-    const element = new Audio(name.startsWith("/") ? name : `${MEDIA}${name}.mp3`);
+    const url = name.startsWith("/") ? name : `${MEDIA}${name}.mp3`;
+    // Sur iPhone, un lecteur ne joue que s'il a déjà été lancé pendant un geste : on prend un lecteur « béni » (blessPlayers).
+    const player = players.pop() || { element: new Audio(), source: null };
+    const { element } = player;
+    const listen = new AbortController();
+    element.src = url;
     element.preload = "auto";
     element.loop = loop;
-    if (seek) element.addEventListener("loadedmetadata", () => { try { element.currentTime = Math.max(0, seek(element.duration)); } catch {} }, { once: true });
-    const source = audio.createMediaElementSource(element);
+    if (seek) element.addEventListener("loadedmetadata", () => { try { element.currentTime = Math.max(0, seek(element.duration)); } catch {} }, { once: true, signal: listen.signal });
+    player.source ||= audio.createMediaElementSource(element);
+    const { source } = player;
     const gain = audio.createGain();
     if (fade) {
       gain.gain.value = 0;
@@ -964,14 +999,17 @@
     const stop = () => {
       if (done) return;
       done = true;
+      listen.abort();
       element.pause();
       element.removeAttribute("src");
       element.load();
       source.disconnect();
       gain.disconnect();
+      // Le lecteur resservira (sa source dans le graphe ne peut pas être recréée).
+      if (player.blessed && players.length < PLAYER_POOL) players.push(player);
     };
-    element.addEventListener("ended", () => { stop(); onEnd?.(); });
-    element.addEventListener("error", () => { stop(); onEnd?.(); });
+    element.addEventListener("ended", () => { stop(); onEnd?.(); }, { signal: listen.signal });
+    element.addEventListener("error", () => { stop(); onEnd?.(); }, { signal: listen.signal });
     element.play().catch(() => {});
     return { element, gain, stop };
   }

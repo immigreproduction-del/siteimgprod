@@ -10,7 +10,12 @@ html.is-phone {
   --m-tabs: 58px;
   --m-move: 78px;
   --m-chat: 58px;
-  --m-safe-b: env(safe-area-inset-bottom, 0px);
+  /* Marges des barres du téléphone. Dans l'app, le Kafmonde est dans une iframe qui ne les reçoit pas :
+     kafmonde-app.js les mesure dans la page de l'app et les passe en --host-safe-*. */
+  --m-safe-t: var(--host-safe-top, env(safe-area-inset-top, 0px));
+  --m-safe-r: var(--host-safe-right, env(safe-area-inset-right, 0px));
+  --m-safe-b: var(--host-safe-bottom, env(safe-area-inset-bottom, 0px));
+  --m-safe-l: var(--host-safe-left, env(safe-area-inset-left, 0px));
   -webkit-tap-highlight-color: transparent;
 }
 html.is-phone body { overscroll-behavior: none; touch-action: manipulation; }
@@ -107,9 +112,9 @@ html.is-phone.is-port .monde {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
   grid-template-areas: "hud" "stage" "feed" "chat" "move" "tabs";
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--m-safe-t);
 }
-html.is-phone.is-port .mhud-top { grid-area: hud; padding: 6px max(10px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); }
+html.is-phone.is-port .mhud-top { grid-area: hud; padding: 6px max(10px, var(--m-safe-r)) 6px max(8px, var(--m-safe-l)); }
 /* La scène, plus haute que le 16:9 : la toile y prend toute la hauteur et suit mon perso (app.js, panCamera). */
 html.is-phone.is-port .monde-stage { grid-area: stage; width: 100%; height: max(calc(100vw * 9 / 16), min(100dvh - 380px, 100vw * 1.3)); min-height: 0; overflow: hidden; place-items: center start; }
 html.is-phone.is-port .monde-stage canvas#mondeCanvas { will-change: transform; }
@@ -118,8 +123,8 @@ html.is-phone.is-port .monde-history { grid-area: feed; align-self: stretch; jus
 html.is-phone.is-port .monde-history[hidden] { display: flex !important; }
 html.is-phone.is-port .monde-history > :first-child, html.is-phone.is-port .monde-history:empty::before { margin-top: auto; }
 html.is-phone.is-port .monde-history:empty::before { content: "Personne n'a encore parlé ici. Lance la conversation !"; }
-html.is-phone.is-port .monde-chat { grid-area: chat; margin: 6px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); }
-html.is-phone.is-port .monde-move { grid-area: move; padding: 6px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); gap: 8px; }
+html.is-phone.is-port .monde-chat { grid-area: chat; margin: 6px max(10px, var(--m-safe-r)) 4px max(10px, var(--m-safe-l)); }
+html.is-phone.is-port .monde-move { grid-area: move; padding: 6px max(12px, var(--m-safe-r)) 8px max(12px, var(--m-safe-l)); gap: 8px; }
 /* Petits écrans (iPhone 13, SE…) : les boutons rétrécissent avec l'écran au lieu de déborder. */
 html.is-phone.is-port .monde-move-side { flex: 1 1 0; min-width: 0; gap: 6px; }
 html.is-phone.is-port .monde-move-side:last-child { flex-grow: 1.45; }
@@ -151,7 +156,7 @@ html.is-phone.is-port #mondeLook .monde-look-body { grid-template-columns: 1fr; 
 html.is-phone.is-land .monde { grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr); background: #000; }
 html.is-phone.is-land .monde-stage { grid-area: stage; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
 /* L'en-tête : une pastille en haut au milieu, par-dessus le ciel. */
-html.is-phone.is-land .mhud-top { position: fixed; top: max(6px, env(safe-area-inset-top)); left: 0; right: 0; z-index: 6; width: max-content; max-width: calc(100vw - 150px); margin: 0 auto; padding: 3px 4px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(13, 10, 22, .66); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html.is-phone.is-land .mhud-top { position: fixed; top: max(6px, var(--m-safe-t)); left: 0; right: 0; z-index: 6; width: max-content; max-width: calc(100vw - 150px); margin: 0 auto; padding: 3px 4px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(13, 10, 22, .66); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 html.is-phone.is-land .mhud-back { width: 32px; height: 32px; }
 html.is-phone.is-land .mhud-back img { width: 30px; height: 30px; }
 html.is-phone.is-land .mhud-place { flex: none; max-width: 180px; }
@@ -166,14 +171,14 @@ html.is-phone.is-land .mtab { position: absolute; width: 52px; height: 52px; bor
 html.is-phone.is-land .mtab svg { width: 22px; height: 22px; }
 html.is-phone.is-land .mtab.is-on { border-color: var(--gold); background: rgba(70, 50, 112, .9); color: var(--gold); }
 html.is-phone.is-land .mtab-badge { top: -5px; right: -5px; left: auto; }
-html.is-phone.is-land :is(.mtab-menu, .mtab-plan, .mtab-friends) { left: max(10px, env(safe-area-inset-left)); }
-html.is-phone.is-land :is(.mtab-chat, .mtab-emotes, .mtab-bag) { right: max(10px, env(safe-area-inset-right)); }
-html.is-phone.is-land :is(.mtab-menu, .mtab-chat) { top: max(8px, env(safe-area-inset-top)); }
-html.is-phone.is-land :is(.mtab-plan, .mtab-emotes) { top: calc(max(8px, env(safe-area-inset-top)) + 60px); }
-html.is-phone.is-land :is(.mtab-friends, .mtab-bag) { top: calc(max(8px, env(safe-area-inset-top)) + 120px); }
+html.is-phone.is-land :is(.mtab-menu, .mtab-plan, .mtab-friends) { left: max(10px, var(--m-safe-l)); }
+html.is-phone.is-land :is(.mtab-chat, .mtab-emotes, .mtab-bag) { right: max(10px, var(--m-safe-r)); }
+html.is-phone.is-land :is(.mtab-menu, .mtab-chat) { top: max(8px, var(--m-safe-t)); }
+html.is-phone.is-land :is(.mtab-plan, .mtab-emotes) { top: calc(max(8px, var(--m-safe-t)) + 60px); }
+html.is-phone.is-land :is(.mtab-friends, .mtab-bag) { top: calc(max(8px, var(--m-safe-t)) + 120px); }
 html.is-phone.is-land .mtab-look { display: none; }
 /* La manette dans les coins bas : ◀ ▶ à gauche ; ↑ sur ↓ et un grand Sauter à droite. */
-html.is-phone.is-land .monde-move { position: fixed; right: 0; bottom: 0; left: 0; z-index: 7; padding: 0 max(12px, env(safe-area-inset-right)) max(12px, var(--m-safe-b)) max(12px, env(safe-area-inset-left)); pointer-events: none; align-items: flex-end; }
+html.is-phone.is-land .monde-move { position: fixed; right: 0; bottom: 0; left: 0; z-index: 7; padding: 0 max(12px, var(--m-safe-r)) max(12px, var(--m-safe-b)) max(12px, var(--m-safe-l)); pointer-events: none; align-items: flex-end; }
 html.is-phone.is-land .monde-move-side { pointer-events: auto; }
 html.is-phone.is-land .monde-move button { width: 66px; height: 62px; background: rgba(28, 20, 46, .72); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 html.is-phone.is-land .monde-move-side:last-child { display: grid; grid-template: "up jump" 54px "down jump" 54px / 58px 86px; gap: 8px; }
@@ -182,21 +187,21 @@ html.is-phone.is-land .monde-move [data-key="up"] { grid-area: up; }
 html.is-phone.is-land .monde-move [data-key="down"] { grid-area: down; }
 html.is-phone.is-land .monde-move .monde-move-jump { grid-area: jump; border-radius: 22px; background: linear-gradient(180deg, rgba(255, 226, 122, .92), rgba(255, 184, 28, .92)); }
 html.is-phone.is-land .monde-action { position: fixed; right: auto; bottom: max(14px, var(--m-safe-b)); left: 50%; z-index: 8; transform: translateX(-50%); }
-html.is-phone.is-land .monde-status, html.is-phone.is-land .monde-net { top: calc(max(6px, env(safe-area-inset-top)) + 48px); }
+html.is-phone.is-land .monde-status, html.is-phone.is-land .monde-net { top: calc(max(6px, var(--m-safe-t)) + 48px); }
 html.is-phone.is-land .monde-net { right: auto; left: 50%; transform: translateX(-50%); }
 html.is-phone.is-land .monde-toast { bottom: 76px; }
 /* Le tchat : fermé, rien ; ouvert (onglet Tchat), le champ en haut au milieu et le fil dessous. */
-html.is-phone.is-land .monde-chat { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 0; left: 0; z-index: 30; display: none; width: min(560px, calc(100vw - 160px)); margin: 0 auto; background: #181127; box-shadow: var(--shadow); }
+html.is-phone.is-land .monde-chat { position: fixed; top: max(8px, var(--m-safe-t)); right: 0; left: 0; z-index: 30; display: none; width: min(560px, calc(100vw - 160px)); margin: 0 auto; background: #181127; box-shadow: var(--shadow); }
 html.is-phone.is-land .monde.m-chat .monde-chat { display: flex; }
 html.is-phone.is-land .monde.m-chat .mhud-top { visibility: hidden; }
-html.is-phone.is-land .monde-history { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 54px); right: 0; left: 0; z-index: 29; width: min(560px, calc(100vw - 160px)); max-height: min(46dvh, 220px); margin: 0 auto; padding: 8px 12px; background: rgba(20, 14, 34, .86); }
+html.is-phone.is-land .monde-history { position: fixed; top: calc(max(8px, var(--m-safe-t)) + 54px); right: 0; left: 0; z-index: 29; width: min(560px, calc(100vw - 160px)); max-height: min(46dvh, 220px); margin: 0 auto; padding: 8px 12px; background: rgba(20, 14, 34, .86); }
 html.is-phone.is-land .monde:not(.m-chat) .monde-history { display: none; }
 html.is-phone.is-land.m-typing .monde-move, html.is-phone.is-land.m-typing .mtabs { display: none; }
 /* Feuilles : elles glissent de la droite, sur toute la hauteur. */
 html.is-phone.is-land :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu),
 html.is-phone.is-land .monde.m-emotes .monde-side {
   top: 0; right: 0; bottom: 0; left: auto; width: min(560px, 72vw); max-height: none;
-  padding-top: max(16px, env(safe-area-inset-top)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: max(16px, var(--m-safe-b));
+  padding-top: max(16px, var(--m-safe-t)); padding-right: max(16px, var(--m-safe-r)); padding-bottom: max(16px, var(--m-safe-b));
   border-radius: 22px 0 0 22px; animation: m-left .24s cubic-bezier(.2, .9, .3, 1);
 }
 html.is-phone.is-land #mondePlan { width: min(760px, 88vw); }
