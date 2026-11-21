@@ -2119,6 +2119,27 @@
   // Pseudo au-dessus de la tête (juste le texte, cerné d'encre) ; la bulle au-dessus du pseudo,
   // décalée sur le côté, sa pointe vers la tête. Les plus anciennes s'empilent au-dessus et pâlissent.
   let namesHidden = false;
+  // La couleur du pseudo (look.pc, choisie dans Ton apparence › Pseudo). 0 : la classique (le mien doré, les autres blancs).
+  // 16 au plus (bot/online/src/world.js, LOOK.pc).
+  const NAME_COLORS = [
+    { label: "Classique", short: "Classique" },
+    { label: "Blanc", color: "#ffffff" },
+    { label: "Or", color: "#ffd23e" },
+    { label: "Pêche", color: "#ffb38a" },
+    { label: "Orange", color: "#ff9a3c" },
+    { label: "Rouge", color: "#ff6b6b" },
+    { label: "Rose", color: "#ff7ac8" },
+    { label: "Rose bonbon", color: "#ffb3e0" },
+    { label: "Lilas", color: "#d4b5ff" },
+    { label: "Violet", color: "#b07cff" },
+    { label: "Bleu", color: "#6fa8ff" },
+    { label: "Bleu ciel", color: "#7fdcff" },
+    { label: "Turquoise", color: "#4fe3d1" },
+    { label: "Vert menthe", color: "#8dffb8" },
+    { label: "Vert", color: "#7bdc5a" },
+    { label: "Citron", color: "#e8ff6a" },
+  ];
+  const nameColor = (person) => NAME_COLORS[person.look?.pc]?.color || (person.isMe ? "#ffe08a" : "#f4eef8");
   const WOOL_LIFT = [0, 22, 20, 10, 0, 4];   // Aucun, Pompon, Lutin, Chapka, Bandeau, Cache-oreilles
   function drawLabel(ctx, person, x, y, now, selected) {
     let appear = 1;
@@ -2141,11 +2162,11 @@
     if (!namesHidden || person.isMe || selected) {
       ctx.strokeStyle = "rgba(30, 20, 40, .85)";
       ctx.strokeText(name, x, head - 9);
-      ctx.fillStyle = person.isMe ? "#ffe08a" : "#f4eef8";
+      ctx.fillStyle = nameColor(person);
       ctx.fillText(name, x, head - 9);
     }
     const nameWidth = ctx.measureText(name).width;
-    // Joueur sur téléphone : un petit téléphone à droite du pseudo (comme le 📱 du tchat).
+    // Joueur sur téléphone : un petit téléphone à droite du pseudo (comme le 📱 du tchat), de la couleur du pseudo.
     if (person.mob && (!namesHidden || person.isMe || selected)) {
       const px = x + nameWidth / 2 + 5;
       const py = head - 17;
@@ -2154,11 +2175,10 @@
       ctx.lineWidth = 3;
       ctx.strokeStyle = "rgba(30, 20, 40, .9)";
       ctx.stroke();
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = nameColor(person);
       ctx.fill();
-      ctx.fillStyle = "#4a3a7a";
+      ctx.fillStyle = "rgba(30, 20, 40, .9)";
       ctx.fillRect(px + 2, py + 2, 7, 10);
-      ctx.fillStyle = "#4a3a7a";
       ctx.fillRect(px + 4, py + 13, 3, 1.5);
       ctx.lineWidth = 3.5;
     }
@@ -2424,5 +2444,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
+  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
 })();

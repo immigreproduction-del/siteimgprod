@@ -209,7 +209,8 @@
   }
   const holding = (person, now = performance.now()) => Boolean(person?.drink && now < person.drink.until);
   // Couleur du perso, éclaircie pour rester lisible sur le fond sombre du tchat.
-  const colorOf = (person) => (person ? Art.shade(Art.COLORS[person.look?.c]?.body || Art.COLORS[0].body, 0.3) : "");
+  // Dans le tchat : la couleur choisie pour le pseudo, sinon celle du perso, éclaircie.
+  const colorOf = (person) => (person ? Art.NAME_COLORS?.[person.look?.pc]?.color || Art.shade(Art.COLORS[person.look?.c]?.body || Art.COLORS[0].body, 0.3) : "");
   const who = (person) => ({ id: person.id, name: person.name, color: colorOf(person), mob: person.mob });
 
   // age : depuis combien de secondes cet état est parti de chez lui (le trajet réseau). On rejoue ce temps-là avec la
@@ -2069,6 +2070,8 @@
       ["Queue", [["q", Parts?.TAILS || [], "QUEUE"], ["qc", paint, "SA COULEUR"]]],
       ["Accessoires", [["a", Parts?.WEAR || [], "ACCESSOIRES"]]],
       ["Chapeau", [["h", Art.HATS, "CHAPEAU"]]],
+      // La couleur du pseudo, au-dessus du perso et dans le tchat (le petit téléphone des joueurs sur mobile la prend aussi).
+      ["Pseudo", [["pc", Art.NAME_COLORS || [], "COULEUR DU PSEUDO"]]],
     ];
     // Le vestiaire d'hiver (habits.js) : son onglet n'apparaît qu'à Noël.
     const Wardrobe = window.WorldHabits?.WARDROBE;
@@ -2114,6 +2117,8 @@
       for (const [, groups, season] of pages) {
         if (season) continue;
         for (const [key, items] of groups) {
+          // La couleur du pseudo reste celle qu'on a choisie.
+          if (key === "pc") continue;
           const choices = items.map((item, index) => item.value ?? index).filter((value, index) => !items[index].season);
           // Un peu de retenue : la moitié du temps, pas d'oreilles, de nez, de queue, d'accessoire ni de chapeau en plus.
           const plain = ["o", "n", "q", "a", "h"].includes(key) && Math.random() < 0.5;
