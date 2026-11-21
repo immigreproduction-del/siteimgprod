@@ -55,7 +55,10 @@
 
   let root = null;
 
+  // DÉSACTIVÉE (bug signalé) : ne s'ouvre plus, on passe directement à la suite.
+  const DISABLED = true;
   function open(config = {}, done) {
+    if (DISABLED) { done?.(false); return; }
     if (root) return;
     const quiet = reduced();
     root = document.createElement("div");

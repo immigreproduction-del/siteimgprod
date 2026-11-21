@@ -5,7 +5,7 @@
   "apkUrl": "/assets/downloads/Immigre-App-v2.0.6.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v2.0.6.apk",
   "message": "V2.0.6 : le Kafmonde arrive sur ton téléphone, en plein écran, avec le clavier et le bouton retour qui suivent.",
-  "contentVersion": "3.1.0-kafmonde",
+  "contentVersion": "3.0.0-welcome",
   "contentLabel": "LE KAFMONDE · SUR TON TÉLÉPHONE",
   "contentTitle": "Le Kafmonde dans ta poche",
   "contentMessage": "Le monde de la kommu s’ouvre à tout le monde, sur Android comme sur iPhone. Balade-toi, tchatte, danse, où que tu sois.",
