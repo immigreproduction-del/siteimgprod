@@ -3176,9 +3176,11 @@
     for (const star of BIG_STARS) {
       if (moon && Math.hypot(star.x - moon.x, star.y - moon.y) < 70) continue;
       const twinkle = 0.55 + 0.45 * Math.sin(t * star.rate + star.phase);
-      ctx.globalAlpha = on * (0.5 + 0.5 * twinkle);
+      ctx.globalAlpha = on;
       const r = 8 * star.s * (0.75 + 0.35 * twinkle);
-      ctx.drawImage(starSprite, star.x - r, star.y - r, r * 2, r * 2);
+      // Le dessin des étoiles du ciel (sky.js) : une étincelle à quatre branches, en plus grand ici.
+      if (window.WorldSky?.star) window.WorldSky.star(ctx, star.x, star.y, r * 1.25, 0.5 + 0.5 * twinkle, { sparkle: true, tint: star.phase < 1 ? "gold" : star.phase < 1.6 ? "blue" : "white", rot: Math.sin(star.phase) * 0.12 });
+      else { ctx.globalAlpha = on * (0.5 + 0.5 * twinkle); ctx.drawImage(starSprite, star.x - r, star.y - r, r * 2, r * 2); }
     }
     ctx.globalAlpha = on * 0.75;
     ctx.drawImage(milkyWay, 0, 0, W, MILKY_H);

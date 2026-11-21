@@ -128,6 +128,95 @@
     return [random() * W, random() * 420, 0.6 + random() * 1.5, random() * TAU];
   });
 
+  // ---------- Les étoiles ----------
+  // Deux dessins, faits une fois sur un calque : la petite étoile, un point rond et doux dans sa lueur ; la grande, une
+  // étincelle à quatre branches aux flancs creusés (comme ✦), avec quatre petites pointes en biais, une lueur et un
+  // cœur blanc. Teintes : blanc chaud, or pâle, bleu pâle, rose pâle.
+  const TINTS = { white: "255, 250, 238", gold: "255, 228, 160", blue: "205, 222, 255", pink: "255, 210, 236" };
+  const starSprites = {};
+  function starCanvas(size) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    return canvas;
+  }
+  function sparkleSprite(tint) {
+    const key = `sparkle-${tint}`;
+    if (starSprites[key]) return starSprites[key];
+    const S = 96, c = S / 2;
+    const canvas = starCanvas(S);
+    const g = canvas.getContext("2d");
+    const rgb = TINTS[tint] || TINTS.white;
+    const glow = g.createRadialGradient(c, c, 0, c, c, c);
+    glow.addColorStop(0, `rgba(${rgb}, .55)`);
+    glow.addColorStop(0.18, `rgba(${rgb}, .22)`);
+    glow.addColorStop(0.5, `rgba(${rgb}, .06)`);
+    glow.addColorStop(1, `rgba(${rgb}, 0)`);
+    g.fillStyle = glow;
+    g.fillRect(0, 0, S, S);
+    // Une étincelle : quatre pointes reliées par des courbes qui rentrent vers le centre.
+    const sparkle = (long, waist, rot) => {
+      g.beginPath();
+      for (let i = 0; i < 4; i += 1) {
+        const a = rot + (i * Math.PI) / 2;
+        const b = a + Math.PI / 2;
+        const tip = [c + Math.cos(a) * long, c + Math.sin(a) * long];
+        const next = [c + Math.cos(b) * long, c + Math.sin(b) * long];
+        const mid = a + Math.PI / 4;
+        if (!i) g.moveTo(...tip);
+        g.quadraticCurveTo(c + Math.cos(mid) * waist, c + Math.sin(mid) * waist, ...next);
+      }
+      g.closePath();
+    };
+    // Les petites pointes en biais, plus pâles.
+    sparkle(c * 0.42, c * 0.05, Math.PI / 4);
+    g.fillStyle = `rgba(${rgb}, .45)`;
+    g.fill();
+    sparkle(c * 0.8, c * 0.07, 0);
+    const body = g.createRadialGradient(c, c, 0, c, c, c * 0.8);
+    body.addColorStop(0, "rgba(255, 255, 255, 1)");
+    body.addColorStop(0.35, `rgba(${rgb}, .95)`);
+    body.addColorStop(1, `rgba(${rgb}, .5)`);
+    g.fillStyle = body;
+    g.fill();
+    const core = g.createRadialGradient(c, c, 0, c, c, c * 0.16);
+    core.addColorStop(0, "rgba(255, 255, 255, 1)");
+    core.addColorStop(1, "rgba(255, 255, 255, 0)");
+    g.fillStyle = core;
+    g.fillRect(0, 0, S, S);
+    return (starSprites[key] = canvas);
+  }
+  function dotSprite(tint) {
+    const key = `dot-${tint}`;
+    if (starSprites[key]) return starSprites[key];
+    const S = 32, c = S / 2;
+    const canvas = starCanvas(S);
+    const g = canvas.getContext("2d");
+    const rgb = TINTS[tint] || TINTS.white;
+    const glow = g.createRadialGradient(c, c, 0, c, c, c);
+    glow.addColorStop(0, "rgba(255, 255, 255, 1)");
+    glow.addColorStop(0.16, `rgba(${rgb}, .95)`);
+    glow.addColorStop(0.3, `rgba(${rgb}, .35)`);
+    glow.addColorStop(1, `rgba(${rgb}, 0)`);
+    g.fillStyle = glow;
+    g.fillRect(0, 0, S, S);
+    return (starSprites[key] = canvas);
+  }
+  // Une étoile en (x, y). size : sa demi-taille à l'écran (une grande étoile fait 6 à 16) ; sparkle : l'étincelle
+  // (sinon le point doux) ; rot : un léger penché.
+  function drawStar(ctx, x, y, size, alpha, { sparkle = false, tint = "white", rot = 0 } = {}) {
+    if (alpha <= 0.01 || size <= 0) return;
+    const sprite = sparkle ? sparkleSprite(tint) : dotSprite(tint);
+    ctx.save();
+    ctx.globalAlpha *= clamp(alpha, 0, 1);
+    if (rot) {
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.drawImage(sprite, -size, -size, size * 2, size * 2);
+    } else ctx.drawImage(sprite, x - size, y - size, size * 2, size * 2);
+    ctx.restore();
+  }
+  const tintOf = (phase) => (phase < 0.9 ? "white" : phase < 1.5 ? "gold" : phase < 2 ? "blue" : phase < 2.3 ? "pink" : "white");
+
   // Le ciel, peint derrière ce qui est déjà dessiné (destination-over) : soleil ou lune, étoiles, dégradé.
   // sky = { colors: [4 teintes de jour], bottom: hauteur du dégradé } (facultatif, propre à chaque carte).
   function backdrop(ctx, t, sky = {}) {
@@ -142,13 +231,11 @@
     if (stars > 0.02) {
       shootingStar(ctx, t, stars);
       for (const [x, y, r, phase] of STARS) {
-        const a = stars * (0.35 + 0.65 * Math.abs(Math.sin(t * 0.8 + phase))) * (1 - y / 520);
-        ctx.fillStyle = `rgba(255, 248, 225, ${a})`;
-        ctx.fillRect(x - r / 2, y - r / 2, r, r);
-        if (r > 1.7 && a > 0.75) {
-          ctx.fillRect(x - r * 2, y - 0.4, r * 4, 0.8);
-          ctx.fillRect(x - 0.4, y - r * 2, 0.8, r * 4);
-        }
+        const twinkle = Math.abs(Math.sin(t * 0.8 + phase));
+        const a = stars * (0.35 + 0.65 * twinkle) * (1 - y / 520);
+        // Les plus grosses : une étincelle qui grandit quand elle brille ; les autres, un point doux.
+        if (r > 1.75) drawStar(ctx, x, y, (5 + (r - 1.75) * 9) * (0.75 + 0.4 * twinkle), a, { sparkle: true, tint: tintOf(phase), rot: Math.sin(phase) * 0.12 });
+        else drawStar(ctx, x, y, 2 + r * 1.6, a, { tint: tintOf(phase) });
       }
     }
     // Lueur du soleil bas sur l'horizon.
@@ -451,5 +538,5 @@
     return bustleAt.k;
   }
 
-  window.WorldSky = { state, veil, backdrop, meteor, asleep, bustle, parisHour, deepNight };
+  window.WorldSky = { state, veil, backdrop, meteor, star: drawStar, asleep, bustle, parisHour, deepNight };
 })();
