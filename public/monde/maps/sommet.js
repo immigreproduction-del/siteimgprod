@@ -522,19 +522,9 @@
     starLayer.width = W;
     starLayer.height = 480;
     const c = starLayer.getContext("2d");
-    // La Voie lactée : une bande de lueur et de poussière d'étoiles, en biais.
-    const along = (u) => [u * W * 1.1 - 60, 470 - u * 520];
-    for (let i = 0; i < 70; i += 1) {
-      const [x, y] = along(frac(i * 1.31));
-      glow(c, x + (frac(i * 2.7) - 0.5) * 60, y + (frac(i * 3.1) - 0.5) * 60, 50 + frac(i * 4.3) * 60, 0.09, "200, 205, 255");
-    }
-    for (let i = 0; i < 900; i += 1) {
-      const [x, y] = along(frac(i * 0.917));
-      const off = (frac(i * 7.3) + frac(i * 3.9) - 1) * 90;
-      c.globalAlpha = 0.25 + frac(i * 5.1) * 0.5;
-      c.fillStyle = "#e9ecff";
-      c.fillRect(x + off * 0.6, y + off, 1, 1);
-    }
+    // La Voie lactée (sky.js) : une bande nette, en biais.
+    const band = window.WorldSky?.milkyWay?.({ w: W, h: 480, from: [-60, 470], to: [W + 60, -40], bend: -50, width: 85, seed: 3131 });
+    if (band) c.drawImage(band, 0, 0);
     // Le ciel plein d'étoiles, plus quelques grosses.
     for (let i = 0; i < 420; i += 1) {
       const x = frac(i * 3.77) * W;

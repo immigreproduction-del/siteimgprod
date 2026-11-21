@@ -215,6 +215,77 @@
     } else ctx.drawImage(sprite, x - size, y - size, size * 2, size * 2);
     ctx.restore();
   }
+  // La Voie lactée, peinte une fois sur un calque net (pleine résolution) : une écharpe qui suit une courbe douce, faite
+  // de nuages de lumière bleutés, lavande et un peu roses, coupée en son milieu par une veine sombre de poussière (la
+  // « grande faille »), et surtout des milliers de petites étoiles, serrées au cœur de la bande et clairsemées sur les
+  // bords, avec quelques nœuds plus brillants et quelques étincelles.
+  // band : { w, h, from: [x, y], to: [x, y], bend (le creux de la courbe, en px), width (la demi-largeur), seed }.
+  function milkyWay({ w = W, h = 420, from = [0, 400], to = [W, 40], bend = 60, width = 90, seed = 7 } = {}) {
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const g = canvas.getContext("2d");
+    const random = Ink.seeded(seed);
+    const gauss = () => (random() + random() + random() - 1.5) / 1.5;   // de -1 à 1, serré au milieu
+    const [x0, y0] = from, [x1, y1] = to;
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const nx = -(y1 - y0) / len, ny = (x1 - x0) / len;   // la perpendiculaire
+    // Un point de la bande : u le long (0 → 1), v en travers (-1 → 1) ; la bande enfle au milieu et s'effile aux bouts.
+    const at = (u, v) => {
+      const sag = Math.sin(u * Math.PI) * bend;
+      const wide = width * (0.55 + 0.45 * Math.sin(u * Math.PI)) * (1 + 0.18 * Math.sin(u * 9 + seed));
+      return [x0 + (x1 - x0) * u + nx * (sag + v * wide), y0 + (y1 - y0) * u + ny * (sag + v * wide), wide];
+    };
+    // Les nuages de lumière.
+    const CLOUDS = ["170, 180, 255", "200, 175, 255", "235, 190, 245", "185, 215, 255"];
+    for (let i = 0; i < 90; i += 1) {
+      const u = random();
+      const [x, y, wide] = at(u, gauss() * 0.5);
+      const r = wide * (0.5 + random() * 0.7);
+      const glow = g.createRadialGradient(x, y, 0, x, y, r);
+      glow.addColorStop(0, `rgba(${CLOUDS[i % CLOUDS.length]}, ${0.05 + random() * 0.05})`);
+      glow.addColorStop(1, `rgba(${CLOUDS[i % CLOUDS.length]}, 0)`);
+      g.fillStyle = glow;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // La veine sombre : des taches sombres qui mangent un peu de la lueur, juste à côté du milieu.
+    g.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < 46; i += 1) {
+      const u = 0.08 + random() * 0.84;
+      const [x, y, wide] = at(u, 0.12 + gauss() * 0.12);
+      const r = wide * (0.14 + random() * 0.18);
+      const dark = g.createRadialGradient(x, y, 0, x, y, r);
+      dark.addColorStop(0, "rgba(0, 0, 0, .45)");
+      dark.addColorStop(1, "rgba(0, 0, 0, 0)");
+      g.fillStyle = dark;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    g.globalCompositeOperation = "source-over";
+    // La poussière d'étoiles : des points nets, serrés au cœur de la bande.
+    for (let i = 0; i < 2600; i += 1) {
+      const u = random();
+      const v = gauss();
+      const [x, y] = at(u, v);
+      const core = 1 - Math.abs(v);
+      const r = random() < 0.85 ? 0.45 + random() * 0.35 : 0.8 + random() * 0.5;
+      const tint = random();
+      g.fillStyle = `rgba(${tint < 0.15 ? "255, 226, 190" : tint < 0.3 ? "210, 225, 255" : "250, 248, 255"}, ${(0.25 + random() * 0.55) * (0.45 + 0.55 * core)})`;
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.fill();
+    }
+    // Quelques nœuds plus brillants, et des étincelles.
+    for (let i = 0; i < 26; i += 1) {
+      const [x, y] = at(random(), gauss() * 0.6);
+      drawStar(g, x, y, 2.5 + random() * 2.5, 0.55 + random() * 0.4, { tint: random() < 0.3 ? "blue" : "white" });
+    }
+    for (let i = 0; i < 6; i += 1) {
+      const [x, y] = at(0.1 + random() * 0.8, gauss() * 0.7);
+      drawStar(g, x, y, 4 + random() * 3, 0.85, { sparkle: true, tint: random() < 0.4 ? "gold" : "white", rot: (random() - 0.5) * 0.3 });
+    }
+    return canvas;
+  }
+
   const tintOf = (phase) => (phase < 0.9 ? "white" : phase < 1.5 ? "gold" : phase < 2 ? "blue" : phase < 2.3 ? "pink" : "white");
 
   // Le ciel, peint derrière ce qui est déjà dessiné (destination-over) : soleil ou lune, étoiles, dégradé.
@@ -538,5 +609,5 @@
     return bustleAt.k;
   }
 
-  window.WorldSky = { state, veil, backdrop, meteor, star: drawStar, asleep, bustle, parisHour, deepNight };
+  window.WorldSky = { state, veil, backdrop, meteor, star: drawStar, milkyWay, asleep, bustle, parisHour, deepNight };
 })();

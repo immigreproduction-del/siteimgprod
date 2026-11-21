@@ -3144,28 +3144,8 @@
       g.closePath();
     }
     g.fill();
-    // La Voie lactée : une écharpe de brume claire et une poussière d'étoiles, de bas à gauche en haut à droite.
-    milkyWay = canvasOf(W / 2, MILKY_H / 2);
-    const m = milkyWay.getContext("2d");
-    m.scale(0.5, 0.5);
-    const random = seeded(5150);
-    const along = (k) => [k * W, MILKY_H * 0.95 - k * MILKY_H * 0.85];
-    for (let i = 0; i < 26; i += 1) {
-      const [x, y] = along(i / 25);
-      const r = 70 + random() * 60;
-      const haze = m.createRadialGradient(x, y, 0, x, y, r);
-      haze.addColorStop(0, `rgba(${200 + Math.round(random() * 40)}, ${190 + Math.round(random() * 40)}, 255, .1)`);
-      haze.addColorStop(1, "rgba(200, 190, 255, 0)");
-      m.fillStyle = haze;
-      m.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    for (let i = 0; i < 700; i += 1) {
-      const [x, y] = along(random());
-      const spread = (random() - 0.5) * (random() < 0.7 ? 70 : 170);
-      m.fillStyle = `rgba(255, 250, 235, ${0.25 + random() * 0.6})`;
-      const r = random() < 0.9 ? 1 : 1.8;
-      m.fillRect(x + spread * 0.4, y + spread, r, r);
-    }
+    // La Voie lactée (sky.js) : nette, de bas à gauche en haut à droite, sur un calque pleine taille.
+    milkyWay = window.WorldSky?.milkyWay?.({ w: W, h: MILKY_H, from: [-40, MILKY_H * 0.98], to: [W + 40, MILKY_H * 0.05], bend: 70, width: 95, seed: 5150 }) || canvasOf(1, 1);
   }
   function stars(ctx, t, on, sky) {
     if (on < 0.02) return;
