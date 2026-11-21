@@ -70,6 +70,7 @@
     <link rel="stylesheet" href="/v3-welcome.css?v=3" />
     <link rel="stylesheet" href="/social-pulse.css?v=10" />
     <link rel="stylesheet" href="/app-runtime.css?v=4" />
+    <link rel="stylesheet" href="/kafmonde-app.css?v=1" />
   </head>
   <body class="app-v2-preview app-v2-boot app-v2-identity classic-app-home">
     <div class="social-app" id="socialApp">
@@ -106,6 +107,11 @@
               <div class="hub-preview-welcome"><small id="hubV2Date">AUJOURD'HUI</small><h1 id="hubV2Greeting">Bonjour</h1><p class="hub-preview-time-note" id="hubV2TimeNote">Bon matin.</p><p id="hubV2Level">Ton univers est prêt.</p><button type="button" data-app-view="passport"><strong id="hubV2Kafpoints">0 KP</strong><span>Voir mon passeport</span><i aria-hidden="true">›</i></button></div>
             </header>
             <section class="immigre-active-events" id="appActiveEvents" aria-label="Événements en cours" hidden></section>
+            <button type="button" class="kafmonde-teaser" data-kafmonde-open hidden aria-label="Jouer au Kafmonde">
+              <img src="/assets/app-preview/kafmonde-banner.webp" alt="" decoding="async" />
+              <span class="kafmonde-teaser-copy"><small><i aria-hidden="true"></i>EN LIGNE · JOUABLE AU TÉLÉPHONE</small><strong>Le Kafmonde</strong><em>Retrouve la kommu dans le monde de Kafkalino.</em></span>
+              <b aria-hidden="true">JOUER ▶</b>
+            </button>
             <!-- TEMPORAIRE : bouton pour revoir la fenêtre V3, à retirer plus tard (avec son style dans v3-welcome.css). -->
             <button type="button" class="v3w-replay" id="v3wReplay"><b>3</b><span>Revoir la pop-up V3</span></button>
             <div id="hubV2ProgramV2"></div>
@@ -272,6 +278,11 @@
             <img src="/assets/app-preview/immigre-games.webp" alt="Immigré Games" />
           </header>
           <section class="hub-v2-game-list" aria-label="Jeux disponibles">
+            <button type="button" class="kafmonde-teaser" data-kafmonde-open hidden aria-label="Jouer au Kafmonde">
+              <img src="/assets/app-preview/kafmonde-banner.webp" alt="" loading="lazy" decoding="async" />
+              <span class="kafmonde-teaser-copy"><small><i aria-hidden="true"></i>EN LIGNE · JOUABLE AU TÉLÉPHONE</small><strong>Le Kafmonde</strong><em>Le monde de la kommu : balade-toi, tchatte, joue.</em></span>
+              <b aria-hidden="true">JOUER ▶</b>
+            </button>
             <button class="is-kafmillion" type="button" data-kqm-entry data-app-view="kafmillion" aria-label="Jouer à Qui veut gagner des Kafpoints">
               <img loading="lazy" decoding="async" src="/assets/games/kafmillion-announcement.jpg" alt="Qui veut gagner des Kafpoints" />
             </button>
@@ -674,7 +685,7 @@
         </div>
       </section>
 
-      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" id="hubKommuMenuEntry" data-app-view="live"><span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small></button><button type="button" data-app-view="notifications"><span class="app-nav-bell">&#128276;</span><strong>Notifications</strong><small>Alertes et réponses</small></button><button type="button" data-app-view="calendar"><span>17</span><strong>K kom Kalendar</strong><small>Dates de la kommu</small></button><button type="button" data-app-view="blindtest"><span>?</span><strong>Kafblindtest</strong><small>Teste tes oreilles</small></button><button type="button" data-kqm-entry data-app-view="kafmillion" aria-disabled="false"><span>K</span><strong>Qui veut gagner des Kafpoints</strong><small>Disponible maintenant</small></button><button type="button" data-app-view="ideas"><span>✦</span><strong>Boîtes à Kafidées</strong><small>Propose et vote</small></button><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>6 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Membres</strong><small>Toute la kommu</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button></div></div></section>
+      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" id="hubKommuMenuEntry" data-app-view="live"><span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small></button><button type="button" data-app-view="notifications"><span class="app-nav-bell">&#128276;</span><strong>Notifications</strong><small>Alertes et réponses</small></button><button type="button" data-app-view="calendar"><span>17</span><strong>K kom Kalendar</strong><small>Dates de la kommu</small></button><button type="button" data-kafmonde-open hidden><span>🌍</span><strong>Kafmonde</strong><small>Le monde de la kommu</small></button><button type="button" data-app-view="blindtest"><span>?</span><strong>Kafblindtest</strong><small>Teste tes oreilles</small></button><button type="button" data-kqm-entry data-app-view="kafmillion" aria-disabled="false"><span>K</span><strong>Qui veut gagner des Kafpoints</strong><small>Disponible maintenant</small></button><button type="button" data-app-view="ideas"><span>✦</span><strong>Boîtes à Kafidées</strong><small>Propose et vote</small></button><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>6 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Membres</strong><small>Toute la kommu</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button></div></div></section>
 
       <form class="app-sheet app-profile-edit" id="appProfileEditForm" hidden role="dialog" aria-modal="true" aria-labelledby="appProfileEditTitle">
         <div class="app-sheet-heading"><div><p class="app-kicker">Ton profil</p><h2 id="appProfileEditTitle">Modifier</h2></div><button class="app-icon-button" type="button" id="appProfileEditClose" aria-label="Fermer">×</button></div>
@@ -938,7 +949,7 @@
     <script src="/audio-stream.js?v=2" defer></script>
     <script src="/v3-welcome.js?v=2" defer></script>
     <script src="/vinyl-scratch.js?v=2" defer></script>
-    <script src="/social-hub.js?v=103" defer></script>
+    <script src="/social-hub.js?v=104" defer></script>
     <script src="/kafmoments.js?v=3" defer></script>
     <script src="/social-pulse.js?v=13" defer></script>
     <script src="/al-marj-core.js?v=2" defer></script>
@@ -953,5 +964,6 @@
     <script src="/kafmillion-show.js?v=6" defer></script>
     <script src="/kafpoints-client.js?v=12" defer></script>
     <script src="/experience-v2.js?v=14" defer></script>
+    <script src="/kafmonde-app.js?v=1" defer></script>
   </body>
 </html>

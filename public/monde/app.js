@@ -89,6 +89,12 @@
   const stage = $("#mondeStage");
   const root = $("#monde");
   const narrow = matchMedia("(max-width: 700px)");
+  // Écran tactile sans souris (téléphone, tablette ; ?tactile pour l'essayer sur ordi) : manette au doigt,
+  // 📱 devant le pseudo dans le tchat des autres. Couché et pas haut (un téléphone en paysage) : mode « poche »,
+  // la scène prend tout l'écran et l'en-tête comme la barre du tchat flottent par-dessus (monde.css).
+  const TOUCH = /[?&]tactile\b/.test(location.search) || matchMedia("(hover: none) and (pointer: coarse)").matches;
+  document.documentElement.classList.toggle("is-touch", TOUCH);
+  const pocket = () => TOUCH && innerWidth > innerHeight && innerHeight <= 520;
 
   const world = {
     map: null,
@@ -190,7 +196,7 @@
     body.prevY = body.y;
     return {
       id: person.id, name: person.name || "Anonyme", avatar: person.avatar || "", look: person.look || { c: 0, e: 0, h: 0 },
-      xp: person.xp || 0, drink: person.drink ? drinkFrom(person.drink) : null,
+      xp: person.xp || 0, drink: person.drink ? drinkFrom(person.drink) : null, mob: Boolean(person.mob),
       body, offsetX: 0, offsetY: 0,
       // still : déjà immobile depuis un moment (le serveur le dit) : il dort peut-être déjà.
       anim: { walk: 0, climb: 0, blinkAt: performance.now() + 1500 + Math.random() * 3000, blinkUntil: 0, turn: body.d, breath: Math.random() * 6, still: (person.idle || 0) / 1000, settling: person.idle > 2000 },
@@ -206,7 +212,7 @@
   const holding = (person, now = performance.now()) => Boolean(person?.drink && now < person.drink.until);
   // Couleur du perso, éclaircie pour rester lisible sur le fond sombre du tchat.
   const colorOf = (person) => (person ? Art.shade(Art.COLORS[person.look?.c]?.body || Art.COLORS[0].body, 0.3) : "");
-  const who = (person) => ({ id: person.id, name: person.name, color: colorOf(person) });
+  const who = (person) => ({ id: person.id, name: person.name, color: colorOf(person), mob: person.mob });
 
   // age : depuis combien de secondes cet état est parti de chez lui (le trajet réseau). On rejoue ce temps-là avec la
   // même physique, pour le voir là où il est vraiment, et pas là où il était quand il a appuyé.
@@ -532,7 +538,8 @@
         // idle : déjà immobile depuis un moment (reconnexion en plein dodo) ; le lieu le redit à ceux qui arrivent.
         // spell : mon sort en cours, venu avec moi d'un autre lieu.
         const spell = Fete?.carry(me, now);
-        send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000), ...(spell && { spell }) });
+        me.mob = TOUCH;
+        send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000), ...(spell && { spell }), ...(TOUCH && { mobile: true }) });
         world.sentMoving = true;
         // Mon verre payé, toujours en cours : il reprend sa place dans ma main ici aussi.
         if (world.receipt?.until > Date.now()) send({ t: "drink", r: world.receipt.r, again: true });
@@ -555,7 +562,7 @@
         const spell = world.muted.has(person.id) ? null : person.spell;
         if (known) {
           // Revenu juste après être parti (page rechargée) : on annule sa disparition en cours.
-          Object.assign(known, { look: person.look, xp: person.xp ?? known.xp, drink: person.drink ? drinkFrom(person.drink) : null, vanish: 0 });
+          Object.assign(known, { look: person.look, xp: person.xp ?? known.xp, mob: Boolean(person.mob), drink: person.drink ? drinkFrom(person.drink) : null, vanish: 0 });
           Fete?.wear(known, spell, now);
           applyState(known, person.s, true);
           return;
@@ -1384,15 +1391,19 @@
   // tchat dessous (--cw / --ch dans monde.css). Sur téléphone, elle prend toute la largeur et le fil
   // du tchat, toujours ouvert, remplit la place qui reste sous elle.
   function resize() {
+    root.classList.toggle("is-pocket", pocket());
     const style = getComputedStyle(root);
     const px = (name) => parseFloat(style[name]) || 0;
-    const rows = [$(".monde-top"), $(".monde-bottom"), narrow.matches ? $("#mondeMove") : null].filter((element) => element?.offsetHeight);
+    // En mode poche, l'en-tête et la barre du bas flottent (position fixed) : ils ne prennent pas de hauteur.
+    const rows = [$(".monde-top"), $(".monde-bottom"), narrow.matches ? $("#mondeMove") : null]
+      .filter((element) => element?.offsetHeight && getComputedStyle(element).position !== "fixed");
     const width = narrow.matches ? stage.clientWidth : root.clientWidth - px("paddingLeft") - px("paddingRight");
     const height = root.clientHeight - px("paddingTop") - px("paddingBottom") - rows.reduce((sum, element) => sum + element.offsetHeight + px("rowGap"), 0);
-    Chat.keepOpen(narrow.matches);
+    Chat.keepOpen(narrow.matches && !root.classList.contains("is-pocket"));
     const scale = Math.min(width / W, height / H);
     if (!(scale > 0)) return;
-    const dpr = world.lite ? 1 : Math.min(2, window.devicePixelRatio || 1);
+    // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
+    const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1);
     const cssW = Math.floor(W * scale);
     const cssH = Math.floor(H * scale);
     if (cssW === world.cssW && cssH === world.cssH && dpr === world.dpr) return placeMove();
@@ -2480,10 +2491,34 @@
         });
       }
     }
+    // Mode poche : la bulle du tchat ouvre le fil et le champ en même temps (le clavier sort tout de suite).
+    $("#mondeLogOpen").addEventListener("click", () => { if (root.classList.contains("is-pocket")) $("#mondeInput").focus(); });
+    // Téléphone debout : on joue bien mieux couché, on le dit une fois par visite.
+    {
+      let told = false;
+      try { told = sessionStorage.getItem("monde-tourne") === "1"; } catch {}
+      const tell = () => {
+        if (told || !TOUCH || innerWidth >= innerHeight || innerWidth > 700) return;
+        told = true;
+        try { sessionStorage.setItem("monde-tourne", "1"); } catch {}
+        const note = document.createElement("div");
+        note.className = "monde-rotate";
+        note.setAttribute("role", "status");
+        note.innerHTML = '<b aria-hidden="true">📱</b><span>Tourne ton téléphone : le Kafmonde est fait pour jouer couché.</span><button type="button">OK</button>';
+        const close = () => note.remove();
+        note.querySelector("button").addEventListener("click", close);
+        addEventListener("resize", () => { if (innerWidth > innerHeight) close(); });
+        setTimeout(close, 9000);
+        document.body.append(note);
+      };
+      setTimeout(tell, 1500);
+    }
     // Mode léger : image moins fine et 30 images par seconde, pour les petits PC.
     {
       const box = $("#mondeLite");
-      try { world.lite = localStorage.getItem("monde-leger") === "1"; } catch {}
+      // Jamais choisi : allumé d'office sur un téléphone (petit écran tactile), où la batterie et la chauffe comptent.
+      world.lite = TOUCH && Math.min(screen.width, screen.height) <= 520;
+      try { const saved = localStorage.getItem("monde-leger"); if (saved) world.lite = saved === "1"; } catch {}
       if (world.lite) resize();
       if (box) {
         box.checked = world.lite;
@@ -2506,7 +2541,7 @@
       onWhisper: (person) => Amis?.whisperTo(person),
     });
     // Sans clavier, « Appuie sur Entrée » ne veut rien dire.
-    if (matchMedia("(hover: none) and (pointer: coarse)").matches) $("#mondeInput").placeholder = "Écris un message…";
+    if (TOUCH) $("#mondeInput").placeholder = "Écris un message…";
     const placeholder = $("#mondeInput").placeholder;
     // Amis et chuchotements, puis le plan (le nombre de présents en haut, ou M).
     Amis?.build({

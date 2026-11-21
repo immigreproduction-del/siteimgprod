@@ -1324,6 +1324,8 @@
     });
     window.Capacitor?.Plugins?.App?.addListener?.("backButton", () => {
       if (!$("#hubNativeUpdate")?.hidden) return;
+      // Le Kafmonde ouvert par-dessus l'app : le retour le referme et revient dans l'app.
+      if (window.ImmigreKafmonde?.isOpen?.()) return window.ImmigreKafmonde.close();
       if (window.ImmigreKapsules?.close?.()) return;
       if (!$("#hubPlayerScreen").hidden) return closePlayer();
       if (!$("#hubMoreSheet").hidden) return closeMore();

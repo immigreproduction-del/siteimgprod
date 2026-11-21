@@ -1,0 +1,40 @@
+/* Le Kafmonde dans l'app : une grande carte à l'accueil et la première bannière de l'onglet Jeux. */
+@font-face { font-family: "Monde Oswald"; src: url("/assets/minigame/oswald-bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+
+.kafmonde-teaser {
+  position: relative;
+  display: block;
+  width: calc(100% - 24px);
+  margin: 12px auto 4px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 210, 62, .45);
+  border-radius: 20px;
+  background: #1a1230;
+  box-shadow: 0 18px 40px -18px #a36bff, 0 0 0 1px rgba(255, 255, 255, .04) inset;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+[data-kafmonde-open][hidden] { display: none !important; }
+.kafmonde-teaser:active { transform: scale(.97); }
+.kafmonde-teaser img { display: block; width: 100%; aspect-ratio: 1000 / 440; object-fit: cover; transition: transform .6s ease; }
+.kafmonde-teaser:hover img { transform: scale(1.04); }
+.kafmonde-teaser::before { position: absolute; inset: 0; z-index: 1; content: ""; background: linear-gradient(180deg, rgba(13, 10, 22, 0) 22%, rgba(13, 10, 22, .65) 55%, rgba(13, 10, 22, .94)); pointer-events: none; }
+@media (max-width: 420px) { .kafmonde-teaser em { display: none; } .kafmonde-teaser-copy { bottom: 14px; } }
+.kafmonde-teaser-copy { position: absolute; right: 108px; bottom: 12px; left: 14px; z-index: 2; display: grid; gap: 3px; }
+.kafmonde-teaser small { display: inline-flex; align-items: center; gap: 6px; color: #ffd23e; font-size: .62rem; font-weight: 900; letter-spacing: .1em; }
+.kafmonde-teaser small i { width: 7px; height: 7px; border-radius: 50%; background: #50d2a0; box-shadow: 0 0 8px #50d2a0; animation: kafmonde-dot 1.6s ease-in-out infinite; }
+.kafmonde-teaser strong { font: 700 1.7rem/1 "Monde Oswald", "Oswald", Impact, sans-serif; letter-spacing: .06em; text-transform: uppercase; background: linear-gradient(180deg, #fff6d6, #ffd23e); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .5)); }
+.kafmonde-teaser em { color: rgba(247, 242, 255, .82); font-size: .74rem; font-style: normal; font-weight: 600; }
+.kafmonde-teaser > b { position: absolute; right: 12px; bottom: 14px; z-index: 2; padding: 9px 15px; border-radius: 999px; background: linear-gradient(90deg, #ffb81c, #ffd23e); color: #241500; font-size: .74rem; font-weight: 900; letter-spacing: .04em; box-shadow: 0 6px 18px rgba(255, 184, 28, .45); animation: kafmonde-play 2.4s ease-in-out infinite; }
+@keyframes kafmonde-dot { 50% { opacity: .35; } }
+@keyframes kafmonde-play { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.07); } 90% { transform: scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .kafmonde-teaser small i, .kafmonde-teaser > b { animation: none; } }
+
+/* Dans la liste des jeux : la même carte, à la place d'une bannière. */
+#hubV2GamesView .hub-v2-game-list > .kafmonde-teaser { width: 100%; margin: 0; }
+#hubV2GamesView .hub-v2-game-list > .kafmonde-teaser::after { display: none; }
+#hubV2GamesView .hub-v2-game-list > .kafmonde-teaser::before { background: linear-gradient(180deg, rgba(13, 10, 22, 0) 22%, rgba(13, 10, 22, .65) 55%, rgba(13, 10, 22, .94)); }

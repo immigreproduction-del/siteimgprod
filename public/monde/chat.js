@@ -86,11 +86,19 @@
     }
   }
 
-  function nameButton(id, name, color, onClick = () => state.onName?.(id)) {
+  // mob : il joue sur téléphone, un petit 📱 devant son pseudo (au doigt, c'est plus galère).
+  function nameButton(id, name, color, onClick = () => state.onName?.(id), mob = false) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "monde-line-name";
-    button.textContent = name;
+    if (mob) {
+      const phone = document.createElement("span");
+      phone.className = "monde-line-mob";
+      phone.textContent = "📱";
+      phone.title = "Joue sur téléphone";
+      button.append(phone);
+    }
+    button.append(document.createTextNode(name));
     if (color) button.style.setProperty("--c", color);
     button.addEventListener("click", onClick);
     return button;
@@ -100,7 +108,7 @@
     const item = document.createElement("li");
     item.className = "monde-line";
     if (line.kind === "say") {
-      item.append(nameButton(line.id, line.name, line.color), document.createTextNode(` ${line.text}`));
+      item.append(nameButton(line.id, line.name, line.color, undefined, line.mob), document.createTextNode(` ${line.text}`));
       return item;
     }
     // Chuchotement : reçu (« Bobette te chuchote ») ou envoyé (« À Bobette »). Le pseudo sert à répondre.
@@ -137,7 +145,7 @@
         button.textContent = part.action;
         button.addEventListener("click", () => { if (part.onClick() !== false) button.disabled = true; });
         text.append(" ", button);
-      } else text.append(nameButton(part.id, part.name, part.color));
+      } else text.append(nameButton(part.id, part.name, part.color, undefined, part.mob));
     }
     item.append(text);
     return item;
