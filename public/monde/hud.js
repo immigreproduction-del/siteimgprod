@@ -56,6 +56,8 @@
     if (!Number.isFinite(balance)) return;
     state.balance = balance;
     render();
+    // Un achat : les missions du comptoir (missions.js) redemandent au site où elles en sont.
+    window.WorldMissions?.spent?.();
   }
 
   const minutes = (units) => {

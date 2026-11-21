@@ -13,6 +13,7 @@
   const Bar = window.WorldBar;
   const Chat = window.WorldChat;
   const Needs = window.WorldNeeds;
+  const Missions = window.WorldMissions;
   const Inventory = window.WorldInventory;
   const Arrosoir = window.WorldArrosoir;
   const Gestes = window.WorldGestes;
@@ -416,7 +417,11 @@
     return next;
   }
 
-  function send(message) { return world.connection?.send(message) || false; }
+  function send(message) {
+    const ok = world.connection?.send(message) || false;
+    if (ok) Missions?.sent(message);
+    return ok;
+  }
 
   // Les mots du tchat qui font quelque chose (le message part quand même, tout le monde le lit).
   const LOVE = /^!love\b/i;
@@ -1150,7 +1155,14 @@
     const body = me.body;
     const effort = !body.sit && (climbing(body) || Boolean(body.swim) || (!body.ground && !body.ground?.move && !me.ride));
     const moving = !body.sit && (Math.abs(body.vx) > 20 || deep(body) || effort);
-    Needs?.tick(dt, { awake: (me.anim.still || 0) < ASLEEP_AFTER, moving, effort, jumps });
+    const awake = (me.anim.still || 0) < ASLEEP_AFTER;
+    Needs?.tick(dt, { awake, moving, effort, jumps });
+    // Les missions du jour : les lieux, les secondes de danse, de nage…, les pas, les sauts, les autres joueurs autour.
+    if (Missions && !world.leaving) {
+      let others = 0;
+      for (const person of world.people.values()) if (!person.isMe && person.id !== me.id) others += 1;
+      Missions.tick(dt, { map: world.mapId, body, jumps, others, awake, climbing: climbing(body), riding: Boolean(me.ride) });
+    }
   }
   // On joue ailleurs dans le Kafmonde (Armadillo en 3D, maps/armagare.js) : pas de dodo ici. envoyer : mon état repart vers le
   // serveur, qui compte la tranche de 30 s comme éveillée, comme quand on bouge (l'XP).
@@ -2614,6 +2626,7 @@
     });
     Fete?.build({ send, me: () => world.me });
     Noel?.build({ send, me: () => world.me });
+    Missions?.build({ flash, sound: (name) => Sound.play(name), mapId: () => world.mapId });
     // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.
     Duels?.build({
       send, flash,

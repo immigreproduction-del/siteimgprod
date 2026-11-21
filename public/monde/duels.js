@@ -83,6 +83,8 @@
     const side = sideOf(duel);
     if (!side) return;
     if (duel.id === dropped) return;
+    // Une partie jouée jusqu'au bout : les missions du jour (missions.js) la comptent.
+    if (duel.st === "end" && before?.st === "play" && !quiet && duel.win !== null && duel.win !== undefined) window.WorldMissions?.duel(duel.win === side);
     // La fin d'un ancien défi ne prend pas la place de celui en cours.
     const shown = duels.get(mine);
     if (duel.st === "end" && mine && mine !== duel.id && shown && shown.st !== "end") return;
