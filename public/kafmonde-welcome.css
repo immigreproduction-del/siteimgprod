@@ -2,7 +2,7 @@
    paysage, puis on plonge dedans. */
 body.kmw-open { overflow: hidden; }
 .kmw {
-  --pw: clamp(120px, min(43vw, 30vh), 200px);
+  --pw: clamp(110px, min(40vw, 24vh), 200px);
   --ph: calc(var(--pw) * 2.06);
   position: fixed; z-index: 2147483001; inset: 0; overflow: hidden;
   background: radial-gradient(120% 70% at 50% 100%, #2a1050 0%, #120726 45%, #05030c 100%);
@@ -13,11 +13,15 @@ body.kmw-open { overflow: hidden; }
 .kmw-glow { position: absolute; top: 4%; left: 50%; width: 130vmin; height: 130vmin; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 122, 200, .34), rgba(127, 220, 255, .14) 55%, transparent 75%); opacity: 0; transform: translateX(-50%) scale(.5); transition: opacity 1.2s ease, transform 1.6s cubic-bezier(.2, .9, .3, 1); pointer-events: none; }
 .kmw.is-on .kmw-glow { opacity: 1; transform: translateX(-50%) scale(1); animation: kmw-breathe 5s ease-in-out 1.6s infinite; }
 
-.kmw-scroll { position: relative; z-index: 1; display: grid; align-content: center; gap: 14px; width: min(480px, 100%); height: 100%; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 0 calc(18px + env(safe-area-inset-bottom)); overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+/* Une colonne qui ne se tasse jamais : chaque bloc garde sa hauteur (flex: none), les deux ressorts (::before/::after)
+   centrent le tout quand il y a la place, et la page défile sinon. Une grille tassait le téléphone sur le titre. */
+.kmw-scroll { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; width: min(480px, 100%); height: 100%; margin: 0 auto; padding: max(22px, calc(10px + env(safe-area-inset-top))) 0 max(18px, calc(10px + env(safe-area-inset-bottom))); overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+.kmw-scroll > * { flex: none; }
+.kmw-scroll::before, .kmw-scroll::after { flex: 1 0 0; content: ""; }
 .kmw-scroll::-webkit-scrollbar { display: none; }
 
 /* ---------- Le téléphone ---------- */
-.kmw-stage { position: relative; display: grid; grid-template-rows: var(--ph) auto; gap: 8px; place-items: center; }
+.kmw-stage { position: relative; display: grid; grid-template-rows: var(--ph) auto; gap: 10px; place-items: center; }
 .kmw-phone {
   position: relative; width: var(--pw); height: var(--ph); padding: calc(var(--pw) * .045); border-radius: calc(var(--pw) * .17);
   background: linear-gradient(145deg, #3b3550, #121018 40%, #26222f 70%, #4a4360);
@@ -37,7 +41,7 @@ body.kmw-open { overflow: hidden; }
 .kmw-phone.is-land .kmw-island { top: 50%; left: calc(var(--pw) * .075); width: calc(var(--pw) * .06); height: 30%; transform: translateY(-50%); }
 
 .kmw-screen {
-  position: relative; display: grid; grid-template-rows: auto minmax(0, 54%) minmax(0, 1fr) auto; height: 100%; overflow: hidden;
+  position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; overflow: hidden;
   border-radius: calc(var(--pw) * .13); background: #0d0a16; transition: opacity .3s ease;
 }
 .kmw-phone.is-turning .kmw-screen { opacity: .35; }
@@ -52,12 +56,6 @@ body.kmw-open { overflow: hidden; }
 .kmw-place { flex: 1; overflow: hidden; color: #ffe08a; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
 .kmw-me { width: 1.9em; height: 1.9em; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3, transparent 50%), #ffd23e; box-shadow: 0 0 0 1.5px #0d0a16, 0 0 0 2.5px #ffe08a; }
 .kmw-game { display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: pointer; }
-.kmw-chat { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; padding: 5px 8px; overflow: hidden; background: #120e1e; font-size: clamp(7px, calc(var(--pw) * .052), 10px); line-height: 1.3; }
-.kmw-chat p, .kmw-peek { margin: 0; color: rgba(255, 255, 255, .82); animation: kmw-line .35s ease both; }
-.kmw-chat b, .kmw-peek b { font-weight: 900; }
-/* Le petit téléphone à côté du pseudo, dans la couleur du pseudo. */
-.kmw-chat b i, .kmw-peek b i { display: inline-block; width: .55em; height: .85em; margin: 0 .15em 0 .3em; border: 1.5px solid currentColor; border-radius: 2px; vertical-align: -.05em; }
-.kmw-peek { display: none; }
 .kmw-pad { z-index: 2; display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 6px; padding: 6px 8px calc(var(--pw) * .09); background: #0d0a16; }
 .kmw-pad button { min-height: calc(var(--pw) * .17); padding: 0; border: 1px solid rgba(255, 255, 255, .14); border-radius: 10px; background: rgba(255, 255, 255, .1); color: #fff; font: inherit; font-size: clamp(11px, calc(var(--pw) * .1), 18px); font-weight: 900; cursor: pointer; touch-action: none; transition: transform .1s ease, background .1s ease; }
 .kmw-pad button.is-down, .kmw-pad button:active { background: rgba(255, 255, 255, .25); transform: scale(.94); }
@@ -67,9 +65,6 @@ body.kmw-open { overflow: hidden; }
 .kmw-phone.is-land .kmw-screen { display: block; }
 .kmw-phone.is-land .kmw-game { position: absolute; inset: 0; }
 .kmw-phone.is-land .kmw-top { position: absolute; top: 0; right: 0; left: 0; padding: 6px 10px 6px calc(var(--pw) * .16); background: linear-gradient(rgba(13, 10, 22, .75), transparent); }
-.kmw-phone.is-land .kmw-chat { display: none; }
-.kmw-phone.is-land .kmw-peek { position: absolute; z-index: 2; top: 2.6em; left: calc(var(--pw) * .16); display: block; max-width: 60%; padding: .35em .8em; overflow: hidden; border-radius: 99px; background: rgba(13, 10, 22, .72); font-size: clamp(7px, calc(var(--pw) * .05), 10px); text-overflow: ellipsis; white-space: nowrap; opacity: 0; }
-.kmw-phone.is-land .kmw-peek.is-shown { animation: kmw-peek 3.4s ease both; }
 .kmw-phone.is-land .kmw-pad { position: absolute; right: 0; bottom: 0; left: 0; display: flex; padding: 0 calc(var(--pw) * .1) calc(var(--pw) * .06) calc(var(--pw) * .16); background: none; pointer-events: none; }
 .kmw-phone.is-land .kmw-pad button { width: calc(var(--pw) * .2); min-height: calc(var(--pw) * .18); background: rgba(13, 10, 22, .55); pointer-events: auto; }
 .kmw-phone.is-land .kmw-pad .kmw-jump { width: calc(var(--pw) * .26); height: calc(var(--pw) * .26); margin-left: auto; border-radius: 50%; background: linear-gradient(160deg, #ffe08a, #ffb02e); }
@@ -128,12 +123,12 @@ body.kmw-open { overflow: hidden; }
 /* Écrans bas (petits téléphones couchés) : le téléphone rapetisse un peu, le texte reste lisible. */
 @media (max-height: 560px) {
   .kmw { --pw: clamp(96px, 24vh, 160px); }
-  .kmw-scroll { align-content: start; }
 }
 /* Téléphone couché : le téléphone à gauche, le texte et les boutons à droite, tout tient sans défiler. */
 @media (max-height: 560px) and (orientation: landscape) {
   .kmw { --pw: clamp(90px, 38vh, 160px); }
-  .kmw-scroll { grid-template-columns: calc(var(--ph) + 16px) minmax(0, 1fr); grid-template-rows: auto auto auto auto; align-content: center; column-gap: 18px; row-gap: 8px; width: min(920px, 100%); padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+  .kmw-scroll::before, .kmw-scroll::after { display: none; }
+  .kmw-scroll { display: grid; grid-template-columns: calc(var(--ph) + 16px) minmax(0, 1fr); grid-template-rows: auto auto auto auto; align-content: center; column-gap: 18px; row-gap: 8px; width: min(920px, 100%); padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
   .kmw-stage { grid-row: 1 / span 4; align-self: center; }
   .kmw-hint { font-size: .66rem; }
   .kmw-text { justify-items: start; padding: 0; text-align: left; }
@@ -152,6 +147,5 @@ body.kmw-open { overflow: hidden; }
 @keyframes kmw-boot { 0% { background: #fff; } 18% { background: #0d0a16; } 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 @keyframes kmw-logo { 0%, 15% { opacity: 0; transform: scale(.8); } 40% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15); } }
 @keyframes kmw-line { from { opacity: 0; transform: translateY(6px); } }
-@keyframes kmw-peek { 0% { opacity: 0; transform: translateY(-4px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes kmw-shine { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
 @keyframes kmw-sweep { 0%, 60% { left: -40%; } 100% { left: 130%; } }

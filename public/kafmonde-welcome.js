@@ -14,27 +14,15 @@
 
   // Des endroits plats de chaque décor (fractions de l'image) où les persos se posent et marchent.
   const SCENES = [
-    { id: "kafville", name: "Kafville", sky: "day", spots: [[.17, .705, .1], [.52, .43, .035], [.83, .72, .08]],
-      talk: [[1, "je suis sur mon tel 📱"], [2, "on se retrouve au Kafé ?"]] },
-    { id: "plage", name: "La Plage", sky: "sunset", spots: [[.18, .8, .1], [.55, .715, .07], [.9, .565, .05]],
-      talk: [[3, "ce coucher de soleil 😮"], [1, "tout le monde à l'eau"]] },
-    { id: "armaville", name: "Armadillo", sky: "gold", spots: [[.25, .9, .14], [.53, .8, .05], [.78, .9, .12]],
-      talk: [[2, "le saloon est ouvert 🤠"], [4, "duel à midi ?"]] },
-    { id: "kafe", name: "Le Kafé", sky: "", spots: [[.3, .915, .13], [.82, .745, .06], [.6, .915, .08]], dance: true,
-      talk: [[3, "la fête chez Kaf 🎶"], [1, "DJ, remets-la !"]] },
-    { id: "sommet", name: "Le Sommet", sky: "dawn", spots: [[.35, .385, .035], [.76, .665, .03]],
-      talk: [[4, "vue de ouf d'ici"], [2, "j'ai pris le télésiège"]] },
-    { id: "lac", name: "Le Lac gelé", sky: "night", spots: [[.42, .875, .14], [.67, .79, .07]],
-      talk: [[1, "on patine ?"], [3, "il caille 🥶"]] },
+    { id: "kafville", name: "Kafville", sky: "day", spots: [[.17, .705, .1], [.52, .43, .035], [.83, .72, .08]] },
+    { id: "plage", name: "La Plage", sky: "sunset", spots: [[.18, .8, .1], [.55, .715, .07], [.9, .565, .05]] },
+    { id: "armaville", name: "Armadillo", sky: "gold", spots: [[.25, .9, .14], [.53, .8, .05], [.78, .9, .12]] },
+    { id: "kafe", name: "Le Kafé", sky: "", spots: [[.3, .915, .13], [.82, .745, .06], [.6, .915, .08]], dance: true },
+    { id: "sommet", name: "Le Sommet", sky: "dawn", spots: [[.35, .385, .035], [.76, .665, .03]] },
+    { id: "lac", name: "Le Lac gelé", sky: "night", spots: [[.42, .875, .14], [.67, .79, .07]] },
   ];
-  // Toi + quatre joueurs, chacun avec la couleur de pseudo qu'il s'est choisie et le petit téléphone.
-  const CAST = [
-    { row: 2, name: "Toi", color: "#ffe08a" },
-    { row: 1, name: "Lina", color: "#ff7ac8" },
-    { row: 0, name: "Momo", color: "#7fdcff" },
-    { row: 4, name: "Rayan", color: "#ffb38a" },
-    { row: 3, name: "Inès", color: "#b07cff" },
-  ];
+  // Toi (le perso qu'on dirige) et quatre autres : juste les persos, sans pseudo ni tchat.
+  const CAST = [{ row: 2 }, { row: 1 }, { row: 0 }, { row: 4 }, { row: 3 }];
   const SKIES = {
     day: ["#5fb8ff", "#bfe6ff"], sunset: ["#43307a", "#ff8a5c"], gold: ["#ffb35c", "#ffe2a6"],
     dawn: ["#7a6cff", "#ffc2d9"], night: ["#0b0a24", "#2d2463"],
@@ -55,8 +43,8 @@
 
   let root = null;
 
-  // DÉSACTIVÉE (bug signalé) : ne s'ouvre plus, on passe directement à la suite.
-  const DISABLED = true;
+  // true : la fenêtre ne s'ouvre plus (on passe directement à la suite).
+  const DISABLED = false;
   function open(config = {}, done) {
     if (DISABLED) { done?.(false); return; }
     if (root) return;
@@ -77,8 +65,6 @@
               <div class="kmw-boot" aria-hidden="true"><img src="/assets/monde/immigre-logo.webp" alt="" /></div>
               <div class="kmw-top"><button type="button" class="kmw-x" tabindex="-1" aria-hidden="true">‹</button><b class="kmw-place">Kafville</b><i class="kmw-me" aria-hidden="true"></i></div>
               <canvas class="kmw-game"></canvas>
-              <div class="kmw-peek" aria-hidden="true"></div>
-              <div class="kmw-chat" aria-hidden="true"></div>
               <div class="kmw-pad">
                 <button type="button" data-k="-1" aria-label="Aller à gauche">‹</button>
                 <button type="button" data-k="1" aria-label="Aller à droite">›</button>
@@ -238,8 +224,6 @@
     const canvas = root.querySelector(".kmw-game");
     const context = canvas.getContext("2d");
     const place = root.querySelector(".kmw-place");
-    const chat = root.querySelector(".kmw-chat");
-    const peek = root.querySelector(".kmw-peek");
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const images = {};
     let sheet = null;
@@ -252,15 +236,14 @@
     let width = 0;
     let height = 0;
     let land = false;
-    let camera = .5;
+    let camera = SCENES[0].spots[0][0];
     let sceneTimer = 0;
     let turns = 0;
-    let talkTimers = [];
     const held = { left: false, right: false };
     let touched = 0;       // dernier moment où quelqu'un a joué : Toi arrête de marcher seul
 
     // Chacun sur un endroit du décor, qui marche, danse ou attend.
-    const people = CAST.map((who, index) => ({ ...who, spot: 0, at: 0, dir: index % 2 ? -1 : 1, walk: Math.random() * 8, pause: Math.random() * 2, jump: -1, bubble: null }));
+    const people = CAST.map((who, index) => ({ ...who, spot: 0, at: 0, dir: index % 2 ? -1 : 1, walk: Math.random() * 8, pause: Math.random() * 2, jump: -1 }));
 
     load(`${ASSETS}/persos.webp`).then((image) => { sheet = image; });
     SCENES.forEach((item, index) => {
@@ -272,48 +255,33 @@
       const spots = SCENES[scene].spots;
       people.forEach((person, index) => {
         person.spot = index === 0 ? 0 : index % spots.length;
-        person.at = (Math.random() - .5) * 1.6;
+        // Répartis sur la largeur de leur endroit (debout, tous sur celui de Toi), pour ne pas s'empiler.
+        person.at = -.85 + (index / (people.length - 1)) * 1.7 + (Math.random() - .5) * .2;
         person.jump = -1;
-        person.bubble = null;
       });
     }
 
     function resize() {
-      const box = canvas.getBoundingClientRect();
-      width = Math.max(1, box.width);
-      height = Math.max(1, box.height);
+      // clientWidth, pas getBoundingClientRect : le téléphone penche en montant et tourne, et la boîte d'un élément
+      // tourné est plus grande que lui (le décor sortait alors du cadre).
+      width = Math.max(1, canvas.clientWidth);
+      height = Math.max(1, canvas.clientHeight);
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
     }
 
-    // Le décor : debout, il remplit la hauteur et la caméra suit Toi ; couché, il est un peu zoomé.
+    // Le cadrage : le décor un peu zoomé, centré sur Toi (camera, en fraction de l'image), le sol où il se tient aux
+    // trois quarts de la hauteur, sans jamais montrer le bord du décor.
     function view(index = scene) {
       const image = images[SCENES[index].id];
       const aspect = image ? image.width / image.height : 16 / 9;
-      let drawHeight = land ? Math.max(height, width / aspect) * 1.28 : height * 1.02;
-      let drawWidth = drawHeight * aspect;
-      if (drawWidth < width) { drawWidth = width; drawHeight = width / aspect; }
-      const x = (width - drawWidth) * camera;
-      // Couché, on cadre la hauteur sur l'endroit où se tient Toi (aux deux tiers de l'écran), sans sortir du décor.
+      const drawHeight = Math.max(height, width / aspect) * (land ? 1.3 : 1.2);
+      const drawWidth = drawHeight * aspect;
+      const focus = index === scene ? camera : SCENES[index].spots[0][0];
+      const x = Math.max(width - drawWidth, Math.min(0, width / 2 - focus * drawWidth));
       const ground = SCENES[index].spots[0][1];
-      const y = land ? Math.max(height - drawHeight, Math.min(0, height * .68 - ground * drawHeight)) : height - drawHeight;
+      const y = Math.max(height - drawHeight, Math.min(0, height * (land ? .62 : .74) - ground * drawHeight));
       return { x, y, w: drawWidth, h: drawHeight };
-    }
-
-    function say(index, text) {
-      const person = people[index];
-      if (!person) return;
-      // Une bulle à la fois : elles ne se marchent pas dessus sur un si petit écran.
-      people.forEach((other) => { other.bubble = null; });
-      person.bubble = { text, at: performance.now() };
-      const line = document.createElement("p");
-      line.innerHTML = `<b style="color:${person.color}">${escapeText(person.name)}<i></i></b> ${escapeText(text)}`;
-      chat.append(line);
-      while (chat.children.length > 3) chat.firstElementChild.remove();
-      peek.innerHTML = line.innerHTML;
-      peek.classList.remove("is-shown");
-      void peek.offsetWidth;
-      peek.classList.add("is-shown");
     }
 
     function showScene(index) {
@@ -321,9 +289,8 @@
       scene = index % SCENES.length;
       place.textContent = SCENES[scene].name;
       placePeople();
+      camera = SCENES[scene].spots[0][0];
       fade = 0;
-      talkTimers.forEach(clearTimeout);
-      talkTimers = SCENES[scene].talk.map(([who, text], order) => setTimeout(() => say(who, text), 900 + order * 1900));
     }
 
     function nextScene() {
@@ -357,7 +324,8 @@
       const spots = SCENES[scene].spots;
       const dance = SCENES[scene].dance;
       for (const person of people) {
-        const spot = spots[person.spot] || spots[0];
+        // Debout, l'écran est étroit : tout le monde reste autour de Toi, sinon on ne verrait que lui.
+        const spot = (land && spots[person.spot]) || spots[0];
         const manual = person === me && now - touched < 4000;
         let moving = false;
         if (manual) {
@@ -378,13 +346,11 @@
         if (moving) person.walk += dt * 9;
         if (person.jump >= 0) { person.jump += dt; if (person.jump > .55) person.jump = -1; }
         person.dancing = dance && person.spot === 1;
-        if (person.bubble && now - person.bubble.at > 3200) person.bubble = null;
         person.x = spot[0] + person.at * spot[2];
         person.y = spot[1];
       }
       // La caméra suit Toi, doucement.
-      const target = Math.max(0, Math.min(1, (me.x - .5) * 1.35 + .5));
-      camera += (target - camera) * Math.min(1, dt * 1.8);
+      camera += (me.x - camera) * Math.min(1, dt * 1.8);
       if (fade < 1) fade = Math.min(1, fade + dt * 2.2);
     }
 
@@ -449,61 +415,6 @@
       if (person.dir < 0 && !person.dancing) context.scale(-1, 1);
       context.drawImage(sheet, column * CELL_W, person.row * CELL_H, CELL_W, CELL_H, -drawW / 2, -FOOT * scale, drawW, drawH);
       context.restore();
-      // Le pseudo dans sa couleur, et le petit téléphone qui la suit (comme dans le jeu).
-      const top = footY - BODY * scale * 1.32;
-      const size = Math.max(7, Math.round(scale * 15));
-      context.font = `800 ${size}px system-ui, -apple-system, sans-serif`;
-      context.textAlign = "center";
-      context.textBaseline = "bottom";
-      const nameWidth = context.measureText(person.name).width;
-      const phoneW = size * .55;
-      const startX = footX - (nameWidth + phoneW + 3) / 2;
-      context.lineWidth = Math.max(2, size * .28);
-      context.strokeStyle = "rgba(20,12,30,.85)";
-      context.lineJoin = "round";
-      context.strokeText(person.name, startX + nameWidth / 2, top);
-      context.fillStyle = person.color;
-      context.fillText(person.name, startX + nameWidth / 2, top);
-      const px = startX + nameWidth + 3;
-      const py = top - size * .95;
-      context.fillStyle = "rgba(20,12,30,.9)";
-      roundRect(context, px - 1, py - 1, phoneW + 2, size * .85 + 2, 2.5);
-      context.fill();
-      context.fillStyle = person.color;
-      roundRect(context, px, py, phoneW, size * .85, 2);
-      context.fill();
-      context.fillStyle = "rgba(20,12,30,.85)";
-      context.fillRect(px + phoneW * .22, py + size * .14, phoneW * .56, size * .5);
-      // La bulle de tchat au-dessus de la tête.
-      if (person.bubble) {
-        const age = (now - person.bubble.at) / 1000;
-        const pop = Math.min(1, age * 5);
-        const leave = age > 2.8 ? Math.max(0, 1 - (age - 2.8) / .4) : 1;
-        const textSize = Math.max(8, Math.round(size * 1.05));
-        context.font = `700 ${textSize}px system-ui, -apple-system, sans-serif`;
-        const textWidth = Math.min(context.measureText(person.bubble.text).width, width * .7);
-        const bubbleW = textWidth + 12;
-        const bubbleH = textSize + 9;
-        const bx = Math.max(4, Math.min(width - bubbleW - 4, footX - bubbleW / 2));
-        const by = top - size - bubbleH - 6;
-        context.save();
-        context.globalAlpha = leave;
-        context.translate(footX, by + bubbleH);
-        context.scale(.6 + .4 * pop, .6 + .4 * pop);
-        context.translate(-footX, -(by + bubbleH));
-        context.fillStyle = "#fff";
-        roundRect(context, bx, by, bubbleW, bubbleH, bubbleH / 2);
-        context.fill();
-        context.beginPath();
-        context.moveTo(footX - 4, by + bubbleH - 1);
-        context.lineTo(footX + 4, by + bubbleH - 1);
-        context.lineTo(footX, by + bubbleH + 5);
-        context.fill();
-        context.fillStyle = "#1c1428";
-        context.textBaseline = "middle";
-        context.fillText(person.bubble.text, bx + bubbleW / 2, by + bubbleH / 2 + .5, width * .7);
-        context.restore();
-      }
     }
 
     function draw(now) {
@@ -574,7 +485,6 @@
         running = false;
         cancelAnimationFrame(frame);
         clearInterval(sceneTimer);
-        talkTimers.forEach(clearTimeout);
         window.removeEventListener("resize", onResize);
       },
     };
