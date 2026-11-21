@@ -3,7 +3,11 @@ package fr.immigreproduction.app;
 import android.os.Bundle;
 import android.os.Build;
 import android.content.Intent;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
+
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
@@ -37,6 +41,22 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             settings.setSafeBrowsingEnabled(true);
         }
+        // L'app se dessine sous les barres (StatusBar overlaysWebView) : Android ne la rétrécit alors plus quand le
+        // clavier s'ouvre (adjustResize sans effet) et le clavier cachait les champs du bas (le tchat du Kafmonde).
+        // On remonte le bas de la page de la hauteur du clavier, seulement pendant qu'il est ouvert ; le reste des
+        // marges (barres du téléphone) reste géré par la page (env(safe-area-inset-*), kafmonde-app.js).
+        ViewCompat.setOnApplyWindowInsetsListener(webView, (view, insets) -> {
+            int keyboard = insets.isVisible(WindowInsetsCompat.Type.ime()) ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0;
+            ViewGroup.LayoutParams params = view.getLayoutParams();
+            if (params instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+                if (margins.bottomMargin != keyboard) {
+                    margins.bottomMargin = keyboard;
+                    view.setLayoutParams(margins);
+                }
+            }
+            return ViewCompat.onApplyWindowInsets(view, insets);
+        });
         handlePushIntent(getIntent());
     }
 

@@ -86,6 +86,18 @@
     return nativeScreen.getInsets().then((insets) => { nativeInsets = insets; }).catch(() => {});
   }
   addEventListener("resize", () => { if (frame) shareInsetsSoon(); });
+
+  // iPhone : le clavier ne rétrécit pas la page, il la fait glisser. Le Kafmonde, dans son cadre, ne le voyait pas et le
+  // champ du tchat finissait sous le clavier. Clavier ouvert : le cadre se cale sur la partie visible de l'écran.
+  const viewport = window.visualViewport;
+  function fitToKeyboard() {
+    if (!frame || !viewport) return;
+    const open = innerHeight - viewport.height > 120;
+    frame.style.top = open ? `${Math.round(viewport.offsetTop)}px` : "0px";
+    frame.style.height = open ? `${Math.round(viewport.height)}px` : "100%";
+  }
+  viewport?.addEventListener("resize", fitToKeyboard);
+  viewport?.addEventListener("scroll", fitToKeyboard);
   screen.orientation?.addEventListener?.("change", () => { if (frame) shareInsetsSoon(); });
 
   function close(fromHistory) {
