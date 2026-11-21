@@ -182,7 +182,13 @@
     if (!matchMedia("(pointer: coarse)").matches && !/Capacitor|wv\)/i.test(navigator.userAgent)) open();
     else choose();
   }, true);
-  addEventListener("popstate", () => close(true));
+  addEventListener("popstate", () => {
+    // Un panneau ouvert dans le jeu (sac, plan, menu…) se ferme d'abord ; le Kafmonde ne se ferme qu'au retour suivant.
+    let handled = false;
+    try { handled = Boolean(frame?.contentWindow?.MondeMobile?.back?.()); } catch {}
+    if (handled) { history.pushState({ ...(history.state || {}), kafmonde: true }, ""); return; }
+    close(true);
+  });
   addEventListener("message", (event) => { if (event.origin === location.origin && event.data === "immigre-game-close") close(false); });
   addEventListener("immigre:authchange", (event) => applyAccess(event.detail?.user || null));
   applyAccess(null);

@@ -216,4 +216,16 @@
   // iPhone : pincer l'écran zoomait toute la page (Safari ignore « user-scalable=no ») et la manette sortait du cadre.
   for (const type of ["gesturestart", "gesturechange"]) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
   sync();
+  // Retour arrière (bouton Android, geste iPhone, appelé par kafmonde-app.js) : on ferme d'abord ce qui est ouvert
+  // (feuille, menu, émotes, tchat couché, fiche d'un joueur). Rien d'ouvert : false, et l'app ferme le Kafmonde.
+  window.MondeMobile.back = () => {
+    const card = $("#mondeCard");
+    const open = openSheet() || !menu.hidden || root.classList.contains("m-emotes") || root.classList.contains("m-chat") || (card && !card.hidden);
+    if (!open) return false;
+    if (root.classList.contains("m-chat")) ACTIONS.chat();
+    if (card && !card.hidden) card.hidden = true;
+    closeAll();
+    document.activeElement?.blur?.();
+    return true;
+  };
 })();
