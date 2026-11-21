@@ -1146,7 +1146,11 @@
     me.body.jumpPace = JUMP_PACE[level];
     const jumps = me.body.jumped !== world.lastJumped ? 1 : 0;
     world.lastJumped = me.body.jumped;
-    Needs?.tick(dt, { awake: (me.anim.still || 0) < ASLEEP_AFTER, moving: Math.abs(me.body.vx) > 20 || deep(me.body) || !me.body.ground || climbing(me.body), jumps });
+    // Grimper, nager ou être en l'air (sans être porté par ce qui bouge : télésiège, train) coûte plus que marcher ; assis, on ne bouge pas.
+    const body = me.body;
+    const effort = !body.sit && (climbing(body) || Boolean(body.swim) || (!body.ground && !body.ground?.move && !me.ride));
+    const moving = !body.sit && (Math.abs(body.vx) > 20 || deep(body) || effort);
+    Needs?.tick(dt, { awake: (me.anim.still || 0) < ASLEEP_AFTER, moving, effort, jumps });
   }
   // On joue ailleurs dans le Kafmonde (Armadillo en 3D, maps/armagare.js) : pas de dodo ici. envoyer : mon état repart vers le
   // serveur, qui compte la tranche de 30 s comme éveillée, comme quand on bouge (l'XP).

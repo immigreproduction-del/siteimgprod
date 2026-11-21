@@ -1,7 +1,7 @@
 /* Kafmonde — la faim et la soif : deux jauges de 100 à 0, en haut près de l'XP. Tout est calculé ici, sur
-   l'horloge de la page (rien n'est demandé au serveur) et gardé sur l'appareil, par compte. Elles baissent
-   quand on est éveillé (moins en restant planté là, un peu moins en dodo, un peu plus à chaque saut). Page fermée
-   ou cachée, ça coule aussi (40 % du temps) : après une longue absence on revient affamé et assoiffé, mais jamais à zéro d'un coup.
+   l'horloge de la page (rien n'est demandé au serveur) et gardé sur l'appareil, par compte. C'est bouger qui les
+   vide : marcher (le rythme de référence), plus encore grimper, nager ou être en l'air, et un peu à chaque saut. À
+   l'arrêt (planté là, assis), en dodo ou page fermée, ça ne baisse presque pas (voir RATE).
    Plus c'est vide, plus on traîne : le niveau de fatigue (0 à 3) règle la marche et le saut (physics.js), et
    voyage avec l'état du perso pour que chacun voie les autres ralentir. Jamais de mort, jamais de blocage :
    même épuisé on avance, à 30 % de la vitesse. Boire et manger remplissent : les verres et plats du bar, du
@@ -12,7 +12,9 @@
   const $ = (selector) => document.querySelector(selector);
   const STORE = "monde-besoins";
   const FULL = { food: 105 * 60, thirst: 65 * 60 };   // secondes éveillé en marchant pour tout vider
-  const AWAY = 0.25;                                  // une absence (page fermée ou cachée) compte pour 25 % du temps écoulé
+  // Vitesse de consommation selon ce qu'on fait (1 = en marche). À l'arrêt, presque rien.
+  const RATE = { walk: 1, effort: 1.3, still: 0.05, asleep: 0.03 };
+  const AWAY = 0.03;                                  // une absence (page fermée ou cachée) : comme en dodo
   const AWAY_FLOOR = 8;                               // en revenant, jamais en dessous de ça (si on était au-dessus)
   const JUMP_COST = 0.12;                             // points perdus par saut
   const LEVELS = [25, 10, 0.5];                       // sous 25 % : traîne ; sous 10 % : ultra ralenti ; vide : épuisé
@@ -76,10 +78,10 @@
     hooks.change(state.tier);
   }
 
-  // Une image de jeu : awake (pas en dodo), moving (en marche), jumps (sauts depuis la dernière image).
-  function tick(dt, { awake = true, moving = false, jumps = 0 } = {}) {
+  // Une image de jeu : awake (pas en dodo), moving (en marche), effort (grimpe, nage, en l'air), jumps (sauts depuis la dernière image).
+  function tick(dt, { awake = true, moving = false, effort = false, jumps = 0 } = {}) {
     if (!state.ready) return;
-    const rate = (awake ? (moving ? 1 : 0.5) : 0.4) * dt;
+    const rate = (effort ? RATE.effort : moving ? RATE.walk : awake ? RATE.still : RATE.asleep) * dt;
     state.food = clamp(state.food - (rate * 100) / FULL.food - jumps * JUMP_COST * 0.5);
     state.thirst = clamp(state.thirst - (rate * 100) / FULL.thirst - jumps * JUMP_COST);
     const now = performance.now();
