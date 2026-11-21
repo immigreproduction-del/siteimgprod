@@ -1903,7 +1903,7 @@
       if (packed) {
         ctx.save();
         ctx.scale(holdSide, 1);
-        Gear.pack(ctx, ps, { x: -BODY_W * 0.3 + turn * holdSide * 3, y: cy - BODY_H * 0.36, u: 1.05, a: -0.12 });
+        Gear.pack(ctx, ps, { x: -BODY_W * 0.3 + turn * holdSide * 3, y: cy - BODY_H * 0.27, u: 1, a: -0.12 });
         ctx.restore();
       }
       Parts?.back(ctx, ps, head, color);
@@ -2017,9 +2017,9 @@
       // Les deux bretelles sur les épaules, de face ; le cou sous la bouche.
       if (packed) for (const side of [-1, 1]) {
         const x = cx + side * BODY_W * 0.37 + look1 * 0.4;
-        Gear.strap(ctx, ps, [x - side * 0.5, cy - BODY_H * 0.38, x + side * 1.6, cy - BODY_H * 0.2, x + side * 1, cy - BODY_H * 0.02, x + side * 0.6, cy + BODY_H * 0.13, x + side * 2, cy + BODY_H * 0.27], 2.6);
+        Gear.strap(ctx, ps, [x + side * 2.6, cy - BODY_H * 0.2, x + side * 0.4, cy - BODY_H * 0.08, x + side * 0.2, cy + BODY_H * 0.06, x + side * 0.4, cy + BODY_H * 0.17, x + side * 2.4, cy + BODY_H * 0.28], 2.6);
       }
-      Gear?.neck(ctx, ps, { x: cx + look1 * 0.4, y: cy + BODY_H * 0.25, w: BODY_W * 0.42, f: cx + look1 * 0.9, sag: 3, u: 1.6 });
+      Gear?.neck(ctx, ps, { x: cx + look1 * 0.4, y: cy + BODY_H * 0.23, drop: 11, w: BODY_W * 0.42, f: cx + look1 * 0.9, sag: 3, u: 1.6, front: true, clip: (c) => egg(c, cx, cy, BODY_W, BODY_H) });
       Parts?.front(ctx, ps, head, color);
       drawHat(ctx, look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, turn, time);
       if (drink) arms(true);

@@ -19,15 +19,15 @@
 
   // ---------------------------------------------------------------- les choix
   const PACKS = [
-    { label: "Noir", color: "#2c2930" },
-    { label: "Marine", color: "#26345c" },
+    { label: "Noir", color: "#2c2930", zip: "#6e6a76" },
+    { label: "Marine", color: "#26345c", zip: "#55638f" },
     { label: "Rouge", color: "#c0262f" },
     { label: "Kaki", color: "#5d6a3e" },
     { label: "Gris chiné", color: "#8c9099", pattern: "chine" },
     { label: "Bleu ciel", color: "#6aa4d8" },
     { label: "Rose", color: "#f0a0b8" },
     { label: "Moutarde", color: "#d4a12c" },
-    { label: "Violet", color: "#6b4a9e" },
+    { label: "Violet", color: "#6b4a9e", zip: "#3a2560" },
     { label: "Crème", color: "#eae0cb" },
     { label: "Carreaux", color: "#2f6fb4", pattern: "check", color2: "#1d4a80" },
     { label: "Camouflage", color: "#6b7448", pattern: "camo" },
@@ -173,7 +173,7 @@
     ctx.moveTo(-0.6, 8);
     ctx.bezierCurveTo(-0.6, 2.4, -3.4, 0.5, -6.6, 0.5);
     ctx.bezierCurveTo(-9.9, 0.5, -11.6, 3.6, -11.7, 9.5);
-    ctx.lineWidth = 1.3; ctx.strokeStyle = shade(base, -0.5); ctx.stroke();
+    ctx.lineWidth = 1.3; ctx.strokeStyle = def.zip || shade(base, -0.5); ctx.stroke();
     ctx.lineWidth = 0.45; ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.setLineDash([0.5, 0.6]); ctx.stroke(); ctx.setLineDash([]);
     const sway = Math.sin(t * 3 + 1) * 0.12 + walk * Math.sin((s.dist || 0) / 10) * 0.35 + swing;
     puller(ctx, -11.6, 9.6, sway, lw);
@@ -193,7 +193,7 @@
     pocketPath(ctx);
     ctx.lineWidth = 1.15 * lw; ctx.strokeStyle = INK; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-12.4, 15.2); ctx.quadraticCurveTo(-15.7, 14.9, -15.8, 18.4);
-    ctx.lineWidth = 1.1; ctx.strokeStyle = shade(base, -0.5); ctx.stroke();
+    ctx.lineWidth = 1.1; ctx.strokeStyle = def.zip || shade(base, -0.5); ctx.stroke();
     puller(ctx, -15.8, 18.6, sway * 0.7, lw);
     // La petite étiquette, vue de biais.
     ctx.beginPath(); ctx.roundRect(-17.6, 21.2, 1.9, 4.2, 0.4);
@@ -263,14 +263,14 @@
     ctx.save(); ctx.clip(); ctx.translate(13, -14); pattern(ctx, def, -27, -3, 28, 34); ctx.restore();
     body(); ctx.lineWidth = 1.3 / k; ctx.strokeStyle = INK; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-11.6, 2); ctx.bezierCurveTo(-11.6, -11.5, -6.5, -14.6, 0, -14.6); ctx.bezierCurveTo(6.5, -14.6, 11.6, -11.5, 11.6, 2);
-    ctx.lineWidth = 1.2; ctx.strokeStyle = shade(base, -0.5); ctx.stroke();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = def.zip || shade(base, -0.5); ctx.stroke();
     puller(ctx, 11.6, 2.4, Math.sin((s.t || 0) * 3) * 0.12, 1 / k);
     const pocket = () => { ctx.beginPath(); ctx.moveTo(-10, 15); ctx.lineTo(-10, 3); ctx.quadraticCurveTo(-10, -0.5, -6.5, -0.5); ctx.lineTo(6.5, -0.5); ctx.quadraticCurveTo(10, -0.5, 10, 3); ctx.lineTo(10, 15); ctx.closePath(); };
     pocket(); ctx.fillStyle = shade(base, 0.08); ctx.fill();
     ctx.save(); ctx.clip(); ctx.translate(10, 0); pattern(ctx, def, -21, -1, 22, 17); ctx.restore();
     pocket(); ctx.lineWidth = 1.1 / k; ctx.strokeStyle = INK; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-8.6, 3); ctx.quadraticCurveTo(-8.6, 1, -6.4, 1); ctx.lineTo(6.4, 1); ctx.quadraticCurveTo(8.6, 1, 8.6, 3);
-    ctx.lineWidth = 1; ctx.strokeStyle = shade(base, -0.5); ctx.stroke();
+    ctx.lineWidth = 1; ctx.strokeStyle = def.zip || shade(base, -0.5); ctx.stroke();
     puller(ctx, 8.6, 3.2, Math.sin((s.t || 0) * 3 + 1) * 0.12, 1 / k);
     ctx.beginPath(); ctx.roundRect(-3.4, 9, 6.8, 2.8, 0.5); ctx.fillStyle = "#f4efe6"; ctx.fill(); ctx.lineWidth = 0.4 / k; ctx.strokeStyle = INK; ctx.stroke();
     ctx.beginPath(); ctx.ellipse(0, 10.4, 2.4, 0.8, 0, 0, TAU); ctx.lineWidth = 0.45; ctx.strokeStyle = "#c0262f"; ctx.stroke();
@@ -290,28 +290,41 @@
     const t = s.t || 0;
     const run = s.pose === "walk" ? clamp(s.speed || 0, 0, 1) : 0;
     ctx.save();
+    const outer = ctx.getTransform();
     ctx.translate(N.x, N.y);
     ctx.rotate(N.a || 0);
+    const inner = ctx.getTransform();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
+    // Le tour du cou est découpé sur la silhouette du perso (N.clip, dans son repère) : il s'arrête à son contour.
+    const clipped = (draw) => {
+      ctx.save();
+      if (N.clip) { ctx.setTransform(outer); N.clip(ctx); ctx.clip(); ctx.setTransform(inner); }
+      draw();
+      ctx.restore();
+    };
     const fx = clamp((N.f ?? N.x) - N.x, -w * 0.9, w * 0.9);
     const at = (q) => [-w + 2 * w * q, sag * Math.sin(Math.PI * q)];
     const qf = (fx + w) / (2 * w);
     const [px, py] = at(qf);
-    const band = (width, fill, outline = true) => {
+    const band = (width, fill, outline = true) => clipped(() => {
       ctx.beginPath();
-      for (let i = 0; i <= 16; i += 1) { const [x, y] = at(i / 16); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      for (let i = 0; i <= 24; i += 1) { const [x, y] = at(i / 24); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
       if (outline) { ctx.lineWidth = width + 1.2 * Math.min(1, u + 0.2); ctx.strokeStyle = INK; ctx.stroke(); }
       ctx.lineWidth = width; ctx.strokeStyle = fill; ctx.stroke();
-    };
+    });
     const fill = (c, lw = 0.9) => { ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = lw * Math.min(1, u + 0.25); ctx.strokeStyle = INK; ctx.stroke(); };
+    // De trois quarts, le côté du devant (vers le regard) est vu en raccourci ; de face (l'œuf), tout est symétrique.
+    const near = N.front ? 1 : 0.6;
+    // drop : la place qu'il y a sous le cou (le Gloop touche presque le sol) ; ce qui pend s'y raccourcit.
+    const hang = (len) => Math.min(len, (N.drop ?? 99) / u);
     const flow = -run * 2.4 + Math.sin(t * 2) * 0.4;   // ce qui pend part un peu en arrière quand on marche
 
     switch (kind) {
       case 1: { // bandana : le triangle devant, à pois blancs
         band(1.6 * u, color);
-        const tip = [px - 0.6 * u + flow * u, py + 8 * u];
-        ctx.beginPath(); ctx.moveTo(px - 5.8 * u, py - 0.6 * u); ctx.quadraticCurveTo(px, py + 1.4 * u, px + 5.8 * u, py - 0.6 * u); ctx.lineTo(tip[0], tip[1]); ctx.closePath();
+        const tip = [px - 0.6 * u + flow * u, py + hang(8) * u];
+        ctx.beginPath(); ctx.moveTo(px - 5.8 * u, py - 0.6 * u); ctx.quadraticCurveTo(px, py + 1.4 * u, px + 5.8 * near * u, py - 0.6 * u); ctx.lineTo(tip[0], tip[1]); ctx.closePath();
         fill(color);
         ctx.save(); ctx.clip();
         ctx.fillStyle = "rgba(255,255,255,.75)";
@@ -320,12 +333,15 @@
         break;
       }
       case 2: { // chaîne en or et son médaillon
-        ctx.strokeStyle = "#8a6414"; ctx.lineWidth = 0.5 * u;
-        for (let i = 0; i <= 14; i += 1) {
-          const [x, y] = at(i / 14);
-          ctx.beginPath(); ctx.ellipse(x, y + 0.6 * u, 0.95 * u, 0.6 * u, i % 2 ? 0.6 : -0.6, 0, TAU);
-          ctx.fillStyle = i % 2 ? "#f2c64a" : "#d9a72e"; ctx.fill(); ctx.stroke();
-        }
+        clipped(() => {
+          ctx.strokeStyle = "#8a6414"; ctx.lineWidth = 0.5 * u;
+          const n = Math.max(8, Math.round(w * 1.1 / u));
+          for (let i = 0; i <= n; i += 1) {
+            const [x, y] = at(i / n);
+            ctx.beginPath(); ctx.ellipse(x, y + 0.6 * u, 0.95 * u, 0.6 * u, i % 2 ? 0.6 : -0.6, 0, TAU);
+            ctx.fillStyle = i % 2 ? "#f2c64a" : "#d9a72e"; ctx.fill(); ctx.stroke();
+          }
+        });
         ctx.beginPath(); ctx.arc(px, py + 3.4 * u, 2.3 * u, 0, TAU);
         fill("#f2c64a", 0.8);
         ctx.beginPath(); ctx.arc(px, py + 3.4 * u, 1.4 * u, 0, TAU); ctx.lineWidth = 0.4 * u; ctx.strokeStyle = "#a7791c"; ctx.stroke();
@@ -335,7 +351,7 @@
       case 3: { // nœud papillon
         band(1 * u, shade(color, -0.25));
         const y = py + 0.8 * u;
-        const wing = (d) => { ctx.beginPath(); ctx.moveTo(px, y); ctx.quadraticCurveTo(px + d * 2.6 * u, y - 3.4 * u, px + d * 4.4 * u, y - 2.4 * u); ctx.lineTo(px + d * 4.4 * u, y + 2.4 * u); ctx.quadraticCurveTo(px + d * 2.6 * u, y + 3.4 * u, px, y); ctx.closePath(); fill(color); };
+        const wing = (d) => { const k = d > 0 ? near : 1; ctx.beginPath(); ctx.moveTo(px, y); ctx.quadraticCurveTo(px + d * 2.6 * k * u, y - 3.4 * u, px + d * 4.4 * k * u, y - 2.4 * u); ctx.lineTo(px + d * 4.4 * k * u, y + 2.4 * u); ctx.quadraticCurveTo(px + d * 2.6 * k * u, y + 3.4 * u, px, y); ctx.closePath(); fill(color); };
         wing(-1); wing(1);
         ctx.beginPath(); ctx.roundRect(px - 1.2 * u, y - 1.5 * u, 2.4 * u, 3 * u, 0.7 * u); fill(shade(color, -0.2));
         break;
@@ -346,7 +362,8 @@
         ctx.beginPath(); ctx.moveTo(px - 1.6 * u, y - 0.8 * u); ctx.lineTo(px + 1.6 * u, y - 0.8 * u); ctx.lineTo(px + 1 * u, y + 2 * u); ctx.lineTo(px - 1 * u, y + 2 * u); ctx.closePath();
         fill(shade(color, -0.15));
         ctx.beginPath(); ctx.moveTo(px - 1 * u, y + 2 * u); ctx.lineTo(px + 1 * u, y + 2 * u);
-        ctx.lineTo(px + 2.2 * u + sw, y + 11 * u); ctx.lineTo(px + sw * 1.1, y + 13 * u); ctx.lineTo(px - 2.2 * u + sw, y + 11 * u); ctx.closePath();
+        const L = hang(13);
+        ctx.lineTo(px + 2.2 * u + sw, y + (L - 2) * u); ctx.lineTo(px + sw * 1.1, y + L * u); ctx.lineTo(px - 2.2 * u + sw, y + (L - 2) * u); ctx.closePath();
         fill(color);
         ctx.save(); ctx.clip();
         ctx.strokeStyle = "rgba(255,255,255,.3)"; ctx.lineWidth = 0.7 * u;
@@ -367,16 +384,19 @@
       }
       case 6: { // collier à clous
         band(2.6 * u, "#1d1a22");
-        for (let i = 1; i < 10; i += 1) {
-          const [x, y] = at(i / 10);
-          ctx.beginPath(); ctx.moveTo(x - 0.8 * u, y + 0.4 * u); ctx.lineTo(x, y + 2.4 * u); ctx.lineTo(x + 0.8 * u, y + 0.4 * u); ctx.closePath();
-          ctx.fillStyle = "#d9dde6"; ctx.fill(); ctx.lineWidth = 0.35 * u; ctx.strokeStyle = "#5c6070"; ctx.stroke();
-        }
+        clipped(() => {
+          const n = Math.max(5, Math.round(w * 0.7 / u));
+          for (let i = 1; i < n; i += 1) {
+            const [x, y] = at(i / n);
+            ctx.beginPath(); ctx.moveTo(x - 0.8 * u, y + 0.4 * u); ctx.lineTo(x, y + 2.4 * u); ctx.lineTo(x + 0.8 * u, y + 0.4 * u); ctx.closePath();
+            ctx.fillStyle = "#d9dde6"; ctx.fill(); ctx.lineWidth = 0.35 * u; ctx.strokeStyle = "#5c6070"; ctx.stroke();
+          }
+        });
         break;
       }
       case 7: { // foulard noué, les deux pans flottent en arrière
         band(2.8 * u, color);
-        for (const [d, len] of [[-1, 6.5], [1, 5]]) {
+        for (const [d, len] of [[-1, hang(6.5)], [1, hang(5)]]) {
           const tip = [px + (d * 1.4 + flow * 1.4 - 1) * u, py + len * u];
           ctx.beginPath(); ctx.moveTo(px - 1.4 * u, py + 1 * u); ctx.quadraticCurveTo(px + (d * 2.6 + flow * 0.5) * u, py + len * 0.5 * u, tip[0] - 1.4 * u, tip[1]);
           ctx.lineTo(tip[0] + 1.4 * u, tip[1]); ctx.quadraticCurveTo(px + (d * 3.4 + flow * 0.5) * u, py + len * 0.5 * u, px + 1.4 * u, py + 1 * u); ctx.closePath();
@@ -386,13 +406,16 @@
         break;
       }
       case 8: { // perles
-        for (let i = 0; i <= 16; i += 1) {
-          const [x, y] = at(i / 16);
-          const big = Math.abs(i / 16 - qf) < 0.04;
-          ctx.beginPath(); ctx.arc(x, y + 0.6 * u, (big ? 1.4 : 0.95) * u, 0, TAU);
+        const pearl = (x, y, r) => {
+          ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
           ctx.fillStyle = "#f7f1ea"; ctx.fill(); ctx.lineWidth = 0.35 * u; ctx.strokeStyle = "#9a8f9c"; ctx.stroke();
-          ctx.beginPath(); ctx.arc(x - 0.3 * u, y + 0.3 * u, 0.3 * u, 0, TAU); ctx.fillStyle = "#fff"; ctx.fill();
-        }
+          ctx.beginPath(); ctx.arc(x - r * 0.32, y - r * 0.32, r * 0.32, 0, TAU); ctx.fillStyle = "#fff"; ctx.fill();
+        };
+        clipped(() => {
+          const n = Math.max(8, Math.round(w / u));
+          for (let i = 0; i <= n; i += 1) { const [x, y] = at(i / n); pearl(x, y + 0.6 * u, 0.95 * u); }
+        });
+        pearl(px, py + 1.6 * u, 1.5 * u);
         break;
       }
     }

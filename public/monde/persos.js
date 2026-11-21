@@ -566,7 +566,7 @@
       ctx.fillStyle = g; ctx.fill();
       ctx.save(); ctx.clip(); spot(ctx, 4, -9, 10, 3.5, "rgba(255,255,255,.14)"); ctx.restore();
       beanPath(ctx); edge(ctx, col, 1.4);
-      gear().strap(ctx, s, [-11.5, -37, -2.5, -38.5, 3, -33.5, 6.5, -27.5, 3.5, -23, -1.5, -19.5, -11, -21.5], 2.4);
+      gear().strap(ctx, s, [-11.5, -39.5, -3.5, -37.5, 1.5, -31.5, 4.5, -26.5, 0.5, -23, -4, -20, -10.5, -20.5], 2.4);
       spot(ctx, -6.4, -41, 2.2, 7, "rgba(255,255,255,.5)", 0.22);
       spot(ctx, -4.6, -50.5, 1.3, 1.3, "rgba(255,255,255,.85)");
       const F = face(ctx, s, H.E, {
@@ -582,7 +582,7 @@
         } else if (s.sleep) { oval(ctx, 8.2, -37.8, 1.2, 1); ctx.stroke(); }
         else { ctx.beginPath(); ctx.moveTo(4, -38.6); ctx.quadraticCurveTo(8.2, -35.4, 12.4, -38.8); ctx.stroke(); }
       }
-      gear().neck(ctx, s, { x: 1.5, y: -33.5, w: 13, f: 9.8, sag: 2.8, u: 1.4 });
+      gear().neck(ctx, s, { x: 1.5, y: -33.5, w: 15, f: 9.8, sag: 2.8, u: 1.4, clip: beanPath });
       parts().front(ctx, s, H, col);
       if (snot) { oval(ctx, 12.4, -37.4, 0.8 + 2.8 * snot, 0.8 + 2.6 * snot); ctx.fillStyle = "rgba(200,240,255,.45)"; ctx.fill(); ctx.lineWidth = 0.5; ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.stroke(); }
       hat(ctx, s.look.h, { x: 1.5, y: -55.5, w: 24, ear: [-8.5, -43], mouth: [8.2, -38.4] }, t);
@@ -664,7 +664,7 @@
       ctx.fillStyle = sh; ctx.fillRect(0, -52, 22, 58);
       ctx.restore();
       ghostPath(ctx, t, trail, speedW); ctx.lineWidth = 1.2; ctx.strokeStyle = alpha(tint(col, -0.35), 0.9); ctx.stroke();
-      gear().strap(ctx, s, [-13.5, -31, -4, -28, 2.5, -23.5, 6, -18.5, 2, -15, -4, -12.5, -13, -16], 2.3);
+      gear().strap(ctx, s, [-14.5, -31.5, -5, -28, 3, -22.5, 8, -19, 4.5, -16, -1, -13, -13.5, -13.5], 2.3);
       const F = face(ctx, s, H.E, {
         kind: "ghost", lid: s.lid, skin: tint(col, 0.66), look: [s.gaze[0] * 0.6, s.gaze[1]], closed: s.sleep,
         cheeks: [[1.2, -30.2, 2, 1.1], [12.8, -30.2, 2.2, 1.2]], blush: 0.35, mouth: H.mouth, ink: "#2b1630",
@@ -673,7 +673,7 @@
         if (s.open > 0.1 || s.sleep) { oval(ctx, 7.6, -27, 1.4 + s.open * 0.6, 1.5 + s.open * 1.8); ctx.fillStyle = "#2b1630"; ctx.fill(); }
         else { ctx.beginPath(); ctx.arc(7.6, -28.2, 1.8, 0.25 * Math.PI, 0.75 * Math.PI); ctx.lineWidth = 0.9; ctx.strokeStyle = "#2b1630"; ctx.stroke(); }
       }
-      gear().neck(ctx, s, { x: 0.5, y: -23.5, w: 15, f: 8, sag: 2.4, u: 1.25 });
+      gear().neck(ctx, s, { x: 0.5, y: -23.5, w: 17, f: 8, sag: 2.4, u: 1.25, clip: (c) => ghostPath(c, t, trail, speedW) });
       parts().front(ctx, s, H, pale);
       hat(ctx, s.look.h, { x: 0.5, y: -49, w: 27, ear: [-10.5, -37], mouth: [7.6, -28] }, t);
       const hand = toward(12.5, -23, arms[1], 6.5);
@@ -820,10 +820,11 @@
       ctx.restore();
       oval(ctx, 0, -8.5, 7.6, 10); edge(ctx, col, 1.2);
       gear().strap(ctx, s, [-6, -14.5, 2.5, -15.5, 5.2, -10.5, 6.6, -5, 2.6, -3, -1.5, -1.5, -5.6, -4], 2.1);
-      gear().neck(ctx, s, { x: 1.6, y: -15.2, w: 7.6, f: 5.6, sag: 1.8, u: 0.85 });
       ctx.save(); ctx.translate(1, -16); ctx.rotate(head); ctx.translate(-1, 16);
       catHead(ctx, s, col, light, dark, ears, look, s.open);
       ctx.restore();
+      // Sous le menton, par-dessus le bas de la tête : la tête et le torse sont deux formes, la gorge est entre les deux.
+      gear().neck(ctx, s, { x: 2, y: -17.6, w: 10, f: 6.4, sag: 1.6, u: 0.85, clip: (c) => { oval(c, 0, -8.5, 7.6, 10); c.ellipse(2, -26, 10.6, 9.6, 0, 0, TAU); } });
       const na = chain(1.8, -13.5, A[1].a, 5.6, A[1].a + A[1].e, 5.2);
       tube(ctx, na, 3.8, col);
       gripAt(ctx, na[2]);
@@ -907,7 +908,7 @@
       for (let k = 0; k < 4; k++) { const y = -4 - ((t * 6 + k * 9) % 34), r = 1.5 - k * 0.2; spot(ctx, -10 + k * 5.5 + Math.sin(t * 2 + k) * 1.5, y, r, r, "rgba(255,255,255,.45)"); }
       ctx.restore();
       dropPath(ctx, g.tip); edge(ctx, col, 1.4);
-      gear().strap(ctx, s, [-13, -32.5, -5.5, -36.5, -2.6, -28, 0, -18, -3.6, -8, -9, -4, -17.5, -9], 3);
+      gear().strap(ctx, s, [-14.5, -31.5, -6, -29.5, -3.6, -21, -2.2, -12, -5.4, -6.5, -10, -3.8, -17.5, -6.5], 2.6);
       ctx.beginPath(); ctx.ellipse(-8.5, -24, 4, 9.5, 0.5, Math.PI * 1.05, Math.PI * 1.62); ctx.lineWidth = 2.2; ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineCap = "round"; ctx.stroke();
       spot(ctx, -12.5, -14, 1.3, 1.3, "rgba(255,255,255,.8)");
       spot(ctx, g.tip * 0.8 + 1, -39, 1, 1.6, "rgba(255,255,255,.7)", 0.3);
@@ -922,7 +923,7 @@
         else { ctx.beginPath(); ctx.arc(8.8, -14.4, 2.6, 0.22 * Math.PI, 0.78 * Math.PI); ctx.stroke(); }
       }
       // Pas de cou : l'objet passe juste sous la bouche, là où la goutte s'élargit.
-      gear().neck(ctx, s, { x: 0, y: -9.4, w: 19.5, f: 10, sag: 2.6, u: 0.95 });
+      gear().neck(ctx, s, { x: 0, y: -10.2, w: 23, f: 10, sag: 2.4, u: 0.9, drop: 7.5, clip: (c) => dropPath(c, g.tip) });
       parts().front(ctx, s, H, col);
       // Le chapeau suit le haut de la goutte sans s'écraser avec elle.
       ctx.save(); ctx.scale(1 / g.sx, 1 / g.sy);
@@ -1092,7 +1093,7 @@
         ctx.fillStyle = fg; ctx.fill();
       }
       // Le sac sur le dos du châssis, comme un cartable sur une boîte.
-      gear().pack(ctx, s, { x: -7.5, y: -33.5, u: 0.6, a: 0 });
+      gear().pack(ctx, s, { x: -7, y: -35, u: 0.7, a: 0.04 });
       // châssis
       ctx.beginPath(); ctx.roundRect(-9.5, -31, 19, 15, 4.5);
       const cg = ctx.createLinearGradient(-9, -31, 9, -16); cg.addColorStop(0, tint(col, 0.3)); cg.addColorStop(0.5, col); cg.addColorStop(1, tint(col, -0.35));
@@ -1102,9 +1103,9 @@
       ctx.lineWidth = 0.8; ctx.strokeStyle = tint(col, -0.45); ctx.stroke();
       for (const [x, y] of [[-7.4, -28.8], [7.4, -28.8]]) spot(ctx, x, y, 0.8, 0.8, tint(metal, -0.2));
       ball(ctx, Math.sin(t * 3) > 0 ? "#ff5c8a" : "#7a2440", 4.5, -19.6, 1.6, 1.6, 0, 0.8);
-      gear().strap(ctx, s, [-9.5, -30, -1, -31.6, 4.6, -29, 5.4, -23.5, 4.8, -17.5, -1, -16.6, -9, -18.5], 2.4);
+      gear().strap(ctx, s, [-9.8, -30.2, -3.5, -32, -1.6, -28, -0.8, -23, -1.4, -18.2, -5, -16.4, -9.4, -18], 2.4);
       ctx.beginPath(); ctx.roundRect(-2, -34.5, 4, 4.5, 1); ctx.fillStyle = gloss(ctx, metal, 0, -32, 3); ctx.fill(); edge(ctx, metal, 1);
-      gear().neck(ctx, s, { x: 0, y: -30.8, w: 9.4, f: 3.6, sag: 1.4, u: 0.95 });   // sur ses « épaules » : le haut du châssis
+      gear().neck(ctx, s, { x: 0, y: -30.8, w: 10.5, f: 3.6, sag: 1.4, u: 0.95, clip: (c) => { c.beginPath(); c.roundRect(-9.5, -31.6, 19, 15.6, 4.5); } });   // sur ses « épaules » : le haut du châssis
       // tête
       ctx.save(); ctx.translate(0, -33); ctx.rotate(head); ctx.translate(0, 33);
       const H = { x: 0, y: -44.5, rx: 12.5, ry: 10.5, E: [[-0.4, -45.6, 1.7, 2.8], [5.6, -45.6, 1.9, 3]], mouth: [2.6, -41, 2], frame: "#d9dee8" };
@@ -1231,9 +1232,9 @@
     ctx.save(); ctx.clip(); spot(ctx, 8.5, 4, 5.5, 5, white); spot(ctx, 0, 7.5, 12, 3, alpha(tint(fur, -0.45), 0.2)); ctx.restore();
     oval(ctx, 0, 0, 13, 8.8); edge(ctx, fur, 1.3);
     ctx.restore();
-    // À quatre pattes, le sac est couché sur son dos, la poignée vers la tête, sanglé sous le ventre.
-    gear().pack(ctx, s, { x: 3.5, y: -21, u: 0.5, a: Math.PI / 2 });
-    gear().strap(ctx, s, [1.6, -21.5, 3.6, -14, 1.8, -5.6], 2);
+    // À quatre pattes, un petit sac debout sur son dos, penché en arrière, sanglé autour du poitrail.
+    gear().pack(ctx, s, { x: -2.6, y: -35, u: 0.46, a: -0.18 });
+    gear().strap(ctx, s, [-4.6, -21.6, 0.4, -16.5, -0.6, -8], 2);
     pawLeg(-6.5, -8, legs.nb, fur, white);
     pawLeg(7, -8, legs.nf, fur, white);
     // Son collier rose et son grelot, sauf si on lui a mis autre chose au cou.
@@ -1276,7 +1277,7 @@
     if (!stand) { ball(ctx, fur, -2.5, -5.2, 7, 5.4, -0.1, 1.2); ball(ctx, white, 4.6, -1, 3.3, 1.9, 0, 1); }
     if (!paws) { tube(ctx, [[4.5, by - 2], [5.5, -1.6]], 4.2, fur); ball(ctx, white, 6.2, -0.9, 2.6, 1.8, 0, 1); }
     if (!stand) mochiTail(ctx, s, -8.5, -5, (i) => 0.35 + 0.27 * i + tail.amp * 0.3 * Math.sin(t * tail.sp - i * 0.7), fur);
-    gear().strap(ctx, s, [-8.5, by - 6.5, 1, by - 8, 4, by - 2.5, 5.6, by + 3.5, 1, by + 5, -3, by + 5.6, -8, by + 3.5], 2.1);
+    gear().strap(ctx, s, [-9, by - 7.5, -2, by - 8.4, 2.2, by - 4.4, 4.2, by + 0.4, 0.6, by + 2.2, -3, by + 3.2, -8.6, by + 1.6], 2.1);
     if (!s.look.k) {
       ctx.beginPath(); ctx.moveTo(-5, by - 8.5); ctx.quadraticCurveTo(0, by - 6, 5.5, by - 8.6); ctx.lineWidth = 2.4; ctx.strokeStyle = "#ff4f7b"; ctx.lineCap = "round"; ctx.stroke();
     } else gear().neck(ctx, s, { x: 0.3, y: by - 8.8, w: 5.8, f: 2.4, sag: 2.6, u: 0.85 });
@@ -1297,8 +1298,8 @@
   function mochiCurl(ctx, s, fur, col) {
     const t = s.t, br = 1 + Math.sin(t * 1.5) * 0.035;
     ctx.save(); ctx.scale(1, br);
-    // En boule pour dormir : le sac reste posé sur son dos.
-    gear().pack(ctx, s, { x: 3, y: -16.5, u: 0.46, a: Math.PI / 2 - 0.1 });
+    // En boule pour dormir : le sac reste debout sur son dos, penché vers la queue.
+    gear().pack(ctx, s, { x: -2, y: -30, u: 0.42, a: -0.26 });
     oval(ctx, -2, -8.6, 13.5, 8.6); ctx.fillStyle = gloss(ctx, fur, -2, -8.6, 13.5); ctx.fill();
     ctx.save(); ctx.clip(); spot(ctx, -2, -1, 13, 3, alpha(tint(fur, -0.45), 0.2)); ctx.restore();
     oval(ctx, -2, -8.6, 13.5, 8.6); edge(ctx, fur, 1.3);
