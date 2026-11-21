@@ -198,6 +198,21 @@
   addEventListener("resize", orientation);
   // Un appui long sur l'interface n'ouvre ni loupe ni menu du navigateur.
   for (const element of [$("#mtabs"), $("#mhudTop"), $("#mondeMove"), $("#mondeStage")]) element?.addEventListener("contextmenu", (event) => event.preventDefault());
+  // L'écran reste allumé pendant qu'on joue (comme dans les jeux), même sans toucher : on discute, on regarde le live.
+  // Demandé au premier toucher (le navigateur l'exige), redemandé au retour dans l'app ; relâché tout seul en arrière-plan.
+  let wake = null;
+  let asking = false;
+  const keepAwake = async () => {
+    if (wake || asking || document.hidden || !navigator.wakeLock?.request) return;
+    asking = true;
+    try {
+      wake = await navigator.wakeLock.request("screen");
+      wake.addEventListener("release", () => { wake = null; });
+    } catch { wake = null; }
+    asking = false;
+  };
+  addEventListener("pointerdown", keepAwake, { passive: true });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) keepAwake(); });
   // iPhone : pincer l'écran zoomait toute la page (Safari ignore « user-scalable=no ») et la manette sortait du cadre.
   for (const type of ["gesturestart", "gesturechange"]) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
   sync();

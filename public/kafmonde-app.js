@@ -155,7 +155,7 @@
     void immerse();
     frame = document.createElement("iframe");
     frame.src = rendu ? `/monde/?rendu=${rendu}` : "/monde/";
-    frame.allow = "autoplay; fullscreen";
+    frame.allow = "autoplay; fullscreen; screen-wake-lock";
     frame.title = "Kafmonde";
     frame.className = "kafmonde-frame";
     frame.style.cssText = "position:fixed;inset:0;z-index:2147483000;width:100%;height:100%;border:0;background:#0d0a16";
