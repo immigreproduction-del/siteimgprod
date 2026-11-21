@@ -54,6 +54,9 @@
   const RECEIPT_KEY = "monde-verre";    // le reçu de mon verre en cours, pour cet onglet
   const RESYNC_MS = 1500;           // en mouvement, un rappel de position de temps en temps
   const RESYNC_AIR_MS = 400;        // en l'air ou sur ce qui bouge (télésiège, perche, train) : les écarts grandissent vite
+  // Sur téléphone, en mouvement : un rappel tous les quarts de seconde. Le wifi d'un téléphone s'endort entre deux envois
+  // espacés et retient alors le suivant (on le voyait saccader chez les autres) ; des envois réguliers le gardent éveillé.
+  const RESYNC_TOUCH_MS = 250;
   const BUBBLE_MS = 6500;
 
   const SOUND_MS = 1500;            // le nom d'un son de la soundboard au-dessus de la tête
@@ -243,7 +246,9 @@
     // Rattraper le trajet : seulement s'il bouge, et pas sur une plateforme mobile (rideOf l'y remet déjà où elle est).
     const moving = Math.abs(body.vx) > 1 || !body.ground;
     if (age > 0 && moving && !body.ground?.move && !body.sit && world.map) {
-      const steps = Math.min(15, Math.round(Math.min(age, 0.25) / STEP));
+      // Jusqu'à 0,4 s de trajet rattrapé (48 pas de 1/120 s). Avant, 15 pas seulement (0,125 s) : un joueur sur
+      // téléphone, souvent plus loin que ça en wifi, restait toujours un peu en retard puis sautait en avant.
+      const steps = Math.min(48, Math.round(Math.min(age, 0.4) / STEP));
       for (let i = 0; i < steps; i += 1) step(body, world.map);
       body.prevX = body.x;
       body.prevY = body.y;
@@ -675,7 +680,18 @@
       case "m": {
         const person = world.people.get(message.id);
         // Son trajet jusqu'au serveur (l, qu'il mesure lui-même) plus le mien depuis le serveur : la moitié de mon ping.
-        if (person && !person.isMe) applyState(person, message, true, ((Number(message.l) || 0) + (world.rtt || 0) / 2) / 1000);
+        // sv : l'heure d'envoi du serveur. Comme lui à l'aller, on garde le plus court trajet vu (base) et ce qui dépasse
+        // est le retard en plus de ce message-là au retour (mon wifi qui somnolait).
+        let back = 0;
+        const sv = Number(message.sv);
+        if (Number.isFinite(sv)) {
+          const seen = Date.now() - sv;
+          const at = performance.now();
+          world.backBase = Number.isFinite(world.backBase) ? Math.min(world.backBase + (at - world.backBaseAt) * 0.002, seen) : seen;
+          world.backBaseAt = at;
+          back = Math.max(0, Math.min(400, seen - world.backBase));
+        }
+        if (person && !person.isMe) applyState(person, message, true, ((Number(message.l) || 0) + (world.rtt || 0) / 2 + back) / 1000);
         break;
       }
       case "look": {
@@ -767,11 +783,12 @@
     // Arrêté (glissade finie, retombé) : un dernier envoi, pour que ceux qui arrivent me voient au
     // repos. Sinon ils rejouent ma glissade, et je ne dors plus pour eux même si je dors depuis longtemps.
     const settled = !moving && world.sentMoving;
-    const every = !body.ground || body.ground.move ? RESYNC_AIR_MS : RESYNC_MS;
+    const every = TOUCH ? RESYNC_TOUCH_MS : !body.ground || body.ground.move ? RESYNC_AIR_MS : RESYNC_MS;
     if (!changed && !settled && !(moving && now - world.lastSent > every)) return;
     if (!world.online) return;
     // l : mon trajet jusqu'au serveur (la moitié de mon ping), pour que les autres le rattrapent.
-    if (send({ t: "m", ...stateOf(body), l: Math.round((world.rtt || 0) / 2) })) {
+    // ts : mon heure d'envoi ; le serveur en tire le retard de ce message-là (bot/online/src/world.js).
+    if (send({ t: "m", ...stateOf(body), l: Math.round((world.rtt || 0) / 2), ts: Date.now() })) {
       world.sentKeys = body.k;
       world.sentTier = body.tier || 0;
       world.sentGear = body.gear || null;
@@ -1064,7 +1081,9 @@
   let accumulator = 0;
 
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    // Une image qui traîne (téléphone qui rame un instant) : on rattrape jusqu'à un quart de seconde, sinon mon perso
+    // avançait moins vite que le temps chez moi que chez les autres, et ils le voyaient sauter à chaque rappel.
+    const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
     if (world.map && world.me) {
       accumulator += dt;
