@@ -89,12 +89,10 @@
   const stage = $("#mondeStage");
   const root = $("#monde");
   const narrow = matchMedia("(max-width: 700px)");
-  // Écran tactile sans souris (téléphone, tablette ; ?tactile pour l'essayer sur ordi) : manette au doigt,
-  // 📱 devant le pseudo dans le tchat des autres. Couché et pas haut (un téléphone en paysage) : mode « poche »,
-  // la scène prend tout l'écran et l'en-tête comme la barre du tchat flottent par-dessus (monde.css).
-  const TOUCH = /[?&]tactile\b/.test(location.search) || matchMedia("(hover: none) and (pointer: coarse)").matches;
-  document.documentElement.classList.toggle("is-touch", TOUCH);
-  const pocket = () => TOUCH && innerWidth > innerHeight && innerHeight <= 520;
+  // Écran tactile (téléphone, tablette) : manette au doigt, 📱 devant le pseudo dans le tchat des autres.
+  // Sur téléphone, mobile.js pose sa propre interface (debout ou couché, mobile.css).
+  const Mobile = window.MondeMobile || { touch: false, phone: false, orientation: () => null, typing: () => false };
+  const TOUCH = Mobile.touch;
 
   const world = {
     map: null,
@@ -1113,7 +1111,7 @@
          verrait, et la 3D, sur le même fil, a besoin de chaque milliseconde. La carte vit quand même (map.animate, sans toile : ctx null). */
       if (world.map.cachee?.()) world.map.animate?.(null, clock(), people());
       // Mode léger (réglages) : une image sur deux environ, 30 par seconde ; le jeu, lui, avance toujours au même pas.
-      else if (!world.lite || now - (world.drawnAt || 0) >= 31) { world.drawnAt = now; draw(now, accumulator / STEP); }
+      else if (!world.lite || now - (world.drawnAt || 0) >= 31) { world.drawnAt = now; draw(now, accumulator / STEP); panCamera(); }
     }
     requestAnimationFrame(frame);
   }
@@ -1391,16 +1389,23 @@
   // tchat dessous (--cw / --ch dans monde.css). Sur téléphone, elle prend toute la largeur et le fil
   // du tchat, toujours ouvert, remplit la place qui reste sous elle.
   function resize() {
-    root.classList.toggle("is-pocket", pocket());
+    // Téléphone : la scène a sa place fixée par mobile.css (toute la largeur debout, tout l'écran couché),
+    // la toile s'y cale. Pendant qu'on écrit, le clavier écrase la hauteur : on ne touche à rien.
+    const phone = Mobile.orientation();
+    if (phone && Mobile.typing()) return;
     const style = getComputedStyle(root);
     const px = (name) => parseFloat(style[name]) || 0;
-    // En mode poche, l'en-tête et la barre du bas flottent (position fixed) : ils ne prennent pas de hauteur.
-    const rows = [$(".monde-top"), $(".monde-bottom"), narrow.matches ? $("#mondeMove") : null]
-      .filter((element) => element?.offsetHeight && getComputedStyle(element).position !== "fixed");
-    const width = narrow.matches ? stage.clientWidth : root.clientWidth - px("paddingLeft") - px("paddingRight");
-    const height = root.clientHeight - px("paddingTop") - px("paddingBottom") - rows.reduce((sum, element) => sum + element.offsetHeight + px("rowGap"), 0);
-    Chat.keepOpen(narrow.matches && !root.classList.contains("is-pocket"));
-    const scale = Math.min(width / W, height / H);
+    const rows = [$(".monde-top"), $(".monde-bottom"), narrow.matches ? $("#mondeMove") : null].filter((element) => element?.offsetHeight);
+    const width = phone ? stage.clientWidth : narrow.matches ? stage.clientWidth : root.clientWidth - px("paddingLeft") - px("paddingRight");
+    const height = phone ? stage.clientHeight : root.clientHeight - px("paddingTop") - px("paddingBottom") - rows.reduce((sum, element) => sum + element.offsetHeight + px("rowGap"), 0);
+    // Le fil du tchat reste ouvert sous la scène sur un écran étroit (téléphone debout compris), pas couché.
+    Chat.keepOpen(phone ? phone === "port" : narrow.matches);
+    // Téléphone debout : la scène est plus haute que le 16:9. La toile prend toute sa hauteur, déborde sur
+    // les côtés et suit mon perso (panCamera). Pas en 3D : la gare d'Armadillo a sa propre vue.
+    world.panning = phone === "port" && !root.classList.contains("en-3d");
+    world.viewW = width;
+    if (!world.panning && world.panShown) { world.panShown = 0; world.panX = 0; canvas.style.transform = ""; }
+    const scale = world.panning ? Math.max(width / W, height / H) : Math.min(width / W, height / H);
     if (!(scale > 0)) return;
     // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
     const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1);
@@ -1419,13 +1424,32 @@
     world.dpr = dpr;
     buildLayers();
     placeMove();
+    panCamera(true);
+  }
+
+  // La caméra du téléphone debout : la toile glisse pour garder mon perso au milieu, sans sortir du décor.
+  // Ce qui est posé sur la toile en HTML (l'écran géant, le live) suit grâce à l'évènement « monde-pan ».
+  function panCamera(snap = false) {
+    if (!world.panning) return;
+    const me = world.me;
+    const max = Math.max(0, (world.cssW || 0) - (world.viewW || 0));
+    const target = me ? clamp((me.body.x + (me.offsetX || 0)) * world.scale - world.viewW / 2, 0, max) : max / 2;
+    // Un grand saut (changement de lieu, téléportation) : on y va d'un coup plutôt que de balayer tout le décor.
+    if (snap || !Number.isFinite(world.panX) || Math.abs(target - world.panX) > world.viewW * 0.75) world.panX = target;
+    else world.panX += (target - world.panX) * 0.14;
+    const shown = Math.round(world.panX);
+    if (shown === world.panShown) return;
+    world.panShown = shown;
+    canvas.style.transform = `translateX(${-shown}px)`;
+    window.dispatchEvent(new Event("monde-pan"));
   }
 
   // Manette tactile hors téléphone debout (tablette, téléphone couché) : posée sur les coins bas
   // de la scène. Sur téléphone debout, elle a sa propre ligne sous la scène (CSS).
   function placeMove() {
     const pad = $("#mondeMove");
-    const floating = getComputedStyle(pad).position === "fixed";
+    // Téléphone : mobile.css place la manette lui-même.
+    const floating = !Mobile.phone && getComputedStyle(pad).position === "fixed";
     root.classList.toggle("has-move-float", floating);
     if (!floating) { pad.removeAttribute("style"); return; }
     const rect = canvas.getBoundingClientRect();
@@ -2491,34 +2515,18 @@
         });
       }
     }
-    // Mode poche : la bulle du tchat ouvre le fil et le champ en même temps (le clavier sort tout de suite).
-    $("#mondeLogOpen").addEventListener("click", () => { if (root.classList.contains("is-pocket")) $("#mondeInput").focus(); });
-    // Téléphone debout : on joue bien mieux couché, on le dit une fois par visite.
-    {
-      let told = false;
-      try { told = sessionStorage.getItem("monde-tourne") === "1"; } catch {}
-      const tell = () => {
-        if (told || !TOUCH || innerWidth >= innerHeight || innerWidth > 700) return;
-        told = true;
-        try { sessionStorage.setItem("monde-tourne", "1"); } catch {}
-        const note = document.createElement("div");
-        note.className = "monde-rotate";
-        note.setAttribute("role", "status");
-        note.innerHTML = '<b aria-hidden="true">📱</b><span>Tourne ton téléphone : le Kafmonde est fait pour jouer couché.</span><button type="button">OK</button>';
-        const close = () => note.remove();
-        note.querySelector("button").addEventListener("click", close);
-        addEventListener("resize", () => { if (innerWidth > innerHeight) close(); });
-        setTimeout(close, 9000);
-        document.body.append(note);
-      };
-      setTimeout(tell, 1500);
-    }
-    // Mode léger : image moins fine et 30 images par seconde, pour les petits PC.
+    // Mode léger (Performance) : image moins fine et 30 images par seconde, pour les petits PC et les vieux téléphones.
     {
       const box = $("#mondeLite");
-      // Jamais choisi : allumé d'office sur un téléphone (petit écran tactile), où la batterie et la chauffe comptent.
-      world.lite = TOUCH && Math.min(screen.width, screen.height) <= 520;
+      // Jamais choisi : allumé d'office sur un téléphone, où la batterie et la chauffe comptent.
+      world.lite = Mobile.phone;
       try { const saved = localStorage.getItem("monde-leger"); if (saved) world.lite = saved === "1"; } catch {}
+      // ?rendu=perf ou ?rendu=qualite : le choix fait dans l'app Immigré Prod juste avant d'entrer, gardé ensuite.
+      const asked = new URLSearchParams(location.search).get("rendu");
+      if (asked === "perf" || asked === "qualite") {
+        world.lite = asked === "perf";
+        try { localStorage.setItem("monde-leger", world.lite ? "1" : "0"); } catch {}
+      }
       if (world.lite) resize();
       if (box) {
         box.checked = world.lite;

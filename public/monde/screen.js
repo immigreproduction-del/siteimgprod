@@ -223,6 +223,8 @@
     });
     mine.onResize = () => place();
     window.addEventListener("resize", mine.onResize);
+    // Téléphone debout : la toile glisse avec mon perso (app.js, panCamera), l'écran la suit.
+    window.addEventListener("monde-pan", mine.onResize);
     place();
     mine.timer = setInterval(sync, 1000);
     loadApi().then((YT) => {
@@ -270,6 +272,7 @@
     if (!screen) return;
     clearInterval(screen.timer);
     window.removeEventListener("resize", screen.onResize);
+    window.removeEventListener("monde-pan", screen.onResize);
     screen.player?.destroy?.();
     screen.holder.remove();
     screen.button.remove();

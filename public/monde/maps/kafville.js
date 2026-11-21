@@ -1363,6 +1363,7 @@
     clearInterval(live.timer);
     live.bestLater?.forEach(clearTimeout);
     window.removeEventListener("resize", live.onResize);
+    window.removeEventListener("monde-pan", live.onResize);
     live.player?.destroy();
     window.removeEventListener("keydown", live.onKey);
     window.removeEventListener("pointerdown", live.onFirst, true);
@@ -1497,6 +1498,8 @@
     window.addEventListener("keydown", mine.onKey);
     mine.onResize = () => livePlace(mine);
     window.addEventListener("resize", mine.onResize);
+    // Téléphone debout : la toile glisse avec mon perso (app.js, panCamera), le live la suit.
+    window.addEventListener("monde-pan", mine.onResize);
     mine.timer = setInterval(liveTick, 1000);
     livePlace(mine);
     liveCheck(mine);

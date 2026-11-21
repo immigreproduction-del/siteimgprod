@@ -634,85 +634,26 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
   .monde-whisper { max-width: 40%; padding-left: 8px; font-size: 12px; }
 }
 /* ---------- Manette tactile ----------
-   Seulement sur les écrans tactiles sans souris (html.is-touch, posé par app.js). Sur téléphone debout, une
+   Seulement sur les écrans tactiles sans souris (html.is-touch, posé par mobile.js). Sur téléphone debout, une
    ligne juste sous la scène ; ailleurs, posée sur les coins bas de la scène (app.js la place). */
 .monde-move { display: none; }
-html.is-touch .monde-move { position: fixed; z-index: 4; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-html.is-touch .monde-move-side { display: flex; gap: 8px; pointer-events: auto; }
-html.is-touch .monde-move button { display: grid; width: 54px; height: 50px; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: rgba(25, 18, 41, .78); color: var(--text); font-size: 14px; font-weight: 800; touch-action: none; -webkit-tap-highlight-color: transparent; transition: background .1s, border-color .1s, transform .08s; }
-html.is-touch .monde-move .monde-move-jump { width: 86px; border-color: rgba(255, 210, 62, .45); color: var(--gold); }
-html.is-touch .monde-move button.is-held { border-color: var(--gold); background: rgba(70, 50, 112, .95); color: var(--gold); transform: scale(.95); }
-html.is-touch .monde.has-move-float .monde-action { bottom: 72px; }
-html.is-touch .monde.has-move-float .monde-history { margin-bottom: 72px; }
+html.is-touch:not(.is-phone) .monde-move { position: fixed; z-index: 4; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.is-touch:not(.is-phone) .monde-move-side { display: flex; gap: 8px; pointer-events: auto; }
+html.is-touch:not(.is-phone) .monde-move button { display: grid; width: 54px; height: 50px; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: rgba(25, 18, 41, .78); color: var(--text); font-size: 14px; font-weight: 800; touch-action: none; -webkit-tap-highlight-color: transparent; transition: background .1s, border-color .1s, transform .08s; }
+html.is-touch:not(.is-phone) .monde-move .monde-move-jump { width: 86px; border-color: rgba(255, 210, 62, .45); color: var(--gold); }
+html.is-touch:not(.is-phone) .monde-move button.is-held { border-color: var(--gold); background: rgba(70, 50, 112, .95); color: var(--gold); transform: scale(.95); }
+html.is-touch:not(.is-phone) .monde.has-move-float .monde-action { bottom: 72px; }
+html.is-touch:not(.is-phone) .monde.has-move-float .monde-history { margin-bottom: 72px; }
 @media (max-width: 700px) {
-  html.is-touch .monde:not(.is-pocket) {
+  html.is-touch:not(.is-phone) .monde {
     grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     grid-template-areas: "top" "stage" "move" "feed" "bottom";
   }
-  html.is-touch .monde-move { position: static; grid-area: move; pointer-events: auto; }
-  html.is-touch .monde-move button { background: var(--surface, rgba(25, 18, 41, .9)); }
+  html.is-touch:not(.is-phone) .monde-move { position: static; grid-area: move; pointer-events: auto; }
+  html.is-touch:not(.is-phone) .monde-move button { background: var(--surface, rgba(25, 18, 41, .9)); }
 }
 
-/* ---------- Mode poche : téléphone couché ----------
-   La scène prend toute la hauteur. L'en-tête flotte en haut, la manette sur les coins bas, et la barre du
-   bas se réduit à quelques ronds au milieu (tchat, danse, smileys) : on tape un message dans un champ qui
-   s'ouvre en haut de l'écran, au-dessus du clavier. */
-.monde.is-pocket {
-  grid-template-rows: var(--ch);
-  grid-template-areas: "stage";
-  gap: 0;
-  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
-  background: #000;
-}
-.monde.is-pocket .monde-stage { border-radius: 0; }
-.monde.is-pocket .monde-top { position: fixed; top: max(6px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); left: max(8px, env(safe-area-inset-left)); z-index: 5; gap: 6px; pointer-events: none; }
-.monde.is-pocket .monde-top > * { pointer-events: auto; }
-.monde.is-pocket .monde-brand { margin-right: auto; }
-.monde.is-pocket .monde-brand-mark { width: 32px; height: 32px; }
-.monde.is-pocket .monde-brand-text, .monde.is-pocket .monde-me-text, .monde.is-pocket .monde-pill-text strong, .monde.is-pocket .monde-pill-unit, .monde.is-pocket .monde-tool-wide span { display: none; }
-.monde.is-pocket .monde-pill { gap: 6px; height: 30px; padding: 0 9px 0 8px; }
-.monde.is-pocket .monde-nav, .monde.is-pocket .monde-me, .monde.is-pocket .monde-tools, .monde.is-pocket .monde-needs, .monde.is-pocket .monde-live { background: rgba(13, 10, 22, .62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.monde.is-pocket .monde-me { gap: 6px; height: 34px; padding-right: 9px; }
-.monde.is-pocket .monde-me-ring { width: 28px; height: 28px; }
-.monde.is-pocket .monde-me-kp { padding-left: 0; border-left: 0; }
-.monde.is-pocket .monde-tool { width: 32px; height: 32px; }
-.monde.is-pocket .monde-tool-wide { width: auto; padding: 0 8px; }
-/* La barre du bas : des ronds, pas de champ tant qu'on n'écrit pas. */
-.monde.is-pocket .monde-bottom { position: fixed; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); left: 0; z-index: 5; width: max-content; max-width: calc(100vw - 330px); margin: 0 auto; gap: 6px; }
-.monde.is-pocket .monde-chat, .monde.is-pocket .monde-side { height: 42px; padding: 3px; background: rgba(13, 10, 22, .62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.monde.is-pocket .monde-side-title, .monde.is-pocket .monde-board { display: none; }
-.monde.is-pocket .monde-side > button, .monde.is-pocket .monde-pad { height: 34px; }
-.monde.is-pocket .monde-chat .monde-log-open { display: grid; width: 34px; height: 34px; }
-.monde.is-pocket .monde-chat input, .monde.is-pocket .monde-send { width: 0; min-width: 0; padding: 0; border: 0; opacity: 0; }
-.monde.is-pocket .monde-chat:not(:focus-within) .monde-whisper { display: none; }
-.monde.is-pocket .monde-chat:focus-within { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; z-index: 30; width: min(560px, calc(100vw - 32px)); height: 46px; transform: translateX(-50%); background: #181127; box-shadow: var(--shadow); }
-.monde.is-pocket .monde-chat:focus-within input { flex: 1; width: auto; padding: 0 12px; opacity: 1; }
-.monde.is-pocket .monde-chat:focus-within .monde-send { width: 38px; height: 38px; justify-content: center; opacity: 1; }
-.monde.is-pocket .monde-send span { display: none; }
-/* Le fil du tchat : un tiroir en haut à gauche, sous l'en-tête (en bas, il y a la manette et le clavier). */
-.monde.is-pocket .monde-history { grid-area: stage; align-self: start; justify-self: start; width: min(380px, 48%); max-height: 46%; min-height: 0; margin: 60px 0 0 10px; padding: 8px 12px; background: rgba(20, 14, 34, .72); }
-.monde.is-pocket .monde-history > :first-child { margin-top: 0; }
-/* La manette : flèches à gauche ; à droite, ↑ sur ↓ et un grand Sauter. */
-html.is-touch .monde.is-pocket .monde-move { position: fixed; }
-.monde.is-pocket .monde-move button { width: 60px; height: 56px; border-radius: 18px; background: rgba(13, 10, 22, .55); }
-.monde.is-pocket .monde-move-side:last-child { display: grid; grid-template: "up jump" 44px "down jump" 44px / 54px 74px; gap: 8px; }
-.monde.is-pocket .monde-move-side:last-child button { width: auto; height: auto; }
-.monde.is-pocket .monde-move [data-key="up"] { grid-area: up; }
-.monde.is-pocket .monde-move [data-key="down"] { grid-area: down; }
-.monde.is-pocket .monde-move .monde-move-jump { grid-area: jump; border-radius: 22px; }
-.monde.is-pocket .monde-action { bottom: 112px; }
-.monde.is-pocket.has-move-float .monde-history { margin-bottom: 0; }
-/* Les panneaux tiennent dans la hauteur du téléphone couché. */
-.monde.is-pocket .monde-panel { max-height: calc(100dvh - 16px); overflow: auto; overscroll-behavior: contain; }
-/* Un grand panneau ouvert (apparence, réglages, aide, sac, bar, plan, amis) : la manette et les ronds s'effacent. */
-.monde.is-pocket:has(:is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeAppli, #mondeDuel):not([hidden])) :is(.monde-bottom, .monde-move) { visibility: hidden; }
-
-/* Téléphone debout : un mot pour dire qu'on joue mieux couché. */
-.monde-rotate { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; z-index: 40; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 20px); padding: 8px 8px 8px 14px; border: 1px solid rgba(255, 210, 62, .4); border-radius: 999px; background: #181127; box-shadow: var(--shadow); color: var(--text); font-size: 13px; font-weight: 700; transform: translateX(-50%); animation: monde-rotate-in .35s ease-out; }
-.monde-rotate b { display: inline-block; color: var(--gold); font-size: 18px; animation: monde-rotate-turn 1.6s ease-in-out infinite; }
-.monde-rotate button { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--surface-3); font-weight: 800; }
-@keyframes monde-rotate-in { from { opacity: 0; transform: translate(-50%, -10px); } }
-@keyframes monde-rotate-turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+/* Téléphone (debout comme couché) : son interface à part, dans mobile.css. */
 
 /* Téléphone debout : l'en-tête passe sur deux lignes (le logo et les réglages, puis mon niveau
    et les présents du Kafmonde). */

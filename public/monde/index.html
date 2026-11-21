@@ -8,7 +8,8 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=38" />
+    <link rel="stylesheet" href="/monde/monde.css?v=39" />
+    <link rel="stylesheet" href="/monde/mobile.css?v=3" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -181,8 +182,8 @@
           <p class="monde-sound-help" id="mondeNetHelp">Le ping jusqu'au serveur du jeu et le temps d'arrivée dans un lieu.</p>
           <label class="monde-sound-row" for="mondeNamesHide"><span>Masquer les pseudos</span><input id="mondeNamesHide" type="checkbox" aria-describedby="mondeNamesHelp" /></label>
           <p class="monde-sound-help" id="mondeNamesHelp">Les noms au-dessus des autres joueurs. Le tien et celui que tu sélectionnes restent.</p>
-          <label class="monde-sound-row" for="mondeLite"><span>Mode léger</span><input id="mondeLite" type="checkbox" aria-describedby="mondeLiteHelp" /></label>
-          <p class="monde-sound-help" id="mondeLiteHelp">Image un peu moins fine et 30 images par seconde : plus fluide sur un petit PC. Allumé d'office sur téléphone.</p>
+          <label class="monde-sound-row" for="mondeLite"><span>Mode performance</span><input id="mondeLite" type="checkbox" aria-describedby="mondeLiteHelp" /></label>
+          <p class="monde-sound-help" id="mondeLiteHelp">Pour les vieux téléphones et les petits PC : image un peu moins fine, 30 images par seconde, moins de batterie. Décoché : qualité maximale.</p>
         </section>
 
         <section class="monde-card monde-panel" id="mondeCard" hidden aria-label="Fiche du joueur">
@@ -341,6 +342,37 @@
           <div class="monde-board" id="mondeBoard" role="group" aria-label="Soundboard"></div>
         </div>
       </footer>
+
+      <!-- Téléphone (mobile.js) : en-tête compact, onglets, menu. Caché sur ordinateur et tablette. -->
+      <div class="mhud-top" id="mhudTop">
+        <button class="mhud-back" id="mhudBack" type="button" aria-label="Quitter le Kafmonde"><img src="/assets/monde/immigre-logo.webp" alt="" width="34" height="34" /></button>
+        <div class="mhud-place"><b id="mhudPlace">Kafmonde</b><small><i aria-hidden="true"></i><span id="mhudCount">…</span> en ligne</small></div>
+        <div class="mhud-stats" id="mhudStats"></div>
+      </div>
+      <nav class="mtabs" id="mtabs" aria-label="Le Kafmonde">
+        <button class="mtab mtab-menu" type="button" data-m="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Menu</span></button>
+        <button class="mtab mtab-plan" type="button" data-m="plan" aria-label="Plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Plan</span></button>
+        <button class="mtab mtab-friends" type="button" data-m="friends" aria-label="Amis"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 4.8a3.3 3.3 0 0 1 0 6.4M18 14.6c2 .7 3.2 2.5 3.5 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Amis</span><b class="mtab-badge" id="mtabFriendsBadge" hidden></b></button>
+        <button class="mtab mtab-chat" type="button" data-m="chat" aria-label="Tchat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Tchat</span><b class="mtab-badge" id="mtabChatBadge" hidden></b></button>
+        <button class="mtab mtab-emotes" type="button" data-m="emotes" aria-label="Smileys, gestes et sons"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M8 14.2c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Émotes</span></button>
+        <button class="mtab mtab-bag" type="button" data-m="bag" aria-label="Sac"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5V5a3 3 0 0 1 6 0v1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 11a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 15.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Sac</span><b class="mtab-badge" id="mtabBagBadge" hidden></b></button>
+        <button class="mtab mtab-look" type="button" data-m="look" aria-label="Apparence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4 4 6.5l1.8 4 2.2-1V20h8V9.5l2.2 1 1.8-4L15.5 4a3.5 3.5 0 0 1-7 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Perso</span></button>
+      </nav>
+      <section class="mmenu" id="mmenu" hidden aria-label="Menu du Kafmonde">
+        <header><strong>Menu</strong><button class="monde-close" type="button" data-m="close" aria-label="Fermer">×</button></header>
+        <div class="mmenu-grid">
+          <button type="button" data-m="look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4 4 6.5l1.8 4 2.2-1V20h8V9.5l2.2 1 1.8-4L15.5 4a3.5 3.5 0 0 1-7 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><strong>Apparence</strong><small>Ton perso, tes tenues</small></button>
+          <button type="button" data-m="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" fill="none" stroke="currentColor" stroke-width="2"/></svg><strong>Plan</strong><small>Les lieux, qui est où</small></button>
+          <button type="button" data-m="friends"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 4.8a3.3 3.3 0 0 1 0 6.4M18 14.6c2 .7 3.2 2.5 3.5 5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><strong>Amis</strong><small>Demandes, rejoindre</small></button>
+          <button type="button" data-m="bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5V5a3 3 0 0 1 6 0v1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 11a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 15.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><strong>Sac</strong><small>Manger, boire</small></button>
+          <button type="button" data-m="emotes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M8 14.2c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><strong>Émotes</strong><small>Danse, smileys, sons</small></button>
+          <button type="button" data-m="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><strong>Son et réglages</strong><small>Volume, qualité, pseudos</small></button>
+          <button type="button" data-m="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="currentColor"/></svg><strong>Aide</strong><small>Comment jouer</small></button>
+          <button type="button" data-m="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18.6 3.2v4.4h-4.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Actualiser</strong><small>Sans perdre ta place</small></button>
+          <button type="button" data-m="quit" class="is-quit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Quitter</strong><small>Retour à l'app</small></button>
+        </div>
+      </section>
+      <button class="mhud-backdrop" id="mhudBackdrop" type="button" aria-label="Fermer" tabindex="-1" hidden></button>
     </div>
 
     <script src="/online-client.js?v=6" defer></script>
@@ -359,7 +391,7 @@
     <script src="/monde/maps.js?v=16" defer></script>
     <script src="/monde/ligne.js?v=4" defer></script>
     <script src="/monde/kaftrain.js?v=6" defer></script>
-    <script src="/monde/maps/kafville.js?v=47" defer></script>
+    <script src="/monde/maps/kafville.js?v=48" defer></script>
     <script src="/monde/maps/plage.js?v=20" defer></script>
     <script src="/monde/maps/oasis.js?v=7" defer></script>
     <script src="/monde/maps/erg.js?v=8" defer></script>
@@ -399,7 +431,7 @@
     <script src="/monde/maps/piste.js?v=9" defer></script>
     <script src="/monde/maps/lac.js?v=4" defer></script>
     <script src="/monde/maps/sommet.js?v=4" defer></script>
-    <script src="/monde/screen.js?v=9" defer></script>
+    <script src="/monde/screen.js?v=10" defer></script>
     <script src="/monde/regie.js?v=5" defer></script>
     <script src="/monde/board.js?v=2" defer></script>
     <script src="/monde/tour.js?v=8" defer></script>
@@ -407,6 +439,7 @@
     <script src="/monde/habitants.js?v=3" defer></script>
     <script src="/monde/evenements.js?v=1" defer></script>
     <script src="/monde/bar.js?v=12" defer></script>
+    <script src="/monde/mobile.js?v=1" defer></script>
     <script src="/monde/chat.js?v=6" defer></script>
     <script src="/monde/amis.js?v=3" defer></script>
     <script src="/monde/plan.js?v=26" defer></script>
@@ -417,6 +450,6 @@
     <script src="/monde/inventaire.js?v=8" defer></script>
     <script src="/monde/arrosoir.js?v=3" defer></script>
     <script src="/monde/compte.js?v=1" defer></script>
-    <script src="/monde/app.js?v=93" defer></script>
+    <script src="/monde/app.js?v=94" defer></script>
   </body>
 </html>

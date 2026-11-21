@@ -43,13 +43,50 @@
     if (!fromHistory && history.state?.kafmonde) history.back();
   }
 
-  function open() {
+  // Avant d'entrer : Qualité (téléphone récent) ou Performance (vieux téléphone). Le dernier choix est mis en avant,
+  // et le Kafmonde le garde (?rendu=, monde/app.js) ; il se change aussi dans Menu › Son et réglages.
+  const RENDU_KEY = "immigre-kafmonde-rendu";
+  let chooser = null;
+  function choose() {
+    if (chooser || frame || !allowed) return;
+    let last = "";
+    try { last = localStorage.getItem(RENDU_KEY) || ""; } catch {}
+    chooser = document.createElement("div");
+    chooser.className = "kafmonde-choice";
+    chooser.setAttribute("role", "dialog");
+    chooser.setAttribute("aria-modal", "true");
+    chooser.setAttribute("aria-label", "Comment veux-tu jouer au Kafmonde ?");
+    const option = (rendu, icon, title, hint) => `<button type="button" class="kafmonde-choice-option${last === rendu ? " is-last" : ""}" data-rendu="${rendu}">
+      <span class="kafmonde-choice-icon" aria-hidden="true">${icon}</span>
+      <span><strong>${title}</strong><small>${hint}</small></span>
+      ${last === rendu ? "<em>Ton dernier choix</em>" : ""}</button>`;
+    chooser.innerHTML = `<div class="kafmonde-choice-card">
+      <img src="/assets/app-preview/kafmonde-banner.webp" alt="" />
+      <h2>Comment tu veux jouer ?</h2>
+      ${option("qualite", "✨", "Qualité", "(pour les téléphones récents) Image nette, 60 images par seconde")}
+      ${option("perf", "⚡", "Performance", "(pour les vieux téléphones) Plus fluide, moins de batterie")}
+      <p>Tu pourras changer plus tard dans Menu › Son et réglages.</p>
+      <button type="button" class="kafmonde-choice-cancel">Annuler</button>
+    </div>`;
+    chooser.addEventListener("click", (event) => {
+      const picked = event.target.closest("[data-rendu]");
+      if (picked) {
+        try { localStorage.setItem(RENDU_KEY, picked.dataset.rendu); } catch {}
+        closeChooser();
+        open(picked.dataset.rendu);
+      } else if (event.target === chooser || event.target.closest(".kafmonde-choice-cancel")) closeChooser();
+    });
+    document.body.append(chooser);
+  }
+  function closeChooser() { chooser?.remove(); chooser = null; }
+
+  function open(rendu = "") {
     if (frame || !allowed) return;
     // Sur ordinateur (le site, pas l'app), autant ouvrir la vraie page : plus de place, et l'appli Windows.
     if (!matchMedia("(pointer: coarse)").matches && !/Capacitor|wv\)/i.test(navigator.userAgent)) { location.href = "/monde/"; return; }
     void immerse();
     frame = document.createElement("iframe");
-    frame.src = "/monde/";
+    frame.src = rendu ? `/monde/?rendu=${rendu}` : "/monde/";
     frame.allow = "autoplay; fullscreen";
     frame.title = "Kafmonde";
     frame.className = "kafmonde-frame";
@@ -68,7 +105,9 @@
     if (!event.target.closest?.("[data-kafmonde-open]")) return;
     event.preventDefault();
     event.stopPropagation();
-    open();
+    // Sur ordinateur, pas de choix à faire : la vraie page s'ouvre.
+    if (!matchMedia("(pointer: coarse)").matches && !/Capacitor|wv\)/i.test(navigator.userAgent)) open();
+    else choose();
   }, true);
   addEventListener("popstate", () => close(true));
   addEventListener("message", (event) => { if (event.origin === location.origin && event.data === "immigre-game-close") close(false); });
@@ -76,5 +115,9 @@
   applyAccess(null);
   fetch("/api/community?view=session", { credentials: "same-origin", headers: { Accept: "application/json" } })
     .then((response) => (response.ok ? response.json() : null)).then((data) => applyAccess(data?.user || null)).catch(() => {});
-  window.ImmigreKafmonde = { open, close: () => close(false), isOpen: () => Boolean(frame) };
+  window.ImmigreKafmonde = {
+    open: choose,
+    close: () => { if (chooser) return closeChooser(); close(false); },
+    isOpen: () => Boolean(frame || chooser),
+  };
 })();
