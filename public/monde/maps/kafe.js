@@ -763,7 +763,10 @@
     const who = GUEST_PEOPLE[i];
     const pick = (k, n) => Math.floor(draw(seed, `${k}${i}`) * n);
     who.name = shuffled(GUEST_NAMES, seed, "nom")[i];
-    who.look = { c: pick("c", 12), e: pick("e", 3), h: pick("h", 9), p: persoOf(pick("p", 40)) };
+    // Toutes les couleurs et tous les chapeaux encore portés (ni retirés ni de saison) ; le reste (cheveux, yeux fun,
+    // forme des yeux, cou, danse…), art.js le tire pour chaque invité.
+    const hats = (Art?.HATS || []).map((hat, n) => (hat.gone || hat.season ? -1 : n)).filter((n) => n >= 0);
+    who.look = { c: pick("c", Art?.COLORS?.length || 12), e: pick("e", 3), h: hats.length ? hats[pick("h", hats.length)] : 0, p: persoOf(pick("p", 40)) };
     who.drink = null;
     const from = [DOOR.x + 12, FLOOR_Y];
     const enter = 1 + i * 0.85;

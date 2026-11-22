@@ -2174,7 +2174,7 @@
     VEIL_PEOPLE.forEach((n, i) => {
       // Les six persos, à tour de rôle (le tirage décale qui commence).
       const p = 2 + ((i + persoShift) % 6);
-      const look = { c: Math.floor(draw(seed, "c" + i) * 12), e: Math.floor(draw(seed, "e" + i) * 3), h: 0, p, dress: window.WorldHabits?.dress(outfitOf(seed, i)) };
+      const look = { c: Math.floor(draw(seed, "c" + i) * (window.WorldArt?.COLORS?.length || 12)), e: Math.floor(draw(seed, "e" + i) * 3), h: 0, p, dress: window.WorldHabits?.dress(outfitOf(seed, i)) };
       n.name = n.person.name = names[i];
       n.look = n.person.look = look;
       n.person.drink = null;

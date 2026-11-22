@@ -1854,7 +1854,7 @@
   // ou d'un point plus haut (person.windPivot, en px au-dessus des pieds : une roulade tourne autour du ventre).
   // Les PNJ (tout ce qui n'est pas un joueur : app.js marque les joueurs player) reçoivent, en plus de ce que leur
   // carte leur donne, des cheveux, des sourcils, un détail à la bouche, la couleur du chapeau, un truc au cou, parfois
-  // un sac ou des ailes, et leur danse à eux. Tiré de leur nom et de leur look de base : le même chez tous, et un autre
+  // un sac ou des ailes, des yeux d'animal ou fun, une forme et une couleur d'yeux, des cils, et leur danse à eux. Tiré de leur nom et de leur look de base : le même chez tous, et un autre
   // invité de la fête (un autre look) a une autre tête. Une clé déjà posée par la carte est gardée telle quelle.
   const npcLooks = new WeakMap();
   function npcLook(person) {
@@ -1888,6 +1888,15 @@
       set("bs", roll() < 0.14 ? 1 : 0);
       set("b", pick(Gear.PACKS.length, 0));
       set("ai", roll() < 0.03 ? pick(Gear.WINGS.length) : 0);
+    }
+    const Parts = window.WorldParts;
+    if (Parts) {
+      // Les yeux : des yeux simples (ceux que la carte donne d'habitude) deviennent parfois des yeux d'animal ou des
+      // yeux fun ; une forme, une couleur d'yeux et des cils une fois sur trois environ.
+      if ((look.e | 0) <= 2 && roll() < 0.3) extra.e = pick(Parts.EYES.length, 2);
+      if (Parts.EYE_SHAPES) set("ef", roll() < 0.35 ? pick(Parts.EYE_SHAPES.length) : 0);
+      set("ec", roll() < 0.35 ? pick(Parts.IRIS.length) : 0);
+      set("l", roll() < 0.3 ? 1 : 0);
     }
     // Chacun sa danse (la fête du Kafé) : la sienne, le robot, le disco ou la rave.
     set("dn", pick(4, 0));
