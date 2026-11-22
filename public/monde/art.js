@@ -121,13 +121,16 @@
   // La place du visage dans le corps (w, h : la boîte de l'œuf) : les yeux, leur taille, la bouche.
   function faceLayout(look, cx, cy, w, h, turn) {
     const skin = skinOf(look), slice = isSlice(look);
+    // Les yeux d'alien (amande noire) ; les autres yeux choisis restent plus petits pour tenir dans le crâne.
+    const grey = skin === "gris" && !(look.ef | 0) && (look.e | 0) <= 1 && !window.WorldParts?.iris?.(look);
     const L = skin === "cyclope" ? { y: -0.13, spread: 0, sx: 1.85, sy: 1.7, mouth: 0.2 }
-      : skin === "gris" ? { y: -0.19, spread: 0.25, sx: 1.3, sy: 1.12, mouth: 0.03 }
+      : grey ? { y: -0.19, spread: 0.25, sx: 1.3, sy: 1.12, mouth: 0.03 }
+      : skin === "gris" ? { y: -0.19, spread: 0.22, sx: 1.12, sy: 1.02, mouth: 0.04 }
         : slice ? { y: 0.03, spread: 0.17, sx: 0.86, sy: 0.86, mouth: 0.2 }
           : { y: -0.1, spread: 0.2, sx: 1, sy: 1, mouth: 0.13 };
     const look1 = turn * w * 0.11;
     return {
-      skin, slice, cyc: skin === "cyclope", alien: skin === "gris", look1,
+      skin, slice, cyc: skin === "cyclope", alien: skin === "gris", grey, look1,
       eyeY: cy + h * L.y, left: cx - w * L.spread + look1, right: cx + w * L.spread + look1,
       ex: w * 0.13 * L.sx, ey: w * 0.16 * L.sy, mouthY: cy + h * L.mouth, mouthX: cx + look1 * 0.9,
     };
@@ -155,7 +158,7 @@
   }
   // Où s'accrochent les bras, le sac, les bretelles, les ailes et le cou : le torse du Petit gris est petit.
   function skinRig(look) {
-    if (skinOf(look) === "gris") return { armX: 0.31, armY: 0.2, arm: 0.86, footX: 6, foot: 5.6, packX: -0.18, packY: 0.18, strapX: 0.2, strapY: [0.12, 0.46], wingY: 0.26, wingX: 0.16, wing: 0.8, neckY: 0.13, neckW: 0.36, tailX: -0.22, tailY: 0.4 };
+    if (skinOf(look) === "gris") return { armX: 0.31, armY: 0.2, arm: 0.86, footX: 6, foot: 5.6, packX: -0.2, packY: 0.05, strapX: 0.2, strapY: [0.12, 0.46], wingY: 0.12, wingX: 0.34, wing: 1.2, neckY: 0.13, neckW: 0.36, tailX: -0.22, tailY: 0.4 };
     if (isSlice(look)) return { armX: 0.5, armY: 0.1, arm: 1, footX: 9, foot: 7, packX: -0.32, packY: -0.05, strapX: 0.29, strapY: [-0.12, 0.3], wingY: 0.02, wingX: 0.34, wing: 1.05, neckY: 0.26, neckW: 0.44, tailX: -0.42, tailY: 0.26 };
     if (skinOf(look) === "pasteque") return { armX: 0.56, armY: 0.1, arm: 1, footX: 8.5, foot: 7, packX: -0.34, packY: -0.22, strapX: 0.4, strapY: [-0.24, 0.28], wingY: -0.06, wingX: 0.4, wing: 1.1, neckY: 0.24, neckW: 0.46, tailX: -0.44, tailY: 0.24 };
     if (skinOf(look) === "cyclope") return { armX: 0.5, armY: 0.12, arm: 1, footX: 8, foot: 7, packX: -0.3, packY: -0.27, strapX: 0.37, strapY: [-0.2, 0.28], wingY: -0.06, wingX: 0.36, wing: 1.08, neckY: 0.27, neckW: 0.42, tailX: -0.4, tailY: 0.26 };
@@ -220,7 +223,8 @@
       ctx.restore();
       skinPath(ctx, look, cx, cy, w, h); line();
       shine(cx - w * 0.24, cy - h * 0.24, w * 0.1, h * 0.07);
-      // La petite queue en tire-bouchon sur le dessus.
+      // La petite queue en tire-bouchon sur le dessus (rentrée sous les cheveux et les chapeaux qui couvrent le haut).
+      if ([2, 3, 4, 5, 11, 14].includes(look.h | 0) || (look.hr | 0)) return;
       ctx.beginPath(); ctx.moveTo(cx + 1, cy - h * 0.46); ctx.quadraticCurveTo(cx - 1, cy - h * 0.58, cx + 4, cy - h * 0.6);
       ctx.quadraticCurveTo(cx + 8, cy - h * 0.6, cx + 6.5, cy - h * 0.55);
       ctx.lineWidth = 2.4; ctx.strokeStyle = "#6b4a22"; ctx.stroke();
@@ -235,66 +239,132 @@
   const hatWide = (look) => (isSlice(look) ? 0.78 : skinOf(look) === "gris" ? 1.08 : skinOf(look) === "pasteque" ? 1.06 : 1);
   // La soucoupe du Petit gris, à la hauteur y au-dessus du sol : back, l'intérieur du cockpit (dessiné avant lui) ;
   // front, l'anneau de devant, le ventre et ses lumières (par-dessus le bas de son corps). tilt : penchée vers où il va.
-  function saucer(ctx, y, tilt, time, half) {
+  function saucer(ctx, y, tilt, time, half, ground = 13, spin = 0) {
+    // Un disque de métal : le plateau du dessus (avec le cockpit creusé dedans), sa tranche où tournent les lumières,
+    // et le ventre bombé dessous. Le Petit gris est assis dans le cockpit : "back" se dessine avant lui, "front" après.
+    const RX = 31, RY = 9, HX = 18.5, HY = 5.4, BAND = 4.5;
     ctx.save();
     ctx.translate(0, y);
     ctx.rotate(tilt);
     ctx.lineJoin = "round";
-    ctx.lineWidth = 2.4;
     ctx.strokeStyle = INK;
+    const metal = (y0, y1, stops) => {
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+      return g;
+    };
     if (half === "back") {
+      // Le plateau entier, puis le creux du cockpit.
       ctx.beginPath();
-      ctx.ellipse(0, 0, 24, 6.5, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "#363e52";
+      ctx.ellipse(0, 0, RX, RY, 0, 0, Math.PI * 2);
+      ctx.fillStyle = metal(-RY, RY, ["#ffffff", "#c9d2df", "#8d98aa"]);
       ctx.fill();
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, HX, HY, 0, 0, Math.PI * 2);
+      ctx.fillStyle = metal(-HY, HY, ["#1c2233", "#3a4560"]);
+      ctx.fill();
+      ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
       return;
     }
-    // Le rayon sous la soucoupe, qui pulse.
+    // Le rayon sous la soucoupe : un cône de lumière jusqu'au sol (ground), qui respire, où remontent des étincelles.
     const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+    const low = Math.max(ground, 14);
+    ctx.save();
     ctx.beginPath();
-    ctx.ellipse(0, 15, 9 + pulse * 3, 2.6, 0, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(120, 255, 214, ${0.22 + pulse * 0.18})`;
-    ctx.fill();
-    // Le ventre bombé.
-    ctx.beginPath();
-    ctx.ellipse(0, 4.5, 17, 8.5, 0, 0, Math.PI * 2);
-    const belly = ctx.createLinearGradient(0, -2, 0, 13);
-    belly.addColorStop(0, "#8f9bb0");
-    belly.addColorStop(1, "#4b5568");
-    ctx.fillStyle = belly;
-    ctx.fill();
-    ctx.stroke();
-    // L'anneau de devant (entre le bord et le cockpit).
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 31, 8, 0, 0, Math.PI);
-    ctx.lineTo(-24, 0);
-    ctx.ellipse(0, 0, 24, 6.5, 0, Math.PI, 0, true);
+    ctx.moveTo(-7, 10);
+    ctx.lineTo(7, 10);
+    ctx.lineTo(12 + pulse * 2, low);
+    ctx.lineTo(-12 - pulse * 2, low);
     ctx.closePath();
-    const ring = ctx.createLinearGradient(0, -2, 0, 8);
-    ring.addColorStop(0, "#f1f5fb");
-    ring.addColorStop(0.5, "#b4bfce");
-    ring.addColorStop(1, "#6c7789");
-    ctx.fillStyle = ring;
+    const cone = ctx.createLinearGradient(0, 10, 0, low);
+    cone.addColorStop(0, `rgba(150, 255, 226, ${0.5 + pulse * 0.2})`);
+    cone.addColorStop(1, "rgba(150, 255, 226, 0.08)");
+    ctx.fillStyle = cone;
     ctx.fill();
-    ctx.stroke();
-    // Le reflet de l'anneau et ses lumières, qui s'allument l'une après l'autre.
     ctx.beginPath();
-    ctx.ellipse(0, 0.6, 27.5, 6.6, 0, Math.PI * 0.62, Math.PI * 0.9);
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = "rgba(255,255,255,.85)";
-    ctx.stroke();
-    const lit = Math.floor(time * 6) % 5;
-    for (let i = 0; i < 5; i++) {
-      const a = Math.PI * (0.15 + i * 0.175);
-      const lx = Math.cos(a) * 27.5, ly = Math.sin(a) * 7.1;
+    ctx.ellipse(0, low, 13 + pulse * 3, 2.6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(150, 255, 226, ${0.35 + pulse * 0.2})`;
+    ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      const k = (time * 0.9 + i / 3) % 1;
+      const sx = Math.sin(i * 2.4 + time * 2) * (5 + (1 - k) * 4);
       ctx.beginPath();
-      ctx.arc(lx, ly, 1.9, 0, Math.PI * 2);
-      ctx.fillStyle = i === lit ? "#fff27a" : ["#ff6fa8", "#7ff2ff", "#ffd84a", "#9dff8a", "#c79bff"][i];
+      ctx.arc(sx, low - k * (low - 12), 0.9, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(230, 255, 246, ${Math.sin(k * Math.PI) * 0.9})`;
       ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = INK;
+    }
+    ctx.restore();
+    // Le ventre bombé, et son petit feu qui clignote lentement.
+    ctx.beginPath();
+    ctx.ellipse(0, BAND + 1.5, 15, 6.5, 0, 0, Math.PI);
+    ctx.closePath();
+    ctx.fillStyle = metal(BAND, BAND + 12, ["#9aa5b8", "#4b5568"]);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    const blink = 0.5 + 0.5 * Math.sin(time * 3.1);
+    ctx.beginPath();
+    ctx.arc(0, BAND + 6.6, 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = blink > 0.5 ? "#9dffe0" : "#3d8f7c";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // La tranche du disque (sa moitié de devant, épaisse de BAND).
+    ctx.beginPath();
+    ctx.ellipse(0, 0, RX, RY, 0, 0, Math.PI);
+    ctx.ellipse(0, BAND, RX, RY, 0, Math.PI, 0, true);
+    ctx.closePath();
+    ctx.fillStyle = metal(0, RY + BAND, ["#8a95a8", "#55607a", "#3b4458"]);
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    // Le bord du plateau devant le Petit gris (entre le cockpit et le bord), et son reflet.
+    ctx.beginPath();
+    ctx.ellipse(0, 0, RX, RY, 0, 0, Math.PI);
+    ctx.ellipse(0, 0, HX, HY, 0, Math.PI, 0, true);
+    ctx.closePath();
+    ctx.fillStyle = metal(0, RY, ["#dfe6f0", "#aab5c6"]);
+    ctx.fill();
+    // On ne repasse que le bord du cockpit : pas de trait entre le cockpit et le bord du plateau.
+    ctx.beginPath();
+    ctx.ellipse(0, 0, HX, HY, 0, 0, Math.PI);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0.4, (RX + HX) / 2, (RY + HY) / 2, 0, Math.PI * 0.6, Math.PI * 0.88);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(255,255,255,.9)";
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    // Les lumières font le tour de la tranche (la soucoupe tourne sur elle-même, plus vite quand elle file) : on ne
+    // voit que celles de devant, plus grosses au milieu, et chacune s'allume à son tour avec un halo.
+    const HUES = ["#ff6fa8", "#7ff2ff", "#ffd84a", "#9dff8a", "#c79bff", "#ff9a5c"];
+    const N = 12;
+    for (let i = 0; i < N; i++) {
+      const a = spin + i * Math.PI * 2 / N;
+      const depth = Math.sin(a);
+      if (depth < 0.12) continue;
+      const lx = Math.cos(a) * RX * 0.985, ly = depth * RY + BAND * 0.55;
+      const on = 0.5 + 0.5 * Math.sin(time * 7 - i * 1.3);
+      const hue = HUES[i % HUES.length];
+      const r = 1.1 + depth * 0.8;
+      ctx.save();
+      ctx.globalAlpha = on * depth * 0.6;
+      const halo = ctx.createRadialGradient(lx, ly, 0, lx, ly, r * 3.2);
+      halo.addColorStop(0, hue);
+      halo.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(lx - r * 3.2, ly - r * 3.2, r * 6.4, r * 6.4);
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(lx, ly, r, 0, Math.PI * 2);
+      ctx.fillStyle = on > 0.72 ? "#fffbe0" : shade(hue, -0.3 + on * 0.4);
+      ctx.fill();
+      ctx.lineWidth = 0.9;
       ctx.stroke();
     }
     ctx.restore();
@@ -1072,7 +1142,7 @@
     // La forme des yeux choisie (parts.js, look.ef) : la taille et le contour de chaque œil.
     // Les yeux du Petit gris, tant qu'on ne leur a rien choisi (forme, yeux d'animal ou fun, couleur) : deux grandes
     // amandes noires et brillantes, penchées vers l'extérieur.
-    const greyEyes = alien && !(look.ef | 0) && (look.e | 0) <= 1 && !window.WorldParts?.iris?.(look);
+    const greyEyes = lay.grey;
     const roundEye = (x, pupilScale = 1, lid = 0) => {
       const side = cyc ? 1 : x > cx + look1 ? 1 : -1;
       if (greyEyes) { shapedEye(x, pupilScale, lid, ex * 1.12, ey * 0.86, "almond", side, side * 0.32); return; }
@@ -1251,7 +1321,14 @@
     // Les sourcils et le détail de la bouche choisis (tete.js), à l'échelle de l'œuf.
     const Head = window.WorldHead;
     const headS = { look, t: time, pose: "idle", sleep: sleepy > 0.85 };
-    const browE = eyesX.map((x) => [x, eyeY, ex, ey]);
+    // Les sourcils se posent juste au-dessus de l'œil, à la même distance que sur l'œuf, quelle que soit la taille de
+    // l'œil (le gros œil du Cyclope, l'amande du Petit gris) : tete.js les place à 1,5 rayon, on lui donne celui de l'œuf.
+    const browR = w * 0.16, eyeTop = lay.grey ? ey * 0.86 : ey;
+    // Le gros œil du Cyclope monte presque en haut du crâne : son sourcil mord un peu sur le haut de l'œil.
+    // Le Petit gris a le haut du crâne tout près des yeux : ses sourcils les frôlent aussi, sans toucher le contour.
+    const browE = eyesX.map((x) => [x, eyeY - eyeTop + browR * (cyc ? 1.5 : alien ? 1.3 : 1.05), ex, browR]);
+    // Les sourcils des émotions (sans sourcils choisis) : à la même hauteur au-dessus de l'œil.
+    const browY = eyeY - eyeTop - browR * (cyc ? 0.1 : alien ? 0.3 : 0.55);
     const ownBrows = (emo) => Head?.brows(ctx, headS, browE, { emo, front: true, k: 1.15, soft: sleepy > 0.5 });
     const extra = () => Head?.mouth(ctx, headS, { a: [mouthX - w * 0.1, mouthY - 1], b: [mouthX + w * 0.1, mouthY - 1], c: [mouthX, mouthY + h * 0.07], k: 1.25, mid: 0.5, mole: [mouthX + w * 0.17, mouthY - 3.5] });
     const brows = (angle, lift = 0) => {
@@ -1260,7 +1337,7 @@
       ctx.strokeStyle = INK;
       if (cyc) {
         // Le Cyclope : un seul sourcil, en V (colère) ou en accent (triste), au-dessus de son œil.
-        const by = eyeY - ey * 1.4 - lift;
+        const by = browY - lift;
         ctx.beginPath();
         ctx.moveTo(left - ex * 1.05, by - angle * ex * 0.9);
         ctx.lineTo(left, by + angle * ex * 0.6);
@@ -1270,8 +1347,8 @@
       }
       for (const [x, side] of [[left, -1], [right, 1]]) {
         ctx.beginPath();
-        ctx.moveTo(x - ex * 1.05, eyeY - ey * 1.55 - lift + side * angle * -ex);
-        ctx.lineTo(x + ex * 1.05, eyeY - ey * 1.55 - lift + side * angle * ex);
+        ctx.moveTo(x - ex * 1.05, browY - lift + side * angle * -ex);
+        ctx.lineTo(x + ex * 1.05, browY - lift + side * angle * ex);
         ctx.stroke();
       }
     };
@@ -2291,6 +2368,9 @@
     const beat = time * Math.PI * 4;
     // La danse choisie (look.dn, voir persos.js) : 0 la sienne, 1 le robot, 2 le disco, 3 la rave.
     const dn = pose === "dance" ? (look?.dn | 0) : 0;
+    // Dans sa soucoupe, le Petit gris ne bouge pas : c'est elle qui avance, saute et penche (voir plus bas).
+    const riding = ridesUfo(look) && (pose === "" || pose === "dance");
+    const still = riding && pose !== "dance";
     const tick = Math.floor(beat / Math.PI) % 4, swap = Math.floor(beat / (Math.PI * 2)) % 2, pump = Math.abs(Math.sin(beat));
 
     // Étirement / écrasement.
@@ -2306,17 +2386,20 @@
     const tired = person.tier || 0;
     if (tired && pose !== "dance") stretch -= [0, 0.08, 0.17, 0.26][tired] + Math.sin(anim.breath * 1.6) * 0.02 * tired;
     if (pose === "dance") stretch += [Math.cos(beat) * 0.06, 0, Math.cos(beat) * 0.04, (pump - 0.5) * 0.14][dn];
+    if (still) stretch = 1 + Math.sin(anim.breath * 2.6) * 0.012 - (tired ? [0, 0.05, 0.1, 0.15][tired] : 0);
     const squashX = 1 / Math.sqrt(stretch);
 
     const phase = pose === "climb" ? anim.climb : anim.walk;
-    const bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? [Math.abs(Math.sin(beat / 2)) * 5, [0, 2, 0, 3][tick], Math.abs(Math.sin(beat / 2)) * 2.5, pump * 7][dn] : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
+    let bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? [Math.abs(Math.sin(beat / 2)) * 5, [0, 2, 0, 3][tick], Math.abs(Math.sin(beat / 2)) * 2.5, pump * 7][dn] : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
     // En grimpant, on est vu de dos et on se dandine d'une prise à l'autre.
     const back = pose === "climb";
+    if (still) bob = 0;
     const lean = pose === "climb" ? Math.sin(phase) * 0.06
       : pose === "sit" ? 0
       : pose === "swim" ? clamp(body.vx / 170, -1, 1) * 0.18
       : pose === "slide" ? -Math.sign(body.vx) * 0.22
       : pose === "dance" ? [Math.sin(beat / 2) * 0.17, [0.09, -0.09, 0, 0.05][tick], Math.sin(beat / 2) * 0.24, Math.sin(beat) * 0.03][dn]
+      : still ? 0
       : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.16, 0.36, 0.55][person.tier] + Math.sin(time * 1.7) * 0.04 * person.tier + (person.tier === 3 ? Math.sin(time * 23) * 0.02 : 0) : 0);
 
     const emote = person.emote && now < person.emote.until ? person.emote.e : -1;
@@ -2362,9 +2445,16 @@
     const pop = popK < 1 ? Math.sin(popK * Math.PI) * (1 - popK * 0.4) : 0;
     // Le Petit gris dans sa soucoupe : elle flotte au-dessus du sol, à la place des pieds (pas en grimpant, en nageant,
     // assis ni sur un toboggan : il en descend le temps qu'il faut).
-    const ufo = ridesUfo(look) && (pose === "" || pose === "dance");
-    const hover = ufo ? 11 + Math.sin(time * 3.2) * 1.6 : 0;
-    const ufoTilt = ufo ? clamp(body.vx / 600, -1, 1) * 0.14 : 0;
+    const ufo = riding;
+    const hover = ufo ? 21 + Math.sin(time * 3.2) * 1.8 : 0;
+    // Elle penche dans le sens de la marche, tangue un peu, se cabre en montant et pique en retombant.
+    const ufoTilt = ufo ? clamp(body.vx / 600, -1, 1) * 0.14 + Math.sin(time * 2.3) * 0.025 : 0;
+    // Les lumières tournent autour de l'anneau, plus vite quand elle file (anim.spin garde la rotation d'une image à l'autre).
+    if (ufo) {
+      const dt = clamp(time - (anim.spinAt ?? time), 0, 0.1);
+      anim.spin = (anim.spin || 0) + dt * (1.6 + Math.abs(body.vx) / 70) * (body.vx < 0 ? -1 : 1);
+      anim.spinAt = time;
+    }
 
     // Pieds : pas alternés au sol, repliés en l'air.
     const footColor = shade(color, -0.42);
@@ -2395,7 +2485,7 @@
     }
 
     // La soucoupe, sa moitié du fond (le corps s'assied dedans, sa moitié de devant passe par-dessus).
-    if (ufo) saucer(ctx, -hover, ufoTilt, time, "back");
+    if (ufo) saucer(ctx, -hover, ufoTilt, time, "back", hover, anim.spin);
     ctx.save();
     // Corps (pivote autour des pieds).
     ctx.translate(0, -FEET + 2 - bob - laughBounce + (pose === "sit" ? 7 : 0) - (ufo ? hover - 3 : 0));
@@ -2409,7 +2499,7 @@
 
     // Oreilles, nez, queue et accessoires (parts.js), vus de face ; la queue dépasse derrière.
     const Parts = window.WorldParts;
-    const ps = { t: time, look: look || {}, em: emote, pose: grounded && speed > 0.05 ? "walk" : "idle", speed: clamp(speed, 0, 1) };
+    const ps = { t: time, look: look || {}, em: emote, pose: grounded && speed > 0.05 && !still ? "walk" : "idle", speed: still ? 0 : clamp(speed, 0, 1) };
     // Les yeux, la bouche et la tête de chaque silhouette (le Cyclope : ses deux yeux n'en font qu'un).
     const lay = faceLayout(look, cx, cy, BODY_W, BODY_H, turn);
     const look1 = lay.look1;
@@ -2439,7 +2529,7 @@
       if (packed) {
         ctx.save();
         ctx.scale(holdSide, 1);
-        Gear.pack(ctx, ps, { x: BODY_W * rig.packX + turn * holdSide * 3, y: cy + BODY_H * rig.packY, u: gris ? 0.8 : 1, a: -0.12 });
+        Gear.pack(ctx, ps, { x: BODY_W * rig.packX + turn * holdSide * 3, y: cy + BODY_H * rig.packY, u: gris ? 0.64 : 1, a: -0.12 });
         ctx.restore();
       }
       Parts?.back(ctx, ps, head, color);
@@ -2468,8 +2558,9 @@
       else if (pose === "dance") angle = -side * (2.05 + Math.sin(beat / 2 + (side > 0 ? 0 : Math.PI)) * 0.75);
       else if (pose === "sit") angle = holds ? -side * 1.15 : side * (0.55 + wave);
       else {
-        const swing = grounded ? Math.sin(phase + (side > 0 ? Math.PI : 0)) * 0.7 * clamp(speed, 0, 1) : -0.9 * side * 0.6;
-        angle = side * (0.35 + wave) + swing;
+        // Dans la soucoupe, les bras restent posés sur le bord : pas de balancier de marche.
+        const swing = still ? 0 : grounded ? Math.sin(phase + (side > 0 ? Math.PI : 0)) * 0.7 * clamp(speed, 0, 1) : -0.9 * side * 0.6;
+        angle = side * ((still ? 0.55 : 0.35) + wave) + swing;
         // Le verre tenu devant soi, qui balance à peine en marchant.
         if (holds) angle = -side * 1.15 + swing * 0.25;
       }
@@ -2559,7 +2650,7 @@
     }
     ctx.restore();
     // La soucoupe, sa moitié de devant : le bas du Petit gris est dedans.
-    if (ufo) saucer(ctx, -hover, ufoTilt, time, "front");
+    if (ufo) saucer(ctx, -hover, ufoTilt, time, "front", grounded ? hover : hover + 14, anim.spin);
     ctx.restore();
 
     // Effets d'humeur (non déformés).
@@ -2603,7 +2694,7 @@
     if (drawn) return drawn;
     // Dans sa soucoupe, le Petit gris flotte plus haut.
     const ufo = ridesUfo(person.look) && !person.body.sit && !person.body.climb && !person.body.swim && !person.body.sliding;
-    return (FEET + BODY_H + crownHeight(person.look) + (ufo ? 10 : 0)) * SCALE - (person.body.sit ? 7 * SCALE : 0);
+    return (FEET + BODY_H + crownHeight(person.look) + (ufo ? 20 : 0)) * SCALE - (person.body.sit ? 7 * SCALE : 0);
   }
 
   // ---------- Pseudo et bulles ----------

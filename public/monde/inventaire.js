@@ -1015,6 +1015,9 @@
   const bagOpen = () => !$("#mondeBag").hidden;
   const shelfOpen = () => !$("#mondeShelf").hidden;
 
+  // L'apparence change (un autre perso choisi, le sac porté...) : le sac ouvert remet ses boutons à jour.
+  window.addEventListener("monde:look", () => { if (bagOpen()) renderBag(); });
+
   function openBag(show = true) {
     if (show) {
       $("#mondeShelf").hidden = true;

@@ -183,6 +183,8 @@
       localStorage.setItem(LOOK_KEY, JSON.stringify(world.look));
       if (picked) localStorage.removeItem(LOOK_AUTO_KEY);
     } catch {}
+    // Le sac ouvert suit l'apparence (le bouton de la soucoupe ou de la tranche dépend du perso choisi).
+    window.dispatchEvent(new CustomEvent("monde:look"));
   }
   // Changer un bout de l'apparence depuis ailleurs (le sac : le montrer sur le dos ou le ranger) : gardée, montrée aux autres.
   window.WorldLook = {

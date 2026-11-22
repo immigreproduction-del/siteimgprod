@@ -88,7 +88,7 @@
   // ---------- Géométrie ----------
   // Relevée sur l'illustration : le pied de chaque mur et de chaque meuble, là où il touche le plancher.
   // La mezzanine : une bande étroite derrière sa rambarde (on y marche de côté seulement ; top : on y est encore).
-  const MEZ = { x1: 1010, x2: 1944, back: 488, front: 489, top: 492 };
+  const MEZ = { x1: 1010, x2: 1944, back: 496, front: 497, top: 500 };
   const FRONT = 1112;
   // Le pied de l'escalier : la première marche, entre ses deux poteaux (lane : le sol juste devant elle).
   const FOOT = { x1: 1712, x2: 1830, lane: 858 };
@@ -122,8 +122,8 @@
   const WALL_SIZE = 1.16;
   const NEAR_SIZE = 1.54;
   function scaleAt(lane) {
-    if (lane <= 495) return MEZ_SIZE;
-    if (lane <= 795) return mix(MEZ_SIZE, WALL_SIZE, (lane - 495) / 300);
+    if (lane <= 503) return MEZ_SIZE;
+    if (lane <= 795) return mix(MEZ_SIZE, WALL_SIZE, (lane - 503) / 292);
     return mix(WALL_SIZE, NEAR_SIZE, clamp((lane - 795) / (FRONT - 795), 0, 1));
   }
   // La profondeur où l'on est : celle de l'allée, celle de la surface sous les pieds, et en l'air celle d'où l'on a sauté.
@@ -188,9 +188,9 @@
   const MEZ_END = 1812;
   // RAIL_LEFT : le pied de la rampe sur chaque marche. On marche à une bonne largeur de corps à droite de la rampe
   // (STEP_LEFT), jamais contre ses barreaux ni le poteau du bas : sinon ils nous coupent en deux.
-  const RAIL_LEFT = [[493, 1806], [527, 1848], [567, 1822], [606, 1796], [650, 1770], [692, 1745], [737, 1716], [784, 1692], [833, 1668], [856, 1668]];
-  const STEP_LEFT = [[493, 1780], [527, 1926], [567, 1868], [606, 1842], [650, 1816], [692, 1791], [737, 1762], [784, 1738], [833, 1714], [856, 1714]];
-  const STEP_RIGHT = [[493, MEZ_END], [527, 1935], [567, 1925], [606, 1905], [650, 1872], [692, 1818], [856, 1812]];
+  const RAIL_LEFT = [[501, 1806], [527, 1848], [567, 1822], [606, 1796], [650, 1770], [692, 1745], [737, 1716], [784, 1692], [833, 1668], [856, 1668]];
+  const STEP_LEFT = [[501, 1780], [527, 1926], [567, 1868], [606, 1842], [650, 1816], [692, 1791], [737, 1762], [784, 1738], [833, 1714], [856, 1714]];
+  const STEP_RIGHT = [[501, MEZ_END], [527, 1935], [567, 1925], [606, 1905], [650, 1872], [692, 1818], [856, 1812]];
   const stepEdge = (points, lane) => {
     for (let i = 1; i < points.length; i += 1) {
       const [l1, x1] = points[i - 1];
