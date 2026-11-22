@@ -207,7 +207,8 @@
     body.prevX = body.x;
     body.prevY = body.y;
     return {
-      id: person.id, name: person.name || "Anonyme", avatar: person.avatar || "", look: person.look || { c: 0, e: 0, h: 0 },
+      // player : un vrai joueur (ou l'aperçu de l'Apparence) ; les autres persos dessinés sont des PNJ (art.js les habille).
+      id: person.id, name: person.name || "Anonyme", avatar: person.avatar || "", look: person.look || { c: 0, e: 0, h: 0 }, player: true,
       xp: person.xp || 0, drink: person.drink ? drinkFrom(person.drink) : null, mob: Boolean(person.mob),
       body, offsetX: 0, offsetY: 0,
       // still : déjà immobile depuis un moment (le serveur le dit) : il dort peut-être déjà.

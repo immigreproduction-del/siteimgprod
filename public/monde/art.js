@@ -1835,7 +1835,60 @@
 
   // Penché face au vent (person.windLean, posé par une carte venteuse) : tout le perso tourne autour des pieds,
   // ou d'un point plus haut (person.windPivot, en px au-dessus des pieds : une roulade tourne autour du ventre).
+  // Les PNJ (tout ce qui n'est pas un joueur : app.js marque les joueurs player) reçoivent, en plus de ce que leur
+  // carte leur donne, des cheveux, des sourcils, un détail à la bouche, la couleur du chapeau, un truc au cou, parfois
+  // un sac ou des ailes, et leur danse à eux. Tiré de leur nom et de leur look de base : le même chez tous, et un autre
+  // invité de la fête (un autre look) a une autre tête. Une clé déjà posée par la carte est gardée telle quelle.
+  const npcLooks = new WeakMap();
+  function npcLook(person) {
+    const look = person.look;
+    if (!look || person.player || person.isMe) return look;
+    const kept = npcLooks.get(look);
+    if (kept) return kept;
+    const Head = window.WorldHead, Gear = window.WorldGear;
+    let seed = 2166136261;
+    for (const ch of `${person.id}|${look.c}|${look.e}|${look.h}|${look.p}`) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
+    let n = 0;
+    const roll = () => {
+      let h = Math.imul((seed ^ (++n * 0x9e3779b1)) >>> 0, 0x85ebca6b) >>> 0;
+      h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    };
+    const pick = (count, from = 1) => from + Math.floor(roll() * Math.max(1, count - from));
+    const extra = {};
+    const set = (key, value) => { if (look[key] === undefined) extra[key] = value; };
+    if (Head) {
+      // Des cheveux le plus souvent, de couleur naturelle la plupart du temps.
+      set("hr", roll() < 0.75 ? pick(Head.HAIRS.length) : 0);
+      set("hc", roll() < 0.85 ? pick(8, 0) : pick(Head.HAIR_COLORS.length, 8));
+      set("sb", roll() < 0.45 ? pick(Head.BROWS.length) : 0);
+      set("bo", roll() < 0.18 ? pick(Head.MOUTHS.length) : 0);
+    }
+    if (look.h && roll() < 0.4) set("hk", pick(HAT_COLORS.length));
+    if (Gear) {
+      set("k", roll() < 0.25 ? pick(Gear.NECKS.length) : 0);
+      set("kc", pick(Gear.NECK_COLORS.length, 0));
+      set("bs", roll() < 0.14 ? 1 : 0);
+      set("b", pick(Gear.PACKS.length, 0));
+      set("ai", roll() < 0.03 ? pick(Gear.WINGS.length) : 0);
+    }
+    // Chacun sa danse (la fête du Kafé) : la sienne, le robot, le disco ou la rave.
+    set("dn", pick(4, 0));
+    const dressed = { ...look, ...extra };
+    npcLooks.set(look, dressed);
+    // Déjà habillé : redemandé pendant qu'on le dessine (la hauteur du pseudo), il reste tel quel.
+    npcLooks.set(dressed, dressed);
+    return dressed;
+  }
+
   function drawCharacter(ctx, person, x, y, now) {
+    const own = person.look, dressed = npcLook(person);
+    if (dressed === own) return drawLeaning(ctx, person, x, y, now);
+    person.look = dressed;
+    try { drawLeaning(ctx, person, x, y, now); } finally { person.look = own; }
+  }
+
+  function drawLeaning(ctx, person, x, y, now) {
     if (!person.windLean) return drawBody(ctx, person, x, y, now);
     const pivot = y - (person.windPivot || 0);
     ctx.save();
@@ -2155,6 +2208,11 @@
 
   // Hauteur du sommet de la tête au-dessus des pieds : perso dessiné, ou œuf avec son chapeau.
   function topOf(person) {
+    const own = person.look, dressed = npcLook(person);
+    if (dressed !== own) {
+      person.look = dressed;
+      try { return topOf(person); } finally { person.look = own; }
+    }
     const drawn = window.WorldPersos?.height(person);
     if (drawn) return drawn;
     return (FEET + BODY_H + crownHeight(person.look)) * SCALE - (person.body.sit ? 7 * SCALE : 0);
