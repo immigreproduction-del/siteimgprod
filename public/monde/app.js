@@ -1987,9 +1987,10 @@
       button.addEventListener("click", () => openMenu(panel, panel.hidden));
     };
     addMenu(toggle, menu);
-    // Danser : le bouton ouvre le choix de la danse (la sienne, le robot, le disco, la rave) ; en choisir une la lance
-    // tout de suite. 0 au clavier danse toujours directement (avec la dernière choisie). Sur téléphone, les danses sont
-    // déjà affichées dans le panneau : le bouton danse directement.
+    // Danser : le bouton lance la danse tout de suite (la dernière choisie) et ouvre à côté le petit menu des danses
+    // (la sienne, le robot, le disco, la rave) pour en changer en dansant. Le menu reste ouvert tant qu'on ne le ferme
+    // pas (✕ ou Échap) : un clic dans le monde ne le referme pas. Rappuyer sur Danser arrête la danse. 0 au clavier
+    // danse directement, sans menu. Sur téléphone, les danses sont déjà affichées dans le panneau.
     const Dances = window.WorldPersos?.DANCES;
     if (Dances) {
       const ICONS = ["✨", "🤖", "🪩", "⚡"];
@@ -2011,8 +2012,7 @@
         button.addEventListener("click", () => {
           if ((world.look.dn | 0) !== index) window.WorldLook.set({ dn: index });
           if (!world.me?.body?.dance) dance();
-          mark();
-          openMenu(null);
+          refresh();
         });
         danceMenu.append(button);
         return button;
@@ -2028,25 +2028,39 @@
       const stopTag = document.createElement("small");
       stopTag.textContent = "Stop";
       stop.append(stopIcon, stopTag);
-      stop.addEventListener("click", () => { if (world.me?.body?.dance) dance(); openMenu(null); });
-      danceMenu.append(stop);
-      danceButton.title = "Danser (0 : danser tout de suite)";
-      danceButton.setAttribute("aria-haspopup", "true");
+      stop.addEventListener("click", () => { if (world.me?.body?.dance) dance(); refresh(); });
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "monde-danses-close";
+      close.title = "Fermer le menu des danses";
+      close.setAttribute("aria-label", close.title);
+      close.textContent = "✕";
+      close.addEventListener("click", () => openMenu(null));
+      danceMenu.append(stop, close);
+      // La danse choisie est entourée ; « Stop » n'apparaît que pendant qu'on danse (on s'arrête aussi en bougeant).
+      const refresh = () => { mark(); stop.hidden = !world.me?.body?.dance; };
+      setInterval(() => { if (!danceMenu.hidden) refresh(); }, 250);
+      danceMenu.dataset.sticky = "1";
+      danceButton.title = "Danser (0)";
       danceButton.after(danceMenu);
       menus.push([danceButton, danceMenu]);
       danceButton.addEventListener("click", () => {
-        if (document.documentElement.classList.contains("is-phone")) return dance();
-        const opening = danceMenu.hidden;
-        if (opening) {
-          // La danse choisie est marquée ; « Stop » seulement pendant qu'on danse.
-          mark();
-          stop.hidden = !world.me?.body?.dance;
-        }
-        openMenu(danceMenu, opening);
+        const was = Boolean(world.me?.body?.dance);
+        dance();
+        if (document.documentElement.classList.contains("is-phone")) return;
+        // On se met à danser : le menu s'ouvre (s'il était fermé). On s'arrête : il reste comme il est.
+        if (!was && danceMenu.hidden) openMenu(danceMenu);
+        refresh();
       });
     }
+    // Un clic ailleurs referme les petits menus, sauf celui des danses (il se ferme avec sa croix ou Échap).
     document.addEventListener("pointerdown", (event) => {
-      if (!menus.some(([button, panel]) => !panel.hidden && (panel.contains(event.target) || button.contains(event.target)))) openMenu(null);
+      if (menus.some(([button, panel]) => !panel.hidden && (panel.contains(event.target) || button.contains(event.target)))) return;
+      for (const [button, panel] of menus) {
+        if (panel.dataset.sticky || panel.hidden) continue;
+        panel.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+      }
     });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") openMenu(null); });
     Art.EMOTES.forEach((item, index) => {
