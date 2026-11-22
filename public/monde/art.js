@@ -42,6 +42,7 @@
     { label: "Sable", body: "#e0c48a" },
     { label: "Kaki", body: "#8a8a4a" },
     { label: "Ardoise", body: "#5f7488" },
+    { label: "Orchidée", body: "#dd6faf" },
   ];
   const HATS = [
     { label: "Aucun", short: "—" },
@@ -886,6 +887,9 @@
         ctx.arc(x + pupil * 0.5 - ex * 0.3, eyeY - ey * 0.38 + pupilY * 0.5, ex * 0.32, 0, Math.PI * 2);
         ctx.fillStyle = "#fff";
         ctx.fill();
+      } else if (window.WorldParts?.FANCY?.has(animal?.kind)) {
+        // Les yeux fun (parts.js) : étoiles, manga, galaxie…
+        window.WorldParts.paintIris(ctx, animal.kind, x + pupil * 0.8, eyeY + ey * 0.05 + pupilY, Math.min(ex, ey) * (animal.size || 0.86) * pupilScale, chosen || animal.iris, { t: time, d: x > cx ? 1 : -1 });
       } else if (animal?.iris || chosen) {
         // Iris de couleur et pupille de l'animal : fente (chat), barre (chèvre), ronde ; des yeux ronds de couleur sinon.
         const kind = animal?.iris ? animal.kind : "round";
@@ -1203,7 +1207,7 @@
     { label: "Rouge", color: "#e0383e" }, { label: "Orange", color: "#ff7a2e" }, { label: "Jaune", color: "#ffd23a" },
     { label: "Vert", color: "#46b86a" }, { label: "Turquoise", color: "#2ec4b6" }, { label: "Bleu", color: "#3f7fe0" },
     { label: "Violet", color: "#8a5ad8" }, { label: "Rose", color: "#ff6fae" }, { label: "Marron", color: "#8a5634" },
-    { label: "Doré", color: "#e0a82a" },
+    { label: "Doré", color: "#e0a82a" }, { label: "Orchidée", color: "#dd6faf" },
   ];
   // La couleur principale de chaque chapeau, celle qui prend exactement la teinte choisie.
   const HAT_BASE = { 1: "#ff3d7f", 2: "#ff6a3d", 3: "#8e69ff", 4: "#50d2a0", 5: "#ffb81f", 6: "#5c6474", 7: "#e5484d", 8: "#ff5c8a", 9: "#ffc2da", 10: "#ffd84a", 11: "#2b2f3a", 14: "#d8303a" };
@@ -2332,6 +2336,7 @@
     { label: "Vert menthe", color: "#8dffb8" },
     { label: "Vert", color: "#7bdc5a" },
     { label: "Citron", color: "#e8ff6a" },
+    { label: "Orchidée", color: "#dd6faf" },
   ];
   const nameColor = (person) => NAME_COLORS[person.look?.pc]?.color || (person.isMe ? "#ffe08a" : "#f4eef8");
   const WOOL_LIFT = [0, 22, 20, 10, 0, 4];   // Aucun, Pompon, Lutin, Chapka, Bandeau, Cache-oreilles

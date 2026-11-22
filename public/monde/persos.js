@@ -172,6 +172,9 @@
         oval(ctx, lx + rx * 0.26 * shock, ly - ry * 0.36 * shock, rx * 0.36 * shock, ry * 0.3 * shock, -0.4); ctx.fill();
         oval(ctx, lx - rx * 0.32 * shock, ly + ry * 0.3 * shock, rx * 0.15 * shock, rx * 0.15 * shock); ctx.fill();
         oval(ctx, lx + rx * 0.42 * shock, ly + ry * 0.12 * shock, rx * 0.08, rx * 0.08); ctx.fill();
+      } else if (window.WorldParts?.FANCY?.has(o.kind)) {
+        // Les yeux fun (parts.js) : étoiles, manga, galaxie…
+        window.WorldParts.paintIris(ctx, o.kind, lx, ly, Math.min(rx, ry) * (o.size || 0.86) * shock, o.iris, { t: o.t, d });
       } else {
         const ir = Math.min(rx, ry) * (o.size || 0.7) * shock;
         const g = ctx.createRadialGradient(lx - ir * 0.3, ly - ir * 0.35, ir * 0.1, lx, ly, ir);

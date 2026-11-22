@@ -50,7 +50,7 @@
     { label: "Roux", color: "#c8562a" }, { label: "Blond", color: "#e8c15a" }, { label: "Platine", color: "#efe3bf" },
     { label: "Blanc", color: "#f2f0ee" }, { label: "Gris", color: "#9a98a4" }, { label: "Rose", color: "#ff8fc0" },
     { label: "Bleu", color: "#4f86e0" }, { label: "Vert", color: "#46b27a" }, { label: "Violet", color: "#8a5ad8" },
-    { label: "Rouge", color: "#d8303a" }, { label: "Turquoise", color: "#36c2bd" },
+    { label: "Rouge", color: "#d8303a" }, { label: "Turquoise", color: "#36c2bd" }, { label: "Orchidée", color: "#dd6faf" },
   ];
   // La couleur des sourcils : comme les cheveux (par défaut), ou une du même nuancier.
   const BROW_COLORS = [{ label: "Comme les cheveux", short: "Auto" }, ...HAIR_COLORS];

@@ -445,6 +445,7 @@
     { label: "Sapin", color: "#2e8f6a" }, { label: "Violet", color: "#6b3fa0" }, { label: "Rose", color: "#ff8fb0" },
     { label: "Orange", color: "#e8743b" }, { label: "Canard", color: "#1f7a6b" }, { label: "Nuit", color: "#24324f" },
     { label: "Crème", color: "#efe8da" }, { label: "Brique", color: "#8a3b2a" }, { label: "Ciel", color: "#4f8fd9" },
+    { label: "Orchidée", color: "#dd6faf" },
   ];
   const WARDROBE = {
     wh: [{ label: "Pas de bonnet", short: "Aucun" }, { label: "Bonnet à pompon", short: "Pompon", id: "bonnet" }, { label: "Bonnet de lutin", short: "Lutin", id: "bonnet-long" },

@@ -22,7 +22,17 @@
     { label: "Souris", short: "🐭", kind: "bead" },
     { label: "Chèvre", short: "🐐", kind: "bar", iris: "#e8b23a", size: 0.86 },
     { label: "Hibou", short: "🦉", kind: "round", iris: "#ff9a1f", size: 0.95, pupil: 0.6 },
+    // Les yeux « fun » : dessinés par paintIris (plus bas), pareil sur l'œuf et sur les persos.
+    { label: "Étoiles", short: "⭐", kind: "star", iris: "#ffc93a", size: 0.86 },
+    { label: "Manga", short: "✨", kind: "manga", iris: "#4f8fe8", size: 0.95 },
+    { label: "Amoureux", short: "💗", kind: "love", iris: "#ff5c9a", size: 0.86 },
+    { label: "Galaxie", short: "🌌", kind: "galaxy", iris: "#7a4fe0", size: 0.94 },
+    { label: "Hypnose", short: "🌀", kind: "hypno", iris: "#3fd0c9", size: 0.92 },
+    { label: "Dragon", short: "🐉", kind: "dragon", iris: "#ff9a1f", size: 0.9 },
+    { label: "Fleur", short: "🌸", kind: "flower", iris: "#e86aa8", size: 0.86 },
+    { label: "Pixel", short: "👾", kind: "pixel", iris: "#46c46a", size: 0.84 },
   ];
+  const FANCY = new Set(["star", "manga", "love", "galaxy", "hypno", "dragon", "flower", "pixel"]);
   // Couleur des yeux : « Naturel » garde celle du perso (ou des yeux d'animaux choisis).
   const IRIS = [
     { label: "Naturel", body: "" },
@@ -37,8 +47,159 @@
     { label: "Rose", body: "#ff6fae" },
     { label: "Rouge", body: "#e0383e" },
     { label: "Or", body: "#f2b62a" },
+    { label: "Orchidée", body: "#dd6faf" },
   ];
   const iris = (look) => (look?.ec > 0 && IRIS[look.ec]?.body) || "";
+
+  // ---------------------------------------------------------------- les yeux fun
+  // L'iris (et ce qu'il y a dedans) en (x, y), rayon r, dans le blanc de l'œil déjà découpé (clip) par l'appelant.
+  // tone : la couleur de l'iris ; o.t : le temps (s) pour ce qui bouge ; o.d : côté (-1 l'œil du fond, 1 celui de devant).
+  // Chaque iris a un anneau sombre au bord (le limbe) et des reflets : c'est ce qui fait un vrai œil, même rigolo.
+  const INKY = "#120a16";
+  function limbus(ctx, x, y, r, tone, ry = r) {
+    oval(ctx, x, y, r * 0.95, ry * 0.95); ctx.lineWidth = r * 0.12; ctx.strokeStyle = alpha(tint(tone, -0.7), 0.75); ctx.stroke();
+  }
+  function glints(ctx, x, y, r, big = 1) {
+    spot(ctx, x + r * 0.34, y - r * 0.4, r * 0.27 * big, r * 0.22 * big, "#fff", -0.5);
+    spot(ctx, x - r * 0.36, y + r * 0.38, r * 0.11 * big, r * 0.11 * big, "rgba(255,255,255,.85)");
+  }
+  function irisDisc(ctx, x, y, r, tone, ry = r) {
+    const g = ctx.createRadialGradient(x - r * 0.2, y - ry * 0.25, r * 0.05, x, y, Math.max(r, ry));
+    g.addColorStop(0, tint(tone, 0.5)); g.addColorStop(0.5, tone); g.addColorStop(1, tint(tone, -0.45));
+    oval(ctx, x, y, r, ry); ctx.fillStyle = g; ctx.fill();
+  }
+  // Une étoile à n branches (rayon extérieur R, intérieur q·R), pointe en haut.
+  function starPath(ctx, x, y, R, n = 5, q = 0.45, rot = 0) {
+    ctx.beginPath();
+    for (let i = 0; i < n * 2; i += 1) {
+      const a = rot - Math.PI / 2 + (i * Math.PI) / n, rr = i % 2 ? R * q : R;
+      ctx[i ? "lineTo" : "moveTo"](x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+  }
+  function paintIris(ctx, kind, x, y, r, tone, o = {}) {
+    const t = o.t || 0, d = o.d || 1;
+    ctx.save();
+    if (kind === "star") {
+      // Une étoile sombre pour pupille, des paillettes autour, une petite étoile blanche qui scintille en reflet.
+      irisDisc(ctx, x, y, r, tone);
+      for (let i = 0; i < 10; i += 1) {
+        const a = (i / 10) * TAU + 0.3; ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5); ctx.lineTo(x + Math.cos(a) * r * 0.88, y + Math.sin(a) * r * 0.88);
+        ctx.lineWidth = r * 0.06; ctx.strokeStyle = alpha(tint(tone, 0.6), 0.5); ctx.stroke();
+      }
+      limbus(ctx, x, y, r, tone);
+      starPath(ctx, x, y + r * 0.04, r * 0.6, 5, 0.46); ctx.fillStyle = INKY; ctx.fill();
+      ctx.lineWidth = r * 0.06; ctx.strokeStyle = alpha(tint(tone, 0.4), 0.8); ctx.stroke();
+      const k = 0.75 + 0.25 * Math.sin(t * 5 + d);
+      starPath(ctx, x + r * 0.36, y - r * 0.4, r * 0.3 * k, 4, 0.32, t * 0.6); ctx.fillStyle = "#fff"; ctx.fill();
+      spot(ctx, x - r * 0.38, y + r * 0.36, r * 0.1, r * 0.1, "rgba(255,255,255,.85)");
+    } else if (kind === "manga") {
+      // Un grand iris ovale, sombre en haut et clair en bas, une grosse pupille, une bande de lumière en bas et de gros reflets.
+      const ry = r * 1.12;
+      const g = ctx.createLinearGradient(0, y - ry, 0, y + ry);
+      g.addColorStop(0, tint(tone, -0.75)); g.addColorStop(0.45, tint(tone, -0.2)); g.addColorStop(1, tint(tone, 0.45));
+      oval(ctx, x, y, r, ry); ctx.fillStyle = g; ctx.fill();
+      oval(ctx, x, y + ry * 0.55, r * 0.7, ry * 0.32); ctx.fillStyle = alpha(tint(tone, 0.7), 0.55); ctx.fill();
+      oval(ctx, x, y - ry * 0.05, r * 0.46, ry * 0.52); ctx.fillStyle = alpha(INKY, 0.9); ctx.fill();
+      limbus(ctx, x, y, r, tone, ry);
+      spot(ctx, x + r * 0.3, y - ry * 0.42, r * 0.36, ry * 0.3, "#fff", -0.4);
+      spot(ctx, x - r * 0.34, y + ry * 0.2, r * 0.16, r * 0.16, "#fff");
+      spot(ctx, x + r * 0.42, y + ry * 0.36, r * 0.08, r * 0.08, "rgba(255,255,255,.9)");
+    } else if (kind === "love") {
+      // Un cœur pour pupille, qui bat doucement ; l'iris rosé, des petits reflets.
+      irisDisc(ctx, x, y, r, tone);
+      limbus(ctx, x, y, r, tone);
+      const beat = 1 + Math.max(0, Math.sin(t * 7)) * 0.1;
+      heart(ctx, x, y + r * 0.1, r * 1.05 * beat); ctx.fillStyle = tint(tone, -0.62); ctx.fill();
+      ctx.lineWidth = r * 0.05; ctx.strokeStyle = alpha(tint(tone, 0.5), 0.7); ctx.stroke();
+      glints(ctx, x, y, r, 0.9);
+    } else if (kind === "galaxy") {
+      // Le ciel de nuit dans l'œil : un fond très sombre, deux nuages de couleur, des étoiles qui scintillent.
+      const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+      g.addColorStop(0, tint(tone, -0.55)); g.addColorStop(1, "#0b0720");
+      oval(ctx, x, y, r, r); ctx.fillStyle = g; ctx.fill();
+      ctx.save(); oval(ctx, x, y, r, r); ctx.clip();
+      const cloud = (cx, cy, cr, col) => {
+        const n = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr);
+        n.addColorStop(0, alpha(col, 0.75)); n.addColorStop(1, alpha(col, 0));
+        ctx.fillStyle = n; ctx.fillRect(cx - cr, cy - cr, cr * 2, cr * 2);
+      };
+      cloud(x - r * 0.35 * d, y + r * 0.25, r * 0.75, tint(tone, 0.25));
+      cloud(x + r * 0.4 * d, y - r * 0.3, r * 0.6, "#ff5fa8");
+      for (let i = 0; i < 7; i += 1) {
+        const a = i * 2.39 + d, rr = r * (0.25 + 0.6 * ((i * 0.37) % 1));
+        const tw = 0.35 + 0.65 * Math.max(0, Math.sin(t * 3 + i * 1.7));
+        spot(ctx, x + Math.cos(a) * rr, y + Math.sin(a) * rr, r * 0.06 * (1 + tw * 0.6), r * 0.06 * (1 + tw * 0.6), `rgba(255,255,255,${tw.toFixed(2)})`);
+      }
+      ctx.restore();
+      oval(ctx, x, y, r * 0.3, r * 0.3); ctx.fillStyle = "#04020a"; ctx.fill();
+      limbus(ctx, x, y, r, tone);
+      starPath(ctx, x + r * 0.34, y - r * 0.4, r * 0.24, 4, 0.3); ctx.fillStyle = "#fff"; ctx.fill();
+      spot(ctx, x - r * 0.36, y + r * 0.38, r * 0.09, r * 0.09, "rgba(255,255,255,.85)");
+    } else if (kind === "hypno") {
+      // Des anneaux qui tournent sans fin (une spirale à deux couleurs), la pupille au centre.
+      irisDisc(ctx, x, y, r, tone);
+      ctx.save(); oval(ctx, x, y, r * 0.92, r * 0.92); ctx.clip();
+      ctx.beginPath();
+      const turn = t * 4 * d;
+      for (let a = 0; a < Math.PI * 7; a += 0.2) {
+        const rr = (a / (Math.PI * 7)) * r, ang = a + turn;
+        ctx[a ? "lineTo" : "moveTo"](x + Math.cos(ang) * rr, y + Math.sin(ang) * rr);
+      }
+      ctx.lineWidth = r * 0.17; ctx.lineCap = "round"; ctx.strokeStyle = tint(tone, -0.65); ctx.stroke();
+      ctx.restore();
+      oval(ctx, x, y, r * 0.16, r * 0.16); ctx.fillStyle = INKY; ctx.fill();
+      limbus(ctx, x, y, r, tone);
+      glints(ctx, x, y, r, 0.8);
+    } else if (kind === "dragon") {
+      // Un iris de braise : clair et chaud au centre, strié de fibres, une fente pointue, une lueur qui respire.
+      const glow = 0.85 + 0.15 * Math.sin(t * 2.2);
+      const g = ctx.createRadialGradient(x, y, r * 0.05, x, y, r);
+      g.addColorStop(0, tint("#ffe27a", 0.2 * glow)); g.addColorStop(0.45, tone); g.addColorStop(1, tint(tone, -0.6));
+      oval(ctx, x, y, r, r); ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = r * 0.05;
+      for (let i = 0; i < 16; i += 1) {
+        const a = (i / 16) * TAU + (i % 3) * 0.05, r0 = r * (0.25 + (i % 2) * 0.1);
+        ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a + 0.12) * r * 0.9, y + Math.sin(a + 0.12) * r * 0.9);
+        ctx.strokeStyle = i % 2 ? alpha(tint(tone, -0.55), 0.55) : alpha("#fff3b0", 0.35); ctx.stroke();
+      }
+      limbus(ctx, x, y, r, tone);
+      ctx.beginPath(); ctx.moveTo(x, y - r * 0.92);
+      ctx.quadraticCurveTo(x + r * 0.3, y, x, y + r * 0.92); ctx.quadraticCurveTo(x - r * 0.3, y, x, y - r * 0.92);
+      ctx.fillStyle = INKY; ctx.fill();
+      spot(ctx, x + r * 0.38, y - r * 0.38, r * 0.2, r * 0.15, "#fff", -0.5);
+      spot(ctx, x - r * 0.4, y + r * 0.4, r * 0.08, r * 0.08, "rgba(255,255,255,.8)");
+    } else if (kind === "flower") {
+      // Une fleur dans l'iris : des pétales clairs autour d'un cœur sombre, qui tourne très lentement.
+      irisDisc(ctx, x, y, r, tone);
+      limbus(ctx, x, y, r, tone);
+      const spin = t * 0.4 * d;
+      for (let i = 0; i < 5; i += 1) {
+        const a = spin + (i / 5) * TAU;
+        oval(ctx, x + Math.cos(a) * r * 0.42, y + Math.sin(a) * r * 0.42, r * 0.3, r * 0.18, a);
+        ctx.fillStyle = alpha(tint(tone, 0.75), 0.92); ctx.fill();
+        ctx.lineWidth = r * 0.04; ctx.strokeStyle = alpha(tint(tone, -0.4), 0.6); ctx.stroke();
+      }
+      oval(ctx, x, y, r * 0.26, r * 0.26); ctx.fillStyle = INKY; ctx.fill();
+      spot(ctx, x, y, r * 0.11, r * 0.11, "#ffd23e");
+      glints(ctx, x, y, r, 0.8);
+    } else if (kind === "pixel") {
+      // Des yeux de jeu vidéo : l'iris en gros pixels, une pupille carrée, un reflet carré ; il cligne en pixels.
+      const p = r * 0.42;
+      // Un rond en pixels (4 × 4 sans les coins) : le bord plus sombre, un damier léger dedans.
+      for (let cy = -2; cy <= 1; cy += 1) for (let cx = -2; cx <= 1; cx += 1) {
+        if ((cx === -2 || cx === 1) && (cy === -2 || cy === 1)) continue;
+        const rim = cx === -2 || cx === 1 || cy === -2 || cy === 1;
+        ctx.fillStyle = rim ? tint(tone, -0.45) : (cx + cy) % 2 ? tone : tint(tone, 0.25);
+        ctx.fillRect(x + cx * p - 0.05, y + cy * p - 0.05, p + 0.1, p + 0.1);
+      }
+      ctx.fillStyle = INKY; ctx.fillRect(x - p * 0.5, y - p * 0.5, p, p);
+      ctx.fillStyle = "#fff"; ctx.fillRect(x + p * 0.55, y - p * 1.55, p * 0.6, p * 0.6);
+      ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.fillRect(x - p * 1.4, y + p * 0.6, p * 0.35, p * 0.35);
+    }
+    ctx.restore();
+  }
   // Oreilles : at dit où elles se plantent (voir EAR_AT), rise ce qu'elles dépassent du crâne (unités de chapeau).
   const EARS = [
     { label: "Aucune", short: "—" },
@@ -409,5 +570,7 @@
     rise,
     IRIS,
     iris,
+    FANCY,
+    paintIris,
   };
 })();
