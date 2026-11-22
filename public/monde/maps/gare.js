@@ -16,8 +16,8 @@
    Le bord gauche mène au Pied des pistes, par le trottoir.
    Ce qui sert (↑ contre le décor, la flèche jaune le dit) : le panneau des pistes (une boule de neige passe
    par-dessus la palissade), le kiosque (un journal et sa une), le guichet (un billet et une réplique), la
-   corde de la cloche, le distributeur (sa carte : treize boissons à 2 KP, la canette tombe dans le bac), le Photomaton (trois flashs, puis la
-   bande de photos de ton perso), la balustrade (la vue), le chariot à bagages (il roule), les lampes (elles
+   corde de la cloche, le distributeur (sa carte : treize boissons à 2 KP, la canette tombe dans le bac), le Photomaton (le rideau se ferme
+   sur ceux qui sont dedans, quatre flashs, la bande sort de la fente ; photomaton.js), la balustrade (la vue), le chariot à bagages (il roule), les lampes (elles
    grésillent). S'asseoir (↓) : le banc (à côté du dormeur) et son dossier, les marches des deux escaliers,
    les terrasses, les valises, le panneau, la palissade, les lampadaires, la balustrade, le haut de l'horloge.
    La vie de la gare : le chef de gare et son sifflet, le guichetier, le vendeur de journaux, un voyageur qui
@@ -110,8 +110,8 @@
   const DEEP = 662;
   const BACK_LINE = [
     [0, 690], [158, 690], [160, 690], [398, 690], [402, 686], [446, 686],
-    [474, 664], [620, 664], [650, 690], [660, 692], [806, 692], [810, 690], [996, 690],
-    [1022, 668], [1240, 668], [1280, 702], [1390, 702], [1414, 690], [1420, 694], [1454, 694], [1460, 690],
+    [474, 664], [620, 664], [650, 690], [660, 692], [806, 692], [810, 690], [1066, 690],
+    [1090, 668], [1240, 668], [1280, 702], [1390, 702], [1414, 690], [1420, 694], [1454, 694], [1460, 690],
     [1584, 688], [1590, 692], [1610, 692], [1616, 680], [1672, 680],
   ];
   const lerpLine = (points, x) => {
@@ -158,7 +158,7 @@
   const BENCH = span(664, 804, 650, { seat: true });
   const BENCH_BACK = span(670, 798, 598, { seat: true });
   const VENDING = span(812, 896, 530, { seat: true });
-  const BOOTH = span(906, 1010, 517, { seat: true });
+  const BOOTH = span(958, 1062, 542, { seat: true });   // le toit du Photomaton
   const RAIL = span(1016, 1250, 616, { seat: true });        // la balustrade sous la passerelle
   const DECK = span(970, 1390, 398, { seat: true });         // la passerelle
   const GLASS = ledge([[970, 272], [1030, 226], [1100, 198], [1176, 188], [1252, 198], [1322, 226], [1384, 272]]);
@@ -194,9 +194,9 @@
     { id: "lampadaire", x1: 628, x2: 700, lamp: "lampadaire" },
     { id: "cloche", x1: 700, x2: 746 },
     { id: "banc", x1: 746, x2: 806 },
-    { id: "distributeur", x1: 806, x2: 904 },
-    { id: "photomaton", x1: 904, x2: 1012 },
-    { id: "balustrade", x1: 1012, x2: 1250 },
+    { id: "distributeur", x1: 806, x2: 950 },
+    { id: "photomaton", x1: 950, x2: 1068 },
+    { id: "balustrade", x1: 1068, x2: 1250 },
     { id: "chariot", x1: 1250, x2: 1408 },
     { id: "lampadaire2", x1: 1408, x2: 1462, lamp: "lampadaire2" },
     { id: "escalier", x1: 1462, x2: 1590 },
@@ -421,7 +421,7 @@
   const AWNING_ART = [150, 444, 252, 122];
   const SIGN_ART = [18, 538, 136, 156];
   const VENDING_ART = [848, 550, 96, 142];
-  const BOOTH_ART = [902, 510, 112, 182];
+  const BOOTH_ART = [950, 536, 120, 156];
   const BRIDGE_ART = [790, 140, 640, 410];
   const RAILS_ART = { terrace: [648, 300, 166, 76], kiosk: [158, 392, 236, 54], deck: [966, 318, 428, 82] };
   const LIT = (r, g, b) => r > 215 && g > 150 && b < 170;
@@ -1370,6 +1370,156 @@
   const VIEW_LINES = ["On voit les Toits d'ici.", "Une mouette. Ou un pigeon. Noté.", "Le Kafé est juste derrière.", "Joli. Un peu trop rose."];
   const CART_LINES = ["Il est lourd.", "Les valises de quelqu'un.", "Il roule. Un peu.", "Personne ne réclame ces bagages."];
 
+  // ---------- Le Photomaton (la séance et l'écran : photomaton.js) ----------
+  // La cabine sur l'illustration : le panneau lumineux du haut, le rideau rouge (le jour sous lui), la fente du tirage.
+  const Booth = window.WorldPhotomaton;
+  const BOOTH_SIGN = { x: 1020, y: 559 };
+  const CURTAIN = { x1: 1003, x2: 1047, top: 579, bottom: 670, floor: 686 };
+  const SLOT = { x: 991, y: 640 };
+  // Ceux qui ont disparu derrière le rideau (rien à voir avec le train : on ne rend que les nôtres).
+  const boothHidden = new Set();
+  // Dans la cabine : au fond du quai, devant elle (pas ceux que le train a emmenés).
+  const boothInside = (crowd) => (crowd || []).filter((p) => p.body && (!p.vanish || boothHidden.has(p.id)) && spotAt(p.body)?.id === "photomaton").slice(0, Booth?.MAX_PEOPLE || 4);
+  let boothAge = -1;
+  function boothTick(t, crowd) {
+    if (!Booth) return;
+    const session = fx.photo;
+    const age = session ? t - session.at : -1;
+    const inside = session ? boothInside(crowd) : [];
+    // Le rideau tiré : ceux qui sont dedans disparaissent (on voit leurs pieds dessous) ; ils ressortent avec la
+    // bande. Qui sort avant la fin réapparaît tout de suite (et n'est plus sur les photos suivantes).
+    const live = session && age >= 0.35 && age < Booth.OUT;
+    const now = performance.now();
+    for (const person of crowd || []) {
+      const want = live && inside.includes(person);
+      if (want && !boothHidden.has(person.id)) {
+        boothHidden.add(person.id);
+        person.vanish = now;
+      } else if (!want && boothHidden.has(person.id)) {
+        boothHidden.delete(person.id);
+        person.vanish = 0;
+      }
+    }
+    if (!session) {
+      boothAge = -1;
+      return;
+    }
+    if (!away) boothSounds(boothAge, age);
+    boothAge = age;
+    Booth.update(session, t, inside, (crowd || []).find((p) => p.isMe));
+    if (age > Booth.END) {
+      fx.photo = null;
+      boothAge = -1;
+    }
+  }
+  // Les bips du décompte (3, 2, 1 avant la première photo ; 2, 1 entre deux), le flash, l'impression, le rideau.
+  function boothSounds(prev, age) {
+    const cross = (at) => prev < at && age >= at;
+    const S = Booth.SHOTS;
+    S.forEach((shot, i) => {
+      for (const d of [3, 2, 1]) if (shot - d >= (i ? S[i - 1] + 0.5 : 0) && cross(shot - d)) sfx("beep", 1025, 620, 0.45);
+      if (cross(shot)) sfx("flash", 1025, 620, 0.9);
+    });
+    if (cross(0.35)) kick("booth", lastT);
+    if (cross(Booth.PRINT)) sfx("ticket", SLOT.x, SLOT.y, 0.8);
+    if (cross(Booth.PRINT + 0.5)) sfx("papier", SLOT.x, SLOT.y, 0.6);
+    if (cross(Booth.OUT)) {
+      sfx("whoosh", 1025, 620, 0.35);
+      kick("booth", lastT);
+    }
+  }
+  // La cabine dans le décor : le panneau (PHOTOMATON, OCCUPÉ, le décompte, IMPRESSION), la fente, les pieds sous le
+  // rideau, la lumière qui filtre en bas, les flashs, et la bande qui sort de la fente.
+  function boothDecor(c, t) {
+    if (!Booth) return;
+    const session = fx.photo;
+    const age = session ? t - session.at : -1;
+    const busy = Boolean(session) && age < Booth.OUT;
+    let text = "PHOTOMATON";
+    let color = "#5a1d0c";
+    if (busy) {
+      const next = Booth.SHOTS.find((s) => s > age);
+      color = "#c2185b";
+      if (age >= Booth.PRINT) text = "IMPRESSION";
+      else if (next !== undefined && next - age < 2.6 && age > 0.3) text = String(Math.ceil(next - age));
+      else text = Math.floor(age * 2) % 2 ? "OCCUPÉ" : "SOURIS !";
+    }
+    c.save();
+    c.font = `${text.length > 2 ? 13 : 19}px ${Maps.SIGN}`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = color;
+    c.fillText(text, BOOTH_SIGN.x, BOOTH_SIGN.y + 0.5);
+    // La fente du tirage, sur la porte.
+    rr(c, SLOT.x - 10, SLOT.y - 2, 20, 4, 2);
+    c.fillStyle = "#2a1418";
+    c.fill();
+    c.restore();
+    if (!session) return;
+    // Sous le rideau : la lumière de la cabine, et les pieds de ceux qui sont dedans (ils dansent s'ils dansent).
+    const inside = lastCrowd.filter((p) => boothHidden.has(p.id));
+    if (busy && inside.length) {
+      c.save();
+      c.fillStyle = "rgba(255, 244, 214, .55)";
+      c.fillRect(CURTAIN.x1, CURTAIN.bottom, CURTAIN.x2 - CURTAIN.x1, CURTAIN.floor - CURTAIN.bottom - 2);
+      const art = Art();
+      const gap = (CURTAIN.x2 - CURTAIN.x1) / (inside.length + 1);
+      inside.sort((a, b) => a.body.x - b.body.x).forEach((p, i) => {
+        const x = CURTAIN.x1 + gap * (i + 1);
+        const hop = p.body.dance ? Math.abs(Math.sin(t * 6 + i)) * 2 : 0;
+        if (art?.ridesUfo?.(p.look)) {
+          // Le Petit gris dans sa soucoupe : son rayon vert sous le rideau.
+          c.fillStyle = `rgba(150, 255, 226, ${0.5 + Math.sin(t * 5) * 0.2})`;
+          c.fillRect(x - 6, CURTAIN.bottom + 2, 12, CURTAIN.floor - CURTAIN.bottom - 4);
+          return;
+        }
+        const body = art?.COLORS?.[p.look?.c]?.body || "#7a6a8a";
+        const foot = art?.shade ? art.shade(body, -0.42) : body;
+        for (const side of [-1, 1]) {
+          c.beginPath();
+          c.ellipse(x + side * 3.6, CURTAIN.floor - 4 - (side > 0 ? hop : 0), 3.4, 2.3, 0, 0, TAU);
+          inked(c, foot, 1.2);
+        }
+      });
+      c.restore();
+    }
+    // Les flashs : le rideau s'illumine, la lumière déborde sur le quai.
+    for (const shot of Booth.SHOTS) {
+      const f = age - shot;
+      if (f >= 0 && f < 0.3) {
+        const k = 1 - f / 0.3;
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        glow(c, 1025, 624, 130, k, WHITE, 1.3);
+        c.fillStyle = `rgba(255, 255, 255, ${0.75 * k})`;
+        c.fillRect(CURTAIN.x1, CURTAIN.top, CURTAIN.x2 - CURTAIN.x1, CURTAIN.floor - CURTAIN.top);
+        c.restore();
+      }
+    }
+    // La bande sort de la fente en glissant pendant qu'on est encore dedans ; on la prend en sortant (drawCards).
+    if (age >= Booth.PRINT) {
+      const strip = Booth.sceneStrip(session);
+      if (strip) {
+        const out = clamp((age - Booth.PRINT) / 1.1, 0, 1);
+        const w = 13;
+        const full = w * strip.height / strip.width;
+        const shown = full * out;
+        const fade = clamp((Booth.OUT - age) / 0.25, 0, 1);
+        if (shown > 0.5 && fade > 0) {
+          c.save();
+          c.globalAlpha = fade;
+          c.translate(SLOT.x, SLOT.y);
+          c.rotate(Math.sin(t * 2.4) * 0.03 * out);
+          c.drawImage(strip, 0, strip.height * (1 - out), strip.width, strip.height * out, -w / 2, 0, w, shown);
+          c.strokeStyle = "rgba(42, 20, 24, .5)";
+          c.lineWidth = 0.8;
+          c.strokeRect(-w / 2, 0, w, shown);
+          c.restore();
+        }
+      }
+    }
+  }
+
   function useSpot(person, spot, t) {
     if (!once(person, spot.id, t)) return;
     const x = person.body.x / K;
@@ -1425,9 +1575,15 @@
         kick("vending", t);
         break;
       case "photomaton":
-        fx.photo = { at: t, person, strip: null };
-        sfx("flash", 960, 600, 0.6);
-        say(key, x, y, "Ne bouge plus…", t, { dur: 1.6 });
+        // Une séance à la fois : la cabine est occupée jusqu'à ce que la bande soit sortie.
+        if (fx.photo && t - fx.photo.at < Booth.OUT + 0.6) {
+          if (!boothInside(lastCrowd).includes(person)) say(key, x, y, pick(["Occupé. Le rideau est tiré.", "Quelqu'un pose. Attends ton tour.", "Ça flashe là-dedans."], person, t), t, { dur: 2 });
+          break;
+        }
+        fx.photo = Booth.start(t);
+        fx.photo.by = person.id;
+        sfx("whoosh", 1025, 620, 0.35);
+        say(key, x, y, pick(["Souris !", "Ne bouge plus…", "Regarde l'objectif."], person, t), t, { dur: 1.6 });
         break;
       case "balustrade":
         say(key, x, y, pick(VIEW_LINES, person, t), t, { dur: 2.4 });
@@ -1944,7 +2100,10 @@
     train = passenger(t);
     goods = freight(t);
     away = true;
-    try { timeline(t, lastCrowd); } finally { away = false; }
+    try {
+      timeline(t, lastCrowd);
+      boothTick(t, lastCrowd);
+    } finally { away = false; }
   }
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
@@ -1982,6 +2141,7 @@
       } else downHeld.set(person.id, down ? held || t : 0);
     }
     updateAboard(crowd, t, train);
+    boothTick(t, crowd);
     const me = crowd.find((p) => p.isMe);
     myArrival(me, t, train);
     updateArrivals(crowd, t, train);
@@ -2135,23 +2295,7 @@
         if (age > 1 && age - 0.02 < 1) sfx("splat", 160, 714, 0.5);
       }
     }
-    // Le Photomaton : trois flashs derrière le rideau.
-    const photo = fx.photo;
-    if (photo) {
-      const age = t - photo.at;
-      for (const at of [0.6, 1.4, 2.2]) {
-        const f = age - at;
-        if (f >= 0 && f < 0.25) {
-          c.save();
-          c.globalCompositeOperation = "lighter";
-          glow(c, 980, 600, 120, 1 - f * 4, WHITE, 1.2);
-          c.fillStyle = `rgba(255, 255, 255, ${0.7 * (1 - f * 4)})`;
-          c.fillRect(955, 548, 52, 138);
-          c.restore();
-        }
-      }
-      if (age > 8) fx.photo = null;
-    }
+    boothDecor(c, t);
     // Le billet sort de la fente du guichet.
     const ticket = fx.ticket;
     if (ticket) {
@@ -2355,6 +2499,32 @@
   // Le billet dans la main (au-dessus de ma tête), la une du journal, la bande du Photomaton.
   function drawCards(ctx, t, crowd) {
     const me = crowd.find((p) => p.isMe);
+    // En sortant du Photomaton, chacun brandit sa bande au-dessus de sa tête, quelques secondes.
+    const photo = fx.photo;
+    const shown = photo && t - photo.at - Booth.OUT;
+    if (photo && shown >= 0 && shown < 4) {
+      const strip = Booth.sceneStrip(photo);
+      const ids = new Set((photo.shots[photo.shots.length - 1]?.people || []).map((p) => p.id));
+      if (strip) for (const person of crowd) {
+        if (!ids.has(person.id) || person.vanish) continue;
+        const s = scaleAt(person.body.y / K);
+        const w = 19 * s;
+        const h = w * strip.height / strip.width;
+        const pop = Math.min(1, shown * 4);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (4 - shown) * 2.5);
+        ctx.translate(person.body.x, person.body.y - topOf(person) * s - 12 + Math.sin(shown * 3) * 2);
+        ctx.rotate(Math.sin(shown * 2.2 + person.body.x) * 0.06);
+        ctx.scale(pop, pop);
+        ctx.fillStyle = "rgba(0, 0, 0, .25)";
+        ctx.fillRect(-w / 2 + 2, -h + 3, w, h);
+        ctx.drawImage(strip, -w / 2, -h, w, h);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-w / 2, -h, w, h);
+        ctx.restore();
+      }
+    }
     if (ticketHeld && me) {
       const age = t - ticketHeld.at;
       if (age > 0.4 && age < 4) {
@@ -2379,56 +2549,6 @@
         ctx.restore();
       }
     }
-    const photo = fx.photo;
-    if (photo && t - photo.at > 2.6) {
-      if (!photo.strip) photo.strip = photoStrip(photo.person, photo.at);
-      const age = t - photo.at - 2.6;
-      if (photo.strip && age < 5.2) {
-        const rise = Math.min(1, age * 2.2);
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, (5.2 - age) * 2);
-        ctx.translate(P(960), P(500) - rise * 40);
-        ctx.rotate(Math.sin(age * 2) * 0.04);
-        ctx.drawImage(photo.strip, -42, -130 * rise, 84, 260 * rise);
-        ctx.restore();
-      }
-    }
-  }
-  // La bande de photos : trois poses de la personne, sur fond rose, la date en bas.
-  function photoStrip(person, at) {
-    const art = Art();
-    if (!art || !person) return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = 168;
-    canvas.height = 520;
-    const c = canvas.getContext("2d");
-    c.fillStyle = "#fbf6ec";
-    c.fillRect(0, 0, 168, 520);
-    const now = performance.now();
-    [0, 1, 4].forEach((emote, i) => {
-      const y = 12 + i * 158;
-      c.fillStyle = ["#ff8ac0", "#8ec5ff", "#ffd88a"][i];
-      c.fillRect(12, y, 144, 146);
-      const ghost = {
-        ...person, vanish: 0, appear: 0, gesture: null,
-        body: { ...person.body, vx: 0, vy: 0, sit: false, ground: {}, aisle: false, climb: false, hop: false, d: i === 1 ? -1 : 1 },
-        anim: { ...person.anim, turn: i === 1 ? -1 : 1 },
-        emote: emote ? { e: emote, at: now - 400, until: now + 99999 } : null,
-      };
-      c.save();
-      c.beginPath();
-      c.rect(12, y, 144, 146);
-      c.clip();
-      c.translate(84, y + 190);
-      c.scale(1.9, 1.9);
-      art.drawCharacter(c, ghost, 0, 0, now);
-      c.restore();
-    });
-    c.fillStyle = "#6b5b5b";
-    c.font = `700 14px ${Maps.SIGN}`;
-    c.textAlign = "center";
-    c.fillText(`GARE · ${hhmm(at)}`, 84, 508);
-    return canvas;
   }
 
   // Devant les personnages : les voyageurs qui passent devant un joueur, les rambardes, le train, la fumée,
@@ -2482,6 +2602,8 @@
 
   // Les flèches de ma tête : ↓ sur un siège, ↑ contre ce qui sert, ↓ au bord du quai devant une porte ouverte.
   function hints(ctx, t, crowd) {
+    // Derrière le rideau du Photomaton, pas de flèche au-dessus de la cabine.
+    if (crowd.some((p) => p.isMe && boothHidden.has(p.id))) return;
     A.hints(ctx, t, crowd, [], (me) => SEATS.includes(me.body.ground));
     const me = crowd.find((p) => p.isMe);
     const b = me?.body;
@@ -2606,6 +2728,15 @@
     aboard.clear();
     myRide = undefined;
     ticketHeld = null;
+    // Le Photomaton : on ressort de la cabine ; une séance pas finie s'arrête (un tirage sorti reste à l'écran).
+    Booth?.leave(fx.photo);
+    for (const id of boothHidden) {
+      const person = lastCrowd.find((p) => p.id === id);
+      if (person) person.vanish = 0;
+    }
+    boothHidden.clear();
+    fx.photo = null;
+    boothAge = -1;
   }
 
   // ---------- La carte ----------

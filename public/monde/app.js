@@ -1981,6 +1981,49 @@
     danceButton.append(icon((surface) => Art.drawDanceIcon(surface, 32, 32, 26)));
     if (!window.WorldPersos?.DANCES) danceButton.addEventListener("click", dance);
     toggle.before(danceButton);
+    // À gauche de Danser : la transformation du perso, quand il en a une (le Petit gris monte dans sa soucoupe ou
+    // en descend, la Pastèque se coupe en tranche ou redevient ronde). L'icône montre ce qu'on va devenir.
+    const FORMS = { 9: { key: "sc", on: "Descendre de la soucoupe", off: "Monter dans la soucoupe" }, 10: { key: "pf", on: "Redevenir ronde", off: "Se couper en tranche" } };
+    const formButton = document.createElement("button");
+    formButton.type = "button";
+    formButton.className = "monde-form";
+    formButton.hidden = true;
+    const formIcon = icon(() => {});
+    formButton.append(formIcon);
+    danceButton.before(formButton);
+    const syncForm = () => {
+      const look = window.WorldLook?.get() || {};
+      const form = FORMS[look.p | 0];
+      formButton.hidden = !form;
+      if (!form) return;
+      const active = (look[form.key] | 0) === 1;
+      const label = active ? form.on : form.off;
+      formButton.setAttribute("aria-label", label);
+      formButton.setAttribute("aria-pressed", String(active));
+      formButton.title = label;
+      // Le perso tel qu'il sera après le clic, en petit, de face.
+      // Sans chapeau, cheveux ni accessoires : la forme se lit mieux à cette taille.
+      const next = { ...look, [form.key]: active ? 0 : 1, h: 0, hr: 0, bs: 0, ai: 0, k: 0, a: 0, q: 0 };
+      const ctx = formIcon.getContext("2d");
+      ctx.clearRect(0, 0, 64, 64);
+      const person = { id: "form-icon", name: "", look: next, body: { x: 0, y: 0, vx: 0, vy: 0, ground: {}, time: 10 }, anim: { turn: 0.25, walk: 0, breath: 0, climb: 0, blinkUntil: 0, gazeX: 0.25, gazeY: 0 }, bubbles: [], player: true };
+      const top = (Art.topOf?.(person) || 70) + 6;
+      const k = Math.min(1.1, 58 / top);
+      ctx.save();
+      ctx.translate(32, 61);
+      ctx.scale(k, k);
+      try { Art.drawCharacter(ctx, person, 0, 0, 1000); } catch {}
+      ctx.restore();
+    };
+    formButton.addEventListener("click", () => {
+      const look = window.WorldLook?.get() || {};
+      const form = FORMS[look.p | 0];
+      if (!form) return;
+      window.WorldLook.set({ [form.key]: (look[form.key] | 0) === 1 ? 0 : 1 });
+      Sound?.play("pop", { x: world.me?.body?.x });
+    });
+    window.addEventListener("monde:look", syncForm);
+    syncForm();
     toggle.append(icon((surface) => Art.drawEmoteIcon(surface, 0, 32, 32, 26)));
     // Les petits menus (smileys, gestes) : un seul ouvert à la fois ; un clic ailleurs ou Échap les referme.
     const menus = [];

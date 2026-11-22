@@ -157,6 +157,11 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-dance { width: 38px; padding: 0; border: 1px solid rgba(141, 92, 255, .55); background: linear-gradient(180deg, rgba(141, 92, 255, .4), rgba(141, 92, 255, .18)); color: #f1e9ff; font-size: 13px; font-weight: 800; }
 .monde-dance:hover { background: linear-gradient(180deg, rgba(141, 92, 255, .55), rgba(141, 92, 255, .25)); }
 .monde-dance canvas { width: 26px; height: 26px; }
+/* La transformation du perso (soucoupe, tranche), à gauche de Danser : seulement pour les persos qui en ont une. */
+.monde-form { width: 38px; padding: 0; border: 1px solid rgba(98, 217, 255, .55); background: linear-gradient(180deg, rgba(98, 217, 255, .32), rgba(98, 217, 255, .12)); color: #e6fbff; font-size: 13px; font-weight: 800; }
+.monde-form:hover { background: linear-gradient(180deg, rgba(98, 217, 255, .48), rgba(98, 217, 255, .2)); }
+.monde-form canvas { width: 30px; height: 30px; }
+.monde-form[hidden] { display: none; }
 .monde-quick { width: 38px; padding: 0; border: 1px solid transparent; background: var(--surface-3); }
 .monde-quick:hover, .monde-quick[aria-expanded="true"] { border-color: rgba(255, 210, 62, .45); background: rgba(255, 210, 62, .14); }
 .monde-quick canvas { width: 26px; height: 26px; }
@@ -351,6 +356,30 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-bar-price { padding: 6px 10px; border-radius: 999px; background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); }
 .monde-bar-note { margin: 10px 4px 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .monde-bar-note[data-error="true"] { color: #ffb3d7; }
+
+/* Le Photomaton de la Gare : le viseur, puis la bande ; le fond, le format, le filtre ; l'enregistrement. */
+.monde-photo { position: absolute; top: 10px; right: 10px; z-index: 6; display: flex; flex-direction: column; gap: 10px; width: min(392px, calc(100% - 20px)); max-height: calc(100% - 20px); padding: 14px; overflow-y: auto; border-color: rgba(255, 95, 180, .5); box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 34px rgba(255, 95, 180, .16); animation: monde-drop .18s ease-out; scrollbar-width: thin; scrollbar-color: #4a3d66 transparent; }
+.monde-photo[hidden] { display: none; }
+.monde-photo header { display: flex; align-items: center; gap: 10px; margin: 0 36px 0 4px; }
+.monde-photo h2 { margin: 0; color: #ffb0e6; letter-spacing: .14em; text-shadow: 0 0 14px rgba(255, 95, 180, .75); }
+.monde-photo-step { margin: 0 0 0 auto; color: var(--gold); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.monde-photo-view { display: block; flex: none; width: 100%; height: auto; max-height: min(50vh, 520px); object-fit: contain; border: 1px solid var(--line); border-radius: 14px; background: #120b1e; }
+.monde-photo-opts { display: grid; gap: 7px; }
+.monde-photo-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 8px; }
+.monde-photo-row[hidden] { display: none; }
+.monde-photo-row > span { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.monde-photo-row > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.monde-photo-chip { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .04); color: var(--text); font-size: 12px; font-weight: 700; transition: background .15s, border-color .15s, transform .12s; }
+.monde-photo-chip:hover { border-color: rgba(255, 95, 180, .6); background: rgba(255, 95, 180, .1); }
+.monde-photo-chip:active { transform: scale(.96); }
+.monde-photo-chip[aria-pressed="true"] { border-color: #ff8ad0; background: rgba(255, 95, 180, .24); color: #fff; }
+.monde-photo-chip.is-swatch { width: 38px; height: 38px; padding: 2px; border-radius: 10px; }
+.monde-photo-chip.is-swatch canvas { display: block; width: 100%; height: 100%; border-radius: 7px; }
+.monde-photo-chip.is-swatch[aria-pressed="true"] { border-width: 2px; padding: 1px; }
+.monde-photo-tip { min-height: 2.8em; margin: 0 4px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.monde-photo-save { padding: 11px 14px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; font-size: 14px; font-weight: 800; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); transition: transform .12s, opacity .15s; }
+.monde-photo-save:hover:not(:disabled) { transform: translateY(-1px); }
+.monde-photo-save:disabled { cursor: default; opacity: .4; }
 /* Le sac à dos (inventaire.js) et les rayons du supermarché : mêmes lignes que le KafBar, d'autres couleurs. */
 .monde-bag { position: relative; color: #ffb86b; cursor: pointer; }
 .monde-bag-count { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--pink); color: #fff; font-size: 11px; font-weight: 800; line-height: 17px; text-align: center; }
@@ -781,8 +810,8 @@ html[data-season="halloween"] .monde-stage canvas#mondeCanvas { box-shadow: var(
 
 /* La barre du bas sur grand écran : chaque bouton dit ce qu'il fait, et les sons ont leur titre. */
 @media (min-width: 1180px) {
-  .monde-side > :is(.monde-dance, .monde-quick) { width: auto; padding: 0 13px 0 7px; }
-  .monde-side > :is(.monde-dance, .monde-quick)::after { content: attr(aria-label); color: var(--text); font-size: 12px; font-weight: 700; }
+  .monde-side > :is(.monde-dance, .monde-form, .monde-quick) { width: auto; padding: 0 13px 0 7px; }
+  .monde-side > :is(.monde-dance, .monde-form, .monde-quick)::after { content: attr(aria-label); color: var(--text); font-size: 12px; font-weight: 700; }
   .monde-side-title { order: 0; align-items: center; gap: 7px; margin: 0 2px 0 4px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 }
 
