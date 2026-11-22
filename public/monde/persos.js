@@ -1487,7 +1487,7 @@
   const CHARS = [null, haricot, fantome, minou, gloop, bidule, mochi];
   const HAT_W = [23, 24, 27, 21, 21, 27, 22];   // largeur de tête de chaque perso, pour la hauteur du chapeau
   // L'apparence complète, chaque choix à 0 quand il manque.
-  const LOOK_KEYS = ["c", "e", "ec", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc", "wh", "ws", "wg", "wt", "wc", "b", "bs", "k", "kc", "hr", "hc", "sb", "bc", "bo", "ai", "dn", "hk", "ef"];   // w… : le vestiaire d'hiver (habits.js) ; b, bs, k, kc, ai : le sac, le cou et les ailes (equipement.js) ; hr, hc, sb, bc, bo : la tête (tete.js) ; dn : la danse ; hk : la couleur du chapeau
+  const LOOK_KEYS = ["c", "e", "ec", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc", "wh", "ws", "wg", "wt", "wc", "b", "bs", "k", "kc", "hr", "hc", "sb", "bc", "bo", "ai", "dn", "hk", "ef", "sc", "pf"];   // w… : le vestiaire d'hiver (habits.js) ; b, bs, k, kc, ai : le sac, le cou et les ailes (equipement.js) ; hr, hc, sb, bc, bo : la tête (tete.js) ; dn : la danse ; hk : la couleur du chapeau
   const lookOf = (look = {}) => {
     const o = { l: Boolean(look.l) };
     for (const key of LOOK_KEYS) o[key] = look[key] || 0;
@@ -1596,7 +1596,9 @@
 
   window.WorldPersos = {
     // value : le numéro gardé dans look.p (le Bonhomme retiré laisse un trou).
-    LIST: [{ label: "L'œuf", short: "Œuf", value: 0 }, ...CHARS.flatMap((ch, i) => (ch ? [{ label: ch.name, short: ch.short, value: i + 1 }] : []))],
+    // Les trois derniers sont bâtis sur l'œuf (art.js, SKINS) : le Petit gris a sa soucoupe, la Pastèque se coupe en tranche.
+    LIST: [{ label: "L'œuf", short: "Œuf", value: 0 }, ...CHARS.flatMap((ch, i) => (ch ? [{ label: ch.name, short: ch.short, value: i + 1 }] : [])),
+      { label: "Le Cyclope", short: "Cyclope", value: 8 }, { label: "Le Petit gris", short: "Petit gris", value: 9 }, { label: "La Pastèque", short: "Pastèque", value: 10 }],
     DANCES,
     draw,
     height,

@@ -197,6 +197,10 @@
 
   // ---------- Personnages ----------
 
+  // Le Petit gris dans sa soucoupe (art.js, ridesUfo ; le sac la sort ou la range) : il file plus vite.
+  const UFO_BOOST = 1.7;
+  const boostOf = (look) => (window.WorldArt?.ridesUfo?.(look) ? UFO_BOOST : 1);
+
   // Sur un sol en profondeur (2.5D : Armadillo, sa gare, le supermarché…), physics.js marque climb avec aisle : on y
   // marche, on ne grimpe pas. deep : on y avance vers le fond ou vers l'avant (vy), ce que vx ne dit pas.
   const climbing = (body) => body.climb && !body.aisle;
@@ -247,6 +251,7 @@
     person.tier = (s.k >> TIRED_SHIFT) & 3;
     body.pace = PACE[person.tier];
     body.jumpPace = JUMP_PACE[person.tier];
+    body.boost = boostOf(person.look);
     body.ground = null;
     if (s.k & FLAG.ground) {
       // Au sol chez lui : on le pose sur la même surface ici, sans fausse retombée. Sur une plateforme qui bouge (le
@@ -1160,6 +1165,7 @@
     me.tier = me.body.tier = level;
     me.body.pace = PACE[level];
     me.body.jumpPace = JUMP_PACE[level];
+    me.body.boost = boostOf(me.look);
     const jumps = me.body.jumped !== world.lastJumped ? 1 : 0;
     world.lastJumped = me.body.jumped;
     // Grimper, nager ou être en l'air (sans être porté par ce qui bouge : télésiège, train) coûte plus que marcher ; assis, on ne bouge pas.

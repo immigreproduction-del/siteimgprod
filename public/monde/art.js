@@ -109,6 +109,213 @@
     ctx.closePath();
   }
 
+  // ---------- Les persos bâtis sur l'œuf (look.p) ----------
+  // Le Cyclope, le Petit gris et la Pastèque ont le corps de l'œuf : ses pieds, ses bras, ses danses, ses verres, ses
+  // gestes, et tout ce qui se porte (chapeaux, cheveux, sacs, ailes, yeux, cils…). Seuls changent leur silhouette,
+  // leur visage et leurs détails. Toujours ajouter à la fin de WorldPersos.LIST (persos.js) ; LOOK.p dans world.js.
+  const SKINS = { 8: "cyclope", 9: "gris", 10: "pasteque" };
+  const skinOf = (look) => SKINS[look?.p | 0] || "";
+  // La Pastèque se coupe en tranche quand on veut (look.pf, depuis le sac) ; le Petit gris monte dans sa soucoupe (look.sc).
+  const isSlice = (look) => skinOf(look) === "pasteque" && (look.pf | 0) === 1;
+  const ridesUfo = (look) => skinOf(look) === "gris" && (look.sc | 0) === 1;
+  // La place du visage dans le corps (w, h : la boîte de l'œuf) : les yeux, leur taille, la bouche.
+  function faceLayout(look, cx, cy, w, h, turn) {
+    const skin = skinOf(look), slice = isSlice(look);
+    const L = skin === "cyclope" ? { y: -0.13, spread: 0, sx: 1.85, sy: 1.7, mouth: 0.2 }
+      : skin === "gris" ? { y: -0.19, spread: 0.25, sx: 1.3, sy: 1.12, mouth: 0.03 }
+        : slice ? { y: 0.03, spread: 0.17, sx: 0.86, sy: 0.86, mouth: 0.2 }
+          : { y: -0.1, spread: 0.2, sx: 1, sy: 1, mouth: 0.13 };
+    const look1 = turn * w * 0.11;
+    return {
+      skin, slice, cyc: skin === "cyclope", alien: skin === "gris", look1,
+      eyeY: cy + h * L.y, left: cx - w * L.spread + look1, right: cx + w * L.spread + look1,
+      ex: w * 0.13 * L.sx, ey: w * 0.16 * L.sy, mouthY: cy + h * L.mouth, mouthX: cx + look1 * 0.9,
+    };
+  }
+  // La silhouette : le contour qui sert au corps, au crâne des cheveux et au cou. part : "head" ou "torso" (Petit gris).
+  function skinPath(ctx, look, cx, cy, w, h, part = "") {
+    const skin = skinOf(look);
+    if (skin === "gris") {
+      ctx.beginPath();
+      if (part !== "torso") ctx.ellipse(cx, cy - h * 0.17, w * 0.54, h * 0.33, 0, 0, Math.PI * 2);
+      if (part !== "head") { ctx.moveTo(cx + w * 0.27, cy + h * 0.3); ctx.ellipse(cx, cy + h * 0.3, w * 0.27, h * 0.21, 0, 0, Math.PI * 2); }
+      return;
+    }
+    if (isSlice(look)) {
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.09, cy - h * 0.43);
+      ctx.quadraticCurveTo(cx, cy - h * 0.55, cx + w * 0.09, cy - h * 0.43);
+      ctx.lineTo(cx + w * 0.6, cy + h * 0.27);
+      ctx.quadraticCurveTo(cx, cy + h * 0.68, cx - w * 0.6, cy + h * 0.27);
+      ctx.closePath();
+      return;
+    }
+    if (skin === "pasteque") { ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.02, w * 0.55, h * 0.48, 0, 0, Math.PI * 2); return; }
+    egg(ctx, cx, cy, w, h);
+  }
+  // Où s'accrochent les bras, le sac, les bretelles, les ailes et le cou : le torse du Petit gris est petit.
+  function skinRig(look) {
+    if (skinOf(look) === "gris") return { armX: 0.31, armY: 0.2, arm: 0.86, footX: 6, foot: 5.6, packX: -0.18, packY: 0.18, strapX: 0.2, strapY: [0.12, 0.46], wingY: 0.26, wingX: 0.16, wing: 0.8, neckY: 0.13, neckW: 0.36, tailX: -0.22, tailY: 0.4 };
+    if (isSlice(look)) return { armX: 0.5, armY: 0.1, arm: 1, footX: 9, foot: 7, packX: -0.32, packY: -0.05, strapX: 0.29, strapY: [-0.12, 0.3], wingY: 0.02, wingX: 0.34, wing: 1.05, neckY: 0.26, neckW: 0.44, tailX: -0.42, tailY: 0.26 };
+    if (skinOf(look) === "pasteque") return { armX: 0.56, armY: 0.1, arm: 1, footX: 8.5, foot: 7, packX: -0.34, packY: -0.22, strapX: 0.4, strapY: [-0.24, 0.28], wingY: -0.06, wingX: 0.4, wing: 1.1, neckY: 0.24, neckW: 0.46, tailX: -0.44, tailY: 0.24 };
+    if (skinOf(look) === "cyclope") return { armX: 0.5, armY: 0.12, arm: 1, footX: 8, foot: 7, packX: -0.3, packY: -0.27, strapX: 0.37, strapY: [-0.2, 0.28], wingY: -0.06, wingX: 0.36, wing: 1.08, neckY: 0.27, neckW: 0.42, tailX: -0.4, tailY: 0.26 };
+    return { armX: 0.46, armY: 0.12, arm: 1, footX: 8, foot: 7, packX: -0.3, packY: -0.27, strapX: 0.37, strapY: [-0.2, 0.28], wingY: -0.06, wingX: 0.36, wing: 1.08, neckY: 0.23, neckW: 0.42, tailX: -0.4, tailY: 0.26 };
+  }
+  // Le corps peint : dégradé de la couleur choisie, contour, reflet, et ce qui fait chaque perso.
+  function paintSkin(ctx, look, cx, cy, w, h, color, angry, time) {
+    const skin = skinOf(look);
+    const fill = (part = "") => {
+      skinPath(ctx, look, cx, cy, w, h, part);
+      const g = ctx.createLinearGradient(cx - w * 0.4, cy - h * 0.5, cx + w * 0.3, cy + h * 0.5);
+      g.addColorStop(0, shade(color, 0.28)); g.addColorStop(0.55, color); g.addColorStop(1, shade(color, -0.22));
+      ctx.fillStyle = g; ctx.fill();
+      if (angry) { ctx.fillStyle = `rgba(255, 40, 40, ${0.22 + Math.sin(time * 8) * 0.06})`; ctx.fill(); }
+    };
+    const line = (lw = 2.6) => { ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.stroke(); };
+    const shine = (x, y, rx, ry, a = -0.5) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, a, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fill(); };
+    if (skin === "gris") {
+      // Le petit torse, puis la grosse tête par-dessus (son menton couvre le haut du torse).
+      fill("torso"); line();
+      fill("head"); line();
+      shine(cx - w * 0.26, cy - h * 0.36, w * 0.1, h * 0.06);
+      return;
+    }
+    if (isSlice(look)) {
+      // La tranche : la chair rouge (toujours), l'écorce de la couleur choisie, le liseré blanc et les pépins.
+      skinPath(ctx, look, cx, cy, w, h);
+      const g = ctx.createLinearGradient(cx, cy - h * 0.5, cx, cy + h * 0.4);
+      g.addColorStop(0, "#ff7a8c"); g.addColorStop(1, "#ff3f5e");
+      ctx.fillStyle = g; ctx.fill();
+      if (angry) { ctx.fillStyle = `rgba(255, 40, 40, ${0.22 + Math.sin(time * 8) * 0.06})`; ctx.fill(); }
+      ctx.save(); ctx.clip();
+      const rind = (k, lw, stroke) => {
+        ctx.beginPath(); ctx.moveTo(cx - w * 0.64, cy + h * (0.27 - k)); ctx.quadraticCurveTo(cx, cy + h * (0.68 - k), cx + w * 0.64, cy + h * (0.27 - k));
+        ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke();
+      };
+      rind(-0.02, 13, color); rind(-0.02, 13, "rgba(0,0,0,.12)"); rind(0.05, 3.2, shade(color, -0.35)); rind(0.105, 3.4, "#fff6ea");
+      ctx.fillStyle = INK;
+      for (const [sx, sy, a] of [[0, -0.33, 0], [-0.1, -0.2, 0.25], [0.1, -0.2, -0.25], [-0.36, 0.13, 0.4], [0.36, 0.13, -0.4], [-0.2, 0.27, 0.2], [0.2, 0.27, -0.2]]) {
+        ctx.beginPath(); ctx.ellipse(cx + w * sx, cy + h * sy, 1.1, 1.9, a, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      skinPath(ctx, look, cx, cy, w, h); line();
+      shine(cx - w * 0.06, cy - h * 0.3, w * 0.035, h * 0.06, 0.4);
+      return;
+    }
+    fill();
+    if (skin === "pasteque") {
+      // La pastèque entière : des rayures en zigzag, plus sombres que l'écorce, qui suivent sa rondeur.
+      ctx.save(); ctx.clip();
+      ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.strokeStyle = shade(color, -0.38); ctx.lineWidth = 3.4;
+      for (const k of [-0.86, -0.5, -0.16, 0.18, 0.52, 0.86]) {
+        ctx.beginPath();
+        for (let i = 0; i <= 12; i++) {
+          const v = -1 + i / 6, bulge = Math.sqrt(Math.max(0, 1 - v * v));
+          const x = cx + w * 0.55 * k * (0.45 + 0.55 * bulge) + (i % 2 ? 1.4 : -1.4);
+          const y = cy + h * 0.02 + h * 0.48 * v;
+          if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      skinPath(ctx, look, cx, cy, w, h); line();
+      shine(cx - w * 0.24, cy - h * 0.24, w * 0.1, h * 0.07);
+      // La petite queue en tire-bouchon sur le dessus.
+      ctx.beginPath(); ctx.moveTo(cx + 1, cy - h * 0.46); ctx.quadraticCurveTo(cx - 1, cy - h * 0.58, cx + 4, cy - h * 0.6);
+      ctx.quadraticCurveTo(cx + 8, cy - h * 0.6, cx + 6.5, cy - h * 0.55);
+      ctx.lineWidth = 2.4; ctx.strokeStyle = "#6b4a22"; ctx.stroke();
+      return;
+    }
+    line();
+    shine(cx - w * 0.2, cy - h * 0.26, w * 0.1, h * 0.07);
+  }
+  // Le chapeau sur chaque silhouette : un peu plus bas sur la pointe de la tranche ou le haut de la pastèque, plus large
+  // sur la grosse tête du Petit gris.
+  const hatDrop = (look) => (isSlice(look) ? 3.5 : skinOf(look) === "pasteque" ? 1.8 : 0);
+  const hatWide = (look) => (isSlice(look) ? 0.78 : skinOf(look) === "gris" ? 1.08 : skinOf(look) === "pasteque" ? 1.06 : 1);
+  // La soucoupe du Petit gris, à la hauteur y au-dessus du sol : back, l'intérieur du cockpit (dessiné avant lui) ;
+  // front, l'anneau de devant, le ventre et ses lumières (par-dessus le bas de son corps). tilt : penchée vers où il va.
+  function saucer(ctx, y, tilt, time, half) {
+    ctx.save();
+    ctx.translate(0, y);
+    ctx.rotate(tilt);
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = INK;
+    if (half === "back") {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 24, 6.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#363e52";
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    // Le rayon sous la soucoupe, qui pulse.
+    const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+    ctx.beginPath();
+    ctx.ellipse(0, 15, 9 + pulse * 3, 2.6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(120, 255, 214, ${0.22 + pulse * 0.18})`;
+    ctx.fill();
+    // Le ventre bombé.
+    ctx.beginPath();
+    ctx.ellipse(0, 4.5, 17, 8.5, 0, 0, Math.PI * 2);
+    const belly = ctx.createLinearGradient(0, -2, 0, 13);
+    belly.addColorStop(0, "#8f9bb0");
+    belly.addColorStop(1, "#4b5568");
+    ctx.fillStyle = belly;
+    ctx.fill();
+    ctx.stroke();
+    // L'anneau de devant (entre le bord et le cockpit).
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 31, 8, 0, 0, Math.PI);
+    ctx.lineTo(-24, 0);
+    ctx.ellipse(0, 0, 24, 6.5, 0, Math.PI, 0, true);
+    ctx.closePath();
+    const ring = ctx.createLinearGradient(0, -2, 0, 8);
+    ring.addColorStop(0, "#f1f5fb");
+    ring.addColorStop(0.5, "#b4bfce");
+    ring.addColorStop(1, "#6c7789");
+    ctx.fillStyle = ring;
+    ctx.fill();
+    ctx.stroke();
+    // Le reflet de l'anneau et ses lumières, qui s'allument l'une après l'autre.
+    ctx.beginPath();
+    ctx.ellipse(0, 0.6, 27.5, 6.6, 0, Math.PI * 0.62, Math.PI * 0.9);
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "rgba(255,255,255,.85)";
+    ctx.stroke();
+    const lit = Math.floor(time * 6) % 5;
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI * (0.15 + i * 0.175);
+      const lx = Math.cos(a) * 27.5, ly = Math.sin(a) * 7.1;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 1.9, 0, Math.PI * 2);
+      ctx.fillStyle = i === lit ? "#fff27a" : ["#ff6fa8", "#7ff2ff", "#ffd84a", "#9dff8a", "#c79bff"][i];
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Derrière le corps : les petites cornes du Cyclope (le chapeau les couvre).
+  function skinBehind(ctx, look, cx, cy, w, h) {
+    if (skinOf(look) !== "cyclope" || [2, 3, 4, 5, 6, 11, 14].includes(look.h | 0)) return;
+    for (const side of [-1, 1]) {
+      const x = cx + side * w * 0.2;
+      ctx.beginPath();
+      ctx.moveTo(x - side * 4.2, cy - h * 0.38);
+      ctx.quadraticCurveTo(x + side * 1.5, cy - h * 0.52, x + side * 4.5, cy - h * 0.62);
+      ctx.quadraticCurveTo(x + side * 6, cy - h * 0.47, x + side * 4.6, cy - h * 0.36);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(x, cy - h * 0.62, x, cy - h * 0.36);
+      g.addColorStop(0, "#fff8e4"); g.addColorStop(1, "#d9c79c");
+      ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = 2.2; ctx.strokeStyle = INK; ctx.lineJoin = "round"; ctx.stroke();
+    }
+  }
+
   function heart(ctx, x, y, size) {
     ctx.beginPath();
     ctx.moveTo(x, y + size * 0.35);
@@ -833,26 +1040,26 @@
 
   // Expressions : 0..11 comme EMOTES, -1 = visage normal.
   function drawFace(ctx, cx, cy, w, h, look, expression, turn, blink, time, anim) {
-    const eyeY = cy - h * 0.1;
-    const look1 = turn * w * 0.11;
-    const spread = w * 0.2;
-    const left = cx - spread + look1;
-    const right = cx + spread + look1;
-    const ex = w * 0.13;           // rayon horizontal d'un œil
-    const ey = w * 0.16;
+    // La place des yeux et de la bouche : celle de l'œuf, ou celle du Cyclope (un seul gros œil au milieu), du Petit
+    // gris (deux grands yeux d'alien) ou de la tranche de Pastèque.
+    const lay = faceLayout(look, cx, cy, w, h, turn);
+    const { eyeY, look1, left, right, ex, ey, cyc, alien } = lay;   // ex, ey : les rayons d'un œil
+    const eyesX = cyc ? [left] : [left, right];
     // Les pupilles suivent le regard (voir app.js) : elles ne fixent pas l'écran.
     const pupil = (anim?.gazeX ?? turn) * ex * 0.42;
     const pupilY = (anim?.gazeY ?? 0) * ey * 0.4;
     // Somnolent : paupières à moitié ; endormi : fermées.
     const sleepy = Math.max((anim?.sleepy || 0) * 0.4, (anim?.asleep || 0) * 0.92);
-    const mouthY = cy + h * 0.13;
-    const mouthX = cx + look1 * 0.9;
-    const color = COLORS[look.c]?.body || COLORS[0].body;
+    const { mouthY, mouthX } = lay;
+    const color = isSlice(look) ? "#ff5a6e" : COLORS[look.c]?.body || COLORS[0].body;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Cils au coin extérieur de l'œil (si l'apparence en a).
-    const eyeLashes = (x, how, rx = ex, ry = ey, path = "") => { if (look.l) lashes(ctx, x, eyeY, rx, ry, x < cx + look1 ? -1 : 1, how, undefined, path); };
+    // Cils au coin extérieur de l'œil (si l'apparence en a) ; l'œil du Cyclope en a des deux côtés.
+    const eyeLashes = (x, how, rx = ex, ry = ey, path = "") => {
+      if (!look.l) return;
+      for (const d of cyc ? [-1, 1] : [x < cx + look1 ? -1 : 1]) lashes(ctx, x, eyeY, rx, ry, d, how, undefined, path);
+    };
     const lineEye = (x, curve) => {
       ctx.beginPath();
       ctx.moveTo(x - ex, eyeY + curve);
@@ -863,21 +1070,50 @@
       eyeLashes(x, curve > 0 ? "up" : "down");
     };
     // La forme des yeux choisie (parts.js, look.ef) : la taille et le contour de chaque œil.
+    // Les yeux du Petit gris, tant qu'on ne leur a rien choisi (forme, yeux d'animal ou fun, couleur) : deux grandes
+    // amandes noires et brillantes, penchées vers l'extérieur.
+    const greyEyes = alien && !(look.ef | 0) && (look.e | 0) <= 1 && !window.WorldParts?.iris?.(look);
     const roundEye = (x, pupilScale = 1, lid = 0) => {
-      const side = x > cx + look1 ? 1 : -1;
+      const side = cyc ? 1 : x > cx + look1 ? 1 : -1;
+      if (greyEyes) { shapedEye(x, pupilScale, lid, ex * 1.12, ey * 0.86, "almond", side, side * 0.32); return; }
       const sh = window.WorldParts?.eyeShape?.(look, side) || { sx: 1, sy: 1, path: "" };
       shapedEye(x, pupilScale, lid, ex * sh.sx, ey * sh.sy, sh.path, side);
     };
-    const shapedEye = (x, pupilScale, lid, ex, ey, path, side) => {
+    const shapedEye = (x, pupilScale, lid, ex, ey, path, side, tilt = 0) => {
       // Endormi : l'œil n'est plus qu'un trait arrondi.
       if (sleepy > 0.85) {
         lineEye(x, -ey * 0.35);
         return;
       }
       const outline = () => {
+        if (tilt) { ctx.save(); ctx.translate(x, eyeY); ctx.rotate(tilt); ctx.translate(-x, -eyeY); }
         if (path) window.WorldParts.shapePath(ctx, path, x, eyeY, ex, ey, side);
         else { ctx.beginPath(); ctx.ellipse(x, eyeY, ex, ey, 0, 0, Math.PI * 2); }
+        if (tilt) ctx.restore();
       };
+      if (greyEyes) {
+        // L'œil d'alien : tout noir, un grand reflet qui suit le regard et un petit en dessous.
+        outline();
+        const g = ctx.createLinearGradient(x, eyeY - ey, x, eyeY + ey);
+        g.addColorStop(0, "#2c2440"); g.addColorStop(1, "#07050c");
+        ctx.fillStyle = g; ctx.fill();
+        ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.stroke();
+        outline(); ctx.save(); ctx.clip();
+        ctx.fillStyle = "rgba(255,255,255,.92)";
+        ctx.beginPath(); ctx.ellipse(x + pupil * 0.7 - ex * 0.25, eyeY - ey * 0.32 + pupilY * 0.6, ex * 0.3 * pupilScale, ey * 0.24 * pupilScale, side * 0.32, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(190,200,255,.55)";
+        ctx.beginPath(); ctx.arc(x + pupil * 0.7 + ex * 0.3, eyeY + ey * 0.36 + pupilY * 0.6, ex * 0.13, 0, Math.PI * 2); ctx.fill();
+        lid = Math.max(lid, sleepy);
+        if (lid > 0) {
+          ctx.fillStyle = shade(color, -0.12);
+          ctx.fillRect(x - ex * 1.5, eyeY - ey * 1.5, ex * 3, ey * 3 * lid * 0.82);
+          ctx.beginPath(); ctx.moveTo(x - ex * 1.5, eyeY - ey * 1.5 + ey * 3 * lid * 0.82); ctx.lineTo(x + ex * 1.5, eyeY - ey * 1.5 + ey * 3 * lid * 0.82);
+          ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.stroke();
+        }
+        ctx.restore();
+        eyeLashes(x, clamp(lid * 1.2 - 0.1, 0, 1), ex, ey, "");
+        return;
+      }
       outline();
       ctx.fillStyle = "#fffdf8";
       ctx.fill();
@@ -1015,13 +1251,23 @@
     // Les sourcils et le détail de la bouche choisis (tete.js), à l'échelle de l'œuf.
     const Head = window.WorldHead;
     const headS = { look, t: time, pose: "idle", sleep: sleepy > 0.85 };
-    const browE = [[left, eyeY, ex, ey], [right, eyeY, ex, ey]];
+    const browE = eyesX.map((x) => [x, eyeY, ex, ey]);
     const ownBrows = (emo) => Head?.brows(ctx, headS, browE, { emo, front: true, k: 1.15, soft: sleepy > 0.5 });
     const extra = () => Head?.mouth(ctx, headS, { a: [mouthX - w * 0.1, mouthY - 1], b: [mouthX + w * 0.1, mouthY - 1], c: [mouthX, mouthY + h * 0.07], k: 1.25, mid: 0.5, mole: [mouthX + w * 0.17, mouthY - 3.5] });
     const brows = (angle, lift = 0) => {
       if (look.sb) { ownBrows(angle > 0 ? 1 : angle < 0 ? -1 : 2); return; }
       ctx.lineWidth = 2.2;
       ctx.strokeStyle = INK;
+      if (cyc) {
+        // Le Cyclope : un seul sourcil, en V (colère) ou en accent (triste), au-dessus de son œil.
+        const by = eyeY - ey * 1.4 - lift;
+        ctx.beginPath();
+        ctx.moveTo(left - ex * 1.05, by - angle * ex * 0.9);
+        ctx.lineTo(left, by + angle * ex * 0.6);
+        ctx.lineTo(left + ex * 1.05, by - angle * ex * 0.9);
+        ctx.stroke();
+        return;
+      }
       for (const [x, side] of [[left, -1], [right, 1]]) {
         ctx.beginPath();
         ctx.moveTo(x - ex * 1.05, eyeY - ey * 1.55 - lift + side * angle * -ex);
@@ -1041,7 +1287,7 @@
     const glasses = () => {
       ctx.lineWidth = 2;
       ctx.strokeStyle = INK;
-      for (const x of [left, right]) {
+      for (const x of eyesX) {
         roundRect(ctx, x - ex * 1.35, eyeY - ey * 0.85, ex * 2.7, ey * 1.6, ey * 0.5);
         const gradient = ctx.createLinearGradient(x, eyeY - ey, x, eyeY + ey);
         gradient.addColorStop(0, "#4a4f63");
@@ -1059,26 +1305,33 @@
         ctx.lineWidth = 2;
       }
       ctx.beginPath();
-      ctx.moveTo(left + ex * 1.3, eyeY - ey * 0.2);
-      ctx.quadraticCurveTo(cx + look1, eyeY - ey * 0.6, right - ex * 1.3, eyeY - ey * 0.2);
+      if (cyc) {
+        // Un seul verre : les branches partent vers les côtés de la tête.
+        ctx.moveTo(left - ex * 1.35, eyeY - ey * 0.3); ctx.lineTo(cx - w * 0.46, eyeY - ey * 0.5);
+        ctx.moveTo(left + ex * 1.35, eyeY - ey * 0.3); ctx.lineTo(cx + w * 0.46, eyeY - ey * 0.5);
+      } else {
+        ctx.moveTo(left + ex * 1.3, eyeY - ey * 0.2);
+        ctx.quadraticCurveTo(cx + look1, eyeY - ey * 0.6, right - ex * 1.3, eyeY - ey * 0.2);
+      }
       ctx.stroke();
     };
 
     const eyeStyle = () => {
-      if (blink) { lineEye(left, 0); lineEye(right, 0); }
-      else { roundEye(left, 1, look.e === 1 ? 0.42 : 0); roundEye(right, 1, look.e === 1 ? 0.42 : 0); }
+      for (const x of eyesX) {
+        if (blink) lineEye(x, 0);
+        else roundEye(x, 1, look.e === 1 ? 0.42 : 0);
+      }
     };
 
     switch (expression) {
       case 0: eyeStyle(); cheeks(0.25); mouth("grin"); break;
       case 1:
-        lineEye(left, 3);
-        lineEye(right, 3);
+        for (const x of eyesX) lineEye(x, 3);
         cheeks(0.35);
         mouth("laugh");
         break;
       case 2:
-        for (const x of [left, right]) {
+        for (const x of eyesX) {
           const beat = 1 + Math.sin(time * 9) * 0.1;
           heart(ctx, x, eyeY + 1, ex * 2.5 * beat);
           ctx.fillStyle = "#ff3d7f";
@@ -1091,13 +1344,12 @@
         mouth("smile");
         break;
       case 3:
-        lineEye(left, -2.5);
-        lineEye(right, -2.5);
+        for (const x of eyesX) lineEye(x, -2.5);
         brows(-0.35, 1);
         mouth("wavy");
         // Larmes qui coulent en boucle.
         ctx.fillStyle = "#7fd3ff";
-        for (const x of [left, right]) {
+        for (const x of eyesX) {
           const fall = (time * 1.6 + (x > cx ? 0.5 : 0)) % 1;
           ctx.beginPath();
           ctx.ellipse(x + ex * 0.4, eyeY + ey + fall * h * 0.32, 1.8, 2.8, 0, 0, Math.PI * 2);
@@ -1106,26 +1358,24 @@
         }
         break;
       case 4:
-        if (turn >= 0) { roundEye(left, 1, look.e === 1 ? 0.42 : 0); lineEye(right, 2.5); }
+        if (cyc) lineEye(left, 2.5);
+        else if (turn >= 0) { roundEye(left, 1, look.e === 1 ? 0.42 : 0); lineEye(right, 2.5); }
         else { lineEye(left, 2.5); roundEye(right, 1, look.e === 1 ? 0.42 : 0); }
         cheeks(0.25);
         mouth("smirk");
         break;
       case 5:
-        roundEye(left, 0.45);
-        roundEye(right, 0.45);
+        for (const x of eyesX) roundEye(x, 0.45);
         brows(0, 4);
         mouth("o");
         break;
       case 6:
-        roundEye(left, 0.8, 0.3);
-        roundEye(right, 0.8, 0.3);
+        for (const x of eyesX) roundEye(x, 0.8, 0.3);
         brows(0.45, -1);
         mouth("angry");
         break;
       case 7:
-        lineEye(left, 2.5);
-        lineEye(right, 2.5);
+        for (const x of eyesX) lineEye(x, 2.5);
         cheeks(0.75);
         mouth("smile");
         break;
@@ -1134,8 +1384,7 @@
         mouth("smirk");
         break;
       case 9:
-        lineEye(left, -1.5);
-        lineEye(right, -1.5);
+        for (const x of eyesX) lineEye(x, -1.5);
         mouth("flat");
         // Bulle de nez qui gonfle.
         ctx.beginPath();
@@ -1147,7 +1396,7 @@
         ctx.stroke();
         break;
       case 10:
-        for (const [x, dir] of [[left, 1], [right, -1]]) {
+        for (const [x, dir] of eyesX.map((x, i) => [x, i ? -1 : 1])) {
           ctx.beginPath();
           ctx.ellipse(x, eyeY, ex, ey, 0, 0, Math.PI * 2);
           ctx.fillStyle = "#fffdf8";
@@ -1169,13 +1418,25 @@
         mouth("wavy");
         break;
       case 11:
-        for (const x of [left, right]) kafCoin(ctx, x, eyeY, ex * 1.25 * (1 + Math.sin(time * 7) * 0.06));
+        for (const x of eyesX) kafCoin(ctx, x, eyeY, ex * 1.25 * (1 + Math.sin(time * 7) * 0.06));
         cheeks(0.3);
         mouth("grin");
         break;
       default:
         eyeStyle();
         mouth("smile");
+        // Le Cyclope montre un petit croc au coin du sourire.
+        if (cyc) {
+          // Posé sur la courbe du sourire, vers son coin.
+          const onSmile = (dx) => { const u = (dx + 0.1) / 0.2; return mouthY - 1 + 2 * u * (1 - u) * (h * 0.07 + 1); };
+          ctx.beginPath();
+          ctx.moveTo(mouthX + w * 0.052, onSmile(0.052) - 0.3);
+          ctx.lineTo(mouthX + w * 0.09, onSmile(0.09) - 0.3);
+          ctx.lineTo(mouthX + w * 0.074, onSmile(0.074) + 2.6);
+          ctx.closePath();
+          ctx.fillStyle = "#fffdf6"; ctx.fill();
+          ctx.lineWidth = 1.2; ctx.strokeStyle = INK; ctx.stroke();
+        }
         if (look.bo) extra();
     }
     if (look.sb && ![3, 5, 6].includes(expression)) ownBrows(0);
@@ -2088,9 +2349,26 @@
       ctx.fill();
     }
 
+    // Le Cyclope, le Petit gris, la Pastèque : le corps de l'œuf, leurs repères à eux (bras, sac, ailes…).
+    const rig = skinRig(look);
+    const skin = skinOf(look);
+    // La Pastèque qui se coupe en tranche (ou redevient ronde) : un petit « pop ».
+    const form = isSlice(look) ? 1 : 0;
+    if (skin === "pasteque") {
+      if (anim.form !== undefined && anim.form !== form) anim.formAt = now;
+      anim.form = form;
+    }
+    const popK = skin === "pasteque" && anim.formAt ? clamp((now - anim.formAt) / 320, 0, 1) : 1;
+    const pop = popK < 1 ? Math.sin(popK * Math.PI) * (1 - popK * 0.4) : 0;
+    // Le Petit gris dans sa soucoupe : elle flotte au-dessus du sol, à la place des pieds (pas en grimpant, en nageant,
+    // assis ni sur un toboggan : il en descend le temps qu'il faut).
+    const ufo = ridesUfo(look) && (pose === "" || pose === "dance");
+    const hover = ufo ? 11 + Math.sin(time * 3.2) * 1.6 : 0;
+    const ufoTilt = ufo ? clamp(body.vx / 600, -1, 1) * 0.14 : 0;
+
     // Pieds : pas alternés au sol, repliés en l'air.
     const footColor = shade(color, -0.42);
-    for (const side of [-1, 1]) {
+    if (!ufo) for (const side of [-1, 1]) {
       const other = side > 0 ? 0 : Math.PI;
       let fx;
       let lift;
@@ -2106,8 +2384,9 @@
         lift = grounded ? Math.max(0, Math.cos(phase + other)) * 4 * clamp(speed, 0, 1) : 3;
         fx = side * 8 + swing * 6 * clamp(speed, 0, 1) + (grounded ? 0 : side * -2);
       }
+      fx *= rig.footX / 8;
       ctx.beginPath();
-      ctx.ellipse(fx + turn * 2, -FEET / 2 - lift, 7, FEET / 2 + 0.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(fx + turn * 2, -FEET / 2 - lift, rig.foot, FEET / 2 + 0.5, 0, 0, Math.PI * 2);
       ctx.fillStyle = footColor;
       ctx.fill();
       ctx.lineWidth = 2;
@@ -2115,10 +2394,13 @@
       ctx.stroke();
     }
 
+    // La soucoupe, sa moitié du fond (le corps s'assied dedans, sa moitié de devant passe par-dessus).
+    if (ufo) saucer(ctx, -hover, ufoTilt, time, "back");
+    ctx.save();
     // Corps (pivote autour des pieds).
-    ctx.translate(0, -FEET + 2 - bob - laughBounce + (pose === "sit" ? 7 : 0));
-    ctx.rotate(lean);
-    ctx.scale(squashX, stretch);
+    ctx.translate(0, -FEET + 2 - bob - laughBounce + (pose === "sit" ? 7 : 0) - (ufo ? hover - 3 : 0));
+    ctx.rotate(lean + ufoTilt);
+    ctx.scale(squashX * (1 + pop * 0.16), stretch * (1 - pop * 0.14));
     const cx = 0;
     const cy = -BODY_H / 2;
 
@@ -2128,13 +2410,18 @@
     // Oreilles, nez, queue et accessoires (parts.js), vus de face ; la queue dépasse derrière.
     const Parts = window.WorldParts;
     const ps = { t: time, look: look || {}, em: emote, pose: grounded && speed > 0.05 ? "walk" : "idle", speed: clamp(speed, 0, 1) };
-    const look1 = turn * BODY_W * 0.11;
-    const eyeAt = (side) => [cx + side * BODY_W * 0.2 + look1, cy - BODY_H * 0.1, BODY_W * 0.13, BODY_W * 0.16];
-    const head = { x: cx + look1 * 0.5, y: cy - BODY_H * 0.04, rx: BODY_W / 2, ry: BODY_H / 2, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [cx + look1 * 0.9, cy + BODY_H * 0.13, BODY_W * 0.1] };
+    // Les yeux, la bouche et la tête de chaque silhouette (le Cyclope : ses deux yeux n'en font qu'un).
+    const lay = faceLayout(look, cx, cy, BODY_W, BODY_H, turn);
+    const look1 = lay.look1;
+    const eyeAt = (side) => [side < 0 ? lay.left : lay.right, lay.eyeY, lay.ex, lay.ey];
+    const gris = skin === "gris";
+    const head = gris
+      ? { x: cx + look1 * 0.5, y: cy - BODY_H * 0.17, rx: BODY_W * 0.54, ry: BODY_H * 0.33, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1] }
+      : { x: cx + look1 * 0.5, y: cy - BODY_H * 0.04, rx: BODY_W / 2, ry: BODY_H / 2, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1] };
     const tail = () => {
       ctx.save();
       ctx.scale(back ? 1 : holdSide, 1);
-      Parts?.tail(ctx, ps, back ? { x: 0, y: cy + BODY_H * 0.3, a: Math.PI * 0.8, u: 1.3 } : { x: -BODY_W * 0.4, y: cy + BODY_H * 0.26, a: -2.1, u: 1.3 }, color);
+      Parts?.tail(ctx, ps, back ? { x: 0, y: cy + BODY_H * (gris ? 0.4 : 0.3), a: Math.PI * 0.8, u: gris ? 1 : 1.3 } : { x: BODY_W * rig.tailX, y: cy + BODY_H * rig.tailY, a: -2.1, u: gris ? 1 : 1.3 }, color);
       ctx.restore();
     };
     // Le sac à dos (equipement.js) : de face, il dépasse derrière, du côté opposé au regard ; de dos (grimpe), on le
@@ -2143,16 +2430,16 @@
     const packed = Gear?.shown(look);
     // Les cheveux (tete.js) sur le haut de l'œuf, vu de face : la raie suit le regard ; de dos, tout l'arrière.
     const Head = window.WorldHead;
-    const hairP = { H: head, skull: (c) => egg(c, cx, cy, BODY_W, BODY_H), browY: cy - BODY_H * 0.1 - BODY_W * 0.16 * 1.45, front: true, fx: look1 * 0.5, backView: back, covers: (h) => Head.HAT_COVER.has(h) };
+    const hairP = { H: head, skull: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "head"), browY: lay.eyeY - lay.ey * 1.45, front: true, fx: look1 * 0.5, backView: back, covers: (h) => Head.HAT_COVER.has(h) };
     const hairDo = (layer) => { if (look?.hr) Head?.hair(ctx, ps, hairP, layer); };
     if (!back) {
       tail();
       // Les ailes, de face : une de chaque côté, qui dépassent derrière l'œuf.
-      Gear?.wingsPair(ctx, ps, cx, cy - BODY_H * 0.06, 1.08, BODY_W * 0.36, turn);
+      Gear?.wingsPair(ctx, ps, cx, cy + BODY_H * rig.wingY, rig.wing, BODY_W * rig.wingX, turn);
       if (packed) {
         ctx.save();
         ctx.scale(holdSide, 1);
-        Gear.pack(ctx, ps, { x: -BODY_W * 0.3 + turn * holdSide * 3, y: cy - BODY_H * 0.27, u: 1, a: -0.12 });
+        Gear.pack(ctx, ps, { x: BODY_W * rig.packX + turn * holdSide * 3, y: cy + BODY_H * rig.packY, u: gris ? 0.8 : 1, a: -0.12 });
         ctx.restore();
       }
       Parts?.back(ctx, ps, head, color);
@@ -2191,9 +2478,10 @@
         angle += (-side * 2.75 - angle) * cheer;
       }
       ctx.save();
-      if (back) ctx.translate(cx + side * BODY_W * 0.36, cy - BODY_H * 0.04 - reach * 3);
-      else ctx.translate(cx + side * BODY_W * 0.46, cy + BODY_H * 0.12);
+      if (back) ctx.translate(cx + side * BODY_W * (gris ? 0.4 : 0.36), cy - BODY_H * (gris ? 0.12 : 0.04) - reach * 3);
+      else ctx.translate(cx + side * BODY_W * rig.armX, cy + BODY_H * rig.armY);
       ctx.rotate(angle);
+      if (rig.arm !== 1 && !back) ctx.scale(rig.arm, rig.arm);
       // Le verre reste droit (penché vers la bouche pendant la gorgée), pris dans la main : au bout du bras, à
       // son anse ou autour de son corps ; un plat repose sur la paume, par-dessus le bras.
       const level = holds ? 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1) : 1;
@@ -2237,27 +2525,11 @@
       }
       ctx.restore();
     } };
+    skinBehind(ctx, look, cx, cy, BODY_W, BODY_H);
     if (!back) arms();
 
-    egg(ctx, cx, cy, BODY_W, BODY_H);
-    const gradient = ctx.createLinearGradient(cx - BODY_W * 0.4, cy - BODY_H * 0.5, cx + BODY_W * 0.3, cy + BODY_H * 0.5);
-    gradient.addColorStop(0, shade(color, 0.28));
-    gradient.addColorStop(0.55, color);
-    gradient.addColorStop(1, shade(color, -0.22));
-    ctx.fillStyle = gradient;
-    ctx.fill();
-    if (emote === 6) {
-      ctx.fillStyle = `rgba(255, 40, 40, ${0.22 + Math.sin(time * 8) * 0.06})`;
-      ctx.fill();
-    }
-    ctx.lineWidth = 2.6;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    // Reflet.
-    ctx.beginPath();
-    ctx.ellipse(cx - BODY_W * 0.2, cy - BODY_H * 0.26, BODY_W * 0.1, BODY_H * 0.07, -0.5, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,255,255,.55)";
-    ctx.fill();
+    // Le corps : l'œuf, ou la silhouette du perso (son dégradé, son contour, son reflet et ses détails).
+    paintSkin(ctx, look, cx, cy, BODY_W, BODY_H, color, emote === 6, time);
 
     if (back) {
       Parts?.back(ctx, ps, head, color);
@@ -2265,25 +2537,29 @@
       hairDo("front");
       hairDo("back");
       // De dos, les ailes sortent du milieu du dos, par-dessus l'œuf.
-      Gear?.wingsPair(ctx, ps, cx, cy - BODY_H * 0.14, 1.05, BODY_W * 0.08, 0);
-      if (packed) Gear.packBack(ctx, ps, cx, cy + BODY_H * 0.08, BODY_W * 0.7);
+      Gear?.wingsPair(ctx, ps, cx, cy + BODY_H * (gris ? 0.24 : -0.14), gris ? 0.8 : 1.05, BODY_W * 0.08, 0);
+      if (packed) Gear.packBack(ctx, ps, cx, cy + BODY_H * (gris ? 0.28 : 0.08), BODY_W * (gris ? 0.45 : 0.7));
       tail();
-      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, 0, time, true);
+      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, 0, time, true);
       arms();
     } else {
       const blink = performance.now() < anim.blinkUntil;
       drawFace(ctx, cx, cy, BODY_W, BODY_H, look || { c: 0, e: 0, h: 0 }, emote, turn, blink, time, anim);
       // Les deux bretelles sur les épaules, de face ; le cou sous la bouche.
       if (packed) for (const side of [-1, 1]) {
-        const x = cx + side * BODY_W * 0.37 + look1 * 0.4;
-        Gear.strap(ctx, ps, [x + side * 2.6, cy - BODY_H * 0.2, x + side * 0.4, cy - BODY_H * 0.08, x + side * 0.2, cy + BODY_H * 0.06, x + side * 0.4, cy + BODY_H * 0.17, x + side * 2.4, cy + BODY_H * 0.28], 2.6);
+        const x = cx + side * BODY_W * rig.strapX + look1 * 0.4;
+        const [y0, y1] = rig.strapY.map((k) => cy + BODY_H * k), at = (k) => y0 + (y1 - y0) * k;
+        Gear.strap(ctx, ps, [x + side * 2.6, at(0), x + side * 0.4, at(0.25), x + side * 0.2, at(0.54), x + side * 0.4, at(0.77), x + side * 2.4, at(1)], gris ? 2.1 : 2.6);
       }
-      Gear?.neck(ctx, ps, { x: cx + look1 * 0.4, y: cy + BODY_H * 0.23, drop: 11, w: BODY_W * 0.42, f: cx + look1 * 0.9, sag: 3, u: 1.6, front: true, clip: (c) => egg(c, cx, cy, BODY_W, BODY_H) });
+      Gear?.neck(ctx, ps, { x: cx + look1 * 0.4, y: cy + BODY_H * rig.neckY, drop: gris ? 8 : 11, w: BODY_W * rig.neckW, f: cx + look1 * 0.9, sag: 3, u: gris ? 1.2 : 1.6, front: true, clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso") });
       hairDo("front");
       Parts?.front(ctx, ps, head, color);
-      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, turn, time);
+      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, turn, time);
       if (drink) arms(true);
     }
+    ctx.restore();
+    // La soucoupe, sa moitié de devant : le bas du Petit gris est dedans.
+    if (ufo) saucer(ctx, -hover, ufoTilt, time, "front");
     ctx.restore();
 
     // Effets d'humeur (non déformés).
@@ -2325,7 +2601,9 @@
     }
     const drawn = window.WorldPersos?.height(person);
     if (drawn) return drawn;
-    return (FEET + BODY_H + crownHeight(person.look)) * SCALE - (person.body.sit ? 7 * SCALE : 0);
+    // Dans sa soucoupe, le Petit gris flotte plus haut.
+    const ufo = ridesUfo(person.look) && !person.body.sit && !person.body.climb && !person.body.swim && !person.body.sliding;
+    return (FEET + BODY_H + crownHeight(person.look) + (ufo ? 10 : 0)) * SCALE - (person.body.sit ? 7 * SCALE : 0);
   }
 
   // ---------- Pseudo et bulles ----------
@@ -2750,5 +3028,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
+  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
 })();

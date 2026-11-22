@@ -548,7 +548,7 @@
   // Lunettes : rondes, bleues, noires, cœur. De trois quarts, le verre du fond est plus étroit et la branche dépasse derrière.
   function glasses(ctx, kind, E, front, frame = INK) {
     ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.strokeStyle = frame;
-    const lw = Math.max(0.7, E[1][2] * 0.26);
+    const lw = Math.max(0.7, E[E.length - 1][2] * 0.26);
     const box = E.map(([x, y, rx, ry], i) => {
       const k = i || front ? 1 : 0.82, r = Math.max(rx, ry);
       return kind === "round" || kind === "heart" ? { x: x - (i || front ? 0 : rx * 0.15), y, w: r * 1.1 * k, h: r * 1.1 } : { x, y: y + ry * 0.05, w: rx * 1.5 * k, h: ry * 0.95 };
@@ -574,6 +574,13 @@
     }
     const [f, n] = box;
     ctx.beginPath();
+    if (!n) {
+      // Un seul œil (le Cyclope) : un seul verre, les branches vers les côtés.
+      ctx.moveTo(f.x - f.w, f.y - f.h * 0.3); ctx.lineTo(f.x - f.w * 1.7, f.y - f.h * 0.55);
+      ctx.moveTo(f.x + f.w, f.y - f.h * 0.3); ctx.lineTo(f.x + f.w * 1.7, f.y - f.h * 0.55);
+      ctx.lineWidth = lw; ctx.stroke(); ctx.restore();
+      return;
+    }
     ctx.moveTo(f.x + f.w * 0.9, f.y - f.h * 0.3); ctx.quadraticCurveTo((f.x + n.x) / 2, f.y - f.h * 0.8, n.x - n.w * 0.9, n.y - n.h * 0.3);
     if (!front) { ctx.moveTo(f.x - f.w, f.y - f.h * 0.25); ctx.lineTo(f.x - f.w - n.w * 1.1, f.y - f.h * 0.45); }
     ctx.lineWidth = lw; ctx.stroke();
@@ -584,9 +591,12 @@
     if (!kind || !def) return;
     if (def.glass && s.em === STYLE) return;
     if (def.dark && OWN_EYES.has(s.em)) return;
-    const [E0, E1] = H.E, [x, y, rx, ry] = E1, r = Math.max(rx, ry);
+    // Le Cyclope : ses deux yeux sont au même endroit, on n'en garde qu'un (un verre, un trou dans le masque).
+    const one = H.E.length > 1 && Math.abs(H.E[0][0] - H.E[1][0]) < 0.5;
+    const EE = one ? [H.E[1]] : H.E;
+    const [E0, E1] = one ? [H.E[1], H.E[1]] : H.E, [x, y, rx, ry] = E1, r = Math.max(rx, ry);
     ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "round";
-    if (kind <= 4) glasses(ctx, def.glass, H.E, H.front, H.frame);
+    if (kind <= 4) glasses(ctx, def.glass, EE, H.front, H.frame);
     else if (kind === 5) { // monocle, et sa chaîne
       ctx.beginPath(); ctx.moveTo(x + r * 1.05, y + r * 0.8); ctx.quadraticCurveTo(x + r * 2.4, y + r * 3.4, x + r * 1.2, y + r * 4.6);
       ctx.lineWidth = Math.max(0.4, r * 0.12); ctx.strokeStyle = "#c99a2e"; ctx.stroke();
@@ -604,7 +614,7 @@
     } else if (kind === 7) { // masque de bandit, les yeux dans les trous
       const left = E0[0] - E0[2] * (H.front ? 2 : 2.4), right = E1[0] + E1[2] * 2.1, top = Math.min(E0[1] - E0[3], y - ry) - ry * 0.45, bottom = Math.max(E0[1] + E0[3], y + ry) + ry * 0.35;
       ctx.beginPath(); ctx.roundRect(left, top, right - left, bottom - top, (bottom - top) * 0.45);
-      for (const [ex, ey, erx, ery] of H.E) { ctx.moveTo(ex + erx * 1.25, ey); ctx.ellipse(ex, ey, erx * 1.25, ery * 1.12, 0, 0, TAU); }
+      for (const [ex, ey, erx, ery] of EE) { ctx.moveTo(ex + erx * 1.25, ey); ctx.ellipse(ex, ey, erx * 1.25, ery * 1.12, 0, 0, TAU); }
       ctx.fillStyle = "#1d1a22"; ctx.fill("evenodd"); ctx.lineWidth = Math.max(0.5, r * 0.15); ctx.strokeStyle = INK; ctx.stroke();
       if (!H.front) {
         ctx.beginPath(); ctx.moveTo(left + 0.5, top + (bottom - top) * 0.4);

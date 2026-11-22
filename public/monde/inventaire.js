@@ -962,6 +962,22 @@
       wear.querySelector("span").textContent = on ? "Sur le dos · le ranger" : "Le porter sur le dos";
       wear.onclick = () => { window.WorldLook.set(on ? { bs: 0 } : { bs: 1, ai: 0 }); renderBag(); };
     }
+    // Les affaires du perso, toujours dans le sac : la soucoupe du Petit gris (il file plus vite dedans), et la
+    // Pastèque qui se coupe en tranche ou redevient ronde. Montrées aux autres (c'est l'apparence : look.sc, look.pf).
+    const own = (sel, p, key, on, off) => {
+      const button = $(sel);
+      if (!button) return;
+      const look = window.WorldLook?.get() || {};
+      const mine = (look.p | 0) === p;
+      button.hidden = !window.WorldLook || !mine;
+      if (!mine) return;
+      const active = (look[key] | 0) === 1;
+      button.setAttribute("aria-pressed", String(active));
+      button.querySelector("span").textContent = active ? on : off;
+      button.onclick = () => { window.WorldLook.set({ [key]: active ? 0 : 1 }); renderBag(); };
+    };
+    own("#mondeBagUfo", 9, "sc", "Dans la soucoupe · en descendre", "Monter dans la soucoupe");
+    own("#mondeBagSlice", 10, "pf", "En tranche · redevenir ronde", "Se couper en tranche");
     $("#mondeBagNote").textContent = ids.length ? "Un clic : tu manges ou tu bois un produit. Le sac se remplit dans les rayons du supermarché, par la porte de la laverie, sur les Toits." : "Ton sac est vide. Le supermarché est derrière la porte de la laverie, sur les Toits.";
   }
 

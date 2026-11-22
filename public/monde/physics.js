@@ -112,6 +112,7 @@
       climb: false, sit: false, swim: false, sliding: false,
       landed: 0, jumped: 0, bounced: 0, launched: 0, splashed: 0, time: 0,
       pace: 1, jumpPace: 1,   // faim et soif (besoins.js) : marche, grimpe et nage plus lentement, saute moins haut
+      boost: 1,               // le Petit gris dans sa soucoupe (app.js) : il file plus vite, au sol et en l'air
     };
   }
 
@@ -507,7 +508,7 @@
       } else body.vx -= Math.sign(body.vx) * Math.min(Math.abs(body.vx), 30 * dt);
     } else {
       const blow = map.wind ? map.wind(body.x, body.y, t) : 0;
-      const target = (uphill ? 0 : dir) * WALK * (body.pace || 1) * (body.ground?.stairs ? pace(body.ground) : 1) + (dir || !body.ground ? blow : Math.sign(blow) * Math.max(0, Math.abs(blow) - 100) * 0.5);
+      const target = (uphill ? 0 : dir) * WALK * (body.pace || 1) * (body.boost || 1) * (body.ground?.stairs ? pace(body.ground) : 1) + (dir || !body.ground ? blow : Math.sign(blow) * Math.max(0, Math.abs(blow) - 100) * 0.5);
       const accel = body.ground ? ACCEL : AIR_ACCEL;
       // En l'air, on garde l'élan d'un toboggan ou d'un jet tant qu'on va dans le même sens.
       const keep = !body.ground && Math.abs(body.vx) > WALK && Math.sign(body.vx) === (dir || Math.sign(body.vx));
