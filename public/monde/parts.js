@@ -23,15 +23,86 @@
     { label: "Chèvre", short: "🐐", kind: "bar", iris: "#e8b23a", size: 0.86 },
     { label: "Hibou", short: "🦉", kind: "round", iris: "#ff9a1f", size: 0.95, pupil: 0.6 },
     // Les yeux « fun » : dessinés par paintIris (plus bas), pareil sur l'œuf et sur les persos.
-    { label: "Étoiles", short: "⭐", kind: "star", iris: "#ffc93a", size: 0.86 },
-    { label: "Manga", short: "✨", kind: "manga", iris: "#4f8fe8", size: 0.95 },
-    { label: "Amoureux", short: "💗", kind: "love", iris: "#ff5c9a", size: 0.86 },
-    { label: "Galaxie", short: "🌌", kind: "galaxy", iris: "#7a4fe0", size: 0.94 },
-    { label: "Hypnose", short: "🌀", kind: "hypno", iris: "#3fd0c9", size: 0.92 },
-    { label: "Dragon", short: "🐉", kind: "dragon", iris: "#ff9a1f", size: 0.9 },
-    { label: "Fleur", short: "🌸", kind: "flower", iris: "#e86aa8", size: 0.86 },
-    { label: "Pixel", short: "👾", kind: "pixel", iris: "#46c46a", size: 0.84 },
+    // shape : leur forme à eux (EYE_SHAPES), tant que la forme choisie est « Celle des yeux ».
+    { label: "Étoiles", short: "⭐", kind: "star", iris: "#ffc93a", size: 0.86, shape: 12 },
+    { label: "Manga", short: "✨", kind: "manga", iris: "#4f8fe8", size: 0.95, shape: 8 },
+    { label: "Amoureux", short: "💗", kind: "love", iris: "#ff5c9a", size: 0.86, shape: 10 },
+    { label: "Galaxie", short: "🌌", kind: "galaxy", iris: "#7a4fe0", size: 0.94, shape: 1 },
+    { label: "Hypnose", short: "🌀", kind: "hypno", iris: "#3fd0c9", size: 0.92, shape: 11 },
+    { label: "Dragon", short: "🐉", kind: "dragon", iris: "#ff9a1f", size: 0.9, shape: 4 },
+    { label: "Fleur", short: "🌸", kind: "flower", iris: "#e86aa8", size: 0.86, shape: 5 },
+    { label: "Pixel", short: "👾", kind: "pixel", iris: "#46c46a", size: 0.84, shape: 9 },
   ];
+  // La forme des yeux (look.ef) : tout l'œil change, le blanc, le contour et la paupière. sx, sy : sa taille (par
+  // rapport aux yeux du perso) ; path : son contour (ovale sinon) ; odd : l'œil de devant gros, celui du fond petit.
+  // Toujours ajouter à la fin (un look enregistré garde son numéro ; LOOK.ef dans bot/online/src/world.js).
+  const EYE_SHAPES = [
+    { label: "Celle des yeux", short: "Auto" },
+    { label: "Grands ronds", short: "Grands", sx: 1.22, sy: 1.22 },
+    { label: "Petits points", short: "Petits", sx: 0.66, sy: 0.66 },
+    { label: "En amande", short: "Amande", path: "almond", sx: 1.14, sy: 0.82 },
+    { label: "Yeux de chat", short: "Chat", path: "cat", sx: 1.14, sy: 0.92 },
+    { label: "Tombants", short: "Tombants", path: "droop", sx: 1.1, sy: 0.92 },
+    { label: "Blasés", short: "Blasés", path: "bored", sx: 1.08, sy: 0.95 },
+    { label: "Plissés", short: "Plissés", sx: 1.15, sy: 0.55 },
+    { label: "Hauts", short: "Hauts", sx: 0.84, sy: 1.34 },
+    { label: "Carrés", short: "Carrés", path: "square", sx: 0.98, sy: 0.98 },
+    { label: "En cœur", short: "Cœurs", path: "heart", sx: 1.12, sy: 1.12 },
+    { label: "Dépareillés", short: "Dépareillés", odd: true },
+    { label: "En étoile", short: "Étoiles", path: "star", sx: 1.3, sy: 1.3 },
+    { label: "Globuleux", short: "Globuleux", sx: 1.42, sy: 1.42 },
+  ];
+  // La forme d'un œil : celle choisie, sinon celle des yeux fun. d : 1 l'œil de devant (ou de droite), -1 l'autre.
+  const ROUND = { sx: 1, sy: 1, path: "" };
+  function eyeShape(look, d = 1) {
+    const chosen = look?.ef | 0;
+    const s = EYE_SHAPES[chosen || (EYES[look?.e | 0]?.shape | 0)];
+    if (!s || (!s.sx && !s.odd)) return ROUND;
+    const k = s.odd ? (d > 0 ? 1.24 : 0.76) : 1;
+    return { sx: (s.sx || 1) * k, sy: (s.sy || 1) * k, path: s.path || "" };
+  }
+  // Le contour de l'œil, centré en (x, y), demi-largeur rx, demi-hauteur ry ; d : son côté extérieur.
+  function shapePath(ctx, path, x, y, rx, ry, d = 1) {
+    ctx.beginPath();
+    if (path === "almond") {
+      ctx.moveTo(x - rx, y); ctx.quadraticCurveTo(x, y - ry * 2, x + rx, y); ctx.quadraticCurveTo(x, y + ry * 1.8, x - rx, y);
+    } else if (path === "cat") {
+      // Le coin extérieur remonte en pointe.
+      ctx.moveTo(x - d * rx, y + ry * 0.25);
+      ctx.quadraticCurveTo(x - d * rx * 0.15, y - ry * 2.05, x + d * rx, y - ry * 0.45);
+      ctx.quadraticCurveTo(x + d * rx * 0.1, y + ry * 1.85, x - d * rx, y + ry * 0.25);
+    } else if (path === "droop") {
+      // Le coin extérieur tombe : un regard de chien battu.
+      ctx.moveTo(x - d * rx, y - ry * 0.45);
+      ctx.quadraticCurveTo(x + d * rx * 0.35, y - ry * 2.2, x + d * rx * 0.95, y + ry * 0.6);
+      ctx.quadraticCurveTo(x - d * rx * 0.1, y + ry * 1.5, x - d * rx, y - ry * 0.45);
+    } else if (path === "bored") {
+      // La paupière du haut tombe à plat : une demi-lune.
+      ctx.moveTo(x - rx, y - ry * 0.15); ctx.lineTo(x + rx, y - ry * 0.15);
+      ctx.ellipse(x, y - ry * 0.15, rx, ry * 1.1, 0, 0, Math.PI);
+    } else if (path === "square") {
+      ctx.roundRect(x - rx, y - ry, rx * 2, ry * 2, Math.min(rx, ry) * 0.42);
+      return;
+    } else if (path === "heart") {
+      const size = Math.max(rx * 2.5, ry * 2.2);
+      heart(ctx, x, y + size * 0.09, size);
+      return;
+    } else if (path === "star") {
+      const R = Math.max(rx, ry) * 1.02;
+      for (let i = 0; i < 10; i += 1) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? R * 0.6 : R;
+        ctx[i ? "lineTo" : "moveTo"](x + Math.cos(a) * rr, y + 0.06 * R + Math.sin(a) * rr);
+      }
+    } else ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+    ctx.closePath();
+  }
+  // Ce qui dépasse du contour : le trait d'eye-liner au coin des yeux de chat.
+  function shapeExtra(ctx, path, x, y, rx, ry, d, ink, lw) {
+    if (path !== "cat") return;
+    ctx.beginPath(); ctx.moveTo(x + d * rx * 0.9, y - ry * 0.4);
+    ctx.quadraticCurveTo(x + d * rx * 1.15, y - ry * 0.5, x + d * rx * 1.32, y - ry * 0.78);
+    ctx.lineCap = "round"; ctx.lineWidth = lw; ctx.strokeStyle = ink; ctx.stroke();
+  }
   const FANCY = new Set(["star", "manga", "love", "galaxy", "hypno", "dragon", "flower", "pixel"]);
   // Couleur des yeux : « Naturel » garde celle du perso (ou des yeux d'animaux choisis).
   const IRIS = [
@@ -48,6 +119,7 @@
     { label: "Rouge", body: "#e0383e" },
     { label: "Or", body: "#f2b62a" },
     { label: "Orchidée", body: "#dd6faf" },
+    { label: "Barbe à papa", body: "#ea78b3" },
   ];
   const iris = (look) => (look?.ec > 0 && IRIS[look.ec]?.body) || "";
 
@@ -572,5 +644,9 @@
     iris,
     FANCY,
     paintIris,
+    EYE_SHAPES,
+    eyeShape,
+    shapePath,
+    shapeExtra,
   };
 })();

@@ -2165,7 +2165,20 @@
       const title = document.createElement("small");
       title.textContent = label;
       box.append(title);
-      items.forEach((item, index) => {
+      // Les couleurs sont rangées par nuance (rouge, orange, jaune… jusqu'au rose, puis les gris du clair au foncé),
+      // après le choix « Naturel » ou « Origine ». Seul l'affichage change : chaque couleur garde son numéro.
+      const hueOf = (hex) => {
+        const n = parseInt(hex.slice(1, 7), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+        const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+        const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        // Les gris et les très pâles à la fin, du plus clair au plus foncé ; les autres par teinte (le rose juste
+        // avant de reboucler sur le rouge), puis du clair au foncé.
+        return s < 0.14 || (l > 0.9 && s < 0.5) ? 1000 + (1 - l) * 100 : Math.round(((h * 60 + 12) % 360) / 12) * 12 + (1 - l) * 10;
+      };
+      const order = items.map((item, index) => [item, index]);
+      if (items.some((item) => item.color)) order.sort(([a, i], [b, j]) => (a.color ? hueOf(a.color) : -1) - (b.color ? hueOf(b.color) : -1) || i - j);
+      order.forEach(([item, index]) => {
         const value = item.value ?? index;
         const button = document.createElement("button");
         button.type = "button";
@@ -2193,7 +2206,7 @@
     const paint =Parts ? Parts.PAINT.map((color) => (color.body ? { label: color.label, color: color.body } : { label: "Couleur naturelle", short: "Naturel" })) : [];
     const pages = [
       ["Perso", [["p", window.WorldPersos?.LIST || [], "PERSO"], ["c", Art.COLORS.map((color) => ({ label: color.label, color: color.body })), "COULEUR"]]],
-      ["Yeux", [["e", Parts?.EYES || [], "YEUX"], ["ec", (Parts?.IRIS || []).map((color) => (color.body ? { label: color.label, color: color.body } : { label: "Couleur naturelle", short: "Naturel" })), "LEUR COULEUR"], ["l", [{ label: "Sans cils", short: "Sans" }, { label: "Avec cils", short: "Avec" }], "CILS"]]],
+      ["Yeux", [["e", Parts?.EYES || [], "YEUX"], ...(Parts?.EYE_SHAPES ? [["ef", Parts.EYE_SHAPES, "LEUR FORME"]] : []), ["ec", (Parts?.IRIS || []).map((color) => (color.body ? { label: color.label, color: color.body } : { label: "Couleur naturelle", short: "Naturel" })), "LEUR COULEUR"], ["l", [{ label: "Sans cils", short: "Sans" }, { label: "Avec cils", short: "Avec" }], "CILS"]]],
       ["Oreilles", [["o", Parts?.EARS || [], "OREILLES"], ["oc", paint, "LEUR COULEUR"]]],
       ["Nez", [["n", Parts?.NOSES || [], "NEZ OU MOUSTACHE"], ["nc", paint, "SA COULEUR"]]],
       ["Queue", [["q", Parts?.TAILS || [], "QUEUE"], ["qc", paint, "SA COULEUR"]]],
@@ -2264,7 +2277,7 @@
           if (key === "pc") continue;
           const choices = items.map((item, index) => item.value ?? index).filter((value, index) => !items[index].season && !items[index].gone);
           // Un peu de retenue : la moitié du temps, pas d'oreilles, de nez, de queue, d'accessoire ni de chapeau en plus.
-          const plain = ["o", "n", "q", "a", "h", "hr", "sb", "bo", "ai"].includes(key) && Math.random() < 0.5;
+          const plain = ["o", "n", "q", "a", "h", "hr", "sb", "bo", "ai", "ef"].includes(key) && Math.random() < 0.5;
           if (choices.length) look[key] = plain ? 0 : choices[Math.floor(Math.random() * choices.length)];
         }
       }

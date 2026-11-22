@@ -43,6 +43,7 @@
     { label: "Kaki", body: "#8a8a4a" },
     { label: "Ardoise", body: "#5f7488" },
     { label: "Orchidée", body: "#dd6faf" },
+    { label: "Barbe à papa", body: "#ea78b3" },
   ];
   const HATS = [
     { label: "Aucun", short: "—" },
@@ -861,19 +862,31 @@
       ctx.stroke();
       eyeLashes(x, curve > 0 ? "up" : "down");
     };
+    // La forme des yeux choisie (parts.js, look.ef) : la taille et le contour de chaque œil.
     const roundEye = (x, pupilScale = 1, lid = 0) => {
+      const side = x > cx + look1 ? 1 : -1;
+      const sh = window.WorldParts?.eyeShape?.(look, side) || { sx: 1, sy: 1, path: "" };
+      shapedEye(x, pupilScale, lid, ex * sh.sx, ey * sh.sy, sh.path, side);
+    };
+    const shapedEye = (x, pupilScale, lid, ex, ey, path, side) => {
       // Endormi : l'œil n'est plus qu'un trait arrondi.
       if (sleepy > 0.85) {
         lineEye(x, -ey * 0.35);
         return;
       }
-      ctx.beginPath();
-      ctx.ellipse(x, eyeY, ex, ey, 0, 0, Math.PI * 2);
+      const outline = () => {
+        if (path) window.WorldParts.shapePath(ctx, path, x, eyeY, ex, ey, side);
+        else { ctx.beginPath(); ctx.ellipse(x, eyeY, ex, ey, 0, 0, Math.PI * 2); }
+      };
+      outline();
       ctx.fillStyle = "#fffdf8";
       ctx.fill();
       ctx.lineWidth = 1.8;
+      ctx.lineJoin = "round";
       ctx.strokeStyle = INK;
       ctx.stroke();
+      if (path) window.WorldParts.shapeExtra(ctx, path, x, eyeY, ex, ey, side, INK, 1.8);
+      outline();
       ctx.save();
       ctx.clip();
       const animal = window.WorldParts?.EYES[look.e];
@@ -1207,7 +1220,7 @@
     { label: "Rouge", color: "#e0383e" }, { label: "Orange", color: "#ff7a2e" }, { label: "Jaune", color: "#ffd23a" },
     { label: "Vert", color: "#46b86a" }, { label: "Turquoise", color: "#2ec4b6" }, { label: "Bleu", color: "#3f7fe0" },
     { label: "Violet", color: "#8a5ad8" }, { label: "Rose", color: "#ff6fae" }, { label: "Marron", color: "#8a5634" },
-    { label: "Doré", color: "#e0a82a" }, { label: "Orchidée", color: "#dd6faf" },
+    { label: "Doré", color: "#e0a82a" }, { label: "Orchidée", color: "#dd6faf" }, { label: "Barbe à papa", color: "#ea78b3" },
   ];
   // La couleur principale de chaque chapeau, celle qui prend exactement la teinte choisie.
   const HAT_BASE = { 1: "#ff3d7f", 2: "#ff6a3d", 3: "#8e69ff", 4: "#50d2a0", 5: "#ffb81f", 6: "#5c6474", 7: "#e5484d", 8: "#ff5c8a", 9: "#ffc2da", 10: "#ffd84a", 11: "#2b2f3a", 14: "#d8303a" };
@@ -2337,6 +2350,7 @@
     { label: "Vert", color: "#7bdc5a" },
     { label: "Citron", color: "#e8ff6a" },
     { label: "Orchidée", color: "#dd6faf" },
+    { label: "Barbe à papa", color: "#ea78b3" },
   ];
   const nameColor = (person) => NAME_COLORS[person.look?.pc]?.color || (person.isMe ? "#ffe08a" : "#f4eef8");
   const WOOL_LIFT = [0, 22, 20, 10, 0, 4];   // Aucun, Pompon, Lutin, Chapka, Bandeau, Cache-oreilles

@@ -149,8 +149,10 @@
     const shock = m === "shock" ? 0.55 : 1;
     if (m === "shock") { rx *= 1.1; ry *= 1.1; }
     const look = m === "shock" ? [0, 0] : o.look || [0.25, 0.05], lx = x + look[0] * rx * 0.4, ly = y + look[1] * ry * 0.4;
+    // Le contour de l'œil : ovale, ou la forme choisie (parts.js).
+    const body = () => (o.shape ? window.WorldParts.shapePath(ctx, o.shape, x, y, rx, ry, d) : oval(ctx, x, y, rx, ry));
     ctx.save();
-    oval(ctx, x, y, rx, ry);
+    body();
     if (o.kind === "ghost" || o.kind === "bead") {
       // Tout noirs, ou de la couleur choisie, très sombre.
       const eg = ctx.createLinearGradient(0, y - ry, 0, y + ry);
@@ -194,13 +196,21 @@
     }
     if (lid > 0) { ctx.fillStyle = o.skin; ctx.fillRect(x - rx - 1, y - ry - 1, rx * 2 + 2, (ry * 2 + 2) * lid); }
     ctx.restore();
-    if (o.kind !== "ghost") { oval(ctx, x, y, rx, ry); ctx.lineWidth = 0.7; ctx.strokeStyle = ink; ctx.stroke(); }
+    if (o.kind !== "ghost") { body(); ctx.lineJoin = "round"; ctx.lineWidth = 0.7; ctx.strokeStyle = ink; ctx.stroke(); }
     ctx.beginPath();
     if (lid > 0.05) {
       // Paupière : en colère, elle penche vers le nez.
       const yy = y - ry + ry * 2 * lid, hw = rx * Math.sqrt(Math.max(0, 1 - ((yy - y) / ry) ** 2)), tilt = m === "angry" ? ry * 0.3 * d : 0;
       ctx.moveTo(x - hw, yy + tilt); ctx.lineTo(x + hw, yy - tilt);
-    } else ctx.ellipse(x, y, rx, ry, 0, Math.PI * 1.1, Math.PI * 1.9);
+    } else if (!o.shape) ctx.ellipse(x, y, rx, ry, 0, Math.PI * 1.1, Math.PI * 1.9);
+    else {
+      // Le trait épais du haut suit la forme : le contour, gardé au-dessus du milieu de l'œil.
+      ctx.save(); ctx.rect(x - rx * 2, y - ry * 3, rx * 4, ry * 2.55); ctx.clip(); body();
+      ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = Math.max(0.9, rx * 0.36); ctx.strokeStyle = ink; ctx.stroke();
+      ctx.restore(); ctx.beginPath();
+      window.WorldParts.shapeExtra(ctx, o.shape, x, y, rx, ry, d, ink, Math.max(0.9, rx * 0.3));
+      ctx.beginPath();
+    }
     ctx.lineCap = "round"; ctx.lineWidth = Math.max(0.9, rx * 0.36); ctx.strokeStyle = ink; ctx.stroke();
     if (o.lash) lashes(ctx, x, y, rx, ry, d, lid);
   }
@@ -264,15 +274,18 @@
     // La couleur des yeux choisie remplace celle du perso ou de l'animal ; des yeux presque tout pupille s'ouvrent un peu pour la montrer.
     const ec = window.WorldParts?.iris?.(look), size = (kind ? kind.size : o.size) || 0.7;
     const color = ec ? { iris: ec, tinted: true, ...(size < 0.6 ? { size: 0.64, pupil: 0.5 } : null) } : null;
-    if (F?.eyes !== "cool") E.forEach(([x, y, rx, ry], i) => {
+    // La forme choisie (parts.js, look.ef) : tout l'œil change de taille et de contour ; les sourcils suivent.
+    const shapes = E.map((_, i) => window.WorldParts?.eyeShape?.(look, i ? 1 : -1) || { sx: 1, sy: 1, path: "" });
+    const ES = E.map(([x, y, rx, ry], i) => [x, y, rx * shapes[i].sx, ry * shapes[i].sy]);
+    if (F?.eyes !== "cool") ES.forEach(([x, y, rx, ry], i) => {
       let mode = F ? F.eyes : null;
       if (mode === "wink") mode = i ? "shut" : null;
-      eye(ctx, x, y, rx, ry, { ...o, ...kind, ...color, closed: o.closed && !F, mode, t, out: i ? 1 : -1, mal: look.e === 1, lash: look.l });
+      eye(ctx, x, y, rx, ry, { ...o, ...kind, ...color, closed: o.closed && !F, mode, t, out: i ? 1 : -1, mal: look.e === 1, lash: look.l, shape: shapes[i].path });
     });
     else window.WorldParts?.glasses(ctx, "dark", E, false, o.frame);
     // Les sourcils choisis (tete.js) remplacent ceux du smiley, et en prennent l'humeur.
-    const own = look.sb && window.WorldHead?.brows(ctx, s, E, { ...o.brow, emo: F?.brows || 0, soft: o.closed });
-    if (!own && F?.brows) brows(ctx, E, F.brows, o.browColor);
+    const own = look.sb && window.WorldHead?.brows(ctx, s, ES, { ...o.brow, emo: F?.brows || 0, soft: o.closed });
+    if (!own && F?.brows) brows(ctx, ES, F.brows, o.browColor);
     const blush = Math.max(o.blush || 0, F?.blush || 0);
     if (o.cheeks && blush) for (const [x, y, rx, ry] of o.cheeks) spot(ctx, x, y, rx, ry, `rgba(255,${F?.blush > 0.5 ? 80 : 115},145,${blush})`);
     if (F && o.mouth) {
@@ -1480,7 +1493,7 @@
   const CHARS = [null, haricot, fantome, minou, gloop, bidule, mochi];
   const HAT_W = [23, 24, 27, 21, 21, 27, 22];   // largeur de tête de chaque perso, pour la hauteur du chapeau
   // L'apparence complète, chaque choix à 0 quand il manque.
-  const LOOK_KEYS = ["c", "e", "ec", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc", "wh", "ws", "wg", "wt", "wc", "b", "bs", "k", "kc", "hr", "hc", "sb", "bc", "bo", "ai", "dn", "hk"];   // w… : le vestiaire d'hiver (habits.js) ; b, bs, k, kc, ai : le sac, le cou et les ailes (equipement.js) ; hr, hc, sb, bc, bo : la tête (tete.js) ; dn : la danse ; hk : la couleur du chapeau
+  const LOOK_KEYS = ["c", "e", "ec", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc", "wh", "ws", "wg", "wt", "wc", "b", "bs", "k", "kc", "hr", "hc", "sb", "bc", "bo", "ai", "dn", "hk", "ef"];   // w… : le vestiaire d'hiver (habits.js) ; b, bs, k, kc, ai : le sac, le cou et les ailes (equipement.js) ; hr, hc, sb, bc, bo : la tête (tete.js) ; dn : la danse ; hk : la couleur du chapeau
   const lookOf = (look = {}) => {
     const o = { l: Boolean(look.l) };
     for (const key of LOOK_KEYS) o[key] = look[key] || 0;

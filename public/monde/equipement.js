@@ -32,6 +32,7 @@
     { label: "Carreaux", color: "#2f6fb4", pattern: "check", color2: "#1d4a80" },
     { label: "Camouflage", color: "#6b7448", pattern: "camo" },
     { label: "Orchidée", color: "#dd6faf" },
+    { label: "Barbe à papa", color: "#ea78b3" },
   ];
   const SHOW = [{ label: "Rangé (pas sur le dos)", short: "Rangé" }, { label: "Sur le dos", short: "Sur le dos" }];
   const NECKS = [
@@ -51,6 +52,7 @@
     { label: "Rose", color: "#ff8fb0" }, { label: "Orange", color: "#e8743b" }, { label: "Blanc", color: "#f4efe6" },
     { label: "Ciel", color: "#4f8fd9" }, { label: "Bordeaux", color: "#7a1f35" }, { label: "Turquoise", color: "#2fb8b0" },
     { label: "Orchidée", color: "#dd6faf" },
+    { label: "Barbe à papa", color: "#ea78b3" },
   ];
 
   const WINGS = [
