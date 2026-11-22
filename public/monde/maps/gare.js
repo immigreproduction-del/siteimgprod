@@ -1373,7 +1373,8 @@
   // ---------- Le Photomaton (la séance et l'écran : photomaton.js) ----------
   // La cabine sur l'illustration : le panneau lumineux du haut, le rideau rouge (le jour sous lui), la fente du tirage.
   const Booth = window.WorldPhotomaton;
-  const BOOTH_SIGN = { x: 1020, y: 559 };
+  // La plaque dorée du haut (vierge sur l'illustration) : le texte tient entre les rivets.
+  const BOOTH_SIGN = { x: 1018.8, y: 561, w: 52, h: 13 };
   const CURTAIN = { x1: 1003, x2: 1047, top: 579, bottom: 670, floor: 686 };
   const SLOT = { x: 991, y: 640 };
   // Ceux qui ont disparu derrière le rideau (rien à voir avec le train : on ne rend que les nôtres).
@@ -1453,11 +1454,18 @@
       else text = Math.floor(age * 2) % 2 ? "OCCUPÉ" : "SOURIS !";
     }
     c.save();
-    c.font = `${text.length > 2 ? 13 : 19}px ${Maps.SIGN}`;
+    // Le texte entre dans la plaque : plus petit s'il est long, et resserré s'il dépasse encore (jamais sur le cadre).
+    const size = text.length > 2 ? 11 : 15;
+    c.font = `${size}px ${Maps.SIGN}`;
     c.textAlign = "center";
     c.textBaseline = "middle";
+    const wide = c.measureText(text).width;
+    c.save();
+    c.translate(BOOTH_SIGN.x, BOOTH_SIGN.y);
+    if (wide > BOOTH_SIGN.w) c.scale(BOOTH_SIGN.w / wide, 1);
     c.fillStyle = color;
-    c.fillText(text, BOOTH_SIGN.x, BOOTH_SIGN.y + 0.5);
+    c.fillText(text, 0, 0);
+    c.restore();
     // La fente du tirage, sur la porte.
     rr(c, SLOT.x - 10, SLOT.y - 2, 20, 4, 2);
     c.fillStyle = "#2a1418";
