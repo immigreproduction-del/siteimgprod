@@ -551,7 +551,7 @@
         } else if (dn === 2) {
           // Le disco : le doigt en l'air en diagonale, l'autre main sur la hanche ; puis le doigt vers le sol.
           const up = swap(s) === 0;
-          A = [[-0.55, 1.2, 0.05], up ? [2.0, -0.35, 0.05] : [0.75, 0.2, 0.05]]; wave = t * 3;
+          A = up ? [[-2.55, 0.15, 0.05], [0.35, 0.6, 0.05]] : [[-0.55, 1.2, 0.05], [0.75, 0.2, 0.05]]; wave = t * 3;
           skew = Math.sin(b / 2) * 0.26; rot = (up ? -0.07 : 0.07) + Math.sin(b) * 0.02;
           L = [[-0.2 + 0.35 * Math.sin(b / 2), 0.4 * pos(Math.sin(b / 2)), 0], [0.3 + 0.35 * Math.sin(b / 2), 0.4 * pos(-Math.sin(b / 2)), 0]];
           look = up ? [0.5, -0.6] : [0.4, 0.5];
@@ -595,7 +595,7 @@
       ctx.save(); bodyT();
       parts().back(ctx, s, H, col);
       // Les cheveux poussent sur le haut du haricot : son front est court, les yeux sont hauts.
-      const HP = { H, skull: beanPath, browY: -51.8 };
+      const HP = { H, skull: beanPath, browY: -51.4, bulk: 1.7 };
       hairDo(ctx, s, HP, "back");
       // Le sac contre le dos du haricot, la bretelle par-dessus l'épaule et sous le bras.
       gear().wings(ctx, s, { x: -9, y: -38, u: 1, a: 0.04 });   // les ailes sur les omoplates du haricot
@@ -678,7 +678,7 @@
         // Le robot : il ne tourne plus, il flotte par paliers, les bras claquent d'une pose à l'autre.
         if (dn === 1) { turn = 1; arms = [[-1.57, 0.4], [-0.3, 1.57], [-1.57, 1.57], [-2.2, 2.2]][n]; tilt = [0.08, -0.08, 0, 0.04][n]; speedW = 2; }
         // Le disco : le bras pointé vers le ciel puis vers le sol, le drap qui roule d'un côté à l'autre.
-        else if (dn === 2) { turn = 1; const up = swap(s) === 0; arms = up ? [-0.7, 2.45] : [-2.5, 0.55]; tilt = Math.sin(s.beat / 2) * 0.2; trail = 0.25 + 0.25 * Math.sin(s.beat / 2); }
+        else if (dn === 2) { turn = 1; const up = swap(s) === 0; arms = up ? [-0.7, 2.8] : [-2.5, 0.55]; tilt = Math.sin(s.beat / 2) * 0.2; trail = 0.25 + 0.25 * Math.sin(s.beat / 2); }
         // La rave : les bras qui pompent au-dessus, il fait des bonds dans l'air, la traîne qui fouette.
         else if (dn === 3) { turn = 1; const p = pump(s); arms = [-2.8 + p * 0.75, 2.8 - p * 0.75]; tilt = Math.sin(s.beat) * 0.05; speedW = 12; }
       }
@@ -837,21 +837,21 @@
         const dn = danceOf(s), n = tick(s);
         if (dn === 1) {
           // Le robot : debout bien droit, les pattes en équerre, la tête qui pivote d'un coup, la queue raide.
-          A = [[{ a: -1.57, e: -1.57 }, { a: -0.15, e: 0 }, { a: -1.57, e: 0 }, { a: -0.15, e: 0 }][n], [{ a: 0.15, e: 0 }, { a: 1.57, e: 1.57 }, { a: 1.57, e: 0 }, { a: 1.57, e: -1.57 }][n]];
+          A = [[{ a: -1.57, e: -1.57 }, { a: -0.15, e: 0 }, { a: -1.57, e: 0 }, { a: -0.15, e: 0 }][n], [{ a: 0.15, e: 0 }, { a: 1.3, e: 0.75 }, { a: 1.57, e: 0 }, { a: 1.57, e: -1.57 }][n]];
           L = [{ a: 0, k: 0, f: 0 }, { a: 0.05, k: 0, f: 0 }];
           lean = 0; head = [0.12, -0.12, 0, -0.2][n]; ears = 0.1; tail = { a: -2.6, curl: 0, amp: 0, sp: 0 };
           look = [[0.6, 0], [-0.2, 0], [0.5, 0.4], [0.4, -0.6]][n];
         } else if (dn === 2) {
           // Le disco : la patte pointée vers le ciel, l'autre sur la hanche ; les hanches qui roulent, la queue en S.
           const up = swap(s) === 0, h = Math.sin(b / 2);
-          A = [{ a: -0.6, e: 1.4 }, up ? { a: 1.95, e: 0.25 } : { a: 0.55, e: 0.15 }];
+          A = up ? [{ a: -2.2, e: 0.1 }, { a: 0.35, e: 0.5 }] : [{ a: -0.6, e: 1.4 }, { a: 0.55, e: 0.15 }];
           L = [{ a: 0.05 + 0.15 * h, k: 0.2 + 0.3 * pos(h), f: 0.1 }, { a: 0.15 - 0.15 * h, k: 0.2 + 0.3 * pos(-h), f: 0.1 }];
           lean = h * 0.16; head = up ? -0.18 : 0.14; tail = { a: -2.0, curl: -0.25 * h, amp: 0.3, sp: 4 };
           look = up ? [0.5, -0.7] : [0.4, 0.6];
         } else if (dn === 3) {
-          // La rave : les pattes qui pompent au-dessus des oreilles, petits bonds, les oreilles qui battent.
+          // La rave : une patte qui pompe derrière les oreilles, l'autre qui cogne devant (jamais sur le museau), petits bonds.
           const p = pump(s);
-          A = [{ a: 2.95 - p * 0.75, e: 0.2 }, { a: 2.95 - p * 0.75, e: -0.2 }];
+          A = [{ a: 2.95 - p * 0.75, e: 0.2 }, { a: 1.25 + p * 0.45, e: 0.1 }];
           L = [{ a: 0.1, k: 0.2 + 0.5 * (1 - p), f: 0.2 }, { a: 0.15, k: 0.2 + 0.5 * (1 - p), f: 0.2 }];
           lean = 0; head = Math.sin(b) * 0.08; ears = 0.25 * p; tail = { a: -2.5, curl: -0.1, amp: 0.6, sp: 12 };
         }
@@ -1166,7 +1166,7 @@
         } else if (dn === 2) {
           // Le disco : la pince pointée vers le ciel puis vers le sol, la roue qui va et vient sous lui.
           const up = swap(s) === 0;
-          A = [{ a: -0.4, e: 1.6 }, up ? { a: 2.3, e: 0.05 } : { a: 0.5, e: 0.2 }];
+          A = up ? [{ a: -2.5, e: 0.05 }, { a: 0.35, e: 0.5 }] : [{ a: -0.4, e: 1.6 }, { a: 0.5, e: 0.2 }];
           head = up ? -0.16 : 0.12; lean = Math.sin(s.beat / 2) * 0.12; spin = Math.sin(s.beat / 2) * 2.4; face = "happy";
         } else if (dn === 3) {
           // La rave : les bras qui pompent, il rebondit sur son amortisseur, l'antenne qui fouette, les réacteurs qui crachotent.
@@ -1397,9 +1397,9 @@
       // Le robot : debout, les pattes qui changent de pose d'un coup, la tête qui penche par crans, la queue immobile.
       if (dn === 1) { const n = tick(s); hop = 0; sway = 0; tilt = [0.16, -0.16, 0, 0.08][n]; paws = [[-1.57, 0.4], [-0.4, 1.57], [-1.57, 1.57], [-2.2, 2.05]][n]; tail = { amp: 0, sp: 0 }; happy = false; look = [[0.6, 0], [-0.3, 0], [0.4, 0.4], [0.4, -0.6]][n]; }
       // Le disco : la patte vers le ciel, puis vers le sol, en se dandinant ; les yeux qui suivent la patte.
-      else if (dn === 2) { const up = swap(s) === 0; hop = Math.abs(Math.sin(b / 2)) * 1.5; sway = Math.sin(b / 2) * 0.16; tilt = up ? -0.2 : 0.18; paws = up ? [-0.6, 2.0] : [-2.4, 0.6]; happy = false; look = up ? [0.5, -0.7] : [0.4, 0.6]; tail = { amp: 0.45, sp: 3 }; }
+      else if (dn === 2) { const up = swap(s) === 0; hop = Math.abs(Math.sin(b / 2)) * 1.5; sway = Math.sin(b / 2) * 0.16; tilt = up ? -0.2 : 0.18; paws = up ? [-0.6, 2.95] : [-2.4, 0.6]; happy = false; look = up ? [0.5, -0.7] : [0.4, 0.6]; tail = { amp: 0.45, sp: 3 }; }
       // La rave : les deux pattes qui pompent, de petits bonds rapides, les yeux plissés de bonheur.
-      else if (dn === 3) { const q = pump(s); hop = q * 5; sway = 0; tilt = Math.sin(b) * 0.06; paws = [-2.9 + q * 0.75, 2.9 - q * 0.75]; happy = true; ears = 0.2 * q; tail = { amp: 0.6, sp: 12 }; }
+      else if (dn === 3) { const q = pump(s); hop = q * 5; sway = 0; tilt = Math.sin(b) * 0.06; paws = [-2.9 + q * 0.75, 1.25 + q * 0.45]; happy = true; ears = 0.2 * q; tail = { amp: 0.6, sp: 12 }; }
     }
     if (p === "climb") { const r = reach(s); stand = true; paws = [2.7 + 0.3 * r[0], 2.7 + 0.3 * r[1]]; hop = pos(r[0]) * 1.5; tilt = -0.08; look = [0.3, -0.6]; tail = { amp: 0.3, sp: 4 }; }
     if (p === "talk") { open = s.open; tilt = Math.sin(t * 2.2) * 0.1; ears = 0.15; paws = [null, 2.5 + Math.sin(t * 7) * 0.35]; }

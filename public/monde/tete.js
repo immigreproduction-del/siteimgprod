@@ -77,7 +77,9 @@
   const hairUp = (look) => HAIR_UP[look?.hr | 0] || 0;
 
   // ---------------------------------------------------------------- outils
-  const ink = (ctx, w) => { ctx.lineWidth = w; ctx.strokeStyle = INK; ctx.stroke(); };
+  // Le contour des cheveux : la teinte du perso (persos.js les cerne dans leur couleur), sinon l'encre de l'œuf.
+  let EDGE = INK;
+  const ink = (ctx, w) => { ctx.lineWidth = w; ctx.strokeStyle = EDGE; ctx.stroke(); };
   // Une forme de cheveux : remplie, cernée, avec son reflet.
   function lock(ctx, path, color, lw, shine = true) {
     path();
@@ -110,6 +112,7 @@
     // Le haut du front : un peu au-dessus des sourcils (dans le repère de la tête).
     const brow = ((P.browY ?? H.y - H.ry * 0.3) - H.y) / k;
     const lw = 1.25 / k;
+    EDGE = P.ink || shade(color, -0.62);
     const outer = ctx.getTransform();
     ctx.save();
     ctx.translate(H.x, H.y);
@@ -118,7 +121,13 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     // Le crâne gonflé de quelques unités : les cheveux ont de l'épaisseur.
-    const puffed = (p) => { ctx.setTransform(outer); ctx.translate(H.x, H.y); ctx.scale(1 + p, 1 + p * 0.9); ctx.translate(-H.x, -H.y); P.skull(ctx); ctx.setTransform(inner); };
+    // Il gonfle depuis le bas de la tête : le volume monte sur le dessus du crâne au lieu de déborder vers le menton.
+    // P.bulk : plus de volume pour une tête au front très court (le haricot, les yeux tout en haut).
+    const bulk = P.bulk ?? 1;
+    const puffed = (p) => {
+      const q = p * bulk, ay = H.y + H.ry * 0.45;
+      ctx.setTransform(outer); ctx.translate(H.x, ay); ctx.scale(1 + q * 0.8, 1 + q); ctx.translate(-H.x, -ay); P.skull(ctx); ctx.setTransform(inner);
+    };
     const skull = () => { ctx.setTransform(outer); P.skull(ctx); ctx.setTransform(inner); };
 
     // La ligne d'implantation, de l'arrière (ou du côté gauche, de face) jusqu'au front puis la tempe.
@@ -137,7 +146,8 @@
         }
         pts.push([fx + 14, fy - 1.5], [19.5, mix(drop, fy, 0.5)], [23, drop]);
       } else {
-        pts.push([-23, drop], [-17, mix(drop, fy, 0.35)], [-3, fy - 2.5]);
+        // Elle remonte vite derrière l'oreille, puis file à plat sur le dessus jusqu'au front : une vraie calotte, pas un croissant.
+        pts.push([-24, drop], [-21.5, mix(drop, fy, 0.62)], [-14, fy - 1.4], [-4, fy - 1.2]);
         const n = teeth || 1;
         for (let i = 0; i <= n; i += 1) {
           const x = -1 + 17 * i / n;
@@ -162,7 +172,7 @@
       const g = ctx.createLinearGradient(-14, -R - 4, 12, brow + 4);
       g.addColorStop(0, shade(color, 0.25)); g.addColorStop(0.5, color); g.addColorStop(1, shade(color, -0.25));
       ctx.fillStyle = g; ctx.fill();
-      ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.lineWidth = lw; ctx.strokeStyle = EDGE; ctx.stroke();
       // Les mèches peignées, et le reflet en arc.
       ctx.save(); ctx.beginPath(); puffed(puff); ctx.clip();
       ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 0.9;
@@ -204,9 +214,10 @@
     switch (style) {
       case 1: { // mèche rebelle : courts derrière, une grosse mèche qui se dresse et retombe vers l'avant
         if (layer === "front") {
-          cap(hairline(-R * 0.08, 3.2));
+          // Une coupe courte bien pleine (le front dégagé), et la mèche qui se dresse dessus.
+          cap(hairline(R * 0.02, 1.6), 0.09, 6);
           if (!covered) {
-            const base = front ? [fx - 2, -R - 1] : [4, -R + 1];
+            const base = front ? [fx - 2, -R - 2] : [3, -R - 0.5];
             const curl = () => {
               ctx.beginPath();
               ctx.moveTo(base[0] - 9, base[1] + 4);
@@ -269,15 +280,29 @@
           bobble(x, y);
         };
         const lift = run * 0.45 + air * 0.6;
+        // De profil : une couette qui pend de l'arrière du crâne, en goutte bombée, l'élastique par-dessus.
+        const hangs = (root, L, rot) => {
+          ctx.save(); ctx.translate(root[0], root[1]); ctx.rotate(rot);
+          lock(ctx, () => {
+            ctx.beginPath(); ctx.moveTo(1.8, -3);
+            ctx.bezierCurveTo(-5.5, -4, -9.5, 2.5, -6.5, L);
+            ctx.bezierCurveTo(-5, L * 0.62, -2, 3.4, 2.4, 2.6);
+            ctx.closePath();
+          }, color, lw);
+          ctx.beginPath(); ctx.moveTo(-1, 0); ctx.quadraticCurveTo(-6, 3, -5.8, L * 0.8);
+          ctx.strokeStyle = "rgba(0,0,0,.2)"; ctx.lineWidth = 0.9; ctx.stroke();
+          ctx.restore();
+          bobble(root[0], root[1], 2.5);
+        };
         if (front) {
           if (layer === "back") {
             tail(-19, -R * 0.35, -2.45 - sway + lift, 14, 3);
             tail(19, -R * 0.35, 2.45 + sway - lift, 14, -3);
           } else cap(hairline(-R * 0.25, 3), 0.07, 6);
-        } else if (layer === "back") tail(-12, -R * 0.6, -2.0 - sway + lift, 13, -3);
+        } else if (layer === "back") hangs(rim(R, -2.15, 1), 13 * vol, sway + lift * 1.2 - 0.25);
         else {
-          cap(hairline(-R * 0.2, 3));
-          tail(-16, -R * 0.15, -2.55 - sway + lift, 14, -3);
+          cap(hairline(-R * 0.1, 2.4), 0.07, 6);
+          hangs(rim(R, -2.85, 0.5), 15 * vol, sway + lift);
         }
         break;
       }
@@ -294,7 +319,7 @@
           }
           const path = () => { ctx.beginPath(); for (const [x, y, r] of blobs) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); } };
           // Le contour d'abord (épais), puis le remplissage : un seul nuage.
-          path(); ctx.lineWidth = lw * 2.2; ctx.strokeStyle = INK; ctx.stroke();
+          path(); ctx.lineWidth = lw * 2.2; ctx.strokeStyle = EDGE; ctx.stroke();
           path(); ctx.fillStyle = color; ctx.fill();
           ctx.save(); path(); ctx.clip();
           ctx.fillStyle = "rgba(0,0,0,.12)";
@@ -322,7 +347,27 @@
         break;
       }
       case 7: { // queue de cheval : haute, elle balance en marchant et se soulève en sautant
-        if (layer === "back") {
+        // De profil : attachée en haut de l'arrière du crâne, elle sort vers l'arrière puis retombe en arc ; elle se
+        // soulève en courant et en sautant. L'élastique se voit par-dessus.
+        const root = rim(R, -2.45, 1.2);
+        if (!front && layer === "back") {
+          const lift = sway * 1.2 + run * 0.75 + air * 0.6;
+          const L = 19 * vol;
+          ctx.save(); ctx.translate(root[0], root[1]); ctx.rotate(lift);
+          const tail = () => {
+            ctx.beginPath(); ctx.moveTo(1, -3.6);
+            ctx.bezierCurveTo(-8, -6, -15.5, 1, -12.5, L);
+            ctx.bezierCurveTo(-11.5, L * 0.62, -7, 4.5, 1.5, 3.4);
+            ctx.closePath();
+          };
+          lock(ctx, tail, color, lw);
+          ctx.beginPath(); ctx.moveTo(-2, -1); ctx.bezierCurveTo(-8, -2, -11.5, 4, -11, L * 0.75);
+          ctx.strokeStyle = "rgba(0,0,0,.22)"; ctx.lineWidth = 0.9; ctx.stroke();
+          ctx.restore();
+        } else if (!front) {
+          cap(hairline(-R * 0.05, 2.2), 0.06, 7);
+          bobble(root[0] + 0.5, root[1] + 0.3, 2.5);
+        } else if (layer === "back") {
           // Vu de dos, elle pend au milieu du dos.
           const [rx, ry] = P.backView ? [0, -R * 0.45] : front ? [fx * 0.3 - 6, -R + 1] : [-17, -R * 0.62];
           // L'angle depuis la verticale : vers l'arrière et le bas. Elle part vers l'arrière puis retombe (bend < 0) ;
@@ -332,7 +377,7 @@
           lock(ctx, tuft(rx, ry, 0, (P.backView ? 22 : 20) * vol, 4.8, P.backView ? 0 : front ? 3 : -7 + run * 4 + air * 3), color, lw);
           ctx.restore();
           bobble(rx, ry, 2.4);
-        } else cap(hairline(-R * 0.15, 3.4), 0.05, 7);
+        } else cap(hairline(-R * 0.05, 2.2), 0.06, 7);
         break;
       }
       case 8: { // bouclettes : un bord tout en petites boucles
@@ -376,6 +421,7 @@
       }
     }
     ctx.restore();
+    EDGE = INK;
   }
 
   // ---------------------------------------------------------------- les sourcils
