@@ -1965,7 +1965,9 @@
     // La pose vient de changer (pas à l'apparition, ni après une longue pause de l'onglet) : on garde l'ancienne.
     // Pas pour un saut ni une réception : la pose en l'air est trop différente (le chat s'allonge en plein bond), le
     // fondu laisserait un double ; un saut de dessin animé part sec, c'est voulu.
-    if (was && key && was.key && was.key !== key && key !== "air" && was.key !== "air" && now - was.now < 250 && !(person.appear && now - person.appear < 400)) {
+    // Ni en marchant : démarrer ou s'arrêter reste net (le double fait un flou de mouvement).
+    const moving = (k) => k === "air" || k.startsWith("walk");
+    if (was && key && was.key && was.key !== key && !moving(key) && !moving(was.key) && now - was.now < 250 && !(person.appear && now - person.appear < 400)) {
       memo.fade = { at: now, from: was, len: POSE_FADE };
     }
     // Ce qui fait la pose : le corps, l'animation, et ce que les bras font (bulle, geste, verre) à ce moment-là.
