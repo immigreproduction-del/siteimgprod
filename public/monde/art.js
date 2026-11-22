@@ -1130,11 +1130,17 @@
       if (!look.l) return;
       for (const d of cyc ? [-1, 1] : [x < cx + look1 ? -1 : 1]) lashes(ctx, x, eyeY, rx, ry, d, how, undefined, path);
     };
+    // L'œil fermé : un trait courbé, à la taille de l'œil (le gros œil du Cyclope fait un trait plus large et plus
+    // arrondi, sinon il disparaît dans la tête).
+    const lidK = ey / (w * 0.16);
     const lineEye = (x, curve) => {
+      const k = Math.max(1, lidK);
+      curve *= k;
+      const half = ex * (cyc ? 0.82 : 1);
       ctx.beginPath();
-      ctx.moveTo(x - ex, eyeY + curve);
-      ctx.quadraticCurveTo(x, eyeY - curve, x + ex, eyeY + curve);
-      ctx.lineWidth = 2.2;
+      ctx.moveTo(x - half, eyeY + curve);
+      ctx.quadraticCurveTo(x, eyeY - curve, x + half, eyeY + curve);
+      ctx.lineWidth = 2.2 * Math.sqrt(k);
       ctx.strokeStyle = INK;
       ctx.stroke();
       eyeLashes(x, curve > 0 ? "up" : "down");
@@ -1352,11 +1358,17 @@
         ctx.stroke();
       }
     };
+    // Les joues roses : sous les yeux, de part et d'autre de la bouche, jamais dessus. Le Cyclope les a de chaque côté
+    // du bas de son gros œil ; le Petit gris sous ses amandes, plus petites que ses yeux.
     const cheeks = (alpha) => {
       ctx.fillStyle = `rgba(255, 90, 120, ${alpha})`;
-      for (const x of [left - ex * 0.6, right + ex * 0.6]) {
+      const mid = cx + look1;
+      const spots = cyc ? [[mid - w * 0.31, eyeY + ey * 0.86, w * 0.1, w * 0.056], [mid + w * 0.31, eyeY + ey * 0.86, w * 0.1, w * 0.056]]
+        : alien ? [[left - w * 0.07, eyeY + ey * 1.12, w * 0.105, w * 0.058], [right + w * 0.07, eyeY + ey * 1.12, w * 0.105, w * 0.058]]
+          : [[left - ex * 0.6, eyeY + ey * 1.55, ex * 0.95, ey * 0.42], [right + ex * 0.6, eyeY + ey * 1.55, ex * 0.95, ey * 0.42]];
+      for (const [x, y, rx, ry] of spots) {
         ctx.beginPath();
-        ctx.ellipse(x, eyeY + ey * 1.55, ex * 0.95, ey * 0.42, 0, 0, Math.PI * 2);
+        ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     };

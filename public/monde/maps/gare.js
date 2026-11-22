@@ -1381,6 +1381,14 @@
   // Dans la cabine : au fond du quai, devant elle (pas ceux que le train a emmenés).
   const boothInside = (crowd) => (crowd || []).filter((p) => p.body && (!p.vanish || boothHidden.has(p.id)) && spotAt(p.body)?.id === "photomaton").slice(0, Booth?.MAX_PEOPLE || 4);
   let boothAge = -1;
+  // Une séance commence à at (l'heure commune). Une seule à la fois : si deux appuis se croisent, la première gagne.
+  function startBooth(at, by, t = at) {
+    if (!Booth || t - at > Booth.END) return;
+    if (fx.photo && Math.abs(at - fx.photo.at) < Booth.OUT + 0.6) return;
+    fx.photo = Booth.start(at);
+    fx.photo.by = by || "";
+    if (t - at < 0.5 && !away) sfx("whoosh", 1025, 620, 0.35);
+  }
   function boothTick(t, crowd) {
     if (!Booth) return;
     const session = fx.photo;
@@ -1580,9 +1588,10 @@
           if (!boothInside(lastCrowd).includes(person)) say(key, x, y, pick(["Occupé. Le rideau est tiré.", "Quelqu'un pose. Attends ton tour.", "Ça flashe là-dedans."], person, t), t, { dur: 2 });
           break;
         }
-        fx.photo = Booth.start(t);
-        fx.photo.by = person.id;
-        sfx("whoosh", 1025, 620, 0.35);
+        // En ligne, la séance part de l'heure du serveur (Maps.share « photo ») : les mêmes flashs au même instant
+        // chez tout le monde, et celui qui arrive en cours de route la retrouve. C'est celui qui appuie qui l'envoie ;
+        // l'appui des autres ne sert qu'à leur bulle. Hors ligne : la séance part tout de suite, chez moi seul.
+        if (person.isMe && !Maps.share?.("photo", { n: Math.floor(Math.random() * 1e6) })) startBooth(t, person.id);
         say(key, x, y, pick(["Souris !", "Ne bouge plus…", "Regarde l'objectif."], person, t), t, { dur: 1.6 });
         break;
       case "balustrade":
@@ -2859,6 +2868,9 @@
     hideFront,
     animateLight,
     leave,
+    // Le Photomaton partagé : l'appui d'un joueur (relayé par le lieu), ou la séance en cours quand on arrive.
+    onShare(o, s, at, person, t) { if (o === "photo") startBooth(at, person?.id, t); },
+    shared(props, t) { const photo = props.photo; if (photo?.at) startBooth(photo.at / 1000, "", t); },
     bar: BAR,
   });
 })();
