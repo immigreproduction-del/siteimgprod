@@ -267,7 +267,9 @@
       eye(ctx, x, y, rx, ry, { ...o, ...kind, ...color, closed: o.closed && !F, mode, t, out: i ? 1 : -1, mal: look.e === 1, lash: look.l });
     });
     else window.WorldParts?.glasses(ctx, "dark", E, false, o.frame);
-    if (F?.brows) brows(ctx, E, F.brows, o.browColor);
+    // Les sourcils choisis (tete.js) remplacent ceux du smiley, et en prennent l'humeur.
+    const own = look.sb && window.WorldHead?.brows(ctx, s, E, { ...o.brow, emo: F?.brows || 0, soft: o.closed });
+    if (!own && F?.brows) brows(ctx, E, F.brows, o.browColor);
     const blush = Math.max(o.blush || 0, F?.blush || 0);
     if (o.cheeks && blush) for (const [x, y, rx, ry] of o.cheeks) spot(ctx, x, y, rx, ry, `rgba(255,${F?.blush > 0.5 ? 80 : 115},145,${blush})`);
     if (F && o.mouth) {
@@ -297,6 +299,19 @@
   // A = { x, y : le haut de la tête, w : sa largeur, ear : l'oreille visible, mouth : la bouche } (coordonnées du perso).
   const HAT_UP = [0, 3, 7, 19, 11, 10, 26, 11, 4, 4, 13, 27, 35, 22, 24];   // hauteur au-dessus du crâne (unités du chapeau)
   const HAT_COVER = new Set([2, 3, 4, 5, 6, 11, 12, 13, 14]);              // ceux qui cachent une mèche, une antenne...
+  // La tête (tete.js) : les cheveux de chaque perso, posés sur son vrai crâne (P = { H, skull, browY, vol }), et le
+  // détail de la bouche sur sa vraie courbe de sourire (M = { a, b, c, k }). Rien pendant un smiley, sauf le grain de beauté.
+  // La danse choisie dans l'apparence (look.dn) : 0 la sienne, 1 le robot (des poses sèches, un temps chacune),
+  // 2 le disco (le doigt pointé en l'air, puis vers le sol, en roulant des hanches), 3 la rave (les bras qui pompent
+  // au-dessus de la tête, en sautillant vite). Chaque perso les danse avec son corps à lui.
+  const DANCES = [{ label: "La sienne", short: "La sienne" }, { label: "Le robot", short: "Robot" }, { label: "Disco", short: "Disco" }, { label: "Rave", short: "Rave" }];
+  const danceOf = (s) => (s.pose === "dance" ? s.look.dn | 0 : 0);
+  const tick = (s) => Math.floor(s.beat / Math.PI) % 4;          // le robot : une pose par temps
+  const swap = (s) => Math.floor(s.beat / (Math.PI * 2)) % 2;    // le disco : un côté puis l'autre
+  const pump = (s) => Math.abs(Math.sin(s.beat));                // la rave : les bras qui pompent
+  const headKit = () => window.WorldHead;
+  function hairDo(ctx, s, P, layer) { if (s.look.hr) headKit()?.hair(ctx, s, { covers: (h) => HAT_COVER.has(h), ...P }, layer); }
+  function mouthDo(ctx, s, F, M) { if (s.look.bo && (!F || s.look.bo === 6)) headKit()?.mouth(ctx, s, { open: s.open, ...M }); }
   function hat(ctx, h, A, t) {
     if (!h) return;
     const u = A.w / 40, ex = (A.ear[0] - A.x) / u, ey = (A.ear[1] - A.y) / u, mx = (A.mouth[0] - A.x) / u, my = (A.mouth[1] - A.y) / u;
@@ -494,7 +509,7 @@
     top: (s) => (s.pose === "sit" ? 61 : 58),
     float(s) {
       if (s.pose === "walk") return Math.abs(Math.sin(s.dist / 24 * TAU)) * 3.5 * s.speed;
-      if (s.pose === "dance") return Math.abs(Math.sin(s.beat / 2)) * 3;
+      if (s.pose === "dance") return [Math.abs(Math.sin(s.beat / 2)) * 3, 0, Math.abs(Math.sin(s.beat / 2)) * 1.5, pump(s) * 4.5][danceOf(s)];
       return 0;
     },
     draw(ctx, s, col) {
@@ -526,6 +541,27 @@
         A = [[-2.3 + 0.3 * Math.sin(b + Math.PI), 0.5, 0.45], [-2.2 + 0.25 * Math.sin(b), -0.3, 0.4]]; wave = t * 7;
         skew = Math.sin(b) * 0.2; rot = Math.sin(b / 2) * 0.08;
         L = [[-0.25 + 0.15 * Math.sin(b), 0.5 * Math.sin(b), 0], [0.25 + 0.15 * Math.sin(b), 0.5 * Math.sin(b), 0]];
+        const dn = danceOf(s);
+        if (dn === 1) {
+          // Le robot : le haricot devient raide, les bras en équerre, une pose par temps, sans un pli.
+          const n = tick(s);
+          A = [[[-1.5, 0, 0], [-0.15, 0, 0], [-1.5, 0, 0], [-0.15, 0, 0]][n], [[0.1, 0, 0], [1.55, 0, 0], [1.55, 0, 0], [2.15, 0, 0]][n]];
+          wave = 0; skew = 0; rot = [0.06, -0.06, 0, 0.03][n]; sy = 1; sx = 1;
+          L = [[-0.1, 0, 0], [0.1, 0, 0]]; look = [[0.5, 0], [-0.2, 0], [0.4, 0.3], [0.4, -0.6]][n];
+        } else if (dn === 2) {
+          // Le disco : le doigt en l'air en diagonale, l'autre main sur la hanche ; puis le doigt vers le sol.
+          const up = swap(s) === 0;
+          A = [[-0.55, 1.2, 0.05], up ? [2.0, -0.35, 0.05] : [0.75, 0.2, 0.05]]; wave = t * 3;
+          skew = Math.sin(b / 2) * 0.26; rot = (up ? -0.07 : 0.07) + Math.sin(b) * 0.02;
+          L = [[-0.2 + 0.35 * Math.sin(b / 2), 0.4 * pos(Math.sin(b / 2)), 0], [0.3 + 0.35 * Math.sin(b / 2), 0.4 * pos(-Math.sin(b / 2)), 0]];
+          look = up ? [0.5, -0.6] : [0.4, 0.5];
+        } else if (dn === 3) {
+          // La rave : les deux bras qui pompent au-dessus de la tête, en sautillant vite.
+          const p = pump(s);
+          A = [[-2.75 + p * 0.75, 0.2, 0.1], [-2.65 + p * 0.75, -0.2, 0.1]]; wave = t * 12;
+          skew = 0; rot = Math.sin(b) * 0.03; sy = 1 - 0.08 * (1 - p); sx = 1 + 0.06 * (1 - p);
+          L = [[-0.2, 0.6 * p, 0.2], [0.2, -0.6 * p, 0.2]]; look = [0.3, -0.3];
+        }
       }
       if (s.pose === "climb") {
         const r = reach(s);
@@ -558,7 +594,11 @@
       });
       ctx.save(); bodyT();
       parts().back(ctx, s, H, col);
+      // Les cheveux poussent sur le haut du haricot : son front est court, les yeux sont hauts.
+      const HP = { H, skull: beanPath, browY: -51.8 };
+      hairDo(ctx, s, HP, "back");
       // Le sac contre le dos du haricot, la bretelle par-dessus l'épaule et sous le bras.
+      gear().wings(ctx, s, { x: -9, y: -38, u: 1, a: 0.04 });   // les ailes sur les omoplates du haricot
       gear().pack(ctx, s, { x: -9, y: -47, u: 1, a: 0.06 });
       beanPath(ctx);
       const g = ctx.createRadialGradient(-5, -44, 1, 0, -32, 28);
@@ -571,7 +611,7 @@
       spot(ctx, -4.6, -50.5, 1.3, 1.3, "rgba(255,255,255,.85)");
       const F = face(ctx, s, H.E, {
         iris: "#1d1424", size: 0.42, pupil: 0.9, lid: s.lid, skin: col, look, closed: s.sleep,
-        cheeks: [[0.6, -40.6, 2.2, 1.2], [13.2, -40.8, 1.8, 1.1]], blush: 0.35, mouth: H.mouth,
+        cheeks: [[0.6, -40.6, 2.2, 1.2], [13.2, -40.8, 1.8, 1.1]], blush: 0.35, mouth: H.mouth, brow: { lift: 0.3 },
       });
       ctx.lineCap = "round"; ctx.lineWidth = 1; ctx.strokeStyle = "#3a1626";
       if (!F) {
@@ -582,7 +622,9 @@
         } else if (s.sleep) { oval(ctx, 8.2, -37.8, 1.2, 1); ctx.stroke(); }
         else { ctx.beginPath(); ctx.moveTo(4, -38.6); ctx.quadraticCurveTo(8.2, -35.4, 12.4, -38.8); ctx.stroke(); }
       }
+      mouthDo(ctx, s, F, { a: [4, -38.6], b: [12.4, -38.8], c: [8.2, -35.4], k: 1, mole: [13.4, -36.4] });
       gear().neck(ctx, s, { x: 1.5, y: -33.5, w: 15, f: 9.8, sag: 2.8, u: 1.4, clip: beanPath });
+      hairDo(ctx, s, HP, "front");
       parts().front(ctx, s, H, col);
       if (snot) { oval(ctx, 12.4, -37.4, 0.8 + 2.8 * snot, 0.8 + 2.6 * snot); ctx.fillStyle = "rgba(200,240,255,.45)"; ctx.fill(); ctx.lineWidth = 0.5; ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.stroke(); }
       hat(ctx, s.look.h, { x: 1.5, y: -55.5, w: 24, ear: [-8.5, -43], mouth: [8.2, -38.4] }, t);
@@ -617,7 +659,7 @@
       if (s.pose === "sit") return 0;
       let h = 7 + Math.sin(s.t * 2.6) * 2;
       if (s.pose === "sleep") h = 3 + Math.sin(s.t * 1.2);
-      if (s.pose === "dance") h += Math.abs(Math.sin(s.beat / 2)) * 4;
+      if (s.pose === "dance") h += [Math.abs(Math.sin(s.beat / 2)) * 4, [0, 2, 1, 3][tick(s)], Math.abs(Math.sin(s.beat / 2)) * 2.5, pump(s) * 6][danceOf(s)];
       return h;
     },
     top: (s) => (s.pose === "sit" ? 51 + SEAT : 51),
@@ -630,7 +672,16 @@
         if (s.jump.stage === "air") { spin = s.jump.real ? TAU * ease(s.jump.q) : 0; arms = [-2.2, 2.2]; }
         else arms = [-0.4 - s.jump.k * 0.6, 0.4 + s.jump.k * 0.6];
       }
-      if (s.pose === "dance") { turn = Math.cos(t * Math.PI * 1.1); arms = [-2.4 + Math.sin(s.beat) * 0.4, 2.3 + Math.sin(s.beat + 1) * 0.4]; tilt = Math.sin(s.beat / 2) * 0.12; }
+      if (s.pose === "dance") {
+        turn = Math.cos(t * Math.PI * 1.1); arms = [-2.4 + Math.sin(s.beat) * 0.4, 2.3 + Math.sin(s.beat + 1) * 0.4]; tilt = Math.sin(s.beat / 2) * 0.12;
+        const dn = danceOf(s), n = tick(s);
+        // Le robot : il ne tourne plus, il flotte par paliers, les bras claquent d'une pose à l'autre.
+        if (dn === 1) { turn = 1; arms = [[-1.57, 0.4], [-0.3, 1.57], [-1.57, 1.57], [-2.2, 2.2]][n]; tilt = [0.08, -0.08, 0, 0.04][n]; speedW = 2; }
+        // Le disco : le bras pointé vers le ciel puis vers le sol, le drap qui roule d'un côté à l'autre.
+        else if (dn === 2) { turn = 1; const up = swap(s) === 0; arms = up ? [-0.7, 2.45] : [-2.5, 0.55]; tilt = Math.sin(s.beat / 2) * 0.2; trail = 0.25 + 0.25 * Math.sin(s.beat / 2); }
+        // La rave : les bras qui pompent au-dessus, il fait des bonds dans l'air, la traîne qui fouette.
+        else if (dn === 3) { turn = 1; const p = pump(s); arms = [-2.8 + p * 0.75, 2.8 - p * 0.75]; tilt = Math.sin(s.beat) * 0.05; speedW = 12; }
+      }
       if (s.pose === "climb") { const r = reach(s); arms = [-2.7 + 0.3 * r[0], 2.7 + 0.3 * r[1]]; }
       if (s.pose === "talk") arms[1] = 0.9 + Math.sin(t * 4) * 0.5;
       if (s.pose === "sleep") { fade = 0.5 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.3)); tilt = 0.14; arms = [-0.2, 0.2]; speedW = 2; }
@@ -648,9 +699,13 @@
       const H = { x: 0, y: -34, rx: 15, ry: 15, E: [[3.4, -35, 2.1, 3.1], [9.8, -35, 2.5, 3.6]], mouth: [7.6, -27.6, 1.9] };
       parts().tail(ctx, s, { x: -13.5, y: -14, a: -1.9 - trail * 0.3 }, pale);
       // Le sac flotte avec lui, un peu penché sur la courbe du dos.
+      gear().wings(ctx, s, { x: -11, y: -35, u: 0.95, a: 0.08 + trail * 0.3 });   // elles traînent derrière le drap quand il file
       gear().pack(ctx, s, { x: -11.5, y: -42, u: 0.92, a: 0.14 + trail * 0.12 });
       tube(ctx, [[-12, -25], toward(-12, -25, arms[0], 6.5)], 5.5, tint(col, 0.5));
       parts().back(ctx, s, H, pale);
+      // Les cheveux sur le dôme du drap.
+      const HP = { H, skull: (c) => { c.beginPath(); c.arc(0, -34, 15, 0, TAU); }, browY: -41.6 };
+      hairDo(ctx, s, HP, "back");
       ghostPath(ctx, t, trail, speedW);
       const g = ctx.createLinearGradient(-10, -50, 8, 0);
       g.addColorStop(0, pale); g.addColorStop(0.6, tint(col, 0.62)); g.addColorStop(1, mid);
@@ -673,7 +728,10 @@
         if (s.open > 0.1 || s.sleep) { oval(ctx, 7.6, -27, 1.4 + s.open * 0.6, 1.5 + s.open * 1.8); ctx.fillStyle = "#2b1630"; ctx.fill(); }
         else { ctx.beginPath(); ctx.arc(7.6, -28.2, 1.8, 0.25 * Math.PI, 0.75 * Math.PI); ctx.lineWidth = 0.9; ctx.strokeStyle = "#2b1630"; ctx.stroke(); }
       }
+      // Sa bouche est minuscule : des détails à sa taille.
+      mouthDo(ctx, s, F, { a: [6.3, -26.9], b: [8.9, -26.9], c: [7.6, -25.6], k: 0.62, mid: 0.5, mole: [10, -28.4] });
       gear().neck(ctx, s, { x: 0.5, y: -23.5, w: 17, f: 8, sag: 2.4, u: 1.25, clip: (c) => ghostPath(c, t, trail, speedW) });
+      hairDo(ctx, s, HP, "front");
       parts().front(ctx, s, H, pale);
       hat(ctx, s.look.h, { x: 0.5, y: -49, w: 27, ear: [-10.5, -37], mouth: [7.6, -28] }, t);
       const hand = toward(12.5, -23, arms[1], 6.5);
@@ -698,6 +756,9 @@
     // Ses oreilles de chat, sauf si on lui en a choisi d'autres (de même pour le nez et la queue).
     const H = { x: 2, y: -26, rx: 10.6, ry: 9.6, E: [[3.8, -27.4, 2.3, 2.8], [9.4, -27.4, 2.7, 3.1]], mouth: [12.4, -20.2, 1.8] };
     const own = { ears: !s.look.o, nose: !s.look.n };
+    // Les cheveux d'un chat : moins de volume, ils restent entre ses oreilles (qui passent devant ce qui est derrière).
+    const HP = { H, skull: (c) => { c.beginPath(); c.ellipse(2, -26, 10.6, 9.6, 0, 0, TAU); }, browY: -31.4, vol: 0.8 };
+    hairDo(ctx, s, HP, "back");
     if (own.ears) { ear(-4, -33.5, -0.35 - ears, tint(col, -0.15)); ear(6.5, -34.5, 0.25 + ears * 0.8, col); }
     else parts().back(ctx, s, H, col);
     const tuft = (x, d) => { ctx.beginPath(); ctx.moveTo(x, -24); ctx.lineTo(x + d * 3.4, -20.6); ctx.lineTo(x + d * 0.8, -20.8); ctx.lineTo(x + d * 2.6, -18.4); ctx.lineTo(x - d * 1.6, -19.2); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); edge(ctx, col, 1); };
@@ -720,10 +781,12 @@
       ctx.beginPath(); ctx.moveTo(12.8, -22.2); ctx.lineTo(12.8, -21.2); ctx.moveTo(10.8, -20.6); ctx.quadraticCurveTo(11.8, -19.6, 12.8, -21.2); ctx.quadraticCurveTo(13.8, -19.6, 14.6, -20.8);
       ctx.lineWidth = 0.7; ctx.strokeStyle = "#4a2230"; ctx.stroke();
     }
+    mouthDo(ctx, s, F, { a: [10.8, -20.6], b: [14.6, -20.8], c: [12.7, -19.3], k: 0.55, mid: 0.5, mole: [15.6, -19.6] });
     if (own.nose) {
       ctx.beginPath(); ctx.moveTo(13, -22); ctx.lineTo(20, -23.6); ctx.moveTo(13, -21.2); ctx.lineTo(20.2, -21); ctx.moveTo(12.8, -20.4); ctx.lineTo(19.4, -18.6);
       ctx.lineWidth = 0.45; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.stroke();
     }
+    hairDo(ctx, s, HP, "front");
     parts().front(ctx, s, H, col);
     hat(ctx, s.look.h, { x: 2, y: -35.4, w: 21, ear: [-5.5, -27.5], mouth: [12.4, -20.6] }, s.t);
   }
@@ -771,6 +834,27 @@
         L = [{ a: 0.05 - 0.12 * side, k: 0.3 + 0.3 * Math.abs(side), f: 0.1 }, { a: 0.15 - 0.12 * side, k: 0.3 + 0.3 * Math.abs(side), f: 0.1 }];
         A = [{ a: 0.2 * k - 2.3 * (1 - k), e: 0.6 * k - 0.3 * (1 - k) }, { a: 1.85 * k + 0.5 * (1 - k), e: 0.35 * k + 0.7 * (1 - k) }];
         lean = side * 0.1; head = Math.sin(b) * 0.12; tail = { a: -2.3, curl: -0.12, amp: 0.45, sp: 6 };
+        const dn = danceOf(s), n = tick(s);
+        if (dn === 1) {
+          // Le robot : debout bien droit, les pattes en équerre, la tête qui pivote d'un coup, la queue raide.
+          A = [[{ a: -1.57, e: -1.57 }, { a: -0.15, e: 0 }, { a: -1.57, e: 0 }, { a: -0.15, e: 0 }][n], [{ a: 0.15, e: 0 }, { a: 1.57, e: 1.57 }, { a: 1.57, e: 0 }, { a: 1.57, e: -1.57 }][n]];
+          L = [{ a: 0, k: 0, f: 0 }, { a: 0.05, k: 0, f: 0 }];
+          lean = 0; head = [0.12, -0.12, 0, -0.2][n]; ears = 0.1; tail = { a: -2.6, curl: 0, amp: 0, sp: 0 };
+          look = [[0.6, 0], [-0.2, 0], [0.5, 0.4], [0.4, -0.6]][n];
+        } else if (dn === 2) {
+          // Le disco : la patte pointée vers le ciel, l'autre sur la hanche ; les hanches qui roulent, la queue en S.
+          const up = swap(s) === 0, h = Math.sin(b / 2);
+          A = [{ a: -0.6, e: 1.4 }, up ? { a: 1.95, e: 0.25 } : { a: 0.55, e: 0.15 }];
+          L = [{ a: 0.05 + 0.15 * h, k: 0.2 + 0.3 * pos(h), f: 0.1 }, { a: 0.15 - 0.15 * h, k: 0.2 + 0.3 * pos(-h), f: 0.1 }];
+          lean = h * 0.16; head = up ? -0.18 : 0.14; tail = { a: -2.0, curl: -0.25 * h, amp: 0.3, sp: 4 };
+          look = up ? [0.5, -0.7] : [0.4, 0.6];
+        } else if (dn === 3) {
+          // La rave : les pattes qui pompent au-dessus des oreilles, petits bonds, les oreilles qui battent.
+          const p = pump(s);
+          A = [{ a: 2.95 - p * 0.75, e: 0.2 }, { a: 2.95 - p * 0.75, e: -0.2 }];
+          L = [{ a: 0.1, k: 0.2 + 0.5 * (1 - p), f: 0.2 }, { a: 0.15, k: 0.2 + 0.5 * (1 - p), f: 0.2 }];
+          lean = 0; head = Math.sin(b) * 0.08; ears = 0.25 * p; tail = { a: -2.5, curl: -0.1, amp: 0.6, sp: 12 };
+        }
       }
       if (s.pose === "climb") {
         const r = reach(s);
@@ -811,6 +895,7 @@
       legs.forEach((leg, i) => { tube(ctx, leg, 4.3, i ? col : tint(col, -0.2)); paw(ctx, leg[2][0], leg[2][1], L[i].f, i ? light : tint(light, -0.12)); });
       ctx.save(); ctx.rotate(lean);
       // Un petit sac à sa taille ; à quatre pattes, il remonte sur le haut du dos avec le corps.
+      gear().wings(ctx, s, { x: -4, y: -13.5, u: 0.6, a: 0.05 });   // de petites ailes de chat, entre les épaules
       gear().pack(ctx, s, { x: -4.6, y: -17.5, u: 0.56, a: 0.06 });
       oval(ctx, 0, -8.5, 7.6, 10); ctx.fillStyle = gloss(ctx, col, 0, -8.5, 10); ctx.fill();
       ctx.save(); ctx.clip();
@@ -850,7 +935,16 @@
       if (j.stage === "land") { const w = Math.sin(j.q * Math.PI * 4) * (1 - j.q); g.sy = 1 - 0.42 * j.k + 0.1 * w; g.sx = 1 + 0.34 * j.k - 0.08 * w; g.splash = j.q * clamp(j.k * 3, 0, 1); }
       else { const up = pos(-j.v), down = pos(j.v); g.sy = 1 + 0.34 * up + 0.12 * down; g.sx = 1 - 0.2 * up - 0.06 * down; g.tip = Math.sin(t * 10) * 2; }
     }
-    if (s.pose === "dance") { const b = s.beat; g.sx = 1 + 0.13 * Math.sin(b); g.sy = 1 - 0.13 * Math.sin(b); g.tip = Math.sin(b / 2) * 6; g.hop = Math.abs(Math.sin(b / 2)) * 3; }
+    if (s.pose === "dance") {
+      const b = s.beat, dn = danceOf(s);
+      g.sx = 1 + 0.13 * Math.sin(b); g.sy = 1 - 0.13 * Math.sin(b); g.tip = Math.sin(b / 2) * 6; g.hop = Math.abs(Math.sin(b / 2)) * 3;
+      // Le robot : la goutte se fige en paliers, la pointe claque d'un côté à l'autre.
+      if (dn === 1) { const n = tick(s); g.sx = [1, 1.06, 1, 0.95][n]; g.sy = [1, 0.94, 1, 1.06][n]; g.tip = [-5, 5, 0, 0][n]; g.hop = 0; g.lean = [0.05, -0.05, 0, 0][n]; }
+      // Le disco : elle roule des hanches, la pointe dessine un grand balancier.
+      else if (dn === 2) { g.sx = 1 + 0.05 * Math.sin(b); g.sy = 1 - 0.05 * Math.sin(b); g.tip = Math.sin(b / 2) * 9; g.lean = Math.sin(b / 2) * 0.14; g.hop = 0; }
+      // La rave : de grands bonds élastiques, étirée en l'air, écrasée en retombant.
+      else if (dn === 3) { const p = pump(s); g.hop = p * 7; g.sy = 0.82 + 0.3 * p; g.sx = 1.14 - 0.2 * p; g.tip = Math.sin(b * 2) * 2; }
+    }
     if (s.pose === "climb") { const r = Math.sin(s.climb); g.sy = 1 + 0.08 * r; g.sx = 1 - 0.06 * r; g.tip = r * 2; }
     if (s.pose === "sit") { g.sx = 1.14; g.sy = 0.8 + Math.sin(t * 2) * 0.015; }
     if (s.pose === "talk") g.sy += Math.sin(t * 22) * 0.02 * s.open;
@@ -873,7 +967,14 @@
     draw(ctx, s, col) {
       const t = s.t, g = gloopGait(s);
       let arms = [-0.95, 0.95], armLen = 5;
-      if (s.pose === "dance") { arms = [-2.3 + Math.sin(t * 6) * 0.4, 2.2 + Math.sin(t * 6 + 1) * 0.4]; armLen = 7; }
+      if (s.pose === "dance") {
+        arms = [-2.3 + Math.sin(t * 6) * 0.4, 2.2 + Math.sin(t * 6 + 1) * 0.4]; armLen = 7;
+        const dn = danceOf(s);
+        // Ses petits bras de goutte s'étirent pour faire les poses.
+        if (dn === 1) { arms = [[-1.57, 0.3], [-0.4, 1.57], [-1.57, 1.57], [-2.2, 2.2]][tick(s)]; armLen = 7.5; }
+        else if (dn === 2) { arms = swap(s) === 0 ? [-0.8, 2.7] : [-2.6, 0.6]; armLen = 9; }
+        else if (dn === 3) { const p = pump(s); arms = [-2.9 + p * 0.75, 2.9 - p * 0.75]; armLen = 7.5; }
+      }
       if (s.jump?.stage === "air") { arms = [-2.2, 2.2]; armLen = 6; }
       if (s.pose === "climb") { const r = reach(s); arms = [-2.6 + 0.3 * r[0], 2.6 + 0.3 * r[1]]; armLen = 7; }
       if (s.pose === "talk") { arms[1] = 1.2 + Math.sin(t * 4) * 0.4; armLen = 6.5; }
@@ -893,9 +994,15 @@
       const H = { x: g.tip * 0.25, y: -20, rx: 15, ry: 21, E: [[4.6, -21.5, 3.5, 4.1], [12.2, -21.5, 4, 4.6]], mouth: [8.8, -13.4, 2.4] };
       parts().tail(ctx, s, { x: -18.5, y: -7, a: -1.8 }, col);
       // Le sac épouse la pente de la goutte.
+      gear().wings(ctx, s, { x: -12.5, y: -25, u: 0.85, a: 0.2 });   // plantées dans la pente de la goutte
       gear().pack(ctx, s, { x: -13.5, y: -35, u: 0.84, a: 0.24 });
       if (armLen) tube(ctx, [[-16, -9], toward(-16, -9, arms[0], armLen)], 4.2, tint(col, -0.25));
       parts().back(ctx, s, H, col);
+      // Les cheveux : un dôme rond qui avale la pointe de la goutte (collée à la pointe, la calotte ferait un cône), et
+      // suit ses écrasements et son balancement.
+      const dome = { x: g.tip * 0.55, y: -28.5, rx: 15.5, ry: 15.5 };
+      const HP = { H: dome, skull: (c) => { c.beginPath(); c.ellipse(dome.x, dome.y, dome.rx, dome.ry, 0, 0, TAU); }, browY: -28 };
+      hairDo(ctx, s, HP, "back");
       dropPath(ctx, g.tip);
       const fill = ctx.createLinearGradient(0, -44, 0, 0);
       fill.addColorStop(0, alpha(tint(col, 0.45), 0.86)); fill.addColorStop(0.55, alpha(col, 0.9)); fill.addColorStop(1, alpha(tint(col, -0.2), 0.95));
@@ -913,7 +1020,7 @@
       spot(ctx, -12.5, -14, 1.3, 1.3, "rgba(255,255,255,.8)");
       spot(ctx, g.tip * 0.8 + 1, -39, 1, 1.6, "rgba(255,255,255,.7)", 0.3);
       const F = face(ctx, s, H.E, {
-        iris: "#1b1430", size: 0.62, lid: s.lid, skin: tint(col, 0.15), look: s.gaze, closed: s.sleep,
+        iris: "#1b1430", size: 0.62, lid: s.lid, skin: tint(col, 0.15), look: s.gaze, closed: s.sleep, brow: { k: 0.9 },
         cheeks: [[1.2, -15.4, 2.3, 1.2], [16, -15.6, 2, 1.1]], blush: 0.4, mouth: H.mouth, ink: "#2a1630",
       });
       ctx.lineCap = "round"; ctx.lineWidth = 1; ctx.strokeStyle = "#2a1630";
@@ -922,8 +1029,10 @@
         else if (s.sleep || s.sip > 0.3) { oval(ctx, 8.8, -12.5, 1, 0.9); ctx.stroke(); }
         else { ctx.beginPath(); ctx.arc(8.8, -14.4, 2.6, 0.22 * Math.PI, 0.78 * Math.PI); ctx.stroke(); }
       }
+      mouthDo(ctx, s, F, { a: [6.8, -12.75], b: [10.8, -12.75], c: [8.8, -10.9], k: 0.75, mid: 0.5, mole: [12, -14] });
       // Pas de cou : l'objet passe juste sous la bouche, là où la goutte s'élargit.
       gear().neck(ctx, s, { x: 0, y: -10.2, w: 23, f: 10, sag: 2.4, u: 0.9, drop: 7.5, clip: (c) => dropPath(c, g.tip) });
+      hairDo(ctx, s, HP, "front");
       parts().front(ctx, s, H, col);
       // Le chapeau suit le haut de la goutte sans s'écraser avec elle.
       ctx.save(); ctx.scale(1 / g.sx, 1 / g.sy);
@@ -1021,6 +1130,9 @@
       else if (face === "glug") { ctx.lineWidth = 0.6; for (let i = 0; i < 3; i++) { const u = (t * 1.5 + i / 3) % 1; ctx.beginPath(); ctx.arc(1 + o + Math.sin(u * 9) * 1.2, -38.6 - u * 3, 0.7, 0, TAU); ctx.stroke(); } }
       else if (face !== "sleep") smile();
     }
+    // Les sourcils et le détail de la bouche choisis (tete.js), en pictos lumineux sur l'écran.
+    if (look.sb && em !== 6) headKit()?.brows(ctx, s, [[L, Y, 1.5, 2.6], [R, Y, 1.5, 2.6]], { color: glow, k: 1.3, lift: -0.6, emo: em === 3 ? -1 : em === 5 ? 2 : 0, soft: face === "sleep" });
+    if (look.bo && ((em < 0 && (face === "smile" || face === "talk")) || look.bo === 6)) headKit()?.mouth(ctx, s, { a: [0, -40.4], b: [4, -40.4], c: [2, -38.5], k: 0.75, mid: 0.5, glow, open: face === "talk" ? 1 : 0, mole: [5.4, -41.6] });
     ctx.restore();
   }
   function claw(ctx, x, y, a) {
@@ -1046,6 +1158,22 @@
       if (s.pose === "dance") {
         const n = Math.floor(s.beat / Math.PI), P = [[-1.6, 1.4, 0.2, 1.6], [0.4, 2.6, 1.6, 0.2], [-2.8, 0.1, -0.4, 1.4], [-0.3, 1.5, 2.6, -1.2]][n % 4];
         A = [{ a: P[0], e: P[1] }, { a: P[2], e: P[3] }]; head = n % 2 ? 0.14 : -0.14; lean = n % 2 ? 0.06 : -0.06; face = "music"; spin = Math.sin(s.beat) * 0.6;
+        const dn = danceOf(s), m = tick(s);
+        // Le robot, pour un robot : la vraie, en saccades, la tête qui pivote d'un cran, l'antenne figée, des yeux carrés.
+        if (dn === 1) {
+          A = [[{ a: -1.57, e: -1.57 }, { a: -0.1, e: 0 }, { a: -1.57, e: 0 }, { a: -0.1, e: -0.1 }][m], [{ a: 0.1, e: 0 }, { a: 1.57, e: 1.57 }, { a: 1.57, e: 0 }, { a: 1.57, e: -1.57 }][m]];
+          head = [0.22, -0.22, 0, 0.1][m]; lean = 0; spin = m * 0.4; ant = [0.4, -0.4, 0, 0][m]; face = "smile";
+        } else if (dn === 2) {
+          // Le disco : la pince pointée vers le ciel puis vers le sol, la roue qui va et vient sous lui.
+          const up = swap(s) === 0;
+          A = [{ a: -0.4, e: 1.6 }, up ? { a: 2.3, e: 0.05 } : { a: 0.5, e: 0.2 }];
+          head = up ? -0.16 : 0.12; lean = Math.sin(s.beat / 2) * 0.12; spin = Math.sin(s.beat / 2) * 2.4; face = "happy";
+        } else if (dn === 3) {
+          // La rave : les bras qui pompent, il rebondit sur son amortisseur, l'antenne qui fouette, les réacteurs qui crachotent.
+          const p = pump(s);
+          A = [{ a: 2.95 - p * 0.75, e: 0.15 }, { a: 2.95 - p * 0.75, e: -0.15 }];
+          head = Math.sin(s.beat) * 0.06; lean = 0; susp = 2.6 * (1 - p); ant = Math.sin(s.t * 24) * 0.4; spin = s.t * 4; face = "happy"; flame = p > 0.85 ? 0.3 : 0;
+        }
       }
       if (s.pose === "climb") { const r = reach(s); A = r.map((v) => ({ a: 1.95 + 0.3 * v, e: -0.1 + 0.3 * pos(-v) })); spin = s.climb; head = -0.1; }
       if (sit) A = [{ a: 0.6, e: 0.8 }, { a: 0.7, e: 0.9 }];
@@ -1093,6 +1221,7 @@
         ctx.fillStyle = fg; ctx.fill();
       }
       // Le sac sur le dos du châssis, comme un cartable sur une boîte.
+      gear().wings(ctx, s, { x: -8, y: -27.5, u: 0.8, a: 0 });   // fixées au dos du châssis
       gear().pack(ctx, s, { x: -7, y: -35, u: 0.7, a: 0.04 });
       // châssis
       ctx.beginPath(); ctx.roundRect(-9.5, -31, 19, 15, 4.5);
@@ -1110,6 +1239,9 @@
       ctx.save(); ctx.translate(0, -33); ctx.rotate(head); ctx.translate(0, 33);
       const H = { x: 0, y: -44.5, rx: 12.5, ry: 10.5, E: [[-0.4, -45.6, 1.7, 2.8], [5.6, -45.6, 1.9, 3]], mouth: [2.6, -41, 2], frame: "#d9dee8" };
       parts().back(ctx, s, H, col);
+      // Des cheveux sur une boîte : ils suivent ses coins arrondis, s'arrêtent au-dessus de l'écran, et l'antenne passe au travers.
+      const HP = { H, skull: (c) => { c.beginPath(); c.roundRect(-12.5, -55, 25, 21, 5.5); }, browY: -51.6, vol: 0.9 };
+      hairDo(ctx, s, HP, "back");
       if (!HAT_COVER.has(s.look.h)) {
         const tip = toward(-3, -55, Math.PI + ant, 7);
         ctx.beginPath(); ctx.moveTo(-3, -55); for (let k = 1; k <= 6; k++) { const q = k / 6, x = -3 + (tip[0] + 3) * q + (k % 2 ? 1 : -1), y = -55 + (tip[1] + 55) * q; ctx.lineTo(x, y); }
@@ -1129,6 +1261,7 @@
       ctx.fillStyle = sg; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = "#04080a"; ctx.stroke();
       screenFace(ctx, face, s, glow);
       ctx.beginPath(); ctx.moveTo(-7, -50); ctx.lineTo(-3.5, -50); ctx.lineTo(-7.6, -42.5); ctx.closePath(); ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.fill();
+      hairDo(ctx, s, HP, "front");
       parts().front(ctx, s, H, col);
       hat(ctx, s.look.h, { x: 0, y: -55, w: 27, ear: [-12.5, -44.5], mouth: [2, -41] }, t);
       ctx.restore();
@@ -1156,9 +1289,12 @@
     // Ses oreilles de chat, sauf si on lui en a choisi d'autres (de même pour le nez).
     const H = { x: 0, y: 0, rx: 12, ry: 10.6, E: [[-1.6, -0.6, 3, 3.7], [6.4, -0.6, 3.6, 4.3]], mouth: [4.4, 5.2, 1.8] };
     const flick = o.ears || 0;
+    // Sa grosse tête ronde : des cheveux légers, entre les oreilles ; sa mèche à elle disparaît sous une coiffure.
+    const HP = { H, skull: (c) => { c.beginPath(); c.ellipse(0, 0, 12, 10.6, 0, 0, TAU); }, browY: -6, vol: 0.8 };
+    hairDo(ctx, s, HP, "back");
     if (!s.look.o) { ear(-5.8, -8.2, -0.32 - flick, tint(fur, -0.1)); ear(5.2, -9, 0.3 + flick * 0.5, fur); }
     else parts().back(ctx, s, H, fur);
-    if (!HAT_COVER.has(s.look.h)) {
+    if (!HAT_COVER.has(s.look.h) && !s.look.hr) {
       ctx.beginPath(); ctx.moveTo(-1.6, -9.6); ctx.quadraticCurveTo(-0.6, -14.6, 2.6, -14); ctx.quadraticCurveTo(0.6, -12.8, 1.4, -9.8); ctx.closePath();
       ctx.fillStyle = fur; ctx.fill(); edge(ctx, fur, 1);
     }
@@ -1169,7 +1305,7 @@
     if (!s.look.n) { ctx.beginPath(); ctx.moveTo(3.4, 2.6); ctx.lineTo(5.4, 2.6); ctx.lineTo(4.4, 3.8); ctx.closePath(); ctx.fillStyle = "#ff7fa3"; ctx.fill(); }
     const F = face(ctx, s, H.E, {
       kind: "kawaii", iris: tint(col, -0.05), lid: s.lid, skin: fur, closed: o.closed || s.sleep, happy: o.happy, look: o.look || s.gaze,
-      cheeks: [[-3.8, 4.6, 2.5, 1.4], [10, 4.8, 2.6, 1.5]], blush: 0.5, mouth: H.mouth, ink: "#5a2a3a",
+      cheeks: [[-3.8, 4.6, 2.5, 1.4], [10, 4.8, 2.6, 1.5]], blush: 0.5, mouth: H.mouth, ink: "#5a2a3a", brow: { lift: -1.3, k: 0.85 },
     });
     const open = o.open || 0;
     ctx.lineCap = "round"; ctx.lineWidth = 0.8; ctx.strokeStyle = "#5a2a3a";
@@ -1178,10 +1314,12 @@
       spot(ctx, 4.4, 4.9 + 1.6 * open, 1, 0.6, "#ff8fb0");
     } else if (!F) { ctx.beginPath(); ctx.moveTo(2.4, 4.3); ctx.quadraticCurveTo(3.4, 5.7, 4.4, 4.4); ctx.quadraticCurveTo(5.4, 5.7, 6.4, 4.3); ctx.stroke(); }
     if (o.lick && !F) spot(ctx, 4.6, 5.6 + o.lick * 1.2, 1.2, 0.8 + o.lick * 0.8, "#ff7fa3");
+    else mouthDo(ctx, { ...s, open }, F, { a: [2.4, 4.3], b: [6.4, 4.3], c: [4.4, 6], k: 0.6, mid: 0.5, mole: [7.6, 3.4] });
     if (!s.look.n) {
       ctx.beginPath(); ctx.moveTo(10.6, 2.6); ctx.lineTo(15, 1.8); ctx.moveTo(10.8, 3.8); ctx.lineTo(15.2, 4.2); ctx.moveTo(-7.4, 3); ctx.lineTo(-10.6, 2.4);
       ctx.lineWidth = 0.45; ctx.strokeStyle = "rgba(90,60,80,.55)"; ctx.stroke();
     }
+    hairDo(ctx, s, HP, "front");
     parts().front(ctx, s, H, fur);
     hat(ctx, s.look.h, { x: 0.5, y: -10.4, w: 22, ear: [-9.5, -0.5], mouth: [4.4, 4.6] }, s.t);
     ctx.restore();
@@ -1233,6 +1371,7 @@
     oval(ctx, 0, 0, 13, 8.8); edge(ctx, fur, 1.3);
     ctx.restore();
     // À quatre pattes, un petit sac debout sur son dos, penché en arrière, sanglé autour du poitrail.
+    gear().wings(ctx, s, { x: 0.5, y: -21.5, u: 0.62, a: 0.25 });   // sur son dos de chat à quatre pattes, levées vers l'arrière
     gear().pack(ctx, s, { x: -2.6, y: -35, u: 0.46, a: -0.18 });
     gear().strap(ctx, s, [-4.6, -21.6, 0.4, -16.5, -0.6, -8], 2);
     pawLeg(-6.5, -8, legs.nb, fur, white);
@@ -1252,7 +1391,16 @@
     const t = s.t, p = s.pose, white = "#fffaf6";
     let hop = 0, tilt = Math.sin(t * 1.4) * 0.06, sway = 0, stand = false, open = 0, happy = false, lick = 0, ears = 0, look = s.gaze;
     let paws = null, tail = { amp: 0.15, sp: 2 };
-    if (p === "dance") { const b = s.beat; stand = true; hop = Math.abs(Math.sin(b / 2)) * 4; tilt = Math.sin(b / 2) * 0.2; sway = Math.sin(b / 2) * 0.1; paws = [-2.0 + 0.5 * Math.sin(b), 1.75 + 0.45 * pos(-Math.sin(b))]; tail = { amp: 0.35, sp: 6 }; happy = Math.sin(b) > 0.6; }
+    if (p === "dance") {
+      const b = s.beat, dn = danceOf(s);
+      stand = true; hop = Math.abs(Math.sin(b / 2)) * 4; tilt = Math.sin(b / 2) * 0.2; sway = Math.sin(b / 2) * 0.1; paws = [-2.0 + 0.5 * Math.sin(b), 1.75 + 0.45 * pos(-Math.sin(b))]; tail = { amp: 0.35, sp: 6 }; happy = Math.sin(b) > 0.6;
+      // Le robot : debout, les pattes qui changent de pose d'un coup, la tête qui penche par crans, la queue immobile.
+      if (dn === 1) { const n = tick(s); hop = 0; sway = 0; tilt = [0.16, -0.16, 0, 0.08][n]; paws = [[-1.57, 0.4], [-0.4, 1.57], [-1.57, 1.57], [-2.2, 2.05]][n]; tail = { amp: 0, sp: 0 }; happy = false; look = [[0.6, 0], [-0.3, 0], [0.4, 0.4], [0.4, -0.6]][n]; }
+      // Le disco : la patte vers le ciel, puis vers le sol, en se dandinant ; les yeux qui suivent la patte.
+      else if (dn === 2) { const up = swap(s) === 0; hop = Math.abs(Math.sin(b / 2)) * 1.5; sway = Math.sin(b / 2) * 0.16; tilt = up ? -0.2 : 0.18; paws = up ? [-0.6, 2.0] : [-2.4, 0.6]; happy = false; look = up ? [0.5, -0.7] : [0.4, 0.6]; tail = { amp: 0.45, sp: 3 }; }
+      // La rave : les deux pattes qui pompent, de petits bonds rapides, les yeux plissés de bonheur.
+      else if (dn === 3) { const q = pump(s); hop = q * 5; sway = 0; tilt = Math.sin(b) * 0.06; paws = [-2.9 + q * 0.75, 2.9 - q * 0.75]; happy = true; ears = 0.2 * q; tail = { amp: 0.6, sp: 12 }; }
+    }
     if (p === "climb") { const r = reach(s); stand = true; paws = [2.7 + 0.3 * r[0], 2.7 + 0.3 * r[1]]; hop = pos(r[0]) * 1.5; tilt = -0.08; look = [0.3, -0.6]; tail = { amp: 0.3, sp: 4 }; }
     if (p === "talk") { open = s.open; tilt = Math.sin(t * 2.2) * 0.1; ears = 0.15; paws = [null, 2.5 + Math.sin(t * 7) * 0.35]; }
     if (p === "sit") { happy = !s.sleep && t % 4.2 > 3.4; tail = { amp: 0.2, sp: 1.5 }; }
@@ -1265,6 +1413,7 @@
     ctx.translate(0, -hop - 2); ctx.rotate(sway); ctx.translate(0, 2);
     if (stand) mochiTail(ctx, s, -8, -8, (i) => -2.45 - 0.12 * i + tail.amp * Math.sin(t * tail.sp - i * 0.7), fur);
     // Assise ou debout : le sac contre son dos rond.
+    gear().wings(ctx, s, { x: -6, y: by - 5.5, u: 0.62, a: 0.05 });
     gear().pack(ctx, s, { x: -7.5, y: by - 9.5, u: 0.54, a: 0.12 });
     const shoulderF = [-0.5, by - 5], shoulderN = [4.5, by - 5];
     const raised = (sh, a, fill, pf) => { const e = toward(sh[0], sh[1], a, 7); tube(ctx, [sh, e], 4, fill); ball(ctx, pf, e[0], e[1], 2.3, 2.1, 0, 1); return e; };
@@ -1299,6 +1448,7 @@
     const t = s.t, br = 1 + Math.sin(t * 1.5) * 0.035;
     ctx.save(); ctx.scale(1, br);
     // En boule pour dormir : le sac reste debout sur son dos, penché vers la queue.
+    gear().wings(ctx, s, { x: -1, y: -16, u: 0.5, a: 0.5 });   // repliées sur son dos en boule
     gear().pack(ctx, s, { x: -2, y: -30, u: 0.42, a: -0.26 });
     oval(ctx, -2, -8.6, 13.5, 8.6); ctx.fillStyle = gloss(ctx, fur, -2, -8.6, 13.5); ctx.fill();
     ctx.save(); ctx.clip(); spot(ctx, -2, -1, 13, 3, alpha(tint(fur, -0.45), 0.2)); ctx.restore();
@@ -1324,7 +1474,7 @@
   const CHARS = [null, haricot, fantome, minou, gloop, bidule, mochi];
   const HAT_W = [23, 24, 27, 21, 21, 27, 22];   // largeur de tête de chaque perso, pour la hauteur du chapeau
   // L'apparence complète, chaque choix à 0 quand il manque.
-  const LOOK_KEYS = ["c", "e", "ec", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc", "wh", "ws", "wg", "wt", "wc", "b", "bs", "k", "kc"];   // w… : le vestiaire d'hiver (habits.js) ; b, bs, k, kc : le sac et le cou (equipement.js)
+  const LOOK_KEYS = ["c", "e", "ec", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc", "wh", "ws", "wg", "wt", "wc", "b", "bs", "k", "kc", "hr", "hc", "sb", "bo", "ai", "dn"];   // w… : le vestiaire d'hiver (habits.js) ; b, bs, k, kc, ai : le sac, le cou et les ailes (equipement.js) ; hr, hc, sb, bo : la tête (tete.js) ; dn : la danse
   const lookOf = (look = {}) => {
     const o = { l: Boolean(look.l) };
     for (const key of LOOK_KEYS) o[key] = look[key] || 0;
@@ -1334,7 +1484,7 @@
   };
   const REST = { t: 0, pose: "idle", speed: 0, dist: 0, jump: null, beat: 0, open: 0, look: lookOf() };
   // Ce qui dépasse du crâne : le chapeau ou des oreilles hautes (unités de chapeau).
-  const crown = (look) => Math.max(HAT_UP[look.h || 0] || 0, window.WorldParts?.rise(look) || 0);
+  const crown = (look) => Math.max(HAT_UP[look.h || 0] || 0, window.WorldParts?.rise(look) || 0, HAT_COVER.has(look.h) ? 0 : window.WorldHead?.hairUp(look) || 0);
 
   // ---------------------------------------------------------------- l'état du moment, depuis le jeu
   // g : ce que art.js a déjà calculé (pose, au sol, vitesse, regard, tempo, verre...).
@@ -1434,6 +1584,7 @@
   window.WorldPersos = {
     // value : le numéro gardé dans look.p (le Bonhomme retiré laisse un trou).
     LIST: [{ label: "L'œuf", short: "Œuf", value: 0 }, ...CHARS.flatMap((ch, i) => (ch ? [{ label: ch.name, short: ch.short, value: i + 1 }] : []))],
+    DANCES,
     draw,
     height,
     // Les outils de dessin, pour parts.js.

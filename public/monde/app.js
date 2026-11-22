@@ -2099,7 +2099,9 @@
         if (item.season) { button.dataset.season = item.season; button.hidden = Fete?.season() !== item.season; }
         if (item.color) button.style.setProperty("--swatch", item.color);
         else button.textContent = item.short || item.label;
-        button.addEventListener("click", () => wear({ ...world.look, [key]: value }));
+        // Le dos ne porte qu'une chose : les ailes rangent le sac, montrer le sac range les ailes.
+        const freed = key === "ai" && value ? { bs: 0 } : key === "bs" && value ? { ai: 0 } : null;
+        button.addEventListener("click", () => wear({ ...world.look, [key]: value, ...freed }));
         box.append(button);
       });
       page.append(box);
@@ -2107,6 +2109,7 @@
     // Le perso d'abord (l'œuf ou un des persos dessinés), puis ce qu'il porte : tous prennent tout le reste.
     const Parts = window.WorldParts;
     const Gear = window.WorldGear;
+    const Head = window.WorldHead;
     const paint =Parts ? Parts.PAINT.map((color) => (color.body ? { label: color.label, color: color.body } : { label: "Couleur naturelle", short: "Naturel" })) : [];
     const pages = [
       ["Perso", [["p", window.WorldPersos?.LIST || [], "PERSO"], ["c", Art.COLORS.map((color) => ({ label: color.label, color: color.body })), "COULEUR"]]],
@@ -2115,12 +2118,22 @@
       ["Nez", [["n", Parts?.NOSES || [], "NEZ OU MOUSTACHE"], ["nc", paint, "SA COULEUR"]]],
       ["Queue", [["q", Parts?.TAILS || [], "QUEUE"], ["qc", paint, "SA COULEUR"]]],
       ["Accessoires", [["a", Parts?.WEAR || [], "ACCESSOIRES"]]],
+      // La tête (tete.js) : les cheveux posés sur le crâne de chaque perso, les sourcils, un détail à la bouche.
+      ...(Head ? [
+        ["Cheveux", [["hr", Head.HAIRS, "COIFFURE"], ["hc", Head.HAIR_COLORS, "LEUR COULEUR"]]],
+        ["Sourcils", [["sb", Head.BROWS, "SOURCILS"]]],
+        ["Bouche", [["bo", Head.MOUTHS, "UN DÉTAIL"]]],
+      ] : []),
       ["Chapeau", [["h", Art.HATS, "CHAPEAU"]]],
-      // Le sac à dos (c'est l'inventaire : on choisit de le montrer ou non) et ce qu'on porte au cou (equipement.js).
+      // Le sac à dos (c'est l'inventaire : on choisit de le montrer ou non), les ailes à la place, et ce qu'on porte
+      // au cou (equipement.js).
       ...(Gear ? [
         ["Sac à dos", [["bs", Gear.SHOW, "SUR LE DOS"], ["b", Gear.PACKS, "COULEUR DU SAC"]]],
+        ["Ailes", [["ai", Gear.WINGS, "AILES (À LA PLACE DU SAC)"]]],
         ["Cou", [["k", Gear.NECKS, "AU COU"], ["kc", Gear.NECK_COLORS, "SA COULEUR"]]],
       ] : []),
+      // La danse : chacun la danse avec son corps (persos.js) ; « Danse » dans l'aperçu pour la voir.
+      ...(window.WorldPersos?.DANCES ? [["Danse", [["dn", window.WorldPersos.DANCES, "SA DANSE"]]]] : []),
       // La couleur du pseudo, au-dessus du perso et dans le tchat (le petit téléphone des joueurs sur mobile la prend aussi).
       ["Pseudo", [["pc", Art.NAME_COLORS || [], "COULEUR DU PSEUDO"]]],
     ];
@@ -2172,7 +2185,7 @@
           if (key === "pc") continue;
           const choices = items.map((item, index) => item.value ?? index).filter((value, index) => !items[index].season);
           // Un peu de retenue : la moitié du temps, pas d'oreilles, de nez, de queue, d'accessoire ni de chapeau en plus.
-          const plain = ["o", "n", "q", "a", "h"].includes(key) && Math.random() < 0.5;
+          const plain = ["o", "n", "q", "a", "h", "hr", "sb", "bo", "ai"].includes(key) && Math.random() < 0.5;
           if (choices.length) look[key] = plain ? 0 : choices[Math.floor(Math.random() * choices.length)];
         }
       }

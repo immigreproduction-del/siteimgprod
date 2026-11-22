@@ -955,11 +955,12 @@
     // Le sac sur le dos, montré aux autres, ou rangé (sa couleur se choisit dans l'apparence).
     const wear = $("#mondeBagWear");
     if (wear) {
-      const on = Boolean(window.WorldLook?.get().bs);
+      // Avec des ailes, le sac n'est pas sur le dos : le porter enlève les ailes.
+      const on = Boolean(window.WorldGear?.shown(window.WorldLook?.get()));
       wear.hidden = !window.WorldLook || !window.WorldGear;
       wear.setAttribute("aria-pressed", String(on));
       wear.querySelector("span").textContent = on ? "Sur le dos · le ranger" : "Le porter sur le dos";
-      wear.onclick = () => { window.WorldLook.set({ bs: on ? 0 : 1 }); renderBag(); };
+      wear.onclick = () => { window.WorldLook.set(on ? { bs: 0 } : { bs: 1, ai: 0 }); renderBag(); };
     }
     $("#mondeBagNote").textContent = ids.length ? "Un clic : tu manges ou tu bois un produit. Le sac se remplit dans les rayons du supermarché, par la porte de la laverie, sur les Toits." : "Ton sac est vide. Le supermarché est derrière la porte de la laverie, sur les Toits.";
   }

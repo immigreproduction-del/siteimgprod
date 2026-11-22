@@ -51,7 +51,17 @@
     { label: "Ciel", color: "#4f8fd9" }, { label: "Bordeaux", color: "#7a1f35" }, { label: "Turquoise", color: "#2fb8b0" },
   ];
 
-  const shown = (look) => Boolean(look?.bs);
+  const WINGS = [
+    { label: "Pas d'ailes", short: "Aucune" },
+    { label: "Ailes d'ange", short: "Ange" },
+    { label: "Ailes de papillon", short: "Papillon" },
+    { label: "Ailes de démon", short: "Démon" },
+    { label: "Ailes de chauve-souris", short: "Chauve-souris" },
+    { label: "Ailes de fée", short: "Fée" },
+  ];
+
+  // Les ailes prennent le dos : avec elles, le sac reste rangé.
+  const shown = (look) => Boolean(look?.bs) && !(look?.ai | 0);
   const packOf = (look) => PACKS[look?.b | 0] || PACKS[0];
 
   // ---------------------------------------------------------------- le sac, de profil (trois quarts)
@@ -422,5 +432,163 @@
     ctx.restore();
   }
 
-  window.WorldGear = { PACKS, SHOW, NECKS, NECK_COLORS, shown, pack, strap, packBack, neck };
+  // ---------------------------------------------------------------- les ailes
+  // Une aile, dans son repère : la racine en (0, 0) contre le dos, l'aile s'ouvre vers x < 0 et vers le haut (environ
+  // 26 de long). dark : l'aile du fond, plus sombre.
+  function wing(ctx, kind, t, dark) {
+    const lw = 1.2;
+    const ink = () => { ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.stroke(); };
+    const fillG = (stops, x0, y0, x1, y1) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), dark ? shade(c, -0.22) : c));
+      ctx.fillStyle = g; ctx.fill();
+    };
+    switch (kind) {
+      case 1: { // ange : des plumes blanches en éventail, rangées par rangées
+        const tips = [[-25, -12], [-22, -4], [-17, 1.5], [-10.5, 4], [-4, 3.6]];
+        const outline = () => {
+          ctx.beginPath();
+          ctx.moveTo(1, -1.5);
+          ctx.bezierCurveTo(-4, -12, -13, -22, -24, -23);
+          ctx.quadraticCurveTo(-28.5, -18, -25, -12);
+          for (let i = 1; i < tips.length; i += 1) {
+            const [x0, y0] = tips[i - 1], [x1, y1] = tips[i];
+            ctx.quadraticCurveTo((x0 + x1) / 2 + 1.6, (y0 + y1) / 2 - 1.2, x1, y1);
+          }
+          ctx.quadraticCurveTo(-1, 2.2, 1, -1.5);
+          ctx.closePath();
+        };
+        outline(); fillG(["#ffffff", "#f1ecfa", "#d8cdeb"], -6, -18, -18, 4); ink();
+        ctx.save(); outline(); ctx.clip();
+        // Les rangées de plumes : les grandes au bord, les petites près de la racine.
+        ctx.strokeStyle = "rgba(120,100,160,.45)"; ctx.lineWidth = 0.7;
+        for (const [x, y] of tips.slice(0, 4)) { ctx.beginPath(); ctx.moveTo(x * 0.45, y * 0.45 - 3); ctx.quadraticCurveTo(x * 0.75, y * 0.7 - 2, x + 1.2, y - 1); ctx.stroke(); }
+        ctx.beginPath();
+        for (let i = 0; i < 5; i += 1) { const x = -6 - i * 3.6, y = -9 - i * 2.4; ctx.moveTo(x + 3, y + 3.4); ctx.quadraticCurveTo(x - 0.4, y + 2.8, x - 0.8, y + 5.6); }
+        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-2, -4); ctx.bezierCurveTo(-6, -12, -14, -19, -23, -21); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.restore();
+        break;
+      }
+      case 2: { // papillon : la grande aile du haut, la petite du bas, leurs nervures et leurs points blancs
+        const up = () => { ctx.beginPath(); ctx.moveTo(0.5, -1); ctx.bezierCurveTo(-3, -14, -14, -26, -24, -23); ctx.bezierCurveTo(-29, -20, -25, -9, -14, -4.5); ctx.quadraticCurveTo(-6, -1.4, 0.5, -1); ctx.closePath(); };
+        const low = () => { ctx.beginPath(); ctx.moveTo(0.5, -0.5); ctx.bezierCurveTo(-6, -1.5, -15, 1, -16, 7); ctx.bezierCurveTo(-16.5, 12, -9, 12.5, -5, 7.5); ctx.quadraticCurveTo(-2, 4, 0.5, -0.5); ctx.closePath(); };
+        for (const [path, a, b] of [[low, "#ff9a3c", "#ffd36b"], [up, "#ff7a2a", "#ffc24a"]]) {
+          path(); fillG([b, a], -4, -6, -22, -16);
+          ctx.save(); path(); ctx.clip();
+          // La bordure noire et ses points blancs, les nervures.
+          path(); ctx.lineWidth = 5; ctx.strokeStyle = dark ? "#151018" : "#231a26"; ctx.stroke();
+          ctx.strokeStyle = "rgba(35,26,38,.75)"; ctx.lineWidth = 0.8; ctx.beginPath();
+          if (path === up) { ctx.moveTo(0, -1); ctx.lineTo(-21, -19); ctx.moveTo(-6, -5); ctx.lineTo(-25, -12); ctx.moveTo(-4, -2.5); ctx.lineTo(-16, -5); }
+          else { ctx.moveTo(0, -0.5); ctx.lineTo(-13, 6); ctx.moveTo(-3, 1); ctx.lineTo(-8, 9); }
+          ctx.stroke();
+          ctx.fillStyle = "rgba(255,255,255,.92)";
+          const dots = path === up ? [[-23, -20.5], [-25.6, -16], [-26, -11.5], [-20, -22.5]] : [[-14.6, 7.5], [-11, 10.2]];
+          for (const [x, y] of dots) { ctx.beginPath(); ctx.arc(x, y, 0.8, 0, TAU); ctx.fill(); }
+          ctx.restore();
+          path(); ink();
+        }
+        break;
+      }
+      case 3: case 4: { // démon (rouge, pointu, une griffe) et chauve-souris (sombre, festonnée) : une membrane sur des doigts
+        const demon = kind === 3;
+        const wrist = [-11, -17];
+        const tips = demon ? [[-28, -14], [-25, -3], [-17, 3], [-7, 3.5]] : [[-27, -11], [-24, -2.5], [-16.5, 2.5], [-7.5, 3]];
+        const membrane = () => {
+          ctx.beginPath(); ctx.moveTo(0.5, -1.5); ctx.quadraticCurveTo(-4, -16, wrist[0], wrist[1]); ctx.quadraticCurveTo(-20, -20, tips[0][0], tips[0][1]);
+          for (let i = 1; i < tips.length; i += 1) {
+            const [x0, y0] = tips[i - 1], [x1, y1] = tips[i];
+            // Le bord entre deux doigts se creuse vers la racine.
+            const mx = (x0 + x1) / 2 * 0.78, my = (y0 + y1) / 2 * 0.78 + (demon ? -2.4 : -3.6);
+            ctx.quadraticCurveTo(mx, my, x1, y1);
+          }
+          ctx.quadraticCurveTo(-2, 0, 0.5, -1.5); ctx.closePath();
+        };
+        membrane();
+        fillG(demon ? ["#c8283a", "#7e1424", "#3a0a14"] : ["#5a4a6e", "#3a2f4a", "#211a2c"], -4, -16, -22, 2);
+        ctx.save(); membrane(); ctx.clip();
+        ctx.beginPath(); ctx.ellipse(-9, -8, 9, 4, -0.6, 0, TAU); ctx.fillStyle = demon ? "rgba(255,120,120,.18)" : "rgba(200,180,230,.14)"; ctx.fill();
+        ctx.restore();
+        membrane(); ink();
+        // Les doigts : du poignet à chaque pointe.
+        ctx.beginPath(); ctx.moveTo(0.5, -1.5); ctx.quadraticCurveTo(-4, -16, wrist[0], wrist[1]);
+        for (const [x, y] of tips) { ctx.moveTo(wrist[0], wrist[1]); ctx.quadraticCurveTo((wrist[0] + x) / 2, (wrist[1] + y) / 2 - 1.5, x, y); }
+        ctx.lineWidth = 2.4; ctx.strokeStyle = INK; ctx.stroke();
+        ctx.lineWidth = 1.2; ctx.strokeStyle = demon ? (dark ? "#5a0e1a" : "#8e1a2a") : (dark ? "#2a2236" : "#4a3d5c"); ctx.stroke();
+        // La griffe du poignet (démon), ou un petit pouce (chauve-souris).
+        ctx.beginPath(); ctx.moveTo(wrist[0] + 0.6, wrist[1] - 0.6);
+        ctx.quadraticCurveTo(wrist[0] + (demon ? 1.5 : 0.8), wrist[1] - (demon ? 4.6 : 3), wrist[0] + (demon ? 3.6 : 2.2), wrist[1] - (demon ? 5.2 : 3.2));
+        ctx.quadraticCurveTo(wrist[0] + 1.8, wrist[1] - 2.4, wrist[0] + 1.6, wrist[1] + 0.4); ctx.closePath();
+        ctx.fillStyle = demon ? "#f4efe6" : "#3a2f4a"; ctx.fill(); ctx.lineWidth = 0.7; ctx.strokeStyle = INK; ctx.stroke();
+        break;
+      }
+      case 5: { // fée : deux paires d'ailes fines, transparentes, irisées, avec leurs nervures blanches
+        const pair = (len, h, rot) => {
+          ctx.save(); ctx.rotate(rot);
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-len * 0.3, -h, -len * 0.85, -h * 1.1, -len, -h * 0.2); ctx.bezierCurveTo(-len * 0.8, h * 0.8, -len * 0.3, h * 0.6, 0, 0); ctx.closePath();
+          const g = ctx.createLinearGradient(0, 0, -len, 0);
+          g.addColorStop(0, "rgba(190,255,250,.55)"); g.addColorStop(0.5, "rgba(210,190,255,.5)"); g.addColorStop(1, "rgba(255,190,230,.6)");
+          ctx.fillStyle = g; ctx.fill();
+          ctx.lineWidth = 0.9; ctx.strokeStyle = dark ? "rgba(90,120,150,.8)" : "rgba(70,110,140,.9)"; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-1, 0); ctx.quadraticCurveTo(-len * 0.5, -h * 0.35, -len * 0.92, -h * 0.25);
+          ctx.moveTo(-len * 0.35, -h * 0.25); ctx.lineTo(-len * 0.55, -h * 0.75); ctx.moveTo(-len * 0.6, -h * 0.3); ctx.lineTo(-len * 0.8, h * 0.25);
+          ctx.lineWidth = 0.5; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.stroke();
+          // Une étincelle qui court sur l'aile.
+          const q = (t * 0.7 + rot) % 1;
+          ctx.beginPath(); ctx.arc(-len * (0.2 + q * 0.7), -h * 0.3 * Math.sin(q * Math.PI), 0.7, 0, TAU); ctx.fillStyle = `rgba(255,255,255,${0.9 * Math.sin(q * Math.PI)})`; ctx.fill();
+          ctx.restore();
+        };
+        pair(25, 7, -0.62);
+        pair(16, 5, 0.32);
+        break;
+      }
+    }
+  }
+  // Le battement : lent au repos, plus vif en marchant, à toute vitesse en l'air ; les ailes de fée vrombissent toujours.
+  function flapOf(s, kind) {
+    const t = s.t || 0;
+    const walk = s.pose === "walk" ? clamp(s.speed || 0, 0, 1) : 0;
+    const air = s.jump?.stage === "air";
+    if (s.pose === "sleep") return { a: 0.55, k: 0.82 };   // repliées
+    if (kind === 5) return { a: Math.sin(t * (air ? 46 : 30)) * (air ? 0.22 : 0.1), k: 1 };
+    if (air) return { a: Math.sin(t * 15) * 0.5 - 0.1, k: 1 };
+    if (s.pose === "dance") return { a: Math.sin((s.beat || 0)) * 0.3, k: 1 };
+    return { a: Math.sin(t * (2 + walk * 5)) * (0.08 + walk * 0.18) + walk * 0.12, k: 1 };
+  }
+  // De profil (trois quarts) : les deux ailes derrière le corps, celle du fond plus haut et plus sombre.
+  // W : { x, y } la racine sur le dos, u la taille, a l'inclinaison (Mochi à quatre pattes, le Kafantôme qui file...).
+  function wings(ctx, s, W) {
+    const kind = s.look?.ai | 0;
+    if (!kind || !WINGS[kind]) return;
+    const f = flapOf(s, kind);
+    const t = s.t || 0;
+    ctx.save();
+    ctx.translate(W.x, W.y);
+    ctx.rotate(W.a || 0);
+    ctx.scale(W.u || 1, W.u || 1);
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    // Celle du fond : décalée vers l'avant, plus haute, un peu plus petite (en perspective).
+    ctx.save(); ctx.translate(2.6, -1.6); ctx.rotate(0.32 + f.a * 0.9); ctx.scale(0.86 * f.k, 0.86); wing(ctx, kind, t, true); ctx.restore();
+    ctx.save(); ctx.rotate(f.a); ctx.scale(f.k, 1); wing(ctx, kind, t, false); ctx.restore();
+    ctx.restore();
+  }
+  // De face ou de dos (l'œuf) : une aile de chaque côté, en miroir, qui battent ensemble. spread : de combien elles
+  // s'écartent du milieu du dos.
+  function wingsPair(ctx, s, x, y, u, spread, turn = 0) {
+    const kind = s.look?.ai | 0;
+    if (!kind || !WINGS[kind]) return;
+    const f = flapOf(s, kind);
+    const t = s.t || 0;
+    for (const d of [-1, 1]) {
+      ctx.save();
+      ctx.translate(x + d * spread + turn * 2, y);
+      // L'aile s'ouvre vers x < 0 : à droite, on la retourne. Celle du côté où l'on regarde est un peu raccourcie.
+      ctx.scale(-d * u * (1 - d * turn * 0.18), u);
+      ctx.rotate(0.1 + f.a);
+      wing(ctx, kind, t, false);
+      ctx.restore();
+    }
+  }
+
+  window.WorldGear = { PACKS, SHOW, NECKS, NECK_COLORS, WINGS, shown, pack, strap, packBack, neck, wings, wingsPair };
 })();

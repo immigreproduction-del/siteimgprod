@@ -994,7 +994,14 @@
         ctx.stroke();
       }
     };
+    // Les sourcils et le détail de la bouche choisis (tete.js), à l'échelle de l'œuf.
+    const Head = window.WorldHead;
+    const headS = { look, t: time, pose: "idle", sleep: sleepy > 0.85 };
+    const browE = [[left, eyeY, ex, ey], [right, eyeY, ex, ey]];
+    const ownBrows = (emo) => Head?.brows(ctx, headS, browE, { emo, front: true, k: 1.15, soft: sleepy > 0.5 });
+    const extra = () => Head?.mouth(ctx, headS, { a: [mouthX - w * 0.1, mouthY - 1], b: [mouthX + w * 0.1, mouthY - 1], c: [mouthX, mouthY + h * 0.07], k: 1.25, mid: 0.5, mole: [mouthX + w * 0.17, mouthY - 3.5] });
     const brows = (angle, lift = 0) => {
+      if (look.sb) { ownBrows(angle > 0 ? 1 : angle < 0 ? -1 : 2); return; }
       ctx.lineWidth = 2.2;
       ctx.strokeStyle = INK;
       for (const [x, side] of [[left, -1], [right, 1]]) {
@@ -1151,7 +1158,10 @@
       default:
         eyeStyle();
         mouth("smile");
+        if (look.bo) extra();
     }
+    if (look.sb && ![3, 5, 6].includes(expression)) ownBrows(0);
+    if (look.bo === 6 && expression >= 0 && expression <= 11) extra();
   }
 
   // Cils au coin extérieur d'un œil (d : -1 à gauche, 1 à droite). how : "up" (œil fermé ^), "down"
@@ -1790,6 +1800,9 @@
     const pose = body.climb && !body.aisle ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? (body.gear === "luge" ? "sit" : "slide") : body.dance && grounded ? "dance" : "";
     // En dansant, tout suit le même tempo (deux temps par seconde, environ 120 BPM).
     const beat = time * Math.PI * 4;
+    // La danse choisie (look.dn, voir persos.js) : 0 la sienne, 1 le robot, 2 le disco, 3 la rave.
+    const dn = pose === "dance" ? (look?.dn | 0) : 0;
+    const tick = Math.floor(beat / Math.PI) % 4, swap = Math.floor(beat / (Math.PI * 2)) % 2, pump = Math.abs(Math.sin(beat));
 
     // Étirement / écrasement.
     let stretch = 1;
@@ -1803,18 +1816,18 @@
     // Affamé ou assoiffé : le dos s'affaisse, et la respiration pèse.
     const tired = person.tier || 0;
     if (tired && pose !== "dance") stretch -= [0, 0.08, 0.17, 0.26][tired] + Math.sin(anim.breath * 1.6) * 0.02 * tired;
-    if (pose === "dance") stretch += Math.cos(beat) * 0.06;
+    if (pose === "dance") stretch += [Math.cos(beat) * 0.06, 0, Math.cos(beat) * 0.04, (pump - 0.5) * 0.14][dn];
     const squashX = 1 / Math.sqrt(stretch);
 
     const phase = pose === "climb" ? anim.climb : anim.walk;
-    const bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? Math.abs(Math.sin(beat / 2)) * 5 : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
+    const bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? [Math.abs(Math.sin(beat / 2)) * 5, [0, 2, 0, 3][tick], Math.abs(Math.sin(beat / 2)) * 2.5, pump * 7][dn] : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
     // En grimpant, on est vu de dos et on se dandine d'une prise à l'autre.
     const back = pose === "climb";
     const lean = pose === "climb" ? Math.sin(phase) * 0.06
       : pose === "sit" ? 0
       : pose === "swim" ? clamp(body.vx / 170, -1, 1) * 0.18
       : pose === "slide" ? -Math.sign(body.vx) * 0.22
-      : pose === "dance" ? Math.sin(beat / 2) * 0.17
+      : pose === "dance" ? [Math.sin(beat / 2) * 0.17, [0.09, -0.09, 0, 0.05][tick], Math.sin(beat / 2) * 0.24, Math.sin(beat) * 0.03][dn]
       : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.16, 0.36, 0.55][person.tier] + Math.sin(time * 1.7) * 0.04 * person.tier + (person.tier === 3 ? Math.sin(time * 23) * 0.02 : 0) : 0);
 
     const emote = person.emote && now < person.emote.until ? person.emote.e : -1;
@@ -1857,7 +1870,9 @@
       else if (pose === "swim") { fx = side * 7 - turn * 3; lift = 3 + Math.sin(time * 11 + other) * 3; }
       else if (pose === "sit") { fx = side * 5 + turn * 11; lift = 5; }
       else if (pose === "slide") { fx = side * 6 + turn * 10; lift = 4; }
-      else if (pose === "dance") { fx = side * 9 + Math.sin(beat / 2) * 4; lift = Math.max(0, Math.sin(beat / 2 + other)) * 7; }
+      else if (pose === "dance" && dn === 1) { fx = side * 9; lift = tick === (side > 0 ? 1 : 0) ? 4 : 0; }
+      else if (pose === "dance" && dn === 3) { fx = side * 8; lift = 0; }
+      else if (pose === "dance") { fx = side * 9 + Math.sin(beat / 2) * (dn === 2 ? 6 : 4); lift = Math.max(0, Math.sin(beat / 2 + other)) * (dn === 2 ? 4 : 7); }
       else {
         const swing = grounded ? Math.sin(phase + other) : 0;
         lift = grounded ? Math.max(0, Math.cos(phase + other)) * 4 * clamp(speed, 0, 1) : 3;
@@ -1898,8 +1913,14 @@
     // voit en entier, posé sur l'œuf.
     const Gear = window.WorldGear;
     const packed = Gear?.shown(look);
+    // Les cheveux (tete.js) sur le haut de l'œuf, vu de face : la raie suit le regard ; de dos, tout l'arrière.
+    const Head = window.WorldHead;
+    const hairP = { H: head, skull: (c) => egg(c, cx, cy, BODY_W, BODY_H), browY: cy - BODY_H * 0.1 - BODY_W * 0.16 * 1.45, front: true, fx: look1 * 0.5, backView: back, covers: (h) => Head.HAT_COVER.has(h) };
+    const hairDo = (layer) => { if (look?.hr) Head?.hair(ctx, ps, hairP, layer); };
     if (!back) {
       tail();
+      // Les ailes, de face : une de chaque côté, qui dépassent derrière l'œuf.
+      Gear?.wingsPair(ctx, ps, cx, cy - BODY_H * 0.06, 1.08, BODY_W * 0.36, turn);
       if (packed) {
         ctx.save();
         ctx.scale(holdSide, 1);
@@ -1907,6 +1928,7 @@
         ctx.restore();
       }
       Parts?.back(ctx, ps, head, color);
+      hairDo("back");
     }
 
     // Bras : petits moignons qui balancent. Vu de dos (grimpe), ils passent devant le corps et
@@ -1923,7 +1945,11 @@
       if (pose === "climb") angle = -side * (Math.PI - 0.32 + reach * 0.16);
       else if (pose === "swim") angle = -side * (1.2 + Math.sin(time * 7 + (side > 0 ? 0 : Math.PI)) * 0.8);
       else if (pose === "slide") angle = -side * 2.6 + Math.sin(time * 20) * 0.08;
-      // Danse : les bras en l'air, l'un après l'autre.
+      // Danse : la sienne (les bras en l'air, l'un après l'autre), le robot (des équerres, une pose par temps), le disco
+      // (un bras pointé vers le ciel, l'autre en bas, puis on change), la rave (les deux bras qui pompent au-dessus).
+      else if (pose === "dance" && dn === 1) angle = -side * (side > 0 ? [1.57, 0.25, 1.57, 2.45] : [0.25, 1.57, 1.57, 0.25])[tick];
+      else if (pose === "dance" && dn === 2) angle = -side * ((side > 0) === (swap === 0) ? 2.45 : 0.3);
+      else if (pose === "dance" && dn === 3) angle = -side * (2.55 - pump * 0.95);
       else if (pose === "dance") angle = -side * (2.05 + Math.sin(beat / 2 + (side > 0 ? 0 : Math.PI)) * 0.75);
       else if (pose === "sit") angle = holds ? -side * 1.15 : side * (0.55 + wave);
       else {
@@ -2007,6 +2033,11 @@
 
     if (back) {
       Parts?.back(ctx, ps, head, color);
+      // De dos, la calotte d'abord, puis ce qui pend par-dessus (queue de cheval, couettes, carré).
+      hairDo("front");
+      hairDo("back");
+      // De dos, les ailes sortent du milieu du dos, par-dessus l'œuf.
+      Gear?.wingsPair(ctx, ps, cx, cy - BODY_H * 0.14, 1.05, BODY_W * 0.08, 0);
       if (packed) Gear.packBack(ctx, ps, cx, cy + BODY_H * 0.08, BODY_W * 0.7);
       tail();
       drawHat(ctx, look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, 0, time, true);
@@ -2020,6 +2051,7 @@
         Gear.strap(ctx, ps, [x + side * 2.6, cy - BODY_H * 0.2, x + side * 0.4, cy - BODY_H * 0.08, x + side * 0.2, cy + BODY_H * 0.06, x + side * 0.4, cy + BODY_H * 0.17, x + side * 2.4, cy + BODY_H * 0.28], 2.6);
       }
       Gear?.neck(ctx, ps, { x: cx + look1 * 0.4, y: cy + BODY_H * 0.23, drop: 11, w: BODY_W * 0.42, f: cx + look1 * 0.9, sag: 3, u: 1.6, front: true, clip: (c) => egg(c, cx, cy, BODY_W, BODY_H) });
+      hairDo("front");
       Parts?.front(ctx, ps, head, color);
       drawHat(ctx, look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, turn, time);
       if (drink) arms(true);
@@ -2034,7 +2066,8 @@
 
   const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10, 4, 4, 12, 23, 26, 14, 18][hat] || 0;
   // Ce qui dépasse du crâne de l'œuf : le chapeau ou des oreilles hautes.
-  const crownHeight = (look) => Math.max(hatHeight(look?.h || 0), (window.WorldParts?.rise(look) || 0) * BODY_W / 40);
+  const crownHeight = (look) => Math.max(hatHeight(look?.h || 0), (window.WorldParts?.rise(look) || 0) * BODY_W / 40,
+    window.WorldHead && !window.WorldHead.HAT_COVER.has(look?.h || 0) ? window.WorldHead.hairUp(look) * BODY_W / 40 : 0);
 
   // Un verre en main (pas en grimpant, en nageant ni sur un toboggan). Une gorgée toutes les 9 s (le
   // verre se penche vers la bouche), bras levé quand on trinque.
