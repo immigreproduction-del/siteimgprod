@@ -1004,7 +1004,7 @@
       // Les cheveux : un dôme rond qui avale la pointe de la goutte (collée à la pointe, la calotte ferait un cône), et
       // suit ses écrasements et son balancement.
       const dome = { x: g.tip * 0.55, y: -28.5, rx: 15.5, ry: 15.5 };
-      const HP = { H: dome, skull: (c) => { c.beginPath(); c.ellipse(dome.x, dome.y, dome.rx, dome.ry, 0, 0, TAU); }, browY: -28 };
+      const HP = { H: dome, skull: (c) => { c.beginPath(); c.ellipse(dome.x, dome.y, dome.rx, dome.ry, 0, 0, TAU); }, browY: -28, vol: 0.85 };
       hairDo(ctx, s, HP, "back");
       dropPath(ctx, g.tip);
       const fill = ctx.createLinearGradient(0, -44, 0, 0);
@@ -1293,7 +1293,7 @@
     const H = { x: 0, y: 0, rx: 12, ry: 10.6, E: [[-1.6, -0.6, 3, 3.7], [6.4, -0.6, 3.6, 4.3]], mouth: [4.4, 5.2, 1.8] };
     const flick = o.ears || 0;
     // Sa grosse tête ronde : des cheveux légers, entre les oreilles ; sa mèche à elle disparaît sous une coiffure.
-    const HP = { H, skull: (c) => { c.beginPath(); c.ellipse(0, 0, 12, 10.6, 0, 0, TAU); }, browY: -6, vol: 0.8 };
+    const HP = { H, skull: (c) => { c.beginPath(); c.ellipse(0, 0, 12, 10.6, 0, 0, TAU); }, browY: -7.2, vol: 0.8 };
     hairDo(ctx, s, HP, "back");
     if (!s.look.o) { ear(-5.8, -8.2, -0.32 - flick, tint(fur, -0.1)); ear(5.2, -9, 0.3 + flick * 0.5, fur); }
     else parts().back(ctx, s, H, fur);
