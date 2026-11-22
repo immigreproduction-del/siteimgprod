@@ -852,7 +852,7 @@
     ctx.lineJoin = "round";
 
     // Cils au coin extérieur de l'œil (si l'apparence en a).
-    const eyeLashes = (x, how) => { if (look.l) lashes(ctx, x, eyeY, ex, ey, x < cx + look1 ? -1 : 1, how); };
+    const eyeLashes = (x, how, rx = ex, ry = ey, path = "") => { if (look.l) lashes(ctx, x, eyeY, rx, ry, x < cx + look1 ? -1 : 1, how, undefined, path); };
     const lineEye = (x, curve) => {
       ctx.beginPath();
       ctx.moveTo(x - ex, eyeY + curve);
@@ -956,7 +956,7 @@
         ctx.stroke();
       }
       ctx.restore();
-      eyeLashes(x, clamp(lid * 1.2 - 0.1, 0, 1));
+      eyeLashes(x, clamp(lid * 1.2 - 0.1, 0, 1), ex, ey, path);
     };
     const mouth = (kind) => {
       ctx.lineWidth = 2;
@@ -1184,29 +1184,8 @@
 
   // Cils au coin extérieur d'un œil (d : -1 à gauche, 1 à droite). how : "up" (œil fermé ^), "down"
   // (œil fermé ∪) ou la paupière (0 à 1) d'un œil ouvert.
-  function lashes(ctx, x, y, rx, ry, d, how, color = "#1a0f18") {
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(0.55, rx * 0.24);
-    const len = Math.max(1.4, rx * 0.72);
-    const line = (px, py, a, l) => { ctx.moveTo(px, py); ctx.lineTo(px + d * Math.cos(a) * l, py - Math.sin(a) * l); };
-    ctx.beginPath();
-    if (how === "up") { line(x + d * rx, y + ry * 0.35, 0.3, len); line(x + d * rx * 0.62, y - ry * 0.12, 0.95, len * 0.85); }
-    else if (how === "down") { line(x + d * rx * 0.95, y + ry * 0.05, -0.55, len * 0.9); line(x + d * rx * 0.55, y + ry * 0.33, -1.0, len * 0.75); }
-    else if (how > 0.15) {
-      const yy = y - ry + ry * 2 * how;
-      const hw = rx * Math.sqrt(Math.max(0, 1 - ((yy - y) / ry) ** 2));
-      line(x + d * hw, yy, 0.4, len);
-      line(x + d * hw * 0.55, yy, 0.95, len * 0.8);
-    } else {
-      for (let k = 0; k < 3; k += 1) {
-        const a = 0.18 + k * 0.42;
-        line(x + d * rx * Math.cos(a), y - ry * Math.sin(a), a + 0.5 - k * 0.1, len * (1 - k * 0.18));
-      }
-    }
-    ctx.stroke();
-    ctx.restore();
+  function lashes(ctx, x, y, rx, ry, d, how, color = "#1a0f18", path = "") {
+    window.WorldParts?.lashes?.(ctx, x, y, rx, ry, d, how, color, path);
   }
 
   // ---------- Chapeaux ----------

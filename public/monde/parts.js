@@ -96,6 +96,60 @@
     } else ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
     ctx.closePath();
   }
+  // Cils au coin extérieur d'un œil (d : -1 à gauche, 1 à droite), plantés sur son vrai contour (path : la forme
+  // choisie, ovale sinon). how : "up" (œil fermé ^), "down" (œil fermé ∪) ou la paupière (0 à 1) d'un œil ouvert.
+  let probe = null;
+  function lashes(ctx, x, y, rx, ry, d, how, color = "#1a0f18", path = "") {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(0.55, rx * 0.24);
+    const L = Math.max(1.4, rx * 0.72);
+    // Un cil : du point (px, py), vers l'angle a (0 vers l'extérieur, π/2 vers le haut).
+    const line = (px, py, a, len) => { ctx.moveTo(px, py); ctx.lineTo(px + d * Math.cos(a) * len, py - Math.sin(a) * len); };
+    // Le contour réel de la forme, tracé à part (centré en 0, 0) et sondé point par point.
+    let reach = null;
+    if (path && typeof how !== "string") {
+      probe ||= document.createElement("canvas").getContext("2d");
+      shapePath(probe, path, 0, 0, rx, ry, d);
+      const inside = (px, py) => probe.isPointInPath(px, py);
+      // Jusqu'où on reste dans l'œil en partant de (sx, sy) vers (ux, uy) ; null si le départ est déjà dehors.
+      reach = (sx, sy, ux, uy) => {
+        if (!inside(sx, sy)) return null;
+        let lo = 0, hi = Math.max(rx, ry) * 3;
+        for (let i = 0; i < 14; i += 1) { const m = (lo + hi) / 2; if (inside(sx + ux * m, sy + uy * m)) lo = m; else hi = m; }
+        return lo;
+      };
+    }
+    // Le haut du contour à la distance X du milieu, côté extérieur (repère : x vers l'extérieur, y vers le haut).
+    const top = (X) => reach(d * X, 0, 0, -1);
+    const W = reach ? reach(0, 0, d, 0) : null;
+    ctx.beginPath();
+    if (how === "up") { line(x + d * rx, y + ry * 0.35, 0.3, L); line(x + d * rx * 0.62, y - ry * 0.12, 0.95, L * 0.85); }
+    else if (how === "down") { line(x + d * rx * 0.95, y + ry * 0.05, -0.55, L * 0.9); line(x + d * rx * 0.55, y + ry * 0.33, -1.0, L * 0.75); }
+    else if (how > 0.15) {
+      // Paupière mi-close : les cils partent du bout de la paupière, là où elle touche le contour.
+      const yy = y - ry + ry * 2 * how;
+      let hw = reach ? reach(0, yy - y, d, 0) : null;
+      if (hw == null) hw = rx * Math.sqrt(Math.max(0, 1 - ((yy - y) / ry) ** 2));
+      if (hw > rx * 0.12) { line(x + d * hw * 0.92, yy, 0.72, L * 0.9); line(x + d * hw * 0.55, yy, 1.12, L * 0.8); }
+    } else {
+      for (let k = 0; k < 3; k += 1) {
+        const a = 0.18 + k * 0.42, tilt = 0.5 - k * 0.1;
+        // Sur une forme : à la même place qu'en ovale (vers le coin extérieur), posé sur le haut du vrai contour.
+        const X = W ? W * Math.cos(a) : 0, Y = W ? top(X) : null;
+        if (Y == null) { line(x + d * rx * Math.cos(a), y - ry * Math.sin(a), a + tilt, L * (1 - k * 0.18)); continue; }
+        // Le cil sort perpendiculaire au contour à cet endroit (lissé, pour les pointes de l'étoile), penché vers
+        // l'extérieur comme sur un œil rond.
+        const dx = W * 0.12, y0 = top(X - dx), y1 = top(Math.min(X + dx, W * 0.995));
+        let n = Math.PI / 2;
+        if (y0 != null && y1 != null) n = Math.atan2(Math.min(X + dx, W * 0.995) - (X - dx), -(y1 - y0));
+        line(x + d * X, y - Y, Math.min(1.45, (n + a) / 2 + tilt), L * (1 - k * 0.18));
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
   // Ce qui dépasse du contour : le trait d'eye-liner au coin des yeux de chat.
   function shapeExtra(ctx, path, x, y, rx, ry, d, ink, lw) {
     if (path !== "cat") return;
@@ -648,5 +702,6 @@
     eyeShape,
     shapePath,
     shapeExtra,
+    lashes,
   };
 })();

@@ -112,19 +112,7 @@
     ctx.lineWidth = Math.max(0.5, rx * 0.2); ctx.strokeStyle = color; ctx.stroke();
   }
   // Cils au coin extérieur (d : -1 à gauche, 1 à droite). how : "up" (œil fermé ^), "down" (œil fermé ∪) ou la paupière d'un œil ouvert.
-  function lashes(ctx, x, y, rx, ry, d, how, color = "#1a0f18") {
-    ctx.save(); ctx.lineCap = "round"; ctx.strokeStyle = color; ctx.lineWidth = Math.max(0.55, rx * 0.24);
-    const L = Math.max(1.4, rx * 0.72);
-    const line = (px, py, a, len) => { ctx.moveTo(px, py); ctx.lineTo(px + d * Math.cos(a) * len, py - Math.sin(a) * len); };
-    ctx.beginPath();
-    if (how === "up") { line(x + d * rx, y + ry * 0.35, 0.3, L); line(x + d * rx * 0.62, y - ry * 0.12, 0.95, L * 0.85); }
-    else if (how === "down") { line(x + d * rx * 0.95, y + ry * 0.05, -0.55, L * 0.9); line(x + d * rx * 0.55, y + ry * 0.33, -1.0, L * 0.75); }
-    else if (how > 0.15) {
-      const yy = y - ry + ry * 2 * how, hw = rx * Math.sqrt(Math.max(0, 1 - ((yy - y) / ry) ** 2));
-      line(x + d * hw, yy, 0.4, L); line(x + d * hw * 0.55, yy, 0.95, L * 0.8);
-    } else for (let k = 0; k < 3; k++) { const a = 0.18 + k * 0.42; line(x + d * rx * Math.cos(a), y - ry * Math.sin(a), a + 0.5 - k * 0.1, L * (1 - k * 0.18)); }
-    ctx.stroke(); ctx.restore();
-  }
+  function lashes(ctx, x, y, rx, ry, d, how, color = "#1a0f18", path = "") { window.WorldParts?.lashes?.(ctx, x, y, rx, ry, d, how, color, path); }
   // Un œil. o.mode : smiley (heart, coin, laugh, shut, sad, sleep, spiral, shock, angry) ; o.mal : paupière malicieuse ;
   // o.lash : cils ; o.out : côté extérieur ; kind : round (défaut), slit (chat), bar (chèvre), kawaii, ghost et bead (tout noirs).
   function eye(ctx, x, y, rx, ry, o) {
@@ -201,7 +189,13 @@
     if (lid > 0.05) {
       // Paupière : en colère, elle penche vers le nez.
       const yy = y - ry + ry * 2 * lid, hw = rx * Math.sqrt(Math.max(0, 1 - ((yy - y) / ry) ** 2)), tilt = m === "angry" ? ry * 0.3 * d : 0;
-      ctx.moveTo(x - hw, yy + tilt); ctx.lineTo(x + hw, yy - tilt);
+      if (o.shape) {
+        // Sur une forme, le trait de paupière s'arrête à son contour (cœur, étoile, demi-lune…).
+        ctx.save(); body(); ctx.clip(); ctx.beginPath();
+        ctx.moveTo(x - rx * 1.6, yy + tilt * 1.6); ctx.lineTo(x + rx * 1.6, yy - tilt * 1.6);
+        ctx.lineCap = "round"; ctx.lineWidth = Math.max(0.9, rx * 0.36); ctx.strokeStyle = ink; ctx.stroke();
+        ctx.restore(); ctx.beginPath();
+      } else { ctx.moveTo(x - hw, yy + tilt); ctx.lineTo(x + hw, yy - tilt); }
     } else if (!o.shape) ctx.ellipse(x, y, rx, ry, 0, Math.PI * 1.1, Math.PI * 1.9);
     else {
       // Le trait épais du haut suit la forme : le contour, gardé au-dessus du milieu de l'œil.
@@ -212,7 +206,7 @@
       ctx.beginPath();
     }
     ctx.lineCap = "round"; ctx.lineWidth = Math.max(0.9, rx * 0.36); ctx.strokeStyle = ink; ctx.stroke();
-    if (o.lash) lashes(ctx, x, y, rx, ry, d, lid);
+    if (o.lash) lashes(ctx, x, y, rx, ry, d, lid, undefined, o.shape || "");
   }
   // Bouche d'un smiley, centrée en (x, y), demi-largeur w.
   function mouth(ctx, kind, x, y, w, t, ink = "#3a1626") {
