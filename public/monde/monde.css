@@ -172,6 +172,11 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-gestes button { width: 58px; height: 58px; align-content: center; gap: 3px; }
 .monde-gestes span { font-size: 24px; line-height: 1; }
 .monde-gestes small { color: var(--muted); font-size: 10px; font-weight: 800; }
+/* Le choix de la danse, au-dessus du bouton Danser : la danse choisie est entourée. */
+.monde-danses { grid-template-columns: repeat(5, 58px); }
+.monde-danses button[hidden] { display: none; }
+.monde-danses button[aria-pressed="true"] { border-color: rgba(141, 92, 255, .8); background: rgba(141, 92, 255, .22); }
+.monde-danses button[aria-pressed="true"] small { color: #f1e9ff; }
 
 /* La soundboard : les sons, puis les pastilles qui se rechargent (le titre « Sons » est caché). */
 .monde-board { display: flex; align-items: center; gap: 8px; padding-left: 6px; border-left: 1px solid var(--line); }

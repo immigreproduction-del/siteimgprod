@@ -1200,8 +1200,9 @@
       if (body.climb && !body.aisle) anim.climb += (Math.abs(body.vy) + Math.abs(body.vx)) * dt * 0.06;
       if (Math.abs(body.vx) < 5 && deep < 5 && body.ground) anim.walk += (Math.round(anim.walk / Math.PI) * Math.PI - anim.walk) * Math.min(1, dt * 12);
       anim.turn += (body.d - anim.turn) * Math.min(1, dt * 14);
-      // Hors saison, le bonnet de Noël n'existe pas : on le retire à celui qui le portait encore.
-      if (person.isMe && person.look?.h === 14 && Fete?.season() !== "noel") {
+      // Hors saison, le bonnet de Noël n'existe pas : on le retire à celui qui le portait encore. Les chapeaux
+      // d'Halloween (12, 13) ne se portent plus du tout.
+      if (person.isMe && ((person.look?.h === 14 && Fete?.season() !== "noel") || person.look?.h === 12 || person.look?.h === 13)) {
         world.look = { ...world.look, h: 0 };
         saveLook();
         person.look = world.look;
@@ -1969,7 +1970,7 @@
     danceButton.title = "Danser (0)";
     danceButton.setAttribute("aria-label", "Danser");
     danceButton.append(icon((surface) => Art.drawDanceIcon(surface, 32, 32, 26)));
-    danceButton.addEventListener("click", dance);
+    if (!window.WorldPersos?.DANCES) danceButton.addEventListener("click", dance);
     toggle.before(danceButton);
     toggle.append(icon((surface) => Art.drawEmoteIcon(surface, 0, 32, 32, 26)));
     // Les petits menus (smileys, gestes) : un seul ouvert à la fois ; un clic ailleurs ou Échap les referme.
@@ -1986,6 +1987,64 @@
       button.addEventListener("click", () => openMenu(panel, panel.hidden));
     };
     addMenu(toggle, menu);
+    // Danser : le bouton ouvre le choix de la danse (la sienne, le robot, le disco, la rave) ; en choisir une la lance
+    // tout de suite. 0 au clavier danse toujours directement (avec la dernière choisie). Sur téléphone, les danses sont
+    // déjà affichées dans le panneau : le bouton danse directement.
+    const Dances = window.WorldPersos?.DANCES;
+    if (Dances) {
+      const ICONS = ["✨", "🤖", "🪩", "⚡"];
+      const danceMenu = document.createElement("div");
+      danceMenu.className = "monde-emotes monde-gestes monde-danses monde-panel";
+      danceMenu.setAttribute("role", "group");
+      danceMenu.setAttribute("aria-label", "Danses");
+      danceMenu.hidden = true;
+      const choices = Dances.map((item, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.title = index ? `Danser : ${item.label.toLowerCase()}` : "Danser à sa façon";
+        button.setAttribute("aria-label", button.title);
+        const emoji = document.createElement("span");
+        emoji.textContent = ICONS[index] || "♪";
+        const tag = document.createElement("small");
+        tag.textContent = item.short;
+        button.append(emoji, tag);
+        button.addEventListener("click", () => {
+          if ((world.look.dn | 0) !== index) window.WorldLook.set({ dn: index });
+          if (!world.me?.body?.dance) dance();
+          mark();
+          openMenu(null);
+        });
+        danceMenu.append(button);
+        return button;
+      });
+      const mark = () => choices.forEach((button, index) => button.setAttribute("aria-pressed", String((world.look.dn | 0) === index)));
+      mark();
+      const stop = document.createElement("button");
+      stop.type = "button";
+      stop.title = "Arrêter de danser (0)";
+      stop.setAttribute("aria-label", "Arrêter de danser");
+      const stopIcon = document.createElement("span");
+      stopIcon.textContent = "✋";
+      const stopTag = document.createElement("small");
+      stopTag.textContent = "Stop";
+      stop.append(stopIcon, stopTag);
+      stop.addEventListener("click", () => { if (world.me?.body?.dance) dance(); openMenu(null); });
+      danceMenu.append(stop);
+      danceButton.title = "Danser (0 : danser tout de suite)";
+      danceButton.setAttribute("aria-haspopup", "true");
+      danceButton.after(danceMenu);
+      menus.push([danceButton, danceMenu]);
+      danceButton.addEventListener("click", () => {
+        if (document.documentElement.classList.contains("is-phone")) return dance();
+        const opening = danceMenu.hidden;
+        if (opening) {
+          // La danse choisie est marquée ; « Stop » seulement pendant qu'on danse.
+          mark();
+          stop.hidden = !world.me?.body?.dance;
+        }
+        openMenu(danceMenu, opening);
+      });
+    }
     document.addEventListener("pointerdown", (event) => {
       if (!menus.some(([button, panel]) => !panel.hidden && (panel.contains(event.target) || button.contains(event.target)))) openMenu(null);
     });
@@ -2063,6 +2122,10 @@
       const zoom = (tall ? Math.min(3.4, (target.height - room * 1.8) / tall) : 3.4) * target.width / 300;
       c.setTransform(zoom, 0, 0, zoom, 0, 0);
       fake.body.ground = {};
+      // Le perso est refait à chaque image : sa respiration suit l'horloge (au hasard, l'œuf tremblotait d'une image à
+      // l'autre), et il cligne des yeux de temps en temps.
+      fake.anim.breath = now / 1000;
+      fake.anim.blinkUntil = now % 4000 > 3860 ? now + 1 : 0;
       if (how === "dance") fake.body.dance = true;
       if (how === "walk") { fake.body.vx = 230; fake.anim.walk = now / 1000 * 10; }
       Art.drawCharacter(c, fake, target.width / 2 / zoom, (target.height - room) / zoom, now);
@@ -2095,7 +2158,9 @@
         button.dataset.value = String(value);
         button.title = item.label;
         button.setAttribute("aria-label", item.label);
-        // Un objet de saison (le bonnet de Noël) n'est proposé que pendant sa saison.
+        // Un objet retiré (les chapeaux d'Halloween) n'est plus proposé ; un objet de saison (le bonnet de Noël),
+        // seulement pendant sa saison.
+        if (item.gone) return;
         if (item.season) { button.dataset.season = item.season; button.hidden = Fete?.season() !== item.season; }
         if (item.color) button.style.setProperty("--swatch", item.color);
         else button.textContent = item.short || item.label;
@@ -2121,10 +2186,10 @@
       // La tête (tete.js) : les cheveux posés sur le crâne de chaque perso, les sourcils, un détail à la bouche.
       ...(Head ? [
         ["Cheveux", [["hr", Head.HAIRS, "COIFFURE"], ["hc", Head.HAIR_COLORS, "LEUR COULEUR"]]],
-        ["Sourcils", [["sb", Head.BROWS, "SOURCILS"]]],
+        ["Sourcils", [["sb", Head.BROWS, "SOURCILS"], ["bc", Head.BROW_COLORS, "LEUR COULEUR"]]],
         ["Bouche", [["bo", Head.MOUTHS, "UN DÉTAIL"]]],
       ] : []),
-      ["Chapeau", [["h", Art.HATS, "CHAPEAU"]]],
+      ["Chapeau", [["h", Art.HATS, "CHAPEAU"], ...(Art.HAT_COLORS ? [["hk", Art.HAT_COLORS, "SA COULEUR"]] : [])]],
       // Le sac à dos (c'est l'inventaire : on choisit de le montrer ou non), les ailes à la place, et ce qu'on porte
       // au cou (equipement.js).
       ...(Gear ? [
@@ -2132,8 +2197,7 @@
         ["Ailes", [["ai", Gear.WINGS, "AILES (À LA PLACE DU SAC)"]]],
         ["Cou", [["k", Gear.NECKS, "AU COU"], ["kc", Gear.NECK_COLORS, "SA COULEUR"]]],
       ] : []),
-      // La danse : chacun la danse avec son corps (persos.js) ; « Danse » dans l'aperçu pour la voir.
-      ...(window.WorldPersos?.DANCES ? [["Danse", [["dn", window.WorldPersos.DANCES, "SA DANSE"]]]] : []),
+      // La danse se choisit au bouton Danser (à côté du tchat) ; « Danse » dans l'aperçu montre celle qu'on a choisie.
       // La couleur du pseudo, au-dessus du perso et dans le tchat (le petit téléphone des joueurs sur mobile la prend aussi).
       ["Pseudo", [["pc", Art.NAME_COLORS || [], "COULEUR DU PSEUDO"]]],
     ];
@@ -2183,7 +2247,7 @@
         for (const [key, items] of groups) {
           // La couleur du pseudo reste celle qu'on a choisie.
           if (key === "pc") continue;
-          const choices = items.map((item, index) => item.value ?? index).filter((value, index) => !items[index].season);
+          const choices = items.map((item, index) => item.value ?? index).filter((value, index) => !items[index].season && !items[index].gone);
           // Un peu de retenue : la moitié du temps, pas d'oreilles, de nez, de queue, d'accessoire ni de chapeau en plus.
           const plain = ["o", "n", "q", "a", "h", "hr", "sb", "bo", "ai"].includes(key) && Math.random() < 0.5;
           if (choices.length) look[key] = plain ? 0 : choices[Math.floor(Math.random() * choices.length)];

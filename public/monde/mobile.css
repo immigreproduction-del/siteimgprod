@@ -83,6 +83,7 @@ html.is-phone .monde-side > .monde-dance canvas { width: 30px; height: 30px; }
 html.is-phone .monde.m-emotes .monde-side .monde-emotes { position: static; display: grid !important; width: 100%; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; padding: 0; border: 0; background: none; box-shadow: none; animation: none; }
 html.is-phone .monde-side .monde-emotes::before { grid-column: 1 / -1; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; content: "Smileys"; }
 html.is-phone .monde-side .monde-gestes::before { content: "Gestes · au joueur le plus proche"; }
+html.is-phone .monde-side .monde-danses::before { content: "Danses"; }
 html.is-phone .monde-side .monde-emotes button { width: auto; height: 54px; border-radius: 14px; background: var(--surface-2); }
 html.is-phone .monde-side .monde-emotes canvas { width: 34px; height: 34px; }
 html.is-phone .monde-side .monde-board { flex-wrap: wrap; width: 100%; gap: 8px; padding: 0; border: 0; }

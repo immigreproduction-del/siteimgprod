@@ -56,8 +56,9 @@
     { label: "Fleur", short: "🌸" },
     { label: "Auréole", short: "😇" },
     { label: "Haut-de-forme", short: "🎩" },
-    { label: "Chapeau de sorcière", short: "🧙" },
-    { label: "Citrouille", short: "🎃" },
+    // Plus proposés (gone) : gardés à leur place pour que les numéros des suivants ne bougent pas.
+    { label: "Chapeau de sorcière", short: "🧙", gone: true },
+    { label: "Citrouille", short: "🎃", gone: true },
     { label: "Bonnet de Noël", short: "🎅", season: "noel" },
   ];
   const EMOTES = [
@@ -1193,7 +1194,71 @@
 
   // ---------- Chapeaux ----------
 
+  // La couleur du chapeau (look.hk) : 0 sa couleur d'origine, sinon une teinte du nuancier. On repeint le chapeau tel
+  // qu'il est dessiné (ses ombres, ses reflets, son ruban) : chaque couleur garde sa clarté par rapport à la couleur
+  // principale du chapeau, mais prend la teinte choisie. Le blanc reste blanc, le trait noir reste noir.
+  const HAT_COLORS = [
+    { label: "Couleur d'origine", short: "Origine" },
+    { label: "Noir", color: "#2b2d36" }, { label: "Blanc", color: "#f1eee8" }, { label: "Gris", color: "#8e92a0" },
+    { label: "Rouge", color: "#e0383e" }, { label: "Orange", color: "#ff7a2e" }, { label: "Jaune", color: "#ffd23a" },
+    { label: "Vert", color: "#46b86a" }, { label: "Turquoise", color: "#2ec4b6" }, { label: "Bleu", color: "#3f7fe0" },
+    { label: "Violet", color: "#8a5ad8" }, { label: "Rose", color: "#ff6fae" }, { label: "Marron", color: "#8a5634" },
+    { label: "Doré", color: "#e0a82a" },
+  ];
+  // La couleur principale de chaque chapeau, celle qui prend exactement la teinte choisie.
+  const HAT_BASE = { 1: "#ff3d7f", 2: "#ff6a3d", 3: "#8e69ff", 4: "#50d2a0", 5: "#ffb81f", 6: "#5c6474", 7: "#e5484d", 8: "#ff5c8a", 9: "#ffc2da", 10: "#ffd84a", 11: "#2b2f3a", 14: "#d8303a" };
+  const toHsl = (hex) => {
+    const n = parseInt(hex.slice(1, 7).padEnd(6, "0"), 16);
+    const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    if (!d) return [0, 0, l];
+    const s = d / (1 - Math.abs(2 * l - 1));
+    const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h * 60, s, l];
+  };
+  const fromHsl = (h, s, l) => {
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return `#${[r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, "0")).join("")}`;
+  };
+  const hatCache = new Map();
+  function hatPaint(ctx, look) {
+    const hat = look?.h | 0, pick = HAT_COLORS[look?.hk | 0];
+    if (!hat || !pick?.color || !HAT_BASE[hat]) return ctx;
+    const [th, ts, tl] = toHsl(pick.color), [, bs, bl] = toHsl(HAT_BASE[hat]);
+    const map = (c) => {
+      if (typeof c !== "string" || c[0] !== "#" || c === INK) return c;
+      const key = `${hat}|${look.hk}|${c}`;
+      let out = hatCache.get(key);
+      if (!out) {
+        const [, s, l] = toHsl(c);
+        // Le blanc (pompon, reflets) et les gris très pâles restent tels quels ; le reste prend la teinte choisie.
+        const keep = s < 0.12 && l > 0.85 && bs > 0.12;
+        const nl = Math.min(0.97, Math.max(0.05, l + (tl - bl) * (l < bl ? l / Math.max(bl, 0.05) : (1 - l) / Math.max(1 - bl, 0.05))));
+        out = keep ? c : fromHsl(th, ts < 0.08 ? ts : Math.min(1, ts * (0.75 + 0.25 * Math.min(1, s / Math.max(bs, 0.05)))), nl);
+        hatCache.set(key, out);
+      }
+      return out;
+    };
+    return new Proxy(ctx, {
+      get(target, key) {
+        if (key === "createLinearGradient" || key === "createRadialGradient") {
+          return (...args) => { const g = target[key](...args); return { gradient: g, addColorStop: (o, c) => g.addColorStop(o, map(c)) }; };
+        }
+        const value = target[key];
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+      set(target, key, value) {
+        if (key === "fillStyle" || key === "strokeStyle" || key === "shadowColor") value = value?.gradient || map(value);
+        target[key] = value;
+        return true;
+      },
+    });
+  }
+
   function drawHat(ctx, hat, cx, top, w, color, turn, time, back = false) {
+    // Les chapeaux d'Halloween ne se portent plus (la sorcière et la citrouille restent au décor de la fête).
+    if (hat === 12 || hat === 13) return;
     ctx.lineWidth = 2.2;
     ctx.strokeStyle = INK;
     ctx.lineJoin = "round";
@@ -2040,7 +2105,7 @@
       Gear?.wingsPair(ctx, ps, cx, cy - BODY_H * 0.14, 1.05, BODY_W * 0.08, 0);
       if (packed) Gear.packBack(ctx, ps, cx, cy + BODY_H * 0.08, BODY_W * 0.7);
       tail();
-      drawHat(ctx, look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, 0, time, true);
+      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, 0, time, true);
       arms();
     } else {
       const blink = performance.now() < anim.blinkUntil;
@@ -2053,7 +2118,7 @@
       Gear?.neck(ctx, ps, { x: cx + look1 * 0.4, y: cy + BODY_H * 0.23, drop: 11, w: BODY_W * 0.42, f: cx + look1 * 0.9, sag: 3, u: 1.6, front: true, clip: (c) => egg(c, cx, cy, BODY_W, BODY_H) });
       hairDo("front");
       Parts?.front(ctx, ps, head, color);
-      drawHat(ctx, look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, turn, time);
+      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2, BODY_W, color, turn, time);
       if (drink) arms(true);
     }
     ctx.restore();
@@ -2064,7 +2129,7 @@
     if (emote >= 0) drawEmoteFx(ctx, emote, x, y - (FEET + BODY_H * stretch + 8 + crownHeight(look)) * SCALE, BODY_W * SCALE, time, emoteAge);
   }
 
-  const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10, 4, 4, 12, 23, 26, 14, 18][hat] || 0;
+  const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10, 4, 4, 12, 23, 0, 0, 18][hat] || 0;
   // Ce qui dépasse du crâne de l'œuf : le chapeau ou des oreilles hautes.
   const crownHeight = (look) => Math.max(hatHeight(look?.h || 0), (window.WorldParts?.rise(look) || 0) * BODY_W / 40,
     window.WorldHead && !window.WorldHead.HAT_COVER.has(look?.h || 0) ? window.WorldHead.hairUp(look) * BODY_W / 40 : 0);
@@ -2515,5 +2580,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
+  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK };
 })();

@@ -297,8 +297,8 @@
   // ---------------------------------------------------------------- chapeaux et accessoires de tête
   // Dessinés de trois quarts, le visage vers la droite, dans des unités où la tête fait 40 de large :
   // A = { x, y : le haut de la tête, w : sa largeur, ear : l'oreille visible, mouth : la bouche } (coordonnées du perso).
-  const HAT_UP = [0, 3, 7, 19, 11, 10, 26, 11, 4, 4, 13, 27, 35, 22, 24];   // hauteur au-dessus du crâne (unités du chapeau)
-  const HAT_COVER = new Set([2, 3, 4, 5, 6, 11, 12, 13, 14]);              // ceux qui cachent une mèche, une antenne...
+  const HAT_UP = [0, 3, 7, 19, 11, 10, 26, 11, 4, 4, 13, 27, 0, 0, 24];   // hauteur au-dessus du crâne (unités du chapeau)
+  const HAT_COVER = new Set([2, 3, 4, 5, 6, 11, 14]);              // ceux qui cachent une mèche, une antenne...
   // La tête (tete.js) : les cheveux de chaque perso, posés sur son vrai crâne (P = { H, skull, browY, vol }), et le
   // détail de la bouche sur sa vraie courbe de sourire (M = { a, b, c, k }). Rien pendant un smiley, sauf le grain de beauté.
   // La danse choisie dans l'apparence (look.dn) : 0 la sienne, 1 le robot (des poses sèches, un temps chacune),
@@ -312,8 +312,11 @@
   const headKit = () => window.WorldHead;
   function hairDo(ctx, s, P, layer) { if (s.look.hr) headKit()?.hair(ctx, s, { covers: (h) => HAT_COVER.has(h), ...P }, layer); }
   function mouthDo(ctx, s, F, M) { if (s.look.bo && (!F || s.look.bo === 6)) headKit()?.mouth(ctx, s, { open: s.open, ...M }); }
-  function hat(ctx, h, A, t) {
-    if (!h) return;
+  // look.h le chapeau, look.hk sa couleur (art.js le repeint) ; plus de chapeaux d'Halloween portés (12, 13).
+  function hat(ctx0, look, A, t) {
+    const h = look?.h | 0;
+    if (!h || h === 12 || h === 13) return;
+    const ctx = window.WorldArt?.hatPaint ? window.WorldArt.hatPaint(ctx0, look) : ctx0;
     const u = A.w / 40, ex = (A.ear[0] - A.x) / u, ey = (A.ear[1] - A.y) / u, mx = (A.mouth[0] - A.x) / u, my = (A.mouth[1] - A.y) / u;
     ctx.save(); ctx.translate(A.x, A.y); ctx.scale(u, u);
     ctx.lineJoin = "round"; ctx.lineCap = "round";
@@ -627,7 +630,7 @@
       hairDo(ctx, s, HP, "front");
       parts().front(ctx, s, H, col);
       if (snot) { oval(ctx, 12.4, -37.4, 0.8 + 2.8 * snot, 0.8 + 2.6 * snot); ctx.fillStyle = "rgba(200,240,255,.45)"; ctx.fill(); ctx.lineWidth = 0.5; ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.stroke(); }
-      hat(ctx, s.look.h, { x: 1.5, y: -55.5, w: 24, ear: [-8.5, -43], mouth: [8.2, -38.4] }, t);
+      hat(ctx, s.look, { x: 1.5, y: -55.5, w: 24, ear: [-8.5, -43], mouth: [8.2, -38.4] }, t);
       tube(ctx, arms[1], 3.4, limb, true);
       const hand = arms[1][arms[1].length - 1];
       gripAt(ctx, hand);
@@ -733,7 +736,7 @@
       gear().neck(ctx, s, { x: 0.5, y: -23.5, w: 17, f: 8, sag: 2.4, u: 1.25, clip: (c) => ghostPath(c, t, trail, speedW) });
       hairDo(ctx, s, HP, "front");
       parts().front(ctx, s, H, pale);
-      hat(ctx, s.look.h, { x: 0.5, y: -49, w: 27, ear: [-10.5, -37], mouth: [7.6, -28] }, t);
+      hat(ctx, s.look, { x: 0.5, y: -49, w: 27, ear: [-10.5, -37], mouth: [7.6, -28] }, t);
       const hand = toward(12.5, -23, arms[1], 6.5);
       gripAt(ctx, hand);
       if (s.drink) cup(ctx, s, hand[0], hand[1] + 0.4, -s.sip * 0.9 - tilt - spin);
@@ -788,7 +791,7 @@
     }
     hairDo(ctx, s, HP, "front");
     parts().front(ctx, s, H, col);
-    hat(ctx, s.look.h, { x: 2, y: -35.4, w: 21, ear: [-5.5, -27.5], mouth: [12.4, -20.6] }, s.t);
+    hat(ctx, s.look, { x: 2, y: -35.4, w: 21, ear: [-5.5, -27.5], mouth: [12.4, -20.6] }, s.t);
   }
   function paw(ctx, x, y, ang, fill) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
@@ -1036,7 +1039,7 @@
       parts().front(ctx, s, H, col);
       // Le chapeau suit le haut de la goutte sans s'écraser avec elle.
       ctx.save(); ctx.scale(1 / g.sx, 1 / g.sy);
-      hat(ctx, s.look.h, { x: g.tip * 0.8 * g.sx, y: -41.5 * g.sy, w: 21, ear: [-7 * g.sx, -30 * g.sy], mouth: [8.8 * g.sx, -14 * g.sy] }, t);
+      hat(ctx, s.look, { x: g.tip * 0.8 * g.sx, y: -41.5 * g.sy, w: 21, ear: [-7 * g.sx, -30 * g.sy], mouth: [8.8 * g.sx, -14 * g.sy] }, t);
       ctx.restore();
       if (armLen) {
         const e = toward(17, -9, arms[1], armLen);
@@ -1263,7 +1266,7 @@
       ctx.beginPath(); ctx.moveTo(-7, -50); ctx.lineTo(-3.5, -50); ctx.lineTo(-7.6, -42.5); ctx.closePath(); ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.fill();
       hairDo(ctx, s, HP, "front");
       parts().front(ctx, s, H, col);
-      hat(ctx, s.look.h, { x: 0, y: -55, w: 27, ear: [-12.5, -44.5], mouth: [2, -41] }, t);
+      hat(ctx, s.look, { x: 0, y: -55, w: 27, ear: [-12.5, -44.5], mouth: [2, -41] }, t);
       ctx.restore();
       const near = chain(6, -27.5, A[1].a, 6, A[1].a + A[1].e, 5.5);
       tube(ctx, near, 2.6, metal);
@@ -1321,7 +1324,7 @@
     }
     hairDo(ctx, s, HP, "front");
     parts().front(ctx, s, H, fur);
-    hat(ctx, s.look.h, { x: 0.5, y: -10.4, w: 22, ear: [-9.5, -0.5], mouth: [4.4, 4.6] }, s.t);
+    hat(ctx, s.look, { x: 0.5, y: -10.4, w: 22, ear: [-9.5, -0.5], mouth: [4.4, 4.6] }, s.t);
     ctx.restore();
   }
   function bell(ctx, x, y, sw) {
@@ -1474,7 +1477,7 @@
   const CHARS = [null, haricot, fantome, minou, gloop, bidule, mochi];
   const HAT_W = [23, 24, 27, 21, 21, 27, 22];   // largeur de tête de chaque perso, pour la hauteur du chapeau
   // L'apparence complète, chaque choix à 0 quand il manque.
-  const LOOK_KEYS = ["c", "e", "ec", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc", "wh", "ws", "wg", "wt", "wc", "b", "bs", "k", "kc", "hr", "hc", "sb", "bo", "ai", "dn"];   // w… : le vestiaire d'hiver (habits.js) ; b, bs, k, kc, ai : le sac, le cou et les ailes (equipement.js) ; hr, hc, sb, bo : la tête (tete.js) ; dn : la danse
+  const LOOK_KEYS = ["c", "e", "ec", "h", "p", "a", "o", "oc", "n", "nc", "q", "qc", "wh", "ws", "wg", "wt", "wc", "b", "bs", "k", "kc", "hr", "hc", "sb", "bc", "bo", "ai", "dn", "hk"];   // w… : le vestiaire d'hiver (habits.js) ; b, bs, k, kc, ai : le sac, le cou et les ailes (equipement.js) ; hr, hc, sb, bc, bo : la tête (tete.js) ; dn : la danse ; hk : la couleur du chapeau
   const lookOf = (look = {}) => {
     const o = { l: Boolean(look.l) };
     for (const key of LOOK_KEYS) o[key] = look[key] || 0;

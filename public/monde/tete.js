@@ -52,6 +52,8 @@
     { label: "Bleu", color: "#4f86e0" }, { label: "Vert", color: "#46b27a" }, { label: "Violet", color: "#8a5ad8" },
     { label: "Rouge", color: "#d8303a" }, { label: "Turquoise", color: "#36c2bd" },
   ];
+  // La couleur des sourcils : comme les cheveux (par défaut), ou une du même nuancier.
+  const BROW_COLORS = [{ label: "Comme les cheveux", short: "Auto" }, ...HAIR_COLORS];
   const BROWS = [
     { label: "Ceux du perso", short: "Aucun" },
     { label: "Fins", short: "Fins" },
@@ -430,7 +432,9 @@
   function brows(ctx, s, E, o = {}) {
     const kind = s.look?.sb | 0;
     if (!kind || !BROWS[kind]) return false;
-    const color = o.color || (s.look?.hr ? hairColor(s.look) : "#2a1d26");
+    // Leur couleur (look.bc) : choisie dans le nuancier des cheveux, sinon celle des cheveux, sinon brun foncé.
+    const picked = HAIR_COLORS[(s.look?.bc | 0) - 1];
+    const color = o.color || picked?.color || (s.look?.hr ? hairColor(s.look) : "#2a1d26");
     const emo = o.emo || 0;
     const t = s.t || 0;
     const talk = s.pose === "talk" ? Math.abs(Math.sin(t * 5)) * 0.6 : 0;
@@ -585,6 +589,6 @@
   }
 
   // Les chapeaux qui couvrent le crâne (les mêmes numéros pour l'œuf et les persos).
-  const HAT_COVER = new Set([2, 3, 4, 5, 6, 11, 12, 13, 14]);
-  window.WorldHead = { HAIRS, HAIR_COLORS, BROWS, MOUTHS, hair, hairUp, hairColor, brows, mouth, UNDER_HAT, HAT_COVER };
+  const HAT_COVER = new Set([2, 3, 4, 5, 6, 11, 14]);
+  window.WorldHead = { HAIRS, HAIR_COLORS, BROW_COLORS, BROWS, MOUTHS, hair, hairUp, hairColor, brows, mouth, UNDER_HAT, HAT_COVER };
 })();
