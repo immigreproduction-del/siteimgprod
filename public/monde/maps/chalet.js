@@ -445,7 +445,8 @@
     };
   }
   // Le serveur : bonnet nordique, écharpe et pull de montagne (serverDress). Les clients : deux à la fondue, une lectrice au coin du feu.
-  const SERVER = npc("serveur", "Le serveur", { c: 7, e: 0, h: 0, p: 2, dress: (ctx, st, H, col) => serverDress(ctx, st, H, col) });
+  // Pas de sac à dos ni d'ailes pour le serveur (art.js en donne parfois aux PNJ) : il est en service.
+  const SERVER = npc("serveur", "Le serveur", { c: 7, e: 0, h: 0, p: 2, bs: 0, ai: 0, dress: (ctx, st, H, col) => serverDress(ctx, st, H, col) });
   const EATER_L = npc("client1", "Un skieur", { c: 3, e: 1, h: 3, p: 0 }, true);
   const EATER_R = npc("client2", "Une skieuse", { c: 8, e: 2, h: 0, p: 7 }, true);
   const READER = npc("lectrice", "La lectrice", { c: 5, e: 2, h: 0, p: 4 }, true);

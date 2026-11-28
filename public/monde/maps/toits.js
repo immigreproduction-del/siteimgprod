@@ -705,20 +705,22 @@
     const c = storeCanvas.getContext("2d");
     c.scale(s, s);
     c.translate(-x, -y);
-    // Le mur du fond, éclairé par les néons du plafond.
+    // Le mur du fond, sous les néons du plafond : une lumière blanche un peu froide, forte en haut, qui baisse en
+    // descendant vers le sol.
     const wall = c.createLinearGradient(0, y, 0, y + h);
-    wall.addColorStop(0, "#fff1b8");
-    wall.addColorStop(0.55, "#ffd66b");
-    wall.addColorStop(1, "#e9a94a");
+    wall.addColorStop(0, "#fbfcf4");
+    wall.addColorStop(0.4, "#eef0e2");
+    wall.addColorStop(1, "#c9c6b8");
     c.fillStyle = wall;
     c.fillRect(x, y, w, h);
-    c.fillStyle = "rgba(255, 255, 255, .8)";
-    for (const lx of [512, 645]) c.fillRect(lx - 18, y + 3, 36, 3);
     c.lineWidth = 1.6;
     c.strokeStyle = INK;
     SHELVES.forEach((shelf, i) => {
       // Le rayon et son panneau.
-      c.fillStyle = "#e8e2f2";
+      const back = c.createLinearGradient(0, y + 28, 0, y + h);
+      back.addColorStop(0, "#f2eff7");
+      back.addColorStop(1, "#cbc6d6");
+      c.fillStyle = back;
       c.fillRect(shelf.x1, y + 28, shelf.x2 - shelf.x1, h - 28);
       c.strokeRect(shelf.x1, y + 28, shelf.x2 - shelf.x1, h - 28);
       const [label, color] = AISLES[i];
@@ -731,6 +733,12 @@
       c.fillStyle = "#fff6d8";
       c.fillText(label, (shelf.x1 + shelf.x2) / 2, y + 19);
       STOCK[i].forEach(({ base, items }) => {
+        // L'ombre de l'étagère du dessus sur les produits (la lumière vient d'en haut).
+        const shade = c.createLinearGradient(0, base - 22, 0, base - 12);
+        shade.addColorStop(0, "rgba(60, 50, 80, .22)");
+        shade.addColorStop(1, "rgba(60, 50, 80, 0)");
+        c.fillStyle = shade;
+        c.fillRect(shelf.x1 + 1, base - 22, shelf.x2 - shelf.x1 - 2, 10);
         items.forEach((item) => product(c, item.kind, item.x, base, item.color));
         c.fillStyle = "#c98a4a";
         c.fillRect(shelf.x1, base, shelf.x2 - shelf.x1, 3.4);
@@ -759,16 +767,77 @@
     c.fillStyle = "#e53c3c";
     c.fillText("-50%", 0, 0.5);
     c.restore();
-    // Le reflet de la vitre.
-    c.fillStyle = "rgba(255, 255, 255, .2)";
-    c.beginPath();
-    c.moveTo(x + 40, y);
-    c.lineTo(x + 66, y);
-    c.lineTo(x + 18, y + h);
-    c.lineTo(x - 8, y + h);
-    c.closePath();
-    c.fill();
+    // La lumière des néons : elle tombe d'en haut (le bas du magasin est plus sombre), les coins s'assombrissent.
+    c.globalCompositeOperation = "multiply";
+    const fall = c.createLinearGradient(0, y, 0, y + h);
+    fall.addColorStop(0, "rgb(255, 255, 255)");
+    fall.addColorStop(0.5, "rgb(238, 236, 244)");
+    fall.addColorStop(1, "rgb(150, 140, 178)");
+    c.fillStyle = fall;
+    c.fillRect(x, y, w, h);
+    const vignette = c.createRadialGradient(x + w / 2, y + h * 0.35, h * 0.3, x + w / 2, y + h * 0.35, w * 0.62);
+    vignette.addColorStop(0, "rgb(255, 255, 255)");
+    vignette.addColorStop(1, "rgb(170, 160, 196)");
+    c.fillStyle = vignette;
+    c.fillRect(x, y, w, h);
+    // L'ombre du linteau, en haut de la vitrine.
+    const lintel = c.createLinearGradient(0, y, 0, y + 9);
+    lintel.addColorStop(0, "rgb(150, 140, 170)");
+    lintel.addColorStop(1, "rgb(255, 255, 255)");
+    c.fillStyle = lintel;
+    c.fillRect(x, y, w, 9);
+    c.globalCompositeOperation = "source-over";
+    // Les tubes au plafond, et leur halo.
+    for (const lx of [512, 588, 645]) {
+      c.save();
+      c.globalCompositeOperation = "screen";
+      const halo = c.createRadialGradient(lx, y + 5, 0, lx, y + 5, 42);
+      halo.addColorStop(0, "rgba(235, 248, 255, .55)");
+      halo.addColorStop(0.35, "rgba(235, 248, 255, .2)");
+      halo.addColorStop(1, "rgba(235, 248, 255, 0)");
+      c.fillStyle = halo;
+      c.fillRect(lx - 42, y, 84, 48);
+      c.restore();
+      c.fillStyle = "#ffffff";
+      c.fillRect(lx - 17, y + 3, 34, 2.6);
+      c.fillStyle = "rgba(120, 130, 150, .6)";
+      c.fillRect(lx - 17, y + 5.6, 34, 0.8);
+    }
+    // La vitre : un léger voile bleuté sur les bords, deux reflets en biais.
+    c.save();
+    c.globalCompositeOperation = "screen";
+    const tint = c.createLinearGradient(x, 0, x + w, 0);
+    tint.addColorStop(0, "rgba(120, 170, 200, .08)");
+    tint.addColorStop(0.2, "rgba(120, 170, 200, 0)");
+    tint.addColorStop(0.8, "rgba(120, 170, 200, 0)");
+    tint.addColorStop(1, "rgba(120, 170, 200, .07)");
+    c.fillStyle = tint;
+    c.fillRect(x, y, w, h);
+    for (const [x0, wide, alpha] of [[40, 22, 0.1], [72, 7, 0.08], [150, 14, 0.05]]) {
+      const streak = c.createLinearGradient(x + x0, y, x + x0 - 30, y + h);
+      streak.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+      streak.addColorStop(1, `rgba(255, 255, 255, ${alpha * 0.3})`);
+      c.fillStyle = streak;
+      c.beginPath();
+      c.moveTo(x + x0, y);
+      c.lineTo(x + x0 + wide, y);
+      c.lineTo(x + x0 + wide - 48, y + h);
+      c.lineTo(x + x0 - 48, y + h);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
     return storeCanvas;
+  }
+  // La lumière de la vitrine, la nuit : un rectangle de lumière froide couché sur le trottoir devant elle.
+  function storeSpill(c, on) {
+    const { x, y, w, h } = VITRINE;
+    c.save();
+    c.globalCompositeOperation = "screen";
+    c.translate(x + w / 2, y + h + 22);
+    c.scale(1, 0.24);
+    glow(c, 0, 0, w * 0.75, 0.34 * on, [225, 236, 255]);
+    c.restore();
   }
   // L'affiche PROMO, pendue par le haut (elle bat quand on toque à la vitre).
   function promo(c, swing) {
@@ -1753,13 +1822,41 @@
 
   // ---------- La nuit ----------
 
-  function glow(c, x, y, r, alpha, [red, green, blue]) {
-    const g = c.createRadialGradient(x, y, 1, x, y, r);
-    g.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${alpha})`);
-    g.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.4})`);
-    g.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
+  // Un halo à la retombée douce (en cloche) : pas d'anneau visible là où la lumière faiblit.
+  const FALLOFF = [[0, 1], [0.12, 0.82], [0.25, 0.55], [0.4, 0.3], [0.58, 0.13], [0.78, 0.04], [1, 0]];
+  function softStops(g, alpha, [red, green, blue]) {
+    for (const [at, k] of FALLOFF) g.addColorStop(at, `rgba(${red}, ${green}, ${blue}, ${alpha * k})`);
+  }
+  function glow(c, x, y, r, alpha, color) {
+    if (alpha <= 0.002) return;
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    softStops(g, alpha, color);
     c.fillStyle = g;
     c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // Le réverbère : un cône de lumière jusqu'au trottoir, et la flaque de lumière qu'il y pose.
+  const LAMP_FOOT = 806;
+  function lampCone(c, k) {
+    if (k <= 0.01) return;
+    const [red, green, blue] = WARM_LIGHT;
+    const top = LAMP.y + 18;
+    const cone = c.createLinearGradient(0, top, 0, LAMP_FOOT);
+    cone.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${0.2 * k})`);
+    cone.addColorStop(0.6, `rgba(${red}, ${green}, ${blue}, ${0.08 * k})`);
+    cone.addColorStop(1, `rgba(${red}, ${green}, ${blue}, ${0.03 * k})`);
+    c.save();
+    c.beginPath();
+    c.moveTo(LAMP.x - 22, top);
+    c.lineTo(LAMP.x + 22, top);
+    c.lineTo(LAMP.x + 120, LAMP_FOOT);
+    c.lineTo(LAMP.x - 120, LAMP_FOOT);
+    c.closePath();
+    c.fillStyle = cone;
+    c.fill();
+    c.translate(LAMP.x, LAMP_FOOT);
+    c.scale(1, 0.2);
+    glow(c, 0, 0, 150, 0.32 * k, WARM_LIGHT);
+    c.restore();
   }
   const WARM_LIGHT = [255, 200, 110];
   const GOLD_LIGHT = [255, 210, 120];
@@ -1807,9 +1904,7 @@
       g.translate(x, y);
       g.scale(1, stretch);
       const pool = g.createRadialGradient(0, 0, 0, 0, 0, r);
-      pool.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${force})`);
-      pool.addColorStop(0.45, `rgba(${red}, ${green}, ${blue}, ${force * 0.55})`);
-      pool.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
+      softStops(pool, force, [red, green, blue]);
       g.fillStyle = pool;
       g.fillRect(-r, -r, r * 2, r * 2);
       g.restore();
@@ -1870,7 +1965,9 @@
     const lit = lampOn(t);
     onImage(ctx, (c) => {
       c.globalCompositeOperation = "screen";
-      glow(c, LAMP.x, LAMP.y, 70, 0.6 * on * lit, WARM_LIGHT);
+      lampCone(c, on * lit);
+      glow(c, LAMP.x, LAMP.y, 90, 0.55 * on * lit, WARM_LIGHT);
+      glow(c, LAMP.x, LAMP.y, 26, 0.5 * on * lit, [255, 236, 190]);
       BOARD.lamps.forEach((x) => glow(c, x, BOARD.top + 2, 40, 0.5 * on, WARM_LIGHT));
       glow(c, ON_AIR.x, ON_AIR.y, 60, 0.4 * on * airBlink(t), RED_LIGHT);
       glow(c, MAST.x, MAST.lamp, 26, (t % 1.4) < 0.5 || airOn > 0.5 ? 0.7 * on : 0, RED_LIGHT);
@@ -1889,6 +1986,7 @@
         c.globalAlpha = on;
         drawStore(c);
         drawPicked(c, picked.storeDoor);
+        storeSpill(c, on);
         if (lit > 0.5) drawPicked(c, picked.lampGlass);
         // La vitrine du Kafé vient de repasser sur ce qui est posé sur la table : on le remet devant.
         onTable(c, t);

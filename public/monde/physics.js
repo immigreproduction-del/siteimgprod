@@ -139,10 +139,22 @@
   const passing = (body, surface, y) => !surface.solid && body.dropUntil > body.time && y <= body.dropY + DROP_GAP;
 
   // Sol le plus proche sous les pieds (entre y - STEP_UP et y + range).
+  // La soucoupe du Petit gris (body.hover, app.js) plane au-dessus de l'eau : la surface de chaque zone d'eau devient
+  // pour elle un sol plein, qu'on ne traverse pas. Les autres nagent comme avant.
+  const hoverMemo = new WeakMap();
+  function surfacesOf(body, map) {
+    if (!body.hover || !map.waters?.length) return map.surfaces;
+    const memo = hoverMemo.get(map);
+    if (memo && memo.surfaces === map.surfaces && memo.waters === map.waters && memo.count === map.waters.length) return memo.list;
+    const pads = map.waters.map((zone) => ({ x1: zone.x1, x2: zone.x2, y1: zone.y, y2: zone.y, solid: true, water: true, hover: true }));
+    const list = [...map.surfaces, ...pads];
+    hoverMemo.set(map, { surfaces: map.surfaces, waters: map.waters, count: map.waters.length, list });
+    return list;
+  }
   function findGround(body, map, range, t) {
     let best = null;
     let bestY = Infinity;
-    for (const surface of map.surfaces) {
+    for (const surface of surfacesOf(body, map)) {
       if (surface.hold && body.ground !== surface) continue;
       const y = surfaceY(surface, body.x, t);
       if (y === null || y < body.y - STEP_UP || y > body.y + range || passing(body, surface, y)) continue;
@@ -154,7 +166,7 @@
   // Atterrissage : surface traversée en descendant pendant ce pas.
   function landing(body, map, before, t) {
     let best = null;
-    for (const surface of map.surfaces) {
+    for (const surface of surfacesOf(body, map)) {
       if (surface.hold) continue;
       const y = surfaceY(surface, body.x, t);
       // Un sol plein ne se traverse jamais : en tombant contre une pente raide, on remonte dessus.
@@ -423,6 +435,15 @@
     }
 
     // --- Nage ---
+    // La soucoupe passée sous la surface (sortie dans l'eau, ou poussée dedans) : elle remonte se poser dessus.
+    if (water && body.hover) {
+      body.y = water.y;
+      body.vy = 0;
+      body.swim = false;
+      body.ground = surfacesOf(body, map).find((surface) => surface.hover && surfaceY(surface, body.x, t) === water.y) || null;
+      body.jumpHeld = jumpKey;
+      return;
+    }
     const depth = water ? body.y - water.y : 0;
     const swimming = Boolean(water) && depth > 8 && !(body.ground && depth < FLOAT - 6);
     // Plouf seulement en entrant par la surface (pas en se relevant d'un siège au fond).

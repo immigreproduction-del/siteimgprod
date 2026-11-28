@@ -86,7 +86,9 @@
   const DESK = [span(300, 386, 659), span(794, 866, 659)];
   const CONSOLE = { x1: 388, x2: 792, top: span(388, 792, 598) };
   const CUP = { x: 815, top: span(803, 828, 613) };
-  const CHAIR = { x: 556, seat: span(502, 616, 715, { seat: true }) };
+  // Le fauteuil, vu de dos (il fait face à la console) : on s'assoit derrière son dossier, la tête qui dépasse. L'assise
+  // est donc relevée à hauteur du dossier (BACK, son contour relevé sur l'illustration, repasse devant nous).
+  const CHAIR = { x: 528, seat: span(500, 574, 648, { seat: true }), back: [[484, 648], [488, 632], [498, 625], [555, 624], [566, 630], [572, 645], [572, 700], [566, 722], [490, 722], [484, 705]] };
   const SCREEN = { x: 420.5, y: 349, w: 345.5, h: 178.5, top: span(413, 774, 340) };
   // Les petites fenêtres des VU-mètres, en haut de la console, et ses deux rangées de LED.
   const METERS = [[417, 432], [439, 454], [469, 482], [491, 506], [526, 541], [635, 650], [655, 669]];
@@ -177,6 +179,86 @@
     }
   }
   const drawPiece = (c, piece) => piece && c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
+
+  // La rambarde de la mezzanine, détourée barreau par barreau : ses pixels bleu-gris (la main courante, les barreaux)
+  // et leur contour noir, sans le canapé ni le frigo derrière. Elle repasse devant ceux qui marchent là-haut.
+  const RAIL_BAND = [836, 259, 884, 67];
+  function cutRail(image) {
+    try {
+      const [x, y, w, h] = RAIL_BAND;
+      const s = pixels(image);
+      const canvas = document.createElement("canvas");
+      const cw = (canvas.width = Math.round(w * s));
+      const ch = (canvas.height = Math.round(h * s));
+      const g = canvas.getContext("2d", { willReadFrequently: true });
+      g.drawImage(image, x * s, y * s, w * s, h * s, 0, 0, cw, ch);
+      const data = g.getImageData(0, 0, cw, ch);
+      const d = data.data;
+      const cool = new Uint8Array(cw * ch);
+      for (let i = 0; i < cw * ch; i += 1) {
+        const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2];
+        const lum = 0.3 * r + 0.59 * gg + 0.11 * b;
+        cool[i] = b >= r + 4 && b - r < 60 && Math.abs(gg - r) < 24 && lum < 105 ? 1 : 0;
+      }
+      const near = (px, py) => {
+        for (let dy = -3; dy <= 3; dy += 1) for (let dx = -4; dx <= 4; dx += 1) {
+          const qx = px + dx, qy = py + dy;
+          if (qx >= 0 && qy >= 0 && qx < cw && qy < ch && cool[qy * cw + qx]) return true;
+        }
+        return false;
+      };
+      for (let py = 0; py < ch; py += 1) for (let px = 0; px < cw; px += 1) {
+        const i = py * cw + px;
+        const lum = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+        if (!cool[i] && !(lum < 34 && near(px, py))) d[i * 4 + 3] = 0;
+      }
+      g.putImageData(data, 0, 0);
+      return { canvas, x, y, w, h };
+    } catch {
+      return null;
+    }
+  }
+  let rail;
+  // Devant ceux qui sont sur le plancher de la mezzanine : la rambarde ; devant celui qui est sur le fauteuil : le
+  // dossier (qui pivote avec lui). Seulement autour d'eux, pour ne rien cacher d'autre.
+  function frontCovers(ctx, t, crowd) {
+    const image = salle();
+    if (!image) return;
+    if (rail === undefined) rail = cutRail(image);
+    for (const person of crowd || []) {
+      const body = person.body;
+      if (!body || person.vanish) continue;
+      const x = body.x / K, y = body.y / K;
+      const box = [x - 48, y - 140, 96, 150];
+      if (rail && (MEZZ_FLOOR.includes(body.ground) || (Math.abs(y - MEZZ) < 3 && x > 836 && !body.climb))) {
+        onImage(ctx, (c) => {
+          c.beginPath();
+          c.rect(...box);
+          c.clip();
+          drawPiece(c, rail);
+        });
+      }
+      if (body.ground === CHAIR.seat) {
+        onImage(ctx, (c) => {
+          const age = since("chair", t);
+          if (age < 1.2) {
+            const e = Math.exp(-age * 3.2);
+            c.translate(528, 760);
+            c.rotate(Math.sin(age * 16) * 0.06 * e);
+            c.translate(-528, -760);
+          }
+          c.beginPath();
+          c.rect(...box);
+          c.clip();
+          c.beginPath();
+          CHAIR.back.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
+          c.closePath();
+          c.clip();
+          c.drawImage(image, 0, 0, image.naturalWidth || image.width, image.naturalHeight || image.height, 0, 0, 1672, 941);
+        });
+      }
+    }
+  }
 
   // « Boing » : l'objet s'étire en hauteur, puis s'élargit, de moins en moins. Il ne rapetisse jamais et
   // reste ancré en bas (ou en haut, s'il est pendu) : sa copie recouvre toujours l'original de l'image.
@@ -1701,6 +1783,7 @@
   function animateFront(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - frontT));
     frontT = t;
+    frontCovers(ctx, t, crowd);
     onImage(ctx, (c) => drawBits(c, t, dt));
     drawNotes(ctx, t);
     useHint(ctx, t, crowd);

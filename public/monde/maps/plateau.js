@@ -51,7 +51,7 @@
   // Les rangées des gradins : le dessus de la marche (on s'y assoit), le haut des dossiers, le public dessiné.
   const ROWS = [
     { x1: 195, x2: 405, y: 608, back: 544, fans: [210, 262, 316] },
-    { x1: 110, x2: 338, y: 536, back: 476, fans: [124, 230] },
+    { x1: 110, x2: 338, y: 536, back: 476, fans: [172, 230, 287] },
     { x1: 10, x2: 240, y: 466, back: 424, fans: [65, 161] },
     { x1: 0, x2: 165, y: 418, back: 392, fans: [] },
   ];
@@ -552,15 +552,30 @@
 
   // ---------- Ce qui bouge ----------
 
-  // Le public : des petits bonshommes ronds assis dans les fauteuils, qui se dandinent et applaudissent
-  // quand ça se passe. La nuit, chacun rentre se coucher à son heure (WorldSky.asleep) : il s'efface.
+  // Le public : de vrais persos du Kafmonde (un skin, une couleur, des yeux, parfois un chapeau ; art.js leur ajoute
+  // cheveux, sourcils, cou, sac… comme à tous les PNJ), assis dans les fauteuils, tournés vers la scène. Ils
+  // respirent, clignent, et applaudissent pour de vrai (le geste Bravo) quand ça se passe. La nuit, chacun rentre se
+  // coucher à son heure (WorldSky.asleep) : il s'efface. Un joueur qui s'assoit à sa place la lui prend.
   const AUDIENCE = (() => {
     const random = seeded(77);
-    const colors = ["#ff8fae", "#7fd0ff", "#ffd23e", "#9be37a", "#c49cff", "#ffb38a", "#6fe0c8"];
-    return ROWS.flatMap((row) => row.fans.map((x) => ({
-      x: P(x), seat: P(row.y), back: P(row.back), color: pick(colors, random), phase: random() * TAU, size: 0.85 + random() * 0.2,
-    }))).map((fan, i) => ({ ...fan, seed: `public${i}`, here: -1 }));
+    const skins = window.WorldPersos?.LIST?.map((p) => p.value) || [0];
+    const hats = (Art.HATS || []).map((hat, i) => (i && !hat.gone && !hat.season ? i : 0)).filter(Boolean);
+    const colors = Math.max(1, (Art.COLORS || []).length);
+    return ROWS.flatMap((row) => row.fans.map((x) => ({ x: P(x), seat: P(row.y) }))).map((fan, i) => {
+      const look = { c: Math.floor(random() * colors), e: Math.floor(random() * 5), h: random() < 0.45 ? pick(hats, random) || 0 : 0, p: pick(skins, random) };
+      const body = window.WorldPhysics.create({ x: 0, y: 0, d: 1 });
+      Object.assign(body, { ground: { seat: true }, sit: true, time: 0 });
+      const person = {
+        id: `pnj-public${i}`, name: "", look, body, offsetX: 0, offsetY: 0, bubbles: [], emote: null, gesture: null,
+        anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 0.35 + random() * 0.3, gazeX: 0.5, gazeY: 0, breath: random() * 6, still: 0 },
+      };
+      return { ...fan, person, phase: random() * TAU, delay: random() * 0.35, clapAt: 0, seed: `public${i}`, here: -1, taken: 0 };
+    }).sort((a, b) => a.seat - b.seat);   // les rangs du haut d'abord : ceux de devant passent devant
   })();
+  // Chaque figurant est peint à part puis teinté de la lumière de la salle (violet sombre, un peu de rouge des
+  // fauteuils en bas) : il fait partie des gradins au lieu d'être collé dessus.
+  const fanLayer = document.createElement("canvas");
+  const FAN_BOX = { w: 110, h: 130, foot: 112, res: 2 };
   let audienceAt = 0;
 
   const show = {
@@ -611,7 +626,7 @@
     gameMusic(now, phase);
     screen(ctx, t, now, phase);
     onAir(ctx, t, now);
-    audience(ctx, t, now);
+    audience(ctx, t, now, crowd);
     scoreboard(ctx, t, phase);
     podiumStands(ctx, t, phase);
     buzzerButton(ctx, t, crowd);
@@ -725,55 +740,55 @@
     ctx.fillText(text, x, y + 1);
   }
 
-  function audience(ctx, t, now) {
+  function audience(ctx, t, now, crowd) {
     const clapping = now < show.applause;
     const dt = clamp(now - audienceAt, 0, 0.1);
     audienceAt = now;
+    const ms = now * 1000;
+    const CLAP = 3;   // gestes.js : Bravo
     for (const fan of AUDIENCE) {
       const there = window.WorldSky?.asleep(fan.seed, t) ? 0 : 1;
       fan.here = fan.here < 0 ? there : clamp(fan.here + Math.sign(there - fan.here) * dt / 3, 0, 1);
-      if (fan.here < 0.01) continue;
-      ctx.save();
-      ctx.globalAlpha *= fan.here;
-      const bob = clapping ? Math.abs(Math.sin(t * 9 + fan.phase)) * 6 : Math.sin(t * 1.6 + fan.phase) * 1.4;
-      const s = fan.size;
-      // Le corps, assis contre le dossier ; la tête juste au-dessus.
-      const top = fan.back + 12;
-      Art.roundRect(ctx, fan.x - 13 * s, top, 26 * s, fan.seat - 2 - top, 9 * s);
-      ctx.fillStyle = Art.shade(fan.color, -0.35);
-      ctx.fill();
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.save();
-      ctx.translate(fan.x, fan.back + 20 - bob);
-      ctx.scale(s, s);
-      paint(ctx, circlesPath([[0, -16, 15]]), { fill: fan.color, dark: "rgba(0,0,0,.3)", light: "rgba(255,255,255,.45)", shadow: [3, 3], shine: [3, 3], line: 2.4 });
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(side * 5, -19, 2.6, 3.4, 0, 0, TAU);
-        ctx.fillStyle = INK;
-        ctx.fill();
+      // Un joueur assis sur son fauteuil : le figurant lui laisse la place.
+      const sat = (crowd || []).some((p) => p.body?.sit && Math.abs(p.body.x - fan.x) < 22 && Math.abs(p.body.y - fan.seat) < 8);
+      fan.taken = clamp(fan.taken + (sat ? dt : -dt) / 0.35, 0, 1);
+      const alpha = fan.here * (1 - fan.taken);
+      if (alpha < 0.01) continue;
+      const person = fan.person;
+      // Les applaudissements : chacun s'y met avec un petit retard, et relance le geste tant que ça dure ; il sourit.
+      if (clapping && now > fan.clapAt) {
+        fan.clapAt = now + 1.6;
+        person.gesture = { g: CLAP, at: ms + fan.delay * 1000, until: ms + (fan.delay + 2) * 1000 };
+        person.emote = { e: fan.phase > Math.PI ? 1 : 0, at: ms, until: ms + 2200 };
       }
+      if (!clapping) fan.clapAt = 0;
+      // Il cligne des yeux de temps en temps.
+      if (ms > person.anim.blinkUntil + 2500 + (fan.phase * 700)) { person.anim.blinkAt = ms; person.anim.blinkUntil = ms + 140; }
+      const bob = clapping ? Math.abs(Math.sin(t * 9 + fan.phase)) * 2.5 : 0;
+      const { w, h, foot, res } = FAN_BOX;
+      fanLayer.width = w * res;
+      fanLayer.height = h * res;
+      const f = fanLayer.getContext("2d");
+      f.setTransform(res, 0, 0, res, 0, 0);
+      f.translate(w / 2, foot - bob);
+      try { Art.drawCharacter(f, person, 0, 0, ms); } catch {}
+      f.setTransform(1, 0, 0, 1, 0, 0);
+      f.globalCompositeOperation = "source-atop";
+      const tint = f.createLinearGradient(0, 0, 0, h * res);
+      tint.addColorStop(0, "rgba(70, 40, 120, .16)");
+      tint.addColorStop(0.7, "rgba(40, 18, 70, .26)");
+      tint.addColorStop(1, "rgba(60, 10, 30, .38)");
+      f.fillStyle = tint;
+      f.fillRect(0, 0, w * res, h * res);
+      f.globalCompositeOperation = "source-over";
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      // L'ombre du figurant sur le dossier et l'assise.
       ctx.beginPath();
-      if (clapping) ctx.ellipse(0, -9, 4, 3.4, 0, 0, TAU);
-      else ctx.arc(0, -11, 4, 0.2, Math.PI - 0.2);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
-      if (clapping) { ctx.fillStyle = "#5a1a14"; ctx.fill(); }
-      ctx.stroke();
-      if (clapping) {
-        const gap = Math.abs(Math.sin(t * 18 + fan.phase)) * 6;
-        for (const side of [-1, 1]) {
-          ctx.beginPath();
-          ctx.arc(side * (2 + gap), -38, 4, 0, TAU);
-          ctx.fillStyle = fan.color;
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
+      ctx.ellipse(fan.x + 3, fan.seat - 14, 17, 16, 0, 0, TAU);
+      ctx.fillStyle = "rgba(20, 4, 20, .22)";
+      ctx.fill();
+      ctx.drawImage(fanLayer, fan.x - w / 2, fan.seat - foot, w, h);
       ctx.restore();
     }
   }

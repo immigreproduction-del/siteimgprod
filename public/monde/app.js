@@ -254,6 +254,7 @@
     body.pace = PACE[person.tier];
     body.jumpPace = JUMP_PACE[person.tier];
     body.boost = boostOf(person.look);
+    body.hover = boostOf(person.look) > 1;
     body.ground = null;
     if (s.k & FLAG.ground) {
       // Au sol chez lui : on le pose sur la même surface ici, sans fausse retombée. Sur une plateforme qui bouge (le
@@ -1168,6 +1169,7 @@
     me.body.pace = PACE[level];
     me.body.jumpPace = JUMP_PACE[level];
     me.body.boost = boostOf(me.look);
+    me.body.hover = me.body.boost > 1;
     const jumps = me.body.jumped !== world.lastJumped ? 1 : 0;
     world.lastJumped = me.body.jumped;
     // Grimper, nager ou être en l'air (sans être porté par ce qui bouge : télésiège, train) coûte plus que marcher ; assis, on ne bouge pas.
