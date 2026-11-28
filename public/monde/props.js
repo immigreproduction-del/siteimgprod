@@ -111,68 +111,14 @@
     return null;
   }
 
+  // Papillon et oiseau : dessinés par faune.js (les animaux v2).
   function butterfly(ctx, x, y, color, t, vx) {
-    const flap = Math.abs(Math.sin(t * 18 + x));
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(vx < 0 ? -1 : 1, 1);
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.scale(1, 0.4 + flap * 0.6);
-      ctx.beginPath();
-      ctx.ellipse(side * 5, -4, 6, 8, side * 0.5, 0, TAU);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.fillStyle = INK;
-    ctx.fillRect(-1, -6, 2, 10);
-    ctx.restore();
+    window.Faune.butterfly(ctx, x, y, { color, t, dir: vx < 0 ? -1 : 1, seed: x * 0.01 });
   }
 
   // Oiseau (posé ou en vol), le bec du côté où il regarde (face -1 gauche, 1 droite).
   function bird(ctx, x, y, flying, t, { body = "#3a3f8f", wing = "#5a60b8", beak = "#ffb13b", face = -1 } = {}) {
-    ctx.save();
-    ctx.translate(x, y);
-    if (face > 0) ctx.scale(-1, 1);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 9, 7, 0, 0, TAU);
-    ctx.fillStyle = body;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-9, -1);
-    ctx.lineTo(-15, -3);
-    ctx.lineTo(-9, 2);
-    ctx.fillStyle = beak;
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(-4, -2, 1.6, 0, TAU);
-    ctx.fillStyle = "#fff";
-    ctx.fill();
-    const flap = flying ? Math.sin(t * 22) * 9 : 0;
-    ctx.beginPath();
-    ctx.moveTo(-1, -2);
-    ctx.quadraticCurveTo(6, -10 - flap, 11, -2 - flap * 0.4);
-    ctx.quadraticCurveTo(6, 2, -1, -2);
-    ctx.fillStyle = wing;
-    ctx.fill();
-    ctx.stroke();
-    if (!flying) {
-      ctx.beginPath();
-      ctx.moveTo(-2, 6);
-      ctx.lineTo(-2, 10);
-      ctx.moveTo(3, 6);
-      ctx.lineTo(3, 10);
-      ctx.stroke();
-    }
-    ctx.restore();
+    window.Faune.bird(ctx, x, y, { t, flying, face, body, wing, beak, phase: x * 0.01 });
   }
 
   // Oiseau perché : s'envole quand quelqu'un approche, revient se poser plus tard.

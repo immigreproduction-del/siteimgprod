@@ -599,29 +599,8 @@
     const k = f.s / FISH_AIR;
     const x = f.x0 + (f.x1 - f.x0) * k;
     const y = SURFACE - Math.sin(k * Math.PI) * 62;
-    c.save();
-    c.translate(x, y);
-    c.rotate(-Math.cos(k * Math.PI) * 0.9);
-    c.beginPath();
-    c.ellipse(0, 0, 15, 7, 0, 0, TAU);
-    c.fillStyle = "#ffb21e";
-    c.fill();
-    c.lineWidth = 1.8;
-    c.strokeStyle = "#6e3008";
-    c.stroke();
-    c.beginPath();
-    c.moveTo(-13, 0);
-    c.lineTo(-23, -7 + Math.sin(t * 30) * 2);
-    c.lineTo(-23, 7 + Math.sin(t * 30) * 2);
-    c.closePath();
-    c.fillStyle = "#ff8a1e";
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.arc(8, -2, 1.8, 0, TAU);
-    c.fillStyle = "#1a1030";
-    c.fill();
-    c.restore();
+    // Un poisson doré (faune.js), qui se cambre en sautant.
+    window.Faune.fish(c, x, y, { color: "#ffb21e", fin: "#ff8a1e", size: 1.55, tilt: -Math.cos(k * Math.PI) * 0.9, t, wag: Math.sin(t * 30) * 0.4 });
   }
 
   // ---------- La goulotte et sa cascade de pièces ----------

@@ -1485,28 +1485,9 @@
     c.scale(s, s);
     c.lineWidth = 1.8;
     c.strokeStyle = INK;
+    // Les poissons pêchés (faune.js) : len, la demi-longueur d'avant (11 pour une truite).
     const fish = (body, belly, len, fin) => {
-      c.beginPath();
-      c.ellipse(0, 0, len, len * 0.38, 0, 0, TAU);
-      c.fillStyle = body;
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.moveTo(-len * 0.9, 0);
-      c.lineTo(-len * 1.45, -len * 0.4);
-      c.lineTo(-len * 1.45, len * 0.4);
-      c.closePath();
-      c.fillStyle = fin;
-      c.fill();
-      c.stroke();
-      c.fillStyle = belly;
-      c.beginPath();
-      c.ellipse(0, len * 0.14, len * 0.7, len * 0.14, 0, 0, TAU);
-      c.fill();
-      c.fillStyle = INK;
-      c.beginPath();
-      c.arc(len * 0.6, -len * 0.08, 1.4, 0, TAU);
-      c.fill();
+      window.Faune.fish(c, 0, 0, { color: body, fin, size: len / 10, t: performance.now() / 1000, spots: body === "#7cb3a0" || body === "#6f8a4a" });
     };
     switch (kind) {
       case "truite": fish("#7cb3a0", "#f2c3b8", 11, "#5f8f80"); break;
@@ -1515,7 +1496,11 @@
       case "gerard":
         fish("#ffcf3a", "#fff2c4", 15, "#ff9f1c");
         c.fillStyle = INK;
-        c.fillRect(4, -9, 10, 2);           // un sourcil : Gérard juge
+        c.save();
+        c.translate(9.3, -7.6);
+        c.rotate(0.25);
+        c.fillRect(-4.5, -1, 9, 2.2);       // un sourcil : Gérard juge
+        c.restore();
         break;
       case "botte":
         c.beginPath();

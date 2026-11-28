@@ -765,43 +765,88 @@
     ctx.clip();
     ctx.translate(c.x, y);
     const walk = speed ? Math.sin(t * 30) : 0;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    for (const side of [-1, 1]) for (let i = 0; i < 3; i += 1) {
-      ctx.beginPath();
-      ctx.moveTo(side * 6, 2);
-      ctx.lineTo(side * (12 + i * 2), 4 + (i % 2 ? walk : -walk) * 2);
-      ctx.lineTo(side * (14 + i * 2), 9);
-      ctx.stroke();
-    }
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(side * 15, -6 - (c.mode === "hidden" ? 0 : Math.abs(Math.sin(t * 4)) * 2), 4.5, 0, TAU);
-      ctx.fillStyle = "#ff5a3c";
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 11, 7, 0, 0, TAU);
-    ctx.fillStyle = "#ff6a3d";
-    ctx.fill();
-    ctx.stroke();
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(side * 3, -5);
-      ctx.lineTo(side * 4, -12);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(side * 4, -13, 2.6, 0, TAU);
-      ctx.fillStyle = "#fff";
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(side * 4 + c.dir, -13, 1.1, 0, TAU);
-      ctx.fillStyle = INK;
-      ctx.fill();
-    }
+    drawCrab(ctx, t, walk, c.dir, c.mode === "hidden" ? 0 : Math.abs(Math.sin(t * 4)), c.mode === "hidden");
     ctx.restore();
+  }
+
+  // Le crabe (v2) : six pattes articulées, deux pinces qui s'ouvrent, la carapace bombée et tachetée, les yeux au
+  // bout de leurs pédoncules qui regardent où il va. wave : les pinces qui se lèvent (0 à 1).
+  function drawCrab(ctx, t, walk, dir, wave, hidden) {
+    const F = window.Faune;
+    const RED = "#ff6a3d";
+    const limb = (points, width) => {
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      points.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = width + 2.2;
+      ctx.stroke();
+      ctx.strokeStyle = "#ff7d52";
+      ctx.lineWidth = width;
+      ctx.stroke();
+    };
+    // Les pattes : deux segments, la pointe sur le sable.
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i += 1) {
+      const lift = (i % 2 ? walk : -walk) * 2;
+      limb([[side * (5 + i * 1.5), 2 + i * 0.5], [side * (12 + i * 2.2), 0 + lift], [side * (15 + i * 2.2), 9]], 1.8);
+    }
+    // Les pinces : le bras, puis la pince (deux mâchoires qui s'ouvrent et se ferment).
+    for (const side of [-1, 1]) {
+      const up = wave * 2;
+      limb([[side * 7, -1], [side * 12, -4 - up]], 2.6);
+      ctx.save();
+      ctx.translate(side * 15, -7 - up);
+      ctx.scale(side, 1);
+      ctx.rotate(-0.3);
+      const open = 0.25 + 0.25 * Math.max(0, Math.sin(t * 5 + side));
+      const jaw = (sign, len, wide) => {
+        const p = new Path2D();
+        p.moveTo(-3, 0);
+        p.bezierCurveTo(-2, sign * wide, len * 0.6, sign * wide * 1.1, len, sign * 0.6);
+        p.bezierCurveTo(len * 0.6, sign * 1.2, 1, sign * 1.5, -3, 0);
+        p.closePath();
+        return p;
+      };
+      ctx.save();
+      ctx.rotate(open * 0.6);
+      F.body(ctx, jaw(-1, 7.5, 5.5), "#ff5a3c", { top: -6, bottom: 1, line: 1.8, belly: 0.3, back: -0.1, shine: [1.5, -3.2, 1.6] });
+      ctx.restore();
+      ctx.save();
+      ctx.rotate(-open * 0.5);
+      F.body(ctx, jaw(1, 6, 3.5), "#ff7d52", { top: 0, bottom: 4, line: 1.6, belly: 0.3, back: -0.1 });
+      ctx.restore();
+      ctx.restore();
+    }
+    // La carapace : bombée, festonnée sur le dessus, le ventre clair, des taches, un reflet.
+    const shell = new Path2D();
+    shell.moveTo(-12, 1);
+    shell.bezierCurveTo(-13, -4, -9, -7.5, -5, -7.6);
+    shell.quadraticCurveTo(-2.5, -9.2, 0, -8);
+    shell.quadraticCurveTo(2.5, -9.2, 5, -7.6);
+    shell.bezierCurveTo(9, -7.5, 13, -4, 12, 1);
+    shell.bezierCurveTo(11, 5.5, 5, 7, 0, 7);
+    shell.bezierCurveTo(-5, 7, -11, 5.5, -12, 1);
+    shell.closePath();
+    F.body(ctx, shell, RED, { top: -9, bottom: 7, line: 2, belly: 0.45, back: -0.12, shine: [-4, -5.2, 3.4] });
+    ctx.fillStyle = "rgba(190, 50, 30, .45)";
+    for (const [sx, sy, sr] of [[5, -4, 1.3], [8, -1.5, 0.9], [-7, -2, 1], [2, -5.6, 0.8]]) { ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill(); }
+    // Les yeux sur leurs pédoncules (rentrés quand il est enterré).
+    if (!hidden) {
+      for (const side of [-1, 1]) {
+        limb([[side * 3, -7], [side * 4, -12]], 1.6);
+        F.eye(ctx, side * 4, -13.5, 2.9, { look: [dir * 0.7, -0.1] });
+      }
+    }
+    F.blush(ctx, -6.5, 1.5, 2.6, 1.5, 0.55);
+    F.blush(ctx, 6.5, 1.5, 2.6, 1.5, 0.55);
+    ctx.beginPath();
+    ctx.moveTo(-2.5, 1.6);
+    ctx.quadraticCurveTo(0, 3.8, 2.5, 1.6);
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = INK;
+    ctx.lineCap = "round";
+    ctx.stroke();
   }
 
   // ---------- Le barman du Kaf'Bar ----------
@@ -2082,66 +2127,119 @@
     const paddle = Math.sin(t * 2.2);
     // Le sprite se prépare avant de retourner la toile (il est fait à l'échelle de la toile).
     const shell = turtleShell(ctx);
+    const F = window.Faune;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(dir, 1);
     ctx.rotate(Math.sin(t * 0.7 + 1) * 0.05);
-    const flipper = (fx, fy, angle, len) => {
+    // Une nageoire : une palette en goutte, plus claire au bout, avec ses taches.
+    const flipper = (fx, fy, angle, len, far) => {
       ctx.save();
       ctx.translate(fx, fy);
       ctx.rotate(angle);
-      ctx.beginPath();
-      ctx.ellipse(len / 2, 0, len / 2, 4.6, 0, 0, TAU);
-      ctx.fillStyle = "#8fd17a";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
+      const w = len * 0.3;
+      const path = new Path2D();
+      path.moveTo(0, -w * 0.7);
+      path.bezierCurveTo(len * 0.45, -w * 1.15, len * 0.95, -w * 0.6, len, 0);
+      path.bezierCurveTo(len * 0.9, w * 0.65, len * 0.4, w * 1, 0, w * 0.7);
+      path.closePath();
+      F.body(ctx, path, far ? "#6db85e" : "#86d474", { top: -w, bottom: w, line: 2, belly: 0.3, back: -0.1 });
+      ctx.fillStyle = far ? "rgba(40, 110, 50, .45)" : "rgba(50, 130, 60, .45)";
+      for (const [sx, sy, sr] of [[0.35, -0.15, 0.13], [0.6, 0.12, 0.1], [0.8, -0.1, 0.08]]) { ctx.beginPath(); ctx.arc(len * sx, w * sy * 2, w * sr * 2, 0, TAU); ctx.fill(); }
       ctx.restore();
     };
-    flipper(-18, 4, Math.PI * 0.8 + paddle * 0.3, 14);
-    flipper(10, 5, 0.5 + paddle * 0.5, 20);
-    // Tête : elle rentre sous la carapace quand on est trop près.
-    const hx = 26 - turtleShy * 12;
+    flipper(-18, 4, Math.PI * 0.8 + paddle * 0.3, 15, true);
+    flipper(14, 3, Math.PI * 0.7 - paddle * 0.3, 13, true);
+    flipper(10, 5, 0.5 + paddle * 0.5, 21, false);
+    flipper(-22, 3, Math.PI * 0.95 - paddle * 0.25, 11, false);
+    // La tête : elle rentre sous la carapace quand on est trop près (les yeux se plissent).
+    const hx = 35 - turtleShy * 14;
+    ctx.save();
+    ctx.translate(hx, -3);
+    ctx.rotate(Math.sin(t * 1.1) * 0.06);
+    const neck = new Path2D();
+    neck.moveTo(-12, -4);
+    neck.bezierCurveTo(-6, -7, -2, -9, 3, -8.5);
+    neck.bezierCurveTo(10, -8, 12, -2, 11, 2);
+    neck.bezierCurveTo(10, 6.5, 3, 8, -3, 6.5);
+    neck.bezierCurveTo(-8, 5.5, -12, 4, -12, 4);
+    neck.closePath();
+    F.body(ctx, neck, "#86d474", { top: -9, bottom: 7, line: 2, belly: 0.35, back: -0.12, shine: [3, -6, 3] });
+    ctx.fillStyle = "rgba(50, 130, 60, .4)";
+    for (const [sx, sy, sr] of [[-4, -4, 1.6], [-1, -6, 1.1], [-7, -1, 1.2]]) { ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill(); }
+    const shy = turtleShy > 0.5;
+    F.eye(ctx, 4.5, -2.5, 2.9, { look: [0.6, 0], blink: shy ? 0.9 : 0 });
+    F.blush(ctx, 5, 2.8, 3, 1.7, 0.55);
     ctx.beginPath();
-    ctx.ellipse(hx, -2, 9, 7.6, 0, 0, TAU);
-    ctx.fillStyle = "#8fd17a";
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(hx + 3, -4, 2, 0, TAU);
-    ctx.fillStyle = INK;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(hx + 3, 1, 3, 0.2, Math.PI * 0.7);
+    ctx.moveTo(8, 2.6);
+    ctx.quadraticCurveTo(9.8, 4.4, 11, 2.4);
     ctx.lineWidth = 1.4;
+    ctx.strokeStyle = INK;
+    ctx.lineCap = "round";
     ctx.stroke();
-    ctx.drawImage(shell, -34, -22, 68, 32);
+    ctx.restore();
+    ctx.drawImage(shell, -36, -25, 72, 36);
     ctx.restore();
   }
 
-  const turtleShell = (ctx) => Ink.sprite(ctx, "plage-turtle", 68, 32, (g) => {
-    g.translate(34, 24);
-    const dome = [];
-    for (let i = 0; i <= 24; i += 1) {
-      const a = Math.PI + (i / 24) * Math.PI;
-      dome.push([Math.cos(a) * 29, Math.sin(a) * 19]);
+  // La carapace (faite une fois) : le dôme en volume, ses écailles bombées au centre plus clair, le liseré clair du
+  // plastron dessous, un reflet.
+  const turtleShell = (ctx) => Ink.sprite(ctx, "plage-turtle-2", 72, 36, (g) => {
+    g.translate(36, 27);
+    const F = window.Faune;
+    const dome = new Path2D();
+    dome.moveTo(-31, 0);
+    dome.bezierCurveTo(-30, -14, -16, -22, 0, -22);
+    dome.bezierCurveTo(16, -22, 30, -14, 31, 0);
+    dome.closePath();
+    const grad = g.createRadialGradient(-8, -16, 2, 0, -6, 34);
+    grad.addColorStop(0, "#9be07c");
+    grad.addColorStop(0.55, "#4fa44c");
+    grad.addColorStop(1, "#2f7a3a");
+    g.fillStyle = grad;
+    g.fill(dome);
+    g.save();
+    g.clip(dome);
+    // Les écailles : des hexagones arrondis, le centre plus clair, le joint sombre.
+    const scutes = [[0, -13, 7.5], [-14, -9, 6.5], [14, -9, 6.5], [-24, -2, 5], [24, -2, 5], [-7, -2.5, 5.5], [7, -2.5, 5.5]];
+    for (const [cx, cy, r] of scutes) {
+      const hex = new Path2D();
+      for (let q = 0; q <= 6; q += 1) {
+        const a = (q * TAU) / 6 + Math.PI / 6;
+        const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r * 0.78;
+        if (q) hex.lineTo(px, py); else hex.moveTo(px, py);
+      }
+      hex.closePath();
+      const sg = g.createRadialGradient(cx - r * 0.25, cy - r * 0.3, 0.5, cx, cy, r);
+      sg.addColorStop(0, "rgba(200, 245, 160, .75)");
+      sg.addColorStop(1, "rgba(80, 160, 70, 0)");
+      g.fillStyle = sg;
+      g.fill(hex);
+      g.lineJoin = "round";
+      g.lineWidth = 1.5;
+      g.strokeStyle = "rgba(25, 80, 35, .65)";
+      g.stroke(hex);
     }
-    paint(g, Ink.soften(dome, 1, true), {
-      fill: "#5fb85a", dark: "rgba(20, 80, 30, .5)", light: "rgba(200, 255, 170, .5)", shadow: [0, 4], shine: [0, 3], line: 2.6,
-      texture: (c) => {
-        c.strokeStyle = "rgba(30, 90, 40, .6)";
-        c.lineWidth = 1.6;
-        for (const [cx, cy, r] of [[0, -10, 7], [-15, -6, 6], [15, -6, 6]]) {
-          c.beginPath();
-          for (let k = 0; k <= 6; k += 1) c.lineTo(cx + Math.cos(k * TAU / 6) * r, cy + Math.sin(k * TAU / 6) * r * 0.8);
-          c.stroke();
-        }
-      },
-    });
-    paint(g, hand([[-30, -1], [30, -1], [27, 5], [-27, 5]], { seed: 171, amp: 0.3, round: 2 }), { fill: "#f3d68a", dark: "rgba(140, 100, 30, .4)", line: 2.2, heavy: false });
+    g.fillStyle = "rgba(255, 255, 255, .55)";
+    g.beginPath();
+    g.ellipse(-9, -17, 7, 2, -0.25, 0, TAU);
+    g.fill();
+    g.restore();
+    g.lineWidth = 2.6;
+    g.lineJoin = "round";
+    g.strokeStyle = INK;
+    g.stroke(dome);
+    // Le bord du plastron, crème.
+    const rim = new Path2D();
+    rim.moveTo(-31, -1);
+    rim.quadraticCurveTo(0, 3, 31, -1);
+    rim.lineTo(28, 5);
+    rim.quadraticCurveTo(0, 8.5, -28, 5);
+    rim.closePath();
+    F.body(g, rim, "#f3d68a", { top: -1, bottom: 7, line: 2.2, belly: 0.3, back: -0.1 });
+    g.strokeStyle = "rgba(140, 100, 30, .45)";
+    g.lineWidth = 1;
+    for (const bx of [-18, -6, 6, 18]) { g.beginPath(); g.moveTo(bx, 1.5); g.lineTo(bx * 0.95, 6.2); g.stroke(); }
   });
 
   // Banc de poissons : il se promène entre le ponton et la falaise et s'écarte des nageurs.
@@ -2373,27 +2471,9 @@
     if (Math.abs(cycle - 0.02) < 0.02 || Math.abs(cycle - 0.98) < 0.02) splash(x, SEA_Y, 5, 400);
   }
 
+  // Un poisson (faune.js) : la queue et les nageoires battent sur l'horloge de l'image ; le jaune a des rayures.
   function fishShape(ctx, x, y, dir, color, tilt) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(dir, 1);
-    ctx.rotate(tilt);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 9, 5.5, 0, 0, TAU);
-    ctx.moveTo(-7, 0);
-    ctx.lineTo(-15, -6);
-    ctx.lineTo(-15, 6);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(4, -1.5, 1.4, 0, TAU);
-    ctx.fillStyle = INK;
-    ctx.fill();
-    ctx.restore();
+    window.Faune.fish(ctx, x, y, { color, dir, tilt, t: performance.now() / 1000, phase: x * 0.05 + color.length, stripes: color === "#ff8a5c" });
   }
 
   // ---------- Le Micro-Phare ----------

@@ -468,32 +468,9 @@
     });
   }
 
+  // Un poisson du ruisseau (faune.js) : sa queue bat plus fort quand il saute.
   function drawFish(ctx, f, t, alpha, tilt) {
-    const wag = Math.sin(t * 10 + f.phase) * (f.jump ? 0.6 : 0.3);
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(f.x, f.y);
-    ctx.rotate(tilt);
-    ctx.scale(f.d, 1);
-    ctx.lineWidth = 1.3;
-    ctx.strokeStyle = INK;
-    ctx.fillStyle = f.color;
-    ctx.beginPath();
-    ctx.moveTo(-6, 0);
-    ctx.lineTo(-12, -4 + wag * 4);
-    ctx.lineTo(-12, 4 + wag * 4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 8, 4.5, 0, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(4, -1, 1.2, 0, TAU);
-    ctx.fillStyle = INK;
-    ctx.fill();
-    ctx.restore();
+    window.Faune.fish(ctx, f.x, f.y, { color: f.color, dir: f.d, tilt, size: 0.8, t, phase: f.phase, wag: Math.sin(t * 10 + f.phase) * (f.jump ? 0.6 : 0.3), alpha });
   }
 
   // Champignons Keur Keur : quand on rebondit dessus, le chapeau de l'image gonfle (les cœurs partent de

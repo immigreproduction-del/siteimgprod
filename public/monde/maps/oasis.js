@@ -762,30 +762,8 @@
       const swimmer = crowd.some((p) => p.body.swim && Math.abs(p.body.x / K - x) < 70);
       f.scare = clamp(f.scare + (swimmer ? 3 : -0.8) * dt, 0, 1);
       const y = f.y + f.scare * 26 + Math.sin(t * 2 + f.phase) * 3;
-      c.save();
-      c.translate(x, y);
-      c.scale(dir * f.size, f.size);
-      c.globalAlpha = 0.78;
-      const wag = Math.sin(t * (8 + f.scare * 10) + f.phase) * 0.35;
-      c.beginPath();
-      c.moveTo(-8, 0);
-      c.lineTo(-15, -5 + wag * 6);
-      c.lineTo(-15, 5 + wag * 6);
-      c.closePath();
-      c.fillStyle = f.color;
-      c.fill();
-      c.lineWidth = 1.1;
-      c.strokeStyle = INK;
-      c.stroke();
-      c.beginPath();
-      c.ellipse(0, 0, 9, 5.2, 0, 0, TAU);
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.arc(4.5, -1.2, 1.3, 0, TAU);
-      c.fillStyle = INK;
-      c.fill();
-      c.restore();
+      // Le poisson (faune.js), un peu fondu dans l'eau ; il bat plus vite de la queue quand il a peur.
+      window.Faune.fish(c, x, y, { color: f.color, dir, size: f.size, t, phase: f.phase, wag: Math.sin(t * (8 + f.scare * 10) + f.phase) * 0.35, alpha: 0.85 });
     }
   }
 
