@@ -518,6 +518,17 @@
     };
     return { x1: x1 - 48, x2: x2 + 1 - 48, y1: y1 - 72, y2: y2 + 1 - 72, foot: rowWidth(y2 - 1), mid: rowWidth(Math.round((y1 + y2) / 2)) };
   }
+  // La boîte d'un verre ou d'un plat (pied en (0, 0)), mesurée une fois : pour le poser centré (une assiette, une table).
+  const boxes = new Map();
+  function measuredBox(item, handle = 1) {
+    const key = `${item}|${handle}`;
+    if (!boxes.has(key)) {
+      let box = null;
+      try { box = boxOf(item, handle); } catch { box = null; }
+      boxes.set(key, box);
+    }
+    return boxes.get(key);
+  }
   function gripOf(item) {
     const style = localDrink?.(item) || DRINKS[item] || DRINKS.pression;
     let grip = grips.get(style);
@@ -3026,5 +3037,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
+  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
 })();

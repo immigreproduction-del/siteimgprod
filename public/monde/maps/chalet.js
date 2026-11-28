@@ -229,15 +229,15 @@
   // Les bancs sont en long : deux places sur chacun. Devant, au bout du banc ; au fond, contre le comptoir, plus petit et
   // derrière qui est assis devant. Le jour, les deux clients tiennent les places du fond : ils les laissent à qui s'y
   // assoit. Assis, on passe devant le banc et le bord de la table. size : la profondeur du siège (la taille) ; place : où
-  // attend son plat, sur la table.
+  // attend son plat, sur la table (le milieu de son assiette peinte).
   const LANE = { bench: 1032, table: 1034, counter: 881, mezz: MEZ.front };
   const benchFront = [
-    span(470, 518, 945, { seat: true, size: 985, place: [603, 912], face: 1, stand: [null, 1052] }),
-    span(822, 870, 945, { seat: true, size: 985, place: [745, 912], face: -1, stand: [null, 1052] }),
+    span(470, 518, 945, { seat: true, size: 985, place: [604, 919], face: 1, stand: [null, 1052] }),
+    span(822, 870, 945, { seat: true, size: 985, place: [746, 919], face: -1, stand: [null, 1052] }),
   ];
   const benchBack = [
-    span(506, 522, 884, { seat: true, size: 925, place: [600, 832], face: 1, stand: [null, 896] }),
-    span(818, 834, 884, { seat: true, size: 925, place: [738, 832], face: -1, stand: [null, 896] }),
+    span(506, 522, 884, { seat: true, size: 925, place: [610, 829], face: 1, stand: [null, 896] }),
+    span(818, 834, 884, { seat: true, size: 925, place: [731, 830], face: -1, stand: [null, 896] }),
   ];
   const benchSeats = [...benchFront, ...benchBack];
   // Le fauteuil, sous la fenêtre (assis, on est devant lui, les jambes qui pendent) ; le pouf et le coussin du coin salon.
@@ -2944,8 +2944,12 @@
       const body = person.body;
       const [tx, ty] = seat.place;
       const size = scaleAt(seat.size);
-      const x = mix(body.x + body.d * 16 * size, P(tx), k);
-      const y = mix(body.y - 34 * size, P(ty), k);
+      // Posé au milieu de l'assiette : le dessin centré (une anse, un manche le décalaient), et ce qui dépasse sous son pied remonté.
+      const box = Art.boxOf?.(drink.i, seat.face || 1);
+      const cx = box ? (box.x1 + box.x2) / 2 : 0;
+      const below = box ? Math.max(0, box.y2) : 0;
+      const x = mix(body.x + body.d * 16 * size, P(tx) - cx * size, k);
+      const y = mix(body.y - 34 * size, P(ty) - below * size, k);
       const level = 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1);
       const item = { lane: LANE.table + 0.6, x1: tx - 50, y1: ty - 70, x2: tx + 50, y2: ty + 8, solid: true };
       item.paint = (c) => {
