@@ -1853,7 +1853,7 @@
   // valable, et le code repose dessus ce qu'il pose toute l'année (les affiches, le logo, les pochettes). L'image
   // change en cours de route si la saison change ; à minuit, sous le voile, les ampoules restent allumées.
   const SALLE_SRC = "/assets/monde/studio/salle.webp?v=1";
-  const NOEL_SRC = "/assets/monde/studio/salle-noel.webp?v=2";
+  const NOEL_SRC = "/assets/monde/studio/salle-noel.webp?v=3";
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /salle-noel/.test(image?.src || "");
   let noel = false;
