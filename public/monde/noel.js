@@ -161,14 +161,14 @@
   // sol (cover ; bare : de x à x, pas de neige, comme sur un escalier tracé en pente). snowy : la montagne est
   // déjà sous la neige, les sapins aussi ; snow: false : le lieu fait déjà tomber sa propre neige.
   const OUTSIDE = {
-    kafville: { cover: true },
-    foret: { cover: true },
+    kafville: { cover: true, skip: [[1060, 340, 1200, 460], [940, 610, 1260, 690], [0, 860, 1920, 1080]] },   // la photo « ouin », le néon Kafkalino, le sous-sol
+    foret: { cover: true, skip: [[0, 835, 1920, 1080]] },   // le sous-sol et la mare
     toits: { cover: true, bare: [[1125, 1225]] },   // l'escalier qui monte au talus de la Forêt
     plage: {},
     oasis: { melt: [130, 290] },
     erg: { melt: [150, 330] },
     armadillo: { melt: [170, 380] },
-    gare: {},
+    gare: { caps: true, skip: [[540, 480, 755, 790], [700, 640, 950, 790], [345, 700, 475, 815]] },   // sous l'arche du guichet, les gens peints sur le banc et devant le kiosque
     sahara: { melt: [140, 300] },
     armaville: { melt: [170, 380] },
     armagare: { melt: [170, 380] },
@@ -574,6 +574,8 @@
     const list = trees(map, id);
     const outside = outsideOf(id, map);
     if (outside?.cover) drawCover(ctx, map, outside.bare, t);
+    // La neige posée sur le décor lui-même (toits, rebords, branches…), trouvée dans le dessin de la carte.
+    if (outside?.cover || outside?.caps) Deco.drawCaps(ctx, map, outside.skip, t);
     const windows = WINDOWS[id];
     if (windows) {
       const count = id === "oubliettes" ? 8 : id === "egouts" ? 14 : 26;

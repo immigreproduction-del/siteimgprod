@@ -1982,9 +1982,11 @@
 
   // Trois profondeurs : loin (petits, lents, pâles), au milieu, et tout près (gros, rapides, des cristaux).
   const LAYERS = [
-    { n: 70, size: [0.9, 1.5], speed: [14, 22], alpha: 0.5, drift: 0.45 },
-    { n: 60, size: [1.6, 2.6], speed: [26, 42], alpha: 0.78, drift: 0.7 },
-    { n: 20, size: [3.2, 5], speed: [54, 80], alpha: 0.92, drift: 1 },
+    { n: 170, size: [0.8, 1.4], speed: [12, 20], alpha: 0.55, drift: 0.4 },
+    { n: 120, size: [1.5, 2.5], speed: [24, 40], alpha: 0.82, drift: 0.7 },
+    { n: 36, size: [2.8, 4.6], speed: [50, 74], alpha: 0.95, drift: 1 },
+    // Tout près de l'œil : de gros flocons flous qui passent devant.
+    { n: 7, size: [8, 13], speed: [90, 120], alpha: 0.32, drift: 1.4, blur: true },
   ];
   const FLAKES = LAYERS.flatMap((layer, l) => Array.from({ length: layer.n }, (_, i) => {
     const r = (n) => rnd(l * 1000 + i * 13.7 + n * 3.1);
@@ -1998,7 +2000,8 @@
       phase: r(7) * TAU,
       alpha: layer.alpha * (0.8 + r(8) * 0.2),
       drift: layer.drift,
-      crystal: l === 2 && r(9) > 0.45,
+      crystal: l === 2 && r(9) > 0.4,
+      blur: Boolean(layer.blur),
       spin: (r(10) - 0.5) * 1.6,
       order: r(11),
     };
@@ -2021,8 +2024,15 @@
     }
     const push = wind(t);
     const base = ctx.globalAlpha;
-    for (let i = 0; i < Math.min(count, FLAKES.length); i += 1) {
+    // La neige tombe plus ou moins fort, lentement (la même chose chez tout le monde : l'heure commune).
+    const strength = 0.6 + 0.4 * Math.sin((t * TAU) / 300);
+    const total = Math.min(count, FLAKES.length);
+    for (let i = 0; i < total; i += 1) {
       const f = FLAKES[i];
+      if (f.blur && box) continue;
+      // Chaque flocon a son rang : quand la neige faiblit, les derniers s'effacent en douceur.
+      const fade = clamp((strength - f.order) * 20, 0, 1);
+      if (fade <= 0 && !f.blur) continue;
       const y = area.y + ((t * f.speed + f.off) % area.h);
       const x = area.x + ((((f.x + push * f.drift + Math.sin(t * f.sway + f.phase) * f.amp) % area.w) + area.w) % area.w);
       let alpha = f.alpha * (0.7 + 0.3 * light);
@@ -2033,7 +2043,7 @@
         alpha *= 1 - k;
         size *= 1 - k * 0.6;
       }
-      ctx.globalAlpha = base * alpha;
+      ctx.globalAlpha = base * alpha * (f.blur ? strength : Math.max(fade, 0));
       if (f.crystal) {
         ctx.save();
         ctx.translate(x, y);
@@ -2126,6 +2136,237 @@
     ctx.restore();
   }
 
+  // ---------- La neige posée sur le décor peint ----------
+  // Le décor de la carte (paintBack) est analysé une fois : chaque trait d'encre à peu près horizontal qui est le
+  // DESSUS d'un objet (toit, rebord, branche, panneau, chapeau de champignon…) reçoit un coussin de neige qui en
+  // suit la forme : épais au milieu, arrondi aux bouts, ombré de bleu dessous, cerné comme le reste du dessin.
+  // On écarte : les bas d'objets (le trait remonte à ses deux bouts), les lignes de texture (même couleur dessus
+  // et dessous : planches, briques), les aplats sombres, et les zones à ne pas toucher (photos, écrans : skip).
+  const CAP_K = 1.5;
+  const capped = new WeakMap();
+
+  function findCaps(map, skip) {
+    const k = CAP_K;
+    const w = Math.round(W * k);
+    const h = Math.round(H * k);
+    const src = document.createElement("canvas");
+    src.width = w;
+    src.height = h;
+    const g = src.getContext("2d", { willReadFrequently: true });
+    g.setTransform(k, 0, 0, k, 0, 0);
+    let data;
+    try {
+      map.paintBack(g, W, H);
+      data = g.getImageData(0, 0, w, h).data;
+    } catch {
+      return null;
+    } finally {
+      src.width = 0;
+      src.height = 0;
+    }
+    const n = w * h;
+    const ink = new Uint8Array(n);
+    let inked = 0;
+    let solid = 0;
+    for (let i = 0; i < n; i += 1) {
+      const a = data[i * 4 + 3];
+      if (a < 200) continue;
+      solid += 1;
+      if (0.3 * data[i * 4] + 0.59 * data[i * 4 + 1] + 0.11 * data[i * 4 + 2] < 74) {
+        ink[i] = 1;
+        inked += 1;
+      }
+    }
+    // L'image de la carte n'est pas encore là : on réessaiera.
+    if (solid < n * 0.6 || inked < n * 0.004) return null;
+    const blocked = (x, y) => skip.some(([x1, y1, x2, y2]) => x >= x1 * k && x <= x2 * k && y >= y1 * k && y <= y2 * k);
+    // Les chaînes de « dessus de trait », colonne par colonne (un pas de ±1 px d'une colonne à l'autre).
+    const chains = [];
+    let prev = new Int32Array(h).fill(-1);
+    let cur = new Int32Array(h).fill(-1);
+    for (let x = 0; x < w; x += 1) {
+      cur.fill(-1);
+      for (let y = 4; y < h - 8; y += 1) {
+        const i = y * w + x;
+        if (!ink[i] || ink[i - w] || ink[i - 2 * w] || ink[i - 3 * w]) continue;
+        // Un trait, pas un aplat : on ressort de l'encre en 7 px au plus.
+        let thin = false;
+        for (let d = 1; d <= 7; d += 1) {
+          if (!ink[i + d * w]) {
+            thin = true;
+            break;
+          }
+        }
+        if (!thin || blocked(x, y)) continue;
+        let id = prev[y] >= 0 ? prev[y] : prev[y - 1] >= 0 ? prev[y - 1] : prev[y + 1];
+        if (id < 0 || chains[id].lastX !== x - 1) {
+          id = chains.length;
+          chains.push({ xs: [], ys: [], lastX: x });
+        }
+        const chain = chains[id];
+        if (chain.lastX === x && chain.xs.length && chain.xs[chain.xs.length - 1] === x) continue;
+        chain.xs.push(x);
+        chain.ys.push(y);
+        chain.lastX = x;
+        cur[y] = id;
+      }
+      [prev, cur] = [cur, prev];
+    }
+    const at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? ink[y * w + x] : 0);
+    const rgbAt = (x, y) => {
+      const i = (clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)) * 4;
+      return [data[i], data[i + 1], data[i + 2]];
+    };
+    const out = [];
+    for (const chain of chains) {
+      const len = chain.xs.length;
+      if (len < 15 * k * 0.66) continue;
+      const x0 = chain.xs[0];
+      const x1 = chain.xs[len - 1];
+      const y0 = chain.ys[0];
+      const y1 = chain.ys[len - 1];
+      if (Math.abs(y1 - y0) / Math.max(1, x1 - x0) > 0.6) continue;
+      // Aux deux bouts, le trait descend-il (le dessus d'un objet) ou remonte-t-il (son dessous) ?
+      let up = 0;
+      let down = 0;
+      for (const [ex, ey, dir] of [[x0, y0, -1], [x1, y1, 1]]) {
+        for (let dx = -2; dx <= 4; dx += 1) {
+          for (let dy = 3; dy <= 9; dy += 1) {
+            up += at(ex + dir * dx, ey - dy);
+            down += at(ex + dir * dx, ey + dy);
+          }
+        }
+      }
+      if (up > down * 1.3 + 4) continue;
+      // Une ligne de texture : la même couleur juste au-dessus et juste au-dessous.
+      let diff = 0;
+      let clear = 0;
+      const step = Math.max(1, Math.floor(len / 12));
+      let samples = 0;
+      for (let j = 0; j < len; j += step) {
+        const x = chain.xs[j];
+        const y = chain.ys[j];
+        const a = rgbAt(x, y - 4);
+        let below = y + 1;
+        while (below < y + 9 && at(x, below)) below += 1;
+        const b = rgbAt(x, below + 2);
+        diff += Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+        let free = 1;
+        while (free < 16 && !at(x, y - free)) free += 1;
+        clear += free;
+        samples += 1;
+      }
+      if (diff / samples < 60) continue;
+      out.push({ xs: chain.xs, ys: chain.ys, clear: clear / samples });
+    }
+    return out;
+  }
+
+  // Le coussin de neige d'une chaîne, à la taille du calque (k px par px du monde).
+  function paintCaps(chains) {
+    const k = CAP_K;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(W * k);
+    canvas.height = Math.round(H * k);
+    const g = canvas.getContext("2d");
+    if (!g) return null;
+    g.lineJoin = "round";
+    g.lineCap = "round";
+    const shapes = chains.map(({ xs, ys, clear }) => {
+      const len = xs.length;
+      // Le dessus du trait, lissé.
+      const base = ys.map((_, j) => {
+        let sum = 0;
+        let count = 0;
+        for (let d = -3; d <= 3; d += 1) {
+          const v = ys[clamp(j + d, 0, len - 1)];
+          sum += v;
+          count += 1;
+        }
+        return sum / count;
+      });
+      const deep = Math.min(clear - 1.5, clamp(2.2 + (len / k) * 0.045, 2.4, 6.5) * k);
+      const tops = xs.map((x, j) => {
+        const u = len > 1 ? j / (len - 1) : 0.5;
+        const lump = 1 + 0.12 * Math.sin(x * 0.21 + len) + 0.08 * Math.sin(x * 0.53);
+        return base[j] + 0.6 * k - Math.max(0.8 * k, deep * Math.sin(Math.PI * u) ** 0.4 * lump);
+      });
+      return { xs, base, tops };
+    });
+    const outline = (shape, low) => {
+      const p = new Path2D();
+      const { xs, base, tops } = shape;
+      p.moveTo(xs[0] - 0.8 * k, base[0] + low);
+      xs.forEach((x, j) => p.lineTo(x, tops[j]));
+      p.lineTo(xs[xs.length - 1] + 0.8 * k, base[base.length - 1] + low);
+      for (let j = xs.length - 1; j >= 0; j -= 3) p.lineTo(xs[j], base[j] + low);
+      p.closePath();
+      return p;
+    };
+    const top = (shape) => {
+      const p = new Path2D();
+      shape.xs.forEach((x, j) => (j ? p.lineTo(x, shape.tops[j]) : p.moveTo(x, shape.tops[j])));
+      return p;
+    };
+    // L'ombre portée juste sous la neige, le corps bleuté, le dessus blanc, le trait du dessus.
+    g.fillStyle = "rgba(30, 36, 90, .22)";
+    for (const shape of shapes) {
+      g.save();
+      g.translate(0, 1.4 * k);
+      g.fill(outline(shape, 1.2 * k));
+      g.restore();
+    }
+    g.fillStyle = "#c3d2ee";
+    for (const shape of shapes) g.fill(outline(shape, 1.4 * k));
+    g.fillStyle = "#f8fbff";
+    for (const shape of shapes) {
+      g.save();
+      g.translate(0, -0.15 * k);
+      g.fill(outline(shape, -0.9 * k));
+      g.restore();
+    }
+    g.lineWidth = 1.1 * k;
+    g.strokeStyle = "rgba(52, 48, 100, .8)";
+    for (const shape of shapes) g.stroke(top(shape));
+    // Un reflet clair le long du dessus.
+    g.lineWidth = 0.7 * k;
+    g.strokeStyle = "rgba(255, 255, 255, .9)";
+    for (const shape of shapes) {
+      g.save();
+      g.translate(0, 1.1 * k);
+      g.stroke(top(shape));
+      g.restore();
+    }
+    return { canvas, glints: shapes.flatMap((shape) => shape.xs.filter((_, j) => j % 23 === 11).map((x, n) => [x / k, shape.tops[shape.xs.indexOf(x)] / k + 1, rnd(x + n) * TAU])) };
+  }
+
+  // La neige posée du décor : calculée à part (un instant après l'arrivée), puis elle apparaît en fondu.
+  function drawCaps(ctx, map, skip = [], t = 0) {
+    let entry = capped.get(map);
+    if (!entry) {
+      entry = { made: null, tries: 0, at: 0 };
+      capped.set(map, entry);
+      const run = () => {
+        entry.tries += 1;
+        const chains = findCaps(map, skip);
+        if (chains) {
+          entry.made = paintCaps(chains);
+          entry.at = performance.now();
+        } else if (entry.tries < 10) setTimeout(run, 1200);
+      };
+      setTimeout(run, 120);
+    }
+    if (!entry.made) return;
+    ctx.save();
+    ctx.globalAlpha *= clamp((performance.now() - entry.at) / 900, 0, 1);
+    ctx.drawImage(entry.made.canvas, 0, 0, W, H);
+    for (const [x, y, seed] of entry.made.glints) {
+      const tw = Math.sin(t * 1.9 + seed * 6);
+      if (tw > 0.86) sparkle(ctx, x, y, 0.6 + ((tw - 0.86) / 0.14) * 1.5, 0.9);
+    }
+    ctx.restore();
+  }
+
   // ---------- Petits dessins des cadeaux ----------
 
   // Une boule de neige en volume.
@@ -2149,6 +2390,6 @@
   window.NoelDeco = {
     BULBS, TIERS, TREE_BULBS, CACTUS_BULBS, STAR_Y, glowOf, halo, bulb, strand, setStrand, wire, garland, garlandLights,
     bauble, star, starGlow, present, tree, treeLights, cactus, cactusLights, pile, sadTree, wreath, stocking, buche,
-    banner, sandman, snowfall, drawCover, sparkle, snowball, clump: (ctx, x, y, r) => clump(ctx, x, y, r),
+    banner, sandman, snowfall, drawCover, drawCaps, sparkle, snowball, clump: (ctx, x, y, r) => clump(ctx, x, y, r),
   };
 })();
