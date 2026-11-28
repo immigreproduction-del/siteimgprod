@@ -1157,7 +1157,7 @@
     g.fill();
     return canvas;
   }
-  // La photo, une fois : les bords gauche et droit fondus (le bas est coupé par le cadre), et une teinte de couchant (orangée en haut, rose en
+  // La photo, une fois : les bords gauche et droit largement fondus, le bas un peu, et une teinte de couchant (orangée en haut, rose en
   // bas) pour qu'elle appartienne à l'affiche.
   let photoCanvas = null;
   function photoCut() {
@@ -1177,11 +1177,17 @@
     g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = "destination-in";
     const sides = g.createLinearGradient(0, 0, w, 0);
-    sides.addColorStop(0, "rgba(0, 0, 0, 0)");
-    sides.addColorStop(0.1, "rgba(0, 0, 0, 1)");
-    sides.addColorStop(0.9, "rgba(0, 0, 0, 1)");
-    sides.addColorStop(1, "rgba(0, 0, 0, 0)");
+    for (const [at, k] of [[0, 0], [0.06, 0.12], [0.13, 0.45], [0.2, 0.85], [0.26, 1]]) {
+      sides.addColorStop(at, `rgba(0, 0, 0, ${k})`);
+      sides.addColorStop(1 - at, `rgba(0, 0, 0, ${k})`);
+    }
     g.fillStyle = sides;
+    g.fillRect(0, 0, w, h);
+    // Le bas aussi, un peu : quand elle se soulève (quelqu'un sur le panneau), aucune coupe nette n'apparaît.
+    const foot = g.createLinearGradient(0, h * 0.9, 0, h);
+    foot.addColorStop(0, "rgba(0, 0, 0, 1)");
+    foot.addColorStop(1, "rgba(0, 0, 0, 0)");
+    g.fillStyle = foot;
     g.fillRect(0, 0, w, h);
     photoCanvas = canvas;
     return canvas;
@@ -1229,14 +1235,6 @@
     palm(c, px + 16, py + ph + 2, 66, 10, Math.sin(t * 1.3) * wind);
     palm(c, px + 40, py + ph + 2, 46, 14, Math.sin(t * 1.1 + 1) * wind);
     palm(c, px + pw - 20, py + ph + 2, 60, -12, Math.sin(t * 1.2 + 2) * wind);
-    // La nuit, seuls les projecteurs éclairent : le bas de l'affiche reste plus sombre.
-    if (night > 0) {
-      const shade = c.createLinearGradient(0, py, 0, py + ph);
-      shade.addColorStop(0, "rgba(20, 10, 40, 0)");
-      shade.addColorStop(1, `rgba(20, 10, 40, ${0.4 * night})`);
-      c.fillStyle = shade;
-      c.fillRect(px, py, pw, ph);
-    }
     // La photo, posée sur le bas de l'affiche, bords fondus (elle est coupée à gauche et à droite). Derrière
     // elle, un contre-jour rose : plus fort la nuit, et quand quelqu'un est sur le panneau.
     const photo = photoCut();
@@ -1253,14 +1251,15 @@
       c.fillStyle = back;
       c.fillRect(px, py, pw, ph);
       c.drawImage(photo, cx - w / 2, py + ph - h - lift, w, h);
-      // La lumière du couchant sur eux, puis l'ombre du bas la nuit (les projecteurs éclairent d'en haut).
-      if (night > 0) {
-        const shade = c.createLinearGradient(0, py, 0, py + ph);
-        shade.addColorStop(0, "rgba(20, 10, 40, 0)");
-        shade.addColorStop(1, `rgba(20, 10, 40, ${0.3 * night})`);
-        c.fillStyle = shade;
-        c.fillRect(cx - w / 2, py, w, ph);
-      }
+    }
+    // La nuit, seuls les projecteurs éclairent : le bas de l'affiche reste plus sombre, photo comprise (une seule
+    // ombre sur toute l'affiche, pour qu'aucun bord de la photo ne se voie).
+    if (night > 0) {
+      const shade = c.createLinearGradient(0, py, 0, py + ph);
+      shade.addColorStop(0, "rgba(20, 10, 40, 0)");
+      shade.addColorStop(1, `rgba(20, 10, 40, ${0.4 * night})`);
+      c.fillStyle = shade;
+      c.fillRect(px, py, pw, ph);
     }
     c.restore();
     // Les quatre boulons du panneau tiennent l'affiche.

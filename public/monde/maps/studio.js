@@ -207,10 +207,24 @@
         }
         return false;
       };
+      const keep = new Uint8Array(cw * ch);
       for (let py = 0; py < ch; py += 1) for (let px = 0; px < cw; px += 1) {
         const i = py * cw + px;
         const lum = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
-        if (!cool[i] && !(lum < 34 && near(px, py))) d[i * 4 + 3] = 0;
+        keep[i] = cool[i] || (lum < 34 && near(px, py)) ? 1 : 0;
+      }
+      // Seulement la main courante (en haut de la bande) et les barreaux : les colonnes sombres sur presque toute
+      // la hauteur. Le reste (le cadre du frigo, les caisses, les objets sombres derrière) n'en fait pas partie.
+      const top = Math.round(11 * s), y0 = Math.round(12 * s), y1 = Math.round(57 * s), pad = Math.round(1.5 * s);
+      const post = new Uint8Array(cw);
+      for (let px = 0; px < cw; px += 1) {
+        let n = 0;
+        for (let py = y0; py < y1; py += 1) n += keep[py * cw + px];
+        if (n >= (y1 - y0) * 0.85) for (let q = Math.max(0, px - pad); q <= Math.min(cw - 1, px + pad); q += 1) post[q] = 1;
+      }
+      for (let py = 0; py < ch; py += 1) for (let px = 0; px < cw; px += 1) {
+        const i = py * cw + px;
+        if (!keep[i] || (py > top && !post[px])) d[i * 4 + 3] = 0;
       }
       g.putImageData(data, 0, 0);
       return { canvas, x, y, w, h };
