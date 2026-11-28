@@ -2868,6 +2868,7 @@
 
   // ---------- Le dessin ----------
   function animate(ctx, t, crowd) {
+    seasonSync();
     const gap = t - lastT;
     const dt = Math.min(0.1, Math.max(0, gap));
     lastT = t;
@@ -3155,6 +3156,7 @@
       drawHalos(c, t, deep());
       nightOver(c, t);
       lights(c, t);
+      if (noel) fairyLights(c, t, Math.max(deep(), veilDim(t)));
       veilleeFront(c, t);
     });
     window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.chalet, deep());
@@ -3175,6 +3177,7 @@
   }
 
   function paintBack(ctx) {
+    seasonSync();
     const image = art().salle;
     if (!image) {
       ctx.fillStyle = "#8a4a24";
@@ -3186,6 +3189,118 @@
     // deux derniers px de référence sortent en bas). Tout le reste (devant.webp, objets.webp, les relevés) est sur cette
     // échelle-là ; étirée à 1126, un meuble repeint devant ou derrière un joueur tombait 1 à 3 px plus bas, en rectangle.
     ctx.drawImage(image, 0, 0, W, W * image.naturalHeight / image.naturalWidth);
+  }
+
+  // ---------- Noël : le chalet décoré, dessiné ----------
+  // À Noël (Fete.season), le chalet a son propre dessin (salle-noel.webp), calé sur celui de l'année : guirlandes
+  // d'ampoules au plafond, guirlandes de sapin au mur, sur l'étagère, la rambarde et la cheminée, le sapin sous la
+  // mezzanine, des chaussettes, des paquets. Comme dans l'autre, les vitres y sont trouées et ce qui se balance
+  // (objets.webp) a son fond repeint derrière ; devant-noel.webp reprend du dessin de Noël les meubles qui repassent
+  // devant (la rambarde a sa guirlande). L'image change en cours de route si la saison change.
+  const SRC = {
+    salle: ["/assets/monde/chalet/salle.webp?v=3", "/assets/monde/chalet/salle-noel.webp?v=1"],
+    devant: ["/assets/monde/chalet/devant.webp?v=8", "/assets/monde/chalet/devant-noel.webp?v=1"],
+  };
+  const OBJETS_SRC = "/assets/monde/chalet/objets.webp?v=3";
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /-noel/.test(image?.src || "");
+  let noel = false;
+  function setSeason(on) {
+    if (on === noel) return;
+    noel = on;
+    fairy = null;
+  }
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = art().salle;
+    setSeason(image ? isNoelImage(image) : want);
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    // Les deux images ensemble : la salle et ses meubles de devant changent d'un coup.
+    const load = (src) => new Promise((resolve, reject) => {
+      const next = new Image();
+      next.onload = () => resolve(next);
+      next.onerror = reject;
+      next.src = src;
+    });
+    const k = want ? 1 : 0;
+    Promise.all([load(SRC.salle[k]), load(SRC.devant[k])]).then(([salle, devant]) => {
+      swapping = false;
+      const map = Maps.chalet;
+      if (!map.img || wantNoel() !== want) return;
+      map.img.salle = salle;
+      map.img.devant = devant;
+      window.dispatchEvent(new Event("monde:repaint"));
+    }, () => {
+      swapping = false;
+      swapFailed = performance.now();
+    });
+  }
+
+  // Les ampoules des guirlandes : un petit halo qui scintille sur chacune (plus fort le soir de la veillée et à
+  // minuit), et la nuit leurs pixels repris de l'image, reposés par-dessus la pénombre. Seulement là où pendent les
+  // guirlandes (le plafond, le mur de gauche, l'étagère, la rambarde, la cheminée, les deux sapins) ; pas les
+  // lanternes, les lampes, le feu, la bougie, les fromages ni les tableaux.
+  const FAIRY_ZONES = [[0, 0, 2000, 235], [0, 280, 330, 190], [250, 440, 700, 70], [920, 420, 1080, 170], [1540, 250, 330, 80], [1020, 550, 190, 300], [1880, 780, 120, 180]];
+  const FAIRY_SKIP = [[0, 150, 100, 120], [1925, 140, 75, 110], [740, 250, 100, 200], [1390, 310, 100, 110], [1570, 330, 240, 120], [1020, 570, 70, 100],
+    [1370, 570, 70, 100], [1180, 770, 110, 110], [640, 740, 80, 110], [360, 480, 160, 50], [470, 620, 120, 100], [960, 600, 60, 40], [85, 150, 110, 210], [1845, 165, 105, 205]];
+  const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232 && r - b > 60;
+  let fairy = null;
+  function buildFairy(image) {
+    const s = image.naturalWidth / 2000;
+    const pieces = [];
+    const spots = [];
+    for (const [x, y, w, h] of FAIRY_ZONES) {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(w * s);
+        canvas.height = Math.round(h * s);
+        const g = canvas.getContext("2d", { willReadFrequently: true });
+        g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+        const data = g.getImageData(0, 0, canvas.width, canvas.height);
+        const px = data.data;
+        for (let j = 0; j < canvas.height; j += 1) {
+          for (let i = 0; i < canvas.width; i += 1) {
+            const k = (j * canvas.width + i) * 4;
+            const ix = x + i / s;
+            const iy = y + j / s;
+            const skip = FAIRY_SKIP.some(([sx, sy, sw, sh]) => ix >= sx && ix < sx + sw && iy >= sy && iy < sy + sh);
+            if (skip || px[k + 3] < 110 || !FAIRY(px[k], px[k + 1], px[k + 2])) px[k + 3] = 0;
+          }
+        }
+        g.putImageData(data, 0, 0);
+        pieces.push({ canvas, x, y, w, h });
+        const cell = Math.max(2, Math.round(8 * s));
+        for (let cy = 0; cy < canvas.height; cy += cell) {
+          for (let cx = 0; cx < canvas.width; cx += cell) {
+            let n = 0;
+            for (let j = cy; j < Math.min(canvas.height, cy + cell); j += 1) {
+              for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) if (px[(j * canvas.width + i) * 4 + 3]) n += 1;
+            }
+            if (n >= cell * cell * 0.2) spots.push({ x: x + (cx + cell / 2) / s, y: y + (cy + cell / 2) / s, i: spots.length });
+          }
+        }
+      } catch {}
+    }
+    return { pieces, spots };
+  }
+  function fairyLights(c, t, n) {
+    const image = art().salle;
+    if (!image?.naturalWidth) return;
+    fairy ||= buildFairy(image);
+    c.save();
+    if (n > 0.02) {
+      c.globalAlpha = Math.min(1, n * 1.3);
+      for (const piece of fairy.pieces) c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
+    }
+    c.globalCompositeOperation = "lighter";
+    for (const spot of fairy.spots) {
+      const k = (0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3)) * (0.14 + 0.24 * n);
+      glow(c, spot.x, spot.y, 16, k, "255, 214, 140");
+    }
+    c.restore();
   }
 
   const FROM_STATION = { x: P(120), y: P(940), d: 1 };
@@ -3200,11 +3315,6 @@
       "On dit qu'il se passe quelque chose ici, vers minuit et demie.",
     ],
     indoor: true,
-    art: {
-      salle: "/assets/monde/chalet/salle.webp?v=3",
-      devant: "/assets/monde/chalet/devant.webp?v=8",
-      objets: "/assets/monde/chalet/objets.webp?v=3",
-    },
     spawn: FROM_STATION,
     // Où la Station pose qui entre : juste derrière la porte.
     fromStation: FROM_STATION,
@@ -3229,4 +3339,6 @@
     onShare,
     shared,
   });
+  // Les images, relues à chaque chargement : le chalet de l'année ou celui de Noël, selon la saison du moment.
+  Object.defineProperty(Maps.chalet, "art", { enumerable: true, configurable: true, get: () => ({ salle: SRC.salle[wantNoel() ? 1 : 0], devant: SRC.devant[wantNoel() ? 1 : 0], objets: OBJETS_SRC }) });
 })();

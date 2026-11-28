@@ -49,9 +49,10 @@
     kafe: [{ x: 889, y: 617, h: 300, reach: 46, kind: "painted" }],
     // Le centre d'Armadillo : un cactus au pied du porche, à droite des marches, où rien d'autre ne sert.
     armaville: [{ x: 842, y: 612, h: 112, reach: 26, kind: "cactus", open: true, fixed: true }],
-    // Le Chalet (en 2,5D) : dans le coin entre le bout du comptoir et la fenêtre du bas, contre le mur sous la
-    // mezzanine (la lanterne du mur, au-dessus, se sert avec ↑).
-    chalet: [{ x: 706, y: 512, h: 162, reach: 34, open: true, fixed: true, kind: "pot", art: "grand" }],
+    // Le Chalet (en 2,5D) a sa version de Noël dessinée (chalet.js) : le sapin est dans l'image, dans le coin entre
+    // le bout du comptoir et la fenêtre du bas, contre le mur sous la mezzanine (la lanterne du mur, au-dessus, se
+    // sert avec ↑).
+    chalet: [{ x: 710, y: 512, h: 162, reach: 34, open: true, fixed: true, kind: "painted" }],
   };
 
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
@@ -99,16 +100,6 @@
     sommet: [{ at: [[392, 252], [430, 256], [468, 252]] }],
     // Le Télésiège : les bras des deux pylônes.
     telesiege: [{ at: [[178, 74], [255, 82], [330, 74]] }, { at: [[772, 370], [842, 378], [912, 370]] }],
-    // Le Chalet : sous le bord de la mezzanine (pas sur la rambarde : elle repasse devant), et en haut du mur du
-    // coin bouffe.
-    // Le Chalet : les ampoules sous la mezzanine et au mur du fond ; des cordes de sapin sur la rambarde de la
-    // mezzanine et le long du comptoir.
-    chalet: [
-      { at: [[604, 343], [750, 346], [896, 346], [1040, 346], [1180, 343]] },
-      { at: [[180, 154], [345, 158], [512, 154]] },
-      { fir: true, at: [[648, 280], [780, 282], [910, 282], [1040, 282], [1170, 280]] },
-      { fir: true, at: [[200, 474], [330, 477], [460, 477], [590, 474]] },
-    ],
   };
 
   // Dehors : la neige qui tombe (melt : les flocons fondent entre ces deux hauteurs) et la neige tenue au
@@ -575,23 +566,6 @@
       hatOn(ctx, 318, 334, 28, -0.15, t);
       buche(ctx, 306, 468, t);
       Deco.frostPane(ctx, [130, 252, 110, 172], t, WINDOWS.kafe);
-    },
-    // Le Chalet : des couronnes sur la porte et sur la cheminée, des chaussettes au manteau de la cheminée,
-    // des boules pendues à la roue du lustre, une étoile de Noël sur le meuble du gramophone.
-    chalet: (ctx, t) => {
-      wreath(ctx, 55, 370, 18, t);
-      wreath(ctx, 1072, 150, 17, t);
-      [[1012, "#e0262f"], [1046, "#2f8f43"], [1118, "#f2f2f2"], [1152, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 213, t, i * 1.3, color));
-      [[548, 128, "red"], [592, 138, "gold"], [652, 132, "silver"], [698, 124, "green"]].forEach(([x, y, kind], i) => {
-        ctx.beginPath();
-        ctx.moveTo(x, 98);
-        ctx.lineTo(x, y - 6);
-        ctx.lineWidth = 0.7;
-        ctx.strokeStyle = "rgba(200, 30, 50, .9)";
-        ctx.stroke();
-        bauble(ctx, x, y, 6, kind, t, i * 1.9);
-      });
-      Deco.poinsettia(ctx, 1028, 479, 0.9);
     },
     // Le saloon : une couronne sur la porte du milieu, un bonnet sur l'élan.
     saloon: (ctx, t) => {
