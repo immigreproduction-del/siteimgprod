@@ -2526,12 +2526,32 @@
     }
   }
   // En coordonnées de l'image (dans onImage).
+  // Les ampoules allumées viennent d'un calque préparé à part (lumieres-noel.webp : chaque ampoule du dessin, réverbère
+  // compris, détourée en disque doux) ; par-dessus, le petit halo qui scintille sur chacune.
+  const LIGHTS_SRC = "/assets/monde/toits/lumieres-noel.webp?v=1";
+  let lightsImage = null;
+  const NO_PIECES = [];
+  function litLayer() {
+    if (!lightsImage) {
+      lightsImage = new Image();
+      lightsImage.src = LIGHTS_SRC;
+    }
+    return lightsImage.complete && lightsImage.naturalWidth ? lightsImage : null;
+  }
   function fairyLights(c, t, on) {
     const image = place();
-    if (!image) return;
+    if (!image || on < 0.02) return;
     fairy ||= buildFairy(image);
     fairy.anim ||= window.NoelDeco?.fairyBulbs(fairy.spots, 8, 1672);
-    window.NoelDeco?.fairyFront(c, fairy.anim, [fairy.piece], on, on);
+    const alpha = Math.min(1, on * 1.3);
+    const layer = litLayer();
+    if (layer) {
+      c.save();
+      c.globalAlpha = alpha;
+      c.drawImage(layer, 0, 0, 1672, (1672 * layer.naturalHeight) / layer.naturalWidth);
+      c.restore();
+    }
+    if (fairy.anim) window.NoelDeco?.fairyFront(c, fairy.anim, NO_PIECES, alpha, on);
   }
   // Derrière les joueurs, les guirlandes vivent de jour comme de nuit (NoelDeco.fairy : le programme du boîtier,
   // les ampoules qui s'éteignent et qui brillent) ; le soir, fairyLights les rallume par-dessus la pénombre.
