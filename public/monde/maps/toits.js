@@ -152,7 +152,7 @@
   ];
   const CHAIR_SEATS = [span(1124, 1182, 785, { seat: true }), span(1244, 1302, 782, { seat: true })];
   const CAFE_WINDOWS = [[1175, 515, 55, 68], [1309, 515, 55, 68]];
-  const CAFE_SHOPS = [[1140, 668, 152, 82], [1336, 703, 32, 36]];
+  const CAFE_SHOPS = [[1336, 703, 32, 36]];   // la petite vitre de la porte (la vitrine a sa salle, ROOM)
 
   // Le réverbère au pied des marches, et la flèche de la Forêt plantée dans le talus.
   const LAMP = { x: 1470, y: 585, shape: [[1462, 544], [1478, 544], [1502, 568], [1494, 578], [1490, 608], [1450, 608], [1446, 578], [1438, 568]], top: span(1450, 1490, 556) };
@@ -343,6 +343,7 @@
     if (!picked) picked = readArt(image);
     onImage(ctx, (c) => {
       drawStore(c);
+      drawCafe(c);
       signs(c);
       passage(c);
     });
@@ -832,6 +833,382 @@
     c.restore();
     return storeCanvas;
   }
+  // ---------- La vitrine du Kafé (v2) ----------
+  // La salle vue à travers la vitre, peinte une fois (jour) et une fois éclairée (soir et nuit), par-dessus la salle
+  // jaune de l'illustration : le papier peint rayé et le lambris, l'ardoise du menu, l'horloge, l'étagère aux bocaux,
+  // le comptoir et sa machine à expresso, la cloche à gâteaux, la pile de tasses, une plante, les deux suspensions.
+  // Le store, les poteaux, la table et les chaises de la terrasse restent devant (masque tiré de l'illustration).
+  const ROOM = { x: 1147, y: 671, w: 143, h: 90, lamps: [1177.5, 1243.5], counter: 731 };
+  const ROOM_S = 3;
+  const cafeCanvases = {};
+  // Ce qui passe devant la vitre : tout ce qui n'a pas la couleur chaude de la salle peinte, sous le store, contre
+  // les poteaux, et dans le contour de la table et des chaises.
+  let cafeFront = null;
+  function cafeMask() {
+    if (cafeFront !== null) return cafeFront;
+    cafeFront = false;
+    const image = place();
+    if (!image) return (cafeFront = null);
+    try {
+      const s = pixels(image);
+      const { x, y, w, h } = ROOM;
+      const cw = Math.round(w * s), ch = Math.round(h * s);
+      const canvas = document.createElement("canvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const g = canvas.getContext("2d", { willReadFrequently: true });
+      // Les contours de la table et des chaises (agrandis d'un rien).
+      g.save();
+      g.scale(s, s);
+      g.translate(-x, -y);
+      g.fillStyle = "#000";
+      for (const shape of [TABLE.shape, ...CHAIRS.map((chair) => chair.shape)]) {
+        g.beginPath();
+        shape.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+        g.closePath();
+        g.fill();
+      }
+      g.restore();
+      const zone = g.getImageData(0, 0, cw, ch).data;
+      g.clearRect(0, 0, cw, ch);
+      g.drawImage(image, x * s, y * s, cw, ch, 0, 0, cw, ch);
+      const data = g.getImageData(0, 0, cw, ch);
+      const d = data.data;
+      for (let i = 0; i < cw * ch; i += 1) {
+        const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2];
+        const px = (i % cw) / s + x, py = Math.floor(i / cw) / s + y;
+        // La salle peinte : du jaune, de l'orangé, du crème (le store est rouge, rose pâle ou blanc ; l'encre sombre).
+        const room = (r > 195 && gg > 105 && b < 215 && r - b > 30) || (r > 150 && gg > 70 && r - b > 60 && r - gg < 110);
+        const near = zone[i * 4 + 3] > 0 || py < 681 || px < 1151 || px > 1285 || py > 757;
+        d[i * 4 + 3] = near && !room ? 255 : 0;
+      }
+      g.putImageData(data, 0, 0);
+      cafeFront = canvas;
+    } catch {
+      cafeFront = null;
+    }
+    return cafeFront;
+  }
+  function cafeRoom(c, night) {
+    const { x, y, w, h, lamps, counter } = ROOM;
+    const line = (width = 1.2) => {
+      c.lineWidth = width;
+      c.strokeStyle = INK;
+      c.stroke();
+    };
+    const box = (bx, by, bw, bh, fill, width = 1.2) => {
+      c.beginPath();
+      c.rect(bx, by, bw, bh);
+      c.fillStyle = fill;
+      c.fill();
+      line(width);
+    };
+    // Le papier peint : crème, à fines rayures, et le lambris de bois en bas.
+    const paper = c.createLinearGradient(0, y, 0, counter);
+    paper.addColorStop(0, "#f3d6a4");
+    paper.addColorStop(1, "#f7e2b8");
+    c.fillStyle = paper;
+    c.fillRect(x, y, w, h);
+    c.fillStyle = "rgba(214, 150, 96, .28)";
+    for (let sx = x + 2; sx < x + w; sx += 6) c.fillRect(sx, y, 2.2, counter - y);
+    c.fillStyle = "#c97a52";
+    c.fillRect(x, 714, w, 2.4);
+    c.fillStyle = "rgba(255, 240, 215, .6)";
+    c.fillRect(x, 714, w, 0.8);
+    // L'ardoise du menu, entre les deux lampes.
+    box(1197, 679, 28, 21, "#2f3b36", 1.4);
+    c.strokeStyle = "#a8724a";
+    c.lineWidth = 1.6;
+    c.strokeRect(1197.8, 679.8, 26.4, 19.4);
+    c.fillStyle = "rgba(245, 245, 235, .92)";
+    c.font = `700 4.6px ${SIGN}`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("MENU", 1211, 684.2);
+    c.font = `600 3.1px ${SIGN}`;
+    c.textAlign = "left";
+    c.fillText("KAFÉ", 1200, 689.4);
+    c.fillText("CROISSANT", 1200, 693.6);
+    c.fillText("CHOCO", 1200, 697.6);
+    c.textAlign = "right";
+    c.fillText("2", 1222, 689.4);
+    c.fillText("3", 1222, 693.6);
+    c.fillText("2", 1222, 697.6);
+    // L'horloge ronde, à droite.
+    c.beginPath();
+    c.arc(1275, 685, 6, 0, TAU);
+    c.fillStyle = "#fff8ea";
+    c.fill();
+    line(1.4);
+    c.beginPath();
+    c.arc(1275, 685, 6, 0, TAU);
+    c.strokeStyle = "#c8873e";
+    c.lineWidth = 0.8;
+    c.stroke();
+    c.strokeStyle = INK;
+    c.lineWidth = 0.9;
+    c.beginPath();
+    c.moveTo(1275, 685);
+    c.lineTo(1275, 681);
+    c.moveTo(1275, 685);
+    c.lineTo(1278, 686.5);
+    c.stroke();
+    // L'étagère aux bocaux de café, au-dessus de la machine.
+    for (const [bx, bh, lid] of [[1263, 8, "#c0392b"], [1270, 10, "#2f6f6a"], [1277.5, 7, "#d8a23a"]]) {
+      const jar = c.createLinearGradient(bx, 0, bx + 6, 0);
+      jar.addColorStop(0, "#6a3d22");
+      jar.addColorStop(0.5, "#8a5634");
+      jar.addColorStop(1, "#4f2c18");
+      c.beginPath();
+      c.roundRect(bx, 705 - bh, 6, bh, 1.4);
+      c.fillStyle = jar;
+      c.fill();
+      line(1);
+      c.fillStyle = "rgba(255, 255, 255, .35)";
+      c.fillRect(bx + 1, 706 - bh, 1, bh - 2);
+      box(bx - 0.3, 704 - bh - 1.6, 6.6, 1.8, lid, 0.9);
+    }
+    box(1259, 705, 29, 2.4, "#9a5a34", 1.1);
+    // Le lambris.
+    const wood = c.createLinearGradient(0, 716, 0, y + h);
+    wood.addColorStop(0, "#a8653e");
+    wood.addColorStop(1, "#7a4428");
+    c.fillStyle = wood;
+    c.fillRect(x, 716.4, w, y + h - 716.4);
+    // Le comptoir : le plateau clair, la façade en bois à panneaux.
+    const top = c.createLinearGradient(0, counter - 2, 0, counter + 3);
+    top.addColorStop(0, "#f4e6d0");
+    top.addColorStop(1, "#cdb497");
+    box(x - 2, counter - 2, w + 4, 4.2, top, 1.3);
+    const front = c.createLinearGradient(0, counter + 2, 0, y + h);
+    front.addColorStop(0, "#8f4f2e");
+    front.addColorStop(1, "#5e301c");
+    c.fillStyle = front;
+    c.fillRect(x, counter + 2.2, w, y + h - counter - 2.2);
+    c.strokeStyle = "rgba(40, 18, 12, .55)";
+    c.lineWidth = 1;
+    for (let px = x + 6; px < x + w - 10; px += 24) {
+      c.strokeRect(px, counter + 6, 19, 14);
+      c.fillStyle = "rgba(255, 210, 170, .12)";
+      c.fillRect(px + 1, counter + 7, 17, 2);
+    }
+    // La plante, à gauche, dans son pot.
+    for (const [lx, ly, a, len] of [[1156, 716, -0.6, 13], [1157, 716, -0.1, 16], [1158.5, 716, 0.45, 12], [1155, 718, -1.1, 10], [1159.5, 718, 0.9, 10]]) {
+      c.save();
+      c.translate(lx, ly);
+      c.rotate(a);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(-len * 0.28, -len * 0.55, 0, -len);
+      c.quadraticCurveTo(len * 0.28, -len * 0.55, 0, 0);
+      const leaf = c.createLinearGradient(-3, 0, 3, 0);
+      leaf.addColorStop(0, "#3f9a52");
+      leaf.addColorStop(1, "#7ccf6a");
+      c.fillStyle = leaf;
+      c.fill();
+      line(1);
+      c.restore();
+    }
+    c.beginPath();
+    c.moveTo(1151.5, 720);
+    c.lineTo(1163.5, 720);
+    c.lineTo(1162, counter - 2);
+    c.lineTo(1153, counter - 2);
+    c.closePath();
+    c.fillStyle = "#e07a4a";
+    c.fill();
+    line(1.2);
+    // La cloche à gâteaux, entre les lampes.
+    box(1199, counter - 3, 18, 1.6, "#f4f1fa", 1);
+    c.beginPath();
+    c.moveTo(1203, counter - 3);
+    c.lineTo(1203, counter - 7);
+    c.quadraticCurveTo(1208, counter - 10, 1213, counter - 7);
+    c.lineTo(1213, counter - 3);
+    c.closePath();
+    c.fillStyle = "#f0a0b8";
+    c.fill();
+    line(1);
+    c.fillStyle = "#ff5a6e";
+    c.beginPath();
+    c.arc(1208, counter - 10, 1.4, 0, TAU);
+    c.fill();
+    c.beginPath();
+    c.moveTo(1200.5, counter - 3);
+    c.bezierCurveTo(1200.5, counter - 19, 1215.5, counter - 19, 1215.5, counter - 3);
+    c.fillStyle = "rgba(220, 240, 255, .28)";
+    c.fill();
+    c.strokeStyle = "rgba(60, 50, 80, .7)";
+    c.lineWidth = 1;
+    c.stroke();
+    c.fillStyle = "rgba(255, 255, 255, .7)";
+    c.beginPath();
+    c.ellipse(1204, counter - 13, 1, 3, 0.4, 0, TAU);
+    c.fill();
+    // La pile de tasses.
+    for (let k = 0; k < 3; k += 1) {
+      c.beginPath();
+      c.moveTo(1226, counter - 2 - k * 3.4);
+      c.lineTo(1233, counter - 2 - k * 3.4);
+      c.lineTo(1232, counter - 5.2 - k * 3.4);
+      c.lineTo(1227, counter - 5.2 - k * 3.4);
+      c.closePath();
+      c.fillStyle = k === 1 ? "#ff8fb4" : "#fdf8ee";
+      c.fill();
+      line(0.9);
+    }
+    // La machine à expresso : la caisse rouge, le dessus chromé, deux têtes, une tasse dessous.
+    const red = c.createLinearGradient(1261, 0, 1285, 0);
+    red.addColorStop(0, "#d23a3a");
+    red.addColorStop(0.45, "#f05a4a");
+    red.addColorStop(1, "#a8282e");
+    c.beginPath();
+    c.roundRect(1261, 714, 24, counter - 2 - 714, 2);
+    c.fillStyle = red;
+    c.fill();
+    line(1.3);
+    const chrome = c.createLinearGradient(0, 710, 0, 715);
+    chrome.addColorStop(0, "#ffffff");
+    chrome.addColorStop(1, "#9aa4b4");
+    box(1260, 710.5, 26, 4, chrome, 1.2);
+    c.fillStyle = "rgba(255, 255, 255, .45)";
+    c.fillRect(1263, 716, 2, counter - 20);
+    for (const hx of [1267.5, 1278.5]) {
+      box(hx - 2.6, 720, 5.2, 2.4, "#c9d0da", 0.9);
+      box(hx - 0.8, 722.4, 1.6, 2, "#3a3f4a", 0.6);
+      c.beginPath();
+      c.moveTo(hx - 2.2, counter - 6);
+      c.lineTo(hx + 2.2, counter - 6);
+      c.lineTo(hx + 1.6, counter - 2.2);
+      c.lineTo(hx - 1.6, counter - 2.2);
+      c.closePath();
+      c.fillStyle = "#fdf8ee";
+      c.fill();
+      line(0.8);
+    }
+    c.fillStyle = "#ffd23e";
+    c.beginPath();
+    c.arc(1273, 717, 1.3, 0, TAU);
+    c.fill();
+    // La lumière : un peu plus sombre en bas et dans les coins.
+    c.globalCompositeOperation = "multiply";
+    const fall = c.createLinearGradient(0, y, 0, y + h);
+    fall.addColorStop(0, night ? "rgb(190, 130, 100)" : "rgb(244, 232, 222)");
+    fall.addColorStop(0.45, night ? "rgb(214, 150, 110)" : "rgb(255, 250, 244)");
+    fall.addColorStop(1, night ? "rgb(110, 62, 52)" : "rgb(196, 170, 170)");
+    c.fillStyle = fall;
+    c.fillRect(x, y, w, h);
+    const vignette = c.createRadialGradient(x + w / 2, y + h * 0.42, h * 0.3, x + w / 2, y + h * 0.42, w * 0.6);
+    vignette.addColorStop(0, "rgb(255, 255, 255)");
+    vignette.addColorStop(1, night ? "rgb(140, 96, 90)" : "rgb(206, 190, 200)");
+    c.fillStyle = vignette;
+    c.fillRect(x, y, w, h);
+    // L'ombre du store en haut de la vitre.
+    const lintel = c.createLinearGradient(0, y, 0, y + 12);
+    lintel.addColorStop(0, "rgb(150, 120, 140)");
+    lintel.addColorStop(1, "rgb(255, 255, 255)");
+    c.fillStyle = lintel;
+    c.fillRect(x, y, w, 12);
+    c.globalCompositeOperation = "source-over";
+    // Les suspensions : le fil, le dôme vert laiton, l'ampoule ; la nuit, leur flaque de lumière chaude.
+    for (const lx of lamps) {
+      if (night) {
+        c.save();
+        c.globalCompositeOperation = "screen";
+        const pool = c.createRadialGradient(lx, 712, 0, lx, 718, 40);
+        pool.addColorStop(0, "rgba(255, 200, 120, .75)");
+        pool.addColorStop(0.4, "rgba(255, 170, 90, .3)");
+        pool.addColorStop(1, "rgba(255, 150, 80, 0)");
+        c.fillStyle = pool;
+        c.fillRect(lx - 40, 700, 80, 60);
+        c.restore();
+      }
+      c.strokeStyle = INK;
+      c.lineWidth = 0.9;
+      c.beginPath();
+      c.moveTo(lx, y);
+      c.lineTo(lx, 697);
+      c.stroke();
+      box(lx - 2, 695.5, 4, 2.4, "#c9a24a", 0.9);
+      c.beginPath();
+      c.arc(lx, 709, 2.6, 0, TAU);
+      c.fillStyle = night ? "#fff4cc" : "#fbe7b0";
+      c.fill();
+      const dome = c.createLinearGradient(lx - 12, 0, lx + 12, 0);
+      dome.addColorStop(0, "#1f4f4b");
+      dome.addColorStop(0.4, "#3f8a7f");
+      dome.addColorStop(1, "#173c39");
+      c.beginPath();
+      c.moveTo(lx - 12.5, 708.5);
+      c.bezierCurveTo(lx - 12, 700, lx - 6, 697.5, lx, 697.5);
+      c.bezierCurveTo(lx + 6, 697.5, lx + 12, 700, lx + 12.5, 708.5);
+      c.closePath();
+      c.fillStyle = dome;
+      c.fill();
+      line(1.3);
+      c.fillStyle = "rgba(255, 255, 255, .45)";
+      c.beginPath();
+      c.ellipse(lx - 5, 701.5, 3, 1, -0.4, 0, TAU);
+      c.fill();
+      c.beginPath();
+      c.ellipse(lx, 708.6, 12.3, 1.6, 0, 0, TAU);
+      c.fillStyle = night ? "#ffe9a8" : "#e8c98a";
+      c.fill();
+      c.lineWidth = 1;
+      c.strokeStyle = INK;
+      c.stroke();
+      if (night) {
+        c.save();
+        c.globalCompositeOperation = "screen";
+        const bulb = c.createRadialGradient(lx, 710, 0, lx, 710, 14);
+        bulb.addColorStop(0, "rgba(255, 240, 190, .9)");
+        bulb.addColorStop(1, "rgba(255, 200, 120, 0)");
+        c.fillStyle = bulb;
+        c.fillRect(lx - 14, 696, 28, 28);
+        c.restore();
+      }
+    }
+    // La vitre : deux reflets en biais, et le nom du Kafé à la feuille d'or.
+    c.save();
+    c.globalCompositeOperation = "screen";
+    for (const [x0, wide, alpha] of [[30, 18, night ? 0.04 : 0.11], [54, 5, night ? 0.03 : 0.07]]) {
+      c.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+      c.beginPath();
+      c.moveTo(x + x0, y);
+      c.lineTo(x + x0 + wide, y);
+      c.lineTo(x + x0 + wide - 40, y + h);
+      c.lineTo(x + x0 - 40, y + h);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+  }
+  function cafeWindow(night) {
+    const key = night ? "night" : "day";
+    if (cafeCanvases[key]) return cafeCanvases[key];
+    const mask = cafeMask();
+    if (mask === false) return null;
+    const { x, y, w, h } = ROOM;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(w * ROOM_S);
+    canvas.height = Math.round(h * ROOM_S);
+    const c = canvas.getContext("2d");
+    c.scale(ROOM_S, ROOM_S);
+    c.translate(-x, -y);
+    cafeRoom(c, night);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (mask) {
+      c.globalCompositeOperation = "destination-out";
+      c.drawImage(mask, 0, 0, canvas.width, canvas.height);
+    }
+    if (mask) cafeCanvases[key] = canvas;
+    return canvas;
+  }
+  function drawCafe(c, night = false) {
+    const canvas = cafeWindow(night);
+    if (canvas) c.drawImage(canvas, ROOM.x, ROOM.y, ROOM.w, ROOM.h);
+  }
+
   // La lumière de la vitrine, la nuit : un rectangle de lumière froide couché sur le trottoir devant elle.
   function storeSpill(c, on) {
     const { x, y, w, h } = VITRINE;
@@ -1934,28 +2311,32 @@
 
   // Peint après le voile de la nuit : le champ de lumière, le projecteur, puis les sources, nettes.
   let nightOn = 0;
-  // La vitrine du Kafé la nuit : passé minuit, elle reste allumée comme le soir, juste adoucie (un peu moins forte,
-  // plus chaude), avec un halo doux sous chaque suspension et un peu de lumière sur la terrasse.
-  const COSY = { lamps: [[1177.5, 708], [1243.5, 708]] };
+  // La vitrine du Kafé le soir et la nuit : sa salle éclairée (les suspensions allumées), un peu adoucie passé minuit,
+  // un halo qui respire sous chaque lampe, et la lumière chaude couchée sur la terrasse.
+  // La petite vitre de la porte passé minuit : celle du soir, adoucie et plus chaude.
   function cosyTone(r, g, b) {
     const [wr, wg, wb] = warmer(r, g, b);
     return [wr * 0.94, wg * 0.8, wb * 0.6];
   }
   function cafeCosy(c, t, on, deep) {
-    if (deep < 0.01 || !picked) return;
     c.save();
-    c.globalAlpha = on * deep;
-    picked.shopsCosy.forEach((piece) => drawPicked(c, piece));
+    c.globalAlpha = on;
+    drawCafe(c, true);
+    if (deep > 0.01) {
+      c.globalCompositeOperation = "multiply";
+      c.globalAlpha = on * deep * 0.25;
+      drawCafe(c, true);
+    }
+    c.globalAlpha = on;
     c.globalCompositeOperation = "screen";
-    COSY.lamps.forEach(([x, y], i) => glow(c, x, y, 36, 0.22 * (0.94 + 0.06 * Math.sin(t * 0.8 + i * 2)), [255, 190, 110]));
+    ROOM.lamps.forEach((x, i) => glow(c, x, 712, 30, 0.12 * (0.9 + 0.1 * Math.sin(t * 0.8 + i * 2)), [255, 190, 110]));
     c.save();
     c.translate(1218, 792);
     c.scale(1, 0.28);
-    glow(c, 0, 0, 96, 0.22, [255, 170, 90]);
+    glow(c, 0, 0, 100, 0.26, [255, 170, 90]);
     c.restore();
     c.restore();
   }
-
   function light(ctx, t, sky) {
     const on = smooth(0.22, 0.6, 1 - sky.light);
     nightOn = on;
