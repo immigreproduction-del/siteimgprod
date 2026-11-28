@@ -59,7 +59,6 @@
   const GARLANDS = {
     plage: [{ at: [[1120, 198], [1190, 202], [1256, 198]] }],
     oasis: [{ at: [[1006, 378], [1100, 384], [1196, 378]] }],
-    foret: [{ at: [[124, 178], [226, 176], [326, 176]] }, { at: [[258, 344], [332, 338], [404, 346]] }],
     toits: [{ at: [[343, 440], [450, 446], [556, 440]] }, { at: [[624, 392], [720, 396], [819, 392]] }, { at: [[842, 385], [965, 389], [1087, 385]] }],
     plateau: [{ at: [[362, 512], [500, 520], [650, 524], [800, 520], [940, 512]] }],
     vieilleboite: [{ at: [[0, 34], [214, 42], [428, 34], [640, 42], [852, 34], [1066, 42], [1280, 34]] }, { at: [[1004, 556], [1132, 562], [1262, 556]] }],
@@ -121,7 +120,7 @@
   // déjà sous la neige, les sapins aussi ; snow: false : le lieu fait déjà tomber sa propre neige.
   const OUTSIDE = {
     kafville: {},   // la neige est déjà dans son image de Noël : seulement celle qui tombe
-    foret: { cover: true, skip: [[0, 557, 1280, 720]] },   // le sous-sol et la mare
+    foret: {},   // la neige est déjà dans son image de Noël : seulement celle qui tombe
     // bare : l'escalier qui monte au talus de la Forêt ; frost: false : ici le vert, ce sont des enseignes ;
     // sheet : un tapis de neige sur le trottoir (sur l'herbe, c'est la couche du dessus qui s'en charge).
     toits: { cover: true, bare: [[1125, 1225]], frost: false, sheet: true },
@@ -555,7 +554,6 @@
       palm(ctx, t);
       hatOn(ctx, 325, 374, 30, 0.05, t);
     },
-    foret: (ctx, t) => wreath(ctx, 262, 212, 25, t),
     // Les chaussettes, sur la rambarde du palier de l'escalier de secours (la corde à linge a déjà son linge).
     toits: (ctx, t) => {
       [[240, "#e0262f"], [263, "#2f8f43"], [286, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 263, t, i * 1.3, color));

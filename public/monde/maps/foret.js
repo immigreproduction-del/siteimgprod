@@ -130,6 +130,7 @@
   const pixels = (image) => (image.naturalWidth || image.width) / 1672;
 
   function paintBack(ctx) {
+    seasonSync();
     const image = decor();
     if (!image) return;
     ctx.drawImage(image, 0, 0, W, H);
@@ -377,6 +378,7 @@
   ];
 
   function animate(ctx, t, crowd) {
+    seasonSync();
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     people = crowd;
@@ -968,6 +970,7 @@
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = on;
       if (glass) ctx.drawImage(glass, P(x), P(y), P(w), P(h));
+      if (noel) fairyLights(ctx, t, on);
       // Les yeux de la chouette luisent dans le noir.
       const awake = 1 - owlShut;
       if (awake > 0.1) {
@@ -1004,6 +1007,107 @@
     }
   }
 
+  // ---------- Noël : la Forêt décorée, dessinée ----------
+  // À Noël (Fete.season), la Forêt a son propre dessin (foret-noel.webp), calé au pixel près sur celui de l'année :
+  // mêmes arbres, même cabane, même totem, avec des guirlandes lumineuses, des nœuds, des chaussettes pendues à la
+  // branche et de la neige au sol. Toute la géométrie reste valable ; seule l'image change, en cours de route si
+  // la saison change, et la nuit ses ampoules s'allument.
+  const DECOR_SRC = "/assets/monde/foret/foret.webp?v=1";
+  const NOEL_SRC = "/assets/monde/foret/foret-noel.webp?v=1";
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /foret-noel/.test(image?.src || "");
+  let noel = false;
+  function setSeason(on) {
+    if (on === noel) return;
+    noel = on;
+    // Ce qui est découpé dans l'image se refait sur la nouvelle.
+    caps = null;
+    glass = null;
+    fairy = null;
+  }
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = decor();
+    setSeason(image ? isNoelImage(image) : want);
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    const next = new Image();
+    next.onload = () => {
+      swapping = false;
+      const map = Maps.foret;
+      if (!map.img || wantNoel() !== want) return;
+      map.img.decor = next;
+      window.dispatchEvent(new Event("monde:repaint"));
+    };
+    next.onerror = () => {
+      swapping = false;
+      swapFailed = performance.now();
+    };
+    next.src = want ? NOEL_SRC : DECOR_SRC;
+  }
+
+  // La nuit, les ampoules blanc chaud des guirlandes percent le voile : leurs pixels, repris de l'image, repeints
+  // par-dessus, et un petit halo qui scintille sur chacune. Pas sur le totem, les pieds des champignons ni les
+  // marguerites (clairs aussi, mais pas des ampoules).
+  const FAIRY_ZONES = [[0, 0, 1380, 720], [1380, 0, 292, 440], [1520, 440, 152, 280]];
+  const FAIRY_SKIP = [[470, 560, 180, 140], [140, 640, 230, 80]];
+  const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232 && r - b > 60;
+  let fairy = null;
+  function buildFairy(image) {
+    const s = pixels(image);
+    const pieces = [];
+    const spots = [];
+    for (const [x, y, w, h] of FAIRY_ZONES) {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(w * s);
+        canvas.height = Math.round(h * s);
+        const g = canvas.getContext("2d", { willReadFrequently: true });
+        g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+        const data = g.getImageData(0, 0, canvas.width, canvas.height);
+        const px = data.data;
+        for (let j = 0; j < canvas.height; j += 1) {
+          for (let i = 0; i < canvas.width; i += 1) {
+            const k = (j * canvas.width + i) * 4;
+            const ix = x + i / s;
+            const iy = y + j / s;
+            const skip = FAIRY_SKIP.some(([sx, sy, sw, sh]) => ix >= sx && ix < sx + sw && iy >= sy && iy < sy + sh);
+            if (skip || !px[k + 3] || !FAIRY(px[k], px[k + 1], px[k + 2])) px[k + 3] = 0;
+          }
+        }
+        g.putImageData(data, 0, 0);
+        pieces.push({ canvas, x, y, w, h });
+        const cell = Math.max(2, Math.round(8 * s));
+        for (let cy = 0; cy < canvas.height; cy += cell) {
+          for (let cx = 0; cx < canvas.width; cx += cell) {
+            let n = 0;
+            for (let j = cy; j < Math.min(canvas.height, cy + cell); j += 1) {
+              for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) if (px[(j * canvas.width + i) * 4 + 3]) n += 1;
+            }
+            if (n >= cell * cell * 0.2) spots.push({ x: P(x + (cx + cell / 2) / s), y: P(y + (cy + cell / 2) / s), i: spots.length });
+          }
+        }
+      } catch {}
+    }
+    return { pieces, spots };
+  }
+  function fairyLights(ctx, t, on) {
+    const image = decor();
+    if (!image) return;
+    fairy ||= buildFairy(image);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 1;
+    for (const spot of fairy.spots) {
+      const twinkle = 0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3);
+      glow(ctx, spot.x, spot.y, 9, 0.4 * on * twinkle, [255, 214, 140]);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = on;
+    for (const piece of fairy.pieces) ctx.drawImage(piece.canvas, P(piece.x), P(piece.y), P(piece.w), P(piece.h));
+  }
+
   Maps.define({
     id: "foret",
     name: "La Forêt",
@@ -1016,10 +1120,11 @@
       { side: "right", to: "kafville", spawn: { x: 44, y: 454, d: 1 } },
     ],
     sky: SKY,
-    art: { decor: "/assets/monde/foret/foret.webp?v=1" },
     paintBack,
     animate,
     animateFront,
     animateLight: light,
   });
+  // L'image, relue à chaque chargement : la forêt de l'année ou celle de Noël, selon la saison du moment.
+  Object.defineProperty(Maps.foret, "art", { enumerable: true, configurable: true, get: () => ({ decor: wantNoel() ? NOEL_SRC : DECOR_SRC }) });
 })();
