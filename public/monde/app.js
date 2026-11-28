@@ -1552,6 +1552,8 @@
     };
     world.layers = { sky: layer(world.map.paintSky), back: layer(world.map.paintBack), front: layer(world.map.paintFront) };
   }
+  // Une carte qui change d'image en cours de route (Kafville et sa version de Noël) demande un décor repeint.
+  window.addEventListener("monde:repaint", () => buildLayers());
   function releaseLayers() {
     for (const surface of Object.values(world.layers || {})) if (surface?.getContext) { surface.width = 0; surface.height = 0; }
     world.layers = null;

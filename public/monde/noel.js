@@ -40,8 +40,9 @@
   // Peu de sapins, et seulement là où on en mettrait un pour de vrai : le grand de la place de Kafville,
   // celui de l'appart (Kafkanap), celui du Kafé et celui du Chalet. Plus un cactus à Armadillo, pour rire.
   const TREES = {
-    // La grenouille de l'entrée se promène jusqu'à x 946 (↓ lui parle) : ↓ pour le sapin commence après.
-    kafville: [{ x: 1005, y: 512, h: 150, reach: 28 }],
+    // Kafville a sa version de Noël dessinée (kafville.js) : le grand sapin est dans l'image. ↓ devant lui,
+    // debout sur le ponton : painted, rien à dessiner (kafville.js allume ses ampoules le soir).
+    kafville: [{ x: 698, y: 544, h: 240, reach: 62, open: true, fixed: true, kind: "painted" }],
     kafkanap: [{ x: 640, y: 622, h: 138 }],
     // Le Kafé : devant la scène, après le comptoir (↓ y sert jusqu'à x 922) et avant l'escalier.
     kafe: [{ x: 1010, y: 617, h: 182, reach: 30, kind: "pot" }],
@@ -55,7 +56,6 @@
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
   // des ampoules ont grillé (les Oubliettes).
   const GARLANDS = {
-    kafville: [{ at: [[18, 292], [120, 294], [232, 294], [338, 290]] }, { at: [[1064, 422], [1136, 426], [1208, 422]] }, { at: [[1046, 210], [1146, 214], [1246, 210]] }],
     plage: [{ at: [[1120, 198], [1190, 202], [1256, 198]] }],
     oasis: [{ at: [[1006, 378], [1100, 384], [1196, 378]] }],
     foret: [{ at: [[124, 178], [226, 176], [326, 176]] }, { at: [[258, 344], [332, 338], [404, 346]] }],
@@ -127,7 +127,7 @@
   // sol (cover ; bare : de x à x, pas de neige, comme sur un escalier tracé en pente). snowy : la montagne est
   // déjà sous la neige, les sapins aussi ; snow: false : le lieu fait déjà tomber sa propre neige.
   const OUTSIDE = {
-    kafville: { cover: true, skip: [[707, 227, 800, 307], [627, 407, 840, 460], [0, 573, 1280, 720]] },   // la photo « ouin », le néon Kafkalino, le sous-sol
+    kafville: {},   // la neige est déjà dans son image de Noël : seulement celle qui tombe
     foret: { cover: true, skip: [[0, 557, 1280, 720]] },   // le sous-sol et la mare
     // bare : l'escalier qui monte au talus de la Forêt ; frost: false : ici le vert, ce sont des enseignes ;
     // sheet : un tapis de neige sur le trottoir (sur l'herbe, c'est la couche du dessus qui s'en charge).
@@ -555,30 +555,8 @@
     ctx.restore();
   }
 
-  // Kafville : un peu de neige sur chacune des lettres KAFKALINO, sur leurs pixels du haut (la ligne du haut de
-  // chaque lettre, le milieu de son sommet et sa pente, d'après la colline de kafville.js).
-  const LETTER_TOPS = [["10001", 684, 421.7, -0.04], ["01110", 702.9, 420.4, 0.03], ["11111", 719.3, 418.3, -0.02], ["10001", 738.2, 419.9, 0.05], ["01110", 754, 419.9, -0.03], ["10000", 772.5, 422, 0.02], ["01110", 790.3, 423.2, 0.04], ["10001", 806.4, 428.7, -0.03], ["01110", 824.8, 432.9, 0.02]];
-  function letterSnow(ctx) {
-    ctx.save();
-    ctx.lineWidth = 0.7;
-    ctx.strokeStyle = "rgba(70, 90, 150, .6)";
-    for (const [row, cx, top, tilt] of LETTER_TOPS) {
-      ctx.save();
-      ctx.translate(cx, top);
-      ctx.rotate(tilt);
-      [...row].forEach((pixel, k) => {
-        if (pixel !== "1") return;
-        // Un petit tas de neige ombré de bleu dessous.
-        Deco.clump(ctx, (k - 2) * 2.91, 0.2, 2.3);
-      });
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
   // Ce que chaque lieu a en plus, derrière les joueurs.
   const EXTRAS = {
-    kafville: (ctx) => letterSnow(ctx),
     plage: (ctx, t) => sandman(ctx, 528, 520, t),
     oasis: (ctx, t) => {
       palm(ctx, t);
@@ -726,6 +704,7 @@
       else if (item.kind === "sad") sad(ctx, item, t, now);
       else if (item.kind === "cactus") cactus(ctx, item, t, now, indoor);
       else if (item.kind === "pot") potTree(ctx, item, t, now);
+      else if (item.kind === "painted") continue;
       else sapin(ctx, item, t, now, Boolean(outside?.cover || outside?.snowy), indoor);
     }
     const me = crowd.find((person) => person.isMe);

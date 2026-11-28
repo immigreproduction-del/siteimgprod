@@ -60,7 +60,7 @@
   const GATE = { x: 242, w: 80, y: 580 };
   const METER = { x1: 588, x2: 728, top: 497 };
   const SCREEN = { x1: 600, x2: 717.5, y1: 510, y2: 565 };
-  const WHEEL = { x: 657.5, y: 630, r: 40 };
+  const WHEEL = { x: 657.5, y: 630, r: 40, tip: 572 };
   const COIN = { x: 875, y: 368, r: 24 };
   const PIG = { x1: 928, x2: 1036, y: 750, cx: 982, cy: 765 };
   // La Kafboîte : sa porte, l'enseigne sur le bandeau crème, le néon « ♥ !love » planté sur le toit,
@@ -94,10 +94,20 @@
 
   const throneSeat = span(THRONE.x1, THRONE.x2, THRONE.y, { seat: true });
   const ISLAND = span(728, 1012, 428);                     // l'îlot du vote du jour
+  // À Noël, l'îlot est coupé en deux îles (voir NOEL) : la seconde, rangée hors de la carte le reste de l'année.
+  const OFF = { x1: -9999, x2: -9998 };
+  const ISLAND_R = span(0, 0, 428, OFF);
+  const onIsland = (ground) => ground === ISLAND || ground === ISLAND_R;
   const RAMPART = span(-30, 445, 362);
   const COIN_TOP = span(COIN.x - 15, COIN.x + 15, COIN.y - COIN.r);
   const SOCLE = span(838, 912, 392);
   const BRANCHES = [span(1032, 1235, 486), span(1305, 1440, 417)];
+  const METER_TOP = span(METER.x1, METER.x2, METER.top);
+  const PONTOON = span(848, 984, 700);
+  const AWNING = span(1392, 1582, 551, { bounce: 980 });
+  const ROOF = span(1410, 1660, 490);
+  const WALKWAY = span(1345, 1720, 328);
+  const SWING_SEAT = { x1: SWING.x - SWING_HALF, x2: SWING.x + SWING_HALF, y1: SWING.y + SWING.rope, y2: SWING.y + SWING.rope, seat: true, move: swingOffset };
   // ---------- La mare vivante ----------
   // Le cochon-bouée et les trois nénuphars sont détachés de l'illustration (mare-*.webp ; l'eau est refaite dessous).
   // Chacun flotte : il dérive, monte et descend, penche, sur l'horloge commune (pareil chez tous, et la surface où l'on
@@ -119,20 +129,21 @@
     RAMPART,                                               // chemin de ronde
     span(158, 330, 240),                                   // haut du donjon
     throneSeat,                                            // le trône du Bon Roi
-    span(METER.x1, METER.x2, METER.top),                   // sur le décibelmètre
+    METER_TOP,                                             // sur le décibelmètre
     ISLAND,
+    ISLAND_R,                                              // la seconde île (Noël)
     SOCLE,                                                 // le socle de la pièce
     COIN_TOP,                                              // sur la pièce
     span(797, 845, 758, { move: (t) => floatOf(1, t) }),   // nénuphar (il flotte : la surface suit)
     // Le ponton de la mare (on y monte en sortant de l'eau ou en sautant) ; de son bout droit, on saute sur la bouée.
-    span(848, 984, 700),
+    PONTOON,
     // Bouée Kafky trampoline, devant le ponton.
     span(PIG.x1, PIG.x2, PIG.y, { bounce: 1320, move: (t) => floatOf(0, t) }),
     ...BRANCHES,                                           // branche basse, branche haute
-    { x1: SWING.x - SWING_HALF, x2: SWING.x + SWING_HALF, y1: SWING.y + SWING.rope, y2: SWING.y + SWING.rope, seat: true, move: swingOffset },
-    span(1392, 1582, 551, { bounce: 980 }),                // auvent de la Kafboîte
-    span(1410, 1660, 490),                                 // toit de la Kafboîte
-    span(1345, 1720, 328),                                 // passerelle du panneau
+    SWING_SEAT,
+    AWNING,                                                // auvent de la Kafboîte
+    ROOF,                                                  // toit de la Kafboîte
+    WALKWAY,                                               // passerelle du panneau
   ];
 
   const climbs = [
@@ -198,8 +209,10 @@
     }
     return out;
   }
-  const BILLBOARD_BULBS = around([[1395, 155], [1608, 137], [1609, 270], [1396, 282]].map(big), 30);
-  const MARQUEE_BULBS = around([[MARQUEE.x1, MARQUEE.y1], [MARQUEE.x2, MARQUEE.y1], [MARQUEE.x2, MARQUEE.y2], [MARQUEE.x1, MARQUEE.y2]], 30);
+  const BILLBOARD_FRAME = [[1395, 155], [1608, 137], [1609, 270], [1396, 282]].map(big);
+  const BILLBOARD_BULBS = around(BILLBOARD_FRAME, 30);
+  const marqueeFrame = () => [[MARQUEE.x1, MARQUEE.y1], [MARQUEE.x2, MARQUEE.y1], [MARQUEE.x2, MARQUEE.y2], [MARQUEE.x1, MARQUEE.y2]];
+  const MARQUEE_BULBS = around(marqueeFrame(), 30);
 
   // ---------- Les lettres KAFKALINO, plantées sur la colline lilas, sous l'îlot ----------
 
@@ -476,13 +489,17 @@
       fallback(ctx);
       return;
     }
+    seasonSync();
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, 0, 0, W, H);
-    if (!hillLetters) hillLetters = buildLetters(image);
+    if (!noel && !hillLetters) hillLetters = buildLetters(image);
     if (!glass) glass = buildGlass(image);
     onImage(ctx, (c) => {
-      bigBoard(c, image);
-      c.drawImage(hillLetters.day, HILL.x, HILL.y, HILL.w, HILL.h);
+      // L'image de Noël a déjà son grand panneau, et plus de colline aux lettres.
+      if (!noel) {
+        bigBoard(c, image);
+        c.drawImage(hillLetters.day, HILL.x, HILL.y, HILL.w, HILL.h);
+      }
       castleSigns(c);
       arrows(c);
       voteSigns(c);
@@ -510,9 +527,10 @@
   }
 
   // Les deux flèches de bois des bords : où elles mènent.
+  const ARROWS = { foret: [57, 559], plage: [1615, 650] };
   function arrows(c) {
-    Ink.signText(c, "FORÊT", 57, 559, { size: 11.5, color: "#fff4e0", seed: 31, line: 3.4 });
-    Ink.signText(c, "PLAGE", 1615, 650, { size: 12, color: "#fff4e0", seed: 32, line: 3.4 });
+    Ink.signText(c, "FORÊT", ARROWS.foret[0], ARROWS.foret[1], { size: 11.5, color: "#fff4e0", seed: 31, line: 3.4 });
+    Ink.signText(c, "PLAGE", ARROWS.plage[0], ARROWS.plage[1], { size: 12, color: "#fff4e0", seed: 32, line: 3.4 });
   }
 
   // Sans l'image (réseau coupé) : un sol tout simple, pour qu'on puisse quand même marcher.
@@ -535,13 +553,17 @@
     banner(c);
     bonRoi(c);
     gateSign(c, false);
-    paint(c, hand([[105, 428], [159, 427], [159, 443], [105, 444]], { seed: 65, amp: 0.3 }), { fill: "#e9e4f0", dark: "rgba(0,0,0,.2)", line: 2, heavy: false });
+    const y = PRISON.y;
+    paint(c, hand([[105, y], [159, y - 1], [159, y + 15], [105, y + 16]], { seed: 65, amp: 0.3 }), { fill: "#e9e4f0", dark: "rgba(0,0,0,.2)", line: 2, heavy: false });
     centered(c, `800 12px ${SIGN}`, "#d8263a");
     c.lineWidth = 3;
     c.strokeStyle = "#fff";
-    c.strokeText("!PRISON", 132, 436);
-    c.fillText("!PRISON", 132, 436);
+    c.strokeText("!PRISON", 132, y + 8);
+    c.fillText("!PRISON", 132, y + 8);
   }
+  // La plaque « !PRISON » au-dessus du cachot (son haut), celle de l'Appartakaf au-dessus de la porte.
+  const PRISON = { y: 428 };
+  const GATE_SIGN = { y1: 410, y2: 443, size: 18 };
 
   // La bannière du donjon, sur deux lignes pour remplir le tissu : BON ROI en gros et doré.
   function banner(c) {
@@ -564,17 +586,19 @@
   // Plaque dorée au-dessus de l'arche : l'appartement de Kafkalino. La nuit, la lueur de l'arche
   // l'éclaire par en dessous (voir light).
   function gateSign(c, night) {
-    if (!night) paint(c, hand([[195, 410], [301, 409], [301, 442], [195, 443]], { seed: 63, amp: 0.4, round: 3 }), { fill: "#3a1838", dark: "rgba(0,0,0,.4)", light: "rgba(255, 210, 120, .25)", shadow: [3, 3], line: 2.6 });
-    Ink.signText(c, "APPARTAKAF", 248, 426, { size: 18, color: night ? "#ffe6a0" : "#ffd23e", seed: 63, line: 4 });
+    const { y1, y2, size } = GATE_SIGN;
+    if (!night) paint(c, hand([[195, y1], [301, y1 - 1], [301, y2 - 1], [195, y2]], { seed: 63, amp: 0.4, round: 3 }), { fill: "#3a1838", dark: "rgba(0,0,0,.4)", light: "rgba(255, 210, 120, .25)", shadow: [3, 3], line: 2.6 });
+    Ink.signText(c, "APPARTAKAF", 248, (y1 + y2) / 2, { size, color: night ? "#ffe6a0" : "#ffd23e", seed: 63, line: size * 0.22 });
   }
 
   // Le tableau de l'école : « si tu es là, tape !présent ». ↓ devant : son nom s'y écrit à la craie,
   // « présent ! » en dessous, le temps de quelques secondes (voir boardUse).
   let board = null;
+  const CHALK = { x: 377, y: 545, tilt: 0.17 };
   function chalkboard(c, t) {
     c.save();
-    c.translate(377, 545);
-    c.rotate(0.17);
+    c.translate(CHALK.x, CHALK.y);
+    c.rotate(CHALK.tilt);
     const age = board ? t - board.at : 99;
     if (age < 8) {
       // La craie avance de gauche à droite.
@@ -629,12 +653,20 @@
     c.restore();
   }
   // La plaque du flanc (le bois et le titre ; la jauge, elle, bouge : voir voteGauge).
-  const PLAQUE = { x: 872, y: 490 };
+  // top : le haut de la plaque ; hang : à Noël, elle pend sous l'île de droite par deux lianes (leurs attaches).
+  const PLAQUE = { x: 872, y: 490, top: 465, hang: null };
   function voteSigns(c) {
-    paint(c, hand([[794, 465], [950, 463], [949, 516], [795, 517]], { seed: 115, amp: 0.8 }), { ...WOOD, fill: "#7a4423", shadow: [0, 4], shine: [0, 3], line: 2.6 });
+    const { x, top, hang } = PLAQUE;
+    if (hang) {
+      for (const [hx, hy] of hang) {
+        const bx = x + Math.sign(hx - x) * 66;
+        stroke(c, [[hx, hy], [(hx + bx) / 2 + 2, (hy + top) / 2 + 3], [bx, top + 4]], { width: 4.4, color: INK, inner: "#3f8a3a", innerWidth: 2.2 });
+      }
+    }
+    paint(c, hand([[x - 78, top], [x + 78, top - 2], [x + 77, top + 51], [x - 77, top + 52]], { seed: 115, amp: 0.8 }), { ...WOOD, fill: "#7a4423", shadow: [0, 4], shine: [0, 3], line: 2.6 });
     for (const side of [-1, 1]) {
       c.beginPath();
-      c.arc(PLAQUE.x + side * 70, 474, 2, 0, TAU);
+      c.arc(x + side * 70, top + 9, 2, 0, TAU);
       c.fillStyle = "#d9c6a0";
       c.fill();
     }
@@ -888,12 +920,12 @@
   }
 
   // Le titre de la plaque (repeint la nuit avec la jauge).
-  const plaqueTitle = (c) => Ink.signText(c, "VOTE DU JOUR", PLAQUE.x, 476, { size: 13, color: "#ffe9a8", seed: 114, line: 3.6 });
+  const plaqueTitle = (c) => Ink.signText(c, "VOTE DU JOUR", PLAQUE.x, PLAQUE.top + 11, { size: 13, color: "#ffe9a8", seed: 114, line: 3.6 });
 
   // La jauge de la plaque : rose à gauche (keur keur), jaune à droite (ouin ouin), la frontière tirée vers
   // le camp en tête, les comptes au bout ; les chiffres défilent quand ils changent.
   function voteGauge(c) {
-    const [x1, x2, y, h] = [806, 938, 500, 16];
+    const [x1, x2, y, h] = [PLAQUE.x - 66, PLAQUE.x + 66, PLAQUE.top + 35, 16];
     const keur = votes.shown.keur;
     const ouin = votes.shown.ouin;
     const total = keur + ouin;
@@ -935,9 +967,10 @@
     paint(c, hand([[x1, y1], [x2, y1 - 1], [x2, y2], [x1, y2 + 1]], { seed: 84, amp: 0.5, round: 2 }), { fill: "#24112e", dark: "rgba(0,0,0,.4)", light: "rgba(255, 120, 210, .22)", shadow: [3, 3], line: 2.6 });
     clubName(c, false);
     paint(c, hand(POSTER, { seed: 90, amp: 0.5 }), { fill: "#ff5fb4", dark: "rgba(120, 0, 70, .45)", light: "rgba(255, 220, 240, .4)", shadow: [2, 2], line: 2.2 });
-    if (IMG.fete) Maps.imageContain(c, IMG.fete, 1541, 605, 28, 31);
+    const [px, py] = POSTER[0];
+    if (IMG.fete) Maps.imageContain(c, IMG.fete, px + 2, py + 2, 28, 31);
     centered(c, `800 7px ${SIGN}`, "#fff3fa");
-    c.fillText("CE SOIR", 1555, 643);
+    c.fillText("CE SOIR", px + 16, py + 40);
   }
 
   // « KAFBOÎTE » en tubes de néon : rose pâle et éteint le jour, blanc rosé et brillant la nuit.
@@ -963,10 +996,12 @@
   function billboard(c) {
     c.save();
     c.clip(Ink.pathOf(BILLBOARD));
-    const [ox, oy] = BILLBOARD[0];
+    const [[ox, oy], [rx, ry]] = BILLBOARD;
     c.translate(ox, oy);
-    c.rotate(-0.077);
-    c.scale(BIG.k, BIG.k);
+    // L'image de Noël a son grand panneau à elle : l'affiche suit son écran.
+    c.rotate(noel ? Math.atan2(ry - oy, rx - ox) : -0.077);
+    const k = noel ? Math.hypot(rx - ox, ry - oy) / 196 : BIG.k;
+    c.scale(k, k);
     const glow = c.createRadialGradient(98, 50, 8, 98, 50, 150);
     glow.addColorStop(0, "#c08bff");
     glow.addColorStop(0.55, "#9146ff");
@@ -1012,9 +1047,10 @@
     // L'écran géant est retiré : il ne descend plus, même en direct.
     const target = 0;
     airMix = target > airMix ? Math.min(target, airMix + dt / 3) : Math.max(target, airMix - dt / 3);
+    // À Noël, plus de socle ni de pièce : le grand sapin est à leur place.
     for (const hidden of HIDDEN) {
-      hidden.surface.x1 = aired() ? -9999 : hidden.x1;
-      hidden.surface.x2 = aired() ? -9998 : hidden.x2;
+      hidden.surface.x1 = aired() || noel ? -9999 : hidden.x1;
+      hidden.surface.x2 = aired() || noel ? -9998 : hidden.x2;
     }
   }
 
@@ -1022,7 +1058,7 @@
   // post : le bas de son poteau au bord de la mare.
   function spotOf(sign) {
     const e = airEase();
-    const home = { x: sign.x, y: sign.y - BOARD.rise, tilt: sign.tilt, k: 1, post: 0 };
+    const home = { x: sign.x, y: sign.y - BOARD.rise, tilt: sign.tilt, k: sign.k || 1, post: 0 };
     if (e <= 0) return home;
     const bank = BANK[sign.key];
     const ground = gy(P(bank.x)) / K;
@@ -1030,7 +1066,7 @@
       x: lerp(home.x, bank.x, e),
       y: lerp(home.y, ground - 58, e) - Math.sin(e * Math.PI) * 120,
       tilt: lerp(home.tilt, bank.tilt, e),
-      k: lerp(1, bank.k, e),
+      k: lerp(home.k, bank.k, e),
       post: e > 0.97 ? ground + 3 : 0,
     };
   }
@@ -1526,22 +1562,26 @@
     // L'étiquette Immigré Production sur le vinyle, et une vraie pièce Kafpoints.
     c.save();
     c.beginPath();
-    c.arc(160, 817, 15.5, 0, TAU);
+    const [vx, vy] = VINYL;
+    c.arc(vx, vy, 15.5, 0, TAU);
     c.fillStyle = "#120c10";
     c.fill();
     if (IMG.ip) {
       c.save();
       c.clip();
-      Maps.imageCover(c, IMG.ip, 144.5, 801.5, 31, 31, 0.45);
+      Maps.imageCover(c, IMG.ip, vx - 15.5, vy - 15.5, 31, 31, 0.45);
       c.restore();
     }
     c.lineWidth = 2;
     c.strokeStyle = "#ffd23e";
     c.stroke();
     c.restore();
-    Art.kafCoin(c, 1571, 827, 24.5);
+    Art.kafCoin(c, KAFCOIN[0], KAFCOIN[1], KAFCOIN[2]);
     stroke(c, WORM_PATH, { width: 18, color: HOLLOW });
   }
+  // Le vinyle (le centre de son étiquette) et la pièce enterrés.
+  const VINYL = [160, 817];
+  const KAFCOIN = [1571, 827, 24.5];
 
   // ---------- Ce qui bouge ----------
 
@@ -1733,7 +1773,7 @@
     // Le curseur rose en haut (il tressaute quand les cases défilent), posé sur celui de l'image.
     const tick = wheelSpinning(t) ? Math.abs(Math.sin((angle * WHEEL_SLOTS.length) / 2)) * 0.16 : 0;
     c.save();
-    c.translate(x, 572);
+    c.translate(x, WHEEL.tip);
     c.rotate(tick);
     paint(c, [[-12.5, 0], [12.5, 0], [0, 25]], { fill: "#ff3d93", dark: "rgba(140, 10, 70, .45)", light: "rgba(255, 220, 240, .6)", line: 2.4, heavy: false });
     c.restore();
@@ -3227,7 +3267,7 @@
         if (sign) vote(person, sign, t);
       }
       if (body.landed !== was.landed && body.ground) {
-        if (body.ground === ISLAND && person.isMe) voteLanding(t);
+        if (onIsland(body.ground) && person.isMe) voteLanding(t);
         if (body.ground === COIN_TOP) {
           const from = coinOffset(t);
           coinSpin = { from, to: Math.ceil(from / TAU + 2.5) * TAU, at: t };
@@ -3249,7 +3289,7 @@
     if (!me) return;
     const spot = useAt(me);
     const body = me.body;
-    const footing = aired() ? land.surfaces.includes(body.ground) : body.ground === ISLAND;
+    const footing = aired() ? land.surfaces.includes(body.ground) : onIsland(body.ground);
     const sign = !spot && footing && votes.data && !votes.data.userChoice && SIGNS.find((s) => Math.abs(body.x / K - spotOf(s).x) < 34);
     if (!spot && !sign) return;
     const x = spot ? P(spot.x) : body.x;
@@ -3283,6 +3323,7 @@
   let lastT = 0;
   let lastCrowd = [];
   function animate(ctx, t, crowd) {
+    seasonSync();
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
@@ -3299,7 +3340,8 @@
       skyScreen(c, t, false);
       voteDecor(c, t, false);
       voteGauge(c);
-      garland(c, t, false);
+      // La guirlande du château passerait sur la plaque de l'Appartakaf : à Noël, il a sa couronne.
+      if (!noel) garland(c, t, false);
       LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, lanternLit(i, t)));
       hatch(c, t);
       grate(c, t);
@@ -3318,9 +3360,9 @@
         c.restore();
       }
 
-      if (!aired()) coin(c, t);
+      if (!aired() && !noel) coin(c, t);
       const shine = (t * 0.6) % 3;
-      if (shine < 0.4 && !aired()) {
+      if (shine < 0.4 && !aired() && !noel) {
         c.save();
         c.globalAlpha = Math.sin((shine / 0.4) * Math.PI);
         sparkle(c, COIN.x + 14, COIN.y - 17, 10);
@@ -3343,7 +3385,8 @@
     pepeUpdate(t, crowd);
     pepe(ctx, t);
 
-    for (const b of BUTTERFLIES) {
+    // Pas de papillons dans la neige.
+    for (const b of noel ? [] : BUTTERFLIES) {
       const threat = near(crowd, b.x, b.y, 80);
       if (threat) {
         const dx = b.x - threat.body.x || 1;
@@ -3372,7 +3415,8 @@
   // perspective), donc pas de nappe d'eau dessinée en travers. Qui nage passe sous l'eau : on recopie
   // l'eau de l'image par-dessus ses jambes, un peu transparente. Props.water ne fait que les ronds et
   // les éclaboussures.
-  const POND = [[WATER.x1, WATER.y], ...land.samples.filter(([x]) => x > WATER.x1 && x < WATER.x2).map(([x, y]) => [x, Math.max(WATER.y, y)]), [WATER.x2, WATER.y]];
+  const pondOf = () => [[WATER.x1, WATER.y], ...land.samples.filter(([x]) => x > WATER.x1 && x < WATER.x2).map(([x, y]) => [x, Math.max(WATER.y, y)]), [WATER.x2, WATER.y]];
+  const POND = pondOf();
   const CLEAR = "rgba(0, 0, 0, 0)";
   let frontT = 0;
   function animateFront(ctx, t, crowd) {
@@ -3494,7 +3538,7 @@
     g.fillRect(0, 0, W, H);
     g.scale(K, K);
     g.globalCompositeOperation = "lighter";
-    for (const [x, y, r, [red, green, blue], force, stretch] of [...NIGHT_LIGHTS, ...LANTERNS.map(([x, y]) => [x, y + 10, 120, WARM_LIGHT, 0.32, 1])]) {
+    for (const [x, y, r, [red, green, blue], force, stretch] of [...(noel ? NOEL_LIGHTS : NIGHT_LIGHTS), ...LANTERNS.map(([x, y]) => [x, y + 10, 120, WARM_LIGHT, 0.32, 1])]) {
       g.save();
       g.translate(x, y);
       g.scale(1, stretch);
@@ -3572,6 +3616,8 @@
         drawPicked(c, glass.arch);
         c.globalAlpha = on;
       }
+      // À Noël : les ampoules dessinées (sous les panneaux, repeints ensuite).
+      if (noel) treeLights(c, t, on);
       gateSign(c, true);
       // La bannière, le Bon Roi et les emotes du vote restent lisibles dans le noir.
       c.globalAlpha = on * 0.9;
@@ -3582,12 +3628,12 @@
       voteDecor(c, t, true);
       plaqueTitle(c);
       voteGauge(c);
-      if (!aired()) coin(c, t);
+      if (!aired() && !noel) coin(c, t);
       c.globalAlpha = on;
-      garland(c, t, true);
+      if (!noel) garland(c, t, true);
       LANTERNS.forEach((spot, i) => lantern(c, spot, t, i, true));
-      // Les lettres KAFKALINO s'allument en néon.
-      if (hillLetters) {
+      // Les lettres KAFKALINO s'allument en néon (à Noël, c'est le sapin qui s'allume).
+      if (!noel && hillLetters) {
         c.globalAlpha = on * (0.88 + 0.12 * flicker(t, 9));
         baked(c, "hill-neon", [HILL.x, HILL.y, HILL.w, HILL.h], (g) => {
           g.shadowColor = "#ff3fae";
@@ -3618,6 +3664,220 @@
     arrosoir(ctx, t, lastCrowd);
   }
 
+
+  // ---------- Noël : Kafville sous la neige ----------
+  // À Noël (Fete.season), la place a son propre dessin (place-noel.webp, le ciel découpé) : le grand sapin au milieu,
+  // l'îlot du vote coupé en deux îles, la roue et le décibelmètre un peu à gauche, des sucres d'orge à la place des
+  // lampadaires, la Kafboîte et l'arbre en fleurs un peu à droite, plus de colline aux lettres ni de pièce sur
+  // son socle. Tout ce qui se pose sur l'image suit (sols, objets, panneaux) ; la carte change d'image même en
+  // cours de route si la saison change (l'image tient lieu de vérité : la géométrie suit celle qu'on voit).
+  const PLACE_SRC = "/assets/monde/kafville/place.webp?v=5";
+  const NOEL_SRC = "/assets/monde/kafville/place-noel.webp?v=2";
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /place-noel/.test(image?.src || "");
+  let noel = false;
+
+  // [objet, clé, valeur de l'année, valeur de Noël] : relevés une fois, au premier passage.
+  let swaps = null;
+  function seasonSwaps() {
+    const list = [];
+    const set = (target, values) => {
+      if (!target) return;
+      for (const [key, value] of Object.entries(values)) list.push([target, key, target[key], value]);
+    };
+    const at = (x1, x2, y) => ({ x1: P(x1), x2: P(x2), y1: P(y), y2: P(y) });
+    // Les sols : les deux îles, le décibelmètre, le chemin de ronde, le ponton, les branches, la Kafboîte.
+    set(ISLAND, at(648, 795, 432));
+    set(ISLAND_R, at(948, 1085, 432));
+    set(METER_TOP, at(555, 697, 503));
+    set(RAMPART, { y1: P(366), y2: P(366) });
+    set(PONTOON, at(826, 996, 710));
+    set(BRANCHES[0], at(1088, 1290, 494));
+    set(BRANCHES[1], at(1325, 1462, 422));
+    set(AWNING, at(1414, 1606, 555));
+    set(ROOF, at(1430, 1680, 487));
+    set(WALKWAY, at(1376, 1720, 325));
+    set(SWING, { x: P(1215), y: P(528) });
+    set(SWING_SEAT, { x1: P(1215) - SWING_HALF, x2: P(1215) + SWING_HALF, y1: P(528) + SWING.rope, y2: P(528) + SWING.rope });
+    set(WATER, { y: P(748) });
+    set(climbs[1], { x1: P(1290), x2: P(1345), y1: P(492), y2: P(690) });
+    set(climbs[2], { x1: P(1610), x2: P(1650) });
+    // Le château : la porte et le cachot sont un peu plus bas ; la plaque de l'Appartakaf passe au-dessus de la
+    // couronne de Noël, sous les créneaux.
+    set(PRISON, { y: 440 });
+    set(GATE_SIGN, { y1: 372, y2: 395, size: 14 });
+    set(HATCH, { y: 366 });
+    set(CASTLE_WINDOWS, { 2: [377, 452, 32, 56] });
+    set(ARCH, { 1: 466, 3: 122 });
+    set(LANTERNS, { 0: [176, 446], 1: [320, 446] });
+    set(CHALK, { x: 382, y: 563, tilt: 0.12 });
+    set(ARROWS, { foret: [52, 566], plage: [1636, 657] });
+    // Le milieu : le décibelmètre et la roue, les sucres d'orge (on y pend les ampoules du Love), Pépé.
+    set(METER, { x1: 555, x2: 697, top: 503 });
+    set(SCREEN, { x1: 571, x2: 678, y1: 523, y2: 571 });
+    set(WHEEL, { x: 620, y: 641, r: 42, tip: 581 });
+    set(HOOKS, { 0: [730, 628], 1: [1143, 632] });
+    set(LAMP_FEET, { 0: 703, 1: 1170 });
+    set(PEPE, { x: P(516) });
+    for (const use of USES) {
+      if (use.x === 548) set(use, { x: 516 });
+      else if (use.x === WHEEL.x) set(use, { x: 620 });
+      else if (use.x === LAMP_FEET[0]) set(use, { x: 703 });
+      else if (use.x === LAMP_FEET[1]) set(use, { x: 1170 });
+    }
+    // Le vote : un panneau sur chaque île, la plaque pendue sous l'île de droite.
+    set(SIGNS[0], { x: 692, y: 382, tilt: -0.14, k: 0.92, frame: "#a8324a", panel: "#ffc4d4" });
+    set(SIGNS[1], { x: 1057, y: 388, tilt: 0.19, k: 0.92, frame: "#a8693a", panel: "#fed28d" });
+    set(PLAQUE, { x: 1016, top: 542, hang: [[968, 506], [1062, 506]] });
+    // La Kafboîte, son panneau du live, ce qui est enterré.
+    set(MARQUEE, { x1: 1469, x2: 1572, y1: 519, y2: 545 });
+    set(LOVE_SIGN, { 0: 1522, 1: 470 });
+    set(PORTHOLES, { 0: [1494, 622], 1: [1533, 622] });
+    set(POSTER, { 0: [1561, 611], 1: [1594, 611], 2: [1594, 656], 3: [1561, 656] });
+    set(CLUB_DOOR, { x: 1516 });
+    set(Maps.kafville?.exits?.find((exit) => exit.to === "boite")?.door, { x: P(1516) });
+    set(BILLBOARD, { 0: [1428, 158], 1: [1620, 146], 2: [1622, 256], 3: [1430, 268] });
+    set(BILLBOARD_FRAME, { 0: [1413, 147], 1: [1630, 134], 2: [1632, 268], 3: [1416, 281] });
+    set(VINYL, { 0: 153, 1: 839 });
+    set(KAFCOIN, { 0: 1596, 1: 848, 2: 27 });
+    return list;
+  }
+
+  // Passe la géométrie à Noël (ou la rend), et ce qui en découle : chenillards, mare, vitres et lumières à relire.
+  function setSeason(on) {
+    if (on === noel) return;
+    noel = on;
+    swaps ||= seasonSwaps();
+    for (const [target, key, base, winter] of swaps) target[key] = on ? winter : base;
+    BILLBOARD_BULBS.splice(0, Infinity, ...around(BILLBOARD_FRAME, 30));
+    MARQUEE_BULBS.splice(0, Infinity, ...around(marqueeFrame(), 30));
+    POND.splice(0, Infinity, ...pondOf());
+    glass = null;
+    lightField = null;
+    bulbs = null;
+  }
+
+  // L'image montrée décide ; tant qu'elle n'est pas là, la saison voulue. Si la saison change pendant qu'on
+  // est là, on charge l'autre image et on demande à repeindre le décor quand elle arrive.
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = place();
+    setSeason(image ? isNoelImage(image) : want);
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    const next = new Image();
+    next.onload = () => {
+      swapping = false;
+      const map = Maps.kafville;
+      if (!map.img || wantNoel() !== want) return;
+      map.img.place = next;
+      window.dispatchEvent(new Event("monde:repaint"));
+    };
+    next.onerror = () => {
+      swapping = false;
+      swapFailed = performance.now();
+    };
+    next.src = want ? NOEL_SRC : PLACE_SRC;
+  }
+
+  // Le soir, les ampoules dessinées s'allument : celles du grand sapin, du petit sapin, de la guirlande tendue
+  // au-dessus de la place et de l'arbre en fleurs. On garde les pixels vifs et saturés de ces zones (les
+  // ampoules, les reflets des boules), repeints par-dessus le voile, et un petit halo qui scintille sur chacune.
+  // [x, y, w, h, sans le rose] : l'arbre en fleurs a ses fleurs roses vives, qui ne sont pas des ampoules.
+  const BULB_ZONES = [[740, 70, 325, 540], [525, 330, 115, 280], [440, 150, 760, 175, true], [1225, 380, 185, 320, true]];
+  const LIT = (r, g, b) => {
+    const top = Math.max(r, g, b);
+    return top > 222 && top - Math.min(r, g, b) > 95;
+  };
+  const LIT_NOT_PINK = (r, g, b) => LIT(r, g, b) && !(r > 200 && b > 90 && g < 175);
+  const STAR = [879, 116];
+  // La couleur d'une ampoule ramenée à quelques teintes (un halo peint par teinte, voir glow).
+  const BLUE_LIGHT = [120, 175, 255];
+  const GREEN_LIGHT = [130, 255, 150];
+  function tint(r, g, b) {
+    if (b > r && b > g) return r > 150 ? PURPLE_LIGHT : BLUE_LIGHT;
+    if (g > r && g > b) return GREEN_LIGHT;
+    if (r > 200 && g > 170) return WARM_LIGHT;
+    if (b > 140) return PINK_LIGHT;
+    return RED_LIGHT;
+  }
+  let bulbs = null;
+  function buildBulbs(image) {
+    const pieces = BULB_ZONES.map(([x, y, w, h, pink]) => pickPixels(image, [x, y, w, h], pink ? LIT_NOT_PINK : LIT)).filter(Boolean);
+    const spots = [];
+    for (const piece of pieces) {
+      const { canvas } = piece;
+      const k = canvas.width / piece.w;
+      let px;
+      try {
+        px = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+      } catch {
+        continue;
+      }
+      const cell = Math.max(2, Math.round(9 * k));
+      for (let y = 0; y < canvas.height; y += cell) {
+        for (let x = 0; x < canvas.width; x += cell) {
+          let n = 0;
+          const sum = [0, 0, 0];
+          for (let j = y; j < Math.min(canvas.height, y + cell); j += 1) {
+            for (let i = x; i < Math.min(canvas.width, x + cell); i += 1) {
+              const o = (j * canvas.width + i) * 4;
+              if (px[o + 3] < 128) continue;
+              n += 1;
+              sum[0] += px[o];
+              sum[1] += px[o + 1];
+              sum[2] += px[o + 2];
+            }
+          }
+          if (n < cell * cell * 0.3) continue;
+          spots.push({ x: piece.x + (x + cell / 2) / k, y: piece.y + (y + cell / 2) / k, color: tint(sum[0] / n, sum[1] / n, sum[2] / n), i: spots.length });
+        }
+      }
+    }
+    return { pieces, spots };
+  }
+  function treeLights(c, t, on) {
+    const image = place();
+    if (!image) return;
+    if (!bulbs) bulbs = buildBulbs(image);
+    c.save();
+    c.globalCompositeOperation = "screen";
+    glow(c, STAR[0], STAR[1], 70, 0.55 * on, GOLD_LIGHT);
+    for (const spot of bulbs.spots) {
+      const twinkle = 0.55 + 0.45 * Math.sin(t * (1.6 + (spot.i % 5) * 0.35) + spot.i * 2.3);
+      glow(c, spot.x, spot.y, 11, 0.5 * on * twinkle, spot.color);
+    }
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = on;
+    bulbs.pieces.forEach((piece) => drawPicked(c, piece));
+    c.restore();
+  }
+  // Les lumières de la nuit à Noël : le château pareil, le grand sapin et ses cadeaux, le petit sapin, la
+  // guirlande, l'arbre en fleurs, les sucres d'orge, la Kafboîte et le panneau décalés comme sur le dessin.
+  const NOEL_LIGHTS = [
+    [60, 610, 250, WARM_LIGHT, 0.3, 1.6],
+    [242, 610, 230, WARM_LIGHT, 0.34, 1.5],
+    [410, 620, 250, WARM_LIGHT, 0.3, 1.6],
+    [245, 185, 115, GOLD_LIGHT, 0.32, 1],
+    [92, 290, 70, WARM_LIGHT, 0.22, 1],
+    [400, 315, 70, WARM_LIGHT, 0.22, 1],
+    [393, 480, 70, WARM_LIGHT, 0.2, 1],
+    [880, 360, 300, GOLD_LIGHT, 0.34, 1.3],
+    [890, 650, 230, WARM_LIGHT, 0.3, 0.6],
+    [660, 480, 120, GOLD_LIGHT, 0.24, 1.4],
+    [620, 240, 130, WARM_LIGHT, 0.14, 0.6],
+    [1150, 240, 130, WARM_LIGHT, 0.14, 0.6],
+    [1310, 560, 150, WARM_LIGHT, 0.22, 1.2],
+    [730, 670, 170, PINK_LIGHT, 0.32, 1],
+    [1143, 675, 170, PINK_LIGHT, 0.32, 1],
+    [626, 548, 110, RED_LIGHT, 0.2, 1],
+    [1514, 630, 210, PINK_LIGHT, 0.36, 1],
+    [1522, 532, 130, GOLD_LIGHT, 0.2, 1],
+    [1525, 207, 240, PURPLE_LIGHT, 0.3, 1.1],
+  ];
+
   Maps.define({
     id: "kafville",
     name: "Accueil",
@@ -3630,7 +3890,6 @@
       "Le décibelmètre mesure le bruit que vous faites autour de lui.",
       "Grimpe : l'échelle mène aux remparts et au trône, le tronc aux branches et à la passerelle du panneau.",
     ],
-    art: { place: "/assets/monde/kafville/place.webp?v=5", cochon: "/assets/monde/kafville/mare-cochon.webp?v=1", nenupharA: "/assets/monde/kafville/mare-nenuphar-a.webp?v=1", nenupharB: "/assets/monde/kafville/mare-nenuphar-b.webp?v=1", nenupharC: "/assets/monde/kafville/mare-nenuphar-c.webp?v=1" },
     spawn: { x: P(300), y: gy(P(300)) },
     surfaces,
     climbs,
@@ -3660,4 +3919,7 @@
     onShare,
     shared,
   });
+  // Les images, relues à chaque chargement : la place de l'année ou celle de Noël, selon la saison du moment.
+  const ART = { cochon: "/assets/monde/kafville/mare-cochon.webp?v=1", nenupharA: "/assets/monde/kafville/mare-nenuphar-a.webp?v=1", nenupharB: "/assets/monde/kafville/mare-nenuphar-b.webp?v=1", nenupharC: "/assets/monde/kafville/mare-nenuphar-c.webp?v=1" };
+  Object.defineProperty(Maps.kafville, "art", { enumerable: true, configurable: true, get: () => ({ place: wantNoel() ? NOEL_SRC : PLACE_SRC, ...ART }) });
 })();
