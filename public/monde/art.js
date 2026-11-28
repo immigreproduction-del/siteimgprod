@@ -1881,53 +1881,118 @@
   // Le bonnet de Noël, à la même échelle que les chapeaux d'Halloween (persos.js, les grenouilles et le
   // décor de noel.js s'en servent aussi) : la pointe retombe sur le côté, le pompon se balance.
   function noelHat(ctx, time) {
+    // v2 : le velours (son pli sous la pointe qui retombe, ses reflets), la fourrure en bosses avec ses poils,
+    // le pompon touffu. Mêmes mesures qu'avant (40 de large, la bordure vers y = 0).
+    const hair = (n) => {
+      const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.strokeStyle = INK;
     const sway = Math.sin(time * 2.4) * 1.6;
     const tip = { x: 18 + sway, y: -13 + Math.abs(sway) * 0.4 };
-    ctx.beginPath();
-    ctx.moveTo(-14, 1);
-    ctx.quadraticCurveTo(-13, -19, 1, -26);
-    ctx.quadraticCurveTo(13, -31, tip.x, tip.y);
-    ctx.quadraticCurveTo(9, -18, 13, 1);
-    ctx.closePath();
+    const cone = new Path2D();
+    cone.moveTo(-14, 1);
+    cone.quadraticCurveTo(-13, -19, 1, -26);
+    cone.quadraticCurveTo(13, -31, tip.x, tip.y);
+    cone.quadraticCurveTo(9, -18, 13, 1);
+    cone.closePath();
     const g = ctx.createLinearGradient(-14, 0, 14, 0);
-    g.addColorStop(0, "#ff5a5f");
-    g.addColorStop(0.55, "#e0262f");
-    g.addColorStop(1, "#a8141d");
+    g.addColorStop(0, "#ff6b70");
+    g.addColorStop(0.45, "#e0262f");
+    g.addColorStop(0.8, "#b3141f");
+    g.addColorStop(1, "#86101a");
     ctx.fillStyle = g;
-    ctx.fill();
-    ctx.lineWidth = 2.2;
+    ctx.fill(cone);
+    ctx.save();
+    ctx.clip(cone);
+    // L'ombre du pli, sous la pointe qui retombe.
+    const fold = ctx.createRadialGradient(11 + sway * 0.5, -15, 1, 11 + sway * 0.5, -15, 11);
+    fold.addColorStop(0, "rgba(60, 0, 12, .5)");
+    fold.addColorStop(1, "rgba(60, 0, 12, 0)");
+    ctx.fillStyle = fold;
+    ctx.fillRect(-16, -32, 40, 36);
+    // Les plis du velours, et leur arête claire.
+    ctx.beginPath();
+    ctx.moveTo(-2.5, 1);
+    ctx.quadraticCurveTo(-1.5, -10, 3.5, -18);
+    ctx.moveTo(5, 1);
+    ctx.quadraticCurveTo(6, -8, 10 + sway * 0.4, -13);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(80, 0, 14, .4)";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-3.6, 0);
+    ctx.quadraticCurveTo(-2.7, -10, 2.3, -18);
+    ctx.lineWidth = 0.7;
+    ctx.strokeStyle = "rgba(255, 190, 190, .4)";
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(-8, -3);
     ctx.quadraticCurveTo(-6.5, -14, -0.5, -20);
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = "rgba(255,255,255,.28)";
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = "rgba(255, 255, 255, .3)";
     ctx.stroke();
-    // La bande de fourrure, en petites bosses.
+    ctx.restore();
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = INK;
+    ctx.stroke(cone);
+    // La bande de fourrure, en petites bosses, avec ses poils.
+    const fur = new Path2D();
+    fur.moveTo(-16, 1);
+    for (let i = 0; i <= 6; i += 1) fur.quadraticCurveTo(-16 + i * 5.33 - 2.66, -4.2, -16 + i * 5.33, -1.6 + (i % 2) * 0.8);
+    fur.quadraticCurveTo(18.5, 3, 16, 6.5);
+    for (let i = 6; i >= 0; i -= 1) fur.quadraticCurveTo(-16 + i * 5.33 + 2.66, 9.4, -16 + i * 5.33, 7 - (i % 2) * 0.6);
+    fur.quadraticCurveTo(-18.5, 4, -16, 1);
+    fur.closePath();
+    const white = ctx.createLinearGradient(0, -4, 0, 9);
+    white.addColorStop(0, "#ffffff");
+    white.addColorStop(0.5, "#f1f3f8");
+    white.addColorStop(1, "#c8d1e2");
+    ctx.fillStyle = white;
+    ctx.fill(fur);
+    ctx.save();
+    ctx.clip(fur);
     ctx.beginPath();
-    ctx.moveTo(-16, 1);
-    for (let i = 0; i <= 6; i += 1) ctx.quadraticCurveTo(-16 + i * 5.33 - 2.66, -4.2, -16 + i * 5.33, -1.6 + (i % 2) * 0.8);
-    ctx.quadraticCurveTo(18.5, 3, 16, 6.5);
-    for (let i = 6; i >= 0; i -= 1) ctx.quadraticCurveTo(-16 + i * 5.33 + 2.66, 9.4, -16 + i * 5.33, 7 - (i % 2) * 0.6);
-    ctx.quadraticCurveTo(-18.5, 4, -16, 1);
-    ctx.closePath();
-    ctx.fillStyle = "#f7f4ef";
-    ctx.fill();
+    for (let i = 0; i < 34; i += 1) {
+      const x = -17 + hair(i) * 34;
+      const y = -3 + hair(i + 50) * 11;
+      const a = hair(i + 90) * Math.PI;
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + Math.cos(a) * 0.8, y + 0.8, x + Math.cos(a) * 1.4, y + Math.sin(a) * 1.4);
+    }
+    ctx.lineWidth = 0.5;
+    ctx.strokeStyle = "rgba(140, 156, 190, .6)";
+    ctx.stroke();
+    ctx.restore();
     ctx.lineWidth = 2;
     ctx.strokeStyle = INK;
-    ctx.stroke();
+    ctx.stroke(fur);
+    // Le pompon touffu.
+    const cx = tip.x + 1;
+    const cy = tip.y + 2.5;
+    const pom = new Path2D();
+    for (let i = 0; i <= 16; i += 1) {
+      const a = (i / 16) * Math.PI * 2;
+      const r = 4.6 + (i % 2 ? 0.7 : -0.2);
+      if (i) pom.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      else pom.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    }
+    pom.closePath();
+    const ball = ctx.createRadialGradient(cx - 1.6, cy - 1.8, 0.5, cx, cy, 5.4);
+    ball.addColorStop(0, "#ffffff");
+    ball.addColorStop(0.6, "#eef1f6");
+    ball.addColorStop(1, "#c3cde0");
+    ctx.fillStyle = ball;
+    ctx.fill(pom);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = INK;
+    ctx.stroke(pom);
     ctx.beginPath();
-    ctx.arc(tip.x + 1, tip.y + 2.5, 4.6, 0, Math.PI * 2);
-    ctx.fillStyle = "#f7f4ef";
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(tip.x - 0.4, tip.y + 1.2, 1.6, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,255,255,.9)";
+    ctx.arc(cx - 1.4, cy - 1.3, 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, .95)";
     ctx.fill();
     ctx.restore();
   }

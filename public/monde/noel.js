@@ -10,7 +10,7 @@
    les joueurs ont leur bonnet de Noël (art.js, frogs.js).
    Devant un sapin, ↓ : on ouvre un paquet. Le tirage part au serveur comme les sorts d'Halloween (k de 8
    à 15 ; fete.js les fait suivre d'un lieu à l'autre) : tout le lieu le voit, un toutes les 10 s par
-   joueur. ?fete=noel l'affiche hors saison. */
+   joueur. ?fete=noel l'affiche hors saison. Les dessins (v3) sont dans noel-deco.js. */
 (() => {
   "use strict";
 
@@ -319,230 +319,12 @@
     cast(me, k, now, tree);
   }
 
-  // ---------- Petits dessins ----------
+  // ---------- Les dessins (noel-deco.js) ----------
 
-  // Couleurs des ampoules (rouge, or, bleu, rose, vert), en [r, g, b].
-  const BULBS = [[255, 77, 94], [255, 211, 46], [79, 195, 255], [255, 122, 217], [125, 255, 122]];
-  const rgb = ([r, g, b], a = 1) => `rgba(${r}, ${g}, ${b}, ${a})`;
-
-  // Comment brillent les guirlandes : la même chose chez tout le monde (heure commune), un jeu de lumière
-  // différent toutes les 8 s (scintillement, chenillard, tout allumé qui respire).
-  function glowOf(i, t, sad = false) {
-    if (sad) return i % 2 ? 0 : 0.35 + 0.65 * (Math.sin(t * 9 + i) > -0.6 ? 1 : 0.2);
-    const mode = Math.floor(t / 8) % 3;
-    if (mode === 0) return 0.5 + 0.5 * Math.sin(t * 2.6 + i * 2.1);
-    if (mode === 1) return (i + Math.floor(t * 5)) % 3 === 0 ? 1 : 0.18;
-    return 0.75 + 0.25 * Math.sin(t * 1.6);
-  }
-
-  // Une ampoule, la douille en haut ; glow : de 0 (éteinte) à 1.
-  function bulb(ctx, x, y, color, glow, size = 1) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(size, size);
-    ctx.beginPath();
-    ctx.ellipse(0, 3.2, 2.5, 3.4, 0, 0, TAU);
-    ctx.fillStyle = "#2a2340";
-    ctx.fill();
-    ctx.globalAlpha = 0.35 + 0.65 * glow;
-    ctx.fillStyle = rgb(color);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    if (glow > 0.55) {
-      ctx.beginPath();
-      ctx.arc(-0.8, 2.2, 0.9, 0, TAU);
-      ctx.fillStyle = "rgba(255, 255, 255, .85)";
-      ctx.fill();
-    }
-    ctx.fillStyle = "#1f4a2a";
-    ctx.fillRect(-1.4, -0.6, 2.8, 1.8);
-    ctx.restore();
-  }
-
-  // La lueur d'une ampoule allumée (par-dessus le voile du soir, ou dedans).
-  function halo(ctx, x, y, color, strength, radius = 11) {
-    if (strength < 0.03) return;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    g.addColorStop(0, rgb(color, 0.55 * strength));
-    g.addColorStop(0.35, rgb(color, 0.22 * strength));
-    g.addColorStop(1, rgb(color, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-  }
-
-  // Une guirlande : la corde, et ses ampoules (une tous les 17 px), calculées une fois.
-  const strands = new WeakMap();
-  function strand(garland) {
-    if (strands.has(garland)) return strands.get(garland);
-    const wire = [];
-    const bulbs = [];
-    const points = garland.at;
-    for (let i = 1; i < points.length; i += 1) {
-      const [x0, y0] = points[i - 1];
-      const [x1, y1] = points[i];
-      const sag = Math.max(8, Math.hypot(x1 - x0, y1 - y0) * 0.1);
-      const steps = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 6));
-      for (let s = i === 1 ? 0 : 1; s <= steps; s += 1) {
-        const k = s / steps;
-        wire.push([lerp(x0, x1, k), lerp(y0, y1, k) + Math.sin(k * Math.PI) * sag]);
-      }
-    }
-    let run = 8;
-    for (let i = 1; i < wire.length; i += 1) {
-      run += Math.hypot(wire[i][0] - wire[i - 1][0], wire[i][1] - wire[i - 1][1]);
-      if (run >= 17) {
-        run = 0;
-        bulbs.push({ x: wire[i][0], y: wire[i][1], color: BULBS[bulbs.length % BULBS.length], i: bulbs.length });
-      }
-    }
-    const made = { wire, bulbs };
-    strands.set(garland, made);
-    return made;
-  }
-
-  function drawGarland(ctx, garland, t, lit) {
-    const { wire, bulbs } = strand(garland);
-    ctx.save();
-    ctx.beginPath();
-    wire.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = "#1d3a24";
-    ctx.stroke();
-    for (const b of bulbs) bulb(ctx, b.x, b.y, b.color, glowOf(b.i, t, garland.sad));
-    if (lit > 0) {
-      ctx.globalCompositeOperation = "lighter";
-      for (const b of bulbs) halo(ctx, b.x, b.y + 3, b.color, glowOf(b.i, t, garland.sad) * lit);
-    }
-    ctx.restore();
-  }
-
-  // Les ampoules seules, rallumées par-dessus le voile du soir.
-  function lightGarland(ctx, garland, t, night) {
-    const { bulbs } = strand(garland);
-    ctx.save();
-    ctx.globalAlpha = night;
-    for (const b of bulbs) {
-      const glow = glowOf(b.i, t, garland.sad);
-      if (glow > 0.2) bulb(ctx, b.x, b.y, b.color, glow);
-    }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "lighter";
-    for (const b of bulbs) halo(ctx, b.x, b.y + 3, b.color, glowOf(b.i, t, garland.sad) * night, 13);
-    ctx.restore();
-  }
-
-  // L'étoile du sapin : une étoile dorée, et au milieu la star, Kafkalino à lunettes (l'emote kafkalStar).
-  function star(ctx, x, y, size, t, spin = 0) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.sin(t * 1.4) * 0.08 + spin);
-    ctx.beginPath();
-    for (let i = 0; i < 10; i += 1) {
-      const r = i % 2 ? size * 0.3 : size * 0.6;
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    ctx.closePath();
-    const g = ctx.createRadialGradient(-size * 0.1, -size * 0.15, 1, 0, 0, size * 0.6);
-    g.addColorStop(0, "#fff3a0");
-    g.addColorStop(1, "#f2b318");
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(1.2, size * 0.07);
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    if (IMG.star) {
-      const r = size * 0.27;
-      ctx.beginPath();
-      ctx.arc(0, size * 0.02, r, 0, TAU);
-      ctx.save();
-      ctx.clip();
-      ctx.drawImage(IMG.star, -r * 1.25, size * 0.02 - r * 1.2, r * 2.5, r * 2.5);
-      ctx.restore();
-      ctx.lineWidth = Math.max(1, size * 0.05);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // Une boule : un Kafpoint, ou une emote du vote du jour (Keur Keur, Ouin Ouin) dans un cercle.
-  function bauble(ctx, x, y, r, kind, t, seed) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.sin(t * 1.7 + seed) * 0.12);
-    ctx.beginPath();
-    ctx.moveTo(0, -r - 3);
-    ctx.lineTo(0, -r);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "#ffd32e";
-    ctx.stroke();
-    const image = kind === "keur" ? IMG.keur : kind === "ouin" ? IMG.ouin : null;
-    if (kind === "coin") Art.kafCoin(ctx, 0, 0, r);
-    else {
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, TAU);
-      ctx.fillStyle = kind === "keur" ? "#ff6fa8" : "#6fb7ff";
-      ctx.fill();
-      if (image) {
-        ctx.save();
-        ctx.clip();
-        ctx.drawImage(image, -r * 1.15, -r * 1.15, r * 2.3, r * 2.3);
-        ctx.restore();
-      }
-      ctx.lineWidth = Math.max(1, r * 0.2);
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // Un paquet, posé sur (x, y) ; lid : de combien son couvercle se soulève.
-  function present(ctx, x, y, w, h, box, ribbon, lid = 0) {
-    ctx.save();
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = INK;
-    Art.roundRect(ctx, x - w / 2, y - h, w, h, 1.5);
-    ctx.fillStyle = box;
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = ribbon;
-    ctx.fillRect(x - w * 0.09, y - h, w * 0.18, h);
-    ctx.strokeRect(x - w * 0.09, y - h, w * 0.18, h);
-    const top = y - h - lid;
-    Art.roundRect(ctx, x - w / 2 - 1.5, top - h * 0.24, w + 3, h * 0.26, 1.5);
-    ctx.fillStyle = box;
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = ribbon;
-    ctx.fillRect(x - w * 0.09, top - h * 0.24, w * 0.18, h * 0.26);
-    ctx.strokeRect(x - w * 0.09, top - h * 0.24, w * 0.18, h * 0.26);
-    // Le nœud.
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(x + side * w * 0.14, top - h * 0.32, w * 0.15, h * 0.12, side * 0.5, 0, TAU);
-      ctx.fillStyle = ribbon;
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // ---------- Le Kafsapin ----------
-  // Dessiné sur 100 unités de haut, le pied en (0, 0) : le tronc, trois étages de branches, la guirlande,
-  // les boules, l'étoile Kafky en haut et les paquets au pied.
-  const TIERS = [[-10, -50, 37], [-31, -71, 29], [-52, -90, 20]];   // [bas, pointe, demi-largeur]
-  const SWAGS = [[-29, -28, 29, -15, 5], [-22, -50, 22, -37, 4], [-14, -70, 14, -60, 3]];   // la guirlande, étage par étage
-  const TREE_BULBS = SWAGS.flatMap(([x0, y0, x1, y1, n], tier) => Array.from({ length: n }, (_, i) => {
-    const k = (i + 0.5) / n;
-    return { x: lerp(x0, x1, k), y: lerp(y0, y1, k) + Math.sin(k * Math.PI) * 5, tier };
-  })).map((b, i) => ({ ...b, color: BULBS[i % BULBS.length], i }));
-  const BAUBLES = [[-17, -19, "coin"], [15, -25, "keur"], [-5, -39, "ouin"], [17, -45, "coin"], [-12, -59, "keur"], [7, -77, "coin"]];
-  const PRESENTS = [[-25, 18, 13, "#ff4fa8", "#ffd32e"], [21, 15, 16, "#7a55b8", "#f7f4ef"], [-2, 12, 9, "#ffd32e", "#ff4fa8"]];
+  const Deco = window.NoelDeco;
+  const { BULBS, glowOf, bulb, halo, bauble, star, sandman, stocking, wreath, banner, buche } = Deco;
+  const drawGarland = (ctx, garland, t, lit) => Deco.garland(ctx, garland, t, lit);
+  const lightGarland = (ctx, garland, t, night) => Deco.garlandLights(ctx, garland, t, night);
 
   // Le sapin qu'on vient de servir tremble, l'étoile fait un tour, le premier paquet s'ouvre.
   function reaction(item, now) {
@@ -562,7 +344,7 @@
     };
   }
 
-  // Le repère du sapin : son pied, sa taille, et son tremblement.
+  // Le repère du sapin : son pied, sa taille (dessiné sur 100 de haut), et son tremblement.
   function frame(ctx, item, shake) {
     const u = item.h / 100;
     ctx.translate(item.x, item.y);
@@ -571,113 +353,13 @@
     return u;
   }
 
-  function tiers(ctx, snowy, line) {
-    for (const [b, top, hw] of TIERS) {
-      ctx.beginPath();
-      ctx.moveTo(0, top);
-      ctx.quadraticCurveTo(hw * 0.35, top + (b - top) * 0.45, hw, b);
-      const n = 4;
-      for (let i = 1; i <= n; i += 1) {
-        const x0 = hw - (2 * hw * (i - 1)) / n;
-        const x1 = hw - (2 * hw * i) / n;
-        ctx.quadraticCurveTo((x0 + x1) / 2, b + 6, x1, b);
-      }
-      ctx.quadraticCurveTo(-hw * 0.35, top + (b - top) * 0.45, 0, top);
-      ctx.closePath();
-      const g = ctx.createLinearGradient(-hw, 0, hw, 0);
-      g.addColorStop(0, "#5cc95e");
-      g.addColorStop(0.5, "#2f9a47");
-      g.addColorStop(1, "#1d6b35");
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.lineWidth = line;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      // Quelques aiguilles plus claires.
-      ctx.beginPath();
-      ctx.moveTo(-hw * 0.5, b - 4);
-      ctx.lineTo(-hw * 0.3, b - 9);
-      ctx.moveTo(-hw * 0.1, top + (b - top) * 0.5);
-      ctx.lineTo(hw * 0.05, top + (b - top) * 0.4);
-      ctx.lineWidth = line * 0.6;
-      ctx.strokeStyle = "rgba(200, 255, 170, .35)";
-      ctx.stroke();
-      if (!snowy) continue;
-      // La neige posée sur la pointe de l'étage et au bout des branches.
-      const side = (s) => ({ x: 2 * (1 - s) * s * hw * 0.35 + s * s * hw, y: (1 - s) ** 2 * top + 2 * (1 - s) * s * (top + (b - top) * 0.45) + s * s * b });
-      const r = side(0.42);
-      ctx.beginPath();
-      ctx.moveTo(-r.x, r.y);
-      ctx.quadraticCurveTo(-r.x * 0.35, top - 2.5, 0, top - 2.5);
-      ctx.quadraticCurveTo(r.x * 0.35, top - 2.5, r.x, r.y);
-      ctx.quadraticCurveTo(r.x * 0.55, r.y + 4, r.x * 0.2, r.y + 1);
-      ctx.quadraticCurveTo(-r.x * 0.05, r.y + 6, -r.x * 0.35, r.y + 1.5);
-      ctx.quadraticCurveTo(-r.x * 0.7, r.y + 4, -r.x, r.y);
-      ctx.closePath();
-      ctx.fillStyle = "#f6f9ff";
-      ctx.fill();
-      ctx.lineWidth = line * 0.7;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      for (const s of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(s * (hw - 3), b - 1.5, 4.5, 2.4, s * 0.4, 0, TAU);
-        ctx.fillStyle = "#f6f9ff";
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-  }
-
   function sapin(ctx, item, t, now, snowy, indoor) {
     const shake = reaction(item, now);
     ctx.save();
-    const u = frame(ctx, item, shake);
-    // Le trait garde à peu près la même épaisseur à l'écran, petit ou grand sapin.
-    const line = clamp(2.6 * Math.sqrt(u), 1.6, 3.2) / u;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    // L'ombre, le tronc.
-    ctx.beginPath();
-    ctx.ellipse(0, 1, 34, 4.5, 0, 0, TAU);
-    ctx.fillStyle = "rgba(10, 6, 24, .22)";
-    ctx.fill();
-    Art.roundRect(ctx, -6, -13, 12, 14, 2);
-    ctx.fillStyle = "#7a4a26";
-    ctx.fill();
-    ctx.lineWidth = line;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    tiers(ctx, snowy, line);
-    // La guirlande : le fil, puis les ampoules.
-    ctx.beginPath();
-    for (const [x0, y0, x1, y1] of SWAGS) {
-      ctx.moveTo(x0, y0);
-      ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + 10, x1, y1);
-    }
-    ctx.lineWidth = Math.max(0.8, line * 0.45);
-    ctx.strokeStyle = "#1d3a24";
-    ctx.stroke();
-    for (const b of TREE_BULBS) bulb(ctx, b.x, b.y, b.color, glowOf(b.i, t), 1.15);
-    BAUBLES.forEach(([x, y, kind], i) => bauble(ctx, x, y, 5.4, kind, t, item.seed + i));
-    star(ctx, 0, -95, 24, t, shake.spin);
-    PRESENTS.forEach(([x, w, h, box, ribbon], i) => present(ctx, x, 0, w, h, box, ribbon, i === 0 ? shake.lid : 0));
-    // Dedans, les ampoules brillent toujours.
-    if (indoor) {
-      ctx.globalCompositeOperation = "lighter";
-      for (const b of TREE_BULBS) halo(ctx, b.x, b.y + 3, b.color, glowOf(b.i, t) * 0.8, 12);
-      starGlow(ctx, t, 0.6);
-    }
+    frame(ctx, item, shake);
+    Deco.tree(ctx, t, { snowy, indoor, shake, seed: item.seed });
     ctx.restore();
     if (snowy && shake.age < 0.9) fallingSnow(ctx, item, shake.age);
-  }
-
-  function starGlow(ctx, t, strength) {
-    const g = ctx.createRadialGradient(0, -95, 2, 0, -95, 30);
-    g.addColorStop(0, `rgba(255, 220, 90, ${0.55 * strength * (0.85 + Math.sin(t * 3) * 0.15)})`);
-    g.addColorStop(1, "rgba(255, 200, 60, 0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(-30, -125, 60, 60);
   }
 
   // La neige qui tombe des branches quand le sapin tremble.
@@ -685,493 +367,55 @@
     const u = item.h / 100;
     ctx.save();
     ctx.globalAlpha = clamp(1 - age / 0.9, 0, 1);
-    ctx.fillStyle = "#f6f9ff";
-    for (let i = 0; i < 9; i += 1) {
-      const [b, , hw] = TIERS[i % 3];
+    for (let i = 0; i < 12; i += 1) {
+      const [b, , hw] = Deco.TIERS[i % 4];
       const x = item.x + (((i * 37) % 21) / 10 - 1) * hw * u;
       const y = item.y + b * u + 300 * age * age * u + i;
-      ctx.beginPath();
-      ctx.arc(x, y, 1.6 + (i % 3) * 0.6, 0, TAU);
-      ctx.fill();
+      Deco.snowball(ctx, x, y, (1.3 + (i % 3) * 0.6) * Math.max(0.7, u));
     }
     ctx.restore();
   }
 
-  // Le soir dehors, par-dessus le voile : les ampoules du sapin et son étoile.
+  // Le soir dehors, par-dessus le voile : les ampoules du sapin, son étoile et leur lumière.
   function lightSapin(ctx, item, t, now, night) {
     const shake = reaction(item, now);
     ctx.save();
     frame(ctx, item, shake);
-    ctx.globalAlpha = night;
-    for (const b of TREE_BULBS) {
-      const glow = glowOf(b.i, t);
-      if (glow > 0.2) bulb(ctx, b.x, b.y, b.color, glow, 1.15);
-    }
-    star(ctx, 0, -95, 24, t, shake.spin);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "lighter";
-    for (const b of TREE_BULBS) halo(ctx, b.x, b.y + 3, b.color, glowOf(b.i, t) * night, 13);
-    starGlow(ctx, t, night);
+    Deco.treeLights(ctx, t, night, shake.spin);
     ctx.restore();
   }
 
-  // Le sapin du désert : un grand cactus à deux bras, une guirlande qui fait des zigzags, des boules aux
-  // bras, l'étoile Kafky en haut et les paquets au pied. Même repère que le sapin (100 de haut).
-  const CACTUS_BULBS = [[-9, -14], [9, -24], [-9, -34], [9, -46], [-9, -58], [9, -70], [-7, -81], [-33, -54], [-33, -64], [29, -64], [29, -74]]
-    .map(([x, y], i) => ({ x, y, color: BULBS[i % BULBS.length], i }));
-  const CACTUS_BAUBLES = [[-26, -33, "keur"], [21, -47, "coin"], [0, -40, "ouin"]];
-  function cactusShape(ctx) {
-    ctx.beginPath();
-    // Le tronc, arrondi en haut.
-    ctx.moveTo(-12, 0);
-    ctx.lineTo(-12, -40);
-    // Le bras gauche : il part du tronc, coude, et monte.
-    ctx.lineTo(-27, -40);
-    ctx.quadraticCurveTo(-41, -40, -41, -54);
-    ctx.lineTo(-41, -66);
-    ctx.arc(-33, -66, 8, Math.PI, 0);
-    ctx.lineTo(-25, -54);
-    ctx.quadraticCurveTo(-25, -50, -21, -50);
-    ctx.lineTo(-12, -50);
-    ctx.lineTo(-12, -84);
-    ctx.arc(0, -84, 12, Math.PI, 0);
-    // Le bras droit, plus haut.
-    ctx.lineTo(12, -62);
-    ctx.lineTo(18, -62);
-    ctx.quadraticCurveTo(21, -62, 21, -66);
-    ctx.lineTo(21, -76);
-    ctx.arc(29, -76, 8, Math.PI, 0);
-    ctx.lineTo(37, -64);
-    ctx.quadraticCurveTo(37, -52, 25, -52);
-    ctx.lineTo(12, -52);
-    ctx.lineTo(12, 0);
-    ctx.closePath();
-  }
+  // Le sapin du désert : un grand cactus décoré (again : il repasse devant quelqu'un, sans son ombre).
   function cactus(ctx, item, t, now, indoor, again) {
     const shake = reaction(item, now);
     ctx.save();
-    const u = frame(ctx, item, shake);
-    const line = clamp(2.6 * Math.sqrt(u), 1.6, 3.2) / u;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    // L'ombre et le petit tas de sable (déjà au sol quand le cactus repasse devant quelqu'un : again).
-    if (!again) {
-      ctx.beginPath();
-      ctx.ellipse(0, 1, 34, 4.5, 0, 0, TAU);
-      ctx.fillStyle = "rgba(10, 6, 24, .22)";
-      ctx.fill();
-    }
-    cactusShape(ctx);
-    const g = ctx.createLinearGradient(-41, 0, 37, 0);
-    g.addColorStop(0, "#3f9e4c");
-    g.addColorStop(0.5, "#5fc266");
-    g.addColorStop(1, "#2f7f3d");
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.lineWidth = line;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    // Les côtes et les épines.
-    ctx.save();
-    cactusShape(ctx);
-    ctx.clip();
-    ctx.beginPath();
-    for (const x of [-5, 5]) {
-      ctx.moveTo(x, -2);
-      ctx.lineTo(x, -88);
-    }
-    ctx.moveTo(-33, -44);
-    ctx.lineTo(-33, -70);
-    ctx.moveTo(29, -56);
-    ctx.lineTo(29, -80);
-    ctx.lineWidth = Math.max(0.8, line * 0.5);
-    ctx.strokeStyle = "rgba(20, 70, 30, .55)";
-    ctx.stroke();
-    ctx.restore();
-    ctx.beginPath();
-    for (let i = 0; i < 9; i += 1) {
-      const y = -8 - i * 9;
-      ctx.moveTo(-12, y);
-      ctx.lineTo(-15.5, y - 1.5);
-      ctx.moveTo(12, y - 4);
-      ctx.lineTo(15.5, y - 5.5);
-    }
-    ctx.lineWidth = Math.max(0.6, line * 0.35);
-    ctx.strokeStyle = "#f4ead0";
-    ctx.stroke();
-    // La guirlande en zigzag sur le tronc, puis un bout sur chaque bras.
-    ctx.beginPath();
-    CACTUS_BULBS.slice(0, 7).forEach((b, i) => (i ? ctx.lineTo(b.x, b.y - 2) : ctx.moveTo(b.x, b.y - 2)));
-    ctx.moveTo(-33, -50);
-    ctx.lineTo(-33, -68);
-    ctx.moveTo(29, -60);
-    ctx.lineTo(29, -78);
-    ctx.lineWidth = Math.max(0.8, line * 0.45);
-    ctx.strokeStyle = "#1d3a24";
-    ctx.stroke();
-    for (const b of CACTUS_BULBS) bulb(ctx, b.x, b.y, b.color, glowOf(b.i, t), 1.1);
-    CACTUS_BAUBLES.forEach(([x, y, kind], i) => bauble(ctx, x, y, 5.2, kind, t, item.seed + i));
-    star(ctx, 0, -101, 22, t, shake.spin);
-    PRESENTS.forEach(([x, w, h, box, ribbon], i) => present(ctx, x, 0, w, h, box, ribbon, i === 0 ? shake.lid : 0));
-    if (indoor) {
-      ctx.globalCompositeOperation = "lighter";
-      for (const b of CACTUS_BULBS) halo(ctx, b.x, b.y + 3, b.color, glowOf(b.i, t) * 0.8, 12);
-    }
+    frame(ctx, item, shake);
+    Deco.cactus(ctx, t, { shake, seed: item.seed, indoor, again });
     ctx.restore();
   }
   function lightCactus(ctx, item, t, now, night) {
     const shake = reaction(item, now);
     ctx.save();
     frame(ctx, item, shake);
-    ctx.globalAlpha = night;
-    for (const b of CACTUS_BULBS) {
-      const glow = glowOf(b.i, t);
-      if (glow > 0.2) bulb(ctx, b.x, b.y, b.color, glow, 1.1);
-    }
-    star(ctx, 0, -101, 22, t, shake.spin);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "lighter";
-    for (const b of CACTUS_BULBS) halo(ctx, b.x, b.y + 3, b.color, glowOf(b.i, t) * night, 13);
-    ctx.translate(0, -6);
-    starGlow(ctx, t, night);
+    Deco.cactusLights(ctx, t, night, shake.spin);
     ctx.restore();
   }
 
-  // Les paquets seuls (au pied du palmier de l'Oasis), un peu plus gros.
+  // Les paquets seuls (au pied du palmier de l'Oasis).
   function pile(ctx, item, now) {
     const shake = reaction(item, now);
     ctx.save();
     frame(ctx, item, shake);
-    ctx.beginPath();
-    ctx.ellipse(0, 1, 36, 4.5, 0, 0, TAU);
-    ctx.fillStyle = "rgba(10, 6, 24, .22)";
-    ctx.fill();
-    present(ctx, -14, 0, 24, 19, "#ff4fa8", "#ffd32e", shake.lid);
-    present(ctx, 14, 0, 20, 24, "#7a55b8", "#f7f4ef");
-    present(ctx, 0, -19, 15, 12, "#ffd32e", "#ff4fa8");
-    present(ctx, 30, 0, 12, 10, "#4fc3ff", "#ff4fa8");
+    Deco.pile(ctx, shake.lid);
     ctx.restore();
   }
 
-  // Le petit sapin triste des Oubliettes : un bâton, quelques branches qui tombent, une seule boule qui
-  // le fait plier, et un paquet quand même.
+  // Le petit sapin triste des Oubliettes.
   function sad(ctx, item, t, now) {
     const shake = reaction(item, now);
     ctx.save();
     frame(ctx, item, shake);
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.ellipse(0, 1, 18, 3, 0, 0, TAU);
-    ctx.fillStyle = "rgba(10, 6, 24, .25)";
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-2, -45, 3, -82);
-    ctx.quadraticCurveTo(9, -92, 16, -88);
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.lineWidth = 2.8;
-    ctx.strokeStyle = "#7a4a26";
-    ctx.stroke();
-    for (const [y, span] of [[-18, 26], [-36, 22], [-54, 17], [-70, 12]]) {
-      for (const side of [-1, 1]) {
-        const droop = 9 + Math.sin(t * 0.8 + y) * 0.6;
-        ctx.beginPath();
-        ctx.moveTo(side * 1.5, y);
-        ctx.quadraticCurveTo(side * span * 0.6, y - 3, side * span, y + droop);
-        ctx.lineWidth = 5.6;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-        ctx.lineWidth = 3.4;
-        ctx.strokeStyle = "#4fb85a";
-        ctx.stroke();
-        // Les aiguilles qui restent.
-        ctx.beginPath();
-        for (let k = 0.3; k < 1; k += 0.22) {
-          const nx = side * span * k;
-          const ny = y + droop * k * k - 2;
-          ctx.moveTo(nx, ny);
-          ctx.lineTo(nx + side * 2, ny + 4);
-        }
-        ctx.lineWidth = 1.4;
-        ctx.strokeStyle = "#2f7a3a";
-        ctx.stroke();
-      }
-    }
-    // La boule, au bout de la pointe qui plie.
-    ctx.beginPath();
-    ctx.moveTo(16, -88);
-    ctx.lineTo(16, -82);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "#ffd32e";
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(16, -77, 5, 0, TAU);
-    ctx.fillStyle = "#e0262f";
-    ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(14.5, -78.5, 1.4, 0, TAU);
-    ctx.fillStyle = "rgba(255,255,255,.7)";
-    ctx.fill();
-    present(ctx, -14, 0, 12, 9, "#7a55b8", "#ffd32e", shake.lid * 0.6);
-    ctx.restore();
-  }
-
-  // ---------- Les petits plus de chaque lieu ----------
-
-  // Plage : un bonhomme de sable, lunettes noires comme le soleil, bonnet, bras en bois flotté.
-  function sandman(ctx, x, y, t) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.ellipse(0, 1, 22, 4, 0, 0, TAU);
-    ctx.fillStyle = "rgba(90, 60, 20, .25)";
-    ctx.fill();
-    // Les bras, derrière.
-    ctx.beginPath();
-    ctx.moveTo(-10, -36);
-    ctx.lineTo(-27, -46);
-    ctx.lineTo(-31, -52);
-    ctx.moveTo(-27, -46);
-    ctx.lineTo(-33, -45);
-    ctx.moveTo(10, -36);
-    ctx.lineTo(25, -44 + Math.sin(t * 2) * 2);
-    ctx.lineTo(31, -42 + Math.sin(t * 2) * 2);
-    ctx.lineWidth = 4.2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = "#9b6b3c";
-    ctx.stroke();
-    for (const [cy, r] of [[-15, 16], [-38, 12], [-57, 9.5]]) {
-      ctx.beginPath();
-      ctx.arc(0, cy, r, 0, TAU);
-      const g = ctx.createRadialGradient(-r * 0.35, cy - r * 0.4, r * 0.1, 0, cy, r);
-      g.addColorStop(0, "#fbe2a8");
-      g.addColorStop(1, "#d9ad62");
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.fillStyle = "rgba(150, 105, 40, .45)";
-      for (let i = 0; i < 5; i += 1) ctx.fillRect(Math.cos(i * 2.4 + cy) * r * 0.55 - 0.6, cy + Math.sin(i * 1.7 + r) * r * 0.55, 1.2, 1.2);
-    }
-    // Deux coquillages en boutons.
-    for (const cy of [-42, -33]) {
-      ctx.beginPath();
-      ctx.arc(1, cy, 2.2, Math.PI, 0);
-      ctx.closePath();
-      ctx.fillStyle = "#ff9ec4";
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-    }
-    // Les lunettes noires, le sourire.
-    for (const side of [-1, 1]) {
-      Art.roundRect(ctx, side * 4.2 - 3.6 + 1, -61, 7.2, 5, 2);
-      ctx.fillStyle = "#1d1a2e";
-      ctx.fill();
-    }
-    ctx.fillRect(-1, -60, 3, 1.4);
-    ctx.beginPath();
-    ctx.arc(1, -54, 3.6, 0.2, Math.PI - 0.2);
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.translate(1, -64);
-    ctx.scale(0.55, 0.55);
-    Art.noelHat(ctx, t);
-    ctx.restore();
-  }
-
-  // Une chaussette de Noël pendue par une pince à linge, qui se balance au vent.
-  function stocking(ctx, x, y, t, seed, color) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.sin(t * 1.9 + seed) * 0.12);
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(-5, 4);
-    ctx.lineTo(-5, 18);
-    ctx.quadraticCurveTo(-5, 25, 2, 25);
-    ctx.lineTo(9, 25);
-    ctx.quadraticCurveTo(14, 25, 13, 20);
-    ctx.quadraticCurveTo(12, 16, 6, 16);
-    ctx.lineTo(5, 4);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    Art.roundRect(ctx, -6.5, -1, 13, 6, 2);
-    ctx.fillStyle = "#f7f4ef";
-    ctx.fill();
-    ctx.stroke();
-    // La pince à linge.
-    ctx.fillStyle = "#c98a4a";
-    ctx.fillRect(-1, -4, 2.4, 5);
-    ctx.restore();
-  }
-
-  // Forêt : la couronne de houx autour de la porte ronde du QG Kommu.
-  function wreath(ctx, x, y, r, t) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, TAU);
-    ctx.lineWidth = 9;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.lineWidth = 6.5;
-    ctx.strokeStyle = "#2f8f43";
-    ctx.stroke();
-    for (let i = 0; i < 14; i += 1) {
-      const a = (i / 14) * TAU;
-      ctx.save();
-      ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
-      ctx.rotate(a + 0.8);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 4.6, 2.2, 0, 0, TAU);
-      ctx.fillStyle = i % 2 ? "#3fae4e" : "#24753a";
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.restore();
-    }
-    for (let i = 0; i < 6; i += 1) {
-      const a = (i / 6) * TAU + 0.3;
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 1.9, 0, TAU);
-      ctx.fillStyle = "#e0262f";
-      ctx.fill();
-    }
-    // Le nœud en bas.
-    ctx.translate(0, r);
-    ctx.rotate(Math.sin(t * 1.3) * 0.05);
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(side * 5, -1, 5, 3, side * 0.4, 0, TAU);
-      ctx.fillStyle = "#e0262f";
-      ctx.fill();
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(side * 1, 1);
-      ctx.lineTo(side * 4, 10);
-      ctx.lineTo(side * 7, 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // Plateau : la banderole de l'émission spéciale, sur le devant de la scène.
-  function banner(ctx, x, y, w, h, t) {
-    ctx.save();
-    ctx.translate(x, y);
-    const wave = (k) => Math.sin(k * 6 + t * 1.8) * 2;
-    ctx.beginPath();
-    ctx.moveTo(0, wave(0));
-    for (let k = 0.1; k <= 1.001; k += 0.1) ctx.lineTo(w * k, wave(k));
-    ctx.lineTo(w, h + wave(1));
-    for (let k = 0.9; k >= -0.001; k -= 0.1) ctx.lineTo(w * k, h + wave(k));
-    ctx.closePath();
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#e0262f");
-    g.addColorStop(1, "#9e1420");
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#ffd32e";
-    ctx.stroke();
-    ctx.font = `700 ${Math.round(h * 0.62)}px ${Maps.SIGN}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = INK;
-    ctx.strokeText("★ SPÉCIAL NOËL ★", w / 2, h / 2 + wave(0.5));
-    ctx.fillStyle = "#fff6e0";
-    ctx.fillText("★ SPÉCIAL NOËL ★", w / 2, h / 2 + wave(0.5));
-    ctx.restore();
-  }
-
-  // Kafkuisine : la bûche de Noël, posée sur le rebord de la fenêtre de toit.
-  function buche(ctx, x, y, t) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.ellipse(0, 1, 30, 3, 0, 0, TAU);
-    ctx.fillStyle = "rgba(10, 6, 24, .2)";
-    ctx.fill();
-    Art.roundRect(ctx, -26, -17, 46, 17, 7);
-    const g = ctx.createLinearGradient(0, -17, 0, 0);
-    g.addColorStop(0, "#8a5228");
-    g.addColorStop(1, "#5a3014");
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    for (const [x0, y0, x1, y1] of [[-20, -12, -6, -11], [-14, -6, 4, -7], [0, -13, 12, -12], [6, -4, 16, -5]]) {
-      ctx.moveTo(x0, y0);
-      ctx.quadraticCurveTo((x0 + x1) / 2, y0 - 2, x1, y1);
-    }
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = "rgba(40, 20, 8, .6)";
-    ctx.stroke();
-    // Le bout coupé, en spirale.
-    ctx.beginPath();
-    ctx.ellipse(20, -8.5, 6, 8.5, 0, 0, TAU);
-    ctx.fillStyle = "#c98a4a";
-    ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.beginPath();
-    for (let a = 0; a < TAU * 2.2; a += 0.3) ctx.lineTo(20 + Math.cos(a) * a * 0.38, -8.5 + Math.sin(a) * a * 0.55);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "#6b3a18";
-    ctx.stroke();
-    // Le sucre glace et le houx.
-    ctx.beginPath();
-    ctx.moveTo(-22, -16);
-    ctx.quadraticCurveTo(-10, -21, 2, -17);
-    ctx.quadraticCurveTo(10, -21, 16, -16);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#f7f4ef";
-    ctx.stroke();
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(-6 + side * 4, -21, 4, 1.8, side * 0.5, 0, TAU);
-      ctx.fillStyle = "#2f8f43";
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(-6, -22, 1.8, 0, TAU);
-    ctx.fillStyle = "#e0262f";
-    ctx.fill();
-    // Un petit Kafpoint planté dessus.
-    Art.kafCoin(ctx, 8, -24 + Math.sin(t * 2) * 0.6, 4.2);
+    Deco.sadTree(ctx, t, shake.lid * 0.6);
     ctx.restore();
   }
 
@@ -1185,7 +429,7 @@
     ctx.restore();
   }
 
-  // Oasis : le palmier de droite décoré, une guirlande enroulée autour du tronc, des Kafpoints au bout des
+  // Oasis : le palmier de droite décoré, une guirlande enroulée autour du tronc, des boules au bout des
   // palmes et l'étoile Kafky tout en haut.
   const PALM = { trunk: [[918, 466], [915, 430], [908, 396], [897, 363], [885, 336]], top: [888, 262], fronds: [[822, 300], [858, 318], [940, 314], [976, 296]] };
   // La guirlande enroulée : elle passe d'un côté du tronc à l'autre (même forme qu'une guirlande du décor).
@@ -1194,11 +438,12 @@
     return [0.25, 0.75].map((k, j) => ({ x: lerp(px, x, k) + ((i * 2 + j) % 2 ? 1 : -1) * (10 - i * 1.2), y: lerp(py, y, k), color: BULBS[(i * 2 + j) % BULBS.length], i: i * 2 + j }));
   });
   const PALM_GARLAND = { at: [] };
-  strands.set(PALM_GARLAND, { wire: palmBulbs.map(({ x, y }) => [x, y]), bulbs: palmBulbs });
+  Deco.setStrand(PALM_GARLAND, { wire: palmBulbs.map(({ x, y }) => [x, y]), bulbs: palmBulbs });
+  const FROND_BAUBLES = ["keur", "red", "coin", "gold"];
   function palm(ctx, t) {
     ctx.save();
     drawGarland(ctx, PALM_GARLAND, t, 0);
-    PALM.fronds.forEach(([x, y], i) => bauble(ctx, x, y + 8, 5.5, i % 2 ? "keur" : "coin", t, i));
+    PALM.fronds.forEach(([x, y], i) => bauble(ctx, x, y + 8, 5.5, FROND_BAUBLES[i], t, i));
     star(ctx, PALM.top[0], PALM.top[1], 26, t);
     ctx.restore();
   }
@@ -1208,20 +453,16 @@
   const LETTER_TOPS = [["10001", 684, 421.7, -0.04], ["01110", 702.9, 420.4, 0.03], ["11111", 719.3, 418.3, -0.02], ["10001", 738.2, 419.9, 0.05], ["01110", 754, 419.9, -0.03], ["10000", 772.5, 422, 0.02], ["01110", 790.3, 423.2, 0.04], ["10001", 806.4, 428.7, -0.03], ["01110", 824.8, 432.9, 0.02]];
   function letterSnow(ctx) {
     ctx.save();
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "rgba(90, 70, 140, .55)";
-    ctx.lineWidth = 0.9;
+    ctx.lineWidth = 0.7;
+    ctx.strokeStyle = "rgba(70, 90, 150, .6)";
     for (const [row, cx, top, tilt] of LETTER_TOPS) {
       ctx.save();
       ctx.translate(cx, top);
       ctx.rotate(tilt);
       [...row].forEach((pixel, k) => {
         if (pixel !== "1") return;
-        ctx.beginPath();
-        ctx.ellipse((k - 2) * 2.91, 0.4, 2.2, 1.9, 0, Math.PI, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        // Un petit tas de neige ombré de bleu dessous.
+        Deco.clump(ctx, (k - 2) * 2.91, 0.2, 2.3);
       });
       ctx.restore();
     }
@@ -1322,103 +563,8 @@
 
   // ---------- La neige ----------
 
-  // Les flocons : chacun tombe en se balançant, du haut au bas de l'écran, poussé par un peu de vent.
-  const FLAKES = Array.from({ length: 110 }, (_, i) => {
-    const r = (n) => ((Math.sin(i * 127.1 + n * 311.7) * 43758.5453) % 1 + 1) % 1;
-    const depth = r(1);
-    return { x: r(2) * (W + 120), off: r(3) * (H + 40), speed: 24 + depth * 46, size: 1.1 + depth * 2.5, sway: 0.5 + r(4) * 1.2, amp: 5 + r(5) * 16, phase: r(6) * TAU, alpha: 0.55 + depth * 0.45 };
-  });
-  // box : par une fenêtre (son contour), les flocons ramenés à sa taille.
-  function snowfall(ctx, t, { melt = null, box = null, light = 1, count = FLAKES.length } = {}) {
-    ctx.save();
-    let area = { x: -60, y: -20, w: W + 120, h: H + 40 };
-    if (box) {
-      ctx.beginPath();
-      box.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      ctx.closePath();
-      ctx.clip();
-      const xs = box.map(([x]) => x);
-      const ys = box.map(([, y]) => y);
-      area = { x: Math.min(...xs) - 10, y: Math.min(...ys) - 10, w: Math.max(...xs) - Math.min(...xs) + 20, h: Math.max(...ys) - Math.min(...ys) + 20 };
-    }
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "rgba(120, 150, 210, .45)";
-    ctx.lineWidth = 0.8;
-    for (let i = 0; i < count; i += 1) {
-      const f = FLAKES[i];
-      const y = area.y + ((t * f.speed + f.off) % area.h);
-      const x = area.x + (((f.x + t * 9 + Math.sin(t * f.sway + f.phase) * f.amp) % area.w) + area.w) % area.w;
-      let alpha = f.alpha * (0.7 + 0.3 * light);
-      let size = f.size;
-      if (melt) {
-        const k = clamp((y - melt[0]) / (melt[1] - melt[0]), 0, 1);
-        if (k >= 1) continue;
-        alpha *= 1 - k;
-        size *= 1 - k * 0.6;
-      }
-      ctx.globalAlpha = alpha;
-      ctx.beginPath();
-      ctx.arc(x, y, size, 0, TAU);
-      ctx.fill();
-      if (size > 2.6) ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // La neige tenue : une bande blanche, bosselée, sur les sols et les plateformes du lieu (pas les
-  // toboggans, les plateformes qui bougent, les pentes raides ni le fond de l'eau). Calculée une fois.
-  let covered = { map: null };
-  function cover(map, bare = []) {
-    if (covered.map === map) return covered;
-    const line = new Path2D();
-    const bumps = [];
-    const waters = map.waters || [];
-    for (const s of map.surfaces || []) {
-      const dx = s.x2 - s.x1;
-      if (s.move || s.slide || dx < 3 || Math.abs(s.y2 - s.y1) / dx > 1.1) continue;
-      const mx = (s.x1 + s.x2) / 2;
-      const my = (s.y1 + s.y2) / 2;
-      if (bare.some(([x1, x2]) => mx > x1 && mx < x2)) continue;
-      // Ni au fond de l'eau, ni sur ce qui flotte (bouée, nénuphars).
-      if (waters.some((w) => mx > w.x1 && mx < w.x2 && my > w.y - 20)) continue;
-      line.moveTo(s.x1, s.y1 - 1.5);
-      line.lineTo(s.x2, s.y2 - 1.5);
-      for (let x = s.x1 + 4; x < s.x2 - 2; x += 9) {
-        const y = s.y1 + (s.y2 - s.y1) * ((x - s.x1) / dx);
-        bumps.push([x, y - 3.4, 2.2 + Math.abs(Math.sin(x * 0.37)) * 1.6]);
-      }
-    }
-    covered = { map, line, bumps };
-    return covered;
-  }
-
-  function drawCover(ctx, map, bare) {
-    const { line, bumps } = cover(map, bare);
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(40, 30, 70, .55)";
-    ctx.fillStyle = "rgba(40, 30, 70, .55)";
-    ctx.lineWidth = 8.4;
-    ctx.stroke(line);
-    ctx.beginPath();
-    for (const [x, y, r] of bumps) {
-      ctx.moveTo(x + r + 1.1, y);
-      ctx.arc(x, y, r + 1.1, 0, TAU);
-    }
-    ctx.fill();
-    ctx.strokeStyle = "#f4f8ff";
-    ctx.fillStyle = "#f4f8ff";
-    ctx.lineWidth = 6;
-    ctx.stroke(line);
-    ctx.beginPath();
-    for (const [x, y, r] of bumps) {
-      ctx.moveTo(x + r, y);
-      ctx.arc(x, y, r, 0, TAU);
-    }
-    ctx.fill();
-    ctx.restore();
-  }
+  const snowfall = (ctx, t, options) => Deco.snowfall(ctx, t, options);
+  const drawCover = (ctx, map, bare, t) => Deco.drawCover(ctx, map, bare, t);
 
   // ---------- Branchements (app.js) ----------
 
@@ -1427,7 +573,7 @@
     if (!on() || !map) return;
     const list = trees(map, id);
     const outside = outsideOf(id, map);
-    if (outside?.cover) drawCover(ctx, map, outside.bare);
+    if (outside?.cover) drawCover(ctx, map, outside.bare, t);
     const windows = WINDOWS[id];
     if (windows) {
       const count = id === "oubliettes" ? 8 : id === "egouts" ? 14 : 26;
@@ -1463,7 +609,15 @@
     const night = clamp((0.85 - sky.light) / 0.5, 0, 1);
     if (night > 0 && id) {
       for (const garland of GARLANDS[id] || []) lightGarland(ctx, garland, t, night);
-      if (id === "oasis") lightGarland(ctx, PALM_GARLAND, t, night);
+      if (id === "oasis") {
+        lightGarland(ctx, PALM_GARLAND, t, night);
+        ctx.save();
+        ctx.globalAlpha = night;
+        star(ctx, PALM.top[0], PALM.top[1], 26, t);
+        ctx.globalCompositeOperation = "lighter";
+        Deco.starGlow(ctx, PALM.top[0], PALM.top[1], 26, t, night);
+        ctx.restore();
+      }
       for (const item of placed.list) {
         if (!item.kind) lightSapin(ctx, item, t, now, night);
         else if (item.kind === "cactus") lightCactus(ctx, item, t, now, night);
@@ -1668,15 +822,7 @@
         const face = { x: x + (who.anim?.turn || 0) * 4, y: y - Art.topOf(who) * 0.62 };
         if (age < 0.4) {
           const p = fly(from, face, age / 0.4, 30);
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 6, 0, TAU);
-          ctx.fillStyle = "#f6f9ff";
-          ctx.fill();
-          ctx.lineWidth = 1.4;
-          ctx.strokeStyle = INK;
-          ctx.stroke();
-          ctx.restore();
+          Deco.snowball(ctx, p.x, p.y, 6);
           return;
         }
         // La boule écrasée sur la figure, qui fond doucement.
