@@ -1104,7 +1104,25 @@
   let last = performance.now();
   let accumulator = 0;
 
+  // Onglet en arrière-plan (ou fenêtre réduite) : le navigateur ne donne plus d'images et tout le jeu s'arrête. Un trajet
+  // (map.trip : le Télésiège) doit pourtant finir à l'heure : ce minuteur (ralenti à une fois par seconde par le
+  // navigateur) demande à la carte où en est le trajet (map.away) et prend la sortie, sans attendre le fondu.
+  let framedAt = 0;
+  setInterval(() => {
+    if (!world.map?.trip || !world.map.away || !world.me || performance.now() - framedAt < 700) return;
+    const now = performance.now();
+    if (!world.leaving) {
+      world.map.away(clock(), people());
+      checkExits(now);
+    }
+    if (world.leaving) {
+      world.fade = 0;
+      checkExits(now);
+    }
+  }, 500);
+
   function frame(now) {
+    framedAt = performance.now();
     // Une image qui traîne (téléphone qui rame un instant) : on rattrape jusqu'à un quart de seconde, sinon mon perso
     // avançait moins vite que le temps chez moi que chez les autres, et ils le voyaient sauter à chaque rappel.
     const dt = Math.min(0.25, (now - last) / 1000);

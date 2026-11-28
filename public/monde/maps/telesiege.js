@@ -1092,6 +1092,16 @@
     ride.go = null;
   }
 
+  // Onglet en arrière-plan : plus d'images, donc plus d'animate. app.js appelle away à la place (une fois par seconde
+  // environ) : le trajet suit l'horloge commune, et à son terme on descend quand même sur la carte suivante.
+  function away(t, crowd) {
+    const me = crowd.find((person) => person.isMe);
+    if (!me) return;
+    if (ride.person !== me) board(me, t);
+    settle(me, assign(crowd, t).get(me.id));
+    if (!ride.go && t >= ride.end) ride.go = ride.to === "station" ? "station" : "bottom";
+  }
+
   // ---------- La carte ----------
 
   // Les fins de trajet : des sorties par le bas qui ne s'ouvrent que pour moi, quand mon siège arrive.
@@ -1138,6 +1148,7 @@
     paintBack,
     animate,
     animateFront,
+    away,
     leave,
   });
 })();
