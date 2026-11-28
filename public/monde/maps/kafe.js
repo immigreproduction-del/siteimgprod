@@ -3403,7 +3403,7 @@
   // scène) ; l'habitué prend le tabouret qui reste ; le micro suit le dessin. L'image montrée fait foi (la
   // géométrie suit), et la salle change d'image en cours de route si la saison change.
   const SALLE_SRC = "/assets/monde/kafe/salle.webp?v=3";
-  const NOEL_SRC = "/assets/monde/kafe/salle-noel.webp?v=2";
+  const NOEL_SRC = "/assets/monde/kafe/salle-noel.webp?v=3";
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /salle-noel/.test(image?.src || "");
   let noel = false;

@@ -3252,6 +3252,10 @@
   const FAIRY_SKIP = [[0, 150, 100, 120], [1925, 140, 75, 110], [740, 250, 100, 200], [1390, 310, 100, 110], [1570, 330, 240, 120], [1020, 570, 70, 100],
     [1370, 570, 70, 100], [1180, 770, 110, 110], [640, 740, 80, 110], [360, 480, 160, 50], [470, 620, 120, 100], [960, 600, 60, 40], [85, 150, 110, 210], [1845, 165, 105, 205]];
   const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232 && r - b > 60;
+  // Autour de ce cœur blanc, l'ampoule entière et sa lueur peinte (le verre jaune, orangé au bord) : c'est elle que
+  // la nuit rallume, pas seulement le point blanc du milieu.
+  const FAIRY_GLOW = (r, g, b) => r > 215 && g > 120 && r - b > 45;
+  const FAIRY_REACH = 9;
   let fairy = null;
   function buildFairy(image) {
     const s = image.naturalWidth / 2000;
@@ -3266,15 +3270,42 @@
         g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
         const data = g.getImageData(0, 0, canvas.width, canvas.height);
         const px = data.data;
-        for (let j = 0; j < canvas.height; j += 1) {
-          for (let i = 0; i < canvas.width; i += 1) {
-            const k = (j * canvas.width + i) * 4;
+        const cw = canvas.width;
+        const ch = canvas.height;
+        // Les cœurs (une ampoule est là), puis une table de sommes pour savoir vite si un pixel est près d'un cœur.
+        const core = new Uint8Array(cw * ch);
+        for (let j = 0; j < ch; j += 1) {
+          for (let i = 0; i < cw; i += 1) {
+            const k = (j * cw + i) * 4;
             const ix = x + i / s;
             const iy = y + j / s;
             const skip = FAIRY_SKIP.some(([sx, sy, sw, sh]) => ix >= sx && ix < sx + sw && iy >= sy && iy < sy + sh);
-            if (skip || px[k + 3] < 110 || !FAIRY(px[k], px[k + 1], px[k + 2])) px[k + 3] = 0;
+            if (!skip && px[k + 3] >= 110 && FAIRY(px[k], px[k + 1], px[k + 2])) core[j * cw + i] = 1;
           }
         }
+        const sum = new Uint32Array((cw + 1) * (ch + 1));
+        for (let j = 0; j < ch; j += 1) {
+          let row = 0;
+          for (let i = 0; i < cw; i += 1) {
+            row += core[j * cw + i];
+            sum[(j + 1) * (cw + 1) + i + 1] = sum[j * (cw + 1) + i + 1] + row;
+          }
+        }
+        const reach = Math.round(FAIRY_REACH * s);
+        const near = (i, j) => {
+          const i0 = Math.max(0, i - reach), i1 = Math.min(cw, i + reach + 1);
+          const j0 = Math.max(0, j - reach), j1 = Math.min(ch, j + reach + 1);
+          return sum[j1 * (cw + 1) + i1] - sum[j0 * (cw + 1) + i1] - sum[j1 * (cw + 1) + i0] + sum[j0 * (cw + 1) + i0] > 0;
+        };
+        for (let j = 0; j < ch; j += 1) {
+          for (let i = 0; i < cw; i += 1) {
+            const k = (j * cw + i) * 4;
+            if (core[j * cw + i]) continue;
+            if (px[k + 3] < 110 || !FAIRY_GLOW(px[k], px[k + 1], px[k + 2]) || !near(i, j)) px[k + 3] = 0;
+          }
+        }
+        const spotData = new Uint8ClampedArray(px);
+        for (let n = 0; n < core.length; n += 1) spotData[n * 4 + 3] = core[n] ? 255 : 0;
         g.putImageData(data, 0, 0);
         pieces.push({ canvas, x, y, w, h });
         const cell = Math.max(2, Math.round(8 * s));
@@ -3282,9 +3313,9 @@
           for (let cx = 0; cx < canvas.width; cx += cell) {
             let n = 0;
             for (let j = cy; j < Math.min(canvas.height, cy + cell); j += 1) {
-              for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) if (px[(j * canvas.width + i) * 4 + 3]) n += 1;
+              for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) if (spotData[(j * canvas.width + i) * 4 + 3]) n += 1;
             }
-            if (n >= cell * cell * 0.2) spots.push({ x: x + (cx + cell / 2) / s, y: y + (cy + cell / 2) / s, i: spots.length });
+            if (n >= Math.max(4, cell * cell * 0.04)) spots.push({ x: x + (cx + cell / 2) / s, y: y + (cy + cell / 2) / s, i: spots.length });
           }
         }
       } catch {}
@@ -3292,13 +3323,14 @@
     return { pieces, spots };
   }
   // Derrière les joueurs, les guirlandes vivent toute la journée (NoelDeco.fairy : le programme du boîtier, les
-  // ampoules qui s'éteignent et qui brillent) ; à la veillée et à minuit, fairyLights les rallume par-dessus la pénombre.
+  // ampoules qui s'éteignent et qui brillent) ; à la veillée et à minuit, fairyLights les rallume par-dessus la pénombre,
+  // toutes allumées : elles ne font plus que scintiller doucement (calm), une guirlande éteinte dans le noir, c'est un trou.
   function fairyAnim(c, t) {
     const image = art().salle;
     if (!image?.naturalWidth || !window.NoelDeco) return;
     fairy ||= buildFairy(image);
     fairy.anim ||= window.NoelDeco.fairyBulbs(fairy.spots, 8, 2000);
-    window.NoelDeco.fairy(c, fairy.anim, t, 0, 5);
+    window.NoelDeco.fairy(c, fairy.anim, t, 0, 5, Math.min(1, Math.max(deep(), veilDim(t)) * 1.5));
   }
   function fairyLights(c, n) {
     if (!fairy?.anim || n < 0.02) return;
