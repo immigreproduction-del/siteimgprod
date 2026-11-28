@@ -124,8 +124,9 @@
     SOCLE,                                                 // le socle de la pièce
     COIN_TOP,                                              // sur la pièce
     span(797, 845, 758, { move: (t) => floatOf(1, t) }),   // nénuphar (il flotte : la surface suit)
-    // Bouée Kafky trampoline. Le ponton, juste derrière elle sur l'image, reste un décor : il
-    // rattraperait ceux qui retombent avant la bouée.
+    // Le ponton de la mare (on y monte en sortant de l'eau ou en sautant) ; de son bout droit, on saute sur la bouée.
+    span(848, 984, 700),
+    // Bouée Kafky trampoline, devant le ponton.
     span(PIG.x1, PIG.x2, PIG.y, { bounce: 1320, move: (t) => floatOf(0, t) }),
     ...BRANCHES,                                           // branche basse, branche haute
     { x1: SWING.x - SWING_HALF, x2: SWING.x + SWING_HALF, y1: SWING.y + SWING.rope, y2: SWING.y + SWING.rope, seat: true, move: swingOffset },
