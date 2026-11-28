@@ -1540,20 +1540,43 @@
     }
     c.lineCap = "round";
     c.lineJoin = "round";
-    for (const [width, color] of [[7, INK], [4.6, "#7bb640"]]) {
+    // Le corps (v2) : en volume (le reflet sur le côté), ses taches en losange, le ventre crème.
+    const trace = (dx) => {
       c.beginPath();
-      points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      points.forEach(([x, y], i) => (i ? c.lineTo(x + dx, y) : c.moveTo(x + dx, y)));
+    };
+    for (const [width, color, dx] of [[7.4, INK, 0], [5, "#6fae38", 0], [1.6, "#f2e2a4", 1.3], [1.3, "rgba(220, 255, 170, .7)", -1.2]]) {
+      trace(dx);
       c.strokeStyle = color;
       c.lineWidth = width;
       c.stroke();
     }
+    c.fillStyle = "#3f7a22";
+    for (let i = 1; i < points.length - 1; i += 2) {
+      const [x, y] = points[i];
+      c.save();
+      c.translate(x - 0.6, y);
+      c.rotate(Math.PI / 4);
+      c.fillRect(-1.1, -1.1, 2.2, 2.2);
+      c.restore();
+    }
+    // La tête : ronde, l'œil qui brille et cligne, la joue rose.
     const [hx, hy] = points[points.length - 1];
     const look = Math.sin(t * 2.4) > 0 ? 1 : -1;
-    shape(c, "#7bb640", () => c.ellipse(hx + look * 2, hy - 1, 5, 3.4, 0, 0, TAU), 1.1);
-    c.fillStyle = INK;
-    c.beginPath();
-    c.arc(hx + look * 3.4, hy - 2, 0.9, 0, TAU);
-    c.fill();
+    const F = window.Faune;
+    c.save();
+    c.translate(hx + look * 2, hy - 1);
+    c.scale(look, 1);
+    const head = new Path2D();
+    head.moveTo(-4.5, 2.2);
+    head.bezierCurveTo(-6, -2.5, -1, -4.6, 2.5, -3.6);
+    head.bezierCurveTo(5.5, -2.8, 6.4, 0, 5.4, 1.6);
+    head.bezierCurveTo(4, 3.4, -3, 3.8, -4.5, 2.2);
+    head.closePath();
+    F.body(c, head, "#7bb640", { top: -4.6, bottom: 3.6, line: 1.2, belly: 0.3, shine: [-1.2, -3, 1.4] });
+    F.eye(c, 1.1, -1.4, 1.7, { look: [0.6, -0.1], blink: (t * 0.5) % 1 < 0.06 ? 1 : 0 });
+    F.blush(c, 2.6, 1.6, 1.6, 0.9, 0.55);
+    c.restore();
     // La langue fourchue, qui sort par petits coups.
     if (Math.sin(t * 9) > 0.3) {
       c.strokeStyle = "#e0405a";
@@ -1689,13 +1712,13 @@
       c.lineTo(-10, 2);
       c.closePath();
     }, 1.2);
-    shape(c, "#3b2a3f", () => {
-      c.moveTo(-10, -5);
-      c.quadraticCurveTo(-14, -21, -2, -28);
-      c.quadraticCurveTo(10, -27, 10, -13);
-      c.quadraticCurveTo(8, -3, -10, -5);
-      c.closePath();
-    }, 1.4);
+    window.Faune.body(c, (q) => {
+      q.moveTo(-10, -5);
+      q.quadraticCurveTo(-14, -21, -2, -28);
+      q.quadraticCurveTo(10, -27, 10, -13);
+      q.quadraticCurveTo(8, -3, -10, -5);
+      q.closePath();
+    }, "#3b2a3f", { top: -28, bottom: -4, line: 1.4, belly: 0.2, back: -0.1, shine: [-4, -21, 3] });
     c.strokeStyle = "rgba(170, 140, 170, .55)";
     c.lineWidth = 1.2;
     c.beginPath();
@@ -1717,7 +1740,7 @@
       c.stroke();
     }
     shape(c, "#f3ead8", () => c.ellipse(2.5, -27.5, 7.5, 4, -0.15, 0, TAU), 1.2);
-    shape(c, "#f2a1a0", () => c.arc(head[0], head[1], 4.2, 0, TAU), 1.2);
+    window.Faune.body(c, (q) => q.arc(head[0], head[1], 4.2, 0, TAU), "#f2a1a0", { top: head[1] - 4.2, bottom: head[1] + 4.2, line: 1.2, belly: 0.25, shine: [head[0] - 1.6, head[1] - 2.4, 1.3] });
     shape(c, "#e9d07a", () => {
       c.moveTo(head[0] + 3, head[1] - 1.8);
       c.quadraticCurveTo(head[0] + 9, head[1] - 1.4, head[0] + 7.5, head[1] + 3.4);
@@ -1734,9 +1757,13 @@
       c.lineTo(head[0] + 1.8, head[1] - 0.4);
       c.stroke();
     } else {
+      // L'œil, sous un sourcil froncé : il juge.
+      window.Faune.eye(c, head[0] + 1, head[1] - 0.8, 1.5, { look: [0.5, 0], blink: (t * 0.3) % 1 < 0.04 ? 1 : 0 });
+      c.lineWidth = 1;
       c.beginPath();
-      c.arc(head[0] + 1, head[1] - 1, 0.95, 0, TAU);
-      c.fill();
+      c.moveTo(head[0] - 0.8, head[1] - 3.4);
+      c.lineTo(head[0] + 2.8, head[1] - 2.2);
+      c.stroke();
     }
     c.restore();
     // La nuit, des « z » qui montent.
@@ -1901,14 +1928,21 @@
       c.lineTo(lx + 2 * side * (moving ? wig : 0.4) + 1.5, 0);
     }
     c.stroke();
-    shape(c, l.skin, () => c.ellipse(0, -2.8 - lift, 7, 2.6, 0, 0, TAU), 1.1);
-    shape(c, l.skin, () => c.ellipse(7.6, -3.6 - lift * 1.3, 3.4, 2.1, 0.15, 0, TAU), 1.1);
-    c.fillStyle = "rgba(60, 30, 20, .45)";
-    for (const sx of [-3, 0, 3]) c.fillRect(sx - 0.7, -4.4 - lift, 1.4, 1.2);
-    c.fillStyle = INK;
-    c.beginPath();
-    c.arc(8.8, -4.2 - lift * 1.3, 0.75, 0, TAU);
-    c.fill();
+    // Le corps et la tête en volume (v2), les taches du dos, un œil brillant qui cligne.
+    const F = window.Faune;
+    const torso = new Path2D();
+    torso.ellipse(0, -2.8 - lift, 7, 2.6, 0, 0, TAU);
+    F.body(c, torso, l.skin, { top: -5.4 - lift, bottom: -0.2 - lift, line: 1.1, belly: 0.35, back: -0.15, shine: [-1.5, -4.4 - lift, 2] });
+    const head = new Path2D();
+    head.ellipse(7.6, -3.6 - lift * 1.3, 3.4, 2.1, 0.15, 0, TAU);
+    F.body(c, head, l.skin, { top: -5.7 - lift * 1.3, bottom: -1.5 - lift * 1.3, line: 1.1, belly: 0.35, back: -0.15 });
+    c.fillStyle = "rgba(60, 30, 20, .4)";
+    for (const sx of [-3, 0, 3]) {
+      c.beginPath();
+      c.arc(sx, -4 - lift, 0.8, 0, TAU);
+      c.fill();
+    }
+    F.eye(c, 8.4, -4.3 - lift * 1.3, 1.15, { look: [0.6, 0], blink: (t * 0.45 + l.x1 * 0.01) % 1 < 0.05 ? 1 : 0 });
     c.restore();
   }
 
@@ -1961,10 +1995,21 @@
       c.moveTo(2, -1);
       c.lineTo(2.6 - wig, 0);
       c.stroke();
-      shape(c, "#2f5a6a", () => c.ellipse(0, -3.4, 4.8, 3, 0.35, 0, TAU), 1);
-      shape(c, "#244652", () => c.arc(4.2, -1.6, 1.8, 0, TAU), 0.9);
-      c.fillStyle = "rgba(170, 230, 255, .55)";
-      c.fillRect(-2.4, -5.6, 2.6, 1);
+      // La carapace irisée (v2), la ligne des élytres, la tête et son petit œil.
+      const F = window.Faune;
+      const shell = new Path2D();
+      shell.ellipse(0, -3.4, 4.8, 3, 0.35, 0, TAU);
+      F.body(c, shell, "#2f6a7a", { top: -6.4, bottom: -0.4, line: 1, belly: -0.2, back: 0.2, rim: false, shine: [-1.4, -5, 1.6] });
+      c.strokeStyle = "rgba(20, 40, 50, .7)";
+      c.lineWidth = 0.6;
+      c.beginPath();
+      c.moveTo(-3.6, -5.2);
+      c.lineTo(2.6, -2.2);
+      c.stroke();
+      const head = new Path2D();
+      head.arc(4.2, -1.6, 1.8, 0, TAU);
+      F.body(c, head, "#244652", { top: -3.4, bottom: 0.2, line: 0.9, rim: false });
+      F.eye(c, 4.8, -2, 0.7, { white: false });
     }
     c.restore();
   }
@@ -1990,12 +2035,12 @@
       c.save();
       c.translate(FENNEC.x + side * 4, y - 4);
       c.rotate(side * (0.38 + (side > 0 ? twitch : 0)));
-      shape(c, "#f1c38a", () => {
-        c.moveTo(-4, 1);
-        c.quadraticCurveTo(-3, -13, 0, -16);
-        c.quadraticCurveTo(3, -13, 4, 1);
-        c.closePath();
-      }, 1.2);
+      window.Faune.body(c, (q) => {
+        q.moveTo(-4, 1);
+        q.quadraticCurveTo(-3, -13, 0, -16);
+        q.quadraticCurveTo(3, -13, 4, 1);
+        q.closePath();
+      }, "#f1c38a", { top: -16, bottom: 1, line: 1.2, belly: 0.2, back: -0.12 });
       shape(c, "#ffb9b0", () => {
         c.moveTo(-2, 0);
         c.quadraticCurveTo(-1.4, -9, 0, -12);
@@ -2004,8 +2049,11 @@
       }, 0.6);
       c.restore();
     }
-    shape(c, "#f1c38a", () => c.ellipse(FENNEC.x, y, 7.5, 6, 0, 0, TAU), 1.2);
+    // La tête en volume (v2), le museau clair, les joues roses.
+    window.Faune.body(c, (q) => q.ellipse(FENNEC.x, y, 7.5, 6, 0, 0, TAU), "#f1c38a", { top: y - 6, bottom: y + 6, line: 1.2, belly: 0.3, shine: [FENNEC.x - 2.6, y - 3.6, 1.8] });
     shape(c, "#fff1dc", () => c.ellipse(FENNEC.x, y + 3, 4.4, 3, 0, 0, TAU), 0.8);
+    window.Faune.blush(c, FENNEC.x - 5, y + 2, 1.8, 1.1, 0.5);
+    window.Faune.blush(c, FENNEC.x + 5, y + 2, 1.8, 1.1, 0.5);
     c.fillStyle = INK;
     c.beginPath();
     c.arc(FENNEC.x, y + 1.6, 1.2, 0, TAU);
