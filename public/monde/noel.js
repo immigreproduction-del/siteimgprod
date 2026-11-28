@@ -85,7 +85,6 @@
     armadillo: [{ at: [[188, 268], [408, 286], [578, 298], [742, 310]] }, { at: [[492, 150], [745, 118], [1000, 78]] }],
     // La Gare : la rambarde de la passerelle, et sous le store du kiosque.
     // Le Supermarché : sous le store du frigo des boissons.
-    supermarche: [{ at: [[4, 150], [120, 172], [244, 196]] }],
     armaville: [{ at: [[212, 386], [420, 384], [620, 384], [812, 386]] }, { at: [[468, 178], [640, 186], [810, 198]] }],
     // La gare d'Armadillo : sous l'auvent du porche, et sur la passerelle du château d'eau.
     armagare: [{ at: [[190, 318], [320, 322], [450, 322], [575, 322], [700, 318]] }, { at: [[980, 236], [1100, 240], [1230, 236]] }],
@@ -611,7 +610,6 @@
       wreath(ctx, 452, 362, 15, t);
       hatOn(ctx, 1077, 88, 22, 0.1, t);
     },
-    // La Gare : une couronne autour de l'horloge.
     // Le Supermarché : une bûche à côté de la tarte, sur la palette de la boulangerie.
     supermarche: (ctx, t) => buche(ctx, 474, 452, t),
     // Le Sahara : un bonnet perdu, que la tempête fait rouler d'un bout à l'autre des dunes.

@@ -1096,6 +1096,7 @@
   }
 
   function animate(ctx, t, crowd) {
+    seasonSync();
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
@@ -1175,7 +1176,9 @@
       c.fillStyle = g;
       c.fillRect(x - 80, y - 80, 160, 160);
     });
-    STARS.forEach(([x, y], i) => {
+    // À Noël, plus d'étoiles PROMO au mur (le dessin de Noël n'en a pas) : ce sont les guirlandes qui scintillent.
+    if (noel) twinkle(c, t);
+    else STARS.forEach(([x, y], i) => {
       const pulse = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.3);
       const g = c.createRadialGradient(x, y, 0, x, y, 46 + pulse * 10);
       g.addColorStop(0, `rgba(255, 220, 60, ${0.12 + 0.25 * pulse})`);
@@ -1308,6 +1311,7 @@
   }
 
   function paintSky(ctx) {
+    seasonSync();
     const image = salle();
     if (!image) {
       ctx.fillStyle = "#d9b8a8";
@@ -1325,6 +1329,94 @@
     });
   }
 
+  // ---------- Noël : le magasin décoré, dessiné ----------
+  // À Noël (Fete.season), le Supermarché a son propre dessin (salle-noel.webp), recalé sur celui de l'année : mêmes
+  // rayons, mêmes caisses, avec des guirlandes d'ampoules et de sapin au plafond, des couronnes, des nœuds. Toute la
+  // géométrie reste valable ; seule l'image change, en cours de route si la saison change. Ce qu'on repeint de
+  // l'image (le rayon qui tremble, les chariots, le comptoir devant la caissière) se lit dans l'image du moment.
+  const SALLE_SRC = "/assets/monde/supermarche/salle.webp?v=1";
+  const NOEL_SRC = "/assets/monde/supermarche/salle-noel.webp?v=1";
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /salle-noel/.test(image?.src || "");
+  let noel = false;
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = salle();
+    const now = image ? isNoelImage(image) : want;
+    if (now !== noel) {
+      noel = now;
+      bulbs = null;
+    }
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    const next = new Image();
+    next.onload = () => {
+      swapping = false;
+      const map = Maps.supermarche;
+      if (!map.img || wantNoel() !== want) return;
+      map.img.salle = next;
+      window.dispatchEvent(new Event("monde:repaint"));
+    };
+    next.onerror = () => {
+      swapping = false;
+      swapFailed = performance.now();
+    };
+    next.src = want ? NOEL_SRC : SALLE_SRC;
+  }
+
+  // Les ampoules des guirlandes du plafond, relevées dans l'image : un petit halo qui scintille sur chacune (le magasin
+  // est toujours éclairé, rien n'est repeint). Pas sur les suspensions, les néons ni le frigo.
+  const BULB_ZONES = [[0, 0, 330, 120], [330, 0, 1342, 300]];
+  const BULB_SKIP = [...LAMPS.map(([x, y]) => [x - 70, y - 50, 140, 100]), ...TUBES.map(([x, y]) => [x - 70, y - 22, 140, 44]), [1340, 160, 100, 90], [770, 170, 240, 100]];
+  const BULB = (r, g, b) => r > 240 && g > 215 && b > 120 && b < 235 && r - b > 50;
+  let bulbs = null;
+  function findBulbs(image) {
+    const spots = [];
+    const s = (image.naturalWidth || image.width) / 1672;
+    for (const [x, y, w, h] of BULB_ZONES) {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(w * s);
+        canvas.height = Math.round(h * s);
+        const g = canvas.getContext("2d", { willReadFrequently: true });
+        g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+        const px = g.getImageData(0, 0, canvas.width, canvas.height).data;
+        const cell = Math.max(2, Math.round(8 * s));
+        for (let cy = 0; cy < canvas.height; cy += cell) {
+          for (let cx = 0; cx < canvas.width; cx += cell) {
+            const ix = x + (cx + cell / 2) / s;
+            const iy = y + (cy + cell / 2) / s;
+            if (BULB_SKIP.some(([sx, sy, sw, sh]) => ix >= sx && ix < sx + sw && iy >= sy && iy < sy + sh)) continue;
+            let n = 0;
+            for (let j = cy; j < Math.min(canvas.height, cy + cell); j += 1) {
+              for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) {
+                const k = (j * canvas.width + i) * 4;
+                if (BULB(px[k], px[k + 1], px[k + 2])) n += 1;
+              }
+            }
+            if (n >= cell * cell * 0.2) spots.push({ x: ix, y: iy, i: spots.length });
+          }
+        }
+      } catch {}
+    }
+    return spots;
+  }
+  function twinkle(c, t) {
+    const image = salle();
+    if (!image) return;
+    bulbs ||= findBulbs(image);
+    for (const spot of bulbs) {
+      const k = 0.5 + 0.5 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3);
+      const g = c.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, 14);
+      g.addColorStop(0, `rgba(255, 220, 150, ${0.35 * k})`);
+      g.addColorStop(1, "rgba(255, 200, 120, 0)");
+      c.fillStyle = g;
+      c.fillRect(spot.x - 14, spot.y - 14, 28, 28);
+    }
+  }
+
   Maps.define({
     id: "supermarche",
     name: "Le Supermarché",
@@ -1336,7 +1428,6 @@
       "Rentre dans les clients : ils râlent.",
     ],
     indoor: true,
-    art: { salle: "/assets/monde/supermarche/salle.webp?v=1" },
     spawn: { x: P(150), y: P(FLOOR), d: 1 },
     surfaces,
     climbs: [ZONE],
@@ -1352,4 +1443,6 @@
     // En quittant le magasin, la liste d'un rayon ouverte se ferme.
     leave: closeMine,
   });
+  // L'image, relue à chaque chargement : le magasin de l'année ou celui de Noël, selon la saison du moment.
+  Object.defineProperty(Maps.supermarche, "art", { enumerable: true, configurable: true, get: () => ({ salle: wantNoel() ? NOEL_SRC : SALLE_SRC }) });
 })();
