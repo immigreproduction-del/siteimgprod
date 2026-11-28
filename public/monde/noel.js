@@ -44,12 +44,12 @@
     kafville: [{ x: 1005, y: 512, h: 150, reach: 28 }],
     kafkanap: [{ x: 640, y: 622, h: 138 }],
     // Le Kafé : devant la scène, après le comptoir (↓ y sert jusqu'à x 922) et avant l'escalier.
-    kafe: [{ x: 1010, y: 617, h: 150, reach: 28, kind: "pot" }],
+    kafe: [{ x: 1010, y: 617, h: 182, reach: 30, kind: "pot" }],
     // Le centre d'Armadillo : un cactus au pied du porche, à droite des marches, où rien d'autre ne sert.
     armaville: [{ x: 842, y: 612, h: 112, reach: 26, kind: "cactus", open: true, fixed: true }],
     // Le Chalet (en 2,5D) : dans le coin entre le bout du comptoir et la fenêtre du bas, contre le mur sous la
     // mezzanine (la lanterne du mur, au-dessus, se sert avec ↑).
-    chalet: [{ x: 684, y: 509, h: 96, reach: 22, open: true, fixed: true, kind: "pot" }],
+    chalet: [{ x: 706, y: 512, h: 162, reach: 34, open: true, fixed: true, kind: "pot", art: "grand" }],
   };
 
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
@@ -77,7 +77,13 @@
     // Les Égouts : sur le gros tuyau vert, de collier en collier.
     egouts: [{ at: [[192, 332], [350, 336], [505, 330], [645, 334], [830, 330], [960, 334], [1040, 330]] }],
     // Le Kafé : sous le bord de la mezzanine.
-    kafe: [{ at: [[836, 262], [990, 268], [1150, 262]] }],
+    // Le Kafé : les ampoules sous la mezzanine ; deux cordes de sapin (le haut de l'enseigne « Boisson du
+    // jour », le devant du comptoir).
+    kafe: [
+      { at: [[836, 262], [990, 268], [1150, 262]] },
+      { fir: true, at: [[462, 110], [597, 112], [732, 110]] },
+      { fir: true, at: [[396, 472], [535, 475], [675, 475], [815, 475], [951, 472]] },
+    ],
     // Le saloon : le long de la balustrade, et sous le comptoir.
     saloon: [{ at: [[160, 240], [400, 248], [640, 240], [880, 248], [1120, 240]] }, { at: [[420, 438], [640, 444], [890, 438]] }],
     // Le bureau du shérif : sur le dessus de la cellule.
@@ -107,21 +113,30 @@
     telesiege: [{ at: [[178, 74], [255, 82], [330, 74]] }, { at: [[772, 370], [842, 378], [912, 370]] }],
     // Le Chalet : sous le bord de la mezzanine (pas sur la rambarde : elle repasse devant), et en haut du mur du
     // coin bouffe.
-    chalet: [{ at: [[604, 343], [750, 346], [896, 346], [1040, 346], [1180, 343]] }, { at: [[180, 154], [345, 158], [512, 154]] }],
+    // Le Chalet : les ampoules sous la mezzanine et au mur du fond ; des cordes de sapin sur la rambarde de la
+    // mezzanine et le long du comptoir.
+    chalet: [
+      { at: [[604, 343], [750, 346], [896, 346], [1040, 346], [1180, 343]] },
+      { at: [[180, 154], [345, 158], [512, 154]] },
+      { fir: true, at: [[648, 280], [780, 282], [910, 282], [1040, 282], [1170, 280]] },
+      { fir: true, at: [[200, 474], [330, 477], [460, 477], [590, 474]] },
+    ],
   };
 
   // Dehors : la neige qui tombe (melt : les flocons fondent entre ces deux hauteurs) et la neige tenue au
   // sol (cover ; bare : de x à x, pas de neige, comme sur un escalier tracé en pente). snowy : la montagne est
   // déjà sous la neige, les sapins aussi ; snow: false : le lieu fait déjà tomber sa propre neige.
   const OUTSIDE = {
-    kafville: { cover: true, skip: [[1060, 340, 1200, 460], [940, 610, 1260, 690], [0, 860, 1920, 1080]] },   // la photo « ouin », le néon Kafkalino, le sous-sol
-    foret: { cover: true, skip: [[0, 835, 1920, 1080]] },   // le sous-sol et la mare
-    toits: { cover: true, bare: [[1125, 1225]] },   // l'escalier qui monte au talus de la Forêt
+    kafville: { cover: true, skip: [[707, 227, 800, 307], [627, 407, 840, 460], [0, 573, 1280, 720]] },   // la photo « ouin », le néon Kafkalino, le sous-sol
+    foret: { cover: true, skip: [[0, 557, 1280, 720]] },   // le sous-sol et la mare
+    // bare : l'escalier qui monte au talus de la Forêt ; frost: false : ici le vert, ce sont des enseignes ;
+    // sheet : un tapis de neige sur le trottoir (sur l'herbe, c'est la couche du dessus qui s'en charge).
+    toits: { cover: true, bare: [[1125, 1225]], frost: false, sheet: true },
     plage: {},
     oasis: { melt: [130, 290] },
     erg: { melt: [150, 330] },
     armadillo: { melt: [170, 380] },
-    gare: { caps: true, skip: [[540, 480, 755, 790], [700, 640, 950, 790], [345, 700, 475, 815]] },   // sous l'arche du guichet, les gens peints sur le banc et devant le kiosque
+    gare: { caps: true, frost: false, sheet: true, skip: [[360, 320, 503, 527], [467, 427, 633, 527], [230, 467, 317, 543]] },   // sous l'arche du guichet, les gens peints sur le banc et devant le kiosque
     sahara: { melt: [140, 300] },
     armaville: { melt: [170, 380] },
     armagare: { melt: [170, 380] },
@@ -338,85 +353,97 @@
     ctx.restore();
   }
 
-  // Le sapin en pot (le Chalet, le Kafé) : une image déjà détourée (200 × 334), posée par le pied de son pot.
+  // Les sapins en image (déjà détourés) : le sapin en pot du Kafé, le grand sapin du Chalet et ses cadeaux.
   // Par-dessus, une vraie guirlande d'ampoules en festons autour du cône, qui s'allume le soir ; l'étoile
   // rayonne, les boules renvoient la lumière, et une flaque chaude tombe au sol. Tout est en pixels de l'image.
-  const POT = new Image();
-  POT.src = "/assets/monde/noel/sapin.webp?v=1";
-  const POT_W = 200, POT_H = 334;
-  // Les festons : du bord gauche au bord droit du cône, qui pendent un peu (début, creux, fin, ampoules).
-  const POT_SWAGS = [
-    [[82, 60], [98, 74], [115, 52], 4],
-    [[66, 102], [98, 124], [131, 92], 6],
-    [[50, 152], [100, 176], [151, 138], 8],
-    [[24, 214], [100, 246], [174, 204], 10],
-    [[9, 254], [100, 274], [191, 249], 11],
-  ];
-  const POT_BULBS = [];
-  for (const [[x0, y0], [cx, cy], [x1, y1], n] of POT_SWAGS) {
-    for (let k = 0; k < n; k += 1) {
-      const u = (k + 0.5) / n, v = 1 - u;
-      POT_BULBS.push({
-        x: v * v * x0 + 2 * u * v * cx + u * u * x1,
-        y: v * v * y0 + 2 * u * v * cy + u * u * y1,
-        color: Deco.BULBS[POT_BULBS.length % Deco.BULBS.length],
-        i: POT_BULBS.length,
-      });
+  // swags : du bord gauche au bord droit du cône, qui pendent un peu (début, creux, fin, ampoules).
+  // shine : les boules et les cloches (x, y, rayon) ; star : l'étoile (x, y, taille) ; foot : le bas de l'image
+  // qui touche le sol ; glow : le centre de la lueur ; bulb : la taille des ampoules.
+  const TREE_ART = {
+    pot: {
+      src: "/assets/monde/noel/sapin.webp?v=1", w: 200, h: 334, bulb: 1.05,
+      swags: [[[82, 60], [98, 74], [115, 52], 4], [[66, 102], [98, 124], [131, 92], 6], [[50, 152], [100, 176], [151, 138], 8], [[24, 214], [100, 246], [174, 204], 10], [[9, 254], [100, 274], [191, 249], 11]],
+      shine: [[117, 71, 11], [68, 133, 13], [59, 160, 9], [78, 237, 15], [44, 257, 13], [139, 135, 9], [68, 205, 9], [120, 128, 4], [63, 176, 4], [112, 245, 4]],
+      star: [98, 17, 30], glow: [100, 160, 150],
+    },
+    grand: {
+      src: "/assets/monde/noel/sapin-chalet.webp?v=1", w: 511, h: 560, bulb: 1.9,
+      swags: [[[205, 85], [252, 100], [300, 72], 5], [[165, 135], [255, 160], [345, 118], 8], [[120, 190], [260, 222], [400, 170], 11], [[85, 250], [262, 290], [440, 230], 14], [[45, 305], [258, 350], [470, 295], 16], [[25, 365], [258, 398], [490, 360], 17]],
+      shine: [[243, 108, 16], [285, 155, 17], [198, 225, 18], [288, 236, 18], [342, 228, 17], [90, 340, 19], [147, 342, 19], [220, 318, 18], [305, 333, 18], [365, 353, 18], [420, 342, 18]],
+      star: [255, 32, 58], glow: [255, 260, 300],
+    },
+  };
+  for (const art of Object.values(TREE_ART)) {
+    art.img = new Image();
+    art.img.src = art.src;
+    art.bulbs = [];
+    for (const [[x0, y0], [cx, cy], [x1, y1], n] of art.swags) {
+      for (let k = 0; k < n; k += 1) {
+        const u = (k + 0.5) / n, v = 1 - u;
+        art.bulbs.push({
+          x: v * v * x0 + 2 * u * v * cx + u * u * x1,
+          y: v * v * y0 + 2 * u * v * cy + u * u * y1,
+          color: Deco.BULBS[art.bulbs.length % Deco.BULBS.length],
+          i: art.bulbs.length,
+          tilt: (((art.bulbs.length * 7) % 5) - 2) * 0.12,
+        });
+      }
     }
   }
-  // Les boules et les cloches de l'image : où la lumière se reflète (x, y, rayon).
-  const POT_SHINE = [[117, 71, 11], [68, 133, 13], [59, 160, 9], [78, 237, 15], [44, 257, 13], [139, 135, 9], [68, 205, 9], [120, 128, 4], [63, 176, 4], [112, 245, 4]];
-  const POT_STAR = [98, 17];
+  const artOf = (item) => TREE_ART[item.art || "pot"];
 
   // Le soir dehors (l'heure réelle) : de 0 en plein jour à 1 la nuit.
   const evening = () => clamp((0.85 - (window.WorldSky?.state?.().light ?? 1)) / 0.5, 0, 1);
 
   // Le repère de l'image : son pied au pied du sapin, en pixels de l'image, avec le tremblement.
-  function potFrame(ctx, item, shake) {
-    const u = item.h / POT_H;
+  function potFrame(ctx, item, art, shake) {
+    const u = item.h / art.h;
     ctx.translate(item.x, item.y);
-    ctx.rotate(shake.turn);
+    ctx.rotate(shake.turn * (art.h > 400 ? 0.4 : 1));
     ctx.scale(u, u);
-    ctx.translate(-POT_W / 2, -POT_H);
+    ctx.translate(-art.w / 2, -art.h);
   }
 
-  // Les ampoules elles-mêmes (le verre, plus vif quand il fait sombre).
-  function potBulbs(ctx, t, lit) {
-    ctx.strokeStyle = "rgba(30, 40, 24, 0.55)";
-    ctx.lineWidth = 0.9;
-    for (const [[x0, y0], [cx, cy], [x1, y1]] of POT_SWAGS) {
+  // Les ampoules elles-mêmes, sur leur fil.
+  function potBulbs(ctx, art, t, lit) {
+    ctx.strokeStyle = "rgba(14, 30, 18, 0.7)";
+    ctx.lineWidth = art.bulb * 0.9;
+    for (const [[x0, y0], [cx, cy], [x1, y1]] of art.swags) {
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.quadraticCurveTo(cx, cy, x1, y1);
       ctx.stroke();
     }
-    for (const b of POT_BULBS) Deco.bulb(ctx, b.x, b.y - 1, b.color, Deco.glowOf(b.i, t) * lit, 1.05);
+    for (const b of art.bulbs) Deco.bulb(ctx, b.x, b.y - art.bulb, b.color, Deco.glowOf(b.i, t) * lit, art.bulb, b.tilt);
   }
 
   // Leur lumière (en « lighter ») : halos, étoile, reflets sur les boules, lueur du sapin, flaque au sol.
-  function potGlow(ctx, t, strength) {
+  function potGlow(ctx, art, t, strength) {
     if (strength <= 0.02) return;
     strength = Math.min(strength, 1.2);
+    const [gx, gy, gr] = art.glow;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    const warm = ctx.createRadialGradient(100, 160, 10, 100, 160, 150);
+    const warm = ctx.createRadialGradient(gx, gy, 10, gx, gy, gr);
     warm.addColorStop(0, `rgba(255, 190, 110, ${0.16 * strength})`);
     warm.addColorStop(1, "rgba(255, 190, 110, 0)");
     ctx.fillStyle = warm;
-    ctx.fillRect(-50, 10, 300, 300);
+    ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
     ctx.save();
-    ctx.translate(100, POT_H - 2);
+    ctx.translate(art.w / 2, art.h - 2);
     ctx.scale(1, 0.16);
-    const pool = ctx.createRadialGradient(0, 0, 6, 0, 0, 170);
+    const pr = art.w * 0.85;
+    const pool = ctx.createRadialGradient(0, 0, 6, 0, 0, pr);
     pool.addColorStop(0, `rgba(255, 186, 110, ${0.3 * strength})`);
     pool.addColorStop(1, "rgba(255, 186, 110, 0)");
     ctx.fillStyle = pool;
-    ctx.fillRect(-170, -170, 340, 340);
+    ctx.fillRect(-pr, -pr, pr * 2, pr * 2);
     ctx.restore();
-    for (const b of POT_BULBS) Deco.halo(ctx, b.x, b.y + 3.5, b.color, Deco.glowOf(b.i, t) * strength, 17);
+    const hr = 17 * (art.bulb / 1.05);
+    for (const b of art.bulbs) Deco.halo(ctx, b.x, b.y + 3.5 * art.bulb, b.color, Deco.glowOf(b.i, t) * strength, hr);
     // Les boules : un reflet coloré de la guirlande et un point blanc qui scintille.
-    POT_SHINE.forEach(([x, y, r], i) => {
-      const near = POT_BULBS[(i * 5) % POT_BULBS.length];
+    art.shine.forEach(([x, y, r], i) => {
+      const near = art.bulbs[(i * 5) % art.bulbs.length];
       Deco.halo(ctx, x, y, near.color, (0.35 + 0.4 * Deco.glowOf(near.i, t)) * strength, r * 1.7);
       const tw = 0.5 + 0.5 * Math.sin(t * 2.3 + i * 1.9);
       ctx.fillStyle = `rgba(255, 255, 255, ${0.75 * tw * strength})`;
@@ -424,41 +451,44 @@
       ctx.arc(x - r * 0.35, y - r * 0.4, Math.max(1.1, r * 0.16), 0, TAU);
       ctx.fill();
     });
-    Deco.starGlow(ctx, POT_STAR[0], POT_STAR[1], 30, t, strength);
+    Deco.starGlow(ctx, art.star[0], art.star[1], art.star[2], t, strength);
     ctx.restore();
   }
 
   function potTree(ctx, item, t, now) {
-    if (!POT.complete || !POT.naturalWidth) return;
+    const art = artOf(item);
+    if (!art.img.complete || !art.img.naturalWidth) return;
     const shake = reaction(item, now);
     const night = evening();
-    const w = item.h * POT_W / POT_H;
+    const w = item.h * art.w / art.h;
     ctx.save();
     ctx.translate(item.x, item.y);
-    // Son ombre au sol, sous le pot.
+    // Son ombre au sol.
     ctx.fillStyle = "rgba(20, 10, 0, 0.28)";
     ctx.beginPath();
-    ctx.ellipse(0, -1, w * 0.3, item.h * 0.035, 0, 0, TAU);
+    ctx.ellipse(0, -1, w * 0.36, item.h * 0.035, 0, 0, TAU);
     ctx.fill();
     ctx.restore();
     ctx.save();
-    potFrame(ctx, item, shake);
-    ctx.drawImage(POT, 0, 0, POT_W, POT_H);
+    potFrame(ctx, item, art, shake);
+    ctx.drawImage(art.img, 0, 0, art.w, art.h);
     // Le jour, la guirlande brille doucement ; le soir, à fond.
-    potBulbs(ctx, t, 0.55 + 0.45 * night);
-    potGlow(ctx, t, 0.3 + 0.9 * night);
+    potBulbs(ctx, art, t, 0.55 + 0.45 * night);
+    potGlow(ctx, art, t, 0.3 + 0.9 * night);
     ctx.restore();
   }
 
   // Quand la salle fait sa nuit par-dessus (minuit) : la guirlande la perce.
   function lightPot(ctx, item, t, now, night) {
+    const art = artOf(item);
+    if (!art.img.complete || !art.img.naturalWidth) return;
     const shake = reaction(item, now);
     ctx.save();
-    potFrame(ctx, item, shake);
+    potFrame(ctx, item, art, shake);
     ctx.globalAlpha = night;
-    potBulbs(ctx, t, 1);
+    potBulbs(ctx, art, t, 1);
     ctx.globalAlpha = 1;
-    potGlow(ctx, t, night);
+    potGlow(ctx, art, t, night);
     ctx.restore();
   }
 
@@ -579,9 +609,38 @@
       [[96, "#e0262f"], [150, "#2f8f43"], [204, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 150 + (x - 42) * 0.18, t, i * 1.3, color));
     },
     // Le Kafé : un bonnet sur Kafky, l'employé du mois, et une bûche sur le guéridon.
+    // Le Kafé : un bonnet sur Kafky, l'employé du mois, une bûche sur le guéridon ; une couronne sur la porte,
+    // du givre sur la vitrine, des flocons de papier au plafond, des chaussettes sous la mezzanine, des
+    // étoiles de Noël sur le comptoir et la vitrine à gâteaux, des cadeaux au pied du sapin.
     kafe: (ctx, t) => {
       hatOn(ctx, 318, 334, 28, -0.15, t);
       buche(ctx, 306, 468, t);
+      Deco.frostPane(ctx, [130, 252, 110, 172], t, WINDOWS.kafe);
+      wreath(ctx, 78, 372, 17, t);
+      for (const [x, top, y, r] of [[585, 22, 70, 11], [758, 18, 64, 10], [1003, 16, 112, 13], [1163, 26, 100, 12]]) Deco.paperFlake(ctx, x, top, y, r, t, x * 0.01);
+      [[884, "#e0262f"], [944, "#2f8f43"], [1056, "#f2f2f2"], [1116, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 272, t, i * 1.7, color));
+      Deco.poinsettia(ctx, 937, 469, 0.9);
+      Deco.poinsettia(ctx, 432, 391, 0.75);
+      Deco.present(ctx, 966, 619, 22, 16, "red");
+      Deco.present(ctx, 1054, 620, 19, 14, "green");
+      Deco.present(ctx, 1072, 623, 13, 11, "cream");
+    },
+    // Le Chalet : des couronnes sur la porte et sur la cheminée, des chaussettes au manteau de la cheminée,
+    // des boules pendues à la roue du lustre, une étoile de Noël sur le meuble du gramophone.
+    chalet: (ctx, t) => {
+      wreath(ctx, 55, 370, 18, t);
+      wreath(ctx, 1072, 150, 17, t);
+      [[1012, "#e0262f"], [1046, "#2f8f43"], [1118, "#f2f2f2"], [1152, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 213, t, i * 1.3, color));
+      [[548, 128, "red"], [592, 138, "gold"], [652, 132, "silver"], [698, 124, "green"]].forEach(([x, y, kind], i) => {
+        ctx.beginPath();
+        ctx.moveTo(x, 98);
+        ctx.lineTo(x, y - 6);
+        ctx.lineWidth = 0.7;
+        ctx.strokeStyle = "rgba(200, 30, 50, .9)";
+        ctx.stroke();
+        bauble(ctx, x, y, 6, kind, t, i * 1.9);
+      });
+      Deco.poinsettia(ctx, 1028, 479, 0.9);
     },
     // Le saloon : une couronne sur la porte du milieu, un bonnet sur l'élan.
     saloon: (ctx, t) => {
@@ -650,9 +709,10 @@
     if (!on() || !map) return;
     const list = trees(map, id);
     const outside = outsideOf(id, map);
-    if (outside?.cover) drawCover(ctx, map, outside.bare, t);
-    // La neige posée sur le décor lui-même (toits, rebords, branches…), trouvée dans le dessin de la carte.
-    if (outside?.cover || outside?.caps) Deco.drawCaps(ctx, map, outside.skip, t);
+    // La neige posée sur le décor lui-même (herbe, trottoirs, toits, rebords, branches…), trouvée dans le
+    // dessin de la carte ; et les glaçons au bout des corniches.
+    if (outside?.cover || outside?.caps) Deco.drawCaps(ctx, map, outside.skip, t, outside.bare, outside.frost !== false, Boolean(outside.sheet));
+    if (outside?.cover) Deco.drawCover(ctx, map, outside.bare, t, true);
     const windows = WINDOWS[id];
     if (windows) {
       const count = id === "oubliettes" ? 8 : id === "egouts" ? 14 : 26;

@@ -109,47 +109,105 @@
     ctx.globalAlpha = a;
   }
 
-  // Une ampoule en verre, la douille en haut (x, y) ; glow de 0 (éteinte) à 1.
-  function bulb(ctx, x, y, color, glow, size = 1) {
-    const a = ctx.globalAlpha;
-    const lit = clamp(glow, 0, 1);
+  // Une ampoule C9 en verre, pendue par sa douille en (x, y) ; glow de 0 (éteinte) à 1 ; tilt : son inclinaison.
+  // Peinte une fois par couleur et par palier d'éclat, à 5×, puis simplement posée.
+  const BULB_DARK = [26, 18, 38];
+  function paintBulb(g, color, lit) {
+    // La lumière qui déborde du verre (seulement allumée).
+    if (lit > 0.05) {
+      const bloom = g.createRadialGradient(0, 6, 0.5, 0, 6, 9.5);
+      bloom.addColorStop(0, rgb(mix(color, WHITE, 0.4), 0.42 * lit));
+      bloom.addColorStop(0.45, rgb(color, 0.16 * lit));
+      bloom.addColorStop(1, rgb(color, 0));
+      g.fillStyle = bloom;
+      g.fillRect(-10, -4, 20, 20);
+    }
+    // Le verre : rond en haut, en pointe en bas, à facettes.
+    const glass = new Path2D();
+    glass.moveTo(-1.9, 1.5);
+    glass.bezierCurveTo(-3.4, 2.6, -3.5, 6.2, -1.2, 8.6);
+    glass.quadraticCurveTo(0, 10.2, 1.2, 8.6);
+    glass.bezierCurveTo(3.5, 6.2, 3.4, 2.6, 1.9, 1.5);
+    glass.closePath();
+    const body = g.createRadialGradient(-0.5, 5, 0.3, 0, 5.2, 5.2);
+    body.addColorStop(0, rgb(mix(color, WHITE, 0.25 + 0.65 * lit)));
+    body.addColorStop(0.35, rgb(mix(mix(color, WHITE, 0.15 * lit), BULB_DARK, 0.45 * (1 - lit))));
+    body.addColorStop(1, rgb(mix(color, BULB_DARK, 0.62 - 0.3 * lit)));
+    g.fillStyle = body;
+    g.fill(glass);
+    g.save();
+    g.clip(glass);
+    // Les facettes du verre.
+    g.lineWidth = 0.35;
+    g.strokeStyle = `rgba(255, 255, 255, ${0.12 + 0.14 * lit})`;
+    for (const k of [-1.3, 0, 1.3]) {
+      g.beginPath();
+      g.moveTo(k, 1.6);
+      g.quadraticCurveTo(k * 1.5, 5.5, k * 0.3, 9.6);
+      g.stroke();
+    }
+    // Le filament : un cœur blanc chaud.
+    if (lit > 0.15) {
+      const core = g.createRadialGradient(0, 4.6, 0, 0, 4.6, 2.6);
+      core.addColorStop(0, `rgba(255, 252, 235, ${0.95 * lit})`);
+      core.addColorStop(1, rgb(mix(color, WHITE, 0.5), 0));
+      g.fillStyle = core;
+      g.fillRect(-3, 1.5, 6, 6.5);
+    }
+    // L'ombre du verre côté droit.
+    const shade = g.createLinearGradient(-3, 0, 3.4, 0);
+    shade.addColorStop(0.55, "rgba(0, 0, 0, 0)");
+    shade.addColorStop(1, `rgba(10, 6, 20, ${0.35 - 0.2 * lit})`);
+    g.fillStyle = shade;
+    g.fillRect(-4, 0, 8, 11);
+    g.restore();
+    // Les reflets : un trait et un point.
+    g.beginPath();
+    g.moveTo(-1.8, 3.1);
+    g.quadraticCurveTo(-2.5, 4.9, -1.5, 6.6);
+    g.lineWidth = 0.65;
+    g.strokeStyle = "rgba(255, 255, 255, .85)";
+    g.stroke();
+    g.beginPath();
+    g.arc(1.3, 3, 0.4, 0, TAU);
+    g.fillStyle = "rgba(255, 255, 255, .7)";
+    g.fill();
+    g.lineWidth = 0.5;
+    g.strokeStyle = "rgba(24, 16, 34, .8)";
+    g.stroke(glass);
+    // La douille en plastique vert, avec ses deux bagues.
+    const sock = g.createLinearGradient(-2, 0, 2, 0);
+    sock.addColorStop(0, "#0f2416");
+    sock.addColorStop(0.35, "#3f7a4c");
+    sock.addColorStop(1, "#0c1d12");
+    g.fillStyle = sock;
+    g.beginPath();
+    g.moveTo(-1.6, -1.8);
+    g.lineTo(1.6, -1.8);
+    g.lineTo(2.05, 1.9);
+    g.lineTo(-2.05, 1.9);
+    g.closePath();
+    g.fill();
+    g.lineWidth = 0.4;
+    g.strokeStyle = "rgba(8, 14, 10, .9)";
+    g.stroke();
+    g.strokeStyle = "rgba(150, 210, 160, .35)";
+    for (const y of [-0.4, 0.8]) {
+      g.beginPath();
+      g.moveTo(-1.8, y);
+      g.lineTo(1.8, y);
+      g.stroke();
+    }
+  }
+  function bulb(ctx, x, y, color, glow, size = 1, tilt = 0) {
+    const level = Math.round(clamp(glow, 0, 1) * 6);
+    const sprite = baked(`bulb:${color.join()}:${level}`, [-10, -4, 20, 20], 5, (g) => paintBulb(g, color, level / 6));
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(size, size);
-    ctx.beginPath();
-    ctx.moveTo(0, 1);
-    ctx.bezierCurveTo(2.8, 1.3, 3.1, 5.3, 0, 7.5);
-    ctx.bezierCurveTo(-3.1, 5.3, -2.8, 1.3, 0, 1);
-    ctx.fillStyle = rgb(mix(color, [28, 22, 44], 0.62));
-    ctx.fill();
-    ctx.globalAlpha = a * (0.18 + 0.82 * lit);
-    ctx.fillStyle = rgb(color);
-    ctx.fill();
-    ctx.globalAlpha = a;
-    ctx.lineWidth = 0.75;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    if (lit > 0.25) {
-      // Le cœur chaud du filament.
-      ctx.globalAlpha = (a * (lit - 0.25)) / 0.75;
-      ctx.beginPath();
-      ctx.ellipse(0.1, 4.9, 1.2, 1.9, 0, 0, TAU);
-      ctx.fillStyle = rgb(mix(color, WHITE, 0.72));
-      ctx.fill();
-      ctx.globalAlpha = a;
-    }
-    // Le reflet sur le verre.
-    ctx.beginPath();
-    ctx.moveTo(-1.5, 3.1);
-    ctx.quadraticCurveTo(-2, 4.6, -1.1, 5.9);
-    ctx.lineWidth = 0.6;
-    ctx.strokeStyle = "rgba(255, 255, 255, .7)";
-    ctx.stroke();
-    // La douille.
-    ctx.fillStyle = "#1c3d26";
-    ctx.fillRect(-1.5, -1.1, 3, 2.5);
-    ctx.fillStyle = "rgba(160, 220, 170, .45)";
-    ctx.fillRect(-1.5, -1.1, 0.8, 2.5);
+    if (tilt) ctx.rotate(tilt);
+    const k = size * 0.82;
+    ctx.scale(k, k);
+    put(ctx, sprite, 0, 0);
     ctx.restore();
   }
 
@@ -180,34 +238,80 @@
         bulbs.push({ x: wire[i][0], y: wire[i][1], color: BULBS[bulbs.length % BULBS.length], i: bulbs.length });
       }
     }
-    const made = { wire, bulbs };
+    // Le fil torsadé : deux brins qui s'enroulent l'un autour de l'autre (rééchantillonné finement).
+    const strandA = new Path2D();
+    const strandB = new Path2D();
+    let dist = 0;
+    for (let i = 1; i < wire.length; i += 1) {
+      const [x0, y0] = wire[i - 1];
+      const [x1, y1] = wire[i];
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const nx = -(y1 - y0) / len;
+      const ny = (x1 - x0) / len;
+      const steps = Math.max(1, Math.ceil(len / 1.1));
+      for (let s = i === 1 ? 0 : 1; s <= steps; s += 1) {
+        const k = s / steps;
+        const px = lerp(x0, x1, k);
+        const py = lerp(y0, y1, k);
+        const d = dist + len * k;
+        const o = 0.62 * Math.sin(d * 1.15);
+        const move = i === 1 && s === 0;
+        (move ? strandA.moveTo : strandA.lineTo).call(strandA, px + nx * o, py + ny * o);
+        (move ? strandB.moveTo : strandB.lineTo).call(strandB, px - nx * o, py - ny * o);
+      }
+      dist += len;
+    }
+    for (const b of bulbs) b.tilt = (((b.i * 7) % 5) - 2) * 0.13;
+    const made = { wire, bulbs, strandA, strandB, hooks: garland.at || [] };
     strands.set(garland, made);
     return made;
   }
   const setStrand = (garland, made) => strands.set(garland, made);
 
-  // Le fil torsadé : deux brins vert sombre.
-  function wire(ctx, points) {
+  // Le fil torsadé : une âme sombre, deux brins verts qui s'enroulent, un reflet ; un crochet à chaque attache.
+  function wire(ctx, points, made) {
     ctx.beginPath();
     points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = "#10261a";
+    ctx.lineWidth = 2.1;
+    ctx.strokeStyle = "rgba(8, 18, 12, .9)";
     ctx.stroke();
-    ctx.setLineDash([1.6, 2.4]);
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = "rgba(110, 170, 120, .55)";
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (made?.strandA) {
+      ctx.lineWidth = 0.95;
+      ctx.strokeStyle = "#2c5a36";
+      ctx.stroke(made.strandA);
+      ctx.strokeStyle = "#1b3d25";
+      ctx.stroke(made.strandB);
+      ctx.save();
+      ctx.translate(-0.3, -0.45);
+      ctx.lineWidth = 0.4;
+      ctx.strokeStyle = "rgba(170, 225, 175, .35)";
+      ctx.stroke(made.strandA);
+      ctx.restore();
+    }
+    for (const [hx, hy] of made?.hooks || []) {
+      ctx.beginPath();
+      ctx.arc(hx, hy - 1.2, 1.5, Math.PI * 0.1, Math.PI * 1.25);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#5a5d66";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(hx, hy - 3, 1.1, 0, TAU);
+      ctx.fillStyle = "#3a3438";
+      ctx.fill();
+    }
   }
 
   function garland(ctx, item, t, lit) {
-    const { wire: points, bulbs } = strand(item);
+    const made = strand(item);
+    const { wire: points, bulbs } = made;
     ctx.save();
-    if (points.length) wire(ctx, points);
-    for (const b of bulbs) bulb(ctx, b.x, b.y, b.color, glowOf(b.i, t, item.sad));
+    if (item.fir) put(ctx, firBake(item, made));
+    else if (points.length) wire(ctx, points, made);
+    const size = item.fir ? 0.95 : 1.15;
+    for (const b of bulbs) bulb(ctx, b.x, b.y + (item.fir ? 1 : 0), b.color, glowOf(b.i, t, item.sad), size, b.tilt);
     if (lit > 0) {
       ctx.globalCompositeOperation = "lighter";
-      for (const b of bulbs) halo(ctx, b.x, b.y + 4.5, b.color, glowOf(b.i, t, item.sad) * lit, 12);
+      for (const b of bulbs) halo(ctx, b.x, b.y + 5.5, b.color, glowOf(b.i, t, item.sad) * lit, 14);
     }
     ctx.restore();
   }
@@ -219,15 +323,298 @@
     ctx.globalAlpha = night;
     for (const b of bulbs) {
       const glow = glowOf(b.i, t, item.sad);
-      if (glow > 0.2) bulb(ctx, b.x, b.y, b.color, glow);
+      if (glow > 0.2) bulb(ctx, b.x, b.y + (item.fir ? 1 : 0), b.color, glow, item.fir ? 0.95 : 1.15, b.tilt);
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "lighter";
     for (const b of bulbs) {
       const glow = glowOf(b.i, t, item.sad) * night;
-      halo(ctx, b.x, b.y + 4.5, b.color, glow, 14);
-      halo(ctx, b.x, b.y + 8, b.color, glow * 0.35, 30);
+      halo(ctx, b.x, b.y + 5.5, b.color, glow, 16);
+      halo(ctx, b.x, b.y + 9, b.color, glow * 0.35, 32);
     }
+    ctx.restore();
+  }
+
+  // ---------- La guirlande de branches de sapin ----------
+  // Une corde de sapin bien fournie : des centaines d'aiguilles en trois verts (l'ombre dessous, le cœur, les
+  // pointes claires), des pommes de pin, des grappes de houx rouges, un nœud de velours à chaque crochet.
+  // Peinte une fois (à 3×) ; les ampoules, elles, s'allument par-dessus.
+  const firs = new WeakMap();
+  function firBake(item, made) {
+    if (firs.has(item)) return firs.get(item);
+    const pts = [];
+    const w = made.wire;
+    for (let i = 1; i < w.length; i += 1) {
+      const [x0, y0] = w[i - 1];
+      const [x1, y1] = w[i];
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 1.6));
+      for (let j = i === 1 ? 0 : 1; j <= n; j += 1) pts.push([lerp(x0, x1, j / n), lerp(y0, y1, j / n)]);
+    }
+    const xs = pts.map(([x]) => x);
+    const ys = pts.map(([, y]) => y);
+    const box = [Math.min(...xs) - 16, Math.min(...ys) - 16, Math.max(...xs) - Math.min(...xs) + 32, Math.max(...ys) - Math.min(...ys) + 34];
+    const seed = (item.at[0][0] * 0.37 + item.at[0][1]) % 97;
+    const sprite = baked(`fir:${item.at.flat().join()}`, box, 3, (g) => {
+      const R = (n) => rnd(seed + n * 0.731);
+      const needles = (pass, color, width, len, off) => {
+        g.beginPath();
+        pts.forEach(([x, y], i) => {
+          const count = pass === 0 ? 3 : 4;
+          for (let c = 0; c < count; c += 1) {
+            const r = R(i * 7 + c * 13 + pass * 101);
+            const a = r * TAU;
+            const base = 1.2 + R(i * 3 + c + pass * 17) * 2.4;
+            const L = len * (0.65 + 0.5 * R(i * 11 + c * 5 + pass));
+            const bx = x + Math.cos(a) * base;
+            const by = y + Math.sin(a) * base * 0.8 + off;
+            const ex = bx + Math.cos(a) * L;
+            const ey = by + Math.sin(a) * L * 0.85 + 0.9;
+            g.moveTo(bx, by);
+            g.quadraticCurveTo((bx + ex) / 2 + Math.sin(a) * 0.8, (by + ey) / 2 + 0.6, ex, ey);
+          }
+        });
+        g.lineWidth = width;
+        g.strokeStyle = color;
+        g.stroke();
+      };
+      // L'ombre portée sur le mur, puis le cœur sombre, les aiguilles, les pointes.
+      needles(0, "rgba(20, 8, 0, .28)", 2.2, 6, 2.4);
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.lineWidth = 6.5;
+      g.strokeStyle = "#163f22";
+      g.stroke();
+      needles(1, "#1d5a2c", 1.25, 6.2, 0);
+      needles(2, "#2f7d3e", 1, 5.6, -0.4);
+      needles(3, "#59ad62", 0.7, 4.4, -0.9);
+      needles(4, "#8fd48f", 0.45, 2.6, -1.3);
+      // Les pommes de pin, de loin en loin.
+      for (let d = 30, j = 0; d < pts.length - 10; d += 46 + Math.round(R(d) * 20), j += 1) {
+        const [x, y] = pts[d];
+        g.save();
+        g.translate(x + (R(d + 1) - 0.5) * 4, y + 3);
+        g.rotate((R(d + 2) - 0.5) * 0.9);
+        g.beginPath();
+        g.ellipse(0, 3, 2.6, 4, 0, 0, TAU);
+        g.fillStyle = "#6a3c1a";
+        g.fill();
+        g.lineWidth = 0.6;
+        g.strokeStyle = "#2a1408";
+        g.stroke();
+        g.strokeStyle = "#a8683a";
+        g.lineWidth = 0.45;
+        for (let r = 0; r < 4; r += 1) {
+          g.beginPath();
+          g.arc(0, 0.6 + r * 1.6, 2.2 - r * 0.25, 0.2, Math.PI - 0.2);
+          g.stroke();
+        }
+        g.restore();
+      }
+      // Les grappes de houx : trois baies rouges et deux feuilles.
+      for (let d = 12; d < pts.length - 6; d += 34 + Math.round(R(d * 3) * 14)) {
+        const [x, y] = pts[d];
+        holly(g, x - 2, y + 1, 0.55, -0.5);
+        holly(g, x + 3, y + 1.5, 0.5, 0.6);
+        berries(g, x, y + 2.5, 0.75);
+      }
+      // Un nœud de velours rouge à chaque crochet.
+      for (const [hx, hy] of item.at) bow(g, hx, hy - 1, 7, 5, [200, 22, 40], 1.8);
+    });
+    firs.set(item, sprite);
+    return sprite;
+  }
+
+  // ---------- Les flocons en papier découpé, pendus au plafond ----------
+  function paintPaperFlake(g, r) {
+    g.save();
+    const arm = new Path2D();
+    arm.moveTo(-r * 0.09, 0);
+    arm.lineTo(-r * 0.07, -r * 0.98);
+    arm.lineTo(0, -r * 1.08);
+    arm.lineTo(r * 0.07, -r * 0.98);
+    arm.lineTo(r * 0.09, 0);
+    arm.closePath();
+    const branch = (k, len) => {
+      const p = new Path2D();
+      p.moveTo(0, -r * k);
+      p.lineTo(-r * len, -r * (k + len * 0.9));
+      p.lineTo(-r * (len - 0.07), -r * (k + len * 0.9 + 0.08));
+      p.lineTo(0, -r * (k + 0.12));
+      p.lineTo(r * (len - 0.07), -r * (k + len * 0.9 + 0.08));
+      p.lineTo(r * len, -r * (k + len * 0.9));
+      p.closePath();
+      return p;
+    };
+    const shapes = [arm, branch(0.38, 0.3), branch(0.66, 0.2)];
+    for (const pass of [0, 1]) {
+      for (let i = 0; i < 6; i += 1) {
+        g.save();
+        g.rotate((i * TAU) / 6);
+        for (const shape of shapes) {
+          if (pass === 0) {
+            g.lineWidth = 1.4;
+            g.strokeStyle = "rgba(60, 70, 120, .55)";
+            g.stroke(shape);
+          } else {
+            g.fillStyle = "#fbfdff";
+            g.fill(shape);
+          }
+        }
+        g.restore();
+      }
+    }
+    g.beginPath();
+    g.arc(0, 0, r * 0.2, 0, TAU);
+    g.fillStyle = "#fbfdff";
+    g.fill();
+    g.lineWidth = 0.6;
+    g.strokeStyle = "rgba(60, 70, 120, .55)";
+    g.stroke();
+    g.beginPath();
+    g.arc(0, 0, r * 0.08, 0, TAU);
+    g.fillStyle = "#c9d6ee";
+    g.fill();
+    g.restore();
+  }
+  // Un flocon de rayon r au bout d'un fil qui descend de top ; il tourne lentement sur lui-même.
+  function paperFlake(ctx, x, top, y, r, t, seed = 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, y - r);
+    ctx.lineWidth = 0.6;
+    ctx.strokeStyle = "rgba(240, 240, 250, .55)";
+    ctx.stroke();
+    ctx.translate(x, y);
+    ctx.scale(0.25 + 0.75 * Math.abs(Math.cos(t * 0.45 + seed)), 1);
+    ctx.rotate(Math.sin(t * 0.3 + seed) * 0.15);
+    const R = Math.round(r);
+    put(ctx, baked(`paperflake:${R}`, [-R - 2, -R - 2, R * 2 + 4, R * 2 + 4], 4, (g) => paintPaperFlake(g, R)));
+    ctx.restore();
+  }
+
+  // ---------- Le givre dans les coins d'une vitre ----------
+  // box : [x, y, w, h] ; le givre s'accroche aux coins du bas surtout, en dentelle.
+  function frostPane(ctx, box, t, clip) {
+    const [x, y, w, h] = box;
+    ctx.save();
+    if (clip) {
+      ctx.beginPath();
+      clip.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+      ctx.closePath();
+      ctx.clip();
+    }
+    const key = `frost:${box.map(Math.round).join()}`;
+    put(ctx, baked(key, [x, y, w, h], 3, (g) => {
+      const corner = (cx, cy, r, a) => {
+        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+        grad.addColorStop(0, `rgba(240, 248, 255, ${0.85 * a})`);
+        grad.addColorStop(0.45, `rgba(225, 238, 255, ${0.45 * a})`);
+        grad.addColorStop(1, "rgba(225, 238, 255, 0)");
+        g.fillStyle = grad;
+        g.fillRect(cx - r, cy - r, r * 2, r * 2);
+      };
+      const m = Math.min(w, h);
+      corner(x, y + h, m * 0.55, 1);
+      corner(x + w, y + h, m * 0.5, 1);
+      corner(x, y, m * 0.3, 0.6);
+      corner(x + w, y, m * 0.28, 0.6);
+      // Les fougères de givre : des branches fines qui partent des coins.
+      g.lineCap = "round";
+      g.strokeStyle = "rgba(255, 255, 255, .7)";
+      g.lineWidth = 0.45;
+      const fern = (sx, sy, a, len, depth, n) => {
+        const ex = sx + Math.cos(a) * len;
+        const ey = sy + Math.sin(a) * len;
+        g.beginPath();
+        g.moveTo(sx, sy);
+        g.lineTo(ex, ey);
+        g.stroke();
+        if (depth <= 0) return;
+        for (let i = 1; i <= 3; i += 1) {
+          const k = i / 4;
+          const bx = sx + (ex - sx) * k;
+          const by = sy + (ey - sy) * k;
+          fern(bx, by, a - 0.7, len * 0.4, depth - 1, n + i);
+          fern(bx, by, a + 0.7, len * 0.4, depth - 1, n + i * 2);
+        }
+      };
+      for (let i = 0; i < 6; i += 1) fern(x, y + h, -0.2 - i * 0.25, m * (0.3 + rnd(i) * 0.15), 2, i);
+      for (let i = 0; i < 6; i += 1) fern(x + w, y + h, -Math.PI + 0.2 + i * 0.25, m * (0.28 + rnd(i + 9) * 0.15), 2, i + 9);
+    }), 0, 0);
+    ctx.restore();
+    for (let i = 0; i < 4; i += 1) {
+      const tw = Math.sin(t * 1.7 + i * 2.3);
+      if (tw > 0.75) sparkle(ctx, x + w * (i % 2 ? 0.88 : 0.1), y + h * (0.78 + 0.05 * i), 1 + (tw - 0.75) * 6, 0.9);
+    }
+  }
+
+  // ---------- Le poinsettia (l'étoile de Noël) en pot ----------
+  function paintPoinsettia(g) {
+    // Le pot emballé de papier doré.
+    g.beginPath();
+    g.moveTo(-8, -9);
+    g.lineTo(8, -9);
+    g.lineTo(6, 0);
+    g.lineTo(-6, 0);
+    g.closePath();
+    const foil = g.createLinearGradient(-8, 0, 8, 0);
+    foil.addColorStop(0, "#a8761c");
+    foil.addColorStop(0.35, "#ffe08a");
+    foil.addColorStop(0.6, "#e0a832");
+    foil.addColorStop(1, "#8a5c12");
+    g.fillStyle = foil;
+    g.fill();
+    g.lineWidth = 0.8;
+    g.strokeStyle = INK;
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-8.6, -9);
+    for (let i = 0; i <= 8; i += 1) g.lineTo(-8.6 + i * 2.15, -9 - (i % 2 ? 2.2 : 0));
+    g.lineWidth = 0.7;
+    g.stroke();
+    // Les feuilles vertes, puis deux étages de bractées rouges, et les petites fleurs jaunes.
+    const leaf = (a, len, wdt, color) => {
+      g.save();
+      g.rotate(a);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.quadraticCurveTo(wdt, -len * 0.5, 0, -len);
+      g.quadraticCurveTo(-wdt, -len * 0.5, 0, 0);
+      g.fillStyle = color;
+      g.fill();
+      g.lineWidth = 0.55;
+      g.strokeStyle = INK;
+      g.stroke();
+      g.beginPath();
+      g.moveTo(0, -1);
+      g.lineTo(0, -len * 0.85);
+      g.lineWidth = 0.35;
+      g.strokeStyle = "rgba(0, 0, 0, .3)";
+      g.stroke();
+      g.restore();
+    };
+    g.save();
+    g.translate(0, -14);
+    for (let i = 0; i < 6; i += 1) leaf((i / 6) * TAU + 0.3, 11, 3.6, "#2e7a3a");
+    for (let i = 0; i < 7; i += 1) leaf((i / 7) * TAU, 10, 3.4, i % 2 ? "#c4142c" : "#d81e36");
+    for (let i = 0; i < 6; i += 1) leaf((i / 6) * TAU + 0.5, 6.5, 2.4, "#ee3a4c");
+    for (let i = 0; i < 5; i += 1) {
+      g.beginPath();
+      g.arc(Math.cos(i * 1.3) * 1.4, Math.sin(i * 1.3) * 1.4, 0.75, 0, TAU);
+      g.fillStyle = "#f4d03a";
+      g.fill();
+      g.lineWidth = 0.3;
+      g.strokeStyle = INK;
+      g.stroke();
+    }
+    g.restore();
+  }
+  function poinsettia(ctx, x, y, s = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    put(ctx, baked("poinsettia", [-16, -30, 32, 32], 4, paintPoinsettia));
     ctx.restore();
   }
 
@@ -1654,7 +2041,7 @@
   }
 
   // ---------- La banderole du Plateau ----------
-  function banner(ctx, x, y, w, h, t) {
+  function banner(ctx, x, y, w, h, t, text = "★ SPÉCIAL NOËL ★") {
     ctx.save();
     ctx.translate(x, y);
     ctx.lineJoin = "round";
@@ -1726,9 +2113,9 @@
     gold.addColorStop(1, "#c98a18");
     ctx.lineWidth = 3.4;
     ctx.strokeStyle = INK;
-    ctx.strokeText("★ SPÉCIAL NOËL ★", w / 2, ty);
+    ctx.strokeText(text, w / 2, ty);
     ctx.fillStyle = gold;
-    ctx.fillText("★ SPÉCIAL NOËL ★", w / 2, ty);
+    ctx.fillText(text, w / 2, ty);
     ctx.restore();
   }
 
@@ -2113,9 +2500,19 @@
     return covered;
   }
 
-  function drawCover(ctx, map, bare, t = 0) {
+  // iceOnly : la neige du sol vient du dessin (drawCaps) ; il ne reste ici que les glaçons des corniches.
+  function drawCover(ctx, map, bare, t = 0, iceOnly = false) {
     const { drift, white, ice, glints } = cover(map, bare);
     ctx.save();
+    if (iceOnly) {
+      ctx.fillStyle = "rgba(226, 240, 255, .92)";
+      ctx.fill(ice);
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = "rgba(90, 120, 180, .7)";
+      ctx.stroke(ice);
+      ctx.restore();
+      return;
+    }
     ctx.lineJoin = "round";
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = "rgba(40, 30, 70, .5)";
@@ -2145,7 +2542,7 @@
   const CAP_K = 1.5;
   const capped = new WeakMap();
 
-  function findCaps(map, skip) {
+  function findCaps(map, skip, bare = [], frost = true, sheet = false) {
     const k = CAP_K;
     const w = Math.round(W * k);
     const h = Math.round(H * k);
@@ -2259,17 +2656,279 @@
       if (diff / samples < 60) continue;
       out.push({ xs: chain.xs, ys: chain.ys, clear: clear / samples });
     }
-    return out;
+    return { chains: out, ...blanket(map, data, ink, w, h, skip, bare, frost, sheet) };
+  }
+
+  // ---------- La neige tenue sur le sol peint ----------
+  // Calculée dans le dessin lui-même, pixel par pixel, pour qu'elle épouse exactement ce qu'on voit :
+  // - l'herbe et les feuillages : le haut de chaque masse verte devient une couche de neige (épaisse de
+  //   quelques pixels, bosselée), qui garde les traits d'encre et le modelé de l'herbe dessous, bordée d'un
+  //   liseré bleuté et d'une ombre fine ; plus bas, l'herbe reste verte.
+  // - les sols qui ne sont pas de l'herbe (trottoirs, quais) : sous chaque ligne où l'on marche, la bande
+  //   peinte entre deux traits d'encre (le pied du mur, le bord du trottoir) devient un tapis de neige où les
+  //   joints des dalles se devinent encore ; son bord avant déborde en bourrelet (paintCaps).
+  const SNOW_LO = [150, 168, 214];
+  const SNOW_HI = [248, 251, 255];
+  function snowTone(lum) {
+    const u = clamp((lum - 40) / 150, 0, 1) ** 0.7;
+    return [0, 1, 2].map((c) => SNOW_LO[c] + (SNOW_HI[c] - SNOW_LO[c]) * u);
+  }
+
+  function blanket(map, data, ink, w, h, skip, bare, frost, sheet) {
+    const k = CAP_K;
+    const n = w * h;
+    const out = new Uint8ClampedArray(n * 4);
+    const lumAt = (i) => 0.3 * data[i * 4] + 0.59 * data[i * 4 + 1] + 0.11 * data[i * 4 + 2];
+    // Les zones à ne pas toucher (photos, écrans, sous-sol…), en masque.
+    const blocked = new Uint8Array(n);
+    for (const [x1, y1, x2, y2] of skip) {
+      for (let y = Math.max(0, Math.floor(y1 * k)); y < Math.min(h, Math.ceil(y2 * k)); y += 1) {
+        blocked.fill(1, y * w + Math.max(0, Math.floor(x1 * k)), y * w + Math.min(w, Math.ceil(x2 * k)));
+      }
+    }
+    // Vert : l'herbe, les buissons, les feuillages.
+    const green = new Uint8Array(n);
+    for (let i = 0; i < n; i += 1) {
+      if (ink[i] || data[i * 4 + 3] < 200) continue;
+      const r = data[i * 4];
+      const g = data[i * 4 + 1];
+      const b = data[i * 4 + 2];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      if (max < 50 || max - min < 0.22 * max) continue;
+      let hue;
+      if (max === g) hue = 60 * ((b - r) / (max - min)) + 120;
+      else if (max === r) hue = 60 * ((g - b) / (max - min));
+      else continue;
+      if (hue >= 62 && hue <= 168) green[i] = 1;
+    }
+    const put = (i, rgb, a) => {
+      const o = i * 4;
+      out[o] = rgb[0];
+      out[o + 1] = rgb[1];
+      out[o + 2] = rgb[2];
+      out[o + 3] = a;
+    };
+    // 1) L'herbe et les feuillages, colonne par colonne, de haut en bas.
+    const EDGE = 1.3 * k;
+    const SHADE = 1.8 * k;
+    const GAP = 9 * k;
+    // Pour chaque colonne, la ligne du sol où l'on marche (la plus basse des surfaces fixes), ou -1.
+    const ground = new Float32Array(w).fill(-1);
+    for (const sf of map.surfaces || []) {
+      const span = sf.x2 - sf.x1;
+      if (sf.move || span < 3 || Math.abs(sf.y2 - sf.y1) / span > 1.1) continue;
+      for (let x = Math.max(0, Math.ceil(sf.x1 * k)); x <= Math.min(w - 1, Math.floor(sf.x2 * k)); x += 1) {
+        const y = (sf.y1 + (sf.y2 - sf.y1) * ((x / k - sf.x1) / span)) * k;
+        if (y > ground[x]) ground[x] = y;
+      }
+    }
+    // Premier passage : pour chaque pixel vert, sa profondeur sous le haut de sa masse, et où ce haut commence.
+    // gap : depuis combien de pixels on n'est plus dans le vert (une fleur, un caillou, un brin dans l'herbe ne
+    // font pas repartir la neige ; le ciel, oui). Une touffe de feuillage devant une autre : sous son trait, elle
+    // est cernée d'un trait épais (ou nettement plus claire que l'ombre juste au-dessus) : c'est le haut d'une
+    // nouvelle touffe.
+    const depthOf = new Int16Array(frost ? n : 0).fill(-1);
+    const startOf = new Int16Array(frost ? n : 0);
+    for (let x = 0; frost && x < w; x += 1) {
+      let depth = -1;
+      let start = 0;
+      let gap = 0;
+      let inked = 0;
+      let above = 0;
+      let prevLum = 0;
+      for (let y = 0; y < h; y += 1) {
+        const i = y * w + x;
+        if (blocked[i]) {
+          depth = -1;
+          gap = GAP;
+          continue;
+        }
+        if (ink[i]) {
+          if (depth >= 0) depth += 1;
+          if (!inked) above = prevLum;
+          inked += 1;
+          continue;
+        }
+        if (!green[i]) {
+          if (depth >= 0) depth += 1;
+          gap += 1;
+          inked = 0;
+          if (gap >= GAP) depth = -1;
+          continue;
+        }
+        const lum = lumAt(i);
+        const clump = gap === 0 && depth > 6 * k && (inked >= 2 * k || (inked >= 1.5 * k && lum > above + 16));
+        if (depth >= 0 && !clump) depth += 1;
+        else {
+          depth = 0;
+          start = y;
+        }
+        gap = 0;
+        inked = 0;
+        prevLum = lum;
+        depthOf[i] = Math.min(depth, 32000);
+        startOf[i] = start;
+      }
+    }
+    // Second passage : la neige. Son épaisseur suit la pente du haut de la masse : pleine sur le plat, plus
+    // mince quand ça descend, rien sur les flancs raides (pas de coulures le long des bords).
+    const STEP = Math.round(3 * k);
+    for (let x = 0; frost && x < w; x += 1) {
+      const xw = x / k;
+      const full = (7.5 + 2.4 * Math.sin(xw * 0.045 + 1.3) + 1.4 * Math.sin(xw * 0.13 + 0.4) + 0.7 * Math.sin(xw * 0.41)) * k;
+      for (let y = 0; y < h; y += 1) {
+        const i = y * w + x;
+        const depth = depthOf[i];
+        if (depth < 0) continue;
+        let D = 0;
+        if (depth < full + SHADE) {
+          const st = startOf[i];
+          const right = x + STEP < w && depthOf[i + STEP] >= 0 ? startOf[i + STEP] : -1;
+          const left = x - STEP >= 0 && depthOf[i - STEP] >= 0 ? startOf[i - STEP] : -1;
+          let slope = 9;
+          if (right >= 0 && left >= 0) slope = Math.min(Math.abs(right - st), Math.abs(left - st), Math.abs(right - left) / 2) / STEP;
+          else if (right >= 0 || left >= 0) slope = Math.abs((right >= 0 ? right : left) - st) / STEP;
+          D = full * clamp(1 - (slope - 0.45) / 1.3, 0, 1);
+          if (D < 1.6 * k) D = 0;
+        }
+        if (depth >= D + SHADE || !D) {
+          if (depth < full) continue;
+          // L'herbe où l'on marche reste poudrée : un voile de neige par plaques autour de la ligne du sol,
+          // qui s'efface en s'en éloignant (rien sur les feuillages en hauteur).
+          const near = ground[x];
+          if (near < 0) continue;
+          const yw = y / k;
+          const off = (y - near) / k;
+          const reach = off < 0 ? clamp(1 + off / 14, 0, 1) : clamp(1 - off / 60, 0, 1);
+          const patch = clamp(0.5 + 0.3 * Math.sin(xw * 0.083 + yw * 0.031) + 0.3 * Math.sin(xw * 0.021 - yw * 0.113 + 2), 0, 1);
+          const a = 0.55 * reach * patch;
+          if (a > 0.03) put(i, snowTone(lumAt(i) + 70), a * 255);
+          continue;
+        }
+        if (depth >= D) {
+          put(i, [40, 52, 112], 0.3 * 255 * (1 - (depth - D) / SHADE));
+          continue;
+        }
+        let tone = snowTone(lumAt(i) + 40);
+        if (depth < 1.1 * k) tone = SNOW_HI;
+        if (depth > D - EDGE) tone = tone.map((c, j) => c * 0.5 + [96, 108, 168][j] * 0.5);
+        put(i, tone, 255);
+      }
+    }
+    // 2) Les sols qui ne sont pas de l'herbe : la bande peinte autour de chaque ligne où l'on marche.
+    const waters = map.waters || [];
+    const fronts = [];
+    const isInk = (x, y) => y >= 0 && y < h && ink[y * w + x];
+    for (const s of sheet ? map.surfaces || [] : []) {
+      const dx = s.x2 - s.x1;
+      if (s.move || s.slide || dx < 3 || Math.abs(s.y2 - s.y1) / dx > 1.1) continue;
+      const mx = (s.x1 + s.x2) / 2;
+      const my = (s.y1 + s.y2) / 2;
+      if (bare.some(([x1, x2]) => mx > x1 && mx < x2)) continue;
+      if (waters.some((wt) => mx > wt.x1 && mx < wt.x2 && my > wt.y - 20)) continue;
+      const cols = [];
+      for (let x = Math.max(0, Math.ceil(s.x1 * k)); x <= Math.min(w - 1, Math.floor(s.x2 * k)); x += 1) {
+        const yl = Math.round((s.y1 + (s.y2 - s.y1) * ((x / k - s.x1) / dx)) * k);
+        if (yl < 2 || yl >= h - 2 || blocked[yl * w + x]) {
+          cols.push(null);
+          continue;
+        }
+        // De l'herbe sous la ligne : la couche du dessus s'en occupe déjà.
+        let grass = 0;
+        for (let d = 1; d <= 6 * k; d += 1) grass += yl + d < h ? green[(yl + d) * w + x] : 0;
+        if (grass > 3 * k) {
+          cols.push(null);
+          continue;
+        }
+        let top = -1;
+        for (let y = yl - 2; y > yl - 34 * k && y > 0; y -= 1) {
+          if (isInk(x, y)) {
+            top = y + 1;
+            break;
+          }
+        }
+        let bottom = -1;
+        for (let y = yl + 1; y < yl + 26 * k && y < h; y += 1) {
+          if (isInk(x, y)) {
+            bottom = y;
+            break;
+          }
+        }
+        if (top < 0) {
+          cols.push(null);
+          continue;
+        }
+        const low = bottom < 0 ? yl + 3 * k : bottom;
+        // Une bande faite d'herbe ou de fleurs n'est pas un trottoir.
+        let leafy = 0;
+        for (let y = top; y < low; y += 1) leafy += green[y * w + x];
+        cols.push(leafy > (low - top) * 0.1 ? null : { x, top, bottom: low });
+      }
+      // Lissé (médiane) : un poteau, une fissure ne font ni trou ni pic.
+      const med = (j, key) => {
+        const v = [];
+        for (let d = -4; d <= 4; d += 1) if (cols[j + d]) v.push(cols[j + d][key]);
+        v.sort((a, b) => a - b);
+        return v[v.length >> 1];
+      };
+      const run = [];
+      const flush = () => {
+        if (run.length > 6 * k) fronts.push(run.slice());
+        run.length = 0;
+      };
+      cols.forEach((c, j) => {
+        if (!c) return flush();
+        const top = med(j, "top");
+        const bottom = med(j, "bottom");
+        // Un bord qui saute d'une colonne à l'autre : ce n'est pas un sol net, on n'y touche pas.
+        if (bottom - top < 3 || Math.abs(c.top - top) > 2.5 * k || Math.abs(c.bottom - bottom) > 2.5 * k) return flush();
+        for (let y = Math.round(top); y < bottom; y += 1) {
+          const i = y * w + c.x;
+          if (blocked[i]) continue;
+          const fade = clamp((y - top) / (1.6 * k), 0, 1);
+          const tone = snowTone(lumAt(i) * 0.45 + 125);
+          const a = (ink[i] ? 0.84 : 0.95) * fade;
+          const o = i * 4;
+          put(i, [0, 1, 2].map((ch) => data[o + ch] * (1 - a) + tone[ch] * a), 255);
+        }
+        run.push([c.x, bottom]);
+      });
+      flush();
+    }
+    return { frost: new ImageData(out, w, h), fronts };
   }
 
   // Le coussin de neige d'une chaîne, à la taille du calque (k px par px du monde).
-  function paintCaps(chains) {
+  function paintCaps({ chains, frost, fronts }) {
     const k = CAP_K;
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(W * k);
     canvas.height = Math.round(H * k);
     const g = canvas.getContext("2d");
     if (!g) return null;
+    g.putImageData(frost, 0, 0);
+    // Le bord avant du tapis de neige des trottoirs et des quais : un bourrelet qui déborde un peu.
+    for (const run of fronts) {
+      const lip = run.map(([x, y]) => [x, y + (1.2 + 0.7 * Math.sin(x * 0.11) + 0.5 * Math.sin(x * 0.37 + 2)) * k]);
+      const p = new Path2D();
+      p.moveTo(run[0][0], run[0][1] - 2.5 * k);
+      for (const [x, y] of lip) p.lineTo(x, y);
+      p.lineTo(run[run.length - 1][0], run[run.length - 1][1] - 2.5 * k);
+      p.closePath();
+      g.fillStyle = "rgba(30, 36, 90, .2)";
+      g.save();
+      g.translate(0, 1.2 * k);
+      g.fill(p);
+      g.restore();
+      g.fillStyle = "#e9f0fb";
+      g.fill(p);
+      g.lineWidth = 1 * k;
+      g.strokeStyle = "rgba(70, 76, 140, .75)";
+      g.beginPath();
+      lip.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.stroke();
+    }
     g.lineJoin = "round";
     g.lineCap = "round";
     const shapes = chains.map(({ xs, ys, clear }) => {
@@ -2341,16 +3000,16 @@
   }
 
   // La neige posée du décor : calculée à part (un instant après l'arrivée), puis elle apparaît en fondu.
-  function drawCaps(ctx, map, skip = [], t = 0) {
+  function drawCaps(ctx, map, skip = [], t = 0, bare = [], frost = true, sheet = false) {
     let entry = capped.get(map);
     if (!entry) {
       entry = { made: null, tries: 0, at: 0 };
       capped.set(map, entry);
       const run = () => {
         entry.tries += 1;
-        const chains = findCaps(map, skip);
-        if (chains) {
-          entry.made = paintCaps(chains);
+        const found = findCaps(map, skip, bare, frost, sheet);
+        if (found) {
+          entry.made = paintCaps(found);
           entry.at = performance.now();
         } else if (entry.tries < 10) setTimeout(run, 1200);
       };
@@ -2390,6 +3049,6 @@
   window.NoelDeco = {
     BULBS, TIERS, TREE_BULBS, CACTUS_BULBS, STAR_Y, glowOf, halo, bulb, strand, setStrand, wire, garland, garlandLights,
     bauble, star, starGlow, present, tree, treeLights, cactus, cactusLights, pile, sadTree, wreath, stocking, buche,
-    banner, sandman, snowfall, drawCover, drawCaps, sparkle, snowball, clump: (ctx, x, y, r) => clump(ctx, x, y, r),
+    banner, sandman, snowfall, drawCover, drawCaps, sparkle, snowball, paperFlake, frostPane, poinsettia, clump: (ctx, x, y, r) => clump(ctx, x, y, r),
   };
 })();
