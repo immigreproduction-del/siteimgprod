@@ -345,6 +345,7 @@
   // L'illustration est peinte avec le ciel (layers.sky) : son écran troué laisse voir la vidéo, glissée
   // sous la toile, et sa fenêtre trouée le vrai ciel (animateSky).
   function paintSky(ctx) {
+    seasonSync();
     const image = salle();
     if (!image) {
       fallback(ctx);
@@ -1692,6 +1693,7 @@
 
   let frameT = 0;
   function animate(ctx, t, crowd) {
+    seasonSync();
     const dt = Math.min(0.1, Math.max(0, t - frameT));
     frameT = t;
     lastT = t;
@@ -1734,6 +1736,7 @@
       sub(c, t);
     });
     veil(ctx, t);
+    if (noel) fairyLights(ctx, t);
   }
 
   // ---------- Devant : la canette, les particules, la nuit, les bulles ----------
@@ -1842,11 +1845,123 @@
     if (entry?.s && Number.isFinite(entry.at)) setQueue(entry.s, entry.at / 1000);
   }
 
+  // ---------- Noël : le studio décoré, dessiné ----------
+  // À Noël (Fete.season), le studio a son propre dessin (salle-noel.webp), calé au pixel près sur celui de l'année :
+  // guirlandes d'ampoules au plafond et le long des murs, guirlandes de sapin sous l'étagère, la mezzanine, le bureau
+  // et le clavier, deux couronnes. L'écran et la fenêtre y sont troués comme dans l'autre ; toute la géométrie reste
+  // valable, et le code repose dessus ce qu'il pose toute l'année (les affiches, le logo, les pochettes). L'image
+  // change en cours de route si la saison change ; à minuit, sous le voile, les ampoules restent allumées.
+  const SALLE_SRC = "/assets/monde/studio/salle.webp?v=1";
+  const NOEL_SRC = "/assets/monde/studio/salle-noel.webp?v=1";
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /salle-noel/.test(image?.src || "");
+  let noel = false;
+  function setSeason(on) {
+    if (on === noel) return;
+    noel = on;
+    // Ce qui est découpé dans l'image se refait sur la nouvelle.
+    picked = null;
+    rail = undefined;
+    leaf = undefined;
+    bulb = undefined;
+    fairy = null;
+  }
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = salle();
+    setSeason(image ? isNoelImage(image) : want);
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    const next = new Image();
+    next.onload = () => {
+      swapping = false;
+      const map = Maps.studio;
+      if (!map.img || wantNoel() !== want) return;
+      map.img.salle = next;
+      window.dispatchEvent(new Event("monde:repaint"));
+    };
+    next.onerror = () => {
+      swapping = false;
+      swapFailed = performance.now();
+    };
+    next.src = want ? NOEL_SRC : SALLE_SRC;
+  }
+
+  // Les ampoules des guirlandes : un petit halo qui scintille sur chacune, et passé minuit, leurs pixels repris de
+  // l'image et reposés par-dessus le voile. Pas les suspensions, les enceintes, la cabine, la lampe ni le caisson.
+  const FAIRY_ZONE = [0, 0, 1672, 800];
+  const FAIRY_SKIP = [...LAMPS.map(([x, y]) => [x - 40, y - 30, 80, 60]), ...SPEAKERS.map((s) => s.rect), [1004, 444, 362, 222], [1496, 530, 110, 70],
+    [1496, 686, 166, 150], [MEDAL.x - MEDAL.r, MEDAL.y - MEDAL.r, MEDAL.r * 2, MEDAL.r * 2], [380, 590, 420, 70]];
+  const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232 && r - b > 60;
+  let fairy = null;
+  function buildFairy(image) {
+    const s = pixels(image);
+    const [x, y, w, h] = FAIRY_ZONE;
+    const spots = [];
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * s);
+      canvas.height = Math.round(h * s);
+      const g = canvas.getContext("2d", { willReadFrequently: true });
+      g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      const data = g.getImageData(0, 0, canvas.width, canvas.height);
+      const px = data.data;
+      for (let j = 0; j < canvas.height; j += 1) {
+        for (let i = 0; i < canvas.width; i += 1) {
+          const k = (j * canvas.width + i) * 4;
+          const ix = x + i / s;
+          const iy = y + j / s;
+          const skip = FAIRY_SKIP.some(([sx, sy, sw, sh]) => ix >= sx && ix < sx + sw && iy >= sy && iy < sy + sh);
+          if (skip || px[k + 3] < 110 || !FAIRY(px[k], px[k + 1], px[k + 2])) px[k + 3] = 0;
+        }
+      }
+      g.putImageData(data, 0, 0);
+      const cell = Math.max(2, Math.round(8 * s));
+      for (let cy = 0; cy < canvas.height; cy += cell) {
+        for (let cx = 0; cx < canvas.width; cx += cell) {
+          let n = 0;
+          for (let j = cy; j < Math.min(canvas.height, cy + cell); j += 1) {
+            for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) if (px[(j * canvas.width + i) * 4 + 3]) n += 1;
+          }
+          if (n >= cell * cell * 0.2) spots.push({ x: x + (cx + cell / 2) / s, y: y + (cy + cell / 2) / s, i: spots.length });
+        }
+      }
+      return { piece: { canvas, x, y, w, h }, spots };
+    } catch {
+      return { piece: null, spots };
+    }
+  }
+  function fairyLights(ctx, t) {
+    const image = salle();
+    if (!image) return;
+    fairy ||= buildFairy(image);
+    const deep = window.WorldSky?.deepNight?.() ?? 0;
+    onImage(ctx, (c) => {
+      c.save();
+      if (deep > 0.01 && fairy.piece) {
+        c.globalAlpha = deep;
+        c.drawImage(fairy.piece.canvas, fairy.piece.x, fairy.piece.y, fairy.piece.w, fairy.piece.h);
+      }
+      c.globalCompositeOperation = "lighter";
+      for (const spot of fairy.spots) {
+        const k = (0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3)) * (0.22 + 0.2 * deep);
+        const g = c.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, 13);
+        g.addColorStop(0, `rgba(255, 214, 140, ${k})`);
+        g.addColorStop(1, "rgba(255, 200, 120, 0)");
+        c.globalAlpha = 1;
+        c.fillStyle = g;
+        c.fillRect(spot.x - 13, spot.y - 13, 26, 26);
+      }
+      c.restore();
+    });
+  }
+
   Maps.define({
     id: "studio",
     name: "Le studio Immigré",
     indoor: true,
-    art: { salle: "/assets/monde/studio/salle.webp?v=1", ouga: "/assets/monde/studio/affiche-ouga-sexe.webp?v=1", kkk: "/assets/monde/studio/affiche-k-kom-kanet.webp?v=1" },
     spawn: SPAWN,
     surfaces,
     climbs,
@@ -1862,4 +1977,6 @@
     onShare,
     shared,
   });
+  // L'image, relue à chaque chargement : le studio de l'année ou celui de Noël, selon la saison du moment.
+  Object.defineProperty(Maps.studio, "art", { enumerable: true, configurable: true, get: () => ({ salle: wantNoel() ? NOEL_SRC : SALLE_SRC, ouga: "/assets/monde/studio/affiche-ouga-sexe.webp?v=1", kkk: "/assets/monde/studio/affiche-k-kom-kanet.webp?v=1" }) });
 })();

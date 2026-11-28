@@ -70,7 +70,6 @@
     trone: [{ at: [[122, 160], [240, 150], [360, 162], [480, 150], [553, 160]] }, { at: [[850, 266], [985, 276], [1120, 266], [1262, 274]] }],
     // Studio : le long du plafond au-dessus des affiches, et sous la mezzanine, de part et d'autre de la
     // médaille dorée.
-    studio: [{ at: [[0, 30], [120, 40], [240, 32], [360, 42], [480, 34], [600, 42]] }, { at: [[645, 262], [760, 270], [878, 262]] }, { at: [[945, 262], [1060, 270], [1170, 262], [1280, 268]] }],
     // Le Koffre : le long de la balustrade du balcon aux sacs.
     coffre: [{ at: [[42, 138], [185, 164], [330, 186]] }],
     // Les Égouts : sur le gros tuyau vert, de collier en collier.
