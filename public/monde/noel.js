@@ -44,12 +44,12 @@
     kafville: [{ x: 1005, y: 512, h: 150, reach: 28 }],
     kafkanap: [{ x: 640, y: 622, h: 138 }],
     // Le Kafé : devant la scène, après le comptoir (↓ y sert jusqu'à x 922) et avant l'escalier.
-    kafe: [{ x: 1010, y: 617, h: 124, reach: 28 }],
+    kafe: [{ x: 1010, y: 617, h: 150, reach: 28, kind: "pot" }],
     // Le centre d'Armadillo : un cactus au pied du porche, à droite des marches, où rien d'autre ne sert.
     armaville: [{ x: 842, y: 612, h: 112, reach: 26, kind: "cactus", open: true, fixed: true }],
     // Le Chalet (en 2,5D) : dans le coin entre le bout du comptoir et la fenêtre du bas, contre le mur sous la
     // mezzanine (la lanterne du mur, au-dessus, se sert avec ↑).
-    chalet: [{ x: 684, y: 509, h: 86, reach: 22, open: true, fixed: true }],
+    chalet: [{ x: 684, y: 509, h: 96, reach: 22, open: true, fixed: true, kind: "pot" }],
   };
 
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
@@ -338,6 +338,25 @@
     ctx.restore();
   }
 
+  // Le sapin en pot (le Chalet, le Kafé) : une image déjà détourée, posée par le pied de son pot.
+  const POT = new Image();
+  POT.src = "/assets/monde/noel/sapin.webp?v=1";
+  function potTree(ctx, item, now) {
+    if (!POT.complete || !POT.naturalWidth) return;
+    const shake = reaction(item, now);
+    const h = item.h, w = h * POT.naturalWidth / POT.naturalHeight;
+    ctx.save();
+    ctx.translate(item.x, item.y);
+    // Son ombre au sol, sous le pot.
+    ctx.fillStyle = "rgba(20, 10, 0, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(0, -1, w * 0.3, h * 0.035, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(shake.turn);
+    ctx.drawImage(POT, -w / 2, -h, w, h);
+    ctx.restore();
+  }
+
   // Le sapin du désert : un grand cactus décoré (again : il repasse devant quelqu'un, sans son ombre).
   function cactus(ctx, item, t, now, indoor, again) {
     const shake = reaction(item, now);
@@ -541,6 +560,7 @@
       if (item.kind === "pile") pile(ctx, item, now);
       else if (item.kind === "sad") sad(ctx, item, t, now);
       else if (item.kind === "cactus") cactus(ctx, item, t, now, indoor);
+      else if (item.kind === "pot") potTree(ctx, item, now);
       else sapin(ctx, item, t, now, Boolean(outside?.cover || outside?.snowy), indoor);
     }
     const me = crowd.find((person) => person.isMe);
