@@ -212,7 +212,8 @@
   const COUNTER = { x1: 505, x2: 1215, top: 616 };
   const COUNTER_MACHINE = span(724, 930, COUNTER.top, { keep: true });
   const COUNTER_JARS = span(1090, 1196, COUNTER.top, { keep: true });
-  const COUNTER_TOP = [span(505, 724, COUNTER.top), COUNTER_MACHINE, span(930, 1090, COUNTER.top), COUNTER_JARS, span(1196, 1215, COUNTER.top)];
+  const COUNTER_END = span(1196, 1215, COUNTER.top);
+  const COUNTER_TOP = [span(505, 724, COUNTER.top), COUNTER_MACHINE, span(930, 1090, COUNTER.top), COUNTER_JARS, COUNTER_END];
   const CASE_TOP = span(520, 712, 504);
   const MACHINE_TOP = span(730, 922, 466, { keep: true });
   const GRINDER_TOP = span(934, 984, 478);
@@ -1278,7 +1279,8 @@
   }
   function fan(c, t) {
     const image = salle();
-    if (!image) return;
+    // À Noël, une guirlande passe derrière les pales : on ne saurait pas refaire le plafond dessous, il reste arrêté.
+    if (!image || noel) return;
     c.drawImage(fanPlate(image), FAN.x, FAN.y, FAN.w, FAN.h);
     const spin = t * 3.4;
     c.save();
@@ -1685,7 +1687,43 @@
 
   // Le petit cadre devient une horloge à volets, à l'heure de chez soi.
   const CLOCK = { x: 381, y: 327, w: 64, h: 49 };
+  // À Noël, le petit cadre est devenu une couronne : une horloge ronde au milieu, à aiguilles.
+  const WREATH_CLOCK = { x: 412, y: 352, r: 17 };
+  function wreathClock(c) {
+    const [hh, mm] = clockText().map(Number);
+    const { x, y, r } = WREATH_CLOCK;
+    c.save();
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fillStyle = "#fff4dc";
+    c.fill();
+    c.lineWidth = 2.4;
+    c.strokeStyle = "#7a1e1e";
+    c.stroke();
+    c.fillStyle = "#5a3a2a";
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * TAU;
+      c.beginPath();
+      c.arc(x + Math.sin(a) * (r - 4), y - Math.cos(a) * (r - 4), i % 3 ? 0.8 : 1.4, 0, TAU);
+      c.fill();
+    }
+    c.lineCap = "round";
+    c.strokeStyle = "#2a1424";
+    for (const [a, len, width] of [[((hh % 12) + mm / 60) / 12 * TAU, r * 0.5, 2.4], [(mm / 60) * TAU, r * 0.78, 1.6]]) {
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + Math.sin(a) * len, y - Math.cos(a) * len);
+      c.lineWidth = width;
+      c.stroke();
+    }
+    c.beginPath();
+    c.arc(x, y, 1.8, 0, TAU);
+    c.fillStyle = "#c8321e";
+    c.fill();
+    c.restore();
+  }
   function clock(c, t) {
+    if (noel) return wreathClock(c);
     const [hh, mm] = clockText();
     const face = wordSprite(`clock-${hh}${mm}`, CLOCK.w, CLOCK.h, (g, w, h) => {
       Art.roundRect(g, 0, 0, w, h, 6);
@@ -3240,6 +3278,7 @@
   const NIGHT_FRONT = 0.3;
   let frameDt = 0;
   function animate(ctx, t, crowd) {
+    seasonSync();
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     const now = performance.now();
@@ -3305,6 +3344,7 @@
       ctx.restore();
       onImage(ctx, (c) => {
         nightBloom(c, t, dark);
+        if (noel) fairyLights(c, t, dark);
         if (dark > NIGHT_FRONT) {
           spotlight(c, t, stageTargets(crowd, t));
           drawBits(c, t, frameDt);
@@ -3325,6 +3365,7 @@
   }
 
   function paintSky(ctx) {
+    seasonSync();
     const image = salle();
     if (!image) {
       ctx.fillStyle = "#7a3b22";
@@ -3351,6 +3392,142 @@
     present.clear();
   }
 
+
+  // ---------- Noël : le Kafé décoré, dessiné ----------
+  // À Noël (Fete.season), la salle a son propre dessin (salle-noel.webp) : mêmes meubles, mêmes places, des guirlandes
+  // partout, une couronne à la place du petit cadre de l'heure, des chaussettes, et un grand sapin devant le bout du
+  // comptoir et le bord gauche de la scène. Ce qu'il cache s'en va (le second tabouret, les bocaux, le bord de la
+  // scène) ; l'habitué prend le tabouret qui reste ; le micro suit le dessin. L'image montrée fait foi (la
+  // géométrie suit), et la salle change d'image en cours de route si la saison change.
+  const SALLE_SRC = "/assets/monde/kafe/salle.webp?v=3";
+  const NOEL_SRC = "/assets/monde/kafe/salle-noel.webp?v=1";
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /salle-noel/.test(image?.src || "");
+  let noel = false;
+  let swaps = null;
+  function seasonSwaps() {
+    const list = [];
+    const set = (target, values) => {
+      if (!target) return;
+      for (const [key, value] of Object.entries(values)) list.push([target, key, target[key], value]);
+    };
+    const off = { x1: -9999, x2: -9998 };
+    const moveX = (points, from, to) => points.forEach((point) => { if (point[0] === from) set(point, { 0: to }); });
+    // Derrière le sapin : plus de bocaux, de bout de comptoir, de second tabouret ni de bord gauche de scène.
+    for (const surface of [COUNTER_JARS, COUNTER_END, JARS_TOP, STAGE_FLOOR[0]]) set(surface, off);
+    // L'habitué s'assoit sur le tabouret qui reste (il n'est plus libre).
+    set(STOOL_REGULAR, { x1: STOOL.x1, x2: STOOL.x2 });
+    set(STOOL, off);
+    set(REG_STOOL, { 0: 972 });
+    for (const points of [REG_PATH, REG_BACK]) {
+      moveX(points, 1140, 972);
+      moveX(points, 1150, 985);
+    }
+    set(FLOOR_SPOTS.find((spot) => spot.id === "bar"), { x2: 940 });
+    set(FLOOR_SPOTS.find((spot) => spot.id === "regular"), { x1: 940, x2: 1012 });
+    set(BAR, { x2: P(940) });
+    // Le micro et la scène : un peu plus à droite ; le poète y monte au bord du sapin.
+    set(MIC, { x1: P(1306), x2: P(1374) });
+    set(STAGE_FLOOR[2], { x1: P(1374) });
+    set(STAGE, { mic: 1340 });
+    for (const points of [POET_PATH, BACKWARD]) {
+      moveX(points, 1236, 1288);
+      moveX(points, 1262, 1314);
+    }
+    // Les deux appliques du pilier sont derrière le sapin : leur lueur devient celle du sapin.
+    set(GLOWS, { 2: [1165, 480, 70], 3: [1165, 640, 80] });
+    return list;
+  }
+  function setSeason(on) {
+    if (on === noel) return;
+    noel = on;
+    swaps ||= seasonSwaps();
+    for (const [target, key, base, winter] of swaps) target[key] = on ? winter : base;
+    // Ce qui est découpé dans l'image se refait sur la nouvelle.
+    for (const cache of [sprites, walls, cuts, wallCuts]) cache.clear();
+    nightMap = null;
+    fairy = null;
+  }
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = salle();
+    setSeason(image ? isNoelImage(image) : want);
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    const next = new Image();
+    next.onload = () => {
+      swapping = false;
+      const map = Maps.kafe;
+      if (!map.img || wantNoel() !== want) return;
+      map.img.salle = next;
+      window.dispatchEvent(new Event("monde:repaint"));
+    };
+    next.onerror = () => {
+      swapping = false;
+      swapFailed = performance.now();
+    };
+    next.src = want ? NOEL_SRC : SALLE_SRC;
+  }
+
+  // La nuit, les guirlandes dessinées (petites ampoules blanc chaud) et le sapin percent le noir : leurs pixels
+  // clairs, repris de l'image, repeints par-dessus la nuit, et un petit halo qui scintille sur chacune.
+  // [x, y, w, h] : le plafond, la guirlande de la vitrine, les couronnes, le comptoir, la mezzanine, l'escalier, le sapin.
+  const FAIRY_ZONES = [[0, 0, 1672, 175], [0, 40, 380, 300], [40, 400, 130, 150], [365, 305, 95, 95], [490, 615, 545, 95], [1075, 225, 540, 130], [1500, 220, 172, 560], [1030, 315, 280, 405]];
+  const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232;
+  const TREE_ZONE = 7;
+  let fairy = null;
+  function buildFairy(image) {
+    const s = pixels(image);
+    const pieces = [];
+    const spots = [];
+    FAIRY_ZONES.forEach(([x, y, w, h], zone) => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(w * s);
+        canvas.height = Math.round(h * s);
+        const g = canvas.getContext("2d", { willReadFrequently: true });
+        g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+        const data = g.getImageData(0, 0, canvas.width, canvas.height);
+        const px = data.data;
+        // Dans le sapin, les boules colorées brillent aussi (vives et saturées).
+        const keep = zone === TREE_ZONE ? (r, gr, b) => FAIRY(r, gr, b) || (Math.max(r, gr, b) > 215 && Math.max(r, gr, b) - Math.min(r, gr, b) > 110) : FAIRY;
+        for (let i = 0; i < px.length; i += 4) if (!keep(px[i], px[i + 1], px[i + 2])) px[i + 3] = 0;
+        g.putImageData(data, 0, 0);
+        pieces.push({ canvas, x, y, w, h });
+        const cell = Math.max(2, Math.round(8 * s));
+        for (let cy = 0; cy < canvas.height; cy += cell) {
+          for (let cx = 0; cx < canvas.width; cx += cell) {
+            let n = 0;
+            for (let j = cy; j < Math.min(canvas.height, cy + cell); j += 1) {
+              for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) if (px[(j * canvas.width + i) * 4 + 3]) n += 1;
+            }
+            if (n >= cell * cell * 0.25) spots.push({ x: x + (cx + cell / 2) / s, y: y + (cy + cell / 2) / s, i: spots.length });
+          }
+        }
+      } catch {}
+    });
+    return { pieces, spots };
+  }
+  function fairyLights(c, t, dark) {
+    const image = salle();
+    if (!image) return;
+    fairy ||= buildFairy(image);
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    for (const spot of fairy.spots) {
+      const twinkle = 0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3);
+      shine(c, "255, 214, 140", spot.x, spot.y, 9, 0.32 * dark * twinkle);
+    }
+    // L'étoile du sapin.
+    shine(c, "255, 226, 140", 1162, 322, 60, 0.5 * dark);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = Math.min(1, dark * 1.3);
+    for (const piece of fairy.pieces) c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
+    c.restore();
+  }
+
   Maps.define({
     id: "kafe",
     name: "Kafé Chez Kaf",
@@ -3366,7 +3543,6 @@
     indoor: true,
     // La chenille : un joueur collé à la tête ou au dernier, au refrain, la suit tout seul.
     keys: congaKeys,
-    art: { salle: "/assets/monde/kafe/salle.webp?v=3" },
     spawn: { x: P(150), y: P(FLOOR_Y), d: 1 },
     walls: [P(DOOR.x), W - 14],
     surfaces,
@@ -3384,4 +3560,6 @@
     shared(props, t) { const fete = props.fete; if (fete?.s?.on) startParty(fete.at / 1000, t); },
     leave,
   });
+  // L'image, relue à chaque chargement : la salle de l'année ou celle de Noël, selon la saison du moment.
+  Object.defineProperty(Maps.kafe, "art", { enumerable: true, configurable: true, get: () => ({ salle: wantNoel() ? NOEL_SRC : SALLE_SRC }) });
 })();

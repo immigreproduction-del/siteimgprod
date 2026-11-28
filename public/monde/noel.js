@@ -44,8 +44,9 @@
     // debout sur le ponton : painted, rien à dessiner (kafville.js allume ses ampoules le soir).
     kafville: [{ x: 698, y: 544, h: 240, reach: 62, open: true, fixed: true, kind: "painted" }],
     kafkanap: [{ x: 640, y: 622, h: 138 }],
-    // Le Kafé : devant la scène, après le comptoir (↓ y sert jusqu'à x 922) et avant l'escalier.
-    kafe: [{ x: 1010, y: 617, h: 182, reach: 30, kind: "pot" }],
+    // Le Kafé a sa version de Noël dessinée (kafe.js) : le grand sapin est dans l'image, devant le bout du comptoir
+    // (↓ au comptoir et devant l'habitué s'arrêtent avant lui).
+    kafe: [{ x: 889, y: 617, h: 300, reach: 46, kind: "painted" }],
     // Le centre d'Armadillo : un cactus au pied du porche, à droite des marches, où rien d'autre ne sert.
     armaville: [{ x: 842, y: 612, h: 112, reach: 26, kind: "cactus", open: true, fixed: true }],
     // Le Chalet (en 2,5D) : dans le coin entre le bout du comptoir et la fenêtre du bas, contre le mur sous la
@@ -76,14 +77,6 @@
     coffre: [{ at: [[42, 138], [185, 164], [330, 186]] }],
     // Les Égouts : sur le gros tuyau vert, de collier en collier.
     egouts: [{ at: [[192, 332], [350, 336], [505, 330], [645, 334], [830, 330], [960, 334], [1040, 330]] }],
-    // Le Kafé : sous le bord de la mezzanine.
-    // Le Kafé : les ampoules sous la mezzanine ; deux cordes de sapin (le haut de l'enseigne « Boisson du
-    // jour », le devant du comptoir).
-    kafe: [
-      { at: [[836, 262], [990, 268], [1150, 262]] },
-      { fir: true, at: [[462, 110], [597, 112], [732, 110]] },
-      { fir: true, at: [[396, 472], [535, 475], [675, 475], [815, 475], [951, 472]] },
-    ],
     // Le saloon : le long de la balustrade, et sous le comptoir.
     saloon: [{ at: [[160, 240], [400, 248], [640, 240], [880, 248], [1120, 240]] }, { at: [[420, 438], [640, 444], [890, 438]] }],
     // Le bureau du shérif : sur le dessus de la cellule.
@@ -586,22 +579,12 @@
       hatOn(ctx, 697, 224, 92, -0.08, t);
       [[96, "#e0262f"], [150, "#2f8f43"], [204, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 150 + (x - 42) * 0.18, t, i * 1.3, color));
     },
-    // Le Kafé : un bonnet sur Kafky, l'employé du mois, et une bûche sur le guéridon.
-    // Le Kafé : un bonnet sur Kafky, l'employé du mois, une bûche sur le guéridon ; une couronne sur la porte,
-    // du givre sur la vitrine, des flocons de papier au plafond, des chaussettes sous la mezzanine, des
-    // étoiles de Noël sur le comptoir et la vitrine à gâteaux, des cadeaux au pied du sapin.
+    // Le Kafé (le reste est dans son dessin de Noël) : un bonnet sur Kafky, l'employé du mois, une bûche sur le
+    // guéridon, du givre sur la vitrine.
     kafe: (ctx, t) => {
       hatOn(ctx, 318, 334, 28, -0.15, t);
       buche(ctx, 306, 468, t);
       Deco.frostPane(ctx, [130, 252, 110, 172], t, WINDOWS.kafe);
-      wreath(ctx, 78, 372, 17, t);
-      for (const [x, top, y, r] of [[585, 22, 70, 11], [758, 18, 64, 10], [1003, 16, 112, 13], [1163, 26, 100, 12]]) Deco.paperFlake(ctx, x, top, y, r, t, x * 0.01);
-      [[884, "#e0262f"], [944, "#2f8f43"], [1056, "#f2f2f2"], [1116, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 272, t, i * 1.7, color));
-      Deco.poinsettia(ctx, 937, 469, 0.9);
-      Deco.poinsettia(ctx, 432, 391, 0.75);
-      Deco.present(ctx, 966, 619, 22, 16, "red");
-      Deco.present(ctx, 1054, 620, 19, 14, "green");
-      Deco.present(ctx, 1072, 623, 13, 11, "cream");
     },
     // Le Chalet : des couronnes sur la porte et sur la cheminée, des chaussettes au manteau de la cheminée,
     // des boules pendues à la roue du lustre, une étoile de Noël sur le meuble du gramophone.
