@@ -121,24 +121,10 @@
       const span = 1280 + 200;
       const x = dir > 0 ? ((age * speed + rnd(n, "bx") * span) % span) - 100 : 1380 - ((age * speed + rnd(n, "bx") * span) % span);
       const y = 140 + rnd(n, "by") * 380 + Math.sin(age * 1.7 + n) * 34;
-      const flap = Math.abs(Math.sin(t * 14 + n));
+      // Un papillon (faune.js), ailes à motifs.
       ctx.save();
       ctx.globalAlpha = k;
-      ctx.translate(x, y);
-      ctx.scale(dir, 1);
-      ctx.fillStyle = colors[n % colors.length];
-      ctx.strokeStyle = "#2a1a30";
-      ctx.lineWidth = 1.2;
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(side * 5 * flap, -3, 6 * flap + 1, 7, side * 0.5, 0, TAU);
-        ctx.fill(); ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(side * 4 * flap, 4, 4 * flap + 1, 4.5, -side * 0.4, 0, TAU);
-        ctx.fill(); ctx.stroke();
-      }
-      ctx.fillStyle = "#2a1a30";
-      ctx.fillRect(-1, -6, 2, 12);
+      window.Faune.butterfly(ctx, x, y, { color: colors[n % colors.length], t, dir, size: 1.15, seed: n });
       ctx.restore();
     }
   }
@@ -149,13 +135,9 @@
       const y = 300 + rnd(n, "ly") * 360 + Math.sin(t * 0.7 + n) * 22;
       const glow = Math.max(0, Math.sin(t * (1.2 + rnd(n, "lp")) + n * 3));
       if (glow < 0.05) continue;
-      ctx.globalAlpha = k * glow;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 12);
-      g.addColorStop(0, "rgba(240, 255, 150, 1)");
-      g.addColorStop(0.3, "rgba(200, 255, 90, .55)");
-      g.addColorStop(1, "rgba(200, 255, 90, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(x, y, 12, 0, TAU); ctx.fill();
+      // Une luciole (faune.js) : le ventre qui luit, les ailes qui vibrent.
+      ctx.globalAlpha = k * Math.min(1, glow * 2);
+      window.Faune.firefly(ctx, x, y, { t, glow, seed: n });
     }
     ctx.globalAlpha = 1;
   }
@@ -231,28 +213,11 @@
     const u = clamp(age / 16, 0, 1);
     const x = dir > 0 ? lane.x1 - 60 + u * span : lane.x2 + 60 - u * span;
     const y = lane.at(clamp(x, lane.x1, lane.x2));
-    const step = Math.sin(age * 12);
     ctx.save();
     ctx.globalAlpha = Math.min(1, k * 3, (x - lane.x1 + 60) / 50, (lane.x2 + 60 - x) / 50);
     if (ctx.globalAlpha <= 0) { ctx.restore(); return; }
-    ctx.translate(x, y);
-    ctx.scale(dir, 1);
-    ctx.fillStyle = "#151018";
-    ctx.strokeStyle = "#000";
-    // Les pattes, le corps, la queue en l'air, la tête et ses oreilles, deux yeux jaunes.
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#151018";
-    ctx.beginPath();
-    for (const [px, ph] of [[-14, 0], [-8, Math.PI], [10, Math.PI], [16, 0]]) { ctx.moveTo(px, -12); ctx.lineTo(px + Math.sin(age * 12 + ph) * 4, 0); }
-    ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(0, -17, 22, 9, 0, 0, TAU); ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(-20, -20); ctx.quadraticCurveTo(-34, -30 + step * 2, -30, -46); ctx.stroke();
-    ctx.beginPath(); ctx.arc(24, -26, 9, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(18, -31); ctx.lineTo(19, -41); ctx.lineTo(25, -34); ctx.moveTo(26, -34); ctx.lineTo(31, -41); ctx.lineTo(32, -30); ctx.fill();
-    ctx.fillStyle = "#ffd93b";
-    ctx.beginPath(); ctx.ellipse(26, -27, 1.8, 2.4, 0, 0, TAU); ctx.ellipse(31, -27, 1.6, 2.2, 0, 0, TAU); ctx.fill();
+    // Le chat noir (faune.js), qui regarde où il va et cligne de temps en temps.
+    window.Faune.cat(ctx, x, y, { t, walk: age * 12, size: 2, face: dir, blink: (age * 0.35) % 1 < 0.04 ? 1 : 0 });
     ctx.restore();
   }
 

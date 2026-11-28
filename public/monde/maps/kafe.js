@@ -1097,42 +1097,9 @@
     { x1: 278, y1: 494, x2: 288, y2: 512, pane: (c) => c.rect(278, 494, 10, 18), bars: [[283, 494, 283, 512]] },
   ];
   // Un petit chat noir qui trottine sur le trottoir d'en face.
+  // Le chat noir qui passe dans la rue (faune.js), pattes sur (x, y).
   function cat(c, x, y, d, t) {
-    c.save();
-    c.translate(x, y);
-    c.scale(d, 1);
-    const step = Math.sin(t * 12);
-    c.fillStyle = "#1d1626";
-    c.strokeStyle = "#1d1626";
-    c.lineCap = "round";
-    c.lineWidth = 2;
-    c.beginPath();
-    c.ellipse(0, -7, 9, 4.5, 0, 0, TAU);
-    c.fill();
-    c.beginPath();
-    c.arc(9, -11, 4, 0, TAU);
-    c.fill();
-    c.beginPath();
-    c.moveTo(7, -14);
-    c.lineTo(7.5, -18);
-    c.lineTo(10, -14.5);
-    c.moveTo(10, -14.5);
-    c.lineTo(12, -17.5);
-    c.lineTo(12.5, -13);
-    c.fill();
-    c.beginPath();
-    c.moveTo(-8, -8);
-    c.quadraticCurveTo(-15, -12 + step, -12, -19);
-    c.stroke();
-    c.beginPath();
-    c.moveTo(-5, -4);
-    c.lineTo(-5 + step * 2, 0);
-    c.moveTo(5, -4);
-    c.lineTo(5 - step * 2, 0);
-    c.stroke();
-    c.fillStyle = "#ffe066";
-    c.fillRect(10, -12, 1.6, 1.6);
-    c.restore();
+    window.Faune.cat(c, x, y, { t, walk: t * 12, size: 0.75, face: d, blink: (t * 0.3) % 1 < 0.05 ? 1 : 0 });
   }
 
   // La rue derrière la vitrine : les passants, la nuit qui tombe, les fenêtres d'en face, le réverbère.

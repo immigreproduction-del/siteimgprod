@@ -1297,35 +1297,9 @@
     c.beginPath();
     c.rect(150, 600, 80, 122);
     c.clip();
-    c.fillStyle = "#1d1828";
-    c.strokeStyle = INK;
-    c.lineWidth = 2;
-    for (const side of [-1, 1]) {
-      c.beginPath();
-      c.moveTo(x + side * 5, y - 11);
-      c.lineTo(x + side * 13, y - 22);
-      c.lineTo(x + side * 15, y - 6);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    }
-    c.beginPath();
-    c.ellipse(x, y, 16, 13, 0, 0, TAU);
-    c.fill();
-    c.stroke();
-    // Les yeux jaunes, qui clignent une fois.
-    const blink = age > 1.4 && age < 1.55;
-    for (const side of [-1, 1]) {
-      const ex = x + side * 6 + catLook * 1.5;
-      c.fillStyle = "#ffd23e";
-      c.beginPath();
-      c.ellipse(ex, y - 1, 4, blink ? 0.6 : 4, 0, 0, TAU);
-      c.fill();
-      if (!blink) {
-        c.fillStyle = INK;
-        c.fillRect(ex - 0.8 + catLook, y - 4, 1.6, 6);
-      }
-    }
+    // Sa tête (faune.js) : les yeux jaunes, qui clignent une fois.
+    const blink = age > 1.4 && age < 1.55 ? 1 : 0;
+    window.Faune.catFace(c, x, y, { color: "#241d30", blink, look: [catLook, 0] });
     c.restore();
   }
 

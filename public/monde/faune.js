@@ -13,6 +13,8 @@
      un oiseau de profil, posé ou en vol (flap de -1 à 1 si on le pilote, sinon il bat des ailes avec t).
    - Faune.butterfly(ctx, x, y, { color, t, dir, size, seed }) : un papillon, ailes à motifs qui battent.
    - Faune.firefly(ctx, x, y, { t, size, glow }) : une luciole, son ventre qui luit.
+   - Faune.cat(ctx, x, y, { t, walk, size, face, color, iris, blink, look, tail }) : un chat de profil qui marche
+     (pattes sur x, y) ; Faune.catFace(ctx, x, y, { size, color, blink, look }) : sa tête de face.
    Tout se dessine centré sur (x, y), à la taille 1 pour la carte (1280 de large). */
 (() => {
   "use strict";
@@ -504,5 +506,181 @@
     ctx.restore();
   }
 
-  window.Faune = { shade, alphaOf, eye, blush, body, fish, bird, butterfly, firefly, INK };
+  // ---------- Le chat ----------
+  // Un œil de chat : l'iris doré, la pupille fendue (ronde quand il fixe quelqu'un), un reflet ; blink de 0 à 1.
+  function catEye(ctx, x, y, r, { look = [0.2, 0], blink = 0, iris = "#ffd23e", round = false } = {}) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (blink > 0.85) {
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.3, r, Math.PI * 0.2, Math.PI * 0.8);
+      ctx.lineWidth = Math.max(1, r * 0.4);
+      ctx.lineCap = "round";
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    ctx.scale(1, 1 - blink * 0.85);
+    const g = ctx.createRadialGradient(-r * 0.2, -r * 0.3, 0, 0, 0, r);
+    g.addColorStop(0, shade(iris, 0.45));
+    g.addColorStop(1, shade(iris, -0.15));
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = Math.max(0.9, r * 0.3);
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    const px = look[0] * r * 0.3, py = look[1] * r * 0.25;
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    if (round) ctx.arc(px, py, r * 0.55, 0, TAU);
+    else ctx.ellipse(px, py, r * 0.22, r * 0.78, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(px + r * 0.32, py - r * 0.38, r * 0.24, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Les oreilles (pointes vers le haut), l'intérieur rose.
+  function catEar(ctx, x, y, w, h, tilt, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    const ear = new Path2D();
+    ear.moveTo(-w, 0);
+    ear.quadraticCurveTo(-w * 0.6, -h * 0.75, -w * 0.05, -h);
+    ear.quadraticCurveTo(w * 0.5, -h * 0.6, w, 0);
+    ear.closePath();
+    body(ctx, ear, color, { top: -h, bottom: 0, line: Math.max(1.3, w * 0.3), belly: 0.2, back: -0.1, rim: false });
+    ctx.fillStyle = "rgba(255, 150, 170, .8)";
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, -h * 0.12);
+    ctx.quadraticCurveTo(-w * 0.3, -h * 0.6, -w * 0.05, -h * 0.72);
+    ctx.quadraticCurveTo(w * 0.25, -h * 0.45, w * 0.45, -h * 0.12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  // Un chat de profil, tête vers +x, les pattes sur (x, y) ; ~34 px de long à la taille 1. walk : la phase du pas
+  // (null : immobile), tail : le balancement de la queue (de -1 à 1).
+  function cat(ctx, x, y, { t = 0, walk = null, size = 1, face = 1, color = "#2a2234", iris = "#ffd23e", blink = 0, look = [0.5, 0], tail = null } = {}) {
+    const far = shade(color, -0.25);
+    const swing = tail ?? Math.sin(t * 2.2);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(face * size, size);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    const leg = (lx, ph, c) => {
+      const k = walk === null ? 0 : Math.sin(walk + ph);
+      const fx = lx + k * 3.2, lift = walk === null ? 0 : Math.max(0, -Math.cos(walk + ph)) * 1.6;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 5.2;
+      ctx.beginPath(); ctx.moveTo(lx, -8); ctx.lineTo(fx, -1 - lift); ctx.stroke();
+      ctx.strokeStyle = c;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(lx, -8); ctx.lineTo(fx, -1 - lift); ctx.stroke();
+    };
+    // Les pattes d'en face, plus sombres, derrière le corps.
+    leg(-6, Math.PI, far);
+    leg(8, 0, far);
+    // La queue, levée en crosse.
+    const tailPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(-10, -11);
+      ctx.bezierCurveTo(-17, -13, -19 + swing * 1.5, -20, -15 + swing * 2.5, -27);
+      ctx.quadraticCurveTo(-13 + swing * 3, -29.5, -11 + swing * 3.2, -27.5);
+    };
+    tailPath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 5.6;
+    ctx.stroke();
+    tailPath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+    // Le corps.
+    const torso = new Path2D();
+    torso.moveTo(-11, -9);
+    torso.bezierCurveTo(-12, -15, -4, -15.5, 2, -14);
+    torso.bezierCurveTo(8, -13, 12, -12, 11, -8);
+    torso.bezierCurveTo(10, -5, 3, -4.5, -2, -5);
+    torso.bezierCurveTo(-7, -5.2, -10.5, -6, -11, -9);
+    torso.closePath();
+    body(ctx, torso, color, { top: -15.5, bottom: -4.5, line: 2, belly: 0.3, back: -0.1, shine: [-2, -13, 3.5] });
+    leg(-9, 0, color);
+    leg(6, Math.PI, color);
+    // La tête : les oreilles, la face ronde, le museau clair, les yeux, le nez rose, les moustaches.
+    ctx.save();
+    ctx.translate(12, -16 + (walk === null ? 0 : Math.sin(walk * 2) * 0.4));
+    catEar(ctx, -3.2, -3.5, 2.8, 5.5, -0.3, color);
+    catEar(ctx, 2.6, -3.8, 2.8, 5.5, 0.25, color);
+    const head = new Path2D();
+    head.ellipse(0, 0, 6.4, 5.4, 0, 0, TAU);
+    body(ctx, head, color, { top: -5.4, bottom: 5.4, line: 2, belly: 0.3, back: -0.08, shine: [-2.4, -3, 1.8] });
+    ctx.fillStyle = alphaOf(shade(color, 0.5), 0.75);
+    ctx.beginPath();
+    ctx.ellipse(3.6, 2.2, 2.9, 2.1, 0, 0, TAU);
+    ctx.fill();
+    catEye(ctx, 2.6, -1.4, 2.1, { look, blink, iris });
+    blush(ctx, 0.5, 2.6, 2.2, 1.3, 0.45);
+    ctx.fillStyle = "#ff9fb4";
+    ctx.beginPath();
+    ctx.moveTo(5.6, 0.9); ctx.lineTo(7.1, 0.9); ctx.lineTo(6.4, 2); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, .7)";
+    ctx.lineWidth = 0.6;
+    for (const k of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(5, 2.6);
+      ctx.quadraticCurveTo(8, 2.2 + k * 0.8, 10.5, 1.8 + k * 1.6);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+  // La tête d'un chat de face (centrée sur x, y ; ~32 px de large à la taille 1), qui regarde look et cligne.
+  function catFace(ctx, x, y, { size = 1, color = "#2a2234", iris = "#ffd23e", blink = 0, look = [0, 0] } = {}) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size, size);
+    catEar(ctx, -9, -8, 6, 13, -0.35, color);
+    catEar(ctx, 9, -8, 6, 13, 0.35, color);
+    const head = new Path2D();
+    head.moveTo(-16, 1);
+    head.bezierCurveTo(-16, -9, -8, -13, 0, -13);
+    head.bezierCurveTo(8, -13, 16, -9, 16, 1);
+    head.bezierCurveTo(16, 9, 8, 13, 0, 13);
+    head.bezierCurveTo(-8, 13, -16, 9, -16, 1);
+    head.closePath();
+    body(ctx, head, color, { top: -13, bottom: 13, line: 2.4, belly: 0.25, back: -0.08, shine: [-7, -8, 3] });
+    for (const side of [-1, 1]) catEye(ctx, side * 6 + look[0] * 1.5, -1, 4, { look, blink, iris });
+    blush(ctx, -9.5, 5, 3.4, 2, 0.45);
+    blush(ctx, 9.5, 5, 3.4, 2, 0.45);
+    ctx.fillStyle = "#ff9fb4";
+    ctx.beginPath();
+    ctx.moveTo(-1.6, 4); ctx.lineTo(1.6, 4); ctx.lineTo(0, 5.8); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.1;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, 5.8); ctx.quadraticCurveTo(-1.2, 7.8, -2.8, 7);
+    ctx.moveTo(0, 5.8); ctx.quadraticCurveTo(1.2, 7.8, 2.8, 7);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 255, 255, .65)";
+    ctx.lineWidth = 0.7;
+    for (const side of [-1, 1]) for (const k of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * 5, 6 + k * 0.6);
+      ctx.lineTo(side * 18, 5 + k * 2.4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  window.Faune = { shade, alphaOf, eye, blush, body, fish, bird, butterfly, firefly, cat, catFace, catEye, INK };
 })();
