@@ -246,10 +246,12 @@
   const RAIL = span(1128, 1500, 238, { seat: true });
   const SOFA_READER = span(1400, 1458, 271);
   const SOFA = span(1458, 1505, 271, { seat: true });
-  // L'escalier en deux volées qui se rejoignent au palier, à droite ; la première part du carrelage.
+  // L'escalier en deux volées qui se rejoignent au palier, à droite ; la première part du carrelage, au pied de la
+  // première marche (STAIR_FOOT : pas avant, sinon on montait dans le vide devant elle).
   const LANDING = { x: 1650, y: 535 };
+  const STAIR_FOOT = 1460;
   const FLIGHTS = [
-    { x1: P(1431), y1: P(FLOOR_Y), x2: P(LANDING.x), y2: P(LANDING.y + 1), stairs: true },
+    { x1: P(STAIR_FOOT), y1: P(FLOOR_Y), x2: P(LANDING.x), y2: P(LANDING.y + 1), stairs: true },
     { x1: P(1514), y1: P(324), x2: P(LANDING.x), y2: P(LANDING.y - 1), stairs: true },
   ];
   // Les suspensions : le haut du culot, où l'on se pose et d'où pend l'abat-jour (x, top), et l'abat-jour
@@ -617,7 +619,7 @@
   const READ_BACK = [...READ_PATH].reverse().map(([x, y], i, list) => [x, y, ...(list[i + 1] ? READ_PATH[list.length - 2 - i].slice(2) : [])]);
   const READ_TRIP = READ_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
   // La nuit, il descend l'escalier et sort par la porte (le matin, l'inverse).
-  const READ_OUT = [[1428, 271, 0.5, true], [1446, MEZZ.y, 0.5, false], [1514, MEZZ.y, 1.8, false], [LANDING.x, LANDING.y, 2.4, false], [1431, FLOOR_Y, 9.4, false], [DOOR.x + 12, FLOOR_Y]];
+  const READ_OUT = [[1428, 271, 0.5, true], [1446, MEZZ.y, 0.5, false], [1514, MEZZ.y, 1.8, false], [LANDING.x, LANDING.y, 2.4, false], [STAIR_FOOT, FLOOR_Y, 9.4, false], [DOOR.x + 12, FLOOR_Y]];
   function readerAt(scene) {
     const night = nightOf(READER, scene.slot * SLOT);
     if (night === "gone") return { state: "gone", x: 1428, y: 271, d: 1 };
@@ -774,9 +776,9 @@
     const exit = 0.6 + i * 0.6;
     if (up === "haut") {
       // Par la salle jusqu'au pied de l'escalier, l'escalier jusqu'au palier, la fin des marches, puis la mezzanine.
-      const walk = (1431 - from[0]) / 240;
+      const walk = (STAIR_FOOT - from[0]) / 240;
       const top = Math.abs(1514 - x) / 200 + 0.3;
-      const path = [[from[0], from[1], walk, false], [1431, FLOOR_Y, 1.6, false], [LANDING.x, LANDING.y, 1.3, false], [1514, MEZZ.y, top, false], [x, y]];
+      const path = [[from[0], from[1], walk, false], [STAIR_FOOT, FLOOR_Y, 1.6, false], [LANDING.x, LANDING.y, 1.3, false], [1514, MEZZ.y, top, false], [x, y]];
       return { who, x, y, path, back: reverse(path), trip: walk + 1.6 + 1.3 + top, enter, exit };
     }
     // À pied jusqu'au pied de sa place, puis un saut pour y monter.
@@ -3279,6 +3281,7 @@
   let frameDt = 0;
   function animate(ctx, t, crowd) {
     seasonSync();
+    if (noel) onImage(ctx, (c) => fairyAnim(c, t));
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     const now = performance.now();
@@ -3434,6 +3437,8 @@
       moveX(points, 1236, 1288);
       moveX(points, 1262, 1314);
     }
+    // La machine à café est dessinée un rien plus bas : on marche sur ses tasses, pas au-dessus.
+    set(MACHINE_TOP, { y1: P(470), y2: P(470) });
     // Les deux appliques du pilier sont derrière le sapin : leur lueur devient celle du sapin.
     set(GLOWS, { 2: [1165, 480, 70], 3: [1165, 640, 80] });
     return list;
@@ -3516,16 +3521,20 @@
     fairy ||= buildFairy(image);
     c.save();
     c.globalCompositeOperation = "lighter";
-    for (const spot of fairy.spots) {
-      const twinkle = 0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3);
-      shine(c, "255, 214, 140", spot.x, spot.y, 9, 0.32 * dark * twinkle);
-    }
     // L'étoile du sapin.
     shine(c, "255, 226, 140", 1162, 322, 60, 0.5 * dark);
-    c.globalCompositeOperation = "source-over";
-    c.globalAlpha = Math.min(1, dark * 1.3);
-    for (const piece of fairy.pieces) c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
     c.restore();
+    fairy.anim ||= window.NoelDeco?.fairyBulbs(fairy.spots, 8, 1672);
+    window.NoelDeco?.fairyFront(c, fairy.anim, fairy.pieces, Math.min(1, dark * 1.3), dark);
+  }
+  // Derrière les joueurs, les guirlandes vivent toute la journée (NoelDeco.fairy : le programme du boîtier, les
+  // ampoules qui s'éteignent et qui brillent) ; à minuit, fairyLights les rallume par-dessus la nuit de la salle.
+  function fairyAnim(c, t) {
+    const image = salle();
+    if (!image || !window.NoelDeco) return;
+    fairy ||= buildFairy(image);
+    fairy.anim ||= window.NoelDeco.fairyBulbs(fairy.spots, 8, 1672);
+    window.NoelDeco.fairy(c, fairy.anim, t, 0, 1);
   }
 
   Maps.define({

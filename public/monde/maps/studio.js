@@ -1694,6 +1694,7 @@
   let frameT = 0;
   function animate(ctx, t, crowd) {
     seasonSync();
+    if (noel) fairyAnim(ctx, t);
     const dt = Math.min(0.1, Math.max(0, t - frameT));
     frameT = t;
     lastT = t;
@@ -1736,7 +1737,7 @@
       sub(c, t);
     });
     veil(ctx, t);
-    if (noel) fairyLights(ctx, t);
+    if (noel) fairyLights(ctx);
   }
 
   // ---------- Devant : la canette, les particules, la nuit, les bulles ----------
@@ -1933,29 +1934,19 @@
       return { piece: null, spots };
     }
   }
-  function fairyLights(ctx, t) {
+  // Les guirlandes vivent toute la journée (NoelDeco.fairy : le programme du boîtier, les ampoules qui s'éteignent et
+  // qui brillent) ; passé minuit, sous le voile, leurs pixels et leurs halos reviennent à l'éclat de chaque ampoule.
+  function fairyAnim(ctx, t) {
     const image = salle();
-    if (!image) return;
+    if (!image || !window.NoelDeco) return;
     fairy ||= buildFairy(image);
+    fairy.anim ||= window.NoelDeco.fairyBulbs(fairy.spots, 8, 1672);
+    onImage(ctx, (c) => window.NoelDeco.fairy(c, fairy.anim, t, 0, 3));
+  }
+  function fairyLights(ctx) {
     const deep = window.WorldSky?.deepNight?.() ?? 0;
-    onImage(ctx, (c) => {
-      c.save();
-      if (deep > 0.01 && fairy.piece) {
-        c.globalAlpha = deep;
-        c.drawImage(fairy.piece.canvas, fairy.piece.x, fairy.piece.y, fairy.piece.w, fairy.piece.h);
-      }
-      c.globalCompositeOperation = "lighter";
-      for (const spot of fairy.spots) {
-        const k = (0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3)) * (0.22 + 0.2 * deep);
-        const g = c.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, 13);
-        g.addColorStop(0, `rgba(255, 214, 140, ${k})`);
-        g.addColorStop(1, "rgba(255, 200, 120, 0)");
-        c.globalAlpha = 1;
-        c.fillStyle = g;
-        c.fillRect(spot.x - 13, spot.y - 13, 26, 26);
-      }
-      c.restore();
-    });
+    if (!fairy?.anim || deep < 0.01) return;
+    onImage(ctx, (c) => window.NoelDeco.fairyFront(c, fairy.anim, [fairy.piece], deep, deep));
   }
 
   Maps.define({

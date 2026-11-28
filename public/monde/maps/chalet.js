@@ -2869,6 +2869,7 @@
   // ---------- Le dessin ----------
   function animate(ctx, t, crowd) {
     seasonSync();
+    if (noel) onImage(ctx, (c) => fairyAnim(c, t));
     const gap = t - lastT;
     const dt = Math.min(0.1, Math.max(0, gap));
     lastT = t;
@@ -3156,7 +3157,7 @@
       drawHalos(c, t, deep());
       nightOver(c, t);
       lights(c, t);
-      if (noel) fairyLights(c, t, Math.max(deep(), veilDim(t)));
+      if (noel) fairyLights(c, Math.max(deep(), veilDim(t)));
       veilleeFront(c, t);
     });
     window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.chalet, deep());
@@ -3286,21 +3287,18 @@
     }
     return { pieces, spots };
   }
-  function fairyLights(c, t, n) {
+  // Derrière les joueurs, les guirlandes vivent toute la journée (NoelDeco.fairy : le programme du boîtier, les
+  // ampoules qui s'éteignent et qui brillent) ; à la veillée et à minuit, fairyLights les rallume par-dessus la pénombre.
+  function fairyAnim(c, t) {
     const image = art().salle;
-    if (!image?.naturalWidth) return;
+    if (!image?.naturalWidth || !window.NoelDeco) return;
     fairy ||= buildFairy(image);
-    c.save();
-    if (n > 0.02) {
-      c.globalAlpha = Math.min(1, n * 1.3);
-      for (const piece of fairy.pieces) c.drawImage(piece.canvas, piece.x, piece.y, piece.w, piece.h);
-    }
-    c.globalCompositeOperation = "lighter";
-    for (const spot of fairy.spots) {
-      const k = (0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3)) * (0.14 + 0.24 * n);
-      glow(c, spot.x, spot.y, 16, k, "255, 214, 140");
-    }
-    c.restore();
+    fairy.anim ||= window.NoelDeco.fairyBulbs(fairy.spots, 8, 2000);
+    window.NoelDeco.fairy(c, fairy.anim, t, 0, 5);
+  }
+  function fairyLights(c, n) {
+    if (!fairy?.anim || n < 0.02) return;
+    window.NoelDeco.fairyFront(c, fairy.anim, fairy.pieces, Math.min(1, n * 1.3), n);
   }
 
   const FROM_STATION = { x: P(120), y: P(940), d: 1 };

@@ -1403,18 +1403,13 @@
     }
     return spots;
   }
+  // Les guirlandes vivent comme de vraies guirlandes (NoelDeco.fairy : le programme du boîtier, les ampoules qui
+  // s'éteignent et qui brillent) ; le magasin est toujours éclairé, rien de plus la nuit.
   function twinkle(c, t) {
     const image = salle();
-    if (!image) return;
-    bulbs ||= findBulbs(image);
-    for (const spot of bulbs) {
-      const k = 0.5 + 0.5 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3);
-      const g = c.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, 14);
-      g.addColorStop(0, `rgba(255, 220, 150, ${0.35 * k})`);
-      g.addColorStop(1, "rgba(255, 200, 120, 0)");
-      c.fillStyle = g;
-      c.fillRect(spot.x - 14, spot.y - 14, 28, 28);
-    }
+    if (!image || !window.NoelDeco) return;
+    bulbs ||= window.NoelDeco.fairyBulbs(findBulbs(image), 8, 1672);
+    window.NoelDeco.fairy(c, bulbs, t, 0, 7);
   }
 
   Maps.define({

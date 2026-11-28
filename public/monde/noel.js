@@ -560,11 +560,9 @@
       hatOn(ctx, 697, 224, 92, -0.08, t);
       [[96, "#e0262f"], [150, "#2f8f43"], [204, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 150 + (x - 42) * 0.18, t, i * 1.3, color));
     },
-    // Le Kafé (le reste est dans son dessin de Noël) : un bonnet sur Kafky, l'employé du mois, une bûche sur le
-    // guéridon, du givre sur la vitrine.
+    // Le Kafé (le reste est dans son dessin de Noël) : un bonnet sur Kafky, l'employé du mois, du givre sur la vitrine.
     kafe: (ctx, t) => {
       hatOn(ctx, 318, 334, 28, -0.15, t);
-      buche(ctx, 306, 468, t);
       Deco.frostPane(ctx, [130, 252, 110, 172], t, WINDOWS.kafe);
     },
     // Le saloon : une couronne sur la porte du milieu, un bonnet sur l'élan.
@@ -583,8 +581,6 @@
       wreath(ctx, 452, 362, 15, t);
       hatOn(ctx, 1077, 88, 22, 0.1, t);
     },
-    // Le Supermarché : une bûche à côté de la tarte, sur la palette de la boulangerie.
-    supermarche: (ctx, t) => buche(ctx, 474, 452, t),
     // Le Sahara : un bonnet perdu, que la tempête fait rouler d'un bout à l'autre des dunes.
     sahara: (ctx, t) => {
       const k = (t % 26) / 13;

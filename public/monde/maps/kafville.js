@@ -2979,8 +2979,12 @@
     line(2);
     ctx.restore();
     if (asleep) snore(ctx, PEPE.x + 10, ground - 140 * PEPE_SCALE, t);
-
-    // Sa phrase, dans une bulle comme celles des joueurs.
+    // Le soir, sa bulle attend les lumières (light) : l'écran du décibelmètre, repeint vif dans le noir, passerait dessus.
+    if (nightOn < 0.01) pepeBubble(ctx, t);
+  }
+  // Sa phrase, dans une bulle comme celles des joueurs.
+  function pepeBubble(ctx, t) {
+    const ground = gy(PEPE.x) + 2;
     const age = t - PEPE.said;
     if (age < 3.4 && PEPE.line) {
       const alpha = Math.min(1, age * 6, (3.4 - age) * 3);
@@ -3324,6 +3328,7 @@
   let lastCrowd = [];
   function animate(ctx, t, crowd) {
     seasonSync();
+    if (noel) onImage(ctx, (c) => fairyAnim(c, t));
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
@@ -3659,6 +3664,7 @@
       portholes(c, t, lastCrowd, true);
     });
     // Les bulles et l'indice ↓ passent au-dessus du voile de la nuit.
+    pepeBubble(ctx, t);
     drawNotes(ctx, t);
     useHint(ctx, t, lastCrowd);
     arrosoir(ctx, t, lastCrowd);
@@ -3691,7 +3697,8 @@
     set(ISLAND_R, at(948, 1085, 432));
     set(METER_TOP, at(555, 697, 503));
     set(RAMPART, { y1: P(366), y2: P(366) });
-    set(PONTOON, at(826, 996, 710));
+    // Le ponton, devant le grand sapin : ↓ y ouvre un cadeau (noel.js), il ne fait donc plus passer à travers.
+    set(PONTOON, { ...at(826, 996, 710), keep: true });
     set(BRANCHES[0], at(1088, 1290, 494));
     set(BRANCHES[1], at(1325, 1462, 422));
     set(AWNING, at(1414, 1606, 555));
@@ -3710,8 +3717,8 @@
     set(CASTLE_WINDOWS, { 2: [377, 452, 32, 56] });
     set(ARCH, { 1: 466, 3: 122 });
     set(LANTERNS, { 0: [176, 446], 1: [320, 446] });
-    set(CHALK, { x: 382, y: 563, tilt: 0.12 });
-    set(ARROWS, { foret: [52, 566], plage: [1636, 657] });
+    set(CHALK, { x: 383, y: 549, tilt: 0.15 });
+    set(ARROWS, { foret: [52, 566], plage: [1630, 663] });
     // Le milieu : le décibelmètre et la roue, les sucres d'orge (on y pend les ampoules du Love), Pépé.
     set(METER, { x1: 555, x2: 697, top: 503 });
     set(SCREEN, { x1: 571, x2: 678, y1: 523, y2: 571 });
@@ -3845,14 +3852,18 @@
     c.save();
     c.globalCompositeOperation = "screen";
     glow(c, STAR[0], STAR[1], 70, 0.55 * on, GOLD_LIGHT);
-    for (const spot of bulbs.spots) {
-      const twinkle = 0.55 + 0.45 * Math.sin(t * (1.6 + (spot.i % 5) * 0.35) + spot.i * 2.3);
-      glow(c, spot.x, spot.y, 11, 0.5 * on * twinkle, spot.color);
-    }
-    c.globalCompositeOperation = "source-over";
-    c.globalAlpha = on;
-    bulbs.pieces.forEach((piece) => drawPicked(c, piece));
     c.restore();
+    bulbs.anim ||= window.NoelDeco?.fairyBulbs(bulbs.spots, 9, 1672);
+    window.NoelDeco?.fairyFront(c, bulbs.anim, bulbs.pieces, on, on);
+  }
+  // Derrière les joueurs, les ampoules du sapin et des guirlandes vivent de jour comme de nuit (NoelDeco.fairy : le
+  // programme du boîtier, les ampoules qui s'éteignent et qui brillent) ; le soir, treeLights les rallume par-dessus.
+  function fairyAnim(c, t) {
+    const image = place();
+    if (!image || !window.NoelDeco) return;
+    if (!bulbs) bulbs = buildBulbs(image);
+    bulbs.anim ||= window.NoelDeco.fairyBulbs(bulbs.spots, 9, 1672);
+    window.NoelDeco.fairy(c, bulbs.anim, t, 0, 0);
   }
   // Les lumières de la nuit à Noël : le château pareil, le grand sapin et ses cadeaux, le petit sapin, la
   // guirlande, l'arbre en fleurs, les sucres d'orge, la Kafboîte et le panneau décalés comme sur le dessin.

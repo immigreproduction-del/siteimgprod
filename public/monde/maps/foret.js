@@ -379,6 +379,7 @@
 
   function animate(ctx, t, crowd) {
     seasonSync();
+    if (noel) fairyAnim(ctx, t);
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     people = crowd;
@@ -1097,15 +1098,18 @@
     const image = decor();
     if (!image) return;
     fairy ||= buildFairy(image);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 1;
-    for (const spot of fairy.spots) {
-      const twinkle = 0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3);
-      glow(ctx, spot.x, spot.y, 9, 0.4 * on * twinkle, [255, 214, 140]);
-    }
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = on;
-    for (const piece of fairy.pieces) ctx.drawImage(piece.canvas, P(piece.x), P(piece.y), P(piece.w), P(piece.h));
+    fairy.front ||= fairy.pieces.map((piece) => ({ canvas: piece.canvas, x: P(piece.x), y: P(piece.y), w: P(piece.w), h: P(piece.h) }));
+    fairy.anim ||= window.NoelDeco?.fairyBulbs(fairy.spots, P(8), W);
+    window.NoelDeco?.fairyFront(ctx, fairy.anim, fairy.front, on, on);
+  }
+  // Derrière les joueurs, les guirlandes vivent de jour comme de nuit (NoelDeco.fairy : le programme du boîtier,
+  // les ampoules qui s'éteignent et qui brillent) ; le soir, fairyLights les rallume par-dessus la pénombre.
+  function fairyAnim(ctx, t) {
+    const image = decor();
+    if (!image || !window.NoelDeco) return;
+    fairy ||= buildFairy(image);
+    fairy.anim ||= window.NoelDeco.fairyBulbs(fairy.spots, P(8), W);
+    window.NoelDeco.fairy(ctx, fairy.anim, t, 0, 2);
   }
 
   Maps.define({

@@ -3026,6 +3026,152 @@
     ctx.restore();
   }
 
+  // ---------- Les guirlandes peintes des cartes de Noël dessinées ----------
+  // Chaque carte relève sur son dessin les cases claires de ses guirlandes (spots, une case tous les `cell`) ; ici,
+  // elles deviennent des ampoules (les cases qui se touchent : une seule ampoule), qui vivent comme une vraie
+  // guirlande, de jour comme de nuit : le boîtier change de programme toutes les neuf secondes (scintillement,
+  // chenillard, deux circuits qui clignotent tour à tour, respiration, étincelles). Une ampoule éteinte est
+  // assombrie sur le dessin ; allumée, elle brille et fait son halo, plus fort la nuit.
+  function fairyBulbs(spots, cell, width) {
+    const key = (gx, gy) => `${gx},${gy}`;
+    const grid = new Map();
+    const at = spots.map((spot, i) => {
+      const g = [Math.round(spot.x / cell), Math.round(spot.y / cell)];
+      grid.set(key(...g), i);
+      return g;
+    });
+    const parent = spots.map((_, i) => i);
+    const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    at.forEach(([gx, gy], i) => {
+      for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+        const j = grid.get(key(gx + dx, gy + dy));
+        if (j !== undefined) parent[find(i)] = find(j);
+      }
+    });
+    const groups = new Map();
+    spots.forEach((spot, i) => {
+      const root = find(i);
+      if (!groups.has(root)) groups.set(root, []);
+      groups.get(root).push(spot);
+    });
+    const bulbs = [];
+    const make = (list) => {
+      const x = list.reduce((sum, spot) => sum + spot.x, 0) / list.length;
+      const y = list.reduce((sum, spot) => sum + spot.y, 0) / list.length;
+      bulbs.push({ x, y, r: cell * 0.55 * Math.sqrt(list.length), color: list[0].color });
+    };
+    // Une grande tache claire (une rangée d'ampoules collées, le sapin) : chaque case reste une ampoule.
+    for (const list of groups.values()) {
+      if (list.length > 6) list.forEach((spot) => make([spot]));
+      else make(list);
+    }
+    bulbs.forEach((b, i) => {
+      b.seed = rnd(i * 7.13 + b.x * 0.37 + b.y * 0.11);
+      b.g = Math.floor(b.seed * 4);
+      b.u = b.x / width;
+    });
+    return { bulbs, cell };
+  }
+  const FAIRY_PROGRAMS = [
+    // Le scintillement : chaque ampoule à son rythme.
+    (b, t) => 0.6 + 0.4 * Math.sin(t * (1.6 + b.g * 0.55) + b.seed * TAU),
+    // Le chenillard : une vague de lumière qui court le long des guirlandes.
+    (b, t) => 0.12 + 0.88 * Math.max(0, Math.sin((b.u * 7 - t * 0.9) * TAU)) ** 2,
+    // Deux circuits qui s'allument tour à tour.
+    (b, t) => (b.g % 2 === Math.floor(t * 1.4) % 2 ? 1 : 0.1),
+    // La respiration : toutes ensemble, lentement.
+    (b, t) => 0.18 + 0.82 * (0.5 + 0.5 * Math.sin(t * 1.5)),
+    // Les étincelles : allumées, et çà et là un éclat ou une ampoule qui saute.
+    (b, t) => {
+      const n = rnd(b.seed * 977 + Math.floor(t * 7));
+      return n < 0.1 ? 1 : n > 0.92 ? 0.12 : 0.62;
+    },
+  ];
+  const FAIRY_LEN = 9;
+  let fairyDim = null;
+  function dimSprite() {
+    if (fairyDim) return fairyDim;
+    fairyDim = document.createElement("canvas");
+    fairyDim.width = fairyDim.height = 32;
+    const g = fairyDim.getContext("2d");
+    const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, "rgba(124, 54, 16, .92)");
+    grad.addColorStop(0.55, "rgba(110, 46, 14, .6)");
+    grad.addColorStop(1, "rgba(110, 46, 14, 0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 32, 32);
+    return fairyDim;
+  }
+  const FAIRY_WARM = [255, 214, 140];
+  const FAIRY_CORE = [255, 246, 214];
+  // Derrière les joueurs, à chaque image : l'état de chaque ampoule, les éteintes assombries, les allumées qui
+  // brillent. night : 0 le jour, 1 la nuit (les halos grandissent) ; offset : deux cartes ne battent pas ensemble.
+  function fairy(ctx, set, t, night = 0, offset = 0) {
+    if (!set?.bulbs?.length) return;
+    const p = (t + offset) / FAIRY_LEN;
+    const k = Math.floor(p);
+    const from = FAIRY_PROGRAMS[((k % FAIRY_PROGRAMS.length) + FAIRY_PROGRAMS.length) % FAIRY_PROGRAMS.length];
+    const to = FAIRY_PROGRAMS[(((k + 1) % FAIRY_PROGRAMS.length) + FAIRY_PROGRAMS.length) % FAIRY_PROGRAMS.length];
+    const blend = clamp((p - k - 0.9) / 0.1, 0, 1);
+    const strength = 0.5 + 0.45 * clamp(night, 0, 1);
+    const dim = dimSprite();
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    for (const b of set.bulbs) {
+      b.lv = clamp(lerp(from(b, t), to(b, t), blend), 0, 1);
+      if (b.lv < 0.7) {
+        const r = b.r * 1.5;
+        ctx.globalAlpha = ((0.7 - b.lv) / 0.7) * 0.75;
+        ctx.drawImage(dim, b.x - r, b.y - r, r * 2, r * 2);
+      }
+    }
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 1;
+    const glowR = set.cell * 2.2;
+    for (const b of set.bulbs) {
+      if (b.lv < 0.05) continue;
+      halo(ctx, b.x, b.y, b.color || FAIRY_WARM, b.lv * strength, Math.max(glowR, b.r * 3.2));
+      halo(ctx, b.x, b.y, FAIRY_CORE, b.lv * strength * 0.9, Math.max(set.cell * 0.9, b.r * 1.4));
+    }
+    ctx.restore();
+  }
+  // Devant, la nuit (par-dessus la pénombre) : les pixels de chaque ampoule allumée, repris du dessin (pieces : les
+  // calques des ampoules, dans le même repère que les spots), à son éclat du moment, et son halo. Rien n'est assombri
+  // ici : ce qui passe devant les guirlandes n'est pas touché.
+  function fairyFront(ctx, set, pieces, alpha, night = 1) {
+    if (!set?.bulbs?.length || alpha < 0.01) return;
+    if (set.pieces !== pieces) {
+      set.pieces = pieces;
+      for (const b of set.bulbs) b.piece = pieces.find((p) => p && b.x >= p.x && b.x < p.x + p.w && b.y >= p.y && b.y < p.y + p.h) || null;
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = "source-over";
+    for (const b of set.bulbs) {
+      const p = b.piece;
+      if (!p?.canvas) continue;
+      const kx = p.canvas.width / p.w;
+      const ky = p.canvas.height / p.h;
+      const r = b.r * 1.7;
+      const x0 = Math.max(p.x, b.x - r);
+      const y0 = Math.max(p.y, b.y - r);
+      const x1 = Math.min(p.x + p.w, b.x + r);
+      const y1 = Math.min(p.y + p.h, b.y + r);
+      if (x1 <= x0 || y1 <= y0) continue;
+      ctx.globalAlpha = alpha * (b.lv ?? 1);
+      ctx.drawImage(p.canvas, (x0 - p.x) * kx, (y0 - p.y) * ky, (x1 - x0) * kx, (y1 - y0) * ky, x0, y0, x1 - x0, y1 - y0);
+    }
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 1;
+    const strength = 0.75 * clamp(night, 0, 1) * alpha;
+    const glowR = set.cell * 2.4;
+    for (const b of set.bulbs) {
+      const lv = b.lv ?? 1;
+      if (lv < 0.05) continue;
+      halo(ctx, b.x, b.y, b.color || FAIRY_WARM, lv * strength, Math.max(glowR, b.r * 3.4));
+    }
+    ctx.restore();
+  }
+
   // ---------- Petits dessins des cadeaux ----------
 
   // Une boule de neige en volume.
@@ -3050,5 +3196,6 @@
     BULBS, TIERS, TREE_BULBS, CACTUS_BULBS, STAR_Y, glowOf, halo, bulb, strand, setStrand, wire, garland, garlandLights,
     bauble, star, starGlow, present, tree, treeLights, cactus, cactusLights, pile, sadTree, wreath, stocking, buche,
     banner, sandman, snowfall, drawCover, drawCaps, sparkle, snowball, paperFlake, frostPane, poinsettia, clump: (ctx, x, y, r) => clump(ctx, x, y, r),
+    fairyBulbs, fairy, fairyFront,
   };
 })();

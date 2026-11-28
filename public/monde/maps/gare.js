@@ -2020,7 +2020,8 @@
       vendingFront(c);
       // Le panneau des pistes, sur la planche vide : une flèche vers la gauche, le Pied des pistes et son télésiège.
       c.save();
-      c.translate(84, 594);
+      // À Noël, la planche du dessin est un peu plus à gauche et plus bas : le texte reste au milieu.
+      c.translate(noel ? 74 : 84, noel ? 600 : 594);
       c.rotate(-0.02);
       c.beginPath();
       c.moveTo(-50, -9);
@@ -2086,6 +2087,7 @@
   }
   function animate(ctx, t, crowd) {
     seasonSync();
+    if (noel) onImage(ctx, (c) => fairyAnim(c, t));
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastFrame = performance.now();
@@ -2615,6 +2617,15 @@
     for (const [x, y, r, color, force, stretch] of NIGHT_LIGHTS) glow(g, x, y, r, force, color, stretch);
     return field;
   }
+  // Ce qui s'allume dans la gare reste derrière le train qui stationne ou qui passe : on le découpe.
+  function hideTrain(c) {
+    const hidden = train ? [MIR(train.head + 70), MIR(carLeft(train.head, CARS - 1) - 6)] : goods ? [goods.head - 40, goods.head + F_LENGTH] : null;
+    if (!hidden) return;
+    c.beginPath();
+    c.rect(-20, -20, 1720, 1000);
+    c.rect(hidden[0], Train.TOP, hidden[1] - hidden[0], 336);
+    c.clip("evenodd");
+  }
   function animateLight(ctx, t, sky) {
     const on = smooth(0.22, 0.6, 1 - sky.light);
     lightsOn = on >= 0.01;
@@ -2628,13 +2639,7 @@
     onImage(ctx, (c) => {
       // Ce qui s'allume dans la gare reste derrière le train qui stationne ou qui passe.
       c.save();
-      const hidden = train ? [MIR(train.head + 70), MIR(carLeft(train.head, CARS - 1) - 6)] : goods ? [goods.head - 40, goods.head + F_LENGTH] : null;
-      if (hidden) {
-        c.beginPath();
-        c.rect(-20, -20, 1720, 1000);
-        c.rect(hidden[0], Train.TOP, hidden[1] - hidden[0], 336);
-        c.clip("evenodd");
-      }
+      hideTrain(c);
       c.globalAlpha = on;
       if (picked) {
         picked.windows.forEach((piece) => drawPiece(c, piece));
@@ -2898,17 +2903,17 @@
     const image = scene();
     if (!image) return;
     fairy ||= buildFairy(image);
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    c.globalAlpha = 1;
-    for (const spot of fairy.spots) {
-      const twinkle = 0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3);
-      glow(c, spot.x, spot.y, 12, 0.4 * on * twinkle, [255, 214, 140]);
-    }
-    c.globalCompositeOperation = "source-over";
-    c.globalAlpha = on;
-    drawPiece(c, fairy.piece);
-    c.restore();
+    fairy.anim ||= window.NoelDeco?.fairyBulbs(fairy.spots, 8, 1672);
+    window.NoelDeco?.fairyFront(c, fairy.anim, [fairy.piece], on, on);
+  }
+  // Derrière les joueurs, les guirlandes vivent de jour comme de nuit (NoelDeco.fairy : le programme du boîtier,
+  // les ampoules qui s'éteignent et qui brillent) ; le soir, fairyLights les rallume par-dessus la pénombre.
+  function fairyAnim(c, t) {
+    const image = scene();
+    if (!image || !window.NoelDeco) return;
+    fairy ||= buildFairy(image);
+    fairy.anim ||= window.NoelDeco.fairyBulbs(fairy.spots, 8, 1672);
+    window.NoelDeco.fairy(c, fairy.anim, t, 0, 6);
   }
 
   Maps.define({

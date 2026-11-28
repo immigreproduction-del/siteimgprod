@@ -2115,6 +2115,7 @@
   let lastCrowd = [];
   function animate(ctx, t, crowd) {
     seasonSync();
+    if (noel) onImage(ctx, (c) => fairyAnim(c, t));
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
@@ -2425,9 +2426,28 @@
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /toits-noel/.test(image?.src || "");
   let noel = false;
+  // La table et les chaises de la terrasse sont redessinées à Noël (un peu plus à droite, l'assise un peu plus bas) :
+  // on s'assoit sur celles qu'on voit, et elles repassent devant selon leur nouveau contour.
+  // [objet, clé, valeur de l'année, valeur de Noël], relevés au premier passage.
+  let swaps = null;
+  function seasonSwaps() {
+    const list = [];
+    const set = (target, values) => {
+      for (const [key, value] of Object.entries(values)) list.push([target, key, target[key], value]);
+    };
+    set(CHAIR_SEATS[0], { x1: P(1130), x2: P(1188), y1: P(790), y2: P(790) });
+    set(CHAIR_SEATS[1], { x1: P(1249), x2: P(1308), y1: P(786), y2: P(786) });
+    set(TABLE_TOP, { x1: P(1178), x2: P(1262), y1: P(757), y2: P(757) });
+    set(TABLE, { x: 1220, y: 757, shape: [[1174, 754], [1266, 754], [1266, 772], [1230, 772], [1230, 814], [1244, 828], [1196, 828], [1210, 814], [1210, 772], [1174, 772]] });
+    set(CHAIRS[0], { x: 1156, cup: 1196, shape: [[1122, 750], [1166, 750], [1168, 786], [1194, 786], [1194, 834], [1122, 834]] });
+    set(CHAIRS[1], { x: 1282, cup: 1246, shape: [[1276, 748], [1316, 748], [1316, 834], [1246, 834], [1246, 780], [1276, 780]] });
+    return list;
+  }
   function setSeason(on) {
     if (on === noel) return;
     noel = on;
+    swaps ||= seasonSwaps();
+    for (const [target, key, base, winter] of swaps) target[key] = on ? winter : base;
     // Ce qui est découpé dans l'image se refait sur la nouvelle.
     picked = null;
     snowCanvas = null;
@@ -2510,17 +2530,17 @@
     const image = place();
     if (!image) return;
     fairy ||= buildFairy(image);
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    c.globalAlpha = 1;
-    for (const spot of fairy.spots) {
-      const twinkle = 0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3);
-      glow(c, spot.x, spot.y, 12, 0.4 * on * twinkle, [255, 214, 140]);
-    }
-    c.globalCompositeOperation = "source-over";
-    c.globalAlpha = on;
-    drawPicked(c, fairy.piece);
-    c.restore();
+    fairy.anim ||= window.NoelDeco?.fairyBulbs(fairy.spots, 8, 1672);
+    window.NoelDeco?.fairyFront(c, fairy.anim, [fairy.piece], on, on);
+  }
+  // Derrière les joueurs, les guirlandes vivent de jour comme de nuit (NoelDeco.fairy : le programme du boîtier,
+  // les ampoules qui s'éteignent et qui brillent) ; le soir, fairyLights les rallume par-dessus la pénombre.
+  function fairyAnim(c, t) {
+    const image = place();
+    if (!image || !window.NoelDeco) return;
+    fairy ||= buildFairy(image);
+    fairy.anim ||= window.NoelDeco.fairyBulbs(fairy.spots, 8, 1672);
+    window.NoelDeco.fairy(c, fairy.anim, t, 0, 4);
   }
 
   Maps.define({
