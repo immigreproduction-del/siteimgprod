@@ -338,22 +338,127 @@
     ctx.restore();
   }
 
-  // Le sapin en pot (le Chalet, le Kafé) : une image déjà détourée, posée par le pied de son pot.
+  // Le sapin en pot (le Chalet, le Kafé) : une image déjà détourée (200 × 334), posée par le pied de son pot.
+  // Par-dessus, une vraie guirlande d'ampoules en festons autour du cône, qui s'allume le soir ; l'étoile
+  // rayonne, les boules renvoient la lumière, et une flaque chaude tombe au sol. Tout est en pixels de l'image.
   const POT = new Image();
   POT.src = "/assets/monde/noel/sapin.webp?v=1";
-  function potTree(ctx, item, now) {
+  const POT_W = 200, POT_H = 334;
+  // Les festons : du bord gauche au bord droit du cône, qui pendent un peu (début, creux, fin, ampoules).
+  const POT_SWAGS = [
+    [[82, 60], [98, 74], [115, 52], 4],
+    [[66, 102], [98, 124], [131, 92], 6],
+    [[50, 152], [100, 176], [151, 138], 8],
+    [[24, 214], [100, 246], [174, 204], 10],
+    [[9, 254], [100, 274], [191, 249], 11],
+  ];
+  const POT_BULBS = [];
+  for (const [[x0, y0], [cx, cy], [x1, y1], n] of POT_SWAGS) {
+    for (let k = 0; k < n; k += 1) {
+      const u = (k + 0.5) / n, v = 1 - u;
+      POT_BULBS.push({
+        x: v * v * x0 + 2 * u * v * cx + u * u * x1,
+        y: v * v * y0 + 2 * u * v * cy + u * u * y1,
+        color: Deco.BULBS[POT_BULBS.length % Deco.BULBS.length],
+        i: POT_BULBS.length,
+      });
+    }
+  }
+  // Les boules et les cloches de l'image : où la lumière se reflète (x, y, rayon).
+  const POT_SHINE = [[117, 71, 11], [68, 133, 13], [59, 160, 9], [78, 237, 15], [44, 257, 13], [139, 135, 9], [68, 205, 9], [120, 128, 4], [63, 176, 4], [112, 245, 4]];
+  const POT_STAR = [98, 17];
+
+  // Le soir dehors (l'heure réelle) : de 0 en plein jour à 1 la nuit.
+  const evening = () => clamp((0.85 - (window.WorldSky?.state?.().light ?? 1)) / 0.5, 0, 1);
+
+  // Le repère de l'image : son pied au pied du sapin, en pixels de l'image, avec le tremblement.
+  function potFrame(ctx, item, shake) {
+    const u = item.h / POT_H;
+    ctx.translate(item.x, item.y);
+    ctx.rotate(shake.turn);
+    ctx.scale(u, u);
+    ctx.translate(-POT_W / 2, -POT_H);
+  }
+
+  // Les ampoules elles-mêmes (le verre, plus vif quand il fait sombre).
+  function potBulbs(ctx, t, lit) {
+    ctx.strokeStyle = "rgba(30, 40, 24, 0.55)";
+    ctx.lineWidth = 0.9;
+    for (const [[x0, y0], [cx, cy], [x1, y1]] of POT_SWAGS) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(cx, cy, x1, y1);
+      ctx.stroke();
+    }
+    for (const b of POT_BULBS) Deco.bulb(ctx, b.x, b.y - 1, b.color, Deco.glowOf(b.i, t) * lit, 1.05);
+  }
+
+  // Leur lumière (en « lighter ») : halos, étoile, reflets sur les boules, lueur du sapin, flaque au sol.
+  function potGlow(ctx, t, strength) {
+    if (strength <= 0.02) return;
+    strength = Math.min(strength, 1.2);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const warm = ctx.createRadialGradient(100, 160, 10, 100, 160, 150);
+    warm.addColorStop(0, `rgba(255, 190, 110, ${0.16 * strength})`);
+    warm.addColorStop(1, "rgba(255, 190, 110, 0)");
+    ctx.fillStyle = warm;
+    ctx.fillRect(-50, 10, 300, 300);
+    ctx.save();
+    ctx.translate(100, POT_H - 2);
+    ctx.scale(1, 0.16);
+    const pool = ctx.createRadialGradient(0, 0, 6, 0, 0, 170);
+    pool.addColorStop(0, `rgba(255, 186, 110, ${0.3 * strength})`);
+    pool.addColorStop(1, "rgba(255, 186, 110, 0)");
+    ctx.fillStyle = pool;
+    ctx.fillRect(-170, -170, 340, 340);
+    ctx.restore();
+    for (const b of POT_BULBS) Deco.halo(ctx, b.x, b.y + 3.5, b.color, Deco.glowOf(b.i, t) * strength, 17);
+    // Les boules : un reflet coloré de la guirlande et un point blanc qui scintille.
+    POT_SHINE.forEach(([x, y, r], i) => {
+      const near = POT_BULBS[(i * 5) % POT_BULBS.length];
+      Deco.halo(ctx, x, y, near.color, (0.35 + 0.4 * Deco.glowOf(near.i, t)) * strength, r * 1.7);
+      const tw = 0.5 + 0.5 * Math.sin(t * 2.3 + i * 1.9);
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.75 * tw * strength})`;
+      ctx.beginPath();
+      ctx.arc(x - r * 0.35, y - r * 0.4, Math.max(1.1, r * 0.16), 0, TAU);
+      ctx.fill();
+    });
+    Deco.starGlow(ctx, POT_STAR[0], POT_STAR[1], 30, t, strength);
+    ctx.restore();
+  }
+
+  function potTree(ctx, item, t, now) {
     if (!POT.complete || !POT.naturalWidth) return;
     const shake = reaction(item, now);
-    const h = item.h, w = h * POT.naturalWidth / POT.naturalHeight;
+    const night = evening();
+    const w = item.h * POT_W / POT_H;
     ctx.save();
     ctx.translate(item.x, item.y);
     // Son ombre au sol, sous le pot.
     ctx.fillStyle = "rgba(20, 10, 0, 0.28)";
     ctx.beginPath();
-    ctx.ellipse(0, -1, w * 0.3, h * 0.035, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -1, w * 0.3, item.h * 0.035, 0, 0, TAU);
     ctx.fill();
-    ctx.rotate(shake.turn);
-    ctx.drawImage(POT, -w / 2, -h, w, h);
+    ctx.restore();
+    ctx.save();
+    potFrame(ctx, item, shake);
+    ctx.drawImage(POT, 0, 0, POT_W, POT_H);
+    // Le jour, la guirlande brille doucement ; le soir, à fond.
+    potBulbs(ctx, t, 0.55 + 0.45 * night);
+    potGlow(ctx, t, 0.3 + 0.9 * night);
+    ctx.restore();
+  }
+
+  // Quand la salle fait sa nuit par-dessus (minuit) : la guirlande la perce.
+  function lightPot(ctx, item, t, now, night) {
+    const shake = reaction(item, now);
+    ctx.save();
+    potFrame(ctx, item, shake);
+    ctx.globalAlpha = night;
+    potBulbs(ctx, t, 1);
+    ctx.globalAlpha = 1;
+    potGlow(ctx, t, night);
     ctx.restore();
   }
 
@@ -560,7 +665,7 @@
       if (item.kind === "pile") pile(ctx, item, now);
       else if (item.kind === "sad") sad(ctx, item, t, now);
       else if (item.kind === "cactus") cactus(ctx, item, t, now, indoor);
-      else if (item.kind === "pot") potTree(ctx, item, now);
+      else if (item.kind === "pot") potTree(ctx, item, t, now);
       else sapin(ctx, item, t, now, Boolean(outside?.cover || outside?.snowy), indoor);
     }
     const me = crowd.find((person) => person.isMe);
@@ -606,7 +711,10 @@
   function lightInside(ctx, t, now, map, night) {
     if (!on() || !map || placed.map !== map || night <= 0) return;
     for (const garland of GARLANDS[placed.id] || []) lightGarland(ctx, garland, t, night);
-    for (const item of placed.list) if (!item.kind) lightSapin(ctx, item, t, now, night);
+    for (const item of placed.list) {
+      if (!item.kind) lightSapin(ctx, item, t, now, night);
+      else if (item.kind === "pot") lightPot(ctx, item, t, now, night);
+    }
   }
 
   // ---------- Les cadeaux sur les joueurs ----------

@@ -3311,6 +3311,8 @@
         }
       });
     }
+    // Noël : le sapin et ses guirlandes percent la nuit de la salle.
+    if (dark > 0.01) window.WorldNoel?.lightInside?.(ctx, t, performance.now(), Maps.kafe, dark);
     if (partying(t)) partyShow(ctx, t);
     finaleShow(ctx, t);
     bubbles.draw(ctx, t);
