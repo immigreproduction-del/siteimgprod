@@ -919,137 +919,205 @@
   }
 
   // Le tatou : carapace à bandes, long museau, grandes oreilles ; roulé en boule quand on l'approche.
+  // Les tatous (v2) : la carapace bombée en bandes, chaque bande en volume avec son liseré clair et ses écailles, la
+  // tête en museau pointu qui renifle, une grande oreille, un œil brillant qui cligne, les joues roses, des pattes
+  // griffues qui trottinent, la queue annelée. En boule : la carapace refermée qui respire, l'oreille et le bout du
+  // museau qui dépassent, l'œil fermé.
+  const DILLO = { shell: "#c9ab98", band: "#b2907e", skin: "#b49384", dark: "#8c6e64", line: "#2a1c22" };
   function drawArmadillo(c, x, y, s, d, curl, t, moving, sniff) {
+    const F = window.Faune;
+    const K = DILLO;
     c.save();
     c.translate(x, y);
     c.scale(s * d, s);
     c.lineJoin = "round";
-    c.strokeStyle = "#2a1c22";
-    c.lineWidth = 2;
-    c.fillStyle = "rgba(80, 45, 20, .25)";
+    c.lineCap = "round";
+    // L'ombre au sol.
+    const shadow = c.createRadialGradient(0, 0, 0, 0, 0, 26);
+    shadow.addColorStop(0, "rgba(80, 45, 20, .3)");
+    shadow.addColorStop(1, "rgba(80, 45, 20, 0)");
+    c.fillStyle = shadow;
+    c.save();
+    c.scale(1, 0.2);
     c.beginPath();
-    c.ellipse(0, 0, 26, 5, 0, 0, TAU);
+    c.arc(0, 0, 26, 0, TAU);
     c.fill();
+    c.restore();
+    const ink = { ink: K.line };
     if (curl > 0.5) {
-      // En boule : immobile. La carapace à bandes qui se referme, la tête et la queue rentrées l'une contre l'autre.
-      const breath = 1 + Math.sin(t * 3) * 0.012;
+      const breath = 1 + Math.sin(t * 3) * 0.015;
       c.translate(0, -16);
       c.scale(breath, 1 / breath);
-      c.fillStyle = "#c2a898";
-      c.beginPath();
-      c.ellipse(0, 0, 19, 16.5, 0, 0, TAU);
-      c.fill();
+      // La queue, enroulée dessous.
+      const tail = new Path2D();
+      tail.moveTo(-9, 13);
+      tail.quadraticCurveTo(0, 19, 8, 13.5);
+      tail.quadraticCurveTo(0, 14, -7, 10);
+      tail.closePath();
+      F.body(c, tail, K.dark, { top: 10, bottom: 19, line: 1.8, ...ink });
+      const ball = new Path2D();
+      ball.ellipse(0, 0, 19, 16.5, 0, 0, TAU);
+      F.body(c, ball, K.shell, { top: -16.5, bottom: 16.5, line: 2.2, belly: -0.15, back: 0.12, shine: [-6, -10, 6], ...ink });
+      // Les bandes, chacune avec son liseré clair et sa rangée d'écailles.
       c.save();
-      c.clip();
-      c.fillStyle = "rgba(70, 40, 40, .28)";
-      c.beginPath();
-      c.ellipse(-3, 9, 22, 12, 0, 0, TAU);
-      c.fill();
-      c.fillStyle = "rgba(255, 240, 215, .3)";
-      c.beginPath();
-      c.ellipse(-4, -9, 10, 4.5, -0.25, 0, TAU);
-      c.fill();
-      c.strokeStyle = "rgba(60, 38, 40, .8)";
-      c.lineWidth = 1.5;
-      for (const bx of [-13, -7, -1, 5]) {
+      c.clip(ball);
+      for (const bx of [-13, -7, -1, 5, 11]) {
+        c.strokeStyle = "rgba(255, 240, 220, .45)";
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.ellipse(bx + 1.4, 0, 7, 18, 0, -Math.PI / 2, Math.PI / 2);
+        c.stroke();
+        c.strokeStyle = "rgba(70, 40, 40, .75)";
+        c.lineWidth = 1.6;
         c.beginPath();
         c.ellipse(bx, 0, 7, 18, 0, -Math.PI / 2, Math.PI / 2);
         c.stroke();
+        c.fillStyle = "rgba(90, 55, 50, .25)";
+        for (const sy of [-9, -3, 3, 9]) {
+          c.beginPath();
+          c.ellipse(bx + 3.6 + Math.abs(sy) * 0.04, sy, 1.1, 1.8, 0, 0, TAU);
+          c.fill();
+        }
       }
       c.restore();
-      c.strokeStyle = "#2a1c22";
-      c.lineWidth = 2;
+      // L'oreille et le museau qui dépassent, l'œil fermé (il dort, ou il boude).
+      c.save();
+      c.translate(10, -7);
+      c.rotate(-0.5);
+      const ear = new Path2D();
+      ear.ellipse(0, -2.5, 2.8, 5, 0, 0, TAU);
+      F.body(c, ear, K.skin, { top: -7.5, bottom: 2.5, line: 1.8, ...ink });
+      c.fillStyle = "rgba(255, 150, 160, .6)";
       c.beginPath();
-      c.ellipse(0, 0, 19, 16.5, 0, 0, TAU);
-      c.stroke();
-      // La tête, en bouclier, et l'oreille ; la queue vient se loger dessous.
-      c.fillStyle = "#a88a7e";
-      c.beginPath();
-      c.moveTo(9, -7);
-      c.quadraticCurveTo(21, -3, 17, 9);
-      c.quadraticCurveTo(10, 15, 5, 9);
-      c.quadraticCurveTo(3, 0, 9, -7);
+      c.ellipse(0.3, -2.5, 1.3, 3.2, 0, 0, TAU);
       c.fill();
-      c.stroke();
+      c.restore();
+      const snout = new Path2D();
+      snout.moveTo(12, 0);
+      snout.quadraticCurveTo(21, 1, 20, 8);
+      snout.quadraticCurveTo(15, 11, 11, 7);
+      snout.closePath();
+      F.body(c, snout, K.skin, { top: 0, bottom: 11, line: 1.8, ...ink });
+      c.fillStyle = "#ff9fae";
       c.beginPath();
-      c.ellipse(9, -8, 2.6, 4.6, -0.5, 0, TAU);
+      c.arc(19.4, 7.4, 1.5, 0, TAU);
       c.fill();
-      c.stroke();
-      c.fillStyle = "#8c6e64";
-      c.beginPath();
-      c.moveTo(-8, 15);
-      c.quadraticCurveTo(0, 18, 6, 13);
-      c.quadraticCurveTo(0, 13, -6, 11);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      c.fillStyle = "#1a1018";
-      c.beginPath();
-      c.arc(12, 2, 1.3, 0, TAU);
-      c.fill();
+      F.eye(c, 13.5, 1.5, 1.8, { blink: 1, ink: K.line });
+      F.blush(c, 14.5, 5.5, 2.4, 1.4, 0.5);
       c.restore();
       return;
     }
-    const step = moving ? Math.sin(t * 14) : 0;
-    // Les pattes.
-    c.fillStyle = "#8c6e64";
-    for (const [lx, ph] of [[-12, 0], [10, Math.PI]]) {
+    const step = moving ? t * 14 : 0;
+    // Une patte : une jambe courte qui trotte, le pied et ses griffes.
+    const leg = (lx, ph, color) => {
+      const k = moving ? Math.sin(step + ph) : 0;
+      const lift = moving ? Math.max(0, -Math.cos(step + ph)) * 2.2 : 0;
+      c.save();
+      c.translate(lx + k * 2.4, -lift);
+      const limb = new Path2D();
+      limb.moveTo(-3.6, -9);
+      limb.quadraticCurveTo(-4.2, -2, -3.4, 0);
+      limb.lineTo(4, 0);
+      limb.quadraticCurveTo(4.4, -3, 3.4, -9);
+      limb.closePath();
+      F.body(c, limb, color, { top: -9, bottom: 0, line: 1.8, belly: 0.15, ...ink });
+      c.strokeStyle = K.line;
+      c.lineWidth = 1;
+      for (const cx of [1.4, 3, 4.6]) {
+        c.beginPath();
+        c.moveTo(cx, -0.4);
+        c.lineTo(cx + 1.3, 0.5);
+        c.stroke();
+      }
+      c.restore();
+    };
+    leg(-8, Math.PI, K.dark);
+    leg(14, 0, K.dark);
+    // La queue annelée, qui se balance un peu en marchant.
+    const sway = moving ? Math.sin(step * 0.5) * 1.5 : Math.sin(t * 1.3) * 0.8;
+    const tail = new Path2D();
+    tail.moveTo(-21, -13);
+    tail.quadraticCurveTo(-33, -11, -41, -3 + sway);
+    tail.quadraticCurveTo(-32, -5, -21, -7);
+    tail.closePath();
+    F.body(c, tail, K.band, { top: -13, bottom: -3, line: 1.8, belly: 0.2, ...ink });
+    c.save();
+    c.clip(tail);
+    c.strokeStyle = "rgba(70, 40, 40, .55)";
+    c.lineWidth = 1.1;
+    for (const rx of [-26, -30, -34, -37.5]) {
       c.beginPath();
-      c.ellipse(lx + Math.sin(t * 14 + ph) * 2 * (moving ? 1 : 0), -3, 4, 5, 0, 0, TAU);
-      c.fill();
+      c.moveTo(rx, -14);
+      c.lineTo(rx - 1, -2);
       c.stroke();
     }
-    // La queue.
-    c.beginPath();
-    c.moveTo(-22, -10);
-    c.quadraticCurveTo(-34, -8, -40, -2 + step);
-    c.lineWidth = 3.4;
-    c.stroke();
-    c.lineWidth = 2;
-    // La carapace.
-    c.fillStyle = "#c2a898";
-    c.beginPath();
-    c.moveTo(-24, -6);
-    c.bezierCurveTo(-24, -30, 18, -32, 20, -8);
-    c.quadraticCurveTo(0, -3, -24, -6);
-    c.fill();
-    c.stroke();
-    c.save();
-    c.clip();
-    c.fillStyle = "rgba(90, 60, 55, .22)";
-    c.fillRect(-26, -32, 14, 30);
-    c.fillRect(8, -32, 14, 30);
-    c.fillStyle = "rgba(255, 240, 215, .22)";
-    c.beginPath();
-    c.ellipse(-2, -23, 15, 3, 0, 0, TAU);
-    c.fill();
     c.restore();
-    c.strokeStyle = "rgba(70, 45, 45, .65)";
+    // La carapace : le dôme en volume, ses bandes (chacune son liseré clair et ses écailles), le bord festonné.
+    const shell = new Path2D();
+    shell.moveTo(-24, -6);
+    shell.bezierCurveTo(-25, -31, 19, -33, 21, -8);
+    shell.quadraticCurveTo(15, -5, 10, -6.5);
+    shell.quadraticCurveTo(5, -4, 0, -5.5);
+    shell.quadraticCurveTo(-5, -4, -10, -5.5);
+    shell.quadraticCurveTo(-17, -4, -24, -6);
+    shell.closePath();
+    F.body(c, shell, K.shell, { top: -30, bottom: -4, line: 2.2, belly: -0.18, back: 0.14, shine: [-6, -24, 8], ...ink });
+    c.save();
+    c.clip(shell);
+    c.fillStyle = "rgba(90, 60, 55, .18)";
+    c.fillRect(-26, -32, 11, 30);
+    c.fillRect(12, -32, 11, 30);
     for (let i = -10; i <= 6; i += 4) {
+      const top = -26 + Math.abs(i) * 0.12;
+      c.strokeStyle = "rgba(255, 240, 220, .45)";
+      c.lineWidth = 1.3;
       c.beginPath();
-      c.moveTo(i, -26 + Math.abs(i) * 0.12);
+      c.moveTo(i + 1.3, top);
+      c.quadraticCurveTo(i + 3.3, -15, i + 1.3, -5);
+      c.stroke();
+      c.strokeStyle = "rgba(70, 45, 45, .7)";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(i, top);
       c.quadraticCurveTo(i + 2, -15, i, -5);
       c.stroke();
+      c.fillStyle = "rgba(90, 55, 50, .22)";
+      for (const sy of [-21, -15, -9]) {
+        c.beginPath();
+        c.ellipse(i + 2.4, sy, 0.9, 1.6, 0, 0, TAU);
+        c.fill();
+      }
     }
-    // La tête, le museau qui renifle, l'oreille.
+    c.restore();
+    leg(-13, 0, K.skin);
+    leg(9, Math.PI, K.skin);
+    // La tête : le museau pointu qui renifle, la grande oreille, l'œil qui cligne, la joue rose, le bout du nez.
     const nose = sniff ? Math.sin(t * 18) * 1.5 : 0;
-    c.strokeStyle = "#2a1c22";
-    c.fillStyle = "#a88a7e";
+    const bob = moving ? Math.sin(step * 2) * 0.5 : 0;
+    c.save();
+    c.translate(0, bob);
+    const ear = new Path2D();
+    ear.ellipse(19.5, -21, 3.8, 6.5, -0.3, 0, TAU);
+    F.body(c, ear, K.skin, { top: -27.5, bottom: -14.5, line: 1.8, ...ink });
+    c.fillStyle = "rgba(255, 150, 160, .6)";
     c.beginPath();
-    c.moveTo(16, -16);
-    c.quadraticCurveTo(28, -18, 36 + nose, -8);
-    c.quadraticCurveTo(26, -4, 16, -7);
-    c.closePath();
+    c.ellipse(20, -21, 1.9, 4.5, -0.3, 0, TAU);
     c.fill();
-    c.stroke();
+    const head = new Path2D();
+    head.moveTo(15, -17);
+    head.bezierCurveTo(22, -21, 29, -16, 36 + nose, -9.5);
+    head.quadraticCurveTo(37.5 + nose, -7, 35 + nose, -6.5);
+    head.bezierCurveTo(28, -4, 20, -3.5, 15, -7);
+    head.closePath();
+    F.body(c, head, K.skin, { top: -19, bottom: -4, line: 2, belly: 0.25, shine: [21, -16, 3], ...ink });
+    c.fillStyle = "#ff9fae";
     c.beginPath();
-    c.ellipse(20, -20, 3.5, 6, -0.3, 0, TAU);
+    c.arc(36 + nose, -8.2, 1.6, 0, TAU);
     c.fill();
-    c.stroke();
-    c.fillStyle = "#1a1018";
-    c.beginPath();
-    c.arc(24, -13, 1.6, 0, TAU);
-    c.fill();
+    const blink = (t * 0.3) % 1 < 0.04 ? 1 : 0;
+    F.eye(c, 24, -12.5, 2.3, { look: [0.6, 0], blink, ink: K.line });
+    F.blush(c, 25, -8, 2.8, 1.6, 0.5);
+    c.restore();
     c.restore();
   }
 

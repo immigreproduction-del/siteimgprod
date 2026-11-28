@@ -796,39 +796,110 @@
     const x = 1010;
     const y = 916;
     const awake = train && train.state !== "depart" && train.phase < T.stop + 4;
+    // Le chien (v2) : couché en boule, le ventre qui se soulève, la tête posée sur les pattes avant, l'oreille
+    // tombante ; il ouvre un œil (et remue la queue) quand le train arrive.
+    const F = window.Faune;
+    const LINE = "#2a1712";
+    const FUR = "#b07c42";
+    const ink = { ink: LINE };
+    const breath = Math.sin(t * 1.6);
     c.save();
     c.translate(x, y);
-    c.fillStyle = "#a8743c";
-    c.strokeStyle = "#2a1712";
-    c.lineWidth = 2.4;
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    const shadow = c.createRadialGradient(0, 12, 0, 0, 12, 50);
+    shadow.addColorStop(0, "rgba(30, 15, 10, .35)");
+    shadow.addColorStop(1, "rgba(30, 15, 10, 0)");
+    c.fillStyle = shadow;
+    c.save();
+    c.scale(1, 0.18);
     c.beginPath();
-    c.ellipse(0, 0, 34, 14 + Math.sin(t * 1.6) * 1.4, 0, 0, TAU);
+    c.arc(-8, 12 / 0.18, 56, 0, TAU);
     c.fill();
-    c.stroke();
+    c.restore();
+    // La queue, qui bat quand il est réveillé.
+    const wag = Math.sin(t * (awake ? 12 : 1)) * (awake ? 6 : 2);
+    const tail = new Path2D();
+    tail.moveTo(30, -2);
+    tail.quadraticCurveTo(44, -12 + wag, 53, -6 + wag * 0.6);
+    tail.quadraticCurveTo(46, -4 + wag * 0.4, 31, 5);
+    tail.closePath();
+    F.body(c, tail, "#9a6a36", { top: -14, bottom: 5, line: 2.2, ...ink });
+    c.fillStyle = "#f2dcb4";
     c.beginPath();
-    c.ellipse(-34, 2, 15, 11, 0, 0, TAU);
+    c.ellipse(51, -6 + wag * 0.6, 3, 2.2, 0.3, 0, TAU);
     c.fill();
-    c.stroke();
-    c.fillStyle = "#6a4426";
+    // Le corps couché : le dos rond, la patte arrière repliée, le ventre clair.
+    const torso = new Path2D();
+    torso.moveTo(-26, 10);
+    torso.bezierCurveTo(-30, -6, -14, -15 - breath * 1.4, 4, -15 - breath * 1.4);
+    torso.bezierCurveTo(24, -15 - breath, 36, -6, 34, 4);
+    torso.bezierCurveTo(33, 12, 22, 14, 8, 14);
+    torso.lineTo(-20, 14);
+    torso.bezierCurveTo(-24, 14, -26, 12, -26, 10);
+    torso.closePath();
+    F.body(c, torso, FUR, { top: -16, bottom: 14, line: 2.4, belly: 0.3, back: -0.12, shine: [2, -11, 6], ...ink });
+    c.save();
+    c.clip(torso);
+    c.fillStyle = "rgba(90, 50, 20, .35)";
     c.beginPath();
-    c.ellipse(-30, -6, 6, 10, 0.6, 0, TAU);
+    c.ellipse(6, -14, 9, 5, 0.1, 0, TAU);
     c.fill();
-    c.strokeStyle = "#2a1712";
-    c.beginPath();
-    if (awake) {
-      c.fillStyle = "#fff";
-      c.arc(-40, 0, 3, 0, TAU);
-      c.fill();
-    } else {
-      c.moveTo(-44, 0);
-      c.lineTo(-37, 0);
-      c.stroke();
+    c.restore();
+    const thigh = new Path2D();
+    thigh.moveTo(12, 12);
+    thigh.bezierCurveTo(10, -2, 28, -6, 30, 6);
+    thigh.bezierCurveTo(31, 12, 26, 14, 20, 14);
+    thigh.closePath();
+    F.body(c, thigh, FUR, { top: -4, bottom: 14, line: 2, belly: 0.25, ...ink });
+    const foot = new Path2D();
+    foot.ellipse(8, 12.5, 7, 3.4, 0, 0, TAU);
+    F.body(c, foot, "#c99a62", { top: 9, bottom: 16, line: 2, ...ink });
+    // Les pattes avant, allongées devant ; la tête posée dessus.
+    for (const [px, col] of [[-50, "#9a6a36"], [-44, "#c99a62"]]) {
+      const paw = new Path2D();
+      paw.moveTo(-20, 8);
+      paw.lineTo(px + 4, 9);
+      paw.quadraticCurveTo(px - 2, 12, px + 3, 15);
+      paw.lineTo(-18, 15);
+      paw.closePath();
+      F.body(c, paw, col, { top: 8, bottom: 15, line: 2, ...ink });
     }
-    // La queue, qui bat quand quelqu'un est tout près.
+    c.save();
+    c.translate(-30, 0 + breath * 0.5);
+    c.scale(1.3, 1.3);
+    const head = new Path2D();
+    head.moveTo(10, -6);
+    head.bezierCurveTo(8, -15, -6, -15, -10, -9);
+    head.bezierCurveTo(-14, -5, -20, -4, -21, 1);
+    head.bezierCurveTo(-22, 6, -16, 8, -8, 8);
+    head.bezierCurveTo(4, 8, 13, 5, 10, -6);
+    head.closePath();
+    F.body(c, head, FUR, { top: -14, bottom: 8, line: 2.4, belly: 0.3, shine: [-2, -10, 3.5], ...ink });
+    // Le museau clair et la truffe.
+    c.fillStyle = "rgba(245, 225, 190, .85)";
     c.beginPath();
-    c.moveTo(32, -4);
-    c.quadraticCurveTo(46, -16 + Math.sin(t * (awake ? 12 : 1)) * 6, 52, -8);
-    c.stroke();
+    c.ellipse(-15, 3, 6, 3.6, 0.1, 0, TAU);
+    c.fill();
+    c.fillStyle = LINE;
+    c.beginPath();
+    c.ellipse(-20, 0.5, 2.6, 2, 0, 0, TAU);
+    c.fill();
+    c.fillStyle = "rgba(255, 255, 255, .6)";
+    c.beginPath();
+    c.arc(-20.6, -0.3, 0.8, 0, TAU);
+    c.fill();
+    F.eye(c, -7, -4, 2.8, { look: [-0.5, 0], blink: awake ? 0 : 1, ink: LINE });
+    F.blush(c, -9, 2.5, 3, 1.7, 0.45);
+    // L'oreille tombante, plus sombre.
+    const ear = new Path2D();
+    ear.moveTo(0, -12);
+    ear.bezierCurveTo(8, -14, 10, -4, 7, 4);
+    ear.bezierCurveTo(5, 7, 1, 6, 1, 2);
+    ear.bezierCurveTo(1, -4, -1, -8, 0, -12);
+    ear.closePath();
+    F.body(c, ear, "#6a4426", { top: -14, bottom: 7, line: 2, ...ink });
+    c.restore();
     c.restore();
     if (!awake && Math.floor(t / 4) !== Math.floor((t - 0.02) / 4)) {
       zzz.push({ at: t });
