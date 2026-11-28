@@ -290,6 +290,9 @@
       shopsLit: CAFE_SHOPS.map((rect) => glass(rect, SHOP)).filter(Boolean),
       windows: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map((rect) => pickPixels(image, rect, UNLIT, (r, g, b) => [r * 0.13, g * 0.15, b * 0.3 + 26])).filter(Boolean),
       shops: CAFE_SHOPS.map((rect) => pickPixels(image, rect, SHOP, (r, g, b) => [r * 0.3, g * 0.2, b * 0.16])).filter(Boolean),
+      // La veilleuse du Kafé (passé minuit) : toute la salle peinte, retonnée, puis le reste de la vitre et la porte.
+      roomCosy: pickPixels(image, COSY.room, () => true, cosyTone),
+      shopsCosy: CAFE_SHOPS.map((rect) => pickPixels(image, rect, SHOP, cosyTone)).filter(Boolean),
       tv: pickPixels(image, TV, GLASS, (r, g) => [90 + (g - 212) * 0.8, 170 + (g - 212) * 0.6, 255]),
       lampGlass: pickPixels(image, [1448, 562, 46, 44], GLASS),
       lampOff: pickPixels(image, [1448, 562, 46, 44], GLASS, (r, g, b) => [r * 0.42, g * 0.4, b * 0.5]),
@@ -1932,152 +1935,31 @@
 
   // Peint après le voile de la nuit : le champ de lumière, le projecteur, puis les sources, nettes.
   let nightOn = 0;
-  // La vitrine du Kafé la nuit : passé minuit, il n'est plus en plein feu mais en veilleuse cosy. Les deux
-  // suspensions restent allumées, douces, avec leur cône de lumière ambrée, une bougie tremble sur chaque table du
-  // fond, la salle baigne dans un orangé tamisé, la vitre garde un reflet, et une flaque de lumière chaude se pose sur
-  // la terrasse. Toute la nuit (dès le soir), une guirlande de petites ampoules pend sous le store.
-  const COSY = {
-    lamps: [[1177.5, 703], [1243.5, 703]],
-    candles: [[1166, 736], [1252, 736]],
-    door: [1352, 720],
-    garland: { x1: 1146, x2: 1290, y: 675, sag: 6, swags: 2, bulbs: 13 },
-  };
-  let cosyCanvas = null;
+  // La vitrine du Kafé la nuit : passé minuit, il passe en veilleuse. On garde la salle peinte de l'illustration
+  // (les deux suspensions, les tables, le mur), seulement retonnée en lumière tamisée : l'ombre en brun chaud, le mur
+  // en ambre, les abat-jour qui restent clairs. Un halo doux sous chaque lampe, et un peu de lumière chaude qui
+  // déborde sur la terrasse.
+  const COSY = { lamps: [[1177.5, 708], [1243.5, 708]], room: [1152, 674, 132, 68] };
+  function cosyTone(r, g, b) {
+    const k = clamp(((0.3 * r + 0.59 * g + 0.11 * b) / 255 - 0.5) / 0.45, 0, 1);
+    const mix = (c1, c2, u) => [0, 1, 2].map((n) => c1[n] + (c2[n] - c1[n]) * u);
+    if (k < 0.55) return mix([58, 22, 16], [170, 78, 34], k / 0.55);
+    if (k < 0.95) return mix([170, 78, 34], [255, 196, 118], (k - 0.55) / 0.4);
+    return mix([255, 196, 118], [255, 236, 190], clamp((k - 0.95) / 0.05, 0, 1));
+  }
   function cafeCosy(c, t, on, deep) {
-    const glass = picked?.shopsLit?.[0];
-    if (deep > 0.01 && glass) {
-      const k = glass.canvas.width / glass.w;
-      if (!cosyCanvas) cosyCanvas = document.createElement("canvas");
-      const g = cosyCanvas.getContext("2d");
-      if (cosyCanvas.width !== glass.canvas.width || cosyCanvas.height !== glass.canvas.height) {
-        cosyCanvas.width = glass.canvas.width;
-        cosyCanvas.height = glass.canvas.height;
-      }
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalCompositeOperation = "source-over";
-      g.clearRect(0, 0, cosyCanvas.width, cosyCanvas.height);
-      g.setTransform(k, 0, 0, k, -glass.x * k, -glass.y * k);
-      // La salle, tamisée : du miel en haut, plus sombre en bas.
-      const room = g.createLinearGradient(0, glass.y, 0, glass.y + glass.h);
-      room.addColorStop(0, "rgba(150, 78, 30, .78)");
-      room.addColorStop(0.55, "rgba(118, 56, 24, .8)");
-      room.addColorStop(1, "rgba(70, 30, 16, .85)");
-      g.fillStyle = room;
-      g.fillRect(glass.x, glass.y, glass.w, glass.h);
-      g.globalCompositeOperation = "lighter";
-      // Les suspensions : le cône de lumière, puis l'abat-jour qui luit.
-      COSY.lamps.forEach(([x, y], i) => {
-        const breathe = 0.92 + 0.08 * Math.sin(t * 0.8 + i * 2);
-        const cone = g.createLinearGradient(0, y, 0, y + 48);
-        cone.addColorStop(0, `rgba(255, 170, 80, ${0.42 * breathe})`);
-        cone.addColorStop(1, "rgba(255, 140, 60, 0)");
-        g.fillStyle = cone;
-        g.beginPath();
-        g.moveTo(x - 9, y + 4);
-        g.lineTo(x + 9, y + 4);
-        g.lineTo(x + 30, y + 52);
-        g.lineTo(x - 30, y + 52);
-        g.closePath();
-        g.fill();
-        glow(g, x, y + 2, 34, 0.45 * breathe, [255, 180, 90]);
-      });
-      // Les abat-jour eux-mêmes, allumés de l'intérieur (le fil au-dessus, le bord du bas plus clair).
-      g.globalCompositeOperation = "source-over";
-      COSY.lamps.forEach(([x], i) => {
-        const breathe = 0.92 + 0.08 * Math.sin(t * 0.8 + i * 2);
-        g.strokeStyle = "rgba(40, 20, 20, .8)";
-        g.lineWidth = 1;
-        g.beginPath();
-        g.moveTo(x, glass.y);
-        g.lineTo(x, 693);
-        g.stroke();
-        const shade = new Path2D();
-        shade.moveTo(x - 11, 692.5);
-        shade.lineTo(x + 11, 692.5);
-        shade.lineTo(x + 15.5, 710.5);
-        shade.quadraticCurveTo(x, 712.5, x - 15.5, 710.5);
-        shade.closePath();
-        const fill = g.createLinearGradient(0, 692, 0, 711);
-        fill.addColorStop(0, `rgba(255, 214, 120, ${0.95 * breathe})`);
-        fill.addColorStop(1, `rgba(255, 244, 200, ${breathe})`);
-        g.fillStyle = fill;
-        g.fill(shade);
-        g.lineWidth = 1.2;
-        g.strokeStyle = "rgba(60, 28, 18, .85)";
-        g.stroke(shade);
-        g.fillStyle = "rgba(255, 252, 230, .9)";
-        g.beginPath();
-        g.ellipse(x, 710.8, 13.5, 1.6, 0, 0, TAU);
-        g.fill();
-      });
-      g.globalCompositeOperation = "lighter";
-      // Une bougie sur chaque table, qui tremble.
-      COSY.candles.forEach(([x, y], i) => {
-        const flicker = 0.75 + 0.15 * Math.sin(t * 9 + i * 3) + 0.1 * Math.sin(t * 23 + i);
-        glow(g, x, y, 22, 0.4 * flicker, [255, 150, 60]);
-        glow(g, x, y - 1, 4, 0.95 * flicker, [255, 230, 160]);
-      });
-      // Le reflet de la vitre : une bande claire en biais.
-      g.globalCompositeOperation = "source-over";
-      g.fillStyle = "rgba(255, 230, 200, .07)";
-      g.beginPath();
-      g.moveTo(glass.x + 18, glass.y);
-      g.lineTo(glass.x + 40, glass.y);
-      g.lineTo(glass.x + 12, glass.y + glass.h);
-      g.lineTo(glass.x - 10, glass.y + glass.h);
-      g.closePath();
-      g.fill();
-      // Seulement sur la vitre (le cadre, le store et la terrasse restent devant).
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalCompositeOperation = "destination-in";
-      g.drawImage(glass.canvas, 0, 0);
-      c.save();
-      c.globalAlpha = on * deep;
-      c.drawImage(cosyCanvas, glass.x, glass.y, glass.w, glass.h);
-      // La lumière qui déborde : la petite vitre de la porte, et une flaque chaude sur la terrasse.
-      c.globalCompositeOperation = "screen";
-      glow(c, COSY.door[0], COSY.door[1], 18, 0.35, [255, 170, 80]);
-      c.save();
-      c.translate(1218, 792);
-      c.scale(1, 0.28);
-      glow(c, 0, 0, 96, 0.3, [255, 170, 90]);
-      c.restore();
-      glow(c, 1218, 712, 90, 0.16, [255, 160, 80]);
-      c.restore();
-    }
-    // La guirlande sous le store : un fil qui pend en deux festons, des ampoules chaudes qui scintillent doucement.
-    const { x1, x2, y, sag, swags, bulbs } = COSY.garland;
-    const at = (u) => {
-      const local = (u * swags) % 1;
-      return [x1 + (x2 - x1) * u, y + Math.sin(local * Math.PI) * sag];
-    };
+    if (deep < 0.01 || !picked) return;
     c.save();
-    c.globalAlpha = on;
-    c.strokeStyle = "rgba(30, 20, 30, .8)";
-    c.lineWidth = 0.9;
-    c.beginPath();
-    for (let i = 0; i <= 40; i += 1) {
-      const [x, yy] = at(i / 40);
-      if (i) c.lineTo(x, yy);
-      else c.moveTo(x, yy);
-    }
-    c.stroke();
-    const colors = [[255, 196, 92], [255, 150, 120], [255, 220, 140]];
-    for (let i = 0; i < bulbs; i += 1) {
-      const u = (i + 0.5) / bulbs;
-      const [x, yy] = at(u);
-      const twinkle = 0.75 + 0.25 * Math.sin(t * 1.7 + i * 2.3);
-      const [r, gr, b] = colors[i % colors.length];
-      c.globalCompositeOperation = "screen";
-      glow(c, x, yy + 2.4, 9, 0.5 * twinkle, [r, gr, b]);
-      c.globalCompositeOperation = "source-over";
-      c.fillStyle = `rgb(${r}, ${Math.min(255, gr + 30)}, ${Math.min(255, b + 50)})`;
-      c.beginPath();
-      c.ellipse(x, yy + 2.4, 1.5, 1.9, 0, 0, TAU);
-      c.fill();
-      c.fillStyle = "rgba(30, 20, 30, .9)";
-      c.fillRect(x - 0.8, yy, 1.6, 1);
-    }
+    c.globalAlpha = on * deep;
+    drawPicked(c, picked.roomCosy);
+    picked.shopsCosy.forEach((piece) => drawPicked(c, piece));
+    c.globalCompositeOperation = "screen";
+    COSY.lamps.forEach(([x, y], i) => glow(c, x, y, 36, 0.22 * (0.94 + 0.06 * Math.sin(t * 0.8 + i * 2)), [255, 190, 110]));
+    c.save();
+    c.translate(1218, 792);
+    c.scale(1, 0.28);
+    glow(c, 0, 0, 96, 0.22, [255, 170, 90]);
+    c.restore();
     c.restore();
   }
 
