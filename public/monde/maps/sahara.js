@@ -337,8 +337,14 @@
       }
     }
   }
+  // Le scorpion (v2) : la carapace en anneaux en volume, huit pattes articulées qui trottinent, deux grosses pinces
+  // qui claquent, la queue en perles qui se balance et pique, l'aiguillon doré, deux yeux brillants et les joues roses.
   function drawScorpion(ctx, sc, t, strike) {
+    const F = window.Faune;
     const sink = (1 - sc.rise) * 16;
+    const ink = "#2a1408";
+    const SHELL = "#7a4520";
+    const opts = (top, bottom, extra = {}) => ({ top, bottom, line: 1.5, belly: 0.3, back: -0.15, ink, ...extra });
     ctx.save();
     // Sous le sable, rien ne se voit.
     ctx.beginPath();
@@ -347,57 +353,70 @@
     ctx.translate(sc.x, sc.y + sink);
     ctx.scale(sc.d, 1);
     const step = sc.moving ? t * 16 : 0;
-    const ink = "#2a1408";
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    // Les pattes.
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.6;
+    // Les pattes : deux segments, la couleur dans un trait d'encre.
     for (let k = 0; k < 4; k++) {
       const lx = -6 + k * 4;
       const lift = Math.sin(step + k * 1.6) * 1.5;
       for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(lx, -4);
-        ctx.lineTo(lx + side * 2 + 2, -6 + lift * side);
-        ctx.lineTo(lx + side * 4 + 3, 0);
-        ctx.stroke();
+        const leg = new Path2D();
+        leg.moveTo(lx, -4);
+        leg.lineTo(lx + side * 2 + 2, -6.5 + lift * side);
+        leg.lineTo(lx + side * 4 + 3, 0);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2.6;
+        ctx.stroke(leg);
+        ctx.strokeStyle = side > 0 ? "#9a5e2c" : "#6a3a18";
+        ctx.lineWidth = 1.1;
+        ctx.stroke(leg);
       }
     }
-    // Le corps.
-    ctx.fillStyle = "#6b3a17";
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.ellipse(0, -5, 10, 4.2, 0, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#8a5124";
-    ctx.beginPath();
-    ctx.ellipse(-1, -6.5, 6, 1.6, 0, 0, TAU);
-    ctx.fill();
-    // Les pinces, qui s'ouvrent et se ferment.
+    // Les pinces : le bras, puis la pince en volume qui s'ouvre.
     const snap = 0.3 + 0.3 * Math.sin(t * 5 + sc.x);
     for (const side of [-1, 1]) {
       ctx.save();
       ctx.translate(9, -5 + side * 2);
       ctx.rotate(side * 0.35);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(7, side * 1.5);
-      ctx.stroke();
-      ctx.fillStyle = "#6b3a17";
-      ctx.beginPath();
-      ctx.ellipse(9, side * 1.5, 3.4, 2.2, 0, 0, TAU);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(11, side * 1.5);
-      ctx.lineTo(14, side * 1.5 + side * snap * 3);
-      ctx.stroke();
+      const arm = new Path2D();
+      arm.moveTo(0, 0);
+      arm.lineTo(6.5, side * 1.5);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3.4;
+      ctx.stroke(arm);
+      ctx.strokeStyle = SHELL;
+      ctx.lineWidth = 1.8;
+      ctx.stroke(arm);
+      const claw = new Path2D();
+      claw.ellipse(9.2, side * 1.5, 3.6, 2.4, 0, 0, TAU);
+      F.body(ctx, claw, SHELL, opts(side * 1.5 - 2.4, side * 1.5 + 2.4, { shine: [8.4, side * 1.5 - 1.1, 1] }));
+      const finger = new Path2D();
+      finger.moveTo(11.5, side * 1.5 - 0.6);
+      finger.quadraticCurveTo(14, side * 1.5 + side * snap * 1.5, 14.6, side * 1.5 + side * snap * 3);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.stroke(finger);
+      ctx.strokeStyle = "#9a5e2c";
+      ctx.lineWidth = 1.1;
+      ctx.stroke(finger);
       ctx.restore();
     }
-    // La queue en crochet, qui se balance et frappe quand il pique.
+    // Le corps : la carapace bombée, ses anneaux, un reflet.
+    const shell = new Path2D();
+    shell.ellipse(0, -5, 10, 4.4, 0, 0, TAU);
+    F.body(ctx, shell, SHELL, opts(-9.4, -0.6, { shine: [-2, -7.6, 2.6] }));
+    ctx.save();
+    ctx.clip(shell);
+    ctx.strokeStyle = "rgba(42, 20, 8, .45)";
+    ctx.lineWidth = 0.8;
+    for (const rx of [-5, -1.5, 2]) {
+      ctx.beginPath();
+      ctx.moveTo(rx, -10);
+      ctx.quadraticCurveTo(rx + 1.3, -5, rx, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // La queue en perles : chaque anneau en volume, de la base à l'aiguillon.
     const hit = t - strike < 0.35 ? Math.sin(((t - strike) / 0.35) * Math.PI) : 0;
     const sway = Math.sin(t * 2.3 + sc.x * 0.1) * 0.12;
     const pts = [];
@@ -410,28 +429,23 @@
       px += Math.cos(a) * 4.2;
       py += Math.sin(a) * 4.2;
     }
-    ctx.lineWidth = 4.2;
-    ctx.strokeStyle = ink;
-    ctx.beginPath();
-    pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.stroke();
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = "#8a5124";
-    ctx.stroke();
-    ctx.fillStyle = "#e0b04a";
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    ctx.lineTo(px + Math.cos(a + 1.2) * 5, py + Math.sin(a + 1.2) * 5);
-    ctx.lineTo(px + Math.cos(a) * 3, py + Math.sin(a) * 3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Deux petits yeux.
-    ctx.fillStyle = "#ffe9a0";
-    ctx.fillRect(6, -8, 1.4, 1.4);
-    ctx.fillRect(3.6, -8.4, 1.4, 1.4);
+    pts.forEach(([x, y], k) => {
+      const r = 2.6 - k * 0.12;
+      const bead = new Path2D();
+      bead.arc(x, y, r, 0, TAU);
+      F.body(ctx, bead, k % 2 ? "#8a5124" : SHELL, opts(y - r, y + r, { line: 1.3, rim: false, shine: [x - r * 0.35, y - r * 0.4, r * 0.4] }));
+    });
+    // L'aiguillon doré.
+    const sting = new Path2D();
+    sting.moveTo(px - Math.cos(a) * 3, py - Math.sin(a) * 3);
+    sting.lineTo(px + Math.cos(a + 1.2) * 5, py + Math.sin(a + 1.2) * 5);
+    sting.lineTo(px + Math.cos(a) * 3, py + Math.sin(a) * 3);
+    sting.closePath();
+    F.body(ctx, sting, "#e0b04a", opts(py - 4, py + 4, { line: 1.3, rim: false }));
+    // Deux yeux brillants, les joues roses.
+    F.eye(ctx, 6.2, -7.4, 1.25, { look: [0.6, 0], blink: (t * 0.4 + sc.x * 0.01) % 1 < 0.05 ? 1 : 0, ink });
+    F.eye(ctx, 3.4, -7.8, 1.1, { look: [0.6, 0], blink: (t * 0.4 + sc.x * 0.01) % 1 < 0.05 ? 1 : 0, ink });
+    F.blush(ctx, 6.4, -4.6, 1.8, 1, 0.5);
     ctx.restore();
   }
 

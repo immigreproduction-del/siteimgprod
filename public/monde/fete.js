@@ -334,39 +334,77 @@
     ctx.restore();
   }
 
-  // Chauve-souris en vol, ailes de -1 (en bas) à 1 (en haut).
+  // Chauve-souris en vol (v2), ailes de -1 (en bas) à 1 (en haut) : la membrane violette tendue sur ses doigts, le
+  // corps rond en volume, les grandes oreilles, deux yeux brillants, deux petits crocs, les joues roses.
+  const BAT = { wing: "#3a2650", body: "#4a3266", ink: "#160c20" };
   function bat(ctx, x, y, size, flap, rim = null) {
+    const F = window.Faune;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(size / 20, size / 20);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     const tip = -10 * flap;
-    ctx.beginPath();
     for (const side of [-1, 1]) {
-      ctx.moveTo(side * 3, -2);
-      ctx.quadraticCurveTo(side * 12, tip - 4, side * 21, tip);
-      ctx.quadraticCurveTo(side * 18, tip * 0.6 + 2, side * 15.5, tip * 0.6 + 6);
-      ctx.quadraticCurveTo(side * 12.5, tip * 0.35 + 2, side * 9.5, tip * 0.35 + 6);
-      ctx.quadraticCurveTo(side * 6, 1, side * 3, 4);
+      const wing = new Path2D();
+      wing.moveTo(side * 3, -2);
+      wing.quadraticCurveTo(side * 12, tip - 4, side * 21, tip);
+      wing.quadraticCurveTo(side * 18, tip * 0.6 + 2, side * 15.5, tip * 0.6 + 6);
+      wing.quadraticCurveTo(side * 12.5, tip * 0.35 + 2, side * 9.5, tip * 0.35 + 6);
+      wing.quadraticCurveTo(side * 6, 1, side * 3, 4);
+      wing.closePath();
+      F.body(ctx, wing, BAT.wing, { top: Math.min(tip, -4), bottom: 6, line: 1.4, belly: 0.2, back: -0.1, rim: false, ink: BAT.ink });
+      // Les doigts sous la membrane.
+      ctx.strokeStyle = "rgba(190, 160, 255, .45)";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(side * 4, -1);
+      ctx.quadraticCurveTo(side * 11, tip * 0.5 - 2, side * 20, tip + 0.5);
+      ctx.moveTo(side * 6, 0);
+      ctx.lineTo(side * 15.5, tip * 0.6 + 5);
+      ctx.moveTo(side * 5, 1.5);
+      ctx.lineTo(side * 9.5, tip * 0.35 + 5);
+      ctx.stroke();
+      if (rim) {
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = rim;
+        ctx.stroke(wing);
+      }
+    }
+    // Les oreilles, puis le corps.
+    for (const side of [-1, 1]) {
+      const ear = new Path2D();
+      ear.moveTo(side * 1, -3);
+      ear.lineTo(side * 3.6, -9);
+      ear.lineTo(side * 4, -2.4);
+      ear.closePath();
+      F.body(ctx, ear, BAT.body, { top: -9, bottom: -2, line: 1.2, rim: false, ink: BAT.ink });
+      ctx.fillStyle = "rgba(255, 150, 190, .6)";
+      ctx.beginPath();
+      ctx.moveTo(side * 2, -3.4);
+      ctx.lineTo(side * 3.4, -7);
+      ctx.lineTo(side * 3.5, -3.2);
       ctx.closePath();
+      ctx.fill();
     }
-    ctx.moveTo(4, 1);
-    ctx.ellipse(0, 1, 4, 5.5, 0, 0, TAU);
-    for (const side of [-1, 1]) {
-      ctx.moveTo(side * 1, -3);
-      ctx.lineTo(side * 3.4, -8.5);
-      ctx.lineTo(side * 3.6, -2.6);
-    }
-    ctx.fillStyle = "#1b1226";
-    ctx.fill();
+    const torso = new Path2D();
+    torso.ellipse(0, 1, 4.4, 5.8, 0, 0, TAU);
+    F.body(ctx, torso, BAT.body, { top: -4.8, bottom: 6.8, line: 1.4, belly: 0.3, shine: [-1.6, -2.2, 1.3], ink: BAT.ink });
     if (rim) {
       ctx.lineWidth = 1.4;
       ctx.strokeStyle = rim;
-      ctx.stroke();
+      ctx.stroke(torso);
     }
-    ctx.fillStyle = "#ffd36a";
+    for (const side of [-1, 1]) F.eye(ctx, side * 1.7, -0.4, 1.35, { look: [0, 0.2], ink: BAT.ink });
+    F.blush(ctx, -2.6, 2, 1.3, 0.8, 0.55);
+    F.blush(ctx, 2.6, 2, 1.3, 0.8, 0.55);
+    ctx.fillStyle = "#ffffff";
     for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.arc(side * 1.6, -0.5, 0.9, 0, TAU);
+      ctx.moveTo(side * 0.4, 2.4);
+      ctx.lineTo(side * 1.3, 2.4);
+      ctx.lineTo(side * 0.85, 3.6);
+      ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
@@ -374,12 +412,15 @@
 
   // Pendue la tête en bas, enroulée dans ses ailes ; de temps en temps elle les entrouvre.
   function roostingBat(ctx, x, y, t, seed) {
+    const F = window.Faune;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(Math.sin(t * 1.2 + seed) * 0.1);
     ctx.scale(1.5, 1.5);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     const stretch = Math.max(0, Math.sin(t * 0.5 + seed * 3)) ** 12;
-    ctx.strokeStyle = "#1b1226";
+    ctx.strokeStyle = BAT.ink;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(-1.5, 0);
@@ -387,34 +428,30 @@
     ctx.moveTo(1.5, 0);
     ctx.lineTo(1.5, 5);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(0, 14, 6.5 + stretch * 7, 10, 0, 0, TAU);
-    ctx.fillStyle = "#24182f";
-    ctx.fill();
+    // Les ailes refermées (qui s'entrouvrent), le ventre clair dedans.
+    const cloak = new Path2D();
+    cloak.ellipse(0, 14, 6.5 + stretch * 7, 10, 0, 0, TAU);
+    F.body(ctx, cloak, BAT.wing, { top: 4, bottom: 24, line: 1.3, belly: 0.15, back: -0.1, shine: [-2.6, 8, 1.8], ink: BAT.ink });
     ctx.lineWidth = 1;
     ctx.strokeStyle = "rgba(190, 160, 255, .55)";
-    ctx.stroke();
+    ctx.stroke(cloak);
+    ctx.fillStyle = "#5a4078";
     ctx.beginPath();
     ctx.ellipse(0, 15, 4, 7, 0, 0, TAU);
-    ctx.fillStyle = "#3a2848";
     ctx.fill();
-    ctx.beginPath();
+    // La tête en bas : les oreilles pointent vers le sol, les yeux (qui clignent), les joues.
     for (const side of [-1, 1]) {
-      ctx.moveTo(side * 1.2, 22);
-      ctx.lineTo(side * 3.4, 28);
-      ctx.lineTo(side * 3.8, 21);
+      const ear = new Path2D();
+      ear.moveTo(side * 1.2, 22);
+      ear.lineTo(side * 3.4, 28);
+      ear.lineTo(side * 3.8, 21);
+      ear.closePath();
+      F.body(ctx, ear, BAT.body, { top: 21, bottom: 28, line: 1, rim: false, ink: BAT.ink });
     }
-    ctx.fillStyle = "#24182f";
-    ctx.fill();
-    const blink = Math.sin(t * 0.9 + seed * 5) > 0.97;
-    if (!blink) {
-      ctx.fillStyle = "#ffd36a";
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.arc(side * 1.8, 19, 1, 0, TAU);
-        ctx.fill();
-      }
-    }
+    const blink = Math.sin(t * 0.9 + seed * 5) > 0.97 ? 1 : 0;
+    for (const side of [-1, 1]) F.eye(ctx, side * 1.8, 19, 1.25, { look: [0, -0.2], blink, ink: BAT.ink });
+    F.blush(ctx, -2.8, 17, 1.2, 0.7, 0.5);
+    F.blush(ctx, 2.8, 17, 1.2, 0.7, 0.5);
     ctx.restore();
   }
 
