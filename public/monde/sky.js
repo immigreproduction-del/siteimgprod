@@ -430,133 +430,490 @@
     ctx.restore();
   }
 
-  // Le soleil à lunettes de Kafville : rayons qui tournent, disque qui respire, plus orange quand il est bas.
-  function drawSun(ctx, t, s) {
-    const rays = Ink.sprite(ctx, "sky-sun-rays", 140, 140, (g) => {
-      g.translate(70, 70);
-      for (let i = 0; i < 12; i += 1) {
-        const a = (i / 12) * TAU;
-        const long = i % 2 ? 50 : 62;
-        const ray = [[Math.cos(a - 0.13) * 34, Math.sin(a - 0.13) * 34], [Math.cos(a) * long, Math.sin(a) * long], [Math.cos(a + 0.13) * 34, Math.sin(a + 0.13) * 34]];
-        paint(g, Ink.soften(ray, 2, true), { fill: i % 2 ? "#ffd84a" : "#ffc53a", line: 2.2, heavy: false });
-      }
-    });
-    const face = Ink.sprite(ctx, "sky-sun-face", 84, 84, (g) => {
-      g.translate(42, 42);
-      paint(g, Ink.circlesPath([[0, 0, 30]]), { fill: "#ffe15a", dark: "rgba(230, 120, 0, .45)", light: "rgba(255, 255, 220, .9)", shadow: [6, 6], shine: [5, 5], line: 3 });
-      g.fillStyle = "rgba(255, 120, 90, .45)";
-      for (const side of [-1, 1]) { g.beginPath(); g.ellipse(side * 17, 9, 6, 3.6, 0, 0, TAU); g.fill(); }
+  // ---------- Le soleil et la lune (v2) ----------
+  // Peints par-dessous (destination-over, voir backdrop) : chaque fonction dessine du plus proche au plus loin.
+  // Les formes sont mises en cache (Ink.sprite) ; seuls bougent la rotation, la respiration et les reflets.
+
+  // Un disque en volume : dégradé de la lumière (en haut à gauche) vers le bord, ombre propre en bas à droite,
+  // contour encré.
+  function roundBody(g, r, { light, mid, edge, shade, ink, line = 3 }) {
+    const body = g.createRadialGradient(-r * 0.32, -r * 0.36, r * 0.05, 0, 0, r * 1.05);
+    body.addColorStop(0, light);
+    body.addColorStop(0.55, mid);
+    body.addColorStop(1, edge);
+    g.beginPath();
+    g.arc(0, 0, r, 0, TAU);
+    g.fillStyle = body;
+    g.fill();
+    g.save();
+    g.clip();
+    const own = g.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.7, -r * 0.3, -r * 0.3, r * 1.75);
+    own.addColorStop(0, "rgba(0, 0, 0, 0)");
+    own.addColorStop(1, shade);
+    g.fillStyle = own;
+    g.fillRect(-r, -r, r * 2, r * 2);
+    g.restore();
+    g.lineWidth = line;
+    g.strokeStyle = ink;
+    g.beginPath();
+    g.arc(0, 0, r, 0, TAU);
+    g.stroke();
+  }
+  // Le reflet brillant : une goutte de lumière et son petit point.
+  function shine(g, x, y, rx, ry, a = 0.85) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(-0.65);
+    g.fillStyle = `rgba(255, 255, 255, ${a})`;
+    g.beginPath();
+    g.ellipse(0, 0, rx, ry, 0, 0, TAU);
+    g.fill();
+    g.beginPath();
+    g.arc(rx * 1.55, ry * 0.4, ry * 0.55, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+  function blush(g, x, y, rx, ry, rgb, a) {
+    const b = g.createRadialGradient(x, y, 0, x, y, rx);
+    b.addColorStop(0, `rgba(${rgb}, ${a})`);
+    b.addColorStop(1, `rgba(${rgb}, 0)`);
+    g.save();
+    g.translate(x, y);
+    g.scale(1, ry / rx);
+    g.translate(-x, -y);
+    g.fillStyle = b;
+    g.beginPath();
+    g.arc(x, y, rx, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+
+  const SUN_R = 31;
+  // Un verre des lunettes (side : -1 gauche, 1 droite), en forme d'aviateur.
+  function lensPath(g, side) {
+    g.beginPath();
+    g.moveTo(side * 3.5, -9);
+    g.bezierCurveTo(side * 9, -11.5, side * 17, -11.5, side * 21, -9);
+    g.bezierCurveTo(side * 22.5, -2, side * 19, 4.5, side * 13, 4.5);
+    g.bezierCurveTo(side * 7, 4.5, side * 3.5, 0, side * 3.5, -9);
+    g.closePath();
+  }
+  function sunFace(g) {
+    const r = SUN_R;
+    roundBody(g, r, { light: "#fffbd0", mid: "#ffd93a", edge: "#ffa51c", shade: "rgba(225, 95, 0, .5)", ink: INK, line: 3 });
+    // Le liseré de lumière sur le bord, en haut à gauche.
+    g.save();
+    g.beginPath();
+    g.arc(0, 0, r - 3.2, Math.PI * 0.95, Math.PI * 1.55);
+    g.strokeStyle = "rgba(255, 255, 235, .85)";
+    g.lineWidth = 2.2;
+    g.lineCap = "round";
+    g.stroke();
+    g.restore();
+    blush(g, -18, 9, 7.5, 4.2, "255, 105, 80", 0.55);
+    blush(g, 18, 9, 7.5, 4.2, "255, 105, 80", 0.55);
+    // Le sourire en coin : bouche ouverte, dents, langue rose, une fossette.
+    g.lineJoin = "round";
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(-9, 10.5);
+    g.quadraticCurveTo(1, 13, 10.5, 8.5);
+    g.quadraticCurveTo(8, 19.5, -1, 19);
+    g.quadraticCurveTo(-7.5, 18.5, -9, 10.5);
+    g.closePath();
+    g.fillStyle = "#7c1f33";
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = "#ff7d8e";
+    g.beginPath();
+    g.ellipse(1.5, 19.5, 6, 3.6, -0.15, 0, TAU);
+    g.fill();
+    g.fillStyle = "#fffaf0";
+    g.beginPath();
+    g.moveTo(-9, 10.5);
+    g.quadraticCurveTo(1, 13, 10.5, 8.5);
+    g.lineTo(10.5, 11.5);
+    g.quadraticCurveTo(1, 16, -9, 13.5);
+    g.closePath();
+    g.fill();
+    g.restore();
+    g.beginPath();
+    g.moveTo(-9, 10.5);
+    g.quadraticCurveTo(1, 13, 10.5, 8.5);
+    g.quadraticCurveTo(8, 19.5, -1, 19);
+    g.quadraticCurveTo(-7.5, 18.5, -9, 10.5);
+    g.closePath();
+    g.strokeStyle = INK;
+    g.lineWidth = 2.4;
+    g.stroke();
+    g.beginPath();
+    g.arc(12.6, 7.6, 2.2, -0.2, 1.6);
+    g.lineWidth = 1.8;
+    g.stroke();
+    // Les lunettes : branches, pont, verres en dégradé de couchant, reflets.
+    g.lineWidth = 2.4;
+    g.strokeStyle = INK;
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(side * 20.5, -9);
+      g.quadraticCurveTo(side * 26, -11.5, side * 30, -11);
+      g.stroke();
+    }
+    g.beginPath();
+    g.moveTo(-4, -8);
+    g.quadraticCurveTo(0, -11, 4, -8);
+    g.stroke();
+    for (const side of [-1, 1]) {
+      lensPath(g, side);
+      const lens = g.createLinearGradient(0, -11, 0, 5);
+      lens.addColorStop(0, "#1b1233");
+      lens.addColorStop(0.55, "#3d1f5e");
+      lens.addColorStop(0.85, "#a8357a");
+      lens.addColorStop(1, "#ff8a5c");
+      g.fillStyle = lens;
+      g.fill();
+      g.save();
+      g.clip();
+      g.fillStyle = "rgba(255, 255, 255, .55)";
+      g.beginPath();
+      g.moveTo(side * 8, -11);
+      g.lineTo(side * 12, -11);
+      g.lineTo(side * 7, 5);
+      g.lineTo(side * 4.5, 5);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "rgba(255, 255, 255, .3)";
+      g.beginPath();
+      g.moveTo(side * 14, -11);
+      g.lineTo(side * 15.5, -11);
+      g.lineTo(side * 10.5, 5);
+      g.lineTo(side * 9, 5);
+      g.closePath();
+      g.fill();
+      g.restore();
+      lensPath(g, side);
       g.lineWidth = 2.4;
       g.strokeStyle = INK;
-      g.beginPath();
-      g.moveTo(-6, -5);
-      g.quadraticCurveTo(0, -8, 6, -5);
       g.stroke();
-      for (const side of [-1, 1]) {
+    }
+    shine(g, -15, -19, 5.5, 2.8, 0.75);
+  }
+  // Une couronne de rayons en flammes : des pétales pleins, larges à la base, effilés et un peu enroulés (curl) au bout,
+  // en dégradé de la base à la pointe ; offset tourne la couronne d'une fraction d'intervalle.
+  function sunRays(g, count, inner, len, width, colors, curl, offset = 0) {
+    const slot = TAU / count;
+    for (let i = 0; i < count; i += 1) {
+      g.save();
+      g.rotate((i + offset) * slot);
+      const w = inner * Math.sin(slot * width);
+      const L = len - inner;
+      const c = curl * L;
+      const petal = () => {
         g.beginPath();
-        g.moveTo(side * 4, -7);
-        g.lineTo(side * 19, -8);
-        g.quadraticCurveTo(side * 20, 3, side * 12, 4);
-        g.quadraticCurveTo(side * 4, 4, side * 4, -7);
+        g.moveTo(inner - 2, -w);
+        g.bezierCurveTo(inner + L * 0.45, -w * 1.1, inner + L * 0.82, -w * 0.45 + c, len, c);
+        g.bezierCurveTo(inner + L * 0.78, w * 0.5 + c, inner + L * 0.42, w * 1.1, inner - 2, w);
         g.closePath();
-        g.fillStyle = "#1d1430";
-        g.fill();
-        g.stroke();
-        g.beginPath();
-        g.moveTo(side * 8 - 2, -4);
-        g.lineTo(side * 8 + 3, -6);
-        g.strokeStyle = "rgba(255,255,255,.7)";
-        g.lineWidth = 1.6;
-        g.stroke();
-        g.strokeStyle = INK;
-        g.lineWidth = 2.4;
-      }
+      };
+      petal();
+      const grad = g.createLinearGradient(inner, 0, len, 0);
+      grad.addColorStop(0, colors[i % 2][0]);
+      grad.addColorStop(1, colors[i % 2][1]);
+      g.fillStyle = grad;
+      g.fill();
+      // Un trait de lumière le long du pétale.
+      g.save();
+      g.clip();
+      g.strokeStyle = "rgba(255, 255, 230, .55)";
+      g.lineWidth = w * 0.35;
+      g.lineCap = "round";
       g.beginPath();
-      g.moveTo(-8, 12);
-      g.quadraticCurveTo(1, 19, 10, 10);
+      g.moveTo(inner + L * 0.15, -w * 0.35);
+      g.quadraticCurveTo(inner + L * 0.55, -w * 0.4 + c * 0.4, inner + L * 0.8, -w * 0.12 + c * 0.8);
       g.stroke();
+      g.restore();
+      petal();
+      g.lineJoin = "round";
+      g.lineWidth = 2.4;
+      g.strokeStyle = INK;
+      g.stroke();
+      g.restore();
+    }
+  }
+  // L'éclat qui traverse un verre (k de 0 à 1).
+  function glint(ctx, k) {
+    const x = -34 + k * 68;
+    ctx.fillStyle = "rgba(255, 255, 255, .8)";
+    ctx.beginPath();
+    ctx.moveTo(x, -13);
+    ctx.lineTo(x + 5, -13);
+    ctx.lineTo(x - 1, 6);
+    ctx.lineTo(x - 6, 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Le soleil à lunettes de Kafville : flammes qui tournent, couronne en sens inverse, disque qui respire, un éclat
+  // qui passe sur les verres toutes les 7 s ; plus orange quand il est bas.
+  function drawSun(ctx, t, s) {
+    const face = Ink.sprite(ctx, "sky-sun2-face", 100, 100, (g) => { g.translate(50, 50); sunFace(g); });
+    const flames = Ink.sprite(ctx, "sky-sun2-flames", 170, 170, (g) => {
+      g.translate(85, 85);
+      sunRays(g, 12, 30, 74, 0.42, [["#ff8f1a", "#ffd43c"], ["#ffa324", "#ffe25a"]], 0.1);
+    });
+    const crown = Ink.sprite(ctx, "sky-sun2-crown", 110, 110, (g) => {
+      g.translate(55, 55);
+      sunRays(g, 12, 29, 50, 0.3, [["#ffc23a", "#fff0a0"], ["#ffc23a", "#fff0a0"]], -0.08, 0.5);
     });
     const { x, y } = s.sun;
-    const breath = 1 + Math.sin(t * 1.3) * 0.02;
+    const warm = s.warm || 0;
+    const breath = 1 + Math.sin(t * 1.3) * 0.025;
     ctx.save();
     ctx.translate(x, y);
+    // L'éclat sur les verres (par-dessus tout : dessiné en premier).
+    const sweep = (t % 7) / 0.9;
+    if (sweep < 1) {
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.scale(breath, breath);
+        lensPath(ctx, side);
+        ctx.clip();
+        glint(ctx, sweep);
+        ctx.restore();
+      }
+    }
     ctx.save();
     ctx.scale(breath, breath);
-    ctx.drawImage(face, -42, -42, 84, 84);
+    ctx.drawImage(face, -50, -50, 100, 100);
     ctx.restore();
+    // La couronne courte (à rebours), puis les grandes flammes qui pulsent un peu.
+    ctx.save();
+    ctx.rotate(-t * 0.2);
+    ctx.drawImage(crown, -55, -55, 110, 110);
+    ctx.restore();
+    ctx.save();
+    const pulse = 1 + Math.sin(t * 2.1) * 0.035;
     ctx.rotate(t * 0.12);
-    ctx.drawImage(rays, -70, -70, 140, 140);
+    ctx.scale(pulse, pulse);
+    ctx.drawImage(flames, -85, -85, 170, 170);
     ctx.restore();
-    const halo = ctx.createRadialGradient(x, y, 10, x, y, 240);
-    halo.addColorStop(0, `rgba(255, ${Math.round(lerp(246, 190, s.warm))}, ${Math.round(lerp(200, 120, s.warm))}, .95)`);
-    halo.addColorStop(0.25, "rgba(255, 220, 150, .35)");
+    ctx.restore();
+    // La lumière juste autour, puis le grand halo.
+    const corona = ctx.createRadialGradient(x, y, 28, x, y, 110);
+    corona.addColorStop(0, `rgba(255, ${Math.round(lerp(236, 190, warm))}, ${Math.round(lerp(150, 90, warm))}, .75)`);
+    corona.addColorStop(1, "rgba(255, 210, 120, 0)");
+    ctx.fillStyle = corona;
+    ctx.fillRect(x - 110, y - 110, 220, 220);
+    const halo = ctx.createRadialGradient(x, y, 10, x, y, 260);
+    halo.addColorStop(0, `rgba(255, ${Math.round(lerp(246, 190, warm))}, ${Math.round(lerp(200, 120, warm))}, .9)`);
+    halo.addColorStop(0.3, "rgba(255, 220, 150, .32)");
     halo.addColorStop(1, "rgba(255, 220, 140, 0)");
     ctx.fillStyle = halo;
-    ctx.fillRect(x - 240, y - 240, 480, 480);
+    ctx.fillRect(x - 260, y - 260, 520, 520);
   }
 
-  // La lune qui dort (yeux fermés), éclairée selon sa vraie phase.
-  function drawMoon(ctx, t, s) {
-    const { x, y } = s.moon;
-    const r = 30;
-    const shown = smooth(0.15, 0.6, 1 - s.light);
-    if (shown < 0.02) return;
-    ctx.save();
-    ctx.globalAlpha = shown;
-    ctx.translate(x, y + Math.sin(t * 0.6) * 2);
-    const step = Math.round(s.phase * 50);
-    const body = Ink.sprite(ctx, `sky-moon-${step}`, 76, 76, (g) => {
-      g.translate(38, 38);
-      paint(g, Ink.circlesPath([[0, 0, r]]), {
-        fill: "#fff0c8", dark: "rgba(230, 170, 110, .45)", light: "rgba(255, 255, 255, .7)", shadow: [7, 6], shine: [4, 4], line: 2.6, ink: "rgba(90, 70, 120, .85)",
-        texture: (c) => {
-          for (const [cx, cy, cr] of [[-12, -12, 7], [12, 13, 5], [10, -15, 4], [-14, 14, 4]]) {
-            c.beginPath();
-            c.arc(cx, cy, cr, 0, TAU);
-            c.fillStyle = "rgba(220, 180, 140, .5)";
-            c.fill();
-          }
-        },
-      });
-      g.lineWidth = 2.2;
-      g.strokeStyle = "rgba(60, 40, 80, .9)";
-      for (const side of [-1, 1]) {
+  // La lune qui dort, son bonnet de nuit sur la tête, éclairée selon sa vraie phase (la part sombre garde un peu de
+  // lumière cendrée : son visage s'y devine). Des « z » s'envolent.
+  const MOON_R = 30;
+  const CRATERS = [[-13, -12, 6.5], [13, 14, 5], [11, -16, 3.6], [-15, 15, 4], [2, 22, 2.6], [20, -2, 2.8]];
+  function moonDisc(g) {
+    const r = MOON_R;
+    roundBody(g, r, { light: "#fffdf0", mid: "#fff0c6", edge: "#e2c79a", shade: "rgba(170, 120, 150, .45)", ink: "rgba(70, 50, 110, .9)", line: 2.6 });
+    // Les cratères en creux : le bord du haut dans l'ombre, celui du bas dans la lumière.
+    g.save();
+    g.beginPath();
+    g.arc(0, 0, r - 1.3, 0, TAU);
+    g.clip();
+    for (const [cx, cy, cr] of CRATERS) {
+      g.fillStyle = "rgba(214, 178, 140, .55)";
+      g.beginPath();
+      g.ellipse(cx, cy, cr, cr * 0.85, 0, 0, TAU);
+      g.fill();
+      g.lineCap = "round";
+      g.lineWidth = Math.max(1, cr * 0.3);
+      g.strokeStyle = "rgba(160, 118, 96, .55)";
+      g.beginPath();
+      g.ellipse(cx, cy, cr, cr * 0.85, 0, Math.PI * 1.05, Math.PI * 1.75);
+      g.stroke();
+      g.strokeStyle = "rgba(255, 255, 245, .9)";
+      g.beginPath();
+      g.ellipse(cx, cy, cr, cr * 0.85, 0, Math.PI * 0.1, Math.PI * 0.75);
+      g.stroke();
+    }
+    g.restore();
+    // Endormie : paupières closes avec leurs cils, joues roses, petite bouche.
+    g.lineCap = "round";
+    g.strokeStyle = "rgba(60, 40, 85, .95)";
+    g.lineWidth = 2.2;
+    for (const side of [-1, 1]) {
+      const ex = side * 9;
+      g.beginPath();
+      g.arc(ex, -3, 5.2, Math.PI * 0.12, Math.PI * 0.88);
+      g.stroke();
+      g.lineWidth = 1.5;
+      for (const k of [0.25, 0.5, 0.75]) {
+        const a = Math.PI * (0.12 + 0.76 * k);
+        const px = ex + Math.cos(a) * 5.2;
+        const py = -3 + Math.sin(a) * 5.2;
         g.beginPath();
-        g.arc(side * 9, -2, 5, Math.PI * 0.15, Math.PI * 0.85);
+        g.moveTo(px, py);
+        g.lineTo(px + Math.cos(a) * 2.4, py + Math.sin(a) * 2.4);
         g.stroke();
       }
-      g.fillStyle = "rgba(255, 140, 140, .45)";
-      for (const side of [-1, 1]) { g.beginPath(); g.ellipse(side * 15, 7, 5, 3, 0, 0, TAU); g.fill(); }
-      g.beginPath();
-      g.arc(0, 8, 4, Math.PI * 0.2, Math.PI * 0.8);
-      g.stroke();
-      phaseShadow(g, r, Math.round(s.phase * 50) / 50);
-    });
-    // Halo doux.
-    const halo = ctx.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 4.5);
-    halo.addColorStop(0, `rgba(255, 240, 200, ${0.35 * (0.3 + 0.7 * Math.sin(s.phase * Math.PI))})`);
-    halo.addColorStop(1, "rgba(255, 240, 200, 0)");
-    // On peint par-dessous : la lune, puis son halo derrière.
-    ctx.drawImage(body, -38, -38, 76, 76);
-    ctx.fillStyle = halo;
-    ctx.fillRect(-r * 4.5, -r * 4.5, r * 9, r * 9);
-    ctx.restore();
+      g.lineWidth = 2.2;
+    }
+    blush(g, -16, 8, 6.5, 3.6, "255, 120, 140", 0.55);
+    blush(g, 16, 8, 6.5, 3.6, "255, 120, 140", 0.55);
+    g.beginPath();
+    g.moveTo(-3.5, 11);
+    g.quadraticCurveTo(0, 14, 3.5, 11);
+    g.stroke();
+    shine(g, -14, -19, 5, 2.5, 0.7);
   }
-
-  // La partie non éclairée : demi-disque côté sombre + terminateur en ellipse.
-  function phaseShadow(ctx, r, phase) {
+  // Le bonnet de nuit : bleu nuit à étoiles, qui retombe sur le côté, son revers blanc, son pompon.
+  function nightcap(g) {
+    const r = MOON_R;
+    const ink = "rgba(40, 28, 90, .95)";
+    g.save();
+    g.lineJoin = "round";
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(-r * 0.92, -r * 0.42);
+    g.quadraticCurveTo(-r * 0.55, -r * 1.55, r * 0.35, -r * 1.25);
+    g.quadraticCurveTo(r * 1.1, -r * 1.0, r * 1.25, -r * 0.2);
+    g.quadraticCurveTo(r * 0.9, -r * 0.75, r * 0.55, -r * 0.82);
+    g.quadraticCurveTo(0, -r * 0.82, -r * 0.92, -r * 0.42);
+    g.closePath();
+    const cap = g.createLinearGradient(-r, -r * 1.5, r, -r * 0.3);
+    cap.addColorStop(0, "#7d78f0");
+    cap.addColorStop(1, "#3a2f9e");
+    g.fillStyle = cap;
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = "#ffe98a";
+    for (const [sx, sy, ss] of [[-r * 0.35, -r * 1.05, 2.6], [r * 0.3, -r * 1.05, 2], [r * 0.85, -r * 0.62, 1.8]]) {
+      g.beginPath();
+      for (let i = 0; i < 10; i += 1) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const rr = i % 2 ? ss * 0.45 : ss;
+        g.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
+      }
+      g.closePath();
+      g.fill();
+    }
+    g.restore();
+    g.lineWidth = 2.4;
+    g.strokeStyle = ink;
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-r * 0.98, -r * 0.3);
+    g.quadraticCurveTo(-r * 0.2, -r * 1.02, r * 0.62, -r * 0.72);
+    g.lineWidth = 7;
+    g.strokeStyle = ink;
+    g.stroke();
+    g.lineWidth = 4.4;
+    g.strokeStyle = "#fbf6ff";
+    g.stroke();
+    g.beginPath();
+    g.arc(r * 1.25, -r * 0.14, 5, 0, TAU);
+    g.fillStyle = "#fbf6ff";
+    g.fill();
+    g.lineWidth = 2;
+    g.strokeStyle = ink;
+    g.stroke();
+    g.fillStyle = "rgba(190, 180, 240, .8)";
+    g.beginPath();
+    g.arc(r * 1.25 + 1.5, -r * 0.14 + 1.5, 2.2, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+  // La part non éclairée : demi-disque côté sombre + terminateur en ellipse, au bord adouci, en lumière cendrée.
+  function phaseShadow(g, r, phase) {
     const k = Math.cos(phase * TAU);
     if (k < -0.97) return;
+    g.save();
+    g.globalCompositeOperation = "source-atop";
+    if (phase > 0.5) g.scale(-1, 1);
+    g.filter = "blur(1.4px)";
+    g.beginPath();
+    g.moveTo(0, -r - 2);
+    g.arc(0, 0, r + 2, -Math.PI / 2, Math.PI / 2, true);
+    for (let a = Math.PI / 2; a >= -Math.PI / 2 - 0.001; a -= Math.PI / 32) g.lineTo(k * r * Math.cos(a), r * Math.sin(a));
+    g.closePath();
+    g.fillStyle = "rgba(26, 30, 84, .8)";
+    g.fill();
+    g.restore();
+  }
+  function drawMoon(ctx, t, s) {
+    const { x, y } = s.moon;
+    const r = MOON_R;
+    const shown = smooth(0.15, 0.6, 1 - s.light);
+    if (shown < 0.02) return;
+    const step = Math.round(s.phase * 50);
+    const body = Ink.sprite(ctx, `sky-moon2-${step}`, 100, 100, (g) => {
+      // Le disque et son visage, l'ombre de la phase sur le disque seulement, puis le bonnet par-dessus.
+      const ratio = g.getTransform().a;
+      const disc = document.createElement("canvas");
+      disc.width = disc.height = Math.ceil(100 * ratio);
+      const d = disc.getContext("2d");
+      d.setTransform(ratio, 0, 0, ratio, 0, 0);
+      d.translate(50, 54);
+      moonDisc(d);
+      phaseShadow(d, r + 1.5, step / 50);
+      g.drawImage(disc, 0, 0, 100, 100);
+      g.translate(50, 54);
+      nightcap(g);
+    });
+    const bob = Math.sin(t * 0.6) * 2;
+    const tilt = Math.sin(t * 0.35) * 0.05;
     ctx.save();
-    ctx.globalCompositeOperation = "source-atop";
-    if (phase > 0.5) ctx.scale(-1, 1);
-    ctx.beginPath();
-    ctx.moveTo(0, -r);
-    ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, true);
-    for (let a = Math.PI / 2; a >= -Math.PI / 2 - 0.001; a -= Math.PI / 24) ctx.lineTo(k * r * Math.cos(a), r * Math.sin(a));
-    ctx.closePath();
-    ctx.fillStyle = "rgba(24, 26, 70, .82)";
-    ctx.fill();
+    ctx.globalAlpha = shown;
+    ctx.translate(x, y + bob);
+    // Les « z » qui montent depuis le pompon (dessinés d'abord : ils passent devant tout).
+    for (let i = 0; i < 3; i += 1) {
+      const k = (t * 0.22 + i / 3) % 1;
+      const a = Math.sin(k * Math.PI);
+      if (a < 0.03) continue;
+      const zx = r * 1.25 + k * 24 + Math.sin(t * 1.4 + i * 2) * 3;
+      const zy = -r * 0.55 - k * 36;
+      const zs = 5 + k * 6;
+      ctx.save();
+      ctx.globalAlpha = shown * a * 0.9;
+      ctx.translate(zx, zy);
+      ctx.rotate(-0.2);
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-zs / 2, -zs / 2);
+      ctx.lineTo(zs / 2, -zs / 2);
+      ctx.lineTo(-zs / 2, zs / 2);
+      ctx.lineTo(zs / 2, zs / 2);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(40, 28, 90, .85)";
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#f4f0ff";
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.rotate(tilt);
+    ctx.drawImage(body, -50, -54, 100, 100);
+    ctx.restore();
+    // Le halo : une couronne pâle collée au disque, puis une lueur large, plus forte vers la pleine lune.
+    const full = 0.3 + 0.7 * Math.sin(s.phase * Math.PI);
+    const ring = ctx.createRadialGradient(0, 0, r * 0.9, 0, 0, r * 1.9);
+    ring.addColorStop(0, `rgba(255, 246, 214, ${0.5 * full})`);
+    ring.addColorStop(1, "rgba(255, 246, 214, 0)");
+    ctx.fillStyle = ring;
+    ctx.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+    const halo = ctx.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 5.5);
+    halo.addColorStop(0, `rgba(200, 210, 255, ${0.3 * full})`);
+    halo.addColorStop(1, "rgba(200, 210, 255, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(-r * 5.5, -r * 5.5, r * 11, r * 11);
     ctx.restore();
   }
 
