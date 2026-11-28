@@ -333,6 +333,7 @@
   // ---------- Décor fixe : l'illustration et ce qu'on écrit dessus ----------
 
   function paintBack(ctx) {
+    seasonSync();
     const image = place();
     if (!image) {
       fallback(ctx);
@@ -486,7 +487,8 @@
     Ink.signText(c, "SUPERMARCHÉ", 611, 611, { size: 25, color: "#4cc764", seed: 48, line: 3 });
     // La plaque Immigré Production, entre la fenêtre et l'arche de la porte du studio.
     if (!Maps.imageContain(c, IMG.plaque, 874, 618, 72, 28)) Ink.signText(c, "IMMIGRÉ", STUDIO.door, 632, { size: 15, color: "#ffd23e", seed: 69 });
-    Ink.signText(c, "KAFÉ CHEZ KAF", 1262, 482, { size: 19, color: "#ff5a4f", seed: 92, line: 3 });
+    // À Noël, un peu plus haut : sur la neige du rebord, au-dessus de la guirlande.
+    Ink.signText(c, "KAFÉ CHEZ KAF", 1262, noel ? 476 : 482, { size: 19, color: "#ff5a4f", seed: 92, line: 3 });
   }
 
   // ---------- Bulles et petites particules ----------
@@ -879,7 +881,9 @@
         const px = (i % cw) / s + x, py = Math.floor(i / cw) / s + y;
         // La salle peinte : du jaune, de l'orangé, du crème (le store est rouge, rose pâle ou blanc ; l'encre sombre).
         const room = (r > 195 && gg > 105 && b < 215 && r - b > 30) || (r > 150 && gg > 70 && r - b > 60 && r - gg < 110);
-        const near = zone[i * 4 + 3] > 0 || py < 681 || px < 1151 || px > 1285 || py > 757;
+        // À Noël, les chaussettes pendues dans la vitrine restent devant la salle.
+        const stockings = noel && px > 1156 && px < 1292 && py > 682 && py < 750;
+        const near = zone[i * 4 + 3] > 0 || stockings || py < 681 || px < 1151 || px > 1285 || py > 757;
         d[i * 4 + 3] = near && !room ? 255 : 0;
       }
       g.putImageData(data, 0, 0);
@@ -2110,6 +2114,7 @@
   let lastT = 0;
   let lastCrowd = [];
   function animate(ctx, t, crowd) {
+    seasonSync();
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
@@ -2396,6 +2401,7 @@
         c.restore();
         tv(c, t, on);
       }
+      if (noel) fairyLights(c, t, on);
       // Les enseignes restent lisibles dans le noir.
       c.globalAlpha = on * 0.75;
       signs(c);
@@ -2408,10 +2414,118 @@
     useHint(ctx, t, lastCrowd);
   }
 
+  // ---------- Noël : les Toits décorés, dessinés ----------
+  // À Noël (Fete.season), les Toits ont leur propre dessin (toits-noel.webp), calé au pixel près sur celui de
+  // l'année : guirlandes et nœuds sur les façades, couronnes aux portes, chaussettes dans la vitrine du Kafé,
+  // le réverbère enrubanné d'ampoules, la neige sur les toits et le trottoir. Toute la géométrie reste valable ;
+  // le code repose dessus ce qu'il pose toute l'année (le supermarché, les enseignes, l'affiche, la salle du
+  // Kafé). L'image change en cours de route si la saison change ; la nuit, ses ampoules s'allument.
+  const PLACE_SRC = "/assets/monde/toits/toits.webp?v=1";
+  const NOEL_SRC = "/assets/monde/toits/toits-noel.webp?v=1";
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /toits-noel/.test(image?.src || "");
+  let noel = false;
+  function setSeason(on) {
+    if (on === noel) return;
+    noel = on;
+    // Ce qui est découpé dans l'image se refait sur la nouvelle.
+    picked = null;
+    snowCanvas = null;
+    cafeFront = null;
+    for (const key of Object.keys(cafeCanvases)) delete cafeCanvases[key];
+    eveningField = null;
+    deepField = null;
+    fairy = null;
+  }
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = place();
+    setSeason(image ? isNoelImage(image) : want);
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    const next = new Image();
+    next.onload = () => {
+      swapping = false;
+      const map = Maps.toits;
+      if (!map.img || wantNoel() !== want) return;
+      map.img.place = next;
+      window.dispatchEvent(new Event("monde:repaint"));
+    };
+    next.onerror = () => {
+      swapping = false;
+      swapFailed = performance.now();
+    };
+    next.src = want ? NOEL_SRC : PLACE_SRC;
+  }
+
+  // La nuit, les ampoules blanc chaud des guirlandes : leurs pixels, repris de l'image, repeints par-dessus le noir,
+  // et un petit halo qui scintille sur chacune. Pas dans les fenêtres ni les vitrines (elles s'éteignent à minuit,
+  // elles), ni sur l'affiche, l'enseigne du supermarché, le réverbère ou l'étoile, qui ont leur propre lumière.
+  const FAIRY_ZONE = [60, 230, 1440, 600];
+  const FAIRY_SKIP = [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS, ...CAFE_SHOPS, [733, 693, 22, 36], [ROOM.x, ROOM.y, ROOM.w, ROOM.h],
+    [VITRINE.x, VITRINE.y, VITRINE.w, VITRINE.h], [1438, 540, 70, 72], STAR.rect, [1130, 270, 310, 150], [515, 585, 180, 40]].map(([x, y, w, h]) => [x - 4, y - 4, w + 8, h + 8]);
+  const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232 && r - b > 60;
+  let fairy = null;
+  function buildFairy(image) {
+    const s = pixels(image);
+    const [x, y, w, h] = FAIRY_ZONE;
+    const spots = [];
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * s);
+      canvas.height = Math.round(h * s);
+      const g = canvas.getContext("2d", { willReadFrequently: true });
+      g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      const data = g.getImageData(0, 0, canvas.width, canvas.height);
+      const px = data.data;
+      for (let j = 0; j < canvas.height; j += 1) {
+        for (let i = 0; i < canvas.width; i += 1) {
+          const k = (j * canvas.width + i) * 4;
+          const ix = x + i / s;
+          const iy = y + j / s;
+          const skip = FAIRY_SKIP.some(([sx, sy, sw, sh]) => ix >= sx && ix < sx + sw && iy >= sy && iy < sy + sh);
+          if (skip || !px[k + 3] || !FAIRY(px[k], px[k + 1], px[k + 2])) px[k + 3] = 0;
+        }
+      }
+      g.putImageData(data, 0, 0);
+      const cell = Math.max(2, Math.round(8 * s));
+      for (let cy = 0; cy < canvas.height; cy += cell) {
+        for (let cx = 0; cx < canvas.width; cx += cell) {
+          let n = 0;
+          for (let j = cy; j < Math.min(canvas.height, cy + cell); j += 1) {
+            for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) if (px[(j * canvas.width + i) * 4 + 3]) n += 1;
+          }
+          if (n >= cell * cell * 0.2) spots.push({ x: x + (cx + cell / 2) / s, y: y + (cy + cell / 2) / s, i: spots.length });
+        }
+      }
+      return { piece: { canvas, x, y, w, h }, spots };
+    } catch {
+      return { piece: null, spots };
+    }
+  }
+  // En coordonnées de l'image (dans onImage).
+  function fairyLights(c, t, on) {
+    const image = place();
+    if (!image) return;
+    fairy ||= buildFairy(image);
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 1;
+    for (const spot of fairy.spots) {
+      const twinkle = 0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3);
+      glow(c, spot.x, spot.y, 12, 0.4 * on * twinkle, [255, 214, 140]);
+    }
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = on;
+    drawPicked(c, fairy.piece);
+    c.restore();
+  }
+
   Maps.define({
     id: "toits",
     name: "Les Toits",
-    art: { place: "/assets/monde/toits/toits.webp?v=1", bisou: "/assets/monde/toits/bisou.webp?v=1" },
     spawn: { x: P(1000), y: P(STREET) - 2 },
     surfaces,
     climbs,
@@ -2441,4 +2555,6 @@
     animateFront,
     animateLight: light,
   });
+  // L'image, relue à chaque chargement : les Toits de l'année ou ceux de Noël, selon la saison du moment.
+  Object.defineProperty(Maps.toits, "art", { enumerable: true, configurable: true, get: () => ({ place: wantNoel() ? NOEL_SRC : PLACE_SRC, bisou: "/assets/monde/toits/bisou.webp?v=1" }) });
 })();
