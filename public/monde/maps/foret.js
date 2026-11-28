@@ -999,17 +999,8 @@
       f.vy += ((ty - f.y) * 2.2 - f.vy * 1.6) * dt;
       f.x += f.vx * dt;
       f.y += f.vy * dt;
-      const pulse = 0.5 + 0.5 * Math.sin(t * 3 + f.phase * 3);
-      const r = 10 + 6 * bright;
-      const halo = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
-      halo.addColorStop(0, `rgba(255, 245, 150, ${0.6 * pulse * bright})`);
-      halo.addColorStop(1, "rgba(255, 245, 150, 0)");
-      ctx.fillStyle = halo;
-      ctx.fillRect(f.x - r, f.y - r, r * 2, r * 2);
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, 1.6 + pulse, 0, TAU);
-      ctx.fillStyle = `rgba(255, 251, 208, ${0.4 + 0.6 * bright})`;
-      ctx.fill();
+      // La luciole (faune.js) : son ventre luit plus fort la nuit, ses ailes vibrent.
+      window.Faune.firefly(ctx, f.x, f.y, { t, size: 0.9, glow: 0.25 + 0.75 * bright, seed: f.phase });
     }
   }
 

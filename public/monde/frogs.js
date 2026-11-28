@@ -646,24 +646,9 @@
       ctx.stroke();
     }
 
+    // La mouche qui tourne autour (faune.js).
     function drawFly(ctx, t, x, y) {
-      ctx.save();
-      ctx.translate(x, y);
-      const flap = Math.sin(t * 90) > 0 ? 1 : 0.4;
-      ctx.fillStyle = "rgba(220, 240, 255, .75)";
-      ctx.strokeStyle = "rgba(20, 20, 40, .6)";
-      ctx.lineWidth = 0.8;
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(side * 2.6, -3 * flap, 2.6, 4 * flap, side * 0.5, 0, TAU);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 3.4, 2.6, 0, 0, TAU);
-      ctx.fillStyle = "#1d1a2e";
-      ctx.fill();
-      ctx.restore();
+      window.Faune.fly(ctx, x, y, { t, size: 1.4, dir: Math.cos(t * 3) >= 0 ? 1 : -1 });
     }
 
     // Halloween : toutes en chapeau de sorcière (les lunettes noires restent).

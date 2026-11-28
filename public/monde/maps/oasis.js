@@ -1618,19 +1618,22 @@
     const random = seeded(700 + i);
     return { x: 640 + random() * 640, y: 420 + random() * 220, phase: random() * TAU };
   });
+  // Les lucioles (faune.js) : leur ventre s'allume et s'éteint, un halo autour.
   function fireflies(c, t, on) {
-    c.save();
-    c.globalCompositeOperation = "lighter";
     for (const f of FIREFLIES) {
       const x = f.x + Math.sin(t * 0.35 + f.phase) * 40 + Math.sin(t * 1.3 + f.phase * 2) * 8;
       const y = f.y + Math.cos(t * 0.42 + f.phase * 1.7) * 26;
       const blink = Math.max(0, Math.sin(t * 1.8 + f.phase * 3));
       if (blink < 0.05) continue;
-      glow(c, x, y, 10, 0.55 * blink * on, [210, 255, 120]);
-      c.fillStyle = `rgba(240, 255, 190, ${blink * on})`;
-      c.fillRect(x - 1, y - 1, 2, 2);
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      glow(c, x, y, 10, 0.4 * blink * on, [210, 255, 120]);
+      c.restore();
+      c.save();
+      c.globalAlpha *= on;
+      window.Faune.firefly(c, x, y, { t, size: 0.8, glow: blink, seed: f.phase });
+      c.restore();
     }
-    c.restore();
   }
 
   // Peint après le voile de la nuit : le champ de lumière, des halos autour des sources, puis les sources
