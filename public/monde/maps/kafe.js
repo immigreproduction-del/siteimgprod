@@ -3482,6 +3482,8 @@
   const FAIRY_ZONES = [[0, 0, 1672, 175], [0, 40, 380, 300], [40, 400, 130, 150], [365, 305, 95, 95], [490, 615, 545, 95], [1075, 225, 540, 130], [1500, 220, 172, 560], [1030, 315, 280, 405]];
   const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232;
   const TREE_ZONE = 7;
+  // Pas de halo sur le ventilateur, la lampe sur pied, la fenêtre en arc, l'étoile du sapin, ni le reflet de la vitrine.
+  const FAIRY_SKIP = [[1055, 55, 70, 45], [1545, 60, 100, 110], [1180, 150, 80, 75], [1138, 292, 50, 50], [105, 295, 90, 55]];
   let fairy = null;
   function buildFairy(image) {
     const s = pixels(image);
@@ -3508,24 +3510,48 @@
             for (let j = cy; j < Math.min(canvas.height, cy + cell); j += 1) {
               for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) if (px[(j * canvas.width + i) * 4 + 3]) n += 1;
             }
-            if (n >= cell * cell * 0.25) spots.push({ x: x + (cx + cell / 2) / s, y: y + (cy + cell / 2) / s, i: spots.length });
+            const sx = x + (cx + cell / 2) / s;
+            const sy = y + (cy + cell / 2) / s;
+            if (FAIRY_SKIP.some(([kx, ky, kw, kh]) => sx >= kx && sx < kx + kw && sy >= ky && sy < ky + kh)) continue;
+            if (n >= cell * cell * 0.25) spots.push({ x: sx, y: sy, i: spots.length });
           }
         }
       } catch {}
     });
     return { pieces, spots };
   }
+  // À minuit, les ampoules du dessin reviennent par-dessus la nuit : un calque fait à l'avance (lumieres-noel.webp, la
+  // salle de Noël où l'on n'a gardé que chaque ampoule des guirlandes, de l'enseigne et du sapin, dans un disque fondu,
+  // sans le feuillage ni le mur autour), posé d'un bloc ; puis le halo de chaque ampoule, qui scintille.
+  const LIGHTS_SRC = "/assets/monde/kafe/lumieres-noel.webp?v=1";
+  const NO_PIECES = [];
+  let lightsImage = null;
+  function litLayer() {
+    if (!lightsImage) {
+      lightsImage = new Image();
+      lightsImage.src = LIGHTS_SRC;
+    }
+    return lightsImage.complete && lightsImage.naturalWidth ? lightsImage : null;
+  }
   function fairyLights(c, t, dark) {
     const image = salle();
     if (!image) return;
     fairy ||= buildFairy(image);
+    const alpha = Math.min(1, dark * 1.3);
+    const layer = litLayer();
+    if (layer) {
+      c.save();
+      c.globalAlpha = alpha;
+      c.drawImage(layer, 0, 0, 1672, (1672 * layer.naturalHeight) / layer.naturalWidth);
+      c.restore();
+    }
     c.save();
     c.globalCompositeOperation = "lighter";
     // L'étoile du sapin.
     shine(c, "255, 226, 140", 1162, 322, 60, 0.5 * dark);
     c.restore();
     fairy.anim ||= window.NoelDeco?.fairyBulbs(fairy.spots, 8, 1672);
-    window.NoelDeco?.fairyFront(c, fairy.anim, fairy.pieces, Math.min(1, dark * 1.3), dark);
+    window.NoelDeco?.fairyFront(c, fairy.anim, NO_PIECES, alpha, dark);
   }
   // Derrière les joueurs, les guirlandes vivent toute la journée (NoelDeco.fairy : le programme du boîtier, les
   // ampoules qui s'éteignent et qui brillent) ; à minuit, fairyLights les rallume par-dessus la nuit de la salle.
