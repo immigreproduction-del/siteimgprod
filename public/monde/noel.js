@@ -37,63 +37,16 @@
   // déjà avec ↓ ; reach : la demi-largeur où ↓ sert, plus étroite quand un autre ↓ est juste à côté. open :
   // il sert même posé sur un sol qui n'est pas plein (le sable du Grand Erg, les sols en 2,5D : là, il
   // se pose contre le fond, à la profondeur y, et ↓ sert quand on est collé à lui).
+  // Peu de sapins, et seulement là où on en mettrait un pour de vrai : le grand de la place de Kafville,
+  // celui de l'appart (Kafkanap), celui du Kafé et celui du Chalet. Plus un cactus à Armadillo, pour rire.
   const TREES = {
     // La grenouille de l'entrée se promène jusqu'à x 946 (↓ lui parle) : ↓ pour le sapin commence après.
-    kafville: [{ x: 1005, y: 512, h: 150, reach: 28 }, { x: 702, y: 328, h: 58, decor: true }, { x: 84, y: 277, h: 52, decor: true }],
-    // Sur la falaise, entre le belvédère et la fenêtre du phare (où ↓ toque).
-    plage: [{ x: 1124, y: 392, h: 70, reach: 16 }, { x: 590, y: 277, h: 46, decor: true }],
-    // Sous l'arche : la berge devant le palmier sert déjà (le panneau VŒUX, l'ampoule).
-    oasis: [{ x: 1168, y: 510, h: 100, kind: "pile" }],
-    foret: [{ x: 108, y: 512, h: 120 }, { x: 335, y: 255, h: 46, decor: true }],
-    // Dans la rue, entre la vieille porte et les hublots de la laverie ; en haut, sur la corniche à droite
-    // de la loge du Plateau et au bout du toit du Kafé.
-    toits: [{ x: 314, y: 631, h: 118, reach: 28 }, { x: 338, y: 220, h: 44, decor: true, fixed: true }, { x: 1074, y: 358, h: 46, decor: true }],
-    plateau: [{ x: 960, y: 577, h: 130 }, { x: 1100, y: 304, h: 48, decor: true }],
-    vieilleboite: [{ x: 820, y: 640, h: 118 }],
-    boite: [{ x: 880, y: 605, h: 125, reach: 44 }],   // le bar commence à x 930
+    kafville: [{ x: 1005, y: 512, h: 150, reach: 28 }],
     kafkanap: [{ x: 640, y: 622, h: 138 }],
-    kafkuisine: [{ x: 520, y: 655, h: 100 }],
-    kafsetup: [{ x: 1110, y: 585, h: 100 }],
-    oubliettes: [{ x: 915, y: 568, h: 78, kind: "sad" }],
-    // Salle du trône : au pied de l'estrade, à droite (la trappe sert jusqu'à x 763, la première armure à
-    // partir de 886) ; un petit sur la galerie.
-    trone: [{ x: 806, y: 568, h: 130, reach: 22 }, { x: 1033, y: 302, h: 48, decor: true }],
-    // Studio : au pied de la cabine, à droite de l'échelle (le micro sert à partir de x 800).
-    studio: [{ x: 773, y: 637, h: 118, reach: 20 }],
-    // Le Koffre : tout le sol sert déjà (les sacs, la montagne de pièces, la balance…), sauf ce petit
-    // passage entre le seau de pièces et le pied de la montagne.
-    coffre: [{ x: 444, y: 548, h: 112, reach: 14 }],
-    // Les Égouts : les passerelles ne sont pas pleines (↓ y fait descendre) : deux petits sapins de décor.
-    egouts: [{ x: 70, y: 300, h: 56, decor: true }, { x: 1100, y: 300, h: 50, decor: true }],
     // Le Kafé : devant la scène, après le comptoir (↓ y sert jusqu'à x 922) et avant l'escalier.
     kafe: [{ x: 1010, y: 617, h: 124, reach: 28 }],
-    // Le saloon : contre le fond, entre le comptoir et l'avis de recherche (en 2,5D, comme à Armadillo).
-    saloon: [{ x: 901, y: 508, h: 112, reach: 22, open: true, fixed: true }],
-    // Le bureau du shérif : entre la cellule et le banc, contre le mur (en 2,5D).
-    sherif: [{ x: 979, y: 505, h: 118, reach: 20, open: true, fixed: true }],
-    // Le Grand Erg : un cactus, entre la clé enterrée et la jarre.
-    erg: [{ x: 392, y: 535, h: 104, reach: 24, kind: "cactus", open: true }],
-    // En 2,5D, contre le fond : Armadillo (devant le porche, à droite des marches), la Gare (devant la
-    // grille, entre le kiosque à journaux et les bagages), le Supermarché (au pied du rayon des chips).
-    armadillo: [{ x: 720, y: 573, h: 118, reach: 26, kind: "cactus", open: true, fixed: true }],
-    gare: [{ x: 885, y: 511, h: 104, reach: 26, open: true, fixed: true }],
-    supermarche: [{ x: 300, y: 527, h: 104, reach: 26, open: true, fixed: true }],
-    // Le Sahara : un cactus au creux des dunes, loin du panneau ensablé (↓ y sert de x 598 à 690), et un
-    // petit sur la dune du fond.
-    sahara: [{ x: 930, y: 483, h: 100, reach: 24, kind: "cactus" }, { x: 1004, y: 330, h: 44, decor: true, kind: "cactus" }],
     // Le centre d'Armadillo : un cactus au pied du porche, à droite des marches, où rien d'autre ne sert.
     armaville: [{ x: 842, y: 612, h: 112, reach: 26, kind: "cactus", open: true, fixed: true }],
-    // La gare d'Armadillo : contre le soubassement du porche, à droite des tuyaux (↓ au bord du quai, c'est le train).
-    armagare: [{ x: 378, y: 444, h: 92, reach: 24, kind: "cactus", open: true, fixed: true }],
-    // La montagne : là où ↓ ne sert à rien d'autre. Le Pied des pistes : au pied de l'escalier du télésiège,
-    // avant les planches ; la Station : entre les marches de la porte et la terrasse de droite ; les Pistes :
-    // sur la route, entre le panneau du Lac gelé et les sapins ; le Lac gelé : sur la berge, entre les
-    // rochers et le banc ; le Sommet : au bord du sentier, en contrebas de la pointe.
-    pistes: [{ x: 430, y: 618, h: 104, reach: 20 }],
-    station: [{ x: 396, y: 646, h: 96, reach: 12 }],
-    piste: [{ x: 175, y: 652, h: 100, reach: 22 }],
-    lac: [{ x: 1160, y: 618, h: 104, reach: 22 }],
-    sommet: [{ x: 760, y: 470, h: 72, reach: 22, open: true, fixed: true }],
     // Le Chalet (en 2,5D) : dans le coin entre le bout du comptoir et la fenêtre du bas, contre le mur sous la
     // mezzanine (la lanterne du mur, au-dessus, se sert avec ↑).
     chalet: [{ x: 684, y: 509, h: 86, reach: 22, open: true, fixed: true }],
