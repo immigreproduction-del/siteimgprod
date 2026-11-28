@@ -605,48 +605,11 @@
     else if (age >= 12) fx.crows = t - (3 * (16 - age)) / 4;
     else if (age >= 3) fx.crows = t - 3;
   }
+  // Un oiseau (faune.js) : x, y, ses pattes ; crow, un corbeau plutôt qu'un moineau.
+  const CROW_LOOK = { body: "#2b2634", belly: "#4a4256", wing: "#221d2a", tail: "#1d1924", beak: "#5a5060", legs: "#3b3540", glossy: true, cheek: false };
+  const SPARROW_LOOK = { body: "#7a5a44", belly: "#e8cfa8", wing: "#5e4433", beak: "#e0a040", legs: "#c9803a" };
   function bird(c, x, y, s, flap, t, crow = false) {
-    c.save();
-    c.translate(x, y);
-    c.scale(s, s);
-    c.fillStyle = crow ? "#1b1622" : "#4a3a30";
-    c.strokeStyle = "#120d14";
-    c.lineWidth = 1.4;
-    if (flap) {
-      const w = Math.sin(t * 22) * 9;
-      c.beginPath();
-      c.moveTo(-14, -w - 4);
-      c.quadraticCurveTo(-6, -8, 0, -2);
-      c.quadraticCurveTo(6, -8, 14, -w - 4);
-      c.quadraticCurveTo(6, -2, 0, 2);
-      c.quadraticCurveTo(-6, -2, -14, -w - 4);
-      c.fill();
-      c.stroke();
-    } else {
-      c.beginPath();
-      c.ellipse(0, -7, 7, 5.5, -0.2, 0, TAU);
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.arc(5.5, -12, 3.6, 0, TAU);
-      c.fill();
-      c.stroke();
-      c.fillStyle = crow ? "#3b3540" : "#e0a040";
-      c.beginPath();
-      c.moveTo(8.5, -12.5);
-      c.lineTo(13, -11.5);
-      c.lineTo(8.5, -10.5);
-      c.fill();
-      c.fillStyle = crow ? "#1b1622" : "#4a3a30";
-      c.beginPath();
-      c.moveTo(-6, -6);
-      c.lineTo(-13, -2);
-      c.lineTo(-6, -3);
-      c.fill();
-      c.fillStyle = "#fff";
-      c.fillRect(5.6, -13.4, 1.4, 1.4);
-    }
-    c.restore();
+    window.Faune.bird(c, x, y - 10.4 * s, { ...(crow ? CROW_LOOK : SPARROW_LOOK), t, size: s * 1.05, flying: flap, blink: (t * 0.37) % 1 < 0.04 ? 1 : 0 });
   }
   function perched(c, t) {
     const age = t - fx.crows;

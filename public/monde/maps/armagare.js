@@ -787,37 +787,8 @@
         y -= 300 * Math.sin(Math.min(1, k) * Math.PI / 2);
         flap = Math.sin(t * 18 + i);
       }
-      c.save();
-      c.translate(x, y);
-      c.scale(i % 2 ? -1 : 1, 1);
-      c.fillStyle = "#1c1820";
-      c.beginPath();
-      c.ellipse(0, -10, 13, 9, 0, 0, TAU);
-      c.fill();
-      c.beginPath();
-      c.arc(-11, -18, 6, 0, TAU);
-      c.fill();
-      c.fillStyle = "#e0b44a";
-      c.beginPath();
-      c.moveTo(-16, -19);
-      c.lineTo(-24, -17);
-      c.lineTo(-16, -15);
-      c.fill();
-      c.fillStyle = "#1c1820";
-      if (flap) {
-        c.beginPath();
-        c.moveTo(-2, -12);
-        c.lineTo(10, -12 - 20 * flap);
-        c.lineTo(14, -10);
-        c.fill();
-      } else {
-        c.beginPath();
-        c.moveTo(10, -12);
-        c.lineTo(22, -6);
-        c.lineTo(8, -4);
-        c.fill();
-      }
-      c.restore();
+      // Un corbeau (faune.js), pattes en x, y.
+      window.Faune.bird(c, x, y - 17.5, { body: "#2b2634", belly: "#4a4256", wing: "#221d2a", tail: "#1d1924", beak: "#5a5060", legs: "#3b3540", glossy: true, cheek: false, t, size: 1.7, face: i % 2 ? 1 : -1, flying: up < 10, flap: up < 10 ? flap : null, blink: (t * 0.31 + i * 0.4) % 1 < 0.04 ? 1 : 0 });
     }
   }
   // Le chien qui dort sous le quai, entre deux poteaux (il ouvre un œil quand le train arrive).

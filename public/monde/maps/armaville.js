@@ -862,48 +862,10 @@
 
   // Les corbeaux, sur les corniches : ils picorent, et s'envolent quand on les dérange ; ils reviennent après.
   const CROWS = [[905, 160, 1, 0.9], [1062, 170, -1, 0.9], [1170, 186, -1, 0.75], [440, 190, 1, 0.8], [1516, 418, -1, 0.72], [1000, 292, 1, 0.75]];
+  // Un corbeau (faune.js) : x, y, ses pattes.
+  const CROW_LOOK = { body: "#2b2634", belly: "#4a4256", wing: "#221d2a", tail: "#1d1924", beak: "#5a5060", legs: "#3b3540", glossy: true, cheek: false };
   function crow(c, x, y, s, flap, t) {
-    c.save();
-    c.translate(x, y);
-    c.scale(s, s);
-    c.lineJoin = "round";
-    c.strokeStyle = "#20171d";
-    c.lineWidth = 2;
-    c.fillStyle = "#2b2430";
-    if (flap) {
-      const up = Math.sin(t * 16);
-      c.beginPath();
-      c.moveTo(-16, -8 - up * 13);
-      c.quadraticCurveTo(-5, -8, 0, -6);
-      c.quadraticCurveTo(5, -8, 16, -8 - up * 13);
-      c.quadraticCurveTo(6, -1, 0, -2);
-      c.quadraticCurveTo(-6, -1, -16, -8 - up * 13);
-      c.fill();
-      c.stroke();
-    } else {
-      c.beginPath();
-      c.ellipse(0, -8, 8, 6, -0.2, 0, TAU);
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.arc(6.5, -13, 4, 0, TAU);
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.moveTo(-6, -6);
-      c.lineTo(-15, -2);
-      c.lineTo(-6, -3);
-      c.fill();
-      c.fillStyle = "#c79a3a";
-      c.beginPath();
-      c.moveTo(10, -14);
-      c.lineTo(15, -12.5);
-      c.lineTo(10, -11);
-      c.fill();
-      c.fillStyle = "#fff";
-      c.fillRect(7, -14.6, 1.5, 1.5);
-    }
-    c.restore();
+    window.Faune.bird(c, x, y - 11.5 * s, { ...CROW_LOOK, t, size: s * 1.1, flying: flap, blink: (t * 0.37) % 1 < 0.04 ? 1 : 0 });
   }
   function crows(c, t) {
     const age = t - fx.crows;

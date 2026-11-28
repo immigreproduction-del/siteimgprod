@@ -1264,75 +1264,19 @@
       if (pigeon.mode === "ground") sfx("roucou", pigeon.x, pigeon.y, 0.5);
     }
   }
+  // Un pigeon (faune.js), gris bleuté ; il pique du bec au sol.
   function drawPigeon(c, pigeon, t) {
     const flying = pigeon.mode === "fly" || pigeon.mode === "return";
-    const s = pigeon.mode === "perch" ? 0.8 : flying ? 0.95 : scaleAt(pigeon.y);
+    const s = (pigeon.mode === "perch" ? 0.8 : flying ? 0.95 : scaleAt(pigeon.y)) * 1.45;
     const peck = !flying && pigeon.mode === "ground" && Math.sin(t * 3 + pigeon.i * 1.7) > 0.6;
     c.save();
     c.translate(pigeon.x, pigeon.y);
-    c.scale(pigeon.d * s, s);
-    c.lineJoin = "round";
-    c.lineWidth = 1.6;
-    c.strokeStyle = INK;
-    if (!flying) {
-      c.strokeStyle = "#e07a3a";
-      c.beginPath();
-      c.moveTo(-2, -2);
-      c.lineTo(-3, 0);
-      c.moveTo(3, -2);
-      c.lineTo(4, 0);
-      c.stroke();
-      c.strokeStyle = INK;
-    }
-    c.beginPath();
-    c.moveTo(-14, -9);
-    c.lineTo(-22, -12);
-    c.lineTo(-20, -6);
-    c.closePath();
-    c.fillStyle = "#6f7884";
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.ellipse(0, -9, 13, 8, -0.08, 0, TAU);
-    c.fillStyle = "#a1aab6";
-    c.fill();
-    c.stroke();
-    const hx = peck ? 13 : 10;
-    const hy = peck ? -6 : -17;
-    c.beginPath();
-    c.arc(hx, hy, 5.2, 0, TAU);
-    c.fillStyle = "#8b94a2";
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "rgba(120, 200, 150, .9)";
-    c.lineWidth = 2;
-    c.beginPath();
-    c.arc(hx - 2, hy + 4, 4, 0.4, 2.2);
-    c.stroke();
-    c.fillStyle = "#e8b04a";
-    c.beginPath();
-    c.moveTo(hx + 4, hy - 1);
-    c.lineTo(hx + 9, hy + 1);
-    c.lineTo(hx + 4, hy + 2);
-    c.closePath();
-    c.fill();
-    c.fillStyle = INK;
-    c.beginPath();
-    c.arc(hx + 1.5, hy - 1.5, 1.2, 0, TAU);
-    c.fill();
-    // L'aile : repliée, ou qui bat.
-    const flap = flying ? Math.sin(t * 26 + pigeon.i) : 0;
-    c.beginPath();
-    c.moveTo(-8, -11);
-    if (flying) c.lineTo(-2, -11 - 18 * flap);
-    else c.quadraticCurveTo(-2, -16, 6, -10);
-    c.lineTo(6, -10);
-    c.closePath();
-    c.fillStyle = "#7d8691";
-    c.lineWidth = 1.6;
-    c.strokeStyle = INK;
-    c.fill();
-    c.stroke();
+    if (peck) c.rotate(pigeon.d * 0.35);
+    window.Faune.bird(c, 0, -10.4 * s, {
+      body: "#a1aab6", belly: "#c9d0da", wing: "#7d8691", tail: "#6f7884", beak: "#e8b04a", legs: "#e07a3a",
+      t, size: s, face: pigeon.d, flying, phase: pigeon.i, cheek: false,
+      blink: (t * 0.29 + pigeon.i * 0.3) % 1 < 0.04 ? 1 : 0,
+    });
     c.restore();
   }
 
