@@ -98,6 +98,10 @@
   const BACK = [[20, 912], [160, 912], [162, 892], [200, 892], [202, 886], [264, 886], [266, 898], [384, 898], [386, 880], [1026, 880],
     [1030, 795], [1302, 795], [1304, 845], [1480, 845], [1482, 824], [1576, 824], [1578, 842], [1626, 842], [1628, 880], [1710, 880],
     [1712, 858], [1845, 858], [1847, 908], [1935, 908]];
+  // À Noël, le sapin peint tient le côté gauche de l'alcôve sous la mezzanine : on s'arrête à sa droite, devant la
+  // fenêtre, et l'on passe devant ses cadeaux (866), jamais dans ses branches.
+  const BACK_NOEL = BACK.flatMap((p) => (p[0] === 1030 ? [[1030, 866], [1205, 866], [1207, 795]] : [p]));
+  const backLine = () => (noel ? BACK_NOEL : BACK);
   // Les meubles posés dans la salle : on passe derrière (y1) ou devant (y2), jamais dedans. La table et ses bancs sont
   // collés au comptoir : on ne passe que devant eux (et l'on commande de chaque côté). Le coin salon est au milieu : on
   // passe derrière le tambour et le pouf, entre eux et le fauteuil.
@@ -110,7 +114,7 @@
     if (onMezz(x, lane)) return MEZ.back;
     // Au pied de l'escalier, ↑ avance jusque sur la première marche (l'escalier prend la suite, STAIR).
     if (x >= FOOT.x1 && x <= FOOT.x2) return FOOT.lane - 5;
-    let y = lerpLine(BACK, x);
+    let y = lerpLine(backLine(), x);
     for (const f of COLS) if (x >= f.x1 && x <= f.x2 && lane > f.y1 && lane <= f.y2 + 2) y = Math.max(y, f.y2);
     return y;
   }
@@ -142,7 +146,7 @@
     if (seat) lane = seat.lane;
     else if (body.aisle) lane = laneOf(body) / K;
     else if (body.ground) lane = body.ground.lane ?? body.ground.y1 / K;
-    if (!Number.isFinite(lane)) lane = seenLane.get(body) ?? lerpLine(BACK, body.x / K);
+    if (!Number.isFinite(lane)) lane = seenLane.get(body) ?? lerpLine(backLine(), body.x / K);
     seenLane.set(body, lane);
     return lane;
   }
