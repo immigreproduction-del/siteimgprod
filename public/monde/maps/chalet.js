@@ -3332,9 +3332,30 @@
     fairy.anim ||= window.NoelDeco.fairyBulbs(fairy.spots, 8, 2000);
     window.NoelDeco.fairy(c, fairy.anim, t, 0, 5, Math.min(1, Math.max(deep(), veilDim(t)) * 1.5));
   }
+  // La nuit, les ampoules du dessin reviennent par-dessus la pénombre : un calque fait à l'avance (lumieres-noel.webp,
+  // la salle de Noël où l'on n'a gardé que chaque ampoule, dans un disque fondu, sans le bois ni la neige autour),
+  // posé d'un bloc ; puis le halo de chaque ampoule, qui scintille (pieces vides : fairyFront ne fait que les halos).
+  const LIGHTS_SRC = "/assets/monde/chalet/lumieres-noel.webp?v=1";
+  let lightsImage = null;
+  const NO_PIECES = [];
+  function litLayer() {
+    if (!lightsImage) {
+      lightsImage = new Image();
+      lightsImage.src = LIGHTS_SRC;
+    }
+    return lightsImage.complete && lightsImage.naturalWidth ? lightsImage : null;
+  }
   function fairyLights(c, n) {
     if (!fairy?.anim || n < 0.02) return;
-    window.NoelDeco.fairyFront(c, fairy.anim, fairy.pieces, Math.min(1, n * 1.3), n, 2.6);
+    const alpha = Math.min(1, n * 1.3);
+    const layer = litLayer();
+    if (layer) {
+      c.save();
+      c.globalAlpha = alpha;
+      c.drawImage(layer, 0, 0, 2000, (2000 * layer.naturalHeight) / layer.naturalWidth);
+      c.restore();
+    }
+    window.NoelDeco.fairyFront(c, fairy.anim, NO_PIECES, alpha, n);
   }
 
   const FROM_STATION = { x: P(120), y: P(940), d: 1 };
