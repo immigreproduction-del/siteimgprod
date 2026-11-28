@@ -16,6 +16,7 @@
    - Faune.cat(ctx, x, y, { t, walk, size, face, color, iris, blink, look, tail }) : un chat de profil qui marche
      (pattes sur x, y) ; Faune.catFace(ctx, x, y, { size, color, blink, look }) : sa tête de face.
    - Faune.fly(ctx, x, y, { t, size, dir }) : une mouche, ses ailes qui vibrent.
+   - Faune.spider(ctx, x, y, { t, size, color, eyes }) : une araignée pendue, de face, les pattes qui gigotent.
    Tout se dessine centré sur (x, y), à la taille 1 pour la carte (1280 de large). */
 (() => {
   "use strict";
@@ -721,5 +722,49 @@
     ctx.restore();
   }
 
-  window.Faune = { shade, alphaOf, eye, blush, body, fish, bird, butterfly, firefly, cat, catFace, catEye, fly, INK };
+  // ---------- L'araignée ----------
+  // Une araignée vue de face, pendue à son fil (centrée sur l'abdomen ; ~24 px de large à la taille 1) : huit
+  // pattes articulées qui gigotent, l'abdomen rond en volume, la tête et ses yeux brillants, les joues roses.
+  function spider(ctx, x, y, { t = 0, size = 1, color = "#2a1d38", eyes = "#ffffff" } = {}) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size, size);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i += 1) {
+        const wiggle = Math.sin(t * 6 + i * 1.3 + side) * 1.2;
+        const a = -0.9 + i * 0.6;
+        const leg = new Path2D();
+        leg.moveTo(side * 3, 0);
+        leg.quadraticCurveTo(side * (8 + i), a * 5 - 4 + wiggle, side * (12 + i * 0.6), a * 7 + 4 + wiggle);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
+        ctx.stroke(leg);
+        ctx.strokeStyle = shade(color, 0.2);
+        ctx.lineWidth = 1;
+        ctx.stroke(leg);
+      }
+    }
+    const abdomen = new Path2D();
+    abdomen.ellipse(0, 2.5, 5.4, 6.2, 0, 0, TAU);
+    body(ctx, abdomen, color, { top: -3.7, bottom: 8.7, line: 1.4, belly: 0.25, back: 0.1, shine: [-2, -0.5, 1.8] });
+    const head = new Path2D();
+    head.arc(0, -3.6, 3.6, 0, TAU);
+    body(ctx, head, color, { top: -7.2, bottom: 0, line: 1.4, belly: 0.25, back: 0.1, rim: false });
+    for (const side of [-1, 1]) {
+      if (eyes === "#ffffff") eye(ctx, side * 1.4, -4, 1.2, { look: [0, 0.3] });
+      else {
+        ctx.fillStyle = eyes;
+        ctx.beginPath();
+        ctx.arc(side * 1.4, -4, 1, 0, TAU);
+        ctx.fill();
+      }
+    }
+    blush(ctx, -2.4, -2, 1.1, 0.7, 0.55);
+    blush(ctx, 2.4, -2, 1.1, 0.7, 0.55);
+    ctx.restore();
+  }
+
+  window.Faune = { shade, alphaOf, eye, blush, body, fish, bird, butterfly, firefly, cat, catFace, catEye, fly, spider, INK };
 })();

@@ -301,37 +301,9 @@
     spider(ctx, x + sx * ax, y + sy * drop, 0.7, t + seed);
   }
 
+  // L'araignée (faune.js), aux yeux rouges pour Halloween.
   function spider(ctx, x, y, size, t) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(size, size);
-    ctx.strokeStyle = "#16101e";
-    ctx.lineWidth = 1.6;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 4; i += 1) {
-        const wiggle = Math.sin(t * 6 + i * 1.3) * 1.2;
-        const a = -0.9 + i * 0.6;
-        ctx.moveTo(side * 3, 1);
-        ctx.quadraticCurveTo(side * (8 + i), a * 5 - 4 + wiggle, side * (12 + i * 0.6), a * 7 + 4 + wiggle);
-      }
-    }
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(0, 2, 5.2, 6, 0, 0, TAU);
-    ctx.fillStyle = "#1d1428";
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(0, -3.5, 3.4, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = "#ff4d4d";
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(side * 1.3, -4, 0.9, 0, TAU);
-      ctx.fill();
-    }
-    ctx.restore();
+    window.Faune.spider(ctx, x, y, { t, size, color: "#2a1d38", eyes: "#ff4d4d" });
   }
 
   // Chauve-souris en vol (v2), ailes de -1 (en bas) à 1 (en haut) : la membrane violette tendue sur ses doigts, le

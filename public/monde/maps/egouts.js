@@ -1556,26 +1556,8 @@
       c.lineWidth = 0.8;
       c.strokeStyle = "rgba(240, 240, 255, .55)";
       c.stroke();
-      c.lineWidth = 1.2;
-      c.strokeStyle = INK;
-      c.beginPath();
-      for (let leg = 0; leg < 4; leg += 1) {
-        const wiggle = Math.sin(t * 9 + leg + i) * 1.5;
-        for (const side of [-1, 1]) {
-          c.moveTo(x, y);
-          c.lineTo(x + side * (5 + leg), y - 3 + leg * 2 + wiggle);
-          c.lineTo(x + side * (7 + leg * 1.4), y + leg * 2.4 + wiggle);
-        }
-      }
-      c.stroke();
-      c.beginPath();
-      c.arc(x, y, 3.6, 0, TAU);
-      c.arc(x, y - 4, 2.4, 0, TAU);
-      c.fillStyle = "#2a1838";
-      c.fill();
-      c.fillStyle = "#ff5c7a";
-      c.fillRect(x - 1, y - 5, 0.9, 0.9);
-      c.fillRect(x + 0.4, y - 5, 0.9, 0.9);
+      // L'araignée (faune.js), qui gigote au bout de son fil.
+      window.Faune.spider(c, x, y + 1, { t: t + i, size: 0.7, color: "#3a2650" });
     });
   }
 
@@ -1583,29 +1565,14 @@
   let cartAt = -99;
   function flies(c, t) {
     const scatter = clamp(1 - (t - cartAt) / 2.5, 0, 1);
-    c.fillStyle = INK;
-    c.beginPath();
     for (let i = 0; i < 5; i += 1) {
       const a = t * (2.2 + i * 0.5) + i * 1.3;
       const r = 18 + 8 * Math.sin(t * 1.7 + i) + scatter * 60;
       const x = 1300 + Math.cos(a) * r + Math.sin(t * 7 + i) * 3;
       const y = 712 + Math.sin(a * 1.3) * r * 0.45 - scatter * 20;
-      c.moveTo(x + 1.6, y);
-      c.arc(x, y, 1.6, 0, TAU);
+      // Une mouche (faune.js), tournée là où elle va.
+      window.Faune.fly(c, x, y, { t: t + i * 0.1, size: 0.75, dir: Math.sin(a) <= 0 ? 1 : -1 });
     }
-    c.fill();
-    c.fillStyle = "rgba(230, 240, 255, .55)";
-    c.beginPath();
-    for (let i = 0; i < 5; i += 1) {
-      const a = t * (2.2 + i * 0.5) + i * 1.3;
-      const r = 18 + 8 * Math.sin(t * 1.7 + i) + scatter * 60;
-      const x = 1300 + Math.cos(a) * r + Math.sin(t * 7 + i) * 3;
-      const y = 712 + Math.sin(a * 1.3) * r * 0.45 - scatter * 20;
-      const flap = Math.sin(t * 60 + i) * 1.2;
-      c.moveTo(x + 2.5, y - 2);
-      c.ellipse(x, y - 2 - flap, 2.5, 1.3, 0, 0, TAU);
-    }
-    c.fill();
   }
 
   // ---------- Les écriteaux ----------
