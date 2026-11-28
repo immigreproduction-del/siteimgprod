@@ -2587,7 +2587,9 @@
   const SIP_REACH = 0.2;
   const sipPhase = (drink, now) => (((now - drink.at) / 1000) % 9 - 6.8) / 1.7;
   function drinking(person, now, pose) {
-    const drink = person.drink && now >= (person.drink.ready || 0) && now < person.drink.until && pose !== "climb" && pose !== "swim" && pose !== "slide" ? person.drink : null;
+    // Qui dort (anim.asleep : les PNJ la nuit, le dodo) ne tient rien : son verre attend qu'il se réveille.
+    const asleep = (person.anim?.asleep || 0) > 0.4;
+    const drink = person.drink && !asleep && now >= (person.drink.ready || 0) && now < person.drink.until && pose !== "climb" && pose !== "swim" && pose !== "slide" ? person.drink : null;
     let sip = 0;
     let cheer = 0;
     if (drink) {

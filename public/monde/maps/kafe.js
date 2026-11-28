@@ -1409,17 +1409,108 @@
     walls.set(lamp, wall);
     return wall;
   }
+  // L'abat-jour détouré au pixel près (fait une fois) : dans sa silhouette, tout ce qui n'est pas le mur orange ni une
+  // feuille de plante, sans les trous (les reflets orangés du dôme restent : seul compte comme fond ce qui touche le
+  // bord). La silhouette seule emportait une bande de mur, et le bord d'une plante, qui se balançaient avec lui.
+  const cuts = new Map();
+  function lampCut(lamp, image) {
+    if (cuts.has(lamp)) return cuts.get(lamp);
+    let cut = null;
+    try {
+      const { cx, rx, knob, rim, ry } = lamp.shape;
+      const s = pixels(image);
+      const x = Math.floor(cx - rx - 4), y = Math.floor(knob - 2);
+      const w = Math.ceil(cx + rx + 4) - x, h = Math.ceil(rim + ry + 4) - y;
+      const cw = Math.round(w * s), ch = Math.round(h * s);
+      const canvas = document.createElement("canvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const g = canvas.getContext("2d", { willReadFrequently: true });
+      g.drawImage(image, x * s, y * s, cw, ch, 0, 0, cw, ch);
+      const shapeCanvas = document.createElement("canvas");
+      shapeCanvas.width = cw;
+      shapeCanvas.height = ch;
+      const sg = shapeCanvas.getContext("2d", { willReadFrequently: true });
+      sg.scale(s, s);
+      sg.translate(-x, -y);
+      shadePath(sg, lamp.shape);
+      sg.fill();
+      const inside = sg.getImageData(0, 0, cw, ch).data;
+      const data = g.getImageData(0, 0, cw, ch);
+      const d = data.data;
+      const n = cw * ch;
+      const open = new Uint8Array(n);
+      for (let i = 0; i < n; i += 1) {
+        const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2];
+        const wall = r > 170 && gg > 85 && gg < 190 && b < 110 && r - gg > 40;
+        const leaf = gg > r + 5;
+        open[i] = inside[i * 4 + 3] < 128 || wall || leaf ? 1 : 0;
+      }
+      // Le fond : ce qui est « ouvert » et relié au bord du calque.
+      const back = new Uint8Array(n);
+      const stack = [];
+      const push = (i) => { if (open[i] && !back[i]) { back[i] = 1; stack.push(i); } };
+      for (let px = 0; px < cw; px += 1) { push(px); push((ch - 1) * cw + px); }
+      for (let py = 0; py < ch; py += 1) { push(py * cw); push(py * cw + cw - 1); }
+      while (stack.length) {
+        const i = stack.pop();
+        const px = i % cw, py = (i - px) / cw;
+        if (px > 0) push(i - 1);
+        if (px < cw - 1) push(i + 1);
+        if (py > 0) push(i - cw);
+        if (py < ch - 1) push(i + cw);
+      }
+      // Un bord adouci : un pixel de l'abat-jour au contact du fond passe à mi-transparence.
+      for (let i = 0; i < n; i += 1) {
+        if (back[i]) { d[i * 4 + 3] = 0; continue; }
+        const px = i % cw;
+        const edge = (px > 0 && back[i - 1]) || (px < cw - 1 && back[i + 1]) || (i >= cw && back[i - cw]) || (i + cw < n && back[i + cw]);
+        if (edge) d[i * 4 + 3] = 150;
+      }
+      g.putImageData(data, 0, 0);
+      cut = { canvas, x, y, w, h };
+    } catch {
+      cut = null;
+    }
+    cuts.set(lamp, cut);
+    return cut;
+  }
+  // Le mur qui prend la place de l'abat-jour peint quand il bouge : seulement là où était l'abat-jour.
+  const wallCuts = new Map();
+  function wallUnder(lamp, image) {
+    if (wallCuts.has(lamp)) return wallCuts.get(lamp);
+    const cut = lampCut(lamp, image);
+    const wall = wallBehind(lamp, image);
+    let out = null;
+    if (cut) {
+      const canvas = document.createElement("canvas");
+      canvas.width = cut.canvas.width;
+      canvas.height = cut.canvas.height;
+      const g = canvas.getContext("2d");
+      const k = canvas.width / cut.w;
+      g.drawImage(wall.canvas, (wall.x - cut.x) * k, (wall.y - cut.y) * k, wall.w * k, wall.h * k);
+      g.globalCompositeOperation = "destination-in";
+      g.drawImage(cut.canvas, 0, 0);
+      out = { canvas, x: cut.x, y: cut.y, w: cut.w, h: cut.h };
+    }
+    wallCuts.set(lamp, out);
+    return out;
+  }
   // L'abat-jour seul, à son angle (coordonnées de l'illustration).
   function drawShade(c, image, lamp, angle) {
-    const [x, y, w, h] = lamp.shade;
+    const cut = lampCut(lamp, image);
     c.save();
     c.translate(lamp.x, lamp.top);
     c.rotate(angle);
     c.scale(1.03, 1.03);
     c.translate(-lamp.x, -lamp.top);
-    shadePath(c, lamp.shape);
-    c.clip();
-    patch(c, image, x, y, w, h);
+    if (cut) c.drawImage(cut.canvas, cut.x, cut.y, cut.w, cut.h);
+    else {
+      const [x, y, w, h] = lamp.shade;
+      shadePath(c, lamp.shape);
+      c.clip();
+      patch(c, image, x, y, w, h);
+    }
     c.restore();
   }
   function bulbOf(lamp, angle) {
@@ -1435,12 +1526,16 @@
       const angle = lampAngle(i, t);
       // Dès qu'elle bouge, on efface d'abord l'abat-jour peint dans l'illustration (le mur reprend sa place).
       if (Math.abs(angle) > 0.004) {
-        const wall = wallBehind(lamp, image);
-        c.save();
-        shadePath(c, lamp.shape);
-        c.clip();
-        c.drawImage(wall.canvas, wall.x, wall.y, wall.w, wall.h);
-        c.restore();
+        const under = wallUnder(lamp, image);
+        if (under) c.drawImage(under.canvas, under.x, under.y, under.w, under.h);
+        else {
+          const wall = wallBehind(lamp, image);
+          c.save();
+          shadePath(c, lamp.shape);
+          c.clip();
+          c.drawImage(wall.canvas, wall.x, wall.y, wall.w, wall.h);
+          c.restore();
+        }
       }
       drawShade(c, image, lamp, angle);
       // La lumière suit l'abat-jour : un halo sous l'ampoule et un cône très doux vers le sol.
