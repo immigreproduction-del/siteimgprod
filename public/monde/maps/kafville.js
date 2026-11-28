@@ -3793,11 +3793,7 @@
   // au-dessus de la place et de l'arbre en fleurs. On garde les pixels vifs et saturés de ces zones (les
   // ampoules, les reflets des boules), repeints par-dessus le voile, et un petit halo qui scintille sur chacune.
   // [x, y, w, h, sans le rose] : l'arbre en fleurs a ses fleurs roses vives, qui ne sont pas des ampoules.
-  // Sur les deux sapins, seulement le cœur chaud des petites lumières (HOT) : pas les boules, ni la neige bleutée,
-  // ni le panneau de bois du vote (TREE_SKIP) ; sinon chaque boule devient une ampoule, collée dessus.
-  const BULB_ZONES = [[740, 70, 325, 540, "hot"], [525, 330, 115, 280, "hot"], [440, 150, 760, 175, "pink"], [1225, 380, 185, 320, "pink"]];
-  const HOT = (r, g, b) => r > 235 && g > 200 && b < 215 && r - b > 35;
-  const TREE_SKIP = [[1005, 325, 70, 75]];
+  const BULB_ZONES = [[740, 70, 325, 540], [525, 330, 115, 280], [440, 150, 760, 175, true], [1225, 380, 185, 320, true]];
   const LIT = (r, g, b) => {
     const top = Math.max(r, g, b);
     return top > 222 && top - Math.min(r, g, b) > 95;
@@ -3816,11 +3812,7 @@
   }
   let bulbs = null;
   function buildBulbs(image) {
-    const pieces = BULB_ZONES.map(([x, y, w, h, mode]) => {
-      const piece = pickPixels(image, [x, y, w, h], mode === "hot" ? HOT : mode === "pink" ? LIT_NOT_PINK : LIT);
-      if (piece) piece.hot = mode === "hot";
-      return piece;
-    }).filter(Boolean);
+    const pieces = BULB_ZONES.map(([x, y, w, h, pink]) => pickPixels(image, [x, y, w, h], pink ? LIT_NOT_PINK : LIT)).filter(Boolean);
     const spots = [];
     for (const piece of pieces) {
       const { canvas } = piece;
@@ -3846,12 +3838,8 @@
               sum[2] += px[o + 2];
             }
           }
-          if (n < (piece.hot ? Math.max(6, cell * cell * 0.12) : cell * cell * 0.3)) continue;
-          const sx = piece.x + (x + cell / 2) / k;
-          const sy = piece.y + (y + cell / 2) / k;
-          if (TREE_SKIP.some(([zx, zy, zw, zh]) => sx >= zx && sx < zx + zw && sy >= zy && sy < zy + zh)) continue;
-          // Sur les sapins, la couleur vient de la guirlande (le cœur est presque blanc) ; ailleurs, de l'ampoule peinte.
-          spots.push({ x: sx, y: sy, color: piece.hot ? undefined : tint(sum[0] / n, sum[1] / n, sum[2] / n), i: spots.length });
+          if (n < cell * cell * 0.3) continue;
+          spots.push({ x: piece.x + (x + cell / 2) / k, y: piece.y + (y + cell / 2) / k, color: tint(sum[0] / n, sum[1] / n, sum[2] / n), i: spots.length });
         }
       }
     }
@@ -3865,7 +3853,7 @@
     c.globalCompositeOperation = "screen";
     glow(c, STAR[0], STAR[1], 70, 0.55 * on, GOLD_LIGHT);
     c.restore();
-    bulbs.anim ||= window.NoelDeco?.fairyBulbs(bulbs.spots, 13, 1672);
+    bulbs.anim ||= window.NoelDeco?.fairyBulbs(bulbs.spots, 9, 1672);
     window.NoelDeco?.fairyFront(c, bulbs.anim, bulbs.pieces, on, on);
   }
   // Derrière les joueurs, les ampoules du sapin et des guirlandes vivent de jour comme de nuit (NoelDeco.fairy : le
@@ -3874,7 +3862,7 @@
     const image = place();
     if (!image || !window.NoelDeco) return;
     if (!bulbs) bulbs = buildBulbs(image);
-    bulbs.anim ||= window.NoelDeco.fairyBulbs(bulbs.spots, 13, 1672);
+    bulbs.anim ||= window.NoelDeco.fairyBulbs(bulbs.spots, 9, 1672);
     window.NoelDeco.fairy(c, bulbs.anim, t, 0, 0);
   }
   // Les lumières de la nuit à Noël : le château pareil, le grand sapin et ses cadeaux, le petit sapin, la

@@ -3334,7 +3334,7 @@
   }
   function fairyLights(c, n) {
     if (!fairy?.anim || n < 0.02) return;
-    window.NoelDeco.fairyFront(c, fairy.anim, fairy.pieces, Math.min(1, n * 1.3), n);
+    window.NoelDeco.fairyFront(c, fairy.anim, fairy.pieces, Math.min(1, n * 1.3), n, 2.6);
   }
 
   const FROM_STATION = { x: P(120), y: P(940), d: 1 };
