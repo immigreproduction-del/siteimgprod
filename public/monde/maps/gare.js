@@ -2819,7 +2819,7 @@
   // un sapin au pied de l'arche du guichet, la neige sur les toits, le quai et les voies. Toute la géométrie reste
   // valable ; seule l'image change, en cours de route si la saison change, et la nuit ses ampoules s'allument.
   const SCENE_SRC = "/assets/monde/gare/gare.webp?v=1";
-  const NOEL_SRC = "/assets/monde/gare/gare-noel.webp?v=2";
+  const NOEL_SRC = "/assets/monde/gare/gare-noel.webp?v=3";
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /gare-noel/.test(image?.src || "");
   let noel = false;
