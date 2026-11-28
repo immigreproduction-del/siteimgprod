@@ -3678,7 +3678,7 @@
   // son socle. Tout ce qui se pose sur l'image suit (sols, objets, panneaux) ; la carte change d'image même en
   // cours de route si la saison change (l'image tient lieu de vérité : la géométrie suit celle qu'on voit).
   const PLACE_SRC = "/assets/monde/kafville/place.webp?v=5";
-  const NOEL_SRC = "/assets/monde/kafville/place-noel.webp?v=2";
+  const NOEL_SRC = "/assets/monde/kafville/place-noel.webp?v=3";
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /place-noel/.test(image?.src || "");
   let noel = false;

@@ -1335,7 +1335,7 @@
   // géométrie reste valable ; seule l'image change, en cours de route si la saison change. Ce qu'on repeint de
   // l'image (le rayon qui tremble, les chariots, le comptoir devant la caissière) se lit dans l'image du moment.
   const SALLE_SRC = "/assets/monde/supermarche/salle.webp?v=1";
-  const NOEL_SRC = "/assets/monde/supermarche/salle-noel.webp?v=1";
+  const NOEL_SRC = "/assets/monde/supermarche/salle-noel.webp?v=2";
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /salle-noel/.test(image?.src || "");
   let noel = false;

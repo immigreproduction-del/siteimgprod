@@ -1014,7 +1014,7 @@
   // branche et de la neige au sol. Toute la géométrie reste valable ; seule l'image change, en cours de route si
   // la saison change, et la nuit ses ampoules s'allument.
   const DECOR_SRC = "/assets/monde/foret/foret.webp?v=1";
-  const NOEL_SRC = "/assets/monde/foret/foret-noel.webp?v=1";
+  const NOEL_SRC = "/assets/monde/foret/foret-noel.webp?v=2";
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /foret-noel/.test(image?.src || "");
   let noel = false;

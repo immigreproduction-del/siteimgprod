@@ -2422,7 +2422,7 @@
   // le code repose dessus ce qu'il pose toute l'année (le supermarché, les enseignes, l'affiche, la salle du
   // Kafé). L'image change en cours de route si la saison change ; la nuit, ses ampoules s'allument.
   const PLACE_SRC = "/assets/monde/toits/toits.webp?v=1";
-  const NOEL_SRC = "/assets/monde/toits/toits-noel.webp?v=1";
+  const NOEL_SRC = "/assets/monde/toits/toits-noel.webp?v=2";
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /toits-noel/.test(image?.src || "");
   let noel = false;
