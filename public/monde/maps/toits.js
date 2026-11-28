@@ -3,7 +3,7 @@
    illustration (assets/monde/toits/toits.webp) dont le ciel est découpé : le vrai ciel de jour et de nuit
    passe derrière. Le code y écrit les enseignes (PLATEAU, SUPERMARCHÉ, la plaque Immigré, KAFÉ CHEZ KAF,
    LA FORÊT) et dessine ce qui bouge : la corde à linge et son linge, le panneau ON AIR et le
-   voyant du mât, l'affiche GTA VI du panneau, la vitrine du supermarché (l'ancienne laverie : ses rayons remplacent
+   voyant du mât, l'affiche du bisou sur le panneau, la vitrine du supermarché (l'ancienne laverie : ses rayons remplacent
    les machines), la vapeur de l'égout et de la clim, la télé du vieux monsieur, les pigeons, la grenouille
    du Kafé.
    Tout le décor réagit (ce que chacun fait se voit chez tous) :
@@ -29,7 +29,7 @@
    Chemins : rue → benne → escalier de secours → toit → loge du Plateau, étoile, antenne râteau ;
    rue → corniche de la vitrine → enseigne SUPERMARCHÉ → toit du supermarché (ou l'échelle, ou la vapeur de
    l'égout) → château d'eau → corde à linge → toit du studio → pylône → plateforme → mât ; rue → rebords
-   de fenêtre du studio → toit ; toit du studio → toit du Kafé → rambarde → panneau GTA VI (ou son
+   de fenêtre du studio → toit ; toit du studio → toit du Kafé → rambarde → panneau de l'affiche (ou son
    échelle) ; rue → table → store (rebond) → rebords → toit du Kafé ; réverbère ; marches → talus de la
    Forêt. */
 (() => {
@@ -60,6 +60,7 @@
   // Plateforme qui suit une ligne (pente de toit, corde) : on la traverse par en dessous.
   const ledge = (points, extra = {}) => Ink.ledge(at(points)).map((s) => Object.assign(s, extra));
   const place = () => Maps.toits?.img?.place || null;
+  const bisou = () => Maps.toits?.img?.bisou || null;
   // Le fichier est agrandi (×2) : ses pixels sont plus petits que les coordonnées relevées.
   const pixels = (image) => (image.naturalWidth || image.width) / 1672;
   function onImage(ctx, draw) {
@@ -132,7 +133,7 @@
   const ON_AIR = { x: 954, y: 300, w: 86, h: 28 };
   const STUDIO_WINDOWS = [[887, 535, 52, 70], [987, 535, 52, 70], [987, 668, 52, 74], [955, 420, 36, 52]];
 
-  // Le Kafé Chez Kaf : son toit, la rambarde, le panneau de l'affiche GTA VI (son échelle à gauche), les rebords de
+  // Le Kafé Chez Kaf : son toit, la rambarde, le panneau de l'affiche (son échelle à gauche), les rebords de
   // fenêtre, le store (il fait rebondir), la table et les deux chaises de la terrasse.
   const CAFE = { roof: 467, door: 1352, shop: 1212 };
   const CAFE_ROOF = span(1098, 1425, CAFE.roof);
@@ -168,7 +169,7 @@
   ];
 
   // Échelle du supermarché (du mur jusqu'au-dessus du toit, vers le château d'eau), pylône de l'antenne
-  // (jusqu'à sa plateforme), mât (au-dessus), échelle du panneau GTA VI.
+  // (jusqu'à sa plateforme), mât (au-dessus), échelle du panneau de l'affiche.
   const climbs = [
     { x1: P(LADDER.x1), x2: P(LADDER.x2), y1: P(LADDER.top), y2: P(LADDER.bottom) },
     { x1: P(TOWER.x1), x2: P(TOWER.x2), y1: P(TOWER.top), y2: P(TOWER.bottom) },
@@ -1083,11 +1084,10 @@
     }
   }
 
-  // L'affiche GTA VI collée sur le panneau (à la place du néon KAFPOINTS) : coucher de soleil rose et
-  // orange sur la mer, palmiers en silhouette, le titre en grosses lettres. Les palmiers se balancent ;
-  // le « I » du titre, en tube, grésille ; tout s'allume (le titre brille, les palmiers dansent, et il
-  // pleut des Kafpoints) quand quelqu'un monte sur le panneau ou sur la rambarde.
-  const POSTER_TITLE = "GTA VI";
+  // L'affiche collée sur le panneau (à la place du néon KAFPOINTS) : coucher de soleil rose et orange sur la mer,
+  // palmiers en silhouette, et au milieu la vraie photo du bisou (assets/monde/toits/bisou.webp, détourée). Les
+  // palmiers se balancent ; tout s'allume (un contre-jour rose derrière eux, les palmiers dansent, il pleut des
+  // Kafpoints) quand quelqu'un monte sur le panneau ou sur la rambarde.
   const HORIZON = 382;
   let neonFull = 0;
   let neonLit = false;
@@ -1157,6 +1157,35 @@
     g.fill();
     return canvas;
   }
+  // La photo, une fois : les bords gauche et droit fondus (le bas est coupé par le cadre), et une teinte de couchant (orangée en haut, rose en
+  // bas) pour qu'elle appartienne à l'affiche.
+  let photoCanvas = null;
+  function photoCut() {
+    if (photoCanvas) return photoCanvas;
+    const image = bisou();
+    if (!image?.complete || !image.naturalWidth) return null;
+    const canvas = document.createElement("canvas");
+    const w = (canvas.width = image.naturalWidth);
+    const h = (canvas.height = image.naturalHeight);
+    const g = canvas.getContext("2d");
+    g.drawImage(image, 0, 0);
+    g.globalCompositeOperation = "source-atop";
+    const warm = g.createLinearGradient(0, 0, 0, h);
+    warm.addColorStop(0, "rgba(255, 150, 80, .16)");
+    warm.addColorStop(1, "rgba(200, 60, 160, .22)");
+    g.fillStyle = warm;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "destination-in";
+    const sides = g.createLinearGradient(0, 0, w, 0);
+    sides.addColorStop(0, "rgba(0, 0, 0, 0)");
+    sides.addColorStop(0.1, "rgba(0, 0, 0, 1)");
+    sides.addColorStop(0.9, "rgba(0, 0, 0, 1)");
+    sides.addColorStop(1, "rgba(0, 0, 0, 0)");
+    g.fillStyle = sides;
+    g.fillRect(0, 0, w, h);
+    photoCanvas = canvas;
+    return canvas;
+  }
   // Un palmier en silhouette : le tronc courbé, cinq palmes qui retombent ; sway le fait se balancer.
   function palm(c, x, y, h, lean, sway) {
     const tx = x + lean + sway * 2;
@@ -1208,42 +1237,31 @@
       c.fillStyle = shade;
       c.fillRect(px, py, pw, ph);
     }
-    // Le titre, lettre par lettre : GTA en blanc, VI dans les couleurs du couchant.
-    c.font = `700 58px ${SIGN}`;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.lineJoin = "round";
-    const letters = [...POSTER_TITLE];
-    const widths = letters.map((ch) => (ch === " " ? 12 : c.measureText(ch).width));
-    const gap = 3;
-    const total = widths.reduce((a, b) => a + b, 0) + (letters.length - 1) * gap;
-    const fit = Math.min(1, (pw - 70) / total);
-    c.translate(px + pw / 2 - 4, py + 40 - neonFull * 2 * Math.abs(Math.sin(t * 5)));
-    c.scale(fit, 1);
-    const vice = c.createLinearGradient(0, -24, 0, 24);
-    vice.addColorStop(0, "#ffe36e");
-    vice.addColorStop(0.5, "#ff8a3d");
-    vice.addColorStop(1, "#ff3f9c");
-    let cursor = -total / 2;
-    letters.forEach((ch, i) => {
-      const cx = cursor + widths[i] / 2;
-      cursor += widths[i] + gap;
-      if (ch === " ") return;
-      // Le « I » est un vieux tube : il grésille, sauf quand quelqu'un est là.
-      const broken = i === letters.length - 1 && neonFull < 0.5;
-      const on = broken ? (Math.sin(t * 31) * Math.sin(t * 7.7) > 0.2 ? 1 : 0.55) : 1;
-      const big = i > 3;
-      c.shadowColor = big ? "#ff5cc8" : "#fff2c0";
-      c.shadowBlur = ((6 + 14 * night) * on + 14 * neonFull) * (big ? 1 : 0.5);
-      c.lineWidth = 9;
-      c.strokeStyle = INK;
-      c.strokeText(ch, cx, 0);
-      c.shadowBlur = 0;
-      c.globalAlpha = alpha * (0.4 + 0.6 * on);
-      c.fillStyle = big ? vice : "#fff8e6";
-      c.fillText(ch, cx, 0);
-      c.globalAlpha = alpha;
-    });
+    // La photo, posée sur le bas de l'affiche, bords fondus (elle est coupée à gauche et à droite). Derrière
+    // elle, un contre-jour rose : plus fort la nuit, et quand quelqu'un est sur le panneau.
+    const photo = photoCut();
+    if (photo) {
+      const h = ph * 1.02;
+      const w = h * photo.width / photo.height;
+      const cx = px + pw / 2 + 2;
+      const lift = neonFull * 1.5 * Math.abs(Math.sin(t * 4));
+      const back = c.createRadialGradient(cx, py + ph * 0.55, 4, cx, py + ph * 0.55, w * 0.62);
+      const a = 0.28 + 0.3 * night + 0.35 * neonFull;
+      back.addColorStop(0, `rgba(255, 120, 200, ${a})`);
+      back.addColorStop(0.5, `rgba(255, 120, 200, ${a * 0.35})`);
+      back.addColorStop(1, "rgba(255, 120, 200, 0)");
+      c.fillStyle = back;
+      c.fillRect(px, py, pw, ph);
+      c.drawImage(photo, cx - w / 2, py + ph - h - lift, w, h);
+      // La lumière du couchant sur eux, puis l'ombre du bas la nuit (les projecteurs éclairent d'en haut).
+      if (night > 0) {
+        const shade = c.createLinearGradient(0, py, 0, py + ph);
+        shade.addColorStop(0, "rgba(20, 10, 40, 0)");
+        shade.addColorStop(1, `rgba(20, 10, 40, ${0.3 * night})`);
+        c.fillStyle = shade;
+        c.fillRect(cx - w / 2, py, w, ph);
+      }
+    }
     c.restore();
     // Les quatre boulons du panneau tiennent l'affiche.
     c.fillStyle = "#c86a4a";
@@ -2014,7 +2032,7 @@
   Maps.define({
     id: "toits",
     name: "Les Toits",
-    art: { place: "/assets/monde/toits/toits.webp?v=1" },
+    art: { place: "/assets/monde/toits/toits.webp?v=1", bisou: "/assets/monde/toits/bisou.webp?v=1" },
     spawn: { x: P(1000), y: P(STREET) - 2 },
     surfaces,
     climbs,
