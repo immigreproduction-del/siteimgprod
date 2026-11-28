@@ -290,8 +290,7 @@
       shopsLit: CAFE_SHOPS.map((rect) => glass(rect, SHOP)).filter(Boolean),
       windows: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map((rect) => pickPixels(image, rect, UNLIT, (r, g, b) => [r * 0.13, g * 0.15, b * 0.3 + 26])).filter(Boolean),
       shops: CAFE_SHOPS.map((rect) => pickPixels(image, rect, SHOP, (r, g, b) => [r * 0.3, g * 0.2, b * 0.16])).filter(Boolean),
-      // La veilleuse du Kafé (passé minuit) : toute la salle peinte, retonnée, puis le reste de la vitre et la porte.
-      roomCosy: pickPixels(image, COSY.room, () => true, cosyTone),
+      // La vitrine du Kafé passé minuit : celle du soir, adoucie.
       shopsCosy: CAFE_SHOPS.map((rect) => pickPixels(image, rect, SHOP, cosyTone)).filter(Boolean),
       tv: pickPixels(image, TV, GLASS, (r, g) => [90 + (g - 212) * 0.8, 170 + (g - 212) * 0.6, 255]),
       lampGlass: pickPixels(image, [1448, 562, 46, 44], GLASS),
@@ -1935,23 +1934,17 @@
 
   // Peint après le voile de la nuit : le champ de lumière, le projecteur, puis les sources, nettes.
   let nightOn = 0;
-  // La vitrine du Kafé la nuit : passé minuit, il passe en veilleuse. On garde la salle peinte de l'illustration
-  // (les deux suspensions, les tables, le mur), seulement retonnée en lumière tamisée : l'ombre en brun chaud, le mur
-  // en ambre, les abat-jour qui restent clairs. Un halo doux sous chaque lampe, et un peu de lumière chaude qui
-  // déborde sur la terrasse.
-  const COSY = { lamps: [[1177.5, 708], [1243.5, 708]], room: [1152, 674, 132, 68] };
+  // La vitrine du Kafé la nuit : passé minuit, elle reste allumée comme le soir, juste adoucie (un peu moins forte,
+  // plus chaude), avec un halo doux sous chaque suspension et un peu de lumière sur la terrasse.
+  const COSY = { lamps: [[1177.5, 708], [1243.5, 708]] };
   function cosyTone(r, g, b) {
-    const k = clamp(((0.3 * r + 0.59 * g + 0.11 * b) / 255 - 0.5) / 0.45, 0, 1);
-    const mix = (c1, c2, u) => [0, 1, 2].map((n) => c1[n] + (c2[n] - c1[n]) * u);
-    if (k < 0.55) return mix([58, 22, 16], [170, 78, 34], k / 0.55);
-    if (k < 0.95) return mix([170, 78, 34], [255, 196, 118], (k - 0.55) / 0.4);
-    return mix([255, 196, 118], [255, 236, 190], clamp((k - 0.95) / 0.05, 0, 1));
+    const [wr, wg, wb] = warmer(r, g, b);
+    return [wr * 0.94, wg * 0.8, wb * 0.6];
   }
   function cafeCosy(c, t, on, deep) {
     if (deep < 0.01 || !picked) return;
     c.save();
     c.globalAlpha = on * deep;
-    drawPicked(c, picked.roomCosy);
     picked.shopsCosy.forEach((piece) => drawPicked(c, piece));
     c.globalCompositeOperation = "screen";
     COSY.lamps.forEach(([x, y], i) => glow(c, x, y, 36, 0.22 * (0.94 + 0.06 * Math.sin(t * 0.8 + i * 2)), [255, 190, 110]));
