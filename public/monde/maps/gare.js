@@ -1918,6 +1918,23 @@
         g.fillText(right, 220, y);
       });
     }
+    // À Noël, une couronne est peinte au milieu du tableau : on repeint le panneau par-dessus, pour qu'on lise les départs.
+    if (noel) {
+      c.save();
+      rr(c, 1053, 432, 262, 95, 9);
+      c.fillStyle = "#24494a";
+      c.fill();
+      c.lineWidth = 2.5;
+      c.strokeStyle = INK;
+      c.stroke();
+      rr(c, 1064, 443, 240, 60, 4);
+      c.fillStyle = "#2d2742";
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = "#d8832f";
+      c.stroke();
+      c.restore();
+    }
     c.drawImage(board.canvas, 1066, 444, 226, 60);
     // Sur la barre du bas du cadre : le nom de la gare.
     c.save();
@@ -1986,6 +2003,7 @@
   // ---------- Dessin ----------
 
   function paintBack(ctx) {
+    seasonSync();
     const image = scene();
     if (!image) {
       ctx.fillStyle = "#c9a6d8";
@@ -2067,6 +2085,7 @@
     } finally { away = false; }
   }
   function animate(ctx, t, crowd) {
+    seasonSync();
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastFrame = performance.now();
@@ -2633,6 +2652,7 @@
           const lamp = ["applique", "lampadaire", "lampadaire2"].find((key) => since(key, t) >= 0 && since(key, t) < 1.2 && LAMP_KEYS[key] === i);
           drawPiece(c, lamp && Math.sin(since(lamp, t) * 40) < 0 ? picked.lampsOff[i] : piece);
         });
+        if (noel) fairyLights(c, t, on);
       }
       c.globalCompositeOperation = "screen";
       for (const [x, y] of [[218, 300], [430, 475], [685, 507], [1436, 503], [1491, 296], [562, 458], [495, 512], [627, 512]]) glow(c, x, y, 54, 0.55 * on, WARM);
@@ -2788,6 +2808,109 @@
     },
   };
 
+  // ---------- Noël : la Gare décorée, dessinée ----------
+  // À Noël (Fete.season), la Gare a son propre dessin (gare-noel.webp), calé au pixel près sur celui de l'année :
+  // guirlandes d'ampoules sur la gare, la passerelle et le mur rose, couronnes sous l'horloge et sur le tableau,
+  // un sapin au pied de l'arche du guichet, la neige sur les toits, le quai et les voies. Toute la géométrie reste
+  // valable ; seule l'image change, en cours de route si la saison change, et la nuit ses ampoules s'allument.
+  const SCENE_SRC = "/assets/monde/gare/gare.webp?v=1";
+  const NOEL_SRC = "/assets/monde/gare/gare-noel.webp?v=1";
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /gare-noel/.test(image?.src || "");
+  let noel = false;
+  function setSeason(on) {
+    if (on === noel) return;
+    noel = on;
+    // Ce qui est découpé dans l'image se refait sur la nouvelle.
+    picked = null;
+    fairy = null;
+  }
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = scene();
+    setSeason(image ? isNoelImage(image) : want);
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    const next = new Image();
+    next.onload = () => {
+      swapping = false;
+      const map = Maps.gare;
+      if (!map.img || wantNoel() !== want) return;
+      map.img.scene = next;
+      window.dispatchEvent(new Event("monde:repaint"));
+    };
+    next.onerror = () => {
+      swapping = false;
+      swapFailed = performance.now();
+    };
+    next.src = want ? NOEL_SRC : SCENE_SRC;
+  }
+
+  // La nuit, les ampoules des guirlandes et du sapin : leurs pixels, repris de l'image, repeints par-dessus le noir, et
+  // un petit halo qui scintille sur chacune. Pas les fenêtres, les lampes, la verrière, l'horloge, le tableau, le
+  // distributeur, le kiosque ni la bande jaune du quai : ils ont leur propre lumière, ou n'en sont pas.
+  const FAIRY_ZONE = [0, 100, 1672, 596];
+  const FAIRY_SKIP = [...LIGHTS.windows, ...LIGHTS.lamps, [430, 220, 180, 150], [1060, 440, 236, 70], [850, 550, 100, 150], AWNING_ART,
+    [160, 540, 240, 150], [976, 550, 90, 34]].map(([x, y, w, h]) => [x - 4, y - 4, w + 8, h + 8]);
+  const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232 && r - b > 60;
+  let fairy = null;
+  function buildFairy(image) {
+    const s = pixels(image);
+    const [x, y, w, h] = FAIRY_ZONE;
+    const spots = [];
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * s);
+      canvas.height = Math.round(h * s);
+      const g = canvas.getContext("2d", { willReadFrequently: true });
+      g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      const data = g.getImageData(0, 0, canvas.width, canvas.height);
+      const px = data.data;
+      for (let j = 0; j < canvas.height; j += 1) {
+        for (let i = 0; i < canvas.width; i += 1) {
+          const k = (j * canvas.width + i) * 4;
+          const ix = x + i / s;
+          const iy = y + j / s;
+          const skip = FAIRY_SKIP.some(([sx, sy, sw, sh]) => ix >= sx && ix < sx + sw && iy >= sy && iy < sy + sh);
+          if (skip || px[k + 3] < 110 || !FAIRY(px[k], px[k + 1], px[k + 2])) px[k + 3] = 0;
+        }
+      }
+      g.putImageData(data, 0, 0);
+      const cell = Math.max(2, Math.round(8 * s));
+      for (let cy = 0; cy < canvas.height; cy += cell) {
+        for (let cx = 0; cx < canvas.width; cx += cell) {
+          let n = 0;
+          for (let j = cy; j < Math.min(canvas.height, cy + cell); j += 1) {
+            for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) if (px[(j * canvas.width + i) * 4 + 3]) n += 1;
+          }
+          if (n >= cell * cell * 0.2) spots.push({ x: x + (cx + cell / 2) / s, y: y + (cy + cell / 2) / s, i: spots.length });
+        }
+      }
+      return { piece: { canvas, x, y, w, h }, spots };
+    } catch {
+      return { piece: null, spots };
+    }
+  }
+  // En coordonnées de l'image (dans onImage), derrière le train comme le reste des lumières.
+  function fairyLights(c, t, on) {
+    const image = scene();
+    if (!image) return;
+    fairy ||= buildFairy(image);
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = 1;
+    for (const spot of fairy.spots) {
+      const twinkle = 0.55 + 0.45 * Math.sin(t * (1.5 + (spot.i % 5) * 0.4) + spot.i * 2.3);
+      glow(c, spot.x, spot.y, 12, 0.4 * on * twinkle, [255, 214, 140]);
+    }
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = on;
+    drawPiece(c, fairy.piece);
+    c.restore();
+  }
+
   Maps.define({
     id: "gare",
     trainDoor,
@@ -2799,7 +2922,6 @@
       "↑ contre le kiosque, le guichet, la cloche, le distributeur ou le Photomaton.",
       "Le tableau des départs dit quand passe le prochain train, et où il y a du monde.",
     ],
-    art: { scene: "/assets/monde/gare/gare.webp?v=1" },
     spawn: { x: P(1560), y: P(700), d: -1 },
     surfaces,
     climbs: [ZONE],
@@ -2825,4 +2947,6 @@
     shared(props, t) { const photo = props.photo; if (photo?.at) startBooth(photo.at / 1000, "", t); },
     bar: BAR,
   });
+  // L'image, relue à chaque chargement : la Gare de l'année ou celle de Noël, selon la saison du moment.
+  Object.defineProperty(Maps.gare, "art", { enumerable: true, configurable: true, get: () => ({ scene: wantNoel() ? NOEL_SRC : SCENE_SRC }) });
 })();

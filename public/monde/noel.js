@@ -84,7 +84,6 @@
     // Armadillo : sous l'auvent du porche, de poteau en poteau, et le long du fil télégraphique.
     armadillo: [{ at: [[188, 268], [408, 286], [578, 298], [742, 310]] }, { at: [[492, 150], [745, 118], [1000, 78]] }],
     // La Gare : la rambarde de la passerelle, et sous le store du kiosque.
-    gare: [{ at: [[768, 268], [838, 272], [905, 268], [972, 272], [1038, 268]] }, { at: [[128, 414], [214, 418], [300, 414]] }],
     // Le Supermarché : sous le store du frigo des boissons.
     supermarche: [{ at: [[4, 150], [120, 172], [244, 196]] }],
     armaville: [{ at: [[212, 386], [420, 384], [620, 384], [812, 386]] }, { at: [[468, 178], [640, 186], [810, 198]] }],
@@ -127,7 +126,7 @@
     oasis: { melt: [130, 290] },
     erg: { melt: [150, 330] },
     armadillo: { melt: [170, 380] },
-    gare: { caps: true, frost: false, sheet: true, skip: [[360, 320, 503, 527], [467, 427, 633, 527], [230, 467, 317, 543]] },   // sous l'arche du guichet, les gens peints sur le banc et devant le kiosque
+    gare: {},   // la neige est déjà dans son image de Noël : seulement celle qui tombe
     sahara: { melt: [140, 300] },
     armaville: { melt: [170, 380] },
     armagare: { melt: [170, 380] },
@@ -613,7 +612,6 @@
       hatOn(ctx, 1077, 88, 22, 0.1, t);
     },
     // La Gare : une couronne autour de l'horloge.
-    gare: (ctx, t) => wreath(ctx, 432, 222, 47, t),
     // Le Supermarché : une bûche à côté de la tarte, sur la palette de la boulangerie.
     supermarche: (ctx, t) => buche(ctx, 474, 452, t),
     // Le Sahara : un bonnet perdu, que la tempête fait rouler d'un bout à l'autre des dunes.
