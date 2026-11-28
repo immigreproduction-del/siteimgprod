@@ -15,6 +15,7 @@
    - Faune.firefly(ctx, x, y, { t, size, glow }) : une luciole, son ventre qui luit.
    - Faune.cat(ctx, x, y, { t, walk, size, face, color, iris, blink, look, tail }) : un chat de profil qui marche
      (pattes sur x, y) ; Faune.catFace(ctx, x, y, { size, color, blink, look }) : sa tête de face.
+   - Faune.fly(ctx, x, y, { t, size, dir }) : une mouche, ses ailes qui vibrent.
    Tout se dessine centré sur (x, y), à la taille 1 pour la carte (1280 de large). */
 (() => {
   "use strict";
@@ -682,5 +683,43 @@
     ctx.restore();
   }
 
-  window.Faune = { shade, alphaOf, eye, blush, body, fish, bird, butterfly, firefly, cat, catFace, catEye, INK };
+  // ---------- La mouche ----------
+  // Une mouche vue de profil (~8 px à la taille 1) : le corps rond à reflets verts, deux gros yeux rouges, les ailes
+  // translucides qui vibrent.
+  function fly(ctx, x, y, { t = 0, size = 1, dir = 1 } = {}) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * size, size);
+    const buzz = Math.abs(Math.sin(t * 60));
+    ctx.fillStyle = "rgba(225, 240, 255, .55)";
+    ctx.strokeStyle = "rgba(60, 70, 110, .5)";
+    ctx.lineWidth = 0.5;
+    for (const [wx, a] of [[-1, -0.5 - buzz * 0.5], [0.6, -0.2 - buzz * 0.4]]) {
+      ctx.save();
+      ctx.translate(wx, -2);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.ellipse(-2.6, 0, 3.2, 1.6, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    const bodyPath = new Path2D();
+    bodyPath.ellipse(-0.6, 0, 3.2, 2.4, 0, 0, TAU);
+    body(ctx, bodyPath, "#2f3a3c", { top: -2.4, bottom: 2.4, line: 0.9, belly: -0.1, back: 0.15, rim: false, shine: [-1, -1.2, 1.1] });
+    ctx.fillStyle = "#c8323c";
+    ctx.beginPath();
+    ctx.arc(2.6, -0.6, 1.6, 0, TAU);
+    ctx.fill();
+    ctx.lineWidth = 0.6;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(3, -1.1, 0.5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  window.Faune = { shade, alphaOf, eye, blush, body, fish, bird, butterfly, firefly, cat, catFace, catEye, fly, INK };
 })();

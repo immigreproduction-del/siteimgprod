@@ -1385,79 +1385,115 @@
     { r: route([[1450, WALK_R, 4], [1660, WALK_R, 2.5]], 100), offset: 63, s: 0.85 },
   ];
   const ratScare = new Map();
+  // Un rat (v2) : le corps en poire en volume, la longue queue rose annelée, les pattes roses qui trottinent, la tête
+  // pointue avec sa grande oreille ronde, l'œil brillant, la truffe rose qui frémit et les moustaches. À la nage :
+  // seulement le dos, la tête et la queue qui dépassent de l'eau, et les rides derrière.
   function rat(c, x, y, d, t, { moving, swim, sniff, s = 1, hop = 0 }) {
-    const run = moving ? Math.sin(t * 24) : 0;
+    const F = window.Faune;
+    const FUR = "#76668e";
+    const PINK = "#f2a4bc";
+    const run = moving ? t * 24 : 0;
+    const rise = sniff && !moving ? -3 : 0;
+    const base = swim ? 0 : -7;
     c.save();
     c.translate(x, y - hop);
     c.scale(d * s, s);
     c.lineJoin = "round";
     c.lineCap = "round";
+    const stroke2 = (path, width, color) => {
+      c.strokeStyle = INK;
+      c.lineWidth = width + 2;
+      c.stroke(path);
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.stroke(path);
+    };
     if (swim) {
-      // À la nage : le dos, la tête, et les rides derrière.
-      c.beginPath();
-      c.moveTo(-16, 1);
-      c.quadraticCurveTo(-26, -1, -36, 2);
-      c.moveTo(-14, 3);
-      c.quadraticCurveTo(-24, 6, -34, 8);
+      const wake = new Path2D();
+      wake.moveTo(-16, 1);
+      wake.quadraticCurveTo(-26, -1, -36, 2);
+      wake.moveTo(-14, 3);
+      wake.quadraticCurveTo(-24, 6, -34, 8);
       c.lineWidth = 1.4;
       c.strokeStyle = "rgba(226, 255, 190, .6)";
-      c.stroke();
-    } else {
-      // La queue rose, les pattes.
-      c.beginPath();
-      c.moveTo(-11, -5);
-      c.quadraticCurveTo(-24, -1 + run * 3, -33, -8 - run * 2);
-      c.lineWidth = 2;
-      c.strokeStyle = "#d98aa4";
-      c.stroke();
-      c.beginPath();
-      c.moveTo(-5, -2);
-      c.lineTo(-7 + run * 3, 0);
-      c.moveTo(7, -2);
-      c.lineTo(9 - run * 3, 0);
-      c.lineWidth = 2;
-      c.strokeStyle = INK;
-      c.stroke();
+      c.stroke(wake);
     }
-    const body = swim ? -1 : -7;
-    const rise = sniff && !moving ? -3 : 0;
-    c.lineWidth = 1.6;
+    // La queue rose, en S, avec ses anneaux.
+    const wave = moving ? Math.sin(run * 0.5) : Math.sin(t * 2);
+    const tail = new Path2D();
+    tail.moveTo(-10, base + 1);
+    tail.bezierCurveTo(-20, base + 4 + wave * 2, -26, base - 4 - wave * 3, -34, base - 6 - wave * 2);
+    stroke2(tail, 2, PINK);
+    // Les pattes d'en face (posé).
+    const paw = (px, ph, color) => {
+      const k = moving ? Math.sin(run + ph) : 0;
+      const fx = px + k * 3, lift = moving ? Math.max(0, -Math.cos(run + ph)) * 1.5 : 0;
+      const leg = new Path2D();
+      leg.moveTo(px, -4);
+      leg.lineTo(fx, -0.8 - lift);
+      leg.lineTo(fx + 2.4, -0.8 - lift);
+      stroke2(leg, 2, color);
+    };
+    if (!swim) {
+      paw(-4, Math.PI, "#d98aa4");
+      paw(8, 0, "#d98aa4");
+    }
+    // Le corps en poire.
+    const torso = new Path2D();
+    torso.moveTo(-13, base + 2);
+    torso.bezierCurveTo(-15, base - 8, -4, base - 10.5 + rise * 0.4, 6, base - 8 + rise);
+    torso.bezierCurveTo(12, base - 6 + rise, 14, base - 1, 12, base + 3);
+    torso.bezierCurveTo(8, base + 7, -10, base + 7.5, -13, base + 2);
+    torso.closePath();
+    if (swim) {
+      c.save();
+      c.beginPath();
+      c.rect(-40, -30, 80, 31.5);
+      c.clip();
+    }
+    F.body(c, torso, FUR, { top: base - 10, bottom: base + 7, line: 1.8, belly: 0.3, back: -0.12, shine: [-3, base - 7.5, 4] });
+    if (swim) c.restore();
+    if (!swim) {
+      paw(-7, 0, PINK);
+      paw(5, Math.PI, PINK);
+    }
+    // La tête : le museau pointu, l'oreille, l'œil, la truffe qui frémit, les moustaches.
+    c.save();
+    c.translate(11, base - 3 + rise);
+    c.rotate(rise * 0.03);
+    const ear = new Path2D();
+    ear.ellipse(-3, -6, 4, 4.6, -0.2, 0, TAU);
+    F.body(c, ear, "#8a78a6", { top: -10.6, bottom: -1.4, line: 1.6, rim: false });
+    c.fillStyle = PINK;
+    c.beginPath();
+    c.ellipse(-2.6, -5.6, 2.2, 2.7, -0.2, 0, TAU);
+    c.fill();
+    const head = new Path2D();
+    head.moveTo(-6, -3);
+    head.bezierCurveTo(-4, -7, 3, -6.5, 9.5, -1.6);
+    head.quadraticCurveTo(10.5, 0.6, 8.5, 1.4);
+    head.bezierCurveTo(3, 3.5, -4, 4.5, -6, 2);
+    head.closePath();
+    F.body(c, head, FUR, { top: -6.5, bottom: 4, line: 1.7, belly: 0.3, shine: [-1, -4.4, 2] });
+    const twitch = sniff ? Math.sin(t * 30) * 0.6 : 0;
+    c.fillStyle = "#ff8fae";
+    c.beginPath();
+    c.arc(9.4, -0.3 + twitch, 1.7, 0, TAU);
+    c.fill();
+    c.lineWidth = 0.9;
     c.strokeStyle = INK;
-    c.beginPath();
-    c.ellipse(0, body, 13, swim ? 4.5 : 7, swim ? 0 : rise * 0.03, 0, TAU);
-    c.fillStyle = "#6a5a80";
-    c.fill();
     c.stroke();
+    F.eye(c, 2, -2.4, 1.8, { look: [0.6, 0], blink: (t * 0.4 + x * 0.01) % 1 < 0.04 ? 1 : 0, white: false });
+    F.blush(c, 2.5, 1.2, 2, 1.1, 0.45);
     c.beginPath();
-    c.ellipse(12, body - 2 + rise, 7.5, 5.5, 0.2, 0, TAU);
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.arc(8, body - 7 + rise, 3.8, 0, TAU);
-    c.fillStyle = "#8a78a6";
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.arc(8, body - 7 + rise, 1.7, 0, TAU);
-    c.fillStyle = "#f2a4bc";
-    c.fill();
-    c.fillStyle = INK;
-    c.beginPath();
-    c.arc(14, body - 4 + rise, 1.4, 0, TAU);
-    c.fill();
-    c.fillStyle = "#ff9fb8";
-    c.beginPath();
-    c.arc(19.5, body - 1 + rise + (sniff ? Math.sin(t * 30) * 0.6 : 0), 1.7, 0, TAU);
-    c.fill();
-    // Les moustaches.
-    c.beginPath();
-    c.moveTo(18, body - 1 + rise);
-    c.lineTo(25, body - 4 + rise);
-    c.moveTo(18, body + rise);
-    c.lineTo(25, body + 1 + rise);
-    c.lineWidth = 0.8;
+    c.moveTo(8, 0);
+    c.lineTo(14, -2.5 + twitch);
+    c.moveTo(8, 0.8);
+    c.lineTo(14, 2 + twitch);
+    c.lineWidth = 0.7;
     c.strokeStyle = "rgba(31, 18, 38, .7)";
     c.stroke();
+    c.restore();
     c.restore();
   }
   function rats(c, t, crowd) {

@@ -2191,23 +2191,36 @@
     const u = cycle < 1 ? ease(cycle) : 1 - ease(cycle - 1);
     const dir = cycle < 1 ? 1 : -1;
     const head = 14 + u * (total - 28);
-    for (let i = 6; i >= 0; i -= 1) {
-      const [x, y] = at(head - dir * i * 3.6);
-      const r = i === 0 ? 4.6 : 4.4 - i * 0.28;
+    // Les anneaux en volume (le collier plus rose), du bout de la queue à la tête.
+    const ring = (x, y, r, color) => {
+      const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.1, x, y, r);
+      g.addColorStop(0, "#ffd0da");
+      g.addColorStop(0.55, color);
+      g.addColorStop(1, "#e0607e");
       ctx.beginPath();
-      ctx.arc(x, y + Math.sin(t * 5 + i) * 0.6, r, 0, TAU);
-      ctx.fillStyle = i % 2 ? "#ff8fa3" : "#ff9fb1";
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fillStyle = g;
       ctx.fill();
       ctx.lineWidth = 1.6;
       ctx.strokeStyle = INK;
       ctx.stroke();
+    };
+    for (let i = 6; i >= 0; i -= 1) {
+      const [x, y] = at(head - dir * i * 3.6);
+      ring(x, y + Math.sin(t * 5 + i) * 0.6, i === 0 ? 4.8 : 4.4 - i * 0.28, i === 2 ? "#ff7f9a" : "#ff9fb1");
     }
+    // La tête : un œil qui cligne, une joue rose, un petit sourire.
     const [hx, hy] = at(head);
     const [nx] = at(head + dir * 2);
+    const f = Math.sign(nx - hx || dir);
+    const F = window.Faune;
+    F.eye(ctx, hx + f * 1.5, hy - 1.2, 1.7, { look: [f * 0.6, 0], blink: (t * 0.33) % 1 < 0.05 ? 1 : 0 });
+    F.blush(ctx, hx + f * 2.8, hy + 1.8, 1.6, 1, 0.6);
     ctx.beginPath();
-    ctx.arc(hx + Math.sign(nx - hx || dir) * 1.6, hy - 1.4, 1.2, 0, TAU);
-    ctx.fillStyle = INK;
-    ctx.fill();
+    ctx.arc(hx + f * 2.2, hy + 1, 1.3, 0.3, Math.PI * 0.75);
+    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
   }
 
   // La balançoire sous la branche basse : deux cordes tressées, nouées autour de la branche et enroulées de lierre

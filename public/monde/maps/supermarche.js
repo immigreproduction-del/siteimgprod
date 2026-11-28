@@ -1018,18 +1018,7 @@
   function fly(c, t) {
     const x = 1110 + 60 * Math.sin(t * 1.7) + 20 * Math.sin(t * 5.3);
     const y = 470 + 30 * Math.sin(t * 2.3) + 10 * Math.cos(t * 7);
-    c.save();
-    c.fillStyle = "rgba(230, 240, 255, .7)";
-    const flap = 2 + Math.abs(Math.sin(t * 60)) * 3;
-    c.beginPath();
-    c.ellipse(x - 2, y - 3, 2.5, flap, -0.4, 0, TAU);
-    c.ellipse(x + 2, y - 3, 2.5, flap, 0.4, 0, TAU);
-    c.fill();
-    c.fillStyle = "#1c1424";
-    c.beginPath();
-    c.arc(x, y, 2.6, 0, TAU);
-    c.fill();
-    c.restore();
+    window.Faune.fly(c, x, y, { t, size: 1.3, dir: Math.cos(t * 1.7) >= 0 ? 1 : -1 });
   }
 
   // ---------- Le sol mouillé ----------
