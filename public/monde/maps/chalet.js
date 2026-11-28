@@ -3199,8 +3199,8 @@
   // (objets.webp) a son fond repeint derrière ; devant-noel.webp reprend du dessin de Noël les meubles qui repassent
   // devant (la rambarde a sa guirlande). L'image change en cours de route si la saison change.
   const SRC = {
-    salle: ["/assets/monde/chalet/salle.webp?v=3", "/assets/monde/chalet/salle-noel.webp?v=2"],
-    devant: ["/assets/monde/chalet/devant.webp?v=8", "/assets/monde/chalet/devant-noel.webp?v=2"],
+    salle: ["/assets/monde/chalet/salle.webp?v=3", "/assets/monde/chalet/salle-noel.webp?v=3"],
+    devant: ["/assets/monde/chalet/devant.webp?v=8", "/assets/monde/chalet/devant-noel.webp?v=3"],
   };
   const OBJETS_SRC = "/assets/monde/chalet/objets.webp?v=3";
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
