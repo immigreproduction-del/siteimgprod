@@ -1421,130 +1421,236 @@
   }
 
   // ---------- Le sapin du désert ----------
-  // Un grand cactus à deux bras, même repère que le sapin.
+  // Un grand saguaro, même repère que le sapin : le tronc qui s'évase au pied, deux bras qui sortent à des hauteurs
+  // différentes et remontent en coude arrondi, des sommets en dôme. Tout en courbes (un seul contour).
   function cactusPath() {
     const p = new Path2D();
-    p.moveTo(-12, 0);
-    p.lineTo(-12, -40);
-    p.lineTo(-27, -40);
-    p.quadraticCurveTo(-41, -40, -41, -54);
-    p.lineTo(-41, -66);
-    p.arc(-33, -66, 8, Math.PI, 0);
-    p.lineTo(-25, -54);
-    p.quadraticCurveTo(-25, -50, -21, -50);
-    p.lineTo(-12, -50);
-    p.lineTo(-12, -84);
-    p.arc(0, -84, 12, Math.PI, 0);
-    p.lineTo(12, -62);
-    p.lineTo(18, -62);
-    p.quadraticCurveTo(21, -62, 21, -66);
-    p.lineTo(21, -76);
-    p.arc(29, -76, 8, Math.PI, 0);
-    p.lineTo(37, -64);
-    p.quadraticCurveTo(37, -52, 25, -52);
-    p.lineTo(12, -52);
-    p.lineTo(12, 0);
+    p.moveTo(-14.2, 0);
+    p.bezierCurveTo(-13.6, -12, -12.7, -24, -12.4, -34);
+    // Le bras gauche : le dessous du coude, le flanc, le dôme, l'intérieur, et le retour au tronc.
+    p.bezierCurveTo(-17, -34.6, -39.6, -33.4, -39.6, -48.5);
+    p.bezierCurveTo(-39.7, -58, -40, -63, -39.5, -67.5);
+    p.bezierCurveTo(-39.4, -77.2, -24.6, -77.2, -24.5, -67.5);
+    p.bezierCurveTo(-24.7, -60, -25, -53, -24.7, -49);
+    p.bezierCurveTo(-24.5, -45.4, -20, -45, -12.2, -45.2);
+    // Le haut du tronc et son dôme.
+    p.bezierCurveTo(-12, -60, -12.2, -78, -11.7, -86);
+    p.bezierCurveTo(-11.2, -99.5, 11.2, -99.5, 11.7, -86);
+    p.bezierCurveTo(12, -75, 12.2, -66, 12.3, -60.4);
+    // Le bras droit, plus haut et plus court.
+    p.bezierCurveTo(17, -60.6, 20.7, -61.2, 20.9, -65.5);
+    p.bezierCurveTo(21.1, -70, 21, -75, 21, -78.5);
+    p.bezierCurveTo(21.1, -87.6, 35.1, -87.6, 35, -78.5);
+    p.bezierCurveTo(35, -71, 35.5, -62, 34.8, -58);
+    p.bezierCurveTo(34, -49.4, 24, -49.6, 12.6, -50);
+    p.bezierCurveTo(12.8, -36, 13.4, -14, 14.2, 0);
     p.closePath();
     return p;
   }
-  const CACTUS_BULBS = [[-9, -14], [9, -24], [-9, -34], [9, -46], [-9, -58], [9, -70], [-7, -81], [-33, -54], [-33, -64], [29, -64], [29, -74]]
-    .map(([x, y], i) => ({ x, y, color: BULBS[i % BULBS.length], i }));
-  const CACTUS_BAUBLES = [[-26, -33, "keur", 5.2], [21, -47, "coin", 5], [0, -40, "ouin", 5.2], [-38, -44, "red", 3.6], [34, -56, "gold", 3.6]];
-  // Les côtes : [x, haut, bas].
-  const RIBS = [[-6, -92, -2], [0, -95, -2], [6, -92, -2], [-33, -71, -44], [29, -81, -56]];
+  // Des points le long d'une courbe de Bézier (quadratique : 3 points, cubique : 4).
+  function along(pts, n) {
+    const out = [];
+    for (let i = 0; i <= n; i += 1) {
+      const t = i / n, u = 1 - t;
+      const w = pts.length === 3 ? [u * u, 2 * u * t, t * t] : [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+      out.push([w.reduce((sum, k, j) => sum + k * pts[j][0], 0), w.reduce((sum, k, j) => sum + k * pts[j][1], 0)]);
+    }
+    return out;
+  }
+  // Les côtes : sur le tronc, elles se resserrent vers le dôme ; sur les bras, elles suivent le coude.
+  const CACTUS_RIBS = [
+    ...[-0.72, -0.36, 0, 0.36, 0.72].map((k) => along([[k * 13.8, 0], [k * 13, -40], [k * 12.4, -84], [k * 3.2, -98]], 40)),
+    ...[-0.5, 0, 0.5].flatMap((k) => [
+      [...along([[-12, -39.6 + k * 5.4], [-32 - k * 7, -39.6 + k * 5.4], [-32 - k * 7, -56]], 16), ...along([[-32 - k * 7, -56], [-32 - k * 7, -70], [-32 - k * 2.6, -76.4]], 10)],
+      [...along([[12, -55.2 + k * 5], [28 + k * 7, -55.2 + k * 5], [28 + k * 7, -68]], 14), ...along([[28 + k * 7, -68], [28 + k * 7, -80], [28 + k * 2.6, -86.6]], 8)],
+    ]),
+  ];
+  // La guirlande drapée : des brins qui tombent en arc d'un bord à l'autre (le fil passe derrière entre deux).
+  const CACTUS_STRANDS = [
+    [[-13.6, -11], [0, -11], [13.4, -22]],
+    [[-12.4, -27], [0, -27.5], [12.8, -40.5]],
+    [[-12.1, -50], [0, -50.5], [12.3, -64]],
+    [[-11.9, -70], [0, -70.5], [11.8, -83]],
+    [[-39.6, -54], [-32, -52.5], [-24.7, -60]],
+    [[21, -66], [28, -64], [35, -72]],
+  ];
+  const CACTUS_BULBS = CACTUS_STRANDS.flatMap((strand, s) => (s < 4 ? [0.27, 0.73] : [0.5]).map((q) => {
+    const [[x0, y0], [cx, cy], [x1, y1]] = strand, u = 1 - q;
+    const x = u * u * x0 + 2 * u * q * cx + q * q * x1, y = u * u * y0 + 2 * u * q * cy + q * q * y1;
+    // L'ampoule pend, un peu penchée dans le sens du fil.
+    const dx = 2 * u * (cx - x0) + 2 * q * (x1 - cx), dy = 2 * u * (cy - y0) + 2 * q * (y1 - cy);
+    return { x, y: y + 1.5, tilt: Math.atan2(dy, dx) * 0.35 };
+  })).map((b, i) => ({ ...b, color: BULBS[i % BULBS.length], i }));
+  const CACTUS_BAUBLES = [[-27, -28.6, "keur", 5.2], [20.5, -44.4, "coin", 5], [-1, -40.8, "ouin", 5.2], [-36.4, -33.4, "red", 3.6], [32, -46, "gold", 3.6]];
 
   function paintCactus(g) {
     const path = cactusPath();
-    let grad = g.createLinearGradient(-41, 0, 37, 0);
-    grad.addColorStop(0, "#3f9e4c");
-    grad.addColorStop(0.5, "#5fc266");
-    grad.addColorStop(1, "#2f7f3d");
+    const k = g.getTransform().a;
+    let grad = g.createLinearGradient(0, -100, 0, 0);
+    grad.addColorStop(0, "#5cbf5f");
+    grad.addColorStop(1, "#3e9a4a");
     g.fillStyle = grad;
     g.fill(path);
     g.save();
     g.clip(path);
-    // Le volume de chaque colonne : la lumière à gauche, l'ombre à droite ; les coudes plus sombres dessous.
-    for (const [x0, x1, y0, y1] of [[-12, 12, -97, 0], [-41, -25, -75, -42], [21, 37, -85, -54]]) {
-      grad = g.createLinearGradient(x0, 0, x1, 0);
-      grad.addColorStop(0, "rgba(4, 40, 20, .45)");
-      grad.addColorStop(0.28, "rgba(190, 255, 170, .3)");
-      grad.addColorStop(0.55, "rgba(190, 255, 170, 0)");
-      grad.addColorStop(1, "rgba(4, 34, 18, .55)");
-      g.fillStyle = grad;
-      g.fillRect(x0, y0, x1 - x0, y1 - y0);
-    }
-    for (const [x0, x1, y0, y1] of [[-41, -12, -50, -40], [12, 37, -62, -52]]) {
-      grad = g.createLinearGradient(0, y0, 0, y1);
-      grad.addColorStop(0, "rgba(190, 255, 170, .25)");
-      grad.addColorStop(1, "rgba(4, 34, 18, .45)");
-      g.fillStyle = grad;
-      g.fillRect(x0, y0, x1 - x0, y1 - y0);
-    }
-    // Les côtes, et les aréoles avec leurs épines.
-    g.beginPath();
-    for (const [x, y0, y1] of RIBS) {
-      g.moveTo(x, y0);
-      g.lineTo(x, y1);
-    }
-    g.lineWidth = 0.9;
-    g.strokeStyle = "rgba(10, 60, 25, .55)";
-    g.stroke();
-    g.beginPath();
-    for (const [x, y0, y1] of RIBS) {
-      g.moveTo(x + 1.3, y0 + 2);
-      g.lineTo(x + 1.3, y1);
-    }
-    g.lineWidth = 0.6;
-    g.strokeStyle = "rgba(200, 255, 190, .3)";
-    g.stroke();
+    // Le volume, par ombres internes : ce qui est dehors, décalé et flouté, retombe sur les bords. L'ombre à droite
+    // et sous les coudes, la lumière sur les flancs gauches et sur les dômes.
+    const outside = new Path2D();
+    outside.rect(-80, -140, 160, 180);
+    outside.addPath(path);
+    const inner = (color, dx, dy, blur) => {
+      g.save();
+      g.shadowColor = color;
+      g.shadowOffsetX = dx * k;
+      g.shadowOffsetY = dy * k;
+      g.shadowBlur = blur * k;
+      g.fillStyle = "#000";
+      g.fill(outside, "evenodd");
+      g.restore();
+    };
+    inner("rgba(6, 46, 22, .62)", -5.5, 0, 5);
+    inner("rgba(6, 46, 22, .45)", 0, -3.5, 3);
+    inner("rgba(214, 255, 190, .55)", 3.4, 0, 3.5);
+    inner("rgba(240, 255, 220, .5)", 0, 2.6, 2.5);
+    // Les côtes : un creux sombre, un fil de lumière à gauche.
+    const ribs = (dx, color, width) => {
+      g.beginPath();
+      for (const rib of CACTUS_RIBS) rib.forEach(([x, y], i) => (i ? g.lineTo(x + dx, y) : g.moveTo(x + dx, y)));
+      g.lineWidth = width;
+      g.strokeStyle = color;
+      g.stroke();
+    };
+    ribs(0, "rgba(14, 66, 30, .55)", 0.85);
+    ribs(-1, "rgba(214, 255, 196, .3)", 0.55);
+    // Les aréoles sur les côtes, en quinconce, chacune son petit bouquet d'épines.
+    const tufts = new Path2D();
     const spines = new Path2D();
-    const dots = new Path2D();
-    for (const [x, y0, y1] of RIBS) {
-      for (let y = y1 - 5; y > y0 + 3; y -= 7.5) {
-        dots.moveTo(x + 0.8, y);
-        dots.arc(x, y, 0.8, 0, TAU);
-        for (const [sx, sy] of [[-1.2, -0.9], [1.2, -0.9], [0, -1.5], [-0.9, 0.6], [0.9, 0.6]]) {
+    CACTUS_RIBS.forEach((rib, r) => {
+      for (let i = 3 + (r % 2) * 2; i < rib.length - 2; i += 5) {
+        const [x, y] = rib[i];
+        tufts.moveTo(x + 0.6, y);
+        tufts.arc(x, y, 0.6, 0, TAU);
+        for (let j = 0; j < 3; j += 1) {
+          const a = -Math.PI / 2 + (j - 1) * 0.85 + (rnd(r * 31 + i) - 0.5) * 0.4;
           spines.moveTo(x, y);
-          spines.lineTo(x + sx, y + sy);
+          spines.lineTo(x + Math.cos(a) * 1.4, y + Math.sin(a) * 1.4);
         }
       }
-    }
-    g.fillStyle = "#efe4c4";
-    g.fill(dots);
-    g.lineWidth = 0.35;
-    g.strokeStyle = "#fbf6e6";
+    });
+    g.fillStyle = "rgba(240, 230, 200, .85)";
+    g.fill(tufts);
+    g.lineWidth = 0.28;
+    g.strokeStyle = "rgba(255, 250, 228, .7)";
     g.stroke(spines);
     g.restore();
-    g.lineWidth = 1.5;
+    g.lineWidth = 1.6;
     g.strokeStyle = INK;
     g.stroke(path);
-    // Le petit tas de sable au pied.
+    cactusHat(g, 28, -84.6);
+    // Le pied dans un petit tas de sable, des cailloux.
     g.beginPath();
-    g.ellipse(0, 0, 17, 3.6, 0, Math.PI, 0);
+    g.moveTo(-21, 0.6);
+    g.bezierCurveTo(-16, -4.6, 16, -4.6, 21, 0.6);
     g.closePath();
-    grad = g.createLinearGradient(0, -3.6, 0, 0);
-    grad.addColorStop(0, "#f2d394");
-    grad.addColorStop(1, "#c99a52");
+    grad = g.createLinearGradient(0, -4, 0, 1);
+    grad.addColorStop(0, "#f4d79c");
+    grad.addColorStop(1, "#c8984f");
     g.fillStyle = grad;
+    g.fill();
+    g.lineWidth = 1.1;
+    g.strokeStyle = INK;
+    g.stroke();
+    for (const [x, y, r] of [[-16, -0.6, 1.5], [15.5, -0.4, 1.2], [-9, -1.4, 0.9]]) {
+      g.beginPath();
+      g.ellipse(x, y, r * 1.3, r, 0, 0, TAU);
+      g.fillStyle = "#b9a58a";
+      g.fill();
+      g.lineWidth = 0.6;
+      g.stroke();
+    }
+    // Le fil de la guirlande : chaque brin passe devant, en arc.
+    g.beginPath();
+    for (const [[x0, y0], [cx, cy], [x1, y1]] of CACTUS_STRANDS) {
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(cx, cy, x1, y1);
+    }
+    g.lineWidth = 1.5;
+    g.strokeStyle = "#0c1f14";
+    g.stroke();
+    g.lineWidth = 0.5;
+    g.strokeStyle = "rgba(120, 170, 120, .5)";
+    g.stroke();
+  }
+  // Un petit bonnet de Père Noël sur le bras droit, la pointe qui retombe, le pompon.
+  function cactusHat(g, x, y) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(0.12);
+    g.beginPath();
+    g.moveTo(-7.4, 0.5);
+    g.bezierCurveTo(-6.8, -9, 1, -13.5, 8, -10.5);
+    g.bezierCurveTo(11.5, -9.2, 13.4, -6.4, 13.6, -3.4);
+    g.bezierCurveTo(11.4, -5.4, 9, -6.6, 6.2, -6.2);
+    g.bezierCurveTo(7.4, -4, 7.6, -1.6, 7.4, 0.5);
+    g.closePath();
+    const red = g.createLinearGradient(-7, -12, 8, 1);
+    red.addColorStop(0, "#f0545a");
+    red.addColorStop(0.6, "#c8262e");
+    red.addColorStop(1, "#8e1820");
+    g.fillStyle = red;
+    g.fill();
+    g.lineWidth = 1.2;
+    g.strokeStyle = INK;
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-3.6, -6);
+    g.quadraticCurveTo(1.6, -10.4, 7.4, -9.4);
+    g.lineWidth = 0.8;
+    g.strokeStyle = "rgba(255, 210, 210, .45)";
+    g.stroke();
+    // Le revers en fourrure, festonné.
+    g.beginPath();
+    g.moveTo(-8.6, -1.6);
+    for (let i = 1; i <= 6; i += 1) {
+      const px = -8.6 + i * 2.95;
+      g.quadraticCurveTo(px - 1.5, -3.6, px, -1.8 + (i % 2) * 0.3);
+    }
+    g.quadraticCurveTo(10.4, 1, 8.8, 2.8);
+    g.quadraticCurveTo(0, 4.6, -8.8, 2.8);
+    g.quadraticCurveTo(-10.4, 0.8, -8.6, -1.6);
+    g.closePath();
+    const fur = g.createLinearGradient(0, -3, 0, 3.6);
+    fur.addColorStop(0, "#ffffff");
+    fur.addColorStop(1, "#d9d4cf");
+    g.fillStyle = fur;
+    g.fill();
+    g.lineWidth = 1.1;
+    g.stroke();
+    // Le pompon.
+    g.beginPath();
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * TAU;
+      g.moveTo(13.6 + Math.cos(a) * 1.6 + 1.5, -2.8 + Math.sin(a) * 1.5);
+      g.arc(13.6 + Math.cos(a) * 1.6, -2.8 + Math.sin(a) * 1.5, 1.5, 0, TAU);
+    }
+    g.fillStyle = "#f7f4ef";
+    g.fill();
+    g.beginPath();
+    g.arc(13.6, -2.8, 2.6, 0, TAU);
     g.fill();
     g.lineWidth = 1;
     g.stroke();
-    // Le fil de la guirlande en zigzag, puis un bout sur chaque bras.
+    g.fillStyle = "rgba(0, 0, 0, .1)";
     g.beginPath();
-    CACTUS_BULBS.slice(0, 7).forEach((b, i) => (i ? g.lineTo(b.x, b.y - 1.5) : g.moveTo(b.x, b.y - 1.5)));
-    g.moveTo(-33, -50);
-    g.lineTo(-33, -68);
-    g.moveTo(29, -60);
-    g.lineTo(29, -78);
-    g.lineWidth = 0.9;
-    g.strokeStyle = "#10261a";
-    g.stroke();
+    g.arc(14.3, -2, 1.3, 0, TAU);
+    g.fill();
+    g.restore();
   }
 
   function cactus(ctx, t, { shake = REST, seed = 0, indoor = false, again = false } = {}) {
     if (!again) put(ctx, baked("cactus:shadow", [-52, -8, 104, 16], 3, (g) => groundShadow(g, 46)));
-    put(ctx, baked("cactus", [-46, -100, 88, 106], 4, paintCactus));
-    for (const b of CACTUS_BULBS) bulb(ctx, b.x, b.y, b.color, glowOf(b.i, t), 1);
+    put(ctx, baked("cactus", [-50, -102, 104, 108], 4, paintCactus));
+    for (const b of CACTUS_BULBS) bulb(ctx, b.x, b.y, b.color, glowOf(b.i, t), 1, b.tilt);
     CACTUS_BAUBLES.forEach(([x, y, kind, r], i) => bauble(ctx, x, y, r, kind, t, seed + i));
     star(ctx, 0, STAR_Y, 22, t, shake.spin);
     for (const i of [1, 0, 2]) {
@@ -1563,7 +1669,7 @@
     ctx.globalAlpha = night;
     for (const b of CACTUS_BULBS) {
       const glow = glowOf(b.i, t);
-      if (glow > 0.2) bulb(ctx, b.x, b.y, b.color, glow, 1);
+      if (glow > 0.2) bulb(ctx, b.x, b.y, b.color, glow, 1, b.tilt);
     }
     star(ctx, 0, STAR_Y, 22, t, spin);
     ctx.globalAlpha = 1;
