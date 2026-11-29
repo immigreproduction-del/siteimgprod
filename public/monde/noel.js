@@ -548,7 +548,7 @@
     // Un bonnet sur la médaille dorée de la cabine, un sur le micro, un sur le portemanteau ; les
     // chaussettes pendues à la rambarde de la mezzanine, sous la fenêtre.
     studio: (ctx, t) => {
-      hatOn(ctx, 911, 271, 44, -0.2, t);
+      hatOn(ctx, 911.5, 270, 44, -0.06, t);
       hatOn(ctx, 884, 393, 20, 0.15, t);
       hatOn(ctx, 205, 386, 26, 0.1, t);
       [[1064, "#e0262f"], [1092, "#2f8f43"], [1120, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 202, t, i * 1.3, color));

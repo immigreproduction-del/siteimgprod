@@ -531,7 +531,7 @@
   const DISC_TITLES = ["OUGA x REVIVE", "LPS 2", "AEEM"];
   // Un bandeau sombre à liseré doré posé sur le bas du cadre (il recouvre la petite plaque de l'illustration,
   // trop minuscule pour qu'on y lise quoi que ce soit) : le titre en lettres dorées, rapetissé pour tenir.
-  const PLAQUE_W = 88;
+  const PLAQUE_W = 76;   // dans le fond sombre du cadre, sans mordre sur sa baguette dorée
   function plaque(c, x, title) {
     let text = String(title).toUpperCase();
     c.save();
@@ -1859,6 +1859,8 @@
   let noel = false;
   const MEDAL_BASE = { x: MEDAL.x, y: MEDAL.y, r: MEDAL.r, face: MEDAL.face };
   const ON_AIR_BASE = ON_AIR.rect;
+  const DISCS_BASE = DISCS.map(([x]) => x);
+  const DISCS_NOEL = [1037.5, 1165.5, 1297.5];
   function setSeason(on) {
     if (on === noel) return;
     noel = on;
@@ -1866,6 +1868,8 @@
     // se recentrent dessus.
     Object.assign(MEDAL, on ? { x: 1190.3, y: 394, r: 47, face: 37.5 } : MEDAL_BASE);
     ON_AIR.rect = on ? [85, 418, 121, 23] : ON_AIR_BASE;
+    // Les trois cadres de la mezzanine aussi : la pochette et son titre au milieu du fond sombre.
+    DISCS.forEach((disc, i) => { disc[0] = on ? DISCS_NOEL[i] : DISCS_BASE[i]; });
     // Ce qui est découpé dans l'image se refait sur la nouvelle.
     picked = null;
     rail = undefined;

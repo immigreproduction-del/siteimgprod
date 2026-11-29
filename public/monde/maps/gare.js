@@ -2843,7 +2843,7 @@
   // un sapin au pied de l'arche du guichet, la neige sur les toits, le quai et les voies. Toute la géométrie reste
   // valable ; seule l'image change, en cours de route si la saison change, et la nuit ses ampoules s'allument.
   const SCENE_SRC = "/assets/monde/gare/gare.webp?v=1";
-  const NOEL_SRC = "/assets/monde/gare/gare-noel.webp?v=3";
+  const NOEL_SRC = "/assets/monde/gare/gare-noel.webp?v=4";
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /gare-noel/.test(image?.src || "");
   let noel = false;
@@ -2852,7 +2852,6 @@
     noel = on;
     // Ce qui est découpé dans l'image se refait sur la nouvelle.
     picked = null;
-    fairy = null;
   }
   let swapping = false;
   let swapFailed = -Infinity;
@@ -2877,68 +2876,33 @@
     next.src = want ? NOEL_SRC : SCENE_SRC;
   }
 
-  // La nuit, les ampoules des guirlandes et du sapin : leurs pixels, repris de l'image, repeints par-dessus le noir, et
-  // un petit halo qui scintille sur chacune. Pas les fenêtres, les lampes, la verrière, l'horloge, le tableau, le
-  // distributeur, le kiosque ni la bande jaune du quai : ils ont leur propre lumière, ou n'en sont pas.
-  const FAIRY_ZONE = [0, 100, 1672, 596];
-  const FAIRY_SKIP = [...LIGHTS.windows, ...LIGHTS.lamps, [430, 220, 180, 150], [1060, 440, 236, 70], [850, 550, 100, 150], AWNING_ART,
-    [160, 540, 240, 150], [976, 550, 90, 34]].map(([x, y, w, h]) => [x - 4, y - 4, w + 8, h + 8]);
-  const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232 && r - b > 60;
-  let fairy = null;
-  function buildFairy(image) {
-    const s = pixels(image);
-    const [x, y, w, h] = FAIRY_ZONE;
-    const spots = [];
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(w * s);
-      canvas.height = Math.round(h * s);
-      const g = canvas.getContext("2d", { willReadFrequently: true });
-      g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
-      const data = g.getImageData(0, 0, canvas.width, canvas.height);
-      const px = data.data;
-      for (let j = 0; j < canvas.height; j += 1) {
-        for (let i = 0; i < canvas.width; i += 1) {
-          const k = (j * canvas.width + i) * 4;
-          const ix = x + i / s;
-          const iy = y + j / s;
-          const skip = FAIRY_SKIP.some(([sx, sy, sw, sh]) => ix >= sx && ix < sx + sw && iy >= sy && iy < sy + sh);
-          if (skip || px[k + 3] < 110 || !FAIRY(px[k], px[k + 1], px[k + 2])) px[k + 3] = 0;
-        }
-      }
-      g.putImageData(data, 0, 0);
-      const cell = Math.max(2, Math.round(8 * s));
-      for (let cy = 0; cy < canvas.height; cy += cell) {
-        for (let cx = 0; cx < canvas.width; cx += cell) {
-          let n = 0;
-          for (let j = cy; j < Math.min(canvas.height, cy + cell); j += 1) {
-            for (let i = cx; i < Math.min(canvas.width, cx + cell); i += 1) if (px[(j * canvas.width + i) * 4 + 3]) n += 1;
-          }
-          if (n >= cell * cell * 0.2) spots.push({ x: x + (cx + cell / 2) / s, y: y + (cy + cell / 2) / s, i: spots.length });
-        }
-      }
-      return { piece: { canvas, x, y, w, h }, spots };
-    } catch {
-      return { piece: null, spots };
-    }
-  }
-  // En coordonnées de l'image (dans onImage), derrière le train comme le reste des lumières.
+  // La nuit, les ampoules des guirlandes et du sapin. Pas les fenêtres, les lampes, la verrière, l'horloge, le
+  // tableau, le distributeur, le kiosque ni la bande jaune du quai : ils ont leur propre lumière, ou n'en sont pas.
+  // En coordonnées de l'image (dans onImage), derrière le train comme le reste des lumières : un calque fait à
+  // l'avance, chaque ampoule découpée sur sa forme (guirlandes-noel.webp) avec l'étoile du sapin redessinée nette,
+  // puis leur halo, en « lighter », de la couleur de chacune (guirlandes-halo-noel.webp). Plus de découpe par
+  // rectangles autour des lampes et des fenêtres : rien ne déborde en carré.
+  const GARLAND_SRC = ["/assets/monde/gare/guirlandes-noel.webp?v=1", "/assets/monde/gare/guirlandes-halo-noel.webp?v=1"];
+  let garlandImages = null;
   function fairyLights(c, t, on) {
-    const image = scene();
-    if (!image) return;
-    fairy ||= buildFairy(image);
-    fairy.anim ||= window.NoelDeco?.fairyBulbs(fairy.spots, 8, 1672);
-    window.NoelDeco?.fairyFront(c, fairy.anim, [fairy.piece], on, on);
+    if (on < 0.02) return;
+    garlandImages ||= GARLAND_SRC.map((src) => {
+      const image = new Image();
+      image.src = src;
+      return image;
+    });
+    if (!garlandImages.every((image) => image.complete && image.naturalWidth)) return;
+    const [bulbs, halo] = garlandImages;
+    c.save();
+    c.globalAlpha = Math.min(1, on * 1.3);
+    c.drawImage(bulbs, 0, 0, 1672, 941);
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = Math.min(1, on * 1.3) * (0.85 + 0.15 * Math.sin(t * 1.7));
+    c.drawImage(halo, 0, 0, 1672, 941);
+    c.restore();
   }
-  // Derrière les joueurs, les guirlandes vivent de jour comme de nuit (NoelDeco.fairy : le programme du boîtier,
-  // les ampoules qui s'éteignent et qui brillent) ; le soir, fairyLights les rallume par-dessus la pénombre.
-  function fairyAnim(c, t) {
-    const image = scene();
-    if (!image || !window.NoelDeco) return;
-    fairy ||= buildFairy(image);
-    fairy.anim ||= window.NoelDeco.fairyBulbs(fairy.spots, 8, 1672);
-    window.NoelDeco.fairy(c, fairy.anim, t, 0, 6);
-  }
+  // Le jour, les ampoules sont celles du dessin.
+  function fairyAnim() {}
 
   Maps.define({
     id: "gare",

@@ -1197,7 +1197,7 @@
     railDeck: ["/assets/monde/pistes/rail-deck.webp?v=1", "/assets/monde/pistes/rail-deck-noel.webp?v=1"],
     railStairs: ["/assets/monde/pistes/rail-stairs.webp?v=1", "/assets/monde/pistes/rail-stairs-noel.webp?v=1"],
     // Les fenêtres et les lampes allumées, recalées une à une sur le dessin de Noël.
-    lights: ["/assets/monde/pistes/lumieres.webp?v=2", "/assets/monde/pistes/lumieres-noel.webp?v=1"],
+    lights: ["/assets/monde/pistes/lumieres.webp?v=2", "/assets/monde/pistes/lumieres-noel.webp?v=2"],
   };
   const LAYERS = Object.keys(SRC);
   const GARLAND_SRC = "/assets/monde/pistes/guirlandes-noel.webp?v=1";
