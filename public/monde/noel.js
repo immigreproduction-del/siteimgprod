@@ -170,7 +170,7 @@
   // k du serveur (à la suite des 8 sorts d'Halloween) ; ms : combien de temps ça dure sur le joueur.
   const FIRST = 8;
   const GIFTS = [
-    { text: "Un Kafpoint en chocolat !", weight: 4, ms: 1600, sound: "unwrap", tone: "gift" },
+    { text: "Un cadeau !", weight: 5, ms: 1600, sound: "unwrap", tone: "gift" },
     { text: "Du charbon… t'as été ouin ouin.", weight: 1.2, ms: 1800, sound: "unwrap", tone: "spell" },
     { text: "Un kebab… froid.", weight: 1, ms: 1800, sound: "unwrap", tone: "cold" },
     { text: "Bonnet géant !", weight: 1, ms: 20000, sound: "jingle", tone: "gift" },
@@ -197,19 +197,6 @@
     return CHOCO;
   }
 
-  // Les chocolats gagnés, gardés dans ce navigateur, pour la saison (de décembre à janvier).
-  function chocolates(add = 0) {
-    const date = new Date();
-    const key = `kafmonde-chocolats-${date.getFullYear() - (date.getMonth() === 0 ? 1 : 0)}`;
-    try {
-      const count = (Number(localStorage.getItem(key)) || 0) + add;
-      if (add) localStorage.setItem(key, String(count));
-      return count;
-    } catch {
-      return add;
-    }
-  }
-
   const nearestTree = (body, reach = 90) => {
     let best = null;
     for (const item of placed.list) {
@@ -232,15 +219,33 @@
     return placed.list.find((item) => item.solid && Math.abs(item.x - body.x) < item.reach && Math.abs(item.y - body.y) < 24) || null;
   }
 
-  function cast(person, k, now, tree = null) {
+  // Ce qu'un paquet met dans le sac (inventaire.js) : une gourmandise de Noël, qui cale la faim ou la soif. Le
+  // Kafpoint en chocolat est le plus fréquent ; le kebab froid reste un kebab, il nourrit.
+  const TREATS = [["choco-kp", 3], ["pain-epices", 2], ["clementine", 2], ["chocolat-chaud", 2], ["buche", 1], ["sucre-orge", 2]];
+  function treat() {
+    let roll = Math.random() * TREATS.reduce((sum, [, weight]) => sum + weight, 0);
+    for (const [id, weight] of TREATS) if ((roll -= weight) < 0) return id;
+    return TREATS[0][0];
+  }
+  // Le paquet ouvert donne-t-il quelque chose à garder ? Renvoie le texte à afficher, ou null.
+  function reward(k) {
+    const bag = window.WorldInventory;
+    const id = k === CHOCO ? treat() : k === KEBAB ? "kebab" : null;
+    if (!id || !bag?.products?.[id]) return null;
+    const name = bag.products[id].name;
+    const refused = bag.give(id);
+    if (refused) return `${name}… ${refused.replace(/\.$/, "")} !`;
+    return k === KEBAB ? "Un kebab… froid. Dans ton sac." : `${name} ! Dans ton sac.`;
+  }
+
+  function cast(person, k, now, tree = null, said = null) {
     const gift = GIFTS[k - FIRST];
     if (!person || !gift) return;
     person.spell = { k, at: now, until: now + gift.ms };
     // Ouvrir un paquet, c'est être réveillé.
     if (person.anim) person.anim.still = 0;
     const item = tree || nearestTree(person.body);
-    let text = gift.text;
-    if (k === CHOCO && person.isMe) text = `Un Kafpoint en chocolat ! (${chocolates(1)})`;
+    const text = said || (k === CHOCO ? "Un cadeau !" : gift.text);
     if (item) {
       person.spell.from = { x: item.x, y: item.y - Math.min(item.h * 0.12, 14) };
       item.react = { k, at: now };
@@ -261,7 +266,7 @@
     const k = draw();
     // ms : sa durée, pour que le lieu le montre à ceux qui arrivent (et au lieu suivant si l'on part).
     options.send?.({ t: "sort", k, ms: GIFTS[k - FIRST].ms });
-    cast(me, k, now, tree);
+    cast(me, k, now, tree, reward(k));
   }
 
   // ---------- Les dessins (noel-deco.js) ----------
@@ -926,7 +931,7 @@
   function welcome() {
     if (!on() || greeted) return;
     greeted = true;
-    window.WorldChat?.system(["C'est Noël dans le Kafmonde. Devant un sapin, ↓ : ouvre ton cadeau."], { icon: "🎄" });
+    window.WorldChat?.system(["C'est Noël dans le Kafmonde. Devant un sapin, ↓ : ouvre ton cadeau. Les gourmandises filent dans ton sac."], { icon: "🎄" });
   }
 
   function build(given) {

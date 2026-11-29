@@ -186,6 +186,109 @@
     paint(c, circle(32, 34, 21), "#d9a05b");
     for (const [x, y] of [[24, 26], [38, 30], [28, 42], [42, 42], [33, 20]]) paint(c, circle(x, y, 3.2), "#5a3420", 1.6);
   };
+  // Les gourmandises du sapin de Noël (noel.js) : on ne les achète pas, elles sortent des paquets.
+  const chocoCoin = (c) => {
+    paint(c, circle(32, 34, 22), "#e7b23a");
+    paint(c, circle(32, 34, 16), "#f6cf5a", 2.2);
+    c.fillStyle = "#a8701a";
+    c.font = "900 20px Oswald, Impact, sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("K", 32, 35);
+    line(c, [[18, 18], [22, 15]], "#fff6d0", 3);
+    shine(c, 15, 26, 4, 10);
+  };
+  const gingerman = (c) => {
+    const body = new Path2D();
+    body.arc(32, 15, 9, 0, TAU);
+    body.addPath(rr(22, 22, 20, 22, 8));
+    body.addPath(rr(9, 25, 46, 9, 4.5));
+    body.addPath(poly([[23, 40], [31, 40], [26, 60], [17, 58]]));
+    body.addPath(poly([[33, 40], [41, 40], [47, 58], [38, 60]]));
+    c.fillStyle = "#c97a3a";
+    c.fill(body);
+    c.lineWidth = 2.6;
+    c.strokeStyle = INK;
+    c.lineJoin = "round";
+    c.stroke(body);
+    c.fillStyle = "#c97a3a";
+    c.fill(body);
+    for (const [x, y] of [[29, 13], [35, 13]]) paint(c, circle(x, y, 1.6), INK, 0.5);
+    line(c, [[28, 18], [32, 20], [36, 18]], "#fff", 1.8);
+    for (const y of [28, 35]) paint(c, circle(32, y, 2.2), "#e0262f", 1.2);
+    line(c, [[12, 29], [16, 30]], "#fff", 1.8);
+    line(c, [[48, 30], [52, 29]], "#fff", 1.8);
+  };
+  const clementine = (c) => {
+    paint(c, circle(32, 38, 18), "#ff8a1a");
+    paint(c, ell(40, 18, 9, 4, -0.5), "#2f9a44", 2.2);
+    paint(c, ell(26, 19, 7, 3.4, 0.5), "#3fae52", 2.2);
+    line(c, [[32, 20], [32, 23]], "#6b4423", 3);
+    shine(c, 20, 30, 4, 10);
+  };
+  const cocoa = (c) => {
+    paint(c, rr(14, 22, 32, 36, 6), "#e0262f");
+    c.save();
+    c.beginPath();
+    c.arc(47, 40, 8, -Math.PI / 2, Math.PI / 2);
+    c.lineWidth = 5;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.lineWidth = 2.4;
+    c.strokeStyle = "#e0262f";
+    c.stroke();
+    c.restore();
+    paint(c, rr(14, 36, 32, 5, 2), "#fff", 1.6);
+    paint(c, ell(30, 22, 16, 5), "#6b3b1f", 2.2);
+    paint(c, ell(24, 18, 7, 5), "#fff8ef", 2);
+    paint(c, ell(35, 17, 6, 4.4), "#ffe0ea", 2);
+    shine(c, 18, 44, 3, 10);
+  };
+  const yuleLog = (c) => {
+    paint(c, rr(6, 26, 46, 24, 12), "#6b3b1f");
+    for (const y of [32, 38, 44]) line(c, [[14, y], [44, y + 1]], "#4a2614", 2);
+    paint(c, ell(50, 38, 9, 12), "#f3e2c0");
+    paint(c, ell(50, 38, 5, 7), "#8a4a24", 1.8);
+    paint(c, ell(50, 38, 2, 3), "#f3e2c0", 1.2);
+    paint(c, ell(22, 24, 6, 3, -0.4), "#2f9a44", 1.8);
+    paint(c, ell(32, 24, 6, 3, 0.4), "#2f9a44", 1.8);
+    for (const x of [26, 29]) paint(c, circle(x, 22, 2.4), "#e0262f", 1.2);
+    for (const x of [12, 36]) paint(c, circle(x, 26, 1.6), "#fff", 0.8);
+  };
+  const candyCane = (c) => {
+    const path = new Path2D();
+    path.moveTo(28, 60);
+    path.lineTo(28, 22);
+    path.arc(38, 22, 10, Math.PI, 0);
+    path.lineTo(48, 28);
+    c.lineCap = "round";
+    c.lineWidth = 13;
+    c.strokeStyle = INK;
+    c.stroke(path);
+    c.lineWidth = 8;
+    c.strokeStyle = "#fff";
+    c.stroke(path);
+    c.save();
+    c.setLineDash([5, 5]);
+    c.strokeStyle = "#e0262f";
+    c.stroke(path);
+    c.restore();
+  };
+  const kebab = (c) => {
+    // Le pain qui s'ouvre en cône, la viande, la salade, la tomate et l'oignon qui dépassent, et un flocon : il est froid.
+    paint(c, poly([[8, 24], [56, 24], [38, 61], [26, 61]]), "#f3dfb0");
+    paint(c, ell(32, 24, 24, 8), "#a5622f", 2.2);
+    for (const [x, y] of [[18, 20], [27, 17], [37, 17], [46, 20]]) paint(c, ell(x, y, 6, 4, (x - 32) * 0.03), "#6fc24e", 1.6);
+    for (const [x, y] of [[23, 22], [40, 21]]) paint(c, circle(x, y, 3.6), "#ee3b2f", 1.4);
+    paint(c, ell(32, 20, 4, 2.4), "#f4f0ff", 1.2);
+    paint(c, poly([[8, 24], [20, 30], [44, 30], [56, 24], [44, 36], [20, 36]]), "#f8e6bd", 2.2);
+    line(c, [[22, 44], [42, 44]], "#d9b77a", 2);
+    line(c, [[26, 52], [38, 52]], "#d9b77a", 2);
+    for (const a of [0, 1, 2]) {
+      const r = a * Math.PI / 3;
+      line(c, [[52 - Math.cos(r) * 5, 8 - Math.sin(r) * 5], [52 + Math.cos(r) * 5, 8 + Math.sin(r) * 5]], "#8fd3ff", 2);
+    }
+  };
   // Un croissant doré et une part de fraisier : ils ne se vendent plus en sac (au Kafé, tout se mange sur place),
   // mais ceux déjà achetés restent dans les sacs.
   const croissant = (c) => {
@@ -291,6 +394,14 @@
     salade: { name: "Salade", f: 10, t: 6, draw: salad },
     fromage: { name: "Fromage", f: 20, t: -2, draw: cheese },
     yaourt: { name: "Yaourt", f: 12, t: 8, draw: yogurt },
+    // Ce qui sort des paquets du sapin de Noël (noel.js) : rien ne s'achète.
+    "choco-kp": { name: "Kafpoint en chocolat", f: 10, t: -2, draw: chocoCoin },
+    "pain-epices": { name: "Bonhomme en pain d'épices", f: 22, t: -3, draw: gingerman },
+    clementine: { name: "Clémentine", f: 9, t: 12, draw: clementine },
+    "chocolat-chaud": { name: "Chocolat chaud", f: 10, t: 26, drink: true, draw: cocoa },
+    buche: { name: "Part de bûche", f: 34, t: -3, draw: yuleLog },
+    "sucre-orge": { name: "Sucre d'orge", f: 6, t: -2, draw: candyCane },
+    kebab: { name: "Kebab froid", f: 40, t: -8, draw: kebab },
   };
 
   // Les rayons du supermarché, dans l'ordre où l'on y passe.
