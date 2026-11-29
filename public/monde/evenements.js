@@ -31,6 +31,8 @@
     bulles: { where: "partout", when: (h) => h >= 8 && h < 22, len: 35, weight: 2, icon: "🫧", text: "Des bulles de savon s'envolent… d'où ?" },
     kafky: { where: "partout", when: () => true, len: 22, weight: 1, icon: "🐷", text: "Il pleut des Kafky !" },
     panne: { where: "dedans", when: (h) => h >= 18 || h < 6, len: 18, weight: 2, icon: "💡", text: "Une panne de courant…" },
+    // À Noël, la nuit : le traîneau du Père Noël traverse le ciel (traineau.js).
+    traineau: { where: "dehors", when: (h) => night(h) && window.WorldFete?.season?.() === "noel", len: window.WorldTraineau?.LEN || 17, weight: 5, sky: true, icon: "🛷", text: "Le traîneau du Père Noël traverse le ciel !" },
     chat: { where: "partout", flat: true, when: () => true, len: 16, weight: 2, icon: "🐈‍⬛", text: "Un chat noir traverse." },
   };
 
@@ -228,7 +230,9 @@
     return { x1: 60, x2: 1220, at: y };
   };
 
-  const DRAW = { filantes, pluie, papillons, lucioles, bulles, kafky, panne, chat };
+  // Le numéro du passage (son début arrondi) : le même sens et la même hauteur chez tous.
+  const traineau = (ctx, age, k, t) => window.WorldTraineau?.draw(ctx, age, k, t, Math.round((t - age) / 7));
+  const DRAW = { traineau, filantes, pluie, papillons, lucioles, bulles, kafky, panne, chat };
 
   // Le ciel : dessiné en destination-over juste avant le ciel du jeu (WorldSky.backdrop), il n'apparaît que là où le décor
   // laisse voir le ciel.
