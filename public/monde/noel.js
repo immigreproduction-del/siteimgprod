@@ -43,12 +43,14 @@
     // Kafville a sa version de Noël dessinée (kafville.js) : le grand sapin est dans l'image. ↓ devant lui,
     // debout sur le ponton : painted, rien à dessiner (kafville.js allume ses ampoules le soir).
     kafville: [{ x: 698, y: 544, h: 240, reach: 62, open: true, fixed: true, kind: "painted" }],
-    kafkanap: [{ x: 640, y: 622, h: 138 }],
+    // Les cadeaux ne se servent qu'à l'Accueil de Kafville, au Kafé et au Chalet (la carte de bienvenue le dit) :
+    // ailleurs, les sapins sont du décor.
+    kafkanap: [{ x: 640, y: 622, h: 138, decor: true }],
     // Le Kafé a sa version de Noël dessinée (kafe.js) : le grand sapin est dans l'image, devant le bout du comptoir
     // (↓ au comptoir et devant l'habitué s'arrêtent avant lui).
     kafe: [{ x: 889, y: 617, h: 300, reach: 46, kind: "painted" }],
     // Le centre d'Armadillo : un cactus au pied du porche, à droite des marches, où rien d'autre ne sert.
-    armaville: [{ x: 842, y: 612, h: 112, reach: 26, kind: "cactus", open: true, fixed: true }],
+    armaville: [{ x: 842, y: 612, h: 112, reach: 26, kind: "cactus", open: true, fixed: true, decor: true }],
     // Le Chalet (en 2,5D) a sa version de Noël dessinée (chalet.js) : le sapin est dans l'image, dans le coin entre
     // le bout du comptoir et la fenêtre du bas, contre le mur sous la mezzanine (la lanterne du mur, au-dessus, se
     // sert avec ↑).
