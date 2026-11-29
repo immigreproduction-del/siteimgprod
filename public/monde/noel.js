@@ -268,13 +268,36 @@
     if (vol > 0 && on()) window.WorldSound?.play(gift.sound, { x: person.body.x, vol });
   }
 
+  // Un cadeau par jour sous chaque sapin (le jour d'ici : il revient à minuit). Gardé dans ce navigateur.
+  const DAILY = "kafmonde-noel-cadeaux";
+  const today = () => {
+    const date = new Date();
+    return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  };
+  function opened() {
+    try {
+      const kept = JSON.parse(localStorage.getItem(DAILY) || "null");
+      if (kept?.day === today() && Array.isArray(kept.maps)) return kept.maps;
+    } catch {}
+    return [];
+  }
+  function keep(id) {
+    try { localStorage.setItem(DAILY, JSON.stringify({ day: today(), maps: [...new Set([...opened(), id])] })); } catch {}
+  }
+
   function open(me, tree, now) {
+    if (placed.id && opened().includes(placed.id)) {
+      tree.say = { text: "Déjà ouvert aujourd'hui. Reviens demain !", at: now, tone: "wait" };
+      tree.react = { k: -1, at: now };
+      return;
+    }
     if (now - lastOpen < GAP) {
       tree.say = { text: "Patience…", at: now, tone: "wait" };
       tree.react = { k: -1, at: now };
       return;
     }
     lastOpen = now;
+    if (placed.id) keep(placed.id);
     const k = draw();
     // ms : sa durée, pour que le lieu le montre à ceux qui arrivent (et au lieu suivant si l'on part).
     options.send?.({ t: "sort", k, ms: GIFTS[k - FIRST].ms });
@@ -943,7 +966,9 @@
   function welcome() {
     if (!on() || greeted) return;
     greeted = true;
-    window.WorldChat?.system(["C'est Noël dans le Kafmonde. Devant un sapin, ↓ : ouvre ton cadeau. Les gourmandises filent dans ton sac, les habits d'hiver dans Apparence → Hiver."], { icon: "🎄" });
+    window.WorldChat?.system(["C'est Noël dans le Kafmonde. Devant un sapin, ↓ : ouvre ton cadeau (un par jour et par sapin). Les gourmandises filent dans ton sac, les habits d'hiver dans Apparence → Hiver."], { icon: "🎄" });
+    // La première connexion de l'hiver : la carte de bienvenue (noel-bienvenue.js), une fois l'écran de chargement parti.
+    setTimeout(() => window.WorldNoelHello?.show(), 1200);
   }
 
   function build(given) {
