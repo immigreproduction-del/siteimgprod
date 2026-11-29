@@ -1723,6 +1723,7 @@
     // Le silence : le bras tourne dans le sillon de fin, un petit choc à chaque tour.
     {
       bpm: 33,
+      beats: 1,
       bar(o) { tone(o, { f0: 75, f1: 60, dur: 0.07, vol: 0.05, attack: 0.002 }); hiss(o, { dur: 0.04, vol: 0.02, type: "lowpass", freq: 900, brown: true }); },
     },
   ];
@@ -1801,7 +1802,7 @@
       const beat = 60 / style.bpm;
       if (audio.state === "running") style.bar(speaker, bar, beat);
       bar += 1;
-      timer = setTimeout(play, beat * (disc === 3 ? 1 : 4) * 1000);
+      timer = setTimeout(play, beat * (style.beats || 4) * 1000);
     };
     // La fête de minuit (setKafeParty) : le vrai morceau à la place du disque, calé sur l'horloge commune (qui entre
     // en cours de route le prend là où il en est). Fini, le disque reprend.
@@ -2248,6 +2249,85 @@
       at += d;
     }
   }
+  // ---------- Les disques de Noël du Kafé (maps/kafe.js, RECORDS 8 à 11) ----------
+  // Les airs du phonographe du chalet (CAROLS), arrangés façon Kafé : Vive le vent en swing, Douce nuit en lo-fi, Fa la la
+  // en bossa, et Nous vous souhaitons un joyeux Noël en valse jazz. beats : les temps d'une mesure (celle de l'air).
+  const xmasChord = (carol, bar) => PHONO_CHORDS[carol.chords[bar % carol.chords.length]] || PHONO_CHORDS.C;
+  // La mélodie de la mesure ; swing : les croches du milieu de temps arrivent un peu en retard.
+  function xmasTune(o, carol, bar, beat, { vol = 0.03, swing = 0, type = "triangle", up = 0, attack = 0.015, filter = { freq: 2600 } } = {}) {
+    for (const [b, m, d] of carol.bars[bar % carol.bars.length]) {
+      const at = swing && Math.abs((b % 1) - 0.5) < 0.01 ? b + swing : b;
+      tone(o, { type, f0: midi(m + up), t0: at * beat, dur: d * beat * 0.9, vol, attack, filter });
+      // Une octave au-dessus, tout bas : le son « piano électrique » des disques du Kafé.
+      tone(o, { f0: midi(m + up + 12), t0: at * beat, dur: d * beat * 0.5, vol: vol * 0.22, attack: 0.004 });
+    }
+  }
+  // Les grelots du traîneau, par-dessus.
+  function sleighBells(o, beat, beats, vol = 0.016) {
+    for (let b = 0; b < beats; b += 0.5) hiss(o, { t0: b * beat, dur: 0.1, vol: b % 1 ? vol * 0.6 : vol, type: "highpass", freq: 7800, attack: 0.002 });
+  }
+  DISCS.push(
+    // 8. Jingle swing : la contrebasse qui marche, la ride en swing, le piano qui pique les accords à contretemps.
+    {
+      bpm: 150,
+      beats: 2,
+      bar(o, bar, beat) {
+        const carol = CAROLS[0];
+        const [root, chord] = xmasChord(carol, bar);
+        const next = xmasChord(carol, bar + 1)[0];
+        [root, next + (bar % 2 ? 1 : -1)].forEach((m, b) => tone(o, { type: "triangle", f0: midi(m + 12), t0: b * beat, dur: beat * 0.9, vol: 0.08, attack: 0.01, filter: { freq: 650 } }));
+        for (const b of [0, 1, 1.66]) hiss(o, { t0: b * beat, dur: 0.18, vol: b % 1 ? 0.012 : 0.02, type: "highpass", freq: 6500, attack: 0.002 });
+        chord.forEach((m) => tone(o, { type: "triangle", f0: midi(m), t0: (bar % 2 ? 0.66 : 1.66) * beat, dur: beat * 0.3, vol: 0.014, attack: 0.005, filter: { freq: 1800 } }));
+        xmasTune(o, carol, bar, beat, { swing: 0.16, vol: 0.032 });
+        sleighBells(o, beat, 2);
+      },
+    },
+    // 9. Douce nuit lo-fi : les accords feutrés qui traînent, la basse ronde, la batterie au ralenti, en trois temps.
+    {
+      bpm: 70,
+      beats: 3,
+      bar(o, bar, beat) {
+        const carol = CAROLS[1];
+        const [root, chord] = xmasChord(carol, bar);
+        [...chord, chord[0] + 11].forEach((m, i) => tone(o, { type: "triangle", f0: midi(m), t0: i * 0.03, dur: beat * 2.9, vol: 0.012, attack: 0.25, filter: { freq: 900 } }));
+        tone(o, { f0: midi(root + 12), dur: beat * 2.4, vol: 0.085, attack: 0.02, filter: { freq: 380 } });
+        for (const b of bar % 2 ? [0, 1.5] : [0]) tone(o, { f0: 120, f1: 45, t0: b * beat, dur: 0.28, vol: 0.11, attack: 0.002 });
+        hiss(o, { t0: 2 * beat, dur: 0.13, vol: 0.045, freq: 1400, q: 0.8, attack: 0.003 });
+        for (let b = 0; b < 3; b += 0.5) hiss(o, { t0: (b + (b % 1 ? 0.08 : 0)) * beat, dur: 0.035, vol: 0.01, type: "highpass", freq: 7000, attack: 0.002 });
+        xmasTune(o, carol, bar, beat, { vol: 0.026, attack: 0.03, filter: { freq: 1700 } });
+      },
+    },
+    // 10. Fa la la bossa : la basse fondamentale-quinte, la guitare qui syncope, le cercle de baguette, le shaker.
+    {
+      bpm: 116,
+      beats: 4,
+      bar(o, bar, beat) {
+        const carol = CAROLS[2];
+        const [root, chord] = xmasChord(carol, bar);
+        for (const [b, m, d] of [[0, root, 1.4], [1.5, root + 7, 0.45], [2, root, 1.4], [3.5, root + 7, 0.45]]) tone(o, { f0: midi(m + 12), t0: b * beat, dur: d * beat, vol: 0.08, attack: 0.01, filter: { freq: 500 } });
+        for (const b of bar % 2 ? [0.5, 1, 2, 2.75, 3.5] : [0, 0.75, 1.5, 2.5, 3]) [...chord, chord[0] + 11].forEach((m) => tone(o, { type: "triangle", f0: midi(m), t0: b * beat + 0.01, dur: beat * 0.32, vol: 0.01, attack: 0.004, filter: { freq: 2200 } }));
+        for (const b of [0, 0.75, 1.5, 2.5, 3]) hiss(o, { t0: b * beat, dur: 0.03, vol: 0.035, freq: 2100, q: 4, attack: 0.002 });
+        for (let b = 0; b < 4; b += 0.5) hiss(o, { t0: b * beat, dur: 0.06, vol: b % 1 ? 0.013 : 0.007, type: "highpass", freq: 6000, attack: 0.01 });
+        xmasTune(o, carol, bar, beat, { vol: 0.03 });
+      },
+    },
+    // 11. Valse du réveillon : Nous vous souhaitons un joyeux Noël en valse jazz, la basse sur le un, le piano sur deux et trois.
+    {
+      bpm: 132,
+      beats: 3,
+      bar(o, bar, beat) {
+        const carol = CAROLS[4];
+        const [root, chord] = xmasChord(carol, bar);
+        tone(o, { type: "triangle", f0: midi(root + 12), dur: beat * 1.6, vol: 0.085, attack: 0.01, filter: { freq: 600 } });
+        tone(o, { type: "triangle", f0: midi(root + 19), t0: 2 * beat, dur: beat * 0.8, vol: 0.05, attack: 0.01, filter: { freq: 600 } });
+        for (const b of [1, 2]) chord.forEach((m) => tone(o, { type: "triangle", f0: midi(m), t0: b * beat + 0.02, dur: beat * 0.45, vol: 0.012, attack: 0.006, filter: { freq: 1700 } }));
+        for (const b of [0, 1, 1.66, 2]) hiss(o, { t0: b * beat, dur: 0.18, vol: b % 1 ? 0.011 : 0.018, type: "highpass", freq: 6500, attack: 0.002 });
+        xmasTune(o, carol, bar, beat, { swing: 0.12, vol: 0.032 });
+        if (bar % 8 === 7) sleighBells(o, beat, 3, 0.012);
+      },
+    },
+  );
+
   // Chaque disque dure environ deux minutes et demie : l'air entier passe plusieurs fois, et une reprise sur deux, un autre
   // instrument le reprend (ALT_VOICE).
   const carolLength = (carol) => carol.chords.length * carol.beats * 60 / carol.bpm;

@@ -36,6 +36,8 @@ export const DRINKS = Object.freeze([
   { id: "chocolat", name: "Chocolat chaud", detail: "Épais, chantilly et guimauves.", cost: 5, bar: "kafe" },
   { id: "macchiato", name: "Macchiato caramel", detail: "Lait, kafé, mousse, et un filet de caramel.", cost: 6, bar: "kafe" },
   { id: "the-cannelle", name: "Thé à la cannelle", detail: "Une tasse ambrée, son bâton de cannelle.", cost: 4, bar: "kafe" },
+  // À Noël seulement (public/monde/bar.js, noel), avec le vin chaud du chalet.
+  { id: "chocolat-noel", name: "Chocolat de Noël", detail: "Chantilly, vermicelles, et un sucre d'orge planté dedans.", cost: 6, bar: "kafe" },
   { id: "croissant", name: "Croissant", detail: "Tout chaud, il s'effeuille à chaque bouchée.", cost: 2, bar: "kafevitrine" },
   { id: "cookie", name: "Cookie", detail: "Pépites de chocolat, encore moelleux.", cost: 2, bar: "kafevitrine" },
   { id: "muffin", name: "Muffin", detail: "Myrtilles, et le dessus qui craque.", cost: 3, bar: "kafevitrine" },
@@ -57,7 +59,7 @@ export const DRINKS = Object.freeze([
   { id: "croute", name: "Croûte au fromage", detail: "Pain, jambon, fromage fondu, et l'œuf dessus.", cost: 8, bar: "chalet" },
   { id: "tarte-myrtilles", name: "Tarte aux myrtilles", detail: "Des myrtilles de la montagne. Elles tachent.", cost: 4, bar: "chalet" },
   { id: "chocolat-chalet", name: "Chocolat du chalet", detail: "Dans la tasse rouge, chantilly et guimauves.", cost: 5, bar: "chalet" },
-  { id: "vin-chaud", name: "Vin chaud", detail: "Cannelle, orange, badiane. Ça réchauffe les oreilles.", cost: 7, bar: "chalet" },
+  { id: "vin-chaud", name: "Vin chaud", detail: "Cannelle, orange, badiane. Ça réchauffe les oreilles.", cost: 7, bar: "chalet", also: ["kafe"] },
   { id: "genepi", name: "Génépi", detail: "Un petit verre. Pour la digestion, paraît-il.", cost: 8, bar: "chalet" },
   // Le distributeur de la Gare Kafville : canettes et bouteilles, toutes à 2 KP.
   { id: "kafcola", name: "Kaf Cola", detail: "Le classique. Ça pique le nez.", cost: 2, bar: "distributeur" },

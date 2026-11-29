@@ -237,6 +237,8 @@
     "cappu-pistache": (c, level, t) => { if (level > 0.3) sparkle(c, 0, -13, 1.4 * pulse(t, 2.2), "#d8f5b0"); },
     "cappu-vanille": (c, level, t) => { if (level > 0.3) sparkle(c, 1, -13, 1.4 * pulse(t, 2.2, 1), "#fff6d0"); },
     "cappu-noisette": (c, level, t) => { if (level > 0.3) sparkle(c, -1, -13, 1.4 * pulse(t, 2.2, 2), "#f0d2a8"); },
+    // Le chocolat de Noël : le sucre d'orge scintille.
+    "chocolat-noel": (c, level, t) => { if (level > 0.2) sparkle(c, -4.2, -21, 1.3 * pulse(t, 2.3), "#fff6f0"); },
     chocolat(c, level, t) {
       // La guimauve qui flotte et danse sur le chocolat.
       if (level < 0.2) return;

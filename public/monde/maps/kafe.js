@@ -665,10 +665,21 @@
     { name: "LO-FI SOUS LA PLUIE", bpm: 68 },
     { name: "RÊVERIE", bpm: 60 },
     { name: "NUIT BLEUE", bpm: 62 },
+    // Les disques de Noël (sound.js) : ils ne passent qu'à Noël.
+    { name: "JINGLE SWING", bpm: 150 },
+    { name: "DOUCE NUIT LO-FI", bpm: 70 },
+    { name: "FA LA LA BOSSA", bpm: 116 },
+    { name: "VALSE DU RÉVEILLON", bpm: 132 },
   ];
+  // L'ordre de passage : à Noël, un disque de Noël sur deux.
+  const PLAYLIST = [0, 1, 2, 3, 4, 5, 6, 7];
+  const NOEL_PLAYLIST = [8, 0, 9, 1, 10, 4, 11, 2, 8, 5, 9, 6, 10, 7, 11, 3];
   let changes = 0;
   let record = -1;
-  const recordAt = (t) => (Math.floor(t / 900) + changes) % RECORDS.length;
+  const recordAt = (t) => {
+    const list = window.WorldFete?.season?.() === "noel" ? NOEL_PLAYLIST : PLAYLIST;
+    return list[(Math.floor(t / 900) + changes) % list.length];
+  };
   // La fête de minuit : { at } = son départ, en secondes sur l'horloge commune. PARTY.len : la durée du morceau
   // (la même que dans sound.js, KAFE_PARTY).
   // bpm, first : le tempo du morceau et son premier temps (mesurés sur le fichier : 90 à la noire, 0,354 s).

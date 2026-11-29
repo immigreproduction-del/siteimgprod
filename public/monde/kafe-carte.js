@@ -1,5 +1,5 @@
 /* Kafmonde — la carte du Kafé Chez Kaf, dessinée : les boissons de la machine (trois cappuccinos, le chocolat chaud,
-   le macchiato caramel, le thé à la cannelle) et les pâtisseries de la vitrine (croissant, cookie, muffin, fraisier,
+   le macchiato caramel, le thé à la cannelle ; à Noël, le chocolat de Noël, et le vin chaud de chalet-carte.js) et les pâtisseries de la vitrine (croissant, cookie, muffin, fraisier,
    fondant au chocolat). Tout se prend sur place et se tient en main comme un verre (art.js, drawDrink) : le pied en
    (0, 0), level = ce qu'il en reste (de 1 à 0,1 en quatre minutes).
    Ça vit : les boissons fument, la mousse frémit et le dessin de lait tangue, la chantilly tremble et les guimauves
@@ -206,6 +206,55 @@
     steam(ctx, rim - 1.5, 2.6, level);
   }
 
+  // Un flocon blanc à six branches (le mug du chocolat de Noël).
+  function flake(ctx, r) {
+    ctx.save();
+    ctx.strokeStyle = "#fff4ea";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 0.75;
+    for (let k = 0; k < 6; k += 1) {
+      ctx.rotate(TAU / 6);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -r);
+      ctx.moveTo(0, -r * 0.55);
+      ctx.lineTo(-r * 0.28, -r * 0.8);
+      ctx.moveTo(0, -r * 0.55);
+      ctx.lineTo(r * 0.28, -r * 0.8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Le sucre d'orge : une crosse rayée rouge et blanc, plantée de biais, qui oscille avec la chantilly.
+  function cane(ctx, x, y, t) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.38 + Math.sin(t * 1.4) * 0.04);
+    ctx.scale(0.8, 0.8);
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(0, 5);
+      ctx.lineTo(0, -6);
+      ctx.arc(2.2, -6, 2.2, Math.PI, 0);
+      ctx.lineTo(4.4, -4.6);
+    };
+    path();
+    ctx.lineCap = "round";
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = LINE;
+    ctx.stroke();
+    path();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#fff8f2";
+    ctx.stroke();
+    path();
+    ctx.lineCap = "butt";
+    ctx.setLineDash([1, 1.3]);
+    ctx.strokeStyle = "#d8264a";
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Chocolat chaud : un mug rouge à cœur blanc, une tour de chantilly qui tremble (et fond à mesure), un filet de
   // chocolat, deux guimauves qui flottent.
   function choco(ctx, s, level, handle) {
@@ -223,9 +272,12 @@
     paint(ctx, s.body, 1.5);
     ctx.save();
     ctx.translate(0, -5.6);
-    heart(ctx, 2.2);
-    ctx.fillStyle = "#fff4ea";
-    ctx.fill();
+    if (s.noel) flake(ctx, 2.6);
+    else {
+      heart(ctx, 2.2);
+      ctx.fillStyle = "#fff4ea";
+      ctx.fill();
+    }
     ctx.restore();
     ctx.fillStyle = "rgba(255, 255, 255, .55)";
     ctx.fillRect(-w + 1.3, top + 2, 1.2, 7);
@@ -252,8 +304,20 @@
       ctx.lineWidth = 0.9;
       ctx.strokeStyle = "#6a3218";
       ctx.stroke();
+      // Noël : des vermicelles rouges et verts sur la chantilly, et le sucre d'orge planté dedans.
+      if (s.noel) {
+        for (const [x, y, rot, color] of [[-3.4, -2.6, 0.6, "#d8264a"], [-1.2, -4.4, -0.4, "#2fa35e"], [1.8, -3, 1.1, "#d8264a"], [3.6, -1.9, -0.9, "#2fa35e"], [0.4, -6.1, 0.2, "#d8264a"], [-2.2, -1.2, -1.2, "#ffd23e"]]) {
+          ctx.save();
+          ctx.translate(x, y * k);
+          ctx.rotate(rot);
+          ctx.fillStyle = color;
+          ctx.fillRect(-0.7, -0.25, 1.4, 0.5);
+          ctx.restore();
+        }
+      }
       ctx.restore();
-      for (const [x, color, phase] of [[-3.6, "#ffb3cf", 0], [3.9, "#fff4ea", 1.7]]) {
+      if (s.noel) cane(ctx, -2.4, top - 4.4 * k, t);
+      for (const [x, color, phase] of s.noel ? [] : [[-3.6, "#ffb3cf", 0], [3.9, "#fff4ea", 1.7]]) {
         const bob = Math.sin(t * 2.2 + phase) * 0.6;
         ctx.save();
         ctx.translate(x, top - 1.4 + bob);
@@ -629,6 +693,7 @@
     "cappu-vanille": { glass: "cappu", garnish: "vanille", band: "#f4d27a", bits: "#2a1408" },
     "cappu-noisette": { glass: "cappu", garnish: "noisette", band: "#b8763e", bits: "#8a5428" },
     chocolat: { glass: "choco", body: "#d8423f" },
+    "chocolat-noel": { glass: "choco", body: "#1d7a52", noel: true },
     macchiato: { glass: "macchiato" },
     "the-cannelle": { glass: "teacup", top: "#c8742a" },
     croissant: { glass: "pastry", kind: "croissant" },

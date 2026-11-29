@@ -23,7 +23,7 @@
     kafbar: { title: "KafBar", icon: "pression", offer: "Offrir un verre", wait: "Le barman prépare ta commande…", waitFor: "Le barman prépare le verre de", served: "Servi au comptoir.", full: "Finis d'abord ton verre." },
     kafkafe: { title: "Kafkafé", icon: "cafe", offer: "Offrir un café", wait: "La cafetière chauffe…", waitFor: "La cafetière chauffe pour", served: "Servi tout chaud.", full: "Finis d'abord ce que tu as en main." },
     kafkebab: { title: "Kebab des Sables", icon: "kebab", offer: "Offrir un kebab", wait: "La broche tourne…", waitFor: "La broche tourne pour", served: "Servi sur le comptoir.", full: "Finis d'abord ce que tu as en main." },
-    kafe: { title: "Kafé Chez Kaf", icon: "cappu-vanille", order: ["cafe", "cappu-vanille", "cappu-noisette", "cappu-pistache", "macchiato", "the", "the-cannelle", "chocolat"], offer: "Offrir un kafé", wait: "La machine siffle…", waitFor: "La machine siffle pour", served: "Servi au comptoir, à boire sur place.", full: "Finis d'abord ce que tu as en main." },
+    kafe: { title: "Kafé Chez Kaf", icon: "cappu-vanille", order: ["chocolat-noel", "vin-chaud", "cafe", "cappu-vanille", "cappu-noisette", "cappu-pistache", "macchiato", "the", "the-cannelle", "chocolat"], noel: ["chocolat-noel", "vin-chaud"], offer: "Offrir un kafé", wait: "La machine siffle…", waitFor: "La machine siffle pour", served: "Servi au comptoir, à boire sur place.", full: "Finis d'abord ce que tu as en main." },
     chalet: { title: "Le Chalet", icon: "fondue", order: ["fondue", "raclette", "tartiflette", "croute", "tarte-myrtilles", "chocolat-chalet", "vin-chaud", "genepi"], offer: "Offrir un plat", wait: "Le serveur file en cuisine…", waitFor: "Le serveur file en cuisine pour", served: "Servi bien chaud.", full: "Finis d'abord ce que tu as en main." },
     saloon: { title: "Saloon d'Armadillo", icon: "whisky", order: ["moonshine", "whisky", "rhum", "bourbon", "biere-tiede", "salsepareille", "cafe", "haricots", "ragout"], offer: "Offrir un verre", wait: "Le barman attrape la bouteille…", waitFor: "Le barman attrape la bouteille pour", served: "Servi sec, sur le comptoir.", full: "Finis d'abord ce que tu as en main." },
     distributeur: { title: "Distributeur", icon: "kafcola", order: ["kafcola", "kafcola-zero", "orange-bulles", "limonade", "pomme-bulles", "soda-fraise", "tropical", "menthe-glacee", "the-peche", "kafe-glace", "kafeine", "eau", "eau-gazeuse"], offer: "Offrir une canette", wait: "La machine ronronne…", waitFor: "La machine ronronne pour", served: "Clonk. Dans le bac.", full: "Finis d'abord ce que tu as en main." },
@@ -110,7 +110,10 @@
     $("#mondeBar").dataset.gift = String(Boolean(gift));
     $("#mondeBar").dataset.counter = counter;
     // Une boisson est à son comptoir (bar), et parfois à d'autres aussi (also).
-    const items = counter === "dj" ? effects : menu.filter((drink) => ((drink.bar || "kafbar") === menuId || drink.also?.includes(menuId)) && (!gift || !drink.round));
+    // À Noël, certains comptoirs servent en plus leurs boissons de saison (noel), en tête de carte.
+    const seasonal = counter === "dj" ? [] : counterOf(menuId).noel || [];
+    const winter = window.WorldFete?.season?.() === "noel";
+    const items = counter === "dj" ? effects : menu.filter((drink) => seasonal.includes(drink.id) ? winter : ((drink.bar || "kafbar") === menuId || drink.also?.includes(menuId)) && (!gift || !drink.round));
     const rank = counter === "dj" ? null : counterOf(menuId).order;
     if (rank) items.sort((a, b) => (rank.indexOf(a.id) + 1 || 99) - (rank.indexOf(b.id) + 1 || 99));
     $("#mondeBarMenu").replaceChildren(...items.map((drink) => {
