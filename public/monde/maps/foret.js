@@ -86,6 +86,8 @@
     ["fafanou", 1464.3, 565.3, 22.2, [0.57, 0.47, 0.85]],
     ["frc", 1445.3, 508.1, 21.8, [0.49, 0.47, 0.86]],
   ];
+  // Sur le dessin de Noël, les ronds du totem ont bougé de quelques pixels : les têtes s'y recentrent.
+  const FACES_NOEL = FACES.map((face, i) => [face[0], ...[[1479.8, 683.3, 24.5], [1451.6, 624.1, 22.6], [1471.3, 566.9, 22.6], [1451.6, 507.5, 22]][i], face[4]]);
   const WINGS = [[1392, 482], [1495, 482]];
   // La chouette : ses pattes au fond du creux de l'arbre, et l'ouverture du creux (elle reste dedans).
   const OWL = { x: P(1133), y: P(484), hole: { x: P(1133), y: P(458.5), rx: P(20.5), ry: P(32) } };
@@ -521,7 +523,7 @@
 
   // Les têtes du totem, qui sautent quand on atterrit sur leur bloc.
   function totemFaces(ctx, t) {
-    FACES.forEach(([key, x, y, r, crop], i) => {
+    (noel ? FACES_NOEL : FACES).forEach(([key, x, y, r, crop], i) => {
       const u = (t - pops[i]) / 0.45;
       const s = u >= 0 && u < 1 ? 1 + 0.22 * Math.sin(u * Math.PI) : 1;
       ctx.save();
