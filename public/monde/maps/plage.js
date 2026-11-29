@@ -252,7 +252,54 @@
 
   // ---------- Décor fixe : l'illustration et ses enseignes ----------
 
+  // ---------- Noël : la Plage décorée, dessinée ----------
+  // À Noël (Fete.season), la Plage a son propre dessin (plage-noel.webp), calé sur celui de l'année : boules et
+  // guirlandes de couleur dans le palmier, sur le toit du Kaf'Bar, le ponton et le phare, couronnes sur l'enseigne
+  // et le phare. La mer au loin y est trouée comme dans l'autre (mer.webp passe derrière). La guirlande dessinée
+  // par le code sous le toit du bar laisse la place à celles de l'image ; la nuit, chaque ampoule du dessin
+  // s'allume de sa propre couleur (guirlandes-noel.webp : l'ampoule et un halo de sa teinte).
+  const DECOR_SRC = ["/assets/monde/plage/plage.webp?v=2", "/assets/monde/plage/plage-noel.webp?v=1"];
+  const GARLAND_SRC = "/assets/monde/plage/guirlandes-noel.webp?v=1";
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /-noel/.test(image?.src || "");
+  const isNoel = () => isNoelImage(art().decor);
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = art().decor;
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    const next = new Image();
+    next.onload = () => {
+      swapping = false;
+      const map = Maps.plage;
+      if (!map.img || wantNoel() !== want) return;
+      map.img.decor = next;
+      window.dispatchEvent(new Event("monde:repaint"));
+    };
+    next.onerror = () => {
+      swapping = false;
+      swapFailed = performance.now();
+    };
+    next.src = DECOR_SRC[want ? 1 : 0];
+  }
+  let garlandImage = null;
+  function garlandLights(ctx, t, night) {
+    if (night < 0.02 || !isNoel()) return;
+    if (!garlandImage) {
+      garlandImage = new Image();
+      garlandImage.src = GARLAND_SRC;
+    }
+    if (!garlandImage.complete || !garlandImage.naturalWidth) return;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, night * 1.3) * (0.9 + 0.1 * Math.sin(t * 1.7));
+    ctx.drawImage(garlandImage, 0, 0, W, H);
+    ctx.restore();
+  }
+
   function paintBack(ctx) {
+    seasonSync();
     const { decor } = art();
     if (!decor) return;
     ctx.drawImage(decor, 0, 0, W, H);
@@ -358,7 +405,11 @@
 
   function signs(ctx) {
     // Enseigne du Kaf'Bar, sur la planche rouge.
-    Ink.signText(ctx, "KAF'BAR", P(282), P(523), { size: 19, color: "#ffd23e", tilt: -0.01, seed: 64 });
+    // À Noël, une couronne est accrochée au milieu de la planche : le nom passe de part et d'autre.
+    if (isNoel()) {
+      Ink.signText(ctx, "KAF'", P(216), P(523), { size: 15, color: "#ffd23e", tilt: -0.01, seed: 64 });
+      Ink.signText(ctx, "BAR", P(350), P(523), { size: 15, color: "#ffd23e", tilt: -0.01, seed: 65 });
+    } else Ink.signText(ctx, "KAF'BAR", P(282), P(523), { size: 19, color: "#ffd23e", tilt: -0.01, seed: 64 });
     // Ardoise du menu, à la craie.
     ctx.save();
     ctx.textBaseline = "middle";
@@ -478,6 +529,7 @@
   const bulbOn = (t, i) => 0.55 + 0.45 * Math.sin(t * 3 + i * 1.7);
   let roofAt = -99;
   function barLights(ctx, t) {
+    if (isNoel()) return;
     // Quelqu'un atterrit sur le toit : la guirlande se balance.
     const swing = Math.exp(-Math.max(0, t - roofAt) * 2.5);
     const bulbs = swing < 0.02 ? BULBS : BULBS.map(([x, y], i) => [x + Math.sin(t * 9 + i * 0.8) * 2 * swing, y + Math.abs(Math.sin(t * 12 + i)) * 5 * swing]);
@@ -2527,6 +2579,7 @@
   };
   function light(ctx, t, sky) {
     const night = smooth(0.22, 0.6, 1 - sky.light);
+    garlandLights(ctx, t, night);
     const { x, y } = MIC;
     const turn = Math.cos(t * 0.7);
     for (const side of [-1, 1]) {
@@ -2552,7 +2605,7 @@
       glow(ctx, P(1551), P(474), 46, 0.6 * night, "255, 200, 110");
       glow(ctx, P(282), P(600), 130, 0.3 * night, "255, 170, 90");
       for (const j of JELLIES) glow(ctx, j.at[0], j.at[1], 34, (0.35 + 0.15 * Math.sin(t * 3 + j.phase)) * night, j.rgb);
-      BULBS.forEach(([bx, by], i) => glow(ctx, bx, by + 4, 16, 0.55 * night * bulbOn(t, i), ["255, 210, 62", "255, 92, 138", "98, 217, 255", "143, 227, 107"][i % 4]));
+      if (!isNoel()) BULBS.forEach(([bx, by], i) => glow(ctx, bx, by + 4, 16, 0.55 * night * bulbOn(t, i), ["255, 210, 62", "255, 92, 138", "98, 217, 255", "143, 227, 107"][i % 4]));
     }
     ctx.restore();
   }
@@ -2637,7 +2690,7 @@
       "↓ à la fenêtre du phare pour toquer, ↓ sur le crabe enterré pour le déloger.",
       "Assieds-toi au transat ou dans le pédalo ; le toboggan finit en plouf.",
     ],
-    art: { decor: "/assets/monde/plage/plage.webp?v=2", mer: "/assets/monde/plage/mer.webp?v=2" },
+    art: { mer: "/assets/monde/plage/mer.webp?v=2" },
     spawn: { x: P(440), y: gy(P(440)) - 2 },
     surfaces,
     climbs,
@@ -2660,4 +2713,6 @@
     shared,
     onShare,
   });
+  // L'image, relue à chaque chargement : la Plage de l'année ou celle de Noël.
+  Object.defineProperty(Maps.plage, "art", { enumerable: true, configurable: true, get: () => ({ decor: DECOR_SRC[wantNoel() ? 1 : 0], mer: "/assets/monde/plage/mer.webp?v=2" }) });
 })();

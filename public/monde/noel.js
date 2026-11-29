@@ -58,7 +58,7 @@
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
   // des ampoules ont grillé (les Oubliettes).
   const GARLANDS = {
-    plage: [{ at: [[1120, 198], [1190, 202], [1256, 198]] }],
+    // La Plage a sa version de Noël dessinée (plage.js) : guirlandes et couronnes sont dans l'image.
     oasis: [{ at: [[1006, 378], [1100, 384], [1196, 378]] }],
     plateau: [{ at: [[362, 512], [500, 520], [650, 524], [800, 520], [940, 512]] }],
     vieilleboite: [{ at: [[0, 34], [214, 42], [428, 34], [640, 42], [852, 34], [1066, 42], [1280, 34]] }, { at: [[1004, 556], [1132, 562], [1262, 556]] }],
