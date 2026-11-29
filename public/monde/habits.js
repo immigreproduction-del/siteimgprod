@@ -1070,6 +1070,23 @@
     window.dispatchEvent(new CustomEvent("monde:habits"));
   }
   const owns = (key, value) => !(value | 0) || !LOCKS.includes(key) || own.set.has(tag(key, value));
+  // Étalées sur tout Noël (du 1er décembre au 6 janvier) : une pièce de plus permise tous les 3 jours (la
+  // dernière vers le 3 janvier), et jamais plus d'une par jour, même pour qui arrive en retard. Noël forcé hors
+  // saison (Luigi, ?fete=noel) : tout est permis, toujours une par jour.
+  const today = () => new Date().toDateString();
+  function budget() {
+    const date = new Date();
+    const month = date.getMonth();
+    const day = date.getDate();
+    const since = month === 11 ? day - 1 : month === 0 && day <= 6 ? 30 + day : -1;
+    const total = LOCKS.reduce((sum, key) => sum + WARDROBE[key].length - 1, 0);
+    return since < 0 ? total : Math.min(total, 1 + Math.floor(since / 3));
+  }
+  function ready() {
+    if (!own.id) return false;
+    try { if (localStorage.getItem(`${STORE}-${own.id}-jour`) === today()) return false; } catch {}
+    return own.set.size < budget();
+  }
   // Ce qui reste à gagner : [clé, valeur].
   const missing = () => LOCKS.flatMap((key) => WARDROBE[key].flatMap((item, value) => (value && !owns(key, value) ? [[key, value]] : [])));
   // Gagner une pièce (le sapin) : renvoie son nom.
@@ -1077,6 +1094,7 @@
     if (!own.id || owns(key, value)) return "";
     own.set.add(tag(key, value));
     saveOwn();
+    try { localStorage.setItem(`${STORE}-${own.id}-jour`, today()); } catch {}
     window.dispatchEvent(new CustomEvent("monde:habits", { detail: { key, value } }));
     return WARDROBE[key][value].label;
   }
@@ -1088,5 +1106,5 @@
     return out;
   }
 
-  window.WorldHabits = { CATALOG, HATS: Object.keys(HATS), dress, WARDROBE, forLook, LOCKS, start, owns, missing, unlock, keep };
+  window.WorldHabits = { CATALOG, HATS: Object.keys(HATS), dress, WARDROBE, forLook, LOCKS, start, owns, missing, ready, unlock, keep };
 })();

@@ -232,9 +232,9 @@
   // Le paquet ouvert donne-t-il quelque chose à garder ? Renvoie le texte à afficher, ou null.
   function reward(k) {
     // Une fois sur trois, le cadeau surprise est un habit d'hiver qu'on n'a pas encore (habits.js) : il rejoint
-    // Apparence → Hiver.
+    // Apparence → Hiver. Au plus un par jour, étalés sur tout Noël (WorldHabits.ready).
     const Habits = window.WorldHabits;
-    const left = k === CHOCO ? Habits?.missing?.() || [] : [];
+    const left = k === CHOCO && Habits?.ready?.() ? Habits.missing() : [];
     if (left.length && Math.random() < 0.3) {
       const [key, value] = left[Math.floor(Math.random() * left.length)];
       const name = Habits.unlock(key, value);
