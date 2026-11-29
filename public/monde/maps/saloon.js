@@ -275,6 +275,11 @@
   const atLane = (lane, ...list) => list.forEach((surface) => { surface.lane = lane; });
   const gallery = span(GAL.x1, GAL.x2, GAL.back + 1);
   const sideTable = span(458, 520, 718);
+  // À Noël, le sapin est dessiné à la place du canapé et de sa petite table : ni l'un ni l'autre ne servent.
+  const SOFA_X = [[sofa.x1, sofa.x2], [sideTable.x1, sideTable.x2]];
+  function seasonSeats(noel) {
+    [[sofa.x1, sofa.x2], [sideTable.x1, sideTable.x2]] = noel ? [[-9999, -9998], [-9999, -9998]] : SOFA_X;
+  }
   atLane(LANE.seated, seatsFree[0], seatM1, seatM2, seatDrunk, ...NIGHT_SEATS);
   atLane(LANE.table, ...tables);
   atLane(778, sofa, sideTable, clockTop);
@@ -509,8 +514,9 @@
     { id: "chambre2", level: "gal", x1: 1644, x2: 1752, room: true, lines: ["Ça ronfle.", "Chambre deux. Payée en KP. Enfin, promis.", "Une voix : « Pas maintenant, je compte. »"] },
     { id: "chambre3", level: "gal", x1: 1790, x2: GAL.x2 + 2, room: true, lines: ["Fermé à clé. De l'intérieur.", "Quelqu'un chante. Mal.", "Ça sent la poudre. Et le pied."] },
     { id: "piano", level: "floor", x1: 165, x2: 328 },
-    { id: "canape", level: "floor", x1: 328, x2: 456 },
-    { id: "lampe", level: "floor", x1: 456, x2: 526, lines: ["Elle chauffe.", "Ne pas renverser. C'est du bois, ici.", "Une lampe. Rien à signaler."] },
+    { id: "canape", level: "floor", x1: 328, x2: 456, noel: false },
+    { id: "sapin", level: "floor", x1: 300, x2: 526, noel: true, lines: ["Il a poussé ici. Personne ne l'a vu entrer.", "Les boules sont en verre. Le barman compte.", "L'étoile touche presque la galerie."] },
+    { id: "lampe", level: "floor", x1: 456, x2: 526, noel: false, lines: ["Elle chauffe.", "Ne pas renverser. C'est du bois, ici.", "Une lampe. Rien à signaler."] },
     { id: "horloge", level: "floor", x1: 530, x2: 622 },
     { id: "avis", level: "floor", x1: 1425, x2: 1510, lines: ["WANTED. 50 000 KP. Toujours pas attrapé.", "Mort ou vif. Le barman préfère vif, pour l'ardoise.", "Le dessin ne lui rend pas justice."] },
     { id: "fusils", level: "floor", x1: 1510, x2: 1640, lines: ["Pas chargés. D'après le barman.", "Un des deux a déjà servi. L'autre aussi.", "Pas touche."] },
@@ -520,7 +526,8 @@
   function spotFor(x, lane) {
     if (lane > backAt(x, lane) + 1.5) return null;
     const level = lane < 470 ? "gal" : "floor";
-    return SPOTS.find((s) => s.level === level && x >= s.x1 && x < s.x2) || null;
+    const noel = isNoel();
+    return SPOTS.find((s) => s.level === level && x >= s.x1 && x < s.x2 && (s.noel === undefined || s.noel === noel)) || null;
   }
   const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
 
@@ -1817,6 +1824,7 @@
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
+    seasonSync();
     const now = performance.now();
     locals(t, dt);
     people(crowd, t);
@@ -2187,17 +2195,63 @@
     }
   }
 
+  // ---------- Noël : le saloon décoré, dessiné ----------
+  // À Noël (Fete.season), le saloon a son propre dessin (salle-noel.webp), calé sur celui de l'année : guirlandes
+  // à nœuds sur la balustrade et la rampe, couronnes aux portes et aux fenêtres, le sapin près du piano, les
+  // chaussettes au comptoir, du houx sur les tables. Le lustre peint y est effacé (lustre.webp se balance par-dessus) ;
+  // devant-noel.webp et tables-noel.webp reprennent du dessin de Noël ce qui repasse devant (avec la guirlande qui
+  // en déborde), et vitres-noel.webp ne garde que le verre, pas les couronnes. L'image change en cours de route si la
+  // saison change.
+  const SRC = {
+    salle: ["/assets/monde/saloon/salle.webp?v=1", "/assets/monde/saloon/salle-noel.webp?v=1"],
+    devant: ["/assets/monde/saloon/devant.webp?v=3", "/assets/monde/saloon/devant-noel.webp?v=1"],
+    tables: ["/assets/monde/saloon/tables.webp?v=1", "/assets/monde/saloon/tables-noel.webp?v=1"],
+    vitres: ["/assets/monde/saloon/vitres.webp?v=2", "/assets/monde/saloon/vitres-noel.webp?v=1"],
+  };
+  const LAYERS = Object.keys(SRC);
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /-noel/.test(image?.src || "");
+  function isNoel() {
+    return isNoelImage(art().salle);
+  }
+  let seatsNoel = false;
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = art().salle;
+    if (image && isNoelImage(image) !== seatsNoel) seasonSeats((seatsNoel = isNoelImage(image)));
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    const load = (src) => new Promise((resolve, reject) => {
+      const next = new Image();
+      next.onload = () => resolve(next);
+      next.onerror = reject;
+      next.src = src;
+    });
+    const k = want ? 1 : 0;
+    // Toutes ensemble : la salle, ses meubles de devant et ses vitres changent d'un coup.
+    Promise.all(LAYERS.map((key) => load(SRC[key][k]))).then((images) => {
+      swapping = false;
+      const map = Maps.saloon;
+      if (!map.img || wantNoel() !== want) return;
+      LAYERS.forEach((key, i) => (map.img[key] = images[i]));
+      nightPanes = null;
+      paneLight = null;
+      window.dispatchEvent(new Event("monde:repaint"));
+    }, () => {
+      swapping = false;
+      swapFailed = performance.now();
+    });
+  }
+
   Maps.define({
     id: "saloon",
     name: "Le Saloon",
     indoor: true,
     art: {
-      salle: "/assets/monde/saloon/salle.webp?v=1",
-      devant: "/assets/monde/saloon/devant.webp?v=3",
-      tables: "/assets/monde/saloon/tables.webp?v=1",
       lustre: "/assets/monde/saloon/lustre.webp?v=1",
       roue: "/assets/monde/saloon/roue.webp?v=2",
-      vitres: "/assets/monde/saloon/vitres.webp?v=2",
       wanted: "/assets/monde/armadillo/wanted.webp?v=1",
     },
     spawn: FROM_RIGHT,
@@ -2224,5 +2278,16 @@
     animateFront,
     onShare,
     shared,
+  });
+  // Les images, relues à chaque chargement : le saloon de l'année ou celui de Noël, selon la saison du moment.
+  Object.defineProperty(Maps.saloon, "art", {
+    enumerable: true,
+    configurable: true,
+    get: () => ({
+      ...Object.fromEntries(LAYERS.map((key) => [key, SRC[key][wantNoel() ? 1 : 0]])),
+      lustre: "/assets/monde/saloon/lustre.webp?v=1",
+      roue: "/assets/monde/saloon/roue.webp?v=2",
+      wanted: "/assets/monde/armadillo/wanted.webp?v=1",
+    }),
   });
 })();

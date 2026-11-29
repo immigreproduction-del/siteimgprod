@@ -1949,8 +1949,29 @@
   // ---------- L'horloge ----------
 
   const CLOCK = { x: 566, y: 293, r: 48 };
-  // Le cadran repeint une fois (les aiguilles de l'image en sont effacées), les aiguilles à chaque image.
+  // Sur le dessin de Noël, le cadran est un peu plus à droite et un peu plus grand : le même cadran, recentré dessus.
+  const CLOCK_NOEL = { x: 573, y: 292.75, r: 52 };
+  function clockSpace(c) {
+    if (!noel) return;
+    const k = CLOCK_NOEL.r / CLOCK.r;
+    c.translate(CLOCK_NOEL.x, CLOCK_NOEL.y);
+    c.scale(k, k);
+    c.translate(-CLOCK.x, -CLOCK.y);
+  }
   function clockFace(c) {
+    c.save();
+    clockSpace(c);
+    paintClockFace(c);
+    c.restore();
+  }
+  function clockHands(c, t) {
+    c.save();
+    clockSpace(c);
+    paintClockHands(c, t);
+    c.restore();
+  }
+  // Le cadran repeint une fois (les aiguilles de l'image en sont effacées), les aiguilles à chaque image.
+  function paintClockFace(c) {
     c.save();
     c.beginPath();
     c.arc(CLOCK.x, CLOCK.y, CLOCK.r, 0, TAU);
@@ -1974,7 +1995,7 @@
     }
     c.restore();
   }
-  function clockHands(c, t) {
+  function paintClockHands(c, t) {
     const { h, m, sec } = paris(t);
     const frac = t - Math.floor(t);
     const hand = (angle, length, width, color) => {

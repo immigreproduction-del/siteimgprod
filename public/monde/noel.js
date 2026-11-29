@@ -75,8 +75,7 @@
     coffre: [{ at: [[42, 138], [185, 164], [330, 186]] }],
     // Les Égouts : sur le gros tuyau vert, de collier en collier.
     egouts: [{ at: [[192, 332], [350, 336], [505, 330], [645, 334], [830, 330], [960, 334], [1040, 330]] }],
-    // Le saloon : le long de la balustrade, et sous le comptoir.
-    saloon: [{ at: [[160, 240], [400, 248], [640, 240], [880, 248], [1120, 240]] }, { at: [[420, 438], [640, 444], [890, 438]] }],
+    // Le saloon a sa version de Noël dessinée (saloon.js) : guirlandes, couronnes et sapin sont dans l'image.
     // Le bureau du shérif : sur le dessus de la cellule.
     sherif: [{ at: [[346, 186], [500, 194], [660, 186], [810, 194], [952, 186]] }],
     // Le Grand Erg : sur les deux branches de l'arbre mort, et sur la traverse du puits.
@@ -550,7 +549,7 @@
     // Un bonnet sur la médaille dorée de la cabine, un sur le micro, un sur le portemanteau ; les
     // chaussettes pendues à la rambarde de la mezzanine, sous la fenêtre.
     studio: (ctx, t) => {
-      hatOn(ctx, 905, 268, 44, -0.2, t);
+      hatOn(ctx, 911, 271, 44, -0.2, t);
       hatOn(ctx, 884, 393, 20, 0.15, t);
       hatOn(ctx, 205, 386, 26, 0.1, t);
       [[1064, "#e0262f"], [1092, "#2f8f43"], [1120, "#e0262f"]].forEach(([x, color], i) => stocking(ctx, x, 202, t, i * 1.3, color));
@@ -564,9 +563,8 @@
     kafe: (ctx, t) => {
       hatOn(ctx, 318, 334, 28, -0.15, t);
     },
-    // Le saloon : une couronne sur la porte du milieu, un bonnet sur l'élan.
+    // Le saloon (le reste est dans son dessin de Noël) : un bonnet sur l'élan.
     saloon: (ctx, t) => {
-      wreath(ctx, 640, 208, 16, t);
       hatOn(ctx, 74, 152, 24, -0.1, t);
     },
     // Le bureau du shérif : un bonnet sur le cerf, une chaussette aux barreaux de la cellule, une bûche sur le bureau.

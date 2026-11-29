@@ -1857,9 +1857,15 @@
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /salle-noel/.test(image?.src || "");
   let noel = false;
+  const MEDAL_BASE = { x: MEDAL.x, y: MEDAL.y, r: MEDAL.r, face: MEDAL.face };
+  const ON_AIR_BASE = ON_AIR.rect;
   function setSeason(on) {
     if (on === noel) return;
     noel = on;
+    // Le dessin de Noël a bougé de quelques pixels la médaille et le caisson ON AIR : le logo et le panneau
+    // se recentrent dessus.
+    Object.assign(MEDAL, on ? { x: 1190.3, y: 394, r: 47, face: 37.5 } : MEDAL_BASE);
+    ON_AIR.rect = on ? [85, 418, 121, 23] : ON_AIR_BASE;
     // Ce qui est découpé dans l'image se refait sur la nouvelle.
     picked = null;
     rail = undefined;
