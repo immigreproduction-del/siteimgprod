@@ -438,6 +438,12 @@
       [1006, 282, 60, 30], [1146, 282, 60, 30], [1284, 282, 62, 30], [1066, 410, 56, 26], [1154, 410, 56, 26], [1242, 410, 56, 26]],
     glass: [[800, 180, 600, 230], [1380, 300, 60, 140]],
   };
+  // À Noël, l'applique et le lampadaire devant la gare sont dessinés ailleurs : leur cadre serre leur globe, sinon il
+  // le coupe (un carré plus clair en dépasse la nuit) ou éclaircit les pierres de l'arche.
+  const LAMPS_NOEL = { 1: [416, 461, 38, 38], 2: [675, 504, 36, 38] };
+  // La porte de la gare, à Noël : son cadre commence après l'arche (ses pierres claires s'allumaient en rose).
+  const WINDOWS_NOEL = { 3: [495, 452, 123, 210] };
+  const lampRects = () => LIGHTS.lamps.map((rect, i) => (noel && LAMPS_NOEL[i]) || rect);
   let picked = null;
   function readArt(image) {
     const cut = (rect) => cutPiece(image, rect);
@@ -455,9 +461,9 @@
       // Sur le comptoir : la vitre de l'hygiaphone (bleu-vert), puis tout ce qui n'est pas le mur jaune ni les montants bruns.
       counterGlass: pickPixels(image, [541, 556, 44, 48], TEAL),
       counterStuff: pickPixels(image, [478, 556, 146, 48], (r, g, b) => !(r - b > 60 && r >= g) && !TEAL(r, g, b)),
-      windows: LIGHTS.windows.map((rect) => pickPixels(image, rect, LIT, warmer)).filter(Boolean),
-      lamps: LIGHTS.lamps.map((rect) => pickPixels(image, rect, LAMP_LIT, warmer)).filter(Boolean),
-      lampsOff: LIGHTS.lamps.map((rect) => pickPixels(image, rect, LAMP_LIT, (r, g, b) => [r * 0.45, g * 0.42, b * 0.5])),
+      windows: LIGHTS.windows.map((rect, i) => pickPixels(image, (noel && WINDOWS_NOEL[i]) || rect, LIT, warmer)).filter(Boolean),
+      lamps: lampRects().map((rect) => pickPixels(image, rect, LAMP_LIT, warmer)).filter(Boolean),
+      lampsOff: lampRects().map((rect) => pickPixels(image, rect, LAMP_LIT, (r, g, b) => [r * 0.45, g * 0.42, b * 0.5])),
       glass: LIGHTS.glass.map((rect) => pickPixels(image, rect, GLASS_PANE, (r, g, b) => [255, 236 + (g - 170) * 0.1, 170 + (b - 170) * 0.3])).filter(Boolean),
     };
   }
