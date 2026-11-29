@@ -122,7 +122,10 @@
     }
     return points[points.length - 1][1];
   };
-  const backAt = (x) => lerpLine(BACK_LINE, x);
+  // À Noël, le sapin du dessin est planté devant le kiosque, au pied de l'arche du guichet : le fond du quai
+  // passe devant lui (on le longe, on ne rentre pas dedans), puis rejoint l'arche.
+  const BACK_NOEL = BACK_LINE.flatMap(([x, y]) => (x === 398 ? [[320, 690], [350, 712], [474, 712], [504, 690], [536, 664]] : x === 402 || x === 446 || x === 474 ? [] : [[x, y]]));
+  const backAt = (x) => lerpLine(noel ? BACK_NOEL : BACK_LINE, x);
   // Un peu plus petit au fond (sous l'arche du guichet), un peu plus grand sur la bande jaune.
   const scaleAt = (y) => 0.88 + 0.14 * clamp((y - DEEP) / (FRONT - DEEP), 0, 1.05);
   const floors = path(BACK_LINE, { solid: true });
