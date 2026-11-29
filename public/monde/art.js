@@ -2572,7 +2572,7 @@
       ctx.beginPath();
       if (back) ctx.ellipse(0, 11, 5, 12, 0, 0, Math.PI * 2);
       else ctx.ellipse(0, 7, 4.5, 8, 0, 0, Math.PI * 2);
-      ctx.fillStyle = shade(color, -0.12);
+      ctx.fillStyle = Parts?.sleeve?.(ps, shade(color, -0.12)) || shade(color, -0.12);
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = INK;
@@ -2604,12 +2604,15 @@
 
     // Le corps : l'œuf, ou la silhouette du perso (son dégradé, son contour, son reflet et ses détails).
     paintSkin(ctx, look, cx, cy, BODY_W, BODY_H, color, emote === 6, time);
+    // Le haut d'hiver (habits.js) : sous la bouche, jusqu'en bas du corps ; de dos, sans fermeture.
+    Parts?.coat?.(ctx, ps, { clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso"), x: cx + look1 * 0.4, y: cy + BODY_H * rig.neckY, w: BODY_W * rig.neckW, f: back ? null : cx + look1 * 0.9, zip: !back, sag: back ? 1 : 3, y1: cy + BODY_H * (gris ? 0.46 : 0.5), u: gris ? 1.1 : 1.35, sw: BODY_W * (gris ? 0.3 : 0.47), su: gris ? 0.95 : 1.1, pan: 8 });
 
     if (back) {
       Parts?.back(ctx, ps, head, color);
       // De dos, la calotte d'abord, puis ce qui pend par-dessus (queue de cheval, couettes, carré).
       hairDo("front");
       hairDo("back");
+      Parts?.backWear?.(ctx, ps, head);
       // De dos, les ailes sortent du milieu du dos, par-dessus l'œuf.
       Gear?.wingsPair(ctx, ps, cx, cy + BODY_H * (gris ? 0.24 : -0.14), gris ? 0.8 : 1.05, BODY_W * 0.08, 0);
       if (packed) Gear.packBack(ctx, ps, cx, cy + BODY_H * (gris ? 0.28 : 0.08), BODY_W * (gris ? 0.45 : 0.7));

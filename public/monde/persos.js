@@ -498,6 +498,10 @@
   // Oreilles, nez, queue et accessoires (parts.js) ; rien tant qu'il n'est pas chargé.
   const NO_PARTS = { back() {}, front() {}, tail() {} };
   const parts = () => window.WorldParts || NO_PARTS;
+  // Le haut d'hiver (doudoune, pull : habits.js), passé juste après le corps ; B : la silhouette et le cou du perso.
+  const coat = (ctx, s, B) => parts().coat?.(ctx, s, B);
+  // Les bras prennent la couleur du haut (k : plus sombre pour le bras de derrière).
+  const sleeve = (s, fill, k = 0) => parts().sleeve?.(s, fill, k) || fill;
   // Le sac à dos et les objets du cou (equipement.js) : chaque perso leur donne ses propres repères.
   const NO_GEAR = { pack() {}, strap() {}, neck() {} };
   const gear = () => window.WorldGear || NO_GEAR;
@@ -598,7 +602,7 @@
       const arms = A.map(([a, c, w], i) => curve(i ? (hello ? 5 : 1) : -2.5, -31, a, 15, c, w, wave + i * 1.7));
       const H = { x: 1.5, y: -42, rx: 12.5, ry: 14, E: [[3.4, -46, 3.6, 3.9], [9.8, -46, 4.2, 4.5]], mouth: [8.2, -38.2, 3.4] };
       ctx.save(); ctx.translate(0, base);
-      ctx.save(); bodyT(); parts().tail(ctx, s, { x: -11.5, y: -17, a: -2.0 }, col); tube(ctx, arms[0], 3.2, back, true); glove(ctx, ...arms[0][arms[0].length - 1], "#d8d3e2"); ctx.restore();
+      ctx.save(); bodyT(); parts().tail(ctx, s, { x: -11.5, y: -17, a: -2.0 }, col); tube(ctx, arms[0], 3.2, sleeve(s, back, -0.2), true); glove(ctx, ...arms[0][arms[0].length - 1], "#d8d3e2"); ctx.restore();
       L.forEach(([a, c, w], i) => {
         const leg = curve(i ? 3.5 : -3.5, -11.5, a, 11, c, w, wave * 1.3 + i * 2);
         tube(ctx, leg, 3.4, i ? limb : back, true);
@@ -619,6 +623,7 @@
       ctx.fillStyle = g; ctx.fill();
       ctx.save(); ctx.clip(); spot(ctx, 4, -9, 10, 3.5, "rgba(255,255,255,.14)"); ctx.restore();
       beanPath(ctx); edge(ctx, col, 1.4);
+      coat(ctx, s, { clip: beanPath, x: 1.5, y: -33.5, w: 13.6, f: 9.8, sag: 2.8, y1: -9.5, u: 1 });
       gear().strap(ctx, s, [-11.5, -39.5, -3.5, -37.5, 1.5, -31.5, 4.5, -26.5, 0.5, -23, -4, -20, -10.5, -20.5], 2.4);
       spot(ctx, -6.4, -41, 2.2, 7, "rgba(255,255,255,.5)", 0.22);
       spot(ctx, -4.6, -50.5, 1.3, 1.3, "rgba(255,255,255,.85)");
@@ -641,7 +646,7 @@
       parts().front(ctx, s, H, col);
       if (snot) { oval(ctx, 12.4, -37.4, 0.8 + 2.8 * snot, 0.8 + 2.6 * snot); ctx.fillStyle = "rgba(200,240,255,.45)"; ctx.fill(); ctx.lineWidth = 0.5; ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.stroke(); }
       hat(ctx, s.look, { x: 1.5, y: -55.5, w: 24, ear: [-8.5, -43], mouth: [8.2, -38.4] }, t);
-      tube(ctx, arms[1], 3.4, limb, true);
+      tube(ctx, arms[1], 3.4, sleeve(s, limb), true);
       const hand = arms[1][arms[1].length - 1];
       gripAt(ctx, hand);
       if (s.drink) cup(ctx, s, hand[0], hand[1] + 0.4, -s.sip * 0.9 - rot);
@@ -714,7 +719,7 @@
       // Le sac flotte avec lui, un peu penché sur la courbe du dos.
       gear().wings(ctx, s, { x: -11, y: -35, u: 0.95, a: 0.08 + trail * 0.3 });   // elles traînent derrière le drap quand il file
       gear().pack(ctx, s, { x: -11.5, y: -42, u: 0.92, a: 0.14 + trail * 0.12 });
-      tube(ctx, [[-12, -25], toward(-12, -25, arms[0], 6.5)], 5.5, tint(col, 0.5));
+      tube(ctx, [[-12, -25], toward(-12, -25, arms[0], 6.5)], 5.5, sleeve(s, tint(col, 0.5), -0.2));
       parts().back(ctx, s, H, pale);
       // Les cheveux sur le dôme du drap.
       const HP = { H, skull: (c) => { c.beginPath(); c.arc(0, -34, 15, 0, TAU); }, browY: -41.6 };
@@ -732,6 +737,7 @@
       ctx.fillStyle = sh; ctx.fillRect(0, -52, 22, 58);
       ctx.restore();
       ghostPath(ctx, t, trail, speedW); ctx.lineWidth = 1.2; ctx.strokeStyle = alpha(tint(col, -0.35), 0.9); ctx.stroke();
+      coat(ctx, s, { clip: (c) => ghostPath(c, t, trail, speedW), x: 0.5, y: -23.5, w: 15.6, f: 8, sag: 2.4, y1: -8, u: 1 });
       gear().strap(ctx, s, [-14.5, -31.5, -5, -28, 3, -22.5, 8, -19, 4.5, -16, -1, -13, -13.5, -13.5], 2.3);
       const F = face(ctx, s, H.E, {
         kind: "ghost", lid: s.lid, skin: tint(col, 0.66), look: [s.gaze[0] * 0.6, s.gaze[1]], closed: s.sleep,
@@ -750,7 +756,7 @@
       const hand = toward(12.5, -23, arms[1], 6.5);
       gripAt(ctx, hand);
       if (s.drink) cup(ctx, s, hand[0], hand[1] + 0.4, -s.sip * 0.9 - tilt - spin);
-      tube(ctx, [[12.5, -23], hand], 5.5, pale);
+      tube(ctx, [[12.5, -23], hand], 5.5, sleeve(s, pale));
       if (flips(s)) finger(ctx, s, hand[0], hand[1] - 1, pale, 1.6);
       ctx.restore();
     },
@@ -903,7 +909,7 @@
       ctx.restore();
       ctx.save(); ctx.rotate(lean);
       const fa = chain(-1.5, -13.5, A[0].a, 5.6, A[0].a + A[0].e, 5.2);
-      tube(ctx, fa, 3.6, tint(col, -0.2)); ball(ctx, tint(light, -0.12), fa[2][0], fa[2][1], 2.1, 1.9);
+      tube(ctx, fa, 3.6, sleeve(s, tint(col, -0.2), -0.2)); ball(ctx, tint(light, -0.12), fa[2][0], fa[2][1], 2.1, 1.9);
       ctx.restore();
       legs.forEach((leg, i) => { tube(ctx, leg, 4.3, i ? col : tint(col, -0.2)); paw(ctx, leg[2][0], leg[2][1], L[i].f, i ? light : tint(light, -0.12)); });
       ctx.save(); ctx.rotate(lean);
@@ -917,6 +923,7 @@
       ctx.lineWidth = 1.3; ctx.strokeStyle = alpha(dark, 0.7); ctx.stroke();
       ctx.restore();
       oval(ctx, 0, -8.5, 7.6, 10); edge(ctx, col, 1.2);
+      coat(ctx, s, { clip: (c) => oval(c, 0, -8.5, 7.6, 10), x: 1.4, y: -16.8, w: 7.4, f: 6.4, sag: 1.4, y1: 0.4, u: 0.62, neck: { x: 2, y: -17.2, w: 8.8, f: 6.4, u: 0.7 } });
       gear().strap(ctx, s, [-6, -14.5, 2.5, -15.5, 5.2, -10.5, 6.6, -5, 2.6, -3, -1.5, -1.5, -5.6, -4], 2.1);
       ctx.save(); ctx.translate(1, -16); ctx.rotate(head); ctx.translate(-1, 16);
       catHead(ctx, s, col, light, dark, ears, look, s.open);
@@ -924,7 +931,7 @@
       // Sous le menton, par-dessus le bas de la tête : la tête et le torse sont deux formes, la gorge est entre les deux.
       gear().neck(ctx, s, { x: 2, y: -17.6, w: 10, f: 6.4, sag: 1.6, u: 0.85, clip: (c) => { oval(c, 0, -8.5, 7.6, 10); c.ellipse(2, -26, 10.6, 9.6, 0, 0, TAU); } });
       const na = chain(1.8, -13.5, A[1].a, 5.6, A[1].a + A[1].e, 5.2);
-      tube(ctx, na, 3.8, col);
+      tube(ctx, na, 3.8, sleeve(s, col));
       gripAt(ctx, na[2]);
       if (s.drink) cup(ctx, s, na[2][0], na[2][1] + 0.4, -s.sip * 0.9 - lean);
       if (flips(s)) finger(ctx, s, na[2][0], na[2][1], light, 1.4); else ball(ctx, light, na[2][0], na[2][1], 2.2, 2);
@@ -1009,7 +1016,7 @@
       // Le sac épouse la pente de la goutte.
       gear().wings(ctx, s, { x: -12.5, y: -25, u: 0.85, a: 0.2 });   // plantées dans la pente de la goutte
       gear().pack(ctx, s, { x: -13.5, y: -35, u: 0.84, a: 0.24 });
-      if (armLen) tube(ctx, [[-16, -9], toward(-16, -9, arms[0], armLen)], 4.2, tint(col, -0.25));
+      if (armLen) tube(ctx, [[-16, -9], toward(-16, -9, arms[0], armLen)], 4.2, sleeve(s, tint(col, -0.25), -0.2));
       parts().back(ctx, s, H, col);
       // Les cheveux : un dôme rond qui avale la pointe de la goutte (collée à la pointe, la calotte ferait un cône), et
       // suit ses écrasements et son balancement.
@@ -1028,6 +1035,7 @@
       for (let k = 0; k < 4; k++) { const y = -4 - ((t * 6 + k * 9) % 34), r = 1.5 - k * 0.2; spot(ctx, -10 + k * 5.5 + Math.sin(t * 2 + k) * 1.5, y, r, r, "rgba(255,255,255,.45)"); }
       ctx.restore();
       dropPath(ctx, g.tip); edge(ctx, col, 1.4);
+      coat(ctx, s, { clip: (c) => dropPath(c, g.tip), x: 0, y: -9.4, w: 20, f: 10, sag: 2.2, y1: 0.2, u: 0.85, neck: { x: 0, y: -8.4, w: 19.6, f: 10, u: 0.9 } });
       gear().strap(ctx, s, [-14.5, -31.5, -6, -29.5, -3.6, -21, -2.2, -12, -5.4, -6.5, -10, -3.8, -17.5, -6.5], 2.6);
       ctx.beginPath(); ctx.ellipse(-8.5, -24, 4, 9.5, 0.5, Math.PI * 1.05, Math.PI * 1.62); ctx.lineWidth = 2.2; ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineCap = "round"; ctx.stroke();
       spot(ctx, -12.5, -14, 1.3, 1.3, "rgba(255,255,255,.8)");
@@ -1059,7 +1067,7 @@
           cup(ctx, s, 0, 0.4, -s.sip * 0.9 - g.lean);
           ctx.restore();
         }
-        tube(ctx, [[17, -9], e], 4.6, col);
+        tube(ctx, [[17, -9], e], 4.6, sleeve(s, col));
         if (flips(s)) finger(ctx, s, e[0], e[1] - 1, col, 1.6);
       }
       ctx.restore();
@@ -1245,6 +1253,7 @@
       ctx.lineWidth = 0.8; ctx.strokeStyle = tint(col, -0.45); ctx.stroke();
       for (const [x, y] of [[-7.4, -28.8], [7.4, -28.8]]) spot(ctx, x, y, 0.8, 0.8, tint(metal, -0.2));
       ball(ctx, Math.sin(t * 3) > 0 ? "#ff5c8a" : "#7a2440", 4.5, -19.6, 1.6, 1.6, 0, 0.8);
+      coat(ctx, s, { clip: (c) => { c.beginPath(); c.roundRect(-9.5, -31, 19, 15, 4.5); }, x: 0, y: -30.4, w: 9.4, f: 3.6, sag: 1.2, y1: -16.8, u: 0.72, neck: { x: 0, y: -32.4, w: 8.8, f: 3.6, u: 0.78 } });
       gear().strap(ctx, s, [-9.8, -30.2, -3.5, -32, -1.6, -28, -0.8, -23, -1.4, -18.2, -5, -16.4, -9.4, -18], 2.4);
       ctx.beginPath(); ctx.roundRect(-2, -34.5, 4, 4.5, 1); ctx.fillStyle = gloss(ctx, metal, 0, -32, 3); ctx.fill(); edge(ctx, metal, 1);
       gear().neck(ctx, s, { x: 0, y: -30.8, w: 10.5, f: 3.6, sag: 1.4, u: 0.95, clip: (c) => { c.beginPath(); c.roundRect(-9.5, -31.6, 19, 15.6, 4.5); } });   // sur ses « épaules » : le haut du châssis
@@ -1382,6 +1391,8 @@
     oval(ctx, 0, 0, 13, 8.8); ctx.fillStyle = gloss(ctx, fur, 0, 0, 13); ctx.fill();
     ctx.save(); ctx.clip(); spot(ctx, 8.5, 4, 5.5, 5, white); spot(ctx, 0, 7.5, 12, 3, alpha(tint(fur, -0.45), 0.2)); ctx.restore();
     oval(ctx, 0, 0, 13, 8.8); edge(ctx, fur, 1.3);
+    // À quatre pattes, le haut devient un manteau de chien : de son cou à sa croupe, le ventre à l'air.
+    coat(ctx, s, { clip: (c) => oval(c, 0, 0, 13, 8.8), x: 6.4, y: -0.6, a: Math.PI / 2, w: 8.8, sag: 1.4, y1: 16.4, u: 0.62, zip: false, neck: { x: 8.4, y: -1.8, w: 5, f: 10, a: 0.55, u: 0.62 } });
     ctx.restore();
     // À quatre pattes, un petit sac debout sur son dos, penché en arrière, sanglé autour du poitrail.
     gear().wings(ctx, s, { x: 0.5, y: -21.5, u: 0.62, a: 0.25 });   // sur son dos de chat à quatre pattes, levées vers l'arrière
@@ -1436,6 +1447,7 @@
     oval(ctx, -1, by, 9, stand ? 9.5 : 11.5); ctx.fillStyle = gloss(ctx, fur, -1, by, 11.5); ctx.fill();
     ctx.save(); ctx.clip(); spot(ctx, 3.5, by - 1, 4.6, 6.5, white); ctx.restore();
     oval(ctx, -1, by, 9, stand ? 9.5 : 11.5); edge(ctx, fur, 1.3);
+    coat(ctx, s, { clip: (c) => oval(c, -1, by, 9, stand ? 9.5 : 11.5), x: 0.3, y: by - 7.6, w: 7.6, f: 2.4, sag: 2.2, y1: by + (stand ? 7.6 : 9.4), u: 0.68, neck: { x: 0.3, y: by - 8.8, w: 7, f: 2.4, u: 0.7 } });
     if (!stand) { ball(ctx, fur, -2.5, -5.2, 7, 5.4, -0.1, 1.2); ball(ctx, white, 4.6, -1, 3.3, 1.9, 0, 1); }
     if (!paws) { tube(ctx, [[4.5, by - 2], [5.5, -1.6]], 4.2, fur); ball(ctx, white, 6.2, -0.9, 2.6, 1.8, 0, 1); }
     if (!stand) mochiTail(ctx, s, -8.5, -5, (i) => 0.35 + 0.27 * i + tail.amp * 0.3 * Math.sin(t * tail.sp - i * 0.7), fur);

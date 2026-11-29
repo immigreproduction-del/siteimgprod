@@ -686,6 +686,9 @@
     ctx.restore();
   }
 
+  // La tenue d'un PNJ (look.dress, posée par sa carte), sinon, à Noël, le vestiaire d'hiver du joueur (habits.js).
+  const outfit = (look) => (typeof look?.dress === "function" ? look.dress : window.WorldHabits?.forLook?.(look));
+
   // Ce qui dépasse au-dessus du crâne (unités de chapeau, la tête fait 40 de large).
   const rise = (look) => EARS[look?.o]?.rise || 0;
 
@@ -696,11 +699,23 @@
     // Devant le visage, avant le chapeau : l'oreille tombante de devant, le nez, l'accessoire.
     front(ctx, s, H, col) {
       ears(ctx, s, H, col, true); nose(ctx, s, H, col); wear(ctx, s, H);
-      // La tenue d'un PNJ (look.dress, posée par sa carte), dans le repère du corps.
-      // Sinon, à Noël, le vestiaire d'hiver du joueur (habits.js).
-      const dress = typeof s.look?.dress === "function" ? s.look.dress : window.WorldHabits?.forLook?.(s.look);
+      // La tenue (bonnet, écharpe…), dans le repère du corps.
+      const dress = outfit(s.look);
       if (dress) dress(ctx, s, H, col);
+      else s.collar = null;
     },
+    // De dos (l'œuf qui grimpe) : le bonnet et le tour de l'écharpe, sans le pan ni les lunettes.
+    backWear(ctx, s, H) {
+      const dress = outfit(s.look);
+      if (dress) dress(ctx, { ...s, back: true }, H);
+    },
+    // Le haut (doudoune, pull), juste après le corps : B, la silhouette et le cou du perso (voir habits.js, coat).
+    coat(ctx, s, B) {
+      const dress = outfit(s.look);
+      if (dress?.coat) dress.coat(ctx, s, B);
+    },
+    // La couleur des manches quand on porte un haut, sinon fallback (k : plus sombre pour le bras de derrière).
+    sleeve: (s, fallback, k = 0) => outfit(s.look)?.sleeve?.(k) || fallback,
     tail,
     glasses,
     rise,

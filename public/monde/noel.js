@@ -229,6 +229,18 @@
   }
   // Le paquet ouvert donne-t-il quelque chose à garder ? Renvoie le texte à afficher, ou null.
   function reward(k) {
+    // Une fois sur trois, le cadeau surprise est un habit d'hiver qu'on n'a pas encore (habits.js) : il rejoint
+    // Apparence → Hiver.
+    const Habits = window.WorldHabits;
+    const left = k === CHOCO ? Habits?.missing?.() || [] : [];
+    if (left.length && Math.random() < 0.3) {
+      const [key, value] = left[Math.floor(Math.random() * left.length)];
+      const name = Habits.unlock(key, value);
+      if (name) {
+        window.WorldChat?.system([`Sous le sapin : ${name}. À mettre dans Apparence → Hiver.`], { icon: "🎁" });
+        return `${name} !`;
+      }
+    }
     const bag = window.WorldInventory;
     const id = k === CHOCO ? treat() : k === KEBAB ? "kebab" : null;
     if (!id || !bag?.products?.[id]) return null;
@@ -931,7 +943,7 @@
   function welcome() {
     if (!on() || greeted) return;
     greeted = true;
-    window.WorldChat?.system(["C'est Noël dans le Kafmonde. Devant un sapin, ↓ : ouvre ton cadeau. Les gourmandises filent dans ton sac."], { icon: "🎄" });
+    window.WorldChat?.system(["C'est Noël dans le Kafmonde. Devant un sapin, ↓ : ouvre ton cadeau. Les gourmandises filent dans ton sac, les habits d'hiver dans Apparence → Hiver."], { icon: "🎄" });
   }
 
   function build(given) {

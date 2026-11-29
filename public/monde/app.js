@@ -542,6 +542,8 @@
         world.arriving = 0;
         Needs?.start(message.me.id);
         Inventory?.start(message.me.id);
+        // Les habits d'hiver gagnés sous les sapins (habits.js), par compte ; ce qu'on porte déjà reste à soi.
+        window.WorldHabits?.start?.(message.me.id, world.look);
         Object.assign(me, { id: message.me.id, name: message.me.name, avatar: message.me.avatar, xp: Math.max(message.me.xp || 0, Hud.state.ready ? Hud.state.xp : 0) });
         world.admin = Boolean(message.admin);
         if (Number.isFinite(message.now)) world.clockOffset = message.now - Date.now();
@@ -2226,7 +2228,8 @@
     };
     // Mettre une apparence entière (au hasard, annuler, une tenue rangée) : gardée, montrée aux autres.
     const wear = (look) => {
-      world.look = { ...look };
+      // Pas d'habit d'hiver qu'on n'a pas encore gagné (une tenue au hasard, une tenue rangée…).
+      world.look = { ...(window.WorldHabits?.keep?.(look) || look) };
       saveLook(true);
       if (world.me) world.me.look = world.look;
       send({ t: "look", look: world.look });
@@ -2304,7 +2307,7 @@
     ];
     // Le vestiaire d'hiver (habits.js) : son onglet n'apparaît qu'à Noël.
     const Wardrobe = window.WorldHabits?.WARDROBE;
-    if (Wardrobe) pages.push(["Hiver", [["wh", Wardrobe.wh, "BONNET"], ["ws", Wardrobe.ws, "AU COU"], ["wg", Wardrobe.wg, "LUNETTES DE SKI"], ["wt", Wardrobe.wt, "LE HAUT (HARICOT)"], ["wc", Wardrobe.wc, "COULEUR DE LA LAINE"]], "noel"]);
+    if (Wardrobe) pages.push(["Hiver", [["wh", Wardrobe.wh, "BONNET"], ["ws", Wardrobe.ws, "AU COU"], ["wg", Wardrobe.wg, "LUNETTES DE SKI"], ["wt", Wardrobe.wt, "LE HAUT"], ["wc", Wardrobe.wc, "COULEUR DE LA LAINE"]], "noel"]);
     const options = panel.querySelector(".monde-look-options");
     const tabs = document.createElement("div");
     tabs.className = "monde-look-tabs";
@@ -2330,6 +2333,24 @@
       for (const [key, items, label] of groups) group(page, key, items, label);
     }
     show("Perso");
+    // Les habits d'hiver pas encore gagnés : grisés, « à gagner sous un sapin » ; débloqués dès qu'on en gagne un.
+    const Habits = window.WorldHabits;
+    const lockWinter = () => {
+      if (!Habits?.owns) return;
+      for (const button of options.querySelectorAll("button[data-look]")) {
+        const key = button.dataset.look;
+        if (!Habits.LOCKS.includes(key)) continue;
+        const value = Number(button.dataset.value);
+        const locked = !Habits.owns(key, value);
+        const label = Habits.WARDROBE[key][value]?.label || "";
+        button.disabled = locked;
+        button.classList.toggle("is-locked", locked);
+        button.title = locked ? `${label} : à gagner sous un sapin` : label;
+        button.setAttribute("aria-label", button.title);
+      }
+    };
+    lockWinter();
+    window.addEventListener("monde:habits", lockWinter);
 
     // La pose de l'aperçu.
     const poses = $("#mondeLookPoses");

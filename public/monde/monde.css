@@ -449,6 +449,10 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-look-group button:hover { background: var(--surface-3); }
 .monde-look-group button[style] { width: 30px; min-width: 30px; height: 30px; padding: 0; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .25); }
 .monde-look-group button[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+/* Un habit d'hiver pas encore gagné (sous un sapin) : grisé, un petit cadenas. */
+.monde-look-group button.is-locked { position: relative; opacity: .45; cursor: not-allowed; }
+.monde-look-group button.is-locked:hover { background: var(--surface-2); }
+.monde-look-group button.is-locked::after { content: "🔒"; position: absolute; right: -5px; top: -7px; font-size: 11px; }
 .monde-look-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .monde-look-tabs button { height: 30px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 700; }
 .monde-look-tabs button:hover { background: var(--surface-3); color: inherit; }
