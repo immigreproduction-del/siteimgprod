@@ -333,7 +333,7 @@
   // Le shérif : toutes les 120 s, il sort de son bureau, descend la rue, surveille le saloon, et remonte.
   const SH_PERIOD = 120;
   const SH_ROUTE = legs([[1642, FAR + 1, 1.2], [1630, 900], [1500, 990, 7, "watch"], [1250, 1040, 7, "talk"], [1500, 990], [1630, 900], [1642, FAR + 1, 0.6]], 150);
-  const SH_LINES = ["Je vous ai à l'œil.", "On ne court pas, dans ma ville.", "Mes cellules sont fraîches. Tentant ?", "Encore lui…", "Circulez.", "Jolie tête. On dirait une affiche."];
+  const SH_LINES = window.WorldMaps.noel(["Je vous ai à l'œil.", "On ne court pas, dans ma ville.", "Mes cellules sont fraîches. Tentant ?", "Encore lui…", "Circulez.", "Jolie tête. On dirait une affiche."], ["Je vous ai à l'œil. Même déguisé en lutin.", "On ne court pas, même pour les cadeaux.", "Mes cellules ont une guirlande. Tentant ?", "Encore lui… avec un bonnet, maintenant.", "Circulez. C'est Noël, pas la fête.", "Un barbu en rouge entre chez les gens ? Je l'attends."]);
   function sheriffAt(t) {
     const lap = Math.floor((t + 40) / SH_PERIOD);
     const start = lap * SH_PERIOD - 40;
@@ -347,7 +347,7 @@
   const BAR_OUT = 6;
   const BAR_ROUTE = legs([[1012, 890, 0.6], [1010, 908], [880, 908, 3, "sweep"], [800, 908, 5, "sweep"], [880, 908, 3, "sweep"], [1010, 908], [1012, 890, 0.3]], 118);
   const BAR_TOTAL = BAR_ROUTE[BAR_ROUTE.length - 1].leave;
-  const BAR_LINES = ["Pas de bagarre sur mon parquet.", "Et ma poussière, elle se balaie toute seule ?", "On ne crache pas. Même toi.", "Tu consommes, ou tu décores ?", "Le piano est accordé. C'est le pianiste qui ne l'est pas."];
+  const BAR_LINES = window.WorldMaps.noel(["Pas de bagarre sur mon parquet.", "Et ma poussière, elle se balaie toute seule ?", "On ne crache pas. Même toi.", "Tu consommes, ou tu décores ?", "Le piano est accordé. C'est le pianiste qui ne l'est pas."], ["Pas de bagarre sous le gui.", "Les aiguilles du sapin, elles se balaient toutes seules ?", "On ne crache pas dans le vin chaud.", "Tu consommes, ou tu fais le sapin ?", "Le pianiste joue « Douce nuit ». Mal."]);
   function barmanAt(t) {
     const lap = Math.floor(t / BAR_PERIOD);
     const start = lap * BAR_PERIOD + BAR_OUT;
@@ -363,7 +363,7 @@
   const DR_DOWN = 4;
   const DR_FROM = [1012, 892];
   const DR_LAND = [1076, 1020];
-  const DR_LINES = ["Hic.", "J'ai glissé.", "Ch'suis pas saoul. C'est le désert qui penche.", "Je reviendrai. Avec un cheval.", "Ma… mon chapeau ?"];
+  const DR_LINES = window.WorldMaps.noel(["Hic.", "J'ai glissé.", "Ch'suis pas saoul. C'est le désert qui penche.", "Je reviendrai. Avec un cheval.", "Ma… mon chapeau ?"], ["Hic. Joyeux Noël.", "J'ai glissé. Sur une guirlande.", "Ch'suis pas saoul. C'est le vin chaud qui penche.", "Je reviendrai. Avec un renne.", "Ma… mon bonnet ?"]);
   function drunkAt(t) {
     const lap = Math.floor((t - DR_SHIFT) / DR_PERIOD);
     const start = lap * DR_PERIOD + DR_SHIFT;

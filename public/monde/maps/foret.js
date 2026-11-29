@@ -283,7 +283,7 @@
   const pops = [-9, -9, -9, -9];
   const daisyAt = DAISIES.map(() => -9);
   let doorAt = -9;
-  const DOOR_LINES = ["Qui est là ?", "Mot de passe ?", "Réunion de la kommu, repasse plus tard.", "Y a personne.", "C'est pour quoi ?", "Chut, on est en live."];
+  const DOOR_LINES = window.WorldMaps.noel(["Qui est là ?", "Mot de passe ?", "Réunion de la kommu, repasse plus tard.", "Y a personne.", "C'est pour quoi ?", "Chut, on est en live."], ["Qui est là ? Le Père Noël ?", "Mot de passe ? « Vive le vent » ?", "Réveillon de la kommu, repasse plus tard.", "Y a personne. Que des cadeaux.", "C'est pour un cadeau ?", "Chut, on emballe."]);
   // La nuit (WorldSky.asleep), la kommu dort : on répond à moitié, ou pas du tout.
   const DOOR_NIGHT = ["Zzz…", "Mmh… quoi ?", "Chut, tout le monde dort.", "Repasse demain."];
 
@@ -538,7 +538,7 @@
   // l'œil mauvais, quand on approche ; la nuit elle veille, les yeux grands ouverts qui luisent. Elle suit
   // du regard le plus proche, penche la tête par curiosité, cligne, hulule en gonflant les plumes, et râle
   // en sortant les ailes du trou si on vient lui coller au nez. Ses yeux (pour la nuit) sont gardés dans owlEyes.
-  const OWL_LINES = ["Hou ! C'est chez moi.", "Hou… tu m'as réveillée.", "Pas si près."];
+  const OWL_LINES = window.WorldMaps.noel(["Hou ! C'est chez moi.", "Hou… tu m'as réveillée.", "Pas si près."], ["Hou ! Il gèle, ici.", "Hou… tu m'as réveillée. Il neige ?", "Pas si près. J'ai froid aux plumes."]);
   const OWL_BODY = "#a8703f";
   const OWL_SHADE = "#7d4d2a";
   const OWL_LIGHT = "#cf9559";

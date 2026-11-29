@@ -456,12 +456,12 @@
   // Elle reste en bas : l'étage donne sur le balcon, la rue ; un service ne sort pas par là. Elle change de rang entre les
   // tables par les passages (x < 398, 1208–1322), jamais à travers.
   const WAITRESS_ROUTE = route([[1395, 815, 5], [1250, 870, 0], [740, 880, 4], [420, 880, 4], [330, 900, 0], [330, 1015, 0], [880, 1025, 5], [1265, 1020, 0], [1265, 900, 0], [1700, 830, 5], [1500, 820, 0]], 105);
-  const WAITER_LINES = ["Chaud devant.", "Et deux bières tièdes.", "La 3 veut l'addition. Elle n'a pas de 3.", "On ne court pas avec un plateau.", "Pourboire ? Non ? D'accord."];
-  const WAITRESS_LINES = ["Tu as les mains sales, cowboy.", "La chambre 2 ne paie pas.", "Le ragoût ? Je te le déconseille.", "Si ça tire, je me baisse.", "Encore un qui cherche le docteur."];
+  const WAITER_LINES = window.WorldMaps.noel(["Chaud devant.", "Et deux bières tièdes.", "La 3 veut l'addition. Elle n'a pas de 3.", "On ne court pas avec un plateau.", "Pourboire ? Non ? D'accord."], ["Chaud devant. Joyeux Noël.", "Et deux vins chauds tièdes.", "La 3 veut la bûche. Elle n'a pas de 3.", "On ne court pas avec un plateau. Ni avec une dinde.", "Pourboire ? C'est Noël. Non ? D'accord."]);
+  const WAITRESS_LINES = window.WorldMaps.noel(["Tu as les mains sales, cowboy.", "La chambre 2 ne paie pas.", "Le ragoût ? Je te le déconseille.", "Si ça tire, je me baisse.", "Encore un qui cherche le docteur."], ["Tu as les mains sales, cowboy. Même à Noël.", "La chambre 2 ne paie pas. Elle attend le Père Noël.", "La dinde ? Je te la déconseille.", "Si ça tire, je me baisse. Si ça chante, aussi.", "Encore un qui cherche le docteur. Indigestion de bûche."]);
 
   // Le Dr Sky James : toutes les 3 minutes, il vient boire son remède, à la table du milieu.
   const SKY_PERIOD = 180;
-  const SKY_LINES = ["C'est médicinal.", "Trois gouttes. Ou la bouteille.", "Le patient attendra.", "Ne dites rien à mon patient.", "Je prescris. Je consomme."];
+  const SKY_LINES = window.WorldMaps.noel(["C'est médicinal.", "Trois gouttes. Ou la bouteille.", "Le patient attendra.", "Ne dites rien à mon patient.", "Je prescris. Je consomme."], ["C'est médicinal. C'est Noël.", "Trois gouttes de vin chaud. Ou la bouteille.", "Le patient attendra le Nouvel An.", "Ne dites rien à mon patient. Ni au Père Noël.", "Je prescris de la bûche. Je consomme la bûche."]);
   function skyAt(t) {
     const local = ((t + 40) % SKY_PERIOD + SKY_PERIOD) % SKY_PERIOD;
     if (local > 72 || asleep("docteur-dort", t - local)) return null;
@@ -573,7 +573,7 @@
         if (person.isMe && askTune(t)) return;
         sfx("thunk", 240, 700, 0.3);
         if (person.isMe && asks === 3) say("pianiste", 262, 610, "Encore une, et je m'en vais.", t, { dur: 2.4 });
-        else say("pianiste", 262, 610, woken ? "Mmh… Quoi ? Oui. Un air." : pick(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], person, t), t, { dur: 2.4 });
+        else say("pianiste", 262, 610, woken ? "Mmh… Quoi ? Oui. Un air." : pick(window.WorldMaps.noel(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], ["Un chant de Noël ? Comme tu veux.", "Je ne prends pas les demandes. Sauf à Noël.", "Douce nuit ? Je la connais presque.", "Ne tire pas sur le pianiste. C'est Noël."]), person, t), t, { dur: 2.4 });
         return;
       }
       case "horloge": {
@@ -587,7 +587,7 @@
         if (pokerAsleep(t)) { say(key, x, head, pick(["Personne. Les cartes sont restées.", "La partie reprend demain. Sans toi."], person, t), t, { dur: 2.2 }); return; }
         fx.poker = t;
         sfx("jetons", 1700, 720, 0.7);
-        say("poker", 1700, 560, pick(["Tu paies pour voir ? Non. Tu paies.", "Assieds-toi. La chaise de droite est libre. Et chaude.", "Full aux Kafkalino. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes bottes, si."], person, t), t, { dur: 2.6 });
+        say("poker", 1700, 560, pick(window.WorldMaps.noel(["Tu paies pour voir ? Non. Tu paies.", "Assieds-toi. La chaise de droite est libre. Et chaude.", "Full aux Kafkalino. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes bottes, si."], ["Tu paies pour voir ? Non. Tu paies. Joyeux Noël.", "Assieds-toi. La chaise de droite est libre. Et décorée.", "Full aux Pères Noël. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes cadeaux, si."]), person, t), t, { dur: 2.6 });
         return;
       case "roue":
         fx.wheel = t;
@@ -621,7 +621,7 @@
       if (person.isMe) say(`lustre-${person.id}`, x, 90, pick(["Il tient. Pour l'instant.", "Tout le monde te regarde.", "Tu vas le payer, celui-là."], person, t), t, { dur: 2.2 });
     } else if (ground === counterTop) {
       sfx("thunk", x, 680, 0.4);
-      say("barman", barmanX, 560, pick(["Descends de mon comptoir.", "Tes bottes. Mon bois. Non.", "On boit dessus, on ne danse pas dessus."], person, t), t, { dur: 2.4 });
+      say("barman", barmanX, 560, pick(window.WorldMaps.noel(["Descends de mon comptoir.", "Tes bottes. Mon bois. Non.", "On boit dessus, on ne danse pas dessus."], ["Descends de mon comptoir. T'es pas l'étoile du sapin.", "Tes bottes. Ma guirlande. Non.", "On boit dessus, on ne réveillonne pas dessus."]), person, t), t, { dur: 2.4 });
     } else if (tables.includes(ground)) {
       sfx("clink", x, 850, 0.6);
     } else if (ground === piano) {
@@ -653,7 +653,7 @@
         const spot = spotAt(body);
         if (spot) useSpot(person, spot, t);
         if (atCounter(body)) {
-          if (barmanAsleep(t) && t - fx.wake > WAKE_FOR && t - fx.barman > 8) say("barman", barmanX, 560, pick(["Mmh… Quoi ? On est fermé. Non. Bon.", "Mmh… Ouais, ouais. J'arrive.", "Qui c'est ? Ah. Un client. À cette heure.", "Je dormais pas. Je surveillais."], person, t), t, { dur: 2.4 });
+          if (barmanAsleep(t) && t - fx.wake > WAKE_FOR && t - fx.barman > 8) say("barman", barmanX, 560, pick(window.WorldMaps.noel(["Mmh… Quoi ? On est fermé. Non. Bon.", "Mmh… Ouais, ouais. J'arrive.", "Qui c'est ? Ah. Un client. À cette heure.", "Je dormais pas. Je surveillais."], ["Mmh… Quoi ? On est fermé. C'est Noël. Non. Bon.", "Mmh… Ouais, ouais. J'arrive. Joyeux Noël.", "Qui c'est ? Le Père Noël ? Ah. Un client.", "Je dormais pas. Je surveillais la cheminée."]), person, t), t, { dur: 2.4 });
           fx.wake = t;
         }
       }
@@ -704,7 +704,7 @@
   // ---------- Le barman ----------
   const BAR_LANE = 722;
   const BAR_ROUTE = route([[800, BAR_LANE, 9], [1040, BAR_LANE, 12], [1270, BAR_LANE, 8], [1040, BAR_LANE, 7]], 60);
-  const BAR_LINES = ["Un verre ? Ou tu regardes ?", "Pas d'ardoise. Plus depuis l'incident.", "Cette bouteille-là, je la garde pour l'enterrement.", "Essuyer. Toujours essuyer.", "L'eau, c'est pour les chevaux.", "Tu cherches quelqu'un ? Tout le monde cherche quelqu'un."];
+  const BAR_LINES = window.WorldMaps.noel(["Un verre ? Ou tu regardes ?", "Pas d'ardoise. Plus depuis l'incident.", "Cette bouteille-là, je la garde pour l'enterrement.", "Essuyer. Toujours essuyer.", "L'eau, c'est pour les chevaux.", "Tu cherches quelqu'un ? Tout le monde cherche quelqu'un."], ["Un vin chaud ? Ou tu regardes le sapin ?", "Pas d'ardoise. Même à Noël.", "Cette bouteille-là, je la garde pour le réveillon.", "Essuyer. Toujours essuyer. Même les boules du sapin.", "L'eau, c'est pour les rennes.", "Tu cherches quelqu'un ? Le Père Noël ? Tout le monde le cherche."]);
   let barmanX = 1040;
   let barmanDir = 1;
   const WAKE_FOR = 40;
@@ -930,7 +930,7 @@
   const DISCARD = [1684, 716];
   const POKER_PERIOD = 34;
   const PK = { shuffle: 1.6, deal: 1.6, dealEnd: 4.6, bet1: 5, draw: 12, bet2: 16.4, show: 23.6, win: 26.6, gather: 30, end: 33.4 };
-  const BET_LINES = ["Je relance.", "Je suis.", "Parole.", "Je suis. Je suis toujours.", "Tu bluffes.", "Tapis. Enfin, mes bottes."];
+  const BET_LINES = window.WorldMaps.noel(["Je relance.", "Je suis.", "Parole.", "Je suis. Je suis toujours.", "Tu bluffes.", "Tapis. Enfin, mes bottes."], ["Je relance. C'est Noël.", "Je suis.", "Parole. Et joyeux Noël.", "Je suis. Je suis toujours.", "Tu bluffes. Comme le Père Noël.", "Tapis. Enfin, mes cadeaux."]);
   const DRAW_LINES = ["Servi.", "Une carte.", "Deux cartes.", "Trois cartes."];
   const RANKS = ["A", "R", "D", "V", "10", "9", "8", "7"];
   const SUITS = [["♠", "#1a1208"], ["♥", "#c8302a"], ["♦", "#c8302a"], ["♣", "#1a1208"]];
@@ -1386,7 +1386,7 @@
     }
   }
 
-  const DRUNK_LINES = ["…et le cheval, il m'a dit…", "♪ Oh ma Kafkalina… ♪", "Une dernière. La dernière.", "C'est pas moi, c'est le tatou.", "Je connais le docteur… enfin… il me connaît.", "Elle tourne, la salle ?"];
+  const DRUNK_LINES = window.WorldMaps.noel(["…et le cheval, il m'a dit…", "♪ Oh ma Kafkalina… ♪", "Une dernière. La dernière.", "C'est pas moi, c'est le tatou.", "Je connais le docteur… enfin… il me connaît.", "Elle tourne, la salle ?"], ["…et le renne, il m'a dit…", "♪ Vive le vent… d'hiver… ♪", "Un dernier vin chaud. Le dernier.", "C'est pas moi, c'est le Père Noël.", "J'ai vu un traîneau… enfin… il m'a vu.", "Elle tourne, la salle ? Ou c'est le sapin ?"]);
   function drawDrunk(ctx, t, dt, now) {
     pose(DRUNK, false, 1, 0, dt);
     const s = SEATED;

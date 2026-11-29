@@ -134,6 +134,27 @@
   hidden("imageContain", imageContain);
   hidden("loadArt", loadArt);
   hidden("keepArt", keepArt);
+  // Les répliques de Noël des PNJ : noel(base, hiver) garde la liste de base, et lit hiver à sa place pendant Noël
+  // (fete.js), relu à chaque lecture : le changement de saison se fait tout seul. Pour un objet de listes ({ id: [...] }),
+  // chaque liste donnée dans hiver est remplacée de la même façon. Les deux listes n'ont pas besoin de la même longueur.
+  const winter = () => window.WorldFete?.season?.() === "noel";
+  function noel(base, xmas) {
+    if (!xmas) return base;
+    if (!Array.isArray(base)) {
+      for (const key of Object.keys(xmas)) if (key in base) base[key] = noel(base[key], xmas[key]);
+      return base;
+    }
+    // Un numéro au-delà de la liste de Noël (un ordre de passage calculé sur l'autre liste) retombe dedans.
+    return new Proxy(base, {
+      get: (target, prop) => {
+        if (!winter()) return Reflect.get(target, prop);
+        if (typeof prop === "string" && /^\d+$/.test(prop) && xmas.length) return xmas[Number(prop) % xmas.length];
+        return Reflect.get(xmas, prop);
+      },
+      has: (target, prop) => Reflect.has(winter() ? xmas : target, prop),
+    });
+  }
+  hidden("noel", noel);
 
   // Les visuels et la police des enseignes sont chargés avant le premier dessin.
   const fontReady = document.fonts?.load(`700 40px "Monde Oswald"`).catch(() => null) || Promise.resolve();

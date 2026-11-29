@@ -1847,15 +1847,15 @@
     later(t + 0.2, () => sfx("thunk", x, y, 0.45));
   };
 
-  const OLD_LINES = ["baisse le son, c'est QVGDK", "qui c'est ?", "j'ai déjà donné", "c'est pas l'heure", "laissez-moi regarder ma télé"];
+  const OLD_LINES = window.WorldMaps.noel(["baisse le son, c'est QVGDK", "qui c'est ?", "j'ai déjà donné", "c'est pas l'heure", "laissez-moi regarder ma télé"], ["baisse le son, c'est le spécial Noël de QVGDK", "qui c'est ? le Père Noël ?", "j'ai déjà donné pour les étrennes", "c'est pas l'heure du réveillon", "laissez-moi regarder mon film de Noël"]);
   const OLD_NIGHT = ["il est quelle heure, là ?!", "on dort, ici !", "rentre chez toi", "qui sonne à cette heure-ci ?"];
   const AERIAL_LINES = ["L'ANTENNE !", "qui touche à mon antenne ?!", "ça capte plus là"];
-  const CAT_LINES = ["mrrr.", "mrraou ?", "…", "pfff."];
-  const STORE_LINES = ["on touche avec les yeux", "-50 % sur les kebabs surgelés", "le rayon frais, c'est au fond", "ici on paie en Kafpoints", "pas de chariot sur le trottoir"];
+  const CAT_LINES = window.WorldMaps.noel(["mrrr.", "mrraou ?", "…", "pfff."], ["mrrr.", "mrraou ? (il a un ruban)", "… (il dort sur la guirlande)", "pfff. joyeux Noël."]);
+  const STORE_LINES = window.WorldMaps.noel(["on touche avec les yeux", "-50 % sur les kebabs surgelés", "le rayon frais, c'est au fond", "ici on paie en Kafpoints", "pas de chariot sur le trottoir"], ["on touche avec les yeux, même les chocolats", "-50 % sur les bûches surgelées", "le rayon des fêtes, c'est au fond", "ici on paie en Kafpoints, même le Père Noël", "pas de traîneau sur le trottoir"]);
   const SILL_STUDIO = ["descends de la fenêtre, on enregistre", "y'a quelqu'un sur la fenêtre ?"];
-  const CAFE_LINES = ["c'est ouvert, entre", "un kafé ? entre donc", "on fait que des kafés ici"];
+  const CAFE_LINES = window.WorldMaps.noel(["c'est ouvert, entre", "un kafé ? entre donc", "on fait que des kafés ici"], ["c'est ouvert, entre, il fait froid", "un chocolat de Noël ? entre donc", "on fait du vin chaud, en ce moment"]);
   const SILL_CAFE = ["ma fenêtre c'est pas une terrasse", "descends de là toi"];
-  const ESPRESSO_LINES = ["un kafé serré, un", "et un kafé, un !", "attention c'est chaud"];
+  const ESPRESSO_LINES = window.WorldMaps.noel(["un kafé serré, un", "et un kafé, un !", "attention c'est chaud"], ["un chocolat de Noël, un", "et un vin chaud, un !", "attention c'est chaud, et joyeux Noël"]);
   const FOREST_LINES = ["la Forêt, c'est tout droit", "par là, la Forêt", "suis la flèche"];
 
   // ↓ devant (debout dans la rue) : x et la demi-largeur de la zone, en coordonnées de l'image.

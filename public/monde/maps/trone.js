@@ -1619,8 +1619,8 @@
   const prisonerAsleep = (t) => Boolean(window.WorldSky?.asleep("prisonnier", t));
   const SLEEPY_KNOCK = ["…zzz… hein ? Quoi ?", "Il est quelle heure, là ?", "Laissez-moi dormir…"];
 
-  const ARMOR_LINES = ["Halte !", "Rien à signaler.", "Vive le roi Kafkalino !", "Je ne bouge pas. Jamais.", "Garde à vous.", "C'est vide, là-dedans. Ou pas."];
-  const MIC_LINES = ["Un, deux… Oyez, oyez !", "Oyez ! Le roi est dehors.", "Un, deux… ça marche ?"];
+  const ARMOR_LINES = window.WorldMaps.noel(["Halte !", "Rien à signaler.", "Vive le roi Kafkalino !", "Je ne bouge pas. Jamais.", "Garde à vous.", "C'est vide, là-dedans. Ou pas."], ["Halte ! Même le Père Noël.", "Rien à signaler. Sauf un sapin.", "Vive le roi Kafkalino ! Et joyeux Noël !", "Je ne bouge pas. Même pour les cadeaux.", "Garde à vous. Il gèle, dans cette armure.", "C'est vide, là-dedans. Ou plein de papillotes."]);
+  const MIC_LINES = window.WorldMaps.noel(["Un, deux… Oyez, oyez !", "Oyez ! Le roi est dehors.", "Un, deux… ça marche ?"], ["Un, deux… Oyez, oyez, joyeux Noël !", "Oyez ! Le roi distribue les cadeaux.", "Un, deux… Vive le vent ?"]);
   const holders = new Map();
 
   // Une cuisse de poulet en main, 40 s (on la mange en trois bouchées).

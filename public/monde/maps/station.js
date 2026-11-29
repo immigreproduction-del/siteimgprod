@@ -773,7 +773,7 @@
 
   // Ce qu'ils se racontent à table (A, B, A…), en marchant et en attendant le siège. Des paquets battus sur l'horloge
   // commune : aucune ne revient avant d'avoir entendu toutes les autres.
-  const TALKS = [
+  const TALKS = window.WorldMaps.noel([
     [
       ["Tu as vu ma descente ?", "J'ai vu ta chute.", "C'était une descente. Avec des étapes."],
       ["Un chocolat chaud, s'il vous plaît.", "Il n'y a personne au comptoir.", "Je le commande quand même. Pour la forme."],
@@ -806,12 +806,45 @@
       ["Ici on mange quoi, d'habitude ?", "De la neige, si tu tombes.", "Alors j'ai bien mangé."],
       ["Tu as pris des photos ?", "Que de toi qui tombes.", "C'est ça, les souvenirs."],
     ],
-  ];
-  const WALKS = [
+  ], [
+    [
+      ["Tu as vu ma descente ?", "J'ai vu ta chute. Dans le sapin.", "C'était une descente. Avec des décorations."],
+      ["Un chocolat de Noël, s'il vous plaît.", "Il n'y a personne au comptoir.", "Je le commande quand même. C'est Noël."],
+      ["La rouge était verglacée.", "La rouge était décorée.", "Alors c'est moi qui étais une boule de Noël."],
+      ["Le chalet sert de la bûche.", "Et de la fondue.", "Alors pourquoi on est encore dehors ?"],
+      ["J'ai perdu un gant.", "Où ?", "Dans la neige. Il fera un cadeau à quelqu'un."],
+      ["En bas, Gaston fait encore la queue.", "Il n'y a qu'un siège, en bas.", "Il dit que c'est pour offrir un cadeau à Inès."],
+      ["On remonte après ?", "On est déjà en haut.", "Alors on redescend ouvrir les cadeaux."],
+      ["Mes chaussures sont gelées.", "Mets-les au pied du sapin.", "Pour le Père Noël ?", "Pour qu'elles dégèlent."],
+      ["Regarde la vue.", "Je vois un sapin.", "C'est ça, Noël. Un grand sapin et de la neige."],
+      ["Le moniteur porte un bonnet de Père Noël.", "Il a une barbe aussi ?", "Il a de la neige dans la barbe. Ça compte."],
+      ["Tu entends la roue ?", "Elle grince.", "Elle chante Vive le vent. Faux, mais elle chante."],
+      ["Encore une piste et on rentre réveillonner.", "Tu as dit ça il y a trois pistes.", "Et j'avais raison trois fois."],
+      ["J'ai vu un traîneau, cette nuit.", "C'était la dameuse.", "Elle avait des rennes ?", "Elle avait des phares. Dors."],
+    ],
+    [
+      ["Kevin, tu as mis ton bonnet de Noël ?", "Mamie, il a un pompon qui clignote.", "Alors tiens-toi droit, tu brilles."],
+      ["En 72, je skiais le jour de Noël.", "Il faisait froid ?", "Non. J'avais trop mangé de bûche."],
+      ["Mamie, tu as fait un saut là-haut.", "Une bosse m'a fait un cadeau.", "Ça compte pareil."],
+      ["Tu reprendras un vin chaud ?", "J'ai quinze ans, Mamie.", "Un chocolat de Noël, alors. Avec un peu de vin."],
+      ["La neige était meilleure les Noëls d'avant.", "Avant quoi ?", "Avant toi. Tu la tasses."],
+      ["Qu'est-ce que tu as demandé au Père Noël ?", "Des skis neufs.", "Moi, des genoux neufs."],
+      ["J'ai vu un renne sur la piste.", "C'était le moniteur.", "Il avait des bois.", "C'est son bonnet de Noël."],
+      ["Ton grand-père skiait en costume de Père Noël.", "Il était doué ?", "Il était rouge. On le voyait de loin."],
+      ["Tu as froid aux mains ?", "Un peu.", "Moi aussi. C'est Noël, je te prête mes moufles."],
+      ["La liftière me souhaite joyeux Noël.", "Elle le souhaite à tout le monde.", "À moi, elle le souhaite mieux."],
+      ["Demain, je tente la noire.", "Mamie… c'est Noël.", "La noire du vin chaud. Calme-toi."],
+      ["Ici on mange quoi, pour Noël ?", "De la bûche. Et de la neige, si tu tombes.", "Alors j'ai bien réveillonné."],
+    ],
+  ]);
+  const WALKS = window.WorldMaps.noel([
     ["Une terrasse ! Enfin.", "On pose les skis et on souffle.", "Mes cuisses demandent une chaise.", "Je ne sens plus mes orteils. C'est normal ?"],
     ["Allez Kevin, le chalet !", "On s'assoit cinq minutes.", "J'ai de la neige jusque dans les poches.", "Plus vite, Mamie veut sa table."],
-  ];
-  const WAITS = ["Le siège arrive. Pas de bêtise.", "Bras dedans, Kevin.", "Assis, et on ne gigote pas.", "Le dernier siège avant la nuit."];
+  ], [
+    ["Une terrasse ! Et un sapin !", "On pose les skis et on souffle. C'est Noël.", "Mes cuisses demandent une chaise et une bûche.", "Je ne sens plus mes orteils. C'est Noël, c'est normal ?"],
+    ["Allez Kevin, le chalet ! Il y a de la bûche !", "On s'assoit cinq minutes près du sapin.", "J'ai de la neige jusque dans mes cadeaux.", "Plus vite, Mamie veut son vin chaud."],
+  ]);
+  const WAITS = window.WorldMaps.noel(["Le siège arrive. Pas de bêtise.", "Bras dedans, Kevin.", "Assis, et on ne gigote pas.", "Le dernier siège avant la nuit."], ["Le siège arrive. Pas de bêtise, c'est Noël.", "Bras dedans, Kevin. Et le bonnet.", "Assis, et on ne gigote pas. Le Père Noël regarde.", "Le dernier siège avant le réveillon."]);
   const decks = new Map();
   function dealt(list, k, salt) {
     const size = list.length;
@@ -1055,7 +1088,7 @@
     return Math.max(1, Math.ceil(best === Infinity ? GAP : best));
   }
 
-  const LINES = {
+  const LINES = window.WorldMaps.noel({
     porte: [
       "« Fermé pour raclette. Revenez fondus. »",
       "Toc toc. « Qui est là ? » « Toi. » « On n'ouvre pas aux gens. »",
@@ -1079,7 +1112,19 @@
     panneau: ["« ← Pistes de ski. » La neige sent la descente.", "« Pistes de ski : vertes, bleues, rouges, et la noire. »", "Une flèche. Elle ne dit pas jusqu'où."],
     ange: ["Un ange. Un peu tordu.", "Un ange dans la neige. Avec une aile plus courte.", "Tu fais l'ange. La neige fait la tête."],
     off: ["Terminus. Tout le monde descend.", "Pieds sur la planche. Ça tient.", "En haut ! La vue t'attend.", "Bienvenue à la Station."],
-  };
+  }, {
+    porte: [
+      "« Fermé pour réveillon. Revenez fondus. »",
+      "Toc toc. « Qui est là ? » « Toi. » « On n'ouvre qu'au Père Noël. »",
+      "Une voix : « On emballe les cadeaux. À la fondue. »",
+      "« Ouvert pour Noël. » Le mot date de l'an dernier.",
+      "La poignée est gelée. La guirlande aussi. Le patron aussi.",
+      "« Chaussures pleines de neige ? Mets-les sous le sapin. »",
+      "Ça sent le fromage et le pain d'épices. C'est tout ce qu'on a le droit de savoir.",
+    ],
+    cabine: ["Bras dedans en montant, bonnet sur la tête.", "Le siège ne s'arrête pas. Même à Noël.", "Je compte les sièges. Six. Et un traîneau, une fois.", "La roue tourne. Ma guirlande aussi.", "En bas, Marcel loue des skis. Ici, on les offre. Non."],
+    cabineNuit: ["« Mmh… six sièges… joyeux Noël… »", "Elle dort, avec son bonnet. La roue, non.", "« Zzz… Bras dedans… cadeaux… »"],
+  });
   const used = new Map();
   function lineFor(kind, person) {
     const key = `${kind}|${person.id}`;

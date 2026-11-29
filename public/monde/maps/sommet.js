@@ -938,7 +938,7 @@
   // Leur conversation, la même pour tous (une réplique toutes les SLOT secondes, des silences pour contempler).
   // Elle ne se répète qu'au bout de son tour complet ; la nuit, ils parlent d'autre chose.
   const SLOT = 7;
-  const DAY_TALK = [
+  const DAY_TALK = window.WorldMaps.noel([
     ["O", "Tu crois qu'ils nous voient, d'en bas ?"], ["M", "Non. Et c'est très bien."], [null],
     ["O", "Les nuages ont l'air moelleux."], ["M", "Ne vérifie pas."], [null], [null],
     ["O", "On est montés pour quoi, déjà ?"], ["M", "Pour redescendre. C'est le principe."],
@@ -951,27 +951,54 @@
     ["M", "Mon genou dit qu'il va neiger."], ["O", "Ton genou dit ça depuis 1987."], ["M", "Et il a souvent raison."], [null],
     ["O", "Quelqu'un a mis un fanion sur le cairn."], ["M", "Il en faut un. Sinon, comment on sait que c'est le haut ?"], [null], [null],
     ["O", "C'est beau, quand même."], ["M", "Oui."], ["O", "…"], ["M", "Oui."], [null], [null], [null],
-  ];
-  const NIGHT_TALK = [
+  ], [
+    ["O", "Tu crois qu'ils fêtent Noël, d'en bas ?"], ["M", "Oui. Et nous, on a la vue."], [null],
+    ["O", "Les nuages ont l'air d'une bûche."], ["M", "Ne vérifie pas."], [null], [null],
+    ["O", "On est montés pour quoi, déjà ?"], ["M", "Pour être plus près du Père Noël."],
+    ["O", "J'ai oublié la bûche."], ["M", "Je sais. Je l'ai mangée hier soir."], ["O", "…"], [null],
+    ["M", "Tu vois le pic, là ? Le Père Noël s'y pose, paraît-il."], ["O", "Avec les rennes ?"], ["M", "Les rennes restent en l'air. Ils trichent."], [null],
+    ["O", "Gérard me regarde."], ["M", "Le choucas ? Il veut ta clémentine."], ["O", "Je n'ai pas de clémentine."], ["M", "Lui, il pense que si."], [null],
+    ["O", "À Kafville, il y a un sapin géant."], ["M", "Ici, il y a la montagne."], ["O", "Elle n'a pas de boules."], ["M", "Elle a de la neige. C'est mieux."], [null], [null],
+    ["M", "Il neige."], ["O", "C'est Noël, Marcel. Il neige."], [null],
+    ["O", "Si je tombe, je rebondis sur les nuages ?"], ["M", "À Noël, peut-être. Une fois."], [null],
+    ["M", "Mon genou dit qu'il va neiger pour Noël."], ["O", "Ton genou dit ça depuis 1987."], ["M", "Et cette année, il a raison."], [null],
+    ["O", "Quelqu'un a mis une guirlande sur le cairn."], ["M", "Il en faut une. Sinon, comment on sait que c'est Noël ?"], [null], [null],
+    ["O", "C'est beau, quand même. Joyeux Noël."], ["M", "Oui."], ["O", "…"], ["M", "Joyeux Noël."], [null], [null], [null],
+  ]);
+  const NIGHT_TALK = window.WorldMaps.noel([
     ["O", "Elles sont toutes là, ce soir."], ["M", "Les étoiles ? Elles sont toujours là."], ["O", "Pas en bas."], [null],
     ["M", "Regarde, le ciel devient vert."], ["O", "C'est le Kafmonde qui rêve."], ["M", "Ou la soupe de ce midi."], [null], [null],
     ["O", "Tu as froid ?"], ["M", "Non. Je tremble par politesse."], [null],
     ["M", "Celle-là, c'est la Grande Casserole."], ["O", "Ça s'appelle la Grande Ourse."], ["M", "Pas d'ici."], [null],
     ["O", "Une étoile filante !"], ["M", "Fais un vœu."], ["O", "C'est fait."], ["M", "Ne dis rien, ça marche pas sinon."], ["O", "Je voulais un sandwich."], ["M", "Bon. Raté."], [null], [null],
     ["O", "On redescend quand ?"], ["M", "Quand la Lune nous le dira."], ["O", "Elle ne parle pas, Marcel."], ["M", "Justement. On a le temps."], [null], [null], [null],
-  ];
+  ], [
+    ["O", "Elles sont toutes là, ce soir."], ["M", "Les étoiles ? Elles attendent le traîneau."], ["O", "Pas en bas."], [null],
+    ["M", "Regarde, le ciel devient vert."], ["O", "C'est le Kafmonde qui fête Noël."], ["M", "Ou la fondue de ce midi."], [null], [null],
+    ["O", "Tu as froid ?"], ["M", "Non. Je tremble en rythme. Vive le vent."], [null],
+    ["M", "Celle-là, c'est l'étoile du sapin."], ["O", "Ça s'appelle l'étoile du Berger."], ["M", "Pas d'ici. Pas à Noël."], [null],
+    ["O", "Un traîneau !"], ["M", "Fais un vœu."], ["O", "C'est fait."], ["M", "Ne dis rien, ça marche pas sinon."], ["O", "Je voulais une écharpe."], ["M", "Tiens. Prends la mienne."], [null], [null],
+    ["O", "On redescend quand ?"], ["M", "Quand le Père Noël sera passé."], ["O", "Il ne passe pas par ici, Marcel."], ["M", "Justement. On a le temps."], [null], [null], [null],
+  ]);
   // La nuit, chacun s'endort sur le banc à son heure (WorldSky.asleep, tirée de son nom) : qui veille parle bas, seul.
-  const SOLO = {
+  const SOLO = window.WorldMaps.noel({
     O: [["O", "Il ronfle comme le vent."], [null], [null], ["O", "Dors, Marcel. Je surveille les étoiles."], [null], [null], [null]],
     M: [["M", "Elle dort. Parle moins fort."], [null], [null], ["M", "Je garde le vide. Quelqu'un doit le faire."], [null], [null], [null]],
-  };
+  }, {
+    O: [["O", "Il ronfle comme un renne."], [null], [null], ["O", "Dors, Marcel. Je guette le traîneau."], [null], [null], [null]],
+    M: [["M", "Elle dort. Elle rêve de cadeaux."], [null], [null], ["M", "Je garde le vide. Et le Père Noël, s'il passe."], [null], [null], [null]],
+  });
   const asleep = (n, t) => Boolean(window.WorldSky?.asleep?.(n.id, t));
   // Ce qu'ils disent à qui s'assoit à côté d'eux (chacun entend la suite, sans répétition).
-  const GREET = [
+  const GREET = window.WorldMaps.noel([
     ["M", "Pousse-toi pas, il y a de la place."], ["O", "Bienvenue au bout du monde."], ["M", "Tu es monté à pied ? Respect."],
     ["O", "Chut. On regarde."], ["M", "Le banc est gelé. Ça réveille."], ["O", "Tu veux un biscuit ? Je n'en ai pas."],
     ["M", "Encore un qui vient voir le vide."], ["O", "Assieds-toi. Le paysage ne bouge pas."], ["M", "Ici, on se tait. Sauf Odette."],
-  ];
+  ], [
+    ["M", "Pousse-toi pas, il y a de la place. C'est Noël."], ["O", "Bienvenue au bout du monde. Joyeux Noël."], ["M", "Tu es monté à pied, à Noël ? Respect."],
+    ["O", "Chut. On guette le traîneau."], ["M", "Le banc est gelé. C'est Noël."], ["O", "Tu veux une clémentine ? Je n'en ai pas."],
+    ["M", "Encore un qui vient voir le Père Noël."], ["O", "Assieds-toi. Le paysage a mis sa neige de Noël."], ["M", "Ici, on se tait. Sauf Odette. Et les grelots."],
+  ]);
   const greeted = new Map();
   let greetUntil = -99;
   let lastLine = -1;

@@ -2792,7 +2792,7 @@
   // paupières lourdes. Il se tourne vers qui passe et lâche une phrase (chacun voit la sienne, rien ne
   // passe par le réseau). La nuit (WorldSky.asleep), il dort debout : yeux fermés, des Z, plus un mot.
   const PEPE = { x: P(548), face: -1, said: -99, line: "", near: false };
-  const PEPE_LINES = ["feels good man", "t'as tapé !présent ?", "la roue a dit PRISON", "le Bon Roi dort pas", "ça chouine ici"];
+  const PEPE_LINES = window.WorldMaps.noel(["feels good man", "t'as tapé !présent ?", "la roue a dit PRISON", "le Bon Roi dort pas", "ça chouine ici"], ["feels good man. feels cold man.", "t'as ouvert ton cadeau ?", "la roue a dit CHARBON", "le Bon Roi attend le Père Noël", "ça grelotte ici"]);
   const PEPE_NIGHT = ["zzz…", "mmh… feels good man…", "…cinq minutes…", "zzz… PRISON… zzz"];
   const pepeAsleep = (t) => Boolean(window.WorldSky?.asleep("pepe", t));
   const PEPE_SCALE = 0.4;
@@ -3138,7 +3138,7 @@
 
   // --- Les objets ---
 
-  const JAIL_LINES = ["libérez-moi !", "j'ai rien fait…", "c'est la roue qui a dit PRISON", "une bière et je parle", "le Bon Roi m'a oublié", "y a du wifi ici ?"];
+  const JAIL_LINES = window.WorldMaps.noel(["libérez-moi !", "j'ai rien fait…", "c'est la roue qui a dit PRISON", "une bière et je parle", "le Bon Roi m'a oublié", "y a du wifi ici ?"], ["libérez-moi, c'est Noël !", "j'ai été sage… presque", "la roue a dit PRISON. le Père Noël a dit CHARBON.", "un vin chaud et je parle", "le Bon Roi m'a oublié pour le réveillon", "y a un sapin, ici ?"]);
   const JAIL_NIGHT = ["mmh… quoi ?", "laisse-moi dormir…", "il est quelle heure ?", "zzz… libérez… zzz"];
   function jailShake(t, line) {
     jail = { at: t };
@@ -3200,7 +3200,7 @@
   ];
 
   const frog = FROGS[0].state;
-  const FROG_LINES = ["croâ.", "touche pas ma casquette", "t'as pas une mouche ?", "je surveille la mare", "Kafville, c'est chez moi"];
+  const FROG_LINES = window.WorldMaps.noel(["croâ.", "touche pas ma casquette", "t'as pas une mouche ?", "je surveille la mare", "Kafville, c'est chez moi"], ["croâ. brr.", "touche pas mon bonnet", "t'as pas une mouche en chocolat ?", "la mare a gelé. je surveille quand même", "Kafville sous la neige. chez moi."]);
 
   // L'objet devant lequel on se tient (au sol, à l'arrêt), ou null.
   function useAt(person) {

@@ -1186,7 +1186,7 @@
   ];
   const HAUL_TOTAL = HAUL.reduce((sum, item) => sum + item.w, 0);
   // La grenouille du puits parle, et comme toutes les grenouilles qui parlent, sans un bruit.
-  const FROG_LINES = ["c'est MON puits", "on frappe avant d'entrer", "l'eau est à moi", "remonte-moi pas, merci"];
+  const FROG_LINES = window.WorldMaps.noel(["c'est MON puits", "on frappe avant d'entrer", "l'eau est à moi", "remonte-moi pas, merci"], ["c'est MON puits, même à Noël", "on frappe avant d'entrer. comme le Père Noël.", "l'eau est à moi, les cadeaux aussi", "remonte-moi pas, il fait froid la nuit"]);
   const DRINK_STORE = "monde-erg-puits";
   const DRINK_EVERY = 8 * 60 * 1000;
   const WELL_TIME = { down: 0.5, splash: 2, up: 2.7, top: 4.7, keep: 11 };

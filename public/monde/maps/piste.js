@@ -1168,8 +1168,8 @@
     x = clamp(x, LESSON.from - 110, LESSON.to + 10);
     return { x, y: laneY(x) + DEPTH, moving, d, up, n, k };
   }
-  const LESSON_LINES = ["Pizza ! Pizza !", "Les genoux, Kevin.", "On ne fait pas des frites.", "Regardez-moi, pas la cabane.", "Le premier en bas a gagné un chocolat.", "Lou, la pizza. Pas la raclette.", "On respire. On glisse. On ne pleure pas."];
-  const KID_LINES = ["J'ai froid aux oreilles.", "C'est quand le goûter ?", "Il m'a doublé !", "Pizza !", "Je vole !", "Mes skis veulent pas.", "On remonte encore ?"];
+  const LESSON_LINES = window.WorldMaps.noel(["Pizza ! Pizza !", "Les genoux, Kevin.", "On ne fait pas des frites.", "Regardez-moi, pas la cabane.", "Le premier en bas a gagné un chocolat.", "Lou, la pizza. Pas la raclette.", "On respire. On glisse. On ne pleure pas."], ["Pizza ! Pizza ! Joyeux Noël !", "Les genoux, Kevin. Même à Noël.", "On ne fait pas des frites. On fait des bûches.", "Regardez-moi, pas le sapin.", "Le premier en bas a gagné un chocolat de Noël.", "Lou, la pizza. Pas le traîneau.", "On respire. On glisse. On pense aux cadeaux."]);
+  const KID_LINES = window.WorldMaps.noel(["J'ai froid aux oreilles.", "C'est quand le goûter ?", "Il m'a doublé !", "Pizza !", "Je vole !", "Mes skis veulent pas.", "On remonte encore ?"], ["J'ai froid aux oreilles. Où est mon bonnet de Noël ?", "C'est quand le goûter ? Il y a de la bûche ?", "Il m'a doublé ! Comme un renne !", "Pizza !", "Je vole ! Comme le traîneau !", "Mes skis veulent un cadeau.", "On remonte ? Le Père Noël est en haut ?"]);
 
   // Le perchman, dans la cabane d'en haut : une silhouette derrière la vitre. La secouriste, dans son poste.
   const HUT_WINDOW = { x1: 80, x2: 136, y1: 150, y2: 191 };
@@ -2489,7 +2489,7 @@
   const NEWBIE = { ...npc("gaspard", "Gaspard", { c: 5, e: 0, h: 6, p: persoOf(7) }), skis: SKI_COLORS[2] };
   const NB_PERIOD = Math.ceil(26 / INTERVAL) * INTERVAL;
   const NB_WAIT = 905;
-  const NEWBIE_LINES = ["Je l'avais !", "Elle m'a lâché !", "Encore raté.", "La perche me déteste.", "C'est la perche, pas moi.", "Ça glisse, en fait."];
+  const NEWBIE_LINES = window.WorldMaps.noel(["Je l'avais !", "Elle m'a lâché !", "Encore raté.", "La perche me déteste.", "C'est la perche, pas moi.", "Ça glisse, en fait."], ["Je l'avais ! Joyeux Noël, la perche.", "Elle m'a lâché ! Le jour de Noël !", "Encore raté. Je demande une perche au Père Noël.", "La perche me déteste. Même en décembre.", "C'est la perche, pas moi. C'est le froid.", "Ça glisse, en fait. C'est Noël."]);
   function newbieAt(t) {
     if (asleep(NEWBIE.person.id, t)) return null;
     const n = Math.floor(t / NB_PERIOD);
@@ -2615,7 +2615,7 @@
   const spotFor = (body) => (!body.ground || body.sit || body.climb || Math.abs(body.vx) > 60 || body.time - (body.crash ?? -9) < CRASH_T ? null
     : groomSpot(body) || SPOTS.find((s) => s.on.includes(body.ground) && body.x >= s.x1 && body.x < s.x2 && !(s.foot && body.gear)) || null);
 
-  const LINES = {
+  const LINES = window.WorldMaps.noel({
     sommet: ["Le sentier de crête. Tout droit, à gauche.", "Plus haut, il n'y a que le vent.", "Ça grimpe encore ? Évidemment."],
     sommetSoon: ["Le sentier est sous la neige. Plus tard.", "Le Sommet se fait attendre.", "Pas encore. Même la neige hésite."],
     lacOpen: ["Le lac est gelé. Enfin.", "Par là. Ça glisse.", "Le pêcheur t'attend. Il ne le dira pas.", "Au bout du lac, un panneau. Ne discute pas avec lui."],
@@ -2650,7 +2650,15 @@
     ange: ["Un ange. Avec de la neige dans le cou.", "Les bras, les jambes. Voilà.", "Ça, c'est de l'art.", "Le ciel est beau, d'en bas."],
     dameuse: ["En voiture.", "Personne n'a rien vu.", "Le toit est chaud. Le moteur, sûrement."],
     terminus: ["Terminus.", "Fin du trajet. Merci, la dameuse.", "Elle repart sans moi."],
-  };
+  }, {
+    secours: ["« Rien de cassé ? Alors file. Joyeux Noël. »", "« Le chocolat de Noël, c'est pour les blessés. »", "« Tombe d'abord. On verra le cadeau après. »", "« J'ai vu ta dernière chute. Joli. On aurait dit un renne. »"],
+    perchman: ["« Une fesse par perche. Même le Père Noël. »", "« Tu lâches en haut. Pas avant. C'est Noël, pas Pâques. »", "« J'ai vu un renne monter à l'envers. »", "« Le câble tourne. Ma guirlande aussi. »", "« Pas de traîneau sur la perche. Enfin… si. »"],
+    perchmanNuit: ["« Mmh… une fesse… par renne… »", "« Zzz… Je ne dors pas. J'attends le Père Noël. »", "« Le câble tourne tout seul, la nuit de Noël. »"],
+    perchmanChoco: ["« Tiens. Chocolat de Noël. Pas sur la perche. »", "« Du thermos. Avec de la cannelle. C'est Noël. »", "« Bois. Tu es tout bleu. Comme une boule du sapin. »", "« Beaucoup de sucre. C'est mon cadeau. »"],
+    perchmanVide: ["« Le thermos est vide. Le Père Noël a tout bu. »", "« Déjà bu. Patience. C'est Noël. »", "« Il refroidit, le thermos. Moi aussi. Joyeux Noël. »"],
+    trick: ["« Pas mal. Un vrai lutin. »", "« Il y a des rennes qui montent juste pour ça. »", "« Je n'ai rien vu. Refais. C'est Noël. »"],
+    trickBig: ["« Double ! Le traîneau ne fait pas mieux. »", "« Ça, ce n'est pas une fesse par perche. C'est un cadeau. »", "« Joli. Inutile, mais joli. Comme une guirlande. »"],
+  });
   const used = new Map();
   function lineFor(kind, person) {
     const key = `${kind}|${person.id}`;

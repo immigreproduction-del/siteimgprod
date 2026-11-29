@@ -1275,7 +1275,7 @@
     "« Tu es toujours là ? Alors pêche. Ça réchauffe. »",
     "« Ici, le silence, c'est la conversation. »",
   ];
-  const AFTER = [
+  const AFTER = window.WorldMaps.noel([
     "« Ça ne mord pas. Ça mordra. »",
     "« Écoute. … Tu entends ? Moi non plus. »",
     "« Le café est froid. Comme prévu. »",
@@ -1288,8 +1288,21 @@
     "« Il neige. On ne se plaint pas, on regarde. »",
     "« Tu poses beaucoup de questions pour quelqu'un qui ne dit rien. »",
     "« Gérard a bougé. Je le sens dans le fil. »",
-  ];
-  const CONTEXT = {
+  ], [
+    "« Ça ne mord pas. Même à Noël. »",
+    "« Écoute. … Tu entends ? Des grelots. Moi non plus. »",
+    "« Le vin chaud est froid. Comme prévu. »",
+    "« Encore toi. Joyeux Noël. Bien. »",
+    "« La glace tient. Le sapin aussi. »",
+    "« J'ai vu un traîneau, cette nuit. J'ai souhaité un poisson. »",
+    "« Les Noëls se ressemblent. C'est pour ça qu'on les aime. »",
+    "« Pas de poisson pour le réveillon. Pas de problème. »",
+    "« Mon cadeau ? Un nouveau trou. Je le creuse à la cuillère. »",
+    "« Il neige. C'est Noël. On ne se plaint pas, on regarde. »",
+    "« J'ai mis une boule au bout de ma ligne. Gérard n'a pas mordu. »",
+    "« Gérard a bougé. Il vient me souhaiter joyeux Noël. »",
+  ]);
+  const CONTEXT = window.WorldMaps.noel({
     mur: ["« Tu as essayé le panneau, hein. Tout le monde essaie. »", "« J'ai entendu le bonk d'ici. »", "« Le panneau gagne toujours. Il n'a rien d'autre à faire. »", "« Ce panneau a déjà arrêté un ours. Et un skieur. Le même jour. »"],
     chute: ["« Joli. Tu veux un coussin ? »", "« La glace t'a eu. Elle a le temps, elle. »", "« Les fesses d'abord. C'est la technique. »"],
     nuit: ["« Il fait nuit. Regarde en haut, pas moi. »", "« La nuit, Gérard remonte. Je le sais. »"],
@@ -1298,9 +1311,14 @@
     dort: ["« Zzz… Gérard… »", "« … Mmh ? Il fait nuit. Va dormir. »", "« Zzz… la sortie… à droite… »", "« On frappe pas chez les gens à cette heure-là. »", "« … Ronf. »"],
     dedans: ["« Entrez pas, c'est le bazar ! »", "« Je fais chauffer le café. Deux minutes. »", "« Qui c'est ? … Ah. Toi. »", "« La porte est gelée. Moi aussi. J'arrive. »", "« C'est fermé. C'est toujours fermé. »"],
     marche: ["« Pas maintenant, je vais au chaud. »", "« Je reviens. Garde le trou. »", "« Le café n'attend pas. »"],
-  };
+  }, {
+    nuit: ["« Il fait nuit. Regarde en haut. Le Père Noël passe, parfois. »", "« La nuit de Noël, Gérard remonte. Je le sais. »"],
+    dort: ["« Zzz… Gérard… joyeux Noël… »", "« … Mmh ? Il fait nuit. Le Père Noël n'est pas passé. Va dormir. »", "« Zzz… la sortie… à droite… »", "« On frappe pas chez les gens la nuit de Noël. »", "« … Ronf. »"],
+    dedans: ["« Entrez pas, j'emballe ! »", "« Je fais chauffer le vin chaud. Deux minutes. »", "« Qui c'est ? Le Père Noël ? … Ah. Toi. »", "« La porte est gelée. Moi aussi. J'arrive. »", "« C'est fermé. Même à Noël. »"],
+    marche: ["« Pas maintenant, je vais au chaud. »", "« Je reviens. Garde le trou. Et le sapin. »", "« Le vin chaud n'attend pas. »"],
+  });
   // Ce qu'il marmonne tout seul, une phrase par moment, la même chez tout le monde.
-  const MUTTER = ["« Mmh. »", "« Allez, Gérard. »", "« Ça ne mord pas. »", "« J'ai les pieds gelés. Normal. »", "« Petit poisson… »", "« Pas aujourd'hui, donc. »", "« Hop ! … Non. Fausse alerte. »", "« Le vent se lève. »", "« Quelqu'un a marché fort, là. »", "« On a le temps. »"];
+  const MUTTER = window.WorldMaps.noel(["« Mmh. »", "« Allez, Gérard. »", "« Ça ne mord pas. »", "« J'ai les pieds gelés. Normal. »", "« Petit poisson… »", "« Pas aujourd'hui, donc. »", "« Hop ! … Non. Fausse alerte. »", "« Le vent se lève. »", "« Quelqu'un a marché fort, là. »", "« On a le temps. »"], ["« Mmh. »", "« Allez, Gérard. C'est Noël. »", "« Ça ne mord pas. »", "« J'ai les pieds gelés. Normal. »", "« Petit poisson de Noël… »", "« Pas aujourd'hui, donc. »", "« Hop ! … Non. Fausse alerte. »", "« Le vent se lève. Ça sent la neige. »", "« Quelqu'un a marché fort, là. »", "« On a le temps. C'est Noël. »"]);
 
   // Où j'en suis de sa conversation (gardé d'une visite à l'autre) ; les autres repartent de zéro sur mon écran.
   const TALK_KEY = "kafmonde-lac-firmin";
@@ -1609,7 +1627,7 @@
     dehors: ["B-b-brrr.", "J-je sens plus m-mes pieds.", "Je suis un glaçon avec des yeux.", "Ça va. Ça va pas.", "Plus jamais. Enfin… peut-être."],
     recrache: ["La glace t'a recraché.", "Expulsé par le lac.", "Le lac ne voulait plus de toi."],
   };
-  const FIRMIN_SHOUT = ["« Ah. Encore un. »", "« Mon lac ! »", "« Ne bouge pas, j'arrive. … Non, en fait. »", "« Je l'avais dit. Personne n'écoute Firmin. »"];
+  const FIRMIN_SHOUT = window.WorldMaps.noel(["« Ah. Encore un. »", "« Mon lac ! »", "« Ne bouge pas, j'arrive. … Non, en fait. »", "« Je l'avais dit. Personne n'écoute Firmin. »"], ["« Ah. Encore un. Joyeux Noël. »", "« Mon lac ! Le jour de Noël ! »", "« Ne bouge pas, j'arrive. … Non, en fait. C'est Noël. »", "« Je l'avais dit. Personne n'écoute Firmin. Même à Noël. »"]);
 
   // La glace fine s'use. Seul l'écran de celui qui la fait céder ouvre le trou.
   function weaken(person, amount, t) {

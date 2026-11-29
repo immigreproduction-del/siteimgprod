@@ -368,7 +368,7 @@
   // L'habitué ne lâche jamais sa tasse.
   REGULAR.drink = { i: "cafe", at: performance.now(), until: performance.now() + 1e10, ready: 0 };
 
-  const LINES = {
+  const LINES = window.WorldMaps.noel({
     barista: ["Un kafé ?", "On ne s'assoit pas sur le comptoir.", "La machine siffle. C'est normal.", "Le fraisier est frais. Presque.", "Les pourboires, c'est en Kafpoints.", "Le fondant coule. C'est fait exprès.", "Qui a laissé une tasse sur la scène ?", "Le lait mousse mieux le soir.", "Moka a encore dormi sur la caisse.", "Trois cappuccinos, deux noisette. Logique.", "Le cookie du jour est celui d'hier.", "Je connais ta commande avant toi.", "Le sucre est sur la table. Il l'a toujours été.", "Je ferme les yeux, j'entends le moulin.", "Personne ne vole les cuillères. Elles partent seules."],
     order: ["Un kafé, ça marche.", "Ça arrive.", "La machine chauffe.", "Tout de suite."],
     plate: ["Tout chaud.", "Je te sers ça.", "Sur place, hein.", "Bonne dégustation."],
@@ -380,7 +380,19 @@
     taken: ["C'est pris.", "Place occupée.", "Pousse-toi.", "Il y a quelqu'un, là."],
     react: ["Mmh.", "Profond.", "Encore !", "Je n'ai rien compris. J'aime bien.", "Chut, j'écoute.", "Pas mal."],
     bravo: ["Bravo.", "Pas mal.", "Encore !", "Je n'écoutais pas. Bravo."],
-  };
+  }, {
+    barista: ["Un chocolat de Noël ?", "On ne s'assoit pas sur le comptoir. Ni sur le sapin.", "La machine siffle Vive le vent. C'est normal.", "Le vin chaud, c'est seulement en décembre.", "Les pourboires, c'est en Kafpoints. Ou en clémentines.", "Le sucre d'orge, c'est dans le chocolat. Pas dans la poche.", "Qui a mis une guirlande sur la scène ?", "Le lait mousse mieux quand il neige.", "Moka a dormi dans le carton des boules de Noël.", "Trois chocolats de Noël, deux vins chauds. Logique.", "Le cookie du jour a un bonnet en sucre.", "Je connais ta liste au Père Noël avant toi.", "Le sapin perd ses aiguilles dans les tasses. C'est la déco.", "J'entends des grelots. C'est le moulin.", "Personne ne vole les cuillères. Le Père Noël, peut-être."],
+    order: ["Ça marche. Et joyeux Noël.", "Ça arrive, bien chaud.", "La machine chauffe. Dehors, ça gèle.", "Tout de suite. Avec un flocon."],
+    plate: ["Tout chaud.", "Je te sers ça. Joyeux Noël.", "Sur place, hein. Il fait froid dehors.", "Bonne dégustation, bonnes fêtes."],
+    cat: ["Il dort sous le sapin. Laisse-le.", "Moka garde les cadeaux.", "Ne réveille pas Moka. Il rêve de dinde."],
+    regular: ["Comme d'habitude. Avec de la cannelle.", "Je viens ici même à Noël. Surtout à Noël.", "Le vin chaud était meilleur l'an dernier.", "Ne touche pas à mon tabouret. Il a un bonnet.", "Le poète va lire un poème de Noël. Courage.", "Je réveillonne ici. Comme tous les ans.", "J'ai vu un pigeon avec une écharpe.", "Ma tasse a un nom. Ce mois-ci, c'est Noël.", "J'ai demandé un tabouret neuf au Père Noël.", "Il fait toujours la même heure, ici. Mais il neige.", "Un jour, je goûterai le chocolat de Noël. Aujourd'hui, tiens.", "J'ai déjà vu tous les Noëls. Celui-là est bien.", "Le chat m'a offert un regard. C'est son cadeau.", "Je compte les boules du sapin. On en est à quarante.", "Mon parapluie a un trou. La neige passe dedans."],
+    reader: ["Le journal dit qu'il neigera à Noël.", "Encore un article sur le sapin de Kafville.", "Les nouvelles sont froides. Comme dehors.", "Chut. Je lis l'horoscope de Noël.", "Il y a ton nom dans la liste des sages. Ou des pas sages.", "Les mots croisés de Noël sont trop faciles. Renne, en cinq.", "L'horoscope dit : ouvre ton cadeau.", "Un pigeon a volé une bûche. Une brève.", "Météo : neige sur les Toits, toute la semaine.", "Je relis l'article sur le traîneau dans le ciel.", "On parle du chocolat de Noël en page six.", "Les petites annonces : « Cherche renne. Sérieux. »", "Une grenouille a gagné le concours de bonnets.", "Je garde le supplément jouets pour demain.", "Ce journal sent le pain d'épices. Il a vécu."],
+    dev: ["Ça compile. C'est mon cadeau.", "Il neige dans le Kafmonde. C'est moi.", "Qui a touché au sapin ?", "Je code le traîneau. J'essaie.", "Ne regarde pas mon écran, il y a une surprise.", "Encore une guirlande à brancher.", "J'ai réparé un bug. Le Père Noël en a apporté deux.", "Mon portable chauffe. Je m'en sers de bouillotte.", "Il est quelle heure ? Le réveillon est passé ?", "Je pousse avant Noël ou après ?", "Un cookie, et je finis les cadeaux.", "La platine passe des chants de Noël. C'est moi.", "Ça ne plante pas. Ça se repose pour les fêtes.", "J'ai mis un bonnet à la grenouille. Elle ne dira rien.", "Mode neige activé. Comme dehors."],
+    poet: ["Hmm. Une rime en -oël…", "Ce soir, je lis un conte de Noël.", "Ne me dérange pas, j'écris au Père Noël.", "Tu veux un poème ? C'est mon cadeau.", "La tasse est vide. La hotte aussi.", "J'ai trouvé un vers. Il a fondu.", "La neige aussi est un poème.", "Sapin. Ça rime avec rien. C'est beau.", "Le froid me souffle des idées.", "Je compte les flocons. Il y en a trop.", "Le sapin m'inspire.", "Un haïku sur le vin chaud, peut-être.", "Ne lis pas par-dessus mon épaule. C'est un cadeau.", "Le chat est mon seul lecteur fidèle. Même à Noël.", "Les Toits sous la neige. Tout est là."],
+    taken: ["C'est pris. Même à Noël.", "Place occupée.", "Pousse-toi, c'est le réveillon.", "Il y a quelqu'un, là."],
+    react: ["Mmh. Ça sent Noël.", "Profond. Et froid.", "Encore !", "Je n'ai rien compris. Joyeux Noël.", "Chut, j'écoute.", "Pas mal. Comme un cadeau."],
+    bravo: ["Bravo.", "Joyeux Noël !", "Encore !", "Je n'écoutais pas. Bravo quand même, c'est Noël."],
+  });
   const POEMS = [
     ["Le kafé refroidit.", "Personne ne le boit.", "Il attend, comme moi.", "Le ventilateur tourne.", "Merci. N'applaudissez pas."],
     ["Une tasse, une table.", "Une chaise vide en face.", "Elle était là hier.", "Elle sera là demain.", "C'est tout. Merci."],
@@ -508,7 +520,7 @@
   // comptoir. Les répliques alternent (a, b, a, b…). Chaque liste est battue comme un jeu de cartes : on ne revoit
   // une conversation qu'une fois toutes les autres passées. Le poète part au micro à 196 s de son tour de 240 s :
   // la banquette n'a donc de scène qu'au premier créneau de chaque tour.
-  const TALKS = {
+  const TALKS = window.WorldMaps.noel({
     // L'habitué (a) et le poète (b), sur la banquette.
     bench: [
       ["Je peux ?", "La banquette est à tout le monde.", "Pas le tabouret. Le tabouret, c'est à moi.", "Je sais. Tout le monde sait.", "Tu lis quoi, ce soir ?", "Un poème sur toi.", "Sur moi ? Il fait combien de vers ?", "Un seul. « Il est encore là. »", "Pas mal. C'est vrai."],
@@ -554,7 +566,42 @@
       ["Les Kafpoints, ça se mange ?", "Non.", "Dommage. J'en ai plein.", "Échange-les contre un croissant.", "Un croissant pour combien ?", "Deux.", "J'en ai deux cents.", "Ça fait cent croissants. Assieds-toi."],
       ["Quelqu'un a laissé un parapluie.", "C'est le tien.", "Le mien est noir.", "Celui-là aussi.", "Le mien a un trou.", "Regarde.", "…Il a un trou.", "Bon retour à la maison, parapluie."],
     ],
-  };
+  }, {
+    bench: [
+      ["Je peux ?", "La banquette est à tout le monde. Même à Noël.", "Pas le tabouret. Le tabouret, c'est à moi.", "Je sais. Il a un bonnet, maintenant.", "Tu lis quoi, ce soir ?", "Un conte de Noël. Sur toi.", "Sur moi ? Il finit comment ?", "« Il est encore là, sous le gui. »", "Pas mal. C'est vrai."],
+      ["Tu as vu le chat ?", "Moka dort sous le sapin depuis trois jours.", "Il garde les cadeaux.", "Il garde surtout les rubans.", "Il les mange ?", "Il les mange et il les rend.", "Joyeux Noël, Moka.", "Il t'entend pas. Il ronfle en guirlande."],
+      ["Il neige sur les Toits.", "Il pleut toujours sur les Toits.", "Non. Regarde. Il neige.", "C'est la première fois.", "C'est Noël. Tout arrive, à Noël.", "Tu devrais écrire, toi.", "Écrire quoi ? Qu'il neige ?", "C'est ce que je fais. Et on m'applaudit."],
+      ["Tu as écrit ta lettre au Père Noël ?", "Une ligne. « Un tabouret neuf. »", "Tu en as déjà un.", "Il est vieux.", "Il est à toi depuis l'ouverture.", "Justement. Il mérite la retraite.", "Et toi ?", "J'ai demandé une rime en -kaf."],
+      ["Ta rime en -oël, tu l'as trouvée ?", "Toujours pas.", "Ciel.", "Ça ne rime pas.", "Miel.", "Ça rime à moitié.", "Noël.", "…C'est le même mot.", "C'est le plus beau."],
+      ["Ils ont changé la musique.", "C'est un disque de Noël.", "Avant, c'était mieux.", "Avant quoi ?", "Avant Noël.", "Tu dis ça chaque année.", "Parce que c'est vrai chaque année.", "Même du chocolat de Noël ?", "Non. Le chocolat de Noël, c'est mieux maintenant."],
+      ["Tu fais quoi, pour le réveillon ?", "Je viens ici.", "Comme tous les soirs.", "Mais avec un bonnet.", "Ça change tout.", "Et un vin chaud.", "Là, ça change vraiment tout.", "Je sais. Je réserve le tabouret."],
+      ["J'ai vu un pigeon porter une guirlande.", "Entière ?", "Entière. Il clignotait.", "Il allait où ?", "Vers la Gare.", "Il rentrait pour Noël.", "Un pigeon ne rentre pas pour Noël.", "Ce pigeon-là, si."],
+      ["Tu as goûté le vin chaud ?", "Trop de cannelle.", "Il n'y a jamais trop de cannelle.", "Il y a toujours trop de cannelle.", "On ne sera jamais d'accord.", "C'est pour ça qu'on réveillonne ensemble.", "…C'est beau, ce que tu dis.", "Je sais. Je le garde pour ce soir."],
+      ["Il y a du monde, ce soir.", "Trois personnes, un chat et un sapin.", "Tu comptes le sapin ?", "Toujours, le sapin. À Noël.", "Et le dev, là-haut ?", "Le dev ne compte pas. Il code la neige.", "Il descendra pour le réveillon ?", "Il descendra quand ça compilera."],
+      ["Tu crois que le Père Noël passe par ici ?", "Il n'y a pas de cheminée.", "Il y a la machine à café.", "Elle siffle. Il aurait peur.", "Alors il passe par la porte.", "Comme tout le monde.", "Je lui garde un croissant.", "Il préfère les cookies. Tout le monde sait ça."],
+      ["Tu te souviens du premier Noël ici ?", "Il n'y avait qu'une guirlande.", "Et c'était la mienne.", "Tu l'as gardée ?", "Elle est autour du tabouret.", "Elle clignote encore ?", "Une ampoule sur deux.", "Je mettrai ça dans un poème.", "Mets-y le tabouret. Il le mérite."],
+    ],
+    mezz: [
+      ["Je peux m'asseoir ? J'ai codé la neige toute la nuit.", "Il y a une prise derrière le canapé.", "Tu me sauves le réveillon.", "Je te sauve la soirée. C'est différent.", "Qu'est-ce que tu lis ?", "Un article sur toi.", "Sur moi ?", "« Il neige dans le Kafmonde. Même à l'intérieur. »", "…Je vais remonter corriger."],
+      ["Tu sais ce qu'est un bug de Noël ?", "Une petite bête en bonnet.", "Une petite bête dans le sapin.", "Tu as essayé de la décorer ?", "J'ai essayé de la tuer.", "Et alors ?", "Elle clignote, maintenant.", "Comme dans le journal. Rubrique jardin d'hiver."],
+      ["Tu lis le même journal depuis ce matin ?", "C'est le numéro de Noël.", "Il fait combien de pages ?", "Douze. Avec les jouets.", "Tu lis les jouets ?", "Je les entoure.", "Pour qui ?", "Pour moi. Il ne faut pas attendre le Père Noël."],
+      ["Tu as entendu le poète, hier ?", "Le poème sur le sapin tout seul ?", "Oui. J'ai failli pleurer.", "Moi aussi. De rire.", "C'était triste, pourtant.", "Un sapin tout seul, c'est triste et drôle.", "Comme un bug à Noël.", "Je ne sais pas ce que c'est. Mais oui."],
+      ["Tu crois que je devrais dormir ?", "C'est le réveillon, ce soir.", "Mon écran dit 14 h.", "Il fait nuit et il neige.", "Mon écran a tort, alors.", "Ou c'est Noël qui se trompe.", "Je vais signaler le bug au Père Noël."],
+      ["Qu'est-ce qu'il y a page trois ?", "Un concours de bonnets de grenouilles.", "Elles chantent des chants de Noël ?", "Non. Elles ouvrent la bouche et rien ne sort.", "C'est un concours de quoi, alors ?", "De bonnets.", "Qui a gagné ?", "Toutes. Elles ont toutes le même."],
+      ["Tu as entendu la platine ?", "Elle passe Vive le vent en swing.", "C'est moi qui l'ai arrangé.", "Ça swingue trop.", "Il n'y a jamais trop de swing à Noël.", "Il y a trop de grelots.", "Les grelots, c'est le traîneau.", "Écris ça dans le journal. Personne ne te croira."],
+      ["On me demande de la neige partout.", "Ici ? Il fait chaud.", "Dans le Kafmonde.", "Mets de la neige dans le Kafmonde.", "C'est fait.", "Et sur le menu ?", "…Je note l'idée.", "Je veux être crédité. Page trois."],
+    ],
+    bar: [
+      ["Comme d'habitude.", "Avec de la cannelle ? C'est Noël.", "Avec de la cannelle.", "Et un sucre d'orge ?", "Ne pousse pas.", "C'est offert.", "…Alors je pousse."],
+      ["Il est bon, ce chocolat de Noël.", "Merci.", "Meilleur que l'an dernier.", "C'est le premier.", "Alors c'est le meilleur de tous les temps.", "Ça, je n'en suis pas sûre.", "Moi si. Il a un sucre d'orge."],
+      ["Tu as changé la déco ?", "Il y a un sapin.", "Ah.", "Et des guirlandes.", "Ah, oui.", "Et de la neige sur les vitres.", "…Il y a quelque chose de changé, quoi.", "Joyeux Noël, toi."],
+      ["Le vin chaud, il réchauffe vraiment ?", "Toujours.", "Même les pieds ?", "Surtout les oreilles.", "Mets-m'en un de côté.", "Il n'y a pas de côté, ici.", "Alors devant moi.", "Ça, je peux."],
+      ["Tu fermes pour Noël ?", "On ne ferme jamais.", "Même le 25 ?", "Surtout le 25. Les gens viennent après les cadeaux.", "Et toi, tu ouvres tes cadeaux quand ?", "Quand tu rentres chez toi.", "Donc jamais.", "Voilà."],
+      ["Je t'ai apporté un cadeau.", "C'est un parapluie.", "Un parapluie neuf. Sans trou.", "Il est à toi, celui-là.", "Je te l'offre.", "Tu m'offres ton parapluie ?", "Je m'en rachète un. Avec un trou.", "Joyeux Noël. Je crois."],
+      ["Les Kafpoints, ça s'offre ?", "Non. Ça se dépense.", "Dommage. J'en ai plein.", "Offre un chocolat de Noël.", "À qui ?", "À moi.", "Tu en veux combien ?", "Un seul. Et un vin chaud. C'est Noël."],
+      ["Quelqu'un a laissé un bonnet.", "C'est le tien.", "Le mien est rouge.", "Celui-là aussi.", "Le mien a un pompon.", "Regarde.", "…Il a un pompon.", "Bon retour à la maison, bonnet."],
+    ],
+  });
   // Un ordre de passage fixé pour chaque tour du jeu de cartes (le même pour tous), sans répétition dans un tour.
   function deal(list, n) {
     const round = Math.floor(n / list.length);

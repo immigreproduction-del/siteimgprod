@@ -196,8 +196,8 @@
       out: "Ta-daaa !", back: "Personne ne rit dehors non plus.",
     },
   ];
-  const PLIZ_LINES = ["Pliz…", "Sors-moi de là, pliz.", "Le levier… pliz…", "T'as pas un Kafpoint ?", "Je serai sage, promis."];
-  const PLEUR_LINES = ["Ouin ouin…", "Personne ne vient jamais…", "Le Bon Roi m'a oublié.", "Même pas un keur keur…"];
+  const PLIZ_LINES = window.WorldMaps.noel(["Pliz…", "Sors-moi de là, pliz.", "Le levier… pliz…", "T'as pas un Kafpoint ?", "Je serai sage, promis."], ["Pliz… c'est Noël…", "Sors-moi de là pour le réveillon, pliz.", "Le levier… mon cadeau… pliz…", "T'as pas une clémentine ?", "Je serai sage. Le Père Noël l'a noté."]);
+  const PLEUR_LINES = window.WorldMaps.noel(["Ouin ouin…", "Personne ne vient jamais…", "Le Bon Roi m'a oublié.", "Même pas un keur keur…"], ["Ouin ouin… même à Noël…", "Personne ne vient jamais… même pas le Père Noël…", "Le Bon Roi m'a oublié pour le réveillon.", "Même pas un sapin. Juste le petit triste."]);
 
   // Un prisonnier toutes les deux heures. ?prisonnier=killer (ou rizvolution, tocar) en force un.
   const SHIFT = 2 * 3600;
@@ -222,7 +222,7 @@
     const sleep = from === BED && to === BED && asleep(n * LEG);
     return { x: lerp(from, to, ease(p)), walking: p > 0 && p < 1, dir: Math.sign(to - from) || 1, n, talk: sleep ? -1 : k - walk - 0.6, sleep };
   }
-  const SLEEPY_LINES = ["Hein ? … Quoi ?", "Laisse-moi dormir…", "Il est quelle heure ?", "Reviens demain. Zzz."];
+  const SLEEPY_LINES = window.WorldMaps.noel(["Hein ? … Quoi ?", "Laisse-moi dormir…", "Il est quelle heure ?", "Reviens demain. Zzz."], ["Hein ? … C'est déjà Noël ?", "Laisse-moi dormir… je rêve de bûche…", "Il est quelle heure ? Le Père Noël est passé ?", "Reviens demain. Pour les cadeaux. Zzz."]);
 
   const OPEN = 10;
   const door = { at: -99 };

@@ -781,7 +781,7 @@
   }
   const DRIVER = npc("mecanicien", "Le mécanicien", { c: 10, e: 0, h: 2, p: persoOf(2) });
   const CHIEF = npc("chef", "Le chef de gare", { c: 3, e: 2, h: 2, p: persoOf(5), a: 5 }, {
-    talk: ["Le train part à l'heure. Toi, je ne sais pas.", "Pas de photos pendant le service.", "Derrière la bande jaune.", "Mon sifflet a plus d'autorité que toi.", "Trente ans de service. Jamais un retard.", "Le quai n'est pas une piste de danse.", "Le dormeur ? Il a un abonnement."],
+    talk: window.WorldMaps.noel(["Le train part à l'heure. Toi, je ne sais pas.", "Pas de photos pendant le service.", "Derrière la bande jaune.", "Mon sifflet a plus d'autorité que toi.", "Trente ans de service. Jamais un retard.", "Le quai n'est pas une piste de danse.", "Le dormeur ? Il a un abonnement."], ["Le train part à l'heure. Même à Noël.", "Pas de photos avec le sapin pendant le service.", "Derrière la bande jaune. Et la guirlande.", "Mon sifflet joue Vive le vent. Je n'y suis pour rien.", "Trente Noëls de service. Jamais un retard.", "Le quai n'est pas une patinoire. Même gelé.", "Le dormeur ? Il attend le Père Noël. Depuis longtemps."]),
   });
   const CLERK_X = 550;         // le milieu du guichet, derrière la vitre
   const CLERK = npc("guichetier", "Le guichetier", { c: 8, e: 1, h: 0, p: persoOf(4), a: 1 });
@@ -794,50 +794,50 @@
     npc("valise", "Madame Valise", { c: 1, e: 1, h: 9, p: persoOf(3) }, {
       when: () => true, bag: "#e5484d",
       keys: [[-18.2, 732, 722, { pop: true }], [-17.2, 742, 706], [-13, 1000, 698, { say: "Enfin arrivée." }], [-5, 1660, 690], [-4.4, 1720, 690]],
-      talk: ["Pardon, je suis pressée.", "Ma valise a plus de tampons que moi.", "Vous êtes dans le passage.", "J'ai tout rangé par couleur. Sauf moi.", "On se connaît ? Non ? Tant mieux.", "Si vous voyez un taxi, criez."],
+      talk: window.WorldMaps.noel(["Pardon, je suis pressée.", "Ma valise a plus de tampons que moi.", "Vous êtes dans le passage.", "J'ai tout rangé par couleur. Sauf moi.", "On se connaît ? Non ? Tant mieux.", "Si vous voyez un taxi, criez."], ["Pardon, je rentre pour Noël.", "Ma valise est pleine de cadeaux. Et de chaussettes.", "Vous êtes dans le passage. Et sous le gui.", "J'ai tout emballé par couleur. Sauf moi.", "On se connaît ? Non ? Joyeux Noël quand même.", "Si vous voyez un traîneau, criez."]),
     }),
     npc("touriste", "Le touriste", { c: 6, e: 4, h: 4, p: persoOf(5), a: 1 }, {
       when: (n) => n % 3 !== 1, bag: "#ffd32e",
       keys: [[-17.8, 1172, 722, { pop: true }], [-16.8, 1160, 704], [-14, 1110, 700, { say: "Le Kafmonde… enfin." }], [-6, 1110, 700], [12, 300, 696, { say: "Un journal, s'il vous plaît." }],
         [18, 300, 696], [33, 1660, 692], [33.6, 1720, 692]],
-      talk: ["C'est par où, Kafville ?", "Belle gare. Un peu rose.", "Je prends des photos. De tout.", "Vous êtes d'ici ? Vous avez de la chance.", "On m'a dit que le Kafé était un incontournable.", "Il faut un visa pour l'Oasis ?"],
+      talk: window.WorldMaps.noel(["C'est par où, Kafville ?", "Belle gare. Un peu rose.", "Je prends des photos. De tout.", "Vous êtes d'ici ? Vous avez de la chance.", "On m'a dit que le Kafé était un incontournable.", "Il faut un visa pour l'Oasis ?"], ["C'est par où, le grand sapin ?", "Belle gare. Un peu rose. Un peu enneigée.", "Je prends des photos. De la neige, surtout.", "Vous êtes d'ici ? Noël doit être beau.", "On m'a dit que le chocolat de Noël du Kafé était un incontournable.", "Il neige à l'Oasis ? On m'a dit non."]),
     }),
     npc("presse", "Monsieur Pressé", { c: 10, e: 2, h: 11, p: persoOf(4) }, {
       when: () => true, bag: "#3b3f4a",
       keys: [[-56, 1720, 696], [-55.4, 1660, 696], [-44, 1180, 700, { say: "Il est en retard, ce train." }], [-19, 1180, 702], [-17, 1172, 721], [-16.4, 1172, 722, { board: true }]],
-      talk: ["Je n'ai pas le temps.", "Mon train. MON train.", "Excusez-moi, je suis attendu.", "Mon agenda est plein jusqu'à jeudi.", "Je dors dans le train. C'est rentable.", "Pardon. Pardon. PARDON."],
+      talk: window.WorldMaps.noel(["Je n'ai pas le temps.", "Mon train. MON train.", "Excusez-moi, je suis attendu.", "Mon agenda est plein jusqu'à jeudi.", "Je dors dans le train. C'est rentable.", "Pardon. Pardon. PARDON."], ["Je n'ai pas le temps. C'est Noël.", "Mon train. MON train. Mes cadeaux.", "Excusez-moi, on m'attend pour le réveillon.", "Il me reste six cadeaux à acheter. Avant jeudi.", "J'emballe dans le train. C'est rentable.", "Pardon. Pardon. JOYEUX NOËL."]),
     }),
     npc("mamie", "Mamie Kafette", { c: 8, e: 1, h: 3, p: persoOf(6) }, {
       when: (n) => n % 2 === 1, bag: "#8e69ff",
       keys: [[-56, 1720, 694], [-55.4, 1660, 694], [-36, 770, 708, { say: "Pourvu qu'il y ait de la place." }], [-15, 770, 708], [-12.5, 732, 721], [-12, 732, 722, { board: true }]],
-      talk: ["De mon temps, le train était à vapeur. Ah, il l'est encore.", "Aide-moi avec ma valise, jeune.", "Armadillo, c'est pour mes rhumatismes.", "Tu as mangé, au moins ?", "J'ai des bonbons. Pas pour toi.", "Mon petit-fils fait du Rocket League. Je ne sais pas ce que c'est."],
+      talk: window.WorldMaps.noel(["De mon temps, le train était à vapeur. Ah, il l'est encore.", "Aide-moi avec ma valise, jeune.", "Armadillo, c'est pour mes rhumatismes.", "Tu as mangé, au moins ?", "J'ai des bonbons. Pas pour toi.", "Mon petit-fils fait du Rocket League. Je ne sais pas ce que c'est."], ["De mon temps, le Père Noël venait en train. Il vient encore.", "Aide-moi avec mes paquets, jeune.", "Armadillo, pour Noël. Au moins, il fait chaud.", "Tu as mangé, au moins ? Prends une clémentine.", "J'ai des papillotes. Pas pour toi.", "Mon petit-fils veut Rocket League pour Noël. Je ne sais pas ce que c'est."]),
     }),
     npc("retard", "Le retardataire", { c: 0, e: 5, h: 2, p: persoOf(2) }, {
       when: (n) => n % 2 === 0, bag: "#50d2a0", run: true,
       keys: [[-6.6, 1720, 712], [-6.2, 1660, 712, { say: "ATTENDEEEZ !" }], [-3.3, 972, 718], [-3, 962, 721, { say: "NOOON !", emote: 6 }], [6, 962, 718, { say: "Le prochain, c'est dans un bon moment." }],
         [9, 962, 712], [22, 1660, 696, { say: "J'irai à pied." }], [22.6, 1720, 696]],
-      talk: ["Il était là, il y a une seconde.", "Je cours tout le temps.", "Ne me parle pas de ce train.", "Mon réveil est en retard, pas moi.", "Un jour, je l'aurai.", "J'ai couru depuis la plage. Pour rien."],
+      talk: window.WorldMaps.noel(["Il était là, il y a une seconde.", "Je cours tout le temps.", "Ne me parle pas de ce train.", "Mon réveil est en retard, pas moi.", "Un jour, je l'aurai.", "J'ai couru depuis la plage. Pour rien."], ["Il était là, il y a une seconde. Avec mes cadeaux.", "Je cours tout le temps. Même à Noël.", "Ne me parle pas de ce train.", "Mon réveil a gelé, pas moi.", "Un jour, je l'aurai. Pour Noël, peut-être.", "J'ai couru depuis la plage. Sur la glace."]),
     }),
     // Les bavards : deux qui s'assoient sur le banc à côté du dormeur, deux qui discutent debout au kiosque.
     npc("leon", "Léon", { c: 4, e: 0, h: 6, p: persoOf(0) }, {
       when: () => true, bed: "banc", seat: [-74, 72], face: 1,
       keys: [[-90, 1720, 696], [-89.4, 1660, 696], [-76, 760, 700], [74, 760, 700], [88, 1660, 694], [88.6, 1720, 694]],
-      talk: ["On discute, là.", "Assieds-toi, il y a de la place. Presque.", "Tu nous écoutes ?", "Le banc est complet. Le dormeur compte double."],
+      talk: window.WorldMaps.noel(["On discute, là.", "Assieds-toi, il y a de la place. Presque.", "Tu nous écoutes ?", "Le banc est complet. Le dormeur compte double."], ["On parle de Noël, là.", "Assieds-toi, il y a de la place. Et un plaid.", "Tu nous écoutes ? On parle cadeaux.", "Le banc est complet. Le dormeur compte double. Avec son bonnet."]),
     }),
     npc("zoe", "Zoé", { c: 9, e: 2, h: 8, p: persoOf(6) }, {
       when: () => true, bed: "banc", seat: [-73, 72], face: -1,
       keys: [[-89, 1720, 698], [-88.4, 1660, 698], [-75, 796, 702], [74, 796, 702], [88.5, 1660, 696], [89.1, 1720, 696]],
-      talk: ["Chut, il dort à côté.", "On parle de tout et de rien. Surtout de rien.", "Tu veux un bout de banc ?", "Pardon, on refait le monde."],
+      talk: window.WorldMaps.noel(["Chut, il dort à côté.", "On parle de tout et de rien. Surtout de rien.", "Tu veux un bout de banc ?", "Pardon, on refait le monde."], ["Chut, il dort à côté. Il rêve de dinde.", "On parle de tout et de rien. Surtout de cadeaux.", "Tu veux un bout de banc ? Il est froid.", "Pardon, on refait la liste au Père Noël."]),
     }),
     npc("farid", "Farid", { c: 2, e: 1, h: 5, p: persoOf(2) }, {
       when: () => true, bed: "kiosque", face: 1,
       keys: [[-80, 1720, 702], [-79.4, 1660, 702], [-66, 334, 704], [62, 334, 704], [80, 1660, 700], [80.6, 1720, 700]],
-      talk: ["On attend quelqu'un.", "Le kiosque a tout. Sauf ce que je cherche.", "Tu as l'heure ? Ah, l'horloge.", "On parle affaires. Petites affaires."],
+      talk: window.WorldMaps.noel(["On attend quelqu'un.", "Le kiosque a tout. Sauf ce que je cherche.", "Tu as l'heure ? Ah, l'horloge.", "On parle affaires. Petites affaires."], ["On attend quelqu'un. Il apporte les cadeaux.", "Le kiosque a tout. Sauf du papier cadeau.", "Tu as l'heure ? Il reste combien avant Noël ?", "On parle affaires. Petits cadeaux."]),
     }),
     npc("nina", "Nina", { c: 7, e: 3, h: 1, p: persoOf(4) }, {
       when: () => true, bed: "kiosque", face: -1,
       keys: [[-79, 1720, 704], [-78.4, 1660, 704], [-65, 376, 706], [62, 376, 706], [80.5, 1660, 702], [81.1, 1720, 702]],
-      talk: ["Il me raconte sa vie. Encore.", "Tu tombes bien, il commençait à radoter.", "On ne prend pas le train. On regarde.", "Reste, c'est le meilleur moment."],
+      talk: window.WorldMaps.noel(["Il me raconte sa vie. Encore.", "Tu tombes bien, il commençait à radoter.", "On ne prend pas le train. On regarde.", "Reste, c'est le meilleur moment."], ["Il me raconte ses Noëls. Encore.", "Tu tombes bien, il commençait le Noël de 1998.", "On ne prend pas le train. On regarde la neige.", "Reste, c'est le meilleur moment. Il neige."]),
     }),
   ];
   const BY_ID = Object.fromEntries(TRAVELERS.map((n) => [n.id, n]));
@@ -862,7 +862,7 @@
   ];
   // Leurs conversations : chaque réplique répond à la précédente (a, b, a, b…). Une conversation par créneau,
   // prise dans un paquet battu sur l'horloge commune (le même pour tous) : aucune ne revient avant la fin du paquet.
-  const DIALOGUES = [
+  const DIALOGUES = window.WorldMaps.noel([
     ["Tu prends le train ?", "Non. Je regarde les gens qui le prennent.", "C'est un loisir, ça ?", "Le meilleur. Et c'est gratuit."],
     ["Il fait doux ce soir.", "Il fait doux tous les soirs ici.", "Alors pourquoi tu le dis ?", "Pour remplir le silence."],
     ["Tu as goûté le kafé de Chez Kaf ?", "Trois fois aujourd'hui.", "Ça va ton cœur ?", "Il bat plus vite. Il est content."],
@@ -905,7 +905,30 @@
     ["J'ai acheté un journal.", "Il dit quoi ?", "Que le train est parti à l'heure.", "C'est une nouvelle ?", "Chez nous, oui."],
     ["Le distributeur m'a donné deux canettes.", "Tu as payé ?", "Une fois.", "C'est ta journée.", "Non, c'est celle du distributeur. Il est généreux."],
     ["Tu sais siffler ?", "Comme le chef ?", "Comme n'importe qui.", "Alors non.", "Moi non plus. On est deux."],
-  ];
+  ], [
+    ["Tu rentres pour Noël ?", "Non. Je regarde les gens qui rentrent.", "C'est un loisir, ça ?", "Le meilleur. Et c'est gratuit. Même à Noël."],
+    ["Il fait froid ce soir.", "Il fait froid tous les soirs, en décembre.", "Alors pourquoi tu le dis ?", "Pour que tu me prêtes ton écharpe."],
+    ["Tu as goûté le chocolat de Noël de Chez Kaf ?", "Trois fois aujourd'hui.", "Ça va ton cœur ?", "Il bat en rythme. Vive le vent, vive le vent."],
+    ["Le chef de gare a mis un bonnet.", "Il le porte de travers.", "Même le pompon ?", "Surtout le pompon."],
+    ["J'ai rêvé que j'étais un renne.", "Et alors ?", "Je tirais un traîneau. C'était lourd.", "Tu devrais consulter.", "Un renne ?"],
+    ["Tu crois qu'il neige au Grand Erg ?", "Il y a même un cactus décoré.", "Ils décorent les cactus ?", "Faut bien. Il n'y a pas de sapin."],
+    ["Tu as demandé quoi, au Père Noël ?", "Ça ne se demande pas.", "Moi j'ai demandé deux cents Kafpoints.", "Moi aussi. Enfin, presque. Une écharpe."],
+    ["Le dormeur, il attend quoi ?", "Le Père Noël.", "Il passe par la gare ?", "Il passe par le ciel. Le dormeur ne lève jamais les yeux."],
+    ["Si tu pouvais passer Noël n'importe où ?", "Au chalet.", "C'est à un télésiège.", "Justement. Fondue, neige, et pas de train."],
+    ["Tu as entendu l'annonce ?", "« Le train de Noël entre en gare. »", "Il n'y a pas de train de Noël.", "Alors c'est un traîneau. J'ai entendu des grelots."],
+    ["J'ai fait un bonhomme de neige sur le quai.", "Le chef l'a vu ?", "Il lui a demandé son billet.", "Et le bonhomme ?", "Il a fondu. Sans payer."],
+    ["Tu as vu les guirlandes ?", "Lesquelles ?", "Celles qui grésillent.", "Elles grésillent toutes.", "C'est ça qui est beau. C'est Noël."],
+    ["J'ai perdu mon cadeau.", "Tu n'en avais pas.", "C'est pour ça que je l'ai perdu.", "Va au sapin de Kafville. Il en donne un par jour."],
+    ["Tu préfères Noël ou le Nouvel An ?", "Noël. Il y a des cadeaux.", "Le Nouvel An, il y a des feux d'artifice.", "À Noël, il y a un traîneau dans le ciel.", "Tu l'as vu, toi ?", "Une nuit. J'ai fait un vœu."],
+    ["J'ai fait des crêpes de Noël.", "C'est quoi, une crêpe de Noël ?", "Une crêpe avec de la cannelle.", "Et tu n'en as pas gardé ?", "J'en ai gardé. Dans mon ventre."],
+    ["Tu crois que le Père Noël prend le train ?", "Il a un traîneau.", "Et s'il pleut ?", "Il neige, à Noël.", "Ah. Ça me rassure."],
+    ["J'écris un conte de Noël.", "Sur quoi ?", "Sur un banc de gare sous la neige.", "Ça parle de quoi ?", "De deux personnes qui ont froid sur un banc.", "Je crois que je suis dedans."],
+    ["Les grenouilles de Kafville ont des bonnets.", "Des bonnets ?", "Des petits bonnets rouges.", "Elles ont froid ?", "Elles ont du style."],
+    ["Tu as faim ?", "Toujours.", "Il y a de la bûche au supermarché.", "Il faut faire la queue.", "Alors j'attends ici. Avec une clémentine."],
+    ["Je n'ai jamais pris ce train pour Noël.", "Moi non plus.", "On vient quand même tous les jours.", "C'est notre réveillon à nous."],
+    ["Si les pigeons fêtaient Noël ?", "Ils mangeraient de la bûche.", "Et après ?", "Plus de bûche. Comme chez nous."],
+    ["Tu sais siffler Vive le vent ?", "Comme le chef ?", "Comme n'importe qui.", "Alors non.", "Moi non plus. On le chante, alors."],
+  ]);
   let deck = { epoch: -1, order: [] };
   // Les bulles qui viennent toutes seules (bavards, voyageurs qui arrivent) : une seule à la fois à l'écran.
   let ambientUntil = -1;
@@ -1312,14 +1335,21 @@
     "LES PISTES OUVRENT BIENTÔT",
     "LE TRAIN ARRIVE À L'HEURE. ENQUÊTE.",
   ];
-  const CLERK_LINES = [
+  const CLERK_LINES = window.WorldMaps.noel([
     "Un aller pour Armadillo. C'est offert.",
     "Retour ? On ne revient jamais vraiment d'Armadillo.",
     "Composte ton billet. Ou pas. Personne ne vérifie.",
     "Carte de réduction ? Non ? Plein tarif : rien.",
     "Le prochain pour Armadillo part à {heure}. Ne le ratez pas, le suivant se fait attendre.",
     "Guichet fermé. Ah non, c'est moi. Bonjour.",
-  ];
+  ], [
+    "Un aller pour Armadillo. C'est offert. C'est Noël.",
+    "Retour pour Noël ? On ne revient jamais vraiment d'Armadillo.",
+    "Composte ton billet. Ou ta lettre au Père Noël. Personne ne vérifie.",
+    "Carte de réduction ? Non ? Tarif de Noël : rien.",
+    "Le prochain pour Armadillo part à {heure}. Ne le ratez pas, il n'y a pas de traîneau de secours.",
+    "Guichet fermé pour le réveillon. Ah non, c'est moi. Joyeux Noël.",
+  ]);
   const VIEW_LINES = ["On voit les Toits d'ici.", "Une mouette. Ou un pigeon. Noté.", "Le Kafé est juste derrière.", "Joli. Un peu trop rose."];
   const CART_LINES = ["Il est lourd.", "Les valises de quelqu'un.", "Il roule. Un peu.", "Personne ne réclame ces bagages."];
 

@@ -676,7 +676,7 @@
 
   // Leurs conversations (Gaston, Inès, Gaston…) : sur le banc et en faisant la queue. Un paquet battu sur l'horloge
   // commune : aucune ne revient avant d'avoir entendu toutes les autres.
-  const DIALOGUES = [
+  const DIALOGUES = window.WorldMaps.noel([
     ["Tu crois qu'ils ouvrent quand, là-haut ?", "Quand la montagne sera finie.", "Elle a l'air finie, pourtant.", "De loin, tout a l'air fini."],
     ["J'ai farté mes skis ce matin.", "Pour monter et redescendre en télésiège ?", "On ne sait jamais.", "Si, on sait."],
     ["En 86, je descendais la noire les yeux fermés.", "Tu avais peur ?", "Non. J'avais de la neige dans les lunettes."],
@@ -692,10 +692,26 @@
     ["Le moniteur ne vient pas aujourd'hui ?", "Il est coincé en haut.", "Il n'y a rien, en haut.", "Voilà pourquoi il est coincé."],
     ["Si je tombe du télésiège, tu me rattrapes ?", "Je filme.", "C'est gentil.", "C'est pour les Kafpoints."],
     ["Tu as pris ton forfait ?", "Le liftier ne vérifie jamais.", "Et s'il vérifie ?", "Je lui montre ma carte de la Gare.", "Ça marche ?", "Il est trop poli pour dire non."],
-  ];
+  ], [
+    ["Tu crois que le Père Noël skie ?", "Il a un traîneau.", "Un traîneau, c'est une luge de luxe.", "Alors il fait de la luge. Comme toi."],
+    ["J'ai farté mes skis pour Noël.", "Pour monter et redescendre en télésiège ?", "C'est Noël. On ne sait jamais.", "Si, on sait."],
+    ["En 86, je descendais la noire le soir de Noël.", "Tu avais peur ?", "Non. J'avais de la bûche dans le ventre."],
+    ["Le loueur m'a offert des skis en 38.", "Tu chausses du 44.", "Il a dit que c'était un cadeau.", "Et ça va ?", "Je marche en renne depuis ce matin."],
+    ["Tu as vu le sapin, en haut ?", "On fait demi-tour avant.", "Alors je l'imagine.", "Il est beau, le sapin que tu imagines ?", "Magnifique. Avec une raclette au pied."],
+    ["On refait un tour ?", "On en a fait douze.", "Treize, c'est mon cadeau.", "Pas aux skieurs."],
+    ["Le liftier a mis un bonnet de Père Noël.", "Et alors ?", "Il m'a dit de garder les bras dedans. Avec une barbe."],
+    ["Il fait froid, tu ne trouves pas ?", "C'est Noël.", "Justement. Noël, c'est le pied qui a froid."],
+    ["J'avais un bonnet de Noël à pompon.", "Il est où ?", "Le pompon est parti avec le vent.", "Et le bonnet ?", "Il l'a suivi. C'est Noël, on reste ensemble."],
+    ["Tu as eu quoi, au sapin ?", "Un bonnet géant.", "Il te va bien.", "Il me cache les yeux. Je skie au hasard."],
+    ["Il paraît qu'il y a une bûche au chalet tout en haut.", "Avec du chocolat ?", "Et une fondue.", "Arrête, j'ai faim."],
+    ["Tu as remarqué ? Une seule place par siège.", "Le Père Noël aussi monte seul.", "Ça marche ?", "Pas avec la hotte."],
+    ["Le moniteur ne vient pas aujourd'hui ?", "Il réveillonne en haut.", "Il n'y a rien, en haut.", "Il y a le chalet. Et du vin chaud."],
+    ["Si je tombe du télésiège, tu me rattrapes ?", "Je filme.", "C'est gentil.", "C'est pour le bêtisier de Noël."],
+    ["Tu as pris ton forfait ?", "Le liftier ne vérifie pas à Noël.", "Et s'il vérifie ?", "Je lui offre une clémentine."],
+  ]);
   // Dans le siège : deux répliques, en montant ou en redescendant.
   // Seul dans le siège : une réplique en montant, une en redescendant (pour l'autre, resté en bas).
-  const RIDES = [
+  const RIDES = window.WorldMaps.noel([
     ["À tout de suite, en haut !", "Déjà redescendu. J'ai oublié mes gants."],
     ["Une place par siège. C'est du luxe.", "C'était haut. Je ne regardais pas."],
     ["Si je ne redescends pas, garde mes skis.", "Me revoilà. Rends-moi mes skis."],
@@ -704,7 +720,16 @@
     ["Je n'ai pas peur. Je regarde juste en l'air.", "Tu as vu ? Je n'ai pas eu peur."],
     ["Il me reste une moufle. Une seule.", "J'ai retrouvé l'autre moufle. Elle était dans la première."],
     ["Garde-moi une place sur le banc !", "Elle est où, ma place sur le banc ?"],
-  ];
+  ], [
+    ["À tout de suite, en haut ! Joyeux Noël !", "Déjà redescendu. J'ai oublié mes moufles de Noël."],
+    ["Une place par siège. Comme un traîneau.", "C'était haut. J'ai cru voir des rennes."],
+    ["Si je ne redescends pas, garde mes cadeaux.", "Me revoilà. Rends-moi mes cadeaux."],
+    ["Ça balance. C'est le vent de Noël.", "Ça balançait. C'était Noël."],
+    ["Le liftier m'a souhaité joyeux Noël. Ou il avait froid.", "Le liftier a toujours froid. Même à Noël."],
+    ["Je n'ai pas peur. Je cherche le traîneau.", "Tu as vu ? Pas de traîneau. Pas peur."],
+    ["Il me reste une moufle. L'autre est sous le sapin.", "J'ai retrouvé l'autre moufle. Avec un cadeau dedans."],
+    ["Garde-moi une place près du sapin !", "Elle est où, ma place près du sapin ?"],
+  ]);
   const decks = new Map();
   function dealt(list, k, salt) {
     const size = list.length;
@@ -923,7 +948,7 @@
   const spotFor = (body) => (!body.ground || body.sit || body.climb || Math.abs(body.vx) > 60 ? null
     : SPOTS.find((s) => s.on === body.ground && body.x >= s.x1 && body.x < s.x2) || null);
 
-  const LINES = {
+  const LINES = window.WorldMaps.noel({
     cabine: ["Garde les bras dedans.", "Il monte, il redescend. C'est tout.", "Là-haut ? Rien. Pour l'instant.", "Un seul siège. On fait la queue.", "Je compte les tours. J'en suis à beaucoup.", "Pas de luge dans le télésiège."],
     cabineNuit: ["« Mmh… les bras… dedans… »", "Il dort. Le siège tourne quand même.", "« Zzz… Siège à quai… zzz. »"],
     planches: ["Les planches du loueur. Pas touche.", "Une planche est fendue. Noté.", "Elles sentent la cire.", "Trop grande pour toi."],
@@ -938,7 +963,13 @@
     reverbere: ["Il grésille.", "Lampe chaude, mains froides.", "Il éclaire même en plein jour. Par principe."],
     sapin: ["Brr ! La neige du sapin.", "Elle était perchée. Elle est dans ton cou.", "Le sapin s'est secoué. Pas toi."],
     off: ["Revenu en bas. Les pistes attendront.", "Terminus. Tout le monde descend.", "Pieds sur terre. Enfin, sur la neige."],
-  };
+  }, {
+    cabine: ["Garde les bras dedans. Et le bonnet.", "Il monte, il redescend. Même à Noël.", "Là-haut ? Le chalet, et de la bûche.", "Un seul siège. Le Père Noël aussi fait la queue.", "Je compte les tours. J'en suis à Noël.", "Pas de traîneau dans le télésiège."],
+    cabineNuit: ["« Mmh… les bras… dedans… joyeux Noël… »", "Il dort, avec son bonnet. Le siège tourne quand même.", "« Zzz… Siège à quai… cadeaux… zzz. »"],
+    porte: ["« C'est fermé. On réveillonne. »", "« Qui est là ? » « Toi. » « Ah. Joyeux Noël. »", "Personne ne répond. Ça sent la fondue et le sapin.", "« On ne dérange pas un loueur qui ouvre ses cadeaux. »"],
+    rent: ["Des skis pour Noël ? Je loue quand même.", "Du 42 ? J'ai que du 38. C'est Noël, ça ira.", "Caution : un Kafpoint. Ou ton bonnet de Noël.", "Ils sont fartés. Au beurre et à la cannelle.", "Rends-les avant le Nouvel An.", "Le forfait est offert. C'est mon cadeau."],
+    back: ["Déjà fini ? Tu files ouvrir tes cadeaux ?", "Ils sont secs. Tu n'as pas skié, avoue. Tu as mangé de la bûche.", "Merci. Rayon « presque neufs, comme au pied du sapin ».", "Retour accepté. Joyeux Noël. Caution gardée. Je plaisante."],
+  });
   // Là-haut, le siège fait demi-tour : ce que disent ceux qui redescendent (une phrase par tour, sans répétition).
   const RETURNS = [
     "Les pistes ouvrent bientôt. Demi-tour !",

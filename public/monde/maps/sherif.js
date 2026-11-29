@@ -710,7 +710,7 @@
     switch (spot.id) {
       case "grille":
         openGate(t);
-        if (boss?.seated && !boss.asleep) say("sherif-pnj", 408, 520, pick(["Qui touche à ma grille ?", "C'est pas une porte de saloon.", "Tu entres, tu restes. C'est le principe."], person, t), t, { dur: 2.2 });
+        if (boss?.seated && !boss.asleep) say("sherif-pnj", 408, 520, pick(window.WorldMaps.noel(["Qui touche à ma grille ?", "C'est pas une porte de saloon.", "Tu entres, tu restes. C'est le principe."], ["Qui touche à ma grille ? Elle a une guirlande.", "C'est pas une porte de saloon. Ni une cheminée.", "Tu entres, tu restes. Même pour le réveillon."]), person, t), t, { dur: 2.2 });
         return;
       case "lettres":
         openPaper(person, LETTERS, 0);
@@ -767,7 +767,7 @@
     } else if (ground === deskTop) {
       sfx("thunk", x, 684, 0.4);
       const boss = sheriffAt(t);
-      if (boss?.seated && !boss.asleep) say("sherif-pnj", 408, 520, pick(["Descends de là. C'est un meuble de l'État.", "Tes bottes sur mes dossiers.", "Tu marches sur la loi."], person, t), t, { dur: 2.4 });
+      if (boss?.seated && !boss.asleep) say("sherif-pnj", 408, 520, pick(window.WorldMaps.noel(["Descends de là. C'est un meuble de l'État.", "Tes bottes sur mes dossiers.", "Tu marches sur la loi."], ["Descends de là. C'est un meuble de l'État. Décoré.", "Tes bottes sur ma liste des pas sages.", "Tu marches sur la loi. Et sur le papier cadeau."]), person, t), t, { dur: 2.4 });
       else if (boss?.asleep) say("sherif-pnj", 408, 520, pick(["Mmh… descends…", "Zz… la loi… zz…"], person, t), t, { dur: 2 });
     } else if (ground === bench) sfx("thunk", x, 700, 0.3);
   }

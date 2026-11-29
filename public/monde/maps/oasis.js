@@ -607,8 +607,8 @@
   // Une commande de la carte : la broche s'emballe et fume, la bouteille de la sauce choisie gicle (ou le
   // grand gobelet saute pour un thé), et le vendeur lance une phrase. La commande elle-même glisse sur le
   // comptoir jusqu'à la main (c'est le moteur qui la dessine, comme au KafBar).
-  const KEBAB_LINES = ["un kebab, un !", "salade tomate oignon ?", "chaud devant !", "le meilleur des sables", "et une sauce, une !", "bon appétit"];
-  const TEA_LINES = ["un thé à la menthe", "attention, c'est chaud", "bien sucré, comme il faut", "un verre, un !"];
+  const KEBAB_LINES = window.WorldMaps.noel(["un kebab, un !", "salade tomate oignon ?", "chaud devant !", "le meilleur des sables", "et une sauce, une !", "bon appétit"], ["un kebab de Noël, un !", "salade tomate oignon marrons ?", "chaud devant, il fait froid !", "le meilleur des sables, même en décembre", "et une sauce, une ! joyeux Noël", "bon appétit, bonnes fêtes"]);
+  const TEA_LINES = window.WorldMaps.noel(["un thé à la menthe", "attention, c'est chaud", "bien sucré, comme il faut", "un verre, un !"], ["un thé à la menthe, ça réchauffe", "attention, c'est chaud. dehors, non.", "bien sucré, comme un sucre d'orge", "un verre de Noël, un !"]);
   const SAUCE_OF = { kebab: 0, kebabalg: 1 };
   function served(person, item, t) {
     boosts = [...boosts.filter((b) => t - b < 6), t];
@@ -1082,7 +1082,7 @@
   }
 
   // La petite vitre violette, sur le côté : ↓ devant, on toque… et deux yeux regardent qui c'est.
-  const WINDOW_LINES = ["qui toque ?", "c'est fermé de ce côté", "passe par devant", "chut, je compte les frites", "on t'a vu"];
+  const WINDOW_LINES = window.WorldMaps.noel(["qui toque ?", "c'est fermé de ce côté", "passe par devant", "chut, je compte les frites", "on t'a vu"], ["qui toque ? le Père Noël ?", "c'est fermé de ce côté, même à Noël", "passe par devant, il y a le palmier décoré", "chut, j'emballe les frites", "on t'a vu. joyeux Noël quand même"]);
   let knockAt = -99;
   function knock(p, t) {
     knockAt = t;
@@ -1360,7 +1360,7 @@
 
   // Ce qui se passe quand on atterrit sur quelque chose (même instant chez tout le monde : body.landed).
   let counterAt = -99;
-  const COUNTER_LINES = ["les pieds sur le comptoir ?!", "descends de là", "on mange pas debout sur le comptoir"];
+  const COUNTER_LINES = window.WorldMaps.noel(["les pieds sur le comptoir ?!", "descends de là", "on mange pas debout sur le comptoir"], ["les pieds sur le comptoir ?! à Noël ?!", "descends de là, t'es pas l'étoile du sapin", "on réveillonne pas debout sur le comptoir"]);
   const SANDY = [...land.surfaces, LIP, ...STEPS, BANK, LEDGE, ROCK, ARCH_TOP];
   function landedOn(person, ground, t) {
     const body = person.body;

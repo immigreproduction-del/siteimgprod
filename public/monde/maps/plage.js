@@ -923,13 +923,18 @@
     bubbles: [], emote: null, offsetX: 0, offsetY: 0,
   };
   const barman = { target: BAR.tap, say: "", sayAt: 0, sayUntil: 0, shake: -9, hum: -9, idleAt: 8, wipeDir: 1, wipeAt: 0, busy: -99, seen: new WeakMap(), served: new WeakMap(), sat: new WeakSet() };
-  const BARMAN_LINES = {
+  const BARMAN_LINES = window.WorldMaps.noel({
     hello: ["Bienvenue au Kaf'Bar !", "Salut ! Tu bois quoi ?", "Installe-toi !", "Ça dit quoi ?", "Il fait soif, hein ?"],
     seated: ["Bien installé ?", "Le meilleur tabouret.", "Je m'occupe de toi."],
     idle: ["keur keur", "Qui veut un verre ?", "Il est où mon kebab ?", "Ça glisse, le toboggan ?", "Belle journée."],
     woken: ["Hein ? … Ah, un client.", "Je dormais pas. Tu bois quoi ?", "Mmh… c'est ouvert, c'est ouvert.", "Quelle heure il est ?"],
     served: { pression: "Une pression, une !", brune: "La brune du château.", neon: "Avec son ombrelle !", diabolo: "Diabolo bien frais.", tournee: "Tournée générale !" },
-  };
+  }, {
+    hello: ["Bienvenue au Kaf'Bar ! Joyeux Noël !", "Salut ! Une pression, même en décembre ?", "Installe-toi, il fait frais !", "Ça dit quoi ? Le Père Noël est passé ?", "Il fait soif, même à Noël, hein ?"],
+    seated: ["Bien installé ? Il y a un plaid.", "Le meilleur tabouret. Celui à côté du sapin.", "Je m'occupe de toi. C'est Noël."],
+    idle: ["keur keur, joyeux Noël", "Qui veut un verre de Noël ?", "Il est où mon kebab de Noël ?", "Le bonhomme de sable a encore ses lunettes ?", "Belle journée. Fraîche, mais belle."],
+    woken: ["Hein ? … Ah, un client. Joyeux Noël.", "Je dormais pas. Je rêvais de cadeaux. Tu bois quoi ?", "Mmh… c'est ouvert, même à Noël.", "Quelle heure il est ? C'est déjà le réveillon ?"],
+  });
   const pickLine = (list) => list[Math.floor(Math.random() * list.length)];
   const barmanSays = (t, text, force = false) => {
     if (!force && t < barman.sayUntil) return;
@@ -1117,7 +1122,7 @@
     for (let u = from; u < to && !stop(); u += 0.1) tick(u + Math.min(0.1, to - u), Math.min(0.1, to - u));
   }
 
-  const LINES = {
+  const LINES = window.WorldMaps.noel({
     coco: ["lait de coco !", "slurp.", "bien fraîche, la coco", "ça vaut une pression"],
     crab: ["clac clac !", "touche pas à mon trou", "pince !", "mais laisse-moi"],
     transat: ["aaah, les vacances", "réveillez-moi pour l'apéro", "personne me dérange", "crème solaire ?"],
@@ -1125,7 +1130,10 @@
     turtle: ["en route, la tortue !", "tortue express", "on va où, là ?", "plus vite !"],
     zap: ["bzzzt !", "ça pique !", "aïe aïe aïe", "méduse 1, moi 0", "je brille, là ?"],
     radio: ["On est en direct !", "Immigré FM, j'écoute ?", "Pas de dédicace sans bière.", "Chut, ça enregistre.", "Qui c'est ?", "Repasse après l'émission."],
-  };
+  }, {
+    crab: ["clac clac ! joyeux Noël", "touche pas à mon trou, il y a mes cadeaux", "pince ! c'est mon cadeau", "laisse-moi, j'ai froid aux pinces"],
+    radio: ["On est en direct de Noël !", "Immigré FM, spécial Noël, j'écoute ?", "Pas de dédicace de Noël sans bière.", "Chut, ça enregistre un chant de Noël.", "Qui c'est ? Le Père Noël ?", "Repasse après l'émission de Noël."],
+  });
 
   // Haut de la tête (le pseudo est juste au-dessus) : les bulles et la flèche passent plus haut.
   const headY = (person) => person.body.y - (window.WorldPersos?.height(person) || 62);

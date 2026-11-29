@@ -305,7 +305,7 @@
   const mouse = { at: -99 };
   const handle = { at: -99 };
   let statueLine = 0;
-  const STATUE_LINES = ["Chut, il est en live.", "Je ne vois rien. Je ne dis rien.", "Encore un qui me prend pour un tabouret.", "Pas sur la tête !"];
+  const STATUE_LINES = window.WorldMaps.noel(["Chut, il est en live.", "Je ne vois rien. Je ne dis rien.", "Encore un qui me prend pour un tabouret.", "Pas sur la tête !"], ["Chut, il est en live de Noël.", "Je ne vois rien. J'ai un bonnet sur les yeux.", "Encore un qui me prend pour un sapin.", "Pas sur la tête ! Il y a le bonnet."]);
 
   function startLive(t) {
     cam.at = t;

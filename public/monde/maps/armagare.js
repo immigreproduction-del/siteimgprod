@@ -406,7 +406,7 @@
   // Le mécanicien, le même qu'à la Gare (on le voit à la fenêtre de la cabine).
   const DRIVER = npc("mecanicien", "Le mécanicien", { c: 10, e: 0, h: 2, p: persoOf(2) });
   const CHIEF = npc("chef", "Le chef de gare", { c: 3, e: 2, h: 2, p: persoOf(5), a: 5 }, {
-    talk: [
+    talk: window.WorldMaps.noel([
       "Le train passe dans un sens, puis dans l'autre. Pile à l'heure.",
       "Ici, on attend. C'est le métier.",
       "Le télégraphe dit qu'il fait beau ailleurs. Ici aussi.",
@@ -419,7 +419,20 @@
       "Mon sifflet est en laiton. Le seul truc propre de la gare.",
       "Le docteur à côté ? Il soigne. Plus ou moins.",
       "L'horaire est au tableau. Sous l'auvent. Lis.",
-    ],
+    ], [
+      "Le train passe dans un sens, puis dans l'autre. Même à Noël.",
+      "Ici, on attend. Le Père Noël aussi, sûrement.",
+      "Le télégraphe dit qu'il neige ailleurs. Ici, jamais.",
+      "Les rails, c'est pour le train. Le traîneau, c'est pour le ciel.",
+      "J'ai vu passer des bandits, des docteurs, et un cactus décoré.",
+      "Le KAF EXPRESS revient de la ville. Il a de la neige sur le toit. Elle fond.",
+      "Le château d'eau a une guirlande. Ça lui donne du charme.",
+      "Les virevoltants n'ont pas de billet. Ni de cadeaux.",
+      "Le chien sous le quai a un bonnet. Il ne l'enlève pas.",
+      "Mon sifflet est en laiton. Il joue Vive le vent, ce mois-ci.",
+      "Le docteur à côté ? Il soigne les indigestions de bûche.",
+      "L'horaire de Noël est au tableau. C'est le même. Lis quand même.",
+    ]),
   });
   // Les profondeurs du quai où se tiennent les gens (y de l'illustration) : au bord, à mi-quai.
   const EDGE = 852;
@@ -431,23 +444,23 @@
     npc("prospectrice", "La prospectrice", { c: 6, e: 1, h: 4, p: persoOf(3) }, {
       when: (n) => n % 2 === 0,
       keys: [[162.2, 1400, EDGE, { pop: true, door: true }], [163, 1400, EDGE - 4, { step: 20 }], [167, 1230, EDGE - 6], [170, 1300, MID, { say: "De l'or ? Non. Du sable. Encore." }], [172, 1200, 705], [178.6, 330, 700], [179.5, 280, 640]],
-      talk: ["J'ai trouvé une pépite. C'était une dent.", "Le désert, ça creuse.", "Mon pic a plus de vécu que toi.", "On m'a promis un filon. On m'a menti.", "Tu sens ? Ça sent la fortune. Ou le crottin.", "Je repars demain. Comme hier."],
+      talk: window.WorldMaps.noel(["J'ai trouvé une pépite. C'était une dent.", "Le désert, ça creuse.", "Mon pic a plus de vécu que toi.", "On m'a promis un filon. On m'a menti.", "Tu sens ? Ça sent la fortune. Ou le crottin.", "Je repars demain. Comme hier."], ["J'ai trouvé une pépite. Je l'offre pour Noël.", "Le désert, ça creuse. Même le 25.", "Mon pic a un ruban rouge. C'est Noël.", "On m'a promis un filon pour Noël. On m'a menti.", "Tu sens ? Ça sent le pain d'épices. Ou le crottin.", "Je repars demain. Après le réveillon."]),
     }),
     npc("joueur", "Le joueur de cartes", { c: 10, e: 2, h: 11, p: persoOf(4) }, {
       when: (n) => n % 2 === 1,
       keys: [[162.6, 900, EDGE, { pop: true, door: true }], [163.4, 900, EDGE - 4, { step: 16 }], [167, 1110, EDGE - 6], [169, 1240, 770, { say: "Quelqu'un pour une partie ? Non ?" }], [179.5, 1240, 770]],
-      talk: ["Un as dans la manche. Deux, en fait.", "Je ne triche pas. Je devine fort.", "Tu as une tête à perdre au poker.", "Le shérif ne joue plus avec moi. Bizarre.", "Mise ta montre. Je plaisante. Ou pas.", "La chance, ça se travaille."],
+      talk: window.WorldMaps.noel(["Un as dans la manche. Deux, en fait.", "Je ne triche pas. Je devine fort.", "Tu as une tête à perdre au poker.", "Le shérif ne joue plus avec moi. Bizarre.", "Mise ta montre. Je plaisante. Ou pas.", "La chance, ça se travaille."], ["Un as dans la manche. Et un sucre d'orge.", "Je ne triche pas. Je fais des cadeaux à moi-même.", "Tu as une tête à perdre au poker de Noël.", "Le shérif ne joue plus avec moi. Même à Noël.", "Mise ta montre. Ou tes cadeaux. Je plaisante. Ou pas.", "La chance, ça se demande au Père Noël."]),
     }),
     npc("dame", "La dame au carpetbag", { c: 1, e: 1, h: 9, p: persoOf(2) }, {
       when: () => true,
       keys: [[84, 280, 636], [92, 500, 715, { say: "Il est en retard, ce train ?" }], [96, 500, 715], [106, 575, 770], [158, 575, 770], [160, 600, 852], [163, 600, EDGE, { say: "Enfin. La civilisation.", door: true }], [164.5, 600, EDGE, { board: true, door: true }]],
-      talk: ["Je vais voir ma sœur à Kafville. Elle déteste le sable.", "On m'a dit que le Kafé y était charmant.", "Mon sac pèse plus lourd que mes regrets.", "Ne me suivez pas.", "Le docteur m'a dit de partir. Loin.", "Vous avez de la poussière. Partout."],
+      talk: window.WorldMaps.noel(["Je vais voir ma sœur à Kafville. Elle déteste le sable.", "On m'a dit que le Kafé y était charmant.", "Mon sac pèse plus lourd que mes regrets.", "Ne me suivez pas.", "Le docteur m'a dit de partir. Loin.", "Vous avez de la poussière. Partout."], ["Je vais voir ma sœur à Kafville. Pour Noël. Elle déteste le sable.", "On m'a dit que le Kafé y servait du vin chaud.", "Mon sac est plein de cadeaux. Et de sable.", "Ne me suivez pas. Même pour le réveillon.", "Le docteur m'a dit de partir. Pour les fêtes.", "Vous avez du sable dans votre bonnet."]),
     }),
     // Le cowboy longe la voie, sur le ballast, quand aucun train ne vient (lui, il a l'habitude).
     npc("cowboy", "Le cowboy fatigué", { c: 5, e: 3, h: 2, p: persoOf(1) }, {
       when: (n) => n % 3 !== 2,
       keys: [[30, -40, GROUND], [44, 560, GROUND, { say: "Pas de train. Bon." }], [52, 560, GROUND], [70, 1500, GROUND], [74, 1690, GROUND], [88, 2060, GROUND]],
-      talk: ["Mon cheval est parti avec un autre cowboy.", "Je marche. C'est plus honnête.", "La ville est derrière. Elle me suit pas.", "Les rails, c'est la route des gens pressés.", "Howdy. Ça veut dire « laisse-moi »."],
+      talk: window.WorldMaps.noel(["Mon cheval est parti avec un autre cowboy.", "Je marche. C'est plus honnête.", "La ville est derrière. Elle me suit pas.", "Les rails, c'est la route des gens pressés.", "Howdy. Ça veut dire « laisse-moi »."], ["Mon cheval est parti réveillonner avec un autre cowboy.", "Je marche. Même à Noël. Surtout à Noël.", "La ville a mis des guirlandes. Elle me suit pas.", "Les rails, c'est la route des gens pressés de rentrer pour Noël.", "Howdy. Ça veut dire « joyeux Noël, laisse-moi »."]),
     }),
   ];
   // Vient-il ce tour-ci (D, le début du tour) ? Décidé pour tout son trajet : couché, il ne disparaît pas en chemin,
@@ -658,7 +671,7 @@
   };
   const lineAbove = (person) => person.body.y / K - topOf(person) * (person.body.aisle ? scaleAt(laneOf(person.body) / K) : 1) / K - 60;
   // Chaque objet a ses phrases, dites dans l'ordre (chacun son fil) : pas de répétition tant qu'on n'a pas tout lu.
-  const LINES = {
+  const LINES = window.WorldMaps.noel({
     saloon: ["La clôture. Derrière, le saloon. On entend un piano, presque.", "SALOON. Pas encore ouvert. Pas encore fini.", "Le saloon arrive. Le patron aussi, paraît-il."],
     malle: ["Une malle marquée « NE PAS OUVRIR ». Noté.", "Les valises de quelqu'un. Elles attendent depuis des années.", "Fermée à clé. La clé est dedans.", "Ça cliquette, dedans."],
     tuyaux: ["Des tuyaux. Personne ne sait pour quoi faire.", "Bong. Ça résonne jusqu'au guichet.", "Il y a un nid dedans. Il y avait.", "« NE PAS BOUCHER ». Il est bouché."],
@@ -680,7 +693,12 @@
     caisseHaut: ["Debout sur la dynamite. Courageux.", "La caisse craque. Ne bouge plus."],
     wanted: ["« WANTED. 50 000 KP. » Il a une bonne tête, pourtant.", "Escroquerie, contrebande… Un CV chargé.", "Vivant ou mort. Vivant, c'est plus pratique.", "Tu tapes l'affiche. Elle se balance. Il sourit toujours.", "50 000 KP. Ça se tente."],
     cuve: ["La cuve résonne. Bong.", "De l'eau, beaucoup. Et un poisson ? Non.", "On entend clapoter."],
-  };
+  }, {
+    porte: ["Toc toc. « Si c'est le Père Noël, il passe par la cheminée. » — le télégraphiste", "Toc toc. « Les vœux de Noël, c'est au guichet. »", "Toc toc. « Le télégraphe chante Vive le vent. Occupé. »", "Toc toc. Silence. Puis : « …joyeux Noël. Non. »"],
+    porteNuit: ["Toc toc. Rien. Un ronflement en forme de chant de Noël.", "Toc toc. « Mmh… le réveillon, c'est demain. »", "Toc toc. Le télégraphiste dort avec son bonnet."],
+    fenetreNuit: ["Le télégraphiste dort, une guirlande autour du cou.", "La lampe est basse. Il ronfle « Joyeux Noël » en morse.", "Personne au télégraphe. Les vœux attendront."],
+    fenetre: ["Le télégraphiste tape « JOYEUX NOËL » en morse. Trois fois.", "Il lit une lettre au Père Noël. Il rit tout seul.", "« Pas de neige. Bonne nouvelle », dit-il.", "Il te fait signe de partir. Avec un bonnet sur la tête."],
+  });
   const lineIndex = new Map();
   function nextLine(person, key) {
     const list = LINES[key];

@@ -250,7 +250,7 @@
   }
 
   const watch = A.watcher();
-  const ANNOUNCES = [
+  const ANNOUNCES = window.WorldMaps.noel([
     "Ding dong. Les sodas sont en promotion, allée trois.",
     "Un client est prié de ne pas dormir dans le chariot.",
     "Ding dong. Les caisses ne rendent pas la monnaie des rêves.",
@@ -259,7 +259,16 @@
     "Il est interdit de manger dans les rayons. Mais on ferme les yeux.",
     "Ding dong. Un chariot s'est échappé, allée centrale.",
     "Le magasin ferme… jamais. Bonnes courses.",
-  ];
+  ], [
+    "Ding dong. Les bûches sont en promotion, allée trois.",
+    "Un client est prié de ne pas dormir dans le chariot. Même à Noël.",
+    "Ding dong. Les caisses ne rendent pas la monnaie des cadeaux.",
+    "Les papillotes du fond sont en promotion. Pas touche.",
+    "Ding dong. Le Père Noël est demandé à la caisse deux.",
+    "Il est interdit de manger les chocolats de Noël dans les rayons. Mais on ferme les yeux.",
+    "Ding dong. Un traîneau s'est échappé, allée centrale.",
+    "Le magasin ferme… jamais. Même à Noël. Joyeuses fêtes.",
+  ]);
   let lastAnnounce = null;
 
   // ---------- La vie du magasin : les clients, le gamin, le magasinier, la caissière ----------
@@ -272,23 +281,23 @@
     {
       id: "mamie", name: "Mamie Kafette", look: { c: 5, e: 1, h: 0, p: persoOf(3) }, speed: 70, cart: true, offset: 0,
       path: [[-80, 880, 0], [150, 808, 3, "Encore des pizzas…", "congelo:pizza"], [560, 700, 2.5, "Une baguette, pas trop cuite.", "boulangerie:baguette"], [850, 840, 0], [850, 640, 0], [830, 528, 6, "Le lait a encore augmenté.", "frais:lait"], [880, 660, 0], [1120, 672, 2.5, "Deux pommes.", "primeurs:pomme"], [1290, 806, 5, "Bonjour madame la caissière.", "pay"], [-90, 905, 30]],
-      talk: ["Laisse-moi passer, jeune.", "De mon temps, le kebab coûtait 1 Kafpoint.", "Tu as vu le prix du lait ?"],
+      talk: window.WorldMaps.noel(["Laisse-moi passer, jeune.", "De mon temps, le kebab coûtait 1 Kafpoint.", "Tu as vu le prix du lait ?"], ["Laisse-moi passer, jeune. Ma bûche fond.", "De mon temps, la dinde coûtait 1 Kafpoint.", "Tu as vu le prix des papillotes ?"]),
     },
     {
       id: "gamin", name: "Petit Kafou", look: { c: 2, e: 0, h: 1, p: persoOf(1) }, speed: 170, kid: true, offset: 21,
       path: [[700, 524, 0], [830, 528, 0], [900, 700, 0], [1120, 672, 2, "Une pomme !", "primeurs:pomme"], [560, 690, 2.5, "DES BONBONS !", "epicerie:bonbons"], [700, 900, 0], [800, 790, 0], [830, 528, 0], [690, 524, 40]],
-      talk: ["Tu me donnes des Kafpoints ?", "Ma mère est au fond.", "J'ai pas volé de bonbons."],
+      talk: window.WorldMaps.noel(["Tu me donnes des Kafpoints ?", "Ma mère est au fond.", "J'ai pas volé de bonbons."], ["Tu me donnes des Kafpoints ? C'est pour un cadeau.", "Ma mère cherche la bûche.", "J'ai été sage. Presque. Pas trop."]),
     },
     {
       id: "cadet", name: "Monsieur Kafé", look: { c: 7, e: 2, h: 3, p: persoOf(5) }, speed: 85, cart: true, offset: 47,
       path: [[990, 524, 0], [880, 528, 0], [870, 760, 0], [170, 800, 2.5, "Un Kaf Cola, bien frais.", "frigo:cola"], [330, 790, 2.5, "Et une glace.", "congelo:glace"], [600, 690, 2.5, "Des chips au paprika.", "epicerie:chips"], [1100, 905, 3, "Pas de kebab en rayon ?"], [1320, 815, 5, "Je paie en Kafpoints.", "pay"], [-90, 860, 26]],
-      talk: ["Tu connais le code wifi ?", "Je cherche les chips au paprika.", "Ce magasin est trop grand."],
+      talk: window.WorldMaps.noel(["Tu connais le code wifi ?", "Je cherche les chips au paprika.", "Ce magasin est trop grand."], ["Tu sais où est le papier cadeau ?", "Je cherche les chocolats de Noël.", "Ce magasin est trop grand. Surtout en décembre."]),
     },
   ];
   // Le magasinier : il range le rayon de gauche, au milieu de l'allée.
-  const CLERK = { id: "magasinier", name: "Le magasinier", look: { c: 4, e: 0, h: 2, p: persoOf(2) }, talk: ["Rupture de stock.", "Ne touche pas aux étiquettes.", "C'est rangé par couleur. Ou pas."] };
+  const CLERK = { id: "magasinier", name: "Le magasinier", look: { c: 4, e: 0, h: 2, p: persoOf(2) }, talk: window.WorldMaps.noel(["Rupture de stock.", "Ne touche pas aux étiquettes.", "C'est rangé par couleur. Ou pas."], ["Rupture de bûches.", "Ne touche pas aux guirlandes.", "Les chocolats de Noël, c'est rangé par couleur. Ou pas."]) };
   // La caissière : on ne voit que le haut, derrière le comptoir de la première caisse.
-  const CASHIER = { id: "caissiere", name: "La caissière", look: { c: 1, e: 1, h: 0, p: persoOf(4) }, talk: ["Bonjour. Carte de fidélité ?", "Bip. Suivant.", "On ne s'assoit pas sur le tapis."] };
+  const CASHIER = { id: "caissiere", name: "La caissière", look: { c: 1, e: 1, h: 0, p: persoOf(4) }, talk: window.WorldMaps.noel(["Bonjour. Carte de fidélité ?", "Bip. Suivant.", "On ne s'assoit pas sur le tapis."], ["Bonjour. Joyeux Noël. Carte de fidélité ?", "Bip. Une bûche. Suivant.", "On ne s'assoit pas sur le tapis. Même pour le Père Noël."]) };
 
   for (const n of [...NPCS, CLERK, CASHIER]) {
     const body = window.WorldPhysics.create({ x: 0, y: 0, d: 1 });

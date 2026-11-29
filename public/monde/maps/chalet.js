@@ -825,7 +825,7 @@
   const SERVER_ROUTE = route(SERVER_STOPS, 105);
   // Personne à table (la nuit, la tablée est partie) : il reste derrière son comptoir, de la raclette à la marmite.
   const COUNTER_ROUTE = route([[624, 796, 14, "raclette", null, -1], [846, 796, 8, "marmite", null, 1]], 70);
-  const SERVER_LINES = ["Chaud devant !", "Qui a commandé la fondue ? Tout le monde.", "On ne court pas dans un chalet. Sauf moi.", "Le génépi, c'est pour la digestion. Officiellement.", "Attention, ça fond.", "Encore un qui a perdu son pain dans le caquelon."];
+  const SERVER_LINES = window.WorldMaps.noel(["Chaud devant !", "Qui a commandé la fondue ? Tout le monde.", "On ne court pas dans un chalet. Sauf moi.", "Le génépi, c'est pour la digestion. Officiellement.", "Attention, ça fond.", "Encore un qui a perdu son pain dans le caquelon."], ["Chaud devant ! Et joyeux Noël !", "Qui a commandé la fondue de Noël ? Tout le monde.", "On ne court pas dans un chalet. Sauf moi. Et le Père Noël.", "Le génépi, c'est pour le réveillon. Officiellement.", "Attention, ça fond. Comme la neige sur ton bonnet.", "Encore un qui a perdu son pain dans le caquelon. Un cadeau pour le fromage."]);
   const SERVER_AT = { raclette: ["Je racle, je racle.", "Raclette pour la 2 !", "Ce fromage a un caractère."], table: ["Et une fondue, une !", "Qui perd son pain paie la tournée.", "Remuez en huit, pas en rond."], canape: ["Un chocolat, au coin du feu.", "Attention, c'est chaud.", "Pas de miettes sur le canapé."] };
   const WAKE_FOR = 40;
   const fx = { order: -99, served: -99, wake: -99, lamp: true, lampAt: -99, sparks: -99, door: -99, bell: -99 };
@@ -1396,7 +1396,7 @@
   const EATERS = [[EATER_L, 514, 1], [EATER_R, 826, -1]];
   const EATER_Y = 884;
   const EATER_SIZE = 925;
-  const EATER_LINES = ["Mon pain ! Il est tombé !", "Qui perd son pain fait la vaisselle.", "Encore un peu de fromage ?", "On commande une raclette après ?", "Il fait bon, ici.", "Ma fourchette, c'est la bleue."];
+  const EATER_LINES = window.WorldMaps.noel(["Mon pain ! Il est tombé !", "Qui perd son pain fait la vaisselle.", "Encore un peu de fromage ?", "On commande une raclette après ?", "Il fait bon, ici.", "Ma fourchette, c'est la bleue."], ["Mon pain ! Il est tombé ! Joyeux Noël, petit pain.", "Qui perd son pain fait la vaisselle du réveillon.", "Encore un peu de fromage ? C'est Noël.", "On commande une bûche après ?", "Il fait bon, ici. Dehors, il gèle.", "Ma fourchette, c'est la rouge. Pour Noël."]);
   const seatTaken = (seat) => lastCrowd.some((p) => seatOf(p.body) === seat);
   // Où parle un client : juste au-dessus de sa tête.
   const eaterHead = (i) => EATER_Y - (topOf(EATERS[i][0].person) + 16) * scaleAt(EATER_SIZE) / K;
@@ -1404,7 +1404,7 @@
   // alternent (le skieur, la skieuse, le skieur…), une toutes les TABLE_TALK.gap secondes, puis on se tait et on mange
   // (un mot isolé, parfois). Sur l'horloge commune : tout le chalet entend la même chose au même moment. Chaque liste est
   // battue comme un jeu de cartes (deal) : on ne réentend une conversation qu'une fois toutes les autres passées.
-  const TABLE_TALKS = [
+  const TABLE_TALKS = window.WorldMaps.noel([
     ["Tu as vu la piste noire ?", "Je l'ai vue. De loin. Assise.", "Moi, je l'ai descendue.", "Sur les fesses.", "Ça compte.", "Ça compte double, même."],
     ["Passe-moi le pain.", "Il est au fond du caquelon.", "Encore ?", "Il voulait du fromage. Il y est resté.", "Repose en paix, petit pain.", "On lui doit une minute de fondue."],
     ["Kafkalino était au télésiège, ce matin.", "Il a dit bonjour ?", "Il a dit « keur keur ».", "C'est bonjour, chez lui.", "Puis il a raté l'arrivée.", "Ça, c'est au revoir."],
@@ -1417,7 +1417,20 @@
     ["Tu as entendu la cloche ?", "Quelqu'un s'est cogné la tête.", "Encore ?", "Elle pend trop bas.", "Ou on saute trop haut.", "Ici, tout le monde saute trop haut."],
     ["Demain, je prends la luge.", "Celle du patron ? Elle est clouée.", "Je la décloue.", "Elle a battu un sapin, tu sais.", "Moi, j'en battrai deux.", "Je préviens les sapins."],
     ["Tu entends le phonographe ?", "C'est la valse du chalet.", "On danse ?", "Avec les chaussures de ski ?", "On danse lentement.", "On danse assis. Et on mange."],
-  ];
+  ], [
+    ["Tu as ouvert ton cadeau, sous le sapin ?", "Du charbon.", "Du charbon ?", "J'ai été ouin ouin, paraît-il.", "Il te chauffera, au moins.", "Je le mets dans la cheminée. Recyclage de Noël."],
+    ["Passe-moi le pain.", "Il est au fond du caquelon.", "Encore ?", "Il voulait passer Noël au chaud.", "Joyeux Noël, petit pain.", "On lui laisse une part de bûche."],
+    ["Kafkalino était au télésiège, ce matin.", "Avec un bonnet de Père Noël ?", "Avec un bonnet ET une barbe.", "Il a dit « ho ho ho » ?", "Il a dit « keur keur ».", "C'est « ho ho ho », chez lui."],
+    ["Tu offres quoi, cette année ?", "Une fondue.", "À qui ?", "À moi.", "C'est pas un cadeau, ça.", "C'est le meilleur des cadeaux."],
+    ["Il neige encore.", "C'est Noël. Il neige toujours, à Noël.", "Demain, on fait un bonhomme de neige.", "Demain, on fait une raclette.", "On peut faire les deux.", "On fait un bonhomme de raclette."],
+    ["Mr SkyJames, il fait quoi pour Noël ?", "Du snow. En costume de Père Noël.", "Personne ne fait du snow en costume de Père Noël.", "Lui, si. Et il tombe avec classe.", "Avec la hotte ?", "Avec la hotte. Les cadeaux ont volé partout."],
+    ["Mes chaussettes sont trempées.", "Accroche-les à la cheminée.", "Pour le Père Noël ?", "Pour qu'elles sèchent.", "S'il met un cadeau dedans ?", "Il ne mettra rien dedans. Elles sentent la fondue."],
+    ["Il faut un vin chaud pour le réveillon.", "Cannelle, orange, badiane.", "Et du vin.", "Ah oui. Surtout du vin.", "Le serveur dit que ça soigne.", "Ça soigne le froid. Pas le ski."],
+    ["La kommu monte réveillonner, ce soir ?", "Toute la kommu. Par le télésiège.", "Il n'y aura jamais assez de bûche.", "Il y a toujours assez de bûche.", "Tu dis ça à chaque Noël.", "Et j'ai toujours raison."],
+    ["Tu as entendu les grelots ?", "C'est la cloche du chalet.", "Non, dehors. Dans le ciel.", "Un traîneau ?", "Je dis rien. Je dis juste : grelots.", "Mange ta fondue. Tu fatigues."],
+    ["Demain, je descends en luge.", "Celle du patron ? Elle est clouée.", "Je la décloue. C'est Noël.", "Le patron va râler.", "Je lui offre une fondue.", "Alors il te prête la luge et le chalet."],
+    ["Tu entends le phonographe ?", "C'est Douce nuit.", "On danse ?", "Avec les chaussures de ski ?", "On danse lentement. C'est Noël.", "On danse assis. Et on mange la bûche."],
+  ]);
   const TABLE_TALK = { slot: 70, start: 5, gap: 3.6, dur: 3.1, alone: 52 };
   function deal(list, n) {
     const round = Math.floor(n / list.length);
@@ -1479,7 +1492,7 @@
       drawPerson(ctx, READER, 1110, 432 + (sleeping ? 4 : 0), s, now);
       if (sleeping) snores(ctx, P(1110), P(432) - topOf(READER.person) * s, s, now);
     });
-    if (!sleeping && t % 27 < 0.05) say("lectrice", 1110, 300, ["Chut. Le chapitre est bon.", "Ce feu, c'est mieux que la télé.", "Le serveur m'a promis un autre chocolat.", "Encore trois pages. Puis trois autres."][Math.floor(t / 27) % 4], t, { dur: 2.6 });
+    if (!sleeping && t % 27 < 0.05) say("lectrice", 1110, 300, window.WorldMaps.noel(["Chut. Le chapitre est bon.", "Ce feu, c'est mieux que la télé.", "Le serveur m'a promis un autre chocolat.", "Encore trois pages. Puis trois autres."], ["Chut. C'est un conte de Noël.", "Ce feu, c'est mieux que la télé de Noël.", "Le serveur m'a promis un vin chaud.", "Encore trois pages. Puis on ouvre les cadeaux."])[Math.floor(t / 27) % 4], t, { dur: 2.6 });
   }
 
   // ---------- Les animations du décor ----------
@@ -2523,8 +2536,9 @@
     for (const person of veilDancers) if (!crowd.includes(person)) veilDancers.delete(person);
   }
   // Ce qu'on se dit entre deux refrains.
-  const VEIL_CHAT = ["Tu danses ?", "Il neige encore.", "Ce chocolat…", "Chut. J'adore ce passage.", "T'as froid ?", "Elle te va bien, ta chapka.",
-    "On reste jusqu'à la fin ?", "Regarde le feu.", "Mes bottes sont trempées.", "Demain, on skie ?", "Tu sens la cannelle ?", "Encore une chanson."];
+  const VEIL_CHAT = window.WorldMaps.noel(["Tu danses ?", "Il neige encore.", "Ce chocolat…", "Chut. J'adore ce passage.", "T'as froid ?", "Elle te va bien, ta chapka.",
+    "On reste jusqu'à la fin ?", "Regarde le feu.", "Mes bottes sont trempées.", "Demain, on skie ?", "Tu sens la cannelle ?", "Encore une chanson."], ["Tu danses ? C'est Noël.", "Il neige encore.", "Ce chocolat… c'est un cadeau.", "Chut. J'adore ce chant.", "T'as froid ? Prends mon écharpe.", "Il te va bien, ton bonnet de Noël.",
+    "On reste jusqu'à minuit ?", "Regarde le sapin.", "Mes bottes sont pleines de neige.", "Demain, on ouvre les cadeaux ?", "Tu sens le pain d'épices ?", "Encore un chant de Noël."]);
   function veilleeStep(t, now, crowd) {
     veilDance(crowd, t);
     if (!veillee) return;

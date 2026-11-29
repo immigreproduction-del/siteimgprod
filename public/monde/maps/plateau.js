@@ -111,7 +111,7 @@
   }
 
   // Ce qu'il raconte en se baladant (une réplique par arrêt, la même pour tout le monde).
-  const TALK = [
+  const TALK = window.WorldMaps.noel([
     ["Bonsoir et bienvenue dans Qui veut gagner des Kafpoints !", "heart"],
     ["Cinq questions. Un seul gagnant.", "money"],
     ["Saute sur le buzzer si t'es prêt.", "side"],
@@ -142,7 +142,38 @@
     ["Pose ton doigt sur le buzzer, pas sur ton nez.", "think"],
     ["Plus qu'une question et c'est la gloire.", "idea"],
     ["Silence, ça va être beau.", "headset"],
-  ];
+  ], [
+    ["Bonsoir et bienvenue dans Qui veut gagner des Kafpoints, spécial Noël !", "heart"],
+    ["Cinq questions. Un seul gagnant. Et un cadeau.", "money"],
+    ["Saute sur le buzzer si t'es prêt. Comme un renne.", "side"],
+    ["Le plateau se tait… On entend les grelots.", "shush"],
+    ["C'est votre dernière kafouille de l'année ?", "evil"],
+    ["Toute la salle retient son souffle. Et sa bûche.", "surprise"],
+    ["Applaudissez bien fort ! C'est Noël !", "thumbs"],
+    ["On se retrouve après la pub de Noël.", "cup"],
+    ["Réfléchis bien. Le Père Noël regarde.", "think"],
+    ["Le buzzer, là. T'oses pas ? Même à Noël ?", "point"],
+    ["J'ai une idée de question… sur les rennes.", "idea"],
+    ["Lunettes. Bonnet. Plateau. Classe.", "cool"],
+    ["Le casque, c'est pour la régie. Le bonnet, c'est pour moi.", "headset"],
+    ["Un joker ? Demande-le au Père Noël.", "point"],
+    ["Les Kafpoints, ça ne tombe pas du sapin.", "money"],
+    ["La kommu a voté : t'as été sage.", "thumbs"],
+    ["Kafkalino te regarde. Il a une barbe blanche. Ne tremble pas.", "evil"],
+    ["Keur keur si c'est bon, charbon sinon.", "heart"],
+    ["Ne regarde pas le sapin, regarde la question.", "side"],
+    ["Cinquante-cinquante ? Même pas pour Noël.", "stop"],
+    ["Sourire, on tourne le spécial Noël !", "cool"],
+    ["Bonne réponse ! C'est mieux qu'un cadeau.", "win"],
+    ["Mauvaise réponse ? Du charbon.", "surprise"],
+    ["Un appel à un ami ? Il réveillonne sûrement.", "cup"],
+    ["Pas de panique, c'est juste la télé de Noël.", "shush"],
+    ["Ici, on joue pour les Kafpoints. Et pour la bûche.", "money"],
+    ["Mes lunettes ne mentent jamais. Mon bonnet non plus.", "cool"],
+    ["Pose ton doigt sur le buzzer, pas dans la bûche.", "think"],
+    ["Plus qu'une question et c'est le plus beau des cadeaux.", "idea"],
+    ["Silence, ça va être beau. Comme une nuit de Noël.", "headset"],
+  ]);
   // Les répliques défilent par paquets mélangés (même ordre chez tous) : aucune ne revient deux fois de suite.
   const lineOf = (n) => {
     const deck = (k) => {

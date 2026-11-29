@@ -230,12 +230,17 @@
   const DOC_PERIOD = 80;
   const DOOR = { x: 550, y: 441, w: 82, h: 177 };
   const DOC_SPOT = 500;
-  const DOC_LINES = ["Suivant. Dans une heure.", "Respirez. Pas trop.", "La chaleur, ça tue. Moi, je soigne.", "Patience. C'est dans le nom.",
+  const DOC_LINES = window.WorldMaps.noel(["Suivant. Dans une heure.", "Respirez. Pas trop.", "La chaleur, ça tue. Moi, je soigne.", "Patience. C'est dans le nom.",
     "Ne mourez pas sur mon porche.", "Une saignée, peut-être.", "Tirez la langue. Rangez-la.", "Ça, c'est le whisky. Ça, c'est le remède. Même bouteille.",
     "J'ai fait mes études. Par correspondance.", "Toussez. Plus fort. Voilà, vous êtes guéri.", "Le prochain qui saigne sur mes planches les cire.",
     "Une pipe, et je reviens. Ne mourez pas d'ici là.", "Votre cas m'intéresse. Un peu.", "Vous, je vous garde pour la fin.",
     "La scie ? Pour le bois. En général.", "Mon diplôme est encadré. Quelque part.", "Le désert soigne tout. Ou il vous enterre.",
-    "Trois gouttes, pas quatre. Quatre, c'est la fin.", "On ne se plaint pas, on attend."];
+    "Trois gouttes, pas quatre. Quatre, c'est la fin.", "On ne se plaint pas, on attend."], ["Suivant. Le Père Noël attendra aussi.", "Respirez. De l'air chaud, c'est tout ce qu'on a.", "Un rhume ? Ici ? Par quarante degrés ?", "Patience. Même à Noël.",
+    "Ne mourez pas sur mon porche. Pas pendant les fêtes.", "Une dinde ? Non. Une saignée.", "Tirez la langue. Il y a de la bûche dessus.", "Ça, c'est le vin chaud. Ça, c'est le remède. Même bouteille.",
+    "Une indigestion de chocolat. Le mal du siècle.", "Toussez. Plus fort. Joyeux Noël, vous êtes guéri.", "Le cactus a des boules. Ne lui en parlez pas.",
+    "Une pipe, et je reviens. Gardez le sapin.", "Mon cadeau ? Une scie neuve. J'étais sage.", "Vous, je vous garde pour le réveillon.",
+    "Le bonnet ? Il tient chaud. Ici, c'est un problème.", "La neige ? Jamais vue. On m'a raconté.", "Le désert ne fête rien. Moi, si. Un peu.",
+    "Trois gouttes de vin chaud, pas quatre.", "On ne se plaint pas, on déballe."]);
   function doctorAt(t) {
     const local = ((t % DOC_PERIOD) + DOC_PERIOD) % DOC_PERIOD;
     // Couché : il ne sort plus fumer (décidé au début de chaque sortie : il ne disparaît pas sur le porche).
@@ -270,9 +275,11 @@
   const COW_PERIOD = 55;
   const COW_PATH = [[-80, 880, 0], [820, 846, 4, "Howdy."], [1760, 866, 0]];
   const COW_SPEED = 95;
-  const COW_LINES = ["Howdy.", "Belle journée pour mourir de soif.", "Le doc est là ?", "J'ai vu un tatou. Gros comme un chien.", "On m'a parlé d'un erg.",
+  const COW_LINES = window.WorldMaps.noel(["Howdy.", "Belle journée pour mourir de soif.", "Le doc est là ?", "J'ai vu un tatou. Gros comme un chien.", "On m'a parlé d'un erg.",
     "Rien à voir ici. Circulez.", "Mon cheval est parti. Il avait raison.", "Le train ? Il passe. Parfois.", "Tu as vu l'affiche ? Pas moi.",
-    "Le shérif dort. Moi je marche.", "Mes éperons, c'est pour la musique.", "Il fait chaud. Comme hier. Comme demain.", "J'ai perdu mon chapeau. Non, il est là."];
+    "Le shérif dort. Moi je marche.", "Mes éperons, c'est pour la musique.", "Il fait chaud. Comme hier. Comme demain.", "J'ai perdu mon chapeau. Non, il est là."], ["Howdy. Et joyeux Noël.", "Belle journée pour un Noël sans neige.", "Le doc vend du vin chaud ?", "J'ai vu un tatou avec un bonnet rouge.", "Il paraît qu'il neige, au nord. Menteurs.",
+    "Rien à voir ici. Sauf le cactus décoré.", "Mon cheval veut un traîneau. Je lui ai dit non.", "Le train de Noël ? Il passe. Parfois.", "Le Père Noël, il est recherché ? Il entre chez les gens.",
+    "Le shérif a mis une guirlande à sa cellule.", "Mes éperons font grelot, ce mois-ci.", "Il fait chaud. Même à Noël. Surtout à Noël.", "J'ai mis mon chapeau sur le sapin. Il n'y a pas de sapin."]);
   function cowboyAt(t) {
     const local = ((t + 13) % COW_PERIOD + COW_PERIOD) % COW_PERIOD;
     const lap = Math.floor((t + 13) / COW_PERIOD);
@@ -388,11 +395,11 @@
       case "patient":
         if (PATIENT.dozing) {
           PATIENT.wokeAt = t;
-          say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, pick(["Hein ?… Laisse-moi dormir.", "Zzz… Docteur ?…", "Je dormais. Enfin, j'essayais."], person, t), t, { dur: 2.6 });
+          say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, pick(window.WorldMaps.noel(["Hein ?… Laisse-moi dormir.", "Zzz… Docteur ?…", "Je dormais. Enfin, j'essayais."], ["Hein ?… C'est Noël ? Laisse-moi dormir.", "Zzz… Père Noël ?…", "Je dormais. Je rêvais de neige."]), person, t), t, { dur: 2.6 });
           return;
         }
         sfx("gemissement", PATIENT_AT.x, PATIENT_AT.y, 0.8);
-        say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, pick(["Fais la queue.", "Tu es là pour quoi, toi ?", "J'étais là avant.", "Ne me touche pas. Tout fait mal.", "Il paraît qu'il a fait médecine. Par correspondance."], person, t), t, { dur: 2.6 });
+        say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, pick(window.WorldMaps.noel(["Fais la queue.", "Tu es là pour quoi, toi ?", "J'étais là avant.", "Ne me touche pas. Tout fait mal.", "Il paraît qu'il a fait médecine. Par correspondance."], ["Fais la queue. Même à Noël.", "Tu es là pour quoi, toi ? Indigestion de bûche ?", "J'étais là avant. Depuis le réveillon.", "Ne me touche pas. Tout fait mal. Même le bonnet.", "Il paraît qu'il soigne au vin chaud."]), person, t), t, { dur: 2.6 });
         return;
       case "lanterne":
         fx.lantern = t;
@@ -457,7 +464,7 @@
     if (ground === benchLeft) {
       sfx("thunk", x, 578, 0.3);
       if (PATIENT.dozing) PATIENT.wokeAt = t + 0.4;
-      const lines = PATIENT.dozing ? ["Mmh… doucement, le banc.", "Je dormais.", "Chut. Il dort, lui aussi."] : ["Il y a de la place. À peine.", "Tu attends le doc, toi aussi ?", "Pousse-toi un peu."];
+      const lines = PATIENT.dozing ? window.WorldMaps.noel(["Mmh… doucement, le banc.", "Je dormais.", "Chut. Il dort, lui aussi."], ["Mmh… doucement, le banc.", "Je dormais. Le Père Noël est passé ?", "Chut. Il dort, lui aussi. Avec son bonnet."]) : window.WorldMaps.noel(["Il y a de la place. À peine.", "Tu attends le doc, toi aussi ?", "Pousse-toi un peu."], ["Il y a de la place. À peine. C'est Noël.", "Tu attends le doc, toi aussi ? Moi, c'est le chocolat.", "Pousse-toi un peu. J'ai mes cadeaux."]);
       say("patient", PATIENT_AT.x, PATIENT_AT.y - 110, pick(lines, person, t), t + 0.4, { dur: 2.4 });
     } else if (ground === benchRight) {
       sfx("thunk", x, 578, 0.3);
