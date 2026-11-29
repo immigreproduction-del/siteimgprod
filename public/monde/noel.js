@@ -87,8 +87,7 @@
     armaville: [{ at: [[212, 386], [420, 384], [620, 384], [812, 386]] }, { at: [[468, 178], [640, 186], [810, 198]] }],
     // La gare d'Armadillo : sous l'auvent du porche, et sur la passerelle du château d'eau.
     armagare: [{ at: [[190, 318], [320, 322], [450, 322], [575, 322], [700, 318]] }, { at: [[980, 236], [1100, 240], [1230, 236]] }],
-    // Le Pied des pistes : le long du toit de la boutique, sous l'abri, et sur la rambarde du quai du télésiège.
-    pistes: [{ at: [[548, 404], [650, 335], [750, 272], [850, 338], [958, 410]] }, { at: [[985, 480], [1080, 486], [1180, 480]] }, { at: [[90, 388], [300, 392], [540, 388]] }],
+    // Le Pied des pistes a sa version de Noël dessinée (pistes.js) : ses guirlandes sont dans l'image.
     // La Station : sous le bord du grand toit, et le long de la rambarde du balcon.
     station: [{ at: [[40, 335], [180, 262], [330, 190], [480, 262], [625, 340]] }, { at: [[30, 388], [170, 394], [310, 388], [450, 394], [590, 388]] }],
     // Les Pistes : le toit du poste de secours, et le balcon du chalet du haut.
@@ -118,7 +117,7 @@
     sahara: { melt: [140, 300] },
     armaville: { melt: [170, 380] },
     armagare: { melt: [170, 380] },
-    pistes: { snowy: true },
+    pistes: {},   // la neige est déjà dans son image de Noël : seulement celle qui tombe
     sommet: { snowy: true },
     station: { snowy: true, snow: false },
     piste: { snowy: true, snow: false },
@@ -595,9 +594,8 @@
       wreath(ctx, 622, 360, 24, t);
       hatOn(ctx, 1097, 88, 46, -0.1, t);
     },
-    // Le Pied des pistes : une couronne sur la porte de la boutique, un bonnet sur la cabine du perchman.
+    // Le Pied des pistes (le reste est dans son dessin de Noël) : un bonnet sur la cabine du perchman.
     pistes: (ctx, t) => {
-      wreath(ctx, 628, 500, 12, t);
       hatOn(ctx, 492, 282, 40, 0.08, t);
     },
     // La Station : une couronne sur la porte du chalet, un bonnet sur le réverbère.

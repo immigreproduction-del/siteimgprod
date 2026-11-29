@@ -1186,7 +1186,63 @@
   // ---------- Le décor ----------
 
   function paintSky() {}
+  // ---------- Noël : le Pied des pistes décoré, dessiné ----------
+  // À Noël (Fete.season), le Pied des pistes a son propre dessin (pistes-noel.webp), calé sur celui de l'année :
+  // ampoules le long du toit de la boutique, couronnes, guirlandes sur le quai, la clôture et le poteau, la neige
+  // partout. Les sièges peints du télésiège y sont effacés (le code dessine ceux qui bougent) ; rail-deck-noel et
+  // rail-stairs-noel reprennent les rambardes du dessin de Noël. La nuit, les ampoules (guirlandes-noel.webp,
+  // chacune détourée en disque doux) restent allumées. L'image change en cours de route si la saison change.
+  const SRC = {
+    decor: ["/assets/monde/pistes/pistes.webp?v=1", "/assets/monde/pistes/pistes-noel.webp?v=1"],
+    railDeck: ["/assets/monde/pistes/rail-deck.webp?v=1", "/assets/monde/pistes/rail-deck-noel.webp?v=1"],
+    railStairs: ["/assets/monde/pistes/rail-stairs.webp?v=1", "/assets/monde/pistes/rail-stairs-noel.webp?v=1"],
+  };
+  const LAYERS = Object.keys(SRC);
+  const GARLAND_SRC = "/assets/monde/pistes/guirlandes-noel.webp?v=1";
+  const wantNoel = () => window.WorldFete?.season?.() === "noel";
+  const isNoelImage = (image) => /-noel/.test(image?.src || "");
+  let swapping = false;
+  let swapFailed = -Infinity;
+  function seasonSync() {
+    const want = wantNoel();
+    const image = img().decor;
+    if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
+    swapping = true;
+    const load = (src) => new Promise((resolve, reject) => {
+      const next = new Image();
+      next.onload = () => resolve(next);
+      next.onerror = reject;
+      next.src = src;
+    });
+    const k = want ? 1 : 0;
+    Promise.all(LAYERS.map((key) => load(SRC[key][k]))).then((images) => {
+      swapping = false;
+      const map = Maps.pistes;
+      if (!map.img || wantNoel() !== want) return;
+      LAYERS.forEach((key, i) => (map.img[key] = images[i]));
+      panes = null;
+      window.dispatchEvent(new Event("monde:repaint"));
+    }, () => {
+      swapping = false;
+      swapFailed = performance.now();
+    });
+  }
+  let garlandImage = null;
+  function garlandLights(ctx, t, night) {
+    if (night < 0.02 || !isNoelImage(img().decor)) return;
+    if (!garlandImage) {
+      garlandImage = new Image();
+      garlandImage.src = GARLAND_SRC;
+    }
+    if (!garlandImage.complete || !garlandImage.naturalWidth) return;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, night * 1.3) * (0.9 + 0.1 * Math.sin(t * 1.7));
+    ctx.drawImage(garlandImage, 0, 0, W, H);
+    ctx.restore();
+  }
+
   function paintBack(ctx) {
+    seasonSync();
     const image = img().decor;
     if (!image) {
       ctx.fillStyle = "#e8eefc";
@@ -1370,6 +1426,7 @@
     ctx.restore();
   }
   function animateLight(ctx, t, sky) {
+    garlandLights(ctx, t, lampsOn(sky.light));
     const on = lampsOn(sky.light) * awake();
     if (on > 0.01) {
       const lights = img().lights;
@@ -1435,11 +1492,8 @@
     steps: (b) => (SNOWY.has(b.ground) ? "snow" : null),
     name: "Le Pied des pistes",
     art: {
-      decor: "/assets/monde/pistes/pistes.webp?v=1",
       chair: "/assets/monde/pistes/telesiege.webp?v=1",
       lights: "/assets/monde/pistes/lumieres.webp?v=2",
-      railDeck: "/assets/monde/pistes/rail-deck.webp?v=1",
-      railStairs: "/assets/monde/pistes/rail-stairs.webp?v=1",
     },
     spawn: { x: 1200, y: GROUND_Y - 2, d: -1 },
     surfaces,
@@ -1462,5 +1516,15 @@
     hideFront,
     animateLight,
     leave,
+  });
+  // Les images, relues à chaque chargement : le Pied des pistes de l'année ou celui de Noël.
+  Object.defineProperty(Maps.pistes, "art", {
+    enumerable: true,
+    configurable: true,
+    get: () => ({
+      ...Object.fromEntries(LAYERS.map((key) => [key, SRC[key][wantNoel() ? 1 : 0]])),
+      chair: "/assets/monde/pistes/telesiege.webp?v=1",
+      lights: "/assets/monde/pistes/lumieres.webp?v=2",
+    }),
   });
 })();
