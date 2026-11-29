@@ -488,6 +488,192 @@
     g.restore();
   }
 
+
+  // ---------- Noël ----------
+  const noel = () => window.WorldFete?.season?.() === "noel";
+  // Une boule de fourrure blanche (pompon, bord de bonnet) : des bosses autour d'un disque, ombrée en bas à droite.
+  function fluff(g, x, y, r, ink) {
+    const path = () => {
+      g.beginPath();
+      for (let i = 0; i < 11; i += 1) {
+        const a = (i / 11) * TAU;
+        g.moveTo(x + Math.cos(a) * r * 0.74 + r * 0.38, y + Math.sin(a) * r * 0.74);
+        g.arc(x + Math.cos(a) * r * 0.74, y + Math.sin(a) * r * 0.74, r * 0.38, 0, TAU);
+      }
+      g.moveTo(x + r * 0.85, y);
+      g.arc(x, y, r * 0.85, 0, TAU);
+    };
+    path();
+    g.lineWidth = 2.4;
+    g.strokeStyle = ink;
+    g.stroke();
+    const fur = g.createRadialGradient(x - r * 0.35, y - r * 0.4, 0, x, y, r * 1.1);
+    fur.addColorStop(0, "#ffffff");
+    fur.addColorStop(0.6, "#f6f1ea");
+    fur.addColorStop(1, "#d9d2e6");
+    g.fillStyle = fur;
+    path();
+    g.fill();
+  }
+  // Le bord de fourrure d'un bonnet, le long d'une courbe (a, c, b : début, point de contrôle, fin), épaisseur w.
+  function furBand(g, a, c, b, w, ink) {
+    const at = (k) => [
+      (1 - k) * (1 - k) * a[0] + 2 * k * (1 - k) * c[0] + k * k * b[0],
+      (1 - k) * (1 - k) * a[1] + 2 * k * (1 - k) * c[1] + k * k * b[1],
+    ];
+    const n = 9;
+    const bumps = () => {
+      g.beginPath();
+      for (let i = 0; i <= n; i += 1) {
+        const [x, y] = at(i / n);
+        const rr = w * (0.56 + (i % 2) * 0.07);
+        g.moveTo(x + rr, y);
+        g.arc(x, y, rr, 0, TAU);
+      }
+    };
+    g.save();
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    bumps();
+    g.lineWidth = 4.8;
+    g.strokeStyle = ink;
+    g.stroke();
+    g.beginPath();
+    g.moveTo(...a);
+    g.quadraticCurveTo(...c, ...b);
+    g.lineWidth = w * 1.1 + 4.8;
+    g.stroke();
+    g.fillStyle = "#f7f2ec";
+    bumps();
+    g.fill();
+    g.beginPath();
+    g.moveTo(...a);
+    g.quadraticCurveTo(...c, ...b);
+    g.lineWidth = w * 1.1;
+    g.strokeStyle = "#f7f2ec";
+    g.stroke();
+    // L'ombre du bas de la fourrure, et quelques mèches.
+    g.save();
+    bumps();
+    g.clip();
+    g.beginPath();
+    g.moveTo(a[0], a[1] + w * 0.45);
+    g.quadraticCurveTo(c[0], c[1] + w * 0.45, b[0], b[1] + w * 0.45);
+    g.lineWidth = w * 0.5;
+    g.strokeStyle = "rgba(170, 160, 200, .45)";
+    g.stroke();
+    g.restore();
+    g.strokeStyle = "rgba(190, 180, 215, .9)";
+    g.lineWidth = 1.2;
+    for (let i = 1; i < n; i += 2) {
+      const [x, y] = at(i / n + 0.03);
+      g.beginPath();
+      g.moveTo(x - w * 0.2, y - w * 0.15);
+      g.quadraticCurveTo(x, y + w * 0.05, x + w * 0.05, y + w * 0.3);
+      g.stroke();
+    }
+    g.restore();
+  }
+  // Un brin de houx : deux feuilles dentelées et trois baies.
+  function holly(g, x, y, k, rot, ink) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+    g.scale(k, k);
+    g.lineJoin = "round";
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      g.rotate(-0.35);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.quadraticCurveTo(3, -4.5, 5.5, -3.2);
+      g.quadraticCurveTo(7, -6.2, 9.5, -4.8);
+      g.quadraticCurveTo(11.5, -7, 14.5, -5);
+      g.quadraticCurveTo(15, -2.5, 17, -0.8);
+      g.quadraticCurveTo(14, 1.2, 12.5, 3.4);
+      g.quadraticCurveTo(10, 2.2, 8.2, 4.2);
+      g.quadraticCurveTo(6, 2.6, 4, 3.8);
+      g.quadraticCurveTo(2.6, 1.4, 0, 0);
+      g.closePath();
+      const leaf = g.createLinearGradient(0, -6, 0, 4);
+      leaf.addColorStop(0, "#4fb35a");
+      leaf.addColorStop(1, "#1d6b34");
+      g.fillStyle = leaf;
+      g.fill();
+      g.lineWidth = 1.8;
+      g.strokeStyle = ink;
+      g.stroke();
+      g.beginPath();
+      g.moveTo(1.5, -0.2);
+      g.quadraticCurveTo(8, -1.6, 15, -1.2);
+      g.lineWidth = 0.9;
+      g.strokeStyle = "rgba(200, 255, 190, .7)";
+      g.stroke();
+      g.restore();
+    }
+    for (const [bx, by] of [[-2.4, -1.6], [2.4, -1.8], [0, 1.6]]) {
+      g.beginPath();
+      g.arc(bx, by, 2.7, 0, TAU);
+      g.fillStyle = "#e0233a";
+      g.fill();
+      g.lineWidth = 1.5;
+      g.strokeStyle = ink;
+      g.stroke();
+      g.beginPath();
+      g.arc(bx - 0.9, by - 0.9, 0.85, 0, TAU);
+      g.fillStyle = "rgba(255, 255, 255, .85)";
+      g.fill();
+    }
+    g.restore();
+  }
+  // Le bonnet de Père Noël du soleil, posé de travers sur le haut du disque, la pointe qui retombe à droite.
+  function sunSantaHat(g) {
+    g.lineJoin = "round";
+    g.lineCap = "round";
+    const body = () => {
+      g.beginPath();
+      g.moveTo(-31, -17);
+      g.bezierCurveTo(-30, -44, -14, -66, 10, -70);
+      g.bezierCurveTo(30, -73, 46, -64, 54, -44);
+      g.bezierCurveTo(49, -48, 44, -53, 36, -55);
+      g.bezierCurveTo(32, -46, 31, -36, 30, -25);
+      g.closePath();
+    };
+    body();
+    const red = g.createLinearGradient(-30, -70, 30, -18);
+    red.addColorStop(0, "#ff5a5f");
+    red.addColorStop(0.5, "#dd1f30");
+    red.addColorStop(1, "#8f0f1f");
+    g.fillStyle = red;
+    g.fill();
+    g.save();
+    g.clip();
+    // Le pli de la pointe qui retombe, et un reflet de velours.
+    g.fillStyle = "rgba(90, 0, 20, .35)";
+    g.beginPath();
+    g.moveTo(36, -55);
+    g.bezierCurveTo(40, -62, 30, -68, 18, -66);
+    g.bezierCurveTo(30, -60, 34, -52, 31, -30);
+    g.lineTo(40, -30);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "rgba(255, 190, 190, .55)";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(-22, -26);
+    g.bezierCurveTo(-20, -44, -10, -58, 6, -63);
+    g.stroke();
+    g.restore();
+    body();
+    g.lineWidth = 2.6;
+    g.strokeStyle = INK;
+    g.stroke();
+    furBand(g, [-33, -15], [-2, -35], [32, -24], 9, INK);
+    fluff(g, 55, -42, 9.5, INK);
+    holly(g, -20, -27, 0.78, -0.25, INK);
+  }
+
   const SUN_R = 31;
   // Un verre des lunettes (side : -1 gauche, 1 droite), en forme d'aviateur.
   function lensPath(g, side) {
@@ -671,6 +857,15 @@
     const breath = 1 + Math.sin(t * 1.3) * 0.025;
     ctx.save();
     ctx.translate(x, y);
+    // À Noël, son bonnet de Père Noël par-dessus tout, flammes comprises : dessiné avant elles (il respire avec le disque).
+    if (noel()) {
+      const hat = Ink.sprite(ctx, "sky-sun2-noel", 200, 200, (g) => { g.translate(100, 110); sunSantaHat(g); });
+      ctx.save();
+      ctx.scale(breath, breath);
+      ctx.rotate(Math.sin(t * 0.9) * 0.025);
+      ctx.drawImage(hat, -100, -110, 200, 200);
+      ctx.restore();
+    }
     // L'éclat sur les verres (par-dessus tout : dessiné en premier).
     const sweep = (t % 7) / 0.9;
     if (sweep < 1) {
@@ -829,6 +1024,60 @@
     g.fill();
     g.restore();
   }
+
+  // À Noël, son bonnet de nuit devient rouge à flocons, bordé de fourrure, avec un brin de houx.
+  function noelNightcap(g) {
+    const r = MOON_R;
+    const ink = "rgba(70, 14, 34, .95)";
+    g.save();
+    g.lineJoin = "round";
+    g.lineCap = "round";
+    const body = () => {
+      g.beginPath();
+      g.moveTo(-r * 0.92, -r * 0.42);
+      g.quadraticCurveTo(-r * 0.55, -r * 1.55, r * 0.35, -r * 1.25);
+      g.quadraticCurveTo(r * 1.1, -r * 1.0, r * 1.25, -r * 0.2);
+      g.quadraticCurveTo(r * 0.9, -r * 0.75, r * 0.55, -r * 0.82);
+      g.quadraticCurveTo(0, -r * 0.82, -r * 0.92, -r * 0.42);
+      g.closePath();
+    };
+    body();
+    const red = g.createLinearGradient(-r, -r * 1.5, r, -r * 0.3);
+    red.addColorStop(0, "#ff5d63");
+    red.addColorStop(0.55, "#d61f31");
+    red.addColorStop(1, "#8c1020");
+    g.fillStyle = red;
+    g.fill();
+    g.save();
+    g.clip();
+    // Des petits flocons blancs, et le reflet du velours.
+    g.strokeStyle = "rgba(255, 250, 250, .9)";
+    g.lineWidth = 1.1;
+    for (const [fx, fy, fs] of [[-r * 0.38, -r * 1.02, 3], [r * 0.28, -r * 1.08, 2.4], [r * 0.82, -r * 0.6, 2.1]]) {
+      g.beginPath();
+      for (let i = 0; i < 3; i += 1) {
+        const a = (i * Math.PI) / 3 + 0.3;
+        g.moveTo(fx - Math.cos(a) * fs, fy - Math.sin(a) * fs);
+        g.lineTo(fx + Math.cos(a) * fs, fy + Math.sin(a) * fs);
+      }
+      g.stroke();
+    }
+    g.strokeStyle = "rgba(255, 200, 200, .5)";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(-r * 0.62, -r * 0.7);
+    g.quadraticCurveTo(-r * 0.45, -r * 1.25, r * 0.1, -r * 1.3);
+    g.stroke();
+    g.restore();
+    body();
+    g.lineWidth = 2.4;
+    g.strokeStyle = ink;
+    g.stroke();
+    furBand(g, [-r * 0.98, -r * 0.32], [-r * 0.2, -r * 1.02], [r * 0.64, -r * 0.72], 6.4, ink);
+    fluff(g, r * 1.27, -r * 0.13, 6.6, ink);
+    holly(g, -r * 0.62, -r * 0.62, 0.6, -0.5, ink);
+    g.restore();
+  }
   // La part non éclairée : demi-disque côté sombre + terminateur en ellipse, au bord adouci, en lumière cendrée.
   function phaseShadow(g, r, phase) {
     const k = Math.cos(phase * TAU);
@@ -852,7 +1101,8 @@
     const shown = smooth(0.15, 0.6, 1 - s.light);
     if (shown < 0.02) return;
     const step = Math.round(s.phase * 50);
-    const body = Ink.sprite(ctx, `sky-moon2-${step}`, 100, 100, (g) => {
+    const xmas = noel();
+    const body = Ink.sprite(ctx, `sky-moon2-${step}${xmas ? "-noel" : ""}`, 100, 100, (g) => {
       // Le disque et son visage, l'ombre de la phase sur le disque seulement, puis le bonnet par-dessus.
       const ratio = g.getTransform().a;
       const disc = document.createElement("canvas");
@@ -864,7 +1114,8 @@
       phaseShadow(d, r + 1.5, step / 50);
       g.drawImage(disc, 0, 0, 100, 100);
       g.translate(50, 54);
-      nightcap(g);
+      if (xmas) noelNightcap(g);
+      else nightcap(g);
     });
     const bob = Math.sin(t * 0.6) * 2;
     const tilt = Math.sin(t * 0.35) * 0.05;
