@@ -737,7 +737,7 @@
       ctx.fillStyle = sh; ctx.fillRect(0, -52, 22, 58);
       ctx.restore();
       ghostPath(ctx, t, trail, speedW); ctx.lineWidth = 1.2; ctx.strokeStyle = alpha(tint(col, -0.35), 0.9); ctx.stroke();
-      coat(ctx, s, { clip: (c) => ghostPath(c, t, trail, speedW), x: 0.5, y: -23.5, w: 15.6, f: 8, sag: 2.4, y1: -8, u: 1 });
+      coat(ctx, s, { clip: (c) => ghostPath(c, t, trail, speedW), x: 0.5, y: -23.5, w: 15.6, f: 8, sag: 2.4, y1: -8, u: 1, hem: 3.2 });
       gear().strap(ctx, s, [-14.5, -31.5, -5, -28, 3, -22.5, 8, -19, 4.5, -16, -1, -13, -13.5, -13.5], 2.3);
       const F = face(ctx, s, H.E, {
         kind: "ghost", lid: s.lid, skin: tint(col, 0.66), look: [s.gaze[0] * 0.6, s.gaze[1]], closed: s.sleep,
@@ -1253,7 +1253,7 @@
       ctx.lineWidth = 0.8; ctx.strokeStyle = tint(col, -0.45); ctx.stroke();
       for (const [x, y] of [[-7.4, -28.8], [7.4, -28.8]]) spot(ctx, x, y, 0.8, 0.8, tint(metal, -0.2));
       ball(ctx, Math.sin(t * 3) > 0 ? "#ff5c8a" : "#7a2440", 4.5, -19.6, 1.6, 1.6, 0, 0.8);
-      coat(ctx, s, { clip: (c) => { c.beginPath(); c.roundRect(-9.5, -31, 19, 15, 4.5); }, x: 0, y: -30.4, w: 9.4, f: 3.6, sag: 1.2, y1: -16.8, u: 0.72, neck: { x: 0, y: -32.4, w: 8.8, f: 3.6, u: 0.78 } });
+      coat(ctx, s, { clip: (c) => { c.beginPath(); c.roundRect(-9.5, -31, 19, 15, 4.5); }, x: 0, y: -30.4, w: 9.4, f: 3.6, sag: 1.2, y1: -16.8, u: 0.72, hem: 2, neck: { x: 0, y: -32.4, w: 8.8, f: 3.6, u: 0.78 } });
       gear().strap(ctx, s, [-9.8, -30.2, -3.5, -32, -1.6, -28, -0.8, -23, -1.4, -18.2, -5, -16.4, -9.4, -18], 2.4);
       ctx.beginPath(); ctx.roundRect(-2, -34.5, 4, 4.5, 1); ctx.fillStyle = gloss(ctx, metal, 0, -32, 3); ctx.fill(); edge(ctx, metal, 1);
       gear().neck(ctx, s, { x: 0, y: -30.8, w: 10.5, f: 3.6, sag: 1.4, u: 0.95, clip: (c) => { c.beginPath(); c.roundRect(-9.5, -31.6, 19, 15.6, 4.5); } });   // sur ses « épaules » : le haut du châssis

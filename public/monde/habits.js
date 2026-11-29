@@ -39,7 +39,9 @@
   // Chaque perso a sa coupe : les chats (le Minou, Mochi) ont des oreilles tricotées, le Bidule son antenne qui sort du
   // bonnet ; les persos de l'œuf (vus de face, le crâne en pointe) l'ont plus petit et enfoncé, symétrique.
   // Le Petit gris (9) a de grands yeux tout en haut : son bonnet reste plus haut.
-  const FIT = { 4: { cat: true }, 6: { robot: true }, 7: { cat: true }, 9: { k: 0.74, dy: 1.6 } };
+  // ear : de combien les oreillettes et les cache-oreilles s'écartent (vers l'arrière de profil, vers l'extérieur de face)
+  // pour ne pas cacher un œil ou l'écran.
+  const FIT = { 4: { cat: true }, 6: { robot: true, ear: -4 }, 7: { cat: true, ear: -3.4 }, 9: { k: 0.74, dy: 1.6, ear: 5.5 } };
   const EGG_FIT = { k: 0.75, dy: 7 };
   function headFrame(ctx, H, p, draw) {
     const fit = { ...(H.front ? EGG_FIT : null), ...FIT[p], front: Boolean(H.front) };
@@ -211,25 +213,42 @@
     "bonnet-long"(ctx, o, w, t, run, fit) {
       const color = o.hatColor;
       const sway = Math.sin(t * 2.4) * 1.6 - run * 3;
-      ctx.beginPath();
-      ctx.moveTo(-w, 4);
-      ctx.bezierCurveTo(-w - 1, -8, -6, -15, 2, -15);
-      ctx.bezierCurveTo(-6 + sway, -22, -18 + sway, -20, -22 + sway, -6);
-      ctx.lineTo(-19 + sway, -6.5);
-      ctx.bezierCurveTo(-15 + sway, -14, -6, -11, w * 0.4, -12);
-      ctx.bezierCurveTo(w + 1, -9, w + 0.8, -4, w + 0.4, 4);
-      ctx.closePath();
+      const lift = run * 2.4;
+      const tip = [-22 + sway, -3.5 - lift];
+      // Une seule pièce : la calotte, puis la pointe molle qui part du sommet, retombe derrière et revient sous elle.
+      const shape = () => {
+        ctx.beginPath();
+        ctx.moveTo(w + 0.4, 4);
+        ctx.bezierCurveTo(w + 0.9, -6, w * 0.55, -15.6, -1, -15.8);
+        ctx.bezierCurveTo(-10, -16.2, -18 + sway, -13 - lift, tip[0], tip[1]);
+        ctx.bezierCurveTo(-17 + sway * 0.6, -6.5 - lift * 0.6, -12, -9.5, -w + 0.6, -5.5);
+        ctx.bezierCurveTo(-w - 0.7, -2.5, -w - 0.5, 1.2, -w, 4);
+        ctx.closePath();
+      };
+      shape();
       ctx.fillStyle = knit(ctx, w, color, shade(color, 0.3), shade(color, -0.35));
       ctx.fill();
-      ink(ctx, 1.3);
-      ctx.strokeStyle = "rgba(0, 0, 0, .18)";
-      ctx.lineWidth = 0.8;
+      ctx.save();
+      ctx.clip();
+      // L'ombre sous la pointe, là où elle retombe sur la calotte, et un reflet le long du dessus.
+      ctx.strokeStyle = "rgba(0, 0, 0, .2)";
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(-6, -8);
-      ctx.quadraticCurveTo(-12 + sway, -14, -19 + sway, -8);
+      ctx.moveTo(-w + 0.4, -4.6);
+      ctx.bezierCurveTo(-12, -8.4, -16 + sway * 0.6, -5.8 - lift * 0.6, tip[0] + 1, tip[1] + 0.5);
       ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 255, 255, .22)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.4, -12.8);
+      ctx.bezierCurveTo(-4, -14.6, -12, -14, -16 + sway, -9 - lift);
+      ctx.stroke();
+      ribs(ctx, w);
+      ctx.restore();
+      shape();
+      ink(ctx, 1.3);
       cuff(ctx, w, o.hatColor2 || WOOL, fit);
-      pompon(ctx, -21 + sway, -4.5, 3.6, o.pom || WOOL);
+      pompon(ctx, tip[0], tip[1] + 0.6, 3.8, o.pom || WOOL);
     },
     // La chapka : de la fourrure tout autour, le dessus en cuir, les oreillettes qui pendent.
     chapka(ctx, o, w, t, run, fit) {
@@ -239,7 +258,7 @@
       // Les oreillettes, sur les oreilles : de profil, une seule (l'autre est cachée par la tête) ; de face, les deux.
       for (const side of fit?.front ? [-1, 1] : [-1]) {
         ctx.beginPath();
-        const fx = fit?.front ? side * (w + 2.4) : -w + 2;
+        const fx = fit?.front ? side * (w + 2.4 + (fit.ear || 0)) : -w + 2 + (fit?.ear || 0);
         ctx.ellipse(fx, 9 + flap * side, fit?.front ? 3.8 : 4.6, fit?.front ? 7 : 8, -0.15 * side, 0, TAU);
         ctx.fillStyle = fur;
         ctx.fill();
@@ -378,17 +397,18 @@
     // l'autre est derrière la tête : elle ne cache plus les yeux).
     "cache-oreilles"(ctx, o, w, t, run, fit) {
       const front = fit?.front;
+      const e = fit?.ear || 0;
+      const mx = front ? w + 3 + e : -w + 2 + e;
       ctx.beginPath();
-      ctx.moveTo(-w + 2, 9);
-      if (front) { ctx.moveTo(-w - 3, 9); ctx.bezierCurveTo(-w - 2, -9, w + 2, -9, w + 3, 9); }
-      else ctx.bezierCurveTo(-w, -5, w * 0.1, -4.2, w * 0.45, -0.6);
+      if (front) { ctx.moveTo(-mx, 9); ctx.bezierCurveTo(-mx + 1, -9, mx - 1, -9, mx, 9); }
+      else { ctx.moveTo(mx, 9); ctx.bezierCurveTo(mx - 2, -5, w * 0.1, -4.2, w * 0.45, -0.6); }
       ctx.lineWidth = 3.2;
       ctx.strokeStyle = INK;
       ctx.stroke();
       ctx.lineWidth = 1.6;
       ctx.strokeStyle = o.hatColor2 || "#c0c4cc";
       ctx.stroke();
-      for (const [x, r] of front ? [[-w - 3, 5], [w + 3, 5]] : [[-w + 2, 5.6]]) {
+      for (const [x, r] of front ? [[-mx, 5], [mx, 5]] : [[mx, 5.6]]) {
         ctx.beginPath();
         for (let i = 0; i < 10; i += 1) {
           const a = (i / 10) * TAU;
@@ -407,7 +427,7 @@
       }
     },
   };
-  // Les lunettes de ski, relevées sur le front (par-dessus le bonnet).
+  // Les lunettes de ski, relevées sur le front, par-dessus un bonnet (repère de la tête).
   function goggles(ctx, o, w) {
     ctx.beginPath();
     ctx.moveTo(-w - 0.5, -1);
@@ -418,9 +438,13 @@
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = "#2b2f3a";
     ctx.stroke();
+    lens(ctx, o, w * 0.05, -6.4, w * 0.95, 6.6);
+  }
+  // Le verre : un écran arrondi en dégradé, son reflet.
+  function lens(ctx, o, x, y, lw, lh) {
     ctx.beginPath();
-    ctx.roundRect(w * 0.05, -6.4, w * 0.95, 6.6, 3);
-    const g = ctx.createLinearGradient(w * 0.05, -6, w, 0);
+    ctx.roundRect(x, y, lw, lh, Math.min(3, lh / 2));
+    const g = ctx.createLinearGradient(x, y, x + lw, y + lh);
     g.addColorStop(0, o.goggles || "#ffb347");
     g.addColorStop(0.5, "#ff5fa2");
     g.addColorStop(1, "#7a5cff");
@@ -429,8 +453,158 @@
     ink(ctx, 1.3);
     ctx.fillStyle = "rgba(255, 255, 255, .55)";
     ctx.beginPath();
-    ctx.ellipse(w * 0.32, -4.2, 2.2, 0.9, -0.2, 0, TAU);
+    ctx.ellipse(x + lw * 0.3, y + lh * 0.33, Math.min(2.2, lw * 0.2), 0.9, -0.2, 0, TAU);
     ctx.fill();
+  }
+
+  // ---------- Sur la tête nue : bandeau, lunettes (repère du corps) ----------
+  // Ce qui serre la tête (et pas un bonnet posé dessus) suit son contour : on le découpe dans l'ovale de la tête H
+  // (la boîte du Bidule), un rien plus grand, et ses bouts tombent pile sur le bord.
+  const DOMES = new Set(["bonnet", "bonnet-long", "chapka"]);
+  function headScale(H, p) {
+    const fit = { ...(H.front ? EGG_FIT : null), ...FIT[p] };
+    return ((HEAD_W[p] || H.rx * 2 - 1) / 24) * (fit.k || 1);
+  }
+  function skull(ctx, H, p, out = 0) {
+    if (H.skull) { H.skull(ctx); return; }
+    ctx.beginPath();
+    if (FIT[p]?.robot) ctx.roundRect(H.x - H.rx - out, H.y - H.ry - out, (H.rx + out) * 2, (H.ry + out) * 2, 4 + out);
+    else ctx.ellipse(H.x, H.y, H.rx + out, H.ry + out, 0, 0, TAU);
+  }
+  // Le haut des yeux (pour passer juste au-dessus) et la demi-largeur de la tête à une hauteur y.
+  const eyeTop = (H) => Math.min(...(H.E || [[0, H.y - H.ry * 0.2, 0, 0]]).map((e) => e[1] - e[3]));
+  function halfAt(H, p, y) {
+    if (FIT[p]?.robot) return H.rx;
+    const k = (y - H.y) / H.ry;
+    return H.rx * Math.sqrt(Math.max(0, 1 - k * k));
+  }
+  // Une bande qui fait le tour de la tête : line, sa ligne du milieu (derrière, contrôle, devant), épaisseur th ;
+  // paint() la remplit (découpée dans la tête), puis ses bords et ses bouts (sur le bord de la tête) sont cernés.
+  function band(ctx, H, p, line, th, paint) {
+    const [[xb, yb], [xc, yc], [xf, yf]] = line;
+    const strip = () => {
+      ctx.beginPath();
+      ctx.moveTo(xb, yb - th / 2);
+      ctx.quadraticCurveTo(xc, yc - th / 2, xf, yf - th / 2);
+      ctx.lineTo(xf, yf + th / 2);
+      ctx.quadraticCurveTo(xc, yc + th / 2, xb, yb + th / 2);
+      ctx.closePath();
+    };
+    ctx.save();
+    skull(ctx, H, p, -0.6);
+    ctx.clip();
+    strip();
+    ctx.save();
+    ctx.clip();
+    paint();
+    ctx.restore();
+    strip();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    strip();
+    ctx.clip();
+    skull(ctx, H, p, -0.6);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.restore();
+  }
+  // La ligne du milieu d'une bande : à la hauteur y devant, plus basse de drop derrière (sur les oreilles). De face,
+  // un ∪ symétrique.
+  function bandLine(H, p, y, drop) {
+    if (H.front) {
+      const hw = H.rx + 4;
+      return [[H.x - hw, y], [H.x, y + drop * 2], [H.x + hw, y]];
+    }
+    const hw = H.rx + 4;
+    return [[H.x - hw, y + drop], [H.x, y + drop * 0.55 + 1], [H.x + hw, y]];
+  }
+  const along = ([[xb, yb], [xc, yc], [xf, yf]], k) => [
+    (1 - k) * (1 - k) * xb + 2 * k * (1 - k) * xc + k * k * xf,
+    (1 - k) * (1 - k) * yb + 2 * k * (1 - k) * yc + k * k * yf,
+  ];
+  // Le bandeau tricoté : serré sur le front et les oreilles, juste au-dessus des yeux ; côtes, torsade sur le côté.
+  function headband(ctx, o, H, p) {
+    const u = headScale(H, p);
+    const th = 6.4 * u;
+    const y = eyeTop(H) - th * 0.5 - 0.4 * u;
+    const line = bandLine(H, p, y, H.front ? 1.2 * u : 3.4 * u);
+    const color = o.hatColor;
+    band(ctx, H, p, line, th, () => {
+      const g = ctx.createLinearGradient(0, y - th, 0, y + th);
+      g.addColorStop(0, shade(color, 0.16));
+      g.addColorStop(1, shade(color, -0.2));
+      ctx.fillStyle = g;
+      ctx.fillRect(H.x - H.rx - 8, y - th * 3, H.rx * 2 + 16, th * 6);
+      ctx.strokeStyle = shade(color, -0.32);
+      ctx.lineWidth = 0.7 * u;
+      ctx.beginPath();
+      for (let x = H.x - H.rx - 4; x < H.x + H.rx + 4; x += 2.4 * u) {
+        ctx.moveTo(x, y - th * 2);
+        ctx.lineTo(x + 0.6 * u, y + th * 2);
+      }
+      ctx.stroke();
+    });
+    // La torsade : la bande pincée, deux plis de part et d'autre (derrière l'œil de profil, au milieu de face).
+    const [kx, ky] = along(line, H.front ? 0.5 : 0.36);
+    const color2 = shade(color, 0.14);
+    ctx.save();
+    ctx.translate(kx, ky);
+    ctx.scale(u, u);
+    for (const d of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0, -2.6);
+      ctx.quadraticCurveTo(d * 3.6, -4, d * 4.2, -0.4);
+      ctx.quadraticCurveTo(d * 3.4, 3, 0, 2);
+      ctx.closePath();
+      ctx.fillStyle = color2;
+      ctx.fill();
+      ink(ctx, 0.9);
+      ctx.strokeStyle = "rgba(0, 0, 0, .2)";
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(d * 0.8, -1.6);
+      ctx.quadraticCurveTo(d * 2.6, -1.2, d * 3.4, -0.2);
+      ctx.moveTo(d * 0.8, 0.8);
+      ctx.quadraticCurveTo(d * 2.4, 1, d * 3.2, 0.4);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.roundRect(-1.3, -3.2, 2.6, 5.6, 1.2);
+    ctx.fillStyle = shade(color, 0.04);
+    ctx.fill();
+    ink(ctx, 0.9);
+    ctx.restore();
+  }
+  // Les lunettes de ski sur la tête nue : la sangle serre le crâne juste au-dessus des yeux, le verre sur le front.
+  function foreheadGoggles(ctx, o, H, p, over) {
+    const u = headScale(H, p);
+    const lh = 5.4 * u;
+    // Sur un bandeau, elles se posent dessus ; sinon juste au-dessus des yeux.
+    const y = over ? eyeTop(H) - 3.6 * u : eyeTop(H) - lh * 0.5 - 0.3 * u;
+    const line = bandLine(H, p, y, H.front ? (over ? 1.2 : 0.8) * u : (over ? 3.4 : 2.6) * u);
+    band(ctx, H, p, line, 2.2 * u, () => {
+      ctx.fillStyle = "#2b2f3a";
+      ctx.fillRect(H.x - H.rx - 8, y - 30, H.rx * 2 + 16, 60);
+    });
+    if (H.front) {
+      const lw = Math.min(halfAt(H, p, y) * 1.5, 22 * u);
+      lens(ctx, o, H.x - lw / 2, y - lh / 2 + 0.6 * u, lw, lh);
+      return;
+    }
+    // De profil : le verre au bord du front, penché comme la tête à cet endroit.
+    const hf = halfAt(H, p, y);
+    const lw = 10 * u;
+    const k = Math.max(0, Math.min(0.95, (H.y - y) / H.ry));
+    const tilt = FIT[p]?.robot ? 0 : -Math.asin(k) * 0.4;
+    ctx.save();
+    ctx.translate(H.x + hf - lw * 0.46, y + (over ? 0 : 0.4 * u));
+    ctx.rotate(tilt);
+    lens(ctx, o, -lw / 2, -lh / 2, lw, lh);
+    ctx.restore();
   }
 
   // ---------- Le cou ----------
@@ -446,7 +620,7 @@
     const f = C.f == null ? w * 0.45 : Math.max(-w * 0.6, Math.min(w * 0.6, (C.f - C.x) / u));
     const color = o.scarfColor;
     const stripe = o.scarfStripe || WOOL;
-    const roll = kind === "snood" ? 1.45 : 1;
+    const roll = kind === "snood" ? C.roll || 1.45 : 1;
     // Le snood est plus haut : il descend d'autant, pour ne pas manger le menton.
     ctx.translate(0, (roll - 1) * 3.6);
     // Le tour du cou, vu un peu d'en haut : il descend devant (un ∪), ses bouts s'arrondissent sur les côtés.
@@ -587,12 +761,19 @@
       ctx.quadraticCurveTo(f * 0.7, m, W, e);
     };
     const neckBack = (dy) => { const [e, m] = neckY(dy); ctx.lineTo(W, e); ctx.quadraticCurveTo(f * 0.7, m, -W, e); };
+    // Un ourlet arrondi (B.hem) : il descend devant et remonte sur les côtés du corps, au lieu d'une ligne droite.
+    const span = w * 1.15;
     const hemline = (dy = 0, move = true) => {
       const [e, m] = hemY(dy);
       if (move) ctx.moveTo(W, e); else ctx.lineTo(W, e);
-      ctx.quadraticCurveTo(f * 0.4, m, -W, e);
+      if (B.hem) { ctx.lineTo(span, e - B.hem); ctx.quadraticCurveTo(f * 0.4, e + B.hem, -span, e - B.hem); ctx.lineTo(-W, e - B.hem); }
+      else ctx.quadraticCurveTo(f * 0.4, m, -W, e);
     };
-    const hemBack = (dy) => { const [e, m] = hemY(dy); ctx.lineTo(-W, e); ctx.quadraticCurveTo(f * 0.4, m, W, e); };
+    const hemBack = (dy) => {
+      const [e, m] = hemY(dy);
+      if (B.hem) { ctx.lineTo(-W, e - B.hem); ctx.lineTo(-span, e - B.hem); ctx.quadraticCurveTo(f * 0.4, e + B.hem, span, e - B.hem); ctx.lineTo(W, e); }
+      else { ctx.lineTo(-W, e); ctx.quadraticCurveTo(f * 0.4, m, W, e); }
+    };
     const body = () => { ctx.setTransform(outer); B.clip(ctx); ctx.setTransform(local); };
     // Le dégradé : la lumière vient d'en haut à gauche.
     const g = ctx.createLinearGradient(-w * 1.1, 0, w * 1.2, h);
@@ -783,20 +964,26 @@
           ctx.restore();
         } else scarf(ctx, o, { x: H.x, y: H.y + H.ry * 0.86, w: H.rx * 1.08, u: 1, f: H.x + H.rx * 0.45 }, t, run, o.scarf, s.back);
       }
-      const hat = HATS[o.hat];
+      const p = s.look?.p;
+      // Le bandeau et les lunettes sur la tête nue serrent la tête (repère du corps) ; les bonnets se posent dessus.
+      if (o.hat === "bandeau") headband(ctx, o, H, p);
+      const hat = o.hat === "bandeau" ? null : HATS[o.hat];
+      const domed = DOMES.has(o.hat);
       // De dos (l'œuf qui grimpe), les lunettes sont devant le visage : on ne voit que le bonnet.
-      if (hat || (o.goggles && !s.back)) {
-        headFrame(ctx, H, s.look?.p, (w0, fit) => {
+      const specs = o.goggles && !s.back;
+      if (hat || (specs && domed)) {
+        headFrame(ctx, H, p, (w0, fit) => {
           const w = w0 + 0.6;
           hat?.(ctx, o, w, t, run, fit);
-          if (o.goggles && !s.back) goggles(ctx, o, w, fit);
+          if (specs && domed) goggles(ctx, o, w, fit);
         });
       }
+      if (specs && !domed) foreheadGoggles(ctx, o, H, p, o.hat === "bandeau");
       ctx.restore();
     };
     // Le haut : le perso le passe juste après avoir peint son corps (sous ses bras, sa tête, son sac).
     fn.coat = (ctx, s, B) => {
-      const C = B.neck ? { u: B.u, a: B.a, f: B.f, ...B.neck } : { x: B.x, y: B.y, w: B.sw || B.w, f: B.f, u: B.su || B.u, a: B.a, pan: B.pan };
+      const C = B.neck ? { u: B.u, a: B.a, f: B.f, ...B.neck } : { x: B.x, y: B.y, w: B.sw || B.w, f: B.f, u: B.su || B.u, a: B.a, pan: B.pan, roll: B.roll };
       s.collar = o.scarf ? { C, m: ctx.getTransform() } : null;
       if (!o.top || !B.clip) return;
       ctx.save();
@@ -830,6 +1017,16 @@
     wt: [{ label: "Pas de haut", short: "Aucun" }, { label: "Doudoune", short: "Doudoune", id: "doudoune" }, { label: "Pull jacquard", short: "Pull", id: "pull" }],
     wc: COLORS,
   };
+  // Le haut dans un ton à lui (plus sombre, ou plus clair pour une laine déjà sombre) : l'écharpe et le bonnet, de la
+  // même laine, se détachent dessus.
+  function topTone(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const k = lum < 0.3 ? 0.28 : -0.2;
+    const to = k > 0 ? 1 : 0;
+    const out = [r, g, b].map((v) => Math.round((v + (to - v) * Math.abs(k)) * 255).toString(16).padStart(2, "0"));
+    return `#${out.join("")}`;
+  }
   const outfits = new Map();
   function forLook(look) {
     if (!look || !(look.wh || look.ws || look.wg || look.wt) || window.WorldFete?.season?.() !== "noel") return null;
@@ -841,7 +1038,7 @@
         hat: WARDROBE.wh[look.wh | 0]?.id, hatColor: color, hatColor2: light ? "#c8262e" : WOOL, pom: light ? "#c8262e" : WOOL,
         scarf: WARDROBE.ws[look.ws | 0]?.id, scarfColor: color, scarfStripe: light ? "#c8262e" : WOOL,
         goggles: WARDROBE.wg[look.wg | 0]?.color || null,
-        top: WARDROBE.wt[look.wt | 0]?.id, topColor: color, topColor2: light ? "#c8262e" : WOOL,
+        top: WARDROBE.wt[look.wt | 0]?.id, topColor: topTone(color), topColor2: light ? "#c8262e" : WOOL,
       }));
     }
     return outfits.get(key);

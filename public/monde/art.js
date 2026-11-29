@@ -2489,8 +2489,8 @@
     const eyeAt = (side) => [side < 0 ? lay.left : lay.right, lay.eyeY, lay.ex, lay.ey];
     const gris = skin === "gris";
     const head = gris
-      ? { x: cx + look1 * 0.5, y: cy - BODY_H * 0.17, rx: BODY_W * 0.54, ry: BODY_H * 0.33, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1] }
-      : { x: cx + look1 * 0.5, y: cy - BODY_H * 0.04, rx: BODY_W / 2, ry: BODY_H / 2, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1] };
+      ? { x: cx + look1 * 0.5, y: cy - BODY_H * 0.17, rx: BODY_W * 0.54, ry: BODY_H * 0.33, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1], skull: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "head") }
+      : { x: cx + look1 * 0.5, y: cy - BODY_H * 0.04, rx: BODY_W / 2, ry: BODY_H / 2, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1], skull: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "head") };
     const tail = () => {
       ctx.save();
       ctx.scale(back ? 1 : holdSide, 1);
@@ -2605,7 +2605,7 @@
     // Le corps : l'œuf, ou la silhouette du perso (son dégradé, son contour, son reflet et ses détails).
     paintSkin(ctx, look, cx, cy, BODY_W, BODY_H, color, emote === 6, time);
     // Le haut d'hiver (habits.js) : sous la bouche, jusqu'en bas du corps ; de dos, sans fermeture.
-    Parts?.coat?.(ctx, ps, { clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso"), x: cx + look1 * 0.4, y: cy + BODY_H * rig.neckY, w: BODY_W * rig.neckW, f: back ? null : cx + look1 * 0.9, zip: !back, sag: back ? 1 : 3, y1: cy + BODY_H * (gris ? 0.46 : 0.5), u: gris ? 1.1 : 1.35, sw: BODY_W * (gris ? 0.3 : 0.47), su: gris ? 0.95 : 1.1, pan: 8 });
+    Parts?.coat?.(ctx, ps, { clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso"), x: cx + look1 * 0.4, y: cy + BODY_H * rig.neckY, w: BODY_W * rig.neckW, f: back ? null : cx + look1 * 0.9, zip: !back, sag: back ? 1 : 3, y1: cy + BODY_H * (gris ? 0.46 : 0.5), u: gris ? 1.1 : 1.35, sw: BODY_W * (gris ? 0.3 : 0.44), su: gris ? 0.82 : 0.84, pan: 7, roll: 1.2 });
 
     if (back) {
       Parts?.back(ctx, ps, head, color);
