@@ -3274,14 +3274,12 @@
         const ch = canvas.height;
         // Les cœurs (une ampoule est là), puis une table de sommes pour savoir vite si un pixel est près d'un cœur.
         const core = new Uint8Array(cw * ch);
-        for (let j = 0; j < ch; j += 1) {
-          for (let i = 0; i < cw; i += 1) {
-            const k = (j * cw + i) * 4;
-            const ix = x + i / s;
-            const iy = y + j / s;
-            const skip = FAIRY_SKIP.some(([sx, sy, sw, sh]) => ix >= sx && ix < sx + sw && iy >= sy && iy < sy + sh);
-            if (!skip && px[k + 3] >= 110 && FAIRY(px[k], px[k + 1], px[k + 2])) core[j * cw + i] = 1;
-          }
+        for (let n = 0, k = 0; n < cw * ch; n += 1, k += 4) if (px[k + 3] >= 110 && FAIRY(px[k], px[k + 1], px[k + 2])) core[n] = 1;
+        // Les zones écartées, vidées d'un bloc (plus vite que de les tester à chaque pixel).
+        for (const [sx, sy, sw, sh] of FAIRY_SKIP) {
+          const i0 = Math.max(0, Math.ceil((sx - x) * s)), i1 = Math.min(cw, Math.ceil((sx + sw - x) * s));
+          const j0 = Math.max(0, Math.ceil((sy - y) * s)), j1 = Math.min(ch, Math.ceil((sy + sh - y) * s));
+          for (let j = j0; j < j1; j += 1) core.fill(0, j * cw + i0, j * cw + Math.max(i0, i1));
         }
         const sum = new Uint32Array((cw + 1) * (ch + 1));
         for (let j = 0; j < ch; j += 1) {

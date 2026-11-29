@@ -2500,14 +2500,13 @@
       g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
       const data = g.getImageData(0, 0, canvas.width, canvas.height);
       const px = data.data;
-      for (let j = 0; j < canvas.height; j += 1) {
-        for (let i = 0; i < canvas.width; i += 1) {
-          const k = (j * canvas.width + i) * 4;
-          const ix = x + i / s;
-          const iy = y + j / s;
-          const skip = FAIRY_SKIP.some(([sx, sy, sw, sh]) => ix >= sx && ix < sx + sw && iy >= sy && iy < sy + sh);
-          if (skip || !px[k + 3] || !FAIRY(px[k], px[k + 1], px[k + 2])) px[k + 3] = 0;
-        }
+      // La couleur des ampoules, pixel par pixel ; puis les zones écartées, vidées d'un bloc (les tester à chaque
+      // pixel figeait l'arrivée sur les Toits d'une seconde et demie).
+      for (let k = 0; k < px.length; k += 4) if (!px[k + 3] || !FAIRY(px[k], px[k + 1], px[k + 2])) px[k + 3] = 0;
+      for (const [sx, sy, sw, sh] of FAIRY_SKIP) {
+        const i0 = Math.max(0, Math.ceil((sx - x) * s)), i1 = Math.min(canvas.width, Math.ceil((sx + sw - x) * s));
+        const j0 = Math.max(0, Math.ceil((sy - y) * s)), j1 = Math.min(canvas.height, Math.ceil((sy + sh - y) * s));
+        for (let j = j0; j < j1; j += 1) for (let i = i0; i < i1; i += 1) px[(j * canvas.width + i) * 4 + 3] = 0;
       }
       g.putImageData(data, 0, 0);
       const cell = Math.max(2, Math.round(8 * s));
