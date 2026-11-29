@@ -763,6 +763,11 @@
         if (person && !world.muted.has(person.id)) Fete?.cast(person, message.k, now);
         break;
       }
+      // Mon paquet du sapin : accepté ou refusé par le lieu (un par jour et par compte, noel.js).
+      case "cadeau": {
+        Noel?.answer(message);
+        break;
+      }
       // Le pommier ou l'arrosoir a changé (pour tout le monde), ou mon geste est accepté / refusé.
       case "tree":
         Arrosoir?.receive(message.s);

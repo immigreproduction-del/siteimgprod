@@ -299,11 +299,37 @@
       return;
     }
     lastOpen = now;
-    if (placed.id) keep(placed.id);
     const k = draw();
     // ms : sa durée, pour que le lieu le montre à ceux qui arrivent (et au lieu suivant si l'on part).
-    options.send?.({ t: "sort", k, ms: GIFTS[k - FIRST].ms });
+    // Le serveur du lieu tient le compte (un paquet par jour et par compte, sur tous les appareils) : on
+    // attend son « cadeau » avant d'ouvrir. Sans connexion, ce navigateur seul décide, comme avant.
+    if (!options.send?.({ t: "sort", k, ms: GIFTS[k - FIRST].ms })) return give(me, tree, k, now, false);
+    tree.react = { k: -1, at: now };
+    asked = { me, tree, k, id: placed.id, at: now };
+    setTimeout(() => {
+      if (asked?.at !== now) return;
+      asked = null;
+      lastOpen = -Infinity;
+      tree.say = { text: "Le sapin ne répond pas. Réessaie.", at: performance.now(), tone: "wait" };
+    }, 6000);
+  }
+  let asked = null;
+  function give(me, tree, k, now, counted = true, id = placed.id) {
+    if (id) keep(id);
+    if (counted) window.WorldMissions?.present?.();
     cast(me, k, now, tree, reward(k));
+  }
+  // La réponse du serveur au paquet demandé (app.js).
+  function answer(message) {
+    const wait = asked;
+    if (!wait) return;
+    asked = null;
+    const now = performance.now();
+    if (message.ok) return give(wait.me, wait.tree, Number(message.k) || wait.k, now, true, wait.id);
+    if (message.why === "day" && wait.id) keep(wait.id);
+    lastOpen = -Infinity;
+    wait.tree.say = { text: message.why === "day" ? "Déjà ouvert aujourd'hui. Reviens demain !" : "Patience…", at: now, tone: "wait" };
+    wait.tree.react = { k: -1, at: now };
   }
 
   // ---------- Les dessins (noel-deco.js) ----------
@@ -977,5 +1003,5 @@
     options = given || {};
   }
 
-  window.WorldNoel = { GIFTS, build, on, back, light, lightInside, cactuses, repaintCactus, person, labelY, over, top, cast, welcome };
+  window.WorldNoel = { GIFTS, build, on, back, light, lightInside, cactuses, repaintCactus, person, labelY, over, top, cast, welcome, answer };
 })();

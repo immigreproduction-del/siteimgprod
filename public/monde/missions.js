@@ -159,9 +159,15 @@
   function sent(message) {
     if (state.status !== "ready" || !message?.t) return;
     const kind = { say: "say", emo: "emo", ges: "ges", tchin: "tchin", soda: "soda" }[message.t]
-      || (message.t === "sort" ? (Number(message.k) >= 8 ? "present" : "trick") : "");
+      || (message.t === "sort" && Number(message.k) < 8 ? "trick" : "");
     if (!kind) return;
     for (const m of open()) if (m.kind === kind) bump(m, 1);
+  }
+
+  // Un paquet du sapin accepté par le serveur (noel.js) : pas à l'envoi, il peut être refusé.
+  function present() {
+    if (state.status !== "ready") return;
+    for (const m of open()) if (m.kind === "present") bump(m, 1);
   }
 
   // Un défi fini (duels.js).
@@ -288,5 +294,5 @@
     document.addEventListener("visibilitychange", () => { if (document.hidden) save(true); });
   }
 
-  window.WorldMissions = { build, tick, sent, duel, spent, load, open: show, close: hide, state };
+  window.WorldMissions = { build, tick, sent, present, duel, spent, load, open: show, close: hide, state };
 })();
