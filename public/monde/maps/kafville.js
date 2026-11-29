@@ -3678,7 +3678,7 @@
   // son socle. Tout ce qui se pose sur l'image suit (sols, objets, panneaux) ; la carte change d'image même en
   // cours de route si la saison change (l'image tient lieu de vérité : la géométrie suit celle qu'on voit).
   const PLACE_SRC = "/assets/monde/kafville/place.webp?v=5";
-  const NOEL_SRC = "/assets/monde/kafville/place-noel.webp?v=4";
+  const NOEL_SRC = "/assets/monde/kafville/place-noel.webp?v=5";
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /place-noel/.test(image?.src || "");
   let noel = false;
@@ -3793,13 +3793,33 @@
   // au-dessus de la place et de l'arbre en fleurs. On garde les pixels vifs et saturés de ces zones (les
   // ampoules, les reflets des boules), repeints par-dessus le voile, et un petit halo qui scintille sur chacune.
   // [x, y, w, h, sans le rose] : l'arbre en fleurs a ses fleurs roses vives, qui ne sont pas des ampoules.
-  const BULB_ZONES = [[740, 70, 325, 540], [525, 330, 115, 280], [440, 150, 760, 175, true], [1225, 380, 185, 320, true]];
+  const BULB_ZONES = [[740, 148, 325, 462], [525, 380, 115, 230], [440, 150, 760, 175, true], [1225, 380, 185, 320, true]];
   const LIT = (r, g, b) => {
     const top = Math.max(r, g, b);
     return top > 222 && top - Math.min(r, g, b) > 95;
   };
   const LIT_NOT_PINK = (r, g, b) => LIT(r, g, b) && !(r > 200 && b > 90 && g < 175);
-  const STAR = [879, 116];
+  // Les deux étoiles (le grand sapin, le petit) : allumées sur leur forme exacte (etoiles-noel.webp), et un halo
+  // qui suit leurs branches (etoiles-halo-noel.webp, en « lighter ») ; les ampoules ne les prennent plus.
+  const STAR_SRC = ["/assets/monde/kafville/etoiles-noel.webp?v=1", "/assets/monde/kafville/etoiles-halo-noel.webp?v=1"];
+  let starImages = null;
+  function stars(c, t, on) {
+    if (on < 0.02) return;
+    starImages ||= STAR_SRC.map((src) => {
+      const image = new Image();
+      image.src = src;
+      return image;
+    });
+    if (!starImages.every((image) => image.complete && image.naturalWidth)) return;
+    const [lit, halo] = starImages;
+    c.save();
+    c.globalAlpha = on;
+    c.drawImage(lit, 0, 0, 1672, 941);
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = on * (0.8 + 0.2 * Math.sin(t * 1.3));
+    c.drawImage(halo, 0, 0, 1672, 941);
+    c.restore();
+  }
   // La couleur d'une ampoule ramenée à quelques teintes (un halo peint par teinte, voir glow).
   const BLUE_LIGHT = [120, 175, 255];
   const GREEN_LIGHT = [130, 255, 150];
@@ -3849,12 +3869,9 @@
     const image = place();
     if (!image) return;
     if (!bulbs) bulbs = buildBulbs(image);
-    c.save();
-    c.globalCompositeOperation = "screen";
-    glow(c, STAR[0], STAR[1], 70, 0.55 * on, GOLD_LIGHT);
-    c.restore();
     bulbs.anim ||= window.NoelDeco?.fairyBulbs(bulbs.spots, 9, 1672);
     window.NoelDeco?.fairyFront(c, bulbs.anim, bulbs.pieces, on, on);
+    stars(c, t, on);
   }
   // Derrière les joueurs, les ampoules du sapin et des guirlandes vivent de jour comme de nuit (NoelDeco.fairy : le
   // programme du boîtier, les ampoules qui s'éteignent et qui brillent) ; le soir, treeLights les rallume par-dessus.

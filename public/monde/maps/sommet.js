@@ -1050,6 +1050,69 @@
   let stones = STONES_MIN;
   let tumble = null;    // les pierres qui roulent quand il s'écroule
   const fx = { flag: -99, cairn: -99, glace: -99, bord: -99, scope: -99 };
+  // Une pierre du cairn, dans le style du dessin : un galet un peu irrégulier, éclairé en haut à gauche, son
+  // ombre en bas, un reflet, le trait d'encre, et un bourrelet de neige posé dessus.
+  const STONE_TONES = [["#a9a6c2", "#7d7899", "#5c5878"], ["#bdb8d0", "#8f8aa9", "#6a6585"], ["#9893b2", "#6f6a8c", "#4f4b6b"]];
+  function stoneShape(c, x, y, w, h, i) {
+    c.beginPath();
+    for (let k = 0; k <= 12; k += 1) {
+      const a = (k % 12) / 12 * TAU;
+      const r = 1 + (frac(i * 3.7 + (k % 12) * 1.31) - 0.5) * 0.12;
+      const px = x + Math.cos(a) * w * r;
+      const py = y + Math.sin(a) * h * r * (Math.sin(a) > 0 ? 1.05 : 0.95);
+      if (k === 0) c.moveTo(px, py);
+      else {
+        const pa = ((k - 0.5) % 12) / 12 * TAU;
+        c.quadraticCurveTo(x + Math.cos(pa) * w * r * 1.02, y + Math.sin(pa) * h * r * 1.02, px, py);
+      }
+    }
+    c.closePath();
+  }
+  function stone(c, x, y, w, h, i) {
+    const [light, base, dark] = STONE_TONES[i % 3];
+    c.save();
+    stoneShape(c, x, y, w, h, i);
+    c.fillStyle = base;
+    c.fill();
+    c.save();
+    c.clip();
+    // L'ombre en bas à droite, le côté éclairé en haut à gauche.
+    c.fillStyle = dark;
+    c.beginPath();
+    c.ellipse(x + w * 0.35, y + h * 0.75, w * 1.05, h * 0.75, -0.15, 0, TAU);
+    c.fill();
+    c.fillStyle = light;
+    c.beginPath();
+    c.ellipse(x - w * 0.3, y - h * 0.45, w * 0.7, h * 0.55, -0.2, 0, TAU);
+    c.fill();
+    c.fillStyle = "rgba(255, 255, 255, 0.55)";
+    c.beginPath();
+    c.ellipse(x - w * 0.5, y - h * 0.2, w * 0.16, h * 0.18, -0.4, 0, TAU);
+    c.fill();
+    c.restore();
+    stoneShape(c, x, y, w, h, i);
+    c.strokeStyle = INK;
+    c.lineWidth = 1.1;
+    c.stroke();
+    // La neige : un bourrelet bosselé sur le dessus, bleuté dessous.
+    const sw = w * (0.55 + frac(i * 2.3) * 0.2);
+    const sx = x - w * 0.12 + (frac(i * 4.1) - 0.5) * w * 0.3;
+    const sy = y - h * 0.72;
+    c.beginPath();
+    c.moveTo(sx - sw, sy + h * 0.25);
+    c.quadraticCurveTo(sx - sw * 0.9, sy - h * 0.55, sx - sw * 0.3, sy - h * 0.45);
+    c.quadraticCurveTo(sx, sy - h * 0.85, sx + sw * 0.4, sy - h * 0.5);
+    c.quadraticCurveTo(sx + sw * 1.05, sy - h * 0.4, sx + sw, sy + h * 0.25);
+    c.quadraticCurveTo(sx + sw * 0.5, sy + h * 0.5, sx, sy + h * 0.3);
+    c.quadraticCurveTo(sx - sw * 0.5, sy + h * 0.5, sx - sw, sy + h * 0.25);
+    c.closePath();
+    c.fillStyle = "#fbfdff";
+    c.fill();
+    c.strokeStyle = "rgba(40, 46, 90, 0.55)";
+    c.lineWidth = 0.7;
+    c.stroke();
+    c.restore();
+  }
   function drawCairn(c, t) {
     const g = gust(t);
     c.save();
@@ -1061,18 +1124,7 @@
       const w = 9 - i * 0.45 + frac(i * 3.3) * 2;
       const h = 3.2 + frac(i * 5.7) * 1.2;
       const x = CAIRN.x + (frac(i * 1.9) - 0.5) * 2.4 + wobble * (i / stones);
-      c.fillStyle = i % 3 === 0 ? "#8c8aa8" : i % 3 === 1 ? "#a7a2bd" : "#76718f";
-      c.strokeStyle = INK;
-      c.lineWidth = 1;
-      c.beginPath();
-      c.ellipse(x, y - h, w, h, (frac(i * 7.1) - 0.5) * 0.2, 0, TAU);
-      c.fill();
-      c.stroke();
-      // Un peu de neige sur chaque pierre.
-      c.fillStyle = "#fbfdff";
-      c.beginPath();
-      c.ellipse(x - 1, y - h * 1.7, w * 0.6, h * 0.45, 0, Math.PI, TAU);
-      c.fill();
+      stone(c, x, y - h, w, h * 1.08, i);
       y -= h * 1.7;
       top = y;
     }

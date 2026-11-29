@@ -3203,7 +3203,7 @@
   // (objets.webp) a son fond repeint derrière ; devant-noel.webp reprend du dessin de Noël les meubles qui repassent
   // devant (la rambarde a sa guirlande). L'image change en cours de route si la saison change.
   const SRC = {
-    salle: ["/assets/monde/chalet/salle.webp?v=3", "/assets/monde/chalet/salle-noel.webp?v=3"],
+    salle: ["/assets/monde/chalet/salle.webp?v=3", "/assets/monde/chalet/salle-noel.webp?v=4"],
     devant: ["/assets/monde/chalet/devant.webp?v=8", "/assets/monde/chalet/devant-noel.webp?v=3"],
   };
   const OBJETS_SRC = "/assets/monde/chalet/objets.webp?v=3";
@@ -3249,7 +3249,7 @@
   // guirlandes (le plafond, le mur de gauche, l'étagère, la rambarde, la cheminée, les deux sapins) ; pas les
   // lanternes, les lampes, le feu, la bougie, les fromages ni les tableaux.
   const FAIRY_ZONES = [[0, 0, 2000, 235], [0, 280, 330, 190], [250, 440, 700, 70], [920, 420, 1080, 170], [1540, 250, 330, 80], [1020, 550, 190, 300], [1880, 780, 120, 180]];
-  const FAIRY_SKIP = [[0, 150, 100, 120], [1925, 140, 75, 110], [740, 250, 100, 200], [1390, 310, 100, 110], [1570, 330, 240, 120], [1020, 570, 70, 100],
+  const FAIRY_SKIP = [[0, 150, 100, 120], [1925, 140, 75, 110], [740, 250, 100, 200], [1390, 310, 100, 110], [1570, 330, 240, 120], [1020, 570, 70, 100], [1093, 548, 42, 44],
     [1370, 570, 70, 100], [1180, 770, 110, 110], [640, 740, 80, 110], [360, 480, 160, 50], [470, 620, 120, 100], [960, 600, 60, 40], [85, 150, 110, 210], [1845, 165, 105, 205]];
   const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232 && r - b > 60;
   // Autour de ce cœur blanc, l'ampoule entière et sa lueur peinte (le verre jaune, orangé au bord) : c'est elle que
@@ -3335,7 +3335,11 @@
   // La nuit, les ampoules du dessin reviennent par-dessus la pénombre : un calque fait à l'avance (lumieres-noel.webp,
   // la salle de Noël où l'on n'a gardé que chaque ampoule, dans un disque fondu, sans le bois ni la neige autour),
   // posé d'un bloc ; puis le halo de chaque ampoule, qui scintille (pieces vides : fairyFront ne fait que les halos).
-  const LIGHTS_SRC = "/assets/monde/chalet/lumieres-noel.webp?v=1";
+  const LIGHTS_SRC = "/assets/monde/chalet/lumieres-noel.webp?v=2";
+  // L'étoile du sapin : redessinée nette dans salle-noel.webp, allumée dans lumieres-noel.webp ; son halo suit ses
+  // branches (etoile-halo-noel.webp, en « lighter »), ce n'est plus une boule de lumière.
+  const STAR_HALO_SRC = "/assets/monde/chalet/etoile-halo-noel.webp?v=1";
+  let starHalo = null;
   let lightsImage = null;
   const NO_PIECES = [];
   function litLayer() {
@@ -3353,6 +3357,15 @@
       c.save();
       c.globalAlpha = alpha;
       c.drawImage(layer, 0, 0, 2000, (2000 * layer.naturalHeight) / layer.naturalWidth);
+      if (!starHalo) {
+        starHalo = new Image();
+        starHalo.src = STAR_HALO_SRC;
+      }
+      if (starHalo.complete && starHalo.naturalWidth) {
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha = alpha * (0.8 + 0.2 * Math.sin(performance.now() / 770));
+        c.drawImage(starHalo, 0, 0, 2000, (2000 * starHalo.naturalHeight) / starHalo.naturalWidth);
+      }
       c.restore();
     }
     window.NoelDeco.fairyFront(c, fairy.anim, NO_PIECES, alpha, n);

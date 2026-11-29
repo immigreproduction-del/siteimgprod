@@ -257,9 +257,10 @@
   // guirlandes de couleur dans le palmier, sur le toit du Kaf'Bar, le ponton et le phare, couronnes sur l'enseigne
   // et le phare. La mer au loin y est trouée comme dans l'autre (mer.webp passe derrière). La guirlande dessinée
   // par le code sous le toit du bar laisse la place à celles de l'image ; la nuit, chaque ampoule du dessin
-  // s'allume de sa propre couleur (guirlandes-noel.webp : l'ampoule et un halo de sa teinte).
+  // s'allume de sa propre couleur : guirlandes-noel.webp (l'ampoule allumée, découpée sur sa forme) puis
+  // guirlandes-halo-noel.webp, ajouté en « lighter » (le halo de sa teinte).
   const DECOR_SRC = ["/assets/monde/plage/plage.webp?v=2", "/assets/monde/plage/plage-noel.webp?v=1"];
-  const GARLAND_SRC = "/assets/monde/plage/guirlandes-noel.webp?v=1";
+  const GARLAND_SRC = ["/assets/monde/plage/guirlandes-noel.webp?v=2", "/assets/monde/plage/guirlandes-halo-noel.webp?v=1"];
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /-noel/.test(image?.src || "");
   const isNoel = () => isNoelImage(art().decor);
@@ -284,17 +285,25 @@
     };
     next.src = DECOR_SRC[want ? 1 : 0];
   }
-  let garlandImage = null;
+  let garlandImages = null;
   function garlandLights(ctx, t, night) {
     if (night < 0.02 || !isNoel()) return;
-    if (!garlandImage) {
-      garlandImage = new Image();
-      garlandImage.src = GARLAND_SRC;
+    if (!garlandImages) {
+      garlandImages = GARLAND_SRC.map((src) => {
+        const image = new Image();
+        image.src = src;
+        return image;
+      });
     }
-    if (!garlandImage.complete || !garlandImage.naturalWidth) return;
+    if (!garlandImages.every((image) => image.complete && image.naturalWidth)) return;
+    const [bulbs, halo] = garlandImages;
+    const on = Math.min(1, night * 1.3);
     ctx.save();
-    ctx.globalAlpha = Math.min(1, night * 1.3) * (0.9 + 0.1 * Math.sin(t * 1.7));
-    ctx.drawImage(garlandImage, 0, 0, W, H);
+    ctx.globalAlpha = on;
+    ctx.drawImage(bulbs, 0, 0, W, H);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = on * (0.85 + 0.15 * Math.sin(t * 1.7));
+    ctx.drawImage(halo, 0, 0, W, H);
     ctx.restore();
   }
 

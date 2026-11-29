@@ -91,13 +91,13 @@
     // La Station : sous le bord du grand toit, et le long de la rambarde du balcon.
     station: [{ at: [[40, 335], [180, 262], [330, 190], [480, 262], [625, 340]] }, { at: [[30, 388], [170, 394], [310, 388], [450, 394], [590, 388]] }],
     // Les Pistes : le toit du poste de secours, et le balcon du chalet du haut.
-    piste: [{ at: [[1032, 505], [1125, 468], [1215, 505]] }, { at: [[50, 195], [120, 200], [190, 195]] }],
+    piste: [{ at: [[1035, 512], [1127, 487], [1214, 518]] }, { at: [[58, 213], [115, 217], [172, 213]] }],
     // Le Lac gelé : la barrière du ponton, et le bord du toit de la cabane.
-    lac: [{ at: [[640, 532], [700, 536], [760, 532], [820, 536], [880, 532]] }, { at: [[852, 488], [965, 432], [1084, 490]] }],
+    lac: [{ at: [[653, 530], [704, 530], [760, 529], [812, 530], [868, 531]] }, { at: [[851, 487], [939, 442], [1080, 487]] }],
     // Le Sommet : le dossier du banc.
-    sommet: [{ at: [[392, 252], [430, 256], [468, 252]] }],
+    sommet: [{ at: [[391, 251], [430, 253], [469, 251]] }],
     // Le Télésiège : les bras des deux pylônes.
-    telesiege: [{ at: [[178, 74], [255, 82], [330, 74]] }, { at: [[772, 370], [842, 378], [912, 370]] }],
+    telesiege: [{ at: [[182, 80], [256, 90], [326, 102]] }, { at: [[774, 376], [842, 386], [910, 398]] }],
   };
 
   // Dehors : la neige qui tombe (melt : les flocons fondent entre ces deux hauteurs) et la neige tenue au
