@@ -3,10 +3,10 @@
    forêt (son illustration, celle de Noël à Noël) sous le vrai ciel de l'heure.
    Chemins : plancher → pouf (le coussin cœur fait rebondir) → tringle du rideau → étagère de gauche ou mezzanine ;
    plancher → table de chevet → étagère de droite ; l'échelle de corde (↑) → la mezzanine et son lit.
-   Ce qui sert (↓, flèche jaune) : la porte ; les deux lanternes (on les éteint, on les rallume : chez tout le monde,
-   et ça reste) ; le rideau du hublot (pareil) ; les photos ; la caisse de la table de chevet (on fouille) ; les livres
-   des deux étagères (on en feuillette un) ; les coussins (on les tape). On s'assoit (↓) dans le pouf (sous le
-   hublot : on regarde dehors), sur les coussins, au bord de la mezzanine et dans le lit (on s'y endort). Sans touche : les plantes
+   Ce qui sert (↓, flèche jaune) : la porte ; les deux lanternes et la guirlande (sa prise est sur la mezzanine) : on les
+   éteint, on les rallume, chez tout le monde, et ça reste ; le rideau du hublot (pareil) ; les photos ; la caisse de la
+   table de chevet (on fouille) ; les livres des deux étagères (on en feuillette un). On s'assoit (↓) dans le pouf (sous le
+   hublot : on regarde dehors), sur les coussins ou par terre contre eux, au bord de la mezzanine et dans le lit (on s'y endort). Sans touche : les plantes
    bougent quand on passe, les ampoules de la guirlande et les fanions s'allument ou claquent quand on les touche de
    la tête, la lanterne de gauche se balance, le coussin cœur lance des cœurs, le paillasson fait de la poussière, la
    couverture se bouscule. À minuit la pièce s'assombrit : restent les lanternes, les ampoules et le hublot. */
@@ -44,13 +44,18 @@
   // ---------- Géométrie ----------
 
   const FLOOR = 580;
-  const floor = { x1: -40, x2: W + 40, y1: FLOOR, y2: FLOOR, solid: true };
+  // Le plancher, en trois : devant les coussins du sol, on s'assoit (↓), le dos contre eux.
+  const floor = { x1: -40, x2: 925, y1: FLOOR, y2: FLOOR, solid: true };
+  const cushionFloor = { x1: 925, x2: 1092, y1: FLOOR, y2: FLOOR, solid: true, seat: true };
+  const floorR = { x1: 1092, x2: W + 40, y1: FLOOR, y2: FLOOR, solid: true };
   // L'étagère de gauche : devant les livres, ↓ ne fait pas descendre (on en feuillette un).
   const booksL = { x1: 340, x2: 440, y1: 258, y2: 258, keep: true };
   const shelfL = [{ x1: 88, x2: 340, y1: 258, y2: 258 }, booksL, { x1: 440, x2: 462, y1: 258, y2: 258 }];
   const rod = { x1: 528, x2: 796, y1: 241, y2: 241 };
   // Le pouf : on s'assoit dans ses deux bosses ; le coussin cœur, au milieu, fait rebondir jusqu'à la tringle.
-  const bagSeats = [...path([[522, 494], [545, 482], [600, 478]], { seat: true }), ...path([[704, 488], [744, 506]], { seat: true })];
+  // Le pouf : on s'assoit dans son creux, d'un bord à l'autre (au milieu, contre le coussin cœur). Le coussin cœur,
+  // au-dessus, fait toujours rebondir qui lui tombe dessus.
+  const bagSeats = path([[522, 494], [548, 492], [580, 500], [612, 510], [694, 510], [724, 503], [744, 506]], { seat: true });
   const heart = { x1: 602, x2: 704, y1: 468, y2: 468, bounce: 1250 };
   const stand = { x1: 787, x2: 917, y1: 482, y2: 482, keep: true };
   const booksR = { x1: 860, x2: 948, y1: 362, y2: 362, keep: true };
@@ -58,17 +63,19 @@
   const cushionSeats = path([[934, 478], [972, 467], [1030, 471], [1086, 483]], { seat: true });
   const loftEdge = { x1: 748, x2: 860, y1: 189, y2: 189, seat: true };
   const bed = { x1: 990, x2: 1088, y1: 189, y2: 189, seat: true };
-  const loft = [loftEdge, { x1: 860, x2: 990, y1: 189, y2: 189 }, bed, { x1: 1088, x2: 1186, y1: 189, y2: 189 }];
+  // Au milieu de la mezzanine, la prise de la guirlande (↓ : on l'éteint, on la rallume).
+  const loftPlug = { x1: 860, x2: 990, y1: 189, y2: 189, keep: true };
+  const loft = [loftEdge, loftPlug, bed, { x1: 1088, x2: 1186, y1: 189, y2: 189 }];
 
-  const surfaces = [floor, ...shelfL, rod, ...bagSeats, heart, stand, ...shelfR, ...cushionSeats, ...loft];
+  const surfaces = [floor, cushionFloor, floorR, ...shelfL, rod, ...bagSeats, heart, stand, ...shelfR, ...cushionSeats, ...loft];
   // L'échelle de corde : le haut de la zone est 3 px sous la mezzanine (↓ là-haut fait redescendre par elle).
   const climbs = [{ x1: 1094, x2: 1180, y1: 192, y2: FLOOR + 2 }];
-  const SEATS = [...bagSeats, ...cushionSeats, loftEdge, bed];
+  const SEATS = [...bagSeats, ...cushionSeats, cushionFloor, loftEdge, bed];
 
   // ---------- Les objets ----------
 
   // La taille des persos dans la cabane (map.depth) : à 1, ils paraissaient minuscules à côté du pouf et de l'échelle.
-  const SIZE = 1.4;
+  const SIZE = 1.55;
   const WIN = { x: 679, y: 349, r: 80 };
   const LANTERN_L = { x: 100, y: 258, w: 76, h: 144, pivot: [125, 262], glass: [112, 300, 50, 84], glow: [137, 342] };
   const LANTERN_R = { glass: [850, 420, 44, 48], glow: [871, 444] };
@@ -116,13 +123,14 @@
   const CURTAIN_LINES = ["Le rideau est tiré. On ne voit rien.", "Quelqu'un a fermé le rideau. Pourquoi ?"];
   const BED_LINES = ["Le lit de la kommu. Il sent le pop-corn.", "Cinq minutes. Juste cinq.", "Qui a pris tous les oreillers ?"];
 
-  // Ce qui est partagé (Maps.share, gardé par le serveur) : les deux lanternes et le rideau.
-  const state = { lampL: true, lampR: true, curtain: false };
-  const PROPS = { lampL: "lanterne-g", lampR: "lanterne-d", curtain: "rideau" };
+  // Ce qui est partagé (Maps.share, gardé par le serveur) : les deux lanternes, la guirlande et le rideau.
+  const state = { lampL: true, lampR: true, curtain: false, garland: true };
+  const PROPS = { lampL: "lanterne-g", lampR: "lanterne-d", curtain: "rideau", garland: "guirlande" };
   function setProp(key, value, mine) {
     if (state[key] !== value) {
       state[key] = value;
       if (key === "curtain") sfx("flap", 620, 340, 0.6);
+      else if (key === "garland") sfx("clac", 925, 180, 0.5);
       else sfx("clac", key === "lampL" ? 137 : 871, key === "lampL" ? 340 : 440, 0.5);
     }
     if (mine) Maps.share?.(PROPS[key], { on: value }, true);
@@ -135,6 +143,7 @@
     state.lampL = true;
     state.lampR = true;
     state.curtain = false;
+    state.garland = true;
     for (const [key, o] of Object.entries(PROPS)) if (typeof props?.[o]?.s?.on === "boolean") state[key] = props[o].s.on;
   }
 
@@ -172,12 +181,9 @@
         sfx("clink", 852, 530, 0.5);
         notes.say("crate", 852, 470, FINDS[seeded(p, FINDS.length)], t, { dur: 2.8 });
       };
-      if (x >= 932 && x <= 1088) return (t) => {
-        sfx("pop", 1010, 500, 0.35);
-        puff("feather", 1010, 488, 8);
-      };
       return null;
     }
+    if (body.ground === loftPlug) return (t, p, mine) => mine && setProp("garland", !state.garland, true);
     if (body.ground === stand && x >= 830 && x <= 912) return (t, p, mine) => mine && setProp("lampR", !state.lampR, true);
     if (body.ground === booksL || body.ground === booksR) return (t, p) => {
       sfx("papier", x, body.y - 40, 0.5);
@@ -283,7 +289,7 @@
           const lines = state.curtain ? CURTAIN_LINES : dark ? WINDOW_NIGHT : WINDOW_DAY;
           notes.say(`win-${person.id}`, body.x, body.y - 96, lines[seeded(person, lines.length)], t, { dur: 2.8 });
         }
-        else if (cushionSeats.includes(body.ground)) { sfx("pop", body.x, body.y, 0.3); puff("feather", body.x, body.y - 10, 4); }
+        else if (cushionSeats.includes(body.ground) || body.ground === cushionFloor) { sfx("pop", body.x, body.y, 0.3); puff("feather", body.x, body.y - 10, 4); }
         else if (body.ground === bed) notes.say(`bed-${person.id}`, body.x, body.y - 96, BED_LINES[seeded(person, BED_LINES.length)], t, { dur: 2.6 });
       }
       // Couché dans le lit : on s'endort au bout de quelques secondes.
@@ -320,7 +326,7 @@
           if (Math.hypot(hx - x, hy - y) < 24 && t - bulbAt[i] > 0.8) {
             bulbAt[i] = t;
             sfx("chime", x, y, 0.3);
-            puff("spark", x, y + 6, 3);
+            if (state.garland) puff("spark", x, y + 6, 3);
           }
         });
         FLAGS.forEach(([x, y], i) => {
@@ -347,6 +353,25 @@
     else ctx.rotate(a);
     ctx.translate(-px, -py);
     A.patch(ctx, image, CROP, x, y, w, h);
+    ctx.restore();
+  }
+
+  // La guirlande éteinte : chaque ampoule devient un verre gris, avec un petit reflet.
+  function garlandOff(ctx) {
+    ctx.save();
+    for (const [x, y] of BULBS) {
+      const g = ctx.createRadialGradient(x - 3, y - 3, 1, x, y, 13);
+      g.addColorStop(0, "rgba(150, 140, 135, .97)");
+      g.addColorStop(1, "rgba(70, 60, 60, .97)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, 12.5, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, .45)";
+      ctx.beginPath();
+      ctx.arc(x - 4, y - 4, 2.6, 0, TAU);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -425,7 +450,7 @@
   // Le soir (à minuit), la pièce s'assombrit ; les lumières y font des trous, puis brillent par-dessus.
   const veil = A.veil();
   function lights(ctx, t, dark) {
-    const holes = BULBS.map(([x, y]) => ({ x, y: y + 20, r: 90, k: 0.55 }));
+    const holes = state.garland ? BULBS.map(([x, y]) => ({ x, y: y + 20, r: 90, k: 0.55 })) : [];
     if (state.lampL) holes.push({ x: 137, y: 350, r: 240, k: 0.95 });
     if (state.lampR) holes.push({ x: 871, y: 446, r: 220, k: 0.95 });
     if (!state.curtain) holes.push({ x: WIN.x, y: WIN.y, r: 110, k: 0.3 });
@@ -440,7 +465,7 @@
       ctx.fillStyle = g;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     };
-    BULBS.forEach(([x, y], i) => glow(x, y + 4, 34, (0.4 + 0.25 * Math.max(0, 1 - (t - bulbAt[i]))) * dark));
+    if (state.garland) BULBS.forEach(([x, y], i) => glow(x, y + 4, 34, (0.4 + 0.25 * Math.max(0, 1 - (t - bulbAt[i]))) * dark));
     if (state.lampL) glow(137 + angle("lanternL", t, 0.05) * 100, 344, 90, 0.35 * dark);
     if (state.lampR) glow(871, 444, 80, 0.35 * dark);
     ctx.restore();
@@ -536,6 +561,7 @@
     if (shake && image) A.patch(ctx, image, CROP, CRATE.x, CRATE.y, CRATE.w, CRATE.h, CRATE.x + shake, CRATE.y);
     if (!state.lampL) lanternOff(ctx, LANTERN_L.glass, LANTERN_L.glow);
     if (!state.lampR) lanternOff(ctx, LANTERN_R.glass, LANTERN_R.glow);
+    if (!state.garland) garlandOff(ctx);
     if (state.curtain) drawCurtain(ctx, t);
     lights(ctx, t, window.WorldSky?.deepNight?.() ?? 0);
     drawBits(ctx, t, dt);
