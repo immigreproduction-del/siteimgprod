@@ -704,7 +704,7 @@
   // Sur scène : qui tient le micro (un joueur), depuis quand, et ses bulles déjà vues.
   let stage = null;
   let lastShow = "";
-  // Le disque : il change tout seul toutes les quinze minutes, ou quand on appuie sur ↓ devant la platine.
+  // Le disque : ils s'enchaînent tout seuls, l'un après l'autre, ou l'on passe au suivant avec ↓ devant la platine.
   const RECORDS = [
     { name: "JAZZ DU KAFÉ", bpm: 96 },
     { name: "BOSSA KAFKALINO", bpm: 120 },
@@ -738,28 +738,38 @@
     { name: "ROCKIN' AROUND (LO-FI)", bpm: 115 },
   ];
   // L'ordre de passage, rangé par thème : les disques de toujours (le jazz, la bossa, le lo-fi), puis, à Noël, ceux de
-  // Noël, eux aussi par genre (jazz et swing, bossa, lo-fi, piano stride, boîte à musique, 8-bit, reggae) ; le silence
-  // ferme la boucle.
+  // Noël, eux aussi par genre (jazz et swing, bossa, lo-fi, piano stride, boîte à musique, 8-bit, reggae).
   const BASE_DISCS = [0, 7, 1, 4, 2, 5, 6];
   const NOEL_DISCS = [8, 11, 12, 18, 23, 10, 15, 22, 9, 14, 20, 25, 28, 13, 21, 27, 17, 26, 16, 24, 19];
-  const PLAYLIST = [...BASE_DISCS, 3];
-  const NOEL_PLAYLIST = [...BASE_DISCS, ...NOEL_DISCS, 3];
-  // changes : combien de fois on a changé de disque (↓ devant la platine), partagé par le serveur (« disque », gardé pour
-  // qui arrive) ; changedAt : quand, sur l'horloge commune. Tout le Kafé calcule donc le même disque, posé au même moment.
-  let changes = 0;
-  let changedAt = -Infinity;
+  const PLAYLIST = BASE_DISCS;
+  const NOEL_PLAYLIST = [...BASE_DISCS, ...NOEL_DISCS];
+  // Les disques s'enchaînent, l'un après l'autre, chacun le temps d'un morceau (sound.js, discLength : environ deux
+  // minutes et demie, ou la durée du vrai morceau). La liste part du disque start.n, posé à l'heure start.at (secondes de
+  // l'horloge commune) : ↓ devant la platine pose le disque suivant, pour tout le Kafé (« disque », gardé par le serveur
+  // pour qui arrive). Sans rien de posé, la liste tourne depuis l'origine de l'horloge : tout le monde au même endroit.
+  let start = { n: BASE_DISCS[0], at: 0 };
   let record = -1;
   let recordFrom = 0;
-  const recordAt = (t) => {
+  const discLength = (n) => window.WorldSound?.discLength?.(n) || 150;
+  // Le disque qui tourne à l'instant t, sa place dans la liste (i), et depuis quand (since). Tout est compté depuis
+  // start, en ajoutant des durées fixes : le même résultat chez tout le monde, au millième près.
+  function recordNow(t) {
     const list = window.WorldFete?.season?.() === "noel" ? NOEL_PLAYLIST : PLAYLIST;
-    return list[(Math.floor(t / 900) + changes) % list.length];
-  };
-  // Depuis quand ce disque tourne : le début du quart d'heure, ou le dernier changement s'il est plus récent.
-  const recordSince = (t) => Math.max(Math.floor(t / 900) * 900, changedAt);
+    const first = Math.max(0, list.indexOf(start.n));
+    const total = list.reduce((sum, n) => sum + discLength(n), 0);
+    const cycle = Math.floor((t - start.at) / total);
+    let since = start.at + cycle * total;
+    for (let k = 0; k < list.length; k += 1) {
+      const i = (first + k) % list.length;
+      const length = discLength(list[i]);
+      if (t < since + length || k === list.length - 1) return { n: list[i], i, since, list };
+      since += length;
+    }
+    return { n: list[first], i: first, since, list };
+  }
   // Le disque, tout de suite (en arrivant, à l'accueil du lieu) : la platine part sur le bon, sans annonce.
   function putRecordNow(t) {
-    record = recordAt(t);
-    recordFrom = recordSince(t);
+    ({ n: record, since: recordFrom } = recordNow(t));
     window.WorldSound?.setRecord?.(record, recordFrom);
   }
   // La fête de minuit : { at } = son départ, en secondes sur l'horloge commune. PARTY.len : la durée du morceau
@@ -2340,9 +2350,10 @@
         return;
       }
       // Le disque suivant, pour tout le Kafé (hors ligne : pour moi seul). Celui des autres arrive par le serveur.
-      if (person.isMe && !Maps.share?.("disque", { c: changes + 1 }, true)) {
-        changes += 1;
-        changedAt = t;
+      if (person.isMe) {
+        const { i, list } = recordNow(t);
+        const n = list[(i + 1) % list.length];
+        if (!Maps.share?.("disque", { n }, true)) start = { n, at: t };
       }
       sfx("scratch", x, 300, 0.7);
     } else if (ground === DEV_SPOT) {
@@ -3193,8 +3204,7 @@
       }
     }
     // Le disque.
-    const next = recordAt(t);
-    const since = recordSince(t);
+    const { n: next, since } = recordNow(t);
     if ((next !== record || since !== recordFrom) && !feast) {
       const changed = record >= 0 && next !== record;
       record = next;
@@ -3791,23 +3801,19 @@
     // La fête de minuit, lancée par quelqu'un du lieu (at : l'heure du serveur), ou déjà en cours quand j'arrive.
     onShare(o, s, at, person, t) {
       if (o === "fete" && s.on) startParty(at, t);
-      if (o === "disque" && Number.isInteger(s?.c) && s.c >= 0 && Number.isFinite(at)) {
-        changes = s.c;
-        changedAt = at;
-      }
+      if (o === "disque" && RECORDS[s?.n]?.name && Number.isFinite(at)) start = { n: s.n, at };
     },
-    // En arrivant : la fête en cours, et le disque posé (le nombre de changements, et quand le dernier a eu lieu).
+    // En arrivant : la fête en cours, et le dernier disque posé (et quand).
     shared(props, t) {
       const fete = props.fete;
       if (fete?.s?.on) startParty(fete.at / 1000, t);
       const disque = props.disque;
-      changes = Number.isInteger(disque?.s?.c) && disque.s.c >= 0 ? disque.s.c : 0;
-      changedAt = Number.isFinite(disque?.at) ? disque.at / 1000 : -Infinity;
+      start = RECORDS[disque?.s?.n]?.name && Number.isFinite(disque?.at) ? { n: disque.s.n, at: disque.at / 1000 } : { n: BASE_DISCS[0], at: 0 };
       putRecordNow(t);
     },
     leave,
     // Le disque qui tourne à l'instant t (secondes de l'horloge commune) : sound.js le lit directement, même onglet caché.
-    record: (t) => ({ n: recordAt(t), since: recordSince(t) }),
+    record: (t) => recordNow(t),
   });
   // L'image, relue à chaque chargement : la salle de l'année ou celle de Noël, selon la saison du moment.
   Object.defineProperty(Maps.kafe, "art", { enumerable: true, configurable: true, get: () => ({ salle: wantNoel() ? NOEL_SRC : SALLE_SRC }) });

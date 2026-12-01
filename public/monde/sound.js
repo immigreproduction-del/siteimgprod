@@ -2011,7 +2011,7 @@
     room.connect(wet);
     wet.connect(speaker);
     // Tout le Kafé entend le même disque à la même mesure : elles se comptent depuis que le disque est posé (since),
-    // sur l'horloge commune. Un vrai morceau (file) tourne en boucle depuis ce moment-là. Le disque à l'instant s vient de
+    // sur l'horloge commune. Un vrai morceau (file) part de ce moment-là, une fois. Le disque à l'instant s vient de
     // la carte elle-même (maps/kafe.js, record) : il change à l'heure même onglet caché, quand la carte ne se dessine plus.
     let feast = null;
     let lane = null;
@@ -2032,8 +2032,8 @@
       const { n, since } = recordOf(s);
       const style = DISCS[n] || DISCS[3];
       const record = `${n}@${since}`;
-      // Le disque tourne jusqu'au prochain quart d'heure (où le suivant prend la suite).
-      if (style.file) return { key: record, record, start: since, length: Math.max(0.5, (Math.floor(s / 900) + 1) * 900 - since), style, since };
+      // Un vrai morceau passe une fois (maps/kafe.js passe ensuite au disque suivant).
+      if (style.file) return { key: record, record, start: since, length: discLength(n), style, since };
       const length = (style.beats || 4) * 60 / style.bpm;
       const bar = Math.max(0, Math.floor((s - since) / length));
       return { key: `${record}#${bar}`, record, start: since + bar * length, length, style, since, bar };
@@ -2047,7 +2047,7 @@
       }
       if (style.file) {
         const rate = style.rate || 1;
-        spin = clip(lane, style.file, { vol: 0.75, loop: true, fade: 0.6, rate, offset: (length, ahead) => (sharedNow() / 1000 + ahead - spot.since) * rate });
+        spin = clip(lane, style.file, { vol: 0.75, fade: 0.6, rate, offset: (length, ahead) => (sharedNow() / 1000 + ahead - spot.since) * rate });
         return;
       }
       shifted(lead, () => style.bar(lane, spot.bar, 60 / style.bpm));
@@ -2362,6 +2362,16 @@
     moteur.recevoir({ qui: 1, jeu: [[p.id, 0, duree * 1000]], k, f, vol, dur }, 0);
     moteur.programmer(0, duree + 0.01);
     return ctx.startRendering();
+  }
+  // La durée d'un disque du Kafé (maps/kafe.js les enchaîne) : le vrai morceau une fois, ou environ deux minutes et
+  // demie d'un air joué, en mesures entières (le disque suivant part sur un premier temps).
+  const DISC_LENGTH = 150;
+  function discLength(n) {
+    const style = DISCS[n];
+    if (!style) return DISC_LENGTH;
+    if (style.file) return style.seconds / (style.rate || 1);
+    const bar = (style.beats || 4) * 60 / style.bpm;
+    return Math.max(1, Math.round(DISC_LENGTH / bar)) * bar;
   }
   // Un autre disque (n, posé à l'heure since de l'horloge commune, en secondes) : l'ancien se tait, le nouveau part à la
   // mesure où il en est chez tout le monde.
@@ -2712,7 +2722,7 @@
     DISCS.push({ bpm, beats: carol.beats, bar(o, bar, beat) { KAFE_STYLES[style](o, carol, bar, beat, carol.beats); } });
   }
   // 28. Rockin' Around the Christmas Tree (le fichier de Luigi), version Kafé : ralenti et plus grave, feutré, avec la
-  // salle autour, comme un disque lo-fi qu'on passe tard. Il tourne en boucle tant que le disque est posé.
+  // salle autour, comme un disque lo-fi qu'on passe tard. Il passe une fois, puis le disque suivant (maps/kafe.js).
   DISCS.push({ file: "/assets/monde/noel/rockin.mp3?v=1", seconds: 128.86, rate: 0.86, bpm: 115 });
 
   // Chaque disque dure environ deux minutes et demie : l'air entier passe plusieurs fois, et une reprise sur deux, un autre
@@ -4284,6 +4294,7 @@
     gameMusic(name, startedAt) { gameWant = name ? { name, at: Number(startedAt) || sharedNow() } : null; themeCtl?.apply(); },
     jingle,
     setRecord,
+    discLength,
     setKafeParty,
     setChaletVeillee,
     setPiano,
