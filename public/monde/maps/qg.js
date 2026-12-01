@@ -52,10 +52,9 @@
   const booksL = { x1: 340, x2: 440, y1: 258, y2: 258, keep: true };
   const shelfL = [{ x1: 88, x2: 340, y1: 258, y2: 258 }, booksL, { x1: 440, x2: 462, y1: 258, y2: 258 }];
   const rod = { x1: 528, x2: 796, y1: 241, y2: 241 };
-  // Le pouf : on s'assoit dans ses deux bosses ; le coussin cœur, au milieu, fait rebondir jusqu'à la tringle.
-  // Le pouf : on s'assoit dans son creux, d'un bord à l'autre (au milieu, contre le coussin cœur). Le coussin cœur,
-  // au-dessus, fait toujours rebondir qui lui tombe dessus.
-  const bagSeats = path([[522, 494], [548, 492], [580, 500], [612, 510], [694, 510], [724, 503], [744, 506]], { seat: true });
+  // Le pouf : on s'assoit dans son creux, enfoncé derrière son rebord (BAG_LIP, repeint devant qui y est : peopleOrder).
+  // Le coussin cœur, au-dessus, fait toujours rebondir qui lui tombe dessus.
+  const bagSeats = path([[524, 544], [550, 542], [600, 548], [700, 548], [728, 542], [744, 544]], { seat: true });
   const heart = { x1: 602, x2: 704, y1: 468, y2: 468, bounce: 1250 };
   const stand = { x1: 787, x2: 917, y1: 482, y2: 482, keep: true };
   const booksR = { x1: 860, x2: 948, y1: 362, y2: 362, keep: true };
@@ -77,8 +76,12 @@
   // La taille des persos dans la cabane (map.depth) : à 1, ils paraissaient minuscules à côté du pouf et de l'échelle.
   const SIZE = 1.55;
   const WIN = { x: 679, y: 349, r: 80 };
-  const LANTERN_L = { x: 100, y: 258, w: 76, h: 144, pivot: [125, 262], glass: [112, 300, 50, 84], glow: [137, 342] };
-  const LANTERN_R = { glass: [850, 420, 44, 48], glow: [871, 444] };
+  const LANTERN_L = { x: 100, y: 258, w: 76, h: 144, pivot: [125, 262], glass: [102, 320, 72, 62], glow: [137, 350],
+    inside: (x, y) => ((x - 138) / 27) ** 2 + ((y - 351) / 26) ** 2 < 1 };
+  const LANTERN_R = { glass: [836, 420, 74, 48], glow: [871, 444], inside: (x, y) => ((x - 871) / 26) ** 2 + ((y - 447) / 22) ** 2 < 1 };
+  // Le rebord avant du pouf, détouré : il repasse devant qui est assis dans le creux.
+  const BAG_LIP = [[516, 538], [528, 523], [545, 516], [578, 519], [612, 529], [657, 532], [705, 527], [722, 515], [738, 516],
+    [749, 530], [752, 548], [744, 563], [700, 571], [560, 571], [523, 563], [514, 550]];
   const BULBS = [[412, 134], [506, 163], [586, 132], [672, 159], [752, 128], [840, 160], [924, 147]];
   const FLAGS = [[168, 198], [216, 186], [276, 164], [332, 138]];
   const PHOTOS = [{ x: 392, y: 325, w: 70, h: 76, pin: [420, 330] }, { x: 464, y: 340, w: 66, h: 70, pin: [495, 343] }];
@@ -356,50 +359,141 @@
     ctx.restore();
   }
 
-  // La guirlande éteinte : chaque ampoule devient un verre gris, avec un petit reflet.
+  /* Les lumières éteintes gardent le dessin de l'illustration : seul son verre allumé (les pixels jaunes, dans le verre)
+     est repeint en verre froid, une fois pour toutes, sur une petite toile. Barreaux, anneaux et contours restent. */
+  const offArt = new Map();
+  function offSprite(key, [x, y, w, h], tint, keep, shine, from) {
+    if (offArt.has(key)) return offArt.get(key);
+    const image = decor();
+    if (!image?.naturalWidth) return null;
+    const s = image.naturalWidth / W;
+    const cw = Math.round(w * s);
+    const ch = Math.round(h * s);
+    const canvas = document.createElement("canvas");
+    canvas.width = cw;
+    canvas.height = ch;
+    const c = canvas.getContext("2d");
+    c.drawImage(image, x * s, y * s, w * s, h * s, 0, 0, cw, ch);
+    let data;
+    try {
+      data = c.getImageData(0, 0, cw, ch);
+    } catch {
+      offArt.set(key, null);
+      return null;
+    }
+    const px = data.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const mx = x + ((i / 4) % cw) / s;
+      const my = y + Math.floor(i / 4 / cw) / s;
+      const lit = clamp((px[i + 1] - from) / 36, 0, 1);
+      if (!lit || !keep(mx, my)) {
+        px[i + 3] = 0;
+        continue;
+      }
+      const [r, g, b] = tint(mx, my);
+      px[i] = r;
+      px[i + 1] = g;
+      px[i + 2] = b;
+      px[i + 3] = Math.round(255 * lit);
+    }
+    c.putImageData(data, 0, 0);
+    // Un reflet, seulement sur le verre.
+    if (shine) {
+      c.globalCompositeOperation = "source-atop";
+      c.setTransform(s, 0, 0, s, -x * s, -y * s);
+      shine(c);
+    }
+    offArt.set(key, canvas);
+    return canvas;
+  }
+  const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * clamp(k, 0, 1)));
+
+  // La guirlande éteinte : des ampoules de verre dépoli, grises, avec leur petit reflet.
+  const nearBulb = (x, y) => BULBS.find(([bx, by]) => (x - bx) ** 2 + (y - by) ** 2 < 15 * 15);
   function garlandOff(ctx) {
+    const box = [390, 112, 556, 72];
+    const sprite = offSprite("garland", box, (x, y) => {
+      const [bx, by] = nearBulb(x, y);
+      return mix([236, 228, 222], [128, 116, 120], 0.45 + ((x - bx) + (y - by)) / 26);
+    }, (x, y) => Boolean(nearBulb(x, y)), (c) => {
+      c.fillStyle = "rgba(255, 255, 255, .85)";
+      for (const [bx, by] of BULBS) {
+        c.beginPath();
+        c.ellipse(bx - 4, by - 4, 2.6, 3.6, -0.6, 0, TAU);
+        c.fill();
+      }
+    }, 134);
+    // Le halo orange peint autour de chaque ampoule s'éteint aussi.
     ctx.save();
-    for (const [x, y] of BULBS) {
-      const g = ctx.createRadialGradient(x - 3, y - 3, 1, x, y, 13);
-      g.addColorStop(0, "rgba(150, 140, 135, .97)");
-      g.addColorStop(1, "rgba(70, 60, 60, .97)");
+    ctx.globalCompositeOperation = "multiply";
+    for (const [bx, by] of BULBS) {
+      const g = ctx.createRadialGradient(bx, by + 2, 12, bx, by + 2, 34);
+      g.addColorStop(0, "rgba(176, 140, 128, 1)");
+      g.addColorStop(1, "rgba(255, 255, 255, 1)");
       ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, 12.5, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = "rgba(255, 255, 255, .45)";
-      ctx.beginPath();
-      ctx.arc(x - 4, y - 4, 2.6, 0, TAU);
-      ctx.fill();
+      ctx.fillRect(bx - 34, by - 32, 68, 68);
+    }
+    ctx.restore();
+    if (sprite) ctx.drawImage(sprite, box[0], box[1], box[2], box[3]);
+  }
+
+  // Une lanterne éteinte : son verre devient sombre et froid (barreaux d'origine), la lueur peinte autour s'efface.
+  function lanternOff(ctx, key, lantern) {
+    const [x, y, w, h] = lantern.glass;
+    const [gx, gy] = lantern.glow;
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    const g = ctx.createRadialGradient(gx, gy, 20, gx, gy, 115);
+    g.addColorStop(0, "rgba(176, 146, 134, 1)");
+    g.addColorStop(1, "rgba(255, 255, 255, 1)");
+    ctx.fillStyle = g;
+    ctx.fillRect(gx - 115, gy - 115, 230, 230);
+    ctx.restore();
+    const sprite = offSprite(key, lantern.glass, (mx, my) => mix([104, 84, 98], [38, 28, 40], ((my - y) / h) * 0.75 + ((mx - x) / w) * 0.35), lantern.inside, (c) => {
+      c.strokeStyle = "rgba(235, 235, 255, .5)";
+      c.lineCap = "round";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(x + w * 0.3, y + h * 0.22);
+      c.lineTo(x + w * 0.3, y + h * 0.62);
+      c.stroke();
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(x + w * 0.64, y + h * 0.25);
+      c.lineTo(x + w * 0.64, y + h * 0.4);
+      c.stroke();
+    }, 128);
+    if (sprite) ctx.drawImage(sprite, x, y, w, h);
+  }
+
+  // Le rebord du pouf, repeint devant qui est assis dedans (et assombri comme la pièce, la nuit).
+  function drawLip(ctx) {
+    const image = decor();
+    if (!image) return;
+    ctx.save();
+    ctx.beginPath();
+    BAG_LIP.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.clip();
+    A.patch(ctx, image, CROP, 508, 508, 250, 68);
+    const dark = window.WorldSky?.deepNight?.() ?? 0;
+    if (dark > 0.01) {
+      ctx.globalAlpha = 0.62 * dark;
+      ctx.fillStyle = "#120a1c";
+      ctx.fillRect(508, 508, 250, 68);
     }
     ctx.restore();
   }
-
-  // Une lanterne éteinte : le verre s'assombrit, et la lueur peinte autour aussi.
-  function lanternOff(ctx, [x, y, w, h], [gx, gy]) {
-    ctx.save();
-    ctx.globalCompositeOperation = "multiply";
-    const g = ctx.createRadialGradient(gx, gy, 10, gx, gy, 120);
-    g.addColorStop(0, "rgba(120, 70, 40, .55)");
-    g.addColorStop(1, "rgba(255, 255, 255, 0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(gx - 120, gy - 120, 240, 240);
-    ctx.restore();
-    ctx.save();
-    Art.roundRect(ctx, x, y, w, h, 8);
-    const glass = ctx.createLinearGradient(x, y, x + w, y + h);
-    glass.addColorStop(0, "rgba(70, 48, 40, .9)");
-    glass.addColorStop(1, "rgba(38, 26, 26, .92)");
-    ctx.fillStyle = glass;
-    ctx.fill();
-    // Un reflet sur le verre froid.
-    ctx.strokeStyle = "rgba(200, 210, 230, .35)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x + w * 0.25, y + h * 0.2);
-    ctx.lineTo(x + w * 0.25, y + h * 0.55);
-    ctx.stroke();
-    ctx.restore();
+  // Ceux qui sont dans le pouf d'abord ; son rebord est repeint juste après le dernier d'entre eux (afterPerson).
+  let inBag = 0;
+  function peopleOrder(crowd) {
+    const bag = (p) => (bagSeats.includes(p.body.ground) ? 0 : 1);
+    const list = [...crowd].sort((l, r) => bag(l) - bag(r) || l.body.y - r.body.y || (l.isMe ? 1 : 0) - (r.isMe ? 1 : 0));
+    inBag = list.filter((p) => !bag(p)).length;
+    return list;
+  }
+  function afterPerson(ctx, i) {
+    if (inBag && i === inBag - 1) drawLip(ctx);
   }
 
   // Le rideau tiré : il couvre le hublot de la tringle au rebord, en plis.
@@ -555,12 +649,21 @@
     // Ce qui bouge, redessiné par-dessus sa place dans l'illustration.
     PLANTS.forEach((plant, i) => tilt(ctx, image, plant.patch, plant.pivot, angle(`plant${i}`, t, plant.hang ? 0.05 : 0.04), !plant.hang));
     PHOTOS.forEach((photo, i) => tilt(ctx, image, [photo.x, photo.y, photo.w, photo.h], photo.pin, angle(`photo${i}`, t, 0.07)));
-    tilt(ctx, image, [LANTERN_L.x, LANTERN_L.y, LANTERN_L.w, LANTERN_L.h], LANTERN_L.pivot, angle("lanternL", t, 0.06, 2.4));
+    const swing = angle("lanternL", t, 0.06, 2.4);
+    tilt(ctx, image, [LANTERN_L.x, LANTERN_L.y, LANTERN_L.w, LANTERN_L.h], LANTERN_L.pivot, swing);
     tilt(ctx, image, [BLANKET.x, BLANKET.y, BLANKET.w, BLANKET.h], BLANKET.pivot, angle("blanket", t, 0.05), true);
     const shake = angle("crate", t, 2.2, 0.6);
     if (shake && image) A.patch(ctx, image, CROP, CRATE.x, CRATE.y, CRATE.w, CRATE.h, CRATE.x + shake, CRATE.y);
-    if (!state.lampL) lanternOff(ctx, LANTERN_L.glass, LANTERN_L.glow);
-    if (!state.lampR) lanternOff(ctx, LANTERN_R.glass, LANTERN_R.glow);
+    if (!state.lampL) {
+      ctx.save();
+      const [px, py] = LANTERN_L.pivot;
+      ctx.translate(px, py);
+      ctx.rotate(swing || 0);
+      ctx.translate(-px, -py);
+      lanternOff(ctx, "lampL", LANTERN_L);
+      ctx.restore();
+    }
+    if (!state.lampR) lanternOff(ctx, "lampR", LANTERN_R);
     if (!state.garland) garlandOff(ctx);
     if (state.curtain) drawCurtain(ctx, t);
     lights(ctx, t, window.WorldSky?.deepNight?.() ?? 0);
@@ -603,6 +706,8 @@
     animateFront,
     onShare,
     shared,
+    peopleOrder,
+    afterPerson,
     leave() {
       bits.length = 0;
     },
