@@ -1775,6 +1775,8 @@
     "God Rest Ye Merry Gentlemen", "Le chant des clochettes", "Le premier Noël", "Les anges chantent", "La berceuse du chalet",
     "La polka des moufles", "Le chocolat chaud", "Rockin' Around the Christmas Tree",
   ];
+  // L'ordre de passage, par thème (sound.js, phonoOrder) : les chants de Noël connus, nos airs du chalet, puis Rockin'.
+  const ORDER = () => window.WorldSound?.phonoOrder || RECORDS.map((_, i) => i);
   let record = { n: 0, at: 0 };
   const playingNow = (t) => {
     if (record.n < 0) return -1;
@@ -1783,7 +1785,9 @@
   };
   function nextRecord(person, t) {
     const playing = playingNow(t);
-    const n = playing < 0 ? 0 : playing + 1 >= RECORDS.length ? -1 : playing + 1;
+    const order = ORDER();
+    const i = order.indexOf(playing);
+    const n = playing < 0 || i < 0 ? order[0] : i + 1 >= order.length ? -1 : order[i + 1];
     putRecord(n, t);
     Maps.share?.("phono", { n }, true);
     const x = person.body.x / K;
@@ -1792,6 +1796,8 @@
   }
   function putRecord(n, at) {
     record = { n, at };
+    // Au son tout de suite (et pas seulement à la prochaine image : onglet caché, la carte ne se dessine plus).
+    setRecordSound();
     fx.phonoAt = at;
     sfx("pop", DISC.x, 700, 0.4);
     if (n >= 0) puff("music", hornMouth().x, hornMouth().y - 6, at, { n: 2, spread: 10, up: 30, r: 6, life: 2.2, vx: -14 });
@@ -1807,6 +1813,8 @@
     record = { n: 0, at: 0 };
     const p = props?.phono;
     if (Number.isInteger(p?.s?.n) && p.s.n >= -1 && p.s.n < RECORDS.length && Number.isFinite(p.at)) record = { n: p.s.n, at: p.at / 1000 };
+    // Le phonographe part tout de suite sur le bon disque (sound.js attend l'accueil du lieu pour jouer).
+    setRecordSound();
   }
   const setRecordSound = () => window.WorldSound?.setPhono?.(record.n, record.at);
   // Le phonographe est dans l'illustration, sur son petit meuble : quand il joue, le disque tourne (l'étiquette rouge, un

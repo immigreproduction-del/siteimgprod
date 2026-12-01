@@ -171,6 +171,13 @@
   // ---------- Briques ----------
 
   const now = () => audio.currentTime;
+  // Les mesures d'un air calé sur l'horloge commune sont programmées un peu à l'avance (shifted) : tone et hiss partent alors
+  // « shift » secondes plus tard. Une note qui tomberait déjà dans le passé (on arrive au milieu d'une mesure) est sautée.
+  let shift = 0;
+  function shifted(lead, fn) {
+    shift = lead;
+    try { fn(); } finally { shift = 0; }
+  }
 
   // Une sortie placée dans l'espace : à gauche ou à droite de l'écran selon x.
   function voice(x, gain, bus = sfxBus) {
@@ -186,7 +193,8 @@
   }
 
   function tone(out, { type = "sine", f0, f1 = f0, t0 = 0, dur, vol = 0.2, attack = 0.005, filter }) {
-    const start = now() + t0;
+    const start = now() + shift + t0;
+    if (shift && start < now() - 0.04) return null;
     const osc = audio.createOscillator();
     osc.type = type;
     osc.frequency.setValueAtTime(f0, start);
@@ -224,7 +232,8 @@
   }
 
   function hiss(out, { t0 = 0, dur, vol = 0.2, type = "bandpass", freq = 1000, f1, q = 1, attack = 0.01, brown = false }) {
-    const start = now() + t0;
+    const start = now() + shift + t0;
+    if (shift && start < now() - 0.04) return;
     const src = audio.createBufferSource();
     src.buffer = brown ? noise.brown : noise.white;
     src.loop = true;
@@ -1053,6 +1062,166 @@
     return { element, gain, stop };
   }
 
+  // ---------- Les musiques calées sur l'horloge commune ----------
+  // Le serveur du site ne sert pas les fichiers par morceaux (pas de « Range ») : un lecteur audio ne sait pas sauter au
+  // milieu d'un morceau qu'il n'a pas fini de charger (il repart d'ailleurs, souvent du début, puis saute). Les morceaux
+  // partagés (disques, fêtes, veillée, thèmes) sont donc chargés et décodés en entier, puis lancés dans le graphe à
+  // l'échantillon près, à l'endroit exact que donne l'horloge commune : tout le monde au même endroit, sans à-coup.
+  // Les derniers décodés restent en mémoire (CLIP_CACHE), pour repartir sans attendre.
+  const CLIP_CACHE = 2;
+  const clips = new Map();
+  function loadClip(name) {
+    const url = name.startsWith("/") ? name : `${MEDIA}${name}.mp3`;
+    let job = clips.get(url);
+    if (job) clips.delete(url);
+    else {
+      job = fetch(url)
+        .then((response) => (response.ok ? response.arrayBuffer() : null))
+        .then((data) => data && new Promise((resolve, reject) => audio.decodeAudioData(data, resolve, reject)))
+        .catch(() => null)
+        .then((buffer) => { if (!buffer && clips.get(url) === job) clips.delete(url); return buffer; });
+    }
+    clips.set(url, job);
+    while (clips.size > CLIP_CACHE) clips.delete(clips.keys().next().value);
+    return job;
+  }
+  // fn dès que le son tourne (débloqué, onglet revenu).
+  function whenRunning(fn) {
+    if (audio.state === "running") { fn(); return; }
+    const go = () => {
+      if (audio.state !== "running") return;
+      audio.removeEventListener("statechange", go);
+      fn();
+    };
+    audio.addEventListener("statechange", go);
+  }
+  // Un morceau entier, décodé, joué dans le graphe. offset(durée, avance) : où en est le morceau (en secondes du fichier)
+  // dans « avance » secondes, quand il part ; loop : en boucle ; fade : montée quand on arrive en cours de route (au tout
+  // début, il part net) ; rate : la vitesse (la hauteur suit, comme un disque ralenti). Rend { gain, stop }.
+  function clip(out, name, { vol = 1, onEnd, offset, loop = false, fade = 0.3, rate = 1 } = {}) {
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    gain.connect(out);
+    let source = null;
+    let done = false;
+    function stop(release = 0.15) {
+      if (done) return;
+      done = true;
+      const t = now();
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + release);
+      const playing = source;
+      setTimeout(() => {
+        try { playing?.stop(); } catch {}
+        playing?.disconnect();
+        gain.disconnect();
+      }, release * 1000 + 120);
+    }
+    const finish = () => {
+      if (done) return;
+      stop(0.02);
+      onEnd?.();
+    };
+    loadClip(name).then((buffer) => whenRunning(() => {
+      if (done) return;
+      if (!buffer) { finish(); return; }
+      const LEAD = 0.06;
+      const length = buffer.duration;
+      let from = offset ? offset(length, LEAD) : 0;
+      if (loop) from = ((from % length) + length) % length;
+      else if (from >= length - 0.05) { finish(); return; }
+      from = Math.max(0, from);
+      const at = now() + LEAD;
+      source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.loop = loop;
+      source.playbackRate.value = rate;
+      source.connect(gain);
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(vol, at + (from < 0.2 ? 0.01 : fade || 0.01));
+      source.onended = finish;
+      source.start(at, from);
+      musicLog.clip = { name, from, clock: sharedNow() / 1000 + LEAD };
+    }));
+    return { gain, stop };
+  }
+
+  // En arrivant dans un lieu, ses musiques attendent son accueil (l'heure du serveur, le disque posé, la fête en cours) :
+  // sinon on entendrait quelques secondes le disque d'avant, ou un autre endroit du morceau, avant le bon. placeReady()
+  // (app.js, à l'accueil) les lance ; au plus HOLD_MS après l'arrivée, elles partent quand même (hors ligne).
+  const HOLD_MS = 3000;
+  let held = false;
+  let holdTimer = 0;
+  const heldKicks = new Set();
+  function holdMusic() {
+    held = true;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(placeReady, HOLD_MS);
+  }
+  function placeReady() {
+    clearTimeout(holdTimer);
+    if (!held) return;
+    held = false;
+    for (const kick of [...heldKicks]) kick();
+  }
+
+  // Une piste par air posé : quand on en change, l'ancienne se coupe en douceur (ce qui était déjà programmé ne déborde
+  // pas sur le suivant).
+  function laneOf(out) {
+    const lane = audio.createGain();
+    lane.connect(out);
+    return lane;
+  }
+  function dropLane(lane, release = 0.15) {
+    if (!lane) return;
+    const t = now();
+    lane.gain.cancelScheduledValues(t);
+    lane.gain.setValueAtTime(lane.gain.value, t);
+    lane.gain.linearRampToValueAtTime(0, t + release);
+    setTimeout(() => { try { lane.disconnect(); } catch {} }, (release + 5) * 1000);
+  }
+
+  // Un air joué mesure après mesure sur l'horloge commune. place(s) : ce qui joue à l'instant s, { key, start, length }
+  // (key null : un silence), ou null (rien) ; play(spot, lead) : le joue, lead = dans combien de secondes il commence
+  // (négatif quand on arrive en cours de route). Chaque mesure (key) ne part qu'une fois. Programmé à l'avance, assez pour
+  // que rien ne manque onglet caché (les minuteurs n'y passent plus qu'une fois par seconde).
+  // Ce qui vient de partir, par air (name) et pour les morceaux (clip) : de quoi comparer deux joueurs pendant les essais.
+  const musicLog = {};
+  function clockBars(place, play, name = "") {
+    let alive = true;
+    let timer = 0;
+    const done = new Map();
+    const tick = () => {
+      clearTimeout(timer);
+      if (!alive) return;
+      timer = setTimeout(tick, document.hidden ? 1000 : 250);
+      if (held || audio.state !== "running") return;
+      const seconds = sharedNow() / 1000;
+      const ahead = document.hidden ? 2.6 : 0.8;
+      let at = seconds;
+      for (let i = 0; i < 32; i += 1) {
+        const spot = place(at);
+        if (!spot || spot.start >= seconds + ahead) break;
+        const end = spot.start + spot.length;
+        if (spot.key !== null && !done.has(spot.key) && end > seconds) {
+          done.set(spot.key, end);
+          if (name) musicLog[name] = { key: spot.key, start: spot.start };
+          play(spot, spot.start - seconds);
+        }
+        if (!Number.isFinite(end) || end <= at) break;
+        at = end + 1e-4;
+      }
+      for (const [key, end] of done) if (end < seconds - 10) done.delete(key);
+    };
+    tick();
+    return {
+      kick: tick,
+      reset: () => done.clear(),
+      stop: () => { alive = false; clearTimeout(timer); },
+    };
+  }
+
   // Les thèmes du jeu, l'un après l'autre, en boucle, calés sur l'horloge commune : à chaque instant tout le monde
   // entend le même morceau au même endroit (comme Immigré FM). Pendant une partie (gameMusic), c'est son morceau à elle,
   // lui aussi calé sur le départ de la partie, qui joue à la place.
@@ -1068,7 +1237,7 @@
     const clearTimer = () => { clearTimeout(timer); timer = 0; };
     const nextTheme = () => {
       timer = 0;
-      if (!alive || gameWant || current) return;
+      if (!alive || gameWant || current || held) return;
       const seconds = sharedNow() / 1000;
       const cycleStart = Math.floor(seconds / CYCLE) * CYCLE;
       let start = cycleStart;
@@ -1081,8 +1250,8 @@
         timer = setTimeout(nextTheme, Math.max(50, (slotEnd - seconds) * 1000 + 30));
         return;
       }
-      const handle = track(bed, THEMES[index], {
-        seek: () => sharedNow() / 1000 - start,
+      const handle = clip(bed, THEMES[index], {
+        offset: (length, ahead) => sharedNow() / 1000 + ahead - start,
         onEnd: () => { if (current === handle) current = null; ended = index; if (alive) nextTheme(); },
       });
       current = handle;
@@ -1090,12 +1259,12 @@
     const stopThemes = () => { clearTimer(); const handle = current; current = null; handle?.stop(); };
     // La partie démarre ou finit : on passe de ses thèmes à son morceau, ou l'inverse, en fondu.
     const apply = () => {
-      if (!alive) return;
+      if (!alive || held) return;
       if (gameWant && (!game || game.name !== gameWant.name || game.at !== gameWant.at)) {
         stopGame();
         stopThemes();
         const { name, at } = gameWant;
-        const handle = track(bed, name, { loop: true, fade: 0.8, seek: (length) => (length > 0 ? Math.max(0, (sharedNow() - at) / 1000) % length : 0) });
+        const handle = clip(bed, name, { loop: true, fade: 0.8, offset: (length, ahead) => Math.max(0, (sharedNow() - at) / 1000 + ahead) });
         game = { name, at, handle };
       } else if (!gameWant) {
         stopGame();
@@ -1112,6 +1281,7 @@
     };
     themeCtl = { apply };
     music = bed;
+    heldKicks.add(apply);
     apply();
     return {
       stop: () => {
@@ -1120,6 +1290,7 @@
         current?.stop();
         game?.handle.stop();
         game = null;
+        heldKicks.delete(apply);
         if (themeCtl?.apply === apply) themeCtl = null;
         if (music === bed) music = null;
       },
@@ -1698,7 +1869,8 @@
   // Le disque posé (maps/kafe.js le choisit, setRecord) : un jazz contrebasse et balais, une bossa, un lo-fi
   // feutré, puis le silence (le bras tourne dans le sillon de fin). Joué mesure après mesure, avec le souffle
   // et les craquements du vinyle par-dessus.
-  let kafeRecord = 0;
+  // Le disque posé : n (RECORDS de maps/kafe.js), depuis since (secondes de l'horloge commune).
+  let kafeRecord = { n: 0, since: 0 };
   let kafeKick = null;
   // La fête de minuit du Kafé (maps/kafe.js) : son départ en ms sur l'horloge commune, ou null.
   const KAFE_PARTY = { file: "/assets/monde/kafe/fete-minuit.mp3?v=1", seconds: 172 };
@@ -1820,7 +1992,7 @@
     gain.connect(out);
     const surface = loop(gain, { brown: false, type: "highpass", freq: 5200, vol: 0.005 });
     // Un disque qui est un vrai morceau (file) : le lo-fi du Kafé. Les basses arrondies, les aigus coupés, la salle autour
-    // (une petite réverbération), et le même endroit du morceau pour tout le monde (l'horloge commune).
+    // (une petite réverbération).
     const warm = audio.createBiquadFilter();
     warm.type = "lowshelf";
     warm.frequency.value = 220;
@@ -1838,65 +2010,91 @@
     muffle.connect(room);
     room.connect(wet);
     wet.connect(speaker);
+    // Tout le Kafé entend le même disque à la même mesure : elles se comptent depuis que le disque est posé (since),
+    // sur l'horloge commune. Un vrai morceau (file) tourne en boucle depuis ce moment-là. Le disque à l'instant s vient de
+    // la carte elle-même (maps/kafe.js, record) : il change à l'heure même onglet caché, quand la carte ne se dessine plus.
+    let feast = null;
+    let lane = null;
+    let laneKey = "";
     let spin = null;
-    const stopSpin = () => { spin?.handle.stop(); spin = null; };
-    let bar = 0;
-    let disc = -1;
-    let alive = true;
-    let timer = 0;
-    const play = () => {
-      if (!alive) return;
-      clearTimeout(timer);
-      if (disc !== kafeRecord) {
-        disc = kafeRecord;
-        bar = 0;
+    let bars = null;
+    const recordOf = (s) => window.WorldMaps?.kafe?.record?.(s) || kafeRecord;
+    const recordKey = (s = sharedNow() / 1000) => { const { n, since } = recordOf(s); return `${n}@${since}`; };
+    const cut = () => {
+      dropLane(lane);
+      lane = null;
+      laneKey = "";
+      spin?.stop();
+      spin = null;
+    };
+    const place = (s) => {
+      if (feast) return null;
+      const { n, since } = recordOf(s);
+      const style = DISCS[n] || DISCS[3];
+      const record = `${n}@${since}`;
+      // Le disque tourne jusqu'au prochain quart d'heure (où le suivant prend la suite).
+      if (style.file) return { key: record, record, start: since, length: Math.max(0.5, (Math.floor(s / 900) + 1) * 900 - since), style, since };
+      const length = (style.beats || 4) * 60 / style.bpm;
+      const bar = Math.max(0, Math.floor((s - since) / length));
+      return { key: `${record}#${bar}`, record, start: since + bar * length, length, style, since, bar };
+    };
+    bars = clockBars(place, (spot, lead) => {
+      const { style } = spot;
+      if (laneKey !== spot.record) {
+        cut();
+        lane = laneOf(style.file ? warm : speaker);
+        laneKey = spot.record;
       }
-      const style = DISCS[disc] || DISCS[3];
       if (style.file) {
-        if (spin?.disc !== disc) {
-          stopSpin();
-          const rate = style.rate || 1;
-          spin = { disc, handle: track(warm, style.file, { vol: 0.75, loop: true, fade: 0.6, rate, seek: () => ((sharedNow() / 1000) * rate) % style.seconds }) };
-        }
+        const rate = style.rate || 1;
+        spin = clip(lane, style.file, { vol: 0.75, loop: true, fade: 0.6, rate, offset: (length, ahead) => (sharedNow() / 1000 + ahead - spot.since) * rate });
         return;
       }
-      stopSpin();
-      const beat = 60 / style.bpm;
-      if (audio.state === "running") style.bar(speaker, bar, beat);
-      bar += 1;
-      timer = setTimeout(play, beat * (style.beats || 4) * 1000);
+      shifted(lead, () => style.bar(lane, spot.bar, 60 / style.bpm));
+    }, "kafe");
+    // Le disque a changé (ou la fête l'a remplacé) : l'ancien se tait tout de suite, le nouveau part à sa mesure.
+    const kick = () => {
+      const want = feast || held ? "" : recordKey();
+      if (laneKey !== want) {
+        cut();
+        bars.reset();
+      }
+      bars.kick();
     };
     // La fête de minuit (setKafeParty) : le vrai morceau à la place du disque, calé sur l'horloge commune (qui entre
     // en cours de route le prend là où il en est). Fini, le disque reprend.
-    let feast = null;
     const party = () => {
-      if (!alive) return;
+      if (held) return;
       const at = kafeParty;
       if (at === null || sharedNow() - at > KAFE_PARTY.seconds * 1000) {
-        if (feast) { feast.handle.stop(); feast = null; play(); }
+        if (feast) {
+          feast.handle.stop();
+          feast = null;
+          kick();
+        }
         return;
       }
       if (feast?.at === at) return;
       feast?.handle.stop();
-      clearTimeout(timer);
-      stopSpin();
-      const handle = track(out, KAFE_PARTY.file, { vol: 0.85, fade: 0.3, seek: () => Math.max(0, (sharedNow() - at) / 1000), onEnd: () => { if (feast?.handle === handle) { feast = null; if (kafeParty === at) kafeParty = null; play(); } } });
+      cut();
+      const handle = clip(out, KAFE_PARTY.file, { vol: 0.85, fade: 0.3, offset: (length, ahead) => (sharedNow() - at) / 1000 + ahead, onEnd: () => { if (feast?.handle === handle) { feast = null; if (kafeParty === at) kafeParty = null; kick(); } } });
       feast = { at, handle };
     };
-    const play0 = play;
+    const wake = () => { party(); kick(); };
     kafePartyKick = party;
-    party();
-    if (!feast) play();
-    kafeKick = () => { if (!feast) play0(); };
+    kafeKick = kick;
+    heldKicks.add(wake);
+    wake();
     const crackle = every(0.2, 1.1, () => hiss(gain, { dur: 0.008 + Math.random() * 0.014, vol: 0.012 + Math.random() * 0.025, type: "highpass", freq: 1800 + Math.random() * 3200, attack: 0.001 }));
     return {
       stop: () => {
-        alive = false;
-        clearTimeout(timer);
-        kafeKick = null;
+        bars.stop();
+        heldKicks.delete(wake);
+        if (kafeKick === kick) kafeKick = null;
         if (kafePartyKick === party) kafePartyKick = null;
         feast?.handle.stop();
-        stopSpin();
+        feast = null;
+        cut();
         surface.stop();
         crackle.stop();
         gain.gain.setTargetAtTime(0, now(), 0.2);
@@ -2165,10 +2363,11 @@
     moteur.programmer(0, duree + 0.01);
     return ctx.startRendering();
   }
-  // Un autre disque : il part tout de suite (la mesure en cours finit sous le scratch).
-  function setRecord(n) {
-    if (n === kafeRecord) return;
-    kafeRecord = n;
+  // Un autre disque (n, posé à l'heure since de l'horloge commune, en secondes) : l'ancien se tait, le nouveau part à la
+  // mesure où il en est chez tout le monde.
+  function setRecord(n, since = 0) {
+    if (n === kafeRecord.n && since === kafeRecord.since) return;
+    kafeRecord = { n, since };
     kafeKick?.();
   }
 
@@ -2524,18 +2723,29 @@
   const phonoRound = CAROLS.reduce((sum, carol) => sum + carolLength(carol) * carolTimes(carol), 0);
   let phono = { n: 0, at: 0 };
   let phonoKick = null;
+  // L'ordre de passage, par thème : les chants de Noël connus, puis nos airs du chalet, puis le vrai disque (Rockin').
+  // n reste l'indice dans CAROLS (et dans RECORDS de maps/chalet.js) ; maps/chalet.js suit le même ordre (phonoOrder).
+  const PHONO_ORDER = [0, 1, 5, 4, 2, 6, 7, 8, 9, 3, 10, 11, 12, 13];
+  // Ce qui passe à l'instant seconds : l'air, sa mesure et son départ, comptés depuis le disque posé (phono). La clé ne
+  // dépend que de nombres entiers : un petit écart d'horloge ne fait jamais rejouer (ni repartir) un air.
   function phonoPlace(seconds) {
-    let left = (((seconds - phono.at) % phonoRound) + phonoRound) % phonoRound;
-    for (let i = 0; i < CAROLS.length; i += 1) {
-      const tune = (phono.n + i) % CAROLS.length;
+    if (!phono) return null;
+    const rel = seconds - phono.at;
+    const cycle = Math.floor(rel / phonoRound);
+    let left = rel - cycle * phonoRound;
+    let begin = phono.at + cycle * phonoRound;
+    const first = Math.max(0, PHONO_ORDER.indexOf(phono.n));
+    for (let i = 0; i < PHONO_ORDER.length; i += 1) {
+      const tune = PHONO_ORDER[(first + i) % PHONO_ORDER.length];
       const carol = CAROLS[tune];
       const whole = carolLength(carol) * carolTimes(carol);
-      if (left < whole || i === CAROLS.length - 1) {
-        const length = carol.file ? carol.seconds : carol.beats * 60 / carol.bpm;
-        const bar = Math.floor(left / length);
-        return { tune, carol, bar, length, start: seconds - (left - bar * length) };
+      if (left < whole || i === PHONO_ORDER.length - 1) {
+        const length = carol.file ? whole : carol.beats * 60 / carol.bpm;
+        const bar = Math.max(0, Math.floor(left / length));
+        return { key: `${phono.n}@${phono.at}#${cycle}.${i}.${bar}`, tune, carol, bar, length, start: begin + bar * length };
       }
       left -= whole;
+      begin += whole;
     }
     return null;
   }
@@ -2591,7 +2801,7 @@
     let alive = true;
     let song = null;
     const kick = () => {
-      if (!alive) return;
+      if (!alive || held) return;
       const at = chaletVeillee;
       if (!veilleeOn()) {
         song?.handle.stop();
@@ -2600,14 +2810,16 @@
       }
       if (song?.at === at) return;
       song?.handle.stop();
-      const handle = track(out, CHALET_VEILLEE.file, { vol: 0.9, fade: 0.5, seek: () => Math.max(0, (sharedNow() - at) / 1000), onEnd: () => { if (song?.handle === handle) { song = null; phonoKick?.(); } } });
+      const handle = clip(out, CHALET_VEILLEE.file, { vol: 0.9, fade: 0.5, offset: (length, ahead) => Math.max(0, (sharedNow() - at) / 1000 + ahead), onEnd: () => { if (song?.handle === handle) { song = null; phonoKick?.(); } } });
       song = { at, handle };
     };
     veilleeKick = kick;
+    heldKicks.add(kick);
     kick();
     return {
       stop: () => {
         alive = false;
+        heldKicks.delete(kick);
         if (veilleeKick === kick) veilleeKick = null;
         song?.handle.stop();
         song = null;
@@ -2643,91 +2855,97 @@
     mono.connect(wow);
     wow.connect(low);
     const wobble = lfo(wow.delayTime, 0.55, 0.0009);
+    // Une piste par disque posé (phono) : changé ou arrêté, l'ancien se tait aussitôt.
+    let lane = null;
+    let laneMono = null;
+    let laneKey = "";
     let spin = null;
-    const stopSpin = () => { spin?.handle.stop(); spin = null; };
-    const AHEAD = 0.2;
-    let played = "";
-    let alive = true;
-    let timer = 0;
     let surface = null;
     let crackle = null;
-    const play = () => {
-      if (!alive) return;
-      clearTimeout(timer);
-      // Arrêté (ou la veillée a pris sa place, et il reprendra après) : plus de souffle ni de craquements.
-      if (veilleeOn()) {
-        surface?.stop();
-        crackle?.stop();
-        surface = crackle = null;
-        stopSpin();
-        timer = setTimeout(play, 1000);
-        return;
-      }
-      if (!phono) {
-        surface?.stop();
-        crackle?.stop();
-        surface = crackle = null;
-        stopSpin();
-        return;
+    const session = () => (phono ? `${phono.n}@${phono.at}` : "");
+    const cut = () => {
+      dropLane(lane);
+      dropLane(laneMono);
+      lane = laneMono = null;
+      laneKey = "";
+      spin?.stop();
+      spin = null;
+    };
+    const quiet = () => {
+      surface?.stop();
+      crackle?.stop();
+      surface = crackle = null;
+    };
+    // Pendant la veillée, le phonographe se tait (il reprend après, là où il en serait).
+    const bars = clockBars((s) => (veilleeOn() ? null : phonoPlace(s)), (spot, lead) => {
+      if (laneKey !== session()) {
+        cut();
+        lane = laneOf(low);
+        laneMono = laneOf(mono);
+        laneKey = session();
       }
       if (!surface) {
         surface = loop(gain, { brown: false, type: "bandpass", freq: 3200, q: 0.6, vol: 0.006 });
         crackle = every(0.15, 0.9, () => hiss(gain, { dur: 0.006 + Math.random() * 0.012, vol: 0.015 + Math.random() * 0.03, type: "highpass", freq: 1600 + Math.random() * 3000, attack: 0.001 }));
       }
-      const seconds = sharedNow() / 1000;
-      const { tune, carol, bar, length, start } = phonoPlace(seconds + AHEAD);
+      const { carol, bar, length } = spot;
       if (carol.file) {
-        const key = `${tune}-${Math.round(start * 10)}`;
-        if (spin?.key !== key) {
-          stopSpin();
-          spin = { key, handle: track(mono, carol.file, { vol: 0.8, fade: 0.4, seek: () => Math.max(0, sharedNow() / 1000 - start) }) };
-        }
-        timer = setTimeout(play, Math.max(0.02, start + length - AHEAD - seconds) * 1000);
+        spin?.stop();
+        spin = clip(laneMono, carol.file, { vol: 0.8, fade: 0.4, offset: (size, ahead) => sharedNow() / 1000 + ahead - spot.start });
         return;
       }
-      stopSpin();
       const beat = 60 / carol.bpm;
-      const key = `${tune}-${bar}-${phono.at}`;
-      if (audio.state === "running" && key !== played) {
-        played = key;
-        const n = bar % carol.chords.length;
-        const again = Math.floor(bar / carol.chords.length) % 2 === 1;
-        const [root, chord] = PHONO_CHORDS[carol.chords[n]];
-        const voice = PHONO_VOICES[again ? ALT_VOICE[carol.voice] || carol.voice : carol.voice];
-        // En arrivant au milieu d'une mesure, on n'en joue que la fin.
-        const at = (b) => start + b * beat - seconds;
-        const note = (fn, b) => { const t0 = at(b); if (t0 > -0.06) fn(Math.max(0, t0)); };
-        // La basse et l'accompagnement.
-        if (carol.pad) {
-          note((t0) => chord.forEach((m, i) => tone(low, { type: "triangle", f0: midi(m), t0: t0 + i * 0.04, dur: length * 1.05, vol: 0.016, attack: 0.5, filter: { freq: 1400 } })), 0);
-          note((t0) => tone(low, { type: "triangle", f0: midi(root), t0, dur: length * 0.95, vol: 0.06, attack: 0.08, filter: { freq: 500 } }), 0);
-        } else {
-          for (let b = 0; b < carol.beats; b += 1) {
-            const down = b === 0 || (carol.beats === 4 && b === 2);
-            if (down) note((t0) => tone(low, { type: "triangle", f0: midi(root + (b ? 7 : 0) - (root > 45 ? 12 : 0) + 12), t0, dur: beat * 0.6, vol: 0.075, attack: 0.008, filter: { freq: 700 } }), b);
-            else note((t0) => chord.forEach((m) => tone(low, { type: carol.voice === "accordeon" ? "sawtooth" : "triangle", f0: midi(m), t0, dur: beat * 0.35, vol: 0.012, attack: 0.01, filter: { freq: 1500 } })), b);
-          }
+      const n = bar % carol.chords.length;
+      const again = Math.floor(bar / carol.chords.length) % 2 === 1;
+      const [root, chord] = PHONO_CHORDS[carol.chords[n]];
+      const voice = PHONO_VOICES[again ? ALT_VOICE[carol.voice] || carol.voice : carol.voice];
+      // En arrivant au milieu d'une mesure, on n'en joue que la fin.
+      const note = (fn, b) => { const t0 = lead + b * beat; if (t0 > -0.06) fn(Math.max(0, t0)); };
+      // La basse et l'accompagnement.
+      if (carol.pad) {
+        note((t0) => chord.forEach((m, i) => tone(lane, { type: "triangle", f0: midi(m), t0: t0 + i * 0.04, dur: length * 1.05, vol: 0.016, attack: 0.5, filter: { freq: 1400 } })), 0);
+        note((t0) => tone(lane, { type: "triangle", f0: midi(root), t0, dur: length * 0.95, vol: 0.06, attack: 0.08, filter: { freq: 500 } }), 0);
+      } else {
+        for (let b = 0; b < carol.beats; b += 1) {
+          const down = b === 0 || (carol.beats === 4 && b === 2);
+          if (down) note((t0) => tone(lane, { type: "triangle", f0: midi(root + (b ? 7 : 0) - (root > 45 ? 12 : 0) + 12), t0, dur: beat * 0.6, vol: 0.075, attack: 0.008, filter: { freq: 700 } }), b);
+          else note((t0) => chord.forEach((m) => tone(lane, { type: carol.voice === "accordeon" ? "sawtooth" : "triangle", f0: midi(m), t0, dur: beat * 0.35, vol: 0.012, attack: 0.01, filter: { freq: 1500 } })), b);
         }
-        // Les grelots du traîneau.
-        if (carol.bells) for (let b = 0; b < carol.beats; b += 0.5) note((t0) => {
-          for (let i = 0; i < 3; i += 1) hiss(low, { t0: t0 + i * 0.022, dur: 0.05, vol: b % 1 ? 0.012 : 0.022, type: "bandpass", freq: 6500 + i * 900, q: 4, attack: 0.002 });
-        }, b);
-        // La mélodie.
-        const loud = !again && (carol.voice === "accordeon" || carol.voice === "orgue") ? 0.05 : 0.07;
-        for (const [b, m, d] of carol.bars[n]) note((t0) => voice(low, m, t0, d * beat, loud), b);
       }
-      timer = setTimeout(play, Math.max(0.02, start + length - AHEAD - seconds) * 1000);
+      // Les grelots du traîneau.
+      if (carol.bells) for (let b = 0; b < carol.beats; b += 0.5) note((t0) => {
+        for (let i = 0; i < 3; i += 1) hiss(lane, { t0: t0 + i * 0.022, dur: 0.05, vol: b % 1 ? 0.012 : 0.022, type: "bandpass", freq: 6500 + i * 900, q: 4, attack: 0.002 });
+      }, b);
+      // La mélodie.
+      const loud = !again && (carol.voice === "accordeon" || carol.voice === "orgue") ? 0.05 : 0.07;
+      for (const [b, m, d] of carol.bars[n]) note((t0) => voice(lane, m, t0, d * beat, loud), b);
+    }, "chalet");
+    // Le disque a changé, s'est arrêté, ou la veillée commence (ou finit) : on recale tout.
+    const kick = () => {
+      const want = !held && !veilleeOn() && phono ? session() : "";
+      if (laneKey !== want) {
+        cut();
+        bars.reset();
+      }
+      if (!want) quiet();
+      bars.kick();
     };
-    play();
-    phonoKick = play;
+    // Le vrai disque, chargé et décodé un peu avant son tour : il part à l'heure.
+    const fetchAhead = setInterval(() => {
+      const next = phono && !veilleeOn() ? phonoPlace(sharedNow() / 1000 + 25) : null;
+      if (next?.carol.file) loadClip(next.carol.file);
+    }, 5000);
+    phonoKick = kick;
+    heldKicks.add(kick);
+    kick();
     return {
       stop: () => {
-        alive = false;
-        clearTimeout(timer);
-        if (phonoKick === play) phonoKick = null;
-        surface?.stop();
-        crackle?.stop();
-        stopSpin();
+        bars.stop();
+        clearInterval(fetchAhead);
+        heldKicks.delete(kick);
+        if (phonoKick === kick) phonoKick = null;
+        cut();
+        quiet();
         wobble.stop();
         gain.gain.setTargetAtTime(0, now(), 0.2);
       },
@@ -2743,20 +2961,28 @@
   const CARILLON_REST = 7;
   const carillonWhole = (carol) => carolLength(carol) * 2 + CARILLON_REST;
   const carillonRound = () => CARILLON.reduce((sum, i) => sum + carillonWhole(CAROLS[i]), 0);
+  // Ce qui sonne à l'instant seconds (hors saison : rien). La clé ne dépend que de nombres entiers (le tour, l'air, la
+  // mesure) : un petit écart d'horloge ne fait jamais sonner une mesure deux fois.
   function carillonPlace(seconds) {
-    let left = seconds % carillonRound();
-    for (const i of CARILLON) {
-      const carol = CAROLS[i];
+    if (!isNoel()) return null;
+    const round = carillonRound();
+    const turn = Math.floor(seconds / round);
+    let begin = turn * round;
+    let left = seconds - begin;
+    for (let i = 0; i < CARILLON.length; i += 1) {
+      const carol = CAROLS[CARILLON[i]];
       const whole = carillonWhole(carol);
       if (left < whole) {
-        if (left >= whole - CARILLON_REST) return { rest: true, start: seconds + (whole - left) };
+        const playing = whole - CARILLON_REST;
+        if (left >= playing) return { key: null, start: begin + playing, length: CARILLON_REST };
         const length = carol.beats * 60 / carol.bpm;
         const bar = Math.floor(left / length);
-        return { carol, bar, length, start: seconds - (left - bar * length) };
+        return { key: `${turn}.${i}.${bar}`, carol, bar, length, start: begin + bar * length };
       }
       left -= whole;
+      begin += whole;
     }
-    return { rest: true, start: seconds + 1 };
+    return { key: null, start: begin, length: 1 };
   }
   function kafvilleNoel(out) {
     const gain = audio.createGain();
@@ -2774,44 +3000,24 @@
     echo.connect(back);
     back.connect(echo);
     back.connect(out);
-    const AHEAD = 0.2;
-    let alive = true;
-    let timer = 0;
-    let played = "";
-    const play = () => {
-      if (!alive) return;
-      const seconds = sharedNow() / 1000;
-      if (!isNoel()) {
-        timer = setTimeout(play, 5000);
-        return;
-      }
-      const spot = carillonPlace(seconds + AHEAD);
-      if (!spot.rest && audio.state === "running") {
-        const { carol, bar, length, start } = spot;
-        const key = `${carol.bpm}-${bar}-${Math.round(start * 10)}`;
-        if (key !== played) {
-          played = key;
-          const beat = 60 / carol.bpm;
-          const n = bar % carol.chords.length;
-          const at = (b) => start + b * beat - seconds;
-          const note = (fn, b) => { const t0 = at(b); if (t0 > -0.06) fn(Math.max(0, t0)); };
-          const [root, chord] = PHONO_CHORDS[carol.chords[n]] || PHONO_CHORDS.C;
-          // La basse, comme une grosse cloche au premier temps ; l'accord, tout doux, au deuxième.
-          note((t0) => tone(gain, { f0: midi(root + 12), t0, dur: length * 0.9, vol: 0.03, attack: 0.004 }), 0);
-          note((t0) => chord.forEach((m, i) => tone(gain, { f0: midi(m + 12), t0: t0 + i * 0.03, dur: beat * 0.8, vol: 0.006, attack: 0.004 })), Math.min(1, carol.beats - 1));
-          if (carol.bells) for (let b = 0; b < carol.beats; b += 0.5) note((t0) => hiss(gain, { t0, dur: 0.06, vol: b % 1 ? 0.005 : 0.009, type: "bandpass", freq: 7000, q: 4, attack: 0.002 }), b);
-          // La mélodie, en cloches claires : la note, son octave et un harmonique un peu métallique.
-          for (const [b, m, d] of carol.bars[n]) note((t0) => {
-            tone(gain, { f0: midi(m + 12), t0, dur: Math.max(1.1, d * beat * 1.4), vol: 0.036, attack: 0.002 });
-            tone(gain, { f0: midi(m + 24) * 1.003, t0, dur: 0.6, vol: 0.01, attack: 0.002 });
-            tone(gain, { type: "triangle", f0: midi(m + 12) * 2.76, t0, dur: 0.25, vol: 0.005, attack: 0.001 });
-          }, b);
-        }
-      }
-      const next = spot.rest ? spot.start : spot.start + spot.length;
-      timer = setTimeout(play, Math.max(0.02, next - AHEAD - seconds) * 1000);
-    };
-    play();
+    const bars = clockBars(carillonPlace, (spot, lead) => {
+      const { carol, bar, length } = spot;
+      const beat = 60 / carol.bpm;
+      const n = bar % carol.chords.length;
+      const note = (fn, b) => { const t0 = lead + b * beat; if (t0 > -0.06) fn(Math.max(0, t0)); };
+      const [root, chord] = PHONO_CHORDS[carol.chords[n]] || PHONO_CHORDS.C;
+      // La basse, comme une grosse cloche au premier temps ; l'accord, tout doux, au deuxième.
+      note((t0) => tone(gain, { f0: midi(root + 12), t0, dur: length * 0.9, vol: 0.03, attack: 0.004 }), 0);
+      note((t0) => chord.forEach((m, i) => tone(gain, { f0: midi(m + 12), t0: t0 + i * 0.03, dur: beat * 0.8, vol: 0.006, attack: 0.004 })), Math.min(1, carol.beats - 1));
+      if (carol.bells) for (let b = 0; b < carol.beats; b += 0.5) note((t0) => hiss(gain, { t0, dur: 0.06, vol: b % 1 ? 0.005 : 0.009, type: "bandpass", freq: 7000, q: 4, attack: 0.002 }), b);
+      // La mélodie, en cloches claires : la note, son octave et un harmonique un peu métallique.
+      for (const [b, m, d] of carol.bars[n]) note((t0) => {
+        tone(gain, { f0: midi(m + 12), t0, dur: Math.max(1.1, d * beat * 1.4), vol: 0.036, attack: 0.002 });
+        tone(gain, { f0: midi(m + 24) * 1.003, t0, dur: 0.6, vol: 0.01, attack: 0.002 });
+        tone(gain, { type: "triangle", f0: midi(m + 12) * 2.76, t0, dur: 0.25, vol: 0.005, attack: 0.001 });
+      }, b);
+    }, "carillon");
+    heldKicks.add(bars.kick);
     const parts = [
       // Un traîneau traverse la place : ses grelots arrivent d'un côté, passent, et s'éloignent de l'autre.
       every(28, 60, () => {
@@ -2860,8 +3066,8 @@
     ];
     return {
       stop: () => {
-        alive = false;
-        clearTimeout(timer);
+        bars.stop();
+        heldKicks.delete(bars.kick);
         parts.forEach((part) => part.stop());
         gain.gain.setTargetAtTime(0, now(), 0.2);
       },
@@ -2875,7 +3081,7 @@
     phonoKick?.();
   }
   // L'air qui passe en ce moment (-1 : arrêté).
-  const phonoTune = (seconds) => (phono ? phonoPlace(seconds).tune : -1);
+  const phonoTune = (seconds) => phonoPlace(seconds)?.tune ?? -1;
 
   // ---------- La musique d'une zone (plusieurs lieux voisins) ----------
   // Toute la zone d'Armadillo (dispensaire, centre, gare, saloon, bureau du shérif) partage une musique western (1 h 56 en boucle) : elle continue d'un lieu à l'autre sans
@@ -2975,6 +3181,7 @@
   function setAmbience(name) {
     if (name !== wantedAmbience) {
       stopJingles();
+      holdMusic();
       // On quitte le Plateau : la musique de sa partie ne le suit pas (l'ancienne ambiance met 2,5 s à s'éteindre).
       if (wantedAmbience === "plateau") { gameWant = null; themeCtl = null; }
     }
@@ -4083,6 +4290,11 @@
     pianoTune,
     setPhono,
     phonoTune,
+    // L'ordre de passage des disques du phonographe du chalet (indices de CAROLS).
+    phonoOrder: PHONO_ORDER,
+    get musicLog() { return musicLog; },
+    // L'accueil du lieu est arrivé (ou n'arrivera pas) : ses musiques partent, calées sur la bonne heure et le bon disque.
+    placeReady,
     onRadioTitle: (fn) => { radio.onTitle = fn; },
     get radioTitle() { return radio.playing ? radio.title : ""; },
     setVolume(volume) { settings.volume = clamp(volume, 0, 1); save(); applyVolume(); },

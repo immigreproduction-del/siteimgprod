@@ -548,7 +548,14 @@
         window.WorldHabits?.start?.(message.me.id, world.look);
         Object.assign(me, { id: message.me.id, name: message.me.name, avatar: message.me.avatar, xp: Math.max(message.me.xp || 0, Hud.state.ready ? Hud.state.xp : 0) });
         world.admin = Boolean(message.admin);
-        if (Number.isFinite(message.now)) world.clockOffset = message.now - Date.now();
+        // L'heure du serveur, reçue avec un petit retard (le trajet) : la mesure la plus haute est la plus juste. On la garde
+        // d'un lieu à l'autre (les musiques calées dessus ne sautent pas à chaque arrivée), sauf vrai décalage (l'horloge
+        // de l'appareil a changé).
+        if (Number.isFinite(message.now)) {
+          const offset = message.now - Date.now();
+          world.clockOffset = world.clockSet && Math.abs(offset - world.clockOffset) < 1500 ? Math.max(world.clockOffset, offset) : offset;
+          world.clockSet = true;
+        }
         for (const [id] of world.people) if (id !== me.id) world.people.delete(id);
         world.people.set(me.id, me);
         for (const person of message.people) {
@@ -560,6 +567,8 @@
         }
         Chat.reset(message.history || [], (id) => colorOf(world.people.get(id)));
         world.map.shared?.(message.props || {}, clock());
+        // Les musiques du lieu (disques, fête, carillon) partent maintenant, sur la bonne heure et le bon disque.
+        Sound?.placeReady?.();
         Arrosoir?.receive(message.tree, true);
         // Mes amis et mes demandes en attente (le serveur les a lus en m'ouvrant la porte).
         Amis?.welcome(message);
@@ -1823,7 +1832,10 @@
 
   function setStatus(status, detail = "") {
     // Pas de lieu (hors ligne, refusé) : inutile d'attendre son accueil dans le noir.
-    if (status === "off") world.arriving = 0;
+    if (status === "off") {
+      world.arriving = 0;
+      Sound?.placeReady?.();
+    }
     const badge = $("#mondeStatus");
     badge.dataset.status = status;
     badge.textContent = { connecting: "Connexion…", retry: "Reconnexion…", online: "", off: detail || "Déconnecté", paused: "En pause" }[status] ?? "";
