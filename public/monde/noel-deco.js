@@ -214,6 +214,8 @@
   // ---------- Les guirlandes du décor ----------
 
   // Des points d'accroche ; le fil pend un peu entre deux ; une ampoule tous les 17 px. Calculé une fois.
+  // sag : de combien le fil pend entre deux points (sinon un dixième de l'écart, 8 au moins). Le long d'un toit, des
+  // points serrés et un fil presque tendu : la guirlande suit le bord de la neige au lieu de flotter dessous.
   const strands = new WeakMap();
   function strand(garland) {
     if (strands.has(garland)) return strands.get(garland);
@@ -223,7 +225,7 @@
     for (let i = 1; i < points.length; i += 1) {
       const [x0, y0] = points[i - 1];
       const [x1, y1] = points[i];
-      const sag = Math.max(8, Math.hypot(x1 - x0, y1 - y0) * 0.1);
+      const sag = garland.sag ?? Math.max(8, Math.hypot(x1 - x0, y1 - y0) * 0.1);
       const steps = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 6));
       for (let s = i === 1 ? 0 : 1; s <= steps; s += 1) {
         const k = s / steps;

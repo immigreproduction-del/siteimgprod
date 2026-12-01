@@ -1609,9 +1609,11 @@
       return [themes(out), murmur, lfo(murmur.gain.gain, 0.15, 0.02)];
     },
     // Kafville : le vent tranquille et quelques oiseaux.
+    // La place de Kafville : le vent, les oiseaux. À Noël (kafvilleNoel), le carillon du marché, les grelots, les cloches
+    // et la neige sous les pas ; les oiseaux se font rares (quelques rouges-gorges).
     kafville: (out) => {
       const wind = loop(out, { type: "bandpass", freq: 450, q: 0.5, vol: 0.08 });
-      return [wind, lfo(wind.filter.frequency, 0.06, 140), every(2.5, 6, () => birdSong(out, 0.6))];
+      return [wind, lfo(wind.filter.frequency, 0.06, 140), every(2.5, 6, () => { if (!isNoel() || Math.random() < 0.15) birdSong(out, 0.6); }), kafvilleNoel(out)];
     },
     // Le studio Immigré : le ronron des machines et de la clim, le frigo qui se relance, un relais qui
     // claque dans un rack, le métronome oublié dans la cabine.
@@ -2328,6 +2330,124 @@
     },
   );
 
+  // ---------- Encore des disques de Noël pour le Kafé (RECORDS 12 à 27) ----------
+  // Quatre airs du domaine public en plus de ceux du chalet (Joy to the World, Adeste Fideles, Good King Wenceslas, Ce
+  // n'est qu'un au revoir), et des styles de Kafé qui prennent n'importe quel air : swing, lo-fi, bossa, 8-bit, piano
+  // stride, reggae, boîte à musique. Chaque style suit la mesure de l'air (2, 3 ou 4 temps).
+  const KAFE_CAROLS = {
+    joy: { beats: 4, chords: "D D A D D D A G A D".split(" "), melody: [
+      [74, 1], [73, 0.75], [71, 0.25], [69, 1.5], [67, 0.5], [66, 1], [64, 1], [62, 1.5], [69, 0.5],
+      [71, 1.5], [71, 0.5], [73, 1.5], [73, 0.5], [74, 3], [74, 0.5], [74, 0.5],
+      [73, 0.5], [71, 0.5], [69, 0.5], [69, 0.75], [67, 0.25], [66, 1], [66, 0.5],
+      [66, 0.5], [66, 0.5], [66, 0.5], [66, 0.25], [67, 0.25], [69, 1.5], [67, 0.5],
+      [66, 0.5], [64, 0.5], [64, 0.5], [64, 0.5], [64, 0.25], [66, 0.25], [67, 1.5],
+      [66, 0.5], [64, 0.5], [62, 0.5], [74, 1], [71, 0.5], [69, 0.75], [67, 0.25], [66, 1], [67, 1], [66, 1], [64, 1], [62, 4],
+    ] },
+    adeste: { beats: 4, chords: "G G D G D Em D Em D".split(" "), melody: [
+      [0, 3], [67, 1], [67, 2], [62, 1], [67, 1], [69, 2], [62, 2], [71, 1], [69, 1], [71, 1], [72, 1], [71, 2], [69, 1], [67, 1],
+      [67, 2], [66, 1], [64, 1], [66, 1], [67, 1], [69, 1], [71, 1], [66, 2], [64, 1.5], [62, 0.5], [62, 4],
+    ] },
+    wenceslas: { beats: 4, chords: "F F Dm F F F Dm F C F Dm F C C F Bb F".split(" "), melody: [
+      ...[0, 1].flatMap(() => [[65, 1], [65, 1], [65, 1], [67, 1], [65, 1], [65, 1], [60, 2], [62, 1], [60, 1], [62, 1], [64, 1], [65, 2], [65, 2]]),
+      [72, 1], [70, 1], [69, 1], [67, 1], [69, 1], [67, 1], [65, 2], [62, 1], [60, 1], [62, 1], [64, 1], [65, 2], [65, 2],
+      [60, 1], [60, 1], [62, 1], [64, 1], [65, 1], [65, 1], [67, 2], [72, 1], [70, 1], [69, 1], [67, 1], [65, 2], [70, 2], [65, 4],
+    ] },
+    revoir: { beats: 4, chords: "F F C F Bb F C Dm F".split(" "), melody: [
+      [0, 3], [60, 1], [65, 1.5], [65, 0.5], [65, 1], [69, 1], [67, 1.5], [65, 0.5], [67, 1], [69, 1],
+      [65, 1.5], [65, 0.5], [69, 1], [72, 1], [74, 3], [74, 1], [72, 1.5], [69, 0.5], [69, 1], [65, 1],
+      [67, 1.5], [65, 0.5], [67, 1], [69, 0.5], [67, 0.5], [65, 1.5], [62, 0.5], [62, 1], [60, 1], [65, 3], [0, 1],
+    ] },
+  };
+  for (const carol of Object.values(KAFE_CAROLS)) {
+    carol.bars = carol.chords.map(() => []);
+    let at = 0;
+    for (const [m, d] of carol.melody) {
+      if (m) carol.bars[Math.floor(at / carol.beats + 1e-6)]?.push([at % carol.beats, m, d]);
+      at += d;
+    }
+  }
+  const KAFE_STYLES = {
+    // Le trio jazz : la contrebasse qui marche, la ride en swing, le piano qui pique les accords (en valse sur trois temps).
+    swing(o, carol, bar, beat, n) {
+      const [root, chord] = xmasChord(carol, bar);
+      const next = xmasChord(carol, bar + 1)[0];
+      const walk = n === 3 ? [root, root + 7, root + 4] : [root, root + 4, root + 7, next + (bar % 2 ? 1 : -1)].slice(0, n);
+      walk.forEach((m, b) => tone(o, { type: "triangle", f0: midi(m + 12), t0: b * beat, dur: beat * 0.9, vol: 0.08, attack: 0.01, filter: { freq: 650 } }));
+      for (let b = 0; b < n; b += 1) hiss(o, { t0: b * beat, dur: 0.18, vol: 0.018, type: "highpass", freq: 6500, attack: 0.002 });
+      for (let b = 1; b < n; b += 2) hiss(o, { t0: (b + 0.66) * beat, dur: 0.12, vol: 0.011, type: "highpass", freq: 6500, attack: 0.002 });
+      for (const b of n === 3 ? [1, 2] : [1.66, n - 0.34]) chord.forEach((m) => tone(o, { type: "triangle", f0: midi(m), t0: b * beat + 0.02, dur: beat * 0.4, vol: 0.013, attack: 0.005, filter: { freq: 1700 } }));
+      xmasTune(o, carol, bar, beat, { swing: 0.16, vol: 0.032 });
+    },
+    // Le lo-fi : les accords feutrés qui traînent, la basse ronde, la grosse caisse et la caisse claire au ralenti.
+    lofi(o, carol, bar, beat, n) {
+      const [root, chord] = xmasChord(carol, bar);
+      [...chord, chord[0] + 11].forEach((m, i) => tone(o, { type: "triangle", f0: midi(m), t0: i * 0.03, dur: beat * (n - 0.1), vol: 0.012, attack: 0.25, filter: { freq: 900 } }));
+      tone(o, { f0: midi(root + 12), dur: beat * (n - 0.6), vol: 0.085, attack: 0.02, filter: { freq: 380 } });
+      for (const b of n === 3 ? [0] : [0, 2.5].filter((b) => b < n)) tone(o, { f0: 120, f1: 45, t0: b * beat, dur: 0.28, vol: 0.11, attack: 0.002 });
+      for (const b of n === 3 ? [2] : [1, 3].filter((b) => b < n)) hiss(o, { t0: b * beat, dur: 0.13, vol: 0.045, freq: 1400, q: 0.8, attack: 0.003 });
+      for (let b = 0; b < n; b += 0.5) hiss(o, { t0: (b + (b % 1 ? 0.08 : 0)) * beat, dur: 0.035, vol: 0.01, type: "highpass", freq: 7000, attack: 0.002 });
+      xmasTune(o, carol, bar, beat, { vol: 0.026, attack: 0.03, filter: { freq: 1700 } });
+    },
+    // La bossa : la basse fondamentale-quinte, la guitare qui syncope, le cercle de baguette, le shaker.
+    bossa(o, carol, bar, beat, n) {
+      const [root, chord] = xmasChord(carol, bar);
+      for (const [b, m, d] of [[0, root, 1.4], [1.5, root + 7, 0.45], [2, root, 1.4], [3.5, root + 7, 0.45]].filter(([b]) => b < n)) tone(o, { f0: midi(m + 12), t0: b * beat, dur: d * beat, vol: 0.08, attack: 0.01, filter: { freq: 500 } });
+      for (const b of (bar % 2 ? [0.5, 1, 2, 2.75, 3.5] : [0, 0.75, 1.5, 2.5, 3]).filter((b) => b < n)) [...chord, chord[0] + 11].forEach((m) => tone(o, { type: "triangle", f0: midi(m), t0: b * beat + 0.01, dur: beat * 0.32, vol: 0.01, attack: 0.004, filter: { freq: 2200 } }));
+      for (const b of [0, 0.75, 1.5, 2.5, 3].filter((b) => b < n)) hiss(o, { t0: b * beat, dur: 0.03, vol: 0.035, freq: 2100, q: 4, attack: 0.002 });
+      for (let b = 0; b < n; b += 0.5) hiss(o, { t0: b * beat, dur: 0.06, vol: b % 1 ? 0.013 : 0.007, type: "highpass", freq: 6000, attack: 0.01 });
+      xmasTune(o, carol, bar, beat, { vol: 0.03 });
+    },
+    // Le 8-bit : la console du Kafé. Le carré qui chante, l'arpège rapide, la basse triangle, le bruit blanc en charleston.
+    chip(o, carol, bar, beat, n) {
+      const [root, chord] = xmasChord(carol, bar);
+      for (let b = 0; b < n; b += 1) tone(o, { type: "triangle", f0: midi(root + 12), t0: b * beat, dur: beat * 0.45, vol: 0.07, attack: 0.003 });
+      for (let i = 0; i < n * 4; i += 1) tone(o, { type: "square", f0: midi(chord[i % 3] + 12), t0: i * beat / 4, dur: beat / 4 * 0.8, vol: 0.0045, attack: 0.002 });
+      for (let b = 0; b < n; b += 0.5) hiss(o, { t0: b * beat, dur: 0.03, vol: b % 1 ? 0.008 : 0.014, type: "highpass", freq: 8000, attack: 0.001 });
+      for (const [b, m, d] of carol.bars[bar % carol.bars.length]) tone(o, { type: "square", f0: midi(m), t0: b * beat, dur: d * beat * 0.85, vol: 0.012, attack: 0.003, filter: { freq: 3200 } });
+    },
+    // Le piano stride : la main gauche qui fait « oum-pa » (la basse sur les temps forts, l'accord sur les autres).
+    stride(o, carol, bar, beat, n) {
+      const [root, chord] = xmasChord(carol, bar);
+      // En trois temps : « oum-pa-pa » ; en deux ou quatre : « oum-pa oum-pa », la basse qui passe à la quinte.
+      for (let b = 0; b < n; b += 1) {
+        const low = n === 3 ? b === 0 : b % 2 === 0;
+        if (low) tone(o, { type: "triangle", f0: midi(root + (b === 2 ? 7 : 0)), t0: b * beat, dur: beat * 0.6, vol: 0.07, attack: 0.004, filter: { freq: 900 } });
+        else chord.forEach((m) => tone(o, { type: "triangle", f0: midi(m), t0: b * beat, dur: beat * 0.35, vol: 0.016, attack: 0.004, filter: { freq: 2000 } }));
+      }
+      xmasTune(o, carol, bar, beat, { vol: 0.034, attack: 0.006, filter: { freq: 3200 } });
+      sleighBells(o, beat, n, 0.008);
+    },
+    // Le reggae : la basse ronde qui laisse des trous, l'accord sur les contretemps, la caisse claire sur le trois.
+    reggae(o, carol, bar, beat, n) {
+      const [root, chord] = xmasChord(carol, bar);
+      for (const [b, m] of [[0, root], [1.5, root + 7], [2, root], [3, root + 12]].filter(([b]) => b < n)) tone(o, { f0: midi(m + 12), t0: b * beat, dur: beat * 0.7, vol: 0.085, attack: 0.01, filter: { freq: 420 } });
+      for (let b = 0.5; b < n; b += 1) chord.forEach((m) => tone(o, { type: "square", f0: midi(m), t0: b * beat, dur: beat * 0.16, vol: 0.006, attack: 0.002, filter: { freq: 1600 } }));
+      if (n > 2) { tone(o, { f0: 110, f1: 50, t0: 2 * beat, dur: 0.25, vol: 0.1, attack: 0.002 }); hiss(o, { t0: 2 * beat, dur: 0.1, vol: 0.04, freq: 1800, q: 3, attack: 0.002 }); }
+      for (let b = 0; b < n; b += 0.5) hiss(o, { t0: b * beat, dur: 0.03, vol: 0.008, type: "highpass", freq: 7500, attack: 0.002 });
+      xmasTune(o, carol, bar, beat, { vol: 0.03, attack: 0.02 });
+    },
+    // La boîte à musique : des petites cloches une octave au-dessus, une harpe qui égrène l'accord, pas de batterie.
+    boite(o, carol, bar, beat, n) {
+      const [root, chord] = xmasChord(carol, bar);
+      tone(o, { f0: midi(root + 12), dur: beat * n * 0.9, vol: 0.05, attack: 0.03, filter: { freq: 500 } });
+      chord.forEach((m, i) => tone(o, { type: "triangle", f0: midi(m), t0: i * beat * (n / 3), dur: beat * 1.4, vol: 0.012, attack: 0.004, filter: { freq: 2400 } }));
+      for (const [b, m, d] of carol.bars[bar % carol.bars.length]) {
+        tone(o, { f0: midi(m + 12), t0: b * beat, dur: Math.max(0.5, d * beat * 1.4), vol: 0.03, attack: 0.002 });
+        tone(o, { f0: midi(m + 24), t0: b * beat, dur: 0.35, vol: 0.006, attack: 0.001 });
+      }
+    },
+  };
+  // [air, style, tempo] : un disque par ligne, dans l'ordre de RECORDS (maps/kafe.js) à partir de 12.
+  const KAFE_XMAS = [
+    [KAFE_CAROLS.adeste, "swing", 132], [KAFE_CAROLS.joy, "stride", 120], [CAROLS[5], "lofi", 72], [CAROLS[6], "bossa", 118],
+    [CAROLS[7], "chip", 150], [CAROLS[8], "boite", 92], [CAROLS[9], "swing", 126], [KAFE_CAROLS.wenceslas, "reggae", 96],
+    [CAROLS[10], "lofi", 74], [CAROLS[11], "stride", 132], [CAROLS[12], "bossa", 100], [CAROLS[3], "swing", 120],
+    [CAROLS[0], "chip", 168], [KAFE_CAROLS.revoir, "lofi", 68], [CAROLS[1], "boite", 84], [CAROLS[2], "stride", 124],
+  ];
+  for (const [carol, style, bpm] of KAFE_XMAS) {
+    DISCS.push({ bpm, beats: carol.beats, bar(o, bar, beat) { KAFE_STYLES[style](o, carol, bar, beat, carol.beats); } });
+  }
+
   // Chaque disque dure environ deux minutes et demie : l'air entier passe plusieurs fois, et une reprise sur deux, un autre
   // instrument le reprend (ALT_VOICE).
   const carolLength = (carol) => carol.chords.length * carol.beats * 60 / carol.bpm;
@@ -2515,6 +2635,140 @@
         if (phonoKick === play) phonoKick = null;
         surface?.stop();
         crackle?.stop();
+        gain.gain.setTargetAtTime(0, now(), 0.2);
+      },
+    };
+  }
+  // ---------- La place de Kafville à Noël ----------
+  // Au loin, le carillon du marché de Noël joue les airs du chalet l'un après l'autre, deux fois chacun, puis souffle
+  // quelques secondes. Le même air au même moment pour tout le monde (l'horloge commune). Feutré par la distance, avec
+  // l'écho de la place. Par-dessus : un traîneau qui passe en faisant sonner ses grelots, les cloches de l'église, des
+  // pas qui crissent dans la neige, des enfants qui rient. Hors saison, tout se tait (la saison est relue à chaque fois).
+  const isNoel = () => window.WorldFete?.season?.() === "noel";
+  const CARILLON = [0, 5, 4, 1, 2, 8, 9, 11, 3, 7];
+  const CARILLON_REST = 7;
+  const carillonWhole = (carol) => carolLength(carol) * 2 + CARILLON_REST;
+  const carillonRound = () => CARILLON.reduce((sum, i) => sum + carillonWhole(CAROLS[i]), 0);
+  function carillonPlace(seconds) {
+    let left = seconds % carillonRound();
+    for (const i of CARILLON) {
+      const carol = CAROLS[i];
+      const whole = carillonWhole(carol);
+      if (left < whole) {
+        if (left >= whole - CARILLON_REST) return { rest: true, start: seconds + (whole - left) };
+        const length = carol.beats * 60 / carol.bpm;
+        const bar = Math.floor(left / length);
+        return { carol, bar, length, start: seconds - (left - bar * length) };
+      }
+      left -= whole;
+    }
+    return { rest: true, start: seconds + 1 };
+  }
+  function kafvilleNoel(out) {
+    const gain = audio.createGain();
+    gain.gain.value = 0.85;
+    const far = audio.createBiquadFilter();
+    far.type = "lowpass";
+    far.frequency.value = 2600;
+    const echo = audio.createDelay(1);
+    echo.delayTime.value = 0.34;
+    const back = audio.createGain();
+    back.gain.value = 0.3;
+    gain.connect(far);
+    far.connect(out);
+    far.connect(echo);
+    echo.connect(back);
+    back.connect(echo);
+    back.connect(out);
+    const AHEAD = 0.2;
+    let alive = true;
+    let timer = 0;
+    let played = "";
+    const play = () => {
+      if (!alive) return;
+      const seconds = sharedNow() / 1000;
+      if (!isNoel()) {
+        timer = setTimeout(play, 5000);
+        return;
+      }
+      const spot = carillonPlace(seconds + AHEAD);
+      if (!spot.rest && audio.state === "running") {
+        const { carol, bar, length, start } = spot;
+        const key = `${carol.bpm}-${bar}-${Math.round(start * 10)}`;
+        if (key !== played) {
+          played = key;
+          const beat = 60 / carol.bpm;
+          const n = bar % carol.chords.length;
+          const at = (b) => start + b * beat - seconds;
+          const note = (fn, b) => { const t0 = at(b); if (t0 > -0.06) fn(Math.max(0, t0)); };
+          const [root, chord] = PHONO_CHORDS[carol.chords[n]] || PHONO_CHORDS.C;
+          // La basse, comme une grosse cloche au premier temps ; l'accord, tout doux, au deuxième.
+          note((t0) => tone(gain, { f0: midi(root + 12), t0, dur: length * 0.9, vol: 0.03, attack: 0.004 }), 0);
+          note((t0) => chord.forEach((m, i) => tone(gain, { f0: midi(m + 12), t0: t0 + i * 0.03, dur: beat * 0.8, vol: 0.006, attack: 0.004 })), Math.min(1, carol.beats - 1));
+          if (carol.bells) for (let b = 0; b < carol.beats; b += 0.5) note((t0) => hiss(gain, { t0, dur: 0.06, vol: b % 1 ? 0.005 : 0.009, type: "bandpass", freq: 7000, q: 4, attack: 0.002 }), b);
+          // La mélodie, en cloches claires : la note, son octave et un harmonique un peu métallique.
+          for (const [b, m, d] of carol.bars[n]) note((t0) => {
+            tone(gain, { f0: midi(m + 12), t0, dur: Math.max(1.1, d * beat * 1.4), vol: 0.036, attack: 0.002 });
+            tone(gain, { f0: midi(m + 24) * 1.003, t0, dur: 0.6, vol: 0.01, attack: 0.002 });
+            tone(gain, { type: "triangle", f0: midi(m + 12) * 2.76, t0, dur: 0.25, vol: 0.005, attack: 0.001 });
+          }, b);
+        }
+      }
+      const next = spot.rest ? spot.start : spot.start + spot.length;
+      timer = setTimeout(play, Math.max(0.02, next - AHEAD - seconds) * 1000);
+    };
+    play();
+    const parts = [
+      // Un traîneau traverse la place : ses grelots arrivent d'un côté, passent, et s'éloignent de l'autre.
+      every(28, 60, () => {
+        if (!isNoel()) return;
+        const node = audio.createGain();
+        node.gain.value = 0;
+        let pan = null;
+        if (audio.createStereoPanner) {
+          pan = audio.createStereoPanner();
+          const side = Math.random() < 0.5 ? -1 : 1;
+          pan.pan.setValueAtTime(side * 0.9, now());
+          pan.pan.linearRampToValueAtTime(-side * 0.9, now() + 6);
+          node.connect(pan);
+          pan.connect(out);
+        } else node.connect(out);
+        node.gain.setTargetAtTime(1, now(), 1.4);
+        node.gain.setTargetAtTime(0, now() + 4, 1.2);
+        const trot = 0.19 + Math.random() * 0.05;
+        for (let t = 0, i = 0; t < 7; t += trot, i += 1) {
+          for (let k = 0; k < 3; k += 1) hiss(node, { t0: t + k * 0.02 + Math.random() * 0.01, dur: 0.05, vol: 0.018, type: "bandpass", freq: 6200 + k * 1100, q: 5, attack: 0.002 });
+          if (i % 2 === 0) hiss(node, { t0: t, dur: 0.07, vol: 0.03, type: "lowpass", freq: 300, attack: 0.004, brown: true });
+        }
+        setTimeout(() => { try { node.disconnect(); pan?.disconnect(); } catch {} }, 9000);
+      }),
+      // Les cloches de l'église, de l'autre côté de la ville : trois ou quatre coups graves.
+      every(45, 100, () => {
+        if (!isNoel()) return;
+        const o = placed(out, 0.4);
+        const strikes = 3 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < strikes; i += 1) {
+          const f = [196, 165, 147, 131][i % 4];
+          tone(o, { f0: f, t0: i * 1.3, dur: 3.4, vol: 0.05, attack: 0.003 });
+          tone(o, { f0: f * 2.4, t0: i * 1.3, dur: 1.6, vol: 0.016, attack: 0.002 });
+          tone(o, { f0: f * 0.5, t0: i * 1.3, dur: 4, vol: 0.02, attack: 0.01 });
+        }
+      }),
+      // Des pas qui crissent dans la neige : quelqu'un traverse.
+      every(9, 22, lively(() => {
+        if (!isNoel()) return;
+        const o = placed(out, 0.35);
+        const steps = 4 + Math.floor(Math.random() * 5);
+        for (let i = 0; i < steps; i += 1) hiss(o, { t0: i * 0.42, dur: 0.16, vol: 0.05, type: "bandpass", freq: 2400 + Math.random() * 900, q: 1.2, attack: 0.02 });
+      })),
+      // Des enfants qui rient au loin (une bataille de boules de neige, sûrement).
+      every(18, 40, lively(() => { if (isNoel()) SFX.chatter(placed(out, 0.12), 2); })),
+    ];
+    return {
+      stop: () => {
+        alive = false;
+        clearTimeout(timer);
+        parts.forEach((part) => part.stop());
         gain.gain.setTargetAtTime(0, now(), 0.2);
       },
     };

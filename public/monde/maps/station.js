@@ -1306,6 +1306,23 @@
       if (c.part === "down" && c.seatX > W + 40) ride.go = true;
     }
   }
+  // Onglet en arrière-plan : plus d'images, donc plus d'animate ni de physique. app.js appelle away à la place, une
+  // fois par seconde environ. Arrivé par la traversée, on est assis sur le prochain siège et on en descend au passage
+  // de la terrasse (la fenêtre est plus large qu'à l'écran : un appel par seconde) ; reparti sur un siège, on suit le
+  // siège jusqu'à la sortie de droite, et la traversée commence comme si l'onglet était devant.
+  function away(t, crowd) {
+    const me = crowd.find((person) => person.isMe);
+    if (!me) return;
+    const b = me.body;
+    myLift(me, t);
+    const k = chairOf(b);
+    if (k === null || ride.go) return;
+    const c = chairAt(k, t);
+    Object.assign(b, { x: c.seatX + SEAT_MID, y: c.seatY, prevX: c.seatX + SEAT_MID, prevY: c.seatY, vx: 0, vy: 0 });
+    if (b.sit && c.u >= UNLOAD && c.u < UNLOAD + 2.5 && (!boarding.has(me) || t - boarding.get(me) > 30)) {
+      Object.assign(b, { sit: false, ground: null, vy: 40, air: 1, dropUntil: b.time + 0.6, dropY: b.y });
+    }
+  }
   // Debout sur le perron (en sortant du chalet, ou d'un saut) : on est en haut des marches, dans leur profondeur,
   // pour que ↓ redescende vers nous au lieu de rouvrir la porte. Mon état part avec le drapeau climb : les autres suivent.
   function porchToSteps(me) {
@@ -1933,6 +1950,7 @@
     paintSky,
     paintBack,
     animate,
+    away,
     animateFront,
     hideFront,
     animateLight,

@@ -360,7 +360,9 @@
   // Le haut de sa tête, en px de l'illustration.
   const headOf = (person, y, s) => y - topOf(person) * s / K;
 
-  const BARISTA = npc("barista", "Kafette", { c: 8, e: 1, h: 8, p: persoOf(6) });
+  // Des yeux normaux : le blanc, un iris marron et la pupille (ceux de son perso, grands et tout noirs, lui
+  // faisaient un regard bizarre).
+  const BARISTA = npc("barista", "Kafette", { c: 8, e: 4, ec: 1, h: 8, p: persoOf(6) });
   const REGULAR = npc("habitue", "L'habitué", { c: 9, e: 2, h: 2, p: persoOf(1) });
   const READER = npc("lecteur", "Monsieur Gazette", { c: 3, e: 0, h: 4, p: persoOf(4) });
   const DEV = npc("dev", "Kafdev", { c: 10, e: 1, h: 1, p: persoOf(5) });
@@ -717,10 +719,27 @@
     { name: "DOUCE NUIT LO-FI", bpm: 70 },
     { name: "FA LA LA BOSSA", bpm: 116 },
     { name: "VALSE DU RÉVEILLON", bpm: 132 },
+    { name: "ADESTE SWING", bpm: 132 },
+    { name: "JOY TO THE WORLD STRIDE", bpm: 120 },
+    { name: "MON BEAU SAPIN LO-FI", bpm: 72 },
+    { name: "GOD REST BOSSA", bpm: 118 },
+    { name: "CLOCHETTES 8-BIT", bpm: 150 },
+    { name: "LE PREMIER NOËL", bpm: 92 },
+    { name: "LES ANGES EN SWING", bpm: 126 },
+    { name: "WENCESLAS REGGAE", bpm: 96 },
+    { name: "BERCEUSE DU CHALET LO-FI", bpm: 74 },
+    { name: "POLKA DES MOUFLES STRIDE", bpm: 132 },
+    { name: "CHOCOLAT CHAUD BOSSA", bpm: 100 },
+    { name: "VALSE AU COIN DU FEU", bpm: 120 },
+    { name: "VIVE LE VENT 8-BIT", bpm: 168 },
+    { name: "CE N'EST QU'UN AU REVOIR", bpm: 68 },
+    { name: "DOUCE NUIT BOÎTE À MUSIQUE", bpm: 84 },
+    { name: "FA LA LA STRIDE", bpm: 124 },
   ];
-  // L'ordre de passage : à Noël, un disque de Noël sur deux.
+  // L'ordre de passage : à Noël, surtout des disques de Noël (les 20, mélangés), et un disque habituel tous les quatre.
   const PLAYLIST = [0, 1, 2, 3, 4, 5, 6, 7];
-  const NOEL_PLAYLIST = [8, 0, 9, 1, 10, 4, 11, 2, 8, 5, 9, 6, 10, 7, 11, 3];
+  const NOEL_DISCS = [8, 16, 12, 22, 9, 18, 13, 24, 10, 20, 14, 26, 11, 25, 15, 19, 21, 17, 23, 27];
+  const NOEL_PLAYLIST = NOEL_DISCS.flatMap((disc, i) => (i % 3 === 2 ? [disc, [0, 1, 2, 4, 5, 6, 7][(i / 3) % 7 | 0]] : [disc]));
   let changes = 0;
   let record = -1;
   const recordAt = (t) => {
@@ -2496,6 +2515,104 @@
     c.bezierCurveTo(29, -9, 27.5, -1, 19, 0);
     c.closePath();
   }
+  // À Noël, Moka dort habillé : un bonnet de Père Noël posé de travers sur une oreille, la pointe qui retombe sur
+  // son dos avec son pompon (elle tressaute quand il se réveille), et un collier rouge et vert avec un grelot doré.
+  // Dessiné dans le repère de la tête.
+  function mokaNoel(c, t, awake) {
+    const K = MOKA;
+    const bob = awake * Math.sin(t * 14) * 1.2;
+    // Le collier, sous le menton : un ruban rayé rouge et vert, le grelot au milieu.
+    c.save();
+    c.beginPath();
+    c.moveTo(-9, 6.2);
+    c.quadraticCurveTo(0, 12, 9, 6.2);
+    c.lineWidth = 4.4;
+    c.strokeStyle = K.ink;
+    c.stroke();
+    c.lineWidth = 2.8;
+    c.strokeStyle = "#d8283a";
+    c.stroke();
+    c.setLineDash([2, 2.2]);
+    c.strokeStyle = "#2f9a4e";
+    c.stroke();
+    c.setLineDash([]);
+    const bell = c.createRadialGradient(-0.8, 9.2, 0.3, 0, 10, 2.8);
+    bell.addColorStop(0, "#fff3b0");
+    bell.addColorStop(0.5, "#f4c430");
+    bell.addColorStop(1, "#b07a12");
+    c.beginPath();
+    c.arc(0, 10.2, 2.5, 0, TAU);
+    c.fillStyle = bell;
+    c.fill();
+    c.lineWidth = 1;
+    c.strokeStyle = K.ink;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(-1.4, 11);
+    c.lineTo(1.4, 11);
+    c.stroke();
+    c.restore();
+    // Le bonnet : le cône rouge qui part du front, se couche sur l'oreille droite et retombe ; le revers en fourrure.
+    c.save();
+    c.translate(0.5, -6.6);
+    c.scale(0.9, 0.9);
+    c.rotate(0.22);
+    const cone = () => {
+      c.beginPath();
+      c.moveTo(-10.5, 0.5);
+      c.bezierCurveTo(-9, -12, 3, -16.5, 12, -12);
+      c.quadraticCurveTo(17, -9.5, 19, -2 + bob);
+      c.quadraticCurveTo(14, -6.5, 10.2, -5.6);
+      c.quadraticCurveTo(10.8, -2, 10.5, 0.5);
+      c.closePath();
+    };
+    cone();
+    const red = c.createLinearGradient(-8, -14, 12, 2);
+    red.addColorStop(0, "#ff5a5f");
+    red.addColorStop(0.55, "#d8283a");
+    red.addColorStop(1, "#9c1426");
+    c.fillStyle = red;
+    c.fill();
+    c.save();
+    c.clip();
+    c.globalAlpha = 0.35;
+    c.fillStyle = "#ffd0d4";
+    c.beginPath();
+    c.ellipse(-3, -10, 6, 2, -0.35, 0, TAU);
+    c.fill();
+    c.restore();
+    c.lineWidth = 1.9;
+    c.strokeStyle = K.ink;
+    c.stroke();
+    // Le revers blanc, un peu bombé, qui couvre le haut du front.
+    c.beginPath();
+    c.moveTo(-12, 1.6);
+    c.bezierCurveTo(-11.5, -2.8, 11.5, -3.4, 12, 0.6);
+    c.bezierCurveTo(12.4, 4.2, -11.6, 5.2, -12, 1.6);
+    c.closePath();
+    c.fillStyle = "#fbf7f2";
+    c.fill();
+    c.lineWidth = 1.7;
+    c.stroke();
+    c.fillStyle = "rgba(170, 160, 190, .35)";
+    for (const x of [-7, -2, 3, 8]) {
+      c.beginPath();
+      c.arc(x, 1.6, 1.1, 0, TAU);
+      c.fill();
+    }
+    // Le pompon, au bout de la pointe.
+    c.beginPath();
+    c.arc(19.3, -1.2 + bob, 3.4, 0, TAU);
+    c.fillStyle = "#fbf7f2";
+    c.fill();
+    c.lineWidth = 1.6;
+    c.stroke();
+    c.fillStyle = "rgba(170, 160, 190, .4)";
+    c.beginPath();
+    c.arc(20.3, -0.2 + bob, 1.4, 0, TAU);
+    c.fill();
+    c.restore();
+  }
   function drawCat(c, t) {
     const age = t - moka.poke;
     // Pendant la fête de minuit, Moka est debout… enfin, réveillé : il sautille sur les temps, se dandine, la queue
@@ -2712,6 +2829,7 @@
     c.arc(-1.2, 3.6, 1.2, 0, Math.PI);
     c.arc(1.2, 3.6, 1.2, 0, Math.PI);
     c.stroke();
+    if (wantNoel()) mokaNoel(c, t, awake);
     c.restore();
     c.restore();
     // Ses notes de musique, pendant la fête.

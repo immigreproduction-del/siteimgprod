@@ -2373,7 +2373,7 @@
     const squashX = 1 / Math.sqrt(stretch);
 
     const phase = pose === "climb" ? anim.climb : anim.walk;
-    let bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? [Math.abs(Math.sin(beat / 2)) * 5, [0, 2, 0, 3][tick], Math.abs(Math.sin(beat / 2)) * 2.5, pump * 7][dn] : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
+    let bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? [Math.abs(Math.sin(beat / 2)) * 5, [0, 2, 0, 2][tick], Math.abs(Math.sin(beat / 2)) * 2.5, pump * 7][dn] : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
     // En grimpant, on est vu de dos et on se dandine d'une prise à l'autre.
     const back = pose === "climb";
     if (still) bob = 0;
@@ -2381,7 +2381,7 @@
       : pose === "sit" ? 0
       : pose === "swim" ? clamp(body.vx / 170, -1, 1) * 0.18
       : pose === "slide" ? -Math.sign(body.vx) * 0.22
-      : pose === "dance" ? [Math.sin(beat / 2) * 0.17, [0.09, -0.09, 0, 0.05][tick], Math.sin(beat / 2) * 0.24, Math.sin(beat) * 0.03][dn]
+      : pose === "dance" ? [Math.sin(beat / 2) * 0.17, [0, -0.07, 0, 0.07][tick], Math.sin(beat / 2) * 0.24, Math.sin(beat) * 0.03][dn]
       : still ? 0
       : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.16, 0.36, 0.55][person.tier] + Math.sin(time * 1.7) * 0.04 * person.tier + (person.tier === 3 ? Math.sin(time * 23) * 0.02 : 0) : 0);
 
@@ -2535,7 +2535,12 @@
       else if (pose === "slide") angle = -side * 2.6 + Math.sin(time * 20) * 0.08;
       // Danse : la sienne (les bras en l'air, l'un après l'autre), le robot (des équerres, une pose par temps), le disco
       // (un bras pointé vers le ciel, l'autre en bas, puis on change), la rave (les deux bras qui pompent au-dessus).
-      else if (pose === "dance" && dn === 1) angle = -side * (side > 0 ? [1.57, 0.25, 1.57, 2.45] : [0.25, 1.57, 1.57, 0.25])[tick];
+      // Le robot, comme les autres persos (persos.js, ROBOT_ARMS) : les deux bras à l'horizontale, puis celui de devant
+      // levé et celui de derrière baissé, à l'horizontale, puis l'inverse. Raides, d'une pose à l'autre sans transition.
+      else if (pose === "dance" && dn === 1) {
+        const front = side === (turn >= 0 ? 1 : -1);
+        angle = -side * [1.57, front ? 2.65 : 0.45, 1.57, front ? 0.45 : 2.65][tick];
+      }
       else if (pose === "dance" && dn === 2) angle = -side * ((side > 0) === (swap === 0) ? 2.45 : 0.3);
       else if (pose === "dance" && dn === 3) angle = -side * (2.55 - pump * 0.95);
       else if (pose === "dance") angle = -side * (2.05 + Math.sin(beat / 2 + (side > 0 ? 0 : Math.PI)) * 0.75);

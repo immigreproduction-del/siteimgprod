@@ -76,7 +76,8 @@
 
   // Touches tenues, et drapeaux d'état envoyés avec elles sur le réseau.
   const KEY = { left: 1, right: 2, down: 4, jump: 8, up: 32 };
-  const FLAG = { ground: 16, climb: 64, sit: 128, dance: 256, ski: 2048, luge: 4096 };
+  // carry : une paire de skis louée sur le dos (le guichet du Pied des pistes), pour que ceux qui arrivent après la voient.
+  const FLAG = { ground: 16, climb: 64, sit: 128, dance: 256, ski: 2048, luge: 4096, carry: 8192 };
   // Faim et soif : le niveau de fatigue (0 en forme, 3 épuisé) voyage sur deux bits des drapeaux (512 et 1024),
   // pour que chacun rejoue la lenteur des autres. Marche, grimpe et nage ×PACE, saut ×JUMP_PACE.
   const TIRED_SHIFT = 9;

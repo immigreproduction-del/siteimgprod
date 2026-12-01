@@ -989,6 +989,22 @@
   }
   const fx = { tree: [], boards: -99, skis: -99, lamp: -99, door: -99, salt: [] };
   const rented = new Map();     // person.id → couleurs de la paire louée
+  // La location voyage avec les drapeaux (body.carry, physics.js) : mon guichet pose le mien ; chez les autres, on
+  // les voit appuyer sur ↓ au guichet, et qui arrive après lit leur drapeau. Un drapeau qui contredit ce qu'on a vu
+  // depuis plus d'une seconde et demie (le temps que l'envoi arrive) l'emporte.
+  const rentSeen = new Map();
+  function syncRent(person, t) {
+    const b = person.body;
+    const has = rented.has(person.id);
+    if (person.isMe) { b.carry = has; return; }
+    if (Boolean(b.carry) === has) { rentSeen.delete(person.id); return; }
+    const since = rentSeen.get(person.id) ?? t;
+    rentSeen.set(person.id, since);
+    if (t - since < 1.5) return;
+    rentSeen.delete(person.id);
+    if (b.carry) rented.set(person.id, SKI_COLORS[hash(person.id) % SKI_COLORS.length]);
+    else rented.delete(person.id);
+  }
 
   function useSpot(person, spot, t) {
     const b = person.body;
@@ -1133,6 +1149,17 @@
       const spot = spotFor(b);
       if (spot) useSpot(person, spot, t);
     }
+  }
+  // Onglet en arrière-plan (Firefox sur une autre application, une autre page) : plus d'images, donc plus d'animate
+  // ni de physique. app.js appelle away à la place, une fois par seconde environ : assis sur le siège, on suit le siège
+  // (horloge commune) jusqu'en haut, et la sortie du haut nous emmène au Télésiège comme si l'onglet était devant.
+  function away(t, crowd) {
+    const me = crowd.find((person) => person.isMe);
+    const b = me?.body;
+    const seat = me && seatAt.get(me);
+    if (!b || b.ground !== CHAIR || !b.sit || !seat) return;
+    const [mx, my] = CHAIR.move(t);
+    Object.assign(b, { x: seat[0] + mx, y: seat[1] + my, prevX: seat[0] + mx, prevY: seat[1] + my, vx: 0, vy: 0 });
   }
   // Ceux qui reviennent d'en haut : la bulle du demi-tour, quand le siège réapparaît.
   const returned = new Set();
@@ -1338,6 +1365,7 @@
     railOver(ctx, "railStairs", climbing);
 
     // Les skis loués, sur le dos des joueurs (derrière eux).
+    for (const person of crowd) syncRent(person, t);
     for (const person of crowd) {
       const colors = rented.get(person.id);
       if (!colors) continue;
@@ -1544,6 +1572,7 @@
     paintSky,
     paintBack,
     animate,
+    away,
     animateFront,
     hideFront,
     animateLight,

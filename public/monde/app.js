@@ -249,6 +249,8 @@
     body.dance = Boolean(s.k & FLAG.dance);
     // À skis ou en luge (physics.js, glide) : posé par la carte chez lui, il glisse ici aussi.
     body.gear = s.k & FLAG.ski ? "ski" : s.k & FLAG.luge ? "luge" : null;
+    // Des skis loués sur le dos (maps/pistes.js) : ceux qui arrivent après les voient aussi.
+    body.carry = Boolean(s.k & FLAG.carry);
     // Affamé ou assoiffé : il va plus lentement ici aussi (physics.js), et il a l'air fatigué.
     person.tier = (s.k >> TIRED_SHIFT) & 3;
     body.pace = PACE[person.tier];
@@ -334,7 +336,7 @@
   }
 
   function stateOf(body) {
-    return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) | (body.dance ? FLAG.dance : 0) | ((body.tier || 0) << TIRED_SHIFT) | (body.gear === "ski" ? FLAG.ski : body.gear === "luge" ? FLAG.luge : 0) };
+    return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) | (body.dance ? FLAG.dance : 0) | ((body.tier || 0) << TIRED_SHIFT) | (body.gear === "ski" ? FLAG.ski : body.gear === "luge" ? FLAG.luge : 0) | (body.carry ? FLAG.carry : 0) };
   }
 
   // ---------- Réseau ----------
@@ -601,8 +603,7 @@
         applyState(other, person.s, false);
         Fete?.wear(other, spell, now);
         if (message.t === "join") {
-          other.appear = now;
-          Chat.system([who(other), " arrive."], { tone: "join" });
+          other.appear = now;   // plus de « X arrive. » dans le tchat : on le voit apparaître, ça suffit
           setTimeout(() => deliverGifts(person.id), 0);
         }
         world.people.set(person.id, other);
@@ -612,8 +613,7 @@
       case "leave": {
         const person = world.people.get(message.id);
         if (!person || person.isMe) return;
-        person.vanish = now;
-        Chat.system([who(person), " s'en va."], { tone: "leave" });
+        person.vanish = now;   // ni de « X s'en va. »
         setTimeout(() => { if (world.people.get(message.id) === person && person.vanish) { world.people.delete(message.id); updateCount(); } }, 380);
         break;
       }
@@ -810,7 +810,7 @@
     const body = world.me.body;
     const moving = Math.abs(body.vx) > 1 || !body.ground || body.ground.move;
     // Assis ou relevé par la carte sans toucher (arriver en train, en descendre) : les autres le voient aussi.
-    const changed = body.k !== world.sentKeys || (body.tier || 0) !== world.sentTier || (body.gear || null) !== world.sentGear || Boolean(body.sit) !== world.sentSit;
+    const changed = body.k !== world.sentKeys || (body.tier || 0) !== world.sentTier || (body.gear || null) !== world.sentGear || Boolean(body.sit) !== world.sentSit || Boolean(body.carry) !== world.sentCarry;
     // Arrêté (glissade finie, retombé) : un dernier envoi, pour que ceux qui arrivent me voient au
     // repos. Sinon ils rejouent ma glissade, et je ne dors plus pour eux même si je dors depuis longtemps.
     const settled = !moving && world.sentMoving;
@@ -823,6 +823,7 @@
       world.sentKeys = body.k;
       world.sentTier = body.tier || 0;
       world.sentGear = body.gear || null;
+      world.sentCarry = Boolean(body.carry);
       world.sentSit = Boolean(body.sit);
       world.lastSent = now;
       world.sentMoving = moving;
@@ -1112,11 +1113,12 @@
   let accumulator = 0;
 
   // Onglet en arrière-plan (ou fenêtre réduite) : le navigateur ne donne plus d'images et tout le jeu s'arrête. Un trajet
-  // (map.trip : le Télésiège) doit pourtant finir à l'heure : ce minuteur (ralenti à une fois par seconde par le
-  // navigateur) demande à la carte où en est le trajet (map.away) et prend la sortie, sans attendre le fondu.
+  // (le Télésiège, et les sièges du Pied des pistes et de la Station) doit pourtant finir à l'heure : ce minuteur
+  // (ralenti à une fois par seconde par le navigateur) demande à la carte où en est le trajet (map.away) et prend la
+  // sortie, sans attendre le fondu.
   let framedAt = 0;
   setInterval(() => {
-    if (!world.map?.trip || !world.map.away || !world.me || performance.now() - framedAt < 700) return;
+    if (!world.map?.away || !world.me || performance.now() - framedAt < 700) return;
     const now = performance.now();
     if (!world.leaving) {
       world.map.away(clock(), people());

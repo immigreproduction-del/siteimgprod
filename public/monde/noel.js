@@ -93,10 +93,18 @@
     // Le Pied des pistes a sa version de Noël dessinée (pistes.js) : ses guirlandes sont dans l'image.
     // La Station : sous le bord du grand toit, et le long de la rambarde du balcon.
     station: [{ at: [[40, 335], [180, 262], [330, 190], [480, 262], [625, 340]] }, { at: [[30, 388], [170, 394], [310, 388], [450, 394], [590, 388]] }],
-    // Les Pistes : le toit du poste de secours, et le balcon du chalet du haut.
-    piste: [{ at: [[1035, 512], [1127, 487], [1214, 518]] }, { at: [[58, 213], [115, 217], [172, 213]] }],
-    // Le Lac gelé : la barrière du ponton, et le bord du toit de la cabane.
-    lac: [{ at: [[653, 530], [704, 530], [760, 529], [812, 530], [868, 531]] }, { at: [[851, 487], [939, 442], [1080, 487]] }],
+    // Les Pistes : le bord du toit du poste de secours, et celui du chalet du haut (sous la neige, de l'avant-toit au
+    // faîte et redescendu), à fil presque tendu pour coller au toit.
+    piste: [
+      { sag: 2, at: [[1032, 525], [1055, 523], [1075, 514], [1100, 499], [1124, 484], [1133, 484], [1150, 491], [1175, 504], [1200, 517], [1215, 523]] },
+      { sag: 1.5, at: [[46, 144], [62, 137], [78, 128], [95, 120], [107, 115], [113, 115], [125, 121], [142, 129], [158, 137], [178, 144]] },
+    ],
+    // Le Lac gelé : la barrière du ponton (accrochée en haut des poteaux, posée sur la lisse entre deux), et le bord du
+    // toit de la cabane, sous la neige, du faîte jusqu'aux glaçons de droite.
+    lac: [
+      { sag: 11, at: [[653, 534], [705, 534], [759, 534], [809, 534], [864, 535]] },
+      { sag: 2, at: [[853, 487], [875, 476], [896, 465], [916, 453], [936, 442], [953, 452], [970, 462], [987, 473], [1004, 484], [1030, 486], [1056, 487], [1081, 488]] },
+    ],
     // Le Sommet : le dossier du banc.
     sommet: [{ at: [[391, 251], [430, 253], [469, 251]] }],
     // Le Télésiège : les bras des deux pylônes.

@@ -59,6 +59,16 @@
     for (let i = 0; i < n; i++) { const q = (i + 1) / n, p = pts[i]; pts.push(toward(p[0], p[1], a + curl * q + wave * Math.sin(ph - i * 0.9) * q, seg)); }
     return pts;
   }
+  // Un bras plié net au coude (la danse robot) : le haut du bras dans une direction, l'avant-bras dans une autre.
+  function bent(x, y, a1, a2, L, n = 6) {
+    const pts = [[x, y]], seg = L / n;
+    for (let i = 0; i < n; i++) pts.push(toward(pts[i][0], pts[i][1], i < n / 2 ? a1 : a2, seg));
+    return pts;
+  }
+  // Le robot, pour tous : une pose par temps, bras verrouillés. 0 : les deux bras à l'horizontale ; 1 : celui de devant
+  // levé, celui de derrière baissé ; 2 : à l'horizontale ; 3 : l'inverse. [derrière, devant] en angles (0 en bas, ±π en haut).
+  const ROBOT_ARMS = [[-1.57, 1.57], [-0.45, 2.65], [-1.57, 1.57], [-2.65, 0.45]];
+  const ROBOT_TILT = [0, -0.07, 0, 0.07];
   function trace(ctx, pts, smooth) {
     ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
     if (smooth && pts.length > 2) {
@@ -560,11 +570,13 @@
         L = [[-0.25 + 0.15 * Math.sin(b), 0.5 * Math.sin(b), 0], [0.25 + 0.15 * Math.sin(b), 0.5 * Math.sin(b), 0]];
         const dn = danceOf(s);
         if (dn === 1) {
-          // Le robot : le haricot devient raide, les bras en équerre, une pose par temps, sans un pli.
+          // Le robot : le haricot devient raide, les deux bras à l'horizontale pliés en équerre au coude, les
+          // avant-bras qui claquent en haut ou en bas, à l'opposé l'un de l'autre, une pose par temps.
           const n = tick(s);
-          A = [[[-1.5, 0, 0], [-0.15, 0, 0], [-1.5, 0, 0], [-0.15, 0, 0]][n], [[0.1, 0, 0], [1.55, 0, 0], [1.55, 0, 0], [2.15, 0, 0]][n]];
-          wave = 0; skew = 0; rot = [0.06, -0.06, 0, 0.03][n]; sy = 1; sx = 1;
-          L = [[-0.1, 0, 0], [0.1, 0, 0]]; look = [[0.5, 0], [-0.2, 0], [0.4, 0.3], [0.4, -0.6]][n];
+          const up = n === 1 ? [0, Math.PI] : n === 3 ? [Math.PI, 0] : [Math.PI, Math.PI];
+          A = [[-1.57, 0, 0, -up[0]], [1.57, 0, 0, up[1]]];
+          wave = 0; skew = 0; rot = ROBOT_TILT[n]; sy = 1; sx = 1;
+          L = [[-0.1, 0, 0], [0.1, 0, 0]]; look = [[0.5, 0], [0.4, -0.5], [0.5, 0], [0.4, 0.4]][n];
         } else if (dn === 2) {
           // Le disco : le doigt en l'air en diagonale, l'autre main sur la hanche ; puis le doigt vers le sol.
           const up = swap(s) === 0;
@@ -599,7 +611,9 @@
       if (hello) A[1] = [1.5, 0.8 + 0.35 * wag(s), 0.05];
 
       const bodyT = () => { ctx.translate(0, -10); ctx.rotate(rot); ctx.transform(1, 0, -skew, 1, 0, 0); ctx.scale(sx, sy); ctx.translate(0, 10); };
-      const arms = A.map(([a, c, w], i) => curve(i ? (hello ? 5 : 1) : -2.5, -31, a, 15, c, w, wave + i * 1.7));
+      const arms = A.map(([a, c, w, elbow], i) => (elbow === undefined || (i && (hello || s.drink))
+        ? curve(i ? (hello ? 5 : 1) : -2.5, -31, a, 15, c, w, wave + i * 1.7)
+        : bent(i ? 8 : -9, -31, a, elbow, 19)));   // les épaules au bord du haricot : les deux coudes dépassent
       const H = { x: 1.5, y: -42, rx: 12.5, ry: 14, E: [[3.4, -46, 3.6, 3.9], [9.8, -46, 4.2, 4.5]], mouth: [8.2, -38.2, 3.4] };
       ctx.save(); ctx.translate(0, base);
       ctx.save(); bodyT(); parts().tail(ctx, s, { x: -11.5, y: -17, a: -2.0 }, col); tube(ctx, arms[0], 3.2, sleeve(s, back, -0.2), true); glove(ctx, ...arms[0][arms[0].length - 1], "#d8d3e2"); ctx.restore();
@@ -694,7 +708,7 @@
         turn = Math.cos(t * Math.PI * 1.1); arms = [-2.4 + Math.sin(s.beat) * 0.4, 2.3 + Math.sin(s.beat + 1) * 0.4]; tilt = Math.sin(s.beat / 2) * 0.12;
         const dn = danceOf(s), n = tick(s);
         // Le robot : il ne tourne plus, il flotte par paliers, les bras claquent d'une pose à l'autre.
-        if (dn === 1) { turn = 1; arms = [[-1.57, 0.4], [-0.3, 1.57], [-1.57, 1.57], [-2.2, 2.2]][n]; tilt = [0.08, -0.08, 0, 0.04][n]; speedW = 2; }
+        if (dn === 1) { turn = 1; arms = [...ROBOT_ARMS[n]]; tilt = ROBOT_TILT[n]; speedW = 2; }
         // Le disco : le bras pointé vers le ciel puis vers le sol, le drap qui roule d'un côté à l'autre.
         else if (dn === 2) { turn = 1; const up = swap(s) === 0; arms = up ? [-0.7, 2.8] : [-2.5, 0.55]; tilt = Math.sin(s.beat / 2) * 0.2; trail = 0.25 + 0.25 * Math.sin(s.beat / 2); }
         // La rave : les bras qui pompent au-dessus, il fait des bonds dans l'air, la traîne qui fouette.
@@ -959,7 +973,7 @@
       const b = s.beat, dn = danceOf(s);
       g.sx = 1 + 0.13 * Math.sin(b); g.sy = 1 - 0.13 * Math.sin(b); g.tip = Math.sin(b / 2) * 6; g.hop = Math.abs(Math.sin(b / 2)) * 3;
       // Le robot : la goutte se fige en paliers, la pointe claque d'un côté à l'autre.
-      if (dn === 1) { const n = tick(s); g.sx = [1, 1.06, 1, 0.95][n]; g.sy = [1, 0.94, 1, 1.06][n]; g.tip = [-5, 5, 0, 0][n]; g.hop = 0; g.lean = [0.05, -0.05, 0, 0][n]; }
+      if (dn === 1) { const n = tick(s); g.sx = [1, 1.04, 1, 1.04][n]; g.sy = [1, 0.96, 1, 0.96][n]; g.tip = [0, -5, 0, 5][n]; g.hop = 0; g.lean = ROBOT_TILT[n]; }
       // Le disco : elle roule des hanches, la pointe dessine un grand balancier.
       else if (dn === 2) { g.sx = 1 + 0.05 * Math.sin(b); g.sy = 1 - 0.05 * Math.sin(b); g.tip = Math.sin(b / 2) * 9; g.lean = Math.sin(b / 2) * 0.14; g.hop = 0; }
       // La rave : de grands bonds élastiques, étirée en l'air, écrasée en retombant.
@@ -991,7 +1005,7 @@
         arms = [-2.3 + Math.sin(t * 6) * 0.4, 2.2 + Math.sin(t * 6 + 1) * 0.4]; armLen = 7;
         const dn = danceOf(s);
         // Ses petits bras de goutte s'étirent pour faire les poses.
-        if (dn === 1) { arms = [[-1.57, 0.3], [-0.4, 1.57], [-1.57, 1.57], [-2.2, 2.2]][tick(s)]; armLen = 7.5; }
+        if (dn === 1) { arms = [...ROBOT_ARMS[tick(s)]]; armLen = 7.5; }
         else if (dn === 2) { arms = swap(s) === 0 ? [-0.8, 2.7] : [-2.6, 0.6]; armLen = 9; }
         else if (dn === 3) { const p = pump(s); arms = [-2.9 + p * 0.75, 2.9 - p * 0.75]; armLen = 7.5; }
       }
