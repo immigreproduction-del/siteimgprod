@@ -54,7 +54,8 @@
     // Le Chalet (en 2,5D) a sa version de Noël dessinée (chalet.js) : le sapin est dans l'image, dans le coin entre
     // le bout du comptoir et la fenêtre du bas, contre le mur sous la mezzanine (la lanterne du mur, au-dessus, se
     // sert avec ↑).
-    chalet: [{ x: 710, y: 512, h: 162, reach: 34, open: true, fixed: true, kind: "painted" }],
+    // On s'arrête devant ses cadeaux (BACK_NOEL de chalet.js : 866 sur l'illustration, 554 sur la carte), de 1030 à 1205.
+    chalet: [{ x: 715, y: 552, h: 162, reach: 56, open: true, fixed: true, kind: "painted" }],
   };
 
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
