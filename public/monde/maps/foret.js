@@ -7,7 +7,8 @@
    Chemins : échelle du tronc → plancher du QG → rambarde, toit ; petit champignon → grand champignon
    (rebond) → branche → plancher ; tronc couché au-dessus du ruisseau ; tronc de l'arbre tordu → branche
    basse, branche haute ; totem bloc par bloc → branche haute → liane.
-   Ce qu'on peut y faire : s'asseoir (↓) au bord de la cabane, devant sa porte (on toque, quelqu'un répond),
+   Ce qu'on peut y faire : entrer dans le QG de la Kommu (↓ devant la porte ronde de la cabane : maps/qg.js ; la
+   porte s'entrouvre sur la lumière, chez tout le monde) ; s'asseoir (↓) au bord de la cabane, sur son seuil,
    au bout des branches, sur le tronc couché (les poissons viennent voir), sur le rocher, en haut du totem
    et sur les deux flèches ; faire sauter les têtes du totem en montant dessus (les quatre d'affilée : la
    kommu te salue) ; enchaîner les rebonds sur les champignons ; crier en sautant de la liane ; déranger le
@@ -63,6 +64,8 @@
   const FLOOR_Y = 328;
   const DOOR = { x1: P(312), x2: P(374), x: P(343), y: P(279) };
   const DOORSTEP = span(330, 474, FLOOR_Y, { seat: true });
+  // La porte du QG de la Kommu (maps/qg.js) : ↓ devant elle, sur le seuil.
+  const QG_DOOR = { x: DOOR.x, w: P(70), y: P(FLOOR_Y) };
   const RAIL = span(402, 476, 290);
   const ROOF_L = at([[134, 226], [165, 202], [205, 172], [250, 140], [296, 126]]);
   const ROOF_R = at([[296, 126], [340, 136], [385, 160], [415, 196], [442, 228]]);
@@ -283,16 +286,13 @@
   const pops = [-9, -9, -9, -9];
   const daisyAt = DAISIES.map(() => -9);
   let doorAt = -9;
-  const DOOR_LINES = window.WorldMaps.noel(["Qui est là ?", "Mot de passe ?", "Réunion de la kommu, repasse plus tard.", "Y a personne.", "C'est pour quoi ?", "Chut, on est en live."], ["Qui est là ? Le Père Noël ?", "Mot de passe ? « Vive le vent » ?", "Réveillon de la kommu, repasse plus tard.", "Y a personne. Que des cadeaux.", "C'est pour un cadeau ?", "Chut, on emballe."]);
-  // La nuit (WorldSky.asleep), la kommu dort : on répond à moitié, ou pas du tout.
-  const DOOR_NIGHT = ["Zzz…", "Mmh… quoi ?", "Chut, tout le monde dort.", "Repasse demain."];
 
   function watch(t, crowd) {
     for (const person of crowd) {
       const b = person.body;
       let seen = memo.get(b);
       if (!seen) {
-        memo.set(b, { ground: b.ground, bounced: b.bounced, jumped: b.jumped, vine: false, leafAt: 0, combo: 0, lastBounce: -9, totem: 0, totemAt: -9, knocked: false });
+        memo.set(b, { ground: b.ground, bounced: b.bounced, jumped: b.jumped, vine: false, leafAt: 0, combo: 0, lastBounce: -9, totem: 0, totemAt: -9, entering: false });
         continue;
       }
       // Les blocs du totem : la tête saute ; les quatre dans l'ordre, sans traîner, et la kommu te salue.
@@ -328,14 +328,13 @@
           }
         }
       }
-      // Assis devant la porte de la cabane : on toque, quelqu'un répond de l'intérieur.
-      const atDoor = b.sit && b.ground === DOORSTEP && b.x > DOOR.x1 - 10 && b.x < DOOR.x2 + 10;
-      if (atDoor && !seen.knocked) {
-        sfx("thunk", DOOR.x, DOOR.y);
-        if (t - doorAt > 4) say(t, pick(window.WorldSky?.asleep("kommu du QG", t) ? DOOR_NIGHT : DOOR_LINES), DOOR.x, DOOR.y - 38, { delay: 0.9 });
-        doorAt = t;
+      // ↓ devant la porte de la cabane : on entre au QG (exits) ; la porte grince et s'entrouvre sur la lumière.
+      const entering = Boolean(b.k & window.WorldPhysics.KEY.down) && !b.sit && b.ground === DOORSTEP && Math.abs(b.x - DOOR.x) < QG_DOOR.w / 2;
+      if (entering && !seen.entering) {
+        sfx("creak", DOOR.x, DOOR.y);
+        doorAt = t - 1;
       }
-      seen.knocked = atDoor;
+      seen.entering = entering;
       // La liane : des feuilles tombent quand on y grimpe ; en sauter d'en haut, c'est crier.
       const onVine = b.climb && b.x >= VINE.x1 - 2 && b.x <= VINE.x2 + 2;
       if (onVine && b.vy && t - seen.leafAt > 0.35) {
@@ -966,7 +965,7 @@
       ctx.save();
       ctx.globalCompositeOperation = "screen";
       glow(ctx, P(x + w / 2), P(y + h / 2), 46, 0.35 * on, [255, 200, 110]);
-      // Quelqu'un vient de toquer : la porte s'entrouvre sur la lumière.
+      // Quelqu'un vient d'entrer au QG : la porte s'entrouvre sur la lumière.
       const door = clamp(1 - (t - doorAt - 1) / 3, 0, 1);
       if (door > 0) glow(ctx, DOOR.x, DOOR.y, 40, 0.4 * on * door, [255, 190, 100]);
       ctx.globalCompositeOperation = "source-over";
@@ -1057,6 +1056,7 @@
     exits: [
       { side: "left", to: "toits", spawn: { x: 1236, y: 531, d: -1 } },
       { side: "right", to: "kafville", spawn: { x: 44, y: 454, d: 1 } },
+      { door: QG_DOOR, to: "qg", spawn: { x: 300, y: 580, d: 1 } },
     ],
     sky: SKY,
     paintBack,

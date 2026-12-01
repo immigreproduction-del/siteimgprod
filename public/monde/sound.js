@@ -1577,6 +1577,20 @@
       return [wind, stream, babble, lfo(wind.filter.frequency, 0.07, 160), lfo(stream.gain.gain, 6.5, 0.014), lfo(babble.gain.gain, 4.3, 0.012),
         every(1.4, 4, () => birdSong(out)), every(14, 30, () => SFX.hoot(placed(out, 0.35)))];
     },
+    // Le QG de la Kommu, dans la cabane : la forêt étouffée par les planches (le vent, les oiseaux le jour, la
+    // chouette la nuit), et le bois de la cabane qui craque de temps en temps.
+    qg: (out) => {
+      const walls = audio.createBiquadFilter();
+      walls.type = "lowpass";
+      walls.frequency.value = 900;
+      walls.connect(out);
+      const wind = loop(walls, { type: "bandpass", freq: 420, q: 0.5, vol: 0.09 });
+      const dark = () => 1 - (window.WorldSky?.state().light ?? 1) > 0.6;
+      return [wind, lfo(wind.filter.frequency, 0.06, 120),
+        every(2.5, 7, () => { if (!dark()) birdSong(walls, 0.45); }),
+        every(14, 32, () => { if (dark()) SFX.hoot(placed(walls, 0.3)); }),
+        every(12, 28, () => SFX.creak(placed(out, 0.12)))];
+    },
     // Les toits au crépuscule : la rumeur de la ville, une voiture qui passe, les pigeons.
     toits: (out) => {
       const hum = loop(out, { freq: 170, vol: 0.3 });

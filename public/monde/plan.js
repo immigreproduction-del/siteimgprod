@@ -14,7 +14,7 @@
   const ABOVE = { plateau: "toits" };
   // La montagne, en haut du télésiège (de gauche à droite) : une rangée à part, au-dessus de la rue.
   const MOUNTAIN = ["lac", "piste", "station", "chalet", "sommet"];
-  const INSIDE = ["boite", "vieilleboite", "kafkanap", "kafkuisine", "oubliettes", "coffre", "trone", "studio", "supermarche", "kafe", "egouts", "saloon", "sherif"];
+  const INSIDE = ["qg", "boite", "vieilleboite", "kafkanap", "kafkuisine", "oubliettes", "coffre", "trone", "studio", "supermarche", "kafe", "egouts", "saloon", "sherif"];
   let options = null;
 
   function face(friend) {
