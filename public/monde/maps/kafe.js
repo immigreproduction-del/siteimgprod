@@ -735,7 +735,7 @@
     { name: "CE N'EST QU'UN AU REVOIR", bpm: 68 },
     { name: "DOUCE NUIT BOÎTE À MUSIQUE", bpm: 84 },
     { name: "FA LA LA STRIDE", bpm: 124 },
-    { name: "ROCK DU SAPIN", bpm: 152 },
+    { name: "ROCKIN' AROUND (LO-FI)", bpm: 115 },
   ];
   // L'ordre de passage : à Noël, surtout des disques de Noël (les 21, mélangés), et un disque habituel tous les quatre.
   const PLAYLIST = [0, 1, 2, 3, 4, 5, 6, 7];

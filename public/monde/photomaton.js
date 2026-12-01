@@ -19,13 +19,13 @@
   const SIGN = () => window.WorldMaps?.SIGN || "Impact, sans-serif";
 
   // ---------- La séance (secondes depuis ↑) ----------
-  // Décompte 3, 2, 1 ; quatre flashs, 4 s l'un de l'autre (le temps de changer de pose avec les boutons du viseur) ;
+  // Décompte 3, 2, 1 ; quatre flashs, 5 s l'un de l'autre (le temps de changer de pose avec les boutons du viseur) ;
   // l'impression ; la bande sort de la fente ; on ressort.
-  const SHOTS = [3.2, 7.2, 11.2, 15.2];
-  const PRINT = 16;
+  const SHOTS = [3.2, 8.2, 13.2, 18.2];
+  const PRINT = 19;
   const DEVELOP = 2.4;
-  const OUT = 17.6;
-  const END = 22.6;
+  const OUT = 20.6;
+  const END = 25.6;
   const MAX_PEOPLE = 4;
 
   // ---------- Les fonds ----------

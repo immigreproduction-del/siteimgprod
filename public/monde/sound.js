@@ -950,6 +950,16 @@
     return { src, filter: biquad, gain, stop: () => src.stop() };
   }
 
+  // La réponse d'une petite salle (pour un ConvolverNode) : un bruit stéréo qui s'éteint en seconds.
+  function roomImpulse(seconds) {
+    const length = Math.floor(audio.sampleRate * seconds);
+    const buffer = audio.createBuffer(2, length, audio.sampleRate);
+    for (let ch = 0; ch < 2; ch += 1) {
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+    }
+    return buffer;
+  }
   function lfo(param, rate, depth) {
     const osc = audio.createOscillator();
     const amount = audio.createGain();
@@ -998,7 +1008,8 @@
 
   // Un fichier du jeu joué dans le graphe (volume général, coupure, onglet caché).
   // seek(durée) : où commencer (secondes), calculé quand la durée est connue ; loop : en boucle ; fade : montée en secondes.
-  function track(out, name, { vol = 1, onEnd, seek, loop = false, fade = 0 } = {}) {
+  // rate : la vitesse de lecture ; la hauteur suit (un disque ralenti descend), et le lecteur repart à 1 après.
+  function track(out, name, { vol = 1, onEnd, seek, loop = false, fade = 0, rate = 1 } = {}) {
     // Un nom qui commence par « / » est une adresse entière (un fichier d'une autre carte).
     const url = name.startsWith("/") ? name : `${MEDIA}${name}.mp3`;
     // Sur iPhone, un lecteur ne joue que s'il a déjà été lancé pendant un geste : on prend un lecteur « béni » (blessPlayers).
@@ -1008,6 +1019,8 @@
     element.src = url;
     element.preload = "auto";
     element.loop = loop;
+    const pitch = (keep) => { for (const key of ["preservesPitch", "mozPreservesPitch", "webkitPreservesPitch"]) if (key in element) element[key] = keep; };
+    if (rate !== 1) pitch(false);
     if (seek) element.addEventListener("loadedmetadata", () => { try { element.currentTime = Math.max(0, seek(element.duration)); } catch {} }, { once: true, signal: listen.signal });
     player.source ||= audio.createMediaElementSource(element);
     const { source } = player;
@@ -1026,6 +1039,8 @@
       element.pause();
       element.removeAttribute("src");
       element.load();
+      element.playbackRate = element.defaultPlaybackRate = 1;
+      pitch(true);
       source.disconnect();
       gain.disconnect();
       // Le lecteur resservira (sa source dans le graphe ne peut pas être recréée).
@@ -1033,6 +1048,7 @@
     };
     element.addEventListener("ended", () => { stop(); onEnd?.(); }, { signal: listen.signal });
     element.addEventListener("error", () => { stop(); onEnd?.(); }, { signal: listen.signal });
+    element.defaultPlaybackRate = element.playbackRate = rate;
     element.play().catch(() => {});
     return { element, gain, stop };
   }
@@ -1789,6 +1805,27 @@
     speaker.connect(gain);
     gain.connect(out);
     const surface = loop(gain, { brown: false, type: "highpass", freq: 5200, vol: 0.005 });
+    // Un disque qui est un vrai morceau (file) : le lo-fi du Kafé. Les basses arrondies, les aigus coupés, la salle autour
+    // (une petite réverbération), et le même endroit du morceau pour tout le monde (l'horloge commune).
+    const warm = audio.createBiquadFilter();
+    warm.type = "lowshelf";
+    warm.frequency.value = 220;
+    warm.gain.value = 4;
+    const muffle = audio.createBiquadFilter();
+    muffle.type = "lowpass";
+    muffle.frequency.value = 2600;
+    muffle.Q.value = 0.4;
+    const room = audio.createConvolver();
+    room.buffer = roomImpulse(2.2);
+    const wet = audio.createGain();
+    wet.gain.value = 0.22;
+    warm.connect(muffle);
+    muffle.connect(speaker);
+    muffle.connect(room);
+    room.connect(wet);
+    wet.connect(speaker);
+    let spin = null;
+    const stopSpin = () => { spin?.handle.stop(); spin = null; };
     let bar = 0;
     let disc = -1;
     let alive = true;
@@ -1801,6 +1838,15 @@
         bar = 0;
       }
       const style = DISCS[disc] || DISCS[3];
+      if (style.file) {
+        if (spin?.disc !== disc) {
+          stopSpin();
+          const rate = style.rate || 1;
+          spin = { disc, handle: track(warm, style.file, { vol: 0.75, loop: true, fade: 0.6, rate, seek: () => ((sharedNow() / 1000) * rate) % style.seconds }) };
+        }
+        return;
+      }
+      stopSpin();
       const beat = 60 / style.bpm;
       if (audio.state === "running") style.bar(speaker, bar, beat);
       bar += 1;
@@ -1819,6 +1865,7 @@
       if (feast?.at === at) return;
       feast?.handle.stop();
       clearTimeout(timer);
+      stopSpin();
       const handle = track(out, KAFE_PARTY.file, { vol: 0.85, fade: 0.3, seek: () => Math.max(0, (sharedNow() - at) / 1000), onEnd: () => { if (feast?.handle === handle) { feast = null; if (kafeParty === at) kafeParty = null; play(); } } });
       feast = { at, handle };
     };
@@ -1835,6 +1882,7 @@
         kafeKick = null;
         if (kafePartyKick === party) kafePartyKick = null;
         feast?.handle.stop();
+        stopSpin();
         surface.stop();
         crackle.stop();
         gain.gain.setTargetAtTime(0, now(), 0.2);
@@ -2138,27 +2186,6 @@
     [67, 0.5], [64, 0.5], [67, 0.5], [72, 0.5], [76, 0.5], [74, 0.5], [72, 1], [69, 0.5], [72, 0.5], [77, 0.5], [76, 0.5], [74, 1], [72, 1],
     [76, 0.5], [74, 0.5], [72, 0.5], [69, 0.5], [67, 0.5], [71, 0.5], [74, 1], [72, 1], [67, 0.5], [64, 0.5], [60, 1], [0, 1]
   ];
-  // Le rock du sapin : un air à nous, un petit rock'n'roll de Noël (A, A', le pont, A''). Le riff de départ (do, si bémol
-  // qui glisse sur si, ré, mi) revient au début de chaque partie A, puis une quarte plus haut sur l'accord de do.
-  const ROCK_RIFF_G = [[67, 0.5], [70, 0.25], [71, 0.25], [74, 0.5], [76, 0.5], [74, 1], [71, 1]];
-  const ROCK_RIFF_C = [[72, 0.5], [75, 0.25], [76, 0.25], [79, 0.5], [81, 0.5], [79, 1], [76, 1]];
-  const ROCK_OPEN = [...ROCK_RIFF_G, [0, 0.5], [74, 0.5], [74, 0.5], [71, 0.5], [67, 2], ...ROCK_RIFF_C];
-  const ROCK = [
-    ...ROCK_OPEN, [0, 0.5], [79, 0.5], [79, 0.5], [76, 0.5], [72, 2],
-    [71, 0.5], [71, 0.5], [74, 0.5], [71, 0.5], [67, 0.5], [64, 0.5], [67, 1], [70, 0.5], [71, 0.5], [67, 0.5], [64, 0.5], [62, 2],
-    [66, 0.5], [69, 0.5], [72, 0.5], [74, 0.5], [72, 0.5], [69, 0.5], [66, 1], [69, 1], [0, 0.5], [62, 0.5], [66, 0.5], [69, 0.5], [72, 1],
-    ...ROCK_OPEN, [77, 0.5], [76, 0.5], [74, 0.5], [72, 0.5], [76, 2],
-    [74, 0.5], [71, 0.5], [67, 0.5], [71, 0.5], [74, 1], [79, 1], [76, 1], [74, 0.5], [71, 0.5], [67, 2],
-    [69, 0.5], [69, 0.5], [72, 0.5], [71, 0.5], [69, 0.5], [66, 0.5], [62, 1], [67, 2], [0, 1], [71, 0.5], [74, 0.5],
-    [76, 1.5], [72, 0.5], [76, 1], [79, 1], [77, 0.5], [76, 0.5], [72, 0.5], [70, 0.5], [72, 2],
-    [74, 1.5], [71, 0.5], [74, 1], [79, 1], [76, 0.5], [74, 0.5], [71, 0.5], [67, 0.5], [64, 2],
-    [72, 1.5], [69, 0.5], [72, 1], [76, 1], [74, 0.5], [72, 0.5], [69, 0.5], [67, 0.5], [69, 2],
-    [66, 0.5], [66, 0.5], [69, 0.5], [72, 0.5], [74, 1], [72, 0.5], [69, 0.5], [74, 0.5], [76, 0.5], [78, 0.5], [76, 0.5], [74, 1], [0, 1],
-    ...ROCK_OPEN, [77, 0.5], [76, 0.5], [74, 0.5], [72, 0.5], [76, 2],
-    [79, 0.5], [79, 0.5], [76, 0.5], [74, 0.5], [71, 1], [74, 1], [76, 0.5], [74, 0.5], [71, 0.5], [70, 0.25], [71, 0.25], [67, 2],
-    [69, 0.5], [66, 0.5], [69, 0.5], [72, 0.5], [74, 0.5], [72, 0.5], [69, 1], [79, 0.5], [74, 0.5], [71, 0.5], [70, 0.25], [71, 0.25], [67, 1], [0, 1],
-  ];
-  const ROCK_CHORDS = "G G C C G G D D G G C C G Em D G C C G Em Am Am D D G G C C G Em D G".split(" ");
   const CAROLS = [
     // Vive le vent (Jingle Bells) : le couplet, puis le refrain. La boîte à musique, les grelots du traîneau, la basse en pizzicato.
     { voice: "boite", bells: true, bpm: 160, beats: 2, chords: "G G G C C D D G G G G C C D D G G G G G C G A D G G G G C G D G".split(" "), melody: [
@@ -2263,9 +2290,9 @@
       [72, 1.5], [74, 0.5], [76, 1], [77, 1], [76, 2], [72, 2], [74, 1.5], [72, 0.5], [70, 1], [69, 1], [69, 4],
       [70, 1.5], [69, 0.5], [67, 1], [65, 1], [67, 2], [72, 2], [69, 4], [0, 4],
     ] },
-    // Le rock du sapin, version chalet : le piano boogie-woogie, la main gauche qui roule, les grelots, et l'accordéon qui
-    // reprend l'air une fois sur deux (rock : la basse boogie et le contretemps à la place du « oum-pa »).
-    { voice: "piano", alt: "accordeon", rock: true, bells: true, bpm: 138, beats: 4, chords: ROCK_CHORDS, melody: ROCK },
+    // Rockin' Around the Christmas Tree (le fichier de Luigi), version chalet : le vrai disque, comme sur un vieux 78 tours
+    // (en mono, dans le pavillon, qui pleure un peu). Il passe une fois, puis le disque suivant.
+    { file: "/assets/monde/noel/rockin.mp3?v=1", seconds: 128.86, times: 1, voice: "piano", bpm: 120, beats: 4, chords: [], melody: [] },
   ];
   for (const carol of CAROLS) {
     carol.bars = carol.chords.map(() => []);
@@ -2357,7 +2384,7 @@
   // ---------- Encore des disques de Noël pour le Kafé (RECORDS 12 à 28) ----------
   // Quatre airs du domaine public en plus de ceux du chalet (Joy to the World, Adeste Fideles, Good King Wenceslas, Ce
   // n'est qu'un au revoir), et des styles de Kafé qui prennent n'importe quel air : swing, lo-fi, bossa, 8-bit, piano
-  // stride, reggae, boîte à musique, rock'n'roll. Chaque style suit la mesure de l'air (2, 3 ou 4 temps).
+  // stride, reggae, boîte à musique. Chaque style suit la mesure de l'air (2, 3 ou 4 temps).
   const KAFE_CAROLS = {
     joy: { beats: 4, chords: "D D A D D D A G A D".split(" "), melody: [
       [74, 1], [73, 0.75], [71, 0.25], [69, 1.5], [67, 0.5], [66, 1], [64, 1], [62, 1.5], [69, 0.5],
@@ -2450,29 +2477,6 @@
       for (let b = 0; b < n; b += 0.5) hiss(o, { t0: b * beat, dur: 0.03, vol: 0.008, type: "highpass", freq: 7500, attack: 0.002 });
       xmasTune(o, carol, bar, beat, { vol: 0.03, attack: 0.02 });
     },
-    // Le rock'n'roll : la basse boogie en croches balancées, la batterie (grosse caisse sur un et trois, caisse claire sur
-    // deux et quatre, charleston en shuffle), le piano qui martèle l'accord en triolets, la guitare qui chante l'air, et
-    // un petit chorus de guitare plus haut une fois sur deux.
-    rock(o, carol, bar, beat, n) {
-      const [root, chord] = xmasChord(carol, bar);
-      const low = root > 45 ? root - 12 : root;
-      [0, 4, 7, 9, 10, 9, 7, 4].slice(0, n * 2).forEach((step, i) => {
-        const b = Math.floor(i / 2) + (i % 2 ? 0.66 : 0);
-        tone(o, { type: "sawtooth", f0: midi(low + step + 12), t0: b * beat, dur: beat * 0.42, vol: i % 2 ? 0.028 : 0.036, attack: 0.005, filter: { freq: 520 } });
-      });
-      for (let b = 0; b < n; b += 2) tone(o, { f0: 130, f1: 48, t0: b * beat, dur: 0.24, vol: 0.12, attack: 0.002 });
-      for (let b = 1; b < n; b += 2) {
-        hiss(o, { t0: b * beat, dur: 0.14, vol: 0.06, freq: 1900, q: 0.7, attack: 0.002 });
-        tone(o, { f0: 220, f1: 160, t0: b * beat, dur: 0.07, vol: 0.03, attack: 0.002 });
-      }
-      for (let b = 0; b < n; b += 1) for (const s of [0, 0.66]) hiss(o, { t0: (b + s) * beat, dur: 0.04, vol: s ? 0.009 : 0.014, type: "highpass", freq: 7500, attack: 0.001 });
-      for (let b = 0; b < n; b += 1) for (const s of [0, 0.33, 0.66]) {
-        chord.forEach((m) => tone(o, { type: "triangle", f0: midi(m + 12), t0: (b + s) * beat + 0.01, dur: beat * 0.18, vol: s ? 0.004 : 0.006, attack: 0.003, filter: { freq: 2600 } }));
-      }
-      const solo = Math.floor(bar / carol.chords.length) % 2 === 1;
-      xmasTune(o, carol, bar, beat, { swing: 0.16, vol: 0.028, type: "sawtooth", up: solo ? 12 : 0, attack: 0.008, filter: { freq: solo ? 2400 : 1900 } });
-      sleighBells(o, beat, n, 0.01);
-    },
     // La boîte à musique : des petites cloches une octave au-dessus, une harpe qui égrène l'accord, pas de batterie.
     boite(o, carol, bar, beat, n) {
       const [root, chord] = xmasChord(carol, bar);
@@ -2490,17 +2494,18 @@
     [CAROLS[7], "chip", 150], [CAROLS[8], "boite", 92], [CAROLS[9], "swing", 126], [KAFE_CAROLS.wenceslas, "reggae", 96],
     [CAROLS[10], "lofi", 74], [CAROLS[11], "stride", 132], [CAROLS[12], "bossa", 100], [CAROLS[3], "swing", 120],
     [CAROLS[0], "chip", 168], [KAFE_CAROLS.revoir, "lofi", 68], [CAROLS[1], "boite", 84], [CAROLS[2], "stride", 124],
-    // 28. Le rock du sapin, version Kafé : le groupe au complet, plus vite qu'au chalet.
-    [CAROLS[13], "rock", 152],
   ];
   for (const [carol, style, bpm] of KAFE_XMAS) {
     DISCS.push({ bpm, beats: carol.beats, bar(o, bar, beat) { KAFE_STYLES[style](o, carol, bar, beat, carol.beats); } });
   }
+  // 28. Rockin' Around the Christmas Tree (le fichier de Luigi), version Kafé : ralenti et plus grave, feutré, avec la
+  // salle autour, comme un disque lo-fi qu'on passe tard. Il tourne en boucle tant que le disque est posé.
+  DISCS.push({ file: "/assets/monde/noel/rockin.mp3?v=1", seconds: 128.86, rate: 0.86, bpm: 115 });
 
   // Chaque disque dure environ deux minutes et demie : l'air entier passe plusieurs fois, et une reprise sur deux, un autre
   // instrument le reprend (ALT_VOICE).
-  const carolLength = (carol) => carol.chords.length * carol.beats * 60 / carol.bpm;
-  const carolTimes = (carol) => Math.max(3, Math.round(150 / carolLength(carol)));
+  const carolLength = (carol) => carol.seconds || carol.chords.length * carol.beats * 60 / carol.bpm;
+  const carolTimes = (carol) => carol.times || Math.max(3, Math.round(150 / carolLength(carol)));
   const ALT_VOICE = { boite: "celesta", celesta: "piano", piano: "boite", accordeon: "piano", cloches: "celesta", orgue: "celesta" };
   const phonoRound = CAROLS.reduce((sum, carol) => sum + carolLength(carol) * carolTimes(carol), 0);
   let phono = { n: 0, at: 0 };
@@ -2512,7 +2517,7 @@
       const carol = CAROLS[tune];
       const whole = carolLength(carol) * carolTimes(carol);
       if (left < whole || i === CAROLS.length - 1) {
-        const length = carol.beats * 60 / carol.bpm;
+        const length = carol.file ? carol.seconds : carol.beats * 60 / carol.bpm;
         const bar = Math.floor(left / length);
         return { tune, carol, bar, length, start: seconds - (left - bar * length) };
       }
@@ -2614,6 +2619,18 @@
     horn.connect(high);
     high.connect(gain);
     gain.connect(out);
+    // Un vrai disque (file) : ramené en mono, et le plateau qui pleure un peu (la hauteur ondule, comme un vieux 78 tours).
+    const mono = audio.createGain();
+    mono.channelCount = 1;
+    mono.channelCountMode = "explicit";
+    mono.channelInterpretation = "speakers";
+    const wow = audio.createDelay(0.05);
+    wow.delayTime.value = 0.012;
+    mono.connect(wow);
+    wow.connect(low);
+    const wobble = lfo(wow.delayTime, 0.55, 0.0009);
+    let spin = null;
+    const stopSpin = () => { spin?.handle.stop(); spin = null; };
     const AHEAD = 0.2;
     let played = "";
     let alive = true;
@@ -2628,6 +2645,7 @@
         surface?.stop();
         crackle?.stop();
         surface = crackle = null;
+        stopSpin();
         timer = setTimeout(play, 1000);
         return;
       }
@@ -2635,6 +2653,7 @@
         surface?.stop();
         crackle?.stop();
         surface = crackle = null;
+        stopSpin();
         return;
       }
       if (!surface) {
@@ -2643,6 +2662,16 @@
       }
       const seconds = sharedNow() / 1000;
       const { tune, carol, bar, length, start } = phonoPlace(seconds + AHEAD);
+      if (carol.file) {
+        const key = `${tune}-${Math.round(start * 10)}`;
+        if (spin?.key !== key) {
+          stopSpin();
+          spin = { key, handle: track(mono, carol.file, { vol: 0.8, fade: 0.4, seek: () => Math.max(0, sharedNow() / 1000 - start) }) };
+        }
+        timer = setTimeout(play, Math.max(0.02, start + length - AHEAD - seconds) * 1000);
+        return;
+      }
+      stopSpin();
       const beat = 60 / carol.bpm;
       const key = `${tune}-${bar}-${phono.at}`;
       if (audio.state === "running" && key !== played) {
@@ -2650,23 +2679,12 @@
         const n = bar % carol.chords.length;
         const again = Math.floor(bar / carol.chords.length) % 2 === 1;
         const [root, chord] = PHONO_CHORDS[carol.chords[n]];
-        const voice = PHONO_VOICES[again ? carol.alt || ALT_VOICE[carol.voice] || carol.voice : carol.voice];
+        const voice = PHONO_VOICES[again ? ALT_VOICE[carol.voice] || carol.voice : carol.voice];
         // En arrivant au milieu d'une mesure, on n'en joue que la fin.
         const at = (b) => start + b * beat - seconds;
         const note = (fn, b) => { const t0 = at(b); if (t0 > -0.06) fn(Math.max(0, t0)); };
         // La basse et l'accompagnement.
-        if (carol.rock) {
-          // Le boogie : la main gauche roule en croches balancées (fondamentale, tierce, quinte, sixte, septième, et
-          // redescend), l'accord claque sur deux et quatre, un balai frotte le contretemps.
-          [0, 4, 7, 9, 10, 9, 7, 4].forEach((step, i) => {
-            const b = Math.floor(i / 2) + (i % 2 ? 0.66 : 0);
-            note((t0) => tone(low, { type: "triangle", f0: midi(root + step - (root > 45 ? 12 : 0) + 12), t0, dur: beat * 0.4, vol: i % 2 ? 0.05 : 0.065, attack: 0.006, filter: { freq: 800 } }), b);
-          });
-          for (const b of [1, 3]) {
-            note((t0) => chord.forEach((m) => tone(low, { type: "triangle", f0: midi(m), t0, dur: beat * 0.25, vol: 0.014, attack: 0.004, filter: { freq: 1800 } })), b);
-            note((t0) => hiss(low, { t0, dur: 0.12, vol: 0.03, freq: 1900, q: 0.7, attack: 0.003 }), b);
-          }
-        } else if (carol.pad) {
+        if (carol.pad) {
           note((t0) => chord.forEach((m, i) => tone(low, { type: "triangle", f0: midi(m), t0: t0 + i * 0.04, dur: length * 1.05, vol: 0.016, attack: 0.5, filter: { freq: 1400 } })), 0);
           note((t0) => tone(low, { type: "triangle", f0: midi(root), t0, dur: length * 0.95, vol: 0.06, attack: 0.08, filter: { freq: 500 } }), 0);
         } else {
@@ -2695,6 +2713,8 @@
         if (phonoKick === play) phonoKick = null;
         surface?.stop();
         crackle?.stop();
+        stopSpin();
+        wobble.stop();
         gain.gain.setTargetAtTime(0, now(), 0.2);
       },
     };
