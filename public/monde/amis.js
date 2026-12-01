@@ -18,7 +18,7 @@
     friends: new Set(),
     asks: new Map(),          // demandes reçues : id → nom
     sent: new Set(),          // demandes envoyées, pas encore acceptées
-    list: [],                 // la dernière liste détaillée : [{ id, name, avatar, map }]
+    list: [],                 // la dernière liste détaillée : [{ id, name, avatar, map, seen }] (seen : dernière venue, en ms)
     listAt: 0,
     waiting: [],              // ceux qui attendent la prochaine liste
     target: null,             // { id, name } : à qui on chuchote
@@ -153,8 +153,30 @@
   // Un ami de la liste est maintenant là (map) ou hors ligne ("").
   function place(id, map, name = "") {
     const friend = state.list.find((item) => item.id === id);
-    if (friend) friend.map = map;
-    else state.list.push({ id, name: name || nameOf(id), avatar: options.people().get(id)?.avatar || "", map });
+    if (friend) {
+      // Parti à l'instant : sa dernière venue, c'est maintenant.
+      if (friend.map && !map) friend.seen = Date.now();
+      friend.map = map;
+    } else state.list.push({ id, name: name || nameOf(id), avatar: options.people().get(id)?.avatar || "", map, seen: map ? 0 : Date.now() });
+  }
+
+  // La dernière venue d'un ami hors ligne, en mots : « Vu il y a 5 min », « Vu hier à 21 h 14 », « Vu le 3 nov. ».
+  const DAY_MS = 86_400_000;
+  const startOfDay = (time) => { const d = new Date(time); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const clock = (d) => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, "0")}`;
+  function lastSeen(seen) {
+    if (!seen) return "Hors ligne";
+    const now = Date.now();
+    const ago = Math.max(0, now - seen);
+    if (ago < 60_000) return "Vu à l'instant";
+    if (ago < 3_600_000) return `Vu il y a ${Math.floor(ago / 60_000)} min`;
+    const d = new Date(seen);
+    const days = Math.round((startOfDay(now) - startOfDay(seen)) / DAY_MS);
+    if (days === 0) return ago < 6 * 3_600_000 ? `Vu il y a ${Math.floor(ago / 3_600_000)} h` : `Vu aujourd'hui à ${clock(d)}`;
+    if (days === 1) return `Vu hier à ${clock(d)}`;
+    if (days < 7) return `Vu ${d.toLocaleDateString("fr-FR", { weekday: "long" })} à ${clock(d)}`;
+    const sameYear = d.getFullYear() === new Date(now).getFullYear();
+    return `Vu le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) })}`;
   }
 
   const online = () => state.list.filter((friend) => friend.map && state.friends.has(friend.id));
@@ -295,10 +317,11 @@
     }
     const known = new Map(state.list.map((friend) => [friend.id, friend]));
     const friends = [...state.friends].map((id) => known.get(id) || { id, name: nameOf(id), avatar: "", map: "", unknown: true });
-    friends.sort((a, b) => (b.map ? 1 : 0) - (a.map ? 1 : 0) || a.name.localeCompare(b.name, "fr"));
+    // En ligne par nom ; hors ligne, les derniers venus d'abord.
+    friends.sort((a, b) => (b.map ? 1 : 0) - (a.map ? 1 : 0) || (a.map ? 0 : (b.seen || 0) - (a.seen || 0)) || a.name.localeCompare(b.name, "fr"));
     const line = (friend) => {
       const here = friend.map === options.mapId();
-      const status = friend.unknown ? "…" : friend.map ? (here ? "Ici, avec toi" : cap(at(options.mapName(friend.map)))) : "Hors ligne";
+      const status = friend.unknown ? "…" : friend.map ? (here ? "Ici, avec toi" : cap(at(options.mapName(friend.map)))) : lastSeen(friend.seen);
       const confirm = state.removing === friend.id;
       return row(friend, status, [
         ...(friend.map ? [button("🤫", `Chuchoter à ${friend.name}`, () => { close(); whisperTo(friend); })] : []),
