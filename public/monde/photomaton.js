@@ -19,13 +19,14 @@
   const SIGN = () => window.WorldMaps?.SIGN || "Impact, sans-serif";
 
   // ---------- La séance (secondes depuis ↑) ----------
-  // Décompte 3, 2, 1 ; quatre flashs, 5 s l'un de l'autre (le temps de changer de pose avec les boutons du viseur) ;
+  // Quatre flashs, chacun après un décompte 5, 4, 3, 2, 1 (le temps de changer de pose avec les boutons du viseur) ;
   // l'impression ; la bande sort de la fente ; on ressort.
-  const SHOTS = [3.2, 8.2, 13.2, 18.2];
-  const PRINT = 19;
+  const SHOTS = [5.2, 10.2, 15.2, 20.2];
+  const PRINT = 21;
   const DEVELOP = 2.4;
-  const OUT = 20.6;
-  const END = 25.6;
+  const OUT = 22.6;
+  const END = 27.6;
+  const COUNT = 5;
   const MAX_PEOPLE = 4;
 
   // ---------- Les fonds ----------
@@ -578,7 +579,7 @@
     }
     // Le décompte avant chaque flash.
     const next = SHOTS.find((s) => s > age);
-    if (next !== undefined && next - age < 2.6 && age < PRINT) {
+    if (next !== undefined && next - age <= COUNT && age < PRINT) {
       const left = Math.ceil(next - age);
       const f = 1 - ((next - age) % 1);
       c.font = `${Math.round(w * (0.22 + f * 0.06))}px ${SIGN()}`;
@@ -685,5 +686,5 @@
     return session.sceneStrip;
   }
 
-  window.WorldPhotomaton = { SHOTS, PRINT, OUT, END, MAX_PEOPLE, start, update, leave, render, sceneStrip, isOpen: () => Boolean(ui && !ui.panel.hidden) };
+  window.WorldPhotomaton = { SHOTS, PRINT, OUT, END, COUNT, MAX_PEOPLE, start, update, leave, render, sceneStrip, isOpen: () => Boolean(ui && !ui.panel.hidden) };
 })();

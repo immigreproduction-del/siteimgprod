@@ -1404,12 +1404,12 @@
       boothAge = -1;
     }
   }
-  // Les bips du décompte (3, 2, 1 avant la première photo ; 2, 1 entre deux), le flash, l'impression, le rideau.
+  // Les bips du décompte (5, 4, 3, 2, 1 avant la première photo ; 4, 3, 2, 1 entre deux), le flash, l'impression, le rideau.
   function boothSounds(prev, age) {
     const cross = (at) => prev < at && age >= at;
     const S = Booth.SHOTS;
     S.forEach((shot, i) => {
-      for (const d of [3, 2, 1]) if (shot - d >= (i ? S[i - 1] + 0.5 : 0) && cross(shot - d)) sfx("beep", 1025, 620, 0.45);
+      for (const d of [5, 4, 3, 2, 1]) if (shot - d >= (i ? S[i - 1] + 0.5 : 0) && cross(shot - d)) sfx("beep", 1025, 620, 0.45);
       if (cross(shot)) sfx("flash", 1025, 620, 0.9);
     });
     if (cross(0.35)) kick("booth", lastT);
@@ -1433,7 +1433,7 @@
       const next = Booth.SHOTS.find((s) => s > age);
       color = "#c2185b";
       if (age >= Booth.PRINT) text = "IMPRESSION";
-      else if (next !== undefined && next - age < 2.6 && age > 0.3) text = String(Math.ceil(next - age));
+      else if (next !== undefined && next - age <= (Booth.COUNT || 5) && age > 0.3) text = String(Math.ceil(next - age));
       else text = Math.floor(age * 2) % 2 ? "OCCUPÉ" : "SOURIS !";
     }
     c.save();
