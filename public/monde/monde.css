@@ -380,6 +380,20 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-photo-save { padding: 11px 14px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; font-size: 14px; font-weight: 800; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); transition: transform .12s, opacity .15s; }
 .monde-photo-save:hover:not(:disabled) { transform: translateY(-1px); }
 .monde-photo-save:disabled { cursor: default; opacity: .4; }
+/* Pendant la séance : les poses à côté du viseur (smileys, gestes, danses), un clic chacune. */
+.monde-photo-opts[hidden], .monde-photo-poses[hidden] { display: none; }
+.monde-photo-poses { display: grid; gap: 7px; }
+.monde-photo-pose-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 8px; }
+.monde-photo-pose-row > span { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.monde-photo-pose-row > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.monde-photo-pose { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .05); color: var(--text); font-size: 18px; line-height: 1; transition: background .12s, border-color .12s, transform .1s; touch-action: manipulation; }
+.monde-photo-pose canvas { display: block; width: 32px; height: 32px; }
+.monde-photo-pose small { margin-top: 1px; font-size: 8.5px; font-weight: 800; letter-spacing: .02em; color: var(--muted); }
+.monde-photo-pose:hover { border-color: rgba(255, 95, 180, .6); background: rgba(255, 95, 180, .12); }
+.monde-photo-pose:active { transform: scale(.92); background: rgba(255, 95, 180, .3); }
+.monde-photo-pose[aria-pressed="true"] { border-color: #ff8ad0; background: rgba(255, 95, 180, .26); }
+.monde-photo-pose:disabled { opacity: .35; cursor: default; }
+.monde-photo.is-live .monde-photo-view { max-height: min(40vh, 420px); }
 /* Le sac à dos (inventaire.js) et les rayons du supermarché : mêmes lignes que le KafBar, d'autres couleurs. */
 .monde-bag { position: relative; color: #ffb86b; cursor: pointer; }
 .monde-bag-count { min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--pink); color: #fff; font-size: 11px; font-weight: 800; line-height: 17px; text-align: center; }

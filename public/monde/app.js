@@ -1993,6 +1993,19 @@
     world.sentKeys = -1;
     if (body.dance) Sound?.play("pop", { x: body.x });
   }
+  // Le Photomaton (photomaton.js) a ses propres boutons à côté du viseur : smileys, gestes et danses sans fermer
+  // l'écran ni courir après les menus entre deux flashs.
+  window.WorldPoses = {
+    emote: (index) => emote(index),
+    gesture: (index) => gesture(index),
+    dance(index) {
+      if (index !== undefined && (world.look.dn | 0) !== index) window.WorldLook.set({ dn: index });
+      if (!world.me?.body?.dance) dance();
+    },
+    stop() { if (world.me?.body?.dance) dance(); },
+    dancing: () => Boolean(world.me?.body?.dance),
+    danceStyle: () => world.look?.dn | 0,
+  };
   // À côté du tchat : danse, smileys dans un petit menu (touches 0 à 9), puis la soundboard.
   function buildEmotes() {
     const menu = $("#mondeEmotes");

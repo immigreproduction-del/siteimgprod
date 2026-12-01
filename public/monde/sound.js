@@ -2138,6 +2138,27 @@
     [67, 0.5], [64, 0.5], [67, 0.5], [72, 0.5], [76, 0.5], [74, 0.5], [72, 1], [69, 0.5], [72, 0.5], [77, 0.5], [76, 0.5], [74, 1], [72, 1],
     [76, 0.5], [74, 0.5], [72, 0.5], [69, 0.5], [67, 0.5], [71, 0.5], [74, 1], [72, 1], [67, 0.5], [64, 0.5], [60, 1], [0, 1]
   ];
+  // Le rock du sapin : un air à nous, un petit rock'n'roll de Noël (A, A', le pont, A''). Le riff de départ (do, si bémol
+  // qui glisse sur si, ré, mi) revient au début de chaque partie A, puis une quarte plus haut sur l'accord de do.
+  const ROCK_RIFF_G = [[67, 0.5], [70, 0.25], [71, 0.25], [74, 0.5], [76, 0.5], [74, 1], [71, 1]];
+  const ROCK_RIFF_C = [[72, 0.5], [75, 0.25], [76, 0.25], [79, 0.5], [81, 0.5], [79, 1], [76, 1]];
+  const ROCK_OPEN = [...ROCK_RIFF_G, [0, 0.5], [74, 0.5], [74, 0.5], [71, 0.5], [67, 2], ...ROCK_RIFF_C];
+  const ROCK = [
+    ...ROCK_OPEN, [0, 0.5], [79, 0.5], [79, 0.5], [76, 0.5], [72, 2],
+    [71, 0.5], [71, 0.5], [74, 0.5], [71, 0.5], [67, 0.5], [64, 0.5], [67, 1], [70, 0.5], [71, 0.5], [67, 0.5], [64, 0.5], [62, 2],
+    [66, 0.5], [69, 0.5], [72, 0.5], [74, 0.5], [72, 0.5], [69, 0.5], [66, 1], [69, 1], [0, 0.5], [62, 0.5], [66, 0.5], [69, 0.5], [72, 1],
+    ...ROCK_OPEN, [77, 0.5], [76, 0.5], [74, 0.5], [72, 0.5], [76, 2],
+    [74, 0.5], [71, 0.5], [67, 0.5], [71, 0.5], [74, 1], [79, 1], [76, 1], [74, 0.5], [71, 0.5], [67, 2],
+    [69, 0.5], [69, 0.5], [72, 0.5], [71, 0.5], [69, 0.5], [66, 0.5], [62, 1], [67, 2], [0, 1], [71, 0.5], [74, 0.5],
+    [76, 1.5], [72, 0.5], [76, 1], [79, 1], [77, 0.5], [76, 0.5], [72, 0.5], [70, 0.5], [72, 2],
+    [74, 1.5], [71, 0.5], [74, 1], [79, 1], [76, 0.5], [74, 0.5], [71, 0.5], [67, 0.5], [64, 2],
+    [72, 1.5], [69, 0.5], [72, 1], [76, 1], [74, 0.5], [72, 0.5], [69, 0.5], [67, 0.5], [69, 2],
+    [66, 0.5], [66, 0.5], [69, 0.5], [72, 0.5], [74, 1], [72, 0.5], [69, 0.5], [74, 0.5], [76, 0.5], [78, 0.5], [76, 0.5], [74, 1], [0, 1],
+    ...ROCK_OPEN, [77, 0.5], [76, 0.5], [74, 0.5], [72, 0.5], [76, 2],
+    [79, 0.5], [79, 0.5], [76, 0.5], [74, 0.5], [71, 1], [74, 1], [76, 0.5], [74, 0.5], [71, 0.5], [70, 0.25], [71, 0.25], [67, 2],
+    [69, 0.5], [66, 0.5], [69, 0.5], [72, 0.5], [74, 0.5], [72, 0.5], [69, 1], [79, 0.5], [74, 0.5], [71, 0.5], [70, 0.25], [71, 0.25], [67, 1], [0, 1],
+  ];
+  const ROCK_CHORDS = "G G C C G G D D G G C C G Em D G C C G Em Am Am D D G G C C G Em D G".split(" ");
   const CAROLS = [
     // Vive le vent (Jingle Bells) : le couplet, puis le refrain. La boîte à musique, les grelots du traîneau, la basse en pizzicato.
     { voice: "boite", bells: true, bpm: 160, beats: 2, chords: "G G G C C D D G G G G C C D D G G G G G C G A D G G G G C G D G".split(" "), melody: [
@@ -2242,6 +2263,9 @@
       [72, 1.5], [74, 0.5], [76, 1], [77, 1], [76, 2], [72, 2], [74, 1.5], [72, 0.5], [70, 1], [69, 1], [69, 4],
       [70, 1.5], [69, 0.5], [67, 1], [65, 1], [67, 2], [72, 2], [69, 4], [0, 4],
     ] },
+    // Le rock du sapin, version chalet : le piano boogie-woogie, la main gauche qui roule, les grelots, et l'accordéon qui
+    // reprend l'air une fois sur deux (rock : la basse boogie et le contretemps à la place du « oum-pa »).
+    { voice: "piano", alt: "accordeon", rock: true, bells: true, bpm: 138, beats: 4, chords: ROCK_CHORDS, melody: ROCK },
   ];
   for (const carol of CAROLS) {
     carol.bars = carol.chords.map(() => []);
@@ -2330,10 +2354,10 @@
     },
   );
 
-  // ---------- Encore des disques de Noël pour le Kafé (RECORDS 12 à 27) ----------
+  // ---------- Encore des disques de Noël pour le Kafé (RECORDS 12 à 28) ----------
   // Quatre airs du domaine public en plus de ceux du chalet (Joy to the World, Adeste Fideles, Good King Wenceslas, Ce
   // n'est qu'un au revoir), et des styles de Kafé qui prennent n'importe quel air : swing, lo-fi, bossa, 8-bit, piano
-  // stride, reggae, boîte à musique. Chaque style suit la mesure de l'air (2, 3 ou 4 temps).
+  // stride, reggae, boîte à musique, rock'n'roll. Chaque style suit la mesure de l'air (2, 3 ou 4 temps).
   const KAFE_CAROLS = {
     joy: { beats: 4, chords: "D D A D D D A G A D".split(" "), melody: [
       [74, 1], [73, 0.75], [71, 0.25], [69, 1.5], [67, 0.5], [66, 1], [64, 1], [62, 1.5], [69, 0.5],
@@ -2426,6 +2450,29 @@
       for (let b = 0; b < n; b += 0.5) hiss(o, { t0: b * beat, dur: 0.03, vol: 0.008, type: "highpass", freq: 7500, attack: 0.002 });
       xmasTune(o, carol, bar, beat, { vol: 0.03, attack: 0.02 });
     },
+    // Le rock'n'roll : la basse boogie en croches balancées, la batterie (grosse caisse sur un et trois, caisse claire sur
+    // deux et quatre, charleston en shuffle), le piano qui martèle l'accord en triolets, la guitare qui chante l'air, et
+    // un petit chorus de guitare plus haut une fois sur deux.
+    rock(o, carol, bar, beat, n) {
+      const [root, chord] = xmasChord(carol, bar);
+      const low = root > 45 ? root - 12 : root;
+      [0, 4, 7, 9, 10, 9, 7, 4].slice(0, n * 2).forEach((step, i) => {
+        const b = Math.floor(i / 2) + (i % 2 ? 0.66 : 0);
+        tone(o, { type: "sawtooth", f0: midi(low + step + 12), t0: b * beat, dur: beat * 0.42, vol: i % 2 ? 0.028 : 0.036, attack: 0.005, filter: { freq: 520 } });
+      });
+      for (let b = 0; b < n; b += 2) tone(o, { f0: 130, f1: 48, t0: b * beat, dur: 0.24, vol: 0.12, attack: 0.002 });
+      for (let b = 1; b < n; b += 2) {
+        hiss(o, { t0: b * beat, dur: 0.14, vol: 0.06, freq: 1900, q: 0.7, attack: 0.002 });
+        tone(o, { f0: 220, f1: 160, t0: b * beat, dur: 0.07, vol: 0.03, attack: 0.002 });
+      }
+      for (let b = 0; b < n; b += 1) for (const s of [0, 0.66]) hiss(o, { t0: (b + s) * beat, dur: 0.04, vol: s ? 0.009 : 0.014, type: "highpass", freq: 7500, attack: 0.001 });
+      for (let b = 0; b < n; b += 1) for (const s of [0, 0.33, 0.66]) {
+        chord.forEach((m) => tone(o, { type: "triangle", f0: midi(m + 12), t0: (b + s) * beat + 0.01, dur: beat * 0.18, vol: s ? 0.004 : 0.006, attack: 0.003, filter: { freq: 2600 } }));
+      }
+      const solo = Math.floor(bar / carol.chords.length) % 2 === 1;
+      xmasTune(o, carol, bar, beat, { swing: 0.16, vol: 0.028, type: "sawtooth", up: solo ? 12 : 0, attack: 0.008, filter: { freq: solo ? 2400 : 1900 } });
+      sleighBells(o, beat, n, 0.01);
+    },
     // La boîte à musique : des petites cloches une octave au-dessus, une harpe qui égrène l'accord, pas de batterie.
     boite(o, carol, bar, beat, n) {
       const [root, chord] = xmasChord(carol, bar);
@@ -2443,6 +2490,8 @@
     [CAROLS[7], "chip", 150], [CAROLS[8], "boite", 92], [CAROLS[9], "swing", 126], [KAFE_CAROLS.wenceslas, "reggae", 96],
     [CAROLS[10], "lofi", 74], [CAROLS[11], "stride", 132], [CAROLS[12], "bossa", 100], [CAROLS[3], "swing", 120],
     [CAROLS[0], "chip", 168], [KAFE_CAROLS.revoir, "lofi", 68], [CAROLS[1], "boite", 84], [CAROLS[2], "stride", 124],
+    // 28. Le rock du sapin, version Kafé : le groupe au complet, plus vite qu'au chalet.
+    [CAROLS[13], "rock", 152],
   ];
   for (const [carol, style, bpm] of KAFE_XMAS) {
     DISCS.push({ bpm, beats: carol.beats, bar(o, bar, beat) { KAFE_STYLES[style](o, carol, bar, beat, carol.beats); } });
@@ -2601,12 +2650,23 @@
         const n = bar % carol.chords.length;
         const again = Math.floor(bar / carol.chords.length) % 2 === 1;
         const [root, chord] = PHONO_CHORDS[carol.chords[n]];
-        const voice = PHONO_VOICES[again ? ALT_VOICE[carol.voice] || carol.voice : carol.voice];
+        const voice = PHONO_VOICES[again ? carol.alt || ALT_VOICE[carol.voice] || carol.voice : carol.voice];
         // En arrivant au milieu d'une mesure, on n'en joue que la fin.
         const at = (b) => start + b * beat - seconds;
         const note = (fn, b) => { const t0 = at(b); if (t0 > -0.06) fn(Math.max(0, t0)); };
         // La basse et l'accompagnement.
-        if (carol.pad) {
+        if (carol.rock) {
+          // Le boogie : la main gauche roule en croches balancées (fondamentale, tierce, quinte, sixte, septième, et
+          // redescend), l'accord claque sur deux et quatre, un balai frotte le contretemps.
+          [0, 4, 7, 9, 10, 9, 7, 4].forEach((step, i) => {
+            const b = Math.floor(i / 2) + (i % 2 ? 0.66 : 0);
+            note((t0) => tone(low, { type: "triangle", f0: midi(root + step - (root > 45 ? 12 : 0) + 12), t0, dur: beat * 0.4, vol: i % 2 ? 0.05 : 0.065, attack: 0.006, filter: { freq: 800 } }), b);
+          });
+          for (const b of [1, 3]) {
+            note((t0) => chord.forEach((m) => tone(low, { type: "triangle", f0: midi(m), t0, dur: beat * 0.25, vol: 0.014, attack: 0.004, filter: { freq: 1800 } })), b);
+            note((t0) => hiss(low, { t0, dur: 0.12, vol: 0.03, freq: 1900, q: 0.7, attack: 0.003 }), b);
+          }
+        } else if (carol.pad) {
           note((t0) => chord.forEach((m, i) => tone(low, { type: "triangle", f0: midi(m), t0: t0 + i * 0.04, dur: length * 1.05, vol: 0.016, attack: 0.5, filter: { freq: 1400 } })), 0);
           note((t0) => tone(low, { type: "triangle", f0: midi(root), t0, dur: length * 0.95, vol: 0.06, attack: 0.08, filter: { freq: 500 } }), 0);
         } else {

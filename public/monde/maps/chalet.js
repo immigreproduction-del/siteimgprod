@@ -1773,7 +1773,7 @@
   const RECORDS = [
     "Vive le vent", "Douce nuit", "Deck the Halls", "La valse du chalet", "Joyeux Noël à tous", "Mon beau sapin",
     "God Rest Ye Merry Gentlemen", "Le chant des clochettes", "Le premier Noël", "Les anges chantent", "La berceuse du chalet",
-    "La polka des moufles", "Le chocolat chaud",
+    "La polka des moufles", "Le chocolat chaud", "Le rock du sapin",
   ];
   let record = { n: 0, at: 0 };
   const playingNow = (t) => {

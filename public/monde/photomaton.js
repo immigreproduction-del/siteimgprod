@@ -19,12 +19,13 @@
   const SIGN = () => window.WorldMaps?.SIGN || "Impact, sans-serif";
 
   // ---------- La séance (secondes depuis ↑) ----------
-  // Décompte 3, 2, 1 ; quatre flashs ; l'impression ; la bande sort de la fente ; on ressort.
-  const SHOTS = [3.2, 6.0, 8.8, 11.6];
-  const PRINT = 12.4;
+  // Décompte 3, 2, 1 ; quatre flashs, 4 s l'un de l'autre (le temps de changer de pose avec les boutons du viseur) ;
+  // l'impression ; la bande sort de la fente ; on ressort.
+  const SHOTS = [3.2, 7.2, 11.2, 15.2];
+  const PRINT = 16;
   const DEVELOP = 2.4;
-  const OUT = 14;
-  const END = 19;
+  const OUT = 17.6;
+  const END = 22.6;
   const MAX_PEOPLE = 4;
 
   // ---------- Les fonds ----------
@@ -368,7 +369,11 @@
       tip: $("#mondePhotoTip"),
       save: $("#mondePhotoSave"),
       pickRow: $("#mondePhotoPickRow"),
+      poses: $("#mondePhotoPoses"),
+      opts: $("#mondePhotoOpts"),
+      dances: [],
     };
+    buildPoses();
     const chips = (holder, list, key, thumb) => {
       const box = $(holder);
       box.replaceChildren();
@@ -414,6 +419,72 @@
     ui.save.addEventListener("click", download);
     document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !panel.hidden) close(); });
     return ui;
+  }
+  // Les poses, à côté du viseur pendant la séance : un clic, et on est déjà prêt pour le flash suivant.
+  function poseButton(holder, label, content, act) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "monde-photo-pose";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.append(...content);
+    button.addEventListener("click", act);
+    holder.append(button);
+    return button;
+  }
+  function buildPoses() {
+    const Poses = window.WorldPoses;
+    if (!ui.poses || !Poses) return;
+    const emotes = $("#mondePhotoEmotes");
+    const gestes = $("#mondePhotoGestes");
+    const dances = $("#mondePhotoDances");
+    emotes.replaceChildren();
+    gestes.replaceChildren();
+    dances.replaceChildren();
+    (Art()?.EMOTES || []).forEach((item, index) => {
+      const icon = document.createElement("canvas");
+      icon.width = 56;
+      icon.height = 56;
+      Art().drawEmoteIcon(icon.getContext("2d"), index, 28, 28, 23);
+      poseButton(emotes, item.label, [icon], () => Poses.emote(index));
+    });
+    (window.WorldGestes?.LIST || []).forEach((item, index) => {
+      const emoji = document.createElement("span");
+      emoji.textContent = item.short;
+      const tag = document.createElement("small");
+      tag.textContent = item.tag;
+      poseButton(gestes, item.label, [emoji, tag], () => Poses.gesture(index));
+    });
+    const ICONS = ["✨", "🤖", "🪩", "⚡"];
+    ui.dances = (window.WorldPersos?.DANCES || []).map((item, index) => {
+      const emoji = document.createElement("span");
+      emoji.textContent = ICONS[index] || "♪";
+      const tag = document.createElement("small");
+      tag.textContent = item.short;
+      return poseButton(dances, index ? `Danser : ${item.label.toLowerCase()}` : "Danser à sa façon", [emoji, tag], () => { Poses.dance(index); markDances(); });
+    });
+    const stop = document.createElement("span");
+    stop.textContent = "✋";
+    const stopTag = document.createElement("small");
+    stopTag.textContent = "Stop";
+    ui.stop = poseButton(dances, "Arrêter de danser", [stop, stopTag], () => { Poses.stop(); markDances(); });
+    markDances();
+  }
+  function markDances() {
+    const Poses = window.WorldPoses;
+    if (!ui?.dances || !Poses) return;
+    const dancing = Poses.dancing();
+    const kind = Poses.danceStyle();
+    ui.dances.forEach((button, index) => button.setAttribute("aria-pressed", String(dancing && kind === index)));
+    if (ui.stop) ui.stop.disabled = !dancing;
+  }
+  // Pendant la séance, les poses ; le tirage sorti, le fond, le format et le filtre.
+  function showPoses(live) {
+    if (!ui?.poses) return;
+    if (ui.poses.hidden === !live) return;
+    ui.poses.hidden = !live;
+    ui.opts.hidden = live;
+    ui.panel.classList.toggle("is-live", live);
   }
   function sync() {
     if (!ui) return;
@@ -583,13 +654,15 @@
       open(session);
     }
     if (!ui || ui.panel.hidden || current !== session) return;
+    showPoses(age < PRINT);
     if (age < PRINT) {
       drawLive(session, age, inside);
+      markDances();
       const next = SHOTS.findIndex((s) => s > age);
       ui.step.textContent = age < SHOTS[0] ? "Souris…" : next < 0 ? "Clic !" : `Photo ${next + 1} sur 4`;
       ui.tip.textContent = age < SHOTS[0]
-        ? "Regarde l'objectif. Entre deux flashs, change de pose : smileys (1 à 9), gestes, danse (0), un verre…"
-        : "Change de pose ! Smileys, gestes, danse : tout compte.";
+        ? "Regarde l'objectif. Entre deux flashs, change de pose avec les boutons ci-dessus (ou 1 à 9, 0 pour danser)."
+        : "Change de pose ! Un smiley, un geste, une danse : tout compte.";
       ui.save.disabled = true;
     } else {
       drawPrint(session, age);

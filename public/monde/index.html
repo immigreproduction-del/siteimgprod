@@ -8,8 +8,8 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=49" />
-    <link rel="stylesheet" href="/monde/mobile.css?v=12" />
+    <link rel="stylesheet" href="/monde/monde.css?v=50" />
+    <link rel="stylesheet" href="/monde/mobile.css?v=13" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -309,7 +309,13 @@
             <button class="monde-close" id="mondePhotoClose" type="button" aria-label="Fermer">×</button>
           </header>
           <canvas class="monde-photo-view" id="mondePhotoCanvas" width="720" height="720" aria-label="Le viseur du Photomaton"></canvas>
-          <div class="monde-photo-opts">
+          <!-- Pendant la séance : les poses à portée de main (smileys, gestes, danses), sans quitter l'écran. -->
+          <div class="monde-photo-poses" id="mondePhotoPoses" hidden>
+            <div class="monde-photo-pose-row" role="group" aria-label="Smileys"><span>Smileys</span><div id="mondePhotoEmotes"></div></div>
+            <div class="monde-photo-pose-row" role="group" aria-label="Gestes"><span>Gestes</span><div id="mondePhotoGestes"></div></div>
+            <div class="monde-photo-pose-row" role="group" aria-label="Danses"><span>Danse</span><div id="mondePhotoDances"></div></div>
+          </div>
+          <div class="monde-photo-opts" id="mondePhotoOpts">
             <div class="monde-photo-row" role="group" aria-label="Fond"><span>Fond</span><div id="mondePhotoBg"></div></div>
             <div class="monde-photo-row" role="group" aria-label="Format"><span>Format</span><div id="mondePhotoFormat"></div></div>
             <div class="monde-photo-row" role="group" aria-label="Filtre"><span>Filtre</span><div id="mondePhotoFilter"></div></div>
@@ -435,7 +441,7 @@
     <script src="/monde/props.js?v=2" defer></script>
     <script src="/monde/sky.js?v=12" defer></script>
     <script src="/monde/frogs.js?v=9" defer></script>
-    <script src="/monde/sound.js?v=74" defer></script>
+    <script src="/monde/sound.js?v=75" defer></script>
     <script src="/monde/maps.js?v=17" defer></script>
     <script src="/monde/ligne.js?v=4" defer></script>
     <script src="/monde/kaftrain.js?v=6" defer></script>
@@ -457,10 +463,10 @@
     <script src="/monde/maps/egouts.js?v=4" defer></script>
     <script src="/monde/maps/trone.js?v=10" defer></script>
     <script src="/monde/maps/supermarche.js?v=14" defer></script>
-    <script src="/monde/photomaton.js?v=5" defer></script>
+    <script src="/monde/photomaton.js?v=6" defer></script>
     <script src="/monde/maps/gare.js?v=50" defer></script>
     <script src="/monde/maps/studio.js?v=21" defer></script>
-    <script src="/monde/maps/kafe.js?v=38" defer></script>
+    <script src="/monde/maps/kafe.js?v=39" defer></script>
     <script src="/monde/kafe-carte.js?v=3" defer></script>
     <script src="/monde/saloon-carte.js?v=3" defer></script>
     <script src="/monde/maps/sahara.js?v=2" defer></script>
@@ -475,7 +481,7 @@
     <script src="/monde/distributeur-carte.js?v=1" defer></script>
     <script src="/monde/tenus.js?v=2" defer></script>
     <script src="/monde/maps/station.js?v=12" defer></script>
-    <script src="/monde/maps/chalet.js?v=38" defer></script>
+    <script src="/monde/maps/chalet.js?v=39" defer></script>
     <script src="/monde/maps/piste-faune.js?v=1" defer></script>
     <script src="/monde/maps/piste.js?v=10" defer></script>
     <script src="/monde/maps/lac.js?v=6" defer></script>
@@ -503,6 +509,6 @@
     <script src="/monde/arrosoir.js?v=3" defer></script>
     <script src="/monde/compte.js?v=1" defer></script>
     <script src="/monde/missions.js?v=3" defer></script>
-    <script src="/monde/app.js?v=117" defer></script>
+    <script src="/monde/app.js?v=118" defer></script>
   </body>
 </html>

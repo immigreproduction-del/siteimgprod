@@ -735,10 +735,11 @@
     { name: "CE N'EST QU'UN AU REVOIR", bpm: 68 },
     { name: "DOUCE NUIT BOÎTE À MUSIQUE", bpm: 84 },
     { name: "FA LA LA STRIDE", bpm: 124 },
+    { name: "ROCK DU SAPIN", bpm: 152 },
   ];
-  // L'ordre de passage : à Noël, surtout des disques de Noël (les 20, mélangés), et un disque habituel tous les quatre.
+  // L'ordre de passage : à Noël, surtout des disques de Noël (les 21, mélangés), et un disque habituel tous les quatre.
   const PLAYLIST = [0, 1, 2, 3, 4, 5, 6, 7];
-  const NOEL_DISCS = [8, 16, 12, 22, 9, 18, 13, 24, 10, 20, 14, 26, 11, 25, 15, 19, 21, 17, 23, 27];
+  const NOEL_DISCS = [8, 28, 16, 12, 22, 9, 18, 13, 24, 10, 20, 14, 26, 11, 25, 15, 19, 21, 17, 23, 27];
   const NOEL_PLAYLIST = NOEL_DISCS.flatMap((disc, i) => (i % 3 === 2 ? [disc, [0, 1, 2, 4, 5, 6, 7][(i / 3) % 7 | 0]] : [disc]));
   let changes = 0;
   let record = -1;
