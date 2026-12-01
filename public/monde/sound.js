@@ -1829,15 +1829,14 @@
           for (let i = 0; i < 4; i += 1) tone(o, { f0: i ? 1500 : 2000, t0: i * 0.5, dur: 0.03, vol: 0.05 });
         })];
     },
-    // Le Kafé Chez Kaf : la salle qui papote, les tasses et les cuillères, la machine qui siffle, le ventilateur,
+    // Le Kafé Chez Kaf : la salle qui papote, les tasses et les cuillères, la machine qui siffle,
     // et le disque de la platine (kafeDeck).
     kafe: (bus) => {
       const out = audio.createGain();
       out.gain.value = 1.3;
       out.connect(bus);
-      const room = loop(out, { type: "bandpass", freq: 480, q: 0.7, vol: 0.045 });
-      const fan = loop(out, { freq: 95, vol: 0.06 });
-      return [room, fan, kafeDeck(out), lfo(room.gain.gain, 0.08, 0.02), lfo(fan.gain.gain, 1.7, 0.012), hush(room, 0.045),
+      // Pas de souffle continu (le ventilateur grondait comme un vent sourd) : la salle vit de ses bruits à elle.
+      return [kafeDeck(out),
         every(3, 8, lively(() => SFX.chatter(placed(out, 0.35), Math.random() < 0.3 ? 2 : 1))),
         every(4, 10, lively(() => SFX.clink(placed(out, 0.18)))),
         every(6, 14, () => {
