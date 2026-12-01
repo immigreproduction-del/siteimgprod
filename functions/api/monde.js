@@ -1,7 +1,7 @@
 import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
-import { buyProduct, makeWish, mondeState, orderDrink, orderEffect, signOnline } from "./_monde.js";
+import { buyProduct, makeWish, mondeLeaderboard, mondeState, orderDrink, orderEffect, signOnline } from "./_monde.js";
 
-// Kafmonde : GET = mon XP, mon solde de Kafpoints et la carte du KafBar ; POST = commander un verre, un
+// Kafmonde : GET = mon XP, mon solde de Kafpoints et la carte du KafBar (?vue=classement : le classement XP) ; POST = commander un verre, un
 // effet du DJ, ou payer un vœu dans le bassin de l'Oasis.
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -11,6 +11,8 @@ export async function onRequestGet({ request, env }) {
   if (!env.IMMIGRE_DB) return json({ error: "Base communautaire indisponible." }, 503);
   const user = await authenticatedCommunityUser(request, env);
   if (!user) return json({ error: "Konnection requise." }, 401);
+  // ?vue=classement : le classement XP de tout le Kafmonde (la fiche XP du monde, hud.js).
+  if (new URL(request.url).searchParams.get("vue") === "classement") return json(await mondeLeaderboard(env.IMMIGRE_DB, user.id));
   return json(await mondeState(env.IMMIGRE_DB, user.id));
 }
 

@@ -1,4 +1,5 @@
 import { ensureKafpointsSchema, kafDay } from "./_kafpoints.js";
+import { linkedAvatarUrl } from "./_avatars.js";
 
 // Kafmonde : l'XP gagnée en étant actif dans le monde (un simple nombre, sans niveaux, comme sur
 // Blablaland), et la carte du KafBar payée en Kafpoints.
@@ -132,6 +133,34 @@ export async function mondeState(db, userId) {
     effects: EFFECTS,
     shop: SHOP,
   };
+}
+
+// Le classement XP de tout le Kafmonde (la fiche « XP » du monde) : les 50 premiers, et ma place à moi.
+// À égalité d'XP, même place (et rangés par pseudo).
+export async function mondeLeaderboard(db, userId) {
+  await ensureMondeSchema(db);
+  const [rows, mine, count] = await Promise.all([
+    db.prepare(`SELECT e.user_id, e.xp, COALESCE(u.display_name, u.username) AS name, u.avatar_url
+      FROM community_monde_exp e JOIN community_users u ON u.id = e.user_id
+      WHERE e.xp > 0 ORDER BY e.xp DESC, name COLLATE NOCASE ASC LIMIT 50`).all(),
+    db.prepare("SELECT xp FROM community_monde_exp WHERE user_id = ?").bind(userId).first(),
+    db.prepare("SELECT COUNT(*) AS n FROM community_monde_exp WHERE xp > 0").first(),
+  ]);
+  let rank = 0;
+  const top = (rows.results || []).map((row, index, all) => ({
+    rank: (rank = index && Number(all[index - 1].xp) === Number(row.xp) ? rank : index + 1),
+    id: row.user_id,
+    name: String(row.name || "Membre").slice(0, 40),
+    avatar: linkedAvatarUrl(row.avatar_url, row.user_id),
+    xp: Number(row.xp || 0),
+  }));
+  let me = null;
+  const xp = Number(mine?.xp || 0);
+  if (xp > 0) {
+    const ahead = await db.prepare("SELECT COUNT(*) AS n FROM community_monde_exp WHERE xp > ?").bind(xp).first();
+    me = { rank: Number(ahead?.n || 0) + 1, xp };
+  }
+  return { top, me, you: String(userId), players: Number(count?.n || 0) };
 }
 
 // XP glissée dans le ticket d'entrée : les autres la voient sur la fiche du joueur.

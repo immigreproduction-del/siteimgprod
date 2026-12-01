@@ -136,7 +136,7 @@
   // (la page le redemande au serveur en changeant de lieu ou en rechargeant).
   function consume(item, stamp) {
     const gain = GAIN[item];
-    if (!gain || !state.ready || (stamp && stamp === state.last)) return;
+    if (!gain || !state.ready || (stamp && Math.abs(stamp - state.last) <= 2)) return;
     if (stamp) state.last = stamp;
     give(gain);
   }

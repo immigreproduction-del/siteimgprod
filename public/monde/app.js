@@ -1093,13 +1093,24 @@
 
   // Un produit du sac, mangé ou bu : le serveur online le met 10, 20 ou 30 secondes dans la main (selon sa taille, inventaire.js), vu de tout le lieu (son reçu
   // revient par « gifted » et le suit d'un lieu à l'autre). Hors ligne, il reste dans ma main ici seulement.
-  const bagSeconds = (id) => Inventory?.seconds(id) || 30;
+  // Ce que le décor donne (pas dans les rayons) : sa durée en main, la même que BAG côté serveur online.
+  const FREE_SECONDS = { poulet: 40 };
+  const bagSeconds = (id) => FREE_SECONDS[id] || Inventory?.seconds(id) || 30;
   function holdFromBag(id) {
     // Tout de suite dans ma main (pas de double clic qui mangerait deux produits) ; le serveur le redit à tout le lieu.
     const now = performance.now();
     world.me.drink = { i: `sac-${id}`, at: now, until: now + bagSeconds(id) * 1000, serve: 0, ready: 0 };
     if (world.online) send({ t: "sac", i: id });
   }
+
+  // Ce que le décor donne à manger ou à boire (la cuisse du banquet du trône, la pomme du pommier, le chocolat du
+  // perchman) : en main comme un produit du sac, vu de tout le lieu, et il suit d'un lieu à l'autre. false : on tient
+  // déjà quelque chose.
+  Maps.hold = (id) => {
+    if (holding(world.me)) return false;
+    holdFromBag(id);
+    return true;
+  };
 
   // Un effet payé à la cabine du DJ : le serveur online le lance pour toute la salle.
   function effectPaid(receipt) {

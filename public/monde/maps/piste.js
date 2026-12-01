@@ -2723,7 +2723,11 @@
         if (last === undefined || t - last > CUP_EVERY) {
           cups.set(person.id, t + 1);
           say("perchman", 108, 120, lineFor("perchmanChoco", person), t + 0.4, { dur: 2.8 });
-          if (person.isMe) Maps.nourish?.({ t: 18, f: 8 });
+          if (person.isMe) {
+            Maps.nourish?.({ t: 18, f: 8 });
+            // Son gobelet en main (vu de tout le monde), si l'on ne tient rien.
+            Maps.hold?.("chocolat-chaud");
+          }
           return;
         }
         say("perchman", 108, 120, lineFor(t - last < 20 ? "perchmanVide" : "perchman", person), t + 0.4, { dur: 2.8 });

@@ -1,4 +1,5 @@
-/* Mon XP dans le Kafmonde et mes Kafpoints, en haut de l'écran, avec la fiche détaillée.
+/* Mon XP dans le Kafmonde et mes Kafpoints, en haut de l'écran, avec la fiche détaillée (et le classement XP de tout
+   le Kafmonde : /api/monde?vue=classement).
    L'XP est un simple nombre, sans niveaux (comme sur Blablaland). Elle vient du serveur online :
    seul le temps éveillé compte, par tranches de 30 s (message « act »), et trois minutes éveillées
    rapportent 1 XP, le site crédite par paquets et renvoie le compte exact (message « xp »). Entre deux,
@@ -83,6 +84,70 @@
     emit("change", state);
   }
 
+  // Le classement XP de tout le Kafmonde, relu à l'ouverture de la fiche (au plus une fois par minute).
+  const ranking = { at: 0, busy: false };
+  async function loadRanking(force = false) {
+    if (ranking.busy || (!force && Date.now() - ranking.at < 60_000)) return;
+    ranking.busy = true;
+    const list = $("#mondeRankList");
+    if (!ranking.at) list.innerHTML = '<li class="is-note">Chargement…</li>';
+    try {
+      const response = await fetch("/api/monde?vue=classement", { credentials: "same-origin", headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error();
+      renderRanking(await response.json());
+      ranking.at = Date.now();
+    } catch {
+      if (!ranking.at) list.innerHTML = "<li class=\"is-note\">Classement indisponible pour l’instant.</li>";
+    } finally {
+      ranking.busy = false;
+    }
+  }
+  function renderRanking(data) {
+    const list = $("#mondeRankList");
+    const top = Array.isArray(data?.top) ? data.top : [];
+    $("#mondeRankMe").textContent = data?.me ? `Toi : ${number.format(data.me.rank)}e sur ${number.format(data.players || 0)}` : "";
+    list.replaceChildren();
+    if (!top.length) {
+      list.innerHTML = "<li class=\"is-note\">Personne n’a encore d’XP.</li>";
+      return;
+    }
+    const row = (entry, mine) => {
+      const li = document.createElement("li");
+      if (mine) li.className = "is-me";
+      const pos = document.createElement("span");
+      pos.className = `monde-rank-pos${entry.rank <= 3 ? ` is-${entry.rank}` : ""}`;
+      pos.textContent = entry.rank;
+      let face;
+      if (entry.avatar) {
+        face = document.createElement("img");
+        face.src = entry.avatar;
+        face.alt = "";
+        face.loading = "lazy";
+      } else {
+        face = document.createElement("span");
+        face.textContent = (entry.name || "?").trim().charAt(0).toUpperCase() || "?";
+      }
+      face.className = "monde-rank-face";
+      const name = document.createElement("span");
+      name.className = "monde-rank-name";
+      name.textContent = entry.name || "Membre";
+      const xp = document.createElement("span");
+      xp.className = "monde-rank-xp";
+      xp.textContent = `${number.format(entry.xp)} XP`;
+      li.append(pos, face, name, xp);
+      return li;
+    };
+    for (const entry of top) list.append(row(entry, entry.id === data.you));
+    // Hors du top : ma ligne à moi, en bas.
+    if (data.me && !top.some((entry) => entry.id === data.you)) {
+      const gap = document.createElement("li");
+      gap.className = "is-note";
+      gap.textContent = "…";
+      list.append(gap, row({ rank: data.me.rank, name: "Toi", xp: data.me.xp, avatar: "" }, true));
+    }
+    list.querySelector(".is-me")?.scrollIntoView?.({ block: "nearest" });
+  }
+
   function build() {
     const chip = $("#mondeMe");
     const panel = $("#mondeProfile");
@@ -93,6 +158,7 @@
     const toggle = (open) => {
       panel.hidden = !open;
       chip.setAttribute("aria-expanded", String(open));
+      if (open) loadRanking();
       if (open && chip.dataset.fresh === "true") {
         chip.dataset.fresh = "false";
         try { localStorage.setItem(SEEN_KEY, "1"); } catch {}

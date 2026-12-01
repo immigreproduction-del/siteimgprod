@@ -1621,13 +1621,11 @@
 
   const ARMOR_LINES = window.WorldMaps.noel(["Halte !", "Rien à signaler.", "Vive le roi Kafkalino !", "Je ne bouge pas. Jamais.", "Garde à vous.", "C'est vide, là-dedans. Ou pas."], ["Halte ! Même le Père Noël.", "Rien à signaler. Sauf un sapin.", "Vive le roi Kafkalino ! Et joyeux Noël !", "Je ne bouge pas. Même pour les cadeaux.", "Garde à vous. Il gèle, dans cette armure.", "C'est vide, là-dedans. Ou plein de papillotes."]);
   const MIC_LINES = window.WorldMaps.noel(["Un, deux… Oyez, oyez !", "Oyez ! Le roi est dehors.", "Un, deux… ça marche ?"], ["Un, deux… Oyez, oyez, joyeux Noël !", "Oyez ! Le roi distribue les cadeaux.", "Un, deux… Vive le vent ?"]);
-  const holders = new Map();
-
-  // Une cuisse de poulet en main, 40 s (on la mange en trois bouchées).
+  // Une cuisse de poulet en main, 40 s (on la mange en trois bouchées). Le serveur la met dans la main (Maps.hold) :
+  // tout le lieu la voit, ceux qui arrivent aussi, et elle nous suit d'un lieu à l'autre. Elle rassasie un peu (faim,
+  // besoins.js), une fois par cuisse ; pas de cuisse tant qu'on tient déjà quelque chose.
   function serve(person, t) {
-    // Une cuisse qui rassasie un peu (faim, besoins.js), mais pas deux fois pendant qu'on la tient.
-    if (person.isMe && !(holders.get(person.id)?.until > t)) Maps.nourish?.({ f: 18 });
-    holders.set(person.id, { at: t, until: t + 40 });
+    if (person.isMe && Maps.hold?.("poulet")) Maps.nourish?.({ f: 18 });
     DISHES.poulet.at = t;
     sfx("pop", 396, 600, 0.6);
     note(`serve-${person.id}`, person.body.x, person.body.y - 100, "Une cuisse de poulet !", t, { dur: 1.8 });
@@ -1883,23 +1881,13 @@
     ctx.restore();
   }
 
-  // Les cuisses de poulet en main : une bouchée toutes les 9 s, puis l'os, puis plus rien.
-  function meals(ctx, t, crowd) {
-    for (const [id, meal] of holders) {
-      if (t > meal.until) holders.delete(id);
-    }
-    for (const person of crowd) {
-      const meal = holders.get(person.id);
-      if (!meal || person.body.climb || person.body.swim) continue;
-      const age = t - meal.at;
-      const bites = Math.min(3, Math.floor(age / 9) + (age > 36 ? 1 : 0));
-      const nibble = age % 9 > 8.4 ? Math.sin(((age % 9) - 8.4) * 20) * 0.25 : 0;
-      const body = person.body;
-      const dir = body.d || 1;
-      const hand = Art.topOf(person) * 0.42;
-      drumstick(ctx, body.x + dir * 15, body.y - hand, dir * (0.5 + nibble) - (age % 9 > 8.4 ? dir * 0.6 : 0), bites);
-    }
-  }
+  // La cuisse de poulet tenue en main (WorldArt, comme un verre : « sac-poulet ») : une bouchée par tiers, puis l'os.
+  Art?.defineDrinks?.({ "sac-poulet": { glass: "pilon", food: true } }, {
+    pilon(c, style, level) {
+      const bites = level > 0.67 ? 0 : level > 0.34 ? 1 : level > 0.04 ? 2 : 3;
+      drumstick(c, 0, -13, 0, bites);
+    },
+  });
 
   // Le cri étouffé du prisonnier qui monte de l'escalier, de temps en temps (heure commune).
   function farVoice(t) {
@@ -1988,7 +1976,6 @@
       if (image && crowd.some((p) => onGallery(p.body))) putCut(c, cutsFor(image).rail, veil.layer());
       drawBits(c, t, dt);
     });
-    meals(ctx, t, crowd);
     royalty(ctx, t, crowd);
     drawNotes(ctx, t);
     hints(ctx, t, crowd);

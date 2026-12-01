@@ -2780,6 +2780,8 @@
         if (p.isMe) {
           try { localStorage.setItem(APPLE_STORE, String(Date.now())); } catch {}
           Maps.nourish?.({ f: 14, t: 10 });
+          // Elle arrive en main (vue de tout le monde), si l'on ne tient rien.
+          Maps.hold?.("pomme");
         }
       }
     } else {
