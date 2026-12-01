@@ -67,6 +67,8 @@
 
   // ---------- Les objets ----------
 
+  // La taille des persos dans la cabane (map.depth) : à 1, ils paraissaient minuscules à côté du pouf et de l'échelle.
+  const SIZE = 1.4;
   const WIN = { x: 679, y: 349, r: 80 };
   const LANTERN_L = { x: 100, y: 258, w: 76, h: 144, pivot: [125, 262], glass: [112, 300, 50, 84], glow: [137, 342] };
   const LANTERN_R = { glass: [850, 420, 44, 48], glow: [871, 444] };
@@ -287,7 +289,7 @@
       // Couché dans le lit : on s'endort au bout de quelques secondes.
       if (body.sit && body.ground === bed && t - was.sitAt > 4 && t - was.zzz > 1.4) {
         was.zzz = t;
-        puff("zzz", body.x + 14, body.y - 70, 1);
+        puff("zzz", body.x + 14, body.y - 70 * SIZE, 1);
         if (Math.floor(t / 1.4) % 4 === 0) sfx("snore", body.x, body.y, 0.25);
       }
       // Atterrissages et rebonds.
@@ -313,7 +315,7 @@
       // La tête : les ampoules, les fanions, la lanterne de gauche, la couverture.
       if (!body.ground && !body.climb) {
         const hx = body.x;
-        const hy = body.y - 70;
+        const hy = body.y - 70 * SIZE;
         BULBS.forEach(([x, y], i) => {
           if (Math.hypot(hx - x, hy - y) < 24 && t - bulbAt[i] > 0.8) {
             bulbAt[i] = t;
@@ -556,6 +558,8 @@
 
   Maps.define({
     id: "qg",
+    // Les persos à l'échelle de la pièce (un peu plus grands que dehors).
+    depth: () => SIZE,
     name: "Le QG de la Kommu",
     indoor: true,
     spawn: { x: 300, y: FLOOR, d: 1 },
