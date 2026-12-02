@@ -623,6 +623,26 @@
     }
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(image, 0, 0, W, H);
+    // La nuit, le sable doré prend la lune : un bleu posé sur le sable seul (source-atop : le ciel transparent garde
+    // ses étoiles), en plus du voile commun, sinon les dunes restent jaunes de plein jour sous un ciel étoilé.
+    // Le calque est peint une fois : animate le repeint quand la lumière a bougé (paintedLight).
+    const dark = 1 - (window.WorldSky?.state?.().light ?? 1);
+    paintedLight = 1 - dark;
+    if (dark > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.fillStyle = `rgba(52, 64, 130, ${0.42 * dark})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+  }
+  let paintedLight = 1;
+  function relight() {
+    const light = window.WorldSky?.state?.().light ?? 1;
+    if (Math.abs(light - paintedLight) > 0.04) {
+      paintedLight = light;
+      window.dispatchEvent(new Event("monde:repaint"));
+    }
   }
   // Un voile de sable bas devant l'horizon, dans le ciel : l'air jaunit pendant les rafales.
   function animateSky(ctx, t) {
@@ -639,6 +659,7 @@
   function animate(ctx, t, crowd) {
     const dt = lastT === null ? 0 : clamp(t - lastT, 0, 0.1);
     lastT = t;
+    relight();
     mirage(ctx, t);
     // Les crêtes fument : le sable arraché file vers la gauche.
     for (const c of CRESTS) {
