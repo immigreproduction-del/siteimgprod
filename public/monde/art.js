@@ -2737,7 +2737,7 @@
       const p = sipPhase(drink, now);
       // Un plat porté pour quelqu'un d'autre (carry, un serveur) : on n'y goûte pas.
       sip = p > 0 && p < 1 && !drink.carry ? Math.sin(Math.PI * p) : 0;
-      if (person.tchin && now - person.tchin < 900) cheer = Math.sin(Math.PI * (now - person.tchin) / 900);
+      if (person.tchin && now >= person.tchin && now - person.tchin < 900) cheer = Math.sin(Math.PI * (now - person.tchin) / 900);
       // Assis à une table (tabled, mis par la carte) : le verre attend sur la table, il ne revient en main que pour la gorgée.
       if (person.tabled && !cheer && !(p > -SIP_REACH && p < 1 + SIP_REACH)) return { drink: null, sip: 0, cheer: 0, mug: false };
     }

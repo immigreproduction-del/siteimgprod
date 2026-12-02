@@ -710,7 +710,18 @@
         if (b) b.tchin = now;
         const x = b ? (a.body.x + b.body.x) / 2 : a.body.x + (a.anim.turn >= 0 ? 24 : -24);
         const y = Math.min(a.body.y, b ? b.body.y : a.body.y) - 46;
-        world.clinks.push({ x, y, at: now + 180, text: b ? "Tchin !" : "Santé !" });
+        // En chaîne : tous ceux qui ont un verre en main tout près (même étage) lèvent le leur, un peu après, de proche
+        // en proche. Rien d'envoyé : chacun le voit chez soi avec les mêmes places.
+        let crowd = 0;
+        for (const other of world.people.values()) {
+          if (other === a || other === b || other.vanish || !holding(other, now) || world.muted.has(other.id)) continue;
+          const dx = Math.abs(other.body.x - x);
+          if (dx > TCHIN_REACH * 1.4 || Math.abs(other.body.y - a.body.y) > 80) continue;
+          other.tchin = now + 120 + dx * 1.6;
+          crowd += 1;
+        }
+        const many = crowd + (b ? 2 : 1);
+        world.clinks.push({ x, y, at: now + 180, text: many > 2 ? `Santé ! ×${many}` : b ? "Tchin !" : "Santé !" });
         setTimeout(() => Sound?.play("clink", { x, vol: a.isMe || b?.isMe ? 1 : hearing(a) }), 180);
         break;
       }
@@ -1301,8 +1312,8 @@
   // en atterrissant fort. Pas dans l'eau, ni sur une échelle, ni à skis (la neige a ses gerbes), ni assis.
   const DUST_RUN = 0.16;
   const DUST_MS = 520;
-  function puffDust(person, x, n, spread, power, now) {
-    const y = person.body.y + (person.offsetY || 0);
+  function puffDust(person, x, n, spread, power, now, lift = 0) {
+    const y = person.body.y + (person.offsetY || 0) - lift;
     const size = person.depthScale || world.map.depth?.(null, person.body) || 1;
     for (let i = 0; i < n; i += 1) {
       const side = n === 1 ? -person.body.d : i % 2 ? 1 : -1;
@@ -1315,6 +1326,14 @@
     const x = body.x + (person.offsetX || 0);
     const grounded = Boolean(body.ground) && !body.swim && !body.climb && !body.sit && !(body.gear && body.ground.glide) && !body.hover;
     const was = anim.dust || (anim.dust = { vx: body.vx, landed: body.landed, runAt: 0 });
+    // Le verre (ou le plat) fini : un petit nuage à la main, et un « pop » discret pour le sien.
+    const drink = person.drink;
+    if (drink && drink !== was.drink && now >= drink.until && now - drink.until < 1500 && !drink.carry) {
+      const hand = (window.WorldPersos?.height(person) || 60) * 0.45;
+      puffDust(person, x + (anim.turn >= 0 ? 16 : -16), 4, 6, 0.5, now, hand);
+      if (person.isMe) Sound?.play("pop", { vol: 0.35 });
+    }
+    if (drink && now >= drink.until) was.drink = drink;
     if (grounded && body.landed !== was.landed && (body.landSpeed || 0) > 620) puffDust(person, x, 6, 10, Math.min(1.6, (body.landSpeed || 0) / 900), now);
     was.landed = body.landed;
     if (grounded) {
