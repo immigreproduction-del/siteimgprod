@@ -754,70 +754,126 @@
     crumbs(ctx, 0, -6, "#a85e28", level);
   }
 
-  // Part de bûche de Noël, sur son assiette : la tranche montre sa spirale (génoise et crème), l'écorce en chocolat
-  // striée à la fourchette, le sucre glace qui neige dessus, un champignon en meringue et un brin de houx qui brille.
+  // Part de bûche de Noël, sur son assiette : un tronçon de bûche couché, vu de trois quarts. À gauche, la tranche :
+  // la génoise au chocolat roulée en spirale avec sa crème, cerclée d'écorce. Le long du tronçon, l'écorce en ganache
+  // striée à la fourchette, un nœud de branche coupé, la neige de sucre glace sur le dessus ; un brin de houx planté
+  // dessus qui brille, et un champignon en meringue au pied. On la mange par la tranche.
   function buche(ctx, s, level) {
+    const t = clock();
     plate(ctx);
     ctx.save();
-    bite(ctx, level, [[7, -9.6, 3.4], [4, -11.6, 3.6], [0.4, -11.8, 3.8]]);
-    // L'écorce, de profil (un demi-rondin couché).
+    bite(ctx, level, [[-8.4, -7.4, 3.6], [-6, -11.4, 3.4], [-4.6, -3.4, 3.4], [-1.6, -8, 3.8]]);
+    // Le tronçon : l'écorce de ganache, bombée dessus.
     ctx.beginPath();
-    ctx.moveTo(-1, -1.6);
-    ctx.lineTo(8.4, -1.6);
-    ctx.quadraticCurveTo(10.4, -7, 8.4, -12.4);
-    ctx.lineTo(-1, -12.4);
+    ctx.moveTo(-4.8, -13.4);
+    ctx.lineTo(7.2, -13.4);
+    ctx.quadraticCurveTo(10.6, -13.2, 10.4, -7.6);
+    ctx.quadraticCurveTo(10.6, -2, 7.2, -1.8);
+    ctx.lineTo(-4.8, -1.8);
     ctx.closePath();
-    paint(ctx, "#5a2c16", 1.3);
-    ctx.strokeStyle = "#3a1a0a";
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    for (const y of [-10.6, -8.2, -5.8, -3.6]) {
-      ctx.moveTo(0.2, y);
-      ctx.quadraticCurveTo(4.4, y - 0.8, 8.6, y + 0.2);
+    paint(ctx, "#6b3519", 1.3);
+    // Les stries de fourchette, un peu ondulées, et leur reflet.
+    ctx.lineCap = "round";
+    for (const [y, w] of [[-11.4, 0.4], [-9.2, -0.3], [-7, 0.3], [-4.8, -0.4], [-3, 0.2]]) {
+      ctx.beginPath();
+      ctx.moveTo(-3.4, y);
+      ctx.bezierCurveTo(0, y + w * 2, 4, y - w * 2, 9.4, y + w);
+      ctx.strokeStyle = "#3d1a08";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-3, y - 0.8);
+      ctx.bezierCurveTo(0, y - 0.8 + w * 2, 3, y - 0.8 - w * 2, 6, y - 0.8 + w);
+      ctx.strokeStyle = "rgba(255, 190, 140, .22)";
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
     }
+    // Le nœud : une petite branche coupée sur le dessus, avec ses cernes.
+    ctx.beginPath();
+    ctx.moveTo(4.2, -12.8);
+    ctx.lineTo(4.6, -15.6);
+    ctx.lineTo(7.8, -15.6);
+    ctx.lineTo(8, -12.8);
+    ctx.closePath();
+    paint(ctx, "#6b3519", 1);
+    ell(ctx, 6.2, -15.6, 1.6, 0.8);
+    paint(ctx, "#f2dcb4", 0.8);
+    ell(ctx, 6.2, -15.6, 0.7, 0.35);
+    ctx.lineWidth = 0.5;
+    ctx.strokeStyle = "#8a5428";
     ctx.stroke();
-    // La tranche : la spirale de génoise et de crème.
-    ell(ctx, -1.6, -7, 5.4, 5.4);
-    paint(ctx, "#5a2c16", 1.3);
-    ell(ctx, -1.6, -7, 4.4, 4.4);
-    ctx.fillStyle = "#f2d18c";
+    // La neige de sucre glace qui coule sur le dessus de l'écorce.
+    ctx.beginPath();
+    ctx.moveTo(-4.6, -13.4);
+    for (let i = 0; i <= 8; i += 1) {
+      const x = -4.6 + i * 1.6;
+      ctx.lineTo(x, -13.4 + (i % 2 ? 1.5 : 0.6));
+    }
+    ctx.lineTo(8.4, -13.2);
+    ctx.quadraticCurveTo(2, -14.4, -4.6, -13.4);
+    ctx.closePath();
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    // La tranche : un ovale (vu de trois quarts) cerclé d'écorce, la génoise et la crème roulées en spirale.
+    ell(ctx, -4.8, -7.6, 4.6, 5.9);
+    paint(ctx, "#4e230e", 1.3);
+    ell(ctx, -4.8, -7.6, 3.8, 5.1);
+    ctx.fillStyle = "#8a4a24";
     ctx.fill();
     ctx.beginPath();
-    for (let i = 0; i <= 40; i += 1) {
-      const a = i * 0.42;
-      const r = 0.3 + a * 0.3;
-      const x = -1.6 + Math.cos(a) * r;
-      const y = -7 + Math.sin(a) * r;
+    for (let i = 0; i <= 44; i += 1) {
+      const a = i * 0.3;
+      const r = 0.2 + a * 0.36;
+      const x = -4.8 + Math.cos(a) * r * 0.75;
+      const y = -7.6 + Math.sin(a) * r;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = "#fff4e0";
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = "#fff0d6";
+    ctx.lineWidth = 1;
     ctx.stroke();
-    // Le sucre glace sur le dessus.
-    ctx.fillStyle = "#ffffff";
-    for (const [x, y] of [[0.6, -12.8], [3, -12.7], [5.4, -12.9], [7.4, -12.5], [-3.6, -12.3], [-1.2, -12.6]]) ctx.fillRect(x, y, 0.8, 0.6);
-    ctx.restore();
-    // Le champignon en meringue, sur l'assiette.
+    // Le reflet de la ganache sur le bord de l'écorce.
     ctx.beginPath();
-    ctx.rect(9.6, -3.6, 1.6, 2.4);
+    ctx.ellipse(-4.8, -7.6, 4.2, 5.5, 0, Math.PI * 1.15, Math.PI * 1.45);
+    ctx.strokeStyle = "rgba(255, 190, 140, .5)";
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.restore();
+    // Le houx planté sur le dessus : deux feuilles dentelées et trois baies rouges.
+    for (const [x, a] of [[-0.6, -0.35], [2.4, 0.4]]) {
+      ctx.save();
+      ctx.translate(x, -14.6);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(-2.4, 0);
+      for (let i = 1; i <= 4; i += 1) ctx.quadraticCurveTo(-2.4 + i * 1.2 - 0.6, -0.4, -2.4 + i * 1.2, -1.1 * (i % 2 ? 1 : 0.6));
+      ctx.lineTo(2.4, 0);
+      for (let i = 3; i >= 0; i -= 1) ctx.quadraticCurveTo(-2.4 + i * 1.2 + 0.6, 0.4, -2.4 + i * 1.2, 1.1 * (i % 2 ? 1 : 0.6));
+      ctx.closePath();
+      paint(ctx, "#2f8a3e", 0.7);
+      ctx.restore();
+    }
+    for (const [x, y] of [[0.4, -15.4], [1.7, -15.6], [1, -16.6]]) {
+      ell(ctx, x, y, 0.85, 0.85);
+      paint(ctx, "#e0303e", 0.5);
+      ctx.fillStyle = "#ffb3b8";
+      ctx.fillRect(x - 0.45, y - 0.5, 0.4, 0.4);
+    }
+    glint(ctx, 1.4, -16.2, 1.4, 2.4, 0.2);
+    // Le champignon en meringue, posé sur l'assiette au pied de la bûche.
+    ctx.beginPath();
+    ctx.rect(7.6, -3.2, 1.6, 2.2);
     paint(ctx, "#fff6ea", 0.7);
     ctx.beginPath();
-    ctx.arc(10.4, -3.6, 2, Math.PI, 0);
+    ctx.arc(8.4, -3.2, 2.3, Math.PI, 0);
     ctx.closePath();
-    paint(ctx, "#f4e2cc", 0.8);
-    // Le houx : deux feuilles et trois baies rouges.
-    for (const a of [-0.5, 0.5]) {
-      ctx.beginPath();
-      ctx.ellipse(3.6 + Math.sin(a) * 2.4, -13.6, 2.2, 0.9, a, 0, TAU);
-      paint(ctx, "#2f8a3e", 0.7);
-    }
-    for (const [x, y] of [[3, -14.4], [4.2, -14.6], [3.6, -15.4]]) {
-      ell(ctx, x, y, 0.75, 0.75);
-      paint(ctx, "#e0303e", 0.5);
-    }
-    glint(ctx, 4.2, -15.2, 1.3, 2.4, 0.2);
-    crumbs(ctx, 2, -3, "#5a2c16", level);
+    paint(ctx, "#e9cfae", 0.8);
+    ctx.fillStyle = "#fffaf2";
+    ctx.fillRect(7.4, -4.4, 0.7, 0.5);
+    ctx.fillRect(8.9, -4.8, 0.6, 0.5);
+    // Le sucre glace qui scintille un peu.
+    glint(ctx, 6.6, -13.6, 1, 3.1, 1.3 + Math.sin(t) * 0.01);
+    crumbs(ctx, -4, -3, "#6b3519", level);
   }
 
   // Étoile à la cannelle : un sablé en étoile à cinq branches, debout, nappé de meringue blanche, et une perle argentée
