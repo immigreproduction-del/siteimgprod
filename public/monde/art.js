@@ -560,10 +560,12 @@
   const isFood = (item) => gripOf(item).food;
   // L'objet tenu, sa prise en (0, 0) : là où est la main. handle : le côté de l'anse (vers le poignet). tilt
   // le penche autour de la main (un plat ou un sandwich se penche bien moins qu'un verre).
+  let heldShrink = 1;          // le verre fini qui rétrécit dans la main (drinking, ending), pour le perso en cours de dessin
   function drawHeld(ctx, item, level = 1, tilt = 0, handle = 1) {
     const grip = gripOf(item);
     const x = grip.kind === "handle" ? -grip.x * handle : -grip.x;
     ctx.save();
+    if (heldShrink < 1) ctx.scale(heldShrink, heldShrink);
     ctx.rotate(grip.food || grip.kind === "plate" ? tilt * 0.35 : tilt);
     drawDrink(ctx, item, x, -grip.y, level, 0, handle);
     ctx.restore();
@@ -2314,9 +2316,11 @@
 
   function drawCharacter(ctx, person, x, y, now) {
     const own = person.look, dressed = npcLook(person);
-    if (dressed === own) return drawLeaning(ctx, person, x, y, now);
+    if (dressed === own) {
+      try { return drawLeaning(ctx, person, x, y, now); } finally { heldShrink = 1; }
+    }
     person.look = dressed;
-    try { drawLeaning(ctx, person, x, y, now); } finally { person.look = own; }
+    try { drawLeaning(ctx, person, x, y, now); } finally { person.look = own; heldShrink = 1; }
   }
 
   /* Les danses en plus (look.dn de 4 à 11) : les bras et les jambes d'une des quatre de base (base : 0 la sienne, 1 le
@@ -2325,7 +2329,7 @@
   const tri = (v) => 2 * Math.abs(((v / (Math.PI * 2)) % 1 + 1) % 1 - 0.5) * 2 - 1;   // une dent de scie aller-retour, -1 à 1
   const DANCE_MOVES = [
     // 4. Le tourbillon : il tourne sur lui-même, un tour toutes les deux mesures.
-    { base: 2, move: (b) => ({ sx: Math.cos(b / 4), dy: -Math.abs(Math.sin(b / 2)) * 3 }) },
+    { base: 2, move: (b) => { const c = Math.cos(b / 4); return { sx: Math.sign(c || 1) * (0.55 + 0.45 * Math.abs(c)), dy: -Math.abs(Math.sin(b / 2)) * 3, rot: Math.sin(b / 4) * 0.06 }; } },
     // 5. Le moonwalk : il glisse en arrière d'un pas, revient d'un coup, penché en arrière.
     { base: 0, move: (b, d) => { const k = ((b / (Math.PI * 2)) % 1 + 1) % 1; return { dx: -d * (k < 0.8 ? k / 0.8 : (1 - k) / 0.2) * 16 + d * 8, rot: -d * 0.08 }; } },
     // 6. Le headbang : il plonge en avant sur chaque temps.
@@ -2341,6 +2345,37 @@
     // 11. Le pantin : grand écart et bras en l'air, en sautant.
     { base: 3, move: (b) => { const h = Math.abs(Math.sin(b / 2)); return { dy: -h * 8, sx: 1 + (1 - h) * 0.12, sy: 1 - (1 - h) * 0.08 }; } },
   ];
+  /* Les bras de chaque nouvelle danse, les mêmes pour tous les persos : [arrière, coude arrière, avant, coude avant].
+     Angle 0 : le bras pend ; positif : il part vers l'avant (le côté où il regarde), négatif vers l'arrière ; ±π en
+     l'air. Le coude s'ajoute à l'angle pour l'avant-bras. Chaque perso le traduit à sa façon (persos.js, moveArms),
+     l'œuf aussi (sans coude : la main va où pointerait l'avant-bras). b : le tempo, un temps par tour de sin(b). */
+  const DANCE_ARMS = [
+    // 4. Le tourbillon : grands bras ouverts, un peu levés, qui ondulent comme des ailes.
+    (b) => [-1.95 - Math.sin(b) * 0.2, 0.25 * Math.sin(b + 1), 1.95 + Math.sin(b) * 0.2, -0.25 * Math.sin(b + 1)],
+    // 5. Le moonwalk : la main de devant tient le chapeau, l'autre bras glisse en arrière avec le pas.
+    (b) => { const k = ((b / (Math.PI * 2)) % 1 + 1) % 1; return [-0.35 - 0.45 * k, 0.35, 2.55, 1.35]; },
+    // 6. Le headbang : les deux poings devant, cornes en l'air, qui cognent sur chaque temps.
+    (b) => { const p = Math.max(0, Math.sin(b)); return [1.25 + 0.55 * p, 1.0 - 0.6 * p, 1.6 + 0.7 * p, 0.85 - 0.6 * p]; },
+    // 7. Le chaloupé : les bras bas, coudes souples, qui suivent les hanches d'un côté puis de l'autre.
+    (b) => { const h = Math.sin(b / 2); return [-0.75 + 0.55 * h, 0.95, 0.75 + 0.55 * h, 0.95]; },
+    // 8. Le sautillé : les bras montent à chaque bond et retombent à l'atterrissage.
+    (b) => { const h = Math.abs(Math.sin(b / 2)); return [-0.45 - 2.2 * h, 0.35 * h, 0.45 + 2.2 * h, -0.35 * h]; },
+    // 9. La vague : l'onde passe de la main de derrière, à l'épaule, puis à la main de devant.
+    (b) => [-1.6 - 0.55 * Math.sin(b), 0.85 * Math.sin(b - 0.9), 1.6 + 0.55 * Math.sin(b - 1.8), 0.85 * Math.sin(b - 2.7)],
+    // 10. Le twist : les coudes pliés en équerre, les bras qui balancent à l'opposé des hanches.
+    (b) => { const s = Math.sin(b); return [-0.75 + 0.75 * s, 1.55, 0.75 + 0.75 * s, 1.55]; },
+    // 11. Le pantin : bras en l'air en plein saut, le long du corps en retombant.
+    (b) => { const h = Math.abs(Math.sin(b / 2)); return [-0.25 - 2.65 * h, 0, 0.25 + 2.65 * h, 0]; },
+  ];
+  const danceArms = (dn, b) => (dn >= 4 ? DANCE_ARMS[dn - 4]?.(b) || null : null);
+  /* Le salut (geste « salute ») : la main au front d'un coup sec, tenue, puis lâchée d'un coup. gp : où en est le
+     geste (0 à 1). Rend k, de 0 (bras au repos) à 1 (main au front). */
+  const saluteK = (gp) => (gp < 0.09 ? 1 - (1 - gp / 0.09) ** 3 : gp > 0.86 ? Math.max(0, 1 - (gp - 0.86) / 0.1) : 1);
+  const gestureProgress = (person, now) => {
+    const g = person?.gesture;
+    const ms = window.WorldGestes?.LIST?.[g?.g]?.ms || 1800;
+    return g ? clamp(1 - (g.until - now) / ms, 0, 1) : 0;
+  };
   const DANCE_COUNT = 4 + DANCE_MOVES.length;
   const danceBase = (dn) => (dn >= 4 ? DANCE_MOVES[dn - 4]?.base ?? 0 : dn > 0 ? dn : 0);
   function danceMove(person, now) {
@@ -2363,12 +2398,14 @@
     for (const ch of String(person.id)) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
     const cycle = 7 + (Math.abs(seed) % 5);
     const u = (still + (Math.abs(seed) % 7)) % cycle;
-    const kind = Math.floor((still + (Math.abs(seed) % 7)) / cycle + Math.abs(seed)) % 3;
+    const kind = Math.floor((still + (Math.abs(seed) % 7)) / cycle + Math.abs(seed)) % 5;
     if (u > 1.6) return null;
     const k = Math.sin((Math.PI * u) / 1.6);
     if (kind === 0) return { sy: 1 + k * 0.09, sx: 1 - k * 0.05 };                       // il s'étire
     if (kind === 1) return { dy: -Math.abs(Math.sin(u * 14)) * 2 * k, rot: (body.d || 1) * 0.03 * k };   // il tape du pied
-    return { rot: Math.sin(u * 7) * 0.07 * k };                                           // il se dandine
+    if (kind === 2) return { rot: Math.sin(u * 7) * 0.07 * k };                           // il se dandine
+    if (kind === 3) return { sx: u > 0.35 && u < 1.25 ? -1 : 1, rot: -(body.d || 1) * 0.04 * k };   // il regarde derrière lui
+    return { dy: -Math.max(0, Math.sin(u * Math.PI * 2 / 1.6 * 2)) * 6 * k, sy: 1 + Math.sin(u * 8) * 0.04 * k };   // deux petits sauts sur place
   }
 
   function drawLeaning(ctx, person, x, y, now) {
@@ -2379,7 +2416,7 @@
       if (move.rot) ctx.rotate(move.rot);
       // Tourné de profil (sx près de 0) : jamais tout plat, il garde un peu d'épaisseur.
       const sx = move.sx ?? 1;
-      ctx.scale(Math.sign(sx || 1) * Math.max(0.18, Math.abs(sx)), move.sy ?? 1);
+      ctx.scale(Math.sign(sx || 1) * Math.max(0.32, Math.abs(sx)), move.sy ?? 1);
       ctx.translate(-x, -y);
       try { drawWind(ctx, person, x, y, now); } finally { ctx.restore(); }
       return;
@@ -2457,7 +2494,8 @@
     const emoteAge = person.emote ? (now - person.emote.at) / 1000 : 0;
     const laughBounce = emote === 1 ? Math.abs(Math.sin(time * 14)) * 2 : 0;
     const shake = emote === 6 ? Math.sin(time * 50) * 0.8 : 0;
-    const { drink, sip, cheer, mug } = drinking(person, now, pose);
+    const { drink, sip, cheer, mug, ending } = drinking(person, now, pose);
+    heldShrink = ending ? Math.max(0.05, 1 - ending * ending) : 1;
     // Un geste en cours (coucou, doigt, bisou...) : voir gestes.js.
     const gesture = window.WorldGestes?.active(person, now) || null;
 
@@ -2517,6 +2555,9 @@
       else if (pose === "swim") { fx = side * 7 - turn * 3; lift = 3 + Math.sin(time * 11 + other) * 3; }
       else if (pose === "sit") { fx = side * 5 + turn * 11; lift = 5; }
       else if (pose === "slide") { fx = side * 6 + turn * 10; lift = 4; }
+      else if (pose === "dance" && (look?.dn | 0) === 11) { const h = Math.abs(Math.sin(beat / 2)); fx = side * (7 + 7 * h); lift = h * 3; }
+      else if (pose === "dance" && (look?.dn | 0) === 10) { fx = side * 8 + Math.sin(beat) * 4; lift = 1 + Math.max(0, Math.sin(beat + (side > 0 ? 0 : Math.PI))) * 2; }
+      else if (pose === "dance" && (look?.dn | 0) === 8) { const h = Math.abs(Math.sin(beat / 2)); fx = side * 6; lift = h * 5; }
       else if (pose === "dance" && dn === 1) { fx = side * 9; lift = tick === (side > 0 ? 1 : 0) ? 4 : 0; }
       else if (pose === "dance" && dn === 3) { fx = side * 8; lift = 0; }
       else if (pose === "dance") { fx = side * 9 + Math.sin(beat / 2) * (dn === 2 ? 6 : 4); lift = Math.max(0, Math.sin(beat / 2 + other)) * (dn === 2 ? 4 : 7); }
@@ -2591,10 +2632,13 @@
     // s'agrippent au-dessus de la tête, l'un après l'autre.
     const arms = (front = false) => { for (const side of [-1, 1]) {
       const holds = Boolean(drink) && side === holdSide;
-      if (holds !== front) continue;
+      // Le bras qui salue passe devant le visage : il se dessine après le corps, comme celui qui tient un verre.
+      const salutes = gesture === "salute" && !drink && side === (turn >= 0 ? 1 : -1);
+      if ((holds || salutes) !== front) continue;
       // Coucou (smiley Sourire, gestes coucou et bisou) ou doigt d'honneur : le bras du devant se lève.
       const raised = (emote === 0 || gesture === "wave" || gesture === "kiss" || gesture === "finger" || gesture === "salute") && !holds && side === (turn >= 0 ? 1 : -1);
-      const wave = !raised ? 0 : gesture === "finger" ? -2.7 : gesture === "kiss" ? -1.6 : gesture === "salute" ? -2.45 : Math.sin(time * 12) * 0.4 - 2.75;
+      // Le salut : la main monte d'un coup au front (le bras passe devant le visage), tenue, puis retombe sèchement.
+      const wave = !raised ? 0 : gesture === "finger" ? -2.7 : gesture === "kiss" ? -1.6 : gesture === "salute" ? -3.55 * saluteK(gestureProgress(person, now)) : Math.sin(time * 12) * 0.4 - 2.75;
       let angle;
       // Un angle négatif côté droit (positif côté gauche) écarte le bras du corps.
       const reach = pose === "climb" ? Math.sin(phase + (side > 0 ? 0 : Math.PI)) : 0;
@@ -2605,6 +2649,12 @@
       // (un bras pointé vers le ciel, l'autre en bas, puis on change), la rave (les deux bras qui pompent au-dessus).
       // Le robot, comme les autres persos (persos.js, ROBOT_ARMS) : les deux bras à l'horizontale, puis celui de devant
       // levé et celui de derrière baissé, à l'horizontale, puis l'inverse. Raides, d'une pose à l'autre sans transition.
+      else if (pose === "dance" && danceArms(look?.dn | 0, beat)) {
+        // Les nouvelles danses (DANCE_ARMS) : l'œuf n'a pas de coude, sa main va vers l'avant-bras (la moitié du coude).
+        const V = danceArms(look.dn | 0, beat);
+        const front = side === (turn >= 0 ? 1 : -1);
+        angle = front ? -side * (V[2] + V[3] * 0.5) : side * (V[0] + V[1] * 0.5);
+      }
       else if (pose === "dance" && dn === 1) {
         const front = side === (turn >= 0 ? 1 : -1);
         angle = -side * [1.57, front ? 2.65 : 0.45, 1.57, front ? 0.45 : 2.65][tick];
@@ -2705,7 +2755,7 @@
       hairDo("front");
       Parts?.front(ctx, ps, head, color);
       drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, turn, time);
-      if (drink) arms(true);
+      if (drink || gesture === "salute") arms(true);
     }
     ctx.restore();
     // La soucoupe, sa moitié de devant : le bas du Petit gris est dedans.
@@ -2726,13 +2776,16 @@
   // Un verre en main (pas en grimpant, en nageant ni sur un toboggan). Une gorgée toutes les 9 s (le
   // verre se penche vers la bouche), bras levé quand on trinque.
   const SIP_REACH = 0.2;
+  const DRINK_END = 380;      // le verre vide qui rétrécit dans la main avant de partir en fumée (app.js, kickDust)
   const sipPhase = (drink, now) => (((now - drink.at) / 1000) % 9 - 6.8) / 1.7;
   function drinking(person, now, pose) {
     // Qui dort (anim.asleep : les PNJ la nuit, le dodo) ne tient rien : son verre attend qu'il se réveille.
     const asleep = (person.anim?.asleep || 0) > 0.4;
-    const drink = person.drink && !asleep && now >= (person.drink.ready || 0) && now < person.drink.until && pose !== "climb" && pose !== "swim" && pose !== "slide" ? person.drink : null;
+    // Fini (until passé) : encore DRINK_END ms en main, vide, le temps qu'il rétrécisse (ending, de 0 à 1).
+    const drink = person.drink && !asleep && now >= (person.drink.ready || 0) && now < person.drink.until + (person.drink.carry ? 0 : DRINK_END) && pose !== "climb" && pose !== "swim" && pose !== "slide" ? person.drink : null;
     let sip = 0;
     let cheer = 0;
+    if (drink && now >= drink.until) return { drink, sip: 0, cheer: 0, mug: DRINKS[drink.i]?.glass === "mug", ending: (now - drink.until) / DRINK_END };
     if (drink) {
       const p = sipPhase(drink, now);
       // Un plat porté pour quelqu'un d'autre (carry, un serveur) : on n'y goûte pas.
@@ -3089,6 +3142,23 @@
 
   function drawClink(ctx, x, y, age, text = "Tchin !") {
     const fade = clamp((1 - age) * 2.5, 0, 1);
+    // Sans texte (un verre qui se joint à la tournée) : l'éclat seul, plus petit.
+    if (text === "") {
+      ctx.save();
+      ctx.globalAlpha = fade * 0.9;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#fff3b0";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i += 1) {
+        const angle = (i / 6) * Math.PI * 2 + 0.3;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(angle) * (4 + age * 7), y + Math.sin(angle) * (4 + age * 7));
+        ctx.lineTo(x + Math.cos(angle) * (8 + age * 12), y + Math.sin(angle) * (8 + age * 12));
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = fade;
     ctx.lineCap = "round";
@@ -3186,5 +3256,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { danceBase, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
+  window.WorldArt = { danceBase, danceArms, saluteK, gestureProgress, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
 })();

@@ -719,6 +719,10 @@
           if (dx > TCHIN_REACH * 1.4 || Math.abs(other.body.y - a.body.y) > 80) continue;
           other.tchin = now + 120 + dx * 1.6;
           crowd += 1;
+          // Son verre qui touche les autres : un petit éclat sans texte, et un « tink » plus doux, l'un après l'autre.
+          const gx = other.body.x + (other.anim.turn >= 0 ? 14 : -14);
+          world.clinks.push({ x: gx, y: other.body.y - 46, at: other.tchin + 260, text: "" });
+          setTimeout(() => Sound?.play("clink", { x: gx, vol: (other.isMe ? 1 : hearing(other)) * 0.55 }), other.tchin + 260 - now);
         }
         const many = crowd + (b ? 2 : 1);
         world.clinks.push({ x, y, at: now + 180, text: many > 2 ? `Santé ! ×${many}` : b ? "Tchin !" : "Santé !" });
@@ -1328,12 +1332,13 @@
     const was = anim.dust || (anim.dust = { vx: body.vx, landed: body.landed, runAt: 0 });
     // Le verre (ou le plat) fini : un petit nuage à la main, et un « pop » discret pour le sien.
     const drink = person.drink;
-    if (drink && drink !== was.drink && now >= drink.until && now - drink.until < 1500 && !drink.carry) {
+    // (Il a d'abord rétréci dans la main, art.js DRINK_END : le nuage part quand il a disparu.)
+    if (drink && drink !== was.drink && now >= drink.until + 380 && now - drink.until < 1500 && !drink.carry) {
       const hand = (window.WorldPersos?.height(person) || 60) * 0.45;
       puffDust(person, x + (anim.turn >= 0 ? 16 : -16), 4, 6, 0.5, now, hand);
       if (person.isMe) Sound?.play("pop", { vol: 0.35 });
     }
-    if (drink && now >= drink.until) was.drink = drink;
+    if (drink && now >= drink.until + 380) was.drink = drink;
     if (grounded && body.landed !== was.landed && (body.landSpeed || 0) > 620) puffDust(person, x, 6, 10, Math.min(1.6, (body.landSpeed || 0) / 900), now);
     was.landed = body.landed;
     if (grounded) {
@@ -1348,8 +1353,21 @@
     }
     was.vx = body.vx;
   }
+  // La couleur de la poussière selon le lieu : sable doré au désert et à la plage, neige à la montagne, sciure de bois
+  // dans les intérieurs en planches, et une poussière claire partout ailleurs.
+  const DUST_TINTS = {
+    sand: ["#f2cf8c", "rgba(120, 72, 24, .35)"], snow: ["#ffffff", "rgba(80, 110, 160, .35)"],
+    wood: ["#e3c39a", "rgba(90, 52, 24, .35)"], stone: ["#d9d2dc", "rgba(50, 36, 60, .35)"],
+  };
+  const DUST_GROUND = {
+    erg: "sand", sahara: "sand", plage: "sand", oasis: "sand", armadillo: "sand", armaville: "sand", armagare: "sand",
+    pistes: "snow", telesiege: "snow", station: "snow", piste: "snow", lac: "snow", sommet: "snow",
+    qg: "wood", saloon: "wood", sherif: "wood", chalet: "wood", plateau: "wood", studio: "wood",
+    oubliettes: "stone", coffre: "stone", egouts: "stone", trone: "stone",
+  };
   function drawDust(ctx, now) {
     if (!world.dust.length) return;
+    const [fill, edge] = DUST_TINTS[DUST_GROUND[world.mapId]] || ["#f3ece2", "rgba(31, 18, 38, .5)"];
     world.dust = world.dust.filter((d) => now - d.at < DUST_MS);
     ctx.save();
     for (const d of world.dust) {
@@ -1359,8 +1377,8 @@
       const x = d.x + d.vx * age * (1 - k * 0.5);
       const y = d.y + d.vy * age * (1 - k * 0.6);
       ctx.globalAlpha = 0.85 * (1 - k * k);
-      ctx.fillStyle = "#f3ece2";
-      ctx.strokeStyle = "rgba(31, 18, 38, .5)";
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = edge;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.arc(x, y, d.r * (0.7 + k * 0.9), 0, Math.PI * 2);
@@ -1386,15 +1404,36 @@
       if (!near) continue;
       const x = person.body.x + (person.offsetX || 0);
       const y = person.body.y + (person.offsetY || 0);
-      const size = (person.depthScale || 1) * (26 + Math.min(4, near) * 5);
-      const hue = (Math.floor(now / 500) * 67 + 280) % 360;
+      // Un éclat sur chaque temps (le même tempo que les danses), qui retombe aussitôt.
+      const hit = Math.pow(Math.max(0, Math.cos(beat)), 6);
+      const size = (person.depthScale || 1) * (26 + Math.min(4, near) * 5) * (1 + hit * 0.18);
+      // Chacun sa couleur de départ (selon son id), qui change toutes les deux mesures : la piste est bariolée.
+      let seed = 0;
+      for (const ch of String(person.id)) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
+      const hue = (Math.floor(now / 1000) * 67 + Math.abs(seed) % 360) % 360;
       const g = ctx.createRadialGradient(x, y, 2, x, y, size);
-      g.addColorStop(0, `hsla(${hue}, 95%, 65%, ${0.38 + Math.min(4, near) * 0.07 + Math.max(0, Math.cos(beat)) * 0.12})`);
+      g.addColorStop(0, `hsla(${hue}, 95%, 65%, ${0.34 + Math.min(4, near) * 0.07 + hit * 0.22})`);
       g.addColorStop(1, `hsla(${hue}, 95%, 60%, 0)`);
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.ellipse(x, y, size, size * 0.3, 0, 0, Math.PI * 2);
       ctx.fill();
+      // À trois ou plus, un faisceau descend sur chacun, qui balaie doucement.
+      if (near >= 2) {
+        const top = y - 260;
+        const sway = Math.sin(now / 900 + seed) * 40;
+        const beam = ctx.createLinearGradient(x, top, x, y);
+        beam.addColorStop(0, `hsla(${hue}, 95%, 70%, 0)`);
+        beam.addColorStop(1, `hsla(${hue}, 95%, 70%, ${0.12 + hit * 0.08})`);
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(x + sway - 6, top);
+        ctx.lineTo(x + sway + 6, top);
+        ctx.lineTo(x + size * 0.8, y);
+        ctx.lineTo(x - size * 0.8, y);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -2381,20 +2420,59 @@
       danses: () => (window.WorldPersos?.DANCES || []).map((item, index) => ({ label: item.label, text: DANCE_ICONS[index] || "♪", run: () => window.WorldPoses.dance(index), on: (world.look.dn | 0) === index && world.me?.body?.dance })),
     };
     const names = { smileys: "Smileys", gestes: "Gestes", danses: "Danses" };
+    // L'onglet de la dernière fois, gardé sur cet appareil.
     let current = "smileys";
+    try { const saved = localStorage.getItem("monde-roue"); if (sets[saved]) current = saved; } catch {}
+    // Au milieu : son propre perso, qui fait ce qu'on survole (la danse, le geste, le smiley), en boucle.
+    const stagePreview = document.createElement("canvas");
+    stagePreview.className = "monde-wheel-preview";
+    stagePreview.width = 200;
+    stagePreview.height = 200;
+    let preview = { set: "", i: -1, at: 0 };
+    let frame = 0;
+    const drawPreview = (now) => {
+      const c = stagePreview.getContext("2d");
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, 200, 200);
+      const look = { ...world.look };
+      if (preview.set === "danses") look.dn = preview.i;
+      const fake = character({ id: world.me?.id || "preview", name: "", look }, { x: 0, y: 0 });
+      fake.body.ground = {};
+      fake.anim.breath = now / 1000;
+      fake.anim.turn = 1;
+      const tall = window.WorldPersos?.height(fake) || 60;
+      const zoom = Math.min(2.6, 150 / tall);
+      if (preview.set === "danses") fake.body.dance = true;
+      if (preview.set === "gestes") {
+        const ms = (Gestes?.LIST[preview.i]?.ms || 1500) + 500;
+        fake.gesture = { g: preview.i, until: preview.at + ms * (Math.floor((now - preview.at) / ms) + 1) - 500 };
+      }
+      if (preview.set === "smileys") fake.emote = { e: preview.i, until: now + 500 };
+      c.setTransform(zoom, 0, 0, zoom, 0, 0);
+      Art.drawCharacter(c, fake, 100 / zoom, 186 / zoom, now);
+    };
+    const loop = (now) => {
+      if (box.hidden) { frame = 0; return; }
+      try { drawPreview(now); } catch {}
+      frame = requestAnimationFrame(loop);
+    };
+    let items = [];
     const fill = () => {
       ring.querySelectorAll(".monde-wheel-item").forEach((el) => el.remove());
-      const items = sets[current]();
+      items = sets[current]();
+      preview = { set: "", i: -1, at: performance.now() };
       items.forEach((item, i) => {
+        // Les dix premiers ont leur chiffre (1 à 9, puis 0), au clavier tant que la roue est ouverte.
+        item.num = i < 9 ? String(i + 1) : i === 9 ? "0" : "";
         const angle = (i / items.length) * Math.PI * 2 - Math.PI / 2;
         const button = document.createElement("button");
         button.type = "button";
         button.className = "monde-wheel-item";
-        button.title = item.key ? `${item.label} (${item.key})` : item.label;
+        button.title = item.num ? `${item.label} (${item.num})` : item.label;
         button.setAttribute("aria-label", item.label);
         if (item.on) button.setAttribute("aria-pressed", "true");
-        button.style.setProperty("--x", `${Math.cos(angle) * 118}px`);
-        button.style.setProperty("--y", `${Math.sin(angle) * 118}px`);
+        button.style.setProperty("--x", `${Math.cos(angle) * 140}px`);
+        button.style.setProperty("--y", `${Math.sin(angle) * 140}px`);
         if (item.draw) {
           const c = document.createElement("canvas");
           c.width = 64;
@@ -2406,9 +2484,21 @@
           span.textContent = item.text;
           button.append(span);
         }
+        if (item.num) {
+          const num = document.createElement("b");
+          num.className = "monde-wheel-num";
+          num.textContent = item.num;
+          button.append(num);
+        }
         button.addEventListener("click", () => { item.run(); show(false); });
-        // Son nom au milieu de la roue, tant qu'on le survole.
-        button.addEventListener("pointerenter", () => { hint.textContent = item.key ? `${item.label} · ${item.key}` : item.label; });
+        // Son nom au milieu de la roue, et son perso qui le fait, tant qu'on le survole (ou qu'on y est au clavier).
+        const hover = () => {
+          hint.textContent = item.label;
+          const index = current === "gestes" ? (Gestes?.LIST || []).findIndex((g) => g?.label === item.label) : i;
+          if (preview.set !== current || preview.i !== index) preview = { set: current, i: index, at: performance.now() };
+        };
+        button.addEventListener("pointerenter", hover);
+        button.addEventListener("focus", hover);
         button.addEventListener("pointerleave", () => { hint.textContent = HINT; });
         ring.append(button);
       });
@@ -2419,17 +2509,39 @@
       tab.type = "button";
       tab.dataset.set = id;
       tab.textContent = names[id];
-      tab.addEventListener("click", () => { current = id; fill(); });
+      tab.addEventListener("click", () => pick(id));
       tabs.append(tab);
     }
-    const HINT = "E pour fermer";
+    const pick = (id) => {
+      current = id;
+      try { localStorage.setItem("monde-roue", id); } catch {}
+      fill();
+    };
+    const HINT = "1…9 · ← → onglets";
     const hint = document.createElement("small");
     hint.textContent = HINT;
+    tabs.prepend(stagePreview);
     tabs.append(hint);
     const show = (open) => {
       if (open) fill();
       box.hidden = !open;
+      if (open && !frame) frame = requestAnimationFrame(loop);
     };
+    // Roue ouverte : les chiffres choisissent, les flèches changent d'onglet (et ne font pas marcher).
+    window.addEventListener("keydown", (event) => {
+      if (box.hidden || event.target?.closest?.("input, textarea")) return;
+      const order = Object.keys(sets);
+      let used = true;
+      if (/^Digit[0-9]$/.test(event.code) || /^Numpad[0-9]$/.test(event.code)) {
+        const digit = event.code.slice(-1);
+        const item = items.find((it) => it.num === digit);
+        if (item) { item.run(); show(false); }
+      } else if (event.code === "ArrowLeft" || event.code === "ArrowRight" || event.code === "Tab") {
+        const step = event.code === "ArrowLeft" || (event.code === "Tab" && event.shiftKey) ? -1 : 1;
+        pick(order[(order.indexOf(current) + step + order.length) % order.length]);
+      } else used = false;
+      if (used) { event.preventDefault(); event.stopImmediatePropagation(); }
+    }, true);
     box.addEventListener("pointerdown", (event) => { if (event.target === box) show(false); });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !box.hidden) show(false); });
     stage.append(box);
@@ -2706,12 +2818,21 @@
     const level = $("#mondeCardLevel");
     level.textContent = `${Hud.format(person.xp || 0)} XP`;
     Hud.rankOf?.(person.id).then(({ rank }) => {
-      if (rank && world.selected === person.id) level.textContent = `${Hud.format(person.xp || 0)} XP · ${rank === 1 ? "1er" : `${rank}e`} du Kafmonde`;
+      const medal = ["", "🥇 ", "🥈 ", "🥉 "][rank] || "";
+      if (rank && world.selected === person.id) level.textContent = `${Hud.format(person.xp || 0)} XP · ${medal}${rank === 1 ? "1er" : `${rank}e`} du Kafmonde`;
     }).catch(() => {});
     // Ce qu'il fait là, tout de suite : la danse, le verre, assis, en dodo.
     const doing = $("#mondeCardDoing");
     doing.textContent = cardDoing(person);
     doing.hidden = !doing.textContent;
+    // Tant que sa fiche est ouverte, la ligne suit ce qu'il fait (il se met à danser, il finit son verre…).
+    clearInterval(world.cardTick);
+    world.cardTick = setInterval(() => {
+      const live = world.people.get(person.id);
+      if (card.hidden || world.selected !== person.id || !live) { clearInterval(world.cardTick); return; }
+      const text = cardDoing(live);
+      if (text !== doing.textContent) { doing.textContent = text; doing.hidden = !text; }
+    }, 400);
     const cheers = $("#mondeCardTchin");
     cheers.hidden = !(holding(world.me) && holding(person));
     cheers.onclick = () => { tchin(person); openCard(null); };

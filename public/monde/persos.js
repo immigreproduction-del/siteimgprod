@@ -504,6 +504,10 @@
   // La main levée bouge (coucou), ou reste en l'air (doigt, bisou) : de -1 à 1.
   const wag = (s) => (s.ges === "finger" ? 1 : s.ges === "kiss" ? 0.3 : s.ges === "salute" ? 0.8 : Math.sin(s.t * 12));
   const flips = (s) => s.ges === "finger" && waving(s);
+  // Les bras des nouvelles danses (dn 4 à 11), les mêmes pour tous : [arrière, coude, avant, coude] (art.js, DANCE_ARMS).
+  const moveArms = (s) => (s.pose === "dance" ? window.WorldArt?.danceArms?.(s.dn, s.beat) || null : null);
+  // Le salut : main au front, k de 0 (au repos) à 1 (au front). 0 : pas de salut en cours.
+  const saluting = (s) => (s.ges === "salute" && waving(s) ? window.WorldArt?.saluteK?.(s.gp) ?? 1 : 0);
   // Le doigt d'honneur, au bout de la main levée (vers le haut, un peu en avant).
   const finger = (ctx, s, x, y, fill, k = 1) => window.WorldGestes?.hand(ctx, x, y, Math.PI * 0.92, fill, k);
   // En grimpant : une main après l'autre sur les barreaux devant soi (1 : la main qui monte, -1 : celle qui tire).
@@ -594,6 +598,9 @@
           skew = 0; rot = Math.sin(b) * 0.03; sy = 1 - 0.08 * (1 - p); sx = 1 + 0.06 * (1 - p);
           L = [[-0.2, 0.6 * p, 0.2], [0.2, -0.6 * p, 0.2]]; look = [0.3, -0.3];
         }
+        const V = moveArms(s);
+        // bent() : le 4e nombre est l'angle de l'avant-bras lui-même (pas ajouté au bras).
+        if (V) { A = [[V[0], 0, 0.05, V[0] + V[1]], [V[2], 0, 0.05, V[2] + V[3]]]; wave = 0; }
       }
       if (s.pose === "climb") {
         const r = reach(s);
@@ -611,10 +618,11 @@
       if (s.drink) { A[1] = [mix(1.0 + s.sip * 0.4, 2.0, s.cheer), mix(1.4 + s.sip * 0.5, 0.1, s.cheer), 0]; rot = -0.1 * s.sip; }
       if (s.em >= 0) snot = 0;
       const hello = waving(s);
-      if (hello) A[1] = [1.5, 0.8 + 0.35 * wag(s), 0.05];
+      const salut = saluting(s);
+      if (hello) A[1] = salut ? [mix(0.4, 2.2, salut), 0, 0.05, mix(0.4, 3.95, salut)] : [1.5, 0.8 + 0.35 * wag(s), 0.05];
 
       const bodyT = () => { ctx.translate(0, -10); ctx.rotate(rot); ctx.transform(1, 0, -skew, 1, 0, 0); ctx.scale(sx, sy); ctx.translate(0, 10); };
-      const arms = A.map(([a, c, w, elbow], i) => (elbow === undefined || (i && (hello || s.drink))
+      const arms = A.map(([a, c, w, elbow], i) => (elbow === undefined || (i && ((hello && !salut) || s.drink))
         ? curve(i ? (hello ? 5 : 1) : -2.5, -31, a, 15, c, w, wave + i * 1.7)
         : bent(i ? 8 : -9, -31, a, elbow, 19)));   // les épaules au bord du haricot : les deux coudes dépassent
       const H = { x: 1.5, y: -42, rx: 12.5, ry: 14, E: [[3.4, -46, 3.6, 3.9], [9.8, -46, 4.2, 4.5]], mouth: [8.2, -38.2, 3.4] };
@@ -717,11 +725,12 @@
         // La rave : les bras qui pompent au-dessus, il fait des bonds dans l'air, la traîne qui fouette.
         else if (dn === 3) { turn = 1; const p = pump(s); arms = [-2.8 + p * 0.75, 2.8 - p * 0.75]; tilt = Math.sin(s.beat) * 0.05; speedW = 12; }
       }
+      { const V = moveArms(s); if (V) { arms = [V[0] + V[1] * 0.5, V[2] + V[3] * 0.5]; turn = 1; } }
       if (s.pose === "climb") { const r = reach(s); arms = [-2.7 + 0.3 * r[0], 2.7 + 0.3 * r[1]]; }
       if (s.pose === "talk") arms[1] = 0.9 + Math.sin(t * 4) * 0.5;
       if (s.pose === "sleep") { fade = 0.5 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.3)); tilt = 0.14; arms = [-0.2, 0.2]; speedW = 2; }
       if (s.drink) arms[1] = mix(1.3 + s.sip * 0.7, 2.5, s.cheer);
-      if (waving(s)) arms[1] = 2.0 + 0.5 * wag(s);
+      if (waving(s)) arms[1] = saluting(s) ? mix(0.4, 3.25, saluting(s)) : 2.0 + 0.5 * wag(s);
       const pale = tint(col, 0.78), mid = tint(col, 0.42);
       ctx.save();
       if (s.pose === "sit") ctx.translate(0, -SEAT);
@@ -891,6 +900,8 @@
           L = [{ a: 0.1, k: 0.2 + 0.5 * (1 - p), f: 0.2 }, { a: 0.15, k: 0.2 + 0.5 * (1 - p), f: 0.2 }];
           lean = 0; head = Math.sin(b) * 0.08; ears = 0.25 * p; tail = { a: -2.5, curl: -0.1, amp: 0.6, sp: 12 };
         }
+        const V = moveArms(s);
+        if (V) A = [{ a: V[0], e: V[1] }, { a: V[2], e: V[3] }];
       }
       if (s.pose === "climb") {
         const r = reach(s);
@@ -911,7 +922,7 @@
         A[1] = { a: mix(0.4 + s.sip * 0.85, 2.0, s.cheer), e: mix(1.85 + s.sip * 0.45, 0.1, s.cheer) };
         head = -0.14 * s.sip; ears = Math.sin(t * 9) > 0.92 ? 0.25 : ears;
       }
-      if (waving(s)) A[1] = { a: 1.35, e: 0.45 + 0.3 * wag(s) };
+      if (waving(s)) A[1] = saluting(s) ? { a: mix(0.4, 2.25, saluting(s)), e: 1.65 * saluting(s) } : { a: 1.35, e: 0.45 + 0.3 * wag(s) };
 
       const legs = L.map((l, i) => chain(i ? 2.4 : -2.4, 0, l.a, 6.6, l.a - l.k, 6.6));
       if (hipY === null) hipY = -Math.max(legs[0][2][1], legs[1][2][1]) - 2.4;
@@ -1012,12 +1023,13 @@
         else if (dn === 2) { arms = swap(s) === 0 ? [-0.8, 2.7] : [-2.6, 0.6]; armLen = 9; }
         else if (dn === 3) { const p = pump(s); arms = [-2.9 + p * 0.75, 2.9 - p * 0.75]; armLen = 7.5; }
       }
+      { const V = moveArms(s); if (V) { arms = [V[0] + V[1] * 0.5, V[2] + V[3] * 0.5]; armLen = 8; } }
       if (s.jump?.stage === "air") { arms = [-2.2, 2.2]; armLen = 6; }
       if (s.pose === "climb") { const r = reach(s); arms = [-2.6 + 0.3 * r[0], 2.6 + 0.3 * r[1]]; armLen = 7; }
       if (s.pose === "talk") { arms[1] = 1.2 + Math.sin(t * 4) * 0.4; armLen = 6.5; }
       if (s.pose === "sleep") armLen = 0;
       if (s.drink) { arms[1] = mix(1.3 + s.sip * 0.6, 2.5, s.cheer); armLen = 7; }
-      if (waving(s)) { arms[1] = 2.1 + 0.5 * wag(s); armLen = 7; }
+      if (waving(s)) { arms[1] = saluting(s) ? mix(0.4, 3.25, saluting(s)) : 2.1 + 0.5 * wag(s); armLen = 7; }
       ctx.save();
       if (s.pose === "sit") {
         ctx.translate(0, -SEAT);
@@ -1213,13 +1225,14 @@
           head = Math.sin(s.beat) * 0.06; lean = 0; susp = 2.6 * (1 - p); ant = Math.sin(s.t * 24) * 0.4; spin = s.t * 4; face = "happy"; flame = p > 0.85 ? 0.3 : 0;
         }
       }
+      { const V = moveArms(s); if (V) A = [{ a: V[0], e: V[1] }, { a: V[2], e: V[3] }]; }
       if (s.pose === "climb") { const r = reach(s); A = r.map((v) => ({ a: 1.95 + 0.3 * v, e: -0.1 + 0.3 * pos(-v) })); spin = s.climb; head = -0.1; }
       if (sit) A = [{ a: 0.6, e: 0.8 }, { a: 0.7, e: 0.9 }];
       if (s.pose === "talk") { face = "talk"; A[1] = { a: 0.6 + Math.sin(t * 3) * 0.3, e: 1.2 + Math.sin(t * 5) * 0.3 }; }
       if (s.sleep) face = "sleep";
       if (s.pose === "sleep") { head = 0.26; lean = 0.07; ant = 0.6; A = [{ a: -0.05, e: 0.1 }, { a: 0.05, e: 0.12 }]; }
       if (s.drink) { A[1] = { a: mix(0.45 + s.sip * 0.75, 2.0, s.cheer), e: mix(1.7 + s.sip * 0.6, 0.1, s.cheer) }; if (s.sip > 0.3) face = "glug"; }
-      if (waving(s)) A[1] = { a: 1.5, e: 0.8 + 0.4 * wag(s) };
+      if (waving(s)) A[1] = saluting(s) ? { a: mix(0.4, 2.3, saluting(s)), e: 1.6 * saluting(s) } : { a: 1.5, e: 0.8 + 0.4 * wag(s) };
       const hub = sit ? [7, -SEAT + 3.5] : [0, -6.5], R = sit ? 5 : 6.5;
       if (dust > 0) for (let k = 0; k < 3; k++) { const u = (t * 1.6 + k / 3) % 1; spot(ctx, -6 - u * 14, -1.5 - u * 4, 1.6 + u * 2.4, 1.3 + u * 2, `rgba(200,190,230,${0.35 * (1 - u) * dust})`); }
       ctx.save();
@@ -1442,12 +1455,13 @@
       // La rave : les deux pattes qui pompent, de petits bonds rapides, les yeux plissés de bonheur.
       else if (dn === 3) { const q = pump(s); hop = q * 5; sway = 0; tilt = Math.sin(b) * 0.06; paws = [-2.9 + q * 0.75, 1.25 + q * 0.45]; happy = true; ears = 0.2 * q; tail = { amp: 0.6, sp: 12 }; }
     }
+    { const V = moveArms(s); if (V) paws = [V[0] + V[1] * 0.5, V[2] + V[3] * 0.5]; }
     if (p === "climb") { const r = reach(s); stand = true; paws = [2.7 + 0.3 * r[0], 2.7 + 0.3 * r[1]]; hop = pos(r[0]) * 1.5; tilt = -0.08; look = [0.3, -0.6]; tail = { amp: 0.3, sp: 4 }; }
     if (p === "talk") { open = s.open; tilt = Math.sin(t * 2.2) * 0.1; ears = 0.15; paws = [null, 2.5 + Math.sin(t * 7) * 0.35]; }
     if (p === "sit") { happy = !s.sleep && t % 4.2 > 3.4; tail = { amp: 0.2, sp: 1.5 }; }
     if (s.drink) { paws = ["hold", "hold"]; lick = s.sip; look = [0.3, 0.4]; }
     // Coucou : la patte levée comme un chat porte-bonheur.
-    if (waving(s)) { paws = [null, 1.55 + 0.25 * wag(s)]; open = 0; }
+    if (waving(s)) { paws = [null, saluting(s) ? mix(0.4, 3.2, saluting(s)) : 1.55 + 0.25 * wag(s)]; open = 0; }
     const by = stand ? -15 : -11.5;
     ctx.save();
     if (p === "sit") ctx.translate(0, -SEAT);
@@ -1543,6 +1557,8 @@
       // Pas du perso : suit les pas de l'œuf (anim.walk), à la cadence de chacun.
       dist: (anim.walk || 0) * 4.8 * (ch.gait || 1),
       em: g.emote, ges: g.gesture || null, look: lookOf(look),
+      // La danse choisie (les nouvelles ont leurs bras communs, art.js DANCE_ARMS) et où en est le geste (le salut).
+      dn: look.dn | 0, gp: window.WorldArt?.gestureProgress?.(person, now) || 0,
       drink: g.drink, mug: g.mug, sip: g.sip, cheer: g.cheer, level: 1,
       open: talking ? Math.abs(Math.sin(t * 11)) : 0,
       sleep: (anim.asleep || 0) > 0.5,
