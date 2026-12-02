@@ -991,14 +991,38 @@
     }
     const c = congaAt(myConga.rank, age - ch[0]);
     const dx = P(c.x) - body.x;
-    let keys = 0;
-    if (dx > 4) keys |= KEY.right;
-    else if (dx < -4) keys |= KEY.left;
-    else body.d = c.d;
-    // Le kick : un petit saut sur le 4e temps.
+    // Fluide comme les invités : on avance sans s'arrêter, dans le sens de la file, à son allure (CONGA_ROW.speed) ;
+    // l'écart se rattrape en douceur (un peu plus vite ou plus lent), au lieu de marcher, s'arrêter et repartir.
+    let keys;
+    if (Math.abs(dx) > P(40)) { keys = dx > 0 ? KEY.right : KEY.left; congaPace(body, 1.35); }
+    else { keys = c.d > 0 ? KEY.right : KEY.left; congaPace(body, clamp(1 + (dx * c.d) / P(60), 0.55, 1.45)); }
+    // Le kick : un petit saut sur le 4e temps, de la hauteur de celui des invités.
     const inBar = ((songBeat(age) % 4) + 4) % 4;
-    if (inBar >= 3 && inBar < 3.12) keys |= KEY.jump;
+    if (inBar >= KICK_AT && inBar < KICK_AT + 0.12) keys |= KEY.jump;
     return keys;
+  }
+  // L'allure de la chenille (k : rattrapage) et la hauteur de son petit saut, pour un joueur accroché.
+  const PHYS = window.WorldPhysics;
+  const KICK_V = Math.sqrt(2 * 2700 * P(16));   // physics.js : GRAVITY 2700 ; le saut des invités, 16 px de l'illustration
+  const KICK_AT = 3.35;                           // le haut du saut tombe vers le milieu du 4e temps, comme le leur
+  function congaPace(body, k = 1) {
+    body.pace = (P(CONGA_ROW.speed) / (PHYS?.WALK || 250)) * k;
+    body.jumpPace = KICK_V / (PHYS?.JUMP || 930);
+  }
+  // Les autres joueurs accrochés (leur carte les conduit chez eux) : ici, la même allure et le même petit saut, sinon
+  // on les verrait marcher à leur pas normal et sauter haut, puis revenir en place à chaque rappel de position.
+  function congaOthers(crowd, t) {
+    if (!guests || !CONGA.length) return;
+    const age = t - guests.at;
+    const ch = congaChorus(age);
+    if (!ch || age < ch[0] || age >= ch[1]) return;
+    const spots = [congaAt(-1, age - ch[0]).x, congaAt(CONGA.length, age - ch[0]).x];
+    for (const person of crowd) {
+      if (person.isMe || !person.body.k) continue;
+      const x = person.body.x / K;
+      if (person.body.y < P(FLOOR_Y) - P(60) || !spots.some((sx) => Math.abs(sx - x) < 34)) continue;
+      congaPace(person.body);
+    }
   }
 
   // La part de lumière de la fête (la salle s'allume), de 0 à 1.
@@ -3488,6 +3512,7 @@
   const NIGHT_FRONT = 0.3;
   let frameDt = 0;
   function animate(ctx, t, crowd) {
+    congaOthers(crowd, t);
     seasonSync();
     if (noel) onImage(ctx, (c) => fairyAnim(c, t));
     const dt = Math.min(0.1, Math.max(0, t - lastT));
