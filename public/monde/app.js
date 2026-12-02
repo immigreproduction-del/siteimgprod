@@ -2706,7 +2706,7 @@
     });
   }
 
-  /* La roue d'expressions (touche E) : les smileys, les gestes et les danses autour d'un
+  /* La roue d'expressions (touche E, ou clic droit sur la scène) : les smileys, les gestes et les danses autour d'un
      cercle, au milieu de la scène, en trois onglets. Un clic lance, la roue se referme ; E ou Échap la referment. */
   let wheel = null;
   function buildWheel() {
@@ -2853,6 +2853,8 @@
       if (used) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
     box.addEventListener("pointerdown", (event) => { if (event.target === box) show(false); });
+    // Clic droit sur la roue (hors d'un bouton) : elle se referme, comme elle s'est ouverte.
+    box.addEventListener("contextmenu", (event) => { event.preventDefault(); if (event.target === box) show(false); });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !box.hidden) show(false); });
     stage.append(box);
     wheel = { show, open: () => !box.hidden };
@@ -3101,6 +3103,12 @@
     $("#mondeLookClose").addEventListener("click", () => { panel.hidden = true; });
     setInterval(() => { if (!panel.hidden) render(); }, 1000 / 30);
   }
+
+  // Clic droit sur la scène : la roue des expressions (comme E), sans le menu du navigateur.
+  canvas.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    toggleWheel();
+  });
 
   // Clic sur quelqu'un : sa fiche (ignorer, retirer pour un admin).
   canvas.addEventListener("click", (event) => {
