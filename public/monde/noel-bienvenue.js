@@ -1,15 +1,18 @@
 /* Kafmonde — la carte de bienvenue de Noël. La première fois qu'on se connecte pendant Noël (en automatique
    du 1er décembre au 6 janvier, ou choisi par Luigi), une carte s'ouvre par-dessus le jeu : la nuit, la neige,
-   le Kafsapin, et les trois sapins où l'on ouvre un cadeau par jour (noel.js). « Bien compris » la ferme, et
+   le Kafsapin, et les quatre sapins où l'on ouvre un cadeau par jour (noel.js). « Bien compris » la ferme, et
    elle ne revient plus de l'hiver (gardé dans ce navigateur, par hiver : décembre et janvier comptent pour la
-   même année). Le style est dans monde.css (.noel-hello). */
+   même année). Le style est dans monde.css (.noel-hello).
+   EDITION : relancée une fois pour tout le monde (certains ne l'avaient pas eue, et le saloon a rejoint les
+   sapins à cadeaux) ; la carte le dit en haut. Pour la relancer encore, augmenter EDITION. */
 (() => {
   "use strict";
 
   const STORE = "kafmonde-noel-bienvenue";
+  const EDITION = 2;
   const winter = () => {
     const date = new Date();
-    return String(date.getMonth() === 0 ? date.getFullYear() - 1 : date.getFullYear());
+    return `${date.getMonth() === 0 ? date.getFullYear() - 1 : date.getFullYear()}-${EDITION}`;
   };
   const seen = () => {
     try { return localStorage.getItem(STORE) === winter(); } catch { return false; }
@@ -86,11 +89,12 @@
   </g>
 </svg>`;
 
-  // Les trois lieux qui ont leur sapin à cadeaux.
+  // Les quatre lieux qui ont leur sapin à cadeaux.
   const PLACES = [
     { name: "L'Accueil", sub: "Kafville", icon: `<path d="M4 11 12 4l8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 10v9.5h11V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10.2 19.5v-5h3.6v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>` },
     { name: "Le Kafé", sub: "chez Kaf", icon: `<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 3.5c-1 1.2 1 2 0 3.2M12.5 3.5c-1 1.2 1 2 0 3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>` },
     { name: "Le Chalet", sub: "à la montagne", icon: `<path d="M3 12 12 4.5 21 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 10.5V19.5h13v-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 14h13M5.5 17h13" stroke="currentColor" stroke-width="1.2" opacity=".55"/><rect x="10" y="12.5" width="4" height="7" fill="currentColor" opacity=".9"/><path d="M15.5 6.5V4h2.2v4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>` },
+    { name: "Le Saloon", sub: "à Armadillo", icon: `<path d="M4 12.5c0-2.2 1.8-3 3.2-3 .6-2.8 2.4-4.5 4.8-4.5s4.2 1.7 4.8 4.5c1.4 0 3.2.8 3.2 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 13.5c2.5 2.2 6 3 9.5 3s7-.8 9.5-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7.4 10.6c1.4.7 3 1 4.6 1s3.2-.3 4.6-1" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".6"/>` },
   ];
   const GIFT = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="1.5" fill="currentColor" opacity=".9"/><rect x="3" y="7" width="18" height="4" rx="1.2" fill="currentColor"/><path d="M12 7v13" stroke="#1a1030" stroke-width="2"/><path d="M12 7C9 2.5 5.5 5.5 8.5 7M12 7c3-4.5 6.5-1.5 3.5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 
@@ -101,12 +105,13 @@
 <div class="noel-hello-card">
   ${lights()}
   ${SCENE}
+  <p class="noel-hello-back">La carte est de retour : certains ne l'avaient pas eue, et il y a maintenant un 4e sapin.</p>
   <p class="noel-hello-kicker">Le Kafmonde passe en mode Noël</p>
   <h2 id="noelHelloTitle">Joyeux Noël</h2>
   <p class="noel-hello-lead" id="noelHelloText">Bienvenue dans le Kafmonde de Noël ! La neige a recouvert les cartes, les guirlandes s'allument à la nuit tombée… et certaines nuits, lève les yeux : il se passe quelque chose dans le ciel.</p>
   <section class="noel-hello-gifts" aria-labelledby="noelHelloGifts">
-    <h3 id="noelHelloGifts">${GIFT}<span>Un cadeau par jour</span></h3>
-    <p>Chaque jour, un cadeau t'attend sous le sapin de ces trois lieux :</p>
+    <h3 id="noelHelloGifts">${GIFT}<span>4 cadeaux par jour</span></h3>
+    <p>Une récompense quotidienne : chaque jour, un cadeau t'attend sous le sapin de chacun de ces quatre lieux. Fais la tournée, ils reviennent tous à minuit.</p>
     <ul>${places}</ul>
     <p class="noel-hello-how">Devant le sapin, appuie sur <kbd>↓</kbd>. Ce qu'il y a dedans est tiré au hasard : une gourmandise, un habit d'hiver, une surprise… ou du charbon, si t'as été ouin ouin.</p>
   </section>

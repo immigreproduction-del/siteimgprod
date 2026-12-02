@@ -43,8 +43,8 @@
     // Kafville a sa version de Noël dessinée (kafville.js) : le grand sapin est dans l'image. ↓ devant lui,
     // debout sur le ponton : painted, rien à dessiner (kafville.js allume ses ampoules le soir).
     kafville: [{ x: 698, y: 544, h: 240, reach: 62, open: true, fixed: true, kind: "painted" }],
-    // Les cadeaux ne se servent qu'à l'Accueil de Kafville, au Kafé et au Chalet (la carte de bienvenue le dit) :
-    // ailleurs, les sapins sont du décor.
+    // Les cadeaux ne se servent qu'à l'Accueil de Kafville, au Kafé, au Chalet et au Saloon d'Armadillo (la carte de
+    // bienvenue le dit) : ailleurs, les sapins sont du décor.
     kafkanap: [{ x: 640, y: 622, h: 138, decor: true }],
     // Le Kafé a sa version de Noël dessinée (kafe.js) : le grand sapin est dans l'image, devant le bout du comptoir
     // (↓ au comptoir et devant l'habitué s'arrêtent avant lui).
@@ -56,6 +56,9 @@
     // sert avec ↑).
     // On s'arrête devant ses cadeaux (BACK_NOEL de chalet.js : 866 sur l'illustration, 554 sur la carte), de 1030 à 1205.
     chalet: [{ x: 715, y: 552, h: 162, reach: 56, open: true, fixed: true, kind: "painted" }],
+    // Le Saloon (en 2,5D) a sa version de Noël dessinée (saloon.js) : le sapin est dans l'image, près du piano, à la
+    // place du canapé (300 à 526 sur l'illustration de 2000, le fond de l'allée vers 778 à 815) : ↓ contre le fond devant lui.
+    saloon: [{ x: 264, y: 506, h: 190, reach: 72, open: true, fixed: true, kind: "painted" }],
   };
 
   // Guirlandes lumineuses : des points d'accroche, la corde pend un peu entre deux. sad : la moitié
@@ -990,8 +993,12 @@
   }
 
   // Tout en haut : les petits mots des sapins, et la flèche ↓ quand j'en ai un devant moi.
+  let helloAsked = false;
   function top(ctx, now, me) {
     if (!on()) return;
+    // La carte de bienvenue aussi sans passer par l'accueil du serveur (hors ligne, connexion lente, Noël vu après
+    // l'accueil) : dès que le jeu dessine Noël, une fois par page ; show() ne l'ouvre qu'une fois par édition.
+    if (!helloAsked) { helloAsked = true; setTimeout(() => window.WorldNoelHello?.show(), 1500); }
     const tools = Fete.tools;
     for (const item of placed.list) {
       if (item.say && !tools.words(ctx, item.say.text, item.x, item.y - item.h * 1.05 - 30, (now - item.say.at) / 1000, item.say.tone)) item.say = null;
