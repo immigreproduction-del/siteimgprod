@@ -103,6 +103,7 @@
     }
   }
   function renderRanking(data) {
+    ranking.data = data;
     const list = $("#mondeRankList");
     const top = Array.isArray(data?.top) ? data.top : [];
     $("#mondeRankMe").textContent = data?.me ? `Toi : ${number.format(data.me.rank)}e sur ${number.format(data.players || 0)}` : "";
@@ -176,5 +177,11 @@
     state, build, load, unit, confirm, setBalance,
     on: (name, handler) => handlers[name]?.push(handler),
     format: (value) => number.format(value),
+    // La place d'un joueur au classement XP (dans le top 50), relu au plus une fois par minute : la fiche d'un joueur.
+    rankOf: async (id) => {
+      if (!ranking.data || Date.now() - ranking.at > 60_000) await loadRanking();
+      const top = ranking.data?.top || [];
+      return { rank: top.find((entry) => String(entry.id) === String(id))?.rank || 0, players: ranking.data?.players || 0 };
+    },
   };
 })();

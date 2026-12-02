@@ -2683,7 +2683,16 @@
     world.selected = person?.id || "";
     if (!person) { card.hidden = true; return; }
     $("#mondeCardName").textContent = person.name;
-    $("#mondeCardLevel").textContent = `${Hud.format(person.xp || 0)} XP`;
+    // L'XP, et la place au classement du Kafmonde quand il est dans le top 50 (lue après coup, sans bloquer la fiche).
+    const level = $("#mondeCardLevel");
+    level.textContent = `${Hud.format(person.xp || 0)} XP`;
+    Hud.rankOf?.(person.id).then(({ rank }) => {
+      if (rank && world.selected === person.id) level.textContent = `${Hud.format(person.xp || 0)} XP · ${rank === 1 ? "1er" : `${rank}e`} du Kafmonde`;
+    }).catch(() => {});
+    // Ce qu'il fait là, tout de suite : la danse, le verre, assis, en dodo.
+    const doing = $("#mondeCardDoing");
+    doing.textContent = cardDoing(person);
+    doing.hidden = !doing.textContent;
     const cheers = $("#mondeCardTchin");
     cheers.hidden = !(holding(world.me) && holding(person));
     cheers.onclick = () => { tchin(person); openCard(null); };
@@ -2746,6 +2755,14 @@
     card.hidden = false;
   }
   $("#mondeCardClose").addEventListener("click", () => openCard(null));
+  function cardDoing(person) {
+    const label = window.WorldPersos?.DANCES?.[person.look?.dn | 0]?.label;
+    if (person.body?.dance) return label ? `Danse : ${label.toLowerCase()}` : "Danse";
+    if ((person.anim?.asleep || 0) > 0.5) return "En dodo";
+    if (holding(person)) return "Un verre à la main";
+    if (person.body?.sit) return "Assis";
+    return "";
+  }
 
   // Aide : affichée à la première visite, puis via le bouton « ? ».
   const HELP_KEY = "monde-help-seen";
@@ -3017,6 +3034,21 @@
         box.addEventListener("change", () => {
           Art.hideNames?.(box.checked);
           try { localStorage.setItem("monde-pseudos", box.checked ? "0" : "1"); } catch {}
+        });
+      }
+    }
+    // Gros textes : pseudos et bulles agrandis (art.js), le tchat aussi (classe sur #monde).
+    {
+      const box = $("#mondeBigText");
+      let big = false;
+      try { big = localStorage.getItem("monde-gros-textes") === "1"; } catch {}
+      const apply = (on) => { Art.bigText?.(on); document.querySelector("#monde")?.classList.toggle("is-bigtext", on); };
+      apply(big);
+      if (box) {
+        box.checked = big;
+        box.addEventListener("change", () => {
+          apply(box.checked);
+          try { localStorage.setItem("monde-gros-textes", box.checked ? "1" : "0"); } catch {}
         });
       }
     }

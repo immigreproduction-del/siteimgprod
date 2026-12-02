@@ -264,6 +264,10 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-card-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .monde-card strong { max-width: 100%; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .monde-card-level { margin-top: -6px; color: var(--gold); font-size: 12px; font-weight: 700; }
+.monde-card-doing { margin-top: -8px; color: var(--muted, #b9add0); font-size: 11.5px; font-style: italic; }
+/* Réglage « Gros textes » : le tchat et ses messages en plus grand. */
+.is-bigtext .monde-chat input { font-size: 17px; }
+.is-bigtext #mondeHistory { zoom: 1.15; }
 .monde-card-actions { display: grid; gap: 6px; width: 100%; }
 .monde-card-gestes { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: 100%; }
 .monde-card-gestes[hidden] { display: none; }

@@ -2853,6 +2853,7 @@
   // Pseudo au-dessus de la tête (juste le texte, cerné d'encre) ; la bulle au-dessus du pseudo,
   // décalée sur le côté, sa pointe vers la tête. Les plus anciennes s'empilent au-dessus et pâlissent.
   let namesHidden = false;
+  let labelScale = 1;          // réglage « Gros textes » : pseudos, bulles et Z agrandis autour de la tête
   // La couleur du pseudo (look.pc, choisie dans Ton apparence › Pseudo). 0 : la classique (le mien doré, les autres blancs).
   // 16 au plus (bot/online/src/world.js, LOOK.pc).
   const NAME_COLORS = [
@@ -2887,6 +2888,11 @@
     // Un bonnet d'hiver (habits.js, à Noël) dépasse du crâne : le pseudo monte d'autant.
     const wool = person.look?.wh && window.WorldHabits?.forLook?.(person.look) ? WOOL_LIFT[person.look.wh] || 0 : 0;
     const head = y - topOf(person) - wool;
+    if (labelScale !== 1) {
+      ctx.translate(x, head);
+      ctx.scale(labelScale, labelScale);
+      ctx.translate(-x, -head);
+    }
 
     const name = person.name.length > 28 ? `${person.name.slice(0, 27)}…` : person.name;
     ctx.font = `600 13px ${FONT}`;
@@ -3180,5 +3186,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { danceBase, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
+  window.WorldArt = { danceBase, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
 })();

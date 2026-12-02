@@ -8,7 +8,7 @@
     <title>Kafmonde</title>
     <link rel="icon" href="/assets/app-icons/social-192.png" />
     <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/monde/monde.css?v=53" />
+    <link rel="stylesheet" href="/monde/monde.css?v=54" />
     <link rel="stylesheet" href="/monde/mobile.css?v=13" />
   </head>
   <body>
@@ -115,7 +115,7 @@
           <!-- Sur téléphone (mobile.css) : ces lignes remplacent celles du clavier. -->
           <h3 class="monde-help-phone">Sur ton téléphone</h3>
           <ul class="monde-help-phone">
-            <li><b>◀ ▶</b> marcher · <b>Sauter</b> (reste appuyé pour sauter plus haut).</li>
+            <li><b>◀ ▶</b> marcher, deux petites tapes pour courir · <b>Sauter</b> (reste appuyé pour sauter plus haut).</li>
             <li><b>▲</b> grimper aux échelles et aux arbres, nager.</li>
             <li><b>▼</b> entrer par une porte, s'asseoir, descendre d'une plateforme, plonger. Une flèche jaune montre ce qui réagit, et un bouton apparaît sur la scène pour le faire d'un doigt.</li>
             <li>Marche jusqu'au bord de l'écran pour changer de lieu.</li>
@@ -124,7 +124,7 @@
           </ul>
           <h3 class="monde-help-2d">Bouger</h3>
           <ul class="monde-help-2d">
-            <li><kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> marcher · <kbd>Espace</kbd> sauter (reste appuyé pour sauter plus haut)</li>
+            <li><kbd>←</kbd><kbd>→</kbd> ou <kbd>Q</kbd><kbd>D</kbd> marcher · <kbd>Maj</kbd> courir · <kbd>Espace</kbd> sauter (reste appuyé pour sauter plus haut)</li>
             <li><kbd>↑</kbd> grimper aux échelles et aux arbres, nager</li>
             <li><kbd>↓</kbd> entrer par une porte, s'asseoir, descendre d'une plateforme, plonger. Une flèche jaune montre ce qui réagit à <kbd>↓</kbd>.</li>
             <li>Marche jusqu'au bord de l'écran pour changer de lieu.</li>
@@ -132,10 +132,11 @@
           </ul>
           <h3>Parler et s'amuser</h3>
           <ul>
-            <li class="monde-help-kbd"><kbd>Entrée</kbd> parler · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
+            <li class="monde-help-kbd"><kbd>Entrée</kbd> parler · <kbd>E</kbd> la roue des expressions (smileys, gestes, 12 danses) · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
             <li>Tape <b>:)</b> <b>:D</b> <b>&lt;3</b> <b>;)</b> <b>:(</b> dans le tchat : ton perso fait la tête qui va avec.</li>
             <li>KafBar, cabine du DJ, Kebab des Sables : <kbd>↓</kbd> devant le comptoir, ça se paie en Kafpoints. <kbd>T</kbd> trinquer avec quelqu'un qui a un verre.</li>
-            <li>Gestes (coucou, doigt, bisou, bravo, prout) : bouton 👋 en bas à droite, ils vont au joueur le plus proche.</li>
+            <li>Gestes (coucou, doigt, bisou, bravo, prout, salut) : bouton 👋 en bas à droite ou la roue <kbd>E</kbd>, ils vont au joueur le plus proche.</li>
+            <li>Dansez à plusieurs, tout près les uns des autres : une lumière s'allume sous vos pieds.</li>
           </ul>
           <h3>Les commandes du tchat</h3>
           <ul>
@@ -196,6 +197,8 @@
           <p class="monde-sound-help" id="mondeNetHelp">Le ping jusqu'au serveur du jeu et le temps d'arrivée dans un lieu.</p>
           <label class="monde-sound-row" for="mondeNamesHide"><span>Masquer les pseudos</span><input id="mondeNamesHide" type="checkbox" aria-describedby="mondeNamesHelp" /></label>
           <p class="monde-sound-help" id="mondeNamesHelp">Les noms au-dessus des autres joueurs. Le tien et celui que tu sélectionnes restent.</p>
+          <label class="monde-sound-row" for="mondeBigText"><span>Gros textes</span><input id="mondeBigText" type="checkbox" aria-describedby="mondeBigTextHelp" /></label>
+          <p class="monde-sound-help" id="mondeBigTextHelp">Les pseudos, les bulles et le tchat en plus grand.</p>
           <label class="monde-sound-row" for="mondeLite"><span>Mode performance</span><input id="mondeLite" type="checkbox" aria-describedby="mondeLiteHelp" /></label>
           <p class="monde-sound-help" id="mondeLiteHelp">Pour les vieux téléphones et les petits PC : image un peu moins fine, 30 images par seconde, moins de batterie. Décoché : qualité maximale.</p>
         </section>
@@ -204,6 +207,7 @@
           <span class="monde-card-avatar" id="mondeCardAvatar"></span>
           <strong id="mondeCardName"></strong>
           <small class="monde-card-level" id="mondeCardLevel"></small>
+          <small class="monde-card-doing" id="mondeCardDoing" hidden></small>
           <div class="monde-card-gestes" id="mondeCardGestes" role="group" aria-label="Gestes"></div>
           <div class="monde-card-duel" id="mondeCardDuel" role="group" aria-labelledby="mondeCardDuelLabel">
             <span id="mondeCardDuelLabel">Défier</span>
@@ -432,7 +436,7 @@
 
     <script src="/online-client.js?v=6" defer></script>
     <script src="/monde/physics.js?v=42" defer></script>
-    <script src="/monde/art.js?v=82" defer></script>
+    <script src="/monde/art.js?v=83" defer></script>
     <script src="/monde/persos.js?v=34" defer></script>
     <script src="/monde/parts.js?v=13" defer></script>
     <script src="/monde/habits.js?v=8" defer></script>
@@ -495,7 +499,7 @@
     <script src="/monde/regie.js?v=5" defer></script>
     <script src="/monde/board.js?v=2" defer></script>
     <script src="/monde/tour.js?v=8" defer></script>
-    <script src="/monde/hud.js?v=5" defer></script>
+    <script src="/monde/hud.js?v=6" defer></script>
     <script src="/monde/habitants.js?v=3" defer></script>
     <script src="/monde/traineau.js?v=1" defer></script>
     <script src="/monde/evenements.js?v=4" defer></script>
@@ -514,6 +518,6 @@
     <script src="/monde/arrosoir.js?v=3" defer></script>
     <script src="/monde/compte.js?v=1" defer></script>
     <script src="/monde/missions.js?v=3" defer></script>
-    <script src="/monde/app.js?v=122" defer></script>
+    <script src="/monde/app.js?v=123" defer></script>
   </body>
 </html>
