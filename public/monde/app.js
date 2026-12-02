@@ -268,7 +268,9 @@
     }
     // Rattraper le trajet : seulement s'il bouge, et pas sur une plateforme mobile (rideOf l'y remet déjà où elle est).
     const moving = Math.abs(body.vx) > 1 || !body.ground;
-    if (age > 0 && moving && !body.ground?.move && !body.sit && world.map) {
+    // Jamais sur une carte immobile (le Télésiège) : personne n'y a de physique, et sa position y est un code (son départ,
+    // son heure d'embarquement) que la gravité rejouée faussait, d'où des passagers rangés autrement chez chacun.
+    if (age > 0 && moving && !body.ground?.move && !body.sit && world.map && !world.map.still) {
       // Jusqu'à 0,4 s de trajet rattrapé (48 pas de 1/120 s). Avant, 15 pas seulement (0,125 s) : un joueur sur
       // téléphone, souvent plus loin que ça en wifi, restait toujours un peu en retard puis sautait en avant.
       const steps = Math.min(48, Math.round(Math.min(age, 0.4) / STEP));
@@ -836,7 +838,9 @@
     const body = world.me.body;
     const moving = Math.abs(body.vx) > 1 || !body.ground || body.ground.move;
     // Assis ou relevé par la carte sans toucher (arriver en train, en descendre) : les autres le voient aussi.
-    const changed = body.k !== world.sentKeys || (body.tier || 0) !== world.sentTier || (body.gear || null) !== world.sentGear || Boolean(body.sit) !== world.sentSit || Boolean(body.carry) !== world.sentCarry;
+    // Sur une carte immobile (le Télésiège), c'est la carte qui me place (mon siège) : chaque nouvelle place part aussitôt.
+    const placed = Boolean(world.map?.still) && (body.x !== world.sentX || body.y !== world.sentY);
+    const changed = placed || body.k !== world.sentKeys || (body.tier || 0) !== world.sentTier || (body.gear || null) !== world.sentGear || Boolean(body.sit) !== world.sentSit || Boolean(body.carry) !== world.sentCarry;
     // Arrêté (glissade finie, retombé) : un dernier envoi, pour que ceux qui arrivent me voient au
     // repos. Sinon ils rejouent ma glissade, et je ne dors plus pour eux même si je dors depuis longtemps.
     const settled = !moving && world.sentMoving;
@@ -851,6 +855,8 @@
       world.sentGear = body.gear || null;
       world.sentCarry = Boolean(body.carry);
       world.sentSit = Boolean(body.sit);
+      world.sentX = body.x;
+      world.sentY = body.y;
       world.lastSent = now;
       world.sentMoving = moving;
     }

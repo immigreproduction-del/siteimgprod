@@ -745,7 +745,13 @@
       const since = t - departAt(a.j);
       const span = a.up ? 2 * RIDE + TURN + 1 : RIDE + 1;
       if (since < -1 || since > span) continue;
-      bySeat.set(seatOfDepart(a.j, a.up), [person]);
+      // Deux sur le même départ (montés au même instant, chacun l'a pris chez soi) : ils partagent le banc (trois
+      // places), au lieu que le second efface le premier. Rangés par id : les mêmes places chez tout le monde.
+      const k = seatOfDepart(a.j, a.up);
+      const riders = bySeat.get(k) || [];
+      if (riders.length < 3) riders.push(person);
+      riders.sort((p, q) => String(p.id).localeCompare(String(q.id)));
+      bySeat.set(k, riders);
     }
 
     drawUnlit(ctx);
