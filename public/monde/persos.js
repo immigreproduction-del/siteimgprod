@@ -324,8 +324,11 @@
   // La danse choisie dans l'apparence (look.dn) : 0 la sienne, 1 le robot (des poses sèches, un temps chacune),
   // 2 le disco (le doigt pointé en l'air, puis vers le sol, en roulant des hanches), 3 la rave (les bras qui pompent
   // au-dessus de la tête, en sautillant vite). Chaque perso les danse avec son corps à lui.
-  const DANCES = [{ label: "La sienne", short: "La sienne" }, { label: "Le robot", short: "Robot" }, { label: "Disco", short: "Disco" }, { label: "Rave", short: "Rave" }];
-  const danceOf = (s) => (s.pose === "dance" ? s.look.dn | 0 : 0);
+  // Les huit d'après (4 à 11) reprennent les bras de l'une d'elles, et tout le corps bouge en plus (art.js, DANCE_MOVES).
+  const DANCES = [{ label: "La sienne", short: "La sienne" }, { label: "Le robot", short: "Robot" }, { label: "Disco", short: "Disco" }, { label: "Rave", short: "Rave" },
+    { label: "Le tourbillon", short: "Tourbillon" }, { label: "Le moonwalk", short: "Moonwalk" }, { label: "Le headbang", short: "Headbang" }, { label: "Le chaloupé", short: "Chaloupé" },
+    { label: "Le sautillé", short: "Sautillé" }, { label: "La vague", short: "Vague" }, { label: "Le twist", short: "Twist" }, { label: "Le pantin", short: "Pantin" }];
+  const danceOf = (s) => (s.pose === "dance" ? (window.WorldArt?.danceBase?.(s.look.dn | 0) ?? 0) : 0);
   const tick = (s) => Math.floor(s.beat / Math.PI) % 4;          // le robot : une pose par temps
   const swap = (s) => Math.floor(s.beat / (Math.PI * 2)) % 2;    // le disco : un côté puis l'autre
   const pump = (s) => Math.abs(Math.sin(s.beat));                // la rave : les bras qui pompent

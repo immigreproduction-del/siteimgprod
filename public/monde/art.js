@@ -2319,7 +2319,54 @@
     try { drawLeaning(ctx, person, x, y, now); } finally { person.look = own; }
   }
 
+  /* Les danses en plus (look.dn de 4 à 11) : les bras et les jambes d'une des quatre de base (base : 0 la sienne, 1 le
+     robot, 2 le disco, 3 la rave, dessinées perso par perso dans persos.js), et tout le corps qui bouge par-dessus, le
+     pied en (0, 0) : glisse (dx), saut (dy), penché (rot), tourné ou écrasé (sx, sy). b : le tempo (deux temps par seconde). */
+  const tri = (v) => 2 * Math.abs(((v / (Math.PI * 2)) % 1 + 1) % 1 - 0.5) * 2 - 1;   // une dent de scie aller-retour, -1 à 1
+  const DANCE_MOVES = [
+    // 4. Le tourbillon : il tourne sur lui-même, un tour toutes les deux mesures.
+    { base: 2, move: (b) => ({ sx: Math.cos(b / 4), dy: -Math.abs(Math.sin(b / 2)) * 3 }) },
+    // 5. Le moonwalk : il glisse en arrière d'un pas, revient d'un coup, penché en arrière.
+    { base: 0, move: (b, d) => { const k = ((b / (Math.PI * 2)) % 1 + 1) % 1; return { dx: -d * (k < 0.8 ? k / 0.8 : (1 - k) / 0.2) * 16 + d * 8, rot: -d * 0.08 }; } },
+    // 6. Le headbang : il plonge en avant sur chaque temps.
+    { base: 3, move: (b, d) => ({ rot: d * Math.max(0, Math.sin(b)) * 0.38, sy: 1 - Math.max(0, Math.sin(b)) * 0.06 }) },
+    // 7. Le chaloupé : les hanches de gauche à droite, tout en douceur.
+    { base: 0, move: (b) => ({ dx: Math.sin(b / 2) * 7, rot: Math.sin(b / 2) * 0.12 }) },
+    // 8. Le sautillé : de petits bonds sur chaque temps.
+    { base: 2, move: (b) => { const h = Math.abs(Math.sin(b / 2)); return { dy: -h * 13, sy: 1 + (h > 0.7 ? 0.05 : -0.08 * (1 - h)), sx: 1 + (h < 0.3 ? 0.07 : 0) }; } },
+    // 9. La vague : le corps ondule, de bas en haut.
+    { base: 1, move: (b) => ({ sy: 1 + Math.sin(b) * 0.09, sx: 1 - Math.sin(b) * 0.06, rot: Math.sin(b + 1.2) * 0.1 }) },
+    // 10. Le twist : il se tortille en descendant puis en remontant.
+    { base: 1, move: (b) => ({ sx: 1 + Math.sin(b) * 0.1 * Math.sign(Math.cos(b / 2)), dy: (1 - Math.cos(b / 4)) * 5, rot: Math.sin(b) * 0.06 }) },
+    // 11. Le pantin : grand écart et bras en l'air, en sautant.
+    { base: 3, move: (b) => { const h = Math.abs(Math.sin(b / 2)); return { dy: -h * 8, sx: 1 + (1 - h) * 0.12, sy: 1 - (1 - h) * 0.08 }; } },
+  ];
+  const DANCE_COUNT = 4 + DANCE_MOVES.length;
+  const danceBase = (dn) => (dn >= 4 ? DANCE_MOVES[dn - 4]?.base ?? 0 : dn > 0 ? dn : 0);
+  function danceMove(person, now) {
+    const { body, look } = person;
+    const dn = look?.dn | 0;
+    if (dn < 4 || !body.dance || !body.ground || body.sit || body.swim || body.climb || body.sliding) return null;
+    const step = DANCE_MOVES[dn - 4];
+    return step ? step.move((now / 1000) * Math.PI * 4, body.d || 1) : null;
+  }
+
   function drawLeaning(ctx, person, x, y, now) {
+    const move = danceMove(person, now);
+    if (move) {
+      ctx.save();
+      ctx.translate(x + (move.dx || 0), y + (move.dy || 0));
+      if (move.rot) ctx.rotate(move.rot);
+      // Tourné de profil (sx près de 0) : jamais tout plat, il garde un peu d'épaisseur.
+      const sx = move.sx ?? 1;
+      ctx.scale(Math.sign(sx || 1) * Math.max(0.18, Math.abs(sx)), move.sy ?? 1);
+      ctx.translate(-x, -y);
+      try { drawWind(ctx, person, x, y, now); } finally { ctx.restore(); }
+      return;
+    }
+    drawWind(ctx, person, x, y, now);
+  }
+  function drawWind(ctx, person, x, y, now) {
     if (!person.windLean) return drawBody(ctx, person, x, y, now);
     const pivot = y - (person.windPivot || 0);
     ctx.save();
@@ -2349,8 +2396,9 @@
     const pose = body.climb && !body.aisle ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? (body.gear === "luge" ? "sit" : "slide") : body.dance && grounded ? "dance" : "";
     // En dansant, tout suit le même tempo (deux temps par seconde, environ 120 BPM).
     const beat = time * Math.PI * 4;
-    // La danse choisie (look.dn, voir persos.js) : 0 la sienne, 1 le robot, 2 le disco, 3 la rave.
-    const dn = pose === "dance" ? (look?.dn | 0) : 0;
+    // La danse choisie (look.dn, voir persos.js) : 0 la sienne, 1 le robot, 2 le disco, 3 la rave ; au-delà, les bras
+    // de l'une d'elles (danceBase) et un mouvement de tout le corps (DANCE_MOVES, drawLeaning).
+    const dn = pose === "dance" ? danceBase(look?.dn | 0) : 0;
     // Dans sa soucoupe, le Petit gris ne bouge pas : c'est elle qui avance, saute et penche (voir plus bas).
     const riding = ridesUfo(look) && (pose === "" || pose === "dance");
     const still = riding && pose !== "dance";
@@ -3112,5 +3160,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
+  window.WorldArt = { danceBase, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
 })();

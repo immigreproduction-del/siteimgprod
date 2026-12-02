@@ -44,6 +44,7 @@
   const STEP = 1 / 120;
   const GRAVITY = 2700;
   const WALK = 250;          // px/s
+  const RUN = 1.5;           // en courant (Maj tenue, KEY.run) : au sol seulement ; un saut garde ensuite son élan
   const ACCEL = 2600;        // mise en marche et freinage, sec mais pas instantané
   const AIR_ACCEL = 1500;
   const JUMP = 930;          // ≈ 160 px de haut
@@ -75,7 +76,8 @@
   const LAUNCH = 90;          // décollage : saut de pente (sens de la glisse) × vitesse au-delà duquel on quitte le sol
 
   // Touches tenues, et drapeaux d'état envoyés avec elles sur le réseau.
-  const KEY = { left: 1, right: 2, down: 4, jump: 8, up: 32 };
+  // run : courir (Maj, ou tenir la flèche sur l'écran tactile), envoyé avec les autres touches.
+  const KEY = { left: 1, right: 2, down: 4, jump: 8, up: 32, run: 16384 };
   // carry : une paire de skis louée sur le dos (le guichet du Pied des pistes), pour que ceux qui arrivent après la voient.
   const FLAG = { ground: 16, climb: 64, sit: 128, dance: 256, ski: 2048, luge: 4096, carry: 8192 };
   // Faim et soif : le niveau de fatigue (0 en forme, 3 épuisé) voyage sur deux bits des drapeaux (512 et 1024),
@@ -530,7 +532,8 @@
       } else body.vx -= Math.sign(body.vx) * Math.min(Math.abs(body.vx), 30 * dt);
     } else {
       const blow = map.wind ? map.wind(body.x, body.y, t) : 0;
-      const target = (uphill ? 0 : dir) * WALK * (body.pace || 1) * (body.boost || 1) * (body.ground?.stairs ? pace(body.ground) : 1) + (dir || !body.ground ? blow : Math.sign(blow) * Math.max(0, Math.abs(blow) - 100) * 0.5);
+      const running = body.k & KEY.run && body.ground && !body.ground.stairs && !body.gear ? RUN : 1;
+      const target = (uphill ? 0 : dir) * WALK * running * (body.pace || 1) * (body.boost || 1) * (body.ground?.stairs ? pace(body.ground) : 1) + (dir || !body.ground ? blow : Math.sign(blow) * Math.max(0, Math.abs(blow) - 100) * 0.5);
       const accel = body.ground ? ACCEL : AIR_ACCEL;
       // En l'air, on garde l'élan d'un toboggan ou d'un jet tant qu'on va dans le même sens.
       const keep = !body.ground && Math.abs(body.vx) > WALK && Math.sign(body.vx) === (dir || Math.sign(body.vx));
@@ -692,5 +695,5 @@
     while (left > 1e-6) { step(body, map, Math.min(STEP, left)); left -= STEP; }
   }
 
-  window.WorldPhysics = { STEP, KEY, FLAG, TIRED_SHIFT, PACE, JUMP_PACE, WALK, JUMP, GEAR, CRASH_T, create, step, advance, surfaceY, waterAt };
+  window.WorldPhysics = { STEP, KEY, FLAG, TIRED_SHIFT, PACE, JUMP_PACE, WALK, RUN, JUMP, GEAR, CRASH_T, create, step, advance, surfaceY, waterAt };
 })();

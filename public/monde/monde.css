@@ -178,7 +178,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-gestes span { font-size: 24px; line-height: 1; }
 .monde-gestes small { color: var(--muted); font-size: 10px; font-weight: 800; }
 /* Le choix de la danse, au-dessus du bouton Danser : la danse choisie est entourée. */
-.monde-danses { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; }
+.monde-danses { grid-template-columns: repeat(6, auto); grid-auto-flow: row; grid-auto-columns: auto; }
 .monde-danses .monde-danses-close { width: 26px; align-self: start; height: 26px; color: var(--muted); font-size: 13px; }
 .monde-danses button[hidden] { display: none; }
 .monde-danses button[aria-pressed="true"] { border-color: rgba(141, 92, 255, .8); background: rgba(141, 92, 255, .22); }

@@ -121,6 +121,7 @@
     receipt: loadReceipt(),  // mon verre en cours (payé ou offert) : reprend sa place dans ma main partout
     gifts: new Map(),        // verres offerts pas encore remis (l'autre était parti) : id → { r, until, name }
     clinks: [],              // verres qui trinquent (éclat et « Tchin ! »)
+    dust: [],                // la poussière des pas (kickDust)
     fx: [],                  // effets de la cabine du DJ en cours : { fx, at, until, seconds, seed }
     action: "",              // bouton du moment : KafBar ou trinquer
     partner: null,
@@ -240,7 +241,7 @@
     const body = person.body;
     const beforeX = body.x + person.offsetX;
     const beforeY = body.y + person.offsetY;
-    Object.assign(body, { x: s.x, y: s.y, vx: s.vx, vy: s.vy, d: s.d, k: s.k & (KEY.left | KEY.right | KEY.down | KEY.jump | KEY.up) });
+    Object.assign(body, { x: s.x, y: s.y, vx: s.vx, vy: s.vy, d: s.d, k: s.k & (KEY.left | KEY.right | KEY.down | KEY.jump | KEY.up | KEY.run) });
     body.jumpHeld = Boolean(s.k & KEY.jump);
     body.downHeld = Boolean(s.k & KEY.down);
     body.upHeld = Boolean(s.k & KEY.up);
@@ -353,6 +354,7 @@
     world.mapId = mapId;
     world.map = Maps[mapId];
     world.clinks = [];
+    world.dust = [];
     world.fx = [];
     Chat.reset();
     Bar.close();
@@ -846,6 +848,7 @@
     ArrowRight: KEY.right, KeyD: KEY.right,
     ArrowDown: KEY.down, KeyS: KEY.down,
     ArrowUp: KEY.up, KeyW: KEY.up, KeyZ: KEY.up, Space: KEY.jump,
+    ShiftLeft: KEY.run, ShiftRight: KEY.run,
   };
   const typing = () => document.activeElement === $("#mondeInput");
 
@@ -876,16 +879,24 @@
   for (const button of document.querySelectorAll("#mondeMove [data-key]")) {
     const bit = KEY[button.dataset.key];
     const fingers = new Set();
+    // ← / → : deux appuis rapprochés (le second tenu) font courir, comme Maj au clavier.
+    const sideways = bit === KEY.left || bit === KEY.right;
+    let liftedAt = 0;
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       fingers.add(event.pointerId);
       world.keys |= bit;
+      if (sideways && performance.now() - liftedAt < 320) world.keys |= KEY.run;
       button.classList.add("is-held");
     });
     const lift = (event) => {
       fingers.delete(event.pointerId);
       if (fingers.size) return;
       world.keys &= ~bit;
+      if (sideways) {
+        liftedAt = performance.now();
+        if (!(world.keys & (KEY.left | KEY.right))) world.keys &= ~KEY.run;
+      }
       button.classList.remove("is-held");
     };
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, lift);
@@ -1274,14 +1285,70 @@
       }
       gaze(person, dt, now);
       listen(person);
+      kickDust(person, now);
       if (person.emote && emoteOver(person, now)) person.emote = null;
       if (person.gesture && now > person.gesture.until) person.gesture = null;
       if (person.sound && now > person.sound.until) person.sound = null;
       if (person.bubbles.length) person.bubbles = person.bubbles.filter((bubble) => bubble.until > now);
     }
     const loading = (world.map.art && !world.map.artLoaded) || (world.arriving && now - world.arriving < ARRIVE_MS);
-    world.fade = world.leaving ? Math.max(0, world.fade - dt * 3.2) : loading ? 0 : Math.min(1, world.fade + dt * 2.6);
+    world.fade = world.leaving ? Math.max(0, world.fade - dt * 4.2) : loading ? 0 : Math.min(1, world.fade + dt * 3.4);
     ears();
+  }
+
+  // ---------- La poussière des pas ----------
+  // De petits nuages sous les pieds : en démarrant, en faisant demi-tour, en courant (un nuage tous les DUST_RUN s) et
+  // en atterrissant fort. Pas dans l'eau, ni sur une échelle, ni à skis (la neige a ses gerbes), ni assis.
+  const DUST_RUN = 0.16;
+  const DUST_MS = 520;
+  function puffDust(person, x, n, spread, power, now) {
+    const y = person.body.y + (person.offsetY || 0);
+    const size = person.depthScale || world.map.depth?.(null, person.body) || 1;
+    for (let i = 0; i < n; i += 1) {
+      const side = n === 1 ? -person.body.d : i % 2 ? 1 : -1;
+      world.dust.push({ x: x + side * Math.random() * spread * size, y: y - 2, vx: side * (30 + Math.random() * 50) * power * size, vy: -(18 + Math.random() * 30) * power * size, r: (5 + Math.random() * 4) * size, at: now + i * 18 });
+    }
+    if (world.dust.length > 160) world.dust.splice(0, world.dust.length - 160);
+  }
+  function kickDust(person, now) {
+    const { body, anim } = person;
+    const x = body.x + (person.offsetX || 0);
+    const grounded = Boolean(body.ground) && !body.swim && !body.climb && !body.sit && !(body.gear && body.ground.glide) && !body.hover;
+    const was = anim.dust || (anim.dust = { vx: body.vx, landed: body.landed, runAt: 0 });
+    if (grounded && body.landed !== was.landed && (body.landSpeed || 0) > 620) puffDust(person, x, 6, 10, Math.min(1.6, (body.landSpeed || 0) / 900), now);
+    was.landed = body.landed;
+    if (grounded) {
+      const speed = Math.abs(body.vx);
+      // Démarrage franc, ou demi-tour : le pied pousse.
+      if ((Math.abs(was.vx) < 40 && speed > 120) || (Math.sign(was.vx) !== Math.sign(body.vx) && Math.abs(was.vx) > 160 && speed > 40)) puffDust(person, x - Math.sign(body.vx) * 6, 2, 6, 0.8, now);
+      // En courant : un petit nuage derrière, à chaque foulée.
+      if (speed > window.WorldPhysics.WALK * 1.2 && now - was.runAt > DUST_RUN * 1000) {
+        was.runAt = now;
+        puffDust(person, x - Math.sign(body.vx) * 10, 1, 4, 0.6, now);
+      }
+    }
+    was.vx = body.vx;
+  }
+  function drawDust(ctx, now) {
+    if (!world.dust.length) return;
+    world.dust = world.dust.filter((d) => now - d.at < DUST_MS);
+    ctx.save();
+    for (const d of world.dust) {
+      const age = (now - d.at) / 1000;
+      if (age < 0) continue;
+      const k = age / (DUST_MS / 1000);
+      const x = d.x + d.vx * age * (1 - k * 0.5);
+      const y = d.y + d.vy * age * (1 - k * 0.6);
+      ctx.globalAlpha = 0.85 * (1 - k * k);
+      ctx.fillStyle = "#f3ece2";
+      ctx.strokeStyle = "rgba(31, 18, 38, .5)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(x, y, d.r * (0.7 + k * 0.9), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // ---------- Son ----------
@@ -1538,7 +1605,10 @@
     if (!world.panning) return;
     const me = world.me;
     const max = Math.max(0, (world.cssW || 0) - (world.viewW || 0));
-    const target = me ? clamp((me.body.x + (me.offsetX || 0)) * world.scale - world.viewW / 2, 0, max) : max / 2;
+    // Elle regarde un peu devant, dans le sens de la marche (lead, lissé : pas de saut à chaque demi-tour).
+    const moving = me && Math.abs(me.body.vx) > 60 ? Math.sign(me.body.vx) : 0;
+    world.lead = (world.lead || 0) + (moving * world.viewW * 0.14 - (world.lead || 0)) * 0.04;
+    const target = me ? clamp((me.body.x + (me.offsetX || 0)) * world.scale - world.viewW / 2 + world.lead, 0, max) : max / 2;
     // Un grand saut (changement de lieu, téléportation) : on y va d'un coup plutôt que de balayer tout le décor.
     if (snap || !Number.isFinite(world.panX) || Math.abs(target - world.panX) > world.viewW * 0.75) world.panX = target;
     else world.panX += (target - world.panX) * 0.14;
@@ -1634,6 +1704,7 @@
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
+    drawDust(ctx, now);
 
     // Les lumières de la carte (vitres, arche, néons…) sont peintes à la fin, par-dessus tout : les
     // persos passeraient dessous et auraient l'air transparents devant. Le soir, on les dessine donc
@@ -2112,7 +2183,7 @@
     // danse directement, sans menu. Sur téléphone, les danses sont déjà affichées dans le panneau.
     const Dances = window.WorldPersos?.DANCES;
     if (Dances) {
-      const ICONS = ["✨", "🤖", "🪩", "⚡"];
+      const ICONS = ["✨", "🤖", "🪩", "⚡", "🌀", "🌙", "🤘", "💃", "🐇", "🌊", "🍭", "🎎"];
       const danceMenu = document.createElement("div");
       danceMenu.className = "monde-emotes monde-gestes monde-danses monde-panel";
       danceMenu.setAttribute("role", "group");
