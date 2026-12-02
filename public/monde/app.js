@@ -248,6 +248,9 @@
     body.climb = Boolean(s.k & FLAG.climb);
     body.sit = Boolean(s.k & FLAG.sit);
     body.dance = Boolean(s.k & FLAG.dance);
+    // Ce qu'il dit de sa danse : la physique d'ici l'arrêterait s'il n'a pas encore de sol sous les pieds (il arrive
+    // pendant mon fondu, le sol n'est pas retrouvé tout de suite) ; on la lui rend dès qu'il est posé (frame).
+    person.netDance = body.dance;
     // À skis ou en luge (physics.js, glide) : posé par la carte chez lui, il glisse ici aussi.
     body.gear = s.k & FLAG.ski ? "ski" : s.k & FLAG.luge ? "luge" : null;
     // Des skis loués sur le dos (maps/pistes.js) : ceux qui arrivent après les voient aussi.
@@ -338,6 +341,8 @@
     return best !== null && best < start.y ? { ...start, y: best - 2 } : start;
   }
 
+  // Les touches qui arrêtent une danse (physics.js) : un pas, un saut, ↑ ou ↓.
+  const DANCE_STOP = KEY.left | KEY.right | KEY.jump | KEY.up | KEY.down;
   function stateOf(body) {
     return { x: Math.round(body.x * 10) / 10, y: Math.round(body.y * 10) / 10, vx: Math.round(body.vx), vy: Math.round(body.vy), d: body.d, k: body.k | (body.ground ? FLAG.ground : 0) | (body.climb ? FLAG.climb : 0) | (body.sit ? FLAG.sit : 0) | (body.dance ? FLAG.dance : 0) | ((body.tier || 0) << TIRED_SHIFT) | (body.gear === "ski" ? FLAG.ski : body.gear === "luge" ? FLAG.luge : 0) | (body.carry ? FLAG.carry : 0) };
   }
@@ -1343,6 +1348,10 @@
           person.body.prevX = person.body.x;
           person.body.prevY = person.body.y;
           step(person.body, world.map);
+          // Il danse chez lui et ne bouge pas : il danse ici aussi, même si la physique l'a arrêté le temps de
+          // retrouver le sol (sinon ceux qui arrivent ne le voyaient pas danser tant qu'il ne renvoyait rien).
+          const body = person.body;
+          if (!person.isMe && person.netDance && !body.dance && body.ground && !body.sit && !body.swim && !(body.k & DANCE_STOP)) body.dance = true;
         }
         // En partant, on reste figé pendant le fondu.
         if (!world.people.has(world.me.id) && !world.leaving) {
