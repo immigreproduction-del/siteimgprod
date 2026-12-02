@@ -2411,26 +2411,29 @@
   //    la main qui gratte quatre fois par temps ; puis le moulinet du bras.
   function headbang(c) {
     const p = pose0();
-    p.face = 6;
+    // La tête plonge d'un coup sec sur le temps et remonte plus lentement ; le corps suit à peine, les genoux rebondissent.
+    const nodOf = (v) => { const k = frac(v); return k < 0.18 ? Math.sin((k / 0.18) * Math.PI / 2) : Math.cos(((k - 0.18) / 0.82) * Math.PI / 2) ** 2; };
     if (c < 4) {
-      const hit = Math.exp(-frac(c * 2) * 7);
-      p.hit = hit;
-      p.head = 0.7 * hit; p.rot = 0.08 + 0.32 * hit; p.sy = 1 - 0.08 * hit; p.dy = 3 * hit;
-      p.legs = [-0.5, 0.6 + 0.4 * hit, 0.5, 0.6 + 0.4 * hit];
-      p.arms = [-2.6 + 0.7 * hit, 0.35, 2.7 - 0.7 * hit, -0.35];
+      // Les cornes du diable levées bien haut (la main de devant), qui cognent avec la tête ; l'autre poing serré en bas.
+      const nod = nodOf(c);
+      p.hit = nod > 0.85 ? nod : 0;
+      p.head = 0.55 * nod; p.rot = 0.04 + 0.16 * nod; p.dy = 2.5 * nod;
+      p.legs = [-0.4, 0.35 + 0.45 * nod, 0.4, 0.35 + 0.45 * nod];
+      p.arms = [-0.35, 0.9, 2.55 + 0.35 * nod, -0.25 - 0.3 * nod];
     } else if (c < 6) {
+      // La guitare imaginaire : en fente, la main de derrière sur le manche, celle de devant gratte ; la tête sur le temps.
+      const nod = nodOf(c);
       const strum = Math.sin(c * TAU * 4);
-      const nod = Math.exp(-frac(c) * 5);
-      p.face = 8;
-      p.legs = [-0.45, 0.25, 0.55, 0.95]; p.rot = 0.14 + 0.08 * nod; p.head = 0.35 * nod; p.dy = 2;
-      p.arms = [1.25, 0.35, 0.55, -1.0 + strum * 0.6];
-      p.hit = nod > 0.8 ? nod : 0;
+      p.hit = nod > 0.85 ? nod : 0;
+      p.legs = [-0.45, 0.2, 0.55, 0.85]; p.rot = 0.08 + 0.1 * nod; p.head = 0.4 * nod; p.dy = 2;
+      p.arms = [1.15, 0.45, 0.5, -0.9 + strum * 0.55];
     } else {
-      // Le moulinet : le bras de devant fait un tour et demi par temps.
-      const turn = ((c - 6) * TAU * 1.5) % TAU;
-      p.legs = [-0.5, 0.5, 0.5, 0.5]; p.rot = 0.25; p.head = 0.3; p.dy = 3;
-      p.arms = [-0.9, 0.3, Math.PI - turn, 0];
-      p.hit = turn < 0.6 ? 1 - turn / 0.6 : 0;
+      // Le final en double temps : les deux mains en cornes, la tête qui plonge deux fois par temps.
+      const nod = nodOf(c * 2);
+      p.hit = nod > 0.85 ? nod : 0;
+      p.head = 0.6 * nod; p.rot = 0.06 + 0.18 * nod; p.dy = 3 * nod;
+      p.legs = [-0.5, 0.45 + 0.4 * nod, 0.5, 0.45 + 0.4 * nod];
+      p.arms = [-2.5 - 0.3 * nod, 0.3, 2.5 + 0.3 * nod, -0.3];
     }
     return p;
   }
@@ -2456,28 +2459,17 @@
   //    sous lui en l'air, s'étire au plus haut, s'écrase à l'atterrissage ; d'avant en arrière avec les mains en oreilles,
   //    puis un demi-tour à chaque saut, les pattes devant.
   function sautille(c) {
+    // La version d'avant : de petits bonds sur chaque temps, les bras qui montent à chaque bond et retombent à
+    // l'atterrissage, les jambes de la danse de base (disco) ; l'œuf garde ses pieds serrés qui se lèvent (feet).
+    const b = c * TAU;
+    const h = Math.abs(Math.sin(b / 2));
     const p = pose0();
-    p.face = 1;
-    const n = Math.floor(c), k = frac(c);
-    const q = seg(k, 0.18, 0.88);
-    const air = k > 0.18 && k < 0.88;
-    const h = air ? 4 * q * (1 - q) : 0;
-    p.dy = -17 * h;
-    // Écrasé avant de partir et en retombant, étiré en montant.
-    const crouch = air ? 0 : k <= 0.18 ? Math.sin(Math.PI * k / 0.18) : Math.sin(Math.PI * (k - 0.88) / 0.12);
-    p.sy = air ? 1 + 0.09 * (1 - q) * (q < 0.5 ? 1 : 0) : 1 - 0.14 * crouch;
-    p.sx = air ? 1 : 1 + 0.1 * crouch;
-    p.land = !air && k > 0.88;
-    p.legs = air ? [0.25, 1.4 * h + 0.3, 0.35, 1.4 * h + 0.3] : [-0.04, 0.8 * crouch, 0.04, 0.8 * crouch];
-    const flop = air ? Math.sin(q * Math.PI) * 0.5 : 0;
-    if (c < 4) {
-      p.dx = (n % 2 ? 1 - soft(q) : soft(q)) * 10 - 5;
-      p.arms = [ARM.bunny[0], ARM.bunny[1] + flop, ARM.bunny[2], ARM.bunny[3] - flop];
-    } else {
-      // Un demi-tour par saut : retourné au plus haut.
-      p.sx *= Math.cos(Math.PI * ((n % 2) + soft(q)));
-      p.arms = [ARM.paws[0] + flop * 0.4, ARM.paws[1], ARM.paws[2] + flop * 0.4, ARM.paws[3]];
-    }
+    p.dy = -h * 13;
+    p.sy = 1 + (h > 0.7 ? 0.05 : -0.08 * (1 - h));
+    p.sx = 1 + (h < 0.3 ? 0.07 : 0);
+    p.arms = [-0.45 - 2.2 * h, 0.35 * h, 0.45 + 2.2 * h, -0.35 * h];
+    p.legs = null;
+    p.feet = { x: 6, lift: h * 5 };
     return p;
   }
   // 9. La vague : liquide. Une onde part des pieds et monte : les genoux, puis les hanches, le buste, le bras de
@@ -2556,7 +2548,7 @@
     { base: 0, tempo: 0.9, len: 8, fx: "glide", move: moonwalk },
     { base: 3, tempo: 1, len: 8, fx: "bolt", move: headbang },
     { base: 0, tempo: 0.7, len: 8, fx: "heart", move: chaloupe },
-    { base: 3, tempo: 1, len: 8, fx: "hop", move: sautille },
+    { base: 2, tempo: 1, len: 8, fx: "", move: sautille },
     { base: 0, tempo: 0.85, len: 8, fx: "ripple", move: vague },
     { base: 2, tempo: 1.1, len: 8, fx: "confetti", move: twist },
     { base: 3, tempo: 1, len: 8, fx: "sweat", move: pantin },
@@ -2710,7 +2702,6 @@
       : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.16, 0.36, 0.55][person.tier] + Math.sin(time * 1.7) * 0.04 * person.tier + (person.tier === 3 ? Math.sin(time * 23) * 0.02 : 0) : 0);
 
     let emote = person.emote && now < person.emote.until ? person.emote.e : -1;
-    if (emote < 0 && pose === "dance") emote = danceFace(look?.dn | 0, now);
     const emoteAge = person.emote ? (now - person.emote.at) / 1000 : 0;
     const laughBounce = emote === 1 ? Math.abs(Math.sin(time * 14)) * 2 : 0;
     const shake = emote === 6 ? Math.sin(time * 50) * 0.8 : 0;
@@ -2775,6 +2766,7 @@
       else if (pose === "swim") { fx = side * 7 - turn * 3; lift = 3 + Math.sin(time * 11 + other) * 3; }
       else if (pose === "sit") { fx = side * 5 + turn * 11; lift = 5; }
       else if (pose === "slide") { fx = side * 6 + turn * 10; lift = 4; }
+      else if (pose === "dance" && (look?.dn | 0) >= 4 && poseAt(look.dn | 0, beatMs(beat))?.feet) { const f = poseAt(look.dn | 0, beatMs(beat)).feet; fx = side * f.x; lift = f.lift; }
       else if (pose === "dance" && danceLegs(look?.dn | 0, beat)) {
         // Les jambes de la chorégraphie (CHOREO) : la hanche écarte le pied vers l'avant ou l'arrière, le genou plié le lève.
         const legs = danceLegs(look.dn | 0, beat);
