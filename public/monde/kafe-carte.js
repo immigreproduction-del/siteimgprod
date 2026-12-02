@@ -687,7 +687,173 @@
     crumbs(ctx, -2, -2, "#5e2e18", level);
   }
 
-  const PASTRY = { croissant, cookie, muffin, fraisier, fondant };
+  // ---------- Les douceurs de Noël (bar.js, kafevitrine.noel) ----------
+
+  // Bonhomme en pain d'épice, debout : la tête ronde, les bras et les jambes en boudins, le glaçage blanc en zigzag aux
+  // poignets et aux chevilles, deux boutons en sucre (rouge et vert), un sourire. On commence par la tête, forcément.
+  function painEpice(ctx, s, level) {
+    const t = clock();
+    ctx.save();
+    bite(ctx, level, [[0, -21.6, 3.8], [-2.6, -18.6, 3.4], [3.2, -18.4, 3.4]]);
+    const DOUGH = "#b8692e";
+    ctx.beginPath();
+    ctx.arc(0, -17.4, 4.2, 0, TAU);
+    ctx.moveTo(-3.6, -13.6);
+    ctx.lineTo(-7.8, -12.4);
+    ctx.quadraticCurveTo(-9.6, -10.4, -7.4, -9.6);
+    ctx.lineTo(-3.8, -10.4);
+    ctx.lineTo(-4.8, -2.6);
+    ctx.quadraticCurveTo(-4.6, 0.2, -2.2, -0.4);
+    ctx.lineTo(0, -5);
+    ctx.lineTo(2.2, -0.4);
+    ctx.quadraticCurveTo(4.6, 0.2, 4.8, -2.6);
+    ctx.lineTo(3.8, -10.4);
+    ctx.lineTo(7.4, -9.6);
+    ctx.quadraticCurveTo(9.6, -10.4, 7.8, -12.4);
+    ctx.lineTo(3.6, -13.6);
+    ctx.closePath();
+    ctx.fillStyle = DOUGH;
+    ctx.fill("nonzero");
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = LINE;
+    ctx.stroke();
+    // Le bord un peu plus cuit, le cœur plus clair.
+    ctx.fillStyle = "rgba(255, 205, 150, .28)";
+    ell(ctx, -1.2, -18.4, 2, 1.6);
+    ctx.fill();
+    // Le glaçage : des zigzags blancs aux poignets et aux chevilles.
+    ctx.strokeStyle = "#fffaf2";
+    ctx.lineWidth = 0.8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (const [x, y, dir] of [[-7.2, -12.2, 1], [7.2, -12.2, -1], [-3.6, -2.6, 1], [3.6, -2.6, -1]]) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + dir * 0.6, y + 0.9);
+      ctx.lineTo(x + dir * 1.2, y);
+      ctx.lineTo(x + dir * 1.8, y + 0.9);
+    }
+    ctx.stroke();
+    // Les yeux, le sourire en glaçage, les boutons en sucre.
+    ctx.fillStyle = LINE;
+    ell(ctx, -1.5, -18.2, 0.55, 0.65);
+    ctx.fill();
+    ell(ctx, 1.5, -18.2, 0.55, 0.65);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, -16.6, 1.7, 0.25, Math.PI - 0.25);
+    ctx.strokeStyle = "#fffaf2";
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    for (const [y, color] of [[-11.4, "#e0303e"], [-8.4, "#2f9a4e"]]) {
+      ell(ctx, 0, y, 1.05, 1);
+      paint(ctx, color, 0.6);
+    }
+    ctx.restore();
+    // Il sent bon : une pointe de cannelle qui brille, puis des miettes une fois entamé.
+    glint(ctx, 2.4, -19.6, 1.3, 2.7, 0.6 + Math.sin(t) * 0.01);
+    crumbs(ctx, 0, -6, "#a85e28", level);
+  }
+
+  // Part de bûche de Noël, sur son assiette : la tranche montre sa spirale (génoise et crème), l'écorce en chocolat
+  // striée à la fourchette, le sucre glace qui neige dessus, un champignon en meringue et un brin de houx qui brille.
+  function buche(ctx, s, level) {
+    plate(ctx);
+    ctx.save();
+    bite(ctx, level, [[7, -9.6, 3.4], [4, -11.6, 3.6], [0.4, -11.8, 3.8]]);
+    // L'écorce, de profil (un demi-rondin couché).
+    ctx.beginPath();
+    ctx.moveTo(-1, -1.6);
+    ctx.lineTo(8.4, -1.6);
+    ctx.quadraticCurveTo(10.4, -7, 8.4, -12.4);
+    ctx.lineTo(-1, -12.4);
+    ctx.closePath();
+    paint(ctx, "#5a2c16", 1.3);
+    ctx.strokeStyle = "#3a1a0a";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    for (const y of [-10.6, -8.2, -5.8, -3.6]) {
+      ctx.moveTo(0.2, y);
+      ctx.quadraticCurveTo(4.4, y - 0.8, 8.6, y + 0.2);
+    }
+    ctx.stroke();
+    // La tranche : la spirale de génoise et de crème.
+    ell(ctx, -1.6, -7, 5.4, 5.4);
+    paint(ctx, "#5a2c16", 1.3);
+    ell(ctx, -1.6, -7, 4.4, 4.4);
+    ctx.fillStyle = "#f2d18c";
+    ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i <= 40; i += 1) {
+      const a = i * 0.42;
+      const r = 0.3 + a * 0.3;
+      const x = -1.6 + Math.cos(a) * r;
+      const y = -7 + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "#fff4e0";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    // Le sucre glace sur le dessus.
+    ctx.fillStyle = "#ffffff";
+    for (const [x, y] of [[0.6, -12.8], [3, -12.7], [5.4, -12.9], [7.4, -12.5], [-3.6, -12.3], [-1.2, -12.6]]) ctx.fillRect(x, y, 0.8, 0.6);
+    ctx.restore();
+    // Le champignon en meringue, sur l'assiette.
+    ctx.beginPath();
+    ctx.rect(9.6, -3.6, 1.6, 2.4);
+    paint(ctx, "#fff6ea", 0.7);
+    ctx.beginPath();
+    ctx.arc(10.4, -3.6, 2, Math.PI, 0);
+    ctx.closePath();
+    paint(ctx, "#f4e2cc", 0.8);
+    // Le houx : deux feuilles et trois baies rouges.
+    for (const a of [-0.5, 0.5]) {
+      ctx.beginPath();
+      ctx.ellipse(3.6 + Math.sin(a) * 2.4, -13.6, 2.2, 0.9, a, 0, TAU);
+      paint(ctx, "#2f8a3e", 0.7);
+    }
+    for (const [x, y] of [[3, -14.4], [4.2, -14.6], [3.6, -15.4]]) {
+      ell(ctx, x, y, 0.75, 0.75);
+      paint(ctx, "#e0303e", 0.5);
+    }
+    glint(ctx, 4.2, -15.2, 1.3, 2.4, 0.2);
+    crumbs(ctx, 2, -3, "#5a2c16", level);
+  }
+
+  // Étoile à la cannelle : un sablé en étoile à cinq branches, debout, nappé de meringue blanche, et une perle argentée
+  // au milieu qui scintille. On la croque branche par branche.
+  function etoile(ctx, s, level) {
+    ctx.save();
+    bite(ctx, level, [[0, -19.6, 3.2], [7, -14.2, 3.2], [-7, -14.2, 3.2], [4.4, -4, 3.2]]);
+    const star = (R, r) => {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i += 1) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const rr = i % 2 ? r : R;
+        const x = Math.cos(a) * rr;
+        const y = -10.4 + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    };
+    star(9.6, 4.4);
+    ctx.lineJoin = "round";
+    paint(ctx, "#b7743a", 1.3);
+    star(8.2, 3.7);
+    ctx.fillStyle = "#fffaf4";
+    ctx.fill();
+    ctx.fillStyle = "rgba(200, 180, 210, .35)";
+    ctx.fillRect(-0.6, -14, 1.2, 6.4);
+    ell(ctx, 0, -10.4, 1.3, 1.3);
+    paint(ctx, "#d8dde8", 0.7);
+    ctx.restore();
+    glint(ctx, 0.3, -10.8, 1.8, 2, 0.5);
+    glint(ctx, -4.4, -13.4, 1.1, 2.9, 1.4);
+    crumbs(ctx, 0, -5, "#b7743a", level);
+  }
+
+  const PASTRY = { croissant, cookie, muffin, fraisier, fondant, "pain-epice": painEpice, buche, etoile };
   Art.defineDrinks({
     "cappu-pistache": { glass: "cappu", garnish: "pistache", band: "#8fcf5a", bits: "#6fb63e" },
     "cappu-vanille": { glass: "cappu", garnish: "vanille", band: "#f4d27a", bits: "#2a1408" },
@@ -701,6 +867,9 @@
     muffin: { glass: "pastry", kind: "muffin" },
     fraisier: { glass: "pastry", kind: "fraisier" },
     fondant: { glass: "pastry", kind: "fondant" },
+    "pain-epice": { glass: "pastry", kind: "pain-epice" },
+    buche: { glass: "pastry", kind: "buche" },
+    "etoile-cannelle": { glass: "pastry", kind: "etoile" },
   }, {
     cappu,
     choco,

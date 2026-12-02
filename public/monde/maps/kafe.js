@@ -8,7 +8,7 @@
    - ↓ devant le comptoir : la carte du Kafé (map.bar, menu « kafe » : kafé serré, trois cappuccinos, chocolat chaud,
      macchiato caramel, deux thés, payés en Kafpoints) ; la barista lâche ce qu'elle fait et le prépare à la
      machine. Assis sur le tabouret libre, aussi ;
-   - ↓ devant la vitrine : ses pâtisseries (menu « kafevitrine » : croissant, cookie, muffin, fraisier, fondant).
+   - ↓ devant la vitrine : ses pâtisseries (menu « kafevitrine » : croissant, cookie, muffin, fraisier, fondant ; à Noël, bonhomme pain d'épice, part de bûche, étoile à la cannelle).
      Tout se prend sur place et se tient en main comme un verre, rien ne va dans le sac (kafe-carte.js les dessine) ;
    - ↓ devant les clients (le poète, l'habitué), à côté du développeur sur la mezzanine, ou assis près du lecteur
      sur le canapé : ils répondent ;

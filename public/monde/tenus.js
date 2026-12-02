@@ -291,6 +291,9 @@
       // La myrtille du dessus qui roule un peu.
       dot(c, 1.5 + Math.sin(t * 1.7) * 0.8, -15.5, 0.9, "#4a3a9a");
     }),
+    "pain-epice": pastry("#b8692e", (c, level, t) => sparkle(c, 2, -19, 1.2 * pulse(t, 2.6), "#fff6e0")),
+    buche: pastry("#5a2c16", (c, level, t) => sparkle(c, 4, -15, 1.2 * pulse(t, 2.2), "#fff")),
+    "etoile-cannelle": pastry("#b7743a", (c, level, t) => sparkle(c, 0, -11, 1.3 * pulse(t, 1.9), "#fff")),
     fraisier: pastry("#fff6e8", (c, level, t) => sparkle(c, 2.5, -15, 1.3 * pulse(t, 2.3), "#fff")),
     fondant(c, level, t) {
       // Le cœur coulant qui s'échappe du fondant.

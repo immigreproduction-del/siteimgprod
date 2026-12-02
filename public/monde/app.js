@@ -1709,7 +1709,9 @@
     for (const person of dancers) {
       const near = dancers.filter((other) => other !== person && Math.abs(other.body.x - person.body.x) < TOGETHER && Math.abs(other.body.y - person.body.y) < 60).length;
       if (!near) continue;
-      const x = person.body.x + (person.offsetX || 0);
+      // Elle suit le danseur là où sa danse l'emmène (le moonwalk recule, le chaloupé va et vient).
+      const pose = (person.look?.dn | 0) >= 4 ? Art.dancePose?.(person.look.dn | 0, now) : null;
+      const x = person.body.x + (person.offsetX || 0) + (pose ? pose.dx * (person.body.d || 1) * (person.depthScale || 1) : 0);
       const y = person.body.y + (person.offsetY || 0);
       // Un éclat sur chaque temps (le même tempo que les danses), qui retombe aussitôt.
       const hit = Math.pow(Math.max(0, Math.cos(beat)), 6);

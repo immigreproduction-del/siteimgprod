@@ -27,7 +27,7 @@
     // Le Kafé Chez Kaf : ses boissons chaudes, puis ses pâtisseries (mangées sur place, en main).
     "cappu-pistache": { t: 22, f: 6 }, "cappu-vanille": { t: 22, f: 6 }, "cappu-noisette": { t: 22, f: 6 }, chocolat: { t: 20, f: 12 },
     macchiato: { t: 22, f: 6 }, "the-cannelle": { t: 35 }, "chocolat-noel": { t: 22, f: 14 },
-    croissant: { f: 22 }, cookie: { f: 16 }, muffin: { f: 24 }, fraisier: { f: 28, t: 4 }, fondant: { f: 30 },
+    croissant: { f: 22 }, cookie: { f: 16 }, muffin: { f: 24 }, fraisier: { f: 28, t: 4 }, fondant: { f: 30 }, "pain-epice": { f: 18 }, buche: { f: 30 }, "etoile-cannelle": { f: 12 },
     // Le saloon d'Armadillo.
     whisky: { t: 8 }, bourbon: { t: 10 }, rhum: { t: 8 }, moonshine: { t: 5 }, "biere-tiede": { t: 20 }, salsepareille: { t: 36 },
     ragout: { f: 50, t: 8 }, haricots: { f: 35 },

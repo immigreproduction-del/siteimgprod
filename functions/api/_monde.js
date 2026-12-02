@@ -44,6 +44,10 @@ export const DRINKS = Object.freeze([
   { id: "muffin", name: "Muffin", detail: "Myrtilles, et le dessus qui craque.", cost: 3, bar: "kafevitrine" },
   { id: "fraisier", name: "Part de fraisier", detail: "Fraises, crème, et une fraise sur le dessus.", cost: 4, bar: "kafevitrine" },
   { id: "fondant", name: "Fondant au chocolat", detail: "Le cœur coule. Toujours.", cost: 4, bar: "kafevitrine" },
+  // La vitrine à Noël seulement (public/monde/bar.js, noel).
+  { id: "pain-epice", name: "Bonhomme pain d'épice", detail: "Miel, cannelle, glaçage. On commence par la tête.", cost: 3, bar: "kafevitrine" },
+  { id: "buche", name: "Part de bûche", detail: "Chocolat, crème roulée, un champignon en meringue.", cost: 5, bar: "kafevitrine" },
+  { id: "etoile-cannelle", name: "Étoile à la cannelle", detail: "Un sablé en étoile, nappé de blanc.", cost: 2, bar: "kafevitrine" },
   // Le saloon d'Armadillo : ce qui se boit sec, ce qui se boit quand même, et de quoi tenir jusqu'à la gare.
   { id: "whisky", name: "Whisky d'Armadillo", detail: "Sec. Il n'y a pas de glace à cent lieues.", cost: 7, bar: "saloon" },
   { id: "bourbon", name: "Bourbon du Docteur", detail: "Médicinal, à ce qu'il dit. Il en prend beaucoup. Le double verre.", cost: 10, bar: "saloon" },
