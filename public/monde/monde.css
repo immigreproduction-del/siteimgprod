@@ -179,6 +179,18 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-gestes small { color: var(--muted); font-size: 10px; font-weight: 800; }
 /* Le choix de la danse, au-dessus du bouton Danser : la danse choisie est entourée. */
 .monde-danses { grid-template-columns: repeat(6, auto); grid-auto-flow: row; grid-auto-columns: auto; }
+.monde-wheel { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; background: rgba(10, 5, 18, .35); animation: monde-drop .14s ease-out; }
+.monde-wheel[hidden] { display: none; }
+.monde-wheel-ring { position: relative; width: 320px; height: 320px; border-radius: 50%; background: radial-gradient(circle, rgba(32, 18, 48, .96) 0 34%, rgba(32, 18, 48, .88) 35% 100%); box-shadow: 0 18px 50px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.monde-wheel-tabs { position: absolute; top: 50%; left: 50%; display: grid; gap: 4px; width: 104px; transform: translate(-50%, -50%); text-align: center; }
+.monde-wheel-tabs button { padding: 4px 6px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; background: rgba(255, 255, 255, .05); color: #e8e2f3; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.monde-wheel-tabs button[aria-pressed="true"] { border-color: rgba(255, 210, 62, .7); background: rgba(255, 210, 62, .16); color: #fff3c4; }
+.monde-wheel-tabs small { color: var(--muted); font-size: 10px; }
+.monde-wheel-item { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%; background: rgba(255, 255, 255, .06); cursor: pointer; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))); transition: transform .12s, background .12s; }
+.monde-wheel-item:hover, .monde-wheel-item:focus-visible { background: rgba(141, 92, 255, .3); transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1.18); }
+.monde-wheel-item[aria-pressed="true"] { border-color: rgba(141, 92, 255, .9); background: rgba(141, 92, 255, .25); }
+.monde-wheel-item canvas { width: 34px; height: 34px; }
+.monde-wheel-item span { font-size: 22px; line-height: 1; }
 .monde-danses .monde-danses-close { width: 26px; align-self: start; height: 26px; color: var(--muted); font-size: 13px; }
 .monde-danses button[hidden] { display: none; }
 .monde-danses button[aria-pressed="true"] { border-color: rgba(141, 92, 255, .8); background: rgba(141, 92, 255, .22); }

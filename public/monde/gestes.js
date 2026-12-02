@@ -17,6 +17,9 @@
     { id: "fart", label: "Prout", tag: "Prout", short: "💨", sound: "prout", ms: 2300, to: "pète au nez de" },
     // Le serveur accepte 8 gestes (GESTURES.count, bot/online/src/world.js). Les places 5 et 6 (check et câlin, retirés :
     // ils ne changeaient rien aux autres) restent vides : un vieux client qui les envoie n'est pas vu.
+    , ,
+    // 7. Le salut : la main au front, bien droit.
+    { id: "salute", label: "Salut", tag: "Salut", short: "🫡", sound: "pop", ms: 1800, to: "salue" },
   ];
   const easeOutBack = (u) => 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

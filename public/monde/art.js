@@ -2351,8 +2351,28 @@
     return step ? step.move((now / 1000) * Math.PI * 4, body.d || 1) : null;
   }
 
+  /* Immobile depuis un moment (anim.still, de IDLE_FROM s jusqu'au dodo d'app.js à 30 s) : de temps en temps il s'étire,
+     tape du pied ou se dandine, chacun à son rythme (décalé d'après son id). Debout, les mains libres, rien d'autre en cours. */
+  const IDLE_FROM = 7;
+  const IDLE_TO = 29;
+  function idleMove(person, now) {
+    const { body, anim } = person;
+    const still = anim?.still || 0;
+    if (still < IDLE_FROM || still > IDLE_TO || !body.ground || body.sit || body.dance || body.swim || body.climb || person.drink || person.gesture || person.emote) return null;
+    let seed = 0;
+    for (const ch of String(person.id)) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
+    const cycle = 7 + (Math.abs(seed) % 5);
+    const u = (still + (Math.abs(seed) % 7)) % cycle;
+    const kind = Math.floor((still + (Math.abs(seed) % 7)) / cycle + Math.abs(seed)) % 3;
+    if (u > 1.6) return null;
+    const k = Math.sin((Math.PI * u) / 1.6);
+    if (kind === 0) return { sy: 1 + k * 0.09, sx: 1 - k * 0.05 };                       // il s'étire
+    if (kind === 1) return { dy: -Math.abs(Math.sin(u * 14)) * 2 * k, rot: (body.d || 1) * 0.03 * k };   // il tape du pied
+    return { rot: Math.sin(u * 7) * 0.07 * k };                                           // il se dandine
+  }
+
   function drawLeaning(ctx, person, x, y, now) {
-    const move = danceMove(person, now);
+    const move = danceMove(person, now) || idleMove(person, now);
     if (move) {
       ctx.save();
       ctx.translate(x + (move.dx || 0), y + (move.dy || 0));
@@ -2573,8 +2593,8 @@
       const holds = Boolean(drink) && side === holdSide;
       if (holds !== front) continue;
       // Coucou (smiley Sourire, gestes coucou et bisou) ou doigt d'honneur : le bras du devant se lève.
-      const raised = (emote === 0 || gesture === "wave" || gesture === "kiss" || gesture === "finger") && !holds && side === (turn >= 0 ? 1 : -1);
-      const wave = !raised ? 0 : gesture === "finger" ? -2.7 : gesture === "kiss" ? -1.6 : Math.sin(time * 12) * 0.4 - 2.75;
+      const raised = (emote === 0 || gesture === "wave" || gesture === "kiss" || gesture === "finger" || gesture === "salute") && !holds && side === (turn >= 0 ? 1 : -1);
+      const wave = !raised ? 0 : gesture === "finger" ? -2.7 : gesture === "kiss" ? -1.6 : gesture === "salute" ? -2.45 : Math.sin(time * 12) * 0.4 - 2.75;
       let angle;
       // Un angle négatif côté droit (positif côté gauche) écarte le bras du corps.
       const reach = pose === "climb" ? Math.sin(phase + (side > 0 ? 0 : Math.PI)) : 0;

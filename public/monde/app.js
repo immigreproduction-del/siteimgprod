@@ -1351,6 +1351,35 @@
     ctx.restore();
   }
 
+  // ---------- Danser ensemble ----------
+  // Deux qui dansent à moins de TOGETHER px l'un de l'autre (au sol) : une lueur colorée sous leurs pieds, qui change de
+  // couleur en rythme. Plus ils sont nombreux, plus elle est vive. (Le tempo est le même pour tous sur un écran : ils
+  // dansent déjà en mesure.)
+  const TOGETHER = 170;
+  function danceFloor(ctx, crowd, now) {
+    const dancers = crowd.filter((p) => p.body.dance && p.body.ground && !p.vanish);
+    if (dancers.length < 2) return;
+    const beat = now / 1000 * Math.PI * 4;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const person of dancers) {
+      const near = dancers.filter((other) => other !== person && Math.abs(other.body.x - person.body.x) < TOGETHER && Math.abs(other.body.y - person.body.y) < 60).length;
+      if (!near) continue;
+      const x = person.body.x + (person.offsetX || 0);
+      const y = person.body.y + (person.offsetY || 0);
+      const size = (person.depthScale || 1) * (26 + Math.min(4, near) * 5);
+      const hue = (Math.floor(now / 500) * 67 + 280) % 360;
+      const g = ctx.createRadialGradient(x, y, 2, x, y, size);
+      g.addColorStop(0, `hsla(${hue}, 95%, 65%, ${0.38 + Math.min(4, near) * 0.07 + Math.max(0, Math.cos(beat)) * 0.12})`);
+      g.addColorStop(1, `hsla(${hue}, 95%, 60%, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(x, y, size, size * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // ---------- Son ----------
 
   // Plus on est loin, moins on entend (soi-même : toujours plein pot).
@@ -1705,6 +1734,7 @@
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     drawDust(ctx, now);
+    danceFloor(ctx, crowd, now);
 
     // Les lumières de la carte (vitres, arche, néons…) sont peintes à la fin, par-dessus tout : les
     // persos passeraient dessous et auraient l'air transparents devant. Le soir, on les dessine donc
@@ -2298,12 +2328,96 @@
     }
     if (Board) Board.build($("#mondeBoard"), { onPlay: soundboard });
     else $("#mondeBoard").hidden = true;
+    buildWheel();
     document.addEventListener("keydown", (event) => {
       if (typing() || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.code === "KeyE") return toggleWheel();
       if (event.key === "0") return dance();
       const index = Number(event.key) - 1;
       if (index >= 0 && index < 9 && index < Art.EMOTES.length) emote(index);
     });
+  }
+
+  /* La roue d'expressions (touche E) : les smileys, les gestes et les danses autour d'un
+     cercle, au milieu de la scène, en trois onglets. Un clic lance, la roue se referme ; E ou Échap la referment. */
+  let wheel = null;
+  function buildWheel() {
+    const stage = $("#mondeCanvas")?.parentElement;
+    if (!stage) return;
+    const box = document.createElement("div");
+    box.className = "monde-wheel";
+    box.hidden = true;
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "Expressions");
+    const ring = document.createElement("div");
+    ring.className = "monde-wheel-ring";
+    const tabs = document.createElement("div");
+    tabs.className = "monde-wheel-tabs";
+    box.append(ring);
+    ring.append(tabs);
+    const DANCE_ICONS = ["✨", "🤖", "🪩", "⚡", "🌀", "🌙", "🤘", "💃", "🐇", "🌊", "🍭", "🎎"];
+    const sets = {
+      smileys: () => Art.EMOTES.map((item, index) => ({ label: item.label, draw: (c) => Art.drawEmoteIcon(c, index, 32, 32, 26), run: () => emote(index), key: index < 9 ? String(index + 1) : "" })),
+      gestes: () => (Gestes?.LIST || []).map((item, index) => item && { label: item.label, text: item.short, run: () => gesture(index) }).filter(Boolean),
+      danses: () => (window.WorldPersos?.DANCES || []).map((item, index) => ({ label: item.label, text: DANCE_ICONS[index] || "♪", run: () => window.WorldPoses.dance(index), on: (world.look.dn | 0) === index && world.me?.body?.dance })),
+    };
+    const names = { smileys: "Smileys", gestes: "Gestes", danses: "Danses" };
+    let current = "smileys";
+    const fill = () => {
+      ring.querySelectorAll(".monde-wheel-item").forEach((el) => el.remove());
+      const items = sets[current]();
+      items.forEach((item, i) => {
+        const angle = (i / items.length) * Math.PI * 2 - Math.PI / 2;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "monde-wheel-item";
+        button.title = item.key ? `${item.label} (${item.key})` : item.label;
+        button.setAttribute("aria-label", item.label);
+        if (item.on) button.setAttribute("aria-pressed", "true");
+        button.style.setProperty("--x", `${Math.cos(angle) * 118}px`);
+        button.style.setProperty("--y", `${Math.sin(angle) * 118}px`);
+        if (item.draw) {
+          const c = document.createElement("canvas");
+          c.width = 64;
+          c.height = 64;
+          item.draw(c.getContext("2d"));
+          button.append(c);
+        } else {
+          const span = document.createElement("span");
+          span.textContent = item.text;
+          button.append(span);
+        }
+        button.addEventListener("click", () => { item.run(); show(false); });
+        // Son nom au milieu de la roue, tant qu'on le survole.
+        button.addEventListener("pointerenter", () => { hint.textContent = item.key ? `${item.label} · ${item.key}` : item.label; });
+        button.addEventListener("pointerleave", () => { hint.textContent = HINT; });
+        ring.append(button);
+      });
+      tabs.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.set === current)));
+    };
+    for (const id of Object.keys(sets)) {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.dataset.set = id;
+      tab.textContent = names[id];
+      tab.addEventListener("click", () => { current = id; fill(); });
+      tabs.append(tab);
+    }
+    const HINT = "E pour fermer";
+    const hint = document.createElement("small");
+    hint.textContent = HINT;
+    tabs.append(hint);
+    const show = (open) => {
+      if (open) fill();
+      box.hidden = !open;
+    };
+    box.addEventListener("pointerdown", (event) => { if (event.target === box) show(false); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !box.hidden) show(false); });
+    stage.append(box);
+    wheel = { show, open: () => !box.hidden };
+  }
+  function toggleWheel() {
+    if (wheel) wheel.show(!wheel.open());
   }
 
   // Apparence, en onglets : perso et couleur, yeux et cils, oreilles, nez, queue (chacun avec sa couleur),
