@@ -1081,6 +1081,141 @@
     icon.fill();
   }
 
+  // ---------- Les effets de chaque danse ----------
+  // Chaque chorégraphie a son petit effet (art.js, CHOREO, fx), calculé d'après l'heure (rien à garder) : tout le monde
+  // voit le même. sparkle : des étincelles qui tournent ; glide : des étoiles sous les pieds qui glissent ; bolt : des
+  // éclairs sur les coups de tête ; heart : des cœurs qui montent ; hop : un petit nuage à chaque atterrissage ;
+  // ripple : des ronds sous les pieds ; confetti : des confettis sur le saut ; sweat : des gouttes de sueur.
+  function star4(ctx, x, y, s) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - s);
+    ctx.quadraticCurveTo(x, y, x + s, y);
+    ctx.quadraticCurveTo(x, y, x, y + s);
+    ctx.quadraticCurveTo(x, y, x - s, y);
+    ctx.quadraticCurveTo(x, y, x, y - s);
+    ctx.fill();
+  }
+  function drawDanceFx(ctx, crowd, now) {
+    ctx.save();
+    for (const person of crowd) {
+      const dn = person.look?.dn | 0;
+      if (dn < 4 || !person.body.dance || !person.body.ground || person.vanish) continue;
+      const pose = Art.dancePose?.(dn, now);
+      if (!pose) continue;
+      const size = person.depthScale || 1;
+      const d = person.body.d || 1;
+      const x = person.body.x + (person.offsetX || 0) + pose.dx * d * size;
+      const feet = person.body.y + (person.offsetY || 0);
+      const tall = (Art.topOf?.(person) || 60) * size;
+      const c = pose.count;
+      const t = now / 1000;
+      switch (pose.fx) {
+        case "sparkle":
+          for (let i = 0; i < 5; i += 1) {
+            const k = (t * 0.45 + i / 5) % 1;
+            const a = k * Math.PI * 4 + i;
+            ctx.globalAlpha = Math.sin(Math.PI * k) * 0.95;
+            ctx.fillStyle = i % 2 ? "#fff3b0" : "#ffffff";
+            star4(ctx, x + Math.cos(a) * 24 * size, feet - tall * (0.1 + 0.9 * k), (2.5 + 2 * Math.sin(t * 9 + i)) * size);
+          }
+          break;
+        case "glide":
+          if (c < 4) for (let i = 0; i < 3; i += 1) {
+            const k = (t * 1.6 + i / 3) % 1;
+            ctx.globalAlpha = (1 - k) * 0.9;
+            ctx.fillStyle = "#e9f3ff";
+            star4(ctx, x + d * (8 + k * 26) * size, feet - 2 - k * 4, (3 - k * 2) * size);
+          }
+          break;
+        case "bolt": {
+          const hit = pose.hit || 0;
+          if (hit < 0.4) break;
+          ctx.globalAlpha = hit;
+          ctx.fillStyle = "#ffe14a";
+          ctx.strokeStyle = "#3a2410";
+          ctx.lineWidth = 1.2;
+          for (const side of [-1, 1]) {
+            const bx = x + side * 18 * size, by = feet - tall * 0.95;
+            ctx.beginPath();
+            ctx.moveTo(bx, by - 8 * size);
+            ctx.lineTo(bx + side * 5 * size, by - 1 * size);
+            ctx.lineTo(bx + side * 1 * size, by - 1 * size);
+            ctx.lineTo(bx + side * 6 * size, by + 7 * size);
+            ctx.lineTo(bx - side * 2 * size, by + 0.5 * size);
+            ctx.lineTo(bx + side * 1.5 * size, by + 0.5 * size);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          break;
+        }
+        case "heart":
+          for (let i = 0; i < 3; i += 1) {
+            const k = (t * 0.35 + i / 3) % 1;
+            ctx.globalAlpha = Math.sin(Math.PI * k) * 0.9;
+            ctx.fillStyle = i % 2 ? "#ff5f9e" : "#ff8fc0";
+            Art.heart(ctx, x + Math.sin(k * 6 + i * 2) * 14 * size + (i - 1) * 8 * size, feet - tall * (0.6 + k * 0.8), (6 + i) * size);
+            ctx.fill();
+          }
+          break;
+        case "hop": {
+          // Juste à l'atterrissage : deux petits nuages qui s'écartent.
+          const since = (c % 1) * 500 / ((pose.tempo || 1));
+          const k = Math.min(1, since / 260);
+          if (k >= 1) break;
+          ctx.globalAlpha = (1 - k) * 0.8;
+          ctx.fillStyle = "#f3ece2";
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.arc(x + side * (8 + k * 14) * size, feet - 3 - k * 3, (4 + k * 3) * size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          break;
+        }
+        case "ripple":
+          ctx.strokeStyle = "#8fe3ff";
+          ctx.lineWidth = 1.6;
+          for (let i = 0; i < 2; i += 1) {
+            const k = (t * 0.7 + i / 2) % 1;
+            ctx.globalAlpha = (1 - k) * 0.8;
+            ctx.beginPath();
+            ctx.ellipse(x, feet, (8 + k * 30) * size, (2 + k * 6) * size, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          break;
+        case "confetti":
+          if (c > 7 && c < 7.95) {
+            const k = (c - 7) / 0.95;
+            for (let i = 0; i < 12; i += 1) {
+              const a = (i / 12) * Math.PI * 2 + i;
+              ctx.globalAlpha = 1 - k;
+              ctx.fillStyle = ["#ff5f9e", "#ffe14a", "#5fd3ff", "#8dff7a"][i % 4];
+              const px = x + Math.cos(a) * 30 * k * size;
+              const py = feet - tall * 1.05 + (Math.sin(a) * 18 * k + 40 * k * k) * size;
+              ctx.save();
+              ctx.translate(px, py);
+              ctx.rotate(k * 8 + i);
+              ctx.fillRect(-2 * size, -1 * size, 4 * size, 2 * size);
+              ctx.restore();
+            }
+          }
+          break;
+        case "sweat":
+          for (let i = 0; i < 2; i += 1) {
+            const k = (t * 1.1 + i / 2) % 1;
+            const side = i ? 1 : -1;
+            ctx.globalAlpha = (1 - k) * 0.9;
+            ctx.fillStyle = "#9fdcff";
+            ctx.beginPath();
+            ctx.ellipse(x + side * (10 + k * 18) * size, feet - tall * 0.95 + (-10 * k + 30 * k * k) * size, 1.8 * size, 2.6 * size, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          break;
+      }
+    }
+    ctx.restore();
+  }
+
   function drawClinks(now) {
     world.clinks = world.clinks.filter((clink) => now - clink.at < CLINK_MS);
     for (const clink of world.clinks) if (now >= clink.at) Art.drawClink(ctx, clink.x, clink.y, (now - clink.at) / CLINK_MS, clink.text);
@@ -1311,19 +1446,105 @@
     ears();
   }
 
-  // ---------- La poussière des pas ----------
-  // De petits nuages sous les pieds : en démarrant, en faisant demi-tour, en courant (un nuage tous les DUST_RUN s) et
-  // en atterrissant fort. Pas dans l'eau, ni sur une échelle, ni à skis (la neige a ses gerbes), ni assis.
+  // ---------- Ce que soulèvent les pas ----------
+  // En démarrant, en faisant demi-tour, en courant (toutes les DUST_RUN s) et en atterrissant fort, le sol réagit selon
+  // ce qu'il est (groundOf) : le sable gicle en grains, la neige en flocons, l'herbe en brins, la pierre en gravillons,
+  // le sol mouillé des égouts en gouttes, la piste de danse et l'or du coffre en paillettes, la rue en poussière ; dans
+  // une maison (planches, carrelage, tapis), rien en marchant, seulement un petit choc à l'atterrissage.
+  // Pas dans l'eau, ni sur une échelle, ni à skis (la neige a ses gerbes), ni assis.
   const DUST_RUN = 0.16;
-  const DUST_MS = 520;
-  function puffDust(person, x, n, spread, power, now, lift = 0) {
-    const y = person.body.y + (person.offsetY || 0) - lift;
+  const GROUND = {
+    erg: "sand", sahara: "sand", plage: "sand", oasis: "sand", armadillo: "sand", armaville: "sand", armagare: "sand",
+    pistes: "snow", telesiege: "snow", station: "snow", piste: "snow", lac: "snow", sommet: "snow",
+    kafville: "grass", foret: "grass",
+    toits: "street", gare: "street",
+    oubliettes: "stone", trone: "stone",
+    egouts: "wet",
+    boite: "glitter", vieilleboite: "glitter", coffre: "gold",
+  };
+  // Les cartes de neige où l'on marche aussi sur des planches (map.steps dit où il y a de la neige).
+  const SNOW_MAPS = new Set(["pistes", "telesiege", "station", "piste", "lac", "sommet"]);
+  function groundOf(person) {
+    const map = world.map;
+    const body = person.body;
+    if (body.ground?.ice) return "ice";
+    let kind = GROUND[world.mapId] || (map.indoor ? "floor" : "street");
+    if (SNOW_MAPS.has(world.mapId)) {
+      const steps = typeof map.steps === "function" ? map.steps(body) : map.steps;
+      kind = steps === "snow" ? "snow" : "floor";
+    }
+    // Les marches, partout : du dur.
+    if (body.ground?.stairs && kind !== "snow") kind = kind === "sand" || kind === "grass" ? "street" : "floor";
+    // À Noël, la neige couvre l'herbe et les rues (au désert, elle fond).
+    if (Noel?.on?.() && !map.indoor && (kind === "grass" || kind === "street")) kind = "snow";
+    return kind;
+  }
+  // Une particule : kind (puff, grain, flake, blade, pebble, drop, spark, thump), vitesse, poids (g), durée (life ms).
+  const LIFE = { puff: 520, grain: 520, flake: 900, blade: 650, pebble: 560, drop: 520, spark: 700, thump: 300 };
+  const GRAVITY = { puff: 0, grain: 700, flake: 260, blade: 520, pebble: 1100, drop: 900, spark: -30, thump: 0 };
+  function spray(person, x, kind, n, power, now, opt = {}) {
+    const y = person.body.y + (person.offsetY || 0) - (opt.lift || 0);
     const size = person.depthScale || world.map.depth?.(null, person.body) || 1;
     for (let i = 0; i < n; i += 1) {
-      const side = n === 1 ? -person.body.d : i % 2 ? 1 : -1;
-      world.dust.push({ x: x + side * Math.random() * spread * size, y: y - 2, vx: side * (30 + Math.random() * 50) * power * size, vy: -(18 + Math.random() * 30) * power * size, r: (5 + Math.random() * 4) * size, at: now + i * 18 });
+      const side = opt.back ? -person.body.d : i % 2 ? 1 : -1;
+      const up = kind === "puff" ? 18 + Math.random() * 30 : kind === "flake" ? 60 + Math.random() * 90 : 110 + Math.random() * 170;
+      world.dust.push({
+        kind, x: x + side * Math.random() * (opt.spread || 6) * size, y: y - 2,
+        vx: side * (kind === "puff" ? 30 + Math.random() * 50 : 40 + Math.random() * 110) * power * size,
+        vy: -up * power * size, r: (kind === "puff" ? 5 + Math.random() * 4 : 2 + Math.random() * 2) * size,
+        spin: Math.random() * 6, color: opt.color || "", at: now + i * (kind === "puff" ? 18 : 6),
+      });
     }
-    if (world.dust.length > 160) world.dust.splice(0, world.dust.length - 160);
+    if (world.dust.length > 220) world.dust.splice(0, world.dust.length - 220);
+  }
+  // Ce que fait chaque sol, pour chaque pas : start (démarrage, demi-tour), run (une foulée), land (atterrissage, power selon la vitesse).
+  function groundFx(person, x, event, power, now) {
+    const kind = groundOf(person);
+    if (event === "jump") {
+      // Au décollage, plus aucun sol sous les pieds : le sol d'où l'on part, comme un démarrage, sans le choc des planches.
+      if (kind === "floor") return;
+    }
+    const back = event === "run";
+    // Le saut entre le démarrage et l'atterrissage.
+    const many = (start, run, land) => (event === "land" ? land : event === "run" ? run : event === "jump" ? Math.round((start + land) * 0.6) : start);
+    switch (kind) {
+      case "sand":
+        spray(person, x, "grain", many(5, 3, 12), power, now, { back, color: "#e8b866", spread: 8 });
+        if (event !== "run") spray(person, x, "puff", many(1, 0, 2), power * 0.6, now, { color: "#f2d9a4" });
+        break;
+      case "snow":
+        spray(person, x, "flake", many(4, 2, 10), power, now, { back });
+        spray(person, x, "puff", many(1, 1, 3), power * 0.7, now, { back, color: "#ffffff" });
+        break;
+      case "ice":
+        spray(person, x, "spark", many(1, 1, 5), power * 0.6, now, { back, color: "#e6f6ff" });
+        if (event === "land") spray(person, x, "flake", 4, power, now);
+        break;
+      case "grass":
+        if (event !== "run" || Math.random() < 0.6) spray(person, x, "blade", many(2, 1, 6), power, now, { back });
+        if (event === "land" || event === "jump") spray(person, x, "grain", 3, power * 0.8, now, { color: "#7a5332" });
+        break;
+      case "stone":
+        if (event !== "run" || Math.random() < 0.35) spray(person, x, "pebble", many(1, 1, 4), power * 0.8, now, { back });
+        if (event === "land" || event === "jump") spray(person, x, "puff", 2, power * 0.5, now, { color: "#cfc6d6" });
+        break;
+      case "wet":
+        spray(person, x, "drop", many(3, 2, 9), power, now, { back });
+        if (event === "land") spray(person, x, "thump", 1, power, now, { color: "#9fe8d8" });
+        break;
+      case "glitter":
+        if (event !== "start") spray(person, x, "spark", many(0, 1, 7), power * 0.6, now, { back });
+        if (event === "land") spray(person, x, "thump", 1, power, now, { color: "#ff7ad9" });
+        break;
+      case "gold":
+        if (event !== "start") spray(person, x, "spark", many(0, 1, 6), power * 0.7, now, { back, color: "#ffd84a" });
+        break;
+      case "floor":
+        if (event === "land") spray(person, x, "thump", 1, power, now);
+        break;
+      default:
+        spray(person, x, "puff", many(2, 1, 6), power, now, { back, spread: event === "land" ? 10 : 6 });
+    }
   }
   function kickDust(person, now) {
     const { body, anim } = person;
@@ -1335,55 +1556,135 @@
     // (Il a d'abord rétréci dans la main, art.js DRINK_END : le nuage part quand il a disparu.)
     if (drink && drink !== was.drink && now >= drink.until + 380 && now - drink.until < 1500 && !drink.carry) {
       const hand = (window.WorldPersos?.height(person) || 60) * 0.45;
-      puffDust(person, x + (anim.turn >= 0 ? 16 : -16), 4, 6, 0.5, now, hand);
+      spray(person, x + (anim.turn >= 0 ? 16 : -16), "puff", 4, 0.5, now, { lift: hand });
       if (person.isMe) Sound?.play("pop", { vol: 0.35 });
     }
     if (drink && now >= drink.until + 380) was.drink = drink;
-    if (grounded && body.landed !== was.landed && (body.landSpeed || 0) > 620) puffDust(person, x, 6, 10, Math.min(1.6, (body.landSpeed || 0) / 900), now);
+    if (grounded && body.landed !== was.landed && (body.landSpeed || 0) > 620) groundFx(person, x, "land", Math.min(1.6, (body.landSpeed || 0) / 900), now);
     was.landed = body.landed;
+    // Le saut : le pied pousse le sol au décollage (le sol de là où l'on part, pas dans l'eau ni sur une échelle).
+    if (was.jumped !== undefined && body.jumped !== was.jumped && body.jumped > 0 && !body.swim && !body.climb && !body.sit && !body.gear && body.vy < -300) {
+      groundFx(person, x, "jump", 0.75, now);
+    }
+    was.jumped = body.jumped;
     if (grounded) {
       const speed = Math.abs(body.vx);
       // Démarrage franc, ou demi-tour : le pied pousse.
-      if ((Math.abs(was.vx) < 40 && speed > 120) || (Math.sign(was.vx) !== Math.sign(body.vx) && Math.abs(was.vx) > 160 && speed > 40)) puffDust(person, x - Math.sign(body.vx) * 6, 2, 6, 0.8, now);
-      // En courant : un petit nuage derrière, à chaque foulée.
+      if ((Math.abs(was.vx) < 40 && speed > 120) || (Math.sign(was.vx) !== Math.sign(body.vx) && Math.abs(was.vx) > 160 && speed > 40)) groundFx(person, x - Math.sign(body.vx) * 6, "start", 0.8, now);
+      // En courant : à chaque foulée, derrière soi.
       if (speed > window.WorldPhysics.WALK * 1.2 && now - was.runAt > DUST_RUN * 1000) {
         was.runAt = now;
-        puffDust(person, x - Math.sign(body.vx) * 10, 1, 4, 0.6, now);
+        groundFx(person, x - Math.sign(body.vx) * 10, "run", 0.6, now);
       }
     }
     was.vx = body.vx;
   }
-  // La couleur de la poussière selon le lieu : sable doré au désert et à la plage, neige à la montagne, sciure de bois
-  // dans les intérieurs en planches, et une poussière claire partout ailleurs.
-  const DUST_TINTS = {
-    sand: ["#f2cf8c", "rgba(120, 72, 24, .35)"], snow: ["#ffffff", "rgba(80, 110, 160, .35)"],
-    wood: ["#e3c39a", "rgba(90, 52, 24, .35)"], stone: ["#d9d2dc", "rgba(50, 36, 60, .35)"],
-  };
-  const DUST_GROUND = {
-    erg: "sand", sahara: "sand", plage: "sand", oasis: "sand", armadillo: "sand", armaville: "sand", armagare: "sand",
-    pistes: "snow", telesiege: "snow", station: "snow", piste: "snow", lac: "snow", sommet: "snow",
-    qg: "wood", saloon: "wood", sherif: "wood", chalet: "wood", plateau: "wood", studio: "wood",
-    oubliettes: "stone", coffre: "stone", egouts: "stone", trone: "stone",
-  };
+  const BLADES = ["#5fbf4a", "#7fd35a", "#3f9a3a"];
+  const PEBBLES = ["#8d8496", "#a79fae", "#6f6878"];
   function drawDust(ctx, now) {
     if (!world.dust.length) return;
-    const [fill, edge] = DUST_TINTS[DUST_GROUND[world.mapId]] || ["#f3ece2", "rgba(31, 18, 38, .5)"];
-    world.dust = world.dust.filter((d) => now - d.at < DUST_MS);
+    world.dust = world.dust.filter((d) => now - d.at < LIFE[d.kind || "puff"]);
     ctx.save();
     for (const d of world.dust) {
+      const kind = d.kind || "puff";
       const age = (now - d.at) / 1000;
       if (age < 0) continue;
-      const k = age / (DUST_MS / 1000);
-      const x = d.x + d.vx * age * (1 - k * 0.5);
-      const y = d.y + d.vy * age * (1 - k * 0.6);
-      ctx.globalAlpha = 0.85 * (1 - k * k);
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = edge;
+      const k = age / (LIFE[kind] / 1000);
+      let x, y;
+      if (kind === "puff") {
+        x = d.x + d.vx * age * (1 - k * 0.5);
+        y = d.y + d.vy * age * (1 - k * 0.6);
+      } else {
+        // Les grains, flocons, brins et gouttes retombent ; les flocons flottent un peu de côté.
+        x = d.x + d.vx * age + (kind === "flake" ? Math.sin(age * 8 + d.spin) * 4 : 0);
+        y = d.y + d.vy * age + 0.5 * GRAVITY[kind] * age * age;
+        // Pas sous le sol (le sol est à d.y + 2) : ça s'y pose.
+        if (GRAVITY[kind] > 0) y = Math.min(y, d.y + 2);
+      }
+      const seed = Math.floor(d.spin * 100);
+      ctx.globalAlpha = (kind === "puff" ? 0.85 : 0.95) * (1 - k * k);
       ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(x, y, d.r * (0.7 + k * 0.9), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      switch (kind) {
+        case "puff":
+          ctx.fillStyle = d.color || "#f3ece2";
+          ctx.strokeStyle = "rgba(31, 18, 38, .45)";
+          ctx.beginPath();
+          ctx.arc(x, y, d.r * (0.7 + k * 0.9), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          break;
+        case "grain":
+          // Un grain à contour sombre : du sable sur du sable, sinon, ne se voit pas.
+          ctx.fillStyle = d.color || "#e8b866";
+          ctx.strokeStyle = "rgba(90, 50, 20, .7)";
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.arc(x, y, d.r * 0.75, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          break;
+        case "flake":
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "rgba(80, 110, 160, .5)";
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.arc(x, y, d.r * 1.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          break;
+        case "blade":
+          ctx.strokeStyle = BLADES[seed % 3];
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(d.spin + age * 12) * 6.5, y + Math.sin(d.spin + age * 12) * 6.5);
+          ctx.stroke();
+          break;
+        case "pebble":
+          ctx.fillStyle = PEBBLES[seed % 3];
+          ctx.strokeStyle = "rgba(31, 18, 38, .6)";
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.ellipse(x, y, d.r * 1.3, d.r, d.spin, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          break;
+        case "drop":
+          ctx.fillStyle = "rgba(170, 236, 220, .9)";
+          ctx.beginPath();
+          ctx.ellipse(x, y, d.r * 0.8, d.r * 1.3, Math.atan2(d.vy + GRAVITY.drop * age, d.vx) + Math.PI / 2, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        case "spark": {
+          // Une paillette à quatre branches qui scintille.
+          const twinkle = 0.6 + 0.4 * Math.sin(age * 30 + d.spin);
+          const s = d.r * 2.4 * twinkle;
+          ctx.fillStyle = d.color || ["#ff7ad9", "#7af0ff", "#ffe066", "#b98bff"][seed % 4];
+          ctx.beginPath();
+          ctx.moveTo(x, y - s);
+          ctx.quadraticCurveTo(x, y, x + s, y);
+          ctx.quadraticCurveTo(x, y, x, y + s);
+          ctx.quadraticCurveTo(x, y, x - s, y);
+          ctx.quadraticCurveTo(x, y, x, y - s);
+          ctx.fill();
+          break;
+        }
+        case "thump": {
+          // Le petit choc d'un atterrissage sur du dur : deux traits qui s'écartent au ras du sol.
+          ctx.strokeStyle = d.color || "rgba(255, 255, 255, .8)";
+          ctx.lineWidth = 2;
+          ctx.lineCap = "round";
+          const w = 10 + k * 16;
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(d.x + side * w, y - 1);
+            ctx.lineTo(d.x + side * (w + 7), y - 4 - k * 3);
+            ctx.stroke();
+          }
+          break;
+        }
+      }
     }
     ctx.restore();
   }
@@ -1924,6 +2225,7 @@
     }
     Fete?.top(ctx, now, world.me);
     Noel?.top(ctx, now, world.me);
+    drawDanceFx(ctx, crowd, now);
     drawClinks(now);
     drawWayfinding(now);
     if (world.fade < 1) {

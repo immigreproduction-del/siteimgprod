@@ -2323,51 +2323,268 @@
     try { drawLeaning(ctx, person, x, y, now); } finally { person.look = own; heldShrink = 1; }
   }
 
-  /* Les danses en plus (look.dn de 4 à 11) : les bras et les jambes d'une des quatre de base (base : 0 la sienne, 1 le
-     robot, 2 le disco, 3 la rave, dessinées perso par perso dans persos.js), et tout le corps qui bouge par-dessus, le
-     pied en (0, 0) : glisse (dx), saut (dy), penché (rot), tourné ou écrasé (sx, sy). b : le tempo (deux temps par seconde). */
-  const tri = (v) => 2 * Math.abs(((v / (Math.PI * 2)) % 1 + 1) % 1 - 0.5) * 2 - 1;   // une dent de scie aller-retour, -1 à 1
-  const DANCE_MOVES = [
-    // 4. Le tourbillon : il tourne sur lui-même, un tour toutes les deux mesures.
-    { base: 2, move: (b) => { const c = Math.cos(b / 4); return { sx: Math.sign(c || 1) * (0.55 + 0.45 * Math.abs(c)), dy: -Math.abs(Math.sin(b / 2)) * 3, rot: Math.sin(b / 4) * 0.06 }; } },
-    // 5. Le moonwalk : il glisse en arrière d'un pas, revient d'un coup, penché en arrière.
-    { base: 0, move: (b, d) => { const k = ((b / (Math.PI * 2)) % 1 + 1) % 1; return { dx: -d * (k < 0.8 ? k / 0.8 : (1 - k) / 0.2) * 16 + d * 8, rot: -d * 0.08 }; } },
-    // 6. Le headbang : il plonge en avant sur chaque temps.
-    { base: 3, move: (b, d) => ({ rot: d * Math.max(0, Math.sin(b)) * 0.38, sy: 1 - Math.max(0, Math.sin(b)) * 0.06 }) },
-    // 7. Le chaloupé : les hanches de gauche à droite, tout en douceur.
-    { base: 0, move: (b) => ({ dx: Math.sin(b / 2) * 7, rot: Math.sin(b / 2) * 0.12 }) },
-    // 8. Le sautillé : de petits bonds sur chaque temps.
-    { base: 2, move: (b) => { const h = Math.abs(Math.sin(b / 2)); return { dy: -h * 13, sy: 1 + (h > 0.7 ? 0.05 : -0.08 * (1 - h)), sx: 1 + (h < 0.3 ? 0.07 : 0) }; } },
-    // 9. La vague : le corps ondule, de bas en haut.
-    { base: 1, move: (b) => ({ sy: 1 + Math.sin(b) * 0.09, sx: 1 - Math.sin(b) * 0.06, rot: Math.sin(b + 1.2) * 0.1 }) },
-    // 10. Le twist : il se tortille en descendant puis en remontant.
-    { base: 1, move: (b) => ({ sx: 1 + Math.sin(b) * 0.1 * Math.sign(Math.cos(b / 2)), dy: (1 - Math.cos(b / 4)) * 5, rot: Math.sin(b) * 0.06 }) },
-    // 11. Le pantin : grand écart et bras en l'air, en sautant.
-    { base: 3, move: (b) => { const h = Math.abs(Math.sin(b / 2)); return { dy: -h * 8, sx: 1 + (1 - h) * 0.12, sy: 1 - (1 - h) * 0.08 }; } },
+  /* Les danses en plus (look.dn de 4 à 11). Chacune a son propre moteur : une fonction à elle, avec sa mécanique
+     (une rotation qui prend de l'élan, une glisse pied par pied, des coups secs qui retombent, des hanches en cercle,
+     des sauts en vrai arc, une onde qui traverse le corps, une torsion qui descend, un métronome), qui décide de tout
+     le corps à l'instant c (le temps où en est la danse, 0,5 s par temps, multiplié par son tempo) :
+       arms [arrière, coude, avant, coude] : 0 le bras pend, positif vers l'avant (là où il regarde), ±π en l'air ; le
+         coude s'ajoute pour l'avant-bras (persos.js, moveArms ; l'œuf sans coude) ;
+       legs [arrière, genou, avant, genou] : la hanche (positif : la jambe part en avant) et le genou plié (0 : tendue),
+         pour les persos qui ont des jambes (l'œuf, le Haricot, le Minou) ;
+       head : la tête penchée en avant (les persos qui ont un cou : le Minou, le Bidule) ;
+       le corps, pied en (0, 0) : dx vers l'avant, dy (négatif : en l'air), rot (positif : penché en avant), sx
+         (négatif : retourné, il tourne), sy ;
+       face : le visage du moment (un smiley d'EMOTES, sans la bulle) ; fx : son effet (app.js, drawDanceFx).
+     base : la danse de base (0 la sienne, 1 le robot, 2 le disco, 3 la rave) dont les persos sans jambes à piloter
+     gardent le reste (la traîne du fantôme, la roue du Bidule…). Le même calcul pour tous, d'après l'horloge : tout le
+     monde voit la même danse au même moment. */
+  const ARM = {
+    down: [-0.3, 0.2, 0.3, -0.2], up: [-2.9, 0, 2.9, 0], wide: [-1.75, 0, 1.75, 0], crown: [-2.55, 0.75, 2.55, -0.75],
+    horns: [-2.6, 0.35, 2.7, -0.35], paws: [1.3, -1.1, 1.5, -1.2], bunny: [-2.75, 1.05, 2.75, -1.05],
+    hat: [-0.45, 0.3, 2.55, 1.35], fwd: [1.45, 0, 1.6, 0], flow: [-0.6, 0.6, 0.8, 0.6], star: [-2.3, 0, 2.3, 0],
+    arabesque: [-1.4, 0, 2.5, -0.3], back: [-1.1, 0.2, -0.7, 0.4],
+  };
+  const LEG = { stand: [-0.12, 0, 0.12, 0], spread: [-0.5, 0, 0.5, 0], together: [-0.03, 0, 0.03, 0], plie: [-0.25, 0.7, 0.25, 0.7] };
+  const TAU = Math.PI * 2;
+  const frac = (v) => v - Math.floor(v);
+  const seg = (c, a, b) => clamp((c - a) / (b - a), 0, 1);
+  const soft = (p) => (1 - Math.cos(Math.PI * clamp(p, 0, 1))) / 2;
+  const mixV = (A, B, k) => A.map((v, i) => v + (B[i] - v) * k);
+  const pose0 = () => ({ arms: ARM.down, legs: LEG.stand, head: 0, dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, face: -1 });
+
+  // 4. Le tourbillon : une ballerine. Elle plie, prend son élan, fait deux tours sur une pointe (l'autre jambe repliée
+  //    contre le genou, les bras en couronne), freine bras ouverts, une arabesque penchée, puis trois tours vite.
+  function tourbillon(c) {
+    const p = pose0();
+    p.face = 1;
+    if (c < 1) {
+      const k = soft(c);
+      p.dy = 4 * Math.sin(Math.PI * c); p.sy = 1 - 0.06 * Math.sin(Math.PI * c);
+      p.arms = mixV(ARM.wide, ARM.crown, k); p.legs = LEG.plie;
+    } else if (c < 4) {
+      // Deux tours qui accélèrent puis freinent : l'angle suit une courbe en S, la largeur le cosinus de l'angle.
+      const k = seg(c, 1, 4);
+      const turn = soft(k) * 2 * TAU;
+      p.sx = Math.cos(turn); p.dy = -4; p.sy = 1.05;
+      const open = seg(c, 3.3, 4);
+      p.arms = mixV(ARM.crown, ARM.wide, soft(open)); p.legs = [-0.02, 0, 0.55 * (1 - open), 1.7 * (1 - open)];
+      p.face = open > 0.3 ? 2 : 1;
+    } else if (c < 6) {
+      // L'arabesque : penchée en avant, la jambe de derrière tendue loin, un bras devant vers le ciel.
+      const k = Math.sin(Math.PI * seg(c, 4, 6));
+      p.rot = 0.42 * k; p.arms = mixV(ARM.wide, ARM.arabesque, k); p.legs = [-1.25 * k, 0, 0.05, 0]; p.dy = -2 * k; p.face = 2;
+    } else {
+      const k = seg(c, 6, 8);
+      p.sx = Math.cos(k * 3 * TAU); p.dy = -5; p.sy = 1.06; p.arms = ARM.crown; p.legs = [-0.02, 0, 0.55, 1.7];
+    }
+    return p;
+  }
+  // 5. Le moonwalk : le frimeur. Pied par pied : un talon levé, genou plié, pendant que l'autre pied tendu glisse en
+  //    arrière à plat, et on change à chaque temps ; le corps recule tout seul, droit, la tête qui marque le temps.
+  //    Puis un tour sec, il se fige sur les pointes la main au chapeau, et revient en marchant tranquille.
+  function moonwalk(c) {
+    const p = pose0();
+    p.face = 8;
+    if (c < 4) {
+      const n = Math.floor(c), k = frac(c);
+      const heel = n % 2;   // la jambe au talon levé : 0 l'arrière, 1 l'avant
+      const slide = 0.2 - 0.55 * k;   // la jambe tendue file vers l'arrière
+      p.legs = heel ? [slide, 0, 0.12, 0.9] : [-0.12, 0.9, slide, 0];
+      p.dx = -9 * c; p.rot = -0.05; p.dy = -0.8 * Math.sin(Math.PI * k);
+      p.head = 0.14 * Math.exp(-k * 5);
+      p.arms = [-0.5 - 0.25 * Math.sin(k * Math.PI), 0.35, 0.3 + 0.2 * Math.sin(k * Math.PI), 0.5];
+    } else if (c < 4.5) {
+      p.dx = -36; p.sx = Math.cos(seg(c, 4, 4.5) * TAU); p.arms = ARM.hat; p.legs = LEG.together;
+    } else if (c < 6.4) {
+      p.dx = -36; p.dy = -6; p.sy = 1.08; p.rot = -0.12; p.head = -0.15; p.arms = ARM.hat; p.legs = LEG.together;
+    } else {
+      // Il revient en marchant, un pas par temps.
+      const k = seg(c, 6.4, 8);
+      const step = Math.sin(k * TAU * 1.6);
+      p.dx = -36 * (1 - soft(k)); p.legs = [-0.3 * step, 0.3 * Math.max(0, step), 0.3 * step, 0.3 * Math.max(0, -step)];
+      p.arms = [-0.4 + 0.3 * step, 0.3, 0.4 - 0.3 * step, 0.3]; p.dy = -Math.abs(step) * 1.5;
+    }
+    return p;
+  }
+  // 6. Le headbang : un métalleux, sur des coups. Chaque demi-temps, la tête plonge d'un coup sec et remonte en
+  //    retombant (une impulsion, pas une vague), jambes écartées genoux pliés ; puis la guitare imaginaire en fente,
+  //    la main qui gratte quatre fois par temps ; puis le moulinet du bras.
+  function headbang(c) {
+    const p = pose0();
+    p.face = 6;
+    if (c < 4) {
+      const hit = Math.exp(-frac(c * 2) * 7);
+      p.hit = hit;
+      p.head = 0.7 * hit; p.rot = 0.08 + 0.32 * hit; p.sy = 1 - 0.08 * hit; p.dy = 3 * hit;
+      p.legs = [-0.5, 0.6 + 0.4 * hit, 0.5, 0.6 + 0.4 * hit];
+      p.arms = [-2.6 + 0.7 * hit, 0.35, 2.7 - 0.7 * hit, -0.35];
+    } else if (c < 6) {
+      const strum = Math.sin(c * TAU * 4);
+      const nod = Math.exp(-frac(c) * 5);
+      p.face = 8;
+      p.legs = [-0.45, 0.25, 0.55, 0.95]; p.rot = 0.14 + 0.08 * nod; p.head = 0.35 * nod; p.dy = 2;
+      p.arms = [1.25, 0.35, 0.55, -1.0 + strum * 0.6];
+      p.hit = nod > 0.8 ? nod : 0;
+    } else {
+      // Le moulinet : le bras de devant fait un tour et demi par temps.
+      const turn = ((c - 6) * TAU * 1.5) % TAU;
+      p.legs = [-0.5, 0.5, 0.5, 0.5]; p.rot = 0.25; p.head = 0.3; p.dy = 3;
+      p.arms = [-0.9, 0.3, Math.PI - turn, 0];
+      p.hit = turn < 0.6 ? 1 - turn / 0.6 : 0;
+    }
+    return p;
+  }
+  // 7. Le chaloupé : un latino, au ralenti. Les hanches tracent un cercle (en avant, en bas, en arrière, en haut), le
+  //    poids passe d'une jambe à l'autre (celle qui porte se tend, l'autre plie), la tête penche à l'opposé, un bras
+  //    derrière la tête et l'autre qui ondule ; on change de bras, et un lent tour sur soi pour finir.
+  function chaloupe(c) {
+    const p = pose0();
+    const phi = c * Math.PI;
+    const s = Math.sin(phi);
+    p.dx = 9 * s; p.dy = -2.5 * Math.abs(Math.sin(phi * 2)); p.rot = 0.12 * Math.cos(phi); p.head = -0.14 * s;
+    p.legs = [-0.15 + 0.1 * s, 0.85 * Math.max(0, s), 0.15 + 0.1 * s, 0.85 * Math.max(0, -s)];
+    const snake = [0.9 + 0.5 * Math.sin(phi + 1), -1.2 + 0.6 * Math.sin(phi * 2)];
+    const left = [-2.6, -0.9, ...snake];
+    const right = [-0.9 - 0.5 * Math.sin(phi + 1), 1.2 - 0.6 * Math.sin(phi * 2), 2.6, 0.9];
+    const swap = soft(seg(c, 3.4, 4)) - soft(seg(c, 7.2, 8));
+    p.arms = mixV(left, right, swap);
+    p.face = swap > 0.5 ? 2 : 4;
+    if (c >= 6.6 && c < 7.6) p.sx = Math.cos(soft(seg(c, 6.6, 7.6)) * TAU);
+    return p;
+  }
+  // 8. Le sautillé : un lapin. De vrais sauts : l'élan écrase le corps, il part en arc (une parabole), genoux repliés
+  //    sous lui en l'air, s'étire au plus haut, s'écrase à l'atterrissage ; d'avant en arrière avec les mains en oreilles,
+  //    puis un demi-tour à chaque saut, les pattes devant.
+  function sautille(c) {
+    const p = pose0();
+    p.face = 1;
+    const n = Math.floor(c), k = frac(c);
+    const q = seg(k, 0.18, 0.88);
+    const air = k > 0.18 && k < 0.88;
+    const h = air ? 4 * q * (1 - q) : 0;
+    p.dy = -17 * h;
+    // Écrasé avant de partir et en retombant, étiré en montant.
+    const crouch = air ? 0 : k <= 0.18 ? Math.sin(Math.PI * k / 0.18) : Math.sin(Math.PI * (k - 0.88) / 0.12);
+    p.sy = air ? 1 + 0.09 * (1 - q) * (q < 0.5 ? 1 : 0) : 1 - 0.14 * crouch;
+    p.sx = air ? 1 : 1 + 0.1 * crouch;
+    p.land = !air && k > 0.88;
+    p.legs = air ? [0.25, 1.4 * h + 0.3, 0.35, 1.4 * h + 0.3] : [-0.04, 0.8 * crouch, 0.04, 0.8 * crouch];
+    const flop = air ? Math.sin(q * Math.PI) * 0.5 : 0;
+    if (c < 4) {
+      p.dx = (n % 2 ? 1 - soft(q) : soft(q)) * 10 - 5;
+      p.arms = [ARM.bunny[0], ARM.bunny[1] + flop, ARM.bunny[2], ARM.bunny[3] - flop];
+    } else {
+      // Un demi-tour par saut : retourné au plus haut.
+      p.sx *= Math.cos(Math.PI * ((n % 2) + soft(q)));
+      p.arms = [ARM.paws[0] + flop * 0.4, ARM.paws[1], ARM.paws[2] + flop * 0.4, ARM.paws[3]];
+    }
+    return p;
+  }
+  // 9. La vague : liquide. Une onde part des pieds et monte : les genoux, puis les hanches, le buste, le bras de
+  //    derrière, la tête, le bras de devant, chacun un peu après le précédent ; puis il roule jusqu'en bas et remonte
+  //    en s'ouvrant comme une fleur.
+  function vague(c) {
+    const p = pose0();
+    p.face = 4;
+    if (c < 4) {
+      const phi = c * TAU * 0.5;
+      const at = (delay) => Math.sin(phi - delay);
+      p.legs = [-0.12, 0.45 + 0.45 * at(0), 0.12, 0.45 + 0.45 * at(0.3)];
+      p.dy = 2.5 * at(0.2); p.sy = 1 + 0.08 * at(0.9); p.sx = 1 - 0.05 * at(0.9);
+      p.rot = 0.12 * at(1.4); p.head = 0.18 * at(2.6);
+      p.arms = [-1.6 - 0.6 * at(1.8), 0.9 * at(2.2), 1.6 + 0.6 * at(3.2), 0.9 * at(3.6)];
+    } else if (c < 6) {
+      const k = soft(seg(c, 4, 5.4));
+      p.dy = 9 * k; p.sy = 1 - 0.15 * k; p.rot = 0.38 * k; p.head = 0.25 * k;
+      p.legs = [-0.2, 1.3 * k, 0.2, 1.3 * k]; p.arms = mixV(ARM.wide, ARM.flow, k);
+    } else {
+      // On se déroule de bas en haut : les jambes d'abord, le buste ensuite, les bras s'ouvrent en dernier.
+      const legs = soft(seg(c, 6, 6.8)), body = soft(seg(c, 6.3, 7.2)), arms = soft(seg(c, 6.6, 7.6)), back = soft(seg(c, 7.6, 8));
+      p.legs = [-0.2, 1.3 * (1 - legs), 0.2, 1.3 * (1 - legs)];
+      p.dy = 9 * (1 - legs) - 3 * Math.sin(Math.PI * body); p.rot = 0.38 * (1 - body) - 0.12 * Math.sin(Math.PI * body);
+      p.sy = 1 - 0.15 * (1 - body) + 0.08 * Math.sin(Math.PI * body);
+      p.arms = mixV(mixV(ARM.flow, ARM.up, arms), ARM.wide, back); p.face = arms > 0.5 && back < 0.5 ? 2 : 4;
+    }
+    return p;
+  }
+  // 10. Le twist : le rock'n'roll. Une torsion rapide (deux allers-retours par temps) : le buste tourne d'un côté, les
+  //     hanches et les pieds de l'autre, les bras à l'opposé du buste ; les genoux plient de plus en plus jusqu'en bas,
+  //     on tient, on remonte en se tortillant, et un saut les bras en l'air.
+  function twist(c) {
+    const p = pose0();
+    const depth = c < 3 ? soft(c / 3) : c < 4 ? 1 : c < 6.6 ? 1 - soft(seg(c, 4, 6.6)) : 0;
+    p.face = depth > 0.9 ? 5 : 1;
+    if (c < 6.8) {
+      const o = Math.sin(c * TAU * 2);
+      p.sx = 1 + 0.16 * o; p.rot = 0.05 * o + 0.1 * depth; p.dy = 10 * depth; p.sy = 1 - 0.15 * depth;
+      p.legs = [-0.25 - 0.2 * o, 0.3 + 1.0 * depth, 0.25 - 0.2 * o, 0.3 + 1.0 * depth];
+      p.arms = [-0.7 - 0.9 * o, 1.5, 0.7 - 0.9 * o, 1.5];
+    } else {
+      const k = seg(c, 6.8, 7.8);
+      const h = Math.sin(Math.PI * k);
+      p.dy = -18 * h; p.sy = 1 + 0.07 * h; p.arms = mixV(ARM.down, ARM.up, Math.min(1, k * 3) * (1 - seg(c, 7.8, 8)));
+      p.legs = [-0.2, 1.1 * h, 0.3, 1.1 * h]; p.face = 8;
+    }
+    return p;
+  }
+  // 11. Le pantin : un sportif réglé comme un métronome. Aucune transition douce : chaque demi-temps, une position et
+  //     une seule, d'un coup (écart bras en l'air / pieds joints bras le long du corps), avec un petit saut entre les
+  //     deux ; puis deux squats bras tendus, l'élan bras en arrière, et le grand saut en étoile.
+  function pantin(c) {
+    const p = pose0();
+    const half = Math.floor(c * 2);
+    if (c < 4) {
+      const out = half % 2 === 1;
+      p.arms = out ? ARM.star : ARM.down; p.legs = out ? LEG.spread : LEG.together;
+      p.sx = out ? 1.08 : 1; p.dy = -9 * Math.abs(Math.sin(c * TAU));
+    } else if (c < 6) {
+      const down = half % 2 === 1;
+      p.arms = down ? ARM.fwd : ARM.down; p.legs = down ? [-0.4, 1.4, 0.4, 1.4] : LEG.stand;
+      p.dy = down ? 8 : 0; p.sy = down ? 0.82 : 1; p.rot = down ? 0.1 : 0;
+    } else if (c < 7) {
+      p.arms = ARM.back; p.legs = [-0.3, 1.2, 0.3, 1.2]; p.dy = 7; p.sy = 0.85; p.rot = 0.15;
+    } else if (c < 7.7) {
+      const h = Math.sin(Math.PI * seg(c, 7, 7.7));
+      p.arms = ARM.star; p.legs = [-0.75, 0, 0.75, 0]; p.dy = -22 * h; p.sx = 1.16; p.sy = 1.05; p.face = 5;
+    } else {
+      p.arms = ARM.down; p.legs = [-0.3, 0.9, 0.3, 0.9]; p.dy = 5; p.sy = 0.86;
+    }
+    return p;
+  }
+  const CHOREO = [
+    { base: 2, tempo: 1, len: 8, fx: "sparkle", move: tourbillon },
+    { base: 0, tempo: 0.9, len: 8, fx: "glide", move: moonwalk },
+    { base: 3, tempo: 1, len: 8, fx: "bolt", move: headbang },
+    { base: 0, tempo: 0.7, len: 8, fx: "heart", move: chaloupe },
+    { base: 3, tempo: 1, len: 8, fx: "hop", move: sautille },
+    { base: 0, tempo: 0.85, len: 8, fx: "ripple", move: vague },
+    { base: 2, tempo: 1.1, len: 8, fx: "confetti", move: twist },
+    { base: 3, tempo: 1, len: 8, fx: "sweat", move: pantin },
   ];
-  /* Les bras de chaque nouvelle danse, les mêmes pour tous les persos : [arrière, coude arrière, avant, coude avant].
-     Angle 0 : le bras pend ; positif : il part vers l'avant (le côté où il regarde), négatif vers l'arrière ; ±π en
-     l'air. Le coude s'ajoute à l'angle pour l'avant-bras. Chaque perso le traduit à sa façon (persos.js, moveArms),
-     l'œuf aussi (sans coude : la main va où pointerait l'avant-bras). b : le tempo, un temps par tour de sin(b). */
-  const DANCE_ARMS = [
-    // 4. Le tourbillon : grands bras ouverts, un peu levés, qui ondulent comme des ailes.
-    (b) => [-1.95 - Math.sin(b) * 0.2, 0.25 * Math.sin(b + 1), 1.95 + Math.sin(b) * 0.2, -0.25 * Math.sin(b + 1)],
-    // 5. Le moonwalk : la main de devant tient le chapeau, l'autre bras glisse en arrière avec le pas.
-    (b) => { const k = ((b / (Math.PI * 2)) % 1 + 1) % 1; return [-0.35 - 0.45 * k, 0.35, 2.55, 1.35]; },
-    // 6. Le headbang : les deux poings devant, cornes en l'air, qui cognent sur chaque temps.
-    (b) => { const p = Math.max(0, Math.sin(b)); return [1.25 + 0.55 * p, 1.0 - 0.6 * p, 1.6 + 0.7 * p, 0.85 - 0.6 * p]; },
-    // 7. Le chaloupé : les bras bas, coudes souples, qui suivent les hanches d'un côté puis de l'autre.
-    (b) => { const h = Math.sin(b / 2); return [-0.75 + 0.55 * h, 0.95, 0.75 + 0.55 * h, 0.95]; },
-    // 8. Le sautillé : les bras montent à chaque bond et retombent à l'atterrissage.
-    (b) => { const h = Math.abs(Math.sin(b / 2)); return [-0.45 - 2.2 * h, 0.35 * h, 0.45 + 2.2 * h, -0.35 * h]; },
-    // 9. La vague : l'onde passe de la main de derrière, à l'épaule, puis à la main de devant.
-    (b) => [-1.6 - 0.55 * Math.sin(b), 0.85 * Math.sin(b - 0.9), 1.6 + 0.55 * Math.sin(b - 1.8), 0.85 * Math.sin(b - 2.7)],
-    // 10. Le twist : les coudes pliés en équerre, les bras qui balancent à l'opposé des hanches.
-    (b) => { const s = Math.sin(b); return [-0.75 + 0.75 * s, 1.55, 0.75 + 0.75 * s, 1.55]; },
-    // 11. Le pantin : bras en l'air en plein saut, le long du corps en retombant.
-    (b) => { const h = Math.abs(Math.sin(b / 2)); return [-0.25 - 2.65 * h, 0, 0.25 + 2.65 * h, 0]; },
-  ];
-  const danceArms = (dn, b) => (dn >= 4 ? DANCE_ARMS[dn - 4]?.(b) || null : null);
+  // Le temps où en est la danse, pour tout le monde au même moment (l'horloge, comme le tempo des danses de base).
+  const danceCount = (now, chor) => (((now / 500) * chor.tempo) % chor.len + chor.len) % chor.len;
+  function choreoPose(dn, now) {
+    const chor = CHOREO[dn - 4];
+    if (!chor) return null;
+    const c = danceCount(now, chor);
+    const pose = chor.move(c);
+    pose.count = c;
+    pose.fx = chor.fx;
+    pose.tempo = chor.tempo;
+    return pose;
+  }
+  // Une même pose pour tout le dessin d'un perso à un instant donné : on la garde le temps de l'image.
+  let poseCache = { dn: -1, now: -1, pose: null };
+  const poseAt = (dn, now) => {
+    if (poseCache.dn !== dn || poseCache.now !== now) poseCache = { dn, now, pose: choreoPose(dn, now) };
+    return poseCache.pose;
+  };
+  // Le temps des bras vient de beat (4π par seconde) : on retrouve l'heure (ms) pour suivre la même chorégraphie.
+  const beatMs = (b) => (b / (Math.PI * 4)) * 1000;
+  const danceArms = (dn, b) => (dn >= 4 ? poseAt(dn, beatMs(b))?.arms || null : null);
+  const danceLegs = (dn, b) => (dn >= 4 ? poseAt(dn, beatMs(b))?.legs || null : null);
+  const danceHead = (dn, b) => (dn >= 4 ? poseAt(dn, beatMs(b))?.head || 0 : 0);
+  const danceFace = (dn, now) => (dn >= 4 ? poseAt(dn, now)?.face ?? -1 : -1);
   /* Le salut (geste « salute ») : la main au front d'un coup sec, tenue, puis lâchée d'un coup. gp : où en est le
      geste (0 à 1). Rend k, de 0 (bras au repos) à 1 (main au front). */
   const saluteK = (gp) => (gp < 0.09 ? 1 - (1 - gp / 0.09) ** 3 : gp > 0.86 ? Math.max(0, 1 - (gp - 0.86) / 0.1) : 1);
@@ -2376,14 +2593,16 @@
     const ms = window.WorldGestes?.LIST?.[g?.g]?.ms || 1800;
     return g ? clamp(1 - (g.until - now) / ms, 0, 1) : 0;
   };
-  const DANCE_COUNT = 4 + DANCE_MOVES.length;
-  const danceBase = (dn) => (dn >= 4 ? DANCE_MOVES[dn - 4]?.base ?? 0 : dn > 0 ? dn : 0);
+  const DANCE_COUNT = 4 + CHOREO.length;
+  const danceBase = (dn) => (dn >= 4 ? CHOREO[dn - 4]?.base ?? 0 : dn > 0 ? dn : 0);
   function danceMove(person, now) {
     const { body, look } = person;
     const dn = look?.dn | 0;
     if (dn < 4 || !body.dance || !body.ground || body.sit || body.swim || body.climb || body.sliding) return null;
-    const step = DANCE_MOVES[dn - 4];
-    return step ? step.move((now / 1000) * Math.PI * 4, body.d || 1) : null;
+    const pose = poseAt(dn, now);
+    if (!pose) return null;
+    const d = body.d || 1;
+    return { dx: pose.dx * d, dy: pose.dy, rot: pose.rot * d, sx: pose.sx, sy: pose.sy };
   }
 
   /* Immobile depuis un moment (anim.still, de IDLE_FROM s jusqu'au dodo d'app.js à 30 s) : de temps en temps il s'étire,
@@ -2454,7 +2673,7 @@
     // En dansant, tout suit le même tempo (deux temps par seconde, environ 120 BPM).
     const beat = time * Math.PI * 4;
     // La danse choisie (look.dn, voir persos.js) : 0 la sienne, 1 le robot, 2 le disco, 3 la rave ; au-delà, les bras
-    // de l'une d'elles (danceBase) et un mouvement de tout le corps (DANCE_MOVES, drawLeaning).
+    // de l'une d'elles (danceBase) et un mouvement de tout le corps (CHOREO, drawLeaning).
     const dn = pose === "dance" ? danceBase(look?.dn | 0) : 0;
     // Dans sa soucoupe, le Petit gris ne bouge pas : c'est elle qui avance, saute et penche (voir plus bas).
     const riding = ridesUfo(look) && (pose === "" || pose === "dance");
@@ -2490,7 +2709,8 @@
       : still ? 0
       : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.16, 0.36, 0.55][person.tier] + Math.sin(time * 1.7) * 0.04 * person.tier + (person.tier === 3 ? Math.sin(time * 23) * 0.02 : 0) : 0);
 
-    const emote = person.emote && now < person.emote.until ? person.emote.e : -1;
+    let emote = person.emote && now < person.emote.until ? person.emote.e : -1;
+    if (emote < 0 && pose === "dance") emote = danceFace(look?.dn | 0, now);
     const emoteAge = person.emote ? (now - person.emote.at) / 1000 : 0;
     const laughBounce = emote === 1 ? Math.abs(Math.sin(time * 14)) * 2 : 0;
     const shake = emote === 6 ? Math.sin(time * 50) * 0.8 : 0;
@@ -2555,9 +2775,14 @@
       else if (pose === "swim") { fx = side * 7 - turn * 3; lift = 3 + Math.sin(time * 11 + other) * 3; }
       else if (pose === "sit") { fx = side * 5 + turn * 11; lift = 5; }
       else if (pose === "slide") { fx = side * 6 + turn * 10; lift = 4; }
-      else if (pose === "dance" && (look?.dn | 0) === 11) { const h = Math.abs(Math.sin(beat / 2)); fx = side * (7 + 7 * h); lift = h * 3; }
-      else if (pose === "dance" && (look?.dn | 0) === 10) { fx = side * 8 + Math.sin(beat) * 4; lift = 1 + Math.max(0, Math.sin(beat + (side > 0 ? 0 : Math.PI))) * 2; }
-      else if (pose === "dance" && (look?.dn | 0) === 8) { const h = Math.abs(Math.sin(beat / 2)); fx = side * 6; lift = h * 5; }
+      else if (pose === "dance" && danceLegs(look?.dn | 0, beat)) {
+        // Les jambes de la chorégraphie (CHOREO) : la hanche écarte le pied vers l'avant ou l'arrière, le genou plié le lève.
+        const legs = danceLegs(look.dn | 0, beat);
+        const facing = turn >= 0 ? 1 : -1;
+        const front = side === facing;
+        const a = front ? legs[2] : legs[0], k = front ? legs[3] : legs[1];
+        fx = side * 5 + Math.sin(a) * 15 * facing; lift = Math.min(9, k * 4.5);
+      }
       else if (pose === "dance" && dn === 1) { fx = side * 9; lift = tick === (side > 0 ? 1 : 0) ? 4 : 0; }
       else if (pose === "dance" && dn === 3) { fx = side * 8; lift = 0; }
       else if (pose === "dance") { fx = side * 9 + Math.sin(beat / 2) * (dn === 2 ? 6 : 4); lift = Math.max(0, Math.sin(beat / 2 + other)) * (dn === 2 ? 4 : 7); }
@@ -2650,7 +2875,7 @@
       // Le robot, comme les autres persos (persos.js, ROBOT_ARMS) : les deux bras à l'horizontale, puis celui de devant
       // levé et celui de derrière baissé, à l'horizontale, puis l'inverse. Raides, d'une pose à l'autre sans transition.
       else if (pose === "dance" && danceArms(look?.dn | 0, beat)) {
-        // Les nouvelles danses (DANCE_ARMS) : l'œuf n'a pas de coude, sa main va vers l'avant-bras (la moitié du coude).
+        // Les nouvelles danses (CHOREO) : l'œuf n'a pas de coude, sa main va vers l'avant-bras (la moitié du coude).
         const V = danceArms(look.dn | 0, beat);
         const front = side === (turn >= 0 ? 1 : -1);
         angle = front ? -side * (V[2] + V[3] * 0.5) : side * (V[0] + V[1] * 0.5);
@@ -3256,5 +3481,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { danceBase, danceArms, saluteK, gestureProgress, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
+  window.WorldArt = { danceBase, danceArms, dancePose: (dn, now) => (dn >= 4 ? poseAt(dn, now) : null), danceLegs, danceHead, saluteK, gestureProgress, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
 })();

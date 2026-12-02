@@ -324,7 +324,7 @@
   // La danse choisie dans l'apparence (look.dn) : 0 la sienne, 1 le robot (des poses sèches, un temps chacune),
   // 2 le disco (le doigt pointé en l'air, puis vers le sol, en roulant des hanches), 3 la rave (les bras qui pompent
   // au-dessus de la tête, en sautillant vite). Chaque perso les danse avec son corps à lui.
-  // Les huit d'après (4 à 11) reprennent les bras de l'une d'elles, et tout le corps bouge en plus (art.js, DANCE_MOVES).
+  // Les huit d'après (4 à 11) sont des chorégraphies (art.js, CHOREO) : les jambes de l'une d'elles, leurs propres bras, tout le corps et le visage.
   const DANCES = [{ label: "La sienne", short: "La sienne" }, { label: "Le robot", short: "Robot" }, { label: "Disco", short: "Disco" }, { label: "Rave", short: "Rave" },
     { label: "Le tourbillon", short: "Tourbillon" }, { label: "Le moonwalk", short: "Moonwalk" }, { label: "Le headbang", short: "Headbang" }, { label: "Le chaloupé", short: "Chaloupé" },
     { label: "Le sautillé", short: "Sautillé" }, { label: "La vague", short: "Vague" }, { label: "Le twist", short: "Twist" }, { label: "Le pantin", short: "Pantin" }];
@@ -504,8 +504,11 @@
   // La main levée bouge (coucou), ou reste en l'air (doigt, bisou) : de -1 à 1.
   const wag = (s) => (s.ges === "finger" ? 1 : s.ges === "kiss" ? 0.3 : s.ges === "salute" ? 0.8 : Math.sin(s.t * 12));
   const flips = (s) => s.ges === "finger" && waving(s);
-  // Les bras des nouvelles danses (dn 4 à 11), les mêmes pour tous : [arrière, coude, avant, coude] (art.js, DANCE_ARMS).
+  // Les bras des nouvelles danses (dn 4 à 11), les mêmes pour tous : [arrière, coude, avant, coude] (art.js, CHOREO).
   const moveArms = (s) => (s.pose === "dance" ? window.WorldArt?.danceArms?.(s.dn, s.beat) || null : null);
+  // Les jambes [arrière, genou, avant, genou] et la tête penchée de la chorégraphie, pour ceux qui en ont.
+  const moveLegs = (s) => (s.pose === "dance" ? window.WorldArt?.danceLegs?.(s.dn, s.beat) || null : null);
+  const moveHead = (s) => (s.pose === "dance" ? window.WorldArt?.danceHead?.(s.dn, s.beat) || 0 : 0);
   // Le salut : main au front, k de 0 (au repos) à 1 (au front). 0 : pas de salut en cours.
   const saluting = (s) => (s.ges === "salute" && waving(s) ? window.WorldArt?.saluteK?.(s.gp) ?? 1 : 0);
   // Le doigt d'honneur, au bout de la main levée (vers le haut, un peu en avant).
@@ -600,7 +603,9 @@
         }
         const V = moveArms(s);
         // bent() : le 4e nombre est l'angle de l'avant-bras lui-même (pas ajouté au bras).
-        if (V) { A = [[V[0], 0, 0.05, V[0] + V[1]], [V[2], 0, 0.05, V[2] + V[3]]]; wave = 0; }
+        if (V) { A = [[V[0], 0, 0.05, V[0] + V[1]], [V[2], 0, 0.05, V[2] + V[3]]]; wave = 0; skew = 0; }
+        const LG = moveLegs(s);
+        if (LG) L = [[LG[0], -LG[1], 0], [LG[2], -LG[3], 0]];
       }
       if (s.pose === "climb") {
         const r = reach(s);
@@ -901,7 +906,9 @@
           lean = 0; head = Math.sin(b) * 0.08; ears = 0.25 * p; tail = { a: -2.5, curl: -0.1, amp: 0.6, sp: 12 };
         }
         const V = moveArms(s);
-        if (V) A = [{ a: V[0], e: V[1] }, { a: V[2], e: V[3] }];
+        if (V) { A = [{ a: V[0], e: V[1] }, { a: V[2], e: V[3] }]; head = moveHead(s); lean = 0; }
+        const LG = moveLegs(s);
+        if (LG) L = [{ a: LG[0], k: LG[1], f: 0.1 }, { a: LG[2], k: LG[3], f: 0.1 }];
       }
       if (s.pose === "climb") {
         const r = reach(s);
@@ -1225,7 +1232,7 @@
           head = Math.sin(s.beat) * 0.06; lean = 0; susp = 2.6 * (1 - p); ant = Math.sin(s.t * 24) * 0.4; spin = s.t * 4; face = "happy"; flame = p > 0.85 ? 0.3 : 0;
         }
       }
-      { const V = moveArms(s); if (V) A = [{ a: V[0], e: V[1] }, { a: V[2], e: V[3] }]; }
+      { const V = moveArms(s); if (V) { A = [{ a: V[0], e: V[1] }, { a: V[2], e: V[3] }]; head = moveHead(s); lean = 0; } }
       if (s.pose === "climb") { const r = reach(s); A = r.map((v) => ({ a: 1.95 + 0.3 * v, e: -0.1 + 0.3 * pos(-v) })); spin = s.climb; head = -0.1; }
       if (sit) A = [{ a: 0.6, e: 0.8 }, { a: 0.7, e: 0.9 }];
       if (s.pose === "talk") { face = "talk"; A[1] = { a: 0.6 + Math.sin(t * 3) * 0.3, e: 1.2 + Math.sin(t * 5) * 0.3 }; }
@@ -1557,7 +1564,7 @@
       // Pas du perso : suit les pas de l'œuf (anim.walk), à la cadence de chacun.
       dist: (anim.walk || 0) * 4.8 * (ch.gait || 1),
       em: g.emote, ges: g.gesture || null, look: lookOf(look),
-      // La danse choisie (les nouvelles ont leurs bras communs, art.js DANCE_ARMS) et où en est le geste (le salut).
+      // La danse choisie (les nouvelles ont leurs bras communs, art.js CHOREO) et où en est le geste (le salut).
       dn: look.dn | 0, gp: window.WorldArt?.gestureProgress?.(person, now) || 0,
       drink: g.drink, mug: g.mug, sip: g.sip, cheer: g.cheer, level: 1,
       open: talking ? Math.abs(Math.sin(t * 11)) : 0,

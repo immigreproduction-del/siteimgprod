@@ -428,7 +428,7 @@
     },
   };
   // Les lunettes de ski, relevées sur le front, par-dessus un bonnet (repère de la tête).
-  function goggles(ctx, o, w) {
+  function goggles(ctx, o, w, fit) {
     ctx.beginPath();
     ctx.moveTo(-w - 0.5, -1);
     ctx.quadraticCurveTo(0, -4, w + 0.5, -1);
@@ -438,7 +438,9 @@
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = "#2b2f3a";
     ctx.stroke();
-    lens(ctx, o, w * 0.05, -6.4, w * 0.95, 6.6);
+    // Vu de face (les persos de l'œuf) : le verre au milieu du revers ; de profil, sur la moitié du devant.
+    if (fit?.front) lens(ctx, o, -w * 0.64, -6.8, w * 1.28, 7);
+    else lens(ctx, o, w * 0.1, -6.8, w * 0.88, 7);
   }
   // Le verre : un écran arrondi en dégradé, son reflet.
   function lens(ctx, o, x, y, lw, lh) {
@@ -579,30 +581,30 @@
     ink(ctx, 0.9);
     ctx.restore();
   }
-  // Les lunettes de ski sur la tête nue : la sangle serre le crâne juste au-dessus des yeux, le verre sur le front.
+  // Les lunettes de ski sur la tête nue : la sangle serre le crâne juste au-dessus des yeux, le verre sur le front,
+  // centré au-dessus des yeux et aussi large qu'eux (H.E), jamais en dehors de la tête à cette hauteur.
   function foreheadGoggles(ctx, o, H, p, over) {
     const u = headScale(H, p);
-    const lh = 5.4 * u;
+    const lh = 5.6 * u;
     // Sur un bandeau, elles se posent dessus ; sinon juste au-dessus des yeux.
-    const y = over ? eyeTop(H) - 3.6 * u : eyeTop(H) - lh * 0.5 - 0.3 * u;
+    const y = over ? eyeTop(H) - 3.6 * u : eyeTop(H) - lh * 0.5 - 0.5 * u;
     const line = bandLine(H, p, y, H.front ? (over ? 1.2 : 0.8) * u : (over ? 3.4 : 2.6) * u);
     band(ctx, H, p, line, 2.2 * u, () => {
       ctx.fillStyle = "#2b2f3a";
       ctx.fillRect(H.x - H.rx - 8, y - 30, H.rx * 2 + 16, 60);
     });
-    if (H.front) {
-      const lw = Math.min(halfAt(H, p, y) * 1.5, 22 * u);
-      lens(ctx, o, H.x - lw / 2, y - lh / 2 + 0.6 * u, lw, lh);
-      return;
-    }
-    // De profil : le verre au bord du front, penché comme la tête à cet endroit.
-    const hf = halfAt(H, p, y);
-    const lw = 10 * u;
-    const k = Math.max(0, Math.min(0.95, (H.y - y) / H.ry));
-    const tilt = FIT[p]?.robot ? 0 : -Math.asin(k) * 0.4;
+    const E = H.E || [[H.x, H.y, 3, 3]];
+    const left = Math.min(...E.map((e) => e[0] - e[2]));
+    const right = Math.max(...E.map((e) => e[0] + e[2]));
+    // La tête à cette hauteur (un peu plus bas pour un crâne en pointe : le verre suit le front).
+    const half = Math.max(halfAt(H, p, y), halfAt(H, p, y + lh * 0.4));
+    const inL = H.x - half + 0.6 * u, inR = H.x + half - 0.6 * u;
+    const lw = Math.min(Math.max(right - left + 2.4 * u, 9 * u), inR - inL, 22 * u);
+    const cx = Math.max(inL + lw / 2, Math.min(inR - lw / 2, (left + right) / 2));
     ctx.save();
-    ctx.translate(H.x + hf - lw * 0.46, y + (over ? 0 : 0.4 * u));
-    ctx.rotate(tilt);
+    ctx.translate(cx, y);
+    // De profil, le front fuit vers le haut : le verre suit un peu sa pente.
+    if (!H.front && !FIT[p]?.robot) ctx.rotate(-Math.asin(Math.max(0, Math.min(0.95, (H.y - y) / H.ry))) * 0.25);
     lens(ctx, o, -lw / 2, -lh / 2, lw, lh);
     ctx.restore();
   }
