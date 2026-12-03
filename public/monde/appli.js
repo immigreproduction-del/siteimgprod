@@ -309,11 +309,10 @@
       stage.prepend(edge);
       return { side, edge, ctx: edge.getContext("2d") };
     });
-    let edgesAt = 0;
-    const paintEdges = (now) => {
+    // À chaque image du jeu (le reflet suit les persos), sur de toutes petites toiles : ça ne coûte presque rien.
+    const paintEdges = () => {
       requestAnimationFrame(paintEdges);
-      if (now - edgesAt < 90 || document.hidden) return;
-      edgesAt = now;
+      if (document.hidden) return;
       const box = canvas.getBoundingClientRect();
       const host = stage.getBoundingClientRect();
       const left = box.left - host.left;
