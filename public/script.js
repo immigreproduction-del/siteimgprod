@@ -2328,6 +2328,23 @@ function renderSocialEmoteInputPreview(target) {
     : "";
 }
 
+// Même conversion que dans l'appli (social-app.js) : un .webp Cloudinary passe en JPG et l'image transite par
+// /api/cloudinary-image. Elle manquait dans ce fichier, si bien que cliquer sur une photo du fil plantait sans rien ouvrir.
+function compatibleCloudinaryImageUrl(url) {
+  const value = String(url || "");
+  if (!value.includes("/image/upload/")) return value;
+  const compatible = /\.webp(?:\?.*)?$/i.test(value)
+    ? value.replace("/image/upload/", "/image/upload/f_jpg,q_auto:good/").replace(/\.webp(\?.*)?$/i, ".jpg$1")
+    : value;
+  try {
+    const source = new URL(compatible);
+    if (source.protocol !== "https:" || source.hostname !== "res.cloudinary.com") return compatible;
+    return `/api/cloudinary-image?source=${encodeURIComponent(source.toString())}`;
+  } catch {
+    return compatible;
+  }
+}
+
 function openSocialMediaLightbox(url) {
   if (!socialMediaLightbox || !socialMediaLightboxImage || !url) return;
   socialMediaLightboxImage.src = compatibleCloudinaryImageUrl(url);
