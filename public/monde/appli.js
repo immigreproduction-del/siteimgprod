@@ -97,6 +97,80 @@
     else panel.hidden = true;
   }
 
+  // ---------------------------------------------------------------- les images par seconde (30, 60, 144, l'écran)
+  // Le jeu avance à pas fixes (app.js) : en dessiner moins ou plus ne change pas sa vitesse. Toutes les images de la
+  // page passent par requestAnimationFrame : on le plafonne ici. Au-delà de la fréquence de l'écran, l'appli 1.2
+  // lève la limite de Chromium au lancement (main.js) et c'est ce plafond qui tient le rythme.
+  const Frames = (() => {
+    const nativeFrame = window.requestAnimationFrame.bind(window);
+    const nativeCancel = window.cancelAnimationFrame.bind(window);
+    const STORE = "kafapp-hz";
+    const CHOICES = ["30", "60", "144", "ecran"];
+    let choice = "ecran";
+    try { if (CHOICES.includes(localStorage.getItem(STORE))) choice = localStorage.getItem(STORE); } catch {}
+    let interval = 0;
+    let next = 0;
+    let pumping = false;
+    let seq = 1e9;
+    const queue = new Map();
+    let shown = 0;
+    let since = performance.now();
+    let rate = 0;
+    let stamp = -1;
+    const count = (now) => {
+      // Plusieurs animations par image (le jeu, l'ambiance…) : une image, c'est un instant.
+      if (now === stamp) return;
+      stamp = now;
+      shown += 1;
+      if (now - since >= 1000) { rate = Math.round((shown * 1000) / (now - since)); shown = 0; since = now; }
+    };
+    // Le rythme réel des images (écran, ou machine si elle est plus lente) : on ne retient une image que s'il dépasse
+    // le plafond. Sinon on en jetterait pour rien (les images n'arrivent pas à intervalles réguliers).
+    let lastNative = 0;
+    let gap = 1000 / 60;
+    function pump(now) {
+      pumping = false;
+      if (lastNative && now > lastNative) gap += (Math.min(100, now - lastNative) - gap) * 0.08;
+      lastNative = now;
+      if (!queue.size) return;
+      const above = 1000 / gap > (1000 / interval) * 1.08;
+      if (above && now + Math.min(2, interval * 0.15) < next) { pumping = true; nativeFrame(pump); return; }
+      next += interval;
+      if (next < now - interval) next = now + interval;
+      const list = [...queue.values()];
+      queue.clear();
+      count(now);
+      for (const callback of list) {
+        try { callback(now); } catch (error) { setTimeout(() => { throw error; }); }
+      }
+    }
+    window.requestAnimationFrame = (callback) => {
+      if (!interval) return nativeFrame((now) => { count(now); callback(now); });
+      seq += 1;
+      queue.set(seq, callback);
+      if (!pumping) { pumping = true; nativeFrame(pump); }
+      return seq;
+    };
+    window.cancelAnimationFrame = (id) => { if (id > 1e9) queue.delete(id); else nativeCancel(id); };
+    const apply = () => {
+      interval = choice === "ecran" ? 0 : 1000 / Number(choice);
+      next = performance.now();
+      html.dataset.hz = choice;
+    };
+    apply();
+    // Renvoie ce que l'appli répond : { restart } quand il faut la relancer pour dépasser l'écran.
+    const set = async (value) => {
+      if (!CHOICES.includes(value)) return null;
+      choice = value;
+      try { localStorage.setItem(STORE, value); } catch {}
+      apply();
+      try { return (await Native?.frameRate?.(value === "ecran" ? 0 : Number(value))) || null; } catch { return null; }
+    };
+    // Au lancement : l'appli apprend le choix gardé (une mise à jour de l'appli ne le perd pas).
+    if (choice !== "ecran") Native?.frameRate?.(Number(choice))?.catch?.(() => {});
+    return { CHOICES, set, get: () => choice, rate: () => rate };
+  })();
+
   function start() {
     const root = $("#monde");
     const stage = $("#mondeStage");
@@ -222,7 +296,7 @@
 
     // ---------------------------------------------------------------- les bulles d'aide
     // Les titres des boutons deviennent de vraies bulles, tout de suite, avec la touche quand il y en a une.
-    const KEYS = { mondeCount: "M", mondeHelpOpen: "H", "": "", mondeRefresh: "F5", mondeLogOpen: "Entrée", mondeEmotesOpen: "1 – 9", mondeLookOpen: "", mondeSoundOpen: "" };
+    const KEYS = { mondeCount: "M", mondeHelpOpen: "H", "": "", mondeRefresh: "F5", mondeLogOpen: "Entrée", mondeEmotesOpen: "E", mondeLookOpen: "", mondeSoundOpen: "" };
     const tip = make("div", "app-tip");
     tip.hidden = true;
     document.body.append(tip);
@@ -231,7 +305,7 @@
     const showTip = (target) => {
       const text = target.dataset.tip;
       if (!text) return;
-      const key = target.classList.contains("monde-dance") ? "0" : target === searchButton ? "" : KEYS[target.id] || "";
+      const key = target.dataset.key || (target.classList.contains("monde-dance") ? Keys.slotOf("danse") : target === searchButton ? "" : KEYS[target.id] || "");
       tip.replaceChildren(document.createTextNode(text));
       if (key) tip.append(make("kbd", "", key));
       tip.hidden = false;
@@ -414,6 +488,199 @@
       helpFoot.before(title, list);
     }
 
+    // ---------------------------------------------------------------- la barre d'actions (1 à 0)
+    // Au milieu, en bas : dix cases, comme dans un jeu PC. Chacune montre ce que fait sa touche ; un clic la lance,
+    // un clic droit (ou une case vide) ouvre Touches sur elle, on glisse une case sur une autre pour les échanger.
+    const bottom = $(".monde-bottom");
+    const side = $("#mondeSide");
+    const hotbar = make("div", "app-hotbar");
+    hotbar.setAttribute("role", "toolbar");
+    hotbar.setAttribute("aria-label", "Raccourcis 1 à 0");
+    if (bottom && side) bottom.insertBefore(hotbar, side);
+    const renderHotbar = () => {
+      hotbar.replaceChildren();
+      for (const slot of Keys.SLOTS) {
+        const item = Keys.itemAt(slot);
+        const button = make("button", "app-slot");
+        button.type = "button";
+        button.dataset.slot = slot;
+        button.dataset.key = slot;
+        button.dataset.id = Keys.idAt(slot);
+        button.draggable = true;
+        if (item) {
+          button.append(glyphFor(item));
+          button.dataset.tip = item.keyLabel || item.label;
+          button.setAttribute("aria-label", `${slot} : ${item.keyLabel || item.label}`);
+        } else {
+          button.classList.add("is-empty");
+          button.append(make("span", "app-slot-plus", "+"));
+          button.dataset.tip = "Touche libre : clique pour lui donner une action";
+          button.setAttribute("aria-label", `${slot} : libre`);
+        }
+        button.append(make("b", "app-slot-key", slot));
+        hotbar.append(button);
+      }
+    };
+    hotbar.addEventListener("click", (event) => {
+      const button = event.target.closest(".app-slot");
+      if (!button) return;
+      if (button.classList.contains("is-empty")) Keys.open(button.dataset.slot);
+      else Keys.run(button.dataset.slot);
+    });
+    hotbar.addEventListener("contextmenu", (event) => {
+      const button = event.target.closest(".app-slot");
+      event.preventDefault();
+      event.stopPropagation();
+      Keys.open(button?.dataset.slot);
+    });
+    hotbar.addEventListener("dragstart", (event) => {
+      const button = event.target.closest(".app-slot");
+      if (!button) return;
+      event.dataTransfer.setData("text/kafapp-slot", button.dataset.slot);
+      event.dataTransfer.effectAllowed = "move";
+      button.classList.add("is-dragged");
+    });
+    hotbar.addEventListener("dragend", () => $$(".app-slot", hotbar).forEach((button) => button.classList.remove("is-dragged", "is-drop")));
+    hotbar.addEventListener("dragover", (event) => {
+      const button = event.target.closest(".app-slot");
+      if (!button || !event.dataTransfer.types.includes("text/kafapp-slot")) return;
+      event.preventDefault();
+      $$(".app-slot", hotbar).forEach((other) => other.classList.toggle("is-drop", other === button));
+    });
+    hotbar.addEventListener("drop", (event) => {
+      const button = event.target.closest(".app-slot");
+      const from = event.dataTransfer.getData("text/kafapp-slot");
+      if (!button || !from) return;
+      event.preventDefault();
+      Keys.swap(from, button.dataset.slot);
+    });
+    // La case lancée (clic ou touche) s'allume un instant.
+    window.addEventListener("kafapp:slot", (event) => {
+      const button = $(`.app-slot[data-slot="${event.detail}"]`, hotbar);
+      if (!button) return;
+      button.classList.remove("is-hit");
+      void button.offsetWidth;
+      button.classList.add("is-hit");
+    });
+    Keys.onChange(renderHotbar);
+    renderHotbar();
+    // Les smileys, danses et gestes existent une fois le monde chargé : la barre se refait à ce moment-là.
+    whenThere(".monde-wheel", () => renderHotbar());
+    window.addEventListener("monde:look", () => setTimeout(renderHotbar, 50));
+    // En train de danser : la case de la danse reste allumée.
+    setInterval(() => {
+      const dancing = Boolean(window.WorldPoses?.dancing?.());
+      $$(".app-slot", hotbar).forEach((button) => button.classList.toggle("is-on", dancing && /^danse/.test(button.dataset.id)));
+      html.classList.toggle("app-dancing", dancing);
+    }, 300);
+
+    // ---------------------------------------------------------------- à droite : des icônes, les sons dans une bulle
+    if (side) {
+      // Les boutons gardent leur nom en bulle d'aide (leur texte ne s'affiche plus).
+      const label = () => $$(":scope > button", side).forEach((button) => {
+        const text = button.getAttribute("aria-label") || button.textContent.trim();
+        if (text && !button.title && !button.dataset.tip) button.dataset.tip = text;
+      });
+      label();
+      new MutationObserver(label).observe(side, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-label"] });
+      // La soundboard est construite par app.js une fois le monde chargé.
+      whenThere("#mondeBoard .monde-pad", () => {
+        const board = $("#mondeBoard");
+        if (!board || board.hidden || $(".app-sons-open", side)) return;
+        const open = make("button", "monde-quick app-sons-open");
+        open.type = "button";
+        open.innerHTML = `${icon('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>', 20)}<b class="app-sons-count"></b>`;
+        open.setAttribute("aria-label", "Sons");
+        open.dataset.tip = "Sons : toute la carte les entend";
+        open.setAttribute("aria-expanded", "false");
+        const pop = make("div", "monde-panel app-sons-pop");
+        pop.hidden = true;
+        pop.append(board);
+        side.append(open, pop);
+        const show = (shown) => { pop.hidden = !shown; open.setAttribute("aria-expanded", String(shown)); };
+        open.addEventListener("click", () => show(pop.hidden));
+        document.addEventListener("pointerdown", (event) => { if (!pop.hidden && !pop.contains(event.target) && !open.contains(event.target)) show(false); });
+        document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !pop.hidden) show(false); });
+        // La pastille : combien de sons il reste (ils se rechargent).
+        const count = $(".app-sons-count", open);
+        const syncCount = () => {
+          const left = window.WorldBoard?.charges?.() ?? 0;
+          count.textContent = String(left);
+          open.classList.toggle("is-empty", left <= 0);
+        };
+        new MutationObserver(syncCount).observe(board, { subtree: true, attributes: true, attributeFilter: ["class"] });
+        syncCount();
+      });
+    }
+
+    // ---------------------------------------------------------------- le tchat au repos
+    // Personne ne parle et on n'écrit pas : la ligne du tchat s'efface presque (le décor reste à nous). Elle revient
+    // dès qu'on y va, qu'on tape Entrée, qu'un message arrive ou que le fil est ouvert.
+    const input = $("#mondeInput");
+    let lastLine = 0;
+    let idleTimer = 0;
+    const syncIdle = () => {
+      clearTimeout(idleTimer);
+      const quiet = performance.now() - lastLine;
+      const idle = input && document.activeElement !== input && !input.value && history?.hidden !== false && $("#mondeWhisper")?.hidden !== false && quiet > 9000;
+      html.classList.toggle("app-chat-idle", Boolean(idle));
+      if (!idle && document.activeElement !== input) idleTimer = setTimeout(syncIdle, Math.max(500, 9000 - quiet + 50));
+    };
+    input?.addEventListener("focus", syncIdle);
+    input?.addEventListener("blur", () => setTimeout(syncIdle, 0));
+    input?.addEventListener("input", syncIdle);
+    if (history) {
+      new MutationObserver((records) => {
+        if (records.some((record) => record.addedNodes.length && record.addedNodes.length <= 3)) lastLine = performance.now();
+        syncIdle();
+      }).observe(history, { childList: true });
+      new MutationObserver(syncIdle).observe(history, { attributes: true, attributeFilter: ["hidden"] });
+    }
+    lastLine = -1e9;
+    syncIdle();
+
+    // ---------------------------------------------------------------- les images par seconde, dans les réglages
+    if (settings) {
+      const box = make("div", "app-hz");
+      box.innerHTML = `<p class="monde-sound-head">Fluidité</p>
+        <div class="app-hz-choices" role="radiogroup" aria-label="Images par seconde"></div>
+        <p class="app-hz-note"><span class="app-hz-rate"></span><span class="app-hz-hint"></span></p>
+        <div class="app-hz-restart" hidden><span>Pour dépasser la fréquence de ton écran, l'appli doit redémarrer.</span><button class="monde-button app-hz-now" type="button">Redémarrer</button></div>`;
+      const choices = $(".app-hz-choices", box);
+      const LABELS = { 30: "30", 60: "60", 144: "144", ecran: "Écran" };
+      const TIPS = { 30: "30 images par seconde : économise la batterie", 60: "60 images par seconde", 144: "144 images par seconde : le plus fluide", ecran: "Au rythme de ton écran" };
+      for (const value of Frames.CHOICES) {
+        const button = make("button", "app-hz-choice", LABELS[value]);
+        button.type = "button";
+        button.dataset.hz = value;
+        button.title = TIPS[value];
+        button.setAttribute("role", "radio");
+        choices.append(button);
+      }
+      const sync = () => $$(".app-hz-choice", box).forEach((button) => button.setAttribute("aria-checked", String(button.dataset.hz === Frames.get())));
+      const hint = $(".app-hz-hint", box);
+      const showHint = (state) => {
+        if (!state?.displayHz) { hint.textContent = ""; return; }
+        hint.textContent = ` · ton écran : ${state.displayHz} Hz${state.unlocked ? " (limite levée)" : ""}`;
+      };
+      choices.addEventListener("click", async (event) => {
+        const button = event.target.closest(".app-hz-choice");
+        if (!button) return;
+        const answer = await Frames.set(button.dataset.hz);
+        sync();
+        $(".app-hz-restart", box).hidden = !answer?.restart;
+      });
+      $(".app-hz-now", box).addEventListener("click", () => Native?.relaunch?.());
+      sync();
+      Native?.state?.().then(showHint).catch(() => {});
+      // Le compteur ne tourne que réglages ouverts.
+      const rateBox = $(".app-hz-rate", box);
+      setInterval(() => { if (!settings.hidden) rateBox.textContent = `${Frames.rate()} images/s`; }, 500);
+      const keysRow = $(".app-keys-row", settings);
+      if (keysRow) keysRow.before(box);
+      else settings.append(box);
+    }
+
     // ---------------------------------------------------------------- la palette
     const palette = buildPalette();
     window.addEventListener("keydown", (event) => {
@@ -474,6 +741,7 @@
     check("mondeSoundAlerts", "Sons des messages", "Couper les sons des messages", "clochette notification");
     const mute = $("#mondeSoundMute");
     if (mute) list.push({ group: "Réglages", label: mute.textContent.trim() || "Couper le son", words: "muet silence son", run: () => mute.click() });
+    for (const value of Frames.CHOICES) if (value !== Frames.get()) list.push({ group: "Réglages", label: value === "ecran" ? "Fluidité : au rythme de l'écran" : `Fluidité : ${value} images par seconde`, words: "fps hz images seconde fluide 144 60 30 frequence", run: () => Frames.set(value) });
     list.push({ group: "Fenêtre", label: html.classList.contains("kafapp-full") ? "Quitter le plein écran" : "Plein écran", key: "F11", words: "fullscreen ecran", run: toggleFullscreen });
     list.push({ group: "Fenêtre", label: "Actualiser le jeu", hint: "Sans perdre ta place", key: "F5", words: "recharger reload", run: click("#mondeRefresh") });
     // La touche de chaque action, d'après ce que le joueur a assigné.
@@ -501,10 +769,23 @@
     const defaults = () => ({ ...Object.fromEntries(SLOTS.slice(0, 9).map((slot, index) => [slot, `smiley:${index}`])), 0: "danse" });
     let binds = defaults();
     try { binds = { ...binds, ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch {}
-    const save = () => { try { localStorage.setItem(STORE, JSON.stringify(binds)); } catch {} };
+    const listeners = [];
+    const save = () => { try { localStorage.setItem(STORE, JSON.stringify(binds)); } catch {} listeners.forEach((listener) => listener()); };
     const slotOf = (id) => SLOTS.find((slot) => binds[slot] === id) || "";
     const find = (id) => actions().find((item) => item.id === id) || null;
-    const run = (slot) => { const item = binds[slot] && find(binds[slot]); if (item) item.run(); };
+    const run = (slot) => {
+      const item = binds[slot] && find(binds[slot]);
+      if (!item) return;
+      item.run();
+      window.dispatchEvent(new CustomEvent("kafapp:slot", { detail: slot }));
+    };
+    const itemAt = (slot) => (binds[slot] ? find(binds[slot]) : null);
+    // Glisser une case de la barre sur une autre : elles s'échangent.
+    const swap = (from, to) => {
+      if (from === to || !SLOTS.includes(from) || !SLOTS.includes(to)) return;
+      [binds[from], binds[to]] = [binds[to] || "", binds[from] || ""];
+      save();
+    };
     let panel = null;
     let picked = "1";
 
@@ -623,7 +904,7 @@
       render();
       panel.hidden = false;
     }
-    return { build, open, run, slotOf, isOpen: () => Boolean(panel && !panel.hidden) };
+    return { SLOTS, build, open, run, slotOf, itemAt, idAt: (slot) => binds[slot] || "", swap, onChange: (listener) => listeners.push(listener), isOpen: () => Boolean(panel && !panel.hidden) };
   })();
 
   function buildPalette() {
