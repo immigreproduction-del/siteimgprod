@@ -2489,7 +2489,10 @@
   const FAIRY = (r, g, b) => r > 238 && g > 205 && b > 90 && b < 232 && r - b > 60;
   let fairy = null;
   function buildFairy(image) {
-    const s = pixels(image);
+    // Sur téléphone, le calque des ampoules est lu à la moitié de la taille du dessin agrandi : quatre fois moins de
+    // mémoire en arrivant (sur iPhone, ce pic faisait fermer l'appli).
+    const src = pixels(image);
+    const s = window.MondeMobile?.phone ? Math.min(src, 1) : src;
     const [x, y, w, h] = FAIRY_ZONE;
     const spots = [];
     try {
@@ -2497,7 +2500,7 @@
       canvas.width = Math.round(w * s);
       canvas.height = Math.round(h * s);
       const g = canvas.getContext("2d", { willReadFrequently: true });
-      g.drawImage(image, x * s, y * s, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      g.drawImage(image, x * src, y * src, w * src, h * src, 0, 0, canvas.width, canvas.height);
       const data = g.getImageData(0, 0, canvas.width, canvas.height);
       const px = data.data;
       // La couleur des ampoules, pixel par pixel ; puis les zones écartées, vidées d'un bloc (les tester à chaque
