@@ -1,0 +1,344 @@
+/* Kafmonde — l'interface de l'appli Windows. Tout est sous html.kafapp (posé seulement dans l'appli, voir index.html
+   et appli.js) : sur le site, cette feuille ne change rien.
+   Une seule fenêtre de jeu : la barre de titre porte le lieu, l'XP et les outils ; la scène prend toute la place,
+   ses marges reprennent ses couleurs ; les panneaux sont en verre fumé, les fiches sur le côté, les grandes
+   fenêtres au milieu sur un voile. */
+
+html.kafapp {
+  --app-bar: #0f0a1a;
+  --app-glass: rgba(20, 14, 33, .8);
+  --app-glass-strong: rgba(18, 12, 30, .92);
+  --app-edge: rgba(255, 255, 255, .09);
+  --app-edge-strong: rgba(255, 255, 255, .16);
+  --app-hover: rgba(255, 255, 255, .07);
+  --app-press: rgba(255, 255, 255, .12);
+  --app-text: #f4efff;
+  --app-muted: #a597c3;
+  --app-dim: #6f6489;
+  --app-gold: #ffd23e;
+  --app-gold-soft: rgba(255, 210, 62, .16);
+  --app-violet: #9a6bff;
+  --app-cyan: #62d9ff;
+  --app-r: 14px;
+  --app-r-sm: 10px;
+  --app-ease: cubic-bezier(.2, .8, .2, 1);
+  --app-spring: cubic-bezier(.34, 1.4, .5, 1);
+  --app-font: "Segoe UI Variable Text", "Segoe UI", "Inter", system-ui, sans-serif;
+  --app-font-display: "Segoe UI Variable Display", "Segoe UI", "Inter", system-ui, sans-serif;
+  --caption: 0px;
+  --font: var(--app-font);
+  --line: var(--app-edge);
+  --line-strong: var(--app-edge-strong);
+  --muted: var(--app-muted);
+  --surface: #171026;
+  --surface-2: rgba(255, 255, 255, .05);
+  --surface-3: rgba(255, 255, 255, .09);
+  --radius: var(--app-r);
+  overflow: hidden;
+  background: #07050d;
+}
+html.kafapp body { font-family: var(--app-font); -webkit-font-smoothing: antialiased; user-select: none; }
+html.kafapp :is(input, textarea, .monde-line, .monde-help li, .monde-bar-text) { user-select: text; }
+html.kafapp ::selection { background: rgba(255, 210, 62, .35); }
+html.kafapp * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .18) transparent; }
+html.kafapp :focus-visible { outline: 2px solid var(--app-gold); outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- la mise en page */
+html.kafapp .monde {
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 48px minmax(0, 1fr) 62px;
+  justify-content: stretch;
+  align-content: stretch;
+  gap: 8px 0;
+  padding: 0 12px;
+  background: #07050d;
+}
+html.kafapp .monde > * { position: relative; z-index: 1; }
+/* Les marges de la scène : la scène elle-même, en tout petit, floutée et assombrie. */
+html.kafapp .monde > .app-ambient {
+  position: absolute;
+  inset: -8%;
+  z-index: 0;
+  width: 116%;
+  height: 116%;
+  filter: blur(46px) saturate(1.5) brightness(.42);
+  pointer-events: none;
+  opacity: .95;
+  transition: opacity .6s;
+}
+html.kafapp .monde::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(120% 90% at 50% 50%, transparent 40%, rgba(5, 3, 10, .7));
+  pointer-events: none;
+  content: "";
+}
+
+/* ---------------------------------------------------------------- la barre de titre */
+html.kafapp .monde-top {
+  gap: 8px;
+  margin: 0 -12px;
+  padding: 0 calc(var(--caption) + 10px) 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  background: var(--app-bar);
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+html.kafapp .monde-top :is(a, button, input, [tabindex], .monde-need) { -webkit-app-region: no-drag; app-region: no-drag; }
+html.kafapp.kafapp-blur .monde-top > * { opacity: .72; transition: opacity .25s; }
+html.kafapp .monde-brand { gap: 9px; padding: 4px 10px 4px 4px; border-radius: 999px; transition: background .15s; }
+html.kafapp .monde-brand:hover { background: var(--app-hover); }
+html.kafapp .monde-brand-mark { width: 30px; height: 30px; }
+html.kafapp .monde-brand-text { gap: 1px; }
+html.kafapp .monde-brand strong { font-size: 14px; letter-spacing: .16em; }
+html.kafapp .monde-brand small { color: #d6cbef; font-size: 12px; }
+/* Les capsules : Plan / Amis, XP, faim et soif, outils — toutes à la même hauteur. */
+html.kafapp .monde-nav { gap: 2px; padding: 2px; border-color: transparent; background: rgba(255, 255, 255, .04); }
+html.kafapp .monde-pill { height: 32px; padding: 0 11px 0 9px; gap: 8px; color: #cbbfe6; }
+html.kafapp .monde-pill:hover { background: var(--app-hover); }
+html.kafapp .monde-pill[aria-expanded="true"] { background: var(--app-gold-soft); color: var(--app-gold); }
+html.kafapp .monde-pill-text { gap: 2px; }
+html.kafapp .monde-pill-text strong { font: 700 12px var(--app-font); letter-spacing: .02em; text-transform: none; }
+html.kafapp .monde-pill-text small { font-size: 11px; }
+html.kafapp .monde-me { height: 34px; padding: 0 12px 0 4px; border-color: transparent; background: rgba(255, 255, 255, .04); }
+html.kafapp .monde-me:hover, html.kafapp .monde-me[aria-expanded="true"] { background: var(--app-hover); }
+html.kafapp .monde-me-ring { width: 28px; height: 28px; }
+html.kafapp .monde-me-text strong { font: 700 14px var(--app-font-display); font-variant-numeric: tabular-nums; }
+html.kafapp .monde-me-kp { font-variant-numeric: tabular-nums; }
+html.kafapp .monde-needs { gap: 4px; }
+html.kafapp .monde-need { height: 34px; border-color: transparent; background: rgba(255, 255, 255, .04); }
+html.kafapp .monde-need:hover { background: var(--app-hover); }
+html.kafapp .monde-tools { gap: 2px; padding: 0; border: 0; background: transparent; }
+html.kafapp .monde-tool { width: 36px; height: 34px; border: 0; border-radius: var(--app-r-sm); background: transparent; color: #cbbfe6; transition: background .12s, color .12s; }
+html.kafapp .monde-tool:hover { background: var(--app-hover); color: #fff; }
+html.kafapp .monde-tool[aria-expanded="true"] { background: var(--app-gold-soft); color: var(--app-gold); }
+html.kafapp .monde-tool-wide { width: auto; padding: 0 12px 0 10px; gap: 7px; background: rgba(255, 255, 255, .06); font-size: 13px; font-weight: 600; }
+html.kafapp .app-search { display: inline-flex; width: auto; align-items: center; gap: 8px; margin-right: 6px; padding: 0 6px 0 11px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); color: var(--app-muted); font-size: 12.5px; font-weight: 500; }
+html.kafapp .app-search:hover { color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 210, 62, .35); }
+html.kafapp .app-search kbd, html.kafapp .app-tip kbd { min-width: 0; margin: 0; padding: 1px 6px; border: 1px solid rgba(255, 255, 255, .14); border-bottom-width: 1px; border-radius: 6px; background: rgba(255, 255, 255, .06); color: #d8cdf2; font: 600 11px var(--app-font); }
+html.kafapp .monde-live { height: 26px; }
+/* La barre se range selon sa place réelle (fenêtre moins les boutons de Windows) : les libellés s'effacent d'abord. */
+html.kafapp .monde-top { container: appbar / inline-size; }
+html.kafapp .monde-top > * { flex: none; }
+html.kafapp .monde-brand { flex: 0 1 auto; min-width: 44px; margin-right: auto; }
+html.kafapp .monde-brand-text { overflow: hidden; }
+@container appbar (max-width: 1290px) { .app-search span, .app-search kbd { display: none; } .app-search { width: 36px; margin: 0; padding: 0; justify-content: center; background: transparent; box-shadow: none; } }
+@container appbar (max-width: 1190px) { .monde-tool-wide span { display: none; } .monde-tool-wide { width: 36px; padding: 0; justify-content: center; background: transparent; } }
+@container appbar (max-width: 1080px) { .monde-pill-text small { display: none; } .monde-need-bar { width: 26px; } }
+@container appbar (max-width: 990px) { .monde-brand-text { display: none; } .monde-pill-text { display: none; } .monde-pill { padding: 0 9px; } }
+@container appbar (max-width: 860px) { .monde-need:not(.monde-bag) { display: none; } }
+
+/* ---------------------------------------------------------------- la scène */
+html.kafapp .monde-stage { z-index: 1; }
+html.kafapp .monde-stage canvas#mondeCanvas { border-radius: 12px; background: #0d0918; box-shadow: 0 26px 70px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .08); }
+html.kafapp .monde-3d, html.kafapp .monde-3d-noir, html.kafapp .monde-loading { border-radius: 12px; }
+html.kafapp .monde-loading { inset: 50% auto auto 50%; width: var(--cw); height: var(--ch); background: radial-gradient(70% 60% at 50% 45%, #241640, #0c0816 70%); transform: translate(-50%, -50%); }
+html.kafapp .monde-status { top: 14px; padding: 8px 16px; border-color: var(--app-edge); background: var(--app-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-weight: 600; }
+html.kafapp .monde-net { background: var(--app-glass); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* Un message bref : en haut, sous la barre, comme une notification. */
+html.kafapp .monde-toast { top: 14px; bottom: auto; padding: 10px 18px; border-color: rgba(255, 210, 62, .3); background: var(--app-glass-strong); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 16px 40px rgba(0, 0, 0, .5); font-size: 13.5px; animation: app-toast .35s var(--app-spring); }
+@keyframes app-toast { from { opacity: 0; translate: 0 -12px; scale: .96; } }
+/* Ce qu'on peut faire ici (↓ commander, trinquer) : au milieu, en bas de la scène, comme une invite de jeu. */
+html.kafapp .monde-action { right: 50%; bottom: 18px; height: 48px; padding: 0 8px 0 6px; border-color: rgba(255, 255, 255, .16); background: var(--app-glass-strong); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 16px 40px rgba(0, 0, 0, .5), 0 0 0 1px rgba(98, 217, 255, .25), 0 0 28px rgba(98, 217, 255, .18); translate: 50% 0; animation: app-action .3s var(--app-spring); }
+html.kafapp .monde-action kbd { order: -1; display: grid; min-width: 32px; height: 32px; margin: 0 2px 0 0; padding: 0 6px; place-items: center; border: 0; border-radius: 9px; background: var(--app-gold); color: #241600; font-size: 14px; }
+@keyframes app-action { from { opacity: 0; translate: 50% 10px; } }
+
+/* ---------------------------------------------------------------- la barre du bas */
+html.kafapp .monde-bottom { gap: 10px; align-items: center; padding-bottom: 8px; }
+html.kafapp .monde-chat { max-width: 760px; height: 46px; padding: 4px; border-color: var(--app-edge); background: var(--app-glass); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); box-shadow: 0 14px 34px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .05); }
+html.kafapp .monde-chat:focus-within { border-color: rgba(255, 210, 62, .5); background: var(--app-glass-strong); }
+html.kafapp .monde-chat input { font: 500 14.5px var(--app-font); }
+html.kafapp .monde-chat input::placeholder { color: var(--app-dim); }
+html.kafapp .monde-log-open { width: 36px; height: 36px; background: rgba(255, 255, 255, .06); }
+html.kafapp .monde-send { height: 36px; padding: 0 14px; font-size: 13px; }
+html.kafapp .monde-side { height: 46px; margin-left: auto; padding: 4px; border-color: var(--app-edge); background: var(--app-glass); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); box-shadow: 0 14px 34px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .05); }
+html.kafapp .monde-side > button { height: 36px; }
+html.kafapp .monde-quick { background: rgba(255, 255, 255, .06); }
+html.kafapp .monde-emotes { bottom: calc(100% + 12px); border-radius: 16px; animation: app-pop .22s var(--app-spring); transform-origin: bottom right; }
+html.kafapp .monde-emotes button { border-radius: 12px; background: rgba(255, 255, 255, .04); }
+html.kafapp .monde-emotes button:hover { border-color: rgba(255, 210, 62, .35); background: rgba(255, 210, 62, .1); transform: translateY(-2px); }
+html.kafapp .monde-pad { border-radius: 999px; }
+
+/* Le fil du tchat : un tiroir de verre au bas de la scène, à gauche. */
+html.kafapp .monde-history { z-index: 4; width: min(480px, calc(100% - 32px)); max-height: 42%; margin: 0 0 14px 14px; padding: 10px 14px; border-color: var(--app-edge); border-radius: 16px; background: var(--app-glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 18px 44px rgba(0, 0, 0, .45); animation: app-pop .2s var(--app-spring); transform-origin: bottom left; }
+html.kafapp .monde-history:hover { background: var(--app-glass-strong); }
+html.kafapp .monde-line { font-size: 13.5px; text-shadow: none; }
+/* Tchat replié : les dernières lignes passent quelques secondes, sans gêner les clics. */
+html.kafapp .app-ticker { position: absolute; bottom: 16px; left: 16px; z-index: 3; display: flex; flex-direction: column; gap: 4px; max-width: min(460px, 46%); margin: 0; padding: 0; list-style: none; pointer-events: none; }
+html.kafapp .app-ticker .monde-line { align-self: flex-start; max-width: 100%; padding: 5px 11px; border-radius: 12px; background: rgba(12, 8, 22, .62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); text-shadow: none; animation: app-line .3s var(--app-ease); transition: opacity .6s, translate .6s; }
+html.kafapp .app-ticker .monde-line.is-gone { opacity: 0; translate: -8px 0; }
+html.kafapp .app-ticker .monde-line.is-whisper { box-shadow: inset 2px 0 0 #c99bff; }
+@keyframes app-line { from { opacity: 0; translate: 0 8px; } }
+html.kafapp.app-has-modal .app-ticker { opacity: 0; }
+
+/* ---------------------------------------------------------------- les panneaux : le verre */
+html.kafapp .monde-panel { border-color: var(--app-edge-strong); border-radius: 18px; background: var(--app-glass); -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4); box-shadow: 0 30px 80px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .07); color: var(--app-text); }
+html.kafapp .monde-panel h2 { font-size: 22px; letter-spacing: .04em; }
+html.kafapp .monde-close { top: 12px; right: 12px; width: 30px; height: 30px; border: 0; background: rgba(255, 255, 255, .07); color: #cbbfe6; font-size: 17px; transition: background .12s, color .12s, rotate .2s; }
+html.kafapp .monde-close:hover { background: rgba(255, 95, 140, .22); color: #fff; rotate: 90deg; }
+html.kafapp .monde-button { border-color: var(--app-edge-strong); border-radius: var(--app-r-sm); background: rgba(255, 255, 255, .06); transition: background .12s, border-color .12s, transform .12s; }
+html.kafapp .monde-button:hover { border-color: rgba(255, 255, 255, .26); background: rgba(255, 255, 255, .11); }
+html.kafapp .monde-primary { border-radius: var(--app-r-sm); box-shadow: 0 8px 22px rgba(255, 184, 28, .25), inset 0 -2px 0 rgba(0, 0, 0, .12); }
+html.kafapp kbd { border-color: rgba(255, 255, 255, .16); border-bottom-width: 2px; background: rgba(255, 255, 255, .07); font-family: var(--app-font); }
+html.kafapp input[type="range"] { accent-color: var(--app-gold); }
+html.kafapp input[type="checkbox"] { accent-color: var(--app-gold); }
+
+/* Les fiches : sur le côté droit de la scène, toutes au même endroit, une à la fois. */
+html.kafapp :is(.monde-friends, .monde-missions, .monde-profile, .monde-sound, .monde-bag-panel, .monde-appli) {
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  width: min(370px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 20px 18px 16px;
+  overflow-y: auto;
+  animation: none;
+}
+html.kafapp :is(.monde-friends, .monde-missions, .monde-profile, .monde-sound, .monde-bag-panel, .monde-appli).app-enter { animation: app-sheet .32s var(--app-ease); }
+@keyframes app-sheet { from { opacity: 0; translate: 22px 0; } }
+html.kafapp .monde-sound { gap: 8px; }
+html.kafapp .monde-sound-row { padding: 2px 0; }
+html.kafapp .monde-sound-head { font-size: 14px; letter-spacing: .14em; }
+html.kafapp .monde-friend, html.kafapp .monde-missions .monde-mission, html.kafapp .monde-rank-list li { border-color: var(--app-edge); border-radius: 12px; background: rgba(255, 255, 255, .035); transition: background .12s, border-color .12s; }
+html.kafapp .monde-friend:hover, html.kafapp .monde-rank-list li:hover { background: rgba(255, 255, 255, .06); }
+html.kafapp .monde-profile-wallet { border-radius: 14px; }
+
+/* La fiche d'un joueur : une carte de visite flottante, en haut à droite. */
+html.kafapp .monde-card { top: 12px; right: 12px; z-index: 7; width: 286px; gap: 10px; padding: 0 16px 16px; overflow: hidden; animation: app-card .34s var(--app-spring); }
+html.kafapp .monde-card::before { justify-self: stretch; height: 58px; margin: 0 -16px -42px; background: radial-gradient(120% 140% at 20% 0%, rgba(154, 107, 255, .55), transparent 60%), radial-gradient(100% 140% at 90% 10%, rgba(255, 95, 180, .4), transparent 60%), linear-gradient(180deg, #2a1b48, transparent); content: ""; }
+html.kafapp .monde-card-avatar { position: relative; width: 72px; height: 72px; border-width: 3px; box-shadow: 0 0 0 4px rgba(20, 14, 33, .9), 0 10px 24px rgba(0, 0, 0, .45); }
+html.kafapp .monde-card strong { font: 700 17px var(--app-font-display); }
+html.kafapp .monde-card-actions { grid-template-columns: 1fr 1fr; }
+html.kafapp .monde-card-actions > :is(.monde-primary, #mondeCardKick) { grid-column: 1 / -1; }
+html.kafapp .monde-card-actions .monde-button { min-width: 0; height: 36px; padding: 0 8px; font-size: 12.5px; }
+html.kafapp .monde-card-gestes button { border-radius: 10px; }
+html.kafapp .monde-card-duel { border-radius: 12px; }
+@keyframes app-card { from { opacity: 0; translate: 0 -10px; scale: .96; } }
+html.kafapp .monde-duel { top: 12px; left: 12px; z-index: 7; }
+
+/* Les grandes fenêtres : au milieu, sur un voile flouté. */
+html.kafapp .app-scrim { position: absolute; inset: -8px -12px; z-index: 5; background: rgba(6, 3, 12, .5); -webkit-backdrop-filter: blur(5px) saturate(.9); backdrop-filter: blur(5px) saturate(.9); animation: app-fade .25s ease-out; }
+html.kafapp .app-scrim[hidden] { display: none; }
+@keyframes app-fade { from { opacity: 0; } }
+html.kafapp :is(.monde-look, .monde-plan, .monde-help, .monde-bar, .monde-shelf) { z-index: 6; }
+html.kafapp :is(.monde-look, .monde-plan, .monde-help).app-enter { animation: app-modal .34s var(--app-spring); }
+@keyframes app-modal { from { opacity: 0; scale: .94; } }
+@keyframes app-pop { from { opacity: 0; scale: .92; } }
+
+/* L'aide : un carnet large et lisible. */
+html.kafapp .monde-help { width: min(760px, calc(100% - 48px)); max-height: calc(100% - 40px); padding: 26px 30px 0; }
+html.kafapp .monde-help h3 { margin-top: 20px; }
+html.kafapp .monde-help li { line-height: 1.55; }
+html.kafapp .monde-help footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; margin: 14px -30px 0; padding: 14px 30px 18px; border-top: 1px solid var(--app-edge); background: linear-gradient(180deg, rgba(20, 14, 33, .85), rgba(20, 14, 33, .98)); }
+/* L'aide est pour l'ordinateur : pas de lignes « téléphone » dans l'appli. */
+html.kafapp .monde-help .monde-help-phone { display: none; }
+
+html.kafapp .monde-card-actions > #mondeCardMute { grid-column: 1 / -1; }
+
+/* Le plan : grand. */
+html.kafapp .monde-plan { width: min(1060px, calc(100% - 48px)); max-height: calc(100% - 40px); padding: 22px 24px 18px; }
+html.kafapp .monde-plan-place { border-radius: 11px; background: rgba(255, 255, 255, .07); transition: background .15s, transform .15s; }
+html.kafapp .monde-plan-place:hover { background: rgba(255, 255, 255, .12); }
+
+/* Le comptoir (KafBar, DJ, Kebab…), le rayon du supermarché, le sac : la carte en grille de deux. */
+html.kafapp :is(#mondeBar, #mondeShelf) { top: 50%; right: auto; left: 50%; width: min(680px, calc(100% - 48px)); max-height: calc(100% - 40px); padding: 22px 22px 16px; transform: translate(-50%, -50%); animation: none; }
+html.kafapp :is(#mondeBar, #mondeShelf).app-enter { animation: app-modal .34s var(--app-spring); }
+html.kafapp :is(#mondeBar, #mondeShelf) .monde-bar-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html.kafapp .monde-bar header { margin-bottom: 14px; }
+html.kafapp .monde-bar h2 { font-size: 24px; }
+html.kafapp .monde-bar-item { min-height: 64px; border-color: var(--app-edge); border-radius: 14px; background: rgba(255, 255, 255, .035); }
+html.kafapp .monde-bar-item:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0, 0, 0, .35); }
+html.kafapp .monde-bar-icon { width: 48px; height: 48px; border-radius: 12px; }
+html.kafapp .monde-bar-menu > li:has(.is-round) { grid-column: 1 / -1; }
+html.kafapp .monde-bag-wear { border-radius: 12px; }
+
+/* ---------------------------------------------------------------- l'apparence : un vrai vestiaire */
+html.kafapp .monde-look {
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, calc(100% - 48px));
+  height: min(660px, calc(100% - 40px));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+html.kafapp .monde-look > header { display: flex; align-items: center; height: 58px; flex: none; padding: 0 20px 0 24px; border-bottom: 1px solid var(--app-edge); }
+html.kafapp .monde-look > header h2 { margin: 0; }
+html.kafapp .monde-look > header .monde-close { top: 14px; }
+html.kafapp .monde-look-body { flex: 1; min-height: 0; grid-template-columns: 300px minmax(0, 1fr); gap: 0; align-items: stretch; }
+html.kafapp .monde-look-side { display: grid; align-content: start; gap: 12px; padding: 18px 20px; overflow-y: auto; border-right: 1px solid var(--app-edge); background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent); }
+html.kafapp .monde-look-body #mondeLookPreview { width: 260px; height: 260px; border-radius: 18px; background: radial-gradient(60% 18% at 50% 86%, rgba(0, 0, 0, .45), transparent 70%), radial-gradient(70% 70% at 50% 58%, rgba(154, 107, 255, .42), rgba(22, 13, 46, .9) 72%); box-shadow: inset 0 0 0 1px var(--app-edge), 0 18px 40px rgba(0, 0, 0, .35); }
+html.kafapp .monde-look-poses { border-radius: 12px; background: rgba(255, 255, 255, .05); }
+html.kafapp .monde-look-acts .monde-button { height: 36px; font-size: 12.5px; }
+html.kafapp .monde-look-options { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 0; min-height: 0; }
+html.kafapp .monde-look-tabs { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 2px; padding: 14px 10px; overflow-y: auto; border: 0; border-right: 1px solid var(--app-edge); }
+html.kafapp .monde-look-tabs button { flex: none; justify-content: flex-start; height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: var(--app-muted); font-size: 13.5px; font-weight: 600; text-align: left; transition: background .12s, color .12s; }
+html.kafapp .monde-look-tabs button:hover { background: var(--app-hover); color: #fff; }
+html.kafapp .monde-look-tabs button[aria-selected="true"] { background: var(--app-gold-soft); box-shadow: inset 3px 0 0 var(--app-gold); color: var(--app-gold); }
+html.kafapp .monde-look-tabs button[hidden] { display: none; }
+html.kafapp .monde-look-page { align-content: start; gap: 20px; min-height: 0; padding: 18px 22px 22px; overflow-y: auto; animation: app-line .25s var(--app-ease); }
+html.kafapp .monde-look-group { gap: 7px; }
+html.kafapp .monde-look-group small { margin-bottom: 2px; color: var(--app-muted); font-size: 11px; letter-spacing: .16em; }
+html.kafapp .monde-look-group button { min-width: 40px; height: 38px; padding: 0 13px; border-color: var(--app-edge); border-radius: 11px; background: rgba(255, 255, 255, .045); font-size: 13.5px; font-weight: 600; transition: background .12s, border-color .12s, transform .12s, box-shadow .12s; }
+html.kafapp .monde-look-group button:hover { border-color: rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .09); transform: translateY(-1px); }
+html.kafapp .monde-look-group button[style] { width: 34px; min-width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .22), 0 0 0 1px rgba(255, 255, 255, .12); }
+html.kafapp .monde-look-group button[style]:hover { transform: scale(1.12); }
+html.kafapp .monde-look-group button[aria-pressed="true"] { border-color: var(--app-gold); background: var(--app-gold-soft); color: #fff3c6; box-shadow: 0 0 0 2px var(--app-gold); }
+html.kafapp .monde-look-group button[style][aria-pressed="true"] { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .22), 0 0 0 2px #0f0a1a, 0 0 0 4px var(--app-gold); }
+html.kafapp .monde-look-slot-wear { border-radius: 14px; }
+
+/* ---------------------------------------------------------------- la roue des expressions */
+html.kafapp .monde-wheel { z-index: 8; background: radial-gradient(closest-side at 50% 50%, rgba(8, 4, 16, .55), rgba(8, 4, 16, .25)); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: app-fade .18s ease-out; }
+html.kafapp .monde-wheel-ring { width: 420px; height: 420px; background: radial-gradient(circle, rgba(18, 11, 32, .94) 0 33%, transparent 33.3%), conic-gradient(from 0deg, rgba(154, 107, 255, .2), rgba(255, 95, 180, .16), rgba(98, 217, 255, .16), rgba(154, 107, 255, .2)), rgba(18, 11, 32, .82); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .12), inset 0 0 0 64px rgba(255, 255, 255, .015); animation: app-wheel .3s var(--app-spring); }
+@keyframes app-wheel { from { opacity: 0; scale: .8; rotate: -12deg; } }
+/* La visée : un repère sur le bord du cercle central, tourné vers ce qui est pointé. */
+html.kafapp .monde-wheel-ring::after { position: absolute; top: 50%; left: 50%; width: 148px; height: 148px; border-radius: 50%; background: conic-gradient(from calc(var(--aim, 0rad) + 90deg - 22deg), rgba(255, 210, 62, .9) 0 44deg, transparent 44deg); -webkit-mask: radial-gradient(closest-side, transparent 94%, #000 95%); mask: radial-gradient(closest-side, transparent 94%, #000 95%); opacity: 0; transform: translate(-50%, -50%); transition: opacity .15s; pointer-events: none; content: ""; }
+html.kafapp .monde-wheel-ring.is-aiming::after { opacity: 1; }
+html.kafapp .monde-wheel-tabs { width: 128px; gap: 5px; }
+html.kafapp .monde-wheel-tabs button { padding: 5px 8px; border-color: rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05); font-size: 12.5px; transition: background .12s, color .12s; }
+html.kafapp .monde-wheel-tabs button:hover { background: rgba(255, 255, 255, .1); }
+html.kafapp .monde-wheel-tabs small { min-height: 2.6em; color: #e9e1ff; font-size: 11.5px; font-weight: 600; }
+html.kafapp .monde-wheel-preview { width: 96px; height: 96px; }
+html.kafapp .monde-wheel-item { width: 56px; height: 56px; border-color: rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .06); transform: translate(calc(-50% + var(--x) * 1.17), calc(-50% + var(--y) * 1.17)); transition: transform .18s var(--app-spring), background .12s, border-color .12s, box-shadow .12s; }
+html.kafapp .monde-wheel-item:is(:hover, :focus-visible, .is-aim) { border-color: rgba(255, 210, 62, .75); background: rgba(255, 210, 62, .16); box-shadow: 0 0 22px rgba(255, 210, 62, .35); transform: translate(calc(-50% + var(--x) * 1.26), calc(-50% + var(--y) * 1.26)) scale(1.22); }
+html.kafapp .monde-wheel-item canvas { width: 40px; height: 40px; }
+html.kafapp .monde-wheel-item span { font-size: 25px; }
+html.kafapp .monde-wheel-num { right: -2px; bottom: -2px; width: 18px; height: 18px; background: #1b1230; font-size: 10.5px; }
+
+/* ---------------------------------------------------------------- bulles d'aide */
+html.kafapp .app-tip { position: fixed; top: 0; left: 0; z-index: 200; display: flex; align-items: center; gap: 8px; max-width: 280px; padding: 6px 10px; border: 1px solid var(--app-edge-strong); border-radius: 9px; background: rgba(16, 11, 27, .96); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); color: #f2ecff; font: 600 12px/1.3 var(--app-font); pointer-events: none; animation: app-tip .16s var(--app-ease); }
+html.kafapp .app-tip[hidden] { display: none; }
+@keyframes app-tip { from { opacity: 0; } }
+
+/* ---------------------------------------------------------------- la palette (Ctrl+K) */
+html.kafapp .app-palette { position: fixed; inset: 0; z-index: 150; display: grid; align-items: start; justify-items: center; padding-top: 12vh; background: rgba(6, 3, 12, .45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: app-fade .16s ease-out; }
+html.kafapp .app-palette[hidden] { display: none; }
+html.kafapp .app-palette-card { display: flex; flex-direction: column; width: min(620px, calc(100vw - 40px)); max-height: 64vh; overflow: hidden; border: 1px solid var(--app-edge-strong); border-radius: 18px; background: rgba(20, 14, 33, .9); -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4); box-shadow: 0 40px 100px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .07); animation: app-modal .28s var(--app-spring); }
+html.kafapp .app-palette-field { display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 16px 0 18px; border-bottom: 1px solid var(--app-edge); color: var(--app-muted); }
+html.kafapp .app-palette-field input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: #fff; font: 500 16px var(--app-font); outline: none; }
+html.kafapp .app-palette-field input::placeholder { color: var(--app-dim); }
+html.kafapp .app-palette-list { flex: 1; min-height: 0; margin: 0; padding: 6px 8px 8px; overflow-y: auto; list-style: none; }
+html.kafapp .app-palette-group { padding: 10px 10px 4px; color: var(--app-dim); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+html.kafapp .app-palette-item { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 5px 10px; border-radius: 11px; cursor: pointer; }
+html.kafapp .app-palette-item[aria-selected="true"] { background: rgba(255, 210, 62, .13); box-shadow: inset 0 0 0 1px rgba(255, 210, 62, .28); }
+html.kafapp .app-palette-glyph { display: grid; flex: none; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: rgba(255, 255, 255, .06); color: var(--app-muted); font-size: 17px; }
+html.kafapp .app-palette-glyph canvas { width: 26px; height: 26px; }
+html.kafapp .app-palette-text { display: grid; flex: 1; min-width: 0; }
+html.kafapp .app-palette-text strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+html.kafapp .app-palette-text small { color: var(--app-muted); font-size: 12px; }
+html.kafapp .app-palette-item kbd { flex: none; }
+html.kafapp .app-palette-empty { padding: 28px 12px; color: var(--app-muted); text-align: center; }
+html.kafapp .app-palette-foot { display: flex; gap: 18px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--app-edge); color: var(--app-dim); font-size: 12px; }
+html.kafapp .app-palette-foot kbd { margin: 0 3px 0 0; font-size: 10.5px; }
+
+/* ---------------------------------------------------------------- la visite, la mise à jour, Noël */
+html.kafapp .monde-tour-card { border-radius: 18px; background: var(--app-glass-strong); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
+html.kafapp .monde-update-card { border-radius: 22px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.kafapp *, html.kafapp *::before, html.kafapp *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  html.kafapp .monde > .app-ambient { display: none; }
+}
