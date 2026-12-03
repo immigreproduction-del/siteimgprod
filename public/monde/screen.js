@@ -106,11 +106,13 @@
     const { stage, canvas, rect, holder } = screen;
     const box = canvas.getBoundingClientRect();
     const host = stage.getBoundingClientRect();
-    const k = box.width / 1280;
-    holder.style.left = `${box.left - host.left + rect.x * k}px`;
-    holder.style.top = `${box.top - host.top + rect.y * k}px`;
-    holder.style.width = `${rect.w * k}px`;
-    holder.style.height = `${rect.h * k}px`;
+    // Par axe : dans l'appli Windows la toile est étirée à la forme de la fenêtre.
+    const kx = box.width / 1280;
+    const ky = box.height / 720;
+    holder.style.left = `${box.left - host.left + rect.x * kx}px`;
+    holder.style.top = `${box.top - host.top + rect.y * ky}px`;
+    holder.style.width = `${rect.w * kx}px`;
+    holder.style.height = `${rect.h * ky}px`;
   }
 
   function applyVolume() {

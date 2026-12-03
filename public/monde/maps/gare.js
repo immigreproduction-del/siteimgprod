@@ -1807,7 +1807,8 @@
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     Object.assign(layer.style, { left: `${a.left - b.left}px`, top: `${a.top - b.top}px`, width: `${a.width}px`, height: `${a.height}px` });
     const w = Math.round(a.width * dpr);
-    const h = Math.round(a.height * dpr);
+    // Peinte à la forme du monde (16:9) : dans l'appli Windows, la toile étirée l'est aussi, le CSS suit.
+    const h = Math.round(w * 720 / 1280);
     if (layer.width !== w || layer.height !== h) {
       layer.width = w;
       layer.height = h;

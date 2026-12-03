@@ -1237,9 +1237,10 @@
     Object.assign(mine.holder.style, { zIndex: under ? "" : "1", borderRadius: "2px", boxShadow: "none" });
     if (!under) mine.canvas.style.pointerEvents = "";
     mine.frame.querySelector("iframe")?.setAttribute("style", "width:100%;height:100%;border:0");
-    const k = box.width / W;
+    const kx = box.width / W;
+    const ky = box.height / H;
     const quad = airMix > 0.01 ? inset(screenQuad(lastT), SKY_SCREEN.bezel) : LIVE.quad;
-    const [tl, tr, br, bl] = quad.map(([x, y]) => [box.left - host.left + P(x) * k, box.top - host.top + P(y) * k]);
+    const [tl, tr, br, bl] = quad.map(([x, y]) => [box.left - host.left + P(x) * kx, box.top - host.top + P(y) * ky]);
     const u = [(tr[0] - tl[0] + br[0] - bl[0]) / 2, (tr[1] - tl[1] + br[1] - bl[1]) / 2];
     const v = [(bl[0] - tl[0] + br[0] - tr[0]) / 2, (bl[1] - tl[1] + br[1] - tr[1]) / 2];
     const center = [(tl[0] + tr[0] + br[0] + bl[0]) / 4, (tl[1] + tr[1] + br[1] + bl[1]) / 4];

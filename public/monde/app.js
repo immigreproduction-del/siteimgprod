@@ -360,8 +360,6 @@
     if (world.map && world.map !== Maps[mapId]) world.map.leave?.();
     world.mapId = mapId;
     world.map = Maps[mapId];
-    // Appli Windows : ce qu'on peut rogner en bas dépend du sol de la carte.
-    if (document.documentElement.classList.contains("kafapp")) resize();
     world.clinks = [];
     world.dust = [];
     world.fx = [];
@@ -1967,16 +1965,6 @@
   // La toile garde son 16:9 et la page se cale sur elle, centrée : l'en-tête au-dessus, la barre du
   // tchat dessous (--cw / --ch dans monde.css). Sur téléphone, elle prend toute la largeur et le fil
   // du tchat, toujours ouvert, remplit la place qui reste sous elle.
-  // Ce qu'on garde d'une carte en hauteur dans l'appli : jusqu'au sol le plus bas, plus de quoi voir les pieds.
-  const keepCache = new Map();
-  function keepH(map) {
-    if (!map) return H;
-    if (!keepCache.has(map)) {
-      const lows = (map.surfaces || []).filter((s) => s.x2 - s.x1 > 40).map((s) => Math.max(s.y1 ?? s.y, s.y2 ?? s.y)).filter(Number.isFinite);
-      keepCache.set(map, lows.length ? Math.min(H, Math.max(...lows) + 28) : H);
-    }
-    return keepCache.get(map);
-  }
   function resize() {
     // Téléphone : la scène a sa place fixée par mobile.css (toute la largeur debout, tout l'écran couché),
     // la toile s'y cale. Pendant qu'on écrit, le clavier écrase la hauteur : on ne touche à rien.
@@ -1985,8 +1973,9 @@
     const style = getComputedStyle(root);
     const px = (name) => parseFloat(style[name]) || 0;
     const rows = [$(".monde-top"), $(".monde-bottom"), narrow.matches ? $("#mondeMove") : null].filter((element) => element?.offsetHeight);
-    // Appli Windows (appli.css) : la scène est toute la fenêtre sous la barre de titre, la toile en prend
-    // toute la largeur et ne rogne que le bas, sous le sol le plus bas de la carte (keepH). Jamais le haut ni les côtés.
+    // Appli Windows (appli.css) : la scène est toute la fenêtre sous la barre de titre, la toile la remplit
+    // toute, la carte entière étirée à sa forme : rien de rogné, pas de bande. Elle est peinte à l'échelle commune (scale,
+    // la plus grande des deux) et le navigateur l'étire ; ce qui se pose dessus en HTML se recale sur sa vraie boîte.
     const fill = !phone && !narrow.matches && document.documentElement.classList.contains("kafapp");
     const width = phone || fill ? stage.clientWidth : narrow.matches ? stage.clientWidth : root.clientWidth - px("paddingLeft") - px("paddingRight");
     const height = phone || fill ? stage.clientHeight : root.clientHeight - px("paddingTop") - px("paddingBottom") - rows.reduce((sum, element) => sum + element.offsetHeight + px("rowGap"), 0);
@@ -1998,21 +1987,21 @@
     world.viewW = width;
     if (!world.panning && world.panShown) { world.panShown = 0; world.panX = 0; canvas.style.transform = ""; }
     const fit = Math.min(width / W, height / H);
-    const scale = world.panning ? Math.max(width / W, height / H) : fill ? Math.min(width / W, height / keepH(world.map)) : fit;
+    const scale = world.panning || fill ? Math.max(width / W, height / H) : fit;
     if (!(scale > 0)) return;
     // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
     const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1);
-    const cssW = Math.floor(W * scale);
-    const cssH = Math.floor(H * scale);
-    if (cssW === world.cssW && cssH === world.cssH && dpr === world.dpr) return placeMove();
+    const cssW = fill ? Math.floor(width) : Math.floor(W * scale);
+    const cssH = fill ? Math.floor(height) : Math.floor(H * scale);
+    if (cssW === world.cssW && cssH === world.cssH && dpr === world.dpr && scale === world.scale) return placeMove();
     world.cssW = cssW;
     world.cssH = cssH;
     root.style.setProperty("--cw", `${cssW}px`);
     root.style.setProperty("--ch", `${cssH}px`);
     canvas.style.width = `${cssW}px`;
     canvas.style.height = `${cssH}px`;
-    canvas.width = Math.round(cssW * dpr);
-    canvas.height = Math.round(cssH * dpr);
+    canvas.width = Math.round(W * scale * dpr);
+    canvas.height = Math.round(H * scale * dpr);
     world.scale = scale;
     world.dpr = dpr;
     buildLayers();
@@ -3138,8 +3127,8 @@
   // Clic sur quelqu'un : sa fiche (ignorer, retirer pour un admin).
   canvas.addEventListener("click", (event) => {
     const rect = canvas.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / world.scale;
-    const y = (event.clientY - rect.top) / world.scale;
+    const x = (event.clientX - rect.left) * W / rect.width;
+    const y = (event.clientY - rect.top) * H / rect.height;
     // Jusqu'en haut de la tête (les persos dessinés peuvent être plus grands que l'œuf).
     // Au doigt, sur un petit écran, un perso fait 15 px de large : on vise large (26 px à l'écran au moins), pseudo compris.
     const reach = Math.max(32, TOUCH ? 26 / world.scale : 0);
