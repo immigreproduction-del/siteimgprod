@@ -501,24 +501,61 @@ html.kafapp .app-slot-add { border-style: dashed; border-color: rgba(255, 255, 2
 html.kafapp .app-slot-add:hover .app-slot-plus { color: var(--app-gold); }
 html.kafapp .app-slot-key { max-width: calc(100% - 8px); overflow: hidden; white-space: nowrap; }
 
-/* ---------------------------------------------------------------- la barre du bas au repos
-   En transparence tant qu'on n'y touche pas ; pleine au survol, quand un menu est ouvert, et trois secondes après une
-   touche donnée. Jamais tout à fait effacée. */
-html.kafapp :is(.app-hotbar, .monde-side) { opacity: .45; transition: opacity .45s ease; }
+/* ---------------------------------------------------------------- les barres au repos
+   En transparence tant qu'on n'y touche pas ; pleines au survol, quand un menu est ouvert, et trois secondes après une
+   touche donnée. Jamais tout à fait effacées. Le passage est un fondu : elles se montrent en douceur (un peu plus
+   franches, légèrement remontées), et ne s'effacent qu'après un court instant, lentement, si la souris est partie. */
+html.kafapp {
+  --app-fade-in: .32s cubic-bezier(.2, .7, .3, 1);
+  --app-fade-out: .9s cubic-bezier(.4, 0, .2, 1) .35s;
+}
+html.kafapp :is(.app-hotbar, .monde-side) {
+  opacity: .45;
+  translate: 0 3px;
+  transition: opacity var(--app-fade-out), translate var(--app-fade-out);
+}
 html.kafapp :is(.app-hotbar, .monde-side):is(:hover, :focus-within),
 html.kafapp.app-hud-awake :is(.app-hotbar, .monde-side),
-html.kafapp .monde-side:has(> button[aria-expanded="true"], .app-sons-pop:not([hidden])) { opacity: 1; transition-duration: .12s; }
+html.kafapp .monde-side:has(> button[aria-expanded="true"], .app-sons-pop:not([hidden])) {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity var(--app-fade-in), translate var(--app-fade-in);
+}
 
-/* ---------------------------------------------------------------- la barre du haut au repos
-   Elle est posée sur le haut de la carte : un voile léger et des boutons à demi effacés, qu'on voit à travers.
-   Pleine au survol, quand on y tape, quand une fiche est ouverte et quand la fenêtre n'a pas le focus. */
-html.kafapp .monde-top { background: linear-gradient(180deg, rgba(10, 6, 20, .5), rgba(10, 6, 20, 0)); transition: background .45s ease; }
-html.kafapp .monde-top > * { opacity: .5; transition: opacity .45s ease; }
-html.kafapp .monde-top:is(:hover, :focus-within),
-html.kafapp:has(.monde-top [aria-expanded="true"]) .monde-top { background: var(--app-bar); transition-duration: .12s; }
+/* La barre du haut est posée sur le haut de la carte : un voile léger et des boutons à demi effacés. Son fond plein est
+   un calque à part (::before) qui apparaît en fondu : un dégradé ne se fond pas en couleur, il sautait d'un coup. */
+html.kafapp .monde-top { background: linear-gradient(180deg, rgba(10, 6, 20, .5), rgba(10, 6, 20, 0)); isolation: isolate; }
+html.kafapp .monde-top::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, var(--app-bar) 70%, color-mix(in srgb, var(--app-bar) 88%, transparent));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--app-fade-out);
+}
+html.kafapp .monde-top > * { opacity: .5; transition: opacity var(--app-fade-out); }
+html.kafapp .monde-top:is(:hover, :focus-within)::before,
+html.kafapp:has(.monde-top [aria-expanded="true"]) .monde-top::before { opacity: 1; transition: opacity var(--app-fade-in); }
 html.kafapp .monde-top:is(:hover, :focus-within) > *,
 html.kafapp:has(.monde-top [aria-expanded="true"]) .monde-top > *,
-html.kafapp.app-hud-awake .monde-top > * { opacity: 1; transition-duration: .12s; }
+html.kafapp.app-hud-awake .monde-top > * { opacity: 1; transition: opacity var(--app-fade-in); }
+/* « Réduire les animations » (Windows : Effets d'animation désactivés) coupe toutes les transitions : un fondu n'est
+   pas un mouvement, on le garde pour les barres, sans le petit glissement. */
+@media (prefers-reduced-motion: reduce) {
+  html.kafapp :is(.app-hotbar, .monde-side) { translate: none !important; transition: opacity var(--app-fade-out) !important; }
+  html.kafapp :is(.app-hotbar, .monde-side):is(:hover, :focus-within),
+  html.kafapp.app-hud-awake :is(.app-hotbar, .monde-side),
+  html.kafapp .monde-side:has(> button[aria-expanded="true"], .app-sons-pop:not([hidden])) { transition: opacity var(--app-fade-in) !important; }
+  html.kafapp .monde-top::before, html.kafapp .monde-top > * { transition: opacity var(--app-fade-out) !important; }
+  html.kafapp .monde-top:is(:hover, :focus-within)::before,
+  html.kafapp:has(.monde-top [aria-expanded="true"]) .monde-top::before,
+  html.kafapp .monde-top:is(:hover, :focus-within) > *,
+  html.kafapp:has(.monde-top [aria-expanded="true"]) .monde-top > *,
+  html.kafapp.app-hud-awake .monde-top > * { transition: opacity var(--app-fade-in) !important; }
+}
 
 /* ---------------------------------------------------------------- les bords prolongés
    Fenêtre agrandie (barre des tâches visible) : ce n'est plus tout à fait du 16:9. La carte reste entière au milieu et
