@@ -1965,6 +1965,7 @@
   // La toile garde son 16:9 et la page se cale sur elle, centrée : l'en-tête au-dessus, la barre du
   // tchat dessous (--cw / --ch dans monde.css). Sur téléphone, elle prend toute la largeur et le fil
   // du tchat, toujours ouvert, remplit la place qui reste sous elle.
+  const FILL_CROP = 1.14;
   function resize() {
     // Téléphone : la scène a sa place fixée par mobile.css (toute la largeur debout, tout l'écran couché),
     // la toile s'y cale. Pendant qu'on écrit, le clavier écrase la hauteur : on ne touche à rien.
@@ -1973,8 +1974,11 @@
     const style = getComputedStyle(root);
     const px = (name) => parseFloat(style[name]) || 0;
     const rows = [$(".monde-top"), $(".monde-bottom"), narrow.matches ? $("#mondeMove") : null].filter((element) => element?.offsetHeight);
-    const width = phone ? stage.clientWidth : narrow.matches ? stage.clientWidth : root.clientWidth - px("paddingLeft") - px("paddingRight");
-    const height = phone ? stage.clientHeight : root.clientHeight - px("paddingTop") - px("paddingBottom") - rows.reduce((sum, element) => sum + element.offsetHeight + px("rowGap"), 0);
+    // Appli Windows (appli.css) : la scène est toute la fenêtre sous la barre de titre, la toile en prend toute la
+    // largeur, quitte à rogner un peu le haut et le bas (FILL_CROP au plus). Jamais les côtés : les sorties y sont.
+    const fill = !phone && !narrow.matches && document.documentElement.classList.contains("kafapp");
+    const width = phone || fill ? stage.clientWidth : narrow.matches ? stage.clientWidth : root.clientWidth - px("paddingLeft") - px("paddingRight");
+    const height = phone || fill ? stage.clientHeight : root.clientHeight - px("paddingTop") - px("paddingBottom") - rows.reduce((sum, element) => sum + element.offsetHeight + px("rowGap"), 0);
     // Le fil du tchat reste ouvert sous la scène sur un écran étroit (téléphone debout compris), pas couché.
     Chat.keepOpen(phone ? phone === "port" : narrow.matches);
     // Téléphone debout : la scène est plus haute que le 16:9. La toile prend toute sa hauteur, déborde sur
@@ -1982,7 +1986,8 @@
     world.panning = phone === "port" && !root.classList.contains("en-3d");
     world.viewW = width;
     if (!world.panning && world.panShown) { world.panShown = 0; world.panX = 0; canvas.style.transform = ""; }
-    const scale = world.panning ? Math.max(width / W, height / H) : Math.min(width / W, height / H);
+    const fit = Math.min(width / W, height / H);
+    const scale = world.panning ? Math.max(width / W, height / H) : fill ? Math.min(width / W, fit * FILL_CROP) : fit;
     if (!(scale > 0)) return;
     // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
     const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1);

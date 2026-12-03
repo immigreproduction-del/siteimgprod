@@ -27,6 +27,7 @@
   const ICONS = {
     search: '<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    keys: '<rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 10h1M10 10h1M13.5 10h1M17 10h.5M7.5 14h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     exit: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     go: '<path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   };
@@ -85,7 +86,7 @@
   // ---------------------------------------------------------------- les fenêtres du jeu
   // Les fiches du côté : une seule à la fois. Les grandes fenêtres : au milieu, sur le voile.
   const SHEETS = ["mondeFriends", "mondeMissions", "mondeProfile", "mondeSound", "mondeBag", "mondeAppli"];
-  const MODALS = ["mondeLook", "mondePlan", "mondeHelp", "mondeBar", "mondeShelf"];
+  const MODALS = ["mondeLook", "mondePlan", "mondeHelp", "mondeBar", "mondeShelf", "appKeys"];
   function closePanel(panel) {
     if (!panel || panel.hidden) return;
     if (panel.id === "mondeSound") return $("#mondeSoundOpen")?.click();
@@ -101,6 +102,8 @@
     const stage = $("#mondeStage");
     const canvas = $("#mondeCanvas");
     if (!root || !stage || !canvas) return;
+
+    Keys.build(stage);
 
     // Le voile des grandes fenêtres : un clic dessus referme celle qui est ouverte.
     const scrim = make("div", "app-scrim");
@@ -162,6 +165,37 @@
     fullButton.type = "button";
     fullButton.addEventListener("click", toggleFullscreen);
     tools?.append(fullButton);
+    // Les touches : un bouton à elles, à côté de l'aide.
+    const keysButton = make("button", "monde-tool app-keys-open");
+    keysButton.type = "button";
+    keysButton.innerHTML = icon(ICONS.keys, 19);
+    keysButton.title = "Touches : ce que font 1, 2, 3… 0";
+    keysButton.setAttribute("aria-label", "Assigner les touches");
+    keysButton.addEventListener("click", () => (Keys.isOpen() ? closePanel($("#appKeys")) : Keys.open()));
+    const helpButton = $("#mondeHelpOpen");
+    if (helpButton?.parentElement === tools) helpButton.before(keysButton);
+    else tools?.append(keysButton);
+    // Et une ligne dans les réglages.
+    const settings = $("#mondeSound");
+    if (settings) {
+      const row = make("button", "monde-button app-keys-row");
+      row.type = "button";
+      row.innerHTML = `${icon(ICONS.keys, 18)}<span>Assigner les touches</span><small>1 2 3 … 0</small>`;
+      row.addEventListener("click", () => Keys.open());
+      settings.append(row);
+    }
+
+    // Les chiffres (rangée du haut ou pavé numérique) : l'action assignée. La roue ouverte garde les siens.
+    document.addEventListener("keydown", (event) => {
+      const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
+      if (!digit || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target?.closest?.("input, textarea, select") || Keys.isOpen() || $(".app-palette:not([hidden])")) return;
+      const wheelBox = $(".monde-wheel");
+      if (wheelBox && !wheelBox.hidden) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      Keys.run(digit[1]);
+    }, true);
     syncFullButton();
     // Le lien du logo quitte le jeu : dans l'appli, il ouvrirait le site dans le navigateur. Il reste,
     // mais l'en-tête entier sert à déplacer la fenêtre (double-clic : agrandir).
@@ -188,7 +222,7 @@
 
     // ---------------------------------------------------------------- les bulles d'aide
     // Les titres des boutons deviennent de vraies bulles, tout de suite, avec la touche quand il y en a une.
-    const KEYS = { mondeCount: "M", mondeHelpOpen: "H", mondeRefresh: "F5", mondeLogOpen: "Entrée", mondeEmotesOpen: "1 – 9", mondeLookOpen: "", mondeSoundOpen: "" };
+    const KEYS = { mondeCount: "M", mondeHelpOpen: "H", "": "", mondeRefresh: "F5", mondeLogOpen: "Entrée", mondeEmotesOpen: "1 – 9", mondeLookOpen: "", mondeSoundOpen: "" };
     const tip = make("div", "app-tip");
     tip.hidden = true;
     document.body.append(tip);
@@ -369,6 +403,7 @@
       for (const html of [
         "<kbd>Ctrl</kbd><kbd>K</kbd> ou <kbd>F1</kbd> : la palette, pour tout faire au clavier (danses, smileys, gestes, lieux du menu, réglages).",
         "Roue des expressions (<kbd>E</kbd> ou clic droit) : vise avec la souris, clique n'importe où dans la direction choisie.",
+        "<kbd>1</kbd> à <kbd>0</kbd> (rangée du haut ou pavé numérique) : l'action que tu leur donnes dans <b>Touches</b> (l'icône du clavier, en haut).",
         "<kbd>F11</kbd> plein écran · <kbd>F5</kbd> actualiser · <kbd>Ctrl</kbd><kbd>+</kbd> / <kbd>Ctrl</kbd><kbd>−</kbd> la taille de tout.",
         "Appli en arrière-plan : un chuchotement ou une demande d'ami t'arrive en notification Windows, avec une pastille sur l'icône.",
       ]) {
@@ -395,6 +430,202 @@
 
   // ---------------------------------------------------------------- la palette (Ctrl+K)
   const fold = (text) => String(text).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+  // ---------------------------------------------------------------- tout ce qu'on peut faire (palette et touches)
+  // Une action a un id stable quand on peut la mettre sur une touche (smiley:3, danse:2, geste:1, son:…).
+  const click = (selector) => () => $(selector)?.click();
+  const say = (text) => () => { const field = $("#mondeInput"); if (!field) return; field.value = text; field.focus(); field.setSelectionRange(text.length, text.length); };
+  const GLYPHS = { Aller: "🧭", Parler: "💬", Bouger: "💃", Danses: "🪩", Sons: "🔊", Réglages: "⚙️", Fenêtre: "🪟" };
+  const DANCE_ICONS = ["✨", "🤖", "🪩", "⚡", "🌀", "🌙", "🤘", "💃", "🐇", "🌊", "🍭", "🎎"];
+  function actions() {
+    const list = [
+      { id: "aller:plan", group: "Aller", label: "Le plan du Kafmonde", hint: "Qui est où, tous les lieux", key: "M", words: "carte map lieux", run: click("#mondeCount") },
+      { id: "aller:amis", group: "Aller", label: "Tes amis", hint: "En ligne, demandes, chuchoter", words: "ami friends", run: click("#mondeFriendsOpen") },
+      { id: "aller:missions", group: "Aller", label: "Missions du jour", hint: "Trois par jour, des Kafpoints", words: "quete defi kp", run: click("#mondeMissionsOpen") },
+      { id: "aller:xp", group: "Aller", label: "Ton expérience et le classement", hint: "XP, Kafpoints", words: "xp profil rang top", run: click("#mondeMe") },
+      { id: "aller:sac", group: "Aller", label: "Ton sac à dos", hint: "Manger, boire", words: "inventaire bouffe boire faim soif sac", run: click("#mondeBagOpen") },
+      { id: "aller:look", group: "Aller", label: "Ton apparence", hint: "Perso, habits, tenues", words: "look perso skin habits chapeau couleur", run: click("#mondeLookOpen") },
+      { id: "aller:fil", group: "Aller", label: "Le fil du tchat", hint: "Relire ce qui s'est dit", words: "historique messages log", run: click("#mondeLogOpen") },
+      { id: "aller:reglages", group: "Aller", label: "Son et réglages", words: "volume musique options parametres", run: click("#mondeSoundOpen") },
+      { group: "Aller", label: "Assigner les touches", hint: "Ce que font 1, 2, 3… 0", words: "touches clavier raccourcis keybindings bind assigner chiffres", run: () => Keys.open() },
+      { group: "Aller", label: "Le carnet des commandes", hint: "L'aide", key: "H", words: "aide help touches controles", run: click("#mondeHelpOpen") },
+      { group: "Aller", label: "Revoir le tuto", words: "tutoriel visite guide", run: click("#mondeHelpTour") },
+      { group: "Parler", label: "Parler dans le lieu", key: "Entrée", words: "tchat chat ecrire dire", run: say("") },
+      { group: "Parler", label: "Répondre au dernier chuchotement", hint: "/r", words: "chuchoter whisper mp prive", run: say("/r ") },
+      { id: "dire:love", group: "Parler", label: "!love — une aura d'amour", hint: "Une minute", words: "coeur amour", run: say("!love") },
+      { id: "dire:prison", group: "Parler", label: "!prison — direct au cachot", hint: "Une minute aux Oubliettes", words: "cachot oubliettes", run: say("!prison") },
+    ];
+    const poses = window.WorldPoses;
+    if (poses) {
+      list.push({ id: "danse", group: "Bouger", label: poses.dancing() ? "Arrêter de danser" : "Danser", keyLabel: "Danser / arrêter", words: "danse dance", run: () => (poses.dancing() ? poses.stop() : poses.dance()) });
+      (window.WorldPersos?.DANCES || []).forEach((dance, index) => list.push({ id: `danse:${index}`, group: "Danses", emoji: DANCE_ICONS[index], label: index ? `Danse : ${dance.label}` : "Danser à sa façon", words: `danse ${dance.short || ""}`, run: () => poses.dance(index) }));
+      (window.WorldArt?.EMOTES || []).forEach((emote, index) => list.push({ id: `smiley:${index}`, group: "Smileys", label: `Smiley : ${emote.label}`, words: "emote tete visage", draw: (c) => window.WorldArt.drawEmoteIcon(c, index, 16, 16, 13), run: () => poses.emote(index) }));
+      (window.WorldGestes?.LIST || []).forEach((geste, index) => geste && list.push({ id: `geste:${index}`, group: "Gestes", label: `Geste : ${geste.label}`, emoji: geste.short, hint: "Au joueur le plus proche", words: `geste ${geste.tag || ""}`, run: () => poses.gesture(index) }));
+    }
+    $$(".monde-pad").forEach((pad) => list.push({ id: `son:${fold(pad.textContent.trim())}`, group: "Sons", label: `Son : ${pad.textContent.trim()}`, words: "soundboard bruit", run: () => pad.click() }));
+    const check = (id, on, off, words) => {
+      const box = document.getElementById(id);
+      if (box) list.push({ group: "Réglages", label: box.checked ? off : on, words, run: () => box.click() });
+    };
+    check("mondeNamesHide", "Masquer les pseudos", "Montrer les pseudos", "noms pseudo cacher");
+    check("mondeBigText", "Gros textes", "Textes normaux", "taille police lisible");
+    check("mondeLite", "Mode performance", "Qualité maximale", "fps lag rapide perf lite");
+    check("mondeNetShow", "Afficher la connexion", "Cacher la connexion", "ping reseau latence");
+    check("mondeSoundAlerts", "Sons des messages", "Couper les sons des messages", "clochette notification");
+    const mute = $("#mondeSoundMute");
+    if (mute) list.push({ group: "Réglages", label: mute.textContent.trim() || "Couper le son", words: "muet silence son", run: () => mute.click() });
+    list.push({ group: "Fenêtre", label: html.classList.contains("kafapp-full") ? "Quitter le plein écran" : "Plein écran", key: "F11", words: "fullscreen ecran", run: toggleFullscreen });
+    list.push({ group: "Fenêtre", label: "Actualiser le jeu", hint: "Sans perdre ta place", key: "F5", words: "recharger reload", run: click("#mondeRefresh") });
+    // La touche de chaque action, d'après ce que le joueur a assigné.
+    for (const item of list) if (item.id && Keys.slotOf(item.id)) item.key = Keys.slotOf(item.id);
+    return list;
+  }
+  function glyphFor(item) {
+    const glyph = make("span", "app-palette-glyph");
+    if (item.draw) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 32;
+      try { item.draw(c.getContext("2d")); } catch {}
+      glyph.append(c);
+    } else glyph.textContent = item.emoji || GLYPHS[item.group] || "›";
+    return glyph;
+  }
+
+  // ---------------------------------------------------------------- les touches 1 à 0
+  // Chaque chiffre lance l'action qu'on lui a donnée. La rangée du haut compte comme le pavé numérique : sur un
+  // clavier AZERTY, « & » est la touche 1 (on lit l'emplacement de la touche, pas le caractère).
+  const Keys = (() => {
+    const SLOTS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+    const AZERTY = { 1: "&", 2: "é", 3: "\"", 4: "'", 5: "(", 6: "-", 7: "è", 8: "_", 9: "ç", 0: "à" };
+    const STORE = "kafapp-touches";
+    const defaults = () => ({ ...Object.fromEntries(SLOTS.slice(0, 9).map((slot, index) => [slot, `smiley:${index}`])), 0: "danse" });
+    let binds = defaults();
+    try { binds = { ...binds, ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch {}
+    const save = () => { try { localStorage.setItem(STORE, JSON.stringify(binds)); } catch {} };
+    const slotOf = (id) => SLOTS.find((slot) => binds[slot] === id) || "";
+    const find = (id) => actions().find((item) => item.id === id) || null;
+    const run = (slot) => { const item = binds[slot] && find(binds[slot]); if (item) item.run(); };
+    let panel = null;
+    let picked = "1";
+
+    function build(stage) {
+      panel = make("section", "monde-panel app-keys");
+      panel.id = "appKeys";
+      panel.hidden = true;
+      panel.setAttribute("aria-labelledby", "appKeysTitle");
+      panel.innerHTML = `
+        <header class="app-keys-head">
+          <div><h2 id="appKeysTitle">Touches</h2><p>Donne une action à chaque chiffre. La rangée du haut du clavier (<kbd>&amp;</kbd> <kbd>é</kbd> <kbd>"</kbd>…) et le pavé numérique font la même chose.</p></div>
+          <button class="monde-close" type="button" aria-label="Fermer">×</button>
+        </header>
+        <div class="app-keys-body">
+          <ol class="app-keys-slots" aria-label="Les touches"></ol>
+          <div class="app-keys-pick">
+            <label class="app-keys-search"><input type="search" placeholder="Chercher une action à mettre sur la touche…" aria-label="Chercher une action" maxlength="40" /></label>
+            <ul class="app-keys-list" role="listbox"></ul>
+          </div>
+        </div>
+        <footer class="app-keys-foot">
+          <div class="app-keys-fixed"></div>
+          <button class="monde-button app-keys-reset" type="button">Par défaut</button>
+        </footer>`;
+      stage.append(panel);
+      $(".monde-close", panel).addEventListener("click", () => { panel.hidden = true; });
+      $(".app-keys-reset", panel).addEventListener("click", () => { binds = defaults(); save(); render(); });
+      const fixed = $(".app-keys-fixed", panel);
+      for (const [keys, what] of [[["←", "→"], "marcher"], [["↑"], "sauter"], [["↓"], "agir"], [["E"], "la roue"], [["Entrée"], "parler"], [["M"], "le plan"], [["H"], "l'aide"], [["Ctrl K"], "la palette"]]) {
+        const chip = make("span", "app-keys-chip");
+        for (const key of keys) chip.append(make("kbd", "", key));
+        chip.append(make("small", "", what));
+        fixed.append(chip);
+      }
+      $(".app-keys-search input", panel).addEventListener("input", renderList);
+      // Panneau ouvert : taper un chiffre choisit sa touche (hors du champ de recherche).
+      document.addEventListener("keydown", (event) => {
+        if (panel.hidden || event.target?.closest?.("input")) return;
+        const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
+        if (!digit) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        picked = digit[1];
+        render();
+      }, true);
+    }
+    function render() {
+      if (!panel) return;
+      const slots = $(".app-keys-slots", panel);
+      slots.replaceChildren();
+      for (const slot of SLOTS) {
+        const item = binds[slot] && find(binds[slot]);
+        const row = make("li");
+        const button = make("button", "app-keys-slot");
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(slot === picked));
+        const cap = make("span", "app-keys-cap");
+        cap.append(make("b", "", slot), make("small", "", AZERTY[slot]));
+        const text = make("span", "app-keys-what");
+        text.append(make("strong", "", item ? item.keyLabel || item.label : "Rien"), make("small", "", item ? item.group : "Touche libre"));
+        button.append(cap, item ? glyphFor(item) : make("span", "app-palette-glyph", "·"), text);
+        button.addEventListener("click", () => { picked = slot; render(); $(".app-keys-search input", panel).focus(); });
+        row.append(button);
+        slots.append(row);
+      }
+      renderList();
+    }
+    function renderList() {
+      const list = $(".app-keys-list", panel);
+      const words = fold($(".app-keys-search input", panel).value).split(/\s+/).filter(Boolean);
+      // Ce qu'on met le plus sur une touche d'abord : smileys, danses, gestes, sons ; puis les lieux du menu.
+      const ORDER = ["Smileys", "Bouger", "Danses", "Gestes", "Sons", "Parler", "Aller"];
+      const all = actions()
+        .filter((item) => item.id && (!words.length || words.every((word) => fold(`${item.label} ${item.group} ${item.words || ""}`).includes(word))))
+        .map((item, order) => ({ item, order }))
+        .sort((a, b) => ORDER.indexOf(a.item.group) - ORDER.indexOf(b.item.group) || a.order - b.order)
+        .map((row) => row.item);
+      list.replaceChildren();
+      const none = make("li", "app-palette-item app-keys-none");
+      const noneText = make("span", "app-palette-text");
+      noneText.append(make("strong", "", "Ne rien faire"), make("small", "", "La touche reste libre"));
+      none.append(make("span", "app-palette-glyph", "∅"), noneText);
+      none.addEventListener("click", () => assign(""));
+      if (!words.length) list.append(none);
+      let group = "";
+      for (const item of all) {
+        if (item.group !== group) { group = item.group; list.append(make("li", "app-palette-group", group)); }
+        const row = make("li", "app-palette-item");
+        row.setAttribute("role", "option");
+        row.setAttribute("aria-selected", String(binds[picked] === item.id));
+        const text = make("span", "app-palette-text");
+        text.append(make("strong", "", item.keyLabel || item.label));
+        if (item.hint) text.append(make("small", "", item.hint));
+        row.append(glyphFor(item), text);
+        const on = slotOf(item.id);
+        if (on) row.append(make("kbd", "", on));
+        row.addEventListener("click", () => assign(item.id));
+        list.append(row);
+      }
+      if (!all.length) list.append(make("li", "app-palette-empty", "Rien de ce nom."));
+    }
+    function assign(id) {
+      // Une action n'a qu'une touche : si elle en avait une autre, celle-ci se libère.
+      if (id) for (const slot of SLOTS) if (binds[slot] === id) binds[slot] = "";
+      binds[picked] = id;
+      save();
+      const next = SLOTS[(SLOTS.indexOf(picked) + 1) % SLOTS.length];
+      picked = next;
+      render();
+      $(".app-keys-slot[aria-pressed=\"true\"]", panel)?.classList.add("is-next");
+    }
+    function open(slot) {
+      if (!panel) return;
+      if (slot) picked = slot;
+      $(".app-keys-search input", panel).value = "";
+      render();
+      panel.hidden = false;
+    }
+    return { build, open, run, slotOf, isOpen: () => Boolean(panel && !panel.hidden) };
+  })();
+
   function buildPalette() {
     const box = make("div", "app-palette");
     box.hidden = true;
@@ -417,53 +648,6 @@
     box.append(card);
     document.body.append(box);
 
-    const click = (selector) => () => $(selector)?.click();
-    const toggle = (selector) => () => { const box = $(selector); if (box) box.click(); };
-    const say = (text) => () => { const field = $("#mondeInput"); if (!field) return; field.value = text; field.focus(); field.setSelectionRange(text.length, text.length); };
-    const Poses = () => window.WorldPoses;
-    function actions() {
-      const list = [
-        { group: "Aller", label: "Le plan du Kafmonde", hint: "Qui est où, tous les lieux", key: "M", words: "carte map lieux", run: click("#mondeCount") },
-        { group: "Aller", label: "Tes amis", hint: "En ligne, demandes, chuchoter", words: "ami friends", run: click("#mondeFriendsOpen") },
-        { group: "Aller", label: "Missions du jour", hint: "Trois par jour, des Kafpoints", words: "quete defi kp", run: click("#mondeMissionsOpen") },
-        { group: "Aller", label: "Ton expérience et le classement", hint: "XP, Kafpoints", words: "xp profil rang top", run: click("#mondeMe") },
-        { group: "Aller", label: "Ton sac à dos", hint: "Manger, boire", words: "inventaire bouffe boire faim soif sac", run: click("#mondeBagOpen") },
-        { group: "Aller", label: "Ton apparence", hint: "Perso, habits, tenues", words: "look perso skin habits chapeau couleur", run: click("#mondeLookOpen") },
-        { group: "Aller", label: "Le fil du tchat", hint: "Relire ce qui s'est dit", words: "historique messages log", run: click("#mondeLogOpen") },
-        { group: "Aller", label: "Son et réglages", words: "volume musique options parametres", run: click("#mondeSoundOpen") },
-        { group: "Aller", label: "Le carnet des commandes", hint: "L'aide", key: "H", words: "aide help touches controles", run: click("#mondeHelpOpen") },
-        { group: "Aller", label: "Revoir le tuto", words: "tutoriel visite guide", run: click("#mondeHelpTour") },
-        { group: "Parler", label: "Parler dans le lieu", key: "Entrée", words: "tchat chat ecrire dire", run: say("") },
-        { group: "Parler", label: "Répondre au dernier chuchotement", hint: "/r", words: "chuchoter whisper mp prive", run: say("/r ") },
-        { group: "Parler", label: "!love — une aura d'amour", hint: "Une minute", words: "coeur amour", run: say("!love") },
-        { group: "Parler", label: "!prison — direct au cachot", hint: "Une minute aux Oubliettes", words: "cachot oubliettes", run: say("!prison") },
-      ];
-      const poses = Poses();
-      if (poses) {
-        list.push({ group: "Bouger", label: poses.dancing() ? "Arrêter de danser" : "Danser", key: "0", words: "danse dance", run: () => (poses.dancing() ? poses.stop() : poses.dance()) });
-        (window.WorldPersos?.DANCES || []).forEach((dance, index) => list.push({ group: "Danses", emoji: DANCE_ICONS[index], label: index ? `Danse : ${dance.label}` : "Danser à sa façon", words: `danse ${dance.short || ""}`, run: () => poses.dance(index) }));
-        (window.WorldArt?.EMOTES || []).forEach((emote, index) => list.push({ group: "Smileys", label: `Smiley : ${emote.label}`, key: index < 9 ? String(index + 1) : "", words: "emote tete visage", draw: (c) => window.WorldArt.drawEmoteIcon(c, index, 16, 16, 13), run: () => poses.emote(index) }));
-        (window.WorldGestes?.LIST || []).forEach((geste, index) => geste && list.push({ group: "Gestes", label: `Geste : ${geste.label}`, emoji: geste.short, hint: "Au joueur le plus proche", words: `geste ${geste.tag || ""}`, run: () => poses.gesture(index) }));
-      }
-      $$(".monde-pad").forEach((pad) => list.push({ group: "Sons", label: `Son : ${pad.textContent.trim()}`, words: "soundboard bruit", run: () => pad.click() }));
-      const check = (id, on, off, words) => {
-        const box = document.getElementById(id);
-        if (box) list.push({ group: "Réglages", label: box.checked ? off : on, words, run: () => box.click() });
-      };
-      check("mondeNamesHide", "Masquer les pseudos", "Montrer les pseudos", "noms pseudo cacher");
-      check("mondeBigText", "Gros textes", "Textes normaux", "taille police lisible");
-      check("mondeLite", "Mode performance", "Qualité maximale", "fps lag rapide perf lite");
-      check("mondeNetShow", "Afficher la connexion", "Cacher la connexion", "ping reseau latence");
-      check("mondeSoundAlerts", "Sons des messages", "Couper les sons des messages", "clochette notification");
-      const mute = $("#mondeSoundMute");
-      if (mute) list.push({ group: "Réglages", label: mute.textContent.trim() || "Couper le son", words: "muet silence son", run: () => mute.click() });
-      list.push({ group: "Fenêtre", label: html.classList.contains("kafapp-full") ? "Quitter le plein écran" : "Plein écran", key: "F11", words: "fullscreen ecran", run: toggleFullscreen });
-      list.push({ group: "Fenêtre", label: "Actualiser le jeu", hint: "Sans perdre ta place", key: "F5", words: "recharger reload", run: click("#mondeRefresh") });
-      return list;
-    }
-
-    const GLYPHS = { Aller: "🧭", Parler: "💬", Bouger: "💃", Danses: "🪩", Sons: "🔊", Réglages: "⚙️", Fenêtre: "🪟" };
-    const DANCE_ICONS = ["✨", "🤖", "🪩", "⚡", "🌀", "🌙", "🤘", "💃", "🐇", "🌊", "🍭", "🎎"];
     let items = [];
     let shown = [];
     let index = 0;
@@ -497,18 +681,11 @@
         const row = make("li", "app-palette-item");
         row.setAttribute("role", "option");
         row.setAttribute("aria-selected", String(i === index));
-        const glyph = make("span", "app-palette-glyph");
-        if (item.draw) {
-          const c = document.createElement("canvas");
-          c.width = c.height = 32;
-          try { item.draw(c.getContext("2d")); } catch {}
-          glyph.append(c);
-        } else glyph.textContent = item.emoji || GLYPHS[item.group] || "›";
         const text = make("span", "app-palette-text");
         text.append(make("strong", "", item.label));
         const hint = words.length ? [item.group, item.hint].filter(Boolean).join(" · ") : item.hint;
         if (hint) text.append(make("small", "", hint));
-        row.append(glyph, text);
+        row.append(glyphFor(item), text);
         if (item.key) row.append(make("kbd", "", item.key));
         row.addEventListener("pointermove", () => { if (index !== i) { index = i; mark(); } });
         row.addEventListener("click", () => run(i));
