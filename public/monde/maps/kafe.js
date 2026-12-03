@@ -941,7 +941,7 @@
     const G = window.WorldGestes?.LIST;
     if (!G) return;
     const id = age >= SONG.arms && age < SONG.end ? "five" : age >= SONG.end && age < SONG.end + 4 ? "clap" : null;
-    const g = id ? G.findIndex((x) => x.id === id) : -1;
+    const g = id ? G.findIndex((x) => x?.id === id) : -1;
     if (g >= 0) who.gesture = { g, to: "", at: now - 200, until: now + 400 };
   }
   const guestState = new Map();
@@ -3241,7 +3241,7 @@
   // Fin d'un passage sur scène : la salle applaudit.
   function applause(t) {
     sfx("applause", 1300, 600, 0.6);
-    const clap = window.WorldGestes?.LIST?.findIndex((g) => g.id === "clap") ?? -1;
+    const clap = window.WorldGestes?.LIST?.findIndex((g) => g?.id === "clap") ?? -1;
     const now = performance.now();
     for (const person of [REGULAR, READER, DEV, BARISTA]) if (clap >= 0) person.gesture = { g: clap, at: now, until: now + 2000 };
     npcSay("regular", pick(LINES.bravo, `bravo-${Math.floor(t)}`), t);

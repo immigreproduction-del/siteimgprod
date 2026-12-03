@@ -234,7 +234,7 @@ export function creerFigurant(scene, graine, qui = null) {
        objet : ce qu'il a en main (OBJETS, tenues.js : un balai, un seau, un télégramme…). penche : [x, z], le vent qu'il prend (sa force, de 0 à 1, dans sa direction) :
        il se penche dedans, par crans, pour que la toile ne soit pas redessinée à chaque souffle (voir gens.js). */
     objet: null, penche: null, jeu: null,
-    geste(nom, now, ms) { const g = window.WorldGestes?.LIST.findIndex((l) => l.id === nom) ?? -1; person.gesture = g >= 0 ? { g, at: now, until: now + ms } : null; },
+    geste(nom, now, ms) { const g = window.WorldGestes?.LIST.findIndex((l) => l?.id === nom) ?? -1; person.gesture = g >= 0 ? { g, at: now, until: now + ms } : null; },
     mimique(e, now, ms) { person.emote = e >= 0 ? { e, at: now, until: now + ms } : null; },
     montrer(oui) {
       plan.visible = oui;

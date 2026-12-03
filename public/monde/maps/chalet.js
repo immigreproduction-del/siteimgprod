@@ -2448,7 +2448,7 @@
       if (at.emote !== undefined && at.emote !== null) n.person.emote = { e: at.emote, at: now - ((age % 3.4) * 1000), until: now + 500 };
       else n.person.emote = null;
       // Les mains qui applaudissent (gestes.js) pour le spectateur, aux refrains.
-      const clap = window.WorldGestes?.LIST?.findIndex?.((x) => x.id === "clap") ?? -1;
+      const clap = window.WorldGestes?.LIST?.findIndex?.((x) => x?.id === "clap") ?? -1;
       if (at.clap && clap >= 0 && !(n.person.gesture && now < n.person.gesture.until)) n.person.gesture = { g: clap, at: now, until: now + 2000 };
       if (at.sit) seated += 1;
       // En entrant, la neige tombe de ses épaules.
