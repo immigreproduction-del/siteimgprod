@@ -360,6 +360,8 @@
     if (world.map && world.map !== Maps[mapId]) world.map.leave?.();
     world.mapId = mapId;
     world.map = Maps[mapId];
+    // Appli Windows : ce qu'on peut rogner en bas dépend du sol de la carte.
+    if (document.documentElement.classList.contains("kafapp")) resize();
     world.clinks = [];
     world.dust = [];
     world.fx = [];
@@ -1965,6 +1967,16 @@
   // La toile garde son 16:9 et la page se cale sur elle, centrée : l'en-tête au-dessus, la barre du
   // tchat dessous (--cw / --ch dans monde.css). Sur téléphone, elle prend toute la largeur et le fil
   // du tchat, toujours ouvert, remplit la place qui reste sous elle.
+  // Ce qu'on garde d'une carte en hauteur dans l'appli : jusqu'au sol le plus bas, plus de quoi voir les pieds.
+  const keepCache = new Map();
+  function keepH(map) {
+    if (!map) return H;
+    if (!keepCache.has(map)) {
+      const lows = (map.surfaces || []).filter((s) => s.x2 - s.x1 > 40).map((s) => Math.max(s.y1 ?? s.y, s.y2 ?? s.y)).filter(Number.isFinite);
+      keepCache.set(map, lows.length ? Math.min(H, Math.max(...lows) + 28) : H);
+    }
+    return keepCache.get(map);
+  }
   function resize() {
     // Téléphone : la scène a sa place fixée par mobile.css (toute la largeur debout, tout l'écran couché),
     // la toile s'y cale. Pendant qu'on écrit, le clavier écrase la hauteur : on ne touche à rien.
@@ -1973,8 +1985,8 @@
     const style = getComputedStyle(root);
     const px = (name) => parseFloat(style[name]) || 0;
     const rows = [$(".monde-top"), $(".monde-bottom"), narrow.matches ? $("#mondeMove") : null].filter((element) => element?.offsetHeight);
-    // Appli Windows (appli.css) : la scène est toute la fenêtre sous la barre de titre, la toile s'y cale
-    // en entier, sans rien rogner : le haut des cartes compte autant que les sorties sur les côtés.
+    // Appli Windows (appli.css) : la scène est toute la fenêtre sous la barre de titre, la toile en prend
+    // toute la largeur et ne rogne que le bas, sous le sol le plus bas de la carte (keepH). Jamais le haut ni les côtés.
     const fill = !phone && !narrow.matches && document.documentElement.classList.contains("kafapp");
     const width = phone || fill ? stage.clientWidth : narrow.matches ? stage.clientWidth : root.clientWidth - px("paddingLeft") - px("paddingRight");
     const height = phone || fill ? stage.clientHeight : root.clientHeight - px("paddingTop") - px("paddingBottom") - rows.reduce((sum, element) => sum + element.offsetHeight + px("rowGap"), 0);
@@ -1986,7 +1998,7 @@
     world.viewW = width;
     if (!world.panning && world.panShown) { world.panShown = 0; world.panX = 0; canvas.style.transform = ""; }
     const fit = Math.min(width / W, height / H);
-    const scale = world.panning ? Math.max(width / W, height / H) : fit;
+    const scale = world.panning ? Math.max(width / W, height / H) : fill ? Math.min(width / W, height / keepH(world.map)) : fit;
     if (!(scale > 0)) return;
     // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
     const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1);
