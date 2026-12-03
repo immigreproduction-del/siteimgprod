@@ -26,21 +26,22 @@
           <img src="/assets/monde/kafville/place.webp" alt="" decoding="async" />
         </div>
         <div class="kmdl-body">
-          <small class="kmdl-kicker"><span class="kmdl-orb"></span>APPLI WINDOWS</small>
-          <h2 id="kmdlTitle">Le <b>Kafmonde</b>, à fond.</h2>
-          <p>Télécharge l'appli pour une expérience optimale : plus fluide, en plein écran, avec une connexion plus stable que dans le navigateur.</p>
+          <small class="kmdl-kicker"><span class="kmdl-orb"></span>NOUVELLE APPLI WINDOWS</small>
+          <h2 id="kmdlTitle">Le vrai <b>Kafmonde</b>, c'est sur PC.</h2>
+          <p>L'appli a été entièrement refaite : sa propre interface, toute la carte sur tout l'écran, et bien plus fluide que dans le navigateur. C'est là qu'on joue.</p>
           <ul class="kmdl-perks">
-            <li><strong>Fluide</strong><span>Sans les limites du navigateur</span></li>
-            <li><strong>Plein écran</strong><span>Rien d'autre que le Kafmonde</span></li>
-            <li><strong>À jour</strong><span>Toujours la dernière version</span></li>
+            <li><strong>Tout l'écran</strong><span>La carte entière, sans bandes ni barre de navigateur</span></li>
+            <li><strong>Jusqu'à 144 i/s</strong><span>30, 60 ou 144 images par seconde, au choix</span></li>
+            <li><strong>Tes touches</strong><span>Smileys, danses et gestes sur les touches que tu veux</span></li>
+            <li><strong>Jamais rien raté</strong><span>Notifications Windows pour les chuchotements et les amis</span></li>
           </ul>
           <a class="kmdl-get" href="${DOWNLOAD}" data-kmdl-get>
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span><strong>Télécharger le Kafmonde</strong><small>Windows · dernière version · gratuit</small></span>
+            <span><strong>Télécharger l'appli Kafmonde</strong><small>Windows · gratuit · se met à jour toute seule</small></span>
           </a>
           <p class="kmdl-done" data-kmdl-done hidden>Téléchargement lancé. Ouvre <b>Kafmonde-Setup.exe</b> une fois terminé, et c'est parti.</p>
           <div class="kmdl-alt">
-            <a href="/monde/" data-kmdl-browser>Jouer dans le navigateur</a>
+            <a href="/monde/" data-kmdl-browser>Continuer dans le navigateur (version simple)</a>
             <button type="button" data-kmdl-skip>Déjà installé ? Ne plus me le proposer</button>
           </div>
         </div>

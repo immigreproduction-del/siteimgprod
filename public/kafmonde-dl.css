@@ -42,7 +42,7 @@ html.kmdl-open { overflow: hidden; }
 .kmdl-body h2 b { background: linear-gradient(90deg, #ffd23e, #ff6a3d 45%, #b77cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .kmdl-body > p { margin: 0; color: rgba(244, 241, 250, .78); font-size: 15px; line-height: 1.55; }
 
-.kmdl-perks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0 20px; padding: 0; list-style: none; }
+.kmdl-perks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 18px 0 20px; padding: 0; list-style: none; }
 .kmdl-perks li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid rgba(183, 124, 255, .22); border-radius: 12px; background: rgba(255, 255, 255, .04); }
 .kmdl-perks strong { font-size: 14px; }
 .kmdl-perks span { color: rgba(244, 241, 250, .6); font-size: 12px; line-height: 1.35; }
@@ -64,7 +64,7 @@ html.kmdl-open { overflow: hidden; }
 .kmdl-done[hidden] { display: none; }
 
 .kmdl-alt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; }
-.kmdl-alt a { color: #f4f1fa; font-size: 14px; font-weight: 800; text-decoration: none; border-bottom: 2px solid rgba(183, 124, 255, .6); padding-bottom: 1px; transition: border-color .2s, color .2s; }
+.kmdl-alt a { color: rgba(244, 241, 250, .62); font-size: 13px; font-weight: 700; text-decoration: none; border-bottom: 1px solid rgba(183, 124, 255, .35); padding-bottom: 1px; transition: border-color .2s, color .2s; }
 .kmdl-alt a:hover { color: #ffd23e; border-color: #ffd23e; }
 .kmdl-alt button { padding: 0; border: 0; background: none; color: rgba(244, 241, 250, .5); font: inherit; font-size: 12.5px; cursor: pointer; }
 .kmdl-alt button:hover { color: rgba(244, 241, 250, .85); text-decoration: underline; }
