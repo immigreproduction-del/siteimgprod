@@ -1,0 +1,96 @@
+/* Édition Noël d'Immigré App (social-noel.js pose la classe is-noel du 1er décembre au 6 janvier). */
+
+/* ---------- Neige ---------- */
+.noel-snow { position: fixed; z-index: 25; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* ---------- Bonnets ---------- */
+.noel-hat, .app-brand .noel-hat { position: absolute; display: block; pointer-events: none; }
+.noel-hat svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+body.is-noel .app-brand { position: relative; overflow: visible; }
+.noel-hat-brand { top: -9px; left: -8px; width: 24px; height: 20px; transform: rotate(-18deg); }
+body.is-noel .app-bottom-nav .app-nav-icon { position: relative; }
+.noel-hat-nav { top: -9px; left: -7px; width: 19px; height: 16px; transform: rotate(-16deg); }
+#appV2Launch { position: relative; }
+.noel-hat-launch { top: calc(50% - 74px); left: calc(50% - 50px); width: 42px; height: 35px; transform: rotate(-16deg); z-index: 1; }
+
+/* ---------- Barre du bas : reflet doré, neige posée sur le bord ---------- */
+body.is-noel .app-bottom-nav button.is-active .app-nav-icon { color: #ffd66f; filter: drop-shadow(0 0 8px rgba(255, 214, 111, .75)) drop-shadow(0 0 16px rgba(226, 35, 59, .45)); }
+body.is-noel .app-bottom-nav button.is-active small { color: #ffe39a; }
+body.is-noel .app-bottom-nav::before {
+  position: absolute; top: -5px; right: 10px; left: 10px; height: 9px; content: ""; pointer-events: none;
+  background:
+    radial-gradient(ellipse 18px 6px at 8% 100%, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 26px 7px at 24% 100%, #f4f8ff 60%, transparent 62%),
+    radial-gradient(ellipse 14px 5px at 41% 100%, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 30px 8px at 60% 100%, #f4f8ff 60%, transparent 62%),
+    radial-gradient(ellipse 16px 5px at 78% 100%, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 22px 7px at 93% 100%, #f4f8ff 60%, transparent 62%),
+    linear-gradient(#f4f8ff, #f4f8ff) bottom / 100% 3px no-repeat;
+  border-radius: 6px 6px 0 0;
+  opacity: .92; filter: drop-shadow(0 -1px 2px rgba(255, 255, 255, .25));
+}
+
+/* ---------- Accueil : lumière chaude, guirlande, compte à rebours ---------- */
+body.is-noel .hub-preview-hero { border-bottom-color: rgba(226, 35, 59, .55); }
+body.is-noel .hub-preview-hero-shade {
+  background:
+    radial-gradient(120% 90% at 85% 0%, rgba(255, 196, 92, .22), transparent 55%),
+    linear-gradient(180deg, rgba(120, 10, 28, .28), transparent 60%),
+    linear-gradient(90deg, rgba(18, 4, 8, .93) 0%, rgba(26, 6, 12, .55) 55%, rgba(10, 6, 9, .2) 100%);
+}
+body.is-noel .hub-preview-hero-tools > span i { background: #e2233b; box-shadow: 0 0 12px #e2233b; }
+body.is-noel .hub-preview-welcome h1 { text-shadow: 0 0 22px rgba(255, 196, 92, .35); }
+
+.noel-garland { position: absolute; z-index: 3; top: 0; right: 0; left: 0; height: 34px; pointer-events: none; }
+.noel-garland svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.noel-garland path { fill: none; stroke: rgba(30, 60, 36, .9); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.noel-garland i {
+  --c: #e2233b;
+  position: absolute; width: 7px; height: 10px; margin-left: -3.5px; border-radius: 50% 50% 45% 45%;
+  background: var(--c); box-shadow: 0 0 8px 1px var(--c), 0 0 16px var(--c);
+  animation: noel-twinkle 1.6s ease-in-out var(--d) infinite alternate;
+}
+.noel-garland i::before { position: absolute; top: -3px; left: 2px; width: 3px; height: 3px; border-radius: 1px; content: ""; background: #2b3a2e; }
+.noel-garland i[style*="--i:1"] { --c: #ffd66f; }
+.noel-garland i[style*="--i:2"] { --c: #2fd36e; }
+.noel-garland i[style*="--i:3"] { --c: #8fd8ff; }
+
+.noel-countdown,
+.hub-preview-hero-tools .noel-countdown {
+  display: inline-flex; width: auto; height: auto; place-items: initial; align-items: center; gap: 6px; min-height: 30px; padding: 6px 11px 6px 8px;
+  border: 1px solid rgba(255, 214, 111, .45); border-radius: 999px;
+  background: linear-gradient(100deg, rgba(150, 14, 34, .85), rgba(80, 8, 20, .8)); color: #fff;
+  font: inherit; font-size: .68rem; font-weight: 900; letter-spacing: .04em; white-space: nowrap; cursor: pointer;
+  box-shadow: 0 6px 18px -8px rgba(226, 35, 59, .9);
+}
+.noel-countdown b { display: grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .14); font-size: .72rem; }
+.noel-countdown.is-snow-off b { opacity: .45; text-decoration: line-through; }
+.noel-countdown:active { transform: scale(.96); }
+
+/* Kafmonde et bouton V3 en couleurs de Noël. */
+body.is-noel .kafmonde-teaser { box-shadow: 0 0 0 1px rgba(255, 214, 111, .35), 0 14px 36px -18px rgba(226, 35, 59, .8); }
+body.is-noel .v3w-replay { border-color: rgba(255, 214, 111, .38); background: linear-gradient(100deg, rgba(226, 35, 59, .2), rgba(255, 214, 111, .1), rgba(31, 164, 99, .16)); }
+body.is-noel .v3w-replay b { background: linear-gradient(135deg, #e2233b, #9e1027); box-shadow: inset 0 -3px 0 rgba(255, 255, 255, .85); }
+
+/* ---------- Pop-up V3, édition Noël ---------- */
+.v3w.is-noel { background: #050a12; }
+.v3w.is-noel::after { background: radial-gradient(circle at 50% 36%, #fff, rgba(255, 214, 111, .6) 25%, transparent 65%); }
+.v3w.is-noel .v3w-rays { background: repeating-conic-gradient(from 0deg, rgba(226, 35, 59, .17) 0 6deg, transparent 6deg 18deg, rgba(47, 211, 110, .12) 18deg 22deg, transparent 22deg 30deg); }
+.v3w.is-noel .v3w-hero { position: relative; }
+.v3w.is-noel .v3w-digit { filter: drop-shadow(0 0 26px rgba(226, 35, 59, .55)); }
+.v3w.is-noel .v3w-digit b { background-image: linear-gradient(100deg, #ffd66f 0%, #e2233b 24%, #ff6a5d 42%, #fff 50%, #8fe3b0 58%, #1fa463 72%, #e2233b 90%); }
+.v3w-noel-hat { position: absolute; z-index: 2; top: 40px; left: calc(50% - 4px); width: clamp(70px, 19vw, 96px); height: auto; opacity: 0; transform: translateY(-80px) rotate(-30deg); transition: opacity .3s ease .25s, transform .7s cubic-bezier(.2, 1.4, .4, 1) .25s; pointer-events: none; }
+.v3w-noel-hat svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)); }
+.v3w.is-landed .v3w-noel-hat { opacity: 1; transform: rotate(14deg); }
+.v3w.is-noel .v3w-kicker { color: #ffe39a; }
+.v3w.is-noel .v3w-cards article::before { background: linear-gradient(120deg, rgba(226, 35, 59, .75), transparent 40%, transparent 60%, rgba(47, 211, 110, .6)); }
+.v3w.is-noel .v3w-cards i { background: radial-gradient(circle at 30% 30%, rgba(255, 214, 111, .38), rgba(226, 35, 59, .22)); }
+.v3w.is-noel .v3w-dots i.is-on { background: linear-gradient(90deg, #e2233b, #ffd66f); }
+.v3w.is-noel .v3w-go { background: linear-gradient(100deg, #e2233b, #c0182f 50%, #1fa463); box-shadow: 0 16px 40px -12px rgba(226, 35, 59, .85); }
+
+@keyframes noel-twinkle { from { opacity: .45; filter: saturate(.7); } to { opacity: 1; filter: saturate(1.3) brightness(1.15); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .noel-garland i { animation: none; opacity: .9; }
+  .v3w-noel-hat { transition: none; }
+}

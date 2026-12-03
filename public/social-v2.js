@@ -117,6 +117,8 @@
   }
 
   function greeting() {
+    const noel = window.ImmigreNoel?.greeting?.();
+    if (noel) return noel;
     const hour = new Date().getHours();
     return hour >= 5 && hour < 18 ? "Bonjour" : "Bonsoir";
   }
@@ -132,6 +134,8 @@
   }
 
   function timeTagline(period, date = new Date()) {
+    const noel = window.ImmigreNoel?.tagline?.(period);
+    if (noel) return noel;
     const taglines = {
       morning: ["Bon matin.", "Un café ce matin ?", "Bien dormi ?", "Prêt pour la journée ?", "Doucement ce matin.", "Bonne journée."],
       afternoon: ["Bon après-midi.", "Bonne pause ?", "Ça va cet après-midi ?", "On continue ?", "Un café ?", "Belle journée."],
@@ -667,9 +671,9 @@
       renderIdentity();
       loadPreviewData();
     } else {
-      setText("#hubV2Greeting", "Bienvenue");
+      setText("#hubV2Greeting", window.ImmigreNoel?.greeting?.() || "Bienvenue");
       setText("#hubV2Kafpoints", "0 KP");
-      setText("#hubV2TimeNote", "Bienvenue dans Immigré App.");
+      setText("#hubV2TimeNote", window.ImmigreNoel?.isActive?.() ? "Bonnes fêtes sur Immigré App." : "Bienvenue dans Immigré App.");
       setText("#hubV2Level", "Ton univers est prêt.");
       const privateContent = $("#hubPassportPrivateContent");
       const comingSoon = $("#hubPassportComingSoon");
