@@ -147,6 +147,8 @@ html.kafapp .monde-stage :is(canvas#mondeCanvas, .monde-3d, .monde-3d-noir) {
   box-shadow: none;
 }
 html.kafapp .monde-stage canvas#mondeCanvas { z-index: 0; background: #0d0918; }
+/* L'écran géant (YouTube, screen.js) est sous la toile et se voit par un trou : la toile reste transparente. */
+html.kafapp .monde-stage.has-screen canvas#mondeCanvas { background: transparent; }
 /* Un voile très léger en haut (la barre se détache) et en bas (le tchat et les boutons se lisent sur tous les décors). */
 html.kafapp .monde-stage::before, html.kafapp .monde-stage::after { position: absolute; right: 0; left: 0; z-index: 1; pointer-events: none; content: ""; }
 html.kafapp .monde-stage::before { top: 0; height: 34px; background: linear-gradient(rgba(7, 5, 13, .45), transparent); }
