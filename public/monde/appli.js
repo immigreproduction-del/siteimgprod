@@ -300,6 +300,49 @@
     };
     requestAnimationFrame(paintAmbient);
 
+    // ---------------------------------------------------------------- les bords prolongés
+    // Ce qui dépasse de la toile sur les côtés (fenêtre agrandie, pas tout à fait en 16:9) : le bord de la carte en miroir.
+    const edges = ["left", "right"].map((side) => {
+      const edge = make("canvas", `app-edge app-edge-${side}`);
+      edge.hidden = true;
+      edge.setAttribute("aria-hidden", "true");
+      stage.prepend(edge);
+      return { side, edge, ctx: edge.getContext("2d") };
+    });
+    let edgesAt = 0;
+    const paintEdges = (now) => {
+      requestAnimationFrame(paintEdges);
+      if (now - edgesAt < 90 || document.hidden) return;
+      edgesAt = now;
+      const box = canvas.getBoundingClientRect();
+      const host = stage.getBoundingClientRect();
+      const left = box.left - host.left;
+      const right = host.right - box.right;
+      for (const item of edges) {
+        const band = item.side === "left" ? left : right;
+        item.edge.hidden = band < 1 || root.classList.contains("en-3d");
+        if (item.edge.hidden || !canvas.width) continue;
+        // Un peu plus large que la marge, pour que le flou ne laisse pas de bord net contre la carte.
+        const width = Math.ceil(band) + 12;
+        item.edge.style.left = item.side === "left" ? `${left + 12 - width}px` : `${box.right - host.left - 12}px`;
+        item.edge.style.width = `${width}px`;
+        item.edge.style.top = `${box.top - host.top}px`;
+        item.edge.style.height = `${box.height}px`;
+        const w = Math.max(2, Math.round(width / 3));
+        const h = Math.max(2, Math.round(box.height / 3));
+        if (item.edge.width !== w || item.edge.height !== h) { item.edge.width = w; item.edge.height = h; }
+        // La bande de la carte de même largeur, retournée : la carte semble continuer.
+        const k = canvas.width / box.width;
+        const sw = Math.max(1, Math.round(width * k));
+        const sx = item.side === "left" ? 0 : canvas.width - sw;
+        try {
+          item.ctx.setTransform(-1, 0, 0, 1, w, 0);
+          item.ctx.drawImage(canvas, sx, 0, sw, canvas.height, 0, 0, w, h);
+        } catch {}
+      }
+    };
+    requestAnimationFrame(paintEdges);
+
     // ---------------------------------------------------------------- les bulles d'aide
     // Les titres des boutons deviennent de vraies bulles, tout de suite, avec la touche quand il y en a une.
     const KEYS = { mondeCount: "M", mondeHelpOpen: "H", "": "", mondeRefresh: "F5", mondeLogOpen: "Entrée", mondeEmotesOpen: "E", mondeLookOpen: "", mondeSoundOpen: "" };

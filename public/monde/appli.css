@@ -84,7 +84,7 @@ html.kafapp .monde-top {
   gap: 8px;
   margin: 0;
   padding: 0 calc(var(--caption) + 10px) 0 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  border-bottom: 0;
   background: var(--app-bar);
   -webkit-app-region: drag;
   app-region: drag;
@@ -141,7 +141,7 @@ html.kafapp .monde-stage { position: absolute; inset: 0; z-index: auto; display:
 html.kafapp .monde-stage :is(canvas#mondeCanvas, .monde-3d, .monde-3d-noir) {
   position: absolute;
   inset: auto;
-  top: max(0px, calc(50% - var(--ch) / 2 - 60px));
+  top: max(0px, calc(50% - var(--ch) / 2));
   left: calc(50% - var(--cw) / 2);
   margin: 0;
   border-radius: 0;
@@ -512,10 +512,16 @@ html.kafapp .monde-side:has(> button[aria-expanded="true"], .app-sons-pop:not([h
 /* ---------------------------------------------------------------- la barre du haut au repos
    Elle est posée sur le haut de la carte : un voile léger et des boutons à demi effacés, qu'on voit à travers.
    Pleine au survol, quand on y tape, quand une fiche est ouverte et quand la fenêtre n'a pas le focus. */
-html.kafapp .monde-top { background: linear-gradient(180deg, rgba(10, 6, 20, .5), rgba(10, 6, 20, 0)); border-bottom-color: transparent; transition: background .45s ease; }
+html.kafapp .monde-top { background: linear-gradient(180deg, rgba(10, 6, 20, .5), rgba(10, 6, 20, 0)); transition: background .45s ease; }
 html.kafapp .monde-top > * { opacity: .5; transition: opacity .45s ease; }
 html.kafapp .monde-top:is(:hover, :focus-within),
 html.kafapp:has(.monde-top [aria-expanded="true"]) .monde-top { background: var(--app-bar); transition-duration: .12s; }
 html.kafapp .monde-top:is(:hover, :focus-within) > *,
 html.kafapp:has(.monde-top [aria-expanded="true"]) .monde-top > *,
 html.kafapp.app-hud-awake .monde-top > * { opacity: 1; transition-duration: .12s; }
+
+/* ---------------------------------------------------------------- les bords prolongés
+   Fenêtre agrandie (barre des tâches visible) : ce n'est plus tout à fait du 16:9. La carte reste entière au milieu et
+   chaque côté qui dépasse reprend le bord de la carte en miroir, flouté et un peu assombri (appli.js) : pas de bande vide. */
+html.kafapp .app-edge { position: absolute; top: 0; z-index: 0; height: 100%; filter: blur(5px) brightness(.72) saturate(1.1); pointer-events: none; }
+html.kafapp .app-edge[hidden] { display: none; }

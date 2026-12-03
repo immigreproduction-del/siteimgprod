@@ -1973,9 +1973,9 @@
     const style = getComputedStyle(root);
     const px = (name) => parseFloat(style[name]) || 0;
     const rows = [$(".monde-top"), $(".monde-bottom"), narrow.matches ? $("#mondeMove") : null].filter((element) => element?.offsetHeight);
-    // Appli Windows (appli.css) : la scène est toute la fenêtre sous la barre de titre, la toile la remplit
-    // toute, la carte entière étirée à sa forme : rien de rogné, pas de bande. Elle est peinte à l'échelle commune (scale,
-    // la plus grande des deux) et le navigateur l'étire ; ce qui se pose dessus en HTML se recale sur sa vraie boîte.
+    // Appli Windows (appli.css) : la scène est toute la fenêtre sous la barre de titre, la fenêtre de
+    // l'appli 1.3.1 et plus est en 16:9 comme les cartes, la toile la remplit donc à l'échelle juste, carte entière.
+    // Agrandie (barre des tâches), il reste quelques pixels sur les côtés : appli.js y prolonge les bords de la carte.
     const fill = !phone && !narrow.matches && document.documentElement.classList.contains("kafapp");
     const width = phone || fill ? stage.clientWidth : narrow.matches ? stage.clientWidth : root.clientWidth - px("paddingLeft") - px("paddingRight");
     const height = phone || fill ? stage.clientHeight : root.clientHeight - px("paddingTop") - px("paddingBottom") - rows.reduce((sum, element) => sum + element.offsetHeight + px("rowGap"), 0);
@@ -1987,12 +1987,14 @@
     world.viewW = width;
     if (!world.panning && world.panShown) { world.panShown = 0; world.panX = 0; canvas.style.transform = ""; }
     const fit = Math.min(width / W, height / H);
-    const scale = world.panning || fill ? Math.max(width / W, height / H) : fit;
+    const scale = world.panning ? Math.max(width / W, height / H) : fit;
     if (!(scale > 0)) return;
     // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
     const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1);
-    const cssW = fill ? Math.floor(width) : Math.floor(W * scale);
-    const cssH = fill ? Math.floor(height) : Math.floor(H * scale);
+    // Moins d'un pixel d'écart au 16:9 (arrondis de la fenêtre) : la toile prend tout, sans liseré.
+    const exact = fill && Math.abs(width / height - W / H) < 2 / height;
+    const cssW = exact ? Math.round(width) : Math.floor(W * scale);
+    const cssH = exact ? Math.round(height) : Math.floor(H * scale);
     if (cssW === world.cssW && cssH === world.cssH && dpr === world.dpr && scale === world.scale) return placeMove();
     world.cssW = cssW;
     world.cssH = cssH;
