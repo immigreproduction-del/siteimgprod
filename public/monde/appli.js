@@ -243,32 +243,38 @@
     const keysButton = make("button", "monde-tool app-keys-open");
     keysButton.type = "button";
     keysButton.innerHTML = icon(ICONS.keys, 19);
-    keysButton.title = "Touches : ce que font 1, 2, 3… 0";
+    keysButton.title = "Touches : donne une action à n'importe quelle touche";
     keysButton.setAttribute("aria-label", "Assigner les touches");
     keysButton.addEventListener("click", () => (Keys.isOpen() ? closePanel($("#appKeys")) : Keys.open()));
     const helpButton = $("#mondeHelpOpen");
     if (helpButton?.parentElement === tools) helpButton.before(keysButton);
     else tools?.append(keysButton);
+    // Le bouton des réglages : une molette (il ouvre le son, l'affichage, la fluidité et les touches).
+    const settingsButton = $("#mondeSoundOpen");
+    if (settingsButton) {
+      settingsButton.innerHTML = icon('<path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>', 19);
+      settingsButton.title = "Réglages : son, affichage, fluidité, touches";
+      settingsButton.setAttribute("aria-label", "Réglages");
+    }
     // Et une ligne dans les réglages.
     const settings = $("#mondeSound");
     if (settings) {
       const row = make("button", "monde-button app-keys-row");
       row.type = "button";
-      row.innerHTML = `${icon(ICONS.keys, 18)}<span>Assigner les touches</span><small>1 2 3 … 0</small>`;
+      row.innerHTML = `${icon(ICONS.keys, 18)}<span>Assigner les touches</span><small>&amp; é " … A Z</small>`;
       row.addEventListener("click", () => Keys.open());
       settings.append(row);
     }
 
-    // Les chiffres (rangée du haut ou pavé numérique) : l'action assignée. La roue ouverte garde les siens.
+    // Une touche donnée dans Touches : son action. Les autres touches restent au jeu ; la roue ouverte garde ses chiffres.
     document.addEventListener("keydown", (event) => {
-      const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
-      if (!digit || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || !Keys.has(event.code)) return;
       if (event.target?.closest?.("input, textarea, select") || Keys.isOpen() || $(".app-palette:not([hidden])")) return;
       const wheelBox = $(".monde-wheel");
-      if (wheelBox && !wheelBox.hidden) return;
+      if (wheelBox && !wheelBox.hidden && /^(Digit|Numpad)d$/.test(event.code)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      Keys.run(digit[1]);
+      Keys.runCode(event.code);
     }, true);
     syncFullButton();
     // Le lien du logo quitte le jeu : dans l'appli, il ouvrirait le site dans le navigateur. Il reste,
@@ -322,7 +328,7 @@
     document.addEventListener("pointerover", (event) => {
       const target = event.target.closest?.(".monde-top [title], .monde-bottom [title], .monde-top [data-tip], .monde-bottom [data-tip]");
       if (!target || target === tipFor) return;
-      if (target.title) { target.dataset.tip = target.title; target.removeAttribute("title"); }
+      if (target.title) { target.dataset.tip = target.id === "mondeSoundOpen" && target.title === "Son" ? "Réglages : son, affichage, fluidité, touches" : target.title; target.removeAttribute("title"); }
       tipFor = target;
       clearTimeout(tipTimer);
       tipTimer = setTimeout(() => { if (tipFor === target && target.isConnected) showTip(target); }, tip.hidden ? 260 : 0);
@@ -477,7 +483,7 @@
       for (const html of [
         "<kbd>Ctrl</kbd><kbd>K</kbd> ou <kbd>F1</kbd> : la palette, pour tout faire au clavier (danses, smileys, gestes, lieux du menu, réglages).",
         "Roue des expressions (<kbd>E</kbd> ou clic droit) : vise avec la souris, clique n'importe où dans la direction choisie.",
-        "<kbd>1</kbd> à <kbd>0</kbd> (rangée du haut ou pavé numérique) : l'action que tu leur donnes dans <b>Touches</b> (l'icône du clavier, en haut).",
+        "<b>Touches</b> (l'icône du clavier, en haut) : donne une action à autant de touches que tu veux. La rangée du haut (<kbd>&amp;</kbd> <kbd>é</kbd>…) et le pavé numérique sont séparés. Elles s'affichent dans la barre du bas : clic droit pour changer, glisser pour échanger.",
         "<kbd>F11</kbd> plein écran · <kbd>F5</kbd> actualiser · <kbd>Ctrl</kbd><kbd>+</kbd> / <kbd>Ctrl</kbd><kbd>−</kbd> la taille de tout.",
         "Appli en arrière-plan : un chuchotement ou une demande d'ami t'arrive en notification Windows, avec une pastille sur l'icône.",
       ]) {
@@ -495,43 +501,52 @@
     const side = $("#mondeSide");
     const hotbar = make("div", "app-hotbar");
     hotbar.setAttribute("role", "toolbar");
-    hotbar.setAttribute("aria-label", "Raccourcis 1 à 0");
+    hotbar.setAttribute("aria-label", "Tes touches");
     if (bottom && side) bottom.insertBefore(hotbar, side);
     const renderHotbar = () => {
       hotbar.replaceChildren();
-      for (const slot of Keys.SLOTS) {
-        const item = Keys.itemAt(slot);
+      Keys.list().forEach(({ code, id, item }, index) => {
+        const key = Keys.short(code);
         const button = make("button", "app-slot");
         button.type = "button";
-        button.dataset.slot = slot;
-        button.dataset.key = slot;
-        button.dataset.id = Keys.idAt(slot);
+        button.dataset.slot = String(index);
+        button.dataset.key = key;
+        button.dataset.id = id;
         button.draggable = true;
         if (item) {
           button.append(glyphFor(item));
           button.dataset.tip = item.keyLabel || item.label;
-          button.setAttribute("aria-label", `${slot} : ${item.keyLabel || item.label}`);
+          button.setAttribute("aria-label", `${key} : ${item.keyLabel || item.label}`);
         } else {
           button.classList.add("is-empty");
           button.append(make("span", "app-slot-plus", "+"));
-          button.dataset.tip = "Touche libre : clique pour lui donner une action";
-          button.setAttribute("aria-label", `${slot} : libre`);
+          button.dataset.tip = "Touche sans action : clique pour lui en donner une";
+          button.setAttribute("aria-label", `${key} : rien`);
         }
-        button.append(make("b", "app-slot-key", slot));
+        button.append(make("b", "app-slot-key", key));
         hotbar.append(button);
-      }
+      });
+      // Au bout : ajouter une touche.
+      const add = make("button", "app-slot app-slot-add");
+      add.type = "button";
+      add.append(make("span", "app-slot-plus", "+"));
+      add.dataset.tip = "Ajouter une touche";
+      add.setAttribute("aria-label", "Ajouter une touche");
+      add.draggable = false;
+      hotbar.append(add);
     };
     hotbar.addEventListener("click", (event) => {
       const button = event.target.closest(".app-slot");
       if (!button) return;
-      if (button.classList.contains("is-empty")) Keys.open(button.dataset.slot);
-      else Keys.run(button.dataset.slot);
+      if (button.classList.contains("app-slot-add")) Keys.open(undefined, true);
+      else if (button.classList.contains("is-empty")) Keys.open(Number(button.dataset.slot));
+      else Keys.run(Number(button.dataset.slot));
     });
     hotbar.addEventListener("contextmenu", (event) => {
       const button = event.target.closest(".app-slot");
       event.preventDefault();
       event.stopPropagation();
-      Keys.open(button?.dataset.slot);
+      Keys.open(button?.dataset.slot ? Number(button.dataset.slot) : undefined);
     });
     hotbar.addEventListener("dragstart", (event) => {
       const button = event.target.closest(".app-slot");
@@ -552,9 +567,16 @@
       const from = event.dataTransfer.getData("text/kafapp-slot");
       if (!button || !from) return;
       event.preventDefault();
-      Keys.swap(from, button.dataset.slot);
+      Keys.swap(Number(from), Number(button.dataset.slot));
     });
     // La case lancée (clic ou touche) s'allume un instant.
+    // La barre du bas se repose en transparence ; une touche donnée la réveille trois secondes.
+    let awake = 0;
+    window.addEventListener("kafapp:slot", () => {
+      html.classList.add("app-hud-awake");
+      clearTimeout(awake);
+      awake = setTimeout(() => html.classList.remove("app-hud-awake"), 3000);
+    });
     window.addEventListener("kafapp:slot", (event) => {
       const button = $(`.app-slot[data-slot="${event.detail}"]`, hotbar);
       if (!button) return;
@@ -714,7 +736,7 @@
       { id: "aller:look", group: "Aller", label: "Ton apparence", hint: "Perso, habits, tenues", words: "look perso skin habits chapeau couleur", run: click("#mondeLookOpen") },
       { id: "aller:fil", group: "Aller", label: "Le fil du tchat", hint: "Relire ce qui s'est dit", words: "historique messages log", run: click("#mondeLogOpen") },
       { id: "aller:reglages", group: "Aller", label: "Son et réglages", words: "volume musique options parametres", run: click("#mondeSoundOpen") },
-      { group: "Aller", label: "Assigner les touches", hint: "Ce que font 1, 2, 3… 0", words: "touches clavier raccourcis keybindings bind assigner chiffres", run: () => Keys.open() },
+      { group: "Aller", label: "Assigner les touches", hint: "N'importe quelle touche, n'importe quelle action", words: "touches clavier raccourcis keybindings bind assigner chiffres pave numerique", run: () => Keys.open() },
       { group: "Aller", label: "Le carnet des commandes", hint: "L'aide", key: "H", words: "aide help touches controles", run: click("#mondeHelpOpen") },
       { group: "Aller", label: "Revoir le tuto", words: "tutoriel visite guide", run: click("#mondeHelpTour") },
       { group: "Parler", label: "Parler dans le lieu", key: "Entrée", words: "tchat chat ecrire dire", run: say("") },
@@ -759,35 +781,75 @@
     return glyph;
   }
 
-  // ---------------------------------------------------------------- les touches 1 à 0
-  // Chaque chiffre lance l'action qu'on lui a donnée. La rangée du haut compte comme le pavé numérique : sur un
-  // clavier AZERTY, « & » est la touche 1 (on lit l'emplacement de la touche, pas le caractère).
+  // ---------------------------------------------------------------- les touches
+  // Autant de touches qu'on veut, chacune avec son action. On lit l'emplacement de la touche (event.code) : la rangée
+  // du haut (« & » sur un AZERTY) et le pavé numérique sont des touches différentes. Le pavé sans action garde ce
+  // qu'il fait dans le jeu (les smileys, 0 la danse).
   const Keys = (() => {
-    const SLOTS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
-    const AZERTY = { 1: "&", 2: "é", 3: "\"", 4: "'", 5: "(", 6: "-", 7: "è", 8: "_", 9: "ç", 0: "à" };
-    const STORE = "kafapp-touches";
-    const defaults = () => ({ ...Object.fromEntries(SLOTS.slice(0, 9).map((slot, index) => [slot, `smiley:${index}`])), 0: "danse" });
+    // Les touches du jeu (marcher, sauter, courir, la roue, le plan, l'aide, trinquer, parler) ne se donnent pas.
+    const RESERVED = {
+      ArrowLeft: "marcher", ArrowRight: "marcher", ArrowUp: "sauter, grimper", ArrowDown: "agir", KeyA: "marcher", KeyQ: "marcher", KeyD: "marcher",
+      KeyS: "agir", KeyW: "grimper", KeyZ: "grimper", Space: "sauter", ShiftLeft: "courir", ShiftRight: "courir", KeyE: "la roue",
+      KeyM: "le plan", KeyH: "l'aide", KeyT: "trinquer", Enter: "parler", NumpadEnter: "parler", Escape: "fermer", Tab: "", F1: "la palette",
+      F5: "actualiser", F11: "plein écran", F12: "", ControlLeft: "", ControlRight: "", AltLeft: "", AltRight: "", MetaLeft: "", MetaRight: "",
+      CapsLock: "", Backspace: "", ContextMenu: "",
+    };
+    const STORE = "kafapp-touches-2";
+    const defaults = () => ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((digit, index) => ({ code: `Digit${digit}`, id: index < 9 ? `smiley:${index}` : "danse" }));
     let binds = defaults();
-    try { binds = { ...binds, ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch {}
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+      if (Array.isArray(saved)) binds = saved.filter((bind) => bind && typeof bind.code === "string" && !(bind.code in RESERVED)).map((bind) => ({ code: bind.code, id: String(bind.id || "") }));
+      else {
+        // L'ancienne version (une case par chiffre) : on garde ce qui avait été choisi.
+        const old = JSON.parse(localStorage.getItem("kafapp-touches") || "null");
+        if (old && typeof old === "object") binds = defaults().map((bind) => ({ ...bind, id: bind.code.slice(-1) in old ? String(old[bind.code.slice(-1)] || "") : bind.id }));
+      }
+    } catch {}
     const listeners = [];
     const save = () => { try { localStorage.setItem(STORE, JSON.stringify(binds)); } catch {} listeners.forEach((listener) => listener()); };
-    const slotOf = (id) => SLOTS.find((slot) => binds[slot] === id) || "";
+    // Le nom d'une touche tel qu'il est écrit sur le clavier (AZERTY : « & » pour la touche 1 de la rangée du haut).
+    let layout = null;
+    navigator.keyboard?.getLayoutMap?.().then((map) => { layout = map; listeners.forEach((listener) => listener()); if (panel && !panel.hidden) render(); }).catch(() => {});
+    const FALLBACK = { Digit1: "&", Digit2: "é", Digit3: "\"", Digit4: "'", Digit5: "(", Digit6: "-", Digit7: "è", Digit8: "_", Digit9: "ç", Digit0: "à" };
+    const NAMES = { Minus: ")", Equal: "=", BracketLeft: "^", BracketRight: "$", Semicolon: "m", Quote: "ù", Backslash: "*", Comma: ";", Period: ":", Slash: "!", IntlBackslash: "<", Backquote: "²", Insert: "Inser", Delete: "Suppr", Home: "Début", End: "Fin", PageUp: "Pg ↑", PageDown: "Pg ↓", NumpadAdd: "+", NumpadSubtract: "−", NumpadMultiply: "×", NumpadDivide: "÷", NumpadDecimal: "." };
+    const cap = (code) => {
+      const digit = /^Digit(\d)$/.exec(code);
+      if (digit) return { main: layout?.get(code) || FALLBACK[code] || digit[1], sub: digit[1] };
+      const pad = /^Numpad(\d)$/.exec(code);
+      if (pad) return { main: pad[1], sub: "pavé" };
+      if (/^Numpad/.test(code)) return { main: NAMES[code] || code.slice(6), sub: "pavé" };
+      if (/^F\d+$/.test(code)) return { main: code, sub: "" };
+      const key = layout?.get(code);
+      if (key && key.trim()) return { main: key.toUpperCase(), sub: "" };
+      if (/^Key[A-Z]$/.test(code)) return { main: code.slice(3), sub: "" };
+      return { main: NAMES[code] || code, sub: "" };
+    };
+    // En une ligne, pour la barre et les bulles : « & », « P1 » (pavé), « F2 ».
+    const short = (code) => {
+      const { main, sub } = cap(code);
+      return sub === "pavé" ? `P${main}` : main;
+    };
     const find = (id) => actions().find((item) => item.id === id) || null;
-    const run = (slot) => {
-      const item = binds[slot] && find(binds[slot]);
+    const slotOf = (id) => { const bind = binds.find((one) => one.id === id); return bind ? short(bind.code) : ""; };
+    const has = (code) => binds.some((bind) => bind.code === code && bind.id);
+    const run = (index) => {
+      const bind = binds[index];
+      const item = bind?.id && find(bind.id);
       if (!item) return;
       item.run();
-      window.dispatchEvent(new CustomEvent("kafapp:slot", { detail: slot }));
+      window.dispatchEvent(new CustomEvent("kafapp:slot", { detail: index }));
     };
-    const itemAt = (slot) => (binds[slot] ? find(binds[slot]) : null);
-    // Glisser une case de la barre sur une autre : elles s'échangent.
+    const runCode = (code) => run(binds.findIndex((bind) => bind.code === code && bind.id));
+    // Glisser une case de la barre sur une autre : leurs actions s'échangent (les touches restent).
     const swap = (from, to) => {
-      if (from === to || !SLOTS.includes(from) || !SLOTS.includes(to)) return;
-      [binds[from], binds[to]] = [binds[to] || "", binds[from] || ""];
+      if (from === to || !binds[from] || !binds[to]) return;
+      [binds[from].id, binds[to].id] = [binds[to].id, binds[from].id];
       save();
     };
     let panel = null;
-    let picked = "1";
+    let picked = 0;
+    let capturing = null;   // null, "new", ou l'index dont on change la touche
 
     function build(stage) {
       panel = make("section", "monde-panel app-keys");
@@ -796,61 +858,113 @@
       panel.setAttribute("aria-labelledby", "appKeysTitle");
       panel.innerHTML = `
         <header class="app-keys-head">
-          <div><h2 id="appKeysTitle">Touches</h2><p>Donne une action à chaque chiffre. La rangée du haut du clavier (<kbd>&amp;</kbd> <kbd>é</kbd> <kbd>"</kbd>…) et le pavé numérique font la même chose.</p></div>
+          <div><h2 id="appKeysTitle">Touches</h2><p>Autant de touches que tu veux, chacune avec son action. La rangée du haut (<kbd>&amp;</kbd> <kbd>é</kbd> <kbd>"</kbd>…) et le pavé numérique sont des touches à part.</p></div>
           <button class="monde-close" type="button" aria-label="Fermer">×</button>
         </header>
         <div class="app-keys-body">
-          <ol class="app-keys-slots" aria-label="Les touches"></ol>
+          <div class="app-keys-left">
+            <ol class="app-keys-slots" aria-label="Tes touches"></ol>
+            <button class="app-keys-add" type="button"><span>+</span> Ajouter une touche</button>
+          </div>
           <div class="app-keys-pick">
             <label class="app-keys-search"><input type="search" placeholder="Chercher une action à mettre sur la touche…" aria-label="Chercher une action" maxlength="40" /></label>
             <ul class="app-keys-list" role="listbox"></ul>
           </div>
         </div>
+        <div class="app-keys-listen" hidden><div><b>Appuie sur une touche</b><small></small><button class="monde-button" type="button">Annuler</button></div></div>
         <footer class="app-keys-foot">
           <div class="app-keys-fixed"></div>
           <button class="monde-button app-keys-reset" type="button">Par défaut</button>
         </footer>`;
       stage.append(panel);
-      $(".monde-close", panel).addEventListener("click", () => { panel.hidden = true; });
-      $(".app-keys-reset", panel).addEventListener("click", () => { binds = defaults(); save(); render(); });
+      $(".monde-close", panel).addEventListener("click", () => { listen(null); panel.hidden = true; });
+      $(".app-keys-reset", panel).addEventListener("click", () => { binds = defaults(); picked = 0; save(); render(); });
+      $(".app-keys-add", panel).addEventListener("click", () => listen("new"));
+      $(".app-keys-listen .monde-button", panel).addEventListener("click", () => listen(null));
       const fixed = $(".app-keys-fixed", panel);
-      for (const [keys, what] of [[["←", "→"], "marcher"], [["↑"], "sauter"], [["↓"], "agir"], [["E"], "la roue"], [["Entrée"], "parler"], [["M"], "le plan"], [["H"], "l'aide"], [["Ctrl K"], "la palette"]]) {
+      for (const [keys, what] of [[["←", "→"], "marcher"], [["↑"], "sauter"], [["↓"], "agir"], [["Maj"], "courir"], [["E"], "la roue"], [["Entrée"], "parler"], [["M"], "le plan"], [["H"], "l'aide"], [["Ctrl K"], "la palette"]]) {
         const chip = make("span", "app-keys-chip");
         for (const key of keys) chip.append(make("kbd", "", key));
         chip.append(make("small", "", what));
         fixed.append(chip);
       }
       $(".app-keys-search input", panel).addEventListener("input", renderList);
-      // Panneau ouvert : taper un chiffre choisit sa touche (hors du champ de recherche).
-      document.addEventListener("keydown", (event) => {
-        if (panel.hidden || event.target?.closest?.("input")) return;
-        const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
-        if (!digit) return;
+      // Panneau ouvert : en écoute, la touche suivante est prise ; sinon une touche déjà donnée choisit sa ligne.
+      window.addEventListener("keydown", (event) => {
+        if (!panel || panel.hidden) return;
+        if (capturing === null) {
+          if (event.target?.closest?.("input")) return;
+          const index = binds.findIndex((bind) => bind.code === event.code);
+          if (index < 0) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          picked = index;
+          render();
+          return;
+        }
         event.preventDefault();
         event.stopImmediatePropagation();
-        picked = digit[1];
+        if (event.repeat) return;
+        if (event.code === "Escape") return listen(null);
+        if (/^(Control|Alt|Meta|Shift)/.test(event.code) && !(event.code in RESERVED && RESERVED[event.code])) return;
+        if (event.code in RESERVED) {
+          const why = RESERVED[event.code];
+          $(".app-keys-listen small", panel).textContent = why ? `« ${event.key === " " ? "Espace" : event.key} » sert déjà à ${why} dans le jeu. Une autre ?` : "Celle-là, le jeu la garde. Une autre ?";
+          return;
+        }
+        const existing = binds.findIndex((bind) => bind.code === event.code);
+        if (capturing === "new") {
+          if (existing >= 0) picked = existing;
+          else { binds.push({ code: event.code, id: "" }); picked = binds.length - 1; }
+        } else if (binds[capturing]) {
+          if (existing >= 0 && existing !== capturing) { [binds[existing].code, binds[capturing].code] = [binds[capturing].code, binds[existing].code]; }
+          else binds[capturing].code = event.code;
+          picked = capturing;
+        }
+        save();
+        listen(null);
         render();
+        $(".app-keys-search input", panel).focus();
       }, true);
+    }
+    function listen(what) {
+      capturing = what;
+      const box = $(".app-keys-listen", panel);
+      box.hidden = what === null;
+      $(".app-keys-listen small", panel).textContent = what === "new" ? "Une lettre, un chiffre du haut ou du pavé, F2… Échap pour annuler." : "La nouvelle touche pour cette ligne. Échap pour annuler.";
+      if (what !== null) document.activeElement?.blur?.();
     }
     function render() {
       if (!panel) return;
       const slots = $(".app-keys-slots", panel);
       slots.replaceChildren();
-      for (const slot of SLOTS) {
-        const item = binds[slot] && find(binds[slot]);
-        const row = make("li");
+      picked = Math.max(0, Math.min(picked, binds.length - 1));
+      binds.forEach((bind, index) => {
+        const item = bind.id ? find(bind.id) : null;
+        const row = make("li", "app-keys-row-item");
         const button = make("button", "app-keys-slot");
         button.type = "button";
-        button.setAttribute("aria-pressed", String(slot === picked));
-        const cap = make("span", "app-keys-cap");
-        cap.append(make("b", "", slot), make("small", "", AZERTY[slot]));
+        button.setAttribute("aria-pressed", String(index === picked));
+        const key = make("span", "app-keys-cap");
+        const { main, sub } = cap(bind.code);
+        key.append(make("b", "", main));
+        if (sub) key.append(make("small", "", sub));
+        key.title = "Changer de touche";
+        key.addEventListener("click", (event) => { event.stopPropagation(); picked = index; render(); listen(index); });
         const text = make("span", "app-keys-what");
-        text.append(make("strong", "", item ? item.keyLabel || item.label : "Rien"), make("small", "", item ? item.group : "Touche libre"));
-        button.append(cap, item ? glyphFor(item) : make("span", "app-palette-glyph", "·"), text);
-        button.addEventListener("click", () => { picked = slot; render(); $(".app-keys-search input", panel).focus(); });
-        row.append(button);
+        text.append(make("strong", "", item ? item.keyLabel || item.label : "Rien"), make("small", "", item ? item.group : "Choisis une action à droite"));
+        button.append(key, item ? glyphFor(item) : make("span", "app-palette-glyph", "·"), text);
+        button.addEventListener("click", () => { picked = index; render(); $(".app-keys-search input", panel).focus(); });
+        const remove = make("button", "app-keys-remove", "×");
+        remove.type = "button";
+        remove.title = "Retirer cette touche";
+        remove.setAttribute("aria-label", `Retirer la touche ${main}`);
+        remove.addEventListener("click", () => { binds.splice(index, 1); if (picked >= index) picked = Math.max(0, picked - 1); save(); render(); });
+        row.append(button, remove);
         slots.append(row);
-      }
+      });
+      if (!binds.length) slots.append(make("li", "app-palette-empty", "Aucune touche. Ajoutes-en une."));
+      $(".app-keys-slot[aria-pressed=\"true\"]", panel)?.scrollIntoView({ block: "nearest" });
       renderList();
     }
     function renderList() {
@@ -864,23 +978,18 @@
         .sort((a, b) => ORDER.indexOf(a.item.group) - ORDER.indexOf(b.item.group) || a.order - b.order)
         .map((row) => row.item);
       list.replaceChildren();
-      const none = make("li", "app-palette-item app-keys-none");
-      const noneText = make("span", "app-palette-text");
-      noneText.append(make("strong", "", "Ne rien faire"), make("small", "", "La touche reste libre"));
-      none.append(make("span", "app-palette-glyph", "∅"), noneText);
-      none.addEventListener("click", () => assign(""));
-      if (!words.length) list.append(none);
+      if (!binds.length) { list.append(make("li", "app-palette-empty", "Ajoute une touche à gauche, puis choisis ce qu'elle fait.")); return; }
       let group = "";
       for (const item of all) {
         if (item.group !== group) { group = item.group; list.append(make("li", "app-palette-group", group)); }
         const row = make("li", "app-palette-item");
         row.setAttribute("role", "option");
-        row.setAttribute("aria-selected", String(binds[picked] === item.id));
+        row.setAttribute("aria-selected", String(binds[picked]?.id === item.id));
         const text = make("span", "app-palette-text");
         text.append(make("strong", "", item.keyLabel || item.label));
         if (item.hint) text.append(make("small", "", item.hint));
         row.append(glyphFor(item), text);
-        const on = slotOf(item.id);
+        const on = binds.filter((bind) => bind.id === item.id).map((bind) => short(bind.code)).join(" ");
         if (on) row.append(make("kbd", "", on));
         row.addEventListener("click", () => assign(item.id));
         list.append(row);
@@ -888,23 +997,28 @@
       if (!all.length) list.append(make("li", "app-palette-empty", "Rien de ce nom."));
     }
     function assign(id) {
-      // Une action n'a qu'une touche : si elle en avait une autre, celle-ci se libère.
-      if (id) for (const slot of SLOTS) if (binds[slot] === id) binds[slot] = "";
-      binds[picked] = id;
+      if (!binds[picked]) return;
+      binds[picked].id = id;
       save();
-      const next = SLOTS[(SLOTS.indexOf(picked) + 1) % SLOTS.length];
-      picked = next;
+      // On passe à la touche suivante qui n'a rien, s'il y en a une.
+      const free = binds.findIndex((bind, index) => index > picked && !bind.id);
+      if (free >= 0) picked = free;
       render();
-      $(".app-keys-slot[aria-pressed=\"true\"]", panel)?.classList.add("is-next");
     }
-    function open(slot) {
+    function open(index, add = false) {
       if (!panel) return;
-      if (slot) picked = slot;
+      if (Number.isInteger(index)) picked = index;
       $(".app-keys-search input", panel).value = "";
       render();
       panel.hidden = false;
+      if (add) listen("new");
     }
-    return { SLOTS, build, open, run, slotOf, itemAt, idAt: (slot) => binds[slot] || "", swap, onChange: (listener) => listeners.push(listener), isOpen: () => Boolean(panel && !panel.hidden) };
+    return {
+      build, open, run, runCode, has, slotOf, swap, short,
+      list: () => binds.map((bind) => ({ ...bind, item: bind.id ? find(bind.id) : null })),
+      onChange: (listener) => listeners.push(listener),
+      isOpen: () => Boolean(panel && !panel.hidden),
+    };
   })();
 
   function buildPalette() {

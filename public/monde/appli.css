@@ -472,3 +472,38 @@ html.kafapp .app-hz-restart[hidden] { display: none; }
 html.kafapp .app-hz-restart .monde-button { flex: none; height: 32px; padding: 0 12px; }
 html.kafapp .monde-side > button::before, html.kafapp .monde-side > button::after { display: none; }
 html.kafapp .monde-side > .monde-gestes-open { font-size: calc(var(--slot) * .46); line-height: 1; }
+
+/* ---------------------------------------------------------------- les touches libres */
+html.kafapp .app-keys-left { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--app-edge); }
+html.kafapp .app-keys-left .app-keys-slots { flex: 1; min-height: 0; border-right: 0; }
+html.kafapp .app-keys-row-item { display: flex; align-items: center; gap: 4px; }
+html.kafapp .app-keys-row-item .app-keys-slot { flex: 1; min-width: 0; }
+html.kafapp .app-keys-remove { display: grid; flex: none; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--app-dim); font-size: 17px; cursor: pointer; opacity: 0; transition: opacity .12s, background .12s, color .12s; }
+html.kafapp .app-keys-row-item:hover .app-keys-remove, html.kafapp .app-keys-remove:focus-visible { opacity: 1; }
+html.kafapp .app-keys-remove:hover { background: rgba(255, 95, 140, .2); color: #fff; }
+html.kafapp .app-keys-cap { width: auto; min-width: 54px; padding: 0 9px; cursor: pointer; }
+html.kafapp .app-keys-cap:hover { border-color: rgba(255, 210, 62, .7); }
+html.kafapp .app-keys-cap small { font-size: 11px; }
+html.kafapp .app-keys-add { display: flex; flex: none; align-items: center; justify-content: center; gap: 8px; height: 42px; margin: 0 12px 12px; border: 1px dashed rgba(255, 255, 255, .22); border-radius: 12px; background: transparent; color: var(--app-muted); font: 600 13.5px var(--app-font); cursor: pointer; transition: border-color .12s, color .12s, background .12s; }
+html.kafapp .app-keys-add span { color: var(--app-gold); font-size: 18px; }
+html.kafapp .app-keys-add:hover { border-color: var(--app-gold); background: var(--app-gold-soft); color: #fff; }
+/* En écoute : on attend la touche. */
+html.kafapp .app-keys-listen { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; background: rgba(10, 6, 18, .78); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: app-fade .15s ease-out; }
+html.kafapp .app-keys-listen[hidden] { display: none; }
+html.kafapp .app-keys-listen > div { display: grid; justify-items: center; gap: 12px; max-width: 420px; padding: 28px 32px; border: 1px solid rgba(255, 210, 62, .4); border-radius: 18px; background: rgba(24, 16, 40, .95); box-shadow: 0 0 0 6px rgba(255, 210, 62, .08), 0 30px 80px rgba(0, 0, 0, .6); text-align: center; animation: app-listen 1.4s ease-in-out infinite; }
+html.kafapp .app-keys-listen b { font: 700 20px var(--app-font-display); }
+html.kafapp .app-keys-listen small { color: var(--app-muted); font-size: 13px; line-height: 1.45; }
+@keyframes app-listen { 50% { box-shadow: 0 0 0 12px rgba(255, 210, 62, .04), 0 30px 80px rgba(0, 0, 0, .6); } }
+/* La barre : la case « + » au bout, et une barre qui défile si on a beaucoup de touches. */
+html.kafapp .app-hotbar { max-width: min(60vw, 900px); overflow-x: auto; scrollbar-width: none; }
+html.kafapp .app-slot-add { border-style: dashed; border-color: rgba(255, 255, 255, .14); background: transparent; }
+html.kafapp .app-slot-add:hover .app-slot-plus { color: var(--app-gold); }
+html.kafapp .app-slot-key { max-width: calc(100% - 8px); overflow: hidden; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- la barre du bas au repos
+   En transparence tant qu'on n'y touche pas ; pleine au survol, quand un menu est ouvert, et trois secondes après une
+   touche donnée. Jamais tout à fait effacée. */
+html.kafapp :is(.app-hotbar, .monde-side) { opacity: .45; transition: opacity .45s ease; }
+html.kafapp :is(.app-hotbar, .monde-side):is(:hover, :focus-within),
+html.kafapp.app-hud-awake :is(.app-hotbar, .monde-side),
+html.kafapp .monde-side:has(> button[aria-expanded="true"], .app-sons-pop:not([hidden])) { opacity: 1; transition-duration: .12s; }
