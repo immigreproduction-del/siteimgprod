@@ -3,11 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <title>Kafmonde · bureau</title>
-    <!-- L'appli Windows, réduite : le perso du joueur se promène sur la barre des tâches (bureau.js). Fenêtre transparente. -->
+    <!-- L'appli Windows, réduite : le perso du joueur vit sur le bureau (bureau.js) : il marche sur la barre des tâches, on l'attrape, on le lance. Fenêtre transparente. -->
     <style>
       html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
       canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-      body.is-over { cursor: pointer; }
+      body.is-over { cursor: grab; }
+      body.is-held, body.is-held.is-over { cursor: grabbing; }
     </style>
   </head>
   <body>
@@ -22,6 +23,6 @@
     <script src="/monde/gestes.js?v=5" defer></script>
     <script src="/monde/ink.js?v=2" defer></script>
     <script src="/monde/fete.js?v=13" defer></script>
-    <script src="/monde/bureau.js?v=1" defer></script>
+    <script src="/monde/bureau.js?v=2" defer></script>
   </body>
 </html>

@@ -1,8 +1,16 @@
-// Le perso du joueur sur la barre des tâches de Windows, quand l'appli Kafmonde est réduite. La fenêtre est transparente,
-// toujours devant, posée juste au-dessus de la barre ; la souris la traverse, sauf sur le perso.
-// Il arrive par la droite, se promène, s'arrête, danse parfois et fait un smiley de temps en temps. Quand un message
-// arrive, il sursaute et porte le compte au-dessus de la tête. Un clic le ramène dans le jeu ; on peut aussi le
-// déplacer en le tirant. Le dessin est celui du jeu (art.js et compagnie), avec son apparence à lui.
+// Le perso du joueur sur le bureau de Windows, quand l'appli Kafmonde est réduite. La fenêtre est transparente, toujours
+// devant, et couvre l'écran sans la barre des tâches ; la souris la traverse, sauf sur le perso.
+// Il marche sur la barre des tâches, s'arrête, danse parfois, fait un smiley, s'assoit pour une sieste quand on l'oublie.
+// On peut jouer avec lui :
+//   - l'attraper (il fait les gros yeux et pendouille sous la souris, se balance quand on le remue, pleure si ça dure,
+//     se fâche si on le secoue) ;
+//   - le lancer : il vole en tournant, rebondit sur les bords de l'écran et sur la barre, s'écrase un peu en atterrissant
+//     (ravi après un petit vol, fâché après un gros) ;
+//   - le pousser d'un clic (il sursaute ; trop de clics d'affilée l'agacent), le caresser en restant sur lui, le
+//     chatouiller en passant vite dessus ; il regarde la souris quand elle est sur lui ;
+//   - double clic : retour au jeu ; clic droit : il se range jusqu'à la prochaine fois.
+// Quand un message arrive, il sursaute et porte le compte au-dessus de la tête. Le dessin est celui du jeu (art.js et
+// compagnie), avec son apparence à lui.
 (() => {
   const Art = window.WorldArt;
   const Persos = window.WorldPersos;
@@ -13,19 +21,24 @@
   const ZOOM = 1.6;
   const WALK = 95;          // vitesse en marchant (unités du monde par seconde)
   const FLOOR = 3;          // les pieds, au-dessus du bas de la fenêtre (le haut de la barre des tâches)
-  const GRAVITY = 1500;     // px/s², pour le saut et la chute quand on le lâche
-  const EMOTE = { smile: 0, lol: 1, love: 2, wink: 4, shock: 5, cool: 8 };
+  const GRAVITY = 2300;     // px/s²
+  const BOUNCE = 0.42;      // ce qu'il garde de sa vitesse en rebondissant sur la barre
+  const WALL = 0.6;         // … sur les bords de l'écran
+  const MAX_THROW = 4200;   // px/s
+  const E = { smile: 0, lol: 1, love: 2, cry: 3, wink: 4, shock: 5, angry: 6, shy: 7, cool: 8, sleep: 9 };
 
   const params = new URLSearchParams(location.search);
   const parse = (text) => { try { const value = JSON.parse(text); return value && typeof value === "object" ? value : null; } catch { return null; } };
 
-  const body = { x: 0, y: 0, vx: 0, vy: 0, d: -1, ground: {}, dance: false, sit: false, climb: false };
+  const body = { x: 0, y: 0, vx: 0, vy: 0, d: -1, ground: {}, dance: false, sit: false, climb: false, time: 0, landed: -9, jumped: -9, landSpeed: 600 };
   const me = {
     id: "bureau", name: "", look: parse(params.get("look")) || { p: 0, c: 0, e: 0, h: 0 }, player: true, xp: 0, drink: null, mob: false,
     body, offsetX: 0, offsetY: 0, bubbles: [], emote: null, joinedAt: performance.now(),
     anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: -1, breath: 0, still: 0, settling: false },
   };
   let count = Math.max(0, Number(params.get("n")) || 0);
+  const emote = (e, ms = 1600) => { const now = performance.now(); me.emote = { e, at: now, until: now + ms }; };
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
   // ---------------------------------------------------------------- la toile, à la taille de la fenêtre
   let W = 0, H = 0, dpr = 1;
@@ -38,41 +51,159 @@
   };
   fit();
   addEventListener("resize", fit);
+  const floor = () => H - FLOOR;
+  const heightPx = () => ((Persos?.height?.(me) || 58) + 1) * ZOOM;
+  const half = () => 20 * ZOOM;
 
-  // ---------------------------------------------------------------- ce qu'il fait
-  let x = W + 40;       // en px de l'écran (le milieu du perso)
-  let lift = 0, rise = 0;   // en l'air (px) et sa vitesse vers le haut
-  let mode = "walk", until = 0, target = W * 0.72;
-  let held = null;      // tiré à la souris : { from, at, moved }
+  // ---------------------------------------------------------------- où il est, ce qu'il fait
+  let x = W + 40, y = floor();      // ses pieds, en px de la fenêtre
+  let vx = 0, vy = 0;               // en vol (px/s)
+  let rot = 0, spin = 0;            // il tourne sur lui-même en vol
+  let mode = "walk";                // walk, idle, dance, nap, air, slide, held, dizzy
+  let until = 0, target = W * 0.72;
+  let lastTouch = performance.now();
+  const airborne = () => mode === "air" || mode === "held";
   const margin = () => Math.min(140, W * 0.1);
+  const settle = (next, ms) => {
+    mode = next;
+    until = performance.now() + ms;
+    body.dance = next === "dance";
+    body.sit = next === "nap";
+  };
   const choose = (now) => {
     const r = Math.random();
-    me.body.dance = false;
-    if (r < 0.5) { mode = "walk"; target = margin() + Math.random() * (W - 2 * margin()); }
-    else if (r < 0.78) { mode = "idle"; until = now + 2500 + Math.random() * 5500; }
-    else if (r < 0.9) { mode = "dance"; until = now + 6000 + Math.random() * 7000; me.body.dance = true; }
-    else {
-      mode = "idle";
-      until = now + 3200;
-      const list = [EMOTE.smile, EMOTE.lol, EMOTE.wink, EMOTE.cool];
-      me.emote = { e: list[Math.floor(Math.random() * list.length)], until: now + 2400 };
-    }
+    // Oublié depuis un moment : une petite sieste, assis.
+    if (now - lastTouch > 60000 && r < 0.3) { settle("nap", 9000 + Math.random() * 9000); emote(E.sleep, until - now); return; }
+    if (r < 0.5) { settle("walk", 0); target = margin() + Math.random() * (W - 2 * margin()); }
+    else if (r < 0.78) settle("idle", 2500 + Math.random() * 5500);
+    else if (r < 0.9) settle("dance", 6000 + Math.random() * 7000);
+    else { settle("idle", 3200); emote(pick([E.smile, E.lol, E.wink, E.cool]), 2400); }
   };
-  const jump = (power = 430) => { if (lift <= 0.5 && !held) rise = power; };
-  // Il revient (l'appli vient d'être réduite) : il entre par le bord le plus proche de là où il était.
+  const hop = (power = 620) => {
+    if (airborne()) return;
+    settle("air", 0);
+    vy = -power;
+    vx = 0;
+    spin = 0;
+    body.jumped = body.time;
+  };
+  // Il revient (l'appli vient d'être réduite) : il entre en marchant par le bord le plus proche de là où il était.
   const arrive = () => {
     const fromLeft = x < W / 2 && x > -100;
     x = fromLeft ? -40 : W + 40;
-    mode = "walk";
+    y = floor();
+    vx = vy = rot = spin = 0;
+    settle("walk", 0);
     target = fromLeft ? W * 0.28 : W * 0.72;
-    me.body.dance = false;
-    lift = 0;
-    rise = 0;
   };
 
-  const heightPx = () => ((Persos?.height?.(me) || 58) + 1) * ZOOM;
-  const feet = () => H - FLOOR - lift;
-  const over = (cx, cy) => Math.abs(cx - x) < 26 * ZOOM && cy > feet() - heightPx() - (count ? 30 : 0) && cy < H;
+  // ---------------------------------------------------------------- la souris
+  // La fenêtre laisse passer la souris partout (l'appli la fait quand même suivre) ; sur le perso, elle la prend.
+  const mouse = { x: -1e4, y: -1e4, trail: [], flips: [], lastDx: 0, overSince: 0, petted: false };
+  let held = null;                  // { dx, dy, at, moved, since, shaken }
+  let pokes = [];
+  let throws = [];
+  // Le centre du perso (pour le tenir, le faire tourner, savoir si la souris est dessus).
+  const middle = () => y - heightPx() * 0.5;
+  const over = (cx, cy) => Math.abs(cx - x) < half() + 6 && cy > y - heightPx() - (count ? 30 : 6) && cy < y + 6;
+  let hovering = false;
+  const setHover = (on) => {
+    if (on === hovering) return;
+    hovering = on;
+    document.body.classList.toggle("is-over", on);
+    document.body.classList.toggle("is-held", Boolean(held));
+    Pet?.hover?.(on);
+  };
+
+  addEventListener("pointermove", (event) => {
+    const now = performance.now();
+    const dx = event.clientX - mouse.x;
+    mouse.x = event.clientX;
+    mouse.y = event.clientY;
+    mouse.trail.push({ x: mouse.x, y: mouse.y, t: now });
+    while (mouse.trail.length && now - mouse.trail[0].t > 120) mouse.trail.shift();
+    if (held) {
+      if (Math.hypot(mouse.x - held.downX, mouse.y - held.downY) > 6) held.moved = true;
+      return;
+    }
+    const on = over(mouse.x, mouse.y);
+    setHover(on);
+    if (!on) { mouse.overSince = 0; mouse.petted = false; mouse.flips = []; return; }
+    if (!mouse.overSince) mouse.overSince = now;
+    // Des allers-retours rapides sur lui : ça chatouille.
+    if (Math.abs(dx) > 3) {
+      const way = Math.sign(dx);
+      if (way !== mouse.lastDx) mouse.flips.push(now);
+      mouse.lastDx = way;
+      mouse.flips = mouse.flips.filter((t) => now - t < 900);
+      if (mouse.flips.length >= 5 && !airborne()) {
+        mouse.flips = [];
+        lastTouch = now;
+        settle("idle", 2000);
+        emote(E.lol, 1800);
+      }
+    }
+  });
+  addEventListener("pointerleave", () => { if (!held) setHover(false); });
+
+  addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !over(event.clientX, event.clientY)) return;
+    try { canvas.setPointerCapture(event.pointerId); } catch {}
+    const now = performance.now();
+    lastTouch = now;
+    // On le tient là où on l'a pris ; il pend en dessous.
+    held = { dx: x - event.clientX, dy: Math.max(heightPx() * 0.15, y - event.clientY), downX: event.clientX, downY: event.clientY, at: now, moved: false, cried: false };
+    mode = "held";
+    body.dance = body.sit = false;
+    vx = vy = spin = 0;
+    mouse.trail = [{ x: event.clientX, y: event.clientY, t: now }];
+    emote(E.shock, 1200);
+    document.body.classList.add("is-held");
+  });
+  addEventListener("pointerup", (event) => {
+    if (!held) return;
+    const now = performance.now();
+    const grab = held;
+    held = null;
+    document.body.classList.remove("is-held");
+    // Un clic, pas une prise : il est poussé.
+    if (!grab.moved && now - grab.at < 300) {
+      x = grab.downX + grab.dx;
+      y = Math.min(floor(), y);
+      pokes = pokes.filter((t) => now - t < 2500);
+      pokes.push(now);
+      mode = "idle";
+      hop(380);
+      emote(pokes.length >= 5 ? E.angry : pick([E.shock, E.lol, E.smile, E.love]), 1500);
+      if (pokes.length >= 5) pokes = [];
+    } else {
+      // Lâché : il part avec la vitesse de la souris.
+      const first = mouse.trail[0], lastPoint = mouse.trail[mouse.trail.length - 1];
+      const span = first && lastPoint ? Math.max(16, lastPoint.t - first.t) / 1000 : 1;
+      vx = first ? (lastPoint.x - first.x) / span : 0;
+      vy = first ? (lastPoint.y - first.y) / span : 0;
+      const speed = Math.hypot(vx, vy);
+      if (speed > MAX_THROW) { vx *= MAX_THROW / speed; vy *= MAX_THROW / speed; }
+      spin = vx / 420;
+      mode = "air";
+      if (speed > 1500) {
+        throws = throws.filter((t) => now - t < 20000);
+        throws.push(now);
+        emote(E.shock, 900);
+      }
+    }
+    setHover(over(event.clientX, event.clientY));
+  });
+  addEventListener("dblclick", (event) => {
+    if (!over(event.clientX, event.clientY)) return;
+    emote(E.love, 900);
+    setTimeout(() => Pet?.open?.(), 200);
+  });
+  // Clic droit sur lui : il se range jusqu'à la prochaine fois que l'appli est réduite.
+  addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    if (over(event.clientX, event.clientY)) Pet?.hide?.();
+  });
 
   // ---------------------------------------------------------------- le compte des messages, au-dessus de sa tête
   const drawCount = (top) => {
@@ -80,25 +211,25 @@
     const text = count > 99 ? "99+" : String(count);
     ctx.font = `800 15px "Segoe UI", system-ui, sans-serif`;
     const w = Math.max(30, ctx.measureText(text).width + 30);
-    const h = 24, left = Math.round(x - w / 2), y = Math.round(top - h - 3);
+    const h = 24, left = Math.round(x - w / 2), yy = Math.round(top - h - 3);
     ctx.fillStyle = "#ff3d7f";
     ctx.strokeStyle = "rgba(255,255,255,.95)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(left, y, w, h, h / 2);
+    ctx.roundRect(left, yy, w, h, h / 2);
     ctx.fill();
     ctx.stroke();
     // La pointe de la bulle, vers la tête.
     ctx.beginPath();
-    ctx.moveTo(x - 5, y + h - 1);
-    ctx.lineTo(x, y + h + 6);
-    ctx.lineTo(x + 5, y + h - 1);
+    ctx.moveTo(x - 5, yy + h - 1);
+    ctx.lineTo(x, yy + h + 6);
+    ctx.lineTo(x + 5, yy + h - 1);
     ctx.fill();
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     // Une petite bulle de tchat dessinée devant le nombre.
-    const bx = left + 13, by = y + h / 2;
+    const bx = left + 13, by = yy + h / 2;
     ctx.beginPath();
     ctx.ellipse(bx, by - 1, 6, 4.6, 0, 0, Math.PI * 2);
     ctx.moveTo(bx - 3, by + 2);
@@ -108,112 +239,156 @@
     ctx.fillText(text, left + w / 2 + 7, by + 1);
   };
 
-  // ---------------------------------------------------------------- l'image
+  // ---------------------------------------------------------------- chaque image
+  const land = (impact, now) => {
+    body.landed = body.time;
+    body.landSpeed = Math.min(1600, impact);
+    rot = 0;
+    spin = 0;
+    if (impact > 1700) {
+      // Gros vol : sonné, puis fâché (encore plus s'il vient d'être lancé plusieurs fois).
+      settle("dizzy", 2400);
+      emote(throws.length >= 3 ? E.angry : pick([E.angry, E.cry]), 2300);
+      if (throws.length >= 3) throws = [];
+    } else if (impact > 700) {
+      settle("idle", 1800);
+      emote(pick([E.lol, E.cool, E.smile]), 1700);
+    } else settle("idle", 900 + Math.random() * 1500);
+    lastTouch = now;
+  };
+
   let last = performance.now();
   const frame = (now) => {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    const dt = Math.min(0.033, Math.max(0, (now - last) / 1000));
     last = now;
+    body.time = now / 1000;
     if (!Art?.drawCharacter || !W) return;
 
-    // Le cerveau : marcher jusqu'au but, attendre, danser.
-    if (!held) {
-      if (mode === "walk") {
+    if (held) {
+      // Tenu : il suit la souris avec un peu de retard et se balance dans le sens du mouvement.
+      const tx = mouse.x + held.dx, ty = Math.min(floor(), mouse.y + held.dy);
+      const px = x;
+      x += (tx - x) * Math.min(1, dt * 22);
+      y += (ty - y) * Math.min(1, dt * 22);
+      const swing = Math.max(-0.75, Math.min(0.75, -(x - px) / Math.max(dt, 0.001) / 2600));
+      rot += (swing - rot) * Math.min(1, dt * 9);
+      const speed = Math.hypot(x - px, 0) / Math.max(dt, 0.001);
+      // Secoué fort : il se fâche ; tenu longtemps : il pleure ; sinon, les gros yeux.
+      if (speed > 2600) { if (!me.emote || me.emote.e !== E.angry) emote(E.angry, 1400); }
+      else if (now - held.at > 4500 && !held.cried) { held.cried = true; emote(E.cry, 4000); }
+      else if (!me.emote || now > me.emote.until - 100) emote(held.cried ? E.cry : E.shock, 1200);
+      vx = vy = 0;
+    } else if (mode === "air") {
+      vy += GRAVITY * dt;
+      vx *= Math.pow(0.82, dt);
+      x += vx * dt;
+      y += vy * dt;
+      rot += spin * dt;
+      // Les bords de l'écran (et le haut).
+      if (x < half()) { x = half(); vx = Math.abs(vx) * WALL; spin = -spin * 0.7; }
+      if (x > W - half()) { x = W - half(); vx = -Math.abs(vx) * WALL; spin = -spin * 0.7; }
+      if (y - heightPx() < 0 && vy < 0) { y = heightPx(); vy = Math.abs(vy) * WALL; }
+      if (y >= floor()) {
+        y = floor();
+        const impact = vy;
+        if (impact > 420) {
+          // Il rebondit, plus doucement à chaque fois, et se redresse.
+          body.landed = body.time;
+          body.landSpeed = Math.min(1600, impact);
+          vy = -impact * BOUNCE;
+          vx *= 0.7;
+          spin *= 0.5;
+          rot *= 0.4;
+          if (impact > 1700) me.anim.bigFall = impact;
+        } else {
+          vy = 0;
+          const big = me.anim.bigFall || impact;
+          me.anim.bigFall = 0;
+          if (Math.abs(vx) > 60) { mode = "slide"; me.anim.slideImpact = big; }
+          else land(big, now);
+        }
+      }
+    } else if (mode === "slide") {
+      // Il glisse sur la barre jusqu'à s'arrêter.
+      const slow = 2200 * dt;
+      vx = Math.abs(vx) <= slow ? 0 : vx - Math.sign(vx) * slow;
+      x += vx * dt;
+      if (x < half()) { x = half(); vx = Math.abs(vx) * WALL; }
+      if (x > W - half()) { x = W - half(); vx = -Math.abs(vx) * WALL; }
+      rot *= Math.pow(0.001, dt);
+      if (!vx) land(me.anim.slideImpact || 0, now);
+    } else {
+      y = floor();
+      rot *= Math.pow(0.0005, dt);
+      // Regardé : il s'arrête et regarde la souris ; caressé (la souris reste sur lui), il est content.
+      if (hovering && mode !== "dizzy" && mode !== "nap") {
+        if (mode === "walk" || mode === "dance") settle("idle", 1500);
+        until = Math.max(until, now + 800);
+        body.d = mouse.x >= x ? 1 : -1;
+        if (mouse.overSince && now - mouse.overSince > 1400 && !mouse.petted) {
+          mouse.petted = true;
+          lastTouch = now;
+          emote(E.love, 2200);
+        }
+      } else if (mode === "walk") {
         const gap = target - x;
         if (Math.abs(gap) < 3) choose(now);
         else {
           body.d = gap > 0 ? 1 : -1;
-          const step = Math.min(Math.abs(gap), WALK * ZOOM * dt);
-          x += step * body.d;
+          x += Math.min(Math.abs(gap), WALK * ZOOM * dt) * body.d;
         }
-      } else if (now > until) choose(now);
+      } else if (now > until) {
+        if (mode === "nap") me.emote = null;
+        choose(now);
+      }
     }
-    const walking = mode === "walk" && !held && lift <= 0;
-    body.vx = walking ? WALK * body.d : 0;
+    if (mode === "air" || mode === "slide") body.d = vx > 30 ? 1 : vx < -30 ? -1 : body.d;
+
+    // Ce que le dessin du jeu lit : marche, en l'air, sens.
+    const walking = mode === "walk" && !hovering;
+    body.vx = walking ? WALK * body.d : mode === "slide" ? vx / ZOOM : 0;
+    body.vy = mode === "air" ? vy / ZOOM : 0;
+    body.ground = airborne() ? null : {};
     me.anim.walk += walking ? WALK * dt * 0.052 : 0;
-    // Arrêté : la jambe revient au repos (comme dans le jeu).
     if (!walking) me.anim.walk += (Math.round(me.anim.walk / Math.PI) * Math.PI - me.anim.walk) * Math.min(1, dt * 12);
-
-    // En l'air : le saut, ou la chute quand on le lâche.
-    if (!held && (lift > 0 || rise > 0)) {
-      lift += rise * dt;
-      rise -= GRAVITY * dt;
-      if (lift <= 0) { lift = 0; rise = 0; }
-    }
-    body.ground = lift > 0.5 ? null : {};
-    body.vy = lift > 0.5 ? -rise : 0;
-
     me.anim.turn += (body.d - me.anim.turn) * Math.min(1, dt * 12);
     me.anim.breath = now / 1000;
-    me.anim.blinkUntil = now % 4200 > 4060 ? now + 1 : 0;
+    // Les yeux fermés pendant la sieste, sinon un clignement de temps en temps.
+    me.anim.blinkUntil = mode === "nap" || now % 4200 > 4060 ? now + 1 : 0;
     if (me.emote && now > me.emote.until) me.emote = null;
 
+    // Le dessin.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Une ombre douce sous ses pieds, plus petite quand il est en l'air.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const shadow = Math.max(0.35, 1 - lift / 120);
+    // Une ombre sur la barre, plus petite et plus pâle quand il est haut.
+    const high = Math.max(0, floor() - y);
+    const shadow = Math.max(0.2, 1 - high / 400);
     ctx.fillStyle = `rgba(0,0,0,${0.28 * shadow})`;
     ctx.beginPath();
-    ctx.ellipse(x, H - FLOOR, 17 * ZOOM * shadow, 3.2 * ZOOM * shadow, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, floor(), 17 * ZOOM * shadow, 3.2 * ZOOM * shadow, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.setTransform(dpr * ZOOM, 0, 0, dpr * ZOOM, 0, 0);
-    try { Art.drawCharacter(ctx, me, x / ZOOM, feet() / ZOOM, now); } catch {}
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawCount(feet() - heightPx());
+    ctx.save();
+    if (rot) {
+      // Il tourne autour de son milieu (tenu : autour de la main qui le tient).
+      const cx = held ? mouse.x : x, cy = held ? mouse.y : middle();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.translate(-cx, -cy);
+    }
+    ctx.scale(ZOOM, ZOOM);
+    try { Art.drawCharacter(ctx, me, x / ZOOM, y / ZOOM, now); } catch {}
+    ctx.restore();
+    if (!held) drawCount(y - heightPx());
   };
   requestAnimationFrame(frame);
-
-  // ---------------------------------------------------------------- la souris
-  // La fenêtre laisse passer la souris partout (l'appli la fait suivre quand même) ; sur le perso, elle la prend.
-  let hovering = false;
-  const setHover = (on) => {
-    if (on === hovering) return;
-    hovering = on;
-    document.body.classList.toggle("is-over", on);
-    Pet?.hover?.(on);
-  };
-  addEventListener("mousemove", (event) => {
-    if (held) {
-      const dx = event.clientX - held.from;
-      if (Math.abs(dx) > 4) held.moved = true;
-      x = Math.max(10, Math.min(W - 10, held.at + dx));
-      return;
-    }
-    setHover(over(event.clientX, event.clientY));
-  });
-  addEventListener("mouseleave", () => { if (!held) setHover(false); });
-  addEventListener("mousedown", (event) => {
-    if (event.button !== 0 || !over(event.clientX, event.clientY)) return;
-    held = { from: event.clientX, at: x, moved: false };
-    lift = 14;
-    rise = 0;
-    me.body.dance = false;
-  });
-  addEventListener("mouseup", (event) => {
-    if (!held) return;
-    const clicked = !held.moved;
-    held = null;
-    mode = "idle";
-    until = performance.now() + 1800;
-    setHover(over(event.clientX, event.clientY));
-    if (clicked) {
-      lift = 0;
-      me.emote = { e: EMOTE.love, until: performance.now() + 900 };
-      setTimeout(() => Pet?.open?.(), 220);
-    }
-  });
-
-  // Clic droit sur lui : il se range jusqu'à la prochaine fois que l'appli est réduite.
-  addEventListener("contextmenu", (event) => {
-    event.preventDefault();
-    if (over(event.clientX, event.clientY)) Pet?.hide?.();
-  });
 
   // ---------------------------------------------------------------- l'appli
   Pet?.onShow?.((data) => {
     hovering = false;
-    document.body.classList.remove("is-over");
+    held = null;
+    document.body.classList.remove("is-over", "is-held");
     if (data?.look && typeof data.look === "object") me.look = data.look;
     count = Math.max(0, Number(data?.count) || 0);
     last = performance.now();
@@ -221,16 +396,19 @@
   });
   const onCount = (n) => {
     n = Math.max(0, Number(n) || 0);
-    if (n > count) {
-      jump();
-      me.body.dance = false;
-      mode = "idle";
-      until = performance.now() + 2600;
-      me.emote = { e: EMOTE.shock, until: performance.now() + 1600 };
+    if (n > count && !held) {
+      body.dance = body.sit = false;
+      hop();
+      emote(E.shock, 1600);
     }
     count = n;
   };
   Pet?.onCount?.(onCount);
-  // Pour le banc de test : kafBureau.count(3), kafBureau.state().
-  window.kafBureau = { count: onCount, state: () => ({ x, lift, mode, count, W, H, over: hovering }) };
+  // Pour le banc de test : kafBureau.count(3), kafBureau.state(), kafBureau.place(x), kafBureau.throw(vx, vy).
+  window.kafBureau = {
+    count: onCount,
+    state: () => ({ x: Math.round(x), y: Math.round(y), mode, rot: +rot.toFixed(2), count, W, H, over: hovering, emote: me.emote?.e ?? -1 }),
+    place: (px) => { x = px; y = floor(); vx = vy = rot = 0; settle("idle", 60000); },
+    throw: (tx, ty) => { held = null; mode = "air"; y = Math.min(y, floor() - 200); vx = tx; vy = ty; spin = tx / 420; },
+  };
 })();
