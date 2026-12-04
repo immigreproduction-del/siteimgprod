@@ -431,10 +431,13 @@
       if (!away()) return;
       const whisper = line.classList.contains("is-whisper") && /te chuchote/.test(line.textContent);
       const friend = line.dataset.tone === "friend" && line.querySelector(".monde-line-action");
-      if (!whisper && !friend) return;
+      // Comme Discord : tout message d'un autre joueur compte ; seuls les chuchotements et les demandes d'ami font une notification.
+      const said = line.dataset.kind === "say" && !line.classList.contains("is-mine");
+      if (!whisper && !friend && !said) return;
       missed += 1;
       html.dataset.appMissed = String(missed);
       badge(missed);
+      if (!whisper && !friend) return;
       const name = $(".monde-line-name", line)?.textContent || "Kafmonde";
       if (whisper) Native?.notify?.(`${name} te chuchote`, lineText(line).replace(/^.*?te chuchote\s*:\s*/, ""), "whisper");
       else Native?.notify?.("Demande d'ami", lineText(line), "friends");
@@ -744,6 +747,62 @@
       if (keysRow) keysRow.before(box);
       else settings.append(box);
     }
+
+    // ---------------------------------------------------------------- le perso sur le bureau, dans les réglages
+    if (settings && Native?.pet) {
+      const box = make("div", "app-pet");
+      box.innerHTML = `<p class="monde-sound-head">Sur le bureau</p>
+        <label class="app-pet-row"><input type="checkbox" class="app-pet-on" /><span>Quand l'appli est réduite, ton perso se promène sur la barre des tâches. Clic : retour au jeu ; clic droit : il se range.</span></label>`;
+      const check = $(".app-pet-on", box);
+      Native.pet().then((on) => { check.checked = on !== false; }).catch(() => {});
+      check.addEventListener("change", () => Native.pet(check.checked).catch(() => {}));
+      const keysRow = $(".app-keys-row", settings);
+      if (keysRow) keysRow.before(box);
+      else settings.append(box);
+    }
+
+    // ---------------------------------------------------------------- les cartes gardées sur le disque
+    // Dans l'appli, les décors et les sons de toutes les cartes sont téléchargés une fois, doucement et un par un, en
+    // fond : changer de carte ne les attend plus. Le cache de l'appli les garde (main.js). La liste est lue dans les
+    // scripts du jeu eux-mêmes (les adresses /assets/… et ${DOSSIER}fichier.webp), elle suit donc les nouvelles cartes
+    // toute seule ; ce qui est fabriqué autrement se garde la première fois qu'on le voit.
+    const warmMaps = async () => {
+      const STORE = "kafapp-cartes";
+      const WEEK = 7 * 864e5;
+      let done = {};
+      try { done = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch {}
+      const FILE = /["'`]((?:\/(?:assets|monde)\/|\$\{[A-Za-z_$][\w$]*\})[^"'`\s]*?\.(?:webp|png|jpe?g|mp3|m4a|ogg|webm|mp4)(?:\?v=\d+)?)["'`]/g;
+      const DIR = /(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`](\/(?:assets|monde)\/[^"'`$]*\/)["'`]/g;
+      const urls = new Set();
+      for (const script of document.scripts) {
+        if (!script.src || !/^\/monde\/.+\.js$/.test(new URL(script.src).pathname)) continue;
+        let text = "";
+        try { text = await (await fetch(script.src)).text(); } catch { continue; }
+        const dirs = {};
+        for (const [, name, dir] of text.matchAll(DIR)) dirs[name] = dir;
+        for (const [, raw] of text.matchAll(FILE)) {
+          const url = raw.replace(/^\$\{([A-Za-z_$][\w$]*)\}/, (_, name) => dirs[name] ?? "\u0000");
+          if (!url.includes("\u0000") && !url.includes("${")) urls.add(url);
+        }
+      }
+      const now = Date.now();
+      let fresh = 0;
+      for (const url of urls) {
+        if (now - (done[url] || 0) < WEEK) continue;
+        try {
+          const response = await fetch(url, { priority: "low" });
+          if (response.ok) { await response.arrayBuffer(); done[url] = Date.now(); }
+        } catch {}
+        if (++fresh % 10 === 0) try { localStorage.setItem(STORE, JSON.stringify(done)); } catch {}
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+      // Les anciennes versions (un ?v= monté depuis) sont oubliées.
+      for (const url of Object.keys(done)) if (!urls.has(url)) delete done[url];
+      try { localStorage.setItem(STORE, JSON.stringify(done)); } catch {}
+      return { files: urls.size, fetched: fresh };
+    };
+    if (Native) setTimeout(() => warmMaps().catch(() => {}), 12000);
+    window.kafappWarm = warmMaps;
 
     // ---------------------------------------------------------------- la palette
     const palette = buildPalette();

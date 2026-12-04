@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Kafmonde · bureau</title>
+    <!-- L'appli Windows, réduite : le perso du joueur se promène sur la barre des tâches (bureau.js). Fenêtre transparente. -->
+    <style>
+      html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      body.is-over { cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <canvas id="bureau"></canvas>
+    <script src="/monde/physics.js?v=42" defer></script>
+    <script src="/monde/art.js?v=89" defer></script>
+    <script src="/monde/persos.js?v=37" defer></script>
+    <script src="/monde/parts.js?v=13" defer></script>
+    <script src="/monde/habits.js?v=9" defer></script>
+    <script src="/monde/equipement.js?v=5" defer></script>
+    <script src="/monde/tete.js?v=6" defer></script>
+    <script src="/monde/gestes.js?v=5" defer></script>
+    <script src="/monde/ink.js?v=2" defer></script>
+    <script src="/monde/fete.js?v=13" defer></script>
+    <script src="/monde/bureau.js?v=1" defer></script>
+  </body>
+</html>

@@ -107,6 +107,9 @@
   function lineElement(line) {
     const item = document.createElement("li");
     item.className = "monde-line";
+    // Pour l'appli Windows : un message d'un autre joueur compte dans la pastille de la barre des tâches.
+    item.dataset.kind = line.kind || "info";
+    if (line.mine) item.classList.add("is-mine");
     if (line.kind === "say") {
       item.append(nameButton(line.id, line.name, line.color, undefined, line.mob), document.createTextNode(` ${line.text}`));
       return item;
