@@ -427,21 +427,6 @@
       }
     },
   };
-  // Les lunettes de ski, relevées sur le front, par-dessus un bonnet (repère de la tête).
-  function goggles(ctx, o, w, fit) {
-    ctx.beginPath();
-    ctx.moveTo(-w - 0.5, -1);
-    ctx.quadraticCurveTo(0, -4, w + 0.5, -1);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = "#2b2f3a";
-    ctx.stroke();
-    // Vu de face (les persos de l'œuf) : le verre au milieu du revers ; de profil, sur la moitié du devant.
-    if (fit?.front) lens(ctx, o, -w * 0.64, -6.8, w * 1.28, 7);
-    else lens(ctx, o, w * 0.1, -6.8, w * 0.88, 7);
-  }
   // Le verre : un écran arrondi en dégradé, son reflet.
   function lens(ctx, o, x, y, lw, lh) {
     ctx.beginPath();
@@ -583,29 +568,42 @@
   }
   // Les lunettes de ski sur la tête nue : la sangle serre le crâne juste au-dessus des yeux, le verre sur le front,
   // centré au-dessus des yeux et aussi large qu'eux (H.E), jamais en dehors de la tête à cette hauteur.
-  function foreheadGoggles(ctx, o, H, p, over) {
+  // Les lunettes de ski, sur les yeux : un masque qui couvre les deux yeux (cerclé de mousse sombre), tenu par une
+  // sangle qui fait le tour de la tête à leur hauteur. Par-dessus un bonnet ou un bandeau comme sur la tête nue.
+  function eyeGoggles(ctx, o, H, p) {
     const u = headScale(H, p);
-    const lh = 5.6 * u;
-    // Sur un bandeau, elles se posent dessus ; sinon juste au-dessus des yeux.
-    const y = over ? eyeTop(H) - 3.6 * u : eyeTop(H) - lh * 0.5 - 0.5 * u;
-    const line = bandLine(H, p, y, H.front ? (over ? 1.2 : 0.8) * u : (over ? 3.4 : 2.6) * u);
-    band(ctx, H, p, line, 2.2 * u, () => {
-      ctx.fillStyle = "#2b2f3a";
-      ctx.fillRect(H.x - H.rx - 8, y - 30, H.rx * 2 + 16, 60);
-    });
     const E = H.E || [[H.x, H.y, 3, 3]];
     const left = Math.min(...E.map((e) => e[0] - e[2]));
     const right = Math.max(...E.map((e) => e[0] + e[2]));
-    // La tête à cette hauteur (un peu plus bas pour un crâne en pointe : le verre suit le front).
-    const half = Math.max(halfAt(H, p, y), halfAt(H, p, y + lh * 0.4));
-    const inL = H.x - half + 0.6 * u, inR = H.x + half - 0.6 * u;
-    const lw = Math.min(Math.max(right - left + 2.4 * u, 9 * u), inR - inL, 22 * u);
-    const cx = Math.max(inL + lw / 2, Math.min(inR - lw / 2, (left + right) / 2));
+    const top = Math.min(...E.map((e) => e[1] - e[3]));
+    const bottom = Math.max(...E.map((e) => e[1] + e[3]));
+    const y = (top + bottom) / 2;
+    // Un masque plus large que haut, même sur un grand œil (le Cyclope) : il déborde un peu en haut et en bas.
+    const lh = Math.max(6.4 * u, Math.min(bottom - top + 1.6 * u, 8.4 * u));
+    const line = bandLine(H, p, y, H.front ? 0.8 * u : 2.2 * u);
+    band(ctx, H, p, line, 2.4 * u, () => {
+      ctx.fillStyle = "#2b2f3a";
+      ctx.fillRect(H.x - H.rx - 8, y - 30, H.rx * 2 + 16, 60);
+    });
+    const half = halfAt(H, p, y);
+    const inL = H.x - half + 0.4 * u, inR = H.x + half - 0.4 * u;
+    const lw = Math.min(Math.max(right - left + 3.4 * u, lh * 1.7), inR - inL + 2 * u, 24 * u);
+    const cx = Math.max(inL + lw / 2 - u, Math.min(inR - lw / 2 + u, (left + right) / 2));
+    const rim = 1.3 * u;
     ctx.save();
     ctx.translate(cx, y);
-    // De profil, le front fuit vers le haut : le verre suit un peu sa pente.
-    if (!H.front && !FIT[p]?.robot) ctx.rotate(-Math.asin(Math.max(0, Math.min(0.95, (H.y - y) / H.ry))) * 0.25);
+    ctx.beginPath();
+    ctx.roundRect(-lw / 2 - rim, -lh / 2 - rim, lw + rim * 2, lh + rim * 2, Math.min(4 * u, lh / 2 + rim));
+    ctx.fillStyle = "#2b2f3a";
+    ctx.fill();
+    ink(ctx, 1.4);
     lens(ctx, o, -lw / 2, -lh / 2, lw, lh);
+    // Le pont du nez, entre les deux verres.
+    ctx.beginPath();
+    ctx.moveTo(0, lh / 2 + rim * 0.6);
+    ctx.quadraticCurveTo(0, lh * 0.18, 1.6 * u, lh / 2 + rim * 0.6);
+    ctx.fillStyle = "#2b2f3a";
+    ctx.fill();
     ctx.restore();
   }
 
@@ -973,14 +971,8 @@
       const domed = DOMES.has(o.hat);
       // De dos (l'œuf qui grimpe), les lunettes sont devant le visage : on ne voit que le bonnet.
       const specs = o.goggles && !s.back;
-      if (hat || (specs && domed)) {
-        headFrame(ctx, H, p, (w0, fit) => {
-          const w = w0 + 0.6;
-          hat?.(ctx, o, w, t, run, fit);
-          if (specs && domed) goggles(ctx, o, w, fit);
-        });
-      }
-      if (specs && !domed) foreheadGoggles(ctx, o, H, p, o.hat === "bandeau");
+      if (hat) headFrame(ctx, H, p, (w0, fit) => hat(ctx, o, w0 + 0.6, t, run, fit));
+      if (specs) eyeGoggles(ctx, o, H, p);
       ctx.restore();
     };
     // Le haut : le perso le passe juste après avoir peint son corps (sous ses bras, sa tête, son sac).
