@@ -262,7 +262,10 @@
     const jumpPressed = (Boolean(k & KEY.jump) || (upPressed && upJumps)) && !body.jumpHeld;
 
     // --- Danse : on s'arrête dès qu'on bouge ou qu'on quitte le sol ---
-    if (body.dance && (dir || jumpKey || up || k & KEY.down || !body.ground || body.sit)) body.dance = false;
+    // Sauf ↓ là où la carte en fait un geste qui va avec la fête (map.danceDown : la console du studio, qui change
+    // la musique) : on continue de danser.
+    const downStops = k & KEY.down && !map.danceDown?.(body);
+    if (body.dance && (dir || jumpKey || up || downStops || !body.ground || body.sit)) body.dance = false;
 
     // --- Assis : on se lève dès qu'on bouge ---
     if (body.sit) {

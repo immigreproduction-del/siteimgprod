@@ -861,15 +861,16 @@
     }
 
     // ---------------------------------------------------------------- le tchat au repos
-    // Personne ne parle et on n'écrit pas : la ligne du tchat s'efface presque (le décor reste à nous). Elle revient
-    // dès qu'on y va, qu'on tape Entrée, qu'un message arrive ou que le fil est ouvert.
+    // Personne ne parle et on n'écrit pas : la ligne du tchat s'efface presque (le décor reste à nous), et le fil, même
+    // ouvert, perd son cadre (on ne voit plus que les lignes). Tout revient dès qu'on y va (survol), qu'on tape Entrée
+    // ou qu'un message arrive.
     const input = $("#mondeInput");
     let lastLine = 0;
     let idleTimer = 0;
     const syncIdle = () => {
       clearTimeout(idleTimer);
       const quiet = performance.now() - lastLine;
-      const idle = input && document.activeElement !== input && !input.value && history?.hidden !== false && $("#mondeWhisper")?.hidden !== false && quiet > 9000;
+      const idle = input && document.activeElement !== input && !input.value && $("#mondeWhisper")?.hidden !== false && quiet > 9000;
       html.classList.toggle("app-chat-idle", Boolean(idle));
       if (!idle && document.activeElement !== input) idleTimer = setTimeout(syncIdle, Math.max(500, 9000 - quiet + 50));
     };

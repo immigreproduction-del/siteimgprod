@@ -1341,6 +1341,14 @@
         quiet(t);
       },
     },
+    // Le fauteuil (avant la console, qui le recouvre) : ↓ devant lui fait s'y asseoir, sans avoir à sauter
+    // dessus (l'assise est presque à la hauteur d'un saut, hors de portée quand on a faim). Assis, on a la régie.
+    {
+      x: CHAIR.seat.x1 / K + 37, half: 40, seat: true, use: (p) => {
+        const sx = clamp(p.body.x, CHAIR.seat.x1 + 6, CHAIR.seat.x2 - 6);
+        Object.assign(p.body, { sit: true, ground: CHAIR.seat, x: sx, y: CHAIR.seat.y1, prevX: sx, prevY: CHAIR.seat.y1, vx: 0, vy: 0, dance: false });
+      },
+    },
     {
       x: 600, half: 180, use: (p, t) => {
         kick("console", t);
@@ -2034,6 +2042,13 @@
     spawn: SPAWN,
     surfaces,
     climbs,
+    // ↓ devant la console, les platines, les pads, le micro… (pas le fauteuil : on s'y assoit) : on garde sa danse.
+    danceDown: (body) => {
+      if (body.ground !== ground) return false;
+      const x = body.x / K;
+      const spot = USES.find((u) => Math.abs(x - u.x) <= u.half);
+      return Boolean(spot) && !spot.seat;
+    },
     screen: SCREEN_RECT,
     exits: [
       // La porte capitonnée ramène sur les Toits, devant la porte du studio.

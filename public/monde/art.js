@@ -1366,8 +1366,9 @@
       }
       for (const [x, side] of [[left, -1], [right, 1]]) {
         ctx.beginPath();
-        ctx.moveTo(x - ex * 1.05, browY - lift + side * angle * -ex);
-        ctx.lineTo(x + ex * 1.05, browY - lift + side * angle * ex);
+        // angle > 0 : le bout côté nez descend (colère) ; < 0 : il monte (tristesse).
+        ctx.moveTo(x - ex * 1.05, browY - lift + side * angle * ex);
+        ctx.lineTo(x + ex * 1.05, browY - lift + side * angle * -ex);
         ctx.stroke();
       }
     };
@@ -1445,20 +1446,51 @@
         cheeks(0.4);
         mouth("smile");
         break;
-      case 3:
+      case 3: {
+        // Ouin ouin : les yeux plissés, les sourcils relevés côté nez, la bouche ouverte qui tombe et qui tremble
+        // (un sanglot), et deux vrais ruisseaux de larmes qui coulent sur les joues.
         for (const x of eyesX) lineEye(x, -2.5);
-        brows(-0.35, 1);
-        mouth("wavy");
-        // Larmes qui coulent en boucle.
-        ctx.fillStyle = "#7fd3ff";
+        brows(-0.5, 2);
+        const sob = Math.abs(Math.sin(time * 9)) * h * 0.012;
+        ctx.beginPath();
+        ctx.moveTo(mouthX - w * 0.13, mouthY + h * 0.07);
+        ctx.quadraticCurveTo(mouthX, mouthY - h * 0.05 - sob, mouthX + w * 0.13, mouthY + h * 0.07);
+        ctx.quadraticCurveTo(mouthX, mouthY + h * 0.035 + sob, mouthX - w * 0.13, mouthY + h * 0.07);
+        ctx.closePath();
+        ctx.fillStyle = "#5a1a2c";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
         for (const x of eyesX) {
-          const fall = (time * 1.6 + (x > cx ? 0.5 : 0)) % 1;
+          const out = x > cx + look1 ? 1 : -1;
+          const tx = x + out * ex * 0.15;
+          const top = eyeY + ey * 0.35;
+          const len = h * 0.3;
+          // Le ruisseau : large sous l'œil, plus fin en bas, qui ondule un peu.
           ctx.beginPath();
-          ctx.ellipse(x + ex * 0.4, eyeY + ey + fall * h * 0.32, 1.8, 2.8, 0, 0, Math.PI * 2);
+          ctx.moveTo(tx - 2.6, top);
+          ctx.quadraticCurveTo(tx - 2.4 + Math.sin(time * 5 + out) * 0.8, top + len * 0.6, tx - 1.4, top + len);
+          ctx.lineTo(tx + 1.4, top + len);
+          ctx.quadraticCurveTo(tx + 2.4 + Math.sin(time * 5 + out) * 0.8, top + len * 0.6, tx + 2.6, top);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(127, 211, 255, .9)";
           ctx.fill();
-          ctx.fillRect(x + ex * 0.4 - 1.1, eyeY + ey * 0.6, 2.2, fall * h * 0.3);
+          ctx.fillStyle = "rgba(255, 255, 255, .7)";
+          ctx.fillRect(tx - 1.2, top + 1, 0.9, len * 0.5);
+          // Des gouttes qui se détachent en bas du ruisseau et tombent.
+          for (let i = 0; i < 2; i += 1) {
+            const fall = (time * 1.4 + i * 0.5 + (out > 0 ? 0.25 : 0)) % 1;
+            ctx.globalAlpha = 1 - fall;
+            ctx.beginPath();
+            ctx.ellipse(tx + out * fall * 3, top + len + 2 + fall * h * 0.2, 1.9, 2.6, 0, 0, Math.PI * 2);
+            ctx.fillStyle = "#7fd3ff";
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
         }
         break;
+      }
       case 4:
         if (cyc) lineEye(left, 2.5);
         else if (turn >= 0) { roundEye(left, 1, look.e === 1 ? 0.42 : 0); lineEye(right, 2.5); }

@@ -76,7 +76,27 @@
   document.addEventListener("visibilitychange", back);
   window.addEventListener("focus", back);
 
+  // Ouvert mais au calme (on n'écrit pas, personne n'a parlé depuis quelques secondes) : le tchat devient
+  // transparent, on ne voit plus que les lignes, posées sur la scène. Il revient au survol, en écrivant, ou
+  // dès qu'arrive un message.
+  const QUIET_MS = 9000;
+  let quietTimer = 0;
+  function wake() {
+    const box = list();
+    const bar = $("#mondeChatBox");
+    box.classList.remove("is-quiet");
+    bar?.classList.remove("is-quiet");
+    clearTimeout(quietTimer);
+    if (document.activeElement === $("#mondeInput")) return;
+    quietTimer = setTimeout(() => {
+      if (document.activeElement === $("#mondeInput")) return;
+      box.classList.add("is-quiet");
+      bar?.classList.add("is-quiet");
+    }, QUIET_MS);
+  }
+
   function sync() {
+    wake();
     const open = visible();
     list().hidden = !open;
     $("#mondeLogOpen").setAttribute("aria-expanded", String(open));
@@ -171,6 +191,7 @@
     box.append(lineElement(line));
     while (box.children.length > MAX) box.firstChild.remove();
     if (follow) box.scrollTop = box.scrollHeight;
+    if (line.kind === "say" || line.kind === "wsp" || line.loud) wake();
     const notable = (line.kind === "say" || line.kind === "wsp" || line.loud) && !line.mine;
     if (notable && !visible()) setUnread(state.unread + 1);
     if (notable && isAway()) missed();
@@ -189,6 +210,7 @@
       button.addEventListener("click", () => { state.pinned = !state.pinned; sync(); });
       input.addEventListener("focus", sync);
       input.addEventListener("blur", sync);
+      input.addEventListener("input", wake);
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && state.pinned) { state.pinned = false; sync(); }
       });

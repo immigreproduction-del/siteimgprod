@@ -601,6 +601,12 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 /* Historique : un tiroir translucide sur le bas de la scène, à gauche (au-dessus du message). */
 .monde-history { grid-area: stage; align-self: end; justify-self: start; z-index: 3; display: flex; flex-direction: column; gap: 2px; width: min(460px, calc(100% - 24px)); max-height: 180px; margin: 0 0 12px 12px; padding: 8px 12px; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; background: rgba(20, 14, 34, .4); list-style: none; scrollbar-width: thin; scrollbar-color: #4a3d66 transparent; transition: background .2s ease; animation: monde-drop .15s ease-out; }
 .monde-history:hover { background: rgba(20, 14, 34, .85); }
+/* Ouvert mais au calme (chat.js, is-quiet) : sans cadre, juste les lignes ; la barre du tchat s'allège. Pas sur
+   téléphone, où le fil a sa propre place sous la scène. */
+html:not(.kafapp):not(.is-phone) .monde-history { transition: background .5s, border-color .5s; }
+html:not(.kafapp):not(.is-phone) .monde-history.is-quiet:not(:hover) { border-color: transparent; background: transparent; }
+html:not(.kafapp):not(.is-phone) .monde-history.is-quiet:not(:hover) > * { text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 6px rgba(0, 0, 0, .6); }
+html:not(.kafapp):not(.is-phone) .monde-bottom.is-quiet .monde-chat:not(:hover):not(:focus-within) { border-color: transparent; background: rgba(25, 18, 41, .35); box-shadow: none; }
 .monde-history:empty::before { color: var(--muted); font-size: 13px; content: "Personne n'a encore parlé ici."; }
 .monde-line { padding: 2px 0; color: #fff; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, .8); }
 .monde-line-name { padding: 0; border: 0; border-radius: 4px; background: none; color: var(--c, var(--gold)); font: inherit; font-weight: 700; text-shadow: inherit; }

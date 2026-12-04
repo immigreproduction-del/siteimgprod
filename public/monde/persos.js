@@ -235,7 +235,13 @@
       ctx.lineWidth *= 0.8; ctx.stroke();
     } else if (kind === "o") { ctx.ellipse(x, y + w * 0.2, w * 0.45, w * 0.6, 0, 0, TAU); ctx.fillStyle = "#5a1a2c"; ctx.fill(); ctx.stroke(); }
     else if (kind === "sad") { ctx.moveTo(x - w * 0.8, y + w * 0.45); ctx.quadraticCurveTo(x, y - w * 0.45, x + w * 0.8, y + w * 0.45); ctx.stroke(); }
-    else if (kind === "angry") { ctx.moveTo(x - w * 0.8, y + w * 0.55); ctx.quadraticCurveTo(x, y - w * 0.3, x + w * 0.8, y + w * 0.55); ctx.stroke(); }
+    // Le sanglot : une bouche ouverte qui tombe aux coins et tremble.
+    else if (kind === "cry") {
+      const sob = Math.abs(Math.sin(t * 9)) * w * 0.12;
+      ctx.moveTo(x - w * 0.95, y + w * 0.55); ctx.quadraticCurveTo(x, y - w * 0.6 - sob, x + w * 0.95, y + w * 0.55);
+      ctx.quadraticCurveTo(x, y + w * 0.25 + sob, x - w * 0.95, y + w * 0.55); ctx.closePath();
+      ctx.fillStyle = "#5a1a2c"; ctx.fill(); ctx.stroke();
+    } else if (kind === "angry") { ctx.moveTo(x - w * 0.8, y + w * 0.55); ctx.quadraticCurveTo(x, y - w * 0.3, x + w * 0.8, y + w * 0.55); ctx.stroke(); }
     else if (kind === "wavy") { ctx.moveTo(x - w, y); for (let i = 1; i <= 4; i++) ctx.lineTo(x - w + i * w / 2, y + (i % 2 ? -1 : 1) * w * 0.3); ctx.stroke(); }
     else if (kind === "smirk") { ctx.moveTo(x - w * 0.7, y + w * 0.05); ctx.quadraticCurveTo(x + w * 0.1, y + w * 0.55, x + w, y - w * 0.45); ctx.stroke(); }
     else if (kind === "flat") { ctx.moveTo(x - w * 0.55, y + w * 0.15); ctx.lineTo(x + w * 0.55, y + w * 0.15); ctx.stroke(); }
@@ -257,7 +263,7 @@
     { eyes: null, mouth: "grin", blush: 0.25 },
     { eyes: "laugh", mouth: "laugh", blush: 0.35 },
     { eyes: "heart", mouth: "smile", blush: 0.4 },
-    { eyes: "sad", mouth: "wavy", brows: -1, tears: true },
+    { eyes: "sad", mouth: "cry", brows: -1, tears: true },
     { eyes: "wink", mouth: "smirk", blush: 0.25 },
     { eyes: "shock", mouth: "o", brows: 2 },
     { eyes: "angry", mouth: "angry", brows: 1 },
@@ -303,11 +309,18 @@
     }
     if (F?.tears) {
       ctx.save(); ctx.fillStyle = "#7fd3ff";
+      // Un ruisseau sous chaque œil (large en haut, plus fin en bas), et des gouttes qui s'en détachent.
       E.forEach(([x, y, rx, ry], i) => {
-        const f = (t * 1.6 + i * 0.5) % 1, tx = x + rx * 0.35 * (i ? 1 : -1);
-        ctx.globalAlpha = 1 - f * 0.5;
-        oval(ctx, tx, y + ry * 0.9 + f * ry * 2.6, rx * 0.3, rx * 0.45); ctx.fill();
-        ctx.fillRect(tx - rx * 0.16, y + ry * 0.5, rx * 0.32, f * ry * 2.5);
+        const tx = x + rx * 0.3 * (i ? 1 : -1), top = y + ry * 0.45, len = ry * 2.9, wob = Math.sin(t * 5 + i) * rx * 0.08;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath(); ctx.moveTo(tx - rx * 0.3, top);
+        ctx.quadraticCurveTo(tx - rx * 0.28 + wob, top + len * 0.6, tx - rx * 0.16, top + len); ctx.lineTo(tx + rx * 0.16, top + len);
+        ctx.quadraticCurveTo(tx + rx * 0.28 + wob, top + len * 0.6, tx + rx * 0.3, top); ctx.closePath(); ctx.fill();
+        for (let d = 0; d < 2; d += 1) {
+          const f = (t * 1.4 + d * 0.5 + i * 0.25) % 1;
+          ctx.globalAlpha = 1 - f;
+          oval(ctx, tx + (i ? 1 : -1) * f * rx * 0.3, top + len + rx * 0.2 + f * ry * 1.6, rx * 0.22, rx * 0.3); ctx.fill();
+        }
       });
       ctx.restore();
     }
@@ -1139,7 +1152,8 @@
       case 3: {
         ctx.beginPath(); for (const x of [L, R]) { ctx.moveTo(x - 1.6, Y - 1); ctx.lineTo(x + 1.6, Y - 1); ctx.moveTo(x, Y - 1); ctx.lineTo(x, Y + 1.4); } ctx.stroke();
         for (const [i, x] of [L, R].entries()) { const f = (t * 1.6 + i * 0.5) % 1; ctx.globalAlpha = 1 - f; ctx.fillRect(x - 0.45, Y + 2 + f * 4.5, 0.9, 1.3); }
-        ctx.globalAlpha = 1; wavy(); break;
+        // T_T, et la bouche qui tombe (un arc à l'envers), pas le zigzag qui fait grimace.
+        ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(M - 0.6, -38.2, 2.6, 1.2 * Math.PI, 1.8 * Math.PI); ctx.stroke(); break;
       }
       case 4: ctx.beginPath(); ctx.roundRect(L - 1.4, Y - 3, 2.8, 6, 1.3); ctx.fill(); lash(L, -1, 0); carets([R]); smirk(); break;
       case 5: ctx.beginPath(); for (const x of [L, R]) { ctx.moveTo(x + 1.1, Y); ctx.arc(x, Y, 1.1, 0, TAU); } ctx.fill(); ctx.beginPath(); ctx.arc(M - 0.6, -40.8, 1.4, 0, TAU); ctx.stroke(); break;

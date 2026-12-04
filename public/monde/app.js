@@ -33,6 +33,10 @@
   const STATUS_KEY = "monde-statut";
   let myStatus = "";
   try { myStatus = String(localStorage.getItem(STATUS_KEY) || "").slice(0, 32); } catch {}
+  // AFK : plus rien touché depuis 5 minutes (clavier, souris, doigt), le statut passe tout seul à « AFK », sauf si
+  // on en a déjà mis un. Il repart au premier geste. Jamais gardé : c'est un état, pas un choix.
+  let afk = false;
+  const shownStatus = () => myStatus || (afk ? "AFK" : "");
   // Pendant le chargement : une astuce au hasard sous la roue.
   const TIPS = [
     "Devant un objet qui brille, <b>↓</b> pour t'en servir.",
@@ -382,7 +386,7 @@
     });
     const start = arrival(world.map, spawn || world.map.spawn);
     const before = world.me;
-    world.me = character({ id: "me", name: before?.name, avatar: before?.avatar, look: world.look, xp: before?.xp, mob: TOUCH, status: myStatus }, { x: start.x, y: start.y, d: start.d || 1 });
+    world.me = character({ id: "me", name: before?.name, avatar: before?.avatar, look: world.look, xp: before?.xp, mob: TOUCH, status: shownStatus() }, { x: start.x, y: start.y, d: start.d || 1 });
     world.me.isMe = true;
     // Un point d'arrivée peut nous poser assis (à la fenêtre du train qui entre en gare) : « hello » le dit déjà.
     if (start.sit) Object.assign(world.me.body, { sit: true, ground: zoneFloor(start) });
@@ -601,7 +605,7 @@
         // spell : mon sort en cours, venu avec moi d'un autre lieu.
         const spell = Fete?.carry(me, now);
         me.mob = TOUCH;
-        send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000), ...(spell && { spell }), ...(TOUCH && { mobile: true }), ...(myStatus && { status: myStatus }) });
+        send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000), ...(spell && { spell }), ...(TOUCH && { mobile: true }), ...(shownStatus() && { status: shownStatus() }) });
         // Ce que ce navigateur a gagné et que le compte n'a pas encore (après hello : le lieu l'attend).
         if (window.WorldHabits?.list && Array.isArray(message.habits)) {
           const own = window.WorldHabits.list();
@@ -2549,11 +2553,32 @@
     if (!send({ t: "status", text: value })) return false;
     myStatus = value;
     try { localStorage.setItem(STATUS_KEY, value); } catch {}
-    if (world.me) world.me.status = value;
+    if (world.me) world.me.status = shownStatus();
+    if (!value && afk) send({ t: "status", text: shownStatus() });
     flash(value ? `Ton statut : (${value})` : "Statut enlevé.");
     return true;
   }
-  window.WorldStatus = { get: () => myStatus, set: setMyStatus };
+  const AFK_MS = 5 * 60 * 1000;
+  let lastActive = Date.now();
+  function setAfk(on) {
+    if (afk === on) return;
+    afk = on;
+    if (myStatus) return;
+    if (world.me) world.me.status = shownStatus();
+    if (world.online) send({ t: "status", text: shownStatus() });
+  }
+  function active() {
+    lastActive = Date.now();
+    if (afk) setAfk(false);
+  }
+  let lastMove = 0;
+  for (const type of ["keydown", "pointerdown", "wheel", "touchstart"]) window.addEventListener(type, active, { passive: true, capture: true });
+  window.addEventListener("pointermove", () => {
+    const now = Date.now();
+    if (now - lastMove > 2000) { lastMove = now; active(); }
+  }, { passive: true, capture: true });
+  setInterval(() => { if (!afk && Date.now() - lastActive > AFK_MS) setAfk(true); }, 15000);
+  window.WorldStatus = { get: () => myStatus, set: setMyStatus, afk: () => afk, setAfk };
 
   // À côté du tchat : danse, smileys dans un petit menu (touches 0 à 9), puis la soundboard.
   function buildEmotes() {
