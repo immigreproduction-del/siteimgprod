@@ -544,6 +544,11 @@
     return send({ t: "tournee", i: item });
   };
 
+  // Un habit d'hiver gagné sous un sapin (habits.js) : gardé tout de suite sur le compte.
+  window.addEventListener("monde:habits", (event) => {
+    if (event.detail?.key && window.WorldHabits?.list) send({ t: "habits", own: window.WorldHabits.list() });
+  });
+
   function receive(message) {
     const now = performance.now();
     switch (message.t) {
@@ -554,7 +559,8 @@
         Needs?.start(message.me.id);
         Inventory?.start(message.me.id);
         // Les habits d'hiver gagnés sous les sapins (habits.js), par compte ; ce qu'on porte déjà reste à soi.
-        window.WorldHabits?.start?.(message.me.id, world.look);
+        // Gardés aussi sur le compte (le serveur) : ce que ce navigateur a en plus lui est envoyé plus bas.
+        window.WorldHabits?.start?.(message.me.id, world.look, message.habits);
         Object.assign(me, { id: message.me.id, name: message.me.name, avatar: message.me.avatar, xp: Math.max(message.me.xp || 0, Hud.state.ready ? Hud.state.xp : 0) });
         world.admin = Boolean(message.admin);
         // L'heure du serveur, reçue avec un petit retard (le trajet) : la mesure la plus haute est la plus juste. On la garde
@@ -590,6 +596,11 @@
         const spell = Fete?.carry(me, now);
         me.mob = TOUCH;
         send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000), ...(spell && { spell }), ...(TOUCH && { mobile: true }) });
+        // Ce que ce navigateur a gagné et que le compte n'a pas encore (après hello : le lieu l'attend).
+        if (window.WorldHabits?.list && Array.isArray(message.habits)) {
+          const own = window.WorldHabits.list();
+          if (own.some((item) => !message.habits.includes(item))) send({ t: "habits", own });
+        }
         world.sentMoving = true;
         // Mon verre payé, toujours en cours : il reprend sa place dans ma main ici aussi.
         if (world.receipt?.until > Date.now()) send({ t: "drink", r: world.receipt.r, again: true });
@@ -801,6 +812,10 @@
         Noel?.answer(message);
         break;
       }
+      // Mes habits d'hiver gagnés, tels que mon compte les garde.
+      case "habits":
+        window.WorldHabits?.merge?.(message.habits);
+        break;
       // Le pommier ou l'arrosoir a changé (pour tout le monde), ou mon geste est accepté / refusé.
       case "tree":
         Arrosoir?.receive(message.s);

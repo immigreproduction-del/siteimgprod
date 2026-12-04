@@ -1049,7 +1049,8 @@
     if (!own.id) return;
     try { localStorage.setItem(`${STORE}-${own.id}`, JSON.stringify([...own.set])); } catch {}
   }
-  function start(id, look) {
+  // server : ce que son compte a déjà (le serveur, presence.js), ajouté à ce que ce navigateur gardait.
+  function start(id, look, server) {
     const who = id || "anonyme";
     if (own.id !== who) {
       own.id = who;
@@ -1060,9 +1061,19 @@
       } catch {}
     }
     for (const key of LOCKS) if (look?.[key] | 0) own.set.add(tag(key, look[key]));
+    for (const item of Array.isArray(server) ? server : []) if (typeof item === "string") own.set.add(item);
     saveOwn();
     window.dispatchEvent(new CustomEvent("monde:habits"));
   }
+  // Le serveur renvoie tout ce que le compte a gagné : on l'ajoute (rien ne s'enlève).
+  function merge(server) {
+    const size = own.set.size;
+    for (const item of Array.isArray(server) ? server : []) if (typeof item === "string") own.set.add(item);
+    if (own.set.size === size) return;
+    saveOwn();
+    window.dispatchEvent(new CustomEvent("monde:habits"));
+  }
+  const list = () => [...own.set];
   const owns = (key, value) => !(value | 0) || !LOCKS.includes(key) || own.set.has(tag(key, value));
   // Étalées sur tout Noël (du 1er décembre au 6 janvier) : une pièce de plus permise tous les 3 jours (la
   // dernière vers le 3 janvier), et jamais plus d'une par jour, même pour qui arrive en retard. Noël forcé hors
@@ -1100,5 +1111,5 @@
     return out;
   }
 
-  window.WorldHabits = { CATALOG, HATS: Object.keys(HATS), dress, WARDROBE, forLook, LOCKS, start, owns, missing, ready, unlock, keep };
+  window.WorldHabits = { CATALOG, HATS: Object.keys(HATS), dress, WARDROBE, forLook, LOCKS, start, merge, list, owns, missing, ready, unlock, keep };
 })();
