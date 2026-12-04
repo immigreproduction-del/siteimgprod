@@ -1036,6 +1036,7 @@
       { group: "Aller", label: "Revoir le tuto", words: "tutoriel visite guide", run: click("#mondeHelpTour") },
       { group: "Parler", label: "Parler dans le lieu", key: "Entrée", words: "tchat chat ecrire dire", run: say("") },
       { group: "Parler", label: "Répondre au dernier chuchotement", hint: "/r", words: "chuchoter whisper mp prive", run: say("/r ") },
+      { group: "Parler", label: "Changer mon statut", hint: "/statut", words: "statut status afk occupe pseudo", run: say("/statut ") },
       { id: "dire:love", group: "Parler", label: "!love — une aura d'amour", hint: "Une minute", words: "coeur amour", run: say("!love") },
       { id: "dire:prison", group: "Parler", label: "!prison — direct au cachot", hint: "Une minute aux Oubliettes", words: "cachot oubliettes", run: say("!prison") },
     ];

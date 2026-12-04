@@ -3171,17 +3171,30 @@
     ctx.lineJoin = "round";
     ctx.lineWidth = 3.5;
     // Réglage « Masquer les pseudos » : on garde le sien et celui qu'on a sélectionné.
+    // Un statut (« fait la cuisine », /statut) : en petit, entre parenthèses, sous le pseudo qui remonte d'une ligne.
+    const status = typeof person.status === "string" && person.status ? `(${person.status.length > 32 ? `${person.status.slice(0, 31)}…` : person.status})` : "";
+    const nameY = status ? head - 23 : head - 9;
     if (!namesHidden || person.isMe || selected) {
       ctx.strokeStyle = "rgba(30, 20, 40, .85)";
-      ctx.strokeText(name, x, head - 9);
+      ctx.strokeText(name, x, nameY);
       ctx.fillStyle = nameColor(person);
-      ctx.fillText(name, x, head - 9);
+      ctx.fillText(name, x, nameY);
     }
     const nameWidth = ctx.measureText(name).width;
+    if (status && (!namesHidden || person.isMe || selected)) {
+      ctx.font = `italic 500 11.5px ${FONT}`;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(30, 20, 40, .8)";
+      ctx.strokeText(status, x, head - 9);
+      ctx.fillStyle = "#e4d9f5";
+      ctx.fillText(status, x, head - 9);
+      ctx.font = `600 13px ${FONT}`;
+      ctx.lineWidth = 3.5;
+    }
     // « Ne pas déranger » (look.dd, l'appli) : une petite lune violette à gauche du pseudo, comme sur un téléphone.
     if (person.look?.dd && (!namesHidden || person.isMe || selected)) {
       const mx = x - nameWidth / 2 - 12;
-      const my = head - 9;
+      const my = nameY;
       ctx.beginPath();
       ctx.arc(mx, my, 7.5, 0, Math.PI * 2);
       ctx.fillStyle = "#7c4dff";
@@ -3203,7 +3216,7 @@
     // Joueur sur téléphone : un petit téléphone à droite du pseudo (comme le 📱 du tchat), de la couleur du pseudo.
     if (person.mob && (!namesHidden || person.isMe || selected)) {
       const px = x + nameWidth / 2 + 5;
-      const py = head - 17;
+      const py = nameY - 8;
       ctx.beginPath();
       ctx.roundRect ? ctx.roundRect(px, py, 11, 16, 2.5) : ctx.rect(px, py, 11, 16);
       ctx.lineWidth = 3;
@@ -3218,7 +3231,7 @@
     }
     if (selected) {
       ctx.fillStyle = "#ffd32e";
-      ctx.fillRect(x - nameWidth / 2, head - 1, nameWidth, 2);
+      ctx.fillRect(x - nameWidth / 2, nameY + 8, nameWidth, 2);
     }
 
     // Dodo : des Z qui montent en grossissant et s'effacent.
@@ -3258,7 +3271,7 @@
       });
       const widest = Math.max(...sizes.map((size) => size.w));
       const right = x - 22 + widest <= 1276;
-      const tipY = head - 22;
+      const tipY = head - 22 - (status ? 14 : 0);
       let bottom = tipY - 9;
       for (let i = bubbles.length - 1; i >= 0; i -= 1) {
         const bubble = bubbles[i];

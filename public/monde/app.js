@@ -28,6 +28,11 @@
   const W = 1280;
   const H = 720;
   const LOOK_KEY = "monde-look";
+  // Le statut sous le pseudo (« fait la cuisine ») : /statut dans le tchat, ou le bouton à côté des gestes. Gardé ici,
+  // renvoyé en arrivant dans chaque lieu ; le serveur le montre aux autres.
+  const STATUS_KEY = "monde-statut";
+  let myStatus = "";
+  try { myStatus = String(localStorage.getItem(STATUS_KEY) || "").slice(0, 32); } catch {}
   // Pendant le chargement : une astuce au hasard sous la roue.
   const TIPS = [
     "Devant un objet qui brille, <b>↓</b> pour t'en servir.",
@@ -217,6 +222,7 @@
       // player : un vrai joueur (ou l'aperçu de l'Apparence) ; les autres persos dessinés sont des PNJ (art.js les habille).
       id: person.id, name: person.name || "Anonyme", avatar: person.avatar || "", look: person.look || { c: 0, e: 0, h: 0 }, player: true,
       xp: person.xp || 0, drink: person.drink ? drinkFrom(person.drink) : null, mob: Boolean(person.mob),
+      status: typeof person.status === "string" ? person.status.slice(0, 32) : "",
       body, offsetX: 0, offsetY: 0,
       // still : déjà immobile depuis un moment (le serveur le dit) : il dort peut-être déjà.
       anim: { walk: 0, climb: 0, blinkAt: performance.now() + 1500 + Math.random() * 3000, blinkUntil: 0, turn: body.d, breath: Math.random() * 6, still: (person.idle || 0) / 1000, settling: person.idle > 2000 },
@@ -376,7 +382,7 @@
     });
     const start = arrival(world.map, spawn || world.map.spawn);
     const before = world.me;
-    world.me = character({ id: "me", name: before?.name, avatar: before?.avatar, look: world.look, xp: before?.xp, mob: TOUCH }, { x: start.x, y: start.y, d: start.d || 1 });
+    world.me = character({ id: "me", name: before?.name, avatar: before?.avatar, look: world.look, xp: before?.xp, mob: TOUCH, status: myStatus }, { x: start.x, y: start.y, d: start.d || 1 });
     world.me.isMe = true;
     // Un point d'arrivée peut nous poser assis (à la fenêtre du train qui entre en gare) : « hello » le dit déjà.
     if (start.sit) Object.assign(world.me.body, { sit: true, ground: zoneFloor(start) });
@@ -595,7 +601,7 @@
         // spell : mon sort en cours, venu avec moi d'un autre lieu.
         const spell = Fete?.carry(me, now);
         me.mob = TOUCH;
-        send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000), ...(spell && { spell }), ...(TOUCH && { mobile: true }) });
+        send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000), ...(spell && { spell }), ...(TOUCH && { mobile: true }), ...(myStatus && { status: myStatus }) });
         // Ce que ce navigateur a gagné et que le compte n'a pas encore (après hello : le lieu l'attend).
         if (window.WorldHabits?.list && Array.isArray(message.habits)) {
           const own = window.WorldHabits.list();
@@ -623,7 +629,7 @@
         const spell = world.muted.has(person.id) ? null : person.spell;
         if (known) {
           // Revenu juste après être parti (page rechargée) : on annule sa disparition en cours.
-          Object.assign(known, { look: person.look, xp: person.xp ?? known.xp, mob: Boolean(person.mob), drink: person.drink ? drinkFrom(person.drink) : null, vanish: 0 });
+          Object.assign(known, { look: person.look, xp: person.xp ?? known.xp, mob: Boolean(person.mob), status: typeof person.status === "string" ? person.status : "", drink: person.drink ? drinkFrom(person.drink) : null, vanish: 0 });
           Fete?.wear(known, spell, now);
           applyState(known, person.s, true);
           return;
@@ -767,6 +773,11 @@
       case "look": {
         const person = world.people.get(message.id);
         if (person) person.look = message.look;
+        break;
+      }
+      case "status": {
+        const person = world.people.get(message.id);
+        if (person) person.status = typeof message.text === "string" ? message.text.slice(0, 32) : "";
         break;
       }
       case "emo": {
@@ -953,6 +964,9 @@
     if (!world.online) return flash("Pas de connexion pour l'instant.");
     // Chuchoté (étiquette « À … » devant le champ, ou « /r ») : seul l'autre le voit.
     // Envoyé : on quitte le champ (le tchat se replie), les flèches refont marcher sans repasser par Entrée.
+    // « /statut fait la cuisine » : le statut sous son pseudo (« /statut » tout seul l'enlève).
+    const command = text.match(/^\/(?:statut|status)(?:\s+(.*))?$/i);
+    if (command) { if (setMyStatus(command[1] || "")) { input.value = ""; input.blur(); } return; }
     if (Amis?.submit(text)) { input.value = ""; input.blur(); return; }
     if (!send({ t: "say", text })) return;
     input.value = "";
@@ -2529,6 +2543,18 @@
     dancing: () => Boolean(world.me?.body?.dance),
     danceStyle: () => world.look?.dn | 0,
   };
+  function setMyStatus(text) {
+    const value = String(text || "").replace(/\s+/g, " ").trim().replace(/^\((.*)\)$/, "$1").trim().slice(0, 32);
+    if (!world.online) { flash("Pas de connexion pour l'instant."); return false; }
+    if (!send({ t: "status", text: value })) return false;
+    myStatus = value;
+    try { localStorage.setItem(STATUS_KEY, value); } catch {}
+    if (world.me) world.me.status = value;
+    flash(value ? `Ton statut : (${value})` : "Statut enlevé.");
+    return true;
+  }
+  window.WorldStatus = { get: () => myStatus, set: setMyStatus };
+
   // À côté du tchat : danse, smileys dans un petit menu (touches 0 à 9), puis la soundboard.
   function buildEmotes() {
     const menu = $("#mondeEmotes");
@@ -2725,6 +2751,40 @@
       toggle.after(gestesToggle, gestesMenu);
       addMenu(gestesToggle, gestesMenu);
     }
+    // Le statut sous le pseudo : un champ, quelques idées toutes prêtes, et l'enlever.
+    const statusToggle = document.createElement("button");
+    statusToggle.type = "button";
+    statusToggle.className = "monde-quick monde-statut-open";
+    statusToggle.title = "Statut sous ton pseudo (ou /statut dans le tchat)";
+    statusToggle.setAttribute("aria-label", "Statut");
+    statusToggle.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v10H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 10h.01M12 10h.01M15.5 10h.01" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
+    const statusMenu = document.createElement("form");
+    statusMenu.className = "monde-emotes monde-statut monde-panel";
+    statusMenu.setAttribute("aria-label", "Statut");
+    statusMenu.hidden = true;
+    statusMenu.innerHTML = `<label class="monde-statut-label" for="mondeStatutField">Ton statut, sous ton pseudo</label>
+      <div class="monde-statut-row"><input id="mondeStatutField" maxlength="32" autocomplete="off" spellcheck="false" placeholder="fait la cuisine" /><button type="submit">OK</button></div>
+      <div class="monde-statut-chips"></div>
+      <button type="button" class="monde-statut-clear">Enlever mon statut</button>`;
+    const statusField = statusMenu.querySelector("input");
+    for (const idea of ["AFK", "fait la cuisine", "au téléphone", "mange", "en stream", "de retour dans 5 min", "dort debout"]) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.textContent = idea;
+      chip.addEventListener("click", () => { if (setMyStatus(idea)) openMenu(null); });
+      statusMenu.querySelector(".monde-statut-chips").append(chip);
+    }
+    statusMenu.addEventListener("submit", (event) => { event.preventDefault(); if (setMyStatus(statusField.value)) openMenu(null); });
+    statusMenu.querySelector(".monde-statut-clear").addEventListener("click", () => { if (setMyStatus("")) openMenu(null); });
+    // Ce qu'on tape dans le champ ne fait pas marcher le perso.
+    statusField.addEventListener("keydown", (event) => { if (event.key !== "Escape") event.stopPropagation(); });
+    statusToggle.addEventListener("click", () => {
+      statusField.value = myStatus;
+      statusMenu.querySelector(".monde-statut-clear").hidden = !myStatus;
+      setTimeout(() => { if (!statusMenu.hidden && !TOUCH) statusField.focus(); }, 30);
+    });
+    $("#mondeBoard").before(statusToggle, statusMenu);
+    addMenu(statusToggle, statusMenu);
     if (Board) Board.build($("#mondeBoard"), { onPlay: soundboard });
     else $("#mondeBoard").hidden = true;
     buildWheel();
