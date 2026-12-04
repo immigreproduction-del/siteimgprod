@@ -129,7 +129,9 @@
       };
     };
     function resize() {
-      const ratio = Math.min(window.devicePixelRatio || 1, weak ? 1 : 2);
+      // Des points flous : la résolution de l'écran ne se voit pas, et une toile plein écran à ×2 ou ×3 coûtait cher
+      // à chaque image sur iPhone (l'accueil ramait).
+      const ratio = 1;
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = Math.round(width * ratio);
@@ -144,8 +146,12 @@
       context.clearRect(0, 0, width, height);
       cleared = true;
     }
+    // 30 images par seconde suffisent à de la neige qui tombe doucement.
+    let drawnAt = 0;
     function draw(time) {
       frame = 0;
+      if (on && !still && last && time - drawnAt < 30 && !snowBlocked()) { schedule(); return; }
+      drawnAt = time;
       if (!on || snowBlocked()) {
         clear();
         last = 0;
