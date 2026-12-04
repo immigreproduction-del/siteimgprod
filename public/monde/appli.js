@@ -508,8 +508,16 @@
     // ---------------------------------------------------------------- le perso du bureau (appli réduite)
     // Le jeu lui raconte ce qui se passe (petEvent) et répond à ce qu'il demande (onPetAsk) ; l'appli fait le relais.
     let petOn = true;
+    // Le perso est-il sur le bureau en ce moment ? C'est lui qui le dit (here), plus sûr que document.hidden dans l'appli.
+    let petHere = false;
     if (Native?.petEvent) {
-      Native.pet?.().then((on) => { petOn = on !== false; }).catch(() => {});
+      // La fenêtre du perso est gardée d'une réduction à l'autre : à chaque chargement du jeu, on la jette pour que la
+      // prochaine reprenne la dernière version du perso (bureau.js), comme le jeu.
+      Native.pet?.().then((on) => {
+        petOn = on !== false;
+        if (petOn && !document.hidden) Native.pet(false).then(() => Native.pet(true)).catch(() => {});
+      }).catch(() => {});
+      window.addEventListener("focus", () => { petHere = false; });
       // Un ami qui arrive dans le Kafmonde : il fait coucou. (Seulement les arrivées, pas ceux déjà là.)
       let online = null;
       setInterval(() => {
@@ -540,7 +548,8 @@
         Native.petEvent("needs", data);
       };
       Native.onPetAsk?.((type, data = {}) => {
-        if (type === "hello") sendNeeds(true);
+        if (type === "hello") { petHere = true; sendNeeds(true); }
+        else if (type === "here") petHere = Boolean(data.on);
         else if (type === "foods") Native.petEvent("foods", foods());
         else if (type === "eat") {
           const inv = Inventory();
@@ -589,7 +598,7 @@
         },
         receive(message) {
           if (message.k === "ask") {
-            const why = dnd ? "dnd" : !document.hidden || !petOn ? "busy" : Date.now() < hosting ? "full" : "";
+            const why = dnd ? "dnd" : !petHere || !petOn ? "busy" : Date.now() < hosting ? "full" : "";
             Friends()?.send({ t: "pv", k: why ? "no" : "yes", to: message.id, ...(why && { why }) });
             if (why) return;
             hosting = Date.now() + VISIT_MS;
@@ -601,13 +610,13 @@
           asked.delete(message.id);
           if (message.k === "yes") {
             // Mon perso est sur mon bureau à moi (appli réduite) : il s'en va le temps de la visite.
-            if (document.hidden) Native.petEvent("leave", { name: mine.name, ms: VISIT_MS });
+            if (petHere) Native.petEvent("leave", { name: mine.name, ms: VISIT_MS });
             if (!mine.auto) Friends()?.flash(`🚶 Ton perso est sur le bureau de ${mine.name} ! Il revient dans une minute.`);
           } else if (!mine.auto) Friends()?.flash((NO[message.why] || busy)(mine.name));
         },
       };
       setInterval(() => {
-        if (!document.hidden || !petOn || dnd || Date.now() < hosting || Date.now() - autoAt < 20 * 60000 || Math.random() > 0.15) return;
+        if (!petHere || !petOn || dnd || Date.now() < hosting || Date.now() - autoAt < 20 * 60000 || Math.random() > 0.15) return;
         const friends = (Friends()?.friends?.() || []).filter((friend) => friend.map);
         if (!friends.length) return;
         autoAt = Date.now();
@@ -940,7 +949,7 @@
         <label class="app-pet-row"><input type="checkbox" class="app-pet-on" /><span>Quand l'appli est réduite, ton perso se promène sur la barre des tâches. Clic : retour au jeu ; clic droit : il se range.</span></label>`;
       const check = $(".app-pet-on", box);
       Native.pet().then((on) => { check.checked = on !== false; }).catch(() => {});
-      check.addEventListener("change", () => { petOn = check.checked; Native.pet(check.checked).catch(() => {}); });
+      check.addEventListener("change", () => { petOn = check.checked; if (!petOn) petHere = false; Native.pet(check.checked).catch(() => {}); });
       const keysRow = $(".app-keys-row", settings);
       if (keysRow) keysRow.before(box);
       else settings.append(box);

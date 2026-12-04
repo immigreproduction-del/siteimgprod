@@ -733,6 +733,7 @@ Donne-moi ›`, 5000, askFood);
 
   // ---------------------------------------------------------------- l'appli
   Pet?.onShow?.((data) => {
+    Pet?.ask?.("here", { on: true });
     hovering = false;
     guest = null;
     held = null;
@@ -811,6 +812,8 @@ Donne-moi ›`, 5000, askFood);
   Pet?.onEvent?.(onEvent);
   // Ce qu'il doit savoir en arrivant : sa faim, et s'il faut se faire discret.
   Pet?.ask?.("hello");
+  // Le jeu doit savoir s'il est sur le bureau (pour accepter une visite) : rangé, sa fenêtre est cachée.
+  document.addEventListener("visibilitychange", () => Pet?.ask?.("here", { on: !document.hidden }));
   // Pour le banc de test : kafBureau.count(3), state(), place(x), throw(vx, vy), event(type, data), menu(data), click().
   window.kafBureau = {
     count: onCount,
