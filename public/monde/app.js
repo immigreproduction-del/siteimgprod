@@ -3204,6 +3204,18 @@
     const whisper = $("#mondeCardWhisper");
     whisper.hidden = !Amis || person.isMe;
     whisper.onclick = () => { openCard(null); Amis.whisperTo(person); };
+    // Dans l'appli : envoyer son perso se promener sur le bureau de l'autre (appli.js, s'il a l'appli réduite).
+    let visit = $("#mondeCardVisit");
+    if (!visit && window.kafappVisit) {
+      visit = whisper.cloneNode(false);
+      visit.id = "mondeCardVisit";
+      visit.textContent = "🚶 Envoyer mon perso sur son bureau";
+      whisper.after(visit);
+    }
+    if (visit) {
+      visit.hidden = person.isMe;
+      visit.onclick = () => { openCard(null); window.kafappVisit.send(person); };
+    }
     const friend = $("#mondeCardFriend");
     const relation = Amis?.relation(person.id) || "";
     friend.hidden = !Amis || person.isMe;

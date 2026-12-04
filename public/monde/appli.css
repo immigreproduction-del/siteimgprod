@@ -566,3 +566,6 @@ html.kafapp.app-hud-awake .monde-top > * { opacity: 1; transition: opacity var(-
    chaque côté qui dépasse reprend le bord de la carte en miroir, flouté et un peu assombri (appli.js) : pas de bande vide. */
 html.kafapp .app-edge { position: absolute; top: 0; z-index: 0; height: 100%; filter: blur(5px) brightness(.72) saturate(1.1); pointer-events: none; }
 html.kafapp .app-edge[hidden] { display: none; }
+
+/* « Ne pas déranger » : la lune de la barre du haut (appli.js), violette quand c'est activé. */
+html.kafapp .app-dnd-btn.is-on { color: #c4b0ff; background: rgba(124, 77, 255, .24); }

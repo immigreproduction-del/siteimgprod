@@ -47,6 +47,10 @@
   const hour = () => (Number.isFinite(forcedHour) ? forcedHour : new Date().getHours());
   const night = () => hour() < 7;
   let sleptAtNight = false;
+  // Parti en visite sur le bureau d'un autre joueur (leave) : il sort par un bord, et revient après.
+  let away = null;                  // { name, exit, back }
+  // Un visiteur : le perso d'un autre joueur, sur ce bureau le temps d'une visite (visit, appli.js).
+  let guest = null;
   // Une bulle au-dessus de sa tête (un ami arrive, une lettre…) ; action : ce que fait un clic dessus.
   let bubble = null;
   const say = (text, ms = 4000, action = null) => { bubble = { text: String(text), until: performance.now() + ms, action, rect: null }; };
@@ -94,6 +98,17 @@
   };
   const choose = (now) => {
     const r = Math.random();
+    // En partance pour une visite : il file vers le bord.
+    if (away) { settle("walk", 0); target = away.exit; return; }
+    // De la visite : il fait comme son invité, tourné vers lui.
+    if (guest) {
+      const act = guest.phase === "play" ? guest.act : "";
+      settle(act === "dance" ? "dance" : act === "nap" ? "nap" : "idle", act ? 4000 : 1500);
+      if (act === "nap") emote(E.sleep, 4000);
+      else if (act === "love") emote(E.love, 4000);
+      body.d = guest.x > x ? 1 : -1;
+      return;
+    }
     // La nuit : il dort, assis, les yeux fermés.
     if (night()) { settle("nap", 20000); emote(E.sleep, 20000); sleptAtNight = true; return; }
     // Ne pas déranger : il dort aussi, sans rien dire.
@@ -136,6 +151,7 @@ Donne-moi ›`, 5000, askFood);
   const arrive = () => {
     const fromLeft = x < W / 2 && x > -100;
     x = fromLeft ? -40 : W + 40;
+    away = null;
     y = floor();
     vx = vy = rot = spin = 0;
     settle("walk", 0);
@@ -402,16 +418,16 @@ Donne-moi ›`, 5000, askFood);
     }
     return lines.slice(0, 7);
   };
-  const drawBubble = (top) => {
-    if (!bubble) return;
+  const drawBubble = (top, b = bubble, bx = x) => {
+    if (!b) return;
     ctx.font = `600 13px "Segoe UI", system-ui, sans-serif`;
-    const lines = wrap(bubble.text, 250);
+    const lines = wrap(b.text, 250);
     const lh = 17, pad = 10;
     const w = Math.min(270, Math.max(...lines.map((line) => ctx.measureText(line).width)) + pad * 2);
     const h = lines.length * lh + pad * 2 - 4;
-    const left = Math.round(Math.max(6, Math.min(W - w - 6, x - w / 2)));
+    const left = Math.round(Math.max(6, Math.min(W - w - 6, bx - w / 2)));
     const yy = Math.round(Math.max(6, top - h - 10));
-    bubble.rect = [left, yy, w, h + 8];
+    b.rect = [left, yy, w, h + 8];
     ctx.fillStyle = "rgba(255,255,255,.97)";
     ctx.strokeStyle = "#1a1420";
     ctx.lineWidth = 2;
@@ -419,7 +435,7 @@ Donne-moi ›`, 5000, askFood);
     ctx.roundRect(left, yy, w, h, 10);
     ctx.fill();
     ctx.stroke();
-    const tip = Math.max(left + 12, Math.min(left + w - 12, x));
+    const tip = Math.max(left + 12, Math.min(left + w - 12, bx));
     ctx.beginPath();
     ctx.moveTo(tip - 6, yy + h - 1);
     ctx.lineTo(tip, yy + h + 7);
@@ -431,7 +447,7 @@ Donne-moi ›`, 5000, askFood);
     ctx.textBaseline = "top";
     lines.forEach((line, i) => {
       // La dernière ligne d'une bulle qui propose quelque chose (« Rejoindre › ») : en rose.
-      ctx.fillStyle = bubble.action && i === lines.length - 1 && /›$/.test(line) ? "#e0306f" : "#1a1420";
+      ctx.fillStyle = b.action && i === lines.length - 1 && /›$/.test(line) ? "#e0306f" : "#1a1420";
       ctx.fillText(line, left + pad, yy + pad - 2 + i * lh);
     });
   };
@@ -483,6 +499,90 @@ Donne-moi ›`, 5000, askFood);
       emote(pick([E.lol, E.cool, E.smile]), 1700);
     } else settle("idle", 900 + Math.random() * 1500);
     lastTouch = now;
+  };
+
+  // ---------------------------------------------------------------- le visiteur
+  // Il entre par un bord, vient à côté, fait coucou, puis ils font deux choses ensemble (danser, un câlin, une
+  // sieste ; la nuit, la sieste) et il repart par le bord. On ne peut pas l'attraper : il n'est pas à nous.
+  const GUEST_GAP = 52;             // entre eux deux, en unités du monde
+  const guestHeight = () => ((Persos?.height?.(guest.p) || 58) + 1) * ZOOM;
+  const makeGuest = (look, name) => ({
+    id: "visiteur", name, look, player: true, xp: 0, drink: null, mob: false,
+    body: { x: 0, y: 0, vx: 0, vy: 0, d: 1, ground: {}, dance: false, sit: false, climb: false, time: 0, landed: -9, jumped: -9, landSpeed: 600 },
+    offsetX: 0, offsetY: 0, bubbles: [], emote: null, joinedAt: performance.now(),
+    anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 1, breath: 0, still: 0, settling: false },
+  });
+  const stepGuest = (now, dt) => {
+    const g = guest, p = g.p, b = p.body;
+    const wave = (ms) => { p.gesture = { g: WAVE, at: now, until: now + ms }; };
+    let walking = false;
+    if (g.phase === "in" || g.phase === "out") {
+      const side = g.x < x ? -1 : 1;
+      const goal = g.phase === "in" ? x + side * GUEST_GAP * ZOOM : g.exit;
+      const gap = goal - g.x;
+      if (Math.abs(gap) < 3) {
+        if (g.phase === "out") {
+          guest = null;
+          if (!held && !airborne() && mode !== "gone") { settle("idle", 2600); emote(E.smile, 2000); }
+          say(pick([`À plus, ${g.name} !`, "C'était bien.", "Il reviendra ?"]), 2600);
+          return;
+        }
+        g.phase = "hello";
+        g.until = now + 2600;
+        wave(1800);
+        g.bubble = { text: `Coucou ! C'est ${g.name}.`, until: now + 2600 };
+        if (!held && !airborne()) { settle("idle", 2600); body.d = g.x > x ? 1 : -1; me.gesture = { g: WAVE, at: now + 300, until: now + 2100 }; }
+      } else {
+        b.d = gap > 0 ? 1 : -1;
+        g.x += Math.min(Math.abs(gap), WALK * 1.1 * ZOOM * dt) * b.d;
+        walking = true;
+      }
+    } else if (now > g.until) {
+      if (g.phase === "hello" || (g.phase === "play" && g.acts.length)) {
+        g.phase = "play";
+        g.act = g.acts.shift();
+        g.until = now + 17000;
+        b.dance = g.act === "dance";
+        b.sit = g.act === "nap";
+        p.emote = g.act === "nap" ? { e: E.sleep, at: now, until: g.until } : g.act === "love" ? { e: E.love, at: now, until: g.until } : null;
+        if (!held && !airborne()) choose(now);
+      } else if (g.phase === "play") {
+        g.phase = "bye";
+        g.until = now + 2400;
+        b.dance = b.sit = false;
+        p.emote = null;
+        wave(1800);
+        g.bubble = { text: pick(["Je rentre !", "Salut !", "À plus !"]), until: now + 2400 };
+        if (!held && !airborne()) { settle("idle", 2400); me.emote = null; }
+      } else if (g.phase === "bye") {
+        g.phase = "out";
+        g.exit = g.x < W / 2 ? -70 : W + 70;
+      }
+    }
+    if (!walking && guest) b.d = x > g.x ? 1 : -1;
+    // Son hôte s'envole (attrapé, lancé) : il a peur pour lui.
+    if (airborne() && g.phase !== "out" && p.emote?.e !== E.shock) p.emote = { e: E.shock, at: now, until: now + 1400 };
+    if (g.bubble && now > g.bubble.until) g.bubble = null;
+    b.time = now / 1000;
+    b.vx = walking ? WALK * 1.1 * b.d : 0;
+    b.ground = {};
+    p.anim.walk += walking ? WALK * 1.1 * dt * 0.052 : 0;
+    if (!walking) p.anim.walk += (Math.round(p.anim.walk / Math.PI) * Math.PI - p.anim.walk) * Math.min(1, dt * 12);
+    p.anim.turn += (b.d - p.anim.turn) * Math.min(1, dt * 12);
+    p.anim.breath = now / 1000;
+    p.anim.blinkUntil = b.sit || now % 4700 > 4560 ? now + 1 : 0;
+    if (p.emote && now > p.emote.until) p.emote = null;
+    if (p.gesture && now > p.gesture.until) p.gesture = null;
+  };
+  const drawGuest = (now) => {
+    ctx.fillStyle = "rgba(0,0,0,.28)";
+    ctx.beginPath();
+    ctx.ellipse(guest.x, floor(), 17 * ZOOM, 3.2 * ZOOM, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.scale(ZOOM, ZOOM);
+    try { Art.drawCharacter(ctx, guest.p, guest.x / ZOOM, floor() / ZOOM, now); } catch {}
+    ctx.restore();
   };
 
   let last = performance.now();
@@ -561,14 +661,22 @@ Donne-moi ›`, 5000, askFood);
         }
       } else if (mode === "walk") {
         const gap = target - x;
-        if (Math.abs(gap) < 3 || hungerDue(now)) choose(now);
+        if (away && Math.abs(gap) < 3) { settle("gone", 0); until = away.back; }
+        else if (Math.abs(gap) < 3 || (!away && !guest && hungerDue(now))) choose(now);
         else {
           body.d = gap > 0 ? 1 : -1;
           x += Math.min(Math.abs(gap), walkSpeed() * ZOOM * dt) * body.d;
         }
       } else if (now > until) {
-        if (mode === "nap") me.emote = null;
-        choose(now);
+        if (mode === "gone") {
+          // Retour de visite.
+          const name = away?.name || "";
+          arrive();
+          say(pick(["Je suis rentré !", name ? `C'était bien chez ${name}.` : "Me revoilà !"]), 3000);
+        } else {
+          if (mode === "nap") me.emote = null;
+          choose(now);
+        }
       }
     }
     if (mode === "air" || mode === "slide") body.d = vx > 30 ? 1 : vx < -30 ? -1 : body.d;
@@ -592,6 +700,9 @@ Donne-moi ›`, 5000, askFood);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (guest) stepGuest(now, dt);
+    if (guest) drawGuest(now);
+    if (mode === "gone") { sendBox(now); return; }
     // Une ombre sur la barre, plus petite et plus pâle quand il est haut.
     const high = Math.max(0, floor() - y);
     const shadow = Math.max(0.2, 1 - high / 400);
@@ -615,6 +726,7 @@ Donne-moi ›`, 5000, askFood);
       drawCount(y - heightPx());
       drawBubble(y - heightPx() - (count ? 30 : 4));
     }
+    if (guest?.bubble) drawBubble(floor() - guestHeight() - 4, guest.bubble, guest.x);
     sendBox(now);
   };
   requestAnimationFrame(frame);
@@ -622,6 +734,7 @@ Donne-moi ›`, 5000, askFood);
   // ---------------------------------------------------------------- l'appli
   Pet?.onShow?.((data) => {
     hovering = false;
+    guest = null;
     held = null;
     document.body.classList.remove("is-over", "is-held");
     if (data?.look && typeof data.look === "object") me.look = data.look;
@@ -666,6 +779,21 @@ Donne-moi ›`, 5000, askFood);
       me.drink = { i: `sac-${String(data.id)}`, at: now, until: now + ms, serve: 0, ready: 0 };
       if (!held && !airborne()) settle("idle", ms);
       say(data.drink ? "Glou glou…" : "Miam !", 1800);
+    } else if (type === "visit") {
+      // De la visite : le perso d'un autre joueur arrive par le bord le plus proche.
+      if (mode === "gone" || away) return;
+      const acts = night() ? ["nap"] : ["dance", "love", "nap"].sort(() => Math.random() - 0.5).slice(0, 2);
+      const enter = x < W / 2 ? -60 : W + 60;
+      guest = { name, p: makeGuest(data.look && typeof data.look === "object" ? data.look : {}, name), x: enter, phase: "in", until: 0, acts, act: "", bubble: null, exit: enter };
+      if (!held && !airborne()) { bubble = null; settle("idle", 4000); body.d = enter < x ? -1 : 1; emote(E.shock, 1000); }
+    } else if (type === "leave") {
+      // Il part en visite chez un autre joueur, le temps qu'il faut.
+      if (guest || away) return;
+      const ms = Math.max(20, Math.min(180, (Number(data.ms) || 75000) / 1000)) * 1000;
+      away = { name, exit: x < W / 2 ? -80 : W + 80, back: now + ms };
+      bubble = null;
+      say(`Je vais voir ${name} !`, 2600);
+      if (!held && !airborne()) { settle("walk", 0); target = away.exit; }
     } else if (type === "needs") {
       needs.food = Number(data.food) || 0;
       needs.thirst = Number(data.thirst) || 0;
@@ -689,7 +817,7 @@ Donne-moi ›`, 5000, askFood);
     event: onEvent,
     menu: (data) => { menuWanted = performance.now(); onEvent("foods", data); },
     click: () => { const action = bubble?.action; if (action) { bubble = null; action(); } else if (letters.length) readLetter(); },
-    state: () => ({ x: Math.round(x), y: Math.round(y), mode, rot: +rot.toFixed(2), count, W, H, over: hovering, emote: me.emote?.e ?? -1, bubble: bubble?.text || "", letters: letters.length, menu: menuOpen, drink: me.drink?.i || "", night: night(), tier: me.tier || 0, quiet }),
+    state: () => ({ x: Math.round(x), y: Math.round(y), mode, rot: +rot.toFixed(2), count, W, H, over: hovering, emote: me.emote?.e ?? -1, bubble: bubble?.text || "", letters: letters.length, menu: menuOpen, drink: me.drink?.i || "", night: night(), tier: me.tier || 0, quiet, guest: guest ? `${guest.phase}:${guest.act}` : "", away: Boolean(away) }),
     place: (px) => { x = px; y = floor(); vx = vy = rot = 0; settle("idle", 60000); },
     throw: (tx, ty) => { held = null; mode = "air"; y = Math.min(y, floor() - 200); vx = tx; vy = ty; spin = tx / 420; },
   };

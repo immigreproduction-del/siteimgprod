@@ -162,9 +162,13 @@
     return buffer;
   }
 
+  // « Ne pas déranger » (l'appli, appli.js) : plus aucun son, alertes comprises, sans toucher aux réglages gardés.
+  let dndQuiet = false;
+  const silent = () => settings.muted || dndQuiet;
+
   function applyVolume() {
-    if (master) master.gain.setTargetAtTime(settings.muted ? 0 : settings.volume ** 1.6, audio.currentTime, 0.05);
-    if (boardBus) boardBus.gain.setTargetAtTime(settings.muted ? 0 : settings.boardVolume ** 1.6, audio.currentTime, 0.05);
+    if (master) master.gain.setTargetAtTime(silent() ? 0 : settings.volume ** 1.6, audio.currentTime, 0.05);
+    if (boardBus) boardBus.gain.setTargetAtTime(silent() ? 0 : settings.boardVolume ** 1.6, audio.currentTime, 0.05);
     radio.refresh();
   }
 
@@ -871,8 +875,8 @@
     // Pendant qu'Armadillo 3D joue (train3d), on n'est plus dans la carte 2D : ses bruits se taisent, sauf les messages.
     if (scene3D && !ALERTS.has(name)) return;
     if (y !== undefined) vol *= clamp(1 - Math.hypot(x - listener.x, y - listener.y) / HEAR, 0, 1) ** 0.8;
-    const alert = ALERTS.has(name) && settings.alerts && (settings.muted || settings.volume === 0);
-    if (!audio || (settings.muted && !alert) || vol < 0.02 || audio.state !== "running") return;
+    const alert = ALERTS.has(name) && settings.alerts && !dndQuiet && (settings.muted || settings.volume === 0);
+    if (!audio || (silent() && !alert) || vol < 0.02 || audio.state !== "running") return;
     const at = performance.now();
     if (at - (lastPlayed[name] || 0) < 45) return;
     lastPlayed[name] = at;
@@ -928,7 +932,7 @@
 
   // Toute la carte l'entend au même volume, à gauche ou à droite selon x. Six à la fois au plus.
   function sample(files, { x } = {}) {
-    if (!audio || settings.muted || settings.boardVolume <= 0 || audio.state !== "running" || boardVoices >= 6) return;
+    if (!audio || silent() || settings.boardVolume <= 0 || audio.state !== "running" || boardVoices >= 6) return;
     boardVoices += 1;
     loadSample(files).then((buffer) => {
       if (!buffer || audio.state !== "running") { boardVoices -= 1; return; }
@@ -1301,7 +1305,7 @@
   // Ceux en cours s'arrêtent quand on change de lieu (stopJingles) : ils ne suivent pas le joueur.
   const playing = new Set();
   function jingle(name) {
-    if (!audio || settings.muted || audio.state !== "running") return;
+    if (!audio || silent() || audio.state !== "running") return;
     jingles += 1;
     music?.gain.setTargetAtTime(0.1, now(), 0.15);
     const handle = track(sfxBus, name, {
@@ -3202,7 +3206,7 @@
   let focus = 0;
   function setFocus(value) {
     if (!audio) return;
-    const wanted = settings.radioVolume > 0 && !settings.muted ? clamp(value, 0, 1) : 0;
+    const wanted = settings.radioVolume > 0 && !silent() ? clamp(value, 0, 1) : 0;
     if (Math.abs(wanted - focus) < 0.02) return;
     focus = wanted;
     ambBus.gain.setTargetAtTime(0.85 * (1 - focus), now(), 0.3);
@@ -3344,7 +3348,7 @@
       this.level = level;
       // iPhone, flux HLS : son volume ne baisse pas (iOS l'ignore) ; on ne l'entend donc que vraiment près d'une antenne.
       const hearing = this.native && this.current && this.current === radioPlayers.direct ? 0.12 : 0.01;
-      if (level > hearing && settings.radioVolume > 0 && !settings.muted && this.unlocked) {
+      if (level > hearing && settings.radioVolume > 0 && !silent() && this.unlocked) {
         this.quietSince = 0;
         this.ensure();
         if (this.ready) this.tune();
@@ -3485,7 +3489,7 @@
 
     refresh() {
       if (!this.ready || this.switching) return;
-      const out = settings.muted ? 0 : this.level ** 1.3 * settings.radioVolume ** 1.4 * (underwater ? 0.35 : 1);
+      const out = silent() ? 0 : this.level ** 1.3 * settings.radioVolume ** 1.4 * (underwater ? 0.35 : 1);
       if (this.native) {
         const player = this.current;
         if (!player) return;
@@ -4324,6 +4328,9 @@
     get locked() { return locked(); },
     onLock(fn) { lockWatchers.add(fn); fn(locked()); },
     // Volume de la musique (radio et écran de la Kafboîte), 0 si le son est coupé.
-    get musicVolume() { return settings.muted ? 0 : settings.radioVolume; },
+    get musicVolume() { return silent() ? 0 : settings.radioVolume; },
+    // « Ne pas déranger » : tout se tait, sans changer les réglages du son.
+    setHush(on) { dndQuiet = Boolean(on); if (audio) applyVolume(); else radio.refresh(); },
+    get hushed() { return dndQuiet; },
   };
 })();

@@ -419,10 +419,35 @@
       if ((look.dd | 0) !== (dnd ? 1 : 0)) window.WorldLook.set({ dd: dnd ? 1 : 0 });
     };
     window.addEventListener("monde:look", showDnd);
+    // Tous les sons du Kafmonde se taisent (alertes et écran de la Kafboîte compris), sans changer les réglages du son.
+    const hush = () => { window.WorldSound?.setHush?.(dnd); window.WorldScreen?.refresh?.(); };
+    hush();
+    // La lune dans la barre du haut : un clic, et c'est « Ne pas déranger » (Ctrl+Maj+D aussi).
+    const moon = make("button", "monde-tool app-dnd-btn");
+    moon.type = "button";
+    moon.setAttribute("aria-label", "Ne pas déranger");
+    const showMoon = () => {
+      moon.classList.toggle("is-on", dnd);
+      moon.setAttribute("aria-pressed", String(dnd));
+      moon.innerHTML = icon(`<path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z" ${dnd ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"'}/>`, 18);
+      moon.dataset.tip = dnd ? "Ne pas déranger : activé (plus de son ni de notification)" : "Ne pas déranger : coupe les sons et les notifications";
+      moon.dataset.key = "Ctrl Maj D";
+    };
+    showMoon();
+    moon.addEventListener("click", () => setDnd(!dnd));
+    const gear = $("#mondeSoundOpen");
+    if (gear?.parentElement === tools) gear.before(moon);
+    else tools?.append(moon);
+    document.addEventListener("keydown", (event) => {
+      if (event.ctrlKey && event.shiftKey && !event.altKey && event.code === "KeyD") { event.preventDefault(); setDnd(!dnd); }
+    });
     const setDnd = (on) => {
       dnd = Boolean(on);
       try { localStorage.setItem(DND_STORE, dnd ? "1" : "0"); } catch {}
       html.classList.toggle("kafapp-dnd", dnd);
+      hush();
+      showMoon();
+      window.WorldAmis?.flash?.(dnd ? "🌙 Ne pas déranger : plus de son ni de notification." : "Ne pas déranger : désactivé.");
       if (dnd && missed) { missed = 0; badge(0); delete html.dataset.appMissed; }
       showDnd();
       sendNeeds(true);
@@ -482,7 +507,9 @@
 
     // ---------------------------------------------------------------- le perso du bureau (appli réduite)
     // Le jeu lui raconte ce qui se passe (petEvent) et répond à ce qu'il demande (onPetAsk) ; l'appli fait le relais.
+    let petOn = true;
     if (Native?.petEvent) {
+      Native.pet?.().then((on) => { petOn = on !== false; }).catch(() => {});
       // Un ami qui arrive dans le Kafmonde : il fait coucou. (Seulement les arrivées, pas ceux déjà là.)
       let online = null;
       setInterval(() => {
@@ -527,6 +554,65 @@
         } else if (type === "friends") $("#mondeFriendsOpen")?.click();
         else if (type === "whisper") $("#mondeInput")?.focus();
       });
+
+      // Les visites : mon perso va se promener sur le bureau d'un autre joueur qui a l'appli réduite (le bouton 🚶 de
+      // sa fiche ou de la liste d'amis), et le sien sur le mien. De temps en temps, rarement, entre amis réduits tous
+      // les deux, ça se fait tout seul (auto). Jamais chez quelqu'un en « Ne pas déranger » ou sans perso du bureau.
+      const VISIT_MS = 75000;
+      let hosting = 0;                  // la fin de la visite en cours sur mon bureau
+      let autoAt = Date.now();          // la dernière visite partie toute seule d'ici
+      const asked = new Map();          // id → { name, at, auto } : les visites demandées, sans réponse encore
+      const Friends = () => window.WorldAmis;
+      const NO = {
+        dnd: (name) => `🌙 ${name} est en « Ne pas déranger ».`,
+        off: (name) => `${name} n'est pas en ligne.`,
+        slow: () => "Doucement : réessaie dans un moment.",
+        full: (name) => `${name} a déjà de la visite.`,
+      };
+      const busy = (name) => `${name} n'a pas l'appli du Kafmonde réduite : ton perso ne peut pas y aller.`;
+      window.kafappVisit = {
+        send(person, auto = false) {
+          if (!person?.id) return;
+          const name = String(person.name || "Quelqu'un").slice(0, 24);
+          const last = asked.get(person.id);
+          if (last && Date.now() - last.at < 10000) return auto ? undefined : Friends()?.flash("Ton perso attend sa réponse…");
+          if (!Friends()?.send({ t: "pv", k: "ask", to: person.id, ...(auto && { auto: true }) })) return;
+          const entry = { name, at: Date.now(), auto };
+          asked.set(person.id, entry);
+          if (!auto) Friends()?.flash(`🚶 Ton perso frappe chez ${name}…`);
+          // Sur le site (pas l'appli), personne ne répond.
+          setTimeout(() => {
+            if (asked.get(person.id) !== entry) return;
+            asked.delete(person.id);
+            if (!auto) Friends()?.flash(busy(name));
+          }, 8000);
+        },
+        receive(message) {
+          if (message.k === "ask") {
+            const why = dnd ? "dnd" : !document.hidden || !petOn ? "busy" : Date.now() < hosting ? "full" : "";
+            Friends()?.send({ t: "pv", k: why ? "no" : "yes", to: message.id, ...(why && { why }) });
+            if (why) return;
+            hosting = Date.now() + VISIT_MS;
+            Native.petEvent("visit", { name: String(message.name || "Quelqu'un").slice(0, 24), look: message.look || {}, ms: VISIT_MS });
+            return;
+          }
+          const mine = asked.get(message.id);
+          if (!mine) return;
+          asked.delete(message.id);
+          if (message.k === "yes") {
+            // Mon perso est sur mon bureau à moi (appli réduite) : il s'en va le temps de la visite.
+            if (document.hidden) Native.petEvent("leave", { name: mine.name, ms: VISIT_MS });
+            if (!mine.auto) Friends()?.flash(`🚶 Ton perso est sur le bureau de ${mine.name} ! Il revient dans une minute.`);
+          } else if (!mine.auto) Friends()?.flash((NO[message.why] || busy)(mine.name));
+        },
+      };
+      setInterval(() => {
+        if (!document.hidden || !petOn || dnd || Date.now() < hosting || Date.now() - autoAt < 20 * 60000 || Math.random() > 0.15) return;
+        const friends = (Friends()?.friends?.() || []).filter((friend) => friend.map);
+        if (!friends.length) return;
+        autoAt = Date.now();
+        window.kafappVisit.send(friends[Math.floor(Math.random() * friends.length)], true);
+      }, 60000);
     }
     if (history) {
       new MutationObserver((records) => {
@@ -854,7 +940,7 @@
         <label class="app-pet-row"><input type="checkbox" class="app-pet-on" /><span>Quand l'appli est réduite, ton perso se promène sur la barre des tâches. Clic : retour au jeu ; clic droit : il se range.</span></label>`;
       const check = $(".app-pet-on", box);
       Native.pet().then((on) => { check.checked = on !== false; }).catch(() => {});
-      check.addEventListener("change", () => Native.pet(check.checked).catch(() => {}));
+      check.addEventListener("change", () => { petOn = check.checked; Native.pet(check.checked).catch(() => {}); });
       const keysRow = $(".app-keys-row", settings);
       if (keysRow) keysRow.before(box);
       else settings.append(box);

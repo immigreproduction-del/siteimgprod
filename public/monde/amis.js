@@ -138,6 +138,11 @@
         window.WorldSound?.play("psst");
         break;
       }
+      // Le perso du bureau d'un autre veut venir (ou sa réponse) : c'est l'appli qui s'en occupe (appli.js).
+      case "pv":
+        if (!message.k || (message.k === "ask" && options.muted().has(message.id))) return true;
+        window.kafappVisit?.receive(message);
+        return true;
       case "wsp-miss": {
         const name = nameOf(message.to);
         options.flash(state.friends.has(message.to) ? `${name} n'est pas en ligne.` : `${name} n'est plus là. Entre amis, on se chuchote de partout.`);
@@ -325,6 +330,8 @@
       const confirm = state.removing === friend.id;
       return row(friend, status, [
         ...(friend.map ? [button("🤫", `Chuchoter à ${friend.name}`, () => { close(); whisperTo(friend); })] : []),
+        // Dans l'appli : envoyer son perso se promener sur son bureau (s'il a l'appli réduite).
+        ...(friend.map && window.kafappVisit ? [button("🚶", `Envoyer ton perso sur le bureau de ${friend.name}`, () => { close(); window.kafappVisit.send(friend); })] : []),
         button(confirm ? "Sûr ?" : "✕", confirm ? `Confirmer : retirer ${friend.name} de tes amis` : `Retirer ${friend.name} de tes amis`, () => {
           if (state.removing !== friend.id) {
             state.removing = friend.id;
@@ -422,6 +429,8 @@
     build, welcome, receive, relation, refresh, ask, accept, drop, whisperTo, stopWhisper, submit, at, open, close,
     friends: () => state.list.filter((friend) => state.friends.has(friend.id)),
     isFriend: (id) => state.friends.has(id),
+    send: (message) => Boolean(options?.send(message)),
+    flash: (text) => options?.flash(text),
     on: (name, handler) => handlers[name]?.push(handler),
   };
 })();
