@@ -115,11 +115,13 @@
     Pet?.hover?.(on);
   };
 
-  addEventListener("pointermove", (event) => {
+  // La souris : par les évènements de la page quand la fenêtre la prend, et par l'appli (qui suit le curseur elle-même)
+  // quand elle la laisse passer.
+  const moveTo = (cx, cy) => {
     const now = performance.now();
-    const dx = event.clientX - mouse.x;
-    mouse.x = event.clientX;
-    mouse.y = event.clientY;
+    const dx = cx - mouse.x;
+    mouse.x = cx;
+    mouse.y = cy;
     mouse.trail.push({ x: mouse.x, y: mouse.y, t: now });
     while (mouse.trail.length && now - mouse.trail[0].t > 120) mouse.trail.shift();
     if (held) {
@@ -143,8 +145,27 @@
         emote(E.lol, 1800);
       }
     }
+  };
+  addEventListener("pointermove", (event) => {
+    // Le bouton relâché sans qu'on l'ait vu (hors de la fenêtre…) : il est lâché quand même.
+    if (held && event.buttons === 0) return release(event);
+    moveTo(event.clientX, event.clientY);
   });
-  addEventListener("pointerleave", () => { if (!held) setHover(false); });
+  Pet?.onMouse?.((point) => { if (point && (point.x !== mouse.x || point.y !== mouse.y)) moveTo(point.x, point.y); });
+  addEventListener("pointerleave", () => { if (!held && !Pet?.onMouse) setHover(false); });
+  // Sa place, pour l'appli : sur elle, la fenêtre prend la souris (et la garde tant qu'on le tient).
+  let sentBox = "";
+  let sentAt = 0;
+  const sendBox = (now) => {
+    if (!Pet?.box) return;
+    const top = y - heightPx() - (count ? 30 : 6);
+    const box = [Math.round(x - half() - 6), Math.round(top), Math.round(half() * 2 + 12), Math.round(y + 6 - top), Boolean(held)];
+    const key = box.join();
+    if (key === sentBox || (now - sentAt < 40 && box[4] === (sentBox.split(",")[4] === "true"))) return;
+    sentBox = key;
+    sentAt = now;
+    Pet.box(...box);
+  };
 
   addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || !over(event.clientX, event.clientY)) return;
@@ -159,8 +180,9 @@
     mouse.trail = [{ x: event.clientX, y: event.clientY, t: now }];
     emote(E.shock, 1200);
     document.body.classList.add("is-held");
+    sendBox(performance.now());
   });
-  addEventListener("pointerup", (event) => {
+  const release = (event) => {
     if (!held) return;
     const now = performance.now();
     const grab = held;
@@ -193,7 +215,9 @@
       }
     }
     setHover(over(event.clientX, event.clientY));
-  });
+  };
+  addEventListener("pointerup", release);
+  addEventListener("pointercancel", release);
   addEventListener("dblclick", (event) => {
     if (!over(event.clientX, event.clientY)) return;
     emote(E.love, 900);
@@ -381,6 +405,7 @@
     try { Art.drawCharacter(ctx, me, x / ZOOM, y / ZOOM, now); } catch {}
     ctx.restore();
     if (!held) drawCount(y - heightPx());
+    sendBox(now);
   };
   requestAnimationFrame(frame);
 
