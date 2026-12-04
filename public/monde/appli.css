@@ -569,3 +569,6 @@ html.kafapp .app-edge[hidden] { display: none; }
 
 /* « Ne pas déranger » : la lune de la barre du haut (appli.js), violette quand c'est activé. */
 html.kafapp .app-dnd-btn.is-on { color: #c4b0ff; background: rgba(124, 77, 255, .24); }
+
+/* Le Photomaton : sous la barre du haut, pas sur les boutons de la fenêtre. (La régie : regie.css.) */
+html.kafapp .monde-photo { top: calc(var(--app-top) + var(--app-gap)); right: var(--app-gap); max-height: calc(100% - var(--app-top) - 3 * var(--app-gap) - var(--app-dock, 0px)); }

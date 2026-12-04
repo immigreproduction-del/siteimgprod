@@ -1570,17 +1570,23 @@
   // La file de la régie, telle que le lieu l'a relayée : les vidéos dans l'ordre (la première passe),
   // qui a mis chacune, et l'heure où la première est partie (horloge commune). Tout tient dans un seul
   // objet partagé « ecran » : { q: "id id …", n: "nom|nom|…", t: départ de la première (sinon l'heure du
-  // lieu à la réception), w: ce qui vient de se passer (add, next, skip, stop), b: qui l'a fait }.
+  // lieu à la réception), w: ce qui vient de se passer (add, next, skip, stop…), b: qui l'a fait, a: 1 si la
+  // lecture auto est en marche (la file vide, une vidéo qui va avec la dernière passe toute seule) }.
   // Quand la première finit (ou refuse de passer), le premier du studio dans l'ordre des identifiants
   // passe à la suivante pour tout le monde ; s'il n'est plus là, le suivant le fait un peu après.
   const ID = /^[\w-]{11}$/;
-  const QUEUE_MAX = 6;
+  const QUEUE_MAX = 12;
+  const AUTO_NAME = "Lecture auto";
   const cleanName = (value) => String(value || "").replace(/[\u0000-\u001f|]/g, "").slice(0, 12);
   let queue = [];   // [{ id, name }]
   let head = { at: 0, dur: 0, done: false, paused: null };
   let waiting = null;   // ma vidéo envoyée, pas encore vue dans la file : { id, tries }
   let nextAt = 0;
+  let auto = false;
+  // Ce qui est déjà passé (pour que la lecture auto ne repasse pas les mêmes) : les dernières, dans l'ordre.
+  const played = [];
   function setQueue(s, at) {
+    auto = s?.a === 1;
     queue = [];
     if (typeof s?.v === "string" && ID.test(s.v)) queue = [{ id: s.v, name: cleanName(s.n) }];   // l'ancien format
     else if (typeof s?.q === "string") {
@@ -1591,6 +1597,9 @@
     if (!queue.length || !Number.isFinite(start)) queue = [];
     else {
       if (start !== head.at || queue[0].id !== head.id) head = { id: queue[0].id, at: start, dur: queue[0].id === head.id ? head.dur : 0, done: false };
+      if (played[played.length - 1] !== head.id) { played.push(head.id); if (played.length > 40) played.shift(); }
+      // La lecture auto prépare déjà la suivante (les vidéos qui vont avec celle-ci).
+      if (auto) window.WorldRegie?.related?.(head.id);
       // En pause : s.p est l'endroit où elle est figée (en secondes) ; sans p, elle joue.
       head.paused = Number.isFinite(s?.p) && s.p >= 0 ? s.p : null;
     }
@@ -1604,20 +1613,53 @@
   let me = null;
   // Ce que j'envoie : la file entière (la première garde son heure de départ si elle ne change pas).
   function write(list, what, keepHead, start = head.at, paused = null) {
-    const state = { q: list.map((v) => v.id).join(" "), n: list.map((v) => v.name).join("|"), w: what, b: cleanName(me?.name) };
+    const state = { q: list.map((v) => v.id).join(" "), n: list.map((v) => v.name).join("|"), w: what, b: cleanName(me?.name), ...(auto && { a: 1 }) };
     if (keepHead && list.length) state.t = Math.round(start * 10) / 10;
     if (keepHead && list.length && paused != null) state.p = Math.round(paused * 10) / 10;
     return Boolean(Maps.share?.("ecran", state, true));
   }
-  function add(id) {
+  // where : "end" (à la fin de la file), "next" (juste après celle qui passe) ou "now" (tout de suite, à la place).
+  function add(id, where = "end") {
     if (!Maps.share) return "Hors ligne : personne ne la verrait.";
-    if (performance.now() - shareAt < 6000) return "Doucement : une vidéo toutes les 6 secondes.";
+    if (performance.now() - shareAt < 3000) return "Doucement : une vidéo toutes les 3 secondes.";
     const live = rest();
-    if (live.length >= QUEUE_MAX) return `La file est pleine (${QUEUE_MAX} vidéos) : attends qu'une passe.`;
-    if (!write([...live, { id, name: cleanName(me?.name) }], "add", !head.done && live.length > 0, head.at, head.paused)) return "Hors ligne : personne ne la verrait.";
+    const mine = { id, name: cleanName(me?.name) };
+    let list;
+    if (where === "now") list = [mine, ...live.slice(live.length && !head.done ? 1 : 0)];
+    else {
+      if (live.length >= QUEUE_MAX) return `La file est pleine (${QUEUE_MAX} vidéos) : attends qu'une passe.`;
+      list = where === "next" && live.length ? [live[0], mine, ...live.slice(1)] : [...live, mine];
+    }
+    const keep = where !== "now" && !head.done && live.length > 0;
+    if (!write(list.slice(0, QUEUE_MAX + 1), where === "now" ? "now" : "add", keep, head.at, head.paused)) return "Hors ligne : personne ne la verrait.";
     shareAt = performance.now();
     waiting = { id, tries: 0 };
     return "";
+  }
+  // Retirer une vidéo de la file à suivre (i : sa place dans « à suivre », 0 = la prochaine), ou la remonter d'un cran.
+  function drop(i) {
+    if (!playingNow() || !queue[i + 1]) return "";
+    return offline(write(queue.filter((_, k) => k !== i + 1), "drop", true, head.at, head.paused));
+  }
+  function up(i) {
+    if (!playingNow() || i < 1 || !queue[i + 1]) return "";
+    const list = [...queue];
+    [list[i], list[i + 1]] = [list[i + 1], list[i]];
+    return offline(write(list, "move", true, head.at, head.paused));
+  }
+  // La lecture auto, pour tout le studio.
+  function setAuto(on) {
+    if (!Maps.share) return "Hors ligne.";
+    auto = Boolean(on);
+    if (auto && playingNow()) window.WorldRegie?.related?.(playingNow().id);
+    return offline(write(queue, "auto", Boolean(playingNow()), head.at, head.paused));
+  }
+  // La vidéo que la lecture auto mettrait ensuite : la première des suggestions de celle qui passe, pas déjà passée.
+  function autoPick() {
+    const base = head.id || played[played.length - 1];
+    const list = base ? window.WorldRegie?.related?.(base) : null;
+    if (!list) return undefined;   // pas encore là
+    return list.find((video) => !played.includes(video.id) && !queue.some((q) => q.id === video.id) && !video.live) || null;
   }
   // La première est finie : qui passe à la suivante, et quand (le premier tout de suite, les autres en
   // renfort s'il n'est plus là).
@@ -1629,7 +1671,14 @@
     if (!nextAt) nextAt = t + 0.5 + rank * 2.5;
     if (t < nextAt) return;
     nextAt = t + 6;
-    write(queue.slice(1), "next", false);
+    const left = queue.slice(1);
+    if (!left.length && auto) {
+      const pick = autoPick();
+      // Les suggestions pas encore arrivées : on leur laisse quelques secondes.
+      if (pick === undefined && (head.dur ? t - head.at - head.dur : 0) < 12) { nextAt = t + 2; return; }
+      if (pick) return write([{ id: pick.id, name: AUTO_NAME }], "auto-next", false);
+    }
+    write(left, "next", false);
   }
   const offline = (sent) => (sent ? "" : "Hors ligne : personne ne la verrait.");
   // Où en est la vidéo qui passe, en secondes, et sa durée (0 tant qu'on ne la connaît pas) : la barre de la régie.
@@ -1664,10 +1713,24 @@
       position,
       seek,
       toggle,
-      skip: () => (playingNow() ? offline(write(queue.slice(1), "skip", false)) : ""),
+      skip: () => {
+        if (!playingNow()) return "";
+        // Passer la dernière, en lecture auto : la suivante vient des suggestions.
+        const pick = queue.length === 1 && auto ? autoPick() : null;
+        return offline(write(pick ? [{ id: pick.id, name: AUTO_NAME }] : queue.slice(1), "skip", false));
+      },
+      drop,
+      up,
+      auto: () => auto,
+      setAuto,
+      current: () => playingNow()?.id || "",
+      upNext: () => (auto && playingNow() && queue.length === 1 ? autoPick() || null : null),
       stop: () => (queue.length ? offline(write([], "stop", false)) : ""),
     });
   }
+
+  // Pour le banc de test : ouvrir la régie sans marcher jusqu'à la console.
+  window.kafStudio = { regie: openRegie };
 
   const SCREEN_RECT = {
     x: P(SCREEN.x), y: P(SCREEN.y), w: P(SCREEN.w), h: P(SCREEN.h), fit: "cover",
@@ -1819,6 +1882,9 @@
     if (s?.w === "add" || s?.v) tell(queue.length > 1 ? `♪ ${who} ajoute une vidéo à la file (${queue.length - 1}e à suivre)` : `♪ ${who} lance une vidéo`);
     else if (s?.w === "skip") tell(queue.length ? `${who} passe à la suivante` : `${who} coupe la musique`, 2.6);
     else if (s?.w === "next") { if (queue.length) tell(`♪ au tour de la vidéo de ${queue[0].name || "quelqu'un"}`, 2.6); }
+    else if (s?.w === "now") tell(`♪ ${who} met une vidéo tout de suite`);
+    else if (s?.w === "auto") tell(s?.a === 1 ? `${who} active la lecture auto` : `${who} coupe la lecture auto`, 2.4);
+    else if (s?.w === "auto-next") tell("♪ lecture auto : une vidéo qui va avec", 2.6);
     else if (s?.w === "seek") tell(`${who} déplace la vidéo`, 2);
     else if (s?.w === "pause") tell(`${who} met en pause`, 2);
     else if (s?.w === "play") tell(`${who} relance la vidéo`, 2);

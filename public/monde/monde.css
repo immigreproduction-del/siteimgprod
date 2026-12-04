@@ -444,37 +444,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 /* La régie du studio Immigré (regie.js) : ce que passe le grand écran, pour tout le studio. */
 .monde-regie { border-color: rgba(255, 210, 62, .45); box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 34px rgba(255, 180, 60, .16); }
 .monde-regie h2 { color: var(--gold); text-shadow: 0 0 14px rgba(255, 170, 50, .7); }
-.monde-regie-now { margin: 0 4px 10px; color: var(--text); font-size: 13px; line-height: 1.35; }
-.monde-regie-now b { color: #ffe27a; }
-.monde-regie-now small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
-.monde-regie-seek { display: grid; gap: 6px; margin: 0 2px 10px; }
-.monde-regie-seek[hidden] { display: none; }
-.monde-regie-track { display: flex; gap: 6px; align-items: center; }
-.monde-regie-keys { display: flex; gap: 6px; }
-.monde-regie-keys button { flex: 1 1 0; height: 32px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: rgba(255, 255, 255, .06); color: var(--text); font: 600 12px var(--font); }
-.monde-regie-keys button:hover { background: rgba(255, 255, 255, .12); }
-.monde-regie-keys .monde-regie-play { border-color: rgba(255, 210, 62, .55); color: #ffe27a; font-size: 14px; }
-.monde-regie-bar { flex: 1 1 auto; min-width: 0; height: 24px; accent-color: var(--gold); cursor: pointer; }
-.monde-regie-bar:disabled { opacity: .45; cursor: default; }
-.monde-regie-time { flex: none; min-width: 64px; color: var(--muted); font-size: 11.5px; text-align: right; font-variant-numeric: tabular-nums; }
-.monde-regie-form { display: flex; gap: 6px; margin: 0 2px; }
-/* 16 px : Safari ne zoome pas la page en entrant dans le champ. */
-.monde-regie-link { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(0, 0, 0, .3); color: var(--text); font: 500 16px var(--font); outline: none; }
-.monde-regie-link::placeholder { color: #7d7196; }
-.monde-regie-link:focus { border-color: rgba(255, 210, 62, .7); }
-.monde-regie-go { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; font: 800 13px var(--font); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); }
-.monde-regie-hint { margin: 6px 4px 12px; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
-.monde-regie-next { margin: 0 4px 6px; color: var(--gold); font: 700 13px var(--sign); letter-spacing: .1em; text-transform: uppercase; }
-.monde-regie-queue { display: grid; gap: 6px; max-height: 210px; margin: 0 0 4px; padding: 0; overflow-y: auto; list-style: none; }
-.monde-regie-entry { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 9px; align-items: center; padding: 5px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .04); }
-.monde-regie-entry img { width: 64px; height: 36px; border-radius: 6px; object-fit: cover; background: #07040d; }
-.monde-regie-entry strong { display: block; overflow: hidden; color: var(--text); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.monde-regie-entry small { color: var(--muted); font-size: 11.5px; }
-.monde-regie-actions { display: flex; gap: 6px; }
-.monde-regie-actions button { flex: 1 1 0; }
-.monde-regie-skip, .monde-regie-stop { flex: none; height: 34px; margin-top: 8px; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(255, 255, 255, .06); color: var(--text); font: 600 13px var(--font); }
-:is(.monde-regie-skip, .monde-regie-stop):hover { background: rgba(255, 255, 255, .12); }
-:is(.monde-regie-go, .monde-regie-skip, .monde-regie-stop, .monde-regie-link, .monde-regie-keys button, .monde-regie-bar):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* La V2 de la régie (onglets, recherche, suggestions) : regie.css. */
 
 /* Le bouton du moment (commander, trinquer), en bas à droite de la scène */
 .monde-action { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px 0 6px; border: 1px solid rgba(98, 217, 255, .6); border-radius: 999px; background: linear-gradient(180deg, rgba(52, 36, 84, .96), rgba(26, 18, 44, .96)); color: #eafaff; font-size: 14px; font-weight: 800; box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 20px rgba(98, 217, 255, .28); animation: monde-action-in .25s ease-out; transition: filter .15s, transform .1s; }

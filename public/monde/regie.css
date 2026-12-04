@@ -1,0 +1,103 @@
+/* La régie du studio Immigré, V2 (regie.js) : ce qui passe en haut, puis trois onglets (file, recherche, suggestions).
+   Chargée après monde.css, mobile.css et appli.css : elle ne règle que l'intérieur du panneau, sa taille et sa place. */
+.monde-regie.rg { width: min(460px, calc(100% - 20px)); max-height: calc(100% - 20px); padding: 14px 14px 10px; gap: 0; overflow: hidden; }
+.rg-head { display: flex; align-items: center; gap: 10px; margin: 0 40px 10px 2px; }
+.rg-head h2 { margin: 0; }
+.monde-regie.rg .monde-close { top: 12px; right: 12px; }
+
+/* La lecture auto : un interrupteur, partagé par tout le studio. */
+.rg-auto { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: var(--muted); font: 600 12px var(--font); cursor: pointer; user-select: none; }
+.rg-auto[hidden] { display: none; }
+.rg-auto input { position: absolute; opacity: 0; pointer-events: none; }
+.rg-switch { position: relative; width: 30px; height: 17px; border-radius: 99px; background: rgba(255, 255, 255, .14); transition: background .15s; }
+.rg-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #d8cfe8; transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), background .15s; }
+.rg-auto input:checked + .rg-switch { background: var(--gold-2); }
+.rg-auto input:checked + .rg-switch::after { background: #2a1900; transform: translateX(13px); }
+.rg-auto input:checked ~ span:last-child { color: #ffe27a; }
+.rg-auto input:focus-visible + .rg-switch { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Ce qui passe : la vignette en grand, le titre, la chaîne. */
+.rg-now { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px; align-items: center; margin: 0 0 10px; padding: 8px; border: 1px solid rgba(255, 210, 62, .22); border-radius: 14px; background: linear-gradient(135deg, rgba(255, 210, 62, .09), rgba(255, 255, 255, .02)); }
+.rg-now-pic { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 9px; background: radial-gradient(circle at 50% 40%, #2b1d45, #0b0714); }
+.rg-now-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rg-now-pic img[hidden] { display: none; }
+.rg-now-off { color: rgba(255, 210, 62, .55); font: 700 15px var(--sign); letter-spacing: .14em; }
+.rg-now:not(.is-off) .rg-now-off { display: none; }
+.rg-now-text { display: grid; gap: 3px; min-width: 0; }
+.rg-now-kicker { color: var(--gold); font: 700 10.5px var(--font); letter-spacing: .12em; text-transform: uppercase; }
+.rg-now-title { display: -webkit-box; overflow: hidden; color: #fff4d2; font: 700 14px/1.3 var(--font); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.rg-now-meta { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.rg-now.is-off .rg-now-title { color: var(--text); }
+.rg-now.is-off .rg-now-meta { white-space: normal; line-height: 1.35; }
+
+/* La barre de position et les commandes. */
+.rg-seek { display: flex; align-items: center; gap: 10px; margin: 0 2px 8px; }
+.rg-seek[hidden], .rg-keys[hidden] { display: none; }
+.rg-bar { --fill: 0%; flex: 1 1 auto; min-width: 0; height: 6px; margin: 0; border-radius: 99px; background: linear-gradient(90deg, var(--gold) var(--fill), rgba(255, 255, 255, .14) var(--fill)); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.rg-bar::-webkit-slider-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff4d2; box-shadow: 0 0 0 3px rgba(255, 210, 62, .35); -webkit-appearance: none; appearance: none; }
+.rg-bar::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff4d2; box-shadow: 0 0 0 3px rgba(255, 210, 62, .35); }
+.rg-bar:disabled { opacity: .5; cursor: default; }
+.rg-time { flex: none; min-width: 74px; color: var(--muted); font: 600 11.5px var(--font); text-align: right; font-variant-numeric: tabular-nums; }
+.rg-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
+.rg-keys button { height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(255, 255, 255, .06); color: var(--text); font: 700 13px var(--font); cursor: pointer; transition: background .12s, transform .08s; }
+.rg-keys button:hover { background: rgba(255, 255, 255, .13); }
+.rg-keys button:active { transform: scale(.95); }
+.rg-keys .rg-play { border-color: rgba(255, 210, 62, .6); background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; }
+.rg-keys .rg-stop:hover { background: rgba(255, 80, 110, .25); }
+
+/* Les onglets. */
+.rg-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 0 8px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, .28); }
+.rg-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: 700 12.5px var(--font); cursor: pointer; }
+.rg-tabs button:hover { color: var(--text); }
+.rg-tabs button.is-on { background: rgba(255, 210, 62, .16); color: #ffe27a; }
+.rg-tabs button span:empty { display: none; }
+.rg-tabs button span { min-width: 18px; padding: 1px 5px; border-radius: 99px; background: var(--gold); color: #2a1900; font-size: 10.5px; }
+
+/* Les listes (file, résultats, suggestions). */
+.monde-regie.rg > * { flex-shrink: 0; }
+.monde-regie.rg > .rg-pane { display: flex; flex: 1 1 auto; flex-direction: column; flex-shrink: 1; min-height: 0; }
+.rg-pane > :not(.rg-list) { flex: none; }
+.rg-pane > .rg-list { flex: 1 1 auto; }
+.monde-regie.rg > .rg-pane[hidden] { display: none; }
+.rg-pane-head { margin: 2px 4px 6px; overflow: hidden; color: var(--muted); font: 600 12px var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.rg-form { display: flex; gap: 6px; margin: 0 0 8px; }
+/* 16 px : Safari ne zoome pas la page en entrant dans le champ. */
+.rg-field { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(0, 0, 0, .3); color: var(--text); font: 500 15px var(--font); outline: none; }
+.rg-field::placeholder { color: #7d7196; }
+.rg-field:focus { border-color: rgba(255, 210, 62, .7); }
+.rg-go { flex: none; height: 38px; padding: 0 14px; border: 0; border-radius: 10px; background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; font: 800 13px var(--font); cursor: pointer; }
+.rg-list { display: grid; align-content: start; gap: 4px; min-height: 120px; max-height: min(380px, 44vh); margin: 0; padding: 0 2px 0 0; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: #4a3d66 transparent; }
+.is-loading .rg-list { opacity: .55; }
+.rg-item { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 5px; border-radius: 11px; transition: background .12s; }
+.rg-item:hover { background: rgba(255, 255, 255, .06); }
+.rg-item.is-ghost { opacity: .62; }
+.rg-pic { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 7px; background: #07040d; }
+.rg-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rg-len { position: absolute; right: 4px; bottom: 4px; padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, .82); color: #fff; font: 700 10px var(--font); font-style: normal; }
+.rg-len.is-live { background: #e0244f; }
+.rg-text { display: grid; gap: 2px; min-width: 0; }
+.rg-text strong { display: -webkit-box; overflow: hidden; color: var(--text); font: 600 12.5px/1.3 var(--font); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.rg-text small { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.rg-tools { display: flex; gap: 4px; }
+.rg-btn { height: 28px; min-width: 28px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: rgba(255, 255, 255, .05); color: var(--text); font: 700 11.5px var(--font); white-space: nowrap; cursor: pointer; }
+.rg-btn:hover { background: rgba(255, 255, 255, .14); }
+.rg-btn.is-main { border-color: rgba(255, 210, 62, .55); color: #ffe27a; }
+.rg-btn.is-main:hover { background: rgba(255, 210, 62, .18); }
+.rg-empty { padding: 18px 10px; color: var(--muted); font-size: 12.5px; line-height: 1.4; text-align: center; }
+.monde-regie.rg .monde-bar-note { min-height: 0; margin: 6px 4px 0; font-size: 12px; }
+.monde-regie.rg .monde-bar-note:empty { display: none; }
+:is(.rg-keys button, .rg-tabs button, .rg-btn, .rg-go, .rg-field, .rg-bar):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Sur téléphone (panneau en bas d'écran) : la liste prend la place qui reste, les boutons rétrécissent. */
+html.is-phone .monde-regie.rg { display: flex; flex-direction: column; overflow: hidden; }
+html.is-phone .rg-list { max-height: none; flex: 1 1 auto; }
+html.is-phone .rg-now { grid-template-columns: 104px minmax(0, 1fr); }
+html.is-phone .rg-item { grid-template-columns: 80px minmax(0, 1fr); }
+html.is-phone .rg-tools { grid-column: 2; }
+html.is-phone .rg-field { font-size: 16px; }
+
+/* L'appli Windows / Mac : sous la barre du haut (pas sur les boutons de la fenêtre), un peu plus large. */
+html.kafapp .monde-regie.rg { top: calc(var(--app-top) + var(--app-gap)); right: var(--app-gap); width: min(480px, calc(100% - 2 * var(--app-gap))); max-height: calc(100% - var(--app-top) - 3 * var(--app-gap) - var(--app-dock, 0px)); }
+html.kafapp .rg-list { max-height: none; }
+html.kafapp .monde-regie.rg .rg-pane { overflow: hidden; }
+html.kafapp .monde-regie.rg .rg-pane .rg-list { flex: 1 1 auto; }
