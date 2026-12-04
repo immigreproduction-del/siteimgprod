@@ -3178,6 +3178,28 @@
       ctx.fillText(name, x, head - 9);
     }
     const nameWidth = ctx.measureText(name).width;
+    // « Ne pas déranger » (look.dd, l'appli) : une petite lune violette à gauche du pseudo, comme sur un téléphone.
+    if (person.look?.dd && (!namesHidden || person.isMe || selected)) {
+      const mx = x - nameWidth / 2 - 12;
+      const my = head - 9;
+      ctx.beginPath();
+      ctx.arc(mx, my, 7.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#7c4dff";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "rgba(30, 20, 40, .9)";
+      ctx.stroke();
+      // Le croissant : un disque blanc, mordu par un disque de la couleur du fond.
+      ctx.beginPath();
+      ctx.arc(mx - 0.6, my, 4.4, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(mx + 1.9, my - 1.6, 3.7, 0, Math.PI * 2);
+      ctx.fillStyle = "#7c4dff";
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+    }
     // Joueur sur téléphone : un petit téléphone à droite du pseudo (comme le 📱 du tchat), de la couleur du pseudo.
     if (person.mob && (!namesHidden || person.isMe || selected)) {
       const px = x + nameWidth / 2 + 5;

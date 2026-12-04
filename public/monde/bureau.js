@@ -51,6 +51,16 @@
   let bubble = null;
   const say = (text, ms = 4000, action = null) => { bubble = { text: String(text), until: performance.now() + ms, action, rect: null }; };
   const letters = [];
+  // Sa faim et sa soif : celles du perso du jeu (needs, envoyées par l'appli). tier 1 à 3 : il traîne des pieds, se
+  // ternit et le réclame. quiet : « Ne pas déranger », il dort dans son coin.
+  const needs = { food: 100, thirst: 100 };
+  let quiet = false;
+  let hungryAt = performance.now();
+  const PACE = [1, 0.8, 0.6, 0.42];
+  const walkSpeed = () => WALK * PACE[me.tier || 0];
+  const hungerDue = (now) => Boolean(me.tier) && !quiet && now - hungryAt > [0, 60000, 35000, 18000][me.tier];
+  // Clic sur sa bulle « J'ai faim » : son petit menu.
+  const askFood = () => { if (Pet?.ask) { menuWanted = performance.now(); Pet.ask("foods"); } };
 
   // ---------------------------------------------------------------- la toile, à la taille de la fenêtre
   let W = 0, H = 0, dpr = 1;
@@ -86,6 +96,8 @@
     const r = Math.random();
     // La nuit : il dort, assis, les yeux fermés.
     if (night()) { settle("nap", 20000); emote(E.sleep, 20000); sleptAtNight = true; return; }
+    // Ne pas déranger : il dort aussi, sans rien dire.
+    if (quiet) { settle("nap", 20000); emote(E.sleep, 20000); return; }
     // Le matin, après sa nuit : il s'étire et dit bonjour.
     if (sleptAtNight) {
       sleptAtNight = false;
@@ -95,10 +107,21 @@
       return;
     }
     // Oublié depuis un moment : une petite sieste, assis.
+    // Le ventre vide ou la gorge sèche : il le réclame, plus souvent quand c'est grave.
+    const tier = me.tier || 0;
+    if (hungerDue(now)) {
+      hungryAt = now;
+      settle("idle", 3200);
+      emote(tier === 3 ? E.cry : E.shy, 2800);
+      const thirsty = needs.thirst < needs.food;
+      say(`${thirsty ? pick(["J'ai soif…", "Un verre ?", "Ma gorge…"]) : pick(["J'ai faim…", "Mon ventre gargouille…", "Un petit truc à manger ?"])}
+Donne-moi ›`, 5000, askFood);
+      return;
+    }
     if (now - lastTouch > 60000 && r < 0.3) { settle("nap", 9000 + Math.random() * 9000); emote(E.sleep, until - now); return; }
     if (r < 0.5) { settle("walk", 0); target = margin() + Math.random() * (W - 2 * margin()); }
     else if (r < 0.78) settle("idle", 2500 + Math.random() * 5500);
-    else if (r < 0.9) settle("dance", 6000 + Math.random() * 7000);
+    else if (r < 0.9 && tier < 2) settle("dance", 6000 + Math.random() * 7000);
     else { settle("idle", 3200); emote(pick([E.smile, E.lol, E.wink, E.cool]), 2400); }
   };
   const hop = (power = 620) => {
@@ -538,10 +561,10 @@
         }
       } else if (mode === "walk") {
         const gap = target - x;
-        if (Math.abs(gap) < 3) choose(now);
+        if (Math.abs(gap) < 3 || hungerDue(now)) choose(now);
         else {
           body.d = gap > 0 ? 1 : -1;
-          x += Math.min(Math.abs(gap), WALK * ZOOM * dt) * body.d;
+          x += Math.min(Math.abs(gap), walkSpeed() * ZOOM * dt) * body.d;
         }
       } else if (now > until) {
         if (mode === "nap") me.emote = null;
@@ -552,10 +575,10 @@
 
     // Ce que le dessin du jeu lit : marche, en l'air, sens.
     const walking = mode === "walk" && !hovering;
-    body.vx = walking ? WALK * body.d : mode === "slide" ? vx / ZOOM : 0;
+    body.vx = walking ? walkSpeed() * body.d : mode === "slide" ? vx / ZOOM : 0;
     body.vy = mode === "air" ? vy / ZOOM : 0;
     body.ground = airborne() ? null : {};
-    me.anim.walk += walking ? WALK * dt * 0.052 : 0;
+    me.anim.walk += walking ? walkSpeed() * dt * 0.052 : 0;
     if (!walking) me.anim.walk += (Math.round(me.anim.walk / Math.PI) * Math.PI - me.anim.walk) * Math.min(1, dt * 12);
     me.anim.turn += (body.d - me.anim.turn) * Math.min(1, dt * 12);
     me.anim.breath = now / 1000;
@@ -643,19 +666,30 @@
       me.drink = { i: `sac-${String(data.id)}`, at: now, until: now + ms, serve: 0, ready: 0 };
       if (!held && !airborne()) settle("idle", ms);
       say(data.drink ? "Glou glou…" : "Miam !", 1800);
+    } else if (type === "needs") {
+      needs.food = Number(data.food) || 0;
+      needs.thirst = Number(data.thirst) || 0;
+      me.tier = body.tier = Math.max(0, Math.min(3, Number(data.tier) | 0));
+      const wasQuiet = quiet;
+      quiet = Boolean(data.quiet);
+      // Il passe en « ne pas déranger » : il va dormir tout de suite ; il en sort : il se réveille.
+      if (quiet && !wasQuiet && !held && !airborne()) { bubble = null; settle("nap", 20000); emote(E.sleep, 20000); }
+      else if (!quiet && wasQuiet && mode === "nap" && !night()) { me.emote = null; settle("idle", 1500); }
     } else if (type === "full") {
       emote(E.shy, 1600);
       say(data.drink ? "J'ai pas soif." : "J'ai plus faim.", 2200);
     }
   };
   Pet?.onEvent?.(onEvent);
+  // Ce qu'il doit savoir en arrivant : sa faim, et s'il faut se faire discret.
+  Pet?.ask?.("hello");
   // Pour le banc de test : kafBureau.count(3), state(), place(x), throw(vx, vy), event(type, data), menu(data), click().
   window.kafBureau = {
     count: onCount,
     event: onEvent,
     menu: (data) => { menuWanted = performance.now(); onEvent("foods", data); },
     click: () => { const action = bubble?.action; if (action) { bubble = null; action(); } else if (letters.length) readLetter(); },
-    state: () => ({ x: Math.round(x), y: Math.round(y), mode, rot: +rot.toFixed(2), count, W, H, over: hovering, emote: me.emote?.e ?? -1, bubble: bubble?.text || "", letters: letters.length, menu: menuOpen, drink: me.drink?.i || "", night: night() }),
+    state: () => ({ x: Math.round(x), y: Math.round(y), mode, rot: +rot.toFixed(2), count, W, H, over: hovering, emote: me.emote?.e ?? -1, bubble: bubble?.text || "", letters: letters.length, menu: menuOpen, drink: me.drink?.i || "", night: night(), tier: me.tier || 0, quiet }),
     place: (px) => { x = px; y = floor(); vx = vy = rot = 0; settle("idle", 60000); },
     throw: (tx, ty) => { held = null; mode = "air"; y = Math.min(y, floor() - 200); vx = tx; vy = ty; spin = tx / 420; },
   };

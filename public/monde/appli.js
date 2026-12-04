@@ -403,6 +403,33 @@
     };
     const stopTicker = () => ticker.replaceChildren();
 
+    // ---------------------------------------------------------------- ne pas déranger
+    // Plus de notification, de pastille ni de nouvelles du perso du bureau (il dort). Les autres joueurs voient une
+    // petite lune à côté du pseudo (look.dd, art.js) : réglé ici seulement, jamais gardé hors de l'appli (app.js).
+    const DND_STORE = "kafapp-dnd";
+    let dnd = false;
+    try { dnd = localStorage.getItem(DND_STORE) === "1"; } catch {}
+    html.classList.toggle("kafapp-dnd", dnd);
+    let sendNeeds = () => {};
+    const dndListeners = [];
+    // Une tenue mise en entier (apparence) remplace tout le look : on y remet la lune.
+    const showDnd = () => {
+      const look = window.WorldLook?.get?.();
+      if (!look || !Number.isInteger(look.c)) return;
+      if ((look.dd | 0) !== (dnd ? 1 : 0)) window.WorldLook.set({ dd: dnd ? 1 : 0 });
+    };
+    window.addEventListener("monde:look", showDnd);
+    const setDnd = (on) => {
+      dnd = Boolean(on);
+      try { localStorage.setItem(DND_STORE, dnd ? "1" : "0"); } catch {}
+      html.classList.toggle("kafapp-dnd", dnd);
+      if (dnd && missed) { missed = 0; badge(0); delete html.dataset.appMissed; }
+      showDnd();
+      sendNeeds(true);
+      dndListeners.forEach((listener) => listener());
+    };
+    window.kafappDnd = { get: () => dnd, set: setDnd };
+
     // ---------------------------------------------------------------- les messages quand l'appli est derrière
     let missed = 0;
     const badge = (count) => {
@@ -432,7 +459,7 @@
     const away = () => document.hidden || !document.hasFocus();
     const lineText = (line) => line.textContent.replace(/\s+/g, " ").trim();
     const noticeLine = (line) => {
-      if (!away()) return;
+      if (!away() || dnd) return;
       const whisper = line.classList.contains("is-whisper") && /te chuchote/.test(line.textContent);
       const friend = line.dataset.tone === "friend" && line.querySelector(".monde-line-action");
       // Comme Discord : tout message d'un autre joueur compte ; seuls les chuchotements et les demandes d'ami font une notification.
@@ -462,10 +489,11 @@
         const friends = window.WorldAmis?.friends?.();
         if (!friends) return;
         const now = new Set(friends.filter((friend) => friend.map).map((friend) => friend.id));
-        if (online && away()) {
+        if (online && away() && !dnd) {
           for (const friend of friends) if (now.has(friend.id) && !online.has(friend.id)) Native.petEvent("friend", { name: friend.name });
         }
         online = now;
+        sendNeeds();
       }, 3000);
       const Inventory = () => window.WorldInventory;
       const foods = () => {
@@ -474,8 +502,19 @@
         const needs = window.WorldNeeds?.state || {};
         return { items, food: Math.round(needs.food ?? 100), thirst: Math.round(needs.thirst ?? 100) };
       };
+      // Sa faim et sa soif sont celles du perso du jeu (il traîne des pieds pareil) ; quiet : ne pas déranger.
+      let sentNeeds = "";
+      sendNeeds = (force = false) => {
+        const state = window.WorldNeeds?.state || {};
+        const data = { food: Math.round(state.food ?? 100), thirst: Math.round(state.thirst ?? 100), tier: window.WorldNeeds?.tier?.() || 0, quiet: dnd };
+        const key = `${data.tier}|${data.quiet}|${Math.round(data.food / 5)}|${Math.round(data.thirst / 5)}`;
+        if (!force && key === sentNeeds) return;
+        sentNeeds = key;
+        Native.petEvent("needs", data);
+      };
       Native.onPetAsk?.((type, data = {}) => {
-        if (type === "foods") Native.petEvent("foods", foods());
+        if (type === "hello") sendNeeds(true);
+        else if (type === "foods") Native.petEvent("foods", foods());
         else if (type === "eat") {
           const inv = Inventory();
           const id = String(data.id || "");
@@ -794,6 +833,20 @@
       else settings.append(box);
     }
 
+    // ---------------------------------------------------------------- ne pas déranger, dans les réglages
+    if (settings) {
+      const box = make("div", "app-pet app-dnd");
+      box.innerHTML = `<p class="monde-sound-head">Ne pas déranger</p>
+        <label class="app-pet-row"><input type="checkbox" class="app-dnd-on" /><span>Plus de notifications ni de pastille, ton perso du bureau dort. Les autres voient une petite lune à côté de ton pseudo.</span></label>`;
+      const check = $(".app-dnd-on", box);
+      check.checked = dnd;
+      check.addEventListener("change", () => setDnd(check.checked));
+      dndListeners.push(() => { check.checked = dnd; });
+      const keysRow = $(".app-keys-row", settings);
+      if (keysRow) keysRow.before(box);
+      else settings.append(box);
+    }
+
     // ---------------------------------------------------------------- le perso sur le bureau, dans les réglages
     if (settings && Native?.pet) {
       const box = make("div", "app-pet");
@@ -908,6 +961,8 @@
     check("mondeLite", "Mode performance", "Qualité maximale", "fps lag rapide perf lite");
     check("mondeNetShow", "Afficher la connexion", "Cacher la connexion", "ping reseau latence");
     check("mondeSoundAlerts", "Sons des messages", "Couper les sons des messages", "clochette notification");
+    const Dnd = window.kafappDnd;
+    if (Dnd) list.push({ group: "Réglages", label: Dnd.get() ? "Quitter « Ne pas déranger »" : "Ne pas déranger", emoji: "🌙", words: "dnd occupe silence notifications lune pas deranger", run: () => Dnd.set(!Dnd.get()) });
     const mute = $("#mondeSoundMute");
     if (mute) list.push({ group: "Réglages", label: mute.textContent.trim() || "Couper le son", words: "muet silence son", run: () => mute.click() });
     for (const value of Frames.CHOICES) if (value !== Frames.get()) list.push({ group: "Réglages", label: value === "ecran" ? "Fluidité : au rythme de l'écran" : `Fluidité : ${value} images par seconde`, words: "fps hz images seconde fluide 144 60 30 frequence", run: () => Frames.set(value) });

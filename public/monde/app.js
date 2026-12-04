@@ -2931,7 +2931,7 @@
     // Mettre une apparence entière (au hasard, annuler, une tenue rangée) : gardée, montrée aux autres.
     const wear = (look) => {
       // Pas d'habit d'hiver qu'on n'a pas encore gagné (une tenue au hasard, une tenue rangée…).
-      world.look = { ...(window.WorldHabits?.keep?.(look) || look) };
+      world.look = { ...(window.WorldHabits?.keep?.(look) || look), dd: world.look.dd | 0 };
       saveLook(true);
       if (world.me) world.me.look = world.look;
       send({ t: "look", look: world.look });
@@ -3504,6 +3504,8 @@
     // Ma sauvegarde du compte (apparence, sac, jauges, dernier endroit) arrive avant qu'on lise quoi que ce soit.
     await window.WorldCompte?.sync();
     world.look = loadLook();
+    // « Ne pas déranger » (la lune à côté du pseudo) : un réglage de l'appli (appli.js), jamais gardé ailleurs.
+    try { world.look.dd = document.documentElement.classList.contains("kafapp") && localStorage.getItem("kafapp-dnd") === "1" ? 1 : 0; } catch { world.look.dd = 0; }
     $("#mondeLoading")?.remove();
     buildEmotes();
     buildLook();
