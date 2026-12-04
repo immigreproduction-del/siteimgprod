@@ -34,7 +34,9 @@
 
   // ---------------------------------------------------------------- la fenêtre
   // Sans cadre (appli 1.1 et plus) : la place des trois boutons de Windows est gardée à droite de la barre,
-  // sauf en plein écran où ils disparaissent.
+  // sauf en plein écran où ils disparaissent. Sur Mac, les trois boutons ronds sont à gauche.
+  const mac = /Macintosh|Mac OS X/.test(navigator.userAgent);
+  html.classList.toggle("kafapp-mac", mac);
   let fullButton = null;
   const frame = { frameless: Boolean(Native?.frameless), fullscreen: false, maximized: false, focused: true };
   function applyFrame(state = {}) {
@@ -42,7 +44,9 @@
     html.classList.toggle("kafapp-frameless", frame.frameless);
     html.classList.toggle("kafapp-full", Boolean(frame.fullscreen || document.fullscreenElement));
     html.classList.toggle("kafapp-blur", !frame.focused);
-    html.style.setProperty("--caption", frame.frameless && !frame.fullscreen ? "138px" : "0px");
+    const room = frame.frameless && !frame.fullscreen;
+    html.style.setProperty("--caption", room && !mac ? "138px" : "0px");
+    html.style.setProperty("--caption-left", room && mac ? "74px" : "0px");
     syncFullButton();
   }
   applyFrame();

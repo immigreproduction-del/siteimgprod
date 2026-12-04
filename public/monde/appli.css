@@ -83,7 +83,7 @@ html.kafapp .monde-top {
   height: var(--app-top);
   gap: 8px;
   margin: 0;
-  padding: 0 calc(var(--caption) + 10px) 0 10px;
+  padding: 0 calc(var(--caption) + 10px) 0 calc(var(--caption-left, 0px) + 10px);
   border-bottom: 0;
   background: var(--app-bar);
   -webkit-app-region: drag;
