@@ -443,10 +443,52 @@
       badge(missed);
       if (!whisper && !friend) return;
       const name = $(".monde-line-name", line)?.textContent || "Kafmonde";
-      if (whisper) Native?.notify?.(`${name} te chuchote`, lineText(line).replace(/^.*?te chuchote\s*:\s*/, ""), "whisper");
+      if (whisper) {
+        const said = lineText(line).replace(/^.*?te chuchote\s*:\s*/, "");
+        Native?.notify?.(`${name} te chuchote`, said, "whisper");
+        // Le perso du bureau apporte la lettre.
+        Native?.petEvent?.("letter", { name, text: said.slice(0, 280) });
+      }
       else Native?.notify?.("Demande d'ami", lineText(line), "friends");
     };
     Native?.onOpen?.((tag) => { if (tag === "friends") $("#mondeFriendsOpen")?.click(); else $("#mondeInput")?.focus(); });
+
+    // ---------------------------------------------------------------- le perso du bureau (appli réduite)
+    // Le jeu lui raconte ce qui se passe (petEvent) et répond à ce qu'il demande (onPetAsk) ; l'appli fait le relais.
+    if (Native?.petEvent) {
+      // Un ami qui arrive dans le Kafmonde : il fait coucou. (Seulement les arrivées, pas ceux déjà là.)
+      let online = null;
+      setInterval(() => {
+        const friends = window.WorldAmis?.friends?.();
+        if (!friends) return;
+        const now = new Set(friends.filter((friend) => friend.map).map((friend) => friend.id));
+        if (online && away()) {
+          for (const friend of friends) if (now.has(friend.id) && !online.has(friend.id)) Native.petEvent("friend", { name: friend.name });
+        }
+        online = now;
+      }, 3000);
+      const Inventory = () => window.WorldInventory;
+      const foods = () => {
+        const inv = Inventory();
+        const items = inv ? Object.keys(inv.products).filter((id) => inv.count(id) > 0).map((id) => ({ id, name: inv.products[id].name, n: inv.count(id), drink: Boolean(inv.products[id].drink) })) : [];
+        const needs = window.WorldNeeds?.state || {};
+        return { items, food: Math.round(needs.food ?? 100), thirst: Math.round(needs.thirst ?? 100) };
+      };
+      Native.onPetAsk?.((type, data = {}) => {
+        if (type === "foods") Native.petEvent("foods", foods());
+        else if (type === "eat") {
+          const inv = Inventory();
+          const id = String(data.id || "");
+          if (!inv?.products[id]) return;
+          const before = inv.count(id);
+          inv.use(id);
+          const product = inv.products[id];
+          if (inv.count(id) < before) Native.petEvent("ate", { id, drink: Boolean(product.drink), seconds: inv.seconds(id), ...foods() });
+          else Native.petEvent("full", { id, drink: Boolean(product.drink) });
+        } else if (type === "friends") $("#mondeFriendsOpen")?.click();
+        else if (type === "whisper") $("#mondeInput")?.focus();
+      });
+    }
     if (history) {
       new MutationObserver((records) => {
         let added = [];

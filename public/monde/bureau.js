@@ -9,8 +9,11 @@
 //   - le pousser d'un clic (il sursaute ; trop de clics d'affilée l'agacent), le caresser en restant sur lui, le
 //     chatouiller en passant vite dessus ; il regarde la souris quand elle est sur lui ;
 //   - double clic : retour au jeu ; clic droit : il se range jusqu'à la prochaine fois.
-// Quand un message arrive, il sursaute et porte le compte au-dessus de la tête. Le dessin est celui du jeu (art.js et
-// compagnie), avec son apparence à lui.
+// Quand un message arrive, il sursaute et porte le compte au-dessus de la tête. Il raconte aussi le Kafmonde (le jeu le
+// lui dit, par l'appli) : un ami qui arrive (coucou, clic : le rejoindre), un chuchotement (il apporte une lettre, clic :
+// il la lit, clic sur la bulle : répondre). La nuit (de minuit à 7 h), il dort ; le matin, il s'étire. Clic droit : son
+// petit menu, pour lui donner à manger ou à boire ce qu'il y a dans le sac (ça compte pour la faim et la soif du jeu).
+// Le dessin est celui du jeu (art.js et compagnie), avec son apparence à lui.
 (() => {
   const Art = window.WorldArt;
   const Persos = window.WorldPersos;
@@ -39,6 +42,15 @@
   let count = Math.max(0, Number(params.get("n")) || 0);
   const emote = (e, ms = 1600) => { const now = performance.now(); me.emote = { e, at: now, until: now + ms }; };
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  // La nuit, comme dans le Kafmonde (à partir de minuit) : il dort jusqu'à 7 h. ?heure=2 pour le banc.
+  const forcedHour = params.has("heure") ? Number(params.get("heure")) : NaN;
+  const hour = () => (Number.isFinite(forcedHour) ? forcedHour : new Date().getHours());
+  const night = () => hour() < 7;
+  let sleptAtNight = false;
+  // Une bulle au-dessus de sa tête (un ami arrive, une lettre…) ; action : ce que fait un clic dessus.
+  let bubble = null;
+  const say = (text, ms = 4000, action = null) => { bubble = { text: String(text), until: performance.now() + ms, action, rect: null }; };
+  const letters = [];
 
   // ---------------------------------------------------------------- la toile, à la taille de la fenêtre
   let W = 0, H = 0, dpr = 1;
@@ -72,6 +84,16 @@
   };
   const choose = (now) => {
     const r = Math.random();
+    // La nuit : il dort, assis, les yeux fermés.
+    if (night()) { settle("nap", 20000); emote(E.sleep, 20000); sleptAtNight = true; return; }
+    // Le matin, après sa nuit : il s'étire et dit bonjour.
+    if (sleptAtNight) {
+      sleptAtNight = false;
+      settle("idle", 2600);
+      emote(E.smile, 2400);
+      say(pick(["Bien dormi !", "Bonjour !", "Déjà le matin ?"]), 2600);
+      return;
+    }
     // Oublié depuis un moment : une petite sieste, assis.
     if (now - lastTouch > 60000 && r < 0.3) { settle("nap", 9000 + Math.random() * 9000); emote(E.sleep, until - now); return; }
     if (r < 0.5) { settle("walk", 0); target = margin() + Math.random() * (W - 2 * margin()); }
@@ -105,7 +127,8 @@
   let throws = [];
   // Le centre du perso (pour le tenir, le faire tourner, savoir si la souris est dessus).
   const middle = () => y - heightPx() * 0.5;
-  const over = (cx, cy) => Math.abs(cx - x) < half() + 6 && cy > y - heightPx() - (count ? 30 : 6) && cy < y + 6;
+  const inBubble = (cx, cy) => Boolean(bubble?.action && bubble.rect && cx >= bubble.rect[0] && cx <= bubble.rect[0] + bubble.rect[2] && cy >= bubble.rect[1] && cy <= bubble.rect[1] + bubble.rect[3]);
+  const over = (cx, cy) => inBubble(cx, cy) || (Math.abs(cx - x) < half() + 6 && cy > y - heightPx() - (count ? 30 : 6) && cy < y + 6);
   let hovering = false;
   const setHover = (on) => {
     if (on === hovering) return;
@@ -158,8 +181,14 @@
   let sentAt = 0;
   const sendBox = (now) => {
     if (!Pet?.box) return;
-    const top = y - heightPx() - (count ? 30 : 6);
-    const box = [Math.round(x - half() - 6), Math.round(top), Math.round(half() * 2 + 12), Math.round(y + 6 - top), Boolean(held)];
+    let left = x - half() - 6, top = y - heightPx() - (count ? 30 : 6), right = x + half() + 6;
+    if (bubble?.action && bubble.rect) {
+      left = Math.min(left, bubble.rect[0]);
+      right = Math.max(right, bubble.rect[0] + bubble.rect[2]);
+      top = Math.min(top, bubble.rect[1]);
+    }
+    // Tenu, ou son menu ouvert : la fenêtre garde la souris (un clic à côté ferme le menu).
+    const box = [Math.round(left), Math.round(top), Math.round(right - left), Math.round(y + 6 - top), Boolean(held || menuOpen)];
     const key = box.join();
     if (key === sentBox || (now - sentAt < 40 && box[4] === (sentBox.split(",")[4] === "true"))) return;
     sentBox = key;
@@ -168,7 +197,20 @@
   };
 
   addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || !over(event.clientX, event.clientY)) return;
+    if (menuOpen) {
+      if (!menu.contains(event.target)) closeMenu();
+      return;
+    }
+    if (event.button !== 0) return;
+    // Un clic sur sa bulle : ce qu'elle propose (rejoindre l'ami, répondre à la lettre).
+    if (inBubble(event.clientX, event.clientY)) {
+      const action = bubble.action;
+      bubble = null;
+      emote(E.love, 900);
+      action();
+      return;
+    }
+    if (!over(event.clientX, event.clientY)) return;
     try { canvas.setPointerCapture(event.pointerId); } catch {}
     const now = performance.now();
     lastTouch = now;
@@ -178,7 +220,8 @@
     body.dance = body.sit = false;
     vx = vy = spin = 0;
     mouse.trail = [{ x: event.clientX, y: event.clientY, t: now }];
-    emote(E.shock, 1200);
+    // Réveillé en pleine nuit : pas content.
+    emote(night() ? E.angry : E.shock, 1200);
     document.body.classList.add("is-held");
     sendBox(performance.now());
   });
@@ -189,7 +232,14 @@
     held = null;
     document.body.classList.remove("is-held");
     // Un clic, pas une prise : il est poussé.
-    if (!grab.moved && now - grab.at < 300) {
+    if (!grab.moved && now - grab.at < 300 && letters.length) {
+      // Il a une lettre : un clic, il la lit.
+      x = grab.downX + grab.dx;
+      y = Math.min(floor(), y);
+      mode = "idle";
+      if (y < floor() - 1) mode = "air";
+      readLetter();
+    } else if (!grab.moved && now - grab.at < 300) {
       x = grab.downX + grab.dx;
       y = Math.min(floor(), y);
       pokes = pokes.filter((t) => now - t < 2500);
@@ -223,11 +273,63 @@
     emote(E.love, 900);
     setTimeout(() => Pet?.open?.(), 200);
   });
-  // Clic droit sur lui : il se range jusqu'à la prochaine fois que l'appli est réduite.
+  // Clic droit sur lui : son petit menu (à manger, à boire, le ranger). Avec une vieille appli : il se range.
   addEventListener("contextmenu", (event) => {
     event.preventDefault();
-    if (over(event.clientX, event.clientY)) Pet?.hide?.();
+    if (menuOpen || !over(event.clientX, event.clientY)) return;
+    if (Pet?.ask) { menuWanted = performance.now(); Pet.ask("foods"); }
+    else Pet?.hide?.();
   });
+
+  // ---------------------------------------------------------------- son menu
+  const menu = document.getElementById("bureauMenu");
+  let menuOpen = false;
+  let menuWanted = 0;
+  const closeMenu = () => { menu.hidden = true; menuOpen = false; };
+  const openMenu = ({ items = [], food = 100, thirst = 100 } = {}) => {
+    const Inventory = window.WorldInventory;
+    menu.replaceChildren();
+    const head = document.createElement("p");
+    head.className = "bm-head";
+    head.innerHTML = `<b>Ton sac</b><span>Faim ${Math.round(food)} % · Soif ${Math.round(thirst)} %</span>`;
+    menu.append(head);
+    const list = document.createElement("div");
+    list.className = "bm-list";
+    if (!items.length) {
+      const empty = document.createElement("p");
+      empty.className = "bm-empty";
+      empty.textContent = "Ton sac est vide. Le supermarché est à Kafville.";
+      list.append(empty);
+    }
+    for (const item of items.slice(0, 12)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "bm-item";
+      try { if (Inventory?.icon) button.append(Inventory.icon(item.id, 30)); } catch {}
+      const label = document.createElement("span");
+      label.textContent = `${item.drink ? "Boire" : "Manger"} : ${item.name}`;
+      const n = document.createElement("small");
+      n.textContent = `×${item.n}`;
+      button.append(label, n);
+      button.addEventListener("click", () => { closeMenu(); Pet?.ask?.("eat", { id: item.id }); });
+      list.append(button);
+    }
+    menu.append(list);
+    const away = document.createElement("button");
+    away.type = "button";
+    away.className = "bm-away";
+    away.textContent = "Le ranger jusqu'à la prochaine fois";
+    away.addEventListener("click", () => { closeMenu(); Pet?.hide?.(); });
+    menu.append(away);
+    menu.hidden = false;
+    menuOpen = true;
+    bubble = null;
+    // Au-dessus de lui, sans sortir de l'écran.
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = `${Math.round(Math.max(8, Math.min(W - w - 8, x - w / 2)))}px`;
+    menu.style.top = `${Math.round(Math.max(8, y - heightPx() - h - 14))}px`;
+    sendBox(performance.now());
+  };
 
   // ---------------------------------------------------------------- le compte des messages, au-dessus de sa tête
   const drawCount = (top) => {
@@ -261,6 +363,85 @@
     ctx.lineTo(bx + 1, by + 3);
     ctx.fill();
     ctx.fillText(text, left + w / 2 + 7, by + 1);
+  };
+
+  // ---------------------------------------------------------------- sa bulle, sa lettre
+  const wrap = (text, width) => {
+    const lines = [];
+    for (const part of text.split("\n")) {
+      let line = "";
+      for (const word of part.split(" ")) {
+        const next = line ? `${line} ${word}` : word;
+        if (ctx.measureText(next).width > width && line) { lines.push(line); line = word; }
+        else line = next;
+      }
+      lines.push(line);
+    }
+    return lines.slice(0, 7);
+  };
+  const drawBubble = (top) => {
+    if (!bubble) return;
+    ctx.font = `600 13px "Segoe UI", system-ui, sans-serif`;
+    const lines = wrap(bubble.text, 250);
+    const lh = 17, pad = 10;
+    const w = Math.min(270, Math.max(...lines.map((line) => ctx.measureText(line).width)) + pad * 2);
+    const h = lines.length * lh + pad * 2 - 4;
+    const left = Math.round(Math.max(6, Math.min(W - w - 6, x - w / 2)));
+    const yy = Math.round(Math.max(6, top - h - 10));
+    bubble.rect = [left, yy, w, h + 8];
+    ctx.fillStyle = "rgba(255,255,255,.97)";
+    ctx.strokeStyle = "#1a1420";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(left, yy, w, h, 10);
+    ctx.fill();
+    ctx.stroke();
+    const tip = Math.max(left + 12, Math.min(left + w - 12, x));
+    ctx.beginPath();
+    ctx.moveTo(tip - 6, yy + h - 1);
+    ctx.lineTo(tip, yy + h + 7);
+    ctx.lineTo(tip + 6, yy + h - 1);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(tip - 5, yy + h - 3, 10, 3);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    lines.forEach((line, i) => {
+      // La dernière ligne d'une bulle qui propose quelque chose (« Rejoindre › ») : en rose.
+      ctx.fillStyle = bubble.action && i === lines.length - 1 && /›$/.test(line) ? "#e0306f" : "#1a1420";
+      ctx.fillText(line, left + pad, yy + pad - 2 + i * lh);
+    });
+  };
+  // La lettre qu'il apporte, tenue devant lui.
+  const drawLetter = (now) => {
+    if (!letters.length || held) return;
+    const ex = x + body.d * 15 * ZOOM, ey = y - heightPx() * 0.42 + Math.sin(now / 260) * 1.5;
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.rotate(body.d * -0.18);
+    ctx.fillStyle = "#fffaf0";
+    ctx.strokeStyle = "#1a1420";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-11, -8, 22, 16, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-10, -7);
+    ctx.lineTo(0, 1);
+    ctx.lineTo(10, -7);
+    ctx.stroke();
+    ctx.fillStyle = "#ff3d7f";
+    ctx.beginPath();
+    ctx.arc(0, 1.5, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  const readLetter = () => {
+    const letter = letters.shift();
+    if (!letter) return;
+    emote(E.smile, 1600);
+    say(`${letter.name} : ${letter.text}\nRépondre ›`, 12000, () => Pet?.ask?.("whisper", { open: true }));
   };
 
   // ---------------------------------------------------------------- chaque image
@@ -301,7 +482,7 @@
       // Secoué fort : il se fâche ; tenu longtemps : il pleure ; sinon, les gros yeux.
       if (speed > 2600) { if (!me.emote || me.emote.e !== E.angry) emote(E.angry, 1400); }
       else if (now - held.at > 4500 && !held.cried) { held.cried = true; emote(E.cry, 4000); }
-      else if (!me.emote || now > me.emote.until - 100) emote(held.cried ? E.cry : E.shock, 1200);
+      else if (!me.emote || now > me.emote.until - 100) emote(held.cried ? E.cry : night() ? E.angry : E.shock, 1200);
       vx = vy = 0;
     } else if (mode === "air") {
       vy += GRAVITY * dt;
@@ -346,7 +527,7 @@
       y = floor();
       rot *= Math.pow(0.0005, dt);
       // Regardé : il s'arrête et regarde la souris ; caressé (la souris reste sur lui), il est content.
-      if (hovering && mode !== "dizzy" && mode !== "nap") {
+      if ((hovering || menuOpen) && mode !== "dizzy" && mode !== "nap") {
         if (mode === "walk" || mode === "dance") settle("idle", 1500);
         until = Math.max(until, now + 800);
         body.d = mouse.x >= x ? 1 : -1;
@@ -381,6 +562,8 @@
     // Les yeux fermés pendant la sieste, sinon un clignement de temps en temps.
     me.anim.blinkUntil = mode === "nap" || now % 4200 > 4060 ? now + 1 : 0;
     if (me.emote && now > me.emote.until) me.emote = null;
+    if (bubble && now > bubble.until) bubble = null;
+    if (me.drink && now > me.drink.until + 600) me.drink = null;
 
     // Le dessin.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -404,7 +587,11 @@
     ctx.scale(ZOOM, ZOOM);
     try { Art.drawCharacter(ctx, me, x / ZOOM, y / ZOOM, now); } catch {}
     ctx.restore();
-    if (!held) drawCount(y - heightPx());
+    drawLetter(now);
+    if (!held) {
+      drawCount(y - heightPx());
+      drawBubble(y - heightPx() - (count ? 30 : 4));
+    }
     sendBox(now);
   };
   requestAnimationFrame(frame);
@@ -429,10 +616,46 @@
     count = n;
   };
   Pet?.onCount?.(onCount);
-  // Pour le banc de test : kafBureau.count(3), kafBureau.state(), kafBureau.place(x), kafBureau.throw(vx, vy).
+  // Ce que le jeu lui raconte.
+  const WAVE = Math.max(0, window.WorldGestes?.LIST?.findIndex((g) => g.id === "wave") ?? 0);
+  const onEvent = (type, data = {}) => {
+    const now = performance.now();
+    const name = String(data.name || "Quelqu'un").slice(0, 24);
+    if (type === "friend") {
+      // Un ami arrive : il se tourne vers le bord le plus proche et fait coucou.
+      if (!held && !airborne()) settle("idle", 2600);
+      body.d = x < W / 2 ? -1 : 1;
+      me.gesture = { g: WAVE, at: now, until: now + 1800 };
+      say(`${name} est là !\nRejoindre ›`, 7000, () => Pet?.ask?.("friends", { open: true }));
+    } else if (type === "letter") {
+      // Un chuchotement : il l'apporte. Un clic sur lui, il la lit.
+      letters.push({ name, text: String(data.text || "").slice(0, 280) });
+      if (letters.length > 5) letters.shift();
+      if (!held && !airborne()) { settle("idle", 2400); hop(420); }
+      emote(E.shock, 1000);
+      say(`Une lettre de ${name} !\nClique-moi pour la lire.`, 5000);
+    } else if (type === "foods") {
+      if (now - menuWanted < 3000) openMenu(data);
+      menuWanted = 0;
+    } else if (type === "ate") {
+      // Il mange (ou boit) : le produit dans la main, le temps qu'il faut.
+      const ms = Math.max(5, Math.min(40, Number(data.seconds) || 10)) * 1000;
+      me.drink = { i: `sac-${String(data.id)}`, at: now, until: now + ms, serve: 0, ready: 0 };
+      if (!held && !airborne()) settle("idle", ms);
+      say(data.drink ? "Glou glou…" : "Miam !", 1800);
+    } else if (type === "full") {
+      emote(E.shy, 1600);
+      say(data.drink ? "J'ai pas soif." : "J'ai plus faim.", 2200);
+    }
+  };
+  Pet?.onEvent?.(onEvent);
+  // Pour le banc de test : kafBureau.count(3), state(), place(x), throw(vx, vy), event(type, data), menu(data), click().
   window.kafBureau = {
     count: onCount,
-    state: () => ({ x: Math.round(x), y: Math.round(y), mode, rot: +rot.toFixed(2), count, W, H, over: hovering, emote: me.emote?.e ?? -1 }),
+    event: onEvent,
+    menu: (data) => { menuWanted = performance.now(); onEvent("foods", data); },
+    click: () => { const action = bubble?.action; if (action) { bubble = null; action(); } else if (letters.length) readLetter(); },
+    state: () => ({ x: Math.round(x), y: Math.round(y), mode, rot: +rot.toFixed(2), count, W, H, over: hovering, emote: me.emote?.e ?? -1, bubble: bubble?.text || "", letters: letters.length, menu: menuOpen, drink: me.drink?.i || "", night: night() }),
     place: (px) => { x = px; y = floor(); vx = vy = rot = 0; settle("idle", 60000); },
     throw: (tx, ty) => { held = null; mode = "air"; y = Math.min(y, floor() - 200); vx = tx; vy = ty; spin = tx / 420; },
   };
