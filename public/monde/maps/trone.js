@@ -1625,10 +1625,20 @@
   // tout le lieu la voit, ceux qui arrivent aussi, et elle nous suit d'un lieu à l'autre. Elle rassasie un peu (faim,
   // besoins.js), une fois par cuisse ; pas de cuisse tant qu'on tient déjà quelque chose.
   function serve(person, t) {
-    if (person.isMe && Maps.hold?.("poulet")) Maps.nourish?.({ f: 18 });
+    // Les mains prises : pas de cuisse en main, mais on mange quand même un morceau au plat.
+    const held = person.isMe ? Maps.hold?.("poulet") : true;
+    if (person.isMe) feast("poulet", held ? { f: 30 } : { f: 15 }, t);
     DISHES.poulet.at = t;
     sfx("pop", 396, 600, 0.6);
-    note(`serve-${person.id}`, person.body.x, person.body.y - 100, "Une cuisse de poulet !", t, { dur: 1.8 });
+    note(`serve-${person.id}`, person.body.x, person.body.y - 100, held ? "Une cuisse de poulet !" : "Un morceau de poulet.", t, { dur: 1.8 });
+  }
+  // Ce que le banquet rend (faim, soif ; besoins.js), une fois par plat toutes les 6 s : on ne se remplit pas en
+  // tapant ↓ à la chaîne.
+  const FED = new Map();
+  function feast(dish, gain, t) {
+    if (t - (FED.get(dish) ?? -99) < 6) return;
+    FED.set(dish, t);
+    Maps.nourish?.(gain);
   }
 
   // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image.
@@ -1727,15 +1737,18 @@
         serve(person, t);
       } else if (x >= 455 && x < 500) {
         DISHES.raisin.at = t;
+        if (person.isMe) feast("raisin", { f: 8, t: 4 }, t);
         burst("grape", 478, 600, 3, t, { spread: 60, up: 120 });
         say("Un grain de raisin.");
       } else if (x >= 500 && x < 565) {
         DISHES.pain.at = t;
+        if (person.isMe) feast("pain", { f: 15 }, t);
         burst("crumb", 525, 605, 8, t, { spread: 90, up: 120, area: 20 });
         sfx("crunch", 525, 610, 0.5);
         say("Croûte royale.");
       } else if (Math.abs(x - 285) < 40 || Math.abs(x - 621) < 40) {
         DISHES[x < 450 ? "verreG" : "verreD"].at = t;
+        if (person.isMe) feast("verre", { t: 20 }, t);
         sfx("clink", x, 610, 0.7);
         say("Santé !");
       } else say("On ne s'assoit pas sur la table du roi.");
