@@ -41,3 +41,6 @@
 .kb-list { margin: 0; padding-left: 20px; font-size: .9rem; line-height: 1.5; }
 .kb-list li { margin: 4px 0; }
 .kb-footnote { margin-top: 16px; color: var(--app-muted); font-size: .78rem; line-height: 1.5; }
+/* With the Kafbouffe button shown, the Hub quick access row holds 4 buttons instead of 3. */
+.hub-kommu-actions:has([data-kafbouffe-entry]:not([hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hub-kommu-actions [data-kafbouffe-entry] span { background: rgba(70, 200, 120, .14); }
