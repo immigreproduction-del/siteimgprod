@@ -30,7 +30,7 @@ import { creerCavaliere, REGLAGES_CAVALIERE, SOLUTIONS_CAVALIERE, TRANSITIONS_CA
 import { creerCurseurs } from "./curseurs.js";
 import { lancerPrecalculs, precalcule } from "./precalculs.js";
 import { creerOccultation } from "./occultation.js";
-import { creerMonture, porter, hauteurSelle } from "./monture.js";
+import { creerMonture, porter, hauteurSelle, placeDerriere } from "./monture.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -1429,12 +1429,19 @@ function action() {
     else dire("Le train roule", "On descend à la prochaine gare.");
     return;
   }
-  if (monture.cheval) { monture.descendre(); return; }
+  if (monture.cheval || monture.derriere) { monture.descendre(); return; }
   if (envies.action()) return;
   if (dedansPiece) return;
-  { const h = monture.proche(); if (h) { monture.monter(h); return; } }
+  { const c = chevalVise(); if (c?.derriere) { monture.monterDerriere(c.cheval); return; } if (c) { monture.monter(c.cheval); return; } }
   const p = porteProche();
   if (p && vie.train.etat === "arret") monter(p);
+}
+// Le cheval que F monterait : le plus proche, libre (on le mène) ou mené par un autre (on monte derrière lui).
+function chevalVise() {
+  const libre = monture.proche(), autre = monture.procheDerriere();
+  const d = (h) => (h ? Math.hypot(h.x - corps.x, h.z - corps.z) : Infinity);
+  if (!libre && !autre) return null;
+  return d(autre?.cheval) < d(libre) ? { cheval: autre.cheval, nom: autre.nom, derriere: true } : { cheval: libre };
 }
 // Du repère de la voiture à la ville : à chaque image, après que le train a bougé.
 function majAbordMonde() {
@@ -1495,9 +1502,10 @@ function majInvite() {
     return;
   }
   if (monture.cheval) { inviter("F pour descendre de cheval · Maj pour galoper"); return; }
+  if (monture.derriere) { inviter("F pour descendre de cheval"); return; }
   { const t = envies.invite(); if (t !== null) { inviter(t); return; } }
   if (dedansPiece) { inviter(""); return; }
-  if (monture.proche()) { inviter("F pour monter à cheval"); return; }
+  { const c = chevalVise(); if (c) { inviter(!c.derriere ? "F pour monter à cheval" : c.nom ? `F pour monter derrière ${c.nom}` : "F pour monter derrière lui"); return; } }
   const p = t.present ? porteProche() : null;
   if (p && t.etat === "arret") { inviter(duKafmonde ? "F pour monter à bord · le train ramène au Kafmonde" : "F pour monter à bord"); return; }
   if (corps.echelle) { inviter("↑ ↓ pour grimper · Espace pour sauter"); return; }
@@ -1520,7 +1528,7 @@ const horloge3d = creerHorloge(), emetteur3d = creerEmetteur();
 const reseau3d = { lieu: "dehors", adieu: false };
 const monEtat3d = () => {
   const b = perso.person.body;
-  const f = (corps.sol ? DRAPEAUX.sol : 0) | (corps.echelle ? DRAPEAUX.echelle : 0) | (b.sit ? DRAPEAUX.assis : 0) | (b.dance ? DRAPEAUX.danse : 0) | (monture.cheval ? DRAPEAUX.cheval : 0);
+  const f = (corps.sol ? DRAPEAUX.sol : 0) | (corps.echelle ? DRAPEAUX.echelle : 0) | (b.sit ? DRAPEAUX.assis : 0) | (b.dance ? DRAPEAUX.danse : 0) | (monture.cheval || monture.derriere ? DRAPEAUX.cheval : 0) | (monture.derriere ? DRAPEAUX.derriere : 0);
   return { x: corps.x, y: corps.y, z: corps.z, vx: corps.vx, vy: corps.vy, vz: corps.vz, l: reseau3d.lieu, f, c: monture.indice };
 };
 const envoyer3d = (p) => { if (p) versKafmonde("position", { etat: p }); };
@@ -1551,6 +1559,7 @@ if (duKafmonde) setInterval(() => {
 }, RESEAU.battementMs);
 // Un cavalier qui descend (ou s'en va) : son cheval reste où il l'a laissé, à l'arrêt.
 function laisserSonCheval(v) {
+  if (v.derriere) { if (v.derriere.passager === v) v.derriere.passager = null; v.derriere = null; }
   if (!v.cheval) return;
   if (v.cheval.parQui === v) { v.cheval.parQui = null; v.cheval.vitesse = 0; }
   v.cheval = null;
@@ -1577,11 +1586,19 @@ function majVoyageurs3d(dt, now, monde, sol, ciel) {
     if (!r.saute && !etaitAuSol && b.sol && vyAvant < -2) { b.atterri = b.temps; b.chute = -vyAvant; }
     v.dessin.person.body.sit = Boolean(r.f & DRAPEAUX.assis);
     v.dessin.person.body.dance = Boolean(r.f & DRAPEAUX.danse);
-    b.solVu = solSous(monde ? monde.solides : solides, b.x, b.z, b.y + 0.01);
     // En selle : le même cheval, de la même barre, part sous lui ; le dessin est assis dessus.
     const h = r.f & DRAPEAUX.cheval && !monde ? vie.attaches[r.c] : null;
-    if (h !== v.cheval) laisserSonCheval(v);
-    if (h && (!h.parQui || h.parQui === v)) {
+    const aDeux = Boolean(h && r.f & DRAPEAUX.derriere);
+    // À deux, derrière un cavalier : posé sur la croupe du cheval tel qu'on le voit ici (son cavalier et lui ne glissent pas l'un sur l'autre).
+    if (aDeux) [b.x, b.z] = placeDerriere(h);
+    b.solVu = solSous(monde ? monde.solides : solides, b.x, b.z, b.y + 0.01);
+    if (aDeux ? h !== v.derriere || v.cheval : h !== v.cheval || v.derriere) laisserSonCheval(v);
+    if (aDeux) {
+      v.derriere = h;
+      if (!h.passager) h.passager = v;
+      b.yVu = hauteurSelle(h, b.solVu) + 0.04;
+      v.dessin.person.body.sit = true;
+    } else if (h && (!h.parQui || h.parQui === v)) {
       v.cheval = h;
       h.parQui = v;
       porter(h, b, dt);
@@ -1957,6 +1974,8 @@ function tic(dt, now) {
   // Pendant que le bâtiment s'ouvre, le perso attend à la porte.
   const retenu = camLibre.actif || (passageCav && passageCav.etape !== "fondu");
   if (abord) pasAbord(dt);
+  // À deux, derrière un autre : c'est lui qui mène, on suit son cheval.
+  else if (monture.derriere) monture.suivre(dt, (x, z) => solSous(monde ? monde.solides : solides, x, z, corps.y + 0.6));
   else if (!envies.tient()) pas(corps, retenu ? IMMOBILE : envie(dt), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
   if (monture.cheval) monture.maj(dt, solSous(monde ? monde.solides : solides, corps.x, corps.z, corps.y + 0.01));
   if (fondu?.fovVrai) camera.fov = fondu.fovVrai;
@@ -2014,7 +2033,7 @@ function tic(dt, now) {
     return;
   }
   // À cheval, on n'entre nulle part : on descend d'abord.
-  if (!abord && !monture.cheval) {
+  if (!abord && !monture.cheval && !monture.derriere) {
     trouve: for (const id in PIECES) {
       const P0 = PIECES[id];
       for (const e of P0.entrees || [P0.entree]) {

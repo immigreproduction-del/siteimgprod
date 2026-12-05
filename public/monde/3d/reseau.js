@@ -22,8 +22,9 @@ export const RESEAU = {
   fenetreMs: 10000, // les horloges : le plus petit écart vu sur cette fenêtre
 };
 
-export const DRAPEAUX = { sol: 1, echelle: 2, assis: 4, danse: 8, cheval: 16 };
-/* c (en plus, à cheval) : le numéro du cheval monté, parmi ceux des barres d'attache (vie.attaches) : chacun déplace le même chez soi. */
+export const DRAPEAUX = { sol: 1, echelle: 2, assis: 4, danse: 8, cheval: 16, derriere: 32 };
+/* c (en plus, à cheval) : le numéro du cheval monté, parmi ceux des barres d'attache (vie.attaches) : chacun déplace le même chez soi.
+   derriere : à deux, assis derrière celui qui le mène (chacun le pose sur la croupe de ce cheval-là). */
 const CHEVAUX_MAX = 64;
 
 const c2 = (n) => Math.round(n * 100) / 100;
