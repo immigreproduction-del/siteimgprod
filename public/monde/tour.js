@@ -13,6 +13,17 @@
   const html = document.documentElement;
   const DONE_DELAY = 900;   // le « Bien joué » reste un instant avant l'étape suivante
 
+  // ?nouveau : revivre l'arrivée d'un nouveau joueur (le tuto, puis la carte de saison) sans perdre son perso ni
+  // son sac. Lu ici, avant noel-bienvenue.js et app.js, qui regardent ces marques en se chargeant.
+  {
+    const url = new URL(location.href);
+    if (url.searchParams.has("nouveau")) {
+      try { ["monde-tuto-v1", "monde-help-seen", "kafmonde-noel-bienvenue"].forEach((key) => localStorage.removeItem(key)); } catch {}
+      url.searchParams.delete("nouveau");
+      history.replaceState(history.state, "", url);
+    }
+  }
+
   // Les étapes. text(touch), targets(touch) : ce qu'on entoure ; me : on entoure son perso ; until(g, s) : l'étape
   // passe toute seule quand c'est vrai (s : ce qu'on a noté en l'ouvrant) ; keys : elle se joue au clavier.
   const STEPS = [
