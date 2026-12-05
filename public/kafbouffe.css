@@ -100,6 +100,28 @@
 .kb-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--app-line); border-radius: 14px; background: var(--app-surface); }
 .kb-total small { display: block; color: var(--app-muted); font-size: .76rem; }
 .kb-total b { font-size: 1.3rem; font-weight: 950; }
+.kb-home-shop { justify-self: start; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .16); font-size: .74rem; font-weight: 850; }
+.kb-start { margin-top: 12px; padding: 14px 16px; border: 1px dashed color-mix(in srgb, var(--kb-day) 70%, var(--app-line)); border-radius: 18px; background: color-mix(in srgb, var(--kb-day) 8%, var(--app-surface)); }
+.kb-start small { color: var(--app-muted); font-size: .62rem; font-weight: 900; letter-spacing: .1em; }
+.kb-start p { margin: 4px 0 0; font-size: .9rem; line-height: 1.45; }
+
+/* Shopping: two caddies a week */
+.kb-caddies { display: grid; gap: 10px; }
+.kb-caddies h3, .kb-caddies > .kb-note { margin-bottom: 0; }
+.kb-caddie { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--app-line); border-radius: 18px; background: var(--app-surface); }
+.kb-caddie.is-today { border-color: #53e6a5; box-shadow: 0 0 0 1px #53e6a5 inset; }
+.kb-caddie .kb-bar { height: 6px; background: color-mix(in srgb, var(--app-text) 10%, transparent); }
+.kb-caddie-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: transparent; color: var(--app-text); font: inherit; text-align: left; cursor: pointer; }
+.kb-caddie-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, #53e6a5 16%, transparent); font-size: 1.2rem; }
+.kb-caddie-text strong { display: block; font-size: .92rem; font-weight: 900; }
+.kb-caddie-text strong::first-letter { text-transform: uppercase; }
+.kb-caddie-text small, .kb-caddie-count small { display: block; color: var(--app-muted); font-size: .74rem; }
+.kb-caddie-count { text-align: right; white-space: nowrap; }
+.kb-caddie-count b { font-size: 1rem; font-weight: 950; }
+.kb-caddie.is-complete .kb-caddie-count b { color: #53e6a5; }
+.kb-caddie .kb-total { margin-top: 0; }
+.kb-caddie-head:focus-visible { outline: 2px solid var(--kb-day); outline-offset: 3px; border-radius: 12px; }
+
 .kb-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .kb-targets div { padding: 12px; border: 1px solid var(--app-line); border-radius: 14px; background: var(--app-surface); }
 .kb-targets b { display: block; font-size: 1.2rem; font-weight: 950; white-space: nowrap; color: var(--kb-day); }

@@ -1,19 +1,20 @@
 // Kafbouffe: a private category for two accounts (luigi, misty).
 // Nothing private lives here: the plan comes from /api/kafbouffe, which answers
 // 404 to everyone else. Without that answer the home card and the menu entries stay hidden.
-// The view opens on today's day; the day's progress (meal, snacks, water) is kept per date
-// in this device's localStorage.
+// The view opens on today's day (or on the first Monday before the programme starts);
+// the day's progress (meal, snacks, water) is kept per date, and the two weekly
+// shopping lists per week, in this device's localStorage.
 (() => {
   "use strict";
 
   const API = "/api/kafbouffe";
-  const SHOP_KEY = "kafbouffe-courses-v1";
+  const SHOP_KEY = "kafbouffe-courses-v2:";
   const DAY_KEY = "kafbouffe-jour-v1:";
   const GLASSES = 8;
   const SNACKS_PER_DAY = 4;
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const state = { plan: null, loading: null, selected: null, tab: "", shop: readJson(SHOP_KEY, {}) };
+  const state = { plan: null, loading: null, selected: null, tab: "", openCaddie: null };
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -27,15 +28,63 @@
   function euros(value) { return `${Number(value).toFixed(2).replace(".", ",")} €`; }
   function safeColor(value) { return /^#[0-9a-f]{6}$/i.test(String(value)) ? value : "#e0902f"; }
 
-  // Monday = 0 … Sunday = 6, from the device's local date.
-  function todayIndex() { return (new Date().getDay() + 6) % 7; }
+  // Dates, all in the device's local time.
+  function startOfDay(date = new Date()) { return new Date(date.getFullYear(), date.getMonth(), date.getDate()); }
+  function addDays(date, days) { const next = new Date(date); next.setDate(next.getDate() + days); return next; }
+  function sameDay(a, b) { return a.getTime() === b.getTime(); }
+  function mondayOf(date) { return addDays(startOfDay(date), -((date.getDay() + 6) % 7)); }
   function localDateKey(date = new Date()) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
-  function dateOfWeekday(index) {
-    const date = new Date();
-    date.setDate(date.getDate() + (index - todayIndex()));
-    return date;
+  function shortDate(date) { return date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); }
+  function planStart() {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(state.plan?.weekStart || ""));
+    return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+  }
+  function beforeStart() { const start = planStart(); return Boolean(start && startOfDay() < start); }
+  // The week the meal view shows: the current one, or the first one while it has not started.
+  function viewMonday() { return beforeStart() ? planStart() : mondayOf(new Date()); }
+  // Monday = 0 … Sunday = 6; -1 before the programme starts.
+  function todayIndex() { return beforeStart() ? -1 : (new Date().getDay() + 6) % 7; }
+  function dateOfWeekday(index) { return addDays(viewMonday(), index); }
+
+  // The week the shopping lists are for: from Sunday on, the next one (caddie 1 is bought the day before).
+  function shopMonday() {
+    const next = mondayOf(addDays(new Date(), 1));
+    const start = planStart();
+    return start && next < start ? start : next;
+  }
+  function caddies() {
+    const monday = shopMonday();
+    const shop = readJson(SHOP_KEY + localDateKey(monday), {});
+    return (state.plan?.shopping || []).map((caddie, ci) => {
+      let count = 0;
+      let done = 0;
+      let total = 0;
+      const groups = (caddie.groups || []).map((group) => ({
+        name: group.group,
+        items: (group.items || []).map(([name, quantity, price]) => {
+          const id = `c${ci}-${count++}`;
+          total += Number(price) || 0;
+          if (shop[id]) done++;
+          return { id, name, quantity, price, done: Boolean(shop[id]) };
+        }),
+      }));
+      return { ...caddie, index: ci, date: addDays(monday, Number(caddie.offset) || 0), groups, count, done, total };
+    });
+  }
+  function caddieOn(date) { return caddies().find((caddie) => sameDay(caddie.date, startOfDay(date))) || null; }
+  // Open by default: today's shop, else the next one, else the last one.
+  function defaultCaddie(list) {
+    const today = startOfDay();
+    const found = list.find((c) => sameDay(c.date, today)) || list.find((c) => c.date > today) || list[list.length - 1];
+    return found ? found.index : -1;
+  }
+  function caddieWhen(caddie) {
+    const today = startOfDay();
+    if (sameDay(caddie.date, today)) return "aujourd'hui";
+    if (sameDay(caddie.date, addDays(today, 1))) return "demain";
+    return caddie.date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" });
   }
 
   function readDay() {
@@ -86,17 +135,66 @@
     const card = $("#kbHomeCard");
     if (!card) return;
     if (!state.plan) { card.innerHTML = ""; return; }
+    const shopToday = caddieOn(new Date());
+    const shopLine = shopToday ? `<span class="kb-home-shop">🛒 Aujourd'hui : ${escapeHtml(shopToday.title.toLowerCase())} · ${shopToday.done}/${shopToday.count}</span>` : "";
+
+    if (beforeStart()) {
+      const meal = state.plan.meals[0];
+      const first = caddies()[0];
+      card.style.setProperty("--kb-day", safeColor(meal.color));
+      card.innerHTML = `
+        <span class="kb-home-top"><small>KAFBOUFFE · ÇA COMMENCE ${escapeHtml(shortDate(planStart()).toUpperCase())}</small></span>
+        <strong>${escapeHtml(meal.title)}</strong>
+        <span class="kb-home-meta">Le premier repas · ≈ ${escapeHtml(meal.kcal)} kcal · ${escapeHtml(meal.time)}</span>
+        ${shopLine || (first ? `<span class="kb-home-shop">🛒 D'ici là : ${escapeHtml(first.title.toLowerCase())}, ${escapeHtml(caddieWhen(first))} · ${first.done}/${first.count}</span>` : "")}
+        <span class="kb-home-cta">Voir la semaine et la liste de courses<em aria-hidden="true">›</em></span>`;
+      card.setAttribute("aria-label", `Kafbouffe : ça commence ${shortDate(planStart())}, avec ${meal.title}`);
+      return;
+    }
+
     const meal = state.plan.meals[todayIndex()];
-    const day = readDay();
-    const score = dayScore(day);
+    const score = dayScore(readDay());
     card.style.setProperty("--kb-day", safeColor(meal.color));
     card.innerHTML = `
       <span class="kb-home-top"><small>KAFBOUFFE · ${escapeHtml(meal.day.toUpperCase())}</small><b>${score}%</b></span>
       <strong>${escapeHtml(meal.title)}</strong>
       <span class="kb-home-meta">≈ ${escapeHtml(meal.kcal)} kcal · ${escapeHtml(meal.protein)} g prot. · ${escapeHtml(meal.time)}</span>
+      ${shopLine}
       <span class="kb-bar" aria-hidden="true"><i style="width:${score}%"></i></span>
       <span class="kb-home-cta">${escapeHtml(scoreLine(score))}<em aria-hidden="true">›</em></span>`;
-    card.setAttribute("aria-label", `Kafbouffe : ${meal.day}, ${meal.title}, journée à ${score} %`);
+    card.setAttribute("aria-label", `Kafbouffe : ${meal.day}, ${meal.title}, journée à ${score} %${shopToday ? `, ${shopToday.title} aujourd'hui` : ""}`);
+  }
+
+  function renderCaddies(prominent) {
+    const list = caddies();
+    if (!list.length) return "";
+    const open = state.openCaddie ?? defaultCaddie(list);
+    const today = startOfDay();
+    return `
+      <section class="kb-block kb-caddies${prominent ? " is-prominent" : ""}" aria-labelledby="kbShopTitle">
+        <h3 id="kbShopTitle">Les courses</h3>
+        <p class="kb-note">2 caddies par semaine pour que le frais reste frais. Coche au fur et à mesure dans le magasin.</p>
+        ${list.map((caddie) => {
+          const isOpen = caddie.index === open;
+          const isToday = sameDay(caddie.date, today);
+          const percent = caddie.count ? Math.round((caddie.done / caddie.count) * 100) : 0;
+          return `
+          <div class="kb-caddie${isOpen ? " is-open" : ""}${isToday ? " is-today" : ""}${caddie.done === caddie.count ? " is-complete" : ""}">
+            <button type="button" class="kb-caddie-head" data-kb-caddie="${caddie.index}" aria-expanded="${isOpen}">
+              <span class="kb-caddie-icon" aria-hidden="true">🛒</span>
+              <span class="kb-caddie-text"><strong>${escapeHtml(caddie.title)} · ${escapeHtml(caddieWhen(caddie))}</strong><small>${escapeHtml(caddie.covers)}</small></span>
+              <span class="kb-caddie-count"><b>${caddie.done}/${caddie.count}</b><small>≈ ${escapeHtml(euros(caddie.total))}</small></span>
+            </button>
+            <span class="kb-bar" aria-hidden="true"><i style="width:${percent}%"></i></span>
+            ${isOpen ? `
+            <div class="kb-shop">${caddie.groups.map((group) => `
+              <div class="kb-shop-group"><h4>${escapeHtml(group.name)}</h4>${group.items.map((item) => `
+                <label class="kb-item${item.done ? " is-done" : ""}" for="kb-item-${item.id}"><input type="checkbox" id="kb-item-${item.id}" data-kb-item="${item.id}"${item.done ? " checked" : ""} /><span class="kb-item-name">${escapeHtml(item.name)}</span><span class="kb-item-qty">${escapeHtml(item.quantity)}</span><span class="kb-item-price">${item.price ? escapeHtml(euros(item.price)) : ""}</span></label>`).join("")}</div>`).join("")}
+            </div>
+            <div class="kb-total"><div><small>${escapeHtml(caddie.title)}, estimé</small><b>≈ ${escapeHtml(euros(caddie.total))}</b></div><button type="button" class="hub-suite-add" data-kb-reset="${caddie.index}">Tout décocher</button></div>` : ""}
+          </div>`;
+        }).join("")}
+      </section>`;
   }
 
   function renderView() {
@@ -104,22 +202,28 @@
     if (!root) return;
     const plan = state.plan;
     if (!plan) { root.innerHTML = ""; return; }
+    const waiting = beforeStart();
     const today = todayIndex();
-    if (state.selected === null) state.selected = today;
+    if (state.selected === null) state.selected = Math.max(0, today);
     const index = state.selected;
     const meal = plan.meals[index];
     const isToday = index === today;
     const day = readDay();
     const score = dayScore(day);
     const date = dateOfWeekday(index);
-    const dateLabel = date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    const shopThatDay = caddieOn(date);
+    const shopToday = caddieOn(new Date());
 
     const days = plan.meals.map((m, i) => {
       const d = dateOfWeekday(i);
-      return `<button type="button" class="kb-chip${i === index ? " is-selected" : ""}${i === today ? " is-today" : ""}" data-kb-day="${i}" aria-pressed="${i === index}" aria-label="${escapeHtml(m.day)}"><small>${escapeHtml(m.day.slice(0, 3))}</small><b>${d.getDate()}</b></button>`;
+      return `<button type="button" class="kb-chip${i === index ? " is-selected" : ""}${i === today ? " is-today" : ""}" data-kb-day="${i}" aria-pressed="${i === index}" aria-label="${escapeHtml(m.day)} ${d.getDate()}"><small>${escapeHtml(m.day.slice(0, 3))}</small><b>${d.getDate()}</b></button>`;
     }).join("");
 
-    const tracker = isToday ? `
+    let top = "";
+    if (waiting) {
+      top = `<aside class="kb-start"><small>BIENTÔT</small><p>Ça commence <b>${escapeHtml(shortDate(planStart()))}</b>. D'ici là, fais le caddie 1 et regarde les recettes de la semaine.</p></aside>`;
+    } else if (isToday) {
+      top = `
       <section class="kb-today" aria-labelledby="kbTodayTitle">
         <header><div><small>TA JOURNÉE</small><h2 id="kbTodayTitle">${escapeHtml(scoreLine(score))}</h2></div><b class="kb-score">${score}%</b></header>
         <span class="kb-bar" aria-hidden="true"><i style="width:${score}%"></i></span>
@@ -134,35 +238,31 @@
           <div class="kb-task-label"><strong>Eau</strong><small>${(day.water * 0.25).toFixed(2).replace(".", ",").replace(/,?0+$/, "") || "0"} L sur 2 L</small></div>
           <div class="kb-glasses">${Array.from({ length: GLASSES }, (_, i) => `<button type="button" class="kb-glass${i < day.water ? " is-full" : ""}" data-kb-water="${i + 1}" aria-label="${i + 1} verre${i ? "s" : ""}"></button>`).join("")}</div>
         </div>
-      </section>` : `<p class="kb-back"><button type="button" data-kb-day="${today}">← Revenir à aujourd'hui (${escapeHtml(plan.meals[today].day.toLowerCase())})</button></p>`;
+      </section>`;
+    } else {
+      top = `<p class="kb-back"><button type="button" data-kb-day="${today}">← Revenir à aujourd'hui (${escapeHtml(plan.meals[today].day.toLowerCase())})</button></p>`;
+    }
 
+    const canSnack = isToday && !waiting;
     const snacks = `
       <section class="kb-block" aria-labelledby="kbSnacksTitle">
         <h3 id="kbSnacksTitle">Les collations</h3>
         <p class="kb-note">${escapeHtml(plan.snacksRule)}</p>
         <div class="kb-snacks">${plan.snacks.map((s) => `
-          <button type="button" class="kb-snack" data-kb-snack="${escapeHtml(s.key)}"${isToday ? "" : " disabled"}>
-            <b>${escapeHtml(s.key)}</b><span><strong>${escapeHtml(s.title)}</strong><small>${escapeHtml(s.detail)} · ≈ ${escapeHtml(s.kcal)} kcal, ${escapeHtml(s.protein)} g prot.</small></span>${isToday ? `<i aria-hidden="true">＋</i>` : ""}
+          <button type="button" class="kb-snack" data-kb-snack="${escapeHtml(s.key)}"${canSnack ? "" : " disabled"}>
+            <b>${escapeHtml(s.key)}</b><span><strong>${escapeHtml(s.title)}</strong><small>${escapeHtml(s.detail)} · ≈ ${escapeHtml(s.kcal)} kcal, ${escapeHtml(s.protein)} g prot.</small></span>${canSnack ? `<i aria-hidden="true">＋</i>` : ""}
           </button>`).join("")}</div>
       </section>`;
 
-    let shopIndex = 0;
-    let total = 0;
-    const shopping = plan.shopping.map((group) => `
-      <div class="kb-shop-group"><h4>${escapeHtml(group.group)}</h4>${group.items.map(([name, quantity, price]) => {
-        const id = `kb-item-${shopIndex++}`;
-        total += Number(price) || 0;
-        const done = Boolean(state.shop[id]);
-        return `<label class="kb-item${done ? " is-done" : ""}" for="${id}"><input type="checkbox" id="${id}" data-kb-item${done ? " checked" : ""} /><span class="kb-item-name">${escapeHtml(name)}</span><span class="kb-item-qty">${escapeHtml(quantity)}</span><span class="kb-item-price">${price ? escapeHtml(euros(price)) : ""}</span></label>`;
-      }).join("")}</div>`).join("");
-    const shopDone = Object.values(state.shop).filter(Boolean).length;
+    // Shopping comes right under the hero before the start and on shop days.
+    const shopFirst = waiting || Boolean(shopToday);
+    const shopping = renderCaddies(shopFirst);
 
-    const tabs = [["week", "Semaine"], ["shop", `Courses ${shopDone}/${shopIndex}`], ["prep", "Prépa"], ["tips", "Repères"]];
+    const tabs = [["week", "Semaine"], ["prep", "Prépa"], ["tips", "Repères"]];
     const tab = state.tab;
     const panel = {
-      week: `<div class="kb-week">${plan.meals.map((m, i) => `<button type="button" class="kb-week-row${i === today ? " is-today" : ""}" data-kb-day="${i}" style="--kb-day:${safeColor(m.color)}"><span>${escapeHtml(m.day)}</span><strong>${escapeHtml(m.title)}</strong><small>≈ ${escapeHtml(m.kcal)} kcal</small></button>`).join("")}</div>`,
-      shop: `<div class="kb-shop">${shopping}</div><div class="kb-total"><div><small>Total estimé de la semaine</small><b>≈ ${escapeHtml(euros(total))}</b></div><button type="button" class="hub-suite-add" data-kb-reset>Tout décocher</button></div>`,
-      prep: `<p class="kb-note">Le dimanche, 1 h 30 pour que le reste de la semaine aille vite.</p><ol class="kb-list">${plan.prep.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>`,
+      week: `<div class="kb-week">${plan.meals.map((m, i) => `<button type="button" class="kb-week-row${i === today ? " is-today" : ""}" data-kb-day="${i}" style="--kb-day:${safeColor(m.color)}"><span>${escapeHtml(m.day)} ${dateOfWeekday(i).getDate()}</span><strong>${escapeHtml(m.title)}</strong><small>≈ ${escapeHtml(m.kcal)} kcal</small></button>`).join("")}</div>`,
+      prep: `<p class="kb-note">${escapeHtml(plan.prepNote || "")}</p><ol class="kb-list">${plan.prep.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>`,
       tips: `<div class="kb-targets">${plan.targets.map((t) => `<div><b>${escapeHtml(t.value)}</b><small>${escapeHtml(t.label)}</small></div>`).join("")}</div><ul class="kb-list">${plan.tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join("")}</ul><p class="kb-footnote">${escapeHtml(plan.footnote)}</p>`,
     };
 
@@ -170,11 +270,12 @@
     root.innerHTML = `
       <nav class="kb-days" aria-label="Jours de la semaine">${days}</nav>
       <header class="kb-hero">
-        <small>${isToday ? "AUJOURD'HUI · " : ""}${escapeHtml(dateLabel.toUpperCase())}</small>
+        <small>${isToday ? "AUJOURD'HUI · " : ""}${escapeHtml(shortDate(date).toUpperCase())}</small>
         <h2>${escapeHtml(meal.title)}</h2>
-        <div class="kb-meta"><span>≈ ${escapeHtml(meal.kcal)} kcal</span><span>${escapeHtml(meal.protein)} g de protéines</span><span>⏱ ${escapeHtml(meal.time)}</span>${meal.tag ? `<span>${escapeHtml(meal.tag)}</span>` : ""}</div>
+        <div class="kb-meta"><span>≈ ${escapeHtml(meal.kcal)} kcal</span><span>${escapeHtml(meal.protein)} g de protéines</span><span>⏱ ${escapeHtml(meal.time)}</span>${meal.tag ? `<span>${escapeHtml(meal.tag)}</span>` : ""}${shopThatDay ? `<span>🛒 ${escapeHtml(shopThatDay.title)}</span>` : ""}</div>
       </header>
-      ${tracker}
+      ${top}
+      ${shopFirst ? shopping : ""}
       <section class="kb-block kb-recipe" aria-labelledby="kbRecipeTitle">
         <h3 id="kbRecipeTitle">La recette</h3>
         <ul class="kb-ingredients">${meal.ingredients.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
@@ -183,9 +284,10 @@
       </section>
       <aside class="kb-tomorrow"><small>${isToday ? "POUR DEMAIN" : "ET LE LENDEMAIN"}</small><p>${escapeHtml(meal.tomorrow)}</p></aside>
       ${snacks}
+      ${shopFirst ? "" : shopping}
       <section class="kb-block" aria-label="Le reste de la semaine">
         <nav class="kb-tabs" role="tablist">${tabs.map(([key, label]) => `<button type="button" role="tab" class="${key === tab ? "is-active" : ""}" aria-selected="${key === tab}" data-kb-tab="${key}">${escapeHtml(label)}</button>`).join("")}</nav>
-        ${tab ? `<div class="kb-panel">${panel[tab]}</div>` : `<p class="kb-note">Le menu de la semaine, les courses, la prépa du dimanche et les repères pour ajuster.</p>`}
+        ${tab ? `<div class="kb-panel">${panel[tab]}</div>` : `<p class="kb-note">Le menu de la semaine, la petite prépa après les courses et les repères pour ajuster.</p>`}
       </section>`;
   }
 
@@ -195,6 +297,13 @@
     saveDay(day);
     renderAll();
     window.ImmigreV2Polish?.haptic?.("selection");
+  }
+  function updateShop(change) {
+    const key = SHOP_KEY + localDateKey(shopMonday());
+    const shop = readJson(key, {});
+    change(shop);
+    writeJson(key, shop);
+    renderAll();
   }
 
   document.addEventListener("click", (event) => {
@@ -219,31 +328,38 @@
       const count = Number(glass.dataset.kbWater);
       return updateDay((day) => { day.water = day.water === count ? count - 1 : count; });
     }
+    const caddie = target.closest("[data-kb-caddie]");
+    if (caddie) {
+      const index = Number(caddie.dataset.kbCaddie);
+      const open = state.openCaddie ?? defaultCaddie(caddies());
+      state.openCaddie = open === index ? -1 : index;
+      renderView();
+      return;
+    }
     const tab = target.closest("[data-kb-tab]");
     if (tab) {
       state.tab = state.tab === tab.dataset.kbTab ? "" : tab.dataset.kbTab;
       renderView();
       return;
     }
-    if (target.closest("[data-kb-reset]")) {
-      state.shop = {};
-      writeJson(SHOP_KEY, state.shop);
-      renderView();
+    const reset = target.closest("[data-kb-reset]");
+    if (reset) {
+      const prefix = `c${reset.dataset.kbReset}-`;
+      updateShop((shop) => { Object.keys(shop).forEach((id) => { if (id.startsWith(prefix)) delete shop[id]; }); });
     }
   });
 
   document.addEventListener("change", (event) => {
     const box = event.target.closest?.("[data-kb-item]");
     if (!box) return;
-    state.shop[box.id] = box.checked;
-    writeJson(SHOP_KEY, state.shop);
-    renderView();
+    updateShop((shop) => { shop[box.dataset.kbItem] = box.checked; });
   });
 
   window.addEventListener("immigre:authchange", () => load());
   window.addEventListener("immigre:viewchange", (event) => {
     if (event.detail?.view !== "kafbouffe") return;
-    state.selected = todayIndex();
+    state.selected = Math.max(0, todayIndex());
+    state.openCaddie = null;
     if (state.plan) renderView(); else load();
   });
   // The day can change while the app sits in the background.
