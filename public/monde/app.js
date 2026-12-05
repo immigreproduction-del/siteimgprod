@@ -966,6 +966,14 @@
     const input = $("#mondeInput");
     const text = input.value.replace(/\s+/g, " ").trim();
     if (!text) { input.blur(); return; }
+    // « /nouveau » : revivre l'arrivée d'un nouveau joueur (le tuto, puis la carte de saison), comme ?nouveau dans
+    // l'adresse (tour.js) ; marche aussi dans l'appli, sans barre d'adresse. Le perso et le sac restent.
+    if (/^\/nouveau$/i.test(text)) {
+      try { ["monde-tuto-v1", "monde-help-seen", "kafmonde-noel-bienvenue"].forEach((key) => localStorage.removeItem(key)); } catch {}
+      input.value = "";
+      reloadGame();
+      return;
+    }
     if (!world.online) return flash("Pas de connexion pour l'instant.");
     // Chuchoté (étiquette « À … » devant le champ, ou « /r ») : seul l'autre le voit.
     // Envoyé : on quitte le champ (le tchat se replie), les flèches refont marcher sans repasser par Entrée.
