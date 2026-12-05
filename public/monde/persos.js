@@ -536,7 +536,8 @@
   // Les bras prennent la couleur du haut (k : plus sombre pour le bras de derrière).
   const sleeve = (s, fill, k = 0) => parts().sleeve?.(s, fill, k) || fill;
   // Le sac à dos et les objets du cou (equipement.js) : chaque perso leur donne ses propres repères.
-  const NO_GEAR = { pack() {}, strap() {}, neck() {} };
+  // Sans equipement.js (la 3D d'Armadillo, 3d/index.html, ne le charge pas) : rien sur le dos, mais rien ne casse.
+  const NO_GEAR = { pack() {}, strap() {}, neck() {}, wings() {}, wingsPair() {} };
   const gear = () => window.WorldGear || NO_GEAR;
 
   // ---------------------------------------------------------------- 2. le Haricot
