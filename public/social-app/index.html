@@ -71,6 +71,7 @@
     <link rel="stylesheet" href="/kafmonde-welcome.css?v=3" />
     <link rel="stylesheet" href="/social-pulse.css?v=10" />
     <link rel="stylesheet" href="/app-runtime.css?v=4" />
+    <link rel="stylesheet" href="/kafbouffe.css?v=1" />
     <link rel="stylesheet" href="/kafmonde-app.css?v=2" />
     <link rel="stylesheet" href="/social-noel.css?v=2" />
     <link rel="stylesheet" href="/wrap-immigre.css?v=3" />
@@ -412,6 +413,11 @@
           </div>
         </section>
 
+        <section class="app-view hub-view hub-suite-view" id="hubKafbouffeView" data-app-screen="kafbouffe">
+          <div class="app-view-heading hub-view-heading"><div><p class="app-kicker">Privé : Luigi et Misty</p><h1>Kafbouffe</h1></div></div>
+          <div id="hubKafbouffeContent"></div>
+        </section>
+
         <section class="app-view hub-view hub-suite-view" id="hubIdeasView" data-app-screen="ideas">
           <div class="hub-ideas-hero"><div><p class="app-kicker">Les idées de la kommu</p><h1>Boîtes à Kafidées</h1><p>Propose une idée, fais-la monter ou donne ton avis. Les meilleures Kafidées prennent vie ici.</p></div><img src="/assets/icons/kafidees.gif" alt="" /></div>
           <div class="app-view-heading hub-view-heading hub-ideas-heading"><div><small id="hubIdeasCount">Les Kafidées publiques</small></div><button class="hub-suite-add" id="hubIdeaAdd" type="button"><span>＋</span> Proposer</button></div>
@@ -688,7 +694,7 @@
         </div>
       </section>
 
-      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" id="hubKommuMenuEntry" data-app-view="live"><span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small></button><button type="button" data-app-view="notifications"><span class="app-nav-bell">&#128276;</span><strong>Notifications</strong><small>Alertes et réponses</small></button><button type="button" data-app-view="calendar"><span>17</span><strong>K kom Kalendar</strong><small>Dates de la kommu</small></button><button type="button" data-kafmonde-open hidden><span>🌍</span><strong>Kafmonde</strong><small>Le monde de la kommu</small></button><button type="button" data-app-view="blindtest"><span>?</span><strong>Kafblindtest</strong><small>Teste tes oreilles</small></button><button type="button" data-kqm-entry data-app-view="kafmillion" aria-disabled="false"><span>K</span><strong>Qui veut gagner des Kafpoints</strong><small>Disponible maintenant</small></button><button type="button" data-app-view="ideas"><span>✦</span><strong>Boîtes à Kafidées</strong><small>Propose et vote</small></button><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>6 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Membres</strong><small>Toute la kommu</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button></div></div></section>
+      <section class="hub-more-sheet" id="hubMoreSheet" hidden role="dialog" aria-modal="true" aria-labelledby="hubMoreTitle"><button class="hub-more-backdrop" type="button" id="hubMoreBackdrop" aria-label="Fermer"></button><div class="hub-more-panel"><i></i><header><div><small>IMMIGRÉ APP</small><h2 id="hubMoreTitle">Tout l'univers</h2></div><button type="button" id="hubMoreClose" aria-label="Fermer">×</button></header><div class="hub-more-grid"><button type="button" id="hubKommuMenuEntry" data-app-view="live"><span class="hub-menu-live-icon">●</span><strong>Live</strong><small>La kommu maintenant</small></button><button type="button" data-app-view="notifications"><span class="app-nav-bell">&#128276;</span><strong>Notifications</strong><small>Alertes et réponses</small></button><button type="button" data-app-view="kafbouffe" data-kafbouffe-entry hidden><span>🥗</span><strong>Kafbouffe</strong><small>Rien que pour nous deux</small></button><button type="button" data-app-view="calendar"><span>17</span><strong>K kom Kalendar</strong><small>Dates de la kommu</small></button><button type="button" data-kafmonde-open hidden><span>🌍</span><strong>Kafmonde</strong><small>Le monde de la kommu</small></button><button type="button" data-app-view="blindtest"><span>?</span><strong>Kafblindtest</strong><small>Teste tes oreilles</small></button><button type="button" data-kqm-entry data-app-view="kafmillion" aria-disabled="false"><span>K</span><strong>Qui veut gagner des Kafpoints</strong><small>Disponible maintenant</small></button><button type="button" data-app-view="ideas"><span>✦</span><strong>Boîtes à Kafidées</strong><small>Propose et vote</small></button><button type="button" data-app-view="radio"><span>◉</span><strong>Radio</strong><small>Deux stations</small></button><button type="button" data-app-view="clips"><span>▻</span><strong>Klips</strong><small>6 vidéos</small></button><button type="button" data-app-view="store"><span>◇</span><strong>Store</strong><small>Merch fictif</small></button><button type="button" data-app-view="cart"><span>🛒</span><strong>Panier</strong><small id="hubMenuCartCount">0 article</small></button><button type="button" data-app-view="members"><img src="/assets/logos/kommu-icon.png" alt="" /><strong>Membres</strong><small>Toute la kommu</small></button><button type="button" data-app-view="contact"><span>✉</span><strong>Kontact</strong><small>Nous écrire</small></button><button type="button" data-app-view="settings"><span>⚙</span><strong>Réglages</strong><small>Ton application</small></button></div></div></section>
 
       <form class="app-sheet app-profile-edit" id="appProfileEditForm" hidden role="dialog" aria-modal="true" aria-labelledby="appProfileEditTitle">
         <div class="app-sheet-heading"><div><p class="app-kicker">Ton profil</p><h2 id="appProfileEditTitle">Modifier</h2></div><button class="app-icon-button" type="button" id="appProfileEditClose" aria-label="Fermer">×</button></div>
@@ -963,6 +969,7 @@
     <script src="/juste-kafpoint.js?v=11" defer></script>
     <script src="/online-client.js?v=2" defer></script>
     <script src="/app-gestures.js?v=5" defer></script>
+    <script src="/kafbouffe.js?v=1" defer></script>
     <script src="/social-community-suite.js?v=19" defer></script>
     <script src="/blindtest-show.js?v=2" defer></script>
     <script src="/kafmillion-host-dialogues.js?v=6" defer></script>

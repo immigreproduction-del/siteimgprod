@@ -83,6 +83,7 @@ const push = (await loadModule("functions/api/push.js")).namespace;
 const calendarReminders = (await loadModule("functions/api/calendar-reminders.js")).namespace;
 const passportCalibration = (await loadModule("functions/api/passport-calibration.js")).namespace;
 const adminControl = (await loadModule("functions/api/admin-control.js")).namespace;
+const kafbouffe = (await loadModule("functions/api/kafbouffe.js")).namespace;
 
 let adminControlResponse = await adminControl.onRequestPost({
   request: request("https://immigreprod.pages.dev/api/admin-control", {
@@ -438,5 +439,21 @@ response = await calendarReminders.onRequestPost({
   env: { IMMIGRE_DB: fakeDb(), CALENDAR_CRON_SECRET: "a-long-calendar-secret-for-tests" },
 });
 assert.equal(response.status, 401, "The calendar reminder endpoint must reject an invalid cron secret");
+
+// Kafbouffe is private to luigi and misty: everyone else, signed in or not, gets a 404 with no plan.
+const kafbouffeRequest = (cookie = true) => request("https://immigreprod.pages.dev/api/kafbouffe", { headers: cookie ? { Cookie: "immigre_session=test-session" } : {} });
+for (const username of ["Luigi", "misty", " MISTY "]) {
+  response = await kafbouffe.onRequestGet({ request: kafbouffeRequest(), env: { IMMIGRE_DB: fakeDb({ id: "u-" + username, username }) } });
+  assert.equal(response.status, 200, `Kafbouffe must open for ${username}`);
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  assert.ok((await response.json()).plan?.meals?.length === 7);
+}
+for (const user of [{ id: "u-x", username: "mistyy" }, { id: "u-y", username: "luigi2" }, { id: "u-z", username: "kafka" }, null]) {
+  response = await kafbouffe.onRequestGet({ request: kafbouffeRequest(), env: { IMMIGRE_DB: fakeDb(user) } });
+  assert.equal(response.status, 404, `Kafbouffe must stay hidden from ${user?.username || "a visitor"}`);
+  assert.equal((await response.json()).plan, undefined);
+}
+response = await kafbouffe.onRequestGet({ request: kafbouffeRequest(false), env: { IMMIGRE_DB: fakeDb() } });
+assert.equal(response.status, 404, "Kafbouffe must stay hidden without a session");
 
 console.log("Security tests passed.");

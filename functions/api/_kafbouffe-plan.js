@@ -1,0 +1,80 @@
+// Kafbouffe: Luigi's weekly meal plan. Private: served only by /api/kafbouffe
+// to the accounts listed in KAFBOUFFE_MEMBERS (see kafbouffe.js), never from public/.
+
+export const KAFBOUFFE_PLAN = {
+  title: "Kafbouffe",
+  subtitle: "Perte de gras et énergie : 1 gros repas par jour et 4 collations prévues, budget serré, tout fait maison.",
+  targets: [
+    { value: "≈ 2 250", label: "kcal par jour" },
+    { value: "≈ 150 g", label: "protéines par jour" },
+    { value: "0,5–1 kg", label: "perte visée par semaine" },
+    { value: "≈ 61 €", label: "courses de la semaine" },
+  ],
+  dayNote: "Le gros repas (≈ 1 050–1 200 kcal avec le dessert) fait la moitié de la journée. Les 4 collations (≈ 275 kcal chacune) remplacent le grignotage. Prends la première avant midi pour éviter le coup de barre.",
+  dessert: "Chaque gros repas finit par le même dessert : 200 g de fromage blanc 0 % + 1 fruit.",
+  meals: [
+    { day: "Lundi", title: "Poulet rôti, pommes de terre et haricots verts", kcal: 1075, protein: 87,
+      ingredients: ["500 g de cuisses de poulet (≈ 300 g de viande), sans la peau", "450 g de pommes de terre", "250 g de haricots verts surgelés", "1 c. à s. d'huile, ail, paprika, herbes"],
+      steps: "Four à 200 °C, 45 min : poulet et pommes de terre en quartiers sur la même plaque, avec l'huile et les épices. Haricots à la vapeur ou à la poêle." },
+    { day: "Mardi", title: "Dahl de lentilles corail, riz et épinards", kcal: 1200, protein: 72,
+      ingredients: ["125 g de lentilles corail", "100 g de riz", "150 g d'épinards surgelés", "200 g de tomates concassées, 1 oignon, ail", "2 œufs durs", "1 c. à s. d'huile, curry, cumin"],
+      steps: "Fais revenir oignon, ail et épices, ajoute lentilles, tomates et 400 ml d'eau. 20 min à feu doux, épinards les 5 dernières minutes. Sers avec le riz et les œufs coupés en deux." },
+    { day: "Mercredi", title: "Chili con carne et riz", kcal: 1100, protein: 77, tag: "Double portion",
+      ingredients: ["200 g de bœuf haché 5 %", "½ boîte de haricots rouges", "200 g de tomates concassées", "½ poivron, 1 oignon, ail", "100 g de riz", "1 c. à c. d'huile, cumin, paprika, piment"],
+      steps: "Fais une double portion (400 g de bœuf, 1 boîte de haricots) et congèle la moitié pour dimanche. Oignon et poivron, puis la viande, puis le reste ; 25 min à feu doux." },
+    { day: "Jeudi", title: "Frittata pommes de terre, oignons, épinards + carottes râpées", kcal: 1175, protein: 67,
+      ingredients: ["5 œufs", "400 g de pommes de terre", "100 g d'épinards surgelés, 1 oignon", "30 g d'emmental râpé", "200 g de carottes râpées", "1 c. à s. d'huile + 1 c. à c. pour la vinaigrette"],
+      steps: "Pommes de terre en dés à la poêle (15 min) avec l'oignon, ajoute les épinards, puis les œufs battus et le fromage. Couvercle, feu doux 10 min." },
+    { day: "Vendredi", title: "Pâtes complètes au thon, sauce tomate et brocolis", kcal: 1050, protein: 79,
+      ingredients: ["125 g de pâtes complètes", "1 boîte de thon au naturel (≈ 140 g égoutté)", "200 g de tomates concassées, ail", "250 g de brocolis surgelés", "20 g d'emmental râpé", "1 c. à c. d'huile"],
+      steps: "Brocolis dans l'eau des pâtes les 3 dernières minutes. Sauce : ail, tomates, thon émietté, 5 min. Mélange tout, fromage par-dessus." },
+    { day: "Samedi", title: "Curry de poulet et pois chiches, riz", kcal: 1150, protein: 82,
+      ingredients: ["200 g de filet de poulet", "½ boîte de pois chiches (l'autre moitié en houmous)", "200 g de tomates concassées, 1 oignon", "50 g de fromage blanc pour la sauce", "100 g de riz", "1 c. à s. d'huile, curry, cumin"],
+      steps: "Dore le poulet en dés, ajoute oignon et épices, puis tomates et pois chiches ; 15 min. Hors du feu, ajoute le fromage blanc pour une sauce crémeuse." },
+    { day: "Dimanche", title: "Reste de chili avec pommes de terre au four", kcal: 1025, protein: 74, tag: "Jour de préparation",
+      ingredients: ["1 portion de chili (sortie du congélateur la veille)", "400 g de pommes de terre", "Salade de carottes râpées ou de concombre"],
+      steps: "Pommes de terre en quartiers au four 35 min à 200 °C. Réchauffe le chili. C'est le jour de la préparation de la semaine suivante." },
+  ],
+  snacksRule: "4 collations par jour, dont au moins 2 avec des protéines (A, B, D ou G). Faim en dehors ? Un grand verre d'eau, 15 minutes, puis crudités à volonté. Biscuits, chips et sodas ne rentrent pas dans le caddie.",
+  snacks: [
+    { key: "A", title: "Fromage blanc + flocons d'avoine", detail: "200 g de fromage blanc 0 %, 40 g de flocons, cannelle, 1 c. à c. de miel", kcal: 300, protein: 20 },
+    { key: "B", title: "2 œufs durs + 1 pomme", detail: "Le plus pratique à emporter", kcal: 230, protein: 13 },
+    { key: "C", title: "Banane + beurre de cacahuète", detail: "1 banane + 1 c. à s. rase", kcal: 200, protein: 5 },
+    { key: "D", title: "Tartines sardines ou maquereau", detail: "2 tranches de pain complet + ½ boîte", kcal: 300, protein: 18 },
+    { key: "E", title: "Crudités + houmous maison", detail: "Carottes, concombre + 3 c. à s. de houmous", kcal: 200, protein: 7 },
+    { key: "F", title: "Pop-corn maison", detail: "30 g de maïs à la poêle, sans beurre, un peu de sel", kcal: 120, protein: 4 },
+    { key: "G", title: "Lait + fruit", detail: "300 ml de lait demi-écrémé + 1 fruit", kcal: 230, protein: 10 },
+  ],
+  shopping: [
+    { group: "Protéines", items: [
+      ["Cuisses de poulet", "500 g", 4], ["Filets de poulet", "200 g", 3], ["Bœuf haché 5 %", "400 g", 5], ["Œufs", "24", 6],
+      ["Thon au naturel", "1 boîte", 2], ["Sardines ou maquereau", "3 boîtes", 3.75], ["Fromage blanc 0 %", "3 pots de 1 kg", 5.25],
+      ["Emmental râpé", "200 g", 2], ["Lait demi-écrémé", "1 L", 1]] },
+    { group: "Féculents et légumineuses", items: [
+      ["Lentilles corail", "500 g", 2], ["Riz", "1 kg", 1.5], ["Pâtes complètes", "500 g", 1], ["Pommes de terre", "1,5 kg", 1.8],
+      ["Flocons d'avoine", "500 g", 1], ["Pain complet tranché", "1 paquet", 1.5], ["Haricots rouges", "1 boîte", 0.8], ["Pois chiches", "1 boîte", 0.8]] },
+    { group: "Fruits et légumes", items: [
+      ["Oignons", "1 kg", 1.5], ["Ail", "1 tête", 0.5], ["Tomates concassées", "4 boîtes", 3], ["Carottes", "1 kg", 1.2], ["Poivron", "1", 1],
+      ["Concombre", "1", 1], ["Haricots verts surgelés", "1 kg", 2], ["Épinards surgelés", "1 kg", 2], ["Brocolis surgelés", "1 kg", 2],
+      ["Pommes", "1,5 kg", 2.5], ["Bananes", "1 kg", 1.8]] },
+    { group: "Placard (1re semaine, ≈ 12 €)", items: [
+      ["Huile de colza ou d'olive", "1 bouteille", 0], ["Épices : curry, cumin, paprika, cannelle", "", 0], ["Beurre de cacahuète", "1 pot", 0],
+      ["Maïs à pop-corn", "500 g", 0], ["Miel", "1 pot", 0], ["Citron", "1", 0]] },
+  ],
+  prep: [
+    "Œufs durs : cuis-en 10 (10 min dans l'eau bouillante), 5 jours au frigo dans leur coquille.",
+    "Riz : cuis 300 g pour mardi, mercredi et samedi. Frigo en boîte fermée 3 jours maximum ; congèle la portion du samedi.",
+    "Légumes : émince les oignons et le poivron, râpe 500 g de carottes, coupe des bâtonnets de carotte et de concombre.",
+    "Houmous : ½ boîte de pois chiches + 1 c. à s. d'huile + ail + citron ou cumin + un peu d'eau, mixés.",
+    "Chili : mercredi, fais la double portion et congèle la moitié pour dimanche.",
+    "Poulet : congèle les filets du samedi dès le retour des courses.",
+  ],
+  tips: [
+    "Pèse-toi 1 fois par semaine, le même jour, à jeun. Regarde la tendance sur 2 à 3 semaines.",
+    "Pas de perte après 3 semaines ? Enlève ≈ 200 kcal (une collation devient des crudités). Plus de 1 kg par semaine et crevé ? Ajoute une collation.",
+    "L'énergie vient aussi d'à côté : 2 L d'eau par jour, 7 à 8 h de sommeil, 30 min de marche en plus du sport.",
+    "Boissons : eau, café, thé sans sucre. Sodas, jus et alcool sont les calories les plus faciles à couper.",
+    "Un écart ne fout rien en l'air : reprends au repas suivant, sans sauter de repas pour compenser.",
+  ],
+  footnote: "Estimations pour un homme de 31 ans, 1,87 m, ≈ 97 kg, activité légère avec un peu de sport (dépense ≈ 2 800 kcal, déficit ≈ 550 kcal par jour). Des repères, pas une prescription : une prise de poids rapide avec de la fatigue mérite un bilan chez le médecin.",
+};
