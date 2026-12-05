@@ -2346,7 +2346,19 @@
     return dressed;
   }
 
+  // AFK : il pique du nez, penché vers l'avant, et tangue doucement autour de ses pieds (tous les persos ; le pseudo reste droit).
   function drawCharacter(ctx, person, x, y, now) {
+    const body = person.body;
+    const afk = isAfk(person) && body?.ground && !body.climb && !body.swim && !body.sliding ? person.anim.asleep : 0;
+    if (!afk) return drawDressed(ctx, person, x, y, now);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((0.1 + Math.sin(now / 1000 * 0.9) * 0.045) * afk * (body.d || 1));
+    ctx.translate(-x, -y);
+    try { return drawDressed(ctx, person, x, y, now); } finally { ctx.restore(); }
+  }
+
+  function drawDressed(ctx, person, x, y, now) {
     const own = person.look, dressed = npcLook(person);
     if (dressed === own) {
       try { return drawLeaning(ctx, person, x, y, now); } finally { heldShrink = 1; }
@@ -2693,7 +2705,9 @@
 
     // Posture du moment : grimpe, nage, assis, toboggan, ou rien de spécial.
     // Dans une allée en profondeur (physics.js, walk), on marche, on ne grimpe pas. En luge (body.gear), on y est assis.
-    const pose = body.climb && !body.aisle ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? (body.gear === "luge" ? "sit" : "slide") : body.dance && grounded ? "dance" : "";
+    // AFK (app.js, 5 min sans rien toucher) : il dort debout, avachi, et ne danse plus.
+    const afk = isAfk(person) ? person.anim.asleep : 0;
+    const pose = body.climb && !body.aisle ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? (body.gear === "luge" ? "sit" : "slide") : body.dance && grounded && !afk ? "dance" : "";
     // En dansant, tout suit le même tempo (deux temps par seconde, environ 120 BPM).
     const beat = time * Math.PI * 4;
     // La danse choisie (look.dn, voir persos.js) : 0 la sienne, 1 le robot, 2 le disco, 3 la rave ; au-delà, les bras
@@ -2716,6 +2730,8 @@
     // Affamé ou assoiffé : le dos s'affaisse, et la respiration pèse.
     const tired = person.tier || 0;
     if (tired && pose !== "dance") stretch -= [0, 0.08, 0.17, 0.26][tired] + Math.sin(anim.breath * 1.6) * 0.02 * tired;
+    // AFK : tassé, une grosse respiration lente de dormeur.
+    if (afk && pose !== "climb" && pose !== "swim") stretch -= (0.09 + Math.sin(time * 1.4) * 0.035) * afk;
     if (pose === "dance") stretch += [Math.cos(beat) * 0.06, 0, Math.cos(beat) * 0.04, (pump - 0.5) * 0.14][dn];
     if (still) stretch = 1 + Math.sin(anim.breath * 2.6) * 0.012 - (tired ? [0, 0.05, 0.1, 0.15][tired] : 0);
     const squashX = 1 / Math.sqrt(stretch);
@@ -3178,6 +3194,8 @@
     { label: "Orchidée", color: "#dd6faf" },
     { label: "Barbe à papa", color: "#ea78b3" },
   ];
+  // AFK : le statut posé par app.js (ou tapé à la main), une fois le perso endormi.
+  const isAfk = (person) => person.status === "AFK" && (person.anim?.asleep || 0) > 0.5;
   const nameColor = (person) => NAME_COLORS[person.look?.pc]?.color || (person.isMe ? "#ffe08a" : "#f4eef8");
   const WOOL_LIFT = [0, 22, 20, 10, 0, 4];   // Aucun, Pompon, Lutin, Chapka, Bandeau, Cache-oreilles
   function drawLabel(ctx, person, x, y, now, selected) {
@@ -3268,21 +3286,41 @@
 
     // Dodo : des Z qui montent en grossissant et s'effacent.
     const asleep = person.anim?.asleep || 0;
+    // AFK : de plus gros Z, plus lents, et une petite lune qui flotte au-dessus de la tête.
+    const afkZ = isAfk(person);
     if (asleep > 0) {
-      ctx.font = `800 17px ${FONT}`;
+      ctx.font = `800 ${afkZ ? 21 : 17}px ${FONT}`;
       ctx.lineWidth = 3.5;
-      for (let i = 0; i < 3; i += 1) {
-        const p = (now / 2400 + i / 3) % 1;
-        const size = 0.7 + p * 0.7;
+      const count = afkZ ? 4 : 3;
+      for (let i = 0; i < count; i += 1) {
+        const p = (now / (afkZ ? 3200 : 2400) + i / count) % 1;
+        const size = 0.7 + p * (afkZ ? 0.9 : 0.7);
         ctx.save();
         ctx.globalAlpha = appear * asleep * Math.min(1, p * 4) * (1 - p);
-        ctx.translate(x + 18 + p * 22 + Math.sin(p * 6 + i) * 4, head - 18 - p * 36);
+        ctx.translate(x + (afkZ ? Math.max(18, nameWidth / 2 + 10) : 18) + p * 22 + Math.sin(p * 6 + i) * 4, (afkZ ? nameY - 6 : head - 18) - p * 36);
         ctx.scale(size, size);
         ctx.rotate(-0.2);
         ctx.strokeStyle = INK;
         ctx.strokeText("Z", 0, 0);
-        ctx.fillStyle = "#f2f6ff";
+        ctx.fillStyle = afkZ ? "#cfe0ff" : "#f2f6ff";
         ctx.fillText("Z", 0, 0);
+        ctx.restore();
+      }
+      if (afkZ) {
+        const mx = x - 8, my = nameY - 24 - Math.sin(now / 900) * 3;
+        ctx.save();
+        ctx.globalAlpha = appear * asleep;
+        ctx.translate(mx, my);
+        ctx.rotate(-0.35 + Math.sin(now / 1300) * 0.12);
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, Math.PI * 0.35, Math.PI * 1.65);
+        ctx.arc(4, 0, 6.2, Math.PI * 1.62, Math.PI * 0.38, true);
+        ctx.closePath();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        ctx.fillStyle = "#ffe08a";
+        ctx.fill();
         ctx.restore();
       }
     }

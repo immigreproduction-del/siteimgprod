@@ -1907,7 +1907,8 @@
     anim.gazeY = (anim.gazeY ?? 0) + ((anim.gazeTY ?? 0) - (anim.gazeY ?? 0)) * k;
     anim.sleepy = Math.max(0, Math.min(1, (anim.still - 14) / 3), TIRED_EYES[person.tier || 0]);
     // Dodo : yeux fermés, des Z qui s'envolent, un petit ronflement de temps en temps.
-    const asleep = Math.max(0, Math.min(1, (anim.still - ASLEEP_AFTER) / 1.5));
+    // AFK (5 min sans rien toucher, ou /statut AFK) : il dort quoi qu'il fasse, et s'assoit par terre (art.js).
+    const asleep = person.status === "AFK" && !moving ? Math.min(1, (anim.asleep || 0) + dt / 1.5) : Math.max(0, Math.min(1, (anim.still - ASLEEP_AFTER) / 1.5));
     if (asleep >= 1 && !(anim.asleep >= 1)) anim.snoreAt = now + 1500;
     anim.asleep = asleep;
     if (asleep >= 1 && now > (anim.snoreAt || 0)) {
