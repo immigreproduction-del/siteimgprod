@@ -1078,7 +1078,8 @@ function animer(c, A, dt, t, cx, cz) {
   const v = c.vitesse / c.echelle;       // la vitesse dans ses unités à lui
   const trotte = v > TROT;
   // Le pas à quatre temps, le trot à deux. D : la longueur d'une foulée.
-  const D = trotte ? 2.05 : 1.16 + Math.min(0.14, v * 0.08);
+  // Monté (monture.js), il va bien plus vite qu'un cheval qu'on mène : la foulée s'allonge, plutôt que de mouliner.
+  const D = trotte ? 2.05 * Math.max(1, v / 4.6) : 1.16 + Math.min(0.14, v * 0.08);
   const S = trotte ? 0.46 : 0.64;
   c.cycle = (c.cycle + (v * dt) / D) % 1;
   const amp = Math.min(1, v / 0.35);
@@ -1181,7 +1182,8 @@ function animer(c, A, dt, t, cx, cz) {
   // Le perso passe tout près : il tourne la tête vers lui.
   const dPerso = Math.hypot(c.x - cx, c.z - cz);
   let vise = c.regardVise;
-  if (dPerso < 5 && auRepos) {
+  // (Sauf celui qu'il porte : monture.js, parQui.)
+  if (dPerso < 5 && dPerso > 0.5 && auRepos && !c.parQui) {
     const ang = Math.atan2(-(cz - c.z), cx - c.x) - c.cap;
     vise = Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(ang), Math.cos(ang))));
   }

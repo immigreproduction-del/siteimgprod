@@ -30,6 +30,7 @@ import { creerCavaliere, REGLAGES_CAVALIERE, SOLUTIONS_CAVALIERE, TRANSITIONS_CA
 import { creerCurseurs } from "./curseurs.js";
 import { lancerPrecalculs, precalcule } from "./precalculs.js";
 import { creerOccultation } from "./occultation.js";
+import { creerMonture, porter, hauteurSelle } from "./monture.js";
 
 const parametres = new URLSearchParams(location.search);
 const lireReglage = (cle, defaut) => { try { return localStorage.getItem(`armadillo3d-${cle}`) || defaut; } catch { return defaut; } };
@@ -184,6 +185,8 @@ K.trierCouches(scene);
 const vue = { lacet: P.DEPART.lacet, tangage: CAMERAS[idCamera].tangage, distance: CAMERAS[idCamera].distance, x: dx, y: 0, z: dz, lacetVise: P.DEPART.lacet };
 // Les envies (envies.js) : boire et manger au saloon, s'asseoir, l'abreuvoir. Elles tiennent le perso le temps d'une scène.
 const envies = creerEnvies({ scene, perso, corps, vue, camera, solides, dire });
+// Les chevaux sellés des barres d'attache se montent (monture.js).
+const monture = creerMonture({ corps, chevaux: vie.attaches, person: perso.person });
 const dessus = parametres.get("vue") === "dessus";
 /* Les plans de film : zx, zy, le lieu qu'il couvre ; x, y, h, d'où on regarde ; vx, vy, ce qu'on regarde ; fov, sa focale ; hz, où tombe l'horizon dans le cadre. Tout en pixels du plan, sauf h. */
 const PLANS = [
@@ -1426,8 +1429,10 @@ function action() {
     else dire("Le train roule", "On descend à la prochaine gare.");
     return;
   }
+  if (monture.cheval) { monture.descendre(); return; }
   if (envies.action()) return;
   if (dedansPiece) return;
+  { const h = monture.proche(); if (h) { monture.monter(h); return; } }
   const p = porteProche();
   if (p && vie.train.etat === "arret") monter(p);
 }
@@ -1489,8 +1494,10 @@ function majInvite() {
     else inviter(siege ? `${siege} · ${t.arrets[t.cible] ? `prochain arrêt : ${t.arrets[t.cible].nom}` : "en route"}` : t.arrets[t.cible] ? `Prochain arrêt : ${t.arrets[t.cible].nom}` : "En route");
     return;
   }
+  if (monture.cheval) { inviter("F pour descendre de cheval · Maj pour galoper"); return; }
   { const t = envies.invite(); if (t !== null) { inviter(t); return; } }
   if (dedansPiece) { inviter(""); return; }
+  if (monture.proche()) { inviter("F pour monter à cheval"); return; }
   const p = t.present ? porteProche() : null;
   if (p && t.etat === "arret") { inviter(duKafmonde ? "F pour monter à bord · le train ramène au Kafmonde" : "F pour monter à bord"); return; }
   if (corps.echelle) { inviter("↑ ↓ pour grimper · Espace pour sauter"); return; }
@@ -1513,8 +1520,8 @@ const horloge3d = creerHorloge(), emetteur3d = creerEmetteur();
 const reseau3d = { lieu: "dehors", adieu: false };
 const monEtat3d = () => {
   const b = perso.person.body;
-  const f = (corps.sol ? DRAPEAUX.sol : 0) | (corps.echelle ? DRAPEAUX.echelle : 0) | (b.sit ? DRAPEAUX.assis : 0) | (b.dance ? DRAPEAUX.danse : 0);
-  return { x: corps.x, y: corps.y, z: corps.z, vx: corps.vx, vy: corps.vy, vz: corps.vz, l: reseau3d.lieu, f };
+  const f = (corps.sol ? DRAPEAUX.sol : 0) | (corps.echelle ? DRAPEAUX.echelle : 0) | (b.sit ? DRAPEAUX.assis : 0) | (b.dance ? DRAPEAUX.danse : 0) | (monture.cheval ? DRAPEAUX.cheval : 0);
+  return { x: corps.x, y: corps.y, z: corps.z, vx: corps.vx, vy: corps.vy, vz: corps.vz, l: reseau3d.lieu, f, c: monture.indice };
 };
 const envoyer3d = (p) => { if (p) versKafmonde("position", { etat: p }); };
 addEventListener("message", (e) => {
@@ -1525,7 +1532,7 @@ addEventListener("message", (e) => {
   horloge3d.noter(now, at);
   let v = voyageurs3d.get(id);
   // Son dernier mot : il quitte Armadillo, on le retire tout de suite.
-  if (p.parti) { if (v) { v.dessin.detruire(); voyageurs3d.delete(id); } return; }
+  if (p.parti) { if (v) { laisserSonCheval(v); v.dessin.detruire(); voyageurs3d.delete(id); } return; }
   if (!v) {
     if (voyageurs3d.size >= RESEAU.joueursMax) return;
     // creerJoueur le pose dehors (scene) : on le note, pour l'en retirer s'il est ailleurs.
@@ -1542,6 +1549,12 @@ addEventListener("message", (e) => {
 if (duKafmonde) setInterval(() => {
   if (document.hidden && kafmonde.parti && !kafmonde.retour) envoyer3d(emetteur3d.etat(monEtat3d(), performance.now(), true));
 }, RESEAU.battementMs);
+// Un cavalier qui descend (ou s'en va) : son cheval reste où il l'a laissé, à l'arrêt.
+function laisserSonCheval(v) {
+  if (!v.cheval) return;
+  if (v.cheval.parQui === v) { v.cheval.parQui = null; v.cheval.vitesse = 0; }
+  v.cheval = null;
+}
 function majVoyageurs3d(dt, now, monde, sol, ciel) {
   if (!duKafmonde || !kafmonde.parti) return;
   const lieu = monde ? Object.keys(PIECES).find((k) => PIECES[k] === monde.p) || "" : "dehors";
@@ -1550,10 +1563,10 @@ function majVoyageurs3d(dt, now, monde, sol, ciel) {
   if (kafmonde.retour) { if (!reseau3d.adieu) { reseau3d.adieu = true; envoyer3d(emetteur3d.parti(now)); } }
   else envoyer3d(emetteur3d.etat(monEtat3d(), now));
   for (const [id, v] of voyageurs3d) {
-    if (now - v.recu > RESEAU.absentMs) { v.dessin.detruire(); voyageurs3d.delete(id); continue; }
+    if (now - v.recu > RESEAU.absentMs) { laisserSonCheval(v); v.dessin.detruire(); voyageurs3d.delete(id); continue; }
     const r = v.piste.lire(now, horloge3d);
     const s = monde ? monde.scene : scene;
-    if (!r || r.l !== lieu || abord) { if (v.scene) v.dessin.retirer(); v.scene = null; continue; }
+    if (!r || r.l !== lieu || abord) { if (v.scene) v.dessin.retirer(); v.scene = null; laisserSonCheval(v); continue; }
     if (v.scene !== s) { v.dessin.mettreDans(s); v.scene = s; }
     // Le corps suit ce que dit la piste ; la vitesse est celle du mouvement montré, l'animation de marche colle.
     const b = v.corps, etaitAuSol = b.sol, vyAvant = b.vy;
@@ -1565,10 +1578,39 @@ function majVoyageurs3d(dt, now, monde, sol, ciel) {
     v.dessin.person.body.sit = Boolean(r.f & DRAPEAUX.assis);
     v.dessin.person.body.dance = Boolean(r.f & DRAPEAUX.danse);
     b.solVu = solSous(monde ? monde.solides : solides, b.x, b.z, b.y + 0.01);
+    // En selle : le même cheval, de la même barre, part sous lui ; le dessin est assis dessus.
+    const h = r.f & DRAPEAUX.cheval && !monde ? vie.attaches[r.c] : null;
+    if (h !== v.cheval) laisserSonCheval(v);
+    if (h && (!h.parQui || h.parQui === v)) {
+      v.cheval = h;
+      h.parQui = v;
+      porter(h, b, dt);
+      b.yVu = hauteurSelle(h, b.solVu);
+      v.dessin.person.body.sit = true;
+    } else b.yVu = undefined;
     v.dessin.majour(b, b.solVu, camera, dt, now, ciel?.teinte ?? 1, ciel);
   }
 }
 if (duKafmonde) voile.style.background = "#040309";
+/* La reprise : tant qu'on est ici, on note où (dehors, les pieds sur quelque chose) ; déconnecté ou rechargé, le Kafmonde nous y renvoie
+   (maps/armagare.js) et l'on y reprend. Le train du retour (ou le logo) l'oublie, là-bas. */
+const REPRISE = "armadillo3d-reprise";
+if (duKafmonde) setInterval(() => {
+  if (!kafmonde.parti || kafmonde.retour || abord || dedansPiece || !corps.sol) return;
+  try { localStorage.setItem(REPRISE, JSON.stringify({ x: Math.round(corps.x * 100) / 100, z: Math.round(corps.z * 100) / 100, at: Date.now() })); } catch {}
+}, 2000);
+function placerReprise() {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(REPRISE) || "null"); } catch {}
+  const L = P.LIMITES;
+  const ok = v && Number.isFinite(v.x) && Number.isFinite(v.z) && (!L || (v.x > L.minX && v.x < L.maxX && v.z > L.minZ && v.z < L.maxZ));
+  // Sans position gardée : sur le quai de la gare, devant le perron.
+  const [x, z] = ok ? [v.x, v.z] : P.versMonde(70, 300);
+  corps.x = vue.x = x;
+  corps.z = vue.z = z;
+  corps.y = solSous(solides, x, z, 50);
+  corps.vx = corps.vz = corps.vy = 0;
+}
 function attendreLeKafmonde() {
   addEventListener("message", (e) => {
     if (e.source !== window.parent || e.origin !== location.origin || e.data?.type !== "armadillo3d:partir" || kafmonde.parti) return;
@@ -1916,6 +1958,7 @@ function tic(dt, now) {
   const retenu = camLibre.actif || (passageCav && passageCav.etape !== "fondu");
   if (abord) pasAbord(dt);
   else if (!envies.tient()) pas(corps, retenu ? IMMOBILE : envie(dt), monde ? monde.solides : solides, dt, monde ? monde.limites : limites, monde ? monde.echelles : P.ECHELLES);
+  if (monture.cheval) monture.maj(dt, solSous(monde ? monde.solides : solides, corps.x, corps.z, corps.y + 0.01));
   if (fondu?.fovVrai) camera.fov = fondu.fovVrai;
   camLibre.avant();
   placerCamera(dt);
@@ -1970,7 +2013,8 @@ function tic(dt, now) {
     photoCav();
     return;
   }
-  if (!abord) {
+  // À cheval, on n'entre nulle part : on descend d'abord.
+  if (!abord && !monture.cheval) {
     trouve: for (const id in PIECES) {
       const P0 = PIECES[id];
       for (const e of P0.entrees || [P0.entree]) {
@@ -2120,6 +2164,9 @@ taille();
 choisirCamera(idCamera);
 marquerReglages();
 const departTrain = parametres.get("depart") === "train-fantome";
+// Revenue sans avoir repris le train (maps/armagare.js, la reprise) : à pied, là où l'on était.
+const reprise = duKafmonde && parametres.get("depart") === "reprise";
+if (reprise) placerReprise();
 if (duKafmonde && departTrain) await preparerLArrivee();
 else { await morceau("compilation"); await compilerEnParallele(); }
 await morceau("premiere-image");
@@ -2146,8 +2193,9 @@ if (departTrain) {
   if (duKafmonde) attendreLeKafmonde();
   else setTimeout(arriverEnTrain, 200);
 }
+if (reprise) { voile.classList.add("noir"); attendreLeKafmonde(); }
 window.Armadillo3D = {
-  arriverEnTrain, monter, descendre, action, envies, encre, camLibre, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS, scenes, REGLAGES_SCENES,
+  arriverEnTrain, monter, descendre, action, monture, voyageurs: voyageurs3d, envies, encre, camLibre, get abord() { return abord; }, corps, vue, solides, occultants, camera, touches, renderer, scene, tic, vie, rendu, ciel, entrer: changerDeMonde, get dedans() { return dedansPiece; }, choisirCamera, CAMERAS, scenes, REGLAGES_SCENES,
   regler(h) { heure = h; montrerHeure(); },
   style(id) { idStyle = id; rendu.regler(id); marquerReglages(); },
   // Avance le temps sans attendre l'écran (un onglet caché ne dessine presque plus).

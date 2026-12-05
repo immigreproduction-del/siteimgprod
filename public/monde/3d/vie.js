@@ -972,6 +972,8 @@ export function creerVie(scene, decor, solides) {
   };
   const majRenes = (cx, cz) => {
     attaches.forEach((h, i) => {
+      // Détaché (monture.js : on l'a monté), il n'a plus de rênes jusqu'à la barre.
+      if (h.libre) { if (!h.sansRenes) { h.sansRenes = true; oR.scale.set(0, 0, 0); oR.updateMatrix(); renes.setMatrixAt(i * 2, oR.matrix); renes.setMatrixAt(i * 2 + 1, oR.matrix); } return; }
       if (Math.hypot(h.x - cx, h.z - cz) > 60) return;
       vB.set(0.42, -0.42, 0);
       h.os("tete").localToWorld(vB);

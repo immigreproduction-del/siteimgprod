@@ -7,6 +7,8 @@ export const TAILLE = 1.3;      // sa hauteur : comme dans le jeu en 2D, il fait
 export const ENJAMBE = 0.26;    // ce qu'on monte sans sauter : une marche
 export const MARCHE = 4;        // m/s ; en courant, un peu moins du double
 export const SAUT = 6.6;        // m/s : environ un mètre de haut
+// À cheval : son allure, en multiple de la marche (au trot, et au galop en tenant Maj).
+export const CHEVAL = { trot: 2.4, galop: 3.3 };
 export const GRAVITE = 22;      // m/s²
 const ACCEL = 34;               // m/s² : on démarre et on s'arrête vite, comme dans le jeu en 2D
 export const ECHELLE_V = 1.9;   // m/s : la vitesse sur une échelle
@@ -315,11 +317,12 @@ function saisirEchelle(c, envie, echelles) {
 
 function petitPas(c, envie, solides, limites, echelles, dt = PAS) {
   if (c.echelle) { surLEchelle(c, envie, solides, dt); return; }
-  if (echelles) saisirEchelle(c, envie, echelles);
+  // À cheval (monture.js : c.cheval) : ni échelle ni saut, et l'allure du cheval (CHEVAL).
+  if (echelles && !c.cheval) saisirEchelle(c, envie, echelles);
   if (c.echelle) return;
   c.temps += dt;
   // envie : la direction voulue, de longueur 0 à 1.
-  const allure = envie.course ? 1.85 : 1;
+  const allure = c.cheval ? (envie.course ? CHEVAL.galop : CHEVAL.trot) : envie.course ? 1.85 : 1;
   const vise = { x: envie.x * MARCHE * allure, z: envie.z * MARCHE * allure };
   // Près de la voie, on ralentit et l'on se détourne avant d'y être (approcher).
   const borne = limites?.ligne ? approcher(limites.ligne, c, vise) : null;
@@ -330,7 +333,7 @@ function petitPas(c, envie, solides, limites, echelles, dt = PAS) {
   else { c.vx = vise.x; c.vz = vise.z; }
   if (borne) borner(c, borne);
 
-  if (envie.saut && c.sol && !c.sautDemande) {
+  if (envie.saut && c.sol && !c.sautDemande && !c.cheval) {
     c.vy = SAUT;
     c.sol = false;
     c.saute = c.temps;
@@ -356,7 +359,7 @@ function petitPas(c, envie, solides, limites, echelles, dt = PAS) {
     /* Le bord du pays (doux : en mètres) : dans les derniers mètres, la vitesse vers le dehors est bornée, de moins en moins (la course d'abord,
        la marche ensuite, jusqu'au pas lent) ; on arrive au bord doucement et l'on s'y arrête, sans buter contre un mur. Vers l'intérieur, rien ne retient. */
     if (limites.doux) {
-      const D = limites.doux, vMax = MARCHE * 1.85;
+      const D = limites.doux, vMax = MARCHE * (c.cheval ? CHEVAL.galop : 1.85);
       const borne = (v, reste) => Math.min(v, vMax * Math.max(0.12, Math.min(1, reste / D)));
       const freiner = (axe, avant, bas, haut) => {
         const v = axe === "x" ? c.vx : c.vz;

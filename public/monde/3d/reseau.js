@@ -22,7 +22,9 @@ export const RESEAU = {
   fenetreMs: 10000, // les horloges : le plus petit écart vu sur cette fenêtre
 };
 
-export const DRAPEAUX = { sol: 1, echelle: 2, assis: 4, danse: 8 };
+export const DRAPEAUX = { sol: 1, echelle: 2, assis: 4, danse: 8, cheval: 16 };
+/* c (en plus, à cheval) : le numéro du cheval monté, parmi ceux des barres d'attache (vie.attaches) : chacun déplace le même chez soi. */
+const CHEVAUX_MAX = 64;
 
 const c2 = (n) => Math.round(n * 100) / 100;
 const fini = (n, max) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= max;
@@ -35,7 +37,8 @@ export function lirePaquet(s) {
   if (s.p === 1) return { n, t, parti: true };
   if (![s.x, s.y, s.z].every((v) => fini(v, 10000)) || ![s.vx, s.vy, s.vz].every((v) => fini(v, 100))) return null;
   if (typeof s.l !== "string" || s.l.length > 80 || !Number.isInteger(s.f) || s.f < 0 || s.f > 255) return null;
-  return { n, t, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, l: s.l, f: s.f };
+  const c = Number.isInteger(s.c) && s.c >= 0 && s.c < CHEVAUX_MAX ? s.c : undefined;
+  return { n, t, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, l: s.l, f: s.f, ...(c !== undefined && { c }) };
 }
 
 /* Le plus petit d'une suite sur une fenêtre glissante (une file monotone). Le plus petit écart entre deux horloges, c'est celui du paquet
@@ -71,6 +74,7 @@ export function creerEmetteur(R = RESEAU) {
     // moi : { x, y, z, vx, vy, vz, l, f } ; rend le paquet à envoyer maintenant, ou null.
     etat(moi, now, cache = false) {
       const p = { n: 0, t: Math.round(now), x: c2(moi.x), y: c2(moi.y), z: c2(moi.z), vx: c2(moi.vx), vy: c2(moi.vy), vz: c2(moi.vz), l: String(moi.l), f: moi.f | 0 };
+      if (Number.isInteger(moi.c)) p.c = moi.c;
       // Page cachée, on ne bouge plus pour les autres : immobile, et pas d'élan à prolonger chez eux.
       if (cache) p.vx = p.vy = p.vz = 0;
       const ecart = now - quand;
@@ -80,7 +84,7 @@ export function creerEmetteur(R = RESEAU) {
       else {
         const bouge = vitesse(p) > 0.05, bougeait = vitesse(dernier) > 0.05;
         const change = p.x !== dernier.x || p.y !== dernier.y || p.z !== dernier.z || p.vx !== dernier.vx || p.vy !== dernier.vy || p.vz !== dernier.vz;
-        const net = p.l !== dernier.l || p.f !== dernier.f || bouge !== bougeait || forcer;
+        const net = p.l !== dernier.l || p.f !== dernier.f || p.c !== dernier.c || bouge !== bougeait || forcer;
         // Le net part tout de suite, mais jamais deux fois par demi-période : un drapeau qui bat (une marche) ne fait pas une rafale.
         go = (net && ecart >= R.envoiMs / 2) || ((bouge || change) && ecart >= R.envoiMs) || ecart >= R.battementMs;
       }
@@ -152,7 +156,7 @@ export function creerPiste(R = RESEAU) {
       }
       dernierN = p.n; dernierAt = at;
       decal.ajouter(at, at - p.t);
-      const s = { t: p.t, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, l: p.l, f: p.f, coupe: false };
+      const s = { t: p.t, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, l: p.l, f: p.f, c: p.c, coupe: false };
       const prec = snaps[snaps.length - 1];
       if (!prec) s.coupe = true;
       else {
@@ -184,7 +188,7 @@ export function creerPiste(R = RESEAU) {
       else { const pas = 0.1 * Math.max(0, T0 - avant.T0); delai += Math.max(-pas, Math.min(pas, cible - delai)); }
       const T = T0 - delai;
       const a = evaluer(T, sortie);
-      sortie.l = a.l; sortie.f = a.f;
+      sortie.l = a.l; sortie.f = a.f; sortie.c = a.c;
       let saute = !avant || (a.coupe && a !== coupeVue);
       if (a.coupe) coupeVue = a;
       const dt = avant ? Math.max(0.001, (T0 - avant.T0) / 1000) : 0;

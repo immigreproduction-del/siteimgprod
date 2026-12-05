@@ -1518,7 +1518,7 @@
     for (const [id, ride] of aboard) {
       const person = crowd.find((p) => p.id === id);
       if (!person) { aboard.delete(id); continue; }
-      if (ride.arriving) continue;
+      if (ride.arriving || ride.reprise) continue;
       // Parti en 3D par le train fantôme : il reste hors du quai tant qu'il donne signe de vie là-bas, et reparaît dès qu'il en revient.
       const signe = person.isMe ? undefined : en3d.get(id);
       if (signe !== undefined) {
@@ -1905,12 +1905,22 @@
     myArrival(me, t, train);
     retourFantome(me, t);
     descenteFantome(me, t, train);
+    // Parti de la 3D sans reprendre le train (déconnecté, rechargé) : on y retourne tout droit.
+    if (me && !fantome.cadre && !fantome.demande && !fantome.repriseVue && !trip.departure) {
+      fantome.repriseVue = true;
+      if (repriseVoulue()) reprendreLa3D(me, t);
+    }
+    // (Le serveur peut nous rendre un autre numéro en se connectant : on reste hors du quai sous le nouveau.)
+    if (me && (fantome.reprise || fantome.dedans) && !aboard.has(me.id)) {
+      aboard.set(me.id, { car: 0, side: 0, at: t, x: me.body.x, lane: laneOf(me.body), fantome: true, reprise: true });
+      me.vanish ||= performance.now();
+    }
     brumeFantome(t, dt);
     updateArrivals(crowd, t, train);
     // (Parti dans la 3D, ou en revenant : le trajet est fini, il ne recommence pas derrière le cadre.)
-    const ailleurs = Boolean(fantome.dedans || fantome.demande);
+    const ailleurs = Boolean(fantome.dedans || fantome.demande || fantome.reprise);
     // Le fantôme est reparti sans moi : son cadre, ouvert à la sonnette, n'a plus lieu d'être.
-    if (fantome.cadre && !fantome.dedans && !trip.departure && fantome.departure === null && !(me && aboard.get(me.id)?.fantome)) {
+    if (fantome.cadre && !fantome.dedans && !fantome.reprise && !trip.departure && fantome.departure === null && !(me && aboard.get(me.id)?.fantome)) {
       fantome.cadre.remove();
       Object.assign(fantome, { cadre: null, charge: false, pret3d: false, texteA: null });
     }
@@ -2718,11 +2728,11 @@
     ouvrirLa3D();
     attendreLa3D(me, 40000);
   }
-  function ouvrirLa3D() {
+  function ouvrirLa3D(depart = "train-fantome") {
     if (fantome.cadre) return;
     const cadre = document.createElement("iframe");
     const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
-    cadre.src = `${local ? "/monde/3d/index.html" : "/monde/3d/"}?depart=train-fantome&depuis=kafmonde`;
+    cadre.src = `${local ? "/monde/3d/index.html" : "/monde/3d/"}?depart=${depart}&depuis=kafmonde`;
     cadre.title = "Armadillo";
     cadre.setAttribute("allow", "fullscreen; autoplay");
     /* Armadillo est un lieu du Kafmonde comme un autre : la 3D prend la place de la toile, au même endroit et à la même taille
@@ -2730,6 +2740,37 @@
     cadre.className = "monde-3d";
     (document.getElementById("mondeStage") || document.body).append(cadre);
     Object.assign(fantome, { cadre, dedans: false, depuis: performance.now(), charge: false, pret3d: false, texteA: null, ombre: 0 });
+  }
+  /* La reprise. Tant qu'on est en 3D, on s'en souvient (REPRISE : la 3D y garde aussi où l'on est, 3d/main.js) ; on n'en revient que par
+     le train (ou le logo, qui fait comme lui). Déconnecté, rechargé, l'appli fermée : de retour sur le quai, on y repart tout droit, dans le
+     noir, sans train ni brume ; la 3D nous repose là où on était. Quitter la gare autrement (une autre carte) l'oublie. */
+  const REPRISE = "armadillo3d-reprise", REPRISE_MAX = 3 * 24 * 3600e3;
+  const noterReprise = () => { try { const v = JSON.parse(localStorage.getItem(REPRISE) || "null"); localStorage.setItem(REPRISE, JSON.stringify({ ...(v && typeof v === "object" ? v : {}), at: Date.now() })); } catch {} };
+  const oublierReprise = () => { try { localStorage.removeItem(REPRISE); } catch {} };
+  function repriseVoulue() {
+    try {
+      const v = JSON.parse(localStorage.getItem(REPRISE) || "null");
+      return Boolean(v && Number.isFinite(v.at) && Date.now() - v.at < REPRISE_MAX);
+    } catch { return false; }
+  }
+  function reprendreLa3D(me, t) {
+    const noir = document.createElement("div");
+    noir.className = "monde-3d-noir";
+    (document.getElementById("mondeStage") || document.body).append(noir);
+    ouvrirLa3D("reprise");
+    Object.assign(fantome, { noir, reprise: true });
+    // Hors du quai dès maintenant : on est déjà là-bas.
+    aboard.set(me.id, { car: 0, side: 0, at: t, x: me.body.x, lane: laneOf(me.body), fantome: true, reprise: true });
+    me.vanish = performance.now();
+    attendreLa3D(me, 60000);
+  }
+  // Elle est prête : son noir prend la place du nôtre, puis se lève sur Armadillo.
+  function finirReprise() {
+    const noir = fantome.noir;
+    Object.assign(fantome, { reprise: false, noir: null });
+    basculer();
+    setTimeout(() => { if (noir) noir.style.opacity = "0"; }, 120);
+    setTimeout(() => noir?.remove(), 800);
   }
   function attendreLa3D(me, ms) {
     clearTimeout(fantome.minuteur);
@@ -2747,10 +2788,12 @@
     cadre.contentWindow?.focus();
     endTrip(false);
     entrerEn3D();
+    noterReprise();
   }
   // De la 3D au quai : un noir à soi sur la toile (l'interface reste), le cadre s'en va, et le prochain tour d'animate fait entrer le fantôme en gare.
   function revenirDeLa3D() {
     if (!fantome.cadre || fantome.demande) return;
+    oublierReprise();
     const noir = document.createElement("div");
     noir.className = "monde-3d-noir";
     (document.getElementById("mondeStage") || document.body).append(noir);
@@ -2775,6 +2818,21 @@
   }
   function renoncerFantome(me) {
     if (!fantome.cadre || fantome.dedans) return;
+    if (fantome.reprise) {
+      // La 3D ne vient pas : on reste sur le quai, la prochaine fois on prendra le train.
+      oublierReprise();
+      fantome.noir?.remove();
+      Object.assign(fantome, { reprise: false, noir: null });
+      fantome.cadre.remove();
+      fantome.cadre = null;
+      if (me) {
+        aboard.delete(me.id);
+        me.vanish = 0;
+        me.appear = performance.now();
+        say("fantome", me.body.x / K, lineAbove(me), "Armadillo ne répond pas. Tu es resté sur le quai.", lastT, { dur: 3.4 });
+      }
+      return;
+    }
     fantome.cadre.remove();
     Object.assign(fantome, { cadre: null, dedans: false });
     endTrip(true);
@@ -2791,11 +2849,14 @@
     if (type === "armadillo3d:charge") {
       // Elle attend la permission de fabriquer le morceau suivant : elle vit, on l'attend encore.
       fantome.charge = true;
+      // En reprise, on est déjà dans le noir : elle fabrique tout d'un coup.
+      if (fantome.reprise) { fantome.charge = false; fantome.cadre.contentWindow?.postMessage({ type: "armadillo3d:feu", ms: 600000 }, location.origin); }
       if (!fantome.dedans && trip.fantome) attendreLa3D(lastCrowd.find((q) => q.isMe), 30000);
     } else if (type === "armadillo3d:pret") {
       // La brume se lève (ou le pays finit), puis le dernier tunnel (morceauFantome).
       fantome.pret3d = true;
       clearTimeout(fantome.minuteur);
+      if (fantome.reprise) finirReprise();
     } else if (type === "armadillo3d:retour") revenirDeLa3D();
     else if (fantome.dedans && type === "armadillo3d:touche") toucheDeLa3D(e.data);
     else if (fantome.dedans && type === "armadillo3d:lieu") montrerLieu(String(e.data.nom || ""));
@@ -3010,7 +3071,7 @@
     if (fantome.dedans) sortirDeLa3D();
     fantome.cadre?.remove();
     fantome.noir?.remove();
-    Object.assign(fantome, { departure: null, cadre: null, dedans: false, noir: null, demande: false, descend: false, appui: 0, vu: -1, attente: -1, charge: false, pret3d: false, texteA: null, ombre: 0, attendu: false });
+    Object.assign(fantome, { departure: null, cadre: null, dedans: false, noir: null, demande: false, descend: false, appui: 0, vu: -1, attente: -1, charge: false, pret3d: false, texteA: null, ombre: 0, attendu: false, reprise: false, repriseVue: false });
   }
 
   // Partir de la gare : le trajet s'efface, ceux qu'on avait fait monter redeviennent visibles.
@@ -3018,6 +3079,7 @@
     here = false;
     endTrip(true);
     oublierFantome();
+    oublierReprise();
     for (const id of aboard.keys()) {
       const person = lastCrowd.find((p) => p.id === id);
       if (person) person.vanish = 0;

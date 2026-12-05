@@ -205,8 +205,10 @@ export function creerDirecteur(scene, o) {
       id: "abreuver", nom: "Les chevaux à l'abreuvoir", heures: [6, 19], poids: 1.1,
       monter() {
         const q = libre("le palefrenier") || libre("l'adjoint");
-        if (!q || !attaches.length) return null;
-        const h = unDe(attaches);
+        // Seulement ceux qui sont encore à la barre (monture.js : un cheval monté, ou laissé ailleurs, n'y est plus).
+        const aLaBarre = attaches.filter((c) => !c.libre);
+        if (!q || !aLaBarre.length) return null;
+        const h = unDe(aLaBarre);
         // Le nez du cheval (il regarde la barre), et l'on se tient à côté de sa tête, côté rue.
         const nez = () => [h.x + Math.cos(h.cap) * 1.05, h.z - Math.sin(h.cap) * 1.05];
         const [nx, nz] = nez(), cx = Math.sin(h.cap), cz = Math.cos(h.cap);
