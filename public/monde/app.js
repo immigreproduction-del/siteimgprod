@@ -535,6 +535,12 @@
   // Le pommier et l'arrosoir (arrosoir.js, serveur tree.js) : un geste (take, fill, water, drop) ; vrai si envoyé.
   Maps.treeAct = (a) => Boolean(world.online && send({ t: "tree", a }));
   Maps.share = (o, s, keep = false) => world.online && send({ t: "prop", o, s, ...(keep && { keep: true }) });
+  // Un ailleurs du lieu, sans changer de carte (« 3d » : la 3D d'Armadillo, maps/armagare.js) : ses amis le voient dans
+  // leur liste. Redit après une reconnexion ; une autre carte l'efface (le serveur aussi).
+  Maps.zone = (zone) => {
+    world.zone = zone || "";
+    if (world.online) send({ t: "zone", z: world.zone });
+  };
 
   // De quoi manger ou boire trouvé dans un lieu (le banquet du Trône…) : { f: faim, t: soif } en points sur 100.
   Maps.nourish = (gain) => Needs?.give(gain);
@@ -607,6 +613,8 @@
         const spell = Fete?.carry(me, now);
         me.mob = TOUCH;
         send({ t: "hello", look: world.look, s: stateOf(me.body), idle: Math.round((me.anim.still || 0) * 1000), ...(spell && { spell }), ...(TOUCH && { mobile: true }), ...(shownStatus() && { status: shownStatus() }) });
+        // Toujours dans la 3D d'Armadillo après une reconnexion : on le redit (Maps.zone).
+        if (world.zone) send({ t: "zone", z: world.zone });
         // Ce que ce navigateur a gagné et que le compte n'a pas encore (après hello : le lieu l'attend).
         if (window.WorldHabits?.list && Array.isArray(message.habits)) {
           const own = window.WorldHabits.list();

@@ -2941,8 +2941,11 @@
     document.addEventListener("focusout", focusPerdu);
     cancelAnimationFrame(autour.relais);
     relayer();
+    // Ses amis le voient « à Armadillo 3D » dans leur liste (app.js, Maps.zone).
+    Maps.zone?.("3d");
   }
   function sortirDeLa3D() {
+    Maps.zone?.("");
     cancelAnimationFrame(autour.relais);
     clearTimeout(autour.minuteur);
     removeEventListener("keydown", clavierAutour, true);

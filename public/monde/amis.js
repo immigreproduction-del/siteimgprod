@@ -112,7 +112,7 @@
       // Un ami a changé de lieu : la liste et le plan suivent en direct.
       case "fr-at":
         if (!state.friends.has(message.id)) return true;
-        place(message.id, message.map || "");
+        place(message.id, message.map || "", "", message.zone || "");
         break;
       // Un ami est parti du Kafmonde (depuis 2 minutes : pas un simple rechargement).
       case "fr-off": {
@@ -155,15 +155,17 @@
     return true;
   }
 
-  // Un ami de la liste est maintenant là (map) ou hors ligne ("").
-  function place(id, map, name = "") {
+  // Un ami de la liste est maintenant là (map) ou hors ligne (""). zone : un ailleurs de ce lieu (« 3d » : la 3D d'Armadillo).
+  function place(id, map, name = "", zone = "") {
     const friend = state.list.find((item) => item.id === id);
     if (friend) {
       // Parti à l'instant : sa dernière venue, c'est maintenant.
       if (friend.map && !map) friend.seen = Date.now();
-      friend.map = map;
-    } else state.list.push({ id, name: name || nameOf(id), avatar: options.people().get(id)?.avatar || "", map, seen: map ? 0 : Date.now() });
+      Object.assign(friend, { map, zone: map ? zone : "" });
+    } else state.list.push({ id, name: name || nameOf(id), avatar: options.people().get(id)?.avatar || "", map, zone: map ? zone : "", seen: map ? 0 : Date.now() });
   }
+  // Où il est, en mots : « À Armadillo 3D » quand il est parti dans la 3D depuis la gare.
+  const ZONES = { "3d": "À Armadillo 3D" };
 
   // La dernière venue d'un ami hors ligne, en mots : « Vu il y a 5 min », « Vu hier à 21 h 14 », « Vu le 3 nov. ».
   const DAY_MS = 86_400_000;
@@ -325,8 +327,8 @@
     // En ligne par nom ; hors ligne, les derniers venus d'abord.
     friends.sort((a, b) => (b.map ? 1 : 0) - (a.map ? 1 : 0) || (a.map ? 0 : (b.seen || 0) - (a.seen || 0)) || a.name.localeCompare(b.name, "fr"));
     const line = (friend) => {
-      const here = friend.map === options.mapId();
-      const status = friend.unknown ? "…" : friend.map ? (here ? "Ici, avec toi" : cap(at(options.mapName(friend.map)))) : lastSeen(friend.seen);
+      const here = friend.map === options.mapId() && !friend.zone;
+      const status = friend.unknown ? "…" : friend.map ? (ZONES[friend.zone] || (here ? "Ici, avec toi" : cap(at(options.mapName(friend.map))))) : lastSeen(friend.seen);
       const confirm = state.removing === friend.id;
       return row(friend, status, [
         ...(friend.map ? [button("🤫", `Chuchoter à ${friend.name}`, () => { close(); whisperTo(friend); })] : []),
