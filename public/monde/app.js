@@ -460,6 +460,7 @@
   function send(message) {
     const ok = world.connection?.send(message) || false;
     if (ok) Missions?.sent(message);
+    if (ok && message.t === "say") world.said = (world.said || 0) + 1;
     return ok;
   }
 
@@ -3358,6 +3359,19 @@
   function startTour() {
     if (!window.WorldTour) { $("#mondeHelp").hidden = false; return; }
     window.WorldTour.start({
+      // De quoi suivre le joueur : mon perso, où il est à l'écran (pour l'entourer), combien de messages envoyés.
+      game: {
+        me: () => world.me,
+        said: () => world.said || 0,
+        rect: () => {
+          const me = world.me;
+          if (!me) return null;
+          const box = canvas.getBoundingClientRect();
+          const sx = box.width / W, sy = box.height / H;
+          const tall = Math.max(60, window.WorldPersos?.height(me) || 0) + 20;
+          return { left: box.left + (me.body.x - 26) * sx, top: box.top + (me.body.y - tall) * sy, width: 52 * sx, height: (tall + 6) * sy };
+        },
+      },
       onDone: () => {
         try { localStorage.setItem(TOUR_KEY, "1"); localStorage.setItem(HELP_KEY, "1"); } catch {}
         canvas.focus?.();

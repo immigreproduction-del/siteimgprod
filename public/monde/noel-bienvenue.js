@@ -105,7 +105,7 @@
 <div class="noel-hello-card">
   ${lights()}
   ${SCENE}
-  <p class="noel-hello-back">La carte est de retour : certains ne l'avaient pas eue, et il y a maintenant un 4e sapin.</p>
+  ${newcomer ? "" : `<p class="noel-hello-back">La carte est de retour : certains ne l'avaient pas eue, et il y a maintenant un 4e sapin.</p>`}
   <p class="noel-hello-kicker">Le Kafmonde passe en mode Noël</p>
   <h2 id="noelHelloTitle">Joyeux Noël</h2>
   <p class="noel-hello-lead" id="noelHelloText">Bienvenue dans le Kafmonde de Noël ! La neige a recouvert les cartes, les guirlandes s'allument à la nuit tombée… et certaines nuits, lève les yeux : il se passe quelque chose dans le ciel.</p>
@@ -162,9 +162,23 @@
     };
   }
 
+  // Un nouveau venu (le tuto de la première visite pas encore fait en arrivant, app.js) : la carte attend la fin du
+  // tuto pour ne pas s'ouvrir par-dessus, et ne lui parle pas d'un « retour ».
+  const TUTO_KEY = "monde-tuto-v1";
+  const tutoDone = () => { try { return localStorage.getItem(TUTO_KEY) === "1"; } catch { return true; } };
+  const newcomer = !tutoDone();
   let shown = false;
+  let waiting = 0;
   function show({ force = false } = {}) {
     if (shown || (!force && seen())) return;
+    if (!force && (window.WorldTour?.running || !tutoDone())) {
+      if (!waiting) waiting = setInterval(() => {
+        if (window.WorldTour?.running || !tutoDone()) return;
+        clearInterval(waiting);
+        setTimeout(() => show(), 1200);
+      }, 1000);
+      return;
+    }
     shown = true;
     const box = document.createElement("section");
     box.className = "noel-hello";
