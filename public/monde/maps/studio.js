@@ -86,9 +86,9 @@
   const DESK = [span(300, 386, 659), span(794, 866, 659)];
   const CONSOLE = { x1: 388, x2: 792, top: span(388, 792, 598) };
   const CUP = { x: 815, top: span(803, 828, 613) };
-  // Le fauteuil, vu de dos (il fait face à la console) : on s'assoit derrière son dossier, la tête qui dépasse. L'assise
-  // est donc relevée à hauteur du dossier (BACK, son contour relevé sur l'illustration, repasse devant nous).
-  const CHAIR = { x: 528, seat: span(500, 574, 648, { seat: true }), back: [[484, 648], [488, 632], [498, 625], [555, 624], [566, 630], [572, 645], [572, 700], [566, 722], [490, 722], [484, 705]] };
+  // Le fauteuil, vu de dos (il fait face à la console) : on saute sur son assise (le coussin rouge, relevé sur
+  // l'illustration) et on s'y assoit, devant le dossier : on reste bien visible.
+  const CHAIR = { x: 530, seat: span(498, 618, 721, { seat: true }) };
   const SCREEN = { x: 420.5, y: 349, w: 345.5, h: 178.5, top: span(413, 774, 340) };
   // Les petites fenêtres des VU-mètres, en haut de la console, et ses deux rangées de LED.
   const METERS = [[417, 432], [439, 454], [469, 482], [491, 506], [526, 541], [635, 650], [655, 669]];
@@ -250,25 +250,6 @@
           c.rect(...box);
           c.clip();
           drawPiece(c, rail);
-        });
-      }
-      if (body.ground === CHAIR.seat) {
-        onImage(ctx, (c) => {
-          const age = since("chair", t);
-          if (age < 1.2) {
-            const e = Math.exp(-age * 3.2);
-            c.translate(528, 760);
-            c.rotate(Math.sin(age * 16) * 0.06 * e);
-            c.translate(-528, -760);
-          }
-          c.beginPath();
-          c.rect(...box);
-          c.clip();
-          c.beginPath();
-          CHAIR.back.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
-          c.closePath();
-          c.clip();
-          c.drawImage(image, 0, 0, image.naturalWidth || image.width, image.naturalHeight || image.height, 0, 0, 1672, 941);
         });
       }
     }
@@ -1342,10 +1323,10 @@
       },
     },
     // Le fauteuil (avant la console, qui le recouvre) : ↓ devant lui fait s'y asseoir, sans avoir à sauter
-    // dessus (l'assise est presque à la hauteur d'un saut, hors de portée quand on a faim). Assis, on a la régie.
+    // dessus (on peut aussi sauter sur l'assise puis ↓). Assis, on a la régie.
     {
-      x: CHAIR.seat.x1 / K + 37, half: 40, seat: true, use: (p) => {
-        const sx = clamp(p.body.x, CHAIR.seat.x1 + 6, CHAIR.seat.x2 - 6);
+      x: CHAIR.x + 2, half: 60, seat: true, use: (p) => {
+        const sx = P(CHAIR.x);
         Object.assign(p.body, { sit: true, ground: CHAIR.seat, x: sx, y: CHAIR.seat.y1, prevX: sx, prevY: CHAIR.seat.y1, vx: 0, vy: 0, dance: false });
       },
     },
@@ -1492,6 +1473,8 @@
   function satOn(person, surface, t) {
     const x = person.body.x / K;
     if (surface === CHAIR.seat) {
+      // Assis : bien calé au milieu, derrière le dossier.
+      Object.assign(person.body, { x: P(CHAIR.x), prevX: P(CHAIR.x) });
       kick("chair", t);
       sfx("squeak", x, 700, 0.5);
       // Le fauteuil de l'ingé son : assis, on a la régie sous la main.
