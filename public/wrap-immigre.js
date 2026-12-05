@@ -186,6 +186,16 @@
     };
   }
 
+  // Icônes dessinées en SVG : certains Android n'ont pas les symboles ♫ ♥ ❚❚ dans leurs polices et affichent des carrés.
+  const ICONS = {
+    note: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5.5l11-2.5v12a3 3 0 1 1-2-2.83V7.6L9 9.2z"/></svg>`,
+    heart: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 4.5 6.9 4.5c2.1 0 3.6 1.1 5.1 3 1.5-1.9 3-3 5.1-3 3.9 0 6 4.1 4.5 7.4C19.5 16.4 12 21 12 21z"/></svg>`,
+    soundOn: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7.5 7.5 0 0 1 0 10"/></svg>`,
+    soundOff: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9h4l5-4v14l-5-4H4z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16.5 9.5l5 5m0-5l-5 5"/></svg>`,
+    play: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>`,
+    close: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>`,
+  };
+
   // ---------- Briques de texte et de décor ----------
   // Mots qui montent un par un dans leur ligne.
   const words = (text, delay = 0, step = 70) => String(text).split(" ").map((word, index) => `<span class="iw-w"><span style="--d:${delay + index * step}ms">${esc(word)}</span></span>`).join(" ");
@@ -209,7 +219,7 @@
   const shapes = (kind) => `<div class="iw-shapes iw-shapes-${kind}" aria-hidden="true"><i></i><i></i><i></i><i></i></div>`;
   const cover = (track, extra = "") => track?.artwork
     ? `<img class="iw-cover${extra ? ` ${extra}` : ""}" src="${esc(track.artwork)}" alt="" decoding="async" />`
-    : `<span class="iw-cover iw-cover-empty${extra ? ` ${extra}` : ""}" aria-hidden="true">♫</span>`;
+    : `<span class="iw-cover iw-cover-empty${extra ? ` ${extra}` : ""}" aria-hidden="true">${ICONS.note}</span>`;
 
   // ---------- Les écrans ----------
   function buildSlides(data) {
@@ -233,7 +243,7 @@
       const days = music.minutes / 1440;
       add({
         key: "minutes", theme: "minutes", duration: 7800, ambient: "notes",
-        html: `${aurora()}<div class="iw-eq" aria-hidden="true">${Array.from({ length: 22 }, (_, index) => `<i style="--i:${index};--h:${.35 + ((index * 37) % 11) / 14}"></i>`).join("")}</div>
+        html: `${aurora()}<div class="iw-eq" aria-hidden="true">${Array.from({ length: 14 }, (_, index) => `<i style="--i:${index};--h:${.35 + ((index * 37) % 11) / 14}"></i>`).join("")}</div>
           <p class="iw-lead">${words("Cette année, tu as écouté")}</p>
           <div class="iw-giant iw-giant-glow">${odometer(music.minutes, 500)}</div>
           <p class="iw-unit iw-pop" style="--d:900ms">minutes d'Immigré Prod</p>
@@ -313,12 +323,11 @@
     if (music.activeDays > 0) {
       const lit = Math.round((Math.min(365, music.activeDays) / 365) * 182);
       // Les jours s'allument en vague diagonale, pas dans l'ordre de lecture.
-      const cells = Array.from({ length: 182 }, (_, index) => {
-        const row = Math.floor(index / 14);
-        const col = index % 14;
-        const on = ((index * 7919) % 182) < lit;
-        return `<i class="${on ? "is-on" : ""}" style="--d:${(row + col) * 45}ms"></i>`;
-      }).join("");
+      // 13 rangées qui tombent l'une après l'autre (13 animations, pas 182 : Android sature vite en calques).
+      const cells = Array.from({ length: 13 }, (_, row) => `<div style="--d:${row * 70}ms">${Array.from({ length: 14 }, (_, col) => {
+        const index = row * 14 + col;
+        return `<i class="${((index * 7919) % 182) < lit ? "is-on" : ""}"></i>`;
+      }).join("")}</div>`).join("");
       add({
         key: "days", theme: "days", duration: 7200, ambient: "",
         html: `<div class="iw-days" aria-hidden="true">${cells}</div>
@@ -341,19 +350,19 @@
       });
     }
 
-    if (social.posts + social.comments + social.kapsules + social.likesReceived > 0) {
+    if (social.posts + social.comments + social.reposts + social.likesReceived > 0) {
       add({
         key: "social", theme: "social", duration: 8600, ambient: "hearts",
         html: `${aurora()}
           <p class="iw-lead">${words("Sur le Social, tu n'as pas chômé")}</p>
           <div class="iw-tiles">
             <div style="--d:500ms">${counter(social.posts, 500)}<small>post${social.posts > 1 ? "s" : ""}</small></div>
-            <div style="--d:700ms">${counter(social.likesReceived, 700)}<small>likes reçus</small></div>
+            <div class="iw-tile-keur" style="--d:700ms"><img src="/assets/daily-vote/keur-keur-160.webp" alt="" />${counter(social.likesReceived, 700)}<small>keurs reçus</small></div>
             <div style="--d:900ms">${counter(social.comments, 900)}<small>commentaires</small></div>
-            <div style="--d:1100ms">${counter(social.kapsules, 1100)}<small>Kapsules</small></div>
+            <div style="--d:1100ms">${counter(social.reposts, 1100)}<small>repost${social.reposts > 1 ? "s" : ""}</small></div>
           </div>
-          ${social.bestPost ? `<figure class="iw-post" style="--d:2000ms">${social.bestPost.mediaUrl ? `<img src="${esc(cloudinaryImage(social.bestPost.mediaUrl))}" alt="" />` : ""}<blockquote>${esc(social.bestPost.body || "Ton post en image")}</blockquote><figcaption><span class="iw-heart" aria-hidden="true">♥</span> ${plural(social.bestPost.likes, "like", "likes")} · ton post le plus aimé</figcaption></figure>` : ""}
-          ${social.topFan ? `<p class="iw-sub iw-pop" style="--d:3000ms">Ton plus grand fan : <strong>${esc(social.topFan.name)}</strong>, ${plural(social.topFan.likes, "like", "likes")}.</p>` : ""}`,
+          ${social.bestPost ? `<figure class="iw-post" style="--d:2000ms">${social.bestPost.mediaUrl ? `<img src="${esc(cloudinaryImage(social.bestPost.mediaUrl))}" alt="" />` : ""}<blockquote>${esc(social.bestPost.body || "Ton post en image")}</blockquote><figcaption><span class="iw-heart" aria-hidden="true">${ICONS.heart}</span> ${plural(social.bestPost.likes, "keur", "keurs")} · ton post le plus aimé</figcaption></figure>` : ""}
+          ${social.topFan ? `<p class="iw-sub iw-pop" style="--d:3000ms">Ton plus grand fan : <strong>${esc(social.topFan.name)}</strong>, ${plural(social.topFan.likes, "keur", "keurs")}.</p>` : ""}`,
       });
     }
 
@@ -414,23 +423,36 @@
     });
 
     add({
-      key: "thanks", theme: "thanks", duration: 5200, ambient: "sparkles",
-      html: `${aurora()}<h2 class="iw-title iw-title-xl iw-center">${chars("Merci d'avoir", 200)}<br />${chars(`fait vibrer ${year}.`, 700)}</h2>
-        <p class="iw-sub iw-center iw-pop" style="--d:1900ms">On remet ça l'an prochain, ${esc(name)} ?</p>`,
+      key: "rdv", theme: "rdv", duration: 7600, burst: 2300, shake: 2250, ambient: "stars",
+      html: `${aurora()}<div class="iw-firework" aria-hidden="true">${Array.from({ length: 12 }, (_, index) => `<i style="--r:${index * 30}deg"></i>`).join("")}</div>
+        <p class="iw-kicker iw-pop iw-center" style="--d:200ms">MERCI D'AVOIR FAIT VIBRER ${year}</p>
+        <h2 class="iw-title iw-title-xl iw-center">${chars("Rendez-vous", 500)}</h2>
+        <div class="iw-rdv-year" aria-label="fin ${year + 1}"><span class="iw-rdv-fin">fin</span><span class="iw-rdv-num">${String(year).slice(0, 3)}<span class="iw-rdv-flip"><span><b>${String(year).slice(3)}</b><b>${String(year + 1).slice(3)}</b></span></span></span></div>
+        <p class="iw-sub iw-center iw-pop" style="--d:3000ms">Même kommu, encore plus de sons.<br />On remet ça, ${esc(name)}.</p>`,
     });
 
+    const stats = [
+      ["Minutes", fmt(music.minutes)],
+      music.activeDays ? ["Jours", fmt(music.activeDays)] : null,
+      social.likesReceived ? ["Keurs", fmt(social.likesReceived)] : ["Posts", fmt(social.posts)],
+      kafpoints.earned ? ["Kafpoints", fmt(kafpoints.earned)] : null,
+    ].filter(Boolean).slice(0, 4);
     add({
-      key: "summary", theme: "summary", duration: 0, burst: 400, ambient: "",
+      key: "summary", theme: "summary", duration: 0, burst: 900, ambient: "sparkles",
       html: `${aurora()}<div class="iw-summary">
-          <div class="iw-summary-card">
+          <article class="iw-poster" style="--p1:${personaColors[0]};--p2:${personaColors[1]};--p3:${personaColors[2]}">
             <i class="iw-holo" aria-hidden="true"></i>
-            <p class="iw-kicker">MON WRAP IMMIGRÉ PROD ${year}</p>
-            <strong class="iw-summary-name">${esc(name)}</strong>
-            <div class="iw-summary-grid">
-              <section><small>Mes sons</small><ol>${(top.length ? top : [{ title: "—" }]).slice(0, 5).map((track) => `<li>${esc(track.title)}</li>`).join("")}</ol></section>
-              <section><small>Minutes</small><b>${fmt(music.minutes)}</b><small>Profil</small><b class="iw-summary-persona">${esc(personaName)}</b>${votes.team ? `<small>Team</small><b>${votes.team === "keur" ? "Keur keur" : "Ouin ouin"}</b>` : ""}</section>
+            <header class="iw-poster-head" style="--d:300ms"><img src="/assets/logos/immigre-production-logo.png" alt="" /><span>WRAP IMMIGRÉ PROD</span><b>${year}</b></header>
+            <div class="iw-poster-hero" style="--d:450ms">
+              <div class="iw-poster-cover">${cover(top[0] || null)}</div>
+              <div class="iw-poster-id"><small>LE WRAP DE</small><strong>${esc(name)}</strong><span class="iw-poster-persona">${personaIcon} ${esc(personaName)}</span></div>
             </div>
-          </div>
+            <div class="iw-poster-body">
+              <section class="iw-poster-top" style="--d:650ms"><small>MES SONS</small><ol>${(top.length ? top : [{ title: "—" }]).slice(0, 5).map((track, index) => `<li style="--i:${index}"><b>${index + 1}</b><span>${esc(track.title)}</span></li>`).join("")}</ol></section>
+              <section class="iw-poster-stats" style="--d:850ms">${stats.map(([label, value], index) => `<div style="--i:${index}"><small>${label.toUpperCase()}</small><b>${value}</b></div>`).join("")}</section>
+            </div>
+            <footer class="iw-poster-foot" style="--d:1100ms">${votes.team ? `<span class="iw-poster-team"><img src="/assets/daily-vote/${votes.team === "keur" ? "keur-keur" : "ouin-ouin"}-160.webp" alt="" />Team ${votes.team === "keur" ? "keur keur" : "ouin ouin"}</span>` : "<span>Immigré App</span>"}<span class="iw-poster-rdv">RDV fin ${year + 1}</span></footer>
+          </article>
           <div class="iw-summary-actions">
             <button type="button" class="iw-cta" data-iw-share><span>Partager mon Wrap</span></button>
             <button type="button" class="iw-link" data-iw-replay>Revoir depuis le début</button>
@@ -482,6 +504,7 @@
     const rows = [["MINUTES", fmt(data.music.minutes)], ["PROFIL", personaName]];
     if (data.votes?.team) rows.push(["TEAM", data.votes.team === "keur" ? "Keur keur" : "Ouin ouin"]);
     if (data.kafpoints?.earned) rows.push(["KAFPOINTS", `${fmt(data.kafpoints.earned)} KP`]);
+    if (rows.length < 4 && data.social?.likesReceived) rows.push(["KEURS REÇUS", fmt(data.social.likesReceived)]);
     rows.forEach(([label, value], index) => {
       const y = 1210 + index * 150;
       c.globalAlpha = .8; c.font = font(36, 800); c.fillText(label, 90, y); c.globalAlpha = 1;
@@ -489,14 +512,36 @@
     });
     c.font = font(34, 700);
     c.globalAlpha = .85;
-    c.fillText("Ton Wrap t'attend dans Immigré App", 90, 1840);
+    c.fillText(`Rendez-vous fin ${Number(data.year) + 1} · Immigré App`, 90, 1840);
     return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   }
 
   // ---------- Effets en toile : confettis, ambiances, pluie de Kafpoints ----------
   function createFx(canvas, quiet) {
     const context = canvas.getContext("2d");
-    const ratioCap = weakDevice() ? 1.25 : 2;
+    // Toile plein écran : sur Android on plafonne la définition, la différence ne se voit pas et ça reste à 60 images/s.
+    const ratioCap = weakDevice() ? 1.1 : device === "android" ? 1.5 : 2;
+    // Notes et cœurs dessinés une fois dans de petites images, puis simplement recopiés : jamais de police
+    // (sur certains Android, ♪ et ♥ n'existent pas et deviennent des carrés).
+    const sprites = new Map();
+    const SHAPES = {
+      note: "M9 18.5a3 3 0 1 1-2-2.83V5.5l11-2.5v12a3 3 0 1 1-2-2.83V7.6L9 9.2z",
+      heart: "M12 21s-7.5-4.6-9.6-9.1C.9 8.6 3 4.5 6.9 4.5c2.1 0 3.6 1.1 5.1 3 1.5-1.9 3-3 5.1-3 3.9 0 6 4.1 4.5 7.4C19.5 16.4 12 21 12 21z",
+    };
+    const sprite = (shape, color) => {
+      const key = `${shape}:${color}`;
+      if (sprites.has(key)) return sprites.get(key);
+      const size = 64;
+      const art = document.createElement("canvas");
+      art.width = size;
+      art.height = size;
+      const g = art.getContext("2d");
+      g.scale(size / 24, size / 24);
+      g.fillStyle = color;
+      g.fill(new Path2D(SHAPES[shape]));
+      sprites.set(key, art);
+      return art;
+    };
     const bits = [];
     let ambient = "";
     let frame = 0;
@@ -517,13 +562,13 @@
     const spawnAmbient = () => {
       const base = { age: 0, kind: ambient, spin: (Math.random() - .5) * .04, r: Math.random() * 6.28 };
       if (ambient === "coins") return { ...base, x: Math.random() * width, y: -30, vx: (Math.random() - .5) * .5, vy: 2.2 + Math.random() * 3, size: 20 + Math.random() * 20, life: 520 };
-      if (ambient === "notes") return { ...base, x: Math.random() * width, y: height + 20, vx: (Math.random() - .5) * .4, vy: -(.6 + Math.random() * 1.1), size: 16 + Math.random() * 14, life: 700, glyph: Math.random() < .5 ? "♪" : "♫", color: palette[Math.floor(Math.random() * palette.length)] };
-      if (ambient === "hearts") return { ...base, x: Math.random() * width, y: height + 20, vx: (Math.random() - .5) * .5, vy: -(.8 + Math.random() * 1.3), size: 14 + Math.random() * 20, life: 600, glyph: "♥", color: Math.random() < .7 ? "#ff2f6d" : "#ffffff" };
+      if (ambient === "notes") return { ...base, x: Math.random() * width, y: height + 20, vx: (Math.random() - .5) * .4, vy: -(.6 + Math.random() * 1.1), size: 16 + Math.random() * 14, life: 700, glyph: "note", color: palette[Math.floor(Math.random() * palette.length)] };
+      if (ambient === "hearts") return { ...base, x: Math.random() * width, y: height + 20, vx: (Math.random() - .5) * .5, vy: -(.8 + Math.random() * 1.3), size: 14 + Math.random() * 20, life: 600, glyph: "heart", color: Math.random() < .7 ? "#ff2f6d" : "#ffffff" };
       if (ambient === "embers") return { ...base, x: width / 2 + (Math.random() - .5) * width * .8, y: height + 10, vx: (Math.random() - .5) * .8, vy: -(1 + Math.random() * 2.2), size: 2 + Math.random() * 3, life: 360, color: Math.random() < .5 ? "#ffd23f" : "#ff6a3d" };
       if (ambient === "stars") return { ...base, x: Math.random() * width, y: Math.random() * height * .7, vx: 0, vy: 0, size: .8 + Math.random() * 1.8, life: 240 + Math.random() * 200, twinkle: true, color: "#ffffff" };
       return { ...base, x: Math.random() * width, y: Math.random() * height, vx: (Math.random() - .5) * .25, vy: -(.15 + Math.random() * .35), size: 1.2 + Math.random() * 2.6, life: 300 + Math.random() * 200, twinkle: true, color: "#ffffff" };
     };
-    const targetAmbient = () => ({ coins: 30, notes: 16, hearts: 18, embers: 46, stars: 70, sparkles: 34 }[ambient] || 0) * (weakDevice() ? .6 : 1);
+    const targetAmbient = () => ({ coins: 26, notes: 16, hearts: 18, embers: 40, stars: 60, sparkles: 30 }[ambient] || 0) * (weakDevice() ? .55 : device === "android" ? .8 : 1);
     function draw() {
       frame = 0;
       if (paused) return;
@@ -556,9 +601,7 @@
             context.drawImage(coin, bit.x - (bit.size / 2) * squash, bit.y - bit.size / 2, bit.size * squash, bit.size);
           }
         } else if (bit.glyph) {
-          context.fillStyle = bit.color;
-          context.font = `900 ${bit.size}px system-ui, sans-serif`;
-          context.fillText(bit.glyph, bit.x + Math.sin(bit.age * .03 + bit.r) * 10, bit.y);
+          context.drawImage(sprite(bit.glyph, bit.color), bit.x + Math.sin(bit.age * .03 + bit.r) * 10 - bit.size / 2, bit.y - bit.size / 2, bit.size, bit.size);
         } else {
           context.fillStyle = bit.color;
           context.beginPath();
@@ -598,7 +641,7 @@
   // ---------- Écran « c'est dans l'appli » (navigateur, site web) ----------
   function gateMarkup() {
     const android = `<a class="iw-cta" href="${APK_URL}" download><span>Télécharger l'appli Android</span></a>`;
-    const ios = `<ol class="iw-steps"><li><b>1</b>Ouvre <strong>immigreprod.pages.dev/social-app</strong> dans <strong>Safari</strong></li><li><b>2</b>Touche <strong>Partager</strong> <span aria-hidden="true">⬆︎</span></li><li><b>3</b>Choisis <strong>Sur l'écran d'accueil</strong></li></ol><a class="iw-cta" href="/social-app/"><span>Ouvrir Immigré App</span></a>`;
+    const ios = `<ol class="iw-steps"><li><b>1</b>Ouvre <strong>immigreprod.pages.dev/social-app</strong> dans <strong>Safari</strong></li><li><b>2</b>Touche <strong>Partager</strong></li><li><b>3</b>Choisis <strong>Sur l'écran d'accueil</strong></li></ol><a class="iw-cta" href="/social-app/"><span>Ouvrir Immigré App</span></a>`;
     const body = device === "android" ? android : device === "ios" ? ios
       : `<div class="iw-gate-qr"><canvas data-iw-qr width="180" height="180" aria-label="QR code vers Immigré App"></canvas><p>Scanne avec ton téléphone.</p></div><div class="iw-gate-both"><div><small>ANDROID</small><a class="iw-link" href="${APK_URL}" download>Télécharger l'APK</a></div><div><small>IPHONE</small><span>Safari › Partager › Sur l'écran d'accueil</span></div></div>`;
     return `<div class="iw-gate">
@@ -647,11 +690,11 @@
           <div class="iw-bars-top" aria-hidden="true"></div>
           <div class="iw-top">
             <span class="iw-brand"><img src="/assets/logos/immigre-production-logo.png" alt="" /><span>Wrap ${wrapYear()}</span></span>
-            <button type="button" class="iw-btn" data-iw-mute aria-label="${music.muted ? "Remettre le son" : "Couper le son"}" hidden>${music.muted ? "🔇" : "🔊"}</button>
-            <button type="button" class="iw-btn iw-btn-close" data-iw-close aria-label="Fermer">×</button>
+            <button type="button" class="iw-btn" data-iw-mute aria-label="${music.muted ? "Remettre le son" : "Couper le son"}" hidden>${music.muted ? ICONS.soundOff : ICONS.soundOn}</button>
+            <button type="button" class="iw-btn iw-btn-close" data-iw-close aria-label="Fermer">${ICONS.close}</button>
           </div>
         </div>
-        <div class="iw-paused-badge" aria-hidden="true">❚❚</div>
+        <div class="iw-paused-badge" aria-hidden="true"><i></i><i></i></div>
       </div>`;
     document.body.append(root);
     document.body.classList.add("iw-open");
@@ -700,7 +743,7 @@
     function showStatic(markup, theme) {
       const node = document.createElement("section");
       node.className = `iw-slide iw-theme-${theme} is-current is-static`;
-      node.innerHTML = markup;
+      node.innerHTML = `<div class="iw-content">${markup}</div>`;
       viewport.querySelectorAll(".iw-slide").forEach((old) => { old.classList.remove("is-current"); old.classList.add("is-out"); setTimeout(() => old.remove(), 500); });
       viewport.append(node);
       requestAnimationFrame(() => node.classList.add("is-in"));
@@ -733,12 +776,16 @@
       const oy = origin ? origin.y - rect.top : rect.height * .5;
       node.style.setProperty("--ox", `${Math.round(ox)}px`);
       node.style.setProperty("--oy", `${Math.round(oy)}px`);
+      // Un petit disque de 40 px agrandi jusqu'au coin le plus loin : la carte graphique l'étire sans redessiner,
+      // là où un clip-path ferait tout repeindre à chaque image (saccades sur Android).
+      const far = Math.max(Math.hypot(ox, oy), Math.hypot(rect.width - ox, oy), Math.hypot(ox, rect.height - oy), Math.hypot(rect.width - ox, rect.height - oy));
+      node.style.setProperty("--iris", ((far / 20) * 1.04).toFixed(2));
       origin = null;
-      node.innerHTML = slide.html;
+      node.innerHTML = `<i class="iw-iris" aria-hidden="true"></i><div class="iw-content">${slide.html}</div>`;
       viewport.querySelectorAll(".iw-slide").forEach((old) => {
         old.classList.remove("is-current");
         old.classList.add(direction < 0 ? "is-out-back" : "is-out");
-        setTimeout(() => old.remove(), 700);
+        setTimeout(() => old.remove(), 800);
       });
       viewport.append(node);
       counters = [...node.querySelectorAll("[data-count]")].map((element) => ({ element, target: Number(element.dataset.count) || 0, delay: Number(element.dataset.delay) || 300, shown: -1 }));
@@ -753,7 +800,10 @@
       if (slide.burst) later(() => fx.burst(), quiet ? 0 : slide.burst);
       if (slide.shake && !quiet) later(() => { stage.classList.remove("is-shake"); void stage.offsetWidth; stage.classList.add("is-shake"); haptic("heavy"); }, slide.shake);
       haptic(["top1", "persona", "intro"].includes(slide.key) ? "success" : "light");
-      if (slide.key === "summary") prepareShare();
+      if (slide.key === "summary") {
+        prepareShare();
+        if (!demo) { try { localStorage.setItem(`immigre-wrap-done-${wrapYear()}`, "1"); } catch {} }
+      }
     }
 
     async function prepareShare() {
@@ -777,7 +827,7 @@
       }
       // Sans partage natif : l'image s'affiche, un appui long l'enregistre.
       const url = URL.createObjectURL(shareBlob);
-      const card = node.querySelector(".iw-summary-card");
+      const card = node.querySelector(".iw-poster");
       if (card && !node.querySelector(".iw-share-image")) card.insertAdjacentHTML("afterend", `<img class="iw-share-image" src="${url}" alt="Mon Wrap Immigré Prod ${data.year}" />`);
       if (device === "desktop") {
         const link = document.createElement("a");
@@ -830,7 +880,7 @@
     root.querySelector("[data-iw-close]").addEventListener("click", close);
     muteButton.addEventListener("click", () => {
       const muted = music.toggleMute();
-      muteButton.textContent = muted ? "🔇" : "🔊";
+      muteButton.innerHTML = muted ? ICONS.soundOff : ICONS.soundOn;
       muteButton.setAttribute("aria-label", muted ? "Remettre le son" : "Couper le son");
     });
 
@@ -933,7 +983,7 @@
         <p class="iw-kicker iw-pop" style="--d:200ms">${esc(payload.user?.name || "")}</p>
         <h2 class="iw-title iw-title-xl">${chars(`Ton ${payload.year}`, 300)}<br />${chars("est prêt.", 650)}</h2>
         <p class="iw-sub iw-pop" style="--d:1200ms">Monte le son. Touche pour avancer, maintiens pour faire pause.</p>
-        <button type="button" class="iw-cta iw-start iw-pop" style="--d:1500ms" data-iw-start><span>Lancer mon Wrap</span><i aria-hidden="true">▶</i></button>`, "ready");
+        <button type="button" class="iw-cta iw-start iw-pop" style="--d:1500ms" data-iw-start><span>Lancer mon Wrap</span><i class="iw-cta-icon">${ICONS.play}</i></button>`, "ready");
       haptic("success");
     }).catch((error) => {
       if (!error?.login) console.warn("[wrap]", error);
@@ -953,7 +1003,7 @@
       teaser.type = "button";
       teaser.className = "iw-teaser";
       teaser.setAttribute("data-iw-open", "");
-      teaser.innerHTML = `<span class="iw-teaser-glow" aria-hidden="true"></span><span class="iw-teaser-year" aria-hidden="true">${year}</span><span class="iw-teaser-copy"><small>C'EST L'HEURE DU BILAN</small><strong>Ton Wrap Immigré Prod</strong><em>Ton année en sons, en posts et en Kafpoints.</em></span><b aria-hidden="true">▶</b>`;
+      teaser.innerHTML = `<span class="iw-teaser-glow" aria-hidden="true"></span><span class="iw-teaser-year" aria-hidden="true">${year}</span><span class="iw-teaser-copy"><small>C'EST L'HEURE DU BILAN</small><strong>Ton Wrap Immigré Prod</strong><em>Ton année en sons, en posts et en Kafpoints.</em></span><b aria-hidden="true">${ICONS.play}</b>`;
       const anchor = dashboard.querySelector(".kafmonde-teaser") || dashboard.querySelector(".hub-preview-hero");
       anchor?.after(teaser);
     }
@@ -968,6 +1018,31 @@
   document.addEventListener("click", (event) => {
     if (event.target.closest?.("[data-iw-open]")) { event.preventDefault(); open(); }
   });
+
+  // Ouverture automatique, une fois par jour tant que le Wrap n'a pas été vu jusqu'au bout :
+  // juste après le vote du jour, ou dès l'arrivée si le membre a déjà voté (social-app.js prévient).
+  function autoOpen() {
+    if (!inSeason() || !inApp() || current) return;
+    const year = wrapYear();
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      if (localStorage.getItem(`immigre-wrap-done-${year}`) === "1" || localStorage.getItem(`immigre-wrap-auto-${year}`) === today) return;
+    } catch { return; }
+    let tries = 0;
+    const busy = () => document.body.classList.contains("app-daily-vote-open") || document.body.classList.contains("kqm-immersive")
+      || document.body.dataset.appScreen === "kafmillion" || Boolean(window.ImmigreKafmonde?.isOpen?.())
+      || [...document.querySelectorAll('[role="dialog"]:not([hidden]), [aria-modal="true"]:not([hidden])')].some((node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden");
+    const attempt = () => {
+      if (current) return;
+      // Une autre fenêtre (nouveautés, vote, Kafmonde…) est ouverte : on attend qu'elle se ferme.
+      if (busy()) { if (++tries < 60) setTimeout(attempt, 1500); return; }
+      try { localStorage.setItem(`immigre-wrap-auto-${year}`, today); } catch {}
+      open();
+    };
+    setTimeout(attempt, 800);
+  }
+  document.addEventListener("immigre:daily-vote-state", (event) => { if (event.detail?.voted) autoOpen(); });
+  document.addEventListener("immigre:daily-vote-closed", autoOpen);
 
   window.ImmigreWrap = { open, close: () => current?.close(), isOpen: () => Boolean(current), year: wrapYear, inApp, renderGate, shareImage, demoData };
   const boot = () => {

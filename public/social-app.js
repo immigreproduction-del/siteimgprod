@@ -1673,8 +1673,11 @@
 
   function closeDailyVotePopup() {
     const modal = $("#appDailyVote");
+    const wasOpen = Boolean(modal && !modal.hidden);
     if (modal) modal.hidden = true;
     document.body.classList.remove("app-daily-vote-open");
+    // Le Wrap de fin d'année se lance une fois le vote du jour fait (wrap-immigre.js).
+    if (wasOpen && state.dailyVote?.userChoice) document.dispatchEvent(new CustomEvent("immigre:daily-vote-closed"));
   }
 
   async function loadDailyVoteData() {
@@ -1684,6 +1687,7 @@
     }
     try {
       state.dailyVote = await api(null, "?view=daily-votes");
+      document.dispatchEvent(new CustomEvent("immigre:daily-vote-state", { detail: { voted: Boolean(state.dailyVote?.userChoice) } }));
       if (Number(state.dailyVote?.kafpointsAwarded || 0) > 0) {
         window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
       }

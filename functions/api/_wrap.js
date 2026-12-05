@@ -147,6 +147,9 @@ async function kommuSection(db, range, catalog) {
   };
 }
 
+// Dans l'appli, on aime un post avec la réaction « keur keur » (le cœur de l'ancien site est rare) :
+// les « keurs reçus » additionnent donc les keurs sur tes posts et tes commentaires, les anciens likes
+// et les keurs sur tes Kapsules encore en ligne. Les ouin ouin sont comptés à part.
 async function socialSection(db, userId, range) {
   const posts = await safe(() => first(db, `
     SELECT SUM(CASE WHEN repost_of IS NULL THEN 1 ELSE 0 END) AS posts, SUM(CASE WHEN repost_of IS NOT NULL THEN 1 ELSE 0 END) AS reposts
@@ -156,35 +159,60 @@ async function socialSection(db, userId, range) {
     SELECT COUNT(*) AS value FROM community_post_likes l JOIN community_posts p ON p.id = l.post_id
     WHERE p.user_id = ? AND l.user_id != ? AND l.created_at >= ? AND l.created_at < ?
   `, userId, userId, range.start, range.end), {});
-  const reactions = await safe(() => first(db, `
-    SELECT COUNT(*) AS value FROM community_post_reactions r JOIN community_posts p ON p.id = r.post_id
+  const postReactions = await safe(() => first(db, `
+    SELECT SUM(CASE WHEN r.reaction = 'keur' THEN 1 ELSE 0 END) AS keur, SUM(CASE WHEN r.reaction = 'ouinouin' THEN 1 ELSE 0 END) AS ouin
+    FROM community_post_reactions r JOIN community_posts p ON p.id = r.post_id
     WHERE p.user_id = ? AND r.user_id != ? AND r.created_at >= ? AND r.created_at < ?
   `, userId, userId, range.start, range.end), {});
+  const commentReactions = await safe(() => first(db, `
+    SELECT SUM(CASE WHEN r.reaction = 'keur' THEN 1 ELSE 0 END) AS keur, SUM(CASE WHEN r.reaction = 'ouinouin' THEN 1 ELSE 0 END) AS ouin
+    FROM community_comment_reactions r JOIN community_post_comments c ON c.id = r.comment_id
+    WHERE c.user_id = ? AND r.user_id != ? AND r.created_at >= ? AND r.created_at < ?
+  `, userId, userId, range.start, range.end), {});
+  const kapsuleKeurs = await safe(() => first(db, `
+    SELECT COUNT(*) AS value FROM community_kapsule_views v JOIN community_kapsules k ON k.id = v.kapsule_id
+    WHERE k.user_id = ? AND v.liked = 1 AND v.viewed_at >= ? AND v.viewed_at < ?
+  `, userId, range.start, range.end), {});
   const comments = await safe(() => first(db, `
     SELECT COUNT(*) AS value FROM community_post_comments WHERE user_id = ? AND created_at >= ? AND created_at < ?
   `, userId, range.start, range.end), {});
   const kapsules = await safe(() => first(db, `
     SELECT COUNT(*) AS value FROM community_kapsules WHERE user_id = ? AND created_at >= ? AND created_at < ?
   `, userId, range.start, range.end), {});
+  // Le post le plus aimé : keurs + anciens likes.
   const best = await safe(async () => (await all(db, `
-    SELECT p.id, p.body, p.media_url, p.media_type, p.created_at, COUNT(l.user_id) AS likes
-    FROM community_posts p LEFT JOIN community_post_likes l ON l.post_id = p.id
+    SELECT p.id, p.body, p.media_url, p.media_type, p.created_at,
+      (SELECT COUNT(*) FROM community_post_reactions r WHERE r.post_id = p.id AND r.reaction = 'keur' AND r.user_id != p.user_id)
+      + (SELECT COUNT(*) FROM community_post_likes l WHERE l.post_id = p.id AND l.user_id != p.user_id) AS likes
+    FROM community_posts p
     WHERE p.user_id = ? AND p.repost_of IS NULL AND p.created_at >= ? AND p.created_at < ?
-    GROUP BY p.id ORDER BY likes DESC, p.created_at DESC LIMIT 1
+    ORDER BY likes DESC, p.created_at DESC LIMIT 1
   `, userId, range.start, range.end))[0], null);
+  // Ton plus grand fan : celui qui t'a mis le plus de keurs (posts, commentaires, anciens likes).
   const fans = await safe(() => all(db, `
-    SELECT u.id, u.username, u.display_name, COUNT(*) AS value
-    FROM community_post_likes l JOIN community_posts p ON p.id = l.post_id JOIN community_users u ON u.id = l.user_id
-    WHERE p.user_id = ? AND l.user_id != ? AND l.created_at >= ? AND l.created_at < ?
+    SELECT u.id, u.username, u.display_name, COUNT(*) AS value FROM (
+      SELECT r.user_id FROM community_post_reactions r JOIN community_posts p ON p.id = r.post_id
+        WHERE p.user_id = ? AND r.reaction = 'keur' AND r.created_at >= ? AND r.created_at < ?
+      UNION ALL
+      SELECT r.user_id FROM community_comment_reactions r JOIN community_post_comments c ON c.id = r.comment_id
+        WHERE c.user_id = ? AND r.reaction = 'keur' AND r.created_at >= ? AND r.created_at < ?
+      UNION ALL
+      SELECT l.user_id FROM community_post_likes l JOIN community_posts p ON p.id = l.post_id
+        WHERE p.user_id = ? AND l.created_at >= ? AND l.created_at < ?
+    ) f JOIN community_users u ON u.id = f.user_id
+    WHERE f.user_id != ?
     GROUP BY u.id ORDER BY value DESC LIMIT 1
-  `, userId, userId, range.start, range.end), []);
+  `, userId, range.start, range.end, userId, range.start, range.end, userId, range.start, range.end, userId), []);
   const fan = fans[0];
+  const keurs = (Number(postReactions.keur) || 0) + (Number(commentReactions.keur) || 0) + (Number(likes.value) || 0) + (Number(kapsuleKeurs.value) || 0);
   return {
     posts: Number(posts.posts) || 0,
     reposts: Number(posts.reposts) || 0,
-    likesReceived: Number(likes.value) || 0,
-    reactionsReceived: Number(reactions.value) || 0,
+    likesReceived: keurs,
+    ouinReceived: (Number(postReactions.ouin) || 0) + (Number(commentReactions.ouin) || 0),
+    reactionsReceived: keurs + (Number(postReactions.ouin) || 0) + (Number(commentReactions.ouin) || 0),
     comments: Number(comments.value) || 0,
+    // Les Kapsules s'effacent après 24 h : seules celles encore en ligne sont comptées, donc on ne les affiche pas en tuile.
     kapsules: Number(kapsules.value) || 0,
     bestPost: best && Number(best.likes) > 0 ? {
       body: String(best.body || "").slice(0, 220),
@@ -274,7 +302,7 @@ function persona({ music, social, games, monde, votes }) {
   const scores = [
     ["noctambule", music.plays >= 15 && music.nightShare >= 35 ? 3 + music.nightShare / 25 : 0],
     ["melomane", music.plays / 60],
-    ["kommentateur", (social.posts * 2 + social.comments + social.kapsules) / 25],
+    ["kommentateur", (social.posts * 2 + social.comments + social.reposts) / 25],
     ["kompetiteur", games.total / 15],
     ["explorateur", monde.xp / 1500],
     ["fidele", (music.activeDays + votes.total) / 70],
@@ -289,7 +317,7 @@ export async function yearWrap(db, user, { year, catalog = [] }) {
   const [music, kommu, social, votes, kafpoints, games, monde] = await Promise.all([
     safe(() => musicSection(db, user.id, range, tracks), emptyMusic),
     safe(() => kommuSection(db, range, tracks), { topTrack: null, plays: 0, listeners: 0 }),
-    safe(() => socialSection(db, user.id, range), { posts: 0, reposts: 0, likesReceived: 0, reactionsReceived: 0, comments: 0, kapsules: 0, bestPost: null, topFan: null }),
+    safe(() => socialSection(db, user.id, range), { posts: 0, reposts: 0, likesReceived: 0, ouinReceived: 0, reactionsReceived: 0, comments: 0, kapsules: 0, bestPost: null, topFan: null }),
     safe(() => votesSection(db, user.id, range), { total: 0, keur: 0, ouin: 0, team: "" }),
     safe(() => kafpointsSection(db, user.id, range), { earned: 0, spent: 0, purchases: 0, rank: 0, topPercent: null }),
     safe(() => gamesSection(db, user.id, range), { total: 0, favorite: null, list: [], kafmillionBest: 0, kafmillionQuestion: 0 }),
