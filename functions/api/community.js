@@ -4,6 +4,7 @@ import { awardKafpoints, dailyMissionsForUser, kafDay, kafDayStart, kafWeekStart
 import { getTrackCatalog } from "./tracks.js";
 import { avatarFingerprintVersion, inlineAvatarVersion, linkedAvatarUrl } from "./_avatars.js";
 import { destroyCloudinaryAsset } from "./_cloudinary.js";
+import { yearWrap } from "./_wrap.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -1656,6 +1657,18 @@ export async function onRequestGet({ request, env, waitUntil }) {
       lastSeenAt: member.id === user?.id || Number(member.activity_consent) === 1 ? member.last_seen_at || "" : "",
       status: member.community_status_expires_at > new Date().toISOString() ? member.community_status || "" : "",
     })) });
+  }
+
+  // « Ton Wrap Immigré Prod » : l'année du membre (voir _wrap.js).
+  if (view === "year-wrap") {
+    if (!user) return json({ error: "Konnecte-toi pour voir ton Wrap." }, 401);
+    const limited = await rateLimit(request, env, { scope: "year-wrap", limit: 20, windowSeconds: 600 });
+    if (limited) return limited;
+    const requested = Number(new URL(request.url).searchParams.get("year"));
+    const thisYear = new Date().getUTCFullYear();
+    const year = Number.isInteger(requested) && requested >= 2024 && requested <= thisYear ? requested : thisYear;
+    const catalog = await getTrackCatalog(env).catch(() => null);
+    return json(await yearWrap(env.IMMIGRE_DB, user, { year, catalog: catalog?.tracks || [] }));
   }
 
   if (view === "wrapped") {
