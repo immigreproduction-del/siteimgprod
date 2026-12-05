@@ -91,6 +91,7 @@
 
   function overlayOpen() {
     if (document.body.classList.contains("kqm-immersive")) return true;
+    if (document.body.classList.contains("iw-open")) return true;
     return [...document.querySelectorAll('[role="dialog"]:not([hidden]), .app-sheet:not([hidden])')]
       .some((node) => node.id !== "appPostDetail" && node.offsetParent !== null && node.getBoundingClientRect().width > 0);
   }

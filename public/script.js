@@ -3980,6 +3980,11 @@ function renderWrapped() {
   if (!wrappedContent) {
     return;
   }
+  // Le Wrap se vit dans l'appli : sur le site, on invite à installer Immigré App (APK Android ou écran d'accueil de l'iPhone).
+  if (window.ImmigreWrap?.renderGate) {
+    window.ImmigreWrap.renderGate(wrappedContent);
+    return;
+  }
   if (!communityUser) {
     wrappedContent.innerHTML = `
       <section class="wrapped-locked">

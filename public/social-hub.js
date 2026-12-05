@@ -1326,6 +1326,8 @@
       if (!$("#hubNativeUpdate")?.hidden) return;
       // Le Kafmonde ouvert par-dessus l'app : le retour le referme et revient dans l'app.
       if (window.ImmigreKafmonde?.isOpen?.()) return window.ImmigreKafmonde.close();
+      // Le Wrap plein écran : le retour le ferme.
+      if (window.ImmigreWrap?.isOpen?.()) return window.ImmigreWrap.close();
       if (window.ImmigreKapsules?.close?.()) return;
       if (!$("#hubPlayerScreen").hidden) return closePlayer();
       if (!$("#hubMoreSheet").hidden) return closeMore();

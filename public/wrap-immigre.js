@@ -1,55 +1,67 @@
-/* « Ton Wrap Immigré Prod » : l'année de chaque membre en histoires animées plein écran, avec son son de l'année en fond.
-   Données : /api/community?view=year-wrap (functions/api/_wrap.js). Ouverture : carte de l'accueil, bouton du profil,
-   ?wrap=1 dans l'adresse, ou window.ImmigreWrap.open(). ?wrap-demo=1 rejoue une année d'exemple sans compte. */
+/* « Ton Wrap Immigré Prod » v2 : l'année de chaque membre en histoires animées plein écran, avec son son de l'année en fond.
+   Données : /api/community?view=year-wrap (functions/api/_wrap.js).
+   Réservé à l'appli (APK Android ou web app ajoutée à l'écran d'accueil de l'iPhone) : ailleurs, on renvoie vers l'appli.
+   Ouverture : carte de l'accueil, bouton du profil, ?wrap=1, ou window.ImmigreWrap.open().
+   Tests : ?wrap-demo=1 (année d'exemple), ?wrap-anywhere=1 (hors appli), ?wrap-gate=1 (écran « dans l'appli »),
+   ?wrap-motion=1 (animations même avec « réduire les animations »).
+   Toutes les animations bougent transform / opacity (ou une toile) : le téléphone les calcule sur la carte graphique, sans saccades. */
 (() => {
   "use strict";
 
   const MUTE_KEY = "immigre-wrap-muted";
+  const APK_URL = "/assets/downloads/Immigre-App-latest.apk";
+  const APP_URL = "https://immigreprod.pages.dev/social-app/?wrap=1";
   const params = new URLSearchParams(window.location.search);
   const demo = params.get("wrap-demo") === "1";
-  // ?wrap-motion=1 force les animations (pour tester sur un poste réglé sur « réduire les animations »).
+  const html = document.documentElement;
+  const isLocal = /^(localhost|127\.|\[::1\])/.test(window.location.hostname);
   const reduced = () => params.get("wrap-motion") !== "1" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const weakDevice = () => (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
   const haptic = (kind) => window.ImmigreFx?.haptic?.(kind);
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
   const fmt = (value) => new Intl.NumberFormat("fr-FR").format(Math.round(Number(value) || 0));
   const plural = (count, one, many) => `${fmt(count)} ${Math.abs(count) > 1 ? many : one}`;
-  // Comme dans le fil : les photos Cloudinary passent par le proxy du site (formats compatibles partout).
+  const MONTHS_SHORT = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+  const ua = navigator.userAgent || "";
+  const device = /android/i.test(ua) ? "android" : /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "ios" : "desktop";
+
+  // Dans l'appli : l'APK Android (Capacitor) ou la web app lancée depuis l'écran d'accueil.
+  function inApp() {
+    if (params.get("wrap-gate") === "1") return false;
+    if (params.get("wrap-anywhere") === "1" || isLocal) return true;
+    return html.classList.contains("app-standalone") || html.classList.contains("app-android-apk") || Boolean(window.navigator.standalone)
+      || Boolean(window.matchMedia?.("(display-mode: standalone)").matches) || Boolean(window.Capacitor?.isNativePlatform?.());
+  }
+
+  // L'année affichée : celle qui se termine. En janvier, on revoit encore l'année d'avant.
+  const wrapYear = (date = new Date()) => (date.getMonth() === 0 ? date.getFullYear() - 1 : date.getFullYear());
+  const inSeason = (date = new Date()) => date.getMonth() === 11 || date.getMonth() === 0;
+
   const cloudinaryImage = (url) => {
     try {
       const source = new URL(String(url || ""));
       return source.hostname === "res.cloudinary.com" ? `/api/cloudinary-image?source=${encodeURIComponent(source.href)}` : source.href;
     } catch { return ""; }
   };
-  const MONTHS_SHORT = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
-
-  // L'année affichée : celle qui se termine. En janvier, on revoit encore l'année d'avant.
-  function wrapYear(date = new Date()) {
-    return date.getMonth() === 0 ? date.getFullYear() - 1 : date.getFullYear();
-  }
-  // La carte de l'accueil n'apparaît qu'en décembre et en janvier ; le profil et ?wrap=1 l'ouvrent toute l'année.
-  function inSeason(date = new Date()) {
-    return date.getMonth() === 11 || date.getMonth() === 0;
-  }
 
   const PERSONAS = {
-    noctambule: ["Le Noctambule", "Quand la kommu dort, toi tu montes le son.", "🌙"],
-    melomane: ["Le Mélomane", "Le catalogue Immigré Prod n'a plus de secret pour toi.", "🎧"],
-    kommentateur: ["Le Kommentateur", "Pas un post sans ton avis. La kommu t'entend.", "💬"],
-    kompetiteur: ["Le Kompétiteur", "Tu ne joues pas. Tu gagnes.", "🏆"],
-    explorateur: ["L'Explorateur", "Chaque recoin du Kafmonde porte tes pas.", "🧭"],
-    fidele: ["Le Fidèle", "Toujours là. Jour après jour.", "🔥"],
-    observateur: ["L'Observateur", "Discret, mais toujours dans les parages.", "👀"],
+    noctambule: ["Le Noctambule", "Quand la kommu dort, toi tu montes le son.", "🌙", ["#3b2cff", "#ff2fd0", "#0b0a2a"]],
+    melomane: ["Le Mélomane", "Le catalogue Immigré Prod n'a plus de secret pour toi.", "🎧", ["#ff6a3d", "#ff2fd0", "#ffd23f"]],
+    kommentateur: ["Le Kommentateur", "Pas un post sans ton avis. La kommu t'entend.", "💬", ["#ffd23f", "#ff6a3d", "#ff2f6d"]],
+    kompetiteur: ["Le Kompétiteur", "Tu ne joues pas. Tu gagnes.", "🏆", ["#b6ff3a", "#2fe7ff", "#1b8a3a"]],
+    explorateur: ["L'Explorateur", "Chaque recoin du Kafmonde porte tes pas.", "🧭", ["#5ccbff", "#b6ff3a", "#1c5bff"]],
+    fidele: ["Le Fidèle", "Toujours là. Jour après jour.", "🔥", ["#ff4d2e", "#ffb347", "#ff2fd0"]],
+    observateur: ["L'Observateur", "Discret, mais toujours dans les parages.", "👀", ["#8a5bff", "#2fe7ff", "#ff2fd0"]],
   };
 
   function hourMood(hour) {
-    if (hour >= 5 && hour <= 10) return ["Lève-tôt", "Tu lances la journée en musique.", "day"];
-    if (hour >= 11 && hour <= 13) return ["Pause de midi", "La musique, c'est ton vrai déjeuner.", "day"];
-    if (hour >= 14 && hour <= 17) return ["L'après-midi", "Tes après-midis ont une bande-son.", "day"];
-    if (hour >= 18 && hour <= 21) return ["La soirée", "Le soir, c'est ton heure.", "dusk"];
+    if (hour >= 5 && hour <= 10) return ["Lève-tôt", "Tu lances la journée en musique.", "dawn"];
+    if (hour >= 11 && hour <= 16) return [hour <= 13 ? "Pause de midi" : "L'après-midi", hour <= 13 ? "La musique, c'est ton vrai déjeuner." : "Tes après-midis ont une bande-son.", "day"];
+    if (hour >= 17 && hour <= 21) return ["La soirée", "Le soir, c'est ton heure.", "dusk"];
     return ["Noctambule", "Quand tout le monde dort, toi tu écoutes.", "night"];
   }
 
-  // ---------- Données d'exemple (?wrap-demo=1) ----------
+  // ---------- Données ----------
   function demoData() {
     const art = "/assets/logos/immigre-production-logo-poster.png";
     const year = wrapYear();
@@ -65,7 +77,7 @@
         ],
         firstTrack: { title: "Kafkalino", at: `${year}-01-01T00:12:00Z`, artwork: art }, topPercent: 4, listenersCount: 120,
       },
-      kommu: { topTrack: { title: "Nuit blanche à Kafville", plays: 5210, listeners: 88, artwork: art }, plays: 48200, listeners: 120 },
+      kommu: { topTrack: { id: "b", title: "Nuit blanche à Kafville", plays: 5210, listeners: 88, artwork: art }, plays: 48200, listeners: 120 },
       social: { posts: 37, reposts: 9, likesReceived: 412, reactionsReceived: 96, comments: 158, kapsules: 23, bestPost: { body: "Pas besoin de GTA 6 pour jouer à l'une des meilleures histoires de GTA.", likes: 31, mediaUrl: "" }, topFan: { name: "Fafanou", likes: 44 } },
       votes: { total: 214, keur: 141, ouin: 73, team: "keur" },
       kafpoints: { earned: 12840, spent: 4200, purchases: 6, rank: 7, topPercent: 6 },
@@ -75,188 +87,270 @@
     };
   }
 
+  // Préchargé dès que l'appli est au calme : à l'ouverture, le Wrap est déjà là.
+  let prefetched = null;
+  function fetchWrap({ fresh = false } = {}) {
+    if (demo) return Promise.resolve(demoData());
+    if (prefetched && !fresh && Date.now() - prefetched.at < 5 * 60_000) return prefetched.promise;
+    const promise = fetch(`/api/community?view=year-wrap&year=${wrapYear()}`, { credentials: "same-origin", cache: "no-store" }).then(async (response) => {
+      if (response.status === 401) throw Object.assign(new Error("login"), { login: true });
+      if (!response.ok) throw new Error("unavailable");
+      return response.json();
+    });
+    prefetched = { at: Date.now(), promise };
+    promise.catch(() => { if (prefetched?.promise === promise) prefetched = null; });
+    return promise;
+  }
+
+  function loadImage(src) {
+    return new Promise((resolve) => {
+      if (!src) return resolve(null);
+      const image = new Image();
+      image.decoding = "async";
+      image.onload = () => (image.decode ? image.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(image));
+      image.onerror = () => resolve(null);
+      image.src = src;
+    });
+  }
+  const timeout = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
   // ---------- Musique de fond ----------
   function createMusic() {
     const audio = new Audio();
     audio.preload = "auto";
     audio.loop = true;
+    audio.setAttribute("playsinline", "");
     let current = "";
+    let wanted = null;
     let muted = (() => { try { return localStorage.getItem(MUTE_KEY) === "1"; } catch { return false; } })();
     let fade = 0;
+    let started = false;
+    const setVolume = (value) => { try { audio.volume = Math.max(0, Math.min(1, value)); } catch {} };
     const fadeTo = (target, ms, then) => {
       clearInterval(fade);
       const start = audio.volume;
       const began = performance.now();
       fade = setInterval(() => {
         const t = Math.min(1, (performance.now() - began) / ms);
-        try { audio.volume = start + (target - start) * t; } catch {}
+        setVolume(start + (target - start) * t * t * (3 - 2 * t));
         if (t >= 1) { clearInterval(fade); then?.(); }
-      }, 40);
+      }, 30);
+    };
+    const load = (track) => {
+      if (!track?.streamUrl || !window.ImmigreAudio) return false;
+      if (current === track.streamUrl) return true;
+      current = track.streamUrl;
+      window.ImmigreAudio.attach(audio, { streamUrl: track.streamUrl, streamFormat: track.streamFormat || "" }, () => {});
+      const seek = () => {
+        // On démarre vers le refrain (un gros tiers du morceau), pas sur l'intro.
+        const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (Number(track.durationMs) || 0) / 1000;
+        if (duration > 60) { try { audio.currentTime = duration * .34; } catch {} }
+      };
+      audio.addEventListener("loadedmetadata", seek, { once: true });
+      return true;
     };
     return {
       get muted() { return muted; },
+      prepare(track) { wanted = track; load(track); },
+      // Appelé dans le geste de l'utilisateur (le bouton « Lancer ») : iOS n'autorise le son qu'à ce moment-là.
+      begin() {
+        started = true;
+        setVolume(0);
+        if (!muted && current) audio.play().then(() => fadeTo(.9, 1600)).catch(() => {});
+      },
       play(track) {
-        if (!track?.streamUrl || !window.ImmigreAudio) return;
-        if (current === track.streamUrl) { if (!muted && audio.paused) audio.play().catch(() => {}); return; }
-        current = track.streamUrl;
-        const start = () => {
-          window.ImmigreAudio.attach(audio, { streamUrl: track.streamUrl, streamFormat: track.streamFormat || "" }, () => {});
-          const seek = () => {
-            // On démarre vers le refrain (un gros tiers du morceau), pas sur l'intro.
-            const duration = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (Number(track.durationMs) || 0) / 1000;
-            if (duration > 60) { try { audio.currentTime = duration * .34; } catch {} }
-          };
-          audio.addEventListener("loadedmetadata", seek, { once: true });
-          try { audio.volume = 0; } catch {}
-          if (!muted) audio.play().then(() => fadeTo(.85, 1400)).catch(() => {});
+        if (!track?.streamUrl || track.streamUrl === current) { if (started && !muted && current && audio.paused) audio.play().catch(() => {}); return; }
+        wanted = track;
+        const swap = () => {
+          if (wanted !== track) return;
+          load(track);
+          setVolume(0);
+          if (started && !muted) audio.play().then(() => fadeTo(.9, 1100)).catch(() => {});
         };
-        if (!audio.paused) fadeTo(0, 450, start); else start();
+        if (started && !audio.paused) fadeTo(0, 500, swap); else swap();
       },
       toggleMute() {
         muted = !muted;
         try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch {}
         if (muted) fadeTo(0, 250, () => audio.pause());
-        else if (current) audio.play().then(() => fadeTo(.85, 600)).catch(() => {});
+        else if (current) { started = true; audio.play().then(() => fadeTo(.9, 600)).catch(() => {}); }
         return muted;
       },
       pause() { audio.pause(); },
-      resume() { if (!muted && current) audio.play().catch(() => {}); },
+      resume() { if (started && !muted && current) audio.play().catch(() => {}); },
+      duck(on) { if (started && !muted && !audio.paused) fadeTo(on ? .35 : .9, 400); },
       stop() {
-        fadeTo(0, 500, () => { audio.pause(); window.ImmigreAudio?.detach(audio); audio.removeAttribute("src"); });
+        fadeTo(0, 450, () => { audio.pause(); window.ImmigreAudio?.detach(audio); audio.removeAttribute("src"); });
         current = "";
       },
     };
   }
 
-  // ---------- Briques des diapositives ----------
+  // ---------- Briques de texte et de décor ----------
   // Mots qui montent un par un dans leur ligne.
-  function words(text, delay = 0, step = 70) {
-    return String(text).split(" ").map((word, index) => `<span class="iw-w"><span style="--d:${delay + index * step}ms">${esc(word)}</span></span>`).join(" ");
+  const words = (text, delay = 0, step = 70) => String(text).split(" ").map((word, index) => `<span class="iw-w"><span style="--d:${delay + index * step}ms">${esc(word)}</span></span>`).join(" ");
+  // Lettres qui tombent en 3D, une par une.
+  const chars = (text, delay = 0, step = 38) => String(text).split(" ").map((word, wordIndex, all) => {
+    const offset = all.slice(0, wordIndex).join(" ").length + (wordIndex ? 1 : 0);
+    return `<span class="iw-word">${[...word].map((char, index) => `<span class="iw-c" style="--d:${delay + (offset + index) * step}ms">${esc(char)}</span>`).join("")}</span>`;
+  }).join(" ");
+  // Compteur à rouleaux : chaque chiffre fait un tour complet avant de s'arrêter, de gauche à droite.
+  function odometer(value, delay = 300) {
+    const text = fmt(value);
+    let digitIndex = 0;
+    return `<span class="iw-odo" aria-label="${esc(text)}">${[...text].map((char) => {
+      if (!/\d/.test(char)) return `<span class="iw-odo-sep" aria-hidden="true">${/\s/.test(char) ? "&#8239;" : esc(char)}</span>`;
+      const index = digitIndex++;
+      return `<span class="iw-odo-d" aria-hidden="true"><span class="iw-odo-strip" style="--to:${-(10 + Number(char))}em;--d:${delay + index * 120}ms">${"01234567890123456789".split("").map((digit) => `<b>${digit}</b>`).join("")}</span></span>`;
+    }).join("")}</span>`;
   }
-  const counter = (value, extra = "") => `<b class="iw-count${extra ? ` ${extra}` : ""}" data-count="${Math.round(Number(value) || 0)}">0</b>`;
+  const counter = (value, delay = 300) => `<b class="iw-count" data-count="${Math.round(Number(value) || 0)}" data-delay="${delay}">0</b>`;
+  const aurora = () => `<div class="iw-aurora" aria-hidden="true"><i></i><i></i><i></i></div>`;
   const shapes = (kind) => `<div class="iw-shapes iw-shapes-${kind}" aria-hidden="true"><i></i><i></i><i></i><i></i></div>`;
   const cover = (track, extra = "") => track?.artwork
     ? `<img class="iw-cover${extra ? ` ${extra}` : ""}" src="${esc(track.artwork)}" alt="" decoding="async" />`
     : `<span class="iw-cover iw-cover-empty${extra ? ` ${extra}` : ""}" aria-hidden="true">♫</span>`;
 
+  // ---------- Les écrans ----------
   function buildSlides(data) {
     const { music, kommu, social, votes, kafpoints, games, monde, user, year } = data;
     const name = user?.name || "toi";
     const top = music.top || [];
     const slides = [];
-    const add = (slide) => slides.push({ duration: 7000, music: top[0], ...slide });
+    const add = (slide) => slides.push({ duration: 7000, music: top[0], ambient: "", ...slide });
 
     add({
-      key: "intro", theme: "intro", duration: 6500,
-      html: `${shapes("intro")}
-        <div class="iw-intro-year" aria-label="${year}">${String(year).split("").map((digit, index) => `<span style="--d:${200 + index * 180}ms">${digit}</span>`).join("")}</div>
-        <p class="iw-kicker iw-pop" style="--d:1100ms">IMMIGRÉ PROD</p>
-        <h2 class="iw-title">${words("Ton Wrap Immigré Prod", 1300)}</h2>
-        <p class="iw-sub iw-pop" style="--d:2300ms">${esc(name)}, on rembobine ton année ?</p>`,
+      key: "intro", theme: "intro", duration: 7200, burst: 1150, shake: 1150, ambient: "sparkles",
+      html: `${aurora()}${shapes("intro")}
+        <div class="iw-shock" aria-hidden="true" style="--d:1050ms"></div>
+        <div class="iw-intro-year" aria-label="${year}">${String(year).split("").map((digit, index) => `<span style="--d:${250 + index * 240}ms">${digit}</span>`).join("")}</div>
+        <p class="iw-kicker iw-pop" style="--d:1500ms">IMMIGRÉ PROD PRÉSENTE</p>
+        <h2 class="iw-title iw-title-xl">${chars("Ton Wrap", 1650)}<br />${chars("Immigré Prod", 1950)}</h2>
+        <p class="iw-sub iw-pop" style="--d:2700ms">${esc(name)}, on rembobine ton année.</p>`,
     });
 
     if (music.plays > 0) {
       const days = music.minutes / 1440;
       add({
-        key: "minutes", theme: "minutes",
-        html: `${shapes("eq")}<div class="iw-eq" aria-hidden="true">${Array.from({ length: 18 }, (_, index) => `<i style="--i:${index}"></i>`).join("")}</div>
+        key: "minutes", theme: "minutes", duration: 7800, ambient: "notes",
+        html: `${aurora()}<div class="iw-eq" aria-hidden="true">${Array.from({ length: 22 }, (_, index) => `<i style="--i:${index};--h:${.35 + ((index * 37) % 11) / 14}"></i>`).join("")}</div>
           <p class="iw-lead">${words("Cette année, tu as écouté")}</p>
-          <div class="iw-giant">${counter(music.minutes)}</div>
+          <div class="iw-giant iw-giant-glow">${odometer(music.minutes, 500)}</div>
           <p class="iw-unit iw-pop" style="--d:900ms">minutes d'Immigré Prod</p>
-          <p class="iw-sub iw-pop" style="--d:2600ms">${days >= 1 ? `Soit ${fmt(Math.floor(days))} jour${days >= 2 ? "s" : ""} de son non-stop.` : `${plural(music.plays, "écoute", "écoutes")} au compteur.`}${music.topPercent ? ` Tu fais partie du <strong>top ${music.topPercent} %</strong> de la kommu.` : ""}</p>`,
+          <p class="iw-sub iw-pop" style="--d:2900ms">${days >= 1 ? `Soit <strong>${fmt(Math.floor(days))} jour${days >= 2 ? "s" : ""}</strong> de son non-stop.` : `${plural(music.plays, "écoute", "écoutes")} au compteur.`}</p>
+          ${music.topPercent ? `<div class="iw-stamp" style="--d:3600ms"><small>TOP</small><b>${music.topPercent} %</b><small>de la kommu</small></div>` : ""}`,
       });
     }
 
     if (music.firstTrack) {
       const date = new Date(music.firstTrack.at);
       add({
-        key: "first", theme: "first", duration: 6000,
-        html: `${shapes("dots")}
+        key: "first", theme: "first", duration: 6400, ambient: "sparkles",
+        html: `${aurora()}${shapes("dots")}
           <p class="iw-lead">${words("Ton année a commencé avec")}</p>
-          <div class="iw-first">${cover(music.firstTrack, "iw-drop")}<strong class="iw-pop" style="--d:900ms">${esc(music.firstTrack.title)}</strong></div>
-          <p class="iw-sub iw-pop" style="--d:1500ms">le ${date.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}, à ${date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}.</p>`,
+          <div class="iw-first"><div class="iw-tilt">${cover(music.firstTrack, "iw-drop")}<span class="iw-glare" aria-hidden="true"></span></div><strong class="iw-pop" style="--d:1000ms">${esc(music.firstTrack.title)}</strong></div>
+          <p class="iw-sub iw-pop" style="--d:1600ms">le ${date.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}, à ${date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}.</p>`,
       });
     }
 
     if (top[0]) {
       add({
-        key: "tease", theme: "tease", duration: 4200,
-        html: `<div class="iw-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
-          <p class="iw-lead iw-center">${words("Un son t'a suivi")}<br />${words("toute l'année…", 500)}</p>`,
+        key: "tease", theme: "tease", duration: 4600, ambient: "", duck: true,
+        html: `${aurora()}<div class="iw-pulse" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <p class="iw-lead iw-center iw-tease-text">${words("Un son t'a suivi")}<br />${words("toute l'année…", 600)}</p>
+          <div class="iw-countdown" aria-hidden="true"><b style="--d:2000ms">3</b><b style="--d:2700ms">2</b><b style="--d:3400ms">1</b></div>`,
       });
       add({
-        key: "top1", theme: "top1", duration: 8000,
-        html: `${shapes("burst")}
+        key: "top1", theme: "top1", duration: 8600, burst: 700, ambient: "embers",
+        html: `${aurora()}<div class="iw-rays" aria-hidden="true"></div>
           <p class="iw-kicker iw-pop" style="--d:100ms">TON SON DE L'ANNÉE</p>
-          <div class="iw-vinyl">${cover(top[0], "iw-vinyl-cover")}<span class="iw-vinyl-disc" aria-hidden="true"></span></div>
-          <h2 class="iw-title iw-center">${words(top[0].title, 700, 90)}</h2>
-          <p class="iw-sub iw-center iw-pop" style="--d:1500ms">${counter(top[0].plays, "iw-inline")} écoutes. Il ne t'a jamais lâché.</p>`,
+          <div class="iw-vinyl"><span class="iw-vinyl-disc" aria-hidden="true"></span><div class="iw-vinyl-sleeve">${cover(top[0], "iw-vinyl-cover")}<span class="iw-glare" aria-hidden="true"></span></div></div>
+          <h2 class="iw-title iw-center">${chars(top[0].title, 900, 45)}</h2>
+          <p class="iw-sub iw-center iw-pop" style="--d:1900ms"><strong>${counter(top[0].plays, 1900)} écoutes.</strong> Il ne t'a jamais lâché.</p>`,
       });
     }
 
     if (top.length >= 2) {
       add({
-        key: "top5", theme: "top5", duration: 8500,
-        html: `${shapes("rings")}
+        key: "top5", theme: "top5", duration: 9000, ambient: "notes",
+        html: `${aurora()}${shapes("rings")}
           <p class="iw-lead">${words("Tes sons les plus écoutés")}</p>
-          <ol class="iw-top5">${top.map((track, index) => `<li style="--d:${600 + index * 380}ms"><b>${index + 1}</b>${cover(track)}<span><strong>${esc(track.title)}</strong><small>${plural(track.plays, "écoute", "écoutes")}</small></span></li>`).join("")}</ol>`,
+          <ol class="iw-top5">${top.map((track, index) => `<li class="${index === 0 ? "is-first" : ""}" style="--d:${700 + index * 420}ms"><b>${index + 1}</b><span class="iw-top5-cover">${cover(track)}</span><span class="iw-top5-text"><strong>${esc(track.title)}</strong><small>${plural(track.plays, "écoute", "écoutes")}</small></span>${index === 0 ? `<i class="iw-crown" aria-hidden="true">👑</i>` : ""}</li>`).join("")}</ol>`,
       });
     }
 
     if (music.peakHour >= 0 && music.plays >= 5) {
       const [label, text, sky] = hourMood(music.peakHour);
+      const night = sky === "night";
+      // Le soleil (ou la lune) suit un arc : à gauche au lever, en haut à midi (ou minuit), à droite au coucher.
+      const angle = night ? ((music.peakHour + 6) % 24) / 12 * 180 - 90 : (music.peakHour - 6) / 12 * 180 - 90;
       add({
-        key: "hour", theme: `hour-${sky}`,
-        html: `${shapes("stars")}
+        key: "hour", theme: `hour-${sky}`, duration: 7600, ambient: night ? "stars" : "sparkles",
+        html: `<div class="iw-sky" aria-hidden="true"></div>
+          <div class="iw-arc" aria-hidden="true" style="--angle:${Math.max(-95, Math.min(95, angle)).toFixed(1)}deg"><span class="iw-arc-line"></span><span class="iw-orbit"><i class="iw-orb ${night ? "is-moon" : "is-sun"}"></i></span></div>
           <p class="iw-lead">${words("Ton heure préférée pour écouter")}</p>
-          <div class="iw-clock" style="--turn:${(music.peakHour % 12) * 30 + 360}deg" aria-hidden="true"><i class="iw-clock-hand"></i>${Array.from({ length: 12 }, (_, index) => `<b style="--t:${index * 30}deg"></b>`).join("")}</div>
-          <div class="iw-giant iw-pop" style="--d:1600ms">${String(music.peakHour).padStart(2, "0")}h</div>
-          <h2 class="iw-title">${words(label, 2000)}</h2>
-          <p class="iw-sub iw-pop" style="--d:2600ms">${esc(text)}</p>`,
+          <div class="iw-giant iw-pop" style="--d:1900ms">${String(music.peakHour).padStart(2, "0")}h</div>
+          <h2 class="iw-title">${chars(label, 2200)}</h2>
+          <p class="iw-sub iw-pop" style="--d:2900ms">${esc(text)}</p>`,
       });
     }
 
     if (music.peakMonth >= 0 && music.plays >= 10) {
       const max = Math.max(...music.months, 1);
+      const heights = music.months.map((value) => Math.max(4, Math.round((value / max) * 100)));
+      const points = heights.map((height, index) => `${((index + .5) * (100 / 12)).toFixed(2)},${Math.max(2, 100 - height - 4)}`).join(" ");
       add({
-        key: "months", theme: "months",
-        html: `<p class="iw-lead">${words("Ton année, mois par mois")}</p>
-          <div class="iw-bars" aria-hidden="true">${music.months.map((value, index) => `<span class="${index === music.peakMonth ? "is-peak" : ""}" style="--h:${Math.max(4, Math.round((value / max) * 100))}%;--d:${300 + index * 90}ms"><i></i><small>${MONTHS_SHORT[index]}</small></span>`).join("")}</div>
-          <h2 class="iw-title">${words(`En ${music.peakMonthLabel}, tu étais à fond.`, 1600)}</h2>`,
+        key: "months", theme: "months", duration: 7600, ambient: "",
+        html: `${aurora()}<p class="iw-lead">${words("Ton année, mois par mois")}</p>
+          <div class="iw-chart">
+            <div class="iw-bars" aria-hidden="true">${music.months.map((value, index) => `<span class="${index === music.peakMonth ? "is-peak" : ""}" style="--h:${Math.max(4, Math.round((value / max) * 100))}%;--d:${300 + index * 85}ms"><i>${index === music.peakMonth ? `<em class="iw-bubble">${fmt(value)}</em>` : ""}</i><small>${MONTHS_SHORT[index]}</small></span>`).join("")}</div>
+            <svg class="iw-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}" pathLength="1" /></svg>
+          </div>
+          <h2 class="iw-title">${words(`En ${music.peakMonthLabel}, tu étais à fond.`, 1900)}</h2>`,
       });
     }
 
     if (music.activeDays > 0) {
-      const dots = Math.min(365, music.activeDays);
+      const lit = Math.round((Math.min(365, music.activeDays) / 365) * 182);
+      // Les jours s'allument en vague diagonale, pas dans l'ordre de lecture.
+      const cells = Array.from({ length: 182 }, (_, index) => {
+        const row = Math.floor(index / 14);
+        const col = index % 14;
+        const on = ((index * 7919) % 182) < lit;
+        return `<i class="${on ? "is-on" : ""}" style="--d:${(row + col) * 45}ms"></i>`;
+      }).join("");
       add({
-        key: "days", theme: "days",
-        html: `<div class="iw-days" aria-hidden="true">${Array.from({ length: 182 }, (_, index) => `<i class="${index < Math.round((dots / 365) * 182) ? "is-on" : ""}" style="--d:${Math.round(index * 9)}ms"></i>`).join("")}</div>
-          <div class="iw-giant">${counter(music.activeDays)}</div>
-          <p class="iw-unit iw-pop" style="--d:600ms">jours en musique avec nous</p>
-          ${music.streak >= 2 ? `<p class="iw-sub iw-pop" style="--d:2000ms">Ta plus longue série : <strong>${plural(music.streak, "jour", "jours")} d'affilée</strong>.</p>` : ""}`,
+        key: "days", theme: "days", duration: 7200, ambient: "",
+        html: `<div class="iw-days" aria-hidden="true">${cells}</div>
+          <div class="iw-days-copy"><div class="iw-giant">${odometer(music.activeDays, 600)}</div>
+          <p class="iw-unit iw-pop" style="--d:800ms">jours en musique avec nous</p>
+          ${music.streak >= 2 ? `<p class="iw-streak iw-pop" style="--d:2300ms"><span aria-hidden="true">🔥</span> Ta plus longue série : <strong>${plural(music.streak, "jour", "jours")} d'affilée</strong></p>` : ""}</div>`,
       });
     }
 
     if (kommu?.topTrack) {
+      const dots = Math.max(6, Math.min(26, kommu.topTrack.listeners || 6));
+      const ring = (count) => Array.from({ length: count }, (_, index) => `<i style="--r:${((360 / count) * index).toFixed(1)}deg"></i>`).join("");
       add({
-        key: "kommu", theme: "kommu", duration: 7000, music: kommu.topTrack.streamUrl ? kommu.topTrack : top[0],
-        html: `${shapes("blobs")}
+        key: "kommu", theme: "kommu", duration: 7600, ambient: "notes", music: kommu.topTrack.streamUrl ? kommu.topTrack : top[0],
+        html: `${aurora()}
           <p class="iw-lead">${words("Et toute la kommu, elle, a écouté en boucle")}</p>
-          <div class="iw-first">${cover(kommu.topTrack, "iw-drop")}<strong class="iw-pop" style="--d:1100ms">${esc(kommu.topTrack.title)}</strong></div>
-          <p class="iw-sub iw-pop" style="--d:1700ms">${counter(kommu.topTrack.plays, "iw-inline")} écoutes, par ${plural(kommu.topTrack.listeners, "membre", "membres")}.${top[0] && top[0].id === kommu.topTrack.id ? " <strong>Comme toi.</strong>" : ""}</p>`,
+          <div class="iw-orbitals"><div class="iw-ring iw-ring-a" aria-hidden="true">${ring(Math.ceil(dots / 2))}</div><div class="iw-ring iw-ring-b" aria-hidden="true">${ring(Math.floor(dots / 2))}</div>${cover(kommu.topTrack, "iw-drop iw-orbit-cover")}</div>
+          <strong class="iw-big-name iw-pop" style="--d:1200ms">${esc(kommu.topTrack.title)}</strong>
+          <p class="iw-sub iw-pop" style="--d:1800ms"><strong>${counter(kommu.topTrack.plays, 1800)} écoutes</strong>, par ${plural(kommu.topTrack.listeners, "membre", "membres")}.${top[0] && top[0].id === kommu.topTrack.id ? " <strong>Comme toi.</strong>" : ""}</p>`,
       });
     }
 
     if (social.posts + social.comments + social.kapsules + social.likesReceived > 0) {
       add({
-        key: "social", theme: "social", duration: 8000,
-        html: `${shapes("hearts")}
+        key: "social", theme: "social", duration: 8600, ambient: "hearts",
+        html: `${aurora()}
           <p class="iw-lead">${words("Sur le Social, tu n'as pas chômé")}</p>
           <div class="iw-tiles">
-            <div style="--d:500ms">${counter(social.posts)}<small>post${social.posts > 1 ? "s" : ""}</small></div>
-            <div style="--d:750ms">${counter(social.likesReceived)}<small>likes reçus</small></div>
-            <div style="--d:1000ms">${counter(social.comments)}<small>commentaires</small></div>
-            <div style="--d:1250ms">${counter(social.kapsules)}<small>Kapsules</small></div>
+            <div style="--d:500ms">${counter(social.posts, 500)}<small>post${social.posts > 1 ? "s" : ""}</small></div>
+            <div style="--d:700ms">${counter(social.likesReceived, 700)}<small>likes reçus</small></div>
+            <div style="--d:900ms">${counter(social.comments, 900)}<small>commentaires</small></div>
+            <div style="--d:1100ms">${counter(social.kapsules, 1100)}<small>Kapsules</small></div>
           </div>
           ${social.bestPost ? `<figure class="iw-post" style="--d:2000ms">${social.bestPost.mediaUrl ? `<img src="${esc(cloudinaryImage(social.bestPost.mediaUrl))}" alt="" />` : ""}<blockquote>${esc(social.bestPost.body || "Ton post en image")}</blockquote><figcaption><span class="iw-heart" aria-hidden="true">♥</span> ${plural(social.bestPost.likes, "like", "likes")} · ton post le plus aimé</figcaption></figure>` : ""}
           ${social.topFan ? `<p class="iw-sub iw-pop" style="--d:3000ms">Ton plus grand fan : <strong>${esc(social.topFan.name)}</strong>, ${plural(social.topFan.likes, "like", "likes")}.</p>` : ""}`,
@@ -266,59 +360,70 @@
     if (votes.total > 0) {
       const keurShare = Math.round((votes.keur / votes.total) * 100);
       add({
-        key: "votes", theme: `votes-${votes.team}`,
-        html: `<p class="iw-lead">${words(`${plural(votes.total, "vote", "votes")} du jour. Le verdict :`)}</p>
+        key: "votes", theme: `votes-${votes.team}`, duration: 7400, ambient: "", shake: 1950,
+        html: `${aurora()}<p class="iw-lead">${words(`${plural(votes.total, "vote", "votes")} du jour. Le verdict :`)}</p>
           <div class="iw-versus" style="--k:${keurShare}%">
             <div class="iw-team iw-team-keur"><img src="/assets/daily-vote/keur-keur-160.webp" alt="" /><b>${keurShare} %</b><small>keur keur</small></div>
             <div class="iw-team iw-team-ouin"><img src="/assets/daily-vote/ouin-ouin-160.webp" alt="" /><b>${100 - keurShare} %</b><small>ouin ouin</small></div>
+            <span class="iw-vs" aria-hidden="true">VS</span><span class="iw-spark" aria-hidden="true"></span>
           </div>
-          <h2 class="iw-title iw-center">${words(votes.team === "keur" ? "Team keur keur, pour toujours." : "Team ouin ouin, et fier de l'être.", 1800)}</h2>`,
+          <h2 class="iw-title iw-center">${words(votes.team === "keur" ? "Team keur keur, pour toujours." : "Team ouin ouin, et fier de l'être.", 2300)}</h2>`,
       });
     }
 
     if (kafpoints.earned > 0) {
       add({
-        key: "kafpoints", theme: "kafpoints", coins: true,
-        html: `<p class="iw-lead">${words("Côté Kafpoints, tu as amassé")}</p>
-          <div class="iw-giant iw-gold">${counter(kafpoints.earned)}</div>
-          <p class="iw-unit iw-pop" style="--d:700ms">KP gagnés cette année</p>
-          <p class="iw-sub iw-pop" style="--d:2400ms">${kafpoints.rank && kafpoints.rank <= 10 ? `<strong>${kafpoints.rank}${kafpoints.rank === 1 ? "er" : "e"}</strong> de la kommu. ` : kafpoints.topPercent ? `Top <strong>${kafpoints.topPercent} %</strong> de la kommu. ` : ""}${kafpoints.spent ? `Et ${fmt(kafpoints.spent)} KP dépensés sans regret.` : ""}</p>`,
+        key: "kafpoints", theme: "kafpoints", duration: 7400, ambient: "coins",
+        html: `${aurora()}<p class="iw-lead">${words("Côté Kafpoints, tu as amassé")}</p>
+          <div class="iw-giant iw-gold">${odometer(kafpoints.earned, 500)}</div>
+          <p class="iw-unit iw-pop" style="--d:900ms">KP gagnés cette année</p>
+          ${kafpoints.rank && kafpoints.rank <= 10 ? `<div class="iw-medal" style="--d:2600ms"><b>${kafpoints.rank}${kafpoints.rank === 1 ? "er" : "e"}</b><small>de la kommu</small></div>` : kafpoints.topPercent ? `<p class="iw-sub iw-pop" style="--d:2600ms">Top <strong>${kafpoints.topPercent} %</strong> de la kommu.</p>` : ""}
+          ${kafpoints.spent ? `<p class="iw-sub iw-pop" style="--d:3200ms">Et ${fmt(kafpoints.spent)} KP dépensés sans regret.</p>` : ""}`,
       });
     }
 
     if (games.total > 0 && games.favorite) {
       add({
-        key: "games", theme: "games",
-        html: `${shapes("pixels")}
+        key: "games", theme: "games", duration: 7400, ambient: "sparkles", shake: 2600,
+        html: `${aurora()}${shapes("pixels")}
           <p class="iw-lead">${words(`${plural(games.total, "partie jouée", "parties jouées")}. Ton jeu :`)}</p>
-          <h2 class="iw-title iw-huge">${words(games.favorite.name, 700, 110)}</h2>
-          <p class="iw-sub iw-pop" style="--d:1800ms">${plural(games.favorite.games, "partie", "parties")}${games.favorite.best ? `, record à <strong>${fmt(games.favorite.best)} ${esc(games.favorite.unit)}</strong>` : ""}.</p>
-          ${games.kafmillionBest && games.favorite.key !== "kafmillion" ? `<p class="iw-sub iw-pop" style="--d:2600ms">Au QVGDK, ton plus gros chèque : <strong>${fmt(games.kafmillionBest)} KP</strong>.</p>` : ""}`,
+          <h2 class="iw-title iw-title-xl iw-neon">${chars(games.favorite.name, 700, 32)}</h2>
+          <p class="iw-sub iw-pop" style="--d:1900ms">${plural(games.favorite.games, "partie", "parties")}${games.favorite.best ? `, record à <strong>${fmt(games.favorite.best)} ${esc(games.favorite.unit)}</strong>` : ""}.</p>
+          ${games.favorite.best ? `<div class="iw-record" style="--d:2500ms">RECORD</div>` : ""}
+          ${games.kafmillionBest && games.favorite.key !== "kafmillion" ? `<p class="iw-sub iw-pop" style="--d:3100ms">Au QVGDK, ton plus gros chèque : <strong>${fmt(games.kafmillionBest)} KP</strong>.</p>` : ""}`,
       });
     }
 
     if (monde.xp > 0) {
       add({
-        key: "monde", theme: "monde",
+        key: "monde", theme: "monde", duration: 7000, ambient: "sparkles",
         html: `${shapes("clouds")}
           <p class="iw-lead">${words("Dans le Kafmonde, tu as gagné")}</p>
-          <div class="iw-giant">${counter(monde.xp)}</div>
-          <p class="iw-unit iw-pop" style="--d:700ms">points d'expérience</p>
-          <p class="iw-sub iw-pop" style="--d:2200ms">Kafville se souvient de toi.</p>`,
+          <div class="iw-giant">${odometer(monde.xp, 500)}</div>
+          <p class="iw-unit iw-pop" style="--d:800ms">points d'expérience</p>
+          <div class="iw-xp" aria-hidden="true"><i></i></div>
+          <p class="iw-sub iw-pop" style="--d:2600ms">Kafville se souvient de toi.</p>`,
       });
     }
 
-    const [personaName, personaText, personaIcon] = PERSONAS[data.persona] || PERSONAS.observateur;
+    const [personaName, personaText, personaIcon, personaColors] = PERSONAS[data.persona] || PERSONAS.observateur;
     add({
-      key: "persona", theme: "persona", duration: 8500,
-      html: `<p class="iw-lead iw-center">${words("Ton profil Immigré Prod de l'année")}</p>
-        <div class="iw-card-flip"><div class="iw-card"><div class="iw-card-back" aria-hidden="true"><img src="/assets/logos/immigre-production-logo.png" alt="" /></div><div class="iw-card-front"><span aria-hidden="true">${personaIcon}</span><strong>${esc(personaName)}</strong><p>${esc(personaText)}</p><small>${year} · ${esc(name)}</small></div></div></div>`,
+      key: "persona", theme: "persona", duration: 9000, burst: 2700, ambient: "sparkles",
+      html: `${aurora()}<p class="iw-lead iw-center">${words("Ton profil Immigré Prod de l'année")}</p>
+        <div class="iw-card-flip"><div class="iw-card" style="--p1:${personaColors[0]};--p2:${personaColors[1]};--p3:${personaColors[2]}"><div class="iw-card-back" aria-hidden="true"><img src="/assets/logos/immigre-production-logo.png" alt="" /></div><div class="iw-card-front"><span class="iw-card-icon" aria-hidden="true">${personaIcon}</span><strong>${esc(personaName)}</strong><p>${esc(personaText)}</p><small>${year} · ${esc(name)}</small><i class="iw-holo" aria-hidden="true"></i></div></div></div>`,
     });
 
     add({
-      key: "summary", theme: "summary", duration: 0,
-      html: `<div class="iw-summary">
-          <div class="iw-summary-card" id="iwSummaryCard">
+      key: "thanks", theme: "thanks", duration: 5200, ambient: "sparkles",
+      html: `${aurora()}<h2 class="iw-title iw-title-xl iw-center">${chars("Merci d'avoir", 200)}<br />${chars(`fait vibrer ${year}.`, 700)}</h2>
+        <p class="iw-sub iw-center iw-pop" style="--d:1900ms">On remet ça l'an prochain, ${esc(name)} ?</p>`,
+    });
+
+    add({
+      key: "summary", theme: "summary", duration: 0, burst: 400, ambient: "",
+      html: `${aurora()}<div class="iw-summary">
+          <div class="iw-summary-card">
+            <i class="iw-holo" aria-hidden="true"></i>
             <p class="iw-kicker">MON WRAP IMMIGRÉ PROD ${year}</p>
             <strong class="iw-summary-name">${esc(name)}</strong>
             <div class="iw-summary-grid">
@@ -327,8 +432,8 @@
             </div>
           </div>
           <div class="iw-summary-actions">
-            <button type="button" class="iw-share" data-iw-share>Partager mon Wrap</button>
-            <button type="button" class="iw-replay" data-iw-replay>Revoir</button>
+            <button type="button" class="iw-cta" data-iw-share><span>Partager mon Wrap</span></button>
+            <button type="button" class="iw-link" data-iw-replay>Revoir depuis le début</button>
           </div>
           <p class="iw-share-status" data-iw-share-status role="status"></p>
         </div>`,
@@ -337,10 +442,6 @@
   }
 
   // ---------- Image à partager (1080 × 1920, sans pochettes : elles viennent d'un autre site et bloqueraient l'export) ----------
-  function loadImage(src) {
-    return new Promise((resolve) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = () => resolve(null); image.src = src; });
-  }
-
   async function shareImage(data) {
     const canvas = document.createElement("canvas");
     canvas.width = 1080;
@@ -348,143 +449,315 @@
     const c = canvas.getContext("2d");
     const font = (size, weight = 900) => `${weight} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
     const gradient = c.createLinearGradient(0, 0, 1080, 1920);
-    gradient.addColorStop(0, "#ff6a3d");
-    gradient.addColorStop(.55, "#ff2fd0");
-    gradient.addColorStop(1, "#5b2bff");
+    gradient.addColorStop(0, "#ff4d2e");
+    gradient.addColorStop(.5, "#ff2fd0");
+    gradient.addColorStop(1, "#4b1fff");
     c.fillStyle = gradient;
     c.fillRect(0, 0, 1080, 1920);
-    c.globalAlpha = .18;
-    c.fillStyle = "#000";
-    c.beginPath(); c.arc(980, 260, 360, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.arc(80, 1720, 420, 0, Math.PI * 2); c.fill();
-    c.globalAlpha = 1;
+    const blob = (x, y, r, color) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+    blob(900, 300, 520, "rgba(255, 210, 63, .55)");
+    blob(120, 1500, 620, "rgba(47, 231, 255, .35)");
+    blob(700, 1100, 420, "rgba(20, 0, 30, .35)");
     const logo = await loadImage("/assets/logos/immigre-production-logo.png");
     if (logo) c.drawImage(logo, 90, 110, 120, 120);
     c.fillStyle = "#fff";
     c.font = font(40);
     c.fillText(`MON WRAP IMMIGRÉ PROD ${data.year}`, 240, 186);
-    c.font = font(120);
-    c.fillText(String(data.user?.name || "").slice(0, 16), 90, 400);
+    c.font = font(132);
+    c.fillText(String(data.user?.name || "").slice(0, 14), 86, 410);
     const top = (data.music.top || []).slice(0, 5);
     c.font = font(38, 800);
-    c.globalAlpha = .75;
-    c.fillText("MES SONS", 90, 520);
+    c.globalAlpha = .8;
+    c.fillText("MES SONS", 90, 530);
     c.globalAlpha = 1;
     top.forEach((track, index) => {
       c.font = font(64);
-      c.fillText(`${index + 1}`, 90, 610 + index * 104);
+      c.fillText(`${index + 1}`, 90, 620 + index * 104);
       c.font = font(54, 800);
       let title = String(track.title || "");
       while (c.measureText(title).width > 840 && title.length > 4) title = `${title.slice(0, -2)}…`;
-      c.fillText(title, 170, 610 + index * 104);
+      c.fillText(title, 170, 620 + index * 104);
     });
     const [personaName] = PERSONAS[data.persona] || PERSONAS.observateur;
     const rows = [["MINUTES", fmt(data.music.minutes)], ["PROFIL", personaName]];
     if (data.votes?.team) rows.push(["TEAM", data.votes.team === "keur" ? "Keur keur" : "Ouin ouin"]);
     if (data.kafpoints?.earned) rows.push(["KAFPOINTS", `${fmt(data.kafpoints.earned)} KP`]);
     rows.forEach(([label, value], index) => {
-      const y = 1200 + index * 150;
-      c.globalAlpha = .75; c.font = font(36, 800); c.fillText(label, 90, y); c.globalAlpha = 1;
+      const y = 1210 + index * 150;
+      c.globalAlpha = .8; c.font = font(36, 800); c.fillText(label, 90, y); c.globalAlpha = 1;
       c.font = font(76); c.fillText(value, 90, y + 84);
     });
     c.font = font(34, 700);
-    c.globalAlpha = .8;
-    c.fillText("immigreprod.pages.dev", 90, 1840);
+    c.globalAlpha = .85;
+    c.fillText("Ton Wrap t'attend dans Immigré App", 90, 1840);
     return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   }
 
-  // ---------- Lecteur d'histoires ----------
-  let root = null;
-
-  async function fetchWrap() {
-    if (demo) return demoData();
-    const response = await fetch(`/api/community?view=year-wrap&year=${wrapYear()}`, { credentials: "same-origin", cache: "no-store" });
-    if (response.status === 401) throw Object.assign(new Error("login"), { login: true });
-    if (!response.ok) throw new Error("unavailable");
-    return response.json();
+  // ---------- Effets en toile : confettis, ambiances, pluie de Kafpoints ----------
+  function createFx(canvas, quiet) {
+    const context = canvas.getContext("2d");
+    const ratioCap = weakDevice() ? 1.25 : 2;
+    const bits = [];
+    let ambient = "";
+    let frame = 0;
+    let paused = false;
+    let width = 0;
+    let height = 0;
+    let coin = null;
+    loadImage("/assets/icons/kafpoints.png").then((image) => { coin = image; });
+    const resize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, ratioCap);
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    };
+    const palette = ["#ff4d2e", "#ff2fd0", "#2fe7ff", "#ffd23f", "#b6ff3a", "#ffffff", "#8a5bff"];
+    const spawnAmbient = () => {
+      const base = { age: 0, kind: ambient, spin: (Math.random() - .5) * .04, r: Math.random() * 6.28 };
+      if (ambient === "coins") return { ...base, x: Math.random() * width, y: -30, vx: (Math.random() - .5) * .5, vy: 2.2 + Math.random() * 3, size: 20 + Math.random() * 20, life: 520 };
+      if (ambient === "notes") return { ...base, x: Math.random() * width, y: height + 20, vx: (Math.random() - .5) * .4, vy: -(.6 + Math.random() * 1.1), size: 16 + Math.random() * 14, life: 700, glyph: Math.random() < .5 ? "♪" : "♫", color: palette[Math.floor(Math.random() * palette.length)] };
+      if (ambient === "hearts") return { ...base, x: Math.random() * width, y: height + 20, vx: (Math.random() - .5) * .5, vy: -(.8 + Math.random() * 1.3), size: 14 + Math.random() * 20, life: 600, glyph: "♥", color: Math.random() < .7 ? "#ff2f6d" : "#ffffff" };
+      if (ambient === "embers") return { ...base, x: width / 2 + (Math.random() - .5) * width * .8, y: height + 10, vx: (Math.random() - .5) * .8, vy: -(1 + Math.random() * 2.2), size: 2 + Math.random() * 3, life: 360, color: Math.random() < .5 ? "#ffd23f" : "#ff6a3d" };
+      if (ambient === "stars") return { ...base, x: Math.random() * width, y: Math.random() * height * .7, vx: 0, vy: 0, size: .8 + Math.random() * 1.8, life: 240 + Math.random() * 200, twinkle: true, color: "#ffffff" };
+      return { ...base, x: Math.random() * width, y: Math.random() * height, vx: (Math.random() - .5) * .25, vy: -(.15 + Math.random() * .35), size: 1.2 + Math.random() * 2.6, life: 300 + Math.random() * 200, twinkle: true, color: "#ffffff" };
+    };
+    const targetAmbient = () => ({ coins: 30, notes: 16, hearts: 18, embers: 46, stars: 70, sparkles: 34 }[ambient] || 0) * (weakDevice() ? .6 : 1);
+    function draw() {
+      frame = 0;
+      if (paused) return;
+      context.clearRect(0, 0, width, height);
+      const ambientCount = bits.reduce((sum, bit) => sum + (bit.kind && bit.kind === ambient ? 1 : 0), 0);
+      if (ambient && ambientCount < targetAmbient() && Math.random() < .5) bits.push(spawnAmbient());
+      for (let i = bits.length - 1; i >= 0; i -= 1) {
+        const bit = bits[i];
+        bit.age += 1;
+        if (bit.kind === "confetti") { bit.vy += .2; bit.vx *= .985; bit.vy *= .995; }
+        bit.x += bit.vx;
+        bit.y += bit.vy;
+        bit.r += bit.spin;
+        const fadeIn = Math.min(1, bit.age / 18);
+        const fadeOut = Math.max(0, Math.min(1, (bit.life - bit.age) / 24));
+        let alpha = Math.min(fadeIn, fadeOut);
+        if (bit.twinkle) alpha *= .45 + .55 * Math.abs(Math.sin(bit.age * .05 + bit.r));
+        context.globalAlpha = alpha;
+        if (bit.kind === "confetti") {
+          context.save();
+          context.translate(bit.x, bit.y);
+          context.rotate(bit.r);
+          context.scale(1, Math.cos(bit.age * .2 + bit.r));
+          context.fillStyle = bit.color;
+          context.fillRect(-6, -3, 12, 6);
+          context.restore();
+        } else if (bit.kind === "coins") {
+          if (coin) {
+            const squash = Math.abs(Math.cos(bit.age * .06 + bit.r));
+            context.drawImage(coin, bit.x - (bit.size / 2) * squash, bit.y - bit.size / 2, bit.size * squash, bit.size);
+          }
+        } else if (bit.glyph) {
+          context.fillStyle = bit.color;
+          context.font = `900 ${bit.size}px system-ui, sans-serif`;
+          context.fillText(bit.glyph, bit.x + Math.sin(bit.age * .03 + bit.r) * 10, bit.y);
+        } else {
+          context.fillStyle = bit.color;
+          context.beginPath();
+          context.arc(bit.x, bit.y, bit.size, 0, Math.PI * 2);
+          context.fill();
+        }
+        if (bit.age > bit.life || bit.y > height + 60 || bit.y < -60) bits.splice(i, 1);
+      }
+      context.globalAlpha = 1;
+      if (bits.length || ambient) frame = requestAnimationFrame(draw);
+    }
+    const run = () => { if (!frame && !paused && !quiet) frame = requestAnimationFrame(draw); };
+    window.addEventListener("resize", resize);
+    resize();
+    return {
+      ambient(next) {
+        ambient = quiet ? "" : next || "";
+        // Les particules de l'écran précédent s'effacent vite au lieu de déborder sur le suivant.
+        bits.forEach((bit) => { if (bit.kind !== ambient) bit.life = Math.min(bit.life, bit.age + 22); });
+        run();
+      },
+      burst(x = width / 2, y = height * .55, count = 140) {
+        if (quiet) return;
+        const total = Math.round(count * (weakDevice() ? .6 : 1));
+        for (let i = 0; i < total; i += 1) {
+          const angle = -Math.PI / 2 + (Math.random() - .5) * 2.6;
+          const force = 7 + Math.random() * 11;
+          bits.push({ kind: "confetti", x, y, vx: Math.cos(angle) * force, vy: Math.sin(angle) * force, r: Math.random() * 6, spin: (Math.random() - .5) * .35, age: 0, life: 120 + Math.random() * 40, color: palette[i % palette.length] });
+        }
+        run();
+      },
+      pause(value) { paused = value; if (!value) run(); },
+      stop() { paused = true; cancelAnimationFrame(frame); window.removeEventListener("resize", resize); },
+    };
   }
 
+  // ---------- Écran « c'est dans l'appli » (navigateur, site web) ----------
+  function gateMarkup() {
+    const android = `<a class="iw-cta" href="${APK_URL}" download><span>Télécharger l'appli Android</span></a>`;
+    const ios = `<ol class="iw-steps"><li><b>1</b>Ouvre <strong>immigreprod.pages.dev/social-app</strong> dans <strong>Safari</strong></li><li><b>2</b>Touche <strong>Partager</strong> <span aria-hidden="true">⬆︎</span></li><li><b>3</b>Choisis <strong>Sur l'écran d'accueil</strong></li></ol><a class="iw-cta" href="/social-app/"><span>Ouvrir Immigré App</span></a>`;
+    const body = device === "android" ? android : device === "ios" ? ios
+      : `<div class="iw-gate-qr"><canvas data-iw-qr width="180" height="180" aria-label="QR code vers Immigré App"></canvas><p>Scanne avec ton téléphone.</p></div><div class="iw-gate-both"><div><small>ANDROID</small><a class="iw-link" href="${APK_URL}" download>Télécharger l'APK</a></div><div><small>IPHONE</small><span>Safari › Partager › Sur l'écran d'accueil</span></div></div>`;
+    return `<div class="iw-gate">
+        <div class="iw-gate-phone" aria-hidden="true"><span>${wrapYear()}</span><i></i></div>
+        <p class="iw-kicker">TON WRAP ${wrapYear()}</p>
+        <h2 class="iw-title">Le Wrap, ça se vit dans l'appli.</h2>
+        <p class="iw-sub">Pas d'appli, pas de Wrap. Installe Immigré App, c'est gratuit et ça prend trente secondes.</p>
+        ${body}
+      </div>`;
+  }
+  function paintQr(scope) {
+    const canvas = scope.querySelector("[data-iw-qr]");
+    if (canvas && window.ImmigreQRCode?.toCanvas) window.ImmigreQRCode.toCanvas(canvas, APP_URL, { width: 180, margin: 1, color: { dark: "#12060a", light: "#ffffff" } }).catch(() => {});
+  }
+  // Pour la page Wrapped du site : la même invitation, dans la page.
+  function renderGate(container) {
+    if (!container) return;
+    container.innerHTML = `<section class="iw-gate-page iw-theme-intro">${aurora()}${gateMarkup()}</section>`;
+    paintQr(container);
+  }
+
+  // ---------- Lecteur d'histoires ----------
+  let current = null;
+
   function open() {
-    if (root) return;
+    if (current) return;
     const quiet = reduced();
+    const appMode = inApp();
     const music = createMusic();
-    const pausedOthers = [...document.querySelectorAll("audio, video")].filter((media) => !media.paused);
+    // Le lecteur de l'appli (natif sur Android) se met en pause : le Wrap a sa propre bande-son.
+    if (appMode) {
+      try { window.ImmigreHub?.pause?.(); } catch {}
+    }
+    const pausedOthers = appMode ? [...document.querySelectorAll("audio, video")].filter((media) => !media.paused) : [];
     pausedOthers.forEach((media) => media.pause());
-    root = document.createElement("div");
-    root.className = `iw${quiet ? " is-quiet" : ""}`;
+    const root = document.createElement("div");
+    root.className = `iw${quiet ? " is-quiet" : ""}${weakDevice() ? " is-weak" : ""}`;
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-modal", "true");
     root.setAttribute("aria-label", "Ton Wrap Immigré Prod");
     root.innerHTML = `
-      <div class="iw-stage">
-        <div class="iw-bars-top" aria-hidden="true"></div>
-        <div class="iw-top">
-          <span class="iw-brand"><img src="/assets/logos/immigre-production-logo.png" alt="" />Wrap ${wrapYear()}</span>
-          <button type="button" class="iw-btn" data-iw-mute aria-label="Couper le son">${music.muted ? "🔇" : "🔊"}</button>
-          <button type="button" class="iw-btn" data-iw-close aria-label="Fermer">×</button>
-        </div>
-        <div class="iw-viewport" data-iw-viewport>
-          <section class="iw-slide iw-theme-loading is-in"><div class="iw-loader" aria-hidden="true"><span></span></div><p class="iw-lead iw-center">On rembobine ton année…</p></section>
-        </div>
+      <div class="iw-stage" data-iw-stage>
+        <div class="iw-viewport" data-iw-viewport></div>
         <canvas class="iw-fx" aria-hidden="true"></canvas>
-        <p class="iw-hint" aria-hidden="true">Touche à droite pour avancer · maintiens pour mettre en pause</p>
+        <div class="iw-chrome">
+          <div class="iw-bars-top" aria-hidden="true"></div>
+          <div class="iw-top">
+            <span class="iw-brand"><img src="/assets/logos/immigre-production-logo.png" alt="" /><span>Wrap ${wrapYear()}</span></span>
+            <button type="button" class="iw-btn" data-iw-mute aria-label="${music.muted ? "Remettre le son" : "Couper le son"}" hidden>${music.muted ? "🔇" : "🔊"}</button>
+            <button type="button" class="iw-btn iw-btn-close" data-iw-close aria-label="Fermer">×</button>
+          </div>
+        </div>
+        <div class="iw-paused-badge" aria-hidden="true">❚❚</div>
       </div>`;
     document.body.append(root);
     document.body.classList.add("iw-open");
+    const stage = root.querySelector("[data-iw-stage]");
     const viewport = root.querySelector("[data-iw-viewport]");
     const barsTop = root.querySelector(".iw-bars-top");
+    const muteButton = root.querySelector("[data-iw-mute]");
     const fx = createFx(root.querySelector(".iw-fx"), quiet);
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    const themeBefore = themeMeta?.getAttribute("content") || "";
 
     let slides = [];
-    let index = 0;
+    let index = -1;
     let elapsed = 0;
     let last = 0;
     let frame = 0;
     let paused = false;
     let data = null;
     let shareBlob = null;
+    let counters = [];
+    let timers = [];
+    let origin = null;
 
-    const close = () => {
-      if (!root) return;
+    const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
+    const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+    function close() {
+      if (!current) return;
+      current = null;
       cancelAnimationFrame(frame);
+      clearTimers();
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onVisibility);
       music.stop();
       fx.stop();
+      if (themeMeta && themeBefore) themeMeta.setAttribute("content", themeBefore);
       root.classList.add("is-leaving");
-      const node = root;
-      root = null;
       setTimeout(() => {
-        node.remove();
+        root.remove();
         document.body.classList.remove("iw-open");
         pausedOthers.forEach((media) => media.play?.().catch(() => {}));
-      }, quiet ? 0 : 320);
-    };
+      }, quiet ? 0 : 420);
+    }
+
+    // Un écran fixe (chargement, prêt, erreur, appli requise) : pas de barres, pas d'horloge.
+    function showStatic(markup, theme) {
+      const node = document.createElement("section");
+      node.className = `iw-slide iw-theme-${theme} is-current is-static`;
+      node.innerHTML = markup;
+      viewport.querySelectorAll(".iw-slide").forEach((old) => { old.classList.remove("is-current"); old.classList.add("is-out"); setTimeout(() => old.remove(), 500); });
+      viewport.append(node);
+      requestAnimationFrame(() => node.classList.add("is-in"));
+      return node;
+    }
 
     function renderBars() {
-      barsTop.innerHTML = slides.map((_, i) => `<i class="${i < index ? "is-done" : ""}"><b></b></i>`).join("");
+      barsTop.innerHTML = slides.map(() => "<i><b></b></i>").join("");
+    }
+    function paintBars() {
+      [...barsTop.children].forEach((bar, i) => {
+        bar.firstElementChild.style.transform = `scaleX(${i < index ? 1 : 0})`;
+      });
     }
 
-    function show(next) {
+    function show(next, direction = 1) {
       if (!slides.length) return;
-      index = Math.max(0, Math.min(slides.length - 1, next));
+      const target = Math.max(0, Math.min(slides.length - 1, next));
+      if (target === index && direction !== 0) return;
+      index = target;
       elapsed = 0;
+      clearTimers();
       const slide = slides[index];
-      viewport.innerHTML = `<section class="iw-slide iw-theme-${slide.theme}" data-key="${slide.key}">${slide.html}</section>`;
-      const node = viewport.firstElementChild;
-      renderBars();
-      requestAnimationFrame(() => node.classList.add("is-in"));
+      const node = document.createElement("section");
+      node.className = `iw-slide iw-theme-${slide.theme} is-current ${direction < 0 ? "from-back" : "from-front"}`;
+      node.dataset.key = slide.key;
+      // La révélation en cercle part de l'endroit touché (ou du bord droit quand l'écran avance tout seul).
+      const rect = viewport.getBoundingClientRect();
+      const ox = origin ? origin.x - rect.left : rect.width * .85;
+      const oy = origin ? origin.y - rect.top : rect.height * .5;
+      node.style.setProperty("--ox", `${Math.round(ox)}px`);
+      node.style.setProperty("--oy", `${Math.round(oy)}px`);
+      origin = null;
+      node.innerHTML = slide.html;
+      viewport.querySelectorAll(".iw-slide").forEach((old) => {
+        old.classList.remove("is-current");
+        old.classList.add(direction < 0 ? "is-out-back" : "is-out");
+        setTimeout(() => old.remove(), 700);
+      });
+      viewport.append(node);
+      counters = [...node.querySelectorAll("[data-count]")].map((element) => ({ element, target: Number(element.dataset.count) || 0, delay: Number(element.dataset.delay) || 300, shown: -1 }));
+      paintBars();
+      requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add("is-in")));
+      const style = getComputedStyle(node);
+      const bg = style.getPropertyValue("--bg").trim();
+      if (themeMeta && bg) themeMeta.setAttribute("content", bg);
       music.play(slide.music);
-      fx.mode(slide.coins ? "coins" : slide.key === "intro" || slide.key === "persona" ? "confetti" : "");
-      if (slide.key === "top1" || slide.key === "persona") haptic("success");
-      else haptic("light");
-      if (slide.key === "summary") prepareShare(node);
+      music.duck(Boolean(slide.duck));
+      fx.ambient(slide.ambient);
+      if (slide.burst) later(() => fx.burst(), quiet ? 0 : slide.burst);
+      if (slide.shake && !quiet) later(() => { stage.classList.remove("is-shake"); void stage.offsetWidth; stage.classList.add("is-shake"); haptic("heavy"); }, slide.shake);
+      haptic(["top1", "persona", "intro"].includes(slide.key) ? "success" : "light");
+      if (slide.key === "summary") prepareShare();
     }
 
-    async function prepareShare(node) {
-      const status = node.querySelector("[data-iw-share-status]");
+    async function prepareShare() {
       try { shareBlob = await shareImage(data); } catch { shareBlob = null; }
-      if (!shareBlob && status) status.textContent = "L'image n'a pas pu être préparée.";
     }
 
     async function share(node) {
@@ -496,183 +769,179 @@
         if (navigator.canShare?.({ files: [file] })) {
           await navigator.share({ files: [file], title: `Mon Wrap Immigré Prod ${data.year}`, text: "Mon année Immigré Prod 🔥" });
           if (status) status.textContent = "Partagé !";
+          haptic("success");
           return;
         }
       } catch (error) {
         if (error?.name === "AbortError") return;
       }
-      // Sans partage natif : l'image s'affiche, un appui long l'enregistre ; sur ordinateur elle se télécharge aussi.
+      // Sans partage natif : l'image s'affiche, un appui long l'enregistre.
       const url = URL.createObjectURL(shareBlob);
-      const card = node.querySelector("#iwSummaryCard");
-      if (card && !card.querySelector(".iw-share-image")) card.insertAdjacentHTML("beforeend", `<img class="iw-share-image" src="${url}" alt="Mon Wrap Immigré Prod ${data.year}" />`);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.name;
-      document.body.append(link);
-      link.click();
-      link.remove();
+      const card = node.querySelector(".iw-summary-card");
+      if (card && !node.querySelector(".iw-share-image")) card.insertAdjacentHTML("afterend", `<img class="iw-share-image" src="${url}" alt="Mon Wrap Immigré Prod ${data.year}" />`);
+      if (device === "desktop") {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = file.name;
+        document.body.append(link);
+        link.click();
+        link.remove();
+      }
       if (status) status.textContent = "Image prête : appui long dessus pour l'enregistrer.";
     }
 
-    // Compteurs et barre de progression suivent la même horloge : une pause fige tout.
+    // Une seule horloge pour la barre de progression et les compteurs : une pause fige tout.
     function tick(time) {
       frame = requestAnimationFrame(tick);
       const step = last ? Math.min(250, time - last) : 0;
       last = time;
-      if (!slides.length || paused) return;
+      if (index < 0 || paused) return;
       const slide = slides[index];
       elapsed += step;
-      const node = viewport.firstElementChild;
-      node?.querySelectorAll("[data-count]").forEach((element) => {
-        const target = Number(element.dataset.count) || 0;
-        const delay = Number(element.closest("[style*='--d']")?.style.getPropertyValue("--d").replace("ms", "")) || 300;
-        const t = quiet ? 1 : Math.max(0, Math.min(1, (elapsed - delay) / 1800));
-        const eased = t === 1 ? 1 : 1 - 2 ** (-10 * t);
-        element.textContent = fmt(target * eased);
-      });
+      for (const item of counters) {
+        const t = quiet ? 1 : Math.max(0, Math.min(1, (elapsed - item.delay) / 1700));
+        const value = Math.round(item.target * (t === 1 ? 1 : 1 - 2 ** (-10 * t)));
+        if (value !== item.shown) { item.shown = value; item.element.textContent = fmt(value); }
+      }
       const bar = barsTop.children[index]?.firstElementChild;
       if (slide.duration) {
-        if (bar) bar.style.width = `${Math.min(100, (elapsed / slide.duration) * 100)}%`;
+        if (bar) bar.style.transform = `scaleX(${Math.min(1, elapsed / slide.duration)})`;
         if (elapsed >= slide.duration) show(index + 1);
-      } else if (bar) bar.style.width = "100%";
+      } else if (bar) bar.style.transform = "scaleX(1)";
     }
 
     const setPaused = (value) => {
+      if (paused === value) return;
       paused = value;
-      root?.classList.toggle("is-paused", value);
+      root.classList.toggle("is-paused", value);
+      fx.pause(value);
       if (value) music.pause(); else music.resume();
     };
     const onKey = (event) => {
       if (event.key === "Escape") close();
-      else if (event.key === "ArrowRight") show(index + 1);
-      else if (event.key === "ArrowLeft") show(index - 1);
-      else if (event.key === " ") { event.preventDefault(); setPaused(!paused); }
+      else if (index >= 0 && event.key === "ArrowRight") show(index + 1, 1);
+      else if (index >= 0 && event.key === "ArrowLeft") show(index - 1, -1);
+      else if (index >= 0 && event.key === " ") { event.preventDefault(); setPaused(!paused); }
     };
-    const onVisibility = () => setPaused(document.hidden);
+    const onVisibility = () => { if (index >= 0) setPaused(document.hidden); };
     document.addEventListener("keydown", onKey);
     document.addEventListener("visibilitychange", onVisibility);
 
     root.querySelector("[data-iw-close]").addEventListener("click", close);
-    root.querySelector("[data-iw-mute]").addEventListener("click", (event) => {
+    muteButton.addEventListener("click", () => {
       const muted = music.toggleMute();
-      event.currentTarget.textContent = muted ? "🔇" : "🔊";
-      event.currentTarget.setAttribute("aria-label", muted ? "Remettre le son" : "Couper le son");
+      muteButton.textContent = muted ? "🔇" : "🔊";
+      muteButton.setAttribute("aria-label", muted ? "Remettre le son" : "Couper le son");
     });
 
-    // Gestes : toucher à droite = suivant, à gauche = précédent, maintenir = pause, glisser vers le bas = fermer.
+    // Gestes : toucher à droite = suivant, à gauche = précédent, glisser à gauche/droite = pareil,
+    // maintenir = pause (tout se fige), tirer vers le bas = l'écran suit le doigt puis se ferme.
     let press = null;
     viewport.addEventListener("pointerdown", (event) => {
-      if (event.target.closest("button, a")) return;
-      press = { x: event.clientX, y: event.clientY, at: performance.now(), held: false };
-      press.timer = setTimeout(() => { if (press) { press.held = true; setPaused(true); } }, 220);
+      if (event.target.closest("button, a, canvas[data-iw-qr]")) return;
+      press = { x: event.clientX, y: event.clientY, at: performance.now(), held: false, drag: "" };
+      press.timer = setTimeout(() => { if (press && !press.drag) { press.held = true; setPaused(true); } }, 200);
     });
     viewport.addEventListener("pointermove", (event) => {
-      if (press && event.clientY - press.y > 110) { clearTimeout(press.timer); press = null; close(); }
+      if (!press) return;
+      const dx = event.clientX - press.x;
+      const dy = event.clientY - press.y;
+      if (!press.drag && Math.hypot(dx, dy) > 12) {
+        press.drag = Math.abs(dy) > Math.abs(dx) && dy > 0 ? "down" : Math.abs(dx) > Math.abs(dy) ? "side" : "none";
+        clearTimeout(press.timer);
+        if (press.held) { press.held = false; setPaused(false); }
+        if (press.drag === "down") { stage.classList.add("is-dragging"); setPaused(true); }
+      }
+      if (press.drag === "down") {
+        const pull = Math.max(0, dy);
+        stage.style.transform = `translate3d(0, ${pull * .85}px, 0) scale(${1 - Math.min(.12, pull / 2600)})`;
+        stage.style.borderRadius = `${Math.min(28, pull / 6)}px`;
+        root.style.setProperty("--drag", String(Math.min(1, pull / 400)));
+      }
     });
     const release = (event) => {
       if (!press) return;
       clearTimeout(press.timer);
-      const { held, x } = press;
+      const { held, x, y, drag } = press;
+      const dx = event.clientX - x;
+      const dy = event.clientY - y;
       press = null;
+      if (drag === "down") {
+        stage.classList.remove("is-dragging");
+        if (dy > 130 && event.type !== "pointercancel") { stage.classList.add("is-dismissing"); close(); return; }
+        stage.style.transform = "";
+        stage.style.borderRadius = "";
+        root.style.removeProperty("--drag");
+        setPaused(false);
+        return;
+      }
       if (held) { setPaused(false); return; }
-      if (event.type === "pointercancel" || !slides.length) return;
+      if (event.type === "pointercancel" || index < 0) return;
+      if (drag === "side") {
+        if (Math.abs(dx) > 50) show(index + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+        return;
+      }
+      if (drag) return;
       const rect = viewport.getBoundingClientRect();
-      show(x - rect.left < rect.width * .32 ? index - 1 : index + 1);
+      const back = x - rect.left < rect.width * .3;
+      origin = { x: event.clientX, y: event.clientY };
+      show(index + (back ? -1 : 1), back ? -1 : 1);
     };
     viewport.addEventListener("pointerup", release);
     viewport.addEventListener("pointercancel", release);
     viewport.addEventListener("click", (event) => {
-      const node = viewport.firstElementChild;
+      const node = event.target.closest(".iw-slide");
       if (event.target.closest("[data-iw-share]")) share(node);
-      if (event.target.closest("[data-iw-replay]")) show(0);
+      if (event.target.closest("[data-iw-replay]")) show(0, -1);
+      if (event.target.closest("[data-iw-start]")) start();
+      if (event.target.closest("[data-iw-login]")) { close(); document.querySelector('[data-open-auth="login"]')?.click(); }
     });
 
+    function start() {
+      if (!data || index >= 0) return;
+      music.begin();
+      muteButton.hidden = false;
+      renderBars();
+      root.classList.add("is-playing");
+      show(0, 1);
+    }
+
+    current = { close };
     frame = requestAnimationFrame(tick);
+
+    if (!appMode) {
+      const node = showStatic(gateMarkup(), "gate");
+      paintQr(node);
+      return;
+    }
+
+    showStatic(`${aurora()}<div class="iw-loader" aria-hidden="true"><span></span><i></i></div><p class="iw-lead iw-center">${words("On rembobine ton année…")}</p>`, "loading");
     const startedAt = performance.now();
-    fetchWrap().then((payload) => {
+    fetchWrap().then(async (payload) => {
       data = payload;
       slides = buildSlides(payload);
-      // Laisse le rembobinage tourner au moins un instant : l'entrée en scène compte.
-      setTimeout(() => { if (root) show(0); }, Math.max(0, (quiet ? 0 : 1300) - (performance.now() - startedAt)));
+      const top = payload.music?.top || [];
+      music.prepare(top[0]);
+      // Pochettes et images décodées d'avance : rien n'apparaît en retard pendant les histoires.
+      const images = [...top.map((track) => track.artwork), payload.music?.firstTrack?.artwork, payload.kommu?.topTrack?.artwork, "/assets/logos/immigre-production-logo.png", "/assets/daily-vote/keur-keur-160.webp", "/assets/daily-vote/ouin-ouin-160.webp"].filter(Boolean);
+      await Promise.race([Promise.all([...new Set(images)].map(loadImage)), timeout(2500)]);
+      await timeout(Math.max(0, (quiet ? 0 : 1400) - (performance.now() - startedAt)));
+      if (current?.close !== close) return;
+      const covers = top.slice(0, 3).map((track, i) => `<span class="iw-fan-${i}">${cover(track)}</span>`).join("");
+      showStatic(`${aurora()}
+        <div class="iw-fan" aria-hidden="true">${covers}</div>
+        <p class="iw-kicker iw-pop" style="--d:200ms">${esc(payload.user?.name || "")}</p>
+        <h2 class="iw-title iw-title-xl">${chars(`Ton ${payload.year}`, 300)}<br />${chars("est prêt.", 650)}</h2>
+        <p class="iw-sub iw-pop" style="--d:1200ms">Monte le son. Touche pour avancer, maintiens pour faire pause.</p>
+        <button type="button" class="iw-cta iw-start iw-pop" style="--d:1500ms" data-iw-start><span>Lancer mon Wrap</span><i aria-hidden="true">▶</i></button>`, "ready");
+      haptic("success");
     }).catch((error) => {
-      if (!root) return;
-      viewport.innerHTML = error.login
-        ? `<section class="iw-slide iw-theme-intro is-in">${shapes("intro")}<h2 class="iw-title">Ton Wrap t'attend.</h2><p class="iw-sub">Konnecte-toi pour découvrir ton année Immigré Prod.</p><button type="button" class="iw-share" data-iw-login>Se konnecter</button></section>`
-        : `<section class="iw-slide iw-theme-minutes is-in"><h2 class="iw-title">Pas de Wrap pour l'instant.</h2><p class="iw-sub">Le serveur ne répond pas. Réessaie dans un moment.</p></section>`;
-      viewport.querySelector("[data-iw-login]")?.addEventListener("click", () => {
-        close();
-        document.querySelector('[data-open-auth="login"]')?.click();
-      });
+      if (!error?.login) console.warn("[wrap]", error);
+      if (current?.close !== close) return;
+      showStatic(error.login
+        ? `${aurora()}<h2 class="iw-title iw-title-xl">${chars("Ton Wrap", 100)}<br />${chars("t'attend.", 400)}</h2><p class="iw-sub iw-pop" style="--d:900ms">Konnecte-toi pour découvrir ton année Immigré Prod.</p><button type="button" class="iw-cta iw-pop" style="--d:1200ms" data-iw-login><span>Se konnecter</span></button>`
+        : `${aurora()}<h2 class="iw-title">Pas de Wrap pour l'instant.</h2><p class="iw-sub">Le serveur ne répond pas. Réessaie dans un moment.</p>`, error.login ? "ready" : "minutes");
     });
-  }
-
-  // ---------- Effets : confettis et pluie de Kafpoints ----------
-  function createFx(canvas, quiet) {
-    const context = canvas.getContext("2d");
-    const bits = [];
-    let kind = "";
-    let frame = 0;
-    let coin = null;
-    loadImage("/assets/icons/kafpoints.png").then((image) => { coin = image; });
-    const resize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = canvas.clientWidth * ratio;
-      canvas.height = canvas.clientHeight * ratio;
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    };
-    const colors = ["#ff6a3d", "#ff2fd0", "#2fe7ff", "#ffd66f", "#c6ff3a", "#ffffff"];
-    function burst() {
-      const width = canvas.clientWidth;
-      for (let i = 0; i < 110; i += 1) {
-        const angle = -Math.PI / 2 + (Math.random() - .5) * 2.2;
-        const force = 7 + Math.random() * 9;
-        bits.push({ x: width / 2, y: canvas.clientHeight * .62, vx: Math.cos(angle) * force, vy: Math.sin(angle) * force, r: Math.random() * 6, spin: (Math.random() - .5) * .3, age: 0, life: 90, color: colors[i % colors.length], coin: false });
-      }
-    }
-    function draw() {
-      frame = requestAnimationFrame(draw);
-      const width = canvas.clientWidth;
-      const height = canvas.clientHeight;
-      context.clearRect(0, 0, width, height);
-      if (kind === "coins" && bits.length < 34 && Math.random() < .35) {
-        bits.push({ x: Math.random() * width, y: -30, vx: (Math.random() - .5) * .6, vy: 2 + Math.random() * 3, r: Math.random() * 6, spin: (Math.random() - .5) * .1, age: 0, life: 400, coin: true, size: 18 + Math.random() * 18 });
-      }
-      for (let i = bits.length - 1; i >= 0; i -= 1) {
-        const bit = bits[i];
-        bit.age += 1;
-        if (!bit.coin) { bit.vy += .22; bit.vx *= .985; }
-        bit.x += bit.vx;
-        bit.y += bit.vy;
-        bit.r += bit.spin;
-        context.save();
-        context.translate(bit.x, bit.y);
-        context.rotate(bit.r);
-        context.globalAlpha = bit.coin ? Math.max(0, Math.min(1, (bit.life - bit.age) / 14)) : Math.max(0, 1 - bit.age / bit.life);
-        if (bit.coin && coin) {
-          const squash = Math.abs(Math.cos(bit.age * .06));
-          context.drawImage(coin, -bit.size / 2 * squash, -bit.size / 2, bit.size * squash, bit.size);
-        } else if (!bit.coin) {
-          context.fillStyle = bit.color;
-          context.fillRect(-5, -2.5, 10, 5);
-        }
-        context.restore();
-        if (bit.age > bit.life || bit.y > height + 40) bits.splice(i, 1);
-      }
-      if (!bits.length && !kind) { cancelAnimationFrame(frame); frame = 0; context.clearRect(0, 0, width, height); }
-    }
-    window.addEventListener("resize", resize);
-    resize();
-    return {
-      mode(next) {
-        if (quiet) return;
-        kind = next === "coins" ? "coins" : "";
-        // Les pièces d'un écran précédent s'effacent vite au lieu de pleuvoir sur le suivant.
-        if (!kind) bits.forEach((bit) => { if (bit.coin) bit.life = Math.min(bit.life, bit.age + 14); });
-        if (next === "confetti") setTimeout(burst, 900);
-        if (!frame) frame = requestAnimationFrame(draw);
-      },
-      stop() { cancelAnimationFrame(frame); window.removeEventListener("resize", resize); },
-    };
   }
 
   // ---------- Points d'entrée ----------
@@ -684,7 +953,7 @@
       teaser.type = "button";
       teaser.className = "iw-teaser";
       teaser.setAttribute("data-iw-open", "");
-      teaser.innerHTML = `<span class="iw-teaser-year" aria-hidden="true">${year}</span><span class="iw-teaser-copy"><small>C'EST L'HEURE DU BILAN</small><strong>Ton Wrap Immigré Prod</strong><em>Ton année en sons, en posts et en Kafpoints.</em></span><b aria-hidden="true">▶</b>`;
+      teaser.innerHTML = `<span class="iw-teaser-glow" aria-hidden="true"></span><span class="iw-teaser-year" aria-hidden="true">${year}</span><span class="iw-teaser-copy"><small>C'EST L'HEURE DU BILAN</small><strong>Ton Wrap Immigré Prod</strong><em>Ton année en sons, en posts et en Kafpoints.</em></span><b aria-hidden="true">▶</b>`;
       const anchor = dashboard.querySelector(".kafmonde-teaser") || dashboard.querySelector(".hub-preview-hero");
       anchor?.after(teaser);
     }
@@ -692,13 +961,15 @@
     if (heading && !heading.querySelector(".iw-profile-button")) {
       heading.insertAdjacentHTML("beforeend", `<button type="button" class="iw-profile-button" data-iw-open>Mon Wrap ${year}</button>`);
     }
+    // Préchargement discret quelques secondes après l'ouverture de l'appli.
+    if (inSeason() && inApp() && dashboard) setTimeout(() => fetchWrap().catch(() => {}), 5000);
   }
 
   document.addEventListener("click", (event) => {
     if (event.target.closest?.("[data-iw-open]")) { event.preventDefault(); open(); }
   });
 
-  window.ImmigreWrap = { open, year: wrapYear, shareImage, demoData };
+  window.ImmigreWrap = { open, close: () => current?.close(), isOpen: () => Boolean(current), year: wrapYear, inApp, renderGate, shareImage, demoData };
   const boot = () => {
     addEntries();
     if (params.get("wrap") === "1" || demo) setTimeout(open, 600);
