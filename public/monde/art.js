@@ -2847,7 +2847,9 @@
     const squashX = 1 / Math.sqrt(stretch);
 
     const phase = pose === "climb" ? anim.climb : anim.walk;
-    let bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? [Math.abs(Math.sin(beat / 2)) * 5, [0, 2, 0, 2][tick], Math.abs(Math.sin(beat / 2)) * 2.5, pump * 7][dn] : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * clamp(speed, 0, 1) : 0;
+    // L'ampleur du pas : jusqu'à 1 en marchant, au-delà en courant (le pas s'allonge, le corps rebondit plus).
+    const stride = clamp(speed, 0, 1.6);
+    let bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? [Math.abs(Math.sin(beat / 2)) * 5, [0, 2, 0, 2][tick], Math.abs(Math.sin(beat / 2)) * 2.5, pump * 7][dn] : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * stride : 0;
     // En grimpant, on est vu de dos et on se dandine d'une prise à l'autre.
     const back = pose === "climb";
     if (still) bob = 0;
@@ -2857,7 +2859,7 @@
       : pose === "slide" ? -Math.sign(body.vx) * 0.22
       : pose === "dance" ? [Math.sin(beat / 2) * 0.17, [0, -0.07, 0, 0.07][tick], Math.sin(beat / 2) * 0.24, Math.sin(beat) * 0.03][dn]
       : still ? 0
-      : clamp(body.vx / 250, -1, 1) * 0.09 + (person.tier ? body.d * [0, 0.16, 0.36, 0.55][person.tier] + Math.sin(time * 1.7) * 0.04 * person.tier + (person.tier === 3 ? Math.sin(time * 23) * 0.02 : 0) : 0);
+      : clamp(body.vx / 250, -1.6, 1.6) * 0.09 + (grounded ? Math.sin(phase) * 0.035 * clamp(speed, 0, 1) : 0) + (person.tier ? body.d * [0, 0.16, 0.36, 0.55][person.tier] + Math.sin(time * 1.7) * 0.04 * person.tier + (person.tier === 3 ? Math.sin(time * 23) * 0.02 : 0) : 0);
 
     let emote = person.emote && now < person.emote.until ? person.emote.e : -1;
     const emoteAge = person.emote ? (now - person.emote.at) / 1000 : 0;
@@ -2937,9 +2939,11 @@
       else if (pose === "dance" && dn === 3) { fx = side * 8; lift = 0; }
       else if (pose === "dance") { fx = side * 9 + Math.sin(beat / 2) * (dn === 2 ? 6 : 4); lift = Math.max(0, Math.sin(beat / 2 + other)) * (dn === 2 ? 4 : 7); }
       else {
+        // Au sol, les pieds alternent ; en l'air, ils se replient en montant et se tendent vers le sol en retombant.
         const swing = grounded ? Math.sin(phase + other) : 0;
-        lift = grounded ? Math.max(0, Math.cos(phase + other)) * 4 * clamp(speed, 0, 1) : 3;
-        fx = side * 8 + swing * 6 * clamp(speed, 0, 1) + (grounded ? 0 : side * -2);
+        const rising = !grounded && body.vy < 0;
+        lift = grounded ? Math.max(0, Math.cos(phase + other)) * 4 * stride : rising ? 3.8 : 0.8;
+        fx = side * 8 + swing * 6 * stride + (grounded ? 0 : side * (rising ? -1.5 : 1));
       }
       fx *= rig.footX / 8;
       ctx.beginPath();
