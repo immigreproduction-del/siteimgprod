@@ -386,8 +386,30 @@
     const center = below(width / 2 - 4);
     const chute = tube(center, width);
     paint(ctx, chute, { fill: "#5fd0ff", dark: "rgba(10, 70, 140, .45)", light: "rgba(230, 250, 255, .7)", shadow: [0, 4], shine: [0, 2], line: 0 });
-    stroke(ctx, below(width - 9), { width: 4, color: "#ff5c8a" });
+    // Le creux de la glissière (là où l'on glisse, plus sombre), le rebord du dessous qui prend la lumière,
+    // et le double liseré rose et blanc.
+    stroke(ctx, below(width / 2 - 3), { width: width * 0.42, color: "rgba(10, 80, 150, .2)" });
+    stroke(ctx, below(width / 2 + 1), { width: 3, color: "rgba(10, 80, 150, .22)" });
+    stroke(ctx, below(width - 6.5), { width: 2.4, color: "rgba(230, 250, 255, .55)" });
+    stroke(ctx, below(width - 10), { width: 4, color: "#ff5c8a" });
+    stroke(ctx, below(width - 12.6), { width: 1.4, color: "rgba(255, 245, 250, .85)" });
     paint(ctx, chute, { line: 2.8 });
+    // Les rivets des tronçons, sur le rebord du dessous.
+    const rim = below(width - 6.5);
+    ctx.save();
+    for (let i = 6; i < rim.length - 3; i += 7) {
+      for (const k of [-1, 1]) {
+        const [x, y] = rim[Math.max(0, Math.min(rim.length - 1, i + k))];
+        ctx.beginPath();
+        ctx.arc(x, y, 1.6, 0, TAU);
+        ctx.fillStyle = "#e8f2fb";
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
     // Jointures des tronçons et reflet du rebord.
     ctx.save();
     ctx.lineCap = "round";

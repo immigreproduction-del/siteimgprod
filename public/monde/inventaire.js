@@ -56,44 +56,164 @@
     c.stroke();
   };
   const shine = (c, x, y, w, h) => { c.fillStyle = "rgba(255, 255, 255, .6)"; c.fill(rr(x, y, w, h, Math.min(w, h) / 2)); };
+  // Du volume : la forme peinte, puis la lumière (en haut à gauche) et l'ombre (en bas à droite) posées dedans, et le
+  // contour par-dessus. (x, y, r) : le milieu de la forme et sa taille, à peu près.
+  const vol = (c, path, color, x, y, r, width = 2.6, dark = 0.3) => {
+    c.fillStyle = color;
+    c.fill(path);
+    c.save();
+    c.clip(path);
+    const g = c.createRadialGradient(x - r * 0.42, y - r * 0.48, r * 0.05, x, y, r * 1.18);
+    g.addColorStop(0, "rgba(255, 255, 255, .42)");
+    g.addColorStop(0.42, "rgba(255, 255, 255, 0)");
+    g.addColorStop(0.72, "rgba(60, 20, 50, 0)");
+    g.addColorStop(1, `rgba(60, 20, 50, ${dark})`);
+    c.fillStyle = g;
+    c.fillRect(-64, -64, 192, 192);
+    c.restore();
+    c.lineWidth = width;
+    c.strokeStyle = INK;
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    c.stroke(path);
+  };
+  // Un reflet en virgule, comme sur une vitre ou un fruit verni.
+  const gloss = (c, x, y, w, h, a = -0.5) => {
+    c.save();
+    c.translate(x, y);
+    c.rotate(a);
+    c.fillStyle = "rgba(255, 255, 255, .78)";
+    c.beginPath();
+    c.ellipse(0, 0, w, h, 0, 0, TAU);
+    c.fill();
+    c.beginPath();
+    c.arc(w * 0.2, h + 2.6, Math.min(w, h) * 0.45, 0, TAU);
+    c.fill();
+    c.restore();
+  };
+  // Une forme à bord ondulé (une feuille de salade, un biscuit) : n bosses autour de (x, y).
+  const frill = (x, y, rx, ry, n, depth, phase = 0) => {
+    const p = new Path2D();
+    for (let i = 0; i <= n * 6; i += 1) {
+      const a = (i / (n * 6)) * TAU + phase;
+      const k = 1 - depth * (0.5 - 0.5 * Math.cos(i * TAU / 6));
+      if (i) p.lineTo(x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k); else p.moveTo(x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k);
+    }
+    p.closePath();
+    return p;
+  };
 
   const bottle = ({ body, cap, label, big = false }) => (c) => {
-    if (big) {
-      paint(c, rr(23, 3, 18, 15, 3), body);
-      paint(c, rr(12, 15, 40, 46, 12), body);
-      paint(c, rr(22, 0, 20, 8, 2), cap);
-      paint(c, rr(12, 32, 40, 16, 2), label, 2.2);
-      shine(c, 17, 20, 5, 30);
-    } else {
-      paint(c, rr(26, 5, 12, 18, 3), body);
-      paint(c, rr(19, 18, 26, 42, 9), body);
-      paint(c, rr(25, 2, 14, 8, 2), cap);
-      paint(c, rr(19, 33, 26, 15, 2), label, 2.2);
-      shine(c, 23, 22, 4, 28);
-    }
+    const [x0, w, top, neck, nw] = big ? [12, 40, 15, 3, 18] : [19, 26, 18, 5, 12];
+    const shape = new Path2D();
+    shape.moveTo(32 - nw / 2, neck + 3);
+    shape.lineTo(32 - nw / 2, top - 1);
+    shape.bezierCurveTo(32 - nw / 2, top + 4, x0, top + 2, x0, top + 10);
+    shape.lineTo(x0, 56);
+    shape.quadraticCurveTo(x0, 60, x0 + 4, 60);
+    shape.lineTo(x0 + w - 4, 60);
+    shape.quadraticCurveTo(x0 + w, 60, x0 + w, 56);
+    shape.lineTo(x0 + w, top + 10);
+    shape.bezierCurveTo(x0 + w, top + 2, 32 + nw / 2, top + 4, 32 + nw / 2, top - 1);
+    shape.lineTo(32 + nw / 2, neck + 3);
+    shape.closePath();
+    vol(c, shape, body, 32, 38, 24, 2.6, 0.22);
+    // Le fond plus clair (la lumière qui traverse), et les cerclages du plastique.
+    c.save();
+    c.clip(shape);
+    c.fillStyle = "rgba(255, 255, 255, .22)";
+    c.fillRect(x0, 51, w, 10);
+    c.restore();
+    line(c, [[x0 + 2, 51], [x0 + w - 2, 51]], "rgba(42, 29, 51, .35)", 1.4);
+    line(c, [[x0 + 2, top + 12], [x0 + w - 2, top + 12]], "rgba(42, 29, 51, .3)", 1.4);
+    // L'étiquette, avec sa petite vague dessinée.
+    const lab = rr(x0, big ? 30 : 32, w, big ? 17 : 15, 1.5);
+    vol(c, lab, label, 32, 38, 16, 2.2, 0.18);
+    c.save();
+    c.clip(lab);
+    line(c, [[x0 + 3, big ? 40 : 41], [x0 + w * 0.3, big ? 36 : 37.5], [x0 + w * 0.55, big ? 40 : 41], [x0 + w - 3, big ? 35.5 : 37]], body, 2.6);
+    c.restore();
+    // Le bouchon strié.
+    const capX = 32 - (nw + 2) / 2;
+    vol(c, rr(capX, 0, nw + 2, neck + 4, 2), cap, 32, 3, 8, 2.4, 0.35);
+    for (let x = capX + 3; x < capX + nw; x += 3) line(c, [[x, 2], [x, neck + 2]], "rgba(0, 0, 0, .22)", 1);
+    gloss(c, x0 + 5, top + 18, 1.6, 7, 0);
   };
   const can = ({ body, band, text = "#fff" }) => (c) => {
-    paint(c, rr(18, 9, 28, 48, 6), body);
-    paint(c, ell(32, 10, 14, 4.5), "#d9dde6", 2.2);
-    paint(c, rr(18, 28, 28, 12, 1), band, 2.2);
+    const shape = new Path2D();
+    shape.moveTo(19, 12);
+    shape.lineTo(19, 53);
+    shape.quadraticCurveTo(19, 57, 23, 57.5);
+    shape.lineTo(41, 57.5);
+    shape.quadraticCurveTo(45, 57, 45, 53);
+    shape.lineTo(45, 12);
+    shape.closePath();
+    vol(c, shape, body, 32, 34, 22, 2.6, 0.3);
+    // Les reflets verticaux du métal.
+    c.save();
+    c.clip(shape);
+    c.fillStyle = "rgba(255, 255, 255, .35)";
+    c.fillRect(22, 10, 3, 48);
+    c.fillStyle = "rgba(0, 0, 0, .14)";
+    c.fillRect(39, 10, 6, 48);
+    c.restore();
+    vol(c, rr(19, 27, 26, 13, 1), band, 32, 33, 14, 2.2, 0.2);
     c.fillStyle = text;
     c.beginPath();
-    c.arc(32, 34, 3, 0, TAU);
+    c.arc(32, 33.5, 3.4, 0, TAU);
     c.fill();
-    shine(c, 22, 14, 4, 36);
+    c.fillStyle = body;
+    c.beginPath();
+    c.arc(32, 33.5, 1.5, 0, TAU);
+    c.fill();
+    // Le dessus en alu, son bord roulé et la languette.
+    paint(c, ell(32, 11, 13, 4.5), "#d9dde6", 2.2);
+    paint(c, ell(32, 11.5, 9.5, 2.8), "#bcc3cf", 1.4);
+    paint(c, rr(29, 9, 7, 3.6, 1.8), "#eef1f6", 1.4);
+    gloss(c, 23.5, 24, 1.2, 6, 0);
   };
   const carton = ({ body, dot }) => (c) => {
-    paint(c, poly([[16, 20], [24, 7], [40, 7], [48, 20]]), "#f4ede0");
-    paint(c, rr(16, 18, 32, 42, 3), body);
-    paint(c, circle(32, 40, 9), dot, 2.2);
-    paint(c, circle(32, 40, 4), "#fff", 1.8);
-    shine(c, 20, 24, 4, 30);
+    // Le toit du carton (pignon plié), la soudure en haut, la face de devant et le côté dans l'ombre.
+    paint(c, rr(25, 3, 14, 5, 1), "#f4ede0", 2);
+    vol(c, poly([[16, 20], [24, 7], [40, 7], [48, 20]]), "#f4ede0", 32, 13, 14, 2.6, 0.2);
+    line(c, [[32, 7], [32, 20]], "rgba(42, 29, 51, .35)", 1.4);
+    vol(c, rr(16, 18, 32, 42, 3), body, 30, 38, 26, 2.6, 0.2);
+    c.save();
+    c.clip(rr(16, 18, 32, 42, 3));
+    c.fillStyle = "rgba(60, 40, 90, .12)";
+    c.fillRect(40, 18, 10, 44);
+    c.fillStyle = dot;
+    c.beginPath();
+    c.moveTo(16, 54);
+    c.quadraticCurveTo(26, 49, 34, 54);
+    c.quadraticCurveTo(42, 59, 48, 53);
+    c.lineTo(48, 62);
+    c.lineTo(16, 62);
+    c.fill();
+    c.restore();
+    paint(c, rr(16, 18, 32, 42, 3), "rgba(0,0,0,0)");
+    paint(c, circle(32, 37, 9), dot, 2.2);
+    paint(c, circle(32, 37, 4), "#fff", 1.8);
+    gloss(c, 20.5, 28, 1.4, 6, 0);
   };
   const jar = ({ inside, lid }) => (c) => {
-    paint(c, rr(15, 17, 34, 42, 9), "#e5f4ff");
-    paint(c, rr(18, 27, 28, 29, 6), inside, 2);
-    paint(c, rr(18, 8, 28, 11, 3), lid);
-    shine(c, 20, 21, 4, 32);
+    const glass = rr(15, 17, 34, 42, 9);
+    paint(c, glass, "#e5f4ff");
+    vol(c, rr(18, 27, 28, 29, 6), inside, 30, 40, 18, 2, 0.28);
+    // Des morceaux dans la compote, vus à travers le verre.
+    for (const [x, y] of [[24, 38], [36, 44], [30, 50], [40, 34]]) paint(c, ell(x, y, 2.2, 1.6), "rgba(255, 230, 170, .85)", 0.8);
+    c.save();
+    c.clip(glass);
+    c.fillStyle = "rgba(200, 230, 255, .25)";
+    c.fillRect(15, 17, 34, 42);
+    c.restore();
+    paint(c, glass, "rgba(0,0,0,0)");
+    vol(c, rr(18, 8, 28, 11, 3), lid, 32, 12, 14, 2.6, 0.3);
+    for (let x = 22; x < 44; x += 4) line(c, [[x, 10], [x, 17]], "rgba(0, 0, 0, .2)", 1.2);
+    // L'étiquette ronde, à petits carreaux.
+    paint(c, ell(32, 41, 9, 6), "#fff8ec", 1.8);
+    line(c, [[26, 41], [38, 41]], "#ee3b2f", 1.4);
+    gloss(c, 19.5, 30, 1.5, 7, 0);
   };
   const bag = ({ body, accent }) => (c) => {
     const p = new Path2D();
@@ -102,26 +222,59 @@
     p.lineTo(52, 56);
     for (let i = 6; i > 0; i -= 1) p.lineTo(12 + i * 8 - 4, 60), p.lineTo(12 + (i - 1) * 8, 56);
     p.closePath();
-    paint(c, p, body);
+    vol(c, p, body, 30, 32, 28, 2.6, 0.3);
+    // Les soudures du haut et du bas, et les plis du sachet gonflé.
+    line(c, [[13, 15], [51, 15]], "rgba(42, 29, 51, .4)", 1.4);
+    line(c, [[13, 53], [51, 53]], "rgba(42, 29, 51, .4)", 1.4);
+    line(c, [[16, 18], [19, 24]], "rgba(255, 255, 255, .5)", 1.6);
+    line(c, [[47, 48], [44, 51]], "rgba(0, 0, 0, .2)", 1.6);
     paint(c, ell(32, 34, 14, 13), accent, 2.2);
-    paint(c, circle(32, 34, 6), "#ffe27a", 2);
-    shine(c, 17, 16, 4, 36);
+    paint(c, ell(32, 34, 10.5, 9.5), shadeHex(accent, 0.25), 1.2);
+    // Une chips ondulée, posée sur le rond.
+    const chip = frill(32, 35, 8, 6, 5, 0.12, 0.3);
+    vol(c, chip, "#ffe27a", 32, 35, 8, 1.8, 0.35);
+    line(c, [[27, 34], [30, 32], [33, 35], [36, 33]], "rgba(200, 130, 20, .7)", 1.2);
+    gloss(c, 17, 22, 1.5, 7, 0.1);
   };
   const tin = ({ label }) => (c) => {
-    paint(c, rr(14, 14, 36, 42, 5), "#cfd5df");
-    paint(c, rr(14, 24, 36, 22, 1), label, 2.2);
+    vol(c, rr(14, 14, 36, 42, 5), "#cfd5df", 30, 34, 26, 2.6, 0.3);
+    // Les cerclages du métal, en haut et en bas.
+    for (const y of [19, 50]) line(c, [[15, y], [49, y]], "rgba(42, 29, 51, .3)", 1.3);
+    vol(c, rr(14, 24, 36, 22, 1), label, 30, 34, 22, 2.2, 0.25);
+    // Le dessin des haricots, dans leur sauce.
+    paint(c, ell(32, 36, 9, 6), "#ffb347", 1.6);
+    for (const [x, y, a] of [[28, 35, 0.4], [33, 38, -0.3], [36, 34, 0.2], [30, 39, 0]]) paint(c, ell(x, y, 2.4, 1.5, a), "#fff2d6", 1);
     paint(c, ell(32, 14, 18, 5), "#e8ecf3", 2.2);
-    paint(c, circle(32, 35, 6), "#ffe27a", 2);
-    shine(c, 18, 28, 3, 22);
+    paint(c, ell(32, 14, 13, 3), "#d4d9e2", 1.2);
+    gloss(c, 18.5, 31, 1.2, 7, 0);
   };
 
+  // Une couleur plus claire (amount > 0) ou plus sombre.
+  function shadeHex(hex, amount) {
+    const n = parseInt(hex.slice(1), 16);
+    const mix = (v) => Math.round(amount > 0 ? v + (255 - v) * amount : v * (1 + amount));
+    return `rgb(${mix(n >> 16)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+  }
+
   const apple = (color) => (c) => {
-    paint(c, circle(26, 37, 17), color);
-    paint(c, circle(38, 37, 17), color);
-    paint(c, rr(14, 24, 36, 28, 12), color, 0.01);
-    line(c, [[32, 22], [34, 10]], "#6b4423", 3.4);
-    paint(c, ell(41, 13, 8, 4, -0.5), "#58b84a", 2.2);
-    shine(c, 17, 28, 5, 12);
+    const p = new Path2D();
+    p.moveTo(32, 25);
+    p.bezierCurveTo(26, 17, 9, 19, 10, 37);
+    p.bezierCurveTo(11, 50, 21, 57, 27.5, 55.5);
+    p.bezierCurveTo(30, 55, 34, 55, 36.5, 55.5);
+    p.bezierCurveTo(43, 57, 53, 50, 54, 37);
+    p.bezierCurveTo(55, 19, 38, 17, 32, 25);
+    p.closePath();
+    vol(c, p, color, 32, 38, 23);
+    // Des petites taches claires dans la peau, et le creux de la queue.
+    c.fillStyle = "rgba(255, 236, 190, .5)";
+    for (const [x, y] of [[40, 32], [44, 42], [36, 48], [22, 46], [46, 34]]) c.fillRect(x, y, 1.4, 1.4);
+    line(c, [[28, 25.5], [32, 27.5], [36, 25.5]], shadeHex(color, -0.35), 1.6);
+    line(c, [[32, 26], [34, 10]], "#6b4423", 3.4);
+    const leaf = ell(42, 13, 8, 3.8, -0.5);
+    vol(c, leaf, "#58b84a", 42, 13, 8, 2.2, 0.3);
+    line(c, [[35.5, 16.5], [48, 9.5]], "#3f8f34", 1.2);
+    gloss(c, 18.5, 33, 2.2, 5, 0.5);
   };
   const banana = (c) => {
     const p = new Path2D();
@@ -130,61 +283,161 @@
     p.lineTo(52, 26);
     p.bezierCurveTo(46, 44, 26, 46, 16, 20);
     p.closePath();
-    paint(c, p, "#ffd83a");
-    paint(c, rr(7, 16, 8, 9, 2), "#7a5a23", 2);
-    line(c, [[18, 30], [34, 44]], "#e0b000", 2);
+    vol(c, p, "#ffd83a", 34, 40, 26, 2.6, 0.32);
+    // L'arête sur la longueur, quelques taches brunes de banane bien mûre, et le bout noir.
+    c.save();
+    c.clip(p);
+    c.beginPath();
+    c.moveTo(12, 23);
+    c.bezierCurveTo(22, 52, 46, 54, 56, 29);
+    c.lineWidth = 2;
+    c.strokeStyle = "#e3b100";
+    c.stroke();
+    c.fillStyle = "rgba(120, 80, 20, .45)";
+    for (const [x, y, r] of [[30, 47, 1.3], [41, 46, 1], [24, 41, 0.9], [47, 41, 1.1]]) {
+      c.beginPath();
+      c.arc(x, y, r, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+    paint(c, ell(56, 29, 2.6, 2.2, 0.6), "#4a3418", 1.6);
+    paint(c, poly([[7, 17], [14, 15], [17, 22], [11, 25]]), "#8b6a2a", 2);
+    paint(c, rr(6, 13, 7, 6, 2), "#5c7a2a", 1.8);
+    gloss(c, 22, 38, 1.4, 5, -0.9);
   };
   const tomato = (c) => {
-    paint(c, ell(32, 38, 22, 19), "#ee3b2f");
-    paint(c, poly([[32, 20], [37, 24], [46, 21], [40, 28], [44, 34], [32, 30], [20, 34], [24, 28], [18, 21], [27, 24]]), "#58b84a", 2.2);
-    shine(c, 18, 34, 5, 10);
+    const body = ell(32, 38, 22, 19);
+    vol(c, body, "#ee3b2f", 32, 38, 22);
+    // Les côtes de la tomate, à peine marquées.
+    c.save();
+    c.clip(body);
+    for (const x of [22, 42]) {
+      c.beginPath();
+      c.moveTo(32, 22);
+      c.quadraticCurveTo(x, 34, 32 + (x - 32) * 0.6, 56);
+      c.lineWidth = 1.6;
+      c.strokeStyle = "rgba(150, 20, 20, .35)";
+      c.stroke();
+    }
+    c.restore();
+    vol(c, poly([[32, 20], [37, 24], [46, 21], [40, 28], [44, 34], [32, 30], [20, 34], [24, 28], [18, 21], [27, 24]]), "#58b84a", 32, 27, 12, 2.2, 0.3);
+    line(c, [[32, 24], [33, 16]], "#3f8f34", 3);
+    gloss(c, 18.5, 36, 2.4, 5, 0.6);
   };
   const carrot = (c) => {
-    paint(c, poly([[10, 22], [22, 12], [58, 46], [50, 52]]), "#ff8a1e");
-    paint(c, poly([[10, 22], [22, 12], [4, 8]]), "#58b84a", 2);
-    paint(c, poly([[10, 22], [4, 8], [3, 24]]), "#44a03a", 2);
-    line(c, [[22, 26], [28, 30]], "#d96a00", 2);
-    line(c, [[34, 34], [40, 38]], "#d96a00", 2);
+    // Les fanes derrière, puis la carotte un peu bombée, ses stries et ses radicelles.
+    for (const [x, y, a, col] of [[9, 12, 0.8, "#44a03a"], [14, 9, 1.1, "#58b84a"], [7, 18, 0.4, "#3f8f34"]]) {
+      const leaf = ell(x, y, 7, 2.6, a);
+      vol(c, leaf, col, x, y, 8, 1.8, 0.25);
+    }
+    const p = new Path2D();
+    p.moveTo(9, 23);
+    p.bezierCurveTo(10, 15, 17, 11, 22, 12);
+    p.bezierCurveTo(36, 22, 50, 36, 57, 49);
+    p.quadraticCurveTo(56, 53, 52, 52);
+    p.bezierCurveTo(38, 43, 22, 34, 9, 23);
+    p.closePath();
+    vol(c, p, "#ff8a1e", 30, 30, 26, 2.6, 0.3);
+    for (const [x, y] of [[20, 22], [29, 30], [38, 37], [46, 44]]) {
+      line(c, [[x - 2, y + 2.6], [x + 2.4, y - 1.6]], "#d96a00", 1.8);
+    }
+    line(c, [[34, 36], [32, 40]], INK, 1.2);
+    line(c, [[44, 41], [46, 38]], INK, 1.2);
+    gloss(c, 16, 17, 1.2, 4, -0.8);
   };
   const salad = (c) => {
-    paint(c, circle(22, 38, 14), "#7ccf55");
-    paint(c, circle(42, 38, 14), "#58b84a");
-    paint(c, circle(32, 26, 15), "#9ae070");
-    paint(c, circle(32, 44, 13), "#6dc24b");
-    line(c, [[32, 18], [32, 34]], "#3f8f34", 2);
+    // Une laitue : des feuilles frisées serrées, des plus foncées dehors aux plus claires au cœur, nervurées.
+    vol(c, frill(20, 40, 13, 13, 6, 0.16, 0.2), "#58b84a", 20, 40, 13, 2.4, 0.3);
+    vol(c, frill(44, 40, 13, 13, 6, 0.16, 0.6), "#4ea842", 44, 40, 13, 2.4, 0.3);
+    vol(c, frill(32, 45, 14, 10, 7, 0.14, 0.1), "#6dc24b", 32, 45, 14, 2.4, 0.3);
+    vol(c, frill(32, 29, 16, 14, 7, 0.13, 0.4), "#8fdc63", 32, 29, 16, 2.4, 0.25);
+    vol(c, frill(32, 31, 9, 8, 5, 0.12, 0), "#c6f08e", 32, 31, 9, 2, 0.2);
+    for (const [pts] of [[[[32, 39], [32, 22]]], [[[32, 33], [25, 25]]], [[[32, 33], [39, 25]]], [[[16, 46], [24, 38]]], [[[48, 46], [40, 38]]]]) line(c, pts, "rgba(240, 255, 220, .85)", 1.5);
+    gloss(c, 24, 22, 1.4, 3.2, -0.6);
   };
   const orange = (c) => {
-    paint(c, circle(32, 36, 21), "#ff9a1f");
-    paint(c, ell(38, 14, 8, 4, -0.4), "#58b84a", 2.2);
-    line(c, [[32, 15], [32, 18]], "#6b4423", 3);
-    shine(c, 18, 28, 5, 12);
+    const body = circle(32, 36, 21);
+    vol(c, body, "#ff9a1f", 32, 36, 21);
+    // La peau granuleuse.
+    c.fillStyle = "rgba(200, 90, 0, .4)";
+    for (const [x, y] of [[40, 30], [44, 40], [36, 46], [26, 48], [22, 40], [38, 38], [30, 30], [46, 32], [32, 52]]) c.fillRect(x, y, 1.2, 1.2);
+    paint(c, circle(32, 17, 2.6), "#7aa83a", 1.6);
+    const leaf = ell(39, 13, 8, 3.8, -0.4);
+    vol(c, leaf, "#58b84a", 39, 13, 8, 2.2, 0.3);
+    line(c, [[33, 15.5], [45, 10.5]], "#3f8f34", 1.2);
+    gloss(c, 19.5, 30, 2.2, 5, 0.5);
   };
   const candy = (c) => {
-    paint(c, poly([[4, 18], [20, 30], [4, 46]]), "#ff5fb4");
-    paint(c, poly([[60, 18], [44, 30], [60, 46]]), "#ff5fb4");
-    paint(c, circle(32, 32, 17), "#ff8fd0");
-    line(c, [[22, 22], [42, 42]], "#fff", 3);
-    line(c, [[28, 17], [46, 35]], "#fff", 3);
-    shine(c, 22, 20, 4, 8);
+    // Le papillote : les deux bouts plissés, le bonbon rond rayé au milieu.
+    for (const side of [-1, 1]) {
+      const p = poly([[32 + side * 28, 18], [32 + side * 12, 30], [32 + side * 12, 34], [32 + side * 28, 46], [32 + side * 24, 32]]);
+      vol(c, p, "#ff5fb4", 32 + side * 21, 32, 12, 2.6, 0.3);
+      for (const dy of [-6, 0, 6]) line(c, [[32 + side * 14, 32 + dy * 0.3], [32 + side * 25, 32 + dy]], "rgba(150, 20, 90, .4)", 1.2);
+    }
+    const ball = circle(32, 32, 17);
+    vol(c, ball, "#ff8fd0", 32, 32, 17);
+    c.save();
+    c.clip(ball);
+    for (const k of [-12, 0, 12]) line(c, [[18 + k, 14], [46 + k, 50]], "#fff", 3.4);
+    c.restore();
+    paint(c, ball, "rgba(0,0,0,0)");
+    gloss(c, 24, 23, 2.2, 4, 0.7);
   };
   const loaf = (c) => {
     c.save();
     c.translate(32, 34);
     c.rotate(-0.55);
-    paint(c, rr(-30, -9, 60, 18, 9), "#e6a24a");
-    for (const x of [-18, -3, 12]) line(c, [[x, -5], [x + 7, 5]], "#a85f1b", 2.6);
+    const body = rr(-30, -9, 60, 18, 9);
+    vol(c, body, "#e6a24a", 0, -2, 30, 2.6, 0.35);
+    // Les grignes, ouvertes et plus claires, et un peu de farine.
+    for (const x of [-18, -4, 10]) {
+      c.save();
+      c.translate(x + 3.5, 0);
+      c.rotate(0.9);
+      paint(c, ell(0, 0, 6.5, 2.4), "#f6d08a", 1.6);
+      c.restore();
+    }
+    c.fillStyle = "rgba(255, 255, 255, .7)";
+    for (const [x, y] of [[-24, -4], [-10, -6], [4, -5], [18, -6], [24, -2], [-2, 4]]) c.fillRect(x, y, 1.3, 1.3);
     c.restore();
   };
   const pie = (c) => {
-    paint(c, ell(32, 44, 26, 12), "#c97a30");
-    paint(c, ell(32, 38, 24, 11), "#f0953a");
-    paint(c, ell(32, 38, 17, 7), "#f8b24e", 2);
+    vol(c, ell(32, 44, 26, 12), "#c97a30", 32, 44, 26, 2.6, 0.35);
+    // La bordure festonnée de la pâte.
+    vol(c, frill(32, 38, 24, 11, 14, 0.1), "#f0953a", 32, 38, 24, 2.6, 0.25);
+    const filling = ell(32, 38, 17, 7);
+    vol(c, filling, "#f8b24e", 32, 38, 17, 2, 0.25);
+    c.save();
+    c.clip(filling);
+    c.fillStyle = "#e88a20";
+    for (const [x, y] of [[22, 37], [30, 40], [38, 35], [42, 39]]) {
+      c.beginPath();
+      c.ellipse(x, y, 2.6, 1.2, 0.2, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+    // La part coupée, crème fouettée dessus.
     paint(c, poly([[32, 38], [56, 36], [50, 46]]), "#fff0c8", 2);
-    for (const [x, y] of [[20, 37], [28, 40], [38, 34]]) line(c, [[x - 3, y], [x + 3, y]], "#d27a1e", 2);
+    paint(c, poly([[50, 46], [56, 36], [56, 41], [51, 49]]), "#e0a050", 1.8);
+    paint(c, frill(30, 31, 5, 3.2, 4, 0.2), "#fffaf0", 1.6);
+    gloss(c, 14, 36, 1.2, 3, 1.2);
   };
   const cookie = (c) => {
-    paint(c, circle(32, 34, 21), "#d9a05b");
-    for (const [x, y] of [[24, 26], [38, 30], [28, 42], [42, 42], [33, 20]]) paint(c, circle(x, y, 3.2), "#5a3420", 1.6);
+    // Un bord irrégulier, des craquelures dorées, et des pépites de chocolat qui dépassent.
+    const p = new Path2D();
+    for (let i = 0; i <= 40; i += 1) {
+      const a = (i / 40) * TAU;
+      const r = 21 + Math.sin(a * 5 + 1) * 0.9 + Math.sin(a * 9) * 0.6;
+      if (i) p.lineTo(32 + Math.cos(a) * r, 34 + Math.sin(a) * r); else p.moveTo(32 + Math.cos(a) * r, 34 + Math.sin(a) * r);
+    }
+    p.closePath();
+    vol(c, p, "#d9a05b", 32, 34, 21);
+    for (const pts of [[[22, 34], [27, 33], [29, 37]], [[37, 22], [40, 26]], [[36, 38], [41, 36], [44, 38]]]) line(c, pts, "#b37a3a", 1.4);
+    for (const [x, y, r] of [[24, 26, 3.4], [38, 30, 3], [28, 42, 3.2], [42, 43, 2.8], [33, 19, 2.6], [20, 36, 2.2], [46, 33, 2.2]]) {
+      paint(c, ell(x, y, r, r * 0.86, 0.4), "#5a3420", 1.5);
+      c.fillStyle = "rgba(255, 220, 190, .45)";
+      c.fillRect(x - r * 0.4, y - r * 0.5, 1.1, 1.1);
+    }
   };
   // Les gourmandises du sapin de Noël (noel.js) : on ne les achète pas, elles sortent des paquets.
   const chocoCoin = (c) => {
@@ -292,10 +545,22 @@
   // Un croissant doré et une part de fraisier : ils ne se vendent plus en sac (au Kafé, tout se mange sur place),
   // mais ceux déjà achetés restent dans les sacs.
   const croissant = (c) => {
-    paint(c, poly([[6, 40], [14, 26], [26, 18], [38, 18], [50, 26], [58, 40], [46, 34], [32, 31], [18, 34]]), "#f0a03c");
-    paint(c, poly([[20, 33], [26, 20], [38, 20], [44, 33], [32, 30]]), "#f7bf5a", 2.2);
-    for (const [x1, x2] of [[20, 24], [31, 33], [42, 40]]) line(c, [[x1, 22], [x2, 32]], "#b8661c", 2.2);
-    shine(c, 27, 22, 9, 3);
+    // Cinq bourrelets feuilletés en arc, les bouts d'abord, le plus gros au milieu, dorés au four.
+    const parts = [[-2, 5.5, 4.6, "#de8628"], [2, 5.5, 4.6, "#de8628"], [-1, 8.5, 6.4, "#ea9734"], [1, 8.5, 6.4, "#ea9734"], [0, 10.5, 7.4, "#f4ab45"]];
+    const at = (k) => {
+      const a = -Math.PI / 2 + k * 0.6;
+      return [a, 32 + Math.cos(a) * 16, 46 + Math.sin(a) * 15];
+    };
+    for (const [k, radial, across, col] of parts) {
+      const [a, x, y] = at(k);
+      vol(c, ell(x, y, radial, across, a), col, x, y, radial, 2.4, 0.38);
+    }
+    // Le pli entre deux bourrelets, et les pointes plus foncées.
+    for (const k of [-1.5, -0.5, 0.5, 1.5]) {
+      const [a, x, y] = at(k);
+      line(c, [[x - Math.cos(a) * 5, y - Math.sin(a) * 5], [x + Math.cos(a) * 4, y + Math.sin(a) * 4]], "rgba(120, 55, 5, .6)", 1.3);
+    }
+    gloss(c, 28, 33, 3.4, 1.3, -0.1);
   };
   const fraisier = (c) => {
     paint(c, poly([[8, 50], [56, 38], [56, 52], [8, 60]]), "#f3e2c0");
@@ -308,53 +573,165 @@
     shine(c, 30, 12, 3, 4);
   };
   const muffin = (c) => {
-    paint(c, poly([[15, 36], [49, 36], [44, 58], [20, 58]]), "#d9a05b");
-    for (const x of [24, 32, 40]) line(c, [[x, 38], [x - 1, 56]], "#a86f2f", 2);
-    paint(c, ell(32, 30, 20, 15), "#8a5b3a");
-    paint(c, ell(32, 24, 12, 7), "#a87650", 2);
-    paint(c, circle(32, 14, 4), "#ee3b2f", 2);
+    // La caissette plissée, le dôme qui déborde, craquelé, des myrtilles et la cerise.
+    const cup = poly([[15, 36], [49, 36], [44, 58], [20, 58]]);
+    vol(c, cup, "#e9b46a", 32, 46, 18, 2.6, 0.3);
+    for (const x of [21, 26.5, 32, 37.5, 43]) line(c, [[x, 37], [x + (32 - x) * 0.25, 57]], "#b57a36", 1.6);
+    const top = frill(32, 30, 20, 14, 7, 0.06);
+    vol(c, top, "#8a5b3a", 32, 30, 20);
+    line(c, [[22, 26], [27, 24], [30, 27]], "#5e3a22", 1.4);
+    line(c, [[35, 33], [40, 30], [43, 33]], "#5e3a22", 1.4);
+    for (const [x, y] of [[20, 32], [27, 36], [41, 25], [44, 35], [33, 38]]) {
+      paint(c, circle(x, y, 2.4), "#4b3c8a", 1.2);
+      c.fillStyle = "rgba(255, 255, 255, .55)";
+      c.fillRect(x - 1, y - 1.2, 0.9, 0.9);
+    }
+    paint(c, frill(32, 19, 8, 4.5, 5, 0.18), "#fff6ec", 1.8);
+    vol(c, circle(32, 13, 4), "#ee3b2f", 32, 13, 4, 2, 0.35);
+    line(c, [[32, 9], [35, 4]], "#5c7a2a", 1.4);
+    gloss(c, 25, 22, 2.4, 1.2, -0.3);
   };
   const pizza = (c) => {
-    paint(c, poly([[8, 14], [56, 14], [32, 60]]), "#ffc94d");
-    paint(c, rr(7, 9, 50, 9, 4), "#c97a30");
-    for (const [x, y] of [[24, 24], [38, 24], [31, 38], [29, 28]]) paint(c, circle(x, y, 4.4), "#d6362c", 1.8);
+    // La part, sa croûte gonflée, le fromage qui coule sur les bords, chorizo, olives et basilic.
+    const slice = poly([[8, 14], [56, 14], [32, 60]]);
+    vol(c, slice, "#ffc94d", 32, 30, 26, 2.6, 0.25);
+    c.save();
+    c.clip(slice);
+    c.fillStyle = "#ff9f3a";
+    for (const [x, y, r] of [[18, 20, 2], [44, 22, 2.4], [34, 46, 1.8], [26, 34, 1.4]]) {
+      c.beginPath();
+      c.arc(x, y, r, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+    // Une coulure de fromage sur le côté.
+    paint(c, poly([[46, 33], [49, 33], [49.5, 39], [47.5, 41], [46, 38]]), "#ffd760", 1.6);
+    vol(c, rr(7, 9, 50, 9, 4), "#c97a30", 32, 12, 26, 2.6, 0.35);
+    for (const [x, y] of [[14, 12], [24, 11], [38, 12.5], [49, 11.5]]) {
+      c.fillStyle = "rgba(255, 220, 150, .6)";
+      c.beginPath();
+      c.ellipse(x, y, 2.4, 1.2, 0, 0, TAU);
+      c.fill();
+    }
+    for (const [x, y] of [[24, 24], [38, 24], [31, 38], [29, 28]]) {
+      vol(c, circle(x, y, 4.4), "#d6362c", x, y, 4.4, 1.8, 0.35);
+      c.fillStyle = "rgba(255, 230, 200, .55)";
+      c.fillRect(x - 1.5, y - 1, 1, 1);
+      c.fillRect(x + 1, y + 1, 1, 1);
+    }
+    for (const [x, y] of [[33, 20], [26, 44]]) paint(c, ell(x, y, 2, 1.6), "#2a2a2e", 1.2);
+    for (const [x, y, a] of [[19, 19, -0.4], [42, 31, 0.5]]) paint(c, ell(x, y, 3.4, 1.7, a), "#3f9a3a", 1.2);
   };
   const iceCream = (c) => {
-    paint(c, poly([[21, 33], [43, 33], [32, 61]]), "#e0a45a");
-    line(c, [[25, 38], [37, 38]], "#a8691f", 1.8);
-    line(c, [[28, 46], [36, 46]], "#a8691f", 1.8);
-    paint(c, circle(32, 27, 13), "#ff9fd1");
-    paint(c, circle(32, 15, 10), "#fff2b8");
-    paint(c, circle(32, 5, 3), "#ee3b2f", 2);
+    // Le cornet gaufré, deux boules qui coulent un peu, et la cerise.
+    const cone = poly([[21, 33], [43, 33], [32, 61]]);
+    vol(c, cone, "#e0a45a", 32, 42, 14, 2.6, 0.3);
+    c.save();
+    c.clip(cone);
+    for (let k = -24; k < 30; k += 6) {
+      line(c, [[18 + k, 30], [38 + k, 64]], "#b8792f", 1.4);
+      line(c, [[46 - k, 30], [26 - k, 64]], "#b8792f", 1.4);
+    }
+    c.restore();
+    paint(c, cone, "rgba(0,0,0,0)");
+    const low = frill(32, 28, 13.5, 11, 7, 0.08, 1.57);
+    vol(c, low, "#ff9fd1", 32, 27, 13);
+    paint(c, poly([[24, 35], [26.5, 35], [26.5, 41], [24.5, 41.5]]), "#ff9fd1", 1.6);
+    vol(c, circle(32, 15, 10), "#fff2b8", 32, 15, 10);
+    for (const [x, y] of [[27, 13], [35, 11], [33, 18], [29, 19]]) {
+      c.fillStyle = "#6b3b1f";
+      c.fillRect(x, y, 1.6, 1.1);
+    }
+    vol(c, circle(32, 5, 3), "#ee3b2f", 32, 5, 3, 2, 0.35);
+    gloss(c, 26, 22, 1.4, 3.2, 0.7);
   };
   const popsicle = (c) => {
     paint(c, rr(28, 38, 8, 22, 3), "#e0b680");
-    paint(c, rr(18, 4, 28, 40, 14), "#58c8ff");
-    paint(c, rr(18, 4, 28, 18, 9), "#ff7aa8", 2.2);
-    shine(c, 22, 10, 4, 22);
+    line(c, [[30, 46], [34, 46]], "rgba(150, 100, 40, .5)", 1);
+    const body = rr(18, 4, 28, 40, 14);
+    vol(c, body, "#58c8ff", 32, 24, 20);
+    c.save();
+    c.clip(body);
+    // La couche rose ondulée en haut, et le givre.
+    c.beginPath();
+    c.moveTo(16, 2);
+    c.lineTo(48, 2);
+    c.lineTo(48, 20);
+    c.quadraticCurveTo(43, 24, 38, 21);
+    c.quadraticCurveTo(32, 18, 26, 22);
+    c.quadraticCurveTo(21, 25, 16, 21);
+    c.closePath();
+    c.fillStyle = "#ff7aa8";
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.fillStyle = "rgba(255, 255, 255, .7)";
+    for (const [x, y] of [[38, 30], [41, 36], [36, 40], [40, 12], [27, 9]]) c.fillRect(x, y, 1.2, 1.2);
+    c.restore();
+    paint(c, body, "rgba(0,0,0,0)");
+    // Une goutte qui va tomber.
+    paint(c, ell(44, 46, 1.8, 2.6), "#58c8ff", 1.4);
+    gloss(c, 22.5, 18, 1.6, 8, 0);
   };
   const cheese = (c) => {
-    paint(c, poly([[6, 40], [58, 22], [58, 46], [6, 46]]), "#ffd23e");
-    paint(c, poly([[6, 40], [58, 22], [58, 28], [6, 46]]), "#ffe27a", 2);
-    paint(c, circle(22, 41, 3.4), "#e9a91d", 1.6);
-    paint(c, circle(40, 36, 3), "#e9a91d", 1.6);
-    paint(c, circle(48, 40, 2.4), "#e9a91d", 1.6);
+    // Une part d'emmental en coin : le dessus, la face avec ses trous creusés, la croûte au bout.
+    const front = poly([[6, 40], [58, 28], [58, 46], [6, 46]]);
+    vol(c, front, "#ffd23e", 30, 40, 26, 2.6, 0.28);
+    const top = poly([[6, 40], [52, 22], [58, 28]]);
+    vol(c, top, "#ffe891", 40, 28, 18, 2.4, 0.15);
+    paint(c, poly([[58, 28], [52, 22], [52, 24], [58, 30.5]]), "#e9a91d", 1.6);
+    paint(c, poly([[56, 28.5], [58, 28], [58, 46], [56, 46]]), "#e9a91d", 1.6);
+    for (const [x, y, r] of [[20, 42, 3.4], [36, 37.5, 3], [46, 41, 2.4], [28, 44.5, 1.6]]) {
+      paint(c, ell(x, y, r, r * 0.9), "#d99a10", 1.5);
+      c.fillStyle = "rgba(120, 70, 0, .4)";
+      c.beginPath();
+      c.ellipse(x + r * 0.2, y + r * 0.25, r * 0.65, r * 0.5, 0, 0, TAU);
+      c.fill();
+    }
+    // Un trou ouvert sur le dessus.
+    paint(c, ell(34, 31, 2.6, 1.2, -0.38), "#d99a10", 1.4);
+    gloss(c, 20, 37, 3, 0.9, -0.38);
   };
   const yogurt = (c) => {
-    paint(c, rr(16, 8, 32, 8, 3), "#dfe5ef");
-    paint(c, poly([[16, 16], [48, 16], [43, 58], [21, 58]]), "#fff");
-    paint(c, poly([[17, 28], [47, 28], [45, 44], [19, 44]]), "#ff7aa8", 2.2);
-    paint(c, circle(32, 36, 4), "#ffe27a", 1.8);
+    const pot = poly([[16, 16], [48, 16], [43, 58], [21, 58]]);
+    vol(c, pot, "#fff", 32, 36, 24, 2.6, 0.22);
+    for (const y of [50, 54]) line(c, [[21.5, y], [42.5, y]], "rgba(42, 29, 51, .2)", 1.2);
+    const band = poly([[17, 28], [47, 28], [45, 44], [19, 44]]);
+    vol(c, band, "#ff7aa8", 32, 36, 16, 2.2, 0.2);
+    // Une fraise dessinée sur l'étiquette.
+    paint(c, poly([[28, 33], [36, 33], [32, 41]]), "#ee3b2f", 1.6);
+    paint(c, poly([[29, 33], [32, 30.5], [35, 33]]), "#58b84a", 1.2);
+    c.fillStyle = "#ffe27a";
+    for (const [x, y] of [[30.5, 35], [33, 36], [32, 38.5]]) c.fillRect(x, y, 0.9, 0.9);
+    // L'opercule et sa languette.
+    vol(c, rr(16, 8, 32, 8, 3), "#dfe5ef", 32, 12, 16, 2.6, 0.25);
+    paint(c, poly([[44, 9], [52, 4], [54, 8], [46, 13]]), "#cfd6e2", 1.8);
+    gloss(c, 20.5, 22, 1.4, 4, 0.1);
   };
   const sausage = (c) => {
     c.save();
     c.translate(32, 34);
     c.rotate(-0.5);
-    paint(c, rr(-28, -9, 56, 18, 9), "#b8402f");
-    for (const [x, y] of [[-14, -2], [-2, 3], [10, -3], [18, 2]]) paint(c, circle(x, y, 2.4), "#f1c9b8", 1.2);
+    // La ficelle nouée au bout, puis le saucisson, son gras, sa fleur blanche, et le bout entamé.
+    line(c, [[-28, 0], [-33, -3], [-34, -8]], "#d9a05b", 2.2);
+    line(c, [[-28, 0], [-33, 3], [-31, 7]], "#d9a05b", 2.2);
+    const body = rr(-28, -9, 56, 18, 9);
+    vol(c, body, "#b8402f", 0, -2, 28, 2.6, 0.35);
+    c.save();
+    c.clip(body);
+    c.fillStyle = "rgba(255, 255, 255, .22)";
+    for (const [x, y, r] of [[-20, -5, 3], [-6, -7, 2.6], [8, -6, 3], [20, -5, 2.4], [-14, 5, 2.2], [4, 6, 2.4]]) {
+      c.beginPath();
+      c.arc(x, y, r, 0, TAU);
+      c.fill();
+    }
     c.restore();
-    line(c, [[8, 20], [4, 12]], "#d9a05b", 2.6);
-    line(c, [[56, 48], [60, 56]], "#d9a05b", 2.6);
+    for (const [x, y, r] of [[-14, -2, 2.2], [-3, 3, 1.8], [9, -3, 2], [16, 3, 1.6], [-21, 3, 1.4]]) paint(c, ell(x, y, r, r * 0.8), "#f1c9b8", 1.1);
+    line(c, [[-26, 0], [-24, 0]], INK, 1.6);
+    paint(c, ell(26, 0, 3.6, 8.2), "#d75a4c", 2);
+    for (const [x, y] of [[25.5, -4], [26.5, 1], [25, 4]]) paint(c, circle(x, y, 1), "#ffe0d6", 0.6);
+    c.restore();
   };
 
   // ---------- Les produits ----------

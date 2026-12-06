@@ -580,13 +580,24 @@
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = GLASS_LINE;
     roundRect(ctx, -w / 2, -h, w, h, 2.2);
-    ctx.fillStyle = style.body;
+    // Le métal arrondi : clair à gauche, sombre sur le bord droit.
+    const metal = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
+    metal.addColorStop(0, shade(style.body, 0.18));
+    metal.addColorStop(0.35, style.body);
+    metal.addColorStop(1, shade(style.body, -0.3));
+    ctx.fillStyle = metal;
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "rgba(255, 255, 255, .55)";
-    ctx.fillRect(-w / 2 + 1.2, -h * 0.62, w - 2.4, 3.2);
+    ctx.fillStyle = "rgba(255, 255, 255, .6)";
+    ctx.fillRect(-w / 2 + 0.8, -h * 0.62, w - 1.6, 3.2);
+    ctx.beginPath();
+    ctx.arc(0.4, -h * 0.62 + 1.6, 1.15, 0, Math.PI * 2);
+    ctx.fillStyle = style.body;
+    ctx.fill();
     ctx.fillStyle = "rgba(255, 255, 255, .7)";
     ctx.fillRect(-w / 2 + 1.1, -h + 2.2, 1.2, h - 5);
+    ctx.fillStyle = "rgba(20, 8, 30, .25)";
+    ctx.fillRect(-w / 2 + 0.6, -2.4, w - 1.2, 1);
     ctx.fillStyle = "#e6e8f2";
     ctx.beginPath();
     ctx.ellipse(0, -h, w / 2, 1.5, 0, 0, Math.PI * 2);
@@ -1011,16 +1022,46 @@
       const top = -1 - (h - 2.5) * level;
       ctx.fillStyle = liquid(ctx, style, top, 0);
       ctx.fillRect(-w / 2 + 1, top, w - 2, -top - 1);
-      // Mousse : une bonne tête quand c'est plein, une fine couche ensuite.
+      // Les bulles qui montent dans la bière.
+      if (!measuring) {
+        const t = performance.now() / 1000;
+        ctx.fillStyle = "rgba(255, 255, 255, .55)";
+        for (let k = 0; k < 4; k += 1) {
+          const rise = (t * 0.45 + k * 0.29) % 1;
+          const by = -2 + (top + 2) * rise;
+          if (by > top + 1) {
+            ctx.beginPath();
+            ctx.arc(-3 + k * 2 + Math.sin(t * 3 + k) * 0.4, by, 0.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      // Mousse : une bonne tête quand c'est plein (qui coule un peu sur le bord), une fine couche ensuite.
       ctx.fillStyle = style.foam;
       ctx.beginPath();
       if (level > 0.8) {
         ctx.ellipse(-2.6, top, 3.4, 2.7, 0, 0, Math.PI * 2);
         ctx.ellipse(1.6, top - 0.8, 3.9, 3.1, 0, 0, Math.PI * 2);
         ctx.ellipse(4, top + 0.2, 2.2, 2, 0, 0, Math.PI * 2);
+        ctx.rect(-w / 2 + 1, top, w - 2, 1.6);
       } else ctx.rect(-w / 2 + 1, top - 1, w - 2, 2);
       ctx.fill();
+      if (level > 0.8) {
+        ctx.beginPath();
+        ctx.moveTo(-w / 2 - 0.2, top - 0.5);
+        ctx.quadraticCurveTo(-w / 2 - 0.9, top + 3, -w / 2 + 0.2, top + 3.6);
+        ctx.quadraticCurveTo(-w / 2 + 1.2, top + 2.4, -w / 2 + 1.4, top);
+        ctx.fill();
+        ctx.fillStyle = "rgba(200, 170, 130, .35)";
+        ctx.fillRect(-w / 2 + 1, top + 1, w - 2, 0.7);
+      }
     }
+    // Le fond épais du verre, et les facettes de la chope.
+    ctx.fillStyle = "rgba(235, 245, 255, .55)";
+    ctx.fillRect(-w / 2 + 1, -2.6, w - 2, 1.8);
+    ctx.fillStyle = "rgba(255, 255, 255, .22)";
+    ctx.fillRect(-1.2, -h + 2.5, 1, h - 5);
+    ctx.fillRect(2.4, -h + 2.5, 1, h - 5);
     roundRect(ctx, -w / 2, -h, w, h, 1.6);
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = GLASS_LINE;
@@ -1053,6 +1094,10 @@
       ctx.closePath();
       ctx.fillStyle = liquid(ctx, style, surface, tip);
       ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, surface, r * k, 1.1 * k, 0, 0, Math.PI * 2);
+      ctx.fillStyle = shade(style.top, 0.25);
+      ctx.fill();
     }
     ctx.beginPath();
     ctx.moveTo(0, tip);
@@ -1062,6 +1107,16 @@
     ctx.fillStyle = GLASS;
     ctx.fill();
     ctx.stroke();
+    // Le bord givré de sucre, et le reflet sur le verre.
+    ctx.fillStyle = "rgba(255, 255, 255, .75)";
+    for (let x = -r + 1.8; x < r - 1.6; x += 1.5) ctx.fillRect(x, rim + 0.5, 0.7, 0.7);
+    ctx.beginPath();
+    ctx.moveTo(-r + 2.2, rim + 1.6);
+    ctx.lineTo(-1.6, tip - 2.4);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(255, 255, 255, .7)";
+    ctx.stroke();
+    ctx.strokeStyle = GLASS_LINE;
     if (level > 0.25) {
       // L'ombrelle, plantée sur le bord.
       ctx.beginPath();
@@ -1089,6 +1144,16 @@
   function tall(ctx, style, level) {
     const w = 9;
     const h = 18;
+    const shape = () => {
+      ctx.beginPath();
+      ctx.moveTo(-w / 2 - 0.4, -h);
+      ctx.lineTo(-w / 2 + 0.6, -0.6);
+      ctx.quadraticCurveTo(-w / 2 + 0.6, 0, -w / 2 + 1.4, 0);
+      ctx.lineTo(w / 2 - 1.4, 0);
+      ctx.quadraticCurveTo(w / 2 - 0.6, 0, w / 2 - 0.6, -0.6);
+      ctx.lineTo(w / 2 + 0.4, -h);
+      ctx.closePath();
+    };
     ctx.beginPath();
     ctx.moveTo(1.5, -h - 4);
     ctx.lineTo(-1, -2);
@@ -1098,25 +1163,72 @@
     ctx.lineWidth = 1.8;
     ctx.strokeStyle = "#ff5c8a";
     ctx.stroke();
-    ctx.beginPath();
-    ctx.rect(-w / 2, -h, w, h);
+    ctx.lineWidth = 0.7;
+    ctx.strokeStyle = "#fff";
+    ctx.setLineDash([1.4, 1.6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    shape();
     ctx.fillStyle = GLASS;
     ctx.fill();
     if (level > 0.02) {
       const top = -1 - (h - 2.5) * level;
+      ctx.save();
+      shape();
+      ctx.clip();
       ctx.fillStyle = liquid(ctx, style, top, 0);
-      ctx.fillRect(-w / 2 + 1, top, w - 2, -top - 1);
-      ctx.fillStyle = "rgba(255, 255, 255, .7)";
-      ctx.fillRect(-3, top + 1.5, 3, 3);
-      if (level > 0.4) ctx.fillRect(0.4, top + 4.5, 2.8, 2.8);
+      ctx.fillRect(-w / 2, top, w, -top - 1.2);
+      ctx.fillStyle = "rgba(255, 255, 255, .45)";
+      ctx.fillRect(-w / 2, top, w, 0.8);
+      // Les glaçons, des cubes translucides au bord net.
+      ctx.lineWidth = 0.5;
+      ctx.strokeStyle = "rgba(255, 255, 255, .8)";
+      ctx.fillStyle = "rgba(255, 255, 255, .35)";
+      for (const [x, y, s, show] of [[-3.2, top + 0.6, 3.2, 0], [0.3, top + 3.4, 3, 0.4], [-2.4, top + 6.6, 2.8, 0.7]]) {
+        if (level < show) continue;
+        roundRect(ctx, x, y, s, s, 0.7);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (!measuring) {
+        const t = performance.now() / 1000;
+        ctx.fillStyle = "rgba(255, 255, 255, .7)";
+        for (let k = 0; k < 3; k += 1) {
+          const rise = (t * 0.6 + k * 0.37) % 1;
+          ctx.beginPath();
+          ctx.arc(2.2 - k * 1.2, -2 + (top + 2) * rise, 0.38, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
     }
-    ctx.beginPath();
-    ctx.rect(-w / 2, -h, w, h);
+    shape();
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = GLASS_LINE;
     ctx.stroke();
+    ctx.fillStyle = "rgba(235, 245, 255, .55)";
+    ctx.fillRect(-w / 2 + 1.4, -2.2, w - 2.8, 1.4);
     ctx.fillStyle = "rgba(255, 255, 255, .6)";
     ctx.fillRect(-w / 2 + 1.4, -h + 2, 1.3, h - 4);
+    // La rondelle de citron vert, sur le bord.
+    if (level > 0.3) {
+      ctx.save();
+      ctx.translate(w / 2 + 0.2, -h + 0.4);
+      ctx.beginPath();
+      ctx.arc(0, 0, 3, Math.PI * 0.85, Math.PI * 2.15);
+      ctx.closePath();
+      ctx.fillStyle = "#c6f26a";
+      ctx.fill();
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = GLASS_LINE;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.1, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.strokeStyle = "#ecffc4";
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // ---------- Visage ----------
