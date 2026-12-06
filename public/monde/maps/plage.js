@@ -1871,19 +1871,75 @@
   // gicler l'eau et laisse des ronds derrière, et le pédalo part en balade (voir pedaloMove).
   function pedalo(ctx, t, dt, crowd) {
     const [dx, dy] = pedaloMove(t);
-    const image = Ink.sprite(ctx, "plage-pedalo-2", 122, 72, (g) => {
+    const image = Ink.sprite(ctx, "plage-pedalo-3", 122, 72, (g) => {
       g.translate(72, 42);
-      // Siège et dossier.
-      paint(g, hand([[-46, -36], [-38, -38], [-34, -10], [-42, -8]], { seed: 152, amp: 0.3, round: 2 }), { fill: "#f7f2ea", dark: "rgba(0,0,0,.2)", shadow: [3, 0], line: 2.4 });
-      paint(g, hand([[-42, -14], [-12, -14], [-12, -8], [-42, -8]], { seed: 153, amp: 0.2, round: 2 }), { fill: "#ff5c8a", dark: "rgba(120,10,40,.4)", light: "rgba(255,220,230,.5)", shadow: [0, 2], shine: [0, 1], line: 2.2 });
-      stroke(g, [[-27, -8], [-27, 0]], { width: 4, color: INK, inner: "#f7f2ea", innerWidth: 1.8 });
-      // Pont.
-      paint(g, hand([[-52, -1], [30, -1], [30, 5], [-52, 5]], { seed: 154, amp: 0.3 }), { ...WOOD, shadow: [0, 2], line: 2.4 });
-      // Flotteur rose (à moitié dans l'eau).
-      const hull = hand([[-62, 4], [34, 4], [42, 10], [32, 24], [-56, 24], [-66, 12]], { seed: 155, amp: 0.6, round: 2 });
-      paint(g, hull, { fill: "#ff5c8a", dark: "rgba(120, 10, 40, .5)", light: "rgba(255, 220, 230, .6)", shadow: [0, 5], shine: [0, 3], line: 2.8 });
-      if (IMG.keur) Maps.imageContain(g, IMG.keur, -48, 4, 18, 18);
-      Ink.signText(g, "KEUR KEUR", 4, 14, { size: 10, color: "#fff3cf", seed: 156, line: 2.4 });
+      const PINK = { fill: "#ff5c8a", dark: "rgba(120, 10, 40, .45)", light: "rgba(255, 220, 230, .6)", shadow: [0, 4], shine: [0, 2], line: 2.6 };
+      // Le siège baquet : un dossier galbé, l'assise rose, les deux tubes qui le tiennent.
+      for (const sx of [-38, -18]) stroke(g, [[sx, -9], [sx, 0]], { width: 4, color: INK, inner: "#cfd6e2", innerWidth: 1.8 });
+      paint(g, Ink.soften([[-48, -36], [-41, -40], [-36, -34], [-34, -14], [-42, -10], [-46, -14]], 1, true), { fill: "#f7f2ea", dark: "rgba(40, 20, 60, .22)", light: "rgba(255, 255, 255, .6)", shadow: [3, 0], shine: [-1, 0], line: 2.4 });
+      paint(g, Ink.soften([[-44, -32], [-40, -34], [-38.5, -18], [-42, -16]], 1, true), { fill: "#ff8fb0", line: 1.4 });
+      paint(g, Ink.soften([[-44, -15], [-12, -15], [-10, -11], [-12, -8], [-44, -8]], 1, true), PINK);
+      // Le manche pour diriger, devant le siège, et le pédalier.
+      stroke(g, [[2, 0], [-4, -18]], { width: 4.4, color: INK, inner: "#cfd6e2", innerWidth: 2 });
+      g.beginPath();
+      g.arc(-4.4, -19.5, 3.6, 0, TAU);
+      g.fillStyle = "#ffd23e";
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = INK;
+      g.stroke();
+      stroke(g, [[-10, -2], [-6, -6], [-2, -2]], { width: 3.6, color: INK, inner: "#ffd23e", innerWidth: 1.6 });
+      // Le pont en lattes.
+      paint(g, Ink.soften([[-54, -2], [32, -2], [34, 1], [32, 5], [-54, 5]], 1, true), { ...WOOD, shadow: [0, 2], line: 2.4 });
+      g.strokeStyle = "rgba(80, 40, 10, .45)";
+      g.lineWidth = 1.2;
+      for (let lx = -44; lx < 30; lx += 10) {
+        g.beginPath();
+        g.moveTo(lx, -1);
+        g.lineTo(lx, 4);
+        g.stroke();
+      }
+      // La coque : la proue relevée et arrondie, le ventre à moitié dans l'eau.
+      const hull = Ink.soften([[-64, 4], [30, 4], [40, 1], [46, 6], [40, 16], [30, 24], [-54, 24], [-62, 18], [-67, 10]], 1, true);
+      paint(g, hull, PINK);
+      g.save();
+      g.clip(pathOf(hull));
+      // La bande blanche à la ligne de flottaison, et le dessous plus sombre.
+      g.fillStyle = "#fff6ea";
+      g.beginPath();
+      g.moveTo(-70, 11);
+      g.quadraticCurveTo(-8, 15, 48, 8);
+      g.lineTo(48, 12.5);
+      g.quadraticCurveTo(-8, 19.5, -70, 15.5);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "rgba(120, 10, 40, .28)";
+      g.fillRect(-70, 19, 120, 8);
+      g.restore();
+      paint(g, hull, { line: 2.6 });
+      // Le logo dans son rond blanc, et un hublot de bouée de chaque côté.
+      g.beginPath();
+      g.arc(10, 12, 9.5, 0, TAU);
+      g.fillStyle = "#fff6ea";
+      g.fill();
+      g.lineWidth = 2.2;
+      g.strokeStyle = INK;
+      g.stroke();
+      if (IMG.keur) Maps.imageContain(g, IMG.keur, 2, 4, 16, 16);
+      for (const bx of [-30, -48]) {
+        g.beginPath();
+        g.arc(bx, 12, 4.2, 0, TAU);
+        g.fillStyle = "#ffd23e";
+        g.fill();
+        g.lineWidth = 1.8;
+        g.stroke();
+        g.beginPath();
+        g.arc(bx, 12, 1.8, 0, TAU);
+        g.fillStyle = "#ff5c8a";
+        g.fill();
+      }
+      // Le reflet sur le haut de la proue.
+      stroke(g, [[22, 6], [36, 4.5]], { width: 1.8, color: "rgba(255, 240, 245, .85)" });
     });
     const x = PEDALO.x + dx;
     const y = PEDALO.y + dy;
