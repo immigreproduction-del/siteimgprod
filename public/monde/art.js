@@ -580,13 +580,11 @@
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = GLASS_LINE;
     roundRect(ctx, -w / 2, -h, w, h, 2.2);
-    // Le métal arrondi : clair à gauche, sombre sur le bord droit.
-    const metal = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-    metal.addColorStop(0, shade(style.body, 0.18));
-    metal.addColorStop(0.35, style.body);
-    metal.addColorStop(1, shade(style.body, -0.3));
-    ctx.fillStyle = metal;
+    ctx.fillStyle = style.body;
     ctx.fill();
+    // Le métal arrondi, en aplats : le bord droit dans l'ombre.
+    ctx.fillStyle = "rgba(20, 8, 30, .2)";
+    ctx.fillRect(w / 2 - 2.6, -h + 1.2, 2.2, h - 2.2);
     ctx.stroke();
     ctx.fillStyle = "rgba(255, 255, 255, .6)";
     ctx.fillRect(-w / 2 + 0.8, -h * 0.62, w - 1.6, 3.2);

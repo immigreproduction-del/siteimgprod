@@ -29,9 +29,18 @@
     ctx.fill();
     ctx.fillStyle = s.band;
     ctx.fillRect(-w / 2 + 0.6, -h * 0.62, w - 1.2, 3.4);
+    // Le logo : un rond de la couleur de la bande, avec la couleur de la canette au cœur.
     ctx.beginPath();
-    ctx.arc(0, -h * 0.34, 1.9, 0, TAU);
+    ctx.arc(0, -h * 0.3, 1.9, 0, TAU);
     ctx.fill();
+    ctx.fillStyle = s.body;
+    ctx.beginPath();
+    ctx.arc(0, -h * 0.3, 0.8, 0, TAU);
+    ctx.fill();
+    // Le métal arrondi : l'ombre du côté droit, le cerclage du bas.
+    ctx.fillStyle = "rgba(20, 8, 30, .2)";
+    ctx.fillRect(w / 2 - 2.6, -h + 1.2, 2.2, h - 2.2);
+    ctx.fillRect(-w / 2 + 0.6, -2.2, w - 1.2, 0.9);
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = LINE;
     round(ctx, -w / 2, -h, w, h, 2.2);
@@ -68,6 +77,12 @@
     ctx.fill();
     ctx.fillStyle = s.band;
     ctx.fillRect(-w / 2 + 0.4, -h * 0.62, w - 0.8, 3.2);
+    // Les cerclages du plastique, et le côté droit dans l'ombre.
+    ctx.fillStyle = "rgba(20, 60, 110, .25)";
+    ctx.fillRect(-w / 2 + 0.6, -h * 0.25, w - 1.2, 0.7);
+    ctx.fillRect(-w / 2 + 0.6, -h * 0.85, w - 1.2, 0.7);
+    ctx.fillStyle = "rgba(20, 8, 30, .14)";
+    ctx.fillRect(w / 2 - 2.2, -h + 1.4, 1.6, h - 2.6);
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = LINE;
     round(ctx, -w / 2, -h, w, h, 2.4);

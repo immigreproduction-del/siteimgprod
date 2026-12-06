@@ -32,6 +32,14 @@
       ctx.stroke();
     }
   }
+  // L'ombre du côté droit, en aplat, dans la forme en cours (le chemin déjà tracé) : x0 et plus à droite.
+  function side(ctx, x0, y0 = -40, y1 = 4) {
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = "rgba(31, 18, 38, .2)";
+    ctx.fillRect(x0, y0, 20, y1 - y0);
+    ctx.restore();
+  }
   // Un trait de lumière sur le côté gauche.
   function shine(ctx, x, y1, y2) {
     ctx.strokeStyle = SHINE;
@@ -63,13 +71,32 @@
     ctx.lineTo(-4.2 - 0.1 * fill, -3 - fill - lean);
     ctx.closePath();
     ctx.fill();
-    ink(ctx);
+    // Un glaçon qui flotte, et le dessus de l'ambre plus clair.
+    if (level > 0.3) {
+      ctx.fillStyle = "rgba(255, 255, 255, .6)";
+      ctx.strokeStyle = "rgba(255, 255, 255, .9)";
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.roundRect(-1.4, Math.max(-h + 1.2, -3.4 - fill), 3.2, 3, 0.6);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255, 230, 160, .5)";
+    ctx.fillRect(-4, -3.6 - fill + 0.6, 8, 0.8);
     ctx.beginPath();
     ctx.moveTo(-5.2, -h);
     ctx.lineTo(5.2, -h);
     ctx.lineTo(4.4, 0);
     ctx.lineTo(-4.4, 0);
     ctx.closePath();
+    side(ctx, 2);
+    ink(ctx);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(31, 18, 38, .35)";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(-4.1, -3);
+    ctx.lineTo(4.1, -3);
     ctx.stroke();
     shine(ctx, -2.8, -h + 2, -4);
   }
@@ -83,9 +110,21 @@
     const fill = (h - 2.6) * Math.max(0.1, level);
     ctx.fillStyle = s.body;
     ctx.fillRect(-w + 0.6, -2.6 - fill, w * 2 - 1.2, fill);
-    ink(ctx);
+    if (level > 0.25) {
+      ctx.fillStyle = "rgba(255, 255, 255, .5)";
+      ctx.strokeStyle = "rgba(255, 255, 255, .9)";
+      ctx.lineWidth = 0.6;
+      for (const [x, y] of [[-4.2, 0], [0.6, 0.9]]) {
+        ctx.beginPath();
+        ctx.roundRect(x, Math.max(-h + 1 + y, -2.6 - fill + y - 1.2), 3.4, 3.2, 0.6);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
     ctx.beginPath();
     ctx.roundRect(-w, -h, w * 2, h, 1.2);
+    side(ctx, 3.4);
+    ink(ctx);
     ctx.stroke();
     ctx.lineWidth = 0.9;
     ctx.strokeStyle = "rgba(31, 18, 38, .55)";
@@ -115,6 +154,7 @@
     ctx.quadraticCurveTo(-w, -h + 0.5, -neck, -h);
     ctx.closePath();
     ctx.fill();
+    side(ctx, w * 0.35);
     ctx.stroke();
     ctx.fillStyle = cork;
     ctx.beginPath();
@@ -130,6 +170,9 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(mark, 0, -h + 8.7);
+    ctx.fillStyle = "rgba(31, 18, 38, .45)";
+    ctx.fillRect(-w + 1.6, -h + 6.3, w * 2 - 3.2, 0.5);
+    ctx.fillRect(-w + 1.6, -h + 10.2, w * 2 - 3.2, 0.5);
     shine(ctx, -w + 1.6, -h + 1.8, -h + 4.6);
   }
   // La fiole de rhum, trapue, verre presque noir.
@@ -151,24 +194,37 @@
     ctx.stroke();
     ink(ctx);
     ctx.fillStyle = s.body;
-    ctx.beginPath();
-    ctx.moveTo(-2.2, -18);
-    ctx.lineTo(2.2, -18);
-    ctx.quadraticCurveTo(2.4, -15, 6.6, -12.5);
-    ctx.lineTo(6.8, -1);
-    ctx.quadraticCurveTo(6.8, 0, 5.6, 0);
-    ctx.lineTo(-5.6, 0);
-    ctx.quadraticCurveTo(-6.8, 0, -6.8, -1);
-    ctx.lineTo(-6.6, -12.5);
-    ctx.quadraticCurveTo(-2.4, -15, -2.2, -18);
-    ctx.closePath();
+    const body = () => {
+      ctx.beginPath();
+      ctx.moveTo(-2.2, -18);
+      ctx.lineTo(2.2, -18);
+      ctx.quadraticCurveTo(2.4, -15, 6.6, -12.5);
+      ctx.lineTo(6.8, -1);
+      ctx.quadraticCurveTo(6.8, 0, 5.6, 0);
+      ctx.lineTo(-5.6, 0);
+      ctx.quadraticCurveTo(-6.8, 0, -6.8, -1);
+      ctx.lineTo(-6.6, -12.5);
+      ctx.quadraticCurveTo(-2.4, -15, -2.2, -18);
+      ctx.closePath();
+    };
+    body();
     ctx.fill();
     // Les épaules et le col, trempés dans le brun.
     ctx.save();
     ctx.clip();
+    // Le brun qui a coulé en vagues sur le grès.
     ctx.fillStyle = s.top;
-    ctx.fillRect(-8, -19, 16, 8.6);
+    ctx.beginPath();
+    ctx.moveTo(-8, -19);
+    ctx.lineTo(8, -19);
+    ctx.lineTo(8, -10.6);
+    for (let x = 6; x >= -8; x -= 2) ctx.quadraticCurveTo(x + 1, x % 4 ? -8.8 : -11, x, -10.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(31, 18, 38, .2)";
+    ctx.fillRect(3, -20, 6, 21);
     ctx.restore();
+    body();
     ctx.stroke();
     ctx.fillStyle = "#b78a52";
     ctx.beginPath();
@@ -202,9 +258,12 @@
       ctx.roundRect(-w - 0.5, -3.2 - fill, w * 2 + 1, 2.8, 1.4);
       ctx.fill();
     }
-    ink(ctx);
+    ctx.fillStyle = "rgba(255, 250, 235, .55)";
+    ctx.fillRect(-w + 0.6, -2.2, w * 2 - 1.2, 1.6);
     ctx.beginPath();
     ctx.roundRect(-w, -h, w * 2, h, 1.2);
+    side(ctx, 2.6);
+    ink(ctx);
     ctx.stroke();
     ctx.lineWidth = 0.9;
     ctx.strokeStyle = "rgba(31, 18, 38, .4)";
@@ -231,6 +290,7 @@
     ctx.beginPath();
     ctx.roundRect(-w, -h, w * 2, h, 1.4);
     ctx.fill();
+    side(ctx, 2.4);
     ctx.stroke();
     ctx.fillStyle = "#e6eef2";
     for (const [x, y] of [[-3.2, -7.5], [1.4, -8.6], [3.4, -4.4], [-1, -3.6], [-3.8, -2.2], [1.8, -2]]) ctx.fillRect(x, y, 1, 1);
@@ -279,6 +339,7 @@
     ctx.quadraticCurveTo(-9.5, -1, -10.5, -7);
     ctx.closePath();
     ctx.fill();
+    side(ctx, 4.5);
     ctx.stroke();
     ctx.fillStyle = "#2f5f8f";
     ctx.fillRect(-10.2, -7.4, 20.4, 1.5);
@@ -322,6 +383,13 @@
     ctx.quadraticCurveTo(0, 1.2, -w, -1);
     ctx.closePath();
     ctx.fill();
+    side(ctx, 2.8);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(31, 18, 38, .35)";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(-w + 0.5, -h + 1.4);
+    ctx.lineTo(w - 0.5, -h + 1.4);
     ctx.stroke();
     ctx.fillStyle = s.label;
     ctx.fillRect(-w + 0.7, -h + 2.6, w * 2 - 1.4, 7.4);
