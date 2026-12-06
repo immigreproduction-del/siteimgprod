@@ -8,7 +8,7 @@
   "use strict";
 
   const API = "/api/kafbouffe";
-  const SHOP_KEY = "kafbouffe-courses-v2:";
+  const SHOP_KEY = "kafbouffe-courses-v3:";
   const DAY_KEY = "kafbouffe-jour-v1:";
   const GLASSES = 8;
   const SNACKS_PER_DAY = 4;
@@ -89,11 +89,12 @@
 
   function readDay() {
     const day = readJson(DAY_KEY + localDateKey(), {});
-    return { meal: Boolean(day.meal), snacks: Array.isArray(day.snacks) ? day.snacks.slice(0, SNACKS_PER_DAY) : [], water: Math.min(GLASSES, Number(day.water) || 0) };
+    return { breakfast: Boolean(day.breakfast), meal: Boolean(day.meal), snacks: Array.isArray(day.snacks) ? day.snacks.slice(0, SNACKS_PER_DAY) : [], water: Math.min(GLASSES, Number(day.water) || 0) };
   }
   function saveDay(day) { writeJson(DAY_KEY + localDateKey(), day); }
   function dayScore(day) {
-    return Math.round((day.meal ? 40 : 0) + (day.snacks.length / SNACKS_PER_DAY) * 40 + (day.water / GLASSES) * 20);
+    // Breakfast 10, main meal 35, snacks 35, water 20.
+    return Math.round((day.breakfast ? 10 : 0) + (day.meal ? 35 : 0) + (day.snacks.length / SNACKS_PER_DAY) * 35 + (day.water / GLASSES) * 20);
   }
   function scoreLine(score) {
     if (score >= 100) return "Journée validée, bien joué 💪";
@@ -227,6 +228,7 @@
       <section class="kb-today" aria-labelledby="kbTodayTitle">
         <header><div><small>TA JOURNÉE</small><h2 id="kbTodayTitle">${escapeHtml(scoreLine(score))}</h2></div><b class="kb-score">${score}%</b></header>
         <span class="kb-bar" aria-hidden="true"><i style="width:${score}%"></i></span>
+        ${plan.breakfast ? `<button type="button" class="kb-task${day.breakfast ? " is-done" : ""}" data-kb-breakfast aria-pressed="${day.breakfast}"><span class="kb-tick" aria-hidden="true"></span><span><strong>Petit déj : ${escapeHtml(plan.breakfast.title)}</strong><small>${escapeHtml(plan.breakfast.detail)} · ≈ ${escapeHtml(plan.breakfast.kcal)} kcal</small></span></button>` : ""}
         <button type="button" class="kb-task${day.meal ? " is-done" : ""}" data-kb-meal aria-pressed="${day.meal}"><span class="kb-tick" aria-hidden="true"></span><span><strong>Gros repas + dessert</strong><small>${escapeHtml(meal.title)}</small></span></button>
         <div class="kb-task-row">
           <div class="kb-task-label"><strong>Collations</strong><small>${day.snacks.length}/${SNACKS_PER_DAY} · touche une collation plus bas pour l'ajouter</small></div>
@@ -261,7 +263,7 @@
     const tabs = [["week", "Semaine"], ["prep", "Prépa"], ["tips", "Repères"]];
     const tab = state.tab;
     const panel = {
-      week: `<div class="kb-week">${plan.meals.map((m, i) => `<button type="button" class="kb-week-row${i === today ? " is-today" : ""}" data-kb-day="${i}" style="--kb-day:${safeColor(m.color)}"><span>${escapeHtml(m.day)} ${dateOfWeekday(i).getDate()}</span><strong>${escapeHtml(m.title)}</strong><small>≈ ${escapeHtml(m.kcal)} kcal</small></button>`).join("")}</div>`,
+      week: `<div class="kb-week">${plan.meals.map((m, i) => `<button type="button" class="kb-week-row${i === today ? " is-today" : ""}" data-kb-day="${i}" style="--kb-day:${safeColor(m.color)}"><span>${escapeHtml(m.day)} ${dateOfWeekday(i).getDate()}</span><strong>${escapeHtml(m.title)}</strong><small>≈ ${escapeHtml(m.kcal)} kcal</small></button>`).join("")}</div>${plan.joker ? `<aside class="kb-joker"><small>PLAT JOKER · ≈ ${escapeHtml(plan.joker.kcal)} KCAL, ${escapeHtml(plan.joker.protein)} G DE PROTÉINES</small><strong>${escapeHtml(plan.joker.title)}</strong><p>${escapeHtml(plan.joker.detail)}</p></aside>` : ""}`,
       prep: `<p class="kb-note">${escapeHtml(plan.prepNote || "")}</p><ol class="kb-list">${plan.prep.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>`,
       tips: `<div class="kb-targets">${plan.targets.map((t) => `<div><b>${escapeHtml(t.value)}</b><small>${escapeHtml(t.label)}</small></div>`).join("")}</div><ul class="kb-list">${plan.tips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join("")}</ul><p class="kb-footnote">${escapeHtml(plan.footnote)}</p>`,
     };
@@ -287,7 +289,7 @@
       ${shopFirst ? "" : shopping}
       <section class="kb-block" aria-label="Le reste de la semaine">
         <nav class="kb-tabs" role="tablist">${tabs.map(([key, label]) => `<button type="button" role="tab" class="${key === tab ? "is-active" : ""}" aria-selected="${key === tab}" data-kb-tab="${key}">${escapeHtml(label)}</button>`).join("")}</nav>
-        ${tab ? `<div class="kb-panel">${panel[tab]}</div>` : `<p class="kb-note">Le menu de la semaine, la petite prépa après les courses et les repères pour ajuster.</p>`}
+        ${tab ? `<div class="kb-panel">${panel[tab]}</div>` : `<p class="kb-note">Le menu de la semaine avec le plat joker, la petite prépa après les courses et les repères pour ajuster.</p>`}
       </section>`;
   }
 
@@ -316,6 +318,7 @@
       $("#hubKafbouffeView")?.scrollIntoView?.({ block: "start" });
       return;
     }
+    if (target.closest("[data-kb-breakfast]")) return updateDay((day) => { day.breakfast = !day.breakfast; });
     if (target.closest("[data-kb-meal]")) return updateDay((day) => { day.meal = !day.meal; });
     const snack = target.closest("[data-kb-snack]");
     if (snack && !snack.disabled) {

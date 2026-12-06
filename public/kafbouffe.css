@@ -122,6 +122,11 @@
 .kb-caddie .kb-total { margin-top: 0; }
 .kb-caddie-head:focus-visible { outline: 2px solid var(--kb-day); outline-offset: 3px; border-radius: 12px; }
 
+.kb-joker { margin-top: 12px; padding: 14px 16px; border: 1px dashed #53e6a5; border-radius: 16px; background: color-mix(in srgb, #53e6a5 8%, var(--app-surface)); }
+.kb-joker small { color: var(--app-muted); font-size: .62rem; font-weight: 900; letter-spacing: .08em; }
+.kb-joker strong { display: block; margin-top: 2px; font-size: .95rem; font-weight: 900; }
+.kb-joker p { margin: 6px 0 0; font-size: .84rem; line-height: 1.5; }
+
 .kb-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .kb-targets div { padding: 12px; border: 1px solid var(--app-line); border-radius: 14px; background: var(--app-surface); }
 .kb-targets b { display: block; font-size: 1.2rem; font-weight: 950; white-space: nowrap; color: var(--kb-day); }
