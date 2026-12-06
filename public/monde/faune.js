@@ -579,12 +579,22 @@
     const leg = (lx, ph, c) => {
       const k = walk === null ? 0 : Math.sin(walk + ph);
       const fx = lx + k * 3.2, lift = walk === null ? 0 : Math.max(0, -Math.cos(walk + ph)) * 1.6;
+      // La patte en deux segments (le genou plie quand elle se lève), et le coussinet arrondi au bout.
+      const kx = (lx + fx) / 2 + (lx < 0 ? -0.8 : 0.8) * (0.4 + lift * 0.5), ky = -4.6 - lift * 0.6;
+      const limb = () => { ctx.beginPath(); ctx.moveTo(lx, -8); ctx.quadraticCurveTo(kx, ky, fx, -1.4 - lift); };
       ctx.strokeStyle = INK;
       ctx.lineWidth = 5.2;
-      ctx.beginPath(); ctx.moveTo(lx, -8); ctx.lineTo(fx, -1 - lift); ctx.stroke();
+      limb(); ctx.stroke();
       ctx.strokeStyle = c;
       ctx.lineWidth = 2.8;
-      ctx.beginPath(); ctx.moveTo(lx, -8); ctx.lineTo(fx, -1 - lift); ctx.stroke();
+      limb(); ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(fx + 0.6, -1 - lift, 2.1, 1.25, 0, 0, TAU);
+      ctx.fillStyle = c;
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
     };
     // Les pattes d'en face, plus sombres, derrière le corps.
     leg(-6, Math.PI, far);
@@ -604,6 +614,14 @@
     ctx.strokeStyle = color;
     ctx.lineWidth = 3.2;
     ctx.stroke();
+    // Un liseré de lumière sur le dessus de la queue.
+    tailPath();
+    ctx.strokeStyle = alphaOf(shade(color, 0.45), 0.55);
+    ctx.lineWidth = 0.9;
+    ctx.setLineDash([5, 30]);
+    ctx.lineDashOffset = -2;
+    ctx.stroke();
+    ctx.setLineDash([]);
     // Le corps.
     const torso = new Path2D();
     torso.moveTo(-11, -9);
