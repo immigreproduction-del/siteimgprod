@@ -13,8 +13,8 @@
    - ↓ devant : le portemanteau, le rack de gauche (larsen), la console (la régie), le rack de droite
      (écho), le micro de la cabine (on chante : des notes sortent, ON AIR passe en direct, les VU-mètres
      s'affolent), la platine de gauche et celle de droite (scratch), les pads (un motif), le caisson (BOOM) ;
-   - s'asseoir : le fauteuil (il pivote, et la régie s'ouvre), le tabouret sous le clavier (un petit saut :
-     le beatmaker joue tant qu'on y est), le canapé et ses accoudoirs, le rebord de la fenêtre, le poteau
+   - s'asseoir : le fauteuil (il pivote, et la régie s'ouvre), le tabouret sous le clavier (le piano
+     s'ouvre, les notes sont relayées au studio), le canapé et ses accoudoirs, le rebord de la fenêtre, le poteau
      de la mezzanine, devant le frigo (une vraie canette, qu'on garde en main comme un verre du KafBar) ;
    - atterrir : l'étagère (la flight case s'ouvre, le carton saute, la plante, ON AIR grésille dessous), le
      portemanteau, les enceintes (la membrane cogne), l'ampli, la console (les LED s'affolent), le pot à
@@ -134,6 +134,7 @@
   const MONITOR_TOP = span(1400, 1500, 591);
   const BENCH = span(1218, 1258, 660);
   const KEYS = { x1: 1258, x2: 1464, y: 688, count: 31, top: span(1258, 1464, 688) };
+  const STOOL_X = 1313;
   const STOOL = span(1276, 1350, 734, { seat: true });
   const LAMP = { bulb: [1540, 576], x1: 1500, x2: 1595 };
   const SHELF_R = span(1472, 1645, 496);
@@ -1346,6 +1347,12 @@
     // Le micro (la cabine commence plus à gauche : son coin sert aux citrouilles et au sapin des fêtes).
     { x: 1130, half: 85, use: (p, t) => sing(p, t) },
     {
+      x: STOOL_X, half: 34, seat: true, use: ({ body }) => {
+        const x = P(STOOL_X);
+        Object.assign(body, { sit: true, ground: STOOL, x, y: STOOL.y1, prevX: x, prevY: STOOL.y1, vx: 0, vy: 0, dance: false, d: 1 });
+      },
+    },
+    {
       x: 1290, half: 50, use: (p, t) => {
         kick("deck0", t);
         sfx("scratch", DECKS[0].x, DECKS[0].y);
@@ -1493,7 +1500,16 @@
       if (!full) burst("can", FRIDGE.x, 280, 1, t, { vx: (x < FRIDGE.x ? -1 : 1) * 60, spread: 20, up: 200, color: PAD_COLORS[color] });
       const refused = person.isMe ? (full ? "ton verre d'abord" : Maps.soda?.(color)) : "";
       say("fridge", FRIDGE.x, 130, refused || pickOf(FRIDGE_LINES, person, t, 9), t + 0.3, { dur: 2 });
-    } else if (surface === STOOL) sfx("squeak", x, 730, 0.3);
+    } else if (surface === STOOL) {
+      sfx("squeak", x, 730, 0.3);
+      if (person.isMe) {
+        window.WorldStudioPiano?.open(
+          (midi) => playPiano(person, midi),
+          () => { if (person.body.ground === STOOL) person.body.sit = false; },
+          pianoOnline(),
+        );
+      }
+    }
   }
 
   // Celui qui marche sur le clavier, les pads ou une platine : chaque touche, chaque pad sonne.
@@ -1522,22 +1538,66 @@
     }
   }
 
-  // Le tabouret occupé : le beatmaker joue, un pas tous les quarts de temps, tant qu'on y reste.
-  let beatStep = -1;
-  function beatmaker(t, crowd) {
-    const on = crowd.some((p) => p.body.sit && p.body.ground === STOOL);
-    if (!on) {
-      beatStep = -1;
-      return;
+  // 5 messages/s au plus (le lieu en accepte 60/10 s). Chaque lot garde le rythme et les accords.
+  const PIANO_BATCH = 200;
+  const PIANO_LIMIT = 24;
+  const PIANO_X = (KEYS.x1 + KEYS.x2) / 2;
+  const pianoPitch = (midi) => Number.isInteger(midi) && midi >= 48 && midi <= 84;
+  const atStool = (body) => body?.sit && body.ground === STOOL;
+  const pianoOnline = () => document.getElementById("mondeStatus")?.dataset.status === "online";
+  const pianoTimers = new Set();
+  let pianoBatch = null;
+
+  function soundPiano(midi) {
+    const index = Math.round((midi - 48) * (KEYS.count - 1) / 36);
+    keyDown.set(index, lastT);
+    window.WorldSound?.studioPiano?.(midi, P(PIANO_X), P(KEYS.y));
+  }
+
+  function playPiano(person, midi) {
+    if (!atStool(person.body) || !pianoPitch(midi)) return;
+    soundPiano(midi);
+    if (!pianoOnline()) return;
+    const now = performance.now();
+    if (!pianoBatch) {
+      const batch = { start: now, notes: [] };
+      batch.timer = setTimeout(() => {
+        pianoBatch = null;
+        const elapsed = Math.round(performance.now() - batch.start);
+        if (elapsed <= 400 && pianoOnline()) Maps.share("piano", { d: elapsed, n: batch.notes });
+      }, PIANO_BATCH);
+      pianoBatch = batch;
     }
-    const step = Math.floor(t / (BEAT / 2));
-    if (step === beatStep) return;
-    beatStep = step;
-    const pad = [0, 2, 1, 2, 0, 0, 1, 3][step % 8];
-    sfx("pad", 1410, 640, 0.55, (pad + 0.5) / 8);
-    hitPad(pad + 5 * (step % 3), t);
-    if (step % 8 === 0) kick("cone0", t);
-    if (step % 8 === 4) kick("cone1", t);
+    const elapsed = Math.round(now - pianoBatch.start);
+    if (elapsed <= PIANO_BATCH && pianoBatch.notes.length < PIANO_LIMIT) pianoBatch.notes.push([midi, elapsed]);
+  }
+
+  function receivePiano(state, at, person, now) {
+    if (!person || person.isMe || person.vanish || window.WorldChat?.isMuted?.(person.id)) return;
+    const { d, n } = state;
+    if (!Number.isInteger(d) || d < 0 || d > 400 || !Array.isArray(n) || !n.length || n.length > PIANO_LIMIT) return;
+    if (now - at > 0.6 || at - now > 0.6) return;
+    const lead = Math.max(0, (at - now) * 1000 + 300 - d);
+    const ready = performance.now();
+    for (const pair of n) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const [midi, offset] = pair;
+      if (!pianoPitch(midi) || !Number.isInteger(offset) || offset < 0 || offset > PIANO_BATCH || offset > d) continue;
+      const delay = lead + offset;
+      const timer = setTimeout(() => {
+        pianoTimers.delete(timer);
+        if (performance.now() - ready - delay < 350 && !person.vanish && !window.WorldChat?.isMuted?.(person.id)) soundPiano(midi);
+      }, delay);
+      pianoTimers.add(timer);
+    }
+  }
+
+  function leave() {
+    window.WorldStudioPiano?.close();
+    if (pianoBatch) clearTimeout(pianoBatch.timer);
+    pianoBatch = null;
+    for (const timer of pianoTimers) clearTimeout(timer);
+    pianoTimers.clear();
   }
 
   const seen = new WeakMap();
@@ -1553,7 +1613,6 @@
       walking(person, t);
       seen.set(person, { down, landed: body.landed, bounced: body.bounced, sit: body.sit });
     }
-    beatmaker(t, crowd);
   }
 
   // ---------- La régie : ce que passe le grand écran ----------
@@ -1756,6 +1815,10 @@
     advance(t, crowd);
     uses(t, crowd);
     runLater(t);
+    if (window.WorldStudioPiano?.isOpen()) {
+      if (atStool(me?.body)) window.WorldStudioPiano.sharing(pianoOnline());
+      else window.WorldStudioPiano.close();
+    }
     // La régie se referme quand on s'éloigne de la console.
     if (window.WorldRegie?.isOpen() && me && !atConsole(me.body) && Math.abs(me.body.vx) > 1) window.WorldRegie.close();
     onImage(ctx, (c) => {
@@ -1846,7 +1909,7 @@
     const spot = useAt(mine);
     const zone = climbs[0];
     const onLadder = body.x >= zone.x1 && body.x <= zone.x2;
-    if (spot || body.ground === FRIDGE_SPOT || body.ground === CHAIR.seat) chip(ctx, body.x, y, 1);
+    if (spot || body.ground === FRIDGE_SPOT || body.ground === CHAIR.seat || body.ground === STOOL) chip(ctx, body.x, y, 1);
     else if (onLadder && body.ground === ground) chip(ctx, body.x, y, -1);
     else if (onLadder && MEZZ_FLOOR.includes(body.ground)) chip(ctx, body.x, y, 1);
   }
@@ -1865,7 +1928,11 @@
 
   // La file de la régie, relayée par le lieu (la mienne comprise) : ce qui vient de se passer s'affiche
   // au-dessus de l'écran. Ma vidéo perdue (deux ajouts au même moment : le dernier arrivé gagne) repart.
-  function onShare(o, s, at, person) {
+  function onShare(o, s, at, person, now) {
+    if (o === "piano") {
+      receivePiano(s, at, person, now);
+      return;
+    }
     if (o !== "ecran") return;
     setQueue(s, at);
     const who = cleanName(s?.b) || cleanName(s?.n) || "quelqu'un";
@@ -2041,6 +2108,7 @@
     animateSky,
     animate,
     animateFront,
+    leave,
     onShare,
     shared,
   });

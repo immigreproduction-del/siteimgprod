@@ -233,6 +233,7 @@
     // leave, info, friend. loud : compte comme un message pas lu.
     system(parts, { icon = "", tone = "info", loud = false } = {}) { add({ kind: "system", parts, icon, tone, loud }); },
     mute(muted) { state.muted = muted; render(); },
+    isMuted: (id) => state.muted.has(id),
     // Toujours ouvert (téléphone) ou en tiroir (ordi).
     keepOpen(open) {
       if (state.always === open) return;

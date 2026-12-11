@@ -1,0 +1,130 @@
+.studio-piano {
+  box-sizing: border-box;
+  width: min(660px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100% - 24px);
+  margin: auto;
+  padding: clamp(12px, 3vw, 22px);
+  overflow: auto;
+  border: 2px solid #6d4a39;
+  border-radius: 20px;
+  background: #261b22;
+  color: #fff3dc;
+  box-shadow: 0 7px 0 #120d14, 0 24px 60px #080611b3;
+  color-scheme: dark;
+}
+
+.studio-piano::backdrop { background: #100a19a1; }
+
+.studio-piano-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.studio-piano-head h2 {
+  margin: 0;
+  font-weight: 800;
+  font-size: clamp(1.15rem, 3.8vw, 1.65rem);
+  line-height: 1.1;
+}
+
+.studio-piano-status {
+  margin: 5px 0 0;
+  color: #d6bdad;
+  font-size: 0.78rem;
+}
+
+.studio-piano-close,
+.studio-piano-range button {
+  min-height: 36px;
+  border: 1px solid #826049;
+  border-radius: 9px;
+  background: #35252a;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.studio-piano-close {
+  flex: 0 0 38px;
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.studio-piano-range { display: flex; gap: 6px; margin: 11px 0; }
+.studio-piano-range button { padding: 0 10px; font-size: 0.78rem; font-weight: 700; }
+.studio-piano-range button[aria-pressed="true"] { background: #ffd23e; color: #2a1b10; border-color: #ffd23e; }
+
+.studio-piano-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  height: clamp(112px, 31vh, 232px);
+  border: 3px solid #160f18;
+  border-radius: 7px 7px 12px 12px;
+  background: #160f18;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.studio-piano-key {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 0 9px;
+  border: 1px solid #241926;
+  border-bottom-width: 5px;
+  border-radius: 0 0 8px 8px;
+  background: linear-gradient(#f3dbc1, #fff5e3 48%);
+  color: #3a2728;
+  font: 800 clamp(0.64rem, 2.4vw, 0.86rem)/1.05 system-ui, sans-serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.studio-piano-key.is-sharp {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  width: 7.8%;
+  height: 60%;
+  transform: translateX(-50%);
+  padding-bottom: 6px;
+  border: 1px solid #160f18;
+  border-bottom-width: 4px;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(#463047, #201828 82%);
+  color: #fff3dc;
+  box-shadow: 0 3px 4px #180e21a0;
+  font-size: clamp(0.6rem, 2vw, 0.76rem);
+}
+
+.studio-piano-key kbd {
+  min-width: 1.65em;
+  margin: 0;
+  padding: 2px 3px;
+  border: 0;
+  border-radius: 4px;
+  background: #e4d4c2;
+  color: #473438;
+  font: 700 0.76em/1 system-ui, sans-serif;
+}
+.studio-piano-key.is-sharp kbd { background: #544057; color: #fff3dc; }
+.studio-piano-key.is-played {
+  background: #ffd23e;
+  border-bottom-color: #98591f;
+  color: #2d1721;
+}
+.studio-piano button:focus-visible { outline: 2px solid #bf7cff; outline-offset: -3px; }
+
+@media (pointer: coarse) {
+  .studio-piano-close { flex-basis: 44px; min-height: 44px; }
+  .studio-piano-range button { min-height: 40px; }
+  .studio-piano-key kbd { display: none; }
+}

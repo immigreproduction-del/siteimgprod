@@ -2169,6 +2169,17 @@
     tone(o, { type: "triangle", f0: midi(m) * 1.005, t0, dur, vol: vol * 0.7, attack: 0.003, filter: { freq: 2600 } });
     tone(o, { type: "square", f0: midi(m) * 0.996, t0, dur: dur * 0.5, vol: vol * 0.16, attack: 0.002, filter: { freq: 2200 } });
   }
+  // Le clavier du Studio partage le timbre du saloon, avec sa propre polyphonie. Le bruitage « key » reste sous les pieds.
+  let studioVoices = 0;
+  function studioPiano(m, x, y) {
+    if (!audio || audio.state !== "running" || silent() || scene3D || studioVoices >= 32) return;
+    const distance = Math.hypot(x - listener.x, y - listener.y);
+    const out = voice(x, clamp(1 - distance / 1300, 0.24, 1) ** 0.8);
+    const duration = m < 60 ? 0.82 : 0.67;
+    studioVoices += 1;
+    pianoNote(out, m, 0, duration, 0.068);
+    setTimeout(() => { studioVoices -= 1; }, (duration + 0.06) * 1000);
+  }
   function saloonPiano(out) {
     const lid = audio.createBiquadFilter();
     lid.type = "lowpass";
@@ -4302,6 +4313,7 @@
     setChaletVeillee,
     setPiano,
     pianoTune,
+    studioPiano,
     setPhono,
     phonoTune,
     // L'ordre de passage des disques du phonographe du chalet (indices de CAROLS).
