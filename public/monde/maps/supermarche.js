@@ -723,6 +723,7 @@
         c.fill();
       }
       c.restore();
+      lidQuad(c, lid, 0, lid.seam);
       c.lineJoin = "round";
       c.strokeStyle = "rgba(42, 29, 51, .6)";
       c.lineWidth = 1.6;

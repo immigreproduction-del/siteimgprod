@@ -1643,8 +1643,8 @@
     if (tired && !sit) {
       ctx.rotate([0, 0.16, 0.38, 0.58][tired] + Math.sin(s.t * 1.7) * 0.04 * tired + (tired === 3 ? Math.sin(s.t * 23) * 0.02 : 0));
       ctx.scale(1, [1, 0.95, 0.88, 0.8][tired]);
-      ctx.filter = window.WorldArt.NEED_FILTER[tired];
     }
+    if (tired) ctx.filter = window.WorldArt.NEED_FILTER[tired];
     grip = null;
     ch.draw(ctx, s, col);
     person.anim.hand = grip && { ...grip, at: now };

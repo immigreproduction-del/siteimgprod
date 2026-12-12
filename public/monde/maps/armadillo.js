@@ -1929,13 +1929,13 @@
     const planks = [[0, 36, 5, 133, "#7b5134"], [36, 70, 0, 138, "#8a5c3b"], [70, 104, 7, 130, "#734a2f"]];
     for (const [x1, x2, top, bottom, color] of planks) {
       const lean = (rnd() - 0.5) * 4;
-      c.beginPath();
-      c.moveTo(x1, top + lean);
-      c.lineTo(x2, top - lean);
-      c.lineTo(x2, bottom + (rnd() - 0.5) * 3);
-      c.lineTo(x1 + (x2 - x1) * 0.55, bottom + 2);
-      c.lineTo(x1, bottom - (rnd() - 0.2) * 3);
-      c.closePath();
+      const pts = [[x1, top + lean], [x2, top - lean], [x2, bottom + (rnd() - 0.5) * 3], [x1 + (x2 - x1) * 0.55, bottom + 2], [x1, bottom - (rnd() - 0.2) * 3]];
+      const plank = () => {
+        c.beginPath();
+        pts.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
+        c.closePath();
+      };
+      plank();
       c.fillStyle = color;
       c.fill();
       c.save();
@@ -1964,6 +1964,7 @@
       c.ellipse(kx, ky, 4.4, 7.5, 0, 0, TAU);
       c.stroke();
       c.restore();
+      plank();
       c.strokeStyle = INK;
       c.lineWidth = 2;
       c.stroke();

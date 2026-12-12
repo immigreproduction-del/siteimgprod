@@ -2030,11 +2030,14 @@
       right.push([line[i][0] - nx * w, line[i][1] - ny * w]);
     }
     const tip = line[n - 1];
-    ctx.beginPath();
-    left.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.arc(tip[0], tip[1], w1 / 2, Math.atan2(normals[n - 1][1], normals[n - 1][0]), Math.atan2(-normals[n - 1][1], -normals[n - 1][0]));
-    for (let i = n - 1; i >= 0; i -= 1) ctx.lineTo(right[i][0], right[i][1]);
-    ctx.closePath();
+    const outline = () => {
+      ctx.beginPath();
+      left.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.arc(tip[0], tip[1], w1 / 2, Math.atan2(normals[n - 1][1], normals[n - 1][0]), Math.atan2(-normals[n - 1][1], -normals[n - 1][0]));
+      for (let i = n - 1; i >= 0; i -= 1) ctx.lineTo(right[i][0], right[i][1]);
+      ctx.closePath();
+    };
+    outline();
     ctx.fillStyle = OCTO_COLORS.mid;
     ctx.fill();
     // Dos plus foncé (côté opposé aux ventouses), puis le contour d'encre.
@@ -2046,6 +2049,7 @@
     ctx.lineWidth = w0 * 0.55;
     ctx.stroke();
     ctx.restore();
+    outline();
     ctx.lineJoin = "round";
     ctx.lineWidth = 2.6;
     ctx.strokeStyle = INK;

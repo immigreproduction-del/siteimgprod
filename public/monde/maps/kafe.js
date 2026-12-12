@@ -2797,17 +2797,20 @@
       c.fill();
     }
     // Le crâne et ses joues ébouriffées.
-    c.beginPath();
-    c.moveTo(-11, -1);
-    c.bezierCurveTo(-12, -9, -6, -11.5, 0, -11.5);
-    c.bezierCurveTo(6, -11.5, 12, -9, 11, -1);
-    c.lineTo(13.4, 2);
-    c.lineTo(10.4, 3.2);
-    c.lineTo(12, 5.6);
-    c.bezierCurveTo(7, 9.5, -7, 9.5, -12, 5.6);
-    c.lineTo(-10.4, 3.2);
-    c.lineTo(-13.4, 2);
-    c.closePath();
+    const head = () => {
+      c.beginPath();
+      c.moveTo(-11, -1);
+      c.bezierCurveTo(-12, -9, -6, -11.5, 0, -11.5);
+      c.bezierCurveTo(6, -11.5, 12, -9, 11, -1);
+      c.lineTo(13.4, 2);
+      c.lineTo(10.4, 3.2);
+      c.lineTo(12, 5.6);
+      c.bezierCurveTo(7, 9.5, -7, 9.5, -12, 5.6);
+      c.lineTo(-10.4, 3.2);
+      c.lineTo(-13.4, 2);
+      c.closePath();
+    };
+    head();
     c.fillStyle = K.fur;
     c.fill();
     c.save();
@@ -2823,6 +2826,7 @@
     c.ellipse(0, 4.4, 5.4, 3.6, 0, 0, TAU);
     c.fill();
     c.restore();
+    head();
     c.lineWidth = 2.1;
     c.stroke();
     // Le « M » du tigré sur le front.

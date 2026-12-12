@@ -406,7 +406,7 @@
       drop(c, 3, -12 + p * 10, 0.6, "rgba(225, 245, 255, .95)", Math.sin(Math.PI * p));
       glint(c, t, -2, -13, -3, 0.3);
     },
-    "eau-gazeuse": (c, level, t) => rising(c, t, { x1: -2.2, x2: 2.2, bottom: -2, top: -14, n: 5, r: 0.4, speed: 1 }),
+    "eau-gazeuse": (c, level, t) => { if (level >= 0.1) rising(c, t, { x1: -2.2, x2: 2.2, bottom: -2, top: -2 - 12 * level, n: 5, r: 0.4, speed: 1 }); },
   };
   // Les canettes (distributeur de la Gare, frigo du studio) : elles pétillent, chacune avec la lueur de sa couleur.
   const CANS = { kafcola: "#ffb0a0", "kafcola-zero": "#d0d0d0", "orange-bulles": "#ffd090", limonade: "#fff6a0", "pomme-bulles": "#d0ffa0",

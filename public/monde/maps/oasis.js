@@ -1280,13 +1280,16 @@
     c.fillStyle = "#9a5a2a";
     c.fill();
     c.stroke();
-    c.beginPath();
-    c.moveTo(-36, -46);
-    c.lineTo(-25, -58);
-    c.lineTo(27, -58);
-    c.lineTo(27, -34);
-    c.lineTo(-25, -34);
-    c.closePath();
+    const board = () => {
+      c.beginPath();
+      c.moveTo(-36, -46);
+      c.lineTo(-25, -58);
+      c.lineTo(27, -58);
+      c.lineTo(27, -34);
+      c.lineTo(-25, -34);
+      c.closePath();
+    };
+    board();
     c.fillStyle = "#d58c45";
     c.fill();
     c.save();
@@ -1302,6 +1305,7 @@
     c.lineTo(10, -52);
     c.stroke();
     c.restore();
+    board();
     c.lineWidth = 2.4;
     c.stroke();
     Art.kafCoin(c, -18, -46, 6);

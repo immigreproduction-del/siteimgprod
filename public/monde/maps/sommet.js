@@ -777,12 +777,15 @@
     }
     // Le corps : dos en courbe, poitrine ronde, ventre plus sombre.
     c.fillStyle = k.body;
-    c.beginPath();
-    c.moveTo(13, -5);
-    c.bezierCurveTo(6, -9.5, -6, -7.5, -14, -3);
-    c.lineTo(-14, 3);
-    c.bezierCurveTo(-6, 8.5, 8, 8, 14, 1);
-    c.closePath();
+    const body = () => {
+      c.beginPath();
+      c.moveTo(13, -5);
+      c.bezierCurveTo(6, -9.5, -6, -7.5, -14, -3);
+      c.lineTo(-14, 3);
+      c.bezierCurveTo(-6, 8.5, 8, 8, 14, 1);
+      c.closePath();
+    };
+    body();
     c.fill();
     c.save();
     c.clip();
@@ -796,6 +799,7 @@
     c.ellipse(1, -6.6, 10, 2, -0.05, 0, TAU);
     c.fill();
     c.restore();
+    body();
     c.stroke();
     // La tête, la nuque dorée de l'aigle, l'œil (sourcil froncé chez l'aigle) et le bec.
     const hx = 13;
@@ -812,6 +816,8 @@
       c.ellipse(hx - 4, hy + 3, 5, 4, 0.3, 0, TAU);
       c.fill();
       c.restore();
+      c.beginPath();
+      c.arc(hx, hy, k.headR, 0, TAU);
     }
     c.stroke();
     c.fillStyle = k.beak;

@@ -224,7 +224,7 @@
       skinPath(ctx, look, cx, cy, w, h); line();
       shine(cx - w * 0.24, cy - h * 0.24, w * 0.1, h * 0.07);
       // La petite queue en tire-bouchon sur le dessus (rentrée sous les cheveux et les chapeaux qui couvrent le haut).
-      if ([2, 3, 4, 5, 11, 14].includes(look.h | 0) || (look.hr | 0)) return;
+      if (TOP_HATS.has(look.h | 0) || (look.hr | 0)) return;
       ctx.beginPath(); ctx.moveTo(cx + 1, cy - h * 0.46); ctx.quadraticCurveTo(cx - 1, cy - h * 0.58, cx + 4, cy - h * 0.6);
       ctx.quadraticCurveTo(cx + 8, cy - h * 0.6, cx + 6.5, cy - h * 0.55);
       ctx.lineWidth = 2.4; ctx.strokeStyle = "#6b4a22"; ctx.stroke();
@@ -236,6 +236,8 @@
   // Le chapeau sur chaque silhouette : un peu plus bas sur la pointe de la tranche ou le haut de la pastèque, plus large
   // sur la grosse tête du Petit gris.
   const hatDrop = (look) => (isSlice(look) ? 3.5 : skinOf(look) === "pasteque" ? 1.8 : 0);
+  // Les chapeaux qui couvrent le dessus du crâne (cornes, queue) ; l'antenne y est pour la queue (même tige au centre).
+  const TOP_HATS = new Set([2, 3, 4, 5, 6, 11, 14]);
   const hatWide = (look) => (isSlice(look) ? 0.78 : skinOf(look) === "gris" ? 1.08 : skinOf(look) === "pasteque" ? 1.06 : 1);
   // La soucoupe du Petit gris, à la hauteur y au-dessus du sol : back, l'intérieur du cockpit (dessiné avant lui) ;
   // front, l'anneau de devant, le ventre et ses lumières (par-dessus le bas de son corps). tilt : penchée vers où il va.
@@ -371,7 +373,7 @@
   }
   // Derrière le corps : les petites cornes du Cyclope (le chapeau les couvre).
   function skinBehind(ctx, look, cx, cy, w, h) {
-    if (skinOf(look) !== "cyclope" || [2, 3, 4, 5, 6, 11, 14].includes(look.h | 0)) return;
+    if (skinOf(look) !== "cyclope" || TOP_HATS.has(look.h | 0)) return;
     for (const side of [-1, 1]) {
       const x = cx + side * w * 0.2;
       ctx.beginPath();
@@ -1928,8 +1930,8 @@
       }
       case 8: { // Nœud sur le côté de la tête
         ctx.save();
-        ctx.translate(cx + w * 0.24 + lean, top + w * 0.1);
-        ctx.rotate(0.3);
+        ctx.translate(cx + (back ? -1 : 1) * w * 0.24 + lean, top + w * 0.1);
+        ctx.rotate(back ? -0.3 : 0.3);
         for (const side of [-1, 1]) {
           ctx.beginPath();
           ctx.moveTo(0, 0);
@@ -1949,7 +1951,7 @@
       }
       case 9: { // Fleur piquée sur le côté
         ctx.save();
-        ctx.translate(cx + w * 0.26 + lean, top + w * 0.12);
+        ctx.translate(cx + (back ? -1 : 1) * w * 0.26 + lean, top + w * 0.12);
         ctx.rotate(Math.sin(time * 1.5) * 0.08);
         ctx.lineWidth = 1.8;
         for (let k = 0; k < 5; k += 1) {
@@ -2887,8 +2889,8 @@
     // Ombre au sol.
     if (grounded) {
       ctx.beginPath();
-      ctx.ellipse(0, 1, 17 * squashX, 4, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(10, 6, 24, .28)";
+      ctx.ellipse(0, 1, (riding ? 25 : 17) * squashX, riding ? 4.5 : 4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = riding ? "rgba(10, 6, 24, .2)" : "rgba(10, 6, 24, .28)";
       ctx.fill();
     }
 
@@ -3057,7 +3059,7 @@
       if (back) ctx.translate(cx + side * BODY_W * (gris ? 0.4 : 0.36), cy - BODY_H * (gris ? 0.12 : 0.04) - reach * 3);
       else ctx.translate(cx + side * BODY_W * rig.armX, cy + BODY_H * rig.armY);
       ctx.rotate(angle);
-      if (rig.arm !== 1 && !back) ctx.scale(rig.arm, rig.arm);
+      if (rig.arm !== 1) ctx.scale(rig.arm, rig.arm);
       // Le verre reste droit (penché vers la bouche pendant la gorgée), pris dans la main : au bout du bras, à
       // son anse ou autour de son corps ; un plat repose sur la paume, par-dessus le bras.
       const level = holds ? 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1) : 1;
@@ -3116,7 +3118,7 @@
       hairDo("back");
       Parts?.backWear?.(ctx, ps, head);
       // De dos, les ailes sortent du milieu du dos, par-dessus l'œuf.
-      Gear?.wingsPair(ctx, ps, cx, cy + BODY_H * (gris ? 0.24 : -0.14), gris ? 0.8 : 1.05, BODY_W * 0.08, 0);
+      Gear?.wingsPair(ctx, ps, cx, cy + BODY_H * (gris ? 0.24 : -0.14), gris ? rig.wing * 0.95 : 1.05, BODY_W * 0.08, 0);
       if (packed) Gear.packBack(ctx, ps, cx, cy + BODY_H * (gris ? 0.28 : 0.08), BODY_W * (gris ? 0.45 : 0.7));
       tail();
       drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, 0, time, true);
@@ -3141,15 +3143,24 @@
     if (ufo) saucer(ctx, -hover, ufoTilt, time, "front", grounded ? hover : hover + 14, anim.spin);
     ctx.restore();
 
-    // Effets d'humeur (non déformés).
-    if (pose === "dance") danceNotes(ctx, x, y - (FEET + BODY_H + 4 + crownHeight(look)) * SCALE, time, person.id);
-    needFx(ctx, person, x, y - (FEET + BODY_H + crownHeight(look)) * SCALE, time);
-    if (emote >= 0) drawEmoteFx(ctx, emote, x, y - (FEET + BODY_H * stretch + 8 + crownHeight(look)) * SCALE, BODY_W * SCALE, time, emoteAge);
+    // Effets d'humeur (non déformés), au-dessus de la tête : plus haut dans la soucoupe, plus bas assis.
+    const fxY = y - ((ufo ? hover - 3 : 0) - (pose === "sit" ? 7 : 0)) * SCALE;
+    if (pose === "dance") danceNotes(ctx, x, fxY - (FEET + BODY_H + 4 + crownHeight(look)) * SCALE, time, person.id);
+    needFx(ctx, person, x, fxY - (FEET + BODY_H + crownHeight(look)) * SCALE, time);
+    if (emote >= 0) drawEmoteFx(ctx, emote, x, fxY - (FEET + BODY_H * stretch + 8 + crownHeight(look)) * SCALE, BODY_W * SCALE, time, emoteAge);
   }
 
-  const hatHeight = (hat) => [0, 4, 6, 14, 8, 10, 18, 10, 4, 4, 12, 23, 0, 0, 18][hat] || 0;
+  // Ce qui dépasse du crâne (la même table que les persos de persos.js), à la largeur du chapeau.
+  const hatHeight = (hat) => [0, 3, 7, 19, 11, 10, 26, 11, 4, 4, 13, 27, 0, 0, 24][hat] || 0;
+  // Les cornes du Cyclope et la queue de la Pastèque, quand rien ne les couvre.
+  const topBits = (look) => {
+    const h = look?.h | 0;
+    if (skinOf(look) === "cyclope" && !TOP_HATS.has(h)) return 6;
+    if (skinOf(look) === "pasteque" && !TOP_HATS.has(h) && !(look.hr | 0)) return 5;
+    return 0;
+  };
   // Ce qui dépasse du crâne de l'œuf : le chapeau ou des oreilles hautes.
-  const crownHeight = (look) => Math.max(hatHeight(look?.h || 0), (window.WorldParts?.rise(look) || 0) * BODY_W / 40,
+  const crownHeight = (look) => Math.max(hatHeight(look?.h || 0) * hatWide(look), topBits(look), (window.WorldParts?.rise(look) || 0) * BODY_W / 40,
     window.WorldHead && !window.WorldHead.HAT_COVER.has(look?.h || 0) ? window.WorldHead.hairUp(look) * BODY_W / 40 : 0);
 
   // Un verre en main (pas en grimpant, en nageant ni sur un toboggan). Une gorgée toutes les 9 s (le
@@ -3411,7 +3422,7 @@
         const size = 0.7 + p * (afkZ ? 0.9 : 0.7);
         ctx.save();
         ctx.globalAlpha = appear * asleep * Math.min(1, p * 4) * (1 - p);
-        ctx.translate(x + (afkZ ? Math.max(18, nameWidth / 2 + 10) : 18) + p * 22 + Math.sin(p * 6 + i) * 4, (afkZ ? nameY - 6 : head - 18) - p * 36);
+        ctx.translate(x + Math.max(18, nameWidth / 2 + 10) + p * 22 + Math.sin(p * 6 + i) * 4, nameY - 6 - p * 36);
         ctx.scale(size, size);
         ctx.rotate(-0.2);
         ctx.strokeStyle = INK;
