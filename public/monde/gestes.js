@@ -86,7 +86,7 @@
       const beat = (age * 3.4) % 1, d = 4 + 7 * Math.abs(Math.cos(beat * Math.PI));
       ctx.globalAlpha = fade;
       ctx.translate(x + face * 36, top + 18);
-      ctx.fillStyle = "#fff6e8"; ctx.strokeStyle = Art.INK;
+      ctx.fillStyle = Art.COLORS[person.look?.c]?.body || Art.COLORS[0].body; ctx.strokeStyle = Art.INK;
       for (const side of [-1, 1]) {
         // Le pouce vers l'extérieur, la paume, les doigts vers le haut (penchés l'un vers l'autre).
         ctx.save(); ctx.translate(side * d, 0); ctx.rotate(-side * 0.22);

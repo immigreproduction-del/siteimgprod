@@ -156,6 +156,13 @@
     if (skin === "pasteque") { ctx.beginPath(); ctx.ellipse(cx, cy + h * 0.02, w * 0.55, h * 0.48, 0, 0, Math.PI * 2); return; }
     egg(ctx, cx, cy, w, h);
   }
+  // L'ovale de la tête (oreilles, lacets, cheveux de parts.js et tete.js) : la tranche de Pastèque n'a qu'une pointe
+  // étroite en haut, la Pastèque ronde est plus large et plus basse que l'œuf.
+  function headOval(look, cy) {
+    if (isSlice(look)) return { y: cy - BODY_H * 0.12, rx: BODY_W * 0.24, ry: BODY_H * 0.32, unit: BODY_W / 2 / 12 * 0.85 };
+    if (skinOf(look) === "pasteque") return { y: cy + BODY_H * 0.02, rx: BODY_W * 0.55, ry: BODY_H * 0.48 };
+    return { y: cy - BODY_H * 0.04, rx: BODY_W / 2, ry: BODY_H / 2 };
+  }
   // Où s'accrochent les bras, le sac, les bretelles, les ailes et le cou : le torse du Petit gris est petit.
   function skinRig(look) {
     if (skinOf(look) === "gris") return { armX: 0.31, armY: 0.2, arm: 0.86, footX: 6, foot: 5.6, packX: -0.2, packY: 0.05, strapX: 0.2, strapY: [0.12, 0.46], wingY: 0.12, wingX: 0.34, wing: 1.2, neckY: 0.13, neckW: 0.36, tailX: -0.22, tailY: 0.4 };
@@ -2920,13 +2927,14 @@
 
     // Pieds : pas alternés au sol, repliés en l'air.
     const footColor = shade(color, -0.42);
-    if (!ufo) for (const side of [-1, 1]) {
+    // Assis, les pieds pendent devant le bord du siège : dessinés après le corps (plus bas).
+    const feet = () => { for (const side of [-1, 1]) {
       const other = side > 0 ? 0 : Math.PI;
       let fx;
       let lift;
       if (pose === "climb") { fx = side * 10; lift = 3 + Math.max(0, Math.sin(phase + other)) * 9; }
       else if (pose === "swim") { fx = side * 7 - turn * 3; lift = 3 + Math.sin(time * 11 + other) * 3; }
-      else if (pose === "sit") { fx = side * 5 + turn * 11; lift = 5; }
+      else if (pose === "sit") { fx = side * 6 + turn * 9; lift = -4; }
       else if (pose === "slide") { fx = side * 6 + turn * 10; lift = 4; }
       else if (pose === "dance" && (look?.dn | 0) >= 4 && poseAt(look.dn | 0, beatMs(beat))?.feet) { const f = poseAt(look.dn | 0, beatMs(beat)).feet; fx = side * f.x; lift = f.lift; }
       else if (pose === "dance" && danceLegs(look?.dn | 0, beat)) {
@@ -2955,7 +2963,8 @@
       ctx.lineWidth = 2;
       ctx.strokeStyle = INK;
       ctx.stroke();
-    }
+    } };
+    if (!ufo && pose !== "sit") feet();
 
     // La soucoupe, sa moitié du fond (le corps s'assied dedans, sa moitié de devant passe par-dessus).
     if (ufo) saucer(ctx, -hover, ufoTilt, time, "back", hover, anim.spin);
@@ -2980,7 +2989,7 @@
     const gris = skin === "gris";
     const head = gris
       ? { x: cx + look1 * 0.5, y: cy - BODY_H * 0.17, rx: BODY_W * 0.54, ry: BODY_H * 0.33, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1], skull: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "head") }
-      : { x: cx + look1 * 0.5, y: cy - BODY_H * 0.04, rx: BODY_W / 2, ry: BODY_H / 2, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1], skull: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "head") };
+      : { x: cx + look1 * 0.5, ...headOval(look, cy), front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1], skull: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "head") };
     const tail = () => {
       ctx.save();
       ctx.scale(back ? 1 : holdSide, 1);
@@ -3019,7 +3028,9 @@
       // Coucou (smiley Sourire, gestes coucou et bisou) ou doigt d'honneur : le bras du devant se lève.
       const raised = (emote === 0 || gesture === "wave" || gesture === "kiss" || gesture === "finger" || gesture === "salute") && !holds && side === (turn >= 0 ? 1 : -1);
       // Le salut : la main monte d'un coup au front (le bras passe devant le visage), tenue, puis retombe sèchement.
-      const wave = !raised ? 0 : gesture === "finger" ? -2.7 : gesture === "kiss" ? -1.6 : gesture === "salute" ? -3.55 * saluteK(gestureProgress(person, now)) : Math.sin(time * 12) * 0.4 - 2.75;
+      // Bravo : les deux bras se lèvent devant soi et battent au rythme des mains (gestes.js, 3,4 claps par seconde).
+      const clapping = gesture === "clap" && !holds && person.gesture;
+      const wave = clapping ? -(2.05 + 0.4 * Math.abs(Math.cos((((now - person.gesture.at) / 1000) * 3.4 % 1) * Math.PI))) : !raised ? 0 : gesture === "finger" ? -2.7 : gesture === "kiss" ? -1.6 : gesture === "salute" ? -3.55 * saluteK(gestureProgress(person, now)) : Math.sin(time * 12) * 0.4 - 2.75;
       let angle;
       // Un angle négatif côté droit (positif côté gauche) écarte le bras du corps.
       const reach = pose === "climb" ? Math.sin(phase + (side > 0 ? 0 : Math.PI)) : 0;
@@ -3139,6 +3150,7 @@
       if (drink || gesture === "salute") arms(true);
     }
     ctx.restore();
+    if (pose === "sit") feet();
     // La soucoupe, sa moitié de devant : le bas du Petit gris est dedans.
     if (ufo) saucer(ctx, -hover, ufoTilt, time, "front", grounded ? hover : hover + 14, anim.spin);
     ctx.restore();
@@ -3465,7 +3477,11 @@
         return { lines, w: Math.min(224, Math.max(...lines.map((line) => ctx.measureText(line).width)) + 20), h: lines.length * 17 + 10 };
       });
       const widest = Math.max(...sizes.map((size) => size.w));
-      const right = x - 22 + widest <= 1276;
+      // Les bords de l'écran, ramenés sous l'agrandissement « Gros textes » (fait autour de x, head).
+      const lo = x - (x - 4) / labelScale;
+      const hi = x + (1276 - x) / labelScale;
+      const ceil = head - (head - 4) / labelScale;
+      const right = x - 22 + widest <= hi;
       const tipY = head - 22 - (status ? 14 : 0);
       let bottom = tipY - 9;
       for (let i = bubbles.length - 1; i >= 0; i -= 1) {
@@ -3474,8 +3490,10 @@
         const newest = i === bubbles.length - 1;
         const pop = easeOutBack(clamp((now - bubble.at) / 220, 0, 1));
         const alpha = clamp((bubble.until - now) / 450, 0, 1) * (newest ? 1 : 0.6);
-        const bx = clamp(right ? x - 22 : x + 22 - w, 4, 1276 - w);
+        const bx = clamp(right ? x - 22 : x + 22 - w, lo, hi - w);
         const by = bottom - h;
+        // En haut de l'écran, les anciennes bulles qui n'y tiennent plus s'effacent (la dernière reste).
+        if (!newest && by < ceil) break;
         const tail = newest ? { x: clamp(right ? x - 2 : x + 2, bx + 12, bx + w - 12), tipX: x + (right ? -6 : 6), tipY } : null;
         const pivotX = tail ? tail.x : bx + w / 2;
         ctx.save();

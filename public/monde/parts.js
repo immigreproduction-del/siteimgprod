@@ -447,7 +447,7 @@
   function ears(ctx, s, H, col, inFront) {
     const kind = s.look.o, def = EARS[kind];
     if (!kind || !def) return;
-    const fill = paint(s.look.oc, col), u = H.rx / 12 * def.size;
+    const fill = paint(s.look.oc, col), u = (H.unit || H.rx / 12) * def.size;   // unit : la taille, quand l'ovale est étroit (tranche)
     // De temps en temps, une oreille frétille.
     const twitch = s.t % 4.7 < 0.16 ? 0.18 : 0;
     EAR_AT[H.front ? "front" : "side"][def.at].forEach(([ax, ay, tilt, side, ahead], i) => {
@@ -467,7 +467,7 @@
     if (!kind || !def) return;
     const fill = paint(s.look.nc, def.natural || col);
     const [E0, E1] = H.E, [mx, my] = H.mouth, eyeY = (E0[1] + E1[1]) / 2;
-    const u = H.rx / 12;
+    const u = H.unit || H.rx / 12;
     const x = H.front ? mx : mx + (E1[0] - E0[0]) * 0.2, y = eyeY + (my - eyeY) * (H.front ? 0.5 : 0.55);
     const far = H.front ? 1 : 0.6;   // de trois quarts, les moustaches du fond sont plus courtes
     ctx.save(); ctx.translate(x, y); ctx.scale(u, u);
