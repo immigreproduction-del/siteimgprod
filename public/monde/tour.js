@@ -147,8 +147,8 @@
       top = rect.top + rect.height / 2 - h / 2;
       left = rect.left - pad - 14 - w >= margin ? rect.left - pad - 14 - w : rect.right + pad + 14;
     }
-    tour.card.style.left = `${Math.min(Math.max(margin, left), vw - w - margin)}px`;
-    tour.card.style.top = `${Math.min(Math.max(margin, top), vh - h - margin)}px`;
+    tour.card.style.left = `${Math.max(margin, Math.min(left, vw - w - margin))}px`;
+    tour.card.style.top = `${Math.max(margin, Math.min(top, vh - h - margin))}px`;
   }
 
   function show(index) {

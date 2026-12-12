@@ -1410,11 +1410,20 @@
     img.className = "monde-bar-icon";
     const text = document.createElement("span");
     text.className = "monde-bar-text";
+    const head = document.createElement("span");
+    head.className = "monde-bar-head";
     const strong = document.createElement("strong");
-    strong.textContent = PRODUCTS[id].name + (badge ? `  ${badge}` : "");
+    strong.textContent = PRODUCTS[id].name;
+    head.append(strong);
+    if (badge) {
+      const qty = document.createElement("b");
+      qty.className = "monde-bar-qty";
+      qty.textContent = badge;
+      head.append(qty);
+    }
     const small = document.createElement("small");
     small.textContent = effects(id) || "Rien de spécial";
-    text.append(strong, small);
+    text.append(head, small);
     const pill = document.createElement("span");
     pill.className = "monde-bar-price";
     pill.textContent = label;

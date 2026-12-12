@@ -931,3 +931,24 @@ html[data-season="halloween"] .monde-stage canvas#mondeCanvas { box-shadow: var(
 @media (prefers-reduced-motion: reduce) {
   .noel-hello, .noel-hello *, .noel-hello *::before { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Finitions de l'interface ---------- */
+.monde-card, .monde-duel, .monde-appli { max-height: calc(100% - 20px); overflow-y: auto; overscroll-behavior: contain; }
+.monde-toast { z-index: 6; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+.monde-bag-count { color: #2a0718; }
+.monde-bar-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.monde-bar-head strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.monde-bar-qty { flex: none; color: var(--gold); font-size: 12px; font-weight: 800; }
+.monde-whisper { min-width: 0; }
+.monde-whisper b { min-width: 0; flex: 0 1 auto; }
+.monde-plan-live ~ .monde-plan-faces { top: 24px; }
+.monde-tour-card { max-height: calc(100dvh - 32px); overflow-y: auto; }
+:is(.monde-friend-act, .monde-bag-wear, .monde-line-action, .monde-status-here, .monde-wheel-tabs button):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.monde-line-action:not(:disabled):hover, .monde-status-here:hover, .monde-friend-act:hover { filter: brightness(1.12); }
+.monde-shelf h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.monde-bar-item:disabled { opacity: .7; }
+.monde-rank-pos.is-1, .monde-rank-pos.is-2, .monde-rank-pos.is-3 { justify-self: center; width: 22px; height: 22px; }
+.monde-chat input::placeholder { color: #9a8fb3; }
+@media (prefers-reduced-motion: reduce) {
+  .monde-loading span, .monde-refresh.is-spinning svg { animation: monde-spin 1.6s linear infinite !important; }
+}
