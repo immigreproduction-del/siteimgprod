@@ -2398,7 +2398,7 @@
     // Le titre : une fois par lieu nouveau, quand le fondu d'arrivée est presque fini.
     if (world.titleMap !== world.mapId && world.fade > 0.6 && !world.leaving) { world.titleMap = world.mapId; world.titleAt = now; }
     const since = now - (world.titleAt || -1e9);
-    if (since < 2800 && world.map.name) {
+    if (since < 2800 && world.map.name && !document.documentElement.classList.contains("km")) {
       const a = Math.min(1, since / 350) * Math.min(1, (2800 - since) / 600);
       const rise = (1 - Math.min(1, since / 450)) * 10;
       ctx.globalAlpha = a;
@@ -2645,6 +2645,7 @@
   // Le Photomaton (photomaton.js) a ses propres boutons à côté du viseur : smileys, gestes et danses sans fermer
   // l'écran ni courir après les menus entre deux flashs.
   window.WorldPoses = {
+    wheel: () => toggleWheel(),
     myName: () => world.me?.name || "",
     emote: (index) => emote(index),
     gesture: (index) => gesture(index),
@@ -2986,6 +2987,22 @@
       danses: () => (window.WorldPersos?.DANCES || []).map((item, index) => ({ label: item.label, text: DANCE_ICONS[index] || "♪", run: () => window.WorldPoses.dance(index), on: (world.look.dn | 0) === index && world.me?.body?.dance })),
     };
     const names = { smileys: "Smileys", gestes: "Gestes", danses: "Danses" };
+    if (desktop) {
+      sets.raccourcis = () => [...document.querySelectorAll(".app-hotbar [data-slot]:not(.is-empty)")].slice(0, 10).map((button,i) => ({
+        label: button.dataset.tip || button.title || button.getAttribute("aria-label") || "Raccourci " + (i+1),
+        text: button.querySelector(".app-palette-glyph")?.textContent || button.querySelector("b")?.textContent || "★",
+        run: () => button.click(),
+      }));
+      names.raccourcis = "Favoris";
+      sets.sons = () => [...document.querySelectorAll("#mondeBoard .monde-pad-wrap")]
+        .sort((a,b) => Number(b.classList.contains("is-favorite")) - Number(a.classList.contains("is-favorite")))
+        .slice(0, 10).map((pad,i) => ({
+          label: pad.querySelector("button")?.title || pad.querySelector("button")?.textContent.trim() || "Son " + (i+1),
+          text: pad.querySelector(".monde-pad")?.textContent.slice(0, 3) || "♫",
+          run: () => pad.querySelector("button")?.click(),
+        }));
+      names.sons = "Sons";
+    }
     // L'onglet de la dernière fois, gardé sur cet appareil.
     let current = "smileys";
     try { const saved = localStorage.getItem("monde-roue"); if (sets[saved]) current = saved; } catch {}
@@ -3136,7 +3153,7 @@
       const fake = character({ id: "preview", name: "", look }, { x: 0, y: 0 });
       const tall = window.WorldPersos?.height(fake) || 0;
       const room = target.height * 0.12;
-      const zoom = (tall ? Math.min(3.4, (target.height - room * 1.8) / tall) : 3.4) * target.width / 300;
+      const zoom = Math.min(3.4 * target.width / 300, tall ? (target.height - room * 1.8) / tall : Infinity);
       c.setTransform(zoom, 0, 0, zoom, 0, 0);
       fake.body.ground = {};
       // Le perso est refait à chaque image : sa respiration suit l'horloge (au hasard, l'œuf tremblotait d'une image à
@@ -3147,6 +3164,7 @@
       if (how === "walk") { fake.body.vx = 230; fake.anim.walk = now / 1000 * 10; }
       Art.drawCharacter(c, fake, target.width / 2 / zoom, (target.height - room) / zoom, now);
     };
+    if (desktop) window.WorldLook.portrait = (target, now) => portrait(target, world.look, "idle", now);
     const render = () => {
       portrait(preview, world.look, pose, performance.now());
       panel.querySelectorAll("[data-season]").forEach((button) => { button.hidden = Fete?.season() !== button.dataset.season; });

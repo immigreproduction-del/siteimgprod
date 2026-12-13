@@ -208,7 +208,10 @@
       const opened = records.map((record) => record.target).filter((panel) => !panel.hidden);
       // Une fiche s'ouvre : les autres se ferment (elles sont au même endroit). La dernière ouverte gagne.
       const sheet = [...opened].reverse().find((panel) => SHEETS.includes(panel.id));
-      if (sheet && lastSheet !== sheet.id) for (const id of SHEETS) if (id !== sheet.id) closePanel(document.getElementById(id));
+      if (sheet && lastSheet !== sheet.id) for (const id of SHEETS) {
+        const other = document.getElementById(id);
+        if (id !== sheet.id && !other?.classList.contains("km-pinned")) closePanel(other);
+      }
       if (sheet) lastSheet = sheet.id;
       // Une grande fenêtre s'ouvre : les fiches se rangent.
       if (opened.some((panel) => MODALS.includes(panel.id))) for (const id of SHEETS) closePanel(document.getElementById(id));
@@ -300,7 +303,7 @@
       if (event.target.closest?.("dialog") || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !Keys.has(event.code)) return;
       if (event.target?.closest?.("input, textarea, select") || Keys.isOpen() || $(".app-palette:not([hidden])")) return;
       const wheelBox = $(".monde-wheel");
-      if (wheelBox && !wheelBox.hidden && /^(Digit|Numpad)d$/.test(event.code)) return;
+      if (wheelBox && !wheelBox.hidden && /^(Digit|Numpad)\d$/.test(event.code)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       Keys.runCode(event.code);
@@ -1093,6 +1096,7 @@
 
     // ---------------------------------------------------------------- la palette
     const palette = buildPalette();
+    window.KafBoussole?.mount();
     window.addEventListener("keydown", (event) => {
       if ($(".souvenir-veil, .wc-panel:not([hidden])")) return;
       if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.code === "KeyK" || event.key === "k" || event.key === "K")) {
