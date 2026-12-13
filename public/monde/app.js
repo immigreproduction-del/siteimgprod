@@ -3142,7 +3142,9 @@
     const panel = $("#mondeLook");
     const preview = $("#mondeLookPreview");
     let pose = "idle";
-    let opened = null;   // l'apparence à l'ouverture du panneau, pour « Annuler »
+    let opened = null;
+    let fitting = null, compare = false;
+    const model = () => desktop && fitting ? fitting : world.look;
     // Un perso dessiné dans une petite toile (l'aperçu, les tenues rangées), debout, en marche ou en danse.
     const portrait = (target, look, how, now) => {
       const c = target.getContext("2d");
@@ -3161,18 +3163,25 @@
       fake.anim.breath = now / 1000;
       fake.anim.blinkUntil = now % 4000 > 3860 ? now + 1 : 0;
       if (how === "dance") fake.body.dance = true;
+      if (how === "back") fake.body.climb = true;
       if (how === "walk") { fake.body.vx = 230; fake.anim.walk = now / 1000 * 10; }
       Art.drawCharacter(c, fake, target.width / 2 / zoom, (target.height - room) / zoom, now);
     };
     if (desktop) window.WorldLook.portrait = (target, now) => portrait(target, world.look, "idle", now);
     const render = () => {
-      portrait(preview, world.look, pose, performance.now());
+      const look = model();
+      portrait(preview, compare ? opened : look, pose, performance.now());
       panel.querySelectorAll("[data-season]").forEach((button) => { button.hidden = Fete?.season() !== button.dataset.season; });
-      panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String((world.look[button.dataset.look] || 0) === Number(button.dataset.value))));
-      $("#mondeLookUndo").disabled = !opened || JSON.stringify(opened) === JSON.stringify(world.look);
+      panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String((look[button.dataset.look] || 0) === Number(button.dataset.value))));
+      $("#mondeLookUndo").disabled = !opened || JSON.stringify(opened) === JSON.stringify(look);
     };
-    // Mettre une apparence entière (au hasard, annuler, une tenue rangée) : gardée, montrée aux autres.
-    const wear = (look) => {
+    // Sur ordinateur, les essais restent dans la cabine jusqu’à la validation.
+    const wear = (look, confirm = false) => {
+      if (desktop && !confirm) {
+        fitting = { ...(window.WorldHabits?.keep?.(look) || look) };
+        render();
+        return;
+      }
       // Pas d'habit d'hiver qu'on n'a pas encore gagné (une tenue au hasard, une tenue rangée…).
       world.look = { ...(window.WorldHabits?.keep?.(look) || look), dd: world.look.dd | 0 };
       saveLook(true);
@@ -3215,7 +3224,13 @@
         else button.textContent = item.short || item.label;
         // Le dos ne porte qu'une chose : les ailes rangent le sac, montrer le sac range les ailes.
         const freed = key === "ai" && value ? { bs: 0 } : key === "bs" && value ? { ai: 0 } : null;
-        button.addEventListener("click", () => wear({ ...world.look, [key]: value, ...freed }));
+        if (desktop && key === "p") {
+          const face = document.createElement("canvas");
+          face.width = face.height = 120;
+          portrait(face, { p: value, c: 0 }, "idle", 0);
+          button.prepend(face);
+        }
+        button.addEventListener("click", () => wear({ ...model(), [key]: value, ...freed }));
         box.append(button);
       });
       page.append(box);
@@ -3308,7 +3323,7 @@
 
     // Au hasard : un choix dans chaque liste de l'année (le vestiaire de saison reste tel quel).
     $("#mondeLookRandom")?.addEventListener("click", () => {
-      const look = { ...world.look };
+      const look = { ...model() };
       for (const [, groups, season] of pages) {
         if (season) continue;
         for (const [key, items] of groups) {
@@ -3357,7 +3372,7 @@
         keep.title = look ? `Remplacer la tenue ${index + 1} par ton look actuel` : `Ranger ton look actuel dans la tenue ${index + 1}`;
         keep.setAttribute("aria-label", keep.title);
         keep.addEventListener("click", () => {
-          outfits[index] = { ...world.look };
+          outfits[index] = { ...model() };
           try { localStorage.setItem(OUTFITS_KEY, JSON.stringify(outfits)); } catch {}
           drawSlots();
           flash(`Tenue ${index + 1} rangée.`, 1800);
@@ -3367,15 +3382,70 @@
       });
     };
 
+    if (desktop) {
+      $("#mondeLookTitle").textContent = "La cabine d’essayage";
+      poses.insertAdjacentHTML("beforeend", '<button type="button" data-pose="back" aria-pressed="false">Dos</button>');
+      const controls = document.createElement("div");
+      controls.className = "km-fitting";
+      controls.innerHTML = '<button class="monde-button" type="button" id="kmBefore" aria-pressed="false">Comparer</button><button type="button" class="monde-primary" id="kmWear">Porter cette tenue</button>';
+      $("#mondeLookClose").before(controls);
+      const before = $("#kmBefore");
+      before.onclick = () => {
+        compare = !compare;
+        before.setAttribute("aria-pressed",String(compare));
+        before.textContent = compare ? "Revoir l’essai" : "Comparer";
+        render();
+      };
+      $("#kmWear").onclick = () => {
+        wear(model(), true);
+        panel.hidden = true;
+      };
+      const tools = document.createElement("div");
+      tools.className = "km-look-tools";
+      tools.innerHTML = '<label>Fond <select aria-label="Fond de la cabine"><option value="stage">Scène</option><option value="place">Kafville</option><option value="plage">La Plage</option><option value="noel">Noël</option></select></label>';
+      preview.before(tools);
+      const bg = tools.querySelector("select");
+      bg.onchange = () => { preview.dataset.backdrop = bg.value; };
+      const search = document.createElement("input");
+      search.type = "search";
+      search.placeholder = "Filtrer la catégorie…";
+      search.setAttribute("aria-label","Filtrer les articles de la catégorie");
+      search.className = "km-filter";
+      tools.append(search);
+      const filter = () => {
+        const normalize = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+        const q = normalize(search.value.trim());
+        for (const item of options.querySelectorAll("[data-look]")) item.classList.toggle("km-miss", !!q && !normalize(item.getAttribute("aria-label")).includes(q));
+        for (const group of options.querySelectorAll(".monde-look-group")) group.classList.toggle("km-miss", !group.querySelector("button:not(.km-miss):not([hidden])"));
+      };
+      search.addEventListener("input",filter);
+      search.addEventListener("keydown",event => { if (event.key !== "Escape") event.stopPropagation(); });
+      tabs.addEventListener("click",()=>{search.value="";filter()});
+    }
     const open = () => {
       panel.hidden = false;
       opened = { ...world.look };
+      if (desktop) {
+        fitting = { ...opened };
+        compare = false;
+        $("#kmBefore").textContent = "Comparer";
+        $("#kmBefore").setAttribute("aria-pressed","false");
+        const search = panel.querySelector(".km-filter");
+        search.value = "";
+        panel.querySelectorAll(".km-miss").forEach(item => item.classList.remove("km-miss"));
+        const bg = panel.querySelector(".km-look-tools select");
+        bg.value = Fete?.season() === "noel" ? "noel" : "stage";
+        bg.onchange();
+      }
       drawSlots();
       render();
     };
     $("#mondeLookOpen").addEventListener("click", () => { if (panel.hidden) open(); else panel.hidden = true; });
     $("#mondeLookClose").addEventListener("click", () => { panel.hidden = true; });
-    setInterval(() => { if (!panel.hidden) render(); }, 1000 / 30);
+    // Seul le personnage bouge, pas les centaines de boutons de la cabine.
+    setInterval(() => {
+      if (!panel.hidden && !document.hidden) portrait(preview, compare ? opened : model(), pose, performance.now());
+    }, 1000 / 30);
   }
 
   // Clic droit sur la scène : la roue des expressions (comme E), sans le menu du navigateur.

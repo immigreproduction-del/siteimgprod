@@ -8,10 +8,12 @@ app.setPath("userData",path.join(out,"profile"));
 app.commandLine.appendSwitch("disable-background-networking");
 const index=fs.readFileSync(path.join(root,"monde/index.html"),"utf8");
 const files=Array.from(index.matchAll(/<script src="(\/monde\/[^"?]+\.js)\?v=/g),m=>m[1]);
-const scripts=files.slice(0,files.indexOf("/monde/screen.js")).concat("/monde/escales.js","/monde/souvenir.js","/monde/plan.js","/monde/carnet.js");
+const scripts=files.slice(0,files.indexOf("/monde/screen.js")).concat("/monde/fete.js","/monde/noel-deco.js","/monde/noel.js","/monde/escales.js","/monde/souvenir.js","/monde/plan.js","/monde/carnet.js");
 async function render(night){
   const Original=Date;
-  const instant=Original.UTC(2026,8,7,night?22:12);
+  const winter=location.search.includes("fete=noel");
+  const instant=Original.UTC(2026,winter?11:8,winter?14:7,night?22:12);
+  if(WorldNoel.on()!==winter)throw Error("Saison incorrecte");
   window.Date=class extends Original{
     constructor(...args){super(...(args.length?args:[instant]))}
     static now(){return instant}
@@ -75,13 +77,15 @@ async function render(night){
         const t=map.t=crowd.t=instant/1000+f/60;
         ctx.reset();ctx.drawImage(layers[0],0,0);map.animateSky?.(ctx,t);
         ctx.drawImage(layers[1],0,0);map.animate?.(ctx,t,crowd);
+        WorldNoel.back(ctx,t,performance.now(),map.id,map,crowd);
         ctx.drawImage(layers[2],0,0);map.animateFront?.(ctx,t,crowd);
-        WorldEscales.draw(ctx,map,t,crowd,false);
         if(!map.indoor){
           WorldSky.veil(ctx,typeof map.ownNight==="function"?map.ownNight():map.ownNight);
-          if(night)map.animateLight?.(ctx,t,WorldSky.state());
+          if(WorldSky.state().light<.8)map.animateLight?.(ctx,t,WorldSky.state());
+          WorldNoel.light(ctx,t,performance.now(),map,WorldSky.state());
           WorldSky.backdrop(ctx,t,map.sky);
         }
+        WorldEscales.draw(ctx,map,t,crowd,false);
       }
       timings.push([map.id,(performance.now()-start)/10]);
       if(map.id==="kafville"){
@@ -124,7 +128,10 @@ const server=http.createServer((req,res)=>{
   const url=new URL(req.url,"http://localhost");
   if(url.pathname==="/"){
     res.setHeader("Content-Type","text/html; charset=utf-8");
-    return res.end('<!doctype html><html class="kafapp"><script>const nativeMatch=window.matchMedia.bind(window);window.matchMedia=q=>nativeMatch(q.includes("prefers-reduced-motion")?(location.search.includes("quiet")?"all":"not all"):q);</script>'+index.slice(index.indexOf("<body"),index.indexOf("</body>")).replace(/<script[\s\S]*?<\/script>/g,"").replace(/\s(src|poster)="[^"]*"/g,"")+scripts.map(s=>'<script src="'+s+'"></script>').join("")+'</body></html>');
+    // Fixer l’horloge AVANT sky.js, qui prend l’heure de démarrage pour origine.
+    const ref=Date.UTC(2026,...(url.searchParams.get("fete")==="noel"?[11,14]:[8,7]),url.searchParams.get("heure")==="23"?22:12);
+    res.write('<!doctype html><html class="kafapp"><script>Date.now=()=>'+ref+';</script>');
+    return res.end('<script>const nativeMatch=window.matchMedia.bind(window);window.matchMedia=q=>nativeMatch(q.includes("prefers-reduced-motion")?(location.search.includes("quiet")?"all":"not all"):q);</script>'+index.slice(index.indexOf("<body"),index.indexOf("</body>")).replace(/<script[\s\S]*?<\/script>/g,"").replace(/\s(src|poster)="[^"]*"/g,"")+scripts.map(s=>'<script src="'+s+'"></script>').join("")+'</body></html>');
   }
   if(url.pathname==="/api/live"||url.pathname==="/api/tracks"){
     res.writeHead(200,{"Content-Type":"application/json"});
@@ -142,16 +149,18 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
   const base="http://127.0.0.1:"+server.address().port+"/";
   console.log(out);let failed=false;
   try{
-    for(const [night,quiet] of [[false,false],[true,false],[false,true]]){
+    const views=[["jour",13],["crepuscule",20.15],["nuit",23],["reduit",13]];
+    for(const season of ["normal","noel"])for(const [name,hour] of views){
+      const quiet=name==="reduit",night=name==="nuit";
       const win=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,partition:"qa"+Number(night)+quiet}});
       const wc=win.webContents;
       wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(base)&&!d.url.startsWith("data:")&&!d.url.startsWith("blob:")}));
       wc.on("console-message",(d)=>{if(d.level==="error"){console.error(d.message);failed=true}});
-      await win.loadURL(base+"?appli"+(quiet?"&quiet":""));
+      await win.loadURL(base+"?appli&fete="+season+"&heure="+(name==="crepuscule"&&season==="noel"?16.9:hour)+(quiet?"&quiet":""));
       const {image,errors,timings,light}=await wc.executeJavaScript("("+render.toString()+")("+night+")");
-      fs.writeFileSync(path.join(out,quiet?"reduit.jpg":night?"nuit.jpg":"jour.jpg"),Buffer.from(image.split(",")[1],"base64"));
+      fs.writeFileSync(path.join(out,season+"-"+name+".jpg"),Buffer.from(image.split(",")[1],"base64"));
       console.log(light,timings.length,errors,timings.sort((a,b)=>b[1]-a[1]).slice(0,3));
-      if(errors.length||timings.length<34||(light<.5)!==night)failed=true;
+      if(errors.length||timings.length<34||(name==="crepuscule"?light<=0||light>=1:(light<.5)!==night))failed=true;
       win.destroy();
     }
     if(missing.size){console.log([...missing]);failed=true}

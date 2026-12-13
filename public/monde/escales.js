@@ -9,7 +9,8 @@
     x: random() * 1280, y: random() * 720, speed: 0.6 + random() * 0.6, phase: random() * 6.28,
   }));
   const regions = {
-    sommet: "neige", station: "neige", pistes: "neige", piste: "neige", telesiege: "neige", chalet: "neige", lac: "neige",
+    // La Station, les Pistes, le Lac et le trajet dessinent leurs propres flocons.
+    sommet: "neige", pistes: "neige",
     erg: "sable", sahara: "sable", toits: "vent", foret: "brume",
     kafville: "pluie", plage: "pluie", gare: "pluie", armaville: "pluie",
   };
@@ -36,14 +37,18 @@
     previous = frame;
     if (delta < 150) cost += (delta - cost) * 0.04;
     if (!enabled.checked) return;
-    const kind = regions[map.id];
+    const winter = window.WorldFete?.season?.() === "noel";
+    const local = regions[map.id];
+    // En décembre, noel.js place déjà la neige avec les bons masques par lieu.
+    const kind = map.indoor || (winter && (local === "neige" || local === "pluie")) ? null : local;
     // Fenêtre météo calculée sur l'horloge serveur partagée : aucun message ni tirage réseau.
     const slot = Math.floor(t / 240);
     const age = ((t % 240) + 240) % 240;
     const strength = Math.max(0, Math.min(1, age / 12, (100 - age) / 12));
     const gust = 0.5 + 0.5 * Math.sin(t * 0.21 + (slot % 7));
     c.save();
-    if (enabled.checked && kind && strength && (slot + kind.length) % 3 !== 0 && !map.indoor) {
+    const active = kind && strength && (slot + kind.length) % 3 !== 0;
+    if (active) {
       const rain = kind === "pluie";
       const snow = kind === "neige";
       const fog = kind === "brume";
@@ -137,7 +142,7 @@
         }
       }
       // Une étoile filante rare, aux heures nocturnes UTC communes à tous les visiteurs.
-      const utcHour = ((Math.floor(t / 3600) % 24) + 24) % 24;
+      const utcHour = window.WorldSky?.state?.().hour ?? ((Math.floor(t / 3600) % 24) + 24) % 24;
       const night = utcHour >= 20 || utcHour < 5;
       if (map.id === "plage" && night && !lite && cost <= 25) {
         const meteorPhase = fract((t + 37) / 193);
@@ -164,7 +169,7 @@
         }
       }
       // Sous la pluie, un pas pressé fait éclater une ride au sol, calée sur l'horloge commune.
-      if (kind === "pluie" && strength > 0.2 && b.ground && !b.swim && Math.abs(b.vx || 0) > 38) {
+      if (active && kind === "pluie" && strength > 0.2 && b.ground && !b.swim && Math.abs(b.vx || 0) > 38) {
         const phase = fract(t * 1.65 + b.x * 0.071);
         c.globalAlpha = strength * (1 - phase) * 0.5;
         c.strokeStyle = "#d8f3ff"; c.lineWidth = 1.2;
@@ -173,13 +178,7 @@
       if (!b.ground || b.dance || b.swim) continue;
       const phase = (t + b.x * 0.013) % 5;
       if (phase > 1.3) continue;
-      if (kind === "neige") {
-        c.fillStyle = "#fff";
-        c.globalAlpha = 0.42 * Math.sin(phase * 2.4);
-        c.beginPath();
-        c.ellipse(b.x + b.d * (15 + phase * 14), b.y - 20 - phase * 9, 3 + phase * 5, 2 + phase * 3, 0, 0, 6.29);
-        c.fill();
-      } else if (kind === "sable") {
+      if (kind === "sable") {
         c.fillStyle = "#8bdeff";
         c.globalAlpha = Math.sin(phase * 2.4);
         c.beginPath();

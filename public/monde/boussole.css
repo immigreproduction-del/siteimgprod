@@ -163,3 +163,44 @@ html.km.kaf-reduced :is(.monde-top,.monde-bottom,.km-sheet,.monde-tools>button,.
   html.km.kafapp .monde-top{grid-template-columns:auto 1fr auto}
   html.km.kafapp .km-stats,html.km .monde-need:not(#mondeBagOpen),html.km .km-sky{display:none}
 }
+/* La cabine d'essayage. */
+html.km #mondeLook{border:3px solid #ffc977;background:linear-gradient(145deg,#4c3064,#251936 55%)}
+html.km #mondeLook header{gap:14px;background:linear-gradient(115deg,#704377,#3a2456);padding-right:60px}
+html.km #mondeLook .km-fitting{margin-left:auto;display:flex;align-items:center;gap:8px}
+html.km #mondeLook .km-fitting button{height:36px;font-size:13px;white-space:nowrap}
+html.km #kmBefore[aria-pressed=true]{border-color:#ffca66;color:#ffca66}
+html.km #mondeLook .monde-look-side{min-width:0;padding:14px 17px;gap:10px;overflow-x:hidden;background:linear-gradient(#2c1e49,#412651)}
+html.km #mondeLookPreview{width:100%;height:auto;aspect-ratio:1;border:3px solid #ffc75f;box-shadow:0 3px #241530,inset 0 0 0 2px #351932;background:radial-gradient(ellipse at 50% 88%,#fadca8 0 28%,transparent 29%),radial-gradient(ellipse at 50% 0%,#ebbf95 0,#bb69a8 50%,#632e72 100%)}
+html.km #mondeLookPreview[data-backdrop]{background-position:center;background-size:cover}
+html.km #mondeLookPreview[data-backdrop=place]{background-image:linear-gradient(#7964b835,#ffdeac25),url(/assets/monde/kafville/place.webp);background-color:#92ccfa}
+html.km #mondeLookPreview[data-backdrop=plage]{background-image:url(/assets/monde/plage/plage.webp);background-color:#8adcec}
+html.km #mondeLookPreview[data-backdrop=noel]{background-image:linear-gradient(#27154930,#41206640),url(/assets/monde/kafville/place-noel.webp);background-color:#425ba0}
+html.km #mondeLook .km-look-tools{display:flex;gap:6px;align-items:center}
+html.km #mondeLook .km-look-tools :is(input,select){min-width:0;padding:6px 5px;color:#ffedc5;font:600 12px var(--app-font);border:1px solid #b88bc3;color-scheme:dark}
+html.km .km-look-tools label{white-space:nowrap;font-size:12px}
+html.km #mondeLook .km-miss{display:none}
+html.km #mondeLookPoses{grid-template-columns:repeat(4,1fr)}
+html.km #mondeLook .monde-look-group [data-look=p]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:calc(20% - 6px);min-width:77px;height:98px;padding:4px 2px;background:linear-gradient(#655084,#45305f);border-radius:15px;color:#fcefd7}
+html.km #mondeLook [data-look=p] canvas{height:61px;width:61px}
+html.km #mondeLook .monde-look-group [data-look=p][aria-pressed=true]{color:#351935;background:linear-gradient(#ffe49b,#ffae4e)}
+html.km #mondeLook .monde-look-group [data-look=p]:hover{filter:brightness(1.16)}
+html.km .monde-look-tabs [data-season=noel]{color:#8be3d3}
+@media(min-width:880px) and (max-width:1100px){
+  html.km #mondeLook .monde-look-body{grid-template-columns:245px minmax(0,1fr)}
+  html.km #mondeLook .monde-look-options{grid-template-columns:137px minmax(0,1fr)}
+  html.km #mondeLook .monde-look-tabs{flex-direction:column;overflow:auto}
+  html.km #mondeLook .monde-look-side{padding:10px}
+  html.km #mondeLook .monde-look-group [data-look=p]{min-width:68px;font-size:11px}
+}
+html.km #mondeLook .monde-look-side{grid-template-columns:minmax(0,1fr)}
+html.km #mondeLook .monde-look-side>*{min-width:0;max-width:100%}
+html.km #mondeLook .monde-look-side #mondeLookPreview{width:100%;height:auto;max-width:min(100%,36vh);justify-self:center}
+html.km #mondeLook .km-look-tools input{width:0;flex:1}
+html.km #mondeLook .monde-look-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+html.km #mondeLook .monde-look-acts button{min-width:0;padding:0 3px}
+html.km .monde-missions > .monde-button{margin-bottom:6px}
+html.km .monde-wheel-ring button[data-set][aria-pressed=true]{color:#ffe598;background:#8e5e93}
+@media (max-width:1100px){
+  html.km #mondeLook .monde-look-poses button{font-size:11px;padding:2px}
+  html.km #mondeLook .monde-look-acts button{font-size:11px}
+}

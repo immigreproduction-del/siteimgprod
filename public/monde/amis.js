@@ -422,7 +422,7 @@
       if (event.key === "Escape" && state.target && !event.target.value) { event.stopPropagation(); stopWhisper(); }
     });
     document.addEventListener("pointerdown", (event) => {
-      if (isOpen() && !panel().contains(event.target) && !$("#mondeFriendsOpen").contains(event.target)) close();
+      if (isOpen() && !panel().classList.contains("km-pinned") && !panel().contains(event.target) && !$("#mondeFriendsOpen").contains(event.target)) close();
     });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
   }
