@@ -46,6 +46,8 @@
   function headFrame(ctx, H, p, draw) {
     const fit = { ...(H.front ? EGG_FIT : null), ...FIT[p], front: Boolean(H.front) };
     const u = ((HEAD_W[p] || H.rx * 2 - 1) / 24) * (fit.k || 1);
+    // De quoi retrouver la vraie tête depuis ce repère (le cache-oreilles en suit le contour).
+    Object.assign(fit, { H, p, u, tx: H.x, ty: H.y - H.ry + (0.5 + (fit.dy || 0)) * u });
     ctx.save();
     ctx.translate(H.x, H.y - H.ry + (0.5 + (fit.dy || 0)) * u);
     ctx.scale(u, u);
@@ -547,11 +549,38 @@
         else { ctx.moveTo(mx, 4); ctx.bezierCurveTo(mx - 1, -2.5, mx + 2.5, -5.5, mx + 7.5, -5.6); }
       };
       ctx.lineCap = "round";
-      arch(); ctx.lineWidth = 3.4; ctx.strokeStyle = INK; ctx.stroke();
-      arch(); ctx.lineWidth = 1.8; ctx.strokeStyle = shade(color, -0.12); ctx.stroke();
-      ctx.save(); ctx.translate(0, -0.45);
-      arch(); ctx.lineWidth = 0.6; ctx.strokeStyle = "rgba(255, 255, 255, .55)"; ctx.stroke();
-      ctx.restore();
+      if (front && fit.H) {
+        // De face : l'arceau, c'est le contour du crâne lui-même, un peu agrandi, coupé sous le haut des moumoutes.
+        const { H, p, u } = fit;
+        const k = 1 + (1.5 * u) / Math.min(H.rx, H.ry);
+        const cut = my - 3.5;
+        const band = (lw, col, dy = 0) => {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-60, -80, 120, cut + 80);
+          ctx.clip();
+          ctx.translate(0, dy);
+          ctx.scale(1 / u, 1 / u);
+          ctx.translate(-fit.tx, -fit.ty);
+          ctx.translate(H.x, H.y);
+          ctx.scale(k, k);
+          ctx.translate(-H.x, -H.y);
+          skull(ctx, H, p);
+          ctx.lineWidth = (lw * u) / k;
+          ctx.strokeStyle = col;
+          ctx.stroke();
+          ctx.restore();
+        };
+        band(3.4, INK);
+        band(1.8, shade(color, -0.12));
+        band(0.6, "rgba(255, 255, 255, .55)", -0.45);
+      } else {
+        arch(); ctx.lineWidth = 3.4; ctx.strokeStyle = INK; ctx.stroke();
+        arch(); ctx.lineWidth = 1.8; ctx.strokeStyle = shade(color, -0.12); ctx.stroke();
+        ctx.save(); ctx.translate(0, -0.45);
+        arch(); ctx.lineWidth = 0.6; ctx.strokeStyle = "rgba(255, 255, 255, .55)"; ctx.stroke();
+        ctx.restore();
+      }
       // Les moumoutes, grosses : elles couvrent l'oreille, plus hautes que larges.
       for (const [x, seed] of front ? [[-mx, 1], [mx, 2]] : [[mx, 3]]) muff(ctx, x, my, (front ? 6.6 : 7.4) * mk, (front ? 8.4 : 9.2) * mk, color, seed, t);
     },
