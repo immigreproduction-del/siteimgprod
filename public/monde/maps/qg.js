@@ -172,17 +172,25 @@
     const x = body.x;
     if (body.ground === floor) {
       if (x >= 98 && x <= 176) return (t, p, mine) => mine && setProp("lampL", !state.lampL, true);
-      if (x >= 392 && x <= 530) return (t, p) => {
+      if (x >= 392 && x <= 530) return (t, p, mine, crowd = []) => {
         const i = x < 462 ? 0 : 1;
         swing(`photo${i}`, t);
         sfx("papier", PHOTOS[i].pin[0], PHOTOS[i].pin[1], 0.4);
         notes.say("photo", PHOTOS[i].pin[0], PHOTOS[i].y - 12, PHOTO_LINES[i][seeded(p, 3)], t, { dur: 2.6 });
+        if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x - PHOTOS[i].pin[0]) < 115).length > 1) {
+          swing(`photo${1 - i}`, t);
+          notes.say("photo-group", 458, 275, "Photo de groupe… personne ne regarde l'objectif.", t, { dur: 2.4 });
+        }
       };
       if (x >= 534 && x <= 600) return (t, p, mine) => mine && setProp("curtain", !state.curtain, true);
-      if (x >= 787 && x <= 917) return (t, p) => {
+      if (x >= 787 && x <= 917) return (t, p, mine, crowd = []) => {
         swing("crate", t);
         sfx("clink", 852, 530, 0.5);
         notes.say("crate", 852, 470, FINDS[seeded(p, FINDS.length)], t, { dur: 2.8 });
+        if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x - 852) < 120).length > 1) {
+          notes.say("crate-team", 852, 438, "À plusieurs, on trouve… la même chaussette.", t, { dur: 2.5 });
+          swing("blanket", t);
+        }
       };
       return null;
     }
@@ -281,7 +289,7 @@
         continue;
       }
       // ↓ debout sur un sol ou devant un objet.
-      if (now.down && !was.down && body.ground && !body.sit && !body.climb) useAt(body)?.(t, person, person.isMe);
+      if (now.down && !was.down && body.ground && !body.sit && !body.climb) useAt(body)?.(t, person, person.isMe, crowd);
       // On s'assoit.
       if (now.sit && !was.sit) {
         was.sitAt = t;
@@ -671,6 +679,11 @@
   }
 
   function animateFront(ctx, t, crowd) {
+    if (Maps.desktop && crowd.some((p) => p.body.ground === heart || (p.body.x > heart.x1 && p.body.x < heart.x2 && Math.abs(p.body.y - heart.y1) < 34))) {
+      const pulse = (Math.sin(t * 3.2) + 1) / 2;
+      ctx.save(); ctx.globalAlpha = 0.22 + pulse * 0.3; ctx.fillStyle = "#ff78c7"; ctx.font = `${18 + pulse * 7}px sans-serif`; ctx.textAlign = "center";
+      ctx.fillText("♥", (heart.x1 + heart.x2) / 2, heart.y1 - 14 - pulse * 8); ctx.restore();
+    }
     notes.draw(ctx, t);
     A.hints(ctx, t, crowd, climbs, (me) => Boolean(useAt(me.body)) || SEATS.includes(me.body.ground));
   }

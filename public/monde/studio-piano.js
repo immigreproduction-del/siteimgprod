@@ -25,6 +25,7 @@
 
   function strike(key) {
     if (!playNote) return;
+    window.WorldCarnet?.piano();
     playNote(octaves[octave].first + Number(key.dataset.note));
     key.classList.add("is-played");
     clearTimeout(flashes.get(key));

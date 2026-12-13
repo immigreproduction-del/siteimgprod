@@ -2019,8 +2019,9 @@
   const FENNEC = { x: 150, rock: [154, 690, 31, 20] };
   let fennecPeek = 0;
   function fennec(c, t, dt, crowd, night) {
-    const near = crowd.some((p) => Math.abs(p.body.x / K - FENNEC.x) < 160);
-    const want = night > 0.5 && !near && air.storm < 0.3 ? 1 : 0;
+    const distance = crowd.reduce((best, p) => Math.min(best, Math.abs(p.body.x / K - FENNEC.x)), Infinity);
+    // Il ose montrer les oreilles aux voyageurs proches, puis se cache s'ils arrivent au rocher.
+    const want = night > 0.5 && air.storm < 0.3 ? (distance < 55 ? 0 : distance < 160 ? (window.WorldMaps.desktop ? 0.24 : 0) : 1) : 0;
     fennecPeek += (want - fennecPeek) * Math.min(1, dt * (want ? 0.7 : 7));
     if (fennecPeek < 0.02) return;
     const [rx, ry, rw, rh] = FENNEC.rock;
@@ -2067,6 +2068,7 @@
   // plus petit le jour, il flambe la nuit, le vent couche les flammes, des étincelles montent. À droite, un sac
   // de chamallows et des bâtons de rechange. La nuit, près du feu, on a chaud (plus de buée devant la bouche).
   let fireAt = -99;
+  let groupFireAt = -99;
   let smokeAt = 0;
   let sparkAt = 0;
   let fireSize = 1;
@@ -2338,6 +2340,14 @@
     if (s && s.eat !== null) return;
     if (s?.fire) return blowOut(person, s, t);
     if (s?.mallow) return startEating(person, s, t);
+    if (window.WorldMaps.desktop && t - groupFireAt > 5) {
+      const company = lastCrowd.filter((p) => Math.abs(p.body.x / K - FIRE.x) < 150 && Math.abs(p.body.y / K - FIRE.y) < 150).length;
+      if (company > 1) {
+        groupFireAt = t;
+        burst("spark", FIRE.x, FIRE.y - 14, 8, t, { spread: 42, up: 72, area: 26 });
+        sayAbove(person, "Chamallows en équipe. Le dernier qui pique le bâton fait la vaisselle.", t, { dur: 2.8 });
+      }
+    }
     const [hx, hy] = handOf(person);
     sticks.set(person.id, {
       mallow: true, roast: 0, fire: false, eat: null, bites: 0, wasFire: false,
@@ -2932,6 +2942,7 @@
   }
 
   const seen = new WeakMap();
+  let wellChorusAt = -99;
   function uses(t, crowd) {
     for (const person of crowd) {
       const body = person.body;
@@ -2940,7 +2951,15 @@
       if (down && !was.down) {
         const stick = sticks.get(person.id);
         if (stick?.fire) blowOut(person, stick, t);
-        else if (body.ground === RIM && !body.sit) shout(person, t);
+        else if (body.ground === RIM && !body.sit) {
+          shout(person, t);
+          const callers = window.WorldMaps.desktop ? crowd.filter((p) => Math.abs(p.body.x / K - WELL.x) < 150 && Math.abs(p.body.y / K - 625) < 120).length : 0;
+          if (callers > 1 && t - wellChorusAt > 6) {
+            wellChorusAt = t;
+            sayAbove(person, "À plusieurs dans le puits : toujours personne au fond.", t, { dur: 2.6 });
+            burst("grain", WELL.x, WELL.mouth[1], 3, t, { spread: 34, up: 22, area: 20 });
+          }
+        }
         else if (body.ground === LOG) mallowUse(person, t);
         else {
           const spot = spotAt(person) || useAt(person);

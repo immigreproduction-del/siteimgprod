@@ -1308,6 +1308,7 @@
     { on: [pedestal], x1: 813, x2: 1017, use: (p, t) => {
       if (t - fx.spin < SPIN) return;
       fx.spin = t;
+      royalAudit("piece", p, t);
       sfx("whoosh", COIN.x, COIN.y, 0.6);
       sfx("coin", COIN.x, COIN.y, 0.7);
       burst("spark", COIN.x, COIN.y, 10, t, { spread: 260, up: 120, area: 120 });
@@ -1358,8 +1359,46 @@
     } },
   ];
 
+  // Comptabilité royale. La pièce et la balance se répondent entre deux joueurs.
+  // Aucun gain ni score, seulement les gestes déjà visibles dans la pièce.
+  let signedAt = -Infinity, inspection = null, lastStamp = null;
+  function royalAudit(station, person, t) {
+    if (!Maps.desktop || !person.player || t - signedAt < 12) return;
+    if (lastStamp && lastStamp.station !== station && lastStamp.id !== person.id && t - lastStamp.t < 6) {
+      signedAt = t;
+      inspection = { reverse: station === "piece", arrived: false };
+      lastStamp = null;
+      sfx("clink", COIN.x, COIN.y, .35);
+    } else lastStamp = { station, id: person.id, t };
+  }
+
+  function royalTransfer(c, t) {
+    if (!inspection) return;
+    const age = t - signedAt;
+    if (age < 0 || age > 2.4) { inspection = null; return; }
+    for (let i = 0; i < 7; i++) {
+      const u = (age - i * .105) / 1.15;
+      if (u < 0 || u >= 1) continue;
+      const k = inspection.reverse ? 1 - u : u;
+      const arc = 4 * k * (1 - k);
+      const x = COIN.x + (SCALE.x - COIN.x) * k;
+      const y = COIN.y + (SCALE.y - COIN.y) * k - arc * (215 + i * 7);
+      goldCoin(c, x, y, 10 + arc * 4, .18 + .82 * Math.abs(Math.cos(u * 13 + i)), u * 5);
+    }
+    if (age >= 1.78 && !inspection.arrived) {
+      inspection.arrived = true;
+      const end = inspection.reverse ? COIN : SCALE;
+      fx.chandelier = t;
+      burst("spark", end.x, end.y, 13, t, { spread: 150, up: 110, area: 48 });
+      sfx("clong", end.x, end.y, .38);
+      say("fisc", 1245, 194, inspection.reverse ? "Remboursement refusé. Motif : le Roi." :
+        "7 pièces reçues. Frais de dossier : 7 pièces.", t, { big: true, dur: 3, color: "#ffd98a" });
+    }
+  }
+
   // La balance : ce que tu vaux, toujours le même prix pour le même joueur.
   function weigh(person, t) {
+    royalAudit("balance", person, t);
     const worth = 3 + (hash(`kp-${person.id}`) % 97);
     fx.scale = { at: t, pan: person.body.x / K < SCALE.x ? 0 : 1 };
     sfx("clink", SCALE.x, SCALE.y, 0.6);
@@ -1390,6 +1429,8 @@
       sfx("clink", x, y, hard ? 0.5 : 0.3);
       burst("coin", x, y - 4, hard ? 6 : 3, t, { spread: 200, up: hard ? 300 : 200 });
       if (hard && luck(person, t, 5) < 0.3) say(`slip-${person.id}`, x, y - 140, "Ça glisse, les Kafpoints.", t, { dur: 1.8 });
+    } else if (ground === cushion && Maps.desktop) {
+      say(`crown-land-${person.id}`, x, y - 132, "La couronne n'est pas à emporter.", t, { dur: 2.2, color: "#ffd98a" });
     } else if (ground === stack || stacksTop.includes(ground)) {
       sfx("clink", x, y, 0.5);
       burst("coin", x, y - 4, 3, t, { spread: 160, up: 160 });
@@ -1409,7 +1450,8 @@
     burst("puff", x, y, 4, t, { spread: 90, up: 40, area: 30 });
     burst("coin", x, y - 10, 2, t, { spread: 160, up: 240 });
   }
-  function satOn(person, ground, t) {
+  const panPairs = new Map();
+  function satOn(person, ground, t, crowd) {
     const x = person.body.x / K;
     if (ground === cushion) {
       crowned.set(person.id, t);
@@ -1421,7 +1463,23 @@
       for (let i = 0; i < 6; i += 1) burst("coin", 1470 + i * 24, 200, 1, t, { spread: 40, up: -60 });
       burst("spark", 1532, 300, 8, t, { spread: 160, up: 80, area: 80 });
       say(`throne-${person.id}`, 1532, 210, pick(LINES.throne, person, t), t, { dur: 2.6 });
-    } else if (pans.includes(ground)) weigh(person, t);
+    } else if (pans.includes(ground)) {
+      weigh(person, t);
+      if (Maps.desktop) {
+        const side = pans.indexOf(ground);
+        const other = crowd.find((p) => p.id !== person.id && p.body.sit && pans.indexOf(p.body.ground) === 1 - side
+          && Math.abs(p.body.x - person.body.x) < P(220));
+        if (other) {
+          const pair = [person.id, other.id].sort().join(":");
+          if (t - (panPairs.get(pair) ?? -99) > 10) {
+            for (const [id, at] of panPairs) if (t - at > 10) panPairs.delete(id);
+            panPairs.set(pair, t);
+            const lines = ["Deux poids, deux mesures.", "Le Bon Roi refuse la tare humaine.", "La balance demande une troisième assiette."];
+            say("balance-duo", SCALE.x, SCALE.y - 100, lines[hash(`${pair}:${Math.floor(t / 10)}`) % lines.length], t, { big: true, dur: 2.6, color: "#ffd98a" });
+          }
+        }
+      }
+    }
   }
 
   const seen = new WeakMap();
@@ -1436,13 +1494,15 @@
       if (now.down && !was.down) useAt(person)?.use(person, t, body.x / K);
       if (now.bounced !== was.bounced) bounced(person, t);
       else if (now.landed !== was.landed && body.ground) landedOn(person, body.ground, t);
-      if (now.sit && !was.sit) satOn(person, body.ground, t);
+      if (now.sit && !was.sit) satOn(person, body.ground, t, crowd);
       // Marcher dans l'or : une pièce roule de temps en temps sous les pieds.
       if (gold.includes(body.ground) && Math.abs(body.vx) > 100 && t - (steps.get(person) || 0) > 0.42) {
         steps.set(person, t);
         const x = body.x / K;
         sfx("clink", x, body.y / K, 0.12);
         bits.push({ kind: "coin", at: t, bounced: false, x, y: body.y / K - 6, vx: -Math.sign(body.vx) * 60 + slopeAt(x) * 120, vy: -120, spin: 9, size: 0.8 });
+        // Une petite étincelle accompagne certains pas, sans transformer le tapis d'or en feu d'artifice.
+        if (window.WorldMaps.desktop && Math.floor(t * 2) % 3 === 0) burst("spark", x, body.y / K - 3, 1, t, { spread: 28, up: 35, area: 8 });
       }
     }
   }
@@ -1502,6 +1562,7 @@
     onImage(ctx, (c) => {
       drawBits(c, t, dt);
       drawTosses(c, t);
+      if (Maps.desktop) royalTransfer(c, t);
     });
     talk.draw(ctx, t);
     A.hints(ctx, t, crowd, climbs, spot);
@@ -1519,6 +1580,12 @@
       // ↓ devant la porte ronde entrouverte : on ressort devant le coffre-fort des Oubliettes.
       { to: "oubliettes", door: { x: P(DOOR.x), w: P(130), y: P(FLOOR) }, spawn: { x: 1187, y: 568, d: -1 } },
     ],
+    // Le carnet utilise les mêmes surfaces que les flèches et les actions.
+    stationAt(person) {
+      const station = useAt(person);
+      return station ? "coffre-" + station.x1 : null;
+    },
+    leave() { inspection = lastStamp = null; },
     paintSky,
     animateSky,
     animate,

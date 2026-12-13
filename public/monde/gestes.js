@@ -15,9 +15,8 @@
     { id: "kiss", label: "Bisou", tag: "Bisou", short: "😘", sound: "mwah", ms: 1900, to: "fait un bisou à" },
     { id: "clap", label: "Bravo", tag: "Bravo", short: "👏", sound: "clap", ms: 2000, to: "applaudit" },
     { id: "fart", label: "Prout", tag: "Prout", short: "💨", sound: "prout", ms: 2300, to: "pète au nez de" },
-    // Le serveur accepte 8 gestes (GESTURES.count, bot/online/src/world.js). Les places 5 et 6 (check et câlin, retirés :
-    // ils ne changeaient rien aux autres) restent vides : un vieux client qui les envoie n'est pas vu.
-    , ,
+    { id: "check", label: "Tape là", tag: "Check", short: "🖐️", sound: "clap", ms: 1750, to: "propose un check à" },
+    { id: "hug", label: "Câlin", tag: "Câlin", short: "🫂", sound: "pop", ms: 2200, to: "envoie un câlin à" },
     // 7. Le salut : la main au front, bien droit.
     { id: "salute", label: "Salut", tag: "Salut", short: "🫡", sound: "pop", ms: 1800, to: "salue" },
   ];
@@ -53,7 +52,25 @@
     const fade = clamp((1 - life) / 0.25, 0, 1);
     ctx.save();
     ctx.lineJoin = "round"; ctx.lineCap = "round";
-    if (id === "finger") {
+    if (id === "check" || id === "hug") {
+      const together = g.paired && to?.person?.gesture?.to === person.id && active(to.person, now) === id;
+      const left = together && String(person.id) < String(to.person.id);
+      const travel = Math.min(1, age / 0.48);
+      const reach = together ? (to.x - x) / 2 : to ? clamp((to.x - x) / 2, -60, 60) : face * 24;
+      const px = x + reach * easeOutBack(travel);
+      const py = top - 8 + (together ? (Math.min(top, to.top) - top) * travel : 0) - Math.sin(Math.PI * travel) * 15;
+      ctx.globalAlpha = fade;
+      ctx.textAlign = "center";
+      ctx.font = "22px sans-serif";
+      if (!together || left || travel < 1) ctx.fillText(id === "check" ? "🖐️" : "🫂", px, py);
+      if (left && travel === 1) {
+        ctx.fillStyle = id === "check" ? "#ffd23e" : "#fc79ad";
+        for (let i = 0; i < 6; i++) {
+          const a = i * TAU / 6;
+          ctx.fillText(id === "check" ? "✦" : "♥", px + Math.cos(a) * life * 36, py + Math.sin(a) * life * 36);
+        }
+      }
+    } else if (id === "finger") {
       // Un grand doigt qui surgit à côté de la tête et tremble de rage (celui de la main est petit de loin).
       const pop = easeOutBack(clamp(age / 0.25, 0, 1));
       const color = Art.COLORS[person.look?.c]?.body || Art.COLORS[0].body;
@@ -100,6 +117,29 @@
         ctx.beginPath(); for (const a of [-2.4, -1.57, -0.74]) { ctx.moveTo(Math.cos(a) * 13, Math.sin(a) * 13 - 3); ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20 - 3); }
         ctx.lineWidth = 2.6; ctx.strokeStyle = "#ffe14d"; ctx.stroke();
       }
+      // Quand il est adressé, chaque applaudissement fait aussi scintiller le joueur salué.
+      if (to) {
+        const pulse = Math.max(0, Math.cos(beat * Math.PI));
+        ctx.globalAlpha = fade * pulse;
+        ctx.fillStyle = "#ffd23e";
+        for (let i = 0; i < 3; i++) {
+          const a = i * TAU / 3 + age * 1.8;
+          ctx.fillText("✦", to.x + Math.cos(a) * 16, to.top - 10 + Math.sin(a) * 9);
+        }
+      }
+    } else if (id === "salute" && to) {
+      // La main au front s'accompagne d'une petite révérence visuelle vers son destinataire.
+      const bow = Math.sin(Math.PI * clamp(age / 0.6, 0, 1));
+      ctx.globalAlpha = fade * (0.55 + bow * 0.45);
+      ctx.strokeStyle = "#ffd23e";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(x + face * 18, top + 8);
+      ctx.quadraticCurveTo((x + to.x) / 2, Math.min(top, to.top) - 25 - bow * 8, to.x - face * 12, to.top + 5);
+      ctx.stroke();
+      ctx.fillStyle = "#fff0ae";
+      ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("✦", (x + to.x) / 2, Math.min(top, to.top) - 22 - bow * 8);
     } else if (id === "fart") {
       // Des bouffées verdâtres qui sortent par derrière, enflent et s'en vont, avec des traits qui ondulent.
       const bx = x - face * 14, by = y - 12;

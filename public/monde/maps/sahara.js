@@ -315,7 +315,8 @@
       const sc = scorpion(i, t);
       if (!sc) continue;
       // Sable qui gicle quand il sort et quand il replonge.
-      if ((sc.a < OUT || sc.rise < 1) && Math.random() < 0.5) puff(sc.x, sc.y - 2, 1, { spread: 50, up: 60, size: 1.4, kind: "dark" });
+      const gust = window.WorldMaps.desktop ? gustAt(sc.x, t) : 0;
+      if ((sc.a < OUT || sc.rise < 1) && (Math.sin(Math.floor(t * 30) * 13 + i * 31) + 1) / 2 < 0.5 + gust * 0.35) puff(sc.x, sc.y - 2, 1, { spread: 50 + gust * 35, up: 60 + gust * 24, size: 1.4 + gust * 0.5, kind: "dark" });
       if (sc.a < 0.1 && !dugUp.has(sc.key)) {
         dugUp.add(sc.key);
         sfx("crunch", sc.x, 0.15);
@@ -453,12 +454,24 @@
 
   const BOARD = { x: 644, y: 432, foot: 460, half: 46 };
   let clearedAt = -99;
+  const boardDiggers = new Map();
+  let boardDuoAt = -99;
   const BOARD_LINES = ["Armadillo, par là.", "Il était sous le sable.", "Tout droit, contre le vent.", "Le vent le r'couvrira.", "Le Far West, c'est à droite."];
   function useBoard(person, t) {
     clearedAt = t;
     sfx("crunch", BOARD.x, 0.4);
     puff(BOARD.x, BOARD.foot - 4, 16, { spread: 120, up: 120, area: 40, size: 1.8 });
     note("board", BOARD.x, BOARD.y - 70, pick(BOARD_LINES, t * 3.1 + person.body.x), t);
+    if (window.WorldMaps.desktop) {
+      const prior = [...boardDiggers.values()].find((hit) => hit.id !== person.id && t - hit.at < 2.5);
+      boardDiggers.set(person.id, { id: person.id, at: t });
+      for (const [id, hit] of boardDiggers) if (t - hit.at > 4) boardDiggers.delete(id);
+      if (prior && t - boardDuoAt > 6) {
+        boardDuoAt = t;
+        puff(BOARD.x, BOARD.foot - 14, 14, { spread: 150, up: 155, area: 55, size: 2.2 });
+        note("board-duo", BOARD.x, BOARD.y - 98, "À deux, le panneau re-disparaît !", t, { dur: 3 });
+      }
+    }
   }
   function boardFx(ctx, t) {
     // Une fois dégagé, le pied du panneau se voit… puis le vent le réensable (8 s au calme, plus vite en rafale).
@@ -493,6 +506,7 @@
 
   const seen = new WeakMap();
   const leaning = new Set();
+  const gustGagAt = new WeakMap();
   function uses(t, crowd) {
     for (const person of crowd) {
       const b = person.body;
@@ -504,6 +518,11 @@
       seen.set(person, { down, landed: b.landed });
       // Penché face au vent : la tête vers la droite, d'où il vient, un peu plus en avançant contre lui.
       const s = strength(b.x, b.y - 10, t);
+      if (window.WorldMaps.desktop && b.ground && Math.abs(b.vx) > 160 && gustAt(b.x, t) > 0.72 && Math.abs(b.vx) * Math.sign(b.vx) * Math.sign(wind(b.x, b.y - 10, t)) < 0 && t - (gustGagAt.get(person) ?? -99) > 12) {
+        gustGagAt.set(person, t);
+        puff(b.x, b.y - 3, 5, { spread: 55, up: 32, area: 18, size: 2 });
+        note(`gust-${person.id}`, b.x, b.y - 88, "Le vent vote contre.", t, { dur: 2.2, color: "#8e541e" });
+      }
       const lean = b.swim || b.sit || b.climb ? 0 : (0.06 + 0.22 * s) * (b.ground ? 1 : 0.6) * (Math.sign(b.vx) > 0 ? 1.25 : 1);
       leaning.add(person);
       person.windLean = (person.windLean || 0) + (lean + Math.sin(t * 9 + b.x) * 0.02 * s - (person.windLean || 0)) * 0.15;

@@ -95,6 +95,8 @@
 
   const notes = A.bubbles();
   const watch = A.watcher();
+  const binSurprise = { at: -99, seed: 0 };
+  let sinkDuo = false;
   // Un bruit qui revient tant que l'objet tourne : le premier tout de suite, puis tous les « every ».
   const loop = (state, name, x, y, vol, every, t) => {
     if (t < state.next) return;
@@ -438,7 +440,11 @@
       down: (person) => useAt(person.body)?.(t),
       bounce: (person) => {
         const body = person.body;
-        if (body.x >= pedal.x1 - 8 && body.x <= pedal.x2 + 8 && body.y > 540) openBin(t);
+        if (body.x >= pedal.x1 - 8 && body.x <= pedal.x2 + 8 && body.y > 540) {
+          openBin(t);
+          binSurprise.at = t;
+          binSurprise.seed = String(person.id || "cuisine").length;
+        }
       },
       land: (person, ground) => {
         if (t < hob.until && onHob(person.body)) {
@@ -457,6 +463,7 @@
     drawCart(ctx, t, image);
     drawFan(ctx, t, image);
     drawBin(ctx, t, image);
+    drawBinSurprise(ctx, t);
     drawSoup(ctx, t, soupOn, image);
 
     // L'éclairage de nuit n'arrive qu'à minuit ; avant, la pièce garde sa lumière.
@@ -470,7 +477,74 @@
     drawTap(ctx, t, A.seated(crowd, [sinkSeat]));
     runCoffee(t, A.seated(crowd, [coffeeSeat]));
     drawSoupLines(ctx, t, soupOn);
+    tasteAroma(ctx, t, crowd);
+    sinkSplash(ctx, t, crowd);
     drawWind(ctx, t);
+  }
+
+  // Le bond sur la pédale expulse une chaussette qui fait un petit vol plané hors de la poubelle.
+  function drawBinSurprise(ctx, t) {
+    if (!Maps.desktop) return;
+    const age = t - binSurprise.at;
+    if (age < 0 || age > 1.25) return;
+    const k = age / 1.25;
+    const x = BIN.mouth.x + Math.sin(age * 5 + binSurprise.seed) * 28;
+    const y = BIN.mouth.y - 12 - Math.sin(k * Math.PI) * 76;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (1 - k) * 2.2);
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(age * 9 + binSurprise.seed) * 0.55);
+    ctx.fillStyle = "#f1e8d8";
+    ctx.strokeStyle = "#55475a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-7, -13); ctx.lineTo(7, -13); ctx.lineTo(7, 4); ctx.lineTo(16, 8);
+    ctx.quadraticCurveTo(20, 17, 9, 18); ctx.lineTo(-8, 14); ctx.lineTo(-9, 7); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // À deux dans l'évier, le robinet fait une petite couronne d'éclaboussures.
+  function sinkSplash(ctx, t, crowd) {
+    if (!Maps.desktop) return;
+    const duo = crowd.filter((p) => p.body.sit && p.body.ground === sinkSeat).length >= 2;
+    sinkDuo = duo;
+    if (!duo) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let i = 0; i < 7; i += 1) {
+      const phase = (t * 1.7 + i / 7) % 1;
+      const side = i % 2 ? 1 : -1;
+      const x = TAP.x + side * (18 + phase * 54);
+      const y = TAP.bottom - 5 - Math.sin(phase * Math.PI) * (18 + (i % 3) * 4);
+      ctx.globalAlpha = (1 - phase) * 0.72;
+      ctx.fillStyle = i % 2 ? "#d8f6ff" : "#8de8ff";
+      ctx.beginPath(); ctx.ellipse(x, y, 2 + phase * 2, 4 + phase * 3, side * 0.35, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Dans l'appli, le blender embaume doucement la pièce quand quelqu'un s'y installe.
+  function tasteAroma(ctx, t, crowd) {
+    if (!Maps.desktop) return;
+    const cooks = crowd.filter((p) => soupSeats.includes(p.body.ground)).length;
+    if (!cooks) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    for (let i = 0; i < Math.min(cooks + 1, 3); i += 1) {
+      const x = SOUP.mid[0] - 18 + i * 18;
+      const drift = Math.sin(t * 1.7 + i * 2) * 7;
+      const rise = (t * 22 + i * 29) % 54;
+      ctx.globalAlpha = 0.18 + 0.08 * Math.sin(t * 2 + i);
+      ctx.strokeStyle = i % 2 ? "#ffd895" : "#d4f4ff";
+      ctx.beginPath();
+      ctx.moveTo(x, SOUP.y + 16 - rise);
+      ctx.bezierCurveTo(x + drift - 10, SOUP.y + 4 - rise, x + drift + 10, SOUP.y - 8 - rise, x + drift, SOUP.y - 20 - rise);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // Devant les persos : la vapeur de la cafetière, les bulles, et les flèches au-dessus de ma tête.

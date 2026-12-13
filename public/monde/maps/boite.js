@@ -279,12 +279,20 @@
 
   let ticker = 0;
   let lastT = 0;
+  const objectSeen = new WeakMap();
+  const objectHits = [];
+  let crowdDance = false;
+  let crowdDanceAt = -99;
+  let stoolToastAt = -99;
+  let stoolsBefore = 0;
 
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     const hit = kick(t);
+    oldClubMoments(ctx, t, crowd, dt);
     danceFloor(ctx, t, crowd);
+    partyRipples(ctx, t, crowd);
     standeeDance(ctx, t);
     dj(ctx, t);
     for (const { x } of SPEAKERS) cones(ctx, x, hit);
@@ -297,6 +305,83 @@
     ctx.globalCompositeOperation = "screen";
     HEADS.forEach((x, i) => beam(ctx, x, t, i, hit));
     spots(ctx, t);
+    ctx.restore();
+  }
+
+  // Les caissons répondent aux bonds, la piste s'allume en chœur et les tabourets font trinquer.
+  function oldClubMoments(ctx, t, crowd, dt) {
+    if (!Maps.desktop) return;
+    for (const person of crowd) {
+      const body = person.body;
+      const was = objectSeen.get(person);
+      if (was && body.landed !== was.landed && body.ground) {
+        const x = body.x, y = body.y;
+        const speaker = SPEAKERS.find(({ x: sx }) => Math.abs(x - sx) < 50 && (Math.abs(y - LOW) < 10 || Math.abs(y - HIGH) < 10));
+        if (speaker) {
+          objectHits.push({ x: speaker.x, y, at: t, side: speaker.x < W / 2 ? -1 : 1 });
+          if (objectHits.length > 8) objectHits.shift();
+        }
+        if (body.ground.x1 === BOOTH.x1 && body.ground.x2 === BOOTH.x2) {
+          objectHits.push({ x: (BOOTH.x1 + BOOTH.x2) / 2, y: BOOTH.top, at: t, side: 0 });
+          if (objectHits.length > 8) objectHits.shift();
+        }
+      }
+      objectSeen.set(person, { landed: body.landed });
+    }
+    for (let i = objectHits.length - 1; i >= 0; i -= 1) {
+      const pulse = objectHits[i], age = t - pulse.at;
+      if (age > 0.9) { objectHits.splice(i, 1); continue; }
+      if (age < 0) continue;
+      const k = age / 0.9;
+      ctx.save();
+      outsideScreen(ctx);
+      ctx.globalAlpha = (1 - k) * 0.7;
+      ctx.strokeStyle = pulse.side ? "#62d9ff" : "#ffd23e";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(pulse.x, pulse.y, 12 + k * 48, 4 + k * 14, 0, 0, TAU); ctx.stroke();
+      ctx.restore();
+    }
+    const dancers = crowd.filter((p) => p.body.dance && p.body.x >= DANCE.x1 && p.body.x <= DANCE.x2 && Math.abs(p.body.y - FLOOR) < 48).length;
+    if (dancers >= 3 && !crowdDance) crowdDanceAt = t;
+    crowdDance = dancers >= 3;
+    const chorus = t - crowdDanceAt;
+    if (chorus >= 0 && chorus < 1.8) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, chorus * 4, (1.8 - chorus) * 2) * Math.min(1, dt * 12 + 0.35);
+      ctx.textAlign = "center"; ctx.font = `700 18px ${SIGN}`;
+      ctx.fillStyle = "#ff5fb4"; ctx.strokeStyle = "rgba(26,16,34,.9)"; ctx.lineWidth = 4;
+      ctx.strokeText("LA PISTE EST À VOUS !", (DANCE.x1 + DANCE.x2) / 2, FLOOR - 68);
+      ctx.fillText("LA PISTE EST À VOUS !", (DANCE.x1 + DANCE.x2) / 2, FLOOR - 68);
+      ctx.restore();
+    }
+    const stools = crowd.filter((p) => p.body.sit && STOOLS.some((x) => Math.abs(p.body.x - x) < 18)).length;
+    if (stools >= 2 && stoolsBefore < 2) stoolToastAt = t;
+    stoolsBefore = stools;
+    const toast = t - stoolToastAt;
+    if (toast >= 0 && toast < 1.6) {
+      ctx.save(); ctx.globalAlpha = Math.min(1, toast * 5, (1.6 - toast) * 2);
+      ctx.fillStyle = "#ffd23e"; ctx.textAlign = "center"; ctx.font = `700 15px ${SIGN}`;
+      ctx.fillText("SERVICE AU COMPTOIR !", (BAR.x1 + BAR.x2) / 2, BAR.top - 24 - toast * 8);
+      ctx.restore();
+    }
+  }
+
+  // Dans l'appli, chaque danseur lance une onde lumineuse sur les dalles au rythme du morceau.
+  function partyRipples(ctx, t, crowd) {
+    if (!Maps.desktop) return;
+    const dancers = crowd.filter((p) => Math.abs(p.body.y - FLOOR) < 5 && p.body.x >= DANCE.x1 && p.body.x <= DANCE.x2);
+    if (!dancers.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.lineWidth = 2;
+    dancers.forEach((p, i) => {
+      const phase = ((t * 44 + i * 17) % 42) / 42;
+      ctx.globalAlpha = (1 - phase) * 0.24;
+      ctx.strokeStyle = i % 2 ? "#62d9ff" : "#ff5fb4";
+      ctx.beginPath();
+      ctx.ellipse(p.body.x, FLOOR + 10, 5 + phase * 25, 2 + phase * 7, 0, 0, TAU);
+      ctx.stroke();
+    });
     ctx.restore();
   }
 

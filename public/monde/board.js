@@ -16,6 +16,20 @@
   const used = [];   // heures des derniers sons lancés
   let ui = null;
   let timer = 0;
+  const isKafApp = () => document.documentElement.classList.contains("kafapp");
+  const FAVORITES_KEY = "kafmonde.soundboard.favorites.v1";
+  let favorites = new Set();
+  if (isKafApp()) try { favorites = new Set(JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]")); } catch { /* stockage indisponible */ }
+
+  function loadDiscussionStyle() {
+    if (!isKafApp()) return;
+    if (document.querySelector('link[data-monde-discussion]')) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/monde/discussion.css?v=2";
+    link.dataset.mondeDiscussion = "";
+    document.head.append(link);
+  }
 
   const prune = (now = Date.now()) => { while (used.length && now - used[0] >= LIMIT.window) used.shift(); };
   const charges = () => { prune(); return LIMIT.max - used.length; };
@@ -41,6 +55,7 @@
 
   // root : le bloc « Sons » de la colonne ; onPlay(index) quand on clique un son.
   function build(root, { onPlay }) {
+    loadDiscussionStyle();
     const head = document.createElement("p");
     head.className = "monde-side-title";
     head.textContent = "Sons";
@@ -52,6 +67,8 @@
     const pads = document.createElement("div");
     pads.className = "monde-board-pads";
     SOUNDS.forEach((sound, index) => {
+      const pad = isKafApp() ? document.createElement("div") : null;
+      if (pad) pad.className = "monde-pad-wrap";
       const button = document.createElement("button");
       button.type = "button";
       button.className = "monde-pad";
@@ -63,7 +80,27 @@
         void button.offsetWidth;
         button.classList.add("is-hit");
       });
-      pads.append(button);
+      if (!isKafApp()) { pads.append(button); return; }
+      const favorite = document.createElement("button");
+      favorite.type = "button";
+      favorite.className = "monde-pad-favorite";
+      favorite.textContent = favorites.has(sound.id) ? "★" : "☆";
+      favorite.setAttribute("aria-label", `${favorites.has(sound.id) ? "Retirer des" : "Ajouter aux"} favoris : ${sound.title}`);
+      favorite.setAttribute("aria-pressed", String(favorites.has(sound.id)));
+      favorite.title = favorite.getAttribute("aria-label");
+      favorite.addEventListener("click", () => {
+        if (favorites.has(sound.id)) favorites.delete(sound.id); else favorites.add(sound.id);
+        try { localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites])); } catch { /* favoris utilisables jusqu'au rechargement */ }
+        const active = favorites.has(sound.id);
+        favorite.textContent = active ? "★" : "☆";
+        favorite.setAttribute("aria-pressed", String(active));
+        favorite.setAttribute("aria-label", `${active ? "Retirer des" : "Ajouter aux"} favoris : ${sound.title}`);
+        favorite.title = favorite.getAttribute("aria-label");
+        pad.classList.toggle("is-favorite", active);
+      });
+      pad.classList.toggle("is-favorite", favorites.has(sound.id));
+      pad.append(button, favorite);
+      pads.append(pad);
     });
     root.append(head, pads);
     ui = { root, pips };

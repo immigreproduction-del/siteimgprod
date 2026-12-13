@@ -1,0 +1,285 @@
+Je te propose une mise à jour ambitieuse.
+🌍 Kafmonde — Le monde prend vie
+Ce que Claude a récemment amélioré
+Depuis notre ajout du piano, neuf commits ont été réalisés avec Claude.
+- Amélioration de l’interface de l’application PC.
+- Correction des fenêtres sur les petits écrans.
+- Amélioration des bulles de discussion.
+- Correction des personnages assis et des applaudissements.
+- Amélioration des contours de plusieurs objets du décor.
+- Refonte des accessoires de Noël.
+- Ajustement des accessoires aux différentes morphologies.
+J’ai également détecté des modifications locales encore non enregistrées concernant les vêtements et les doudounes. Je les préserverai.
+1. 🎨 Refonte de l’interface générale
+Je veux donner au Kafmonde une identité encore plus reconnaissable, en conservant sa direction artistique actuelle, ses couleurs violettes, ses touches dorées et son univers cartoon.
+Barre supérieure
+- Meilleure répartition des éléments.
+- Nom du lieu plus identifiable.
+- Icônes harmonisées et mieux dimensionnées.
+- Indicateurs de notifications plus élégants.
+- Animations discrètes au survol et au clic.
+- Meilleure exploitation de l'espace disponible.
+Barre inférieure
+- Champ de discussion plus agréable.
+- Boutons de danse, gestes et smileys retravaillés.
+- Soundboard mieux intégrée.
+- Regroupement plus intelligent des commandes.
+- Possibilité de réduire certaines commandes pour profiter davantage du décor.
+Fenêtres et menus
+Je reprendrai l'ensemble des panneaux.
+- Apparence.
+- Inventaire.
+- Amis.
+- Missions.
+- Réglages.
+- Classement.
+- Fiches des joueurs.
+- Soundboard.
+- Défis.
+Avec une cohérence générale concernant les dimensions, les espacements, les boutons, les transitions et les fermetures.
+
+Objectif : que toutes les fonctionnalités donnent l'impression d'avoir été conçues ensemble.
+2. 🗺️ Un nouveau plan du Kafmonde
+C'est probablement l'une des améliorations qui me plaît le plus.
+
+Le plan actuel possède déjà les lieux, les présences et les amis. J'aimerais en faire une véritable carte touristique interactive.
+Nouveau fonctionnement
+- Représentation géographique des différentes régions.
+- Petites illustrations cartoon des lieux.
+- Chemins et connexions entre les cartes.
+- Indicateur animé de ta position.
+- Présence de tes amis avec leur miniature.
+- Nombre de joueurs par lieu.
+- Distinction entre les bâtiments et les zones extérieures.
+- Adaptation visuelle au jour, à la nuit et aux saisons.
+Système d'itinéraire
+Tu sélectionnes un lieu, par exemple le Studio Immigré.
+
+Le plan indique le chemin à suivre.
+Depuis la plage
+← Kafville → Forêt → Les Toits → Studio Immigré
+
+Une fois le plan fermé, une petite indication facultative apparaît près de la sortie à emprunter.
+
+On conserve les déplacements à pied et le plaisir de découvrir les décors.
+3. ✨ Des déplacements entre les cartes plus immersifs
+Je veux particulièrement travailler les changements de lieux.
+Transition	Animation envisagée
+Entre deux rues	Glissement dans le sens de la marche
+Entrée dans un bâtiment	Rapprochement vers la porte
+Sortie d'un bâtiment	Ouverture progressive sur l'extérieur
+Entrée dans les égouts	Descente dans l'obscurité
+Entrée dans le coffre	Transition circulaire mécanique
+Passage en montagne	Quelques flocons emportés par le vent
+Entrée dans le désert	Balayage de sable
+Entrée au Studio	Transition rythmée par des barres audio
+
+
+Avec une courte apparition du nom du lieu à l'arrivée, qui disparaît naturellement.
+
+Les transitions resteront rapides et pourront être réduites dans les réglages.
+4. 🐾 Donner davantage de personnalité aux personnages
+Claude a déjà beaucoup travaillé leur locomotion. Je veux approfondir leurs petites réactions.
+Lorsque le personnage ne bouge pas
+- Regarder autour de lui.
+- Cligner des yeux naturellement.
+- Regarder un joueur qui s'approche.
+- Bâiller après une longue période d'inactivité.
+- S'étirer.
+- Se gratter la tête.
+- Somnoler progressivement.
+Selon son environnement
+Situation	Réaction
+Dans la neige	Frissonnement et souffle froid
+Dans le désert	Petite goutte de transpiration
+Après une longue course	Reprise de souffle
+En sortant de l'eau	Gouttelettes et petit secouement
+Près d'une enceinte	Mouvement au rythme de la musique
+Devant une machine bruyante	Petit sursaut
+Après un gros atterrissage	Écrasement puis rebond
+Sous une lumière colorée	Reflet sur le personnage
+
+
+Les réactions seront occasionnelles pour éviter de les rendre répétitives.
+5. 🌦️ Un monde qui évolue tout seul
+J'aimerais introduire un véritable système d'ambiance environnementale.
+Météo localisée
+- Petites averses à Kafville.
+- Brouillard matinal dans la forêt.
+- Rafales de vent sur les Toits.
+- Tempêtes de sable occasionnelles.
+- Neige légère ou plus dense en montagne.
+- Quelques étoiles filantes la nuit.
+- Orages lointains sur la plage.
+La météo sera synchronisée entre les joueurs grâce à l'horloge commune.
+Réactions du décor
+La pluie pourra créer de petites ondulations dans les flaques. Le vent fera davantage bouger les végétaux. Les lumières se refléteront dans les surfaces humides.
+
+Chaque région conservera son ambiance particulière.
+6. 🏘️ Une passe de finition sur toutes les cartes
+Je vais reprendre les fichiers de cartes individuellement, examiner leurs illustrations et inventorier les interactions déjà présentes.
+
+Voici quelques exemples de ce que j'envisage.
+Lieu	Nouvelles idées
+Kafville	Fenêtres habitées, silhouettes, petites scènes urbaines
+Plage	Mouettes opportunistes, objets emportés par les vagues
+Forêt	Animaux discrets, réactions des lucioles, petites surprises nocturnes
+Oasis	Réactions supplémentaires des grenouilles et de la végétation
+Sahara	Mirages, traces de pas qui s'effacent
+Studio	Réactions aux mélodies du piano, éclairages musicaux
+Appartement	Objets du quotidien davantage manipulables
+Supermarché	Réactions des rayons, produits qui vacillent
+Gare	Annonces, mouvements et petits incidents ferroviaires
+Montagne	Neige qui tombe des branches, traces dans la neige
+Saloon	Scènes de clients, objets qui réagissent aux passages
+Prison	Répliques et réactions de l'environnement
+Salle du coffre	Reprise approfondie de mes précédentes animations
+
+
+Pour la salle du coffre, je veux particulièrement reprendre ce qui t'avait déçu lors de notre dernière intervention.
+
+Je conserverai les illustrations originales, le style des flèches jaunes et les conventions graphiques établies par Claude.
+
+Les grenouilles resteront silencieuses lorsqu'elles parlent.
+7. 🤝 Davantage d'interactions entre joueurs
+Le multijoueur mérite à mon avis d'occuper une place plus importante.
+Nouvelles interactions
+- Se taper dans la main.
+- Se serrer dans les bras.
+- Danser ensemble.
+- Faire une danse synchronisée en groupe.
+- Poser ensemble pour une photo.
+- S'asseoir côte à côte.
+- Faire une révérence.
+- Applaudir un joueur qui joue du piano.
+- Former une petite chenille dansante.
+Les interactions à deux qui déplacent ou immobilisent un personnage demanderont son accord.
+Fiche de joueur améliorée
+- Portrait animé.
+- Tenue actuelle.
+- Statut.
+- Niveau et progression.
+- Actions sociales mieux organisées.
+- Accès rapide aux interactions disponibles.
+8. 📸 Le mode photo du Kafmonde
+Le Photomaton existe déjà à la gare. Je veux compléter cette fonctionnalité avec un mode photo utilisable dans le monde entier.
+- Masquer toute l'interface.
+- Déplacer le cadrage.
+- Zoomer progressivement.
+- Choisir une pose.
+- Déclencher un retardateur.
+- Ajouter un cadre Immigré.
+- Afficher facultativement le nom du lieu et la date.
+- Enregistrer la photo en bonne qualité.
+Imagine une photo de toute la kommu réunie sur la plage au coucher du soleil, ou devant le sapin de Noël.
+9. 📖 Le carnet d'exploration
+Une nouvelle fonctionnalité pour donner envie d'explorer les endroits oubliés.
+
+Chaque joueur possédera un petit carnet personnel.
+Il contiendra
+- Les lieux découverts.
+- Les interactions insolites trouvées.
+- Les animaux rencontrés.
+- Les secrets découverts.
+- Des statistiques amusantes.
+- Une collection de souvenirs illustrés.
+Quelques exemples de découvertes :
+- Mozart du bled — jouer au piano du Studio.
+- Service après-vente — déranger plusieurs machines.
+- Il est où le soleil ? — assister à un lever de soleil en montagne.
+- Encore toi ? — rendre visite plusieurs fois à une grenouille.
+- Le contribuable — inspecter les machines du coffre royal.
+- Touriste professionnel — visiter toutes les régions.
+Je privilégierai des récompenses cosmétiques et des titres. Les éventuelles récompenses en Kafpoints seront étudiées séparément pour préserver l'économie du jeu.
+10. 💬 Amélioration du tchat
+- Bulles plus lisibles lorsque plusieurs personnes parlent.
+- Meilleure gestion des chevauchements.
+- Apparition et disparition plus naturelles.
+- Indicateur discret lorsqu'un joueur écrit.
+- Possibilité de répondre rapidement à un message.
+- Meilleure présentation des messages privés.
+- Mentions visuellement identifiables.
+- Historique plus agréable à consulter.
+- Favoris pour les sons et les expressions.
+Je veux également que les discussions restent lisibles lorsque beaucoup de joueurs sont réunis au même endroit.
+11. 🎧 Refonte de l'ambiance sonore
+- Transitions progressives entre les ambiances.
+- Bruits de pas adaptés aux surfaces.
+- Résonance dans les espaces souterrains.
+- Sons légèrement étouffés sous l'eau.
+- Ambiances différentes selon l'heure.
+- Variations des bruitages répétitifs.
+- Meilleur équilibre entre les musiques, les joueurs et les décors.
+- Réglages séparés pour les différentes catégories sonores.
+Je vérifierai également le fonctionnement du piano en conditions multijoueurs réelles lorsque l'environnement de test le permettra.
+12. 📱 Une meilleure expérience mobile
+Je veux traiter le téléphone comme une version à part entière du Kafmonde.
+- Optimisation des modes portrait et paysage.
+- Manette tactile plus confortable.
+- Position et taille des commandes personnalisables.
+- Meilleure gestion du clavier virtuel.
+- Respect des encoches et des zones système.
+- Panneaux adaptés aux petits écrans.
+- Meilleure utilisation de la surface disponible.
+- Mode immersif.
+- Retour dans l'application plus fiable.
+13. ⚙️ Les améliorations invisibles
+C'est une partie à laquelle je compte consacrer beaucoup de travail.
+Performances
+- Analyse des cartes les plus gourmandes.
+- Mise en cache des éléments graphiques coûteux.
+- Réduction des calculs inutiles à chaque image.
+- Réutilisation des particules.
+- Optimisation des éclairages nocturnes.
+- Réduction des allocations mémoire.
+- Chargement anticipé intelligent des cartes voisines.
+- Amélioration du mode léger.
+- Qualité graphique adaptative.
+Stabilité
+- Vérification des fuites mémoire et des minuteries.
+- Nettoyage des animations après un changement de carte.
+- Vérification des déconnexions et reconnexions.
+- Prévention des commandes bloquées.
+- Gestion des erreurs de chargement des illustrations.
+- Vérification des conflits entre les différents panneaux.
+- Contrôle des versions des fichiers mis en cache.
+Cloudflare
+Je garderai particulièrement à l'esprit tes précédents problèmes de consommation.
+- Aucun enregistrement en base à chaque animation.
+- Utilisation de l'horloge commune pour les événements ambiants.
+- Limitation des messages réseau.
+- Regroupement des événements lorsque c'est pertinent.
+- Réutilisation des données déjà disponibles.
+- Mesure de l'impact des nouvelles fonctionnalités sur Cloudflare.
+14. 🎁 Les petits détails surprises
+Je veux aussi ajouter des choses que tu découvriras toi-même.
+- Événements rares.
+- Répliques spéciales selon l'heure.
+- Interactions cachées entre plusieurs objets.
+- Réactions lorsqu'un groupe de joueurs se rassemble.
+- Petites scènes humoristiques propres à Immigré Production.
+- Secrets qui nécessitent plusieurs joueurs.
+- Variations saisonnières.
+- Réactions particulières à certaines tenues.
+Je garderai quelques surprises pour que tu puisses réellement les découvrir en jouant.
+Organisation du chantier
+Je procéderai par étapes indépendantes, avec des vérifications systématiques.
+Phase	Travail	Priorité
+1	Audit approfondi, inventaire et mesures de performances	Critique
+2	Interface générale PC et mobile	Très haute
+3	Nouveau plan et itinéraires	Très haute
+4	Personnages et transitions	Très haute
+5	Finition individuelle des cartes	Très haute
+6	Météo et ambiance sonore	Haute
+7	Interactions multijoueurs	Haute
+8	Mode photo et carnet d'exploration	Haute
+9	Tchat et fonctionnalités sociales	Haute
+10	Optimisations, tests et corrections finales	Critique
+
+
+Je pourrai confier à des sous-agents Luna les tâches indépendantes qui s'y prêtent, selon leur disponibilité. Je garderai la responsabilité de la direction artistique, de l'architecture et de l'intégration finale.
+
+Pour les modifications qui nécessiteraient de toucher au moteur central ou au serveur multijoueur, je respecterai tes précédentes restrictions en attendant ton accord sur le périmètre.
+Mon ambition est que tu redécouvres ton propre Kafmonde. Que même en retournant dans une carte que tu connais par cœur, tu remarques de nouveaux détails, de nouvelles réactions et de nouvelles raisons d'y rester avec les autres.
+
+Je privilégierai la profondeur des améliorations et leur qualité, même si cela demande plusieurs sessions de travail.

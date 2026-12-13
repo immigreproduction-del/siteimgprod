@@ -987,7 +987,7 @@
     const list = LINES[kind];
     return list[n % list.length];
   }
-  const fx = { tree: [], boards: -99, skis: -99, lamp: -99, door: -99, salt: [] };
+  const fx = { tree: [], boards: -99, skis: -99, lamp: -99, door: -99, poster: -99, salt: [] };
   const rented = new Map();     // person.id → couleurs de la paire louée
   // La location voyage avec les drapeaux (body.carry, physics.js) : mon guichet pose le mien ; chez les autres, on
   // les voit appuyer sur ↓ au guichet, et qui arrive après lit leur drapeau. Un drapeau qui contredit ce qu'on a vu
@@ -1074,6 +1074,7 @@
         say(key, b.x, y, lineFor("tonneau", person), t, { dur: 2.4 });
         return;
       case "affiche":
+        if (Maps.desktop) fx.poster = t;
         sfx("unwrap", 1036, 530, 0.3);
         say(key, 1036, 488, lineFor("affiche", person), t, { dur: 3, big: true, color: "#fff2c4" });
         return;
@@ -1392,6 +1393,29 @@
     const chair = chairAt(t);
     inFront(ctx, chair, crowd);
     drawParts(ctx, ["breath", "snow"]);
+    // Le voyant du guichet pulse doucement quand des skieurs attendent près de la cabine.
+    const waiting = crowd.filter((p) => Math.abs(p.body.x - (CABIN.x1 + CABIN.x2) / 2) < 105 && p.body.y > CABIN.y2 + 45).length;
+    if (waiting && Maps.desktop) {
+      const pulse = .35 + .35 * (1 + Math.sin(t * 3.2)) * .5;
+      ctx.save(); ctx.globalAlpha = pulse; ctx.fillStyle = waiting > 2 ? "#ffe28a" : "#b8eaff";
+      ctx.beginPath(); ctx.arc((CABIN.x1 + CABIN.x2) / 2, CABIN.y1 - 5, 3 + waiting * .35, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    if (Maps.desktop) {
+      // L'affiche du loueur se décolle une seconde au coin quand on la consulte.
+      const age = t - fx.poster;
+      if (age >= 0 && age < 1.2) {
+        const k = Math.sin(Math.PI * age / 1.2);
+        ctx.save(); ctx.globalAlpha = .85 * k; ctx.fillStyle = "#fff0c8"; ctx.strokeStyle = "#3b2b35"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(1062, 488); ctx.lineTo(1073, 488); ctx.lineTo(1073, 499); ctx.quadraticCurveTo(1067, 495, 1062, 488); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+      // À plusieurs sur la plateforme, le voyant se met au rythme du siège qui arrive.
+      const boardingGroup = crowd.filter((p) => p.body.ground === BOARD || p.body.ground === DECK_END);
+      if (boardingGroup.length >= 2 && atStation(chairAt(t), t)) {
+        ctx.save(); ctx.globalAlpha = .7 + .25 * Math.sin(t * 7); ctx.fillStyle = "#fff0a8";
+        ctx.beginPath(); ctx.arc(CABIN.x1 + (CABIN.x2 - CABIN.x1) / 2, CABIN.y1 - 8, 4, 0, TAU); ctx.fill(); ctx.restore();
+      }
+    }
   }
   // Ce qui repasse devant les gens : la barre du siège, puis les rambardes devant ceux qui sont derrière (les
   // passagers du siège, ceux qui montent l'escalier).

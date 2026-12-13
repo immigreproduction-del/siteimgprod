@@ -559,7 +559,7 @@
     where.set(CHIEF.id, { x: P(chief.x), y: P(chief.y), d: CHIEF.person.body.d, s: sizeAt(chief.y), whistle: tau >= T.whistle && tau < T.whistle + 1.4 });
     // Pendant l'arrêt : l'échange du tour, réplique après réplique (pas de dame, couchée : le chef se tait).
     if (lastTau !== null && tau >= lastTau && tau - lastTau < 1 && where.has("dame")) {
-      const lines = EXCHANGES[n % EXCHANGES.length];
+      const lines = EXCHANGES.at(n % EXCHANGES.length);
       lines.forEach(([who, text], i) => {
         const at = 148 + i * 3;
         if (lastTau < at && tau >= at) {
@@ -740,7 +740,8 @@
         const left = nextDeparture(t, HOME) - t;
         const text = train?.to === "gare" && train.state === "quai" && train.phase < T.close ? "Le train est à quai. Il part à " + hhmm(train.departure) + ". Monte !"
           : `Prochain train pour la Gare Kafville : ${hhmm(nextDeparture(t, HOME))}. Dans ${inWords(left)}.`;
-        say(key, x, y, text, t, { dur: 3 });
+        const readers = window.WorldMaps.desktop ? lastCrowd.filter((p) => Math.abs(p.body.x / K - 565) < 150 && Math.abs(p.body.y / K - 560) < 150).length : 0;
+        say(key, x, y, readers > 1 ? `${text} Vous êtes ${readers} à vérifier. Le train n'ira pas plus vite.` : text, t, { dur: 3 });
         break;
       }
       case "lanterne1": case "lanterne2":
@@ -754,7 +755,9 @@
       case "fenetre":
         if (asleep("telegraphiste", t)) { tell("fenetreNuit"); break; }
         kick("morse", t);
-        tell("fenetre");
+        if (window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - x) < 110 && Math.abs(p.body.y / K - person.body.y / K) < 110).length > 1) {
+          say(key, x, y, "Deux témoins du morse. Aucun ne sait le lire.", t, { dur: 2.4 });
+        } else tell("fenetre");
         break;
       case "caisses": kick("caisses", t); sfx("thunk", x, 700, 0.5); tell("caisses"); break;
       case "malle": kick("malle", t); sfx("thunk", x, 610, 0.5); tell("malle"); break;
@@ -766,7 +769,8 @@
       case "boire":
         kick("vanne", t);
         sfx("pour", 1899, 500, 0.8);
-        say(key, x, y, person.isMe ? spoutDrink() : "L'eau tombe du bec.", t + 0.8, { dur: 2.6 });
+        const queue = window.WorldMaps.desktop ? lastCrowd.filter((p) => Math.abs(p.body.x / K - 1899) < 140 && Math.abs(p.body.y / K - 500) < 150).length : 0;
+        say(key, x, y, queue > 1 ? "Un tonneau, plusieurs buveurs. Le bec ne connaît pas les tours." : person.isMe ? spoutDrink() : "L'eau tombe du bec.", t + 0.8, { dur: 2.6 });
         break;
       case "vanne":
         kick("vanne", t);
@@ -1943,6 +1947,21 @@
       c.restore();
       hangWanted(c, ropeAngle(t, train));
       for (const lantern of LANTERNS) drawLantern(c, lantern, t);
+      // Une petite nuée de moucherons dorés se réveille autour des lanternes quand on attend dessous.
+      if (window.WorldMaps.desktop && A.night() > 0.3) for (const lantern of LANTERNS) {
+        const waiting = crowd.some((p) => Math.abs(p.body.x / K - lantern.x) < 105 && Math.abs(p.body.y / K - (lantern.y + 75)) < 95);
+        if (!waiting) continue;
+        c.save();
+        c.fillStyle = "#ffe2a0";
+        for (let i = 0; i < 3; i += 1) {
+          const a = t * (0.9 + i * 0.13) + i * TAU / 3;
+          const x = lantern.x + Math.cos(a) * (18 + 5 * Math.sin(t * 1.7 + i));
+          const y = lantern.y + 55 + Math.sin(a * 1.3) * 13;
+          c.globalAlpha = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * 5 + i));
+          c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill();
+        }
+        c.restore();
+      }
       dessinerBouton(c);
       // Les lanternes (↑) : un éclat qui tremble.
       for (const { key, x, y } of LANTERNS) {

@@ -6,6 +6,7 @@
   const { STEP, KEY, FLAG, TIRED_SHIFT, PACE, JUMP_PACE, create, step } = window.WorldPhysics;
   const Art = window.WorldArt;
   const Maps = window.WorldMaps;
+  const desktop = document.documentElement.classList.contains("kafapp");
   const Sound = window.WorldSound;
   const Sky = window.WorldSky;
   const Board = window.WorldBoard;
@@ -366,8 +367,11 @@
     if (next && next.mapId !== mapId) { next.connection.close(); next = null; }
     world.connection?.close();
     world.people.clear();
+    if (world.selected) openCard(null);
     // La carte quittée range tout de suite ce qu'elle a posé hors de la toile (le live de Kafville).
     if (world.map && world.map !== Maps[mapId]) world.map.leave?.();
+    pendingDuo = scheduledDuo = null;
+    window.WorldMotion?.dismiss();
     world.mapId = mapId;
     world.map = Maps[mapId];
     world.clinks = [];
@@ -380,7 +384,7 @@
     const map = world.map;
     Maps.keepArt?.([mapId, ...(map.exits || []).map((exit) => exit.to)]);
     checkVersion();
-    Maps.loadArt(map).then(() => {
+    Maps.loadArt(map, true).then(() => {
       if (world.map === map && map.art) buildLayers();
       prepareNeighbours(map);
     });
@@ -809,8 +813,16 @@
         if (target) Chat.system([who(person), ` ${Gestes.LIST[message.g].to} `, who(target), "."], { icon: Gestes.LIST[message.g].short });
         break;
       }
+      case "duo": case "duo-ready": receiveDuo(message); break;
+      case "typing": {
+        const writer = world.people.get(message.id);
+        if (desktop && writer && !writer.isMe && !world.muted.has(message.id))
+          writer.typingUntil = performance.now() + 4800;
+        break;
+      }
       case "say": {
         const person = world.people.get(message.id);
+        if (person) person.typingUntil = 0;
         Chat.say(message, { color: colorOf(person), mine: message.id === world.me?.id });
         if (person && !world.muted.has(message.id)) addBubble(person, message.text);
         // « !love » : une aura d'amour autour de lui pendant une minute (loveAura), vue de tout le lieu.
@@ -968,6 +980,17 @@
     button.addEventListener("contextmenu", (event) => event.preventDefault());
   }
   $("#mondeInput").addEventListener("focus", () => { world.keys = 0; });
+  if (desktop) {
+    let nextTyping = 0;
+    $("#mondeInput").addEventListener("input", event => {
+      const now = performance.now();
+      if (!world.online || world.leaving || document.hidden || now < nextTyping ||
+          event.isComposing || !$("#mondeWhisper").hidden || world.people.size < 2) return;
+      const text = event.target.value.trimStart();
+      if (!text || /^[\/!]/.test(text)) return;
+      if (send({t:"typing"})) nextTyping = now + 5500;
+    });
+  }
 
   $("#mondeChat").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -1393,6 +1416,7 @@
       while (accumulator >= STEP) {
         t += STEP;
         world.map.t = t;
+        if (scheduledDuo) playDuo(t);
         if (still) { accumulator -= STEP; continue; }
         for (const person of world.people.values()) {
           person.body.prevX = person.body.x;
@@ -1417,6 +1441,7 @@
         const { x, y, d = 1 } = world.map.spawn;
         Object.assign(world.me.body, { x, y, prevX: x, prevY: y, vx: 0, vy: 0, d });
       }
+      if (desktop && !document.hidden && !world.leaving && !world.map.cachee?.() && (!world.arriving || now - world.arriving > 3000)) window.WorldCarnet?.tick(world.map, world.me, world.map.t, dt);
       needs(dt);
       syncMe(now);
       savePlace(now);
@@ -1428,7 +1453,7 @@
          verrait, et la 3D, sur le même fil, a besoin de chaque milliseconde. La carte vit quand même (map.animate, sans toile : ctx null). */
       if (world.map.cachee?.()) world.map.animate?.(null, clock(), people());
       // Mode léger (réglages) : une image sur deux environ, 30 par seconde ; le jeu, lui, avance toujours au même pas.
-      else if (!world.lite || now - (world.drawnAt || 0) >= 31) { world.drawnAt = now; draw(now, accumulator / STEP); panCamera(); }
+      else if ((!desktop || !document.hidden || now - (world.drawnAt || 0) >= 125) && (!world.lite || now - (world.drawnAt || 0) >= 31)) { world.drawnAt = now; draw(now, accumulator / STEP); panCamera(); }
     }
     requestAnimationFrame(frame);
   }
@@ -1484,6 +1509,7 @@
       if (body.climb && !body.aisle) anim.climb += (Math.abs(body.vy) + Math.abs(body.vx)) * dt * 0.06;
       if (Math.abs(body.vx) < 5 && deep < 5 && body.ground) anim.walk += (Math.round(anim.walk / Math.PI) * Math.PI - anim.walk) * Math.min(1, dt * 12);
       anim.turn += (body.d - anim.turn) * Math.min(1, dt * 14);
+      if (desktop) window.WorldMotion?.step(person, dt, now, world.people, world.map);
       // Hors saison, le bonnet de Noël n'existe pas : on le retire à celui qui le portait encore. Les chapeaux
       // d'Halloween (12, 13) ne se portent plus du tout.
       if (person.isMe && ((person.look?.h === 14 && Fete?.season() !== "noel") || person.look?.h === 12 || person.look?.h === 13)) {
@@ -1761,6 +1787,10 @@
   const TOGETHER = 170;
   function danceFloor(ctx, crowd, now) {
     const dancers = crowd.filter((p) => p.body.dance && p.body.ground && !p.vanish);
+    if (desktop && window.WorldEscales) {
+      window.WorldEscales.ensemble(ctx, dancers, now / 1000, TOGETHER, world.lite);
+      return;
+    }
     if (dancers.length < 2) return;
     const beat = now / 1000 * Math.PI * 4;
     ctx.save();
@@ -1839,22 +1869,20 @@
   // Bruits de pas : une carte qui le dit (map.steps : "snow", ou (body) => "snow" | null selon l'endroit)
   // fait craquer chaque pas de ceux qui marchent au sol. Un pas tous les STRIDE px parcourus (≈ 4 pas/s en marchant).
   const STRIDE = 60;
-  // Coupé pour l'instant (le son ne plaisait pas) : remettre { snow: "snowstep" } pour les réentendre.
-  const STEP_SOUNDS = {};
+  // Le son des pas se règle séparément sur le bureau.
+  const STEP_SOUNDS = { snow: "footSoft", grass: "footSoft", sand: "footSoft", wet: "footWet", stone: "footHard", street: "footHard", ice: "footHard" };
   function footsteps(person, vol) {
     const { body, anim } = person;
-    const steps = world.map.steps;
     const last = anim.stepX ?? body.x;
     anim.stepX = body.x;
     // Skis ou luge sur une neige de glisse : ça file, pas de pas.
-    if (!steps || !body.ground || body.swim || body.sit || (body.gear && body.ground.glide) || vol <= 0) { anim.stride = 0; return; }
-    const kind = typeof steps === "function" ? steps(body) : steps;
-    const name = STEP_SOUNDS[kind];
-    if (!name) return;
+    if (!desktop || !window.WorldEscales?.steps() || !body.ground || body.swim || body.sit || (body.gear && body.ground.glide) || vol <= 0) { anim.stride = 0; return; }
+    const kind = groundOf(person);
+    const name = STEP_SOUNDS[kind] || "footWood";
     anim.stride = (anim.stride || 0) + Math.abs(body.x - last);
     if (anim.stride < STRIDE) return;
     anim.stride = 0;
-    Sound.play(name, { x: body.x, vol: vol * 0.9, k: Math.min(1, Math.abs(body.vx) / 250) });
+    Sound.play(name, { x: body.x, vol: vol * 0.32, k: Math.min(1, Math.abs(body.vx) / 250) });
   }
 
   // Ce que j'entends depuis là où je suis : étouffé sous l'eau, la radio près des antennes.
@@ -1960,6 +1988,7 @@
   // pour arriver sur une carte prête, avec les joueurs déjà là.
   function leave(exit, now) {
     savePlace(now, true);
+    window.WorldEscales?.depart(world.map, exit);
     world.leaving = { to: exit.to, spawn: exit.spawn, at: now };
     // Un passage qui fait demi-tour (on sort à droite, on arrive au bord droit de l'autre carte) : tant que la touche reste
     // enfoncée, ce bord ne ramène pas en arrière.
@@ -2041,7 +2070,11 @@
     const scale = world.panning ? Math.max(width / W, height / H) : fit;
     if (!(scale > 0)) return;
     // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
-    const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1);
+    // Une scène comporte plusieurs surfaces plein écran. Sur un grand écran HiDPI,
+    // borner les pixels du jeu, tout en laissant les textes HTML à la définition native.
+    const maxPixels = world.lite ? 1920 * 1080 : 3200 * 1800;
+    const density = desktop ? Math.sqrt(maxPixels / (W * H)) / scale : Infinity;
+    const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1, density);
     // Moins d'un pixel d'écart au 16:9 (arrondis de la fenêtre) : la toile prend tout, sans liseré.
     const exact = fill && Math.abs(width / height - W / H) < 2 / height;
     const cssW = exact ? Math.round(width) : Math.floor(W * scale);
@@ -2115,7 +2148,11 @@
     world.layers = { sky: layer(world.map.paintSky), back: layer(world.map.paintBack), front: layer(world.map.paintFront) };
   }
   // Une carte qui change d'image en cours de route (Kafville et sa version de Noël) demande un décor repeint.
-  window.addEventListener("monde:repaint", () => buildLayers());
+  let repaintTask = 0;
+  window.addEventListener("monde:repaint", () => {
+    if (!desktop) return buildLayers();
+    if (!repaintTask) repaintTask = requestAnimationFrame(() => { repaintTask = 0; buildLayers(); });
+  });
   function releaseLayers() {
     for (const surface of Object.values(world.layers || {})) if (surface?.getContext) { surface.width = 0; surface.height = 0; }
     world.layers = null;
@@ -2133,6 +2170,24 @@
 
   // Calques de travail de la taille de la toile, vidés à chaque fois qu'on les reprend.
   const spares = {};
+  if (desktop) {
+    // Libérer les surfaces de nuit après une longue réduction de la fenêtre.
+    let retire = 0;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) world.keys = 0;
+      clearTimeout(retire);
+      if (document.hidden) retire = setTimeout(() => {
+        if (document.hidden) releaseSpareLayers();
+      }, 12000);
+    });
+  }
+  function releaseSpareLayers() {
+    for (const name of Object.keys(spares)) {
+      const surface = spares[name].canvas;
+      surface.width = surface.height = 0;
+      delete spares[name];
+    }
+  }
   function spare(name) {
     const layer = spares[name] || (spares[name] = document.createElement("canvas").getContext("2d"));
     const surface = layer.canvas;
@@ -2148,6 +2203,7 @@
     return layer;
   }
 
+  const bubbleBounds = [];
   function draw(now, alpha) {
     const ratio = world.scale * world.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2162,18 +2218,28 @@
     paintLayer(world.layers?.back);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const crowd = [...people(), ...(world.habitants || [])];
-    world.map.animate?.(ctx, clock(), crowd);
+    crowd.t = world.map.t;
+    // Une horloge commune pour les poses, sans décaler les gestes et les émotes locaux.
+    const danceClock = desktop ? crowd.t * 1000 : now;
+    if (desktop) for (const p of crowd) {
+      if (p.anim) p.anim.danceClock = p.body.dance ? danceClock : undefined;
+    }
+    world.map.animate?.(ctx, crowd.t, crowd);
     drawServes(now);
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     drawDust(ctx, now);
-    danceFloor(ctx, crowd, now);
+    danceFloor(ctx, crowd, danceClock);
 
     // Les lumières de la carte (vitres, arche, néons…) sont peintes à la fin, par-dessus tout : les
     // persos passeraient dessous et auraient l'air transparents devant. Le soir, on les dessine donc
     // sur un calque à part, qui sert ensuite à les remettre par-dessus les lumières.
     const lit = Boolean(Sky && !world.map.indoor && (world.map.animateLight || Fete?.on() || Noel?.on()) && Sky.state().light < 0.8);
+    if (desktop) {
+      if (lit) world.lastLit = now;
+      else if (spares.people && now - world.lastLit > 10000) releaseSpareLayers();
+    }
     const peopleCtx = lit ? spare("people") : ctx;
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
@@ -2282,7 +2348,16 @@
       if (hole) ctx.restore();
     }
     Events?.front(ctx, world.mapId, world.map, clock(), (text, icon) => { if (world.fade > 0.5) Chat.system([text], { icon }); });
+    if (desktop) {
+      ctx.save();
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      window.WorldEscales?.draw(ctx, world.map, world.map.t, crowd, world.lite);
+      window.WorldSouvenir?.capture?.(canvas, world.map);
+      window.WorldRoute?.draw(ctx, world.map, world.map.t, world.me);
+      ctx.restore();
+    }
     doorHint(now);
+    bubbleBounds.length = 0;
     // Noms et bulles toujours lisibles, au-dessus du décor.
     for (const person of list) {
       const body = person.body;
@@ -2292,19 +2367,20 @@
       // Un sort d'Halloween peut rétrécir ou faire flotter : le pseudo suit.
       // Au fond d'une allée, la tête est plus bas (perso rapetissé) : le pseudo descend d'autant.
       const y = (Fete ? Fete.labelY(person, feet, now) : feet) + Art.topOf(person) * (1 - (person.depthScale || 1));
-      Art.drawLabel(ctx, person, x, y, now, person.id === world.selected);
-      if (person.gesture && Gestes) {
+      Art.drawLabel(ctx, person, x, y, now, person.id === world.selected, desktop ? bubbleBounds : null);
+      if (person.gesture?.until > now && Gestes) {
         const target = person.gesture.to ? world.people.get(person.gesture.to) : null;
         Gestes.fx(ctx, person, x, y, y - Art.topOf(person), now, target && { x: target.body.x, top: target.body.y - Art.topOf(target), person: target });
       }
     }
     Fete?.top(ctx, now, world.me);
     Noel?.top(ctx, now, world.me);
-    drawDanceFx(ctx, crowd, now);
+    drawDanceFx(ctx, crowd, danceClock);
     drawClinks(now);
     drawWayfinding(now);
     if (world.fade < 1) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (window.WorldEscales?.curtain(ctx, world)) return;
       ctx.fillStyle = `rgba(6, 4, 18, ${1 - easeOut(world.fade)})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
@@ -2529,6 +2605,20 @@
     const def = Gestes.LIST[index];
     person.gesture = { g: index, to: to || "", at: now, until: now + def.ms };
     Sound?.play(def.sound, { x: person.body.x, vol: person.isMe ? 1 : hearing(person) });
+    if (!desktop || !to || (index !== 5 && index !== 6)) return;
+    const target = world.people.get(to);
+    if (!target || target === person || world.muted.has(to)) return;
+    if (window.WorldMotion?.pair(person, target, now, def.ms)) {
+      if (target.isMe || person.isMe) window.WorldMotion?.dismiss();
+    } else if (target.isMe && !person.isMe) {
+      const offer = person.gesture;
+      window.WorldMotion?.invite(person, index, () => {
+        if (world.people.get(person.id) !== person || person.gesture !== offer || world.muted.has(person.id) ||
+            !world.online || world.leaving || performance.now() - now > 5800) return flash("Invitation terminée.");
+        if (world.me.gesture?.until > performance.now()) return flash("Un geste est déjà en cours.");
+        gesture(index, person);
+      });
+    }
   }
   // Soundboard : toute la carte entend le son (5 au plus par tranche de 20 s, vérifié aussi par le serveur).
   function soundboard(index) {
@@ -2555,6 +2645,7 @@
   // Le Photomaton (photomaton.js) a ses propres boutons à côté du viseur : smileys, gestes et danses sans fermer
   // l'écran ni courir après les menus entre deux flashs.
   window.WorldPoses = {
+    myName: () => world.me?.name || "",
     emote: (index) => emote(index),
     gesture: (index) => gesture(index),
     dance(index) {
@@ -2751,6 +2842,14 @@
       }
     });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") openMenu(null); });
+    // Les indices restent ceux du protocole et des raccourcis 1–9.
+    const stars = new Set();
+    if (desktop) {
+      try {
+        for (const id of JSON.parse(localStorage.getItem("kafapp-emotes") || "[]"))
+          if (Number.isInteger(id) && Art.EMOTES[id]) stars.add(id);
+      } catch {}
+    }
     Art.EMOTES.forEach((item, index) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -2762,6 +2861,29 @@
       preview.height = 64;
       Art.drawEmoteIcon(preview.getContext("2d"), index, 32, 32, 26);
       button.append(preview);
+      if (desktop) {
+        const label = button.title;
+        const mark = () => {
+          const pinned = stars.has(index);
+          button.style.order = pinned ? "-1" : "";
+          button.style.boxShadow = pinned ? "inset 0 0 0 2px #ffc85c" : "";
+          button.title = (pinned ? "★ " : "") + label + " · Clic droit ou Maj + Entrée pour " + (pinned ? "retirer des favoris" : "épingler");
+          button.setAttribute("aria-label",button.title);
+        };
+        const toggleStar = event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (stars.has(index)) stars.delete(index); else stars.add(index);
+          try { localStorage.setItem("kafapp-emotes",JSON.stringify([...stars])); } catch {}
+          mark();
+          flash(stars.has(index) ? "★ " + item.label + " épinglé" : item.label + " retiré des favoris");
+        };
+        button.addEventListener("contextmenu",toggleStar);
+        button.addEventListener("keydown",event => {
+          if (event.shiftKey && event.key === "Enter" && !event.repeat) toggleStar(event);
+        });
+        mark();
+      }
       button.addEventListener("click", () => { emote(index); openMenu(null); });
       menu.append(button);
     });
@@ -3261,9 +3383,101 @@
     openCard(hit || null);
   });
 
+  // Le portrait reprend la tenue du joueur sans modifier son animation dans le monde.
+  function wardrobePortrait(avatar, person) {
+    const portrait = document.createElement("canvas");
+    portrait.width = portrait.height = 160;
+    portrait.style.cssText = "width:100%;height:100%;min-width:0;min-height:0";
+    portrait.setAttribute("aria-label", "Tenue de " + person.name);
+    const c = portrait.getContext("2d");
+    const reduced = {matches: window.kafMotionReduced ?? matchMedia("(prefers-reduced-motion: reduce)").matches};
+    const model = character({ id: person.id, name: "", look: {...person.look} }, { x: 0, y: 0 });
+    model.body.ground = {};
+    let last = 0;
+    function paint(now) {
+      const current = world.me?.id === person.id ? world.me : world.people.get(person.id);
+      if (!current || !portrait.isConnected || world.selected !== person.id || $("#mondeCard").hidden) return;
+      if (!document.hidden && (!last || now - last >= 65)) {
+        Object.assign(model.look, current.look);
+        model.body.dance = !reduced.matches && current.body.dance;
+        model.anim = {...current.anim, turn: 1, impulse: null};
+        const zoom = Math.min(2.4, 119 / (window.WorldPersos?.height(model) || 60));
+        c.setTransform(1,0,0,1,0,0);
+        c.clearRect(0,0,160,160);
+        c.save();
+        c.setTransform(zoom,0,0,zoom,80,140);
+        Art.drawCharacter(c,model,0,0,now);
+        c.restore();
+        last = now;
+      }
+      if (!reduced.matches) requestAnimationFrame(paint);
+    }
+    avatar.replaceChildren(portrait);
+    requestAnimationFrame(paint);
+  }
+
+  // Les deux joueurs choisissent leur place. Aucun déplacement automatique.
+  let pendingDuo = null, scheduledDuo = null, duoCooldown = 0;
+  function canSitTogether(other) {
+    const a = world.me?.body, b = other?.body;
+    if (!a?.ground?.seat || !b?.ground?.seat || world.map.still) return false;
+    const dx = Math.abs(a.x-b.x);
+    return dx >= 20 && dx <= 100 && Math.abs(a.y-b.y) < 30 &&
+      !a.swim && !b.swim && !a.climb && !b.climb && Math.abs(a.vx)<20 && Math.abs(b.vx)<20;
+  }
+  function askDuo(person, kind) {
+    const now = performance.now();
+    if (window.kafappDnd?.get()) return flash("Désactive le mode tranquille pour recevoir la réponse.");
+    if (now < duoCooldown || pendingDuo?.until > now || scheduledDuo) return flash("Une invitation à la fois.");
+    if (!world.online || world.muted.has(person.id) || world.people.get(person.id)!==person) return;
+    if (kind==="seat" && !canSitTogether(person)) return flash("Placez-vous côte à côte sur des sièges libres.");
+    if (kind==="photo" && Math.abs(person.body.x-world.me.body.x)>260) return flash("Rapprochez-vous pour la photo.");
+    if (send({t:"duo",to:person.id,kind})) {
+      pendingDuo={person,kind,until:now+8500};
+      duoCooldown=now+6500;
+      openCard(null);
+      flash("Invitation envoyée à "+person.name);
+    }
+  }
+  function receiveDuo(msg) {
+    const person=world.people.get(msg.id), now=performance.now();
+    if (!desktop || !person || person.isMe || document.hidden || world.muted.has(msg.id) ||
+        world.leaving || window.kafappDnd?.get() || scheduledDuo) return;
+    if (msg.t==="duo-ready") {
+      if (pendingDuo?.person!==person || pendingDuo.kind!==msg.kind || pendingDuo.until<now) return;
+      scheduledDuo={...pendingDuo,at:msg.at};
+      pendingDuo=null;
+      flash(msg.kind==="seat" ? "On s’assoit ensemble !" : "Souriez !",950);
+      return;
+    }
+    if (pendingDuo?.until>now || !["photo","seat"].includes(msg.kind)) return;
+    window.WorldMotion?.invite(person,msg.kind,()=>{
+      if (world.people.get(msg.id)!==person || world.muted.has(msg.id) || world.leaving ||
+          pendingDuo?.until>performance.now() || scheduledDuo || !world.online) return;
+      if (msg.kind==="seat" && !canSitTogether(person)) return flash("Il faut deux places côte à côte.");
+      if (send({t:"duo",reply:true,to:msg.id,kind:msg.kind,at:msg.at}))
+        pendingDuo={person,kind:msg.kind,until:performance.now()+3500};
+    });
+  }
+  function playDuo(t) {
+    const action=scheduledDuo;
+    if (!action || t*1000<action.at) return;
+    scheduledDuo=null;
+    const p=action.person;
+    if (document.hidden || world.leaving || !world.online || world.people.get(p.id)!==p ||
+        world.muted.has(p.id) || t*1000-action.at>700) return;
+    if (action.kind==="photo") {
+      emote(0);
+      window.WorldSouvenir?.duo(action.at + 850 - world.clockOffset);
+    } else if (canSitTogether(p) && !world.me.body.sit && !world.keys) {
+      world.me.body.k |= KEY.down;
+    }
+  }
+
   function openCard(person) {
     const card = $("#mondeCard");
     world.selected = person?.id || "";
+    clearInterval(world.cardTick);
     if (!person) { card.hidden = true; return; }
     $("#mondeCardName").textContent = person.name;
     // L'XP, et la place au classement du Kafmonde quand il est dans le top 50 (lue après coup, sans bloquer la fiche).
@@ -3283,8 +3497,37 @@
       const live = world.people.get(person.id);
       if (card.hidden || world.selected !== person.id || !live) { clearInterval(world.cardTick); return; }
       const text = cardDoing(live);
+      const danceJoin = desktop && $("#mondeCardDance");
+      if (danceJoin) danceJoin.hidden = !live.body.dance || live.isMe;
       if (text !== doing.textContent) { doing.textContent = text; doing.hidden = !text; }
     }, 400);
+    if (desktop) {
+      let join = $("#mondeCardDance");
+      if (!join) {
+        join = document.createElement("button");
+        join.id = "mondeCardDance";
+        join.type = "button";
+        join.className = "monde-button";
+        join.textContent = "Rejoindre la danse";
+        $("#mondeCardGestes").after(join);
+      }
+      for (const [kind,label] of [["photo","Poser ensemble"],["seat","S’asseoir ensemble"]]) {
+        const id = "kafDuo"+kind;
+        let btn = document.getElementById(id);
+        if (!btn) {
+          btn=document.createElement("button");
+          btn.id=id; btn.className="monde-button"; btn.type="button";
+          btn.textContent=label; join.after(btn);
+        }
+        btn.hidden=person.isMe || !world.online || (kind==="seat" && !world.map.surfaces?.some(s=>s.seat));
+        btn.onclick=()=>askDuo(person,kind);
+      }
+      join.hidden = !person.body.dance || person.isMe;
+      join.onclick = () => {
+        if (person.body.dance && world.people.has(person.id)) window.WorldPoses.dance(person.look?.dn | 0);
+        openCard(null);
+      };
+    }
     const cheers = $("#mondeCardTchin");
     cheers.hidden = !(holding(world.me) && holding(person));
     cheers.onclick = () => { tchin(person); openCard(null); };
@@ -3296,7 +3539,21 @@
     gift.onclick = () => { openCard(null); Bar.open({ to: { id: person.id, name: person.name }, menu: world.map?.bar?.menu }); };
     const avatar = $("#mondeCardAvatar");
     avatar.replaceChildren();
-    if (person.avatar) {
+    $("#mondeCardProgress")?.remove();
+    if (desktop && person.look) {
+      wardrobePortrait(avatar, person);
+      // L'XP reste le score serveur. Ce repère visuel ne donne aucun droit ni gain.
+      const xp = Math.max(0, Math.floor(person.xp || 0));
+      const next = xp - xp % 1000 + 1000;
+      const meter = document.createElement("progress");
+      meter.max = 1000;
+      meter.value = xp % 1000;
+      meter.style.cssText = "display:block;width:120px;height:7px;accent-color:#ffc85c";
+      meter.title = "Prochain palier · " + Hud.format(next) + " XP";
+      meter.setAttribute("aria-label",meter.title);
+      meter.id = "mondeCardProgress";
+      level.after(meter);
+    } else if (person.avatar) {
       const image = document.createElement("img");
       image.src = person.avatar;
       image.alt = "";
@@ -3365,7 +3622,7 @@
     if ((person.anim?.asleep || 0) > 0.5) return "En dodo";
     if (holding(person)) return "Un verre à la main";
     if (person.body?.sit) return "Assis";
-    return "";
+    return desktop ? person.status || "" : "";
   }
 
   // Aide : affichée à la première visite, puis via le bouton « ? ».
@@ -3763,7 +4020,13 @@
     Art.place = () => world.mapId;
     Bar.build({ map: () => world.mapId, holding: () => holding(world.me), onReceipt: drinkPaid, onEffect: effectPaid });
     $("#mondeAction").addEventListener("click", () => (world.action.startsWith("tchin") ? tchin() : openBar()));
-    const watcher = new ResizeObserver(resize);
+    // Une seule reconstruction par rafale pendant le redimensionnement de la fenêtre.
+    let pendingResize;
+    const watcher = new ResizeObserver(() => {
+      if (!desktop || !world.scale) return resize();
+      clearTimeout(pendingResize);
+      pendingResize = setTimeout(resize, 95);
+    });
     for (const element of [root, stage, $(".monde-top"), $(".monde-bottom"), $("#mondeSide")]) watcher.observe(element);
     narrow.addEventListener?.("change", resize);
     const wanted = new URLSearchParams(location.search).get("carte");

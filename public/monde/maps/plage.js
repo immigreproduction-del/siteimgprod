@@ -520,7 +520,7 @@
   };
 
   // La grenouille du ponton, lunettes de soleil sur le nez.
-  const FROGS = [WorldFrogs.create({ spots: [[P(700), PIER.y1], [P(860), PIER.y1], [P(1000), PIER.y1]], range: [P(690), P(1010)], music: true, hat: "shades", lines: ["la mer est bonne ?", "le grand toboggan, t'oses pas"] })];
+  const FROGS = [window.WorldFrogs.create({ spots: [[P(700), PIER.y1], [P(860), PIER.y1], [P(1000), PIER.y1]], range: [P(690), P(1010)], music: true, hat: "shades", lines: ["la mer est bonne ?", "le grand toboggan, t'oses pas"] })];
 
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
@@ -762,8 +762,9 @@
     if (g.mode === "perched") {
       g.x = PERCH[0];
       g.y = PERCH[1];
-      if (near(crowd, PERCH[0], PERCH[1], 90)) {
-        Object.assign(g, { mode: "flee", since: t, vx: 170, vy: -150 });
+      const startledBy = window.WorldMaps.desktop && crowd.find((p) => Math.hypot(p.body.x - PERCH[0], p.body.y - PERCH[1]) < 120 && (Math.abs(p.body.vx) > 110 || p.body.vy < -180));
+      if (startledBy || near(crowd, PERCH[0], PERCH[1], window.WorldMaps.desktop ? 72 : 90)) {
+        Object.assign(g, { mode: "flee", since: t, vx: startledBy && startledBy.body.x < PERCH[0] ? 210 : 170, vy: -150 });
         sfx("flap", g.x, g.y);
       } else if (t > g.next && kebab.here && !near(crowd, PLATE[0], PLATE[1], 140)) {
         Object.assign(g, { mode: "raid", since: t });
@@ -1564,6 +1565,15 @@
   function lobBall(person, t) {
     hitBall((ball.x - person.body.x) * 1.5, -640, t);
   }
+  let teamBallAt = -99;
+  function ballDuo(person, t, crowd) {
+    if (!window.WorldMaps.desktop || t - teamBallAt < 3) return;
+    const partner = crowd.some((p) => p.id !== person.id && Math.hypot(p.body.x - ball.x, p.body.y - ball.y) < P(100));
+    if (!partner) return;
+    teamBallAt = t;
+    burst("spray", ball.x, ball.y, 8, { spread: 75, up: 100 });
+    talk("ball-duo", ball.x, ball.y - 36, "Service à deux !", t, 2.2);
+  }
 
   function ballStep(dt, t, crowd) {
     const r = BALL.r;
@@ -1577,9 +1587,14 @@
         if (ball.y < head + 12) {
           if (ball.vy <= 0 && b.vy > -100) continue;
           hitBall(b.vx * 0.5 + dx * 6, -560, t);
+          ballDuo(person, t, crowd);
         } else if (Math.sign(dx) === Math.sign(b.vx) && Math.abs(b.vx) > 40) {
           hitBall(Math.sign(b.vx) * (80 + Math.abs(b.vx) * 0.32), -150 - Math.abs(b.vx) * 0.32, t);
-        } else if (!b.ground && b.vy > 120) hitBall(Math.sign(dx || 1) * 200, -200, t);
+          ballDuo(person, t, crowd);
+        } else if (!b.ground && b.vy > 120) {
+          hitBall(Math.sign(dx || 1) * 200, -200, t);
+          ballDuo(person, t, crowd);
+        }
         else continue;
         break;
       }
@@ -1590,7 +1605,10 @@
       ball.vx += (-14 - ball.vx) * dt * 0.6;
       // Je le pousse en nageant dedans.
       for (const person of crowd) {
-        if (person.isMe && person.body.swim && Math.abs(person.body.x - ball.x) < 26 && t - ball.hit > 0.4) hitBall((Math.sign(ball.x - person.body.x) || 1) * 170, ball.vy, t, "float");
+        if (person.isMe && person.body.swim && Math.abs(person.body.x - ball.x) < 26 && t - ball.hit > 0.4) {
+          hitBall((Math.sign(ball.x - person.body.x) || 1) * 170, ball.vy, t, "float");
+          ballDuo(person, t, crowd);
+        }
       }
       ball.x += ball.vx * dt;
       if (ball.x > SEA.x2 - r) Object.assign(ball, { x: SEA.x2 - r, vx: Math.min(0, ball.vx) });

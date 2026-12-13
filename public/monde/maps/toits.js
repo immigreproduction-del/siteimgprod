@@ -1811,7 +1811,7 @@
   ];
 
   // La grenouille du toit du Kafé, casque sur les oreilles.
-  const FROGS = [WorldFrogs.create({
+  const FROGS = [window.WorldFrogs.create({
     spots: [[P(1150), P(CAFE.roof)], [P(1250), P(CAFE.roof)], [P(1360), P(CAFE.roof)]],
     range: [P(1110), P(1405)], music: true, hat: "headphones",
     lines: ["le Kafé d'en bas il est trop bon", "monte sur le panneau", "Immigré FM ça tape", "t'as vu le linge ?"],
@@ -1877,7 +1877,7 @@
         say("old", TV[0] + TV[2] / 2, TV[1] - 18, pick(woken ? OLD_NIGHT : OLD_LINES, p, t, 2), t + 0.5, { dur: 2.8 });
       },
     },
-    { x: 494, half: 28, use: (p, t) => shop(0, p, t) },
+    { x: 494, half: 28, use: (p, t, crowd) => shop(0, p, t, crowd) },
     // La plaque d'égout mène aux Égouts (exits) : le couvercle saute, la plaque sonne, un écho remonte.
     {
       x: MANHOLE.x, half: 32, door: true, use: (p, t) => {
@@ -1887,18 +1887,22 @@
         say("echo", MANHOLE.x, 760, "ouin ouin…", t + 0.5, { dur: 2.4, color: "#7fd4ff" });
       },
     },
-    { x: 641, half: 50, use: (p, t) => shop(2, p, t) },
+    { x: 641, half: 50, use: (p, t, crowd) => shop(2, p, t, crowd) },
     // La porte du supermarché mène dedans (exits) : son carillon sonne chez tout le monde.
     { x: LAV_DOOR.x, half: 30, door: true, use: () => sfx("bleep", LAV_DOOR.x, 740, 0.4) },
     // La porte du studio mène dedans (exits) : quand quelqu'un y entre, ON AIR s'affole chez tout le monde.
     { x: STUDIO.door, half: 32, door: true, use: (p, t) => { airAt = t; } },
     {
-      x: CAFE.shop, half: 76, use: (p, t) => {
+      x: CAFE.shop, half: 76, use: (p, t, crowd) => {
         espressoAt = t;
         sfx("pour", CAFE.shop, 700, 0.6);
         burst("steam", CAFE.shop - 30, 690, 6, t, { spread: 40, up: 50, area: 50 });
         burst("bean", CAFE.shop, 670, 2, t, { spread: 50, up: 60 });
         say("cafe", CAFE.shop, 640, pick(ESPRESSO_LINES, p, t, 5), t + 0.3, { dur: 2.4 });
+        if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - CAFE.shop) < 120).length > 1) {
+          burst("bean", CAFE.shop + 22, 666, 3, t, { spread: 35, up: 85 });
+          say("cafe-duo", CAFE.shop, 604, "Deux kafés, trois soucoupes.", t + 0.2, { dur: 2.2 });
+        }
       },
     },
     // La porte du Kafé mène dedans (exits) : sa clochette tinte et la barista salue, chez tout le monde.
@@ -1925,12 +1929,18 @@
   ];
 
   // On toque à la vitrine du supermarché : un produit saute du rayon, l'affiche bat, quelqu'un répond.
-  function shop(i, person, t) {
+  function shop(i, person, t, crowd = []) {
     hopAt[i] = t;
     hopItem[i] = Math.floor(luck(person, t, 13) * 8);
     promoAt = t;
     sfx("blip", (SHELVES[i].x1 + SHELVES[i].x2) / 2, 700, 0.4);
     say("store", 578, 640, pick(STORE_LINES, person, t, 3), t + 0.3, { dur: 2.6 });
+    if (window.WorldMaps.desktop && crowd.filter((p) => Math.abs(p.body.x / K - (SHELVES[i].x1 + SHELVES[i].x2) / 2) < 150).length > 1) {
+      const partner = i === 0 ? 1 : i - 1;
+      hopAt[partner] = t + 0.12;
+      hopItem[partner] = Math.floor(luck(person, t, 37) * 8);
+      say("store-duo", (SHELVES[partner].x1 + SHELVES[partner].x2) / 2, 600, "Le rayon voisin veut participer.", t + 0.2, { dur: 2.3 });
+    }
   }
 
   // L'objet devant lequel on se tient (debout dans la rue, à l'arrêt), ou null.
@@ -2054,7 +2064,7 @@
       const body = person.body;
       const was = seen.get(person) || { down: true, landed: body.landed, bounced: body.bounced, ground: body.ground, sit: body.sit };
       const down = Boolean(body.k & KEY.down);
-      if (down && !was.down) useAt(person)?.use(person, t);
+      if (down && !was.down) useAt(person)?.use(person, t, crowd);
       if (body.landed !== was.landed && body.ground) landedOn(person, body.ground, t);
       if (body.ground !== was.ground && body.ground) stairs(person, body.ground, t, was.ground);
       if (body.ground === FLIGHTS[3] && body.x / K <= STAIRS_TOP) stairsDone(person, t);
@@ -2190,6 +2200,14 @@
     steam(ctx, t, P(MANHOLE.x), P(MANHOLE.y - 4), 300, manholeOn(t), 0.1);
     steam(ctx, t, P((VENT.x1 + VENT.x2) / 2), P(VENT.y - 2), 240, ventOn(t), 0.6);
     onImage(ctx, (c) => drawBits(c, t, dt));
+    // Le pigeon ébouriffe ses plumes quand quelqu'un approche de la poubelle.
+    if (window.WorldMaps.desktop && crowd.some((p) => Math.abs(p.body.x / K - BIN.x) < 190 && Math.abs(p.body.y / K - BIN.y) < 180)) {
+      const flutter = Math.sin(t * 15) * 5;
+      ctx.save(); ctx.translate(P(BIN.x + 82), P(BIN.y - 36)); ctx.rotate(flutter * 0.012); ctx.globalAlpha = 0.72;
+      ctx.strokeStyle = "#d8dcf2"; ctx.lineWidth = P(2.5); ctx.beginPath();
+      ctx.moveTo(-P(8), 0); ctx.quadraticCurveTo(-P(20), -P(12 + flutter), -P(25), -P(24));
+      ctx.moveTo(0, 0); ctx.quadraticCurveTo(P(2), -P(15 - flutter), P(10), -P(22)); ctx.stroke(); ctx.restore();
+    }
     if (nightOn < 0.01) {
       drawNotes(ctx, t);
       useHint(ctx, t, crowd);

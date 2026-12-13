@@ -434,6 +434,15 @@ html.kafapp .app-slot.is-hit { animation: app-slot-hit .4s var(--app-spring); }
 @keyframes app-slot-hit { 0% { scale: .84; border-color: var(--app-gold); box-shadow: 0 0 0 2px var(--app-gold), 0 0 30px rgba(255, 210, 62, .7); } }
 html.kafapp .app-slot.is-dragged { opacity: .35; }
 html.kafapp .app-slot.is-drop { border-color: var(--app-cyan); box-shadow: 0 0 0 1px var(--app-cyan); }
+html.kafapp .app-slot-toggle { border-style: dashed; color: var(--app-gold); font-size: 19px; }
+html.kafapp .app-slot-toggle .app-hotbar-toggle-mark { font: 700 22px/1 var(--app-font); }
+html.kafapp.app-commands-collapsed .app-hotbar > :not(.app-slot-toggle) { display: none; }
+html.kafapp.kaf-reduced *, html.kafapp.kaf-reduced *::before, html.kafapp.kaf-reduced *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: .01ms !important;
+}
 
 /* À droite : des icônes à la taille des cases, le nom en bulle d'aide. */
 html.kafapp .monde-side { justify-self: end; gap: 6px; height: auto; padding: 6px; border-radius: 16px; }
@@ -576,3 +585,130 @@ html.kafapp .app-dnd-btn.is-on { color: #c4b0ff; background: rgba(124, 77, 255, 
 
 /* Le Photomaton : sous la barre du haut, pas sur les boutons de la fenêtre. (La régie : regie.css.) */
 html.kafapp .monde-photo { top: calc(var(--app-top) + var(--app-gap)); right: var(--app-gap); max-height: calc(100% - var(--app-top) - 3 * var(--app-gap) - var(--app-dock, 0px)); }
+
+/* ---------------------------------------------------------------- les finitions de fenêtre Electron */
+html.kafapp :is(button, a, [role="button"], input, select, textarea) { outline-offset: 3px; }
+html.kafapp :is(button, a, [role="button"]):focus-visible { box-shadow: 0 0 0 3px rgba(154, 107, 255, .26), 0 0 0 1px rgba(205, 185, 255, .75); }
+html.kafapp :is(.monde-pill, .monde-tool, .monde-me, .monde-side > button, .app-slot):is([aria-expanded="true"], [aria-pressed="true"], .is-on) { border-color: rgba(255, 210, 62, .48); background-color: var(--app-gold-soft); color: #fff1b8; }
+html.kafapp :is(.monde-panel, .app-palette-card, .app-sons-pop) { overflow-wrap: anywhere; }
+html.kafapp :is(.monde-plan-place, .monde-bar-item, .monde-friend, .monde-button, .monde-primary, .app-palette-item) { transition-timing-function: var(--app-ease); }
+html.kafapp :is(.monde-plan-place, .monde-bar-item, .monde-friend, .app-palette-item):focus-visible { outline: 2px solid rgba(255, 210, 62, .82); outline-offset: 2px; }
+html.kafapp :is(.monde-friends, .monde-missions, .monde-profile, .monde-sound, .monde-bag-panel, .monde-appli, .monde-card, .monde-duel, .monde-photo) { max-width: calc(100vw - 2 * var(--app-gap)); }
+html.kafapp .monde-panel :is(input:not([type="checkbox"]):not([type="range"]), select, textarea) { max-width: 100%; border-color: var(--app-edge-strong); border-radius: 9px; background-color: rgba(8, 5, 15, .48); color: var(--app-text); }
+html.kafapp .monde-panel :is(input, select, textarea):focus-visible { border-color: rgba(190, 160, 255, .72); box-shadow: 0 0 0 3px rgba(154, 107, 255, .18); }
+
+@media (max-width: 900px) {
+  html.kafapp .monde { --app-gap: 10px; --slot: 40px; }
+  html.kafapp .monde-bottom { gap: 8px; }
+  html.kafapp .app-hotbar { gap: 4px; padding: 5px; max-width: 54vw; }
+  html.kafapp .monde-side { gap: 4px; padding: 5px; }
+  html.kafapp :is(.monde-look, .monde-plan, .monde-help, #mondeBar, #mondeShelf) { width: calc(100% - 24px); max-height: calc(100% - 24px); }
+  html.kafapp .monde-look-body { grid-template-columns: 220px minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  html.kafapp .monde { --app-gap: 8px; --app-top: 42px; --slot: 38px; --app-dock: 54px; }
+  html.kafapp .monde-top { gap: 4px; padding-right: calc(var(--caption) + 6px); padding-left: calc(var(--caption-left, 0px) + 6px); }
+  html.kafapp .monde-bottom { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+  html.kafapp .monde-chat { grid-column: 1 / -1; grid-row: 1; width: min(100%, 520px); height: 46px; padding: 4px; }
+  html.kafapp .monde-chat :is(.monde-log-open, .monde-send) { height: 36px; }
+  html.kafapp .app-hotbar { grid-column: 1; grid-row: 2; justify-self: start; max-width: calc(100vw - 132px); }
+  html.kafapp .monde-side { grid-column: 2; grid-row: 2; }
+  html.kafapp .monde-history, html.kafapp .app-ticker { bottom: calc(var(--app-gap) + var(--app-dock) + 8px); left: var(--app-gap); max-width: min(520px, calc(100% - 2 * var(--app-gap))); }
+  html.kafapp .monde-action { bottom: calc(var(--app-gap) + var(--app-dock) + 8px); }
+  html.kafapp .monde-look-body { grid-template-columns: 1fr; overflow: auto; }
+  html.kafapp .monde-look-tabs { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--app-edge); }
+  html.kafapp .monde-look-tabs button { white-space: nowrap; }
+  html.kafapp .monde-look-content { min-height: 0; }
+  html.kafapp .monde-help, html.kafapp .monde-plan { padding: 18px 16px 14px; }
+  html.kafapp .monde-help footer { margin-right: -16px; margin-left: -16px; padding-right: 16px; padding-left: 16px; }
+  html.kafapp :is(#mondeBar, #mondeShelf) .monde-bar-menu { grid-template-columns: 1fr; }
+}
+@media (max-height: 620px) {
+  html.kafapp .monde { --app-top: 40px; --app-gap: 8px; --slot: 38px; }
+  html.kafapp :is(.monde-look, .monde-plan, .monde-help, #mondeBar, #mondeShelf) { max-height: calc(100% - 16px); }
+  html.kafapp .monde-look { height: calc(100% - 16px); }
+  html.kafapp .monde-bottom { gap: 6px; }
+}
+
+/* Finitions communes : mêmes surfaces et mêmes repères de focus pour les panneaux, les menus et les barres. */
+html.kafapp {
+  --app-panel-radius: 16px;
+  --app-focus: rgba(190, 160, 255, .9);
+  --app-focus-halo: rgba(154, 107, 255, .24);
+}
+html.kafapp :is(.monde-panel, #mondeBar, #mondeShelf, .app-keys, .app-palette-card, .app-sons-pop) {
+  border-color: var(--app-edge-strong);
+  border-radius: var(--app-panel-radius);
+  background-color: var(--app-glass-strong);
+  color: var(--app-text);
+}
+html.kafapp :is(.monde-bar-item, .app-slot, .monde-side > button, .monde-button, .monde-primary, .app-palette-item, .app-hz-choice) {
+  min-width: 0;
+  transition-timing-function: var(--app-ease);
+}
+html.kafapp :is(button, a, [role="button"], input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 3px;
+}
+html.kafapp :is(.monde-bar-item, .app-slot, .monde-side > button, .monde-button, .monde-primary, .app-palette-item, .app-hz-choice):focus-visible {
+  border-color: var(--app-gold);
+  box-shadow: 0 0 0 3px var(--app-focus-halo);
+}
+html.kafapp .monde-chat:has(input:focus-visible) {
+  border-color: var(--app-focus);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .45), 0 0 0 3px var(--app-focus-halo);
+}
+
+/* La fenêtre peut être petite même en mode desktop : garder les panneaux dans sa zone utile. */
+@media (max-width: 760px) {
+  html.kafapp .monde-panel {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - var(--app-top) - 2 * var(--app-gap));
+  }
+  html.kafapp :is(.monde-look, .monde-plan, .monde-help, #mondeBar, #mondeShelf, .app-keys) {
+    width: calc(100vw - 24px);
+    max-width: 1040px;
+    max-height: calc(100vh - var(--app-top) - 2 * var(--app-gap));
+  }
+  html.kafapp :is(#mondeBar, #mondeShelf) { padding: 18px 16px 14px; }
+}
+@media (max-width: 560px) {
+  html.kafapp :is(#mondeBar, #mondeShelf) .monde-bar-menu { grid-template-columns: minmax(0, 1fr); }
+  html.kafapp .monde-bar-item { min-height: 56px; }
+  html.kafapp .monde-bottom { gap: 5px; }
+  html.kafapp .app-hotbar { max-width: calc(100vw - 120px); overflow-x: auto; }
+}
+@media (max-height: 520px) {
+  html.kafapp .monde { --app-top: 36px; --app-gap: 6px; }
+  html.kafapp :is(.monde-panel, .monde-look, .monde-plan, .monde-help, #mondeBar, #mondeShelf, .app-keys, .app-palette-card) {
+    max-height: calc(100vh - var(--app-top) - 2 * var(--app-gap));
+  }
+  html.kafapp :is(#mondeBar, #mondeShelf) { padding-top: 14px; padding-bottom: 12px; }
+}
+
+html.kafapp .duo-offer {
+  position: fixed; z-index: 99; left: 50%; top: calc(var(--app-top, 46px) + 10px);
+  transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+  max-width: 90vw; padding: 6px 8px 6px 16px; border: 2px solid #392542;
+  box-shadow: 0 3px 0 #120e22; border-radius: 22px; background: #fff3d4; color: #281a31;
+  font: 800 14px/1.3 system-ui; -webkit-app-region: no-drag;
+}
+html.kafapp .duo-offer span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html.kafapp .duo-offer button { font: inherit; white-space: nowrap; background:#ffce41; color:#281a31; border:2px solid; padding:5px 12px; border-radius:16px; cursor:pointer; }
+html.kafapp .duo-offer button:last-child { background:transparent; border-color:transparent; font-size:20px; padding:0 6px; }
+html.kafapp .duo-offer button:focus-visible { outline:3px solid #8562e2; }
+html.kafapp .duo-offer button:hover { background:#ffc080; }
+@media (prefers-reduced-motion:no-preference) {
+  html.kafapp .duo-offer { animation: duo-entree .24s cubic-bezier(.15,.83,.33,1.3); }
+  @keyframes duo-entree { from { opacity:0; transform:translate(-50%, -10px) scale(.92); } }
+}
+
+/* Cohérence de l’interface desktop : contrôles lisibles et panneaux adaptatifs. */
+html.kafapp .monde-top { min-height:42px; }
+html.kafapp .monde-top :is(button,[role="button"]) { border-radius:10px; transition:background-color .16s ease,transform .16s var(--app-ease),box-shadow .16s ease; }
+html.kafapp .monde-top :is(button,[role="button"]):hover { background-color:rgba(255,255,255,.10); }
+html.kafapp .monde-bottom { padding:6px 10px 8px; border:1px solid rgba(255,255,255,.08); border-radius:16px; background:linear-gradient(180deg,rgba(19,14,30,.44),rgba(19,14,30,.82)); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+html.kafapp :is(.monde-panel,.monde-look,.monde-plan,#mondeBar,#mondeShelf,.app-keys) { box-shadow:0 24px 72px rgba(0,0,0,.52),inset 0 1px rgba(255,255,255,.045); }
+html.kafapp :is(.monde-panel,.monde-look,.monde-plan,#mondeBar,#mondeShelf,.app-keys) :is(button,.monde-close) { transition:filter .15s ease,transform .15s var(--app-ease),background-color .15s ease; }
+html.kafapp :is(.monde-panel,.monde-look,.monde-plan,#mondeBar,#mondeShelf,.app-keys) :is(button,.monde-close):hover { filter:brightness(1.12); }
+@media (max-width:760px) { html.kafapp .monde-bottom { padding:5px 7px 7px; border-radius:12px; } }

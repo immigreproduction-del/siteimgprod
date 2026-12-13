@@ -754,17 +754,23 @@
     { y: 756, speed: 0.08, phase: 2.1, color: "#ff6fa8", size: 0.8 },
     { y: 740, speed: 0.13, phase: 4.2, color: "#ffd23e", size: 0.7 },
   ].map((f) => ({ ...f, scare: 0 }));
+  const fishGroupAt = FISH.map(() => -99);
   function fishes(c, t, dt, crowd) {
-    for (const f of FISH) {
+    FISH.forEach((f, i) => {
       const u = Math.sin(t * f.speed + f.phase);
       const x = lerp(650, 1170, 0.5 + 0.5 * u);
       const dir = Math.cos(t * f.speed + f.phase) >= 0 ? 1 : -1;
-      const swimmer = crowd.some((p) => p.body.swim && Math.abs(p.body.x / K - x) < 70);
+      const swimmers = crowd.filter((p) => p.body.swim && Math.abs(p.body.x / K - x) < (window.WorldMaps.desktop ? 95 : 70));
+      const swimmer = swimmers.length > 0;
       f.scare = clamp(f.scare + (swimmer ? 3 : -0.8) * dt, 0, 1);
       const y = f.y + f.scare * 26 + Math.sin(t * 2 + f.phase) * 3;
+      if (window.WorldMaps.desktop && swimmers.length > 1 && t - fishGroupAt[i] > 4) {
+        fishGroupAt[i] = t;
+        burst("bubble", x, y, 5, t, { spread: 22, up: 35, area: 12 });
+      }
       // Le poisson (faune.js), un peu fondu dans l'eau ; il bat plus vite de la queue quand il a peur.
       window.Faune.fish(c, x, y, { color: f.color, dir, size: f.size, t, phase: f.phase, wag: Math.sin(t * (8 + f.scare * 10) + f.phase) * 0.35, alpha: 0.85 });
-    }
+    });
   }
 
   // Devant les personnages : qui nage passe sous l'eau. On recopie l'eau de l'image par-dessus, un peu
@@ -1236,6 +1242,13 @@
           sfx("plop", k.x, k.y, 0.5);
           burst("spark", k.x, k.y, 4, t, { spread: 50, up: 40 });
           burst("bubble", k.x, k.y + 10, 3, t, { spread: 10, up: 10, area: 8 });
+          if (window.WorldMaps.desktop) {
+            const swimmers = lastCrowd.filter((p) => p.body.swim && Math.hypot(p.body.x / K - k.x, p.body.y / K - k.y) < 115);
+            if (swimmers.length > 1) {
+              burst("bubble", k.x, k.y + 12, 8, t, { spread: 34, up: 42, area: 16 });
+              note("wish-fish-party", P(k.x), P(k.y - 26), "Le banc valide le vœu !", t, { color: "#267d9b", dur: 2.2 });
+            }
+          }
         } else if (k.y > 941) {
           coins.splice(i, 1);
           continue;
@@ -1370,8 +1383,8 @@
     const body = person.body;
     const x = body.x / K;
     const y = body.y / K;
-    if (PALM1.includes(ground)) shake(1, person, t);
-    else if (PALM2.includes(ground)) shake(2, person, t);
+    if (PALM1.includes(ground)) shakePalm(1, person, t);
+    else if (PALM2.includes(ground)) shakePalm(2, person, t);
     else if (STOOLS.includes(ground)) {
       kick(`stool${STOOLS.indexOf(ground)}`, t);
       sfx("squeak", x, y, 0.3);
@@ -1401,6 +1414,21 @@
     }
     // Un atterrissage un peu fort sur le sable ou la pierre soulève un nuage.
     if (SANDY.includes(ground) && (body.landSpeed || 0) > 260) burst("dust", x, y - 2, 4, t, { spread: 80, up: 12, area: 16 });
+  }
+
+  const palmPartners = [null, null];
+  const palmPairAt = [-99, -99];
+  function shakePalm(palm, person, t) {
+    shake(palm, person, t);
+    if (!window.WorldMaps.desktop) return;
+    const prior = palmPartners[palm - 1];
+    if (prior && prior.id !== person.id && t - prior.at < 1.8 && t - palmPairAt[palm - 1] > 5) {
+      palmPairAt[palm - 1] = t;
+      const cluster = DATES.find((date) => date.palm === palm);
+      burst("leaf", cluster.x, cluster.y, 10, t, { spread: 100, up: 90, area: 45 });
+      note(`palm-duo-${palm}`, P(cluster.x), P(cluster.y - 28), "Récolte à deux : ça tombe !", t, { color: "#8a5a25", dur: 2.5 });
+    }
+    palmPartners[palm - 1] = { id: person.id, at: t };
   }
 
   // Le coquillage et l'étoile de mer, dans le sable sous la terrasse : ils font boing quand on passe au-dessus.

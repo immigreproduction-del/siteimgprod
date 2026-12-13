@@ -1752,7 +1752,7 @@
     splash: ["Beurk.", "C'est tiède. Pourquoi c'est tiède ?", "Ne bois pas la tasse."],
     forgot: ["On t'a oublié. Ici.", "Recraché par la cascade.", "Bienvenue en bas."],
   };
-  function turnValve(i, person, t) {
+  function turnValve(i, person, t, crowd = []) {
     turned[i] = t;
     const v = VALVES[i];
     sfx("creak", v.x, v.y, 0.8);
@@ -1764,14 +1764,32 @@
       ventBoost = t + 6;
       say(`valve-${person.id}`, v.x, v.y - 80, pick(LINES.valveMid, person, t), t + 0.3, { dur: 2.2 });
     }
+    // À plusieurs autour d'une vanne, la surpression arrose le voisin le plus proche.
+    if (window.WorldMaps.desktop) {
+      let buddy, best = 180;
+      for (const q of crowd) {
+        if (q === person || q.vanish) continue;
+        const distance = Math.abs(q.body.x / K - v.x);
+        if (distance < best) { buddy = q; best = distance; }
+      }
+      if (buddy && Math.abs(buddy.body.x / K - v.x) < 180) {
+        const x = buddy.body.x / K;
+        burst("drop", x, buddy.body.y / K - 8, 5, t, { spread: 24, up: 95 });
+        say(`valve-splash-${buddy.id}`, x, buddy.body.y / K - 96, pick(LINES.splash, buddy, t, i + 41), t + 0.15, { dur: 2 });
+      }
+    }
   }
   const USES = [
-    { on: pipeValve, x1: 726, x2: 804, use: (p, t) => turnValve(0, p, t) },
-    { on: valveSpot, x1: 960, x2: 1020, use: (p, t) => turnValve(1, p, t) },
+    { on: pipeValve, x1: 726, x2: 804, use: (p, t, crowd) => turnValve(0, p, t, crowd) },
+    { on: valveSpot, x1: 960, x2: 1020, use: (p, t, crowd) => turnValve(1, p, t, crowd) },
     {
-      on: posterSpot, x1: 455, x2: 526, use: (p, t) => {
+      on: posterSpot, x1: 455, x2: 526, use: (p, t, crowd) => {
         sfx("flap", 498, 252, 0.4);
         say(`poster-${p.id}`, 498, 190, pick(LINES.poster, p, t), t, { dur: 2.4 });
+        if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - 498) < 110).length > 1) {
+          burst("dust", 498, 252, 6, t, { spread: 34, up: 45 });
+          say("poster-audience", 498, 156, "Le canard réclame un public.", t + 0.1, { dur: 2.3 });
+        }
       },
     },
     {
@@ -1798,7 +1816,7 @@
   }
   const spot = (me) => useAt(me) || (SEATS.includes(me.body.ground) && !me.body.sit);
 
-  function satOn(person, ground, t) {
+  function satOn(person, ground, t, crowd = []) {
     const x = person.body.x / K;
     const y = person.body.y / K;
     const line = (key, extra = {}) => say(`sit-${person.id}`, x, y - 150, pick(LINES[key], person, t), t + 0.2, { dur: 2.4, ...extra });
@@ -1806,6 +1824,10 @@
       sfx("thunk", x, y, 0.35);
       ring(x, 816, t, 1.4);
       line("tub");
+      if (window.WorldMaps.desktop && crowd.filter((p) => p.body.ground === tubDeck && p.body.sit).length > 1) {
+        ring(x - 24, 816, t + 0.08, 1.1);
+        say("tub-crew", x, y - 190, "Croisière de luxe. Cap sur la cascade.", t + 0.15, { dur: 2.5 });
+      }
     } else if (ground === railLeft || ground === railMid || ground === railFar || railRight.includes(ground)) line("rail");
     else if (ground === walkEdge || ground === step) line("edge");
     else if (ground === pipeSeat) {
@@ -1904,7 +1926,7 @@
         continue;
       }
       if (now.down && !was.down) {
-        useAt(person)?.use(person, t);
+        useAt(person)?.use(person, t, crowd);
         if (atGate(body) && body.ground === walkRight) {
           gateAt = t;
           sfx("creak", GATE.x, 300, 0.6);
@@ -1912,7 +1934,7 @@
         }
       }
       if (now.landed !== was.landed && body.ground) landedOn(person, body.ground, t);
-      if (now.sit && !was.sit) satOn(person, body.ground, t);
+      if (now.sit && !was.sit) satOn(person, body.ground, t, crowd);
       if (now.splashed !== was.splashed && body.splashed) splashed(person, t);
       if (body.swim) inWater(person, t);
     }
@@ -2045,6 +2067,17 @@
         chomp(c, t);
       });
     }
+    // Dans l'appli, l'eau répond aux nageurs par des anneaux phosphorescents.
+    if (window.WorldMaps.desktop) onImage(ctx, (c) => {
+      for (const person of crowd) {
+        const b = person.body;
+        if (!b.swim || b.climb) continue;
+        const x = b.x / K, y = b.y / K;
+        const phase = (t * 1.8 + String(person.id).length * 0.7) % 1;
+        c.save(); c.globalAlpha = (1 - phase) * 0.38; c.strokeStyle = "#8affc2"; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(x, Math.min(WATER - 5, y - 28), 8 + phase * 25, 3 + phase * 7, 0, 0, TAU); c.stroke(); c.restore();
+      }
+    });
     drawEchoes(ctx, performance.now());
     talk.draw(ctx, t);
     A.hints(ctx, t, crowd, climbs, spot);

@@ -370,6 +370,10 @@
   // ---------- Ce qui bouge ----------
 
   let lastNow = 0;
+  const partySeen = new WeakMap();
+  const speakerImpact = { at: -99, x: 0, y: 0 };
+  let toastAt = -99;
+  let barSeatsBefore = 0;
 
   function animate(ctx, t, crowd) {
     const image = salle();
@@ -380,9 +384,11 @@
     const beat = beatAt(now);
     const kick = kickOf(beat);
     const look = sprites();
+    partyMoments(t, crowd);
 
     // La lumière de cette image d'abord (dalles, faisceaux) : tout le reste s'éclaire et s'ombre d'après elle.
     floorState(beat, kick, crowd);
+    crowdBass(ctx, t, crowd);
     aimBeams(t, beat, kick);
     danceFloor(ctx, look);
     spill(ctx, look);
@@ -393,6 +399,7 @@
     fog(ctx, look, t);
     revellers(ctx, t, now, dt, crowd);
     bartender(ctx, image, t, now, dt, crowd);
+    propGags(ctx, t);
     cones(ctx, image, kick);
     candles(ctx, look, t);
     standee(ctx, beat, kick);
@@ -443,6 +450,55 @@
       quad.map(([x, y]) => [mx + (x - mx) * 0.9, my + (y - my) * 0.82]).forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
       path.closePath();
       TILES.push({ row, col, path, color: TILE_COLORS[row][col], x1: quad[0][0], x2: quad[1][0], top: quad[0], topRight: quad[1], cx: mx, cy: my, bottom: quad[3], bottomRight: quad[2] });
+    }
+  }
+
+  // Sauter sur un caisson le fait répondre ; deux tabourets occupés déclenchent un toast silencieux.
+  function partyMoments(t, crowd) {
+    if (!Maps.desktop) return;
+    for (const person of crowd) {
+      const body = person.body;
+      const was = partySeen.get(person);
+      if (was && body.landed !== was.landed) {
+        const x = body.x / K, y = body.y / K;
+        const cabinet = [[533, 539], [539, 464], [1025, 539], [1079, 464]]
+          .find(([cx, cy]) => Math.abs(x - cx) < 82 && Math.abs(y - cy) < 34);
+        if (cabinet) Object.assign(speakerImpact, { at: t, x: P(cabinet[0]), y: P(cabinet[1]) });
+      }
+      partySeen.set(person, { landed: body.landed });
+    }
+    const seated = crowd.filter((p) => p.body.sit && STOOLS.some((x) => Math.abs(p.body.x / K - x) < 36)).length;
+    if (seated >= 2 && barSeatsBefore < 2) toastAt = t;
+    barSeatsBefore = seated;
+  }
+
+  function propGags(ctx, t) {
+    if (!Maps.desktop) return;
+    const age = t - speakerImpact.at;
+    if (age >= 0 && age < 0.8) {
+      const k = age / 0.8;
+      ctx.save();
+      outsideScreen(ctx);
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = "#62d9ff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(speakerImpact.x, speakerImpact.y, 22 + k * 70, 8 + k * 24, 0, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const toast = t - toastAt;
+    if (toast >= 0 && toast < 2.2) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, toast * 5, (2.2 - toast) * 2);
+      ctx.font = `700 ${P(20)}px ${SIGN}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ffd23e";
+      ctx.strokeStyle = "rgba(26,16,34,.9)";
+      ctx.lineWidth = P(5);
+      ctx.strokeText("À LA VÔTRE !", P(1450), P(548) - toast * P(12));
+      ctx.fillText("À LA VÔTRE !", P(1450), P(548) - toast * P(12));
+      ctx.restore();
     }
   }
   // Ce que chaque dalle donne de lumière à cette image (0 éteinte, jusqu'à 0,85 sous les pieds) : tout
@@ -1177,6 +1233,25 @@
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.drawImage(shadow.canvas, x - 45, y - 92, 90, 100);
+    ctx.restore();
+  }
+
+  // Dans l'appli, les basses font courir un halo discret sous les danseurs présents.
+  function crowdBass(ctx, t, crowd) {
+    if (!Maps.desktop) return;
+    const dancers = crowd.filter((p) => Math.abs(p.body.y - FLOOR) < P(42) && p.body.x > P(590) && p.body.x < P(1180));
+    if (!dancers.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (const [i, p] of dancers.entries()) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 5.2 + i * 1.7);
+      const r = P(58 + pulse * 18);
+      const glow = ctx.createRadialGradient(p.body.x, p.body.y - P(4), 1, p.body.x, p.body.y - P(4), r);
+      glow.addColorStop(0, `rgba(255, 91, 190, ${0.1 + pulse * 0.08})`);
+      glow.addColorStop(1, "rgba(255, 91, 190, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(p.body.x - r, p.body.y - P(4) - r, r * 2, r * 2);
+    }
     ctx.restore();
   }
 

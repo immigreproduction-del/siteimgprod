@@ -283,6 +283,8 @@
 
   // Pour chaque corps : ce qu'il faisait à l'image d'avant (sol, rebond, grimpe), où il en est du totem…
   const memo = new WeakMap();
+  const mushroomPartners = MUSHROOMS.map(() => null);
+  const mushroomPairAt = MUSHROOMS.map(() => -99);
   const pops = [-9, -9, -9, -9];
   const daisyAt = DAISIES.map(() => -9);
   let doorAt = -9;
@@ -317,7 +319,8 @@
       // Rebond sur un champignon : des cœurs ; cinq d'affilée, « Keur keur ! ».
       if (b.bounced !== seen.bounced) {
         seen.bounced = b.bounced;
-        const mushroom = MUSHROOMS.find(({ surface }) => b.x > surface.x1 - 12 && b.x < surface.x2 + 12 && Math.abs(b.y - surface.y1) < 30);
+        const mushroomIndex = MUSHROOMS.findIndex(({ surface }) => b.x > surface.x1 - 12 && b.x < surface.x2 + 12 && Math.abs(b.y - surface.y1) < 30);
+        const mushroom = MUSHROOMS[mushroomIndex];
         if (mushroom) {
           seen.combo = t - seen.lastBounce < 1.6 ? seen.combo + 1 : 1;
           seen.lastBounce = t;
@@ -325,6 +328,15 @@
           if (seen.combo === 5) {
             say(t, "Keur keur !", b.x, mushroom.surface.y1 - 30);
             burst("heart", b.x, mushroom.surface.y1 - 10, 10, { up: 1.6, wide: 2 });
+          }
+          if (window.WorldMaps.desktop) {
+            const prior = mushroomPartners[mushroomIndex];
+            if (prior && prior.id !== person.id && t - prior.at < 1.5 && t - mushroomPairAt[mushroomIndex] > 4) {
+              mushroomPairAt[mushroomIndex] = t;
+              say(t, "Keur keur en duo !", b.x, mushroom.surface.y1 - 42, { life: 2.8 });
+              burst("heart", b.x, mushroom.surface.y1 - 12, 12, { up: 1.5, wide: 1.8 });
+            }
+            mushroomPartners[mushroomIndex] = { id: person.id, at: t };
           }
         }
       }
@@ -374,8 +386,8 @@
 
   // Les grenouilles du ruisseau : une sur le tronc couché, une qui va et vient vers le petit champignon.
   const FROGS = [
-    WorldFrogs.create({ spots: LOG.slice(2, 5), hat: "leaf", lines: ["l'eau est froide", "la chouette me regarde bizarre"] }),
-    WorldFrogs.create({ spots: [[P(590), gy(P(590))], [P(611), P(614)], [P(440), gy(P(440))]], ground: gy, range: [P(420), P(640)], shirt: "#8a5cf0", face: 1, lines: ["boing", "le QG est en haut"] }),
+    window.WorldFrogs.create({ spots: LOG.slice(2, 5), hat: "leaf", lines: ["l'eau est froide", "la chouette me regarde bizarre"] }),
+    window.WorldFrogs.create({ spots: [[P(590), gy(P(590))], [P(611), P(614)], [P(440), gy(P(440))]], ground: gy, range: [P(420), P(640)], shirt: "#8a5cf0", face: 1, lines: ["boing", "le QG est en haut"] }),
   ];
 
   function animate(ctx, t, crowd) {
@@ -554,6 +566,7 @@
   let tiltAt = 0;
   let tiltSide = 1;
   let owlEyes = [];
+  let owlGroupAt = -99;
   function owl(ctx, t, crowd) {
     const { x, y, hole } = OWL;
     let target = null;
@@ -564,9 +577,16 @@
     }
     const night = owlDark > 0.5;
     const near = target && best < 140;
+    const visitors = window.WorldMaps.desktop ? crowd.filter((p) => Math.hypot(p.body.x - x, p.body.y - (y - 31)) < 115).length : 0;
+    if (visitors >= 2 && t - owlGroupAt > 12) {
+      owlGroupAt = t;
+      say(t, "La visite de groupe, c'est demain !", x, y - 70, { life: 2.5 });
+      burst("leaf", x, y - 25, 5, { wide: 1.2, up: 0.7 });
+    }
+    const startled = window.WorldMaps.desktop && target && best < 88 && (Math.abs(target.body.vx) > 210 || target.body.vy < -180);
     const want = target ? clamp((target.body.x - x) / 120, -1, 1) : night ? Math.sin(t * 0.3) * 0.6 : 0;
     owlTurn += (want - owlTurn) * 0.08;
-    if (target && best < 60 && t - grumpAt > 9) {
+    if ((startled || (target && best < 60)) && t - grumpAt > 9) {
       grumpAt = t;
       hootAt = t;
       sfx("flap", x, y - 30);

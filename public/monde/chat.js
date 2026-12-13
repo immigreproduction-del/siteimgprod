@@ -6,8 +6,19 @@
   "use strict";
 
   const $ = (selector) => document.querySelector(selector);
+  const isKafApp = () => document.documentElement.classList.contains("kafapp");
   const MAX = 80;
   const state = { lines: [], muted: new Set(), unread: 0, always: false, pinned: false, onName: null, onWhisper: null };
+
+  function loadDiscussionStyle() {
+    if (!isKafApp()) return;
+    if (document.querySelector('link[data-monde-discussion]')) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/monde/discussion.css?v=2";
+    link.dataset.mondeDiscussion = "";
+    document.head.append(link);
+  }
 
   const list = () => $("#mondeHistory");
   const visible = () => state.always || state.pinned || document.activeElement === $("#mondeInput");
@@ -127,11 +138,59 @@
   function lineElement(line) {
     const item = document.createElement("li");
     item.className = "monde-line";
+    if (isKafApp() && line.at) {
+      const time = new Date(line.at);
+      if (!Number.isNaN(time.getTime())) {
+        item.dataset.time = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(time);
+        item.title = `Envoyé à ${item.dataset.time}`;
+      }
+    }
     // Pour l'appli Windows : un message d'un autre joueur compte dans la pastille de la barre des tâches.
     item.dataset.kind = line.kind || "info";
+    if (line.kind === "say") {
+      item.dataset.author = String(line.id ?? "");
+      if (Number.isFinite(Number(line.at))) item.dataset.at = String(Number(line.at));
+    }
     if (line.mine) item.classList.add("is-mine");
     if (line.kind === "say") {
-      item.append(nameButton(line.id, line.name, line.color, undefined, line.mob), document.createTextNode(` ${line.text}`));
+      item.append(nameButton(line.id, line.name, line.color, undefined, line.mob));
+      const body = document.createElement("span");
+      body.className = "monde-line-text";
+      if (isKafApp()) {
+        const mention = /(^|\s)@[\p{L}\p{N}_-]+/gu;
+        let cursor = 0;
+        for (const match of (line.text || "").matchAll(mention)) {
+          body.append(document.createTextNode((cursor ? "" : " ") + line.text.slice(cursor, match.index) + match[1]));
+          const tag = document.createElement("mark");
+          tag.className = "monde-mention";
+          tag.textContent = match[0].slice(match[1].length);
+          body.append(tag);
+          cursor = match.index + match[0].length;
+        }
+        body.append(document.createTextNode((cursor ? line.text.slice(cursor) : ` ${line.text || ""}`)));
+      } else {
+        body.textContent = ` ${line.text || ""}`;
+      }
+      item.append(body);
+      // La réponse rapide reste une réponse publique et n'apparaît pas pendant un chuchotement.
+      const whispering = Boolean($("#mondeWhisper") && !$("#mondeWhisper").hidden);
+      if (isKafApp() && !line.mine && !whispering && line.name) {
+        const reply = document.createElement("button");
+        reply.type = "button";
+        reply.className = "monde-line-reply";
+        reply.textContent = "Répondre";
+        reply.setAttribute("aria-label", `Répondre publiquement à ${line.name}`);
+        reply.addEventListener("click", () => {
+          const input = $("#mondeInput");
+          const draft = input.value;
+          const prefix = `@${line.name}`;
+          input.value = `${prefix}${draft ? ` ${draft}` : " "}`;
+          input.focus();
+          input.setSelectionRange(input.value.length, input.value.length);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        item.append(reply);
+      }
       return item;
     }
     // Chuchotement : reçu (« Bobette te chuchote ») ou envoyé (« À Bobette »). Le pseudo sert à répondre.
@@ -176,19 +235,34 @@
 
   const hidden = (line) => (line.kind === "say" || line.kind === "wsp") && !line.mine && state.muted.has(line.id);
 
+  function appendLine(box, line) {
+    const item = lineElement(line);
+    const previous = box.lastElementChild;
+    const gap = Number(item.dataset.at) - Number(previous?.dataset.at);
+    if (isKafApp() && line.kind === "say" && previous?.dataset.kind === "say" &&
+        item.dataset.author === previous.dataset.author && gap >= 0 && gap <= 45_000) {
+      item.classList.add("is-stacked");
+      previous.classList.add("has-stacked");
+    }
+    box.append(item);
+  }
+
   function render() {
-    list().replaceChildren(...state.lines.filter((line) => !hidden(line)).map(lineElement));
-    list().scrollTop = list().scrollHeight;
+    const box = list();
+    box.replaceChildren();
+    for (const line of state.lines) if (!hidden(line)) appendLine(box, line);
+    box.scrollTop = box.scrollHeight;
   }
 
   function add(line) {
+    if (isKafApp() && !line.at) line.at = Date.now();
     state.lines.push(line);
     if (state.lines.length > MAX) state.lines.splice(0, state.lines.length - MAX);
     if (hidden(line)) return;
     const box = list();
     // Collé en bas : on suit ; remonté pour relire : on ne bouge pas.
     const follow = box.hidden || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-    box.append(lineElement(line));
+    appendLine(box, line);
     while (box.children.length > MAX) box.firstChild.remove();
     if (follow) box.scrollTop = box.scrollHeight;
     if (line.kind === "say" || line.kind === "wsp" || line.loud) wake();
@@ -201,6 +275,7 @@
     // Le titre de la page (le nom du lieu) : mis de côté pendant qu'un message manqué clignote.
     setTitle(title) { if (away.count) away.title = title; else document.title = title; },
     build({ onName, onWhisper }) {
+      loadDiscussionStyle();
       state.onName = onName;
       state.onWhisper = onWhisper;
       const button = $("#mondeLogOpen");

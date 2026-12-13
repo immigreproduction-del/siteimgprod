@@ -569,7 +569,7 @@
   }
   const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
 
-  const fx = { lantern: -99, lamp: -99, bars: -99, barsX: 0, coffre: 0, bump: -99, cross: null };
+  const fx = { lantern: -99, lamp: -99, bars: -99, barsX: 0, barsPress: -99, coffre: 0, bump: -99, cross: null };
 
   function openGate(t) {
     if (!gate.want) sfx("grincement", 1040, 560, 0.8);
@@ -701,7 +701,7 @@
     return keys;
   }
 
-  function useSpot(person, spot, t) {
+  function useSpot(person, spot, t, crowd = []) {
     const x = person.body.x / K;
     const y = laneOf(person.body) / K;
     const head = y - topOf(person) * depthAt(x, y) / K - 30;
@@ -730,7 +730,9 @@
       case "coffret":
         sfx("toctoc", 590, 640, 0.7);
         fx.coffre += 1;
-        say(key, x, head, ["Pièces à conviction : une seringue, un dentier, une kafetière.", "Une carte à jouer. Un cinquième as.", "Une gourde de moonshine. Scellée. Enfin, ouverte.", "Une botte. Une seule. Affaire en cours."][fx.coffre % 4], t, { dur: 2.6 });
+        say(key, x, head, window.WorldMaps.desktop && crowd.filter((p) => Math.abs(p.body.x / K - x) < 120 && Math.abs(p.body.y / K - person.body.y / K) < 110).length > 1
+          ? "La commission d'enquête a trouvé une botte. Toujours une seule."
+          : ["Pièces à conviction : une seringue, un dentier, une kafetière.", "Une carte à jouer. Un cinquième as.", "Une gourde de moonshine. Scellée. Enfin, ouverte.", "Une botte. Une seule. Affaire en cours."][fx.coffre % 4], t, { dur: 2.6 });
         return;
       case "manteau":
         sfx("thunk", 1890, 560, 0.3);
@@ -809,7 +811,7 @@
       }
       if (up && !upHeld.get(person.id) && !body.hop) {
         const spot = spotAt(body);
-        if (spot) useSpot(person, spot, t);
+        if (spot) useSpot(person, spot, t, crowd);
       }
       upHeld.set(person.id, up);
       if (down && !downHeld.get(person.id) && body.aisle && !body.hop) {
@@ -820,7 +822,13 @@
             say(`grille-${person.id}`, x, lane - 130, pick(["La serrure ne ferme pas. Elle n'a jamais fermé.", "Elle s'ouvre. C'est presque vexant.", "Un coup d'épaule. Ça suffit."], person, t), t, { dur: 2.2 });
           } else {
             shakeBars(x, t);
-            if (person.isMe) say(`barreaux-${person.id}`, x, lane - 130, pick(["Ça tient.", "Innocent ! Enfin, pas tout à fait.", "La grille, c'est plus loin."], person, t), t, { dur: 2 });
+            const cellmates = window.WorldMaps.desktop ? crowd.filter((p) => p.body.aisle && inCell(p.body.x / K) && Math.abs(laneOf(p.body) / K - lane) < 70).length : 0;
+            if (cellmates > 1) {
+              fx.bars = t;
+              fx.barsX = 1040;
+              say(`cellule-coop-${person.id}`, x, lane - 148, "À plusieurs, ça reste une cellule. Mais ça résonne mieux.", t, { dur: 2.4 });
+            }
+            if (person.isMe && cellmates < 2) say(`barreaux-${person.id}`, x, lane - 130, pick(["Ça tient.", "Innocent ! Enfin, pas tout à fait.", "La grille, c'est plus loin."], person, t), t, { dur: 2 });
           }
         }
         // ↓ derrière le bureau : le fauteuil.
@@ -863,6 +871,18 @@
   // bord libre s'éloigne, donc rapetisse vers la ligne d'horizon de la pièce.
   const HORIZON = 500;
   function updateGate(crowd, t, dt) {
+    const pressing = window.WorldMaps.desktop && crowd.find((p) => {
+      const b = p.body;
+      const x = b.x / K;
+      const lane = laneOf(b) / K;
+      return b.aisle && Math.abs(x - 1040) < 150 && lane > CELL.front - 4 && lane < lerpLine(BACK, x) + 2
+        && (x < 1040 ? b.k & KEY.right : b.k & KEY.left);
+    });
+    if (pressing && gate.open < 0.18 && t - fx.barsPress > 0.8) {
+      fx.barsPress = fx.bars = t;
+      fx.barsX = 1040;
+      sfx("clink", 1040, 560, 0.3);
+    }
     const blocked = crowd.some((p) => {
       const x = p.body.x / K;
       const lane = laneOf(p.body) / K;

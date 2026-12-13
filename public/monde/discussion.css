@@ -1,0 +1,26 @@
+/* Améliorations de discussion, chargées à la demande par chat.js et board.js. */
+html.kafapp .monde-history { gap: 4px; max-height: min(34vh, 280px); padding: 10px 12px; background: rgba(20, 14, 34, .72); }
+html.kafapp .monde-line { position: relative; padding: 4px 0 4px 42px; font-size: 14px; line-height: 1.5; }
+html.kafapp .monde-line::before { position: absolute; left: 0; top: 5px; width: 34px; color: rgba(255,255,255,.62); font: 500 10px/1.5 var(--font); content: attr(data-time); }
+html.kafapp .monde-line.is-system { padding-left: 0; }
+html.kafapp .monde-line.is-system::before { content: none; }
+html.kafapp .monde-line-text { white-space: pre-wrap; }
+html.kafapp .monde-line.is-stacked { padding-top: 0; }
+html.kafapp .monde-line.is-stacked::before { content: none; }
+html.kafapp .monde-line.is-stacked > .monde-line-name { display: none; }
+html.kafapp .monde-line-reply { justify-self: start; margin: 2px 0 0 4px; padding: 2px 8px; border: 1px solid rgba(255, 207, 89, .38); border-radius: 999px; background: rgba(25, 18, 41, .72); color: #ffe28a; font: 600 10px/1.4 var(--font); cursor: pointer; }
+html.kafapp .monde-line-reply { opacity: .48; transition: opacity .16s ease; }
+html.kafapp .monde-line:hover .monde-line-reply, html.kafapp .monde-line:focus-within .monde-line-reply { opacity: 1; }
+html.kafapp .monde-line-reply:hover { background: rgba(255, 207, 89, .2); }
+html.kafapp .monde-line-reply:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+html.kafapp .monde-mention { padding: 0 3px; border-radius: 4px; background: rgba(255, 207, 89, .25); color: #ffe28a; font-weight: 800; }
+html.kafapp .monde-pad-wrap { position: relative; display: inline-flex; }
+html.kafapp .monde-pad-wrap .monde-pad { padding-right: 27px; }
+html.kafapp .monde-pad-favorite { position: absolute; top: 0; right: 2px; display: grid; width: 25px; height: 100%; padding: 0; place-items: center; border: 0; background: transparent; color: #ffe28a; font: 700 16px/1 var(--font); cursor: pointer; }
+html.kafapp .monde-pad-favorite:hover, html.kafapp .monde-pad-favorite:focus-visible { color: #fff3bd; transform: scale(1.12); }
+html.kafapp .monde-pad-favorite:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 50%; }
+html.kafapp .monde-pad-wrap.is-favorite .monde-pad { border-color: rgba(255, 226, 138, .8); }
+@media (max-width: 600px) {
+  html.kafapp .monde-history { max-height: 30vh; }
+  html.kafapp .monde-line { font-size: 13px; }
+}

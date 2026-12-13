@@ -2667,7 +2667,7 @@
     const list = LINES[kind];
     return list[n % list.length];
   }
-  const fx = { tree: [], lamp: -99, door: -99, luge: -99 };
+  const fx = { tree: [], lamp: -99, door: -99, luge: -99, bump: null };
 
   // Ce que porte chacun : mon choix est posé sur mon corps (body.gear), celui des autres arrive avec leurs drapeaux.
   function setGear(person, gear, t) {
@@ -2785,6 +2785,7 @@
         say(key, b.x, y, lineFor("sapin", person), t + 0.4, { dur: 2.2 });
         return;
       case "bosse":
+        if (Maps.desktop) fx.bump = { at: t, x: b.x };
         say(key, b.x, y, lineFor("bosse", person), t, { dur: 2.4 });
         return;
       case "fanion":
@@ -3428,6 +3429,37 @@
     drawParts(ctx, ["breath", "star", "spark"]);
     snowfall(ctx, t, true);
     stormStreaks(ctx);
+    // Une traînée vive s'allume au ras de la neige quand un joueur prend de la vitesse.
+    if (Maps.desktop) {
+      ctx.save();
+      for (const person of crowd) {
+        const b = person.body;
+        const speed = Math.abs(b.vx || 0);
+        if (!b.gear || speed < 170 || b.crash && t - b.crash < CRASH_T) continue;
+        const x = feetX(person), y = feetY(person) - 2;
+        const k = clamp((speed - 150) / 650, 0, 1) * (.55 + .45 * Math.sin(t * 12 + hash(person.id)) ** 2);
+        ctx.globalAlpha = k; ctx.strokeStyle = b.gear === "ski" ? "#dcf7ff" : "#ffe7b0"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x - Math.sign(b.vx || 1) * 4, y); ctx.lineTo(x - Math.sign(b.vx || 1) * (12 + k * 12), y + 3); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (Maps.desktop) {
+      // La bosse fait un petit « boing » graphique au passage, sans toucher à l'impulsion de la piste.
+      const age = t - (fx.bump?.at ?? -99);
+      if (age >= 0 && age < .9) {
+        const k = Math.sin(Math.PI * age / .9), x = fx.bump.x, y = laneY(x) - 14;
+        ctx.save(); ctx.globalAlpha = k; ctx.strokeStyle = "#fff0bd"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x - 9, y + 5); ctx.quadraticCurveTo(x, y - 11 * k, x + 10, y + 5); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.fillRect(x - 1, y - 13 * k, 3, 3); ctx.restore();
+      }
+      // Deux amis qui attendent ensemble au départ voient le fanion du quai battre d'un même mouvement.
+      const queue = crowd.filter((p) => p.body.ground === QUAI && Math.abs(p.body.x - TRACK[0][0]) < 105);
+      if (queue.length >= 2) {
+        const y = laneY(TRACK[0][0]) - 24;
+        ctx.save(); ctx.globalAlpha = .55 + .3 * Math.sin(t * 4); ctx.strokeStyle = "#ffe18a"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(TRACK[0][0] - 12, y); ctx.quadraticCurveTo(TRACK[0][0], y - 9, TRACK[0][0] + 12, y); ctx.stroke(); ctx.restore();
+      }
+    }
   }
   // La nuit, les gens sont repeints par-dessus les lumières : ce qui passe devant eux est effacé de ce calque-là.
   function hideFront(ctx, t) {

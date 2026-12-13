@@ -1546,12 +1546,34 @@
   const atStool = (body) => body?.sit && body.ground === STOOL;
   const pianoOnline = () => document.getElementById("mondeStatus")?.dataset.status === "online";
   const pianoTimers = new Set();
+  // Le petit visualiseur suit les notes réellement entendues, y compris celles reçues du réseau.
+  const pianoGlow = [];
   let pianoBatch = null;
 
   function soundPiano(midi) {
     const index = Math.round((midi - 48) * (KEYS.count - 1) / 36);
     keyDown.set(index, lastT);
+    if (window.WorldMaps.desktop) pianoGlow.push({ midi, at: lastT, x: KEYS.x1 + (index + 0.5) * (KEYS.x2 - KEYS.x1) / KEYS.count });
+    if (pianoGlow.length > 36) pianoGlow.shift();
     window.WorldSound?.studioPiano?.(midi, P(PIANO_X), P(KEYS.y));
+  }
+
+  function pianoVisualizer(c, t) {
+    for (let i = pianoGlow.length - 1; i >= 0; i -= 1) {
+      const n = pianoGlow[i];
+      const age = t - n.at;
+      if (age > 1.15) { pianoGlow.splice(i, 1); continue; }
+      if (age < 0) continue;
+      const hue = (n.midi - 48) * 10;
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      c.globalAlpha = (1 - age / 1.15) * 0.82;
+      c.fillStyle = `hsla(${hue}, 95%, 68%, .9)`;
+      const h = 5 + 15 * (1 - age / 1.15);
+      c.fillRect(n.x - 2, KEYS.y - h - 4, 4, h);
+      c.beginPath(); c.arc(n.x, KEYS.y - h - 5, 3.2, 0, TAU); c.fill();
+      c.restore();
+    }
   }
 
   function playPiano(person, midi) {
@@ -1805,6 +1827,10 @@
   // ---------- Animation ----------
 
   let frameT = 0;
+  const desktopStudioSeen = new WeakMap();
+  const desktopStudioBursts = [];
+  let sofaGathered = false;
+  let sofaGatheredAt = -99;
   function animate(ctx, t, crowd) {
     seasonSync();
     if (noel) fairyAnim(ctx, t);
@@ -1815,6 +1841,7 @@
     advance(t, crowd);
     uses(t, crowd);
     runLater(t);
+    desktopStudioMoments(ctx, t, crowd, dt);
     if (window.WorldStudioPiano?.isOpen()) {
       if (atStool(me?.body)) window.WorldStudioPiano.sharing(pianoOnline());
       else window.WorldStudioPiano.close();
@@ -1855,6 +1882,64 @@
     });
     veil(ctx, t);
     if (noel) fairyLights(ctx);
+  }
+
+  // Dans l'appli, le studio fait un clin d'œil aux bonds sur les enceintes, au frigo et aux visites en duo.
+  function desktopStudioMoments(ctx, t, crowd, dt) {
+    if (!Maps.desktop) return;
+    for (const person of crowd) {
+      const body = person.body;
+      const was = desktopStudioSeen.get(person);
+      if (was && body.landed !== was.landed && body.ground) {
+        const x = body.x / K, y = body.y / K;
+        const speaker = SPEAKERS.find((item) => item.top === body.ground);
+        if (speaker) {
+          const [sx, sy] = speaker.woofer;
+          desktopStudioBursts.push({ x: sx, y: sy, at: t, kind: "bass", seed: seeded(Math.floor(x * 17 + t * 11))() });
+        }
+        if (body.ground === FRIDGE_TOP[0] || body.ground === FRIDGE_TOP[1] || body.ground === FRIDGE_POT) {
+          desktopStudioBursts.push({ x: FRIDGE.x, y: FRIDGE.top + 178, at: t, kind: "snack", seed: seeded(Math.floor(t * 19 + x * 3))() });
+        }
+      }
+      if (was && body.sit && !was.sit && body.ground === FRIDGE_SPOT) {
+        const x = body.x / K;
+        desktopStudioBursts.push({ x: FRIDGE.x, y: FRIDGE.top + 178, at: t, kind: "snack", seed: seeded(Math.floor(t * 19 + x * 3))() });
+      }
+      desktopStudioSeen.set(person, { landed: body.landed, sit: body.sit });
+    }
+    const companions = crowd.filter((p) => p.body.sit && (p.body.ground === SOFA.seat || ARMS.includes(p.body.ground))).length;
+    if (companions >= 2 && !sofaGathered) sofaGatheredAt = t;
+    sofaGathered = companions >= 2;
+    onImage(ctx, (c) => {
+      for (let i = desktopStudioBursts.length - 1; i >= 0; i -= 1) {
+        const burst = desktopStudioBursts[i], age = t - burst.at;
+        if (age > 1.05) { desktopStudioBursts.splice(i, 1); continue; }
+        if (age < 0) continue;
+        const k = age / 1.05;
+        c.save();
+        c.globalAlpha = (1 - k) * 0.75;
+        if (burst.kind === "bass") {
+          c.strokeStyle = "#62d9ff"; c.lineWidth = 2.5;
+          c.beginPath(); c.arc(burst.x, burst.y, 14 + k * (34 + burst.seed * 15), 0, TAU); c.stroke();
+        } else {
+          c.textAlign = "center"; c.font = `700 14px ${SIGN}`;
+          c.fillStyle = "#ffd23e"; c.strokeStyle = "rgba(30,20,40,.9)"; c.lineWidth = 3;
+          c.strokeText("PSSHT !", burst.x, burst.y - age * 32);
+          c.fillText("PSSHT !", burst.x, burst.y - age * 32);
+        }
+        c.restore();
+      }
+      const age = t - sofaGatheredAt;
+      if (age >= 0 && age < 2.2) {
+        c.save();
+        c.globalAlpha = Math.min(1, age * 4, (2.2 - age) * 1.5) * Math.min(1, 0.45 + dt * 5);
+        c.font = `700 22px ${SIGN}`; c.textAlign = "center";
+        c.fillStyle = "#ff5fb4"; c.strokeStyle = "rgba(22,14,34,.9)"; c.lineWidth = 4;
+        c.strokeText("SESSION CANAPÉ", 1185, 245 - age * 10);
+        c.fillText("SESSION CANAPÉ", 1185, 245 - age * 10);
+        c.restore();
+      }
+    });
   }
 
   // ---------- Devant : la canette, les particules, la nuit, les bulles ----------
@@ -1920,6 +2005,7 @@
     frontT = t;
     frontCovers(ctx, t, crowd);
     onImage(ctx, (c) => drawBits(c, t, dt));
+    if (pianoGlow.length) onImage(ctx, (c) => pianoVisualizer(c, t));
     drawNotes(ctx, t);
     useHint(ctx, t, crowd);
   }

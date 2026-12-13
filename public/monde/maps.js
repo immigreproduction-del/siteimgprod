@@ -80,13 +80,22 @@
 
   // Les grandes illustrations d'une carte (map.art → map.img) : chargées seulement quand on y va,
   // ou un peu avant (les lieux voisins). Une image manquante ne bloque rien.
-  function loadArt(map) {
+  function loadArt(map, active = false) {
     if (!map?.art) return Promise.resolve();
     if (!map.artReady) {
       map.img = {};
       map.artReady = Promise.all(Object.entries(map.art).map(([key, src]) => load(key, src, map.img))).then(() => { map.artLoaded = true; });
     }
-    return map.artReady;
+    if (!active || !WorldMaps.desktop) return map.artReady;
+    // Un seul nouvel essai sur place après un préchargement incomplet.
+    // Les voisins et les images déjà prêtes ne génèrent pas de requête.
+    return map.artReady.then(async () => {
+      if (map.artRetry) return map.artRetry;
+      const missing = Object.entries(map.art).filter(([key]) => !map.img[key]);
+      if (!missing.length || navigator.onLine === false) return;
+      map.artRetry = Promise.all(missing.map(([key, src]) => load(key, src, map.img)));
+      try { await map.artRetry; } finally { map.artRetry = null; }
+    });
   }
 
   // Les illustrations des lieux loin d'ici (ni ce lieu ni ses voisins) rendent leur mémoire : une grande
@@ -96,7 +105,7 @@
     if (ids) kept = new Set(ids);
     for (const map of Object.values(WorldMaps)) {
       // Seulement les images arrivées : une image en route remplirait l'ancien map.img.
-      if (!map?.artLoaded || kept.has(map.id)) continue;
+      if (!map?.artLoaded || map.artRetry || kept.has(map.id)) continue;
       map.img = {};
       map.artReady = null;
       map.artLoaded = false;
@@ -126,6 +135,7 @@
   const WorldMaps = {};
   const hidden = (name, value) => Object.defineProperty(WorldMaps, name, { enumerable: false, value });
   hidden("define", (map) => { WorldMaps[map.id] = { height: H, walls: [14, W - 14], t: 0, ...map }; });
+  hidden("desktop", document.documentElement.classList.contains("kafapp"));
   hidden("W", W);
   hidden("H", H);
   hidden("SIGN", SIGN);

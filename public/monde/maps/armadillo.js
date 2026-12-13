@@ -414,6 +414,11 @@
         fx.drip = t;
         sfx("splash", 1170, 640, 0.5);
         puff("drop", 1170, 600, t, { n: 8, spread: 16, up: -40, r: 3, life: 0.8 });
+        const companions = window.WorldMaps.desktop ? lastCrowd.filter((p) => Math.abs(p.body.x / K - 1170) < 150 && Math.abs(p.body.y / K - 640) < 130).length : 0;
+        if (companions > 1) {
+          puff("drop", 1190, 616, t, { n: 5, spread: 24, up: -28, r: 3.5, life: 1 });
+          say(`citerne-duo-${person.id}`, 1170, 475, "La citerne sert tout le monde. Le gobelet, lui, est imaginaire.", t, { dur: 2.4 });
+        }
         const fresh = t - (drank.get(person.id) ?? -99) > 30;
         say(key, x, head, fresh ? pick(["Glou. Tiède, mais ça passe.", "De l'eau. Presque propre.", "Rafraîchissant. Enfin, mouillé."], person, t) : "La citerne goutte. Patience.", t, { dur: 2.2 });
         if (fresh) {
@@ -429,6 +434,10 @@
       case "chariot":
         fx.wagon = t;
         sfx("grincement", 1500, 620, 0.6);
+        if (window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - 1500) < 150 && Math.abs(p.body.y / K - 620) < 130).length > 1) {
+          say(`chariot-double-${person.id}`, 1500, 480, "Le chariot prend deux passagers. La roue demande une pause.", t, { dur: 2.4 });
+          return;
+        }
         say(key, x, head, pick(["Le chariot du docteur.", "Ça roule. Un peu.", "Une roue grince. Comme toujours."], person, t), t, { dur: 2 });
         return;
       case "tonneaux":
@@ -889,7 +898,7 @@
   }
 
   // Les gouttes de la citerne, une toutes les 3 s, qui font une petite flaque sur la plateforme.
-  function drips(c, t) {
+  function drips(c, t, crowd) {
     const period = 3.1;
     const local = t % period;
     const y = 412 + Math.min(1, local / 0.7) ** 2 * 250;
@@ -910,6 +919,16 @@
     c.beginPath();
     c.ellipse(1190, 666, 16, 3.5, 0, 0, TAU);
     c.fill();
+    // Au pied de la citerne, les gouttes prennent la lumière quand quelqu'un vient boire.
+    const visitor = window.WorldMaps.desktop && crowd.some((p) => Math.abs(p.body.x / K - 1190) < 105 && Math.abs(p.body.y / K - 660) < 90);
+    if (visitor) {
+      const phase = (t * 0.8) % 1;
+      c.strokeStyle = `rgba(185, 225, 255, ${0.38 * (1 - phase)})`;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.ellipse(1190, 664, 5 + phase * 19, 1.5 + phase * 4, 0, 0, TAU);
+      c.stroke();
+    }
   }
 
   function drawWeed(c, wd, w, t) {
@@ -1312,7 +1331,7 @@
       door(c, t, doc.door);
       lantern(c, t, n);
       wagon(c, t);
-      drips(c, t);
+      drips(c, t, crowd);
     });
     // Les personnages du lieu et ce qui roule, du fond vers l'avant, sous les joueurs.
     drawLocals(ctx, t, now, (w) => !inFront(w, crowd));

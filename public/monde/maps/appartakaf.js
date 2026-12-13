@@ -63,6 +63,7 @@
   // sol plein, atterrissage sur une surface, rebond, et le moment où l'on s'assoit.
   function watcher() {
     const seen = new WeakMap();
+    const seatedAt = new WeakMap();
     return (crowd, on) => {
       for (const person of crowd) {
         const body = person.body;
@@ -73,7 +74,16 @@
         if (now.down && !was.down && body.ground?.solid && !body.sit && !body.climb) on.down?.(person);
         if (now.landed !== was.landed && body.ground) on.land?.(person, body.ground);
         if (now.bounced !== was.bounced) on.bounce?.(person);
-        if (now.sit && !was.sit) on.sit?.(person, body.ground);
+        if (now.sit && !was.sit) {
+          on.sit?.(person, body.ground);
+          // Deux personnes qui s'assoient ensemble sur le même meuble se répondent par un petit tintement.
+          const ground = body.ground;
+          const prior = ground && typeof ground === "object" ? seatedAt.get(ground) : null;
+          if (window.WorldMaps.desktop && prior && crowd.t >= prior.at && crowd.t - prior.at < 1.25 && prior.id !== person.id) {
+            sfx("clink", body.x, body.y, 0.32);
+            seatedAt.delete(ground);
+          } else if (ground && typeof ground === "object") seatedAt.set(ground, { id: person.id, at: crowd.t });
+        }
       }
     };
   }

@@ -1591,7 +1591,7 @@
   const BIRD = Props.perchedBird([P(242), P(138)], { flee: [180, -120], back: [-30, 80] });
 
   // La grenouille, casquette vissée, entre la mare et l'arbre.
-  const FROGS = [WorldFrogs.create({ spots: [1150, 1185, 1220].map((x) => [P(x), gy(P(x))]), ground: gy, range: [P(1138), P(1236)], hat: "cap", lines: ["bienvenue à Kafville", "t'as tapé !présent ?", "le Bon Roi te regarde", "la Kafboîte, c'est à droite"] })];
+  const FROGS = [window.WorldFrogs.create({ spots: [1150, 1185, 1220].map((x) => [P(x), gy(P(x))]), ground: gy, range: [P(1138), P(1236)], hat: "cap", lines: ["bienvenue à Kafville", "t'as tapé !présent ?", "le Bon Roi te regarde", "la Kafboîte, c'est à droite"] })];
 
   // Le décibelmètre mesure le bruit qu'on fait autour de lui (il n'a rien à voir avec la roue du
   // kaf'rageux, en dessous) : un fond calme qui respire, puis chacun ajoute son bruit, d'autant plus
@@ -3253,11 +3253,26 @@
   }
 
   const seen = new WeakMap();
+  const pigBounces = new Map();
+  let pigPairAt = -99;
+  let coinLander = null;
+  let coinPairAt = -99;
   function uses(t, crowd) {
     for (const person of crowd) {
       const body = person.body;
-      const was = seen.get(person) || { down: true, jumped: body.jumped, landed: body.landed };
+      const was = seen.get(person) || { down: true, jumped: body.jumped, landed: body.landed, bounced: body.bounced };
       const down = Boolean(body.k & KEY.down);
+      const bounced = body.bounced !== was.bounced;
+      if (window.WorldMaps.desktop && bounced && Math.abs(body.x - P(PIG.cx)) < P(62) && body.y > P(PIG.y - 55) && body.y < P(PIG.y + 35)) {
+        const prior = [...pigBounces.values()].find((hit) => hit.id !== person.id && t - hit.at < 1.4);
+        pigBounces.set(person.id, { id: person.id, at: t });
+        for (const [id, hit] of pigBounces) if (t - hit.at > 2) pigBounces.delete(id);
+        if (prior && t - pigPairAt > 4) {
+          pigPairAt = t;
+          burst("heart", P(PIG.cx), P(PIG.cy), 8, t, { spread: 100, up: 70, area: 35 });
+          note("pig-duo", P(PIG.cx), P(PIG.cy - 28), "Kafky fait des bulles !", t, { dur: 2.4, color: "#ff5aa0" });
+        }
+      }
       if (down && !was.down) {
         if (body.ground === RAMPART && Math.abs(body.x / K - HATCH.x) < HATCH.w / 2) {
           hatchAt = t;
@@ -3280,12 +3295,18 @@
           coinSpin = { from, to: Math.ceil(from / TAU + 2.5) * TAU, at: t };
           burst("spark", COIN.x, COIN.y, 6, t, { spread: 90, up: 70, area: 30 });
           sfx("coin", COIN.x, COIN.y);
+          if (window.WorldMaps.desktop && coinLander && coinLander.id !== person.id && t - coinLander.at < 3 && t - coinPairAt > 5) {
+            coinPairAt = t;
+            burst("spark", COIN.x, COIN.y, 10, t, { spread: 150, up: 105, area: 46 });
+            note("coin-duo", COIN.x, COIN.y - P(44), "Pile… ou double ?", t, { dur: 2.5, color: "#9b6811" });
+          }
+          coinLander = { id: person.id, at: t };
         } else if (BRANCHES.includes(body.ground)) {
           burst("petal", body.x / K, body.ground.y1 / K - 90, 12, t, { spread: 60, up: 0, area: 140 });
           sfx("flap", body.x / K, body.ground.y1 / K, 0.5);
         }
       }
-      seen.set(person, { down, jumped: body.jumped, landed: body.landed });
+      seen.set(person, { down, jumped: body.jumped, landed: body.landed, bounced: body.bounced });
     }
   }
 
@@ -3398,9 +3419,10 @@
       const threat = near(crowd, b.x, b.y, 80);
       if (threat) {
         const dx = b.x - threat.body.x || 1;
-        b.vx += Math.sign(dx) * 500 * dt;
-        b.vy -= 380 * dt;
-        b.flee = 2.5;
+        const rush = window.WorldMaps.desktop && (Math.abs(threat.body.vx) > 180 || threat.body.vy < -180);
+        b.vx += Math.sign(dx) * (rush ? 700 : 500) * dt;
+        b.vy -= (rush ? 520 : 380) * dt;
+        b.flee = rush ? 3.2 : 2.5;
       } else {
         b.flee = Math.max(0, b.flee - dt);
         b.vx += (b.home[0] + Math.sin(t * 0.9 + b.home[0]) * 40 - b.x) * 1.4 * dt;

@@ -1247,7 +1247,7 @@
   const USES = [
     {
       x: LEVER.x, half: 20,
-      use: (p, t) => {
+      use: (p, t, crowd = []) => {
         sfx("thunk", LEVER.x, FLOOR - 40, 0.7);
         if (doorOpen(t)) return;
         // Quelqu'un purge sa minute : le levier ne bouge pas.
@@ -1255,15 +1255,23 @@
         door.at = t;
         sfx("clong", DOOR.way, 600, 0.55);
         note("lever", P(LEVER.x), P(FLOOR - 120), "CLAC !", t, { big: true, color: "#ffd23e", dur: 1.4 });
+        if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - LEVER.x) < 170).length > 1) {
+          burst("spark", LEVER.x, FLOOR - 45, 7, t, { spread: 42, up: 55 });
+          note("lever-team", P(LEVER.x), P(FLOOR - 165), "À deux, ça fait plus de bruit.", t, { dur: 2.2 });
+        }
       },
     },
     {
       x: 840, half: 236,
-      use: (p, t) => {
+      use: (p, t, crowd = []) => {
         if (doorOpen(t) || jailedNow(p, t)) return;
         shake.at = t;
         shake.line = pick(asleep(t) ? SLEEPY_LINES : PLIZ_LINES, p, t, 1);
         sfx("clong", 822, 600, 0.7);
+        if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - 840) < 270).length > 1) {
+          burst("tear", 822, 680, 5, t, { spread: 55, up: 90 });
+          note("cell-chorus", P(822), P(545), "Le prisonnier demande les noms du groupe.", t + 0.15, { dur: 2.4, color: "#906c84" });
+        }
       },
     },
   ];
@@ -1283,7 +1291,7 @@
       const pit = inPit(body);
       const was = seen.get(person) || { down: true, landed: body.landed, pit };
       const down = Boolean(body.k & KEY.down);
-      if (down && !was.down) useAt(person)?.use(person, t);
+      if (down && !was.down) useAt(person)?.use(person, t, crowd);
       if (body.landed !== was.landed && body.ground) {
         if (SEATS.includes(body.ground)) sfx("clink", body.x / K, body.y / K, 0.6);
         else if (body.ground === CORNICHE && Math.abs(body.x / K - ARCH.x) < 50) note("arch", P(ARCH.x), P(ARCH.top - 10), "Le roi reçoit, là-haut.", t, { dur: 2.2 });
@@ -1292,6 +1300,8 @@
       if (pit && !was.pit) {
         sfx("whoosh", PIT.x, FLOOR, 0.7);
         note("pit", P(PIT.x), P(FLOOR - 40), "Aaaah…", t, { dur: 1.4 });
+        // L'impact fait frissonner la flaque verte jusque sous les barreaux.
+        if (window.WorldMaps.desktop) burst("spark", PIT.x, PIT.y, 12, t, { spread: 70, up: 34, area: 44 });
       }
       const back = was.pit && !pit && body.y < P(FLOOR - 200);
       if (back) {

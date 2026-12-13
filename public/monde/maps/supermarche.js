@@ -175,11 +175,11 @@
   }
 
   // Un produit du rayon saute de l'étagère (c'est le dessin du sac) et retombe.
-  function hop(id, x, y, t) {
-    hops.push({ id, at: t, x, y, dx: (Math.random() - 0.5) * 80 });
+  function hop(id, x, y, t, dx = Math.sin(Math.floor(t * 3) + x) * 40) {
+    hops.push({ id, at: t, x, y, dx });
   }
 
-  function useSpot(person, spot, t) {
+  function useSpot(person, spot, t, crowd = []) {
     fx[spot.id] = t;
     const x = person.body.x / K;
     const part = partOf(spot.id, x);
@@ -200,10 +200,23 @@
         sfx("psst", x, FLOOR, 0.4);
         burst("mist", 840, 470, 6, t, { spread: 140, up: 40 });
         break;
+      case "primeurs":
+        if (window.WorldMaps.desktop) {
+          // La balance du bac de fruits cède : une pomme et une orange roulent vers le client.
+          hop("pomme", 1110, 500, t, -28);
+          hop("orange", 1160, 505, t + 0.16, 20);
+          say(`fruit-gag-${person.id}`, 1150, 360, "Un fruit par personne. La pomme n'a pas lu l'affiche.", t, { dur: 2.4, color: "#b9f58b" });
+        }
+        break;
       case "caisse":
         sfx("blip", x, FLOOR, 0.7);
         sfx("chime", x, FLOOR, 0.3);
         talk(person, CASHIER, t);
+        if (window.WorldMaps.desktop) {
+          const waiting = crowd.filter((p) => p.id !== person.id && p.body.aisle && Math.abs(p.body.x / K - x) < 150
+            && Math.abs(laneOf(p.body) / K - laneOf(person.body) / K) < 50);
+          if (waiting.length) say("checkout-collective", 1370, 420, `File prioritaire : ${waiting.length + 1} clients, zéro caddie vide.`, t, { dur: 2.8, color: "#ffe27a" });
+        }
         return;
       case "chariots":
         sfx("cart", x, FLOOR, 0.6);
@@ -239,6 +252,11 @@
     } else if (ground === cartRail) {
       fx.chariots = t;
       sfx("cart", x, 592, 0.6);
+      // Le choc libère deux fruits du panier : ils rebondissent sur l'allée avant de s'arrêter.
+      if (window.WorldMaps.desktop) {
+        hop("pomme", 1530, 535, t, -22);
+        hop("orange", 1570, 535, t + 0.12, 18);
+      }
       say(`cart-${person.id}`, x, 500, pick(["Vroum.", "Chariot en marche.", "Pousse-moi."], person, t), t, { dur: 2 });
     } else if (ground === crate) {
       sfx("pop", x, 548, 0.5);
@@ -1125,7 +1143,7 @@
       const up = Boolean(person.body.k & window.WorldPhysics.KEY.up);
       if (up && !upHeld.get(person.id) && !person.body.hop) {
         const spot = atBack(person.body) ? FRAIS : shelfAt(person.body);
-        if (spot) useSpot(person, spot, t);
+        if (spot) useSpot(person, spot, t, crowd);
       }
       upHeld.set(person.id, up);
     }

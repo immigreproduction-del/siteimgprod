@@ -1,0 +1,84 @@
+/* Carnet personnel : styles réservés à l'interface Desktop. */
+html.kafapp .wc-panel {
+  position: fixed;
+  z-index: 1200;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  align-content: start;
+  justify-self: center;
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(680px, calc(100dvh - 56px));
+  transform: translate(-50%, -50%);
+  padding: 24px;
+  overflow: auto;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(38,27,59,.98), rgba(17,12,29,.98));
+  box-shadow: 0 24px 80px rgba(0,0,0,.62), inset 0 1px rgba(255,255,255,.06);
+  color: #f4efff;
+  font: 14px/1.45 var(--app-font, "Segoe UI", sans-serif);
+}
+html.kafapp .wc-panel[hidden] { display: none; }
+html.kafapp .wc-backdrop {
+  position: fixed;
+  z-index: 1199;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: rgba(5,3,10,.58);
+  cursor: default;
+}
+html.kafapp .wc-backdrop[hidden] { display:none; }
+html.kafapp .wc-panel header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; }
+html.kafapp .wc-panel header small { color:#b7a4e1; font-size:10px; font-weight:800; letter-spacing:.14em; }
+html.kafapp .wc-panel h2 { margin:5px 0 2px; color:#fff4d0; font-size:24px; letter-spacing:-.03em; }
+html.kafapp .wc-count { margin:0; color:#b7a9ce; font-size:12px; }
+html.kafapp .wc-close { width:34px; height:34px; border:0; border-radius:10px; background:rgba(255,255,255,.07); color:#ddd1f2; font-size:24px; line-height:1; }
+html.kafapp .wc-close:hover { background:rgba(255,255,255,.13); color:white; }
+html.kafapp .wc-places { margin:20px 0; padding:12px 14px; border:1px solid rgba(255,255,255,.07); border-radius:12px; background:rgba(255,255,255,.035); color:#c7badb; font-size:12px; }
+html.kafapp .wc-panel h3 { margin:0 0 8px; color:#ffd23e; font-size:13px; }
+html.kafapp .wc-panel [hidden] { display:none !important; }
+html.kafapp .wc-tabs { display:flex; gap:5px; margin:18px 0 14px; padding:4px; overflow-x:auto; border:1px solid rgba(255,255,255,.07); border-radius:12px; background:rgba(0,0,0,.18); }
+html.kafapp .wc-tabs button { flex:1; min-width:max-content; padding:8px 10px; border:0; border-radius:9px; background:transparent; color:#a99cbd; font:600 11px var(--app-font, "Segoe UI", sans-serif); cursor:pointer; transition:background .16s, color .16s, transform .16s; }
+html.kafapp .wc-tabs button:hover { color:#fff; transform:translateY(-1px); }
+html.kafapp .wc-tabs button[aria-selected="true"] { background:rgba(255,210,62,.14); color:#ffd23e; box-shadow:inset 0 0 0 1px rgba(255,210,62,.12); }
+html.kafapp .wc-intro { margin:2px 0 14px; color:#aa9dbd; font-size:12px; }
+html.kafapp .wc-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; margin:0 0 18px; }
+html.kafapp .wc-stat { display:grid; min-width:0; gap:2px; padding:10px 8px; border:1px solid rgba(255,255,255,.07); border-radius:12px; background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.018)); }
+html.kafapp .wc-stat span { font-size:15px; }
+html.kafapp .wc-stat b { overflow:hidden; color:#fff2cf; font-size:17px; font-variant-numeric:tabular-nums; text-overflow:ellipsis; }
+html.kafapp .wc-stat small { color:#9688aa; font-size:10px; }
+html.kafapp .wc-list { display:grid; gap:7px; margin:0; padding:0; list-style:none; }
+html.kafapp .wc-list li { display:flex; align-items:center; gap:11px; min-height:58px; padding:9px 11px; border:1px solid rgba(255,255,255,.06); border-radius:12px; background:rgba(0,0,0,.14); }
+html.kafapp .wc-mark { display:grid; flex:none; width:32px; height:32px; place-items:center; border-radius:10px; background:rgba(255,255,255,.06); color:#9385a8; font-weight:800; }
+html.kafapp .wc-list li > span:nth-child(2) { display:grid; gap:2px; }
+html.kafapp .wc-list b { color:#e7def5; font-size:12px; }
+html.kafapp .wc-list small { color:#9285a8; font-size:11px; }
+html.kafapp .wc-list em { margin-left:auto; padding:4px 8px; border-radius:999px; background:rgba(255,210,62,.13); color:#ffd23e; font-size:10px; font-style:normal; font-weight:800; }
+html.kafapp .wc-list .is-found { border-color:rgba(255,210,62,.2); background:rgba(255,210,62,.045); }
+html.kafapp .wc-list .is-found .wc-mark { background:rgba(255,210,62,.14); color:#ffd23e; }
+html.kafapp .wc-beasts, html.kafapp .wc-memories { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+html.kafapp .wc-beast, html.kafapp .wc-memory { display:grid; align-content:start; gap:5px; min-height:128px; padding:11px; border:1px solid rgba(255,255,255,.075); border-radius:14px; background:linear-gradient(145deg,rgba(255,255,255,.055),rgba(0,0,0,.15)); }
+html.kafapp .wc-beast-art, html.kafapp .wc-memory-art { display:grid; width:100%; height:58px; place-items:center; border-radius:10px; background:radial-gradient(ellipse at 50% 100%, color-mix(in srgb,var(--memory,#9b72dc) 24%,transparent), transparent 72%),rgba(255,255,255,.025); font-size:31px; }
+html.kafapp .wc-memory-art { position:relative; overflow:hidden; background:linear-gradient(180deg,rgba(123,103,170,.2),rgba(17,12,29,.22)),radial-gradient(circle at 75% 28%,color-mix(in srgb,var(--memory) 45%,transparent),transparent 16%),rgba(255,255,255,.025); }
+html.kafapp .wc-memory-art::before { position:absolute; right:-8%; bottom:-23px; left:-8%; height:49px; border-radius:50% 50% 0 0; background:linear-gradient(145deg,color-mix(in srgb,var(--memory) 48%,#171026),#211735 72%); content:""; transform:rotate(-4deg); }
+html.kafapp .wc-memory-art::after { position:absolute; right:14%; bottom:13px; width:7px; height:7px; border-radius:50%; background:#fff0bf; box-shadow:0 0 12px 4px color-mix(in srgb,var(--memory) 60%,transparent); content:""; }
+html.kafapp .wc-memory-art i { z-index:1; margin-top:-6px; font-size:29px; font-style:normal; filter:drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+html.kafapp .wc-beast b, html.kafapp .wc-memory b { color:#eee5fa; font-size:11px; }
+html.kafapp .wc-beast small, html.kafapp .wc-memory small { color:#988bad; font-size:10px; line-height:1.35; }
+html.kafapp .wc-beast.is-hidden .wc-beast-art { color:#716582; filter:grayscale(1); }
+html.kafapp .wc-beast.is-found { border-color:rgba(98,217,255,.2); }
+html.kafapp .wc-beast.is-found .wc-beast-art { background:radial-gradient(ellipse at 50% 100%,rgba(98,217,255,.19),transparent 72%),rgba(255,255,255,.025); }
+html.kafapp .wc-memory.is-found .wc-memory-art { box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--memory) 60%,transparent); }
+html.kafapp .wc-memory.is-locked { opacity:.58; }
+html.kafapp .wc-memory.is-locked .wc-memory-art { color:#9586ac; }
+html.kafapp .wc-panel footer { margin-top:17px; color:#746984; font-size:10px; text-align:center; }
+@media (max-width:520px) {
+  html.kafapp .wc-panel { padding:18px; }
+  html.kafapp .wc-list em { display:none; }
+  html.kafapp .wc-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html.kafapp .wc-tabs button { padding:8px 7px; font-size:10px; }
+}

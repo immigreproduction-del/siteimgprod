@@ -569,18 +569,21 @@
     ctx.restore();
   }
 
-  function drawLedFeet(ctx, crowd) {
+  function drawLedFeet(ctx, crowd, t) {
     const on = crowd.filter((p) => ledStrip.includes(p.body.ground));
     if (!on.length) return;
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     for (const p of on) {
       const { x, y } = p.body;
-      const glow = ctx.createRadialGradient(x, y + 4, 2, x, y + 4, 46);
-      glow.addColorStop(0, "rgba(80, 240, 255, .5)");
+      const desktop = window.WorldMaps.desktop;
+      const pulse = desktop ? 0.5 + 0.5 * Math.sin(t * 3.2 + x * 0.03) : 0;
+      const radius = 46 + pulse * 12;
+      const glow = ctx.createRadialGradient(x, y + 4, 2, x, y + 4, radius);
+      glow.addColorStop(0, `rgba(80, 240, 255, ${desktop ? 0.42 + pulse * 0.16 : 0.5})`);
       glow.addColorStop(1, "rgba(80, 240, 255, 0)");
       ctx.fillStyle = glow;
-      ctx.fillRect(x - 46, y - 42, 92, 92);
+      ctx.fillRect(x - radius, y + 4 - radius, radius * 2, radius * 2);
     }
     ctx.restore();
   }
@@ -604,6 +607,10 @@
 
   const notes = A.bubbles();
   const watch = A.watcher();
+  const desktopSeen = new WeakMap();
+  const desktopPulses = [];
+  let micChoir = false;
+  let micChoirAt = -99;
   let lastT = 0;
   let dark = 0;
 
@@ -640,6 +647,7 @@
         else if (surface === switchSeat) flipSwitch(t);
       },
     });
+    setupDesktopMoments(ctx, t, crowd, dt);
     const ease = 1 - Math.exp(-dt * 9);
     bulb.level += ((bulbOn(t) ? 1 : 0) - bulb.level) * ease;
     lamp.level += ((lampOff(t) ? 0 : 1) - lamp.level) * ease;
@@ -658,9 +666,60 @@
     drawMouse(ctx, t);
     drawGrace(ctx, t);
     drawPompoms(ctx, t, dark);
-    drawLedFeet(ctx, crowd);
+    drawLedFeet(ctx, crowd, t);
     drawBulb(ctx, dark);
     drawDisco(ctx, t);
+  }
+
+  // Les objets du setup répondent aux gestes dans l'appli : pads lumineux, micro, et chœur improvisé.
+  function setupDesktopMoments(ctx, t, crowd, dt) {
+    if (!window.WorldMaps.desktop) return;
+    for (const person of crowd) {
+      const body = person.body;
+      const was = desktopSeen.get(person);
+      if (was && body.landed !== was.landed && body.ground) {
+        const x = body.x, y = body.y;
+        let color = null;
+        if (padSeats.includes(body.ground)) color = "#ff5fb4";
+        else if (micSeats.includes(body.ground)) color = "#62d9ff";
+        else if (body.ground === discoSeat) color = "#ffd23e";
+        if (color) {
+          desktopPulses.push({ x, y, at: t, color, seed: window.Ink.seeded(Math.floor(x * 13 + t * 7))() });
+          if (desktopPulses.length > 12) desktopPulses.shift();
+        }
+      }
+      desktopSeen.set(person, { landed: body.landed });
+    }
+    for (let i = desktopPulses.length - 1; i >= 0; i -= 1) {
+      const pulse = desktopPulses[i], age = t - pulse.at;
+      if (age > 0.9) { desktopPulses.splice(i, 1); continue; }
+      if (age < 0) continue;
+      const k = age / 0.9;
+      ctx.save();
+      ctx.globalAlpha = (1 - k) * 0.7;
+      ctx.strokeStyle = pulse.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pulse.x, pulse.y - 5, 6 + k * (18 + pulse.seed * 8), 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const singers = crowd.filter((p) => p.body.sit && micSeats.includes(p.body.ground)).length;
+    if (singers >= 2 && !micChoir) micChoirAt = t;
+    micChoir = singers >= 2;
+    const age = t - micChoirAt;
+    if (age >= 0 && age < 2.5) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, age * 4, (2.5 - age) * 1.5);
+      ctx.textAlign = "center";
+      ctx.font = `700 18px ${Maps.SIGN}`;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(25, 16, 34, .9)";
+      ctx.fillStyle = "#62d9ff";
+      ctx.strokeText("DUO IMPROVISÉ !", 625, 475 - age * 9);
+      ctx.fillText("DUO IMPROVISÉ !", 625, 475 - age * 9);
+      ctx.restore();
+    }
   }
 
   // Devant les persos : les notes du casque, les bulles, et les flèches au-dessus de ma tête.

@@ -1133,7 +1133,7 @@
     const list = LINES[kind];
     return list[n % list.length];
   }
-  const fx = { tree: [], lamp: -99, fence: -99, mugs: [], curtains: [], lantern: [-99, -99] };
+  const fx = { tree: [], lamp: -99, fence: -99, mugs: [], curtains: [], lantern: [-99, -99], windowTap: null };
 
   function useSpot(person, spot, t) {
     const b = person.body;
@@ -1173,6 +1173,7 @@
         return;
       case "fenetre":
         fx.curtains.push({ x: spot.win.x, y: spot.win.y, at: t });
+        if (Maps.desktop) fx.windowTap = { x: spot.win.x, y: spot.win.y, at: t };
         sfx("toctoc", spot.win.x, spot.win.y, 0.4);
         say(key, b.x, y, lineFor("fenetre", person), t + 0.6, { dur: 2.6 });
         return;
@@ -1664,6 +1665,33 @@
     inFront(ctx, t, crowd);
     drawParts(ctx, ["breath", "snow", "cloud"]);
     drawSnow(ctx, t, true);
+    // Les vitres de la terrasse prennent une lueur de bienvenue quand quelqu'un attend le télésiège.
+    const waiting = crowd.reduce((n, p) => n + (p.body.x > 836 && p.body.x < 1196 && p.body.y > 490 ? 1 : 0), 0);
+    if (waiting && Maps.desktop) {
+      const pulse = .12 + .1 * (1 + Math.sin(t * 1.6)) * .5;
+      ctx.save(); ctx.globalAlpha = pulse; ctx.fillStyle = "#ffd889";
+      for (const x of [870, 1030]) { ctx.beginPath(); ctx.ellipse(x, 414, 24, 10, 0, 0, TAU); ctx.fill(); }
+      ctx.restore();
+    }
+    if (Maps.desktop) {
+      // Une tape à la vitre dessine un bref givre en étoile, pile sur la fenêtre touchée.
+      const age = t - (fx.windowTap?.at ?? -99);
+      if (age >= 0 && age < 1.3) {
+        const k = Math.sin(Math.PI * age / 1.3), x = fx.windowTap.x, y = fx.windowTap.y;
+        ctx.save(); ctx.globalAlpha = .8 * k; ctx.strokeStyle = "#d8f3ff"; ctx.lineWidth = 1.4;
+        for (let i = 0; i < 6; i += 1) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 11 * k, y + Math.sin(a) * 11 * k); ctx.stroke(); }
+        ctx.restore();
+      }
+      // Deux personnes assises à la même table font tinter leurs tasses au même instant.
+      for (const [surface, table] of [[TERRACE_L, { x: 146, y: 551 }], [TERRACE_R, { x: 494, y: 551 }]]) {
+        const seated = crowd.filter((p) => p.body.sit && p.body.ground === surface);
+        if (seated.length < 2) continue;
+        const pulse = .45 + .45 * Math.max(0, Math.sin(t * 5));
+        ctx.save(); ctx.globalAlpha = pulse; ctx.fillStyle = "#ffe69c";
+        for (let i = -1; i <= 1; i += 1) { ctx.beginPath(); ctx.arc(table.x + i * 7, table.y - 7 - Math.abs(i) * 2, 1.6, 0, TAU); ctx.fill(); }
+        ctx.restore();
+      }
+    }
   }
   // Ce qui repasse devant les gens : la roue et la cabine devant les passagers qui passent derrière, les barrières
   // devant ceux qui sont sur la plateforme (pas les passagers : on doit voir leur siège), l'escalier et les terrasses.

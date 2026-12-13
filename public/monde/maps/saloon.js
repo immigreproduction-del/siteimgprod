@@ -573,7 +573,10 @@
         if (person.isMe && askTune(t)) return;
         sfx("thunk", 240, 700, 0.3);
         if (person.isMe && asks === 3) say("pianiste", 262, 610, "Encore une, et je m'en vais.", t, { dur: 2.4 });
-        else say("pianiste", 262, 610, woken ? "Mmh… Quoi ? Oui. Un air." : pick(window.WorldMaps.noel(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], ["Un chant de Noël ? Comme tu veux.", "Je ne prends pas les demandes. Sauf à Noël.", "Douce nuit ? Je la connais presque.", "Ne tire pas sur le pianiste. C'est Noël."]), person, t), t, { dur: 2.4 });
+        else {
+          const audience = window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - 262) < 190 && Math.abs(p.body.y / K - 700) < 170).length > 1;
+          say("pianiste", 262, 610, audience ? "Un public ! Jouez doucement, le piano est déjà vieux." : woken ? "Mmh… Quoi ? Oui. Un air." : pick(window.WorldMaps.noel(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], ["Un chant de Noël ? Comme tu veux.", "Je ne prends pas les demandes. Sauf à Noël.", "Douce nuit ? Je la connais presque.", "Ne tire pas sur le pianiste. C'est Noël."]), person, t), t, { dur: 2.4 });
+        }
         return;
       }
       case "horloge": {
@@ -587,7 +590,8 @@
         if (pokerAsleep(t)) { say(key, x, head, pick(["Personne. Les cartes sont restées.", "La partie reprend demain. Sans toi."], person, t), t, { dur: 2.2 }); return; }
         fx.poker = t;
         sfx("jetons", 1700, 720, 0.7);
-        say("poker", 1700, 560, pick(window.WorldMaps.noel(["Tu paies pour voir ? Non. Tu paies.", "Assieds-toi. La chaise de droite est libre. Et chaude.", "Full aux Kafkalino. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes bottes, si."], ["Tu paies pour voir ? Non. Tu paies. Joyeux Noël.", "Assieds-toi. La chaise de droite est libre. Et décorée.", "Full aux Pères Noël. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes cadeaux, si."]), person, t), t, { dur: 2.6 });
+        const tableCrowd = window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - 1700) < 230 && Math.abs(p.body.y / K - 720) < 170).length > 1;
+        say("poker", 1700, 560, tableCrowd ? "La table est pleine. Les poches, bientôt vides." : pick(window.WorldMaps.noel(["Tu paies pour voir ? Non. Tu paies.", "Assieds-toi. La chaise de droite est libre. Et chaude.", "Full aux Kafkalino. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes bottes, si."], ["Tu paies pour voir ? Non. Tu paies. Joyeux Noël.", "Assieds-toi. La chaise de droite est libre. Et décorée.", "Full aux Pères Noël. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes cadeaux, si."]), person, t), t, { dur: 2.6 });
         return;
       case "roue":
         fx.wheel = t;
@@ -828,8 +832,14 @@
   function setSong(s, at, quiet) {
     if (!Number.isInteger(s?.n) || s.n < 0 || s.n >= 3 || !Number.isFinite(at)) return;
     const left = Number.isFinite(s.left) ? s.left : 0;
+    const changed = s.n !== song.n;
     if (left && left !== song.left && !quiet) pianistLeaves(left);
     song = { n: s.n, at, left };
+    if (window.WorldMaps.desktop && changed && !quiet) {
+      // Au premier accord, le comptoir répond au pianiste : toast bref, même événement chez tous.
+      say("toast-piano", 1165, 544, ["À toi, maestro !", "Ça, c'est un air !", "Un peu fort… mais joli."][s.n], at, { dur: 2.4, color: "#ffd23e" });
+      sfx("clink", 1165, 700, 0.22);
+    }
   }
   function onShare(o, s, at) {
     if (o === "piano") setSong(s, at);

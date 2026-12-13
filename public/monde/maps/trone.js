@@ -1624,13 +1624,17 @@
   // Une cuisse de poulet en main, 40 s (on la mange en trois bouchées). Le serveur la met dans la main (Maps.hold) :
   // tout le lieu la voit, ceux qui arrivent aussi, et elle nous suit d'un lieu à l'autre. Elle rassasie un peu (faim,
   // besoins.js), une fois par cuisse ; pas de cuisse tant qu'on tient déjà quelque chose.
-  function serve(person, t) {
+  function serve(person, t, crowd = []) {
     // Les mains prises : pas de cuisse en main, mais on mange quand même un morceau au plat.
     const held = person.isMe ? Maps.hold?.("poulet") : true;
     if (person.isMe) feast("poulet", held ? { f: 30 } : { f: 15 }, t);
     DISHES.poulet.at = t;
     sfx("pop", 396, 600, 0.6);
     note(`serve-${person.id}`, person.body.x, person.body.y - 100, held ? "Une cuisse de poulet !" : "Un morceau de poulet.", t, { dur: 1.8 });
+    if (window.WorldMaps.desktop && crowd.filter((p) => Math.abs(p.body.x / K - 445) < 190 && Math.abs(p.body.y / K - 600) < 110).length > 1) {
+      burst("heart", 445, 560, 5, t, { spread: 90, up: 70, area: 35 });
+      note("banquet-together", P(445), P(520), "Le banquet devient un repas de famille.", t, { dur: 2.5, color: "#ffd75a" });
+    }
   }
   // Ce que le banquet rend (faim, soif ; besoins.js), une fois par plat toutes les 6 s : on ne se remplit pas en
   // tapant ↓ à la chaîne.
@@ -1643,7 +1647,7 @@
 
   // ↓ devant : x et la demi-largeur de la zone, en coordonnées de l'image.
   const USES = [
-    { x: 445, half: 215, use: (p, t) => serve(p, t) },
+    { x: 445, half: 215, use: (p, t, crowd) => serve(p, t, crowd) },
     {
       x: TRAP.x, half: 70,
       use: (p, t) => {
@@ -1656,10 +1660,14 @@
     },
     ...ARMORS.map((a, i) => ({
       x: a.use, half: 44,
-      use: (p, t) => {
+      use: (p, t, crowd = []) => {
         armors[i].jolt = t;
         sfx("clong", a.x, 530, 0.6);
         note(`armor-${i}`, P(a.x), P(470), pick(ARMOR_LINES, p, t, 11 + i), t, { dur: 2.6, tail: true });
+        if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - a.x) < 110).length > 1) {
+          burst("spark", a.x, 500, 5, t, { spread: 40, up: 50 });
+          note(`armor-salute-${i}`, P(a.x), P(438), "La garde salue toute la file.", t, { dur: 2.2, tail: true });
+        }
       },
     })),
   ];
@@ -1806,7 +1814,7 @@
       if (down && !was.down) {
         // Le roi, déjà assis, ouvre la trappe ; sinon, l'objet devant soi.
         if (body.sit && was.sit && body.ground === THRONE.seat && person.id === throne.king) openTrap(person, t);
-        else useAt(person)?.use(person, t);
+        else useAt(person)?.use(person, t, crowd);
       }
       if (body.landed !== was.landed && body.ground) landed(person, body.ground, t);
       if (body.sit && !was.sit) sat(person, body.ground, t);
@@ -1990,6 +1998,11 @@
       drawBits(c, t, dt);
     });
     royalty(ctx, t, crowd);
+    if (document.documentElement.classList.contains("kafapp") && crowd.some((p) => Math.abs(p.body.x / K - THRONE.x) < 250 && Math.abs(p.body.y / K - THRONE.y) < 230)) {
+      const pulse = (Math.sin(t * 4.5) + 1) / 2;
+      ctx.save(); ctx.globalAlpha = 0.16 + pulse * 0.28; ctx.strokeStyle = "#ffd75a"; ctx.lineWidth = 1.5 + pulse * 1.5;
+      ctx.beginPath(); ctx.ellipse(P(THRONE.jewel[0]), P(THRONE.jewel[1]), P(25 + pulse * 18), P(8 + pulse * 6), 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
     drawNotes(ctx, t);
     hints(ctx, t, crowd);
   }

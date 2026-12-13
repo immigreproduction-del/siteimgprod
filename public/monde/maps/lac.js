@@ -2094,13 +2094,16 @@
         say(key, b.x, y, lineFor("panneau", person, LINES), t, { dur: 2.6 });
         return;
       case "cascade": {
-        const x = clamp(b.x + (Math.random() - 0.5) * 40, 120, 225);
-        fx.icicles.push({ x, at: t, from: 360 + Math.random() * 120 });
+        const seed = hash(`${person.id}|${Math.floor(t * 2)}`);
+        const x = clamp(b.x + ((seed % 400) / 10 - 20), 120, 225);
+        fx.icicles.push({ x, at: t, from: 360 + ((seed >>> 9) % 120) });
+        if (Maps.desktop) fx.cascadeTap = { x, at: t, seed };
         say(key, b.x, y, lineFor("cascade", person, LINES), t + 0.5, { dur: 2.2 });
         return;
       }
       case "echo": {
         const word = lineFor("echo", person, LINES);
+        if (Maps.desktop) fx.echo = { x: b.x, y: b.y - 110, at: t };
         sfx("echo", b.x, b.y, 0.7);
         say(key, b.x, y, word, t, { dur: 1.6 });
         const soft = word.replace(/ !|\?/g, "").toLowerCase();
@@ -2648,6 +2651,59 @@
     }
     drawParts(ctx, ["snow", "shard", "fizz"]);
     keepHoleBack(ctx);
+    // La glace accroche la lumière au passage des patineurs, avec des éclats brefs sous leurs lames.
+    if (Maps.desktop) {
+      ctx.save();
+      for (const person of crowd) {
+        const b = person.body;
+        if (!onIce(b) || Math.abs(b.vx || 0) < 70) continue;
+        const speed = clamp(Math.abs(b.vx) / 420, 0, 1);
+        const pulse = (Math.sin(t * 9 + hash(person.id)) + 1) * .5;
+        if (pulse < .42) continue;
+        const x = feetX(person), y = feetY(person) - 3;
+        ctx.globalAlpha = speed * (.35 + pulse * .55);
+        ctx.strokeStyle = "#d8fbff"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y - 2); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x + 5, y - 3, 1.5, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (Maps.desktop) {
+      // Une tape sous la cascade fait scintiller les glaçons à son aplomb, comme un carillon de glace.
+      const cascadeAge = t - (fx.cascadeTap?.at ?? -99);
+      if (cascadeAge >= 0 && cascadeAge < 1.5) {
+        const k = cascadeAge / 1.5, x = fx.cascadeTap.x;
+        ctx.save(); ctx.globalAlpha = Math.sin(Math.PI * k) * .8; ctx.strokeStyle = "#d8fbff"; ctx.lineWidth = 1.3;
+        for (let i = 0; i < 4; i += 1) {
+          const phase = fx.cascadeTap.seed % 17 + i * 2.4;
+          const y = 344 + i * 13 + Math.sin(t * 5 + phase) * 2;
+          ctx.beginPath(); ctx.moveTo(x - 5 + i * 3, y); ctx.lineTo(x - 2 + i * 3, y + 7); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // L'appel renvoie trois anneaux qui s'éloignent du joueur vers la paroi.
+      const echoAge = t - (fx.echo?.at ?? -99);
+      if (echoAge >= 0 && echoAge < 2.4) {
+        ctx.save(); ctx.strokeStyle = "rgba(193, 231, 255, .72)"; ctx.lineWidth = 1.5;
+        for (let i = 0; i < 3; i += 1) {
+          const k = (echoAge - i * .32) / 1.9;
+          if (k < 0 || k > 1) continue;
+          ctx.globalAlpha = (1 - k) * .75; ctx.beginPath();
+          ctx.ellipse(fx.echo.x, fx.echo.y, 10 + k * 68, 5 + k * 22, -.08, Math.PI, TAU); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // Deux lignes tendues au trou attirent le même poisson sous la glace, puis il disparaît.
+      const anglers = crowd.filter((p) => fishing.has(p.id));
+      if (anglers.length >= 2) {
+        const blink = Math.max(0, Math.sin(t * 2.1));
+        const x = HOLE.x + Math.sin(t * .7) * 9, y = HOLE.y - 12 + Math.cos(t * 1.1) * 2;
+        ctx.save(); ctx.globalAlpha = .65 * blink; ctx.fillStyle = "#a9edf3";
+        ctx.beginPath(); ctx.ellipse(x, y, 7, 3.2, 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x - 10, y - 3); ctx.lineTo(x - 10, y + 3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#182238"; ctx.beginPath(); ctx.arc(x + 3, y - 1, 1, 0, TAU); ctx.fill(); ctx.restore();
+      }
+    }
   }
 
   function animateFront(ctx, t) {

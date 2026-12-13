@@ -32,12 +32,39 @@
   let audio = null;
   let master = null;
   let muffle = null;
+  let ambienceLevel = 1;
+  let effectsLevel = 1;
   let sfxBus = null;
   let ambBus = null;
   let boardBus = null;
   let alertBus = null;
   let noise = null;
   let wantedAmbience = null;
+  let roomSend = null;
+  // Deux réflexions courtes, sans boucle de rétroaction. Les messages, le piano
+  // et la radio gardent leur articulation. Une seule paire pour toute la session.
+  function roomResponse(place) {
+    if (!window.WorldMaps?.desktop) return;
+    const level = place === "egouts" ? .19 : place === "oubliettes" ? .16 : place === "coffre" ? .11 : 0;
+    if (!roomSend && level) {
+      roomSend = audio.createGain();
+      roomSend.gain.value = 0;
+      const stone = audio.createBiquadFilter();
+      stone.type = "lowpass";
+      stone.frequency.value = 2750;
+      sfxBus.connect(stone);
+      stone.connect(roomSend);
+      for (const [seconds, amount] of [[.078, 1], [.153, .42]]) {
+        const delay = audio.createDelay(.2), reflection = audio.createGain();
+        delay.delayTime.value = seconds;
+        reflection.gain.value = amount;
+        roomSend.connect(delay);
+        delay.connect(reflection);
+        reflection.connect(master);
+      }
+    }
+    roomSend?.gain.setTargetAtTime(level, audio.currentTime, .12);
+  }
   let ambience = null;
   const lastPlayed = {};
 
@@ -118,7 +145,8 @@
       sfxBus = audio.createGain();
       sfxBus.connect(master);
       ambBus = audio.createGain();
-      ambBus.gain.value = 0.85;
+      ambBus.gain.value = 0.85 * ambienceLevel;
+      sfxBus.gain.value = effectsLevel;
       ambBus.connect(master);
       // La soundboard passe à côté du volume du monde : elle a son propre réglage.
       boardBus = audio.createGain();
@@ -332,6 +360,13 @@
   // ---------- Bruitages ----------
 
   const SFX = {
+    footSoft: (o, k) => hiss(o, { dur: 0.095, vol: 0.065, freq: 980 + 600 * k, q: 0.6, attack: 0.009 }),
+    footWood: (o, k) => tone(o, { f0: 175 + k * 28, f1: 82, dur: 0.095, vol: 0.095 }),
+    footHard: (o, k) => {
+      tone(o, { f0: 240 + 42 * k, f1: 110, dur: 0.07, vol: 0.085 });
+      hiss(o, { dur: 0.044, vol: 0.04, freq: 1850, q: 1 });
+    },
+    footWet: (o, k) => hiss(o, { dur: 0.13, vol: 0.07, freq: 700, f1: 2100 + 500 * k, q: 2 }),
     // Les gestes : un « hey ! » tout mignon (un vrai fichier), le bip de censure, un bisou, des
     // applaudissements, un prout.
     hey: (o) => clip(o, `${CLIPS}hey.mp3`, 0.9),
@@ -1394,7 +1429,24 @@
     return { stop: () => { alive = false; clearTimeout(timer); gain.gain.setTargetAtTime(0, now(), 0.2); } };
   }
 
+  // Les petites pièces partagent le même synthétiseur, avec leurs propres matériaux et échos.
+  function roomTone(freq, rate, effect, delay) {
+    return out => {
+      if (!window.WorldMaps?.desktop) return [];
+      const bed = loop(out, { type:"bandpass", freq, q:1.6, vol:0.018 });
+      return [bed, lfo(bed.gain.gain, rate, 0.005), every(delay, delay*2, () => {
+        if (!document.hidden) SFX[effect](placed(out, 0.055));
+      })];
+    };
+  }
   const AMBIENCES = {
+    oubliettes: roomTone(220, 0.08, "plop", 7),
+    trone: roomTone(410, 0.05, "coin", 24),
+    kafkanap: roomTone(180, 0.12, "squeak", 32),
+    kafkuisine: roomTone(305, 0.2, "clink", 16),
+    kafsetup: roomTone(640, 0.14, "clac", 21),
+    vieilleboite: roomTone(135, 0.09, "clong", 27),
+    boite: roomTone(98, 0.5, "hat", 18),
     // Le Koffre : le torrent sous les arcades (un grondement qui enfle, le courant qui siffle, l'écume, des
     // glouglous et des gouttes), la goulotte qui déverse ses pièces, une pièce qui tinte, la voûte qui résonne.
     coffre: (out) => {
@@ -1479,6 +1531,17 @@
       const foam = loop(out, { brown: false, type: "bandpass", freq: 1900, q: 0.6, vol: 0.035 });
       return [waves, foam, lfo(waves.gain.gain, 0.13, 0.2), lfo(foam.gain.gain, 0.13, 0.03), loop(out, { type: "bandpass", freq: 300, vol: 0.06 }),
         every(5, 12, () => SFX.gull(placed(out, 0.6)))];
+    },
+    // L'Oasis : bassin paisible, palmes dans l'air chaud, quelques bulles et oiseaux au loin.
+    // Les niveaux restent bas pour laisser entendre les interactions du Kebab des Sables.
+    oasis: (out) => {
+      if (!window.WorldMaps?.desktop) return [];
+      const water = loop(out, { brown: false, type: "bandpass", freq: 720, q: 0.7, vol: 0.026 });
+      const palms = loop(out, { type: "bandpass", freq: 520, q: 0.5, vol: 0.025 });
+      const trickle = loop(out, { brown: false, type: "highpass", freq: 2600, vol: 0.006 });
+      return [water, palms, trickle, lfo(water.filter.frequency, 0.09, 110), lfo(water.gain.gain, 0.12, 0.009), lfo(palms.filter.frequency, 0.07, 90),
+        every(5, 12, () => SFX.plop(placed(out, 0.14))),
+        every(9, 20, () => birdSong(out, 0.28))];
     },
     // Le Sahara : la tempête de vent. Un souffle de fond qui enfle à chaque rafale (la même pour tous : sahara.js
     // la calcule sur l'horloge commune), un sifflement aigu qui monte avec elle et ne tient jamais la même note,
@@ -1818,7 +1881,11 @@
     // et la neige sous les pas ; les oiseaux se font rares (quelques rouges-gorges).
     kafville: (out) => {
       const wind = loop(out, { type: "bandpass", freq: 450, q: 0.5, vol: 0.08 });
-      return [wind, lfo(wind.filter.frequency, 0.06, 140), every(2.5, 6, () => { if (!isNoel() || Math.random() < 0.15) birdSong(out, 0.6); }), kafvilleNoel(out)];
+      if (!window.WorldMaps?.desktop) return [wind, lfo(wind.filter.frequency, 0.06, 140), every(2.5, 6, () => { if (!isNoel() || Math.random() < 0.15) birdSong(out, 0.6); }), kafvilleNoel(out)];
+      const pond = loop(out, { brown: false, type: "bandpass", freq: 980, q: 1.2, vol: 0.009 });
+      return [wind, pond, lfo(wind.filter.frequency, 0.06, 140), lfo(pond.gain.gain, 0.11, 0.004),
+        every(2.5, 6, () => { if (!isNoel() || Math.random() < 0.15) birdSong(out, 0.6); }),
+        every(12, 25, () => SFX.plop(placed(out, 0.11))), kafvilleNoel(out)];
     },
     // Le studio Immigré : le ronron des machines et de la clim, le frigo qui se relance, un relais qui
     // claque dans un rack, le métronome oublié dans la cabine.
@@ -3186,11 +3253,12 @@
   }
 
   function startAmbience(name) {
+    roomResponse(name);
     setZoneMusic(name);
     const old = ambience;
     if (old) {
       old.gain.gain.setTargetAtTime(0, now(), 0.5);
-      setTimeout(() => old.parts.forEach((part) => part.stop()), 2500);
+      setTimeout(() => { old.parts.forEach((part) => part.stop()); old.gain.disconnect(); }, 2500);
     }
     ambience = null;
     const make = AMBIENCES[name];
@@ -3215,13 +3283,20 @@
 
   // Collé à une antenne, on n'entend plus que la radio : l'ambiance et les bruits autour s'effacent.
   let focus = 0;
+
+  function mixStudio(ambience, effects) {
+    ambienceLevel = clamp(ambience, 0, 1);
+    effectsLevel = clamp(effects, 0, 1);
+    if (!audio) return;
+    ambBus.gain.setTargetAtTime(ambienceLevel * 0.85 * (1 - focus), now(), 0.15);
+    sfxBus.gain.setTargetAtTime(effectsLevel * (1 - 0.85 * focus), now(), 0.15);
+  }
   function setFocus(value) {
     if (!audio) return;
     const wanted = settings.radioVolume > 0 && !silent() ? clamp(value, 0, 1) : 0;
     if (Math.abs(wanted - focus) < 0.02) return;
     focus = wanted;
-    ambBus.gain.setTargetAtTime(0.85 * (1 - focus), now(), 0.3);
-    sfxBus.gain.setTargetAtTime(1 - 0.85 * focus, now(), 0.3);
+    mixStudio(ambienceLevel, effectsLevel);
   }
 
   // Sous l'eau, tout est étouffé.
@@ -4301,6 +4376,7 @@
     setUnderwater,
     setRadio: (level) => radio.set(level),
     setFocus,
+    mixStudio,
     setListener: (x, y) => { listener.x = x; listener.y = y; },
     setClock: (fn) => { sharedNow = fn; },
     // La musique d'une partie du Plateau (name : « palier-2 », startedAt : départ en ms sur l'horloge commune), ou

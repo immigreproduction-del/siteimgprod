@@ -417,6 +417,11 @@
     // Tout le monde ici est prêt : on part tout de suite, le temps d'un compte à rebours.
     if (crowd.every((person) => next.p.includes(tag(person.id)))) next.go = Math.min(next.go, Math.max(next.f, now + QUIZ.ready * 1000));
     share("quiz", next, me, t);
+    if (Maps.desktop && crowd.filter((p) => Math.abs(p.body.x - BUZZER.x) < P(150)).length > 1 && !quiz.heard.has(`desk-ready-${next.g}`)) {
+      quiz.heard.add(`desk-ready-${next.g}`);
+      say("Le public est prêt aussi !", "thumbs", performance.now() / 1000, 2.4);
+      show.flash = { color: "#ffd23e", until: performance.now() / 1000 + 0.8 };
+    }
   }
 
   // Le pupitre sous mes pieds (ou juste en dessous, si je saute sur place).
@@ -432,6 +437,15 @@
     quiz.me = me;
     for (const person of crowd) quiz.names.set(tag(person.id), person.name || "?");
     const phase = phaseAt(t);
+    if (Maps.desktop && phase.kind === "ask" && phase.k > 3 && phase.left > 7 && quiz.game) {
+      const active = crowd.filter((p) => quiz.game.p.includes(tag(p.id))).map((p) => podiumUnder(p.body)).filter((i) => i >= 0);
+      const key = `desk-podium-${quiz.game.g}-${phase.i}`;
+      if (new Set(active).size > 1 && !quiz.heard.has(key)) {
+        quiz.heard.add(key);
+        say("Les pupitres se consultent…", "think", now, 2.2);
+        show.flash = { color: "#7de8ff", until: now + 0.7 };
+      }
+    }
     if (me) {
       const body = me.body;
       if (body.ground === buzzer && show.lastLand !== null && body.landed !== show.lastLand) join(me, crowd, t);
@@ -1288,6 +1302,11 @@
   let lastFront = 0;
   function animateFront(ctx, t, list) {
     railing(ctx, list);
+    if (Maps.desktop && list.some((p) => Math.abs(p.body.x - BUZZER.x) < P(90) && Math.abs(p.body.y - BUZZER.top) < P(150))) {
+      const pulse = (Math.sin(t * 7) + 1) / 2;
+      ctx.save(); ctx.globalAlpha = 0.18 + pulse * 0.32; ctx.strokeStyle = "#ffe46b"; ctx.lineWidth = 2 + pulse * 2;
+      ctx.beginPath(); ctx.ellipse(BUZZER.x, BUZZER.top - P(4), P(24 + pulse * 12), P(9 + pulse * 4), 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
     const now = performance.now() / 1000;
     const dt = Math.min(0.1, Math.max(0, now - lastFront));
     lastFront = now;

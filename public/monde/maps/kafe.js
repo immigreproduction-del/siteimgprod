@@ -2350,7 +2350,7 @@
         if (spot.id === "dev" && hash(seed) % 3 === 0) fx.bug = t;
     }
   }
-  function downAt(person, ground, t) {
+  function downAt(person, ground, t, crowd) {
     const x = person.body.x / K;
     const seed = `${person.id}-${Math.floor(t / 3)}`;
     if (ground === MIC) {
@@ -2358,6 +2358,15 @@
       stage = { id: person.id, name: person.name || "Quelqu'un", at: t, seen: person.bubbles?.at(-1)?.at || 0, reacted: t };
       sfx("larsen", x, 600, 0.45);
       fx.marquee = t;
+      if (Maps.desktop) {
+        const listeners = crowd.filter((p) => p.id !== person.id && !p.body.hop && p.body.y > P(590) && p.body.x / K < 1180);
+        if (listeners.length >= 2) {
+          const names = listeners.map((p) => p.id).sort().join(":");
+          const lines = ["La salle est pleine. Même le lecteur a levé les yeux.", "Deux rangées de public, et un poète très exigeant.", "Le Kafé vous écoute. Le moulin aussi."];
+          say("micro-public", 1328, 500, lines[hash(`${person.id}:${names}:${Math.floor(t / 8)}`) % lines.length], t, { big: true, dur: 2.8, color: "#ffd98a" });
+          puff("confetti", 1330, 520, t, { n: 8, spread: 72, vy: -42, life: 1.5, r: 2.5 });
+        }
+      }
     } else if (ground === DECK) {
       // Pendant la fête, on ne touche plus au disque.
       if (partying(t)) {
@@ -2400,7 +2409,7 @@
       say(`cups-${person.id}`, x, 380, pick(["Les tasses tremblent.", "Tout est chaud, là-haut.", "Ding."], seed), t, { dur: 1.8 });
     }
   }
-  function sitOn(person, ground, t) {
+  function sitOn(person, ground, t, crowd) {
     const x = person.body.x / K;
     const y = ground.y1 / K;
     const seed = `${person.id}-${Math.floor(t / 3)}`;
@@ -2409,7 +2418,13 @@
       sfx("squeak", x, y, 0.35);
       if (x < 262) { moka.poke = t; npcSay("cat", "prrr…", t, 1.8); }
       else line(pick(["Les coussins sont chauds.", "Le coin le plus doux du Kafmonde.", "Vue sur la rue.", "On pourrait dormir ici."], seed));
-    } else if (CHAIRS.includes(ground) || ground === STOOL) npcSay("barista", pick(["Un kafé ?", "Je te sers quelque chose ?", "Installe-toi."], seed), t);
+    } else if (CHAIRS.includes(ground) || ground === STOOL) {
+      npcSay("barista", pick(["Un kafé ?", "Je te sers quelque chose ?", "Installe-toi."], seed), t);
+      if (Maps.desktop && crowd.some((p) => p.id !== person.id && p.body.sit
+        && (CHAIRS.includes(p.body.ground) || p.body.ground === STOOL) && Math.abs(p.body.x - person.body.x) < P(220))) {
+        say("kafe-places", x, y - 120, "Deux places prises. Le chat garde la troisième.", t, { dur: 2.4, color: "#ffd98a" });
+      }
+    }
     else if (TABLES.includes(ground)) npcSay("barista", "On ne s'assoit pas sur les tables.", t);
     else if (ground === MARQUEE_TOP) { fx.marquee = t; sfx("blip", x, y, 0.6); line("Tout le monde te regarde."); }
     else if (ground === STAGE_STOOL) line("Le tabouret du poète. Il le saura.");
@@ -2485,7 +2500,7 @@
       seen.set(person, now);
       if (!was) continue;
       if (now.down && !was.down && !body.sit) {
-        if (KEEPS.includes(body.ground)) downAt(person, body.ground, t);
+        if (KEEPS.includes(body.ground)) downAt(person, body.ground, t, crowd);
         else {
           const spot = spotAt(body);
           if (spot) upAt(person, spot, t);
@@ -2493,7 +2508,7 @@
       }
       if (now.bounced !== was.bounced) { fx.speaker = t; }
       else if (now.landed !== was.landed && body.ground) landOn(person, body.ground, t);
-      if (now.sit && !was.sit) sitOn(person, body.ground, t);
+      if (now.sit && !was.sit) sitOn(person, body.ground, t, crowd);
     }
   }
 
@@ -3186,9 +3201,11 @@
           stage.seen = last.at;
           fx.speaker = t;
           sfx("blip", 1470, 560, 0.3);
-          if (t - stage.reacted > 6 && Math.random() < 0.6) {
+          // Tous les clients voient la même personne réagir à la même réplique, même après reconnexion.
+          const reactionSeed = `${stage.id}:${last.at}:${last.text || ""}`;
+          if (t - stage.reacted > 6 && hash(reactionSeed) % 10 < 6) {
             stage.reacted = t;
-            const who = ["regular", "reader", "dev", "barista"][Math.floor(Math.random() * 4)];
+            const who = ["regular", "reader", "dev", "barista"][hash(`${reactionSeed}:who`) % 4];
             if (!resting(who)) setTimeout(() => npcSay(who, pick(LINES.react, `${who}-${t}`), lastT), 1200);
           }
         }
