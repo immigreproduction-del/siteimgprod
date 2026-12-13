@@ -41,7 +41,7 @@
   // Le Petit gris (9) a de grands yeux tout en haut : son bonnet reste plus haut.
   // ear : de combien les oreillettes et les cache-oreilles s'écartent (vers l'arrière de profil, vers l'extérieur de face)
   // pour ne pas cacher un œil ou l'écran.
-  const FIT = { 4: { cat: true }, 6: { robot: true, ear: -4 }, 7: { cat: true, ear: -3.4 }, 9: { k: 0.74, dy: 1.6, ear: 5.5 } };
+  const FIT = { 4: { cat: true }, 6: { robot: true, ear: -4 }, 7: { cat: true, ear: -3.4 }, 9: { k: 0.74, dy: 1.6, ear: 5.5, muff: { ear: 2.2, y: 13.5, k: 0.76 } } };
   const EGG_FIT = { k: 0.75, dy: 7 };
   function headFrame(ctx, H, p, draw) {
     const fit = { ...(H.front ? EGG_FIT : null), ...FIT[p], front: Boolean(H.front) };
@@ -528,13 +528,17 @@
     // (de profil, l'autre est derrière la tête : elle ne cache pas les yeux).
     "cache-oreilles"(ctx, o, w, t, run, fit) {
       const front = fit?.front;
-      const e = fit?.ear || 0;
+      // Le Petit gris : sa grosse tête n'a pas d'oreilles qui dépassent, les moumoutes se posent contre elle, plus petites.
+      const mf = fit?.muff || {};
+      const e = mf.ear ?? fit?.ear ?? 0;
+      const mk = mf.k || 1;
+      const my = mf.y || (front ? 11.4 : 10);
       const mx = front ? w + 3.8 + e : -w + 2.6 + e;
       const color = o.hatColor;
       // L'arceau : il suit le haut du crâne d'un peu au-dessus, fin, de la couleur des moumoutes, un reflet dessus.
       const arch = () => {
         ctx.beginPath();
-        if (front) { ctx.moveTo(-mx, 5); ctx.bezierCurveTo(-mx - 0.4, -6.5, -w * 0.55, -6.2, 0, -6.2); ctx.bezierCurveTo(w * 0.55, -6.2, mx + 0.4, -6.5, mx, 5); }
+        if (front) { ctx.moveTo(-mx, my - 6.4); ctx.bezierCurveTo(-mx - 0.4, -6.5, -w * 0.55, -6.2, 0, -6.2); ctx.bezierCurveTo(w * 0.55, -6.2, mx + 0.4, -6.5, mx, my - 6.4); }
         else { ctx.moveTo(mx, 4); ctx.bezierCurveTo(mx - 1, -2.5, mx + 2.5, -5.5, mx + 7.5, -5.6); }
       };
       ctx.lineCap = "round";
@@ -544,7 +548,7 @@
       arch(); ctx.lineWidth = 0.6; ctx.strokeStyle = "rgba(255, 255, 255, .55)"; ctx.stroke();
       ctx.restore();
       // Les moumoutes, grosses : elles couvrent l'oreille, plus hautes que larges.
-      for (const [x, seed] of front ? [[-mx, 1], [mx, 2]] : [[mx, 3]]) muff(ctx, x, front ? 11.4 : 10, front ? 6.6 : 7.4, front ? 8.4 : 9.2, color, seed, t);
+      for (const [x, seed] of front ? [[-mx, 1], [mx, 2]] : [[mx, 3]]) muff(ctx, x, my, (front ? 6.6 : 7.4) * mk, (front ? 8.4 : 9.2) * mk, color, seed, t);
     },
   };
   // Le verre : un écran arrondi en dégradé, son reflet.
