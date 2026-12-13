@@ -179,6 +179,55 @@
     ctx.arc(-0.3, -23.3, 0.8, 0, TAU);
     ctx.fill();
   }
+  // Une boule de fourrure : un bord tout en touffes (inégales), un dégradé doux, des mèches peignées dans tous les sens.
+  function muffBall(ctx, x, y, r, color, seed, t) {
+    const rnd = (k) => { const v = Math.sin(seed * 91.7 + k * 12.9898) * 43758.5453; return v - Math.floor(v); };
+    const n = 13;
+    const breeze = Math.sin(t * 2.1 + seed) * 0.06;
+    const edge = () => {
+      ctx.beginPath();
+      for (let i = 0; i <= n; i += 1) {
+        const a = (i / n) * TAU + breeze;
+        const am = ((i - 0.5) / n) * TAU + breeze;
+        const rr = r * 0.95;
+        const ro = r * (1.1 + rnd(i % n + 40) * 0.07);
+        const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+        if (!i) ctx.moveTo(px, py);
+        else ctx.bezierCurveTo(x + Math.cos(am - 0.14) * ro, y + Math.sin(am - 0.14) * ro, x + Math.cos(am + 0.14) * ro, y + Math.sin(am + 0.14) * ro, px, py);
+      }
+      ctx.closePath();
+    };
+    edge();
+    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.2);
+    g.addColorStop(0, shade(color, 0.42));
+    g.addColorStop(0.55, color);
+    g.addColorStop(1, shade(color, -0.3));
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    // La moumoute : de petites bouclettes serrées (claires en haut, plus sombres en bas), et un reflet doux.
+    ctx.lineCap = "round";
+    ctx.lineWidth = 0.7;
+    for (let k = 0; k < 24; k += 1) {
+      const a = rnd(k + 100) * TAU;
+      const d = Math.sqrt(rnd(k + 200)) * r * 0.92;
+      const sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d;
+      const cr = 0.9 + rnd(k + 300) * 0.6;
+      const start = rnd(k + 400) * TAU;
+      ctx.beginPath();
+      ctx.arc(sx, sy, cr, start, start + 3.8);
+      ctx.strokeStyle = sy < y - r * 0.15 ? "rgba(255, 255, 255, .4)" : "rgba(40, 20, 30, .16)";
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255, 255, 255, .22)";
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.3, y - r * 0.38, r * 0.42, r * 0.28, -0.5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    edge();
+    ink(ctx, 1);
+  }
   const HATS = {
     // Le bonnet à pompon : une bande à zigzags, des points, un revers, un gros pompon.
     bonnet(ctx, o, w, t, run, fit) {
@@ -209,46 +258,112 @@
       if (fit?.robot) antenna(ctx, t);
       else if (!fit?.cat) pompon(ctx, 0.4, -17.4 - run * Math.abs(Math.sin(t * 9)) * 1.4, 4.6, o.pom || WOOL);
     },
-    // Le bonnet de lutin : long, il retombe derrière la tête et se balance ; un grelot de laine au bout.
+    // Le bonnet de lutin : un cône de feutre très haut, rayé, dont la pointe s'enroule vers l'arrière ; un grelot doré au
+    // bout, et un col en pointes de feutre (pas de revers en laine ni de pompon : ce n'est pas un bonnet de Père Noël).
     "bonnet-long"(ctx, o, w, t, run, fit) {
       const color = o.hatColor;
-      const sway = Math.sin(t * 2.4) * 1.6 - run * 3;
-      const lift = run * 2.4;
-      const tip = [-22 + sway, -3.5 - lift];
-      // Une seule pièce : la calotte, puis la pointe molle qui part du sommet, retombe derrière et revient sous elle.
+      const trim = o.hatColor2 || WOOL;
+      const sway = Math.sin(t * 2.2) * 1.4 - run * 2.6;
+      const lift = run * 1.6;
+      const hook = [-13.6 + sway, -27.2 - lift];          // le bout de la pointe enroulée, où pend le grelot
       const shape = () => {
         ctx.beginPath();
-        ctx.moveTo(w + 0.4, 4);
-        ctx.bezierCurveTo(w + 0.9, -6, w * 0.55, -15.6, -1, -15.8);
-        ctx.bezierCurveTo(-10, -16.2, -18 + sway, -13 - lift, tip[0], tip[1]);
-        ctx.bezierCurveTo(-17 + sway * 0.6, -6.5 - lift * 0.6, -12, -9.5, -w + 0.6, -5.5);
-        ctx.bezierCurveTo(-w - 0.7, -2.5, -w - 0.5, 1.2, -w, 4);
+        ctx.moveTo(w + 0.2, 1);
+        ctx.bezierCurveTo(w + 0.6, -9, 3.5, -21, -5 + sway * 0.7, -29.5 - lift);
+        // La pointe qui s'enroule : elle passe par-dessus et retombe.
+        ctx.bezierCurveTo(-9 + sway, -33.4 - lift, -15.4 + sway, -31.6 - lift, hook[0], hook[1]);
+        ctx.quadraticCurveTo(-12.8 + sway, -28.6 - lift, -10.2 + sway * 0.8, -27.2 - lift);
+        ctx.bezierCurveTo(-8.6 + sway * 0.5, -21 - lift * 0.5, -w - 0.8, -11, -w - 0.2, 1);
         ctx.closePath();
       };
       shape();
-      ctx.fillStyle = knit(ctx, w, color, shade(color, 0.3), shade(color, -0.35));
+      ctx.fillStyle = knit(ctx, w, color, shade(color, 0.28), shade(color, -0.32));
       ctx.fill();
       ctx.save();
       ctx.clip();
-      // L'ombre sous la pointe, là où elle retombe sur la calotte, et un reflet le long du dessus.
-      ctx.strokeStyle = "rgba(0, 0, 0, .2)";
-      ctx.lineWidth = 3;
+      // Deux rayures en biais, de la couleur du col, et l'ombre du creux de la pointe.
+      ctx.fillStyle = trim;
+      for (const y0 of [-9.5, -19.5]) {
+        ctx.beginPath();
+        ctx.moveTo(-w - 4, y0 + 3.4);
+        ctx.lineTo(w + 4, y0 - 1.6);
+        ctx.lineTo(w + 4, y0 + 2.2);
+        ctx.lineTo(-w - 4, y0 + 7.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = "rgba(0, 0, 0, .16)";
       ctx.beginPath();
-      ctx.moveTo(-w + 0.4, -4.6);
-      ctx.bezierCurveTo(-12, -8.4, -16 + sway * 0.6, -5.8 - lift * 0.6, tip[0] + 1, tip[1] + 0.5);
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(255, 255, 255, .22)";
-      ctx.lineWidth = 1.6;
+      ctx.ellipse(-9 + sway * 0.8, -28.4 - lift, 4.2, 2, -0.5, 0, TAU);
+      ctx.fill();
+      // Un reflet le long du devant, et les points de couture du feutre.
+      ctx.strokeStyle = "rgba(255, 255, 255, .28)";
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(w * 0.4, -12.8);
-      ctx.bezierCurveTo(-4, -14.6, -12, -14, -16 + sway, -9 - lift);
+      ctx.moveTo(w - 1.4, -2);
+      ctx.bezierCurveTo(w - 1.6, -10, 2.6, -19, -4 + sway * 0.7, -27 - lift);
       ctx.stroke();
-      ribs(ctx, w);
+      ctx.strokeStyle = "rgba(0, 0, 0, .28)";
+      ctx.lineWidth = 0.6;
+      ctx.setLineDash([1.2, 1.4]);
+      ctx.beginPath();
+      ctx.moveTo(-w + 1.6, -2);
+      ctx.bezierCurveTo(-w + 0.6, -11, -7.6 + sway * 0.5, -20 - lift * 0.5, -9 + sway * 0.8, -26 - lift);
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.restore();
       shape();
       ink(ctx, 1.3);
-      cuff(ctx, w, o.hatColor2 || WOOL, fit);
-      pompon(ctx, tip[0], tip[1] + 0.6, 3.8, o.pom || WOOL);
+      // Le grelot : une boule dorée qui se balance, sa fente, son reflet.
+      const bx = hook[0] - 0.6 + Math.sin(t * 4.4) * 0.6, by = hook[1] + 3.6;
+      ctx.beginPath();
+      ctx.moveTo(hook[0], hook[1]);
+      ctx.lineTo(bx, by - 2.6);
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.9, 0, TAU);
+      const gold = ctx.createRadialGradient(bx - 1, by - 1.2, 0.3, bx, by, 3);
+      gold.addColorStop(0, "#fff3b0");
+      gold.addColorStop(0.5, "#f2c230");
+      gold.addColorStop(1, "#b07a10");
+      ctx.fillStyle = gold;
+      ctx.fill();
+      ink(ctx, 1);
+      ctx.beginPath();
+      ctx.moveTo(bx - 1.6, by + 0.6);
+      ctx.lineTo(bx + 1.6, by + 0.6);
+      ctx.moveTo(bx, by + 0.6);
+      ctx.lineTo(bx, by + 2.4);
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      // Le col : une bande de feutre et ses pointes qui retombent sur le front, chacune son petit reflet.
+      const lo = fit?.front ? 0 : w * 0.3;
+      const n = 5;
+      const span = w * 2 + 2;
+      const collar = () => {
+        ctx.beginPath();
+        ctx.moveTo(-w - 1, -2.6);
+        ctx.quadraticCurveTo(lo, 0.8, w + 1, -2.6);
+        ctx.lineTo(w + 1.1, 1);
+        // Les pointes, larges et arrondies au bout (des feuilles de feutre), qui suivent le tour de tête.
+        for (let i = n; i > 0; i -= 1) {
+          const x0 = -w - 1 + (i / n) * span, x1 = -w - 1 + ((i - 1) / n) * span, xm = (x0 + x1) / 2;
+          const q = (xm + w + 1) / span;
+          const dip = 2.6 * (1 - (q * 2 - 1) ** 2) * (lo ? 1 : 0.7);
+          ctx.quadraticCurveTo(x0 - span / n * 0.12, 3.4 + dip, xm, 5 + dip);
+          ctx.quadraticCurveTo(x1 + span / n * 0.12, 3.4 + dip, x1, 1 + dip * 0.6);
+        }
+        ctx.closePath();
+      };
+      collar();
+      const g = ctx.createLinearGradient(0, -3, 0, 8);
+      g.addColorStop(0, shade(trim, 0.1));
+      g.addColorStop(1, shade(trim, -0.18));
+      ctx.fillStyle = g;
+      ctx.fill();
+      ink(ctx, 1.1);
     },
     // La chapka : de la fourrure tout autour, le dessus en cuir, les oreillettes qui pendent.
     chapka(ctx, o, w, t, run, fit) {
@@ -393,38 +508,40 @@
       ctx.stroke();
       ctx.restore();
     },
-    // Les cache-oreilles : un arceau fin qui passe sur le crâne, une grosse boule de fourrure sur l'oreille (de profil,
-    // l'autre est derrière la tête : elle ne cache plus les yeux).
+    // Les cache-oreilles : de la moumoute. Un arceau rembourré, tout en peluche, et deux grosses boules de fourrure
+    // ébouriffées sur les oreilles (de profil, l'autre est derrière la tête : elle ne cache pas les yeux).
     "cache-oreilles"(ctx, o, w, t, run, fit) {
       const front = fit?.front;
       const e = fit?.ear || 0;
-      const mx = front ? w + 3 + e : -w + 2 + e;
+      const mx = front ? w + 3.4 + e : -w + 2 + e;
+      const color = o.hatColor;
+      const fur = o.hatColor2 || WOOL;
+      // L'arceau : une bande de peluche (des petites touffes serrées le long de la courbe).
+      const P = front ? [[-mx, 8], [-mx + 1, -10], [mx - 1, -10], [mx, 8]] : [[mx, 8], [mx - 2, -6.4], [w * 0.1, -5], [w * 0.5, -0.8]];
+      const at = (q) => {
+        const k = 1 - q;
+        return [0, 1].map((j) => k * k * k * P[0][j] + 3 * k * k * q * P[1][j] + 3 * k * q * q * P[2][j] + q * q * q * P[3][j]);
+      };
+      const arch = () => { ctx.beginPath(); ctx.moveTo(...P[0]); ctx.bezierCurveTo(...P[1], ...P[2], ...P[3]); };
+      ctx.lineCap = "round";
+      arch(); ctx.lineWidth = 5.2; ctx.strokeStyle = INK; ctx.stroke();
+      arch(); ctx.lineWidth = 3.4; ctx.strokeStyle = shade(fur, -0.06); ctx.stroke();
+      arch(); ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(255, 255, 255, .55)"; ctx.translate(0, -0.7); ctx.stroke(); ctx.translate(0, 0.7);
+      // Le poil de la peluche : de petits traits en travers, tout le long.
+      ctx.lineWidth = 0.6;
+      ctx.strokeStyle = "rgba(90, 60, 50, .3)";
       ctx.beginPath();
-      if (front) { ctx.moveTo(-mx, 9); ctx.bezierCurveTo(-mx + 1, -9, mx - 1, -9, mx, 9); }
-      else { ctx.moveTo(mx, 9); ctx.bezierCurveTo(mx - 2, -5, w * 0.1, -4.2, w * 0.45, -0.6); }
-      ctx.lineWidth = 3.2;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = o.hatColor2 || "#c0c4cc";
-      ctx.stroke();
-      for (const [x, r] of front ? [[-mx, 5], [mx, 5]] : [[mx, 5.6]]) {
-        ctx.beginPath();
-        for (let i = 0; i < 10; i += 1) {
-          const a = (i / 10) * TAU;
-          ctx.arc(x + Math.cos(a) * r * 0.7, 10 + Math.sin(a) * r * 0.7, r * 0.45, 0, TAU);
-        }
-        ctx.fillStyle = o.hatColor;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(x, 10, r, 0, TAU);
-        ctx.fill();
-        ink(ctx, 1);
-        ctx.fillStyle = "rgba(255, 255, 255, .3)";
-        ctx.beginPath();
-        ctx.arc(x - r * 0.3, 10 - r * 0.35, r * 0.38, 0, TAU);
-        ctx.fill();
+      const N = front ? 22 : 11;
+      for (let i = 1; i < N; i += 1) {
+        const [x, y] = at(i / N), [x2, y2] = at(i / N + 0.01);
+        const nx = -(y2 - y), ny = x2 - x, l = Math.hypot(nx, ny) || 1;
+        const k = (i % 2 ? 1.2 : -1.2) / l;
+        ctx.moveTo(x - nx * k * 0.4, y - ny * k * 0.4);
+        ctx.lineTo(x + nx * k + 0.4, y + ny * k);
       }
+      ctx.stroke();
+      // Les moumoutes.
+      for (const [x, r, seed] of front ? [[-mx, 6.4, 1], [mx, 6.4, 2]] : [[mx, 7.2, 3]]) muffBall(ctx, x, 10, r, color, seed, t);
     },
   };
   // Le verre : un écran arrondi en dégradé, son reflet.

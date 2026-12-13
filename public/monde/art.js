@@ -3334,7 +3334,7 @@
   // AFK : le statut posé par app.js (ou tapé à la main), une fois le perso endormi.
   const isAfk = (person) => person.status === "AFK" && (person.anim?.asleep || 0) > 0.5;
   const nameColor = (person) => NAME_COLORS[person.look?.pc]?.color || (person.isMe ? "#ffe08a" : "#f4eef8");
-  const WOOL_LIFT = [0, 22, 20, 10, 0, 4];   // Aucun, Pompon, Lutin, Chapka, Bandeau, Cache-oreilles
+  const WOOL_LIFT = [0, 22, 31, 10, 0, 4];   // Aucun, Pompon, Lutin, Chapka, Bandeau, Cache-oreilles
   function drawLabel(ctx, person, x, y, now, selected) {
     let appear = 1;
     if (person.appear) appear = clamp((now - person.appear) / 300, 0, 1);
