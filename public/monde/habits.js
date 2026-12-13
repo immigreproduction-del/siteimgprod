@@ -179,54 +179,70 @@
     ctx.arc(-0.3, -23.3, 0.8, 0, TAU);
     ctx.fill();
   }
-  // Une boule de fourrure : un bord tout en touffes (inégales), un dégradé doux, des mèches peignées dans tous les sens.
-  function muffBall(ctx, x, y, r, color, seed, t) {
+  // Une moumoute de cache-oreilles : un gros coussin ovale de fourrure longue et soyeuse. Le bord n'est pas un trait net :
+  // des mèches fines le débordent tout autour ; dedans, le poil est peigné vers le bas, clair en haut, plus sombre en bas.
+  function muff(ctx, x, y, rx, ry, color, seed, t) {
     const rnd = (k) => { const v = Math.sin(seed * 91.7 + k * 12.9898) * 43758.5453; return v - Math.floor(v); };
-    const n = 13;
-    const breeze = Math.sin(t * 2.1 + seed) * 0.06;
-    const edge = () => {
+    const breeze = Math.sin(t * 1.8 + seed) * 0.05;
+    const n = 22;
+    const edge = (grow = 0) => {
       ctx.beginPath();
       for (let i = 0; i <= n; i += 1) {
-        const a = (i / n) * TAU + breeze;
-        const am = ((i - 0.5) / n) * TAU + breeze;
-        const rr = r * 0.95;
-        const ro = r * (1.1 + rnd(i % n + 40) * 0.07);
-        const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+        const a = (i / n) * TAU, am = ((i - 0.5) / n) * TAU;
+        const px = x + Math.cos(a) * (rx + grow), py = y + Math.sin(a) * (ry + grow);
+        const bump = 1.07 + rnd(i % n) * 0.05;
         if (!i) ctx.moveTo(px, py);
-        else ctx.bezierCurveTo(x + Math.cos(am - 0.14) * ro, y + Math.sin(am - 0.14) * ro, x + Math.cos(am + 0.14) * ro, y + Math.sin(am + 0.14) * ro, px, py);
+        else ctx.quadraticCurveTo(x + Math.cos(am) * (rx + grow) * bump, y + Math.sin(am) * (ry + grow) * bump, px, py);
       }
       ctx.closePath();
     };
+    const light = shade(color, 0.4), dark = shade(color, -0.32);
     edge();
-    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.2);
-    g.addColorStop(0, shade(color, 0.42));
-    g.addColorStop(0.55, color);
-    g.addColorStop(1, shade(color, -0.3));
+    const g = ctx.createRadialGradient(x - rx * 0.3, y - ry * 0.4, 0.5, x, y, Math.max(rx, ry) * 1.15);
+    g.addColorStop(0, light);
+    g.addColorStop(0.6, color);
+    g.addColorStop(1, dark);
     ctx.fillStyle = g;
     ctx.fill();
-    ctx.save();
-    ctx.clip();
-    // La moumoute : de petites bouclettes serrées (claires en haut, plus sombres en bas), et un reflet doux.
+    ink(ctx, 1);
+    // Les mèches du bord : de fines touffes qui sortent du contour (elles en mangent une partie), dans le sens du poil.
     ctx.lineCap = "round";
-    ctx.lineWidth = 0.7;
-    for (let k = 0; k < 24; k += 1) {
-      const a = rnd(k + 100) * TAU;
-      const d = Math.sqrt(rnd(k + 200)) * r * 0.92;
-      const sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d;
-      const cr = 0.9 + rnd(k + 300) * 0.6;
-      const start = rnd(k + 400) * TAU;
+    for (let k = 0; k < 28; k += 1) {
+      const a = (k / 28) * TAU + rnd(k + 60) * 0.12 + breeze;
+      const ex = x + Math.cos(a) * rx * 0.9, ey = y + Math.sin(a) * ry * 0.9;
+      const len = 1.3 + rnd(k + 70) * 1.3;
+      const droop = 0.35;   // le poil retombe un peu
+      const dx = Math.cos(a), dy = Math.sin(a) + droop;
+      const l = Math.hypot(dx, dy);
+      const tx = ex + (dx / l) * len, ty = ey + (dy / l) * len;
+      const top = Math.sin(a) < -0.2;
       ctx.beginPath();
-      ctx.arc(sx, sy, cr, start, start + 3.8);
-      ctx.strokeStyle = sy < y - r * 0.15 ? "rgba(255, 255, 255, .4)" : "rgba(40, 20, 30, .16)";
+      ctx.moveTo(ex, ey);
+      ctx.quadraticCurveTo(ex + (dx / l) * len * 0.6 + Math.sin(a) * 0.5, ey + (dy / l) * len * 0.6, tx, ty);
+      ctx.lineWidth = 2.3;
+      ctx.strokeStyle = top ? shade(color, 0.1) : shade(color, -0.14);
       ctx.stroke();
     }
-    ctx.fillStyle = "rgba(255, 255, 255, .22)";
+    // Dedans : le poil peigné, en longues virgules qui tombent, et un reflet soyeux.
+    ctx.save();
+    edge();
+    ctx.clip();
+    for (let k = 0; k < 30; k += 1) {
+      const sx = x + (rnd(k + 100) - 0.5) * rx * 1.8, sy = y + (rnd(k + 200) - 0.6) * ry * 1.8;
+      const len = 2.4 + rnd(k + 300) * 2.4;
+      const bend = (sx - x) / rx * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + bend, sy + len * 0.6, sx + bend * 1.6, sy + len);
+      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = sy < y - ry * 0.1 ? "rgba(255, 255, 255, .38)" : "rgba(30, 15, 25, .16)";
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255, 255, 255, .25)";
     ctx.beginPath();
-    ctx.ellipse(x - r * 0.3, y - r * 0.38, r * 0.42, r * 0.28, -0.5, 0, TAU);
+    ctx.ellipse(x - rx * 0.28, y - ry * 0.42, rx * 0.4, ry * 0.24, -0.4, 0, TAU);
     ctx.fill();
     ctx.restore();
-    edge();
-    ink(ctx, 1);
   }
   const HATS = {
     // Le bonnet à pompon : une bande à zigzags, des points, un revers, un gros pompon.
@@ -508,46 +524,27 @@
       ctx.stroke();
       ctx.restore();
     },
-    // Les cache-oreilles : de la moumoute. Un arceau rembourré, tout en peluche, et deux grosses boules de fourrure
-    // ébouriffées sur les oreilles (de profil, l'autre est derrière la tête : elle ne cache pas les yeux).
+    // Les cache-oreilles : un arceau fin et lisse qui passe sur le crâne, et deux grosses moumoutes ovales sur les oreilles
+    // (de profil, l'autre est derrière la tête : elle ne cache pas les yeux).
     "cache-oreilles"(ctx, o, w, t, run, fit) {
       const front = fit?.front;
       const e = fit?.ear || 0;
-      const mx = front ? w + 3.4 + e : -w + 2 + e;
+      const mx = front ? w + 3.8 + e : -w + 2.6 + e;
       const color = o.hatColor;
-      const fur = o.hatColor2 || WOOL;
-      // L'arceau : une bande de peluche (des petites touffes serrées le long de la courbe).
-      // L'arceau passe bien au-dessus du crâne (un vrai arc, pas un trait collé à la tête) : un gros boudin matelassé de la
-      // couleur des moumoutes, ombré dessous, un reflet dessus, et ses coutures.
-      const P = front ? [[-mx, 7], [-mx - 1.5, -19], [mx + 1.5, -19], [mx, 7]] : [[mx, 7], [mx - 1.2, -1.5], [mx + 2.2, -4.6], [mx + 7.5, -3.6]];   // de profil, vu par la tranche : de l'oreille au sommet du crâne
-      const at = (q) => {
-        const k = 1 - q;
-        return [0, 1].map((j) => k * k * k * P[0][j] + 3 * k * k * q * P[1][j] + 3 * k * q * q * P[2][j] + q * q * q * P[3][j]);
+      // L'arceau : il suit le haut du crâne d'un peu au-dessus, fin, de la couleur des moumoutes, un reflet dessus.
+      const arch = () => {
+        ctx.beginPath();
+        if (front) { ctx.moveTo(-mx, 5); ctx.bezierCurveTo(-mx - 0.4, -6.5, -w * 0.55, -6.2, 0, -6.2); ctx.bezierCurveTo(w * 0.55, -6.2, mx + 0.4, -6.5, mx, 5); }
+        else { ctx.moveTo(mx, 4); ctx.bezierCurveTo(mx - 1, -2.5, mx + 2.5, -5.5, mx + 7.5, -5.6); }
       };
-      const arch = () => { ctx.beginPath(); ctx.moveTo(...P[0]); ctx.bezierCurveTo(...P[1], ...P[2], ...P[3]); };
-      ctx.save();
       ctx.lineCap = "round";
-      arch(); ctx.lineWidth = 7.4; ctx.strokeStyle = INK; ctx.stroke();
-      arch(); ctx.lineWidth = 5.4; ctx.strokeStyle = shade(color, -0.22); ctx.stroke();
-      ctx.translate(0, -0.8);
-      arch(); ctx.lineWidth = 3.4; ctx.strokeStyle = color; ctx.stroke();
-      arch(); ctx.lineWidth = 1.1; ctx.strokeStyle = "rgba(255, 255, 255, .45)"; ctx.translate(0, -0.9); ctx.stroke();
+      arch(); ctx.lineWidth = 3.4; ctx.strokeStyle = INK; ctx.stroke();
+      arch(); ctx.lineWidth = 1.8; ctx.strokeStyle = shade(color, -0.12); ctx.stroke();
+      ctx.save(); ctx.translate(0, -0.45);
+      arch(); ctx.lineWidth = 0.6; ctx.strokeStyle = "rgba(255, 255, 255, .55)"; ctx.stroke();
       ctx.restore();
-      // Les coutures du matelassé, en travers.
-      ctx.lineWidth = 0.8;
-      ctx.strokeStyle = "rgba(30, 15, 25, .35)";
-      ctx.beginPath();
-      const N = front ? 9 : 5;
-      for (let i = 1; i < N; i += 1) {
-        const [x, y] = at(i / N), [x2, y2] = at(i / N + 0.01);
-        const l = Math.hypot(x2 - x, y2 - y) || 1;
-        const nx = -(y2 - y) / l, ny = (x2 - x) / l;
-        ctx.moveTo(x - nx * 2.4, y - ny * 2.4);
-        ctx.lineTo(x + nx * 2.4, y + ny * 2.4);
-      }
-      ctx.stroke();
-      // Les moumoutes.
-      for (const [x, r, seed] of front ? [[-mx, 6.4, 1], [mx, 6.4, 2]] : [[mx, 7.2, 3]]) muffBall(ctx, x, 10, r, color, seed, t);
+      // Les moumoutes, grosses : elles couvrent l'oreille, plus hautes que larges.
+      for (const [x, seed] of front ? [[-mx, 1], [mx, 2]] : [[mx, 3]]) muff(ctx, x, front ? 11.4 : 10, front ? 6.6 : 7.4, front ? 8.4 : 9.2, color, seed, t);
     },
   };
   // Le verre : un écran arrondi en dégradé, son reflet.
