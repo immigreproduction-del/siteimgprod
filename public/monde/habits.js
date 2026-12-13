@@ -517,27 +517,33 @@
       const color = o.hatColor;
       const fur = o.hatColor2 || WOOL;
       // L'arceau : une bande de peluche (des petites touffes serrées le long de la courbe).
-      const P = front ? [[-mx, 8], [-mx + 1, -10], [mx - 1, -10], [mx, 8]] : [[mx, 8], [mx - 2, -6.4], [w * 0.1, -5], [w * 0.5, -0.8]];
+      // L'arceau passe bien au-dessus du crâne (un vrai arc, pas un trait collé à la tête) : un gros boudin matelassé de la
+      // couleur des moumoutes, ombré dessous, un reflet dessus, et ses coutures.
+      const P = front ? [[-mx, 7], [-mx - 1.5, -19], [mx + 1.5, -19], [mx, 7]] : [[mx, 7], [mx - 1.2, -1.5], [mx + 2.2, -4.6], [mx + 7.5, -3.6]];   // de profil, vu par la tranche : de l'oreille au sommet du crâne
       const at = (q) => {
         const k = 1 - q;
         return [0, 1].map((j) => k * k * k * P[0][j] + 3 * k * k * q * P[1][j] + 3 * k * q * q * P[2][j] + q * q * q * P[3][j]);
       };
       const arch = () => { ctx.beginPath(); ctx.moveTo(...P[0]); ctx.bezierCurveTo(...P[1], ...P[2], ...P[3]); };
+      ctx.save();
       ctx.lineCap = "round";
-      arch(); ctx.lineWidth = 5.2; ctx.strokeStyle = INK; ctx.stroke();
-      arch(); ctx.lineWidth = 3.4; ctx.strokeStyle = shade(fur, -0.06); ctx.stroke();
-      arch(); ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(255, 255, 255, .55)"; ctx.translate(0, -0.7); ctx.stroke(); ctx.translate(0, 0.7);
-      // Le poil de la peluche : de petits traits en travers, tout le long.
-      ctx.lineWidth = 0.6;
-      ctx.strokeStyle = "rgba(90, 60, 50, .3)";
+      arch(); ctx.lineWidth = 7.4; ctx.strokeStyle = INK; ctx.stroke();
+      arch(); ctx.lineWidth = 5.4; ctx.strokeStyle = shade(color, -0.22); ctx.stroke();
+      ctx.translate(0, -0.8);
+      arch(); ctx.lineWidth = 3.4; ctx.strokeStyle = color; ctx.stroke();
+      arch(); ctx.lineWidth = 1.1; ctx.strokeStyle = "rgba(255, 255, 255, .45)"; ctx.translate(0, -0.9); ctx.stroke();
+      ctx.restore();
+      // Les coutures du matelassé, en travers.
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = "rgba(30, 15, 25, .35)";
       ctx.beginPath();
-      const N = front ? 22 : 11;
+      const N = front ? 9 : 5;
       for (let i = 1; i < N; i += 1) {
         const [x, y] = at(i / N), [x2, y2] = at(i / N + 0.01);
-        const nx = -(y2 - y), ny = x2 - x, l = Math.hypot(nx, ny) || 1;
-        const k = (i % 2 ? 1.2 : -1.2) / l;
-        ctx.moveTo(x - nx * k * 0.4, y - ny * k * 0.4);
-        ctx.lineTo(x + nx * k + 0.4, y + ny * k);
+        const l = Math.hypot(x2 - x, y2 - y) || 1;
+        const nx = -(y2 - y) / l, ny = (x2 - x) / l;
+        ctx.moveTo(x - nx * 2.4, y - ny * 2.4);
+        ctx.lineTo(x + nx * 2.4, y + ny * 2.4);
       }
       ctx.stroke();
       // Les moumoutes.
