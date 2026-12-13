@@ -41,7 +41,7 @@
   // Le Petit gris (9) a de grands yeux tout en haut : son bonnet reste plus haut.
   // ear : de combien les oreillettes et les cache-oreilles s'écartent (vers l'arrière de profil, vers l'extérieur de face)
   // pour ne pas cacher un œil ou l'écran.
-  const FIT = { 4: { cat: true }, 6: { robot: true, ear: -4 }, 7: { cat: true, ear: -3.4 }, 9: { k: 0.74, dy: 1.6, ear: 5.5, muff: { ear: 2.2, y: 13.5, k: 0.76 } } };
+  const FIT = { 4: { cat: true }, 6: { robot: true, ear: -4 }, 7: { cat: true, ear: -3.4 }, 9: { k: 0.74, dy: 1.6, ear: 5.5, muff: { ear: 4.6, y: 9.5, k: 0.8, top: -2.2 } } };
   const EGG_FIT = { k: 0.75, dy: 7 };
   function headFrame(ctx, H, p, draw) {
     const fit = { ...(H.front ? EGG_FIT : null), ...FIT[p], front: Boolean(H.front) };
@@ -538,7 +538,12 @@
       // L'arceau : il suit le haut du crâne d'un peu au-dessus, fin, de la couleur des moumoutes, un reflet dessus.
       const arch = () => {
         ctx.beginPath();
-        if (front) { ctx.moveTo(-mx, my - 6.4); ctx.bezierCurveTo(-mx - 0.4, -6.5, -w * 0.55, -6.2, 0, -6.2); ctx.bezierCurveTo(w * 0.55, -6.2, mx + 0.4, -6.5, mx, my - 6.4); }
+        if (front && mf.top != null) {
+          // Le Petit gris : l'arceau épouse le haut de son crâne large (un quart d'ellipse de chaque côté).
+          const tp = mf.top, yb = my - 6.4, cx = mx - 1.2;
+          ctx.moveTo(-mx, yb); ctx.bezierCurveTo(-cx, yb - (yb - tp) * 0.62, -cx * 0.55, tp, 0, tp);
+          ctx.bezierCurveTo(cx * 0.55, tp, cx, yb - (yb - tp) * 0.62, mx, yb);
+        } else if (front) { ctx.moveTo(-mx, my - 6.4); ctx.bezierCurveTo(-mx - 0.4, -6.5, -w * 0.55, -6.2, 0, -6.2); ctx.bezierCurveTo(w * 0.55, -6.2, mx + 0.4, -6.5, mx, my - 6.4); }
         else { ctx.moveTo(mx, 4); ctx.bezierCurveTo(mx - 1, -2.5, mx + 2.5, -5.5, mx + 7.5, -5.6); }
       };
       ctx.lineCap = "round";
