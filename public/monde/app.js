@@ -2381,6 +2381,7 @@
         shade.globalCompositeOperation = "destination-in";
         shade.drawImage(peopleCtx.canvas, 0, 0);
         shade.globalCompositeOperation = "source-over";
+        if (desktop && !world.lite && !adaptive) window.KafLumieres?.tint(shade,world.map,ratio,crowd.t);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(shade.canvas, 0, 0);
         // Un peu de leur vraie couleur par-dessus : la lumière de la carte ne les éclaire plus, ils

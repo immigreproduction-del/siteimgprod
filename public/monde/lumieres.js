@@ -100,6 +100,24 @@
     }
     c.restore();
   }
+  // Après le masque des premiers plans, ce calque ne contient que les
+  // silhouettes visibles. La lumière se dépose côté lampadaire, une fois
+  // par source même lorsque plusieurs visiteurs se croisent.
+  function tint(c,map,ratio,t){
+    const sources=lamps[map.id];
+    if(!sources)return;
+    const strength=Math.min(1,(.8-WorldSky.state().light)*2);
+    if(strength<=0)return;
+    const time=calm()?0:t;
+    c.save();
+    c.setTransform(ratio,0,0,ratio,0,0);
+    c.globalCompositeOperation="source-atop";
+    for(const [x,y,r,color="#ffbe67",fire] of sources){
+      const flicker=fire?.9+.1*Math.sin(time*8.3):1;
+      glow(c,x,y+r*.53,r*1.14,r*1.51,color,.41*strength*flicker);
+    }
+    c.restore();
+  }
   function finish(c,map,t,crowd,lite,weather){
     if(skip.has(map.id))return;
     const sky=WorldSky.state(),night=1-sky.light;
@@ -167,5 +185,5 @@
     }
     c.restore();
   }
-  window.KafLumieres={ground,finish};
+  window.KafLumieres={ground,finish,tint};
 })();

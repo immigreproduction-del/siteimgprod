@@ -35,6 +35,37 @@
     gare: [[146, 397, 542], [571, 393, 541], [1033, 337, 542]],
     armaville: [[345, 263, 588], [892, 254, 598], [1110, 392, 611]]
   };
+  // Trois petites bandes réfléchies, jamais une copie du décor entier.
+  // La chaussée reste mouillée 55 secondes après les dernières gouttes.
+  function reflections(c,id,t,wet){
+    if(wet<=0 || !c.canvas?.width)return;
+    const ratio=c.getTransform().a;
+    if(!(ratio>0))return;
+    c.save();
+    for(const [x,edge,y] of gutters[id]){
+      const rx=Math.min(1280-x-1,36+wet*31);
+      const h=5+wet*6;
+      c.save();
+      c.translate(x,y);
+      c.beginPath();c.ellipse(0,0,rx,h,0,0,Math.PI*2);c.clip();
+      c.globalAlpha=wet*.34;c.fillStyle="#203867";c.fillRect(-rx,-h,rx*2,h*2);
+      // Une enseigne inversée à la surface de l’eau, avec sa vraie couleur nocturne.
+      c.save();c.scale(1,-1);c.globalAlpha=.54*wet;
+      const depth=Math.min(158,y-edge+58);
+      c.drawImage(c.canvas,(x-rx)*ratio,(y-depth-9)*ratio,rx*2*ratio,depth*ratio,
+        -rx,-h,rx*2,h*2);
+      c.restore();
+      c.globalAlpha=.54*wet;c.lineWidth=1.35;
+      for(let j=0;j<4;j++){
+        const u=Math.sin(t*1.6+j*2+x)*6+(j-2)*rx*.35;
+        const v=(j-1.6)*h*.43;
+        c.strokeStyle=j%3?"#ccedff":"#fff2b0";
+        c.beginPath();c.moveTo(u-13,v);c.lineTo(u+8+j*4,v);c.stroke();
+      }
+      c.restore();
+    }
+    c.restore();
+  }
   function runoff(c,id,t,strength) {
     c.save();
     for(const [x,edge,y] of gutters[id] || []){
@@ -69,6 +100,9 @@
     const gust = 0.5 + 0.5 * Math.sin(t * 0.21 + (slot % 7));
     c.save();
     const active = kind && strength && (slot + kind.length) % 3 !== 0;
+    if(kind==="pluie"&&!lite&&cost<29&&(slot+kind.length)%3!==0){
+      reflections(c,map.id,t,Math.min(1,age/34,(155-age)/62));
+    }
     if (active) {
       const rain = kind === "pluie";
       const snow = kind === "neige";

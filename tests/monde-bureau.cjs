@@ -250,6 +250,7 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
         await run('document.querySelector('+JSON.stringify(selector)+').click()');
         await capture(name+"-"+selector.replace(/[^a-z0-9]/gi,""));
       }
+      if(process.env.KAF_LIGHT==="1")console.log(await run("("+require("./monde-eclairage.cjs").toString()+")()"));
       if(process.env.KAF_BOBINES==="1"){
         for(const step of [1,2]){
           await run("("+require("./monde-bobines.cjs").toString()+")("+step+")");
