@@ -53,5 +53,13 @@ for(const winter of [false,true]){
   start("saloon");cue("piano",p,2);frame();q.tchin=730;finish();
   start("sherif");cue("lettre");frame();cue("portrait",p,q);finish();
   start("armagare");cue("tableau",q);frame();cue("morse");finish();
+  start("pistes");map.sceneChair=()=>({phase:"stop"});set(p,328,428);set(q,419,428);frame();frame(1.7);cue("depart");finish();
+  start("telesiege");p.onSeat=q.onSeat=true;p.sceneRide={up:true,j:21};q.sceneRide={up:true,j:22};gesture(p,0);frame();gesture(q,3);finish();
+  start("station");set(p,1016,533);gesture(p,0);frame();set(p,302,604);set(q,342,604);finish();
+  start("chalet");set(p,317,605,{sit:true});set(q,536,605,{sit:true});finish();
+  start("piste");set(p,311,325,{gear:"ski",vx:210});set(q,377,363,{gear:"luge",vx:228});cue("envol");finish();
+  start("lac");set(p,350,618,{ground:{ice:true},vx:152});frame();set(p,335,618,{vx:-110});frame();map.sceneFishing=()=>true;finish();
+  start("sommet");set(p,510,282);set(q,465,280);cue("vue");gesture(p,7);frame();gesture(q,0);finish();
+  assert.equal(rec.list().length,34);
   console.log(winter?"Noël":"Classique",rec.list().length,"lieux enregistrés");
 }

@@ -741,6 +741,7 @@
     for (const person of crowd) {
       person.onSeat = false;
       const a = seats.get(person.id);
+      if (Maps.desktop) person.sceneRide = a;
       if (!a) continue;
       const since = t - departAt(a.j);
       const span = a.up ? 2 * RIDE + TURN + 1 : RIDE + 1;

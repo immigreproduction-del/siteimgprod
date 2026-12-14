@@ -1034,6 +1034,7 @@
         // Un petit bond dans le siège : l'atterrissage sur l'assise fait s'asseoir (uses).
         Object.assign(b, { vy: -418, vx: 0, ground: null, sit: false, air: 1, jumped: b.time });
         boarding.set(person, t);
+        window.KafRecits?.cue("pistes", "depart", person);
         return;
       }
       case "cabine":
@@ -1574,6 +1575,7 @@
 
   Maps.define({
     id: "pistes",
+    sceneChair: chairAt,
     steps: (b) => (SNOWY.has(b.ground) ? "snow" : null),
     name: "Le Pied des pistes",
     art: {

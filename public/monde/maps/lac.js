@@ -3097,6 +3097,7 @@
 
   Maps.define({
     id: "lac",
+    sceneFishing: id => fishing.has(id),
     name: "Le Lac gelé",
     art: { decor: "/assets/monde/lac/lac.webp?v=1" },
     // Le bout du monde à gauche : le panneau. Rien ne passe (physics.js impose walls à chaque pas, à toute hauteur).
