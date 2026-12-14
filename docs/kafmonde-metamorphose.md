@@ -2,7 +2,7 @@
 
 ## Essayer la refonte sur ce PC
 
-Dans la copie de travail `codex/kafmonde-metamorphose`, ouvrir **Visiter le Kafmonde.cmd**. Le script utilise Node et le binaire Electron du projet voisin. La visite lance le client du jeu, le compte fictif Explorateur et un profil temporaire. Une deuxième fenêtre peut rejoindre la partie sur le même PC. Les achats, les comptes en ligne, les autres joueurs distants et les vidéos en ligne restent indisponibles. Pour conserver un cliché de la visite, utiliser **Exporter PNG** avant de quitter.
+Dans la copie de travail `codex/kafmonde-metamorphose`, ouvrir **Visiter le Kafmonde.cmd**. Le script utilise Node et le binaire Electron du projet voisin. La visite lance le client du jeu, le compte fictif Explorateur et un profil de visite hors ligne. Une deuxième fenêtre peut rejoindre la partie sur le même PC. Les achats, les comptes en ligne, les autres joueurs distants et les vidéos en ligne restent indisponibles. Les découvertes de l’Explorateur et du Compagnon sont conservées séparément dans `%APPDATA%\Kafmonde-visite` sous Windows. La visite ne garde ni photos ni records entre deux lancements. Utiliser **Exporter PNG** avant de quitter.
 
 Voir [les actions des 34 lieux et le bilan des 21 chapitres](kafmonde-bilan.md) et [le plan de départ](kafmonde-engagements.md).
 
@@ -16,7 +16,7 @@ Voir [les actions des 34 lieux et le bilan des 21 chapitres](kafmonde-bilan.md) 
 | Trophée en bas | Dix jeux libres et records personnels |
 | M, E, F8 | Atlas, roue d’actions et interface immersive |
 | F1 ou Ctrl+K | Palette de commandes et accès aux raccourcis |
-| Livre et appareil photo | Carnet d’exploration et galerie |
+| Livre et appareil photo | Carnet d’exploration, indices, titres, sapin interactif de Noël et galerie |
 
 Le menu de visite recharge le lieu sélectionné. Les commandes de saison et de téléportation appartiennent au banc de démonstration. Dans le client normal, le choix de saison existant reste prioritaire.
 
@@ -39,6 +39,12 @@ Le dépôt du site est parti de `c312a4e`, qui inclut `de579d6` et le retrait du
 | 251dd61, 68212a6, ecc1e6d | Groupes, rencontres rares et 34 décorations du carnet |
 | 91b4ada, 3368ba6, 425712b | Exercices dans les cartes, météo, vue de dos et contrôle des tenues |
 | 24cc176, bdb18f1, b83823b | Deux clients locaux, mesures de référence et distinctions du carnet |
+| f0fabcf, 6b3a7fb, 8ad01ed | Décors et animations des 34 étapes, variantes de Noël et bivouac du Sahara |
+| 03f3dd1 | Chenille, cercle et chorégraphie à quatre mesures |
+| fccaa4a, 12424bd | Sauvegarde des découvertes par compte, confirmation et reprise sur erreur |
+| 686a5ca, 0a25b8d | Sapin illustré, guidage, export de la carte de vœux et vérification des titres de Noël |
+| 0e9150e | Indices des 28 titres et affichage facultatif sur la fiche du joueur |
+| a9cf2b7 | Conservation des deux carnets hors ligne entre les visites |
 
 Avant de reprendre, consulter `git status --short --branch` et `git log -5 --oneline` dans chaque dépôt. Le lanceur est un dépôt distinct, branche `codex/kafmonde-ecrans`, commit `028f430`. Son installeur Windows local est dans `dist/preview-1.7.0`. L’exécutable ouvre toujours le site hébergé. La visite ci-dessus permet de voir le jeu de la branche avant publication.
 
@@ -57,6 +63,7 @@ node tests/monde-invitations.test.mjs
 node tests/monde-groupe.test.mjs
 node tests/monde-audio.mjs
 node tests/monde-carnet.test.cjs
+node tests/monde-carnet-compte.test.mjs
 node tests/monde-recits.cjs
 $env:KAF_VISITE = "essai"
 node tests/visite-kafmonde.cjs
@@ -68,16 +75,25 @@ $env:KAF_VIEWS = 'kafville:noel:20:960'
 $env:KAF_INTERACTIONS = '1'
 $env:KAF_CLOTHES = Join-Path $bot 'site/public/monde'
 Start-Process -FilePath $electron -ArgumentList 'tests/monde-bureau.cjs' -Wait -WindowStyle Hidden -PassThru
+Remove-Item Env:KAF_INTERACTIONS
+Remove-Item Env:KAF_CLOTHES
+$env:KAF_VIEWS = 'kafville:noel:20:1280'
+$env:KAF_SAPIN = '1'
+Start-Process -FilePath $electron -ArgumentList 'tests/monde-bureau.cjs' -Wait -WindowStyle Hidden -PassThru
+Remove-Item Env:KAF_SAPIN
+Remove-Item Env:KAF_VIEWS
 ```
 
 - 1 123 itinéraires vérifiés, inertie à 30, 60 et 144 Hz, cache des cartes, gestes à deux clients, consentement et expiration des invitations.
 - 34 décors × deux saisons × jour, crépuscule, nuit et mouvements réduits. Les huit planches et les temps de dessin des calques sont écrits dans le répertoire temporaire Windows. Ces mesures n’incluent ni la totalité du jeu ni la latence réseau.
-- Sept spectacles contrôlés au début, en cours et en fin de séance. Quatre paquets ouverts et quatre doublons refusés en local. Aucun changement de récompense, de Kafpoints ou de code serveur. Les groupes utilisent les messages éphémères existants.
+- Sept spectacles contrôlés au début, en cours et en fin de séance. Quatre paquets ouverts et quatre doublons refusés en local. Les récompenses et Kafpoints des paquets restent identiques. Les groupes utilisent les messages éphémères existants.
 - Dix jeux, dix silhouettes × quatre poses, validation privée du dressing, quatre profils graphiques, son, carnet, trois tailles de photos, filtres et suppression confirmée d’une photo de test.
+- Sapin vide, première décoration, 34 motifs distincts, sélection au clavier, trajet, titres de Noël et carte exportée. La visite automatique teste aussi la récupération des découvertes sans toucher aux fichiers de visite du joueur.
+- Fusion des découvertes sur SQLite et simulation d’une perte de connexion. Sur le client de bureau, le pied du carnet indique l’état de l’envoi au compte. La visite hors ligne utilise sa propre sauvegarde locale.
 - Lanceur Windows compilé avec publication désactivée. Cinq tests de placement via `node --test placement.test.cjs` dans le dépôt du lanceur. Changement de moniteur et réveil simulés côté client.
 
 ## Limites de validation
 
-La version en ligne, Cloudflare, le serveur partagé et les comptes réels n’ont pas été modifiés. La visite à deux exécute deux clients indépendants reliés par un relais local. Les scénarios automatisés utilisent aussi des personnages simulés. Les vérifications sur deux moniteurs physiques, en conditions réseau réelles et sur macOS restent à faire. Le client conserve la compatibilité avec les anciens lanceurs, qui ne proposent pas le changement de moniteur. Les galeries et les records restent locaux. Le client web simple et le mobile ne reçoivent pas l’interface de bureau.
+Les fonctions de sauvegarde du site ont changé uniquement sur la branche locale. La version en ligne, Cloudflare, le relais partagé et les comptes réels n’ont pas été modifiés. Il reste à vérifier la création de la table D1, la reprise sur deux appareils et les coûts avec un environnement de préproduction. La visite à deux exécute deux clients indépendants reliés par un relais local. Les scénarios automatisés utilisent aussi des personnages simulés. Les vérifications sur deux moniteurs physiques, en conditions réseau réelles et sur macOS restent à faire. Le client conserve la compatibilité avec les anciens lanceurs, qui ne proposent pas le changement de moniteur. Les galeries et les records restent locaux. Le client web simple et le mobile ne reçoivent pas l’interface de bureau.
 
 En dehors du Kafmonde, le test historique `tests/app-continuity.test.cjs` attend `immigre-social-shell-v228` et la copie initiale utilise déjà `v252`. Ce décalage connu est indépendant de cette branche.

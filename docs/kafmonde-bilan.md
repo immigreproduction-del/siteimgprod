@@ -10,7 +10,19 @@
 2. À Kafville, utiliser **F3** pour Noël de nuit ou **F4** pour Noël de jour. Comparer avec **F2** et **F6** pour les deux éclairages classiques. Ouvrir l’horloge pour suivre la tournée des sapins.
 3. Rebondir sur le cochon-bouée et regarder le ponton. Appuyer sur **F7** pour faire venir un autre joueur. Alterner les rebonds. Le carnet, onglet **Scènes**, distingue les deux réussites. À Noël, la première réussite d’un lieu donne sa décoration.
 4. Essayer le Koffre. Pendant que le premier joueur actionne la grande pièce avec ↓, placer le second sur la balance. Le menu de visite donne accès aux lieux de départ. **F9** permet au second de rejoindre le premier. Le télésiège se prend à la station ou au pied des pistes.
-5. Ouvrir **M** pour suivre un itinéraire, **E** pour les gestes et **F8** pour profiter du décor. Inviter l’autre joueur à une photo et accepter dans sa fenêtre. Exporter le PNG avant de fermer la visite, qui emploie des profils temporaires.
+5. Ouvrir **M** pour suivre un itinéraire, **E** pour les gestes et **F8** pour profiter du décor. Inviter l’autre joueur à une photo et accepter dans sa fenêtre. Exporter le PNG avant de fermer la visite.
+
+## La tournée de Noël
+
+- Ouvrir le livre puis **Mon sapin**. Une réussite de Noël en solo ou en groupe suffit pour accrocher la décoration du lieu. La seconde variante complète la page **Scènes**. Il y a 34 dessins différents.
+- Cliquer sur une décoration ou se déplacer avec les flèches. **Prochaine décoration** parcourt les lieux qui restent, en commençant par les trajets les plus courts. Le bouton d’itinéraire guide jusqu’à la carte choisie. Sur place, il rend la main au jeu.
+- Dès le premier objet, **Exporter la carte de vœux** crée un PNG de 1 320 × 1 452 avec la collection du moment. Les quatre paquets à retirer aux sapins de la tournée de l’horloge suivent un autre calendrier.
+- À sept décorations, le titre **Allumeur de guirlandes** apparaît dans **Secrets**. À 34, c’est **Étoile du réveillon**. Les 28 titres du carnet ont chacun un indice et une solution à révéler. Choisir un titre obtenu pour le porter à la place du statut durant la session. Le retirer restaure le texte précédent. Saisir un nouveau statut remplace le titre.
+- Lors d’une visite hors ligne, l’Explorateur et le Compagnon conservent leurs découvertes séparément sur ce PC. Les photos, le journal détaillé, les tenues essayées et les records de la visite disparaissent à la fermeture.
+
+## À regarder en mouvement
+
+À Kafville, observer le kiosque et le ponton après un rebond. À la gare, chercher le train miniature. Dans le Koffre, regarder la presse et son inspecteur. Au Sahara, comparer l’éclairage du bivouac en journée et le soir. Pour voir la chorégraphie, inviter le compagnon depuis la photo de groupe, accepter dans sa fenêtre, puis lancer la séquence.
 
 ## Ce que couvrent les 21 chapitres
 
@@ -22,14 +34,14 @@
 | 4 · Lieux | Six fichiers de récits couvrent les 34 lieux du tableau ci-dessous. L’indice sous le nom du lieu permet de choisir entre solo et groupe. |
 | 5 · Lumière | Ombres et éclairages du sol, sources de lumière et effets de premier plan, avec ajustements selon le moment et le lieu. |
 | 6 · Météo | Vent dans le désert, pluie et ruissellements, orage, réactions des personnages et neige saisonnière. |
-| 7 · Noël | Variantes des scènes, quatre sapins, tournée des cadeaux, apparences d’hiver, pages saisonnières et 34 décorations. Les cadeaux gardent leurs conditions habituelles. |
+| 7 · Noël | Variantes des scènes, quatre sapins, tournée des cadeaux, apparences d’hiver, sapin interactif, 34 décorations illustrées et carte de vœux exportable. |
 | 8 · Personnages | Accélération, inertie visuelle, saut, réception, sortie de l’eau, regard et réactions aux intempéries. Les contrôles et les collisions restent ceux du jeu. |
 | 9 · Dressing | Cabine privée, aperçu des dix silhouettes, rotation par glissement, poses, favoris, retour en arrière et validation. Vues de face et de dos en 2D. |
-| 10 · Rencontres | Gestes à deux, invitation, refus et expiration, poignée de main, concert, ola et photo synchronisée. Pour la chenille et le cercle chacun prend sa place librement. Le profil distant utilise la tenue, le statut et la progression disponibles. Les titres locaux des autres joueurs restent privés. |
+| 10 · Rencontres | Invitation, refus et expiration, poignée de main, concert, ola et photo synchronisée. Chenille, cercle et chorégraphie rythment les mouvements des participants sans modifier les collisions. Le profil distant montre le titre si le joueur décide de le porter dans son statut. |
 | 11 · Discussion | Bulles, mentions, réponses, indicateur de saisie et historique indépendant déplaçable. Les grenouilles restent muettes lorsqu’elles parlent. |
 | 12 · Roue | Accès aux expressions, danses, gestes, sons, actions sociales et favoris. |
 | 13 · Photo | Cadrage, zoom, retardateur, poses, cadres, filtres, trois proportions, déclenchement partagé, galerie locale et export PNG individuel. |
-| 14 · Carnet | Journal, régions, bestiaire, personnages, objets, découvertes, scènes, photos et distinctions. Les réussites des scènes sont séparées par compte sur l’appareil. |
+| 14 · Carnet | Journal, régions, bestiaire, personnages, objets, découvertes, scènes, photos et 28 titres avec indices. Les découvertes sont conservées par profil. Voir les modalités de sauvegarde ci-dessous. |
 | 15 · Voyages | Passages selon le lieu et la porte, effets de sable, de neige, d’égout, de Koffre et de musique. À la remontée, un joueur embarque pendant que l’autre attend. La photo du pylône demande deux sièges successifs. |
 | 16 · Son | 34 ambiances, stéréo, pas selon le sol, fondus et six voies de mixage avec réglages mémorisés. |
 | 17 · Événements | Sept spectacles programmés à l’horloge et sept rencontres rares à découvrir dans le monde. |
@@ -85,14 +97,21 @@ Les consignes correspondent au texte des 34 récits programmés. Elles priment p
 - Les essais des récits rejouent les déclencheurs solo et à deux en classique puis à Noël. Ils contrôlent les 136 résultats et les 34 noms de décoration dans Node puis avec le canevas d’Electron et les profils de terrain. Les positions et entrées des deux acteurs sont simulées.
 - La visite de contrôle exécute deux fenêtres du client avec deux profils séparés, un déplacement, une danse, un geste consenti et une photo partagée. Un relais local remplace le serveur. Les refus, départs, expirations et le séquencement de groupe sont aussi testés en mémoire.
 - Les tests du client couvrent dix jeux, dix silhouettes en quatre poses, les panneaux jusqu’à 560 × 420, les quatre profils de rendu, le mixage, le carnet et les trois formats de photo. Les quatre paquets d’hiver ont été ouverts et leurs doublons refusés en local.
-- Le comparateur externe réunit 68 paires de captures à 1 280 × 720, onze vues de détail et huit planches. Les 155 images, les commandes avant/après et les largeurs de 320 et 1 280 pixels ont été contrôlées dans Electron. Les vêtements de la copie de Claude ont été essayés séparément avec `KAF_CLOTHES`. La visite standard utilise les fichiers de la branche.
+- Le comparateur externe regroupe 204 vues des cartes à 1 280 × 720, 15 détails et huit planches. Comparer les 34 lieux dans les deux saisons avec la version de départ ou avec la passe précédente (`4414ebe`). Les 227 images et les commandes ont été vérifiées à 320 et 1 280 pixels de large. Les vêtements de la copie de Claude ont été essayés séparément avec `KAF_CLOTHES`. La visite standard utilise les fichiers de la branche.
+- Les contrôles du sapin couvrent les 34 illustrations, la navigation au clavier, le guidage, l’export dès la première décoration, les doublons et les titres à sept et 34 objets. Les deux profils de la visite ont été testés avec une restauration après effacement du stockage temporaire et un dernier gain au moment de fermer.
 - Les cinq tests de placement du lanceur Windows sont passés. La configuration multimoniteur et la reprise ont été simulées. Il reste à essayer un réveil sur deux écrans physiques et macOS.
 
 ## Coût du jeu à plusieurs
 
 Pour une photo avec quatre clients dans la salle, deux invitations dans un message, une acceptation, un refus et le démarrage, le test local compte quatre envois (380 octets de JSON) et seize réceptions (1 916 octets de JSON, émetteur compris). Le volume dépend des identifiants et de la taille de la salle. Les images restent sur chaque appareil. Ces chiffres excluent le transport, le trafic de présence et les échanges ordinaires de la partie.
 
-La branche de départ ne proposait pas cette invitation de groupe. Aucune mesure de facturation Cloudflare, de latence en ligne ou de persistance sur serveur n’a été effectuée. Le code du serveur et les comptes réels restent inchangés. Le carnet, les records et les photos ne se synchronisent pas entre appareils.
+## Sauvegarde des découvertes
+
+La visite hors ligne conserve deux petits fichiers dans `%APPDATA%\Kafmonde-visite`, un par visiteur. Les progrès sont vérifiés toutes les trois secondes et au départ. Les tests automatiques écrivent dans un répertoire temporaire distinct.
+
+Pour les vrais comptes, la branche modifie localement `functions/api/monde-save.js` et ajoute `functions/api/_monde-carnet.js`. Après publication, la connexion de bureau pourra fusionner les scènes solo et duo de chaque saison, les trois premières visites de chaque lieu, les étapes de Noël, les titres, le bestiaire et certaines découvertes. Deux joueurs connectés au même compte retrouveront leurs progrès communs à la connexion suivante. Les photos, les textes du journal, les statistiques détaillées et les records restent locaux. Le titre porté passe par le statut du joueur et ne certifie pas une réussite côté serveur.
+
+Les essais SQLite vérifient la fusion de deux appareils, les doublons, l’isolation des comptes et la reprise après une erreur. Sur 20 échéances simulées de 30 secondes, trois découvertes ajoutent 162 octets de JSON, un envoi partagé avec le personnage et une requête supplémentaire. La lecture du carnet passe par la requête de connexion existante et ajoute une lecture en base. Ces mesures locales ne chiffrent ni la facture Cloudflare ni la latence en ligne. Aucune publication, aucune migration sur les données réelles et aucun changement du relais en ligne n’ont été effectués.
 
 ## Temps de dessin des décors
 
@@ -100,41 +119,41 @@ Deux exécutions consécutives du banc `tests/monde-rendu.cjs` sous Windows ont 
 
 Pour chaque lieu, le tableau donne la moyenne en millisecondes par image sur huit situations. Chaque saison passe par le jour, le crépuscule, la nuit et le mode de mouvement réduit. Chaque valeur de situation mesure dix dessins après cinq images de chauffe. Le temps porte sur les appels de dessin des calques, hors chargement initial, présentation à l’écran, interface complète et réseau. Ces mesures varient avec la charge du PC et ne permettent pas de déduire le nombre d’images par seconde en jeu.
 
-Sur les 272 situations, la moyenne passe de **1,07 à 1,13 ms**. Le 95ᵉ percentile passe de 2,52 à 2,70 ms. Le Saloon, le Koffre et le Studio ont les plus fortes hausses moyennes dans cette série.
+Sur les 272 situations, la moyenne passe de **1,35 à 1,46 ms**. Le 95ᵉ percentile passe de 3,64 à 3,58 ms. Le Saloon, le Koffre et le Studio ont les plus fortes hausses moyennes dans cette série.
 
 | Lieu | Départ (ms) | Refonte (ms) |
 |---|---:|---:|
-| Kafville | 1,52 | 1,63 |
-| Forêt | 0,65 | 0,74 |
+| Kafville | 1,98 | 2,27 |
+| Forêt | 0,85 | 0,83 |
 | QG | 0,02 | 0,06 |
-| Toits | 0,70 | 0,77 |
-| Gare de Kafville | 2,38 | 2,41 |
-| Supermarché | 1,03 | 1,06 |
-| Kafé | 2,06 | 2,13 |
-| Studio Immigré | 0,38 | 0,54 |
-| Plateau | 2,16 | 2,30 |
-| Kafboîte | 1,12 | 1,17 |
-| Vieille Boîte | 0,30 | 0,39 |
-| Oubliettes | 0,74 | 0,78 |
-| Égouts | 0,81 | 0,87 |
-| Salle du trône | 0,60 | 0,65 |
-| Koffre | 2,36 | 2,55 |
-| Kafkanap | 0,19 | 0,21 |
-| Kafkuisine | 0,07 | 0,09 |
-| Kafsetup | 0,07 | 0,11 |
-| Plage | 1,36 | 1,43 |
-| Oasis | 0,93 | 1,06 |
-| Grand Erg | 0,58 | 0,63 |
-| Sahara | 0,26 | 0,30 |
-| Armadillo | 1,16 | 1,20 |
-| Armadillo centre | 0,56 | 0,56 |
-| Saloon | 2,67 | 2,88 |
-| Bureau du shérif | 0,52 | 0,55 |
-| Gare d’Armadillo | 0,98 | 0,99 |
-| Pied des pistes | 1,13 | 1,19 |
-| Station | 1,29 | 1,31 |
-| Chalet | 1,69 | 1,67 |
-| Pistes | 2,04 | 2,13 |
-| Lac gelé | 2,09 | 2,14 |
-| Sommet | 1,46 | 1,45 |
-| Télésiège | 0,46 | 0,47 |
+| Toits | 0,83 | 0,96 |
+| Gare de Kafville | 2,74 | 2,71 |
+| Supermarché | 1,15 | 1,23 |
+| Kafé | 2,23 | 2,54 |
+| Studio Immigré | 0,43 | 0,75 |
+| Plateau | 3,13 | 3,33 |
+| Kafboîte | 1,65 | 1,75 |
+| Vieille Boîte | 0,44 | 0,66 |
+| Oubliettes | 0,89 | 0,94 |
+| Égouts | 1,18 | 1,09 |
+| Salle du trône | 0,77 | 0,81 |
+| Koffre | 2,72 | 3,08 |
+| Kafkanap | 0,23 | 0,29 |
+| Kafkuisine | 0,11 | 0,15 |
+| Kafsetup | 0,09 | 0,13 |
+| Plage | 1,81 | 1,99 |
+| Oasis | 1,24 | 1,27 |
+| Grand Erg | 0,66 | 0,86 |
+| Sahara | 0,33 | 0,46 |
+| Armadillo | 1,49 | 1,72 |
+| Armadillo centre | 0,66 | 0,71 |
+| Saloon | 3,70 | 4,08 |
+| Bureau du shérif | 0,61 | 0,65 |
+| Gare d’Armadillo | 1,09 | 1,13 |
+| Pied des pistes | 1,48 | 1,44 |
+| Station | 1,50 | 1,50 |
+| Chalet | 1,98 | 1,93 |
+| Pistes | 2,33 | 2,41 |
+| Lac gelé | 2,81 | 3,06 |
+| Sommet | 2,14 | 2,14 |
+| Télésiège | 0,55 | 0,53 |
