@@ -79,7 +79,7 @@
   function safe(value) {
     const node = document.createElement("span");
     node.textContent = String(value ?? "");
-    return node.innerHTML;
+    return node.innerHTML.replaceAll('"',"&quot;");
   }
   function unlockBadges() {
     let changed = false;
@@ -94,7 +94,14 @@
     const unlocked = new Set(state.titles);
     const beastSet = new Set(state.bestiary || []);
     const count = (value) => Number(value || 0).toLocaleString("fr-FR");
-    panel.querySelector(".wc-count").textContent = `${state.places.length} lieux · ${state.titles.length} titres · ${beastSet.size}/${BESTIARY.length} rencontres`;
+    panel.querySelector(".wc-count").textContent = `${state.places.length} lieu${state.places.length>1?"x":""} · ${state.titles.length} titre${state.titles.length>1?"s":""} · ${beastSet.size}/${BESTIARY.length} rencontres`;
+    const progress = panel.querySelector(".wc-progress");
+    const maps=Object.values(window.WorldMaps).filter(map=>map?.id&&map.name);
+    const places=maps.filter(map=>state.visits[map.id]).length;
+    const percent = Math.round(Math.min(1, (places + state.titles.length + beastSet.size) / (maps.length + BADGES.length + BESTIARY.length)) * 100);
+    progress.style.setProperty("--progress", `${percent}%`);
+    progress.querySelector("b").textContent = `${percent}%`;
+    progress.querySelector("small").textContent = places+" / "+maps.length+" lieux visités";
     const totalVisits = Object.values(state.visits || {}).reduce((sum, value) => sum + Number(value || 0), 0);
     panel.querySelector(".wc-stats").innerHTML = [
       [count(totalVisits), "escales", "🧭"], [count(Math.floor(state.distance)), "pas de balade", "👣"],
@@ -107,11 +114,15 @@
       const found = beastSet.has(beast.id);
       return `<article class="wc-beast ${found ? "is-found" : "is-hidden"}"><span class="wc-beast-art">${found ? beast.icon : "?"}</span><b>${found ? safe(beast.name) : "Silhouette inconnue"}</b><small>${found ? "Rencontré · " + safe(beast.map) : safe(beast.hint)}</small></article>`;
     }).join("");
-    panel.querySelector(".wc-memories").innerHTML = SOUVENIRS.map((memory) => {
+    const stamps=maps.map(map=>SOUVENIRS.find(item=>item.id===map.id)||{
+      id:map.id,title:map.name,icon:map.indoor?"🗝️":"🧭",color:map.indoor?"#dfa477":"#66c5ab",
+      text:(state.visits[map.id]||0)>1?count(state.visits[map.id])+" passages":"Première visite"
+    });
+    panel.querySelector(".wc-memories").innerHTML = stamps.map((memory) => {
       const place = state.places.find((item) => item.id === memory.id);
       return `<article class="wc-memory ${place ? "is-found" : "is-locked"}" style="--memory:${memory.color}"><span class="wc-memory-art" data-scene="${memory.id}"><i>${place ? memory.icon : "✦"}</i></span><b>${place ? safe(memory.title) : "Souvenir à trouver"}</b><small>${place ? safe(memory.text) : "Explore un nouveau lieu pour révéler cette illustration."}</small></article>`;
     }).join("");
-    panel.querySelector(".wc-places").textContent = state.places.map((place) => place.name).join(" · ") || "Tes lieux découverts apparaîtront ici.";
+    panel.querySelector(".wc-places").innerHTML = state.places.map((place) => `<button type="button" class="wc-destination" data-destination="${safe(place.id)}"><span>✦</span>${safe(place.name)}<small>Reprendre la route</small></button>`).join("") || `<p class="wc-empty">Ton premier souvenir attend au bout du chemin.</p>`;
     panel.querySelector("footer").textContent = `Record sur place : ${Math.floor(state.longStay / 60)} min · Visites nocturnes : ${count(state.stats?.night || 0)} · Sauvegardé sur cet appareil`;
     if (!panel.querySelector(".wc-tabs [aria-selected=true]")) selectView("journal");
   }
@@ -136,10 +147,18 @@
     panel.hidden = true;
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", "Carnet d’exploration");
-    panel.innerHTML = `<header><div><small>TON HISTOIRE, SUR CET APPAREIL</small><h2>Carnet d’exploration</h2><p class="wc-count"></p></div><button type="button" class="wc-close" aria-label="Fermer">×</button></header><nav class="wc-tabs" aria-label="Pages du carnet"><button type="button" data-view="journal">Journal</button><button type="button" data-view="bestiaire">Bestiaire</button><button type="button" data-view="secrets">Secrets</button><button type="button" data-view="souvenirs">Souvenirs</button></nav><section data-page="journal"><div class="wc-stats"></div><h3>Ton itinéraire</h3><p class="wc-places"></p><h3>Pages gagnées</h3><ul class="wc-list"></ul></section><section data-page="bestiaire" hidden><p class="wc-intro">Quelques habitants se montrent quand tu prends le temps de regarder autour de toi.</p><div class="wc-beasts"></div></section><section data-page="secrets" hidden><p class="wc-intro">Les titres cachés se révèlent au fil de tes habitudes.</p><ul class="wc-secret-list"></ul></section><section data-page="souvenirs" hidden><p class="wc-intro">Des petites cartes postales des lieux où tu t’es arrêté.</p><div class="wc-memories"></div></section><footer>Les découvertes restent sur cet appareil.</footer>`;
+    panel.innerHTML = `<div class="wc-book"><header class="wc-cover"><div class="wc-cover-copy"><small>KAFMONDE · EXPLORATION</small><h2>Mon carnet<br><i>d’aventures</i></h2><p class="wc-count"></p><div class="wc-progress"><span><i></i></span><b>0%</b><small></small></div></div><div class="wc-cover-art" aria-hidden="true"><span>☀</span><i>🏰</i><em>〰〰〰</em></div><button type="button" class="wc-close" aria-label="Fermer le carnet">×</button></header><nav class="wc-tabs" aria-label="Onglets du carnet"><button type="button" data-view="journal" aria-selected="true"><span>01</span>Journal</button><button type="button" data-view="souvenirs"><span>02</span>Souvenirs</button><button type="button" data-view="bestiaire"><span>03</span>Bestiaire</button><button type="button" data-view="secrets"><span>04</span>Secrets</button></nav><div class="wc-spread"><aside class="wc-margin"><span class="wc-stamp">✦</span><p>Chaque détour<br>écrit une page.</p><div class="wc-marginalia">KAFMONDE<br></div></aside><main class="wc-pages"><section data-page="journal"><div class="wc-page-heading"><small>CHAPITRE I · LE CHEMIN</small><h3>Ton voyage</h3><p class="wc-intro">Les traces que tu laisses dans le monde.</p></div><div class="wc-stats"></div><h4>Escales découvertes</h4><div class="wc-places"></div><h4>Badges & petits exploits</h4><ul class="wc-list"></ul></section><section data-page="bestiaire" hidden><div class="wc-page-heading"><small>CHAPITRE II · LES RENCONTRES</small><h3>Le bestiaire</h3><p class="wc-intro">Prends le temps d’observer les habitants discrets.</p></div><div class="wc-beasts"></div></section><section data-page="secrets" hidden><div class="wc-page-heading"><small>CHAPITRE III · LES MYSTÈRES</small><h3>À mots couverts</h3><p class="wc-intro">Les titres secrets se révèlent au fil de tes habitudes.</p></div><ul class="wc-secret-list"></ul><div class="wc-holiday-note"><span>🎄</span><b>Édition des fêtes</b><small>Une visite au chalet pendant Noël réserve une surprise.</small><button type="button" data-destination="chalet">Suivre la piste du chalet ↗</button></div></section><section data-page="souvenirs" hidden><div class="wc-page-heading"><small>CHAPITRE IV · CARTES POSTALES</small><h3>Souvenirs</h3><p class="wc-intro">Tes lieux prennent des couleurs à mesure que tu les explores.</p></div><div class="wc-memories"></div></section></main></div><footer>Un carnet à toi, sauvegardé sur cet appareil.</footer></div>`;
+    const art=panel.querySelector(".wc-cover-art");
+    art.innerHTML='<svg viewBox="0 0 220 165" aria-hidden="true"><g stroke="#45273a" stroke-linejoin="round" stroke-width="3"><path d="M5 160Q40 77 103 107Q183 76 220 159Z" fill="#639668"/><path d="M75 132V58H149V132Z" fill="#f7889e"/><path d="M67 59L112 16L157 59Z" fill="#ce365b"/><path d="M89 36L83 11L102 25L111 4L121 23L143 11L134 36Z" fill="#ffd165"/><path d="M43 69H77V130H43ZM146 69H180V130H146Z" fill="#ffd0b6"/><path d="M35 72L59 32L85 72ZM138 72L163 32L187 72Z" fill="#ea4966"/><circle cx="60" cy="33" r="5" fill="#ffe480"/><circle cx="163" cy="33" r="5" fill="#ffe480"/><path d="M93 131V108A18 18 0 0 1 129 108V131Z" fill="#673359"/><path d="M101 131L51 169H145L119 131" fill="#ffda91"/><path d="M55 86H65V101H55ZM157 86H167V101H157Z" fill="#7d4352"/><circle cx="112" cy="74" r="10" fill="#ffe595"/></g></svg>';
     panel.querySelector(".wc-tabs").addEventListener("click", (event) => {
       const button = event.target.closest("button[data-view]");
       if (button) selectView(button.dataset.view);
+    });
+    panel.addEventListener("click", event => {
+      const destination = event.target.closest("[data-destination]");
+      if (!destination) return;
+      window.WorldRoute?.select(destination.dataset.destination);
+      panel.hidden = backdrop.hidden = true;
     });
     panel.querySelector(".wc-close").addEventListener("click", () => { panel.hidden = backdrop.hidden = true; });
     panel.addEventListener("click", (event) => { if (event.target === panel) panel.hidden = backdrop.hidden = true; });
@@ -148,7 +167,12 @@
     document.addEventListener("keydown", event => {
       if (panel.hidden) return;
       if (event.key === "Escape") panel.hidden = backdrop.hidden = true;
-      if (event.key === "Tab") { event.preventDefault(); panel.querySelector(".wc-close").focus(); }
+      if(event.key==="Tab"){
+        const controls=Array.from(panel.querySelectorAll("button")).filter(b=>b.offsetWidth&&!b.disabled);
+        const index=controls.indexOf(document.activeElement);
+        event.preventDefault();
+        controls[(index+(event.shiftKey?-1:1)+controls.length)%controls.length]?.focus();
+      }
       event.stopPropagation();
     }, true);
   }
@@ -157,6 +181,7 @@
     open() {
       if (!document.documentElement.classList.contains("kafapp")) return false;
       ensurePanel(); render(); panel.hidden = backdrop.hidden = false;
+      panel.scrollTop=0;panel.classList.toggle("wc-winter",window.WorldFete?.season?.()==="noel");
       panel.querySelector(".wc-close").focus();
       return true;
     },

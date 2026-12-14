@@ -1532,6 +1532,184 @@
 
   // ---------- Ce qui bouge ----------
 
+  // La pièce K est au milieu de l'anneau d'un ancien monnayeur. Les anneaux passent derrière la
+  // cascade et la gravure. La frise émaillée suit la face verticale de la passerelle.
+  const mintBands = [
+    { rx: 166, ry: 83, angle: -0.5, pace: 0.26 },
+    { rx: 153, ry: 74, angle: 0.52, pace: -0.19 },
+  ];
+  function royalMint(c, t) {
+    const reduced = window.kafMotionReduced ?? window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const time = reduced ? 0 : t;
+    const winter = window.WorldFete?.season?.() === "noel";
+    const night = 1 - (window.WorldSky?.state?.().light ?? 1);
+    const accent = winter ? "#6ee9b1" : "#75ecff";
+    const pale = winter ? "#eaffdf" : "#e0f9ff";
+    const bronze = winter ? "#ffe09c" : "#f9c781";
+    c.save();
+    c.lineJoin = "round";
+    c.lineCap = "round";
+
+    c.save();
+    c.beginPath();
+    c.rect(710, 155, 401, 276);
+    c.moveTo(COIN.x + 94, COIN.y);
+    c.arc(COIN.x, COIN.y, 94, 0, TAU);
+    c.clip("evenodd");
+    const orbitY = COIN.y - 46;
+    for (const [i, band] of mintBands.entries()) {
+      const { rx, ry, angle, pace } = band;
+      c.beginPath();
+      c.ellipse(COIN.x + 3, orbitY + 4, rx, ry, angle, 0, TAU);
+      c.lineWidth = 12;
+      c.strokeStyle = "#682d55";
+      c.stroke();
+      c.beginPath();
+      c.ellipse(COIN.x, orbitY, rx, ry, angle, 0, TAU);
+      c.lineWidth = 8;
+      c.strokeStyle = bronze;
+      c.stroke();
+      c.lineWidth = 3.5;
+      c.strokeStyle = "#3e375e";
+      c.stroke();
+      for (let j = 0; j < 20; j += 1) {
+        const phase = j * TAU / 20 + time * pace + i * 0.2;
+        const x = Math.cos(phase) * rx;
+        const y = Math.sin(phase) * ry;
+        const dx = x * Math.cos(angle) - y * Math.sin(angle);
+        const dy = x * Math.sin(angle) + y * Math.cos(angle);
+        const lit = j % 4 === 0;
+        c.beginPath();
+        c.arc(COIN.x + dx, orbitY + dy, lit ? 5 : 1.8, 0, TAU);
+        c.fillStyle = lit ? pale : accent;
+        c.fill();
+      }
+    }
+    c.restore();
+
+    mintSeal(c, 605, 221, 52, -0.12, accent, bronze, winter);
+    mintSeal(c, 1256, 223, 53, 0.12, accent, bronze, winter);
+    c.beginPath();
+    c.moveTo(0, 743);
+    c.quadraticCurveTo(404, 751, 838, 746);
+    c.quadraticCurveTo(1293, 742, 1672, 745);
+    c.lineTo(1672, 774);
+    c.quadraticCurveTo(1320, 770, 838, 775);
+    c.quadraticCurveTo(404, 778, 0, 772);
+    c.closePath();
+    const enamel = c.createLinearGradient(0, 742, 0, 777);
+    enamel.addColorStop(0, "#271737");
+    enamel.addColorStop(0.39, winter ? "#2a655d" : "#3e5177");
+    enamel.addColorStop(1, "#291a3c");
+    c.fillStyle = enamel;
+    c.fill();
+    c.lineWidth = 2.4;
+    c.strokeStyle = bronze;
+    c.stroke();
+    for (let i = 0; i < 53; i += 1) {
+      const x = i * 32;
+      const y = 759 + 2.5 * Math.sin(i * 0.14);
+      const major = i % 4 === 0;
+      const r = major ? 9 : 4;
+      c.beginPath();
+      c.moveTo(x - r - 2, y);
+      c.lineTo(x, y - r);
+      c.lineTo(x + r + 2, y);
+      c.lineTo(x, y + r);
+      c.closePath();
+      c.fillStyle = major ? (winter && i % 8 ? "#f1697b" : accent) : "#77566f";
+      c.fill();
+      c.lineWidth = 1.2;
+      c.strokeStyle = major ? bronze : "#b48283";
+      c.stroke();
+      if (major) {
+        const glow = (0.25 + 0.18 * night) * (1 + Math.cos(i * 0.48 - time * 1.25));
+        c.globalAlpha = glow;
+        sparkle(c, x, y, 13, pale);
+        c.globalAlpha = 1;
+      }
+    }
+    c.restore();
+  }
+
+  function mintSeal(c, x, y, r, angle, accent, bronze, winter) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    c.beginPath();
+    c.moveTo(0, -r - 9);
+    c.bezierCurveTo(11, -r + 3, r - 8, -r + 8, r - 5, -r + 20);
+    c.lineTo(r - 8, 13);
+    c.quadraticCurveTo(r - 12, 41, 0, r);
+    c.quadraticCurveTo(-r + 12, 41, -r + 8, 13);
+    c.lineTo(-r + 5, -r + 20);
+    c.bezierCurveTo(-r + 8, -r + 8, -11, -r + 3, 0, -r - 9);
+    c.closePath();
+    const plate = c.createLinearGradient(-r, -r, r, r);
+    plate.addColorStop(0, winter ? "#55a590" : "#5592b2");
+    plate.addColorStop(0.52, winter ? "#275c54" : "#354772");
+    plate.addColorStop(1, "#271a43");
+    c.shadowColor = "rgba(57, 15, 51, .6)";
+    c.shadowOffsetY = 5;
+    c.shadowOffsetX = 3;
+    c.shadowBlur = 3;
+    c.fillStyle = plate;
+    c.fill();
+    c.shadowColor = "transparent";
+    c.lineWidth = 7;
+    c.strokeStyle = "#652a55";
+    c.stroke();
+    c.lineWidth = 3.5;
+    c.strokeStyle = bronze;
+    c.stroke();
+    for (const [bx, by] of [[-32, -26], [32, -26], [0, 37]]) {
+      c.beginPath();
+      c.arc(bx, by, 3.5, 0, TAU);
+      c.fillStyle = bronze;
+      c.fill();
+    }
+    c.strokeStyle = accent;
+    if (winter) {
+      for (let i = 0; i < 6; i += 1) {
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(0, -23);
+        c.moveTo(-6, -20);
+        c.lineTo(0, -14);
+        c.lineTo(6, -20);
+        c.lineWidth = 2.8;
+        c.stroke();
+        c.rotate(TAU / 6);
+      }
+    } else {
+      c.beginPath();
+      c.moveTo(-25, -13);
+      c.lineTo(-13, -4);
+      c.lineTo(0, -25);
+      c.lineTo(13, -4);
+      c.lineTo(25, -13);
+      c.lineTo(19, 13);
+      c.lineTo(-19, 13);
+      c.closePath();
+      c.fillStyle = bronze;
+      c.fill();
+      c.beginPath();
+      c.moveTo(0, -12);
+      c.lineTo(7, -2);
+      c.lineTo(0, 6);
+      c.lineTo(-7, -2);
+      c.closePath();
+      c.fillStyle = accent;
+      c.fill();
+      c.beginPath();
+      c.moveTo(-14, 21);
+      c.lineTo(14, 21);
+      c.lineWidth = 2.5;
+      c.stroke();
+    }
+    c.restore();
+  }
+
   function animate(ctx, t, crowd) {
     watch(t, crowd);
     timedSounds(t);
@@ -1544,6 +1722,7 @@
       banners(c, t);
       flames(c, image, t);
       chandelier(c, t);
+      if (Maps.desktop) royalMint(c, t);
       cascade(c, image, t);
       bigCoin(c, image, t);
       goldSweep(c, image, t);

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 const read = file=>fs.readFileSync(new URL(file,import.meta.url),"utf8");
 const app=read("../public/monde/app.js");
-const server=read("../../online/src/world.js");
+const server=process.env.KAF_ONLINE?fs.readFileSync(process.env.KAF_ONLINE+"/src/world.js","utf8"):read("../../online/src/world.js");
 const start=server.indexOf('if (message?.t === "duo")');
 const end=server.indexOf('if (message?.t === "m")',start);
 assert(start>0 && end>start);

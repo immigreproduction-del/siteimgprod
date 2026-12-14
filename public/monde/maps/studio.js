@@ -339,6 +339,7 @@
     if (leaf === undefined) leaf = readLeaf(image);
     if (bulb === undefined) bulb = readBulb(image);
     onImage(ctx, (c) => {
+      if (Maps.desktop) studioCarpets(c, image);
       posters(c);
       if (leaf) c.drawImage(leaf.canvas, leaf.x, leaf.y, leaf.w, leaf.h);
     });
@@ -1881,7 +1882,192 @@
       sub(c, t);
     });
     veil(ctx, t);
+    if (Maps.desktop && salle()) onImage(ctx, (c) => studioLighting(c, t));
     if (noel) fairyLights(ctx);
+  }
+
+  // Les deux tapis sont tissés comme des vinyles vus de biais. Les motifs et les bords restent au
+  // ras du parquet ; les roues du fauteuil et les pieds des meubles gardent leur silhouette.
+  const VINYL_CARPETS = [
+    { corners: [[303, 799], [826, 799], [857, 851], [255, 851]], x: 553, y: 825, r: 220, height: 25 },
+    { corners: [[1091, 801], [1492, 805], [1428, 850], [1037, 847]], x: 1264, y: 825, r: 157, height: 22 },
+  ];
+  function studioCarpets(c, image) {
+    c.save();
+    c.lineJoin = "round";
+    for (const [i, rug] of VINYL_CARPETS.entries()) {
+      const { corners, x, y, r, height } = rug;
+      const dye = noel ? (i ? "#285756" : "#6e2853") : (i ? "#285265" : "#422a60");
+      const thread = noel ? "#e4bd7e" : (i ? "#83c6bd" : "#c3a0dc");
+      c.beginPath();
+      corners.forEach(([px, py], j) => j ? c.lineTo(px, py) : c.moveTo(px, py));
+      c.closePath();
+      const pile = c.createLinearGradient(0, y - 28, 0, y + 28);
+      pile.addColorStop(0, "#231927");
+      pile.addColorStop(0.43, dye);
+      pile.addColorStop(1, "#39223c");
+      c.fillStyle = pile;
+      c.fill();
+      c.lineWidth = 3.4;
+      c.strokeStyle = "#2e1726";
+      c.stroke();
+      c.lineWidth = 1.4;
+      c.strokeStyle = thread;
+      c.stroke();
+      c.save();
+      c.clip();
+      c.translate(x, y);
+      c.scale(1, height / r);
+      for (let ring = 0; ring < 10; ring += 1) {
+        const radius = r * (0.25 + 0.079 * ring);
+        c.beginPath();
+        c.arc(0, 0, radius, 0, TAU);
+        c.strokeStyle = ring % 3 ? "rgba(255, 225, 238, .17)" : thread;
+        c.lineWidth = ring % 3 ? 2 : 3.7;
+        c.stroke();
+      }
+      c.beginPath();
+      c.arc(0, 0, r * 0.24, 0, TAU);
+      c.fillStyle = noel ? "#a34762" : (i ? "#3d9b96" : "#965699");
+      c.fill();
+      c.lineWidth = 4;
+      c.strokeStyle = thread;
+      c.stroke();
+      c.beginPath();
+      c.arc(0, 0, r * 0.067, 0, TAU);
+      c.fillStyle = "#24192c";
+      c.fill();
+      for (let j = 0; j < 20; j += 1) {
+        const phi = j * TAU / 20;
+        c.beginPath();
+        c.arc(r * 0.86 * Math.cos(phi), r * 0.86 * Math.sin(phi), j % 4 === 0 ? 6 : 3.5, 0, TAU);
+        c.fillStyle = thread;
+        c.fill();
+      }
+      c.restore();
+      for (const [px, py] of [corners[0], corners[1], corners[2], corners[3]]) {
+        const dir = px < x ? 1 : -1;
+        const h = py < y ? 1 : -1;
+        for (let j = 0; j < 3; j += 1) {
+          c.fillStyle = thread;
+          c.fillRect(px + dir * (12 + j * 7) - 1.5, py + h * 5 - 1, 3, 2);
+        }
+      }
+    }
+    c.restore();
+    carpetFeet(c, image);
+  }
+
+  // Sur les deux gravures les pieds sont bleu-noir sur fond bordeaux. On repose seulement leurs
+  // pixels sombres sur le nouveau tissage, sans reprendre le rectangle de l'ancien tapis.
+  const carpetFootwear = new WeakMap();
+  function carpetFeet(c, image) {
+    let pieces = carpetFootwear.get(image);
+    if (!pieces) {
+      pieces = [];
+      for (const rect of [[485, 795, 154, 22], [1274, 795, 85, 24]]) {
+        const piece = cutPiece(image, rect);
+        if (!piece) continue;
+        const g = piece.canvas.getContext("2d");
+        try {
+          const data = g.getImageData(0, 0, piece.canvas.width, piece.canvas.height);
+          const px = data.data;
+          for (let k = 0; k < px.length; k += 4) {
+            const r = px[k], b = px[k + 2];
+            px[k + 3] *= clamp((b + 28 - r) / 18, 0, 1) * clamp((118 - r) / 20, 0, 1);
+          }
+          g.putImageData(data, 0, 0);
+          pieces.push(piece);
+        } catch { /* Un dessin de secours conserve le tapis. */ }
+      }
+      carpetFootwear.set(image, pieces);
+    }
+    pieces.forEach((piece) => drawPiece(c, piece));
+  }
+
+  // Le métal noir et le cuivre restent lisibles même quand la vidéo est éteinte. Les barres de la
+  // régie suivent la lecture, les bandes de la cabine éclairent seulement son encadrement.
+  function studioLighting(c, t) {
+    const reduced = window.kafMotionReduced ?? window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const time = reduced ? 0 : t;
+    const playing = music();
+    const night = 1 - (window.WorldSky?.state?.().light ?? 1);
+    const warm = noel ? "#fa8580" : "#f58ad2";
+    const cool = noel ? "#84e8b3" : "#75dce9";
+    c.save();
+    c.lineJoin = "round";
+    c.lineCap = "round";
+
+    // Le rectangle de la vidéo reste transparent, son cadre se peint uniquement au-delà de son bord.
+    const railX = SCREEN.x - 6;
+    const railY = SCREEN.y - 7;
+    const railW = SCREEN.w + 12;
+    const railH = SCREEN.h + 14;
+    const glass = c.createLinearGradient(railX, railY + railH, railX + railW, railY);
+    glass.addColorStop(0, warm);
+    glass.addColorStop(0.5, "#deb890");
+    glass.addColorStop(1, cool);
+    c.beginPath();
+    c.roundRect(railX, railY, railW, railH, 5);
+    c.lineWidth = 8;
+    c.strokeStyle = "#302331";
+    c.stroke();
+    c.lineWidth = 3;
+    c.strokeStyle = glass;
+    c.stroke();
+
+    c.beginPath();
+    c.roundRect(434, 319, 320, 17, 5);
+    c.fillStyle = "#221925";
+    c.fill();
+    c.lineWidth = 1.6;
+    c.strokeStyle = "#966071";
+    c.stroke();
+    for (let i = 0; i < 38; i += 1) {
+      const x = 444 + i * 8;
+      const envelope = playing ? Math.abs(Math.sin(time * 2.8 + i * 0.65) * Math.cos(time * 1.1 + i * 0.24)) : 0.09;
+      const height = 2 + (9 * envelope);
+      c.fillStyle = i < 11 ? warm : i < 26 ? "#ffe39b" : cool;
+      c.globalAlpha = 0.48 + 0.30 * night + 0.18 * envelope;
+      c.fillRect(x, 331 - height, 5, height);
+    }
+    c.globalAlpha = 1;
+
+    const [x, y, w, h] = BOOTH.glass;
+    const l = x - 14, r = x + w + 14, top = y - 7, b = y + h + 8;
+    // Les raccords et le ruban encastré s'arrêtent aux platines et aux pieds du cadre.
+    for (const [side, color, dir] of [[l, warm, 1], [r, cool, -1]]) {
+      c.beginPath();
+      c.moveTo(side + dir * 62, top);
+      c.lineTo(side + dir * 11, top);
+      c.quadraticCurveTo(side, top, side, top + 11);
+      c.lineTo(side, dir === 1 ? b - 11 : y + 140);
+      if (dir === 1) {
+        c.quadraticCurveTo(side, b, side + 11, b);
+        c.lineTo(side + 80, b);
+      }
+      c.lineWidth = 9;
+      c.strokeStyle = "#291e31";
+      c.stroke();
+      c.lineWidth = 4.5;
+      c.strokeStyle = color;
+      c.globalAlpha = 0.72 + night * 0.19 + (playing ? 0.06 * Math.sin(time * 2.4) : 0);
+      c.stroke();
+      c.lineWidth = 1.4;
+      c.strokeStyle = "#ffe4c1";
+      c.stroke();
+      c.globalAlpha = 1;
+      for (const [px, py] of [[side + dir * 62, top], [side, top + 77]]) {
+        c.beginPath();
+        c.arc(px, py, 5.2, 0, TAU);
+        c.fillStyle = color;
+        c.fill();
+        c.lineWidth = 1.8;
+        c.strokeStyle = "#392336";
+        c.stroke();
+      }
+    }
+    c.restore();
   }
 
   // Dans l'appli, le studio fait un clin d'œil aux bonds sur les enceintes, au frigo et aux visites en duo.

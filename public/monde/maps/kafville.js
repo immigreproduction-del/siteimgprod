@@ -440,15 +440,187 @@
   }
 
   function animateSky(ctx, t) {
-    if (window.WorldLive?.on) searchlights(ctx, t);
+    const reduced = Maps.desktop && (window.kafMotionReduced ?? window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    const skyT = reduced ? 0 : t;
+    const winter = isNoelImage(place());
+    if (Maps.desktop) onImage(ctx, (c) => skyRibbons(c, skyT, winter));
+    if (window.WorldLive?.on) searchlights(ctx, skyT);
     for (const cloud of CLOUDS) {
-      const x = ((cloud.x + t * cloud.speed) % (W + 320)) - 160;
+      const x = ((cloud.x + skyT * cloud.speed) % (W + 320)) - 160;
       Ink.cloud(ctx, x, cloud.y, cloud.s, { seed: cloud.seed, fill: "#fff5fa", dark: "rgba(240, 160, 210, .5)", ink: "rgba(170, 80, 140, .5)" });
+    }
+    if (Maps.desktop) {
+      onImage(ctx, (c) => royalAirship(c, skyT, winter));
+      return;
     }
     // Montgolfière Kafky (le cochon rose) qui traverse lentement.
     const bx = ((t * 9) % (W + 300)) - 150;
     const by = 150 + Math.sin(t * 0.5) * 14;
     pigBalloon(ctx, bx, by, t);
+  }
+
+  // De grands courants de couleur dessinent la route du courrier royal derrière la place.
+  function skyRibbons(c, t, winter) {
+    const night = 1 - (window.WorldSky?.state?.().light ?? 1);
+    const colors = winter ? [[120, 255, 206], [130, 195, 255], [244, 179, 255]]
+      : [[255, 181, 220], [255, 226, 142], [164, 248, 255]];
+    const drift = Math.sin(t * 0.18) * 24;
+    colors.forEach(([r, g, b], i) => {
+      const y = 201 + i * 27 + drift * (i + 1) / 3;
+      const ribbon = c.createLinearGradient(0, y - 150, 0, y + 100);
+      ribbon.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0)`);
+      ribbon.addColorStop(0.54, `rgba(${r}, ${g}, ${b}, ${0.30 + night * 0.35})`);
+      ribbon.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      c.fillStyle = ribbon;
+      c.beginPath();
+      c.moveTo(-20, y + 150);
+      c.bezierCurveTo(339, y + 130, 472, y - 175, 818, y - 114);
+      c.bezierCurveTo(1130, y - 58, 1305, y + 57, 1690, y - 107);
+      c.lineTo(1690, y - 45);
+      c.bezierCurveTo(1280, y + 111, 1103, y + 12, 810, y - 51);
+      c.bezierCurveTo(484, y - 119, 359, y + 192, -20, y + 202);
+      c.fill();
+    });
+    c.save();
+    for (let i = 0; i < 13; i += 1) {
+      const x = 373 + i * 71;
+      const y = 144 - Math.sin(i * 0.46) * 84 + Math.sin(i * 6 + t * 0.34) * 12;
+      c.globalAlpha = 0.27 + night * 0.22 + 0.10 * Math.sin(i * 3 + t * 0.7);
+      sparkle(c, x, y, i % 4 === 0 ? 9 : 4, "#fff5d9");
+    }
+    c.restore();
+  }
+
+  function royalAirship(c, t, winter) {
+    const night = 1 - (window.WorldSky?.state?.().light ?? 1);
+    const brass = winter ? "#ffd78b" : "#ffd16e";
+    const ink = winter ? "#48213a" : "#532654";
+    const rim = (color, width) => {
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.stroke();
+    };
+    c.save();
+    c.translate((winter ? 640 : 588) + Math.sin(t * 0.21) * 20,
+      (winter ? 201 : 195) + Math.sin(t * 0.62) * 8);
+    const size = winter ? 0.72 : 0.80;
+    c.scale(size, size);
+    c.rotate(Math.sin(t * 0.53) * 0.027 - 0.07);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+
+    c.strokeStyle = "#5f3754";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(-62, 33);
+    c.lineTo(-34, 96);
+    c.moveTo(55, 33);
+    c.lineTo(41, 96);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(116, -10);
+    c.quadraticCurveTo(157, -19, 186, -39);
+    c.lineTo(171, -3);
+    c.lineTo(190, 18);
+    c.quadraticCurveTo(144, 16, 114, 30);
+    c.closePath();
+    c.fillStyle = winter ? "#3d9d82" : "#9a62ad";
+    c.fill();
+    rim(ink, 4);
+
+    const envelope = new Path2D();
+    envelope.moveTo(-139, -13);
+    envelope.bezierCurveTo(-145, -87, -77, -112, -5, -110);
+    envelope.bezierCurveTo(79, -117, 139, -81, 141, -25);
+    envelope.bezierCurveTo(145, 30, 94, 64, 15, 64);
+    envelope.bezierCurveTo(-63, 72, -131, 46, -139, -13);
+    envelope.closePath();
+    const shell = c.createLinearGradient(0, -113, 0, 68);
+    shell.addColorStop(0, winter ? "#fff0d6" : "#fff3dd");
+    shell.addColorStop(0.30, winter ? "#ff757d" : "#ffa6d5");
+    shell.addColorStop(0.78, winter ? "#c92d50" : "#c755a3");
+    shell.addColorStop(1, winter ? "#702444" : "#79408f");
+    c.fillStyle = shell;
+    c.fill(envelope);
+    c.save();
+    c.clip(envelope);
+    for (const [left, right, color] of [[-120, -86, "#fff4d7"], [-47, -16, winter ? "#ffc56f" : "#ffe7ab"],
+      [34, 61, winter ? "#ffc56f" : "#eadcff"], [99, 123, "#fff4d7"]]) {
+      c.beginPath();
+      c.moveTo(left, -119);
+      c.bezierCurveTo(left - 33, -50, left - 12, 7, left + 47, 70);
+      c.lineTo(right + 34, 70);
+      c.bezierCurveTo(right - 23, 7, right - 29, -50, right, -119);
+      c.fillStyle = color;
+      c.globalAlpha = 0.66;
+      c.fill();
+      rim("#ac5f8c", 1.7);
+    }
+    c.restore();
+    c.strokeStyle = ink;
+    c.lineWidth = 4;
+    c.stroke(envelope);
+    c.beginPath();
+    c.moveTo(-115, -44);
+    c.bezierCurveTo(-101, -72, -76, -85, -55, -87);
+    rim("#fff2df", 5);
+
+    // Cachet en émail et nacelle ajourée, repris dans les couleurs du château.
+    c.beginPath();
+    c.ellipse(-10, -27, 38, 42, -0.07, 0, TAU);
+    c.fillStyle = winter ? "#397b70" : "#8a437e";
+    c.fill();
+    rim(ink, 4);
+    rim(brass, 2);
+    c.beginPath();
+    c.moveTo(-34, -35);
+    c.lineTo(-20, -27);
+    c.lineTo(-10, -46);
+    c.lineTo(1, -28);
+    c.lineTo(14, -35);
+    c.lineTo(9, -11);
+    c.lineTo(-30, -11);
+    c.closePath();
+    c.fillStyle = brass;
+    c.fill();
+    rim(ink, 2);
+    c.beginPath();
+    c.moveTo(-51, 91);
+    c.quadraticCurveTo(2, 103, 56, 87);
+    c.quadraticCurveTo(49, 125, 19, 129);
+    c.quadraticCurveTo(-43, 134, -51, 91);
+    c.closePath();
+    const hull = c.createLinearGradient(0, 88, 0, 131);
+    hull.addColorStop(0, brass);
+    hull.addColorStop(0.45, "#ce8141");
+    hull.addColorStop(1, "#7b3b57");
+    c.fillStyle = hull;
+    c.fill();
+    rim(ink, 4);
+    for (const x of [-23, 0, 23]) {
+      c.beginPath();
+      c.ellipse(x, 111, 5, 6, 0, 0, TAU);
+      c.fillStyle = night > 0.35 ? "#fff2af" : "#8c4878";
+      c.fill();
+      rim("#6f3a5a", 1.6);
+    }
+    c.beginPath();
+    c.moveTo(-88, -90);
+    c.lineTo(-94, -132);
+    rim(ink, 2.5);
+    c.beginPath();
+    c.moveTo(-94, -131);
+    c.quadraticCurveTo(-77, -138, -51, -127 + Math.sin(t * 3) * 4);
+    c.lineTo(-67, -116);
+    c.quadraticCurveTo(-79, -119, -92, -113);
+    c.closePath();
+    c.fillStyle = winter ? "#f2566c" : "#ff72b1";
+    c.fill();
+    rim(ink, 2);
+    c.globalAlpha = 0.58 + 0.2 * Math.sin(t * 1.1);
+    sparkle(c, -109, -43, 12, "#fffae5");
+    sparkle(c, 71, -70, 8, "#fffae5");
+    c.restore();
   }
 
   function pigBalloon(ctx, x, y, t) {
