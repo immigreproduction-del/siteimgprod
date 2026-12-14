@@ -28,6 +28,28 @@
   let cost = 0;
   let previous = 0,lastThunder = -1;
   const puddles = new WeakMap();
+  // Gouttières, bord des stores et fin de la chute sur le sol de chaque façade.
+  const gutters = {
+    kafville: [[239, 215, 447], [1104, 449, 523], [1240, 445, 516]],
+    plage: [[113, 419, 529], [317, 419, 531], [1163, 252, 391]],
+    gare: [[146, 397, 542], [571, 393, 541], [1033, 337, 542]],
+    armaville: [[345, 263, 588], [892, 254, 598], [1110, 392, 611]]
+  };
+  function runoff(c,id,t,strength) {
+    c.save();
+    for(const [x,edge,y] of gutters[id] || []){
+      c.globalAlpha=.35*strength;c.fillStyle="#629dd9";
+      c.beginPath();c.ellipse(x,y,38,5,0,0,Math.PI*2);c.fill();
+      for(let j=0;j<3;j++){
+        const d=fract(t*1.35+x*.027+j/3),px=x+4*j-3,py=edge+(y-edge)*d*d;
+        c.globalAlpha=strength*.7;c.strokeStyle="#d8f6ff";c.lineWidth=1.5;
+        c.beginPath();c.moveTo(px,py);c.lineTo(px+1,py-4-d*8);c.stroke();
+        c.globalAlpha=strength*(1-d)*.75;
+        c.beginPath();c.ellipse(px,y,2+d*23,1+d*3,0,0,Math.PI*2);c.stroke();
+      }
+    }
+    c.restore();
+  }
   const fract = n => n - Math.floor(n);
   function draw(c, map, t, crowd, lite) {
     if (motionReduced()) return;
@@ -62,7 +84,8 @@
       for (let i = 0; i < (fog ? 9 : count); i++) {
         const p = grains[i];
         const speed = rain ? 530 : snow ? 50 : 2;
-        const x = (p.x + t * (fog ? 12 : sand ? 240 : wind ? 300 + gust * 230 : 90) * p.speed) % 1400 - 60;
+        const drift = fog ? 12 : sand ? (map.id === "sahara" ? -240 : 240) : wind ? 300 + gust * 230 : 90;
+        const x = fract((p.x + t * drift * p.speed) / 1400) * 1400 - 60;
         const y = (p.y + t * speed * p.speed) % 740 - 10;
         if (fog) {
           const layer = i % 3;
@@ -102,6 +125,15 @@
         }
       }
       if (rain) {
+        runoff(c,map.id,t,strength);
+        if(map.id==="plage" && age>26 && age<74){
+          c.save();
+          const overcast=c.createLinearGradient(0,0,0,400);
+          overcast.addColorStop(0,"#282046");overcast.addColorStop(1,"#28204600");
+          c.globalAlpha=.48*Math.sin((age-26)*Math.PI/48);
+          c.fillStyle=overcast;c.fillRect(0,0,1280,400);
+          c.restore();
+        }
         let floor = puddles.get(map);
         if (floor === undefined) {
           floor = map.surfaces?.find(s => s.solid && s.x2 - s.x1 > 500 && s.y1 === s.y2) || null;

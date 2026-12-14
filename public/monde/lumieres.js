@@ -14,6 +14,10 @@
     saloon:[[413,435,96],[690,345,120],[1126,325,86]],
     armagare:[[229,356,166],[692,414,122]],
     armaville:[[562,397,136],[819,405,109]],
+    armadillo:[[351,348,97],[769,436,134]],sherif:[[627,174,172],[185,362,105]],
+    trone:[[699,308,148],[923,419,121]],qg:[[384,374,130],[855,452,113]],
+    plateau:[[640,279,171,"#fbd056"],[228,385,132,"#e689ff"],[1077,385,132,"#82bbee"]],
+    supermarche:[[186,188,153],[674,159,153],[1061,194,163]],
     chalet:[[1009,473,203,"#ff823d",1],[497,419,148]],
     pistes:[[624,384,146],[916,411,161]],station:[[492,411,187],[160,425,131]],
     lac:[[927,503,170],[727,536,117]],
@@ -113,6 +117,16 @@
         const pulse=fire?1+.12*Math.sin(time*7)+.08*Math.sin(time*11.3):1;
         glow(c,x,y,r*pulse,r,color,intensity*pulse);
         if(!lite)glow(c,x,y+r*.48,r*.6,r*.92,color,intensity*.38);
+      }
+    }
+    if(!lite&&(map.id==="boite"||map.id==="vieilleboite"||map.id==="plateau")){
+      // Le halo suit les danseurs. Une seule passe par avatar, sans lecture des pixels.
+      for(const p of crowd){
+        if(!p.body?.dance||p.vanish)continue;
+        const x=p.body.x+(p.offsetX||0),y=p.body.y+(p.offsetY||0);
+        const hue=Math.sin(x*.007+time*2.7)>0?"#fa54bc":"#58dfff";
+        glow(c,x,y-28,41,65,hue,.21+.06*Math.sin(time*5));
+        glow(c,x,y+2,61,9,hue,.34);
       }
     }
     if(!lite&&weather&&!quiet){
