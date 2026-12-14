@@ -411,6 +411,7 @@
         say(key, x, head, pick(["Ça grince.", "Le serpent te regarde.", "Médecine. En théorie."], person, t), t, { dur: 2 });
         return;
       case "citerne": {
+        window.KafRecits?.cue("armadillo", "eau", person);
         fx.drip = t;
         sfx("splash", 1170, 640, 0.5);
         puff("drop", 1170, 600, t, { n: 8, spread: 16, up: -40, r: 3, life: 0.8 });

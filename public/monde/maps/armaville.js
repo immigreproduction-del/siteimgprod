@@ -656,6 +656,7 @@
       // Se frotter aux battants les fait bouger, une fois par passage.
       const near = body.aisle && x > 945 && x < 1080 && lane < DOORWAY.back + 8;
       if (near && !nearDoor.get(person.id)) {
+        window.KafRecits?.cue("armaville", "porte", person);
         swings.near = t;
         // Les battants répondent plus franchement à une arrivée lancée qu'à un pas tranquille.
         if (window.WorldMaps.desktop) swings.nearPower = 0.42 + Math.min(0.42, Math.hypot(body.vx, body.vy) / 420);

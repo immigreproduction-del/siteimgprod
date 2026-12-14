@@ -828,6 +828,7 @@
     Object.assign(body, { sit: true, aisle: false, climb: false, hop: false, ground: stool, x, y, prevX: x, prevY: y, vx: 0, vy: 0, d: -1 });
     sfx("thunk", 268, 748, 0.3);
     playTune(song.n, t, song.left);
+    window.KafRecits?.cue("saloon", "piano", person, song.n);
   }
   function setSong(s, at, quiet) {
     if (!Number.isInteger(s?.n) || s.n < 0 || s.n >= 3 || !Number.isFinite(at)) return;

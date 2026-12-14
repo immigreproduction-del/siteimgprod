@@ -713,9 +713,12 @@
         if (boss?.seated && !boss.asleep) say("sherif-pnj", 408, 520, pick(window.WorldMaps.noel(["Qui touche à ma grille ?", "C'est pas une porte de saloon.", "Tu entres, tu restes. C'est le principe."], ["Qui touche à ma grille ? Elle a une guirlande.", "C'est pas une porte de saloon. Ni une cheminée.", "Tu entres, tu restes. Même pour le réveillon."]), person, t), t, { dur: 2.2 });
         return;
       case "lettres":
+        window.KafRecits?.cue("sherif", "lettre", person);
         openPaper(person, LETTERS, 0);
         return;
       case "avis":
+        window.KafRecits?.cue("sherif", "portrait", person,
+          crowd.find(p => p !== person && p.player && p.body.aisle && inCellLane(p.body.x / K, laneOf(p.body) / K)));
         openPaper(person, POSTERS, spot.page);
         return;
       case "barreaux":

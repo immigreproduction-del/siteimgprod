@@ -736,6 +736,7 @@
     switch (spot.id) {
       case "tableau": {
         kick("tableau", t);
+        window.KafRecits?.cue("armagare", "tableau", person);
         sfx("clac", 565, 560, 0.4);
         const left = nextDeparture(t, HOME) - t;
         const text = train?.to === "gare" && train.state === "quai" && train.phase < T.close ? "Le train est à quai. Il part à " + hhmm(train.departure) + ". Monte !"
@@ -755,6 +756,7 @@
       case "fenetre":
         if (asleep("telegraphiste", t)) { tell("fenetreNuit"); break; }
         kick("morse", t);
+        window.KafRecits?.cue("armagare", "morse", person);
         if (window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - x) < 110 && Math.abs(p.body.y / K - person.body.y / K) < 110).length > 1) {
           say(key, x, y, "Deux témoins du morse. Aucun ne sait le lire.", t, { dur: 2.4 });
         } else tell("fenetre");
