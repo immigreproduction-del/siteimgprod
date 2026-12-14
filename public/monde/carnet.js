@@ -23,10 +23,11 @@
     { id: "grand-tour", title: "Touriste professionnel", note: "Découvrir les cinq régions du Kafmonde.", test: (s) => Object.keys(REGIONS).every((region) => (REGIONS[region] || []).some((id) => (s.visits || {})[id])) },
     { id: "promeneur", title: "Promeneur", note: "Faire 2 000 pas dans le monde.", test: (s) => s.distance >= 2000 },
     { id: "habitant", title: "Du coin", note: "Passer dix minutes dans un même lieu.", test: (s) => s.longStay >= 600 },
-    { id: "encore-toi", title: "Encore toi ?", note: "Revenir trois fois dans un refuge animalier.", test: (s) => BESTIARY.some(entry => s.bestiary?.includes(entry.id) && s.visits?.[entry.map] >= 3) },
+    { id: "encore-toi", title: "Un visage familier", note: "Revenir trois fois dans un refuge animalier.", test: (s) => BESTIARY.some(entry => s.bestiary?.includes(entry.id) && s.visits?.[entry.map] >= 3) },
     { id: "menagerie", title: "Petit naturaliste", note: "Rencontrer toutes les créatures du carnet.", test: (s) => (s.bestiary || []).length >= BESTIARY.length },
     { id: "bien-emmitoufle", title: "Frileux mais prévoyant", note: "Porter une tenue d’hiver complète au sommet.", test: s => s.secrets?.tenueSommet },
     { id: "vacances-en-doudoune", title: "Vacances en doudoune", note: "Se baigner avec une tenue d’hiver au bord de la plage.", test: s => s.secrets?.tenuePlage },
+    { id: "sav", title: "Service après-vente", note: "Actionner deux installations différentes du Koffre avec ↓.", test: s => new Set(s.machines || []).size >= 2 },
     { id: "inspecteur-royal", title: "Inspecteur royal", note: "Essayer trois installations différentes du Koffre.", test: s => (s.machines || []).length >= 3 },
     { id: "comptable-du-roi", title: "Comptable du roi", note: "Inspecter cinq installations du Koffre.", test: s => (s.machines || []).length >= 5 },
   ];
