@@ -12,8 +12,9 @@ app.commandLine.appendSwitch("disable-background-networking");
 app.commandLine.appendSwitch("force-device-scale-factor","1");
 app.on("window-all-closed",()=>{});
 function fixture(visit){
+  const companion = visit && new URLSearchParams(location.search).get("visiteur") === "compagnon";
   const date = new Date();
-  if(!visit||!localStorage.getItem("monde-look"))localStorage.setItem("monde-look",JSON.stringify({v:2,c:3,e:0,h:0}));
+  if(!visit||!localStorage.getItem("monde-look"))localStorage.setItem("monde-look",JSON.stringify({v:2,c:companion?6:3,e:0,h:0}));
   for (const key of ["monde-tuto-v1","monde-help-seen"]) localStorage.setItem(key,"1");
   localStorage.setItem("kafmonde-noel-bienvenue",(date.getFullYear() - (date.getMonth()===0?1:0))+"-2");
   window.kafmondeApp = {frameless:!visit};
@@ -25,7 +26,20 @@ function fixture(visit){
   }
   if(visit)document.title="Kafmonde • Visite hors ligne";
   window.ImmigreOnline = {
-    open(_,cb){
+    open(route,cb){
+      const relay = visit && window.KafVisiteTransport;
+      if (relay && route.startsWith("/world/")) {
+        let online = false;
+        const key = relay.open(route, (kind, value) => {
+          if (kind === "status") { online = value === "online"; cb.onStatus(value); }
+          else if (kind === "message") cb.onMessage(value);
+        });
+        return {
+          get online() { return online; },
+          send(message) { return online && message.t !== "sort" && relay.send(key, message); },
+          close() { online = false; relay.close(key); },
+        };
+      }
       const timer=setTimeout(()=>{
         cb.onStatus("online");
         cb.onMessage({t:"welcome",me:{id:"test-local",name:"Explorateur",xp:236},people:[],history:[],now:Date.now()});
@@ -61,40 +75,126 @@ const server=http.createServer((req,res)=>{
 app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
   console.log(out);
   const base="http://127.0.0.1:"+server.address().port+"/";
-  const win=new BrowserWindow({width:1280,height:720,useContentSize:true,minWidth:preview?920:0,minHeight:preview?540:0,show:false,frame:preview,webPreferences:{backgroundThrottling:false,offscreen:!preview||smoke}});
+  const visitOptions = (slot) => ({
+    backgroundThrottling: false, offscreen: smoke, partition: "kaf-visite-" + slot,
+    preload: path.join(__dirname, "monde-visite-preload.cjs"),
+  });
+  const win = new BrowserWindow({
+    width: 1280, height: 720, useContentSize: true, minWidth: preview ? 920 : 0, minHeight: preview ? 540 : 0,
+    show: false, frame: preview, webPreferences: preview ? visitOptions("principale") : { backgroundThrottling: false, offscreen: true },
+  });
   const wc=win.webContents, run=code=>wc.executeJavaScript(code);
   const errors=[];
-  wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(base)&&!d.url.startsWith("data:")&&!d.url.startsWith("blob:")}));
-  wc.setWindowOpenHandler(()=>({action:"deny"}));
-  if(preview){
-    const {Menu}=require("electron");
-    const load=(map,season,hour)=>win.loadURL(base+"monde/?appli&carte="+encodeURIComponent(map)+"&fete="+season+"&heure="+hour);
-    try{
-      await load("kafville","normal",13);
-      const maps=await run("Object.values(WorldMaps).filter(m=>m.id&&!m.trip).map(m=>[m.id,m.name])");
-      const here=()=>run('window.KafAgenda?.here?.()||new URLSearchParams(location.search).get("carte")').catch(()=>"kafville");
-      let season="normal",hour=13;
-      const change=async(s,h)=>{season=s;hour=h;return load(await here(),s,h)};
-      const menu=Menu.buildFromTemplate([
-        {label:"Visite hors ligne",submenu:[
-          {label:"Jour",accelerator:"F2",click:()=>change("normal",13)},
-          {label:"Noël • nuit",accelerator:"F3",click:()=>change("noel",20)},
-          {label:"Noël • jour",accelerator:"F4",click:()=>change("noel",13)},
-          {label:"Nuit",accelerator:"F6",click:()=>change("normal",23)},
-          {type:"separator"},{label:"Fermer",role:"close"}]},
-        {label:"Aller directement à…",submenu:maps.map(([id,label])=>({label,click:()=>load(id,season,hour)}))},
-        {label:"Affichage",submenu:[{label:"Plein écran",role:"togglefullscreen"},{label:"Recharger",role:"reload"}]}
+  const guard = (contents) => {
+    contents.session.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !d.url.startsWith(base) && !d.url.startsWith("data:") && !d.url.startsWith("blob:") }));
+    contents.setWindowOpenHandler(() => ({ action: "deny" }));
+    if (preview) contents.on("will-navigate", (event, url) => { if (!url.startsWith(base)) event.preventDefault(); });
+  };
+  guard(wc);
+  if (preview) {
+    const { Menu, screen } = require("electron");
+    const { createVisitRelay } = require("./monde-visite-relais.cjs");
+    const relay = createVisitRelay(base);
+    let companion = null, opening = null;
+    relay.register(wc, "principale");
+
+    const destination = (target) => new URL(target.webContents.getURL() || base).searchParams;
+    const here = (target) => target.webContents.executeJavaScript(
+      'window.KafAgenda?.here?.() || new URLSearchParams(location.search).get("carte") || "kafville"'
+    ).catch(() => "kafville");
+    const load = (target, map, season, hour) => {
+      const query = new URLSearchParams({
+        appli: "", carte: map, fete: season, heure: hour,
+        visiteur: target === win ? "principale" : "compagnon",
+      });
+      return target.loadURL(base + "monde/?" + query);
+    };
+    const travel = (target, map) => {
+      const view = destination(target);
+      return load(target, map, view.get("fete") || "normal", view.get("heure") || "13");
+    };
+    const change = async (target, season, hour) => load(target, await here(target), season, hour);
+    const follow = async () => {
+      if (!companion) return openCompanion();
+      if (opening) await opening;
+      if (!companion || win.isDestroyed()) return null;
+      const view = destination(win);
+      await load(companion, await here(win), view.get("fete") || "normal", view.get("heure") || "13");
+      if (!smoke) companion.show();
+      return companion;
+    };
+    const openCompanion = async () => {
+      if (opening) return opening;
+      if (companion && !companion.isDestroyed()) {
+        if (!smoke) companion.show();
+        return companion;
+      }
+      const area = screen.getDisplayMatching(win.getBounds()).workArea;
+      const width = Math.min(1100, area.width), height = Math.min(620, area.height);
+      const target = new BrowserWindow({
+        width, height, minWidth: 920, minHeight: 540,
+        x: Math.max(area.x, Math.min(win.getBounds().x + 124, area.x + area.width - width)),
+        y: Math.max(area.y, Math.min(win.getBounds().y + 60, area.y + area.height - height)),
+        show: false, frame: true, webPreferences: visitOptions("compagnon"),
+      });
+      companion = target;
+      guard(target.webContents);
+      relay.register(target.webContents, "compagnon");
+      target.once("closed", () => { if (companion === target) companion = null; });
+      const view = destination(win);
+      opening = here(win).then(map => load(target, map, view.get("fete") || "normal", view.get("heure") || "13"))
+        .then(() => { if (!smoke) target.show(); return target; })
+        .catch(error => { if (!target.isDestroyed()) target.destroy(); throw error; })
+        .finally(() => { opening = null; });
+      return opening;
+    };
+    const focused = (target) => target === companion ? companion : win;
+    const menuAction = (work) => (_item, target) => {
+      Promise.resolve(work(focused(target))).catch(error => console.error("Visite hors ligne", error));
+    };
+    win.once("closed", () => {
+      if (companion && !companion.isDestroyed()) companion.destroy();
+      relay.dispose();
+      server.close();
+      app.quit();
+    });
+    try {
+      await load(win, "kafville", "normal", 13);
+      const maps = await run("Object.values(WorldMaps).filter(m=>m.id&&!m.trip).map(m=>[m.id,m.name])");
+      const menu = Menu.buildFromTemplate([
+        { label: "Visite hors ligne", submenu: [
+          { label: "Jour", accelerator: "F2", click: menuAction(target => change(target, "normal", 13)) },
+          { label: "Noël • nuit", accelerator: "F3", click: menuAction(target => change(target, "noel", 20)) },
+          { label: "Noël • jour", accelerator: "F4", click: menuAction(target => change(target, "noel", 13)) },
+          { label: "Nuit", accelerator: "F6", click: menuAction(target => change(target, "normal", 23)) },
+          { type: "separator" },
+          { id: "visite-compagnon", label: "Ouvrir la deuxième fenêtre", accelerator: "F7", click: menuAction(openCompanion) },
+          { id: "visite-suivi", label: "Rejoindre la fenêtre principale", accelerator: "F9", click: menuAction(follow) },
+          { label: "Fermer la deuxième fenêtre", click: () => companion?.close() },
+          { type: "separator" },
+          { label: "Fermer cette fenêtre", role: "close" },
+        ] },
+        { label: "Aller directement à…", submenu: maps.map(([id, label]) => ({ label, click: menuAction(target => travel(target, id)) })) },
+        { label: "Affichage", submenu: [{ label: "Plein écran", role: "togglefullscreen" }, { label: "Recharger", role: "reload" }] },
       ]);
       Menu.setApplicationMenu(menu);
-      win.on("closed",()=>{server.close();app.quit()});
-      if(!smoke){win.show();return}
-      await change("noel",20);
-      await wait(2300);
-      assert.equal(await run('WorldFete.season()'),"noel");
-      assert.equal(await run('!!document.querySelector("#kmGames")'),true);
-      console.log("Visite hors ligne, changement de saison et menu",maps.length);
-      win.close();return;
-    }catch(e){console.error(e);app.exit(1);return}
+      if (!smoke) { win.show(); return; }
+      assert.equal(menu.getMenuItemById("visite-compagnon").accelerator, "F7");
+      assert.equal(menu.getMenuItemById("visite-suivi").accelerator, "F9");
+      const second = await openCompanion();
+      await require("./monde-visite-essai.cjs")({ win, second, follow, load });
+      assert.equal(await run('!!document.querySelector("#kmGames")'), true);
+      console.log("Visite hors ligne à deux, changement de saison et menu", maps.length);
+      const closed = new Promise(resolve => win.once("closed", resolve));
+      win.close();
+      await closed;
+      assert.equal(second.isDestroyed(), true, "La fermeture principale ferme aussi le compagnon");
+      return;
+    } catch (error) {
+      console.error(error);
+      app.exit(1);
+      return;
+    }
   }
   wc.on("console-message",d=>{if(d.level==="error" && !d.message.startsWith("Failed to load resource")) errors.push([d.message,d.sourceId,d.lineNumber])});
   const capture=async name=>{
