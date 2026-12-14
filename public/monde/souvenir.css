@@ -47,3 +47,29 @@ html.souvenir-open #monde > :not(.monde-stage), html.souvenir-open #mondeStage >
 }
 @media (max-width: 400px) { .souvenir-meta { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .souvenir-veil, .souvenir-dialog { animation-duration: .01ms; } .souvenir-dialog * { transition-duration: .01ms!important; } }
+
+/* Formats, galerie locale et pseudos optionnels de l’appareil photo. */
+.souvenir-formats { display:flex; flex-wrap:wrap; gap:6px; }
+.souvenir-formats button[aria-pressed="true"] { border-color:#f3cf75!important; background:#f3cf7528!important; color:#ffe8a8!important; }
+.souvenir-gallery { grid-column:1/-1; min-height:0; max-height:62vh; overflow:auto; padding:16px; border:1px solid var(--sv-line); border-radius:14px; background:#120e1c; }
+.souvenir-dialog[data-gallery="true"] > :not(header):not(.souvenir-gallery) { display:none!important; }
+.souvenir-dialog[data-gallery="true"] .souvenir-gallery { display:block; }
+.souvenir-gallery-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin-bottom:13px; }
+.souvenir-gallery-head h3 { flex:1 0 100%; margin:0; color:#f0e5ff; font-size:17px; }
+.souvenir-gallery-head>div { display:flex; flex-wrap:wrap; gap:9px; }
+.souvenir-gallery-head label { display:grid; gap:3px; color:var(--sv-muted); font-size:10px; }
+.souvenir-gallery-head select,.souvenir-gallery-head input { min-height:30px; padding:4px 8px; border:1px solid var(--sv-line); border-radius:7px; background:#241d31; color:var(--sv-ink); color-scheme:dark; font:inherit; }
+.souvenir-gallery-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; }
+.souvenir-gallery-card { min-width:0; padding:8px; border:1px solid var(--sv-line); border-radius:10px; background:#211a2d; }
+.souvenir-gallery-card img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:6px; background:#100c19; }
+.souvenir-gallery-card p { margin:7px 0; overflow:hidden; color:#dfd3f0; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.souvenir-gallery-card>div { display:flex; gap:6px; }
+.souvenir-gallery-card button { flex:1; min-height:29px!important; padding:4px 6px!important; font-size:10px!important; }
+.souvenir-gallery-empty { grid-column:1/-1; color:var(--sv-muted); font-size:12px; }
+.souvenir-people-list { display:flex; flex-wrap:wrap; gap:6px 12px; }
+.souvenir-people-list label { display:flex; align-items:center; gap:5px; color:#e4d8f6; font-size:11px; cursor:pointer; }
+.souvenir-people-list input { accent-color:#f3cf75; }
+.souvenir-people-list small { color:var(--sv-muted); }
+.souvenir-dialog .souvenir-gallery-open { align-self:center; min-height:32px!important; margin-left:auto; }
+.souvenir-dialog .souvenir-gallery-back { min-height:28px!important; padding:4px 8px!important; font-size:10px!important; }
+@media(max-width:760px){.souvenir-gallery{max-height:58vh;padding:10px}.souvenir-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.souvenir-dialog .souvenir-gallery-open{margin-left:0}}

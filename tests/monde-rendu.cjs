@@ -78,6 +78,7 @@ async function render(night){
         ctx.reset();ctx.drawImage(layers[0],0,0);map.animateSky?.(ctx,t);
         ctx.drawImage(layers[1],0,0);map.animate?.(ctx,t,crowd);
         WorldNoel.back(ctx,t,performance.now(),map.id,map,crowd);
+        KafLumieres.ground(ctx,map,t,crowd,false);
         KafScenes.draw(ctx,map,t,crowd,false);
         ctx.drawImage(layers[2],0,0);map.animateFront?.(ctx,t,crowd);
         if(!map.indoor){
@@ -87,6 +88,7 @@ async function render(night){
           WorldSky.backdrop(ctx,t,map.sky);
         }
         WorldEscales.draw(ctx,map,t,crowd,false);
+        KafLumieres.finish(ctx,map,t,crowd,false,true);
       }
       timings.push([map.id,(performance.now()-start)/10]);
       if(map.id==="kafville"){

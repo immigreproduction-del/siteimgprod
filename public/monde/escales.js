@@ -26,7 +26,7 @@
   row.append("Météo du monde", enabled);
   document.getElementById("mondeSound").append(row);
   let cost = 0;
-  let previous = 0;
+  let previous = 0,lastThunder = -1;
   const wet = new WeakMap();
   const puddles = new WeakMap();
   const fract = n => n - Math.floor(n);
@@ -128,6 +128,13 @@
           }
         }
         // L'orage reste au large : double éclair bref, partagé par l'horloge, sans flash plein écran.
+        if(map.id==="plage"&&age>=48.3&&age<49.3&&lastThunder!==slot&&!document.hidden){
+          lastThunder=slot;
+          window.WorldSound?.play("thunder",{x:1060,vol:.68});
+          for(const person of crowd)if(person.anim&&person.body?.ground&&!person.body.dance&&!person.gesture){
+            person.anim.reaction={kind:"notice",at:frame,until:frame+850,face:person.body.x<1060?1:-1};
+          }
+        }
         if (map.id === "plage" && age >= 46 && age < 47) {
           const storm = age - 46;
           const flash = storm < 0.12 ? 0.82 : storm > 0.2 && storm < 0.34 ? 0.56 : 0;
@@ -195,6 +202,7 @@
     if (pair.includes("coffre")) return "vault";
     if (pair.includes("egouts") || pair.includes("oubliettes")) return "sewer";
     if (pair.includes("studio")) return "studio";
+    if(pair.includes("boite")||pair.includes("vieilleboite"))return "disco";
     if (pair.includes("erg") || pair.includes("sahara")) return "sand";
     if (["sommet", "station", "pistes", "piste", "telesiege", "chalet", "lac"].some(id => pair.includes(id))) return "snow";
     if (exit.door || window.WorldMaps?.[to]?.indoor || window.WorldMaps?.[from]?.indoor) return "door";
@@ -239,6 +247,16 @@
           const x = (i * 163 + 71) % w, yy = (y + (i % 3) * h / 30) % h;
           c.beginPath(); c.arc(x, yy, 1.5 + (i % 3), 0, Math.PI * 2); c.fill();
         }
+      }
+    } else if(transition==="disco"){
+      const step=w/12;
+      for(let i=0;i<12;i++){
+        const height=h*.52*cover*(1+Math.sin(i*1.72+k*5)*k*.36);
+        c.fillStyle="#1d112b";c.fillRect(i*step,0,step+1,height);c.fillRect(i*step,h-height,step+1,height);
+        c.fillStyle=["#f6509e","#9f82ff","#6ff7f0","#ffce54"][i%4];
+        c.globalAlpha=cover;
+        c.fillRect(i*step,height-6,step-1,4);c.fillRect(i*step,h-height+2,step-1,4);
+        c.globalAlpha=1;
       }
     } else if (transition === "studio") {
       const bars = 18, barW = w / bars;
@@ -317,7 +335,7 @@
   pas.append("Bruits de pas", steps);
   const mute = document.getElementById("mondeSoundMute");
   mute.before(pas);
-  const levels = ["Ambiance", "Effets du jeu"].map((label, index) => {
+  const levels = ["Ambiance", "Mes actions et le décor","Gestes et pas des autres","Piano du Studio"].map((label, index) => {
     const input = document.createElement("input");
     input.type = "range";
     input.id = "mixKaf" + index;
@@ -340,42 +358,10 @@
     return input;
   });
   function applyMix() {
-    window.WorldSound.mixStudio(levels[0].value / 100, levels[1].value / 100);
+    window.WorldSound.mixStudio(...levels.map(input=>input.value/100));
   }
   applyMix();
 
-  // Le titre sert de poignée. Un double-clic remet la fiche à sa place.
-  for (const id of ["mondeFriends", "mondeMissions", "mondeBag", "mondeSound", "mondeProfile"]) {
-    const panel = document.getElementById(id);
-    const grip = panel?.querySelector("h2, h3");
-    if (!grip) continue;
-    grip.style.cursor = "grab";
-    grip.title = "Déplacer · Double-clic pour réinitialiser";
-    panel.style.resize = "horizontal";
-    panel.style.minWidth = "min(300px, 85vw)";
-    panel.style.maxWidth = "min(640px, 94vw)";
-    function reset() {
-      for (const key of ["left", "top", "right", "width"]) panel.style.removeProperty(key);
-    }
-    grip.addEventListener("dblclick", reset);
-    window.addEventListener("resize", reset);
-    let drag;
-    grip.addEventListener("pointerdown", event => {
-      if (event.button !== 0 || event.target.closest("button")) return;
-      const rect = panel.getBoundingClientRect();
-      drag = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-      grip.setPointerCapture(event.pointerId);
-      event.preventDefault();
-    });
-    grip.addEventListener("lostpointercapture", () => { drag = null; });
-    grip.addEventListener("pointermove", event => {
-      if (!drag) return;
-      const box = (panel.offsetParent || document.documentElement).getBoundingClientRect();
-      const left = Math.max(4, Math.min(box.width - panel.offsetWidth - 4, event.clientX - drag.x - box.left));
-      const top = Math.max(4, Math.min(box.height - panel.offsetHeight - 4, event.clientY - drag.y - box.top));
-      Object.assign(panel.style, { left: left + "px", top: top + "px", right: "auto" });
-    });
-  }
   // Spots encrés préparés au premier usage. Quatre voisins suffisent au maximum d'intensité.
   const spots = [];
   function spot(index) {
@@ -463,5 +449,5 @@
     }
     c.restore();
   }
-  window.WorldEscales = { ensemble, draw, depart, curtain, steps: () => steps.checked };
+  window.WorldEscales = { ensemble, draw, depart, curtain, steps: () => steps.checked, weather:()=>enabled.checked };
 })();

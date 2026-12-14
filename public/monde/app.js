@@ -1876,7 +1876,7 @@
       if (!fresh && key === "launched") continue;
       if (key === "jumped" && Math.abs(body.bounced - at) < 0.05) continue;
       if (key === "landed" && (Math.abs(body.bounced - at) < 0.05 || body.swim)) continue;
-      Sound.play(name, { x: body.x, vol, k: Math.max(0, Math.min(1, (body.landSpeed || 0) / 1100)) });
+      Sound.play(name, { x: body.x, vol, other:desktop&&!person.isMe, k: Math.max(0, Math.min(1, (body.landSpeed || 0) / 1100)) });
     }
     footsteps(person, vol);
   }
@@ -1897,7 +1897,7 @@
     anim.stride = (anim.stride || 0) + Math.abs(body.x - last);
     if (anim.stride < STRIDE) return;
     anim.stride = 0;
-    Sound.play(name, { x: body.x, vol: vol * 0.32, k: Math.min(1, Math.abs(body.vx) / 250) });
+    Sound.play(name, { x: body.x, other:!person.isMe, vol: vol * 0.32, k: Math.min(1, Math.abs(body.vx) / 250) });
   }
 
   // Ce que j'entends depuis là où je suis : étouffé sous l'eau, la radio près des antennes.
@@ -1972,7 +1972,7 @@
     if (asleep >= 1 && !(anim.asleep >= 1)) anim.snoreAt = now + 1500;
     anim.asleep = asleep;
     if (asleep >= 1 && now > (anim.snoreAt || 0)) {
-      Sound?.play("snore", { x: body.x, vol: hearing(person) * 0.8 });
+      Sound?.play("snore", { x: body.x, other:desktop&&!person.isMe, vol: hearing(person) * 0.8 });
       anim.snoreAt = now + 4200 + Math.random() * 2000;
     }
   }
@@ -1982,6 +1982,12 @@
     if (!world.people.has(world.me.id)) list.push(world.me);
     return list;
   };
+  if(desktop)window.KafPhoto=Object.freeze({
+    account:()=>world.me?.id,
+    people:()=>world.me?people().filter(p=>p.body&&!p.vanish&&p.name).map(p=>({
+      name:p.name,x:p.body.x+(p.offsetX||0),y:p.body.y+(p.offsetY||0)
+    })):[]
+  });
 
   // Sorties : marcher contre le bord d'une carte qui en a une emmène sur la carte voisine.
   // Devant une porte, à sa hauteur (elle peut être en étage).
@@ -2249,6 +2255,7 @@
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
+    if(desktop)window.KafLumieres?.ground(ctx,world.map,crowd.t,crowd,world.lite||adaptive,groundOf);
     if (desktop) window.KafScenes?.draw(ctx,world.map,crowd.t,crowd,world.lite||adaptive,world.me,flash);
     drawDust(ctx, now);
     danceFloor(ctx, crowd, danceClock);
@@ -2373,6 +2380,8 @@
       ctx.save();
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       window.WorldEscales?.draw(ctx, world.map, world.map.t, crowd, world.lite||adaptive);
+      window.KafLumieres?.finish(ctx,world.map,crowd.t,crowd,world.lite||adaptive,window.WorldEscales?.weather());
+      window.KafCompagnie?.draw(ctx,world.map,crowd.t,crowd,now,world.lite||adaptive);
       window.WorldSouvenir?.capture?.(canvas, world.map);
       window.WorldRoute?.draw(ctx, world.map, world.map.t, world.me);
       window.KafJeux?.draw(ctx, world.map, world.me, now);
@@ -2626,7 +2635,7 @@
   function startGesture(person, index, to, now) {
     const def = Gestes.LIST[index];
     person.gesture = { g: index, to: to || "", at: now, until: now + def.ms };
-    Sound?.play(def.sound, { x: person.body.x, vol: person.isMe ? 1 : hearing(person) });
+    Sound?.play(def.sound, { x: person.body.x, other:desktop&&!person.isMe, vol: person.isMe ? 1 : hearing(person) });
     if (!desktop || !to || (index !== 5 && index !== 6)) return;
     const target = world.people.get(to);
     if (!target || target === person || world.muted.has(to)) return;

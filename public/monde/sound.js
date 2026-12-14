@@ -34,6 +34,8 @@
   let muffle = null;
   let ambienceLevel = 1;
   let effectsLevel = 1;
+  let othersLevel = 1, instrumentLevel = 1;
+  let otherBus = null, instrumentBus = null;
   let sfxBus = null;
   let ambBus = null;
   let boardBus = null;
@@ -144,6 +146,12 @@
       master.connect(muffle);
       sfxBus = audio.createGain();
       sfxBus.connect(master);
+      otherBus = audio.createGain();
+      otherBus.gain.value=othersLevel;
+      otherBus.connect(master);
+      instrumentBus=audio.createGain();
+      instrumentBus.gain.value=instrumentLevel;
+      instrumentBus.connect(master);
       ambBus = audio.createGain();
       ambBus.gain.value = 0.85 * ambienceLevel;
       sfxBus.gain.value = effectsLevel;
@@ -360,6 +368,11 @@
   // ---------- Bruitages ----------
 
   const SFX = {
+    thunder(out){
+      hiss(out,{type:"lowpass",freq:370,f1:80,dur:2.7,brown:true,vol:.47,attack:.16});
+      hiss(out,{type:"lowpass",freq:550,f1:100,t0:.38,dur:1.55,brown:true,vol:.28,attack:.14});
+      tone(out,{f0:82,f1:42,t0:.16,dur:1.22,vol:.085,attack:.15});
+    },
     footSoft: (o, k) => hiss(o, { dur: 0.095, vol: 0.065, freq: 980 + 600 * k, q: 0.6, attack: 0.009 }),
     footWood: (o, k) => tone(o, { f0: 175 + k * 28, f1: 82, dur: 0.095, vol: 0.095 }),
     footHard: (o, k) => {
@@ -906,16 +919,18 @@
   // Les sons d'un message reçu (message, chuchotement) : gardés, si on le veut, quand le son est coupé ou à 0.
   let scene3D = false;
   const ALERTS = new Set(["chime", "psst"]);
-  function play(name, { x, y, vol = 1, k = 1 } = {}) {
+  function play(name, { x, y, vol = 1, k = 1, other = false } = {}) {
     // Pendant qu'Armadillo 3D joue (train3d), on n'est plus dans la carte 2D : ses bruits se taisent, sauf les messages.
     if (scene3D && !ALERTS.has(name)) return;
     if (y !== undefined) vol *= clamp(1 - Math.hypot(x - listener.x, y - listener.y) / HEAR, 0, 1) ** 0.8;
     const alert = ALERTS.has(name) && settings.alerts && !dndQuiet && (settings.muted || settings.volume === 0);
     if (!audio || (silent() && !alert) || vol < 0.02 || audio.state !== "running") return;
     const at = performance.now();
-    if (at - (lastPlayed[name] || 0) < 45) return;
-    lastPlayed[name] = at;
-    SFX[name]?.(voice(x, vol, alert ? alertBus : sfxBus), k);
+    const channel=alert?alertBus:name==="thunder"?ambBus:other?otherBus:sfxBus;
+    const key=other?"other-"+name:name;
+    if (at - (lastPlayed[key] || 0) < 45) return;
+    lastPlayed[key] = at;
+    SFX[name]?.(voice(x, vol, channel), k);
   }
 
   // ---------- Soundboard ----------
@@ -2241,7 +2256,7 @@
   function studioPiano(m, x, y) {
     if (!audio || audio.state !== "running" || silent() || scene3D || studioVoices >= 32) return;
     const distance = Math.hypot(x - listener.x, y - listener.y);
-    const out = voice(x, clamp(1 - distance / 1300, 0.24, 1) ** 0.8);
+    const out = voice(x, clamp(1 - distance / 1300, 0.24, 1) ** 0.8,window.WorldMaps?.desktop?instrumentBus:sfxBus);
     const duration = m < 60 ? 0.82 : 0.67;
     studioVoices += 1;
     pianoNote(out, m, 0, duration, 0.068);
@@ -3284,10 +3299,14 @@
   // Collé à une antenne, on n'entend plus que la radio : l'ambiance et les bruits autour s'effacent.
   let focus = 0;
 
-  function mixStudio(ambience, effects) {
+  function mixStudio(ambience, effects, others=othersLevel, instruments=instrumentLevel) {
     ambienceLevel = clamp(ambience, 0, 1);
     effectsLevel = clamp(effects, 0, 1);
+    othersLevel = clamp(others,0,1);
+    instrumentLevel = clamp(instruments,0,1);
     if (!audio) return;
+    otherBus.gain.setTargetAtTime(othersLevel*(1-.85*focus),now(),.15);
+    instrumentBus.gain.setTargetAtTime(instrumentLevel,now(),.08);
     ambBus.gain.setTargetAtTime(ambienceLevel * 0.85 * (1 - focus), now(), 0.15);
     sfxBus.gain.setTargetAtTime(effectsLevel * (1 - 0.85 * focus), now(), 0.15);
   }

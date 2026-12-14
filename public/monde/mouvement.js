@@ -19,6 +19,43 @@
     const d = x - target, k = v + speed * d, decay = Math.exp(-speed * dt);
     return [target + (d + k * dt) * decay, (v - speed * k * dt) * decay];
   };
+  const grounded = (person) => {
+    const b = person?.body;
+    return b?.ground && !b.sit && !b.dance && !b.swim && !b.climb && !b.sliding &&
+      !b.gear && !b.carry && !person.ride && !person.vanish;
+  };
+  const sideTo = (a, b) => Math.sign(b.body.x - a.body.x) || (String(a.id) < String(b.id) ? 1 : -1);
+
+  function closePair(person, other, now) {
+    const a = person.gesture, b = other?.gesture;
+    if (!a?.paired || !b?.paired || a.g !== b.g || a.to !== other.id || b.to !== person.id ||
+        (a.g !== 5 && a.g !== 6) || now < a.at || now >= Math.min(a.until, b.until) ||
+        !grounded(person) || !grounded(other)) return false;
+    const dx = Math.abs(person.body.x - other.body.x);
+    const dy = Math.abs(person.body.y - other.body.y);
+    return dx <= (a.g === 5 ? 66 : 49) && dy <= 23;
+  }
+
+  // Le contact suit les deux morphologies, sans prendre un chapeau pour l’épaule.
+  function contact(person, other, now) {
+    if (reduced.matches || !closePair(person, other, now)) return null;
+    const hug = person.gesture.g === 6;
+    const progress = (now - person.gesture.at) / (person.gesture.until - person.gesture.at);
+    const reach = Math.min(clamp((progress - .14) / .16, 0, 1), clamp((.69 - progress) / .18, 0, 1));
+    if (!reach) return null;
+    const side = sideTo(person, other);
+    function anchor(actor, direction) {
+      const { body, look } = actor;
+      const depth = actor.depthScale || 1;
+      const bare = { ...actor, anim: {}, look: { ...look, h: 0, hr: 0, a: 0 } };
+      const height = clamp(window.WorldArt?.topOf?.(bare) || 49, 26, 76) * depth;
+      const feel = (hug ? .43 : .65) * height;
+      const x = body.x + (actor.offsetX || 0) + direction * height * .21;
+      const y = body.y + (actor.offsetY || 0) + (actor.sink || 0) - feel;
+      return { x, y };
+    }
+    return { hug, reach, progress, first: anchor(person, side), second: anchor(other, -side) };
+  }
   // Réactions décoratives locales : leur calendrier vient de l'id et du temps immobile,
   // sans paquet réseau ni tirage aléatoire différent chez chaque client.
   function personality(person, now, people) {
@@ -41,11 +78,21 @@
 
     if (now < (a.nextLook || 0)) return;
     a.nextLook = now + 140 + seed % 50;
-    let nearest = null, distance = 180;
-    if (!busy && still > 0.8) for (const other of people.values()) {
+    let nearest = null, distance = 180, greeting = null, greetingDistance = 150;
+    if (!busy) for (const other of people.values()) {
       if (other === person || other.vanish || !other.body) continue;
       const d = Math.hypot(other.body.x - b.x, other.body.y - b.y);
-      if (d < distance) { distance = d; nearest = other; }
+      if (still > 0.8 && d < distance) { distance = d; nearest = other; }
+      const g = other.gesture;
+      if (Math.abs(b.vx || 0) < 32 && d < greetingDistance && g?.to === person.id &&
+          (g.g === 0 || g.g === 3 || g.g === 7) && now >= g.at && now - g.at < 540) {
+        greeting = other;
+        greetingDistance = d;
+      }
+    }
+    if (greeting && now - (a.noticeAt ?? -Infinity) > 1600) {
+      a.noticeAt = now;
+      a.reaction = { kind: "notice", at: now, until: now + 730, face: sideTo(person, greeting) };
     }
     if (nearest) {
       if ((a.nearId !== nearest.id || a.nearDistance >= 105) && distance < 105 && now - (a.noticeAt || -Infinity) > 4000) {
@@ -62,12 +109,20 @@
     if (!a || !b) return;
     personality(person, now, people);
     machineReaction(person, now, map);
-    if (reduced.matches || b.gear || b.climb || b.sliding || b.aisle || b.carry || person.vanish) {
+    if (reduced.matches || b.gear || b.climb || b.sliding || b.carry || person.vanish) {
+      a.impulse = null;
+      return;
+    }
+    const together = window.KafCompagnie?.motion(person, map, now);
+    const g = person.gesture;
+    const pair = g?.paired && people.get(g.to);
+    const touching = pair && closePair(person, pair, now);
+    if (b.aisle && !together && !touching) {
       a.impulse = null;
       return;
     }
     const s = a.impulse ||= { lean:0, v:0, press:0, pv:0, vx:b.vx, vy:b.vy, ground:!!b.ground, sit:!!b.sit, swim:!!b.swim, dance:!!b.dance };
-    if (!a.lastRunAt && !b.vx && !s.vx && s.ground === !!b.ground && s.sit === !!b.sit &&
+    if (!together && !a.lastRunAt && !b.vx && !s.vx && s.ground === !!b.ground && s.sit === !!b.sit &&
         s.swim === !!b.swim && s.dance === !!b.dance && !(person.gesture?.until > now) &&
         Math.abs(s.lean)+Math.abs(s.v)+Math.abs(s.press)+Math.abs(s.pv) < 0.0001) {
       s.vy=b.vy;
@@ -93,10 +148,14 @@
       lean += a.machine.side * 0.065 * Math.sin(Math.PI * (1 - u));
       s.press += 0.025 * Math.sin(Math.PI * (1 - u));
     }
-    const g = person.gesture;
-    if (g && now < g.until && (g.g === 5 || g.g === 6) && b.ground && !b.dance && !b.sit) {
-      const other = people.get(g.to);
-      if (other) lean += Math.sign(other.body.x-b.x)*0.115*Math.sin(Math.PI*(now-g.at)/(g.until-g.at));
+    let press = 0;
+    if (touching) {
+      const p = clamp((now - g.at) / (g.until - g.at), 0, 1);
+      lean += sideTo(person, pair) * (g.g === 6 ? .14 : .105) * Math.sin(Math.PI * p);
+    }
+    if (together) {
+      lean += together.lean;
+      press = together.press;
     }
     // Un salut adressé devient une petite révérence, sans immobiliser ni déplacer le joueur.
     if (g?.g === 7 && g.to && now < g.until && b.ground && !b.dance && !b.sit) {
@@ -104,7 +163,7 @@
       if (other) lean += Math.sign(other.body.x-b.x) * 0.055 * Math.sin(Math.PI * clamp((now-g.at)/(g.until-g.at), 0, 1));
     }
     [s.lean,s.v] = spring(s.lean,s.v,lean,14,h);
-    [s.press,s.pv] = spring(s.press,s.pv,0,19,h);
+    [s.press,s.pv] = spring(s.press,s.pv,press,19,h);
     s.lean = clamp(s.lean,-0.16,0.16);
     s.press = clamp(s.press,-0.085,0.085);
     s.vx=b.vx; s.vy=b.vy; s.ground=!!b.ground; s.sit=!!b.sit; s.swim=!!b.swim; s.dance=!!b.dance;
@@ -175,5 +234,5 @@
     }
     return true;
   }
-  window.WorldMotion = {step,invite,dismiss,pair};
+  window.WorldMotion = {step,invite,dismiss,pair,contact};
 })();

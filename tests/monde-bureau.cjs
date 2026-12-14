@@ -83,6 +83,7 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
         await run('document.querySelector('+JSON.stringify(selector)+').click()');
         await capture(name+"-"+selector.replace(/[^a-z0-9]/gi,""));
       }
+      if(process.env.KAF_INTERACTIONS==="1")console.log(await run("("+require("./monde-interactions.cjs").toString()+")()"));
     }
     assert.deepEqual(errors,[]);
   }catch(e){console.error(e,errors);process.exitCode=1}

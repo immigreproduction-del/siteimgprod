@@ -6,7 +6,46 @@
     ["sepia", "Sépia", "sepia(.85) contrast(1.05)"], ["pop", "Pop", "saturate(1.65) contrast(1.08)"],
     ["cool", "Froid", "saturate(1.15) hue-rotate(16deg)"],
   ];
-  const state = { zoom: 1, filter: FILTERS[0], timer: 3, preview: null, shot: null, close: null, mapName: "" };
+  const state = { zoom: 1, filter: FILTERS[0], timer: 3, format: "paysage", preview: null, shot: null, close: null, mapName: "", people: new Set(), gallery: [] };
+  const FORMATS = { paysage: { label: "Paysage", width: 2560, height: 1440 }, portrait: { label: "Portrait", width: 1440, height: 2560 }, carre: { label: "Carré", width: 2048, height: 2048 } };
+  const REGIONS = { ville: ["kafville","gare","armaville","armagare","armadillo","supermarche"], nature: ["foret","plage","oasis","erg","sahara","lac"], montagne: ["pistes","piste","station","sommet","chalet","telesiege"], maison: ["kafkanap","kafkuisine","kafsetup","qg","appartakaf"], fete: ["boite","vieilleboite","kafe","studio"] };
+  const regionOf = id => Object.entries(REGIONS).find(([, ids]) => ids.includes(id))?.[0] || "autre";
+  const localDay = value => {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(value));
+    return `${parts.find(part => part.type === "year")?.value}-${parts.find(part => part.type === "month")?.value}-${parts.find(part => part.type === "day")?.value}`;
+  };
+  function cropRect(source, width, height) {
+    const sw = source.width, sh = source.height, ratio = width / height;
+    let cw = sw, ch = cw / ratio;
+    if (ch > sh) { ch = sh; cw = ch * ratio; }
+    cw /= state.zoom; ch /= state.zoom;
+    return { cw, ch, sx: Math.max(0, Math.min(sw - cw, sw * state.centerX - cw / 2)), sy: Math.max(0, Math.min(sh - ch, sh * state.centerY - ch / 2)) };
+  }
+  function selectedPeople() { return state.peopleAvailable?.filter(person => state.people.has(person.name)) || []; }
+  function galleryDb() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open("kafmonde-souvenirs", 2);
+      request.onupgradeneeded = () => {
+        const db=request.result;
+        const table=db.objectStoreNames.contains("photos")?request.transaction.objectStore("photos"):db.createObjectStore("photos",{keyPath:"id"});
+        if(!table.indexNames.contains("account"))table.createIndex("account","account");
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async function galleryRequest(mode, run) {
+    const db = await galleryDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("photos", mode), request = run(tx.objectStore("photos"));
+      let result;
+      request.onsuccess = () => { result = request.result; };
+      request.onerror = () => reject(request.error);
+      tx.oncomplete = () => { db.close(); resolve(result); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+      tx.onabort = () => { db.close(); reject(tx.error || new Error("IndexedDB abort")); };
+    });
+  }
   const $ = (s, root = document) => root.querySelector(s);
   const button = (label, action, className = "") => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = label;
@@ -18,11 +57,12 @@
     if (!document.documentElement.classList.contains("kafapp")) return;
     const danceIcons = ["✨", "🤖", "🪩", "⚡", "🌀", "🌙", "🤘", "💃", "🐇", "🌊", "🍭", "🎎"];
     state.zoom = 1;
+    state.format = "paysage";
     state.filter = FILTERS[0];
     state.timer = 3;
     state.mapName = "";
     state.frameReady = false;
-    let centerX = 0.5, centerY = 0.5;
+    state.centerX = 0.5; state.centerY = 0.5;
     let grip;
     const live = document.createElement("canvas");
     const previousFocus = document.activeElement;
@@ -30,7 +70,7 @@
     state.source = live;
     if (!$("#mondeCanvas")) { state.source = null; return; }
     const veil = document.createElement("div"); veil.className = "souvenir-veil";
-    veil.innerHTML = `<section class="souvenir-dialog" role="dialog" aria-modal="true" aria-labelledby="souvenir-title"><header><div><span class="souvenir-kicker">KAFMONDE · SOUVENIR</span><h2 id="souvenir-title">L’instant présent</h2></div><button class="souvenir-close" type="button" aria-label="Fermer">×</button></header><canvas class="souvenir-view" width="1280" height="720" aria-label="Aperçu de la photo"></canvas><div class="souvenir-tools"><label class="souvenir-zoom">Cadrage <input class="souvenir-range" type="range" min="1" max="2.5" step="0.01" value="1" aria-label="Zoom du cadrage"><output>1,0×</output></label><div class="souvenir-control"><span>Filtre</span><div class="souvenir-filters" role="group" aria-label="Filtre photo"></div></div><div class="souvenir-control"><span>Retardateur</span><div class="souvenir-timers" role="group" aria-label="Retardateur"></div></div><fieldset class="souvenir-meta"><legend>Sur la photo</legend><label><input class="souvenir-frame-toggle" type="checkbox" checked> Cadre Immigré</label><label><input class="souvenir-place-toggle" type="checkbox" checked> Nom du lieu</label><label><input class="souvenir-date-toggle" type="checkbox" checked> Date</label></fieldset><div class="souvenir-control souvenir-poses"><span>Pose</span><div class="souvenir-pose-groups"></div></div></div><footer><p class="souvenir-status" role="status">Ajuste le cadre et choisis une pose.</p><button class="souvenir-shoot" type="button">Prendre la photo</button><button class="souvenir-export" type="button" disabled>Exporter en PNG</button></footer></section>`;
+    veil.innerHTML = `<section class="souvenir-dialog" role="dialog" aria-modal="true" aria-labelledby="souvenir-title"><header><div><span class="souvenir-kicker">KAFMONDE · SOUVENIR</span><h2 id="souvenir-title">L’instant présent</h2></div><button class="souvenir-gallery-open" type="button">Galerie locale</button><button class="souvenir-close" type="button" aria-label="Fermer">×</button></header><canvas class="souvenir-view" width="1280" height="720" aria-label="Aperçu de la photo"></canvas><div class="souvenir-tools"><div class="souvenir-control"><span>Format</span><div class="souvenir-formats" role="group" aria-label="Format de photo"></div></div><label class="souvenir-zoom">Cadrage <input class="souvenir-range" type="range" min="1" max="2.5" step="0.01" value="1" aria-label="Zoom du cadrage"><output>1,0×</output></label><div class="souvenir-control"><span>Filtre</span><div class="souvenir-filters" role="group" aria-label="Filtre photo"></div></div><div class="souvenir-control"><span>Retardateur</span><div class="souvenir-timers" role="group" aria-label="Retardateur"></div></div><fieldset class="souvenir-meta"><legend>Sur la photo</legend><label><input class="souvenir-frame-toggle" type="checkbox" checked> Cadre Immigré</label><label><input class="souvenir-place-toggle" type="checkbox" checked> Nom du lieu</label><label><input class="souvenir-date-toggle" type="checkbox" checked> Date</label></fieldset><fieldset class="souvenir-meta souvenir-people"><legend>Pseudos à afficher</legend><div class="souvenir-people-list"><small>Les joueurs présents apparaîtront ici.</small></div></fieldset><div class="souvenir-control souvenir-poses"><span>Pose</span><div class="souvenir-pose-groups"></div></div></div><footer><p class="souvenir-status" role="status">Ajuste le cadre et choisis une pose.</p><button class="souvenir-shoot" type="button">Prendre la photo</button><button class="souvenir-keep" type="button" disabled>Garder en local</button><button class="souvenir-export" type="button" disabled>Exporter PNG</button></footer><section class="souvenir-gallery" hidden aria-label="Galerie locale"></section></section>`;
     document.body.append(veil);
     const root = document.documentElement;
     root.classList.add("souvenir-open");
@@ -41,17 +81,16 @@
     view.style.cursor = "grab";
     view.onpointerdown = e => {
       view.setPointerCapture(e.pointerId);
-      grip = { x: e.clientX, y: e.clientY, centerX, centerY };
+      grip = { x: e.clientX, y: e.clientY, centerX: state.centerX, centerY: state.centerY };
     };
     view.onlostpointercapture = () => { grip = null; };
     view.onpointermove = e => {
       if (!grip || state.shot) return;
-      const edge = 0.5 / state.zoom;
-      const scale = Math.min(view.clientWidth / 16, view.clientHeight / 9) * state.zoom;
-      centerX = Math.max(edge, Math.min(1 - edge, grip.centerX + (grip.x - e.clientX) / (16 * scale)));
-      centerY = Math.max(edge, Math.min(1 - edge, grip.centerY + (grip.y - e.clientY) / (9 * scale)));
+      const crop = cropRect(live, view.width, view.height);
+      state.centerX = Math.max(crop.cw / live.width / 2, Math.min(1 - crop.cw / live.width / 2, grip.centerX + (grip.x - e.clientX) / Math.max(1, view.clientWidth) * crop.cw / live.width));
+      state.centerY = Math.max(crop.ch / live.height / 2, Math.min(1 - crop.ch / live.height / 2, grip.centerY + (grip.y - e.clientY) / Math.max(1, view.clientHeight) * crop.ch / live.height));
     };
-    const close = () => { state.duoAt = 0; state.source = null; state.shot = null; state.preview = null; state.close = null; root.classList.remove("souvenir-open"); veil.remove(); document.removeEventListener("keydown", onKey, true); if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true}); };
+    const close = () => { state.duoAt = 0; state.source = null; state.gallery = []; state.peopleSignature = null; state.shot = null; state.preview = null; state.updatePeople = null; state.galleryUrls?.forEach(URL.revokeObjectURL); state.galleryUrls = []; state.close = null; root.classList.remove("souvenir-open"); veil.remove(); document.removeEventListener("keydown", onKey, true); if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true}); };
     const onKey = (e) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
       if (e.key === "Tab") {
@@ -67,45 +106,104 @@
     $(".souvenir-close", veil).addEventListener("click", close);
     veil.addEventListener("click", (e) => { if (e.target === veil) close(); });
     document.addEventListener("keydown", onKey, true);
-    zoom.addEventListener("input", () => { state.zoom = Number(zoom.value); output.value = `${state.zoom.toFixed(1).replace(".", ",")}×`; state.shot = null; copy.disabled = exportButton.disabled = true; });
+    const lockFormat = locked => formatGroup.querySelectorAll("button").forEach(button => { button.disabled = locked; });
+    zoom.addEventListener("input", () => { state.zoom = Number(zoom.value); output.value = `${state.zoom.toFixed(1).replace(".", ",")}×`; state.shot = null; lockFormat(false); copy.disabled = exportButton.disabled = keepButton.disabled = true; });
     const frameToggle = $(".souvenir-frame-toggle", veil), placeToggle = $(".souvenir-place-toggle", veil), dateToggle = $(".souvenir-date-toggle", veil);
+    state.people = new Set(); state.peopleAvailable = [];
+    function syncPeople(people) {
+      state.peopleAvailable = Array.isArray(people) ? people.filter(person => Number.isFinite(Number(person.x)) && Number.isFinite(Number(person.y)) && person.name).map(person => ({ ...person, name: String(person.name) })) : [];
+      const list = $(".souvenir-people-list", veil); list.replaceChildren();
+      if (!state.peopleAvailable.length) { const note = document.createElement("small"); note.textContent = "Aucun pseudo à proposer ici."; list.append(note); return; }
+      for (const person of state.peopleAvailable) {
+        const label = document.createElement("label"), input = document.createElement("input"); input.type = "checkbox"; input.checked = state.people.has(person.name);
+        input.addEventListener("change", () => { input.checked ? state.people.add(person.name) : state.people.delete(person.name); state.shot = null; lockFormat(false); copy.disabled = exportButton.disabled = keepButton.disabled = true; });
+        label.append(input, document.createTextNode(person.name)); list.append(label);
+      }
+    }
+    const formatGroup = $(".souvenir-formats", veil);
+    Object.entries(FORMATS).forEach(([id, format]) => {
+      const b = button(format.label, () => {
+        state.format = id; view.width = 1280; view.height = Math.round(1280 * format.height / format.width);
+        formatGroup.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+        state.shot = null; lockFormat(false); copy.disabled = exportButton.disabled = keepButton.disabled = true; tick();
+      });
+      b.setAttribute("aria-pressed", String(id === state.format)); formatGroup.append(b);
+    });
+    syncPeople(window.KafPhoto?.people?.() || []);
+    state.updatePeople = syncPeople;
+    const gallery = $(".souvenir-gallery", veil), galleryOpen = $(".souvenir-gallery-open", veil);
+    async function showGallery() {
+      gallery.hidden = false; gallery.replaceChildren();
+      state.galleryUrls?.forEach(URL.revokeObjectURL); state.galleryUrls = [];
+      veil.querySelector(".souvenir-dialog").dataset.gallery = "true";
+      const heading = document.createElement("div"); heading.className = "souvenir-gallery-head";
+      heading.innerHTML = `<button type="button" class="souvenir-gallery-back">← Retour à l’appareil</button><h3>Galerie sur cet appareil</h3><div><label>Région <select class="souvenir-region"><option value="">Toutes</option><option value="ville">Ville</option><option value="nature">Nature</option><option value="montagne">Montagne</option><option value="maison">Maison</option><option value="fete">Fête</option><option value="autre">Autre</option></select></label><label>Date <input class="souvenir-date-filter" type="date"></label></div>`;
+      const list = document.createElement("div"); list.className = "souvenir-gallery-grid"; gallery.append(heading, list);
+      $(".souvenir-gallery-back", gallery).addEventListener("click", () => { veil.querySelector(".souvenir-dialog").dataset.gallery = "false"; gallery.hidden = true; list.replaceChildren();state.gallery=[]; state.galleryUrls?.forEach(URL.revokeObjectURL); state.galleryUrls = []; });
+      try {
+        const account = String(window.KafPhoto?.account?.() || "local").slice(0,100);
+        const mine=await galleryRequest("readonly",store=>store.index("account").getAll(account));
+        if(state.close!==close||gallery.hidden||!list.isConnected)return;
+        state.gallery=mine.sort((a,b)=>b.created-a.created);
+        const draw = () => {
+          state.galleryUrls?.forEach(URL.revokeObjectURL); state.galleryUrls = [];
+          list.replaceChildren(); const region = $(".souvenir-region", gallery).value, date = $(".souvenir-date-filter", gallery).value;
+          const photos = state.gallery.filter(photo => (!region || photo.region === region) && (!date || photo.day === date));
+          if (!photos.length) { const empty = document.createElement("p"); empty.className = "souvenir-gallery-empty"; empty.textContent = "Aucune photo pour ce filtre. Garde une photo depuis l’aperçu."; list.append(empty); }
+          for (const photo of photos) {
+            const card = document.createElement("article"), image = document.createElement("img"), caption = document.createElement("p"), actions = document.createElement("div");
+            card.className = "souvenir-gallery-card"; image.loading="lazy"; image.src = URL.createObjectURL(photo.blob); state.galleryUrls.push(image.src); image.alt = `${photo.place} · ${photo.day}`; caption.textContent = `${photo.place} · ${new Date(photo.created).toLocaleDateString("fr-FR")}`;
+            const exportOne = button("Exporter", () => { const a = document.createElement("a"), href = URL.createObjectURL(photo.blob); a.href = href; a.download = `kafmonde-${photo.day}-${photo.place.replace(/[^\p{L}\p{N}-]+/gu,"-")}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(href), 30000); });
+            const remove = button("Supprimer", async () => { if (!window.confirm("Supprimer définitivement cette photo de la galerie locale ?")) return; await galleryRequest("readwrite", store => store.delete(photo.id)); showGallery(); });
+            actions.append(exportOne, remove); card.append(image, caption, actions); list.append(card);
+          }
+        };
+        $(".souvenir-region", gallery).addEventListener("change", draw); $(".souvenir-date-filter", gallery).addEventListener("change", draw); draw();
+      } catch { const error = document.createElement("p"); error.textContent = "La galerie locale n’est pas disponible sur cet appareil."; gallery.append(error); }
+    }
+    galleryOpen.addEventListener("click", showGallery);
     const stamp = () => {
       if (performance.now() - dateCheckedAt > 60_000) { dateLabel = dateFormat.format(new Date()); dateCheckedAt = performance.now(); }
-      return { place: placeToggle.checked ? state.mapName : "", date: dateToggle.checked ? dateLabel : "" };
+      return { place: placeToggle.checked ? state.mapName : "", date: dateToggle.checked ? dateLabel : "", season: window.WorldFete?.season?.() || "" };
     };
-    function decorate(target, width, height, meta) {
+    function decorate(target, width, height, meta, crop) {
       const c = target;
-      const scale = width / 1280;
-      c.save(); c.scale(scale, scale);
+      const scaleX = width / 1280, scaleY = height / 720;
+      const logicalHeight = height / scaleX;
+      c.save(); c.scale(scaleX, scaleX);
       if (frameToggle.checked) {
-        c.lineWidth = 3; c.strokeStyle = "rgba(255, 210, 62, .96)"; c.strokeRect(18, 18, 1244, 684);
-        c.lineWidth = 1; c.strokeStyle = "rgba(255, 244, 200, .7)"; c.strokeRect(25, 25, 1230, 670);
+        c.lineWidth = 3; c.strokeStyle = "rgba(255, 210, 62, .96)"; c.strokeRect(18, 18, 1244, logicalHeight - 36);
+        c.lineWidth = 1; c.strokeStyle = "rgba(255, 244, 200, .7)"; c.strokeRect(25, 25, 1230, logicalHeight - 50);
         c.fillStyle = "rgba(18, 12, 31, .76)"; c.fillRect(28, 28, 360, 42);
         c.fillStyle = "#ffe28a"; c.font = "800 17px system-ui, sans-serif"; c.textAlign = "left"; c.textBaseline = "middle";
         c.fillText("✦  IMMIGRÉ PRODUCTION", 42, 49);
         c.fillStyle = "rgba(255, 210, 62, .95)";
-        for (const [x, y] of [[34, 34], [1246, 34], [34, 686], [1246, 686]]) { c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill(); }
+        for (const [x, y] of [[34, 34], [1246, 34], [34, logicalHeight - 34], [1246, logicalHeight - 34]]) { c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill(); }
+        const seasonal = { noel: "❄  NOËL", halloween: "☾  HALLOWEEN", ete: "☀  ÉTÉ", printemps: "✿  PRINTEMPS" }[meta.season];
+        if (seasonal) { c.textAlign = "right"; c.fillStyle = "#fff0c7"; c.font = "800 16px system-ui, sans-serif"; c.fillText(seasonal, 1236, 51); }
       }
       if (meta.place || meta.date) {
-        c.fillStyle = "rgba(18, 12, 31, .76)"; c.fillRect(28, 650, 1224, 42);
+        c.fillStyle = "rgba(18, 12, 31, .76)"; c.fillRect(28, logicalHeight - 70, 1224, 42);
         c.font = "700 16px system-ui, sans-serif"; c.textBaseline = "middle";
-        if (meta.place) { c.textAlign = "left"; c.fillStyle = "#fff7e2"; c.fillText(meta.place, 44, 671, 820); }
-        if (meta.date) { c.textAlign = "right"; c.fillStyle = "#ffe28a"; c.fillText(meta.date, 1236, 671, 360); }
+        if (meta.place) { c.textAlign = "left"; c.fillStyle = "#fff7e2"; c.fillText(meta.place, 44, logicalHeight - 49, 820); }
+        if (meta.date) { c.textAlign = "right"; c.fillStyle = "#ffe28a"; c.fillText(meta.date, 1236, logicalHeight - 49, 360); }
+      }
+      for (const person of selectedPeople()) {
+        const px = (Number(person.x) / 1280 * live.width - crop.sx) / crop.cw * width;
+        const py = (Number(person.y) / 720 * live.height - crop.sy) / crop.ch * height;
+        if (px < 0 || px > width || py < 0 || py > height) continue;
+        c.fillStyle = "rgba(18,12,31,.78)"; c.font = "700 14px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom";
+        c.fillText(String(person.name || "Joueur"), px / scaleX, py / scaleX - 16, 200);
       }
       c.restore();
     }
     function paint(source = live, target = ctx) {
-      const sw = source.width, sh = source.height, width = target.canvas.width, height = target.canvas.height, ratio = width / height;
-      let cw = sw, ch = cw / ratio;
-      if (ch > sh) { ch = sh; cw = ch * ratio; }
-      cw /= state.zoom; ch /= state.zoom;
-      const sx = Math.max(0, Math.min(sw - cw, sw * centerX - cw / 2));
-      const sy = Math.max(0, Math.min(sh - ch, sh * centerY - ch / 2));
+      const width = target.canvas.width, height = target.canvas.height, { sx, sy, cw, ch } = cropRect(source, width, height);
       target.save(); target.clearRect(0, 0, view.width, view.height);
       target.filter = state.filter[2];
       target.drawImage(source, sx, sy, cw, ch, 0, 0, width, height);
       target.restore();
-      decorate(target, width, height, stamp());
+      decorate(target, width, height, stamp(), { sx, sy, cw, ch });
     }
     function tick() {
       if (state.close !== close) return;
@@ -115,7 +213,7 @@
     function selectGroup(container, items, run, emoji = (x) => x) {
       for (const [i, item] of items.entries()) {
         if (!item) continue;
-        const b = button(emoji(item, i), () => { state.shot = null; copy.disabled = exportButton.disabled = true; run(i); status.textContent = `${item.label || item.name || "Pose"} sélectionnée.`; });
+        const b = button(emoji(item, i), () => { state.shot = null; copy.disabled = exportButton.disabled = keepButton.disabled = true; run(i); status.textContent = `${item.label || item.name || "Pose"} sélectionnée.`; });
         if (items === emotes) {
           const face = document.createElement("canvas");
           face.width = face.height = 64;
@@ -127,7 +225,7 @@
       }
     }
     FILTERS.forEach((f, index) => {
-      const b = button(f[1], () => { state.filter = f; state.shot = null; copy.disabled = exportButton.disabled = true; status.textContent = "Filtre appliqué."; });
+      const b = button(f[1], () => { state.filter = f; state.shot = null; copy.disabled = exportButton.disabled = keepButton.disabled = true; status.textContent = "Filtre appliqué."; });
       b.setAttribute("aria-pressed", String(index === 0));
       b.addEventListener("click", () => $(".souvenir-filters", veil).querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))));
       $(".souvenir-filters", veil).append(b);
@@ -152,22 +250,32 @@
     if (!poses.childElementCount) poses.closest(".souvenir-control").hidden = true;
     $(".souvenir-shoot", veil).addEventListener("click", async (e) => {
       state.shot = null;
-      copy.disabled = exportButton.disabled = true;
+      lockFormat(false);
+      copy.disabled = exportButton.disabled = keepButton.disabled = true;
       const shoot = e.currentTarget; shoot.disabled = true;
       for (let left = state.timer; left > 0; left -= 1) { status.textContent = `Photo dans ${left}…`; await new Promise((resolve) => setTimeout(resolve, 1000)); if (state.close !== close) return; }
       try {
         if (!state.frameReady) throw Error("Carte indisponible");
-        const image = document.createElement("canvas"); image.width = 2560; image.height = 1440;
+        const format = FORMATS[state.format], image = document.createElement("canvas"); image.width = format.width; image.height = format.height;
         paint(live, image.getContext("2d")); state.shot = image;
+        lockFormat(true);
         window.KafJeux?.shot(state.mapId);
         ctx.clearRect(0, 0, view.width, view.height); ctx.drawImage(image, 0, 0, view.width, view.height);
-        status.textContent = "Photo prise. Prête à garder ?"; copy.disabled = exportButton.disabled = false;
-      } catch { status.textContent = "Impossible de capturer la scène pour le moment."; }
+        status.textContent = "Photo prise. Prête à garder ?"; copy.disabled = exportButton.disabled = keepButton.disabled = false;
+      } catch { lockFormat(false); status.textContent = "Impossible de capturer la scène pour le moment."; }
       shoot.disabled = false;
     });
     // Copie native pour coller la photo dans une discussion, sans téléversement.
     const copy = document.createElement("button");
-    const exportButton = $(".souvenir-export", veil);
+    const exportButton = $(".souvenir-export", veil), keepButton = $(".souvenir-keep", veil);
+    keepButton.addEventListener("click", async () => {
+      if (!state.shot) return;
+      try {
+        const blob = await png(state.shot), created = Date.now(), account = String(window.KafPhoto?.account?.() || "local").slice(0,100);
+        await galleryRequest("readwrite", store => store.put({ id: `${account}:${created}:${Math.random().toString(36).slice(2)}`, account, created, day: localDay(created), mapId: state.mapId, place: state.mapName || state.mapId, region: regionOf(state.mapId), width: state.shot.width, height: state.shot.height, blob }));
+        status.textContent = "Photo gardée dans ta galerie locale.";
+      } catch { status.textContent = "Impossible d’enregistrer dans la galerie locale."; }
+    });
     if (window.kafmondeApp && navigator.clipboard?.write && window.ClipboardItem) {
       copy.type = "button";
       copy.textContent = "Copier";
@@ -208,8 +316,13 @@
     const frame = performance.now();
     if (frame - state.lastFrame < 1000 / 30 - 1) return;
     state.lastFrame = frame;
-    const width = Math.min(2560, Math.max(1280, canvas.width));
-    const height = Math.round(width * 9 / 16);
+    const people = window.KafPhoto?.people?.() || [];
+    const signature=JSON.stringify(people.map(p=>p.name));
+    if(signature!==state.peopleSignature){
+      state.peopleSignature=signature;state.updatePeople?.(people);
+    }else state.peopleAvailable=people;
+    const width=Math.min(2560,Math.max(1280,canvas.width));
+    const height=Math.round(width*9/16);
     if (source.width !== width) { source.width = width; source.height = height; }
     const c = source.getContext("2d");
     c.fillStyle = "#100c19";

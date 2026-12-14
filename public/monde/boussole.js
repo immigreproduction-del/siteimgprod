@@ -237,6 +237,8 @@
         for(const k of ["left","right","top","bottom","width","height"])pane.style.removeProperty(k);
         if(pane.classList.contains("km-pinned"))$(".km-pin",pane).click();
       };
+      handle.ondblclick=e=>{if(!e.target.closest("button"))reset()};
+      handle.title="Déplacer · Double-clic pour réinitialiser";
       sheets.push({pane,restore,reset});
     }
     window.addEventListener("resize",()=>sheets.forEach(s=>s.restore()));

@@ -1,0 +1,189 @@
+html.kafapp .kaf-echanges {
+  position: absolute;
+  z-index: 6;
+  bottom: calc(var(--app-gap, 12px) + var(--app-dock, 54px) + 10px);
+  left: var(--app-gap, 12px);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 9px;
+  box-sizing: border-box;
+  width: min(475px, calc(100% - 2 * var(--app-gap, 12px)));
+  max-height: min(57%, 420px);
+  padding: 12px;
+  overflow: hidden;
+  border: 2px solid #21152f;
+  border-radius: 17px;
+  background: linear-gradient(150deg, #432e59, #261c3a 75%);
+  box-shadow: 0 16px 38px #21132f99, inset 0 1px #fff2;
+  color: #f7efff;
+  font: 500 13px/1.45 var(--app-font, var(--font));
+}
+
+html.kafapp .kaf-echanges [hidden],
+html.kafapp .kaf-echanges[hidden],
+html.kafapp.echanges-ouvert .app-ticker,
+html.kafapp[data-echanges="manual"] .app-ticker,
+html.kafapp:has(#mondeWhisper:not([hidden])) .monde-line-reply {
+  display: none;
+}
+
+html.kafapp .kaf-echanges :is(.echanges-entete, .echanges-onglets, .echanges-filtres, .echanges-pied) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+html.kafapp .echanges-entete h2 {
+  flex: 1;
+  margin: 0;
+  color: #fff3d4;
+  font: 800 17px/1.2 var(--app-font, var(--font));
+}
+
+html.kafapp .kaf-echanges :is(button:not([class^="monde-"]), input, select) {
+  box-sizing: border-box;
+  min-height: 31px;
+  border: 1px solid #b18fce65;
+  border-radius: 9px;
+  color: inherit;
+  font: inherit;
+}
+
+html.kafapp .kaf-echanges :is(input, select) {
+  min-width: 0;
+  padding: 5px 8px;
+  background: #211732;
+  color-scheme: dark;
+}
+
+html.kafapp .kaf-echanges input {
+  flex: 1;
+}
+
+html.kafapp .kaf-echanges input::placeholder {
+  color: #d3c4e1;
+}
+
+html.kafapp .echanges-correspondants {
+  max-width: 45%;
+}
+
+html.kafapp .kaf-echanges button:not([class^="monde-"]) {
+  padding: 4px 9px;
+  background: #553d70;
+  cursor: pointer;
+}
+
+html.kafapp .kaf-echanges button:not([class^="monde-"]):hover {
+  background: #745491;
+}
+
+html.kafapp .kaf-echanges :focus-visible,
+html.kafapp #mondeLogOpen:focus-visible {
+  outline: 2px solid #ffdc83;
+  outline-offset: 2px;
+}
+
+html.kafapp .kaf-echanges .echanges-close {
+  min-width: 31px;
+  padding: 0;
+  color: #ffedf9;
+  font-size: 19px;
+}
+
+html.kafapp .kaf-echanges .echanges-onglets {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+html.kafapp .kaf-echanges .echanges-onglets [aria-pressed="true"] {
+  border-color: #ffdc83;
+  background: #ffe1a0;
+  color: #322040;
+  font-weight: 800;
+}
+
+html.kafapp .kaf-echanges .echanges-onglets [aria-pressed="true"]:hover {
+  background: #fff0bf;
+}
+
+html.kafapp .kaf-echanges :is(.echanges-messages, .echanges-expressions) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 7px;
+  min-height: 0;
+}
+
+html.kafapp .kaf-echanges :is(.echanges-resultats, .echanges-favoris) {
+  box-sizing: border-box;
+  min-height: 0;
+  height: clamp(72px, 26vh, 220px);
+  max-height: 100%;
+  margin: 0;
+  padding: 6px 9px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #a48bc456;
+  border-radius: 10px;
+  background: #1d142e;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: #8d68b0 transparent;
+}
+
+html.kafapp .kaf-echanges .echanges-resultats:empty {
+  min-height: 45px;
+  height: 45px;
+}
+
+html.kafapp .echanges-resultats .monde-line {
+  min-height: 28px;
+  overflow-wrap: anywhere;
+}
+
+html.kafapp .echanges-resultats .is-whisper {
+  padding-right: 7px;
+  background: #8b5dc325;
+  border-radius: 7px;
+}
+
+html.kafapp :is(.echanges-resultats, #mondeHistory) .monde-mention.is-self {
+  background: #ffdb91;
+  color: #3b2344;
+}
+
+html.kafapp .kaf-echanges .echanges-favoris li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+
+html.kafapp .echanges-favoris li > :first-child {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.kafapp .kaf-echanges :is(.echanges-etat, .echanges-expression-etat) {
+  flex: 1;
+  margin: 0;
+  color: #e2d5ee;
+  font-size: 12px;
+}
+
+html.kafapp .kaf-echanges .echanges-nouveaux {
+  min-height: 25px;
+  padding-block: 2px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px), (max-height: 450px) {
+  html.kafapp .kaf-echanges {
+    gap: 5px;
+    max-height: calc(100% - var(--app-top, 42px) - var(--app-dock, 54px) - 30px);
+    padding: 8px;
+  }
+}
