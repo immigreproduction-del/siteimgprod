@@ -12,6 +12,24 @@ html.km .ka-dialog{width:min(720px,92vw);max-height:calc(100vh - 74px);margin:au
 .ka-dialog h2{color:#fff3cb;font:bold 29px/1.12 "Monde Oswald",system-ui;margin:1px 0 0}
 .ka-dialog small{font-weight:850;font-size:11px;letter-spacing:1.45px;text-transform:uppercase;color:#ffd165}
 .ka-content{padding:15px 20px 14px}
+.ka-tour{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ka-dialog .ka-stop{display:grid;justify-items:center;align-content:start;gap:4px;padding:8px 3px 11px;background:linear-gradient(#1a4662,#21646f);border:2px solid #161935;border-radius:17px;box-shadow:inset 0 2px #81d1d9,inset 0 -4px #163348}
+.ka-stop svg{width:63px;color:#ed4873}
+.ka-stop:nth-child(2) svg{color:#23cc9c}
+.ka-stop:nth-child(3) svg{color:#9780f6}
+.ka-stop:nth-child(4) svg{color:#ff9943}
+.ka-stop span{font-size:12px;color:#cdf8ff}
+.ka-stop.ka-done{background:#282444;box-shadow:inset 0 2px #8977a7}
+.ka-stop.ka-done .ka-lid{transform:translate(1px,-1px) rotate(12deg);transform-origin:66px 33px}
+.ka-stop.ka-done span{color:#ffe28c}
+.ka-content h3{margin:12px 0 8px;color:#ffdd77;font:700 21px "Monde Oswald",system-ui}
+.ka-programme{display:grid;gap:4px}
+.ka-dialog .ka-show{display:grid;grid-template-columns:104px 1fr auto;align-items:center;text-align:left;background:#2c2046;border:1px solid #766094;border-radius:10px;padding:7px 12px;font-size:14px}
+.ka-show time{color:#ffda75;font-variant-numeric:tabular-nums}
+.ka-dialog .ka-live{background:#215e60;border-color:#68dbbc}
+.ka-show span{color:#efe4ff;font-size:13px}
+.ka-programme+.ka-note{margin:9px auto 12px}
+@media(max-width:600px){.ka-tour{grid-template-columns:1fr 1fr}.ka-dialog .ka-show{grid-template-columns:95px 1fr}.ka-show span{grid-column:2}}
 .ka-dialog .ka-agenda{display:block;width:100%;padding:7px 12px;border:1px solid #ac87cd;border-radius:10px;color:#ffe497;background:#291c43;font-size:13px}
 .ka-content p{margin:12px auto;max-width:38ch;line-height:1.5}
 .ka-content .ka-note{max-width:none;color:#dfc7ec;margin-bottom:0;font-size:12px}

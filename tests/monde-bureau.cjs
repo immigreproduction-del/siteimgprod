@@ -30,7 +30,8 @@ function fixture(visit){
         cb.onStatus("online");
         cb.onMessage({t:"welcome",me:{id:"test-local",name:"Explorateur",xp:236},people:[],history:[],now:Date.now()});
       },50);
-      return {send(){return true},close(){clearTimeout(timer)},online:true};
+      // Laisser le jeu prendre son chemin hors ligne pour les paquets de Noël.
+      return {send(message){return message.t!=="sort"},close(){clearTimeout(timer)},online:true};
     }
   };
 }

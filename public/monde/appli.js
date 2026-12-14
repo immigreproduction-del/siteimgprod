@@ -781,9 +781,13 @@
       const title = make("h3", "app-help", "Dans l'appli");
       const list = make("ul", "app-help");
       for (const html of [
+        "Clique sur <b>l’horloge du lieu</b> pour voir les sept prochains spectacles et, à Noël, suivre la tournée des quatre sapins.",
+        "Le <b>trophée</b> ouvre les dix jeux libres. Choisis un lieu et suis les flèches. Retrouve toutes les étapes sur le plan avec <kbd>M</kbd>.",
+        "Ouvre le <b>carnet</b> pour tes découvertes et l’<b>appareil photo</b> pour ta galerie. Tes photos restent sur cet appareil.",
+        "<kbd>F8</kbd> masque les commandes. Ramène la souris vers un bord ou appuie de nouveau sur <kbd>F8</kbd> pour les retrouver.",
         "<kbd>" + modifier + "</kbd><kbd>K</kbd> ou <kbd>F1</kbd> : la palette, pour tout faire au clavier (danses, smileys, gestes, lieux du menu, réglages).",
         "Roue des expressions (<kbd>E</kbd> ou clic droit) : vise avec la souris, clique n'importe où dans la direction choisie.",
-        "<b>Touches</b> (l'icône du clavier, en haut) : donne une action à autant de touches que tu veux. La rangée du haut (<kbd>&amp;</kbd> <kbd>é</kbd>…) et le pavé numérique sont séparés. Elles s'affichent dans la barre du bas : clic droit pour changer, glisser pour échanger.",
+        "Dans <b>…</b> puis <b>Touches</b>, associe tes commandes au clavier. La rangée du haut (<kbd>&amp;</kbd> <kbd>é</kbd>…) et le pavé numérique sont séparés. Dans la barre du bas, fais un clic droit pour changer une action ou glisse-la sur une autre pour les échanger.",
         "<kbd>F11</kbd> plein écran · <kbd>F5</kbd> actualiser · <kbd>" + modifier + "</kbd><kbd>+</kbd> / <kbd>" + modifier + "</kbd><kbd>−</kbd> la taille de tout.",
         "Appli en arrière-plan : un chuchotement ou une demande d'ami t'arrive en notification Windows, avec une pastille sur l'icône.",
       ]) {
@@ -1160,6 +1164,8 @@
   function actions() {
     const list = [
       { id: "aller:carnet", group: "Aller", label: "Carnet d’exploration", words: "titres secrets lieux", run: () => window.WorldCarnet.open() },
+      { id: "aller:agenda", group: "Aller", label: "Programme des spectacles", words: "agenda noel sapins cadeaux concerts rendez-vous", run: () => window.KafJeux?.agenda() },
+      { id: "aller:jeux", group: "Aller", label: "Jeux libres", words: "activites records defis trophee", run: () => window.KafJeux?.open() },
       { id: "aller:photo", group: "Aller", label: "Prendre une photo", words: "souvenir capture image", run: () => window.WorldSouvenir.open() },
       { id: "aller:plan", group: "Aller", label: "Le plan du Kafmonde", hint: "Qui est où, tous les lieux", key: "M", words: "carte map lieux", run: click("#mondeCount") },
       { id: "aller:amis", group: "Aller", label: "Tes amis", hint: "En ligne, demandes, chuchoter", words: "ami friends", run: click("#mondeFriendsOpen") },

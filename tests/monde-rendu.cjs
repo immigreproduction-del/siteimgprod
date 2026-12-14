@@ -135,6 +135,29 @@ async function render(night){
     }catch(e){errors.push(map.id+" "+e.stack.slice(0,240))}
     i++;
   }
+  if(winter){
+    // Profil du banc uniquement. Le chemin hors ligne doit accepter les quatre
+    // emplacements actifs, refuser les doublons et laisser les décors tranquilles.
+    localStorage.removeItem("kafmonde-noel-cadeaux");
+    const sites={kafville:[698,544],kafe:[889,617],chalet:[715,552],saloon:[264,506]};
+    const opened=()=>WorldNoel.tour().filter(s=>s.opened).length;
+    if(WorldNoel.tour().length!==4||opened())errors.push("Tournée initiale");
+    let ms=100000;
+    for(const [id,[x,y]] of Object.entries(sites)){
+      const map=WorldMaps[id];
+      const me={body:{...WorldPhysics.create({x,y}),x,y,vx:0,ground:{solid:true}},isMe:true,anim:{},look:{}};
+      const before=opened();
+      for(const attempt of [0,1]){
+        me.spell=null;
+        for(const k of [0,WorldPhysics.KEY.down]){
+          me.body.k=k;ms+=12000;
+          WorldNoel.back(ctx,instant/1000,ms,id,map,[me]);
+        }
+        if(opened()!==before+1||Boolean(me.spell)!==(attempt===0))errors.push("Paquet "+id+" essai "+attempt);
+      }
+    }
+    if(opened()!==4)errors.push("Tournée incomplète");
+  }else if(WorldNoel.tour().length)errors.push("Tournée hors saison");
   return {image:sheet.toDataURL("image/jpeg",.88),errors,timings,light:WorldSky.state().light};
 }
 const missing=new Set();

@@ -38,7 +38,9 @@
     me.prepend(face,personal);
     profile.append(me,$("#mondeNeeds"));
     const guide = $("#mondeCount");
-    const plaque = el("div","km-plaque",'<span class="km-sky"></span><div><strong></strong><small></small></div>');
+    const plaque = el("button","km-plaque",'<span class="km-sky"></span><span><strong></strong><small></small></span>');
+    plaque.type = "button";
+    plaque.onclick = () => window.KafJeux?.agenda();
     place.append(plaque,guide);
     const friends = $("#mondeFriendsOpen");
     const book = btn("Carnet d’exploration","book",()=>window.WorldCarnet?.open());
@@ -94,6 +96,7 @@
       const mapName = $("#mondeMapName").textContent;
       const state = window.WorldSky.state();
       const winter = window.WorldFete?.season()==="noel";
+      plaque.title = winter ? "Tournée des sapins et spectacles" : "Programme des spectacles";
       const mins = Math.floor(state.hour * 60) % 1440;
       const key = winter ? "winter" : state.light < .5 ? "moon" : "sun";
       const icon = $(".km-sky",plaque);
@@ -155,7 +158,7 @@
     const close=el("button","monde-close","×");
     close.type="button";close.setAttribute("aria-label","Fermer");close.onclick=()=>$("#mondeSoundOpen").click();
     settings.prepend(close);
-    let idle;
+    let idle, lastMode = "classic";
     function wake(event){
       if(mode.value!=="cinema")return;
       if(event?.type==="pointermove"&&event.clientY>78&&event.clientY<innerHeight-88)return;
@@ -166,7 +169,8 @@
     window.addEventListener("pointermove",wake,{passive:true});
     window.addEventListener("keydown",event=>{
       if(event.code==="F8" && !event.defaultPrevented && !event.repeat && !event.target.closest?.("input,textarea,select,dialog") && !$(".app-keys-listen:not([hidden])")){
-        mode.value=mode.value==="cinema"?"classic":"cinema";
+        if(mode.value!=="cinema")lastMode=mode.value;
+        mode.value=mode.value==="cinema"?lastMode:"cinema";
         mode.onchange();
         event.preventDefault();
       }

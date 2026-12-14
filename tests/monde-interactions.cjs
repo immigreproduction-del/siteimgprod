@@ -8,6 +8,14 @@ module.exports=async function interactions(){
     for(let i=0;i<100;i++){if(fn())return;await wait(40)}
     throw Error(label+" • "+($(".souvenir-status")?.textContent||""));
   }
+  click(".km-plaque");
+  check(new Set(all(".ka-show").map(b=>b.dataset.event)).size===7,"Sept spectacles");
+  check(all(".ka-stop").length===(WorldNoel.on()?4:0),"Tournée saisonnière");
+  if(WorldNoel.on()){
+    click('.ka-stop[data-tree="chalet"]');
+    check(WorldRoute.path().at(-1)==="chalet","Trajet du Chalet");
+    WorldRoute.clear();
+  }else click(".ka-close");
   click("#mondeSoundOpen");
   const display=$(".app-hz-move");
   check(display.hidden && !display.getClientRects().length,"Option multi-écrans sur une seule dalle");

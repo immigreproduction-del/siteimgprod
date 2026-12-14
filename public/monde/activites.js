@@ -46,11 +46,14 @@
     if(!game)return;
     clearTimeout(game.timer);game=null;bar.remove();bar.replaceChildren();
   }
+  let agendaTimer;
   function close(){
+    clearInterval(agendaTimer);
     if(dialog.open)dialog.close();
     if(prior?.isConnected)prior.focus({preventScroll:true});
   }
   function display(title){
+    clearInterval(agendaTimer);
     if(!dialog.open){prior=document.activeElement;dialog.showModal()}
     dialog.replaceChildren();
     const head=el("header","");
@@ -59,6 +62,62 @@
     const cross=button("×",close,"ka-close");cross.setAttribute("aria-label","Fermer");
     head.append(text,cross);dialog.append(head);
     sheet=el("div","ka-content");dialog.append(sheet);cross.focus();
+  }
+  function agenda(){
+    if(!api?.me() || !window.KafAgenda)return;
+    account();
+    const tour=window.WorldNoel?.tour?.()||[];
+    display(tour.length?"La tournée des sapins":"Les rendez-vous");
+    dialog.querySelector("header small").textContent=tour.length?"KAFMONDE   /   NOËL":"KAFMONDE   /   SPECTACLES";
+    const travel=(id,hint)=>{
+      if(api.map().id!==id)return go(id);
+      close();api.flash(hint);
+    };
+    if(tour.length){
+      const spots={kafville:"Sur le ponton",kafe:"Au bout du comptoir",chalet:"Sous la mezzanine",saloon:"Près du piano"};
+      const row=el("div","ka-tour");
+      for(const {id,opened} of tour){
+        const label=spots[id]||"Devant le sapin";
+        const stop=button("",()=>travel(id,label+" • Appuie sur ↓ devant les paquets."),"ka-stop");
+        stop.dataset.tree=id;
+        stop.classList.toggle("ka-done",opened);
+        stop.innerHTML='<svg viewBox="0 0 80 67" aria-hidden="true"><g stroke="#281835" stroke-width="3" stroke-linejoin="round"><ellipse cx="40" cy="58" rx="33" ry="5" fill="#12173244" stroke="none"/><rect x="14" y="27" width="52" height="31" rx="5" fill="currentColor"/><path d="M17 31H63V38H17Z" fill="#45194244" stroke="none"/><path d="M34 28H46V58H34Z" fill="#ffdb59"/><g class="ka-lid"><path d="M40 23C-10 14 29-19 40 23C54-17 84 16 40 23Z" fill="#ffce49"/><rect x="9" y="19" width="62" height="14" rx="4" fill="currentColor"/><path d="M33 19H47V33H33Z" fill="#fff49c"/><path d="M14 23H29M51 23H66" stroke="#fff9cd" stroke-linecap="round"/></g></g></svg>';
+        stop.append(el("strong","",id==="kafville"?"Kafville":WorldMaps[id].name),el("span","",opened?"✓ Déjà ouvert":label));
+        row.append(stop);
+      }
+      const count=tour.filter(item=>item.opened).length;
+      sheet.append(row,el("p","ka-note",count+" / "+tour.length+" ouverts ici aujourd’hui · "+(count===tour.length?"À demain !":"↓ pour ouvrir un paquet au pied du sapin.")));
+    }
+    const board=el("div","ka-programme");
+    sheet.append(el("h3","",tour.length?"Les spectacles de Noël":"Les sept prochaines séances"),board);
+    let first=-1;
+    const format=new Intl.DateTimeFormat("fr-FR",{hour:"2-digit",minute:"2-digit"});
+    function update(){
+      if(!dialog.open || !board.isConnected){clearInterval(agendaTimer);return}
+      const now=api.time(),current=KafAgenda.eventAt(now);
+      const slot=current.slot+(current.active?0:1);
+      if(slot!==first){
+        const focus=document.activeElement?.dataset?.event;
+        first=slot;
+        board.replaceChildren();
+        for(let i=0;i<7;i++){
+          const when=(slot+i)*600;
+          const event=KafAgenda.eventAt(when);
+          const stop=button("",()=>travel(event.id,"Tu es sur place • "+event.title),"ka-show");
+          stop.dataset.event=event.id;
+          stop.append(el("time","",format.format(new Date(when*1000))),el("strong","",event.title),
+            el("span","",WorldMaps[event.id].name+(api.map().id===event.id?" · ici":" ›")));
+          board.append(stop);
+          if(focus===event.id)stop.focus({preventScroll:true});
+        }
+      }
+      const next=board.firstElementChild;
+      next.classList.toggle("ka-live",current.active);
+      next.firstChild.textContent=current.active?"En cours":"Dans "+Math.ceil((slot*600-now)/60)+" min";
+    }
+    update();
+    agendaTimer=setInterval(update,1000);
+    sheet.append(el("p","ka-note","Heure locale · Choisis un lieu pour afficher le trajet."),button("Jeux libres",catalogue,"ka-gold"));
   }
   function catalogue(){
     if(!api.me())return;
@@ -79,7 +138,10 @@
       if(id===here)b.classList.add("ka-here");
     }
     if(game)sheet.append(button("Reprendre   ·   "+games[game.id][0],close),button("Abandonner",()=>{cancel();catalogue()},"ka-link"));
-    if(window.KafAgenda)sheet.append(window.KafAgenda.list(api.time(),go));
+    if(window.KafAgenda){
+      sheet.append(window.KafAgenda.list(api.time(),go));
+      sheet.append(button(window.WorldNoel?.on?.()?"Les quatre sapins et les spectacles":"Voir le programme complet",agenda,"ka-link"));
+    }
     sheet.append(items,el("p","ka-note","Records sur cet appareil • Aucun Kafpoint en jeu"));
   }
   function go(id){
@@ -288,5 +350,5 @@
       }
     },true);
   }
-  window.KafJeux=Object.freeze({build,open:catalogue,draw,shot});
+  window.KafJeux=Object.freeze({build,open:catalogue,agenda,draw,shot});
 })();
