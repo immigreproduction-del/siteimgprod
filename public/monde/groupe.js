@@ -11,7 +11,7 @@
     photo: { label: "Photo de groupe", icon: "📷", text: "Choisissez votre pose avant le flash." },
     poignee: { label: "Poignée de main", icon: "🤝", text: "Placez-vous à portée de bras avant de lancer.", duration: 2400, pair: true },
     chenille: { label: "Chenille dansante", icon: "🐛", text: "Placez-vous en file derrière la personne qui invite.", duration: 8500, step: 380 },
-    choregraphie: { label: "Chorégraphie", icon: "🎭", text: "Tout le groupe commence sur le même temps.", duration: 8500 },
+    choregraphie: { label: "Chorégraphie", icon: "🎭", text: "Robot, disco, guitare et saut final sur quatre mesures.", duration: 8500 },
     ola: { label: "Ola", icon: "🌊", text: "Le salut passe de personne en personne.", duration: 1900, step: 500 },
     bravo: { label: "Applaudissements", icon: "👏", text: "Applaudissez ensemble au dernier temps.", duration: 2300 },
     cercle: { label: "Cercle de danse", icon: "🪩", text: "Prenez place autour du cercle lumineux.", duration: 8500 },
@@ -19,6 +19,33 @@
   };
   const idOk = (id) => typeof id === "string" && id.length > 0 && id.length <= 64;
   const listOk = (items) => Array.isArray(items) && items.length > 0 && items.length <= MAX_INVITES && items.every(idOk) && new Set(items).size === items.length;
+
+  // Les danseurs partagent l'horloge du départ, y compris si une image a été sautée.
+  // Le décalage graphique ne change ni les collisions ni le style du vestiaire.
+  function dancePose(group, id, now) {
+    if (!group?.members?.includes(id) || now < group.startAt || now >= group.until ||
+        !["chenille","cercle","choregraphie"].includes(group.mode)) return null;
+    const index = group.order.indexOf(id);
+    const ms = now - group.startAt - (MODES[group.mode].step || 0) * index;
+    if (ms < 0 || ms >= MODES[group.mode].duration) return null;
+    const fade = Math.min(1, ms / 200, (MODES[group.mode].duration - ms) / 300);
+    const beat = ms * Math.PI / 500;
+    const side = index % 2 ? -1 : 1;
+    if (group.mode === "chenille") {
+      const step = Math.max(0, Math.sin(beat * 2));
+      return {style:1,clock:ms,dx:6*Math.sin(beat)*fade,dy:-7*step*step*fade,rot:.12*Math.cos(beat)*fade};
+    }
+    if (group.mode === "cercle") {
+      const angle = 2 * Math.PI * index / group.order.length;
+      const wave = beat - angle;
+      return {style:2,clock:ms+index*1000/group.order.length,dx:7*Math.sin(wave)*fade,
+        dy:-9*Math.max(0,Math.cos(wave))**2*fade,rot:.14*Math.sin(wave)*fade};
+    }
+    const bar = Math.min(3, Math.floor(ms / 2000));
+    const leap = Math.max(0, 1 - ((ms - 7980) / 330) ** 2);
+    return {style:[1,2,6,3][bar],clock:ms,dx:side*5*Math.sin(beat)*fade,
+      dy:-23*leap,rot:side*(.08*Math.sin(beat)+.2*leap)*fade};
+  }
 
   function create(game) {
     let current = null, nextOffer = 0;
@@ -29,6 +56,7 @@
     const reset = (message) => {
       if (!current) return;
       if (current.mode === "photo" && current.members && !current.played) game.cancelPhoto?.();
+      if (current.startedDance) game.finishDance?.();
       set(null, message);
     };
     const signal = (s) => game.send({ t: "prop", o: KEY, s });
@@ -98,7 +126,7 @@
           group.agreed.delete(sender);
           group.declined = new Set([...(group.declined || []), sender]);
           if (group.members) group.members = group.members.filter((id) => id !== sender);
-          if (group.members?.length === 1 && !group.played) reset("La séance a besoin de deux participants.");
+          if (group.members?.length === 1 && (!group.played || group.mode !== "photo")) reset("La séance a besoin de deux participants.");
           else set({ ...group });
         }
       } else if (data.a === "start" && sender === group.host && now < at + COUNT_MS - 300 &&
@@ -122,6 +150,7 @@
       if (!game.available()) { reset(); return; }
       if (now >= group.until) { reset(group.members ? "" : "L’invitation a expiré."); return; }
       if (group.host !== game.me() && !allowed(group.host)) { stop("La personne qui invite est trop loin."); return; }
+      if (group.startedDance && game.isDancing && !game.isDancing()) group.startedDance = false;
       if (group.mode === "concert" && group.members) {
         group.order.forEach((id, index) => {
           const noteAt = group.startAt + index * MODES.concert.step;
@@ -132,7 +161,11 @@
       }
       if (group.members && !group.played && now >= group.when) {
         group.played = true;
-        if (group.mode !== "photo" && now - group.when < 1500) game.play(group, group.order.indexOf(game.me()));
+        if (group.mode !== "photo" && now - group.when < 1500) {
+          const wasDancing = game.isDancing?.();
+          game.play(group, group.order.indexOf(game.me()));
+          group.startedDance = !wasDancing && game.isDancing?.() && !!dancePose(group, game.me(), now);
+        }
         set({ ...group, stage: "active" });
       }
     }
@@ -378,5 +411,5 @@
     return Object.freeze({ ...controller, open, step, draw });
   }
 
-  window.WorldGroupe = Object.freeze({ create, mount, modes: MODES });
+  window.WorldGroupe = Object.freeze({ create, mount, dancePose, modes: MODES });
 })();

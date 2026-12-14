@@ -4,6 +4,23 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const code = fs.readFileSync(new URL("../public/monde/groupe.js", import.meta.url), "utf8");
+{
+  const window = {};
+  vm.runInNewContext(code, {window});
+  const pose=window.WorldGroupe.dancePose;
+  const group={mode:"choregraphie",members:["a","b","c"],order:["a","b","c"],startAt:5000,until:15000};
+  assert.equal(pose(group,"d",5200),null);
+  assert.equal(pose(group,"a",4999),null);
+  assert.equal(pose(group,"a",13500),null);
+  assert.deepEqual([5050,7010,9100,12980].map(t=>pose(group,"a",t).style),[1,2,6,3]);
+  assert.equal(pose(group,"a",12980).dy,-23);
+  assert.equal(pose(group,"a",5450).dx,-pose(group,"b",5450).dx);
+  group.mode="chenille";
+  assert.equal(pose(group,"b",5300),null);
+  assert.equal(pose(group,"b",5800).clock,pose(group,"a",5420).clock);
+  group.mode="cercle";
+  assert.notEqual(pose(group,"a",6000).dy,pose(group,"b",6000).dy);
+}
 const clients = new Map(), packets = [], moves = [], shutters = [], notes = [];
 const distant = new Set(), unavailable = new Set();
 let now = 280000, sequence = 0;

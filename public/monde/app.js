@@ -2261,8 +2261,14 @@
     crowd.t = world.map.t;
     // Une horloge commune pour les poses, sans décaler les gestes et les émotes locaux.
     const danceClock = desktop ? crowd.t * 1000 : now;
+    const troupe = desktop && !window.kafMotionReduced && !world.map.drawsPeople && group?.state();
+    const showTime = troupe?.members ? Date.now() + world.clockOffset : 0;
     if (desktop) for (const p of crowd) {
-      if (p.anim) p.anim.danceClock = p.body.dance ? danceClock : undefined;
+      if (!p.anim) continue;
+      const pose = p.body.dance && showTime && p.body.ground && !p.body.sit && !p.body.swim && !p.body.climb
+        ? window.WorldGroupe.dancePose(troupe,p.id,showTime) : null;
+      p.anim.troupe = pose;
+      p.anim.danceClock = p.body.dance ? (pose?.clock ?? danceClock) : undefined;
     }
     world.map.animate?.(ctx, crowd.t, crowd);
     drawServes(now);
@@ -3821,6 +3827,8 @@
         window.WorldSouvenir?.group?.({ at: session.startAt - world.clockOffset, ids: session.members, leave });
       },
       cancelPhoto: () => window.WorldSouvenir?.cancelGroup?.(),
+      isDancing: () => window.WorldPoses.dancing(),
+      finishDance: () => window.WorldPoses.stop(),
       play(session) {
         if (session.mode === "ola" || session.mode === "bravo") gesture(session.mode === "ola" ? 0 : 3, null, false);
         else if (session.mode === "concert") {

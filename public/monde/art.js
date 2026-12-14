@@ -2752,7 +2752,7 @@
   const danceBase = (dn) => (dn >= 4 ? CHOREO[dn - 4]?.base ?? 0 : dn > 0 ? dn : 0);
   function danceMove(person, now) {
     const { body, look } = person;
-    const dn = look?.dn | 0;
+    const dn = (person.anim?.troupe?.style ?? look?.dn) | 0;
     if (dn < 4 || !body.dance || !body.ground || body.sit || body.swim || body.climb || body.sliding) return null;
     const pose = poseAt(dn, now);
     if (!pose) return null;
@@ -2806,9 +2806,19 @@
     if (!measuring) window.WorldMotion?.drawFx?.(ctx, person, x, y, now);
   }
   function drawPosture(ctx, person, x, y, now) {
+    const troupe = person.anim?.troupe;
     const move = danceMove(person, person.anim?.danceClock ?? now) || personalityMove(person, now) || idleMove(person, now);
-    if (move) {
+    if (move || troupe) {
       ctx.save();
+      if (troupe) {
+        ctx.translate(x + troupe.dx, y + troupe.dy);
+        ctx.rotate(troupe.rot);
+        ctx.translate(-x, -y);
+      }
+      if (!move) {
+        try { drawWind(ctx, person, x, y, now); } finally { ctx.restore(); }
+        return;
+      }
       const wave = person.anim?.parade;
       const lift = person.body.dance && wave && wave.at === person.anim.danceClock ? wave.lift : 0;
       ctx.translate(x + (move.dx || 0), y + (move.dy || 0) - 7 * lift);
@@ -2894,7 +2904,8 @@
   }
 
   function drawBody(ctx, person, x, y, now) {
-    const { body, anim, look } = person;
+    const { body, anim } = person;
+    const look = anim?.troupe ? { ...person.look, dn: anim.troupe.style } : person.look;
     const time = now / 1000;
     const color = COLORS[look?.c]?.body || COLORS[0].body;
     const grounded = Boolean(body.ground);

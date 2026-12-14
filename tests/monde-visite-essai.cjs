@@ -81,5 +81,15 @@ module.exports = async function verifyVisit({ win, second, follow, load }) {
   ]);
   assert.equal(await evaluate(second, 'KafAgenda.here()'), "foret");
   assert.equal(await evaluate(second, 'WorldFete.season()'), "noel");
-  console.log("Présences, marche, danse, geste consenti, photo collective et profils isolés vérifiés dans les deux fenêtres.");
+  const looks = await Promise.all([win,second].map(w=>evaluate(w,"WorldPoses.danceStyle()")));
+  await evaluate(win, 'WorldSouvenir.open(); document.querySelector(".souvenir-group-open").click()');
+  await clickButton(win, ".kaf-groupe-modes button", "🎭 Chorégraphie");
+  await evaluate(win, 'document.querySelector(".kaf-groupe-picker fieldset input").click()');
+  await clickButton(win, ".kaf-groupe-picker button", "Envoyer les invitations");
+  await clickButton(second, ".kaf-groupe-notice button", "Accepter");
+  await clickButton(win, ".kaf-groupe-notice button", "Lancer");
+  await Promise.all([win,second].map(w=>until(w, "WorldPoses.dancing()", "Départ de la chorégraphie")));
+  await Promise.all([win,second].map(w=>until(w, "!WorldPoses.dancing()", "Fin de la chorégraphie", 12500)));
+  assert.deepEqual(await Promise.all([win,second].map(w=>evaluate(w,"WorldPoses.danceStyle()"))),looks);
+  console.log("Présences, marche, danse, geste consenti, photo collective, chorégraphie de Noël et profils isolés vérifiés dans les deux fenêtres.");
 };
