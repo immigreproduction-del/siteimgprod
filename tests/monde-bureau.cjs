@@ -250,6 +250,12 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
         await run('document.querySelector('+JSON.stringify(selector)+').click()');
         await capture(name+"-"+selector.replace(/[^a-z0-9]/gi,""));
       }
+      if(process.env.KAF_POSTE==="1"){
+        const url=await run("("+require("./monde-poste.cjs").toString()+")()");
+        fs.writeFileSync(path.join(out,"courrier-"+season+".png"),Buffer.from(url.split(",")[1],"base64"));
+        await capture(name+"-courrier");
+        console.log("Courrier "+season+" · 6 collectes, carnet, trajet, doublons et PNG vérifiés");
+      }
       if(process.env.KAF_SAPIN==="1"){
         const url=await run("("+require("./monde-sapin.cjs").toString()+")()");
         fs.writeFileSync(path.join(out,"carte-de-voeux.png"),Buffer.from(url.split(",")[1],"base64"));

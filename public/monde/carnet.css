@@ -68,6 +68,21 @@ html.kafapp .wc-regions span{border:1px dashed #b6a387;color:#755338;border-radi
 html.kafapp .wc-regions .is-found{background:#d1e4ce;color:#245948;border:1px solid #6f9c84}
 html.kafapp .wc-regions .is-found::before{content:"✓ " }
 html.kafapp .wc-pages [data-page=souvenirs]>.wc-destination{margin:0 0 13px;font-size:14px}
+html.kafapp .wc-post{margin:0 0 22px;padding:12px;border-radius:14px;background:#ffecc3;border:1px solid #cca366;box-shadow:0 3px #8f683529}
+html.kafapp .wc-post :is(header,nav,div){display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+html.kafapp .wc-post header{margin-bottom:10px;color:#74263c;font:bold 20px Georgia,serif}
+html.kafapp .wc-post header span{margin-right:auto;white-space:nowrap;font:bold 13px var(--app-font);color:#784127}
+html.kafapp .wc-post button{font:700 12px var(--app-font);background:#fffaf0;color:#3b2540;border:1px solid #ccac7e;border-radius:12px;padding:5px 8px;cursor:pointer}
+html.kafapp .wc-post button[aria-pressed=true]{background:#832442;color:#fff4d5}
+html.kafapp .wc-post button:is(:hover,:focus-visible){outline:2px solid #126674;outline-offset:1px}
+html.kafapp .wc-post canvas{display:block;width:100%;height:auto;margin:12px auto;box-shadow:0 2px 6px #57312447}
+html.kafapp .wc-post div{justify-content:space-between}
+html.kafapp .wc-post div button{background:#145c58;color:#fff5cb;border-color:#1b4848}
+html.kafapp .wc-post button[hidden]{display:none}
+html.kafapp .wc-post div .wc-post-export{background:#fff7de;color:#8a2345;border-color:#bb8157}
+html.kafapp #kmBook.wc-new-mail{position:relative}
+html.kafapp #kmBook.wc-new-mail::after{content:"✉";position:absolute;right:-6px;top:-6px;transform:rotate(12deg);padding:0 3px;border:2px solid #402543;border-radius:6px;color:#772034;background:#ffe580;font:900 15px/18px Arial,sans-serif}
+html.kafapp .wc-winter .wc-post{background:#e2f6ff;border-color:#82b5c2}
 /* Collection des fêtes. Le clavier entre sur la boule choisie, les flèches parcourent les branches. */
 html.kafapp .wc-title-rack{margin:0 0 16px;padding:13px;border:1px solid #d5af6f;background:#fffae8;border-radius:12px}
 html.kafapp .wc-title-rack h4{margin:0 0 4px;color:#593347}

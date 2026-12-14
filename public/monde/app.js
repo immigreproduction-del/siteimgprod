@@ -2284,6 +2284,7 @@
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     if(desktop)window.KafLumieres?.ground(ctx,world.map,crowd.t,crowd,world.lite||adaptive,groundOf);
     if (desktop) window.KafScenes?.draw(ctx,world.map,crowd.t,crowd,world.lite||adaptive,world.me,flash);
+    if (desktop) window.KafPoste?.draw(ctx,world.map,crowd.t,world.me,world.lite||adaptive,flash);
     drawDust(ctx, now);
     danceFloor(ctx, crowd, danceClock);
 

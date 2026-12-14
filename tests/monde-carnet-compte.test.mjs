@@ -45,11 +45,11 @@ function device(data={},desktop=true) {
 const first=await readCarnet(db,"alice");
 const a=device({
   "kaf-scenes-alice":{kafville:1,coffre:4},
-  [book+"alice"]:{places:[{id:"coffre"}],visits:{coffre:9},titles:["melodie"],seasons:{noel:["coffre"]},
+  [book+"alice"]:{places:[{id:"coffre"}],visits:{coffre:9},titles:["melodie"],post:[0,1,2,3,4,5],seasons:{noel:["coffre"]},
     bestiary:["fennec"],objects:[{id:"rare-gare-noel"}],journal:[{text:"texte privé"}],machines:["coffre-813"]},
   "kaf-scenes-bob":{studio:15},"kaf-chaussette-alice":2
 });
-const b=device({"kaf-scenes-alice":{kafville:8,studio:2}});
+const b=device({"kaf-scenes-alice":{kafville:8,studio:2},[book+"alice"]:{places:[],titles:[],post:[0,6,7,8,9,10,11]}});
 for(const d of [a,b]){
   d.ctx.server={data:{},at:Date.now(),carnet:first};
   await d.ctx.WorldCompte.sync();
@@ -78,6 +78,7 @@ assert.equal(c.posts.length,0);
 const restored=JSON.parse(c.storage.getItem(book+"alice"));
 assert.deepEqual(JSON.parse(c.storage.getItem("kaf-scenes-alice")),{kafville:9,studio:2,coffre:4});
 assert.deepEqual(restored.titles,["melodie"]);
+assert.deepEqual(restored.post,Array.from({length:12},(_,i)=>i));
 assert.deepEqual(restored.machines,["coffre-813"]);
 assert.equal(restored.visits.coffre,3);
 assert.deepEqual(restored.seasons.noel,["coffre"]);

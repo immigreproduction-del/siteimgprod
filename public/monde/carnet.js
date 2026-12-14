@@ -98,6 +98,16 @@
   let lastSavedAt = -Infinity;
   let panel;
   let drawTree;
+  let drawMail;
+  let newMail=false;
+  function mailNotice(on){
+    newMail=on;
+    const book=document.querySelector("#kmBook");
+    if(!book)return;
+    book.classList.toggle("wc-new-mail",on);
+    book.title=on?"Courrier reçu · Ouvrir mes souvenirs":"Carnet d’exploration";
+    book.setAttribute("aria-label",book.title);
+  }
   let backdrop;
 
   function load(accountId) {
@@ -108,6 +118,7 @@
         state.visits = saved.visits && typeof saved.visits === "object" ? saved.visits : {};
         state.bestiary = Array.isArray(saved.bestiary) ? saved.bestiary : [];
         state.machines = Array.isArray(saved.machines) ? saved.machines : [];
+        state.post = Array.isArray(saved.post) ? [...new Set(saved.post.filter(i=>Number.isInteger(i)&&i>=0&&i<12))] : [];
         state.secrets = saved.secrets && typeof saved.secrets === "object" ? saved.secrets : {};
         for (const key of ["journal", "characters", "objects", "anecdotes"]) state[key] = Array.isArray(saved[key]) ? saved[key] : [];
         state.seasons = saved.seasons && typeof saved.seasons === "object" ? saved.seasons : {};
@@ -309,6 +320,7 @@
     }).join("");
     renderScenes();
     drawTree?.(account);
+    if(!panel.querySelector('[data-page="souvenirs"]').hidden)drawMail?.(account,state.post);
     panel.querySelector(".wc-places").innerHTML = state.places.map((place) => `<button type="button" class="wc-destination" data-destination="${safe(place.id)}"><span>✦</span>${safe(place.name)}<small>Reprendre la route</small></button>`).join("") || `<p class="wc-empty">Ton premier souvenir attend au bout du chemin.</p>`;
     refreshSave();
     if (!panel.querySelector(".wc-tabs [aria-selected=true]")) selectView("journal");
@@ -337,7 +349,14 @@
     }
     for (const section of panel.querySelectorAll("[data-page]")) section.hidden = section.dataset.page !== view;
     if(view==="sapin")drawTree?.(account);
-    panel.scrollTop=view==="sapin"&&innerHeight<600?panel.querySelector(".wc-cover").offsetHeight:0;
+    if(view==="souvenirs"){
+      drawMail?.(account,state.post);
+      if(newMail)mailNotice(false);
+    }
+    if(view==="souvenirs"&&drawMail){
+      const top=panel.querySelector(".wc-post").getBoundingClientRect().top-panel.getBoundingClientRect().top;
+      panel.scrollTop+=top-panel.querySelector(".wc-tabs").offsetHeight-12;
+    }else panel.scrollTop=view==="sapin"&&innerHeight<600?panel.querySelector(".wc-cover").offsetHeight:0;
   }
   function ensurePanel() {
     if (panel?.isConnected) return;
@@ -370,6 +389,7 @@
       document.querySelector(".souvenir-gallery-open")?.click();
     };
     panel.querySelector(".wc-memories").before(photos);
+    drawMail=window.KafPoste?.mount(panel,currentMapId);
     art.innerHTML='<svg viewBox="0 0 220 165" aria-hidden="true"><g stroke="#45273a" stroke-linejoin="round" stroke-width="3"><path d="M5 160Q40 77 103 107Q183 76 220 159Z" fill="#639668"/><path d="M75 132V58H149V132Z" fill="#f7889e"/><path d="M67 59L112 16L157 59Z" fill="#ce365b"/><path d="M89 36L83 11L102 25L111 4L121 23L143 11L134 36Z" fill="#ffd165"/><path d="M43 69H77V130H43ZM146 69H180V130H146Z" fill="#ffd0b6"/><path d="M35 72L59 32L85 72ZM138 72L163 32L187 72Z" fill="#ea4966"/><circle cx="60" cy="33" r="5" fill="#ffe480"/><circle cx="163" cy="33" r="5" fill="#ffe480"/><path d="M93 131V108A18 18 0 0 1 129 108V131Z" fill="#673359"/><path d="M101 131L51 169H145L119 131" fill="#ffda91"/><path d="M55 86H65V101H55ZM157 86H167V101H157Z" fill="#7d4352"/><circle cx="112" cy="74" r="10" fill="#ffe595"/></g></svg>';
     panel.querySelector(".wc-tabs").addEventListener("click", (event) => {
       const button = event.target.closest("button[data-view]");
@@ -401,6 +421,17 @@
 
   window.WorldCarnet = {
     refreshSave,
+    deliver(owner,index) {
+      if(!owner||owner!==account||!Number.isInteger(index)||index<0||index>=12)return false;
+      state.post??=[];
+      if(state.post.includes(index))return false;
+      state.post.push(index);
+      mailNotice(true);
+      dirty=true;
+      save(true,recordTime());
+      if(panel&&!panel.hidden)render();
+      return true;
+    },
     titles(id) { return String(id)===account ? BADGES.filter(b=>state.titles.includes(b.id)).map(b=>b.title) : []; },
     // La reprise se fait avant le premier tick. Les instantanés suivants peuvent
     // inclure les découvertes des quinze dernières secondes encore en mémoire.
@@ -410,6 +441,10 @@
       ensurePanel(); render(); panel.hidden = backdrop.hidden = false;
       panel.scrollTop=0;panel.classList.toggle("wc-winter",window.WorldFete?.season?.()==="noel");
       panel.querySelector(".wc-close").focus();
+      if(newMail){
+        selectView("souvenirs");
+        panel.querySelector('.wc-post nav button[aria-pressed=true]')?.focus({preventScroll:true});
+      }
       return true;
     },
     souvenir(key){
@@ -482,6 +517,7 @@
       if (accountId !== account) {
         save(true, now);
         account = accountId;
+        if(newMail)mailNotice(false);
         phrase.length=0;
         lastDown = false;
         state = load(account);

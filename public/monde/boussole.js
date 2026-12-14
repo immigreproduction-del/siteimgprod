@@ -150,7 +150,7 @@
       tab.type="button";$(".km-story-tabs",note).append(tab);
       tab.onclick=()=>{team=tab===duo;describe();clearTimeout(fold)};
     }
-    let scene,team=false,fold,preference="auto";
+    let scene,team=false,fold,preference="pin";
     function describe(){
       if(!scene)return;
       const noel=window.WorldFete?.season()==="noel";
@@ -190,7 +190,7 @@
       if(!note.hidden&&["ArrowRight","ArrowLeft","ArrowUp","ArrowDown","Space"].includes(event.code)&&!arrival.contains(event.target))unfold(false);
     });
     window.KafRecits?.onScene(announce);
-    choice("scene","Indices du lieu",{auto:"À l’arrivée",pin:"Titre seul",off:"Masqués"},"auto",value=>{
+    choice("scene","Indices du lieu",{auto:"À l’arrivée",pin:"Titre seul",off:"Masqués"},"pin",value=>{
       preference=value;arrival.hidden=value==="off";if(value!=="auto")unfold(false);
     });
     function profiles(){

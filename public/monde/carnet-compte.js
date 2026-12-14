@@ -46,6 +46,8 @@
     }
     if(s.plage)add(bits,345);
     if(s.oasis)add(bits,346);
+    // Deux séries de six lettres, même ordre que les escales de poste.js.
+    for(let i=0;i<12;i++)if(s.post?.includes(i))add(bits,347+i);
     return {v:1,owner,bits};
   }
   // Appelé avant la création du personnage et la première lecture des récits.
@@ -92,6 +94,7 @@
     }
     if(found(345))s.plage=true;
     if(found(346))s.oasis=true;
+    for(let i=0;i<12;i++)if(found(347+i))remember(s.post??=[],i);
     if(page)localStorage.setItem(key,String(page));
     localStorage.setItem("kaf-scenes-"+owner,JSON.stringify(scenes));
     localStorage.setItem("monde-carnet-exploration-v1:"+owner,JSON.stringify(s));

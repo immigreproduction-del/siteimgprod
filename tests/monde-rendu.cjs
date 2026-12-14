@@ -106,6 +106,7 @@ async function render(night,exercise,reference){
         if(!reference){
           KafLumieres.ground(ctx,map,t,crowd,false);
           KafScenes.draw(ctx,map,t,crowd,false);
+          KafPoste.draw(ctx,map,t,crowd[0],false);
         }
         ctx.drawImage(layers[2],0,0);map.animateFront?.(ctx,t,crowd);
         if(!map.indoor){
