@@ -53,7 +53,7 @@ function exercise(env,pen,winter,assert){
   t=14*Math.ceil(t/14)+7;start("plage");set(p,607,553,{swim:true});frame();set(q,800,500,{bounced:1});finish();
   start("oasis");set(p,610,532,{swim:true,vx:90});set(q,710,532,{swim:true,vx:-90});finish();
   start("erg");const ball=510+136*Math.sin(t*.42);set(p,ball-55,544,{vx:155});set(q,ball+55,544);finish();
-  start("sahara");const sign=740+144*Math.sin(t*.27);set(q,sign+45,530);for(let i=0;i<8;i++){set(p,sign-92+i*14,535,{vx:140});frame()}finish();
+  start("sahara");const sign=973+98*Math.sin(t*.27);set(q,sign+45,530);for(let i=0;i<8;i++){set(p,sign-92+i*14,535,{vx:140});frame()}finish();
   start("armadillo");cue("eau");set(q,580,443,{sit:true});finish();
   start("armaville");cue("porte");set(q,644,382);finish();
   start("saloon");cue("piano",p,2);frame();q.tchin=730;finish();

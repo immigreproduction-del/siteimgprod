@@ -190,8 +190,64 @@
     });
   },true);
 
+  // Une halte sous le vent sur la crête de gauche. Les piquets suivent la pente.
+  function bivouac(f,a,wind){
+    const {c,local,oval,path,line,halo,gleam,dot,ink,gold,cream,rose,cyan,winter}=a;
+    const t=f.quiet?0:f.t;
+    const cloth=winter?"#21665f":"#904163",sun=winter?"#c44343":"#eb6958";
+    const blowing=f.quiet?.25:Math.min(1,abs(wind)*.005);
+    local(279,311,0,1,()=>{
+      oval(-17,5,121,11,"#602a4355",0,ink,-.16);
+      path("M-113 19L-74-53L5-95L58-41L67 2Z","#653555",2.4);
+      path("M-88 12L4-81L61-1Z","#301f3e",2);
+      path("M-113 19L-81-46L-40-54L-84 14Z",cloth);
+      path("M-67 13L-44-44L-15-51L-28 7Z",sun);
+      path("M48-44L67 2L38 0L22-52Z",cloth);
+      line(-72,-46,-80,15,4,ink);line(57,-44,67,2,4,ink);
+      line(5,-93,5,-125,4,ink);
+      local(5,-119,-.09+sin(t*6)*.06,.96,()=>{
+        c.scale(1+blowing*.13,1);
+        path("M0-4Q-24 5-44-4L-35 6L-53 14Q-23 23 0 12Z",sun);
+        line(-9,2,-9,11,3,gold);gleam(-23,7,5);
+      });
+      dot(5,-126,4.6,gold,1.8);
+      path("M-108-38Q-23-61 5-99Q29-67 83-42Q26-30-108-38Z",sun,2.7);
+      path("M-84-39Q-12-63 5-96Q-11-59-42-37ZM5-96Q12-61 34-37L61-40Q21-63 5-96Z",cream,1.5);
+      path("M-108-39Q-13-34 83-42L80-32Q65-21 51-32Q36-20 21-31Q6-19-9-30Q-24-19-39-31Q-54-20-69-32Q-84-22-101-30Z",cloth);
+      path("M-106-38Q-10-33 81-41",null,3,gold);
+      const lantern=(x,y,k)=>local(x,y,.18+.18*blowing*sin(t*4+x),k,()=>{
+        line(0,0,0,14,2,ink);
+        path("M-8 19L0 10L8 19L7 35L0 42L-7 35Z",gold,2);
+        path("M-5 20H5L4 33L0 37L-4 33Z",cream,1);
+        halo(0,26,34+sin(5*t)*3,"#ffd254b8");
+      });
+      lantern(-61,-33,.84);lantern(47,-34,.7);
+      if(winter)for(let k=0;k<11;k++){
+        const x=-89+k*15,y=-33-k*.2;
+        dot(x,y,3.8,[gold,cyan,rose][k%3],1);
+        halo(x,y,12,"#ffc58da5");
+      }
+      a.runner(7,-1,.78,-1,winter?rose:cyan,()=>a.mug(18,-12,.72),0);
+      path("M-80 12L33-3L41 6L-87 26Z",sun,2);
+      for(let j=0;j<7;j++){
+        const x=-70+j*15;
+        local(x,17-j*2.35,-.15,.85,()=>path("M-7 0L0-4L7 0L0 4Z",j%2?gold:cream,1));
+      }
+      if(winter)for(let i=0;i<3;i++){
+        local(67+i*16,-i%2*4,0,.8,()=>{
+          path("M-11-20H11V0H-11Z",i===1?cyan:rose);
+          line(0,-24,0,-1,4,cream);line(-11,-17,11,-17,3,gold);
+        });
+      }
+      if(!f.quiet&&a.quality)for(let i=0;i<3;i++){
+        const u=a.loop(t*.38+i/3);
+        oval(-28-24*u,-25*u,8*u+1,5*u+1,"rgba(255,235,172,"+.4*(1-u)+")");
+      }
+    });
+  }
+
   register("sahara","Le panneau qui voyage","Remonte le vent sur la dune, vers la droite.","Rejoignez ensemble la pancarte qui glisse dans le sable.",(f,a)=>{
-    const {map,t,age}=f,x=740+144*sin(t*.27),floor=X=>map.sceneFloor?.(X)??525;
+    const {map,t,age}=f,x=f.quiet?973:973+98*sin(t*.27),floor=X=>map.sceneFloor?.(X)??525;
     const wind=map.wind?.(x,floor(x)-12,t)??-1;
     f.d.walk??=new WeakMap();
     for(const v of f.changed){
@@ -204,10 +260,11 @@
         if(q)f.act(v.p,7,q);
       }
     }
-    const phase=f.quiet?0:t,duo=age("duo"),n=duo<6?sin(PI*duo/6):0,X=(f.quiet?740:x)-164*n;
+    bivouac(f,a,wind);
+    const phase=f.quiet?0:t,duo=age("duo"),n=duo<6?sin(PI*duo/6):0,X=x-54*n;
     const windward=Math.sign(wind)||-1;
     for(let i=0;i<(age("solo")<6?25:18);i++){
-      const px=1054-37*i,py=floor(px)-14+i%2*8;
+      const px=1140-34*i,py=floor(px)-14+i%2*8;
       a.oval(px,py,11,4.6,a.winter?"#784e6baf":"#8d452789",0,a.ink,.24);
       for(let j=0;j<3;j++)a.dot(px-10+j*3,py-4-j,1.8,a.winter?"#815b77":"#a65d3b");
     }

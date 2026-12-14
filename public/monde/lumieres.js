@@ -11,6 +11,7 @@
     toits:[[212,252,131],[678,405,94],[954,468,133],[1120,440,108]],
     oasis:[[226,350,132],[454,385,141]],
     erg:[[714,512,134,"#ff8935",1]],
+    sahara:[[214,300,91,"#ff9338",1],[323,297,85,"#ffb743",1]],
     saloon:[[413,435,96],[690,345,120],[1126,325,86]],
     armagare:[[229,356,166],[692,414,122]],
     armaville:[[562,397,136],[819,405,109]],
@@ -117,6 +118,12 @@
         const pulse=fire?1+.12*Math.sin(time*7)+.08*Math.sin(time*11.3):1;
         glow(c,x,y,r*pulse,r,color,intensity*pulse);
         if(!lite)glow(c,x,y+r*.48,r*.6,r*.92,color,intensity*.38);
+      }
+    }
+    if(map.id==="sahara"&&night>.05){
+      for(const x of [214,323])glow(c,x,x===214?300:297,12,16,"#ffe99a",night*.89);
+      if(window.WorldFete?.season?.()==="noel"&&!lite)for(let k=0;k<11;k++){
+        glow(c,190+k*15,278-k*.2,9,10,["#ffbd5b","#6deffd","#ff7b99"][k%3],night*.78);
       }
     }
     if(!lite&&(map.id==="boite"||map.id==="vieilleboite"||map.id==="plateau")){
