@@ -61,5 +61,14 @@ for(const winter of [false,true]){
   start("lac");set(p,350,618,{ground:{ice:true},vx:152});frame();set(p,335,618,{vx:-110});frame();map.sceneFishing=()=>true;finish();
   start("sommet");set(p,510,282);set(q,465,280);cue("vue");gesture(p,7);frame();gesture(q,0);finish();
   assert.equal(rec.list().length,34);
+  const finds=new Set();
+  env.WorldCarnet={object:key=>finds.add(key)};
+  for(let i=0;i<7;i++){
+    const slot=(1200003+i)*1020;
+    assert.equal(env.KafAgenda.rareAt(slot+388),null);
+    assert.equal(env.KafAgenda.rareAt(slot+485),null);
+    t=slot+390;start(env.KafAgenda.rareAt(t).id);frame();frame(2);
+  }
+  assert.equal(finds.size,7);
   console.log(winter?"Noël":"Classique",rec.list().length,"lieux enregistrés");
 }

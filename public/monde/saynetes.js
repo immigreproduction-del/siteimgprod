@@ -409,7 +409,115 @@
     else b.onclick=()=>go(event.id);
     return b;
   }
-  window.KafAgenda={eventAt,list};
+  // Un seul phénomène au même instant dans tout le monde, avec un battement
+  // de 17 minutes pour éviter de répéter la même association avec les spectacles.
+  const curiosities=[
+    ["sommet","Les sept sœurs","La poussière d’étoile","Sept traits de lumière se sont croisés au-dessus des cimes."],
+    ["foret","Le visiteur de nacre","La plume opaline","Un renard ailé a traversé la clairière sans toucher l’eau."],
+    ["gare","Les bagages en cavale","Le billet composté deux fois","Le dernier wagon a oublié ses valises. Elles sont parties toutes seules."],
+    ["plage","La montgolfière du large","Le ruban du pilote","Un petit aéronaute a fait tourner l’hélice au-dessus de la mer."],
+    ["toits","La panne des Toits","L’ampoule récalcitrante","Il a fallu trois tentatives au technicien pour rallumer la rue."],
+    ["armagare","Le dernier voyageur","La montre sans aiguilles","L’inconnu a changé de quai en laissant son ombre derrière lui."],
+    ["egouts","Les profondeurs chantantes","La perle verte","Quelque chose a répondu aux gouttes du plafond."]
+  ];
+  function rareAt(time){
+    const slot=Math.floor(time/1020),age=time-slot*1020;
+    if(age<389||age>=485)return null;
+    const index=loop(slot,curiosities.length);
+    const [id,title,object,story]=curiosities[index];
+    return {slot,index,id,title,object,story,age:age-389};
+  }
+  let seenToken="";
+  function curiosity(id,me,quiet){
+    const rare=rareAt(t);
+    if(rare?.id!==id)return;
+    const token=rare.slot+"-"+me?.id;
+    if(me&&seenToken!==token){
+      seenToken=token;
+      window.WorldCarnet?.object("rare-"+id+(winter?"-noel":""),rare.object+(winter?" de Noël":""),id,rare.story);
+    }
+    if(quiet)return;
+    const age=rare.age,u=loop(age/16),phase=t;
+    c.save();
+    c.globalAlpha=Math.min(1,age/2,(96-age)/2);
+    switch(rare.index){
+      case 0:
+        for(let i=0;i<7;i++){
+          const v=loop(age/4+i*.142);
+          const x=1170-645*v-i*49,y=14+v*173+i*11;
+          line(x,y,x+62,y-17,2,winter?"#87fdffbf":"#fff7c0bf");
+          halo(x,y,31,"#ffdd889c");gleam(x,y,6+6*sin(Math.PI*v));
+        }
+        break;
+      case 1:{
+        const x=250+763*(.5-.5*cos(u*TAU)),y=467-71*abs(sin(u*TAU));
+        halo(x,y-31,88,"#f8ffba99");
+        local(x,y-16,.23*sin(phase*5),1.2,()=>{
+          path("M0 0Q-57-17-44-51Q-33-36-14-36Q-19-64-6-75Q22-51 8-8Z","#fdf4cb");
+          path("M-31-36Q-27-23-8-16M-7-56Q-4-38 4-24",null,3,"#a980aa");
+        });
+        smallFox(x,y,1.35,u<.5?1:-1,1);
+        for(let i=1;i<6;i++)gleam(x+i*15-44,y-48+22*cos(phase+i),4);
+        break;
+      }
+      case 2:{
+        const x=1460-1700*u;
+        for(let i=0;i<4;i++){
+          const px=x+i*64,py=545-14*abs(sin(phase*6+i));
+          suitcase(px,py,.15*cos(phase*6+i),1.12);
+          for(const j of [-1,1])dot(px+j*12,py+3,4,ink);
+        }
+        runner(x+288,549,.92,-1,winter?rose:cyan,()=>cap(0,-38,0,.8));
+        break;
+      }
+      case 3:{
+        const x=45+1170*u,y=180+33*sin(phase*.55);
+        local(x,y,.08*sin(phase),1,()=>{
+          for(const i of [-1,1])line(i*35,15,i*15,62,3,brown);
+          path("M-20 54H20L14 76H-14Z","#c9834a");
+          path("M-21 26C-105-50-49-91 0-91C60-91 93-41 22 26Z",winter?"#1a998e":"#dd4874",3);
+          path("M-9 26C-43-35-27-89 0-91C33-87 45-36 9 26Z",cream);
+          dot(0,-32,23,gold,3);path("M-8-46V-18M10-45-7-32 10-18",null,5,"#5a274b");
+          if(winter)hat(1,-88,1.45,rose);
+          local(25,63,phase*9,1,()=>oval(0,0,20,3,cream,2));
+          dot(25,63,4,brown,1);
+        });
+        break;
+      }
+      case 4:{
+        const k=abs(sin(Math.PI*u*3));
+        const shade=c.createRadialGradient(520,434,65,520,434,455);
+        shade.addColorStop(0,"rgba(20,9,54,"+(.53*k)+")");shade.addColorStop(1,"#17093300");
+        c.fillStyle=shade;c.fillRect(0,0,1000,720);
+        runner(750,631,1,-1,cyan,()=>cap(0,-41,.1,.76),0);
+        line(729,597,707,550,4,brown);dot(707,541,12,cream,2);
+        halo(707,541,84,"#ffda67ae");
+        if(k<.34)for(let i=0;i<3;i++)gleam(272+i*232,301+i*20,13);
+        break;
+      }
+      case 5:{
+        const x=559+241*sin(u*TAU);
+        shadow(559,531,35);
+        local(x,526,.06*sin(phase*2),1.12,()=>{
+          path("M-26 0Q-25-74 0-76Q26-71 27 0L13-5 3 2-10-4Z","#393057");
+          oval(0,-49,17,14,ink);
+          for(const i of [-1,1])dot(i*6,-51,3,winter?cyan:gold);
+          cap(1,-64,.07,1.18);dot(9,-21,8,gold,2);dot(9,-21,5,cream);
+        });
+        break;
+      }
+      case 6:
+        for(let i=0;i<7;i++){
+          const v=loop(age/4+i/7),x=225+131*i+17*sin(i+phase);
+          const y=608-210*v;
+          halo(x,y,42,"#7affb5a8");dot(x,y,13,"#95f9cd86",1.3);
+          gleam(x-5,y-5,4);if(i%2===0)music(x+10,y-9,.56);
+        }
+        break;
+    }
+    c.restore();
+  }
+  window.KafAgenda={eventAt,list,rareAt};
   function music(x,y,s){
     local(x,y,.23*sin(t*4),s,()=>{
       path("M-12 0V-24L12-28V-3H8V-20L-8-17V0Z",gold);
@@ -544,6 +652,7 @@
     try{
       const replaced=window.KafRecits?.draw(map,people,t,me,quiet,drawKit);
       if(!quiet){if(!replaced)play?.();show(map.id)}
+      curiosity(map.id,me,quiet);
       if(me&&flash)story(map,me,flash);
     }finally{c.restore();c=null;people=null}
   }

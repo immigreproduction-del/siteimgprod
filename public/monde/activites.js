@@ -88,6 +88,11 @@
       const count=tour.filter(item=>item.opened).length;
       sheet.append(row,el("p","ka-note",count+" / "+tour.length+" ouverts ici aujourd’hui · "+(count===tour.length?"À demain !":"↓ pour ouvrir un paquet au pied du sapin.")));
     }
+    const unusual=button("",()=>{
+      const rare=KafAgenda.rareAt(api.time());
+      if(rare)travel(rare.id,rare.title);
+    },"ka-agenda");
+    unusual.hidden=true;sheet.append(unusual);
     const board=el("div","ka-programme");
     sheet.append(el("h3","",tour.length?"Les spectacles de Noël":"Les sept prochaines séances"),board);
     let first=-1;
@@ -95,6 +100,9 @@
     function update(){
       if(!dialog.open || !board.isConnected){clearInterval(agendaTimer);return}
       const now=api.time(),current=KafAgenda.eventAt(now);
+      const rare=KafAgenda.rareAt(now);
+      unusual.hidden=!rare;
+      if(rare)unusual.textContent="✦ Phénomène rare · "+rare.title+" · "+WorldMaps[rare.id].name+" ›";
       const slot=current.slot+(current.active?0:1);
       if(slot!==first){
         const focus=document.activeElement?.dataset?.event;
