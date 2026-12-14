@@ -30,8 +30,25 @@ module.exports=async function treeFixture(){
     q(".wc-tree-route").click();
     check(q(".wc-panel").hidden&&WorldRoute.path().length>=2,"Itinéraire du sapin");
     WorldRoute.clear();
-    earned=34;
+    // Utiliser les mêmes visites et objets que le jeu pour les compteurs du carnet.
+    const visitor={id:"test-local",body:{x:0,y:0}};
+    for (const {id,ornament} of items) {
+      WorldCarnet.tick(WorldMaps[id],visitor,performance.now()/1000,1/60);
+      check(WorldCarnet.object("noel-"+id,ornament,id),"Décoration absente · "+id);
+      check(!WorldCarnet.object("noel-"+id,ornament,id),"Décoration en double · "+id);
+      earned++;
+      const titles=WorldCarnet.titles(visitor.id);
+      check(titles.includes("Allumeur de guirlandes")===(earned>=7),"Guirlande · "+earned);
+      check(titles.includes("Étoile du réveillon")===(earned===34),"Réveillon · "+earned);
+      if(earned===1){
+        WorldCarnet.open();q('[data-view="sapin"]').click();
+        check(!q(".wc-tree-save").disabled,"Export dès la première décoration");
+        q(".wc-close").click();
+      }
+    }
     WorldCarnet.open();q('[data-view="sapin"]').click();pins[0].click();
+    check(q(".wc-count").textContent.startsWith("34 lieux"),"Visites du carnet");
+    check(q('[data-badge="guirlande"]')&&q('[data-badge="reveillon"]'),"Titres visibles");
     check(!q(".wc-tree-save").disabled&&q(".wc-tree-next").hidden,"Sapin terminé");
     HTMLAnchorElement.prototype.click=function(){url=this.href};
     q(".wc-tree-save").click();
