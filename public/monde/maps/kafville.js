@@ -2323,6 +2323,7 @@
           f.vdip += 70;
           f.vx += off * -0.6;
           f.rings.push(t);
+          if (f.i === 0 && body.bounced !== was.bounced) window.KafRecits?.cue("kafville", "bouee", person);
         } else if (body.swim && Math.abs(off) < f.reach && y > f.line - 30) {
           const push = (1 - Math.abs(off) / f.reach) * 260 * dt;
           f.vx += (off > 0 ? -1 : 1) * push + (body.vx / K) * 0.5 * dt;

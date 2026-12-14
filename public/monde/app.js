@@ -3222,6 +3222,12 @@
       Art.drawCharacter(c, fake, target.width / 2 / zoom, (target.height - room) / zoom, now);
     };
     if (desktop) window.WorldLook.portrait = (target, now) => portrait(target, world.look, "idle", now);
+    if (desktop) window.WorldLook.portraitOf = (target, id, now = performance.now()) => {
+      const person = String(world.me?.id) === String(id) ? world.me : world.people.get(id) || world.people.get(String(id));
+      if (!person?.look) return false;
+      portrait(target, person.look, "idle", now);
+      return true;
+    };
     const render = () => {
       const look = model();
       portrait(preview, compare ? opened : look, pose, performance.now());

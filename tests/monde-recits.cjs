@@ -1,0 +1,34 @@
+// Essais du moteur des récits avec deux acteurs et horloge déterministe.
+// Chaque étape traverse les vraies routines de dessin. Les positions et entrées sont simulées.
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),assert=require("node:assert/strict");
+const dir=path.join(__dirname,"../public/monde");
+const noOp=()=>{};
+const pen=new Proxy({createLinearGradient:()=>({addColorStop:noOp}),createRadialGradient:()=>({addColorStop:noOp})},{
+  get:(o,k)=>k in o?o[k]:(...args)=>{for(const n of args)if(typeof n==="number")assert(Number.isFinite(n),"Coordonnée invalide "+k)}
+});
+for(const winter of [false,true]){
+  const storage=new Map();
+  const env={console,Path2D:class{},WorldMaps:{desktop:true},WorldFete:{season:()=>winter?"noel":"normal"},
+    WorldSky:{state:()=>({light:winter?.1:1})},WorldPhysics:{KEY:{up:1,down:2}},
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},WorldSound:{play:noOp}};
+  env.window=env;vm.createContext(env);
+  for(const name of ["recits.js",...fs.readdirSync(dir).filter(f=>/^recits-.*\.js$/.test(f)),"saynetes.js"])
+    vm.runInContext(fs.readFileSync(path.join(dir,name),"utf8"),env,{filename:name});
+  const rec=env.KafRecits;
+  let map,t=700000*600+245,p,q;
+  const person=id=>({id,player:true,isMe:id==="a",look:{},anim:{},body:{x:12,y:600,vx:0,vy:0,ground:{solid:true},landed:0,bounced:0}});
+  function frame(dt=.1){t+=dt;env.KafScenes.draw(pen,map,t,[p,q],false,p)}
+  function set(a,x,y,body={}){Object.assign(a.body,{x,y},body)}
+  function gesture(a,g){a.gesture={g,at:t*1000,until:t*1000+1200}}
+  function cue(key,a=p,value){rec.cue(map.id,key,a,value)}
+  function start(id){map={id,displayLift:()=>0};p=person("a");q=person("b");frame()}
+  function finish(){
+    for(let i=0;i<101;i++)frame(.08);
+    const record=rec.list().find(r=>r.id===map.id);
+    assert.equal(record.mask,winter?12:3,map.id+" • "+JSON.stringify(rec.status()));
+  }
+  start("kafville");cue("bouee");frame();cue("bouee",q);frame();finish();
+  start("coffre");cue("piece");set(q,1170,507,{ground:{seat:true}});finish();
+  start("studio");for(let j=0;j<6;j++){cue("piano",p,j+60);frame()}gesture(q,3);finish();
+  console.log(winter?"Noël":"Classique",rec.list().length,"lieux enregistrés");
+}

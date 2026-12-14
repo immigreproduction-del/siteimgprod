@@ -542,9 +542,13 @@
     }
     c.save();c.lineJoin="round";c.lineCap="round";
     try{
-      if(!quiet){play?.();show(map.id)}
+      const replaced=window.KafRecits?.draw(map,people,t,me,quiet,drawKit);
+      if(!quiet){if(!replaced)play?.();show(map.id)}
       if(me&&flash)story(map,me,flash);
     }finally{c.restore();c=null;people=null}
   }
+  const drawKit={get c(){return c},get winter(){return winter},get light(){return light},get quality(){return quality},
+    local,path,oval,line,dot,gleam,halo,shadow,hat,runner,mug,sock,suitcase,envelope,cap,fish,smallFox,flag,camera,trail,music,
+    loop,smooth,dash,ink,cream,gold,rose,cyan,brown};
   window.KafScenes=Object.freeze({draw,ids:Object.freeze(Object.keys(scenes))});
 })();

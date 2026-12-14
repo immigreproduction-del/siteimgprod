@@ -1551,7 +1551,8 @@
   const pianoGlow = [];
   let pianoBatch = null;
 
-  function soundPiano(midi) {
+  function soundPiano(midi, person) {
+    window.KafRecits?.cue("studio", "piano", person, midi);
     const index = Math.round((midi - 48) * (KEYS.count - 1) / 36);
     keyDown.set(index, lastT);
     if (window.WorldMaps.desktop) pianoGlow.push({ midi, at: lastT, x: KEYS.x1 + (index + 0.5) * (KEYS.x2 - KEYS.x1) / KEYS.count });
@@ -1579,7 +1580,7 @@
 
   function playPiano(person, midi) {
     if (!atStool(person.body) || !pianoPitch(midi)) return;
-    soundPiano(midi);
+    soundPiano(midi, person);
     if (!pianoOnline()) return;
     const now = performance.now();
     if (!pianoBatch) {
@@ -1609,7 +1610,7 @@
       const delay = lead + offset;
       const timer = setTimeout(() => {
         pianoTimers.delete(timer);
-        if (performance.now() - ready - delay < 350 && !person.vanish && !window.WorldChat?.isMuted?.(person.id)) soundPiano(midi);
+        if (performance.now() - ready - delay < 350 && !person.vanish && !window.WorldChat?.isMuted?.(person.id)) soundPiano(midi, person);
       }, delay);
       pianoTimers.add(timer);
     }

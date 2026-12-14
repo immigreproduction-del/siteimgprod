@@ -1308,6 +1308,7 @@
     { on: [pedestal], x1: 813, x2: 1017, use: (p, t) => {
       if (t - fx.spin < SPIN) return;
       fx.spin = t;
+      window.KafRecits?.cue("coffre", "piece", p);
       royalAudit("piece", p, t);
       sfx("whoosh", COIN.x, COIN.y, 0.6);
       sfx("coin", COIN.x, COIN.y, 0.7);
