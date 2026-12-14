@@ -197,6 +197,16 @@ html.km .monde-look-tabs [data-season=noel]{color:#8be3d3}
 html.km #mondeLook .monde-look-side{grid-template-columns:minmax(0,1fr)}
 html.km #mondeLook .monde-look-side>*{min-width:0;max-width:100%}
 html.km #mondeLook .monde-look-side #mondeLookPreview{width:100%;height:auto;max-width:min(100%,36vh);justify-self:center}
+html.km .km-turntable{position:relative;display:grid;place-items:center}
+html.km .km-turntable canvas{cursor:grab;touch-action:none}
+html.km .km-turntable canvas:active{cursor:grabbing}
+html.km .km-turntable .km-rotate{
+  position:absolute;bottom:9px;left:8px;width:32px;height:32px;
+  padding:0;border:2px solid #906495;border-radius:50%;background:#341e48eb;
+  color:#ffe4a0;box-shadow:0 2px 0 #21132f;cursor:pointer;font:800 21px/1 var(--app-font)
+}
+html.km .km-turntable .km-rotate:last-child{left:auto;right:8px}
+html.km .km-turntable .km-rotate:is(:focus-visible,:hover){border-color:#ffdc76;background:#704383}
 html.km #mondeLook .km-look-tools input{width:0;flex:1}
 html.km #mondeLook .monde-look-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 html.km #mondeLook .monde-look-acts button{min-width:0;padding:0 3px}

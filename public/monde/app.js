@@ -3317,6 +3317,7 @@
     const panel = $("#mondeLook");
     const preview = $("#mondeLookPreview");
     let pose = "idle";
+    let orientation = 1;
     let opened = null;
     let fitting = null, compare = false;
     const edits=[];
@@ -3343,6 +3344,10 @@
       // Agrandi pour l'aperçu (les personnages sont à la taille du monde, petits), moins pour les
       // grands persos et les chapeaux hauts, qui doivent tenir en entier.
       const fake = character({ id: "preview", name: "", look }, { x: 0, y: 0 });
+      if (target === preview && desktop) {
+        fake.body.d = fake.anim.turn = orientation;
+        fake.previewBack = how === "back";
+      }
       const tall = window.WorldPersos?.height(fake) || 0;
       const room = target.height * 0.12;
       const zoom = Math.min(3.4 * target.width / 300, tall ? (target.height - room * 1.8) / tall : Infinity);
@@ -3354,7 +3359,7 @@
       fake.anim.blinkUntil = now % 4000 > 3860 ? now + 1 : 0;
       if (how === "dance") fake.body.dance = true;
       if (how === "back") fake.body.climb = true;
-      if (how === "walk") { fake.body.vx = 230; fake.anim.walk = now / 1000 * 10; }
+      if (how === "walk") { fake.body.vx = fake.body.d * 230; fake.anim.walk = now / 1000 * 10; }
       Art.drawCharacter(c, fake, target.width / 2 / zoom, (target.height - room) / zoom, now);
     };
     if (desktop) window.WorldLook.portrait = (target, now) => portrait(target, world.look, "idle", now);
@@ -3630,6 +3635,43 @@
       tools.className = "km-look-tools";
       tools.innerHTML = '<label>Fond <select aria-label="Fond de la cabine"><option value="stage">Scène</option><option value="place">Kafville</option><option value="plage">La Plage</option><option value="noel">Noël</option></select></label>';
       preview.before(tools);
+      // Seul le mannequin tourne. Un glissement ou les deux flèches parcourent
+      // les trois angles dessinés, sans toucher à la direction en jeu.
+      const turntable = document.createElement("div");
+      turntable.className = "km-turntable";
+      preview.before(turntable);
+      turntable.append(preview);
+      const turn = step => {
+        const angle = pose === "back" ? 1 : orientation < 0 ? 0 : 2;
+        const next = (angle + step + 3) % 3;
+        if (next !== 1) orientation = next === 0 ? -1 : 1;
+        const nextPose = next === 1 ? "back" : pose === "back" ? "idle" : pose;
+        poses.querySelector('[data-pose="' + nextPose + '"]').click();
+        render();
+      };
+      for (const step of [-1, 1]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "km-rotate";
+        button.textContent = step < 0 ? "↶" : "↷";
+        button.title = "Tourner vers la " + (step < 0 ? "gauche" : "droite");
+        button.setAttribute("aria-label", button.title);
+        button.onclick = () => turn(step);
+        turntable.append(button);
+      }
+      preview.title = "Fais glisser pour tourner";
+      let turnDrag = null;
+      preview.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || !event.isPrimary) return;
+        preview.setPointerCapture(event.pointerId);
+        turnDrag = { id: event.pointerId, x: event.clientX };
+      });
+      preview.addEventListener("pointermove", event => {
+        if (turnDrag?.id !== event.pointerId || Math.abs(event.clientX - turnDrag.x) < 44) return;
+        turn(Math.sign(event.clientX - turnDrag.x));
+        turnDrag.x = event.clientX;
+      });
+      preview.addEventListener("lostpointercapture", () => { turnDrag = null; });
       const bg = tools.querySelector("select");
       bg.onchange = () => { preview.dataset.backdrop = bg.value; };
       const search = document.createElement("input");

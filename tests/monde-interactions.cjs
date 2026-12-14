@@ -41,6 +41,10 @@ module.exports=async function interactions(){
   const original=JSON.stringify(WorldLook.get());
   click("#mondeLookOpen");
   const bodies=all('button[data-look="p"]'),poses=all("#mondeLookPoses [data-pose]");
+  click(".km-rotate");
+  check($('#mondeLookPoses [data-pose=back]').getAttribute("aria-pressed")==="true","Vue de dos par rotation");
+  click(".km-rotate");
+  check($('#mondeLookPoses [data-pose=idle]').getAttribute("aria-pressed")==="true","Retour au profil par rotation");
   check(bodies.length===WorldPersos.LIST.length && poses.length===4,"Catalogue des silhouettes et poses");
   for(const body of bodies){
     body.click();
