@@ -7,6 +7,7 @@ const code = fs.readFileSync(new URL("../public/monde/groupe.js", import.meta.ur
 const clients = new Map(), packets = [], moves = [], shutters = [], notes = [];
 const distant = new Set(), unavailable = new Set();
 let now = 280000, sequence = 0;
+const traffic = { sent: 0, bytesOut: 0, received: 0, bytesIn: 0 };
 
 for (const id of ["alice", "bilel", "cleo", "dora"]) {
   const window = {};
@@ -22,6 +23,8 @@ for (const id of ["alice", "bilel", "cleo", "dora"]) {
       assert.equal(packet.o, "groupe");
       assert.equal(packet.keep, undefined);
       assert.ok(JSON.stringify(packet.s).length <= 640);
+      traffic.sent++;
+      traffic.bytesOut += Buffer.byteLength(JSON.stringify(packet));
       packets.push({ ...packet, id, at: now });
       return true;
     },
@@ -36,7 +39,14 @@ for (const id of ["alice", "bilel", "cleo", "dora"]) {
 }
 
 const [alice, bilel, cleo, dora] = clients.values();
-function deliver() { while (packets.length) { const packet = packets.shift(); for (const client of clients.values()) client.receive(packet); } }
+function deliver() {
+  while (packets.length) {
+    const packet = packets.shift();
+    traffic.received += clients.size;
+    traffic.bytesIn += clients.size * Buffer.byteLength(JSON.stringify(packet));
+    for (const client of clients.values()) client.receive(packet);
+  }
+}
 function advance(ms) { now += ms; for (const client of clients.values()) client.step(); deliver(); }
 
 assert.ok(alice.invite("photo", ["bilel", "cleo"]));
@@ -53,6 +63,9 @@ deliver();
 assert.equal(shutters.length, 2);
 assert.deepEqual(shutters[0].slice(1), shutters[1].slice(1));
 assert.deepEqual(shutters[0][2], ["alice", "bilel"]);
+assert.equal(traffic.sent, 4);
+assert.equal(traffic.received, 16);
+console.log("Photo avant déclenchement · JSON du relais simulé à quatre clients", traffic);
 assert.equal(cleo.state(), null);
 assert.equal(dora.state(), null);
 bilel.stop();

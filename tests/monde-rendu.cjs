@@ -2,15 +2,18 @@
 // Serveur local uniquement. Les planches de contrôle restent dans un dossier temporaire.
 const {app, BrowserWindow} = require("electron");
 const fs=require("node:fs"),path=require("node:path"),http=require("node:http");
-const root=path.resolve(__dirname,"../public");
+// KAF_REFERENCE pointe vers le dossier public de la version de départ.
+// Dans ce mode on mesure uniquement le rendu commun aux deux versions.
+const reference=Boolean(process.env.KAF_REFERENCE);
+const root=path.resolve(process.env.KAF_REFERENCE||path.join(__dirname,"../public"));
 const out=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"kaf-rendu-"));
 app.setPath("userData",path.join(out,"profile"));
 app.commandLine.appendSwitch("disable-background-networking");
 const index=fs.readFileSync(path.join(root,"monde/index.html"),"utf8");
 const files=Array.from(index.matchAll(/<script src="(\/monde\/[^"?]+\.js)\?v=/g),m=>m[1]);
 const scripts=files.slice(0,files.indexOf("/monde/screen.js")).concat("/monde/fete.js","/monde/noel-deco.js","/monde/noel.js","/monde/escales.js","/monde/souvenir.js","/monde/plan.js","/monde/carnet.js");
-scripts.push("/monde/compagnie.js");
-async function render(night,exercise){
+if(!reference)scripts.push("/monde/compagnie.js");
+async function render(night,exercise,reference){
   const Original=Date;
   const winter=location.search.includes("fete=noel");
   const instant=Original.UTC(2026,winter?11:8,winter?14:7,night?22:12);
@@ -36,13 +39,15 @@ async function render(night,exercise){
     catch(error){errors.push("Récits "+error.stack.slice(0,460))}
     ctx.reset();
   }
-  WorldPlan.build({mapId:()=>"plage",hereCount:()=>1,total:()=>2,counts:()=>({studio:1}),friends:()=>[{map:"studio",name:"Test"}],refreshFriends:async()=>{}});
-  WorldPlan.open();
-  document.querySelector('#mondePlanBody [data-map="studio"]').click();
-  if(!document.querySelector("#mondeRouteStatus")?.textContent.includes(WorldMaps.studio.name))errors.push("Guidage absent");
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  if(!document.querySelector(".monde-plan-connections path"))errors.push("Connexions absentes");
-  WorldPlan.close();
+  if(!reference){
+    WorldPlan.build({mapId:()=>"plage",hereCount:()=>1,total:()=>2,counts:()=>({studio:1}),friends:()=>[{map:"studio",name:"Test"}],refreshFriends:async()=>{}});
+    WorldPlan.open();
+    document.querySelector('#mondePlanBody [data-map="studio"]').click();
+    if(!document.querySelector("#mondeRouteStatus")?.textContent.includes(WorldMaps.studio.name))errors.push("Guidage absent");
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(!document.querySelector(".monde-plan-connections path"))errors.push("Connexions absentes");
+    WorldPlan.close();
+  }
   let i=0;
   for(const map of Object.values(WorldMaps)){
     try{
@@ -50,7 +55,7 @@ async function render(night,exercise){
       for(const key of Object.keys(map.art||{})) if(!map.img[key])errors.push(map.id+" image "+key);
       const crowd=[0,1,2].map(n=>({id:"test"+n,name:"Test "+n,isMe:!n,player:true,look:{c:0,dn:5},anim:{},bubbles:[],offsetX:0,offsetY:0,
         body:WorldPhysics.create({x:map.spawn.x+45*n,y:map.spawn.y})}));
-      if(map.id==="kafville"){
+      if(!reference&&map.id==="kafville"){
         const occupied=[];
         for (const [j,p] of crowd.entries()){
           p.anim={walk:0,turn:1,breath:1,still:0};
@@ -64,8 +69,8 @@ async function render(night,exercise){
         if(crowd.every(p=>p.anim.parade)===location.search.includes("quiet"))errors.push("Chenille absente "+JSON.stringify(crowd.map(p=>[p.body.x,p.body.y,p.look.dn])));
         for(const p of crowd){p.body.dance=false;p.bubbles=[];}
       }
-      WorldCarnet.tick(map,crowd[0],instant/1000,.1);
-      if(map.id==="kafville"){
+      if(!reference)WorldCarnet.tick(map,crowd[0],instant/1000,.1);
+      if(!reference&&map.id==="kafville"){
         WorldCarnet.open();
         document.querySelector(".wc-close").click();
       }
@@ -83,7 +88,7 @@ async function render(night,exercise){
         map[key]?.(c.getContext("2d"));return c;
       });
       const slot=["kafville","kafe","supermarche","piste","saloon","sommet","studio"].indexOf(map.id);
-      if(slot>=0){
+      if(!reference&&slot>=0){
         for(const age of [0,70,209,210,599]){
           const time=600*(700000+slot)+age;
           const event=KafAgenda.eventAt(time);
@@ -98,8 +103,10 @@ async function render(night,exercise){
         ctx.reset();ctx.drawImage(layers[0],0,0);map.animateSky?.(ctx,t);
         ctx.drawImage(layers[1],0,0);map.animate?.(ctx,t,crowd);
         WorldNoel.back(ctx,t,performance.now(),map.id,map,crowd);
-        KafLumieres.ground(ctx,map,t,crowd,false);
-        KafScenes.draw(ctx,map,t,crowd,false);
+        if(!reference){
+          KafLumieres.ground(ctx,map,t,crowd,false);
+          KafScenes.draw(ctx,map,t,crowd,false);
+        }
         ctx.drawImage(layers[2],0,0);map.animateFront?.(ctx,t,crowd);
         if(!map.indoor){
           WorldSky.veil(ctx,typeof map.ownNight==="function"?map.ownNight():map.ownNight);
@@ -108,11 +115,13 @@ async function render(night,exercise){
           WorldSky.backdrop(ctx,t,map.sky);
         }
         WorldEscales.draw(ctx,map,t,crowd,false);
-        KafCompagnie.draw(ctx,map,t,crowd,performance.now(),false);
-        KafLumieres.finish(ctx,map,t,crowd,false,true);
+        if(!reference){
+          KafCompagnie.draw(ctx,map,t,crowd,performance.now(),false);
+          KafLumieres.finish(ctx,map,t,crowd,false,true);
+        }
       }
       timings.push([map.id,(performance.now()-start)/10]);
-      if(map.id==="kafville"){
+      if(!reference&&map.id==="kafville"){
         WorldSouvenir.duo(instant-1);
         WorldSouvenir.capture(canvas,map);
         if(document.querySelector(".souvenir-export").disabled)errors.push("Duo non capturé");
@@ -145,7 +154,7 @@ async function render(night,exercise){
     }catch(e){errors.push(map.id+" "+e.stack.slice(0,240))}
     i++;
   }
-  if(winter){
+  if(!reference&&winter){
     // Profil du banc uniquement. Le chemin hors ligne doit accepter les quatre
     // emplacements actifs, refuser les doublons et laisser les décors tranquilles.
     localStorage.removeItem("kafmonde-noel-cadeaux");
@@ -167,7 +176,7 @@ async function render(night,exercise){
       }
     }
     if(opened()!==4)errors.push("Tournée incomplète");
-  }else if(WorldNoel.tour().length)errors.push("Tournée hors saison");
+  }else if(!reference&&WorldNoel.tour().length)errors.push("Tournée hors saison");
   return {image:sheet.toDataURL("image/jpeg",.88),errors,timings,light:WorldSky.state().light};
 }
 const missing=new Set();
@@ -204,8 +213,8 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
       wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(base)&&!d.url.startsWith("data:")&&!d.url.startsWith("blob:")}));
       wc.on("console-message",(d)=>{if(d.level==="error"){console.error(d.message);failed=true}});
       await win.loadURL(base+"?appli&fete="+season+"&heure="+(name==="crepuscule"&&season==="noel"?16.9:hour)+(quiet?"&quiet":""));
-      const exercise=name==="jour"?require("./monde-recits.cjs").toString():"null";
-      const {image,errors,timings,light}=await wc.executeJavaScript("("+render.toString()+")("+night+","+exercise+")");
+      const exercise=!reference&&name==="jour"?require("./monde-recits.cjs").toString():"null";
+      const {image,errors,timings,light}=await wc.executeJavaScript("("+render.toString()+")("+night+","+exercise+","+reference+")");
       fs.writeFileSync(path.join(out,season+"-"+name+".jpg"),Buffer.from(image.split(",")[1],"base64"));
       fs.writeFileSync(path.join(out,season+"-"+name+".json"),JSON.stringify({season,name,light,errors,drawMs:Object.fromEntries(timings)},null,2));
       console.log(light,timings.length,errors,timings.sort((a,b)=>b[1]-a[1]).slice(0,3));
