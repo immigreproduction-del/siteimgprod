@@ -16,6 +16,20 @@ if(require.main===module)for(const winter of [false,true])for(const reduced of [
   for(const name of ["recits.js",...fs.readdirSync(dir).filter(f=>/^recits-.*\.js$/.test(f)),"saynetes.js"])
     vm.runInContext(fs.readFileSync(path.join(dir,name),"utf8"),env,{filename:name});
   exercise(env,pen,winter,assert);
+  if(!reduced){
+    let paths=0;
+    env.Path2D=class{constructor(){paths++}};
+    const guest={id:"extra",player:true,look:{},anim:{},body:{x:82,y:550,d:1,vx:0,vy:0,ground:{solid:true}}};
+    for(const id of ["plage","oasis","erg","sahara","pistes","station","piste","lac"]){
+      const map={id,displayLift:()=>0,wind:(_x,_y,t)=>125*Math.sin(2*t)};
+      const draw=i=>env.KafScenes.draw(pen,map,420000245+i/30,[guest],false,guest);
+      for(let i=0;i<300;i++)draw(i);
+      const warm=paths;
+      for(let i=300;i<900;i++)draw(i);
+      assert(paths-warm<90,id+" · "+(paths-warm)+" nouveaux tracés en 600 images après chauffe");
+    }
+    console.log("Tracés sur 7 200 images ·",paths,"créations");
+  }
 }
 module.exports=exercise;
 

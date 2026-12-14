@@ -15,7 +15,12 @@
   };
   function path(d,color,weight=2,outline=ink){
     let shape=pathCache.get(d);
-    if(!shape){shape=new Path2D(d);pathCache.set(d,shape)}
+    if(!shape){
+      shape=new Path2D(d);
+      // Une nouvelle animation ne doit jamais pouvoir remplir le cache sans limite.
+      if(pathCache.size>=2048)pathCache.delete(pathCache.keys().next().value);
+      pathCache.set(d,shape);
+    }
     if(color){c.fillStyle=color;c.fill(shape)}
     if(weight){c.lineWidth=weight;c.strokeStyle=outline;c.stroke(shape)}
   }

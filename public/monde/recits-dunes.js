@@ -35,7 +35,8 @@
     const x=735+106*sin(t*.58);
     const swimmer=f.people.some(p=>p.body.swim&&abs(p.body.x-x)<112);
     const y=608+12*sin(t*.78)+(swimmer?9*sin(t*2):0);
-    const wing=sin(t*(swimmer?4.8:2.5)+.6)*11;
+    // Arrondir les coordonnées des tracés réutilisés au quart de pixel.
+    const wing=Math.round(sin(t*(swimmer?4.8:2.5)+.6)*44)/4;
     const color=a.winter?"#63adb9":"#458d91";
     a.local(x,y,.06*sin(t*1.6),.95,()=>{
       a.c.scale(cos(t*.58)>=0?1:-1,1);
@@ -205,7 +206,7 @@
       a.path("M-48-27-33-27-41-10H-59ZM-17-27H0L-1-10H-19ZM18-27H33L46-10H27Z",trim,1,"#9f6849");
       for(let i=0;i<7;i++){
         a.local(-58+i*19,-10,0,1,()=>{
-          const sag=11+lift*sin(i*.82+1);
+          const sag=11+Math.round(4*lift*sin(i*.82+1))/4;
           a.path(`M-9 0H10V5Q1 ${sag} -9 5Z`,i%2?trim:broad,1.3);
         });
       }
@@ -283,7 +284,7 @@
       line(5,-93,5,-125,4,ink);
       local(5,-119,-.09+sin(t*6)*.06,.96,()=>{
         c.scale(1+blowing*.55,1);
-        const flutter=sin(t*8.6)*blowing*8;
+        const flutter=Math.round(sin(t*8.6)*blowing*32)/4;
         path(`M0-4Q-24 5-44 ${-4+flutter}L-35 ${6+flutter}L-53 ${14+flutter}Q-23 23 0 12Z`,sun);
         line(-9,2,-9,11,3,gold);gleam(-23,7,5);
       });
@@ -337,7 +338,7 @@
       a.dot(0,-89,4.7,a.gold,1.6);
       a.local(-5,-79,-.08+.31*(1-force),1,()=>{
         a.c.scale(.65+.73*force,1);
-        const tip=sin(t*9.5)*7*force;
+        const tip=Math.round(sin(t*9.5)*28*force)/4;
         a.path(`M0-9Q-30-13-83 ${-6+tip}L-85 ${3+tip}Q-34 7 0 12Z`,shade,2);
         a.path(`M-17-10L-30-10-33 9-21 11ZM-50-8L-62 ${-8+tip*.45}-65 ${4+tip*.45}-54 6Z`,a.cream,1,shade);
         a.oval(0,1,3.4,10,"#ffc879",1.5);

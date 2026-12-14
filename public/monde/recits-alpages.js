@@ -16,7 +16,9 @@
   function ridgeWind(f,x=640,y=260){
     const t=f.quiet?0:f.t??f.elapsed;
     const local=f.map.wind?.(x,y,t);
-    return {t,g:local==null?ridgeGust(t):clamp(abs(local)/95),dir:local==null?-1:Math.sign(local)||-1};
+    // 33 déformations par direction. Un pas déplace le tissu de 0,25 px au maximum.
+    const gust=local==null?ridgeGust(t):clamp(abs(local)/95);
+    return {t,g:Math.round(gust*32)/32,dir:local==null?-1:Math.sign(local)||-1};
   }
 
   function travelPennants(f,a){
