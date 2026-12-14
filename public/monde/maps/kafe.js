@@ -3821,6 +3821,7 @@
 
   Maps.define({
     id: "kafe",
+    sceneParty: partying,
     name: "Kafé Chez Kaf",
     // Le carnet (H) : ce qu'on peut faire ici.
     tips: [

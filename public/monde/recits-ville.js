@@ -5,14 +5,13 @@
   const {register}=KafRecits;
   const {sin,cos,abs,PI}=Math;
   const clamp=x=>Math.max(0,Math.min(1,x));
-  const clock=t=>window.kafMotionReduced?0:t;
 
   register("foret","Les yeux dans le feuillage","Reste immobile deux secondes sur le tronc au-dessus du ruisseau.","Rebondissez à deux sur les champignons en moins de trois secondes.",(f,a)=>{
     const {t,act,changed,age,actor,mark,quiet}=f;
     const {smallFox,smooth,loop,local,oval,halo,dot,line,ink,cream,winter,light}=a;
-    for(const {p,b,x,y,hit,still} of changed){
+    for(const {p,b,x,y,old,still} of changed){
       if(still>2&&x>480&&x<815&&abs(y-524)<20&&b.ground)act(p,9);
-      if(hit&&x>345&&x<500&&y>370&&y<495){
+      if(old.bounce!==b.bounced&&x>345&&x<500&&y>370&&y<495){
         if(age("bond")<3&&actor("bond")!==p)act(p,3,actor("bond"));
         mark("bond",p);
       }
@@ -309,7 +308,9 @@
     const {phase=2,dir=1}=window.KafLine?.visit("gare",t)??{};
     for(const e of events)if(e.key==="cloche")act(e.actor,2);
     const poses=people.filter(p=>p.body.sit||p.gesture?.g===0||p.gesture?.g===7);
-    if(phase<6&&poses.length>1)act(poses[0],6,poses[1]);
+    if(phase<6&&poses.length>1){
+      for(const p of poses.slice(1))act(poses[0],6,p);
+    }
     const {runner,cap,suitcase,dash,loop,local,path,dot,winter,cream,ink,rose,cyan,gold,line}=a;
     const mt=quiet?0:t,hurry=phase<6,turn=age("solo")<5,u=loop(mt/19);
     const walk=166+866*(.5-.5*cos(u*PI*2));
@@ -333,7 +334,7 @@
     // Le chapeau attend devant le Photomaton et saute sur la tête du voyageur.
     const grab=turn&&!quiet?clamp((age("solo")-1.6)/.7):0;
     cap(772-6*grab,525-33*grab-43*sin(PI*grab),-.18+.32*grab,.78);
-    if(age("duo")<5||turn&&age("solo")>2)local(725,457,-.14,.91,()=>{
+    if(age("duo")<5||turn&&age("solo")>2)local(751,373,-.14,.91,()=>{
       path("M-39-26H39V35H-39Z",cream);path("M-33-20H33V22H-33Z","#675279",0);
       if(age("duo")<5){
         dot(3,-5,10,cyan,1.7);
@@ -356,61 +357,125 @@
     }
   },true);
 
-  register("supermarche","La fuite des oranges","Appuie sur ↓ au rayon des fruits.","Un second joueur secoue les chariots à droite pendant la fuite.",(f,a)=>{
+  register("supermarche","La fuite des oranges","Saute sur le bac de fruits ou assieds-toi sur son bord.","À deux, l’un saute sur le bac et l’autre se pose sur les chariots à droite.",(f,a)=>{
     for(const e of f.events){
       if(e.key==="primeurs")f.act(e.actor,1);
       if(e.key==="caddies")f.mark("caddie",e.actor);
     }
-    if(f.age("caddie")<4&&f.age("solo")<4&&f.actor("caddie")!==f.actor("solo"))f.act(f.actor("solo"),5,f.actor("caddie"));
-    if(f.quiet)return;
-    const {age,t}=f,{oval,dot,line,runner,ink,loop,cream,winter}=a,mt=clock(t);
-    const duo=age("duo")<5,active=age("solo")<5;
-    const orange=(x,y)=>{dot(x,y,11,winter?"#ff7327":"#ffb32b",2);oval(x+3,y-11,6,3,winter?"#77cf72":"#89cc51",1,ink,-.44);dot(x-3,y-4,2,cream);if(winter){line(x-6,y+4,x+5,y+5,1.3,"#f6b74e");dot(x+5,y+1,1.5,"#fff1bc")}};
-    if(!active)for(let i=0;i<3;i++)for(let j=0;j<3-i;j++)orange(818+23*j+12*i+i*sin(mt*2)*2,460-19*i);
-    else{
-      const px=duo?996:653;
-      for(let j=0;j<5;j++){
-        const u=clamp((age("solo")-.14*j)/3.2);
-        if(u>=1)continue;
-        orange(845+(px-845)*u,446+132*u-45*abs(sin(PI*u*4))-12*j*(1-u));
-      }
-      if(duo)orange(966+loop(t*.6)*85,491);
-      runner(px-36,603,.83,1,"#e78aba",()=>{
-        a.path("M10-31H59L53-7H16Z","#abc1d4");
-        for(let i=0;i<4;i++)line(21+9*i,-28,23+9*i,-10,2,cream);
-        for(const x of [22,48])dot(x,-4,4,ink);
-      });
+    for(const {hit,p,b} of f.changed){
+      if(!hit)continue;
+      const shelf=f.map.sceneShelf?.(b.ground);
+      if(shelf==="primeurs")f.act(p,1);
+      if(shelf==="caddies")f.mark("caddie",p);
     }
-    // La pyramide de clémentines prend une lente inspiration; aucun fruit n'entre dans l'inventaire.
-    const sway=window.kafMotionReduced?0:sin(mt*1.4)*2;
-    for(let i=0;i<3;i++)orange(822+23*i+sway,383-17*i);
-    if(winter){
-      a.path("M786 368Q820 346 856 368",null,4,"#367b59");
-      for(const x of [796,819,844]){a.oval(x,364,6,3,"#ce3651",0,ink,-.4);a.gleam(x,363,2.5)}
+    if(f.age("caddie")<4&&f.age("solo")<4&&f.actor("caddie")!==f.actor("solo"))f.act(f.actor("solo"),5,f.actor("caddie"));
+    const {age,t,quiet}=f,{oval,dot,line,ink,loop,cream,winter,local,smooth,gleam}=a;
+    const mt=quiet?0:t;
+    const duo=age("duo")<5,active=duo||age("solo")<5;
+    const orange=(x,y,s=1)=>local(x,y,0,s,()=>{
+      dot(0,0,10,winter?"#ff7327":"#ffb32b",1.9);
+      oval(3,-10,6,3,winter?"#77cf72":"#89cc51",1,ink,-.44);
+      dot(-3,-4,2,cream);
+      if(winter){line(-6,4,5,5,1.3,"#f6b74e");dot(5,1,1.5,"#fff1bc")}
+    });
+    const pos=f.map.sceneMarket?.()||{};
+    // Le magasinier lance le dernier fruit de son carton. La pyramide
+    // se redresse à la réception, puis se remet à pencher vers la caisse.
+    const toss=quiet||!pos.clerk?1:clamp(loop(mt,9)/1.4);
+    if(!active||quiet){
+      const sway=quiet?2:(2+sin(mt*2)*2)*smooth(toss);
+      for(let i=0;i<4;i++)for(let j=0;j<4-i;j++){
+        const x=834+21*j+(10.5+sway)*i,y=406-18*i;
+        if(i===3&&toss<1){
+          const {x:cx,y:cy}=pos.clerk;
+          orange(cx+(x-cx)*toss,cy-26+(y-cy+26)*toss-109*sin(PI*toss),.64+.36*toss);
+        }else orange(x,y);
+      }
+      if(winter)for(let j=0;j<3;j++)gleam(843+24*j,396-13*j,4);
+    }
+    if(quiet||!active){f.d.lastCart=null;return}
+    const elapsed=age(duo?"duo":"solo");
+    if(duo){
+      // Deux chariots vides viennent se caler sur les deux rebonds. Le même
+      // dessin sert aux clients du magasin, sans modifier ce qu'ils transportent.
+      const offset=85*(1-smooth(elapsed/.8));
+      a.c.save();
+      a.c.globalAlpha*=smooth(elapsed/.4)*(1-smooth(elapsed-4));
+      f.map.sceneCart?.(a.c,765-offset,562,1);
+      f.map.sceneCart?.(a.c,895+offset,588,-1);
+      a.c.restore();
+    }
+    if(pos.cart)f.d.lastCart=pos.cart;
+    const cart=pos.cart||(elapsed>1?f.d.lastCart:null);
+    // Le passage suit le bord du bac puis le sol, devant l'étal. Si Mamie
+    // est sortie, les oranges poursuivent simplement leur route dans l'allée.
+    for(let j=0;j<6;j++){
+      const u=clamp((elapsed-.15*j)/3.3);
+      if(u>=1)continue;
+      const back=smooth(u/.28),roll=clamp((u-.28)/.72);
+      const x=878-89*back+(duo?148:-230)*roll+5*j;
+      const bounce=duo&&u>.28?44*abs(sin(PI*clamp(roll/.42))):31*(1-u)*abs(sin(PI*u*5));
+      const y=380+143*back+57*roll-bounce-7*j*(1-u);
+      if(!duo&&j===0&&cart){
+        const hop=smooth((u-.3)/.65);
+        orange(x+(cart.x-x)*hop,y+(cart.y-y)*hop-98*sin(PI*hop),1+(cart.s-1)*hop);
+      }else if(duo&&roll>.42){
+        const k=smooth((roll-.42)/.58);
+        orange(x+(1102-x)*k,y+(368-y)*k-66*sin(PI*k));
+      }else orange(x,y);
+    }
+    if(duo&&elapsed>3.1){
+      // Même tracé que les articles réels du tapis, sans toucher à la caisse.
+      const k=loop((elapsed-3.1)*1.8);
+      orange(1102-67*k,368-5*sin(k*PI));
     }
   },true);
 
   register("kafe","Le service impossible","Prends le micro de la scène du Kafé.","Pendant la prestation, un autre joueur applaudit pour faire saluer la barista.",(f,a)=>{
-    for(const e of f.events)if(e.key==="micro")f.act(e.actor,.5);
-    for(const s of f.changed)if(s.gesture===3&&f.age("solo")<9&&s.p!==f.actor("solo"))f.act(f.actor("solo"),3,s.p);
-    if(f.quiet)return;
-    const {t,age}=f,{runner,mug,local,line,winter,ink,gold}=a,mt=clock(t);
-    const k=clamp(age("solo")/3),bow=sin(PI*clamp(age("duo")/2)),flip=sin(PI*k);
-    const at=k<1?t-age("solo"):t;
-    const x=555+(winter?154:210)*sin((window.kafMotionReduced?0:at)*.38),dir=cos((window.kafMotionReduced?0:at)*.38)>0?1:-1;
-    local(x,631,.26*bow,1,()=>runner(0,0,.91,dir,"#f7a7be",()=>{
-      line(5,-20,53,-20,6,ink);line(5,-20,53,-20,3,gold);
-      for(let j=0;j<4;j++)local(31+j*sin(at*6),-23-j*13-(j===3?52*flip:0),j===3?k*PI*2:0,1,()=>mug(0,0,1));
-    },k<1?0:1));
-    runner(x-70*dir+15*sin(t*2),632,.75,dir,"#a279d5",()=>{if(bow>0)mug(20,-19,1)});
-    // La tour de tasses occupe son propre coin de scène et reste sous les commandes.
-    local(1032,525,window.kafMotionReduced?0:.05*sin(mt*1.3),1,()=>{
-      for(let i=0;i<4;i++){
-        const wobble=i===3&&!window.kafMotionReduced?4*sin(mt*2):0;
-        mug(wobble,-i*29, winter?1.12:.94);
+    const {age,t,quiet,d}=f;
+    if(f.map.sceneParty?.(t))return;
+    for(const e of f.events)if(e.key==="micro"&&f.act(e.actor,.5)){
+      d.pauseAt=t-(d.delay||0);
+    }
+    for(const s of f.changed)if(s.gesture===3&&age("solo")<9&&s.p!==f.actor("solo"))f.act(f.actor("solo"),3,s.p);
+    const {runner,mug,local,line,winter,ink,gold,cream,rose,oval,dot,path}=a;
+    const k=quiet?1:clamp(age("solo")/3),bow=quiet?0:sin(PI*clamp(age("duo")/2)),flip=sin(PI*k);
+    // Garder la position d'arrêt au micro et reprendre le parcours sans saut.
+    if(d.pauseAt!==undefined){
+      d.delay=t-d.pauseAt;
+      if(k===1)delete d.pauseAt;
+    }
+    const at=quiet?0:t-(d.delay||0);
+    const center=winter?575:676,reach=winter?119:217;
+    const x=center+reach*sin(at*.38),dir=cos(at*.38)>0?1:-1;
+    const pace=quiet||k<1?0:abs(cos(at*.38));
+    // Le poète reste une demi-seconde en retard, y compris au demi-tour.
+    const trail=cos(at*.38),side=Math.tanh(6*trail);
+    const behind=center+reach*sin((at-.56)*.38)-62*side;
+    runner(behind,608-36*(1-abs(side)),.93,dir,"#a279d5",()=>{
+      oval(0,-39,19,7,"#583964",2);dot(5,-46,3,rose,1);
+      if(!quiet&&age("duo")<3){
+        line(12,-18,24,-19,5,ink);
+        mug(26,-18,1);
+      }else{
+        path("M10-25L23-27L25-10L12-8Z",cream,1.5);
+        for(let i=0;i<3;i++)line(14,-22+i*4,21,-23+i*4,1,ink);
       }
-      if(winter){a.dot(0,-115,5,"#b82e48",1.5);a.path("M-12-114Q0-130 13-114",null,3,"#4a9b60");
-        for(let i=0;i<2;i++)a.oval(-4+i*8,-80+a.loop(mt*.38+i*.5)*18,1.8,5,"#fff3d4",0)}
-    });
+    },pace);
+    local(x,611,dir*.31*bow,1,()=>runner(0,0,1.07,dir,"#f7a7be",()=>{
+      path("M-12-19Q-2-15 12-19L15-7Q0-3-13-7Z",winter?"#087b70":"#aa3b5f",1.6);
+      dot(0,-12,3,cream);
+      line(5,-20,53,-20,6,ink);line(5,-20,53,-20,3,gold);
+      const count=!quiet&&age("duo")<3?3:4;
+      for(let j=0;j<count;j++)local(31+j*sin(at*6),-23-j*13-(j===3?52*flip:0),j===3?k*PI*2:0,1,()=>{
+        if(!quiet)mug(0,0,1);
+        else{
+          oval(10,-6,6,5,null,3,cream);
+          path("M-11-11H11Q10 1 6 2H-6Q-10 1-11-11Z",cream);
+          oval(0,-11,11,3,"#713931",1.5);
+        }
+        if(winter)line(-7,-5,6,-5,2,rose);
+      });
+    },pace));
   },true);
 })();

@@ -253,6 +253,7 @@
       sfx("blip", x, 500, 0.7);
       say(`till-${person.id}`, x, ground.y1 / K - 96, pick(["Bip. Article non identifié.", "Tu n'es pas dans la liste des courses.", "Bip. Passage en caisse."], person, t), t, { dur: 2.2 });
     } else if (ground === cartRail) {
+      window.KafRecits?.cue("supermarche", "caddies", person);
       fx.chariots = t;
       sfx("cart", x, 592, 0.6);
       // Le choc libère deux fruits du panier : ils rebondissent sur l'allée avant de s'arrêter.
@@ -262,6 +263,7 @@
       }
       say(`cart-${person.id}`, x, 500, pick(["Vroum.", "Chariot en marche.", "Pousse-moi."], person, t), t, { dur: 2 });
     } else if (ground === crate) {
+      window.KafRecits?.cue("supermarche", "primeurs", person);
       sfx("pop", x, 548, 0.5);
       hop("pomme", 1150, 500, t);
       say(`crate-${person.id}`, x, 450, pick(["Une pomme roule.", "Je m'assois dans les fruits.", "Attention aux bananes."], person, t), t, { dur: 2 });
@@ -1445,6 +1447,15 @@
 
   Maps.define({
     id: "supermarche",
+    sceneShelf: (ground) => ground === crate ? "primeurs" : ground === cartRail ? "caddies" : null,
+    sceneCart: (ctx, x, y, d) => drawCart(ctx, x - 30 * d, y, d, 1, []),
+    sceneMarket() {
+      const w = where.get("mamie");
+      const cart = w && w.x > 40 && w.x < 1230 && w.y > P(640)
+        ? { x: w.x + w.d * 30 * w.s, y: w.y - 36 * w.s, s: w.s } : null;
+      const worker = where.get(CLERK.id);
+      return { cart, clerk: !clerk.dozing && worker ? { x: worker.x, y: worker.y } : null };
+    },
     name: "Le Supermarché",
     // Le carnet (H) : ce qu'on peut faire ici.
     tips: [
