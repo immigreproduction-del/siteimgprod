@@ -214,7 +214,7 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
       wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(base)&&!d.url.startsWith("data:")&&!d.url.startsWith("blob:")}));
       wc.on("console-message",(d)=>{if(d.level==="error"){console.error(d.message);failed=true}});
       await win.loadURL(base+"?appli&fete="+season+"&heure="+(name==="crepuscule"&&season==="noel"?16.9:hour)+(quiet?"&quiet":""));
-      const exercise=!reference&&name==="jour"?require("./monde-recits.cjs").toString():"null";
+      const exercise=!reference&&(name==="jour"||quiet)?require("./monde-recits.cjs").toString():"null";
       const {image,errors,timings,light}=await wc.executeJavaScript("("+render.toString()+")("+night+","+exercise+","+reference+")");
       fs.writeFileSync(path.join(out,season+"-"+name+".jpg"),Buffer.from(image.split(",")[1],"base64"));
       fs.writeFileSync(path.join(out,season+"-"+name+".json"),JSON.stringify({season,name,light,errors,drawMs:Object.fromEntries(timings)},null,2));
