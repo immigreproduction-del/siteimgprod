@@ -57,30 +57,39 @@
     ctx.fill();
   }
 
-  function anchor(person) {
+  function anchor(person, map) {
     const b = person.body, depth = person.depthScale || 1;
     const x = b.x + (person.offsetX || 0);
-    const y = b.y + (person.offsetY || 0) + (person.sink || 0);
+    const y = b.y + (person.offsetY || 0) + (person.sink || 0) + (map.displayLift?.(person) || 0);
     return { x, y, depth };
+  }
+
+  function pace(kind) {
+    return kind === "wave" ? TAU : TAU * 2;
+  }
+
+  function poseAt(kind, phase, side) {
+    const pulse = Math.max(0, Math.cos(phase)) ** 3;
+    return {
+      pulse,
+      lean: kind === "dance" ? Math.sin(phase * .5) * .047 : side * pulse * .058,
+      press: -pulse * (kind === "wave" ? .039 : .029),
+    };
   }
 
   function beats(ctx, map, t, now, kind, group, lite, winter) {
     const [main, light] = colors[winter ? "noel" : kind];
     // Deux temps par seconde, comme les danses. L'ola décale chaque joueur d'un quart de temps.
-    const beat = t * TAU * (kind === "wave" ? 1 : 2);
+    const beat = (t % 60) * pace(kind);
     const direction = Math.floor(t * .5) % 2 ? -1 : 1;
     for (const [i, person] of group.entries()) {
       const phase = beat - (kind === "wave" ? i * .92 * direction : 0);
-      const pulse = Math.max(0, Math.cos(phase)) ** 3;
       const side = i % 2 ? -1 : 1;
-      poses.set(person, {
-        map, kind, now,
-        lean: kind === "dance" ? Math.sin(phase * .5) * .047 : side * pulse * .058,
-        press: -pulse * (kind === "wave" ? .039 : .029),
-      });
+      const { pulse } = poseAt(kind, phase, side);
+      poses.set(person, { map, kind, now, phase, side });
       if (pulse < .08) continue;
 
-      const { x, y, depth } = anchor(person);
+      const { x, y, depth } = anchor(person, map);
       ctx.globalAlpha = pulse * .75;
       ctx.strokeStyle = main;
       ctx.fillStyle = light;
@@ -102,7 +111,7 @@
     }
   }
 
-  function drawContacts(ctx, actors, now, winter) {
+  function drawContacts(ctx, map, actors, now, winter) {
     for (const person of actors.values()) {
       const g = person.gesture;
       if (!g?.paired || String(person.id) >= String(g.to)) continue;
@@ -110,6 +119,8 @@
       const contact = window.WorldMotion?.contact(person, other, now);
       if (!contact) continue;
       const { first, second, hug, reach } = contact;
+      first.y += map.displayLift?.(person) || 0;
+      second.y += map.displayLift?.(other) || 0;
       const x = (first.x + second.x) / 2;
       const y = (first.y + second.y) / 2;
       const a = hug ? 6 : -8;
@@ -151,14 +162,16 @@
         beats(ctx, map, t, now, kind, group, lite, winter);
       }
     }
-    drawContacts(ctx, actors, now, winter);
+    drawContacts(ctx, map, actors, now, winter);
     ctx.restore();
   }
 
   function motion(person, map, now) {
     const pose = poses.get(person);
-    if (pose?.map === map && now - pose.now < 125 && action(person, now) === pose.kind) return pose;
-    return null;
+    if (!pose || pose.map !== map || reduced() || action(person, now) !== pose.kind) return null;
+    const age = now - pose.now;
+    if (age < 0 || age > 125) return null;
+    return poseAt(pose.kind, pose.phase + age * pace(pose.kind) / 1000, pose.side);
   }
 
   window.KafCompagnie = { draw, motion };
