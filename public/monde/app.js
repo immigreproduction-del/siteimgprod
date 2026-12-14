@@ -3348,7 +3348,9 @@
         fake.body.d = fake.anim.turn = orientation;
         fake.previewBack = how === "back";
       }
-      const tall = window.WorldPersos?.height(fake) || 0;
+      const hatLift = desktop && look?.wh && window.WorldHabits?.forLook?.(look)
+        ? [0, 22, 31, 10, 0, 4][look.wh] || 0 : 0;
+      const tall = (window.WorldPersos?.height(fake) || 0) + hatLift * 1.65;
       const room = target.height * 0.12;
       const zoom = Math.min(3.4 * target.width / 300, tall ? (target.height - room * 1.8) / tall : Infinity);
       c.setTransform(zoom, 0, 0, zoom, 0, 0);
@@ -3539,6 +3541,7 @@
       if (!button) return;
       pose = button.dataset.pose;
       for (const other of poses.children) other.setAttribute("aria-pressed", String(other === button));
+      if (desktop) portrait(preview, compare ? opened : model(), pose, performance.now());
     });
 
     // Au hasard : un choix dans chaque liste de l'année (le vestiaire de saison reste tel quel).

@@ -51,7 +51,7 @@ function createVisitRelay(base) {
     sends(link, "status", "online");
     emit(link, {
       t: "welcome", me: link.person, people: peers(link).map(other => other.player),
-      props: room.props, history: [], now: Date.now(),
+      props: room.props, history: [], habits: ["wh1","wt1"], now: Date.now(),
     });
   }
 

@@ -42,7 +42,8 @@ function fixture(visit){
       }
       const timer=setTimeout(()=>{
         cb.onStatus("online");
-        cb.onMessage({t:"welcome",me:{id:"test-local",name:"Explorateur",xp:236},people:[],history:[],now:Date.now()});
+        cb.onMessage({t:"welcome",me:{id:"test-local",name:"Explorateur",xp:236},people:[],history:[],
+          habits:["wh1","wt1"],now:Date.now()});
       },50);
       // Laisser le jeu prendre son chemin hors ligne pour les paquets de Noël.
       return {send(message){return message.t!=="sort"},close(){clearTimeout(timer)},online:true};
@@ -70,6 +71,15 @@ const server=http.createServer((req,res)=>{
   // Pour contrôler les deux retouches locales de la copie de travail sans les importer.
   const clothes = process.env.KAF_CLOTHES;
   const override = clothes && /^\/monde\/(art|habits)\.js$/.test(uri);
+  if (override && uri === "/monde/art.js" && !process.env.KAF_PUBLIC) {
+    // Conserver les réactions de la branche quand l'essai charge la coupe de manteau de la copie locale.
+    const source = fs.readFileSync(path.join(clothes, "art.js"), "utf8");
+    const branch = fs.readFileSync(file, "utf8");
+    const coat = /    \/\/ Le haut d'hiver \(habits\.js\)[\s\S]*?(?=\r?\n    if \(back\) \{)/;
+    const fit = source.match(coat)?.[0];
+    if (!fit || !coat.test(branch)) { res.writeHead(500); return res.end("Coupe introuvable"); }
+    return res.end(branch.replace(coat, () => fit));
+  }
   fs.createReadStream(override ? path.join(clothes,path.basename(file)) : file).on("error",()=>res.destroy()).pipe(res);
 });
 app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
@@ -226,6 +236,10 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
       for(const selector of (actions||"").split("+").filter(Boolean)){
         await run('document.querySelector('+JSON.stringify(selector)+').click()');
         await capture(name+"-"+selector.replace(/[^a-z0-9]/gi,""));
+      }
+      if(process.env.KAF_MANNEQUINS==="1"){
+        const views=await run("("+require("./monde-mannequins.cjs").toString()+")()");
+        fs.writeFileSync(path.join(out,"mannequins-"+season+".png"),Buffer.from(views.split(",")[1],"base64"));
       }
       if(process.env.KAF_INTERACTIONS==="1")console.log(await run("("+require("./monde-interactions.cjs").toString()+")()"));
     }

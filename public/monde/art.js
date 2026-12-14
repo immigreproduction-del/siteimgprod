@@ -3120,7 +3120,8 @@
       let angle;
       // Un angle négatif côté droit (positif côté gauche) écarte le bras du corps.
       const reach = pose === "climb" ? Math.sin(phase + (side > 0 ? 0 : Math.PI)) : 0;
-      if (pose === "climb") angle = -side * (Math.PI - 0.32 + reach * 0.16);
+      if (person.previewBack) angle = -side * (0.25 + 0.035 * Math.sin(time * 2));
+      else if (pose === "climb") angle = -side * (Math.PI - 0.32 + reach * 0.16);
       else if (pose === "swim") angle = -side * (1.2 + Math.sin(time * 7 + (side > 0 ? 0 : Math.PI)) * 0.8);
       else if (pose === "slide") angle = -side * 2.6 + Math.sin(time * 20) * 0.08;
       else if (pose === "" && anim.personality?.until > now && anim.personality.kind === "stretch") angle = -side * (1.48 + Math.sin(time * 5 + side) * 0.12);
