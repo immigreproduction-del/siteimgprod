@@ -12,6 +12,7 @@
   const ENDPOINT = "/api/monde-save";
   let linked = false;
   let sent = "";
+  let owner = "", sentBook = "";
 
   const get = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const set = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
@@ -46,13 +47,31 @@
     if (!linked) return;
     const data = snapshot();
     const text = JSON.stringify(data);
-    if (text === sent) return;
-    sent = text;
-    const at = Date.now();
-    set(AT_KEY, String(at));
-    const body = JSON.stringify({ at, data });
+    const payload = {};
+    let bookText = "";
+    if (owner) {
+      try {
+        const carnet = window.KafCarnetCompte.snapshot(owner);
+        bookText = JSON.stringify(carnet.bits);
+        if (bookText !== sentBook) payload.carnet = carnet;
+      } catch {} // Le personnage garde sa sauvegarde si le stockage local est indisponible.
+    }
+    if (text !== sent) {
+      payload.data = data;
+      payload.at = Date.now();
+      sent = text;
+      set(AT_KEY, String(payload.at));
+    }
+    if (!payload.data && !payload.carnet) return;
+    if (payload.carnet) sentBook = bookText;
+    const body = JSON.stringify(payload);
     if (leaving && navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: "application/json" }))) return;
-    fetch(ENDPOINT, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body, keepalive: leaving }).catch(() => { sent = ""; });
+    const retry = () => {
+      if (payload.data && sent === text) sent = "";
+      if (payload.carnet && sentBook === bookText) sentBook = "";
+    };
+    fetch(ENDPOINT, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body, keepalive: leaving })
+      .then(response => { if (!response.ok) retry(); }, retry);
   }
 
   // En arrivant : au plus 2,5 s d'attente, puis on joue avec ce qu'on a.
@@ -60,11 +79,21 @@
     try {
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), 2500);
-      const response = await fetch(ENDPOINT, { credentials: "same-origin", headers: { Accept: "application/json" }, signal: stop.signal });
+      const headers = { Accept: "application/json" };
+      if (window.KafCarnetCompte) headers["X-Kaf-Carnet"] = "1";
+      const response = await fetch(ENDPOINT, { credentials: "same-origin", headers, signal: stop.signal });
       clearTimeout(timer);
       if (!response.ok) return;
       const save = await response.json();
       linked = true;
+      if (save.carnet && window.KafCarnetCompte) {
+        try {
+          if (window.KafCarnetCompte.restore(save.carnet)) {
+            owner = save.carnet.owner;
+            sentBook = JSON.stringify(save.carnet.bits);
+          }
+        } catch {}
+      }
       if (save.data && save.at > (Number(get(AT_KEY)) || 0)) {
         adopt(save);
         // Ce qui ne vient que de cet appareil (ou l'apparence qu'il garde) repart aussitôt vers le compte.

@@ -1,4 +1,4 @@
-/* Carnet d'exploration personnel. Tout est observé localement, sans échange réseau. */
+/* Carnet personnel. Seuls les jalons passent par la sauvegarde du compte. */
 (() => {
   "use strict";
 
@@ -296,6 +296,9 @@
   }
 
   window.WorldCarnet = {
+    // La reprise se fait avant le premier tick. Les instantanés suivants peuvent
+    // inclure les découvertes des quinze dernières secondes encore en mémoire.
+    progress(owner) { return account === owner ? state : load(owner); },
     open() {
       if (!document.documentElement.classList.contains("kafapp")) return false;
       ensurePanel(); render(); panel.hidden = backdrop.hidden = false;

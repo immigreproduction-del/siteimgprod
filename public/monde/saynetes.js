@@ -517,7 +517,7 @@
     }
     c.restore();
   }
-  window.KafAgenda={eventAt,list,rareAt};
+  window.KafAgenda={eventAt,list,rareAt,rareObjects:()=>curiosities.map(([id,,name,story])=>({id,name,story}))};
   function music(x,y,s){
     local(x,y,.23*sin(t*4),s,()=>{
       path("M-12 0V-24L12-28V-3H8V-20L-8-17V0Z",gold);
