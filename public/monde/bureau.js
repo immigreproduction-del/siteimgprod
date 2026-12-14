@@ -46,6 +46,9 @@
   const forcedHour = params.has("heure") ? Number(params.get("heure")) : NaN;
   const hour = () => (Number.isFinite(forcedHour) ? forcedHour : new Date().getHours());
   const night = () => hour() < 7;
+  const winter=()=>window.WorldFete?.season?.()==="noel";
+  const quietMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
+  let sparkleAt=-Infinity,visitorAt=-Infinity;
   let sleptAtNight = false;
   // Parti en visite sur le bureau d'un autre joueur (leave) : il sort par un bord, et revient après.
   let away = null;                  // { name, exit, back }
@@ -131,6 +134,13 @@
       const thirsty = needs.thirst < needs.food;
       say(`${thirsty ? pick(["J'ai soif…", "Un verre ?", "Ma gorge…"]) : pick(["J'ai faim…", "Mon ventre gargouille…", "Un petit truc à manger ?"])}
 Donne-moi ›`, 5000, askFood);
+      return;
+    }
+    if(now-lastTouch>35000 && now-visitorAt>180000 && !bubble && !count && r<.25){
+      visitorAt=now;settle("idle",3700);
+      emote(winter()?E.love:E.wink,2400);
+      if(winter()){sparkleAt=now;say(pick(["Un flocon sur le nez !","Tu as ouvert les cadeaux ?","Chocolat chaud ?"]),3200)}
+      else me.gesture={g:WAVE,at:now,until:now+2100};
       return;
     }
     if (now - lastTouch > 60000 && r < 0.3) { settle("nap", 9000 + Math.random() * 9000); emote(E.sleep, until - now); return; }
@@ -657,6 +667,7 @@ Donne-moi ›`, 5000, askFood);
         if (mouse.overSince && now - mouse.overSince > 1400 && !mouse.petted) {
           mouse.petted = true;
           lastTouch = now;
+          if(!quiet)sparkleAt=now;
           emote(E.love, 2200);
         }
       } else if (mode === "walk") {
@@ -721,6 +732,26 @@ Donne-moi ›`, 5000, askFood);
     ctx.scale(ZOOM, ZOOM);
     try { Art.drawCharacter(ctx, me, x / ZOOM, y / ZOOM, now); } catch {}
     ctx.restore();
+    if(!quiet && !quietMotion.matches && now-sparkleAt<1600){
+      const phase=(now-sparkleAt)/1600,snow=winter();
+      ctx.save();
+      ctx.globalAlpha=Math.sin(phase*Math.PI);
+      ctx.lineWidth=1.8;ctx.lineCap="round";
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4+phase*.6;
+        const px=x+Math.sin(a)*(26+phase*47);
+        const py=middle()+Math.cos(a)*(26+phase*38)-phase*27;
+        ctx.strokeStyle=snow?"#c5f9ff":i%2?"#ffbb40":"#ff8baf";
+        const branches=snow?6:4;
+        ctx.beginPath();
+        for(let j=0;j<branches;j++){
+          const angle=a+j*2*Math.PI/branches;
+          ctx.moveTo(px,py);ctx.lineTo(px+5*Math.sin(angle),py+5*Math.cos(angle));
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     drawLetter(now);
     if (!held) {
       drawCount(y - heightPx());

@@ -1383,6 +1383,15 @@
   // (ralenti à une fois par seconde par le navigateur) demande à la carte où en est le trajet (map.away) et prend la
   // sortie, sans attendre le fondu.
   let framedAt = 0;
+  // Mesurer le coût du dessin et non l'intervalle de l'écran (30/60/144 Hz).
+  let drawCost=0,pressure=0,adaptive=false;
+  function measureDraw(ms){
+    drawCost+=.08*(Math.min(80,ms)-drawCost);
+    if(world.quality!=="balanced"||document.hidden)return;
+    pressure=Math.max(-260,Math.min(65,pressure+(drawCost>14?1:drawCost<9?-1:0)));
+    if(!adaptive&&pressure>=65){adaptive=true;pressure=0}
+    else if(adaptive&&pressure<=-260){adaptive=false;pressure=0}
+  }
   setInterval(() => {
     if (!world.map?.away || !world.me || performance.now() - framedAt < 700) return;
     const now = performance.now();
@@ -1454,7 +1463,12 @@
          verrait, et la 3D, sur le même fil, a besoin de chaque milliseconde. La carte vit quand même (map.animate, sans toile : ctx null). */
       if (world.map.cachee?.()) world.map.animate?.(null, clock(), people());
       // Mode léger (réglages) : une image sur deux environ, 30 par seconde ; le jeu, lui, avance toujours au même pas.
-      else if ((!desktop || !document.hidden || now - (world.drawnAt || 0) >= 125) && (!world.lite || now - (world.drawnAt || 0) >= 31)) { world.drawnAt = now; draw(now, accumulator / STEP); panCamera(); }
+      else if ((!desktop || !document.hidden || now - (world.drawnAt || 0) >= 200) && (!world.lite || now - (world.drawnAt || 0) >= 31)) {
+        world.drawnAt = now;
+        const start=desktop?performance.now():0;
+        draw(now, accumulator / STEP); panCamera();
+        if(desktop)measureDraw(performance.now()-start);
+      }
     }
     requestAnimationFrame(frame);
   }
@@ -2073,7 +2087,7 @@
     // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
     // Une scène comporte plusieurs surfaces plein écran. Sur un grand écran HiDPI,
     // borner les pixels du jeu, tout en laissant les textes HTML à la définition native.
-    const maxPixels = world.lite ? 1920 * 1080 : 3200 * 1800;
+    const maxPixels = world.lite ? 1920 * 1080 : world.quality==="balanced" ? 2560 * 1440 : world.quality==="ultra" ? 3840 * 2160 : 3200 * 1800;
     const density = desktop ? Math.sqrt(maxPixels / (W * H)) / scale : Infinity;
     const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1, density);
     // Moins d'un pixel d'écart au 16:9 (arrondis de la fenêtre) : la toile prend tout, sans liseré.
@@ -2176,6 +2190,11 @@
     let retire = 0;
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) world.keys = 0;
+      else {
+        last=performance.now();accumulator=0;
+        drawCost=pressure=0;
+        resize();
+      }
       clearTimeout(retire);
       if (document.hidden) retire = setTimeout(() => {
         if (document.hidden) releaseSpareLayers();
@@ -2230,7 +2249,7 @@
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
-    if (desktop) window.KafScenes?.draw(ctx,world.map,crowd.t,crowd,world.lite);
+    if (desktop) window.KafScenes?.draw(ctx,world.map,crowd.t,crowd,world.lite||adaptive,world.me,flash);
     drawDust(ctx, now);
     danceFloor(ctx, crowd, danceClock);
 
@@ -2353,7 +2372,7 @@
     if (desktop) {
       ctx.save();
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      window.WorldEscales?.draw(ctx, world.map, world.map.t, crowd, world.lite);
+      window.WorldEscales?.draw(ctx, world.map, world.map.t, crowd, world.lite||adaptive);
       window.WorldSouvenir?.capture?.(canvas, world.map);
       window.WorldRoute?.draw(ctx, world.map, world.map.t, world.me);
       window.KafJeux?.draw(ctx, world.map, world.me, now);
@@ -4031,10 +4050,36 @@
         world.lite = asked === "perf";
         try { localStorage.setItem("monde-leger", world.lite ? "1" : "0"); } catch {}
       }
-      if (world.lite) resize();
+      if(desktop){
+        const profiles=["lite","balanced","high","ultra"];
+        const choose=value=>{
+          world.quality=profiles.includes(value)?value:"balanced";
+          world.lite=world.quality==="lite";
+          adaptive=false;pressure=0;
+          if(box)box.checked=world.lite;
+          resize();
+        };
+        let saved="";
+        try{saved=localStorage.getItem("kaf-ui-qualite")}catch{}
+        choose(world.lite?"lite":asked==="qualite"?"high":saved==="lite"?"balanced":saved);
+        window.KafRendu={
+          current:()=>world.quality,
+          choose(value){
+            choose(value);
+            try{
+              localStorage.setItem("monde-leger",world.lite?"1":"0");
+              localStorage.setItem("kaf-ui-qualite",world.quality);
+            }catch{}
+            window.dispatchEvent(new Event("kaf-rendu"));
+          },
+          cost:()=>({ms:drawCost,adaptive,pixels:canvas.width*canvas.height})
+        };
+        window.dispatchEvent(new Event("kaf-rendu-pret"));
+      }else if (world.lite) resize();
       if (box) {
         box.checked = world.lite;
         box.addEventListener("change", () => {
+          if(desktop)return window.KafRendu.choose(box.checked?"lite":"high");
           world.lite = box.checked;
           try { localStorage.setItem("monde-leger", world.lite ? "1" : "0"); } catch {}
           world.dpr = 0;   // force le recalcul de la toile

@@ -523,6 +523,27 @@
         try { localStorage.setItem("kafapp-mentions", mentions.checked ? "1" : "0"); } catch {}
       };
     }
+    const notifyPref=(key,text,initial=false)=>{
+      const check=make("input");check.type="checkbox";check.checked=initial;
+      try{const saved=localStorage.getItem("kaf-notice-"+key);if(saved!==null)check.checked=saved==="1"}catch{}
+      if(Native?.notify){
+        const label=make("label","monde-sound-row");
+        label.append(text,check);$("#mondeSoundMute")?.before(label);
+        check.onchange=()=>{try{localStorage.setItem("kaf-notice-"+key,check.checked?"1":"0")}catch{}};
+      }
+      return check;
+    };
+    const whispers=notifyPref("private","Messages privés sur le bureau",true);
+    const arrivals=notifyPref("friends","Arrivée d’un ami");
+    const meetings=notifyPref("agenda","Rendez-vous du monde");
+    let lastEvent=window.KafAgenda?.eventAt(Date.now()/1000).slot;
+    if(Native?.notify)setInterval(()=>{
+      const next=window.KafAgenda?.eventAt(window.KafAgenda.now?.()??Date.now()/1000);
+      if(!next||next.slot===lastEvent)return;
+      lastEvent=next.slot;
+      if(!next.active||dnd||!away()||!meetings.checked)return;
+      Native.notify(next.title,window.WorldMaps[next.id].name+" • Le rendez-vous commence.","agenda");
+    },30000);
     let lastMention = -Infinity;
     const noticeLine = (line) => {
       if (!away() || dnd) return;
@@ -544,6 +565,7 @@
       if (!whisper && !friend) return;
       const name = $(".monde-line-name", line)?.textContent || "Kafmonde";
       if (whisper) {
+        if(!whispers.checked)return;
         const said = lineText(line).replace(/^.*?te chuchote\s*:\s*/, "");
         Native?.notify?.(`${name} te chuchote`, said, "whisper");
         // Le perso du bureau apporte la lettre.
@@ -551,7 +573,7 @@
       }
       else Native?.notify?.("Demande d'ami", lineText(line), "friends");
     };
-    Native?.onOpen?.((tag) => { if (tag === "friends") $("#mondeFriendsOpen")?.click(); else $("#mondeInput")?.focus(); });
+    Native?.onOpen?.((tag) => { if (tag === "friends") $("#mondeFriendsOpen")?.click(); else if(tag==="agenda")window.KafJeux?.open(); else $("#mondeInput")?.focus(); });
 
     // ---------------------------------------------------------------- le perso du bureau (appli réduite)
     // Le jeu lui raconte ce qui se passe (petEvent) et répond à ce qu'il demande (onPetAsk) ; l'appli fait le relais.
@@ -573,7 +595,9 @@
         if (!friends) return;
         const now = new Set(friends.filter((friend) => friend.map).map((friend) => friend.id));
         if (online && away() && !dnd) {
-          for (const friend of friends) if (now.has(friend.id) && !online.has(friend.id)) Native.petEvent("friend", { name: friend.name });
+          const joined=friends.filter(friend=>now.has(friend.id)&&!online.has(friend.id));
+          for(const friend of joined)Native.petEvent("friend",{name:friend.name});
+          if(arrivals.checked&&joined.length)Native.notify?.("Kafmonde",joined.length===1?joined[0].name+" vient d’arriver.":joined.length+" amis viennent d’arriver.","friends");
         }
         online = now;
         sendNeeds();
@@ -1155,6 +1179,7 @@
     check("mondeNamesHide", "Masquer les pseudos", "Montrer les pseudos", "noms pseudo cacher");
     check("mondeBigText", "Gros textes", "Textes normaux", "taille police lisible");
     check("mondeLite", "Mode performance", "Qualité maximale", "fps lag rapide perf lite");
+    list.push({id:"jeux",group:"Aller",label:"Jeux libres et rendez-vous",words:"activites peche glisse musique horaires",run:()=>window.KafJeux?.open()});
     check("mondeNetShow", "Afficher la connexion", "Cacher la connexion", "ping reseau latence");
     check("mondeSoundAlerts", "Sons des messages", "Couper les sons des messages", "clochette notification");
     const Dnd = window.kafappDnd;

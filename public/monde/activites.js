@@ -270,6 +270,7 @@
   }
   function build(input){
     api=input;
+    if(window.KafAgenda){window.KafAgenda.here=()=>api.map()?.id;window.KafAgenda.now=api.time}
     bar=el("section","ka-bar");
     dialog=el("dialog","ka-dialog");dialog.setAttribute("aria-label","Jeux libres");
     document.body.append(dialog);

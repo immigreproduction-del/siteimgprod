@@ -136,6 +136,19 @@
     }
     const mode=choice("mode","Disposition",{classic:"Classique",compact:"Compacte",cinema:"Immersive"},"classic",value=>html.dataset.kmMode=value);
     choice("taille","Taille des commandes",{small:"Petite",normal:"Normale",large:"Grande"},"normal",value=>html.dataset.kmSize=value);
+    function profiles(){
+      const quality=window.KafRendu;
+      const row=el("label","km-pref","Qualité graphique");
+      const select=el("select","km-quality");
+      for(const [key,name] of Object.entries({lite:"Léger · 30 i/s",balanced:"Équilibré · auto",high:"Élevé",ultra:"Ultra · jusqu’à 4K"}))select.add(new Option(name,key));
+      select.value=quality.current();
+      select.onchange=()=>quality.choose(select.value);
+      window.addEventListener("kaf-rendu",()=>select.value=quality.current());
+      row.append(select);box.insertBefore(row,box.querySelector("button"));
+      $("#mondeLite").closest("label").hidden=true;$("#mondeLiteHelp").hidden=true;
+    }
+    if(window.KafRendu)profiles();
+    else window.addEventListener("kaf-rendu-pret",profiles,{once:true});
     const reset=el("button","monde-button","Replacer les fenêtres");
     reset.type="button";reset.onclick=restorePanels;box.append(reset);
     $(".km-grip",settings).after(box);
@@ -152,7 +165,7 @@
     }
     window.addEventListener("pointermove",wake,{passive:true});
     window.addEventListener("keydown",event=>{
-      if(event.code==="F8" && !event.repeat && !event.target.closest?.("input,textarea,select") && !$(".app-keys-listen:not([hidden])")){
+      if(event.code==="F8" && !event.defaultPrevented && !event.repeat && !event.target.closest?.("input,textarea,select,dialog") && !$(".app-keys-listen:not([hidden])")){
         mode.value=mode.value==="cinema"?"classic":"cinema";
         mode.onchange();
         event.preventDefault();

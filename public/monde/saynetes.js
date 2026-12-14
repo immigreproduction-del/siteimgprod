@@ -381,9 +381,150 @@
       if(nudge())gleam(x,211,nudge()*8);
     }
   };
-  function draw(ctx,map,time,crowd,lite){
+  // Un rendez-vous démarre toutes les dix minutes. L'heure vient du même
+  // serveur que les scènes et les trains. Aucun minuteur par personne.
+  const program=[
+    ["kafville","La fanfare du roi","La parade des lutins"],
+    ["kafe","Le quartet du Kafé","Chœurs de Noël"],
+    ["supermarche","Le marché roulant","La tournée des sablés"],
+    ["piste","La coupe des glisseurs","La coupe des bonnets"],
+    ["saloon","Le piano des cow-boys","Le réveillon du Saloon"],
+    ["sommet","Le grand télescope","La comète de Noël"],
+    ["studio","La scène ouverte","Le concert du réveillon"]
+  ];
+  const slotFor=time=>Math.floor(time/600);
+  function eventAt(time){
+    const slot=slotFor(time),age=time-slot*600;
+    const [id,title,festive]=program[loop(slot,program.length)];
+    return {slot,id,title:window.WorldFete?.season()==="noel"?festive:title,age,active:age<210};
+  }
+  function list(time,go){
+    let event=eventAt(time);
+    const live=event.active;
+    if(!live)event=eventAt((event.slot+1)*600);
+    const b=document.createElement("button");
+    b.type="button";b.className="ka-agenda";
+    b.textContent=(live?"En ce moment":"Dans "+Math.ceil((event.slot*600-time)/60)+" min")+"   ·   "+event.title+"   ›   "+WorldMaps[event.id].name;
+    if(window.KafAgenda.here?.()===event.id)b.onclick=()=>b.closest("dialog").close();
+    else b.onclick=()=>go(event.id);
+    return b;
+  }
+  window.KafAgenda={eventAt,list};
+  function music(x,y,s){
+    local(x,y,.23*sin(t*4),s,()=>{
+      path("M-12 0V-24L12-28V-3H8V-20L-8-17V0Z",gold);
+      oval(-15,0,6,4,gold,2,ink,-.3);oval(6,-3,6,4,gold,2,ink,-.3);
+    });
+  }
+  function show(id){
+    const slot=slotFor(t),age=t-slot*600;
+    if(age>=210||program[loop(slot,7)][0]!==id)return;
+    const u=clock(18),beat=abs(sin(t*Math.PI*2));
+    c.save();c.globalAlpha*=Math.min(1,age/2,(210-age)/2);
+    if(id==="kafville"){
+      const x=1750-u*2300,y=190+Math.sin(t*1.1)*12;
+      for(let j=0;j<3;j++){
+        const px=x+j*138,py=y+sin(t*2+j)*12;
+        local(px,py,0,1,()=>{
+          for(const d of [-1,1]){
+            line(d*14,-47,d*28,-118,2);
+            oval(d*28,-124,24,30,d<0?rose:cyan,3);
+            oval(d*28-9,-134,4,8,cream);
+          }
+          path("M-55-9Q0 3 55-9L39 15Q0 26-38 15Z",gold,3);
+          runner(0,0,1.28,-1,[rose,gold,cyan][j],()=>{
+            if(j===0){
+              path("M6-17H28L40-31V-4L28-12H6Z",gold);
+              oval(41,-17,4,14,brown,1.5);
+            }else if(j===1){
+              oval(1,-12,19,15,cream,3,rose);
+              line(18,-12,29,-26-9*beat,3,brown);
+            }else flag(15,-13,1.1,1);
+          });
+          music(-58,-33-23*beat,.74);
+        });
+      }
+    }else if(id==="supermarche"){
+      const x=350+510*(.5-.5*cos(u*TAU));
+      local(x,561,.01*sin(t*6),1,()=>{
+        shadow(0,12,113);
+        for(const d of [-1,1]){dot(d*56,0,15,ink);dot(d*56,0,7,gold);line(76*d,-20,76*d,-135,6,brown)}
+        runner(0,-39,1.45,1,rose,null,.28);
+        path("M-92-54H87V-4H-92Z",brown,3);
+        for(let i=0;i<8;i++){
+          const x=-84+i*21;
+          dot(x+10,-54,11,winter?cream:gold,2);
+          pathInStripe(x,-148,i);
+        }
+        gleam(1,-30,18);
+      });
+    }else if(id==="piste"){
+      for(let j=0;j<3;j++){
+        const v=loop(u*2+j*.12),x=115+755*v,y=229+420*v-abs(sin(v*10))*21;
+        local(x,y,.4,1,()=>{
+          line(-35,3,41,3,6,ink);line(-36,1,40,1,3,gold);
+          runner(0,0,.91,1,[cyan,rose,gold][j],null,0);
+        });trail(x,y,5,"#f5fbff");
+      }
+    }else if(id==="sommet"){
+      const x=1080-995*u,y=121+72*sin(u*Math.PI);
+      halo(x,y,62,"#ffdd8e88");gleam(x,y,27);trail(x,y,10,cream);
+      for(let i=1;i<30;i++)oval(x+i*5,y+i*1.3,4-i*.12,3,cream);
+      local(420,265,-.35+sin(t*.6)*.12,1,()=>{
+        line(-16,1,0,-36,5);line(15,1,0,-36,5);
+        path("M-23-40L45-64V-37L-21-26Z",gold);
+        oval(45,-51,7,14,cyan,3);
+      });
+    }else{
+      const px=id==="studio"?760:id==="saloon"?469:552;
+      const py=id==="studio"?613:id==="saloon"?562:604;
+      for(let j=0;j<3;j++){
+        const x=px+(j-1)*95;
+        const tint=[rose,cyan,gold][j];
+        if(quality)halo(x,py-39,86,tint+"67");
+        runner(x,py-13*abs(sin(t*6+j)),1.28+beat*.05,j===2?-1:1,tint,()=>{
+          line(21,-5,24,-31,4);dot(24,-32,7,"#655582",2);
+        });
+        music(x+21,py-92-beat*27,.85);
+      }
+    }
+    c.restore();
+  }
+  function pathInStripe(x,y,i){
+    local(x,y,0,1,()=>path("M0 0H21V25Q11 42 0 25Z",i%2?cream:winter?"#47ac82":rose,1.4));
+  }
+  // Les indices suivent le propriétaire, même si le jeu est fermé entre deux étapes.
+  const quest=[
+    ["toits",460,630,"La rafale a emporté une chaussette… regarde dans les Égouts."],
+    ["egouts",493,587,"Sauvée du canal ! Il reste à la rincer à la Kafkuisine."],
+    ["kafkuisine",330,648,"La paire est réunie. Le lutin de la lessive te salue !"]
+  ];
+  let storyKey="",page=0,held=false;
+  function story(map,me,flash){
+    if(!me?.body)return;
+    const key="kaf-chaussette-"+me.id;
+    if(storyKey!==key){
+      storyKey=key;page=0;
+      try{page=Number(localStorage.getItem(key))||0}catch{}
+    }
+    const b=me.body,down=!!(b.k&WorldPhysics.KEY.down),use=down&&!held;held=down;
+    const step=quest[page];if(!step||step[0]!==map.id)return;
+    const [,x,y,note]=step;
+    const near=abs(b.x-x)<74&&abs(b.y-y)<118;
+    const lift=window.kafMotionReduced?0:4*sin(t*3);
+    sock(x,y-38+lift,.3,1.12);
+    if(near){
+      local(x,y-98+lift,0,1,()=>path("M-7-10H7V0H15L0 15-15 0H-7Z",gold,3));
+      if(use){
+        page++;try{localStorage.setItem(key,String(page))}catch{}
+        flash(note);window.WorldSound.play("pop");
+      }
+    }
+  }
+  function draw(ctx,map,time,crowd,lite,me,flash){
     const play=scenes[map.id];
-    if(!play||(window.kafMotionReduced??reduced?.matches)||!Number.isFinite(time))return;
+    const quiet=window.kafMotionReduced??reduced?.matches;
+    if(!Number.isFinite(time))return;
     c=ctx;t=time;
     winter=window.WorldFete?.season()==="noel";
     light=window.WorldSky.state().light;
@@ -399,7 +540,10 @@
       if(!was)scene.was.set(p,last);
     }
     c.save();c.lineJoin="round";c.lineCap="round";
-    try{play()}finally{c.restore();c=null;people=null}
+    try{
+      if(!quiet){play?.();show(map.id)}
+      if(me&&flash)story(map,me,flash);
+    }finally{c.restore();c=null;people=null}
   }
   window.KafScenes=Object.freeze({draw,ids:Object.freeze(Object.keys(scenes))});
 })();
