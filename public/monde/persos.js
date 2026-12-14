@@ -360,6 +360,16 @@
     const grad = (y0, y1, a, b, c) => { const g = ctx.createLinearGradient(-10, y0, 10, y1); g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, c); return g; };
     switch (h) {
       case 1: { // casque gamer : l'arceau passe par-dessus, l'écouteur sur l'oreille, le micro devant la bouche
+        if (A.back) {
+          ctx.beginPath(); ctx.moveTo(-20, ey - 2); ctx.bezierCurveTo(-22, -9, 22, -9, 20, ey - 2);
+          ink(5.6); ctx.strokeStyle = "#2b2f3a"; ctx.lineWidth = 3; ctx.stroke();
+          for (const x of [-19, 19]) {
+            ctx.beginPath(); ctx.roundRect(x - 5, ey - 7.5, 10, 15, 4);
+            ctx.fillStyle = grad(ey - 8, ey + 8, "#ff7aa8", "#ff3d7f", "#c21f5a"); ctx.fill(); ink();
+            spot(ctx, x, ey - 1, 2.8, 4.5, "#ff96c0");
+          }
+          break;
+        }
         ctx.beginPath(); ctx.moveTo(ex, ey - 5); ctx.bezierCurveTo(ex - 3, -9, 13, -12, 19.5, 5);
         ink(5.6); ctx.strokeStyle = "#2b2f3a"; ctx.lineWidth = 3; ctx.stroke();
         ctx.beginPath(); ctx.moveTo(ex + 3, ey + 5); ctx.quadraticCurveTo(ex + 6, my + 3, mx - 5, my + 1.5);
@@ -372,6 +382,16 @@
         break;
       }
       case 2: { // casquette orange Immigré, visière vers l'avant
+        if (A.back) {
+          ctx.beginPath(); ctx.moveTo(-19, 9); ctx.bezierCurveTo(-20, -14, 20, -14, 19, 9);
+          ctx.lineTo(9, 9); ctx.bezierCurveTo(8, -.8, -8, -.8, -9, 9); ctx.closePath();
+          ctx.fillStyle = grad(-8, 8, "#ff9a70", "#ff6a3d", "#d9502a"); ctx.fill(); ink();
+          ctx.beginPath(); ctx.moveTo(-16, 8); ctx.quadraticCurveTo(0, 10.5, 16, 8);
+          ink(5); ctx.strokeStyle = "#d9502a"; ctx.lineWidth = 2.8; ctx.stroke();
+          ctx.strokeStyle = "#ffbc8f"; ctx.lineWidth = 1; ctx.strokeRect(-2, 7, 4, 3.2);
+          spot(ctx, 0, -8.7, 2.2, 1.4, "#d9502a");
+          break;
+        }
         ctx.beginPath(); ctx.moveTo(-19, 9); ctx.bezierCurveTo(-19.5, -9, 17, -11.5, 19, 7); ctx.quadraticCurveTo(0, 4, -19, 9); ctx.closePath();
         ctx.fillStyle = grad(-8, 8, "#ff9a70", "#ff6a3d", "#d9502a"); ctx.fill(); ink();
         ctx.beginPath(); ctx.moveTo(1, -6); ctx.quadraticCurveTo(7, -1, 6, 6.2); ctx.lineWidth = 1; ctx.strokeStyle = "rgba(26,20,32,.45)"; ctx.stroke();
@@ -557,6 +577,7 @@
   const endAngle = (pts) => { const a = pts[pts.length - 2], b = pts[pts.length - 1]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
   const haricot = {
     name: "Le Haricot", short: "Haricot", gait: 0.85, size: 1.22,
+    back: haricotBack,
     top: (s) => (s.pose === "sit" ? 61 : 58),
     float(s) {
       if (s.pose === "walk") return Math.abs(Math.sin(s.dist / 24 * TAU)) * 3.5 * s.speed;
@@ -717,6 +738,7 @@
   }
   const fantome = {
     name: "Le Kafantôme", short: "Kafantôme", size: 1.16,
+    back: fantomeBack,
     float(s) {
       if (s.pose === "sit") return 0;
       let h = 7 + Math.sin(s.t * 2.6) * 2;
@@ -862,6 +884,7 @@
   }
   const minou = {
     name: "Le Minou", short: "Minou", size: 1.32,
+    back: minouBack,
     top: (s) => (s.pose === "sit" ? 54 : 51),
     draw(ctx, s, col) {
       const t = s.t, sp = s.speed, light = tint(col, 0.58), dark = tint(col, -0.38);
@@ -1031,6 +1054,7 @@
   }
   const gloop = {
     name: "Le Gloop", short: "Gloop", gait: 0.6, size: 1.18,
+    back: gloopBack,
     float: (s) => gloopGait(s).hop,
     top: (s) => 44 * gloopGait(s).sy + (s.pose === "sit" ? SEAT : 0),
     draw(ctx, s, col) {
@@ -1215,6 +1239,7 @@
     ctx.restore();
   }
   const bidule = {
+    back: biduleBack,
     name: "Le Bidule", short: "Bidule", size: 1.25,
     top: () => 64,
     draw(ctx, s, col) {
@@ -1539,6 +1564,7 @@
   const mochiSits = (s) => ["sit", "talk", "dance", "climb"].includes(s.pose) || (s.pose === "idle" && !s.jump && (waving(s) || s.drink));
   const mochi = {
     name: "Mochi", short: "Mochi", gait: 0.7, size: 1.32,
+    back: mochiBack,
     top: (s) => (s.pose === "sleep" ? 24 : s.pose === "sit" ? 44 + SEAT : mochiSits(s) ? 48 : 43),
     draw(ctx, s, col) {
       const fur = tint(col, 0.5);
@@ -1547,6 +1573,217 @@
       else mochiFour(ctx, s, fur, col);
     },
   };
+
+  // Les dos de la cabine sont des poses de repos, avec les équipements dans leur repère dorsal.
+  function backFill(ctx, path, color, y, radius) {
+    path(ctx);
+    ctx.fillStyle = gloss(ctx, color, 0, y, radius);
+    ctx.fill();
+    edge(ctx, color, 1.3);
+  }
+
+  function backGear(ctx, s, y, width, wingY, wingSize) {
+    gear().wingsPair(ctx, s, 0, wingY, wingSize, 2.2, 0);
+    gear().packBack?.(ctx, s, 0, y, width);
+  }
+
+  function backCollar(ctx, s, x, y, width, size, mochiCollar = false) {
+    const kind = s.look.k;
+    if (!kind && !mochiCollar) return;
+    const color = kind === 2 ? "#e1b044" : kind === 6 ? "#363241" : kind === 8 ? "#f8e9dc" :
+      mochiCollar && !kind ? "#ff4f7b" : (gear().NECK_COLORS?.[s.look.kc]?.color || "#c8262e");
+    const ribbon = () => {
+      ctx.beginPath(); ctx.moveTo(x - width, y);
+      ctx.quadraticCurveTo(x, y + size * 4.2, x + width, y);
+    };
+    ribbon(); ctx.lineCap = "round"; ctx.lineWidth = size * 2.9; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.lineWidth = size * 1.7; ctx.strokeStyle = color; ctx.stroke();
+    if (kind === 8 || kind === 2 || kind === 6) {
+      for (let i = -3; i <= 3; i++) {
+        const k = i / 3.6;
+        spot(ctx, x + k * width, y + (1 - k * k) * size * 2, size * .82, size * .82, tint(color, .6));
+      }
+    } else {
+      ctx.beginPath(); ctx.roundRect(x - size, y + size * 1.45, size * 2, size * 1.4, size * .35);
+      ctx.fillStyle = tint(color, .5); ctx.fill();
+    }
+  }
+
+  function backHeadwear(ctx, s, H, skull, col, { browY, vol, bulk } = {}) {
+    const head = { ...H, front: true };
+    parts().back(ctx, s, head, col);
+    const hp = { H: head, skull, browY, vol, bulk, front: true, backView: true };
+    hairDo(ctx, s, hp, "front");
+    hairDo(ctx, s, hp, "back");
+    parts().backWear?.(ctx, s, head);
+    hat(ctx, s.look, {
+      x: H.x, y: H.y - H.ry, w: H.rx * 2, ear: [H.x - H.rx, H.y],
+      mouth: [H.x, H.y + H.ry * .5], back: true,
+    }, s.t);
+  }
+
+  function haricotBack(ctx, s, col) {
+    for (const sign of [-1, 1]) {
+      const shade = tint(col, sign < 0 ? -.22 : -.04);
+      tube(ctx, [[sign * 4.8, -12], [sign * 5.2, -6.6], [sign * 5.6, -2.7]], 3.5, shade, true);
+      ball(ctx, "#ebe8ef", sign * 5.7, -2.3, 4.1, 2.3, 0, 1);
+      spot(ctx, sign * 5.7, -1.05, 2.7, .65, "#9385a4");
+      tube(ctx, [[sign * 9.4, -33], [sign * 13.1, -24], [sign * 13.8, -18.5]], 3.5, sleeve(s, shade), true);
+      glove(ctx, sign * 13.8, -18.5, "#ebe8ef");
+    }
+    backFill(ctx, beanPath, col, -37, 32);
+    coat(ctx, s, { clip: beanPath, x: .5, y: -34, w: 12.8, sag: 1.1, y1: -10, u: 1, zip: false });
+    backCollar(ctx, s, .5, -34, 11.6, 1.1);
+    backGear(ctx, s, -22.8, 21, -32, .94);
+    parts().tail(ctx, s, { x: 1, y: -13.6, a: -1.72 }, col);
+    backHeadwear(ctx, s, { x: 1.4, y: -42, rx: 12.5, ry: 14 }, beanPath, col, { browY: -51, bulk: 1.7 });
+  }
+
+  function fantomeBack(ctx, s, col) {
+    const pale = tint(col, .72);
+    const shape = (c) => ghostPath(c, s.t, 0, 3.6);
+    ctx.save(); ctx.globalAlpha *= .95;
+    for (const sign of [-1, 1]) {
+      const move = Math.sin(s.t * 2.3 + sign) * .75;
+      tube(ctx, [[sign * 12.1, -25], [sign * (17.4 + move), -20.7]], 5.4, sleeve(s, tint(col, .57)));
+    }
+    backFill(ctx, shape, pale, -30, 31);
+    ctx.beginPath();
+    ctx.moveTo(-10, -31); ctx.quadraticCurveTo(-11.5, -19, -10.6, -9);
+    ctx.moveTo(6.6, -31); ctx.quadraticCurveTo(9.6, -22, 8.3, -8.6);
+    ctx.lineWidth = 1.2; ctx.strokeStyle = alpha(tint(col, -.37), .3); ctx.stroke();
+    coat(ctx, s, {
+      clip: shape, x: 0, y: -27, w: 15.6, sag: 1.5, y1: -9, u: .9, hem: 2.1, zip: false,
+      neck: { x: 0, y: -31.3, w: 14.8, u: .88 },
+    });
+    backCollar(ctx, s, 0, -31.3, 13.9, 1);
+    backGear(ctx, s, -19.5, 21, -30, .95);
+    parts().tail(ctx, s, { x: 0, y: -10.5, a: -1.8 }, pale);
+    backHeadwear(ctx, s, { x: 0, y: -34, rx: 15, ry: 15 }, (c) => oval(c, 0, -34, 15, 15), pale, { browY: -41.6 });
+    ctx.restore();
+  }
+
+  function backCatHead(ctx, s, x, y, rx, ry, fur, body, tabby) {
+    const skull = (c) => oval(c, x, y, rx, ry);
+    if (!s.look.o) for (const sign of [-1, 1]) {
+      const earX = x + sign * rx * .56, earY = y - ry * .68;
+      ctx.beginPath();
+      ctx.moveTo(earX - sign * 4.3, earY + 1.8);
+      ctx.quadraticCurveTo(earX - sign * 2, earY - 5, earX + sign * 2.6, earY - (tabby ? 9 : 8));
+      ctx.quadraticCurveTo(earX + sign * 5.8, earY - 3.1, earX + sign * 4.1, earY + 2.5);
+      ctx.closePath();
+      ctx.fillStyle = gloss(ctx, fur, earX, earY - 2, 8); ctx.fill(); edge(ctx, fur, 1.1);
+      ctx.beginPath(); ctx.moveTo(earX + sign * .3, earY - 4.1); ctx.lineTo(earX + sign * 1.6, earY - 1.8);
+      ctx.lineWidth = .82; ctx.strokeStyle = alpha(tint(fur, .65), .6); ctx.stroke();
+    }
+    ball(ctx, fur, x, y, rx, ry, 0, 1.3);
+    ctx.beginPath();
+    if (tabby) {
+      for (let i = -1; i <= 1; i++) {
+        ctx.moveTo(x + i * 3.3, y - ry + .8 + Math.abs(i));
+        ctx.quadraticCurveTo(x + i * 3.8, y - ry * .69, x + i * 2.65, y - ry * .53);
+      }
+    } else {
+      ctx.moveTo(x - 4.1, y + ry * .72); ctx.lineTo(x - 2.8, y + ry * .88);
+      ctx.moveTo(x - 1.5, y + ry * .74); ctx.lineTo(x - .1, y + ry * .92);
+      ctx.moveTo(x + 1.3, y + ry * .72); ctx.lineTo(x + 2.6, y + ry * .86);
+    }
+    ctx.lineWidth = 1.1; ctx.strokeStyle = alpha(tint(body, -.37), .7); ctx.stroke();
+    backHeadwear(ctx, s, { x, y, rx, ry }, skull, fur, { browY: y - ry * .62, vol: .8 });
+  }
+
+  function minouBack(ctx, s, col) {
+    const dark = tint(col, -.32), light = tint(col, .45);
+    const torso = (c) => oval(c, 0, -19, 9.7, 13.2);
+    for (const sign of [-1, 1]) {
+      tube(ctx, [[sign * 4.5, -11.2], [sign * 5.8, -6.9], [sign * 5.5, -2.7]], 4.3, col);
+      ball(ctx, light, sign * 5.5, -2.4, 3.5, 2.25, 0, 1);
+      tube(ctx, [[sign * 6.7, -27], [sign * 10.1, -20.8], [sign * 10.4, -16.7]], 3.7, sleeve(s, dark), true);
+      ball(ctx, light, sign * 10.4, -16.7, 2.55, 2.1);
+    }
+    backFill(ctx, torso, col, -23, 15);
+    coat(ctx, s, { clip: torso, x: 0, y: -28, w: 9.7, sag: 1.25, y1: -10, u: .7, zip: false });
+    backCollar(ctx, s, 0, -29, 7.3, .85);
+    backGear(ctx, s, -18.6, 15, -25, .71);
+    if (s.look.q) parts().tail(ctx, s, { x: .8, y: -9.8, a: -1.5 }, col);
+    else taper(ctx, curve(.8, -9.3, -1.53, 26, -1.24, .12, s.t * 3, 10), 4.4, 2.7, col, dark);
+    backCatHead(ctx, s, 0, -36, 11.2, 9.6, col, col, true);
+  }
+
+  function gloopBack(ctx, s, col) {
+    const tip = Math.sin(s.t * 2.4) * .73;
+    const shape = (c) => dropPath(c, tip);
+    backFill(ctx, shape, col, -23, 28);
+    ctx.save(); ctx.clip();
+    for (let i = 0; i < 5; i++) {
+      const y = -4 - ((s.t * (3 + i * .29) + i * 6) % 31);
+      spot(ctx, (i - 2) * 4.1 + Math.sin(s.t + i), y, 1.15 + i * .15, .95 + i * .15, alpha("#ffffff", .28));
+    }
+    ctx.restore();
+    coat(ctx, s, {
+      clip: shape, x: 0, y: -19, w: 20, sag: 1.4, y1: -.7, u: .78, zip: false,
+      neck: { x: 0, y: -24, w: 16.3, u: .82 },
+    });
+    backCollar(ctx, s, 0, -24, 15.2, .85);
+    backGear(ctx, s, -13.3, 19.5, -24, .88);
+    parts().tail(ctx, s, { x: 0, y: -3.2, a: -1.55 }, col);
+    backHeadwear(ctx, s, { x: tip, y: -31.3, rx: 10.8, ry: 12.7 }, shape, col, { browY: -32.5 });
+  }
+
+  function biduleBack(ctx, s, col) {
+    const metal = "#a8b6c8", tire = "#373846";
+    ctx.beginPath(); ctx.roundRect(-5.4, -13.3, 10.8, 13.3, 4);
+    ctx.fillStyle = gloss(ctx, tire, 0, -7, 8); ctx.fill(); edge(ctx, tire, 1.4);
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      ctx.moveTo(-3.8, -10.6 + i * 2.4); ctx.lineTo(0, -9.3 + i * 2.4); ctx.lineTo(3.8, -10.6 + i * 2.4);
+    }
+    ctx.lineWidth = .85; ctx.strokeStyle = "#798194"; ctx.stroke();
+    tube(ctx, [[0, -12.9], [0, -18]], 3.7, metal);
+    tube(ctx, [[0, -31], [0, -35.6]], 4, metal);
+    for (const sign of [-1, 1]) {
+      const x = sign * 11.6;
+      tube(ctx, [[sign * 7.4, -27], [sign * 11, -22.3], [x, -17.5]], 2.65, sleeve(s, metal), true);
+      claw(ctx, x, -17.5, -sign * .14);
+    }
+    const torso = (c) => { c.beginPath(); c.roundRect(-9.5, -31, 19, 15, 4.5); };
+    backFill(ctx, torso, col, -25, 13);
+    coat(ctx, s, { clip: torso, x: 0, y: -30.4, w: 9.4, sag: 1.1, y1: -16.8, u: .72, zip: false });
+    backCollar(ctx, s, 0, -32, 4, .72);
+    backGear(ctx, s, -23.6, 13, -28, .74);
+    parts().tail(ctx, s, { x: 0, y: -17, a: -1.54 }, col);
+    if (!HAT_COVER.has(s.look.h)) {
+      const sway = Math.sin(s.t * 3) * .8;
+      tube(ctx, [[3, -54], [3.7, -59], [3 + sway, -62]], 1.2, metal);
+      ball(ctx, "#ff729f", 3 + sway, -62, 2.25, 2.25, 0, .9);
+    }
+    const skull = (c) => { c.beginPath(); c.roundRect(-12.5, -55, 25, 21, 5.5); };
+    backFill(ctx, skull, col, -47, 15);
+    ctx.beginPath(); ctx.roundRect(-8.1, -51, 16.2, 12.3, 2.8);
+    ctx.fillStyle = tint(col, -.23); ctx.fill(); edge(ctx, col, .8);
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      ctx.moveTo(-4.3, -48.6 + i * 2.1); ctx.lineTo(4.3, -48.6 + i * 2.1);
+    }
+    ctx.lineWidth = .84; ctx.strokeStyle = tint(col, -.67); ctx.stroke();
+    for (const x of [-10.2, 10.2]) spot(ctx, x, -45.2, .95, .95, metal);
+    backHeadwear(ctx, s, { x: 0, y: -44.5, rx: 12.5, ry: 10.5 }, skull, col, { browY: -51.6, vol: .9 });
+  }
+
+  function mochiBack(ctx, s, col) {
+    const fur = tint(col, .5);
+    const torso = (c) => oval(c, 0, -12.9, 12.5, 9.7);
+    for (const x of [-7.3, 7.3]) {
+      ball(ctx, tint(fur, -.1), x, -6.9, 4.5, 5.2, 0, 1);
+      ball(ctx, "#fffaf6", x, -2.5, 3.9, 2.35, 0, 1);
+    }
+    backFill(ctx, torso, fur, -15.5, 14);
+    coat(ctx, s, { clip: torso, x: 0, y: -21, w: 12.5, sag: 1.15, y1: -8.5, u: .65, zip: false });
+    backCollar(ctx, s, 0, -23.2, 8.3, .79, true);
+    backGear(ctx, s, -14.1, 14.8, -20.4, .65);
+    backCatHead(ctx, s, 0, -26.6, 12.2, 10.4, fur, col, false);
+    mochiTail(ctx, s, -.5, -7.5, (i) => -1.7 - i * .18 + Math.sin(s.t * 2 - i * .5) * .14, fur);
+  }
 
   // look.p - 1 : la place 0 était le Bonhomme, retiré (ceux qui l'avaient redeviennent un œuf).
   const CHARS = [null, haricot, fantome, minou, gloop, bidule, mochi];
@@ -1611,7 +1848,8 @@
     const index = (person.look?.p || 0) - 1;
     const ch = CHARS[index];
     if (!ch || !window.WorldArt) return false;
-    const s = state(person, ch, now, g);
+    const back = person.previewBack === true;
+    const s = state(person, ch, now, back ? { ...g, pose: "", grounded: true, speed: 0 } : g);
     const col = window.WorldArt.COLORS[person.look.c]?.body || window.WorldArt.COLORS[0].body;
     const sit = s.pose === "sit";
     const float = ch.float ? ch.float(s) : 0;
@@ -1635,7 +1873,7 @@
     // Assis : y est le dessus du siège, les fesses s'y posent.
     if (sit) ctx.translate(0, SEAT);
     ctx.translate(0, -float);
-    ctx.scale(f, 1);
+    if (!back) ctx.scale(f, 1);
     // À la nage : penché en avant, comme à plat ventre dans l'eau.
     if (s.swim) { ctx.translate(0, -20); ctx.rotate(0.5); ctx.translate(0, 20); }
     // Affamé ou assoiffé : voûté vers l'avant, tassé, qui tangue (et tremble tout à fait à bout).
@@ -1646,9 +1884,10 @@
     }
     if (tired) ctx.filter = window.WorldArt.NEED_FILTER[tired];
     grip = null;
-    ch.draw(ctx, s, col);
+    if (back) ch.back(ctx, s, col);
+    else ch.draw(ctx, s, col);
     person.anim.hand = grip && { ...grip, at: now };
-    if (s.em === 6) vein(ctx, s.t, 12, 7.5 - head);
+    if (!back && s.em === 6) vein(ctx, s.t, 12, 7.5 - head);
     ctx.restore();
     return true;
   }
