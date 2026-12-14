@@ -1,5 +1,6 @@
 // Relais du mode visite. Les comptes, scènes et échanges vivent dans le processus Electron local.
 const { ipcMain } = require("electron");
+const { visitBook } = require("./monde-visite-carnet.cjs");
 
 const PERSONS = {
   principale: { id: "test-local", name: "Explorateur", avatar: "", xp: 236 },
@@ -7,7 +8,7 @@ const PERSONS = {
 };
 const SIGNALS = new Set(["emo", "ges", "snd", "typing"]);
 
-function createVisitRelay(base) {
+function createVisitRelay(base, directory) {
   const origin = new URL(base).origin;
   const windows = new Map();
   const rooms = new Map();
@@ -126,8 +127,22 @@ function createVisitRelay(base) {
     }
   }
 
+  function book(event, bits) {
+    const visitor = windows.get(event.sender.id), frame = event.senderFrame;
+    let result = null;
+    try {
+      if (visitor && frame && !frame.parent && frame.url.startsWith(base + "monde/")) {
+        result = visitBook(directory, visitor.person.id, bits);
+      }
+    } catch (error) { console.error("Carnet de visite", error.message); }
+    event.returnValue = result;
+  }
+  ipcMain.on("kaf-visite:carnet", book);
   ipcMain.on("kaf-visite:message", receive);
-  return { register, dispose: () => ipcMain.off("kaf-visite:message", receive) };
+  return { register, dispose() {
+    ipcMain.off("kaf-visite:message", receive);
+    ipcMain.off("kaf-visite:carnet", book);
+  } };
 }
 
 module.exports = { createVisitRelay };

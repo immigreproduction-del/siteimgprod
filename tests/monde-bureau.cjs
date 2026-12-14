@@ -53,6 +53,11 @@ function fixture(visit){
 const mime={".css":"text/css",".js":"text/javascript",".html":"text/html",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".ttf":"font/ttf",".mp3":"audio/mpeg"};
 const server=http.createServer((req,res)=>{
   const uri=decodeURIComponent(new URL(req.url,"http://localhost").pathname);
+  if(preview && uri==="/monde/compte.js"){
+    const { offlineAccount } = require("./monde-visite-carnet.cjs");
+    res.writeHead(200,{"Content-Type":"text/javascript; charset=utf-8"});
+    return res.end("("+offlineAccount.toString()+")()");
+  }
   if(uri==="/essai-jeux"){
     res.setHeader("Content-Type","text/html; charset=utf-8");
     return res.end('<!doctype html><body><script>window.WorldMaps={desktop:true}</script><script src="/monde/activites.js"></script></body>');
@@ -104,7 +109,8 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
   if (preview) {
     const { Menu, screen } = require("electron");
     const { createVisitRelay } = require("./monde-visite-relais.cjs");
-    const relay = createVisitRelay(base);
+    const directory = path.join(smoke ? out : app.getPath("appData"), "Kafmonde-visite");
+    const relay = createVisitRelay(base, directory);
     let companion = null, opening = null;
     relay.register(wc, "principale");
 
@@ -162,8 +168,13 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
     const menuAction = (work) => (_item, target) => {
       Promise.resolve(work(focused(target))).catch(error => console.error("Visite hors ligne", error));
     };
+    win.on("close", event => {
+      if (!companion || companion.isDestroyed()) return;
+      event.preventDefault();
+      companion.once("closed", () => { if (!win.isDestroyed()) win.close(); });
+      companion.close();
+    });
     win.once("closed", () => {
-      if (companion && !companion.isDestroyed()) companion.destroy();
       relay.dispose();
       server.close();
       app.quit();
@@ -199,6 +210,8 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
       win.close();
       await closed;
       assert.equal(second.isDestroyed(), true, "La fermeture principale ferme aussi le compagnon");
+      const { visitBook } = require("./monde-visite-carnet.cjs");
+      assert.equal(visitBook(directory, "test-compagnon").bits[0] & 4, 4, "Dernière décoration du compagnon à la fermeture");
       return;
     } catch (error) {
       console.error(error);

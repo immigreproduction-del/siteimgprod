@@ -318,6 +318,8 @@
     const status=window.WorldCompte?.bookStatus?.(account)||"local";
     const message={
       local:"Carnet sur cet appareil",
+      visit:"Visite hors ligne · découvertes conservées sur ce PC",
+      visitError:"Visite hors ligne · sauvegarde indisponible",
       pending:"Découvertes en attente de sauvegarde sur ton compte",
       saved:"Découvertes sauvegardées sur ton compte",
       failed:"Découvertes sur cet appareil · nouvel essai automatique",
@@ -325,6 +327,7 @@
     const footer=panel.querySelector("footer");
     footer.textContent=`Record sur place · ${Math.floor(state.longStay/60)} min   ·   ${state.stats?.night||0} visites nocturnes   ·   ${message[status]}`;
     footer.title="Le journal détaillé, les photos, les records et les statistiques précises restent sur cet appareil.";
+    if(status.startsWith("visit"))footer.title="Visite hors ligne · les photos, les records et le journal détaillé disparaissent à la fermeture.";
   }
   function selectView(view) {
     if (!panel) return;

@@ -9,6 +9,10 @@ ipcRenderer.on("kaf-visite:reponse", (_event, key, kind, value) => {
 });
 
 contextBridge.exposeInMainWorld("KafVisiteTransport", {
+  // Réponse immédiate pour que la dernière découverte survive à la fermeture.
+  book(bits) {
+    return ipcRenderer.sendSync("kaf-visite:carnet", bits);
+  },
   open(route, receive) {
     const key = ++next;
     receivers.set(key, receive);

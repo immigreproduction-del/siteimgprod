@@ -99,5 +99,15 @@ module.exports = async function verifyVisit({ win, second, follow, load }) {
   await Promise.all([win,second].map(w=>until(w, "WorldPoses.dancing()", "Départ de la chorégraphie")));
   await Promise.all([win,second].map(w=>until(w, "!WorldPoses.dancing()", "Fin de la chorégraphie", 12500)));
   assert.deepEqual(await Promise.all([win,second].map(w=>evaluate(w,"WorldPoses.danceStyle()"))),looks);
+  // Simuler le démarrage suivant avec un stockage de navigateur vide.
+  await evaluate(win, `localStorage.setItem("kaf-scenes-test-local",'{"foret":4}'); WorldCompte.push()`);
+  assert.equal(await evaluate(win, "KafVisiteTransport.book().bits[0] & 1024"),1024);
+  assert.equal(await evaluate(second, "KafVisiteTransport.book().bits[0] & 1024"),0);
+  await evaluate(win, 'localStorage.clear()');
+  await load(win,"foret","noel",20);
+  await until(win, 'KafRecits.list().some(item=>item.id==="foret" && item.mask===4)', "Décoration retrouvée après redémarrage");
+  assert.equal(await evaluate(win, 'WorldCarnet.progress("test-local").objects.some(item=>item.id==="noel-foret")'),true);
+  await evaluate(second, `localStorage.setItem("kaf-scenes-test-compagnon",'{"kafville":4}')`);
+  console.log("Carnets locaux séparés et décoration retrouvée après effacement du stockage de test.");
   console.log("Présences, marche, danse, geste consenti, photo collective, chorégraphie de Noël et profils isolés vérifiés dans les deux fenêtres.");
 };
