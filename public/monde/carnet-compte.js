@@ -5,7 +5,7 @@
   "use strict";
   if (!window.WorldMaps?.desktop) return;
   const maps = ["kafville","foret","qg","toits","gare","supermarche","kafe","studio","plateau","boite","vieilleboite","oubliettes","egouts","trone","coffre","kafkanap","kafkuisine","kafsetup","plage","oasis","erg","sahara","armadillo","armaville","saloon","sherif","armagare","pistes","station","chalet","piste","lac","sommet","telesiege"];
-  const titles = ["piano","melodie","habitue","vendeur","retard","dernier","paire","photographe","minuit","plouf","or","soleil","visiteur-de-noel","chut","premiers-pas","curieux","grand-tour","promeneur","habitant","encore-toi","menagerie","bien-emmitoufle","vacances-en-doudoune","sav","inspecteur-royal","comptable-du-roi"];
+  const titles = ["piano","melodie","habitue","vendeur","retard","dernier","paire","photographe","minuit","plouf","or","soleil","visiteur-de-noel","chut","premiers-pas","curieux","grand-tour","promeneur","habitant","encore-toi","menagerie","bien-emmitoufle","vacances-en-doudoune","sav","inspecteur-royal","comptable-du-roi","guirlande","reveillon"];
   const animals = ["chouette","poissons-oasis","tortue","fennec","luciole"];
   const stations = [40,600,813,236,1150,1246,1318,1500,1206,1338,1426].map(x=>"coffre-"+x);
   const rare = ["sommet","foret","gare","plage","toits","armagare","egouts"];

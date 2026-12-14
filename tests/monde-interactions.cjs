@@ -75,7 +75,12 @@ module.exports=async function interactions(){
   click("#mondeFriendsOpen");click("#mondeFriends .km-pin");click("#mondeMissionsOpen");
   check(!$("#mondeFriends").hidden&&!$("#mondeMissions").hidden,"Fenêtre épinglée");
   click("#mondeFriends .km-pin");click("#mondeFriendsClose");click("#mondeMissionsClose");
-  click("#kmBook");click(".wc-tabs [data-view=souvenirs]");
+  click("#kmBook");click(".wc-tabs [data-view=secrets]");
+  const clue=all(".wc-reveal")[0],line=clue.closest("li").querySelector("p"),hint=line.textContent;
+  check(all(".wc-reveal").length+all(".wc-titles button").length===28,"Distinctions et indices");
+  clue.click();check(hint!==line.textContent,"Solution de l’indice");
+  clue.click();check(hint===line.textContent,"Indice masqué");
+  click(".wc-tabs [data-view=souvenirs]");
   check(all(".wc-memory").length===34,"Nombre de cartes postales");
   click(".wc-tabs [data-view=scenes]");
   const stories=new Set();

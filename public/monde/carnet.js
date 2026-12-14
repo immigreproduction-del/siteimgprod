@@ -30,7 +30,40 @@
     { id: "sav", title: "Service après-vente", note: "Actionner deux installations différentes du Koffre avec ↓.", test: s => new Set(s.machines || []).size >= 2 },
     { id: "inspecteur-royal", title: "Inspecteur royal", note: "Essayer trois installations différentes du Koffre.", test: s => (s.machines || []).length >= 3 },
     { id: "comptable-du-roi", title: "Comptable du roi", note: "Inspecter cinq installations du Koffre.", test: s => (s.machines || []).length >= 5 },
+    { id: "guirlande", title: "Allumeur de guirlandes", note: "Accrocher sept décorations différentes au sapin.", test: s => (s.winterCount||0) >= 7 },
+    { id: "reveillon", title: "Étoile du réveillon", note: "Réunir les 34 décorations du Kafmonde.", test: s => s.winterCount >= 34 },
   ];
+  // Indices sans divulguer le titre. La solution reste au choix du joueur.
+  const CLUES = {
+    piano:["studio","Une seule touche suffit à réveiller la cabine."],
+    melodie:["studio","Au piano, six notes, un peu de rythme et au moins trois touches différentes."],
+    habitue:["kafville","La grenouille te reconnaîtra au troisième bonjour."],
+    vendeur:["supermarche","Au rayon des fruits, jamais deux sans trois."],
+    retard:["gare","Certains billets se gagnent quand les portes viennent de se fermer."],
+    dernier:["kafe","Reste pour la dernière note du spectacle."],
+    paire:["toits","La lessive a pris le vent. Regarde sur les Toits."],
+    photographe:["","Trois lieux, trois clichés. Cherche le trophée du grand reportage."],
+    minuit:["toits","Quand l’horloge revient à zéro, prends de la hauteur."],
+    plouf:["plage","Commence dans l’eau salée et finis entre les palmiers."],
+    or:["coffre","Derrière les barreaux, une fortune t’attend."],
+    soleil:["sommet","Il faut se lever tôt pour être le premier au-dessus des nuages."],
+    "visiteur-de-noel":["chalet","En décembre, viens te réchauffer près du feu."],
+    chut:["foret","Près du vieux tronc, ne bouge plus. Compte jusqu’à cinq."],
+    "premiers-pas":["kafville","Chaque grand voyage commence par une escale."],
+    curieux:["","Trois décors différents pour un même voyageur."],
+    "grand-tour":["","Ville, nature, montagne, maison et fête. Quelle région te manque ?"],
+    promeneur:["","La marche compte. Regarde le compteur de pas dans le journal."],
+    habitant:["","Une dizaine de minutes sans changer de paysage."],
+    "encore-toi":["foret","Les habitués reviennent voir la même créature."],
+    menagerie:["","Feuillette le bestiaire et cherche les silhouettes manquantes."],
+    "bien-emmitoufle":["sommet","Bonnet, écharpe et manteau. Es-tu prêt pour le sommet ?"],
+    "vacances-en-doudoune":["plage","Oublie de retirer ta tenue d’hiver avant de plonger."],
+    sav:["coffre","Une visite technique commence par deux mécanismes."],
+    "inspecteur-royal":["coffre","Trois installations à essayer sous les yeux du roi."],
+    "comptable-du-roi":["coffre","Continue ton inspection au-delà de la quatrième machine."],
+    guirlande:["","Une semaine de décembre, une décoration par jour. Tu peux aussi toutes les trouver ce soir."],
+    reveillon:["","La dernière boule du sapin cache une distinction."],
+  };
   const REGIONS = {
     ville: ["kafville", "gare", "armaville", "armagare"],
     nature: ["foret", "plage", "oasis", "erg", "sahara"],
@@ -178,6 +211,27 @@
     }
     return changed;
   }
+  function renderTitles(){
+    const list=panel.querySelector(".wc-titles");
+    const worn=window.WorldStatus?.title?.()||"";
+    list.replaceChildren();
+    for(const badge of BADGES){
+      if(!state.titles.includes(badge.id))continue;
+      const active=badge.title===worn;
+      const b=document.createElement("button");
+      b.type="button";b.dataset.badge=badge.id;
+      b.textContent=active?"Retirer · "+badge.title:"✦ "+badge.title;
+      b.title=badge.note;
+      b.setAttribute("aria-pressed",String(active));
+      b.onclick=()=>{
+        if(!window.WorldStatus?.wearTitle?.(active?"":badge.title))return;
+        renderTitles();
+        list.querySelector('[data-badge="'+badge.id+'"]')?.focus({preventScroll:true});
+      };
+      list.append(b);
+    }
+    list.parentElement.hidden=!list.children.length;
+  }
   function render() {
     if (!panel) return;
     const unlocked = new Set(state.titles);
@@ -214,9 +268,33 @@
       [count(totalVisits), "escales", "🧭"], [count(Math.floor(state.distance)), "pas de balade", "👣"],
       [count(beastSet.size), "rencontres", "🐾"], [count(Math.floor((state.stats?.swim || 0) / 60)), "min dans l’eau", "💧"],
     ].map(([value, label, icon]) => `<article class="wc-stat"><span>${icon}</span><b>${value}</b><small>${label}</small></article>`).join("");
-    const badges = BADGES.map((badge) => `<li class="${unlocked.has(badge.id) ? "is-found" : ""}"><span class="wc-mark">${unlocked.has(badge.id) ? "✦" : "?"}</span><span><b>${unlocked.has(badge.id) ? safe(badge.title) : "Secret à découvrir"}</b><small>${unlocked.has(badge.id) ? safe(badge.note) : "Une surprise t’attend quelque part…"}</small></span></li>`).join("");
-    panel.querySelector(".wc-list").innerHTML = badges;
-    panel.querySelector(".wc-secret-list").innerHTML = badges;
+    const earned=BADGES.filter(b=>unlocked.has(b.id));
+    panel.querySelector(".wc-list").innerHTML=earned.map(b=>`<li class="is-found"><span class="wc-mark">✦</span><span><b>${safe(b.title)}</b><small>${safe(b.note)}</small></span></li>`).join("");
+    const secrets=panel.querySelector(".wc-secret-list");
+    const revealed=new Set([...secrets.querySelectorAll("[aria-expanded=true]")].map(b=>b.dataset.clue));
+    secrets.replaceChildren();
+    const missing=BADGES.filter(b=>!unlocked.has(b.id));
+    panel.querySelector(".wc-clue-count").textContent=missing.length?"Pistes à suivre · "+missing.length:"Toutes les distinctions sont réunies !";
+    for(const [i,badge] of missing.entries()){
+      const [mapId,clue]=CLUES[badge.id];
+      const row=document.createElement("li"),label=window.WorldMaps?.[mapId]?.name||"Kafmonde";
+      row.innerHTML=`<header><span>${String(i+1).padStart(2,"0")}</span><b>${safe(label)}</b></header><p>${safe(clue)}</p><div><button type="button" class="wc-reveal"></button></div>`;
+      const button=row.querySelector("button");
+      button.dataset.clue=badge.id;
+      const reveal=on=>{
+        button.textContent=on?"Revoir l’indice":"Voir la solution";
+        button.setAttribute("aria-expanded",String(on));
+        row.querySelector("p").textContent=on?badge.note:clue;
+      };
+      button.onclick=()=>reveal(button.getAttribute("aria-expanded")!=="true");
+      reveal(revealed.has(badge.id));
+      if(mapId&&mapId!==currentMapId()){
+        const route=document.createElement("button");route.type="button";route.dataset.destination=mapId;
+        route.textContent="Itinéraire ↗";button.after(route);
+      }
+      secrets.append(row);
+    }
+    renderTitles();
     panel.querySelector(".wc-beasts").innerHTML = BESTIARY.map((beast) => {
       const found = beastSet.has(beast.id);
       return `<article class="wc-beast ${found ? "is-found" : "is-hidden"}"><span class="wc-beast-art">${found ? beast.icon : "?"}</span><b>${found ? safe(beast.name) : "Silhouette inconnue"}</b><small>${found ? "Rencontré · " + safe(beast.map) : safe(beast.hint)}</small></article>`;
@@ -262,6 +340,11 @@
     const art=panel.querySelector(".wc-cover-art");
     const regionLine=document.createElement("div");regionLine.className="wc-regions";
     drawTree=window.KafSapin?.mount(panel,currentMapId);
+    const rack=document.createElement("section");
+    rack.className="wc-title-rack";
+    rack.innerHTML='<h4>Mes titres</h4><p>Choisis un titre pour l’afficher à la place de ton statut pendant cette session. Retire-le pour retrouver ton texte.</p><div class="wc-titles"></div>';
+    panel.querySelector(".wc-secret-list").before(rack);
+    const missing=document.createElement("h4");missing.className="wc-clue-count";rack.after(missing);
     panel.querySelector(".wc-stats").after(regionLine);
     const photos=document.createElement("button");
     photos.type="button";photos.className="wc-destination";photos.textContent="Voir mes photos sur cet appareil";
@@ -301,6 +384,7 @@
   }
 
   window.WorldCarnet = {
+    titles(id) { return String(id)===account ? BADGES.filter(b=>state.titles.includes(b.id)).map(b=>b.title) : []; },
     // La reprise se fait avant le premier tick. Les instantanés suivants peuvent
     // inclure les découvertes des quinze dernières secondes encore en mémoire.
     progress(owner) { return account === owner ? state : load(owner); },
@@ -365,6 +449,10 @@
       if (state.objects.some((entry) => entry.id === key && entry.mapId === place)) return false;
       const entry = { id: key, name: String(name).slice(0, 120), mapId: place, anecdote: String(anecdote || "").slice(0, 280), at: recordTime() };
       state.objects.push(entry);
+      if(key.startsWith("noel-")){
+        state.winterCount=state.objects.filter(o=>o.id?.startsWith("noel-")).length;
+        unlockBadges();
+      }
       log("object", { ...entry, season: currentSeason() }, entry.at);
       save(true, entry.at);
       if (panel && !panel.hidden) render();
@@ -380,6 +468,7 @@
         phrase.length=0;
         lastDown = false;
         state = load(account);
+        state.winterCount=state.objects.filter(o=>o.id?.startsWith("noel-")).length;
         dirty = false;
         lastSavedAt = now;
         if (pendingPiano) { state.piano = true; dirty = true; pendingPiano = false; }

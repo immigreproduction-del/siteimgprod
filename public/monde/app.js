@@ -37,7 +37,9 @@
   // AFK : plus rien touché depuis 5 minutes (clavier, souris, doigt), le statut passe tout seul à « AFK », sauf si
   // on en a déjà mis un. Il repart au premier geste. Jamais gardé : c'est un état, pas un choix.
   let afk = false;
-  const shownStatus = () => myStatus || (afk ? "AFK" : "");
+  // Un titre est un statut choisi pour la session. Le texte personnel reste intact.
+  let wornTitle = "", titleOwner = "";
+  const shownStatus = () => wornTitle || myStatus || (afk ? "AFK" : "");
   // Pendant le chargement : une astuce au hasard sous la roue.
   const TIPS = [
     "Devant un objet qui brille, <b>↓</b> pour t'en servir.",
@@ -579,6 +581,11 @@
         const me = world.me;
         Net.joined();
         world.arriving = 0;
+        if (titleOwner !== message.me.id) {
+          wornTitle = "";
+          titleOwner = message.me.id;
+          me.status = shownStatus();
+        }
         Needs?.start(message.me.id);
         Inventory?.start(message.me.id);
         // Les habits d'hiver gagnés sous les sapins (habits.js), par compte ; ce qu'on porte déjà reste à soi.
@@ -2713,6 +2720,7 @@
     const value = String(text || "").replace(/\s+/g, " ").trim().replace(/^\((.*)\)$/, "$1").trim().slice(0, 32);
     if (!world.online) { flash("Pas de connexion pour l'instant."); return false; }
     if (!send({ t: "status", text: value })) return false;
+    wornTitle = "";
     myStatus = value;
     try { localStorage.setItem(STATUS_KEY, value); } catch {}
     if (world.me) world.me.status = shownStatus();
@@ -2725,7 +2733,7 @@
   function setAfk(on) {
     if (afk === on) return;
     afk = on;
-    if (myStatus) return;
+    if (myStatus || wornTitle) return;
     if (world.me) world.me.status = shownStatus();
     if (world.online) send({ t: "status", text: shownStatus() });
   }
@@ -2740,7 +2748,20 @@
     if (now - lastMove > 2000) { lastMove = now; active(); }
   }, { passive: true, capture: true });
   setInterval(() => { if (!afk && Date.now() - lastActive > AFK_MS) setAfk(true); }, 15000);
-  window.WorldStatus = { get: () => myStatus, set: setMyStatus, afk: () => afk, setAfk };
+  function wearTitle(title) {
+    if (!world.online || !world.me || titleOwner !== world.me.id) {
+      flash("Rejoins le monde pour afficher ton titre.");
+      return false;
+    }
+    if (title && !window.WorldCarnet?.titles?.(world.me.id).includes(title)) return false;
+    const value = title ? "✦ " + title : "";
+    if (value.length > 32 || !send({ t: "status", text: value || myStatus || (afk ? "AFK" : "") })) return false;
+    wornTitle = value;
+    world.me.status = shownStatus();
+    flash(title ? "Titre affiché sous ton pseudo" : "Statut habituel rétabli");
+    return true;
+  }
+  window.WorldStatus = { get: () => myStatus, set: setMyStatus, afk: () => afk, setAfk, wearTitle, title: () => wornTitle.slice(2) };
 
   // À côté du tchat : danse, smileys dans un petit menu (touches 0 à 9), puis la soundboard.
   function buildEmotes() {
@@ -2993,12 +3014,14 @@
       statusMenu.querySelector(".monde-statut-chips").append(chip);
     }
     statusMenu.addEventListener("submit", (event) => { event.preventDefault(); if (setMyStatus(statusField.value)) openMenu(null); });
-    statusMenu.querySelector(".monde-statut-clear").addEventListener("click", () => { if (setMyStatus("")) openMenu(null); });
+    statusMenu.querySelector(".monde-statut-clear").addEventListener("click", () => { if (wornTitle ? wearTitle("") : setMyStatus("")) openMenu(null); });
     // Ce qu'on tape dans le champ ne fait pas marcher le perso.
     statusField.addEventListener("keydown", (event) => { if (event.key !== "Escape") event.stopPropagation(); });
     statusToggle.addEventListener("click", () => {
       statusField.value = myStatus;
-      statusMenu.querySelector(".monde-statut-clear").hidden = !myStatus;
+      const clear = statusMenu.querySelector(".monde-statut-clear");
+      clear.hidden = !myStatus && !wornTitle;
+      clear.textContent = wornTitle ? "Retirer le titre · " + wornTitle.slice(2) : "Enlever mon statut";
       setTimeout(() => { if (!statusMenu.hidden && !TOUCH) statusField.focus(); }, 30);
     });
     $("#mondeBoard").before(statusToggle, statusMenu);
@@ -3917,6 +3940,14 @@
     }).catch(() => {});
     // Ce qu'il fait là, tout de suite : la danse, le verre, assis, en dodo.
     const doing = $("#mondeCardDoing");
+    // L'étiquette est déclarative, au même titre que les autres statuts.
+    const ribbon = $("#mondeCardTitle");
+    const updateTitle = p => {
+      const title = desktop && p.status?.startsWith("✦ ") ? p.status : "";
+      if (title !== ribbon.textContent) ribbon.textContent = title;
+      ribbon.hidden = !title;
+    };
+    updateTitle(person);
     doing.textContent = cardDoing(person);
     doing.hidden = !doing.textContent;
     // Tant que sa fiche est ouverte, la ligne suit ce qu'il fait (il se met à danser, il finit son verre…).
@@ -3925,6 +3956,7 @@
       const live = world.people.get(person.id);
       if (card.hidden || world.selected !== person.id || !live) { clearInterval(world.cardTick); return; }
       const text = cardDoing(live);
+      updateTitle(live);
       const danceJoin = desktop && $("#mondeCardDance");
       if (danceJoin) danceJoin.hidden = !live.body.dance || live.isMe;
       if (text !== doing.textContent) { doing.textContent = text; doing.hidden = !text; }
@@ -4086,7 +4118,7 @@
     if ((person.anim?.asleep || 0) > 0.5) return "En dodo";
     if (holding(person)) return "Un verre à la main";
     if (person.body?.sit) return "Assis";
-    return desktop ? person.status || "" : "";
+    return desktop && !person.status?.startsWith("✦ ") ? person.status || "" : "";
   }
 
   // Aide : affichée à la première visite, puis via le bouton « ? ».

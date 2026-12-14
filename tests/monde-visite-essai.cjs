@@ -38,6 +38,10 @@ module.exports = async function verifyVisit({ win, second, follow, load }) {
     await evaluate(win, 'document.body.dispatchEvent(new KeyboardEvent("keyup",{key:"ArrowRight",code:"ArrowRight",bubbles:true}))');
   }
   await wait(450);
+  await until(win, 'WorldCarnet.titles(KafPhoto.account()).includes("Flâneur")', "Premier titre obtenu");
+  assert.equal(await evaluate(win, 'WorldStatus.wearTitle("Étoile du réveillon")'), false);
+  await evaluate(win, 'WorldStatus.set("en promenade"); WorldCarnet.open(); document.querySelector("[data-view=secrets]").click(); document.querySelector("[data-badge=premiers-pas]").click(); document.querySelector(".wc-close").click()');
+  assert.equal(await evaluate(win, 'WorldStatus.title()'),"Flâneur");
   await until(win, 'WorldPoses.dance(2); WorldPoses.dancing()', "Départ de la danse");
   await wait(450);
   await evaluate(second, `(() => {
@@ -50,6 +54,10 @@ module.exports = async function verifyVisit({ win, second, follow, load }) {
     }));
   })()`);
   await until(second, 'document.querySelector("#mondeCardDoing").textContent.startsWith("Danse")', "Danse visible sur la fiche du pair");
+  await until(second, 'document.querySelector("#mondeCardTitle").textContent === "✦ Flâneur"', "Titre visible pendant la danse");
+  await evaluate(win, 'WorldStatus.wearTitle("")');
+  await until(second, 'document.querySelector("#mondeCardTitle").hidden', "Titre retiré chez le partenaire");
+  assert.equal(await evaluate(win, 'WorldStatus.get()'), "en promenade");
   await evaluate(second, 'document.querySelector("#mondeCardClose").click()');
   await evaluate(win, 'WorldPoses.stop(); WorldPoses.gesture(5)');
   await until(second, 'document.querySelector(".duo-offer")?.textContent.includes("Explorateur")', "Geste adressé reçu");

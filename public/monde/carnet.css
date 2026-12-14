@@ -69,6 +69,24 @@ html.kafapp .wc-regions .is-found{background:#d1e4ce;color:#245948;border:1px so
 html.kafapp .wc-regions .is-found::before{content:"✓ " }
 html.kafapp .wc-pages [data-page=souvenirs]>.wc-destination{margin:0 0 13px;font-size:14px}
 /* Collection des fêtes. Le clavier entre sur la boule choisie, les flèches parcourent les branches. */
+html.kafapp .wc-title-rack{margin:0 0 16px;padding:13px;border:1px solid #d5af6f;background:#fffae8;border-radius:12px}
+html.kafapp .wc-title-rack h4{margin:0 0 4px;color:#593347}
+html.kafapp .wc-title-rack p{color:#604833;margin:0 0 11px;font-size:13px}
+html.kafapp .wc-titles{display:flex;flex-wrap:wrap;gap:7px}
+html.kafapp .wc-titles button,html.kafapp #mondeCardTitle{background:#533055;border:2px solid #e6b151;border-radius:12px;padding:5px 10px;color:#ffe8a3;font:800 13px var(--app-font,"Segoe UI",sans-serif);cursor:pointer}
+html.kafapp .wc-titles button:is(:hover,[aria-pressed=true]){background:#ffcf6e;color:#462440;border-color:#94502e}
+html.kafapp #mondeCardTitle{cursor:default;margin:0 auto 4px;max-width:100%;overflow-wrap:anywhere}
+html.kafapp #mondeCardTitle[hidden]{display:none}
+html.kafapp .wc-secret-list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:10px;margin:9px 0 18px}
+html.kafapp .wc-secret-list li{padding:12px 14px;border:1px solid #d5be91;border-radius:8px 18px 8px 8px;background:#fffcf1;display:grid;grid-template-rows:auto 1fr auto;box-shadow:0 2px 0 #80542513}
+html.kafapp .wc-secret-list header,html.kafapp .wc-secret-list li>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+html.kafapp .wc-secret-list header b{font:800 16px Georgia,serif;color:#653253}
+html.kafapp .wc-secret-list header span{padding:3px 6px;border-radius:6px;color:#ffdc91;background:#733a59;font-weight:bold;font-size:12px}
+html.kafapp .wc-secret-list li p{margin:8px 0 12px;color:#65422d;font-size:13px;font-weight:600}
+html.kafapp .wc-secret-list li>div{justify-content:space-between}
+html.kafapp .wc-secret-list button{cursor:pointer;border:1px solid #c8a265;border-radius:9px;padding:5px 9px;background:#f8eaca;color:#634027;font:800 12px var(--app-font,"Segoe UI",sans-serif)}
+html.kafapp .wc-secret-list button[data-destination]{background:#e2efe2;color:#1b5449;border-color:#90b3a5}
+html.kafapp .wc-secret-list button:hover{box-shadow:0 0 0 2px #c38843}
 html.kafapp .wc-panel .wc-tabs{flex-wrap:wrap}
 html.kafapp .wc-panel .wc-tabs button[data-view=sapin]{background:#205548;color:#fff4d0;border-color:#153a34;white-space:nowrap}
 html.kafapp .wc-panel .wc-tabs button[data-view=sapin] span{color:#ffe188}
