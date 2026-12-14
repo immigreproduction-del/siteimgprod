@@ -2280,7 +2280,7 @@
       const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
       // Sur la terre, les pieds s'enfoncent un peu dans l'herbe (en douceur, pour ne pas sauter au décollage).
       person.sink = (person.sink || 0) + ((body.ground?.sink || 0) - (person.sink || 0)) * 0.3;
-      const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
+      const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink + (world.map.displayLift?.(person)||0);
       // Au fond d'une allée en profondeur, on rapetisse (map.depth) ; le pseudo et les bulles suivent (plus bas).
       // Hors de l'allée (sur le décor), la carte donne la taille du fond sous les pieds (y null).
       const depth = world.map.depth?.(body.aisle ? (body.hop ? body.lane : y) : null, body) || 1;
@@ -2393,7 +2393,7 @@
     for (const person of list) {
       const body = person.body;
       const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
-      const feet = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
+      const feet = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink + (world.map.displayLift?.(person)||0);
       Fete?.over(ctx, person, x, feet, now);
       // Un sort d'Halloween peut rétrécir ou faire flotter : le pseudo suit.
       // Au fond d'une allée, la tête est plus bas (perso rapetissé) : le pseudo descend d'autant.

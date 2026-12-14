@@ -2,6 +2,8 @@
 const {app, BrowserWindow} = require("electron");
 const fs = require("node:fs"), path = require("node:path"), http = require("node:http");
 const assert = require("node:assert/strict");
+const preview=process.argv.includes("--visite")||process.env.KAF_VISITE==="essai";
+const smoke=process.env.KAF_VISITE==="essai";
 const out = fs.mkdtempSync(path.join(require("node:os").tmpdir(),"kaf-bureau-"));
 const root = path.resolve(process.env.KAF_PUBLIC || path.join(__dirname,"../public"));
 const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -9,12 +11,13 @@ app.setPath("userData",path.join(out,"profile"));
 app.commandLine.appendSwitch("disable-background-networking");
 app.commandLine.appendSwitch("force-device-scale-factor","1");
 app.on("window-all-closed",()=>{});
-function fixture(){
+function fixture(visit){
   const date = new Date();
-  localStorage.setItem("monde-look",JSON.stringify({v:2,c:3,e:0,h:0}));
+  if(!visit||!localStorage.getItem("monde-look"))localStorage.setItem("monde-look",JSON.stringify({v:2,c:3,e:0,h:0}));
   for (const key of ["monde-tuto-v1","monde-help-seen"]) localStorage.setItem(key,"1");
   localStorage.setItem("kafmonde-noel-bienvenue",(date.getFullYear() - (date.getMonth()===0?1:0))+"-2");
-  window.kafmondeApp = {frameless:true};
+  window.kafmondeApp = {frameless:!visit};
+  if(visit)document.title="Kafmonde • Visite hors ligne";
   window.ImmigreOnline = {
     open(_,cb){
       const timer=setTimeout(()=>{
@@ -34,7 +37,7 @@ const server=http.createServer((req,res)=>{
   }
   if(uri==="/online-client.js"){
     res.writeHead(200,{"Content-Type":"text/javascript; charset=utf-8"});
-    return res.end("("+fixture.toString()+")()");
+    return res.end("("+fixture.toString()+")("+preview+")");
   }
   if(uri.startsWith("/api/")){
     res.writeHead(200,{"Content-Type":"application/json"});
@@ -48,10 +51,41 @@ const server=http.createServer((req,res)=>{
 app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
   console.log(out);
   const base="http://127.0.0.1:"+server.address().port+"/";
-  const win=new BrowserWindow({width:1280,height:720,show:false,frame:false,webPreferences:{backgroundThrottling:false,offscreen:true}});
+  const win=new BrowserWindow({width:1280,height:720,useContentSize:true,minWidth:preview?920:0,minHeight:preview?540:0,show:false,frame:preview,webPreferences:{backgroundThrottling:false,offscreen:!preview||smoke}});
   const wc=win.webContents, run=code=>wc.executeJavaScript(code);
   const errors=[];
   wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(base)&&!d.url.startsWith("data:")&&!d.url.startsWith("blob:")}));
+  wc.setWindowOpenHandler(()=>({action:"deny"}));
+  if(preview){
+    const {Menu}=require("electron");
+    const load=(map,season,hour)=>win.loadURL(base+"monde/?appli&carte="+encodeURIComponent(map)+"&fete="+season+"&heure="+hour);
+    try{
+      await load("kafville","normal",13);
+      const maps=await run("Object.values(WorldMaps).filter(m=>m.id&&!m.trip).map(m=>[m.id,m.name])");
+      const here=()=>run('window.KafAgenda?.here?.()||new URLSearchParams(location.search).get("carte")').catch(()=>"kafville");
+      let season="normal",hour=13;
+      const change=async(s,h)=>{season=s;hour=h;return load(await here(),s,h)};
+      const menu=Menu.buildFromTemplate([
+        {label:"Visite hors ligne",submenu:[
+          {label:"Jour",accelerator:"F2",click:()=>change("normal",13)},
+          {label:"Noël • nuit",accelerator:"F3",click:()=>change("noel",20)},
+          {label:"Noël • jour",accelerator:"F4",click:()=>change("noel",13)},
+          {label:"Nuit",accelerator:"F6",click:()=>change("normal",23)},
+          {type:"separator"},{label:"Fermer",role:"close"}]},
+        {label:"Aller directement à…",submenu:maps.map(([id,label])=>({label,click:()=>load(id,season,hour)}))},
+        {label:"Affichage",submenu:[{label:"Plein écran",role:"togglefullscreen"},{label:"Recharger",role:"reload"}]}
+      ]);
+      Menu.setApplicationMenu(menu);
+      win.on("closed",()=>{server.close();app.quit()});
+      if(!smoke){win.show();return}
+      await change("noel",20);
+      await wait(2300);
+      assert.equal(await run('WorldFete.season()'),"noel");
+      assert.equal(await run('!!document.querySelector("#kmGames")'),true);
+      console.log("Visite hors ligne, changement de saison et menu",maps.length);
+      win.close();return;
+    }catch(e){console.error(e);app.exit(1);return}
+  }
   wc.on("console-message",d=>{if(d.level==="error" && !d.message.startsWith("Failed to load resource")) errors.push([d.message,d.sourceId,d.lineNumber])});
   const capture=async name=>{
     await wait(350);

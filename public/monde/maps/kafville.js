@@ -3527,6 +3527,64 @@
 
   let lastT = 0;
   let lastCrowd = [];
+  // Les ouvertures suivent CASTLE_WINDOWS qui est recalé avec l'illustration de Noël.
+  function castleLife(c,t){
+    const calm=window.kafMotionReduced;
+    for(const [j,box] of CASTLE_WINDOWS.entries()){
+      const [x,y,w,h]=box;
+      const u=calm ? .43:((t+j*6.2)%21)/21;
+      if(u>.84)continue;
+      c.save();c.translate(x+w/2,y+h*.54);
+      c.rotate(j===0?-.11:.14);
+      const width=w*.34,height=h*.36;
+      c.beginPath();c.roundRect(-width,-height,width*2,height*2,[width,width,1,1]);c.clip();
+      const open=Math.min(1,u*7,(.84-u)*7);
+      c.fillStyle=noel?"#9a4a39":"#ffc264";c.fillRect(-18,-24,36,48);
+      const look=calm?0:Math.sin(t*1.6+j);
+      c.save();c.translate(look*2,4+(1-open)*22);
+      c.strokeStyle="#481f32";c.lineWidth=1.6;
+      for(const d of [-1,1]){
+        c.fillStyle=["#68c49d","#ffaac4","#d4a0f4"][j];
+        c.beginPath();c.arc(d*6,-7,4,0,Math.PI*2);c.fill();c.stroke();
+      }
+      c.beginPath();c.ellipse(0,0,9,10,0,0,Math.PI*2);c.fill();c.stroke();
+      for(const d of [-1,1]){
+        c.fillStyle="#fffbe4";c.beginPath();c.ellipse(d*3.4,-2,3,3.8,0,0,Math.PI*2);c.fill();
+        c.fillStyle="#421d37";c.beginPath();c.arc(d*3.4+look,-1,1.65,0,Math.PI*2);c.fill();
+      }
+      c.beginPath();c.arc(0,3,3,.18,Math.PI-.18);c.stroke();
+      if(noel){
+        c.strokeStyle="#fff3c9";c.lineWidth=3;
+        c.beginPath();c.moveTo(-9,6);c.lineTo(9,8);c.stroke();
+        c.strokeStyle="#bf2349";c.beginPath();c.moveTo(-9,9);c.lineTo(10,11);c.stroke();
+      }
+      c.restore();
+      for(const d of [-1,1]){
+        c.save();c.scale(d,1);
+        c.fillStyle=noel?"#268568":"#b33966";c.strokeStyle="#60243e";c.lineWidth=1.6;
+        c.beginPath();c.moveTo(-1+open*4,-height);
+        c.quadraticCurveTo(open*10,height*.12,width*open,height*.22);
+        c.lineTo(open*5,height+1);c.lineTo(17,height+1);c.lineTo(17,-height);c.closePath();c.fill();c.stroke();
+        c.restore();
+      }
+      c.restore();
+    }
+  }
+  function pondGlints(ctx,t){
+    if(window.kafMotionReduced)return;
+    const sun=window.WorldSky.state();
+    const cx=688+55*Math.cos(t*.32);
+    ctx.save();ctx.clip(Ink.pathOf(POND));ctx.lineCap="round";
+    for(let i=0;i<34;i++){
+      const phase=(t*.41+i*.613)%1;
+      const x=cx+Math.sin(7.7*i+t*.61)*(18+i*2.7),y=WATER.y+4+(i*17%78);
+      ctx.strokeStyle=sun.light<.5?(noel?"#ffed86":"#c3efff"):sun.warm>.3?"#ffd595":"#fffde6";
+      ctx.globalAlpha=Math.sin(Math.PI*phase)*.58;
+      ctx.lineWidth=i%4===0?2.3:1.2;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+2+phase*13,y);ctx.stroke();
+    }
+    ctx.restore();
+  }
   function animate(ctx, t, crowd) {
     seasonSync();
     if (noel) onImage(ctx, (c) => fairyAnim(c, t));
@@ -3541,6 +3599,7 @@
 
     onImage(ctx, (c) => {
       prisoner(c, t);
+      if(Maps.desktop)castleLife(c,t);
       chalkboard(c, t);
       tree(c, t);
       skyScreen(c, t, false);
@@ -3581,6 +3640,7 @@
     });
 
     worm(ctx, t);
+    if(Maps.desktop)pondGlints(ctx,t);
     onImage(ctx, (c) => pondLife(c, t, dt, crowd));
     swingSeat(ctx, t);
 
@@ -3819,6 +3879,7 @@
       c.globalAlpha = on;
       if (glass) {
         glass.windows.forEach((piece) => drawPicked(c, piece));
+        if(Maps.desktop)castleLife(c,t);
         c.globalAlpha = on * 0.9;
         drawPicked(c, glass.arch);
         c.globalAlpha = on;

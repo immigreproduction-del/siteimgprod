@@ -1710,6 +1710,60 @@
     c.restore();
   }
 
+  // Le portique masque la balance peinte. Les deux plateaux suspendus
+  // suivent la charge des vraies surfaces sans modifier la simulation.
+  let inclination=0,panTime=0;
+  function balance(c,t,crowd){
+    let load=0;
+    for(const p of crowd){
+      if(!p.body||p.vanish)continue;
+      const i=pans.indexOf(p.body.ground);
+      if(i!==-1)load+=i===0?-1:1;
+    }
+    const dt=Math.max(0,Math.min(.1,t-panTime));panTime=t;
+    const goal=Math.max(-1,Math.min(1,load));
+    inclination=window.kafMotionReduced?goal:inclination+(goal-inclination)*(1-Math.exp(-dt*9));
+    const dy=inclination*12;
+    c.save();
+    c.translate(1577,590);c.lineJoin="round";c.lineCap="round";
+    function stroke(shape,w,col){
+      c.strokeStyle=col;c.lineWidth=w;c.stroke(shape);
+    }
+    function fill(shape,col,w=2,outline="#4c1c24"){
+      c.fillStyle=col;c.fill(shape);stroke(shape,w,outline);
+    }
+    const disk=(x,y,r,col)=>{
+      c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=col;c.fill();c.strokeStyle="#521c25";c.lineWidth=2;c.stroke();
+    };
+    const night=window.WorldFete?.season()==="noel";
+    const bronze=c.createLinearGradient(-90,0,90,8);
+    bronze.addColorStop(0,"#a84422");bronze.addColorStop(.24,"#ffca4b");
+    bronze.addColorStop(.46,"#fff19c");bronze.addColorStop(.77,"#f59026");bronze.addColorStop(1,"#a84515");
+    fill(frameShape,night?"#145451":"#64203f",7);
+    stroke(frameShape,3,"#f8a73c");
+    stroke(stand,17,"#421a24");stroke(stand,12,bronze);
+    fill(basePlate,bronze);
+    c.save();c.rotate(Math.atan2(dy,53));
+    stroke(beam,13,"#511523");stroke(beam,9,bronze);stroke(beam,2,"#fff59d");
+    c.restore();
+    for(const d of [-1,1]){
+      const x=d*53,y=d*dy;
+      c.save();c.translate(x,y);
+      stroke(strings,4,"#401a28");stroke(strings,1.8,"#ffcf65");
+      fill(cup,bronze);stroke(rim,5,"#5b2224");stroke(rim,2.4,"#ffe579");
+      disk(0,3,6,"#ffb738");c.restore();
+    }
+    disk(0,-1,12,"#ffbb3c");disk(0,-1,6,night?"#86f8cf":"#da3b50");
+    c.restore();
+  }
+  const frameShape=Maps.desktop&&new Path2D("M-85 91V0Q-85-27-54-27H-23Q0-54 23-27H54Q85-27 85 0V91Q43 101 0 94Q-43 101-85 91Z");
+  const stand=Maps.desktop&&new Path2D("M0-23V94");
+  const basePlate=Maps.desktop&&new Path2D("M-35 104Q-34 97-20 94L-10 87H10L20 94Q34 97 35 104Z");
+  const beam=Maps.desktop&&new Path2D("M-53 3Q-34-4-26-4L0-1L26-4Q34-4 53 3");
+  const strings=Maps.desktop&&new Path2D("M-25 70L0 5 25 70M0 5V70");
+  const cup=Maps.desktop&&new Path2D("M-26 70H26Q22 86 0 86Q-22 86-26 70Z");
+  const rim=Maps.desktop&&new Path2D("M-26 70H26");
+
   function animate(ctx, t, crowd) {
     watch(t, crowd);
     timedSounds(t);
@@ -1728,6 +1782,7 @@
       goldSweep(c, image, t);
       twinkles(c, t);
       slides(c, t);
+      if(Maps.desktop)balance(c,t,crowd);
     });
   }
 
@@ -1764,7 +1819,11 @@
       const station = useAt(person);
       return station ? "coffre-" + station.x1 : null;
     },
-    leave() { inspection = lastStamp = null; },
+    displayLift(person){
+      const i=pans.indexOf(person.body.ground);
+      return i<0?0:P((i?1:-1)*inclination*12);
+    },
+    leave() { inspection = lastStamp = null;inclination=0;panTime=0; },
     paintSky,
     animateSky,
     animate,
