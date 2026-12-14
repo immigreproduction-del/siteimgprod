@@ -15,6 +15,35 @@ html.kafapp .wc-beasts,html.kafapp .wc-memories{display:grid;grid-template-colum
 html.kafapp .wc-holiday-note{display:grid;grid-template-columns:40px 1fr;gap:2px 9px;margin-top:18px;padding:12px;border:1px dashed #c99e61;border-radius:9px;background:#fff4d7}html.kafapp .wc-holiday-note>span{grid-row:span 3;font-size:29px}html.kafapp .wc-holiday-note b{color:#735124;font:700 13px Georgia,serif}html.kafapp .wc-holiday-note small{color:#9b8054;font-size:10px}html.kafapp .wc-holiday-note button{justify-self:start;margin-top:5px;padding:5px 8px;border:0;border-radius:5px;background:#806039;color:#fff4dc;font-size:9px;cursor:pointer}html.kafapp .wc-panel footer{padding-top:12px;color:#8e7858;font:italic 10px Georgia,serif;text-align:center}
 @media(max-width:700px){html.kafapp .wc-panel{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}html.kafapp .wc-book{padding:10px}html.kafapp .wc-cover{grid-template-columns:1fr;min-height:164px;padding:20px}html.kafapp .wc-cover-art{right:12px;opacity:.44}html.kafapp .wc-tabs{gap:3px;padding:9px 5px 0}html.kafapp .wc-tabs button{flex:1;justify-content:center;gap:4px;padding:8px 5px;font-size:10px}html.kafapp .wc-spread{grid-template-columns:58px minmax(0,1fr)}html.kafapp .wc-margin{padding:8px 4px}html.kafapp .wc-stamp{width:36px;height:36px;font-size:21px}html.kafapp .wc-margin p{font-size:10px}html.kafapp .wc-marginalia{font-size:6px}html.kafapp .wc-pages{padding:16px 12px}html.kafapp .wc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}html.kafapp .wc-list{grid-template-columns:1fr}html.kafapp .wc-beasts,html.kafapp .wc-memories{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:430px){html.kafapp .wc-cover-art{right:-48px}html.kafapp .wc-cover h2{font-size:25px}html.kafapp .wc-tabs button span{display:none}html.kafapp .wc-beasts,html.kafapp .wc-memories{grid-template-columns:1fr 1fr}html.kafapp .wc-destination small{display:none}}
+html.kafapp .wc-scene-count{margin:0 0 10px;color:#806440;font:700 11px Georgia,serif}
+html.kafapp .wc-scene-regions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+html.kafapp .wc-scene-filter{padding:6px 11px;border:1px solid #c9b18b;border-radius:20px;background:#fff9ed;color:#6b5438;font:700 11px var(--app-font,"Segoe UI",sans-serif);cursor:pointer}
+html.kafapp .wc-scene-filter[aria-pressed=true]{border-color:#8c6740;background:#79553c;color:#fff4db}
+html.kafapp .wc-scenes{display:grid;gap:11px}
+html.kafapp .wc-scene-card{padding:11px;border:1px solid #ddc9a7;border-radius:12px;background:#fff9ed;box-shadow:0 3px 8px #51371712}
+html.kafapp .wc-scene-card header{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:8px;padding-bottom:9px;border-bottom:1px solid #eadcc5}
+html.kafapp .wc-scene-icon{display:grid;width:34px;height:34px;place-items:center;border-radius:10px;background:#f4e3b5;font-size:19px}
+html.kafapp .wc-scene-card header h4{margin:0;color:#513a26;font:700 15px Georgia,serif}
+html.kafapp .wc-scene-card header small{color:#947c5c;font-size:10px}
+html.kafapp .wc-scene-card .wc-destination{white-space:nowrap}
+html.kafapp .wc-scene-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding-top:9px}
+html.kafapp .wc-scene-modes section{min-width:0;padding:8px;border-radius:8px;background:#f7efdf}
+html.kafapp .wc-scene-modes h5{margin:0 0 6px;color:#735633;font:700 11px Georgia,serif}
+html.kafapp .wc-scene-modes ul{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+html.kafapp .wc-scene-modes li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:0 5px;padding:5px 6px;border:1px solid #e6d9c2;border-radius:6px;background:#fffaf0;color:#826b4b}
+html.kafapp .wc-scene-modes li>span{grid-row:span 2;color:#b29c7b}
+html.kafapp .wc-scene-modes li b{font:700 10px var(--app-font,"Segoe UI",sans-serif)}
+html.kafapp .wc-scene-modes li small{overflow:hidden;color:#a38b67;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+html.kafapp .wc-scene-modes li.is-done{border-color:#b3c9a4;background:#edf4e6;color:#315d3c}
+html.kafapp .wc-scene-modes li.is-done>span{color:#42774c}
+html.kafapp .wc-scene-card.wc-scene-holiday{border-color:#9db7c7;background:#f2f7fa}
+html.kafapp .wc-scene-holiday .wc-scene-icon{background:#deedf6}
+html.kafapp .wc-scene-holiday .wc-scene-modes section:last-child{background:#e8f2f8}
+html.kafapp .wc-scene-holiday .wc-scene-modes section:last-child h5{color:#315d77}
+html.kafapp .wc-panel.wc-winter .wc-scene-card{border-color:#9db7c7;background:#f2f7fa}
+html.kafapp .wc-panel.wc-winter .wc-scene-modes section{background:#e8f2f8}
+html.kafapp .wc-panel.wc-winter .wc-scene-filter[aria-pressed=true]{border-color:#244d68;background:#315d77}
+@media(max-width:560px){html.kafapp .wc-scene-modes{grid-template-columns:1fr}html.kafapp .wc-scene-card header{grid-template-columns:34px minmax(0,1fr)}html.kafapp .wc-scene-card header .wc-destination{grid-column:2;justify-self:start}}
 html.kafapp .wc-cover-art svg{position:absolute;width:100%;height:100%;inset:0}
 html.kafapp .wc-winter .wc-cover{background:linear-gradient(100deg,#512137,#7b2548 47%,#103d54)}
 html.kafapp .wc-winter .wc-cover-art{background:radial-gradient(circle,#fff 1px,transparent 2px) 0 0/19px 17px,linear-gradient(#567cad,#cceaff)}

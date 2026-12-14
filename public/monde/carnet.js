@@ -54,7 +54,7 @@
     { id: "coffre", title: "La salle du trésor", icon: "👑", color: "#ffd23e", text: "Le Bon Roi n’a pas tout caché." },
     { id: "sommet", title: "Tout en haut", icon: "❄️", color: "#a9d8ff", text: "L’air est frais, la vue est immense." },
   ];
-  const fresh = () => ({ places: [], visits: {}, bestiary: [], secrets: {}, machines: [], stats: { swim: 0, night: 0 }, distance: 0, longStay: 0, titles: [], current: "", stay: 0, owlStill: 0, x: null, y: null });
+  const fresh = () => ({ places: [], visits: {}, bestiary: [], secrets: {}, machines: [], journal: [], characters: [], objects: [], anecdotes: [], seasons: {}, stats: { swim: 0, night: 0 }, distance: 0, longStay: 0, titles: [], current: "", stay: 0, owlStill: 0, x: null, y: null });
   let account = "";
   let state = fresh();
   let dirty = false;
@@ -74,6 +74,8 @@
         state.bestiary = Array.isArray(saved.bestiary) ? saved.bestiary : [];
         state.machines = Array.isArray(saved.machines) ? saved.machines : [];
         state.secrets = saved.secrets && typeof saved.secrets === "object" ? saved.secrets : {};
+        for (const key of ["journal", "characters", "objects", "anecdotes"]) state[key] = Array.isArray(saved[key]) ? saved[key] : [];
+        state.seasons = saved.seasons && typeof saved.seasons === "object" ? saved.seasons : {};
         state.stats = { ...fresh().stats, ...(saved.stats || {}) };
         return state;
       }
@@ -84,10 +86,82 @@
     if (!account || !dirty || (!force && now - lastSavedAt < 15)) return;
     try { localStorage.setItem(KEY + account, JSON.stringify(state)); dirty = false; lastSavedAt = now; } catch {}
   }
+  function log(type, data, now = 0) {
+    const entry = { type, at: Math.max(0, Number(now) || 0), ...data };
+    state.journal.push(entry);
+    if (state.journal.length > 240) state.journal.splice(0, state.journal.length - 240);
+    dirty = true;
+    return entry;
+  }
+  const currentSeason = () => String(window.WorldFete?.season?.() || "normal");
+  const recordTime = () => Number(window.KafAgenda?.now?.()) || Date.now() / 1000;
+  function regionFor(mapId) {
+    return Object.entries(REGIONS).find(([, ids]) => ids.includes(mapId))?.[0] || "autres";
+  }
+  const REGION_NAMES = { ville: "Villes", nature: "Nature", montagne: "Montagne", maison: "Maisons", fete: "Sorties", autres: "Autres lieux" };
+  let selectedSceneRegion = "";
   function safe(value) {
     const node = document.createElement("span");
     node.textContent = String(value ?? "");
     return node.innerHTML.replaceAll('"',"&quot;");
+  }
+  function addPage(key, number, title, intro) {
+    const section = document.createElement("section");
+    section.dataset.page = key;
+    section.hidden = true;
+    const heading = document.createElement("div");
+    heading.className = "wc-page-heading";
+    const small = document.createElement("small"), name = document.createElement("h3"), note = document.createElement("p");
+    small.textContent = number; name.textContent = title; note.className = "wc-intro"; note.textContent = intro;
+    heading.append(small, name, note);
+    section.append(heading);
+    panel.querySelector(".wc-pages").append(section);
+    return section;
+  }
+  function currentMapId() {
+    return window.KafAgenda?.here?.() || window.KafRecits?.status?.()?.id || "";
+  }
+  function formatMoment(value) {
+    if (!Number.isFinite(Number(value)) || Number(value) <= 0) return "Date non enregistrée";
+    return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(Number(value) * 1000));
+  }
+  function appendEmpty(container, text) {
+    const empty = document.createElement("p");
+    empty.className = "wc-empty";
+    empty.textContent = text;
+    container.append(empty);
+  }
+  function renderScenes() {
+    const root = panel?.querySelector(".wc-scenes");
+    if (!root) return;
+    const scripts = (window.KafRecits?.list?.() || []).filter(item => item && item.id && item.title);
+    const regions = [...new Set(scripts.map(item => regionFor(String(item.id))))];
+    if (!selectedSceneRegion || !regions.includes(selectedSceneRegion)) selectedSceneRegion = regions[0] || "";
+    const filters = panel.querySelector(".wc-scene-regions");
+    filters.replaceChildren(...regions.map(region => {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "wc-scene-filter";
+      button.textContent = REGION_NAMES[region] || REGION_NAMES.autres;
+      button.setAttribute("aria-pressed", String(region === selectedSceneRegion));
+      button.addEventListener("click", () => { selectedSceneRegion = region; renderScenes(); });
+      return button;
+    }));
+    const currentSeason = window.WorldFete?.season?.() === "noel" ? "noel" : "normal";
+    const progress = scripts.reduce((total, item) => total + ((Number(item.mask) || 0) & 15).toString(2).replaceAll("0", "").length, 0);
+    const total = scripts.length * 4;
+    panel.querySelector(".wc-scene-count").textContent = `${progress} / ${total} versions jouées · ${scripts.length} scènes`;
+    const visible = scripts.filter(item => regionFor(String(item.id)) === selectedSceneRegion);
+    const cards = visible.map(item => {
+      const id = String(item.id), mask = Number(item.mask) || 0;
+      const mapName = window.WorldMaps?.[id]?.name || id;
+      const variant = (label, bit, text) => `<li class="${mask & bit ? "is-done" : ""}"><span aria-hidden="true">${mask & bit ? "✓" : "○"}</span><b>${label}</b><small>${mask & bit ? "Jouée" : safe(text || "À découvrir")}</small></li>`;
+      const selectedClass = currentSeason === "normal" ? "wc-scene-classic" : "wc-scene-holiday";
+      return `<article class="wc-scene-card ${selectedClass}"><header><span class="wc-scene-icon" aria-hidden="true">${currentSeason === "noel" ? "❄️" : "🎬"}</span><div><h4>${safe(item.title)}</h4><small>${safe(mapName)} · ${safe(REGION_NAMES[regionFor(id)] || "Autres lieux")}</small></div><button type="button" class="wc-destination" data-destination="${safe(id)}">Y aller <span aria-hidden="true">↗</span></button></header><div class="wc-scene-modes"><section><h5>☀️ Monde habituel</h5><ul>${variant("Solo", 1, item.solo)}${variant("À deux", 2, item.duo)}</ul></section><section><h5>🎄 Édition de Noël</h5><ul>${variant("Solo", 4, item.solo)}${variant("À deux", 8, item.duo)}</ul></section></div></article>`;
+    });
+    root.replaceChildren();
+    if (!scripts.length) appendEmpty(root, "Les petites scènes de ce monde apparaîtront ici quand elles seront disponibles.");
+    else if (!cards.length) appendEmpty(root, "Aucune scène dans cette région pour le moment.");
+    else root.innerHTML = cards.join("");
   }
   function unlockBadges() {
     let changed = false;
@@ -103,6 +177,18 @@
     const beastSet = new Set(state.bestiary || []);
     const count = (value) => Number(value || 0).toLocaleString("fr-FR");
     panel.querySelector(".wc-count").textContent = `${state.places.length} lieu${state.places.length>1?"x":""} · ${state.titles.length} titre${state.titles.length>1?"s":""} · ${beastSet.size}/${BESTIARY.length} rencontres`;
+    panel.querySelector(".wc-journal").innerHTML = (state.journal || []).slice(-24).reverse().map(entry => {
+      const labels = { visit: "Escale", creature: "Rencontre", secret: "Secret", anecdote: "Anecdote", character: "Personnage", object: "Objet" };
+      const title = entry.name || entry.title || entry.mapId || "Une trace de ton voyage";
+      const place = window.WorldMaps?.[entry.mapId]?.name || entry.mapId || "Kafmonde";
+      return `<li><span class="wc-mark">${entry.type === "visit" ? "⌂" : entry.type === "creature" ? "🐾" : "✦"}</span><span><b>${safe(labels[entry.type] || "Souvenir")} · ${safe(title)}</b><small>${safe(place)} · ${safe(formatMoment(entry.at))}${entry.season === "noel" ? " · Noël" : ""}</small></span></li>`;
+    }).join("") || "";
+    if (!state.journal.length) appendEmpty(panel.querySelector(".wc-journal"), "Tes prochaines découvertes écriront les premières lignes.");
+    panel.querySelector(".wc-characters").innerHTML = (state.characters || []).slice(-12).reverse().map(entry => `<li><span class="wc-mark">☺</span><span><b>${safe(entry.name)}</b><small>${safe(window.WorldMaps?.[entry.mapId]?.name || entry.mapId)} · ${safe(formatMoment(entry.at))}</small></span></li>`).join("") || "";
+    if (!state.characters.length) appendEmpty(panel.querySelector(".wc-characters"), "Les habitants que tu croises apparaîtront ici.");
+    panel.querySelector(".wc-objects").innerHTML = (state.objects || []).slice(-12).reverse().map(entry => `<li><span class="wc-mark">✧</span><span><b>${safe(entry.name)}</b><small>${safe(entry.anecdote || window.WorldMaps?.[entry.mapId]?.name || entry.mapId)} · ${safe(formatMoment(entry.at))}</small></span></li>`).join("") || "";
+    if (!state.objects.length) appendEmpty(panel.querySelector(".wc-objects"), "Les objets insolites découverts s’ajouteront à cette collection.");
+    panel.querySelector(".wc-season-note").textContent = (state.seasons?.noel?.length || 0) ? `Noël : ${state.seasons.noel.length} lieu${state.seasons.noel.length > 1 ? "x" : ""} exploré${state.seasons.noel.length > 1 ? "s" : ""}.` : "Les pages de Noël se rempliront lors de tes promenades pendant les fêtes.";
     const progress = panel.querySelector(".wc-progress");
     const maps=Object.values(window.WorldMaps).filter(map=>map?.id&&map.name);
     const places=maps.filter(map=>state.visits[map.id]).length;
@@ -136,6 +222,7 @@
       const place = state.places.find((item) => item.id === memory.id);
       return `<article class="wc-memory ${place ? "is-found" : "is-locked"}" style="--memory:${memory.color}"><span class="wc-memory-art" data-scene="${memory.id}"><i>${place ? memory.icon : "✦"}</i></span><b>${place ? safe(memory.title) : "Souvenir à trouver"}</b><small>${place ? safe(memory.text) : "Explore un nouveau lieu pour révéler cette illustration."}</small></article>`;
     }).join("");
+    renderScenes();
     panel.querySelector(".wc-places").innerHTML = state.places.map((place) => `<button type="button" class="wc-destination" data-destination="${safe(place.id)}"><span>✦</span>${safe(place.name)}<small>Reprendre la route</small></button>`).join("") || `<p class="wc-empty">Ton premier souvenir attend au bout du chemin.</p>`;
     panel.querySelector("footer").textContent = `Record sur place : ${Math.floor(state.longStay / 60)} min · Visites nocturnes : ${count(state.stats?.night || 0)} · Sauvegardé sur cet appareil`;
     if (!panel.querySelector(".wc-tabs [aria-selected=true]")) selectView("journal");
@@ -161,7 +248,7 @@
     panel.hidden = true;
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", "Carnet d’exploration");
-    panel.innerHTML = `<div class="wc-book"><header class="wc-cover"><div class="wc-cover-copy"><small>KAFMONDE · EXPLORATION</small><h2>Mon carnet<br><i>d’aventures</i></h2><p class="wc-count"></p><div class="wc-progress"><span><i></i></span><b>0%</b><small></small></div></div><div class="wc-cover-art" aria-hidden="true"><span>☀</span><i>🏰</i><em>〰〰〰</em></div><button type="button" class="wc-close" aria-label="Fermer le carnet">×</button></header><nav class="wc-tabs" aria-label="Onglets du carnet"><button type="button" data-view="journal" aria-selected="true"><span>01</span>Journal</button><button type="button" data-view="souvenirs"><span>02</span>Souvenirs</button><button type="button" data-view="bestiaire"><span>03</span>Bestiaire</button><button type="button" data-view="secrets"><span>04</span>Secrets</button></nav><div class="wc-spread"><aside class="wc-margin"><span class="wc-stamp">✦</span><p>Chaque détour<br>écrit une page.</p><div class="wc-marginalia">KAFMONDE<br></div></aside><main class="wc-pages"><section data-page="journal"><div class="wc-page-heading"><small>CHAPITRE I · LE CHEMIN</small><h3>Ton voyage</h3><p class="wc-intro">Les traces que tu laisses dans le monde.</p></div><div class="wc-stats"></div><h4>Escales découvertes</h4><div class="wc-places"></div><h4>Badges & petits exploits</h4><ul class="wc-list"></ul></section><section data-page="bestiaire" hidden><div class="wc-page-heading"><small>CHAPITRE II · LES RENCONTRES</small><h3>Le bestiaire</h3><p class="wc-intro">Prends le temps d’observer les habitants discrets.</p></div><div class="wc-beasts"></div></section><section data-page="secrets" hidden><div class="wc-page-heading"><small>CHAPITRE III · LES MYSTÈRES</small><h3>À mots couverts</h3><p class="wc-intro">Les titres secrets se révèlent au fil de tes habitudes.</p></div><ul class="wc-secret-list"></ul><div class="wc-holiday-note"><span>🎄</span><b>Édition des fêtes</b><small>Une visite au chalet pendant Noël réserve une surprise.</small><button type="button" data-destination="chalet">Suivre la piste du chalet ↗</button></div></section><section data-page="souvenirs" hidden><div class="wc-page-heading"><small>CHAPITRE IV · CARTES POSTALES</small><h3>Souvenirs</h3><p class="wc-intro">Tes lieux prennent des couleurs à mesure que tu les explores.</p></div><div class="wc-memories"></div></section></main></div><footer>Un carnet à toi, sauvegardé sur cet appareil.</footer></div>`;
+      panel.innerHTML = `<div class="wc-book"><header class="wc-cover"><div class="wc-cover-copy"><small>KAFMONDE · EXPLORATION</small><h2>Mon carnet<br><i>d’aventures</i></h2><p class="wc-count"></p><div class="wc-progress"><span><i></i></span><b>0%</b><small></small></div></div><div class="wc-cover-art" aria-hidden="true"><span>☀</span><i>🏰</i><em>〰〰〰</em></div><button type="button" class="wc-close" aria-label="Fermer le carnet">×</button></header><nav class="wc-tabs" aria-label="Onglets du carnet"><button type="button" data-view="journal" aria-selected="true"><span>01</span>Journal</button><button type="button" data-view="souvenirs"><span>02</span>Souvenirs</button><button type="button" data-view="bestiaire"><span>03</span>Bestiaire</button><button type="button" data-view="secrets"><span>04</span>Secrets</button><button type="button" data-view="scenes"><span>05</span>Scènes</button></nav><div class="wc-spread"><aside class="wc-margin"><span class="wc-stamp">✦</span><p>Chaque détour<br>écrit une page.</p><div class="wc-marginalia">KAFMONDE<br></div></aside><main class="wc-pages"><section data-page="journal"><div class="wc-page-heading"><small>CHAPITRE I · LE CHEMIN</small><h3>Ton voyage</h3><p class="wc-intro">Les traces que tu laisses dans le monde.</p></div><div class="wc-stats"></div><h4>Escales découvertes</h4><div class="wc-places"></div><h4>Badges & petits exploits</h4><ul class="wc-list"></ul><h4>Journal de voyage</h4><ul class="wc-list wc-journal"></ul><h4>Personnages rencontrés</h4><ul class="wc-list wc-characters"></ul><h4>Objets insolites</h4><ul class="wc-list wc-objects"></ul></section><section data-page="bestiaire" hidden><div class="wc-page-heading"><small>CHAPITRE II · LES RENCONTRES</small><h3>Le bestiaire</h3><p class="wc-intro">Prends le temps d’observer les habitants discrets.</p></div><div class="wc-beasts"></div></section><section data-page="secrets" hidden><div class="wc-page-heading"><small>CHAPITRE III · LES MYSTÈRES</small><h3>À mots couverts</h3><p class="wc-intro">Les titres secrets se révèlent au fil de tes habitudes.</p></div><ul class="wc-secret-list"></ul><div class="wc-holiday-note"><span>🎄</span><b>Édition des fêtes</b><small class="wc-season-note"></small><button type="button" data-destination="chalet">Suivre la piste du chalet ↗</button></div></section><section data-page="souvenirs" hidden><div class="wc-page-heading"><small>CHAPITRE IV · CARTES POSTALES</small><h3>Souvenirs</h3><p class="wc-intro">Tes lieux prennent des couleurs à mesure que tu les explores.</p></div><div class="wc-memories"></div></section><section data-page="scenes" hidden><div class="wc-page-heading"><small>CHAPITRE V · PETITES HISTOIRES</small><h3>Scènes du Kafmonde</h3><p class="wc-intro">Retrouve les saynètes des lieux, seul·e ou accompagné·e. Chaque scène se joue dans le décor ; choisis-en une pour suivre le chemin.</p></div><p class="wc-scene-count"></p><nav class="wc-scene-regions" aria-label="Filtrer les scènes par région"></nav><div class="wc-scenes"></div></section></main></div><footer>Un carnet à toi, sauvegardé sur cet appareil.</footer></div>`;
     const art=panel.querySelector(".wc-cover-art");
     const regionLine=document.createElement("div");regionLine.className="wc-regions";
     panel.querySelector(".wc-stats").after(regionLine);
@@ -181,7 +268,8 @@
     panel.addEventListener("click", event => {
       const destination = event.target.closest("[data-destination]");
       if (!destination) return;
-      window.WorldRoute?.select(destination.dataset.destination);
+      if (typeof window.WorldRoute?.select !== "function") return;
+      window.WorldRoute.select(destination.dataset.destination);
       panel.hidden = backdrop.hidden = true;
     });
     panel.querySelector(".wc-close").addEventListener("click", () => { panel.hidden = backdrop.hidden = true; });
@@ -212,8 +300,17 @@
     souvenir(key){
       if(!account||!["grenouille","primeurs","retard","fermeture","paire","reportage"].includes(key))return 0;
       state.secrets[key]=Math.min(999,(Number(state.secrets[key])||0)+1);
+      const notes = {
+        grenouille: ["Tu as salué la grenouille de Kafville.", "kafville"],
+        primeurs: ["Tu as fait rouler les fruits au supermarché.", "supermarche"],
+        retard: ["Tu as manqué le train de peu à la Gare.", "gare"],
+        fermeture: ["Tu étais encore au Kafé à la fermeture.", "kafe"],
+        paire: ["Tu as réuni la paire de chaussettes de Kafville.", "kafville"],
+        reportage: ["Tu as terminé le reportage photo du trophée.", "studio"],
+      }[key];
+      log("anecdote", { key, name: notes[0], mapId: notes[1], count: state.secrets[key], season: currentSeason() }, recordTime());
       dirty=true;
-      const changed=unlockBadges();save(true,lastSavedAt);
+      const changed=unlockBadges();save(true,recordTime());
       if(changed&&panel&&!panel.hidden)render();
       return state.secrets[key];
     },
@@ -228,11 +325,36 @@
         if(phrase.length===6&&now-phrase[0].time>500&&new Set(phrase.map(x=>x.midi)).size>=3)state.secrets.melodie=true;
       }
       if(state.piano&&(!state.secrets.melodie||state.titles.includes("melodie")))return;
+      const firstNote = !state.piano;
       state.piano = true;
+      if (firstNote) log("anecdote", { key: "piano", name: "Première note jouée au Studio", mapId: "studio", season: currentSeason() }, recordTime());
+      if (state.secrets.melodie && !state.journal.some((entry) => entry.key === "melodie")) log("anecdote", { key: "melodie", name: "Phrase de six notes jouée au Studio", mapId: "studio", season: currentSeason() }, recordTime());
       dirty = true;
       unlockBadges();
       save(true, lastSavedAt);
       if (panel && !panel.hidden) render();
+    },
+    character(id, name, mapId) {
+      if (!account || !id || !name || !mapId) return false;
+      const key = String(id).slice(0, 100), place = String(mapId).slice(0, 100);
+      if (state.characters.some((entry) => entry.id === key && entry.mapId === place)) return false;
+      const entry = { id: key, name: String(name).slice(0, 120), mapId: place, at: recordTime() };
+      state.characters.push(entry);
+      log("character", { ...entry, season: currentSeason() }, entry.at);
+      save(true, entry.at);
+      if (panel && !panel.hidden) render();
+      return true;
+    },
+    object(id, name, mapId, anecdote = "") {
+      if (!account || !id || !name || !mapId) return false;
+      const key = String(id).slice(0, 100), place = String(mapId).slice(0, 100);
+      if (state.objects.some((entry) => entry.id === key && entry.mapId === place)) return false;
+      const entry = { id: key, name: String(name).slice(0, 120), mapId: place, anecdote: String(anecdote || "").slice(0, 280), at: recordTime() };
+      state.objects.push(entry);
+      log("object", { ...entry, season: currentSeason() }, entry.at);
+      save(true, entry.at);
+      if (panel && !panel.hidden) render();
+      return true;
     },
     tick(map, me, t, dt) {
       if (!document.documentElement.classList.contains("kafapp") || !map || !me?.body) return;
@@ -252,6 +374,7 @@
       const name = String(map.name || mapId);
       const sky = window.WorldSky?.state?.() || {};
       const hour = Number(sky.hour);
+      const season = currentSeason();
       const step = Math.min(Math.max(Number(dt) || 0, 0), 1);
       if (mapId !== state.current) {
         state.current = mapId; state.stay = 0;
@@ -259,6 +382,11 @@
         state.x = Number(me.body.x); state.y = Number(me.body.y);
         state.visits[mapId] = (state.visits[mapId] || 0) + 1;
         if (!state.places.some((place) => place.id === mapId)) state.places.push({ id: mapId, name });
+        log("visit", { mapId, name, season, first: state.visits[mapId] === 1 }, now);
+        if (season !== "normal") {
+          const seen = state.seasons[season] || (state.seasons[season] = []);
+          if (!seen.includes(mapId)) seen.push(mapId);
+        }
         if (Number.isFinite(hour) && (hour >= 20 || hour < 6)) state.stats.night += 1;
       } else {
         state.stay += step;
@@ -291,11 +419,20 @@
         lastDown = pressed;
       } else lastDown = false;
       const animal = BESTIARY.find((entry) => entry.map === mapId && entry.seen(me.body, hour));
-      if (animal && !state.bestiary.includes(animal.id)) state.bestiary.push(animal.id);
+      if (animal && !state.bestiary.includes(animal.id)) {
+        state.bestiary.push(animal.id);
+        log("creature", { id: animal.id, name: animal.name, mapId, season }, now);
+      }
       if (mapId === "foret" && Math.hypot(me.body.x - 867, me.body.y - 370) < 145 && Math.abs(me.body.vx || 0) < 8) state.owlStill += step;
       else if (mapId === "foret") state.owlStill = 0;
-      if (state.owlStill >= 5) state.secrets.owlQuiet = true;
-      if (mapId === "chalet" && window.WorldFete?.season?.() === "noel") state.secrets.noel = true;
+      if (state.owlStill >= 5 && !state.secrets.owlQuiet) {
+        state.secrets.owlQuiet = true;
+        log("secret", { key: "owlQuiet", name: "La chouette est restée tranquille", mapId, season }, now);
+      }
+      if (mapId === "chalet" && season === "noel" && !state.secrets.noel) {
+        state.secrets.noel = true;
+        log("secret", { key: "noel", name: "Visite du Chalet à Noël", mapId, season }, now);
+      }
       state.longStay = Math.max(state.longStay, state.stay);
       const changed = unlockBadges();
       if (step > 0 || changed) dirty = true;
