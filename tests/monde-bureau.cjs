@@ -237,6 +237,12 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
         await run('document.querySelector('+JSON.stringify(selector)+').click()');
         await capture(name+"-"+selector.replace(/[^a-z0-9]/gi,""));
       }
+      if(process.env.KAF_SAPIN==="1"){
+        const url=await run("("+require("./monde-sapin.cjs").toString()+")()");
+        fs.writeFileSync(path.join(out,"carte-de-voeux.png"),Buffer.from(url.split(",")[1],"base64"));
+        await capture(name+"-sapin-complet");
+        console.log("34 illustrations, guidage, sélection au clavier et carte de vœux contrôlés");
+      }
       if(process.env.KAF_MANNEQUINS==="1"){
         const views=await run("("+require("./monde-mannequins.cjs").toString()+")()");
         fs.writeFileSync(path.join(out,"mannequins-"+season+".png"),Buffer.from(views.split(",")[1],"base64"));

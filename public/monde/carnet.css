@@ -68,3 +68,44 @@ html.kafapp .wc-regions span{border:1px dashed #b6a387;color:#755338;border-radi
 html.kafapp .wc-regions .is-found{background:#d1e4ce;color:#245948;border:1px solid #6f9c84}
 html.kafapp .wc-regions .is-found::before{content:"✓ " }
 html.kafapp .wc-pages [data-page=souvenirs]>.wc-destination{margin:0 0 13px;font-size:14px}
+/* Collection des fêtes. Le clavier entre sur la boule choisie, les flèches parcourent les branches. */
+html.kafapp .wc-panel .wc-tabs{flex-wrap:wrap}
+html.kafapp .wc-panel .wc-tabs button[data-view=sapin]{background:#205548;color:#fff4d0;border-color:#153a34;white-space:nowrap}
+html.kafapp .wc-panel .wc-tabs button[data-view=sapin] span{color:#ffe188}
+html.kafapp .wc-panel .wc-tabs button[data-view=sapin][aria-selected=true]{background:#91314d}
+html.kafapp .wc-tree{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(224px,1fr);align-items:center;gap:18px}
+html.kafapp .wc-boughs{position:relative;max-width:480px;width:100%;margin:auto;border-radius:20px;box-shadow:0 0 0 3px #604137,0 5px 0 2px #b99961;overflow:hidden}
+html.kafapp .wc-boughs canvas{width:100%;display:block}
+html.kafapp .wc-branches{position:absolute;inset:0}
+html.kafapp .wc-branches button{position:absolute;transform:translate(-50%,-50%);border:0;width:9%;aspect-ratio:1;border-radius:50%;background:transparent;cursor:pointer;padding:0}
+html.kafapp .wc-branches button:is(:hover,[aria-pressed=true]){box-shadow:0 0 0 2px #ffdf71,0 0 16px 3px #ffe577aa}
+html.kafapp .wc-branches button:focus-visible{outline:2px solid white;outline-offset:3px}
+html.kafapp .wc-tree-side{display:grid;gap:8px;align-content:center;min-width:0}
+html.kafapp .wc-tree-side .wc-tree-head small{color:#8f3650;font-weight:900;font-size:10px;letter-spacing:.14em}
+html.kafapp .wc-tree-side .wc-tree-head h3{margin:1px 0;color:#174e45;font:900 28px Georgia,serif}
+html.kafapp .wc-tree-side .wc-tree-head b{font-size:13px;color:#614635}
+html.kafapp .wc-tree-info{padding:10px 12px;border:1px solid #d6bd8b;border-radius:12px;background:#fffbeb;color:#402236}
+html.kafapp .wc-tree-id{display:flex;align-items:center;gap:8px}
+html.kafapp .wc-tree-id canvas{width:66px;flex-shrink:0}
+html.kafapp .wc-tree-id small{color:#8c3950;display:block;font-weight:800;font-size:12px}
+html.kafapp .wc-tree-id strong{display:block;color:#41243b;font:800 17px/1.14 Georgia,serif}
+html.kafapp .wc-tree-info p{margin:5px 0 0;font:700 12px/1.35 var(--app-font,"Segoe UI",sans-serif);color:#2e6354}
+html.kafapp .wc-tree-info p+p{color:#533f30;font-size:13px;font-weight:600}
+html.kafapp .wc-tree-side button{width:100%;border:1.5px solid #956842;border-radius:10px;padding:8px 7px;font:800 13px var(--app-font,"Segoe UI",sans-serif);background:#f6dfa9;color:#51392c;cursor:pointer}
+html.kafapp .wc-tree-side button.wc-tree-route{background:#1b5649;border-color:#133e36;color:#fff3c8}
+html.kafapp .wc-tree-side button.wc-tree-save{border:none;background:none;color:#83324b}
+html.kafapp .wc-tree-side button:disabled{opacity:.52;cursor:default}
+html.kafapp .wc-tree-side button:enabled:hover{box-shadow:0 0 0 2px #cf953f}
+html.kafapp .wc-panel:has([data-page=sapin]:not([hidden])) .wc-spread{grid-template-columns:minmax(0,1fr)}
+html.kafapp .wc-panel:has([data-page=sapin]:not([hidden])) .wc-margin{display:none}
+@media(max-width:850px){
+  html.kafapp .wc-panel .wc-tabs button{padding:8px;gap:4px}
+  html.kafapp .wc-panel .wc-tabs button span{display:none}
+}
+@media(max-width:680px){
+  html.kafapp .wc-tree{grid-template-columns:minmax(0,1fr)}
+  html.kafapp .wc-panel .wc-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  html.kafapp .wc-panel .wc-tabs button{justify-content:center;padding:7px 3px;font-size:11px}
+  html.kafapp .wc-tree-side{gap:6px}
+  html.kafapp .wc-boughs{max-width:365px}
+}

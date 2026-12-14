@@ -64,6 +64,7 @@
   let lastDown = false;
   let lastSavedAt = -Infinity;
   let panel;
+  let drawTree;
   let backdrop;
 
   function load(accountId) {
@@ -229,6 +230,7 @@
       return `<article class="wc-memory ${place ? "is-found" : "is-locked"}" style="--memory:${memory.color}"><span class="wc-memory-art" data-scene="${memory.id}"><i>${place ? memory.icon : "✦"}</i></span><b>${place ? safe(memory.title) : "Souvenir à trouver"}</b><small>${place ? safe(memory.text) : "Explore un nouveau lieu pour révéler cette illustration."}</small></article>`;
     }).join("");
     renderScenes();
+    drawTree?.(account);
     panel.querySelector(".wc-places").innerHTML = state.places.map((place) => `<button type="button" class="wc-destination" data-destination="${safe(place.id)}"><span>✦</span>${safe(place.name)}<small>Reprendre la route</small></button>`).join("") || `<p class="wc-empty">Ton premier souvenir attend au bout du chemin.</p>`;
     panel.querySelector("footer").textContent = `Record sur place : ${Math.floor(state.longStay / 60)} min · Visites nocturnes : ${count(state.stats?.night || 0)} · Sauvegardé sur cet appareil`;
     if (!panel.querySelector(".wc-tabs [aria-selected=true]")) selectView("journal");
@@ -240,6 +242,8 @@
       button.setAttribute("aria-selected", selected ? "true" : "false");
     }
     for (const section of panel.querySelectorAll("[data-page]")) section.hidden = section.dataset.page !== view;
+    if(view==="sapin")drawTree?.(account);
+    panel.scrollTop=view==="sapin"&&innerHeight<600?panel.querySelector(".wc-cover").offsetHeight:0;
   }
   function ensurePanel() {
     if (panel?.isConnected) return;
@@ -257,6 +261,7 @@
       panel.innerHTML = `<div class="wc-book"><header class="wc-cover"><div class="wc-cover-copy"><small>KAFMONDE · EXPLORATION</small><h2>Mon carnet<br><i>d’aventures</i></h2><p class="wc-count"></p><div class="wc-progress"><span><i></i></span><b>0%</b><small></small></div></div><div class="wc-cover-art" aria-hidden="true"><span>☀</span><i>🏰</i><em>〰〰〰</em></div><button type="button" class="wc-close" aria-label="Fermer le carnet">×</button></header><nav class="wc-tabs" aria-label="Onglets du carnet"><button type="button" data-view="journal" aria-selected="true"><span>01</span>Journal</button><button type="button" data-view="souvenirs"><span>02</span>Souvenirs</button><button type="button" data-view="bestiaire"><span>03</span>Bestiaire</button><button type="button" data-view="secrets"><span>04</span>Secrets</button><button type="button" data-view="scenes"><span>05</span>Scènes</button></nav><div class="wc-spread"><aside class="wc-margin"><span class="wc-stamp">✦</span><p>Chaque détour<br>écrit une page.</p><div class="wc-marginalia">KAFMONDE<br></div></aside><main class="wc-pages"><section data-page="journal"><div class="wc-page-heading"><small>CHAPITRE I · LE CHEMIN</small><h3>Ton voyage</h3><p class="wc-intro">Les traces que tu laisses dans le monde.</p></div><div class="wc-stats"></div><h4>Escales découvertes</h4><div class="wc-places"></div><h4>Badges & petits exploits</h4><ul class="wc-list"></ul><h4>Journal de voyage</h4><ul class="wc-list wc-journal"></ul><h4>Personnages rencontrés</h4><ul class="wc-list wc-characters"></ul><h4>Objets insolites</h4><ul class="wc-list wc-objects"></ul></section><section data-page="bestiaire" hidden><div class="wc-page-heading"><small>CHAPITRE II · LES RENCONTRES</small><h3>Le bestiaire</h3><p class="wc-intro">Prends le temps d’observer les habitants discrets.</p></div><div class="wc-beasts"></div></section><section data-page="secrets" hidden><div class="wc-page-heading"><small>CHAPITRE III · LES MYSTÈRES</small><h3>À mots couverts</h3><p class="wc-intro">Les titres secrets se révèlent au fil de tes habitudes.</p></div><ul class="wc-secret-list"></ul><div class="wc-holiday-note"><span>🎄</span><b>Édition des fêtes</b><small class="wc-season-note"></small><button type="button" data-destination="chalet">Suivre la piste du chalet ↗</button></div></section><section data-page="souvenirs" hidden><div class="wc-page-heading"><small>CHAPITRE IV · CARTES POSTALES</small><h3>Souvenirs</h3><p class="wc-intro">Tes lieux prennent des couleurs à mesure que tu les explores.</p></div><div class="wc-memories"></div></section><section data-page="scenes" hidden><div class="wc-page-heading"><small>CHAPITRE V · PETITES HISTOIRES</small><h3>Scènes du Kafmonde</h3><p class="wc-intro">Choisis un itinéraire, puis joue la scène sur place. À Noël, ta première réussite dans chaque lieu décore le carnet.</p></div><p class="wc-scene-count"></p><nav class="wc-scene-regions" aria-label="Filtrer les scènes par région"></nav><div class="wc-scenes"></div></section></main></div><footer>Un carnet à toi, sauvegardé sur cet appareil.</footer></div>`;
     const art=panel.querySelector(".wc-cover-art");
     const regionLine=document.createElement("div");regionLine.className="wc-regions";
+    drawTree=window.KafSapin?.mount(panel,currentMapId);
     panel.querySelector(".wc-stats").after(regionLine);
     const photos=document.createElement("button");
     photos.type="button";photos.className="wc-destination";photos.textContent="Voir mes photos sur cet appareil";
@@ -286,7 +291,7 @@
       if (panel.hidden) return;
       if (event.key === "Escape") panel.hidden = backdrop.hidden = true;
       if(event.key==="Tab"){
-        const controls=Array.from(panel.querySelectorAll("button")).filter(b=>b.offsetWidth&&!b.disabled);
+        const controls=Array.from(panel.querySelectorAll("button")).filter(b=>b.offsetWidth&&!b.disabled&&b.tabIndex>=0);
         const index=controls.indexOf(document.activeElement);
         event.preventDefault();
         controls[(index+(event.shiftKey?-1:1)+controls.length)%controls.length]?.focus();
