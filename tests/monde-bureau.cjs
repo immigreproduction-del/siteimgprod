@@ -11,7 +11,8 @@ app.setPath("userData",path.join(out,"profile"));
 app.commandLine.appendSwitch("disable-background-networking");
 app.commandLine.appendSwitch("force-device-scale-factor","1");
 app.on("window-all-closed",()=>{});
-function fixture(visit){
+function fixture(visit,animate){
+  if(!visit&&animate)localStorage.setItem("kafapp-reduced-motion","0");
   const companion = visit && new URLSearchParams(location.search).get("visiteur") === "compagnon";
   const date = new Date();
   if(!visit||!localStorage.getItem("monde-look"))localStorage.setItem("monde-look",JSON.stringify({v:2,c:companion?6:3,e:0,h:0}));
@@ -64,7 +65,7 @@ const server=http.createServer((req,res)=>{
   }
   if(uri==="/online-client.js"){
     res.writeHead(200,{"Content-Type":"text/javascript; charset=utf-8"});
-    return res.end("("+fixture.toString()+")("+preview+")");
+    return res.end("("+fixture.toString()+")("+preview+","+(process.env.KAF_ANIMATE==="1")+")");
   }
   if(uri.startsWith("/api/")){
     res.writeHead(200,{"Content-Type":"application/json"});

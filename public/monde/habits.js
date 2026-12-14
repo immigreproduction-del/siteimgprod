@@ -278,10 +278,10 @@
     },
     // Le bonnet de lutin : un cône de feutre très haut, rayé, dont la pointe s'enroule vers l'arrière ; un grelot doré au
     // bout, et un col en pointes de feutre (pas de revers en laine ni de pompon : ce n'est pas un bonnet de Père Noël).
-    "bonnet-long"(ctx, o, w, t, run, fit) {
+    "bonnet-long"(ctx, o, w, t, run, fit, wind=0) {
       const color = o.hatColor;
       const trim = o.hatColor2 || WOOL;
-      const sway = Math.sin(t * 2.2) * 1.4 - run * 2.6;
+      const sway = Math.sin(t * 2.2) * 1.4 - run * 2.6 + wind * 3.4;
       const lift = run * 1.6;
       const hook = [-13.6 + sway, -27.2 - lift];          // le bout de la pointe enroulée, où pend le grelot
       const shape = () => {
@@ -768,7 +768,7 @@
   // ---------- Le cou ----------
   // L'écharpe : deux tours, rayée, un pan qui pend devant et vole derrière en courant. C : le cou du perso (posé par son
   // coat, voir plus bas) : { x, y } le milieu, w la demi-largeur du tour, f l'abscisse du devant, u l'échelle, a l'angle.
-  function scarf(ctx, o, C, t, run, kind, back = false) {
+  function scarf(ctx, o, C, t, run, kind, back = false, wind=0) {
     const u = C.u || 1;
     ctx.save();
     ctx.translate(C.x, C.y);
@@ -838,7 +838,7 @@
     ink(ctx, 1.2);
     if (kind !== "snood" && !back) {
       // Le pan, devant : il pend, se balance, et vole en arrière en courant ; des franges au bout.
-      const flow = -run * 5.5 + Math.sin(t * 7) * run * 1.4 + Math.sin(t * 1.7) * 0.5;
+      const flow = -run * 5.5 + Math.sin(t * 7) * run * 1.4 + Math.sin(t * 1.7) * 0.5 + wind * 6;
       const x0 = f + 1;
       const y0 = 2.6;
       const len = C.pan || 12;
@@ -1185,9 +1185,9 @@
         if (collar) {
           ctx.save();
           ctx.setTransform(collar.m);
-          scarf(ctx, o, collar.C, t, run, o.scarf, s.back);
+          scarf(ctx, o, collar.C, t, run, o.scarf, s.back, s.wind);
           ctx.restore();
-        } else scarf(ctx, o, { x: H.x, y: H.y + H.ry * 0.86, w: H.rx * 1.08, u: 1, f: H.x + H.rx * 0.45 }, t, run, o.scarf, s.back);
+        } else scarf(ctx, o, { x: H.x, y: H.y + H.ry * 0.86, w: H.rx * 1.08, u: 1, f: H.x + H.rx * 0.45 }, t, run, o.scarf, s.back, s.wind);
       }
       const p = s.look?.p;
       // Le bandeau et les lunettes sur la tête nue serrent la tête (repère du corps) ; les bonnets se posent dessus.
@@ -1196,7 +1196,7 @@
       const domed = DOMES.has(o.hat);
       // De dos (l'œuf qui grimpe), les lunettes sont devant le visage : on ne voit que le bonnet.
       const specs = o.goggles && !s.back;
-      if (hat) headFrame(ctx, H, p, (w0, fit) => hat(ctx, o, w0 + 0.6, t, run, fit));
+      if (hat) headFrame(ctx, H, p, (w0, fit) => hat(ctx, o, w0 + 0.6, t, run, fit, s.wind));
       if (specs) eyeGoggles(ctx, o, H, p);
       ctx.restore();
     };

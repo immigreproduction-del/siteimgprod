@@ -3079,6 +3079,7 @@
     // Oreilles, nez, queue et accessoires (parts.js), vus de face ; la queue dépasse derrière.
     const Parts = window.WorldParts;
     const ps = { t: time, look: look || {}, em: emote, pose: grounded && speed > 0.05 && !still ? "walk" : "idle", speed: still ? 0 : clamp(speed, 0, 1) };
+    ps.wind = anim.impulse?.wind || 0;
     // Les yeux, la bouche et la tête de chaque silhouette (le Cyclope : ses deux yeux n'en font qu'un).
     const lay = faceLayout(look, cx, cy, BODY_W, BODY_H, turn);
     const look1 = lay.look1;

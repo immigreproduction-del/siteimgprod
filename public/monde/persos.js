@@ -1813,6 +1813,7 @@
     const gx = clamp((anim.gazeX ?? face) * face, -1, 1);
     const s = {
       t, pose: "idle", speed: 0, jump: null, swim: false, beat: g.beat, climb: g.phase,
+      wind: (anim.impulse?.wind || 0) * face,
       // Pas du perso : suit les pas de l'œuf (anim.walk), à la cadence de chacun.
       dist: (anim.walk || 0) * 4.8 * (ch.gait || 1),
       em: g.emote, ges: g.gesture || null, look: lookOf(look),

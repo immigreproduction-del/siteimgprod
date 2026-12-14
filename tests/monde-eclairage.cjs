@@ -5,6 +5,11 @@ module.exports=function checkLighting(){
   const canvas=document.createElement("canvas"),c=canvas.getContext("2d",{willReadFrequently:true});
   const map=WorldMaps.kafville;
   try{
+    window.kafMotionReduced=false;
+    check(WorldEscales.breeze("toits",42)>0&&WorldEscales.breeze("toits",160)===0,"Rafale et accalmie");
+    check(WorldEscales.breeze("erg",42)>0&&WorldEscales.breeze("sahara",42)<0,"Direction du sable");
+    window.kafMotionReduced=true;
+    check(WorldEscales.breeze("toits",42)===0,"Arrêt du vent en mouvements réduits");
     for(const scale of [.75,1,1.5]){
       canvas.width=1280*scale;canvas.height=720*scale;
       const pixel=(x,y)=>c.getImageData(x*scale,y*scale,1,1).data;

@@ -82,6 +82,16 @@
     c.restore();
   }
   const fract = n => n - Math.floor(n);
+  // Le mouvement des tissus et celui des particules partagent cette horloge.
+  function breeze(id,t){
+    if(!enabled.checked||motionReduced())return 0;
+    const kind=regions[id];
+    if(kind!=="vent"&&kind!=="sable")return 0;
+    const slot=Math.floor(t/240),age=t-slot*240;
+    if((slot+kind.length)%3===0)return 0;
+    const strength=Math.max(0,Math.min(1,age/12,(100-age)/12));
+    return (id==="sahara"?-1:1)*strength*(.68+.32*Math.sin(t*.21+slot%7));
+  }
   function draw(c, map, t, crowd, lite) {
     if (motionReduced()) return;
     const frame = performance.now();
@@ -115,11 +125,14 @@
       c.strokeStyle = rain ? "#bcdafa" : sand ? "#ffe0a6" : wind ? "#e4f0ff" : "#fff";
       c.lineWidth = wind ? 1.2 : 1.4;
       c.beginPath();
+      // Intégrer la vitesse des rafales. Multiplier la vitesse instantanée
+      // par la date Unix téléportait les traits de vent à chaque image.
+      const distance = wind ? age*415-115/.21*Math.cos(t*.21+slot%7)
+        : t*(fog?12:sand?(map.id==="sahara"?-240:240):90);
       for (let i = 0; i < (fog ? 9 : count); i++) {
         const p = grains[i];
         const speed = rain ? 530 : snow ? 50 : 2;
-        const drift = fog ? 12 : sand ? (map.id === "sahara" ? -240 : 240) : wind ? 300 + gust * 230 : 90;
-        const x = fract((p.x + t * drift * p.speed) / 1400) * 1400 - 60;
+        const x = fract((p.x + distance * p.speed) / 1400) * 1400 - 60;
         const y = (p.y + t * speed * p.speed) % 740 - 10;
         if (fog) {
           const layer = i % 3;
@@ -487,5 +500,5 @@
     }
     c.restore();
   }
-  window.WorldEscales = { ensemble, draw, depart, curtain, steps: () => steps.checked, weather:()=>enabled.checked };
+  window.WorldEscales = { ensemble, draw, depart, curtain, breeze, steps: () => steps.checked, weather:()=>enabled.checked };
 })();

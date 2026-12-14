@@ -178,6 +178,7 @@
     const altitude = outdoors && hotRegion ? window.WorldSky?.state?.().altitude || 0 : 0;
     return climateFrame = {
       map, now, time,
+      wind: outdoors ? window.WorldEscales?.breeze?.(id,time) || 0 : 0,
       cold: outdoors && (COLD_MAPS.has(id) || (winter && !hotRegion)),
       heat: outdoors && !winter && hotRegion ? clamp((altitude - .62) / .32, 0, 1) : 0,
       music: MUSIC_MAPS.has(id) && window.WorldScreen?.playing?.(),
@@ -295,6 +296,9 @@
     let lean = b.sit || b.dance ? 0 : speed * (b.swim ? .095 : b.ground ? .061 : .042);
     let press = 0;
     const env = climate(map, now);
+    const fabric = b.swim ? 0 : env.wind * (.88 + .12 * Math.sin(env.time * 6 + a.idleSeed));
+    s.wind = (s.wind || 0) + (fabric - (s.wind || 0)) * (1 - Math.exp(-h * 9));
+    if (b.ground && !b.sit && !b.dance && !g && !person.windLean) lean -= s.wind * .049;
     const fidget = idleEnvironment(person, s, env, speedNow, interest, now);
     const shakeAge = (now - (s.wet?.shakeAt ?? -Infinity)) / 1000;
     const shaking = shakeAge < .55 && b.ground && !b.dance && !b.sit && !g;
