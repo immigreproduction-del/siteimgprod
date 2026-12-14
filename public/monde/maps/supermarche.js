@@ -201,6 +201,7 @@
         burst("mist", 840, 470, 6, t, { spread: 140, up: 40 });
         break;
       case "primeurs":
+        window.KafRecits?.cue("supermarche","primeurs",person);
         if (window.WorldMaps.desktop) {
           // La balance du bac de fruits cède : une pomme et une orange roulent vers le client.
           hop("pomme", 1110, 500, t, -28);
@@ -220,6 +221,7 @@
         }
         return;
       case "chariots":
+        window.KafRecits?.cue("supermarche","caddies",person);
         sfx("cart", x, FLOOR, 0.6);
         break;
       default:

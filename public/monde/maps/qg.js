@@ -171,7 +171,10 @@
   function useAt(body) {
     const x = body.x;
     if (body.ground === floor) {
-      if (x >= 98 && x <= 176) return (t, p, mine) => mine && setProp("lampL", !state.lampL, true);
+      if (x >= 98 && x <= 176) return (t, p, mine) => {
+        window.KafRecits?.cue("qg","lampe",p);
+        if(mine)setProp("lampL", !state.lampL, true);
+      };
       if (x >= 392 && x <= 530) return (t, p, mine, crowd = []) => {
         const i = x < 462 ? 0 : 1;
         swing(`photo${i}`, t);
@@ -182,7 +185,10 @@
           notes.say("photo-group", 458, 275, "Photo de groupe… personne ne regarde l'objectif.", t, { dur: 2.4 });
         }
       };
-      if (x >= 534 && x <= 600) return (t, p, mine) => mine && setProp("curtain", !state.curtain, true);
+      if (x >= 534 && x <= 600) return (t, p, mine) => {
+        window.KafRecits?.cue("qg","rideau",p);
+        if(mine)setProp("curtain", !state.curtain, true);
+      };
       if (x >= 787 && x <= 917) return (t, p, mine, crowd = []) => {
         swing("crate", t);
         sfx("clink", 852, 530, 0.5);

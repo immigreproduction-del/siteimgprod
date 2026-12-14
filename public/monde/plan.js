@@ -620,7 +620,7 @@
     if (Maps.desktop && !document.querySelector('link[data-monde-itineraire]')) {
       const style = document.createElement("link");
       style.rel = "stylesheet";
-      style.href = "/monde/itineraire.css?v=4";
+      style.href = "/monde/itineraire.css?v=5";
       style.onload = drawConnections;
       let pending = 0;
       window.addEventListener("resize", () => {

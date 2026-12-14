@@ -2356,6 +2356,7 @@
     if (ground === MIC) {
       if (stage?.id === person.id) return;
       stage = { id: person.id, name: person.name || "Quelqu'un", at: t, seen: person.bubbles?.at(-1)?.at || 0, reacted: t };
+      window.KafRecits?.cue("kafe","micro",person);
       sfx("larsen", x, 600, 0.45);
       fx.marquee = t;
       if (Maps.desktop) {

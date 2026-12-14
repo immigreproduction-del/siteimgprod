@@ -1563,6 +1563,7 @@
         say(key, x, y, pick(["Ça grésille.", "La lampe cligne. Elle te reconnaît.", "Bzz."], person, t), t, { dur: 2 });
         break;
       case "cloche":
+        window.KafRecits?.cue("gare","cloche",person);
         ring(t);
         say(key, x, y, pick(["DONG.", "Tout le quai t'a entendu.", "La cloche, c'est pour les trains. Noté."], person, t), t, { dur: 2.2 });
         break;
@@ -1650,7 +1651,7 @@
 
   function landOn(person, ground, t) {
     const x = person.body.x / K;
-    if (ground === BELL) ring(t);
+    if (ground === BELL) {window.KafRecits?.cue("gare","cloche",person);ring(t)}
     else if (ground === KNOB && Maps.desktop) {
       fx.clockKnob = t;
       say(`clock-knob-${person.id}`, x, lineAbove(person), "L'heure exacte ? À peu près.", t, { dur: 2.2 });

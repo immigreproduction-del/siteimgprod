@@ -2008,6 +2008,7 @@
       sfx("buzzer", TV[0], TV[1], 0.2);
       if (!oldAsleep(t) || t - tvAt < 60) say("old", TV[0] + TV[2] / 2, TV[1] - 18, pick(AERIAL_LINES, person, t, 8), t + 0.3, { dur: 2.4, color: "#e53c3c" });
     } else if (ground === LAV_ROOF && (body.landSpeed || 0) > 380) {
+      window.KafRecits?.cue("toits","tole",person);
       sfx("thunk", x, y, 0.6);
       burst("dust", x, y - 2, 4, t, { spread: 90, up: 14, area: 18 });
     } else if (TANK.cap.includes(ground)) {
