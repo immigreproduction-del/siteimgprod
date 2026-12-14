@@ -13,6 +13,20 @@
   let linked = false;
   let sent = "";
   let owner = "", sentBook = "";
+  let bookState = "local";
+  function report(state) {
+    if (state === bookState) return;
+    bookState = state;
+    window.WorldCarnet?.refreshSave?.();
+  }
+  function bookStatus(id) {
+    if (!owner || String(id) !== owner) return "local";
+    if (bookState === "failed") return "failed";
+    try {
+      if (JSON.stringify(window.KafCarnetCompte.snapshot(owner).bits) !== sentBook) return "pending";
+    } catch { return "local"; }
+    return bookState;
+  }
 
   const get = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const set = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
@@ -63,15 +77,26 @@
       set(AT_KEY, String(payload.at));
     }
     if (!payload.data && !payload.carnet) return;
-    if (payload.carnet) sentBook = bookText;
+    if (payload.carnet) {
+      sentBook = bookText;
+      report("pending");
+    }
     const body = JSON.stringify(payload);
-    if (leaving && navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: "application/json" }))) return;
+    // Pour le carnet, attendre la réponse même après une réduction de fenêtre.
+    // Un beacon accepté dans la file ne prouve pas que le compte a été mis à jour.
+    if (leaving && !payload.carnet && navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: "application/json" }))) return;
     const retry = () => {
       if (payload.data && sent === text) sent = "";
-      if (payload.carnet && sentBook === bookText) sentBook = "";
+      if (payload.carnet && sentBook === bookText) {
+        sentBook = "";
+        report("failed");
+      }
     };
     fetch(ENDPOINT, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body, keepalive: leaving })
-      .then(response => { if (!response.ok) retry(); }, retry);
+      .then(response => {
+        if (!response.ok) retry();
+        else if (payload.carnet && sentBook === bookText) report("saved");
+      }, retry);
   }
 
   // En arrivant : au plus 2,5 s d'attente, puis on joue avec ce qu'on a.
@@ -91,6 +116,7 @@
           if (window.KafCarnetCompte.restore(save.carnet)) {
             owner = save.carnet.owner;
             sentBook = JSON.stringify(save.carnet.bits);
+            report("saved");
           }
         } catch {}
       }
@@ -107,5 +133,5 @@
     } catch {}
   }
 
-  window.WorldCompte = { sync, push };
+  window.WorldCompte = { sync, push, bookStatus };
 })();

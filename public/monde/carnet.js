@@ -310,8 +310,21 @@
     renderScenes();
     drawTree?.(account);
     panel.querySelector(".wc-places").innerHTML = state.places.map((place) => `<button type="button" class="wc-destination" data-destination="${safe(place.id)}"><span>✦</span>${safe(place.name)}<small>Reprendre la route</small></button>`).join("") || `<p class="wc-empty">Ton premier souvenir attend au bout du chemin.</p>`;
-    panel.querySelector("footer").textContent = `Record sur place : ${Math.floor(state.longStay / 60)} min · Visites nocturnes : ${count(state.stats?.night || 0)} · Sauvegardé sur cet appareil`;
+    refreshSave();
     if (!panel.querySelector(".wc-tabs [aria-selected=true]")) selectView("journal");
+  }
+  function refreshSave(){
+    if(!panel)return;
+    const status=window.WorldCompte?.bookStatus?.(account)||"local";
+    const message={
+      local:"Carnet sur cet appareil",
+      pending:"Découvertes en attente de sauvegarde sur ton compte",
+      saved:"Découvertes sauvegardées sur ton compte",
+      failed:"Découvertes sur cet appareil · nouvel essai automatique",
+    };
+    const footer=panel.querySelector("footer");
+    footer.textContent=`Record sur place · ${Math.floor(state.longStay/60)} min   ·   ${state.stats?.night||0} visites nocturnes   ·   ${message[status]}`;
+    footer.title="Le journal détaillé, les photos, les records et les statistiques précises restent sur cet appareil.";
   }
   function selectView(view) {
     if (!panel) return;
@@ -384,6 +397,7 @@
   }
 
   window.WorldCarnet = {
+    refreshSave,
     titles(id) { return String(id)===account ? BADGES.filter(b=>state.titles.includes(b.id)).map(b=>b.title) : []; },
     // La reprise se fait avant le premier tick. Les instantanés suivants peuvent
     // inclure les découvertes des quinze dernières secondes encore en mémoire.

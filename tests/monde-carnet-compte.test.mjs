@@ -72,6 +72,8 @@ const c=device();
 c.ctx.server={data:{},at:Date.now(),carnet:merged};
 await c.ctx.WorldCompte.sync();
 assert.deepEqual(copy(c.progress()),merged);
+assert.equal(c.ctx.WorldCompte.bookStatus("alice"),"saved");
+assert.equal(c.ctx.WorldCompte.bookStatus("bob"),"local");
 assert.equal(c.posts.length,0);
 const restored=JSON.parse(c.storage.getItem(book+"alice"));
 assert.deepEqual(JSON.parse(c.storage.getItem("kaf-scenes-alice")),{kafville:9,studio:2,coffre:4});
@@ -91,8 +93,11 @@ for(const x of [-1,1.5,2**30,"1",null]) {
 }
 assert.ok(!validCarnet({...merged,bits:[]},"alice"));
 c.storage.setItem("kaf-chaussette-alice","3");
+assert.equal(c.ctx.WorldCompte.bookStatus("alice"),"pending");
 c.ctx.fail=true;c.ctx.WorldCompte.push();await new Promise(r=>setImmediate(r));
+assert.equal(c.ctx.WorldCompte.bookStatus("alice"),"failed");
 c.ctx.fail=false;c.ctx.WorldCompte.push();await new Promise(r=>setImmediate(r));
+assert.equal(c.ctx.WorldCompte.bookStatus("alice"),"saved");
 assert.equal(c.posts.length,2);
 assert.deepEqual(c.posts[0],c.posts[1]);
 const legacy=device({},false);
@@ -100,5 +105,27 @@ legacy.ctx.server={data:{},at:Date.now()};
 await legacy.ctx.WorldCompte.sync();
 assert.equal(legacy.getHeaders[0]["X-Kaf-Carnet"],undefined);
 assert.equal(legacy.posts.length,0);
+assert.equal(legacy.ctx.WorldCompte.bookStatus("alice"),"local");
+// 20 échéances de la sauvegarde existante. Les deux premiers jalons sont
+// regroupés avec la tenue, le dernier est envoyé seul sans réécrire le joueur.
+const trial=device();
+trial.ctx.server={data:{},at:Date.now(),carnet:first};
+await trial.ctx.WorldCompte.sync();
+for(let interval=0;interval<20;interval++){
+  if(interval===2){
+    trial.storage.setItem("monde-look",'{"c":2}');
+    trial.storage.setItem("kaf-scenes-alice",'{"studio":1,"coffre":8}');
+  }
+  if(interval===15)trial.storage.setItem("kaf-scenes-alice",'{"studio":3,"coffre":8}');
+  trial.ctx.WorldCompte.push();
+  await new Promise(resolve=>setImmediate(resolve));
+}
+assert.equal(trial.posts.length,2);
+assert.deepEqual(trial.posts[0].data,{"monde-look":'{"c":2}'});
+assert.ok(trial.posts[0].carnet);
+assert.deepEqual(Object.keys(trial.posts[1]),["carnet"]);
+const added=trial.posts.reduce((sum,post)=>sum+Buffer.byteLength(JSON.stringify(post))-
+  (post.data?Buffer.byteLength(JSON.stringify({data:post.data,at:post.at})):0),0);
+console.log("20 échéances · 1 POST partagé, 1 POST carnet seul, "+added+" octets supplémentaires en JSON.");
 sql.close();
 console.log("Carnet · fusion SQLite des appareils, Noël, isolation, reprise, envoi minimal et compatibilité vérifiés.");
