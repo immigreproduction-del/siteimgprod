@@ -1016,7 +1016,19 @@
     }
   }
 
-  function flames(c, image, t) {
+  // Déplacement d'air à la hauteur du corps, dans le repère de la salle.
+  function draft(crowd,x,y) {
+    if (!Maps.desktop || window.kafMotionReduced) return 0;
+    let force=0;
+    for (const {body:b} of crowd) {
+      if (!b || !b.vx) continue;
+      const dx=(b.x/K-x)/126, dy=(b.y/K-y-32)/92;
+      force+=b.vx*Math.max(0,1-dx*dx-dy*dy)/180;
+    }
+    return clamp(force,-1,1);
+  }
+
+  function flames(c, image, t, crowd) {
     c.save();
     c.globalCompositeOperation = "lighter";
     SCONCES.forEach(([x, y], i) => {
@@ -1028,7 +1040,7 @@
     });
     c.restore();
     SCONCES.forEach(([x, y], i) => {
-      const sway = 2.2 * Math.sin(t * 7.7 + i * 2) + 1 * Math.sin(t * 19 + i);
+      const sway = 11 * draft(crowd,x,y) + 2.2 * Math.sin(t * 7.7 + i * 2) + 1 * Math.sin(t * 19 + i);
       const h = 32 * (0.92 + 0.12 * Math.sin(t * 10.3 + i * 1.3) + 0.05 * Math.sin(t * 23 + i));
       tongue(c, x, y + 2, 11, h, sway, "#ff7a1a", true);
       tongue(c, x, y + 2, 7.5, h * 0.72, sway * 0.8, "#ffc43a");
@@ -1046,7 +1058,8 @@
   }
 
   // Le lustre : ses bougies, sa lueur, un éclat qui fait le tour de la couronne ; secoué, tout s'emballe.
-  function chandelier(c, t) {
+  function chandelier(c, t, crowd) {
+    const gust = draft(crowd,1153,140);
     const shake = Math.max(0, 1 - (t - fx.chandelier) / 2.2);
     c.save();
     c.globalCompositeOperation = "lighter";
@@ -1057,7 +1070,7 @@
     c.fillRect(960, -80, 390, 380);
     c.restore();
     CANDLES.forEach(([x, y], i) => {
-      const sway = 1.2 * Math.sin(t * 8.1 + i * 1.9) + shake * 4 * Math.sin(t * 22 + i);
+      const sway = 6 * gust + 1.2 * Math.sin(t * 8.1 + i * 1.9) + shake * 4 * Math.sin(t * 22 + i);
       const h = 13 * (0.9 + 0.15 * Math.sin(t * 11 + i * 2.3)) * (1 + shake * 0.9);
       tongue(c, x, y, 4, h, sway, "#ff9a2a");
       tongue(c, x, y, 2.4, h * 0.65, sway * 0.7, "#fff1b0");
@@ -1788,8 +1801,8 @@
       doorGlow(c, t);
       windowLight(c, t);
       banners(c, t);
-      flames(c, image, t);
-      chandelier(c, t);
+      flames(c, image, t, crowd);
+      chandelier(c, t, crowd);
       if (Maps.desktop) royalMint(c, t);
       cascade(c, image, t);
       bigCoin(c, image, t);
@@ -1832,6 +1845,10 @@
     stationAt(person) {
       const station = useAt(person);
       return station ? "coffre-" + station.x1 : null;
+    },
+    royalCycle(t) {
+      const age = jackpotAge(t);
+      return { open: inJackpot(t), tension: Math.max(0,1-age/JACKPOT_LONG,1-(JACKPOT_EVERY-age)/3) };
     },
     displayLift(person){
       const i=pans.indexOf(person.body.ground);
