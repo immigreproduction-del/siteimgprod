@@ -104,6 +104,14 @@ module.exports=async function interactions(){
     }
     click(".souvenir-gallery-back");click(".souvenir-close");
   }
-  click("#mondeLogOpen");click("#kafEchanges [data-scope=favorites]");click(".echanges-close");
+  click("#mondeLogOpen");
+  const historyHandle=$("#kafEchangesTitre");
+  check(historyHandle?.getAttribute("role")==="group"&&historyHandle.getAttribute("aria-label").includes("Déplacer"),"Historique déplaçable et accessible au clavier");
+  const archiveBefore=$("#kafEchanges").getBoundingClientRect().left;
+  historyHandle.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
+  const archiveAfter=$("#kafEchanges").getBoundingClientRect().left;
+  const chatPrefs=JSON.parse(localStorage.getItem("kafapp-echanges-v1")||"{}");
+  check(archiveAfter>archiveBefore&&Number.isFinite(chatPrefs.x)&&Number.isFinite(chatPrefs.y),"Position de l’historique mémorisée");
+  click("#kafEchanges [data-scope=favorites]");click(".echanges-close");
   return bodies.length+" silhouettes × 4 poses, 4 profils, audio, cabine privée, validation, épingle, carnet, galerie, filtres, suppression et 3 formats PNG OK";
 };

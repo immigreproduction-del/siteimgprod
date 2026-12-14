@@ -9,7 +9,7 @@
   const isKafApp = () => document.documentElement.classList.contains("kafapp");
   const MAX = 80;
   const state = { lines: [], muted: new Set(), unread: 0, always: false, pinned: false, onName: null, onWhisper: null };
-  const exchanges = { panel: null, mode: "preview", scope: "place", correspondent: "", whispers: [], favorites: [], waiting: 0 };
+  const exchanges = { panel: null, mode: "preview", scope: "place", correspondent: "", whispers: [], favorites: [], waiting: 0, position: null };
   const formatTime = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
   const normalize = (value) => String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr");
   const escapePattern = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -329,11 +329,78 @@
       if (Array.isArray(saved?.favorites)) {
         exchanges.favorites = [...new Set(saved.favorites.filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim().slice(0, 140)))].slice(0, 18);
       }
+      if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) {
+        exchanges.position = { x: Math.max(0, Math.min(1, saved.x)), y: Math.max(0, Math.min(1, saved.y)) };
+      }
     } catch { /* Les réglages restent modifiables pendant la partie. */ }
   }
 
   function saveExchanges() {
-    try { localStorage.setItem(PREFS, JSON.stringify({ mode: exchanges.mode, favorites: exchanges.favorites })); } catch {}
+    try { localStorage.setItem(PREFS, JSON.stringify({ mode: exchanges.mode, favorites: exchanges.favorites, ...(exchanges.position || {}) })); } catch {}
+  }
+
+  function applyArchivePosition() {
+    const panel = exchanges.panel, position = exchanges.position;
+    if (!panel || !position || panel.hidden) return;
+    const parent = panel.offsetParent;
+    if (!parent) return;
+    const maxX = Math.max(0, parent.clientWidth - panel.offsetWidth);
+    const maxY = Math.max(0, parent.clientHeight - panel.offsetHeight);
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+    panel.style.left = `${Math.round(position.x * maxX)}px`;
+    panel.style.top = `${Math.round(position.y * maxY)}px`;
+  }
+
+  function moveArchive(dx, dy, persist = true) {
+    const panel = exchanges.panel;
+    if (!panel || panel.hidden || !panel.offsetParent) return;
+    const parent = panel.offsetParent;
+    const parentRect = parent.getBoundingClientRect(), panelRect = panel.getBoundingClientRect();
+    const maxX = Math.max(0, parent.clientWidth - panel.offsetWidth);
+    const maxY = Math.max(0, parent.clientHeight - panel.offsetHeight);
+    const x = Math.max(0, Math.min(maxX, panelRect.left - parentRect.left + dx));
+    const y = Math.max(0, Math.min(maxY, panelRect.top - parentRect.top + dy));
+    exchanges.position = { x: maxX ? x / maxX : 0, y: maxY ? y / maxY : 0 };
+    applyArchivePosition();
+    if (persist) saveExchanges();
+  }
+
+  function enableArchiveMove(handle) {
+    let drag = null;
+    handle.tabIndex = 0;
+    handle.title = "Déplacer l’historique ; les flèches du clavier le déplacent aussi";
+    handle.setAttribute("role", "group");
+    handle.setAttribute("aria-label", "Déplacer l’historique du tchat");
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || event.target.closest("button,select,input")) return;
+      const box = exchanges.panel.getBoundingClientRect();
+      drag = { x: event.clientX, y: event.clientY, left: box.left, top: box.top };
+      handle.classList.add("is-moving");
+      handle.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+    });
+    handle.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      const box = exchanges.panel.getBoundingClientRect();
+      moveArchive(drag.left + event.clientX - drag.x - box.left, drag.top + event.clientY - drag.y - box.top, false);
+    });
+    const stop = (event) => {
+      if (!drag) return;
+      drag = null;
+      handle.classList.remove("is-moving");
+      saveExchanges();
+    };
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+    handle.addEventListener("keydown", (event) => {
+      const moves = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
+      const delta = moves[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      moveArchive(...delta);
+    });
+    window.addEventListener("resize", applyArchivePosition);
   }
 
   function setMode(mode) {
@@ -495,7 +562,10 @@
     const restore = !open && panel.contains(document.activeElement);
     panel.hidden = !open;
     document.documentElement.classList.toggle("echanges-ouvert", open);
-    if (open) chooseScope(exchanges.scope);
+    if (open) {
+      chooseScope(exchanges.scope);
+      requestAnimationFrame(applyArchivePosition);
+    }
     if (restore) $("#mondeLogOpen").focus();
     sync();
   }
@@ -510,7 +580,7 @@
     panel.hidden = true;
     panel.innerHTML = `
       <header class="echanges-entete">
-        <h2 id="kafEchangesTitre">Tchat</h2>
+        <h2 id="kafEchangesTitre">Tchat <span class="echanges-deplacer" aria-hidden="true">⠿</span></h2>
         <select class="echanges-visibilite" aria-label="Visibilité du tchat" title="Visibilité du tchat">
           <option value="preview">Aperçu discret</option>
           <option value="open">Fil toujours visible</option>
@@ -544,6 +614,7 @@
         <p class="echanges-expression-etat" role="status"></p>
       </div>`;
     list().after(panel);
+    enableArchiveMove(panel.querySelector("#kafEchangesTitre"));
     button.setAttribute("aria-controls", panel.id);
     const pick = (suffix) => panel.querySelector(`.echanges-${suffix}`);
     Object.assign(exchanges, {

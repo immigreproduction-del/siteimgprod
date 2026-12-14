@@ -41,6 +41,18 @@ html.kafapp .echanges-entete h2 {
   font: 800 17px/1.2 var(--app-font, var(--font));
 }
 
+html.kafapp .echanges-entete h2[role="group"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  cursor: grab;
+  touch-action: none;
+}
+
+html.kafapp .echanges-entete h2.is-moving { cursor: grabbing; }
+html.kafapp .echanges-deplacer { color: #d3b9eb; font-size: 19px; line-height: 1; }
+
 html.kafapp .kaf-echanges :is(button:not([class^="monde-"]), input, select) {
   box-sizing: border-box;
   min-height: 31px;
