@@ -34,7 +34,6 @@
     const signal = (s) => game.send({ t: "prop", o: KEY, s });
     const envelope = (type, group = current) => ({ a: type, key: group.key, host: group.host });
     const allowed = (id) => game.near(id);
-    const mePositions = (a, b) => [game.position(a), game.position(b)];
     const stop = (message = "Tu as quitté le groupe.") => {
       if (!current) return;
       signal(envelope("leave"));
@@ -70,7 +69,7 @@
       if (group?.stage !== "lobby" || group.launching || group.host !== game.me() ||
           !game.available() || game.now() >= group.until) return false;
       const members = group.targets.filter((id) => group.agreed.has(id) && allowed(id));
-      if (MODES[group.mode].pair && !game.contact?.(mePositions(group.host, members[0]))) return false;
+      if (MODES[group.mode].pair && !game.contact?.([game.position(group.host), game.position(members[0])])) return false;
       if (!listOk(members) || !signal({ ...envelope("start"), members })) return false;
       set({ ...group, launching: true });
       return true;
@@ -99,7 +98,8 @@
           group.agreed.delete(sender);
           group.declined = new Set([...(group.declined || []), sender]);
           if (group.members) group.members = group.members.filter((id) => id !== sender);
-          set({ ...group });
+          if (group.members?.length === 1 && !group.played) reset("La séance a besoin de deux participants.");
+          else set({ ...group });
         }
       } else if (data.a === "start" && sender === group.host && now < at + COUNT_MS - 300 &&
           (group.stage === "ready" || group.stage === "lobby") && listOk(data.members) &&
@@ -257,7 +257,9 @@
       notice.dataset.stage = group.stage;
       headline = element("h2", info.icon + " " + info.label, notice);
       if (group.stage === "offer") {
-        element("p", game.name(group.host) + " t’invite. " + info.text, notice);
+        const description = game.name(group.host) + " t’invite. " + info.text;
+        if (!keepFocus) message.textContent = description;
+        element("p", description, notice);
         action("Accepter", notice, () => controller.answer(true), true);
         action("Décliner", notice, () => controller.answer(false));
       } else if (group.stage === "lobby") {
@@ -288,7 +290,10 @@
     });
 
     document.addEventListener("keydown", (event) => {
-      if (tools.hidden) return;
+      if (tools.hidden) {
+        if (event.key === "Enter" && notice.contains(event.target)) event.stopImmediatePropagation();
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -375,4 +380,3 @@
 
   window.WorldGroupe = Object.freeze({ create, mount, modes: MODES });
 })();
-

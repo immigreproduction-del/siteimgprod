@@ -57,7 +57,7 @@ assert.equal(cleo.state(), null);
 assert.equal(dora.state(), null);
 bilel.stop();
 deliver();
-assert.deepEqual(shutters.at(-1), ["bilel", "annulée"]);
+assert.deepEqual(shutters.slice(-2), [["bilel", "annulée"], ["alice", "annulée"]]);
 advance(7500);
 
 assert.ok(alice.invite("ola", ["bilel", "cleo"]));
@@ -119,4 +119,3 @@ assert.ok(bilel.receive(expired));
 assert.equal(bilel.state(), null);
 
 console.log("Groupe · accord, refus, départ, horloge commune, poignée de main, concert et expiration vérifiés.");
-
