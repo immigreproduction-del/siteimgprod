@@ -131,6 +131,8 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
       return load(target, map, view.get("fete") || "normal", view.get("heure") || "13");
     };
     const change = async (target, season, hour) => load(target, await here(target), season, hour);
+    const showFilms = target => target.webContents.executeJavaScript('window.WorldCarnet?.open("scenes")');
+    const toggleMotion = target => target.webContents.executeJavaScript('document.querySelector(".app-reduced-motion")?.click()');
     const follow = async () => {
       if (!companion) return openCompanion();
       if (opening) await opening;
@@ -197,12 +199,23 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
           { label: "Fermer cette fenêtre", role: "close" },
         ] },
         { label: "Aller directement à…", submenu: maps.map(([id, label]) => ({ label, click: menuAction(target => travel(target, id)) })) },
+        { label: "Découvrir", submenu: [
+          { id: "visite-bobines", label: "Les bobines de Miette", accelerator: "CmdOrCtrl+Shift+B", click: menuAction(showFilms) },
+          { label: "Alterner animations complètes et réduites", accelerator: "CmdOrCtrl+Shift+M", click: menuAction(toggleMotion) },
+        ] },
         { label: "Affichage", submenu: [{ label: "Plein écran", role: "togglefullscreen" }, { label: "Recharger", role: "reload" }] },
       ]);
       Menu.setApplicationMenu(menu);
       if (!smoke) { win.show(); return; }
       assert.equal(menu.getMenuItemById("visite-compagnon").accelerator, "F7");
       assert.equal(menu.getMenuItemById("visite-suivi").accelerator, "F9");
+      assert.equal(await showFilms(win),true);
+      assert.equal(await run('!!document.querySelector(".wc-film") && !document.querySelector("[data-page=scenes]").hidden'),true);
+      await run('document.querySelector(".wc-close").click()');
+      const reduced=await run("window.kafMotionReduced");
+      await toggleMotion(win);
+      assert.equal(await run("window.kafMotionReduced"),!reduced);
+      await toggleMotion(win);
       const second = await openCompanion();
       await require("./monde-visite-essai.cjs")({ win, second, follow, load });
       assert.equal(await run('!!document.querySelector("#kmGames")'), true);

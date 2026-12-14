@@ -17,7 +17,10 @@ module.exports=async function checkFilms(step){
     check(KafBobines.earned(partial).length===12,"Étape manquante");
     if(step===1){
       window.KafRecits={...original,list:()=>fixture(0)};
-      WorldCarnet.open();q('[data-view="scenes"]').click();
+      q(".km-story-pin").click();
+      check(q(".km-story-film").textContent.includes("Bobines de Miette"),"Indice de la région");
+      q(".km-story-film").click();
+      check(!q('[data-page="scenes"]').hidden,"Ouverture depuis la scène du lieu");
       check(q(".wc-film button").dataset.destination,"Itinéraire");
       check(q(".wc-film small").textContent.includes("0/7"),"Début du film");
       const places=[...document.querySelectorAll(".wc-scene-filter")];

@@ -151,10 +151,20 @@
       tab.onclick=()=>{team=tab===duo;describe();clearTimeout(fold)};
     }
     let scene,team=false,fold,preference="pin";
+    const film=el("button","km-story-film");
+    film.type="button";
+    film.onclick=()=>{unfold(false);window.WorldCarnet?.open("scenes")};
+    note.append(film);
+    let rewardTimer;
     function describe(){
       if(!scene)return;
       const noel=window.WorldFete?.season()==="noel";
       const flags=(scene.mask>>(noel?2:0))&3;
+      const chapter=window.KafBobines?.chapters(window.KafRecits.list(),noel).find(ch=>ch.ids.includes(scene.id));
+      film.hidden=!chapter;
+      if(chapter)film.textContent=chapter.missing.length
+        ?"Bobines de Miette · "+chapter.count+"/"+chapter.ids.length+" ↗"
+        :"Cadre débloqué · "+chapter.title+" ↗";
       $("b",pin).textContent=scene.title;
       $("small",pin).textContent=flags===3?"✓":(flags?1:0)+"/2";
       solo.textContent=(flags&1?"✓ ":"")+"En solo";
@@ -172,8 +182,15 @@
     }
     function announce(item,completed){
       if(!item)return;
+      clearTimeout(rewardTimer);
       scene=item;team=completed==="duo"||(!completed&&Boolean(item.mask&(html.classList.contains("km-winter")?4:1)));
       describe();
+      const flags=(item.mask>>(window.WorldFete?.season()==="noel"?2:0))&3;
+      if(completed&&flags!==3&&!film.hidden&&window.KafBobines.earned(window.KafRecits.list())
+        .some(ch=>ch.winter===(window.WorldFete?.season()==="noel")&&ch.ids.includes(item.id))){
+        $("b",pin).textContent="Cadre photo débloqué !";
+        rewardTimer=setTimeout(()=>{$("b",pin).textContent=scene.title},5200);
+      }
       const auto=preference==="auto"&&html.dataset.kmMode==="classic"&&innerWidth>=860;
       unfold(auto,true);
     }

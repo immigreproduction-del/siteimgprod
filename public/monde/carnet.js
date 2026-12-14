@@ -439,12 +439,16 @@
     // La reprise se fait avant le premier tick. Les instantanés suivants peuvent
     // inclure les découvertes des quinze dernières secondes encore en mémoire.
     progress(owner) { return account === owner ? state : load(owner); },
-    open() {
+    open(view) {
       if (!document.documentElement.classList.contains("kafapp")) return false;
+      if(view==="scenes")selectedSceneRegion=regionFor(currentMapId());
       ensurePanel(); render(); panel.hidden = backdrop.hidden = false;
       panel.scrollTop=0;panel.classList.toggle("wc-winter",window.WorldFete?.season?.()==="noel");
       panel.querySelector(".wc-close").focus();
-      if(newMail){
+      if(view==="scenes"){
+        selectView("scenes");
+        panel.querySelector('[data-view="scenes"]').focus({preventScroll:true});
+      }else if(newMail){
         selectView("souvenirs");
         panel.querySelector('.wc-post nav button[aria-pressed=true]')?.focus({preventScroll:true});
       }
