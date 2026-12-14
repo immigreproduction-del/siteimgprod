@@ -32,3 +32,8 @@ html.kafapp .wc-panel .wc-tabs{position:sticky;top:0;background:#e4cda6;z-index:
   html.kafapp .wc-panel .wc-cover p{margin:4px 0}
   html.kafapp .wc-panel .wc-pages{padding:15px 20px}
 }
+html.kafapp .wc-regions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+html.kafapp .wc-regions span{border:1px dashed #b6a387;color:#755338;border-radius:20px;padding:4px 10px;font-weight:700;font-size:12px}
+html.kafapp .wc-regions .is-found{background:#d1e4ce;color:#245948;border:1px solid #6f9c84}
+html.kafapp .wc-regions .is-found::before{content:"✓ " }
+html.kafapp .wc-pages [data-page=souvenirs]>.wc-destination{margin:0 0 13px;font-size:14px}

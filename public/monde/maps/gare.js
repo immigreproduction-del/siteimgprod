@@ -1696,6 +1696,8 @@
       return;
     }
     if (fresh && once(person, "edge", t, 12)) {
+      if(Maps.desktop&&person.isMe&&train?.to==="armagare"&&train.phase>=T.close&&train.phase<T.close+3&&
+        DOORS.some(x=>Math.abs(x-person.body.x/K)<DOOR_W/2))window.WorldCarnet?.souvenir("retard");
       say(`edge-${person.id}`, person.body.x / K, lineAbove(person), pick(["Attention à la bordure du quai.", "Derrière la bande jaune.", "Le vide, en bas. Noté."], person, t), t, { dur: 2.2 });
     }
   }

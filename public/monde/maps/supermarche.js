@@ -204,6 +204,7 @@
         if (window.WorldMaps.desktop) {
           // La balance du bac de fruits cède : une pomme et une orange roulent vers le client.
           hop("pomme", 1110, 500, t, -28);
+          if(person.isMe)window.WorldCarnet?.souvenir("primeurs");
           hop("orange", 1160, 505, t + 0.16, 20);
           say(`fruit-gag-${person.id}`, 1150, 360, "Un fruit par personne. La pomme n'a pas lu l'affiche.", t, { dur: 2.4, color: "#b9f58b" });
         }

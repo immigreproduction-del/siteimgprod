@@ -3175,6 +3175,21 @@
     let pose = "idle";
     let opened = null;
     let fitting = null, compare = false;
+    const edits=[];
+    let pins=new Set();
+    const pinKey=()=>"kaf-dressing-"+(world.me?.id||"local");
+    const pinId=button=>button.dataset.look+"-"+button.dataset.value;
+    function updatePins(){
+      for(const item of panel.querySelectorAll("button[data-look]"))item.classList.toggle("km-kept",pins.has(pinId(item)));
+      for(const star of panel.querySelectorAll(".km-star")){
+        const selected=star.closest(".monde-look-group").querySelector("button[data-look][aria-pressed=true]");
+        const on=!!selected&&pins.has(pinId(selected));
+        star.textContent=on?"★ Favori":"☆ Ajouter";
+        star.setAttribute("aria-pressed",String(on));
+        star.disabled=!selected||selected.disabled;
+        star.title=selected?(on?"Retirer des favoris • ":"Ajouter aux favoris • ")+selected.title:"Choisis un article";
+      }
+    }
     const model = () => desktop && fitting ? fitting : world.look;
     // Un perso dessiné dans une petite toile (l'aperçu, les tenues rangées), debout, en marche ou en danse.
     const portrait = (target, look, how, now) => {
@@ -3204,12 +3219,18 @@
       portrait(preview, compare ? opened : look, pose, performance.now());
       panel.querySelectorAll("[data-season]").forEach((button) => { button.hidden = Fete?.season() !== button.dataset.season; });
       panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String((look[button.dataset.look] || 0) === Number(button.dataset.value))));
-      $("#mondeLookUndo").disabled = !opened || JSON.stringify(opened) === JSON.stringify(look);
+      $("#mondeLookUndo").disabled = desktop?!edits.length:!opened || JSON.stringify(opened) === JSON.stringify(look);
+      if(desktop)updatePins();
     };
     // Sur ordinateur, les essais restent dans la cabine jusqu’à la validation.
     const wear = (look, confirm = false) => {
       if (desktop && !confirm) {
-        fitting = { ...(window.WorldHabits?.keep?.(look) || look) };
+        const next={ ...(window.WorldHabits?.keep?.(look) || look) };
+        if(JSON.stringify(next)!==JSON.stringify(model())){
+          edits.push({...model()});if(edits.length>48)edits.shift();
+        }
+        fitting=next;
+        if(compare)$("#kmBefore").click();
         render();
         return;
       }
@@ -3225,6 +3246,19 @@
       box.className = "monde-look-group";
       const title = document.createElement("small");
       title.textContent = label;
+      if(desktop){
+        const star=document.createElement("button");
+        star.type="button";star.className="km-star";
+        star.onclick=()=>{
+          const current=box.querySelector("button[data-look][aria-pressed=true]");
+          if(!current||current.disabled)return;
+          const id=pinId(current);
+          if(pins.has(id))pins.delete(id);else pins.add(id);
+          try{localStorage.setItem(pinKey(),JSON.stringify([...pins]))}catch{}
+          updatePins();
+        };
+        title.append(star);
+      }
       box.append(title);
       // Les couleurs sont rangées par nuance (rouge, orange, jaune… jusqu'au rose, puis les gris du clair au foncé),
       // après le choix « Naturel » ou « Origine ». Seul l'affichage change : chaque couleur garde son numéro.
@@ -3366,9 +3400,16 @@
           if (choices.length) look[key] = plain ? 0 : choices[Math.floor(Math.random() * choices.length)];
         }
       }
+      if(desktop&&look.ai)look.bs=0;
       wear(look);
     });
-    $("#mondeLookUndo")?.addEventListener("click", () => { if (opened) wear(opened); });
+    $("#mondeLookUndo")?.addEventListener("click", () => {
+      if(!desktop){if(opened)wear(opened);return}
+      if(!edits.length)return;
+      fitting=edits.pop();
+      if(compare)$("#kmBefore").click();
+      render();
+    });
 
     // Trois tenues rangées sur cet appareil : clic pour la mettre, ＋ pour y ranger le look du moment.
     const OUTFITS_KEY = "monde-tenues";
@@ -3420,6 +3461,10 @@
       controls.className = "km-fitting";
       controls.innerHTML = '<button class="monde-button" type="button" id="kmBefore" aria-pressed="false">Comparer</button><button type="button" class="monde-primary" id="kmWear">Porter cette tenue</button>';
       $("#mondeLookClose").before(controls);
+      const restore=document.createElement("button");
+      restore.className="monde-button";restore.type="button";restore.textContent="Tout rétablir";
+      restore.id="kmResetLook";restore.onclick=()=>wear(opened);controls.prepend(restore);
+      $("#mondeLookUndo").title="Annuler le dernier changement";
       const before = $("#kmBefore");
       before.onclick = () => {
         compare = !compare;
@@ -3443,11 +3488,19 @@
       search.setAttribute("aria-label","Filtrer les articles de la catégorie");
       search.className = "km-filter";
       tools.append(search);
+      const only=document.createElement("button");
+      only.className="km-only";only.type="button";only.textContent="★";
+      only.title="Voir les favoris de la catégorie";only.setAttribute("aria-label",only.title);
+      only.setAttribute("aria-pressed","false");
+      tools.append(only);
+      only.onclick=()=>{only.setAttribute("aria-pressed",String(only.getAttribute("aria-pressed")!=="true"));filter()};
       const filter = () => {
         const normalize = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
         const q = normalize(search.value.trim());
-        for (const item of options.querySelectorAll("[data-look]")) item.classList.toggle("km-miss", !!q && !normalize(item.getAttribute("aria-label")).includes(q));
-        for (const group of options.querySelectorAll(".monde-look-group")) group.classList.toggle("km-miss", !group.querySelector("button:not(.km-miss):not([hidden])"));
+        const pinned=only.getAttribute("aria-pressed")==="true";
+        for (const item of options.querySelectorAll("[data-look]")) item.classList.toggle("km-miss", (pinned&&!pins.has(pinId(item)))||!!q && !normalize(item.getAttribute("aria-label")).includes(q));
+        for (const group of options.querySelectorAll(".monde-look-group")) group.classList.toggle("km-miss", !group.querySelector("button[data-look]:not(.km-miss):not([hidden])"));
+        panel.classList.toggle("km-no-items",!options.querySelector(".monde-look-page:not([hidden]) .monde-look-group:not(.km-miss)"));
       };
       search.addEventListener("input",filter);
       search.addEventListener("keydown",event => { if (event.key !== "Escape") event.stopPropagation(); });
@@ -3458,6 +3511,11 @@
       opened = { ...world.look };
       if (desktop) {
         fitting = { ...opened };
+        edits.length=0;lockWinter();
+        try{pins=new Set(JSON.parse(localStorage.getItem(pinKey())||"[]"))}catch{pins=new Set()}
+        panel.querySelector(".km-only").setAttribute("aria-pressed","false");
+        panel.classList.remove("km-no-items");
+        if(tabs.querySelector('[aria-selected=true][data-season]')?.dataset.season!==Fete?.season()&&tabs.querySelector('[aria-selected=true][data-season]'))show("Perso");
         compare = false;
         $("#kmBefore").textContent = "Comparer";
         $("#kmBefore").setAttribute("aria-pressed","false");

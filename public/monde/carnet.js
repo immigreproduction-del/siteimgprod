@@ -4,7 +4,14 @@
 
   const KEY = "monde-carnet-exploration-v1:";
   const BADGES = [
-    { id: "piano", title: "Mozart du bled", note: "Jouer une note au Studio.", test: s => s.piano },
+    { id: "piano", title: "Premier accord", note: "Jouer une note au Studio.", test: s => s.piano },
+    { id: "melodie", title: "Mozart du bled", note: "Jouer une phrase de six notes au Studio.", test: s => s.secrets?.melodie },
+    { id: "habitue", title: "Encore toi ?", note: "Saluer la grenouille de Kafville trois fois.", test: s => s.secrets?.grenouille>=3 },
+    { id: "vendeur", title: "Employé du mois", note: "Faire rouler les fruits trois fois au supermarché.", test: s => s.secrets?.primeurs>=3 },
+    { id: "retard", title: "Correspondance ratée", note: "Arriver juste après la fermeture des portes à la gare.", test:s=>s.secrets?.retard },
+    { id: "dernier", title: "Dernier client", note: "Rester jusqu’à la fin de la fête du Kafé.", test:s=>s.secrets?.fermeture },
+    { id: "paire", title: "Comme les deux pieds", note: "Réunir la paire de chaussettes de Kafville.", test:s=>s.secrets?.paire },
+    { id: "photographe", title: "Reporter de la Kommu", note: "Réaliser le grand reportage du trophée.", test:s=>s.secrets?.reportage },
     { id: "minuit", title: "Oiseau de nuit", note: "Visiter les Toits à minuit.", test: s => s.minuit },
     { id: "plouf", title: "Comme un poisson", note: "Nager à la plage et à l’oasis.", test: s => s.plage && s.oasis },
     { id: "or", title: "Le contribuable", note: "Trouver le Koffre du Bon Roi.", test: s => s.places.some(p => p.id === "coffre") },
@@ -52,6 +59,7 @@
   let state = fresh();
   let dirty = false;
   let pendingPiano = false;
+  const phrase=[];
   let lastDown = false;
   let lastSavedAt = -Infinity;
   let panel;
@@ -103,6 +111,12 @@
     progress.querySelector("b").textContent = `${percent}%`;
     progress.querySelector("small").textContent = places+" / "+maps.length+" lieux visités";
     const totalVisits = Object.values(state.visits || {}).reduce((sum, value) => sum + Number(value || 0), 0);
+    panel.querySelector(".wc-regions").replaceChildren(...Object.entries(REGIONS).map(([region,ids])=>{
+      const item=document.createElement("span");
+      item.textContent=({ville:"Villes",nature:"Nature",montagne:"Montagne",maison:"Maisons",fete:"Sorties"})[region];
+      item.classList.toggle("is-found",ids.some(id=>state.visits[id]));
+      return item;
+    }));
     panel.querySelector(".wc-stats").innerHTML = [
       [count(totalVisits), "escales", "🧭"], [count(Math.floor(state.distance)), "pas de balade", "👣"],
       [count(beastSet.size), "rencontres", "🐾"], [count(Math.floor((state.stats?.swim || 0) / 60)), "min dans l’eau", "💧"],
@@ -149,6 +163,16 @@
     panel.setAttribute("aria-label", "Carnet d’exploration");
     panel.innerHTML = `<div class="wc-book"><header class="wc-cover"><div class="wc-cover-copy"><small>KAFMONDE · EXPLORATION</small><h2>Mon carnet<br><i>d’aventures</i></h2><p class="wc-count"></p><div class="wc-progress"><span><i></i></span><b>0%</b><small></small></div></div><div class="wc-cover-art" aria-hidden="true"><span>☀</span><i>🏰</i><em>〰〰〰</em></div><button type="button" class="wc-close" aria-label="Fermer le carnet">×</button></header><nav class="wc-tabs" aria-label="Onglets du carnet"><button type="button" data-view="journal" aria-selected="true"><span>01</span>Journal</button><button type="button" data-view="souvenirs"><span>02</span>Souvenirs</button><button type="button" data-view="bestiaire"><span>03</span>Bestiaire</button><button type="button" data-view="secrets"><span>04</span>Secrets</button></nav><div class="wc-spread"><aside class="wc-margin"><span class="wc-stamp">✦</span><p>Chaque détour<br>écrit une page.</p><div class="wc-marginalia">KAFMONDE<br></div></aside><main class="wc-pages"><section data-page="journal"><div class="wc-page-heading"><small>CHAPITRE I · LE CHEMIN</small><h3>Ton voyage</h3><p class="wc-intro">Les traces que tu laisses dans le monde.</p></div><div class="wc-stats"></div><h4>Escales découvertes</h4><div class="wc-places"></div><h4>Badges & petits exploits</h4><ul class="wc-list"></ul></section><section data-page="bestiaire" hidden><div class="wc-page-heading"><small>CHAPITRE II · LES RENCONTRES</small><h3>Le bestiaire</h3><p class="wc-intro">Prends le temps d’observer les habitants discrets.</p></div><div class="wc-beasts"></div></section><section data-page="secrets" hidden><div class="wc-page-heading"><small>CHAPITRE III · LES MYSTÈRES</small><h3>À mots couverts</h3><p class="wc-intro">Les titres secrets se révèlent au fil de tes habitudes.</p></div><ul class="wc-secret-list"></ul><div class="wc-holiday-note"><span>🎄</span><b>Édition des fêtes</b><small>Une visite au chalet pendant Noël réserve une surprise.</small><button type="button" data-destination="chalet">Suivre la piste du chalet ↗</button></div></section><section data-page="souvenirs" hidden><div class="wc-page-heading"><small>CHAPITRE IV · CARTES POSTALES</small><h3>Souvenirs</h3><p class="wc-intro">Tes lieux prennent des couleurs à mesure que tu les explores.</p></div><div class="wc-memories"></div></section></main></div><footer>Un carnet à toi, sauvegardé sur cet appareil.</footer></div>`;
     const art=panel.querySelector(".wc-cover-art");
+    const regionLine=document.createElement("div");regionLine.className="wc-regions";
+    panel.querySelector(".wc-stats").after(regionLine);
+    const photos=document.createElement("button");
+    photos.type="button";photos.className="wc-destination";photos.textContent="Voir mes photos sur cet appareil";
+    photos.onclick=()=>{
+      panel.hidden=backdrop.hidden=true;
+      window.WorldSouvenir.open();
+      document.querySelector(".souvenir-gallery-open")?.click();
+    };
+    panel.querySelector(".wc-memories").before(photos);
     art.innerHTML='<svg viewBox="0 0 220 165" aria-hidden="true"><g stroke="#45273a" stroke-linejoin="round" stroke-width="3"><path d="M5 160Q40 77 103 107Q183 76 220 159Z" fill="#639668"/><path d="M75 132V58H149V132Z" fill="#f7889e"/><path d="M67 59L112 16L157 59Z" fill="#ce365b"/><path d="M89 36L83 11L102 25L111 4L121 23L143 11L134 36Z" fill="#ffd165"/><path d="M43 69H77V130H43ZM146 69H180V130H146Z" fill="#ffd0b6"/><path d="M35 72L59 32L85 72ZM138 72L163 32L187 72Z" fill="#ea4966"/><circle cx="60" cy="33" r="5" fill="#ffe480"/><circle cx="163" cy="33" r="5" fill="#ffe480"/><path d="M93 131V108A18 18 0 0 1 129 108V131Z" fill="#673359"/><path d="M101 131L51 169H145L119 131" fill="#ffda91"/><path d="M55 86H65V101H55ZM157 86H167V101H157Z" fill="#7d4352"/><circle cx="112" cy="74" r="10" fill="#ffe595"/></g></svg>';
     panel.querySelector(".wc-tabs").addEventListener("click", (event) => {
       const button = event.target.closest("button[data-view]");
@@ -185,9 +209,25 @@
       panel.querySelector(".wc-close").focus();
       return true;
     },
-    piano() {
+    souvenir(key){
+      if(!account||!["grenouille","primeurs","retard","fermeture","paire","reportage"].includes(key))return 0;
+      state.secrets[key]=Math.min(999,(Number(state.secrets[key])||0)+1);
+      dirty=true;
+      const changed=unlockBadges();save(true,lastSavedAt);
+      if(changed&&panel&&!panel.hidden)render();
+      return state.secrets[key];
+    },
+    piano(midi) {
       if (!document.documentElement.classList.contains("kafapp")) return;
       if (!account) { pendingPiano = true; return; }
+      if(Number.isFinite(midi)&&!state.secrets.melodie){
+        const now=performance.now();
+        if(phrase.length&&now-phrase.at(-1).time>2400)phrase.length=0;
+        phrase.push({time:now,midi});
+        if(phrase.length>6)phrase.shift();
+        if(phrase.length===6&&now-phrase[0].time>500&&new Set(phrase.map(x=>x.midi)).size>=3)state.secrets.melodie=true;
+      }
+      if(state.piano&&(!state.secrets.melodie||state.titles.includes("melodie")))return;
       state.piano = true;
       dirty = true;
       unlockBadges();
@@ -201,6 +241,7 @@
       if (accountId !== account) {
         save(true, now);
         account = accountId;
+        phrase.length=0;
         lastDown = false;
         state = load(account);
         dirty = false;

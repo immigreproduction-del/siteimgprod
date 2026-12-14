@@ -3214,6 +3214,7 @@
     // La fête : tout le monde danse (même ceux qui étaient assis, ou qui dormaient) ; finie, chacun reprend sa place.
     const feast = partying(t);
     if (party && !feast) {
+      if(window.WorldMaps.desktop&&!firstFrame&&!document.hidden)window.WorldCarnet?.souvenir("fermeture");
       party = null;
       window.WorldSound?.setKafeParty?.(null);
       say("disque", 1390, 140, "La fête est finie.", t, { dur: 2.6, color: "#ffd98a" });

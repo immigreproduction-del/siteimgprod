@@ -21,6 +21,11 @@ module.exports=async function interactions(){
   const original=JSON.stringify(WorldLook.get());
   click("#mondeLookOpen");
   const choice='button[data-look="p"][data-value="2"]';
+  click(choice);click("#mondeLookUndo");
+  check($(choice).getAttribute("aria-pressed")==="false","Annulation individuelle");
+  click(choice);click(".km-star");click(".km-only");
+  check($(choice).classList.contains("km-kept")&&!$(choice).classList.contains("km-miss"),"Favori du dressing");
+  click(".km-only");click("#kmResetLook");
   click(choice);click("#kmBefore");click("#kmBefore");
   check(original===JSON.stringify(WorldLook.get()),"Essai rendu public");
   click("#mondeLookClose");

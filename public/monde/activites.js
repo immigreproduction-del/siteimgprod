@@ -266,7 +266,7 @@
     if(game?.id!=="photo"||!id||api.me()?.id!==game.owner)return;
     game.photos.add(id);
     say("Reportage   •   "+game.photos.size+" / 3");
-    if(game.photos.size===3)finish(3);
+    if(game.photos.size===3){window.WorldCarnet?.souvenir("reportage");finish(3)}
   }
   function build(input){
     api=input;

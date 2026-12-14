@@ -3390,6 +3390,11 @@
         // Pas de son quand elle parle (comme dans frogs.js) : on croirait qu'un joueur vient d'écrire.
         use: (p, t) => {
           frog.say = pick(FROG_LINES, p, t, 5);
+          if(p.isMe&&Maps.desktop){
+            const visits=window.WorldCarnet?.souvenir("grenouille");
+            if(visits===3)frog.say="Encore toi ? Je vais te garder une place sur le nénuphar.";
+            else if(visits>3&&window.WorldFete?.season()==="noel")frog.say="Le bonnet, je le garde. Même pour plonger.";
+          }
           frog.sayUntil = t + 2.4;
         },
       };

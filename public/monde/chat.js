@@ -1,7 +1,7 @@
 /* Le tchat du lieu : les bulles de chacun et ce qui s'y passe (arrivées, départs, gestes, amis), et
-   les chuchotements (que soi seul voit). Sur ordi c'est un tiroir sur le bas de la scène, ouvert quand
-   on écrit ou épinglé par le bouton ; sur téléphone il reste ouvert sous la scène. Un clic sur un
-   pseudo ouvre sa fiche ; sur un chuchotement, on lui répond. */
+   les chuchotements (que soi seul voit). Le fil s'ouvre en écrivant ou par le bouton ; sur téléphone
+   il reste ouvert sous la scène. L'appli de bureau propose aussi un historique filtrable. Un clic
+   sur un pseudo ouvre sa fiche ; sur un chuchotement, on lui répond. */
 (() => {
   "use strict";
 
@@ -150,7 +150,7 @@
     $("#mondeLogOpen").setAttribute("aria-expanded", String(exchanges.panel ? archive : preview));
     if (preview || archive) {
       setUnread(0);
-      if (!archive && wasHidden) box.scrollTop = box.scrollHeight;
+      if (!archive && (wasHidden || !exchanges.panel)) box.scrollTop = box.scrollHeight;
     }
   }
 
@@ -262,10 +262,10 @@
         button.type = "button";
         button.className = "monde-line-action";
         button.textContent = part.action;
-        button.disabled = handledActions.has(part);
+        button.disabled = isKafApp() && handledActions.has(part);
         button.addEventListener("click", () => {
-          if (handledActions.has(part) || part.onClick() !== false) {
-            handledActions.add(part);
+          if ((isKafApp() && handledActions.has(part)) || part.onClick() !== false) {
+            if (isKafApp()) handledActions.add(part);
             button.disabled = true;
           }
         });

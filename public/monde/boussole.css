@@ -204,3 +204,10 @@ html.km .monde-wheel-ring button[data-set][aria-pressed=true]{color:#ffe598;back
   html.km #mondeLook .monde-look-poses button{font-size:11px;padding:2px}
   html.km #mondeLook .monde-look-acts button{font-size:11px}
 }
+html.km #mondeLook .monde-look-group small{display:flex;align-items:center;gap:12px}
+html.km #mondeLook .km-star,html.km #mondeLook .km-only{width:auto;min-width:0;height:24px;padding:2px 6px;font:700 11px var(--app-font);border-radius:9px;color:#ffe29d;background:#533d6a;border:1px solid #9777af}
+html.km #mondeLook .km-only{height:30px;font-size:16px}
+html.km #mondeLook :is(.km-only,.km-star)[aria-pressed=true]{color:#522837;background:#ffca53}
+html.km #mondeLook .km-kept{outline:2px dashed #ffdd7d;outline-offset:1px}
+html.km #mondeLook.km-no-items .monde-look-page:not([hidden])::before{content:"Aucun article trouvé. Retire le filtre ★ ou essaie un autre nom.";font:600 14px/1.6 var(--app-font);color:#e1cce9}
+@media(max-width:1000px){html.km #mondeLook .km-fitting button{padding-inline:7px;font-size:12px}}

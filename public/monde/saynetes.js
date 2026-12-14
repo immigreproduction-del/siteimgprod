@@ -517,6 +517,7 @@
       local(x,y-98+lift,0,1,()=>path("M-7-10H7V0H15L0 15-15 0H-7Z",gold,3));
       if(use){
         page++;try{localStorage.setItem(key,String(page))}catch{}
+        if(page===quest.length)window.WorldCarnet?.souvenir("paire");
         flash(note);window.WorldSound.play("pop");
       }
     }
