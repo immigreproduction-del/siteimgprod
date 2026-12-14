@@ -64,6 +64,7 @@
     screen.holder.classList.add("is-off");
     if (!screen.current) return;
     screen.current = null;
+    screen.hasPicture = false;
     screen.player?.stopVideo?.();
     screen.holder.classList.remove("is-playing", "is-paused");
   }
@@ -253,6 +254,10 @@
           onStateChange: (event) => {
             if (screen !== mine) return;
             noCaptions(event.target);
+            // Conserver l'image d'une vidéo en pause ou qui attend la suite du flux.
+            const state = YT.PlayerState;
+            mine.hasPicture = event.data === state.PLAYING || event.data === state.PAUSED ||
+              (event.data === state.BUFFERING && mine.hasPicture);
             holder.classList.toggle("is-playing", event.data === YT.PlayerState.PLAYING);
             holder.classList.toggle("is-paused", event.data === YT.PlayerState.PAUSED);
           },
@@ -260,6 +265,7 @@
           // Celle choisie par le lieu : il le sait (introuvable, privée, ou refusée hors de YouTube).
           onError: (event) => {
             if (screen !== mine) return;
+            mine.hasPicture = false;
             const id = mine.current;
             const now = playing(clock());
             if (id && now?.video.id === id && now.video.picked) mine.rect.failed?.(id, event.data);
@@ -299,5 +305,6 @@
     },
     // La vidéo tourne vraiment (pas en chargement, ni en pause) : la salle peut danser dessus.
     playing: () => Boolean(screen?.holder.classList.contains("is-playing")),
+    hasPicture: () => Boolean(screen?.hasPicture),
   };
 })();

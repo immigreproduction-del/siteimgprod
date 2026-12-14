@@ -114,7 +114,55 @@
 
   // ---------- Décor fixe ----------
 
+  // Les rideaux de la séance rétro glissent entre les enseignes et l'écran.
+  // Le panorama sous la corniche reste visible même pendant une projection.
+  function marquee(ctx) {
+    ctx.save();
+    const winter = !!window.WorldNoel?.on();
+    const ice = winter ? "#62fee0" : "#71cfff", rose = winter ? "#ff8668" : "#ff69c7";
+    ctx.fillStyle = vertical(ctx, 421, 633, [[0, "#181238"], [.55, winter ? "#22577d" : "#60226f"], [1, "#291234"]]);
+    ctx.fillRect(357, 418, 566, 222);
+    ctx.beginPath(); ctx.arc(640, 554, 103, Math.PI, TAU);
+    ctx.fillStyle = vertical(ctx, 451, 554, [[0, winter ? "#8de1e0" : "#ffc87c"], [1, "#b32372"]]);
+    ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = "#301b58";
+    for (let y = 472; y < 554; y += 9) ctx.fillRect(535, y, 210, 3);
+    ctx.restore();
+    const random = seeded(91);
+    for (let x = 363; x < 914; x += 22) {
+      const top = 546 - Math.abs(640 - x) * .28 + random() * 44;
+      ctx.fillStyle = "#20123b"; ctx.fillRect(x, top, 23, 640 - top);
+      ctx.fillStyle = random() < .5 ? "#fdc37499" : "#64dbff66";
+      for (let y = top + 5; y < 632; y += 10) ctx.fillRect(x + (random() < .5 ? 4 : 11), y, 6, 3);
+    }
+    for (const side of [-1, 1]) {
+      const x = 640 + side * 564, y = side < 0 ? 160 : 188;
+      const color = side < 0 ? rose : ice;
+      ctx.lineWidth = 3; ctx.strokeStyle = "#5f467e";
+      for (const dx of [-38, 38]) {
+        ctx.beginPath(); ctx.moveTo(x + dx, 36); ctx.lineTo(x + dx, y); ctx.stroke();
+      }
+      ctx.fillStyle = "#140c29"; ctx.beginPath(); ctx.roundRect(x-64,y-52,128,104,17);
+      ctx.fill(); ctx.strokeStyle = color; ctx.stroke();
+      for (const dy of [-42,42]) for (let i = -4; i <= 4; i++) {
+        ctx.fillStyle = i % 2 ? "#ffe282" : color;
+        ctx.beginPath(); ctx.arc(x + i * 12, y + dy, 2.4, 0, TAU); ctx.fill();
+      }
+      neonText(ctx, side < 0 ? "KAFBOÎTE" : "KAFBAR", x, y-12, 24, color, color);
+      neonText(ctx, side < 0 ? "♥ !love ♥" : "★ ★ ★", x, y+17, 16, "#fff1bd", color);
+      ctx.strokeStyle = color; ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const px = 640 + side * (95 + 22 * i);
+        ctx.beginPath(); ctx.moveTo(px, 493); ctx.lineTo(px + side * 45, 445);
+        ctx.lineTo(640 + side * 243, 445); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function paintBack(ctx) {
+    if (Maps.desktop) marquee(ctx);
     truss(ctx);
     bezel(ctx);
     exitDoor(ctx);
@@ -122,9 +170,11 @@
     for (const { x } of SPEAKERS) speakerStack(ctx, x);
     booth(ctx);
     bar(ctx);
-    neonText(ctx, "KAFBOÎTE", 208, 120, 44, "#ff6fc4", "#ff2e9a");
-    neonText(ctx, "♥ !love ♥", 208, 168, 20, "#ffd1ea", "#ff4fb0");
-    neonText(ctx, "KAFBAR", 1133, 262, 36, "#62d9ff", "#1aa8ff");
+    if (!Maps.desktop) {
+      neonText(ctx, "KAFBOÎTE", 208, 120, 44, "#ff6fc4", "#ff2e9a");
+      neonText(ctx, "♥ !love ♥", 208, 168, 20, "#ffd1ea", "#ff4fb0");
+      neonText(ctx, "KAFBAR", 1133, 262, 36, "#62d9ff", "#1aa8ff");
+    }
     neonText(ctx, "‹ NOUVELLE KAFBOÎTE", 150, 686, 14, "#ffd1ea", "#ff4fb0");
   }
 
@@ -286,7 +336,141 @@
   let stoolToastAt = -99;
   let stoolsBefore = 0;
 
+  // Face B · une virée en synthwave. Le ciel et la ville restent en mémoire,
+  // seuls la route, la voiture et les flocons changent entre deux images.
+  let highway;
+  const calmShow = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  function clubSky(c, winter) {
+    const sky = c.createLinearGradient(0, 0, 0, 180);
+    sky.addColorStop(0, "#120c41");
+    sky.addColorStop(.5, winter ? "#2253a3" : "#6e269a");
+    sky.addColorStop(.84, winter ? "#34d7ca" : "#fa4588");
+    sky.addColorStop(1, winter ? "#dfffee" : "#ffbc5f");
+    c.fillStyle = sky; c.fillRect(0, 0, 448, 180);
+    for (let i = 0; i < 80; i++) {
+      const x = i * 139 % 448, y = i*i * 13 % 133;
+      c.fillStyle = i % 2 ? "#ffffffae" : "#ffd980";
+      c.fillRect(x, y, 2, 2);
+      if (i % 7 === 0) { c.fillRect(x-2, y, 6, 1); c.fillRect(x, y-3, 1, 7); }
+    }
+    c.save();
+    c.beginPath(); c.arc(224, 124, 66, 0, TAU);
+    c.shadowBlur = 32; c.shadowColor = winter ? "#c0fffb" : "#ff862d";
+    const sun = c.createLinearGradient(0, 73, 0, 170);
+    sun.addColorStop(0, winter ? "#ffffed" : "#fffca6");
+    sun.addColorStop(1, winter ? "#89def9" : "#ff734b");
+    c.fillStyle = sun; c.fill(); c.clip(); c.shadowBlur = 0;
+    for (let y = 103; y < 175; y += 11) {
+      c.fillStyle = sky; c.fillRect(150, y, 150, 2 + (y-100) / 17);
+    }
+    c.restore();
+    // Les fenêtres suivent une trame stable, même lorsque la salle est rechargée.
+    for (const side of [-1, 1]) {
+      c.save(); c.translate(224, 173); c.scale(side, 1);
+      for (let i = 0; i < 17; i++) {
+        const x = 26 + i * 13, h = 3 + x * (.24 + .18 * Math.sin(i*21 + side));
+        c.fillStyle = winter ? "#234182" : "#451978";
+        c.fillRect(x,-h,15,h+1); c.fillRect(x+6,-h-9,2,11);
+        c.fillStyle = winter ? "#b3fff5" : "#ff81ce";
+        c.fillRect(x,-h,15,2);
+        for (let y = 7; y < h; y += 6) c.fillRect(x + (y % 4 ? 3 : 7), y-h, 6, 2);
+      }
+      for (let i = 0; i < 4; i++) {
+        c.save(); c.translate(76+i*44,1); c.scale(.34+i*.31,.34+i*.31);
+        c.fillStyle = "#14113c";
+        c.fillRect(-3,-96,6,96);
+        if (winter) {
+          for (let y = -53; y >= -123; y -= 18) {
+            const w = 28+(y+53)*.21;
+            c.beginPath(); c.moveTo(0,y); c.lineTo(w,y+40); c.lineTo(-w,y+40); c.fill();
+            c.fillStyle = "#c5faff"; c.beginPath(); c.moveTo(0,y); c.lineTo(w*.7,y+28);
+            c.lineTo(1,y+19); c.lineTo(-w*.8,y+30); c.fill(); c.fillStyle = "#14113c";
+          }
+        } else {
+          c.translate(0,-95);
+          for (let j = 0; j < 7; j++) {
+            c.rotate(TAU/7);
+            c.beginPath(); c.moveTo(0,0); c.quadraticCurveTo(22,-31,47,-2);
+            c.quadraticCurveTo(23,-10,0,4); c.fill();
+          }
+        }
+        c.restore();
+      }
+      c.restore();
+    }
+    c.fillStyle = "#1c144d"; c.fillRect(0,173,448,79);
+    for (let i = -10; i <= 10; i++) {
+      c.beginPath(); c.moveTo(224 + i*6,173); c.lineTo(224 + i*94,252);
+      c.strokeStyle = Math.abs(i) === 2 ? "#ffd577" : winter ? "#4cb8f7" : "#cc45cc";
+      c.lineWidth = Math.abs(i) === 2 ? 3 : 1.3; c.stroke();
+    }
+  }
+
+  function retroShow(ctx, t) {
+    if (!Maps.desktop || window.WorldScreen?.hasPicture?.()) return;
+    const winter = !!window.WorldNoel?.on();
+    const calm = window.kafMotionReduced ?? calmShow?.matches;
+    if (!highway || highway.winter !== winter) {
+      const sky = document.createElement("canvas");
+      sky.width = SCREEN.w; sky.height = SCREEN.h;
+      clubSky(sky.getContext("2d"), winter);
+      highway = { sky, winter, canvas: sky.cloneNode() };
+    }
+    const frame = calm ? 0 : Math.floor(t * 24);
+    if (frame !== highway.frame) {
+      highway.frame = frame;
+      const c = highway.canvas.getContext("2d");
+      c.drawImage(highway.sky, 0, 0);
+      cruise(c, frame / 24, winter);
+    }
+    ctx.drawImage(highway.canvas, SCREEN.x, SCREEN.y);
+  }
+
+  function cruise(c, t, winter) {
+    c.fillStyle = winter ? "#81fff7" : "#ff5eca";
+    for (let i = 0; i < 8; i++) {
+      const f = (i + t * 5) % 8 / 8;
+      c.fillRect(0, 173 + f*f*79, 448, .6 + 2*f);
+    }
+    c.save(); c.translate(224 + 24 * Math.sin(t * .93), 218 + Math.sin(t*7));
+    const ink = "#150932", body = winter ? "#e73559" : "#a633e2";
+    c.lineJoin = "round"; c.strokeStyle = ink; c.lineWidth = 3;
+    c.fillStyle = "#66dbff88"; c.beginPath(); c.ellipse(0,15,77,9,0,0,TAU); c.fill();
+    c.fillStyle = ink;
+    for (const x of [-52,36]) c.fillRect(x,0,16,19);
+    if (winter) {
+      for (const x of [-19,1]) {
+        c.fillStyle = x < 0 ? "#ed3654" : "#01988a"; c.fillRect(x,-45,18,16);
+        c.fillStyle = "#ffe078"; c.fillRect(x+7,-47,4,18); c.fillRect(x-2,-44,22,4);
+      }
+    }
+    c.fillStyle = body;
+    c.beginPath(); c.moveTo(-57,10); c.lineTo(-61,-9); c.lineTo(-46,-14);
+    c.lineTo(-31,-31); c.lineTo(31,-31); c.lineTo(46,-14); c.lineTo(61,-9); c.lineTo(57,10);
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = "#29215e"; c.beginPath(); c.moveTo(-39,-14); c.lineTo(-29,-28);
+    c.lineTo(29,-28); c.lineTo(39,-14); c.fill();
+    c.fillStyle = "#85f8ff"; c.fillRect(-31,-24,62,2); c.fillRect(-34,-20,68,2);
+    c.fillStyle = ink; c.fillRect(-57,-6,114,14);
+    for (const side of [-1,1]) {
+      c.fillStyle = "#ff446e";
+      for (let i = 0; i < 3; i++) c.fillRect(side*(29 + i*10)-4,-4,8,7);
+      c.fillStyle = "#fff1bd"; c.fillRect(side*39-14,-3,28,2);
+    }
+    c.fillStyle = "#fff3c3"; c.fillRect(-21,-5,42,12);
+    c.textAlign = "center"; c.font = "900 9px Arial"; c.fillStyle = ink; c.fillText("KAF 85",0,4);
+    c.fillStyle = winter ? "#f7ffff" : "#ff96ff"; c.fillRect(-60,-11,120,3);
+    c.restore();
+    if (winter) for (let i = 0; i < 42; i++) {
+      c.fillStyle = "#ffffffcf"; const r = 1 + i % 3;
+      c.fillRect((i*37 + t*8) % 448, (i*57 + t*(20+r*7)) % 252, r, r);
+    }
+    c.fillStyle = "#18043e23";
+    for (let y = 0; y < 252; y += 4) c.fillRect(0,y,448,1);
+  }
+
   function animate(ctx, t, crowd) {
+    retroShow(ctx, t);
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     const hit = kick(t);
