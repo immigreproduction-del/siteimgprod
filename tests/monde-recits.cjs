@@ -44,5 +44,9 @@ for(const winter of [false,true]){
   start("kafkanap");cue("clap");set(p,484,580,{sit:true});set(q,755,590,{sit:true});finish();
   start("kafkuisine");cue("vent");set(q,780,425,{sit:true});finish();
   start("kafsetup");cue("camera");cue("micro",q);finish();
+  t=14*Math.ceil(t/14)+7;start("plage");set(p,607,553,{swim:true});frame();set(q,800,500,{bounced:1});finish();
+  start("oasis");set(p,610,532,{swim:true,vx:90});set(q,710,532,{swim:true,vx:-90});finish();
+  start("erg");const ball=510+136*Math.sin(t*.42);set(p,ball-55,544,{vx:155});set(q,ball+55,544);finish();
+  start("sahara");const sign=740+144*Math.sin(t*.27);set(q,sign+45,530);for(let i=0;i<8;i++){set(p,sign-92+i*14,535,{vx:140});frame()}finish();
   console.log(winter?"Noël":"Classique",rec.list().length,"lieux enregistrés");
 }

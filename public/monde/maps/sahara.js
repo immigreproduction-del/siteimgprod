@@ -728,6 +728,7 @@
 
   Maps.define({
     id: "sahara",
+    sceneFloor: groundY,
     name: "Le Sahara",
     art: { decor: "/assets/monde/sahara/sahara.webp?v=1" },
     spawn: { x: 60, y: groundY(60) - 2 },

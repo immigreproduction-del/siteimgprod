@@ -3396,6 +3396,7 @@
 
   Maps.define({
     id: "erg",
+    sceneFloor: gy,
     name: "Le Grand Erg",
     art: { decor: "/assets/monde/erg/erg.webp?v=1" },
     spawn: { x: P(150), y: gy(P(150)) - 2 },
