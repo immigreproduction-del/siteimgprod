@@ -201,7 +201,10 @@
       return null;
     }
     if (body.ground === loftPlug) return (t, p, mine) => mine && setProp("garland", !state.garland, true);
-    if (body.ground === stand && x >= 830 && x <= 912) return (t, p, mine) => mine && setProp("lampR", !state.lampR, true);
+    if (body.ground === stand && x >= 830 && x <= 912) return (t, p, mine) => {
+      window.KafRecits?.cue("qg", "lampe", p);
+      if (mine) setProp("lampR", !state.lampR, true);
+    };
     if (body.ground === booksL || body.ground === booksR) return (t, p) => {
       sfx("papier", x, body.y - 40, 0.5);
       notes.say(`book-${p.id}`, x, body.y - 96, BOOKS[seeded(p, BOOKS.length)], t, { dur: 3 });
@@ -706,6 +709,7 @@
 
   Maps.define({
     id: "qg",
+    sceneLights: () => ({ curtain: state.curtain, lantern: state.lampR, left: state.lampL, bulbs: state.garland }),
     // Les persos à l'échelle de la pièce (un peu plus grands que dehors).
     depth: () => SIZE,
     name: "Le QG de la Kommu",
