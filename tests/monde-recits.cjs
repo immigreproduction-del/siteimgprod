@@ -36,5 +36,13 @@ for(const winter of [false,true]){
   start("gare");cue("cloche");gesture(p,0);gesture(q,7);finish();
   start("supermarche");cue("primeurs");frame();cue("caddies",q);finish();
   start("kafe");cue("micro");frame();gesture(q,3);finish();
+  start("plateau");set(p,498,441,{landed:1});frame();set(p,580,441);set(q,677,441);cue("regie",null,{votes:[1,1]});finish();
+  for(const id of ["boite","vieilleboite"]){start(id);set(p,588,624,{dance:true});set(q,687,624,{dance:true});finish()}
+  start("oubliettes");cue("levier",p,q);finish();
+  start("egouts");cue("bain",null,430);cue("vanne",p,q);finish();
+  start("trone");set(p,592,512);set(q,792,512);gesture(p,7);gesture(q,7);finish();
+  start("kafkanap");cue("clap");set(p,484,580,{sit:true});set(q,755,590,{sit:true});finish();
+  start("kafkuisine");cue("vent");set(q,780,425,{sit:true});finish();
+  start("kafsetup");cue("camera");cue("micro",q);finish();
   console.log(winter?"Noël":"Classique",rec.list().length,"lieux enregistrés");
 }

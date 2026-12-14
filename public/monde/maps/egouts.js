@@ -1753,6 +1753,7 @@
     forgot: ["On t'a oublié. Ici.", "Recraché par la cascade.", "Bienvenue en bas."],
   };
   function turnValve(i, person, t, crowd = []) {
+    window.KafRecits?.cue("egouts","vanne",person,crowd.find(p=>p!==person&&p.body.ground===tubDeck));
     turned[i] = t;
     const v = VALVES[i];
     sfx("creak", v.x, v.y, 0.8);
@@ -2060,6 +2061,7 @@
         }
         if (crowd.some((p) => p.body.ground === tubDeck)) {
           const tub = tubAt(t);
+    window.KafRecits?.cue("egouts","bain",null,P(tub.x));
           drawPiece(c, bitsOf.tubFront, tub.x - 500, tub.y, tub.tilt);
         }
         beams(c, t);

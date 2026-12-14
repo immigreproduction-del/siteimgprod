@@ -636,12 +636,12 @@
       },
       sit: (person, surface) => {
         if (bulbSeats.includes(surface)) toggleBulb(t);
-        else if (surface === webcamSeat) startLive(t);
+        else if (surface === webcamSeat) {startLive(t);window.KafRecits?.cue("kafsetup","camera",person)}
         else if (statueSeats.includes(surface)) statueSpeaks(t);
         else if (padSeats.includes(surface)) rumble(t);
         else if (surface === mouseSeat) click(t);
         else if (surface === handleSeat) pressHandle(t);
-        else if (micSeats.includes(surface)) testMic(t);
+        else if (micSeats.includes(surface)) {testMic(t);window.KafRecits?.cue("kafsetup","micro",person)}
         else if (surface === discoSeat) startDisco(t);
         else if (surface === eldenSeat) findGrace(t);
         else if (surface === switchSeat) flipSwitch(t);

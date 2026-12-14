@@ -1253,6 +1253,7 @@
         // Quelqu'un purge sa minute : le levier ne bouge pas.
         if (jailBusy(t)) return note("lever", P(LEVER.x), P(FLOOR - 120), "VERROUILLÉ", t, { big: true, color: "#ff8a8a", dur: 1.4 });
         door.at = t;
+        window.KafRecits?.cue("oubliettes","levier",p,crowd.find(q=>q!==p&&SWINGS.some(s=>s.seat===q.body.ground)));
         sfx("clong", DOOR.way, 600, 0.55);
         note("lever", P(LEVER.x), P(FLOOR - 120), "CLAC !", t, { big: true, color: "#ffd23e", dur: 1.4 });
         if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - LEVER.x) < 170).length > 1) {

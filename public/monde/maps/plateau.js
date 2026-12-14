@@ -669,6 +669,12 @@
     tick(t, now, crowd);
     const phase = phaseAt(t);
     gameMusic(now, phase);
+    if(window.KafRecits){
+      // Ne transmettre au décor les choix qu'après leur révélation à l'écran.
+      const shown=phase.kind==="reveal"&&phase.k>=QUIZ.show;
+      const votes=shown ? quiz.game.p.map((id,i)=>quiz.answers[i]?.[phase.i]).filter(v=>Number.isInteger(v)&&v>=0&&v<4) : [];
+      window.KafRecits.cue("plateau","regie",null,{left:phase.kind==="lobby"?phase.left:null,votes});
+    }
     screen(ctx, t, now, phase);
     onAir(ctx, t, now);
     audience(ctx, t, now, crowd);

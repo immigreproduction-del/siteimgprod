@@ -204,6 +204,7 @@
     if (person) Object.assign(clapper, { id: person.id, at: t });
     if (t - clap.at < 0.8) return;
     clap.at = t;
+    window.KafRecits?.cue("kafkanap","clap",person);
     clap.sounded = false;
   }
 

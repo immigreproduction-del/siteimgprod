@@ -437,7 +437,11 @@
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     watch(crowd, {
-      down: (person) => useAt(person.body)?.(t),
+      down: (person) => {
+        const use=useAt(person.body);
+        use?.(t);
+        if(use===toggleFan&&t<fan.until)window.KafRecits?.cue("kafkuisine","vent",person);
+      },
       bounce: (person) => {
         const body = person.body;
         if (body.x >= pedal.x1 - 8 && body.x <= pedal.x2 + 8 && body.y > 540) {
