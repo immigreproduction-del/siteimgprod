@@ -45,6 +45,10 @@ Le dépôt du site est parti de `c312a4e`, qui inclut `de579d6` et le retrait du
 | 686a5ca, 0a25b8d | Sapin illustré, guidage, export de la carte de vœux et vérification des titres de Noël |
 | 0e9150e | Indices des 28 titres et affichage facultatif sur la fiche du joueur |
 | a9cf2b7 | Conservation des deux carnets hors ligne entre les visites |
+| 2e7ec9f, a23cd01 | Écrans musicaux et trois décors dans l’Appartakaf |
+| bbc2906, 9e1616c | Tournée postale, 12 lettres, vérification des six trajets dans les deux saisons |
+| fd9666f, 2d9a7d3 | Marmottes du Sommet, éclairage de Noël et compagnons du courrier |
+| ad5f24a, 8a8a73e | Mouvements réduits, simulation de cinq heures et reprise du carnet |
 
 Avant de reprendre, consulter `git status --short --branch` et `git log -5 --oneline` dans chaque dépôt. Le lanceur est un dépôt distinct, branche `codex/kafmonde-ecrans`, commit `028f430`. Son installeur Windows local est dans `dist/preview-1.7.0`. L’exécutable ouvre toujours le site hébergé. La visite ci-dessus permet de voir le jeu de la branche avant publication.
 
@@ -65,6 +69,8 @@ node tests/monde-audio.mjs
 node tests/monde-carnet.test.cjs
 node tests/monde-carnet-compte.test.mjs
 node tests/monde-recits.cjs
+node tests/monde-poste-terrain.mjs
+node tests/monde-endurance.mjs
 $env:KAF_VISITE = "essai"
 node tests/visite-kafmonde.cjs
 Remove-Item Env:KAF_VISITE
@@ -81,6 +87,10 @@ $env:KAF_VIEWS = 'kafville:noel:20:1280'
 $env:KAF_SAPIN = '1'
 Start-Process -FilePath $electron -ArgumentList 'tests/monde-bureau.cjs' -Wait -WindowStyle Hidden -PassThru
 Remove-Item Env:KAF_SAPIN
+$env:KAF_VIEWS = 'kafville:normal:13:1280,kafville:noel:20:1280'
+$env:KAF_POSTE = '1'
+Start-Process -FilePath $electron -ArgumentList 'tests/monde-bureau.cjs' -Wait -WindowStyle Hidden -PassThru
+Remove-Item Env:KAF_POSTE
 Remove-Item Env:KAF_VIEWS
 ```
 

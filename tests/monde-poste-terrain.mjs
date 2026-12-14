@@ -57,4 +57,3 @@ for (const [seasonIndex, season] of ["normal", "noel"].entries()) {
 }
 env.WorldFete.choose("normal");
 console.log("Douze livraisons atteintes et ramassées depuis les points d’arrivée.");
-
