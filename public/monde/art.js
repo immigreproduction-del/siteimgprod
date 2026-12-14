@@ -3221,7 +3221,11 @@
     // Le corps : l'œuf, ou la silhouette du perso (son dégradé, son contour, son reflet et ses détails).
     paintSkin(ctx, look, cx, cy, BODY_W, BODY_H, color, emote === 6, time);
     // Le haut d'hiver (habits.js) : sous la bouche, jusqu'en bas du corps ; de dos, sans fermeture.
-    Parts?.coat?.(ctx, ps, { clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso"), x: cx + look1 * 0.4, y: cy + BODY_H * rig.neckY, w: BODY_W * rig.neckW, f: back ? null : cx + look1 * 0.9, zip: !back, sag: back ? 1 : 3, y1: cy + BODY_H * (gris ? 0.46 : 0.5), u: gris ? 1.1 : 1.35, sw: BODY_W * (gris ? 0.3 : 0.44), su: gris ? 0.82 : 0.84, pan: 7, roll: 1.2 });
+    // Le haut d'un vêtement (habits.js) : juste sous la bouche (sous la tête pour le Petit gris), pour qu'il habille le
+    // corps et ne soit pas une bande écrasée tout en bas. Au milieu, l'encolure passe à y + sag / 2.
+    const coatSag = back ? 1 : 3;
+    const coatTop = gris ? cy + BODY_H * 0.1 : lay.mouthY + BODY_H * 0.075;
+    Parts?.coat?.(ctx, ps, { clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso"), x: cx + look1 * 0.4, y: coatTop - coatSag * 0.5, w: BODY_W * rig.neckW, f: back ? null : cx + look1 * 0.9, zip: !back, sag: coatSag, y1: cy + BODY_H * (gris ? 0.46 : 0.5), u: gris ? 1.1 : 1.35, sw: BODY_W * (gris ? 0.3 : 0.44), su: gris ? 0.82 : 0.84, pan: 7, roll: 1.2 });
 
     if (back) {
       Parts?.back(ctx, ps, head, color);
