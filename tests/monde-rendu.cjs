@@ -10,7 +10,7 @@ const index=fs.readFileSync(path.join(root,"monde/index.html"),"utf8");
 const files=Array.from(index.matchAll(/<script src="(\/monde\/[^"?]+\.js)\?v=/g),m=>m[1]);
 const scripts=files.slice(0,files.indexOf("/monde/screen.js")).concat("/monde/fete.js","/monde/noel-deco.js","/monde/noel.js","/monde/escales.js","/monde/souvenir.js","/monde/plan.js","/monde/carnet.js");
 scripts.push("/monde/compagnie.js");
-async function render(night){
+async function render(night,exercise){
   const Original=Date;
   const winter=location.search.includes("fete=noel");
   const instant=Original.UTC(2026,winter?11:8,winter?14:7,night?22:12);
@@ -26,6 +26,16 @@ async function render(night){
   canvas.width=1280;canvas.height=720;
   const ctx=canvas.getContext("2d");
   const errors=[],timings=[];
+  if(exercise){
+    // Même scénario que le banc Node, cette fois avec Path2D, le vrai canevas et les profils du terrain.
+    localStorage.removeItem("kaf-scenes-a");
+    const verify={equal(actual,expected,details){
+      if(actual!==expected)throw new Error((details||"Récits")+" • "+actual+" au lieu de "+expected);
+    }};
+    try{exercise(window,ctx,winter,verify)}
+    catch(error){errors.push("Récits "+error.stack.slice(0,460))}
+    ctx.reset();
+  }
   WorldPlan.build({mapId:()=>"plage",hereCount:()=>1,total:()=>2,counts:()=>({studio:1}),friends:()=>[{map:"studio",name:"Test"}],refreshFriends:async()=>{}});
   WorldPlan.open();
   document.querySelector('#mondePlanBody [data-map="studio"]').click();
@@ -194,7 +204,8 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
       wc.session.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(base)&&!d.url.startsWith("data:")&&!d.url.startsWith("blob:")}));
       wc.on("console-message",(d)=>{if(d.level==="error"){console.error(d.message);failed=true}});
       await win.loadURL(base+"?appli&fete="+season+"&heure="+(name==="crepuscule"&&season==="noel"?16.9:hour)+(quiet?"&quiet":""));
-      const {image,errors,timings,light}=await wc.executeJavaScript("("+render.toString()+")("+night+")");
+      const exercise=name==="jour"?require("./monde-recits.cjs").toString():"null";
+      const {image,errors,timings,light}=await wc.executeJavaScript("("+render.toString()+")("+night+","+exercise+")");
       fs.writeFileSync(path.join(out,season+"-"+name+".jpg"),Buffer.from(image.split(",")[1],"base64"));
       fs.writeFileSync(path.join(out,season+"-"+name+".json"),JSON.stringify({season,name,light,errors,drawMs:Object.fromEntries(timings)},null,2));
       console.log(light,timings.length,errors,timings.sort((a,b)=>b[1]-a[1]).slice(0,3));

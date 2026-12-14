@@ -6,7 +6,7 @@ const noOp=()=>{};
 const pen=new Proxy({createLinearGradient:()=>({addColorStop:noOp}),createRadialGradient:()=>({addColorStop:noOp})},{
   get:(o,k)=>k in o?o[k]:(...args)=>{for(const n of args)if(typeof n==="number")assert(Number.isFinite(n),"Coordonnée invalide "+k)}
 });
-for(const winter of [false,true]){
+if(require.main===module)for(const winter of [false,true]){
   const storage=new Map();
   const env={console,Path2D:class{},WorldMaps:{desktop:true},WorldFete:{season:()=>winter?"noel":"normal"},
     WorldSky:{state:()=>({light:winter?.1:1})},WorldPhysics:{KEY:{up:1,down:2}},
@@ -14,14 +14,19 @@ for(const winter of [false,true]){
   env.window=env;vm.createContext(env);
   for(const name of ["recits.js",...fs.readdirSync(dir).filter(f=>/^recits-.*\.js$/.test(f)),"saynetes.js"])
     vm.runInContext(fs.readFileSync(path.join(dir,name),"utf8"),env,{filename:name});
+  exercise(env,pen,winter,assert);
+}
+module.exports=exercise;
+
+function exercise(env,pen,winter,assert){
   const rec=env.KafRecits;
   let map,t=700000*600+245,p,q;
-  const person=id=>({id,player:true,isMe:id==="a",look:{},anim:{},body:{x:12,y:600,vx:0,vy:0,ground:{solid:true},landed:0,bounced:0}});
+  const person=id=>({id,player:true,isMe:id==="a",look:{},anim:{turn:1,walk:0,breath:1,climb:0,still:0},bubbles:[],offsetX:0,offsetY:0,body:{d:1,time:10,x:12,y:600,vx:0,vy:0,ground:{solid:true},landed:0,bounced:0}});
   function frame(dt=.1){t+=dt;env.KafScenes.draw(pen,map,t,[p,q],false,p)}
   function set(a,x,y,body={}){Object.assign(a.body,{x,y},body)}
   function gesture(a,g){a.gesture={g,at:t*1000,until:t*1000+1200}}
   function cue(key,a=p,value){rec.cue(map.id,key,a,value)}
-  function start(id){map={id,displayLift:()=>0};p=person("a");q=person("b");frame()}
+  function start(id){map={id,displayLift:()=>0,sceneFloor:env.WorldMaps[id]?.sceneFloor,wind:env.WorldMaps[id]?.wind};p=person("a");q=person("b");frame()}
   function finish(){
     for(let i=0;i<101;i++)frame(.08);
     const record=rec.list().find(r=>r.id===map.id);
@@ -33,6 +38,7 @@ for(const winter of [false,true]){
   start("foret");set(p,600,524);frame();frame(2.2);set(p,399,420,{bounced:1});frame();set(q,464,469,{bounced:1});finish();
   start("qg");cue("rideau");frame();cue("lampe",q);finish();
   start("toits");cue("tole");frame();cue("tole",q);finish();
+  if(env.KafLine)t=env.KafLine.next("gare",t).at+1;
   start("gare");cue("cloche");gesture(p,0);gesture(q,7);finish();
   start("supermarche");cue("primeurs");frame();cue("caddies",q);finish();
   start("kafe");cue("micro");frame();gesture(q,3);finish();
@@ -62,6 +68,7 @@ for(const winter of [false,true]){
   start("sommet");set(p,510,282);set(q,465,280);cue("vue");gesture(p,7);frame();gesture(q,0);finish();
   assert.equal(rec.list().length,34);
   const finds=new Set();
+  const previous=env.WorldCarnet;
   env.WorldCarnet={object:key=>finds.add(key)};
   for(let i=0;i<7;i++){
     const slot=(1200003+i)*1020;
@@ -69,6 +76,7 @@ for(const winter of [false,true]){
     assert.equal(env.KafAgenda.rareAt(slot+485),null);
     t=slot+390;start(env.KafAgenda.rareAt(t).id);frame();frame(2);
   }
+  env.WorldCarnet=previous;
   assert.equal(finds.size,7);
   console.log(winter?"Noël":"Classique",rec.list().length,"lieux enregistrés");
 }
