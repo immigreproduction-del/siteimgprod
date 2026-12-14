@@ -309,17 +309,22 @@
   }
 
   // Le mirage : très loin au-dessus de l'horizon, un kebab géant et la nappe d'eau qui n'existe pas, qui
-  // tremblent dans la chaleur. Il est derrière le décor (on le voit dans le ciel), seulement le jour, et
+  // tremblent dans la chaleur. Sur PC, leurs contours pâlissent au clair de lune. Il est derrière le décor et
   // s'efface quand on s'en approche : un mirage, c'est à chacun le sien (il suit ma position à moi).
   const MIRAGE = { x: 1505, y: 424, s: 3.2 };
+  const mirageReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let mirageSeen = 1;
   let mirageArt = null;
   function mirage(ctx, t) {
     const light = window.WorldSky?.state?.().light ?? 1;
+    const still = Maps.desktop && (window.kafMotionReduced ?? mirageReduced?.matches);
+    const phase = still ? 0 : t;
+    const night = Maps.desktop ? (1 - smooth(0.13, 0.6, light)) * .42 : 0;
+    const breadth = Maps.desktop ? 1.33 : 1;
     const me = lastCrowd.find((p) => p.isMe);
     const far = me ? smooth(280, 650, Math.abs(me.body.x / K - MIRAGE.x)) : 1;
-    mirageSeen += (far - mirageSeen) * 0.04;
-    const alpha = smooth(0.5, 0.85, light) * mirageSeen;
+    mirageSeen = still ? far : mirageSeen + (far - mirageSeen) * 0.04;
+    const alpha = (smooth(0.5, 0.85, light) + night) * mirageSeen;
     if (alpha < 0.02) return;
     if (!mirageArt) mirageArt = buildMirage();
     const { canvas, w, h } = mirageArt;
@@ -329,18 +334,21 @@
     const shake = 1.6 + (1 - mirageSeen) * 5;
     onImage(ctx, (c) => {
       c.save();
-      c.globalAlpha = alpha * 0.5;
+      c.translate(MIRAGE.x, MIRAGE.y);
+      c.scale(breadth, breadth);
+      c.translate(-MIRAGE.x, -MIRAGE.y);
+      c.globalAlpha = alpha * (Maps.desktop ? .62 : .5);
       const rows = Math.ceil(h / 3);
       for (let i = 0; i < rows; i += 1) {
         const y = i * 3;
-        const dx = Math.sin(y * 0.33 + t * 4.2) * shake + Math.sin(y * 0.07 - t * 1.3) * shake * 0.6;
+        const dx = Math.sin(y * 0.33 + phase * 4.2) * shake + Math.sin(y * 0.07 - phase * 1.3) * shake * 0.6;
         c.drawImage(canvas, 0, (y / h) * canvas.height, canvas.width, (3 / h) * canvas.height, left + dx, top + y, w, 3.2);
       }
       // Son reflet dans la fausse nappe d'eau, à l'envers et plus flou.
       c.globalAlpha = alpha * 0.2;
       for (let i = 0; i < 6; i += 1) {
         const y = i * 3;
-        const dx = Math.sin(y * 0.5 + t * 5) * shake * 1.6;
+        const dx = Math.sin(y * 0.5 + phase * 5) * shake * 1.6;
         c.save();
         c.translate(0, MIRAGE.y + 4 + y);
         c.scale(1, -1);
@@ -352,7 +360,7 @@
       c.lineCap = "round";
       for (let i = 0; i < 9; i += 1) {
         const y = MIRAGE.y + 2 + (i % 3) * 5;
-        const x = MIRAGE.x - 70 + ((i * 37 + t * (8 + (i % 4) * 3)) % 140);
+        const x = MIRAGE.x - 70 + ((i * 37 + phase * (8 + (i % 4) * 3)) % 140);
         const len = 10 + ((i * 13) % 14);
         c.strokeStyle = i % 2 ? "rgba(255, 255, 255, .85)" : "rgba(170, 225, 255, .9)";
         c.lineWidth = 1.6;
@@ -360,6 +368,17 @@
         c.moveTo(x - len / 2, y);
         c.lineTo(x + len / 2, y);
         c.stroke();
+      }
+      if (Maps.desktop) {
+        c.globalAlpha = alpha * .5;
+        c.strokeStyle = night > .15 ? "#bee3f4" : "#fae5d0";
+        for (let i = 0; i < 3; i++) {
+          const x = MIRAGE.x + 8 * Math.sin(phase * 1.7 + i);
+          const y = MIRAGE.y + 2 + i * 5;
+          c.beginPath();
+          c.ellipse(x, y, 37 + i * 13, 3.5 + i * 1.2, 0, .13, 2.92);
+          c.stroke();
+        }
       }
       c.restore();
     });

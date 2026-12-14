@@ -253,18 +253,21 @@
   // ---------- Le mirage au-dessus de l'horizon ----------
 
   const HORIZON = [258, 304];
+  const mirageReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   function mirage(ctx, t) {
     const image = decor();
     if (!image) return;
     const day = window.WorldSky?.state?.().light ?? 1;
-    if (day < 0.4) return;
+    if (day < 0.4 && !Maps.desktop) return;
     const s = (image.naturalWidth || image.width) / W;
     const calm = 1 - 0.6 * gustAt(W / 2, t);
+    const still = Maps.desktop && (window.kafMotionReduced ?? mirageReduced?.matches);
+    const phase = still ? 0 : t;
     ctx.save();
     ctx.globalAlpha = 0.8 * smooth(0.4, 0.8, day);
     for (let y = HORIZON[0]; y < HORIZON[1]; y += 2) {
       const k = Math.sin(((y - HORIZON[0]) / (HORIZON[1] - HORIZON[0])) * Math.PI);
-      const dx = Math.sin(y * 0.55 + t * 3.1) * 1.8 * k * calm + Math.sin(y * 0.17 - t * 1.3) * 1.1 * k;
+      const dx = Math.sin(y * 0.55 + phase * 3.1) * 1.8 * k * calm + Math.sin(y * 0.17 - phase * 1.3) * 1.1 * k;
       ctx.drawImage(image, 0, y * s, image.width, 2 * s, dx, y, W, 2);
     }
     // Une nappe qui brille, comme de l'eau, qui se déplace lentement le long de l'horizon.
@@ -280,6 +283,29 @@
     ctx.translate(-mx, -296);
     ctx.fillRect(mx - 160, 136, 320, 320);
     ctx.restore();
+    ctx.restore();
+    if (Maps.desktop) distantSheets(ctx, phase, day, calm);
+  }
+
+  function distantSheets(ctx, t, day, calm) {
+    ctx.save();
+    ctx.lineCap = "round";
+    const tint = day > .5 ? "255, 227, 181" : "187, 200, 245";
+    for (const [seed, x, y, width] of [[1, 508, 288, 185], [2, 783, 300, 103], [3, 1128, 291, 130]]) {
+      const wave = Math.sin(t * .58 + seed * 2);
+      for (let i = 0; i < 6; i++) {
+        const step = i / 5;
+        const left = x - width * (.55 + step * .22) + wave * 13 + 19 * Math.sin(i * 2.1);
+        const right = x + width * (.54 + step * .14) + wave * 11;
+        const yy = y + i * 3.1;
+        ctx.strokeStyle = `rgba(${tint}, ${calm * (.32 - step * .18)})`;
+        ctx.lineWidth = 1.9 - step * .6;
+        ctx.beginPath();
+        ctx.moveTo(left, yy);
+        ctx.bezierCurveTo(x - 44, yy - 3.5, x + 17, yy + 2.7 + wave, right, yy - 2);
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   }
 
