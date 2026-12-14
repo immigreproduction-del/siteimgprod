@@ -78,6 +78,7 @@ async function render(night){
         ctx.reset();ctx.drawImage(layers[0],0,0);map.animateSky?.(ctx,t);
         ctx.drawImage(layers[1],0,0);map.animate?.(ctx,t,crowd);
         WorldNoel.back(ctx,t,performance.now(),map.id,map,crowd);
+        KafScenes.draw(ctx,map,t,crowd,false);
         ctx.drawImage(layers[2],0,0);map.animateFront?.(ctx,t,crowd);
         if(!map.indoor){
           WorldSky.veil(ctx,typeof map.ownNight==="function"?map.ownNight():map.ownNight);

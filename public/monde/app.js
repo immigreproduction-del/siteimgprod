@@ -2229,6 +2229,7 @@
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
+    if (desktop) window.KafScenes?.draw(ctx,world.map,crowd.t,crowd,world.lite);
     drawDust(ctx, now);
     danceFloor(ctx, crowd, danceClock);
 
