@@ -135,30 +135,126 @@
     });
   }
 
-  function oppositeExpedition(f,a){
-    const t=sceneTime(f);
-    a.local(964,385,0,1,()=>{
-      a.path("M-116 26-87 5-62 7-42-9-24-7 11-27 53 5 65-1 116 25 86 37 17 47-42 46Z",
-        a.winter?"#56578b":"#768abd",2,a.winter?"#515688":"#6577ad");
-      a.path("M-116 26-87 5-62 7-42-9-24-7 11-27 53 5 65-1 116 25 66 19 53 16 31 16 8 0-9 12-24 5-40 9-63 17-92 15Z",
-        a.winter?"#acbbd8":"#ffdcdd",0);
-      a.path("M-15 17 4 25-8 39-41 38ZM45 20 68 27 48 36 29 36Z",
-        a.winter?"#3e4c78":"#697eaf",0);
-    });
-    a.local(988,345,0,1,()=>{
-      a.line(0,-95,0,8,4,a.winter?"#bab2cc":"#503b58");
-      // Le motif de saison reste stable tandis que le tissu prend le vent.
-      a.local(1,-69,0,1,()=>{
-        a.c.scale(.88+.12*cos(t*2.7),1);
-        a.path("M0-24Q24-32 58-19L44-4 59 12Q25 1 0 11Z",
-          a.winter?"#9c395d":"#bf515d",2.4);
-        if(a.winter){
-          a.path("M27-22 37-6H32L41 6H14L21-7H17Z","#a7d7b4",1.2);
-          a.gleam(26,-22,4);
-        }else a.path("M13 1 24-16 32-4 39-13 48 3Z","#ffe2a9",1.2);
+  // La crête est déjà peinte sur le rocher du virage. Les pattes restent
+  // posées sur son manteau neigeux, même lorsque la marmotte se redresse.
+  function marmot(a,x,y,size,t,wave,scarf){
+    const fur="#ba6844",honey="#fba75d",cream="#ffe3a2";
+    a.shadow(x-2,y,18*size);
+    a.local(x,y,0,size,()=>{
+      a.path("M7-5C15-14 17-17 21-14Q27-4 9-2Z","#82443a",1.9);
+      a.path("M13-7Q19-17 21-12L20-10Z",honey,0);
+      a.oval(-1,-13,13,13,fur,2);
+      a.oval(-4,-12,8,10,cream);
+      for(const d of [-1,1])a.oval(d*7-1,-2,6,3,"#874032",1.8);
+      // La patte tourne autour de l'épaule, la moufle suit le même mouvement.
+      a.local(-10,-16,-.98+wave*(.36+.30*sin(t*8)),1,()=>{
+        a.line(0,0,0,-13,10);
+        a.line(0,0,0,-13,6.6,fur);
+        a.path("M-4-10Q-9-13-7-19Q-6-25 0-23Q4-22 4-17Q10-18 5-11Z",scarf,2);
+        a.line(-4,-10,4,-11,3,cream);
       });
+      a.local(0,-20-sin(t*3)*.65,.08*wave*sin(t*4),1,()=>{
+        a.path("M-12-4Q-4 0 12-4L13 2Q5 6-12 3Z",scarf,2);
+        a.path("M2 4Q-3 10-10 9L-8 15Q3 14 7 3Z",scarf,1.7);
+        a.line(-8,10,-7,14,2,cream);
+        for(const d of [-1,1]){
+          a.dot(d*11,-19,5.5,fur,2);
+          a.dot(d*11,-19,2.7,"#75332e");
+        }
+        a.path("M-15-13C-15-28 11-27 14-14Q21-1 0-1Q-21-1-15-13Z",fur,2);
+        a.path("M-13-13Q-10-24 6-20Q14-17 12-8L7-8Q3-14-2-9Q-6-15-13-10Z",honey,0);
+        a.oval(-4,-7,10,6,cream);
+        for(const dx of [-10,2]){
+          if(a.loop(t,4)>3.84)a.line(dx-1.6,-14,dx+1.6,-14,1.8);
+          else{
+            a.oval(dx,-14,2.1,3,a.ink);
+            a.dot(dx-.5,-15,.8,"white");
+          }
+        }
+        a.oval(-5,-10,3.8,2.4,a.ink);
+        a.path("M-9-7Q-5-3 0-7",null,1.5);
+        a.path("M-7-5H-3V-2H-7Z","white",.9);
+        if(a.winter)a.hat(0,-22,.84,"#ed334d");
+      });
+      a.oval(10,-12,5,6,scarf,1.8,a.ink,.6);
+      a.path("M-15 0Q-10-3-7 0L1-1 6 1Q1 3-15 0Z","#e4efff",0);
     });
   }
+
+  function summitFlag(a,t){
+    // Même fanion d'or que dans la longue-vue, dans le vent du cairn.
+    a.local(978,398,0,1,()=>{
+      a.shadow(-4,0,10);
+      a.line(0,0,0,-86,4.2);
+      a.line(.3,0,.3,-86,1.9,"#f8ac61");
+      a.local(0,-82,0,1,()=>{
+        a.c.transform(.96+.04*cos(t*4),.065*sin(t*5),0,1,0,0);
+        a.path("M0 0C-17-6-26 8-47 7Q-31 16-18 19L0 22Z","#ffcb35",1.8);
+        a.path("M-44 8Q-28 10-20 6L-23 13Q-13 9-1 15V21Q-25 18-44 8Z","#f18034",0);
+        a.path("M-38 9Q-29 9-22 6M-17 4Q-11 0-4 2",null,1.6,"#fff9a6");
+        if(a.winter)a.path("M-11 2L-6 10H-8L-4 16H-18L-14 10H-16Z","#198674",1.2);
+        else a.path("M-21 15L-15 8-12 11-8 5-3 16Z","#fff8d5",1.2);
+      });
+      a.line(-2,-81,2,-81,2,a.cream);
+      a.line(-2,-61,2,-61,2,a.cream);
+      a.dot(0,-86,3.3,a.gold,1.5);
+      if(a.winter){
+        a.halo(0,-86,24,"#ffcc6aae");
+        a.path("M0-95L3-89 9-89 4-84 5-78 0-81-6-78-5-84-9-89-3-89Z","#ffdf6b",1.2);
+        a.gleam(0,-87,5+sin(t*3));
+        a.path("M-1-56C10-45-10-45 0-34S-6-18 0-10",null,1.5,"#11675b");
+        for(const [x,y,tint] of [[2,-51,"#ff786b"],[-2,-40,"#9dffe2"],[3,-28,"#ffe987"],[-1,-16,"#ff786b"]]){
+          a.halo(x,y,9,tint+"bd");
+          a.dot(x,y,2.3,tint,1);
+          a.dot(x+.5,y-.5,1,"white");
+        }
+      }
+      a.path("M-9 1Q-5-5 0-2Q4-3 7 0Q4 3-9 1Z","#fcf6ff",.8,"#a4a8e8");
+    });
+  }
+
+  function oppositeExpedition(f,a){
+    const t=sceneTime(f),duo=f.age("duo"),reply=Math.min(duo,f.age("solo"));
+    const wave=reply<7||f.quiet?1:.5+.5*cos(t*1.3);
+    if(a.winter&&a.light<.6)a.halo(929,377,63,"#ffc87975");
+    summitFlag(a,t);
+    // À deux, deux petites têtes dépassent à tour de rôle de la congère.
+    if(duo<8)for(const d of [-1,1]){
+      const phase=duo-(d+1)*.28;
+      const rise=f.quiet?1:a.smooth(phase*2.6)*a.smooth((7.4-phase)*2.6);
+      if(!rise)continue;
+      a.local(936+d*28,d<0?396:390,0,1,()=>{
+        a.c.beginPath();a.c.rect(-21,-35,42,36);a.c.clip();
+        marmot(a,0,31*(1-rise),.55,t+d*.23,1,d<0?"#fa586c":"#62daff");
+      });
+    }
+    marmot(a,936,387,.86,t,wave,a.winter?"#3eedd0":"#f34448");
+    // La bougie de la lettre de Noël, à l'abri du vent derrière sa vitre.
+    if(a.winter){
+      a.local(899,409,0,1,()=>{
+        a.shadow(0,0,9);
+        a.oval(0,-18,3.5,4,null,1.6);
+        a.path("M-6-13H6L5 0H-5Z","#fc8046",2);
+        a.path("M-8-13L-3-18H3L8-13Z","#dc3a4b",1.6);
+        a.line(-6,0,6,0,3);
+        a.line(0,-3,0,-6,4,a.cream);
+        a.halo(0,-8,29+2*sin(5*t),"#ffb036e0");
+        a.oval(0,-9,2,3,"#fffddd",0,a.ink,sin(7*t)*.3);
+      });
+    }
+    if(reply>=7)return;
+    // Le salut revient jusqu'à l'oculaire, puis le ciel redevient libre.
+    const count=duo<8?9:5;
+    for(let i=0;i<count;i++){
+      const u=i/(count-1),x=912-362*u,y=340-107*u-61*sin(PI*u);
+      const flash=f.quiet?1:clamp(1-abs(reply-.4-u*2.3)*1.6);
+      if(flash>0){
+        a.halo(x,y,18*flash,"#ffcd76a0");
+        a.gleam(x,y,flash*(i%2?7:11));
+      }
+    }
+  }
+
   register("pistes","Les vacances de Marcel","Patiente sur le quai jusqu’au passage d’un siège.","Pendant que l’un embarque, l’autre attend le siège suivant sur le quai.",(f,a)=>{
     const chair=f.map.sceneChair?.(f.t);
     const queue=f.near(390,428,154,40);
@@ -351,20 +447,5 @@
       f.mark("salut",v.p);
     }
     oppositeExpedition(f,a);
-    if(f.quiet)return;
-    const {t,age}=f,k=age("solo"),g=age("duo");
-    const sky=sin(t*.54);
-    for(const side of [-1,1])a.oval(924+side*(75+sky*32),349,96,19,"#fff4ef50");
-    const n=g<8?2:0;
-    for(let i=-n;i<=n;i++){
-      const x=915+i*29,y=325+abs(i)*7;
-      a.runner(x,y,.59,i>0?-1:1,i%2?a.gold:a.rose,()=>{
-        if(a.winter)a.hat(0,-39,.8,a.cyan);
-        if(i===0)a.flag(0,-28+(k<7?12*sin(t*6):0),1.68,-1);
-      },0);
-    }
-    if(g<8){
-      for(let i=0;i<7;i++)a.gleam(798+i*39,255-21*sin(i*.49),4+3*sin(t*3+i));
-    }
   },true);
 })();
