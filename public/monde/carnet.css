@@ -33,7 +33,9 @@ html.kafapp .wc-scene-modes ul{display:grid;gap:5px;margin:0;padding:0;list-styl
 html.kafapp .wc-scene-modes li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:0 5px;padding:5px 6px;border:1px solid #e6d9c2;border-radius:6px;background:#fffaf0;color:#826b4b}
 html.kafapp .wc-scene-modes li>span{grid-row:span 2;color:#b29c7b}
 html.kafapp .wc-scene-modes li b{font:700 10px var(--app-font,"Segoe UI",sans-serif)}
-html.kafapp .wc-scene-modes li small{overflow:hidden;color:#a38b67;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+html.kafapp .wc-scene-modes li small{color:#634a30;font:500 11px/1.4 var(--app-font,"Segoe UI",sans-serif);white-space:normal;overflow-wrap:anywhere}
+html.kafapp .wc-scene-card .wc-bauble{padding:7px 8px 0;color:#764826;font:700 12px Georgia,serif}
+html.kafapp .wc-scene-card.wc-scene-holiday .wc-bauble{color:#28546c}
 html.kafapp .wc-scene-modes li.is-done{border-color:#b3c9a4;background:#edf4e6;color:#315d3c}
 html.kafapp .wc-scene-modes li.is-done>span{color:#42774c}
 html.kafapp .wc-scene-card.wc-scene-holiday{border-color:#9db7c7;background:#f2f7fa}

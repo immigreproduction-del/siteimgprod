@@ -76,7 +76,18 @@ module.exports=async function interactions(){
   check(!$("#mondeFriends").hidden&&!$("#mondeMissions").hidden,"Fenêtre épinglée");
   click("#mondeFriends .km-pin");click("#mondeFriendsClose");click("#mondeMissionsClose");
   click("#kmBook");click(".wc-tabs [data-view=souvenirs]");
-  check(all(".wc-memory").length===34,"Nombre de cartes postales");click(".wc-close");
+  check(all(".wc-memory").length===34,"Nombre de cartes postales");
+  click(".wc-tabs [data-view=scenes]");
+  const stories=new Set();
+  for(let i=0;i<all(".wc-scene-filter").length;i++){
+    all(".wc-scene-filter")[i].click();
+    for(const card of all(".wc-scene-card")){
+      check(card.querySelectorAll("li").length===4&&card.querySelector(".wc-bauble"),"Carnet incomplet");
+      stories.add(card.querySelector("button[data-destination]").dataset.destination);
+    }
+  }
+  check(stories.size===34,"Lieux manquants dans le carnet des scènes");
+  click(".wc-close");
   for(const [index,width,height] of [[0,2560,1440],[1,1440,2560],[2,2048,2048]]){
     click("#kmPhoto");await wait(200);
     all(".souvenir-formats button")[index].click();

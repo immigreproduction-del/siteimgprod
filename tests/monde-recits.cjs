@@ -67,6 +67,7 @@ function exercise(env,pen,winter,assert){
   start("lac");set(p,350,618,{ground:{ice:true},vx:152});frame();set(p,335,618,{vx:-110});frame();map.sceneFishing=()=>true;finish();
   start("sommet");set(p,510,282);set(q,465,280);cue("vue");gesture(p,7);frame();gesture(q,0);finish();
   assert.equal(rec.list().length,34);
+  assert.equal(new Set(rec.list().map(r=>r.ornament).filter(Boolean)).size,34);
   const finds=new Set();
   const previous=env.WorldCarnet;
   env.WorldCarnet={object:key=>finds.add(key)};
