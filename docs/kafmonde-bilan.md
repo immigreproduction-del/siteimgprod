@@ -1,6 +1,6 @@
 # Kafmonde 2D · Guide des 34 lieux
 
-**Version de bureau du 14 décembre 2026.** La branche `codex/kafmonde-metamorphose` part de `c312a4e`, après la première refonte et le retrait du bandeau continu. Les illustrations d’origine servent toujours de décor. Les changements les plus visibles au repos concernent l’interface et la lumière. Une partie du travail se voit en mouvement, en déclenchant une action ou à l’heure d’un spectacle.
+**Version de bureau du 15 décembre 2026.** La branche `codex/kafmonde-metamorphose` part de `c312a4e`, après la première refonte et le retrait du bandeau continu. Les illustrations d’origine servent toujours de décor. Les changements les plus visibles au repos concernent l’interface et la lumière. Une partie du travail se voit en mouvement, en déclenchant une action ou à l’heure d’un spectacle.
 
 [Commandes et tests de reprise](kafmonde-metamorphose.md) · [Plan et fiches d’intention](kafmonde-engagements.md)
 
@@ -11,6 +11,16 @@
 3. Rebondir sur le cochon-bouée et regarder le ponton. Appuyer sur **F7** pour faire venir un autre joueur. Alterner les rebonds. Le carnet, onglet **Scènes**, distingue les deux réussites. À Noël, la première réussite d’un lieu donne sa décoration.
 4. Essayer le Koffre. Pendant que le premier joueur actionne la grande pièce avec ↓, placer le second sur la balance. Le menu de visite donne accès aux lieux de départ. **F9** permet au second de rejoindre le premier. Le télésiège se prend à la station ou au pied des pistes.
 5. Ouvrir **M** pour suivre un itinéraire, **E** pour les gestes et **F8** pour profiter du décor. Inviter l’autre joueur à une photo et accepter dans sa fenêtre. Exporter le PNG avant de fermer la visite.
+
+## Les bobines de Miette
+
+Dans la visite, ouvre **Découvrir → Les bobines de Miette** avec **Ctrl + Maj + B**. En jeu, clique sur le titre de la scène sous le nom du lieu, puis sur le bouton de la bobine. Le livre s’ouvre sur ta région.
+
+1. Rejoins un lieu indiqué, puis réussis la scène en solo ou à plusieurs. L’ordre est libre. Les réussites déjà inscrites dans ton carnet comptent aussi.
+2. Termine les lieux de la région pour découvrir la suite de l’histoire. Clique sur **Essayer le cadre photo** pour ouvrir l’appareil avec le cadre de la région. Il reste disponible dans le sélecteur pour tous tes clichés.
+3. Rassemble les sept bobines pour lire le générique. Les sept versions de Noël ont leurs propres fins et leurs cadres enneigés. Tu peux porter les quatorze cadres d’une saison à l’autre.
+
+Les bobines utilisent les découvertes du carnet. Elles n’ajoutent aucun achat ni envoi réseau. Si les personnages restent immobiles, vérifie **Réglages → Affichage → Réduire les animations**. La visite permet également d’alterner les deux modes avec **Ctrl + Maj + M**.
 
 ## La tournée de Noël
 
@@ -39,6 +49,11 @@ Les six lettres classiques débloquent l’avion miniature. Les six lettres de N
 
 ## À regarder en mouvement
 
+- Dans les Oubliettes, Miette garde la clé au-dessus de la cellule. Aux Égouts, observe les manomètres quand tu tournes une vanne. Dans la salle du trône, suis le courrier sur la galerie.
+- Au QG, tire le rideau. Sur les Toits, atterris sur la tôle du supermarché, puis va au rayon des fruits. Au Kafé, attends le passage du service ou prends le micro.
+- Sur la plage, guette la raie sous la surface. Dans le désert, compare le sens de la manche à air, les vêtements et les grains de sable. À Armadillo, suis le chapeau du Saloon et surveille le départ du train à la gare.
+- Sur les pistes, regarde les fanions et les traces pendant les rafales. Au Chalet, lance une fondue à deux. Sur le Lac, fais demi-tour sur la glace.
+
 - À la Kafboîte, fais danser le vinyle sur l’écran libre. Dans la Vieille Boîte, suis une voiture sous les néons ou entre les sapins. Les séquences d’attente laissent place à la vidéo, y compris en pause.
 - Dans l’Appartakaf, retrouve le cinéma à bobines, la pâtisserie et le plateau spatial. Les trois installations s’appuient sur les photos d’origine et changent avec la saison.
 - Au Sommet, utilise la longue-vue puis salue la marmotte. À deux, ses voisines se montrent. À Noël, repère la lanterne et le mât illuminé.
@@ -54,8 +69,8 @@ Les six lettres classiques débloquent l’avion miniature. Les six lettres de N
 | 2 · Fenêtres | Sac compartimenté, répertoire d’amis, missions, podium, fiches de défis, réglages, pads, essayage, profil, carnet et historique. Les panneaux compatibles se déplacent et gardent leur position. Les amis peuvent rester épinglés. |
 | 3 · Atlas | Bâtiments miniatures, affluence, amis, éclairages, train et remontées en mouvement. Une destination choisie affiche le trajet et guide la marche. |
 | 4 · Lieux | Six fichiers de récits couvrent les 34 lieux du tableau ci-dessous. L’indice sous le nom du lieu permet de choisir entre solo et groupe. |
-| 5 · Lumière | Ombres et éclairages du sol, sources de lumière et effets de premier plan, avec ajustements selon le moment et le lieu. |
-| 6 · Météo | Vent dans le désert, pluie et ruissellements, orage, réactions des personnages et neige saisonnière. |
+| 5 · Lumière | Ombres, lampes, reflets colorés sur les silhouettes visibles et éclairages du premier plan selon l’heure. |
+| 6 · Météo | Rafales sur les mèches, écharpes et bonnets longs, pluie, reflets sur le sol jusqu’à 55 secondes après l’averse, orage et neige saisonnière. Les reflets sont réservés au rendu complet. |
 | 7 · Noël | Variantes des scènes, quatre sapins, tournée des cadeaux, apparences d’hiver, sapin interactif, 34 décorations illustrées et carte de vœux exportable. |
 | 8 · Personnages | Accélération, inertie visuelle, saut, réception, sortie de l’eau, regard et réactions aux intempéries. Les contrôles et les collisions restent ceux du jeu. |
 | 9 · Dressing | Cabine privée, aperçu des dix silhouettes, rotation par glissement, poses, favoris, retour en arrière et validation. Vues de face et de dos en 2D. |
@@ -70,7 +85,7 @@ Les six lettres classiques débloquent l’avion miniature. Les six lettres de N
 | 18 · Activités | Pêche, mélodie, glisse, plongeon, mémoire, pesée, cache-cache, objets perdus, parcours des toits et reportage. Les records sont locaux. Aucun gain supplémentaire de Kafpoints. |
 | 19 · Electron | Notifications, compagnon, préférences et raccourcis. Le lanceur Windows 1.7.0 gère le choix du moniteur, la déconnexion d’un écran et le retour de veille. |
 | 20 · Performances | Quatre profils, mise en cache des cartes et contrôle du temps de dessin. Les animations communes s’appuient sur les informations déjà disponibles. Voir les limites des mesures ci-dessous. |
-| 21 · Surprises | Une piste traverse plusieurs lieux, les visites répétées débloquent des distinctions et les rencontres rares laissent des souvenirs. |
+| 21 · Surprises | Les sept bobines de Miette relient les 34 scènes, avec 14 cadres photo. Une autre piste traverse plusieurs lieux, les visites répétées débloquent des distinctions et les rencontres rares laissent des souvenirs. |
 
 ## Déclencher les scènes
 
@@ -81,9 +96,9 @@ Les consignes correspondent au texte des 34 récits programmés. Elles priment p
 | Kafville | La tournée de Kafky | Rebondis sur le cochon-bouée. Suis la vague jusqu’au ponton. | À deux, alternez les rebonds avant que la vague ne s’éteigne. | Le grelot du ponton |
 | Forêt | Les yeux dans le feuillage | Reste immobile deux secondes sur le tronc au-dessus du ruisseau. | Rebondissez à deux sur les champignons en moins de trois secondes. | La plume du solstice |
 | QG | Le théâtre du hublot | Actionne le rideau à gauche du hublot avec ↓. | L’un joue avec la lanterne et l’autre tire le rideau dans les six secondes. | La lune du hublot |
-| Toits | Le grand séchage | Atterris sur la tôle au-dessus de la laverie. | Un partenaire doit retomber sur le toit avant que la chaussette ne touche la benne. | La chaussette du facteur |
+| Toits | Le grand séchage | Atterris de haut sur la tôle au-dessus du supermarché. | Un partenaire doit retomber sur le toit avant que la chaussette ne touche la benne. | La chaussette du facteur |
 | Gare de Kafville | Le passager en retard | Sonne la cloche du quai pour rappeler le voyageur. | À deux, saluez le train ou asseyez-vous au départ pour la photo. | Le billet de minuit |
-| Supermarché | La fuite des oranges | Appuie sur ↓ au rayon des fruits. | Un second joueur secoue les chariots à droite pendant la fuite. | La clémentine givrée |
+| Supermarché | La fuite des oranges | Saute sur le bac de fruits ou assieds-toi sur son bord. | À deux, l’un saute sur le bac et l’autre se pose sur les chariots à droite. | La clémentine givrée |
 | Kafé | Le service impossible | Prends le micro de la scène du Kafé. | Pendant la prestation, un autre joueur applaudit pour faire saluer la barista. | La tasse de cannelle |
 | Studio Immigré | La session du canapé | Joue six notes de suite au piano. La lumière remonte vers le canapé. | Un autre joueur peut répondre sur les pads ou applaudir juste après la phrase. | Le disque du réveillon |
 | Plateau | Retour d’antenne | Saute sur le buzzer pour rejoindre le quiz. | Répondez à plusieurs. La caméra attend la révélation avant de cadrer les pupitres. | L’étoile du générique |
@@ -121,7 +136,9 @@ Les consignes correspondent au texte des 34 récits programmés. Elles priment p
 - Une simulation de cinq heures échantillonne une seconde de jeu à chaque étape et enchaîne 600 visites. Elle vérifie la limite des 240 entrées du journal, la conservation des 12 lettres au redémarrage et la reprise sur un second appareil simulé. Le temps GPU, la mémoire sur cinq heures réelles et la connexion à distance restent à mesurer.
 - La visite de contrôle exécute deux fenêtres du client avec deux profils séparés, un déplacement, une danse, un geste consenti et une photo partagée. Un relais local remplace le serveur. Les refus, départs, expirations et le séquencement de groupe sont aussi testés en mémoire.
 - Les tests du client couvrent dix jeux, dix silhouettes en quatre poses, les panneaux jusqu’à 560 × 420, les quatre profils de rendu, le mixage, le carnet et les trois formats de photo. Les quatre paquets d’hiver ont été ouverts et leurs doublons refusés en local.
-- Le comparateur externe regroupe 272 vues des cartes à 1 280 × 720, 21 détails et huit planches. Comparer les 34 lieux dans les deux saisons avec la version de départ, la passe précédant le sapin interactif (`4414ebe`) ou celle précédant le courrier (`3ca63c7`). Les 301 images et les commandes ont été vérifiées à 320 et 1 280 pixels de large. Les vêtements de la copie de Claude ont été essayés séparément avec `KAF_CLOTHES`. La visite standard et les dernières captures utilisent les fichiers de la branche.
+- Le comparateur externe présente 340 vues des 34 cartes en classique et à Noël, 25 détails et huit planches. La version actuelle se compare à la version de départ, à la passe précédant le sapin interactif (`4414ebe`), à celle précédant le courrier (`3ca63c7`) ou à celle précédant les finitions de Miette (`ab10a10`). Les 373 images du comparateur et ses commandes ont été vérifiées à 320 et 1 280 pixels de large. Les doudounes ajustées de Claude font désormais partie de la branche.
+- Les sept bobines couvrent les 34 scènes sans doublon. Le test du carnet vérifie les quatorze cadres distincts, la progression partielle, le cumul des deux saisons, la sélection depuis le lieu et l’ouverture de l’appareil. Les tests de lumière vérifient les reflets, leur disparition, l’absence de pluie à Noël et les masques de nuit à trois échelles.
+- Le cache des tracés des scènes conserve au maximum 2 048 formes. Sur huit lieux et 7 200 images simulées par saison, le test a compté 304 créations supplémentaires en classique et 354 à Noël après les tests de récits. Avant correction, la plage seule créait 1 200 tracés en 600 images après chauffe.
 - Les contrôles du sapin couvrent les 34 illustrations, la navigation au clavier, le guidage, l’export dès la première décoration, les doublons et les titres à sept et 34 objets. Les deux profils de la visite ont été testés avec une restauration après effacement du stockage temporaire et un dernier gain au moment de fermer.
 - Les cinq tests de placement du lanceur Windows sont passés. La configuration multimoniteur et la reprise ont été simulées. Il reste à essayer un réveil sur deux écrans physiques et macOS.
 
@@ -137,49 +154,49 @@ Pour les vrais comptes, la branche modifie localement `functions/api/monde-save.
 
 Les essais SQLite vérifient la fusion de deux appareils, les doublons, l’isolation des comptes et la reprise après une erreur. Sur 20 échéances simulées de 30 secondes, trois découvertes ajoutent 162 octets de JSON, un envoi partagé avec le personnage et une requête supplémentaire. La lecture du carnet passe par la requête de connexion existante et ajoute une lecture en base. Ces mesures locales ne chiffrent ni la facture Cloudflare ni la latence en ligne. Aucune publication, aucune migration sur les données réelles et aucun changement du relais en ligne n’ont été effectués.
 
-## Temps de dessin des décors avant la tournée postale
+## Temps de dessin des décors au 15 décembre
 
-Cette comparaison correspond au point de reprise `3ca63c7`. Les 272 situations ont aussi été rejouées avec la poste et les nouveaux décors. Les temps ci-dessous conservent la paire de mesures consécutives d’origine.
+Mesure de la copie de départ et de la branche après la limitation du cache dans `883cd23`. Les scènes animées ajoutent un coût de dessin. Les effets les plus coûteux, notamment les reflets des flaques, disparaissent en mode léger.
 
-Deux exécutions consécutives du banc `tests/monde-rendu.cjs` sous Windows ont comparé le dossier `public` de la copie locale de départ et celui de cette branche. Définir `KAF_REFERENCE` avec le chemin absolu du premier dossier pour mesurer la référence, puis retirer cette variable pour relancer le banc complet.
+Le banc `tests/monde-rendu.cjs` sous Windows compare le dossier `public` de la copie locale de départ et celui de cette branche. Définir `KAF_REFERENCE` avec le chemin absolu du premier dossier pour mesurer la référence, puis retirer cette variable pour relancer le banc complet.
 
 Pour chaque lieu, le tableau donne la moyenne en millisecondes par image sur huit situations. Chaque saison passe par le jour, le crépuscule, la nuit et le mode de mouvement réduit. Chaque valeur de situation mesure dix dessins après cinq images de chauffe. Le temps porte sur les appels de dessin des calques, hors chargement initial, présentation à l’écran, interface complète et réseau. Ces mesures varient avec la charge du PC et ne permettent pas de déduire le nombre d’images par seconde en jeu.
 
-Sur les 272 situations, la moyenne passe de **1,35 à 1,46 ms**. Le 95ᵉ percentile passe de 3,64 à 3,58 ms. Le Saloon, le Koffre et le Studio ont les plus fortes hausses moyennes dans cette série.
+Sur les 272 situations, la moyenne passe de **1,38 à 1,60 ms**. Le 95ᵉ percentile passe de 3,56 à 3,96 ms. Armadillo centre et Kafville affichent les deux plus fortes hausses de cette série. Le Saloon garde le temps moyen le plus élevé.
 
 | Lieu | Départ (ms) | Refonte (ms) |
 |---|---:|---:|
-| Kafville | 1,98 | 2,27 |
-| Forêt | 0,85 | 0,83 |
-| QG | 0,02 | 0,06 |
-| Toits | 0,83 | 0,96 |
-| Gare de Kafville | 2,74 | 2,71 |
-| Supermarché | 1,15 | 1,23 |
-| Kafé | 2,23 | 2,54 |
-| Studio Immigré | 0,43 | 0,75 |
-| Plateau | 3,13 | 3,33 |
-| Kafboîte | 1,65 | 1,75 |
-| Vieille Boîte | 0,44 | 0,66 |
-| Oubliettes | 0,89 | 0,94 |
-| Égouts | 1,18 | 1,09 |
-| Salle du trône | 0,77 | 0,81 |
-| Koffre | 2,72 | 3,08 |
-| Kafkanap | 0,23 | 0,29 |
-| Kafkuisine | 0,11 | 0,15 |
-| Kafsetup | 0,09 | 0,13 |
-| Plage | 1,81 | 1,99 |
-| Oasis | 1,24 | 1,27 |
-| Grand Erg | 0,66 | 0,86 |
-| Sahara | 0,33 | 0,46 |
-| Armadillo | 1,49 | 1,72 |
-| Armadillo centre | 0,66 | 0,71 |
-| Saloon | 3,70 | 4,08 |
-| Bureau du shérif | 0,61 | 0,65 |
-| Gare d’Armadillo | 1,09 | 1,13 |
-| Pied des pistes | 1,48 | 1,44 |
-| Station | 1,50 | 1,50 |
-| Chalet | 1,98 | 1,93 |
-| Pistes | 2,33 | 2,41 |
-| Lac gelé | 2,81 | 3,06 |
-| Sommet | 2,14 | 2,14 |
-| Télésiège | 0,55 | 0,53 |
+| Kafville | 1,94 | 2,88 |
+| Forêt | 0,73 | 0,93 |
+| QG | 0,03 | 0,13 |
+| Toits | 0,81 | 0,95 |
+| Gare de Kafville | 2,74 | 3,15 |
+| Supermarché | 1,25 | 1,26 |
+| Kafé | 2,30 | 2,45 |
+| Studio Immigré | 0,46 | 0,78 |
+| Plateau | 3,25 | 3,24 |
+| Kafboîte | 1,70 | 1,70 |
+| Vieille Boîte | 0,56 | 0,67 |
+| Oubliettes | 0,89 | 0,92 |
+| Égouts | 1,09 | 1,32 |
+| Salle du trône | 0,79 | 0,88 |
+| Koffre | 2,79 | 3,31 |
+| Kafkanap | 0,24 | 0,40 |
+| Kafkuisine | 0,11 | 0,24 |
+| Kafsetup | 0,10 | 0,23 |
+| Plage | 1,83 | 2,16 |
+| Oasis | 1,27 | 1,46 |
+| Grand Erg | 0,75 | 0,83 |
+| Sahara | 0,30 | 0,53 |
+| Armadillo | 1,63 | 1,70 |
+| Armadillo centre | 0,64 | 2,57 |
+| Saloon | 3,84 | 4,17 |
+| Bureau du shérif | 0,67 | 0,77 |
+| Gare d’Armadillo | 1,19 | 1,18 |
+| Pied des pistes | 1,55 | 1,43 |
+| Station | 1,48 | 1,50 |
+| Chalet | 2,03 | 1,99 |
+| Pistes | 2,32 | 2,46 |
+| Lac gelé | 3,17 | 3,15 |
+| Sommet | 2,00 | 2,37 |
+| Télésiège | 0,58 | 0,57 |

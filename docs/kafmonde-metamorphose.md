@@ -11,6 +11,9 @@ Voir [les actions des 34 lieux et le bilan des 21 chapitres](kafmonde-bilan.md) 
 | F2, F6 | Jour et nuit classiques |
 | F3, F4 | Noël de nuit et de jour |
 | F7, F9 | Ouvrir un deuxième joueur sur ce PC, puis rejoindre la fenêtre principale après un changement de carte |
+| Ctrl + Maj + B | Ouvrir les bobines de Miette sur la région actuelle |
+| Ctrl + Maj + M | Alterner animations complètes et réduites pour la fenêtre active |
+| Découvrir | Accéder aux deux commandes précédentes depuis le menu de la visite |
 | Aller directement à… | 33 destinations. Pour la 34e, prendre le télésiège au Pied des pistes ou à la Station. |
 | Horloge en haut | Sept spectacles, prochaine séance et trajet. À Noël, les quatre sapins et les paquets déjà ouverts sur cet appareil. |
 | Trophée en bas | Dix jeux libres et records personnels |
@@ -22,7 +25,7 @@ Le menu de visite recharge le lieu sélectionné. Les commandes de saison et de 
 
 ## Reprise après interruption
 
-Le dépôt du site est parti de `c312a4e`, qui inclut `de579d6` et le retrait du bandeau continu. Les fichiers de vêtements de Claude restent dans la copie principale. Ils ont été chargés pour les essais de compatibilité et les comparaisons au moyen de `KAF_CLOTHES`. Ils ne font pas partie des commits ci-dessous. Les 34 destinations ont été photographiées à 1 280 × 720, à 13 h en classique et à 20 h à Noël. L’animation et les compteurs évoluent entre deux captures.
+Le dépôt du site est parti de `c312a4e`, qui inclut `de579d6` et le retrait du bandeau continu. Les deux retouches de Claude sur la coupe des doudounes ont été intégrées dans la branche. Les 34 destinations ont été photographiées à 1 280 × 720, à 13 h en classique et à 20 h à Noël. L’animation et les compteurs évoluent entre deux captures.
 
 | Point Git | Contenu |
 | --- | --- |
@@ -49,6 +52,14 @@ Le dépôt du site est parti de `c312a4e`, qui inclut `de579d6` et le retrait du
 | bbc2906, 9e1616c | Tournée postale, 12 lettres, vérification des six trajets dans les deux saisons |
 | fd9666f, 2d9a7d3 | Marmottes du Sommet, éclairage de Noël et compagnons du courrier |
 | ad5f24a, 8a8a73e | Mouvements réduits, simulation de cinq heures et reprise du carnet |
+| d66569a | Doudounes ajustées de Claude |
+| e53f600, 7f3e1a8, 3caf8b1 | Kafville, Koffre, Studio et les six scènes de ville, du QG au Kafé |
+| 4d42dd2, 6b3a94b | Plage et désert, puis les cinq escales de l’Ouest |
+| 333f44e | Rafales et variations sur la ligne des alpages |
+| 52b48bc, 205e77b | Les neuf intérieurs de Miette, du carrosse royal au cinéma du canapé |
+| bddb144, 5912d42 | Sept bobines par saison, cadres, indices et menu de visite |
+| 71e8d40, 7ee47dc | Reflets après la pluie, lumière des lampes et effets du vent sur les tenues |
+| 883cd23 | Limite du cache des tracés et contrôle sur 14 400 images simulées |
 
 Avant de reprendre, consulter `git status --short --branch` et `git log -5 --oneline` dans chaque dépôt. Le lanceur est un dépôt distinct, branche `codex/kafmonde-ecrans`, commit `028f430`. Son installeur Windows local est dans `dist/preview-1.7.0`. L’exécutable ouvre toujours le site hébergé. La visite ci-dessus permet de voir le jeu de la branche avant publication.
 
@@ -79,10 +90,10 @@ Start-Process -FilePath $electron -ArgumentList 'tests/monde-rendu.cjs' -Wait -W
 Start-Process -FilePath $electron -ArgumentList 'tests/monde-ateliers.cjs' -Wait -WindowStyle Hidden -PassThru
 $env:KAF_VIEWS = 'kafville:noel:20:960'
 $env:KAF_INTERACTIONS = '1'
-$env:KAF_CLOTHES = Join-Path $bot 'site/public/monde'
+$env:KAF_MANNEQUINS = '1'
 Start-Process -FilePath $electron -ArgumentList 'tests/monde-bureau.cjs' -Wait -WindowStyle Hidden -PassThru
 Remove-Item Env:KAF_INTERACTIONS
-Remove-Item Env:KAF_CLOTHES
+Remove-Item Env:KAF_MANNEQUINS
 $env:KAF_VIEWS = 'kafville:noel:20:1280'
 $env:KAF_SAPIN = '1'
 Start-Process -FilePath $electron -ArgumentList 'tests/monde-bureau.cjs' -Wait -WindowStyle Hidden -PassThru
@@ -91,6 +102,13 @@ $env:KAF_VIEWS = 'kafville:normal:13:1280,kafville:noel:20:1280'
 $env:KAF_POSTE = '1'
 Start-Process -FilePath $electron -ArgumentList 'tests/monde-bureau.cjs' -Wait -WindowStyle Hidden -PassThru
 Remove-Item Env:KAF_POSTE
+$env:KAF_LIGHT = '1'
+$env:KAF_BOBINES = '1'
+$env:KAF_ANIMATE = '1'
+Start-Process -FilePath $electron -ArgumentList 'tests/monde-bureau.cjs' -Wait -WindowStyle Hidden -PassThru
+Remove-Item Env:KAF_LIGHT
+Remove-Item Env:KAF_BOBINES
+Remove-Item Env:KAF_ANIMATE
 Remove-Item Env:KAF_VIEWS
 ```
 
