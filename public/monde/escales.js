@@ -27,7 +27,6 @@
   document.getElementById("mondeSound").append(row);
   let cost = 0;
   let previous = 0,lastThunder = -1;
-  const wet = new WeakMap();
   const puddles = new WeakMap();
   const fract = n => n - Math.floor(n);
   function draw(c, map, t, crowd, lite) {
@@ -131,8 +130,9 @@
         if(map.id==="plage"&&age>=48.3&&age<49.3&&lastThunder!==slot&&!document.hidden){
           lastThunder=slot;
           window.WorldSound?.play("thunder",{x:1060,vol:.68});
-          for(const person of crowd)if(person.anim&&person.body?.ground&&!person.body.dance&&!person.gesture){
-            person.anim.reaction={kind:"notice",at:frame,until:frame+850,face:person.body.x<1060?1:-1};
+          for (const person of crowd) if (person.anim && person.body?.ground && !person.body.dance &&
+            !person.gesture && !person.vanish && !(person.anim.asleep > .3)) {
+            person.anim.reaction = { kind: "notice", thunder: true, at: frame, until: frame + 850, face: person.body.x < 1060 ? 1 : -1 };
           }
         }
         if (map.id === "plage" && age >= 46 && age < 47) {
@@ -165,32 +165,12 @@
     for (const person of crowd) {
       const b = person.body;
       if (!b || person.vanish) continue;
-      if (b.swim) wet.set(person, t);
-      const since = t - (wet.get(person) ?? -10);
-      if (!b.swim && since >= 0 && since < 0.7) {
-        c.fillStyle = "#9ce5ff";
-        c.globalAlpha = 1 - since / 0.7;
-        for (let i = 0; i < 6; i++) {
-          const dx = (i % 2 ? -1 : 1) * (12 + since * (20 + i * 7));
-          c.fillRect(b.x + dx, b.y - 27 - i * 3 + since * since * 90, 2, 4);
-        }
-      }
       // Sous la pluie, un pas pressé fait éclater une ride au sol, calée sur l'horloge commune.
       if (active && kind === "pluie" && strength > 0.2 && b.ground && !b.swim && Math.abs(b.vx || 0) > 38) {
         const phase = fract(t * 1.65 + b.x * 0.071);
         c.globalAlpha = strength * (1 - phase) * 0.5;
         c.strokeStyle = "#d8f3ff"; c.lineWidth = 1.2;
         c.beginPath(); c.ellipse(b.x, b.ground.y ?? b.y, 3 + phase * 12, 1 + phase * 2.5, 0, 0, Math.PI * 2); c.stroke();
-      }
-      if (!b.ground || b.dance || b.swim) continue;
-      const phase = (t + b.x * 0.013) % 5;
-      if (phase > 1.3) continue;
-      if (kind === "sable") {
-        c.fillStyle = "#8bdeff";
-        c.globalAlpha = Math.sin(phase * 2.4);
-        c.beginPath();
-        c.ellipse(b.x - b.d * 17, b.y - 34 + phase * 14, 2, 3, 0, 0, 6.29);
-        c.fill();
       }
     }
     c.restore();

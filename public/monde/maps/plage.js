@@ -597,6 +597,7 @@
     const nut = nuts.find((n) => n.state === "tree");
     if (!nut) return;
     Object.assign(nut, { state: "free", since: t, vx: (Math.random() - 0.3) * 80, vy: 0, grounded: false, beached: false });
+    window.WorldMotion?.cue?.(Maps.plage, "drop", nut);
     shareNut(nut, t, "drop");
   }
 
@@ -617,6 +618,9 @@
     if (!setNut(nut, state, at)) return;
     nut.mine = false;
     catchUp((u, dt) => nutTick(nut, u, dt, []), at, Math.min(t, at + 1));
+    if (state.e === "drop" && was === "tree" && nut.state === "free" && t - at < .9) {
+      window.WorldMotion?.cue?.(Maps.plage, "drop", nut);
+    }
     if (state.e === "kick") sfx("thunk", nut.x, nut.y);
     if (state.e === "crack" && was !== "gone") nutCracked(nut, person, num(state.l, 0, LINES.coco.length - 1, 0), t);
   }

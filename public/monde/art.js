@@ -2803,6 +2803,7 @@
       ctx.translate(-x, -y);
       try { drawPosture(ctx, person, x, y, now); } finally { ctx.restore(); }
     } else drawPosture(ctx, person, x, y, now);
+    if (!measuring) window.WorldMotion?.drawFx?.(ctx, person, x, y, now);
   }
   function drawPosture(ctx, person, x, y, now) {
     const move = danceMove(person, person.anim?.danceClock ?? now) || personalityMove(person, now) || idleMove(person, now);

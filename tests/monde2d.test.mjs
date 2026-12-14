@@ -183,3 +183,119 @@ visitor.body.x=104;
 env.WorldMotion.step(observer,.05,11300,nearby);
 assert.equal(observer.anim.reaction.kind,"notice");
 console.log("Reprise d'image ciblée et réaction à l'approche OK.");
+
+const motion = env.WorldMotion;
+const makeActor = (look = {}) => ({
+  id: "animation", player: true, look, anim: { turn: 1, walk: 0, breath: 1 }, bubbles: [],
+  body: { ...env.WorldPhysics.create({ x: 120, y: 170, d: 1 }), ground: {} },
+});
+const room = { id: "essai-animation", indoor: true };
+let frame = 5000;
+const recentPerformance = env.performance;
+env.performance = { now: () => frame };
+function animateMotion(p, map = room, steps = 1) {
+  for (let i = 0; i < steps; i++) {
+    frame += 1000 / 60;
+    const body = JSON.stringify(p.body), look = JSON.stringify(p.look);
+    motion.step(p, 1 / 60, frame, new Map(), map);
+    assert.equal(JSON.stringify(p.body), body);
+    assert.equal(JSON.stringify(p.look), look);
+  }
+}
+const runner = makeActor();
+const { right, left, run: runKey } = env.WorldPhysics.KEY;
+Object.assign(runner.body, { vx: 365, k: right | runKey });
+animateMotion(runner, room, 52);
+Object.assign(runner.body, { vx: 0, k: right | runKey });
+animateMotion(runner);
+assert.equal(runner.anim.impulse.bump.side, 1, "Choc à droite tant que la touche est maintenue");
+const turner = makeActor();
+Object.assign(turner.body, { vx: 280, k: right });
+animateMotion(turner);
+Object.assign(turner.body, { vx: 0, k: left });
+animateMotion(turner);
+assert.equal(turner.anim.impulse.bump, undefined, "Un demi-tour ne simule pas de choc");
+runner.body.k = 0;
+animateMotion(runner, room, 30);
+assert.equal(runner.anim.reaction.kind, "pant", "Reprise de souffle après une vraie course");
+
+function landOn(silhouette, speed) {
+  const person = makeActor(silhouette);
+  Object.assign(person.body, { ground: null, vy: speed });
+  animateMotion(person);
+  Object.assign(person.body, { ground: {}, vy: 0, landSpeed: speed, landed: 1 });
+  animateMotion(person, room, 3);
+  return person.anim.impulse.press;
+}
+assert.ok(landOn({}, 680) > landOn({}, 210) * 2, "Réception graduée selon la chute");
+assert.ok(landOn({ p: 9, sc: 1 }, 680) < landOn({}, 680) * .5, "La soucoupe conserve sa forme");
+
+const swimmer = makeActor();
+Object.assign(swimmer.body, { swim: true, ground: null });
+animateMotion(swimmer, room, 15);
+swimmer.body.swim = false;
+animateMotion(swimmer, room, 3);
+assert.ok(swimmer.anim.impulse.wet.until > frame);
+assert.equal(swimmer.anim.impulse.wet.shakeAt, undefined, "Sortie de l’eau en suspension");
+swimmer.body.ground = {};
+animateMotion(swimmer);
+assert.equal(swimmer.anim.impulse.wet.shakeAt, frame);
+let painted = 0;
+const costumePen = Object.create(ctx);
+Object.assign(costumePen, { globalAlpha: 1, fill: () => painted++ });
+motion.drawFx(costumePen, swimmer, 120, 170, frame + 100);
+assert.ok(painted > 0, "Les gouttelettes sont dessinées");
+
+const watcher = makeActor();
+const plage = { id: "plage" };
+const nut = { x: 176, y: 142, state: "free" };
+motion.cue(plage, "drop", nut);
+animateMotion(watcher, plage);
+assert.ok(watcher.anim.gazeTX > .5);
+nut.x = 65;
+animateMotion(watcher, plage);
+assert.ok(watcher.anim.gazeTX < -.5, "Le regard suit la position réelle de l’objet");
+assert.equal(watcher.anim.reaction.kind, "notice");
+const studio = { id: "studio", indoor: true };
+motion.cue(studio, "note", { x: 190, y: 155 });
+animateMotion(watcher, studio, 4);
+assert.ok(watcher.anim.gazeTX > .5 && Math.abs(watcher.anim.impulse.lean) > .005, "Regard et appui réagissent à la note");
+env.kafMotionReduced = true;
+animateMotion(watcher, studio);
+assert.equal(watcher.anim.impulse, null);
+assert.equal(watcher.anim.personality, null);
+assert.ok(watcher.anim.gazeAt < frame);
+env.kafMotionReduced = false;
+
+const feteBefore = env.WorldFete;
+const skyBefore = env.WorldSky.state;
+env.WorldFete = { season: () => "noel" };
+const winterMap = { id: "foret" };
+const withoutCoat = makeActor(), withCoat = makeActor({ wt: 1 });
+let bareShiver = 0, coatShiver = 0;
+for (let i = 0; i < 16 * 60; i++) {
+  winterMap.t = i / 60;
+  animateMotion(withoutCoat, winterMap);
+  animateMotion(withCoat, winterMap);
+  bareShiver = Math.max(bareShiver, Math.abs(withoutCoat.anim.impulse.lean));
+  coatShiver = Math.max(coatShiver, Math.abs(withCoat.anim.impulse.lean));
+}
+assert.ok(coatShiver > .010 && coatShiver < bareShiver * .45, "La doudoune tempère le frisson de Noël");
+const desert = { id: "erg" };
+const hot = makeActor();
+env.WorldSky.state = () => ({ altitude: .98 });
+function sweats() {
+  for (let i = 0; i < 240; i++) {
+    desert.t = i / 20;
+    animateMotion(hot, desert);
+    if (hot.anim.impulse.sweat) return true;
+  }
+  return false;
+}
+assert.equal(sweats(), false, "Pas de sueur de canicule pendant Noël");
+env.WorldFete.season = () => "normal";
+assert.equal(sweats(), true, "La sueur dépend de la chaleur");
+env.WorldFete = feteBefore;
+env.WorldSky.state = skyBefore;
+env.performance = recentPerformance;
+console.log("Choc, course, réception, soucoupe, sortie d’eau, regard et réactions météo à Noël vérifiés.");

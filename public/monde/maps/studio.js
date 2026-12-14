@@ -1528,10 +1528,12 @@
     if (key[0] === "k") {
       const index = keyIndex(x);
       keyDown.set(index, t);
+      window.WorldMotion?.cue?.(Maps.studio, "note", { x: P(x), y: P(KEYS.y) }, person);
       sfx("key", x, KEYS.y, 0.6, index / KEYS.count);
     } else if (key[0] === "p") {
       const col = padIndex(x);
       hitPad(col + 5, t);
+      window.WorldMotion?.cue?.(Maps.studio, "note", { x: P(x), y: P(PADS.y) }, person);
       sfx("pad", x, PADS.y, 0.6, (col + 0.5) / 8);
     } else {
       kick(`deck${body.ground === DECKS[0].top ? 0 : 1}`, t);
@@ -1553,6 +1555,7 @@
 
   function soundPiano(midi, person) {
     window.KafRecits?.cue("studio", "piano", person, midi);
+    window.WorldMotion?.cue?.(Maps.studio, "note", { x: P(PIANO_X), y: P(KEYS.y) }, person);
     const index = Math.round((midi - 48) * (KEYS.count - 1) / 36);
     keyDown.set(index, lastT);
     if (window.WorldMaps.desktop) pianoGlow.push({ midi, at: lastT, x: KEYS.x1 + (index + 0.5) * (KEYS.x2 - KEYS.x1) / KEYS.count });
