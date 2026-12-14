@@ -142,6 +142,91 @@ html.kafapp #mondePlanBody[data-season="halloween"] {
   border-radius: 12px;
   background: var(--atlas-water);
 }
+.atlas-motion {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.atlas-lift-cable { fill: none; stroke: var(--atlas-track); stroke-width: 3; stroke-dasharray: 2 3; opacity: .8; }
+.atlas-rail-path { fill: none; stroke: var(--atlas-track); stroke-width: 4; stroke-dasharray: 5 5; opacity: .85; }
+.atlas-chair { fill: var(--atlas-roof); stroke: var(--atlas-sign-ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.atlas-train-symbol { fill: #c1493e; stroke: #352b40; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 1px 1px #fff4d8); }
+.atlas-train-symbol circle { fill: #342d3b; stroke: #f5dfb1; stroke-width: 1; }
+.atlas-train-symbol .atlas-train-steam { fill: none; stroke: #fff8df; stroke-width: 2; stroke-linecap: round; }
+.atlas-clouds { fill: #f8f6df; stroke: #63767d; stroke-width: 1.4; opacity: .75; animation: atlas-cloud-drift 54s linear infinite alternate; }
+.atlas-lights { fill: #ffd879; stroke: #fff4c4; stroke-width: 1.2; opacity: 0; }
+[data-dark="true"] .atlas-lights { opacity: .85; animation: atlas-lights-glow 3.8s ease-in-out infinite alternate; }
+[data-season="noel"] .atlas-lights { opacity: .9; }
+.atlas-event-marker { fill: #f7bd4c; stroke: #873e55; stroke-width: 3; filter: drop-shadow(0 1px 2px #fff5cd); animation: atlas-event-beat 1.8s ease-in-out infinite alternate; }
+html.kafapp #mondePlanBody .monde-plan-place[data-event-active="true"] .monde-plan-name {
+  border-color: #9c3d56;
+  background: #ffe4a5;
+  box-shadow: 0 0 0 2px #ffe6a3, 0 0 0 4px #a44258;
+}
+.atlas-presence {
+  position: absolute;
+  z-index: 4;
+  top: var(--atlas-y);
+  left: var(--atlas-x);
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  transform: translate(22px, -38px);
+  pointer-events: none;
+}
+.atlas-friend {
+  display: block;
+  width: 23px;
+  height: 28px;
+  border: 1px solid #fff4cf;
+  border-radius: 50% 50% 5px 5px;
+  background: #d8c6e7;
+  box-shadow: 0 1px 3px #241632a6;
+}
+.atlas-friend-silhouette { position: relative; background: #443651; }
+.atlas-friend-silhouette::before {
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f4dfb6;
+  content: "";
+}
+.atlas-friend-silhouette::after {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  left: 3px;
+  height: 13px;
+  border-radius: 9px 9px 3px 3px;
+  background: #9c6171;
+  content: "";
+}
+.atlas-friend-more { padding: 2px 4px; border-radius: 8px; background: var(--atlas-sign); color: var(--atlas-sign-ink); font-size: 10px; font-weight: 800; }
+.atlas-event, .atlas-rail-note {
+  position: absolute;
+  z-index: 4;
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid #644759;
+  border-radius: 7px;
+  background: var(--atlas-sign);
+  color: var(--atlas-sign-ink);
+  font: 750 clamp(10px, 1.1vw, 13px)/1.2 var(--font, system-ui);
+  box-shadow: 0 2px 4px #30233c50;
+}
+.atlas-event { top: 3%; left: 2%; max-width: 58%; border-color: #9c4a4b; background: #fff0c9; }
+.atlas-event[data-map] { top: auto; right: 2%; bottom: 3%; left: auto; max-width: 35%; }
+.atlas-rail-note { right: 2%; top: 3%; }
+@keyframes atlas-cloud-drift { from { transform: translateX(-8px); } to { transform: translateX(26px); } }
+@keyframes atlas-lights-glow { from { opacity: .48; } to { opacity: 1; } }
+@keyframes atlas-event-beat { from { opacity: .72; transform: scale(.88); } to { opacity: 1; transform: scale(1.12); } }
 .atlas-coast { fill: none; stroke: var(--atlas-coast); stroke-width: 13; }
 .atlas-waves, .atlas-contour, .atlas-dunes, .atlas-stars {
   fill: none;
@@ -328,4 +413,10 @@ html.kafapp #mondePlanBody .monde-atlas-interiors .monde-plan-name { padding: 3p
 }
 @media (prefers-reduced-motion: reduce) {
   .monde-atlas-pins .monde-plan-art { transition: none; }
+  .atlas-clouds, .atlas-lights, .atlas-event-marker { animation: none; }
+}
+html.kafapp.kaf-reduced .atlas-clouds, html.kafapp.kaf-reduced .atlas-lights, html.kafapp.kaf-reduced .atlas-event-marker,
+#mondePlanBody[data-reduced="true"] .atlas-clouds, #mondePlanBody[data-reduced="true"] .atlas-lights, #mondePlanBody[data-reduced="true"] .atlas-event-marker,
+#mondePlanBody[data-lite="true"] .atlas-clouds, #mondePlanBody[data-lite="true"] .atlas-lights, #mondePlanBody[data-lite="true"] .atlas-event-marker {
+  animation: none;
 }

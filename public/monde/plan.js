@@ -14,6 +14,11 @@
   const INSIDE = ["qg", "boite", "vieilleboite", "kafkanap", "kafkuisine", "oubliettes", "coffre", "trone", "studio", "supermarche", "kafe", "egouts", "saloon", "sherif"];
   const ATLAS_WIDTH = 1100;
   const ATLAS_HEIGHT = 490;
+  const mod = (value, divisor) => ((value % divisor) + divisor) % divisor;
+  const atlasTime = () => {
+    const time = Number(window.KafAgenda?.now?.());
+    return Number.isFinite(time) ? time : Date.now() / 1000;
+  };
   const LANDMARKS = {
     sommet: [90, 77], chalet: [222, 113], station: [341, 108], piste: [226, 218],
     lac: [88, 247], pistes: [109, 372], gare: [235, 423], toits: [360, 378],
@@ -130,6 +135,7 @@
   let destination = "";
   let routePath = [];
   let guidedMap = "";
+  let activeEventId = "";
 
   // Le trajet suit les sorties effectivement jouables, y compris les portes. Il ne
   // fabrique aucun raccourci : le guidage indique une sortie à la fois.
@@ -253,6 +259,7 @@
     item.dataset.here = String(here);
     item.dataset.empty = String(!count);
     item.dataset.scene = SCENES[id] || "town";
+    if (activeEventId === id) item.dataset.eventActive = "true";
     const mates = friends.filter((friend) => friend.map === id);
     item.title = `${map.name} : ${count ? `${count} présent${count > 1 ? "s" : ""}` : "personne"}${mates.length ? ` (${mates.map((friend) => friend.name).join(", ")})` : ""}`;
     if (Maps.desktop) item.setAttribute("aria-label", `${item.title}${here ? ". Tu es ici" : ""}`);
@@ -312,6 +319,7 @@
     world.className = "monde-atlas-world";
     world.setAttribute("aria-label", "Carte du Kafmonde");
     world.insertAdjacentHTML("beforeend", terrain());
+    world.insertAdjacentHTML("beforeend", '<svg class="atlas-motion" viewBox="0 0 1100 490" aria-hidden="true" focusable="false"><path class="atlas-lift-cable" d="M109 372 Q218 266 341 108"/><path class="atlas-rail-path" d="M235 423 Q548 456 845 106"/><g class="atlas-clouds"><path d="M408 122q-8-13 9-17 1-19 20-16 9-16 25-2 17-4 18 12 20 1 11 18z"/><path d="M710 174q-8-13 9-17 1-19 20-16 9-16 25-2 17-4 18 12 20 1 11 18z"/></g><g class="atlas-lights"><circle cx="596" cy="306" r="3"/><circle cx="680" cy="422" r="3"/><circle cx="816" cy="396" r="3"/><circle cx="943" cy="274" r="3"/><circle cx="992" cy="95" r="3"/></g><g class="atlas-chairs"></g><g class="atlas-train"></g></svg>');
     const pins = document.createElement("ul");
     pins.className = "monde-atlas-pins";
     for (const id of outdoors) {
@@ -326,6 +334,74 @@
     legend.className = "monde-atlas-legend";
     legend.innerHTML = '<li data-key="road">À pied</li><li data-key="rail">Train</li><li data-key="lift">Télésiège</li><li data-key="route">Ton trajet</li>';
     world.append(legend);
+    const event = window.KafAgenda?.eventAt?.(atlasTime());
+    if (event?.active && LANDMARKS[event.id]) {
+      const marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      marker.classList.add("atlas-event-marker");
+      marker.setAttribute("cx", String(LANDMARKS[event.id][0]));
+      marker.setAttribute("cy", String(LANDMARKS[event.id][1] - 25));
+      marker.setAttribute("r", "9");
+      marker.setAttribute("aria-hidden", "true");
+      world.querySelector(".atlas-motion").append(marker);
+    }
+    if (event?.active && Maps[event.id]?.name) {
+      const notice = document.createElement("p");
+      notice.className = "atlas-event";
+      notice.textContent = `En ce moment · ${event.title} · ${Maps[event.id].name}`;
+      world.append(notice);
+      if (LANDMARKS[event.id]) {
+        notice.dataset.map = event.id;
+        notice.style.setProperty("--event-x", `${100 * LANDMARKS[event.id][0] / ATLAS_WIDTH}%`);
+        notice.style.setProperty("--event-y", `${100 * LANDMARKS[event.id][1] / ATLAS_HEIGHT}%`);
+      }
+    }
+    const time = atlasTime();
+    const line = window.KafLine;
+    const departures = line ? [
+      { station: "gare", value: line.next("gare", time, 1) },
+      { station: "armagare", value: line.next("armagare", time, 1) },
+    ] : [];
+    const departure = departures.filter((item) => item.value).sort((a, b) => a.value.at - b.value.at)[0];
+    const parisClock = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+    const railNote = document.createElement("p");
+    railNote.className = "atlas-rail-note";
+    railNote.textContent = departure
+      ? `Prochain train · ${departure.station === "gare" ? "vers Armadillo" : "vers Kafville"} · ${parisClock.format(new Date(departure.value.at * 1000))}`
+      : "Train · horaire indisponible";
+    world.append(railNote);
+    for (const id of outdoors) {
+      const landmarkPoint = LANDMARKS[id];
+      const mates = friends.filter((friend) => friend.map === id && friend.id);
+      if (!landmarkPoint || !mates.length) continue;
+      const group = document.createElement("span");
+      group.className = "atlas-presence";
+      group.style.setProperty("--atlas-x", `${100 * landmarkPoint[0] / ATLAS_WIDTH}%`);
+      group.style.setProperty("--atlas-y", `${100 * landmarkPoint[1] / ATLAS_HEIGHT}%`);
+      group.setAttribute("aria-label", `${mates.length} ami${mates.length > 1 ? "s" : ""} à ${Maps[id].name}`);
+      for (const friend of mates.slice(0, 3)) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 48; canvas.height = 56;
+        canvas.className = "atlas-friend";
+        canvas.title = friend.name || "Ami présent";
+        canvas.setAttribute("aria-hidden", "true");
+        const drawn = window.WorldLook?.portraitOf?.(canvas, friend.id, performance.now());
+        if (drawn) group.append(canvas);
+        else {
+          const silhouette = document.createElement("span");
+          silhouette.className = "atlas-friend atlas-friend-silhouette";
+          silhouette.title = friend.name || "Ami présent";
+          silhouette.setAttribute("aria-hidden", "true");
+          group.append(silhouette);
+        }
+      }
+      if (mates.length > 3) {
+        const more = document.createElement("span");
+        more.className = "atlas-friend-more";
+        more.textContent = `+${mates.length - 3}`;
+        group.append(more);
+      }
+      world.append(group);
+    }
     const interiors = document.createElement("section");
     interiors.className = "monde-atlas-interiors";
     const heading = document.createElement("h3");
@@ -337,6 +413,69 @@
     body.replaceChildren(world, interiors);
     body.dataset.dark = String((window.WorldSky?.state()?.light ?? 1) < .45);
     body.dataset.season = window.WorldFete?.season?.() || "normal";
+    body.dataset.reduced = String(Boolean(window.kafMotionReduced ?? matchMedia("(prefers-reduced-motion: reduce)").matches));
+    let lite = false;
+    try { lite = window.KafRendu?.current?.() === "lite" || localStorage.getItem("monde-leger") === "1"; } catch {}
+    body.dataset.lite = String(lite);
+    updateAtlasMotion(world, time);
+  }
+
+  function updateAtlasMotion(world, time = atlasTime()) {
+    const body = $("#mondePlanBody");
+    if (!world?.isConnected || !body) return;
+    const reduced = body.dataset.reduced === "true" || body.dataset.lite === "true";
+    const motion = world.querySelector(".atlas-motion");
+    if (!motion) return;
+    const reducedValue = reduced ? 0 : 1;
+    const addTrain = (station, direction) => {
+      const line = window.KafLine;
+      if (!line) return;
+      const departure = line.next(station, time - 18, direction);
+      let x, y;
+      if (departure && departure.at <= time && time - departure.at < 18 && departure.to) {
+        const progress = reduced ? 0.5 : Math.max(0, (time - departure.at) / 18);
+        const [x0, y0] = LANDMARKS[station];
+        const dest = station === "gare" ? "armagare" : "gare";
+        const [x1, y1] = LANDMARKS[dest];
+        x = x0 + (x1 - x0) * progress;
+        y = y0 + (y1 - y0) * progress;
+      } else {
+        const visit = line.visit(station, time);
+        if (visit.phase < 151 || visit.phase > 180) return;
+        const incoming = station === "gare" ? "armagare" : "gare";
+        const [x0, y0] = LANDMARKS[incoming], [x1, y1] = LANDMARKS[station];
+        const arrival = reduced ? 1 : Math.max(0, Math.min(1, (visit.phase - 151) / 9));
+        x = x0 + (x1 - x0) * arrival;
+        y = y0 + (y1 - y0) * arrival;
+      }
+      const symbol = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      symbol.setAttribute("transform", `translate(${x} ${y})`);
+      symbol.classList.add("atlas-train-symbol");
+      symbol.innerHTML = '<path d="M-12 3h23v-9H6v-5H-8v5h-4z"/><circle cx="-6" cy="5" r="2.5"/><circle cx="7" cy="5" r="2.5"/><path class="atlas-train-steam" d="M-5-13q-4-5 1-8m5 7q-3-5 2-8"/>';
+      motion.querySelector(".atlas-train").append(symbol);
+    };
+    motion.querySelector(".atlas-train").replaceChildren();
+    addTrain("gare", 1);
+    addTrain("armagare", 1);
+    const chairs = motion.querySelector(".atlas-chairs");
+    chairs.replaceChildren();
+    const LOOP = 84, RIDE = 36, GAP = LOOP / 14;
+    for (let k = 0; k < (reduced ? 1 : 5); k += 1) {
+      const phase = reduced ? 18 : mod(time + k * GAP, LOOP);
+      if (phase >= RIDE && phase < RIDE + 6 || phase >= 2 * RIDE + 6) continue;
+      const up = phase < RIDE;
+      const progress = up ? 1 - phase / RIDE : (phase - RIDE - 6) / RIDE;
+      const p0 = up ? LANDMARKS.station : LANDMARKS.pistes;
+      const p1 = up ? LANDMARKS.pistes : LANDMARKS.station;
+      const x = p0[0] + (p1[0] - p0[0]) * progress;
+      const y = p0[1] + (p1[1] - p0[1]) * progress;
+      const chair = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      chair.setAttribute("transform", `translate(${x} ${y})`);
+      chair.classList.add("atlas-chair");
+      chair.innerHTML = '<path d="M0-4v8m-5-1h10m-9 0v5h8v-5"/>';
+      chairs.append(chair);
+    }
+    motion.style.setProperty("--atlas-motion", reducedValue);
   }
 
   // Le voyage en télésiège relie ses deux terminus par la carte intermédiaire.
@@ -442,6 +581,8 @@
     if (!isOpen()) return;
     const counts = options.counts();
     const friends = options.friends();
+    const activeEvent = window.KafAgenda?.eventAt?.(atlasTime());
+    activeEventId = activeEvent?.active && Maps[activeEvent.id]?.name ? activeEvent.id : "";
     const known = (id) => Boolean(Maps[id]?.name) && !Maps[id].trip;
     if (Maps.desktop) {
       const outdoors = Object.keys(LANDMARKS).filter(known);
@@ -504,6 +645,7 @@
         event.preventDefault(); choose(event.target.dataset.map);
       }
     });
+    if (Maps.desktop) window.setInterval(() => { if (isOpen()) render(); }, 1000);
     document.addEventListener("pointerdown", (event) => {
       if (isOpen() && !$("#mondePlan").contains(event.target) && !$("#mondeCount").contains(event.target)) close();
     });
