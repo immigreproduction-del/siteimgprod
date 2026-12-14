@@ -139,6 +139,60 @@
     }
     const mode=choice("mode","Disposition",{classic:"Classique",compact:"Compacte",cinema:"Immersive"},"classic",value=>html.dataset.kmMode=value);
     choice("taille","Taille des commandes",{small:"Petite",normal:"Normale",large:"Grande"},"normal",value=>html.dataset.kmSize=value);
+    // La languette suit le lieu réellement dessiné, y compris au retour d’un voyage.
+    const arrival=el("section","km-story");
+    const pin=el("button","km-story-pin",art("book")+"<b></b><small></small>");
+    pin.type="button";pin.setAttribute("aria-controls","kmStoryPage");
+    const note=el("div","km-story-paper",'<div class="km-story-tabs"></div><p></p>');
+    note.id="kmStoryPage";
+    const solo=el("button",""),duo=el("button","");
+    for(const tab of [solo,duo]){
+      tab.type="button";$(".km-story-tabs",note).append(tab);
+      tab.onclick=()=>{team=tab===duo;describe();clearTimeout(fold)};
+    }
+    let scene,team=false,fold,preference="auto";
+    function describe(){
+      if(!scene)return;
+      const noel=window.WorldFete?.season()==="noel";
+      const flags=(scene.mask>>(noel?2:0))&3;
+      $("b",pin).textContent=scene.title;
+      $("small",pin).textContent=flags===3?"✓":(flags?1:0)+"/2";
+      solo.textContent=(flags&1?"✓ ":"")+"En solo";
+      duo.textContent=(flags&2?"✓ ":"")+"À plusieurs";
+      solo.setAttribute("aria-pressed",String(!team));
+      duo.setAttribute("aria-pressed",String(team));
+      $("p",note).textContent=team?scene.duo:scene.solo;
+      pin.title="Scène du lieu · "+scene.title+(noel?" · Noël":"");
+      arrival.classList.toggle("km-complete",flags===3);
+    }
+    function unfold(open,temporary=false){
+      clearTimeout(fold);
+      pin.setAttribute("aria-expanded",String(open));note.hidden=!open;
+      if(open&&temporary)fold=setTimeout(()=>{if(!arrival.matches(":hover,:focus-within"))unfold(false)},5200);
+    }
+    function announce(item,completed){
+      if(!item)return;
+      scene=item;team=completed==="duo"||(!completed&&Boolean(item.mask&(html.classList.contains("km-winter")?4:1)));
+      describe();
+      const auto=preference==="auto"&&html.dataset.kmMode==="classic"&&innerWidth>=860;
+      unfold(auto,true);
+    }
+    pin.onclick=()=>unfold(note.hidden);
+    arrival.addEventListener("keydown",event=>{
+      if(event.key==="Escape"&&!note.hidden){event.stopPropagation();unfold(false);pin.focus()}
+    });
+    document.addEventListener("pointerdown",event=>{
+      if(!note.hidden&&!arrival.contains(event.target))unfold(false);
+    },true);
+    arrival.append(pin,note);place.append(arrival);
+    unfold(false);
+    window.addEventListener("keydown",event=>{
+      if(!note.hidden&&["ArrowRight","ArrowLeft","ArrowUp","ArrowDown","Space"].includes(event.code)&&!arrival.contains(event.target))unfold(false);
+    });
+    window.KafRecits?.onScene(announce);
+    choice("scene","Indices du lieu",{auto:"À l’arrivée",pin:"Titre seul",off:"Masqués"},"auto",value=>{
+      preference=value;arrival.hidden=value==="off";if(value!=="auto")unfold(false);
+    });
     function profiles(){
       const quality=window.KafRendu;
       const row=el("label","km-pref","Qualité graphique");

@@ -5,6 +5,13 @@
   if(!window.WorldMaps?.desktop)return;
   const scripts=new Map(),pending=[];
   let running,owner="",book={};
+  let listener,shown;
+  const entry=({id,title,solo,duo})=>({id,title,solo,duo,mask:book[id]|0});
+  function onScene(fn){
+    listener=fn;
+    const script=scripts.get(running?.id);
+    if(script)listener(entry(script));
+  }
   function register(id,title,solo,duo,paint,replace=false){
     scripts.set(id,{id,title,solo,duo,paint,replace});
   }
@@ -25,6 +32,7 @@
       owner=who;book={};
       try{const saved=JSON.parse(localStorage.getItem("kaf-scenes-"+owner));if(saved&&typeof saved==="object"&&!Array.isArray(saved))book=saved}catch{}
     }
+    if(listener&&me&&shown!==s){shown=s;listener(entry(script))}
     const events=pending.splice(0).filter(e=>e.id===id);
     const changed=[];
     for(const p of people){
@@ -52,6 +60,7 @@
       const mask=Number(book[id])||0;
       if(mask&flag)return;
       book[id]=mask|flag;
+      listener?.(entry(script),group?"duo":"solo");
       try{localStorage.setItem("kaf-scenes-"+owner,JSON.stringify(book))}catch{}
     }
     const act=(p,lock=2,partner=null)=>{
@@ -69,7 +78,7 @@
     try{script.paint(f,art)}finally{art.c.restore()}
     return script.replace;
   }
-  function list(){return Array.from(scripts.values(),({id,title,solo,duo})=>({id,title,solo,duo,mask:book[id]|0}))}
+  function list(){return Array.from(scripts.values(),entry)}
   function status(){return running?{id:running.id,marks:Array.from(running.marks.keys())}:null}
-  window.KafRecits=Object.freeze({register,cue,draw,list,status});
+  window.KafRecits=Object.freeze({onScene,register,cue,draw,list,status});
 })();
