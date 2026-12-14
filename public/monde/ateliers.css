@@ -543,6 +543,21 @@ html.kafapp .at-console-page input:is([type="checkbox"], [type="range"]) { accen
 html.kafapp .at-console-page input[type="checkbox"] { flex-shrink: 0; }
 html.kafapp .at-console-page .monde-sound-help { color: #ddd2e5; }
 
+html.kafapp .at-console-mix {
+  padding: 6px 8px;
+  border: 1px solid #a798bc55;
+  border-radius: 8px;
+  background: #31293f;
+}
+
+html.kafapp .at-console-mix summary {
+  color: #ffe4a8;
+  font: 800 12px var(--app-font);
+  cursor: pointer;
+}
+
+html.kafapp .at-console-mix-rows { display: grid; gap: 7px; padding: 7px 0 2px; }
+
 /* Les deux invitations ressemblent aux cartes du jeu. */
 html.km.kafapp #mondeCard {
   max-height: calc(100dvh - var(--app-top) - var(--app-dock) - 16px);
@@ -587,17 +602,17 @@ html.kafapp #mondeDuel[data-game]::before {
 html.kafapp .at-morpion,
 html.kafapp #mondeDuel[data-game="morpion"]::before {
   background: repeating-linear-gradient(90deg, transparent 0 16px, #b7a5e593 17px 18px), linear-gradient(#665686, #49426e);
-  content: "× ○";
 }
 
 html.kafapp .at-chifoumi,
 html.kafapp #mondeDuel[data-game="chifoumi"]::before {
   background: repeating-linear-gradient(145deg, #9e6d9d 0 4px, #745486 5px 10px);
-  content: "✊";
 }
 
-html.kafapp .at-challenge-art.at-morpion::after { content: "× ○"; }
-html.kafapp .at-challenge-art.at-chifoumi::after { content: "✊"; }
+html.kafapp .at-challenge-art.at-morpion::after,
+html.kafapp #mondeDuel[data-game="morpion"]::before { content: "× ○"; }
+html.kafapp .at-challenge-art.at-chifoumi::after,
+html.kafapp #mondeDuel[data-game="chifoumi"]::before { content: "✊"; }
 
 html.km.kafapp #mondeDuel {
   width: min(288px, calc(100vw - 20px));
@@ -611,6 +626,9 @@ html.kafapp #mondeDuel[data-folded="true"] :is(h3, .monde-duel-status, .monde-du
 html.kafapp #mondeDuel[data-folded="true"]::before {
   display: none;
 }
+
+html.km.kafapp #mondeDuel[data-folded="true"] { width: auto; padding: 5px; }
+html.kafapp .at-duel-toggle { min-height: 28px; font-size: 11px; }
 
 /* Les rubans et le miroir de la cabine sont des éléments séparés de l'aperçu. */
 html.kafapp .at-mirror {
@@ -766,20 +784,11 @@ html.kafapp .at-board-options label { display: grid; gap: 2px; color: #f5e9f9; f
 html.kafapp .at-board-options select { min-width: 0; width: 100%; color-scheme: dark; font: inherit; }
 html.kafapp .at-board-options .monde-button { width: 100%; padding: 3px; white-space: normal; }
 
-html.kafapp .at-chat-window {
-  position: absolute;
-  z-index: 4;
-  bottom: calc(var(--app-gap) + var(--app-dock) + 10px);
-  left: var(--app-gap);
-  display: flex;
-  flex-direction: column;
-  width: min(458px, calc(100vw - 2 * var(--app-gap)));
-  height: min(204px, 42vh);
+html.kafapp #kafEchanges.at-chat-window {
   min-width: min(240px, calc(100vw - 2 * var(--app-gap)));
-  min-height: 84px;
+  min-height: min(195px, 80vh);
   max-width: calc(100vw - 2 * var(--app-gap));
   max-height: calc(100dvh - var(--app-top) - var(--app-dock) - 18px);
-  overflow: hidden;
   resize: both;
   border: 2px solid #b99bc7;
   border-radius: 12px;
@@ -787,61 +796,23 @@ html.kafapp .at-chat-window {
   box-shadow: inset 0 0 0 1px #ffecda37, 0 4px 0 #211429, 0 12px 27px #170e2399;
 }
 
-html.kafapp .at-chat-window[hidden] { display: none; }
-
-html.kafapp .at-chat-grip {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 3px 37px 3px 12px;
+html.kafapp #kafEchanges .at-chat-grip {
+  min-height: 35px;
+  margin: -5px -5px 0;
+  padding: 3px 5px 3px 9px;
   border-bottom: 1px solid #c8a9d05d;
+  border-radius: 7px;
   background: linear-gradient(110deg, #664d78, #48345e);
   cursor: grab;
   touch-action: none;
 }
 
-html.kafapp .at-chat-grip:active { cursor: grabbing; }
+html.kafapp #kafEchanges .at-chat-grip:active { cursor: grabbing; }
 
-html.kafapp .at-chat-grip h2 {
-  margin: 0;
-  color: #ffebc4;
-  font: 800 13px var(--app-font);
+html.kafapp #kafEchanges.at-chat-window :is(.echanges-resultats, .echanges-favoris) {
+  height: auto;
+  min-height: min(76px, 17vh);
 }
-
-html.kafapp .at-chat-grip .monde-close {
-  top: 3px;
-  right: 4px;
-  width: 24px;
-  height: 24px;
-  border: 1px solid #edc0c6a9;
-  border-radius: 50%;
-  background: #813953;
-  color: #fff3e0;
-  font-size: 15px;
-}
-
-html.kafapp .at-chat-window #mondeHistory {
-  position: relative;
-  inset: auto;
-  display: grid;
-  flex: 1;
-  align-content: start;
-  width: initial;
-  max-width: none;
-  max-height: none;
-  min-height: 0;
-  margin: 0;
-  padding: 6px 10px 12px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  animation: none;
-}
-
-html.kafapp .at-chat-window #mondeHistory[hidden] { display: none; }
 
 /* Noël change les matières de la cabine, du répertoire et des objets de table. */
 html.km.kafapp[data-season="noel"] #mondeBag {
@@ -899,8 +870,8 @@ html.km.kafapp[data-season="noel"] :is(#mondeSound, #mondeDuel, .app-sons-pop) {
 
 html.kafapp[data-season="noel"] :is(.at-console-rail, .at-board-options) { background: #21323e; }
 html.kafapp[data-season="noel"] .at-step .monde-rank-pos { border-top: 3px solid #f5fbff; }
-html.kafapp[data-season="noel"] .at-chat-window { border-color: #c4e7e1; }
-html.kafapp[data-season="noel"] .at-chat-grip { background: linear-gradient(110deg, #40656c, #3e465f); }
+html.kafapp[data-season="noel"] #kafEchanges.at-chat-window { border-color: #c4e7e1; }
+html.kafapp[data-season="noel"] #kafEchanges .at-chat-grip { background: linear-gradient(110deg, #40656c, #3e465f); }
 
 @media (max-width: 580px), (max-height: 420px) {
   html.km.kafapp .km-sheet {

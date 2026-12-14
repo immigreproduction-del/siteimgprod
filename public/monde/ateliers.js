@@ -20,6 +20,18 @@
   const watch = (node, options, sync) => new MutationObserver(sync).observe(node, options);
   const fold = (text) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
+  function whenThere(root, selector, ready) {
+    const node = $(selector, root);
+    if (node) { ready(node); return; }
+    const observer = new MutationObserver(() => {
+      const current = $(selector, root);
+      if (!current) return;
+      observer.disconnect();
+      ready(current);
+    });
+    observer.observe(root, { childList: true, subtree: true });
+  }
+
   function bag() {
     const panel = $("#mondeBag");
     const food = $("#mondeBagList");
@@ -117,6 +129,14 @@
       consoles.get(target).page.append(child);
     }
     const audio = consoles.get("audio").page;
+    const mixes = $$('input[id^="mixKaf"]', audio);
+    if (mixes.length) {
+      const box = el("details", "at-console-mix");
+      const rows = el("div", "at-console-mix-rows");
+      box.append(el("summary", "", "Mixage détaillé"), rows);
+      mixes[0].previousElementSibling.before(box);
+      for (const mix of mixes) rows.append($(`label[for="${mix.id}"]`, audio), mix);
+    }
     const audioHead = $(":scope > h3", audio);
     if (audioHead) audioHead.classList.add("at-sr");
     const displayHead = $(":scope > h3", consoles.get("display").page);
@@ -156,7 +176,6 @@
     const name = el("strong", "at-id-name");
     const details = el("div");
     const head = $("#mondeProfileTitle");
-    head.before(name);
     details.append(name, head);
     header.replaceChildren(canvas, details);
     const sync = () => {
@@ -274,20 +293,10 @@
     }
   }
 
-  function chat() {
-    const history = $("#mondeHistory");
-    const open = $("#mondeLogOpen");
-    const frame = el("section", "at-chat-window");
-    const grip = el("header", "at-chat-grip");
-    const title = el("h2", "", "Tchat du lieu");
-    title.id = "at-chat-title";
-    frame.setAttribute("aria-labelledby", title.id);
-    const close = button("×", "monde-close");
-    close.setAttribute("aria-label", "Fermer le tchat du lieu");
-    close.addEventListener("click", () => { if (!history.hidden) open.click(); open.focus(); });
-    grip.append(title, close);
-    history.before(frame);
-    frame.append(grip, history);
+  function chat(frame) {
+    const grip = $(".echanges-entete", frame);
+    frame.classList.add("at-chat-window");
+    grip.classList.add("at-chat-grip");
     const key = "kaf-ui-position-tchat";
     let saved;
     try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
@@ -300,10 +309,9 @@
     const restore = () => {
       if (!frame.hidden && Number.isFinite(saved?.left) && Number.isFinite(saved?.top)) place(saved.left, saved.top);
     };
-    const sync = () => { frame.hidden = history.hidden; restore(); };
     grip.title = "Déplacer · Double-clic pour réinitialiser";
     grip.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0 || event.target.closest("button")) return;
+      if (event.button !== 0 || event.target.closest("button, select")) return;
       const rect = frame.getBoundingClientRect();
       drag = [event.clientX - rect.x, event.clientY - rect.y];
       grip.setPointerCapture(event.pointerId);
@@ -322,11 +330,11 @@
       frame.removeAttribute("style");
       try { localStorage.removeItem(key); } catch {}
     };
-    grip.addEventListener("dblclick", (event) => { if (!event.target.closest("button")) reset(); });
+    grip.addEventListener("dblclick", (event) => { if (!event.target.closest("button, select")) reset(); });
     $(".km-display button")?.addEventListener("click", reset);
     window.addEventListener("resize", restore);
-    watch(history, { attributes: true, attributeFilter: ["hidden"] }, sync);
-    sync();
+    watch(frame, { attributes: true, attributeFilter: ["hidden"] }, restore);
+    restore();
   }
 
   function start() {
@@ -334,9 +342,9 @@
     friends();
     settings();
     profile();
-    fitting();
+    whenThere($("#mondeLook"), ".km-look-tools", fitting);
     playerCard();
-    chat();
+    whenThere($("#monde"), "#kafEchanges", chat);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(start), { once: true });
   else setTimeout(start);
