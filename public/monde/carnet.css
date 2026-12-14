@@ -20,6 +20,16 @@ html.kafapp .wc-scene-regions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14p
 html.kafapp .wc-scene-filter{padding:6px 11px;border:1px solid #c9b18b;border-radius:20px;background:#fff9ed;color:#6b5438;font:700 11px var(--app-font,"Segoe UI",sans-serif);cursor:pointer}
 html.kafapp .wc-scene-filter[aria-pressed=true]{border-color:#8c6740;background:#79553c;color:#fff4db}
 html.kafapp .wc-scenes{display:grid;gap:11px}
+html.kafapp .wc-film{display:flex;align-items:center;gap:14px;border:1px solid #ad7943;background:linear-gradient(112deg,#36203e,#582943);color:#fff3de;margin:0 0 14px;padding:12px;border-radius:12px;box-shadow:0 3px 0 #67331e24}
+html.kafapp .wc-winter .wc-film{background:linear-gradient(112deg,#17253d,#22475b);border-color:#468098}
+html.kafapp .wc-film canvas{width:24%;height:auto;border-radius:5px;border-block:6px dashed #ffe3a2;outline:3px solid #180e23;background:#180e23;transform:rotate(-3deg)}
+html.kafapp .wc-film div{min-width:0;flex:1}
+html.kafapp .wc-film small{display:block;color:#ffdd99;font:800 11px system-ui}
+html.kafapp .wc-film strong{display:block;margin:4px 0;font:700 17px Georgia,serif;color:#fff4d9}
+html.kafapp .wc-film p{margin:0 0 7px;font:500 12px/1.35 system-ui;color:#fff7f0}
+html.kafapp .wc-film button{max-width:100%;border:1px solid #ffdf91;border-radius:8px;background:#ffe4a2;color:#482646;font:800 12px system-ui;padding:5px 10px;cursor:pointer;white-space:normal}
+html.kafapp .wc-film button:is(:hover,:focus-visible){background:#fff7db;outline:2px solid #f79857}
+@media(max-width:620px){html.kafapp .wc-film{gap:9px;padding:9px}html.kafapp .wc-film canvas{width:19%}}
 html.kafapp .wc-scene-card{padding:11px;border:1px solid #ddc9a7;border-radius:12px;background:#fff9ed;box-shadow:0 3px 8px #51371712}
 html.kafapp .wc-scene-card header{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:8px;padding-bottom:9px;border-bottom:1px solid #eadcc5}
 html.kafapp .wc-scene-icon{display:grid;width:34px;height:34px;place-items:center;border-radius:10px;background:#f4e3b5;font-size:19px}

@@ -80,6 +80,11 @@
     const view = $(".souvenir-view", veil), ctx = view.getContext("2d");
     const zoom = $(".souvenir-range", veil), output = $(".souvenir-zoom output", veil), status = $(".souvenir-status", veil);
     const count = $(".souvenir-count", veil), style = $(".souvenir-frame-style", veil);
+    const films = new Map();
+    for (const film of window.KafBobines?.earned(window.KafRecits?.list() || []) || []) {
+      films.set(film.code, film);
+      style.add(new Option(film.title + (film.winter ? " · Noël" : ""), film.code));
+    }
     const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" });
     let dateLabel = dateFormat.format(new Date()), dateCheckedAt = performance.now();
     const setCenter = (x, y) => {
@@ -213,6 +218,7 @@
       const scaleX = width / 1280;
       const logicalHeight = height / scaleX;
       c.save(); c.scale(scaleX, scaleX);
+      if (frameToggle.checked && films.has(style.value)) window.KafBobines.frame(c, films.get(style.value), logicalHeight);
       if (frameToggle.checked && style.value === "immigre") {
         c.lineWidth = 3; c.strokeStyle = "rgba(255, 210, 62, .96)"; c.strokeRect(18, 18, 1244, logicalHeight - 36);
         c.lineWidth = 1; c.strokeStyle = "rgba(255, 244, 200, .7)"; c.strokeRect(25, 25, 1230, logicalHeight - 50);

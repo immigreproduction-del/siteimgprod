@@ -250,6 +250,15 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
         await run('document.querySelector('+JSON.stringify(selector)+').click()');
         await capture(name+"-"+selector.replace(/[^a-z0-9]/gi,""));
       }
+      if(process.env.KAF_BOBINES==="1"){
+        for(const step of [1,2]){
+          await run("("+require("./monde-bobines.cjs").toString()+")("+step+")");
+          await wait(550);
+          await capture(name+(step===1?"-bobines":"-cadre"));
+        }
+        await run('document.querySelector(".souvenir-close").click()');
+        console.log("7 régions, 34 scènes, 14 tirages et cadre préselectionné contrôlés");
+      }
       if(process.env.KAF_POSTE==="1"){
         const url=await run("("+require("./monde-poste.cjs").toString()+")()");
         fs.writeFileSync(path.join(out,"courrier-"+season+".png"),Buffer.from(url.split(",")[1],"base64"));
