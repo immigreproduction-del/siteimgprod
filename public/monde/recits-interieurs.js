@@ -33,14 +33,7 @@
     });
   }
 
-  function footlights(a,x,y,count,spacing,t){
-    const {local,path,cream,gold,winter}=a;
-    for(let i=0;i<count;i++)local(x+i*spacing,y,0,1,()=>{
-      const on=(i+Math.floor(t))%4<2;
-      path("M-12 5Q-11-8 0-8Q11-8 12 5Z",on?(winter?"#dc5c80":gold):"#5d4260",1.3);
-      if(on)path("M-6 0Q0-8 6 0",null,1.5,cream);
-    });
-  }
+
 
   // Miette collectionne les bobines. Son regard se tourne vers le visiteur.
   function mouse(f,a,x,y,scale,dir,pose="watch"){
@@ -184,14 +177,23 @@
       }
     }
     const phase=quiet?0:t;
-    footlights(a,351,547,9,65,phase*.82);
-    footlights(a,365,164,9,68,phase*.82);
-    for(const [i,x] of [268,1002].entries())a.local(x,247,0,1,()=>{
-      a.path("M-62-29H62V38H-62Z","#332447",3,a.gold);
-      a.path("M-54-20H54V28H-54Z",a.winter?"#184a50":"#132e58",0);
-      for(let j=0;j<11;j++){
-        const height=7+16*abs(sin(phase*2+j*.76+i));
-        a.line(-43+8.6*j,21,-43+8.6*j,21-height,3,j%3===0?a.gold:a.cyan);
+    // Les retours sont suspendus aux cintres, sans masquer le logo du jeu.
+    mouse(f,a,892,501,1.08,-1,"music");
+    for(const [i,x] of [266,1002].entries())a.local(x,247,0,.91,()=>{
+      for(const pin of [-44,44]){
+        a.line(pin,-150,pin,-28,6);
+        a.line(pin-1,-150,pin-1,-28,1.6,"#cb95ae");
+        a.dot(pin,-30,6,a.gold,2);
+      }
+      a.path("M-66-22Q-66-32-53-32H53Q66-32 66-22V24Q66 39 52 39H-52Q-66 39-66 24Z","#55375c",3);
+      a.path("M-57-23H57V23H-57Z",a.winter?"#124446":"#132e58",2,a.gold);
+      for(let j=0;j<4;j++){
+        const count=xs.filter(p=>p===j).length;
+        const height=xs.length?2+32*count/xs.length:8+21*abs(sin(phase*2+j*.76+i));
+        const left=-39+26*j;
+        a.line(left,15,left,15-height,12, count||!xs.length&&j===i?a.gold:a.cyan);
+        a.line(left-3,12,left-3,16-height,2,"#fff9ce90");
+        a.dot(left,31,2.4,count?a.rose:a.cream);
       }
       if(a.winter)rosette(a,0,-28,.71);
     });
@@ -246,9 +248,15 @@
           line(x-11,318,x+sign*78,324,7,gold);
           if(winter)rosette(a,x+16*sign,327,.9);
         }
-        footlights(a,402,515,8,68,phaseTime*.6);
-        filmReel(a,471,583,phaseTime*1.1,1.2);
-        filmReel(a,812,583,-phaseTime*1.1,1.2);
+        mouse(f,a,1097,552-6*abs(sin(phaseTime*6)),1.08,1,"music");
+        // Les deux bobines tournent dans leurs étriers, au pied de la cabine.
+        for(const x of [471,812]){
+          local(x,583,0,1,()=>{
+            a.shadow(0,43,38);
+            a.path("M-32 42L-12-5H12L32 42Z","#6d3463",2);
+            filmReel(a,0,0,(x===471?1:-1)*phaseTime*1.1,1.2);
+          });
+        }
         if(!quiet&&f.age("solo")<3.2){
           const n=f.age("duo")<3?4:1;
           for(let j=0;j<n;j++){
@@ -260,16 +268,17 @@
           if(n>1)label(a,winter?"NUIT DE NOËL":"LE GÉNÉRIQUE",640,448,148);
         }
       }else{
-        for(const [i,x] of [390,889].entries())local(x,401,0,1,()=>{
+        mouse(f,a,741,458-5*abs(sin(phaseTime*6)),1,-1,"music");
+        const amp=quiet?.43:(1-phase)**2;
+        for(const [i,x] of [446,872].entries()){
           const color=winter?(i?gold:"#ef648c"):(i?cyan:"#ff63c0");
-          line(0,-72,0,-33,2,cream);
-          a.path("M0-31 31-15 33 12 0 30-33 12-31-15Z",winter?"#50224d":"#2d2758",2.3,color);
-          a.path("M0-31-15-9 0 9 15-9Z M-31-15-15-9-33 12M31-15 15-9 33 12M-33 12 0 9 33 12M0 9 0 30",null,1.7,color);
-          a.gleam(14*sin(phaseTime*1.25+i),5,7);
-        });
-        for(let j=0;j<8;j++){
-          const color=(j+Math.floor(phaseTime*.9))%3===0?(winter?gold:rose):winter?"#4ba88c":cyan;
-          local(453+j*53,594,0,1,()=>a.path("M-22 0H17L25 13H-27Z",color,1.3,ink));
+          for(const [yy,radius] of [[443,24],[518,31]]){
+            const r=radius+amp*(dancers.length?7:3);
+            oval(x,yy,r,r,null,2.3,color);
+            oval(x,yy,r*.54,r*.54,null,1.4,color);
+            if(a.quality)a.halo(x,yy,r+4,color+"40");
+          }
+          if(winter)rosette(a,x+27,396,.7);
         }
         const r=62+Math.min(4,dancers.length)*36;
         oval(640,609,r*1.32,25+5*dancers.length,null,3,winter?gold:cyan);
@@ -575,14 +584,13 @@
     const {d,t,age}=f,{local,line,cream,ink,dot,halo,runner,winter}=a;
     const phase=f.quiet?0:t;
     cinema(f,a,phase);
-    local(1036,414,-.22,1,()=>{
-      a.path("M-82-47 60-47 87 69-71 69Z",winter?"#752945":"#393248",2,"#f1d5b3");
-      for(let j=0;j<4;j++)line(-59+j*38,-38,-53+j*38,-24,5,cream);
-      a.path("M-54-12H50L60 50H-45Z",winter?"#206859":"#39838c",1);
-      a.path("M-37 34Q-38 9-21 7Q-8 9-11 21H25Q43 18 42 37Z","#e8b38f",1.3);
-      a.path("M-42 38H47",null,1.8,"#fff1c8");
-      if(winter)rosette(a,51,17,.59);
-      else a.gleam(35,0,6+sin(phase*2));
+    mouse(f,a,562,293,1.22,1,"film");
+    // Écusson brodé sur le coussin de velours.
+    local(884,427,.25,.89,()=>{
+      a.oval(0,0,35,28,"#692c3f91",1.3,"#e7af86");
+      for(let j=0;j<24;j++)a.dot(cos(j*PI/12)*30,sin(j*PI/12)*24,1.4,"#ffddac");
+      if(winter)rosette(a,0,0,.76);
+      else filmReel(a,0,0,0,.62);
     });
     // L'accessoiriste suit la couture sans cacher son visage sous le clap.
     const x=427+117*sin(phase*.71),u=clamp(age("solo")/4);
@@ -621,13 +629,18 @@
     const {t,age}=f,{dot,oval,runner,mug,sock,local,cyan,cream,loop,rose}=a;
     const phase=f.quiet?0:t;
     pastryStall(f,a,phase);
-    local(1079,502,.13,1,()=>{
-      a.path("M-71-34 34-48 61 10-46 28Z","#351d31a0",0);
-      a.path("M-70-39 33-55 59 3-46 22Z",a.winter?"#f6dcb1":"#91c5be",2,"#463442");
-      for(let i=0;i<5;i++)a.line(16+i*7,-46+i*10,28+i*7,-48+i*10,2.4,a.winter?"#ac3d58":"#e7e6be");
-      a.path("M-49-33-10-39 12 8-29 14Z",a.winter?"#a84b5f":"#377a81",1);
-      if(a.winter)rosette(a,-14,-13,.63);
-      else for(let j=0;j<3;j++)a.line(-34+j*9,-13,-31+j*9,-5,2,"#b5dfd1");
+    const lift=f.quiet?0:sin(PI*clamp(age("solo")/3));
+    mouse(f,a,929,506,1.08,-1);
+    local(857,526,-.15,1,()=>{
+      oval(1,6,56,17,"#43243d70");
+      oval(0,0,55,17,cream,2.3);
+      oval(0,-2,49,12,"#ffdeaa",1.5,a.winter?"#127767":"#bd593b");
+      for(let i=0;i<3;i++)local((i-1)*25-i*lift*9,-6-(i===1?10:0)-i*lift*31,i*lift*4,1,()=>{
+        oval(0,2,16,9,"#bc6438",1.8);
+        oval(0,-1,16,9,"#ffb860",1.6);
+        if(a.winter)a.path("M-10 0L-4-4 3 3 10-2",null,3,cream);
+        else for(let j=0;j<4;j++)dot(-9+j*6,j%2?-4:1,2,"#763128");
+      });
     });
     for(let i=0;i<4;i++){
       const u=loop(phase*.56+i*.25);
@@ -663,16 +676,26 @@
     const {age,t}=f,{c,local,runner,line,rose,cyan,gold,ink}=a;
     const phase=f.quiet?0:t;
     radioWall(f,a,phase);
-    local(1039,513,.14,1,()=>{
-      a.path("M-91 15H91V42H-91Z","#21162eb5",0);
-      a.path("M-91-28H92V23H-91Z",a.winter?"#203f49":"#282644",2,a.cream);
-      a.path("M-82-19H81V13H-82Z","#14182d",0);
-      for(let j=0;j<17;j++){
-        const height=4+23*abs(sin(.67*j+phase*2)*cos(.22*j-phase*.67));
-        line(-74+9.4*j,9,-74+9.4*j,9-height,3,a.winter?(j%3?cyan:rose):(j%3?gold:rose));
+    mouse(f,a,358,341,1.03,1,"music");
+    local(975,510,.10,.9,()=>{
+      a.shadow(0,36,82);
+      for(const pin of [-57,57]){
+        a.oval(pin,31,12,6,ink);
+        a.line(pin,24,pin,29,17,"#563663");
       }
-      if(a.winter)rosette(a,86,-23,.62);
-      else a.dot(83,-21,3,gold);
+      a.path("M-43-25V-42Q-43-49-33-49H33Q43-49 43-42V-25",null,9);
+      a.path("M-43-25V-42Q-43-49-33-49H33Q43-49 43-42V-25",null,3,gold);
+      a.path("M-74-29H74Q83-29 83-18V19Q83 29 74 29H-74Q-83 29-83 19V-18Q-83-29-74-29Z",a.winter?"#17555c":"#714777",3);
+      a.path("M-36-17H36V17H-36Z","#14182d",2,gold);
+      for(const pin of [-59,59]){
+        a.dot(pin,0,18,ink,1.5,a.cream);a.dot(pin,0,12,"#49416c",1.5);
+        a.dot(pin,0,5+abs(sin(phase*4))*2,cyan);
+      }
+      for(let j=0;j<11;j++){
+        const h=4+18*abs(sin(.67*j+phase*2)*cos(.22*j-phase*.67));
+        line(-29+5.8*j,11,-29+5.8*j,11-h,3,j%3?cyan:rose);
+      }
+      if(a.winter)rosette(a,54,-26,.65);
     });
     // Les techniciens longent la pente du bureau en verre devant la manette.
     const x=397+55*sin(phase*.72),edge=x=>487-(x-320)*142/233;
