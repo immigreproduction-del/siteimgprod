@@ -9,6 +9,18 @@ module.exports=async function interactions(){
     throw Error(label+" • "+($(".souvenir-status")?.textContent||""));
   }
   click("#mondeSoundOpen");
+  const display=$(".app-hz-move");
+  check(display.hidden && !display.getClientRects().length,"Option multi-écrans sur une seule dalle");
+  const state={displayHz:60,scaleFactor:1,wakeCount:0,nextDisplay:{width:1920,height:1080,hz:144}};
+  window.testDisplay(state);
+  check(!display.hidden && display.textContent.includes("144 Hz"),"Second écran");
+  display.click();check(window.testAction==="next-display","Changement d’écran");
+  window.testDisplay({...state,maximized:true});
+  check(display.disabled,"Fenêtre agrandie");
+  let wake=false;
+  window.addEventListener("kaf-display",e=>wake=e.detail.wake,{once:true});
+  window.testDisplay({...state,scaleFactor:1.5,maximized:false,wakeCount:1,nextDisplay:null});
+  check(wake&&display.hidden,"Réveil et déconnexion d’écran");
   for(const key of ["lite","high","ultra","balanced"]){
     const select=$(".km-quality");select.value=key;select.dispatchEvent(new Event("change"));
     check(KafRendu.current()===key&&$("#mondeLite").checked===(key==="lite"),"Profil "+key);

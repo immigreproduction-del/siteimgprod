@@ -51,6 +51,8 @@
   let fullButton = null;
   const frame = { frameless: Boolean(Native?.frameless), fullscreen: false, maximized: false, focused: true };
   function applyFrame(state = {}) {
+    const wake = frame.wakeCount != null && state.wakeCount != null && frame.wakeCount !== state.wakeCount;
+    const density = frame.scaleFactor && state.scaleFactor && frame.scaleFactor !== state.scaleFactor;
     Object.assign(frame, state);
     html.classList.toggle("kafapp-frameless", frame.frameless);
     html.classList.toggle("kafapp-full", Boolean(frame.fullscreen || document.fullscreenElement));
@@ -59,6 +61,7 @@
     html.style.setProperty("--caption", room && !mac ? "138px" : "0px");
     html.style.setProperty("--caption-left", room && mac ? "74px" : "0px");
     syncFullButton();
+    if (wake || density) window.dispatchEvent(new CustomEvent("kaf-display", { detail: { wake } }));
   }
   applyFrame();
   Native?.state?.().then((state) => state && applyFrame(state)).catch(() => {});
@@ -1000,7 +1003,17 @@
       }
       const sync = () => $$(".app-hz-choice", box).forEach((button) => button.setAttribute("aria-checked", String(button.dataset.hz === Frames.get())));
       const hint = $(".app-hz-hint", box);
+      const move = make("button", "monde-button app-hz-move", "Changer d’écran");
+      move.type = "button";
+      move.hidden = true;
+      move.onclick = () => Native?.window?.("next-display");
+      box.append(move);
       const showHint = (state) => {
+        const next = state?.nextDisplay;
+        move.hidden = !next;
+        move.disabled = Boolean(state?.fullscreen || state?.maximized);
+        if (next) move.textContent = move.disabled ? "Repasse en fenêtre pour changer d’écran" :
+          `Écran suivant · ${next.width} × ${next.height} · ${next.hz} Hz`;
         if (!state?.displayHz) { hint.textContent = ""; return; }
         hint.textContent = ` · ton écran : ${state.displayHz} Hz${state.unlocked ? " (limite levée)" : ""}`;
       };
@@ -1014,6 +1027,7 @@
       $(".app-hz-now", box).addEventListener("click", () => Native?.relaunch?.());
       sync();
       Native?.state?.().then(showHint).catch(() => {});
+      Native?.onState?.(showHint);
       // Le compteur ne tourne que réglages ouverts.
       const rateBox = $(".app-hz-rate", box);
       setInterval(() => { if (!settings.hidden) rateBox.textContent = `${Frames.rate()} images/s`; }, 500);

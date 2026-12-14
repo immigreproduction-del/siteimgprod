@@ -2194,6 +2194,14 @@
   if (desktop) {
     // Libérer les surfaces de nuit après une longue réduction de la fenêtre.
     let retire = 0;
+    window.addEventListener("kaf-display", ({detail}) => {
+      if (detail?.wake) {
+        world.keys = 0;
+        last = performance.now();
+        accumulator = drawCost = pressure = 0;
+      }
+      if (!document.hidden) resize();
+    });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) world.keys = 0;
       else {

@@ -17,6 +17,12 @@ function fixture(visit){
   for (const key of ["monde-tuto-v1","monde-help-seen"]) localStorage.setItem(key,"1");
   localStorage.setItem("kafmonde-noel-bienvenue",(date.getFullYear() - (date.getMonth()===0?1:0))+"-2");
   window.kafmondeApp = {frameless:!visit};
+  if(!visit){
+    const stateListeners=[];
+    window.kafmondeApp.onState=cb=>stateListeners.push(cb);
+    window.testDisplay=state=>stateListeners.forEach(cb=>cb(state));
+    window.kafmondeApp.window=action=>window.testAction=action;
+  }
   if(visit)document.title="Kafmonde • Visite hors ligne";
   window.ImmigreOnline = {
     open(_,cb){
