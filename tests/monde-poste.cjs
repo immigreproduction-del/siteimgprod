@@ -29,6 +29,15 @@ module.exports=async function verifyPost(){
     ok(!q('[data-page=souvenirs]').hidden&&!q("#kmBook.wc-new-mail"),"Lecture à l’ouverture");
     const pins=document.querySelectorAll(".wc-post nav button");
     ok(pins.length===6&&pins[5].getAttribute("aria-pressed")==="true","Dernière lettre");
+    const pilot=q(".wc-post-pilot");
+    const flight=()=>{
+      c.clearRect(0,0,1280,720);
+      KafPoste.draw(c,WorldMaps.qg,3000,{body:{x:260,y:310},id},false);
+      return c.getImageData(120,215,260,150).data.some(Boolean);
+    };
+    ok(!pilot.hidden&&!flight(),"Le compagnon reste facultatif");
+    pilot.click();ok(flight(),"Compagnon dans une autre carte");
+    pilot.click();ok(!flight(),"Rangement du compagnon");
     for(const b of pins){
       b.click();
       const card=q(".wc-post canvas");
@@ -41,6 +50,7 @@ module.exports=async function verifyPost(){
     tabs[Number(!winter)].click();
     const previous=sent.length;
     if(q(".wc-post-export").hidden){
+      ok(pilot.hidden,"Série incomplète");
       q(".wc-post-export").click();
       ok(sent.length===previous&&q(".wc-post-go").hidden,"Pas d’export ou d’itinéraire hors saison pour les lettres fermées");
     }
@@ -49,6 +59,7 @@ module.exports=async function verifyPost(){
     ok(q(".wc-panel").hidden&&WorldRoute.path().at(-1)==="foret","Guidage postal");
     WorldRoute.clear();
     q("#kmBook").click();q("[data-view=souvenirs]").click();pins[0].click();
+    pilot.click();
     const img=new Image();img.src=sent[0].url;await img.decode();
     ok(img.width===1620&&img.height===810,"Format exporté");
     const panel=q(".wc-panel");

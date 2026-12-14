@@ -150,11 +150,39 @@
     c.restore();
   }
 
+  // Récompense cosmétique de session. Le compagnon reste local et n'entre
+  // jamais dans la liste des joueurs ni dans le calcul des collisions.
+  const complete=(mail,edition)=>stops.every((_,i)=>mail.includes(i+edition*6));
+  let escort=null;
+  function follow(c,map,t,me,lite){
+    if(!escort)return;
+    if(escort.owner!==String(me.id)){escort=null;return;}
+    const b=me.body;
+    if(me.vanish||me.ride||map.drawsPeople||map.trip){escort.map=null;return;}
+    const still=reduced(),depth=me.depthScale||1;
+    const dir=b.x<74?-1:b.x>1206?1:b.d<0?-1:1;
+    const tx=b.x+(me.offsetX||0)-dir*69*depth;
+    const ty=Math.max(68,b.y+(me.offsetY||0)-(b.swim?57:36)*depth);
+    const dt=t-escort.time;
+    // Lissage indépendant des FPS. Les téléportations réinitialisent la position.
+    if(still||escort.map!==map.id||!Number.isFinite(dt)||dt<0||dt>.35||
+        Math.hypot(tx-escort.x,ty-escort.y)>290){
+      escort.x=tx;escort.y=ty;
+    }else{
+      const step=1-Math.exp(-dt*9);
+      escort.x+=(tx-escort.x)*step;
+      escort.y+=(ty-escort.y)*step;
+    }
+    escort.map=map.id;escort.time=t;
+    const bob=still?0:Math.sin(t*(b.dance?8:3.2))*(b.dance?11:4);
+    fly(c,escort.x,escort.y+bob*depth,.355*depth,dir,t,escort.edition===1,still,lite);
+  }
   let route=null;
   function draw(c,map,t,me,lite,flash) {
+    if(!me?.body||!me.id||!Number.isFinite(t))return;
+    follow(c,map,t,me,lite);
     const n=byId.get(map.id);
     if(n===undefined&&!skyway.has(map.id)){route=null;return;}
-    if(!me?.body||!me.id||!Number.isFinite(t))return;
     const snow=winter(),still=reduced(),stop=stops[n],index=n+(snow?6:0);
     if(!route||route.map!==map.id||route.owner!==me.id||route.snow!==snow||t<route.start){
       const mail=stop&&window.WorldCarnet?.progress?.(String(me.id))?.post;
@@ -184,7 +212,9 @@
     if(phase===1&&Math.abs(me.body.x-target)<=38&&Math.abs(me.body.y-y)<=62&&!me.vanish){
       if(window.WorldCarnet?.deliver?.(String(me.id),index)){
         route.got=true;
-        flash?.("Courrier reçu · "+stop[3]+" · Carnet › Souvenirs",4800);
+        const mail=window.WorldCarnet.progress(String(me.id)).post;
+        const reward=complete(mail,Number(snow));
+        flash?.((reward?"Avion miniature débloqué":"Courrier reçu · "+stop[3])+" · Carnet › Souvenirs",4800);
         return;
       }
     }
@@ -293,7 +323,30 @@
     panel.querySelector(".wc-memories").before(box);
     const tabs=box.querySelectorAll("header button"),nav=box.querySelector("nav"),card=box.querySelector("canvas");
     const go=box.querySelector(".wc-post-go"),save=box.querySelector(".wc-post-export");
+    const pilot=document.createElement("button");
+    pilot.type="button";pilot.className="wc-post-pilot";
+    pilot.title="Compagnon visible sur ton écran pendant cette session";
+    go.after(pilot);
+    const hint=document.createElement("p");hint.className="wc-post-hint";
+    box.append(hint);
     let index=0,owner="",mail=[];
+    function reward(){
+      const edition=Number(index>=6);
+      const unlocked=complete(mail,edition);
+      const active=escort?.owner===owner&&escort.edition===edition;
+      pilot.hidden=!unlocked;
+      pilot.setAttribute("aria-pressed",String(active));
+      pilot.textContent=active?(edition?"Ranger le traîneau":"Ranger l’avion"):edition?"Faire voler le traîneau":"Faire voler l’avion";
+      hint.textContent=unlocked?(active?"Ton compagnon te suit sur cet écran jusqu’à la fin de la session.":"Fais voler ton compagnon pour qu’il te suive sur cet écran pendant la session."):(edition?
+        "Réunis les six lettres de Noël pour débloquer le traîneau miniature.":
+        "Réunis les six lettres classiques pour débloquer l’avion miniature.");
+    }
+    pilot.onclick=()=>{
+      const edition=Number(index>=6);
+      if(!owner||!complete(mail,edition))return;
+      escort=escort?.owner===owner&&escort.edition===edition?null:{owner,edition};
+      reward();
+    };
     function choose(i){
       index=i;
       const n=i%6,found=mail.includes(i),snow=i>=6;
@@ -303,6 +356,7 @@
         b.setAttribute("aria-pressed",String(n===k));
       });
       box.querySelector("header span").textContent=mail.length+" / 12";
+      reward();
       save.hidden=!found;
       const same=stops[n][0]===here();
       go.hidden=!found&&snow!==winter();

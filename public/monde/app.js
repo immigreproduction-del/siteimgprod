@@ -2284,7 +2284,6 @@
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     if(desktop)window.KafLumieres?.ground(ctx,world.map,crowd.t,crowd,world.lite||adaptive,groundOf);
     if (desktop) window.KafScenes?.draw(ctx,world.map,crowd.t,crowd,world.lite||adaptive,world.me,flash);
-    if (desktop) window.KafPoste?.draw(ctx,world.map,crowd.t,world.me,world.lite||adaptive,flash);
     drawDust(ctx, now);
     danceFloor(ctx, crowd, danceClock);
 
@@ -2298,6 +2297,9 @@
     }
     const peopleCtx = lit ? spare("people") : ctx;
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    // L'avion et la lettre passent derrière les personnages, sur le même calque
+    // pour garder leurs couleurs devant les vitres éclairées de Kafville.
+    if (desktop) window.KafPoste?.draw(peopleCtx,world.map,crowd.t,world.me,world.lite||adaptive,flash);
 
     // Les personnages, du fond vers l'avant (les plus bas devant).
     // Une carte en profondeur donne son ordre (map.peopleOrder), et repeint ses meubles entre deux joueurs (map.afterPerson).

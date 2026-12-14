@@ -190,6 +190,11 @@ const server=http.createServer((req,res)=>{
     res.write('<!doctype html><html class="kafapp"><script>Date.now=()=>'+ref+';</script>');
     return res.end('<script>const nativeMatch=window.matchMedia.bind(window);window.matchMedia=q=>nativeMatch(q.includes("prefers-reduced-motion")?(location.search.includes("quiet")?"all":"not all"):q);</script>'+index.slice(index.indexOf("<body"),index.indexOf("</body>")).replace(/<script[\s\S]*?<\/script>/g,"").replace(/\s(src|poster)="[^"]*"/g,"")+scripts.map(s=>'<script src="'+s+'"></script>').join("")+'</body></html>');
   }
+  // Le panneau de Kafville lit le scrutin du jour après son premier délai.
+  if(req.method==="GET"&&url.pathname==="/api/community"&&url.searchParams.get("view")==="daily-votes"){
+    res.writeHead(200,{"Content-Type":"application/json"});
+    return res.end('{"counts":{},"day":"essai"}');
+  }
   if(url.pathname==="/api/live"||url.pathname==="/api/tracks"){
     res.writeHead(200,{"Content-Type":"application/json"});
     return res.end(url.pathname==="/api/live"?'{"live":false}':'[]');

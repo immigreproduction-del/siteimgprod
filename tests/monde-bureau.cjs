@@ -254,6 +254,8 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
         const url=await run("("+require("./monde-poste.cjs").toString()+")()");
         fs.writeFileSync(path.join(out,"courrier-"+season+".png"),Buffer.from(url.split(",")[1],"base64"));
         await capture(name+"-courrier");
+        await run('document.querySelector(".wc-close").click()');
+        await capture(name+"-compagnon");
         console.log("Courrier "+season+" · 6 collectes, carnet, trajet, doublons et PNG vérifiés");
       }
       if(process.env.KAF_SAPIN==="1"){

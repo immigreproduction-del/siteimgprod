@@ -120,6 +120,13 @@
         if(!lite)glow(c,x,y+r*.48,r*.6,r*.92,color,intensity*.38);
       }
     }
+    if(map.id==="sommet"&&night>.05&&window.WorldFete?.season?.()==="noel"){
+      const flame=night*(.87+.08*Math.sin(time*5)+.05*Math.cos(time*7));
+      glow(c,899,401,53,51,"#ff9742",.7*flame);
+      glow(c,899,401,8,11,"#fff4bd",flame);
+      glow(c,978,312,18,18,"#ffe779",.83*night);
+      if(!lite)glow(c,929,376,45,38,"#ffb35f",.2*flame);
+    }
     if(map.id==="sahara"&&night>.05){
       for(const x of [214,323])glow(c,x,x===214?300:297,12,16,"#ffe99a",night*.89);
       if(window.WorldFete?.season?.()==="noel"&&!lite)for(let k=0;k<11;k++){

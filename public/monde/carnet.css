@@ -80,6 +80,8 @@ html.kafapp .wc-post div{justify-content:space-between}
 html.kafapp .wc-post div button{background:#145c58;color:#fff5cb;border-color:#1b4848}
 html.kafapp .wc-post button[hidden]{display:none}
 html.kafapp .wc-post div .wc-post-export{background:#fff7de;color:#8a2345;border-color:#bb8157}
+html.kafapp .wc-post .wc-post-hint{margin:8px 0 0;color:#563341;font:600 13px/1.35 var(--app-font)}
+html.kafapp .wc-post div .wc-post-pilot[aria-pressed=true]{background:#962e4b;color:#fff4d1;border-color:#6b223c}
 html.kafapp #kmBook.wc-new-mail{position:relative}
 html.kafapp #kmBook.wc-new-mail::after{content:"✉";position:absolute;right:-6px;top:-6px;transform:rotate(12deg);padding:0 3px;border:2px solid #402543;border-radius:6px;color:#772034;background:#ffe580;font:900 15px/18px Arial,sans-serif}
 html.kafapp .wc-winter .wc-post{background:#e2f6ff;border-color:#82b5c2}
