@@ -1,0 +1,122 @@
+// Exerce les clients de groupe avec le relais d'objet de la salle en mémoire.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const code = fs.readFileSync(new URL("../public/monde/groupe.js", import.meta.url), "utf8");
+const clients = new Map(), packets = [], moves = [], shutters = [], notes = [];
+const distant = new Set(), unavailable = new Set();
+let now = 280000, sequence = 0;
+
+for (const id of ["alice", "bilel", "cleo", "dora"]) {
+  const window = {};
+  vm.runInNewContext(code, { window });
+  clients.set(id, window.WorldGroupe.create({
+    me: () => id,
+    now: () => now,
+    near: (other) => other !== id && clients.has(other) && !distant.has(other),
+    available: () => !unavailable.has(id),
+    token: () => "essai-" + String(++sequence).padStart(6, "0"),
+    send: (packet) => {
+      assert.equal(packet.t, "prop");
+      assert.equal(packet.o, "groupe");
+      assert.equal(packet.keep, undefined);
+      assert.ok(JSON.stringify(packet.s).length <= 640);
+      packets.push({ ...packet, id, at: now });
+      return true;
+    },
+    changed() {},
+    photo: (session) => shutters.push([id, session.startAt, Array.from(session.members)]),
+    cancelPhoto: () => shutters.push([id, "annulée"]),
+    play: (session, index) => moves.push([id, session.mode, index, now]),
+    note: (player, index) => notes.push([id, player, index]),
+    position: (player) => player && { x: player === "alice" ? 0 : 80, y: 200 },
+    contact: ([a, b]) => Boolean(a && b && Math.abs(a.x - b.x) <= 115),
+  }));
+}
+
+const [alice, bilel, cleo, dora] = clients.values();
+function deliver() { while (packets.length) { const packet = packets.shift(); for (const client of clients.values()) client.receive(packet); } }
+function advance(ms) { now += ms; for (const client of clients.values()) client.step(); deliver(); }
+
+assert.ok(alice.invite("photo", ["bilel", "cleo"]));
+deliver();
+assert.equal(bilel.state().stage, "offer");
+assert.equal(dora.state(), null);
+assert.equal(shutters.length, 0);
+assert.equal(alice.launch(), false);
+assert.ok(bilel.answer(true));
+assert.ok(cleo.answer(false));
+deliver();
+assert.ok(alice.launch());
+deliver();
+assert.equal(shutters.length, 2);
+assert.deepEqual(shutters[0].slice(1), shutters[1].slice(1));
+assert.deepEqual(shutters[0][2], ["alice", "bilel"]);
+assert.equal(cleo.state(), null);
+assert.equal(dora.state(), null);
+bilel.stop();
+deliver();
+assert.deepEqual(shutters.at(-1), ["bilel", "annulée"]);
+advance(7500);
+
+assert.ok(alice.invite("ola", ["bilel", "cleo"]));
+deliver();
+assert.ok(bilel.answer(true));
+assert.ok(cleo.answer(true));
+deliver();
+assert.ok(alice.launch());
+deliver();
+advance(5199);
+assert.equal(moves.length, 0);
+advance(1);
+advance(500);
+advance(500);
+assert.deepEqual(moves.map(([id,, index]) => [id, index]), [["alice", 0], ["bilel", 1], ["cleo", 2]]);
+assert.equal(moves[1][3] - moves[0][3], 500);
+assert.equal(moves[2][3] - moves[1][3], 500);
+advance(4000);
+
+assert.equal(alice.invite("poignee", ["bilel", "cleo"]), false);
+assert.ok(alice.invite("poignee", ["bilel"]));
+deliver();
+assert.ok(bilel.answer(true));
+deliver();
+distant.add("bilel");
+assert.equal(alice.launch(), false);
+distant.clear();
+assert.ok(alice.launch());
+deliver();
+advance(5200);
+assert.deepEqual(moves.slice(-2).map(([id, mode]) => [id, mode]), [["alice", "poignee"], ["bilel", "poignee"]]);
+advance(2500);
+
+assert.ok(alice.invite("concert", ["bilel"]));
+deliver();
+assert.ok(bilel.answer(true));
+deliver();
+assert.ok(alice.launch());
+deliver();
+advance(5200);
+advance(650);
+assert.deepEqual(notes, [["alice", "alice", 0], ["bilel", "alice", 0], ["alice", "bilel", 1], ["bilel", "bilel", 1]]);
+advance(3500);
+
+unavailable.add("cleo");
+assert.ok(alice.invite("photo", ["cleo", "bilel"]));
+const expired = packets[0];
+deliver();
+assert.equal(cleo.state(), null);
+assert.equal(bilel.state().stage, "offer");
+const fake = { ...expired, id: "dora", s: { a: "start", key: expired.s.key, host: "alice", members: ["bilel"] } };
+assert.ok(bilel.receive(fake));
+assert.equal(bilel.state().stage, "offer");
+advance(14001);
+assert.equal(alice.state(), null);
+assert.equal(bilel.state(), null);
+assert.equal(bilel.answer(true), false);
+assert.ok(bilel.receive(expired));
+assert.equal(bilel.state(), null);
+
+console.log("Groupe · accord, refus, départ, horloge commune, poignée de main, concert et expiration vérifiés.");
+

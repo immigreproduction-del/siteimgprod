@@ -21,7 +21,10 @@
     cw /= state.zoom; ch /= state.zoom;
     return { cw, ch, sx: Math.max(0, Math.min(sw - cw, sw * state.centerX - cw / 2)), sy: Math.max(0, Math.min(sh - ch, sh * state.centerY - ch / 2)) };
   }
-  function selectedPeople() { return state.peopleAvailable?.filter(person => state.people.has(person.name)) || []; }
+  const personKey = (person) => person.id || person.name;
+  function selectedPeople() {
+    return state.peopleAvailable?.filter(person => state.people.has(personKey(person))) || [];
+  }
   function galleryDb() {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open("kafmonde-souvenirs", 2);
@@ -70,36 +73,72 @@
     state.source = live;
     if (!$("#mondeCanvas")) { state.source = null; return; }
     const veil = document.createElement("div"); veil.className = "souvenir-veil";
-    veil.innerHTML = `<section class="souvenir-dialog" role="dialog" aria-modal="true" aria-labelledby="souvenir-title"><header><div><span class="souvenir-kicker">KAFMONDE · SOUVENIR</span><h2 id="souvenir-title">L’instant présent</h2></div><button class="souvenir-gallery-open" type="button">Galerie locale</button><button class="souvenir-close" type="button" aria-label="Fermer">×</button></header><canvas class="souvenir-view" width="1280" height="720" aria-label="Aperçu de la photo"></canvas><div class="souvenir-tools"><div class="souvenir-control"><span>Format</span><div class="souvenir-formats" role="group" aria-label="Format de photo"></div></div><label class="souvenir-zoom">Cadrage <input class="souvenir-range" type="range" min="1" max="2.5" step="0.01" value="1" aria-label="Zoom du cadrage"><output>1,0×</output></label><div class="souvenir-control"><span>Filtre</span><div class="souvenir-filters" role="group" aria-label="Filtre photo"></div></div><div class="souvenir-control"><span>Retardateur</span><div class="souvenir-timers" role="group" aria-label="Retardateur"></div></div><fieldset class="souvenir-meta"><legend>Sur la photo</legend><label><input class="souvenir-frame-toggle" type="checkbox" checked> Cadre Immigré</label><label><input class="souvenir-place-toggle" type="checkbox" checked> Nom du lieu</label><label><input class="souvenir-date-toggle" type="checkbox" checked> Date</label></fieldset><fieldset class="souvenir-meta souvenir-people"><legend>Pseudos à afficher</legend><div class="souvenir-people-list"><small>Les joueurs présents apparaîtront ici.</small></div></fieldset><div class="souvenir-control souvenir-poses"><span>Pose</span><div class="souvenir-pose-groups"></div></div></div><footer><p class="souvenir-status" role="status">Ajuste le cadre et choisis une pose.</p><button class="souvenir-shoot" type="button">Prendre la photo</button><button class="souvenir-keep" type="button" disabled>Garder en local</button><button class="souvenir-export" type="button" disabled>Exporter PNG</button></footer><section class="souvenir-gallery" hidden aria-label="Galerie locale"></section></section>`;
+    veil.innerHTML = `<section class="souvenir-dialog" role="dialog" aria-modal="true" aria-labelledby="souvenir-title"><header><div><h2 id="souvenir-title">Appareil photo</h2></div><button class="souvenir-group-open" type="button">Photo de groupe</button><button class="souvenir-gallery-open" type="button">Galerie locale</button><button class="souvenir-close" type="button" aria-label="Fermer">×</button></header><div class="souvenir-finder"><canvas class="souvenir-view" width="1280" height="720" tabindex="0" aria-label="Aperçu de la photo, flèches pour cadrer"></canvas><output class="souvenir-count" hidden></output></div><div class="souvenir-tools"><div class="souvenir-control"><span>Format</span><div class="souvenir-formats" role="group" aria-label="Format de photo"></div></div><label class="souvenir-zoom">Cadrage <input class="souvenir-range" type="range" min="1" max="2.5" step="0.01" value="1" aria-label="Zoom du cadrage"><output>1,0×</output></label><div class="souvenir-control"><span>Filtre</span><div class="souvenir-filters" role="group" aria-label="Filtre photo"></div></div><div class="souvenir-control"><span>Retardateur</span><div class="souvenir-timers" role="group" aria-label="Retardateur"></div></div><fieldset class="souvenir-meta"><legend>Sur la photo</legend><label><input class="souvenir-frame-toggle" type="checkbox" checked> Cadre</label><select class="souvenir-frame-style" aria-label="Style du cadre"><option value="immigre">Immigré</option><option value="instantane">Instantané</option><option value="botanique">Botanique</option></select><label><input class="souvenir-place-toggle" type="checkbox" checked> Nom du lieu</label><label><input class="souvenir-date-toggle" type="checkbox" checked> Date</label></fieldset><fieldset class="souvenir-meta souvenir-people"><legend>Pseudos à afficher</legend><div class="souvenir-people-list"><small>Les joueurs présents apparaîtront ici.</small></div></fieldset><div class="souvenir-control souvenir-poses"><span>Pose</span><div class="souvenir-pose-groups"></div></div></div><footer><p class="souvenir-status" role="status">Ajuste le cadre et choisis une pose.</p><button class="souvenir-shoot" type="button">Prendre la photo</button><button class="souvenir-keep" type="button" disabled>Garder en local</button><button class="souvenir-export" type="button" disabled>Exporter PNG</button></footer><section class="souvenir-gallery" hidden aria-label="Galerie locale"></section></section>`;
     document.body.append(veil);
     const root = document.documentElement;
     root.classList.add("souvenir-open");
     const view = $(".souvenir-view", veil), ctx = view.getContext("2d");
-    const zoom = $(".souvenir-range", veil), output = $("output", veil), status = $(".souvenir-status", veil);
+    const zoom = $(".souvenir-range", veil), output = $(".souvenir-zoom output", veil), status = $(".souvenir-status", veil);
+    const count = $(".souvenir-count", veil), style = $(".souvenir-frame-style", veil);
     const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" });
     let dateLabel = dateFormat.format(new Date()), dateCheckedAt = performance.now();
-    view.style.cursor = "grab";
+    const setCenter = (x, y) => {
+      const area = cropRect(live, view.width, view.height);
+      const halfX = area.cw / live.width / 2, halfY = area.ch / live.height / 2;
+      state.centerX = Math.max(halfX, Math.min(1 - halfX, x));
+      state.centerY = Math.max(halfY, Math.min(1 - halfY, y));
+    };
+    view.addEventListener("wheel", (event) => {
+      if (state.shot || !state.frameReady) return;
+      event.preventDefault();
+      zoom.value = String(Math.max(1, Math.min(2.5, state.zoom - Math.sign(event.deltaY) * 0.08)));
+      zoom.dispatchEvent(new Event("input"));
+    }, { passive: false });
     view.onpointerdown = e => {
       view.setPointerCapture(e.pointerId);
       grip = { x: e.clientX, y: e.clientY, centerX: state.centerX, centerY: state.centerY };
     };
     view.onlostpointercapture = () => { grip = null; };
     view.onpointermove = e => {
-      if (!grip || state.shot) return;
-      const crop = cropRect(live, view.width, view.height);
-      state.centerX = Math.max(crop.cw / live.width / 2, Math.min(1 - crop.cw / live.width / 2, grip.centerX + (grip.x - e.clientX) / Math.max(1, view.clientWidth) * crop.cw / live.width));
-      state.centerY = Math.max(crop.ch / live.height / 2, Math.min(1 - crop.ch / live.height / 2, grip.centerY + (grip.y - e.clientY) / Math.max(1, view.clientHeight) * crop.ch / live.height));
+      if (!grip || state.shot || !state.frameReady) return;
+      const area = cropRect(live, view.width, view.height);
+      const ratio = view.width / view.height;
+      const displayedWidth = Math.min(view.clientWidth, view.clientHeight * ratio);
+      const displayedHeight = displayedWidth / ratio;
+      setCenter(grip.centerX + (grip.x - e.clientX) / Math.max(1, displayedWidth) * area.cw / live.width,
+        grip.centerY + (grip.y - e.clientY) / Math.max(1, displayedHeight) * area.ch / live.height);
     };
-    const close = () => { state.duoAt = 0; state.source = null; state.gallery = []; state.peopleSignature = null; state.shot = null; state.preview = null; state.updatePeople = null; state.galleryUrls?.forEach(URL.revokeObjectURL); state.galleryUrls = []; state.close = null; root.classList.remove("souvenir-open"); veil.remove(); document.removeEventListener("keydown", onKey, true); if (previousFocus?.isConnected) previousFocus.focus({preventScroll:true}); };
+    const close = () => {
+      const session = state.session;
+      state.session = null;
+      state.source = null;
+      state.gallery = [];
+      state.peopleSignature = null;
+      state.shot = null;
+      state.preview = state.updatePeople = state.schedule = state.cancel = null;
+      state.galleryUrls?.forEach(URL.revokeObjectURL);
+      state.galleryUrls = [];
+      state.close = null;
+      root.classList.remove("souvenir-open");
+      veil.remove();
+      document.removeEventListener("keydown", onKey, true);
+      session?.leave?.();
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
     const onKey = (e) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
       if (e.key === "Tab") {
-        const tabbable = [...veil.querySelectorAll("button:enabled,input:enabled")].filter(el => el.getClientRects().length);
+        const tabbable = [...veil.querySelectorAll("button:enabled,input:enabled,select:enabled,canvas[tabindex]")].filter(el => el.getClientRects().length);
         const first = tabbable[0], last = tabbable.at(-1);
         if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
       }
-      // Les flèches du zoom et les raccourcis ne doivent pas déplacer le personnage.
+      if (e.target === view && e.key.startsWith("Arrow") && !state.shot && state.frameReady) {
+        const x = e.key === "ArrowLeft" ? -0.035 : e.key === "ArrowRight" ? 0.035 : 0;
+        const y = e.key === "ArrowUp" ? -0.035 : e.key === "ArrowDown" ? 0.035 : 0;
+        e.preventDefault();
+        setCenter(state.centerX + x, state.centerY + y);
+      }
       e.stopPropagation();
     };
     state.close = close; state.shot = null;
@@ -109,14 +148,17 @@
     const lockFormat = locked => formatGroup.querySelectorAll("button").forEach(button => { button.disabled = locked; });
     zoom.addEventListener("input", () => { state.zoom = Number(zoom.value); output.value = `${state.zoom.toFixed(1).replace(".", ",")}×`; state.shot = null; lockFormat(false); copy.disabled = exportButton.disabled = keepButton.disabled = true; });
     const frameToggle = $(".souvenir-frame-toggle", veil), placeToggle = $(".souvenir-place-toggle", veil), dateToggle = $(".souvenir-date-toggle", veil);
+    const groupOpen = $(".souvenir-group-open", veil);
+    groupOpen.hidden = !window.KafPhoto?.invite;
+    groupOpen.addEventListener("click", () => window.KafPhoto?.invite?.());
     state.people = new Set(); state.peopleAvailable = [];
     function syncPeople(people) {
       state.peopleAvailable = Array.isArray(people) ? people.filter(person => Number.isFinite(Number(person.x)) && Number.isFinite(Number(person.y)) && person.name).map(person => ({ ...person, name: String(person.name) })) : [];
       const list = $(".souvenir-people-list", veil); list.replaceChildren();
       if (!state.peopleAvailable.length) { const note = document.createElement("small"); note.textContent = "Aucun pseudo à proposer ici."; list.append(note); return; }
       for (const person of state.peopleAvailable) {
-        const label = document.createElement("label"), input = document.createElement("input"); input.type = "checkbox"; input.checked = state.people.has(person.name);
-        input.addEventListener("change", () => { input.checked ? state.people.add(person.name) : state.people.delete(person.name); state.shot = null; lockFormat(false); copy.disabled = exportButton.disabled = keepButton.disabled = true; });
+        const label = document.createElement("label"), input = document.createElement("input"); input.type = "checkbox"; input.checked = state.people.has(personKey(person));
+        input.addEventListener("change", () => { input.checked ? state.people.add(personKey(person)) : state.people.delete(personKey(person)); state.shot = null; lockFormat(false); copy.disabled = exportButton.disabled = keepButton.disabled = true; });
         label.append(input, document.createTextNode(person.name)); list.append(label);
       }
     }
@@ -133,13 +175,13 @@
     state.updatePeople = syncPeople;
     const gallery = $(".souvenir-gallery", veil), galleryOpen = $(".souvenir-gallery-open", veil);
     async function showGallery() {
-      gallery.hidden = false; gallery.replaceChildren();
+      gallery.hidden = false; gallery.dataset.open = "true"; gallery.replaceChildren();
       state.galleryUrls?.forEach(URL.revokeObjectURL); state.galleryUrls = [];
       veil.querySelector(".souvenir-dialog").dataset.gallery = "true";
       const heading = document.createElement("div"); heading.className = "souvenir-gallery-head";
       heading.innerHTML = `<button type="button" class="souvenir-gallery-back">← Retour à l’appareil</button><h3>Galerie sur cet appareil</h3><div><label>Région <select class="souvenir-region"><option value="">Toutes</option><option value="ville">Ville</option><option value="nature">Nature</option><option value="montagne">Montagne</option><option value="maison">Maison</option><option value="fete">Fête</option><option value="autre">Autre</option></select></label><label>Date <input class="souvenir-date-filter" type="date"></label></div>`;
       const list = document.createElement("div"); list.className = "souvenir-gallery-grid"; gallery.append(heading, list);
-      $(".souvenir-gallery-back", gallery).addEventListener("click", () => { veil.querySelector(".souvenir-dialog").dataset.gallery = "false"; gallery.hidden = true; list.replaceChildren();state.gallery=[]; state.galleryUrls?.forEach(URL.revokeObjectURL); state.galleryUrls = []; });
+      $(".souvenir-gallery-back", gallery).addEventListener("click", () => { veil.querySelector(".souvenir-dialog").dataset.gallery = "false"; gallery.hidden = true; gallery.dataset.open = "false"; list.replaceChildren();state.gallery=[]; state.galleryUrls?.forEach(URL.revokeObjectURL); state.galleryUrls = []; });
       try {
         const account = String(window.KafPhoto?.account?.() || "local").slice(0,100);
         const mine=await galleryRequest("readonly",store=>store.index("account").getAll(account));
@@ -168,10 +210,10 @@
     };
     function decorate(target, width, height, meta, crop) {
       const c = target;
-      const scaleX = width / 1280, scaleY = height / 720;
+      const scaleX = width / 1280;
       const logicalHeight = height / scaleX;
       c.save(); c.scale(scaleX, scaleX);
-      if (frameToggle.checked) {
+      if (frameToggle.checked && style.value === "immigre") {
         c.lineWidth = 3; c.strokeStyle = "rgba(255, 210, 62, .96)"; c.strokeRect(18, 18, 1244, logicalHeight - 36);
         c.lineWidth = 1; c.strokeStyle = "rgba(255, 244, 200, .7)"; c.strokeRect(25, 25, 1230, logicalHeight - 50);
         c.fillStyle = "rgba(18, 12, 31, .76)"; c.fillRect(28, 28, 360, 42);
@@ -182,6 +224,29 @@
         const seasonal = { noel: "❄  NOËL", halloween: "☾  HALLOWEEN", ete: "☀  ÉTÉ", printemps: "✿  PRINTEMPS" }[meta.season];
         if (seasonal) { c.textAlign = "right"; c.fillStyle = "#fff0c7"; c.font = "800 16px system-ui, sans-serif"; c.fillText(seasonal, 1236, 51); }
       }
+      if (frameToggle.checked && style.value === "instantane") {
+        c.fillStyle = "#fff4d8";
+        c.fillRect(0, 0, 1280, 28);
+        c.fillRect(0, 28, 27, logicalHeight - 28);
+        c.fillRect(1253, 28, 27, logicalHeight - 28);
+        c.fillRect(0, logicalHeight - 79, 1280, 79);
+        c.strokeStyle = "#be9c71"; c.lineWidth = 2;
+        c.strokeRect(35, 36, 1210, logicalHeight - 123);
+      }
+      if (frameToggle.checked && style.value === "botanique") {
+        c.strokeStyle = "#e7ecc7"; c.lineWidth = 2;
+        c.strokeRect(18, 18, 1244, logicalHeight - 36);
+        for (const [x, y, dx, dy] of [[22, 22, 1, 1], [1258, 22, -1, 1], [22, logicalHeight - 22, 1, -1], [1258, logicalHeight - 22, -1, -1]]) {
+          c.save(); c.translate(x, y); c.scale(dx, dy);
+          c.beginPath(); c.moveTo(5, 74); c.quadraticCurveTo(13, 17, 91, 4);
+          c.strokeStyle = "#9bc58b"; c.stroke();
+          for (let k = 0; k < 5; k += 1) {
+            c.beginPath(); c.ellipse(16 + k * 12, 45 - k * 8, 11 - k, 4, k % 2 ? -0.6 : -1.3, 0, Math.PI * 2);
+            c.fillStyle = k % 2 ? "#cef0a6" : "#75a57b"; c.fill();
+          }
+          c.restore();
+        }
+      }
       if (meta.place || meta.date) {
         c.fillStyle = "rgba(18, 12, 31, .76)"; c.fillRect(28, logicalHeight - 70, 1224, 42);
         c.font = "700 16px system-ui, sans-serif"; c.textBaseline = "middle";
@@ -190,24 +255,33 @@
       }
       for (const person of selectedPeople()) {
         const px = (Number(person.x) / 1280 * live.width - crop.sx) / crop.cw * width;
-        const py = (Number(person.y) / 720 * live.height - crop.sy) / crop.ch * height;
+        const py = (Number(person.top ?? person.y - 48) / 720 * live.height - crop.sy) / crop.ch * height;
         if (px < 0 || px > width || py < 0 || py > height) continue;
-        c.fillStyle = "rgba(18,12,31,.78)"; c.font = "700 14px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom";
-        c.fillText(String(person.name || "Joueur"), px / scaleX, py / scaleX - 16, 200);
+        c.font = "800 15px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "bottom";
+        c.lineWidth = 4; c.lineJoin = "round"; c.strokeStyle = "#171021";
+        c.fillStyle = "#fff3d3";
+        c.strokeText(person.name, px / scaleX, py / scaleX - 6, 200);
+        c.fillText(person.name, px / scaleX, py / scaleX - 6, 200);
       }
       c.restore();
     }
     function paint(source = live, target = ctx) {
       const width = target.canvas.width, height = target.canvas.height, { sx, sy, cw, ch } = cropRect(source, width, height);
-      target.save(); target.clearRect(0, 0, view.width, view.height);
+      target.save(); target.clearRect(0, 0, width, height);
       target.filter = state.filter[2];
       target.drawImage(source, sx, sy, cw, ch, 0, 0, width, height);
       target.restore();
       decorate(target, width, height, stamp(), { sx, sy, cw, ch });
     }
     function tick() {
-      if (state.close !== close) return;
-      if (state.shot) return;
+      if (state.close !== close || state.shot) return;
+      const session = state.session;
+      if (session) {
+        const remaining = Math.ceil((session.at - Date.now()) / 1000);
+        if (remaining <= 0) { take(); return; }
+        const text = String(remaining);
+        if (count.textContent !== text) count.textContent = text;
+      }
       try { paint(); } catch { status.textContent = "Le viseur n’est pas encore prêt."; }
     }
     function selectGroup(container, items, run, emoji = (x) => x) {
@@ -248,33 +322,84 @@
       addPoses("Danses", dances, (i) => api.dance(i), (x, i) => danceIcons[i] || "♪");
     }
     if (!poses.childElementCount) poses.closest(".souvenir-control").hidden = true;
-    $(".souvenir-shoot", veil).addEventListener("click", async (e) => {
+    const shoot = $(".souvenir-shoot", veil);
+    const invalidate = () => {
       state.shot = null;
       lockFormat(false);
       copy.disabled = exportButton.disabled = keepButton.disabled = true;
-      const shoot = e.currentTarget; shoot.disabled = true;
-      for (let left = state.timer; left > 0; left -= 1) { status.textContent = `Photo dans ${left}…`; await new Promise((resolve) => setTimeout(resolve, 1000)); if (state.close !== close) return; }
+    };
+    function clearSession() {
+      state.session = null;
+      count.hidden = true;
+      shoot.disabled = false;
+      groupOpen.disabled = false;
+      galleryOpen.disabled = false;
+      $(".souvenir-timers", veil).querySelectorAll("button").forEach(button => { button.disabled = false; });
+    }
+    function take() {
+      const when = state.session?.at || Date.now();
+      clearSession();
       try {
         if (!state.frameReady) throw Error("Carte indisponible");
-        const format = FORMATS[state.format], image = document.createElement("canvas"); image.width = format.width; image.height = format.height;
-        paint(live, image.getContext("2d")); state.shot = image;
+        const format = FORMATS[state.format], image = document.createElement("canvas");
+        image.width = format.width; image.height = format.height;
+        paint(live, image.getContext("2d"));
+        state.shot = image;
+        state.photoMeta = { created: when, mapId: state.mapId, place: state.mapName || state.mapId };
         lockFormat(true);
         window.KafJeux?.shot(state.mapId);
-        ctx.clearRect(0, 0, view.width, view.height); ctx.drawImage(image, 0, 0, view.width, view.height);
-        status.textContent = "Photo prise. Prête à garder ?"; copy.disabled = exportButton.disabled = keepButton.disabled = false;
-      } catch { lockFormat(false); status.textContent = "Impossible de capturer la scène pour le moment."; }
-      shoot.disabled = false;
+        ctx.clearRect(0, 0, view.width, view.height);
+        ctx.drawImage(image, 0, 0, view.width, view.height);
+        status.textContent = "Photo prise. Prête à garder ?";
+        copy.disabled = exportButton.disabled = keepButton.disabled = false;
+      } catch {
+        lockFormat(false);
+        status.textContent = "Impossible de capturer la scène pour le moment.";
+      }
+    }
+    function schedule(session) {
+      if (gallery.dataset.open === "true") $(".souvenir-gallery-back", gallery)?.click();
+      invalidate();
+      state.session = session;
+      shoot.disabled = groupOpen.disabled = galleryOpen.disabled = true;
+      $(".souvenir-timers", veil).querySelectorAll("button").forEach(button => { button.disabled = true; });
+      count.hidden = false;
+      const seconds = Math.max(0, Math.ceil((session.at - Date.now()) / 1000));
+      count.textContent = seconds ? String(seconds) : "";
+      status.textContent = session.ids?.length ? "Photo de groupe. À chacun sa pose !" : "Retardateur en cours.";
+    }
+    shoot.addEventListener("click", () => {
+      if (state.timer) schedule({ at: Date.now() + state.timer * 1000 });
+      else { invalidate(); take(); }
     });
+    frameToggle.addEventListener("change", invalidate);
+    placeToggle.addEventListener("change", invalidate);
+    dateToggle.addEventListener("change", invalidate);
+    style.addEventListener("change", () => { frameToggle.checked = true; invalidate(); });
+    state.schedule = schedule;
+    state.cancel = () => {
+      if (!state.session?.ids?.length) return;
+      clearSession();
+      status.textContent = "La photo de groupe a été annulée.";
+    };
     // Copie native pour coller la photo dans une discussion, sans téléversement.
     const copy = document.createElement("button");
     const exportButton = $(".souvenir-export", veil), keepButton = $(".souvenir-keep", veil);
     keepButton.addEventListener("click", async () => {
-      if (!state.shot) return;
+      const shot = state.shot, meta = state.photoMeta;
+      if (!shot || !meta) return;
+      const { created, mapId, place } = meta;
+      const account = String(window.KafPhoto?.account?.() || "local").slice(0, 100);
+      keepButton.disabled = true;
       try {
-        const blob = await png(state.shot), created = Date.now(), account = String(window.KafPhoto?.account?.() || "local").slice(0,100);
-        await galleryRequest("readwrite", store => store.put({ id: `${account}:${created}:${Math.random().toString(36).slice(2)}`, account, created, day: localDay(created), mapId: state.mapId, place: state.mapName || state.mapId, region: regionOf(state.mapId), width: state.shot.width, height: state.shot.height, blob }));
-        status.textContent = "Photo gardée dans ta galerie locale.";
-      } catch { status.textContent = "Impossible d’enregistrer dans la galerie locale."; }
+        const blob = await png(shot);
+        await galleryRequest("readwrite", store => store.put({ id: `${account}:${created}:${Math.random().toString(36).slice(2)}`, account, created, day: localDay(created), mapId, place, region: regionOf(mapId), width: shot.width, height: shot.height, blob }));
+        if (state.close === close && state.shot === shot) status.textContent = "Photo gardée dans ta galerie locale.";
+      } catch {
+        if (state.close !== close || state.shot !== shot) return;
+        keepButton.disabled = false;
+        status.textContent = "Impossible d’enregistrer dans la galerie locale.";
+      }
     });
     if (window.kafmondeApp && navigator.clipboard?.write && window.ClipboardItem) {
       copy.type = "button";
@@ -317,10 +442,20 @@
     if (frame - state.lastFrame < 1000 / 30 - 1) return;
     state.lastFrame = frame;
     const people = window.KafPhoto?.people?.() || [];
-    const signature=JSON.stringify(people.map(p=>p.name));
+    const signature=JSON.stringify(people.map(p=>[personKey(p),p.name]));
     if(signature!==state.peopleSignature){
       state.peopleSignature=signature;state.updatePeople?.(people);
     }else state.peopleAvailable=people;
+    if (state.session?.ids?.length && !state.session.framed) {
+      const group = people.filter(person => state.session.ids.includes(personKey(person)));
+      if (group.length > 1) {
+        const coordinates = group.map(person => person.x);
+        state.centerX = (Math.min(...coordinates) + Math.max(...coordinates)) / 2560;
+        const levels = group.map(person => person.y);
+        state.centerY = (Math.min(...levels) + Math.max(...levels) - 74) / 1440;
+        state.session.framed = true;
+      }
+    }
     const width=Math.min(2560,Math.max(1280,canvas.width));
     const height=Math.round(width*9/16);
     if (source.width !== width) { source.width = width; source.height = height; }
@@ -330,19 +465,16 @@
     c.drawImage(canvas, 0, 0, width, height);
     state.frameReady = true;
     state.preview?.();
-    if (state.duoAt && Date.now() >= state.duoAt) {
-      state.duoAt = 0;
-      const veil = $(".souvenir-veil");
-      if (veil) {
-        $(".souvenir-timers button:last-child",veil).click();
-        $(".souvenir-shoot",veil).click();
-      }
-    }
+  }
+  function group(session) {
+    if (!Number.isFinite(session?.at)) return;
+    if (!state.close) open();
+    state.schedule?.(session);
   }
   function duo(at) {
     if (state.close) return;
-    open();
-    if (state.close) state.duoAt = at;
+    group({ at });
   }
-  window.WorldSouvenir = Object.freeze({ open, capture, duo });
+  function cancelGroup() { state.cancel?.(); }
+  window.WorldSouvenir = Object.freeze({ open, capture, duo, group, cancelGroup });
 })();

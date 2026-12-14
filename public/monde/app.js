@@ -142,6 +142,7 @@
   };
 
   const clock = () => (Date.now() + world.clockOffset) / 1000;
+  let group = null;
 
   function loadReceipt() {
     try {
@@ -371,6 +372,7 @@
     // La carte quittée range tout de suite ce qu'elle a posé hors de la toile (le live de Kafville).
     if (world.map && world.map !== Maps[mapId]) world.map.leave?.();
     pendingDuo = scheduledDuo = null;
+    group?.reset();
     window.WorldMotion?.dismiss();
     world.mapId = mapId;
     world.map = Maps[mapId];
@@ -864,6 +866,7 @@
         break;
       // Un objet de la carte bougé (par un autre, ou mon propre coup que le lieu me renvoie).
       case "prop": {
+        if (message.o === "groupe") { group?.receive(message); break; }
         if (typeof message.o === "string" && message.s && typeof message.s === "object" && Number.isFinite(message.at)) world.map.onShare?.(message.o, message.s, message.at / 1000, world.people.get(message.id) || null, clock());
         break;
       }
@@ -1413,6 +1416,7 @@
     last = now;
     if (world.map && world.me) {
       accumulator += dt;
+      group?.step();
       enterDoor(now);
       enterCounter();
       // Une carte immobile (le Télésiège) : on y est assis, ni touches ni physique ; la carte place les persos.
@@ -1984,9 +1988,11 @@
   };
   if(desktop)window.KafPhoto=Object.freeze({
     account:()=>world.me?.id,
-    people:()=>world.me?people().filter(p=>p.body&&!p.vanish&&p.name).map(p=>({
-      name:p.name,x:p.body.x+(p.offsetX||0),y:p.body.y+(p.offsetY||0)
-    })):[]
+    people: () => world.me ? people().filter(p => p.body && !p.vanish && p.name && !world.muted.has(p.id)).map(p => ({
+      id: p.id, name: p.name, x: p.body.x + (p.offsetX || 0), y: p.body.y + (p.offsetY || 0),
+      top: p.body.y + (p.offsetY || 0) - (window.WorldPersos?.height(p) || 60) * (p.depthScale || 1),
+    })) : [],
+    invite: () => group?.open("photo"),
   });
 
   // Sorties : marcher contre le bord d'une carte qui en a une emmène sur la carte voisine.
@@ -2391,6 +2397,7 @@
       window.KafLumieres?.finish(ctx,world.map,crowd.t,crowd,world.lite||adaptive,window.WorldEscales?.weather());
       window.KafCompagnie?.draw(ctx,world.map,crowd.t,crowd,now,world.lite||adaptive);
       window.WorldSouvenir?.capture?.(canvas, world.map);
+      group?.draw(ctx);
       window.WorldRoute?.draw(ctx, world.map, world.map.t, world.me);
       window.KafJeux?.draw(ctx, world.map, world.me, now);
       ctx.restore();
@@ -2621,7 +2628,7 @@
 
   // Geste (coucou, doigt, bisou, bravo, prout), adressé à quelqu'un : celui choisi sur sa fiche, sinon
   // le plus proche. On se tourne vers lui, et la ligne s'écrit dans le tchat.
-  function gesture(index, target = null) {
+  function gesture(index, target = null, nearby = true) {
     const me = world.me;
     if (!me || !world.online || !Gestes?.LIST[index]) return;
     const now = performance.now();
@@ -2631,7 +2638,7 @@
     world.gestureTimes = recent;
     if (recent.length >= GESTURE_LIMIT.max) return flash(`Doucement : prochain geste dans ${Math.ceil((GESTURE_LIMIT.window - (now - recent[0])) / 1000)} s.`);
     recent.push(now);
-    target = target || nearestTo(me);
+    if (nearby && !target) target = nearestTo(me);
     if (target) {
       const d = target.body.x >= me.body.x ? 1 : -1;
       if (me.body.d !== d && !climbing(me.body)) { me.body.d = d; world.sentKeys = -1; }
@@ -2995,15 +3002,14 @@
     buildWheel();
     document.addEventListener("keydown", (event) => {
       if (typing() || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.code === "KeyE") return toggleWheel();
+      if (event.target?.closest?.("input,textarea,select,[contenteditable=true]")) return;
       if (event.key === "0") return dance();
       const index = Number(event.key) - 1;
       if (index >= 0 && index < 9 && index < Art.EMOTES.length) emote(index);
     });
   }
 
-  /* La roue d'expressions (touche E, ou clic droit sur la scène) : les smileys, les gestes et les danses autour d'un
-     cercle, au milieu de la scène, en trois onglets. Un clic lance, la roue se referme ; E ou Échap la referment. */
+  // La roue affiche les actions autour du personnage. Un appui bref conserve la roue à l’écran.
   let wheel = null;
   function buildWheel() {
     const stage = $("#mondeCanvas")?.parentElement;
@@ -3012,7 +3018,7 @@
     box.className = "monde-wheel";
     box.hidden = true;
     box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", "Expressions");
+    box.setAttribute("aria-label", "Roue des interactions");
     const ring = document.createElement("div");
     ring.className = "monde-wheel-ring";
     const tabs = document.createElement("div");
@@ -3021,37 +3027,60 @@
     ring.append(tabs);
     const DANCE_ICONS = ["✨", "🤖", "🪩", "⚡", "🌀", "🌙", "🤘", "💃", "🐇", "🌊", "🍭", "🎎"];
     const sets = {
-      smileys: () => Art.EMOTES.map((item, index) => ({ label: item.label, draw: (c) => Art.drawEmoteIcon(c, index, 32, 32, 26), run: () => emote(index), key: index < 9 ? String(index + 1) : "" })),
-      gestes: () => (Gestes?.LIST || []).map((item, index) => item && { label: item.label, text: item.short, run: () => gesture(index) }).filter(Boolean),
-      danses: () => (window.WorldPersos?.DANCES || []).map((item, index) => ({ label: item.label, text: DANCE_ICONS[index] || "♪", run: () => window.WorldPoses.dance(index), on: (world.look.dn | 0) === index && world.me?.body?.dance })),
+      smileys: () => Art.EMOTES.map((item, index) => ({ id: `smileys:${index}`, pose: index, label: item.label, draw: (c) => Art.drawEmoteIcon(c, index, 32, 32, 26), run: () => emote(index) })),
+      gestes: () => (Gestes?.LIST || []).map((item, index) => item && { id: `gestes:${index}`, pose: index, label: item.label, text: item.short, run: () => gesture(index) }).filter(Boolean),
+      danses: () => (window.WorldPersos?.DANCES || []).map((item, index) => ({ id: `danses:${index}`, pose: index, label: item.label, text: DANCE_ICONS[index] || "♪", run: () => window.WorldPoses.dance(index), on: (world.look.dn | 0) === index && world.me?.body?.dance })),
     };
-    const names = { smileys: "Smileys", gestes: "Gestes", danses: "Danses" };
+    const names = { smileys: "Expressions", gestes: "Gestes", danses: "Danses" };
+    const shortcuts = new Map([["KeyE", "E"], ["KeyV", "V"], ["KeyB", "B"], ["KeyJ", "J"], ["KeyU", "U"]]);
+    let shortcut = "KeyE";
+    let pins = [];
     if (desktop) {
-      sets.raccourcis = () => [...document.querySelectorAll(".app-hotbar [data-slot]:not(.is-empty)")].slice(0, 10).map((button,i) => ({
-        label: button.dataset.tip || button.title || button.getAttribute("aria-label") || "Raccourci " + (i+1),
-        text: button.querySelector(".app-palette-glyph")?.textContent || button.querySelector("b")?.textContent || "★",
-        run: () => button.click(),
+      try {
+        const savedKey = localStorage.getItem("monde-roue-touche");
+        if (shortcuts.has(savedKey)) shortcut = savedKey;
+        const savedPins = JSON.parse(localStorage.getItem("monde-roue-favoris") || "[]");
+        if (Array.isArray(savedPins)) pins = [...new Set(savedPins.filter(id => typeof id === "string"))].slice(0, 8);
+      } catch {}
+      sets.sons = () => (Board?.SOUNDS || []).map((sound, index) => ({
+        id: "sons:" + sound.id,
+        label: sound.title || sound.label,
+        text: "♫",
+        run: () => soundboard(index),
       }));
-      names.raccourcis = "Favoris";
-      sets.sons = () => [...document.querySelectorAll("#mondeBoard .monde-pad-wrap")]
-        .sort((a,b) => Number(b.classList.contains("is-favorite")) - Number(a.classList.contains("is-favorite")))
-        .slice(0, 10).map((pad,i) => ({
-          label: pad.querySelector("button")?.title || pad.querySelector("button")?.textContent.trim() || "Son " + (i+1),
-          text: pad.querySelector(".monde-pad")?.textContent.slice(0, 3) || "♫",
-          run: () => pad.querySelector("button")?.click(),
-        }));
       names.sons = "Sons";
+      sets.social = () => [
+        ...(group ? [
+          { id: "social:groupe", label: "Former un groupe", text: "🪩", run: () => group.open("choregraphie") },
+          { id: "social:photo", label: "Photo de groupe", text: "📷", run: () => group.open("photo") },
+        ] : []),
+        { id: "social:fiche", label: "Fiche du joueur proche", text: "👤", run: () => {
+          const person = world.me && nearestTo(world.me);
+          if (person) openCard(person); else flash("Approche-toi d’un joueur en ligne.");
+        } },
+        { id: "social:tchin", label: "Trinquer", text: "🥂", run: () => {
+          if (holding(world.me)) tchin();
+          else flash("Prends un verre pour trinquer.");
+        } },
+      ];
+      names.social = "Social";
+      const available = Object.values(sets);
+      sets.raccourcis = () => {
+        const catalog = new Map(available.flatMap(read => read().map(item => [item.id, item])));
+        return pins.map(id => catalog.get(id)).filter(Boolean);
+      };
+      names.raccourcis = "Favoris";
     }
     // L'onglet de la dernière fois, gardé sur cet appareil.
     let current = "smileys";
-    try { const saved = localStorage.getItem("monde-roue"); if (sets[saved]) current = saved; } catch {}
+    try { const saved = localStorage.getItem("monde-roue"); if (Object.hasOwn(sets, saved)) current = saved; } catch {}
     // Au milieu : son propre perso, qui fait ce qu'on survole (la danse, le geste, le smiley), en boucle.
     const stagePreview = document.createElement("canvas");
     stagePreview.className = "monde-wheel-preview";
     stagePreview.width = 200;
     stagePreview.height = 200;
     let preview = { set: "", i: -1, at: 0 };
-    let frame = 0;
+    let frame = 0, returnFocus = null, pressedAt = 0;
     const drawPreview = (now) => {
       const c = stagePreview.getContext("2d");
       c.setTransform(1, 0, 0, 1, 0, 0);
@@ -3076,12 +3105,18 @@
     const loop = (now) => {
       if (box.hidden) { frame = 0; return; }
       try { drawPreview(now); } catch {}
-      frame = requestAnimationFrame(loop);
+      frame = window.kafMotionReduced ? 0 : requestAnimationFrame(loop);
     };
     let items = [];
     const fill = () => {
-      ring.querySelectorAll(".monde-wheel-item").forEach((el) => el.remove());
+      ring.querySelectorAll(".monde-wheel-item, .kaf-wheel-social-empty").forEach((el) => el.remove());
       items = sets[current]();
+      if (!items.length && current === "raccourcis") {
+        const empty = document.createElement("p");
+        empty.className = "kaf-wheel-social-empty";
+        empty.textContent = "Clic droit ou Maj + Entrée sur une action pour l’épingler.";
+        ring.append(empty);
+      }
       preview = { set: "", i: -1, at: performance.now() };
       items.forEach((item, i) => {
         // Les dix premiers ont leur chiffre (1 à 9, puis 0), au clavier tant que la roue est ouverte.
@@ -3112,12 +3147,30 @@
           num.textContent = item.num;
           button.append(num);
         }
-        button.addEventListener("click", () => { item.run(); show(false); });
-        // Son nom au milieu de la roue, et son perso qui le fait, tant qu'on le survole (ou qu'on y est au clavier).
+        button.dataset.action = item.id;
+        button.addEventListener("click", () => run(item));
+        if (desktop && item.id) {
+          const pinned = pins.includes(item.id);
+          button.title += pinned ? " · Clic droit pour retirer des favoris" : " · Clic droit pour épingler";
+          if (pinned) {
+            const star = document.createElement("span");
+            star.className = "kaf-wheel-favorite";
+            star.setAttribute("aria-hidden", "true");
+            star.textContent = "★";
+            button.append(star);
+          }
+          button.setAttribute("aria-label", item.label + (pinned ? " · Favori" : ""));
+          button.addEventListener("contextmenu", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            pin(item.id);
+          });
+        }
         const hover = () => {
           hint.textContent = item.label;
-          const index = current === "gestes" ? (Gestes?.LIST || []).findIndex((g) => g?.label === item.label) : i;
-          if (preview.set !== current || preview.i !== index) preview = { set: current, i: index, at: performance.now() };
+          const set = item.id.split(":")[0];
+          if (preview.set !== set || preview.i !== item.pose) preview = { set, i: item.pose, at: performance.now() };
+          if (window.kafMotionReduced) drawPreview(performance.now());
         };
         button.addEventListener("pointerenter", hover);
         button.addEventListener("focus", hover);
@@ -3139,35 +3192,118 @@
       try { localStorage.setItem("monde-roue", id); } catch {}
       fill();
     };
-    const HINT = "1…9 · ← → onglets";
+    const HINT = "Chiffres · choisir";
     const hint = document.createElement("small");
     hint.textContent = HINT;
     tabs.prepend(stagePreview);
     tabs.append(hint);
-    const show = (open) => {
-      if (open) fill();
+    if (desktop) {
+      const field = document.createElement("label");
+      field.className = "kaf-wheel-settings";
+      field.append("Touche");
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", "Touche de la roue");
+      for (const [code, label] of shortcuts) select.append(new Option(label, code));
+      select.value = shortcut;
+      select.addEventListener("change", () => {
+        shortcut = select.value;
+        try { localStorage.setItem("monde-roue-touche", shortcut); } catch {}
+      });
+      field.append(select);
+      tabs.append(field);
+    }
+    const pin = (id) => {
+      const focused = box.contains(document.activeElement);
+      if (pins.includes(id)) pins = pins.filter(pinId => pinId !== id);
+      else {
+        if (pins.length >= 8) { hint.textContent = "Huit favoris maximum"; return; }
+        pins.push(id);
+      }
+      try { localStorage.setItem("monde-roue-favoris", JSON.stringify(pins)); } catch {}
+      fill();
+      if (focused) {
+        const item = [...ring.querySelectorAll(".monde-wheel-item")].find(button => button.dataset.action === id);
+        (item || tabs.querySelector('[aria-pressed="true"]'))?.focus({ preventScroll: true });
+      }
+      hint.textContent = pins.includes(id) ? "Ajouté aux favoris" : "Retiré des favoris";
+    };
+    const locate = () => {
+      const me = world.me?.body;
+      const area = stage.getBoundingClientRect(), scene = canvas.getBoundingClientRect();
+      if (!desktop || !me || area.width < 430 || area.height < 330) return;
+      const bound = (value, limit) => {
+        const margin = Math.min(214, limit / 2);
+        return Math.max(margin, Math.min(limit - margin, value));
+      };
+      ring.style.setProperty("--kaf-wheel-x", bound(scene.left - area.left + me.x / W * scene.width, area.width) + "px");
+      ring.style.setProperty("--kaf-wheel-y", bound(scene.top - area.top + (me.y - 46) / H * scene.height, area.height) + "px");
+      box.dataset.near = "";
+    };
+    const show = (open, keyboard = false) => {
+      if (open) {
+        returnFocus = document.activeElement;
+        world.keys = 0;
+        delete box.dataset.near;
+        locate();
+        hint.textContent = HINT;
+        fill();
+      }
+      const hadFocus = box.contains(document.activeElement);
       box.hidden = !open;
+      if (open && keyboard) tabs.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      if (!open && hadFocus && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
       if (open && !frame) frame = requestAnimationFrame(loop);
     };
+    const run = (item) => { show(false); item.run(); };
     // Roue ouverte : les chiffres choisissent, les flèches changent d'onglet (et ne font pas marcher).
     window.addEventListener("keydown", (event) => {
-      if (box.hidden || event.target?.closest?.("input, textarea")) return;
+      if (event.key === "Escape" && !box.hidden) {
+        show(false);
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey || event.target?.closest?.("input,textarea,select,[contenteditable=true]")) return;
+      if ($(".souvenir-veil,.kaf-groupe-picker:not([hidden]),.app-keys:not([hidden]),.app-palette:not([hidden]),dialog[open]")) return;
+      if (event.code === shortcut) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.repeat) return;
+        pressedAt = box.hidden ? performance.now() : 0;
+        show(box.hidden, true);
+        return;
+      }
+      if (box.hidden) return;
       const order = Object.keys(sets);
+      const target = event.target?.closest?.(".monde-wheel-item");
       let used = true;
-      if (/^Digit[0-9]$/.test(event.code) || /^Numpad[0-9]$/.test(event.code)) {
-        const digit = event.code.slice(-1);
-        const item = items.find((it) => it.num === digit);
-        if (item) { item.run(); show(false); }
-      } else if (event.code === "ArrowLeft" || event.code === "ArrowRight" || event.code === "Tab") {
-        const step = event.code === "ArrowLeft" || (event.code === "Tab" && event.shiftKey) ? -1 : 1;
+      if (/^(Digit|Numpad)[0-9]$/.test(event.code)) {
+        const item = items.find((it) => it.num === event.code.slice(-1));
+        if (item && !event.repeat) run(item);
+      } else if (event.code === "ArrowLeft" || event.code === "ArrowRight") {
+        const step = event.code === "ArrowLeft" ? -1 : 1;
         pick(order[(order.indexOf(current) + step + order.length) % order.length]);
-      } else used = false;
+        tabs.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      } else if (event.key === "Enter" && event.shiftKey && desktop && target) pin(target.dataset.action);
+      else if (event.key === "Enter" && box.contains(document.activeElement)) {
+        event.stopImmediatePropagation();
+        return;
+      } else used = ["Space", "ArrowUp", "ArrowDown", "Enter", ...Object.keys(BINDINGS)].includes(event.code) &&
+        !(event.code === "Space" && box.contains(document.activeElement));
       if (used) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
-    box.addEventListener("pointerdown", (event) => { if (event.target === box) show(false); });
+    window.addEventListener("keyup", (event) => {
+      if (event.code !== shortcut || !pressedAt) return;
+      if (performance.now() - pressedAt > 250 && !box.hidden) show(false);
+      pressedAt = 0;
+    }, true);
+    window.addEventListener("blur", () => {
+      if (pressedAt && !box.hidden) show(false);
+      pressedAt = 0;
+    });
+    box.addEventListener("pointerdown", (event) => { if (event.target === box && event.button === 0) show(false); });
     // Clic droit sur la roue (hors d'un bouton) : elle se referme, comme elle s'est ouverte.
     box.addEventListener("contextmenu", (event) => { event.preventDefault(); if (event.target === box) show(false); });
-    document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !box.hidden) show(false); });
     stage.append(box);
     wheel = { show, open: () => !box.hidden };
   }
@@ -3607,6 +3743,54 @@
     requestAnimationFrame(paint);
   }
 
+  function buildGroup() {
+    const nearby = (person) => {
+      const me = world.me;
+      return Boolean(me?.body && person?.body && !person.isMe && person.id !== me.id &&
+        !person.mob && !person.vanish && !person.look?.dd && !world.muted.has(person.id) &&
+        Math.abs(person.body.x - me.body.x) <= 360 && Math.abs(person.body.y - me.body.y) <= 135);
+    };
+    const position = (id) => {
+      const person = id === world.me?.id ? world.me : world.people.get(id);
+      if (!person?.body || (!person.isMe && id !== world.me?.id && !nearby(person))) return null;
+      return {
+        id, x: person.body.x + (person.offsetX || 0), y: person.body.y + (person.offsetY || 0), facing: person.body.d || 1,
+        height: (window.WorldPersos?.height(person) || 60) * (person.depthScale || 1),
+        color: (Art.COLORS[person.look?.c] || Art.COLORS[0]).body,
+      };
+    };
+    group = window.WorldGroupe.mount({
+      now: () => Date.now() + world.clockOffset,
+      me: () => world.me?.id,
+      near: (id) => nearby(world.people.get(id)),
+      people: () => [...world.people.values()].filter(nearby).sort((a, b) => Math.abs(a.body.x - world.me.body.x) - Math.abs(b.body.x - world.me.body.x)),
+      name: (id) => world.people.get(id)?.name || "Joueur",
+      token: () => Array.from(crypto.getRandomValues(new Uint32Array(2)), (value) => value.toString(36).padStart(7, "0")).join("-"),
+      available: () => Boolean(world.online && world.me && !document.hidden && !world.leaving && !window.kafappDnd?.get()),
+      send,
+      flash,
+      position,
+      contact: ([a, b]) => Boolean(a && b && Math.abs(a.x - b.x) <= 115 && Math.abs(a.y - b.y) <= 35),
+      photo: (session, leave) => {
+        world.keys = 0;
+        window.WorldSouvenir?.group?.({ at: session.startAt - world.clockOffset, ids: session.members, leave });
+      },
+      cancelPhoto: () => window.WorldSouvenir?.cancelGroup?.(),
+      play(session) {
+        if (session.mode === "ola" || session.mode === "bravo") gesture(session.mode === "ola" ? 0 : 3, null, false);
+        else if (session.mode === "concert") {
+          if (world.me) world.me.emote = held(world.me, 8, performance.now());
+        } else if (session.mode !== "poignee") window.WorldPoses.dance();
+      },
+      note(id, number) {
+        const seat = position(id);
+        if (!seat) return;
+        const melody = [60, 64, 67, 71, 74, 76];
+        Sound?.studioPiano?.(melody[number], seat.x, seat.y);
+      },
+    });
+  }
+
   // Les deux joueurs choisissent leur place. Aucun déplacement automatique.
   let pendingDuo = null, scheduledDuo = null, duoCooldown = 0;
   function canSitTogether(other) {
@@ -3713,6 +3897,19 @@
         btn.hidden=person.isMe || !world.online || (kind==="seat" && !world.map.surfaces?.some(s=>s.seat));
         btn.onclick=()=>askDuo(person,kind);
       }
+      let gather = $("#mondeCardGroupe");
+      if (!gather && group) {
+        gather = document.createElement("button");
+        gather.id = "mondeCardGroupe";
+        gather.type = "button";
+        gather.className = "monde-button";
+        gather.textContent = "Former un groupe";
+        join.after(gather);
+      }
+      if (gather) {
+        gather.hidden = person.isMe || !world.online;
+        gather.onclick = () => { openCard(null); group.open("photo", person.id); };
+      }
       join.hidden = !person.body.dance || person.isMe;
       join.onclick = () => {
         if (person.body.dance && world.people.has(person.id)) window.WorldPoses.dance(person.look?.dn | 0);
@@ -3731,6 +3928,7 @@
     const avatar = $("#mondeCardAvatar");
     avatar.replaceChildren();
     $("#mondeCardProgress")?.remove();
+    $("#mondeCardOutfit")?.remove();
     if (desktop && person.look) {
       wardrobePortrait(avatar, person);
       // L'XP reste le score serveur. Ce repère visuel ne donne aucun droit ni gain.
@@ -3744,6 +3942,28 @@
       meter.setAttribute("aria-label",meter.title);
       meter.id = "mondeCardProgress";
       level.after(meter);
+      const details = document.createElement("div");
+      details.id = "mondeCardOutfit";
+      details.className = "kaf-card-details";
+      details.setAttribute("aria-label", "Tenue actuelle");
+      const labels = [
+        window.WorldPersos?.LIST.find(item => item.value === (person.look.p || 0))?.label,
+        Art.COLORS[person.look.c]?.label,
+        person.look.h && Art.HATS[person.look.h]?.label,
+      ];
+      if (Fete?.season() === "noel") {
+        for (const key of ["wh", "ws", "wg", "wt"]) {
+          const id = person.look[key];
+          const item = id && window.WorldHabits?.WARDROBE?.[key]?.[id];
+          if (item?.label || item?.name) labels.push(item.label || item.name);
+        }
+      }
+      for (const label of labels.filter(Boolean)) {
+        const detail = document.createElement("span");
+        detail.textContent = label;
+        details.append(detail);
+      }
+      if (details.children.length) meter.after(details);
     } else if (person.avatar) {
       const image = document.createElement("img");
       image.src = person.avatar;
@@ -4083,6 +4303,7 @@
     // « Ne pas déranger » (la lune à côté du pseudo) : un réglage de l'appli (appli.js), jamais gardé ailleurs.
     try { world.look.dd = document.documentElement.classList.contains("kafapp") && localStorage.getItem("kafapp-dnd") === "1" ? 1 : 0; } catch { world.look.dd = 0; }
     $("#mondeLoading")?.remove();
+    if (desktop && window.WorldGroupe) buildGroup();
     buildEmotes();
     buildLook();
     buildHelp();

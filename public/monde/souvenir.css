@@ -73,3 +73,18 @@ html.souvenir-open #monde > :not(.monde-stage), html.souvenir-open #mondeStage >
 .souvenir-dialog .souvenir-gallery-open { align-self:center; min-height:32px!important; margin-left:auto; }
 .souvenir-dialog .souvenir-gallery-back { min-height:28px!important; padding:4px 8px!important; font-size:10px!important; }
 @media(max-width:760px){.souvenir-gallery{max-height:58vh;padding:10px}.souvenir-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.souvenir-dialog .souvenir-gallery-open{margin-left:0}}
+
+.souvenir-finder { position: relative; min-width: 0; min-height: 0; }
+.souvenir-view { cursor: grab; touch-action: none; }
+.souvenir-view:active { cursor: grabbing; }
+.souvenir-count { position: absolute; top: 12px; left: 50%; display: grid; place-items: center; min-width: 54px; aspect-ratio: 1; transform: translateX(-50%); border: 1px solid #f8d776aa; border-radius: 50%; background: #160e24dc; color: #f8d776; font-weight: 800; font-size: 30px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.souvenir-count[hidden] { display: none; }
+.souvenir-frame-style { min-height: 27px; padding: 2px 6px; border: 1px solid var(--sv-line); border-radius: 7px; background: #241d31; color: var(--sv-ink); color-scheme: dark; font: inherit; }
+.souvenir-dialog .souvenir-group-open { margin-left: auto; color: #eadbff; }
+.souvenir-dialog .souvenir-group-open:not([hidden]) + .souvenir-gallery-open { margin-left: 0; }
+@media (max-width: 520px) {
+  .souvenir-dialog header { flex-wrap: wrap; }
+  .souvenir-dialog header > div { flex: 1 0 calc(100% - 55px); }
+  .souvenir-dialog header .souvenir-close { order: -1; }
+  .souvenir-dialog .souvenir-group-open { margin-left: 0; }
+}
