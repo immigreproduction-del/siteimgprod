@@ -1272,6 +1272,12 @@
       ctx.restore();
     }
   }
+  // Le chapeau du récit partage les découpes du décor avec les personnages.
+  function sceneHatCover(ctx, x, y, lane, t) {
+    const figure = { x: x / K, lane: lane / K, top: (y - 29) / K, bottom: (y + 29) / K, half: 29 / K };
+    coverLocals(ctx, [figure], [], t);
+  }
+
   // Les joueurs, du fond vers l'avant : après chacun, les objets entre lui et le suivant repassent devant ceux déjà dessinés
   // (peopleOrder, afterPerson). Le soir, les joueurs ont leur calque : on les y efface, et le décor en dessous réapparaît.
   let drawn = [];
@@ -1595,6 +1601,7 @@
     paintBack,
     animate,
     peopleOrder,
+    sceneHatCover,
     afterPerson,
     animateFront: frontLocals,
     // Le soir, le moteur repeint les persos par-dessus les lumières : un habitant qui passe devant eux les efface de ce calque-là,
