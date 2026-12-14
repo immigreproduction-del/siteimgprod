@@ -25,6 +25,7 @@
     music:path("M13 24V9L30 4V24H26V13L17 16V26Z",gold)+spot(11,26,6,berry)+spot(25,24,5.5,sky)+gleam("M8 25l2-1m13-1 2-1"),
     settings:path("M14 3H22L23 8 27 10 31 9 34 15 30 19 30 22 32 26 26 31 22 28 19 29 16 34 9 31 9 26 6 23 2 22 3 14 8 13 10 10 9 6Z","#b4a3fd")+spot(18,18,7,milk)+spot(18,18,4,"#604295","none")+gleam("M8 17l3-4"),
     more:spot(7,18,3.5,milk)+spot(18,18,3.5,milk)+spot(29,18,3.5,milk),
+    trophy:path("M10 8H2Q2 21 15 20H21Q34 21 34 8H26V12H30Q29 16 24 16H12Q7 16 6 12H10Z",gold)+path("M9 5H27L26 14Q25 21 20 22V26H25V30H11V26H16V22Q10 20 10 14Z",gold)+star(18,13,5,milk)+path("M9 28H27V33H9Z","#ed8653"),
     wheel:spot(18,18,13,"#af89fa")+spot(18,18,7,gold)+spot(18,5,4,berry)+spot(30,18,4,sky)+spot(18,31,4,"#8cf594")+spot(5,18,4,milk),
     food:path("M4 16Q4 5 18 5T32 16Z",gold)+path("M3 17H33V22H3Z","#7cce60")+path("M4 23H32Q32 31 26 31H10Q4 31 4 23Z","#ffa441")+gleam("M12 10l1-1m7 4 1-1"),
     water:path("M18 3Q32 18 30 23Q28 34 17 33Q5 32 6 21Q6 16 18 3Z",sky)+gleam("M11 21q0-3 4-7"),

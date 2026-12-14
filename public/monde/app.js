@@ -930,6 +930,7 @@
   const typing = () => document.activeElement === $("#mondeInput");
 
   document.addEventListener("keydown", (event) => {
+    if (desktop && event.target.closest?.("select,textarea,input:not(#mondeInput),[contenteditable=true]")) return;
     if (event.key === "Enter" && !typing() && !event.repeat) {
       event.preventDefault();
       $("#mondeInput").focus();
@@ -2355,6 +2356,7 @@
       window.WorldEscales?.draw(ctx, world.map, world.map.t, crowd, world.lite);
       window.WorldSouvenir?.capture?.(canvas, world.map);
       window.WorldRoute?.draw(ctx, world.map, world.map.t, world.me);
+      window.KafJeux?.draw(ctx, world.map, world.me, now);
       ctx.restore();
     }
     doorHint(now);
@@ -4066,6 +4068,7 @@
     });
     Fete?.build({ send, me: () => world.me });
     Noel?.build({ send, me: () => world.me });
+    if(desktop)window.KafJeux?.build({canvas,flash,time:clock,me:()=>world.me,map:()=>world.map});
     Missions?.build({ flash, sound: (name) => Sound.play(name), mapId: () => world.mapId });
     // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.
     Duels?.build({

@@ -159,6 +159,7 @@
         if (!state.frameReady) throw Error("Carte indisponible");
         const image = document.createElement("canvas"); image.width = 2560; image.height = 1440;
         paint(live, image.getContext("2d")); state.shot = image;
+        window.KafJeux?.shot(state.mapId);
         ctx.clearRect(0, 0, view.width, view.height); ctx.drawImage(image, 0, 0, view.width, view.height);
         status.textContent = "Photo prise. Prête à garder ?"; copy.disabled = exportButton.disabled = false;
       } catch { status.textContent = "Impossible de capturer la scène pour le moment."; }
@@ -203,6 +204,7 @@
     const source = state.source;
     if (!source || state.shot || map.cachee?.()) return;
     state.mapName = map.name || "";
+    state.mapId = map.id;
     const frame = performance.now();
     if (frame - state.lastFrame < 1000 / 30 - 1) return;
     state.lastFrame = frame;

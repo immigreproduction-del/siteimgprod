@@ -11,6 +11,7 @@ app.commandLine.appendSwitch("force-device-scale-factor","1");
 app.on("window-all-closed",()=>{});
 function fixture(){
   const date = new Date();
+  localStorage.setItem("monde-look",JSON.stringify({v:2,c:3,e:0,h:0}));
   for (const key of ["monde-tuto-v1","monde-help-seen"]) localStorage.setItem(key,"1");
   localStorage.setItem("kafmonde-noel-bienvenue",(date.getFullYear() - (date.getMonth()===0?1:0))+"-2");
   window.kafmondeApp = {frameless:true};
@@ -27,6 +28,10 @@ function fixture(){
 const mime={".css":"text/css",".js":"text/javascript",".html":"text/html",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".ttf":"font/ttf",".mp3":"audio/mpeg"};
 const server=http.createServer((req,res)=>{
   const uri=decodeURIComponent(new URL(req.url,"http://localhost").pathname);
+  if(uri==="/essai-jeux"){
+    res.setHeader("Content-Type","text/html; charset=utf-8");
+    return res.end('<!doctype html><body><script>window.WorldMaps={desktop:true}</script><script src="/monde/activites.js"></script></body>');
+  }
   if(uri==="/online-client.js"){
     res.writeHead(200,{"Content-Type":"text/javascript; charset=utf-8"});
     return res.end("("+fixture.toString()+")()");
@@ -56,6 +61,12 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
     console.log(name,await run('Array.from(document.querySelectorAll(".monde-panel:not([hidden]),.monde-top,.monde-bottom")).map(e=>[e.id||e.className,e.clientWidth,e.scrollWidth,e.clientHeight,e.scrollHeight])'));
   };
   try{
+    if(!process.env.KAF_PUBLIC){
+      await win.loadURL(base+"essai-jeux");
+      const result=await run("("+require("./monde-activites.cjs").toString()+")()");
+      assert.equal(result,10);
+      console.log("10 jeux terminés, changement de carte et isolation des records OK");
+    }
     for(const args of (process.env.KAF_VIEWS || "kafville:normal:13:1280,kafville:noel:20:960").split(",")){
       const [id,season,hour,width,actions]=args.split(":");
       win.setContentSize(+width,Math.round(+width*9/16));

@@ -86,7 +86,9 @@
     },true);
     const wheel = btn("Roue des actions · E","wheel",()=>window.WorldPoses?.wheel());
     wheel.id="kmWheel";
-    $("#mondeSide").prepend(wheel);
+    const games=btn("Jeux libres et rendez-vous","trophy",()=>window.KafJeux?.open());
+    games.id="kmGames";
+    $("#mondeSide").prepend(games,wheel);
     $("#mondeInput").placeholder="Entrée pour parler…";
     const updatePlace = () => {
       const mapName = $("#mondeMapName").textContent;
