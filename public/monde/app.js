@@ -1876,7 +1876,7 @@
       if (!fresh && key === "launched") continue;
       if (key === "jumped" && Math.abs(body.bounced - at) < 0.05) continue;
       if (key === "landed" && (Math.abs(body.bounced - at) < 0.05 || body.swim)) continue;
-      Sound.play(name, { x: body.x, vol, other:desktop&&!person.isMe, k: Math.max(0, Math.min(1, (body.landSpeed || 0) / 1100)) });
+      Sound.play(name, { x: body.x, y: body.y-30, vol, other:desktop&&!person.isMe, k: Math.max(0, Math.min(1, (body.landSpeed || 0) / 1100)) });
     }
     footsteps(person, vol);
   }
@@ -1885,7 +1885,7 @@
   // fait craquer chaque pas de ceux qui marchent au sol. Un pas tous les STRIDE px parcourus (≈ 4 pas/s en marchant).
   const STRIDE = 60;
   // Le son des pas se règle séparément sur le bureau.
-  const STEP_SOUNDS = { snow: "footSoft", grass: "footSoft", sand: "footSoft", wet: "footWet", stone: "footHard", street: "footHard", ice: "footHard" };
+  const STEP_SOUNDS = { snow: "footSnow", grass: "footGrass", sand: "footSand", wet: "footWet", stone: "footHard", street: "footStreet", ice: "footIce" };
   function footsteps(person, vol) {
     const { body, anim } = person;
     const last = anim.stepX ?? body.x;
@@ -1897,7 +1897,7 @@
     anim.stride = (anim.stride || 0) + Math.abs(body.x - last);
     if (anim.stride < STRIDE) return;
     anim.stride = 0;
-    Sound.play(name, { x: body.x, other:!person.isMe, vol: vol * 0.32, k: Math.min(1, Math.abs(body.vx) / 250) });
+    Sound.play(name, { x: body.x, y: body.y-30, other:!person.isMe, vol: vol * 0.32, k: Math.min(1, Math.abs(body.vx) / 250) });
   }
 
   // Ce que j'entends depuis là où je suis : étouffé sous l'eau, la radio près des antennes.
@@ -1972,7 +1972,7 @@
     if (asleep >= 1 && !(anim.asleep >= 1)) anim.snoreAt = now + 1500;
     anim.asleep = asleep;
     if (asleep >= 1 && now > (anim.snoreAt || 0)) {
-      Sound?.play("snore", { x: body.x, other:desktop&&!person.isMe, vol: hearing(person) * 0.8 });
+      Sound?.play("snore", { x: body.x, y: body.y-30, other:desktop&&!person.isMe, vol: hearing(person) * 0.8 });
       anim.snoreAt = now + 4200 + Math.random() * 2000;
     }
   }
@@ -2643,7 +2643,7 @@
   function startGesture(person, index, to, now) {
     const def = Gestes.LIST[index];
     person.gesture = { g: index, to: to || "", at: now, until: now + def.ms };
-    Sound?.play(def.sound, { x: person.body.x, other:desktop&&!person.isMe, vol: person.isMe ? 1 : hearing(person) });
+    Sound?.play(def.sound, { x: person.body.x, y: person.body.y-30, other:desktop&&!person.isMe, vol: person.isMe ? 1 : hearing(person) });
     if (!desktop || !to || (index !== 5 && index !== 6)) return;
     const target = world.people.get(to);
     if (!target || target === person || world.muted.has(to)) return;

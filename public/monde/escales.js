@@ -335,12 +335,12 @@
   pas.append("Bruits de pas", steps);
   const mute = document.getElementById("mondeSoundMute");
   mute.before(pas);
-  const levels = ["Ambiance", "Mes actions et le décor","Gestes et pas des autres","Piano du Studio"].map((label, index) => {
+  const channels = ["ambience", "interactions", "players", "instruments"];
+  ["Ambiance", "Mes actions et le décor","Gestes et pas des autres","Instruments"].forEach((label, index) => {
     const input = document.createElement("input");
     input.type = "range";
     input.id = "mixKaf" + index;
-    input.value = "100";
-    try { input.value = localStorage.getItem(input.id) ?? "100"; } catch {}
+    input.value = String(Math.round((window.WorldSound.settings.mix?.[channels[index]]??1)*100));
     const line = document.createElement("label");
     line.htmlFor = input.id;
     line.className = "monde-sound-row";
@@ -349,18 +349,10 @@
     line.append(label, value);
     input.oninput = () => {
       value.textContent = input.value + " %";
-      applyMix();
-    };
-    input.onchange = () => {
-      try { localStorage.setItem(input.id, input.value); } catch {}
+      window.WorldSound.setMix(channels[index],Number(input.value)/100);
     };
     mute.before(line, input);
-    return input;
   });
-  function applyMix() {
-    window.WorldSound.mixStudio(...levels.map(input=>input.value/100));
-  }
-  applyMix();
 
   // Spots encrés préparés au premier usage. Quatre voisins suffisent au maximum d'intensité.
   const spots = [];
