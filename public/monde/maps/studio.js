@@ -1882,7 +1882,7 @@
       sub(c, t);
     });
     veil(ctx, t);
-    if (Maps.desktop && salle()) onImage(ctx, (c) => studioLighting(c, t));
+    if (Maps.desktop && salle()) onImage(ctx, (c) => studioLighting(c, t, crowd));
     if (noel) fairyLights(ctx);
   }
 
@@ -1987,7 +1987,113 @@
 
   // Le métal noir et le cuivre restent lisibles même quand la vidéo est éteinte. Les barres de la
   // régie suivent la lecture, les bandes de la cabine éclairent seulement son encadrement.
-  function studioLighting(c, t) {
+  // Pochette animée de la régie. Une vraie vidéo, même en pause, garde son trou dans la toile.
+  function radioSleeve(c, time, pulse) {
+    const { x, y, w, h } = SCREEN;
+    c.save();
+    c.translate(x, y);
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    c.clip();
+    const sky = c.createLinearGradient(0, 0, 0, h);
+    const colors = noel ? ["#111042", "#127497", "#83ffc4", "#302554"] : ["#1a0c52", "#832894", "#ff687e", "#381455"];
+    colors.forEach((v, i) => sky.addColorStop([0, .39, .7, 1][i], v));
+    c.fillStyle = sky;
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 44; i++) {
+      const sx = (i * 131) % w, sy = noel ? (i * 47 + time * (8 + i % 4)) % h : i * 41 % 88;
+      c.fillStyle = "#fffce6";
+      c.globalAlpha = .72 + .26 * Math.sin(i + time * 2);
+      c.fillRect(sx, sy, 1 + i % 3, 1 + i % 3);
+    }
+    c.globalAlpha = 1;
+    c.save();
+    c.beginPath();
+    c.arc(w / 2, 87, 67 + pulse * 3, 0, TAU);
+    c.clip();
+    const sun = c.createLinearGradient(0, 18, 0, 148);
+    sun.addColorStop(0, "#fff6b8");
+    sun.addColorStop(1, noel ? "#81f5ff" : "#fc3662");
+    c.fillStyle = sun;
+    c.fillRect(0, 0, w, 62);
+    for (let j = 0; j < 11; j++) c.fillRect(0, 64 + j * 8, w, 7 - j * .5);
+    c.restore();
+    // Deux plans de sommets défilent derrière le lettrage.
+    for (let j = 0; j < 2; j++) {
+      for (let i = -1; i < 7; i++) {
+        const px = i * 74 + (time * (3 + j * 3)) % 74;
+        const py = 63 + j * 33 + 22 * Math.sin((px + j * 65) * .032);
+        c.fillStyle = j ? "#211445" : noel ? "#23759d" : "#74377e";
+        c.beginPath(); c.moveTo(px - 72, 152); c.lineTo(px, py); c.lineTo(px + 72, 152); c.fill();
+        c.fillStyle = noel ? "#cffcff" : "#f86eac";
+        c.beginPath(); c.moveTo(px - 20, py + (152 - py) * 20 / 72); c.lineTo(px, py);
+        c.lineTo(px + 13, py + (152 - py) * 13 / 72); c.lineTo(px, py + 7); c.fill();
+      }
+    }
+    c.fillStyle = "#181335"; c.fillRect(0, 143, w, 40);
+    for (let i = 0; i < 42; i++) {
+      const level = Math.abs(Math.sin(time * 2 + i * .38) * Math.cos(i * .21 - time * 1.4));
+      const n = Math.round(1 + level * (4 + pulse * 5));
+      for (let k = 0; k < n; k++) {
+        c.fillStyle = k >= n - 1 ? "#fff6af" : noel ? "#62f8cf" : k > 2 ? "#fd72c1" : "#4addfc";
+        c.fillRect(6 + i * 8, 170 - k * 5, 6, 3);
+      }
+    }
+    c.translate(w / 2, 92);
+    c.rotate(-.07);
+    c.font = "italic 900 60px " + SIGN;
+    c.textAlign = "center"; c.textBaseline = "middle";
+    c.strokeStyle = "#220c39"; c.lineWidth = 12;
+    c.strokeText(SCREEN_RECT.idle, 0, 2, 285);
+    c.fillStyle = noel ? "#168ca8" : "#c43677"; c.fillText(SCREEN_RECT.idle, 0, 5, 285);
+    c.fillStyle = "#fff4b1"; c.fillText(SCREEN_RECT.idle, 0, 0, 285);
+    c.restore();
+  }
+
+  // Un petit oiseau de studio bat la mesure. Il laisse le tabouret aux joueurs.
+  function songbird(c, time, pulse) {
+    c.save();
+    c.translate(1216, 592);
+    const ink = "#391935";
+    function oval(x, y, rx, ry, fill, angle = 0, width = 3) {
+      c.beginPath(); c.ellipse(x, y, rx, ry, angle, 0, TAU);
+      c.fillStyle = fill; c.fill();
+      if (width) { c.lineWidth = width; c.strokeStyle = ink; c.stroke(); }
+    }
+    oval(0, 0, 31, 5, "#3b1a2799", 0, 0);
+    for (const x of [-18, 8]) oval(x, -6, 12, 6, "#fb8939", -.1);
+    const beat = Math.sin(time * 4);
+    c.translate(0, -40 - beat * 2 - pulse * 4);
+    c.rotate(.06 * beat);
+    oval(36, 16, 20, 8, "#e98237", -.5);
+    oval(0, -1, 38, 38, "#ffb52e");
+    oval(-7, -9, 30, 26, "#ffe672", 0, 0);
+    oval(-8, 18, 22, 16, "#fff3bb", 0, 0);
+    const accent = noel ? "#ec394b" : "#4863c5";
+    oval(15, 23, 8, 20, accent, -.8);
+    oval(0, 9, 36, 7, accent, .08);
+    oval(26, 15, 11, 17, "#f29b26", -.64 - pulse * .65);
+    c.beginPath(); c.arc(0, -8, 39, Math.PI, TAU);
+    c.lineWidth = 10; c.strokeStyle = ink; c.stroke();
+    c.lineWidth = 3; c.strokeStyle = "#8399ce"; c.stroke();
+    oval(36, -7, 12, 19, "#343051");
+    oval(40, -8, 7, 13, noel ? "#72ffd8" : "#e486fa", 0, 2);
+    const blink = time % 4.3 > 4.15;
+    for (const x of [-26, -5]) {
+      oval(x, -13, 5, blink ? 1 : 8, ink, 0, 0);
+      if (!blink) oval(x - 1, -16, 2, 2, "#fff", 0, 0);
+    }
+    oval(8, -3, 7, 4, "#f48a59", 0, 0);
+    oval(-19, 0, 10, 4 + pulse * 5, "#a02342", 0, 2);
+    oval(-20, -4, 12, 5, "#ff8232", -.05, 2);
+    if (noel) {
+      oval(5, -46, 22, 13, accent, .15); oval(26, -48, 9, 9, "#fff7e2");
+      oval(2, -39, 26, 6, "#fff8ef", .1, 2);
+    }
+    c.restore();
+  }
+
+  function studioLighting(c, t, crowd) {
     const reduced = window.kafMotionReduced ?? window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const time = reduced ? 0 : t;
     const playing = music();
@@ -1998,7 +2104,12 @@
     c.lineJoin = "round";
     c.lineCap = "round";
 
-    // Le rectangle de la vidéo reste transparent, son cadre se peint uniquement au-delà de son bord.
+    const noteAge = t - (pianoGlow.at(-1)?.at ?? -100);
+    const pulse = reduced ? 0 : Math.max(0, 1 - noteAge * 3, playing || singing(t) ? .55 + .45 * Math.sin(time * 10) : 0);
+    if (!playingNow()) radioSleeve(c, time, pulse);
+    if (!crowd.some(p => p.body && Math.abs(p.body.x / K - 1216) < 70 && Math.abs(p.body.y / K - 590) < 98)) {
+      songbird(c, time, pulse);
+    }
     const railX = SCREEN.x - 6;
     const railY = SCREEN.y - 7;
     const railW = SCREEN.w + 12;

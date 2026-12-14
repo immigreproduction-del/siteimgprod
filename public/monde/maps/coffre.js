@@ -1515,7 +1515,7 @@
     if (lastJackpot !== null && n !== lastJackpot && inJackpot(t)) {
       sfx("jackpot", 897, 120, 1);
       sfx("coin", 897, 120, 0.8);
-      talk.say("jackpot", P(897), P(40), "JACKPOT DU BON ROI !", t, { big: true, dur: 3.5 });
+      talk.say("jackpot", P(897), P(Maps.desktop ? 160 : 40), "JACKPOT DU BON ROI !", t, { big: true, dur: 3.5 });
     }
     lastJackpot = n;
     const f = fishAt(t);
@@ -1739,8 +1739,17 @@
     const bronze=c.createLinearGradient(-90,0,90,8);
     bronze.addColorStop(0,"#a84422");bronze.addColorStop(.24,"#ffca4b");
     bronze.addColorStop(.46,"#fff19c");bronze.addColorStop(.77,"#f59026");bronze.addColorStop(1,"#a84515");
-    fill(frameShape,night?"#145451":"#64203f",7);
-    stroke(frameShape,3,"#f8a73c");
+    const velvet=c.createRadialGradient(0,20,3,0,24,106);
+    velvet.addColorStop(0,night?"#23a28c":"#a23c50");
+    velvet.addColorStop(.8,night?"#114340":"#591930");
+    velvet.addColorStop(1,"#311227");
+    c.save();c.translate(2,5);fill(frameShape,"#381423",7);c.restore();
+    fill(frameShape,velvet,8);
+    stroke(frameShape,4,bronze);
+    c.save();c.translate(0,2);c.scale(.93,.92);stroke(frameShape,1,"#ffdd807a");c.restore();
+    for (const x of [-74,74]) for (const y of [-7,82]) {
+      disk(x,y,4,"#e6912a");c.fillStyle="#fff6ad";c.fillRect(x-2,y-2,3,2);
+    }
     stroke(stand,17,"#421a24");stroke(stand,12,bronze);
     fill(basePlate,bronze);
     c.save();c.rotate(Math.atan2(dy,53));
@@ -1750,7 +1759,11 @@
       const x=d*53,y=d*dy;
       c.save();c.translate(x,y);
       stroke(strings,4,"#401a28");stroke(strings,1.8,"#ffcf65");
-      fill(cup,bronze);stroke(rim,5,"#5b2224");stroke(rim,2.4,"#ffe579");
+      const gold=c.createLinearGradient(-24,71,22,82);
+      ["#a13a14","#ffbc35","#fff99c","#ffac20","#a44117"].forEach((col,i)=>gold.addColorStop(i/4,col));
+      fill(cup,gold);stroke(rim,5,"#5b2224");stroke(rim,2.4,"#ffe579");
+      c.beginPath();c.ellipse(0,69,24,3,0,0,Math.PI*2);c.fillStyle="#75271d";c.fill();
+      c.strokeStyle="#ffe778";c.lineWidth=1.6;c.stroke();
       disk(0,3,6,"#ffb738");c.restore();
     }
     disk(0,-1,12,"#ffbb3c");disk(0,-1,6,night?"#86f8cf":"#da3b50");

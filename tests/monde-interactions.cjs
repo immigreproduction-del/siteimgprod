@@ -20,6 +20,22 @@ module.exports=async function interactions(){
   click("#mondeSoundOpen");
   const original=JSON.stringify(WorldLook.get());
   click("#mondeLookOpen");
+  const bodies=all('button[data-look="p"]'),poses=all("#mondeLookPoses [data-pose]");
+  check(bodies.length===WorldPersos.LIST.length && poses.length===4,"Catalogue des silhouettes et poses");
+  for(const body of bodies){
+    body.click();
+    for(const pose of poses){
+      pose.click();
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+      check(pose.getAttribute("aria-pressed")==="true","Pose "+pose.dataset.pose);
+      const cv=$("#mondeLookPreview");
+      const rgba=cv.getContext("2d").getImageData(0,0,cv.width,cv.height).data;
+      check(rgba.some((v,i)=>i%4===3&&v>0),"Aperçu vide "+body.dataset.value);
+    }
+  }
+  click("#mondeLookClose");
+  check(original===JSON.stringify(WorldLook.get()),"Essai public involontaire");
+  click("#mondeLookOpen");
   const choice='button[data-look="p"][data-value="2"]';
   click(choice);click("#mondeLookUndo");
   check($(choice).getAttribute("aria-pressed")==="false","Annulation individuelle");
@@ -50,8 +66,24 @@ module.exports=async function interactions(){
     await until(()=>all(".souvenir-gallery-card").length===index+1,"Galerie "+index);
     const img=$(".souvenir-gallery-card img");await img.decode();
     check(img.naturalWidth===width&&img.naturalHeight===height,"Dimensions "+index);
+    if(index===2){
+      const region=$(".souvenir-region");
+      for(const value of ["montagne",""]){
+        region.value=value;region.dispatchEvent(new Event("change"));
+        check(all(".souvenir-gallery-card").length===(value?0:3),"Filtre de région");
+      }
+      const confirm=window.confirm;
+      try{
+        window.confirm=()=>false;
+        click(".souvenir-gallery-card button:last-child");
+        check(all(".souvenir-gallery-card").length===3,"Suppression annulée");
+        window.confirm=()=>true;
+        click(".souvenir-gallery-card button:last-child");
+        await until(()=>all(".souvenir-gallery-card").length===2,"Suppression confirmée");
+      }finally{window.confirm=confirm}
+    }
     click(".souvenir-gallery-back");click(".souvenir-close");
   }
   click("#mondeLogOpen");click("#kafEchanges [data-scope=favorites]");click(".echanges-close");
-  return "4 profils, audio, cabine privée, validation, épingle, carnet, galerie et 3 formats PNG OK";
+  return bodies.length+" silhouettes × 4 poses, 4 profils, audio, cabine privée, validation, épingle, carnet, galerie, filtres, suppression et 3 formats PNG OK";
 };

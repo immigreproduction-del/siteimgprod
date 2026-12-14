@@ -9,6 +9,7 @@ app.commandLine.appendSwitch("disable-background-networking");
 const index=fs.readFileSync(path.join(root,"monde/index.html"),"utf8");
 const files=Array.from(index.matchAll(/<script src="(\/monde\/[^"?]+\.js)\?v=/g),m=>m[1]);
 const scripts=files.slice(0,files.indexOf("/monde/screen.js")).concat("/monde/fete.js","/monde/noel-deco.js","/monde/noel.js","/monde/escales.js","/monde/souvenir.js","/monde/plan.js","/monde/carnet.js");
+scripts.push("/monde/compagnie.js");
 async function render(night){
   const Original=Date;
   const winter=location.search.includes("fete=noel");
@@ -71,6 +72,15 @@ async function render(night){
         const c=document.createElement("canvas");c.width=1280;c.height=720;
         map[key]?.(c.getContext("2d"));return c;
       });
+      const slot=["kafville","kafe","supermarche","piste","saloon","sommet","studio"].indexOf(map.id);
+      if(slot>=0){
+        for(const age of [0,70,209,210,599]){
+          const time=600*(700000+slot)+age;
+          const event=KafAgenda.eventAt(time);
+          if(event.id!==map.id||event.active!==(age<210))errors.push("Rendez-vous "+map.id+" à "+age);
+          KafScenes.draw(ctx,map,time,crowd,false);
+        }
+      }
       let start;
       for(let f=0;f<15;f++){
         if(f===5)start=performance.now();
@@ -88,6 +98,7 @@ async function render(night){
           WorldSky.backdrop(ctx,t,map.sky);
         }
         WorldEscales.draw(ctx,map,t,crowd,false);
+        KafCompagnie.draw(ctx,map,t,crowd,performance.now(),false);
         KafLumieres.finish(ctx,map,t,crowd,false,true);
       }
       timings.push([map.id,(performance.now()-start)/10]);
@@ -162,6 +173,7 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
       await win.loadURL(base+"?appli&fete="+season+"&heure="+(name==="crepuscule"&&season==="noel"?16.9:hour)+(quiet?"&quiet":""));
       const {image,errors,timings,light}=await wc.executeJavaScript("("+render.toString()+")("+night+")");
       fs.writeFileSync(path.join(out,season+"-"+name+".jpg"),Buffer.from(image.split(",")[1],"base64"));
+      fs.writeFileSync(path.join(out,season+"-"+name+".json"),JSON.stringify({season,name,light,errors,drawMs:Object.fromEntries(timings)},null,2));
       console.log(light,timings.length,errors,timings.sort((a,b)=>b[1]-a[1]).slice(0,3));
       if(errors.length||timings.length<34||(name==="crepuscule"?light<=0||light>=1:(light<.5)!==night))failed=true;
       win.destroy();

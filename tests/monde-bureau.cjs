@@ -46,7 +46,10 @@ const server=http.createServer((req,res)=>{
   const file=path.resolve(root,"."+uri+(uri.endsWith("/")?"index.html":""));
   if(!file.startsWith(root+path.sep)||!fs.statSync(file,{throwIfNoEntry:false})?.isFile()){res.writeHead(404);return res.end()}
   res.setHeader("Content-Type",mime[path.extname(file)]||"application/octet-stream");
-  fs.createReadStream(file).pipe(res);
+  // Pour contrôler les deux retouches locales de la copie de travail sans les importer.
+  const clothes = process.env.KAF_CLOTHES;
+  const override = clothes && /^\/monde\/(art|habits)\.js$/.test(uri);
+  fs.createReadStream(override ? path.join(clothes,path.basename(file)) : file).on("error",()=>res.destroy()).pipe(res);
 });
 app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
   console.log(out);
