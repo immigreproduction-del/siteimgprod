@@ -536,7 +536,7 @@
     if(f.quiet||length<=.02)return;
     const point=k=>[
       281+(parcelX-299)*k,
-      359+(parcelY-383)*k-39*sin(k*PI)+14*sin(k*PI*4-f.t*5)*sin(k*PI)
+      359+(parcelY-383)*k+61*sin(k*PI)**.42+11*sin(k*PI*4-f.t*5)*sin(k*PI)
     ];
     let [x,y]=point(0);
     for(let i=1;i<=28;i++){
