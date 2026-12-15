@@ -213,7 +213,7 @@
     const t=f.quiet?0:f.t;
     const age=f.map.royalCycle?.(f.t);
     const rush=!f.quiet&&!!age?.open;
-    const wind=f.quiet?0:Math.max(age?.tension||0,1-smooth(elapsed/3));
+    const wind=f.quiet?0:Math.max(age?.tension||0,age?.load||0,1-smooth(elapsed/3));
     const accent=winter?"#14776b":"#992d4b";
     const metal=c.createLinearGradient(0,-32,0,50);
     metal.addColorStop(0,"#ec9229");metal.addColorStop(.31,"#fff09c");
@@ -366,17 +366,22 @@
       }
     });
     // Les piliers coupent les reflets. L'écume se reforme après chacun.
-    if(a.quality&&!f.quiet)for(const x of [218,579,882,1139]){
+    if(!a.quality||f.quiet)return;
+    c.save();
+    f.map.sceneArches?.(c);
+    for(const x of [218,579,882,1139]){
       for(let i=0;i<6;i++){
         const dx=sin(f.t*2+i)*13;
-        const y=678+6*i;
-        line(x-23+dx,y,x+15+dx,y,2,i%2?"#f5b5307a":"#fff6b456");
+        const y=(f.map.sceneWater?.(x+dx,f.t)??676)+3+6*i;
+        line(x-23+dx,y,x+15+dx,y,2,i%2?"#f5b5307a":winter?"#99fff5ad":"#fff6b456");
       }
       for(let j=0;j<6;j++){
         const u=a.loop(f.t*.7+j/6);
-        oval(x-80+56*u,675-10*sin(u*PI)*(1+j%2),1+2*u,2,"#b3f3ffac");
+        const px=x-80+56*u;
+        oval(px,(f.map.sceneWater?.(px,f.t)??675)-10*sin(u*PI)*(1+j%2),1+2*u,2,"#b3f3ffac");
       }
     }
+    c.restore();
   }
 
   function spectators(f,a,power,duet){
@@ -574,10 +579,17 @@
   register("coffre","La monnaie du Bon Roi","Tourne la grande pièce K avec ↓ et surveille la goulotte.","Pendant que l’un tourne la pièce, que l’autre se place sur la balance.",(f,a)=>{
     const {events,people,act,age,actor,quiet,d,t}=f;
     const {local,path,oval,dot,line,cream,ink,gold,rose,cyan,winter,gleam,halo,smooth}=a;
-    for(const e of events)if(e.key==="piece"&&act(e.actor,4.9))d.fork=false;
+    for(const e of events)if(e.key==="piece"&&act(e.actor,5.6)){
+      d.fork=false;
+      f.map.sceneRelease?.(t);
+    }
     const elapsed=age("solo");
-    const partner=people.find(p=>p.id!==actor("solo")?.id&&f.map.displayLift&&p.body.ground?.seat&&p.body.x>1140&&abs(p.body.y-507)<26);
-    if(partner&&elapsed<1.65&&!d.fork){act(actor("solo"),0,partner);d.fork=true}
+    // Figée à la sortie de la goulotte, la trajectoire ne peut plus changer de pente à mi-course.
+    if(elapsed<.55&&!d.fork){
+      const partner=people.find(p=>p.id!==actor("solo")?.id&&!p.vanish&&
+        (f.map.scenePan?.(p.body.ground)??(p.body.ground?.seat&&p.body.x>1140&&abs(p.body.y-507)<26)));
+      if(partner){act(actor("solo"),0,partner);d.fork=true}
+    }
     mint(f,a,elapsed);
     if(quiet)return;
     // Un écu ébréché sous la bouche de la goulotte, puis deux tracés suivant les tas d'or.
@@ -591,20 +603,44 @@
         gleam(-12,-12,4);
       });
     }
+    // File visible à l'arrêt, comprimée sous la mâchoire. La pièce de tête revient après la plongée.
+    const load=f.map.royalCycle?.(t)?.load??smooth((elapsed-3)/4);
+    const jam=smooth((elapsed-3.1)/.8);
+    if(jam){
+      for(let j=0;j<2+Math.floor(6*load);j++){
+        const px=686+(j%2?7:-7)+sin(t*7+j)*1.5;
+        oval(px,159-j*3.4,11,4,gold,1.4,ink,j%2?.13:-.13);
+      }
+      coin(687,144+29*jam+sin(t*7),jam,.13+.06*sin(t*7));
+    }
     if(elapsed>5.6)return;
-    const route=d.fork?[[687,153],[687,185],[617,260],[539,292],[477,275],[420,281],[504,330],[546,405],[585,522],[586,655]]:
-      [[687,153],[687,185],[764,241],[796,325],[826,369],[883,412],[900,477],[924,541],[924,620],[924,665]];
-    const k=clamp(elapsed/3)*9, i=Math.min(8,Math.floor(k)),u=k-i;
-    const [x0,y0]=route[i],[x1,y1]=route[i+1];
-    const x=x0+(x1-x0)*u,y=y0+(y1-y0)*u-(i<2?0:18)*sin(PI*u);
-    if(elapsed<3&&!(y>597&&y<638))coin(x,y,1-.28*k/9,elapsed*7);
-
-    if(elapsed<2.75)return;
-    const v=clamp((elapsed-2.75)/2.85);
-    const dx=(d.fork?561:810)+155*smooth(v);
-    const dy=663+sin(t*5)*3+45*(1-clamp(v*6));
-    if((dx>645&&dx<767)||dx>984)return;
+    const fallX=d.fork?574:912;
+    const water=x=>f.map.sceneWater?.(x,t)??675;
+    if(elapsed<3){
+      const route=d.fork?[[687,173],[687,199],[615,241],[518,253],[421,276],[502,308],[559,401],[574,528]]:
+        [[687,173],[687,199],[762,250],[787,324],[830,353],[876,381],[908,409],[912,528]];
+      const k=1+Math.max(0,elapsed-.55)*6/1.82;
+      const i=elapsed<.55?0:Math.min(7,Math.floor(k)),u=i===0?(elapsed/.55)**2:clamp(k-i);
+      const [x0,y0]=route[i],[x1,y1]=route[i+1]||[fallX,water(fallX)];
+      const x=x0+(x1-x0)*u;
+      let y=y0+(y1-y0)*u-(i?23:0)*sin(PI*u);
+      if(!d.fork&&i>=3&&i<=5&&f.map.sceneSlope)y=f.map.sceneSlope(x)-15-11*abs(sin(PI*u));
+      if(i===7)y=y0+(y1-y0)*clamp((elapsed-2.37)/.63)**2;
+      a.c.save();
+      if(y>565)f.map.sceneArches?.(a.c);
+      coin(x,y,1-.28*i/7,elapsed*7+.13);
+      a.c.restore();
+      return;
+    }
+    const v=clamp((elapsed-3)/2.6);
+    const dx=fallX-28+156*v;
+    const dy=water(dx)-2+47*(1-smooth(v*5));
     a.c.save();a.c.globalAlpha*=Math.min(1,(1-v)*6);
+    f.map.sceneArches?.(a.c);
+    if(v<.29)for(let j=-4;j<=4;j++){
+      const u=v/.29;
+      dot(fallX+12*j*u,water(fallX)-(32-4*abs(j))*sin(PI*u),3*(1-u),cream);
+    }
     oval(dx,dy+5,28,5,null,2,"#b4eff3");
     local(dx,dy,.08*sin(t*5),.91,()=>{
       oval(0,-7,22,12,gold,2);oval(-6,-9,10,6,"#ffdf67",1.5);

@@ -608,6 +608,11 @@
   const CHUTE = { x1: 866, x2: 928, y1: 72, y2: 276, mouth: [897, 70] };
   const JACKPOT_EVERY = 180;
   const JACKPOT_LONG = 8;
+  let releasedAt=-Infinity;
+  function chuteLoad(t){
+    if(!Maps.desktop||window.kafMotionReduced)return 0;
+    return clamp((t-releasedAt-3)/4,0,1)*(.78+.22*Math.sin(t*1.35));
+  }
   const jackpotAge = (t) => t - Math.floor(t / JACKPOT_EVERY) * JACKPOT_EVERY;
   const inJackpot = (t) => jackpotAge(t) < JACKPOT_LONG;
 
@@ -1728,14 +1733,15 @@
   // suivent la charge des vraies surfaces sans modifier la simulation.
   let inclination=0,panTime=0;
   function balance(c,t,crowd){
-    let load=0;
+    let load=0,occupied=false;
     for(const p of crowd){
       if(!p.body||p.vanish)continue;
       const i=pans.indexOf(p.body.ground);
-      if(i!==-1)load+=i===0?-1:1;
+      if(i!==-1){occupied=true;load+=i===0?-1:1}
     }
     const dt=Math.max(0,Math.min(.1,t-panTime));panTime=t;
-    const goal=Math.max(-1,Math.min(1,load));
+    // À vide, le poids de la file d'écus tire sur le bras gauche.
+    const goal=occupied?clamp(load,-1,1):-.52*chuteLoad(t);
     inclination=window.kafMotionReduced?goal:inclination+(goal-inclination)*(1-Math.exp(-dt*9));
     const dy=inclination*12;
     c.save();
@@ -1846,15 +1852,27 @@
       const station = useAt(person);
       return station ? "coffre-" + station.x1 : null;
     },
+    scenePan: ground => pans.includes(ground),
+    sceneRelease(t) { releasedAt=t; },
+    sceneSlope: x => P(pileY(x/K)),
+    sceneWater: (x,t) => P(waveY(x/K,t)),
+    sceneArches(c) {
+      c.save();
+      c.scale(K,K);
+      c.beginPath();
+      for (const arch of ARCHES) archPath(c, arch);
+      c.restore();
+      c.clip();
+    },
     royalCycle(t) {
       const age = jackpotAge(t);
-      return { open: inJackpot(t), tension: Math.max(0,1-age/JACKPOT_LONG,1-(JACKPOT_EVERY-age)/3) };
+      return { open: inJackpot(t), load: chuteLoad(t), tension: Math.max(0,1-age/JACKPOT_LONG,1-(JACKPOT_EVERY-age)/3) };
     },
     displayLift(person){
       const i=pans.indexOf(person.body.ground);
       return i<0?0:P((i?1:-1)*inclination*12);
     },
-    leave() { inspection = lastStamp = null;inclination=0;panTime=0; },
+    leave() { inspection = lastStamp = null;inclination=0;panTime=0;releasedAt=-Infinity; },
     paintSky,
     animateSky,
     animate,
