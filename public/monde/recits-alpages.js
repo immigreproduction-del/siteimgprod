@@ -351,11 +351,15 @@
       if(q)f.act(e.actor,7,q);
     }
     travelPennants(f,a);
-    if(f.quiet)return;
+    if(f.quiet){
+      a.suitcase(527,429,0,.8);
+      if(f.age("solo")<8)a.hat(527,403,.6,a.gold);
+      return;
+    }
     const {t,age}=f,k=age("solo"),g=age("duo"),x=537+49*sin(t*.71);
     // À Noël, la valise repart au comptoir pendant que le quai est ouvert.
     if(a.winter&&chair?.phase==="stop")
-      a.suitcase(579,352,.08,.75);
+      a.suitcase(538,429,.08,.75);
     else if(chair?.phase==="down"&&chair.seatY>145)
       a.suitcase(chair.seatX+34,chair.seatY-1,.12,.68);
     else a.suitcase(x+21,429,.07,.87);
@@ -363,10 +367,30 @@
       if(k<8)a.hat(0,-39,.53,a.winter?"#329e70":a.rose);
       if(g<6)a.flag(17,-29+sin(t*6)*8,.9,1);
     },g<6?0:.55);
-    if(k<8){
-      const h=sin(PI*k/8);
-      a.hat(556-39*h,390-h*77,.65,a.gold);
-      a.gleam(569-39*h,378-h*77,7*h);
+    if(k<8||g<6){
+      const state=f.map.sceneQueue?.(t,f.people);
+      const [gaston,ines]=state?.guests||[];
+      if(g<6&&state?.renter){
+        const r=state.renter;
+        a.local(r.x,512,0,.64,()=>a.flag(14*r.d,-12+sin(t*6)*6,1,r.d));
+      }
+      if(k<8){
+        const aim=gaston&&gaston.y>124&&gaston.x>10?gaston:{x:490,y:382};
+        const u=a.smooth(k/1.35)*a.smooth((8-k)/1.2);
+        const px=548+(aim.x-548)*u,py=391+(aim.y-391)*u-55*sin(u*PI);
+        a.hat(px,py,.57,a.gold);
+        a.gleam(px+10,py-5,5*sin(k/8*PI));
+        if(ines&&ines.y>140&&k>1.3&&k<6.8){
+          const sign=ines.x>aim.x?-1:1;
+          a.local(ines.x+31*sign,ines.y+16,sign*.15,.83,()=>{
+            a.line(0,8,0,23,5,a.brown);
+            a.oval(0,0,14,17,"#9fe0fa",2.5);
+            a.oval(0,0,11,14,null,1.8,a.cream);
+            a.hat(0,4,.37,a.gold);
+            a.line(-7,-5,0,-12,2,"white");
+          });
+        }
+      }
     }
   },true);
 
@@ -423,11 +447,14 @@
     if(guests.length>1)f.act(guests.find(p=>p.isMe)||guests[0],8,guests.find(p=>!p.isMe)||guests[1]);
     welcomeBanners(f,a);
     if(f.quiet)return;
-    const flipped=f.age("solo")<5,duo=f.age("duo")<8;
+    const arrival=f.map.sceneArrival?.(f.t)??Infinity,age=f.age("solo");
+    const duo=f.age("duo")<8;
+    const phase=duo?1:age<5?a.smooth(age*2)*a.smooth((4.8-age)*1.8):a.smooth(arrival*2.7)*a.smooth((2-arrival)*2.5);
+    const flipped=phase>.5;
     a.runner(708,626,1,1,a.cyan,null,0);
     for(let i=0;i<=(duo?1:0);i++)a.local(710+103*i,552,.04*sin(f.t*3+i),1,()=>{
       a.line(0,20,0,53,6,a.brown);
-      a.c.scale(1,flipped?abs(cos(PI*clamp(f.age("solo")*1.6))):1);
+      a.c.scale(1,Math.max(.025,abs(cos(PI*phase))));
       a.path("M-53-25H53V25H-53Z",a.winter?"#9c2442":"#493b78");
       if(!flipped&&!duo){
         a.path("M-42 14-21-12-9 2 6-16 28 14Z","#b6e1f4",1);
@@ -451,7 +478,8 @@
     fondueHanging(f,a);
     if(f.quiet)return;
     const {t,age}=f,u=age("solo"),g=age("duo"),x=543+50*sin(t*.92);
-    a.runner(x,576,.78,-1,a.winter?a.rose:a.cyan,null,.7);
+    const hop=Math.max(0,(x-570)/23);
+    a.runner(x,576-18*hop,.78,cos(t*.92)<0?-1:1,a.winter?a.rose:a.cyan,null,.7);
     function thread(X,Y){
       a.c.beginPath();a.c.moveTo(430,555);a.c.quadraticCurveTo(442,591,X,Y);
       a.c.lineWidth=5;a.c.strokeStyle="#b3591a";a.c.stroke();
@@ -460,13 +488,24 @@
     }
     if(g<7){
       for(const i of [-1,1]){
-        const Y=497+14*sin(t*4+i);
-        thread(430+i*51,Y);
-        a.line(430+i*51,Y,430+i*67,Y-20,4,a.gold);
-        a.line(430+i*55,Y-6,430+i*48,Y-20,4,a.gold);
+        const Y=509+i*16*sin(g*PI*1.6);
+        if(g<6.4)thread(430+i*51,Y);
+        const horns=a.smooth((g-3.5)*1.5)*a.smooth((6.4-g)*3);
+        if(horns){
+          a.local(430+i*51,Y,0,horns,()=>{
+            a.c.scale(i,1);
+            a.path("M0 0Q20-8 22-33M11-7L5-23M17-15L32-24M20-21L15-35",null,5,"#ac531f");
+            a.path("M0 0Q20-8 22-33M11-7L5-23M17-15L32-24M20-21L15-35",null,2.7,"#ffef8a");
+          });
+        }
+        if(g>6.25)for(let j=0;j<4;j++)a.dot(430+i*(15+j*10),513+80*(g-6.25)**2+j*4,2.5,a.gold);
       }
-    }else if(u<6)thread(f.actor("solo").body.x<429?377:483,521-27*sin(u*PI/6));
-    else thread(x-16,560-11*sin(t*3));
+    }else if(u<6){
+      const h=a.smooth(u*2)*a.smooth(6-u),side=f.actor("solo").body.x<429?-1:1;
+      const tip=430+side*h*53,y=555-h*(34+27*sin(u*PI/6));
+      thread(tip,y);
+      for(let j=0;j<3;j++)a.oval(tip+3,y-9-5*j,7*h,2.8*h,null,2.4,"#fff3a4");
+    }else thread(x-16,560-18*hop-11*sin(t*3));
   },true);
   register("piste","La trace impossible","En skis ou en luge, décolle sur une bosse.","Dévalez la pente côte à côte pour faire jaillir le fennec.",(f,a)=>{
     for(const e of f.events)if(e.key==="envol")f.act(e.actor,4);

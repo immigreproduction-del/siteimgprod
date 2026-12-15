@@ -1576,6 +1576,14 @@
   Maps.define({
     id: "pistes",
     sceneChair: chairAt,
+    sceneQueue(t, crowd) {
+      const guests = skiers.map(s => {
+        const at = s.at;
+        if (!at || at.air || at.moving) return null;
+        return { x: at.x, y: at.y - topOf(s.person) * (at.sit ? .83 : 1), ride: at.ride };
+      });
+      return { guests, renter: asleep(RENTER.id, t) ? null : renterAt(t, crowd) };
+    },
     steps: (b) => (SNOWY.has(b.ground) ? "snow" : null),
     name: "Le Pied des pistes",
     art: {
