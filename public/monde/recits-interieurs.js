@@ -139,22 +139,23 @@
   function throne(f,a){
     const {path,line,dot,oval,local,gold,cream,winter}=a;
     const phase=f.quiet?0:f.t;
-    // Un petit carrosse à roulettes pose le courrier sur la galerie.
-    const u=f.quiet?.4:.5+.5*sin(phase*.56);
-    const x=914+197*u;
-    local(x,295,0,.91,()=>{
-      a.shadow(0,0,47);
-      for(const side of [-27,27])local(side,-7,phase*2,1,()=>{
-        dot(0,0,10,"#6b2941",2);dot(0,0,7,gold,1.4);
-        line(-5,0,5,0,1.6);line(0,-5,0,5,1.6);
-      });
-      path("M-45-37H45L35-12H-35Z",winter?"#0b7561":"#a51e47",2.3);
-      path("M-38-31H38L33-18H-33Z",null,1.7,gold);
-      a.envelope(-12,-37,.13,.61);a.envelope(5,-41,-.24,.66);
-      if(winter)rosette(a,-25,-26,.47);
-      else dot(-23,-24,3,gold);
+    // Trois portraits transmettent un mime de cadre en cadre; le dernier
+    // emprunte la couronne du roi quand celui-ci regarde ailleurs.
+    const relay=f.age("solo")<5&&!f.quiet?abs(sin(phase*2.2)):0;
+    for(let i=0;i<3;i++)local(876+i*91,285,0,.78,()=>{
+      const blush=relay>.45&&i===2;
+      path("M-35-48H35V44H-35Z",winter?"#176b60":"#7c3d53",2.5,gold);
+      path("M-28-40H28V35H-28Z",winter?"#b7dfd1":"#f2d293",1.4);
+      oval(0,-6,16,19,i===2?"#bd8b69":"#d3a078",1.6,"#52394c");
+      oval(-6,-9,2.1,2.8,"#30213c");oval(6,-9,2.1,2.8,"#30213c");
+      path("M-10 5Q0 9 10 5",null,1.8,blush?"#a32949":"#573147");
+      if(i===2||blush){
+        path("M-19-24L-14-36-5-27 0-40 6-27 15-36 19-23Z",gold,1.4);
+        for(const x of [-10,0,10])dot(x,-30,2.1,winter?"#fa5571":"#48cbbb");
+      }else path("M-17-21Q0-29 17-21",null,4,"#51334e");
+      if(winter)rosette(a,23,31,.38);
     });
-    mouse(f,a,x+53,297,.89,cos(phase*.56)<0?-1:1);
+    mouse(f,a,1119,297,.89,cos(phase*.56)<0?-1:1);
     if(f.age("solo")<4){
       a.halo(709,284,77,"#ffc75083");
       for(let j=0;j<5;j++)a.gleam(668+j*19,287-21*sin(j*.8),5+2*cos(phase*4+j));
