@@ -3117,6 +3117,14 @@
 
   Maps.define({
     id: "armagare",
+    sceneTrain(t) {
+      const { phase } = LINE.visit("armagare", t);
+      return {
+        approaching: !asleep("telegraphiste", t) && phase >= T.announce && phase < T.stop,
+        release: clamp((phase - T.announce) / (T.arrive - T.announce), 0, 1),
+        departed: phase >= 0 && phase < T.announce,
+      };
+    },
     trainDoor,
     name: "Gare d'Armadillo",
     art: {

@@ -305,10 +305,19 @@
       if(a.winter)a.path("M-11-106Q0-113 9-106L8-101H-11Z","#e2e8e4",1.2);
     });
   }
-  register("armadillo","La consultation du docteur","Bois au robinet de la citerne et surveille le verre de Sky James.","Un joueur attend sur un banc pendant que l’autre boit à la citerne.",(f,a)=>{
+  function queueTicket(a,x,y,number,angle){
+    a.local(x,y,angle,.8,()=>{
+      a.path("M-17-12H17Q12 0 17 12H-17Q-12 0-17-12Z",a.cream,1.8);
+      a.c.font="bold 13px sans-serif";
+      a.c.textAlign="center";a.c.fillStyle=a.brown;
+      a.c.fillText(number,0,4);
+    });
+  }
+
+  register("armadillo","La consultation express","Bois au robinet de la citerne et surveille le verre de Sky James.","Un joueur attend sur un banc pendant que l’autre boit à la citerne.",(f,a)=>{
     for(const e of f.events)if(e.key==="eau")f.act(e.actor,4);
     if(f.age("solo")<5){
-      const p=f.actor("solo"),q=f.other(p,b=>b.sit&&b.x<686&&b.y<500);
+      const p=f.actor("solo"),q=f.other(p,b=>f.map.sceneBench?.(b)??(b.sit&&b.x<686&&b.y<500));
       if(q)f.act(p,6,q);
     }
     waterGauge(f,a);
@@ -316,14 +325,34 @@
     const {t,age}=f,u=age("solo"),k=age("duo"),phase=sceneTime(f);
     const visit=a.loop(phase/26);
     const walk=f.quiet?0:a.smooth((visit-.12)/.24)*(1-a.smooth((visit-.63)/.25));
-    const x=700+53*walk,y=479;
+    const listening=f.quiet?0:a.smooth((visit-.32)/.09)*(1-a.smooth((visit-.53)/.08));
+    const writing=f.quiet?0:a.smooth((visit-.55)/.05)*(1-a.smooth((visit-.67)/.05));
+    const x=704+126*walk,y=479;
     a.runner(x,y,.9,u<5||visit<.6?1:-1,"#98c7d6",()=>{
-      if(!f.quiet)a.mug(24,-20,1.3);
+      if(u<5||a.winter)a.mug(24,-20,1.13);
       a.path("M-12-40Q-10-62 7-57Q22-54 15-39Z",a.cream);
       a.line(3,-54,3,-44,3,a.rose);a.line(-2,-49,8,-49,3,a.rose);
       a.path("M-10-33Q-18-8-4-11Q4-11-2-26",null,2);
+      if(listening>.03){
+        a.line(0,-29,19,-21,2.4);
+        a.line(19,-21,33+12*listening,-23,2.4);
+        a.dot(33+12*listening,-23,4.2,a.gold,1.6);
+      }
+      if(writing>.03)a.local(26,-22,-.13,.77,()=>{
+        a.path("M-14-19H15V18H-14Z",a.cream,2);
+        a.line(-9,-7,8,-7,1.6);a.line(-9,-1,7,-1,1.6);
+        a.path("M-7 9-2 13 8 4",null,2,a.cyan);
+      });
     },walk>.01&&walk<.99?1:0);
     if(f.quiet)return;
+    if(listening>.15||u<5){
+      const twitch=sin(t*(u<5?12:5))*(u<5?10:4);
+      a.local(895,435,u<5?.07*sin(t*9):0,1,()=>{
+        a.path("M0-38V-16Q14-5 7 6H2",null,8,"#66483e");
+        a.path("M0-37V-17Q"+(12+twitch)+" -6 6 6H2",null,4,a.winter?"#c18a64":"#bea278");
+        a.oval(1,8,7.5,4,a.winter?"#784736":"#7394a1",2);
+      });
+    }
     if(u<5){
       for(let i=0;i<24;i++){
         const d=clamp((u-i*.08)*.55);
@@ -331,12 +360,12 @@
       }
       if(u>2&&a.winter)for(let i=0;i<3;i++)a.oval(x+21+sin(t*3+i)*6,y-38-i*9,5+i,6,"#fff2dc99");
     }
-    if(k<4)for(const d of [1,-1]){
-      const v=a.smooth(k/3);
-      a.local(603+d*(289-578*v),398-84*sin(v*PI),.12*d,1,()=>{
-        a.path("M-14-14H14V14H-14Z",a.cream);
-        for(let i=0;i<(d>0?1:2);i++)a.line(4*i-2,-7,4*i-2,7,2);
-      });
+    if(k<5){
+      const v=a.smooth((k-.35)/3);
+      const bench=f.d.partner?.body;
+      const bx=bench?.x??580,by=(bench?.y??443)-57;
+      queueTicket(a,bx+(895-bx)*v,by+(442-by)*v-51*sin(v*PI),"1",.18*v);
+      queueTicket(a,895+(bx-895)*v,442+(by-442)*v+26*sin(v*PI),"2",-.22*v);
     }
   },true);
 
@@ -383,33 +412,50 @@
     f.map.sceneHatCover?.(a.c,x,y,lane,f.t);
   },true);
 
-  register("saloon","La dernière mesure","Quand le tabouret se libère, joue un air au piano.","Deux convives peuvent trinquer pendant l’air d’un troisième, ou l’un peut lever son verre avec le pianiste.",(f,a)=>{
+  register("saloon","La dernière mesure","Quand le tabouret se libère, joue un air au piano.","Deux convives peuvent trinquer, ou l’un peut lever son verre avec le pianiste.",(f,a)=>{
     f.d.glasses??=new WeakMap();
     for(const e of f.events)if(e.key==="piano"&&f.act(e.actor,3))f.d.tune=e.value%3;
     for(const p of f.people){
-      if(p.tchin&&p.tchin!==f.d.glasses.get(p)&&f.age("solo")<18&&p!==f.actor("solo"))f.act(f.actor("solo"),5,p);
+      if(p.tchin&&p.tchin!==f.d.glasses.get(p)&&f.age("solo")<18){
+        const q=f.other(p,(b,other)=>other.tchin===p.tchin&&Math.hypot(b.x-p.body.x,b.y-p.body.y)<220);
+        const musician=f.actor("solo");
+        if(q)f.act(p,5,q);
+        else if(p!==musician)f.act(musician,5,p);
+      }
       f.d.glasses.set(p,p.tchin);
     }
     melodyFigure(f,a);
     galleryBunting(f,a);
     if(f.quiet)return;
     const {age,t}=f,playing=age("solo")<18,cheers=age("duo")<5;
-    const beat=playing?age("solo"):t%30,finale=[8.5,10,11.5][f.d.tune??0];
-    const x=cheers?671:652+215*sin(t*.43),y=cheers?490:622;
+    const beat=playing?age("solo"):a.loop(t/24)*24,finale=[8.5,10,11.5][f.d.tune??0];
+    const hold=beat>finale-2.8&&beat<finale+.8;
+    const frozen=hold?t-(beat-finale+2.8):t;
+    const x=cheers?671:652+215*sin(frozen*.43),y=cheers?586:622;
     a.runner(x,y,cheers?.77:1,cos(t*.43)>0?1:-1,"#d68855",()=>{
       a.cap(0,-41,-.09,.77);a.line(-24,-21,28,-21,4);
       const sip=a.smooth((beat-finale)*5)*(1-a.smooth((beat-finale-.7)*2));
-      for(const i of [-1,1])a.mug(13*i,-24-(cheers?22:14*sip),.85);
-    },cheers?0:1);
+      for(const i of [-1,1])a.mug(13*i,-24-(cheers?22:hold?10+19*sip:0),.85);
+      if(cheers)a.path("M-19-24Q0-8 19-24L12-17Q0-9-12-17Z",a.cream,1.4);
+    },cheers||hold?0:1);
+    if(cheers){
+      const rise=a.smooth(age("duo")/.24)*(1-a.smooth((age("duo")-.8)/.5));
+      if(rise>.01)a.gleam(671,546,7*rise);
+    }
     if(playing&&beat<finale+.8){
       for(let i=0;i<5;i++){
         const k=a.loop(t*.41+i*.2);
         a.music(132+213*k,415-92*k+17*sin(i+f.d.tune*2+t*3),.82);
       }
+    }
+    if(hold){
       const turn=a.smooth((beat-finale+.65)*2.5);
-      a.local(1040,458,.23+turn*PI,1,()=>{
+      for(let i=0;i<3;i++)a.local(1031+i*14,535-4*i,-.37+i*.3+(i===1?turn*PI:0),.82,()=>{
+        a.c.scale(i===1?Math.max(.09,abs(cos(turn*PI))):1,1);
         a.path("M-11-15H11V15H-11Z",a.cream);
-        if(a.winter)a.gleam(0,0,9);else a.path("M0-10L7 0 0 10-7 0Z",a.rose,1);
+        if(i===1&&turn>.5&&a.winter)a.gleam(0,0,9);
+        else if(i===1&&turn>.5)a.path("M0-10L7 0 0 10-7 0Z",a.rose,1);
+        else a.path("M-7-10H7V10H-7ZM-7-10 7 10M7-10-7 10",null,1.1,a.brown);
       });
     }
   },true);
@@ -423,15 +469,37 @@
     evidenceCase(f,a);
     if(f.quiet)return;
     const {age,t}=f,v=age("duo"),u=age("solo"),k=a.loop(t/13);
-    if(u<6)for(let i=0;i<16;i++){
-      const z=i/16;
-      if(z*3<u)a.oval(260+z*783,423-151*z-167*sin(z*PI),3+i%3,2.4,"#533744bd",0,a.ink,-.5);
+    if(u<6){
+      for(let i=0;i<16;i++){
+        const z=i/16;
+        if(z*3<u)a.oval(260+z*783,423-151*z-167*sin(z*PI),3+i%3,2.4,"#533744bd",0,a.ink,-.5);
+      }
+      a.local(260,423,-.22,.84,()=>{
+        a.envelope(0,0,.06,1.3);
+        for(let i=0;i<4;i++)a.oval(-5+i*4,-5-abs(i-1.5)*2,2.3,3.8,"#533744",0,a.ink,i*.18);
+        a.oval(1,1,6.6,4.2,"#533744");
+      });
     }
     const gust=a.smooth((k-.1)/.095)*(1-a.smooth((k-.31)/.13));
-    if(v>=6&&gust===0)return;
-    const flip=v<6?a.smooth((v-3)/1.9):gust;
+    const comparison=a.smooth((k-.23)/.12)*(1-a.smooth((k-.61)/.12));
+    const comparing=v>=6&&u>=6&&comparison>.01;
+    if(v>=6&&u>=6&&gust===0&&!comparing)return;
+    const flip=v<6?a.smooth((v-3)/1.9):u<6?1:gust;
     const spin=.1*sin(t*3)+flip*PI;
-    a.local(1006+58*flip,271+62*flip,spin,.65,()=>{
+    const pose=f.d.partner?.body;
+    const lift=v<6?a.smooth(v/.6)*a.smooth((4-v)/.8):0;
+    if(pose&&lift>.02){
+      const rx=pose.x,ry=pose.y-48;
+      a.path(`M${rx-12} ${ry-6}q8-7 12 0q4-7 12 0q-4 9-12 5q-8 4-12-5Z`,"#bc8b52ae",1.3);
+    }
+    const X=comparing?1006-79*comparison:1006+58*flip;
+    const Y=comparing?271+178*comparison:271+62*flip;
+    if(comparing)a.runner(902,506,.96,1,"#a16a49",()=>{
+      a.cap(0,-42,0,.98);
+      a.oval(8,-21,10,3.4,a.ink,0,a.ink,-.12);
+      a.line(18,-23,30,-31,5,a.cream);
+    },0);
+    a.local(X,Y,comparing?.15*sin(t*2):spin,.65,()=>{
       a.path("M-34-44L30-46 36 33 8 43-33 40Z","#ffdda1");
       a.oval(0,1,20,23,"#ca976c",2);
       for(let i of [-1,1]){
@@ -444,46 +512,46 @@
   },true);
 
   register("armagare","Le télégramme en retard","De jour, approche-toi du télégraphe à la fenêtre et demande le message.","Consultez le tableau et la fenêtre à deux, à moins de six secondes d’intervalle.",(f,a)=>{
+    const train=f.map.sceneTrain?.(f.t);
     for(const e of f.events){
       const other=e.key==="morse"?"tableau":"morse";
-      if(e.key==="morse")f.act(e.actor,3);
+      if(e.key==="morse"&&f.act(e.actor,3))f.d.late=Boolean(train?.departed);
       if(f.age(other)<6&&f.actor(other)!==e.actor)f.act(e.actor,6,f.actor(other));
       f.mark(e.key,e.actor);
     }
-    const train=window.KafLine?.nearest("armagare",f.t);
-    const remaining=train?train.at-f.t:Infinity;
     const duo=f.age("duo"),read=f.age("solo");
-    const approaching=remaining>0&&remaining<22;
+    const approaching=Boolean(train?.approaching);
     const active=duo<6||read<6||approaching;
     signalMast(f,a,active);
     freightScale(f,a,active);
-    const release=approaching?a.smooth((22-remaining)/16):0;
-    const length=duo<6?1-a.smooth(duo/5):read<6?1-a.smooth((read-3)/3):release;
+    const release=approaching?train.release:0;
+    const length=duo<6?1-a.smooth(duo/5):read<6?1-a.smooth((read-4.5)/1.5):release;
     const travel=f.quiet?0:length;
-    const parcelX=812-100*travel,parcelY=533+5*travel;
-    a.runner(parcelX,parcelY,.9,duo<6?1:-1,"#9f7da5",()=>{
+    const parcelX=380+426*travel,parcelY=489+44*travel;
+    a.runner(parcelX,parcelY,.9,duo<6?-1:1,"#9f7da5",()=>{
       a.cap(0,-40,.12,.74);
       a.envelope(20,-19,.04,.68);
       if(a.winter)a.line(-8,-27,9,-27,4,"#bf6658");
     },travel>.01&&travel<.99?1:0);
     if(f.quiet||length<=.02)return;
     const point=k=>[
-      662+(parcelX-677)*k,
-      411+(parcelY-438)*k-29*sin(k*PI)+8*sin(k*PI*4-f.t*5)*sin(k*PI)
+      281+(parcelX-299)*k,
+      359+(parcelY-383)*k-39*sin(k*PI)+14*sin(k*PI*4-f.t*5)*sin(k*PI)
     ];
     let [x,y]=point(0);
-    for(let i=1;i<=16;i++){
-      const [xx,yy]=point(i*length/16);
+    for(let i=1;i<=28;i++){
+      const [xx,yy]=point(i/28);
       a.line(x,y,xx,yy,8,a.ink);
       a.line(x,y,xx,yy,5,a.winter?"#ffe0a6":"#fae3b2");
       if(i%2===0)a.line(x,y,(x+xx)/2,(y+yy)/2,1.3,"#865b51");
       x=xx;y=yy;
     }
-    if(read<6&&remaining<0)a.local(parcelX+32,484,-.08,.82,()=>{
-      a.path("M-37-22H37V22H-37Q-30 0-37-22Z","#f8dda6",2);
+    if(read<6&&(f.d.late||duo<6))a.local(parcelX+35,parcelY-65,-.08,1.04,()=>{
+      a.path("M-45-24H45V23H-45Q-38 0-45-24Z","#f8dda6",2);
       a.c.font="bold 11px sans-serif";
       a.c.textAlign="center";a.c.fillStyle="#765344";
-      a.c.fillText("LE TRAIN",0,-3);a.c.fillText("VA ARRIVER",0,11);
+      a.c.fillText("MORSE",0,-9);
+      a.c.fillText(duo<6?"MESSAGE À TEMPS":"LE TRAIN VA ARRIVER",0,7);
     });
   },true);
 })();

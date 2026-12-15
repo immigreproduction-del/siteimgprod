@@ -2352,6 +2352,7 @@
 
   Maps.define({
     id: "armadillo",
+    sceneBench: (body) => body.sit && (body.ground === benchLeft || body.ground === benchRight),
     name: "Le Dispensaire",
     art: {
       decor: "/assets/monde/armadillo/armadillo.webp?v=3",
