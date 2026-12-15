@@ -573,6 +573,7 @@
 
   Maps.define({
     id: "kafkuisine",
+    sceneTap: (p, t) => t < fan.until && p.body.sit && p.body.ground === sinkSeat,
     name: "La Kafkuisine",
     indoor: true,
     art: { photo: "/assets/monde/appartakaf/kafkuisine.webp?v=1" },

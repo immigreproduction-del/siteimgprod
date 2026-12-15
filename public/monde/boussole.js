@@ -154,12 +154,17 @@
     const film=el("button","km-story-film");
     film.type="button";
     film.onclick=()=>{unfold(false);window.WorldCarnet?.open("scenes")};
-    note.append(film);
+    const dancePhoto=el("button","km-story-film");
+    dancePhoto.type="button";
+    dancePhoto.textContent="Proposer une photo de groupe";
+    dancePhoto.onclick=()=>{unfold(false);window.KafPhoto?.invite?.()};
+    note.append(dancePhoto,film);
     let rewardTimer;
     function describe(){
       if(!scene)return;
       const noel=window.WorldFete?.season()==="noel";
       const flags=(scene.mask>>(noel?2:0))&3;
+      dancePhoto.hidden=scene.id!=="boite"||!team||!(flags&2)||!window.KafPhoto?.invite;
       const chapter=window.KafBobines?.chapters(window.KafRecits.list(),noel).find(ch=>ch.ids.includes(scene.id));
       film.hidden=!chapter;
       if(chapter)film.textContent=chapter.missing.length
@@ -192,6 +197,11 @@
         rewardTimer=setTimeout(()=>{$("b",pin).textContent=scene.title},5200);
       }
       const auto=preference==="auto"&&html.dataset.kmMode==="classic"&&innerWidth>=860;
+      if(completed==="duo"&&!dancePhoto.hidden&&!auto){
+        clearTimeout(rewardTimer);
+        $("b",pin).textContent="Photo de groupe ?";
+        rewardTimer=setTimeout(()=>{$("b",pin).textContent=scene.title},6500);
+      }
       unfold(auto,true);
     }
     pin.onclick=()=>unfold(note.hidden);

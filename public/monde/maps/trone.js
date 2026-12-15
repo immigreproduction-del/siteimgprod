@@ -1063,7 +1063,7 @@
 
   // ---------- Les armures ----------
 
-  const armors = ARMORS.map(() => ({ face: 1, target: 1, jolt: -99, bonk: -99 }));
+  const armors = ARMORS.map(() => ({ face: 1, target: 1, jolt: -99, bonk: -99, bow: -99 }));
   // Chaque casque regarde le plus proche qui passe (à moins de 300 px) ; personne : il regarde devant lui.
   function armorLook(t, crowd) {
     ARMORS.forEach((a, i) => {
@@ -1090,10 +1090,22 @@
       const bonk = bs >= 0 && bs < 0.35 ? Math.sin((bs / 0.35) * Math.PI) * 4 : 0;
       const [x1, y1, x2, y2] = a.box;
       const face = Math.abs(st.face) < 0.06 ? 0.06 * Math.sign(st.face || 1) : st.face;
-      if (face < 0.995 || jolt || bonk) {
+      // Incliner le casque et le bonnet autour du même col. Le dernier garde se rattrape.
+      const z = t - st.bow;
+      const bend = z > 0 && z < 1.24 ? Math.sin(Math.PI * z / 1.24) ** 2 : 0;
+      const wobble = i === 2 && z > .77 && z < 1.85 ? Math.sin((z - .77) * 13) * (1.85 - z) : 0;
+      const angle = -(i === 2 ? .54 : .31) * bend + .25 * wobble;
+      const bow = () => {
+        if (!angle) return;
+        c.translate(a.axis, NECK.y + 8 * bend);
+        c.rotate(angle);
+        c.translate(-a.axis, -NECK.y);
+      };
+      if (face < 0.995 || jolt || bonk || angle) {
         const part = parts[i];
         c.drawImage(part.behind, x1, y1, x2 - x1, y2 - y1);
         c.save();
+        bow();
         c.translate(a.axis + jolt, 0);
         c.scale(face, 1);
         c.translate(-a.axis, bonk);
@@ -1103,6 +1115,7 @@
       // Halloween : une tête de citrouille ; Noël : un bonnet. Ils tournent avec le casque.
       if (halloween || noel) {
         c.save();
+        bow();
         c.translate(a.axis + jolt, (halloween ? 528 : 506) + bonk);
         c.scale(face, 1);
         c.translate(a.head - a.axis, 0);
@@ -2009,6 +2022,9 @@
 
   Maps.define({
     id: "trone",
+    sceneBow(t) {
+      armors.forEach((state, index) => { state.bow = t + index * .36; });
+    },
     name: "La Salle du trône",
     indoor: true,
     art: { salle: "/assets/monde/trone/salle.webp?v=1" },

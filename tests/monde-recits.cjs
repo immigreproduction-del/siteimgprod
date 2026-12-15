@@ -35,6 +35,7 @@ module.exports=exercise;
 
 function exercise(env,pen,winter,assert){
   const rec=env.KafRecits;
+  const still=env.kafMotionReduced??env.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   let map,t=700000*600+245,p,q;
   const person=id=>({id,player:true,isMe:id==="a",look:{},anim:{turn:1,walk:0,breath:1,climb:0,still:0},bubbles:[],offsetX:0,offsetY:0,body:{d:1,time:10,x:12,y:600,vx:0,vy:0,ground:{solid:true},landed:0,bounced:0}});
   function frame(dt=.1){t+=dt;env.KafScenes.draw(pen,map,t,[p,q],false,p)}
@@ -61,14 +62,22 @@ function exercise(env,pen,winter,assert){
   for(const id of ["boite","vieilleboite"]){start(id);set(p,588,624,{dance:true});set(q,687,624,{dance:true});finish()}
   start("oubliettes");cue("levier",p,q);finish();
   start("egouts");cue("bain",null,430);cue("vanne",p,q);finish();
-  start("trone");set(p,592,512);set(q,792,512);gesture(p,7);gesture(q,7);finish();
+  start("trone");let bows=0;map.sceneBow=()=>bows++;
+  set(p,592,512);set(q,792,512);gesture(p,7);gesture(q,7);finish();
+  assert.equal(bows,still?0:1,"Une révérence en cascade, hors mouvements réduits");
   start("kafkanap");cue("clap");set(p,484,580,{sit:true});set(q,755,590,{sit:true});finish();
-  start("kafkuisine");cue("vent");set(q,780,425,{sit:true});finish();
-  start("kafsetup");cue("camera");cue("micro",q);finish();
+  start("kafkuisine");cue("vent");set(q,780,425,{sit:true});
+  map.sceneTap=()=>false;frame();
+  assert.equal(rec.status().marks.includes("duo"),false,"Robinet fermé");
+  map.sceneTap=actor=>actor===q;finish();
+  start("kafsetup");cue("camera");cue("micro",q);
+  let replies=0;
+  map.sceneReply=()=>replies++;map.sceneQuiet=()=>false;
+  frame();frame(3);assert.equal(replies,0,"Attendre le silence");
+  map.sceneQuiet=()=>true;finish();assert.equal(replies,1,"Une seule réponse de la statue");
   t=14*Math.ceil(t/14)+7;start("plage");set(p,607,553,{swim:true});frame();set(q,800,500,{bounced:1});finish();
   start("oasis");set(p,610,532,{swim:true,vx:90});set(q,710,532,{swim:true,vx:-90});finish();
   start("erg");const ball=510+136*Math.sin(t*.42);set(p,ball-55,544,{vx:155});set(q,ball+55,544);finish();
-  const still=env.kafMotionReduced??env.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   start("sahara");
   map.weather=env.WorldMaps.sahara?.weather;
   const gust=map.weather?.(t).gust;
