@@ -560,7 +560,7 @@
   function dragon(f,a){
     const {c,local,path,dot,oval,halo,gleam,winter,gold,cream,ink}=a;
     const t=f.quiet?0:f.t,scale=winter?"#63d6ff":"#1acaa9";
-    local(648+114*sin(.42*t),630,0,1,()=>{
+    local(648+114*sin(.42*t),594,0,1,()=>{
       for(let j=0;j<4;j++)local(387-j*181,26+7*sin(t*2-j),0,1-j*.06,()=>{
         path("M-78 3Q-68-22-47-33L-51-53L-26-43L-11-68L5-47L29-61L36-39L63-44L55-24L78 3Z",gold,3);
         path("M-81 4C-52-54 42-65 81 4",scale,3);
