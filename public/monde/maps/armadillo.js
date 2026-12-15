@@ -259,6 +259,7 @@
 
   // Le patient : sur le banc de gauche, il attend (et gémit) ; la nuit, il joue de l'harmonica.
   const PATIENT_AT = { x: 412, y: 577 };
+  let patientResponse = { at: -Infinity, rise: 0 };
   const MOANS = ["Aïe.", "Ma jambe…", "Docteur ?", "Trois jours que j'attends.", "C'est grave, vous croyez ?", "Ça lance.", "J'ai mal partout. Surtout là.",
     "Il est où, le docteur ?", "J'ai compté les planches. Quarante-deux.", "Un vautour me regarde.", "Je crois que c'est la jambe. Ou l'autre.",
     "On m'a dit dix minutes. Mardi.", "Ça va mieux. Non, ça revient.", "Quelqu'un a de l'eau ?", "Je ne sens plus mon pied. C'est bon signe ?",
@@ -1239,11 +1240,12 @@
 
     // Le patient : un gémissement toutes les 11 s ; le soir, l'harmonica ; au cœur de la nuit, il dort sur son banc
     // (réveillé un instant si on le dérange).
-    PATIENT.dozing = asleep("patient", t);
-    pose(PATIENT, false, PATIENT.dozing ? 1 : Math.sin(t * 0.13) > 0.6 ? 1 : -1, 0, dt);
-    PATIENT.person.body.sit = true;
+    const rise = t >= patientResponse.at && t - patientResponse.at < 0.22 ? patientResponse.rise : 0;
+    PATIENT.dozing = rise < 0.05 && asleep("patient", t);
+    pose(PATIENT, false, rise > 0.05 || PATIENT.dozing || Math.sin(t * 0.13) > 0.6 ? 1 : -1, 0, dt);
+    PATIENT.person.body.sit = rise < 0.35;
     PATIENT.person.anim.asleep = PATIENT.dozing && t - (PATIENT.wokeAt ?? -99) > 3.2 ? 1 : 0;
-    where.set("patient", { x: PATIENT_AT.x, y: PATIENT_AT.y, s: scaleAt(PORCH.back), d: PATIENT.person.body.d, bench: true });
+    where.set("patient", { x: PATIENT_AT.x + 14 * rise, y: PATIENT_AT.y + (PORCH.back - PATIENT_AT.y) * rise, s: scaleAt(PORCH.back), d: PATIENT.person.body.d, bench: true });
     const moan = Math.floor(t / 11);
     if (moan !== lastMoan) {
       if (lastMoan !== null && PATIENT.person.anim.asleep) sfx("snore", PATIENT_AT.x, PATIENT_AT.y, 0.3);
@@ -2353,6 +2355,10 @@
   Maps.define({
     id: "armadillo",
     sceneBench: (body) => body.sit && (body.ground === benchLeft || body.ground === benchRight),
+    scenePatientStand(at, rise) {
+      patientResponse.at = at;
+      patientResponse.rise = rise;
+    },
     name: "Le Dispensaire",
     art: {
       decor: "/assets/monde/armadillo/armadillo.webp?v=3",

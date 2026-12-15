@@ -327,6 +327,11 @@
     const walk=f.quiet?0:a.smooth((visit-.12)/.24)*(1-a.smooth((visit-.63)/.25));
     const listening=f.quiet?0:a.smooth((visit-.32)/.09)*(1-a.smooth((visit-.53)/.08));
     const writing=f.quiet?0:a.smooth((visit-.55)/.05)*(1-a.smooth((visit-.67)/.05));
+    const reaction=f.quiet?0:Math.max(
+      a.smooth((visit-.53)/.06)*(1-a.smooth((visit-.67)/.11)),
+      k<5?a.smooth((k-.45)/.45)*(1-a.smooth((k-3.1)/.8)):0
+    );
+    f.map.scenePatientStand?.(t,reaction);
     const x=704+126*walk,y=479;
     a.runner(x,y,.9,u<5||visit<.6?1:-1,"#98c7d6",()=>{
       if(u<5||a.winter)a.mug(24,-20,1.13);
@@ -364,6 +369,22 @@
       const v=a.smooth((k-.35)/3);
       const bench=f.d.partner?.body;
       const bx=bench?.x??580,by=(bench?.y??443)-57;
+      const direction=bx<460?1:-1;
+      const colors=a.winter?["#9f5552","#6e8f74","#a77e4b"]:["#b77f56","#628a91","#a37384"];
+      for(let j=2;j>=0;j--){
+        const arrive=a.smooth((k-.20*j)/(.75+.19*j));
+        const depart=a.smooth((k-3.65-.22*j)/.83);
+        const shuffle=arrive-depart;
+        if(shuffle<=.01)continue;
+        const xx=bx+direction*(47+j*31+52*(1-shuffle));
+        const yy=(bench?.y??443)+33+j*2;
+        a.c.save();a.c.globalAlpha=clamp(shuffle*1.6);
+        a.runner(xx,yy,.65,-direction,colors[j],()=>{
+          if(!a.winter)a.cap(0,-42,-.08,.72);
+          queueTicket(a,20,-16,String(j+3),-.12);
+        },shuffle>.98?0:.8);
+        a.c.restore();
+      }
       queueTicket(a,bx+(895-bx)*v,by+(442-by)*v-51*sin(v*PI),"1",.18*v);
       queueTicket(a,895+(bx-895)*v,442+(by-442)*v+26*sin(v*PI),"2",-.22*v);
     }
@@ -413,43 +434,68 @@
   },true);
 
   register("saloon","La dernière mesure","Quand le tabouret se libère, joue un air au piano.","Deux convives peuvent trinquer, ou l’un peut lever son verre avec le pianiste.",(f,a)=>{
+    const {age,t}=f;
+    const sound=window.WorldSound;
+    const cadence=sound?.pianoFinale?.(t);
     f.d.glasses??=new WeakMap();
-    for(const e of f.events)if(e.key==="piano"&&f.act(e.actor,3))f.d.tune=e.value%3;
+    for(const e of f.events)if(e.key==="piano"&&f.act(e.actor,3))f.d.toast=null;
     for(const p of f.people){
-      if(p.tchin&&p.tchin!==f.d.glasses.get(p)&&f.age("solo")<18){
+      if(p.tchin&&p.tchin!==f.d.glasses.get(p)&&(cadence||age("solo")<18)){
         const q=f.other(p,(b,other)=>other.tchin===p.tchin&&Math.hypot(b.x-p.body.x,b.y-p.body.y)<220);
         const musician=f.actor("solo");
-        if(q)f.act(p,5,q);
-        else if(p!==musician)f.act(musician,5,p);
+        const pair=q?[p,q]:musician&&p!==musician?[musician,p]:null;
+        if(pair&&f.act(pair[0],5,pair[1])){
+          const next=cadence&&cadence.at<t-.09?sound.pianoFinale(cadence.end+.02):cadence;
+          f.d.toast={at:next?.at??t,pair,heard:false};
+        }
       }
       f.d.glasses.set(p,p.tchin);
     }
     melodyFigure(f,a);
     galleryBunting(f,a);
+    const toast=f.d.toast,after=toast?t-toast.at:Infinity;
+    const cheers=after>=-.28&&after<3.7&&(cadence||!sound?.pianoFinale);
+    const table=cheers&&f.map.sceneToastTable?.(toast.pair[0].body,toast.pair[1].body);
+    if(cheers&&after>=0&&after<.6&&!toast.heard){
+      toast.heard=true;
+      sound?.play?.("clink",{x:table?.x??671,y:table?.y??586,vol:.33});
+    }
     if(f.quiet)return;
-    const {age,t}=f,playing=age("solo")<18,cheers=age("duo")<5;
-    const beat=playing?age("solo"):a.loop(t/24)*24,finale=[8.5,10,11.5][f.d.tune??0];
-    const hold=beat>finale-2.8&&beat<finale+.8;
-    const frozen=hold?t-(beat-finale+2.8):t;
+    if(cadence&&(t-f.d.lastFinale>.95||!(f.d.lastFinale<=t)))f.d.lastFinale=cadence.at;
+    if(!cadence&&f.d.lastFinale>t)f.d.lastFinale=null;
+    const finale=cheers?toast.at:f.d.lastFinale??-Infinity;
+    const since=t-finale;
+    const hold=since>-2.8&&since<.95;
+    const frozen=hold?finale-2.8:t;
     const x=cheers?671:652+215*sin(frozen*.43),y=cheers?586:622;
-    a.runner(x,y,cheers?.77:1,cos(t*.43)>0?1:-1,"#d68855",()=>{
+    a.runner(x,y,cheers?.77:1,cheers?1:cos(t*.43)>0?1:-1,"#d68855",()=>{
       a.cap(0,-41,-.09,.77);a.line(-24,-21,28,-21,4);
-      const sip=a.smooth((beat-finale)*5)*(1-a.smooth((beat-finale-.7)*2));
-      for(const i of [-1,1])a.mug(13*i,-24-(cheers?22:hold?10+19*sip:0),.85);
-      if(cheers)a.path("M-19-24Q0-8 19-24L12-17Q0-9-12-17Z",a.cream,1.4);
+      const sip=a.smooth(since*5)*(1-a.smooth((since-.46)*2.4));
+      if(cheers){
+        const salute=a.smooth(after/.27)*(1-a.smooth((after-2.45)/.6));
+        a.mug(-22,-25,.85);
+        a.line(13,-18,25,-25-18*salute,7,"#d68855");
+        a.local(27,-28-20*salute,.2*sin(after*9)*salute,.76,()=>{
+          a.path("M-5 5Q-10-1-8-4L-4-3-3-10Q-1-13 1-9L2-6 4-10Q6-11 7-7L5 2 3 6Z",a.cream,1.7);
+        });
+        a.path("M-19-24Q0-8 19-24L12-17Q0-9-12-17Z",a.cream,1.4);
+      }else for(const i of [-1,1])a.mug(13*i,-24-(hold?10+19*sip:0),.85);
     },cheers||hold?0:1);
     if(cheers){
-      const rise=a.smooth(age("duo")/.24)*(1-a.smooth((age("duo")-.8)/.5));
-      if(rise>.01)a.gleam(671,546,7*rise);
+      const rise=a.smooth((after+.28)/.28)*(1-a.smooth((after-.28)/.6));
+      if(rise>.01){
+        if(table)for(const d of [-1,1])a.local(table.x+d*(26-13*rise),table.y-8-28*rise,-d*.24*rise,.78,()=>a.mug(0,0,1));
+        a.gleam(table?.x??671,(table?.y??579)-38,7*rise);
+      }
     }
-    if(playing&&beat<finale+.8){
+    if(age("solo")<18&&since<.8){
       for(let i=0;i<5;i++){
         const k=a.loop(t*.41+i*.2);
-        a.music(132+213*k,415-92*k+17*sin(i+f.d.tune*2+t*3),.82);
+        a.music(132+213*k,415-92*k+17*sin(i+t*3),.82);
       }
     }
     if(hold){
-      const turn=a.smooth((beat-finale+.65)*2.5);
+      const turn=a.smooth((since+.65)*2.5);
       for(let i=0;i<3;i++)a.local(1031+i*14,535-4*i,-.37+i*.3+(i===1?turn*PI:0),.82,()=>{
         a.c.scale(i===1?Math.max(.09,abs(cos(turn*PI))):1,1);
         a.path("M-11-15H11V15H-11Z",a.cream);
@@ -463,7 +509,7 @@
   register("sherif","L’affaire du portrait","Examine une lettre sur le bureau du shérif.","Lis un avis de recherche pendant qu’un autre joueur pose dans la cellule.",(f,a)=>{
     for(const e of f.events){
       if(e.key==="lettre")f.act(e.actor);
-      if(e.key==="portrait"&&e.value)f.act(e.actor,5,e.value);
+      if(e.key==="portrait"&&e.value&&f.act(e.actor,5,e.value)&&!f.quiet)f.map.scenePortrait?.(e.value,e.actor,f.t);
     }
     evidenceBoard(f,a);
     evidenceCase(f,a);
@@ -486,12 +532,7 @@
     if(v>=6&&u>=6&&gust===0&&!comparing)return;
     const flip=v<6?a.smooth((v-3)/1.9):u<6?1:gust;
     const spin=.1*sin(t*3)+flip*PI;
-    const pose=f.d.partner?.body;
     const lift=v<6?a.smooth(v/.6)*a.smooth((4-v)/.8):0;
-    if(pose&&lift>.02){
-      const rx=pose.x,ry=pose.y-48;
-      a.path(`M${rx-12} ${ry-6}q8-7 12 0q4-7 12 0q-4 9-12 5q-8 4-12-5Z`,"#bc8b52ae",1.3);
-    }
     const X=comparing?1006-79*comparison:1006+58*flip;
     const Y=comparing?271+178*comparison:271+62*flip;
     if(comparing)a.runner(902,506,.96,1,"#a16a49",()=>{
@@ -507,6 +548,10 @@
         a.oval(i*9,10,12,5,a.ink,0,a.ink,i*.36);
       }
       if(a.winter)a.hat(0,-14,1.26,a.rose);else a.cap(0,-15,0,.92);
+      if(lift>.02)a.local(22,5-16*lift,-.4*lift,1,()=>{
+        a.path("M3 16Q-1 13-1 7L-12 2Q-13-2-9-3L3 1Q7 1 7 6L8 16Z","#d2a381",1.65);
+        a.line(-8,0,2,4,1.3,a.brown);
+      });
       a.line(-17,28,17,28,3,a.brown);
     });
   },true);

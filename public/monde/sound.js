@@ -2472,6 +2472,15 @@
   }
   // L'air qui passe en ce moment, à l'heure de l'horloge commune.
   const pianoTune = (seconds) => (saloonTune ? pianoPlace(seconds).tune : -1);
+  // Dernière note de la phrase en cours, sur la même partition que le pianiste.
+  function pianoFinale(seconds) {
+    if (!saloonTune) return null;
+    const { rag, bar, length, start } = pianoPlace(seconds);
+    const lastBar = rag.bars.length - 1;
+    const lastNote = rag.bars[lastBar].at(-1)?.[0] ?? 0;
+    const lastBarAt = start + (lastBar - bar % rag.bars.length) * length;
+    return { at: lastBarAt + lastNote * 60 / rag.bpm, end: lastBarAt + length };
+  }
 
   /* Le piano du saloon d'Armadillo 3D. La 3D décide de tout (3d/pianistes.js) : qui joue, quel air, à quelle heure il a commencé, et elle envoie la
      partition elle-même, note à note, jouée à sa façon (l'habituel tape tout, le professeur nuance) ; les mains du pianiste frappent ces mêmes notes.
@@ -4624,6 +4633,7 @@
     setChaletVeillee,
     setPiano,
     pianoTune,
+    pianoFinale,
     studioPiano,
     setPhono,
     phonoTune,

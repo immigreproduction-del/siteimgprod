@@ -1799,6 +1799,12 @@
     const x = body.x;
     return SEATS.find((seat) => seat.place && x >= seat.x1 && x <= seat.x2 && Math.abs(body.y - seat.y1) < 8) || null;
   }
+  function sceneToastTable(left, right) {
+    const first = tableSeat(left)?.place;
+    const second = tableSeat(right)?.place;
+    if (!first || !second || Math.abs(first[0] - second[0]) > 173 || Math.abs(first[1] - second[1]) > 5) return null;
+    return { x: P((first[0] + second[0]) / 2), y: P((first[1] + second[1]) / 2) };
+  }
   function drinksOnTables(crowd, now) {
     for (const person of crowd) {
       const seat = tableSeat(person.body);
@@ -2276,6 +2282,7 @@
 
   Maps.define({
     id: "saloon",
+    sceneToastTable,
     name: "Le Saloon",
     indoor: true,
     art: {
