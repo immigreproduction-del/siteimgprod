@@ -1773,6 +1773,7 @@
   const METER_X = P((METER.x1 + METER.x2) / 2);
   const HEARING = 460;
   let decibels = 40;
+  let fanfareAt = -Infinity;
   let peak = { value: 40, at: 0 };
 
   // Au moins 4 lettres, presque toutes en capitales.
@@ -1813,6 +1814,8 @@
     for (const person of crowd) target += noiseOf(person, now);
     target = Math.min(target, 130);
     decibels += (target - decibels) * Math.min(1, dt * (target > decibels ? 7 : 1.6));
+    // Une seconde de note tenue, sans écraser un cri plus fort de la foule.
+    if (t >= fanfareAt && t < fanfareAt + 1) decibels = Math.max(decibels, 108);
     if (decibels >= peak.value || t - peak.at > 2) peak = { value: decibels, at: t };
   }
 
@@ -4172,6 +4175,13 @@
 
   Maps.define({
     id: "kafville",
+    sceneFinale(at) { fanfareAt = at; },
+    sceneWave(t) {
+      return [0,3,1,2].map(i => {
+        const f = FLOATERS[i], [dx,dy] = idle(f,t);
+        return [P(f.cx + f.dx + dx), P(f.line + f.dip + dy)];
+      });
+    },
     name: "Accueil",
     // Le carnet (H) : ce qu'on peut faire ici.
     tips: [

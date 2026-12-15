@@ -442,7 +442,7 @@
   function concert(f,a,duet,seated){
     const {c,local,path,oval,dot,line,halo,gleam,ink,gold,cream,rose,cyan,winter}=a;
     const t=f.quiet?0:f.t;
-    const note=f.d.notes.at(-1),pitch=note?note.midi:60;
+    const note=f.d.notes.at(-1),pitch=f.age("pad")<f.age("note")?48+2*f.d.pad:note?note.midi:60;
     const power=f.quiet?0:Math.max(0,1-f.age("note")*1.6,1-f.age("pad")*2.7,duet?.7:0);
     spectators(f,a,power,duet);
     const colors=winter?["#60efd2","#ff606f","#ffdb76"]:["#6ff6ff","#ff5de8","#a692ff"];
@@ -493,6 +493,20 @@
         }
       }
       if(winter)for(const d of [-1,1])a.sock(d*118,13,d*.13,.68);
+      if(winter){
+        // Chaque ampoule garde une traîne douce plutôt qu'un flash à l'attaque.
+        path("M-128 17Q0 61 128 17",null,2,ink);
+        for(let j=0;j<=12;j++){
+          const x=(j-6)*21,y=39-22*((j-6)/6)**2;
+          let shine=0;
+          for(const n of f.d.notes)if(n.midi%12===j%12){
+            const age=t-n.at;
+            shine=Math.max(shine,a.smooth(age/.23)*(1-a.smooth((age-.32)/1.1)));
+          }
+          line(x,y,x,y+5,2,ink);dot(x,y+8,5,colors[j%3],1.3);
+          if(shine&&!f.quiet){halo(x,y+8,9+20*shine,colors[j%3]+"99");dot(x,y+7,3*shine,cream)}
+        }
+      }
     });
     // Boule à facettes entre les enceintes, animée à la pulsation du piano.
     local(571,205,0,1,()=>{
@@ -517,39 +531,51 @@
     for(const e of events)if(e.key==="bouee"){
       const prev=actor("souffle");
       act(e.actor,.2);
-      if(prev&&prev.id!==e.actor?.id&&age("souffle")<4)act(e.actor,.25,prev);
+      if(prev&&prev.id!==e.actor?.id&&age("souffle")<4&&act(e.actor,.25,prev)){
+        f.d.tempo=Math.max(.3,Math.min(.85,age("souffle")));
+        f.map.sceneFinale?.(t+1.55);
+      }
       mark("souffle",e.actor);
     }
     const ageWave=age("souffle"),duet=age("duo")<5;
     const u=loop(t/31);
-    const onBridge=u<.29;
+    const onBridge=u<.29||duet;
     const phase=clamp((ageWave-1.05)/1.1);
     const splash=sin(PI*phase);
     courtyard(f,a,ageWave);
     bandstand(f,a,duet,splash);
     if(quiet)return;
-    const x=onBridge?590+135*smooth(u/.29):650;
+    const finale=duet?1-smooth(abs(age("duo")-1.6)/.55):0;
+    const x=duet?672+33*smooth(age("duo")/5):590+135*smooth(u/.29);
+    const step=duet?sin(PI*age("duo")/f.d.tempo):0;
+    // À Noël la troupe longe le bord droit du sapin, hors du ponton et des paquets.
+    const routeY=winter?516:535,detour=winter?138:0;
+    if(duet&&age("duo")>=1.55&&age("duo")<1.9&&mark("couac",actor("duo"),1.1))
+      window.WorldSound?.play("pouet",{x:x+detour,y:routeY,vol:.48});
     // Le chef de fanfare traverse le ponton. Son cuivre reste devant le parapet.
     if(onBridge){
-      a.c.save();a.c.globalAlpha*=Math.min(1,u*45,(.29-u)*45);
+      a.c.save();a.c.globalAlpha*=duet?Math.min(1,(5-age("duo"))*4):Math.min(1,u*45,(.29-u)*45);
       for(let j=2;j>=0;j--){
         const px=x-j*27;
         if(px<602||px>721)continue;
-        runner(px,535-7*splash,.74,1,[rose,cyan,gold][j],()=>{
+        const py=winter?routeY+9*sin((px-602)*PI/119):routeY;
+        runner(px+detour,py-7*splash-7*abs(step),.74,1,[rose,cyan,gold][j],()=>{
           if(j===0){
+            a.c.translate(8,-22);a.c.rotate(.56*finale-.29*splash);a.c.translate(-8,22);
             path("M8-22H22L36-32V-12L22-18H8Z",gold);
             oval(36,-22,4,10,"#97432b",2);
             line(21,-26,24,-26,3,gold);
           }else{
-            oval(21,-10,11,11,cream,2);line(14,-22,27,-11,2);
+            oval(21,-10,11,11,cream,2);line(14,-22-13*abs(step),27,-11,2);
           }
         });
       }
-      if(x>620)music(x+23,482-10*sin(t*5),.72);
+      if(x>620)music(x+detour+23,routeY-53-10*sin(t*5),.72);
       a.c.restore();
     }
     if(ageWave<2.6){
-      for(const [i,[px,py]] of [[749,603],[651,606],[626,583],[598,601]].entries()){
+      const pads=f.map.sceneWave?.(t)??[[749,603],[651,606],[626,583],[598,601]];
+      for(const [i,[px,py]] of pads.entries()){
         const v=clamp((ageWave-.24*i)/.8);
         if(v<=0||v>=1)continue;
         oval(px,py-2,7+36*v,4+10*v,null,3*(1-v),"#cffcff");
@@ -557,18 +583,21 @@
       }
       if(splash>0)for(let i=0;i<14;i++){
         const v=clamp(phase*1.35-i*.027);
-        dot(601+(x-601+8*sin(i*3))*v,598-93*v-(65+18*cos(i))*sin(PI*v),1+3*sin(PI*v),winter?cream:cyan,1);
+        const endX=onBridge?x+detour:610,endY=onBridge?routeY-(winter?25:32):573;
+        dot(pads[3][0]+(endX-pads[3][0]+8*sin(i*3))*v,pads[3][1]+(endY-pads[3][1])*v-(65+18*cos(i))*sin(PI*v),1+3*sin(PI*v),winter?cream:cyan,1);
       }
-      if(winter&&splash>0){a.halo(646,358,37,"#ffe98297");gleam(646,358,10*splash)}
+      if(winter&&splash>0)local(646,330,splash*.72*sin(ageWave*9),1,()=>{
+        line(0,0,0,24,2,gold);dot(0,28,10,rose,2);a.halo(0,28,37,"#ffe98297");gleam(-3,25,9*splash);
+      });
     }
-    // Une fausse note fait s'envoler les oiseaux. Le cadran est seulement décoratif.
-    const birds=Math.min(ageWave-1.2,onBridge?-1:(u-.29)*31);
-    if(birds>0&&birds<4)for(let j=0;j<4;j++){
-      const v=clamp((birds-j*.16)/3.2);
-      if(v<=0||v>=1)continue;
-      local(339+200*v+j*30,285-319*v+14*sin(j+v*6),-.4,1-v*.5,()=>{
-        const flap=8*sin(t*15+j);
-        line(-10,flap,0,0,3,ink);line(0,0,9,flap,3,ink);dot(1,0,3,cream,1);
+    // Le même groupe s'envole du rempart et revient s'y poser.
+    const birds=duet?age("duo")-1.55:Math.min(ageWave-1.2,loop(t-9,31));
+    for(let j=0;j<4;j++){
+      const v=sin(PI*clamp((birds-j*.16)/4.5));
+      local(223+180*v+j*28,267+j*2-319*v+v*14*sin(j+v*6),-.4*v,1-v*.5,()=>
+        line(-7,1,-13,-3,3,ink);oval(0,0,9,5,cream,1.6);
+        oval(-3,-2-6*v,7,4,cyan,1.3,ink,.3+v*sin(t*15+j));
+        dot(6,-5,5,cream,1.4);dot(8,-6,1.4,ink);line(11,-4,14,-4,2,gold);
       });
     }
     if(duet&&age("duo")<1.6){
@@ -668,18 +697,26 @@
     }
     for(const e of events)if(e.key==="pad"){
       mark("pad",e.actor);
+      d.pad=Number.isInteger(e.value)?e.value:0;
       if(age("solo")<5&&actor("solo")?.id!==e.actor?.id)act(actor("solo"),2.5,e.actor);
     }
     while(d.notes.length>16||d.notes.length&&t-d.notes[0].at>2.6)d.notes.shift();
-    for(const {p,gesture,x,y,hit} of changed){
+    for(const {p,gesture} of changed){
       if(gesture===3)mark("clap",p);
-      if(age("solo")<5&&actor("solo")?.id!==p.id&&(gesture===3||hit&&x>=1034&&x<=1128&&abs(y-482)<36))act(actor("solo"),2.5,p);
+      if(age("solo")<5&&actor("solo")?.id!==p.id&&gesture===3)act(actor("solo"),2.5,p);
     }
-    const seated=f.people.some(p=>p.body.sit&&abs(p.body.x-1006)<44&&abs(p.body.y-562)<30);
-    const volume=seated?.25:1;
+    const seated=f.people.some(p=>f.map.scenePianist?.(p.body)??(p.body.sit&&abs(p.body.x-1006)<44&&abs(p.body.y-562)<30));
+    const volume=seated?0:1;
     const duet=age("duo")<3;
     concert(f,a,duet,seated);
     if(quiet)return;
+    if(age("pad")<.65){
+      const v=age("pad")/.65;
+      const [x,y]=f.map.scenePad?.(d.pad)??[1080,490];
+      const px=x+(790+d.pad*16-x)*smooth(v),py=y-255*smooth(v);
+      halo(px,py,22,duet?"#fff094ad":"#83efffaf");
+      music(px,py,.55+.23*sin(v*PI));
+    }
     // Ombres projetées sur les deux panneaux latéraux, sans recouvrir la vidéo.
     for(const [i,x] of [807,1004].entries())local(x,484,0,.92,()=>{
       const tilt=sin(t*4+i)*.15*volume;
@@ -695,7 +732,6 @@
       const col=[rose,cyan,gold,"#8cf9ad"][n.midi%4];
       a.c.save();a.c.globalAlpha*=Math.min(1,(1-v)*6);
       halo(x,y,21,col+"88");dot(x,y,5,col,1.5);line(x+4,y,x+4,y-15,2,cream);
-      if(winter)gleam(x+2,251,5*sin(v*PI));
       a.c.restore();
     }
     if(age("solo")<2.8){
@@ -703,6 +739,9 @@
       for(let j=0;j<2;j++){
         const x=388+j*127,y=464;
         const tilt=-1.05+power*1.7;
+        oval(x,y-4,17,13,"#462238",1.6);oval(x,y-5,14,9,"#fbd287",1);
+        for(let j=-2;j<=2;j++)line(x+j*5,y-11+abs(j),x+j*4.4,y-8+abs(j),1.2,ink);
+        line(x,y,x+sin(tilt)*12,y-cos(tilt)*12,3,ink);
         line(x,y,x+sin(tilt)*12,y-cos(tilt)*12,2,cream);dot(x,y,2,rose,1);
       }
     }

@@ -2494,6 +2494,10 @@
 
   Maps.define({
     id: "studio",
+    scenePianist: atStool,
+    scenePad(index) {
+      return [P(PADS.x+(index%PADS.cols+.5)*PADS.cw),P(PADS.y+(Math.floor(index/PADS.cols)+.5)*PADS.ch)];
+    },
     name: "Le studio Immigré",
     indoor: true,
     spawn: SPAWN,
