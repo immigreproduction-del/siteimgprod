@@ -587,7 +587,7 @@
     barLights(ctx, t);
     watchCrown(t, crowd);
     coconuts(ctx, t, dt, crowd);
-    kebabAndGull(ctx, t, dt, crowd);
+    if (!Maps.desktop || !window.KafRecits) kebabAndGull(ctx, t, dt, crowd);
     crab(ctx, t, dt, crowd);
     chuteWater(ctx, t);
     springboard(ctx, t, crowd);
@@ -997,6 +997,11 @@
     anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 1, breath: 0, gazeX: 0, asleep: 0 },
     bubbles: [], emote: null, offsetX: 0, offsetY: 0,
   };
+  let fryDelivery = -Infinity;
+  function sceneFriteAt(t, age) {
+    fryDelivery = t - age;
+    return [PLATE[0] - 25 * smooth(2.5, 3.35, age), PLATE[1] - 4];
+  }
   const barman = { target: BAR.tap, say: "", sayAt: 0, sayUntil: 0, shake: -9, hum: -9, idleAt: 8, wipeDir: 1, wipeAt: 0, busy: -99, seen: new WeakMap(), served: new WeakMap(), sat: new WeakSet() };
   const BARMAN_LINES = window.WorldMaps.noel({
     hello: ["Bienvenue au Kaf'Bar !", "Salut ! Tu bois quoi ?", "Installe-toi !", "Ça dit quoi ?", "Il fait soif, hein ?"],
@@ -1091,7 +1096,17 @@
     if (Math.abs(body.vx) > 4) body.d = body.vx > 0 ? 1 : -1;
     else if (close && Math.abs(near.body.x - body.x) > 8) body.d = near.body.x > body.x ? 1 : -1;
     BARMAN.anim.turn += (body.d - BARMAN.anim.turn) * Math.min(1, dt * 8);
-    const gaze = close ? clamp((near.body.x - body.x) / 120, -1, 1) : 0;
+    const fryAge = t - fryDelivery;
+    const returningFry = fryAge >= 2.25 && fryAge < 3.6;
+    if (returningFry && !serving) {
+      body.d = Math.sign(PLATE[0] - body.x) || 1;
+      if (fryAge >= 2.6 && barman.fryDelivery !== fryDelivery) {
+        barman.fryDelivery = fryDelivery;
+        barmanSays(t, "Je la mets de côté.", true);
+      }
+    }
+    const gaze = returningFry ? clamp((PLATE[0] - body.x) / 70, -1, 1)
+      : close ? clamp((near.body.x - body.x) / 120, -1, 1) : 0;
     BARMAN.anim.gazeX += (gaze - BARMAN.anim.gazeX) * Math.min(1, dt * 4);
     if (now > BARMAN.anim.blinkAt) {
       BARMAN.anim.blinkUntil = now + 130;
@@ -2919,6 +2934,8 @@
     surfaces,
     climbs,
     waters: [SEA],
+    sceneLunch: PLATE,
+    sceneFriteAt,
     bar: BAR,
     // Le micro du phare émet Immigré FM : fort sur toute la falaise (dès le belvédère), à fond contre
     // le micro, faible le long du toboggan.

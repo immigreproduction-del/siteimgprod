@@ -96,6 +96,17 @@
   const NEAR_SLIDE = ledge([[238, 497], [266, 505], [296, 526], [324, 546]], { slide: 1 });
   const BIG_UP = ledge([[372, 456], [400, 449], [450, 423], [500, 398], [528, 390]]);
   const BIG_SLIDE = ledge([[528, 390], [560, 394], [600, 409], [650, 429], [700, 448], [740, 461], [780, 476], [820, 488], [860, 500], [884, 509]], { slide: 1 });
+  const sceneRidgeSegments = [...BIG_UP, ...BIG_SLIDE];
+  const sceneRidge = {
+    left: BIG_UP[0].x1,
+    crest: BIG_SLIDE[0].x1,
+    heightAt(x) {
+      for (const { x1, x2, y1, y2 } of sceneRidgeSegments) {
+        if (x >= x1 && x <= x2) return y1 + (y2 - y1) * (x - x1) / (x2 - x1);
+      }
+      return BIG_UP[0].y1;
+    },
+  };
   // Au milieu : la dalle herbue tombée, la petite pierre rose devant la colonne, le chapiteau de la colonne.
   const SLAB = span(549, 604, 615, { keep: true });
   const STONE = span(614, 662, 674, { keep: true });
@@ -3406,6 +3417,7 @@
   Maps.define({
     id: "erg",
     sceneFloor: gy,
+    sceneRidge,
     name: "Le Grand Erg",
     art: { decor: "/assets/monde/erg/erg.webp?v=1" },
     spawn: { x: P(150), y: gy(P(150)) - 2 },
