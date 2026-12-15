@@ -1063,7 +1063,7 @@
 
   // ---------- Les armures ----------
 
-  const armors = ARMORS.map(() => ({ face: 1, target: 1, jolt: -99, bonk: -99, bow: -99 }));
+  const armors = ARMORS.map(() => ({ face: 1, target: 1, jolt: -99, bonk: -99 }));
   // Chaque casque regarde le plus proche qui passe (à moins de 300 px) ; personne : il regarde devant lui.
   function armorLook(t, crowd) {
     ARMORS.forEach((a, i) => {
@@ -1090,22 +1090,10 @@
       const bonk = bs >= 0 && bs < 0.35 ? Math.sin((bs / 0.35) * Math.PI) * 4 : 0;
       const [x1, y1, x2, y2] = a.box;
       const face = Math.abs(st.face) < 0.06 ? 0.06 * Math.sign(st.face || 1) : st.face;
-      // Incliner le casque et le bonnet autour du même col. Le dernier garde se rattrape.
-      const z = t - st.bow;
-      const bend = z > 0 && z < 1.24 ? Math.sin(Math.PI * z / 1.24) ** 2 : 0;
-      const wobble = i === 2 && z > .77 && z < 1.85 ? Math.sin((z - .77) * 13) * (1.85 - z) : 0;
-      const angle = -(i === 2 ? .54 : .31) * bend + .25 * wobble;
-      const bow = () => {
-        if (!angle) return;
-        c.translate(a.axis, NECK.y + 8 * bend);
-        c.rotate(angle);
-        c.translate(-a.axis, -NECK.y);
-      };
-      if (face < 0.995 || jolt || bonk || angle) {
+      if (face < 0.995 || jolt || bonk) {
         const part = parts[i];
         c.drawImage(part.behind, x1, y1, x2 - x1, y2 - y1);
         c.save();
-        bow();
         c.translate(a.axis + jolt, 0);
         c.scale(face, 1);
         c.translate(-a.axis, bonk);
@@ -1115,7 +1103,6 @@
       // Halloween : une tête de citrouille ; Noël : un bonnet. Ils tournent avec le casque.
       if (halloween || noel) {
         c.save();
-        bow();
         c.translate(a.axis + jolt, (halloween ? 528 : 506) + bonk);
         c.scale(face, 1);
         c.translate(a.head - a.axis, 0);
@@ -1645,7 +1632,6 @@
     sfx("pop", 396, 600, 0.6);
     note(`serve-${person.id}`, person.body.x, person.body.y - 100, held ? "Une cuisse de poulet !" : "Un morceau de poulet.", t, { dur: 1.8 });
     if (window.WorldMaps.desktop && crowd.filter((p) => Math.abs(p.body.x / K - 445) < 190 && Math.abs(p.body.y / K - 600) < 110).length > 1) {
-      burst("heart", 445, 560, 5, t, { spread: 90, up: 70, area: 35 });
       note("banquet-together", P(445), P(520), "Le banquet devient un repas de famille.", t, { dur: 2.5, color: "#ffd75a" });
     }
   }
@@ -1678,7 +1664,6 @@
         sfx("clong", a.x, 530, 0.6);
         note(`armor-${i}`, P(a.x), P(470), pick(ARMOR_LINES, p, t, 11 + i), t, { dur: 2.6, tail: true });
         if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - a.x) < 110).length > 1) {
-          burst("spark", a.x, 500, 5, t, { spread: 40, up: 50 });
           note(`armor-salute-${i}`, P(a.x), P(438), "La garde salue toute la file.", t, { dur: 2.2, tail: true });
         }
       },
@@ -2011,20 +1996,12 @@
       drawBits(c, t, dt);
     });
     royalty(ctx, t, crowd);
-    if (document.documentElement.classList.contains("kafapp") && crowd.some((p) => Math.abs(p.body.x / K - THRONE.x) < 250 && Math.abs(p.body.y / K - THRONE.y) < 230)) {
-      const pulse = (Math.sin(t * 4.5) + 1) / 2;
-      ctx.save(); ctx.globalAlpha = 0.16 + pulse * 0.28; ctx.strokeStyle = "#ffd75a"; ctx.lineWidth = 1.5 + pulse * 1.5;
-      ctx.beginPath(); ctx.ellipse(P(THRONE.jewel[0]), P(THRONE.jewel[1]), P(25 + pulse * 18), P(8 + pulse * 6), 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-    }
     drawNotes(ctx, t);
     hints(ctx, t, crowd);
   }
 
   Maps.define({
     id: "trone",
-    sceneBow(t) {
-      armors.forEach((state, index) => { state.bow = t + index * .36; });
-    },
     name: "La Salle du trône",
     indoor: true,
     art: { salle: "/assets/monde/trone/salle.webp?v=1" },

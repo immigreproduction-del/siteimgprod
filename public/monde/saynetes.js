@@ -635,7 +635,7 @@
       }
     }
   }
-  function draw(ctx,map,time,crowd,lite,me,flash){
+  function draw(ctx,map,time,crowd,lite,me,flash,visible=true){
     const play=scenes[map.id];
     const quiet=window.kafMotionReduced??reduced?.matches;
     if(!Number.isFinite(time))return;
@@ -655,6 +655,8 @@
     }
     c.save();c.lineJoin="round";c.lineCap="round";
     try{
+      // Garder les déclencheurs, les découvertes et les souvenirs sans peindre le décor.
+      if(!visible){c.beginPath();c.rect(0,0,0,0);c.clip()}
       const replaced=window.KafRecits?.draw(map,people,t,me,quiet,drawKit);
       if(!quiet){if(!replaced)play?.();show(map.id)}
       curiosity(map.id,me,quiet);

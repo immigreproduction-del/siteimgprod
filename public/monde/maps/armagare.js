@@ -1949,21 +1949,6 @@
       c.restore();
       hangWanted(c, ropeAngle(t, train));
       for (const lantern of LANTERNS) drawLantern(c, lantern, t);
-      // Une petite nuée de moucherons dorés se réveille autour des lanternes quand on attend dessous.
-      if (window.WorldMaps.desktop && A.night() > 0.3) for (const lantern of LANTERNS) {
-        const waiting = crowd.some((p) => Math.abs(p.body.x / K - lantern.x) < 105 && Math.abs(p.body.y / K - (lantern.y + 75)) < 95);
-        if (!waiting) continue;
-        c.save();
-        c.fillStyle = "#ffe2a0";
-        for (let i = 0; i < 3; i += 1) {
-          const a = t * (0.9 + i * 0.13) + i * TAU / 3;
-          const x = lantern.x + Math.cos(a) * (18 + 5 * Math.sin(t * 1.7 + i));
-          const y = lantern.y + 55 + Math.sin(a * 1.3) * 13;
-          c.globalAlpha = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * 5 + i));
-          c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill();
-        }
-        c.restore();
-      }
       dessinerBouton(c);
       // Les lanternes (↑) : un éclat qui tremble.
       for (const { key, x, y } of LANTERNS) {

@@ -767,23 +767,13 @@
     }
     // La descente, derrière les pylônes.
     drawCable(ctx, DOWN);
-    for (const [k, seat] of down) {
-      const riders = bySeat.get(k) || [];
-      drawSeat(ctx, k, seat, riders, t, now);
-      sharedSeatGlint(ctx, seat, riders, t);
-      seatSocialMoment(ctx, seat, riders, t);
-    }
+    for (const [k, seat] of down) drawSeat(ctx, k, seat, bySeat.get(k) || [], t, now);
     if (!occluders && decor()) occluders = makeOccluders(decor());
     for (const o of occluders || []) ctx.drawImage(o.canvas, o.x, o.y, o.w, o.h);
     drawLamps(ctx);
     // La montée, devant.
     drawCable(ctx, UP);
-    for (const [k, seat] of up.sort((a, b) => a[1].d - b[1].d)) {
-      const riders = bySeat.get(k) || [];
-      drawSeat(ctx, k, seat, riders, t, now);
-      sharedSeatGlint(ctx, seat, riders, t);
-      seatSocialMoment(ctx, seat, riders, t);
-    }
+    for (const [k, seat] of up.sort((a, b) => a[1].d - b[1].d)) drawSeat(ctx, k, seat, bySeat.get(k) || [], t, now);
 
     // Un passager dont le siège est hors champ (dans un tour de poulie) : son pseudo part avec lui.
     for (const person of crowd) {
@@ -796,34 +786,6 @@
     }
 
     if (me) myRide(ctx, me, t);
-  }
-
-  // Quand des amis partagent un siège, un petit reflet suit leur banc sur le câble.
-  function sharedSeatGlint(ctx, seat, riders, t) {
-    if (riders.length < 2 || !Maps.desktop) return;
-    const p = pointAt(seat.line, seat.d);
-    if (p.x < -40 || p.x > W + 40 || p.y < -100 || p.y > H + 80) return;
-    const pulse = .45 + .45 * (1 + Math.sin(t * 4 + p.x * .02)) * .5;
-    ctx.save(); ctx.globalAlpha = pulse; ctx.fillStyle = "#ffe69a"; ctx.translate(p.x + 22 * p.s, p.y - 28 * p.s);
-    ctx.rotate(Math.PI / 4); ctx.fillRect(-2 * p.s, -2 * p.s, 4 * p.s, 4 * p.s); ctx.restore();
-  }
-
-  // À l'embarquement le siège salue ; à trois, les passagers ont droit à une bulle « serrés comme des sardines ».
-  function seatSocialMoment(ctx, seat, riders, t) {
-    if (!Maps.desktop || !riders.length) return;
-    const p = pointAt(seat.line, seat.d);
-    if (p.x < -40 || p.x > W + 40 || p.y < -100 || p.y > H + 80) return;
-    if (ride.person && riders.includes(ride.person) && t - ride.boardAt < 1.1) {
-      const k = clamp(1 - (t - ride.boardAt) / 1.1, 0, 1);
-      ctx.save(); ctx.globalAlpha = k; ctx.strokeStyle = "#fff0b0"; ctx.lineWidth = 1.5;
-      for (let i = 0; i < 2; i += 1) { ctx.beginPath(); ctx.arc(p.x - 12 * p.s, p.y - 14 * p.s, (7 + i * 5) * p.s, Math.PI * 1.1, Math.PI * 1.85); ctx.stroke(); }
-      ctx.restore();
-    }
-    if (riders.length === 3 && Math.sin(t * 3 + p.x) > .3) {
-      ctx.save(); ctx.globalAlpha = .8; ctx.fillStyle = "rgba(21, 17, 30, .88)"; ctx.strokeStyle = "#e8dcff";
-      ctx.beginPath(); ctx.roundRect(p.x - 7 * p.s, p.y - 54 * p.s, 15 * p.s, 17 * p.s, 5 * p.s); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#fff4cf"; ctx.font = `700 ${12 * p.s}px ${SIGN}`; ctx.textAlign = "center"; ctx.fillText("?", p.x, p.y - 42 * p.s); ctx.restore();
-    }
   }
 
   // Mon trajet : les poulies qui claquent, l'annonce en haut, et la fin (on descend sur la carte suivante).

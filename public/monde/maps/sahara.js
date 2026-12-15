@@ -253,21 +253,18 @@
   // ---------- Le mirage au-dessus de l'horizon ----------
 
   const HORIZON = [258, 304];
-  const mirageReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   function mirage(ctx, t) {
     const image = decor();
     if (!image) return;
     const day = window.WorldSky?.state?.().light ?? 1;
-    if (day < 0.4 && !Maps.desktop) return;
+    if (day < 0.4) return;
     const s = (image.naturalWidth || image.width) / W;
     const calm = 1 - 0.6 * gustAt(W / 2, t);
-    const still = Maps.desktop && (window.kafMotionReduced ?? mirageReduced?.matches);
-    const phase = still ? 0 : t;
     ctx.save();
     ctx.globalAlpha = 0.8 * smooth(0.4, 0.8, day);
     for (let y = HORIZON[0]; y < HORIZON[1]; y += 2) {
       const k = Math.sin(((y - HORIZON[0]) / (HORIZON[1] - HORIZON[0])) * Math.PI);
-      const dx = Math.sin(y * 0.55 + phase * 3.1) * 1.8 * k * calm + Math.sin(y * 0.17 - phase * 1.3) * 1.1 * k;
+      const dx = Math.sin(y * 0.55 + t * 3.1) * 1.8 * k * calm + Math.sin(y * 0.17 - t * 1.3) * 1.1 * k;
       ctx.drawImage(image, 0, y * s, image.width, 2 * s, dx, y, W, 2);
     }
     // Une nappe qui brille, comme de l'eau, qui se déplace lentement le long de l'horizon.
@@ -283,29 +280,6 @@
     ctx.translate(-mx, -296);
     ctx.fillRect(mx - 160, 136, 320, 320);
     ctx.restore();
-    ctx.restore();
-    if (Maps.desktop) distantSheets(ctx, phase, day, calm);
-  }
-
-  function distantSheets(ctx, t, day, calm) {
-    ctx.save();
-    ctx.lineCap = "round";
-    const tint = day > .5 ? "255, 227, 181" : "187, 200, 245";
-    for (const [seed, x, y, width] of [[1, 508, 288, 185], [2, 783, 300, 103], [3, 1128, 291, 130]]) {
-      const wave = Math.sin(t * .58 + seed * 2);
-      for (let i = 0; i < 6; i++) {
-        const step = i / 5;
-        const left = x - width * (.55 + step * .22) + wave * 13 + 19 * Math.sin(i * 2.1);
-        const right = x + width * (.54 + step * .14) + wave * 11;
-        const yy = y + i * 3.1;
-        ctx.strokeStyle = `rgba(${tint}, ${calm * (.32 - step * .18)})`;
-        ctx.lineWidth = 1.9 - step * .6;
-        ctx.beginPath();
-        ctx.moveTo(left, yy);
-        ctx.bezierCurveTo(x - 44, yy - 3.5, x + 17, yy + 2.7 + wave, right, yy - 2);
-        ctx.stroke();
-      }
-    }
     ctx.restore();
   }
 
@@ -341,8 +315,7 @@
       const sc = scorpion(i, t);
       if (!sc) continue;
       // Sable qui gicle quand il sort et quand il replonge.
-      const gust = window.WorldMaps.desktop ? gustAt(sc.x, t) : 0;
-      if ((sc.a < OUT || sc.rise < 1) && (Math.sin(Math.floor(t * 30) * 13 + i * 31) + 1) / 2 < 0.5 + gust * 0.35) puff(sc.x, sc.y - 2, 1, { spread: 50 + gust * 35, up: 60 + gust * 24, size: 1.4 + gust * 0.5, kind: "dark" });
+      if ((sc.a < OUT || sc.rise < 1) && Math.random() < 0.5) puff(sc.x, sc.y - 2, 1, { spread: 50, up: 60, size: 1.4, kind: "dark" });
       if (sc.a < 0.1 && !dugUp.has(sc.key)) {
         dugUp.add(sc.key);
         sfx("crunch", sc.x, 0.15);
@@ -494,7 +467,6 @@
       for (const [id, hit] of boardDiggers) if (t - hit.at > 4) boardDiggers.delete(id);
       if (prior && t - boardDuoAt > 6) {
         boardDuoAt = t;
-        puff(BOARD.x, BOARD.foot - 14, 14, { spread: 150, up: 155, area: 55, size: 2.2 });
         note("board-duo", BOARD.x, BOARD.y - 98, "À deux, le panneau re-disparaît !", t, { dur: 3 });
       }
     }
@@ -546,7 +518,6 @@
       const s = strength(b.x, b.y - 10, t);
       if (window.WorldMaps.desktop && b.ground && Math.abs(b.vx) > 160 && gustAt(b.x, t) > 0.72 && Math.abs(b.vx) * Math.sign(b.vx) * Math.sign(wind(b.x, b.y - 10, t)) < 0 && t - (gustGagAt.get(person) ?? -99) > 12) {
         gustGagAt.set(person, t);
-        puff(b.x, b.y - 3, 5, { spread: 55, up: 32, area: 18, size: 2 });
         note(`gust-${person.id}`, b.x, b.y - 88, "Le vent vote contre.", t, { dur: 2.2, color: "#8e541e" });
       }
       const lean = b.swim || b.sit || b.climb ? 0 : (0.06 + 0.22 * s) * (b.ground ? 1 : 0.6) * (Math.sign(b.vx) > 0 ? 1.25 : 1);

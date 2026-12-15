@@ -339,7 +339,6 @@
     if (leaf === undefined) leaf = readLeaf(image);
     if (bulb === undefined) bulb = readBulb(image);
     onImage(ctx, (c) => {
-      if (Maps.desktop) studioCarpets(c, image);
       posters(c);
       if (leaf) c.drawImage(leaf.canvas, leaf.x, leaf.y, leaf.w, leaf.h);
     });
@@ -1577,27 +1576,7 @@
     window.WorldMotion?.cue?.(Maps.studio, "note", { x: P(PIANO_X), y: P(KEYS.y) }, person);
     const index = Math.round((midi - 48) * (KEYS.count - 1) / 36);
     keyDown.set(index, lastT);
-    if (window.WorldMaps.desktop) pianoGlow.push({ midi, at: lastT, x: KEYS.x1 + (index + 0.5) * (KEYS.x2 - KEYS.x1) / KEYS.count });
-    if (pianoGlow.length > 36) pianoGlow.shift();
     window.WorldSound?.studioPiano?.(midi, P(PIANO_X), P(KEYS.y));
-  }
-
-  function pianoVisualizer(c, t) {
-    for (let i = pianoGlow.length - 1; i >= 0; i -= 1) {
-      const n = pianoGlow[i];
-      const age = t - n.at;
-      if (age > 1.15) { pianoGlow.splice(i, 1); continue; }
-      if (age < 0) continue;
-      const hue = (n.midi - 48) * 10;
-      c.save();
-      c.globalCompositeOperation = "lighter";
-      c.globalAlpha = (1 - age / 1.15) * 0.82;
-      c.fillStyle = `hsla(${hue}, 95%, 68%, .9)`;
-      const h = 5 + 15 * (1 - age / 1.15);
-      c.fillRect(n.x - 2, KEYS.y - h - 4, 4, h);
-      c.beginPath(); c.arc(n.x, KEYS.y - h - 5, 3.2, 0, TAU); c.fill();
-      c.restore();
-    }
   }
 
   function playPiano(person, midi) {
@@ -1852,10 +1831,6 @@
   // ---------- Animation ----------
 
   let frameT = 0;
-  const desktopStudioSeen = new WeakMap();
-  const desktopStudioBursts = [];
-  let sofaGathered = false;
-  let sofaGatheredAt = -99;
   function animate(ctx, t, crowd) {
     seasonSync();
     if (noel) fairyAnim(ctx, t);
@@ -1866,7 +1841,6 @@
     advance(t, crowd);
     uses(t, crowd);
     runLater(t);
-    desktopStudioMoments(ctx, t, crowd, dt);
     if (window.WorldStudioPiano?.isOpen()) {
       if (atStool(me?.body)) window.WorldStudioPiano.sharing(pianoOnline());
       else window.WorldStudioPiano.close();
@@ -1906,361 +1880,7 @@
       sub(c, t);
     });
     veil(ctx, t);
-    if (Maps.desktop && salle()) onImage(ctx, (c) => studioLighting(c, t, crowd));
     if (noel) fairyLights(ctx);
-  }
-
-  // Les deux tapis sont tissés comme des vinyles vus de biais. Les motifs et les bords restent au
-  // ras du parquet ; les roues du fauteuil et les pieds des meubles gardent leur silhouette.
-  const VINYL_CARPETS = [
-    { corners: [[303, 799], [826, 799], [857, 851], [255, 851]], x: 553, y: 825, r: 220, height: 25 },
-    { corners: [[1091, 801], [1492, 805], [1428, 850], [1037, 847]], x: 1264, y: 825, r: 157, height: 22 },
-  ];
-  function studioCarpets(c, image) {
-    c.save();
-    c.lineJoin = "round";
-    for (const [i, rug] of VINYL_CARPETS.entries()) {
-      const { corners, x, y, r, height } = rug;
-      const dye = noel ? (i ? "#285756" : "#6e2853") : (i ? "#285265" : "#422a60");
-      const thread = noel ? "#e4bd7e" : (i ? "#83c6bd" : "#c3a0dc");
-      c.beginPath();
-      corners.forEach(([px, py], j) => j ? c.lineTo(px, py) : c.moveTo(px, py));
-      c.closePath();
-      const pile = c.createLinearGradient(0, y - 28, 0, y + 28);
-      pile.addColorStop(0, "#231927");
-      pile.addColorStop(0.43, dye);
-      pile.addColorStop(1, "#39223c");
-      c.fillStyle = pile;
-      c.fill();
-      c.lineWidth = 3.4;
-      c.strokeStyle = "#2e1726";
-      c.stroke();
-      c.lineWidth = 1.4;
-      c.strokeStyle = thread;
-      c.stroke();
-      c.save();
-      c.clip();
-      c.translate(x, y);
-      c.scale(1, height / r);
-      for (let ring = 0; ring < 10; ring += 1) {
-        const radius = r * (0.25 + 0.079 * ring);
-        c.beginPath();
-        c.arc(0, 0, radius, 0, TAU);
-        c.strokeStyle = ring % 3 ? "rgba(255, 225, 238, .17)" : thread;
-        c.lineWidth = ring % 3 ? 2 : 3.7;
-        c.stroke();
-      }
-      c.beginPath();
-      c.arc(0, 0, r * 0.24, 0, TAU);
-      c.fillStyle = noel ? "#a34762" : (i ? "#3d9b96" : "#965699");
-      c.fill();
-      c.lineWidth = 4;
-      c.strokeStyle = thread;
-      c.stroke();
-      c.beginPath();
-      c.arc(0, 0, r * 0.067, 0, TAU);
-      c.fillStyle = "#24192c";
-      c.fill();
-      for (let j = 0; j < 20; j += 1) {
-        const phi = j * TAU / 20;
-        c.beginPath();
-        c.arc(r * 0.86 * Math.cos(phi), r * 0.86 * Math.sin(phi), j % 4 === 0 ? 6 : 3.5, 0, TAU);
-        c.fillStyle = thread;
-        c.fill();
-      }
-      c.restore();
-      for (const [px, py] of [corners[0], corners[1], corners[2], corners[3]]) {
-        const dir = px < x ? 1 : -1;
-        const h = py < y ? 1 : -1;
-        for (let j = 0; j < 3; j += 1) {
-          c.fillStyle = thread;
-          c.fillRect(px + dir * (12 + j * 7) - 1.5, py + h * 5 - 1, 3, 2);
-        }
-      }
-    }
-    c.restore();
-    carpetFeet(c, image);
-  }
-
-  // Sur les deux gravures les pieds sont bleu-noir sur fond bordeaux. On repose seulement leurs
-  // pixels sombres sur le nouveau tissage, sans reprendre le rectangle de l'ancien tapis.
-  const carpetFootwear = new WeakMap();
-  function carpetFeet(c, image) {
-    let pieces = carpetFootwear.get(image);
-    if (!pieces) {
-      pieces = [];
-      for (const rect of [[485, 795, 154, 22], [1274, 795, 85, 24]]) {
-        const piece = cutPiece(image, rect);
-        if (!piece) continue;
-        const g = piece.canvas.getContext("2d");
-        try {
-          const data = g.getImageData(0, 0, piece.canvas.width, piece.canvas.height);
-          const px = data.data;
-          for (let k = 0; k < px.length; k += 4) {
-            const r = px[k], b = px[k + 2];
-            px[k + 3] *= clamp((b + 28 - r) / 18, 0, 1) * clamp((118 - r) / 20, 0, 1);
-          }
-          g.putImageData(data, 0, 0);
-          pieces.push(piece);
-        } catch { /* Un dessin de secours conserve le tapis. */ }
-      }
-      carpetFootwear.set(image, pieces);
-    }
-    pieces.forEach((piece) => drawPiece(c, piece));
-  }
-
-  // Le métal noir et le cuivre restent lisibles même quand la vidéo est éteinte. Les barres de la
-  // régie suivent la lecture, les bandes de la cabine éclairent seulement son encadrement.
-  // Pochette animée de la régie. Une vraie vidéo, même en pause, garde son trou dans la toile.
-  function radioSleeve(c, time, pulse) {
-    const { x, y, w, h } = SCREEN;
-    c.save();
-    c.translate(x, y);
-    c.beginPath();
-    c.rect(0, 0, w, h);
-    c.clip();
-    const sky = c.createLinearGradient(0, 0, 0, h);
-    const colors = noel ? ["#111042", "#127497", "#83ffc4", "#302554"] : ["#1a0c52", "#832894", "#ff687e", "#381455"];
-    colors.forEach((v, i) => sky.addColorStop([0, .39, .7, 1][i], v));
-    c.fillStyle = sky;
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 44; i++) {
-      const sx = (i * 131) % w, sy = noel ? (i * 47 + time * (8 + i % 4)) % h : i * 41 % 88;
-      c.fillStyle = "#fffce6";
-      c.globalAlpha = .72 + .26 * Math.sin(i + time * 2);
-      c.fillRect(sx, sy, 1 + i % 3, 1 + i % 3);
-    }
-    c.globalAlpha = 1;
-    c.save();
-    c.beginPath();
-    c.arc(w / 2, 87, 67 + pulse * 3, 0, TAU);
-    c.clip();
-    const sun = c.createLinearGradient(0, 18, 0, 148);
-    sun.addColorStop(0, "#fff6b8");
-    sun.addColorStop(1, noel ? "#81f5ff" : "#fc3662");
-    c.fillStyle = sun;
-    c.fillRect(0, 0, w, 62);
-    for (let j = 0; j < 11; j++) c.fillRect(0, 64 + j * 8, w, 7 - j * .5);
-    c.restore();
-    // Deux plans de sommets défilent derrière le lettrage.
-    for (let j = 0; j < 2; j++) {
-      for (let i = -1; i < 7; i++) {
-        const px = i * 74 + (time * (3 + j * 3)) % 74;
-        const py = 63 + j * 33 + 22 * Math.sin((px + j * 65) * .032);
-        c.fillStyle = j ? "#211445" : noel ? "#23759d" : "#74377e";
-        c.beginPath(); c.moveTo(px - 72, 152); c.lineTo(px, py); c.lineTo(px + 72, 152); c.fill();
-        c.fillStyle = noel ? "#cffcff" : "#f86eac";
-        c.beginPath(); c.moveTo(px - 20, py + (152 - py) * 20 / 72); c.lineTo(px, py);
-        c.lineTo(px + 13, py + (152 - py) * 13 / 72); c.lineTo(px, py + 7); c.fill();
-      }
-    }
-    c.fillStyle = "#181335"; c.fillRect(0, 143, w, 40);
-    for (let i = 0; i < 42; i++) {
-      const level = Math.abs(Math.sin(time * 2 + i * .38) * Math.cos(i * .21 - time * 1.4));
-      const n = Math.round(1 + level * (4 + pulse * 5));
-      for (let k = 0; k < n; k++) {
-        c.fillStyle = k >= n - 1 ? "#fff6af" : noel ? "#62f8cf" : k > 2 ? "#fd72c1" : "#4addfc";
-        c.fillRect(6 + i * 8, 170 - k * 5, 6, 3);
-      }
-    }
-    c.translate(w / 2, 92);
-    c.rotate(-.07);
-    c.font = "italic 900 60px " + SIGN;
-    c.textAlign = "center"; c.textBaseline = "middle";
-    c.strokeStyle = "#220c39"; c.lineWidth = 12;
-    c.strokeText(SCREEN_RECT.idle, 0, 2, 285);
-    c.fillStyle = noel ? "#168ca8" : "#c43677"; c.fillText(SCREEN_RECT.idle, 0, 5, 285);
-    c.fillStyle = "#fff4b1"; c.fillText(SCREEN_RECT.idle, 0, 0, 285);
-    c.restore();
-  }
-
-  // Un petit oiseau de studio bat la mesure. Il laisse le tabouret aux joueurs.
-  function songbird(c, time, pulse) {
-    c.save();
-    c.translate(1216, 592);
-    const ink = "#391935";
-    function oval(x, y, rx, ry, fill, angle = 0, width = 3) {
-      c.beginPath(); c.ellipse(x, y, rx, ry, angle, 0, TAU);
-      c.fillStyle = fill; c.fill();
-      if (width) { c.lineWidth = width; c.strokeStyle = ink; c.stroke(); }
-    }
-    oval(0, 0, 31, 5, "#3b1a2799", 0, 0);
-    for (const x of [-18, 8]) oval(x, -6, 12, 6, "#fb8939", -.1);
-    const beat = Math.sin(time * 4);
-    c.translate(0, -40 - beat * 2 - pulse * 4);
-    c.rotate(.06 * beat);
-    oval(36, 16, 20, 8, "#e98237", -.5);
-    oval(0, -1, 38, 38, "#ffb52e");
-    oval(-7, -9, 30, 26, "#ffe672", 0, 0);
-    oval(-8, 18, 22, 16, "#fff3bb", 0, 0);
-    const accent = noel ? "#ec394b" : "#4863c5";
-    oval(15, 23, 8, 20, accent, -.8);
-    oval(0, 9, 36, 7, accent, .08);
-    oval(26, 15, 11, 17, "#f29b26", -.64 - pulse * .65);
-    c.beginPath(); c.arc(0, -8, 39, Math.PI, TAU);
-    c.lineWidth = 10; c.strokeStyle = ink; c.stroke();
-    c.lineWidth = 3; c.strokeStyle = "#8399ce"; c.stroke();
-    oval(36, -7, 12, 19, "#343051");
-    oval(40, -8, 7, 13, noel ? "#72ffd8" : "#e486fa", 0, 2);
-    const blink = time % 4.3 > 4.15;
-    for (const x of [-26, -5]) {
-      oval(x, -13, 5, blink ? 1 : 8, ink, 0, 0);
-      if (!blink) oval(x - 1, -16, 2, 2, "#fff", 0, 0);
-    }
-    oval(8, -3, 7, 4, "#f48a59", 0, 0);
-    oval(-19, 0, 10, 4 + pulse * 5, "#a02342", 0, 2);
-    oval(-20, -4, 12, 5, "#ff8232", -.05, 2);
-    if (noel) {
-      oval(5, -46, 22, 13, accent, .15); oval(26, -48, 9, 9, "#fff7e2");
-      oval(2, -39, 26, 6, "#fff8ef", .1, 2);
-    }
-    c.restore();
-  }
-
-  function studioLighting(c, t, crowd) {
-    const reduced = window.kafMotionReduced ?? window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const time = reduced ? 0 : t;
-    const playing = music();
-    const night = 1 - (window.WorldSky?.state?.().light ?? 1);
-    const warm = noel ? "#fa8580" : "#f58ad2";
-    const cool = noel ? "#84e8b3" : "#75dce9";
-    c.save();
-    c.lineJoin = "round";
-    c.lineCap = "round";
-
-    const noteAge = t - (pianoGlow.at(-1)?.at ?? -100);
-    const pulse = reduced ? 0 : Math.max(instrumentLevel(t), 1 - noteAge * 3, playing || singing(t) ? .55 + .45 * Math.sin(time * 10) : 0);
-    if (!playingNow()) radioSleeve(c, time, pulse);
-    if (!crowd.some(p => p.body && Math.abs(p.body.x / K - 1216) < 70 && Math.abs(p.body.y / K - 590) < 98)) {
-      songbird(c, time, pulse);
-    }
-    const railX = SCREEN.x - 6;
-    const railY = SCREEN.y - 7;
-    const railW = SCREEN.w + 12;
-    const railH = SCREEN.h + 14;
-    const glass = c.createLinearGradient(railX, railY + railH, railX + railW, railY);
-    glass.addColorStop(0, warm);
-    glass.addColorStop(0.5, "#deb890");
-    glass.addColorStop(1, cool);
-    c.beginPath();
-    c.roundRect(railX, railY, railW, railH, 5);
-    c.lineWidth = 8;
-    c.strokeStyle = "#302331";
-    c.stroke();
-    c.lineWidth = 3;
-    c.strokeStyle = glass;
-    c.stroke();
-
-    c.beginPath();
-    c.roundRect(434, 319, 320, 17, 5);
-    c.fillStyle = "#221925";
-    c.fill();
-    c.lineWidth = 1.6;
-    c.strokeStyle = "#966071";
-    c.stroke();
-    for (let i = 0; i < 38; i += 1) {
-      const x = 444 + i * 8;
-      const envelope = playing ? Math.abs(Math.sin(time * 2.8 + i * 0.65) * Math.cos(time * 1.1 + i * 0.24)) : 0.09;
-      const height = 2 + (9 * envelope);
-      c.fillStyle = i < 11 ? warm : i < 26 ? "#ffe39b" : cool;
-      c.globalAlpha = 0.48 + 0.30 * night + 0.18 * envelope;
-      c.fillRect(x, 331 - height, 5, height);
-    }
-    c.globalAlpha = 1;
-
-    const [x, y, w, h] = BOOTH.glass;
-    const l = x - 14, r = x + w + 14, top = y - 7, b = y + h + 8;
-    // Les raccords et le ruban encastré s'arrêtent aux platines et aux pieds du cadre.
-    for (const [side, color, dir] of [[l, warm, 1], [r, cool, -1]]) {
-      c.beginPath();
-      c.moveTo(side + dir * 62, top);
-      c.lineTo(side + dir * 11, top);
-      c.quadraticCurveTo(side, top, side, top + 11);
-      c.lineTo(side, dir === 1 ? b - 11 : y + 140);
-      if (dir === 1) {
-        c.quadraticCurveTo(side, b, side + 11, b);
-        c.lineTo(side + 80, b);
-      }
-      c.lineWidth = 9;
-      c.strokeStyle = "#291e31";
-      c.stroke();
-      c.lineWidth = 4.5;
-      c.strokeStyle = color;
-      c.globalAlpha = 0.72 + night * 0.19 + (playing ? 0.06 * Math.sin(time * 2.4) : 0);
-      c.stroke();
-      c.lineWidth = 1.4;
-      c.strokeStyle = "#ffe4c1";
-      c.stroke();
-      c.globalAlpha = 1;
-      for (const [px, py] of [[side + dir * 62, top], [side, top + 77]]) {
-        c.beginPath();
-        c.arc(px, py, 5.2, 0, TAU);
-        c.fillStyle = color;
-        c.fill();
-        c.lineWidth = 1.8;
-        c.strokeStyle = "#392336";
-        c.stroke();
-      }
-    }
-    c.restore();
-  }
-
-  // Dans l'appli, le studio fait un clin d'œil aux bonds sur les enceintes, au frigo et aux visites en duo.
-  function desktopStudioMoments(ctx, t, crowd, dt) {
-    if (!Maps.desktop) return;
-    for (const person of crowd) {
-      const body = person.body;
-      const was = desktopStudioSeen.get(person);
-      if (was && body.landed !== was.landed && body.ground) {
-        const x = body.x / K, y = body.y / K;
-        const speaker = SPEAKERS.find((item) => item.top === body.ground);
-        if (speaker) {
-          const [sx, sy] = speaker.woofer;
-          desktopStudioBursts.push({ x: sx, y: sy, at: t, kind: "bass", seed: seeded(Math.floor(x * 17 + t * 11))() });
-        }
-        if (body.ground === FRIDGE_TOP[0] || body.ground === FRIDGE_TOP[1] || body.ground === FRIDGE_POT) {
-          desktopStudioBursts.push({ x: FRIDGE.x, y: FRIDGE.top + 178, at: t, kind: "snack", seed: seeded(Math.floor(t * 19 + x * 3))() });
-        }
-      }
-      if (was && body.sit && !was.sit && body.ground === FRIDGE_SPOT) {
-        const x = body.x / K;
-        desktopStudioBursts.push({ x: FRIDGE.x, y: FRIDGE.top + 178, at: t, kind: "snack", seed: seeded(Math.floor(t * 19 + x * 3))() });
-      }
-      desktopStudioSeen.set(person, { landed: body.landed, sit: body.sit });
-    }
-    const companions = crowd.filter((p) => p.body.sit && (p.body.ground === SOFA.seat || ARMS.includes(p.body.ground))).length;
-    if (companions >= 2 && !sofaGathered) sofaGatheredAt = t;
-    sofaGathered = companions >= 2;
-    onImage(ctx, (c) => {
-      for (let i = desktopStudioBursts.length - 1; i >= 0; i -= 1) {
-        const burst = desktopStudioBursts[i], age = t - burst.at;
-        if (age > 1.05) { desktopStudioBursts.splice(i, 1); continue; }
-        if (age < 0) continue;
-        const k = age / 1.05;
-        c.save();
-        c.globalAlpha = (1 - k) * 0.75;
-        if (burst.kind === "bass") {
-          c.strokeStyle = "#62d9ff"; c.lineWidth = 2.5;
-          c.beginPath(); c.arc(burst.x, burst.y, 14 + k * (34 + burst.seed * 15), 0, TAU); c.stroke();
-        } else {
-          c.textAlign = "center"; c.font = `700 14px ${SIGN}`;
-          c.fillStyle = "#ffd23e"; c.strokeStyle = "rgba(30,20,40,.9)"; c.lineWidth = 3;
-          c.strokeText("PSSHT !", burst.x, burst.y - age * 32);
-          c.fillText("PSSHT !", burst.x, burst.y - age * 32);
-        }
-        c.restore();
-      }
-      const age = t - sofaGatheredAt;
-      if (age >= 0 && age < 2.2) {
-        c.save();
-        c.globalAlpha = Math.min(1, age * 4, (2.2 - age) * 1.5) * Math.min(1, 0.45 + dt * 5);
-        c.font = `700 22px ${SIGN}`; c.textAlign = "center";
-        c.fillStyle = "#ff5fb4"; c.strokeStyle = "rgba(22,14,34,.9)"; c.lineWidth = 4;
-        c.strokeText("SESSION CANAPÉ", 1185, 245 - age * 10);
-        c.fillText("SESSION CANAPÉ", 1185, 245 - age * 10);
-        c.restore();
-      }
-    });
   }
 
   // ---------- Devant : la canette, les particules, la nuit, les bulles ----------
@@ -2326,7 +1946,6 @@
     frontT = t;
     frontCovers(ctx, t, crowd);
     onImage(ctx, (c) => drawBits(c, t, dt));
-    if (pianoGlow.length) onImage(ctx, (c) => pianoVisualizer(c, t));
     drawNotes(ctx, t);
     useHint(ctx, t, crowd);
   }

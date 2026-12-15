@@ -828,7 +828,7 @@
   const SERVER_LINES = window.WorldMaps.noel(["Chaud devant !", "Qui a commandé la fondue ? Tout le monde.", "On ne court pas dans un chalet. Sauf moi.", "Le génépi, c'est pour la digestion. Officiellement.", "Attention, ça fond.", "Encore un qui a perdu son pain dans le caquelon."], ["Chaud devant ! Et joyeux Noël !", "Qui a commandé la fondue de Noël ? Tout le monde.", "On ne court pas dans un chalet. Sauf moi. Et le Père Noël.", "Le génépi, c'est pour le réveillon. Officiellement.", "Attention, ça fond. Comme la neige sur ton bonnet.", "Encore un qui a perdu son pain dans le caquelon. Un cadeau pour le fromage."]);
   const SERVER_AT = { raclette: ["Je racle, je racle.", "Raclette pour la 2 !", "Ce fromage a un caractère."], table: ["Et une fondue, une !", "Qui perd son pain paie la tournée.", "Remuez en huit, pas en rond."], canape: ["Un chocolat, au coin du feu.", "Attention, c'est chaud.", "Pas de miettes sur le canapé."] };
   const WAKE_FOR = 40;
-  const fx = { order: -99, served: -99, wake: -99, lamp: true, lampAt: -99, sparks: -99, door: -99, bell: -99, logs: -99, cerf: -99 };
+  const fx = { order: -99, served: -99, wake: -99, lamp: true, lampAt: -99, sparks: -99, door: -99, bell: -99 };
 
   // ---------- Ce qu'on fait ----------
   const puffs = [];
@@ -936,7 +936,6 @@
         return;
       }
       case "buches":
-        if (Maps.desktop) fx.logs = t;
         sfx("thunk", 1606, 770, 0.6);
         puff("dust", 1606, 720, t, { n: 4, spread: 40, up: 18, r: 14 });
         say(key, x, head, pick(["Une bûche. Tu la remets. Elle était bien là.", "Du sapin. Ça crépite plus.", "Le tas tient. Ne tire pas celle du bas.", "Bonk. Du bois bien sec."], person, t), t, { dur: 2.4 });
@@ -952,10 +951,6 @@
         sfx("crackle", 1687, 400, 1);
         puff("spark", 1687, 420, t, { n: 16, spread: 60, up: 140, r: 3, life: 1.6 });
         say(key, x, head, pick(["Ça chauffe les mains. Et le visage. Recule.", "Le feu fait « crac ». Tu fais « aïe ».", "Une étincelle. Elle a visé ta chaussure.", "Ça sent le sapin brûlé et la raclette."], person, t), t, { dur: 2.4 });
-        return;
-      case "cerf":
-        if (Maps.desktop) fx.cerf = t;
-        say(key, x, head, pick(["Gérard cligne des yeux. Le vrai, pas le tableau.", "Ses bois tintent. Personne n'a touché aux skis.", "Gérard surveille la fondue. Il n'en a pas."], person, t), t, { dur: 2.4 });
         return;
       default:
         sfx("pop", x, head, 0.35);
@@ -2949,16 +2944,6 @@
     const back = scene.filter((item) => item.solid || !inFront(item, drawn.length ? drawn : crowd.map(figureOf)));
     paintItems(ctx, back);
     onImage(ctx, (c) => drawPuffs(c, t, dt));
-    if (Maps.desktop) {
-      const age = t - fx.logs;
-      if (age >= 0 && age < 1.1) onImage(ctx, (c) => {
-        const k = Math.sin(Math.PI * age / 1.1);
-        c.save(); c.translate(1606, 770 - k * 16); c.rotate(k * 0.08);
-        c.fillStyle = "#8d5033"; c.strokeStyle = "#39271f"; c.lineWidth = 4;
-        c.beginPath(); c.roundRect(-22, -7, 44, 14, 7); c.fill(); c.stroke();
-        c.fillStyle = "#e2b77f"; c.beginPath(); c.ellipse(20, 0, 4, 6, 0, 0, TAU); c.fill(); c.restore();
-      });
-    }
   }
 
   // Assis à la table : le plat attend devant soi, sur la table, et revient en main le temps d'une bouchée (art.js).
@@ -3205,37 +3190,6 @@
     // Les bulles et les flèches.
     bubbles.draw(ctx, t);
     A.hints(ctx, t, crowd, [], (me) => SEATS.includes(me.body.ground) && !me.body.sit);
-    if (Maps.desktop) {
-      const diners = crowd.filter((p) => tableSeat(p.body) !== null);
-      if (diners.length >= 2) {
-        const x = diners.reduce((sum, p) => sum + p.body.x, 0) / diners.length;
-        const y = Math.min(...diners.map((p) => p.body.y - 78));
-        ctx.save(); ctx.globalAlpha = .45 + .25 * Math.sin(t * 3); ctx.strokeStyle = "#ffe29a"; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(x, y + Math.sin(t * 2) * 2, 7 + 2 * Math.sin(t * 2), Math.PI, TAU); ctx.stroke();
-        ctx.fillStyle = "#fff4ca"; ctx.fillRect(x - 1, y - 11, 2, 2); ctx.restore();
-      }
-      const age = t - fx.cerf;
-      if (age >= 0 && age < 1.4) onImage(ctx, (c) => {
-        c.save(); c.globalAlpha = Math.sin(Math.PI * age / 1.4); c.fillStyle = "#ffe6a3";
-        for (const [x, y] of [[1510, 371], [1550, 350], [1590, 370]]) c.fillRect(x, y, 3, 3);
-        c.restore();
-      });
-    }
-    // Au coin du feu, les braises montent un peu plus haut quand quelqu'un s'arrête pour se réchauffer.
-    const hearthX = P(HEARTH.x), hearthY = P(HEARTH.y + 35);
-    const warmth = crowd.reduce((n, person) => n + (Math.hypot(person.body.x - hearthX, person.body.y - hearthY) < P(220) ? 1 : 0), 0);
-    if (warmth && Maps.desktop) {
-      ctx.save();
-      for (let i = 0; i < Math.min(7, warmth * 2); i += 1) {
-        const phase = t * 1.8 + i * 2.37;
-        const rise = (phase * 17) % 46;
-        const x = hearthX + Math.sin(phase * .7) * (12 + i * 2);
-        ctx.globalAlpha = (1 - rise / 52) * (.45 + .25 * Math.sin(phase * 2));
-        ctx.fillStyle = i % 2 ? "#ffd98a" : "#ff9b55";
-        ctx.beginPath(); ctx.arc(x, hearthY - rise, 1.5 + (i % 3) * .45, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.restore();
-    }
     const me = crowd.find((p) => p.isMe);
     const b = me?.body;
     if (!b || b.hop || b.sit || Math.abs(b.vx) > 30 || Math.abs(b.vy) > 30) return;

@@ -2282,8 +2282,7 @@
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
-    if(desktop)window.KafLumieres?.ground(ctx,world.map,crowd.t,crowd,world.lite||adaptive,groundOf);
-    if (desktop) window.KafScenes?.draw(ctx,world.map,crowd.t,crowd,world.lite||adaptive,world.me,flash);
+    if (desktop) window.KafScenes?.draw(ctx,world.map,crowd.t,crowd,world.lite||adaptive,world.me,flash,false);
     drawDust(ctx, now);
     danceFloor(ctx, crowd, danceClock);
 
@@ -2299,7 +2298,7 @@
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
     // L'avion et la lettre passent derrière les personnages, sur le même calque
     // pour garder leurs couleurs devant les vitres éclairées de Kafville.
-    if (desktop) window.KafPoste?.draw(peopleCtx,world.map,crowd.t,world.me,world.lite||adaptive,flash);
+    if (desktop) window.KafPoste?.draw(peopleCtx,world.map,crowd.t,world.me,world.lite||adaptive,flash,false);
 
     // Les personnages, du fond vers l'avant (les plus bas devant).
     // Une carte en profondeur donne son ordre (map.peopleOrder), et repeint ses meubles entre deux joueurs (map.afterPerson).
@@ -2381,7 +2380,6 @@
         shade.globalCompositeOperation = "destination-in";
         shade.drawImage(peopleCtx.canvas, 0, 0);
         shade.globalCompositeOperation = "source-over";
-        if (desktop && !world.lite && !adaptive) window.KafLumieres?.tint(shade,world.map,ratio,crowd.t);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(shade.canvas, 0, 0);
         // Un peu de leur vraie couleur par-dessus : la lumière de la carte ne les éclaire plus, ils
@@ -2410,9 +2408,6 @@
     if (desktop) {
       ctx.save();
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      window.WorldEscales?.draw(ctx, world.map, world.map.t, crowd, world.lite||adaptive);
-      window.KafLumieres?.finish(ctx,world.map,crowd.t,crowd,world.lite||adaptive,window.WorldEscales?.weather());
-      window.KafCompagnie?.draw(ctx,world.map,crowd.t,crowd,now,world.lite||adaptive);
       window.KafAlpages?.capture(canvas,world.map,world.me);
       window.WorldSouvenir?.capture?.(canvas, world.map);
       group?.draw(ctx);

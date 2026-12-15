@@ -1246,19 +1246,6 @@
 
   // Les stalactites sous la corniche (dessinées par-dessus : elles tintent et tombent quand on les frappe d'en dessous).
   const ICICLES = [[322, 318, 30], [328, 320, 22], [334, 324, 16], [341, 330, 10]];
-  let lastLedgeFall = -1;
-  function ledgeFall(t) {
-    // Une petite plaque poudreuse se détache du rebord, par bouffées espacées et au même instant pour tous.
-    const beat = Math.floor(t / 37);
-    if (beat === lastLedgeFall) return;
-    lastLedgeFall = beat;
-    if ((beat + 2) % 3 !== 0 || t % 37 > 2) return;
-    const [x, y, len] = ICICLES[(beat * 7) % ICICLES.length];
-    for (let i = 0; i < 8; i += 1) puff(x + (i - 3.5) * 2, y + len, {
-      kind: "ice", vx: (i - 3.5) * 13, vy: 24 + (i % 3) * 8, fall: 90, life: 1.3 + (i % 3) * 0.2,
-      r: 1.1 + (i % 2) * 0.7, alpha: 0.82, floor: 580,
-    });
-  }
   function drawIcicles(c, t) {
     const age = t - fx.glace;
     const shiver = age < 0.8 ? Math.sin(age * 60) * (0.8 - age) * 2 : 0;
@@ -1692,7 +1679,6 @@
     const now = performance.now();
     const s = sky();
     stepParts(dt, t);
-    if (window.WorldMaps.desktop) ledgeFall(t);
     blowSnow(t, dt);
     people(crowd, t, dt);
     drawBirds(ctx, t, s, crowd);
@@ -1702,18 +1688,6 @@
     drawCairn(ctx, t);
     hikers(ctx, t, dt, now, s);
     drawParts(ctx, ["drift", "veil", "snow", "chunk", "ice"]);
-    if (Maps.desktop) {
-      // La pointe devient un belvédère partagé : une constellation s'allume au-dessus du petit groupe.
-      const visitors = crowd.filter((p) => onSummit(p.body) && p.body.x > 340 && p.body.x < 560);
-      if (visitors.length >= 3) {
-        const x = visitors.reduce((n, p) => n + p.body.x, 0) / visitors.length;
-        const y = Math.min(...visitors.map((p) => headY(p))) - 18;
-        ctx.save(); ctx.globalAlpha = .55 + .35 * Math.sin(t * 2.4); ctx.strokeStyle = "#e7f4ff"; ctx.fillStyle = "#fff2bb"; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(x - 15, y); ctx.lineTo(x - 4, y - 5); ctx.lineTo(x + 5, y + 1); ctx.lineTo(x + 15, y - 7); ctx.stroke();
-        for (const [dx, dy] of [[-15, 0], [-4, -5], [5, 1], [15, -7]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, 1.7, 0, TAU); ctx.fill(); }
-        ctx.restore();
-      }
-    }
   }
 
   function animateFront(ctx, t, crowd) {
@@ -1738,13 +1712,6 @@
       ctx.globalCompositeOperation = "lighter";
       glow(ctx, 535, 230, 18, 0.8 * (1 - age), "255, 240, 200");
       ctx.restore();
-    }
-    if (Maps.desktop && age >= 0 && age < 2.2) {
-      // La longue-vue accroche une étoile filante dans son champ pendant deux secondes après utilisation.
-      const k = age / 2.2;
-      ctx.save(); ctx.globalAlpha = Math.sin(Math.PI * k) * (1 - k * .35); ctx.strokeStyle = "#fff3c4"; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(506 + k * 52, 220 + k * 22); ctx.lineTo(516 + k * 52, 224 + k * 22); ctx.stroke();
-      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(516 + k * 52, 224 + k * 22, 2, 0, TAU); ctx.fill(); ctx.restore();
     }
     bubbles.draw(ctx, t);
     hint(ctx, t);

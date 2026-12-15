@@ -1765,20 +1765,6 @@
       ventBoost = t + 6;
       say(`valve-${person.id}`, v.x, v.y - 80, pick(LINES.valveMid, person, t), t + 0.3, { dur: 2.2 });
     }
-    // À plusieurs autour d'une vanne, la surpression arrose le voisin le plus proche.
-    if (window.WorldMaps.desktop) {
-      let buddy, best = 180;
-      for (const q of crowd) {
-        if (q === person || q.vanish) continue;
-        const distance = Math.abs(q.body.x / K - v.x);
-        if (distance < best) { buddy = q; best = distance; }
-      }
-      if (buddy && Math.abs(buddy.body.x / K - v.x) < 180) {
-        const x = buddy.body.x / K;
-        burst("drop", x, buddy.body.y / K - 8, 5, t, { spread: 24, up: 95 });
-        say(`valve-splash-${buddy.id}`, x, buddy.body.y / K - 96, pick(LINES.splash, buddy, t, i + 41), t + 0.15, { dur: 2 });
-      }
-    }
   }
   const USES = [
     { on: pipeValve, x1: 726, x2: 804, use: (p, t, crowd) => turnValve(0, p, t, crowd) },
@@ -1788,7 +1774,6 @@
         sfx("flap", 498, 252, 0.4);
         say(`poster-${p.id}`, 498, 190, pick(LINES.poster, p, t), t, { dur: 2.4 });
         if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - 498) < 110).length > 1) {
-          burst("dust", 498, 252, 6, t, { spread: 34, up: 45 });
           say("poster-audience", 498, 156, "Le canard réclame un public.", t + 0.1, { dur: 2.3 });
         }
       },
@@ -2069,17 +2054,6 @@
         chomp(c, t);
       });
     }
-    // Dans l'appli, l'eau répond aux nageurs par des anneaux phosphorescents.
-    if (window.WorldMaps.desktop) onImage(ctx, (c) => {
-      for (const person of crowd) {
-        const b = person.body;
-        if (!b.swim || b.climb) continue;
-        const x = b.x / K, y = b.y / K;
-        const phase = (t * 1.8 + String(person.id).length * 0.7) % 1;
-        c.save(); c.globalAlpha = (1 - phase) * 0.38; c.strokeStyle = "#8affc2"; c.lineWidth = 2;
-        c.beginPath(); c.ellipse(x, Math.min(WATER - 5, y - 28), 8 + phase * 25, 3 + phase * 7, 0, 0, TAU); c.stroke(); c.restore();
-      }
-    });
     drawEchoes(ctx, performance.now());
     talk.draw(ctx, t);
     A.hints(ctx, t, crowd, climbs, spot);

@@ -418,7 +418,6 @@
         puff("drop", 1170, 600, t, { n: 8, spread: 16, up: -40, r: 3, life: 0.8 });
         const companions = window.WorldMaps.desktop ? lastCrowd.filter((p) => Math.abs(p.body.x / K - 1170) < 150 && Math.abs(p.body.y / K - 640) < 130).length : 0;
         if (companions > 1) {
-          puff("drop", 1190, 616, t, { n: 5, spread: 24, up: -28, r: 3.5, life: 1 });
           say(`citerne-duo-${person.id}`, 1170, 475, "La citerne sert tout le monde. Le gobelet, lui, est imaginaire.", t, { dur: 2.4 });
         }
         const fresh = t - (drank.get(person.id) ?? -99) > 30;
@@ -900,7 +899,7 @@
   }
 
   // Les gouttes de la citerne, une toutes les 3 s, qui font une petite flaque sur la plateforme.
-  function drips(c, t, crowd) {
+  function drips(c, t) {
     const period = 3.1;
     const local = t % period;
     const y = 412 + Math.min(1, local / 0.7) ** 2 * 250;
@@ -921,16 +920,6 @@
     c.beginPath();
     c.ellipse(1190, 666, 16, 3.5, 0, 0, TAU);
     c.fill();
-    // Au pied de la citerne, les gouttes prennent la lumière quand quelqu'un vient boire.
-    const visitor = window.WorldMaps.desktop && crowd.some((p) => Math.abs(p.body.x / K - 1190) < 105 && Math.abs(p.body.y / K - 660) < 90);
-    if (visitor) {
-      const phase = (t * 0.8) % 1;
-      c.strokeStyle = `rgba(185, 225, 255, ${0.38 * (1 - phase)})`;
-      c.lineWidth = 1.5;
-      c.beginPath();
-      c.ellipse(1190, 664, 5 + phase * 19, 1.5 + phase * 4, 0, 0, TAU);
-      c.stroke();
-    }
   }
 
   function drawWeed(c, wd, w, t) {
@@ -1240,12 +1229,11 @@
 
     // Le patient : un gémissement toutes les 11 s ; le soir, l'harmonica ; au cœur de la nuit, il dort sur son banc
     // (réveillé un instant si on le dérange).
-    const rise = t >= patientResponse.at && t - patientResponse.at < 0.22 ? patientResponse.rise : 0;
-    PATIENT.dozing = rise < 0.05 && asleep("patient", t);
-    pose(PATIENT, false, rise > 0.05 || PATIENT.dozing || Math.sin(t * 0.13) > 0.6 ? 1 : -1, 0, dt);
-    PATIENT.person.body.sit = rise < 0.35;
+    PATIENT.dozing = asleep("patient", t);
+    pose(PATIENT, false, PATIENT.dozing ? 1 : Math.sin(t * 0.13) > 0.6 ? 1 : -1, 0, dt);
+    PATIENT.person.body.sit = true;
     PATIENT.person.anim.asleep = PATIENT.dozing && t - (PATIENT.wokeAt ?? -99) > 3.2 ? 1 : 0;
-    where.set("patient", { x: PATIENT_AT.x + 14 * rise, y: PATIENT_AT.y + (PORCH.back - PATIENT_AT.y) * rise, s: scaleAt(PORCH.back), d: PATIENT.person.body.d, bench: true });
+    where.set("patient", { x: PATIENT_AT.x, y: PATIENT_AT.y, s: scaleAt(PORCH.back), d: PATIENT.person.body.d, bench: true });
     const moan = Math.floor(t / 11);
     if (moan !== lastMoan) {
       if (lastMoan !== null && PATIENT.person.anim.asleep) sfx("snore", PATIENT_AT.x, PATIENT_AT.y, 0.3);
@@ -1334,7 +1322,7 @@
       door(c, t, doc.door);
       lantern(c, t, n);
       wagon(c, t);
-      drips(c, t, crowd);
+      drips(c, t);
     });
     // Les personnages du lieu et ce qui roule, du fond vers l'avant, sous les joueurs.
     drawLocals(ctx, t, now, (w) => !inFront(w, crowd));

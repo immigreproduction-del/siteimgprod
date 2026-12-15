@@ -178,9 +178,9 @@
     fly(c,escort.x,escort.y+bob*depth,.355*depth,dir,t,escort.edition===1,still,lite);
   }
   let route=null;
-  function draw(c,map,t,me,lite,flash) {
+  function draw(c,map,t,me,lite,flash,visible=true) {
     if(!me?.body||!me.id||!Number.isFinite(t))return;
-    follow(c,map,t,me,lite);
+    if(visible)follow(c,map,t,me,lite);
     const n=byId.get(map.id);
     if(n===undefined&&!skyway.has(map.id)){route=null;return;}
     const snow=winter(),still=reduced(),stop=stops[n],index=n+(snow?6:0);
@@ -198,12 +198,12 @@
     const repeat=(t+map.id.length*9)%54;
     const dx=distant?(repeat*205-125):(age-2.25)*210+(dir>0?target:1280-target);
     const x=dir>0?dx:1280-dx;
-    if(!still&&dx>-115&&dx<1395){
+    if(visible&&!still&&dx>-115&&dx<1395){
       const y=height+Math.sin((x-target)*.007)*13;
       fly(c,x,y,distant?.51:.82,dir,t,snow,false,lite);
     }
     if(route.got)return;
-    if(still)fly(c,[838,566,922,858,925,837][n],n===1?258:height,.77,dir,0,snow,true,lite);
+    if(visible&&still)fly(c,[838,566,922,858,925,837][n],n===1?258:height,.77,dir,0,snow,true,lite);
     const phase=still?1:Math.min(1,(age-2.25)/2.5);
     if(phase<0)return;
     const y=stop[2],scale=map.id==="sommet"?.75:1;
@@ -218,7 +218,7 @@
         return;
       }
     }
-    parcel(c,mailX,mailY,phase,snow,still,t,scale,lite);
+    if(visible)parcel(c,mailX,mailY,phase,snow,still,t,scale,lite);
   }
   // La carte est redessinée en haute définition à partir de la destination.
   // Seul le numéro de la lettre est enregistré, sans image ni texte de joueur.

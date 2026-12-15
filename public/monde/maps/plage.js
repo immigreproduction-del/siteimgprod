@@ -35,8 +35,6 @@
     const k = clamp((v - a) / (b - a), 0, 1);
     return k * k * (3 - 2 * k);
   };
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  const coastalTime = (t) => (window.kafMotionReduced ?? reduced?.matches) ? 0 : t;
 
   // ---------- Géométrie (partagée par la physique et le dessin) ----------
 
@@ -192,11 +190,10 @@
   function animateSky(ctx, t) {
     // Reflet qui scintille sur la mer, sous le soleil le jour, sous la lune la nuit.
     const sky = window.WorldSky?.state();
-    if (Maps.desktop) coastalHorizon(ctx, coastalTime(t), sky);
     const shine = !sky ? { x: 640, a: 1, color: "255, 226, 160" }
       : sky.light > 0.25 ? { x: sky.sun.x, a: sky.light * (0.5 + sky.warm), color: "255, 226, 160" }
       : sky.moon ? { x: sky.moon.x, a: 1.3 * (1 - sky.light), color: "225, 235, 255" } : null;
-    if (!Maps.desktop && shine && shine.x > -60 && shine.x < W + 60) {
+    if (shine && shine.x > -60 && shine.x < W + 60) {
       for (let i = 0; HORIZON + 5 + i * 12 < SEA_Y - 6; i += 1) {
         const y = HORIZON + 5 + i * 12;
         const w = 26 + i * 8 + Math.sin(t * 2.2 + i * 1.7) * 6;
@@ -225,51 +222,6 @@
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-  }
-
-  function coastalHorizon(ctx, t, sky) {
-    const warmth = sky?.warm ?? 0;
-    const dark = 1 - (sky?.light ?? 1);
-    const sun = sky?.sun;
-    const source = dark > 0.65 ? sky?.moon : sun;
-    const mirror = dark > 0.65 ? "181, 220, 255" : "255, 221, 143";
-    const lightX = clamp(source?.x ?? 800, 452, 1040);
-    const y0 = HORIZON - 5;
-    const y1 = SEA_Y - 10;
-    ctx.save();
-    const seaTint = ctx.createLinearGradient(0, y0, 0, y1);
-    seaTint.addColorStop(0, `rgba(249, 142, 113, ${warmth * .64})`);
-    seaTint.addColorStop(.58, `rgba(132, 103, 172, ${warmth * .25})`);
-    seaTint.addColorStop(1, `rgba(38, 51, 125, ${dark * .3})`);
-    ctx.fillStyle = seaTint;
-    ctx.fillRect(0, y0, W, y1 - y0);
-    ctx.lineCap = "round";
-    for (let i = 0; i < 21; i++) {
-      const depth = i / 20;
-      const y = HORIZON + 2 + 96 * depth ** 1.53;
-      const spread = 26 + 162 * depth;
-      const length = spread * (.24 + .27 * Math.sin(i * 2.1 + t * 1.7) ** 2);
-      const x = lightX + Math.sin(i * 2.41 + t * .76) * spread * .4;
-      ctx.strokeStyle = `rgba(${mirror}, ${(.24 + warmth * .34 + dark * .14) * (1 - depth * .46)})`;
-      ctx.lineWidth = 1 + depth * 2.3;
-      ctx.beginPath();
-      ctx.moveTo(x - length, y + depth * 2);
-      ctx.quadraticCurveTo(x + 4, y - depth * 2, x + length, y);
-      ctx.stroke();
-    }
-    // Deux bandes de houle arrivent du large vers le ponton.
-    for (let i = 0; i < 6; i++) {
-      const travel = ((t * .22 + i / 6) % 1 + 1) % 1;
-      const y = HORIZON + 12 + travel ** 1.8 * 83;
-      const x = 515 + (i % 3) * 145 + 22 * Math.sin(i * 8 + travel);
-      ctx.strokeStyle = `rgba(${dark > .65 ? "160, 218, 253" : "209, 250, 243"}, ${.41 * Math.sin(Math.PI * travel)})`;
-      ctx.lineWidth = .8 + travel * 1.9;
-      ctx.beginPath();
-      ctx.moveTo(x - 64 * travel, y + 2);
-      ctx.quadraticCurveTo(x - 18, y - 4, x + 24 + 46 * travel, y);
-      ctx.stroke();
-    }
-    ctx.restore();
   }
 
   function sailboat(ctx, x, y, t) {
@@ -587,7 +539,7 @@
     barLights(ctx, t);
     watchCrown(t, crowd);
     coconuts(ctx, t, dt, crowd);
-    if (!Maps.desktop || !window.KafRecits) kebabAndGull(ctx, t, dt, crowd);
+    kebabAndGull(ctx, t, dt, crowd);
     crab(ctx, t, dt, crowd);
     chuteWater(ctx, t);
     springboard(ctx, t, crowd);
@@ -814,9 +766,8 @@
     if (g.mode === "perched") {
       g.x = PERCH[0];
       g.y = PERCH[1];
-      const startledBy = window.WorldMaps.desktop && crowd.find((p) => Math.hypot(p.body.x - PERCH[0], p.body.y - PERCH[1]) < 120 && (Math.abs(p.body.vx) > 110 || p.body.vy < -180));
-      if (startledBy || near(crowd, PERCH[0], PERCH[1], window.WorldMaps.desktop ? 72 : 90)) {
-        Object.assign(g, { mode: "flee", since: t, vx: startledBy && startledBy.body.x < PERCH[0] ? 210 : 170, vy: -150 });
+      if (near(crowd, PERCH[0], PERCH[1], 90)) {
+        Object.assign(g, { mode: "flee", since: t, vx: 170, vy: -150 });
         sfx("flap", g.x, g.y);
       } else if (t > g.next && kebab.here && !near(crowd, PLATE[0], PLATE[1], 140)) {
         Object.assign(g, { mode: "raid", since: t });
@@ -1096,17 +1047,7 @@
     if (Math.abs(body.vx) > 4) body.d = body.vx > 0 ? 1 : -1;
     else if (close && Math.abs(near.body.x - body.x) > 8) body.d = near.body.x > body.x ? 1 : -1;
     BARMAN.anim.turn += (body.d - BARMAN.anim.turn) * Math.min(1, dt * 8);
-    const fryAge = t - fryDelivery;
-    const returningFry = fryAge >= 2.25 && fryAge < 3.6;
-    if (returningFry && !serving) {
-      body.d = Math.sign(PLATE[0] - body.x) || 1;
-      if (fryAge >= 2.6 && barman.fryDelivery !== fryDelivery) {
-        barman.fryDelivery = fryDelivery;
-        barmanSays(t, "Je la mets de côté.", true);
-      }
-    }
-    const gaze = returningFry ? clamp((PLATE[0] - body.x) / 70, -1, 1)
-      : close ? clamp((near.body.x - body.x) / 120, -1, 1) : 0;
+    const gaze = close ? clamp((near.body.x - body.x) / 120, -1, 1) : 0;
     BARMAN.anim.gazeX += (gaze - BARMAN.anim.gazeX) * Math.min(1, dt * 4);
     if (now > BARMAN.anim.blinkAt) {
       BARMAN.anim.blinkUntil = now + 130;
@@ -1638,7 +1579,6 @@
     const partner = crowd.some((p) => p.id !== person.id && Math.hypot(p.body.x - ball.x, p.body.y - ball.y) < P(100));
     if (!partner) return;
     teamBallAt = t;
-    burst("spray", ball.x, ball.y, 8, { spread: 75, up: 100 });
     talk("ball-duo", ball.x, ball.y - 36, "Service à deux !", t, 2.2);
   }
 
@@ -2798,60 +2738,6 @@
 
   const drops = [];
   const bubbles = [];
-  // Trait de côte visible dans la coupe de l'illustration, distinct du sol de nage.
-  const WRACK = [[406, 558], [437, 566], [460, 577], [489, 592], [523, 616], [553, 641]];
-  function wash(ctx, t) {
-    const night = 1 - (window.WorldSky?.state?.().light ?? 1);
-    const winter = wantNoel();
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    for (let wave = 0; wave < 3; wave++) {
-      const cycle = ((t * .245 + wave / 3 + .18) % 1 + 1) % 1;
-      const run = Math.sin(cycle * Math.PI);
-      const dx = 13 - run * (24 + wave * 2);
-      const dy = -9 + run * (17 + wave);
-      const color = winter || night > .65 ? "179, 231, 248" : "239, 253, 229";
-      ctx.beginPath();
-      for (let j = 0; j <= 39; j++) {
-        const x = WRACK[0][0] + j * 3.75;
-        const y = lineAt(WRACK, x) + Math.sin(j * .55 - cycle * 8 + wave) * (1.3 + run * 2);
-        if (j === 0) ctx.moveTo(x + dx, y + dy);
-        else ctx.lineTo(x + dx, y + dy);
-      }
-      ctx.strokeStyle = `rgba(33, 95, 119, ${.18 * run})`;
-      ctx.lineWidth = 8 + run * 10;
-      ctx.stroke();
-      ctx.strokeStyle = `rgba(${color}, ${run * (.47 + wave * .093)})`;
-      ctx.lineWidth = 1.1 + run * 2.15;
-      ctx.stroke();
-      for (let j = 0; j < 11; j++) {
-        const x = 412 + j * 12.5;
-        const y = lineAt(WRACK, x);
-        ctx.beginPath();
-        ctx.ellipse(x + dx - 5, y + dy + 3 + Math.sin(j * 3 + cycle * 7) * 3, 1 + j % 3, .7, .35, 0, TAU);
-        ctx.fillStyle = `rgba(${color}, ${.54 * run})`;
-        ctx.fill();
-      }
-    }
-    // La bouteille revient au même galet à chaque nouveau flot.
-    const lap = Math.sin(t * 1.54 + .9);
-    const x = 459 + 14 * lap;
-    const y = lineAt(WRACK, x) + 10 - 5 * lap;
-    ctx.translate(x, y);
-    ctx.rotate(.55 + .26 * lap);
-    const bottle = new Path2D("M-15-7Q-19-6-19 0Q-19 7-14 8H3Q9 8 10 4H18V-4H10Q8-7 3-7Z");
-    ctx.fillStyle = winter ? "#74b5b4" : "#62ad87";
-    ctx.strokeStyle = "#2d5058";
-    ctx.lineWidth = 1.8;
-    ctx.fill(bottle); ctx.stroke(bottle);
-    ctx.fillStyle = "#f4d18e";
-    ctx.fillRect(14, -3, 6, 6);
-    ctx.fillRect(-10, -3, 14, 6);
-    ctx.fillStyle = "#fff6cf";
-    ctx.fillRect(-14, -5, 15, 1.3);
-    ctx.restore();
-  }
   function splash(x, y, count, speed) {
     const strength = Math.min(1.5, 0.5 + speed / 700);
     for (let i = 0; i < count; i += 1) drops.push({ x: x + (Math.random() - 0.5) * 10, y, vx: (Math.random() - 0.5) * 200, vy: (-120 - Math.random() * 180) * strength, life: 0.8 });
@@ -2863,7 +2749,6 @@
     frontT = t;
     // L'eau de l'illustration est déjà bleue : un voile léger suffit pour voir ceux qui nagent dedans.
     Props.water(ctx, t, dt, crowd, SEA, BED, { wave: 2.2, colors: ["rgba(90, 200, 240, .24)", "rgba(20, 90, 160, .4)"], glints: 10 });
-    if (Maps.desktop) wash(ctx, coastalTime(t));
     // Écume qui va et vient sur le sable, au pied de la falaise et autour des poteaux du ponton.
     const lap = Math.sin(t * 1.3);
     ctx.beginPath();

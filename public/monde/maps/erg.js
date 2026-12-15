@@ -767,9 +767,8 @@
 
   // Le mirage : sur l'horizon, une oasis qui n'existe pas (trois palmiers et une nappe d'eau, bleuis par la
   // chaleur) qui tremble. Quand on s'en approche, elle s'évapore en montant ; elle revient quand on s'éloigne.
-  // Chacun le sien (il suit ma position à moi). Sur PC, une trace plus froide persiste de nuit.
+  // Chacun le sien (il suit ma position à moi), le jour seulement.
   const MIRAGE = { x: 1166, y: 527 };
-  const mirageReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let mirageArt = null;
   let mirageSeen = 1;
   function buildMirage() {
@@ -817,13 +816,10 @@
     }
   }
   function mirage(c, t, day) {
-    const still = Maps.desktop && (window.kafMotionReduced ?? mirageReduced?.matches);
-    const phase = still ? 0 : t;
     const me = lastCrowd.find((p) => p.isMe);
     const far = me ? smooth(240, 620, Math.abs(me.body.x / K - MIRAGE.x)) : 1;
-    mirageSeen = still ? far : mirageSeen + (far - mirageSeen) * 0.035;
-    const night = Maps.desktop ? (1 - smooth(0.12, 0.61, day)) * .46 : 0;
-    const alpha = (smooth(0.5, 0.85, day) + night) * mirageSeen * (1 - air.storm);
+    mirageSeen += (far - mirageSeen) * 0.035;
+    const alpha = smooth(0.5, 0.85, day) * mirageSeen * (1 - air.storm);
     if (alpha < 0.02) return;
     if (!mirageArt) mirageArt = buildMirage();
     const { canvas, w, h, base } = mirageArt;
@@ -833,14 +829,9 @@
     const shake = 1.4 + gone * 6;
     const ROW = 3;
     c.save();
-    c.globalAlpha = alpha * (Maps.desktop ? .68 : .55);
-    if (Maps.desktop) {
-      c.translate(MIRAGE.x, MIRAGE.y);
-      c.scale(1.33, 1.19);
-      c.translate(-MIRAGE.x, -MIRAGE.y);
-    }
+    c.globalAlpha = alpha * 0.55;
     for (let y = 0; y < h; y += ROW) {
-      const dx = Math.sin(y * 0.36 + phase * 4) * shake + Math.sin(y * 0.08 - phase * 1.4) * shake * 0.5;
+      const dx = Math.sin(y * 0.36 + t * 4) * shake + Math.sin(y * 0.08 - t * 1.4) * shake * 0.5;
       // En s'évaporant, le haut monte plus vite que le bas.
       const rise = gone * (h - y) * 0.35;
       c.drawImage(canvas, 0, (y / h) * canvas.height, canvas.width, (ROW / h) * canvas.height, left + dx, top + y - rise, w, ROW + 0.3);
@@ -849,7 +840,7 @@
     c.globalAlpha = alpha * 0.18;
     for (let i = 0; i < 6; i += 1) {
       const y = i * 3;
-      const dx = Math.sin(y * 0.5 + phase * 5) * shake * 1.6;
+      const dx = Math.sin(y * 0.5 + t * 5) * shake * 1.6;
       c.save();
       c.translate(0, MIRAGE.y + 3 + y);
       c.scale(1, -1);
@@ -861,7 +852,7 @@
     c.lineWidth = 1.5;
     for (let i = 0; i < 8; i += 1) {
       const y = MIRAGE.y - 2 + (i % 3) * 3;
-      const x = MIRAGE.x - 66 + ((i * 41 + phase * (8 + (i % 4) * 3)) % 132);
+      const x = MIRAGE.x - 66 + ((i * 41 + t * (8 + (i % 4) * 3)) % 132);
       const len = 9 + ((i * 13) % 12);
       c.strokeStyle = i % 2 ? "rgba(255, 255, 255, .85)" : "rgba(170, 225, 255, .9)";
       c.beginPath();
@@ -2039,9 +2030,8 @@
   const FENNEC = { x: 150, rock: [154, 690, 31, 20] };
   let fennecPeek = 0;
   function fennec(c, t, dt, crowd, night) {
-    const distance = crowd.reduce((best, p) => Math.min(best, Math.abs(p.body.x / K - FENNEC.x)), Infinity);
-    // Il ose montrer les oreilles aux voyageurs proches, puis se cache s'ils arrivent au rocher.
-    const want = night > 0.5 && air.storm < 0.3 ? (distance < 55 ? 0 : distance < 160 ? (window.WorldMaps.desktop ? 0.24 : 0) : 1) : 0;
+    const near = crowd.some((p) => Math.abs(p.body.x / K - FENNEC.x) < 160);
+    const want = night > 0.5 && !near && air.storm < 0.3 ? 1 : 0;
     fennecPeek += (want - fennecPeek) * Math.min(1, dt * (want ? 0.7 : 7));
     if (fennecPeek < 0.02) return;
     const [rx, ry, rw, rh] = FENNEC.rock;
@@ -2364,7 +2354,6 @@
       const company = lastCrowd.filter((p) => Math.abs(p.body.x / K - FIRE.x) < 150 && Math.abs(p.body.y / K - FIRE.y) < 150).length;
       if (company > 1) {
         groupFireAt = t;
-        burst("spark", FIRE.x, FIRE.y - 14, 8, t, { spread: 42, up: 72, area: 26 });
         sayAbove(person, "Chamallows en équipe. Le dernier qui pique le bâton fait la vaisselle.", t, { dur: 2.8 });
       }
     }
@@ -2977,7 +2966,6 @@
           if (callers > 1 && t - wellChorusAt > 6) {
             wellChorusAt = t;
             sayAbove(person, "À plusieurs dans le puits : toujours personne au fond.", t, { dur: 2.6 });
-            burst("grain", WELL.x, WELL.mouth[1], 3, t, { spread: 34, up: 22, area: 20 });
           }
         }
         else if (body.ground === LOG) mallowUse(person, t);

@@ -1257,7 +1257,6 @@
         sfx("clong", DOOR.way, 600, 0.55);
         note("lever", P(LEVER.x), P(FLOOR - 120), "CLAC !", t, { big: true, color: "#ffd23e", dur: 1.4 });
         if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - LEVER.x) < 170).length > 1) {
-          burst("spark", LEVER.x, FLOOR - 45, 7, t, { spread: 42, up: 55 });
           note("lever-team", P(LEVER.x), P(FLOOR - 165), "À deux, ça fait plus de bruit.", t, { dur: 2.2 });
         }
       },
@@ -1270,7 +1269,6 @@
         shake.line = pick(asleep(t) ? SLEEPY_LINES : PLIZ_LINES, p, t, 1);
         sfx("clong", 822, 600, 0.7);
         if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - 840) < 270).length > 1) {
-          burst("tear", 822, 680, 5, t, { spread: 55, up: 90 });
           note("cell-chorus", P(822), P(545), "Le prisonnier demande les noms du groupe.", t + 0.15, { dur: 2.4, color: "#906c84" });
         }
       },
@@ -1301,8 +1299,6 @@
       if (pit && !was.pit) {
         sfx("whoosh", PIT.x, FLOOR, 0.7);
         note("pit", P(PIT.x), P(FLOOR - 40), "Aaaah…", t, { dur: 1.4 });
-        // L'impact fait frissonner la flaque verte jusque sous les barreaux.
-        if (window.WorldMaps.desktop) burst("spark", PIT.x, PIT.y, 12, t, { spread: 70, up: 34, area: 44 });
       }
       const back = was.pit && !pit && body.y < P(FLOOR - 200);
       if (back) {

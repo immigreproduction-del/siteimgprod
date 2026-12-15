@@ -334,7 +334,6 @@
             if (prior && prior.id !== person.id && t - prior.at < 1.5 && t - mushroomPairAt[mushroomIndex] > 4) {
               mushroomPairAt[mushroomIndex] = t;
               say(t, "Keur keur en duo !", b.x, mushroom.surface.y1 - 42, { life: 2.8 });
-              burst("heart", b.x, mushroom.surface.y1 - 12, 12, { up: 1.5, wide: 1.8 });
             }
             mushroomPartners[mushroomIndex] = { id: person.id, at: t };
           }
@@ -566,7 +565,6 @@
   let tiltAt = 0;
   let tiltSide = 1;
   let owlEyes = [];
-  let owlGroupAt = -99;
   function owl(ctx, t, crowd) {
     const { x, y, hole } = OWL;
     let target = null;
@@ -577,16 +575,9 @@
     }
     const night = owlDark > 0.5;
     const near = target && best < 140;
-    const visitors = window.WorldMaps.desktop ? crowd.filter((p) => Math.hypot(p.body.x - x, p.body.y - (y - 31)) < 115).length : 0;
-    if (visitors >= 2 && t - owlGroupAt > 12) {
-      owlGroupAt = t;
-      say(t, "La visite de groupe, c'est demain !", x, y - 70, { life: 2.5 });
-      burst("leaf", x, y - 25, 5, { wide: 1.2, up: 0.7 });
-    }
-    const startled = window.WorldMaps.desktop && target && best < 88 && (Math.abs(target.body.vx) > 210 || target.body.vy < -180);
     const want = target ? clamp((target.body.x - x) / 120, -1, 1) : night ? Math.sin(t * 0.3) * 0.6 : 0;
     owlTurn += (want - owlTurn) * 0.08;
-    if ((startled || (target && best < 60)) && t - grumpAt > 9) {
+    if (target && best < 60 && t - grumpAt > 9) {
       grumpAt = t;
       hootAt = t;
       sfx("flap", x, y - 30);

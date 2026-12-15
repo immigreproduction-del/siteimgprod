@@ -1308,11 +1308,6 @@
   let lastFront = 0;
   function animateFront(ctx, t, list) {
     railing(ctx, list);
-    if (Maps.desktop && list.some((p) => Math.abs(p.body.x - BUZZER.x) < P(90) && Math.abs(p.body.y - BUZZER.top) < P(150))) {
-      const pulse = (Math.sin(t * 7) + 1) / 2;
-      ctx.save(); ctx.globalAlpha = 0.18 + pulse * 0.32; ctx.strokeStyle = "#ffe46b"; ctx.lineWidth = 2 + pulse * 2;
-      ctx.beginPath(); ctx.ellipse(BUZZER.x, BUZZER.top - P(4), P(24 + pulse * 12), P(9 + pulse * 4), 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-    }
     const now = performance.now() / 1000;
     const dt = Math.min(0.1, Math.max(0, now - lastFront));
     lastFront = now;

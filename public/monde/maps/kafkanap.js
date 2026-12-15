@@ -361,81 +361,9 @@
     // L'éclairage de nuit n'arrive qu'à minuit ; avant, la pièce garde sa lumière.
     const dark = window.WorldSky?.deepNight?.() ?? 0;
     drawLed(ctx, t);
-    couchWarmth(ctx, t, crowd);
     drawClap(ctx, t);
-    sofaMoments(ctx, t, crowd);
     drawEvening(ctx, t, dark);
     drawLamp(ctx, lamp.level, dark);
-  }
-
-  // Les coussins font voler un peu de poussière ; deux claps rapprochés lancent une « deuxième prise ».
-  function sofaMoments(ctx, t, crowd) {
-    if (!Maps.desktop) return;
-    for (let i = cushionPuffs.length - 1; i >= 0; i -= 1) {
-      const puff = cushionPuffs[i];
-      const age = t - puff.at;
-      if (age > 0.75) { cushionPuffs.splice(i, 1); continue; }
-      const k = age / 0.75;
-      ctx.save();
-      ctx.globalAlpha = (1 - k) * 0.65;
-      ctx.strokeStyle = "#fff0d6";
-      ctx.lineWidth = 2;
-      for (let j = 0; j < 3; j += 1) {
-        const a = puff.seed + j * TAU / 3;
-        const x = puff.x + Math.cos(a) * (12 + k * 22);
-        const y = puff.y - 6 - k * 24 + Math.sin(a) * (5 + k * 6);
-        ctx.beginPath(); ctx.arc(x, y, 3 + k * 3, 0, TAU); ctx.stroke();
-      }
-      ctx.restore();
-    }
-    const age = t - retakeAt;
-    if (age >= 0 && age < 1.8) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, age * 5, (1.8 - age) * 2);
-      ctx.font = `700 18px ${Maps.SIGN}`;
-      ctx.textAlign = "center";
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "rgba(26,16,34,.9)";
-      ctx.fillStyle = "#ffd23e";
-      ctx.strokeText("ON LA REFAIT !", 880, 204 - age * 8);
-      ctx.fillText("ON LA REFAIT !", 880, 204 - age * 8);
-      ctx.restore();
-    }
-    const paired = crowd.some((p) => p.body.sit && (p.body.ground === clapSeat || lampSeats.includes(p.body.ground)))
-      && crowd.some((p) => p.body.sit && p.body.ground?.seat && p.body.y > 580 && p.body.x < 1100);
-    if (paired && !coupleWasHere) coupleAt = t;
-    coupleWasHere = paired;
-    const together = t - coupleAt;
-    if (together >= 0 && together < 2.4) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, together * 4, (2.4 - together) * 1.5);
-      heart(ctx, BULB.x + 14, BULB.y - 54 - together * 7, 8);
-      ctx.fillStyle = "#ff78c8";
-      ctx.fill();
-      heart(ctx, BULB.x - 12, BULB.y - 62 - together * 5, 5);
-      ctx.fillStyle = "#ffd23e";
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-
-  // Dans l'appli, une présence sur le canapé fait doucement rayonner ses coussins.
-  function couchWarmth(ctx, t, crowd) {
-    if (!Maps.desktop) return;
-    const seated = crowd.filter((p) => p.body.ground?.seat && p.body.y > 560 && p.body.x < 1120);
-    if (!seated.length) return;
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    for (const [i, p] of seated.entries()) {
-      const pulse = 0.5 + 0.5 * Math.sin(t * 1.8 + i * 0.9);
-      const r = 46 + pulse * 12;
-      const glow = ctx.createRadialGradient(p.body.x, p.body.y - 7, 2, p.body.x, p.body.y - 7, r);
-      glow.addColorStop(0, `rgba(255, 190, 112, ${0.12 + pulse * 0.07})`);
-      glow.addColorStop(1, "rgba(255, 190, 112, 0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(p.body.x - r, p.body.y - 7 - r, r * 2, r * 2);
-    }
-    ctx.restore();
   }
 
   // Devant les persos : les bulles, et les flèches au-dessus de ma tête.

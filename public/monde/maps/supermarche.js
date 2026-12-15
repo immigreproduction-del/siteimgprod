@@ -204,9 +204,7 @@
         window.KafRecits?.cue("supermarche","primeurs",person);
         if (window.WorldMaps.desktop) {
           // La balance du bac de fruits cède : une pomme et une orange roulent vers le client.
-          hop("pomme", 1110, 500, t, -28);
           if(person.isMe)window.WorldCarnet?.souvenir("primeurs");
-          hop("orange", 1160, 505, t + 0.16, 20);
           say(`fruit-gag-${person.id}`, 1150, 360, "Un fruit par personne. La pomme n'a pas lu l'affiche.", t, { dur: 2.4, color: "#b9f58b" });
         }
         break;
@@ -214,11 +212,6 @@
         sfx("blip", x, FLOOR, 0.7);
         sfx("chime", x, FLOOR, 0.3);
         talk(person, CASHIER, t);
-        if (window.WorldMaps.desktop) {
-          const waiting = crowd.filter((p) => p.id !== person.id && p.body.aisle && Math.abs(p.body.x / K - x) < 150
-            && Math.abs(laneOf(p.body) / K - laneOf(person.body) / K) < 50);
-          if (waiting.length) say("checkout-collective", 1370, 420, `File prioritaire : ${waiting.length + 1} clients, zéro caddie vide.`, t, { dur: 2.8, color: "#ffe27a" });
-        }
         return;
       case "chariots":
         window.KafRecits?.cue("supermarche","caddies",person);
@@ -256,11 +249,6 @@
       window.KafRecits?.cue("supermarche", "caddies", person);
       fx.chariots = t;
       sfx("cart", x, 592, 0.6);
-      // Le choc libère deux fruits du panier : ils rebondissent sur l'allée avant de s'arrêter.
-      if (window.WorldMaps.desktop) {
-        hop("pomme", 1530, 535, t, -22);
-        hop("orange", 1570, 535, t + 0.12, 18);
-      }
       say(`cart-${person.id}`, x, 500, pick(["Vroum.", "Chariot en marche.", "Pousse-moi."], person, t), t, { dur: 2 });
     } else if (ground === crate) {
       window.KafRecits?.cue("supermarche", "primeurs", person);

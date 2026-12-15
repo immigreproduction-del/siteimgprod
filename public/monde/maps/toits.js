@@ -1900,7 +1900,6 @@
         burst("bean", CAFE.shop, 670, 2, t, { spread: 50, up: 60 });
         say("cafe", CAFE.shop, 640, pick(ESPRESSO_LINES, p, t, 5), t + 0.3, { dur: 2.4 });
         if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x / K - CAFE.shop) < 120).length > 1) {
-          burst("bean", CAFE.shop + 22, 666, 3, t, { spread: 35, up: 85 });
           say("cafe-duo", CAFE.shop, 604, "Deux kafés, trois soucoupes.", t + 0.2, { dur: 2.2 });
         }
       },
@@ -2201,14 +2200,6 @@
     steam(ctx, t, P(MANHOLE.x), P(MANHOLE.y - 4), 300, manholeOn(t), 0.1);
     steam(ctx, t, P((VENT.x1 + VENT.x2) / 2), P(VENT.y - 2), 240, ventOn(t), 0.6);
     onImage(ctx, (c) => drawBits(c, t, dt));
-    // Le pigeon ébouriffe ses plumes quand quelqu'un approche de la poubelle.
-    if (window.WorldMaps.desktop && crowd.some((p) => Math.abs(p.body.x / K - BIN.x) < 190 && Math.abs(p.body.y / K - BIN.y) < 180)) {
-      const flutter = Math.sin(t * 15) * 5;
-      ctx.save(); ctx.translate(P(BIN.x + 82), P(BIN.y - 36)); ctx.rotate(flutter * 0.012); ctx.globalAlpha = 0.72;
-      ctx.strokeStyle = "#d8dcf2"; ctx.lineWidth = P(2.5); ctx.beginPath();
-      ctx.moveTo(-P(8), 0); ctx.quadraticCurveTo(-P(20), -P(12 + flutter), -P(25), -P(24));
-      ctx.moveTo(0, 0); ctx.quadraticCurveTo(P(2), -P(15 - flutter), P(10), -P(22)); ctx.stroke(); ctx.restore();
-    }
     if (nightOn < 0.01) {
       drawNotes(ctx, t);
       useHint(ctx, t, crowd);

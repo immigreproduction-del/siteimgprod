@@ -688,11 +688,6 @@
   }
 
   function animateFront(ctx, t, crowd) {
-    if (Maps.desktop && crowd.some((p) => p.body.ground === heart || (p.body.x > heart.x1 && p.body.x < heart.x2 && Math.abs(p.body.y - heart.y1) < 34))) {
-      const pulse = (Math.sin(t * 3.2) + 1) / 2;
-      ctx.save(); ctx.globalAlpha = 0.22 + pulse * 0.3; ctx.fillStyle = "#ff78c7"; ctx.font = `${18 + pulse * 7}px sans-serif`; ctx.textAlign = "center";
-      ctx.fillText("♥", (heart.x1 + heart.x2) / 2, heart.y1 - 14 - pulse * 8); ctx.restore();
-    }
     notes.draw(ctx, t);
     A.hints(ctx, t, crowd, climbs, (me) => Boolean(useAt(me.body)) || SEATS.includes(me.body.ground));
   }

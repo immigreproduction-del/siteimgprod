@@ -2057,9 +2057,7 @@
     hand(((h % 12) + m / 60) * (TAU / 12), 24, 7, "#2a1418");
     hand((m + sec / 60) * (TAU / 60), 35, 5.4, "#2a1418");
     const tick = sec + Math.min(1, frac * 6);
-    const knobAge = t - fx.clockKnob;
-    const wobble = Maps.desktop && knobAge >= 0 && knobAge < 1.8 ? Math.sin(knobAge * 19) * 0.42 * (1 - knobAge / 1.8) : 0;
-    hand(tick * (TAU / 60) + wobble, 38, 1.8, "#d6362c");
+    hand(tick * (TAU / 60), 38, 1.8, "#d6362c");
     c.beginPath();
     c.arc(CLOCK.x, CLOCK.y, 6, 0, TAU);
     c.fillStyle = "#2a1418";
@@ -2135,7 +2133,6 @@
   let lastT = 0;
   let lastPhase = null;
   let lastCrowd = [];
-  let lastQueueGag = -99;
   let train = null;
   let goods = null;
   // Onglet en arrière-plan ou fenêtre réduite : le navigateur n'anime plus la carte, mais le son continue.
@@ -2156,14 +2153,6 @@
       boothTick(t, lastCrowd);
     } finally { away = false; }
   }
-  function queueGag(crowd, t) {
-    if (!Maps.desktop || t - lastQueueGag < 24) return;
-    const line = crowd.filter((p) => !p.body.hop && spotAt(p.body)?.id === "guichet");
-    if (line.length < 2) return;
-    lastQueueGag = t;
-    const jokes = ["La file avance. Le guichetier aussi… dans son rêve.", "Deux voyageurs, un guichet. Le pigeon a déjà un ticket.", "La file est calme. Quelqu'un a vu le train ?"];
-    say("queue-gag", 552, 512, jokes[hash(line.map((p) => p.id).sort().join(":") + Math.floor(t / 24)) % jokes.length], t, { dur: 3, color: "#ffe27a" });
-  }
   function animate(ctx, t, crowd) {
     seasonSync();
     if (noel) onImage(ctx, (c) => fairyAnim(c, t));
@@ -2175,7 +2164,6 @@
     awayTimer ||= setInterval(awayTick, 500);
     flushSays(t);
     lastCrowd = crowd;
-    queueGag(crowd, t);
     train = passenger(t);
     goods = freight(t);
     timeline(t, crowd);
@@ -2419,12 +2407,6 @@
       const [x, y] = Train.cylinder(STOP);
       puff(MIR(x - 30), y, 6, t, 1.2, -1, { rise: 25, color: "250, 250, 255", life: 2.2, spread: 60 });
       puff(MIR(x + 70), y, 5, t, 1.1, 1, { rise: 25, color: "250, 250, 255", life: 2.2, spread: 60 });
-      // Le souffle roule au ras du quai, puis remonte contre les jambes des voyageurs.
-      if (window.WorldMaps.desktop) for (let i = 0; i < 7; i += 1) {
-        const px = MIR(STOP - 360 + i * 120);
-        puff(px, 806 + (i % 2) * 10, 2, t + i * 0.11, 0.72, i % 2 ? 1 : -1,
-          { rise: 34, color: "246, 249, 255", life: 2.4, spread: 34 });
-      }
     }
     if (passed(T.open - 0.8)) sfx("portes", 836, undefined, 0.6);
     if (passed(T.open + 0.5)) say("annonce", 836, 70, aller ? `Gare Kafville. Départ pour ${erg} à ${hhmm(v.departure)}.` : "Gare Kafville. Terminus, tout le monde descend.", t, { big: true, dur: 4.5, color: "#ffe27a" });

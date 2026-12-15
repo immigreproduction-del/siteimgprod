@@ -2365,7 +2365,6 @@
           const names = listeners.map((p) => p.id).sort().join(":");
           const lines = ["La salle est pleine. Même le lecteur a levé les yeux.", "Deux rangées de public, et un poète très exigeant.", "Le Kafé vous écoute. Le moulin aussi."];
           say("micro-public", 1328, 500, lines[hash(`${person.id}:${names}:${Math.floor(t / 8)}`) % lines.length], t, { big: true, dur: 2.8, color: "#ffd98a" });
-          puff("confetti", 1330, 520, t, { n: 8, spread: 72, vy: -42, life: 1.5, r: 2.5 });
         }
       }
     } else if (ground === DECK) {

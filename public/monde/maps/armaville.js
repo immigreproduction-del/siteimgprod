@@ -382,12 +382,12 @@
   }
 
   // Les battants : l'angle (0 fermé), selon ce qui les a poussés dernièrement.
-  const swings = { push: -99, pushBy: 1, near: -99, nearPower: 0.5 };
+  const swings = { push: -99, pushBy: 1, near: -99 };
   function doorKick(age, power) {
     return age >= 0 && age < 5 ? Math.cos(age * 6.2) * power * Math.exp(-age * 1.15) : 0;
   }
   function doorAngle(t) {
-    let a = doorKick(t - swings.push, 1.15) + doorKick(t - swings.near, swings.nearPower);
+    let a = doorKick(t - swings.push, 1.15) + doorKick(t - swings.near, 0.5);
     const dr = Math.floor((t - DR_SHIFT) / DR_PERIOD) * DR_PERIOD + DR_SHIFT;
     if (!asleep("ivrogne", dr)) a += doorKick(t - dr, 1.32);
     const bar = Math.floor(t / BAR_PERIOD) * BAR_PERIOD + BAR_OUT;
@@ -658,8 +658,6 @@
       if (near && !nearDoor.get(person.id)) {
         window.KafRecits?.cue("armaville", "porte", person);
         swings.near = t;
-        // Les battants répondent plus franchement à une arrivée lancée qu'à un pas tranquille.
-        if (window.WorldMaps.desktop) swings.nearPower = 0.42 + Math.min(0.42, Math.hypot(body.vx, body.vy) / 420);
         sfx("grincement", 1012, 800, 0.35);
       }
       nearDoor.set(person.id, near);

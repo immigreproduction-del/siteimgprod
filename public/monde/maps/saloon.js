@@ -836,11 +836,6 @@
     const changed = s.n !== song.n;
     if (left && left !== song.left && !quiet) pianistLeaves(left);
     song = { n: s.n, at, left };
-    if (window.WorldMaps.desktop && changed && !quiet) {
-      // Au premier accord, le comptoir répond au pianiste : toast bref, même événement chez tous.
-      say("toast-piano", 1165, 544, ["À toi, maestro !", "Ça, c'est un air !", "Un peu fort… mais joli."][s.n], at, { dur: 2.4, color: "#ffd23e" });
-      sfx("clink", 1165, 700, 0.22);
-    }
   }
   function onShare(o, s, at) {
     if (o === "piano") setSong(s, at);

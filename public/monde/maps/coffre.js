@@ -608,11 +608,6 @@
   const CHUTE = { x1: 866, x2: 928, y1: 72, y2: 276, mouth: [897, 70] };
   const JACKPOT_EVERY = 180;
   const JACKPOT_LONG = 8;
-  let releasedAt=-Infinity;
-  function chuteLoad(t){
-    if(!Maps.desktop||window.kafMotionReduced)return 0;
-    return clamp((t-releasedAt-3)/4,0,1)*(.78+.22*Math.sin(t*1.35));
-  }
   const jackpotAge = (t) => t - Math.floor(t / JACKPOT_EVERY) * JACKPOT_EVERY;
   const inJackpot = (t) => jackpotAge(t) < JACKPOT_LONG;
 
@@ -1021,19 +1016,7 @@
     }
   }
 
-  // Déplacement d'air à la hauteur du corps, dans le repère de la salle.
-  function draft(crowd,x,y) {
-    if (!Maps.desktop || window.kafMotionReduced) return 0;
-    let force=0;
-    for (const {body:b} of crowd) {
-      if (!b || !b.vx) continue;
-      const dx=(b.x/K-x)/126, dy=(b.y/K-y-32)/92;
-      force+=b.vx*Math.max(0,1-dx*dx-dy*dy)/180;
-    }
-    return clamp(force,-1,1);
-  }
-
-  function flames(c, image, t, crowd) {
+  function flames(c, image, t) {
     c.save();
     c.globalCompositeOperation = "lighter";
     SCONCES.forEach(([x, y], i) => {
@@ -1045,7 +1028,7 @@
     });
     c.restore();
     SCONCES.forEach(([x, y], i) => {
-      const sway = 11 * draft(crowd,x,y) + 2.2 * Math.sin(t * 7.7 + i * 2) + 1 * Math.sin(t * 19 + i);
+      const sway = 2.2 * Math.sin(t * 7.7 + i * 2) + 1 * Math.sin(t * 19 + i);
       const h = 32 * (0.92 + 0.12 * Math.sin(t * 10.3 + i * 1.3) + 0.05 * Math.sin(t * 23 + i));
       tongue(c, x, y + 2, 11, h, sway, "#ff7a1a", true);
       tongue(c, x, y + 2, 7.5, h * 0.72, sway * 0.8, "#ffc43a");
@@ -1063,8 +1046,7 @@
   }
 
   // Le lustre : ses bougies, sa lueur, un éclat qui fait le tour de la couronne ; secoué, tout s'emballe.
-  function chandelier(c, t, crowd) {
-    const gust = draft(crowd,1153,140);
+  function chandelier(c, t) {
     const shake = Math.max(0, 1 - (t - fx.chandelier) / 2.2);
     c.save();
     c.globalCompositeOperation = "lighter";
@@ -1075,7 +1057,7 @@
     c.fillRect(960, -80, 390, 380);
     c.restore();
     CANDLES.forEach(([x, y], i) => {
-      const sway = 6 * gust + 1.2 * Math.sin(t * 8.1 + i * 1.9) + shake * 4 * Math.sin(t * 22 + i);
+      const sway = 1.2 * Math.sin(t * 8.1 + i * 1.9) + shake * 4 * Math.sin(t * 22 + i);
       const h = 13 * (0.9 + 0.15 * Math.sin(t * 11 + i * 2.3)) * (1 + shake * 0.9);
       tongue(c, x, y, 4, h, sway, "#ff9a2a");
       tongue(c, x, y, 2.4, h * 0.65, sway * 0.7, "#fff1b0");
@@ -1408,7 +1390,6 @@
       inspection.arrived = true;
       const end = inspection.reverse ? COIN : SCALE;
       fx.chandelier = t;
-      burst("spark", end.x, end.y, 13, t, { spread: 150, up: 110, area: 48 });
       sfx("clong", end.x, end.y, .38);
       say("fisc", 1245, 194, inspection.reverse ? "Remboursement refusé. Motif : le Roi." :
         "7 pièces reçues. Frais de dossier : 7 pièces.", t, { big: true, dur: 3, color: "#ffd98a" });
@@ -1520,8 +1501,6 @@
         const x = body.x / K;
         sfx("clink", x, body.y / K, 0.12);
         bits.push({ kind: "coin", at: t, bounced: false, x, y: body.y / K - 6, vx: -Math.sign(body.vx) * 60 + slopeAt(x) * 120, vy: -120, spin: 9, size: 0.8 });
-        // Une petite étincelle accompagne certains pas, sans transformer le tapis d'or en feu d'artifice.
-        if (window.WorldMaps.desktop && Math.floor(t * 2) % 3 === 0) burst("spark", x, body.y / K - 3, 1, t, { spread: 28, up: 35, area: 8 });
       }
     }
   }
@@ -1534,7 +1513,7 @@
     if (lastJackpot !== null && n !== lastJackpot && inJackpot(t)) {
       sfx("jackpot", 897, 120, 1);
       sfx("coin", 897, 120, 0.8);
-      talk.say("jackpot", P(897), P(Maps.desktop ? 160 : 40), "JACKPOT DU BON ROI !", t, { big: true, dur: 3.5 });
+      talk.say("jackpot", P(897), P(40), "JACKPOT DU BON ROI !", t, { big: true, dur: 3.5 });
     }
     lastJackpot = n;
     const f = fishAt(t);
@@ -1551,252 +1530,6 @@
 
   // ---------- Ce qui bouge ----------
 
-  // La pièce K est au milieu de l'anneau d'un ancien monnayeur. Les anneaux passent derrière la
-  // cascade et la gravure. La frise émaillée suit la face verticale de la passerelle.
-  const mintBands = [
-    { rx: 166, ry: 83, angle: -0.5, pace: 0.26 },
-    { rx: 153, ry: 74, angle: 0.52, pace: -0.19 },
-  ];
-  function royalMint(c, t) {
-    const reduced = window.kafMotionReduced ?? window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const time = reduced ? 0 : t;
-    const winter = window.WorldFete?.season?.() === "noel";
-    const night = 1 - (window.WorldSky?.state?.().light ?? 1);
-    const accent = winter ? "#6ee9b1" : "#75ecff";
-    const pale = winter ? "#eaffdf" : "#e0f9ff";
-    const bronze = winter ? "#ffe09c" : "#f9c781";
-    c.save();
-    c.lineJoin = "round";
-    c.lineCap = "round";
-
-    c.save();
-    c.beginPath();
-    c.rect(710, 155, 401, 276);
-    c.moveTo(COIN.x + 94, COIN.y);
-    c.arc(COIN.x, COIN.y, 94, 0, TAU);
-    c.clip("evenodd");
-    const orbitY = COIN.y - 46;
-    for (const [i, band] of mintBands.entries()) {
-      const { rx, ry, angle, pace } = band;
-      c.beginPath();
-      c.ellipse(COIN.x + 3, orbitY + 4, rx, ry, angle, 0, TAU);
-      c.lineWidth = 12;
-      c.strokeStyle = "#682d55";
-      c.stroke();
-      c.beginPath();
-      c.ellipse(COIN.x, orbitY, rx, ry, angle, 0, TAU);
-      c.lineWidth = 8;
-      c.strokeStyle = bronze;
-      c.stroke();
-      c.lineWidth = 3.5;
-      c.strokeStyle = "#3e375e";
-      c.stroke();
-      for (let j = 0; j < 20; j += 1) {
-        const phase = j * TAU / 20 + time * pace + i * 0.2;
-        const x = Math.cos(phase) * rx;
-        const y = Math.sin(phase) * ry;
-        const dx = x * Math.cos(angle) - y * Math.sin(angle);
-        const dy = x * Math.sin(angle) + y * Math.cos(angle);
-        const lit = j % 4 === 0;
-        c.beginPath();
-        c.arc(COIN.x + dx, orbitY + dy, lit ? 5 : 1.8, 0, TAU);
-        c.fillStyle = lit ? pale : accent;
-        c.fill();
-      }
-    }
-    c.restore();
-
-    mintSeal(c, 605, 221, 52, -0.12, accent, bronze, winter);
-    mintSeal(c, 1256, 223, 53, 0.12, accent, bronze, winter);
-    c.beginPath();
-    c.moveTo(0, 743);
-    c.quadraticCurveTo(404, 751, 838, 746);
-    c.quadraticCurveTo(1293, 742, 1672, 745);
-    c.lineTo(1672, 774);
-    c.quadraticCurveTo(1320, 770, 838, 775);
-    c.quadraticCurveTo(404, 778, 0, 772);
-    c.closePath();
-    const enamel = c.createLinearGradient(0, 742, 0, 777);
-    enamel.addColorStop(0, "#271737");
-    enamel.addColorStop(0.39, winter ? "#2a655d" : "#3e5177");
-    enamel.addColorStop(1, "#291a3c");
-    c.fillStyle = enamel;
-    c.fill();
-    c.lineWidth = 2.4;
-    c.strokeStyle = bronze;
-    c.stroke();
-    for (let i = 0; i < 53; i += 1) {
-      const x = i * 32;
-      const y = 759 + 2.5 * Math.sin(i * 0.14);
-      const major = i % 4 === 0;
-      const r = major ? 9 : 4;
-      c.beginPath();
-      c.moveTo(x - r - 2, y);
-      c.lineTo(x, y - r);
-      c.lineTo(x + r + 2, y);
-      c.lineTo(x, y + r);
-      c.closePath();
-      c.fillStyle = major ? (winter && i % 8 ? "#f1697b" : accent) : "#77566f";
-      c.fill();
-      c.lineWidth = 1.2;
-      c.strokeStyle = major ? bronze : "#b48283";
-      c.stroke();
-      if (major) {
-        const glow = (0.25 + 0.18 * night) * (1 + Math.cos(i * 0.48 - time * 1.25));
-        c.globalAlpha = glow;
-        sparkle(c, x, y, 13, pale);
-        c.globalAlpha = 1;
-      }
-    }
-    c.restore();
-  }
-
-  function mintSeal(c, x, y, r, angle, accent, bronze, winter) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(angle);
-    c.beginPath();
-    c.moveTo(0, -r - 9);
-    c.bezierCurveTo(11, -r + 3, r - 8, -r + 8, r - 5, -r + 20);
-    c.lineTo(r - 8, 13);
-    c.quadraticCurveTo(r - 12, 41, 0, r);
-    c.quadraticCurveTo(-r + 12, 41, -r + 8, 13);
-    c.lineTo(-r + 5, -r + 20);
-    c.bezierCurveTo(-r + 8, -r + 8, -11, -r + 3, 0, -r - 9);
-    c.closePath();
-    const plate = c.createLinearGradient(-r, -r, r, r);
-    plate.addColorStop(0, winter ? "#55a590" : "#5592b2");
-    plate.addColorStop(0.52, winter ? "#275c54" : "#354772");
-    plate.addColorStop(1, "#271a43");
-    c.shadowColor = "rgba(57, 15, 51, .6)";
-    c.shadowOffsetY = 5;
-    c.shadowOffsetX = 3;
-    c.shadowBlur = 3;
-    c.fillStyle = plate;
-    c.fill();
-    c.shadowColor = "transparent";
-    c.lineWidth = 7;
-    c.strokeStyle = "#652a55";
-    c.stroke();
-    c.lineWidth = 3.5;
-    c.strokeStyle = bronze;
-    c.stroke();
-    for (const [bx, by] of [[-32, -26], [32, -26], [0, 37]]) {
-      c.beginPath();
-      c.arc(bx, by, 3.5, 0, TAU);
-      c.fillStyle = bronze;
-      c.fill();
-    }
-    c.strokeStyle = accent;
-    if (winter) {
-      for (let i = 0; i < 6; i += 1) {
-        c.beginPath();
-        c.moveTo(0, 0);
-        c.lineTo(0, -23);
-        c.moveTo(-6, -20);
-        c.lineTo(0, -14);
-        c.lineTo(6, -20);
-        c.lineWidth = 2.8;
-        c.stroke();
-        c.rotate(TAU / 6);
-      }
-    } else {
-      c.beginPath();
-      c.moveTo(-25, -13);
-      c.lineTo(-13, -4);
-      c.lineTo(0, -25);
-      c.lineTo(13, -4);
-      c.lineTo(25, -13);
-      c.lineTo(19, 13);
-      c.lineTo(-19, 13);
-      c.closePath();
-      c.fillStyle = bronze;
-      c.fill();
-      c.beginPath();
-      c.moveTo(0, -12);
-      c.lineTo(7, -2);
-      c.lineTo(0, 6);
-      c.lineTo(-7, -2);
-      c.closePath();
-      c.fillStyle = accent;
-      c.fill();
-      c.beginPath();
-      c.moveTo(-14, 21);
-      c.lineTo(14, 21);
-      c.lineWidth = 2.5;
-      c.stroke();
-    }
-    c.restore();
-  }
-
-  // Le portique masque la balance peinte. Les deux plateaux suspendus
-  // suivent la charge des vraies surfaces sans modifier la simulation.
-  let inclination=0,panTime=0;
-  function balance(c,t,crowd){
-    let load=0,occupied=false;
-    for(const p of crowd){
-      if(!p.body||p.vanish)continue;
-      const i=pans.indexOf(p.body.ground);
-      if(i!==-1){occupied=true;load+=i===0?-1:1}
-    }
-    const dt=Math.max(0,Math.min(.1,t-panTime));panTime=t;
-    // À vide, le poids de la file d'écus tire sur le bras gauche.
-    const goal=occupied?clamp(load,-1,1):-.52*chuteLoad(t);
-    inclination=window.kafMotionReduced?goal:inclination+(goal-inclination)*(1-Math.exp(-dt*9));
-    const dy=inclination*12;
-    c.save();
-    c.translate(1577,590);c.lineJoin="round";c.lineCap="round";
-    function stroke(shape,w,col){
-      c.strokeStyle=col;c.lineWidth=w;c.stroke(shape);
-    }
-    function fill(shape,col,w=2,outline="#4c1c24"){
-      c.fillStyle=col;c.fill(shape);stroke(shape,w,outline);
-    }
-    const disk=(x,y,r,col)=>{
-      c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=col;c.fill();c.strokeStyle="#521c25";c.lineWidth=2;c.stroke();
-    };
-    const night=window.WorldFete?.season()==="noel";
-    const bronze=c.createLinearGradient(-90,0,90,8);
-    bronze.addColorStop(0,"#a84422");bronze.addColorStop(.24,"#ffca4b");
-    bronze.addColorStop(.46,"#fff19c");bronze.addColorStop(.77,"#f59026");bronze.addColorStop(1,"#a84515");
-    const velvet=c.createRadialGradient(0,20,3,0,24,106);
-    velvet.addColorStop(0,night?"#23a28c":"#a23c50");
-    velvet.addColorStop(.8,night?"#114340":"#591930");
-    velvet.addColorStop(1,"#311227");
-    c.save();c.translate(2,5);fill(frameShape,"#381423",7);c.restore();
-    fill(frameShape,velvet,8);
-    stroke(frameShape,4,bronze);
-    c.save();c.translate(0,2);c.scale(.93,.92);stroke(frameShape,1,"#ffdd807a");c.restore();
-    for (const x of [-74,74]) for (const y of [-7,82]) {
-      disk(x,y,4,"#e6912a");c.fillStyle="#fff6ad";c.fillRect(x-2,y-2,3,2);
-    }
-    stroke(stand,17,"#421a24");stroke(stand,12,bronze);
-    fill(basePlate,bronze);
-    c.save();c.rotate(Math.atan2(dy,53));
-    stroke(beam,13,"#511523");stroke(beam,9,bronze);stroke(beam,2,"#fff59d");
-    c.restore();
-    for(const d of [-1,1]){
-      const x=d*53,y=d*dy;
-      c.save();c.translate(x,y);
-      stroke(strings,4,"#401a28");stroke(strings,1.8,"#ffcf65");
-      const gold=c.createLinearGradient(-24,71,22,82);
-      ["#a13a14","#ffbc35","#fff99c","#ffac20","#a44117"].forEach((col,i)=>gold.addColorStop(i/4,col));
-      fill(cup,gold);stroke(rim,5,"#5b2224");stroke(rim,2.4,"#ffe579");
-      c.beginPath();c.ellipse(0,69,24,3,0,0,Math.PI*2);c.fillStyle="#75271d";c.fill();
-      c.strokeStyle="#ffe778";c.lineWidth=1.6;c.stroke();
-      disk(0,3,6,"#ffb738");c.restore();
-    }
-    disk(0,-1,12,"#ffbb3c");disk(0,-1,6,night?"#86f8cf":"#da3b50");
-    c.restore();
-  }
-  const frameShape=Maps.desktop&&new Path2D("M-85 91V0Q-85-27-54-27H-23Q0-54 23-27H54Q85-27 85 0V91Q43 101 0 94Q-43 101-85 91Z");
-  const stand=Maps.desktop&&new Path2D("M0-23V94");
-  const basePlate=Maps.desktop&&new Path2D("M-35 104Q-34 97-20 94L-10 87H10L20 94Q34 97 35 104Z");
-  const beam=Maps.desktop&&new Path2D("M-53 3Q-34-4-26-4L0-1L26-4Q34-4 53 3");
-  const strings=Maps.desktop&&new Path2D("M-25 70L0 5 25 70M0 5V70");
-  const cup=Maps.desktop&&new Path2D("M-26 70H26Q22 86 0 86Q-22 86-26 70Z");
-  const rim=Maps.desktop&&new Path2D("M-26 70H26");
-
   function animate(ctx, t, crowd) {
     watch(t, crowd);
     timedSounds(t);
@@ -1807,15 +1540,13 @@
       doorGlow(c, t);
       windowLight(c, t);
       banners(c, t);
-      flames(c, image, t, crowd);
-      chandelier(c, t, crowd);
-      if (Maps.desktop) royalMint(c, t);
+      flames(c, image, t);
+      chandelier(c, t);
       cascade(c, image, t);
       bigCoin(c, image, t);
       goldSweep(c, image, t);
       twinkles(c, t);
       slides(c, t);
-      if(Maps.desktop)balance(c,t,crowd);
     });
   }
 
@@ -1829,7 +1560,6 @@
     onImage(ctx, (c) => {
       drawBits(c, t, dt);
       drawTosses(c, t);
-      if (Maps.desktop) royalTransfer(c, t);
     });
     talk.draw(ctx, t);
     A.hints(ctx, t, crowd, climbs, spot);
@@ -1853,7 +1583,7 @@
       return station ? "coffre-" + station.x1 : null;
     },
     scenePan: ground => pans.includes(ground),
-    sceneRelease(t) { releasedAt=t; },
+    sceneRelease() {},
     sceneSlope: x => P(pileY(x/K)),
     sceneWater: (x,t) => P(waveY(x/K,t)),
     sceneArches(c) {
@@ -1866,13 +1596,13 @@
     },
     royalCycle(t) {
       const age = jackpotAge(t);
-      return { open: inJackpot(t), load: chuteLoad(t), tension: Math.max(0,1-age/JACKPOT_LONG,1-(JACKPOT_EVERY-age)/3) };
+      return { open: inJackpot(t), load: 0, tension: Math.max(0,1-age/JACKPOT_LONG,1-(JACKPOT_EVERY-age)/3) };
     },
     displayLift(person){
       const i=pans.indexOf(person.body.ground);
-      return i<0?0:P((i?1:-1)*inclination*12);
+      return 0;
     },
-    leave() { inspection = lastStamp = null;inclination=0;panTime=0;releasedAt=-Infinity; },
+    leave() { inspection = lastStamp = null; },
     paintSky,
     animateSky,
     animate,

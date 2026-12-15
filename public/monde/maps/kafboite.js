@@ -370,140 +370,6 @@
   // ---------- Ce qui bouge ----------
 
   let lastNow = 0;
-  const partySeen = new WeakMap();
-  const speakerImpact = { at: -99, x: 0, y: 0 };
-  let toastAt = -99;
-  let barSeatsBefore = 0;
-
-  // Face A · le vinyle prend les platines en attendant le premier plan vidéo.
-  // Une image à 24 Hz, immobile en mouvement réduit. Aucun minuteur hors de la salle.
-  let recordFrame;
-  const calmShow = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  function recordShow(ctx, t, crowd) {
-    if (!Maps.desktop || window.WorldScreen?.hasPicture?.()) return;
-    const winter = !!window.WorldNoel?.on();
-    const calm = window.kafMotionReduced ?? calmShow?.matches;
-    const frame = calm ? 0 : Math.floor(t * 24);
-    if (!recordFrame) {
-      const canvas = document.createElement("canvas");
-      canvas.width = 388; canvas.height = 178;
-      recordFrame = { canvas };
-    }
-    const show = recordFrame;
-    if (frame !== show.frame || winter !== show.winter) {
-      show.frame = frame;
-      show.winter = winter;
-      const dancing = !calm && crowd.some(p => p.body?.dance);
-      spinRecord(show.canvas.getContext("2d"), frame / 24, winter, dancing);
-    }
-    ctx.drawImage(show.canvas, SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h);
-  }
-
-  function spinRecord(c, t, winter, dancing) {
-    const ink = "#150937", ice = winter ? "#7dfff2" : "#62ebff";
-    const pink = winter ? "#ff5864" : "#ff53bc", gold = "#ffd45c";
-    const beat = t * TAU * 2, pulse = .5 + .5 * Math.cos(beat);
-    function disc(x, y, r, color) {
-      c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = color; c.fill();
-    }
-    function arc(r, a, b, color, width) {
-      c.beginPath(); c.arc(0, 0, r, a, b);
-      c.lineWidth = width; c.strokeStyle = color; c.stroke();
-    }
-    function slab(x, y, w, h, r, color) {
-      c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill();
-    }
-    c.save(); c.translate(194, 89); c.lineCap = "round";
-    const sky = c.createRadialGradient(0, 0, 35, 0, 0, 205);
-    sky.addColorStop(0, winter ? "#109eae" : "#e335ad");
-    sky.addColorStop(.6, winter ? "#155479" : "#5c21ab");
-    sky.addColorStop(1, "#130e3c");
-    c.fillStyle = sky; c.fillRect(-194, -89, 388, 178);
-    c.save(); c.rotate(.09 * Math.sin(t * .7));
-    c.fillStyle = "#ffffff12";
-    for (let i = 0; i < 22; i++) {
-      c.rotate(TAU / 22); c.beginPath(); c.moveTo(0, 0);
-      c.lineTo(220, -20); c.lineTo(220, 4); c.fill();
-    }
-    c.restore();
-    // Les barres gagnent de l'amplitude lorsqu'un danseur rejoint la piste.
-    for (const side of [-1, 1]) {
-      c.save(); c.scale(side, 1);
-      for (let n = 0; n < 12; n++) {
-        const height = 1 + Math.round((dancing ? 8 : 5) * (.5 + .5 * Math.sin(n * .86 - beat * .5)));
-        for (let k = 0; k < height; k++) {
-          c.fillStyle = k < 2 ? ice : k < 4 ? gold : pink;
-          c.fillRect(83 + 9 * n, 80 - k * 7, 6, 5);
-        }
-      }
-      c.translate(131, -11 + Math.sin(t * 3 + side) * (dancing ? 7 : 3));
-      c.rotate(-.16 + .1 * Math.sin(t * 2));
-      if (winter) {
-        c.strokeStyle = "#fffce7"; c.lineWidth = 3.5;
-        for (let i = 0; i < 6; i++) {
-          c.rotate(TAU / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -26);
-          c.moveTo(-7, -19); c.lineTo(0, -12); c.lineTo(7, -19); c.stroke();
-        }
-        disc(0, 0, 5, gold);
-      } else {
-        const color = side < 0 ? ice : gold;
-        slab(-11, -22, 30, 8, 2, color);
-        for (const x of [-11, 13]) {
-          slab(x, -19, 6, 37, 2, color);
-          c.beginPath(); c.ellipse(x - 4, 17, 10, 7, -.35, 0, TAU); c.fill();
-        }
-      }
-      c.restore();
-    }
-    for (let i = 0; i < 22; i++) {
-      const x = (i % 2 ? 1 : -1) * (82 + i * 31 % 107);
-      const y = (i * 43 + t * (winter ? 20 : 6)) % 180 - 90;
-      const r = 1.4 + Math.sin(t * 3 + i);
-      disc(x, y, r, "#fffceb");
-      if (i % 3 === 0) {
-        c.fillRect(x - .7, y - 3*r, 1.4, 6*r); c.fillRect(x - 3*r, y - .7, 6*r, 1.4);
-      }
-    }
-
-    c.translate(0, (winter ? 9 : 3) + pulse * (dancing ? 6 : 2));
-    c.rotate((dancing ? .17 : .07) * Math.sin(beat / 2));
-    disc(0, 0, 66, ice); disc(0, 0, 63, ink);
-    for (let r = 40; r < 61; r += 5) arc(r, 0, TAU, "#503981", 1.5);
-    c.save(); c.rotate(.88 * t);
-    for (let i = 0; i < 2; i++) {
-      c.rotate(Math.PI);
-      arc(56, .5, 1.04, "#a89bff", 3);
-      arc(52, .47, 1.1, "#888bfe", 1.5);
-      arc(60, 1.21, 1.3, "#ffb9fb", 2);
-    }
-    c.restore();
-    arc(71, -3.2, .06, ink, 15); arc(71, -3.2, .06, gold, 8);
-    arc(73, -2.63, -1.35, "#fff7c0", 3);
-    for (const x of [-69, 69]) {
-      slab(x-13, -17, 26, 47, 11, ink);
-      slab(x-9, -13, 18, 38, 7, pink);
-      slab(x-5, -10, 7, 25, 4, "#ffe4da");
-    }
-    disc(0, 0, 36, pink); disc(0, -3, 33, gold);
-    disc(0, -7, 27, "#ffdf74");
-    slab(-32, -11, 64, 5, 2, ink);
-    for (const x of [-16, 16]) {
-      slab(x - 14, -15, 28, 21, [4,4,10,10], ink);
-      slab(x - 10, -12, 19, 5, 3, ice);
-      slab(x - 10, -4, 11, 3, 2, "#c487ff");
-    }
-    c.beginPath(); c.ellipse(0, 11, 12, 8 + pulse * 3, 0, 0, Math.PI);
-    c.fillStyle = ink; c.fill();
-    c.beginPath(); c.ellipse(0, 15, 7, 3, 0, Math.PI, TAU); c.fillStyle = pink; c.fill();
-    if (winter) {
-      c.rotate(-.22); c.translate(2,-40);
-      c.beginPath(); c.moveTo(-39,0); c.quadraticCurveTo(-7,-65,54,-8);
-      c.lineTo(28,-15); c.lineTo(35,0); c.closePath();
-      c.fillStyle = "#ed2153"; c.fill(); c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
-      slab(-43, -6, 83, 16, 8, "#fff8de"); disc(52, -7, 11, "#fff8de");
-    }
-    c.restore();
-  }
 
   function animate(ctx, t, crowd) {
     const image = salle();
@@ -514,11 +380,9 @@
     const beat = beatAt(now);
     const kick = kickOf(beat);
     const look = sprites();
-    partyMoments(t, crowd);
 
     // La lumière de cette image d'abord (dalles, faisceaux) : tout le reste s'éclaire et s'ombre d'après elle.
     floorState(beat, kick, crowd);
-    crowdBass(ctx, t, crowd);
     aimBeams(t, beat, kick);
     danceFloor(ctx, look);
     spill(ctx, look);
@@ -529,7 +393,6 @@
     fog(ctx, look, t);
     revellers(ctx, t, now, dt, crowd);
     bartender(ctx, image, t, now, dt, crowd);
-    propGags(ctx, t);
     cones(ctx, image, kick);
     candles(ctx, look, t);
     standee(ctx, beat, kick);
@@ -541,7 +404,6 @@
     glints(ctx, look);
     // Rien ne déborde sur la vidéo (sinon elle serait teintée).
     ctx.clearRect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h);
-    recordShow(ctx, t, crowd);
     ticker(ctx, look, t);
     // DJ Kafka, devant le mur et le bandeau : sa tête dépasse au-dessus des platines.
     dj(ctx, image, now, beat, kick);
@@ -581,55 +443,6 @@
       quad.map(([x, y]) => [mx + (x - mx) * 0.9, my + (y - my) * 0.82]).forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
       path.closePath();
       TILES.push({ row, col, path, color: TILE_COLORS[row][col], x1: quad[0][0], x2: quad[1][0], top: quad[0], topRight: quad[1], cx: mx, cy: my, bottom: quad[3], bottomRight: quad[2] });
-    }
-  }
-
-  // Sauter sur un caisson le fait répondre ; deux tabourets occupés déclenchent un toast silencieux.
-  function partyMoments(t, crowd) {
-    if (!Maps.desktop) return;
-    for (const person of crowd) {
-      const body = person.body;
-      const was = partySeen.get(person);
-      if (was && body.landed !== was.landed) {
-        const x = body.x / K, y = body.y / K;
-        const cabinet = [[533, 539], [539, 464], [1025, 539], [1079, 464]]
-          .find(([cx, cy]) => Math.abs(x - cx) < 82 && Math.abs(y - cy) < 34);
-        if (cabinet) Object.assign(speakerImpact, { at: t, x: P(cabinet[0]), y: P(cabinet[1]) });
-      }
-      partySeen.set(person, { landed: body.landed });
-    }
-    const seated = crowd.filter((p) => p.body.sit && STOOLS.some((x) => Math.abs(p.body.x / K - x) < 36)).length;
-    if (seated >= 2 && barSeatsBefore < 2) toastAt = t;
-    barSeatsBefore = seated;
-  }
-
-  function propGags(ctx, t) {
-    if (!Maps.desktop) return;
-    const age = t - speakerImpact.at;
-    if (age >= 0 && age < 0.8) {
-      const k = age / 0.8;
-      ctx.save();
-      outsideScreen(ctx);
-      ctx.globalAlpha = 1 - k;
-      ctx.strokeStyle = "#62d9ff";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(speakerImpact.x, speakerImpact.y, 22 + k * 70, 8 + k * 24, 0, 0, TAU);
-      ctx.stroke();
-      ctx.restore();
-    }
-    const toast = t - toastAt;
-    if (toast >= 0 && toast < 2.2) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, toast * 5, (2.2 - toast) * 2);
-      ctx.font = `700 ${P(20)}px ${SIGN}`;
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#ffd23e";
-      ctx.strokeStyle = "rgba(26,16,34,.9)";
-      ctx.lineWidth = P(5);
-      ctx.strokeText("À LA VÔTRE !", P(1450), P(548) - toast * P(12));
-      ctx.fillText("À LA VÔTRE !", P(1450), P(548) - toast * P(12));
-      ctx.restore();
     }
   }
   // Ce que chaque dalle donne de lumière à cette image (0 éteinte, jusqu'à 0,85 sous les pieds) : tout
@@ -1364,25 +1177,6 @@
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.drawImage(shadow.canvas, x - 45, y - 92, 90, 100);
-    ctx.restore();
-  }
-
-  // Dans l'appli, les basses font courir un halo discret sous les danseurs présents.
-  function crowdBass(ctx, t, crowd) {
-    if (!Maps.desktop) return;
-    const dancers = crowd.filter((p) => Math.abs(p.body.y - FLOOR) < P(42) && p.body.x > P(590) && p.body.x < P(1180));
-    if (!dancers.length) return;
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    for (const [i, p] of dancers.entries()) {
-      const pulse = 0.5 + 0.5 * Math.sin(t * 5.2 + i * 1.7);
-      const r = P(58 + pulse * 18);
-      const glow = ctx.createRadialGradient(p.body.x, p.body.y - P(4), 1, p.body.x, p.body.y - P(4), r);
-      glow.addColorStop(0, `rgba(255, 91, 190, ${0.1 + pulse * 0.08})`);
-      glow.addColorStop(1, "rgba(255, 91, 190, 0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(p.body.x - r, p.body.y - P(4) - r, r * 2, r * 2);
-    }
     ctx.restore();
   }
 

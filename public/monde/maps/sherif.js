@@ -95,12 +95,6 @@
   // Moi, dans la cellule : on y reprend pied en quittant le lit ou le tabouret, et on n'y fait pas de vrai saut.
   let meInCell = false;
   const inCellLane = (x, lane) => inCell(x) && lane <= CELL.front + 1;
-  const salute = window.WorldGestes?.LIST.findIndex((gesture) => gesture.id === "salute") ?? -1;
-  let portraitScene = null;
-  let drawnPose = null;
-  function scenePortrait(person, reader, at) {
-    portraitScene = { person, readerX: reader.body.x, at };
-  }
   // La taille : la perspective de l'illustration (relevée sur le tapis), adoucie tout devant.
   const CURVE = [[696, 0.92], [772, 1.12], [882, 1.42], [960, 1.62], [FRONT, 1.95]];
   const scaleAt = (y) => lerpLine(CURVE, y);
@@ -321,35 +315,6 @@
     ctx.fillRect(-8, -12, 16, 5);
     ctx.fillStyle = "#7a6248";
     for (let i = 0; i < 4; i += 1) ctx.fillRect(-8, -3 + i * 4, i % 2 ? 11 : 16, 1.6);
-    ctx.restore();
-  }
-  function caseFile(ctx, x, y, scale, angle) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    ctx.rotate(angle);
-    ctx.strokeStyle = "#39291e";
-    ctx.lineWidth = 1.65;
-    ctx.lineJoin = "round";
-    ctx.fillStyle = "#c89352";
-    ctx.beginPath();
-    ctx.moveTo(-26, -11);
-    ctx.lineTo(-14, -11);
-    ctx.lineTo(-11, -16);
-    ctx.lineTo(9, -16);
-    ctx.lineTo(13, -11);
-    ctx.lineTo(26, -11);
-    ctx.lineTo(25, 12);
-    ctx.lineTo(-25, 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#f4d8a0";
-    ctx.fillRect(-18, -7, 36, 12);
-    ctx.fillStyle = "#69432c";
-    ctx.font = "bold 7px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("DOSSIER", 0, 2);
     ctx.restore();
   }
   // Le tampon : il monte, il tape, toutes les 1,6 s.
@@ -604,7 +569,7 @@
   }
   const spotAt = (body) => (body.aisle && !body.hop ? spotFor(body.x / K, laneOf(body) / K) : null);
 
-  const fx = { lantern: -99, lamp: -99, bars: -99, barsX: 0, barsPress: -99, coffre: 0, bump: -99, cross: null };
+  const fx = { lantern: -99, lamp: -99, bars: -99, barsX: 0, coffre: 0, bump: -99, cross: null };
 
   function openGate(t) {
     if (!gate.want) sfx("grincement", 1040, 560, 0.8);
@@ -860,13 +825,7 @@
             say(`grille-${person.id}`, x, lane - 130, pick(["La serrure ne ferme pas. Elle n'a jamais fermé.", "Elle s'ouvre. C'est presque vexant.", "Un coup d'épaule. Ça suffit."], person, t), t, { dur: 2.2 });
           } else {
             shakeBars(x, t);
-            const cellmates = window.WorldMaps.desktop ? crowd.filter((p) => p.body.aisle && inCell(p.body.x / K) && Math.abs(laneOf(p.body) / K - lane) < 70).length : 0;
-            if (cellmates > 1) {
-              fx.bars = t;
-              fx.barsX = 1040;
-              say(`cellule-coop-${person.id}`, x, lane - 148, "À plusieurs, ça reste une cellule. Mais ça résonne mieux.", t, { dur: 2.4 });
-            }
-            if (person.isMe && cellmates < 2) say(`barreaux-${person.id}`, x, lane - 130, pick(["Ça tient.", "Innocent ! Enfin, pas tout à fait.", "La grille, c'est plus loin."], person, t), t, { dur: 2 });
+            if (person.isMe) say(`barreaux-${person.id}`, x, lane - 130, pick(["Ça tient.", "Innocent ! Enfin, pas tout à fait.", "La grille, c'est plus loin."], person, t), t, { dur: 2 });
           }
         }
         // ↓ derrière le bureau : le fauteuil.
@@ -909,18 +868,6 @@
   // bord libre s'éloigne, donc rapetisse vers la ligne d'horizon de la pièce.
   const HORIZON = 500;
   function updateGate(crowd, t, dt) {
-    const pressing = window.WorldMaps.desktop && crowd.find((p) => {
-      const b = p.body;
-      const x = b.x / K;
-      const lane = laneOf(b) / K;
-      return b.aisle && Math.abs(x - 1040) < 150 && lane > CELL.front - 4 && lane < lerpLine(BACK, x) + 2
-        && (x < 1040 ? b.k & KEY.right : b.k & KEY.left);
-    });
-    if (pressing && gate.open < 0.18 && t - fx.barsPress > 0.8) {
-      fx.barsPress = fx.bars = t;
-      fx.barsX = 1040;
-      sfx("clink", 1040, 560, 0.3);
-    }
     const blocked = crowd.some((p) => {
       const x = p.body.x / K;
       const lane = laneOf(p.body) / K;
@@ -1214,8 +1161,7 @@
   let scene = [];
   const add = (lane, x1, y1, x2, y2, paint) => scene.push({ lane, x1, y1, x2, y2, paint });
   const touches = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
-  function addCast(now, t) {
-    const filing = t - (portraitScene?.at ?? -Infinity);
+  function addCast(now) {
     for (const w of cast) {
       const half = 70 * w.s;
       add(w.lane, w.x - half, w.y - (topOf(w.n.person) + 34) * w.s / K, w.x + half, w.y + 6, (ctx) => {
@@ -1227,11 +1173,6 @@
           star(ctx, P(w.x) + w.d * (w.seated ? 2 : 4) * w.s, P(w.y) - 16 * w.s, w.s);
           if (w.seated && !w.asleep && w.act?.kind === "lire") journal(ctx, P(w.x) + w.d * 17 * w.s, P(w.y) - 34 * w.s, w.s, Math.floor(w.since / 6) % 2);
           if (w.seated && !w.asleep && w.act?.kind === "tampon") stamp(ctx, P(w.x) + w.d * 20 * w.s, P(w.y) - 22 * w.s, w.s, w.since);
-          if (filing > 2.1 && filing < 4.9) {
-            const turn = smooth(2.85, 3.9, filing);
-            const lower = smooth(4.05, 4.9, filing);
-            caseFile(ctx, P(w.x) + w.d * (23 + lower * 11) * w.s, P(w.y) - (42 - lower * 28) * w.s, .88 * w.s, -.14 + Math.PI * turn);
-          }
         }
         if (w.asleep) snores(ctx, P(w.x), head, w.s * 0.8, now);
       });
@@ -1250,29 +1191,9 @@
       .sort((a, b) => a.figure.lane - b.figure.lane || a.person.body.y - b.person.body.y || (a.person.isMe ? 1 : 0) - (b.person.isMe ? 1 : 0));
     drawn = sorted.map((entry) => entry.figure);
     crowd.splice(0, crowd.length, ...sorted.map((entry) => entry.person));
-    const posed = portraitScene?.person;
-    const index = crowd.indexOf(posed);
-    const age = lastT - (portraitScene?.at ?? -Infinity);
-    const duration = window.WorldGestes?.LIST[salute]?.ms ?? 0;
-    const elapsed = (age - 0.18) * 1000;
-    const now = performance.now();
-    if (index >= 0 && elapsed >= 0 && elapsed < duration) {
-      const { body, anim, gesture } = posed;
-      if (body.aisle && !body.hop && inCellLane(body.x / K, laneOf(body) / K)
-        && Math.abs(body.vx) < 44 && Math.abs(body.vy) < 44 && !(gesture?.until > now)) {
-        drawnPose = { index, person: posed, gesture, turn: anim.turn };
-        anim.turn = portraitScene.readerX < body.x ? -1 : 1;
-        posed.gesture = { g: salute, at: now - elapsed, until: now + duration - elapsed };
-      }
-    }
     return crowd;
   }
   function afterPerson(ctx, order) {
-    if (drawnPose?.index === order) {
-      drawnPose.person.gesture = drawnPose.gesture;
-      drawnPose.person.anim.turn = drawnPose.turn;
-      drawnPose = null;
-    }
     const lane = drawn[order]?.lane;
     if (lane === undefined) return;
     const next = drawn[order + 1]?.lane ?? Infinity;
@@ -1350,12 +1271,7 @@
     }
     for (const w of cast) if (!w.seated && !behindDesk(w.x, w.lane)) shadow(ctx, w.x, w.lane, w.s, from);
     scene = [];
-    addCast(now, t);
-    const filed = t - (portraitScene?.at ?? -Infinity);
-    if (filed >= 4.9 && filed < 8) {
-      add(DESK.y2 + 0.1, 494, 643, 573, 680, (c) => caseFile(c, P(535), P(661), .85, Math.PI - .08));
-    }
-    if (filed >= 8) portraitScene = null;
+    addCast(now);
     // La grille : devant la cellule, fermée ; ouverte, elle est rabattue au fond, derrière qui entre.
     add(gate.open > 0.5 ? 702 : BARS_LANE, 932, 355, 1144, 758, (c) => drawGate(c, t));
     add(900, 945, 88, 1068, 298, (c) => drawLantern(c, t));
@@ -1536,7 +1452,6 @@
 
   Maps.define({
     id: "sherif",
-    scenePortrait,
     name: "Le Bureau du shérif",
     indoor: true,
     art: {
