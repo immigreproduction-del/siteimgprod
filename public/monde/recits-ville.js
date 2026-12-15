@@ -10,8 +10,8 @@
     const {t,act,changed,age,actor,mark,quiet}=f;
     const {smallFox,smooth,loop,local,oval,halo,dot,line,ink,cream,winter,light}=a;
     for(const {p,b,x,y,old,still} of changed){
-      if(still>2&&x>480&&x<815&&abs(y-524)<20&&b.ground)act(p,9);
-      if(old.bounce!==b.bounced&&x>345&&x<500&&y>370&&y<495){
+      if(still>2&&b.ground&&(f.map.sceneLog?.(b.ground)??(x>480&&x<815&&abs(y-524)<20)))act(p,9);
+      if(old.bounce!==b.bounced&&(f.map.sceneMushroom?.(x,y)??(x>345&&x<500&&y>370&&y<495))){
         if(age("bond")<3&&actor("bond")!==p)act(p,3,actor("bond"));
         mark("bond",p);
       }
@@ -89,6 +89,14 @@
       const lean=down*(1-flight),reach=lean*(.5+.5*sin(mt*4));
       smallFox(x+24*lean,deck-14+38*lean,1,1,0);
       line(x+35*lean,deck+7*lean,x+44*lean,deck+(19+20*reach)*lean,6,"#ffa355");
+      if(lean>.7){
+        // Le reflet est découpé en bandes à la surface du ruisseau.
+        c.save();c.beginPath();
+        for(let i=0;i<8;i++)c.rect(x-31,558+i*4,107,3);
+        c.clip();c.globalAlpha*=.47*lean;
+        c.translate(x+24+sin(mt*4)*3,558);c.scale(1,-.69);
+        smallFox(0,0,1,1,0);c.restore();
+      }
       if(reach>.65)oval(x+44,558,8+14*reach,4,null,1.8,"#a6efff");
     }
     if(a.quality){
@@ -104,8 +112,9 @@
     }
     // Les branches plient en réponse aux sauts sur les champignons.
     for(const [px,py,dir] of [[387,344,-1],[798,408,1]]){
-      const beat=loop(mt+(dir<0?0:1),8);
-      const hit=quiet?0:Math.max(1-smooth(age("bond")/1.5),1-smooth(beat/1.5));
+      const delay=dir<0?0:.63,beat=loop(mt-delay,8);
+      const bond=age("bond")-delay;
+      const hit=quiet?0:Math.max(bond<0?0:1-smooth(bond/1.5),1-smooth(beat/1.5));
       local(px,py,dir*.14+hit*.3*sin(mt*9),1,()=>{
         for(let j=-1;j<=1;j++){
           oval(j*10,-5-abs(j)*3,14,6,winter?"#dceeff":"#83bd42",1.3,ink,j*.66);
@@ -144,7 +153,7 @@
     const accent=winter?"#157e72":"#853ba9";
     const night=a.light<.5;
     // Le même animal dort sur la mezzanine et se réveille dans la projection.
-    const awake=curtain||reveal>0;
+    const awake=reveal>0||duo;
     if(awake||!f.near(970,177,101,44).length)local(awake?822:971,awake?481:177,-.06,awake?.48:.96,()=>{
       a.shadow(0,0,50);
       oval(5,-16,41,20,"#c0a3de",2.5);
@@ -198,7 +207,9 @@
             oval(d*30,-18,8,19,ink,0,ink,d*(.85+.36*sin(mt*5)));
           }
         });c.restore();
-        // Les spectateurs assis en bas du rideau gardent leur orientation.
+      }
+      // Quand le rideau s'ouvre en duo, les ombres restent sur le rebord.
+      if(projection&&(curtain||duo)){
         const seats=f.people.filter(p=>p.body.sit).sort((p,q)=>p.body.x-q.body.x).slice(0,5);
         for(const [i,p] of seats.entries())local(38*(i-(seats.length-1)/2),103,0,1,()=>{
           oval(0,-8,17,11,ink);dot(0,-26,13,ink);
@@ -234,9 +245,9 @@
     // La chaussette se pose sur la benne, remonte à la fenêtre au premier saut
     // et revient sur le fil au second. Le pigeon l'emporte derrière l'antenne.
     const lift=pair?clamp(v*1.6):v,pluck=pair?clamp((v-.7)/.3):0;
-    const x=pair?145+453*a.smooth(lift)-280*pluck:gust?145+116*sin(v*PI):598-453*a.smooth(v);
+    const x=pair?145+453*a.smooth(lift)-280*pluck:gust?145+105*sin(v*PI):598-453*a.smooth(v);
     const y=pair?518-171*lift-167*sin(lift*PI)-239*pluck:
-      gust?518-164*sin(PI*v):347+171*a.smooth(v)-273*sin(PI*v);
+      gust?518-164*sin(PI*v):347+171*a.smooth(v)-307*sin(PI*v);
     // Le toit bleu porte l'essoreuse à vent. Le tambour et ses pales
     // partagent le même axe, même après un atterrissage sur la tôle.
     local(517,299,0,1,()=>{
@@ -315,9 +326,16 @@
     const mt=quiet?0:t,hurry=phase<6,turn=age("solo")<5,u=loop(mt/19);
     const walk=166+866*(.5-.5*cos(u*PI*2));
     const chase=dash(dir===1?401:996,dir===1?1032:224,phase/5);
-    const x=quiet?859:turn?dash(1032,778,age("solo")/2):hurry?chase:walk;
+    const current=hurry?chase:walk;
+    if(turn&&f.d.bell!==t-age("solo")){
+      f.d.bell=t-age("solo");f.d.start=f.d.lastX??current;
+    }
+    const returnTrip=age("solo")<2?dash(f.d.start,778,age("solo")/2):dash(778,current,(age("solo")-3.5)/1.5);
+    const x=quiet?859:turn?returnTrip:current;
+    f.d.lastX=x;
     const open=quiet?.52:.5+.5*cos(mt*5);
-    runner(x,539,.98,turn?-1:hurry?dir:u>.5?-1:1,cyan,()=>{
+    const facing=turn?(age("solo")<3.5?Math.sign(778-f.d.start)||1:Math.sign(current-778)||1):hurry?dir:u>.5?-1:1;
+    runner(x,539,.98,facing,cyan,()=>{
       local(-37,-2,.12*sin(mt*10),.83,()=>{
         local(-23,-24,-open*.93,1,()=>{
           path("M0 0V-8H47V0Z",winter?rose:"#b96e3e",2);
@@ -330,10 +348,10 @@
         }else a.envelope(0,-22-open*10,.18,.65);
         suitcase(0,0,0,1);
       });
-    },quiet||turn&&age("solo")>2||hurry&&phase>5?0:1);
+    },quiet||turn&&age("solo")>2&&age("solo")<3.5||hurry&&phase>5?0:1);
     // Le chapeau attend devant le Photomaton et saute sur la tête du voyageur.
     const grab=turn&&!quiet?clamp((age("solo")-1.6)/.7):0;
-    cap(772-6*grab,525-33*grab-43*sin(PI*grab),-.18+.32*grab,.78);
+    cap(772+(x-772)*grab,525-33*grab-43*sin(PI*grab),-.18+.32*grab,.78);
     if(age("duo")<5||turn&&age("solo")>2)local(751,373,-.14,.91,()=>{
       path("M-39-26H39V35H-39Z",cream);path("M-33-20H33V22H-33Z","#675279",0);
       if(age("duo")<5){
@@ -446,7 +464,7 @@
       if(k===1)delete d.pauseAt;
     }
     const at=quiet?0:t-(d.delay||0);
-    const center=winter?575:676,reach=winter?119:217;
+    const center=winter?566:676,reach=winter?98:217;
     const x=center+reach*sin(at*.38),dir=cos(at*.38)>0?1:-1;
     const pace=quiet||k<1?0:abs(cos(at*.38));
     // Le poète reste une demi-seconde en retard, y compris au demi-tour.

@@ -1068,6 +1068,9 @@
 
   Maps.define({
     id: "foret",
+    sceneLog: ground => LOG_SEATS.includes(ground),
+    sceneMushroom: (x,y) => MUSHROOMS.some(({surface}) =>
+      x>surface.x1-12&&x<surface.x2+12&&Math.abs(y-surface.y1)<30),
     name: "La Forêt",
     spawn: { x: 960, y: gy(960) - 2 },
     surfaces,
