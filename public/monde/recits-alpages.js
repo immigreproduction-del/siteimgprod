@@ -155,6 +155,156 @@
     });
   }
 
+  function raceArch(f,a,floor){
+    const t=sceneTime(f), shell=a.winter?"#00746b":"#1955a1";
+    const x=820,y=floor(x);
+    a.local(x,y,0,1,()=>{
+      const lift=f.age("solo")<5||f.age("duo")<6;
+      for(const side of [-1,1]){
+        const end=floor(x+side*96)-y;
+        a.shadow(side*96,end,35);
+        a.local(side*96,end,0,1,()=>{
+          const top=-127-end;
+          a.line(0,0,0,top,37);
+          a.line(0,0,0,top,31,shell);
+          for(let j=0;j<4;j++)a.line(0,-14+j*(top+27)/3,0,-13+j*(top+27)/3,29,j%2?a.cream:"#ed3c58");
+          a.line(-8,-6,-8,top,4,"#ffffff78");
+          a.oval(0,0,27,6,"#dff6ff",1.3);
+        });
+      }
+      a.path("M-113-127Q-113-167-69-167H69Q113-167 113-127V-115H80Q80-129 66-129H-66Q-80-129-80-115H-113Z",shell,3);
+      a.path("M-110-145Q-103-167-71-167H68Q102-167 110-145L88-154H-87Z","#edfaff",1.7);
+      for(let j=-5;j<=5;j++){
+        for(let row=0;row<2;row++)a.local(j*13,-151+row*11,0,1,()=>{
+          a.path("M-6.5-5.5H6.5V5.5H-6.5Z",(j+row)%2?a.ink:"#fffefe",0);
+        });
+      }
+      a.dot(0,-153,29,"#c41e48",3);
+      if(a.winter)snowCrystal(a,0,-153,22,0);
+      else a.path("M-17-166H17Q17-145 5-143V-138H13V-133H-13V-138H-5V-143Q-17-145-17-166Z",a.gold,1.8);
+      for(const side of [-1,1]){
+        a.line(side*98,-154,side*98,-224,4);
+        a.local(side*98,-224,.09*sin(t*3),1,()=>{
+          a.c.scale(side,1);
+          a.path("M0 0Q24-6 55 5L39 16 54 29Q30 19 0 25Z",a.winter?"#df2857":"#ff8b21",2.5);
+          a.path("M2 5L37 10 2 15Z",a.cream,0);
+        });
+        for(let j=0;j<3;j++){
+          const color=lift?"#3cffbb":j===Math.floor(t*2)%3?a.gold:"#cf284a";
+          a.dot(side*97,-148+j*13,5.8,color,1.8);
+        }
+      }
+    });
+  }
+
+  function iceSerpent(f,a){
+    const t=sceneTime(f), teal=a.winter?"#6359b5":"#087d8d", belly=a.winter?"#95ffed":"#ffdf8a";
+    // Le dos replonge en trois vagues devant la cascade, loin des lignes de pêche.
+    a.local(288+19*sin(.8*t),558,0,1,()=>{
+      for(let j=0;j<3;j++){
+        const x=44-58*j,height=24+13*sin(1.7*t-j);
+        a.oval(x,2,47,10,"#5cc3ee99",2,"#ccfcff");
+        a.local(x,0,0,1,()=>{
+          a.c.scale(1,height/33);
+          a.path("M-34-4Q-4-70 35-5Q3 6-34-4Z",teal,2.4);
+          a.path("M-15-26L-8-44 4-33 13-38 18-21Z",belly,2);
+          a.path("M-30-4Q0-12 30-4Q1 8-30-4Z","#c0ebff",1.4);
+        });
+      }
+      a.local(82,-3,.045*sin(t*2),1,()=>{
+        a.path("M-28 1C-54-43-13-69-28-102L4-110C42-49-12-52 18-1Z",teal,3.8);
+        a.path("M2-93Q19-75 7-51Q-2-26 17-2L3-3Q-16-29-4-56Q7-71-5-88Z",belly,1.5);
+        a.local(-15,-109,cos(t*.8)*.1,1,()=>{
+          a.path("M-30-5Q-71-31-54 4L-29 21M-29-22Q-42-66-14-36L-7-22",belly,3);
+          a.oval(0,0,42,38,teal,3.5);
+          a.oval(23,14,39,23,belly,3);
+          for(const d of [5,28]){
+            a.oval(d,-9,10,14,"#feffff",2);
+            a.oval(d+4,-8+3*sin(t*.7),4,7,a.ink);
+            a.dot(d+2,-12,1.6,"white");
+            a.dot(d+21,10,2.5,a.ink);
+          }
+          a.path("M-2 17Q10 35 45 21",null,2.5);
+          a.oval(-19,12,9,5,"#fc7089");
+          if(a.winter)a.hat(-5,-36,1.74,"#d53157");
+          else a.path("M-27-31L-30-56-14-46-5-63 7-46 23-58 20-30Z","#ffc64c",2.4);
+          for(let i=0;i<5;i++){
+            const phase=a.loop(t*.38+i*.2);
+            const bx=56+41*phase+10*sin(phase*6+i),by=-147*phase;
+            a.oval(bx,by,4+10*phase,4+10*phase,"#84fdff44",1.8,"#effaff");
+            if(a.winter)snowCrystal(a,bx,by,3+6*phase,phase*2);
+            else a.dot(bx-3,by-3,2.2,"white");
+          }
+        });
+        a.oval(-5,1,40,6,"#c1f3ff",1.6);
+      });
+    });
+  }
+
+  function cloudWhale(f,a){
+    const t=sceneTime(f), night=a.winter;
+    const x=164+27*sin(t*.19),y=254+16*sin(t*.53);
+    a.local(x,y,.056*sin(t*.64),.91,()=>{
+      a.local(-95,-4,.19*cos(t*1.1),1,()=>{
+        a.path("M22 8Q-12 1-33-10Q-61-23-54-61Q-24-58-20-32Q-16-68 23-68Q29-42-3-24L27-12Z",night?"#50d5be":"#7c64c4",3);
+        a.path("M-52-54L-30-29M-9-33L16-60",null,3,"#a4efff");
+      });
+      a.path("M-113-21Q-61 7-40-26C9-107 128-79 132 0C135 71-2 80-69 24Q-89 7-113-7Z",enamel(a,-76,53,night?"#4ce6db":"#67d9ff",night?"#3958b9":"#6355bd"),3.8);
+      a.path("M-75 19Q8 51 130 4Q116 76 8 56Q-30 52-75 19Z","#fff2d6",2.5);
+      for(let i=0;i<6;i++)a.line(5+i*16,36-i*2,15+i*16,55-i*i*.6,2,"#cc91aa");
+      a.oval(81,-13,15,20,"#fffaf6",2.5);
+      a.oval(87,-10,8,12,a.ink);a.dot(89,-16,3,"white");
+      a.oval(59,5,12,6,"#f99cb3");
+      a.path("M100 8Q111 17 130 3",null,2.4);
+      a.local(-12,10,.21*sin(t*1.5),1,()=>{
+        a.path("M20-2Q1 49-60 39Q-58 18-21 1Z",night?"#438cbe":"#5e69bc",2.2);
+        a.path("M6 17Q-14 40-57 37",null,3,"#91e4f8");
+      });
+      for(let i=0;i<5;i++)a.gleam(-45+21*i,-11-30*sin(i*.58),5+2*cos(t+i));
+      if(night){
+        a.hat(47,-67,1.9,"#f3385d");
+        for(let i=0;i<8;i++){
+          const phase=a.loop(.15*t+i/8);
+          snowCrystal(a,-48-105*phase,31+44*phase+10*cos(i),7+3*sin(i),phase*PI);
+        }
+      }
+      for(let i=0;i<9;i++){
+        const phase=a.loop(t*.48+i/9);
+        const dx=(i%2?1:-1)*phase*58;
+        const dy=-56-74*sin(phase*PI);
+        a.oval(12+dx,dy,3+2*phase,7,night?"#ffd465":"#b3fbff",1.4,"#515594",phase*(i%2?1:-1));
+      }
+    });
+  }
+
+  function glider(f,a){
+    const t=sceneTime(f),winter=a.winter;
+    a.local(1012+66*sin(t*.23),220+18*cos(t*.62),.13*sin(t*.65),.9,()=>{
+      for(const d of [-1,1]){
+        for(let j=0;j<3;j++)a.line((132-41*j)*d,-31-j*21,d*17,46,1.8,"#442947");
+      }
+      a.path("M-145-24Q-130-132 0-129Q130-132 145-24L132-11Q0-88-132-11Z",winter?"#c11e42":"#182e77",4);
+      for(let j=-5;j<=5;j++){
+        const u=j/5,top=-128+66*u*u;
+        a.local(25*j,top,.32*u,1,()=>{
+          a.c.scale(1,1-.36*u*u);
+          a.path("M-13 6Q0-4 13 6L12 77Q2 68-11 77Z",j%2?(winter?"#ed4054":"#1baec1"):(winter?"#fff1c8":"#ffbc38"),1.7);
+          a.path("M-8 12H7",null,4,"#ffffff82");
+        });
+      }
+      if(winter)snowCrystal(a,0,-87,23,t*.26);
+      else a.path("M-29-90L0-69 31-90 0-80Z","#fffcdb",1.7);
+      a.local(0,75,-.1*sin(t),1,()=>{
+        a.runner(0,0,1.15,1,winter?a.rose:a.cyan,null,0);
+        for(const d of [-1,1]){
+          a.line(0,1,51*d,6,6,a.ink);
+          a.line(0,0,48*d,5,3,a.gold);
+        }
+        a.path("M-20-19Q-59-7-89-37L-77-17-95-15Q-71-4-21-9Z",winter?"#2bb789":"#ed4b54",2);
+      });
+    });
+  }
+
   function travelPennants(f,a){
     const {t,g,dir}=ridgeWind(f,510,290);
     // Ligne de fanions entre la gare aval et le kiosque, au-dessus du quai.
@@ -555,6 +705,7 @@
         if(!f.quiet)f.d.print=(q?[v.p,q]:[v.p]).map(p=>({p,img:portrait(p)}));
       }
     }
+    glider(f,a);
     portraitStand(f,a);
     if(f.quiet)return;
     const age=f.age("solo");
@@ -653,6 +804,7 @@
     }
     const floor=x=>f.map.sceneFloor?.(x)??300+x*.35;
     const {g:windG,dir}=ridgeWind(f,550,350);
+    raceArch(f,a,floor);
     snowTunnel(f,a,floor);
     if(f.quiet)return;
     const duoAge=f.age("duo"),u=f.age("solo"),x=182+742*(duoAge<6?duoAge/6:a.loop(f.t/12));
@@ -687,6 +839,7 @@
       if(dirs.get(v.p)===-dir&&f.act(v.p,4))f.d.follow=v.x;
       dirs.set(v.p,dir);
     }
+    iceSerpent(f,a);
     thawWindow(f,a);
     if(f.quiet)return;
     const u=f.age("solo"),v=f.age("duo"),target=f.actor("solo")?.body;
@@ -723,6 +876,7 @@
       f.d.pose=v.gesture;
       f.mark("salut",v.p);
     }
+    cloudWhale(f,a);
     oppositeExpedition(f,a);
     if(f.d.postcard&&(f.quiet||f.age("duo")>1.8)){
       if(f.age("duo")<7)window.KafAlpages?.queue("sommet",f.d.postcard.pair,f.me,a.winter,f.d.postcard.poses);
