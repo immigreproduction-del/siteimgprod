@@ -594,7 +594,7 @@
     const birds=duet?age("duo")-1.55:Math.min(ageWave-1.2,loop(t-9,31));
     for(let j=0;j<4;j++){
       const v=sin(PI*clamp((birds-j*.16)/4.5));
-      local(223+180*v+j*28,267+j*2-319*v+v*14*sin(j+v*6),-.4*v,1-v*.5,()=>
+      local(223+180*v+j*28,267+j*2-319*v+v*14*sin(j+v*6),-.4*v,1-v*.5,()=>{
         line(-7,1,-13,-3,3,ink);oval(0,0,9,5,cream,1.6);
         oval(-3,-2-6*v,7,4,cyan,1.3,ink,.3+v*sin(t*15+j));
         dot(6,-5,5,cream,1.4);dot(8,-6,1.4,ink);line(11,-4,14,-4,2,gold);
