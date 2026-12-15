@@ -5,6 +5,96 @@
   const {register}=KafRecits;
   const {sin,cos,abs,PI}=Math;
   const clamp=x=>Math.max(0,Math.min(1,x));
+  function breakers(f,a){
+    const t=f.quiet?0:f.elapsed, w=a.winter;
+    const foam=w?"#e1f9ff":"#e0ffec", crest=w?"#8daedb":"#45c5ab", depth=w?"#365f9f":"#208797";
+    a.local(944,509+3*sin(t*1.1),-.018*sin(t*1.1),1,()=>{
+      a.path("M-113 19C-60 12-51-17-23-50C0-80 32-87 60-72C91-56 77-24 58-19C71-44 44-50 26-35C6-18 17 2 45 12Q70 22 107 11Q88 41 22 43Q-72 47-113 19Z",depth,2,"#235e8b");
+      a.path("M-102 21C-52 15-49-32-16-60C17-92 59-87 75-62C84-46 75-26 58-19C72-44 40-53 21-33C-2-9-24 32-102 21Z",crest,0);
+      a.path("M-61 7C-29-12-29-57 13-72Q49-89 73-64Q85-49 70-32Q73-57 47-61Q15-67-11-34Q-27-13-61 7Z",foam,0);
+      a.path("M-47 20C-24 9-14-14-7-25M69 4Q48 0 42-19M33 25Q59 35 87 23M-14 31Q6 36 28 35",null,2.1,foam);
+      a.path("M-110 25Q-83 43-59 35Q-50 31-37 34M44 12Q61 24 106 11",null,3.8,foam);
+      for(const [x,y,r,p] of [[81,-67,4,.2],[67,-91,3,1],[43,-97,4,2],[96,-80,2.5,2.7],[101,-44,3.5,4],[110,-22,2,5],[-95,12,4,6]])a.dot(x+3*sin(t*2+p),y+5*sin(t*1.6+p),r,foam);
+    });
+    for(const [x,y,s] of [[372,529,.68],[534,550,.78],[838,554,.77],[1027,561,.52]]){
+      a.local(x+5*sin(t*.8+x),y+3*cos(t*1.4+x),0,s,()=>{
+        a.path("M-78 3Q-58-6-40-2Q-22 3-10-3Q11-13 34-4Q50 2 76-5Q61 9 38 8Q16 3 0 11Q-16 17-44 9Q-57 6-78 3Z",foam+"af",0);
+        a.path("M-50 16Q-34 19-24 16M28 17Q48 20 57 16",null,1.9,foam);
+      });
+    }
+  }
+
+  function lotusBasin(f,a){
+    const t=f.quiet?0:f.elapsed,w=a.winter;
+    const foam=w?"#dbfaff":"#e2ffd8", water=w?"#96d4fd":"#49d8bd";
+    a.local(1049,464,.027*sin(t*1.8),1,()=>{
+      a.path("M-21-46Q4-50 27-43Q22-27 4-14Q-9-3-15 18Q-22 42-57 65Q-78 77-104 74Q-68 57-58 24Q-43-10-21-46Z",w?"#528cbd":"#319f9b",2,water);
+      a.path("M-13-45Q-20-23-35-6Q-47 14-50 29Q-57 52-78 66M13-43Q4-23-13-8Q-28 1-30 20Q-36 37-54 52",null,4,foam);
+      a.path("M-53 65Q-85 83-121 71M-67 81Q-104 95-134 84M-20-46Q7-51 28-43",null,3,foam);
+      for(const [x,y,r] of [[-85,64,5],[-106,55,3],[-112,71,2.3],[-50,57,3],[-59,43,2]])a.dot(x,y+5*sin(t*3+x),r,foam);
+    });
+    for(const [x,y,s,tilt] of [[558,552,.77,-.12],[654,583,1.12,-.09],[798,573,.88,.14],[895,548,.62,-.13]]){
+      a.local(x,y+3*sin(t*1.65+x),tilt+.044*sin(t*1.45+x),s,()=>{
+        a.oval(-2,9,47,10,null,2,foam+"9a");
+        a.path("M17 1Q36-17 58-5Q76 3 55 11Q31 20 11 12L37 5Z",w?"#72bfc7":"#62aa72",2);
+        a.path("M-50 5Q-67-11-36-14Q-6-15 3 3Q-12 17-36 13L-23 4Z",w?"#65aca9":"#498451",2);
+        a.path("M-3 5Q-29-1-36-24Q-16-30-5-14Q-19-33-3-49Q15-45 12-23Q23-39 41-33Q42-13 23-5Q44-14 49 1Q29 19 1 11Z",w?"#897fc6":"#d8649f",2);
+        a.path("M-3 8Q-37 3-46-13Q-19-14-8-4Q-14-18-1-32Q12-26 15-7Q27-14 40-7Q28 9 5 12Z",w?"#b5dcff":"#ff9bb9",1.3);
+        a.path("M-7 6Q-17-9-6-14Q4-7 4 2Q5-14 17-14Q22-3 7 9Z",w?"#f2faff":"#fff0c1",1.2);
+        a.dot(4,4,3.8,a.gold);
+      });
+    }
+  }
+
+  function camel(a,x,y,scale,phase,moving){
+    const w=a.winter;
+    a.local(x,y,0,scale,()=>{
+      a.oval(-3,4,61,6,w?"#2d294b85":"#73423858");
+      for(const [lx,ly,angle] of [[-43,-46,.25],[-29,-42,-.22],[24,-43,-.22],[39,-50,.2]]){
+        a.local(lx,ly,angle+(moving?.15*sin(phase+lx):0),1,()=>{
+          a.path("M-7 0H7L5 22 2 44H11L10 50H-5L-5 25Z",w?"#987e96":"#b77b50",2);
+        });
+      }
+      a.path("M-57-52Q-60-80-41-88Q-25-103-8-85Q4-109 24-89Q37-73 47-71Q49-91 62-116Q69-127 89-122L106-112Q108-101 96-98L79-106Q67-81 64-58Q55-37 25-35H-23Q-47-35-57-52Z",w?"#bea3a8":"#cc9561",2.5);
+      a.path("M-56-63Q-68-57-67-44L-72-40M75-119L71-132Q80-135 84-122M91-117L92-126Q100-126 99-117",w?"#9b7895":"#a46748",2.2);
+      a.path("M-51-63Q-44-44-21-42Q0-34 25-43Q46-45 56-55",null,2,w?"#746383":"#9d624c");
+      a.path("M-41-82Q-15-72 28-83L36-50Q1-38-37-52Z",w?"#2c7471":"#913e67",2.2);
+      a.path("M-41-76Q-6-64 29-78M-37-57Q-1-46 34-55",null,2.1,a.gold);
+      a.path("M-23-65-13-71-3-63-13-55ZM5-63 15-71 25-63 15-55Z",w?"#d96764":"#ffb96e",1.1);
+      a.path("M-27-80L-26-96Q-8-103 15-96L23-81Z",w?"#ad4f5c":"#a46749",1.9);
+      a.path("M-22-91H16M-7-97V-81",null,2.4,a.gold);
+      a.path("M82-107Q94-103 98-106M64-88Q76-83 82-105",null,1.8,w?"#efb164":"#76444e");
+      a.dot(89,-114,2.5,a.ink);
+      if(w){
+        a.path("M56-93Q66-87 72-92L70-84Q61-80 54-85L49-67 43-68 48-86Z","#bc555c",1.55);
+        a.dot(68,-82,3.7,a.gold);a.halo(68,-82,15,"#ffca7b91");
+      }
+    });
+  }
+
+  function ergArrival(f,a){
+    const t=f.quiet?0:f.elapsed;
+    const floor=x=>f.map.sceneFloor?.(x)??548;
+    for(const [x,s,p] of [[570,.68,2],[438,.9,1],[299,1,0]]){
+      const X=x+(f.quiet?0:11*sin(t*.36-p*.23));
+      camel(a,X,floor(X)-3,s,t*2+p,!f.quiet);
+    }
+  }
+
+  function sandRibbons(f,a){
+    const w=a.winter,t=f.quiet?0:f.elapsed;
+    const colors=w?["#aa8dd58a","#e3aed672","#fff2bf88"]:["#e1774578","#fbb351a8","#fff09cba"];
+    a.local(675,370+5*sin(t*.75),.03*sin(t*.43),1,()=>{
+      a.path("M-553 26Q-426-44-307-19Q-157 16-53-36C107-111 223-153 393-113Q470-95 581-112Q512-70 391-88C222-114 128-58 7-6Q-130 55-299 10Q-426-22-553 26Z",colors[0],0);
+      a.path("M-454-1Q-367-34-272-7Q-149 27-56-22C112-109 209-135 373-107Q446-95 531-100Q451-83 371-93C212-114 122-71-34-8Q-159 43-277 4Q-372-26-454-1Z",colors[1],0);
+      a.path("M-236 2Q-142 28-41-20Q65-71 127-87M193-103Q267-126 363-104M415-94Q466-87 510-94",null,2.2,colors[2]);
+    });
+    const dust=[[580,326],[616,312],[650,300],[710,279],[765,264],[838,256],[870,257],[919,268],[983,279],[1075,267]];
+    for(const [i,[x,y]] of dust.entries()){
+      const X=x+11*sin(t*.62+i),Y=y+8*sin(t*1.3+i);
+      a.oval(X,Y,7+i%3*3,1.45,colors[2],0,a.ink,-.22);
+    }
+  }
   function snack(a,x,y,r,s){
     a.local(x,y,r,s,()=>{
       a.path("M-20-10Q-27-30 3-29Q28-28 18-9Z","#ffc267");
@@ -53,6 +143,7 @@
     });
   }
   register("plage","Le vol du déjeuner","Plonge sous la mouette, près des poissons à gauche du toboggan.","Un ami peut rebondir sur le tremplin pendant que la pieuvre sort de l’eau.",(f,a)=>{
+    breakers(f,a);
     const {t,age,act}=f,u=a.loop(t/14);
     for(const v of f.changed){
       if(v.b.swim&&abs(v.x-603)<103&&(v.dive||v.down)&&u>.32&&u<.91)act(v.p,4);
@@ -176,6 +267,7 @@
   }
 
   register("oasis","Le mirage affamé","Entre dans le bassin entre les palmiers et plonge sous le reflet.","Nagez l’un vers l’autre sous les palmes.",(f,a)=>{
+    lotusBasin(f,a);
     for(const v of f.changed){
       if(!v.b.swim||v.x<493||v.x>930)continue;
       if(v.dive||v.down)f.act(v.p,3);
@@ -260,6 +352,7 @@
   }
 
   register("erg","La caravane minuscule","Cours vers la boule du scarabée ou regarde-la monter de loin.","Encadrez la boule sur les deux versants pour faire monter le scarabée.",(f,a)=>{
+    ergArrival(f,a);
     const {t,map,age}=f;
     const ridge=map.sceneRidge;
     const floor=X=>ridge?.heightAt(X)??map.sceneFloor?.(X)??544;
@@ -405,6 +498,7 @@
   }
 
   register("sahara","Le panneau qui voyage","Remonte le vent sur la dune, vers la droite.","Rejoignez ensemble la pancarte qui glisse dans le sable.",(f,a)=>{
+    sandRibbons(f,a);
     const {map,t,age}=f,floor=X=>map.sceneFloor?.(X)??525;
     const gust=map.weather?.(t).gust;
     const x=f.quiet?973:gust===undefined?973+98*sin(t*.27):1050-135*gust;
