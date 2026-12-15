@@ -21,6 +21,140 @@
     return {t,g:Math.round(gust*32)/32,dir:local==null?-1:Math.sign(local)||-1};
   }
 
+  // Les formes restent en coordonnées du décor. Le temps local démarre à la pose
+  // d’arrivée, même lorsque le jour du monde avance pendant le chargement.
+  function enamel(a,top,bottom,from,to){
+    const fill=a.c.createLinearGradient(0,top,0,bottom);
+    fill.addColorStop(0,from);
+    fill.addColorStop(1,to);
+    return fill;
+  }
+
+  function snowCrystal(a,x,y,r,angle){
+    a.local(x,y,angle,r,()=>{
+      for(let i=0;i<6;i++){
+        a.path("M0 0V-1M-.24-.68L0-.46 .24-.68",null,.105,"#f1ffff");
+        a.c.rotate(PI/3);
+      }
+    });
+  }
+
+  // La gare aval sert de belvédère au grand manège de la vallée.
+  function valleyWheel(f,a){
+    const t=sceneTime(f), steel="#443057", rim=a.winter?"#167f76":"#bf4141";
+    a.local(1045,269,0,.92,()=>{
+      for(const side of [-1,1]){
+        a.line(0,0,side*76,184,16,steel);
+        a.line(0,0,side*76,184,8,rim);
+        a.line(0,0,side*76,184,2,a.cream);
+      }
+      a.line(-53,133,53,133,9,steel);
+      a.oval(0,0,119,119,null,11,steel);
+      a.oval(0,0,119,119,null,6,rim);
+      a.oval(0,0,101,101,null,3,steel);
+      for(let j=0;j<10;j++){
+        const angle=j*PI/5+t*.117;
+        const x=119*cos(angle),y=119*sin(angle);
+        a.line(0,0,x,y,3,steel);
+        a.line(x,y,101*cos(angle+.628),101*sin(angle+.628),2,steel);
+        for(let k=1;k<=3;k++){
+          const arc=angle+.157*k;
+          a.dot(119*cos(arc),119*sin(arc),3.7,k===2?a.cream:a.gold);
+        }
+      }
+      a.dot(0,0,36,steel,2);
+      a.dot(0,0,30,rim,3);
+      if(a.winter)snowCrystal(a,0,0,26,t*.117);
+      else a.path("M-24 13-9-16 0 0 9-11 24 13Z",a.cream,1.7);
+      for(let i=0;i<10;i++){
+        const angle=i*PI/5+t*.117;
+        const paint=i%2?(a.winter?"#ed3957":"#00b3be"):a.gold;
+        a.local(119*cos(angle),119*sin(angle),.05*sin(t*1.12+i),1,()=>{
+          a.line(0,-2,0,14,4,steel);
+          a.path("M-16 13Q0 6 16 13L20 36Q19 47 0 47Q-19 47-20 36Z",paint,3);
+          a.path("M-13 17H13L15 31H-15Z",a.winter?"#ffe589":"#a0f4ff",2);
+          a.line(0,17,0,31,2,steel);
+          a.path("M-19 14Q-19 6-7 8Q0 2 7 8Q19 6 19 14Z","#f6faff",1.5);
+          if(a.winter)a.halo(0,25,32,"#ffdb755c");
+          a.line(-11,39,9,39,2,a.cream);
+        });
+      }
+    });
+  }
+
+  function stationBalloon(f,a){
+    const t=sceneTime(f);
+    const skin=a.winter?"#a92047":"#6746b0", highlight=a.winter?"#ff6861":"#cb91ff";
+    a.local(952+73*sin(t*.17),172+12*sin(t*.79),.036*sin(t*.6),.89,()=>{
+      const flame=10+6*cos(t*3);
+      a.halo(0,58,98,"#ffa83e91");
+      for(const side of [-1,1]){
+        a.line(31*side,46,19*side,97,3);
+        a.line(14*side,59,12*side,92,2);
+      }
+      a.oval(0,72,6,flame,"#ff8b23",1.6);
+      a.oval(0,74,3,flame*.63,a.cream);
+      a.path("M-22 60C-37 33-95 6-87-51C-79-136 79-136 87-51C95 6 37 33 22 60Z",enamel(a,-110,60,highlight,skin),4);
+      a.path("M-20 57C-42 12-116-64-21-106C-79-44-31 16-11 57ZM20 57C42 12 116-64 21-106C79-44 31 16 11 57Z",a.winter?"#53d8ae":"#ffbd42",1.9);
+      a.path("M-6 55Q-39-70 0-109Q39-70 6 55Z","#fff2b7",1.7);
+      a.path("M-79-3Q0 36 79-3L66 16Q0 47-66 16Z",skin,2);
+      for(let i=-3;i<=3;i++)a.dot(i*19,23-i*i*1.2,3.8,a.cream,1);
+      a.dot(0,-33,34,"#33244e",3);
+      a.dot(0,-33,29,skin,1);
+      if(a.winter)snowCrystal(a,0,-33,25,t*.18);
+      else a.path("M0-57L7-40 24-33 7-26 0-9-7-26-24-33-7-40Z",a.gold,2);
+      a.path("M-25 51H25L20 65H-20Z",a.gold,2.4);
+      a.runner(0,108,.68,1,a.cyan,null,0);
+      a.path("M-27 99Q0 105 27 99L21 123H-21Z","#b65e35",3);
+      a.line(-24,103,24,103,4,a.gold);
+      for(let j=-1;j<=1;j++)a.line(j*12,107,j*11,119,2,a.cream);
+      for(const d of [-1,1]){
+        a.line(57*d,25,73*d,80,2);
+        a.local(73*d,80,.11*sin(t*2+d),.7,()=>{
+          if(a.winter){
+            a.path("M-18-15H18V14H-18Z","#169579",3);
+            a.path("M-4-15Q-22-35-16-19L0-15Q18-36 17-22L5-15",a.gold,2);
+            a.line(0,-14,0,12,6,a.gold);a.line(-17,-6,17,-6,4,a.gold);
+          }else a.flag(0,16,.91,d);
+        });
+      }
+    });
+  }
+
+  function cuckoo(f,a){
+    const t=sceneTime(f),paint=a.winter?"#187968":"#9d362a";
+    // Sur la console du bar, le balancier anime le petit théâtre.
+    a.local(386,249,0,.88,()=>{
+      const sweep=.39*sin(t*2.7);
+      a.local(0,31,sweep,1,()=>{
+        a.line(0,0,0,92,7);a.line(0,0,0,92,3,a.gold);
+        a.dot(0,91,16,a.gold,2.7);a.dot(-4,86,6,a.cream);
+      });
+      a.path("M-72-49L0-115 72-49V47L48 71H-48L-72 47Z",enamel(a,-80,70,"#e17e3e","#6c2423"),4);
+      a.path("M-61-40L0-93 61-40V41L42 57H-42L-61 41Z",paint,3,a.gold);
+      a.path("M-99-42L0-130 99-42 87-31 0-105-87-31Z","#813038",4);
+      a.path("M-98-44L0-131 98-44Q89-35 76-51L0-115-70-53Q-91-30-98-44Z",a.winter?"#edfcff":"#ffb541",2);
+      a.dot(0,12,38,a.cream,3);
+      for(let j=0;j<12;j++)a.dot(31*sin(j*PI/6),12-31*cos(j*PI/6),j%3?1.5:3,paint);
+      const hour=window.WorldSky.state().hour??12;
+      for(const [angle,r] of [[hour*PI/6,17],[hour*2*PI,26]])a.line(0,12,sin(angle)*r,12-cos(angle)*r,4);
+      a.dot(0,12,4,a.rose,1);
+      a.path("M-22-33V-56A22 22 0 0 1 22-56V-33Z","#351a2c",2.5,a.gold);
+      const out=.55+.45*cos(t*1.5);
+      a.local(0,-37,0,.68+.32*out,()=>{
+        a.oval(0,-15,16,19,a.winter?"#fff1c8":"#55dacf",2.2);
+        a.dot(4,-20,5,"white",1);a.dot(6,-20,2,a.ink);
+        a.path("M13-18L29-14 13-10Z",a.gold,1.6);
+        a.oval(-12,-10,11,6,paint,1.6,a.ink,.48-.91*out);
+        if(a.winter)a.hat(0,-33,.63,a.rose);
+      });
+      for(const d of [-1,1]){
+        a.line(d*53,-24,d*53,36,2,a.gold);
+        for(let j=0;j<3;j++)a.dot(d*53,24*j-18,6,a.winter?"#eb4758":"#ffc94b",1);
+      }
+    });
+  }
+
   function travelPennants(f,a){
     const {t,g,dir}=ridgeWind(f,510,290);
     // Ligne de fanions entre la gare aval et le kiosque, au-dessus du quai.
@@ -350,6 +484,7 @@
       const q=queue.find(p=>p!==e.actor);
       if(q)f.act(e.actor,7,q);
     }
+    valleyWheel(f,a);
     travelPennants(f,a);
     if(f.quiet){
       a.suitcase(527,429,0,.8);
@@ -445,6 +580,7 @@
     for(const v of f.changed)if(salut(v.gesture)&&v.x>687&&v.y>368)f.act(v.p,4);
     const guests=f.near(315,604,68,31);
     if(guests.length>1)f.act(guests.find(p=>p.isMe)||guests[0],8,guests.find(p=>!p.isMe)||guests[1]);
+    stationBalloon(f,a);
     welcomeBanners(f,a);
     if(f.quiet)return;
     const arrival=f.map.sceneArrival?.(f.t)??Infinity,age=f.age("solo");
@@ -475,6 +611,7 @@
       const q=f.other(v.p,b=>seated(b)&&(b.x-429)*(v.x-429)<0);
       if(q)f.act(v.p,8,q);
     }
+    cuckoo(f,a);
     fondueHanging(f,a);
     if(f.quiet)return;
     const {t,age}=f,u=age("solo"),g=age("duo"),x=543+50*sin(t*.92);
