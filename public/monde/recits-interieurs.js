@@ -221,7 +221,7 @@
   function danceFloor(retro){
     return (f,a)=>{
       const {people,t,d,act,quiet}=f;
-      const {oval,local,line,runner,ink,rose,cyan,gold,winter,cream}=a;
+      const {oval,local,line,dot,runner,ink,rose,cyan,gold,winter,cream}=a;
       const y=retro?640:605;
       const dancers=people.filter(p=>p.body.dance&&abs(p.body.y-y)<65&&abs(p.body.x-640)<260);
       const beat=Math.floor(t*2),phase=t*2-beat;
@@ -231,6 +231,7 @@
         if(prev?.beat===beat)continue;
         const combo=consecutive?prev.combo+1:1;
         d.moves.set(p,{beat,combo});
+        d.lastStep={x:p.body.x,y:p.body.y,beat,side:beat%2?1:-1};
         if(!retro||combo>=3){
           act(p,.45);
           const buddy=dancers.find(q=>q!==p&&(!retro||d.moves.get(q)?.combo>=3));
@@ -258,6 +259,14 @@
             filmReel(a,0,0,(x===471?1:-1)*phaseTime*1.1,1.2);
           });
         }
+        if(!quiet&&dancers.length){
+          const djx=640+(dancers.length===1?-82:82);
+          local(djx,528,.12*sin(phaseTime*3),1,()=>{
+            a.path("M-8-4Q0-17 8-4L13 19H-13Z",winter?"#bd375c":"#544070",1.5);
+            line(0,-6,26,-18,4);dot(27,-19,4,gold);
+            if(dancers.length>1){line(16,2,35,-8,3,cream);dot(36,-9,3,cream);}
+          });
+        }
         if(!quiet&&f.age("solo")<3.2){
           const n=f.age("duo")<3?4:1;
           for(let j=0;j<n;j++){
@@ -283,6 +292,11 @@
         }
         const r=62+Math.min(4,dancers.length)*36;
         oval(640,609,r*1.32,25+5*dancers.length,null,3,winter?gold:cyan);
+        if(d.lastStep&&t-d.lastStep.beat/2<1.2){
+          const age=clamp(1.2-(t-d.lastStep.beat/2));
+          oval(d.lastStep.x+d.lastStep.side*12,d.lastStep.y+8,18+24*(1-age),5+8*(1-age),null,2.4,winter?gold:rose);
+          dot(d.lastStep.x+d.lastStep.side*12,d.lastStep.y+8,3+3*age,cream);
+        }
         if(quiet)return;
         if(!dancers.length)runner(640,610-9*abs(sin(t*6)),.9,1,rose,()=>a.music(19,-44,.77));
         for(const p of dancers){
@@ -647,6 +661,16 @@
       const u=loop(phase*.56+i*.25);
       oval(832+39*u,450-26*sin(u*PI),2+u*2,4+u*2,null,1.35,cream);
     }
+    // Le duo revient par la hotte, au dessus du linge suspendu.
+    if(age("duo")<7){
+      const returnT=clamp(age("duo")/3);
+      const hx=735-116*returnT,hy=247+105*returnT;
+      a.c.save();a.c.globalAlpha=.35+.65*sin(PI*returnT);
+      runner(hx,hy,.58,1,a.cyan,null,0);
+      a.c.restore();
+      oval(619,244,28,8,null,2,a.winter?cream:rose);
+      a.line(597,243,641,243,3,a.winter?a.gold:cream);
+    }
     const gust=f.quiet?Number(age("solo")<6):sin(PI*clamp(age("solo")/6));
     const duo=f.quiet?Number(age("duo")<6):sin(PI*clamp(age("duo")/6)),u=f.quiet ? .65 : loop(t*.7);
     dot(802+gust*99*u,345+82*u*u,4,cyan,1);
@@ -700,9 +724,14 @@
     });
     // Les techniciens longent la pente du bureau en verre devant la manette.
     const x=397+55*sin(phase*.72),edge=x=>487-(x-320)*142/233;
-    c.beginPath();c.moveTo(246,522);c.bezierCurveTo(332,581,325,edge(x)+3,x,edge(x)-12);
+    c.beginPath();c.moveTo(246,522);c.bezierCurveTo(292,556,322,edge(x)+8,x,edge(x)-12);
     c.lineWidth=9;c.strokeStyle=ink;c.stroke();
     c.lineWidth=2.6;c.strokeStyle=a.winter?"#4ba88c":"#6586c1";c.stroke();
+    a.local(246,522,0,1,()=>{
+      a.path("M-15-7H12V7H-15Z",a.winter?"#17555c":"#714777",2,gold);
+      a.line(-7,-3,-7,3,2,a.cream);a.line(2,-3,2,3,2,a.cream);
+      a.path("M-20-10L-15-7V7L-20 10Z",rose,1.5);
+    });
     for(let i=0;i<2;i++){
       const step=x+i*34;
       runner(step,edge(step),.69,cos(phase*.72)>0?1:-1,i?gold:rose,()=>{
