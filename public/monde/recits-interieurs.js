@@ -211,6 +211,14 @@
       label(a,String(Math.ceil(regie.left)),498,396,36);
       for(let j=0;j<4;j++)a.dot(473+16*j,417,4,regie.left<=4-j?a.gold:a.ink,1);
     }else if(xs.length){
+      const split=new Set(xs).size>1;
+      if(split){
+        label(a,"MAUVAISE PISTE",701,367,168,"#8d2944");
+        a.local(701,423,0,1,()=>{
+          a.path("M-28-15L28 15M28-15L-28 15",null,7,"#ef536b");
+          a.dot(0,0,30,null,3,a.rose);
+        });
+      }else label(a,"RÉVÉLATION",701,367,144);
       for(const sign of [-1,1]){
         const left=focus+sign*(d.wide?183:38);
         a.line(left,428,left-sign*15,428,3,a.cream);a.line(left,428,left,411,3,a.cream);
@@ -277,6 +285,19 @@
           }
           if(n>1)label(a,winter?"NUIT DE NOËL":"LE GÉNÉRIQUE",640,448,148);
         }
+        if(!quiet&&dancers.length>1&&f.age("duo")<2){
+          a.c.save();a.c.globalAlpha=.6;
+          a.gleam(640,494,23);a.c.restore();
+        }
+        if(!quiet&&dancers.length){
+          // La platine retourne le disque au passage du DJ.
+          local(640,473,0,1,()=>{
+            a.dot(0,0,25,winter?"#bd375c":"#3b315a",2.2,gold);
+            a.dot(0,0,17,null,1.4,cream);a.dot(0,0,4,winter?"#f0c84b":rose,1);
+            const flip=f.age("duo")<1.1?sin(PI*clamp(f.age("duo")/1.1)):0;
+            a.line(-22,-29,22,-29+16*flip,3,cream);
+          });
+        }
       }else{
         mouse(f,a,741,458-5*abs(sin(phaseTime*6)),1,-1,"music");
         const amp=quiet?.43:(1-phase)**2;
@@ -316,6 +337,17 @@
       if(e.value)f.act(e.actor,2,e.value);
     }
     cell(f,a);
+    if(!f.quiet&&f.age("duo")<6){
+      const page=f.age("duo")<3?0:1,flip=sin(PI*clamp(f.age("duo")/6));
+      a.path("M878 477H1033V575H878Z",page?"#b94553":"#60456c",2,a.gold);
+      a.path("M889 487H1022V565H889Z",page?"#f5d69c":"#e8c690",1);
+      a.line(955,489,955,563,2,"#8d624d");
+      if(page){
+        a.path("M903 548Q926 509 947 532Q964 496 1008 524",null,4,"#b93c4d");
+        label(a,"PAGE 2",955,506,75);
+      }else label(a,"PLAN",933,525,57);
+      a.local(955,574,0,1,()=>a.path(`M-34 0L0 ${-19*flip} 34 0`,a.cream,1));
+    }
     if(!f.quiet&&f.age("solo")<5)for(let i=0;i<6;i++)a.oval(635-19*i,569-6*(i%2),5,2,"#ffe5aca3");
   },true);
 
@@ -338,8 +370,15 @@
     if(v>=1||age("solo")>7){
       for(let j=1;j<=4;j++){
         const px=x-j*(duo?17:33),py=597+4*sin(t*5+j)-(duo?33*clamp((age("duo")-j*.7)):0);
-        oval(px,py+4,15,3,null,1.8,"#a4efcf");oval(px,py,11,6,gold,1.5);
-        dot(px+6,py-7,5,gold,1);dot(px+7,py-8,1,ink);line(px+10,py-6,px+14,py-6,2,rose);
+        const rescued=duo&&age("duo")>j*.7;
+        oval(px,py+4,15,3,null,1.8,"#a4efcf");
+        if(rescued){
+          a.path(`M${px-10} ${py}Q${px-11} ${py-8} ${px} ${py-7}Q${px+10} ${py-7} ${px+10} ${py}Q${px+5} ${py+8} ${px-6} ${py+5}Z`,gold,1.4);
+          dot(px+6,py-8,5,gold,1);dot(px+7,py-9,1,ink);line(px+10,py-7,px+14,py-7,2,rose);
+          if(j===1||j===3)a.gleam(px,py-12,4);
+        }else{
+          oval(px,py,11,6,gold,1.5);dot(px+6,py-7,5,gold,1);dot(px+7,py-8,1,ink);line(px+10,py-6,px+14,py-6,2,rose);
+        }
       }
     }
     local(x,y,.06*sin(t*4),1,()=>{
