@@ -256,7 +256,9 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
     for(const args of (process.env.KAF_VIEWS || "kafville:normal:13:1280,kafville:noel:20:960").split(",")){
       const [id,season,hour,width,actions]=args.split(":");
       win.setContentSize(+width,Math.round(+width*9/16));
-      await win.loadURL(base+"monde/?appli&carte="+id+"&fete="+season+"&heure="+hour);
+      const location=base+"monde/?appli&carte="+id+"&fete="+season+"&heure=";
+      await win.loadURL(location+(hour==="aube"?7:hour));
+      if(hour==="aube")await win.loadURL(location+await run("WorldSky.state().rise"));
       await run('document.fonts.ready.then(()=>true)');
       for(let j=0;j<90 && !await run('!document.querySelector("#mondeLoading") && document.querySelector("#mondeStatus").hidden && !!document.querySelector(".app-hotbar")');j++)await wait(100);
       assert.equal(await run('WorldFete.season()'),season);
@@ -271,6 +273,7 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
       }
       if(process.env.KAF_TIRAGES==="1"){
         const url=await run("("+require("./monde-tirages.cjs").toString()+")()");
+        if(hour==="aube")assert.ok(url,"Le lever du soleil doit produire une carte postale");
         if(url){
           fs.writeFileSync(path.join(out,name+"-tirage.png"),Buffer.from(url.split(",")[1],"base64"));
           await capture(name+"-carnet");

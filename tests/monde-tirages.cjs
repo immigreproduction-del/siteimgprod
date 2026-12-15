@@ -23,8 +23,10 @@ module.exports=function prints(){
   };
   try{
     HTMLAnchorElement.prototype.click=function(){url=this.href};
-    WorldLook.portraitOf=(canvas,key)=>{
-      if(key===p.id)return portrait(canvas,key);
+    const poses=[];
+    WorldLook.portraitOf=(canvas,key,now,gesture)=>{
+      if(gesture!=null)poses.push([key,gesture]);
+      if(key===p.id)return portrait(canvas,key,now,gesture);
       const pen=canvas.getContext("2d");
       pen.translate(144,230);pen.scale(3.2,3.2);
       WorldArt.drawCharacter(pen,{...friend,look:{c:6,p:0},anim:{turn:1,walk:0,breath:1,climb:0,still:0}},0,0,1000);
@@ -43,6 +45,7 @@ module.exports=function prints(){
     check(!url,"Aucun téléchargement spontané");
     if(!valid){check(!q(".wc-print-alert"),"La carte est réservée à l’aube");return ""}
     check(q(".wc-print-alert"),"Tirage annoncé");
+    check(JSON.stringify(poses)===JSON.stringify([[p.id,7],[friend.id,0]]),"Chaque portrait reprend la pose du bon voyageur");
     q(".wc-print-alert").click();
     const card=q(".wc-alpine canvas");
     check(card&&card.width===1440&&card.height===900,"Aperçu du tirage");

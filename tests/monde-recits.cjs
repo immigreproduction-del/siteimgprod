@@ -69,7 +69,17 @@ function exercise(env,pen,winter,assert){
   start("oasis");set(p,610,532,{swim:true,vx:90});set(q,710,532,{swim:true,vx:-90});finish();
   start("erg");const ball=510+136*Math.sin(t*.42);set(p,ball-55,544,{vx:155});set(q,ball+55,544);finish();
   const still=env.kafMotionReduced??env.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  start("sahara");const sign=still?973:973+98*Math.sin(t*.27);set(q,sign+45,530);for(let i=0;i<8;i++){set(p,sign-92+i*14,535,{vx:140});frame()}finish();
+  start("sahara");
+  map.weather=env.WorldMaps.sahara?.weather;
+  const gust=map.weather?.(t).gust;
+  const sign=still?973:gust===undefined?973+98*Math.sin(t*.27):1050-135*gust;
+  const dune=x=>map.sceneFloor?.(x)??525;
+  set(q,sign+45,dune(sign+45));
+  for(let i=0;i<8;i++){
+    const x=sign-92+i*14;
+    set(p,x,dune(x),{vx:140});frame();
+  }
+  finish();
   start("armadillo");cue("eau");set(q,580,443,{sit:true});finish();
   start("armaville");cue("porte");set(q,644,382);finish();
   start("saloon");cue("piano",p,2);frame();q.tchin=730;finish();
