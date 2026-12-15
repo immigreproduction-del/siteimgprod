@@ -33,6 +33,154 @@
     });
   }
 
+  // Les scènes laissent libres les écrans, les pupitres et les sorties.
+  function arrivalScene(f,a,kind){
+    const t=f.quiet?0:f.elapsed;
+    const {local,path,line,dot,oval,halo,cream,gold,cyan,rose,ink,winter}=a;
+    const ruby=winter?"#cb264e":"#ae426b";
+    const mint=winter?"#35e4ac":cyan;
+    if(kind==="plateau"){
+      for(const side of [-1,1])for(let i=0;i<3;i++){
+        const color=i%2?mint:winter?rose:gold;
+        local(640+side*(336+i*94),88+12*i,side*(.29+.17*sin(t*.71+i*1.3)),1,()=>{
+          const beam=a.c.createLinearGradient(0,20,0,410);
+          beam.addColorStop(0,color+"91");
+          beam.addColorStop(1,color+"00");
+          path("M-12 21H12L98 410H-98Z",beam,0);
+          path("M-23-23H23L30 14H-30Z","#3f3058",3);
+          line(-27,4,27,4,4,gold);
+          oval(0,16,30,10,color,3);
+          oval(0,16,19,6,cream);
+          halo(0,18,53,color+"91");
+          if(winter)rosette(a,0,-13,.67);
+        });
+      }
+    }else if(kind==="boite"||kind==="vieilleboite"){
+      const retro=kind==="vieilleboite";
+      for(const side of [-1,1]){
+        const x=640+side*(retro?337:372);
+        const y=retro?157:174;
+        line(x,0,x,y,4,ink);line(x,0,x,y,1.3,gold);
+        const tint=side<0?mint:winter?gold:"#ff6ec1";
+        local(x,y,.07*sin(t+side),1,()=>{
+          halo(0,0,118,tint+"7f");
+          if(retro){
+            dot(0,0,68,"#241c4d",3);
+            for(let j=0;j<6;j++)oval(0,0,32+6*j,32+6*j,null,j===5?4:1.5,j===5?tint:"#665393");
+            local(0,0,t*side*.77,1,()=>{
+              path("M-51-35L-30-55-8-28-22-17ZM51 35L30 55 8 28 22 17Z","#ffecfe55",0);
+              dot(0,0,23,tint,2);dot(0,0,5,ink);
+              if(winter)rosette(a,0,0,.7);
+            });
+            line(65,-52,59,12,6,cream);line(59,12,35,34,6,cream);
+            oval(34,35,7,10,ruby,2,ink,.68);
+          }else{
+            dot(0,0,53,"#311b50",3);
+            for(let j=-4;j<=4;j++){
+              const r=Math.sqrt(49*49-(j*10)**2);
+              for(let k=0;k<8;k++){
+                const angle=PI*a.loop(t*.19*side+k/8);
+                const c=cos(angle),s=sin(angle);
+                const color=c<-.52?"#8852c2":abs(c-.36)<.2?cream:tint;
+                line(r*c-r*.15*s,10*j,r*c+r*.15*s,10*j,7.8,color);
+              }
+            }
+            if(winter)rosette(a,0,-45,1.02);
+            a.gleam(18,-23,14+5*sin(t));
+          }
+        });
+      }
+    }else if(kind==="oubliettes"){
+      const lift=32*sin(.83*t);
+      for(const side of [-1,1])for(let j=0;j<15;j++){
+        const shift=a.loop(j*15+side*lift,225);
+        oval(314+side*74,33+shift,4.2,8,null,3,"#b5947b");
+      }
+      local(314,180,lift/74,1,()=>{
+        dot(0,0,67,"#49273f",4);
+        for(let j=0;j<12;j++)local(0,0,j*PI/6,1,()=>{
+          path("M-9-56L-10-78H10L9-56Z",winter?"#79acae":"#c87946",2);
+          line(0,-56,0,-17,9,"#bd784b");
+        });
+        oval(0,0,57,57,null,9,"#ffc575");
+        dot(0,0,21,"#a14b3d",3);dot(0,0,10,gold,2);
+        if(winter)rosette(a,0,0,.85);
+      });
+      local(240,302-lift,0,1,()=>{
+        line(0,-75,0,-30,4);
+        halo(0,0,57,"#ffca5688");
+        path("M-24 23V-6Q-24-30 0-30Q24-30 24-6V23Z","#3a264b",2.5,gold);
+        oval(-5,-6,9,9,null,4,gold);line(0,1,10,14,4,gold);line(8,11,14,6,3,gold);
+        for(let j=-1;j<=1;j++)line(14*j,-22,14*j,20,2,"#ecc58b");
+        line(-29,21,29,21,6,ink);
+      });
+    }else if(kind==="egouts"){
+      for(const x of [165,640,1115])local(x,468,0,1,()=>{
+        path("M-63 92V-3A63 63 0 0 1 63-3V92H42V-3A42 42 0 0 0-42-3V92Z","#305963",3,"#93b7ae");
+        for(let j=0;j<=8;j++)dot(-53*cos(PI*j/8),-3-53*sin(PI*j/8),4,j%2?gold:cream,1);
+        const foam=winter?"#95effc":"#a6fc98";
+        path("M-37 16Q0 5 37 16L49 98Q0 110-49 98Z",winter?"#5eeaff8f":"#69e89d80",0);
+        for(let j=0;j<9;j++){
+          const u=a.loop(t*.92+j*.37),sx=j*9-36;
+          line(sx,17+57*u,sx*1.12,35+58*u,3,foam);
+          oval(sx,94+5*sin(t*3+j),12,5,foam);
+        }
+        if(winter)for(let j=-3;j<=3;j++)local(13*j,-17,0,1,()=>{
+          path("M-7 0H7L0 27Z","#d8ffff",1.3,"#569ab9");
+        });
+      });
+    }else if(kind==="trone"){
+      for(const x of [234,510])local(x,270,0,1,()=>{
+        path("M-39 74V-28Q-39-69 0-84Q39-69 39-28V74Z",winter?"#25627b":"#56459d",4,gold);
+        path("M0-78V68M-36 25H36M-34-27H34M-35 65L35-25M35 65L-35-25",null,3,"#f8b055");
+        for(let j=0;j<8;j++)local(0,-19,j*PI/4,1,()=>{
+          path("M0 0L-10-20 0-35 10-20Z",j%2?mint:rose,1.6,gold);
+        });
+        dot(0,-19,10,gold,1.8);
+        halo(0,-19,76,"#ffdd8744");
+        if(winter)rosette(a,0,59,1);
+        else a.gleam(0,51,14);
+        path("M-34 74H34L198 271H85Z",winter?"#80fff924":"#ffdc7f2e",0);
+        for(let i=0;i<10;i++)a.gleam(32+i*10,100+129*a.loop(t*.12+i*.26),3+2*sin(t+i));
+      });
+    }else if(kind==="kafkanap"){
+      local(1043,193,-.16,.85,()=>{
+        line(-88,-6,96,-6,50,ink);
+        for(let i=0;i<12;i++){
+          const x=-86+a.loop(t*27+i*15,180);
+          for(const d of [-1,1])line(x,-6+18*d,x+4,-6+18*d,4,cream);
+        }
+        filmReel(a,-83,-7,t*.43,2.1);
+        filmReel(a,88,-7,t*.43,2.1);
+        if(winter)rosette(a,0,-6,1.3);
+      });
+    }else if(kind==="kafkuisine"){
+      line(287,140,539,140,9,ink);
+      line(287,138,539,138,4,gold);
+      for(let j=0;j<5;j++)local(316+j*49,141,.13*sin(t*1.6+j),1,()=>{
+        const length=69+23*cos(j*2);
+        line(0,0,0,length,10,ink);line(0,0,0,length,5,cream);
+        dot(0,0,6,gold,2);
+        oval(0,length+17,19,26,j%2?ruby:mint,3);
+        if(j%2)for(let i=-1;i<=1;i++)line(i*8,length+8,i*8,length+25,3,ink);
+        else oval(-6,length+12,5,11,"#ffffff78");
+        if(winter)rosette(a,0,20,.62);
+      });
+    }else if(kind==="kafsetup"){
+      local(764,211,-.36,1,()=>{
+        halo(0,0,105,mint+"74");
+        dot(0,0,66,"#271e46",3);
+        dot(0,0,57,winter?"#167974":"#7746b2",2);
+        path("M-53-16Q-24-34 54-18M-43 33Q-16 20 52 30",null,8,winter?mint:rose);
+        oval(0,0,117,18,null,5,gold);
+        const x=112*cos(t*.85);
+        dot(x,17*sin(t*.85),12,cream,2);
+        if(winter)rosette(a,0,0,1.3);
+        else a.gleam(13,-6,25);
+      });
+    }
+  }
+
 
 
   // Miette collectionne les bobines. Son regard se tourne vers le visiteur.
@@ -164,6 +312,7 @@
   }
 
   register("plateau","Retour d’antenne","Saute sur le buzzer pour rejoindre le quiz.","Répondez à plusieurs. La caméra attend la révélation avant de cadrer les pupitres.",(f,a)=>{
+    arrivalScene(f,a,"plateau");
     const {t,d,events,act,changed,quiet}=f;
     const regie=events.find(e=>e.key==="regie")?.value;
     for(const s of changed)if(s.hit&&abs(s.x-498)<18&&abs(s.y-441)<25)act(s.p,1);
@@ -229,6 +378,7 @@
 
   function danceFloor(retro){
     return (f,a)=>{
+      arrivalScene(f,a,f.id);
       const {people,t,d,act,quiet}=f;
       const {oval,local,line,dot,runner,ink,rose,cyan,gold,winter,cream}=a;
       const y=retro?640:605;
@@ -338,6 +488,7 @@
   register("vieilleboite","La soirée rétro","Tiens trois temps de danse sur la piste.","Gardez le rythme à deux pendant trois temps pour lancer le générique.",danceFloor(true),true);
 
   register("oubliettes","L’évasion de Tocar","Actionne le levier quand le verrou le permet.","Une personne s’installe sur la chaîne pendant que l’autre ouvre.",(f,a)=>{
+    arrivalScene(f,a,"oubliettes");
     for(const e of f.events)if(e.key==="levier"){
       f.act(e.actor);
       if(e.value)f.act(e.actor,2,e.value);
@@ -358,6 +509,7 @@
   },true);
 
   register("egouts","La régate des objets perdus","Tourne une des deux vannes et regarde la chaussette.","Installe-toi sur la baignoire et demande à un ami de tourner la vanne.",(f,a)=>{
+    arrivalScene(f,a,"egouts");
     for(const e of f.events){
       if(e.key==="vanne"){f.act(e.actor);if(e.value)f.act(e.actor,2,e.value)}
       if(e.key==="bain")f.d.tub=e.value;
@@ -408,6 +560,7 @@
   },true);
 
   register("trone","L’audience royale","Fais le geste Salut devant le trône.","Saluez de part et d’autre du trône en moins de trois secondes.",(f,a)=>{
+    arrivalScene(f,a,"trone");
     for(const {gesture,p,x} of f.changed)if((gesture===7||gesture===0)&&abs(x-704)<295){
       const prev=f.actor("solo");
       if(prev&&prev!==p&&f.age("solo")<3&&(prev.body.x-704)*(x-704)<0)f.act(p,3,prev);
@@ -646,6 +799,7 @@
   }
 
   register("kafkanap","Silence, on tourne","Saute sur le clap. Rebondis ensuite sur un coussin.","Asseyez-vous à gauche et à droite du canapé pour composer l’affiche.",(f,a)=>{
+    arrivalScene(f,a,"kafkanap");
     for(const e of f.events)if(e.key==="clap")f.act(e.actor,.6);
     const left=f.people.find(p=>p.body.sit&&p.body.x<610&&p.body.y>385);
     const right=f.people.find(p=>p.body.sit&&p.body.x>=610&&p.body.y>385);
@@ -697,6 +851,7 @@
   },true);
 
   register("kafkuisine","La grande lessive","Mets en marche le ventilateur à gauche de la cuisine.","Un joueur allume le ventilateur pendant qu’un autre fait couler le robinet.",(f,a)=>{
+    arrivalScene(f,a,"kafkuisine");
     for(const e of f.events)if(e.key==="vent"&&f.act(e.actor,.4))f.d.crossed=null;
     const rinsing=f.people.find(p=>p!==f.actor("solo")&&(f.map.sceneTap?.(p,f.t)??(p.body.sit&&abs(p.body.y-425)<15&&abs(p.body.x-791)<109)));
     if(rinsing&&f.age("solo")<30&&f.d.crossed!==f.actor("solo")&&f.act(f.actor("solo"),6,rinsing))f.d.crossed=f.actor("solo");
@@ -751,6 +906,7 @@
   },true);
 
   register("kafsetup","Le direct de poche","Assieds-toi sur la webcam du décor.","Le second joueur s’assoit sur le micro pendant le générique.",(f,a)=>{
+    arrivalScene(f,a,"kafsetup");
     for(const e of f.events){
       if(e.key==="camera")f.act(e.actor,.2);
       if(e.key==="micro")f.mark("micro",e.actor);
