@@ -131,6 +131,10 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
       return load(target, map, view.get("fete") || "normal", view.get("heure") || "13");
     };
     const change = async (target, season, hour) => load(target, await here(target), season, hour);
+    const sunrise = async target => {
+      const rise = await target.webContents.executeJavaScript("WorldSky.state().rise");
+      return change(target, destination(target).get("fete") || "normal", rise);
+    };
     const showFilms = target => target.webContents.executeJavaScript('window.WorldCarnet?.open("scenes")');
     const toggleMotion = target => target.webContents.executeJavaScript('document.querySelector(".app-reduced-motion")?.click()');
     const follow = async () => {
@@ -191,6 +195,7 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
           { label: "Noël • nuit", accelerator: "F3", click: menuAction(target => change(target, "noel", 20)) },
           { label: "Noël • jour", accelerator: "F4", click: menuAction(target => change(target, "noel", 13)) },
           { label: "Nuit", accelerator: "F6", click: menuAction(target => change(target, "normal", 23)) },
+          { label: "Lever du soleil", accelerator: "CmdOrCtrl+Shift+L", click: menuAction(sunrise) },
           { type: "separator" },
           { id: "visite-compagnon", label: "Ouvrir la deuxième fenêtre", accelerator: "F7", click: menuAction(openCompanion) },
           { id: "visite-suivi", label: "Rejoindre la fenêtre principale", accelerator: "F9", click: menuAction(follow) },
@@ -263,6 +268,15 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
       for(const selector of (actions||"").split("+").filter(Boolean)){
         await run('document.querySelector('+JSON.stringify(selector)+').click()');
         await capture(name+"-"+selector.replace(/[^a-z0-9]/gi,""));
+      }
+      if(process.env.KAF_TIRAGES==="1"){
+        const url=await run("("+require("./monde-tirages.cjs").toString()+")()");
+        if(url){
+          fs.writeFileSync(path.join(out,name+"-tirage.png"),Buffer.from(url.split(",")[1],"base64"));
+          await capture(name+"-carnet");
+          await run('document.querySelector(".wc-close").click()');
+        }
+        console.log("Contrôle des tirages",id,season,url?"PNG vérifié":"aucun tirage hors créneau");
       }
       if(process.env.KAF_LIGHT==="1")console.log(await run("("+require("./monde-eclairage.cjs").toString()+")()"));
       if(process.env.KAF_BOBINES==="1"){

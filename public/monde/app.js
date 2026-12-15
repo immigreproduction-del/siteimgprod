@@ -2413,6 +2413,7 @@
       window.WorldEscales?.draw(ctx, world.map, world.map.t, crowd, world.lite||adaptive);
       window.KafLumieres?.finish(ctx,world.map,crowd.t,crowd,world.lite||adaptive,window.WorldEscales?.weather());
       window.KafCompagnie?.draw(ctx,world.map,crowd.t,crowd,now,world.lite||adaptive);
+      window.KafAlpages?.capture(canvas,world.map,world.me);
       window.WorldSouvenir?.capture?.(canvas, world.map);
       group?.draw(ctx);
       window.WorldRoute?.draw(ctx, world.map, world.map.t, world.me);
@@ -3370,7 +3371,7 @@
     }
     const model = () => desktop && fitting ? fitting : world.look;
     // Un perso dessiné dans une petite toile (l'aperçu, les tenues rangées), debout, en marche ou en danse.
-    const portrait = (target, look, how, now) => {
+    const portrait = (target, look, how, now, gesture) => {
       const c = target.getContext("2d");
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, target.width, target.height);
@@ -3388,6 +3389,10 @@
       const zoom = Math.min(3.4 * target.width / 300, tall ? (target.height - room * 1.8) / tall : Infinity);
       c.setTransform(zoom, 0, 0, zoom, 0, 0);
       fake.body.ground = {};
+      if(gesture===0||gesture===3||gesture===7){
+        const ms=window.WorldGestes?.LIST?.[gesture]?.ms||1600;
+        fake.gesture={g:gesture,at:now-ms*.36,until:now+ms*.64};
+      }
       // Le perso est refait à chaque image : sa respiration suit l'horloge (au hasard, l'œuf tremblotait d'une image à
       // l'autre), et il cligne des yeux de temps en temps.
       fake.anim.breath = now / 1000;
@@ -3398,10 +3403,10 @@
       Art.drawCharacter(c, fake, target.width / 2 / zoom, (target.height - room) / zoom, now);
     };
     if (desktop) window.WorldLook.portrait = (target, now) => portrait(target, world.look, "idle", now);
-    if (desktop) window.WorldLook.portraitOf = (target, id, now = performance.now()) => {
+    if (desktop) window.WorldLook.portraitOf = (target, id, now = performance.now(), gesture) => {
       const person = String(world.me?.id) === String(id) ? world.me : world.people.get(id) || world.people.get(String(id));
       if (!person?.look) return false;
-      portrait(target, person.look, "idle", now);
+      portrait(target, person.look, "idle", now, gesture);
       return true;
     };
     const render = () => {

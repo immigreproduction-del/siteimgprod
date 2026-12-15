@@ -74,6 +74,7 @@
     cache = {
       at: moment,
       hour,
+      rise,
       altitude,
       light: smooth(-0.14, 0.22, altitude),
       warm: altitude > -0.16 ? Math.exp(-(((altitude - 0.03) / 0.11) ** 2)) : 0,

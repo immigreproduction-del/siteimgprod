@@ -19,6 +19,13 @@ html.kafapp .wc-scene-count{margin:0 0 10px;color:#806440;font:700 11px Georgia,
 html.kafapp .wc-scene-regions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 html.kafapp .wc-scene-filter{padding:6px 11px;border:1px solid #c9b18b;border-radius:20px;background:#fff9ed;color:#6b5438;font:700 11px var(--app-font,"Segoe UI",sans-serif);cursor:pointer}
 html.kafapp .wc-scene-filter[aria-pressed=true]{border-color:#8c6740;background:#79553c;color:#fff4db}
+html.kafapp .wc-print-alert{position:fixed;z-index:39;top:24%;left:50%;transform:translateX(-50%);padding:10px 18px;font:800 14px system-ui;color:#fff4d7;border:2px solid #ffc760;background:#482856;border-radius:20px;box-shadow:0 4px 0 #230f33;cursor:pointer}
+html.kafapp .wc-print-alert:is(:hover,:focus-visible){background:#704378;outline:2px solid white}
+html.kafapp .wc-alpine:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:10px;margin:12px 0}
+html.kafapp .wc-alpine h4,html.kafapp .wc-alpine p{grid-column:1/-1;margin:0}
+html.kafapp .wc-alpine p{color:#63492f;font:600 12px/1.4 system-ui}
+html.kafapp .wc-alpine figure{margin:0;max-width:550px;justify-self:center;width:100%;text-align:center}
+html.kafapp .wc-alpine canvas{display:block;width:100%;margin-bottom:6px;box-shadow:0 3px 4px #43254b38}
 html.kafapp .wc-scenes{display:grid;gap:11px}
 html.kafapp .wc-film{display:flex;align-items:center;gap:14px;border:1px solid #ad7943;background:linear-gradient(112deg,#36203e,#582943);color:#fff3de;margin:0 0 14px;padding:12px;border-radius:12px;box-shadow:0 3px 0 #67331e24}
 html.kafapp .wc-winter .wc-film{background:linear-gradient(112deg,#17253d,#22475b);border-color:#468098}

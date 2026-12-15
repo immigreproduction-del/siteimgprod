@@ -200,6 +200,76 @@
     });
   }
 
+  // Le guide s’appuie sur son bâton. Il se retourne avant de répondre au salut.
+  function guide(a,x,y,scale,t,look,arm,color){
+    const {path,oval,line,dot,ink,cream,gold,local,winter}=a;
+    local(x,y,0,scale,()=>{
+      a.shadow(0,0,18);
+      for(const side of [-1,1]){
+        line(side*7,-18,side*9,-4,8,ink);
+        oval(side*9-1,-3,8,4,"#9f5041",2);
+        line(side*9-6,-1,side*9+5,-1,1.3,cream);
+      }
+      path("M7-38Q23-43 23-25L19-14H8Z","#75455b",2.3);
+      path("M11-36H22L23-27H11Z","#f39348",1.6);
+      path("M-16-13Q-18-32-8-37H8Q17-33 16-14Q3-8-16-13Z",color,2.4);
+      line(-1,-33,-2,-13,1.9,cream);
+      path("M-12-24L-7-21M10-24L6-21",null,2,ink);
+      local(-12,-30,-.45+arm*(2.5+.47*sin(t*9)),1,()=>{
+        line(0,0,-12,8,10);line(0,0,-12,8,6,color);
+        oval(-14,8,5.6,5,winter?"#ffe589":"#7e4750",1.8);
+        dot(-13,6,1.6,cream);
+      });
+      line(11,-30,19,-22,9);line(11,-30,19,-22,5,color);
+      oval(19,-22,5,4.6,gold,1.5);
+      local(0,-45+sin(t*3)*.65,.08*look,1,()=>{
+        oval(0,0,16.5,15,"#fdb477",2.5);
+        for(const i of [-1,1]){
+          const xx=i*6+look*4;
+          oval(xx,0,6,6.2,"#183455",1.7);
+          line(xx-3,-2,xx,-4,2,"#bdfaff");
+        }
+        oval(look*5,5,3.8,2.7,"#ff766b",1);
+        path("M-4 9Q0 13 4 9",null,1.6);
+        if(winter)a.hat(0,-9,1.12,"#d32650");
+        else{
+          path("M-15-9L-10-23Q-6-27 4-22L10-24 15-8Z","#da9156",2);
+          path("M-15-15L14-14 15-9H-15Z",color,1.2);
+          oval(0,-8,22,4,"#f6ce79",2);
+          path("M10-15Q13-33 20-30Q23-25 10-15Z","#53ccb7",1.4);
+        }
+      });
+      path("M-14-35Q-5-29 12-36L14-30Q-3-24-14-30Z",winter?"#7ce7cf":gold,1.6);
+    });
+  }
+
+  function crest(f,a,t,reply,duo){
+    // La trouée ne masque ni le joueur ni le faisceau de la longue-vue.
+    const open=f.quiet||reply<8?1:a.smooth((1+cos(t*.42))*.58);
+    if(!f.quiet&&a.quality)for(const dir of [-1,1]){
+      a.c.save();a.c.globalAlpha=(.15+.28*(1-open))*(.36+.64*a.light);
+      for(let j=0;j<4;j++)a.oval(954+dir*(23+open*75+j*18),386-8*sin(j+t*.6),31,14,j%2?"#edefff":"#c7d0fa");
+      a.c.restore();
+    }
+    const search=f.quiet?0:clamp(reply/.45)*clamp((1.65-reply)/.55);
+    const wave=reply<7?(f.quiet?1:clamp((reply-1.3)*3)*clamp(7-reply)):0;
+    if(duo<8)for(const side of [-1,1]){
+      const phase=duo-(side+1)*.26;
+      const rise=f.quiet?1:a.smooth(phase*2.7)*a.smooth((8-phase)*2.6);
+      const x=side<0?886:1008,y=side<0?410:419;
+      if(rise>0)a.local(x,y,0,1,()=>{
+        a.c.beginPath();a.c.rect(-27,-58,54,58);a.c.clip();
+        guide(a,0,(1-rise)*51,.67,t+side,-1,1,side<0?"#d9546f":"#38aa9d");
+      });
+    }
+    const tilt=f.quiet?0:(.05+.14*wave)*sin(t*(wave?6:1.75));
+    a.local(978,365,tilt,1,()=>{
+      a.c.translate(-978,-365);
+      summitFlag(a,t);
+    });
+    guide(a,957,388,1,t,search*2-1,wave,a.winter?"#cf2855":"#3388ce");
+  }
+
   function summitFlag(a,t){
     // Même fanion d'or que dans la longue-vue, dans le vent du cairn.
     a.local(978,398,0,1,()=>{
@@ -207,6 +277,7 @@
       a.line(0,0,0,-86,4.2);
       a.line(.3,0,.3,-86,1.9,"#f8ac61");
       a.local(0,-82,0,1,()=>{
+        a.c.scale(-1.48,1.28);
         const g=ridgeGust(t);
         a.c.transform(.96+.04*cos(t*4),(.025+.075*g)*sin(t*5),0,1,0,0);
         a.path("M0 0C-17-6-26 8-47 7Q-31 16-18 19L0 22Z","#ffcb35",1.8);
@@ -237,18 +308,12 @@
     const t=sceneTime(f),duo=f.age("duo"),reply=Math.min(duo,f.age("solo"));
     const wave=reply<7||f.quiet?1:.5+.5*cos(t*1.3);
     if(a.winter&&a.light<.6)a.halo(929,377,63,"#ffc87975");
-    summitFlag(a,t);
-    // À deux, deux petites têtes dépassent à tour de rôle de la congère.
+    crest(f,a,t,reply,duo);
     if(duo<8)for(const d of [-1,1]){
-      const phase=duo-(d+1)*.28;
-      const rise=f.quiet?1:a.smooth(phase*2.6)*a.smooth((7.4-phase)*2.6);
-      if(!rise)continue;
-      a.local(936+d*28,d<0?396:390,0,1,()=>{
-        a.c.beginPath();a.c.rect(-21,-35,42,36);a.c.clip();
-        marmot(a,0,31*(1-rise),.55,t+d*.23,1,d<0?"#fa586c":"#62daff");
-      });
+      const rise=f.quiet?1:a.smooth(duo*2.4)*a.smooth((8-duo)*2.6);
+      marmot(a,923+d*20,410+4*d,.47*rise,t+d*.23,1,d<0?"#fa586c":"#62daff");
     }
-    marmot(a,936,387,.86,t,wave,a.winter?"#3eedd0":"#f34448");
+    marmot(a,922,391,.77,t,wave,a.winter?"#3eedd0":"#f34448");
     // La bougie de la lettre de Noël, à l'abri du vent derrière sa vitre.
     if(a.winter){
       a.local(899,409,0,1,()=>{
@@ -312,19 +377,22 @@
     c.width=c.height=108;
     return WorldLook.portraitOf(c,p.id)?c:null;
   }
-  register("telesiege","La photo du pylône","Assis sur ton siège, salue ou applaudis pour prendre la pose.","Prenez la pose sur deux sièges successifs. Ouvre l’appareil photo pour garder le diptyque.",(f,a)=>{
+  register("telesiege","La photo du pylône","Assis sur ton siège, salue ou applaudis pour prendre la pose.","Prenez la pose sur deux sièges successifs. Exporte le diptyque depuis les Souvenirs du carnet.",(f,a)=>{
     const poses=f.d.poses??=new WeakMap();
     for(const v of f.changed){
       const ride=v.p.sceneRide;
       if(!v.p.onSeat||!ride||(!salut(v.gesture)&&v.gesture!==3))continue;
-      poses.set(v.p,{at:f.t,ride});
+      poses.set(v.p,{at:f.t,ride,gesture:v.gesture});
       const q=f.other(v.p,(_,p)=>{
         const last=poses.get(p);
-        return p.onSeat&&last&&f.t-last.at<15&&last.ride.up===ride.up&&abs(last.ride.j-ride.j)===1;
+        return p.onSeat&&last&&p.sceneRide?.j===last.ride.j&&p.sceneRide.up===last.ride.up&&f.t-last.at<15&&last.ride.up===ride.up&&abs(last.ride.j-ride.j)===1;
       });
       if(v.p.isMe||q?.isMe){
         f.act(v.p,.6);
-        if(q)f.act(v.p,.6,q);
+        if(q&&f.act(v.p,.6,q)){
+          const pair=[v.p,q].sort((a,b)=>a.sceneRide.j-b.sceneRide.j);
+          window.KafAlpages?.queue("telesiege",pair,f.me,a.winter,pair.map(p=>poses.get(p).gesture));
+        }
         if(!f.quiet)f.d.print=(q?[v.p,q]:[v.p]).map(p=>({p,img:portrait(p)}));
       }
     }
@@ -446,10 +514,16 @@
     thawWindow(f,a);
     if(f.quiet)return;
     const u=f.age("solo"),v=f.age("duo"),target=f.actor("solo")?.body;
-    if(u<5&&target)f.d.follow+=(target.x-f.d.follow)*.048;
-    const x=v<6?483+66*sin(v*3):u<5?Math.max(34,Math.min(949,f.d.follow)):601+205*sin(f.t*.47);
+    const firmin=f.map.sceneFirmin?.(f.t);
+    const dt=Math.max(0,Math.min(.2,f.t-(f.d.tick??f.t)));
+    f.d.tick=f.t;
+    if(u<5&&target)f.d.follow+=(target.x-f.d.follow)*(1-Math.exp(-dt*3));
+    const walk=firmin?.phase==="aller"||firmin?.phase==="retour";
+    const patrol=walk?firmin.x-39*firmin.d:601+205*sin(f.t*.47);
+    f.d.patrol=(f.d.patrol??patrol)+(patrol-(f.d.patrol??patrol))*(1-Math.exp(-dt*2));
+    const x=v<6?483+66*sin(v*3):u<5?Math.max(34,Math.min(949,f.d.follow)):f.d.patrol;
     a.c.save();a.c.globalAlpha=.68;
-    a.fish(x,636+8*sin(f.t*2),1,v<6?Math.sign(cos(v*3))||1:u<5?(target.vx<0?-1:1):cos(f.t*.47)>0?1:-1);
+    a.fish(x,636+8*sin(f.t*2),1,v<6?Math.sign(cos(v*3))||1:u<5?(target.vx<0?-1:1):walk?firmin.d:cos(f.t*.47)>0?1:-1);
     a.c.restore();
     if(v<6){
       const k=sin(v*PI/6);
@@ -459,14 +533,24 @@
     }
   },true);
 
-  register("sommet","Le salut d’en face","Regarde dans la longue-vue, puis salue depuis le promontoire.","Après la visée, saluez ensemble près du fanion ou de la longue-vue.",(f,a)=>{
+  register("sommet","Le salut d’en face","Regarde dans la longue-vue, puis salue depuis le promontoire.","Après la visée, saluez ensemble sur la crête. À l’aube, retrouvez la carte postale dans les Souvenirs du carnet.",(f,a)=>{
     for(const e of f.events)if(e.key==="vue")f.mark("vise",e.actor);
     for(const v of f.changed){
       if(!salut(v.gesture)||v.x>655||v.y>380)continue;
       if(f.age("vise")<24&&v.p===f.actor("vise"))f.act(v.p,3);
-      if(f.age("vise")<24&&f.age("salut")<5&&f.actor("salut")!==v.p)f.act(v.p,7,f.actor("salut"));
+      const partner=f.actor("salut");
+      if(f.age("vise")<24&&f.age("salut")<5&&partner!==v.p&&f.people.includes(partner)
+        &&partner.body.x<=655&&partner.body.y<=380&&f.act(v.p,7,partner)){
+        const sky=window.WorldSky.state();
+        if(sky.hour<12&&Math.abs(sky.altitude)<.18)f.d.postcard={pair:[partner,v.p],poses:[f.d.pose,v.gesture]};
+      }
+      f.d.pose=v.gesture;
       f.mark("salut",v.p);
     }
     oppositeExpedition(f,a);
+    if(f.d.postcard&&(f.quiet||f.age("duo")>1.8)){
+      if(f.age("duo")<7)window.KafAlpages?.queue("sommet",f.d.postcard.pair,f.me,a.winter,f.d.postcard.poses);
+      f.d.postcard=null;
+    }
   },true);
 })();

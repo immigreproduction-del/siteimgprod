@@ -353,6 +353,7 @@
     if(view==="scenes")renderScenes();
     if(view==="sapin")drawTree?.(account);
     if(view==="souvenirs"){
+      window.KafAlpages?.render(panel.querySelector(".wc-alpine"),account);
       drawMail?.(account,state.post);
       if(newMail)mailNotice(false);
     }
@@ -393,6 +394,9 @@
     };
     panel.querySelector(".wc-memories").before(photos);
     drawMail=window.KafPoste?.mount(panel,currentMapId);
+    const prints=document.createElement("section");
+    prints.className="wc-alpine";prints.hidden=true;
+    panel.querySelector(".wc-memories").before(prints);
     art.innerHTML='<svg viewBox="0 0 220 165" aria-hidden="true"><g stroke="#45273a" stroke-linejoin="round" stroke-width="3"><path d="M5 160Q40 77 103 107Q183 76 220 159Z" fill="#639668"/><path d="M75 132V58H149V132Z" fill="#f7889e"/><path d="M67 59L112 16L157 59Z" fill="#ce365b"/><path d="M89 36L83 11L102 25L111 4L121 23L143 11L134 36Z" fill="#ffd165"/><path d="M43 69H77V130H43ZM146 69H180V130H146Z" fill="#ffd0b6"/><path d="M35 72L59 32L85 72ZM138 72L163 32L187 72Z" fill="#ea4966"/><circle cx="60" cy="33" r="5" fill="#ffe480"/><circle cx="163" cy="33" r="5" fill="#ffe480"/><path d="M93 131V108A18 18 0 0 1 129 108V131Z" fill="#673359"/><path d="M101 131L51 169H145L119 131" fill="#ffda91"/><path d="M55 86H65V101H55ZM157 86H167V101H157Z" fill="#7d4352"/><circle cx="112" cy="74" r="10" fill="#ffe595"/></g></svg>';
     panel.querySelector(".wc-tabs").addEventListener("click", (event) => {
       const button = event.target.closest("button[data-view]");
@@ -445,7 +449,12 @@
       ensurePanel(); render(); panel.hidden = backdrop.hidden = false;
       panel.scrollTop=0;panel.classList.toggle("wc-winter",window.WorldFete?.season?.()==="noel");
       panel.querySelector(".wc-close").focus();
-      if(view==="scenes"){
+      if(view==="alpages"){
+        selectView("souvenirs");
+        const prints=panel.querySelector(".wc-alpine");
+        prints.querySelector("button")?.focus({preventScroll:true});
+        prints.scrollIntoView({block:"center"});
+      }else if(view==="scenes"){
         selectView("scenes");
         panel.querySelector('[data-view="scenes"]').focus({preventScroll:true});
       }else if(newMail){
