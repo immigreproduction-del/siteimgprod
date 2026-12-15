@@ -158,7 +158,7 @@
     dancePhoto.type="button";
     dancePhoto.textContent="Proposer une photo de groupe";
     dancePhoto.onclick=()=>{unfold(false);window.KafPhoto?.invite?.()};
-    note.append(dancePhoto,film);
+    note.append(film,dancePhoto);
     let rewardTimer;
     function describe(){
       if(!scene)return;

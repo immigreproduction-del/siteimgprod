@@ -271,6 +271,25 @@ app.whenReady().then(()=>server.listen(0,"127.0.0.1",async()=>{
         await run('document.querySelector('+JSON.stringify(selector)+').click()');
         await capture(name+"-"+selector.replace(/[^a-z0-9]/gi,""));
       }
+      if(process.env.KAF_DANSE==="1"&&id==="boite"){
+        assert.equal(await run(`(()=>{
+          const q=s=>document.querySelector(s);
+          const player=(id,x,isMe)=>({id,isMe,player:true,look:{},anim:{},bubbles:[],
+            body:{x,y:603,vx:0,vy:0,d:1,ground:{solid:true},dance:true}});
+          const p=player("test-local",588,true),other=player("autre",690,false);
+          const c=document.createElement("canvas").getContext("2d");
+          const tick=t=>KafScenes.draw(c,WorldMaps.boite,t,[p,other],false,p);
+          tick(420000010);tick(420000010.6);
+          const btn=q("#kmStoryPage > button:last-child");
+          if(!q(".kaf-groupe-picker").hidden)throw Error("Ouverture spontanée");
+          if(btn.hidden)throw Error("Proposition absente "+JSON.stringify(KafRecits.status()));
+          if(q("#kmStoryPage").hidden)q(".km-story-pin").click();
+          btn.click();
+          return !q(".kaf-groupe-picker").hidden;
+        })()`),true,"La photo attend une action explicite après la danse");
+        await capture(name+"-invitation");
+        await run('document.querySelector(".kaf-groupe-close").click()');
+      }
       if(process.env.KAF_TIRAGES==="1"){
         const url=await run("("+require("./monde-tirages.cjs").toString()+")()");
         if(hour==="aube")assert.ok(url,"Le lever du soleil doit produire une carte postale");
