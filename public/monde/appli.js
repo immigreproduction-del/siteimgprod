@@ -195,7 +195,7 @@
     let lastSheet = "";
     const watch = new MutationObserver((records) => {
       const opened = records.map((record) => record.target).filter((panel) => !panel.hidden);
-      // Une fiche s'ouvre : les autres se ferment (elles sont au même endroit). La dernière ouverte gagne.
+      // Une fiche s'ouvre : les autres se ferment. La dernière ouverte gagne.
       const sheet = [...opened].reverse().find((panel) => SHEETS.includes(panel.id));
       if (sheet && lastSheet !== sheet.id) for (const id of SHEETS) if (id !== sheet.id) closePanel(document.getElementById(id));
       if (sheet) lastSheet = sheet.id;
@@ -355,7 +355,7 @@
     let tipFor = null;
     let tipTimer = 0;
     const showTip = (target) => {
-      const text = target.dataset.tip;
+      const text = target.id === "mondeCount" ? target.dataset.tip.replace(/ \(M\)$/, "") : target.dataset.tip;
       if (!text) return;
       const key = target.dataset.key || (target.classList.contains("monde-dance") ? Keys.slotOf("danse") : target === searchButton ? "" : KEYS[target.id] || "");
       tip.replaceChildren(document.createTextNode(text));
@@ -426,11 +426,11 @@
     const moon = make("button", "monde-tool app-dnd-btn");
     moon.type = "button";
     moon.setAttribute("aria-label", "Ne pas déranger");
+    moon.innerHTML = icon('<path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>', 18);
     const showMoon = () => {
       moon.classList.toggle("is-on", dnd);
       moon.setAttribute("aria-pressed", String(dnd));
-      moon.innerHTML = icon(`<path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z" ${dnd ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"'}/>`, 18);
-      moon.dataset.tip = dnd ? "Ne pas déranger : activé (plus de son ni de notification)" : "Ne pas déranger : coupe les sons et les notifications";
+      moon.dataset.tip = dnd ? "Ne pas déranger · activé" : "Ne pas déranger · sons et alertes";
       moon.dataset.key = "Ctrl Maj D";
     };
     showMoon();
@@ -438,6 +438,7 @@
     const gear = $("#mondeSoundOpen");
     if (gear?.parentElement === tools) gear.before(moon);
     else tools?.append(moon);
+    window.WorldHeader?.build();
     document.addEventListener("keydown", (event) => {
       if (event.ctrlKey && event.shiftKey && !event.altKey && event.code === "KeyD") { event.preventDefault(); setDnd(!dnd); }
     });

@@ -1443,11 +1443,101 @@
     if (!$("#mondeShelf")?.hidden) renderShelf();
   }
 
+  // Dans l'appli, une case par produit distinct. La capacité compte toutes les unités.
+  function buildBagGrid(art) {
+    const bag = $("#mondeBag");
+    const header = bag.querySelector("header");
+    const list = $("#mondeBagList");
+    const note = $("#mondeBagNote");
+    const wear = $("#mondeBagWear");
+    const meter = document.createElement("div");
+    meter.className = "bag-meter";
+    meter.innerHTML = '<div aria-hidden="true"><i></i></div>';
+    meter.append(header.querySelector(".monde-bar-wallet"));
+    header.after(meter);
+    $("#mondeBagTitle").insertAdjacentHTML("beforebegin", art("bag"));
+    wear.replaceChildren(wear.querySelector("span"));
+    header.append(wear, $("#mondeBagUfo"), $("#mondeBagSlice"), $("#mondeBagClose"));
+    bag.classList.add("bag-grid");
+    list.setAttribute("aria-label", "Produits du sac");
+    const mouse = '<svg aria-hidden="true" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="1.5" width="14" height="21" rx="7"/><path d="M10 6v4" stroke-linecap="round"/></svg>';
+    const idle = mouse + '<span>Survole un produit pour voir ses effets.<br>Un clic pour manger ou boire.</span>';
+    const empty = art("bag") + '<strong>Ton sac est vide</strong><span>Retrouve le supermarché sur les Toits,<br>derrière la porte de la laverie.</span>';
+
+    function describe(id) {
+      if (!id) {
+        note.innerHTML = list.childElementCount ? idle : empty;
+        note.className = list.childElementCount ? "bag-hint" : "bag-empty";
+        return;
+      }
+      const p = PRODUCTS[id];
+      note.className = "bag-info";
+      const effect = (key, label, value) => value
+        ? '<span class="bag-effect' + (value < 0 ? ' loss' : '') + '">' + art(key) + label + ' ' + sign(value) + '</span>'
+        : "";
+      note.innerHTML = '<strong></strong><span class="bag-effects">' +
+        effect("food", "Faim", p.f) + effect("water", "Soif", p.t) +
+        '</span><span class="bag-action">' + mouse + (p.drink ? "Boire" : "Manger") + '</span>';
+      note.querySelector("strong").textContent = p.name;
+    }
+    const show = event => {
+      const item = event.target.closest("button");
+      if (item && !item.contains(event.relatedTarget)) describe(item.dataset.product);
+    };
+    // Entrée et espace activent le bouton au clavier sans écrire dans le tchat ni sauter.
+    bag.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+    });
+    list.addEventListener("pointerover", show);
+    list.addEventListener("focusin", show);
+    list.addEventListener("pointerleave", () => describe(list.querySelector(":focus-visible")?.dataset.product));
+    list.addEventListener("focusout", event => {
+      if (!list.contains(event.relatedTarget)) describe(list.querySelector("button:hover")?.dataset.product);
+    });
+
+    let lastItems = "";
+    return ids => {
+      // Changer de tenue actualise les actions du sac, sans redessiner toutes les cases.
+      const items = ids.map(id => id + ":" + count(id)).join(",");
+      if (lastItems === items && list.childElementCount) {
+        describe(list.querySelector("button:hover, button:focus-visible")?.dataset.product);
+        return;
+      }
+      lastItems = items;
+      meter.querySelector("i").style.width = (100 * total() / MAX_ALL) + "%";
+      const cells = document.createDocumentFragment();
+      for (const id of ids) {
+        const product = PRODUCTS[id];
+        const li = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.product = id;
+        button.className = product.drink ? "bag-item drink" : "bag-item";
+        button.setAttribute("aria-label", (product.drink ? "Boire" : "Manger") + " · " +
+          product.name + " ×" + count(id) + " · " + effects(id));
+        const qty = document.createElement("b");
+        if (count(id) === 1) qty.className = "single";
+        qty.textContent = "×" + count(id);
+        button.append(icon(id, 128), qty);
+        button.addEventListener("click", () => use(id));
+        li.append(button);
+        cells.append(li);
+      }
+      list.replaceChildren(cells);
+      describe(list.querySelector("button:hover")?.dataset.product);
+    };
+  }
+
+  let drawBagGrid;
+
   function renderBag() {
     const list = $("#mondeBagList");
-    list.replaceChildren();
     const ids = Object.keys(PRODUCTS).filter((id) => count(id));
-    for (const id of ids) list.append(row({ id, label: PRODUCTS[id].drink ? "Boire" : "Manger", badge: `×${count(id)}`, action: () => use(id) }));
+    if (drawBagGrid) drawBagGrid(ids);
+    else {
+      list.replaceChildren();
+      for (const id of ids) list.append(row({ id, label: PRODUCTS[id].drink ? "Boire" : "Manger", badge: `×${count(id)}`, action: () => use(id) }));
+    }
     $("#mondeBagCap").textContent = `${total()} / ${MAX_ALL}`;
     // Le sac sur le dos, montré aux autres, ou rangé (sa couleur se choisit dans l'apparence).
     const wear = $("#mondeBagWear");
@@ -1456,7 +1546,7 @@
       const on = Boolean(window.WorldGear?.shown(window.WorldLook?.get()));
       wear.hidden = !window.WorldLook || !window.WorldGear;
       wear.setAttribute("aria-pressed", String(on));
-      wear.querySelector("span").textContent = on ? "Sur le dos · le ranger" : "Le porter sur le dos";
+      wear.querySelector("span").textContent = drawBagGrid ? (on ? "Ranger" : "Porter") : on ? "Sur le dos · le ranger" : "Le porter sur le dos";
       wear.onclick = () => { window.WorldLook.set(on ? { bs: 0 } : { bs: 1, ai: 0 }); renderBag(); };
     }
     // Les affaires du perso, toujours dans le sac : la soucoupe du Petit gris (il file plus vite dedans), et la
@@ -1471,11 +1561,15 @@
       const active = (look[key] | 0) === 1;
       button.setAttribute("aria-pressed", String(active));
       button.querySelector("span").textContent = active ? on : off;
+      if (drawBagGrid) {
+        button.title = active ? on : off;
+        button.setAttribute("aria-label", button.title);
+      }
       button.onclick = () => { window.WorldLook.set({ [key]: active ? 0 : 1 }); renderBag(); };
     };
     own("#mondeBagUfo", 9, "sc", "Dans la soucoupe · en descendre", "Monter dans la soucoupe");
     own("#mondeBagSlice", 10, "pf", "En tranche · redevenir ronde", "Se couper en tranche");
-    $("#mondeBagNote").textContent = ids.length ? "Un clic : tu manges ou tu bois un produit. Le sac se remplit dans les rayons du supermarché, par la porte de la laverie, sur les Toits." : "Ton sac est vide. Le supermarché est derrière la porte de la laverie, sur les Toits.";
+    if (!drawBagGrid) $("#mondeBagNote").textContent = ids.length ? "Un clic : tu manges ou tu bois un produit. Le sac se remplit dans les rayons du supermarché, par la porte de la laverie, sur les Toits." : "Ton sac est vide. Le supermarché est derrière la porte de la laverie, sur les Toits.";
   }
 
   function renderShelf() {
@@ -1529,7 +1623,7 @@
     if (!SHELVES[id] || !state.ready) return;
     state.shelf = id;
     shelfTaken = taken || null;
-    $("#mondeBag").hidden = true;
+    openBag(false);
     $("#mondeShelf").hidden = false;
     $("#mondeShelfNote").textContent = "Chaque produit se paie en Kafpoints. Le sac contient 20 produits au plus, 6 de chaque.";
     $("#mondeShelfNote").dataset.error = "false";
@@ -1543,6 +1637,7 @@
 
   function build(config) {
     hooks = { ...hooks, ...config };
+    if (window.WorldHeader?.icon) drawBagGrid = buildBagGrid(window.WorldHeader.icon);
     $("#mondeBagOpen")?.addEventListener("click", () => openBag(!bagOpen()));
     $("#mondeBagClose")?.addEventListener("click", () => openBag(false));
     $("#mondeShelfClose")?.addEventListener("click", closeShelf);

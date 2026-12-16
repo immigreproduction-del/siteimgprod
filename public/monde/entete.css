@@ -1,0 +1,442 @@
+/* Les trois groupes de la barre de titre de l'appli. Les intervalles restent
+   libres pour déplacer la fenêtre, y compris au-dessus du décor du jeu. */
+html.kafapp .monde-top.head-game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  height: 66px;
+  padding-inline: 14px;
+  background: none;
+  --head-fill: linear-gradient(165deg, rgb(45 46 79 / .94), rgb(25 20 47 / .96) 80%);
+  --head-line: 1px solid rgb(208 214 255 / .26);
+  --head-shadow: inset 0 1px rgb(255 255 255 / .08), 0 1px 2px #100a22a6, 0 4px 12px #100a2238;
+}
+html.kafapp .head-game::before, html.kafapp .head-game::after { display: none; }
+html.kafapp #monde .head-game > * {
+  opacity: .58;
+  transition: opacity var(--app-fade-out);
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+html.kafapp #monde .head-game > :is(:hover, :focus-visible, :has(:focus-visible, [aria-expanded="true"])) {
+  opacity: 1;
+  transition: opacity var(--app-fade-in);
+}
+html.kafapp .head-game :is(.monde-me, .monde-needs, .monde-nav, .monde-tools) {
+  height: 44px;
+  margin: 0;
+  padding: 3px;
+  border: var(--head-line);
+  border-radius: 16px;
+  background: var(--head-fill);
+  box-shadow: var(--head-shadow);
+}
+html.kafapp .head-game .head-ink { display: block; width: 26px; height: 26px; flex: none; }
+html.kafapp .head-game :is(.monde-tools, .monde-needs) > button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 37px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+}
+html.kafapp .head-game :is(.monde-tools, .monde-needs) > button:is(:hover, [aria-expanded="true"], :focus-visible) {
+  background: rgb(190 185 255 / .17);
+}
+html.kafapp .head-game button > .head-ink { transition: transform .18s var(--app-spring); }
+html.kafapp .head-game button:hover > .head-ink { transform: translateY(-1px) scale(1.07); }
+html.kafapp .head-game button:active > .head-ink { transform: scale(.93); }
+html.kafapp .head-game .monde-live { position: absolute; top: 62px; left: 16px; }
+
+/* Portrait de la tenue actuelle, XP et solde. */
+html.kafapp .head-game .head-player { display: flex; align-items: center; gap: 7px; justify-self: start; margin-left: var(--caption-left, 0px); }
+html.kafapp .head-game #mondeMe {
+  display: grid;
+  grid-template-columns: 41px auto;
+  grid-template-rows: 19px 15px;
+  gap: 0 8px;
+  align-content: center;
+  padding: 0 13px 0 0;
+  border-radius: 24px 16px 16px 24px;
+  text-align: left;
+}
+html.kafapp .head-game #mondeMe:is(:hover, [aria-expanded="true"]) { border-color: #ffdd8d99; background: var(--head-fill); }
+html.kafapp .head-game #mondeMe > canvas {
+  grid-row: span 2;
+  width: 44px;
+  height: 44px;
+  margin-left: -1px;
+  border: 2px solid #fff1b1;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 42% 34%, #fff3ae, #ffc64e 68%, #ed8943);
+  box-shadow: 0 1px 4px #0f092299;
+}
+html.kafapp .head-game .head-name, html.kafapp .head-game #mondeMapName {
+  overflow: hidden;
+  color: #fffcf4;
+  font: 750 14px/19px var(--app-font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.kafapp .head-game .head-name { max-width: 144px; }
+html.kafapp .head-game .head-stats, html.kafapp .head-game .monde-me-kp {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #d3cbff;
+  font: 700 11px/14px var(--app-font);
+  white-space: nowrap;
+}
+html.kafapp .head-game #mondeXp::after { content: " XP"; font-size: 9px; }
+html.kafapp .head-game .monde-me-kp { gap: 3px; border: 0; padding: 0; color: #ffda75; }
+html.kafapp .head-game .monde-coin { width: 14px; height: 14px; }
+
+/* Les deux barres gardent leurs alertes et leurs valeurs au survol. */
+html.kafapp .head-game #mondeNeeds {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: 18px 18px;
+  gap: 0 6px;
+  padding-left: 9px;
+}
+html.kafapp .head-game #mondeNeeds [data-need] {
+  display: flex;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  gap: 5px;
+}
+html.kafapp .head-game [data-need] .head-ink { width: 16px; height: 16px; }
+html.kafapp .head-game .monde-need-bar { width: 50px; height: 6px; background: #100d25; box-shadow: 0 1px #ffffff1a; }
+html.kafapp .head-game .monde-need-bar i { box-shadow: inset 0 1px 1px #ffffff70; }
+html.kafapp .head-game #mondeBagOpen { grid-column: 2; grid-row: 1 / span 2; }
+html.kafapp .head-game #mondeNeedFood::after { top: calc(100% + 28px); }
+html.kafapp .head-game #mondeBagOpen::after { display: none; }
+
+/* Nom du lieu et heure du ciel du jeu, au centre de la fenêtre. */
+html.kafapp .head-game #mondeNav { justify-self: center; padding: 0; }
+html.kafapp .head-game #mondeCount {
+  height: 100%;
+  border-radius: inherit;
+  padding: 0 9px;
+  gap: 9px;
+  color: #fff;
+}
+html.kafapp .head-game #mondeCount:is(:hover, [aria-expanded="true"]) { background: #ffffff0f; }
+html.kafapp .head-game .head-place { display: grid; min-width: 0; text-align: left; }
+html.kafapp .head-game #mondeMapName { font-size: 15px; max-width: 210px; }
+html.kafapp .head-game .head-time { color: #ffda86; font: 650 11px/15px var(--app-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html.kafapp .head-game .head-sky .head-ink { width: 29px; height: 29px; }
+html.kafapp .head-game .head-map { position: relative; margin-left: 2px; padding-left: 10px; border-left: 1px solid #ddd6ff30; }
+html.kafapp .head-game #mondeCountUnit { display: none; }
+
+/* Raccourcis principaux et pastilles. */
+html.kafapp .head-game .monde-tools { justify-self: end; gap: 3px; margin-right: var(--caption); position: relative; }
+html.kafapp .head-game #mondeLookOpen > span, html.kafapp .head-game #mondeFriendsOpen .monde-pill-text { display: none; }
+html.kafapp .head-game #mondeFriendsOpen[data-online="true"] .monde-pill-text,
+html.kafapp .head-game #mondeFriendsOpen[data-online="true"] small { display: contents; }
+html.kafapp .head-game #mondeFriendsOpen :is(strong, .monde-pill-unit, .monde-pill-dot) { display: none; }
+html.kafapp .head-game :is(.monde-tool-badge, #mondeBagCount, #mondeCountN, #mondeFriendsCount) {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: #ff8eaf;
+  color: #2a1438;
+  box-shadow: 0 0 0 2px #211932;
+  font: 800 10px/16px var(--app-font);
+  text-align: center;
+}
+html.kafapp .head-game #mondeBagCount { background: #ffce68; }
+html.kafapp .head-game #mondeCountN, html.kafapp .head-game #mondeFriendsCount { top: auto; right: -4px; bottom: -6px; background: #82edd6; color: #122734; }
+html.kafapp .head-game #mondeFriendsCount { right: -1px; bottom: -4px; }
+html.kafapp .head-game .head-more .head-ink { width: 23px; }
+html.kafapp .head-game .monde-tools:has(.is-new) .head-more::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff8eaf;
+}
+html.kafapp .head-game .monde-tools > .app-dnd-btn.is-on {
+  background: #7651b5;
+  box-shadow: inset 0 0 0 1px #d2baff70;
+}
+html.kafapp .head-game .app-dnd-btn.is-on::after {
+  content: "✓";
+  position: absolute;
+  bottom: -3px;
+  right: -1px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #211932;
+  background: #dfcaff;
+  color: #351c56;
+  font: 800 11px/15px var(--app-font);
+}
+
+/* Les commandes secondaires conservent leurs gestionnaires et raccourcis. */
+html.kafapp .head-game #headMenu {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  width: 252px;
+  max-height: calc(100vh - 80px);
+  overflow: auto;
+  padding: 6px;
+  border: var(--head-line);
+  border-radius: 16px;
+  background: #1c1831fa;
+  box-shadow: var(--head-shadow), 0 16px 40px #09071b66;
+}
+html.kafapp .head-game #headMenu > :is(button, a) {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+  gap: 10px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  background: transparent;
+  color: #eeeaff;
+  font: 600 13px var(--app-font);
+}
+html.kafapp .head-game #headMenu > :is(button, a)::after { content: attr(aria-label); }
+html.kafapp .head-game #headMenu > :is(button, a):is(:hover, :focus-visible) { background: #c5bfff20; }
+html.kafapp .head-game #headMenu :is(.app-search span, .monde-brand-text) { display: none; }
+html.kafapp .head-game #headMenu :is(svg, img) { width: 18px; height: 18px; color: #c8baff; }
+html.kafapp .head-game #headMenu kbd { display: block; order: 1; margin-left: auto; white-space: nowrap; }
+
+/* Le cadre Windows réserve 138 px à droite. En petite fenêtre les trois
+   groupes se répartissent la largeur disponible entre les boutons natifs. */
+@media (max-width: 1160px) {
+  html.kafapp .monde-top.head-game { padding-inline: calc(10px + var(--caption-left, 0px)) calc(10px + var(--caption)); grid-template-columns: auto minmax(0, 1fr) auto; }
+  html.kafapp .head-game .head-player, html.kafapp .head-game .monde-tools { margin: 0; }
+  html.kafapp .head-game #mondeMapName { max-width: 150px; }
+  html.kafapp .head-game .head-name { max-width: 105px; }
+  html.kafapp .head-game .monde-need-bar { width: 37px; }
+}
+@container appbar (max-width: 825px) {
+  html.kafapp .head-game #mondeMapName { max-width: 142px; font-size: 14px; }
+  html.kafapp .head-game .monde-tools { gap: 0; }
+  html.kafapp .head-game #mondeCount { gap: 6px; }
+  html.kafapp .head-game .head-stats { gap: 4px; }
+  html.kafapp .head-game .head-name { max-width: 90px; }
+}
+@container appbar (max-width: 806px) {
+  html.kafapp .head-game .head-sky { display: none; }
+}
+@container appbar (max-width: 755px) {
+  html.kafapp .head-game #mondeMe { display: flex; padding: 0; }
+  html.kafapp .head-game .monde-nav, html.kafapp .head-game .monde-tools { order: 0; }
+  html.kafapp .head-game :is(.head-name, .head-stats) { display: none; }
+}
+@container appbar (max-width: 605px) {
+  html.kafapp .head-game .head-place, html.kafapp .head-game #mondeNeeds [data-need] { display: none; }
+  html.kafapp .head-game #mondeNeeds { display: flex; padding: 3px; }
+  html.kafapp .head-game .head-map { border: none; padding: 0; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.kafapp #monde .head-game > *, html.kafapp .head-game button > .head-ink { transition: none !important; }
+  html.kafapp .head-game button:hover > .head-ink { transform: none; }
+}
+
+/* Sac sous le cartable. Le panneau laisse le tchat accessible. */
+html.kafapp .head-game #mondeBagOpen[aria-expanded="true"] {
+  background: #ffcd6326;
+  box-shadow: inset 0 0 0 1px #ffd47655;
+}
+html.kafapp .head-game ~ .monde-stage #mondeBag {
+  --bag-top: 68px;
+  top: var(--bag-top);
+  left: var(--app-gap);
+  right: auto;
+  max-height: calc(100% - var(--bag-top) - var(--app-dock) - 2 * var(--app-gap));
+  padding: 14px;
+  border-color: #d0d6ff40;
+  background: linear-gradient(160deg, #24243cec, #151126ed 70%);
+  box-shadow: 0 12px 36px #0e082a59, inset 0 1px #ffffff12;
+}
+html.kafapp .head-game:has(#mondeLive:not([hidden])) ~ .monde-stage #mondeBag { --bag-top: 98px; }
+html.kafapp .head-game ~ .monde-stage #mondeBag.app-enter { animation: bag-open .22s var(--app-ease); }
+@keyframes bag-open { from { opacity: 0; translate: 0 -7px; } }
+html.kafapp .head-game #mondeBagOpen[aria-expanded="true"]::before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  width: 24px;
+  height: 3px;
+  border-radius: 3px;
+  background: #ffce68;
+}
+html.kafapp .head-game ~ .monde-stage:has(#mondeBag:not([hidden])) .monde-duel {
+  left: auto;
+  right: var(--app-gap);
+}
+
+/* Sac de l'appli. Les cinq rangées tiennent entre le cartable et le tchat. */
+html.kafapp .head-game ~ .monde-stage #mondeBag.bag-grid {
+  --space: calc(100dvh - var(--bag-top) - var(--app-dock) - 2 * var(--app-gap));
+  --cell: clamp(42px, calc((var(--space) - 190px) / 5), 70px);
+  --tile-gap: 8px;
+  width: min(354px, 100% - 2 * var(--app-gap));
+  padding: 14px;
+  background: linear-gradient(155deg, #292942f2, #18152cef 65%, #19142af2);
+}
+html.kafapp #mondeBag.bag-grid header {
+  flex: none;
+  gap: 8px;
+  height: 30px;
+  margin: 0 36px 0 0;
+}
+html.kafapp #mondeBag.bag-grid h2 {
+  margin: 0 auto 0 0;
+  color: #fffcf4;
+  font: 750 18px/22px var(--app-font-display);
+  letter-spacing: 0;
+  text-shadow: none;
+}
+html.kafapp #mondeBag .head-ink { width: 28px; height: 28px; }
+html.kafapp #mondeBag.bag-grid .monde-close { top: 14px; right: 14px; }
+html.kafapp #mondeBag.bag-grid .monde-bag-wear {
+  flex: none;
+  width: auto;
+  height: 29px;
+  padding: 0 11px;
+  margin: 0;
+  border-radius: 10px;
+  border-color: #e5ddff32;
+  color: #e6e1ff;
+  background: #e4dfff0d;
+  font: 650 12px var(--app-font);
+  transition: background .16s, color .16s;
+}
+html.kafapp #mondeBag.bag-grid .monde-bag-wear:hover { background: #e4dfff24; }
+html.kafapp #mondeBag.bag-grid .monde-bag-wear[aria-pressed="true"] { color: #ffda83; border-color: #ffd27361; background: #ffcc631a; }
+html.kafapp #mondeBag.bag-grid :is(#mondeBagUfo, #mondeBagSlice) { width: 30px; padding: 0; font-size: 16px; }
+html.kafapp #mondeBag.bag-grid :is(#mondeBagUfo, #mondeBagSlice) span { display: none; }
+html.kafapp #mondeBag .bag-meter { flex: none; display: flex; align-items: center; gap: 12px; height: 16px; margin: 9px 2px 12px; }
+html.kafapp #mondeBag .bag-meter > div { flex: 1; background: #0e0b20; height: 7px; border-radius: 6px; box-shadow: 0 1px #ffffff18; }
+html.kafapp #mondeBag .bag-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f8a953, #ffdb72);
+  box-shadow: inset 0 1px 1px #fff5d894;
+  transition: width .25s ease-out;
+}
+html.kafapp #mondeBagCap { color: #ffda86; font: 750 12px/16px var(--app-font); font-variant-numeric: tabular-nums; }
+html.kafapp .bag-grid #mondeBagList {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: var(--cell);
+  padding: 4px;
+  margin: -4px;
+  gap: var(--tile-gap);
+  overscroll-behavior: contain;
+}
+html.kafapp .bag-grid #mondeBagList:empty { display: none; }
+html.kafapp #mondeBag .bag-item {
+  --tint: 255 191 106;
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  width: 100%;
+  padding: 0;
+  border: 1px solid #d5ccff24;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 65%, rgb(var(--tint) / .12), transparent 78%), #ffffff09;
+  box-shadow: inset 0 1px #ffffff09, 0 2px 3px #0f09261a;
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+html.kafapp #mondeBag .bag-item.drink { --tint: 107 211 255; }
+html.kafapp #mondeBag .bag-item canvas {
+  width: calc(var(--cell) * .81);
+  height: calc(var(--cell) * .81);
+  filter: drop-shadow(0 3px 2px #0a06215c);
+  transform: translate(-2px, -2px);
+  transition: transform .2s var(--app-spring);
+}
+html.kafapp #mondeBag .bag-item b {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  padding: 0 5px;
+  border-radius: 8px;
+  color: #fff9ee;
+  background: #171328ed;
+  box-shadow: 0 0 0 1px #ffffff1a;
+  font: 750 11px/16px var(--app-font);
+  font-variant-numeric: tabular-nums;
+}
+html.kafapp #mondeBag .bag-item:not(:hover, :focus-visible) .single {
+  color: #d3cee4;
+  background: #19162caf;
+  box-shadow: none;
+  font-weight: 600;
+}
+html.kafapp #mondeBag .bag-item:is(:hover, :focus-visible) {
+  border-color: rgb(var(--tint) / .88);
+  background-color: rgb(var(--tint) / .12);
+  box-shadow: inset 0 0 10px rgb(var(--tint) / .08), 0 0 0 2px rgb(var(--tint) / .09);
+}
+html.kafapp #mondeBag .bag-item:is(:hover, :focus-visible) b { color: #211929; background: rgb(var(--tint)); }
+@media (prefers-reduced-motion: no-preference) {
+  html.kafapp #mondeBag .bag-item:is(:hover, :focus-visible) canvas { transform: translate(-2px, -4px) scale(1.06); }
+  html.kafapp #mondeBag .bag-item:active canvas { transform: scale(.93); }
+}
+html.kafapp .bag-grid #mondeBagNote {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 11px 3px 0;
+  border-top: 1px solid #e6dfff21;
+  height: 54px;
+  color: #c9c4e1;
+  font: 500 12px/17px var(--app-font);
+}
+html.kafapp #mondeBagNote svg { flex: none; width: 18px; height: 22px; }
+html.kafapp .bag-grid #mondeBagNote.bag-info { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 5px; }
+html.kafapp #mondeBagNote strong { color: #fffaf0; font: 700 14px/19px var(--app-font); }
+html.kafapp #mondeBagNote .bag-effects { display: flex; gap: 12px; }
+html.kafapp #mondeBagNote .bag-effect { display: flex; align-items: center; gap: 4px; color: #e3dcff; font-weight: 650; }
+html.kafapp #mondeBagNote .loss { color: #ff96a8; }
+html.kafapp #mondeBagNote .head-ink { width: 17px; height: 17px; }
+html.kafapp #mondeBagNote .bag-action { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 6px; align-items: center; color: #ffda86; font-weight: 700; }
+html.kafapp #mondeBagNote .bag-action svg { width: 15px; }
+html.kafapp .bag-grid #mondeBagNote.bag-empty { height: auto; margin: 0; padding: 16px 0 20px; flex-direction: column; border: 0; text-align: center; gap: 6px; }
+html.kafapp #mondeBagNote.bag-empty .head-ink { width: 54px; height: 54px; margin-bottom: 4px; filter: drop-shadow(0 5px 10px #ffc55c35); }
+@media (max-height: 640px) {
+  html.kafapp .head-game ~ .monde-stage #mondeBag.bag-grid {
+    --cell: clamp(40px, calc((var(--space) - 145px) / 5), 61px);
+    --tile-gap: 5px;
+    padding: 10px;
+    width: 312px;
+  }
+  html.kafapp #mondeBag.bag-grid .monde-close { top: 10px; right: 10px; }
+  html.kafapp #mondeBag.bag-grid header { gap: 5px; }
+  html.kafapp #mondeBag.bag-grid h2 { font-size: 16px; }
+  html.kafapp #mondeBag .bag-meter { margin: 3px 2px 6px; }
+  html.kafapp #mondeBag .bag-item { border-radius: 10px; }
+  html.kafapp #mondeBag .bag-item b { font-size: 10px; line-height: 14px; bottom: 2px; right: 2px; padding: 0 4px; }
+  html.kafapp .bag-grid #mondeBagNote { margin-top: 7px; padding-top: 5px; height: 41px; }
+  html.kafapp #mondeBagNote strong { font-size: 13px; line-height: 16px; }
+}

@@ -82,12 +82,13 @@
       text: (touch) => (touch
         ? "<b>Plan</b> : tous les lieux, et qui est où. <b>Amis</b> : qui est en ligne. Touche quelqu'un dans le jeu pour l'ajouter."
         : "<b>Plan</b> (ou <kbd>M</kbd>) : tous les lieux, et qui est où. <b>Amis</b> : qui est en ligne. Clique sur quelqu'un dans le jeu pour l'ajouter."),
-      targets: (touch) => (touch ? ["#mtabs [data-m='plan']", "#mtabs [data-m='friends']"] : ["#mondeNav"]),
+      targets: (touch) => (touch ? ["#mtabs [data-m='plan']", "#mtabs [data-m='friends']"] : ["#mondeNav", "#mondeFriendsOpen"]),
     },
     {
       title: "Tes missions du jour",
       text: (touch) => `Trois missions t'attendent chaque jour, avec des Kafpoints à la clé : c'est par là qu'on commence. ${touch
         ? "Elles sont dans le <b>Menu</b>, avec le son, les réglages et l'aide."
+        : $(".head-game") ? "La roue dentée ouvre les réglages. Retrouve l’aide et ce tuto dans <b>…</b>."
         : "Le son et les réglages sont sur <b>🔊</b>, l'aide et ce tuto sur <b>?</b>."} Bonne visite !`,
       targets: (touch) => (touch ? ["#mtabs [data-m='menu']"] : ["#mondeMissionsOpen"]),
     },

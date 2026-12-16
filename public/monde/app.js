@@ -580,6 +580,7 @@
         // Gardés aussi sur le compte (le serveur) : ce que ce navigateur a en plus lui est envoyé plus bas.
         window.WorldHabits?.start?.(message.me.id, world.look, message.habits);
         Object.assign(me, { id: message.me.id, name: message.me.name, avatar: message.me.avatar, xp: Math.max(message.me.xp || 0, Hud.state.ready ? Hud.state.xp : 0) });
+        window.WorldHeader?.identify(me.name);
         world.admin = Boolean(message.admin);
         // L'heure du serveur, reçue avec un petit retard (le trajet) : la mesure la plus haute est la plus juste. On la garde
         // d'un lieu à l'autre (les musiques calées dessus ne sautent pas à chaque arrivée), sauf vrai décalage (l'horloge
@@ -3156,7 +3157,7 @@
         tall = Math.max(tall, Art.topOf({ ...fake, look: bare }) + ([0, 25, 36, 15][look.wh] || 0));
       }
       const room = target.height * 0.12;
-      const zoom = Math.min(3.4 * target.width / 300, (target.height - room * 1.8) / tall);
+      const zoom = Math.min((how === "badge" ? 5.2 : 3.4) * target.width / 300, (target.height - room * 1.8) / tall);
       c.setTransform(zoom, 0, 0, zoom, 0, 0);
       fake.body.ground = {};
       // Le perso est refait à chaque image : sa respiration suit l'horloge (au hasard, l'œuf tremblotait d'une image à
@@ -3168,6 +3169,7 @@
       if (how === "walk") { fake.body.vx = 230; fake.anim.walk = now / 1000 * 10; }
       Art.drawCharacter(c, fake, target.width / 2 / zoom, (target.height - room) / zoom, now);
     };
+    window.WorldLook.portrait = target => portrait(target, world.look, "badge", 0);
     const render = () => {
       portrait(preview, world.look, pose, performance.now());
       panel.querySelectorAll("[data-season]").forEach((button) => { button.hidden = Fete?.season() !== button.dataset.season; });
