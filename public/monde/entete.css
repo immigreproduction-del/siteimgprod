@@ -1,8 +1,12 @@
 /* Les trois groupes de la barre de titre de l'appli. Les intervalles restent
    libres pour déplacer la fenêtre, y compris au-dessus du décor du jeu. */
+/* La carte est centrée entre les deux marges en miroir. */
+html.kafapp .monde {
+  --player-left: max(14px + var(--caption-left, 0px), (100vw - var(--cw)) / 2 + 18px);
+}
 html.kafapp .monde-top.head-game {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   height: 66px;
   padding-inline: 14px;
   background: none;
@@ -49,25 +53,26 @@ html.kafapp .head-game :is(.monde-tools, .monde-needs) > button:is(:hover, [aria
 html.kafapp .head-game button > .head-ink { transition: transform .18s var(--app-spring); }
 html.kafapp .head-game button:hover > .head-ink { transform: translateY(-1px) scale(1.07); }
 html.kafapp .head-game button:active > .head-ink { transform: scale(.93); }
-html.kafapp .head-game .monde-live { position: absolute; top: 62px; left: 16px; }
+html.kafapp .head-game .monde-live { position: absolute; top: 63px; left: var(--player-left); }
 
 /* Portrait de la tenue actuelle, XP et solde. */
-html.kafapp .head-game .head-player { display: flex; align-items: center; gap: 7px; justify-self: start; margin-left: var(--caption-left, 0px); }
+html.kafapp .head-game .head-player { display: flex; align-items: center; gap: 8px; justify-self: start; margin-left: calc(var(--player-left) - 14px); }
+html.kafapp .head-game .head-player :is(.monde-me, .monde-needs) { height: 50px; }
 html.kafapp .head-game #mondeMe {
   display: grid;
-  grid-template-columns: 41px auto;
-  grid-template-rows: 19px 15px;
-  gap: 0 8px;
+  grid-template-columns: 47px auto;
+  grid-template-rows: 21px 17px;
+  gap: 0 9px;
   align-content: center;
   padding: 0 13px 0 0;
-  border-radius: 24px 16px 16px 24px;
+  border-radius: 25px 16px 16px 25px;
   text-align: left;
 }
 html.kafapp .head-game #mondeMe:is(:hover, [aria-expanded="true"]) { border-color: #ffdd8d99; background: var(--head-fill); }
 html.kafapp .head-game #mondeMe > canvas {
   grid-row: span 2;
-  width: 44px;
-  height: 44px;
+  width: 50px;
+  height: 50px;
   margin-left: -1px;
   border: 2px solid #fff1b1;
   border-radius: 50%;
@@ -77,7 +82,7 @@ html.kafapp .head-game #mondeMe > canvas {
 html.kafapp .head-game .head-name, html.kafapp .head-game #mondeMapName {
   overflow: hidden;
   color: #fffcf4;
-  font: 750 14px/19px var(--app-font-display);
+  font: 750 15px/21px var(--app-font-display);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -87,34 +92,35 @@ html.kafapp .head-game .head-stats, html.kafapp .head-game .monde-me-kp {
   align-items: center;
   gap: 9px;
   color: #d3cbff;
-  font: 700 11px/14px var(--app-font);
+  font: 700 12px/16px var(--app-font);
   white-space: nowrap;
 }
-html.kafapp .head-game #mondeXp::after { content: " XP"; font-size: 9px; }
+html.kafapp .head-game #mondeXp::after { content: " XP"; font-size: 10px; }
 html.kafapp .head-game .monde-me-kp { gap: 3px; border: 0; padding: 0; color: #ffda75; }
-html.kafapp .head-game .monde-coin { width: 14px; height: 14px; }
+html.kafapp .head-game .monde-coin { width: 16px; height: 16px; }
 
 /* Les deux barres gardent leurs alertes et leurs valeurs au survol. */
 html.kafapp .head-game #mondeNeeds {
   display: grid;
   grid-template-columns: auto auto;
-  grid-template-rows: 18px 18px;
+  grid-template-rows: 21px 21px;
   gap: 0 6px;
   padding-left: 9px;
 }
 html.kafapp .head-game #mondeNeeds [data-need] {
   display: flex;
-  height: 18px;
+  height: 21px;
   padding: 0;
   border: 0;
   background: transparent;
   gap: 5px;
 }
-html.kafapp .head-game [data-need] .head-ink { width: 16px; height: 16px; }
-html.kafapp .head-game .monde-need-bar { width: 50px; height: 6px; background: #100d25; box-shadow: 0 1px #ffffff1a; }
+html.kafapp .head-game [data-need] .head-ink { width: 18px; height: 18px; }
+html.kafapp .head-game .monde-need-bar { width: 56px; height: 7px; background: #100d25; box-shadow: 0 1px #ffffff1a; }
 html.kafapp .head-game .monde-need-bar i { box-shadow: inset 0 1px 1px #ffffff70; }
-html.kafapp .head-game #mondeBagOpen { grid-column: 2; grid-row: 1 / span 2; }
-html.kafapp .head-game #mondeNeedFood::after { top: calc(100% + 28px); }
+html.kafapp .head-game #mondeBagOpen { grid-column: 2; grid-row: 1 / span 2; width: 41px; height: 42px; }
+html.kafapp .head-game #mondeBagOpen .head-ink { width: 29px; height: 29px; }
+html.kafapp .head-game #mondeNeedFood::after { top: calc(100% + 31px); }
 html.kafapp .head-game #mondeBagOpen::after { display: none; }
 
 /* Nom du lieu et heure du ciel du jeu, au centre de la fenêtre. */
@@ -225,8 +231,10 @@ html.kafapp .head-game #headMenu kbd { display: block; order: 1; margin-left: au
 /* Le cadre Windows réserve 138 px à droite. En petite fenêtre les trois
    groupes se répartissent la largeur disponible entre les boutons natifs. */
 @media (max-width: 1160px) {
-  html.kafapp .monde-top.head-game { padding-inline: calc(10px + var(--caption-left, 0px)) calc(10px + var(--caption)); grid-template-columns: auto minmax(0, 1fr) auto; }
+  html.kafapp .monde-top.head-game { padding-inline: var(--player-left) calc(10px + var(--caption)); grid-template-columns: auto minmax(0, 1fr) auto; }
   html.kafapp .head-game .head-player, html.kafapp .head-game .monde-tools { margin: 0; }
+}
+@media (max-width: 1160px), (max-height: 600px) {
   html.kafapp .head-game #mondeMapName { max-width: 150px; }
   html.kafapp .head-game .head-name { max-width: 105px; }
   html.kafapp .head-game .monde-need-bar { width: 37px; }
@@ -264,7 +272,7 @@ html.kafapp .head-game #mondeBagOpen[aria-expanded="true"] {
 html.kafapp .head-game ~ .monde-stage #mondeBag {
   --bag-top: 68px;
   top: var(--bag-top);
-  left: var(--app-gap);
+  left: var(--player-left);
   right: auto;
   max-height: calc(100% - var(--bag-top) - var(--app-dock) - 2 * var(--app-gap));
   padding: 14px;
