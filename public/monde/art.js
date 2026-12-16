@@ -3064,9 +3064,7 @@
       else {
         // Dans la soucoupe, les bras restent posés sur le bord : pas de balancier de marche.
         const swing = still ? 0 : grounded ? Math.sin(phase + (side > 0 ? Math.PI : 0)) * 0.7 * clamp(speed, 0, 1) : -0.9 * side * 0.6;
-        // Au repos, les manches longent le vêtement au lieu de rentrer derrière le ventre.
-        const rest = still ? 0.55 : outfit?.top && !wave && grounded ? 0.1 : 0.35;
-        angle = side * (rest + wave) + swing;
+        angle = side * ((still ? 0.55 : 0.35) + wave) + swing;
         // Le verre tenu devant soi, qui balance à peine en marchant.
         if (holds) angle = -side * 1.15 + swing * 0.25;
       }
@@ -3076,10 +3074,7 @@
       }
       ctx.save();
       if (back) ctx.translate(cx + side * BODY_W * (gris ? 0.4 : 0.36), cy - BODY_H * (gris ? 0.12 : 0.04) - reach * 3);
-      else {
-        const shoulder = outfit?.top && !front ? coatWidth + (outfit.top === "doudoune" ? 2 : 0.7) : BODY_W * rig.armX;
-        ctx.translate(cx + side * shoulder, cy + BODY_H * rig.armY + lift * 0.5);
-      }
+      else ctx.translate(cx + side * BODY_W * rig.armX, cy + BODY_H * rig.armY);
       ctx.rotate(angle);
       if (rig.arm !== 1) ctx.scale(rig.arm, rig.arm);
       // Le verre reste droit (penché vers la bouche pendant la gorgée), pris dans la main : au bout du bras, à
