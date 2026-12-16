@@ -693,7 +693,7 @@
   const rise = (look) => EARS[look?.o]?.rise || 0;
 
   window.WorldParts = {
-    EYES, EARS, NOSES, TAILS, WEAR, PAINT,
+    EYES, EARS, NOSES, TAILS, WEAR, PAINT, outfit,
     // Derrière la tête : les oreilles.
     back: (ctx, s, H, col) => ears(ctx, s, H, col, false),
     // Devant le visage, avant le chapeau : l'oreille tombante de devant, le nez, l'accessoire.

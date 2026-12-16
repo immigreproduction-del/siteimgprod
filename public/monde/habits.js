@@ -839,7 +839,7 @@
     if (kind !== "snood" && !back) {
       // Le pan, devant : il pend, se balance, et vole en arrière en courant ; des franges au bout.
       const flow = -run * 5.5 + Math.sin(t * 7) * run * 1.4 + Math.sin(t * 1.7) * 0.5;
-      const x0 = f + 1;
+      const x0 = C.sideKnot ? f * 0.35 - w * 0.56 : f + 1;
       const y0 = 2.6;
       const len = C.pan || 12;
       const tip = x0 + 1 + flow;
@@ -889,7 +889,199 @@
   }
 
   // ---------- Le haut du corps : doudoune, pull jacquard ----------
-  // B, donné par chaque perso (persos.js, art.js) juste après avoir peint son corps : clip(ctx) sa silhouette (dans son
+  // L'œuf n'a pas de taille : le vêtement a son propre volume, des épaules jusqu'aux pieds.
+  // Les courbes se creusent vers le visage en haut et se recentrent sur le ventre en bas.
+  function eggCoat(ctx, o, B) {
+    ctx.translate(B.x, B.y);
+    const puff = o.top === "doudoune", color = o.topColor;
+    const w = B.w + (puff ? 0.9 : 0), h = B.y1 - B.y, f = B.f - B.x;
+    const seam = h * 0.56, pinch = w * 0.94, bottom = w * 0.66;
+    const curve = (y, dip, x = f) => {
+      ctx.beginPath();
+      ctx.moveTo(-w, y - dip);
+      ctx.quadraticCurveTo(mix(-w, x, 0.32), y, x, y);
+      ctx.quadraticCurveTo(mix(w, x, 0.32), y, w, y - dip);
+    };
+    const stitch = (paint, width) => {
+      ctx.strokeStyle = paint;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    };
+    const shape = () => {
+      curve(0, B.sag);
+      if (puff) {
+        ctx.bezierCurveTo(w + 3, -B.sag + 1, w + 2.8, seam - 6, pinch, seam - 4);
+        ctx.bezierCurveTo(w + 2.4, seam - 2, w, h - 4, bottom, h - 2);
+      } else ctx.bezierCurveTo(w + 1.6, 0, w - 1, h - 5, bottom, h - 2);
+      ctx.bezierCurveTo(bottom * 0.55, h + 0.65, -bottom * 0.55, h + 0.65, -bottom, h - 2);
+      // Même profil à gauche, en remontant de l'ourlet.
+      if (puff) {
+        ctx.bezierCurveTo(-w, h - 4, -w - 2.4, seam - 2, -pinch, seam - 4);
+        ctx.bezierCurveTo(-w - 2.8, seam - 6, -w - 3, -B.sag + 1, -w, -B.sag);
+      } else ctx.bezierCurveTo(-w + 1, h - 5, -w - 1.6, 0, -w, -B.sag);
+      ctx.closePath();
+    };
+    shape();
+    const fabric = ctx.createLinearGradient(-w, 0, w, h * 0.5);
+    fabric.addColorStop(0, shade(color, -0.23));
+    fabric.addColorStop(0.26, shade(color, 0.18));
+    fabric.addColorStop(0.6, color);
+    fabric.addColorStop(1, shade(color, -0.36));
+    ctx.fillStyle = fabric;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    if (puff) {
+      // Deux gros caissons arrondis, avec le reflet qui suit la couture.
+      for (const [y, dip] of [[seam, 4], [h, 4.3]]) {
+        curve(y - 1, dip, 0);
+        stitch("rgba(24,7,32,.13)", 4);
+        curve(y - 0.35, dip, 0);
+        stitch("rgba(24,7,32,.22)", 2);
+        curve(y - h * 0.3, dip + 0.5, 0);
+        stitch("rgba(255,255,255,.12)", 2.6);
+        ctx.beginPath();
+        ctx.ellipse(-w * 0.52, y - h * 0.31 - 1.5, w * 0.22, 0.65, 0.22, 0, TAU);
+        ctx.fillStyle = "rgba(255,255,255,.32)";
+        ctx.fill();
+      }
+      curve(seam, 4, 0);
+      stitch(shade(color, -0.55), 0.95);
+      // Revers en laine écrue.
+      curve(0, B.sag);
+      stitch(shade(color, -0.55), 7.6);
+      stitch("#d7c3b4", 6.4);
+      ctx.setLineDash([0.2, 3.8]);
+      stitch("#fff5de", 5.9);
+      ctx.setLineDash([]);
+      if (B.zip) {
+        // Une petite broche de houx sur la poitrine.
+        if (w > 15 && !o.scarf) {
+          ctx.save();
+          ctx.translate(-w * 0.57 + f * 0.36, seam - 3.6);
+          for (const s of [-1, 1]) {
+            ctx.beginPath();
+            ctx.ellipse(s * 1.65, -0.75, 1.9, 0.98, -s * 0.68, 0, TAU);
+            ctx.fillStyle = "#4dc082";
+            ctx.fill();
+            ink(ctx, 0.5);
+          }
+          ctx.beginPath();
+          ctx.arc(0, 0.4, 1.2, 0, TAU);
+          ctx.fillStyle = "#ff4350";
+          ctx.fill();
+          ink(ctx, 0.55);
+          ctx.restore();
+        }
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(s * w * 0.49, h * 0.6);
+          ctx.lineTo(s * w * 0.63, h * 0.76);
+          stitch(shade(color, -0.55), 1.9);
+          stitch(shade(color, 0.24), 0.83);
+        }
+        ctx.beginPath();
+        ctx.moveTo(f, 0);
+        ctx.lineTo(f, h);
+        stitch(INK, 2.1);
+        ctx.beginPath();
+        for (let y = 1; y < h; y += 1.3) {
+          ctx.moveTo(f - 0.48, y);
+          ctx.lineTo(f + 0.48, y);
+        }
+        stitch("#ffe6a3", 0.6);
+        ctx.beginPath();
+        const pullY = o.scarf ? 8.3 : 5.3;
+        for (let i = 0; i < 10; i++) {
+          const a = i * Math.PI / 5, r = i % 2 ? 1.55 : 3.1;
+          ctx.lineTo(f + Math.sin(a) * r, pullY - Math.cos(a) * r);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#ffca3d";
+        ctx.fill();
+        ink(ctx, 0.76);
+      }
+    } else {
+      // Petites mailles en V, puis le col et l'ourlet en côtes.
+      ctx.beginPath();
+      for (let x = -w; x < w; x += 2) {
+        for (let y = -B.sag; y < h; y += 2) {
+          ctx.moveTo(x - 0.55, y);
+          ctx.lineTo(x, y + 0.8);
+          ctx.lineTo(x + 0.55, y);
+        }
+      }
+      stitch("rgba(40,8,24,.13)", 0.46);
+      for (const [y, dip, x] of [[0, B.sag, f], [h, 3.7, 0]]) {
+        curve(y, dip, x);
+        stitch(shade(color, -0.5), 6.4);
+        stitch(color, 5.1);
+        ctx.setLineDash([0.6, 1.1]);
+        ctx.lineCap = "butt";
+        stitch(shade(color, -0.24), 5.1);
+        ctx.setLineDash([]);
+        ctx.lineCap = "round";
+      }
+      eggJacquard(ctx, o.topColor2 || WOOL, w, h, f);
+    }
+    ctx.restore();
+    shape();
+    ink(ctx, 1.8);
+  }
+
+  function eggJacquard(ctx, wool, w, h, f) {
+    const r = Math.min(4.15, (h - 7.4) / 2);
+    const mid = h / 2;
+    ctx.translate(f * 0.35, mid);
+    // Flocon à six branches et sapins de part et d'autre.
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -r);
+      ctx.moveTo(-r * 0.29, -r * 0.8);
+      ctx.lineTo(0, -r * 0.51);
+      ctx.lineTo(r * 0.29, -r * 0.8);
+      ctx.rotate(Math.PI / 3);
+    }
+    ctx.lineWidth = 0.88;
+    ctx.strokeStyle = wool;
+    ctx.stroke();
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.scale(s, 1);
+      const step = w * 0.52;
+      ctx.fillStyle = wool;
+      for (const x of w < 15 ? [step] : [step * 0.56, step * 1.45]) {
+        for (const dy of [-2, 1.7]) {
+          ctx.beginPath();
+          ctx.arc(x, dy - 4 * (x / w) ** 2, 0.72, 0, TAU);
+          ctx.fill();
+        }
+      }
+      if (w < 15) { ctx.restore(); continue; }
+      ctx.translate(step, -1.1);
+      ctx.rotate(-0.2);
+      ctx.scale(1, 0.91);
+      ctx.beginPath();
+      ctx.moveTo(0, -3.55);
+      ctx.lineTo(2.4, 0.4);
+      ctx.lineTo(1.45, 0.4);
+      ctx.lineTo(3.35, 2.8);
+      ctx.lineTo(-3.35, 2.8);
+      ctx.lineTo(-1.45, 0.4);
+      ctx.lineTo(-2.4, 0.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(-0.63, 2.5, 1.26, 1.4);
+      ctx.fillStyle = "#ffcf54";
+      ctx.beginPath();
+      ctx.arc(0, -3.72, 0.83, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // B, donné par les autres persos (persos.js) juste après avoir peint leur corps : clip(ctx) la silhouette (dans son
   // repère), { x, y } le milieu de l'encolure, w sa demi-largeur, f l'abscisse du devant (la fermeture), sag de combien
   // l'encolure descend devant, y1 l'ourlet, u l'échelle des détails, a l'angle (Mochi à quatre pattes : le manteau part
   // de son cou vers sa croupe), zip: false sans fermeture, neck : le cou de l'écharpe s'il n'est pas l'encolure.
@@ -933,6 +1125,9 @@
       else { ctx.lineTo(-W, e); ctx.quadraticCurveTo(f * 0.4, m, W, e); }
     };
     const body = () => { ctx.setTransform(outer); B.clip(ctx); ctx.setTransform(local); };
+    // Le col et le bas élastique à la mesure du torse pour laisser la place aux boudins.
+    const collarH = Math.min((puffy ? 3.2 : 2.6) * u, h * 0.17);
+    const hemH = Math.min((puffy ? 2.6 : 2.8) * u, h * 0.14);
     // Le dégradé : la lumière vient d'en haut à gauche.
     const g = ctx.createLinearGradient(-w * 1.1, 0, w * 1.2, h);
     g.addColorStop(0, shade(color, puffy ? 0.26 : 0.14));
@@ -956,10 +1151,52 @@
     ctx.stroke();
     ctx.fillStyle = g;
     ctx.fill();
+    // La doudoune gonfle : chaque boudin déborde en arrondi des deux côtés de la silhouette (on cherche le bord du
+    // corps à sa hauteur), au lieu d'un contour lisse rayé de coutures.
+    if (puffy) {
+      const y0 = B.collar === false ? 0 : collarH, y1 = h - hemH;
+      const n = Math.max(2, Math.round((y1 - y0) / (5.6 * u)));
+      const inside = (x, y) => { const p = local.transformPoint({ x, y }); return ctx.isPointInPath(p.x, p.y); };
+      ctx.save();
+      ctx.setTransform(outer);
+      B.clip(ctx);
+      ctx.setTransform(local);
+      const edges = [];
+      for (let i = 0; i < n; i += 1) {
+        const ym = y0 + ((y1 - y0) * (i + 0.5)) / n + sag * 0.45;
+        const half = (y1 - y0) / n / 2;
+        for (const side of [-1, 1]) {
+          if (!inside(f * 0.5, ym)) continue;
+          let lo = 0, hi = w * 2.4;
+          for (let k = 0; k < 11; k += 1) { const mid = (lo + hi) / 2; if (inside(f * 0.5 + side * mid, ym)) lo = mid; else hi = mid; }
+          edges.push([f * 0.5 + side * lo, ym, half, side]);
+        }
+      }
+      ctx.restore();
+      for (const [x, y, half, side] of edges) {
+        const rx = Math.min(1.9 * u, half * 0.62), ry = half * 1.02;
+        const bx = x + side * (pad + lw * 0.5);
+        ctx.beginPath();
+        ctx.ellipse(bx, y, rx, ry, 0, 0, TAU);
+        ctx.fillStyle = g;
+        ctx.fill();
+        const sh = ctx.createLinearGradient(0, y - ry, 0, y + ry);
+        sh.addColorStop(0, "rgba(255, 255, 255, .2)");
+        sh.addColorStop(1, "rgba(10, 4, 20, .24)");
+        ctx.fillStyle = sh;
+        ctx.fill();
+        ctx.beginPath();
+        if (side < 0) ctx.ellipse(bx, y, rx, ry, 0, Math.PI / 2 * 0.96, Math.PI * 1.5 * 1.013);
+        else ctx.ellipse(bx, y, rx, ry, 0, -Math.PI / 2 * 0.96, Math.PI / 2 * 0.96);
+        ctx.lineWidth = lw;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+      }
+    }
     // 2. Les détails, dans le corps.
     body();
     ctx.clip();
-    if (puffy) quilt(ctx, B, u, w, h, f, sag, W);
+    if (puffy) quilt(ctx, B, u, w, h, f, sag, W, B.collar === false ? 0 : collarH, hemH);
     else jumper(ctx, o, u, w, h, sag, W);
     ctx.restore();
 
@@ -995,8 +1232,8 @@
       ctx.strokeStyle = "rgba(20, 12, 30, .45)";
       ctx.stroke();
     };
-    if (B.collar !== false) rib(0, puffy ? 3.2 * u : 2.6 * u, true);
-    rib(puffy ? -2.6 * u : -2.8 * u, 0, false);
+    if (B.collar !== false) rib(0, collarH, true);
+    rib(-hemH, 0, false);
     ctx.beginPath();
     neckline();
     hemline();
@@ -1006,30 +1243,51 @@
     ctx.restore();
     ctx.restore();
   }
-  // La doudoune : des boudins cousus (chacun gonflé, un reflet en haut, une ombre en bas), la fermeture devant.
-  function quilt(ctx, B, u, w, h, f, sag, W) {
-    const n = Math.max(2, Math.round(h / (6.4 * u)));
-    const seam = (k) => h * k / n;
+  // La doudoune : des boudins cousus, chacun gonflé (clair en haut, ombré en bas, un reflet), entre le col et le bas ;
+  // leur nombre suit la hauteur du torse, la fermeture devant.
+  function quilt(ctx, B, u, w, h, f, sag, W, top = 0, hem = 0) {
+    const y0 = top, y1 = h - hem;
+    const n = Math.max(2, Math.round((y1 - y0) / (5.6 * u)));
+    const seam = (k) => y0 + ((y1 - y0) * k) / n;
+    const curve = (y, dy = 0) => {
+      ctx.moveTo(-W, y - sag * 0.4 + dy);
+      ctx.quadraticCurveTo(f * 0.5, y + sag * 1.3 + dy, W, y - sag * 0.4 + dy);
+    };
     for (let i = 0; i < n; i += 1) {
-      const y = seam(i + 0.5);
-      ctx.fillStyle = "rgba(255, 255, 255, .26)";
+      const a = seam(i), b = seam(i + 1), mid = (a + b) / 2, half = (b - a) / 2;
+      // Le boudin : un dégradé du haut (clair) au bas (sombre), le long de sa couture.
+      ctx.save();
       ctx.beginPath();
-      ctx.ellipse(-w * 0.28 + f * 0.2, y - 0.9 * u + sag * 0.5, w * 0.42, 1.05 * u, -0.04, 0, TAU);
+      curve(a);
+      ctx.lineTo(W, b - sag * 0.4);
+      ctx.quadraticCurveTo(f * 0.5, b + sag * 1.3, -W, b - sag * 0.4);
+      ctx.closePath();
+      ctx.clip();
+      const g = ctx.createLinearGradient(0, a + sag * 0.5, 0, b + sag * 0.5);
+      g.addColorStop(0, "rgba(255, 255, 255, .2)");
+      g.addColorStop(0.45, "rgba(255, 255, 255, 0)");
+      g.addColorStop(1, "rgba(10, 4, 20, .24)");
+      ctx.fillStyle = g;
+      ctx.fillRect(-W, a - sag - 2, W * 2, b - a + sag * 3 + 4);
+      // Son reflet, une virgule claire en haut à gauche.
+      ctx.fillStyle = "rgba(255, 255, 255, .3)";
+      ctx.beginPath();
+      ctx.ellipse(-w * 0.3 + f * 0.2, mid - half * 0.35 + sag * 0.5, w * 0.36, Math.max(0.6 * u, half * 0.22), -0.05, 0, TAU);
       ctx.fill();
+      ctx.restore();
     }
+    // Les coutures, pincées : un trait sombre, un liseré clair juste dessous.
     for (let i = 1; i < n; i += 1) {
       const y = seam(i);
       ctx.beginPath();
-      ctx.moveTo(-W, y - sag * 0.4 - u);
-      ctx.quadraticCurveTo(f * 0.5, y + sag * 1.3 - u, W, y - sag * 0.4 - u);
-      ctx.lineWidth = 2 * u;
-      ctx.strokeStyle = "rgba(10, 4, 20, .13)";
+      curve(y);
+      ctx.lineWidth = 0.9 * u;
+      ctx.strokeStyle = "rgba(20, 10, 30, .55)";
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-W, y - sag * 0.4);
-      ctx.quadraticCurveTo(f * 0.5, y + sag * 1.3, W, y - sag * 0.4);
-      ctx.lineWidth = 0.85 * u;
-      ctx.strokeStyle = "rgba(20, 10, 30, .5)";
+      curve(y, 0.75 * u);
+      ctx.lineWidth = 0.5 * u;
+      ctx.strokeStyle = "rgba(255, 255, 255, .25)";
       ctx.stroke();
     }
     if (B.zip === false) return;
@@ -1137,11 +1395,32 @@
     fn.coat = (ctx, s, B) => {
       const C = B.neck ? { u: B.u, a: B.a, f: B.f, ...B.neck } : { x: B.x, y: B.y, w: B.sw || B.w, f: B.f, u: B.su || B.u, a: B.a, pan: B.pan, roll: B.roll };
       s.collar = o.scarf ? { C, m: ctx.getTransform() } : null;
-      if (!o.top || !B.clip) return;
+      if (!o.top || (!B.egg && !B.clip)) return;
       ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
-      coat(ctx, o, B);
+      if (B.egg) eggCoat(ctx, o, B);
+      else coat(ctx, o, B);
+      ctx.restore();
+    };
+    // L'œuf a des bras ovales : on habille le tracé courant en laissant dépasser la main.
+    fn.top = o.top;
+    if (o.top) fn.eggSleeve = (ctx, back) => {
+      ctx.save();
+      ctx.clip();
+      const end = back ? 19 : 11.5;
+      const puff = o.top === "doudoune";
+      const g = ctx.createLinearGradient(-5, 0, 5, 0);
+      g.addColorStop(0, shade(o.topColor, -0.28));
+      g.addColorStop(0.35, shade(o.topColor, puff ? 0.27 : 0.12));
+      g.addColorStop(1, shade(o.topColor, -0.22));
+      ctx.fillStyle = g;
+      ctx.fillRect(-6, -2, 12, end + 2);
+      ctx.fillStyle = shade(o.topColor, -0.45);
+      if (puff) ctx.fillRect(-6, end * 0.45, 12, 0.85);
+      ctx.fillRect(-6, end - 2.5, 12, 2.8);
+      ctx.fillStyle = puff ? "#fff5de" : o.topColor2 || WOOL;
+      ctx.fillRect(-6, end - 2.1, 12, puff ? 1.8 : 1.1);
       ctx.restore();
     };
     // Les manches : la couleur du haut sur les bras (k : plus sombre pour le bras de derrière).

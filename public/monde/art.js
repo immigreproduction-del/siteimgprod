@@ -2366,6 +2366,9 @@
 
   const BODY_W = 40;
   const BODY_H = 46;
+  // La laine donne un peu de hauteur au buste. On garde le visage entier, même sur le Cyclope.
+  const torsoLift = (look, outfit) => !outfit?.top || skinOf(look) === "gris" ? 0
+    : skinOf(look) === "cyclope" || isSlice(look) ? 5 : 3;
   const FEET = 6;
   // Taille d'affichage : le dessin est fait à l'échelle 1, puis ramené à la taille du monde (portes, bancs, lampadaires).
   const SCALE = 0.95;
@@ -2974,7 +2977,6 @@
     ctx.rotate(lean + ufoTilt);
     ctx.scale(squashX * (1 + pop * 0.16), stretch * (1 - pop * 0.14));
     const cx = 0;
-    const cy = -BODY_H / 2;
 
     // Un verre en main : ce bras-là passe devant le corps.
     const holdSide = turn >= 0 ? 1 : -1;
@@ -2982,11 +2984,15 @@
     // Oreilles, nez, queue et accessoires (parts.js), vus de face ; la queue dépasse derrière.
     const Parts = window.WorldParts;
     const ps = { t: time, look: look || {}, em: emote, pose: grounded && speed > 0.05 && !still ? "walk" : "idle", speed: still ? 0 : clamp(speed, 0, 1) };
+    const outfit = Parts?.outfit?.(look);
+    const lift = torsoLift(look, outfit);
+    const cy = -BODY_H / 2 - lift;
     // Les yeux, la bouche et la tête de chaque silhouette (le Cyclope : ses deux yeux n'en font qu'un).
     const lay = faceLayout(look, cx, cy, BODY_W, BODY_H, turn);
     const look1 = lay.look1;
     const eyeAt = (side) => [side < 0 ? lay.left : lay.right, lay.eyeY, lay.ex, lay.ey];
     const gris = skin === "gris";
+    const coatWidth = BODY_W * (gris ? 0.29 : form ? 0.6 : skin === "pasteque" ? 0.56 : 0.51);
     const head = gris
       ? { x: cx + look1 * 0.5, y: cy - BODY_H * 0.17, rx: BODY_W * 0.54, ry: BODY_H * 0.33, front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1], skull: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "head") }
       : { x: cx + look1 * 0.5, ...headOval(look, cy), front: true, E: [eyeAt(-1), eyeAt(1)], mouth: [lay.mouthX, lay.mouthY, BODY_W * 0.1], skull: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "head") };
@@ -3058,7 +3064,9 @@
       else {
         // Dans la soucoupe, les bras restent posés sur le bord : pas de balancier de marche.
         const swing = still ? 0 : grounded ? Math.sin(phase + (side > 0 ? Math.PI : 0)) * 0.7 * clamp(speed, 0, 1) : -0.9 * side * 0.6;
-        angle = side * ((still ? 0.55 : 0.35) + wave) + swing;
+        // Au repos, les manches longent le vêtement au lieu de rentrer derrière le ventre.
+        const rest = still ? 0.55 : outfit?.top && !wave && grounded ? 0.1 : 0.35;
+        angle = side * (rest + wave) + swing;
         // Le verre tenu devant soi, qui balance à peine en marchant.
         if (holds) angle = -side * 1.15 + swing * 0.25;
       }
@@ -3068,7 +3076,10 @@
       }
       ctx.save();
       if (back) ctx.translate(cx + side * BODY_W * (gris ? 0.4 : 0.36), cy - BODY_H * (gris ? 0.12 : 0.04) - reach * 3);
-      else ctx.translate(cx + side * BODY_W * rig.armX, cy + BODY_H * rig.armY);
+      else {
+        const shoulder = outfit?.top && !front ? coatWidth + (outfit.top === "doudoune" ? 2 : 0.7) : BODY_W * rig.armX;
+        ctx.translate(cx + side * shoulder, cy + BODY_H * rig.armY + lift * 0.5);
+      }
       ctx.rotate(angle);
       if (rig.arm !== 1) ctx.scale(rig.arm, rig.arm);
       // Le verre reste droit (penché vers la bouche pendant la gorgée), pris dans la main : au bout du bras, à
@@ -3087,8 +3098,9 @@
       ctx.beginPath();
       if (back) ctx.ellipse(0, 11, 5, 12, 0, 0, Math.PI * 2);
       else ctx.ellipse(0, 7, 4.5, 8, 0, 0, Math.PI * 2);
-      ctx.fillStyle = Parts?.sleeve?.(ps, shade(color, -0.12)) || shade(color, -0.12);
+      ctx.fillStyle = shade(color, -0.12);
       ctx.fill();
+      outfit?.eggSleeve?.(ctx, back);
       ctx.lineWidth = 2;
       ctx.strokeStyle = INK;
       ctx.stroke();
@@ -3119,8 +3131,15 @@
 
     // Le corps : l'œuf, ou la silhouette du perso (son dégradé, son contour, son reflet et ses détails).
     paintSkin(ctx, look, cx, cy, BODY_W, BODY_H, color, emote === 6, time);
-    // Le haut d'hiver (habits.js) : sous la bouche, jusqu'en bas du corps ; de dos, sans fermeture.
-    Parts?.coat?.(ctx, ps, { clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso"), x: cx + look1 * 0.4, y: cy + BODY_H * rig.neckY, w: BODY_W * rig.neckW, f: back ? null : cx + look1 * 0.9, zip: !back, sag: back ? 1 : 3, y1: cy + BODY_H * (gris ? 0.46 : 0.5), u: gris ? 1.1 : 1.35, sw: BODY_W * (gris ? 0.3 : 0.44), su: gris ? 0.82 : 0.84, pan: 7, roll: 1.2 });
+    // Le haut remonte aux épaules, avec une encolure dégagée sous la bouche. L'ourlet reste centré
+    // sur les pieds quand le visage tourne. L'écharpe suit le menton, même portée seule.
+    const chin = back ? cy + BODY_H * 0.16 : gris ? cy + BODY_H * 0.17 : lay.mouthY + 5.6;
+    const scarfY = outfit?.top ? chin : (gris ? cy + BODY_H * 0.1 : lay.mouthY + BODY_H * 0.075) - (back ? 0.5 : 1.5);
+    outfit?.coat?.(ctx, ps, {
+      egg: true, x: cx, y: chin, y1: BODY_H * 0.02, w: coatWidth,
+      sag: gris || back ? 2 : lay.cyc || form ? 8 : 6.5, f: back ? cx : lay.mouthX, zip: !back,
+      neck: { x: cx + look1 * 0.4, y: scarfY, w: BODY_W * (gris ? 0.3 : 0.44), u: gris ? 0.82 : 0.84, pan: 7, roll: 1.2, sideKnot: !!outfit?.top },
+    });
 
     if (back) {
       Parts?.back(ctx, ps, head, color);
@@ -3156,7 +3175,7 @@
     ctx.restore();
 
     // Effets d'humeur (non déformés), au-dessus de la tête : plus haut dans la soucoupe, plus bas assis.
-    const fxY = y - ((ufo ? hover - 3 : 0) - (pose === "sit" ? 7 : 0)) * SCALE;
+    const fxY = y - (lift + (ufo ? hover - 3 : 0) - (pose === "sit" ? 7 : 0)) * SCALE;
     if (pose === "dance") danceNotes(ctx, x, fxY - (FEET + BODY_H + 4 + crownHeight(look)) * SCALE, time, person.id);
     needFx(ctx, person, x, fxY - (FEET + BODY_H + crownHeight(look)) * SCALE, time);
     if (emote >= 0) drawEmoteFx(ctx, emote, x, fxY - (FEET + BODY_H * stretch + 8 + crownHeight(look)) * SCALE, BODY_W * SCALE, time, emoteAge);
@@ -3210,7 +3229,8 @@
     if (drawn) return drawn;
     // Dans sa soucoupe, le Petit gris flotte plus haut.
     const ufo = ridesUfo(person.look) && !person.body.sit && !person.body.climb && !person.body.swim && !person.body.sliding;
-    return (FEET + BODY_H + crownHeight(person.look) + (ufo ? 20 : 0)) * SCALE - (person.body.sit ? 7 * SCALE : 0);
+    const lift = torsoLift(person.look, window.WorldParts?.outfit?.(person.look));
+    return (FEET + BODY_H + lift + crownHeight(person.look) + (ufo ? 20 : 0)) * SCALE - (person.body.sit ? 7 * SCALE : 0);
   }
 
   // ---------- Pseudo et bulles ----------
