@@ -54,6 +54,34 @@
     draw(12.5, fit);
     ctx.restore();
   }
+  // Dans le repère du bonnet, un cristal se pose sur la laine, se tasse et fond.
+  function snowflake(ctx, time, x, y, scale = 1) {
+    if (time == null) return;
+    const age = time % 5.8;
+    if (age > 4.2) return;
+    const fall = Math.max(0, 1 - age / 0.85);
+    const melt = Math.min(1, (4.2 - age) / 1.6);
+    ctx.save();
+    ctx.translate(x + 2.5 * Math.sin(fall * 4), y - fall * 12);
+    ctx.rotate(fall * 2.8);
+    ctx.scale(scale * melt, scale * melt * (0.65 + 0.35 * fall));
+    ctx.globalAlpha *= Math.min(1, age * 5, melt * 2);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      ctx.moveTo(-2, 0);
+      ctx.lineTo(2, 0);
+      ctx.rotate(Math.PI / 3);
+    }
+    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = "rgba(54,110,164,.45)";
+    ctx.stroke();
+    ctx.lineWidth = 1.05;
+    ctx.strokeStyle = "#f4ffff";
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // La calotte d'un bonnet : du front (y = 6) au-dessus du crâne (y = -14).
   function dome(ctx, w, top = -14.6) {
     ctx.beginPath();
@@ -1387,7 +1415,13 @@
       const domed = DOMES.has(o.hat);
       // De dos (l'œuf qui grimpe), les lunettes sont devant le visage : on ne voit que le bonnet.
       const specs = o.goggles && !s.back;
-      if (hat) headFrame(ctx, H, p, (w0, fit) => hat(ctx, o, w0 + 0.6, t, run, fit));
+      if (hat) headFrame(ctx, H, p, (w0, fit) => {
+        hat(ctx, o, w0 + 0.6, t, run, fit);
+        if (!domed || s.hatSnow == null || s.look.h || s.swim) return;
+        const tall = o.hat === "bonnet-long";
+        snowflake(ctx, s.hatSnow, tall ? 3.8 : 7.4, tall ? -16 : -11.8);
+        snowflake(ctx, s.hatSnow + 2.65, -8.6, tall ? -13 : -10, 0.72);
+      });
       if (specs) eyeGoggles(ctx, o, H, p);
       ctx.restore();
     };
@@ -1548,5 +1582,5 @@
     return out;
   }
 
-  window.WorldHabits = { CATALOG, HATS: Object.keys(HATS), dress, WARDROBE, forLook, LOCKS, start, merge, list, owns, missing, ready, unlock, keep };
+  window.WorldHabits = { snowflake, CATALOG, HATS: Object.keys(HATS), dress, WARDROBE, forLook, LOCKS, start, merge, list, owns, missing, ready, unlock, keep };
 })();

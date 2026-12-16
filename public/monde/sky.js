@@ -1217,5 +1217,13 @@
     return bustleAt.k;
   }
 
-  window.WorldSky = { state, veil, backdrop, meteor, star: drawStar, milkyWay, asleep, bustle, parisHour, deepNight };
+  // Chaque foyer a son rythme. Une extinction douce de quelques secondes, commune aux joueurs.
+  const quietWindows = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  function windowLight(t, i) {
+    if (quietWindows?.matches) return 1;
+    const age = (t + i * 31) % (57 + i * 7);
+    return 1 - smooth(0, 0.9, age) * (1 - smooth(12, 13.3, age));
+  }
+
+  window.WorldSky = { windowLight, state, veil, backdrop, meteor, star: drawStar, milkyWay, asleep, bustle, parisHour, deepNight };
 })();

@@ -1766,7 +1766,7 @@
     });
   }
 
-  function drawHat(ctx, hat, cx, top, w, color, turn, time, back = false) {
+  function drawHat(ctx, hat, cx, top, w, color, turn, time, back = false, snow = null) {
     // Les chapeaux d'Halloween ne se portent plus (la sorcière et la citrouille restent au décor de la fête).
     if (hat === 12 || hat === 13) return;
     ctx.lineWidth = 2.2;
@@ -1859,6 +1859,7 @@
         ctx.fillStyle = "#f7f4ef";
         ctx.fill();
         ctx.stroke();
+        window.WorldHabits?.snowflake?.(ctx, snow, cx - w * 0.24, top - w * 0.25, w / 32);
         break;
       }
       case 4: { // Bob
@@ -2026,6 +2027,7 @@
         ctx.translate(cx + lean, top + w * 0.2);
         ctx.scale(w / 40, w / 40);
         noelHat(ctx, time);
+        window.WorldHabits?.snowflake?.(ctx, snow, -7, -18, 1.35);
         ctx.restore();
         break;
     }
@@ -2863,7 +2865,7 @@
     const stride = clamp(speed, 0, 1.6);
     let bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? [Math.abs(Math.sin(beat / 2)) * 5, [0, 2, 0, 2][tick], Math.abs(Math.sin(beat / 2)) * 2.5, pump * 7][dn] : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * stride : 0;
     // En grimpant, on est vu de dos et on se dandine d'une prise à l'autre.
-    const back = pose === "climb";
+    const back = pose === "climb" || !!person.previewBack;
     if (still) bob = 0;
     const lean = pose === "climb" ? Math.sin(phase) * 0.06
       : pose === "sit" ? 0
@@ -2983,7 +2985,7 @@
 
     // Oreilles, nez, queue et accessoires (parts.js), vus de face ; la queue dépasse derrière.
     const Parts = window.WorldParts;
-    const ps = { t: time, look: look || {}, em: emote, pose: grounded && speed > 0.05 && !still ? "walk" : "idle", speed: still ? 0 : clamp(speed, 0, 1) };
+    const ps = { t: time, hatSnow: pose === "swim" ? null : anim.hatSnow, look: look || {}, em: emote, pose: grounded && speed > 0.05 && !still ? "walk" : "idle", speed: still ? 0 : clamp(speed, 0, 1) };
     const outfit = Parts?.outfit?.(look);
     const lift = torsoLift(look, outfit);
     const cy = -BODY_H / 2 - lift;
@@ -2999,7 +3001,7 @@
     const tail = () => {
       ctx.save();
       ctx.scale(back ? 1 : holdSide, 1);
-      Parts?.tail(ctx, ps, back ? { x: 0, y: cy + BODY_H * (gris ? 0.4 : 0.3), a: Math.PI * 0.8, u: gris ? 1 : 1.3 } : { x: BODY_W * rig.tailX, y: cy + BODY_H * rig.tailY, a: -2.1, u: gris ? 1 : 1.3 }, color);
+      Parts?.tail(ctx, ps, pose === "climb" ? { x: 0, y: cy + BODY_H * (gris ? 0.4 : 0.3), a: Math.PI * 0.8, u: gris ? 1 : 1.3 } : { x: BODY_W * rig.tailX, y: cy + BODY_H * rig.tailY, a: -2.1, u: gris ? 1 : 1.3 }, color);
       ctx.restore();
     };
     // Le sac à dos (equipement.js) : de face, il dépasse derrière, du côté opposé au regard ; de dos (grimpe), on le
@@ -3010,8 +3012,9 @@
     const Head = window.WorldHead;
     const hairP = { H: head, skull: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "head"), browY: lay.eyeY - lay.ey * 1.45, front: true, fx: look1 * 0.5, backView: back, covers: (h) => Head.HAT_COVER.has(h) };
     const hairDo = (layer) => { if (look?.hr) Head?.hair(ctx, ps, hairP, layer); };
+    // Au vestiaire, la queue passe à côté du sac, sans traverser sa poche.
+    if (pose !== "climb") tail();
     if (!back) {
-      tail();
       // Les ailes, de face : une de chaque côté, qui dépassent derrière l'œuf.
       Gear?.wingsPair(ctx, ps, cx, cy + BODY_H * rig.wingY, rig.wing, BODY_W * rig.wingX, turn);
       if (packed) {
@@ -3073,7 +3076,7 @@
         angle += (-side * 2.75 - angle) * cheer;
       }
       ctx.save();
-      if (back) ctx.translate(cx + side * BODY_W * (gris ? 0.4 : 0.36), cy - BODY_H * (gris ? 0.12 : 0.04) - reach * 3);
+      if (pose === "climb") ctx.translate(cx + side * BODY_W * (gris ? 0.4 : 0.36), cy - BODY_H * (gris ? 0.12 : 0.04) - reach * 3);
       else ctx.translate(cx + side * BODY_W * rig.armX, cy + BODY_H * rig.armY);
       ctx.rotate(angle);
       if (rig.arm !== 1) ctx.scale(rig.arm, rig.arm);
@@ -3091,11 +3094,11 @@
       };
       if (holds && grip.kind !== "plate") held();
       ctx.beginPath();
-      if (back) ctx.ellipse(0, 11, 5, 12, 0, 0, Math.PI * 2);
+      if (pose === "climb") ctx.ellipse(0, 11, 5, 12, 0, 0, Math.PI * 2);
       else ctx.ellipse(0, 7, 4.5, 8, 0, 0, Math.PI * 2);
       ctx.fillStyle = shade(color, -0.12);
       ctx.fill();
-      outfit?.eggSleeve?.(ctx, back);
+      outfit?.eggSleeve?.(ctx, pose === "climb");
       ctx.lineWidth = 2;
       ctx.strokeStyle = INK;
       ctx.stroke();
@@ -3111,7 +3114,7 @@
       }
       // Le doigt d'honneur au bout du bras, tourné vers le haut.
       if (raised && gesture === "finger" && !back) window.WorldGestes.hand(ctx, 0, 14, Math.PI + angle + lean, shade(color, -0.12), 2);
-      if (back) {
+      if (pose === "climb") {
         // Main serrée sur la prise.
         ctx.beginPath();
         ctx.ellipse(0, 21, 5.5, 4.5, 0, 0, Math.PI * 2);
@@ -3122,7 +3125,7 @@
       ctx.restore();
     } };
     skinBehind(ctx, look, cx, cy, BODY_W, BODY_H);
-    if (!back) arms();
+    if (pose !== "climb") arms();
 
     // Le corps : l'œuf, ou la silhouette du perso (son dégradé, son contour, son reflet et ses détails).
     paintSkin(ctx, look, cx, cy, BODY_W, BODY_H, color, emote === 6, time);
@@ -3144,10 +3147,10 @@
       Parts?.backWear?.(ctx, ps, head);
       // De dos, les ailes sortent du milieu du dos, par-dessus l'œuf.
       Gear?.wingsPair(ctx, ps, cx, cy + BODY_H * (gris ? 0.24 : -0.14), gris ? rig.wing * 0.95 : 1.05, BODY_W * 0.08, 0);
-      if (packed) Gear.packBack(ctx, ps, cx, cy + BODY_H * (gris ? 0.28 : 0.08), BODY_W * (gris ? 0.45 : 0.7));
-      tail();
-      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, 0, time, true);
-      arms();
+      if (packed) Gear.packBack(ctx, ps, cx, cy + BODY_H * (gris ? 0.28 : 0.08), BODY_W * (gris ? 0.45 : person.previewBack ? 0.59 : 0.7));
+      if (pose === "climb") tail();
+      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, 0, time, true, ps.hatSnow);
+      if (pose === "climb") arms();
     } else {
       const blink = performance.now() < anim.blinkUntil;
       drawFace(ctx, cx, cy, BODY_W, BODY_H, look || { c: 0, e: 0, h: 0 }, emote, turn, blink, time, anim);
@@ -3160,7 +3163,7 @@
       Gear?.neck(ctx, ps, { x: cx + look1 * 0.4, y: cy + BODY_H * rig.neckY, drop: gris ? 8 : 11, w: BODY_W * rig.neckW, f: cx + look1 * 0.9, sag: 3, u: gris ? 1.2 : 1.6, front: true, clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso") });
       hairDo("front");
       Parts?.front(ctx, ps, head, color);
-      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, turn, time);
+      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, turn, time, false, ps.hatSnow);
       if (drink || gesture === "salute") arms(true);
     }
     ctx.restore();

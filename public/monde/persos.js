@@ -346,10 +346,18 @@
   const swap = (s) => Math.floor(s.beat / (Math.PI * 2)) % 2;    // le disco : un côté puis l'autre
   const pump = (s) => Math.abs(Math.sin(s.beat));                // la rave : les bras qui pompent
   const headKit = () => window.WorldHead;
-  function hairDo(ctx, s, P, layer) { if (s.look.hr) headKit()?.hair(ctx, s, { covers: (h) => HAT_COVER.has(h), ...P }, layer); }
+  function hairDo(ctx, s, P, layer) { if (s.look.hr && (!s.back || P.front)) headKit()?.hair(ctx, s, { covers: (h) => HAT_COVER.has(h), ...P }, layer); }
   function mouthDo(ctx, s, F, M) { if (s.look.bo && (!F || s.look.bo === 6)) headKit()?.mouth(ctx, s, { open: s.open, ...M }); }
   // look.h le chapeau, look.hk sa couleur (art.js le repeint) ; plus de chapeaux d'Halloween portés (12, 13).
-  function hat(ctx0, look, A, t) {
+  function backHead(ctx, s, P) {
+    const hair = { ...P, front: true, backView: true };
+    hairDo(ctx, s, hair, "front");
+    hairDo(ctx, s, hair, "back");
+    parts().backWear?.(ctx, s, P.H);
+  }
+
+  function hat(ctx0, s, A, t) {
+    const look = s.look;
     const h = look?.h | 0;
     if (!h || h === 12 || h === 13) return;
     const ctx = window.WorldArt?.hatPaint ? window.WorldArt.hatPaint(ctx0, look) : ctx0;
@@ -362,9 +370,11 @@
       case 1: { // casque gamer : l'arceau passe par-dessus, l'écouteur sur l'oreille, le micro devant la bouche
         ctx.beginPath(); ctx.moveTo(ex, ey - 5); ctx.bezierCurveTo(ex - 3, -9, 13, -12, 19.5, 5);
         ink(5.6); ctx.strokeStyle = "#2b2f3a"; ctx.lineWidth = 3; ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(ex + 3, ey + 5); ctx.quadraticCurveTo(ex + 6, my + 3, mx - 5, my + 1.5);
-        ink(3); ctx.strokeStyle = "#2b2f3a"; ctx.lineWidth = 1.4; ctx.stroke();
-        oval(ctx, mx - 5, my + 1.5, 2.8, 2.6); ctx.fillStyle = "#2b2f3a"; ctx.fill(); ink(1.4);
+        if (!s.back) {
+          ctx.beginPath(); ctx.moveTo(ex + 3, ey + 5); ctx.quadraticCurveTo(ex + 6, my + 3, mx - 5, my + 1.5);
+          ink(3); ctx.strokeStyle = "#2b2f3a"; ctx.lineWidth = 1.4; ctx.stroke();
+          oval(ctx, mx - 5, my + 1.5, 2.8, 2.6); ctx.fillStyle = "#2b2f3a"; ctx.fill(); ink(1.4);
+        }
         ctx.beginPath(); ctx.roundRect(ex - 2, ey - 10.5, 4, 5, 1.5); ctx.fillStyle = "#2b2f3a"; ctx.fill(); ink(1.6);
         ctx.beginPath(); ctx.roundRect(ex - 6, ey - 8.5, 12, 17, 5.5); ctx.fillStyle = grad(ey - 8, ey + 8, "#ff7aa8", "#ff3d7f", "#c21f5a"); ctx.fill(); ink();
         ctx.beginPath(); ctx.roundRect(ex - 3.4, ey - 5.6, 6.8, 11.2, 3.2); ctx.fillStyle = "#ff96c0"; ctx.fill();
@@ -375,8 +385,10 @@
         ctx.beginPath(); ctx.moveTo(-19, 9); ctx.bezierCurveTo(-19.5, -9, 17, -11.5, 19, 7); ctx.quadraticCurveTo(0, 4, -19, 9); ctx.closePath();
         ctx.fillStyle = grad(-8, 8, "#ff9a70", "#ff6a3d", "#d9502a"); ctx.fill(); ink();
         ctx.beginPath(); ctx.moveTo(1, -6); ctx.quadraticCurveTo(7, -1, 6, 6.2); ctx.lineWidth = 1; ctx.strokeStyle = "rgba(26,20,32,.45)"; ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(8, 5.4); ctx.quadraticCurveTo(26, 1.5, 31, 8.5); ctx.quadraticCurveTo(22, 11.8, 11, 9.6); ctx.closePath();
-        ctx.fillStyle = "#c94a24"; ctx.fill(); ink();
+        if (!s.back) {
+          ctx.beginPath(); ctx.moveTo(8, 5.4); ctx.quadraticCurveTo(26, 1.5, 31, 8.5); ctx.quadraticCurveTo(22, 11.8, 11, 9.6); ctx.closePath();
+          ctx.fillStyle = "#c94a24"; ctx.fill(); ink();
+        }
         oval(ctx, 1, -6, 2.2, 1.6); ctx.fillStyle = "#c94a24"; ctx.fill(); ink(1.4);
         break;
       }
@@ -476,6 +488,7 @@
         if (window.WorldFete?.season() === "noel") window.WorldArt?.noelHat(ctx, t);
         break;
     }
+    if (!s.swim && (h === 3 || h === 14)) window.WorldHabits?.snowflake?.(ctx0, s.hatSnow, -8, h === 3 ? -12 : -16, 1.45);
     ctx.restore();
   }
 
@@ -532,7 +545,9 @@
   const NO_PARTS = { back() {}, front() {}, tail() {} };
   const parts = () => window.WorldParts || NO_PARTS;
   // Le haut d'hiver (doudoune, pull : habits.js), passé juste après le corps ; B : la silhouette et le cou du perso.
-  const coat = (ctx, s, B) => parts().coat?.(ctx, s, B);
+  const coat = (ctx, s, B) => parts().coat?.(ctx, s, s.back ? {
+    ...B, zip: false, f: B.x, neck: B.neck && { ...B.neck, f: B.neck.x },
+  } : B);
   // Les bras prennent la couleur du haut (k : plus sombre pour le bras de derrière).
   const sleeve = (s, fill, k = 0) => parts().sleeve?.(s, fill, k) || fill;
   // Le sac à dos et les objets du cou (equipement.js) : chaque perso leur donne ses propres repères.
@@ -641,7 +656,8 @@
       if (hello) A[1] = salut ? [mix(0.4, 2.2, salut), 0, 0.05, mix(0.4, 3.95, salut)] : [1.5, 0.8 + 0.35 * wag(s), 0.05];
 
       const bodyT = () => { ctx.translate(0, -10); ctx.rotate(rot); ctx.transform(1, 0, -skew, 1, 0, 0); ctx.scale(sx, sy); ctx.translate(0, 10); };
-      const arms = A.map(([a, c, w, elbow], i) => (elbow === undefined || (i && ((hello && !salut) || s.drink))
+      // Les mains restent de chaque côté du corps dans l'aperçu de dos.
+      const arms = s.back ? [-1, 1].map((d) => [[d * 10, -31], [d * 14, -25], [d * 14, -17]]) : A.map(([a, c, w, elbow], i) => (elbow === undefined || (i && ((hello && !salut) || s.drink))
         ? curve(i ? (hello ? 5 : 1) : -2.5, -31, a, 15, c, w, wave + i * 1.7)
         : bent(i ? 8 : -9, -31, a, elbow, 19)));   // les épaules au bord du haricot : les deux coudes dépassent
       const H = { x: 1.5, y: -42, rx: 12.5, ry: 14, E: [[3.4, -46, 3.6, 3.9], [9.8, -46, 4.2, 4.5]], mouth: [8.2, -38.2, 3.4] };
@@ -671,25 +687,27 @@
       gear().strap(ctx, s, [-11.5, -39.5, -3.5, -37.5, 1.5, -31.5, 4.5, -26.5, 0.5, -23, -4, -20, -10.5, -20.5], 2.4);
       spot(ctx, -6.4, -41, 2.2, 7, "rgba(255,255,255,.5)", 0.22);
       spot(ctx, -4.6, -50.5, 1.3, 1.3, "rgba(255,255,255,.85)");
-      const F = face(ctx, s, H.E, {
-        iris: "#1d1424", size: 0.42, pupil: 0.9, lid: s.lid, skin: col, look, closed: s.sleep,
-        cheeks: [[0.6, -40.6, 2.2, 1.2], [13.2, -40.8, 1.8, 1.1]], blush: 0.35, mouth: H.mouth, brow: { lift: 0.3 },
-      });
-      ctx.lineCap = "round"; ctx.lineWidth = 1; ctx.strokeStyle = "#3a1626";
-      if (!F) {
-        if (s.open > 0.15) {
-          ctx.beginPath(); ctx.moveTo(4, -38.6); ctx.lineTo(12.4, -38.8); ctx.quadraticCurveTo(8.2, -38.6 + 7 * s.open, 4, -38.6); ctx.closePath();
-          ctx.fillStyle = "#4a1020"; ctx.fill(); ctx.stroke();
-          spot(ctx, 8.2, -37.6 + 2.6 * s.open, 2.2, 1, "#ff7b8f");
-        } else if (s.sleep) { oval(ctx, 8.2, -37.8, 1.2, 1); ctx.stroke(); }
-        else { ctx.beginPath(); ctx.moveTo(4, -38.6); ctx.quadraticCurveTo(8.2, -35.4, 12.4, -38.8); ctx.stroke(); }
-      }
-      mouthDo(ctx, s, F, { a: [4, -38.6], b: [12.4, -38.8], c: [8.2, -35.4], k: 1, mole: [13.4, -36.4] });
-      gear().neck(ctx, s, { x: 1.5, y: -33.5, w: 15, f: 9.8, sag: 2.8, u: 1.4, clip: beanPath });
-      hairDo(ctx, s, HP, "front");
-      parts().front(ctx, s, H, col);
-      if (snot) { oval(ctx, 12.4, -37.4, 0.8 + 2.8 * snot, 0.8 + 2.6 * snot); ctx.fillStyle = "rgba(200,240,255,.45)"; ctx.fill(); ctx.lineWidth = 0.5; ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.stroke(); }
-      hat(ctx, s.look, { x: 1.5, y: -55.5, w: 24, ear: [-8.5, -43], mouth: [8.2, -38.4] }, t);
+      if (!s.back) {
+        const F = face(ctx, s, H.E, {
+          iris: "#1d1424", size: 0.42, pupil: 0.9, lid: s.lid, skin: col, look, closed: s.sleep,
+          cheeks: [[0.6, -40.6, 2.2, 1.2], [13.2, -40.8, 1.8, 1.1]], blush: 0.35, mouth: H.mouth, brow: { lift: 0.3 },
+        });
+        ctx.lineCap = "round"; ctx.lineWidth = 1; ctx.strokeStyle = "#3a1626";
+        if (!F) {
+          if (s.open > 0.15) {
+            ctx.beginPath(); ctx.moveTo(4, -38.6); ctx.lineTo(12.4, -38.8); ctx.quadraticCurveTo(8.2, -38.6 + 7 * s.open, 4, -38.6); ctx.closePath();
+            ctx.fillStyle = "#4a1020"; ctx.fill(); ctx.stroke();
+            spot(ctx, 8.2, -37.6 + 2.6 * s.open, 2.2, 1, "#ff7b8f");
+          } else if (s.sleep) { oval(ctx, 8.2, -37.8, 1.2, 1); ctx.stroke(); }
+          else { ctx.beginPath(); ctx.moveTo(4, -38.6); ctx.quadraticCurveTo(8.2, -35.4, 12.4, -38.8); ctx.stroke(); }
+        }
+        mouthDo(ctx, s, F, { a: [4, -38.6], b: [12.4, -38.8], c: [8.2, -35.4], k: 1, mole: [13.4, -36.4] });
+        gear().neck(ctx, s, { x: 1.5, y: -33.5, w: 15, f: 9.8, sag: 2.8, u: 1.4, clip: beanPath });
+        hairDo(ctx, s, HP, "front");
+        parts().front(ctx, s, H, col);
+        if (snot) { oval(ctx, 12.4, -37.4, 0.8 + 2.8 * snot, 0.8 + 2.6 * snot); ctx.fillStyle = "rgba(200,240,255,.45)"; ctx.fill(); ctx.lineWidth = 0.5; ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.stroke(); }
+      } else backHead(ctx, s, HP);
+      hat(ctx, s, { x: 1.5, y: -55.5, w: 24, ear: [-8.5, -43], mouth: [8.2, -38.4] }, t);
       tube(ctx, arms[1], 3.4, sleeve(s, limb), true);
       const hand = arms[1][arms[1].length - 1];
       gripAt(ctx, hand);
@@ -784,20 +802,22 @@
       ghostPath(ctx, t, trail, speedW); ctx.lineWidth = 1.2; ctx.strokeStyle = alpha(tint(col, -0.35), 0.9); ctx.stroke();
       coat(ctx, s, { clip: (c) => ghostPath(c, t, trail, speedW), x: 0.5, y: -23.5, w: 15.6, f: 8, sag: 2.4, y1: -8, u: 1, hem: 3.2 });
       gear().strap(ctx, s, [-14.5, -31.5, -5, -28, 3, -22.5, 8, -19, 4.5, -16, -1, -13, -13.5, -13.5], 2.3);
-      const F = face(ctx, s, H.E, {
-        kind: "ghost", lid: s.lid, skin: tint(col, 0.66), look: [s.gaze[0] * 0.6, s.gaze[1]], closed: s.sleep,
-        cheeks: [[1.2, -30.2, 2, 1.1], [12.8, -30.2, 2.2, 1.2]], blush: 0.35, mouth: H.mouth, ink: "#2b1630",
-      });
-      if (!F) {
-        if (s.open > 0.1 || s.sleep) { oval(ctx, 7.6, -27, 1.4 + s.open * 0.6, 1.5 + s.open * 1.8); ctx.fillStyle = "#2b1630"; ctx.fill(); }
-        else { ctx.beginPath(); ctx.arc(7.6, -28.2, 1.8, 0.25 * Math.PI, 0.75 * Math.PI); ctx.lineWidth = 0.9; ctx.strokeStyle = "#2b1630"; ctx.stroke(); }
-      }
-      // Sa bouche est minuscule : des détails à sa taille.
-      mouthDo(ctx, s, F, { a: [6.3, -26.9], b: [8.9, -26.9], c: [7.6, -25.6], k: 0.62, mid: 0.5, mole: [10, -28.4] });
-      gear().neck(ctx, s, { x: 0.5, y: -23.5, w: 17, f: 8, sag: 2.4, u: 1.25, clip: (c) => ghostPath(c, t, trail, speedW) });
-      hairDo(ctx, s, HP, "front");
-      parts().front(ctx, s, H, pale);
-      hat(ctx, s.look, { x: 0.5, y: -49, w: 27, ear: [-10.5, -37], mouth: [7.6, -28] }, t);
+      if (!s.back) {
+        const F = face(ctx, s, H.E, {
+          kind: "ghost", lid: s.lid, skin: tint(col, 0.66), look: [s.gaze[0] * 0.6, s.gaze[1]], closed: s.sleep,
+          cheeks: [[1.2, -30.2, 2, 1.1], [12.8, -30.2, 2.2, 1.2]], blush: 0.35, mouth: H.mouth, ink: "#2b1630",
+        });
+        if (!F) {
+          if (s.open > 0.1 || s.sleep) { oval(ctx, 7.6, -27, 1.4 + s.open * 0.6, 1.5 + s.open * 1.8); ctx.fillStyle = "#2b1630"; ctx.fill(); }
+          else { ctx.beginPath(); ctx.arc(7.6, -28.2, 1.8, 0.25 * Math.PI, 0.75 * Math.PI); ctx.lineWidth = 0.9; ctx.strokeStyle = "#2b1630"; ctx.stroke(); }
+        }
+        // Sa bouche est minuscule : des détails à sa taille.
+        mouthDo(ctx, s, F, { a: [6.3, -26.9], b: [8.9, -26.9], c: [7.6, -25.6], k: 0.62, mid: 0.5, mole: [10, -28.4] });
+        gear().neck(ctx, s, { x: 0.5, y: -23.5, w: 17, f: 8, sag: 2.4, u: 1.25, clip: (c) => ghostPath(c, t, trail, speedW) });
+        hairDo(ctx, s, HP, "front");
+        parts().front(ctx, s, H, pale);
+      } else backHead(ctx, s, HP);
+      hat(ctx, s, { x: 0.5, y: -49, w: 27, ear: [-10.5, -37], mouth: [7.6, -28] }, t);
       const hand = toward(12.5, -23, arms[1], 6.5);
       gripAt(ctx, hand);
       if (s.drink) cup(ctx, s, hand[0], hand[1] + 0.4, -s.sip * 0.9 - tilt - spin);
@@ -832,27 +852,29 @@
     ctx.moveTo(1.2, -35.3); ctx.lineTo(1.6, -32.6); ctx.moveTo(3.6, -35.6); ctx.lineTo(3.8, -32.4); ctx.moveTo(6, -35.2); ctx.lineTo(5.8, -32.8);
     ctx.moveTo(-6.5, -29); ctx.lineTo(-4.4, -28.4); ctx.moveTo(-6.8, -26.4); ctx.lineTo(-4.6, -26.2);
     ctx.lineWidth = 1.1; ctx.strokeStyle = alpha(dark, 0.75); ctx.stroke();
-    ball(ctx, light, 10.2, -21.6, 3.9, 2.8, 0, 0.8);
-    const F = face(ctx, s, H.E, {
-      iris: "#bfe03f", kind: "slit", lid: s.lid, skin: col, look, size: 0.82, closed: s.sleep,
-      cheeks: [[2, -23.2, 2, 1.1], [14.8, -24.4, 1.3, 0.9]], blush: 0, mouth: H.mouth, ink: "#4a2230",
-    });
-    if (own.nose) { ctx.beginPath(); ctx.moveTo(11.6, -23.6); ctx.lineTo(14, -23.6); ctx.lineTo(12.8, -22.2); ctx.closePath(); ctx.fillStyle = "#ef7f9b"; ctx.fill(); }
-    if (!F && open > 0.15) {
-      ctx.beginPath(); ctx.moveTo(10.4, -20.8); ctx.quadraticCurveTo(12, -20.8 + 3.6 * open, 13.8, -20.8); ctx.closePath(); ctx.fillStyle = "#5a1a2a"; ctx.fill();
-      ctx.beginPath(); ctx.moveTo(11, -20.8); ctx.lineTo(11.4, -19.5); ctx.lineTo(11.8, -20.8); ctx.closePath(); ctx.fillStyle = "#fff"; ctx.fill();
-    } else if (!F) {
-      ctx.beginPath(); ctx.moveTo(12.8, -22.2); ctx.lineTo(12.8, -21.2); ctx.moveTo(10.8, -20.6); ctx.quadraticCurveTo(11.8, -19.6, 12.8, -21.2); ctx.quadraticCurveTo(13.8, -19.6, 14.6, -20.8);
-      ctx.lineWidth = 0.7; ctx.strokeStyle = "#4a2230"; ctx.stroke();
-    }
-    mouthDo(ctx, s, F, { a: [10.8, -20.6], b: [14.6, -20.8], c: [12.7, -19.3], k: 0.55, mid: 0.5, mole: [15.6, -19.6] });
-    if (own.nose) {
-      ctx.beginPath(); ctx.moveTo(13, -22); ctx.lineTo(20, -23.6); ctx.moveTo(13, -21.2); ctx.lineTo(20.2, -21); ctx.moveTo(12.8, -20.4); ctx.lineTo(19.4, -18.6);
-      ctx.lineWidth = 0.45; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.stroke();
-    }
-    hairDo(ctx, s, HP, "front");
-    parts().front(ctx, s, H, col);
-    hat(ctx, s.look, { x: 2, y: -35.4, w: 21, ear: [-5.5, -27.5], mouth: [12.4, -20.6] }, s.t);
+    if (!s.back) {
+      ball(ctx, light, 10.2, -21.6, 3.9, 2.8, 0, 0.8);
+      const F = face(ctx, s, H.E, {
+        iris: "#bfe03f", kind: "slit", lid: s.lid, skin: col, look, size: 0.82, closed: s.sleep,
+        cheeks: [[2, -23.2, 2, 1.1], [14.8, -24.4, 1.3, 0.9]], blush: 0, mouth: H.mouth, ink: "#4a2230",
+      });
+      if (own.nose) { ctx.beginPath(); ctx.moveTo(11.6, -23.6); ctx.lineTo(14, -23.6); ctx.lineTo(12.8, -22.2); ctx.closePath(); ctx.fillStyle = "#ef7f9b"; ctx.fill(); }
+      if (!F && open > 0.15) {
+        ctx.beginPath(); ctx.moveTo(10.4, -20.8); ctx.quadraticCurveTo(12, -20.8 + 3.6 * open, 13.8, -20.8); ctx.closePath(); ctx.fillStyle = "#5a1a2a"; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(11, -20.8); ctx.lineTo(11.4, -19.5); ctx.lineTo(11.8, -20.8); ctx.closePath(); ctx.fillStyle = "#fff"; ctx.fill();
+      } else if (!F) {
+        ctx.beginPath(); ctx.moveTo(12.8, -22.2); ctx.lineTo(12.8, -21.2); ctx.moveTo(10.8, -20.6); ctx.quadraticCurveTo(11.8, -19.6, 12.8, -21.2); ctx.quadraticCurveTo(13.8, -19.6, 14.6, -20.8);
+        ctx.lineWidth = 0.7; ctx.strokeStyle = "#4a2230"; ctx.stroke();
+      }
+      mouthDo(ctx, s, F, { a: [10.8, -20.6], b: [14.6, -20.8], c: [12.7, -19.3], k: 0.55, mid: 0.5, mole: [15.6, -19.6] });
+      if (own.nose) {
+        ctx.beginPath(); ctx.moveTo(13, -22); ctx.lineTo(20, -23.6); ctx.moveTo(13, -21.2); ctx.lineTo(20.2, -21); ctx.moveTo(12.8, -20.4); ctx.lineTo(19.4, -18.6);
+        ctx.lineWidth = 0.45; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.stroke();
+      }
+      hairDo(ctx, s, HP, "front");
+      parts().front(ctx, s, H, col);
+    } else backHead(ctx, s, HP);
+    hat(ctx, s, { x: 2, y: -35.4, w: 21, ear: [-5.5, -27.5], mouth: [12.4, -20.6] }, s.t);
   }
   function paw(ctx, x, y, ang, fill) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
@@ -967,7 +989,7 @@
       gear().pack(ctx, s, { x: -4.6, y: -17.5, u: 0.56, a: 0.06 });
       oval(ctx, 0, -8.5, 7.6, 10); ctx.fillStyle = gloss(ctx, col, 0, -8.5, 10); ctx.fill();
       ctx.save(); ctx.clip();
-      spot(ctx, 2.8, -6.5, 4.3, 7, light);
+      if (!s.back) spot(ctx, 2.8, -6.5, 4.3, 7, light);
       ctx.beginPath(); for (const y of [-14, -10, -6]) { ctx.moveTo(-8, y); ctx.quadraticCurveTo(-4.5, y + 1.2, -3.2, y + 3); }
       ctx.lineWidth = 1.3; ctx.strokeStyle = alpha(dark, 0.7); ctx.stroke();
       ctx.restore();
@@ -1090,24 +1112,26 @@
       ctx.beginPath(); ctx.ellipse(-8.5, -24, 4, 9.5, 0.5, Math.PI * 1.05, Math.PI * 1.62); ctx.lineWidth = 2.2; ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineCap = "round"; ctx.stroke();
       spot(ctx, -12.5, -14, 1.3, 1.3, "rgba(255,255,255,.8)");
       spot(ctx, g.tip * 0.8 + 1, -39, 1, 1.6, "rgba(255,255,255,.7)", 0.3);
-      const F = face(ctx, s, H.E, {
-        iris: "#1b1430", size: 0.62, lid: s.lid, skin: tint(col, 0.15), look: s.gaze, closed: s.sleep, brow: { k: 0.9 },
-        cheeks: [[1.2, -15.4, 2.3, 1.2], [16, -15.6, 2, 1.1]], blush: 0.4, mouth: H.mouth, ink: "#2a1630",
-      });
-      ctx.lineCap = "round"; ctx.lineWidth = 1; ctx.strokeStyle = "#2a1630";
-      if (!F) {
-        if (s.open > 0.15) { oval(ctx, 8.8, -12.5, 2.4, 0.8 + 2 * s.open); ctx.fillStyle = "#3a1028"; ctx.fill(); ctx.stroke(); }
-        else if (s.sleep || s.sip > 0.3) { oval(ctx, 8.8, -12.5, 1, 0.9); ctx.stroke(); }
-        else { ctx.beginPath(); ctx.arc(8.8, -14.4, 2.6, 0.22 * Math.PI, 0.78 * Math.PI); ctx.stroke(); }
-      }
-      mouthDo(ctx, s, F, { a: [6.8, -12.75], b: [10.8, -12.75], c: [8.8, -10.9], k: 0.75, mid: 0.5, mole: [12, -14] });
-      // Pas de cou : l'objet passe juste sous la bouche, là où la goutte s'élargit.
-      gear().neck(ctx, s, { x: 0, y: -10.2, w: 23, f: 10, sag: 2.4, u: 0.9, drop: 7.5, clip: (c) => dropPath(c, g.tip) });
-      hairDo(ctx, s, HP, "front");
-      parts().front(ctx, s, H, col);
+      if (!s.back) {
+        const F = face(ctx, s, H.E, {
+          iris: "#1b1430", size: 0.62, lid: s.lid, skin: tint(col, 0.15), look: s.gaze, closed: s.sleep, brow: { k: 0.9 },
+          cheeks: [[1.2, -15.4, 2.3, 1.2], [16, -15.6, 2, 1.1]], blush: 0.4, mouth: H.mouth, ink: "#2a1630",
+        });
+        ctx.lineCap = "round"; ctx.lineWidth = 1; ctx.strokeStyle = "#2a1630";
+        if (!F) {
+          if (s.open > 0.15) { oval(ctx, 8.8, -12.5, 2.4, 0.8 + 2 * s.open); ctx.fillStyle = "#3a1028"; ctx.fill(); ctx.stroke(); }
+          else if (s.sleep || s.sip > 0.3) { oval(ctx, 8.8, -12.5, 1, 0.9); ctx.stroke(); }
+          else { ctx.beginPath(); ctx.arc(8.8, -14.4, 2.6, 0.22 * Math.PI, 0.78 * Math.PI); ctx.stroke(); }
+        }
+        mouthDo(ctx, s, F, { a: [6.8, -12.75], b: [10.8, -12.75], c: [8.8, -10.9], k: 0.75, mid: 0.5, mole: [12, -14] });
+        // Pas de cou : l'objet passe juste sous la bouche, là où la goutte s'élargit.
+        gear().neck(ctx, s, { x: 0, y: -10.2, w: 23, f: 10, sag: 2.4, u: 0.9, drop: 7.5, clip: (c) => dropPath(c, g.tip) });
+        hairDo(ctx, s, HP, "front");
+        parts().front(ctx, s, H, col);
+      } else backHead(ctx, s, HP);
       // Le chapeau suit le haut de la goutte sans s'écraser avec elle.
       ctx.save(); ctx.scale(1 / g.sx, 1 / g.sy);
-      hat(ctx, s.look, { x: g.tip * 0.8 * g.sx, y: -41.5 * g.sy, w: 21, ear: [-7 * g.sx, -30 * g.sy], mouth: [8.8 * g.sx, -14 * g.sy] }, t);
+      hat(ctx, s, { x: g.tip * 0.8 * g.sx, y: -41.5 * g.sy, w: 21, ear: [-7 * g.sx, -30 * g.sy], mouth: [8.8 * g.sx, -14 * g.sy] }, t);
       ctx.restore();
       if (armLen) {
         const e = toward(17, -9, arms[1], armLen);
@@ -1330,14 +1354,16 @@
       ctx.beginPath(); for (let k = 0; k < 3; k++) { ctx.moveTo(2 + k * 2.2, -54); ctx.lineTo(2 + k * 2.2, -52.4); }
       ctx.lineWidth = 0.7; ctx.strokeStyle = tint(col, -0.45); ctx.stroke();
       ball(ctx, metal, -12.5, -44.5, 2.4, 2.4, 0, 1);
-      ctx.beginPath(); ctx.roundRect(-8.5, -51, 18, 13.5, 3);
-      const sg = ctx.createRadialGradient(0, -45, 1, 0, -44, 12); sg.addColorStop(0, "#15343e"); sg.addColorStop(1, "#061015");
-      ctx.fillStyle = sg; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = "#04080a"; ctx.stroke();
-      screenFace(ctx, face, s, glow);
-      ctx.beginPath(); ctx.moveTo(-7, -50); ctx.lineTo(-3.5, -50); ctx.lineTo(-7.6, -42.5); ctx.closePath(); ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.fill();
-      hairDo(ctx, s, HP, "front");
-      parts().front(ctx, s, H, col);
-      hat(ctx, s.look, { x: 0, y: -55, w: 27, ear: [-12.5, -44.5], mouth: [2, -41] }, t);
+      if (!s.back) {
+        ctx.beginPath(); ctx.roundRect(-8.5, -51, 18, 13.5, 3);
+        const sg = ctx.createRadialGradient(0, -45, 1, 0, -44, 12); sg.addColorStop(0, "#15343e"); sg.addColorStop(1, "#061015");
+        ctx.fillStyle = sg; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = "#04080a"; ctx.stroke();
+        screenFace(ctx, face, s, glow);
+        ctx.beginPath(); ctx.moveTo(-7, -50); ctx.lineTo(-3.5, -50); ctx.lineTo(-7.6, -42.5); ctx.closePath(); ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.fill();
+        hairDo(ctx, s, HP, "front");
+        parts().front(ctx, s, H, col);
+      } else backHead(ctx, s, HP);
+      hat(ctx, s, { x: 0, y: -55, w: 27, ear: [-12.5, -44.5], mouth: [2, -41] }, t);
       ctx.restore();
       const near = chain(6, -27.5, A[1].a, 6, A[1].a + A[1].e, 5.5);
       tube(ctx, near, 2.6, metal);
@@ -1373,29 +1399,33 @@
       ctx.fillStyle = fur; ctx.fill(); edge(ctx, fur, 1);
     }
     oval(ctx, 0, 0, 12, 10.6); ctx.fillStyle = gloss(ctx, fur, 0, 0, 12); ctx.fill();
-    ctx.save(); ctx.clip(); spot(ctx, 5.2, 5.4, 6.6, 4.6, white); ctx.restore();
+    if (!s.back) {
+      ctx.save(); ctx.clip(); spot(ctx, 5.2, 5.4, 6.6, 4.6, white); ctx.restore();
+    }
     oval(ctx, 0, 0, 12, 10.6); edge(ctx, fur, 1.3);
     spot(ctx, -5, -5.5, 3, 1.8, "rgba(255,255,255,.45)", -0.5);
-    if (!s.look.n) { ctx.beginPath(); ctx.moveTo(3.4, 2.6); ctx.lineTo(5.4, 2.6); ctx.lineTo(4.4, 3.8); ctx.closePath(); ctx.fillStyle = "#ff7fa3"; ctx.fill(); }
-    const F = face(ctx, s, H.E, {
-      kind: "kawaii", iris: tint(col, -0.05), lid: s.lid, skin: fur, closed: o.closed || s.sleep, happy: o.happy, look: o.look || s.gaze,
-      cheeks: [[-3.8, 4.6, 2.5, 1.4], [10, 4.8, 2.6, 1.5]], blush: 0.5, mouth: H.mouth, ink: "#5a2a3a", brow: { lift: -1.3, k: 0.85 },
-    });
-    const open = o.open || 0;
-    ctx.lineCap = "round"; ctx.lineWidth = 0.8; ctx.strokeStyle = "#5a2a3a";
-    if (!F && open > 0.15) {
-      ctx.beginPath(); ctx.moveTo(2.6, 4.6); ctx.quadraticCurveTo(4.4, 4.6 + 4 * open, 6.2, 4.6); ctx.closePath(); ctx.fillStyle = "#8a2448"; ctx.fill();
-      spot(ctx, 4.4, 4.9 + 1.6 * open, 1, 0.6, "#ff8fb0");
-    } else if (!F) { ctx.beginPath(); ctx.moveTo(2.4, 4.3); ctx.quadraticCurveTo(3.4, 5.7, 4.4, 4.4); ctx.quadraticCurveTo(5.4, 5.7, 6.4, 4.3); ctx.stroke(); }
-    if (o.lick && !F) spot(ctx, 4.6, 5.6 + o.lick * 1.2, 1.2, 0.8 + o.lick * 0.8, "#ff7fa3");
-    else mouthDo(ctx, { ...s, open }, F, { a: [2.4, 4.3], b: [6.4, 4.3], c: [4.4, 6], k: 0.6, mid: 0.5, mole: [7.6, 3.4] });
-    if (!s.look.n) {
-      ctx.beginPath(); ctx.moveTo(10.6, 2.6); ctx.lineTo(15, 1.8); ctx.moveTo(10.8, 3.8); ctx.lineTo(15.2, 4.2); ctx.moveTo(-7.4, 3); ctx.lineTo(-10.6, 2.4);
-      ctx.lineWidth = 0.45; ctx.strokeStyle = "rgba(90,60,80,.55)"; ctx.stroke();
-    }
-    hairDo(ctx, s, HP, "front");
-    parts().front(ctx, s, H, fur);
-    hat(ctx, s.look, { x: 0.5, y: -10.4, w: 22, ear: [-9.5, -0.5], mouth: [4.4, 4.6] }, s.t);
+    if (!s.back) {
+      if (!s.look.n) { ctx.beginPath(); ctx.moveTo(3.4, 2.6); ctx.lineTo(5.4, 2.6); ctx.lineTo(4.4, 3.8); ctx.closePath(); ctx.fillStyle = "#ff7fa3"; ctx.fill(); }
+      const F = face(ctx, s, H.E, {
+        kind: "kawaii", iris: tint(col, -0.05), lid: s.lid, skin: fur, closed: o.closed || s.sleep, happy: o.happy, look: o.look || s.gaze,
+        cheeks: [[-3.8, 4.6, 2.5, 1.4], [10, 4.8, 2.6, 1.5]], blush: 0.5, mouth: H.mouth, ink: "#5a2a3a", brow: { lift: -1.3, k: 0.85 },
+      });
+      const open = o.open || 0;
+      ctx.lineCap = "round"; ctx.lineWidth = 0.8; ctx.strokeStyle = "#5a2a3a";
+      if (!F && open > 0.15) {
+        ctx.beginPath(); ctx.moveTo(2.6, 4.6); ctx.quadraticCurveTo(4.4, 4.6 + 4 * open, 6.2, 4.6); ctx.closePath(); ctx.fillStyle = "#8a2448"; ctx.fill();
+        spot(ctx, 4.4, 4.9 + 1.6 * open, 1, 0.6, "#ff8fb0");
+      } else if (!F) { ctx.beginPath(); ctx.moveTo(2.4, 4.3); ctx.quadraticCurveTo(3.4, 5.7, 4.4, 4.4); ctx.quadraticCurveTo(5.4, 5.7, 6.4, 4.3); ctx.stroke(); }
+      if (o.lick && !F) spot(ctx, 4.6, 5.6 + o.lick * 1.2, 1.2, 0.8 + o.lick * 0.8, "#ff7fa3");
+      else mouthDo(ctx, { ...s, open }, F, { a: [2.4, 4.3], b: [6.4, 4.3], c: [4.4, 6], k: 0.6, mid: 0.5, mole: [7.6, 3.4] });
+      if (!s.look.n) {
+        ctx.beginPath(); ctx.moveTo(10.6, 2.6); ctx.lineTo(15, 1.8); ctx.moveTo(10.8, 3.8); ctx.lineTo(15.2, 4.2); ctx.moveTo(-7.4, 3); ctx.lineTo(-10.6, 2.4);
+        ctx.lineWidth = 0.45; ctx.strokeStyle = "rgba(90,60,80,.55)"; ctx.stroke();
+      }
+      hairDo(ctx, s, HP, "front");
+      parts().front(ctx, s, H, fur);
+    } else backHead(ctx, s, HP);
+    hat(ctx, s, { x: 0.5, y: -10.4, w: 22, ear: [-9.5, -0.5], mouth: [4.4, 4.6] }, s.t);
     ctx.restore();
   }
   function bell(ctx, x, y, sw) {
@@ -1498,7 +1528,7 @@
     if (stand) for (const [x, f, pf] of [[-3.5, tint(fur, -0.15), tint(white, -0.08)], [1.5, fur, white]]) { tube(ctx, [[x, -8], [x + 0.6, -1.6]], 4.4, f); ball(ctx, pf, x + 1.4, -0.9, 2.8, 1.8, 0, 1); }
     if (!paws || paws[0] === null) { tube(ctx, [[1.5, by - 2], [2.5, -1.8]], 4, tint(fur, -0.15)); ball(ctx, tint(white, -0.08), 3.2, -1, 2.5, 1.7, 0, 1); }
     oval(ctx, -1, by, 9, stand ? 9.5 : 11.5); ctx.fillStyle = gloss(ctx, fur, -1, by, 11.5); ctx.fill();
-    ctx.save(); ctx.clip(); spot(ctx, 3.5, by - 1, 4.6, 6.5, white); ctx.restore();
+    ctx.save(); ctx.clip(); if (!s.back) spot(ctx, 3.5, by - 1, 4.6, 6.5, white); ctx.restore();
     oval(ctx, -1, by, 9, stand ? 9.5 : 11.5); edge(ctx, fur, 1.3);
     coat(ctx, s, { clip: (c) => oval(c, -1, by, 9, stand ? 9.5 : 11.5), x: 0.3, y: by - 7.6, w: 7.6, f: 2.4, sag: 2.2, y1: by + (stand ? 7.6 : 9.4), u: 0.68, neck: { x: 0.3, y: by - 8.8, w: 7, f: 2.4, u: 0.7 } });
     if (!stand) { ball(ctx, fur, -2.5, -5.2, 7, 5.4, -0.1, 1.2); ball(ctx, white, 4.6, -1, 3.3, 1.9, 0, 1); }
@@ -1508,9 +1538,9 @@
     if (!s.look.k) {
       ctx.beginPath(); ctx.moveTo(-5, by - 8.5); ctx.quadraticCurveTo(0, by - 6, 5.5, by - 8.6); ctx.lineWidth = 2.4; ctx.strokeStyle = "#ff4f7b"; ctx.lineCap = "round"; ctx.stroke();
     } else gear().neck(ctx, s, { x: 0.3, y: by - 8.8, w: 5.8, f: 2.4, sag: 2.6, u: 0.85 });
-    mochiHead(ctx, 3, by - 18, s, fur, col, { tilt, ears, look, open, happy, lick });
+    mochiHead(ctx, s.back ? 0 : 3, by - 18, s, fur, col, { tilt, ears, look, open, happy, lick });
     gripAt(ctx, [11, by - 12]);   // assise : l'arrosoir dans la gueule
-    if (!s.look.k) bell(ctx, 1, by - 8.4, Math.sin(t * 6) * 0.3);
+    if (!s.back && !s.look.k) bell(ctx, 1, by - 8.4, Math.sin(t * 6) * 0.3);
     if (paws?.[0] === "hold") {
       raised(shoulderF, mix(1.55, 2.5, s.cheer), tint(fur, -0.15), tint(white, -0.08));
       const e = toward(shoulderN[0], shoulderN[1], mix(1.45 + s.sip * 0.4, 2.6, s.cheer), 7);
@@ -1536,7 +1566,7 @@
     ctx.restore();
   }
   // Mochi s'assoit pour parler, danser, boire sur place... et pour faire coucou ; debout pour grimper.
-  const mochiSits = (s) => ["sit", "talk", "dance", "climb"].includes(s.pose) || (s.pose === "idle" && !s.jump && (waving(s) || s.drink));
+  const mochiSits = (s) => s.back || ["sit", "talk", "dance", "climb"].includes(s.pose) || (s.pose === "idle" && !s.jump && (waving(s) || s.drink));
   const mochi = {
     name: "Mochi", short: "Mochi", gait: 0.7, size: 1.32,
     top: (s) => (s.pose === "sleep" ? 24 : s.pose === "sit" ? 44 + SEAT : mochiSits(s) ? 48 : 43),
@@ -1549,6 +1579,8 @@
   };
 
   // look.p - 1 : la place 0 était le Bonhomme, retiré (ceux qui l'avaient redeviennent un œuf).
+  // Aperçu de dos : centre du sac et largeur selon la carrure de chaque personnage.
+  const BACK_FIT = [null, [-23, 19], [-20, 19], [-23, 12], [-16, 17], [-24, 15], [-14, 13]];
   const CHARS = [null, haricot, fantome, minou, gloop, bidule, mochi];
   const HAT_W = [23, 24, 27, 21, 21, 27, 22];   // largeur de tête de chaque perso, pour la hauteur du chapeau
   // L'apparence complète, chaque choix à 0 quand il manque.
@@ -1578,7 +1610,7 @@
       t, pose: "idle", speed: 0, jump: null, swim: false, beat: g.beat, climb: g.phase,
       // Pas du perso : suit les pas de l'œuf (anim.walk), à la cadence de chacun.
       dist: (anim.walk || 0) * 4.8 * (ch.gait || 1),
-      em: g.emote, ges: g.gesture || null, look: lookOf(look),
+      em: g.emote, ges: g.gesture || null, look: lookOf(look), hatSnow: anim.hatSnow,
       // La danse choisie (les nouvelles ont leurs bras communs, art.js CHOREO) et où en est le geste (le salut).
       dn: look.dn | 0, gp: window.WorldArt?.gestureProgress?.(person, now) || 0,
       drink: g.drink, mug: g.mug, sip: g.sip, cheer: g.cheer, level: 1,
@@ -1612,6 +1644,11 @@
     const ch = CHARS[index];
     if (!ch || !window.WorldArt) return false;
     const s = state(person, ch, now, g);
+    const look = s.look;
+    if (person.previewBack) {
+      s.back = true;
+      s.look = { ...look, bs: 0, ai: 0, k: 0 };
+    }
     const col = window.WorldArt.COLORS[person.look.c]?.body || window.WorldArt.COLORS[0].body;
     const sit = s.pose === "sit";
     const float = ch.float ? ch.float(s) : 0;
@@ -1647,6 +1684,12 @@
     if (tired) ctx.filter = window.WorldArt.NEED_FILTER[tired];
     grip = null;
     ch.draw(ctx, s, col);
+    if (s.back) {
+      s.look = look;
+      const [y, w] = BACK_FIT[index];
+      gear().wingsPair(ctx, s, 0, y - w * 0.3, w / 23, w * 0.1);
+      gear().packBack?.(ctx, s, 0, y, w);
+    }
     person.anim.hand = grip && { ...grip, at: now };
     if (s.em === 6) vein(ctx, s.t, 12, 7.5 - head);
     ctx.restore();

@@ -141,6 +141,12 @@
   // Un lieu dehors qui n'est encore dans aucune liste (une carte toute neuve) : au moins la neige qui tombe.
   const known = (id) => [TREES, GARLANDS, OUTSIDE, WINDOWS].some((table) => id in table);
   const outsideOf = (id, map) => (map.indoor ? null : OUTSIDE[id] || (id && !known(id) ? {} : null));
+  // La neige fond en l'air dans le désert et derrière les vitres elle reste dehors.
+  function snowOnHats(id, map) {
+    if (!on() || !map) return false;
+    const weather = outsideOf(id, map);
+    return Boolean(weather && !weather.melt);
+  }
   // Dedans, la neige qu'on voit tomber par une fenêtre : son contour (ou plusieurs).
   const WINDOWS = {
     // Les Égouts : par les deux grilles rondes du plafond, dans leurs rais de lumière.
@@ -252,6 +258,14 @@
       const name = Habits.unlock(key, value);
       if (name) {
         window.WorldChat?.system([`Sous le sapin : ${name}. À mettre dans Apparence → Hiver.`], { icon: "🎁" });
+        options.flash?.("🎁 " + name, 11000, {
+          label: "Enfiler",
+          run() {
+            if (!on() || !Habits.owns(key, value)) return;
+            window.WorldLook.set({ [key]: value });
+            options.flash("✓ " + name + " · Tenue mise à jour");
+          },
+        });
         return `${name} !`;
       }
     }
@@ -1019,5 +1033,5 @@
     options = given || {};
   }
 
-  window.WorldNoel = { GIFTS, build, on, back, light, lightInside, cactuses, repaintCactus, person, labelY, over, top, cast, welcome, answer };
+  window.WorldNoel = { GIFTS, build, on, snowOnHats, back, light, lightInside, cactuses, repaintCactus, person, labelY, over, top, cast, welcome, answer };
 })();

@@ -351,7 +351,7 @@
 
   // Vitres jaunes des trois fenêtres du château, hublots bleus de la porte de la Kafboîte (repeints en
   // rose : la boîte est allumée derrière), fond violet de l'arche de l'Appartakaf.
-  const YELLOW_GLASS = (r, g, b) => r > 200 && g > 150 && b < 150 && r - b > 80;
+  const YELLOW_GLASS = (r, g, b) => r > 175 && g > 130 && g - b > 23;
   const BLUE_GLASS = (r, g, b) => b > 170 && g > 150 && r < 190;
   const ARCH_DARK = (r, g, b) => g < 56 && r < 190 && b > 38;
   const CASTLE_WINDOWS = [[78, 265, 30, 50], [383, 293, 34, 44], [375, 443, 32, 52]];
@@ -363,7 +363,8 @@
       return [255, 70 + l * 0.42, 180 + l * 0.25];
     };
     return {
-      windows: CASTLE_WINDOWS.map((box) => pickPixels(image, box, YELLOW_GLASS, (r, g, b) => [255, Math.min(255, g + 28), Math.min(200, b + 70)])).filter(Boolean),
+      windows: CASTLE_WINDOWS.map((box) => pickPixels(image, box, YELLOW_GLASS, (r, g, b) => [255, Math.min(255, g + 28), Math.min(200, b + 70)])),
+      darkWindows: CASTLE_WINDOWS.map((box) => pickPixels(image, box, YELLOW_GLASS, (r, g, b) => [r * 0.14, g * 0.15, 40 + b * 0.24])),
       portholes: PORTHOLES.map(([x, y]) => pickPixels(image, [x - 11, y - 10, 22, 20], BLUE_GLASS, pink)).filter(Boolean),
       arch: archLight(image),
     };
@@ -3598,7 +3599,8 @@
     }
     onImage(ctx, (c) => {
       c.globalCompositeOperation = "screen";
-      CASTLE_WINDOWS.forEach(([x, y, w, h]) => glow(c, x + w / 2, y + h / 2, h * 0.8, 0.3 * on, WARM_LIGHT));
+      const windows = CASTLE_WINDOWS.map((_, i) => (window.WorldSky?.windowLight?.(t, i) ?? 1));
+      CASTLE_WINDOWS.forEach(([x, y, w, h], i) => glow(c, x + w / 2, y + h / 2, h * 0.8, 0.3 * on * windows[i], WARM_LIGHT));
       glow(c, GATE.x, 515, 60, 0.22 * on, WARM_LIGHT);
       glow(c, HATCH.x, HATCH.y - 6, 24, 0.5 * on, WARM_LIGHT);
       glow(c, GRATE.x, GRATE.y - 3, 22, 0.4 * on, WARM_LIGHT);
@@ -3619,7 +3621,14 @@
       c.globalCompositeOperation = "source-over";
       c.globalAlpha = on;
       if (glass) {
-        glass.windows.forEach((piece) => drawPicked(c, piece));
+        glass.windows.forEach((piece, i) => {
+          c.globalAlpha = on * windows[i];
+          drawPicked(c, piece);
+          if (windows[i] < 1) {
+            c.globalAlpha = on * (1 - windows[i]);
+            drawPicked(c, glass.darkWindows[i]);
+          }
+        });
         c.globalAlpha = on * 0.9;
         drawPicked(c, glass.arch);
         c.globalAlpha = on;

@@ -277,7 +277,7 @@
   // objets découpés qui font « boing ».
   const GLASS = (r, g, b) => r > 232 && g > 212 && b < 180;
   const SHOP = (r, g, b) => r > 222 && g > 120 && b < 150 && r - b > 100;
-  const UNLIT = (r, g, b) => r > 190 && g > 165 && b < 215 && r - b > 20;
+  const PANE = (r, g, b) => r > 160 && g > 130 && g - b > 38 && g > r * 0.68;
   const warmer = (r, g, b) => [255, Math.min(255, g + 20), Math.min(210, b + 60)];
   let picked = null;
   function readArt(image) {
@@ -286,9 +286,9 @@
     return {
       // Le soir, tout est allumé. À minuit, seul le supermarché le reste : les fenêtres passent au noir, la vitrine du Kafé en veilleuse.
       storeDoor: glass([733, 693, 22, 36]),
-      windowsLit: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map((rect) => glass(rect)).filter(Boolean),
+      windowsLit: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map((rect) => glass(rect, PANE)),
       shopsLit: CAFE_SHOPS.map((rect) => glass(rect, SHOP)).filter(Boolean),
-      windows: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map((rect) => pickPixels(image, rect, UNLIT, (r, g, b) => [r * 0.13, g * 0.15, b * 0.3 + 26])).filter(Boolean),
+      windows: [...OLD_WINDOWS, ...STUDIO_WINDOWS, ...CAFE_WINDOWS].map((rect) => pickPixels(image, rect, PANE, (r, g, b) => [r * 0.13, g * 0.15, b * 0.3 + 26])),
       shops: CAFE_SHOPS.map((rect) => pickPixels(image, rect, SHOP, (r, g, b) => [r * 0.3, g * 0.2, b * 0.16])).filter(Boolean),
       // La vitrine du Kafé passé minuit : celle du soir, adoucie.
       shopsCosy: CAFE_SHOPS.map((rect) => pickPixels(image, rect, SHOP, cosyTone)).filter(Boolean),
@@ -2379,11 +2379,21 @@
       c.globalCompositeOperation = "source-over";
       c.globalAlpha = on;
       if (picked) {
+        // La télé du voisin garde son propre horaire. À minuit le quartier s'endort.
+        picked.windowsLit.forEach((piece, i) => {
+          const litWindow = (1 - deep) * (OLD_WINDOWS[i] === TV ? 1 : (window.WorldSky?.windowLight?.(t, i + 3) ?? 1));
+          if (litWindow > 0) {
+            c.globalAlpha = on * litWindow;
+            drawPicked(c, piece);
+          }
+          if (litWindow < 1) {
+            c.globalAlpha = on * (1 - litWindow);
+            drawPicked(c, picked.windows[i]);
+          }
+        });
         c.globalAlpha = on * (1 - deep);
-        picked.windowsLit.forEach((piece) => drawPicked(c, piece));
         picked.shopsLit.forEach((piece) => drawPicked(c, piece));
         c.globalAlpha = on * deep;
-        picked.windows.forEach((piece) => drawPicked(c, piece));
         picked.shops.forEach((piece) => drawPicked(c, piece));
         c.globalAlpha = on;
         drawStore(c);

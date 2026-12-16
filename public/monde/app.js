@@ -24,6 +24,7 @@
   const Plan = window.WorldPlan;
   const Fete = window.WorldFete;
   const Noel = window.WorldNoel;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const Duels = window.WorldDuels;
   const W = 1280;
   const H = 720;
@@ -651,6 +652,8 @@
         applyState(other, person.s, false);
         Fete?.wear(other, spell, now);
         if (message.t === "join") {
+          // Une arrivée dans le lieu, sans rejouer l'effet pour la liste initiale.
+          if (Amis?.isFriend(person.id) && !world.muted.has(person.id)) other.anim.reunion = now;
           other.appear = now;   // plus de « X arrive. » dans le tchat : on le voit apparaître, ça suffit
           setTimeout(() => deliverGifts(person.id), 0);
         }
@@ -1156,6 +1159,30 @@
     ctx.quadraticCurveTo(x, y, x, y - s);
     ctx.fill();
   }
+  // Deux petites étoiles se rejoignent puis se séparent à côté du nouvel arrivant.
+  function reunion(c, person, x, y, now) {
+    const age = (now - person.anim.reunion - 260) / 1350;
+    if (age >= 1) { delete person.anim.reunion; return; }
+    if (age < 0 || reduceMotion.matches || person.vanish || world.muted.has(person.id)) return;
+    const k = Math.sin(Math.PI * age);
+    c.save();
+    c.translate(x + (x < 55 ? 1 : -1) * 32, y - Art.topOf(person) * 0.74 - 14 * age);
+    c.globalAlpha *= Math.min(1, k * 3);
+    const gap = 3 + 12 * (1 - k);
+    c.lineJoin = "round";
+    for (const d of [-1, 1]) {
+      c.save();
+      c.translate(d * gap, d * 3);
+      c.rotate(d * (age - 0.5));
+      c.fillStyle = "#342045";
+      star4(c, 0, 0, 8);
+      c.fillStyle = d < 0 ? "#ffd65b" : "#8cecff";
+      star4(c, 0, 0, 6.3);
+      c.restore();
+    }
+    c.restore();
+  }
+
   function drawDanceFx(ctx, crowd, now) {
     ctx.save();
     for (const person of crowd) {
@@ -2162,6 +2189,11 @@
     paintLayer(world.layers?.back);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const crowd = [...people(), ...(world.habitants || [])];
+    // Le télésiège dessine ses propres passagers dès animate. Décaler les flocons par joueur.
+    const snowOnHats = !reduceMotion.matches && Noel?.snowOnHats?.(world.mapId, world.map);
+    for (const { anim } of crowd) {
+      if (anim) anim.hatSnow = snowOnHats ? now / 1000 + (anim.snowOffset ??= Math.random() * 5.8) : null;
+    }
     world.map.animate?.(ctx, clock(), crowd);
     drawServes(now);
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
@@ -2292,6 +2324,7 @@
       // Un sort d'Halloween peut rétrécir ou faire flotter : le pseudo suit.
       // Au fond d'une allée, la tête est plus bas (perso rapetissé) : le pseudo descend d'autant.
       const y = (Fete ? Fete.labelY(person, feet, now) : feet) + Art.topOf(person) * (1 - (person.depthScale || 1));
+      if (person.anim?.reunion != null) reunion(ctx, person, x, y, now);
       Art.drawLabel(ctx, person, x, y, now, person.id === world.selected);
       if (person.gesture && Gestes) {
         const target = person.gesture.to ? world.people.get(person.gesture.to) : null;
@@ -2436,9 +2469,20 @@
   }
 
   let flashTimer = 0;
-  function flash(text, ms = 2200) {
+  function flash(text, ms = 2200, action) {
     const toast = $("#mondeToast");
     toast.textContent = text;
+    toast.classList.toggle("has-action", Boolean(action));
+    if (action) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = action.label;
+      button.addEventListener("click", () => {
+        toast.hidden = true;
+        action.run();
+      }, { once: true });
+      toast.append(button);
+    }
     toast.hidden = false;
     clearTimeout(flashTimer);
     flashTimer = setTimeout(() => { toast.hidden = true; }, ms);
@@ -3012,15 +3056,22 @@
       // Agrandi pour l'aperçu (les personnages sont à la taille du monde, petits), moins pour les
       // grands persos et les chapeaux hauts, qui doivent tenir en entier.
       const fake = character({ id: "preview", name: "", look }, { x: 0, y: 0 });
-      const tall = window.WorldPersos?.height(fake) || 0;
+      // Les bonnets d'hiver dépassent la hauteur utilisée pour le pseudo. Leur réserver
+      // le même espace de face et de dos pour éviter un saut de zoom en se retournant.
+      let tall = Art.topOf(fake);
+      if (look.wh && Fete?.season() === "noel") {
+        const bare = { ...look, h: 0, hr: 0, o: 0 };
+        tall = Math.max(tall, Art.topOf({ ...fake, look: bare }) + ([0, 25, 36, 15][look.wh] || 0));
+      }
       const room = target.height * 0.12;
-      const zoom = (tall ? Math.min(3.4, (target.height - room * 1.8) / tall) : 3.4) * target.width / 300;
+      const zoom = Math.min(3.4 * target.width / 300, (target.height - room * 1.8) / tall);
       c.setTransform(zoom, 0, 0, zoom, 0, 0);
       fake.body.ground = {};
       // Le perso est refait à chaque image : sa respiration suit l'horloge (au hasard, l'œuf tremblotait d'une image à
       // l'autre), et il cligne des yeux de temps en temps.
       fake.anim.breath = now / 1000;
       fake.anim.blinkUntil = now % 4000 > 3860 ? now + 1 : 0;
+      fake.previewBack = how === "back";
       if (how === "dance") fake.body.dance = true;
       if (how === "walk") { fake.body.vx = 230; fake.anim.walk = now / 1000 * 10; }
       Art.drawCharacter(c, fake, target.width / 2 / zoom, (target.height - room) / zoom, now);
@@ -3719,7 +3770,7 @@
       mapId: () => world.mapId,
     });
     Fete?.build({ send, me: () => world.me });
-    Noel?.build({ send, me: () => world.me });
+    Noel?.build({ send, flash, me: () => world.me });
     Missions?.build({ flash, sound: (name) => Sound.play(name), mapId: () => world.mapId });
     // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.
     Duels?.build({
