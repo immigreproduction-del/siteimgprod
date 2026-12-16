@@ -1445,15 +1445,9 @@
 
   function renderBag() {
     const list = $("#mondeBagList");
-    const drinks = $("#atBagDrinks");
     list.replaceChildren();
-    drinks?.replaceChildren();
     const ids = Object.keys(PRODUCTS).filter((id) => count(id));
-    for (const id of ids) {
-      const drink = PRODUCTS[id].drink;
-      const compartment = drink && drinks ? drinks : list;
-      compartment.append(row({ id, label: drink ? "Boire" : "Manger", badge: `×${count(id)}`, action: () => use(id) }));
-    }
+    for (const id of ids) list.append(row({ id, label: PRODUCTS[id].drink ? "Boire" : "Manger", badge: `×${count(id)}`, action: () => use(id) }));
     $("#mondeBagCap").textContent = `${total()} / ${MAX_ALL}`;
     // Le sac sur le dos, montré aux autres, ou rangé (sa couleur se choisit dans l'apparence).
     const wear = $("#mondeBagWear");

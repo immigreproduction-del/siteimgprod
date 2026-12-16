@@ -278,10 +278,10 @@
     },
     // Le bonnet de lutin : un cône de feutre très haut, rayé, dont la pointe s'enroule vers l'arrière ; un grelot doré au
     // bout, et un col en pointes de feutre (pas de revers en laine ni de pompon : ce n'est pas un bonnet de Père Noël).
-    "bonnet-long"(ctx, o, w, t, run, fit, wind=0) {
+    "bonnet-long"(ctx, o, w, t, run, fit) {
       const color = o.hatColor;
       const trim = o.hatColor2 || WOOL;
-      const sway = Math.sin(t * 2.2) * 1.4 - run * 2.6 + wind * 3.4;
+      const sway = Math.sin(t * 2.2) * 1.4 - run * 2.6;
       const lift = run * 1.6;
       const hook = [-13.6 + sway, -27.2 - lift];          // le bout de la pointe enroulée, où pend le grelot
       const shape = () => {
@@ -768,7 +768,7 @@
   // ---------- Le cou ----------
   // L'écharpe : deux tours, rayée, un pan qui pend devant et vole derrière en courant. C : le cou du perso (posé par son
   // coat, voir plus bas) : { x, y } le milieu, w la demi-largeur du tour, f l'abscisse du devant, u l'échelle, a l'angle.
-  function scarf(ctx, o, C, t, run, kind, back = false, wind=0) {
+  function scarf(ctx, o, C, t, run, kind, back = false) {
     const u = C.u || 1;
     ctx.save();
     ctx.translate(C.x, C.y);
@@ -838,7 +838,7 @@
     ink(ctx, 1.2);
     if (kind !== "snood" && !back) {
       // Le pan, devant : il pend, se balance, et vole en arrière en courant ; des franges au bout.
-      const flow = -run * 5.5 + Math.sin(t * 7) * run * 1.4 + Math.sin(t * 1.7) * 0.5 + wind * 6;
+      const flow = -run * 5.5 + Math.sin(t * 7) * run * 1.4 + Math.sin(t * 1.7) * 0.5;
       const x0 = f + 1;
       const y0 = 2.6;
       const len = C.pan || 12;
@@ -933,10 +933,6 @@
       else { ctx.lineTo(-W, e); ctx.quadraticCurveTo(f * 0.4, m, W, e); }
     };
     const body = () => { ctx.setTransform(outer); B.clip(ctx); ctx.setTransform(local); };
-    // Le col et le bas élastique à la mesure du torse : sur un petit corps (l'œuf, le Petit gris), ils ne mangent plus
-    // toute la place des boudins.
-    const collarH = Math.min((puffy ? 3.2 : 2.6) * u, h * 0.17);
-    const hemH = Math.min((puffy ? 2.6 : 2.8) * u, h * 0.14);
     // Le dégradé : la lumière vient d'en haut à gauche.
     const g = ctx.createLinearGradient(-w * 1.1, 0, w * 1.2, h);
     g.addColorStop(0, shade(color, puffy ? 0.26 : 0.14));
@@ -960,52 +956,10 @@
     ctx.stroke();
     ctx.fillStyle = g;
     ctx.fill();
-    // La doudoune gonfle : chaque boudin déborde en arrondi des deux côtés de la silhouette (on cherche le bord du
-    // corps à sa hauteur), au lieu d'un contour lisse rayé de coutures.
-    if (puffy) {
-      const y0 = B.collar === false ? 0 : collarH, y1 = h - hemH;
-      const n = Math.max(2, Math.round((y1 - y0) / (5.6 * u)));
-      const inside = (x, y) => { const p = local.transformPoint({ x, y }); return ctx.isPointInPath(p.x, p.y); };
-      ctx.save();
-      ctx.setTransform(outer);
-      B.clip(ctx);
-      ctx.setTransform(local);
-      const edges = [];
-      for (let i = 0; i < n; i += 1) {
-        const ym = y0 + ((y1 - y0) * (i + 0.5)) / n + sag * 0.45;
-        const half = (y1 - y0) / n / 2;
-        for (const side of [-1, 1]) {
-          if (!inside(f * 0.5, ym)) continue;
-          let lo = 0, hi = w * 2.4;
-          for (let k = 0; k < 11; k += 1) { const mid = (lo + hi) / 2; if (inside(f * 0.5 + side * mid, ym)) lo = mid; else hi = mid; }
-          edges.push([f * 0.5 + side * lo, ym, half, side]);
-        }
-      }
-      ctx.restore();
-      for (const [x, y, half, side] of edges) {
-        const rx = Math.min(1.9 * u, half * 0.62), ry = half * 1.02;
-        const bx = x + side * (pad + lw * 0.5);
-        ctx.beginPath();
-        ctx.ellipse(bx, y, rx, ry, 0, 0, TAU);
-        ctx.fillStyle = g;
-        ctx.fill();
-        const sh = ctx.createLinearGradient(0, y - ry, 0, y + ry);
-        sh.addColorStop(0, "rgba(255, 255, 255, .2)");
-        sh.addColorStop(1, "rgba(10, 4, 20, .24)");
-        ctx.fillStyle = sh;
-        ctx.fill();
-        ctx.beginPath();
-        if (side < 0) ctx.ellipse(bx, y, rx, ry, 0, Math.PI / 2 * 0.96, Math.PI * 1.5 * 1.013);
-        else ctx.ellipse(bx, y, rx, ry, 0, -Math.PI / 2 * 0.96, Math.PI / 2 * 0.96);
-        ctx.lineWidth = lw;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
-      }
-    }
     // 2. Les détails, dans le corps.
     body();
     ctx.clip();
-    if (puffy) quilt(ctx, B, u, w, h, f, sag, W, B.collar === false ? 0 : collarH, hemH);
+    if (puffy) quilt(ctx, B, u, w, h, f, sag, W);
     else jumper(ctx, o, u, w, h, sag, W);
     ctx.restore();
 
@@ -1041,8 +995,8 @@
       ctx.strokeStyle = "rgba(20, 12, 30, .45)";
       ctx.stroke();
     };
-    if (B.collar !== false) rib(0, collarH, true);
-    rib(-hemH, 0, false);
+    if (B.collar !== false) rib(0, puffy ? 3.2 * u : 2.6 * u, true);
+    rib(puffy ? -2.6 * u : -2.8 * u, 0, false);
     ctx.beginPath();
     neckline();
     hemline();
@@ -1052,51 +1006,30 @@
     ctx.restore();
     ctx.restore();
   }
-  // La doudoune : des boudins cousus, chacun gonflé (clair en haut, ombré en bas, un reflet), entre le col et le bas ;
-  // leur nombre suit la hauteur du torse (deux sur l'œuf, plus sur un grand perso), la fermeture devant.
-  function quilt(ctx, B, u, w, h, f, sag, W, top = 0, hem = 0) {
-    const y0 = top, y1 = h - hem;
-    const n = Math.max(2, Math.round((y1 - y0) / (5.6 * u)));
-    const seam = (k) => y0 + ((y1 - y0) * k) / n;
-    const curve = (y, dy = 0) => {
-      ctx.moveTo(-W, y - sag * 0.4 + dy);
-      ctx.quadraticCurveTo(f * 0.5, y + sag * 1.3 + dy, W, y - sag * 0.4 + dy);
-    };
+  // La doudoune : des boudins cousus (chacun gonflé, un reflet en haut, une ombre en bas), la fermeture devant.
+  function quilt(ctx, B, u, w, h, f, sag, W) {
+    const n = Math.max(2, Math.round(h / (6.4 * u)));
+    const seam = (k) => h * k / n;
     for (let i = 0; i < n; i += 1) {
-      const a = seam(i), b = seam(i + 1), mid = (a + b) / 2, half = (b - a) / 2;
-      // Le boudin : un dégradé du haut (clair) au bas (sombre), le long de sa couture.
-      ctx.save();
+      const y = seam(i + 0.5);
+      ctx.fillStyle = "rgba(255, 255, 255, .26)";
       ctx.beginPath();
-      curve(a);
-      ctx.lineTo(W, b - sag * 0.4);
-      ctx.quadraticCurveTo(f * 0.5, b + sag * 1.3, -W, b - sag * 0.4);
-      ctx.closePath();
-      ctx.clip();
-      const g = ctx.createLinearGradient(0, a + sag * 0.5, 0, b + sag * 0.5);
-      g.addColorStop(0, "rgba(255, 255, 255, .2)");
-      g.addColorStop(0.45, "rgba(255, 255, 255, 0)");
-      g.addColorStop(1, "rgba(10, 4, 20, .24)");
-      ctx.fillStyle = g;
-      ctx.fillRect(-W, a - sag - 2, W * 2, b - a + sag * 3 + 4);
-      // Son reflet, une virgule claire en haut à gauche.
-      ctx.fillStyle = "rgba(255, 255, 255, .3)";
-      ctx.beginPath();
-      ctx.ellipse(-w * 0.3 + f * 0.2, mid - half * 0.35 + sag * 0.5, w * 0.36, Math.max(0.6 * u, half * 0.22), -0.05, 0, TAU);
+      ctx.ellipse(-w * 0.28 + f * 0.2, y - 0.9 * u + sag * 0.5, w * 0.42, 1.05 * u, -0.04, 0, TAU);
       ctx.fill();
-      ctx.restore();
     }
-    // Les coutures, pincées : un trait sombre, un liseré clair juste dessous.
     for (let i = 1; i < n; i += 1) {
       const y = seam(i);
       ctx.beginPath();
-      curve(y);
-      ctx.lineWidth = 0.9 * u;
-      ctx.strokeStyle = "rgba(20, 10, 30, .55)";
+      ctx.moveTo(-W, y - sag * 0.4 - u);
+      ctx.quadraticCurveTo(f * 0.5, y + sag * 1.3 - u, W, y - sag * 0.4 - u);
+      ctx.lineWidth = 2 * u;
+      ctx.strokeStyle = "rgba(10, 4, 20, .13)";
       ctx.stroke();
       ctx.beginPath();
-      curve(y, 0.75 * u);
-      ctx.lineWidth = 0.5 * u;
-      ctx.strokeStyle = "rgba(255, 255, 255, .25)";
+      ctx.moveTo(-W, y - sag * 0.4);
+      ctx.quadraticCurveTo(f * 0.5, y + sag * 1.3, W, y - sag * 0.4);
+      ctx.lineWidth = 0.85 * u;
+      ctx.strokeStyle = "rgba(20, 10, 30, .5)";
       ctx.stroke();
     }
     if (B.zip === false) return;
@@ -1185,9 +1118,9 @@
         if (collar) {
           ctx.save();
           ctx.setTransform(collar.m);
-          scarf(ctx, o, collar.C, t, run, o.scarf, s.back, s.wind);
+          scarf(ctx, o, collar.C, t, run, o.scarf, s.back);
           ctx.restore();
-        } else scarf(ctx, o, { x: H.x, y: H.y + H.ry * 0.86, w: H.rx * 1.08, u: 1, f: H.x + H.rx * 0.45 }, t, run, o.scarf, s.back, s.wind);
+        } else scarf(ctx, o, { x: H.x, y: H.y + H.ry * 0.86, w: H.rx * 1.08, u: 1, f: H.x + H.rx * 0.45 }, t, run, o.scarf, s.back);
       }
       const p = s.look?.p;
       // Le bandeau et les lunettes sur la tête nue serrent la tête (repère du corps) ; les bonnets se posent dessus.
@@ -1196,7 +1129,7 @@
       const domed = DOMES.has(o.hat);
       // De dos (l'œuf qui grimpe), les lunettes sont devant le visage : on ne voit que le bonnet.
       const specs = o.goggles && !s.back;
-      if (hat) headFrame(ctx, H, p, (w0, fit) => hat(ctx, o, w0 + 0.6, t, run, fit, s.wind));
+      if (hat) headFrame(ctx, H, p, (w0, fit) => hat(ctx, o, w0 + 0.6, t, run, fit));
       if (specs) eyeGoggles(ctx, o, H, p);
       ctx.restore();
     };

@@ -1370,8 +1370,8 @@
     const body = person.body;
     const x = body.x / K;
     const y = body.y / K;
-    if (PALM1.includes(ground)) shakePalm(1, person, t);
-    else if (PALM2.includes(ground)) shakePalm(2, person, t);
+    if (PALM1.includes(ground)) shake(1, person, t);
+    else if (PALM2.includes(ground)) shake(2, person, t);
     else if (STOOLS.includes(ground)) {
       kick(`stool${STOOLS.indexOf(ground)}`, t);
       sfx("squeak", x, y, 0.3);
@@ -1401,20 +1401,6 @@
     }
     // Un atterrissage un peu fort sur le sable ou la pierre soulève un nuage.
     if (SANDY.includes(ground) && (body.landSpeed || 0) > 260) burst("dust", x, y - 2, 4, t, { spread: 80, up: 12, area: 16 });
-  }
-
-  const palmPartners = [null, null];
-  const palmPairAt = [-99, -99];
-  function shakePalm(palm, person, t) {
-    shake(palm, person, t);
-    if (!window.WorldMaps.desktop) return;
-    const prior = palmPartners[palm - 1];
-    if (prior && prior.id !== person.id && t - prior.at < 1.8 && t - palmPairAt[palm - 1] > 5) {
-      palmPairAt[palm - 1] = t;
-      const cluster = DATES.find((date) => date.palm === palm);
-      note(`palm-duo-${palm}`, P(cluster.x), P(cluster.y - 28), "Récolte à deux : ça tombe !", t, { color: "#8a5a25", dur: 2.5 });
-    }
-    palmPartners[palm - 1] = { id: person.id, at: t };
   }
 
   // Le coquillage et l'étoile de mer, dans le sable sous la terrasse : ils font boing quand on passe au-dessus.

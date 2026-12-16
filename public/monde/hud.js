@@ -9,7 +9,6 @@
   "use strict";
 
   const $ = (selector) => document.querySelector(selector);
-  const desktop = document.documentElement.classList.contains("kafapp");
   const SEEN_KEY = "monde-xp-vu";
   const number = new Intl.NumberFormat("fr-FR");
 
@@ -88,11 +87,7 @@
   // Le classement XP de tout le Kafmonde, relu à l'ouverture de la fiche (au plus une fois par minute).
   const ranking = { at: 0, busy: false };
   async function loadRanking(force = false) {
-    if (ranking.busy) return;
-    if (!force && Date.now() - ranking.at < 60_000) {
-      if (desktop && ranking.data) renderRanking(ranking.data);
-      return;
-    }
+    if (ranking.busy || (!force && Date.now() - ranking.at < 60_000)) return;
     ranking.busy = true;
     const list = $("#mondeRankList");
     if (!ranking.at) list.innerHTML = '<li class="is-note">Chargement…</li>';
@@ -110,47 +105,29 @@
   function renderRanking(data) {
     ranking.data = data;
     const list = $("#mondeRankList");
-    const podium = $("#atPodium");
     const top = Array.isArray(data?.top) ? data.top : [];
-    $("#mondeRankMe").textContent = data?.me ? `Toi : ${number.format(data.me.rank)}${data.me.rank === 1 ? "er" : "e"} sur ${number.format(data.players || 0)}` : "";
+    $("#mondeRankMe").textContent = data?.me ? `Toi : ${number.format(data.me.rank)}e sur ${number.format(data.players || 0)}` : "";
     list.replaceChildren();
-    if (podium) { podium.replaceChildren(); podium.hidden = !top.length; }
     if (!top.length) {
       list.innerHTML = "<li class=\"is-note\">Personne n’a encore d’XP.</li>";
       return;
     }
-    const row = (entry, mine, step = false) => {
+    const row = (entry, mine) => {
       const li = document.createElement("li");
-      if (mine) li.classList.add("is-me");
-      if (step) li.classList.add("at-step", `is-${entry.rank}`);
+      if (mine) li.className = "is-me";
       const pos = document.createElement("span");
       pos.className = `monde-rank-pos${entry.rank <= 3 ? ` is-${entry.rank}` : ""}`;
       pos.textContent = entry.rank;
-      const initial = () => {
-        const letter = document.createElement("span");
-        letter.className = "monde-rank-face";
-        letter.textContent = Array.from((entry.name || "?").trim())[0]?.toUpperCase() || "?";
-        letter.setAttribute("aria-hidden", "true");
-        return letter;
-      };
       let face;
-      if (step && window.WorldLook) {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 144;
-        canvas.setAttribute("aria-hidden", "true");
-        if (mine && window.WorldLook.portrait) {
-          window.WorldLook.portrait(canvas, 0);
-          face = canvas;
-        } else if (window.WorldLook.portraitOf?.(canvas, entry.id, 0)) face = canvas;
-      }
-      if (!face && entry.avatar) {
+      if (entry.avatar) {
         face = document.createElement("img");
         face.src = entry.avatar;
         face.alt = "";
         face.loading = "lazy";
-        face.addEventListener("error", () => face.replaceWith(initial()), { once: true });
+      } else {
+        face = document.createElement("span");
+        face.textContent = (entry.name || "?").trim().charAt(0).toUpperCase() || "?";
       }
-      if (!face) face = initial();
       face.className = "monde-rank-face";
       const name = document.createElement("span");
       name.className = "monde-rank-name";
@@ -161,35 +138,20 @@
       li.append(pos, face, name, xp);
       return li;
     };
-    const steps = new Set();
-    for (const entry of top) {
-      const mine = String(entry.id) === String(data.you);
-      const step = podium && entry.rank >= 1 && entry.rank <= 3 && !steps.has(entry.rank);
-      if (step) steps.add(entry.rank);
-      (step ? podium : list).append(row(entry, mine, step));
-    }
+    for (const entry of top) list.append(row(entry, entry.id === data.you));
     // Hors du top : ma ligne à moi, en bas.
-    if (data.me && !top.some((entry) => String(entry.id) === String(data.you))) {
+    if (data.me && !top.some((entry) => entry.id === data.you)) {
       const gap = document.createElement("li");
       gap.className = "is-note";
       gap.textContent = "…";
       list.append(gap, row({ rank: data.me.rank, name: "Toi", xp: data.me.xp, avatar: "" }, true));
     }
-    if (!desktop) list.querySelector(".is-me")?.scrollIntoView?.({ block: "nearest" });
+    list.querySelector(".is-me")?.scrollIntoView?.({ block: "nearest" });
   }
 
   function build() {
     const chip = $("#mondeMe");
     const panel = $("#mondeProfile");
-    if (desktop) {
-      const podium = document.createElement("ol");
-      podium.id = "atPodium";
-      podium.className = "at-podium";
-      podium.hidden = true;
-      podium.setAttribute("aria-label", "Podium du classement XP");
-      podium.setAttribute("role", "list");
-      $("#mondeRankList").before(podium);
-    }
     for (const coin of document.querySelectorAll(".monde-coin")) window.WorldArt.kafCoin(coin.getContext("2d"), coin.width / 2, coin.height / 2, coin.width / 2 - 2);
     let seen = false;
     try { seen = localStorage.getItem(SEEN_KEY) === "1"; } catch {}

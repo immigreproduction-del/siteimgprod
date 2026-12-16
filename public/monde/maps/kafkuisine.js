@@ -95,8 +95,6 @@
 
   const notes = A.bubbles();
   const watch = A.watcher();
-  const binSurprise = { at: -99, seed: 0 };
-  let sinkDuo = false;
   // Un bruit qui revient tant que l'objet tourne : le premier tout de suite, puis tous les « every ».
   const loop = (state, name, x, y, vol, every, t) => {
     if (t < state.next) return;
@@ -437,18 +435,10 @@
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     watch(crowd, {
-      down: (person) => {
-        const use=useAt(person.body);
-        use?.(t);
-        if(use===toggleFan&&t<fan.until)window.KafRecits?.cue("kafkuisine","vent",person);
-      },
+      down: (person) => useAt(person.body)?.(t),
       bounce: (person) => {
         const body = person.body;
-        if (body.x >= pedal.x1 - 8 && body.x <= pedal.x2 + 8 && body.y > 540) {
-          openBin(t);
-          binSurprise.at = t;
-          binSurprise.seed = String(person.id || "cuisine").length;
-        }
+        if (body.x >= pedal.x1 - 8 && body.x <= pedal.x2 + 8 && body.y > 540) openBin(t);
       },
       land: (person, ground) => {
         if (t < hob.until && onHob(person.body)) {
@@ -505,7 +495,6 @@
 
   Maps.define({
     id: "kafkuisine",
-    sceneTap: (p, t) => t < fan.until && p.body.sit && p.body.ground === sinkSeat,
     name: "La Kafkuisine",
     indoor: true,
     art: { photo: "/assets/monde/appartakaf/kafkuisine.webp?v=1" },

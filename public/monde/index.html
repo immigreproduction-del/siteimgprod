@@ -12,16 +12,9 @@
     <link rel="stylesheet" href="/monde/mobile.css?v=14" />
     <!-- L'appli Windows (Electron, « kafmonde/x.y.z » dans son agent) a sa propre interface : appli.css et appli.js. -->
     <script src="/monde/appli-detect.js?v=2"></script>
-    <link rel="stylesheet" href="/monde/appli.css?v=23" />
-    <link rel="stylesheet" href="/monde/groupe.css?v=1" />
-    <link rel="stylesheet" href="/monde/carnet.css?v=14" />
-    <link rel="stylesheet" href="/monde/souvenir.css?v=6" />
+    <link rel="stylesheet" href="/monde/appli.css?v=17" />
     <link rel="stylesheet" href="/monde/regie.css?v=2" />
     <link rel="stylesheet" href="/monde/studio-piano.css?v=1" />
-    <link rel="stylesheet" href="/monde/boussole.css?v=6" />
-    <link rel="stylesheet" href="/monde/activites.css?v=3" />
-    <link rel="stylesheet" href="/monde/ateliers.css?v=2" />
-    <link rel="stylesheet" href="/monde/echanges.css?v=2" />
   </head>
   <body>
     <div class="monde" id="monde">
@@ -144,10 +137,10 @@
           </ul>
           <h3>Parler et s'amuser</h3>
           <ul>
-            <li class="monde-help-kbd"><kbd>Entrée</kbd> parler · clic droit ou <kbd>E</kbd> par défaut pour la roue des expressions (touche modifiable, Favoris et Social sur ordinateur) · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
+            <li class="monde-help-kbd"><kbd>Entrée</kbd> parler · <kbd>E</kbd> ou clic droit : la roue des expressions (smileys, gestes, 12 danses) · <kbd>1</kbd>…<kbd>9</kbd> smileys · <kbd>0</kbd> danser</li>
             <li>Tape <b>:)</b> <b>:D</b> <b>&lt;3</b> <b>;)</b> <b>:(</b> dans le tchat : ton perso fait la tête qui va avec.</li>
             <li>KafBar, cabine du DJ, Kebab des Sables : <kbd>↓</kbd> devant le comptoir, ça se paie en Kafpoints. <kbd>T</kbd> trinquer avec quelqu'un qui a un verre.</li>
-            <li>Gestes (coucou, doigt, bisou, bravo, prout, salut) : bouton 👋 en bas à droite ou la roue des expressions, ils vont au joueur le plus proche.</li>
+            <li>Gestes (coucou, doigt, bisou, bravo, prout, salut) : bouton 👋 en bas à droite ou la roue <kbd>E</kbd>, ils vont au joueur le plus proche.</li>
             <li>Dansez à plusieurs, tout près les uns des autres : une lumière s'allume sous vos pieds.</li>
           </ul>
           <h3>Les commandes du tchat</h3>
@@ -218,7 +211,6 @@
         <section class="monde-card monde-panel" id="mondeCard" hidden aria-label="Fiche du joueur">
           <span class="monde-card-avatar" id="mondeCardAvatar"></span>
           <strong id="mondeCardName"></strong>
-          <small id="mondeCardTitle" title="Statut choisi par le joueur" hidden></small>
           <small class="monde-card-level" id="mondeCardLevel"></small>
           <small class="monde-card-doing" id="mondeCardDoing" hidden></small>
           <div class="monde-card-gestes" id="mondeCardGestes" role="group" aria-label="Gestes"></div>
@@ -274,7 +266,6 @@
           <button class="monde-close" id="mondeMissionsClose" type="button" aria-label="Fermer">×</button>
           <h2 id="mondeMissionsTitle">Missions du jour</h2>
           <p class="monde-missions-sum">3 missions par jour · 10 KP chacune</p>
-          <button type="button" class="monde-button" id="ouvrirCarnet" hidden>Carnet d’exploration</button>
           <div class="monde-missions-body" id="mondeMissionsBody"></div>
           <footer class="monde-panel-foot"><p class="monde-panel-note" id="mondeMissionsFoot"></p></footer>
         </section>
@@ -409,7 +400,7 @@
         </form>
         <!-- À côté du tchat : danse (ajoutée par app.js), smileys dans un petit menu, soundboard. -->
         <div class="monde-side" id="mondeSide" role="toolbar" aria-label="Danse, smileys et sons">
-          <button class="monde-quick" id="mondeEmotesOpen" type="button" aria-label="Smileys" aria-expanded="false" aria-controls="mondeEmotes" title="Smileys (1 à 9, clic droit pour la roue des expressions)"></button>
+          <button class="monde-quick" id="mondeEmotesOpen" type="button" aria-label="Smileys" aria-expanded="false" aria-controls="mondeEmotes" title="Smileys (1 à 9, E ou clic droit : la roue des expressions)"></button>
           <div class="monde-emotes monde-panel" id="mondeEmotes" role="group" aria-label="Smileys" hidden></div>
           <div class="monde-board" id="mondeBoard" role="group" aria-label="Soundboard"></div>
         </div>
@@ -450,115 +441,90 @@
 
     <script src="/online-client.js?v=6" defer></script>
     <script src="/monde/physics.js?v=43" defer></script>
-    <script src="/monde/art.js?v=110" defer></script>
-    <script src="/monde/persos.js?v=42" defer></script>
+    <script src="/monde/art.js?v=101" defer></script>
+    <script src="/monde/persos.js?v=40" defer></script>
     <script src="/monde/parts.js?v=14" defer></script>
-    <script src="/monde/habits.js?v=20" defer></script>
+    <script src="/monde/habits.js?v=17" defer></script>
     <script src="/monde/equipement.js?v=5" defer></script>
-    <script src="/monde/tete.js?v=7" defer></script>
-    <script src="/monde/gestes.js?v=11" defer></script>
+    <script src="/monde/tete.js?v=6" defer></script>
+    <script src="/monde/gestes.js?v=6" defer></script>
     <script src="/monde/ink.js?v=2" defer></script>
     <script src="/monde/faune.js?v=5" defer></script>
     <script src="/monde/virevoltant.js?v=1" defer></script>
     <script src="/monde/props.js?v=2" defer></script>
-    <script src="/monde/sky.js?v=13" defer></script>
+    <script src="/monde/sky.js?v=12" defer></script>
     <script src="/monde/frogs.js?v=9" defer></script>
-    <script src="/monde/paysage-sonore.js?v=1" defer></script>
-    <script src="/monde/sound.js?v=89" defer></script>
-    <script src="/monde/maps.js?v=20" defer></script>
+    <script src="/monde/sound.js?v=82" defer></script>
+    <script src="/monde/maps.js?v=17" defer></script>
     <script src="/monde/ligne.js?v=4" defer></script>
     <script src="/monde/kaftrain.js?v=6" defer></script>
-    <script src="/monde/maps/kafville.js?v=71" defer></script>
-    <script src="/monde/maps/plage.js?v=35" defer></script>
-    <script src="/monde/maps/oasis.js?v=16" defer></script>
-    <script src="/monde/maps/erg.js?v=18" defer></script>
-    <script src="/monde/maps/foret.js?v=26" defer></script>
-    <script src="/monde/maps/toits.js?v=45" defer></script>
-    <script src="/monde/maps/plateau.js?v=21" defer></script>
-    <script src="/monde/maps/boite.js?v=10" defer></script>
-    <script src="/monde/maps/kafboite.js?v=13" defer></script>
-    <script src="/monde/maps/appartakaf.js?v=5" defer></script>
-    <script src="/monde/maps/kafkanap.js?v=10" defer></script>
-    <script src="/monde/maps/kafkuisine.js?v=12" defer></script>
-    <script src="/monde/maps/kafsetup.js?v=9" defer></script>
-    <script src="/monde/maps/qg.js?v=11" defer></script>
-    <script src="/monde/maps/oubliettes.js?v=19" defer></script>
-    <script src="/monde/maps/coffre.js?v=17" defer></script>
-    <script src="/monde/maps/egouts.js?v=8" defer></script>
-    <script src="/monde/maps/trone.js?v=16" defer></script>
-    <script src="/monde/maps/supermarche.js?v=23" defer></script>
+    <script src="/monde/maps/kafville.js?v=61" defer></script>
+    <script src="/monde/maps/plage.js?v=27" defer></script>
+    <script src="/monde/maps/oasis.js?v=11" defer></script>
+    <script src="/monde/maps/erg.js?v=12" defer></script>
+    <script src="/monde/maps/foret.js?v=20" defer></script>
+    <script src="/monde/maps/toits.js?v=40" defer></script>
+    <script src="/monde/maps/plateau.js?v=17" defer></script>
+    <script src="/monde/maps/boite.js?v=6" defer></script>
+    <script src="/monde/maps/kafboite.js?v=9" defer></script>
+    <script src="/monde/maps/appartakaf.js?v=1" defer></script>
+    <script src="/monde/maps/kafkanap.js?v=6" defer></script>
+    <script src="/monde/maps/kafkuisine.js?v=7" defer></script>
+    <script src="/monde/maps/kafsetup.js?v=4" defer></script>
+    <script src="/monde/maps/qg.js?v=6" defer></script>
+    <script src="/monde/maps/oubliettes.js?v=14" defer></script>
+    <script src="/monde/maps/coffre.js?v=5" defer></script>
+    <script src="/monde/maps/egouts.js?v=4" defer></script>
+    <script src="/monde/maps/trone.js?v=12" defer></script>
+    <script src="/monde/maps/supermarche.js?v=15" defer></script>
     <script src="/monde/photomaton.js?v=8" defer></script>
-    <script src="/monde/maps/gare.js?v=58" defer></script>
-    <script src="/monde/maps/studio.js?v=38" defer></script>
-    <script src="/monde/maps/kafe.js?v=53" defer></script>
+    <script src="/monde/maps/gare.js?v=52" defer></script>
+    <script src="/monde/maps/studio.js?v=28" defer></script>
+    <script src="/monde/maps/kafe.js?v=46" defer></script>
     <script src="/monde/kafe-carte.js?v=5" defer></script>
     <script src="/monde/saloon-carte.js?v=4" defer></script>
-    <script src="/monde/maps/sahara.js?v=10" defer></script>
-    <script src="/monde/maps/saloon.js?v=25" defer></script>
-    <script src="/monde/maps/armadillo.js?v=27" defer></script>
-    <script src="/monde/maps/armaville.js?v=19" defer></script>
-    <script src="/monde/maps/sherif.js?v=13" defer></script>
-    <script src="/monde/maps/armagare.js?v=53" defer></script>
-    <script src="/monde/maps/pistes.js?v=21" defer></script>
-    <script src="/monde/maps/telesiege.js?v=13" defer></script>
+    <script src="/monde/maps/sahara.js?v=4" defer></script>
+    <script src="/monde/maps/saloon.js?v=19" defer></script>
+    <script src="/monde/maps/armadillo.js?v=21" defer></script>
+    <script src="/monde/maps/armaville.js?v=14" defer></script>
+    <script src="/monde/maps/sherif.js?v=8" defer></script>
+    <script src="/monde/maps/armagare.js?v=47" defer></script>
+    <script src="/monde/maps/pistes.js?v=16" defer></script>
+    <script src="/monde/maps/telesiege.js?v=9" defer></script>
     <script src="/monde/chalet-carte.js?v=2" defer></script>
     <script src="/monde/distributeur-carte.js?v=2" defer></script>
     <script src="/monde/tenus.js?v=4" defer></script>
-    <script src="/monde/maps/station.js?v=16" defer></script>
-    <script src="/monde/maps/chalet.js?v=45" defer></script>
+    <script src="/monde/maps/station.js?v=12" defer></script>
+    <script src="/monde/maps/chalet.js?v=42" defer></script>
     <script src="/monde/maps/piste-faune.js?v=1" defer></script>
-    <script src="/monde/maps/piste.js?v=15" defer></script>
-    <script src="/monde/maps/lac.js?v=11" defer></script>
-    <script src="/monde/maps/sommet.js?v=13" defer></script>
-    <script src="/monde/lumieres.js?v=5" defer></script>
-    <script src="/monde/poste.js?v=3" defer></script>
-    <script src="/monde/recits.js?v=4" defer></script>
-    <script src="/monde/recits-palais.js?v=5" defer></script>
-    <script src="/monde/recits-ville.js?v=5" defer></script>
-    <script src="/monde/recits-interieurs.js?v=8" defer></script>
-    <script src="/monde/recits-dunes.js?v=7" defer></script>
-    <script src="/monde/recits-western.js?v=6" defer></script>
-    <script src="/monde/recits-alpages.js?v=8" defer></script>
-    <script src="/monde/saynetes.js?v=8" defer></script>
-    <script src="/monde/screen.js?v=12" defer></script>
+    <script src="/monde/maps/piste.js?v=11" defer></script>
+    <script src="/monde/maps/lac.js?v=6" defer></script>
+    <script src="/monde/maps/sommet.js?v=8" defer></script>
+    <script src="/monde/screen.js?v=11" defer></script>
     <script src="/monde/regie.js?v=6" defer></script>
-    <script src="/monde/studio-piano.js?v=5" defer></script>
-    <script src="/monde/board.js?v=8" defer></script>
+    <script src="/monde/studio-piano.js?v=1" defer></script>
+    <script src="/monde/board.js?v=2" defer></script>
     <script src="/monde/tour.js?v=11" defer></script>
-    <script src="/monde/hud.js?v=7" defer></script>
+    <script src="/monde/hud.js?v=6" defer></script>
     <script src="/monde/habitants.js?v=3" defer></script>
     <script src="/monde/traineau.js?v=1" defer></script>
     <script src="/monde/evenements.js?v=4" defer></script>
     <script src="/monde/bar.js?v=14" defer></script>
     <script src="/monde/mobile.js?v=6" defer></script>
-    <script src="/monde/chat.js?v=17" defer></script>
-    <script src="/monde/amis.js?v=8" defer></script>
-    <script src="/monde/plan.js?v=36" defer></script>
-    <script src="/monde/duels.js?v=4" defer></script>
+    <script src="/monde/chat.js?v=9" defer></script>
+    <script src="/monde/amis.js?v=6" defer></script>
+    <script src="/monde/plan.js?v=27" defer></script>
+    <script src="/monde/duels.js?v=3" defer></script>
     <script src="/monde/fete.js?v=13" defer></script>
     <script src="/monde/noel-deco.js?v=9" defer></script>
-    <script src="/monde/noel.js?v=45" defer></script>
+    <script src="/monde/noel.js?v=44" defer></script>
     <script src="/monde/noel-bienvenue.js?v=3" defer></script>
     <script src="/monde/besoins.js?v=12" defer></script>
-    <script src="/monde/inventaire.js?v=16" defer></script>
+    <script src="/monde/inventaire.js?v=15" defer></script>
     <script src="/monde/arrosoir.js?v=3" defer></script>
-    <script src="/monde/carnet-compte.js?v=3" defer></script>
-    <script src="/monde/compte.js?v=3" defer></script>
-    <script src="/monde/missions.js?v=4" defer></script>
-    <script src="/monde/compagnie.js?v=2" defer></script>
-    <script src="/monde/mouvement.js?v=7" defer></script>
-    <script src="/monde/escales.js?v=14" defer></script>
-    <script src="/monde/sapin.js?v=1" defer></script>
-    <script src="/monde/bobines.js?v=1" defer></script>
-    <script src="/monde/carnet.js?v=21" defer></script>
-    <script src="/monde/tirages.js?v=1" defer></script>
-    <script src="/monde/souvenir.js?v=12" defer></script>
-    <script src="/monde/insignes.js?v=2" defer></script>
-    <script src="/monde/activites.js?v=5" defer></script>
-    <script src="/monde/boussole.js?v=11" defer></script>
-    <script src="/monde/groupe.js?v=2" defer></script>
-    <script src="/monde/app.js?v=174" defer></script>
-    <script src="/monde/appli.js?v=28" defer></script>
-    <script src="/monde/ateliers.js?v=2" defer></script>
+    <script src="/monde/compte.js?v=1" defer></script>
+    <script src="/monde/missions.js?v=3" defer></script>
+    <script src="/monde/app.js?v=147" defer></script>
+    <script src="/monde/appli.js?v=18" defer></script>
   </body>
 </html>

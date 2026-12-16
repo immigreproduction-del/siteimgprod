@@ -6,7 +6,6 @@
   const { STEP, KEY, FLAG, TIRED_SHIFT, PACE, JUMP_PACE, create, step } = window.WorldPhysics;
   const Art = window.WorldArt;
   const Maps = window.WorldMaps;
-  const desktop = document.documentElement.classList.contains("kafapp");
   const Sound = window.WorldSound;
   const Sky = window.WorldSky;
   const Board = window.WorldBoard;
@@ -37,9 +36,7 @@
   // AFK : plus rien touché depuis 5 minutes (clavier, souris, doigt), le statut passe tout seul à « AFK », sauf si
   // on en a déjà mis un. Il repart au premier geste. Jamais gardé : c'est un état, pas un choix.
   let afk = false;
-  // Un titre est un statut choisi pour la session. Le texte personnel reste intact.
-  let wornTitle = "", titleOwner = "";
-  const shownStatus = () => wornTitle || myStatus || (afk ? "AFK" : "");
+  const shownStatus = () => myStatus || (afk ? "AFK" : "");
   // Pendant le chargement : une astuce au hasard sous la roue.
   const TIPS = [
     "Devant un objet qui brille, <b>↓</b> pour t'en servir.",
@@ -144,7 +141,6 @@
   };
 
   const clock = () => (Date.now() + world.clockOffset) / 1000;
-  let group = null;
 
   function loadReceipt() {
     try {
@@ -370,12 +366,8 @@
     if (next && next.mapId !== mapId) { next.connection.close(); next = null; }
     world.connection?.close();
     world.people.clear();
-    if (world.selected) openCard(null);
     // La carte quittée range tout de suite ce qu'elle a posé hors de la toile (le live de Kafville).
     if (world.map && world.map !== Maps[mapId]) world.map.leave?.();
-    pendingDuo = scheduledDuo = null;
-    group?.reset();
-    window.WorldMotion?.dismiss();
     world.mapId = mapId;
     world.map = Maps[mapId];
     world.clinks = [];
@@ -388,7 +380,7 @@
     const map = world.map;
     Maps.keepArt?.([mapId, ...(map.exits || []).map((exit) => exit.to)]);
     checkVersion();
-    Maps.loadArt(map, true).then(() => {
+    Maps.loadArt(map).then(() => {
       if (world.map === map && map.art) buildLayers();
       prepareNeighbours(map);
     });
@@ -581,11 +573,6 @@
         const me = world.me;
         Net.joined();
         world.arriving = 0;
-        if (titleOwner !== message.me.id) {
-          wornTitle = "";
-          titleOwner = message.me.id;
-          me.status = shownStatus();
-        }
         Needs?.start(message.me.id);
         Inventory?.start(message.me.id);
         // Les habits d'hiver gagnés sous les sapins (habits.js), par compte ; ce qu'on porte déjà reste à soi.
@@ -822,16 +809,8 @@
         if (target) Chat.system([who(person), ` ${Gestes.LIST[message.g].to} `, who(target), "."], { icon: Gestes.LIST[message.g].short });
         break;
       }
-      case "duo": case "duo-ready": receiveDuo(message); break;
-      case "typing": {
-        const writer = world.people.get(message.id);
-        if (desktop && writer && !writer.isMe && !world.muted.has(message.id))
-          writer.typingUntil = performance.now() + 4800;
-        break;
-      }
       case "say": {
         const person = world.people.get(message.id);
-        if (person) person.typingUntil = 0;
         Chat.say(message, { color: colorOf(person), mine: message.id === world.me?.id });
         if (person && !world.muted.has(message.id)) addBubble(person, message.text);
         // « !love » : une aura d'amour autour de lui pendant une minute (loveAura), vue de tout le lieu.
@@ -873,7 +852,6 @@
         break;
       // Un objet de la carte bougé (par un autre, ou mon propre coup que le lieu me renvoie).
       case "prop": {
-        if (message.o === "groupe") { group?.receive(message); break; }
         if (typeof message.o === "string" && message.s && typeof message.s === "object" && Number.isFinite(message.at)) world.map.onShare?.(message.o, message.s, message.at / 1000, world.people.get(message.id) || null, clock());
         break;
       }
@@ -940,7 +918,6 @@
   const typing = () => document.activeElement === $("#mondeInput");
 
   document.addEventListener("keydown", (event) => {
-    if (desktop && event.target.closest?.("select,textarea,input:not(#mondeInput),[contenteditable=true]")) return;
     if (event.key === "Enter" && !typing() && !event.repeat) {
       event.preventDefault();
       $("#mondeInput").focus();
@@ -991,17 +968,6 @@
     button.addEventListener("contextmenu", (event) => event.preventDefault());
   }
   $("#mondeInput").addEventListener("focus", () => { world.keys = 0; });
-  if (desktop) {
-    let nextTyping = 0;
-    $("#mondeInput").addEventListener("input", event => {
-      const now = performance.now();
-      if (!world.online || world.leaving || document.hidden || now < nextTyping ||
-          event.isComposing || !$("#mondeWhisper").hidden || world.people.size < 2) return;
-      const text = event.target.value.trimStart();
-      if (!text || /^[\/!]/.test(text)) return;
-      if (send({t:"typing"})) nextTyping = now + 5500;
-    });
-  }
 
   $("#mondeChat").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -1393,15 +1359,6 @@
   // (ralenti à une fois par seconde par le navigateur) demande à la carte où en est le trajet (map.away) et prend la
   // sortie, sans attendre le fondu.
   let framedAt = 0;
-  // Mesurer le coût du dessin et non l'intervalle de l'écran (30/60/144 Hz).
-  let drawCost=0,pressure=0,adaptive=false;
-  function measureDraw(ms){
-    drawCost+=.08*(Math.min(80,ms)-drawCost);
-    if(world.quality!=="balanced"||document.hidden)return;
-    pressure=Math.max(-260,Math.min(65,pressure+(drawCost>14?1:drawCost<9?-1:0)));
-    if(!adaptive&&pressure>=65){adaptive=true;pressure=0}
-    else if(adaptive&&pressure<=-260){adaptive=false;pressure=0}
-  }
   setInterval(() => {
     if (!world.map?.away || !world.me || performance.now() - framedAt < 700) return;
     const now = performance.now();
@@ -1423,7 +1380,6 @@
     last = now;
     if (world.map && world.me) {
       accumulator += dt;
-      group?.step();
       enterDoor(now);
       enterCounter();
       // Une carte immobile (le Télésiège) : on y est assis, ni touches ni physique ; la carte place les persos.
@@ -1437,7 +1393,6 @@
       while (accumulator >= STEP) {
         t += STEP;
         world.map.t = t;
-        if (scheduledDuo) playDuo(t);
         if (still) { accumulator -= STEP; continue; }
         for (const person of world.people.values()) {
           person.body.prevX = person.body.x;
@@ -1462,7 +1417,6 @@
         const { x, y, d = 1 } = world.map.spawn;
         Object.assign(world.me.body, { x, y, prevX: x, prevY: y, vx: 0, vy: 0, d });
       }
-      if (desktop && !document.hidden && !world.leaving && !world.map.cachee?.() && (!world.arriving || now - world.arriving > 3000)) window.WorldCarnet?.tick(world.map, world.me, world.map.t, dt);
       needs(dt);
       syncMe(now);
       savePlace(now);
@@ -1474,12 +1428,7 @@
          verrait, et la 3D, sur le même fil, a besoin de chaque milliseconde. La carte vit quand même (map.animate, sans toile : ctx null). */
       if (world.map.cachee?.()) world.map.animate?.(null, clock(), people());
       // Mode léger (réglages) : une image sur deux environ, 30 par seconde ; le jeu, lui, avance toujours au même pas.
-      else if ((!desktop || !document.hidden || now - (world.drawnAt || 0) >= 200) && (!world.lite || now - (world.drawnAt || 0) >= 31)) {
-        world.drawnAt = now;
-        const start=desktop?performance.now():0;
-        draw(now, accumulator / STEP); panCamera();
-        if(desktop)measureDraw(performance.now()-start);
-      }
+      else if (!world.lite || now - (world.drawnAt || 0) >= 31) { world.drawnAt = now; draw(now, accumulator / STEP); panCamera(); }
     }
     requestAnimationFrame(frame);
   }
@@ -1535,7 +1484,6 @@
       if (body.climb && !body.aisle) anim.climb += (Math.abs(body.vy) + Math.abs(body.vx)) * dt * 0.06;
       if (Math.abs(body.vx) < 5 && deep < 5 && body.ground) anim.walk += (Math.round(anim.walk / Math.PI) * Math.PI - anim.walk) * Math.min(1, dt * 12);
       anim.turn += (body.d - anim.turn) * Math.min(1, dt * 14);
-      if (desktop) window.WorldMotion?.step(person, dt, now, world.people, world.map);
       // Hors saison, le bonnet de Noël n'existe pas : on le retire à celui qui le portait encore. Les chapeaux
       // d'Halloween (12, 13) ne se portent plus du tout.
       if (person.isMe && ((person.look?.h === 14 && Fete?.season() !== "noel") || person.look?.h === 12 || person.look?.h === 13)) {
@@ -1813,10 +1761,6 @@
   const TOGETHER = 170;
   function danceFloor(ctx, crowd, now) {
     const dancers = crowd.filter((p) => p.body.dance && p.body.ground && !p.vanish);
-    if (desktop && window.WorldEscales) {
-      window.WorldEscales.ensemble(ctx, dancers, now / 1000, TOGETHER, world.lite);
-      return;
-    }
     if (dancers.length < 2) return;
     const beat = now / 1000 * Math.PI * 4;
     ctx.save();
@@ -1887,7 +1831,7 @@
       if (!fresh && key === "launched") continue;
       if (key === "jumped" && Math.abs(body.bounced - at) < 0.05) continue;
       if (key === "landed" && (Math.abs(body.bounced - at) < 0.05 || body.swim)) continue;
-      Sound.play(name, { x: body.x, y: body.y-30, vol, other:desktop&&!person.isMe, k: Math.max(0, Math.min(1, (body.landSpeed || 0) / 1100)) });
+      Sound.play(name, { x: body.x, vol, k: Math.max(0, Math.min(1, (body.landSpeed || 0) / 1100)) });
     }
     footsteps(person, vol);
   }
@@ -1895,20 +1839,22 @@
   // Bruits de pas : une carte qui le dit (map.steps : "snow", ou (body) => "snow" | null selon l'endroit)
   // fait craquer chaque pas de ceux qui marchent au sol. Un pas tous les STRIDE px parcourus (≈ 4 pas/s en marchant).
   const STRIDE = 60;
-  // Le son des pas se règle séparément sur le bureau.
-  const STEP_SOUNDS = { snow: "footSnow", grass: "footGrass", sand: "footSand", wet: "footWet", stone: "footHard", street: "footStreet", ice: "footIce" };
+  // Coupé pour l'instant (le son ne plaisait pas) : remettre { snow: "snowstep" } pour les réentendre.
+  const STEP_SOUNDS = {};
   function footsteps(person, vol) {
     const { body, anim } = person;
+    const steps = world.map.steps;
     const last = anim.stepX ?? body.x;
     anim.stepX = body.x;
     // Skis ou luge sur une neige de glisse : ça file, pas de pas.
-    if (!desktop || !window.WorldEscales?.steps() || !body.ground || body.swim || body.sit || (body.gear && body.ground.glide) || vol <= 0) { anim.stride = 0; return; }
-    const kind = groundOf(person);
-    const name = STEP_SOUNDS[kind] || "footWood";
+    if (!steps || !body.ground || body.swim || body.sit || (body.gear && body.ground.glide) || vol <= 0) { anim.stride = 0; return; }
+    const kind = typeof steps === "function" ? steps(body) : steps;
+    const name = STEP_SOUNDS[kind];
+    if (!name) return;
     anim.stride = (anim.stride || 0) + Math.abs(body.x - last);
     if (anim.stride < STRIDE) return;
     anim.stride = 0;
-    Sound.play(name, { x: body.x, y: body.y-30, other:!person.isMe, vol: vol * 0.32, k: Math.min(1, Math.abs(body.vx) / 250) });
+    Sound.play(name, { x: body.x, vol: vol * 0.9, k: Math.min(1, Math.abs(body.vx) / 250) });
   }
 
   // Ce que j'entends depuis là où je suis : étouffé sous l'eau, la radio près des antennes.
@@ -1983,7 +1929,7 @@
     if (asleep >= 1 && !(anim.asleep >= 1)) anim.snoreAt = now + 1500;
     anim.asleep = asleep;
     if (asleep >= 1 && now > (anim.snoreAt || 0)) {
-      Sound?.play("snore", { x: body.x, y: body.y-30, other:desktop&&!person.isMe, vol: hearing(person) * 0.8 });
+      Sound?.play("snore", { x: body.x, vol: hearing(person) * 0.8 });
       anim.snoreAt = now + 4200 + Math.random() * 2000;
     }
   }
@@ -1993,14 +1939,6 @@
     if (!world.people.has(world.me.id)) list.push(world.me);
     return list;
   };
-  if(desktop)window.KafPhoto=Object.freeze({
-    account:()=>world.me?.id,
-    people: () => world.me ? people().filter(p => p.body && !p.vanish && p.name && !world.muted.has(p.id)).map(p => ({
-      id: p.id, name: p.name, x: p.body.x + (p.offsetX || 0), y: p.body.y + (p.offsetY || 0),
-      top: p.body.y + (p.offsetY || 0) - (window.WorldPersos?.height(p) || 60) * (p.depthScale || 1),
-    })) : [],
-    invite: () => group?.open("photo"),
-  });
 
   // Sorties : marcher contre le bord d'une carte qui en a une emmène sur la carte voisine.
   // Devant une porte, à sa hauteur (elle peut être en étage).
@@ -2022,7 +1960,6 @@
   // pour arriver sur une carte prête, avec les joueurs déjà là.
   function leave(exit, now) {
     savePlace(now, true);
-    window.WorldEscales?.depart(world.map, exit);
     world.leaving = { to: exit.to, spawn: exit.spawn, at: now };
     // Un passage qui fait demi-tour (on sort à droite, on arrive au bord droit de l'autre carte) : tant que la touche reste
     // enfoncée, ce bord ne ramène pas en arrière.
@@ -2104,11 +2041,7 @@
     const scale = world.panning ? Math.max(width / W, height / H) : fit;
     if (!(scale > 0)) return;
     // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
-    // Une scène comporte plusieurs surfaces plein écran. Sur un grand écran HiDPI,
-    // borner les pixels du jeu, tout en laissant les textes HTML à la définition native.
-    const maxPixels = world.lite ? 1920 * 1080 : world.quality==="balanced" ? 2560 * 1440 : world.quality==="ultra" ? 3840 * 2160 : 3200 * 1800;
-    const density = desktop ? Math.sqrt(maxPixels / (W * H)) / scale : Infinity;
-    const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1, density);
+    const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1);
     // Moins d'un pixel d'écart au 16:9 (arrondis de la fenêtre) : la toile prend tout, sans liseré.
     const exact = fill && Math.abs(width / height - W / H) < 2 / height;
     const cssW = exact ? Math.round(width) : Math.floor(W * scale);
@@ -2182,11 +2115,7 @@
     world.layers = { sky: layer(world.map.paintSky), back: layer(world.map.paintBack), front: layer(world.map.paintFront) };
   }
   // Une carte qui change d'image en cours de route (Kafville et sa version de Noël) demande un décor repeint.
-  let repaintTask = 0;
-  window.addEventListener("monde:repaint", () => {
-    if (!desktop) return buildLayers();
-    if (!repaintTask) repaintTask = requestAnimationFrame(() => { repaintTask = 0; buildLayers(); });
-  });
+  window.addEventListener("monde:repaint", () => buildLayers());
   function releaseLayers() {
     for (const surface of Object.values(world.layers || {})) if (surface?.getContext) { surface.width = 0; surface.height = 0; }
     world.layers = null;
@@ -2204,37 +2133,6 @@
 
   // Calques de travail de la taille de la toile, vidés à chaque fois qu'on les reprend.
   const spares = {};
-  if (desktop) {
-    // Libérer les surfaces de nuit après une longue réduction de la fenêtre.
-    let retire = 0;
-    window.addEventListener("kaf-display", ({detail}) => {
-      if (detail?.wake) {
-        world.keys = 0;
-        last = performance.now();
-        accumulator = drawCost = pressure = 0;
-      }
-      if (!document.hidden) resize();
-    });
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) world.keys = 0;
-      else {
-        last=performance.now();accumulator=0;
-        drawCost=pressure=0;
-        resize();
-      }
-      clearTimeout(retire);
-      if (document.hidden) retire = setTimeout(() => {
-        if (document.hidden) releaseSpareLayers();
-      }, 12000);
-    });
-  }
-  function releaseSpareLayers() {
-    for (const name of Object.keys(spares)) {
-      const surface = spares[name].canvas;
-      surface.width = surface.height = 0;
-      delete spares[name];
-    }
-  }
   function spare(name) {
     const layer = spares[name] || (spares[name] = document.createElement("canvas").getContext("2d"));
     const surface = layer.canvas;
@@ -2250,7 +2148,6 @@
     return layer;
   }
 
-  const bubbleBounds = [];
   function draw(now, alpha) {
     const ratio = world.scale * world.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2265,40 +2162,20 @@
     paintLayer(world.layers?.back);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const crowd = [...people(), ...(world.habitants || [])];
-    crowd.t = world.map.t;
-    // Une horloge commune pour les poses, sans décaler les gestes et les émotes locaux.
-    const danceClock = desktop ? crowd.t * 1000 : now;
-    const troupe = desktop && !window.kafMotionReduced && !world.map.drawsPeople && group?.state();
-    const showTime = troupe?.members ? Date.now() + world.clockOffset : 0;
-    if (desktop) for (const p of crowd) {
-      if (!p.anim) continue;
-      const pose = p.body.dance && showTime && p.body.ground && !p.body.sit && !p.body.swim && !p.body.climb
-        ? window.WorldGroupe.dancePose(troupe,p.id,showTime) : null;
-      p.anim.troupe = pose;
-      p.anim.danceClock = p.body.dance ? (pose?.clock ?? danceClock) : undefined;
-    }
-    world.map.animate?.(ctx, crowd.t, crowd);
+    world.map.animate?.(ctx, clock(), crowd);
     drawServes(now);
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
-    if (desktop) window.KafScenes?.draw(ctx,world.map,crowd.t,crowd,world.lite||adaptive,world.me,flash,false);
     drawDust(ctx, now);
-    danceFloor(ctx, crowd, danceClock);
+    danceFloor(ctx, crowd, now);
 
     // Les lumières de la carte (vitres, arche, néons…) sont peintes à la fin, par-dessus tout : les
     // persos passeraient dessous et auraient l'air transparents devant. Le soir, on les dessine donc
     // sur un calque à part, qui sert ensuite à les remettre par-dessus les lumières.
     const lit = Boolean(Sky && !world.map.indoor && (world.map.animateLight || Fete?.on() || Noel?.on()) && Sky.state().light < 0.8);
-    if (desktop) {
-      if (lit) world.lastLit = now;
-      else if (spares.people && now - world.lastLit > 10000) releaseSpareLayers();
-    }
     const peopleCtx = lit ? spare("people") : ctx;
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    // L'avion et la lettre passent derrière les personnages, sur le même calque
-    // pour garder leurs couleurs devant les vitres éclairées de Kafville.
-    if (desktop) window.KafPoste?.draw(peopleCtx,world.map,crowd.t,world.me,world.lite||adaptive,flash,false);
 
     // Les personnages, du fond vers l'avant (les plus bas devant).
     // Une carte en profondeur donne son ordre (map.peopleOrder), et repeint ses meubles entre deux joueurs (map.afterPerson).
@@ -2309,7 +2186,7 @@
       const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
       // Sur la terre, les pieds s'enfoncent un peu dans l'herbe (en douceur, pour ne pas sauter au décollage).
       person.sink = (person.sink || 0) + ((body.ground?.sink || 0) - (person.sink || 0)) * 0.3;
-      const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink + (world.map.displayLift?.(person)||0);
+      const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
       // Au fond d'une allée en profondeur, on rapetisse (map.depth) ; le pseudo et les bulles suivent (plus bas).
       // Hors de l'allée (sur le décor), la carte donne la taille du fond sous les pieds (y null).
       const depth = world.map.depth?.(body.aisle ? (body.hop ? body.lane : y) : null, body) || 1;
@@ -2405,41 +2282,29 @@
       if (hole) ctx.restore();
     }
     Events?.front(ctx, world.mapId, world.map, clock(), (text, icon) => { if (world.fade > 0.5) Chat.system([text], { icon }); });
-    if (desktop) {
-      ctx.save();
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      window.KafAlpages?.capture(canvas,world.map,world.me);
-      window.WorldSouvenir?.capture?.(canvas, world.map);
-      group?.draw(ctx);
-      window.WorldRoute?.draw(ctx, world.map, world.map.t, world.me);
-      window.KafJeux?.draw(ctx, world.map, world.me, now);
-      ctx.restore();
-    }
     doorHint(now);
-    bubbleBounds.length = 0;
     // Noms et bulles toujours lisibles, au-dessus du décor.
     for (const person of list) {
       const body = person.body;
       const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
-      const feet = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink + (world.map.displayLift?.(person)||0);
+      const feet = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
       Fete?.over(ctx, person, x, feet, now);
       // Un sort d'Halloween peut rétrécir ou faire flotter : le pseudo suit.
       // Au fond d'une allée, la tête est plus bas (perso rapetissé) : le pseudo descend d'autant.
       const y = (Fete ? Fete.labelY(person, feet, now) : feet) + Art.topOf(person) * (1 - (person.depthScale || 1));
-      Art.drawLabel(ctx, person, x, y, now, person.id === world.selected, desktop ? bubbleBounds : null);
-      if (person.gesture?.until > now && Gestes) {
+      Art.drawLabel(ctx, person, x, y, now, person.id === world.selected);
+      if (person.gesture && Gestes) {
         const target = person.gesture.to ? world.people.get(person.gesture.to) : null;
         Gestes.fx(ctx, person, x, y, y - Art.topOf(person), now, target && { x: target.body.x, top: target.body.y - Art.topOf(target), person: target });
       }
     }
     Fete?.top(ctx, now, world.me);
     Noel?.top(ctx, now, world.me);
-    drawDanceFx(ctx, crowd, danceClock);
+    drawDanceFx(ctx, crowd, now);
     drawClinks(now);
     drawWayfinding(now);
     if (world.fade < 1) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      if (window.WorldEscales?.curtain(ctx, world)) return;
       ctx.fillStyle = `rgba(6, 4, 18, ${1 - easeOut(world.fade)})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
@@ -2457,7 +2322,7 @@
     // Le titre : une fois par lieu nouveau, quand le fondu d'arrivée est presque fini.
     if (world.titleMap !== world.mapId && world.fade > 0.6 && !world.leaving) { world.titleMap = world.mapId; world.titleAt = now; }
     const since = now - (world.titleAt || -1e9);
-    if (since < 2800 && world.map.name && !document.documentElement.classList.contains("km")) {
+    if (since < 2800 && world.map.name) {
       const a = Math.min(1, since / 350) * Math.min(1, (2800 - since) / 600);
       const rise = (1 - Math.min(1, since / 450)) * 10;
       ctx.globalAlpha = a;
@@ -2641,7 +2506,7 @@
 
   // Geste (coucou, doigt, bisou, bravo, prout), adressé à quelqu'un : celui choisi sur sa fiche, sinon
   // le plus proche. On se tourne vers lui, et la ligne s'écrit dans le tchat.
-  function gesture(index, target = null, nearby = true) {
+  function gesture(index, target = null) {
     const me = world.me;
     if (!me || !world.online || !Gestes?.LIST[index]) return;
     const now = performance.now();
@@ -2651,7 +2516,7 @@
     world.gestureTimes = recent;
     if (recent.length >= GESTURE_LIMIT.max) return flash(`Doucement : prochain geste dans ${Math.ceil((GESTURE_LIMIT.window - (now - recent[0])) / 1000)} s.`);
     recent.push(now);
-    if (nearby && !target) target = nearestTo(me);
+    target = target || nearestTo(me);
     if (target) {
       const d = target.body.x >= me.body.x ? 1 : -1;
       if (me.body.d !== d && !climbing(me.body)) { me.body.d = d; world.sentKeys = -1; }
@@ -2663,21 +2528,7 @@
   function startGesture(person, index, to, now) {
     const def = Gestes.LIST[index];
     person.gesture = { g: index, to: to || "", at: now, until: now + def.ms };
-    Sound?.play(def.sound, { x: person.body.x, y: person.body.y-30, other:desktop&&!person.isMe, vol: person.isMe ? 1 : hearing(person) });
-    if (!desktop || !to || (index !== 5 && index !== 6)) return;
-    const target = world.people.get(to);
-    if (!target || target === person || world.muted.has(to)) return;
-    if (window.WorldMotion?.pair(person, target, now, def.ms)) {
-      if (target.isMe || person.isMe) window.WorldMotion?.dismiss();
-    } else if (target.isMe && !person.isMe) {
-      const offer = person.gesture;
-      window.WorldMotion?.invite(person, index, () => {
-        if (world.people.get(person.id) !== person || person.gesture !== offer || world.muted.has(person.id) ||
-            !world.online || world.leaving || performance.now() - now > 5800) return flash("Invitation terminée.");
-        if (world.me.gesture?.until > performance.now()) return flash("Un geste est déjà en cours.");
-        gesture(index, person);
-      });
-    }
+    Sound?.play(def.sound, { x: person.body.x, vol: person.isMe ? 1 : hearing(person) });
   }
   // Soundboard : toute la carte entend le son (5 au plus par tranche de 20 s, vérifié aussi par le serveur).
   function soundboard(index) {
@@ -2704,8 +2555,6 @@
   // Le Photomaton (photomaton.js) a ses propres boutons à côté du viseur : smileys, gestes et danses sans fermer
   // l'écran ni courir après les menus entre deux flashs.
   window.WorldPoses = {
-    wheel: () => toggleWheel(),
-    myName: () => world.me?.name || "",
     emote: (index) => emote(index),
     gesture: (index) => gesture(index),
     dance(index) {
@@ -2720,7 +2569,6 @@
     const value = String(text || "").replace(/\s+/g, " ").trim().replace(/^\((.*)\)$/, "$1").trim().slice(0, 32);
     if (!world.online) { flash("Pas de connexion pour l'instant."); return false; }
     if (!send({ t: "status", text: value })) return false;
-    wornTitle = "";
     myStatus = value;
     try { localStorage.setItem(STATUS_KEY, value); } catch {}
     if (world.me) world.me.status = shownStatus();
@@ -2733,7 +2581,7 @@
   function setAfk(on) {
     if (afk === on) return;
     afk = on;
-    if (myStatus || wornTitle) return;
+    if (myStatus) return;
     if (world.me) world.me.status = shownStatus();
     if (world.online) send({ t: "status", text: shownStatus() });
   }
@@ -2748,20 +2596,7 @@
     if (now - lastMove > 2000) { lastMove = now; active(); }
   }, { passive: true, capture: true });
   setInterval(() => { if (!afk && Date.now() - lastActive > AFK_MS) setAfk(true); }, 15000);
-  function wearTitle(title) {
-    if (!world.online || !world.me || titleOwner !== world.me.id) {
-      flash("Rejoins le monde pour afficher ton titre.");
-      return false;
-    }
-    if (title && !window.WorldCarnet?.titles?.(world.me.id).includes(title)) return false;
-    const value = title ? "✦ " + title : "";
-    if (value.length > 32 || !send({ t: "status", text: value || myStatus || (afk ? "AFK" : "") })) return false;
-    wornTitle = value;
-    world.me.status = shownStatus();
-    flash(title ? "Titre affiché sous ton pseudo" : "Statut habituel rétabli");
-    return true;
-  }
-  window.WorldStatus = { get: () => myStatus, set: setMyStatus, afk: () => afk, setAfk, wearTitle, title: () => wornTitle.slice(2) };
+  window.WorldStatus = { get: () => myStatus, set: setMyStatus, afk: () => afk, setAfk };
 
   // À côté du tchat : danse, smileys dans un petit menu (touches 0 à 9), puis la soundboard.
   function buildEmotes() {
@@ -2916,14 +2751,6 @@
       }
     });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") openMenu(null); });
-    // Les indices restent ceux du protocole et des raccourcis 1–9.
-    const stars = new Set();
-    if (desktop) {
-      try {
-        for (const id of JSON.parse(localStorage.getItem("kafapp-emotes") || "[]"))
-          if (Number.isInteger(id) && Art.EMOTES[id]) stars.add(id);
-      } catch {}
-    }
     Art.EMOTES.forEach((item, index) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -2935,29 +2762,6 @@
       preview.height = 64;
       Art.drawEmoteIcon(preview.getContext("2d"), index, 32, 32, 26);
       button.append(preview);
-      if (desktop) {
-        const label = button.title;
-        const mark = () => {
-          const pinned = stars.has(index);
-          button.style.order = pinned ? "-1" : "";
-          button.style.boxShadow = pinned ? "inset 0 0 0 2px #ffc85c" : "";
-          button.title = (pinned ? "★ " : "") + label + " · Clic droit ou Maj + Entrée pour " + (pinned ? "retirer des favoris" : "épingler");
-          button.setAttribute("aria-label",button.title);
-        };
-        const toggleStar = event => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (stars.has(index)) stars.delete(index); else stars.add(index);
-          try { localStorage.setItem("kafapp-emotes",JSON.stringify([...stars])); } catch {}
-          mark();
-          flash(stars.has(index) ? "★ " + item.label + " épinglé" : item.label + " retiré des favoris");
-        };
-        button.addEventListener("contextmenu",toggleStar);
-        button.addEventListener("keydown",event => {
-          if (event.shiftKey && event.key === "Enter" && !event.repeat) toggleStar(event);
-        });
-        mark();
-      }
       button.addEventListener("click", () => { emote(index); openMenu(null); });
       menu.append(button);
     });
@@ -3014,14 +2818,12 @@
       statusMenu.querySelector(".monde-statut-chips").append(chip);
     }
     statusMenu.addEventListener("submit", (event) => { event.preventDefault(); if (setMyStatus(statusField.value)) openMenu(null); });
-    statusMenu.querySelector(".monde-statut-clear").addEventListener("click", () => { if (wornTitle ? wearTitle("") : setMyStatus("")) openMenu(null); });
+    statusMenu.querySelector(".monde-statut-clear").addEventListener("click", () => { if (setMyStatus("")) openMenu(null); });
     // Ce qu'on tape dans le champ ne fait pas marcher le perso.
     statusField.addEventListener("keydown", (event) => { if (event.key !== "Escape") event.stopPropagation(); });
     statusToggle.addEventListener("click", () => {
       statusField.value = myStatus;
-      const clear = statusMenu.querySelector(".monde-statut-clear");
-      clear.hidden = !myStatus && !wornTitle;
-      clear.textContent = wornTitle ? "Retirer le titre · " + wornTitle.slice(2) : "Enlever mon statut";
+      statusMenu.querySelector(".monde-statut-clear").hidden = !myStatus;
       setTimeout(() => { if (!statusMenu.hidden && !TOUCH) statusField.focus(); }, 30);
     });
     $("#mondeBoard").before(statusToggle, statusMenu);
@@ -3031,14 +2833,15 @@
     buildWheel();
     document.addEventListener("keydown", (event) => {
       if (typing() || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.target?.closest?.("input,textarea,select,[contenteditable=true]")) return;
+      if (event.code === "KeyE") return toggleWheel();
       if (event.key === "0") return dance();
       const index = Number(event.key) - 1;
       if (index >= 0 && index < 9 && index < Art.EMOTES.length) emote(index);
     });
   }
 
-  // La roue affiche les actions autour du personnage. Un appui bref conserve la roue à l’écran.
+  /* La roue d'expressions (touche E, ou clic droit sur la scène) : les smileys, les gestes et les danses autour d'un
+     cercle, au milieu de la scène, en trois onglets. Un clic lance, la roue se referme ; E ou Échap la referment. */
   let wheel = null;
   function buildWheel() {
     const stage = $("#mondeCanvas")?.parentElement;
@@ -3047,7 +2850,7 @@
     box.className = "monde-wheel";
     box.hidden = true;
     box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", "Roue des interactions");
+    box.setAttribute("aria-label", "Expressions");
     const ring = document.createElement("div");
     ring.className = "monde-wheel-ring";
     const tabs = document.createElement("div");
@@ -3056,60 +2859,21 @@
     ring.append(tabs);
     const DANCE_ICONS = ["✨", "🤖", "🪩", "⚡", "🌀", "🌙", "🤘", "💃", "🐇", "🌊", "🍭", "🎎"];
     const sets = {
-      smileys: () => Art.EMOTES.map((item, index) => ({ id: `smileys:${index}`, pose: index, label: item.label, draw: (c) => Art.drawEmoteIcon(c, index, 32, 32, 26), run: () => emote(index) })),
-      gestes: () => (Gestes?.LIST || []).map((item, index) => item && { id: `gestes:${index}`, pose: index, label: item.label, text: item.short, run: () => gesture(index) }).filter(Boolean),
-      danses: () => (window.WorldPersos?.DANCES || []).map((item, index) => ({ id: `danses:${index}`, pose: index, label: item.label, text: DANCE_ICONS[index] || "♪", run: () => window.WorldPoses.dance(index), on: (world.look.dn | 0) === index && world.me?.body?.dance })),
+      smileys: () => Art.EMOTES.map((item, index) => ({ label: item.label, draw: (c) => Art.drawEmoteIcon(c, index, 32, 32, 26), run: () => emote(index), key: index < 9 ? String(index + 1) : "" })),
+      gestes: () => (Gestes?.LIST || []).map((item, index) => item && { label: item.label, text: item.short, run: () => gesture(index) }).filter(Boolean),
+      danses: () => (window.WorldPersos?.DANCES || []).map((item, index) => ({ label: item.label, text: DANCE_ICONS[index] || "♪", run: () => window.WorldPoses.dance(index), on: (world.look.dn | 0) === index && world.me?.body?.dance })),
     };
-    const names = { smileys: "Expressions", gestes: "Gestes", danses: "Danses" };
-    const shortcuts = new Map([["KeyE", "E"], ["KeyV", "V"], ["KeyB", "B"], ["KeyJ", "J"], ["KeyU", "U"]]);
-    let shortcut = "KeyE";
-    let pins = [];
-    if (desktop) {
-      try {
-        const savedKey = localStorage.getItem("monde-roue-touche");
-        if (shortcuts.has(savedKey)) shortcut = savedKey;
-        const savedPins = JSON.parse(localStorage.getItem("monde-roue-favoris") || "[]");
-        if (Array.isArray(savedPins)) pins = [...new Set(savedPins.filter(id => typeof id === "string"))].slice(0, 8);
-      } catch {}
-      sets.sons = () => (Board?.SOUNDS || []).map((sound, index) => ({
-        id: "sons:" + sound.id,
-        label: sound.title || sound.label,
-        text: "♫",
-        run: () => soundboard(index),
-      }));
-      names.sons = "Sons";
-      sets.social = () => [
-        ...(group ? [
-          { id: "social:groupe", label: "Former un groupe", text: "🪩", run: () => group.open("choregraphie") },
-          { id: "social:photo", label: "Photo de groupe", text: "📷", run: () => group.open("photo") },
-        ] : []),
-        { id: "social:fiche", label: "Fiche du joueur proche", text: "👤", run: () => {
-          const person = world.me && nearestTo(world.me);
-          if (person) openCard(person); else flash("Approche-toi d’un joueur en ligne.");
-        } },
-        { id: "social:tchin", label: "Trinquer", text: "🥂", run: () => {
-          if (holding(world.me)) tchin();
-          else flash("Prends un verre pour trinquer.");
-        } },
-      ];
-      names.social = "Social";
-      const available = Object.values(sets);
-      sets.raccourcis = () => {
-        const catalog = new Map(available.flatMap(read => read().map(item => [item.id, item])));
-        return pins.map(id => catalog.get(id)).filter(Boolean);
-      };
-      names.raccourcis = "Favoris";
-    }
+    const names = { smileys: "Smileys", gestes: "Gestes", danses: "Danses" };
     // L'onglet de la dernière fois, gardé sur cet appareil.
     let current = "smileys";
-    try { const saved = localStorage.getItem("monde-roue"); if (Object.hasOwn(sets, saved)) current = saved; } catch {}
+    try { const saved = localStorage.getItem("monde-roue"); if (sets[saved]) current = saved; } catch {}
     // Au milieu : son propre perso, qui fait ce qu'on survole (la danse, le geste, le smiley), en boucle.
     const stagePreview = document.createElement("canvas");
     stagePreview.className = "monde-wheel-preview";
     stagePreview.width = 200;
     stagePreview.height = 200;
     let preview = { set: "", i: -1, at: 0 };
-    let frame = 0, returnFocus = null, pressedAt = 0;
+    let frame = 0;
     const drawPreview = (now) => {
       const c = stagePreview.getContext("2d");
       c.setTransform(1, 0, 0, 1, 0, 0);
@@ -3134,18 +2898,12 @@
     const loop = (now) => {
       if (box.hidden) { frame = 0; return; }
       try { drawPreview(now); } catch {}
-      frame = window.kafMotionReduced ? 0 : requestAnimationFrame(loop);
+      frame = requestAnimationFrame(loop);
     };
     let items = [];
     const fill = () => {
-      ring.querySelectorAll(".monde-wheel-item, .kaf-wheel-social-empty").forEach((el) => el.remove());
+      ring.querySelectorAll(".monde-wheel-item").forEach((el) => el.remove());
       items = sets[current]();
-      if (!items.length && current === "raccourcis") {
-        const empty = document.createElement("p");
-        empty.className = "kaf-wheel-social-empty";
-        empty.textContent = "Clic droit ou Maj + Entrée sur une action pour l’épingler.";
-        ring.append(empty);
-      }
       preview = { set: "", i: -1, at: performance.now() };
       items.forEach((item, i) => {
         // Les dix premiers ont leur chiffre (1 à 9, puis 0), au clavier tant que la roue est ouverte.
@@ -3176,30 +2934,12 @@
           num.textContent = item.num;
           button.append(num);
         }
-        button.dataset.action = item.id;
-        button.addEventListener("click", () => run(item));
-        if (desktop && item.id) {
-          const pinned = pins.includes(item.id);
-          button.title += pinned ? " · Clic droit pour retirer des favoris" : " · Clic droit pour épingler";
-          if (pinned) {
-            const star = document.createElement("span");
-            star.className = "kaf-wheel-favorite";
-            star.setAttribute("aria-hidden", "true");
-            star.textContent = "★";
-            button.append(star);
-          }
-          button.setAttribute("aria-label", item.label + (pinned ? " · Favori" : ""));
-          button.addEventListener("contextmenu", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            pin(item.id);
-          });
-        }
+        button.addEventListener("click", () => { item.run(); show(false); });
+        // Son nom au milieu de la roue, et son perso qui le fait, tant qu'on le survole (ou qu'on y est au clavier).
         const hover = () => {
           hint.textContent = item.label;
-          const set = item.id.split(":")[0];
-          if (preview.set !== set || preview.i !== item.pose) preview = { set, i: item.pose, at: performance.now() };
-          if (window.kafMotionReduced) drawPreview(performance.now());
+          const index = current === "gestes" ? (Gestes?.LIST || []).findIndex((g) => g?.label === item.label) : i;
+          if (preview.set !== current || preview.i !== index) preview = { set: current, i: index, at: performance.now() };
         };
         button.addEventListener("pointerenter", hover);
         button.addEventListener("focus", hover);
@@ -3221,118 +2961,35 @@
       try { localStorage.setItem("monde-roue", id); } catch {}
       fill();
     };
-    const HINT = "Chiffres · choisir";
+    const HINT = "1…9 · ← → onglets";
     const hint = document.createElement("small");
     hint.textContent = HINT;
     tabs.prepend(stagePreview);
     tabs.append(hint);
-    if (desktop) {
-      const field = document.createElement("label");
-      field.className = "kaf-wheel-settings";
-      field.append("Touche");
-      const select = document.createElement("select");
-      select.setAttribute("aria-label", "Touche de la roue");
-      for (const [code, label] of shortcuts) select.append(new Option(label, code));
-      select.value = shortcut;
-      select.addEventListener("change", () => {
-        shortcut = select.value;
-        try { localStorage.setItem("monde-roue-touche", shortcut); } catch {}
-      });
-      field.append(select);
-      tabs.append(field);
-    }
-    const pin = (id) => {
-      const focused = box.contains(document.activeElement);
-      if (pins.includes(id)) pins = pins.filter(pinId => pinId !== id);
-      else {
-        if (pins.length >= 8) { hint.textContent = "Huit favoris maximum"; return; }
-        pins.push(id);
-      }
-      try { localStorage.setItem("monde-roue-favoris", JSON.stringify(pins)); } catch {}
-      fill();
-      if (focused) {
-        const item = [...ring.querySelectorAll(".monde-wheel-item")].find(button => button.dataset.action === id);
-        (item || tabs.querySelector('[aria-pressed="true"]'))?.focus({ preventScroll: true });
-      }
-      hint.textContent = pins.includes(id) ? "Ajouté aux favoris" : "Retiré des favoris";
-    };
-    const locate = () => {
-      const me = world.me?.body;
-      const area = stage.getBoundingClientRect(), scene = canvas.getBoundingClientRect();
-      if (!desktop || !me || area.width < 430 || area.height < 330) return;
-      const bound = (value, limit) => {
-        const margin = Math.min(214, limit / 2);
-        return Math.max(margin, Math.min(limit - margin, value));
-      };
-      ring.style.setProperty("--kaf-wheel-x", bound(scene.left - area.left + me.x / W * scene.width, area.width) + "px");
-      ring.style.setProperty("--kaf-wheel-y", bound(scene.top - area.top + (me.y - 46) / H * scene.height, area.height) + "px");
-      box.dataset.near = "";
-    };
-    const show = (open, keyboard = false) => {
-      if (open) {
-        returnFocus = document.activeElement;
-        world.keys = 0;
-        delete box.dataset.near;
-        locate();
-        hint.textContent = HINT;
-        fill();
-      }
-      const hadFocus = box.contains(document.activeElement);
+    const show = (open) => {
+      if (open) fill();
       box.hidden = !open;
-      if (open && keyboard) tabs.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
-      if (!open && hadFocus && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
       if (open && !frame) frame = requestAnimationFrame(loop);
     };
-    const run = (item) => { show(false); item.run(); };
     // Roue ouverte : les chiffres choisissent, les flèches changent d'onglet (et ne font pas marcher).
     window.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !box.hidden) {
-        show(false);
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        return;
-      }
-      if (event.ctrlKey || event.metaKey || event.altKey || event.target?.closest?.("input,textarea,select,[contenteditable=true]")) return;
-      if ($(".souvenir-veil,.kaf-groupe-picker:not([hidden]),.app-keys:not([hidden]),.app-palette:not([hidden]),dialog[open]")) return;
-      if (event.code === shortcut) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (event.repeat) return;
-        pressedAt = box.hidden ? performance.now() : 0;
-        show(box.hidden, true);
-        return;
-      }
-      if (box.hidden) return;
+      if (box.hidden || event.target?.closest?.("input, textarea")) return;
       const order = Object.keys(sets);
-      const target = event.target?.closest?.(".monde-wheel-item");
       let used = true;
-      if (/^(Digit|Numpad)[0-9]$/.test(event.code)) {
-        const item = items.find((it) => it.num === event.code.slice(-1));
-        if (item && !event.repeat) run(item);
-      } else if (event.code === "ArrowLeft" || event.code === "ArrowRight") {
-        const step = event.code === "ArrowLeft" ? -1 : 1;
+      if (/^Digit[0-9]$/.test(event.code) || /^Numpad[0-9]$/.test(event.code)) {
+        const digit = event.code.slice(-1);
+        const item = items.find((it) => it.num === digit);
+        if (item) { item.run(); show(false); }
+      } else if (event.code === "ArrowLeft" || event.code === "ArrowRight" || event.code === "Tab") {
+        const step = event.code === "ArrowLeft" || (event.code === "Tab" && event.shiftKey) ? -1 : 1;
         pick(order[(order.indexOf(current) + step + order.length) % order.length]);
-        tabs.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
-      } else if (event.key === "Enter" && event.shiftKey && desktop && target) pin(target.dataset.action);
-      else if (event.key === "Enter" && box.contains(document.activeElement)) {
-        event.stopImmediatePropagation();
-        return;
-      } else used = ["Space", "ArrowUp", "ArrowDown", "Enter", ...Object.keys(BINDINGS)].includes(event.code) &&
-        !(event.code === "Space" && box.contains(document.activeElement));
+      } else used = false;
       if (used) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
-    window.addEventListener("keyup", (event) => {
-      if (event.code !== shortcut || !pressedAt) return;
-      if (performance.now() - pressedAt > 250 && !box.hidden) show(false);
-      pressedAt = 0;
-    }, true);
-    window.addEventListener("blur", () => {
-      if (pressedAt && !box.hidden) show(false);
-      pressedAt = 0;
-    });
-    box.addEventListener("pointerdown", (event) => { if (event.target === box && event.button === 0) show(false); });
+    box.addEventListener("pointerdown", (event) => { if (event.target === box) show(false); });
     // Clic droit sur la roue (hors d'un bouton) : elle se referme, comme elle s'est ouverte.
     box.addEventListener("contextmenu", (event) => { event.preventDefault(); if (event.target === box) show(false); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !box.hidden) show(false); });
     stage.append(box);
     wheel = { show, open: () => !box.hidden };
   }
@@ -3346,84 +3003,36 @@
     const panel = $("#mondeLook");
     const preview = $("#mondeLookPreview");
     let pose = "idle";
-    let orientation = 1;
-    let opened = null;
-    let fitting = null, compare = false;
-    const edits=[];
-    let pins=new Set();
-    const pinKey=()=>"kaf-dressing-"+(world.me?.id||"local");
-    const pinId=button=>button.dataset.look+"-"+button.dataset.value;
-    function updatePins(){
-      for(const item of panel.querySelectorAll("button[data-look]"))item.classList.toggle("km-kept",pins.has(pinId(item)));
-      for(const star of panel.querySelectorAll(".km-star")){
-        const selected=star.closest(".monde-look-group").querySelector("button[data-look][aria-pressed=true]");
-        const on=!!selected&&pins.has(pinId(selected));
-        star.textContent=on?"★ Favori":"☆ Ajouter";
-        star.setAttribute("aria-pressed",String(on));
-        star.disabled=!selected||selected.disabled;
-        star.title=selected?(on?"Retirer des favoris • ":"Ajouter aux favoris • ")+selected.title:"Choisis un article";
-      }
-    }
-    const model = () => desktop && fitting ? fitting : world.look;
+    let opened = null;   // l'apparence à l'ouverture du panneau, pour « Annuler »
     // Un perso dessiné dans une petite toile (l'aperçu, les tenues rangées), debout, en marche ou en danse.
-    const portrait = (target, look, how, now, gesture) => {
+    const portrait = (target, look, how, now) => {
       const c = target.getContext("2d");
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, target.width, target.height);
       // Agrandi pour l'aperçu (les personnages sont à la taille du monde, petits), moins pour les
       // grands persos et les chapeaux hauts, qui doivent tenir en entier.
       const fake = character({ id: "preview", name: "", look }, { x: 0, y: 0 });
-      if (target === preview && desktop) {
-        fake.body.d = fake.anim.turn = orientation;
-        fake.previewBack = how === "back";
-      }
-      const hatLift = desktop && look?.wh && window.WorldHabits?.forLook?.(look)
-        ? [0, 22, 31, 10, 0, 4][look.wh] || 0 : 0;
-      const tall = (window.WorldPersos?.height(fake) || 0) + hatLift * 1.65;
+      const tall = window.WorldPersos?.height(fake) || 0;
       const room = target.height * 0.12;
-      const zoom = Math.min(3.4 * target.width / 300, tall ? (target.height - room * 1.8) / tall : Infinity);
+      const zoom = (tall ? Math.min(3.4, (target.height - room * 1.8) / tall) : 3.4) * target.width / 300;
       c.setTransform(zoom, 0, 0, zoom, 0, 0);
       fake.body.ground = {};
-      if(gesture===0||gesture===3||gesture===7){
-        const ms=window.WorldGestes?.LIST?.[gesture]?.ms||1600;
-        fake.gesture={g:gesture,at:now-ms*.36,until:now+ms*.64};
-      }
       // Le perso est refait à chaque image : sa respiration suit l'horloge (au hasard, l'œuf tremblotait d'une image à
       // l'autre), et il cligne des yeux de temps en temps.
       fake.anim.breath = now / 1000;
       fake.anim.blinkUntil = now % 4000 > 3860 ? now + 1 : 0;
       if (how === "dance") fake.body.dance = true;
-      if (how === "back") fake.body.climb = true;
-      if (how === "walk") { fake.body.vx = fake.body.d * 230; fake.anim.walk = now / 1000 * 10; }
+      if (how === "walk") { fake.body.vx = 230; fake.anim.walk = now / 1000 * 10; }
       Art.drawCharacter(c, fake, target.width / 2 / zoom, (target.height - room) / zoom, now);
     };
-    if (desktop) window.WorldLook.portrait = (target, now) => portrait(target, world.look, "idle", now);
-    if (desktop) window.WorldLook.portraitOf = (target, id, now = performance.now(), gesture) => {
-      const person = String(world.me?.id) === String(id) ? world.me : world.people.get(id) || world.people.get(String(id));
-      if (!person?.look) return false;
-      portrait(target, person.look, "idle", now, gesture);
-      return true;
-    };
     const render = () => {
-      const look = model();
-      portrait(preview, compare ? opened : look, pose, performance.now());
+      portrait(preview, world.look, pose, performance.now());
       panel.querySelectorAll("[data-season]").forEach((button) => { button.hidden = Fete?.season() !== button.dataset.season; });
-      panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String((look[button.dataset.look] || 0) === Number(button.dataset.value))));
-      $("#mondeLookUndo").disabled = desktop?!edits.length:!opened || JSON.stringify(opened) === JSON.stringify(look);
-      if(desktop)updatePins();
+      panel.querySelectorAll("[data-look]").forEach((button) => button.setAttribute("aria-pressed", String((world.look[button.dataset.look] || 0) === Number(button.dataset.value))));
+      $("#mondeLookUndo").disabled = !opened || JSON.stringify(opened) === JSON.stringify(world.look);
     };
-    // Sur ordinateur, les essais restent dans la cabine jusqu’à la validation.
-    const wear = (look, confirm = false) => {
-      if (desktop && !confirm) {
-        const next={ ...(window.WorldHabits?.keep?.(look) || look) };
-        if(JSON.stringify(next)!==JSON.stringify(model())){
-          edits.push({...model()});if(edits.length>48)edits.shift();
-        }
-        fitting=next;
-        if(compare)$("#kmBefore").click();
-        render();
-        return;
-      }
+    // Mettre une apparence entière (au hasard, annuler, une tenue rangée) : gardée, montrée aux autres.
+    const wear = (look) => {
       // Pas d'habit d'hiver qu'on n'a pas encore gagné (une tenue au hasard, une tenue rangée…).
       world.look = { ...(window.WorldHabits?.keep?.(look) || look), dd: world.look.dd | 0 };
       saveLook(true);
@@ -3436,19 +3045,6 @@
       box.className = "monde-look-group";
       const title = document.createElement("small");
       title.textContent = label;
-      if(desktop){
-        const star=document.createElement("button");
-        star.type="button";star.className="km-star";
-        star.onclick=()=>{
-          const current=box.querySelector("button[data-look][aria-pressed=true]");
-          if(!current||current.disabled)return;
-          const id=pinId(current);
-          if(pins.has(id))pins.delete(id);else pins.add(id);
-          try{localStorage.setItem(pinKey(),JSON.stringify([...pins]))}catch{}
-          updatePins();
-        };
-        title.append(star);
-      }
       box.append(title);
       // Les couleurs sont rangées par nuance (rouge, orange, jaune… jusqu'au rose, puis les gris du clair au foncé),
       // après le choix « Naturel » ou « Origine ». Seul l'affichage change : chaque couleur garde son numéro.
@@ -3479,13 +3075,7 @@
         else button.textContent = item.short || item.label;
         // Le dos ne porte qu'une chose : les ailes rangent le sac, montrer le sac range les ailes.
         const freed = key === "ai" && value ? { bs: 0 } : key === "bs" && value ? { ai: 0 } : null;
-        if (desktop && key === "p") {
-          const face = document.createElement("canvas");
-          face.width = face.height = 120;
-          portrait(face, { p: value, c: 0 }, "idle", 0);
-          button.prepend(face);
-        }
-        button.addEventListener("click", () => wear({ ...model(), [key]: value, ...freed }));
+        button.addEventListener("click", () => wear({ ...world.look, [key]: value, ...freed }));
         box.append(button);
       });
       page.append(box);
@@ -3574,12 +3164,11 @@
       if (!button) return;
       pose = button.dataset.pose;
       for (const other of poses.children) other.setAttribute("aria-pressed", String(other === button));
-      if (desktop) portrait(preview, compare ? opened : model(), pose, performance.now());
     });
 
     // Au hasard : un choix dans chaque liste de l'année (le vestiaire de saison reste tel quel).
     $("#mondeLookRandom")?.addEventListener("click", () => {
-      const look = { ...model() };
+      const look = { ...world.look };
       for (const [, groups, season] of pages) {
         if (season) continue;
         for (const [key, items] of groups) {
@@ -3591,16 +3180,9 @@
           if (choices.length) look[key] = plain ? 0 : choices[Math.floor(Math.random() * choices.length)];
         }
       }
-      if(desktop&&look.ai)look.bs=0;
       wear(look);
     });
-    $("#mondeLookUndo")?.addEventListener("click", () => {
-      if(!desktop){if(opened)wear(opened);return}
-      if(!edits.length)return;
-      fitting=edits.pop();
-      if(compare)$("#kmBefore").click();
-      render();
-    });
+    $("#mondeLookUndo")?.addEventListener("click", () => { if (opened) wear(opened); });
 
     // Trois tenues rangées sur cet appareil : clic pour la mettre, ＋ pour y ranger le look du moment.
     const OUTFITS_KEY = "monde-tenues";
@@ -3635,7 +3217,7 @@
         keep.title = look ? `Remplacer la tenue ${index + 1} par ton look actuel` : `Ranger ton look actuel dans la tenue ${index + 1}`;
         keep.setAttribute("aria-label", keep.title);
         keep.addEventListener("click", () => {
-          outfits[index] = { ...model() };
+          outfits[index] = { ...world.look };
           try { localStorage.setItem(OUTFITS_KEY, JSON.stringify(outfits)); } catch {}
           drawSlots();
           flash(`Tenue ${index + 1} rangée.`, 1800);
@@ -3645,124 +3227,15 @@
       });
     };
 
-    if (desktop) {
-      $("#mondeLookTitle").textContent = "La cabine d’essayage";
-      poses.insertAdjacentHTML("beforeend", '<button type="button" data-pose="back" aria-pressed="false">Dos</button>');
-      const controls = document.createElement("div");
-      controls.className = "km-fitting";
-      controls.innerHTML = '<button class="monde-button" type="button" id="kmBefore" aria-pressed="false">Comparer</button><button type="button" class="monde-primary" id="kmWear">Porter cette tenue</button>';
-      $("#mondeLookClose").before(controls);
-      const restore=document.createElement("button");
-      restore.className="monde-button";restore.type="button";restore.textContent="Tout rétablir";
-      restore.id="kmResetLook";restore.onclick=()=>wear(opened);controls.prepend(restore);
-      $("#mondeLookUndo").title="Annuler le dernier changement";
-      const before = $("#kmBefore");
-      before.onclick = () => {
-        compare = !compare;
-        before.setAttribute("aria-pressed",String(compare));
-        before.textContent = compare ? "Revoir l’essai" : "Comparer";
-        render();
-      };
-      $("#kmWear").onclick = () => {
-        wear(model(), true);
-        panel.hidden = true;
-      };
-      const tools = document.createElement("div");
-      tools.className = "km-look-tools";
-      tools.innerHTML = '<label>Fond <select aria-label="Fond de la cabine"><option value="stage">Scène</option><option value="place">Kafville</option><option value="plage">La Plage</option><option value="noel">Noël</option></select></label>';
-      preview.before(tools);
-      // Seul le mannequin tourne. Un glissement ou les deux flèches parcourent
-      // les trois angles dessinés, sans toucher à la direction en jeu.
-      const turntable = document.createElement("div");
-      turntable.className = "km-turntable";
-      preview.before(turntable);
-      turntable.append(preview);
-      const turn = step => {
-        const angle = pose === "back" ? 1 : orientation < 0 ? 0 : 2;
-        const next = (angle + step + 3) % 3;
-        if (next !== 1) orientation = next === 0 ? -1 : 1;
-        const nextPose = next === 1 ? "back" : pose === "back" ? "idle" : pose;
-        poses.querySelector('[data-pose="' + nextPose + '"]').click();
-        render();
-      };
-      for (const step of [-1, 1]) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "km-rotate";
-        button.textContent = step < 0 ? "↶" : "↷";
-        button.title = "Tourner vers la " + (step < 0 ? "gauche" : "droite");
-        button.setAttribute("aria-label", button.title);
-        button.onclick = () => turn(step);
-        turntable.append(button);
-      }
-      preview.title = "Fais glisser pour tourner";
-      let turnDrag = null;
-      preview.addEventListener("pointerdown", event => {
-        if (event.button !== 0 || !event.isPrimary) return;
-        preview.setPointerCapture(event.pointerId);
-        turnDrag = { id: event.pointerId, x: event.clientX };
-      });
-      preview.addEventListener("pointermove", event => {
-        if (turnDrag?.id !== event.pointerId || Math.abs(event.clientX - turnDrag.x) < 44) return;
-        turn(Math.sign(event.clientX - turnDrag.x));
-        turnDrag.x = event.clientX;
-      });
-      preview.addEventListener("lostpointercapture", () => { turnDrag = null; });
-      const bg = tools.querySelector("select");
-      bg.onchange = () => { preview.dataset.backdrop = bg.value; };
-      const search = document.createElement("input");
-      search.type = "search";
-      search.placeholder = "Filtrer la catégorie…";
-      search.setAttribute("aria-label","Filtrer les articles de la catégorie");
-      search.className = "km-filter";
-      tools.append(search);
-      const only=document.createElement("button");
-      only.className="km-only";only.type="button";only.textContent="★";
-      only.title="Voir les favoris de la catégorie";only.setAttribute("aria-label",only.title);
-      only.setAttribute("aria-pressed","false");
-      tools.append(only);
-      only.onclick=()=>{only.setAttribute("aria-pressed",String(only.getAttribute("aria-pressed")!=="true"));filter()};
-      const filter = () => {
-        const normalize = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-        const q = normalize(search.value.trim());
-        const pinned=only.getAttribute("aria-pressed")==="true";
-        for (const item of options.querySelectorAll("[data-look]")) item.classList.toggle("km-miss", (pinned&&!pins.has(pinId(item)))||!!q && !normalize(item.getAttribute("aria-label")).includes(q));
-        for (const group of options.querySelectorAll(".monde-look-group")) group.classList.toggle("km-miss", !group.querySelector("button[data-look]:not(.km-miss):not([hidden])"));
-        panel.classList.toggle("km-no-items",!options.querySelector(".monde-look-page:not([hidden]) .monde-look-group:not(.km-miss)"));
-      };
-      search.addEventListener("input",filter);
-      search.addEventListener("keydown",event => { if (event.key !== "Escape") event.stopPropagation(); });
-      tabs.addEventListener("click",()=>{search.value="";filter()});
-    }
     const open = () => {
       panel.hidden = false;
       opened = { ...world.look };
-      if (desktop) {
-        fitting = { ...opened };
-        edits.length=0;lockWinter();
-        try{pins=new Set(JSON.parse(localStorage.getItem(pinKey())||"[]"))}catch{pins=new Set()}
-        panel.querySelector(".km-only").setAttribute("aria-pressed","false");
-        panel.classList.remove("km-no-items");
-        if(tabs.querySelector('[aria-selected=true][data-season]')?.dataset.season!==Fete?.season()&&tabs.querySelector('[aria-selected=true][data-season]'))show("Perso");
-        compare = false;
-        $("#kmBefore").textContent = "Comparer";
-        $("#kmBefore").setAttribute("aria-pressed","false");
-        const search = panel.querySelector(".km-filter");
-        search.value = "";
-        panel.querySelectorAll(".km-miss").forEach(item => item.classList.remove("km-miss"));
-        const bg = panel.querySelector(".km-look-tools select");
-        bg.value = Fete?.season() === "noel" ? "noel" : "stage";
-        bg.onchange();
-      }
       drawSlots();
       render();
     };
     $("#mondeLookOpen").addEventListener("click", () => { if (panel.hidden) open(); else panel.hidden = true; });
     $("#mondeLookClose").addEventListener("click", () => { panel.hidden = true; });
-    // Seul le personnage bouge, pas les centaines de boutons de la cabine.
-    setInterval(() => {
-      if (!panel.hidden && !document.hidden) portrait(preview, compare ? opened : model(), pose, performance.now());
-    }, 1000 / 30);
+    setInterval(() => { if (!panel.hidden) render(); }, 1000 / 30);
   }
 
   // Clic droit sur la scène : la roue des expressions (comme E), sans le menu du navigateur.
@@ -3788,151 +3261,9 @@
     openCard(hit || null);
   });
 
-  // Le portrait reprend la tenue du joueur sans modifier son animation dans le monde.
-  function wardrobePortrait(avatar, person) {
-    const portrait = document.createElement("canvas");
-    portrait.width = portrait.height = 160;
-    portrait.style.cssText = "width:100%;height:100%;min-width:0;min-height:0";
-    portrait.setAttribute("aria-label", "Tenue de " + person.name);
-    const c = portrait.getContext("2d");
-    const reduced = {matches: window.kafMotionReduced ?? matchMedia("(prefers-reduced-motion: reduce)").matches};
-    const model = character({ id: person.id, name: "", look: {...person.look} }, { x: 0, y: 0 });
-    model.body.ground = {};
-    let last = 0;
-    function paint(now) {
-      const current = world.me?.id === person.id ? world.me : world.people.get(person.id);
-      if (!current || !portrait.isConnected || world.selected !== person.id || $("#mondeCard").hidden) return;
-      if (!document.hidden && (!last || now - last >= 65)) {
-        Object.assign(model.look, current.look);
-        model.body.dance = !reduced.matches && current.body.dance;
-        model.anim = {...current.anim, turn: 1, impulse: null};
-        const zoom = Math.min(2.4, 119 / (window.WorldPersos?.height(model) || 60));
-        c.setTransform(1,0,0,1,0,0);
-        c.clearRect(0,0,160,160);
-        c.save();
-        c.setTransform(zoom,0,0,zoom,80,140);
-        Art.drawCharacter(c,model,0,0,now);
-        c.restore();
-        last = now;
-      }
-      if (!reduced.matches) requestAnimationFrame(paint);
-    }
-    avatar.replaceChildren(portrait);
-    requestAnimationFrame(paint);
-  }
-
-  function buildGroup() {
-    const nearby = (person) => {
-      const me = world.me;
-      return Boolean(me?.body && person?.body && !person.isMe && person.id !== me.id &&
-        !person.mob && !person.vanish && !person.look?.dd && !world.muted.has(person.id) &&
-        Math.abs(person.body.x - me.body.x) <= 360 && Math.abs(person.body.y - me.body.y) <= 135);
-    };
-    const position = (id) => {
-      const person = id === world.me?.id ? world.me : world.people.get(id);
-      if (!person?.body || (!person.isMe && id !== world.me?.id && !nearby(person))) return null;
-      return {
-        id, x: person.body.x + (person.offsetX || 0), y: person.body.y + (person.offsetY || 0), facing: person.body.d || 1,
-        height: (window.WorldPersos?.height(person) || 60) * (person.depthScale || 1),
-        color: (Art.COLORS[person.look?.c] || Art.COLORS[0]).body,
-      };
-    };
-    group = window.WorldGroupe.mount({
-      now: () => Date.now() + world.clockOffset,
-      me: () => world.me?.id,
-      near: (id) => nearby(world.people.get(id)),
-      people: () => [...world.people.values()].filter(nearby).sort((a, b) => Math.abs(a.body.x - world.me.body.x) - Math.abs(b.body.x - world.me.body.x)),
-      name: (id) => world.people.get(id)?.name || "Joueur",
-      token: () => Array.from(crypto.getRandomValues(new Uint32Array(2)), (value) => value.toString(36).padStart(7, "0")).join("-"),
-      available: () => Boolean(world.online && world.me && !document.hidden && !world.leaving && !window.kafappDnd?.get()),
-      send,
-      flash,
-      position,
-      contact: ([a, b]) => Boolean(a && b && Math.abs(a.x - b.x) <= 115 && Math.abs(a.y - b.y) <= 35),
-      photo: (session, leave) => {
-        world.keys = 0;
-        window.WorldSouvenir?.group?.({ at: session.startAt - world.clockOffset, ids: session.members, leave });
-      },
-      cancelPhoto: () => window.WorldSouvenir?.cancelGroup?.(),
-      isDancing: () => window.WorldPoses.dancing(),
-      finishDance: () => window.WorldPoses.stop(),
-      play(session) {
-        if (session.mode === "ola" || session.mode === "bravo") gesture(session.mode === "ola" ? 0 : 3, null, false);
-        else if (session.mode === "concert") {
-          if (world.me) world.me.emote = held(world.me, 8, performance.now());
-        } else if (session.mode !== "poignee") window.WorldPoses.dance();
-      },
-      note(id, number) {
-        const seat = position(id);
-        if (!seat) return;
-        const melody = [60, 64, 67, 71, 74, 76];
-        Sound?.studioPiano?.(melody[number], seat.x, seat.y);
-      },
-    });
-  }
-
-  // Les deux joueurs choisissent leur place. Aucun déplacement automatique.
-  let pendingDuo = null, scheduledDuo = null, duoCooldown = 0;
-  function canSitTogether(other) {
-    const a = world.me?.body, b = other?.body;
-    if (!a?.ground?.seat || !b?.ground?.seat || world.map.still) return false;
-    const dx = Math.abs(a.x-b.x);
-    return dx >= 20 && dx <= 100 && Math.abs(a.y-b.y) < 30 &&
-      !a.swim && !b.swim && !a.climb && !b.climb && Math.abs(a.vx)<20 && Math.abs(b.vx)<20;
-  }
-  function askDuo(person, kind) {
-    const now = performance.now();
-    if (window.kafappDnd?.get()) return flash("Désactive le mode tranquille pour recevoir la réponse.");
-    if (now < duoCooldown || pendingDuo?.until > now || scheduledDuo) return flash("Une invitation à la fois.");
-    if (!world.online || world.muted.has(person.id) || world.people.get(person.id)!==person) return;
-    if (kind==="seat" && !canSitTogether(person)) return flash("Placez-vous côte à côte sur des sièges libres.");
-    if (kind==="photo" && Math.abs(person.body.x-world.me.body.x)>260) return flash("Rapprochez-vous pour la photo.");
-    if (send({t:"duo",to:person.id,kind})) {
-      pendingDuo={person,kind,until:now+8500};
-      duoCooldown=now+6500;
-      openCard(null);
-      flash("Invitation envoyée à "+person.name);
-    }
-  }
-  function receiveDuo(msg) {
-    const person=world.people.get(msg.id), now=performance.now();
-    if (!desktop || !person || person.isMe || document.hidden || world.muted.has(msg.id) ||
-        world.leaving || window.kafappDnd?.get() || scheduledDuo) return;
-    if (msg.t==="duo-ready") {
-      if (pendingDuo?.person!==person || pendingDuo.kind!==msg.kind || pendingDuo.until<now) return;
-      scheduledDuo={...pendingDuo,at:msg.at};
-      pendingDuo=null;
-      flash(msg.kind==="seat" ? "On s’assoit ensemble !" : "Souriez !",950);
-      return;
-    }
-    if (pendingDuo?.until>now || !["photo","seat"].includes(msg.kind)) return;
-    window.WorldMotion?.invite(person,msg.kind,()=>{
-      if (world.people.get(msg.id)!==person || world.muted.has(msg.id) || world.leaving ||
-          pendingDuo?.until>performance.now() || scheduledDuo || !world.online) return;
-      if (msg.kind==="seat" && !canSitTogether(person)) return flash("Il faut deux places côte à côte.");
-      if (send({t:"duo",reply:true,to:msg.id,kind:msg.kind,at:msg.at}))
-        pendingDuo={person,kind:msg.kind,until:performance.now()+3500};
-    });
-  }
-  function playDuo(t) {
-    const action=scheduledDuo;
-    if (!action || t*1000<action.at) return;
-    scheduledDuo=null;
-    const p=action.person;
-    if (document.hidden || world.leaving || !world.online || world.people.get(p.id)!==p ||
-        world.muted.has(p.id) || t*1000-action.at>700) return;
-    if (action.kind==="photo") {
-      emote(0);
-      window.WorldSouvenir?.duo(action.at + 850 - world.clockOffset);
-    } else if (canSitTogether(p) && !world.me.body.sit && !world.keys) {
-      world.me.body.k |= KEY.down;
-    }
-  }
-
   function openCard(person) {
     const card = $("#mondeCard");
     world.selected = person?.id || "";
-    clearInterval(world.cardTick);
     if (!person) { card.hidden = true; return; }
     $("#mondeCardName").textContent = person.name;
     // L'XP, et la place au classement du Kafmonde quand il est dans le top 50 (lue après coup, sans bloquer la fiche).
@@ -3944,14 +3275,6 @@
     }).catch(() => {});
     // Ce qu'il fait là, tout de suite : la danse, le verre, assis, en dodo.
     const doing = $("#mondeCardDoing");
-    // L'étiquette est déclarative, au même titre que les autres statuts.
-    const ribbon = $("#mondeCardTitle");
-    const updateTitle = p => {
-      const title = desktop && p.status?.startsWith("✦ ") ? p.status : "";
-      if (title !== ribbon.textContent) ribbon.textContent = title;
-      ribbon.hidden = !title;
-    };
-    updateTitle(person);
     doing.textContent = cardDoing(person);
     doing.hidden = !doing.textContent;
     // Tant que sa fiche est ouverte, la ligne suit ce qu'il fait (il se met à danser, il finit son verre…).
@@ -3960,51 +3283,8 @@
       const live = world.people.get(person.id);
       if (card.hidden || world.selected !== person.id || !live) { clearInterval(world.cardTick); return; }
       const text = cardDoing(live);
-      updateTitle(live);
-      const danceJoin = desktop && $("#mondeCardDance");
-      if (danceJoin) danceJoin.hidden = !live.body.dance || live.isMe;
       if (text !== doing.textContent) { doing.textContent = text; doing.hidden = !text; }
     }, 400);
-    if (desktop) {
-      let join = $("#mondeCardDance");
-      if (!join) {
-        join = document.createElement("button");
-        join.id = "mondeCardDance";
-        join.type = "button";
-        join.className = "monde-button";
-        join.textContent = "Rejoindre la danse";
-        $("#mondeCardGestes").after(join);
-      }
-      for (const [kind,label] of [["photo","Poser ensemble"],["seat","S’asseoir ensemble"]]) {
-        const id = "kafDuo"+kind;
-        let btn = document.getElementById(id);
-        if (!btn) {
-          btn=document.createElement("button");
-          btn.id=id; btn.className="monde-button"; btn.type="button";
-          btn.textContent=label; join.after(btn);
-        }
-        btn.hidden=person.isMe || !world.online || (kind==="seat" && !world.map.surfaces?.some(s=>s.seat));
-        btn.onclick=()=>askDuo(person,kind);
-      }
-      let gather = $("#mondeCardGroupe");
-      if (!gather && group) {
-        gather = document.createElement("button");
-        gather.id = "mondeCardGroupe";
-        gather.type = "button";
-        gather.className = "monde-button";
-        gather.textContent = "Former un groupe";
-        join.after(gather);
-      }
-      if (gather) {
-        gather.hidden = person.isMe || !world.online;
-        gather.onclick = () => { openCard(null); group.open("photo", person.id); };
-      }
-      join.hidden = !person.body.dance || person.isMe;
-      join.onclick = () => {
-        if (person.body.dance && world.people.has(person.id)) window.WorldPoses.dance(person.look?.dn | 0);
-        openCard(null);
-      };
-    }
     const cheers = $("#mondeCardTchin");
     cheers.hidden = !(holding(world.me) && holding(person));
     cheers.onclick = () => { tchin(person); openCard(null); };
@@ -4016,44 +3296,7 @@
     gift.onclick = () => { openCard(null); Bar.open({ to: { id: person.id, name: person.name }, menu: world.map?.bar?.menu }); };
     const avatar = $("#mondeCardAvatar");
     avatar.replaceChildren();
-    $("#mondeCardProgress")?.remove();
-    $("#mondeCardOutfit")?.remove();
-    if (desktop && person.look) {
-      wardrobePortrait(avatar, person);
-      // L'XP reste le score serveur. Ce repère visuel ne donne aucun droit ni gain.
-      const xp = Math.max(0, Math.floor(person.xp || 0));
-      const next = xp - xp % 1000 + 1000;
-      const meter = document.createElement("progress");
-      meter.max = 1000;
-      meter.value = xp % 1000;
-      meter.style.cssText = "display:block;width:120px;height:7px;accent-color:#ffc85c";
-      meter.title = "Prochain palier · " + Hud.format(next) + " XP";
-      meter.setAttribute("aria-label",meter.title);
-      meter.id = "mondeCardProgress";
-      level.after(meter);
-      const details = document.createElement("div");
-      details.id = "mondeCardOutfit";
-      details.className = "kaf-card-details";
-      details.setAttribute("aria-label", "Tenue actuelle");
-      const labels = [
-        window.WorldPersos?.LIST.find(item => item.value === (person.look.p || 0))?.label,
-        Art.COLORS[person.look.c]?.label,
-        person.look.h && Art.HATS[person.look.h]?.label,
-      ];
-      if (Fete?.season() === "noel") {
-        for (const key of ["wh", "ws", "wg", "wt"]) {
-          const id = person.look[key];
-          const item = id && window.WorldHabits?.WARDROBE?.[key]?.[id];
-          if (item?.label || item?.name) labels.push(item.label || item.name);
-        }
-      }
-      for (const label of labels.filter(Boolean)) {
-        const detail = document.createElement("span");
-        detail.textContent = label;
-        details.append(detail);
-      }
-      if (details.children.length) meter.after(details);
-    } else if (person.avatar) {
+    if (person.avatar) {
       const image = document.createElement("img");
       image.src = person.avatar;
       image.alt = "";
@@ -4122,7 +3365,7 @@
     if ((person.anim?.asleep || 0) > 0.5) return "En dodo";
     if (holding(person)) return "Un verre à la main";
     if (person.body?.sit) return "Assis";
-    return desktop && !person.status?.startsWith("✦ ") ? person.status || "" : "";
+    return "";
   }
 
   // Aide : affichée à la première visite, puis via le bouton « ? ».
@@ -4392,7 +3635,6 @@
     // « Ne pas déranger » (la lune à côté du pseudo) : un réglage de l'appli (appli.js), jamais gardé ailleurs.
     try { world.look.dd = document.documentElement.classList.contains("kafapp") && localStorage.getItem("kafapp-dnd") === "1" ? 1 : 0; } catch { world.look.dd = 0; }
     $("#mondeLoading")?.remove();
-    if (desktop && window.WorldGroupe) buildGroup();
     buildEmotes();
     buildLook();
     buildHelp();
@@ -4441,36 +3683,10 @@
         world.lite = asked === "perf";
         try { localStorage.setItem("monde-leger", world.lite ? "1" : "0"); } catch {}
       }
-      if(desktop){
-        const profiles=["lite","balanced","high","ultra"];
-        const choose=value=>{
-          world.quality=profiles.includes(value)?value:"balanced";
-          world.lite=world.quality==="lite";
-          adaptive=false;pressure=0;
-          if(box)box.checked=world.lite;
-          resize();
-        };
-        let saved="";
-        try{saved=localStorage.getItem("kaf-ui-qualite")}catch{}
-        choose(world.lite?"lite":asked==="qualite"?"high":saved==="lite"?"balanced":saved);
-        window.KafRendu={
-          current:()=>world.quality,
-          choose(value){
-            choose(value);
-            try{
-              localStorage.setItem("monde-leger",world.lite?"1":"0");
-              localStorage.setItem("kaf-ui-qualite",world.quality);
-            }catch{}
-            window.dispatchEvent(new Event("kaf-rendu"));
-          },
-          cost:()=>({ms:drawCost,adaptive,pixels:canvas.width*canvas.height})
-        };
-        window.dispatchEvent(new Event("kaf-rendu-pret"));
-      }else if (world.lite) resize();
+      if (world.lite) resize();
       if (box) {
         box.checked = world.lite;
         box.addEventListener("change", () => {
-          if(desktop)return window.KafRendu.choose(box.checked?"lite":"high");
           world.lite = box.checked;
           try { localStorage.setItem("monde-leger", world.lite ? "1" : "0"); } catch {}
           world.dpr = 0;   // force le recalcul de la toile
@@ -4504,7 +3720,6 @@
     });
     Fete?.build({ send, me: () => world.me });
     Noel?.build({ send, me: () => world.me });
-    if(desktop)window.KafJeux?.build({canvas,flash,time:clock,me:()=>world.me,map:()=>world.map});
     Missions?.build({ flash, sound: (name) => Sound.play(name), mapId: () => world.mapId });
     // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.
     Duels?.build({
@@ -4548,13 +3763,7 @@
     Art.place = () => world.mapId;
     Bar.build({ map: () => world.mapId, holding: () => holding(world.me), onReceipt: drinkPaid, onEffect: effectPaid });
     $("#mondeAction").addEventListener("click", () => (world.action.startsWith("tchin") ? tchin() : openBar()));
-    // Une seule reconstruction par rafale pendant le redimensionnement de la fenêtre.
-    let pendingResize;
-    const watcher = new ResizeObserver(() => {
-      if (!desktop || !world.scale) return resize();
-      clearTimeout(pendingResize);
-      pendingResize = setTimeout(resize, 95);
-    });
+    const watcher = new ResizeObserver(resize);
     for (const element of [root, stage, $(".monde-top"), $(".monde-bottom"), $("#mondeSide")]) watcher.observe(element);
     narrow.addEventListener?.("change", resize);
     const wanted = new URLSearchParams(location.search).get("carte");

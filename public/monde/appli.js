@@ -17,17 +17,6 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const Native = window.kafmondeApp || null;
-  const REDUCED_STORE = "kafapp-reduced-motion";
-  const reducedQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  let reducedChoice = null;
-  try {
-    const saved = localStorage.getItem(REDUCED_STORE);
-    if (saved === "0" || saved === "1") reducedChoice = saved === "1";
-  } catch {}
-  const setReduced = (value) => { window.kafMotionReduced = Boolean(value); html.classList.toggle("kaf-reduced", Boolean(value)); };
-  setReduced(reducedChoice ?? Boolean(reducedQuery?.matches));
-  reducedQuery?.addEventListener?.("change", (event) => { if (reducedChoice === null) setReduced(event.matches); });
-  const modifier = /Mac/.test(navigator.platform) ? "⌘" : "Ctrl";
   const make = (tag, className = "", text = "") => {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -51,8 +40,6 @@
   let fullButton = null;
   const frame = { frameless: Boolean(Native?.frameless), fullscreen: false, maximized: false, focused: true };
   function applyFrame(state = {}) {
-    const wake = frame.wakeCount != null && state.wakeCount != null && frame.wakeCount !== state.wakeCount;
-    const density = frame.scaleFactor && state.scaleFactor && frame.scaleFactor !== state.scaleFactor;
     Object.assign(frame, state);
     html.classList.toggle("kafapp-frameless", frame.frameless);
     html.classList.toggle("kafapp-full", Boolean(frame.fullscreen || document.fullscreenElement));
@@ -61,7 +48,6 @@
     html.style.setProperty("--caption", room && !mac ? "138px" : "0px");
     html.style.setProperty("--caption-left", room && mac ? "74px" : "0px");
     syncFullButton();
-    if (wake || density) window.dispatchEvent(new CustomEvent("kaf-display", { detail: { wake } }));
   }
   applyFrame();
   Native?.state?.().then((state) => state && applyFrame(state)).catch(() => {});
@@ -211,10 +197,7 @@
       const opened = records.map((record) => record.target).filter((panel) => !panel.hidden);
       // Une fiche s'ouvre : les autres se ferment (elles sont au même endroit). La dernière ouverte gagne.
       const sheet = [...opened].reverse().find((panel) => SHEETS.includes(panel.id));
-      if (sheet && lastSheet !== sheet.id) for (const id of SHEETS) {
-        const other = document.getElementById(id);
-        if (id !== sheet.id && !other?.classList.contains("km-pinned")) closePanel(other);
-      }
+      if (sheet && lastSheet !== sheet.id) for (const id of SHEETS) if (id !== sheet.id) closePanel(document.getElementById(id));
       if (sheet) lastSheet = sheet.id;
       // Une grande fenêtre s'ouvre : les fiches se rangent.
       if (opened.some((panel) => MODALS.includes(panel.id))) for (const id of SHEETS) closePanel(document.getElementById(id));
@@ -251,8 +234,8 @@
     // La palette et le plein écran rejoignent les outils.
     const searchButton = make("button", "monde-tool app-search");
     searchButton.type = "button";
-    searchButton.innerHTML = `${icon(ICONS.search, 16)}<span>Rechercher</span><kbd>${modifier} K</kbd>`;
-    searchButton.title = "Tout faire au clavier (" + modifier + "+K)";
+    searchButton.innerHTML = `${icon(ICONS.search, 16)}<span>Rechercher</span><kbd>Ctrl K</kbd>`;
+    searchButton.title = "Tout faire au clavier (Ctrl+K)";
     searchButton.setAttribute("aria-label", "Rechercher une action");
     searchButton.addEventListener("click", () => palette.open());
     tools?.prepend(searchButton);
@@ -280,20 +263,6 @@
     // Et une ligne dans les réglages.
     const settings = $("#mondeSound");
     if (settings) {
-      const box = make("div", "app-pet app-accessibility");
-      box.innerHTML = `<p class="monde-sound-head">Affichage</p>
-        <label class="app-pet-row"><input type="checkbox" class="app-reduced-motion" /><span>Réduire les animations</span></label>`;
-      const check = $(".app-reduced-motion", box);
-      check.checked = html.classList.contains("kaf-reduced");
-      check.addEventListener("change", () => {
-        reducedChoice = check.checked;
-        setReduced(reducedChoice);
-        try { localStorage.setItem(REDUCED_STORE, reducedChoice ? "1" : "0"); } catch {}
-      });
-      reducedQuery?.addEventListener?.("change", (event) => {
-        if (reducedChoice === null) { setReduced(event.matches); check.checked = event.matches; }
-      });
-      settings.append(box);
       const row = make("button", "monde-button app-keys-row");
       row.type = "button";
       row.innerHTML = `${icon(ICONS.keys, 18)}<span>Assigner les touches</span><small>&amp; é " … A Z</small>`;
@@ -303,10 +272,10 @@
 
     // Une touche donnée dans Touches : son action. Les autres touches restent au jeu ; la roue ouverte garde ses chiffres.
     document.addEventListener("keydown", (event) => {
-      if (event.target.closest?.("dialog") || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !Keys.has(event.code)) return;
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || !Keys.has(event.code)) return;
       if (event.target?.closest?.("input, textarea, select") || Keys.isOpen() || $(".app-palette:not([hidden])")) return;
       const wheelBox = $(".monde-wheel");
-      if (wheelBox && !wheelBox.hidden && /^(Digit|Numpad)\d$/.test(event.code)) return;
+      if (wheelBox && !wheelBox.hidden && /^(Digit|Numpad)d$/.test(event.code)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       Keys.runCode(event.code);
@@ -462,7 +431,7 @@
       moon.setAttribute("aria-pressed", String(dnd));
       moon.innerHTML = icon(`<path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z" ${dnd ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"'}/>`, 18);
       moon.dataset.tip = dnd ? "Ne pas déranger : activé (plus de son ni de notification)" : "Ne pas déranger : coupe les sons et les notifications";
-      moon.dataset.key = modifier + " Maj D";
+      moon.dataset.key = "Ctrl Maj D";
     };
     showMoon();
     moon.addEventListener("click", () => setDnd(!dnd));
@@ -470,7 +439,7 @@
     if (gear?.parentElement === tools) gear.before(moon);
     else tools?.append(moon);
     document.addEventListener("keydown", (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.code === "KeyD") { event.preventDefault(); setDnd(!dnd); }
+      if (event.ctrlKey && event.shiftKey && !event.altKey && event.code === "KeyD") { event.preventDefault(); setDnd(!dnd); }
     });
     const setDnd = (on) => {
       dnd = Boolean(on);
@@ -514,40 +483,6 @@
     window.addEventListener("focus", () => { if (missed) { missed = 0; badge(0); delete html.dataset.appMissed; } });
     const away = () => document.hidden || !document.hasFocus();
     const lineText = (line) => line.textContent.replace(/\s+/g, " ").trim();
-    // Les mentions sont facultatives. La notification reste discrète sur un écran partagé.
-    const mentions = make("input");
-    mentions.type = "checkbox";
-    try { mentions.checked = localStorage.getItem("kafapp-mentions") === "1"; } catch {}
-    if (Native?.notify) {
-      const row = make("label", "monde-sound-row");
-      row.append("Notifications de mentions @", mentions);
-      $("#mondeSoundMute")?.before(row);
-      mentions.onchange = () => {
-        try { localStorage.setItem("kafapp-mentions", mentions.checked ? "1" : "0"); } catch {}
-      };
-    }
-    const notifyPref=(key,text,initial=false)=>{
-      const check=make("input");check.type="checkbox";check.checked=initial;
-      try{const saved=localStorage.getItem("kaf-notice-"+key);if(saved!==null)check.checked=saved==="1"}catch{}
-      if(Native?.notify){
-        const label=make("label","monde-sound-row");
-        label.append(text,check);$("#mondeSoundMute")?.before(label);
-        check.onchange=()=>{try{localStorage.setItem("kaf-notice-"+key,check.checked?"1":"0")}catch{}};
-      }
-      return check;
-    };
-    const whispers=notifyPref("private","Messages privés sur le bureau",true);
-    const arrivals=notifyPref("friends","Arrivée d’un ami");
-    const meetings=notifyPref("agenda","Rendez-vous du monde");
-    let lastEvent=window.KafAgenda?.eventAt(Date.now()/1000).slot;
-    if(Native?.notify)setInterval(()=>{
-      const next=window.KafAgenda?.eventAt(window.KafAgenda.now?.()??Date.now()/1000);
-      if(!next||next.slot===lastEvent)return;
-      lastEvent=next.slot;
-      if(!next.active||dnd||!away()||!meetings.checked)return;
-      Native.notify(next.title,window.WorldMaps[next.id].name+" • Le rendez-vous commence.","agenda");
-    },30000);
-    let lastMention = -Infinity;
     const noticeLine = (line) => {
       if (!away() || dnd) return;
       const whisper = line.classList.contains("is-whisper") && /te chuchote/.test(line.textContent);
@@ -558,17 +493,9 @@
       missed += 1;
       html.dataset.appMissed = String(missed);
       badge(missed);
-      if (said && mentions.checked && performance.now() - lastMention > 20000) {
-        const mine = window.WorldPoses?.myName()?.trim().toLowerCase();
-        if (mine && $$(".monde-mention", line).some(el => el.textContent.slice(1).toLowerCase() === mine)) {
-          lastMention = performance.now();
-          Native?.notify?.("Kafmonde", "On t’a mentionné dans le tchat.", "mention");
-        }
-      }
       if (!whisper && !friend) return;
       const name = $(".monde-line-name", line)?.textContent || "Kafmonde";
       if (whisper) {
-        if(!whispers.checked)return;
         const said = lineText(line).replace(/^.*?te chuchote\s*:\s*/, "");
         Native?.notify?.(`${name} te chuchote`, said, "whisper");
         // Le perso du bureau apporte la lettre.
@@ -576,7 +503,7 @@
       }
       else Native?.notify?.("Demande d'ami", lineText(line), "friends");
     };
-    Native?.onOpen?.((tag) => { if (tag === "friends") $("#mondeFriendsOpen")?.click(); else if(tag==="agenda")window.KafJeux?.open(); else $("#mondeInput")?.focus(); });
+    Native?.onOpen?.((tag) => { if (tag === "friends") $("#mondeFriendsOpen")?.click(); else $("#mondeInput")?.focus(); });
 
     // ---------------------------------------------------------------- le perso du bureau (appli réduite)
     // Le jeu lui raconte ce qui se passe (petEvent) et répond à ce qu'il demande (onPetAsk) ; l'appli fait le relais.
@@ -598,9 +525,7 @@
         if (!friends) return;
         const now = new Set(friends.filter((friend) => friend.map).map((friend) => friend.id));
         if (online && away() && !dnd) {
-          const joined=friends.filter(friend=>now.has(friend.id)&&!online.has(friend.id));
-          for(const friend of joined)Native.petEvent("friend",{name:friend.name});
-          if(arrivals.checked&&joined.length)Native.notify?.("Kafmonde",joined.length===1?joined[0].name+" vient d’arriver.":joined.length+" amis viennent d’arriver.","friends");
+          for (const friend of friends) if (now.has(friend.id) && !online.has(friend.id)) Native.petEvent("friend", { name: friend.name });
         }
         online = now;
         sendNeeds();
@@ -781,14 +706,10 @@
       const title = make("h3", "app-help", "Dans l'appli");
       const list = make("ul", "app-help");
       for (const html of [
-        "Clique sur <b>l’horloge du lieu</b> pour voir les sept prochains spectacles et, à Noël, suivre la tournée des quatre sapins.",
-        "Le <b>trophée</b> ouvre les dix jeux libres. Choisis un lieu et suis les flèches. Retrouve toutes les étapes sur le plan avec <kbd>M</kbd>.",
-        "Ouvre le <b>carnet</b> pour tes découvertes et l’<b>appareil photo</b> pour ta galerie. Tes photos restent sur cet appareil.",
-        "<kbd>F8</kbd> masque les commandes. Ramène la souris vers un bord ou appuie de nouveau sur <kbd>F8</kbd> pour les retrouver.",
-        "<kbd>" + modifier + "</kbd><kbd>K</kbd> ou <kbd>F1</kbd> : la palette, pour tout faire au clavier (danses, smileys, gestes, lieux du menu, réglages).",
+        "<kbd>Ctrl</kbd><kbd>K</kbd> ou <kbd>F1</kbd> : la palette, pour tout faire au clavier (danses, smileys, gestes, lieux du menu, réglages).",
         "Roue des expressions (<kbd>E</kbd> ou clic droit) : vise avec la souris, clique n'importe où dans la direction choisie.",
-        "Dans <b>…</b> puis <b>Touches</b>, associe tes commandes au clavier. La rangée du haut (<kbd>&amp;</kbd> <kbd>é</kbd>…) et le pavé numérique sont séparés. Dans la barre du bas, fais un clic droit pour changer une action ou glisse-la sur une autre pour les échanger.",
-        "<kbd>F11</kbd> plein écran · <kbd>F5</kbd> actualiser · <kbd>" + modifier + "</kbd><kbd>+</kbd> / <kbd>" + modifier + "</kbd><kbd>−</kbd> la taille de tout.",
+        "<b>Touches</b> (l'icône du clavier, en haut) : donne une action à autant de touches que tu veux. La rangée du haut (<kbd>&amp;</kbd> <kbd>é</kbd>…) et le pavé numérique sont séparés. Elles s'affichent dans la barre du bas : clic droit pour changer, glisser pour échanger.",
+        "<kbd>F11</kbd> plein écran · <kbd>F5</kbd> actualiser · <kbd>Ctrl</kbd><kbd>+</kbd> / <kbd>Ctrl</kbd><kbd>−</kbd> la taille de tout.",
         "Appli en arrière-plan : un chuchotement ou une demande d'ami t'arrive en notification Windows, avec une pastille sur l'icône.",
       ]) {
         const item = document.createElement("li");
@@ -806,29 +727,9 @@
     const hotbar = make("div", "app-hotbar");
     hotbar.setAttribute("role", "toolbar");
     hotbar.setAttribute("aria-label", "Tes touches");
-    const COMMANDS_STORE = "kafapp-commands-collapsed";
-    try { html.classList.toggle("app-commands-collapsed", localStorage.getItem(COMMANDS_STORE) === "1"); } catch {}
-    const hotbarToggle = make("button", "app-slot app-slot-toggle");
-    hotbarToggle.type = "button";
-    const hotbarToggleMark = make("span", "app-hotbar-toggle-mark");
-    hotbarToggle.append(hotbarToggleMark);
-    const syncHotbarToggle = () => {
-      const collapsed = html.classList.contains("app-commands-collapsed");
-      hotbarToggleMark.textContent = collapsed ? "+" : "−";
-      hotbarToggle.setAttribute("aria-expanded", String(!collapsed));
-      hotbarToggle.setAttribute("aria-label", collapsed ? "Afficher les commandes" : "Replier les commandes");
-      hotbarToggle.title = hotbarToggle.getAttribute("aria-label");
-    };
-    hotbarToggle.addEventListener("click", () => {
-      html.classList.toggle("app-commands-collapsed");
-      syncHotbarToggle();
-      try { localStorage.setItem(COMMANDS_STORE, html.classList.contains("app-commands-collapsed") ? "1" : "0"); } catch {}
-    });
-    hotbar.append(hotbarToggle);
-    syncHotbarToggle();
     if (bottom && side) bottom.insertBefore(hotbar, side);
     const renderHotbar = () => {
-      hotbar.replaceChildren(hotbarToggle);
+      hotbar.replaceChildren();
       Keys.list().forEach(({ code, id, item }, index) => {
         const key = Keys.short(code);
         const button = make("button", "app-slot");
@@ -861,21 +762,20 @@
     };
     hotbar.addEventListener("click", (event) => {
       const button = event.target.closest(".app-slot");
-      if (!button || button.classList.contains("app-slot-toggle")) return;
+      if (!button) return;
       if (button.classList.contains("app-slot-add")) Keys.open(undefined, true);
       else if (button.classList.contains("is-empty")) Keys.open(Number(button.dataset.slot));
       else Keys.run(Number(button.dataset.slot));
     });
     hotbar.addEventListener("contextmenu", (event) => {
       const button = event.target.closest(".app-slot");
-      if (button?.classList.contains("app-slot-toggle")) return;
       event.preventDefault();
       event.stopPropagation();
       Keys.open(button?.dataset.slot ? Number(button.dataset.slot) : undefined);
     });
     hotbar.addEventListener("dragstart", (event) => {
       const button = event.target.closest(".app-slot");
-      if (!button || button.classList.contains("app-slot-toggle")) return;
+      if (!button) return;
       event.dataTransfer.setData("text/kafapp-slot", button.dataset.slot);
       event.dataTransfer.effectAllowed = "move";
       button.classList.add("is-dragged");
@@ -890,7 +790,7 @@
     hotbar.addEventListener("drop", (event) => {
       const button = event.target.closest(".app-slot");
       const from = event.dataTransfer.getData("text/kafapp-slot");
-      if (!button || button.classList.contains("app-slot-toggle") || !from) return;
+      if (!button || !from) return;
       event.preventDefault();
       Keys.swap(Number(from), Number(button.dataset.slot));
     });
@@ -1007,17 +907,7 @@
       }
       const sync = () => $$(".app-hz-choice", box).forEach((button) => button.setAttribute("aria-checked", String(button.dataset.hz === Frames.get())));
       const hint = $(".app-hz-hint", box);
-      const move = make("button", "monde-button app-hz-move", "Changer d’écran");
-      move.type = "button";
-      move.hidden = true;
-      move.onclick = () => Native?.window?.("next-display");
-      box.append(move);
       const showHint = (state) => {
-        const next = state?.nextDisplay;
-        move.hidden = !next;
-        move.disabled = Boolean(state?.fullscreen || state?.maximized);
-        if (next) move.textContent = move.disabled ? "Repasse en fenêtre pour changer d’écran" :
-          `Écran suivant · ${next.width} × ${next.height} · ${next.hz} Hz`;
         if (!state?.displayHz) { hint.textContent = ""; return; }
         hint.textContent = ` · ton écran : ${state.displayHz} Hz${state.unlocked ? " (limite levée)" : ""}`;
       };
@@ -1031,7 +921,6 @@
       $(".app-hz-now", box).addEventListener("click", () => Native?.relaunch?.());
       sync();
       Native?.state?.().then(showHint).catch(() => {});
-      Native?.onState?.(showHint);
       // Le compteur ne tourne que réglages ouverts.
       const rateBox = $(".app-hz-rate", box);
       setInterval(() => { if (!settings.hidden) rateBox.textContent = `${Frames.rate()} images/s`; }, 500);
@@ -1072,7 +961,7 @@
     // fond : changer de carte ne les attend plus. Le cache de l'appli les garde (main.js). La liste est lue dans les
     // scripts du jeu eux-mêmes (les adresses /assets/… et ${DOSSIER}fichier.webp), elle suit donc les nouvelles cartes
     // toute seule ; ce qui est fabriqué autrement se garde la première fois qu'on le voit.
-    const prepareMaps = async () => {
+    const warmMaps = async () => {
       const STORE = "kafapp-cartes";
       const WEEK = 7 * 864e5;
       let done = {};
@@ -1080,48 +969,24 @@
       const FILE = /["'`]((?:\/(?:assets|monde)\/|\$\{[A-Za-z_$][\w$]*\})[^"'`\s]*?\.(?:webp|png|jpe?g|mp3|m4a|ogg|webm|mp4)(?:\?v=\d+)?)["'`]/g;
       const DIR = /(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`](\/(?:assets|monde)\/[^"'`$]*\/)["'`]/g;
       const urls = new Set();
-      const scripts = Array.from(document.scripts).filter(s => s.src && new URL(s.src).origin === location.origin && /^\/monde\/.+\.js$/.test(new URL(s.src).pathname));
-      const key = "kafapp-catalogue-v1";
-      let cache = {};
-      try { cache = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch {}
-      const next = Object.create(null);
-      for (const script of scripts) {
+      for (const script of document.scripts) {
+        if (!script.src || !/^\/monde\/.+\.js$/.test(new URL(script.src).pathname)) continue;
         let text = "";
-        const saved = cache[script.src];
-        if (Array.isArray(saved) && saved.every(url => typeof url === "string" && /^\/(assets|monde)\//.test(url) && new URL(url, location.href).origin === location.origin)) {
-          for (const url of saved) urls.add(url);
-          next[script.src] = saved;
-          continue;
-        }
-        try {
-          const response = await fetch(script.src, { cache: "force-cache", priority: "low" });
-          if (!response.ok) continue;
-          text = await response.text();
-        } catch { continue; }
-        next[script.src] = [];
+        try { text = await (await fetch(script.src)).text(); } catch { continue; }
         const dirs = {};
         for (const [, name, dir] of text.matchAll(DIR)) dirs[name] = dir;
         for (const [, raw] of text.matchAll(FILE)) {
           const url = raw.replace(/^\$\{([A-Za-z_$][\w$]*)\}/, (_, name) => dirs[name] ?? "\u0000");
-          if (!url.includes("\u0000") && !url.includes("${")) {
-            urls.add(url);
-            next[script.src].push(url);
-          }
+          if (!url.includes("\u0000") && !url.includes("${")) urls.add(url);
         }
       }
-      try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
       const now = Date.now();
       let fresh = 0;
       for (const url of urls) {
         if (now - (done[url] || 0) < WEEK) continue;
         try {
           const response = await fetch(url, { priority: "low" });
-          if (response.ok) {
-            // Vider le flux progressivement, sans retenir une vidéo entière en mémoire.
-            const reader = response.body?.getReader();
-            if (reader) while (!(await reader.read()).done) { /* cache Chromium */ }
-            done[url] = Date.now();
-          }
+          if (response.ok) { await response.arrayBuffer(); done[url] = Date.now(); }
         } catch {}
         if (++fresh % 10 === 0) try { localStorage.setItem(STORE, JSON.stringify(done)); } catch {}
         await new Promise((resolve) => setTimeout(resolve, 40));
@@ -1131,16 +996,12 @@
       try { localStorage.setItem(STORE, JSON.stringify(done)); } catch {}
       return { files: urls.size, fetched: fresh };
     };
-    let warming;
-    const warmMaps = () => warming ||= prepareMaps().finally(() => { warming = null; });
-    if (Native && !navigator.connection?.saveData) setTimeout(() => warmMaps().catch(() => {}), 12000);
+    if (Native) setTimeout(() => warmMaps().catch(() => {}), 12000);
     window.kafappWarm = warmMaps;
 
     // ---------------------------------------------------------------- la palette
     const palette = buildPalette();
-    window.KafBoussole?.mount();
     window.addEventListener("keydown", (event) => {
-      if ($(".souvenir-veil, .wc-panel:not([hidden])")) return;
       if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.code === "KeyK" || event.key === "k" || event.key === "K")) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -1163,10 +1024,6 @@
   const DANCE_ICONS = ["✨", "🤖", "🪩", "⚡", "🌀", "🌙", "🤘", "💃", "🐇", "🌊", "🍭", "🎎"];
   function actions() {
     const list = [
-      { id: "aller:carnet", group: "Aller", label: "Carnet d’exploration", words: "titres secrets lieux", run: () => window.WorldCarnet.open() },
-      { id: "aller:agenda", group: "Aller", label: "Programme des spectacles", words: "agenda noel sapins cadeaux concerts rendez-vous", run: () => window.KafJeux?.agenda() },
-      { id: "aller:jeux", group: "Aller", label: "Jeux libres", words: "activites records defis trophee", run: () => window.KafJeux?.open() },
-      { id: "aller:photo", group: "Aller", label: "Prendre une photo", words: "souvenir capture image", run: () => window.WorldSouvenir.open() },
       { id: "aller:plan", group: "Aller", label: "Le plan du Kafmonde", hint: "Qui est où, tous les lieux", key: "M", words: "carte map lieux", run: click("#mondeCount") },
       { id: "aller:amis", group: "Aller", label: "Tes amis", hint: "En ligne, demandes, chuchoter", words: "ami friends", run: click("#mondeFriendsOpen") },
       { id: "aller:missions", group: "Aller", label: "Missions du jour", hint: "Trois par jour, des Kafpoints", words: "quete defi kp", run: click("#mondeMissionsOpen") },
@@ -1199,7 +1056,6 @@
     check("mondeNamesHide", "Masquer les pseudos", "Montrer les pseudos", "noms pseudo cacher");
     check("mondeBigText", "Gros textes", "Textes normaux", "taille police lisible");
     check("mondeLite", "Mode performance", "Qualité maximale", "fps lag rapide perf lite");
-    list.push({id:"jeux",group:"Aller",label:"Jeux libres et rendez-vous",words:"activites peche glisse musique horaires",run:()=>window.KafJeux?.open()});
     check("mondeNetShow", "Afficher la connexion", "Cacher la connexion", "ping reseau latence");
     check("mondeSoundAlerts", "Sons des messages", "Couper les sons des messages", "clochette notification");
     const Dnd = window.kafappDnd;
@@ -1253,7 +1109,7 @@
     const save = () => { try { localStorage.setItem(STORE, JSON.stringify(binds)); } catch {} listeners.forEach((listener) => listener()); };
     // Le nom d'une touche tel qu'il est écrit sur le clavier (AZERTY : « & » pour la touche 1 de la rangée du haut).
     let layout = null;
-    if (window.top === window) Promise.resolve().then(() => navigator.keyboard?.getLayoutMap?.()).then((map) => { if (!map) return; layout = map; listeners.forEach((listener) => listener()); if (panel && !panel.hidden) render(); }).catch(() => {});
+    navigator.keyboard?.getLayoutMap?.().then((map) => { layout = map; listeners.forEach((listener) => listener()); if (panel && !panel.hidden) render(); }).catch(() => {});
     const FALLBACK = { Digit1: "&", Digit2: "é", Digit3: "\"", Digit4: "'", Digit5: "(", Digit6: "-", Digit7: "è", Digit8: "_", Digit9: "ç", Digit0: "à" };
     const NAMES = { Minus: ")", Equal: "=", BracketLeft: "^", BracketRight: "$", Semicolon: "m", Quote: "ù", Backslash: "*", Comma: ";", Period: ":", Slash: "!", IntlBackslash: "<", Backquote: "²", Insert: "Inser", Delete: "Suppr", Home: "Début", End: "Fin", PageUp: "Pg ↑", PageDown: "Pg ↓", NumpadAdd: "+", NumpadSubtract: "−", NumpadMultiply: "×", NumpadDivide: "÷", NumpadDecimal: "." };
     const cap = (code) => {
@@ -1325,7 +1181,7 @@
       $(".app-keys-add", panel).addEventListener("click", () => listen("new"));
       $(".app-keys-listen .monde-button", panel).addEventListener("click", () => listen(null));
       const fixed = $(".app-keys-fixed", panel);
-      for (const [keys, what] of [[["←", "→"], "marcher"], [["↑"], "sauter"], [["↓"], "agir"], [["Maj"], "courir"], [["E"], "la roue"], [["Entrée"], "parler"], [["M"], "le plan"], [["H"], "l'aide"], [[modifier + " K"], "la palette"]]) {
+      for (const [keys, what] of [[["←", "→"], "marcher"], [["↑"], "sauter"], [["↓"], "agir"], [["Maj"], "courir"], [["E"], "la roue"], [["Entrée"], "parler"], [["M"], "le plan"], [["H"], "l'aide"], [["Ctrl K"], "la palette"]]) {
         const chip = make("span", "app-keys-chip");
         for (const key of keys) chip.append(make("kbd", "", key));
         chip.append(make("small", "", what));
@@ -1481,7 +1337,7 @@
     const list = make("ul", "app-palette-list");
     list.setAttribute("role", "listbox");
     const foot = make("p", "app-palette-foot");
-    foot.innerHTML = "<span><kbd>↑</kbd><kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> lancer</span><span><kbd>" + modifier + " K</kbd> ouvrir / fermer</span>";
+    foot.innerHTML = "<span><kbd>↑</kbd><kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> lancer</span><span><kbd>Ctrl K</kbd> ouvrir / fermer</span>";
     card.append(field, list, foot);
     box.append(card);
     document.body.append(box);

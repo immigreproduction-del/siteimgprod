@@ -701,7 +701,7 @@
     return keys;
   }
 
-  function useSpot(person, spot, t, crowd = []) {
+  function useSpot(person, spot, t) {
     const x = person.body.x / K;
     const y = laneOf(person.body) / K;
     const head = y - topOf(person) * depthAt(x, y) / K - 30;
@@ -713,12 +713,9 @@
         if (boss?.seated && !boss.asleep) say("sherif-pnj", 408, 520, pick(window.WorldMaps.noel(["Qui touche à ma grille ?", "C'est pas une porte de saloon.", "Tu entres, tu restes. C'est le principe."], ["Qui touche à ma grille ? Elle a une guirlande.", "C'est pas une porte de saloon. Ni une cheminée.", "Tu entres, tu restes. Même pour le réveillon."]), person, t), t, { dur: 2.2 });
         return;
       case "lettres":
-        window.KafRecits?.cue("sherif", "lettre", person);
         openPaper(person, LETTERS, 0);
         return;
       case "avis":
-        window.KafRecits?.cue("sherif", "portrait", person,
-          crowd.find(p => p !== person && p.player && p.body.aisle && inCellLane(p.body.x / K, laneOf(p.body) / K)));
         openPaper(person, POSTERS, spot.page);
         return;
       case "barreaux":
@@ -733,9 +730,7 @@
       case "coffret":
         sfx("toctoc", 590, 640, 0.7);
         fx.coffre += 1;
-        say(key, x, head, window.WorldMaps.desktop && crowd.filter((p) => Math.abs(p.body.x / K - x) < 120 && Math.abs(p.body.y / K - person.body.y / K) < 110).length > 1
-          ? "La commission d'enquête a trouvé une botte. Toujours une seule."
-          : ["Pièces à conviction : une seringue, un dentier, une kafetière.", "Une carte à jouer. Un cinquième as.", "Une gourde de moonshine. Scellée. Enfin, ouverte.", "Une botte. Une seule. Affaire en cours."][fx.coffre % 4], t, { dur: 2.6 });
+        say(key, x, head, ["Pièces à conviction : une seringue, un dentier, une kafetière.", "Une carte à jouer. Un cinquième as.", "Une gourde de moonshine. Scellée. Enfin, ouverte.", "Une botte. Une seule. Affaire en cours."][fx.coffre % 4], t, { dur: 2.6 });
         return;
       case "manteau":
         sfx("thunk", 1890, 560, 0.3);
@@ -814,7 +809,7 @@
       }
       if (up && !upHeld.get(person.id) && !body.hop) {
         const spot = spotAt(body);
-        if (spot) useSpot(person, spot, t, crowd);
+        if (spot) useSpot(person, spot, t);
       }
       upHeld.set(person.id, up);
       if (down && !downHeld.get(person.id) && body.aisle && !body.hop) {

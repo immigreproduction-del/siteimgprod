@@ -907,20 +907,6 @@
 
   // La console : les VU-mètres (la musique, la voix, le larsen), les LED qui courent, et ce qui s'affole
   // quand on lui marche dessus.
-  // Enveloppe commune aux deux voies. Les graves sollicitent surtout le
-  // caisson, les aigus les tweeters. Les pads reprennent la même attaque.
-  let padAt = -Infinity;
-  function instrumentLevel(t, high=false) {
-    if (!Maps.desktop || window.kafMotionReduced) return 0;
-    let peak = Math.max(0, 1 - (t-padAt)*3.5) * (high ? .6 : 1);
-    for(let i=pianoGlow.length-1;i>=0;i--){
-      const n=pianoGlow[i], age=t-n.at;
-      if(age>.38)break;
-      const treble=(n.midi-48)/36;
-      peak=Math.max(peak,(1-age/.38)*(.35+.65*(high?treble:1-treble)));
-    }
-    return clamp(peak,0,1);
-  }
   function consoleLights(c, t) {
     const vocal = singing(t) ? 0.5 + 0.45 * wiggle(t * 1.6, 9) : 0;
     const larsen = t - larsenAt < 1.4;
@@ -928,7 +914,7 @@
     METERS.forEach(([x1, x2], i) => {
       let level = 0.06 + 0.06 * wiggle(t, i);
       if (music()) level = 0.3 + 0.45 * punch(t + i * 0.03) * (0.6 + 0.4 * wiggle(t, i));
-      level = Math.max(level, vocal * (i % 2 ? 0.9 : 1), instrumentLevel(t, i%2));
+      level = Math.max(level, vocal * (i % 2 ? 0.9 : 1));
       if (larsen || stomp) level = 0.95;
       c.fillStyle = "#14100c";
       c.fillRect(x1, 600, x2 - x1, 10);
@@ -956,8 +942,8 @@
       const hit = Math.max(0, 1 - since(`cone${i}`, t) * 3);
       const beat = music() ? punch(t) * 0.07 : 0;
       const boom = Math.max(0, 1 - (t - boomAt) * 2.5) * 0.12;
-      pump(c, picked?.woofers[i], Math.max(beat, hit * 0.14, boom, instrumentLevel(t)*.14));
-      pump(c, picked?.tweeters[i], Math.max(beat * 0.6, hit * 0.1, instrumentLevel(t,true)*.12));
+      pump(c, picked?.woofers[i], Math.max(beat, hit * 0.14, boom));
+      pump(c, picked?.tweeters[i], Math.max(beat * 0.6, hit * 0.1));
     });
   }
 
@@ -966,7 +952,7 @@
     const age = t - boomAt;
     const hit = age < 0.9 ? Math.exp(-age * 5) * Math.abs(Math.cos(age * 30)) * 0.2 : 0;
     const beat = music() ? punch(t) * 0.05 : 0.008 * Math.sin(t * 2);
-    pump(c, picked?.sub, Math.max(hit, beat, instrumentLevel(t)*.16));
+    pump(c, picked?.sub, Math.max(hit, beat));
     if (age < 0.7) {
       c.save();
       c.globalAlpha = Math.min(1, (0.7 - age) * 3);
@@ -1014,12 +1000,7 @@
 
   // Les pads : chacun s'allume quand il sonne ; sinon, une petite démo sur le rythme.
   const padHit = new Map();
-  function hitPad(index, t, person) {
-    padHit.set(index, t);
-    if (!Maps.desktop) return;
-    padAt=t;
-    window.KafRecits?.cue("studio","pad",person,index);
-  }
+  const hitPad = (index, t) => padHit.set(index, t);
   function pads(c, t) {
     c.save();
     c.globalCompositeOperation = "screen";
@@ -1318,7 +1299,7 @@
     const pattern = PATTERNS[Math.floor(luck(person, t, 3) * PATTERNS.length)];
     pattern.forEach((pad, i) => later(t + i * BEAT / 2, () => {
       sfx("pad", 1410, 640, 0.8, (pad + 0.5) / 8);
-      hitPad(pad % 5 + 5 * (i % 3), t + i * BEAT / 2, person);
+      hitPad(pad % 5 + 5 * (i % 3), t + i * BEAT / 2);
     }));
   }
 
@@ -1546,12 +1527,10 @@
     if (key[0] === "k") {
       const index = keyIndex(x);
       keyDown.set(index, t);
-      window.WorldMotion?.cue?.(Maps.studio, "note", { x: P(x), y: P(KEYS.y) }, person);
       sfx("key", x, KEYS.y, 0.6, index / KEYS.count);
     } else if (key[0] === "p") {
       const col = padIndex(x);
-      hitPad(col + 5, t, person);
-      window.WorldMotion?.cue?.(Maps.studio, "note", { x: P(x), y: P(PADS.y) }, person);
+      hitPad(col + 5, t);
       sfx("pad", x, PADS.y, 0.6, (col + 0.5) / 8);
     } else {
       kick(`deck${body.ground === DECKS[0].top ? 0 : 1}`, t);
@@ -1567,13 +1546,9 @@
   const atStool = (body) => body?.sit && body.ground === STOOL;
   const pianoOnline = () => document.getElementById("mondeStatus")?.dataset.status === "online";
   const pianoTimers = new Set();
-  // Le petit visualiseur suit les notes réellement entendues, y compris celles reçues du réseau.
-  const pianoGlow = [];
   let pianoBatch = null;
 
-  function soundPiano(midi, person) {
-    window.KafRecits?.cue("studio", "piano", person, midi);
-    window.WorldMotion?.cue?.(Maps.studio, "note", { x: P(PIANO_X), y: P(KEYS.y) }, person);
+  function soundPiano(midi) {
     const index = Math.round((midi - 48) * (KEYS.count - 1) / 36);
     keyDown.set(index, lastT);
     window.WorldSound?.studioPiano?.(midi, P(PIANO_X), P(KEYS.y));
@@ -1581,7 +1556,7 @@
 
   function playPiano(person, midi) {
     if (!atStool(person.body) || !pianoPitch(midi)) return;
-    soundPiano(midi, person);
+    soundPiano(midi);
     if (!pianoOnline()) return;
     const now = performance.now();
     if (!pianoBatch) {
@@ -1611,7 +1586,7 @@
       const delay = lead + offset;
       const timer = setTimeout(() => {
         pianoTimers.delete(timer);
-        if (performance.now() - ready - delay < 350 && !person.vanish && !window.WorldChat?.isMuted?.(person.id)) soundPiano(midi, person);
+        if (performance.now() - ready - delay < 350 && !person.vanish && !window.WorldChat?.isMuted?.(person.id)) soundPiano(midi);
       }, delay);
       pianoTimers.add(timer);
     }
@@ -1623,7 +1598,6 @@
     pianoBatch = null;
     for (const timer of pianoTimers) clearTimeout(timer);
     pianoTimers.clear();
-    pianoGlow.length=0;padAt=-Infinity;
   }
 
   const seen = new WeakMap();
@@ -2113,10 +2087,6 @@
 
   Maps.define({
     id: "studio",
-    scenePianist: atStool,
-    scenePad(index) {
-      return [P(PADS.x+(index%PADS.cols+.5)*PADS.cw),P(PADS.y+(Math.floor(index/PADS.cols)+.5)*PADS.ch)];
-    },
     name: "Le studio Immigré",
     indoor: true,
     spawn: SPAWN,

@@ -417,11 +417,6 @@
     // Tout le monde ici est prêt : on part tout de suite, le temps d'un compte à rebours.
     if (crowd.every((person) => next.p.includes(tag(person.id)))) next.go = Math.min(next.go, Math.max(next.f, now + QUIZ.ready * 1000));
     share("quiz", next, me, t);
-    if (Maps.desktop && crowd.filter((p) => Math.abs(p.body.x - BUZZER.x) < P(150)).length > 1 && !quiz.heard.has(`desk-ready-${next.g}`)) {
-      quiz.heard.add(`desk-ready-${next.g}`);
-      say("Le public est prêt aussi !", "thumbs", performance.now() / 1000, 2.4);
-      show.flash = { color: "#ffd23e", until: performance.now() / 1000 + 0.8 };
-    }
   }
 
   // Le pupitre sous mes pieds (ou juste en dessous, si je saute sur place).
@@ -437,15 +432,6 @@
     quiz.me = me;
     for (const person of crowd) quiz.names.set(tag(person.id), person.name || "?");
     const phase = phaseAt(t);
-    if (Maps.desktop && phase.kind === "ask" && phase.k > 3 && phase.left > 7 && quiz.game) {
-      const active = crowd.filter((p) => quiz.game.p.includes(tag(p.id))).map((p) => podiumUnder(p.body)).filter((i) => i >= 0);
-      const key = `desk-podium-${quiz.game.g}-${phase.i}`;
-      if (new Set(active).size > 1 && !quiz.heard.has(key)) {
-        quiz.heard.add(key);
-        say("Les pupitres se consultent…", "think", now, 2.2);
-        show.flash = { color: "#7de8ff", until: now + 0.7 };
-      }
-    }
     if (me) {
       const body = me.body;
       if (body.ground === buzzer && show.lastLand !== null && body.landed !== show.lastLand) join(me, crowd, t);
@@ -669,12 +655,6 @@
     tick(t, now, crowd);
     const phase = phaseAt(t);
     gameMusic(now, phase);
-    if(window.KafRecits){
-      // Ne transmettre au décor les choix qu'après leur révélation à l'écran.
-      const shown=phase.kind==="reveal"&&phase.k>=QUIZ.show;
-      const votes=shown ? quiz.game.p.map((id,i)=>quiz.answers[i]?.[phase.i]).filter(v=>Number.isInteger(v)&&v>=0&&v<4) : [];
-      window.KafRecits.cue("plateau","regie",null,{left:phase.kind==="lobby"?phase.left:null,votes});
-    }
     screen(ctx, t, now, phase);
     onAir(ctx, t, now);
     audience(ctx, t, now, crowd);

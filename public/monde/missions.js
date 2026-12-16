@@ -212,14 +212,6 @@
     if (!isOpen()) return;
     const body = $("#mondeMissionsBody");
     const foot = $("#mondeMissionsFoot");
-    const sum = $(".monde-missions-sum");
-    if (sum) {
-      sum.hidden = state.status !== "ready";
-      if (!sum.hidden) {
-        const label = state.missions.length === 1 ? "mission du jour" : "missions du jour";
-        sum.textContent = `${state.missions.length} ${label} · ${state.reward} KP par mission`;
-      }
-    }
     body.replaceChildren();
     if (state.status !== "ready") {
       const note = document.createElement("p");
@@ -256,11 +248,6 @@
         fill.style.width = `${Math.round((m.done ? 1 : value / m.goal) * 100)}%`;
         const count = document.createElement("small");
         count.textContent = `${amount(m, m.done ? m.goal : value)} / ${amount(m, m.goal)}${m.kind === "walk" ? " pas" : ""}`;
-        bar.setAttribute("role", "progressbar");
-        bar.setAttribute("aria-label", m.label);
-        bar.setAttribute("aria-valuemax", String(m.goal));
-        bar.setAttribute("aria-valuenow", String(m.done ? m.goal : value));
-        bar.setAttribute("aria-valuetext", count.textContent);
         bar.append(fill);
         card.append(bar, count);
       } else if (state.claiming.has(m.id)) {
@@ -272,7 +259,7 @@
     }
     const done = state.missions.filter((m) => m.done).length;
     foot.textContent = state.bonusDone ? `Bonus de ${state.bonus} KP gagné. Nouvelles missions dans ${untilMidnight()}.`
-      : `${done}/${state.missions.length} · termine le tableau pour gagner ${state.bonus} KP de bonus. Nouvelles missions dans ${untilMidnight()}.`;
+      : `${done}/3 · les trois rapportent ${state.bonus} KP de bonus. Nouvelles missions dans ${untilMidnight()}.`;
   }
 
   function show() {

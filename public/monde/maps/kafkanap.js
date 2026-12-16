@@ -193,18 +193,10 @@
   // gauche) puis claque : « Action ! ».
   const CLAP = { x: 795, y: 126, w: 170, h: 28, hinge: [799, 154] };
   const clap = { at: -99, sounded: true };
-  const clapper = { id: null, at: -99 };
-  const cushionPuffs = [];
-  let retakeAt = -99;
-  let coupleWasHere = false;
-  let coupleAt = -99;
 
-  function clapIt(t, person) {
-    if (person && clapper.id !== person.id && t - clapper.at >= 0 && t - clapper.at < 2.2) retakeAt = t;
-    if (person) Object.assign(clapper, { id: person.id, at: t });
+  function clapIt(t) {
     if (t - clap.at < 0.8) return;
     clap.at = t;
-    window.KafRecits?.cue("kafkanap","clap",person);
     clap.sounded = false;
   }
 
@@ -343,16 +335,9 @@
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     watch(crowd, {
-      land: (person, ground) => { if (ground === clapSeat) clapIt(t, person); },
-      bounce: (person) => {
-        const { x, y } = person.body;
-        if ((x >= 140 && x <= 285 && y >= 380 && y <= 450) || (x >= 780 && x <= 1080 && y >= 330 && y <= 420)) {
-          cushionPuffs.push({ x, y, at: t, seed: String(person.id || "sofa").length * 0.71 });
-          if (cushionPuffs.length > 10) cushionPuffs.shift();
-        }
-      },
+      land: (person, ground) => { if (ground === clapSeat) clapIt(t); },
       sit: (person, ground) => {
-        if (ground === clapSeat) clapIt(t, person);
+        if (ground === clapSeat) clapIt(t);
         else if (lampSeats.includes(ground)) toggleLamp(t);
       },
     });

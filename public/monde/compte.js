@@ -12,21 +12,6 @@
   const ENDPOINT = "/api/monde-save";
   let linked = false;
   let sent = "";
-  let owner = "", sentBook = "";
-  let bookState = "local";
-  function report(state) {
-    if (state === bookState) return;
-    bookState = state;
-    window.WorldCarnet?.refreshSave?.();
-  }
-  function bookStatus(id) {
-    if (!owner || String(id) !== owner) return "local";
-    if (bookState === "failed") return "failed";
-    try {
-      if (JSON.stringify(window.KafCarnetCompte.snapshot(owner).bits) !== sentBook) return "pending";
-    } catch { return "local"; }
-    return bookState;
-  }
 
   const get = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const set = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
@@ -61,42 +46,13 @@
     if (!linked) return;
     const data = snapshot();
     const text = JSON.stringify(data);
-    const payload = {};
-    let bookText = "";
-    if (owner) {
-      try {
-        const carnet = window.KafCarnetCompte.snapshot(owner);
-        bookText = JSON.stringify(carnet.bits);
-        if (bookText !== sentBook) payload.carnet = carnet;
-      } catch {} // Le personnage garde sa sauvegarde si le stockage local est indisponible.
-    }
-    if (text !== sent) {
-      payload.data = data;
-      payload.at = Date.now();
-      sent = text;
-      set(AT_KEY, String(payload.at));
-    }
-    if (!payload.data && !payload.carnet) return;
-    if (payload.carnet) {
-      sentBook = bookText;
-      report("pending");
-    }
-    const body = JSON.stringify(payload);
-    // Pour le carnet, attendre la réponse même après une réduction de fenêtre.
-    // Un beacon accepté dans la file ne prouve pas que le compte a été mis à jour.
-    if (leaving && !payload.carnet && navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: "application/json" }))) return;
-    const retry = () => {
-      if (payload.data && sent === text) sent = "";
-      if (payload.carnet && sentBook === bookText) {
-        sentBook = "";
-        report("failed");
-      }
-    };
-    fetch(ENDPOINT, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body, keepalive: leaving })
-      .then(response => {
-        if (!response.ok) retry();
-        else if (payload.carnet && sentBook === bookText) report("saved");
-      }, retry);
+    if (text === sent) return;
+    sent = text;
+    const at = Date.now();
+    set(AT_KEY, String(at));
+    const body = JSON.stringify({ at, data });
+    if (leaving && navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: "application/json" }))) return;
+    fetch(ENDPOINT, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body, keepalive: leaving }).catch(() => { sent = ""; });
   }
 
   // En arrivant : au plus 2,5 s d'attente, puis on joue avec ce qu'on a.
@@ -104,22 +60,11 @@
     try {
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), 2500);
-      const headers = { Accept: "application/json" };
-      if (window.KafCarnetCompte) headers["X-Kaf-Carnet"] = "1";
-      const response = await fetch(ENDPOINT, { credentials: "same-origin", headers, signal: stop.signal });
+      const response = await fetch(ENDPOINT, { credentials: "same-origin", headers: { Accept: "application/json" }, signal: stop.signal });
       clearTimeout(timer);
       if (!response.ok) return;
       const save = await response.json();
       linked = true;
-      if (save.carnet && window.KafCarnetCompte) {
-        try {
-          if (window.KafCarnetCompte.restore(save.carnet)) {
-            owner = save.carnet.owner;
-            sentBook = JSON.stringify(save.carnet.bits);
-            report("saved");
-          }
-        } catch {}
-      }
       if (save.data && save.at > (Number(get(AT_KEY)) || 0)) {
         adopt(save);
         // Ce qui ne vient que de cet appareil (ou l'apparence qu'il garde) repart aussitôt vers le compte.
@@ -133,5 +78,5 @@
     } catch {}
   }
 
-  window.WorldCompte = { sync, push, bookStatus };
+  window.WorldCompte = { sync, push };
 })();

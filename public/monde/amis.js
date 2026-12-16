@@ -265,13 +265,7 @@
   function avatar(person) {
     const box = document.createElement("span");
     box.className = "monde-friend-avatar";
-    box.setAttribute("aria-hidden", "true");
-    if (document.documentElement.classList.contains("kafapp") && window.WorldLook?.portraitOf) {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 96;
-      if (window.WorldLook.portraitOf(canvas, person.id, 0)) { box.append(canvas); return box; }
-    }
-    const letter = () => { box.textContent = Array.from((person.name || "?").trim())[0]?.toUpperCase() || "?"; };
+    const letter = () => { box.textContent = (person.name || "?").charAt(0).toUpperCase(); };
     if (person.avatar) {
       const image = document.createElement("img");
       image.src = person.avatar;
@@ -308,9 +302,8 @@
     return item;
   }
 
-  function section(title, items, group) {
+  function section(title, items) {
     const box = document.createElement("section");
-    box.dataset.group = group;
     const heading = document.createElement("h3");
     heading.textContent = title;
     const list = document.createElement("ul");
@@ -327,7 +320,7 @@
       parts.push(section("Demandes reçues", [...state.asks].map(([id, name]) => row({ id, name, avatar: options.people().get(id)?.avatar }, "Demande reçue", [
         button("Accepter", `Accepter ${name}`, () => accept(id), "is-yes"),
         button("✕", `Refuser ${name}`, () => drop(id)),
-      ])), "incoming"));
+      ]))));
     }
     const known = new Map(state.list.map((friend) => [friend.id, friend]));
     const friends = [...state.friends].map((id) => known.get(id) || { id, name: nameOf(id), avatar: "", map: "", unknown: true });
@@ -355,15 +348,15 @@
     };
     const on = friends.filter((friend) => friend.map);
     const off = friends.filter((friend) => !friend.map);
-    if (on.length) parts.push(section(`En ligne (${on.length})`, on.map(line), "online"));
-    if (off.length) parts.push(section(`Hors ligne (${off.length})`, off.map(line), "offline"));
+    if (on.length) parts.push(section(`En ligne (${on.length})`, on.map(line)));
+    if (off.length) parts.push(section(`Hors ligne (${off.length})`, off.map(line)));
     const sum = $("#mondeFriendsSum");
     sum.hidden = !friends.length;
     sum.replaceChildren(...(friends.length ? [Object.assign(document.createElement("b"), { textContent: `${on.length} en ligne` }), ` sur ${friends.length} ami${friends.length > 1 ? "s" : ""}`] : []));
     if (state.sent.size) {
       parts.push(section("Demandes envoyées", [...state.sent].map((id) => row({ id, name: nameOf(id), avatar: options.people().get(id)?.avatar }, "En attente", [
         button("Annuler", `Annuler la demande à ${nameOf(id)}`, () => drop(id)),
-      ])), "outgoing"));
+      ]))));
     }
     if (!parts.length) {
       const empty = document.createElement("p");
@@ -429,7 +422,7 @@
       if (event.key === "Escape" && state.target && !event.target.value) { event.stopPropagation(); stopWhisper(); }
     });
     document.addEventListener("pointerdown", (event) => {
-      if (isOpen() && !panel().classList.contains("km-pinned") && !panel().contains(event.target) && !$("#mondeFriendsOpen").contains(event.target)) close();
+      if (isOpen() && !panel().contains(event.target) && !$("#mondeFriendsOpen").contains(event.target)) close();
     });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
   }

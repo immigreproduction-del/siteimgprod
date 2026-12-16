@@ -453,23 +453,12 @@
 
   const BOARD = { x: 644, y: 432, foot: 460, half: 46 };
   let clearedAt = -99;
-  const boardDiggers = new Map();
-  let boardDuoAt = -99;
   const BOARD_LINES = ["Armadillo, par là.", "Il était sous le sable.", "Tout droit, contre le vent.", "Le vent le r'couvrira.", "Le Far West, c'est à droite."];
   function useBoard(person, t) {
     clearedAt = t;
     sfx("crunch", BOARD.x, 0.4);
     puff(BOARD.x, BOARD.foot - 4, 16, { spread: 120, up: 120, area: 40, size: 1.8 });
     note("board", BOARD.x, BOARD.y - 70, pick(BOARD_LINES, t * 3.1 + person.body.x), t);
-    if (window.WorldMaps.desktop) {
-      const prior = [...boardDiggers.values()].find((hit) => hit.id !== person.id && t - hit.at < 2.5);
-      boardDiggers.set(person.id, { id: person.id, at: t });
-      for (const [id, hit] of boardDiggers) if (t - hit.at > 4) boardDiggers.delete(id);
-      if (prior && t - boardDuoAt > 6) {
-        boardDuoAt = t;
-        note("board-duo", BOARD.x, BOARD.y - 98, "À deux, le panneau re-disparaît !", t, { dur: 3 });
-      }
-    }
   }
   function boardFx(ctx, t) {
     // Une fois dégagé, le pied du panneau se voit… puis le vent le réensable (8 s au calme, plus vite en rafale).
@@ -504,7 +493,6 @@
 
   const seen = new WeakMap();
   const leaning = new Set();
-  const gustGagAt = new WeakMap();
   function uses(t, crowd) {
     for (const person of crowd) {
       const b = person.body;
@@ -516,10 +504,6 @@
       seen.set(person, { down, landed: b.landed });
       // Penché face au vent : la tête vers la droite, d'où il vient, un peu plus en avançant contre lui.
       const s = strength(b.x, b.y - 10, t);
-      if (window.WorldMaps.desktop && b.ground && Math.abs(b.vx) > 160 && gustAt(b.x, t) > 0.72 && Math.abs(b.vx) * Math.sign(b.vx) * Math.sign(wind(b.x, b.y - 10, t)) < 0 && t - (gustGagAt.get(person) ?? -99) > 12) {
-        gustGagAt.set(person, t);
-        note(`gust-${person.id}`, b.x, b.y - 88, "Le vent vote contre.", t, { dur: 2.2, color: "#8e541e" });
-      }
       const lean = b.swim || b.sit || b.climb ? 0 : (0.06 + 0.22 * s) * (b.ground ? 1 : 0.6) * (Math.sign(b.vx) > 0 ? 1.25 : 1);
       leaning.add(person);
       person.windLean = (person.windLean || 0) + (lean + Math.sin(t * 9 + b.x) * 0.02 * s - (person.windLean || 0)) * 0.15;
@@ -725,7 +709,6 @@
 
   Maps.define({
     id: "sahara",
-    sceneFloor: groundY,
     name: "Le Sahara",
     art: { decor: "/assets/monde/sahara/sahara.webp?v=1" },
     spawn: { x: 60, y: groundY(60) - 2 },

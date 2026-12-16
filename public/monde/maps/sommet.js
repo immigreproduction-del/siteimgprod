@@ -1562,7 +1562,6 @@
       sayIt(lineFor("flag", person));
     } else if (kind === "scope") {
       fx.scope = t;
-      window.KafRecits?.cue("sommet", "vue", person);
       sfx("creak", 516, 240, 0.4);
       if (person.isMe) {
         if (look && !look.end) sfx("pop", 516, 240, 0.3);

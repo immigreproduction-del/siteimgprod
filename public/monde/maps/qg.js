@@ -171,40 +171,23 @@
   function useAt(body) {
     const x = body.x;
     if (body.ground === floor) {
-      if (x >= 98 && x <= 176) return (t, p, mine) => {
-        window.KafRecits?.cue("qg","lampe",p);
-        if(mine)setProp("lampL", !state.lampL, true);
-      };
-      if (x >= 392 && x <= 530) return (t, p, mine, crowd = []) => {
+      if (x >= 98 && x <= 176) return (t, p, mine) => mine && setProp("lampL", !state.lampL, true);
+      if (x >= 392 && x <= 530) return (t, p) => {
         const i = x < 462 ? 0 : 1;
         swing(`photo${i}`, t);
         sfx("papier", PHOTOS[i].pin[0], PHOTOS[i].pin[1], 0.4);
         notes.say("photo", PHOTOS[i].pin[0], PHOTOS[i].y - 12, PHOTO_LINES[i][seeded(p, 3)], t, { dur: 2.6 });
-        if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x - PHOTOS[i].pin[0]) < 115).length > 1) {
-          swing(`photo${1 - i}`, t);
-          notes.say("photo-group", 458, 275, "Photo de groupe… personne ne regarde l'objectif.", t, { dur: 2.4 });
-        }
       };
-      if (x >= 534 && x <= 600) return (t, p, mine) => {
-        window.KafRecits?.cue("qg","rideau",p);
-        if(mine)setProp("curtain", !state.curtain, true);
-      };
-      if (x >= 787 && x <= 917) return (t, p, mine, crowd = []) => {
+      if (x >= 534 && x <= 600) return (t, p, mine) => mine && setProp("curtain", !state.curtain, true);
+      if (x >= 787 && x <= 917) return (t, p) => {
         swing("crate", t);
         sfx("clink", 852, 530, 0.5);
         notes.say("crate", 852, 470, FINDS[seeded(p, FINDS.length)], t, { dur: 2.8 });
-        if (window.WorldMaps.desktop && crowd.filter((q) => Math.abs(q.body.x - 852) < 120).length > 1) {
-          notes.say("crate-team", 852, 438, "À plusieurs, on trouve… la même chaussette.", t, { dur: 2.5 });
-          swing("blanket", t);
-        }
       };
       return null;
     }
     if (body.ground === loftPlug) return (t, p, mine) => mine && setProp("garland", !state.garland, true);
-    if (body.ground === stand && x >= 830 && x <= 912) return (t, p, mine) => {
-      window.KafRecits?.cue("qg", "lampe", p);
-      if (mine) setProp("lampR", !state.lampR, true);
-    };
+    if (body.ground === stand && x >= 830 && x <= 912) return (t, p, mine) => mine && setProp("lampR", !state.lampR, true);
     if (body.ground === booksL || body.ground === booksR) return (t, p) => {
       sfx("papier", x, body.y - 40, 0.5);
       notes.say(`book-${p.id}`, x, body.y - 96, BOOKS[seeded(p, BOOKS.length)], t, { dur: 3 });
@@ -298,7 +281,7 @@
         continue;
       }
       // ↓ debout sur un sol ou devant un objet.
-      if (now.down && !was.down && body.ground && !body.sit && !body.climb) useAt(body)?.(t, person, person.isMe, crowd);
+      if (now.down && !was.down && body.ground && !body.sit && !body.climb) useAt(body)?.(t, person, person.isMe);
       // On s'assoit.
       if (now.sit && !was.sit) {
         was.sitAt = t;
@@ -704,7 +687,6 @@
 
   Maps.define({
     id: "qg",
-    sceneLights: () => ({ curtain: state.curtain, lantern: state.lampR, left: state.lampL, bulbs: state.garland }),
     // Les persos à l'échelle de la pièce (un peu plus grands que dehors).
     depth: () => SIZE,
     name: "Le QG de la Kommu",

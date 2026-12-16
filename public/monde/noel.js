@@ -1019,12 +1019,5 @@
     options = given || {};
   }
 
-  // Lecture seule. La tournée utilise les mêmes arbres et le même jour que l'ouverture.
-  function tour() {
-    if (!on()) return [];
-    const seen = opened();
-    return Object.keys(TREES).filter(id => TREES[id].some(spot => !spot.decor))
-      .map(id => ({ id, opened: seen.includes(id) }));
-  }
-  window.WorldNoel = { GIFTS, build, on, back, light, lightInside, cactuses, repaintCactus, person, labelY, over, top, cast, welcome, answer, tour };
+  window.WorldNoel = { GIFTS, build, on, back, light, lightInside, cactuses, repaintCactus, person, labelY, over, top, cast, welcome, answer };
 })();

@@ -573,10 +573,7 @@
         if (person.isMe && askTune(t)) return;
         sfx("thunk", 240, 700, 0.3);
         if (person.isMe && asks === 3) say("pianiste", 262, 610, "Encore une, et je m'en vais.", t, { dur: 2.4 });
-        else {
-          const audience = window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - 262) < 190 && Math.abs(p.body.y / K - 700) < 170).length > 1;
-          say("pianiste", 262, 610, audience ? "Un public ! Jouez doucement, le piano est déjà vieux." : woken ? "Mmh… Quoi ? Oui. Un air." : pick(window.WorldMaps.noel(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], ["Un chant de Noël ? Comme tu veux.", "Je ne prends pas les demandes. Sauf à Noël.", "Douce nuit ? Je la connais presque.", "Ne tire pas sur le pianiste. C'est Noël."]), person, t), t, { dur: 2.4 });
-        }
+        else say("pianiste", 262, 610, woken ? "Mmh… Quoi ? Oui. Un air." : pick(window.WorldMaps.noel(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], ["Un chant de Noël ? Comme tu veux.", "Je ne prends pas les demandes. Sauf à Noël.", "Douce nuit ? Je la connais presque.", "Ne tire pas sur le pianiste. C'est Noël."]), person, t), t, { dur: 2.4 });
         return;
       }
       case "horloge": {
@@ -590,8 +587,7 @@
         if (pokerAsleep(t)) { say(key, x, head, pick(["Personne. Les cartes sont restées.", "La partie reprend demain. Sans toi."], person, t), t, { dur: 2.2 }); return; }
         fx.poker = t;
         sfx("jetons", 1700, 720, 0.7);
-        const tableCrowd = window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - 1700) < 230 && Math.abs(p.body.y / K - 720) < 170).length > 1;
-        say("poker", 1700, 560, tableCrowd ? "La table est pleine. Les poches, bientôt vides." : pick(window.WorldMaps.noel(["Tu paies pour voir ? Non. Tu paies.", "Assieds-toi. La chaise de droite est libre. Et chaude.", "Full aux Kafkalino. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes bottes, si."], ["Tu paies pour voir ? Non. Tu paies. Joyeux Noël.", "Assieds-toi. La chaise de droite est libre. Et décorée.", "Full aux Pères Noël. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes cadeaux, si."]), person, t), t, { dur: 2.6 });
+        say("poker", 1700, 560, pick(window.WorldMaps.noel(["Tu paies pour voir ? Non. Tu paies.", "Assieds-toi. La chaise de droite est libre. Et chaude.", "Full aux Kafkalino. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes bottes, si."], ["Tu paies pour voir ? Non. Tu paies. Joyeux Noël.", "Assieds-toi. La chaise de droite est libre. Et décorée.", "Full aux Pères Noël. Tu as perdu, de toute façon.", "Ton argent ne vaut rien, ici. Tes cadeaux, si."]), person, t), t, { dur: 2.6 });
         return;
       case "roue":
         fx.wheel = t;
@@ -828,12 +824,10 @@
     Object.assign(body, { sit: true, aisle: false, climb: false, hop: false, ground: stool, x, y, prevX: x, prevY: y, vx: 0, vy: 0, d: -1 });
     sfx("thunk", 268, 748, 0.3);
     playTune(song.n, t, song.left);
-    window.KafRecits?.cue("saloon", "piano", person, song.n);
   }
   function setSong(s, at, quiet) {
     if (!Number.isInteger(s?.n) || s.n < 0 || s.n >= 3 || !Number.isFinite(at)) return;
     const left = Number.isFinite(s.left) ? s.left : 0;
-    const changed = s.n !== song.n;
     if (left && left !== song.left && !quiet) pianistLeaves(left);
     song = { n: s.n, at, left };
   }
@@ -1794,12 +1788,6 @@
     const x = body.x;
     return SEATS.find((seat) => seat.place && x >= seat.x1 && x <= seat.x2 && Math.abs(body.y - seat.y1) < 8) || null;
   }
-  function sceneToastTable(left, right) {
-    const first = tableSeat(left)?.place;
-    const second = tableSeat(right)?.place;
-    if (!first || !second || Math.abs(first[0] - second[0]) > 173 || Math.abs(first[1] - second[1]) > 5) return null;
-    return { x: P((first[0] + second[0]) / 2), y: P((first[1] + second[1]) / 2) };
-  }
   function drinksOnTables(crowd, now) {
     for (const person of crowd) {
       const seat = tableSeat(person.body);
@@ -2277,7 +2265,6 @@
 
   Maps.define({
     id: "saloon",
-    sceneToastTable,
     name: "Le Saloon",
     indoor: true,
     art: {

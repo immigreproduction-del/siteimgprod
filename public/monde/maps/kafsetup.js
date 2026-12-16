@@ -629,12 +629,12 @@
       },
       sit: (person, surface) => {
         if (bulbSeats.includes(surface)) toggleBulb(t);
-        else if (surface === webcamSeat) {startLive(t);window.KafRecits?.cue("kafsetup","camera",person)}
+        else if (surface === webcamSeat) startLive(t);
         else if (statueSeats.includes(surface)) statueSpeaks(t);
         else if (padSeats.includes(surface)) rumble(t);
         else if (surface === mouseSeat) click(t);
         else if (surface === handleSeat) pressHandle(t);
-        else if (micSeats.includes(surface)) {testMic(t);window.KafRecits?.cue("kafsetup","micro",person)}
+        else if (micSeats.includes(surface)) testMic(t);
         else if (surface === discoSeat) startDisco(t);
         else if (surface === eldenSeat) findGrace(t);
         else if (surface === switchSeat) flipSwitch(t);
@@ -684,12 +684,6 @@
 
   Maps.define({
     id: "kafsetup",
-    sceneQuiet: () => meter.shown < 54 && meter.kick < 8,
-    sceneReply(t) {
-      A.sfx("psst", 360, 60);
-      notes.say("statue", 560, 72, window.WorldFete?.season() === "noel"
-        ? "… trois ! Et joyeux No… On a coupé ?" : "… trois ! À vous les stu… Vous m’entendez ?", t, { dur: 3.2 });
-    },
     name: "Le Kafsetup",
     indoor: true,
     art: { photo: "/assets/monde/appartakaf/kafsetup.webp?v=1" },

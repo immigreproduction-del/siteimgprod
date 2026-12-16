@@ -308,7 +308,7 @@
       ctx.fillStyle = "#ff5c8a"; ctx.fill(); ink(ctx, lw * 0.8);
       ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.35, 0, TAU); ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.fill();
     };
-    const sway = Math.sin(t * 2.2) * 0.06 + Math.sin(t * 9) * 0.12 * run - air * 0.35 + (s.wind || 0) * .23;
+    const sway = Math.sin(t * 2.2) * 0.06 + Math.sin(t * 9) * 0.12 * run - air * 0.35;
     // Une mèche dressée (crête, pics, épi) : une touffe effilée, son brin du milieu qui suit sa courbe, et un brin clair.
     const spike = (x, y, a, len, w, bend = 0, i = 0) => {
       const dx = Math.sin(a), dy = -Math.cos(a), nx = -dy, ny = dx;

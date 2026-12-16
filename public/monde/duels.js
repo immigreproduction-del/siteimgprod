@@ -7,7 +7,6 @@
   "use strict";
 
   const $ = (selector) => document.querySelector(selector);
-  const desktop = document.documentElement.classList.contains("kafapp");
   const GAME = { morpion: "Morpion", chifoumi: "Chifoumi" };
   const HANDS = { p: { label: "Pierre", icon: "✊" }, f: { label: "Feuille", icon: "✋" }, c: { label: "Ciseaux", icon: "✌️" } };
   const ASK_MS = 25 * 1000;     // sans réponse, le défi tombe
@@ -192,18 +191,7 @@
     clearTimeout(closeTimer);
     stop();
     mine = "";
-    const root = panel();
-    root.hidden = true;
-    delete root.dataset.folded;
-    delete root.dataset.duel;
-  }
-
-  function fold(root, folded) {
-    root.dataset.folded = String(folded);
-    const toggle = root.querySelector(".at-duel-toggle");
-    if (!toggle) return;
-    toggle.setAttribute("aria-expanded", String(!folded));
-    toggle.textContent = folded ? `Afficher · ${GAME[root.dataset.game]}` : "Réduire le défi";
+    panel().hidden = true;
   }
 
   // Le résultat, vu de mon côté.
@@ -317,19 +305,9 @@
       if (there && duel.win !== null && duel.win !== undefined && duel.why !== "parti") actions.append(button("Revanche", "monde-primary", () => challenge({ id: otherId(duel, side) }, duel.g)));
       actions.append(button("Fermer", "monde-button", close));
     }
-    const toggle = desktop ? root.querySelector(".at-duel-toggle") : null;
-    const keepingFocus = toggle && document.activeElement === toggle;
-    const folded = root.dataset.duel === duel.id && root.dataset.state === duel.st && root.dataset.folded === "true";
     root.dataset.state = duel.st;
     root.replaceChildren(title, status, ...(body.childElementCount ? [body] : []), actions);
-    if (toggle) {
-      root.dataset.duel = duel.id;
-      root.dataset.game = duel.g;
-      root.append(toggle);
-      fold(root, folded);
-    }
     root.hidden = false;
-    if (keepingFocus) toggle.focus({ preventScroll: true });
   }
 
   // ---------- Branchement ----------
@@ -344,16 +322,6 @@
     root.hidden = true;
     root.setAttribute("aria-label", "Défi");
     root.setAttribute("aria-live", "polite");
-    if (desktop) {
-      const toggle = button("", "monde-button at-duel-toggle", () => fold(root, root.dataset.folded !== "true"));
-      root.append(toggle);
-      document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || root.hidden || root.dataset.folded === "true") return;
-        const hasFocus = root.contains(document.activeElement);
-        fold(root, true);
-        if (hasFocus) toggle.focus({ preventScroll: true });
-      });
-    }
     $("#mondeStage").append(root);
   }
 

@@ -2094,10 +2094,8 @@
         say(key, b.x, y, lineFor("panneau", person, LINES), t, { dur: 2.6 });
         return;
       case "cascade": {
-        const seed = hash(`${person.id}|${Math.floor(t * 2)}`);
-        const x = clamp(b.x + ((seed % 400) / 10 - 20), 120, 225);
-        fx.icicles.push({ x, at: t, from: 360 + ((seed >>> 9) % 120) });
-        if (Maps.desktop) fx.cascadeTap = { x, at: t, seed };
+        const x = clamp(b.x + (Math.random() - 0.5) * 40, 120, 225);
+        fx.icicles.push({ x, at: t, from: 360 + Math.random() * 120 });
         say(key, b.x, y, lineFor("cascade", person, LINES), t + 0.5, { dur: 2.2 });
         return;
       }
@@ -3043,8 +3041,6 @@
 
   Maps.define({
     id: "lac",
-    sceneFishing: id => fishing.has(id),
-    sceneFirmin: firminAt,
     name: "Le Lac gelé",
     art: { decor: "/assets/monde/lac/lac.webp?v=1" },
     // Le bout du monde à gauche : le panneau. Rien ne passe (physics.js impose walls à chaque pas, à toute hauteur).

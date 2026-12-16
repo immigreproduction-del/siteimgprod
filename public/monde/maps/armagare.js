@@ -559,7 +559,7 @@
     where.set(CHIEF.id, { x: P(chief.x), y: P(chief.y), d: CHIEF.person.body.d, s: sizeAt(chief.y), whistle: tau >= T.whistle && tau < T.whistle + 1.4 });
     // Pendant l'arrêt : l'échange du tour, réplique après réplique (pas de dame, couchée : le chef se tait).
     if (lastTau !== null && tau >= lastTau && tau - lastTau < 1 && where.has("dame")) {
-      const lines = EXCHANGES.at(n % EXCHANGES.length);
+      const lines = EXCHANGES[n % EXCHANGES.length];
       lines.forEach(([who, text], i) => {
         const at = 148 + i * 3;
         if (lastTau < at && tau >= at) {
@@ -736,13 +736,11 @@
     switch (spot.id) {
       case "tableau": {
         kick("tableau", t);
-        window.KafRecits?.cue("armagare", "tableau", person);
         sfx("clac", 565, 560, 0.4);
         const left = nextDeparture(t, HOME) - t;
         const text = train?.to === "gare" && train.state === "quai" && train.phase < T.close ? "Le train est à quai. Il part à " + hhmm(train.departure) + ". Monte !"
           : `Prochain train pour la Gare Kafville : ${hhmm(nextDeparture(t, HOME))}. Dans ${inWords(left)}.`;
-        const readers = window.WorldMaps.desktop ? lastCrowd.filter((p) => Math.abs(p.body.x / K - 565) < 150 && Math.abs(p.body.y / K - 560) < 150).length : 0;
-        say(key, x, y, readers > 1 ? `${text} Vous êtes ${readers} à vérifier. Le train n'ira pas plus vite.` : text, t, { dur: 3 });
+        say(key, x, y, text, t, { dur: 3 });
         break;
       }
       case "lanterne1": case "lanterne2":
@@ -756,10 +754,7 @@
       case "fenetre":
         if (asleep("telegraphiste", t)) { tell("fenetreNuit"); break; }
         kick("morse", t);
-        window.KafRecits?.cue("armagare", "morse", person);
-        if (window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - x) < 110 && Math.abs(p.body.y / K - person.body.y / K) < 110).length > 1) {
-          say(key, x, y, "Deux témoins du morse. Aucun ne sait le lire.", t, { dur: 2.4 });
-        } else tell("fenetre");
+        tell("fenetre");
         break;
       case "caisses": kick("caisses", t); sfx("thunk", x, 700, 0.5); tell("caisses"); break;
       case "malle": kick("malle", t); sfx("thunk", x, 610, 0.5); tell("malle"); break;
@@ -771,8 +766,7 @@
       case "boire":
         kick("vanne", t);
         sfx("pour", 1899, 500, 0.8);
-        const queue = window.WorldMaps.desktop ? lastCrowd.filter((p) => Math.abs(p.body.x / K - 1899) < 140 && Math.abs(p.body.y / K - 500) < 150).length : 0;
-        say(key, x, y, queue > 1 ? "Un tonneau, plusieurs buveurs. Le bec ne connaît pas les tours." : person.isMe ? spoutDrink() : "L'eau tombe du bec.", t + 0.8, { dur: 2.6 });
+        say(key, x, y, person.isMe ? spoutDrink() : "L'eau tombe du bec.", t + 0.8, { dur: 2.6 });
         break;
       case "vanne":
         kick("vanne", t);
@@ -3102,14 +3096,6 @@
 
   Maps.define({
     id: "armagare",
-    sceneTrain(t) {
-      const { phase } = LINE.visit("armagare", t);
-      return {
-        approaching: !asleep("telegraphiste", t) && phase >= T.announce && phase < T.stop,
-        release: clamp((phase - T.announce) / (T.arrive - T.announce), 0, 1),
-        departed: phase >= 0 && phase < T.announce,
-      };
-    },
     trainDoor,
     name: "Gare d'Armadillo",
     art: {

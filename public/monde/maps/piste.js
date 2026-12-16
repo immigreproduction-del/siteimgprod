@@ -2870,7 +2870,6 @@
       if (!was) continue;
       // Décollage d'une bosse, atterrissage en glisse.
       if (now.lip !== was.lip) sfx("whoosh", b.x, b.y, 0.25);
-      if (now.lip !== was.lip && b.gear) window.KafRecits?.cue("piste", "envol", person);
       if (now.landed !== was.landed && b.gear && b.ground?.glide && Math.abs(b.landSpeed || 0) > 300 && t - (b.crash ?? -9) > 0.2) {
         spray(b.x, b.y, Math.sign(b.vx) || 1, Math.min(1.2, Math.abs(b.landSpeed) / 900), 14);
         sfx("land", b.x, b.y, 0.6);
@@ -3520,7 +3519,6 @@
 
   Maps.define({
     id: "piste",
-    sceneFloor: groundAt,
     steps: (b) => (SNOWY.has(b.ground) && !b.rolling ? "snow" : null),
     name: "Les Pistes",
     art: { decor: "/assets/monde/piste/piste.webp?v=1" },

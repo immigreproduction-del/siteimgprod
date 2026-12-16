@@ -1314,7 +1314,7 @@
 
   // ---------- Ce qui réagit (horodaté sur l'heure commune) ----------
 
-  const fx = { ball: null, photo: null, cases: null, ticket: null, paper: null, clockKnob: -99 };
+  const fx = { ball: null, photo: null, cases: null, ticket: null, paper: null };
   const used = new Map();      // dernière fois que chacun s'est servi de chaque chose (anti-rafale)
   const once = (person, id, t, gap = 1.2) => {
     const key = `${person.id}-${id}`;
@@ -1563,7 +1563,6 @@
         say(key, x, y, pick(["Ça grésille.", "La lampe cligne. Elle te reconnaît.", "Bzz."], person, t), t, { dur: 2 });
         break;
       case "cloche":
-        window.KafRecits?.cue("gare","cloche",person);
         ring(t);
         say(key, x, y, pick(["DONG.", "Tout le quai t'a entendu.", "La cloche, c'est pour les trains. Noté."], person, t), t, { dur: 2.2 });
         break;
@@ -1651,11 +1650,7 @@
 
   function landOn(person, ground, t) {
     const x = person.body.x / K;
-    if (ground === BELL) {window.KafRecits?.cue("gare","cloche",person);ring(t)}
-    else if (ground === KNOB && Maps.desktop) {
-      fx.clockKnob = t;
-      say(`clock-knob-${person.id}`, x, lineAbove(person), "L'heure exacte ? À peu près.", t, { dur: 2.2 });
-    }
+    if (ground === BELL) ring(t);
     else if (ground === AWNING) { kick("awning", t); sfx("bounce", x, 552, 0.6); }
     else if (ground === VENDING) { kick("vending", t); sfx("thunk", x, 530, 0.5); }
     else if (ground === BOOTH) { kick("booth", t); sfx("thunk", x, 517, 0.5); }
@@ -1697,8 +1692,6 @@
       return;
     }
     if (fresh && once(person, "edge", t, 12)) {
-      if(Maps.desktop&&person.isMe&&train?.to==="armagare"&&train.phase>=T.close&&train.phase<T.close+3&&
-        DOORS.some(x=>Math.abs(x-person.body.x/K)<DOOR_W/2))window.WorldCarnet?.souvenir("retard");
       say(`edge-${person.id}`, person.body.x / K, lineAbove(person), pick(["Attention à la bordure du quai.", "Derrière la bande jaune.", "Le vide, en bas. Noté."], person, t), t, { dur: 2.2 });
     }
   }

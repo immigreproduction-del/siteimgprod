@@ -2752,23 +2752,12 @@
   const danceBase = (dn) => (dn >= 4 ? CHOREO[dn - 4]?.base ?? 0 : dn > 0 ? dn : 0);
   function danceMove(person, now) {
     const { body, look } = person;
-    const dn = (person.anim?.troupe?.style ?? look?.dn) | 0;
+    const dn = look?.dn | 0;
     if (dn < 4 || !body.dance || !body.ground || body.sit || body.swim || body.climb || body.sliding) return null;
     const pose = poseAt(dn, now);
     if (!pose) return null;
     const d = body.d || 1;
     return { dx: pose.dx * d, dy: pose.dy, rot: pose.rot * d, sx: pose.sx, sy: pose.sy };
-  }
-
-  function personalityMove(person, now) {
-    const action = person.anim?.personality;
-    if (!action || now >= action.until || !person.body?.ground || person.body.sit || person.body.dance || person.gesture) return null;
-    const u = clamp((now - action.at) / (action.until - action.at), 0, 1);
-    const k = Math.sin(Math.PI * u);
-    if (action.kind === "stretch") return { sy: 1 + 0.045 * k, sx: 1 - 0.018 * k, rot: Math.sin(u * Math.PI * 2) * 0.018 };
-    if (action.kind === "scratch") return { rot: (person.body.d || 1) * 0.025 * k, dy: -Math.sin(u * Math.PI * 3) * 1.1 * k };
-    if (action.kind === "yawn") return { sy: 1 - 0.025 * k, rot: (person.body.d || 1) * 0.018 * k };
-    return { rot: Math.sin(u * Math.PI * 2) * 0.035 * k };
   }
 
   /* Immobile depuis un moment (anim.still, de IDLE_FROM s jusqu'au dodo d'app.js à 30 s) : de temps en temps il s'étire,
@@ -2794,35 +2783,10 @@
   }
 
   function drawLeaning(ctx, person, x, y, now) {
-    const inertia = person.anim?.impulse;
-    if (inertia && (Math.abs(inertia.lean) > 0.001 || Math.abs(inertia.press) > 0.001)) {
+    const move = danceMove(person, now) || idleMove(person, now);
+    if (move) {
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(inertia.lean);
-      ctx.scale(1 + inertia.press, 1 - inertia.press);
-      ctx.translate(-x, -y);
-      try { drawPosture(ctx, person, x, y, now); } finally { ctx.restore(); }
-    } else drawPosture(ctx, person, x, y, now);
-    if (!measuring) window.WorldMotion?.drawFx?.(ctx, person, x, y, now);
-  }
-  function drawPosture(ctx, person, x, y, now) {
-    const troupe = person.anim?.troupe;
-    const move = danceMove(person, person.anim?.danceClock ?? now) || personalityMove(person, now) || idleMove(person, now);
-    if (move || troupe) {
-      ctx.save();
-      if (troupe) {
-        ctx.translate(x + troupe.dx, y + troupe.dy);
-        ctx.rotate(troupe.rot);
-        ctx.translate(-x, -y);
-      }
-      if (!move) {
-        try { drawWind(ctx, person, x, y, now); } finally { ctx.restore(); }
-        return;
-      }
-      const wave = person.anim?.parade;
-      const lift = person.body.dance && wave && wave.at === person.anim.danceClock ? wave.lift : 0;
-      ctx.translate(x + (move.dx || 0), y + (move.dy || 0) - 7 * lift);
-      if (lift) ctx.rotate(.1 * lift);
+      ctx.translate(x + (move.dx || 0), y + (move.dy || 0));
       if (move.rot) ctx.rotate(move.rot);
       // Tourné de profil (sx près de 0) : jamais tout plat, il garde un peu d'épaisseur.
       const sx = move.sx ?? 1;
@@ -2844,68 +2808,8 @@
     ctx.restore();
   }
 
-  function drawPersonalityFx(ctx, person, x, y, top, now) {
-    const machine = person.anim?.machine;
-    if (machine && now < machine.until) {
-      const progress = clamp((now - machine.at) / (machine.until - machine.at), 0, 1);
-      const wave = Math.sin(progress * Math.PI);
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.26 * wave;
-      const glow = ctx.createRadialGradient(x, y - 5, 2, x, y - 5, 32 + 22 * wave);
-      glow.addColorStop(0, machine.color || "#8deaff");
-      glow.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.ellipse(x, y - 5, 32 + 22 * wave, 9 + 8 * wave, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = machine.color || "#8deaff";
-      ctx.lineWidth = 2;
-      ctx.globalAlpha = 0.7 * wave;
-      ctx.beginPath(); ctx.ellipse(x, y - 4, 17 + 23 * progress, 4 + 8 * progress, 0, 0, TAU); ctx.stroke();
-      ctx.restore();
-    }
-    const action = person.anim?.personality;
-    const reaction = person.anim?.reaction;
-    const item = reaction && now < reaction.until ? reaction : action && now < action.until && !person.gesture ? action : null;
-    if (!item) return;
-    const age = Math.max(0, (now - item.at) / 1000);
-    const life = clamp((item.until - now) / Math.max(1, item.until - item.at), 0, 1);
-    const bob = Math.sin(age * 5) * 2;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, life * 4);
-    ctx.lineWidth = 1.7;
-    ctx.lineCap = "round";
-    if (item.kind === "notice") {
-      ctx.font = `900 13px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.strokeText("!", x + item.face * 13, top - 4 - bob);
-      ctx.fillStyle = "#ffd23e"; ctx.fillText("!", x + item.face * 13, top - 4 - bob);
-    } else if (item.kind === "pant") {
-      ctx.font = `800 9px ${FONT}`; ctx.textAlign = "center";
-      ctx.fillStyle = "#fff0cf"; ctx.fillText("ouf", x + 12, top + 4 - bob);
-    } else if (item.kind === "splash") {
-      ctx.strokeStyle = "rgba(187, 233, 255, .9)";
-      for (let i = 0; i < 4; i += 1) {
-        const u = clamp(age * 1.7 - i * 0.12, 0, 1);
-        const side = i % 2 ? 1 : -1;
-        ctx.beginPath(); ctx.ellipse(x + side * (9 + u * 13), y - 9 - u * 18, 1.2, 2.2, side * 0.35, 0, TAU); ctx.stroke();
-      }
-    } else if (item.kind === "scratch") {
-      ctx.strokeStyle = "#ffd23e";
-      ctx.beginPath(); ctx.moveTo(x + 13, top + 2 - bob); ctx.lineTo(x + 17, top - 2 - bob);
-      ctx.moveTo(x + 19, top + 5 - bob); ctx.lineTo(x + 22, top + 1 - bob); ctx.stroke();
-    } else if (item.kind === "yawn") {
-      ctx.fillStyle = "#43253b";
-      ctx.beginPath(); ctx.ellipse(x + 5, top + 17 + Math.sin(age * 5) * 1.5, 2.2, 3.2, 0, 0, TAU); ctx.fill();
-    } else if (item.kind === "stretch") {
-      ctx.strokeStyle = "rgba(255, 210, 62, .8)";
-      ctx.beginPath(); ctx.moveTo(x - 15, top + 10); ctx.lineTo(x - 19, top + 6 - bob);
-      ctx.moveTo(x + 15, top + 10); ctx.lineTo(x + 19, top + 6 - bob); ctx.stroke();
-    }
-    ctx.restore();
-  }
-
   function drawBody(ctx, person, x, y, now) {
-    const { body, anim } = person;
-    const look = anim?.troupe ? { ...person.look, dn: anim.troupe.style } : person.look;
+    const { body, anim, look } = person;
     const time = now / 1000;
     const color = COLORS[look?.c]?.body || COLORS[0].body;
     const grounded = Boolean(body.ground);
@@ -2924,7 +2828,7 @@
     const afk = isAfk(person) ? person.anim.asleep : 0;
     const pose = body.climb && !body.aisle ? "climb" : body.swim ? "swim" : body.sit ? "sit" : body.sliding ? (body.gear === "luge" ? "sit" : "slide") : body.dance && grounded && !afk ? "dance" : "";
     // En dansant, tout suit le même tempo (deux temps par seconde, environ 120 BPM).
-    const beat = (pose === "dance" && anim.danceClock != null ? anim.danceClock / 1000 : time) * Math.PI * 4;
+    const beat = time * Math.PI * 4;
     // La danse choisie (look.dn, voir persos.js) : 0 la sienne, 1 le robot, 2 le disco, 3 la rave ; au-delà, les bras
     // de l'une d'elles (danceBase) et un mouvement de tout le corps (CHOREO, drawLeaning).
     const dn = pose === "dance" ? danceBase(look?.dn | 0) : 0;
@@ -2981,7 +2885,6 @@
       if (pose === "dance") danceNotes(ctx, x, y - top - 4, time, person.id);
       needFx(ctx, person, x, y - top, time);
       if (emote >= 0) drawEmoteFx(ctx, emote, x, y - top - 8, BODY_W * SCALE, time, emoteAge);
-      drawPersonalityFx(ctx, person, x, y, y - top, now);
       return;
     }
 
@@ -3079,7 +2982,6 @@
     // Oreilles, nez, queue et accessoires (parts.js), vus de face ; la queue dépasse derrière.
     const Parts = window.WorldParts;
     const ps = { t: time, look: look || {}, em: emote, pose: grounded && speed > 0.05 && !still ? "walk" : "idle", speed: still ? 0 : clamp(speed, 0, 1) };
-    ps.wind = anim.impulse?.wind || 0;
     // Les yeux, la bouche et la tête de chaque silhouette (le Cyclope : ses deux yeux n'en font qu'un).
     const lay = faceLayout(look, cx, cy, BODY_W, BODY_H, turn);
     const look1 = lay.look1;
@@ -3132,13 +3034,9 @@
       let angle;
       // Un angle négatif côté droit (positif côté gauche) écarte le bras du corps.
       const reach = pose === "climb" ? Math.sin(phase + (side > 0 ? 0 : Math.PI)) : 0;
-      if (person.previewBack) angle = -side * (0.25 + 0.035 * Math.sin(time * 2));
-      else if (pose === "climb") angle = -side * (Math.PI - 0.32 + reach * 0.16);
+      if (pose === "climb") angle = -side * (Math.PI - 0.32 + reach * 0.16);
       else if (pose === "swim") angle = -side * (1.2 + Math.sin(time * 7 + (side > 0 ? 0 : Math.PI)) * 0.8);
       else if (pose === "slide") angle = -side * 2.6 + Math.sin(time * 20) * 0.08;
-      else if (pose === "" && anim.personality?.until > now && anim.personality.kind === "stretch") angle = -side * (1.48 + Math.sin(time * 5 + side) * 0.12);
-      else if (pose === "" && anim.personality?.until > now && anim.personality.kind === "scratch" && side === (turn >= 0 ? 1 : -1)) angle = -side * (2.05 + Math.sin(time * 17) * 0.1);
-      else if (pose === "" && anim.personality?.until > now && anim.personality.kind === "yawn" && side === (turn >= 0 ? 1 : -1)) angle = -side * 2.28;
       // Danse : la sienne (les bras en l'air, l'un après l'autre), le robot (des équerres, une pose par temps), le disco
       // (un bras pointé vers le ciel, l'autre en bas, puis on change), la rave (les deux bras qui pompent au-dessus).
       // Le robot, comme les autres persos (persos.js, ROBOT_ARMS) : les deux bras à l'horizontale, puis celui de devant
@@ -3222,11 +3120,7 @@
     // Le corps : l'œuf, ou la silhouette du perso (son dégradé, son contour, son reflet et ses détails).
     paintSkin(ctx, look, cx, cy, BODY_W, BODY_H, color, emote === 6, time);
     // Le haut d'hiver (habits.js) : sous la bouche, jusqu'en bas du corps ; de dos, sans fermeture.
-    // Le haut d'un vêtement (habits.js) : juste sous la bouche (sous la tête pour le Petit gris), pour qu'il habille le
-    // corps et ne soit pas une bande écrasée tout en bas. Au milieu, l'encolure passe à y + sag / 2.
-    const coatSag = back ? 1 : 3;
-    const coatTop = gris ? cy + BODY_H * 0.1 : lay.mouthY + BODY_H * 0.075;
-    Parts?.coat?.(ctx, ps, { clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso"), x: cx + look1 * 0.4, y: coatTop - coatSag * 0.5, w: BODY_W * rig.neckW, f: back ? null : cx + look1 * 0.9, zip: !back, sag: coatSag, y1: cy + BODY_H * (gris ? 0.46 : 0.5), u: gris ? 1.1 : 1.35, sw: BODY_W * (gris ? 0.3 : 0.44), su: gris ? 0.82 : 0.84, pan: 7, roll: 1.2 });
+    Parts?.coat?.(ctx, ps, { clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso"), x: cx + look1 * 0.4, y: cy + BODY_H * rig.neckY, w: BODY_W * rig.neckW, f: back ? null : cx + look1 * 0.9, zip: !back, sag: back ? 1 : 3, y1: cy + BODY_H * (gris ? 0.46 : 0.5), u: gris ? 1.1 : 1.35, sw: BODY_W * (gris ? 0.3 : 0.44), su: gris ? 0.82 : 0.84, pan: 7, roll: 1.2 });
 
     if (back) {
       Parts?.back(ctx, ps, head, color);
@@ -3266,7 +3160,6 @@
     if (pose === "dance") danceNotes(ctx, x, fxY - (FEET + BODY_H + 4 + crownHeight(look)) * SCALE, time, person.id);
     needFx(ctx, person, x, fxY - (FEET + BODY_H + crownHeight(look)) * SCALE, time);
     if (emote >= 0) drawEmoteFx(ctx, emote, x, fxY - (FEET + BODY_H * stretch + 8 + crownHeight(look)) * SCALE, BODY_W * SCALE, time, emoteAge);
-    drawPersonalityFx(ctx, person, x, y, fxY - (FEET + BODY_H + crownHeight(look)) * SCALE, now);
   }
 
   // Ce qui dépasse du crâne (la même table que les persos de persos.js), à la largeur du chapeau.
@@ -3442,7 +3335,7 @@
   const isAfk = (person) => person.status === "AFK" && (person.anim?.asleep || 0) > 0.5;
   const nameColor = (person) => NAME_COLORS[person.look?.pc]?.color || (person.isMe ? "#ffe08a" : "#f4eef8");
   const WOOL_LIFT = [0, 22, 31, 10, 0, 4];   // Aucun, Pompon, Lutin, Chapka, Bandeau, Cache-oreilles
-  function drawLabel(ctx, person, x, y, now, selected, occupied) {
+  function drawLabel(ctx, person, x, y, now, selected) {
     let appear = 1;
     if (person.appear) appear = clamp((now - person.appear) / 300, 0, 1);
     if (person.vanish) appear = 1 - clamp((now - person.vanish) / 300, 0, 1);
@@ -3569,19 +3462,6 @@
       }
     }
 
-    if (person.typingUntil > now && !person.bubbles.length) {
-      ctx.save();
-      const left = clamp(x - 15, 5, 1245), top = Math.max(5, nameY - 26);
-      ctx.fillStyle = "#291e3c";
-      ctx.beginPath(); ctx.roundRect(left,top,30,14,7); ctx.fill();
-      ctx.fillStyle = "#ffe4a3";
-      for (let i=0;i<3;i++) {
-        const rise = Math.max(0, Math.sin(now*.009-i*.9));
-        ctx.beginPath(); ctx.arc(left+8+i*7,top+8-rise*3,1.9,0,Math.PI*2); ctx.fill();
-      }
-      ctx.restore();
-    }
-
     // Soundboard : un haut-parleur qui vibre à côté du pseudo, le nom du son qui s'envole.
     if (person.sound && now < person.sound.until) {
       ctx.font = `600 13px ${FONT}`;
@@ -3601,36 +3481,9 @@
       const lo = x - (x - 4) / labelScale;
       const hi = x + (1276 - x) / labelScale;
       const ceil = head - (head - 4) / labelScale;
-      let right = x - 22 + widest <= hi;
+      const right = x - 22 + widest <= hi;
       const tipY = head - 22 - (status ? 14 : 0);
       let bottom = tipY - 9;
-      // Chercher des deux côtés du locuteur, puis décaler vers le haut.
-      // Les rectangles sont en coordonnées du monde, même en mode gros textes.
-      if (occupied) {
-        const height = sizes[sizes.length - 1].h;
-        bottom = Math.max(bottom, ceil + height);
-        let best = Infinity;
-        const origin = bottom;
-        for (const side of [right, !right]) {
-          const left = clamp(side ? x - 22 : x + 22 - widest, lo, hi - widest);
-          const x1 = x + (left - x) * labelScale, x2 = x1 + widest * labelScale;
-          let y2 = head + (origin - head) * labelScale;
-          for (let pass = 0; pass < 5; pass++) {
-            let limit = y2;
-            for (const r of occupied) {
-              if (x1 < r.x2 + 4 && x2 > r.x1 - 4 && y2 > r.y1 - 5 && y2 - height * labelScale < r.y2 + 5)
-                limit = Math.min(limit, r.y1 - 5);
-            }
-            if (limit === y2 || limit - height * labelScale < 4) break;
-            y2 = limit;
-          }
-          const offset = origin - (head + (y2 - head) / labelScale);
-          let cost = offset;
-          for (const r of occupied)
-            if (x1 < r.x2 && x2 > r.x1 && y2 > r.y1 && y2 - height * labelScale < r.y2) cost += 500;
-          if (cost < best) { best = cost; right = side; bottom = origin - offset; }
-        }
-      }
       for (let i = bubbles.length - 1; i >= 0; i -= 1) {
         const bubble = bubbles[i];
         const { lines, w, h } = sizes[i];
@@ -3641,13 +3494,7 @@
         const by = bottom - h;
         // En haut de l'écran, les anciennes bulles qui n'y tiennent plus s'effacent (la dernière reste).
         if (!newest && by < ceil) break;
-        if (occupied) {
-          const x1 = x + (bx - x) * labelScale, y1 = head + (by - head) * labelScale;
-          const x2 = x1 + w * labelScale, y2 = y1 + h * labelScale;
-          if (!newest && occupied.some(r => x1 < r.x2 && x2 > r.x1 && y1 < r.y2 && y2 > r.y1)) break;
-          occupied.push({x1, x2, y1, y2});
-        }
-        const tail = newest && tipY - bottom < 55 && tipY > bottom ? { x: clamp(right ? x - 2 : x + 2, bx + 12, bx + w - 12), tipX: x + (right ? -6 : 6), tipY } : null;
+        const tail = newest ? { x: clamp(right ? x - 2 : x + 2, bx + 12, bx + w - 12), tipX: x + (right ? -6 : 6), tipY } : null;
         const pivotX = tail ? tail.x : bx + w / 2;
         ctx.save();
         ctx.globalAlpha = appear * alpha;

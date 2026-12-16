@@ -96,17 +96,6 @@
   const NEAR_SLIDE = ledge([[238, 497], [266, 505], [296, 526], [324, 546]], { slide: 1 });
   const BIG_UP = ledge([[372, 456], [400, 449], [450, 423], [500, 398], [528, 390]]);
   const BIG_SLIDE = ledge([[528, 390], [560, 394], [600, 409], [650, 429], [700, 448], [740, 461], [780, 476], [820, 488], [860, 500], [884, 509]], { slide: 1 });
-  const sceneRidgeSegments = [...BIG_UP, ...BIG_SLIDE];
-  const sceneRidge = {
-    left: BIG_UP[0].x1,
-    crest: BIG_SLIDE[0].x1,
-    heightAt(x) {
-      for (const { x1, x2, y1, y2 } of sceneRidgeSegments) {
-        if (x >= x1 && x <= x2) return y1 + (y2 - y1) * (x - x1) / (x2 - x1);
-      }
-      return BIG_UP[0].y1;
-    },
-  };
   // Au milieu : la dalle herbue tombée, la petite pierre rose devant la colonne, le chapiteau de la colonne.
   const SLAB = span(549, 604, 615, { keep: true });
   const STONE = span(614, 662, 674, { keep: true });
@@ -2078,7 +2067,6 @@
   // plus petit le jour, il flambe la nuit, le vent couche les flammes, des étincelles montent. À droite, un sac
   // de chamallows et des bâtons de rechange. La nuit, près du feu, on a chaud (plus de buée devant la bouche).
   let fireAt = -99;
-  let groupFireAt = -99;
   let smokeAt = 0;
   let sparkAt = 0;
   let fireSize = 1;
@@ -2350,13 +2338,6 @@
     if (s && s.eat !== null) return;
     if (s?.fire) return blowOut(person, s, t);
     if (s?.mallow) return startEating(person, s, t);
-    if (window.WorldMaps.desktop && t - groupFireAt > 5) {
-      const company = lastCrowd.filter((p) => Math.abs(p.body.x / K - FIRE.x) < 150 && Math.abs(p.body.y / K - FIRE.y) < 150).length;
-      if (company > 1) {
-        groupFireAt = t;
-        sayAbove(person, "Chamallows en équipe. Le dernier qui pique le bâton fait la vaisselle.", t, { dur: 2.8 });
-      }
-    }
     const [hx, hy] = handOf(person);
     sticks.set(person.id, {
       mallow: true, roast: 0, fire: false, eat: null, bites: 0, wasFire: false,
@@ -2951,7 +2932,6 @@
   }
 
   const seen = new WeakMap();
-  let wellChorusAt = -99;
   function uses(t, crowd) {
     for (const person of crowd) {
       const body = person.body;
@@ -2960,14 +2940,7 @@
       if (down && !was.down) {
         const stick = sticks.get(person.id);
         if (stick?.fire) blowOut(person, stick, t);
-        else if (body.ground === RIM && !body.sit) {
-          shout(person, t);
-          const callers = window.WorldMaps.desktop ? crowd.filter((p) => Math.abs(p.body.x / K - WELL.x) < 150 && Math.abs(p.body.y / K - 625) < 120).length : 0;
-          if (callers > 1 && t - wellChorusAt > 6) {
-            wellChorusAt = t;
-            sayAbove(person, "À plusieurs dans le puits : toujours personne au fond.", t, { dur: 2.6 });
-          }
-        }
+        else if (body.ground === RIM && !body.sit) shout(person, t);
         else if (body.ground === LOG) mallowUse(person, t);
         else {
           const spot = spotAt(person) || useAt(person);
@@ -3404,8 +3377,6 @@
 
   Maps.define({
     id: "erg",
-    sceneFloor: gy,
-    sceneRidge,
     name: "Le Grand Erg",
     art: { decor: "/assets/monde/erg/erg.webp?v=1" },
     spawn: { x: P(150), y: gy(P(150)) - 2 },

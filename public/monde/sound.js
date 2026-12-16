@@ -14,85 +14,31 @@
   const W = 1280;
   const RADIO_URL = "https://soundcloud.com/immigreproduction2";
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  const desktopSound = () => Boolean(window.WorldMaps?.desktop);
-  const level = (value, fallback) => Number.isFinite(value) ? clamp(value, 0, 1) : fallback;
 
   const settings = (() => {
-    let saved;
-    try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch {}
-    const oldSlider = (index) => {
-      try {
-        const value = localStorage.getItem(`mixKaf${index}`);
-        if (value !== null) return level(Number(value) / 100, 1);
-      } catch {}
-      return 1;
-    };
-    const mix = {
-      music: level(saved?.mix?.music, level(saved?.radioVolume, saved?.radio === false ? 0 : .8)),
-      ambience: level(saved?.mix?.ambience, oldSlider(0)),
-      interactions: level(saved?.mix?.interactions, oldSlider(1)),
-      players: level(saved?.mix?.players, oldSlider(2)),
-      soundboard: level(saved?.mix?.soundboard, level(saved?.boardVolume, .7)),
-      instruments: level(saved?.mix?.instruments, oldSlider(3)),
-    };
-    return {
-      volume: level(saved?.volume, .6), muted: Boolean(saved?.muted), alerts: saved?.alerts !== false, mix,
-      get radioVolume() { return mix.music; },
-      get boardVolume() { return mix.soundboard; },
-    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+      if (saved && typeof saved.volume === "number") {
+        // radioVolume a remplacé l'ancienne case « radio » : décochée, elle vaut 0.
+        const radioVolume = typeof saved.radioVolume === "number" ? clamp(saved.radioVolume, 0, 1) : saved.radio === false ? 0 : 0.8;
+        const boardVolume = typeof saved.boardVolume === "number" ? clamp(saved.boardVolume, 0, 1) : 0.7;
+        return { volume: clamp(saved.volume, 0, 1), muted: Boolean(saved.muted), radioVolume, boardVolume, alerts: saved.alerts !== false };
+      }
+    } catch {}
+    return { volume: 0.6, muted: false, radioVolume: 0.8, boardVolume: 0.7, alerts: true };
   })();
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch {} };
 
   let audio = null;
   let master = null;
   let muffle = null;
-  let otherBus = null;
-  let instrumentBus = null;
-  let musicBus = null;
   let sfxBus = null;
   let ambBus = null;
   let boardBus = null;
   let alertBus = null;
   let noise = null;
   let wantedAmbience = null;
-  let room = null;
-  let roomPlace = null;
-  // Deux réflexions par lieu, sans rétroaction. Le son reste lisible et le nombre
-  // de nœuds audio reste fixe, même après de nombreux trajets.
-  function roomResponse(place) {
-    roomPlace = place;
-    const response = desktopSound() && window.WorldSoundscape?.room(place);
-    if (!room && response) {
-      const send = audio.createGain();
-      const damp = audio.createBiquadFilter();
-      send.gain.value = 0;
-      damp.type = "lowpass";
-      damp.frequency.value = response[0];
-      for (const bus of [sfxBus, otherBus, ambBus]) bus.connect(damp);
-      damp.connect(send);
-      const taps = [[1, -.28], [.48, .33]].map(([amount, side], i) => {
-        const delay = audio.createDelay(.35);
-        const reflection = audio.createGain();
-        const pan = audio.createStereoPanner?.();
-        delay.delayTime.value = response[i + 2];
-        reflection.gain.value = amount;
-        send.connect(delay);
-        delay.connect(reflection);
-        if (pan) { reflection.connect(pan); pan.pan.value = side; pan.connect(master); }
-        else reflection.connect(master);
-        return delay;
-      });
-      room = { send, damp, taps };
-    }
-    if (!room) return;
-    const at = audio.currentTime;
-    room.send.gain.setTargetAtTime(response ? response[1] * (underwater ? .55 : 1) : 0, at, .15);
-    if (!response) return;
-    room.damp.frequency.setTargetAtTime(response[0], at, .16);
-    room.taps.forEach((tap, i) => tap.delayTime.setTargetAtTime(response[i + 2], at, .15));
-  }
   let ambience = null;
-  let departingAmbience = null;
   const lastPlayed = {};
 
   // ---------- Démarrage ----------
@@ -165,21 +111,16 @@
       audio = hostContext && hostContext.state !== "closed" ? hostContext : new Context();
       muffle = audio.createBiquadFilter();
       muffle.type = "lowpass";
-      muffle.frequency.value = underwater ? 520 : 20000;
+      muffle.frequency.value = 20000;
       muffle.connect(audio.destination);
       master = audio.createGain();
       master.connect(muffle);
       sfxBus = audio.createGain();
       sfxBus.connect(master);
-      otherBus = audio.createGain();
-      otherBus.connect(master);
-      instrumentBus = audio.createGain();
-      instrumentBus.connect(master);
-      musicBus = audio.createGain();
-      musicBus.connect(master);
       ambBus = audio.createGain();
+      ambBus.gain.value = 0.85;
       ambBus.connect(master);
-      // Le volume général du web simple reste indépendant de la soundboard.
+      // La soundboard passe à côté du volume du monde : elle a son propre réglage.
       boardBus = audio.createGain();
       boardBus.connect(muffle);
       // Les sons de messages (clochette, chuchotement) ont leur propre sortie : le son coupé ne les touche pas.
@@ -190,7 +131,6 @@
       setTimeout(preloadClips, 0);
       audio.onstatechange = notifyLock;
       applyVolume();
-      applyMix(true);
       if (wantedAmbience) startAmbience(wantedAmbience);
     }
     if (audio.state === "suspended") audio.resume().catch(() => {});
@@ -198,6 +138,7 @@
     notifyLock();
   }
   for (const type of ["keydown", "pointerdown", "pointerup", "touchend", "click"]) window.addEventListener(type, unlock, { capture: true, passive: true });
+  try { unlock(); } catch {}
 
   // Onglet caché : le son continue (ambiance, musiques, radio). Le jeu, lui, est en pause, donc la
   // radio n'est plus recalée à chaque image : on le fait ici, pour passer au titre suivant à l'heure.
@@ -224,17 +165,10 @@
   // « Ne pas déranger » (l'appli, appli.js) : plus aucun son, alertes comprises, sans toucher aux réglages gardés.
   let dndQuiet = false;
   const silent = () => settings.muted || dndQuiet;
-  const masterLevel = () => silent() ? 0 : settings.volume ** 1.6;
-  const desktopMasterLevel = () => desktopSound() ? masterLevel() : 1;
 
   function applyVolume() {
-    if (master) {
-      const at = audio.currentTime;
-      master.gain.setTargetAtTime(masterLevel(), at, .05);
-      boardBus.gain.setTargetAtTime(silent() ? 0 : settings.boardVolume ** 1.6 * desktopMasterLevel(), at, .05);
-      const alertLevel = dndQuiet ? 0 : masterLevel() || (settings.alerts ? 1 : 0);
-      alertBus.gain.setTargetAtTime(alertLevel, at, .05);
-    }
+    if (master) master.gain.setTargetAtTime(silent() ? 0 : settings.volume ** 1.6, audio.currentTime, 0.05);
+    if (boardBus) boardBus.gain.setTargetAtTime(silent() ? 0 : settings.boardVolume ** 1.6, audio.currentTime, 0.05);
     radio.refresh();
   }
 
@@ -249,20 +183,17 @@
     try { fn(); } finally { shift = 0; }
   }
 
-  // Sur le bureau, la scène est entendue depuis le personnage. Le web simple
-  // garde son panoramique par rapport à l'écran.
+  // Une sortie placée dans l'espace : à gauche ou à droite de l'écran selon x.
   function voice(x, gain, bus = sfxBus) {
     const out = audio.createGain();
     out.gain.value = gain;
     if (audio.createStereoPanner) {
       const pan = audio.createStereoPanner();
-      const center = desktopSound() ? listener.x : W / 2;
-      pan.pan.value = clamp(((x ?? center) - center) / (W / 2), -1, 1) * .78;
+      pan.pan.value = clamp(((x ?? W / 2) - W / 2) / (W / 2), -1, 1) * 0.75;
       out.connect(pan);
       pan.connect(bus);
-      return { input: out, dispose() { out.disconnect(); pan.disconnect(); } };
     } else out.connect(bus);
-    return { input: out, dispose() { out.disconnect(); } };
+    return out;
   }
 
   function tone(out, { type = "sine", f0, f1 = f0, t0 = 0, dur, vol = 0.2, attack = 0.005, filter }) {
@@ -401,36 +332,6 @@
   // ---------- Bruitages ----------
 
   const SFX = {
-    thunder(out){
-      hiss(out,{type:"lowpass",freq:370,f1:80,dur:2.7,brown:true,vol:.47,attack:.16});
-      hiss(out,{type:"lowpass",freq:550,f1:100,t0:.38,dur:1.55,brown:true,vol:.28,attack:.14});
-      tone(out,{f0:82,f1:42,t0:.16,dur:1.22,vol:.085,attack:.15});
-    },
-    footSoft: (o, k) => hiss(o, { dur: 0.095, vol: 0.065, freq: 880 + 520 * k + Math.random() * 260, q: 0.6, attack: 0.009 }),
-    footWood: (o, k) => tone(o, { f0: 160 + k * 28 + Math.random() * 32, f1: 82, dur: 0.095, vol: 0.095 }),
-    footGrass: (o, k) => {
-      hiss(o, { dur: .1, vol: .073, freq: 1350 + Math.random() * 650 + k * 200, q: .69, attack: .028 });
-      hiss(o, { dur: .045, vol: .058, freq: 280, attack: .006, brown: true });
-    },
-    footSand: (o, k) => hiss(o, { dur: .14, vol: .083, freq: 1500 + Math.random() * 430 + k * 440, f1: 750, q: .75, attack: .031 }),
-    footSnow: (o, k) => {
-      hiss(o, { dur: .098, vol: .095, freq: 1850 + Math.random() * 750 + k * 450, f1: 1090, q: 1.4, attack: .013 });
-      hiss(o, { t0: .044, dur: .050, vol: .040, freq: 3700 + Math.random() * 800, q: 1.3, attack: .009 });
-    },
-    footHard: (o, k) => {
-      tone(o, { f0: 224 + 42 * k + Math.random() * 38, f1: 110, dur: 0.07, vol: 0.085 });
-      hiss(o, { dur: 0.044, vol: 0.04, freq: 1710 + Math.random() * 820, q: 1 });
-    },
-    footStreet: (o, k) => {
-      tone(o, { f0: 152 + 40 * k + Math.random() * 22, f1: 96, dur: .071, vol: .082 });
-      hiss(o, { dur: .063, vol: .039, freq: 2300 + Math.random() * 710, q: .68, attack: .006 });
-    },
-    footIce: (o, k) => {
-      const base = 2050 + Math.random() * 1400;
-      tone(o, { f0: base, f1: base * .69, dur: .065, vol: .048 });
-      hiss(o, { dur: .11, vol: .058, freq: base * (1.2 + k * .5), q: 1.5, attack: .021 });
-    },
-    footWet: (o, k) => hiss(o, { dur: 0.13, vol: 0.07, freq: 590 + Math.random() * 250, f1: 1950 + Math.random() * 500 + 500 * k, q: 2 }),
     // Les gestes : un « hey ! » tout mignon (un vrai fichier), le bip de censure, un bisou, des
     // applaudissements, un prout.
     hey: (o) => clip(o, `${CLIPS}hey.mp3`, 0.9),
@@ -970,30 +871,16 @@
   // Les sons d'un message reçu (message, chuchotement) : gardés, si on le veut, quand le son est coupé ou à 0.
   let scene3D = false;
   const ALERTS = new Set(["chime", "psst"]);
-  const INSTRUMENTS = new Set(["kick", "snare", "hat", "pad", "key", "note", "scratch"]);
-  function hearingFrom(x, y, range = HEAR) {
-    if (!Number.isFinite(x)) return 1;
-    if (y === undefined && !desktopSound()) return 1;
-    return clamp(1 - Math.hypot(x - listener.x, (y ?? listener.y) - listener.y) / range, 0, 1) ** .8;
-  }
-  function play(name, { x, y, vol = 1, k = 1, other = false } = {}) {
+  function play(name, { x, y, vol = 1, k = 1 } = {}) {
     // Pendant qu'Armadillo 3D joue (train3d), on n'est plus dans la carte 2D : ses bruits se taisent, sauf les messages.
     if (scene3D && !ALERTS.has(name)) return;
-    const make = SFX[name];
-    if (!make) return;
-    vol *= hearingFrom(x, y);
-    const alert = ALERTS.has(name);
-    const alertOverride = alert && settings.alerts && !dndQuiet;
-    if (!audio || (silent() && !alertOverride) || vol < 0.02 || audio.state !== "running") return;
+    if (y !== undefined) vol *= clamp(1 - Math.hypot(x - listener.x, y - listener.y) / HEAR, 0, 1) ** 0.8;
+    const alert = ALERTS.has(name) && settings.alerts && !dndQuiet && (settings.muted || settings.volume === 0);
+    if (!audio || (silent() && !alert) || vol < 0.02 || audio.state !== "running") return;
     const at = performance.now();
-    const alertChannel = alert && (desktopSound() || (alertOverride && (settings.muted || settings.volume === 0)));
-    const channel = alertChannel ? alertBus : name === "thunder" ? ambBus : desktopSound() && INSTRUMENTS.has(name) ? instrumentBus : other ? otherBus : sfxBus;
-    const key = other ? "other-" + name : name;
-    if (at - (lastPlayed[key] ?? -Infinity) < 45) return;
-    lastPlayed[key] = at;
-    const p = voice(x, vol, channel);
-    make(p.input, k);
-    setTimeout(p.dispose, name.startsWith("foot") ? 280 : 7000);
+    if (at - (lastPlayed[name] || 0) < 45) return;
+    lastPlayed[name] = at;
+    SFX[name]?.(voice(x, vol, alert ? alertBus : sfxBus), k);
   }
 
   // ---------- Soundboard ----------
@@ -1043,19 +930,16 @@
     }, () => {});
   }
 
-  // Six voix à la fois au plus. Sur le bureau, un pad lointain est audible en retrait.
-  function sample(files, { x, y } = {}) {
+  // Toute la carte l'entend au même volume, à gauche ou à droite selon x. Six à la fois au plus.
+  function sample(files, { x } = {}) {
     if (!audio || silent() || settings.boardVolume <= 0 || audio.state !== "running" || boardVoices >= 6) return;
-    const place = wantedAmbience;
     boardVoices += 1;
     loadSample(files).then((buffer) => {
-      if (!buffer || audio.state !== "running" || scene3D || (desktopSound() && place !== wantedAmbience)) { boardVoices -= 1; return; }
+      if (!buffer || audio.state !== "running") { boardVoices -= 1; return; }
       const source = audio.createBufferSource();
-      const vol = desktopSound() ? .12 + .78 * hearingFrom(x, y, 1220) : .9;
-      const p = voice(x, vol, boardBus);
       source.buffer = buffer;
-      source.connect(p.input);
-      source.onended = () => { boardVoices -= 1; p.dispose(); };
+      source.connect(voice(x, 0.9, boardBus));
+      source.onended = () => { boardVoices -= 1; };
       source.start();
     }, () => { boardVoices -= 1; });
   }
@@ -1424,7 +1308,7 @@
     if (!audio || silent() || audio.state !== "running") return;
     jingles += 1;
     music?.gain.setTargetAtTime(0.1, now(), 0.15);
-    const handle = track(desktopSound() ? musicBus : sfxBus, name, {
+    const handle = track(sfxBus, name, {
       vol: 0.8,
       onEnd: () => {
         playing.delete(handle);
@@ -1457,96 +1341,13 @@
   };
 
   function birdSong(out, gain = 1) {
-    chirp(placed(out, gain));
-  }
-
-  function chirp(o) {
+    const o = placed(out, gain);
     const base = 2200 + Math.random() * 1800;
     const notes = 2 + Math.floor(Math.random() * 4);
     for (let i = 0; i < notes; i += 1) {
       const up = Math.random() < 0.5;
       tone(o, { f0: base * (up ? 0.85 : 1.2), f1: base * (up ? 1.25 : 0.8), t0: i * (0.09 + Math.random() * 0.05), dur: 0.07, vol: 0.05 });
     }
-  }
-
-  const soundscapeCues = {
-    bird: chirp,
-    surf(out) {
-      const length = 1.8 + Math.random() * 1.35;
-      hiss(out, { dur: length, freq: 500, f1: 140, vol: .29, attack: length * .31, type: "lowpass", brown: true });
-      hiss(out, { t0: length * .28, dur: length * .68, freq: 1100, f1: 2850, vol: .14, attack: length * .12, q: .62 });
-    },
-    drip(out) {
-      const start = 470 + Math.random() * 580;
-      tone(out, { f0: start, f1: start * 2.45, dur: .081, vol: .16, attack: .005 });
-      hiss(out, { t0: .023, dur: .11, freq: start * 2.3, f1: 540, vol: .055, q: 1.8 });
-    },
-    crack(out) {
-      const f = 2300 + Math.random() * 1300;
-      tone(out, { f0: f, f1: f * .16, dur: .39 + Math.random() * .52, vol: .061, attack: .006 });
-      hiss(out, { dur: .15, freq: 1900, f1: 550, vol: .21, q: 1.7, attack: .004 });
-      hiss(out, { t0: .18 + Math.random() * .24, dur: .11, freq: 2740, f1: 880, vol: .13, q: 1.2, attack: .003 });
-    },
-    snowGust(out) {
-      hiss(out, { dur: 1.4 + Math.random(), freq: 1260, f1: 790, vol: .067, q: .67, attack: .57 });
-      hiss(out, { t0: .36, dur: 1.1, freq: 2820, f1: 1720, vol: .048, q: .73, attack: .20 });
-    },
-    dust(out) {
-      hiss(out, { dur: 2 + Math.random(), freq: 2900, f1: 1550, vol: .082, q: .62, attack: .66 });
-      hiss(out, { t0: .30, dur: .77, freq: 4100, f1: 2700, vol: .077, q: .86, attack: .21 });
-    },
-    lift(out) {
-      const f = 690 + Math.random() * 260;
-      hiss(out, { dur: .79, freq: f, f1: f * .72, vol: .13, attack: .089, q: 3.2, brown: true });
-      for (let i = 0; i < 3; i += 1) {
-        tone(out, { f0: 288 + i * 95, f1: 165 + i * 50, dur: .14, vol: .093, t0: i * .12 });
-      }
-    },
-    relay(out) {
-      for (const t0 of [0, .13 + Math.random() * .19]) {
-        hiss(out, { t0, dur: .035, freq: 4300 + Math.random() * 880, vol: .125, q: 2.1, attack: .003 });
-        tone(out, { t0, f0: 465, f1: 277, dur: .044, vol: .062, attack: .002 });
-      }
-    },
-    metronome(out) {
-      const beat = .39 + Math.random() * .12;
-      for (let i = 0; i < 4; i += 1) {
-        tone(out, { f0: i ? 1150 : 1770, f1: i ? 750 : 1180, dur: .041, vol: .113, t0: i * beat, attack: .002 });
-      }
-    },
-    dish(out) {
-      const base = 1930 + Math.random() * 450;
-      for (let i = 0; i < 3; i += 1) {
-        tone(out, { f0: base * (1 + i * .17), dur: .31 - i * .035, vol: .104, t0: i * .12, attack: .002 });
-      }
-      hiss(out, { t0: .14, dur: .11, freq: 940, vol: .098, q: 1.13, attack: .02 });
-    },
-    typing(out) {
-      const count = 4 + Math.floor(Math.random() * 6);
-      let t0 = 0;
-      for (let i = 0; i < count; i += 1) {
-        hiss(out, { t0, dur: .033, freq: 1660 + Math.random() * 2070, vol: .12, q: 1.3, attack: .002 });
-        t0 += .045 + Math.random() * .17;
-      }
-    },
-    switch(out) {
-      hiss(out, { dur: .035, freq: 1900, f1: 860, vol: .14, attack: .002, q: 1.5 });
-    },
-    paper(out) {
-      hiss(out, { dur: .26, freq: 3580, f1: 1900, vol: .13, attack: .029, q: .93 });
-      hiss(out, { t0: .33, dur: .25 + Math.random() * .27, freq: 2400, f1: 5800, vol: .097, attack: .08, q: 1.22 });
-    },
-    click(out) {
-      const start = 1450 + Math.random() * 520;
-      [0, .11, .33].forEach((t0, i) => tone(out, { f0: start * (1 + i * .09), t0, dur: .083, vol: .065, attack: .002 }));
-    },
-  };
-
-  function emitSoundscape(name, x, _y, vol, out) {
-    const make = soundscapeCues[name] ?? SFX[name];
-    const p = voice(x, vol, out);
-    make(p.input, Math.random() < .35 ? 2 : 1);
-    setTimeout(p.dispose, 4000);
   }
 
   // La musique d'ascenseur du supermarché : quatre accords (Do, La mineur, Ré mineur, Sol), une basse, des
@@ -1593,24 +1394,7 @@
     return { stop: () => { alive = false; clearTimeout(timer); gain.gain.setTargetAtTime(0, now(), 0.2); } };
   }
 
-  // Les petites pièces partagent le même synthétiseur, avec leurs propres matériaux et échos.
-  function roomTone(freq, rate, effect, delay) {
-    return out => {
-      if (!window.WorldMaps?.desktop) return [];
-      const bed = loop(out, { type:"bandpass", freq, q:1.6, vol:0.018 });
-      return [bed, lfo(bed.gain.gain, rate, 0.005), every(delay, delay*2, () => {
-        if (!document.hidden) SFX[effect](placed(out, 0.055));
-      })];
-    };
-  }
   const AMBIENCES = {
-    oubliettes: roomTone(220, 0.08, "plop", 7),
-    trone: roomTone(410, 0.05, "coin", 24),
-    kafkanap: roomTone(180, 0.12, "squeak", 32),
-    kafkuisine: roomTone(305, 0.2, "clink", 16),
-    kafsetup: roomTone(640, 0.14, "clac", 21),
-    vieilleboite: roomTone(135, 0.09, "clong", 27),
-    boite: roomTone(98, 0.5, "hat", 18),
     // Le Koffre : le torrent sous les arcades (un grondement qui enfle, le courant qui siffle, l'écume, des
     // glouglous et des gouttes), la goulotte qui déverse ses pièces, une pièce qui tinte, la voûte qui résonne.
     coffre: (out) => {
@@ -1653,7 +1437,7 @@
     },
     // Le supermarché : le ronron des frigos, le grésillement des néons, la musique d'ascenseur, la rumeur des
     // clients, les bips des caisses, un chariot, une roue qui grince, le compresseur qui se relance, une boîte qui tombe.
-    supermarche: (bus, channels) => {
+    supermarche: (bus) => {
       // Tout un peu plus fort que les autres ambiances : un magasin, ça s'entend.
       const out = audio.createGain();
       out.gain.value = 1.8;
@@ -1674,7 +1458,7 @@
       neonFilter.connect(neonGain);
       neonGain.connect(out);
       neon.start();
-      return [fridge, air, crowd, { stop: () => neon.stop() }, muzak(channels?.music ?? out), lfo(crowd.gain.gain, 0.09, 0.025), lfo(fridge.gain.gain, 0.03, 0.05),
+      return [fridge, air, crowd, { stop: () => neon.stop() }, muzak(out), lfo(crowd.gain.gain, 0.09, 0.025), lfo(fridge.gain.gain, 0.03, 0.05),
         every(2, 5.5, () => {
           const o = placed(out, 0.45);
           for (let i = 0; i < 1 + Math.floor(Math.random() * 3); i += 1) tone(o, { type: "square", f0: 1960, t0: i * (0.5 + Math.random() * 0.4), dur: 0.09, vol: 0.05, attack: 0.002, filter: { freq: 3200 } });
@@ -1695,17 +1479,6 @@
       const foam = loop(out, { brown: false, type: "bandpass", freq: 1900, q: 0.6, vol: 0.035 });
       return [waves, foam, lfo(waves.gain.gain, 0.13, 0.2), lfo(foam.gain.gain, 0.13, 0.03), loop(out, { type: "bandpass", freq: 300, vol: 0.06 }),
         every(5, 12, () => SFX.gull(placed(out, 0.6)))];
-    },
-    // L'Oasis : bassin paisible, palmes dans l'air chaud, quelques bulles et oiseaux au loin.
-    // Les niveaux restent bas pour laisser entendre les interactions du Kebab des Sables.
-    oasis: (out) => {
-      if (!window.WorldMaps?.desktop) return [];
-      const water = loop(out, { brown: false, type: "bandpass", freq: 720, q: 0.7, vol: 0.026 });
-      const palms = loop(out, { type: "bandpass", freq: 520, q: 0.5, vol: 0.025 });
-      const trickle = loop(out, { brown: false, type: "highpass", freq: 2600, vol: 0.006 });
-      return [water, palms, trickle, lfo(water.filter.frequency, 0.09, 110), lfo(water.gain.gain, 0.12, 0.009), lfo(palms.filter.frequency, 0.07, 90),
-        every(5, 12, () => SFX.plop(placed(out, 0.14))),
-        every(9, 20, () => birdSong(out, 0.28))];
     },
     // Le Sahara : la tempête de vent. Un souffle de fond qui enfle à chaque rafale (la même pour tous : sahara.js
     // la calcule sur l'horloge commune), un sifflement aigu qui monte avec elle et ne tient jamais la même note,
@@ -1779,12 +1552,12 @@
         every(14, 34, lively(() => SFX.clink(placed(out, 0.1))))];
     },
     // Le saloon : la salle pleine, les verres, les jetons, le plancher, et le piano mécanique (dans Armadillo 3D, le piano est celui des pianistes : piano3d).
-    saloon: (bus, channels) => {
+    saloon: (bus) => {
       const out = audio.createGain();
       out.gain.value = 1.2;
       out.connect(bus);
       const room = loop(out, { type: "bandpass", freq: 520, q: 0.7, vol: 0.055 });
-      return [room, ...(scene3D ? [] : [saloonPiano(channels?.instruments ?? out)]), lfo(room.gain.gain, 0.09, 0.02), hush(room, 0.055),
+      return [room, ...(scene3D ? [] : [saloonPiano(out)]), lfo(room.gain.gain, 0.09, 0.02), hush(room, 0.055),
         every(2.5, 7, lively(() => SFX.chatter(placed(out, 0.4), Math.random() < 0.4 ? 2 : 1))),
         every(3, 8, lively(() => SFX.clink(placed(out, 0.2)))),
         every(6, 15, lively(() => SFX.jetons(placed(out, 0.3)))),
@@ -2036,20 +1809,16 @@
         every(14, 30, () => hiss(placed(out, 0.3), { dur: 0.4, vol: 0.02, type: "bandpass", freq: 2200, q: 2 }))];
     },
     // Le plateau : les thèmes du jeu et la rumeur du public.
-    plateau: (out, channels) => {
+    plateau: (out) => {
       const murmur = loop(out, { type: "bandpass", freq: 480, q: 0.6, vol: 0.045 });
-      return [themes(channels?.music ?? out), murmur, lfo(murmur.gain.gain, 0.15, 0.02)];
+      return [themes(out), murmur, lfo(murmur.gain.gain, 0.15, 0.02)];
     },
     // Kafville : le vent tranquille et quelques oiseaux.
     // La place de Kafville : le vent, les oiseaux. À Noël (kafvilleNoel), le carillon du marché, les grelots, les cloches
     // et la neige sous les pas ; les oiseaux se font rares (quelques rouges-gorges).
-    kafville: (out, channels) => {
+    kafville: (out) => {
       const wind = loop(out, { type: "bandpass", freq: 450, q: 0.5, vol: 0.08 });
-      if (!window.WorldMaps?.desktop) return [wind, lfo(wind.filter.frequency, 0.06, 140), every(2.5, 6, () => { if (!isNoel() || Math.random() < 0.15) birdSong(out, 0.6); }), kafvilleNoel(out)];
-      const pond = loop(out, { brown: false, type: "bandpass", freq: 980, q: 1.2, vol: 0.009 });
-      return [wind, pond, lfo(wind.filter.frequency, 0.06, 140), lfo(pond.gain.gain, 0.11, 0.004),
-        every(2.5, 6, () => { if (!isNoel() || Math.random() < 0.15) birdSong(out, 0.6); }),
-        every(12, 25, () => SFX.plop(placed(out, 0.11))), kafvilleNoel(out, channels?.music)];
+      return [wind, lfo(wind.filter.frequency, 0.06, 140), every(2.5, 6, () => { if (!isNoel() || Math.random() < 0.15) birdSong(out, 0.6); }), kafvilleNoel(out)];
     },
     // Le studio Immigré : le ronron des machines et de la clim, le frigo qui se relance, un relais qui
     // claque dans un rack, le métronome oublié dans la cabine.
@@ -2066,12 +1835,12 @@
     },
     // Le Kafé Chez Kaf : la salle qui papote, les tasses et les cuillères, la machine qui siffle,
     // et le disque de la platine (kafeDeck).
-    kafe: (bus, channels) => {
+    kafe: (bus) => {
       const out = audio.createGain();
       out.gain.value = 1.3;
       out.connect(bus);
       // Pas de souffle continu (le ventilateur grondait comme un vent sourd) : la salle vit de ses bruits à elle.
-      return [kafeDeck(channels?.music ?? out),
+      return [kafeDeck(out),
         every(3, 8, lively(() => SFX.chatter(placed(out, 0.35), Math.random() < 0.3 ? 2 : 1))),
         every(4, 10, lively(() => SFX.clink(placed(out, 0.18)))),
         every(6, 14, () => {
@@ -2082,7 +1851,7 @@
     },
     // Le chalet : le feu qui crépite sans cesse, les couverts, les voix basses autour de la fondue, le vent dehors,
     // une bûche qui craque. La nuit, il ne reste que le feu et le vent.
-    chalet: (bus, channels) => {
+    chalet: (bus) => {
       const out = audio.createGain();
       out.gain.value = 1.1;
       out.connect(bus);
@@ -2095,7 +1864,7 @@
         every(3, 8, lively(() => SFX.chatter(placed(out, 0.22), 1))),
         every(4, 10, lively(() => SFX.clink(placed(out, 0.14)))),
         every(12, 26, () => hiss(placed(out, 0.35), { dur: 2.6, vol: 0.03, type: "bandpass", freq: 600, f1: 1100, q: 1.5, attack: 1 })),
-        chaletPhono(channels?.music ?? out), chaletSong(channels?.music ?? out)];
+        chaletPhono(out), chaletSong(out)];
     },
   };
 
@@ -2405,11 +2174,11 @@
   function studioPiano(m, x, y) {
     if (!audio || audio.state !== "running" || silent() || scene3D || studioVoices >= 32) return;
     const distance = Math.hypot(x - listener.x, y - listener.y);
-    const p = voice(x, clamp(1 - distance / 1300, .24, 1) ** .8, desktopSound() ? instrumentBus : sfxBus);
+    const out = voice(x, clamp(1 - distance / 1300, 0.24, 1) ** 0.8);
     const duration = m < 60 ? 0.82 : 0.67;
     studioVoices += 1;
-    pianoNote(p.input, m, 0, duration, 0.068);
-    setTimeout(() => { studioVoices -= 1; p.dispose(); }, (duration + .1) * 1000);
+    pianoNote(out, m, 0, duration, 0.068);
+    setTimeout(() => { studioVoices -= 1; }, (duration + 0.06) * 1000);
   }
   function saloonPiano(out) {
     const lid = audio.createBiquadFilter();
@@ -2472,15 +2241,6 @@
   }
   // L'air qui passe en ce moment, à l'heure de l'horloge commune.
   const pianoTune = (seconds) => (saloonTune ? pianoPlace(seconds).tune : -1);
-  // Dernière note de la phrase en cours, sur la même partition que le pianiste.
-  function pianoFinale(seconds) {
-    if (!saloonTune) return null;
-    const { rag, bar, length, start } = pianoPlace(seconds);
-    const lastBar = rag.bars.length - 1;
-    const lastNote = rag.bars[lastBar].at(-1)?.[0] ?? 0;
-    const lastBarAt = start + (lastBar - bar % rag.bars.length) * length;
-    return { at: lastBarAt + lastNote * 60 / rag.bpm, end: lastBarAt + length };
-  }
 
   /* Le piano du saloon d'Armadillo 3D. La 3D décide de tout (3d/pianistes.js) : qui joue, quel air, à quelle heure il a commencé, et elle envoie la
      partition elle-même, note à note, jouée à sa façon (l'habituel tape tout, le professeur nuance) ; les mains du pianiste frappent ces mêmes notes.
@@ -3248,7 +3008,7 @@
     }
     return { key: null, start: begin, length: 1 };
   }
-  function kafvilleNoel(out, music = out) {
+  function kafvilleNoel(out) {
     const gain = audio.createGain();
     gain.gain.value = 0.85;
     const far = audio.createBiquadFilter();
@@ -3259,11 +3019,11 @@
     const back = audio.createGain();
     back.gain.value = 0.3;
     gain.connect(far);
-    far.connect(music);
+    far.connect(out);
     far.connect(echo);
     echo.connect(back);
     back.connect(echo);
-    back.connect(music);
+    back.connect(out);
     const bars = clockBars(carillonPlace, (spot, lead) => {
       const { carol, bar, length } = spot;
       const beat = 60 / carol.bpm;
@@ -3373,7 +3133,7 @@
     const gain = audio.createGain();
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(vol, now(), 1.2);
-    gain.connect(desktopSound() ? musicBus : ambBus);
+    gain.connect(ambBus);
     const handle = { name, gain, alive: true, sources: new Set(), buffers: new Map(), planned: new Set(), timer: 0 };
     const load = (i) => {
       if (!handle.buffers.has(i)) {
@@ -3426,128 +3186,50 @@
   }
 
   function startAmbience(name) {
-    roomResponse(scene3D ? null : name);
     setZoneMusic(name);
-    if (departingAmbience) departingAmbience.stop();
     const old = ambience;
     if (old) {
-      old.fade();
-      departingAmbience = old;
+      old.gain.gain.setTargetAtTime(0, now(), 0.5);
+      setTimeout(() => old.parts.forEach((part) => part.stop()), 2500);
     }
     ambience = null;
     const make = AMBIENCES[name];
-    if (!name || (!make && !desktopSound())) return;
-    const outputs = [];
-    const fadeIn = (bus, volume = 1) => {
-      const gain = audio.createGain();
-      gain.gain.value = 0;
-      gain.gain.setTargetAtTime(volume, now(), .59);
-      gain.connect(bus);
-      outputs.push(gain);
-      return gain;
-    };
-    const out = fadeIn(ambBus);
-    const channels = desktopSound() ? { music: fadeIn(musicBus), instruments: fadeIn(instrumentBus) } : undefined;
-    const soundscape = desktopSound() && !scene3D && window.WorldSoundscape?.create(name, {
-      audio, out, listener, loop, lfo, emit: emitSoundscape,
-      state: () => ({
-        light: window.WorldSky?.state?.().light ?? 1,
-        noel: isNoel(),
-        quiet: silent() || settings.mix.ambience === 0 || settings.volume === 0,
-        lift: Boolean(window.WorldMaps?.pistes?.lift?.(sharedNow() / 1000)?.moving),
-      }),
-    });
-    const legacy = soundscape ? fadeIn(ambBus, .63) : out;
-    const parts = make?.(legacy, channels) ?? [];
-    let timer = 0;
-    const stop = () => {
-      clearTimeout(timer);
-      if (departingAmbience?.stop === stop) departingAmbience = null;
-      parts.forEach((part) => part.stop());
-      soundscape?.stop?.();
-      outputs.forEach((gain) => gain.disconnect());
-    };
-    ambience = {
-      name, stop,
-      fade() {
-        soundscape?.silence?.();
-        outputs.forEach((gain) => gain.gain.setTargetAtTime(0, now(), .39));
-        timer = setTimeout(stop, 2000);
-      },
-    };
+    if (!make) return;
+    const gain = audio.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(1, now(), 0.8);
+    gain.connect(ambBus);
+    ambience = { name, gain, parts: make(gain) };
   }
 
   function setAmbience(name) {
     if (name !== wantedAmbience) {
       stopJingles();
       holdMusic();
-      // On quitte le Plateau : la musique de sa partie ne le suit pas.
+      // On quitte le Plateau : la musique de sa partie ne le suit pas (l'ancienne ambiance met 2,5 s à s'éteindre).
       if (wantedAmbience === "plateau") { gameWant = null; themeCtl = null; }
-      setUnderwater(false);
     }
     wantedAmbience = name;
-    if (audio && !scene3D && ambience?.name !== name) {
-      applyVolume();
-      applyMix();
-      startAmbience(name);
-    }
+    if (audio && ambience?.name !== name) startAmbience(name);
   }
 
   // Collé à une antenne, on n'entend plus que la radio : l'ambiance et les bruits autour s'effacent.
   let focus = 0;
-  let nearestRadio = 0;
-
-  function applyMix(initial = false) {
-    if (!audio) return;
-    const ratio = desktopSound() ? settings.mix : { music: 1, ambience: 1, interactions: 1, players: 1, instruments: 1 };
-    const apply = (bus, value) => {
-      if (initial) bus.gain.value = value;
-      else bus.gain.setTargetAtTime(value, now(), .15);
-    };
-    apply(musicBus, ratio.music * (1 - .77 * focus));
-    apply(ambBus, ratio.ambience * .85 * (1 - focus));
-    apply(sfxBus, ratio.interactions * (1 - .85 * focus));
-    apply(otherBus, ratio.players * (1 - .85 * focus));
-    apply(instrumentBus, ratio.instruments);
-  }
-  function setMix(channel, value) {
-    if (!Object.hasOwn(settings.mix, channel) || !Number.isFinite(value)) return;
-    settings.mix[channel] = clamp(value, 0, 1);
-    save();
-    if (channel === "music") setFocus(nearestRadio);
-    if (channel === "soundboard" || channel === "music") applyVolume();
-    applyMix();
-  }
-  // Compatibilité avec l'ancien panneau de mixage chargé par un cache.
-  function mixStudio(ambient, effects, others, instruments) {
-    const values = { ambience: ambient, interactions: effects, players: others, instruments };
-    for (const [channel, value] of Object.entries(values)) settings.mix[channel] = level(value, settings.mix[channel]);
-    applyMix();
-  }
   function setFocus(value) {
-    nearestRadio = clamp(value, 0, 1);
-    const wanted = settings.radioVolume > 0 && !silent() ? nearestRadio : 0;
+    if (!audio) return;
+    const wanted = settings.radioVolume > 0 && !silent() ? clamp(value, 0, 1) : 0;
     if (Math.abs(wanted - focus) < 0.02) return;
     focus = wanted;
-    applyMix();
+    ambBus.gain.setTargetAtTime(0.85 * (1 - focus), now(), 0.3);
+    sfxBus.gain.setTargetAtTime(1 - 0.85 * focus, now(), 0.3);
   }
 
-  // Sous l'eau, les aigus se perdent et le remous passe au premier plan.
+  // Sous l'eau, tout est étouffé.
   let underwater = false;
-  let submerged = null;
   function setUnderwater(value) {
-    if (value === underwater) return;
+    if (!audio || value === underwater) return;
     underwater = value;
-    if (!audio) return;
     muffle.frequency.setTargetAtTime(value ? 520 : 20000, now(), 0.08);
-    if (!submerged && value && desktopSound()) {
-      const bed = loop(ambBus, { freq: 210, type: "bandpass", q: 1.05, vol: 0 });
-      const ripples = loop(ambBus, { freq: 460, type: "bandpass", q: 2.8, vol: 0 });
-      submerged = { bed, ripples };
-    }
-    submerged?.bed.gain.gain.setTargetAtTime(value ? .38 : 0, now(), .11);
-    submerged?.ripples.gain.gain.setTargetAtTime(value ? .15 : 0, now(), .14);
-    roomResponse(roomPlace);
     radio.refresh();
   }
 
@@ -3818,7 +3500,7 @@
 
     refresh() {
       if (!this.ready || this.switching) return;
-      const out = silent() ? 0 : this.level ** 1.3 * settings.radioVolume ** 1.4 * desktopMasterLevel() * (underwater ? 0.35 : 1);
+      const out = silent() ? 0 : this.level ** 1.3 * settings.radioVolume ** 1.4 * (underwater ? 0.35 : 1);
       if (this.native) {
         const player = this.current;
         if (!player) return;
@@ -4519,7 +4201,7 @@
       if (!pi) return;
       if (pi.airs) for (const [id, a] of Object.entries(pi.airs)) airsDuPiano.set(id, a);
       const entendu = pi.qui && pi.k > 0;
-      if (entendu && !piano) piano = moteurPiano3D(audio, desktopSound() ? instrumentBus : ambBus, { quand, airs: airsDuPiano });
+      if (entendu && !piano) piano = moteurPiano3D(audio, ambBus, { quand, airs: airsDuPiano });
       if (!piano) return;
       piano.recevoir(pi);
       // Personne au piano, ou trop loin : quatre secondes, et l'on rend ses voix.
@@ -4549,7 +4231,7 @@
       if (!audio || audio.state !== "running" || !m?.tr) return;
       if (!moteur) {
         sortie = audio.createGain();
-        sortie.connect(desktopSound() ? ambBus : master);
+        sortie.connect(master);
         moteur = moteurTrain3D(audio, sortie, { bruits: noise.white ? { blanc: noise.white, brun: noise.brown } : bruitsPour(audio), quand, journal: etat.journal });
       }
       if (!etat.actif) {
@@ -4619,8 +4301,6 @@
     setUnderwater,
     setRadio: (level) => radio.set(level),
     setFocus,
-    mixStudio,
-    setMix,
     setListener: (x, y) => { listener.x = x; listener.y = y; },
     setClock: (fn) => { sharedNow = fn; },
     // La musique d'une partie du Plateau (name : « palier-2 », startedAt : départ en ms sur l'horloge commune), ou
@@ -4633,7 +4313,6 @@
     setChaletVeillee,
     setPiano,
     pianoTune,
-    pianoFinale,
     studioPiano,
     setPhono,
     phonoTune,
@@ -4646,9 +4325,9 @@
     get radioTitle() { return radio.playing ? radio.title : ""; },
     setVolume(volume) { settings.volume = clamp(volume, 0, 1); save(); applyVolume(); },
     setMuted(muted) { settings.muted = Boolean(muted); save(); applyVolume(); },
-    setAlerts(on) { settings.alerts = Boolean(on); save(); applyVolume(); },
-    setRadioVolume(volume) { setMix("music", volume); },
-    setBoardVolume(volume) { setMix("soundboard", volume); },
+    setAlerts(on) { settings.alerts = Boolean(on); save(); },
+    setRadioVolume(volume) { settings.radioVolume = clamp(volume, 0, 1); save(); radio.refresh(); },
+    setBoardVolume(volume) { settings.boardVolume = clamp(volume, 0, 1); save(); applyVolume(); },
     sample,
     // Armadillo 3D : son train et son ambiance (voir plus haut, train3d).
     train3d,
@@ -4661,10 +4340,9 @@
     get locked() { return locked(); },
     onLock(fn) { lockWatchers.add(fn); fn(locked()); },
     // Volume de la musique (radio et écran de la Kafboîte), 0 si le son est coupé.
-    get musicVolume() { return silent() ? 0 : settings.radioVolume * desktopMasterLevel() * (underwater ? .35 : 1); },
+    get musicVolume() { return silent() ? 0 : settings.radioVolume; },
     // « Ne pas déranger » : tout se tait, sans changer les réglages du son.
     setHush(on) { dndQuiet = Boolean(on); if (audio) applyVolume(); else radio.refresh(); },
     get hushed() { return dndQuiet; },
   };
-  try { unlock(); } catch {}
 })();

@@ -259,7 +259,6 @@
 
   // Le patient : sur le banc de gauche, il attend (et gémit) ; la nuit, il joue de l'harmonica.
   const PATIENT_AT = { x: 412, y: 577 };
-  let patientResponse = { at: -Infinity, rise: 0 };
   const MOANS = ["Aïe.", "Ma jambe…", "Docteur ?", "Trois jours que j'attends.", "C'est grave, vous croyez ?", "Ça lance.", "J'ai mal partout. Surtout là.",
     "Il est où, le docteur ?", "J'ai compté les planches. Quarante-deux.", "Un vautour me regarde.", "Je crois que c'est la jambe. Ou l'autre.",
     "On m'a dit dix minutes. Mardi.", "Ça va mieux. Non, ça revient.", "Quelqu'un a de l'eau ?", "Je ne sens plus mon pied. C'est bon signe ?",
@@ -412,14 +411,9 @@
         say(key, x, head, pick(["Ça grince.", "Le serpent te regarde.", "Médecine. En théorie."], person, t), t, { dur: 2 });
         return;
       case "citerne": {
-        window.KafRecits?.cue("armadillo", "eau", person);
         fx.drip = t;
         sfx("splash", 1170, 640, 0.5);
         puff("drop", 1170, 600, t, { n: 8, spread: 16, up: -40, r: 3, life: 0.8 });
-        const companions = window.WorldMaps.desktop ? lastCrowd.filter((p) => Math.abs(p.body.x / K - 1170) < 150 && Math.abs(p.body.y / K - 640) < 130).length : 0;
-        if (companions > 1) {
-          say(`citerne-duo-${person.id}`, 1170, 475, "La citerne sert tout le monde. Le gobelet, lui, est imaginaire.", t, { dur: 2.4 });
-        }
         const fresh = t - (drank.get(person.id) ?? -99) > 30;
         say(key, x, head, fresh ? pick(["Glou. Tiède, mais ça passe.", "De l'eau. Presque propre.", "Rafraîchissant. Enfin, mouillé."], person, t) : "La citerne goutte. Patience.", t, { dur: 2.2 });
         if (fresh) {
@@ -435,10 +429,6 @@
       case "chariot":
         fx.wagon = t;
         sfx("grincement", 1500, 620, 0.6);
-        if (window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - 1500) < 150 && Math.abs(p.body.y / K - 620) < 130).length > 1) {
-          say(`chariot-double-${person.id}`, 1500, 480, "Le chariot prend deux passagers. La roue demande une pause.", t, { dur: 2.4 });
-          return;
-        }
         say(key, x, head, pick(["Le chariot du docteur.", "Ça roule. Un peu.", "Une roue grince. Comme toujours."], person, t), t, { dur: 2 });
         return;
       case "tonneaux":
@@ -2342,11 +2332,6 @@
 
   Maps.define({
     id: "armadillo",
-    sceneBench: (body) => body.sit && (body.ground === benchLeft || body.ground === benchRight),
-    scenePatientStand(at, rise) {
-      patientResponse.at = at;
-      patientResponse.rise = rise;
-    },
     name: "Le Dispensaire",
     art: {
       decor: "/assets/monde/armadillo/armadillo.webp?v=3",

@@ -504,11 +504,6 @@
         swings.push = t;
         sfx("grincement", 1012, 800, 0.8);
         if (enter(person, "battants")) return;
-        if (window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - 1012) < 120 && Math.abs(p.body.y / K - 800) < 120).length > 1) {
-          swings.nearPower = 0.84;
-          say("battants-file", 1012, 610, "La file est impressionnante. Le piano, lui, reste fermé.", t, { dur: 2.8 });
-          return;
-        }
         say("battants", 1012, 690, pick(["Le piano s'arrête. Tout le monde te regarde.", "« On est complet. » Il n'y a personne.", "« Essuie tes pieds, l'étranger. »", "Ça sent le tabac. Tu n'entreras pas. Pas encore.", "« Fermé pour travaux. Reviens avec un menuisier. »"], person, t), t, { dur: 2.8 });
         return;
       case "balcon":
@@ -529,10 +524,6 @@
       case "tonneau":
         sfx("thunk", x, y - 40, 0.6);
         fx.barrel = t;
-        if (window.WorldMaps.desktop && lastCrowd.filter((p) => Math.abs(p.body.x / K - x) < 100 && Math.abs(p.body.y / K - y) < 90).length > 1) {
-          say(key, x, head, "Le tonneau a été inspecté par le comité. Il reste vide.", t, { dur: 2.4 });
-          return;
-        }
         break;
       case "caisse":
         sfx("thunk", x, y - 40, 0.5);
@@ -656,7 +647,6 @@
       // Se frotter aux battants les fait bouger, une fois par passage.
       const near = body.aisle && x > 945 && x < 1080 && lane < DOORWAY.back + 8;
       if (near && !nearDoor.get(person.id)) {
-        window.KafRecits?.cue("armaville", "porte", person);
         swings.near = t;
         sfx("grincement", 1012, 800, 0.35);
       }
@@ -1270,12 +1260,6 @@
       ctx.restore();
     }
   }
-  // Le chapeau du récit partage les découpes du décor avec les personnages.
-  function sceneHatCover(ctx, x, y, lane, t) {
-    const figure = { x: x / K, lane: lane / K, top: (y - 29) / K, bottom: (y + 29) / K, half: 29 / K };
-    coverLocals(ctx, [figure], [], t);
-  }
-
   // Les joueurs, du fond vers l'avant : après chacun, les objets entre lui et le suivant repassent devant ceux déjà dessinés
   // (peopleOrder, afterPerson). Le soir, les joueurs ont leur calque : on les y efface, et le décor en dessous réapparaît.
   let drawn = [];
@@ -1599,7 +1583,6 @@
     paintBack,
     animate,
     peopleOrder,
-    sceneHatCover,
     afterPerson,
     animateFront: frontLocals,
     // Le soir, le moteur repeint les persos par-dessus les lumières : un habitant qui passe devant eux les efface de ce calque-là,

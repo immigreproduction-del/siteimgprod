@@ -1949,7 +1949,6 @@
     chairs: (t) => Array.from({ length: COUNT }, (_, k) => chairAt(k, t)),
     paintSky,
     paintBack,
-    sceneArrival: t => mod(t - UNLOAD, GAP),
     animate,
     away,
     animateFront,

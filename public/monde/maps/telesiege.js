@@ -419,7 +419,7 @@
     const j = Math.ceil((t - 1.5) / GAP);
     const tb = t - seatedAt < 90 ? seatedAt : t;
     seatedAt = -1e9;
-    Object.assign(ride, { person: me, j, up, tb, to: up && summit() ? "station" : "bottom", go: null, lastD: null, said: 0, line: hash(`${t | 0}`), boardAt: t });
+    Object.assign(ride, { person: me, j, up, tb, to: up && summit() ? "station" : "bottom", go: null, lastD: null, said: 0, line: hash(`${t | 0}`) });
     publish(me, j);
   }
   function publish(me, j) {
@@ -741,7 +741,6 @@
     for (const person of crowd) {
       person.onSeat = false;
       const a = seats.get(person.id);
-      if (Maps.desktop) person.sceneRide = a;
       if (!a) continue;
       const since = t - departAt(a.j);
       const span = a.up ? 2 * RIDE + TURN + 1 : RIDE + 1;

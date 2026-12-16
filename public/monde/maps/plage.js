@@ -520,7 +520,7 @@
   };
 
   // La grenouille du ponton, lunettes de soleil sur le nez.
-  const FROGS = [window.WorldFrogs.create({ spots: [[P(700), PIER.y1], [P(860), PIER.y1], [P(1000), PIER.y1]], range: [P(690), P(1010)], music: true, hat: "shades", lines: ["la mer est bonne ?", "le grand toboggan, t'oses pas"] })];
+  const FROGS = [WorldFrogs.create({ spots: [[P(700), PIER.y1], [P(860), PIER.y1], [P(1000), PIER.y1]], range: [P(690), P(1010)], music: true, hat: "shades", lines: ["la mer est bonne ?", "le grand toboggan, t'oses pas"] })];
 
   function animate(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
@@ -597,7 +597,6 @@
     const nut = nuts.find((n) => n.state === "tree");
     if (!nut) return;
     Object.assign(nut, { state: "free", since: t, vx: (Math.random() - 0.3) * 80, vy: 0, grounded: false, beached: false });
-    window.WorldMotion?.cue?.(Maps.plage, "drop", nut);
     shareNut(nut, t, "drop");
   }
 
@@ -618,9 +617,6 @@
     if (!setNut(nut, state, at)) return;
     nut.mine = false;
     catchUp((u, dt) => nutTick(nut, u, dt, []), at, Math.min(t, at + 1));
-    if (state.e === "drop" && was === "tree" && nut.state === "free" && t - at < .9) {
-      window.WorldMotion?.cue?.(Maps.plage, "drop", nut);
-    }
     if (state.e === "kick") sfx("thunk", nut.x, nut.y);
     if (state.e === "crack" && was !== "gone") nutCracked(nut, person, num(state.l, 0, LINES.coco.length - 1, 0), t);
   }
@@ -948,11 +944,6 @@
     anim: { walk: 0, climb: 0, blinkAt: 0, blinkUntil: 0, turn: 1, breath: 0, gazeX: 0, asleep: 0 },
     bubbles: [], emote: null, offsetX: 0, offsetY: 0,
   };
-  let fryDelivery = -Infinity;
-  function sceneFriteAt(t, age) {
-    fryDelivery = t - age;
-    return [PLATE[0] - 25 * smooth(2.5, 3.35, age), PLATE[1] - 4];
-  }
   const barman = { target: BAR.tap, say: "", sayAt: 0, sayUntil: 0, shake: -9, hum: -9, idleAt: 8, wipeDir: 1, wipeAt: 0, busy: -99, seen: new WeakMap(), served: new WeakMap(), sat: new WeakSet() };
   const BARMAN_LINES = window.WorldMaps.noel({
     hello: ["Bienvenue au Kaf'Bar !", "Salut ! Tu bois quoi ?", "Installe-toi !", "Ça dit quoi ?", "Il fait soif, hein ?"],
@@ -1573,14 +1564,6 @@
   function lobBall(person, t) {
     hitBall((ball.x - person.body.x) * 1.5, -640, t);
   }
-  let teamBallAt = -99;
-  function ballDuo(person, t, crowd) {
-    if (!window.WorldMaps.desktop || t - teamBallAt < 3) return;
-    const partner = crowd.some((p) => p.id !== person.id && Math.hypot(p.body.x - ball.x, p.body.y - ball.y) < P(100));
-    if (!partner) return;
-    teamBallAt = t;
-    talk("ball-duo", ball.x, ball.y - 36, "Service à deux !", t, 2.2);
-  }
 
   function ballStep(dt, t, crowd) {
     const r = BALL.r;
@@ -1594,14 +1577,9 @@
         if (ball.y < head + 12) {
           if (ball.vy <= 0 && b.vy > -100) continue;
           hitBall(b.vx * 0.5 + dx * 6, -560, t);
-          ballDuo(person, t, crowd);
         } else if (Math.sign(dx) === Math.sign(b.vx) && Math.abs(b.vx) > 40) {
           hitBall(Math.sign(b.vx) * (80 + Math.abs(b.vx) * 0.32), -150 - Math.abs(b.vx) * 0.32, t);
-          ballDuo(person, t, crowd);
-        } else if (!b.ground && b.vy > 120) {
-          hitBall(Math.sign(dx || 1) * 200, -200, t);
-          ballDuo(person, t, crowd);
-        }
+        } else if (!b.ground && b.vy > 120) hitBall(Math.sign(dx || 1) * 200, -200, t);
         else continue;
         break;
       }
@@ -1612,10 +1590,7 @@
       ball.vx += (-14 - ball.vx) * dt * 0.6;
       // Je le pousse en nageant dedans.
       for (const person of crowd) {
-        if (person.isMe && person.body.swim && Math.abs(person.body.x - ball.x) < 26 && t - ball.hit > 0.4) {
-          hitBall((Math.sign(ball.x - person.body.x) || 1) * 170, ball.vy, t, "float");
-          ballDuo(person, t, crowd);
-        }
+        if (person.isMe && person.body.swim && Math.abs(person.body.x - ball.x) < 26 && t - ball.hit > 0.4) hitBall((Math.sign(ball.x - person.body.x) || 1) * 170, ball.vy, t, "float");
       }
       ball.x += ball.vx * dt;
       if (ball.x > SEA.x2 - r) Object.assign(ball, { x: SEA.x2 - r, vx: Math.min(0, ball.vx) });
@@ -2819,8 +2794,6 @@
     surfaces,
     climbs,
     waters: [SEA],
-    sceneLunch: PLATE,
-    sceneFriteAt,
     bar: BAR,
     // Le micro du phare émet Immigré FM : fort sur toute la falaise (dès le belvédère), à fond contre
     // le micro, faible le long du toboggan.

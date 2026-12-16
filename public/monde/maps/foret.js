@@ -283,8 +283,6 @@
 
   // Pour chaque corps : ce qu'il faisait à l'image d'avant (sol, rebond, grimpe), où il en est du totem…
   const memo = new WeakMap();
-  const mushroomPartners = MUSHROOMS.map(() => null);
-  const mushroomPairAt = MUSHROOMS.map(() => -99);
   const pops = [-9, -9, -9, -9];
   const daisyAt = DAISIES.map(() => -9);
   let doorAt = -9;
@@ -319,8 +317,7 @@
       // Rebond sur un champignon : des cœurs ; cinq d'affilée, « Keur keur ! ».
       if (b.bounced !== seen.bounced) {
         seen.bounced = b.bounced;
-        const mushroomIndex = MUSHROOMS.findIndex(({ surface }) => b.x > surface.x1 - 12 && b.x < surface.x2 + 12 && Math.abs(b.y - surface.y1) < 30);
-        const mushroom = MUSHROOMS[mushroomIndex];
+        const mushroom = MUSHROOMS.find(({ surface }) => b.x > surface.x1 - 12 && b.x < surface.x2 + 12 && Math.abs(b.y - surface.y1) < 30);
         if (mushroom) {
           seen.combo = t - seen.lastBounce < 1.6 ? seen.combo + 1 : 1;
           seen.lastBounce = t;
@@ -328,14 +325,6 @@
           if (seen.combo === 5) {
             say(t, "Keur keur !", b.x, mushroom.surface.y1 - 30);
             burst("heart", b.x, mushroom.surface.y1 - 10, 10, { up: 1.6, wide: 2 });
-          }
-          if (window.WorldMaps.desktop) {
-            const prior = mushroomPartners[mushroomIndex];
-            if (prior && prior.id !== person.id && t - prior.at < 1.5 && t - mushroomPairAt[mushroomIndex] > 4) {
-              mushroomPairAt[mushroomIndex] = t;
-              say(t, "Keur keur en duo !", b.x, mushroom.surface.y1 - 42, { life: 2.8 });
-            }
-            mushroomPartners[mushroomIndex] = { id: person.id, at: t };
           }
         }
       }
@@ -385,8 +374,8 @@
 
   // Les grenouilles du ruisseau : une sur le tronc couché, une qui va et vient vers le petit champignon.
   const FROGS = [
-    window.WorldFrogs.create({ spots: LOG.slice(2, 5), hat: "leaf", lines: ["l'eau est froide", "la chouette me regarde bizarre"] }),
-    window.WorldFrogs.create({ spots: [[P(590), gy(P(590))], [P(611), P(614)], [P(440), gy(P(440))]], ground: gy, range: [P(420), P(640)], shirt: "#8a5cf0", face: 1, lines: ["boing", "le QG est en haut"] }),
+    WorldFrogs.create({ spots: LOG.slice(2, 5), hat: "leaf", lines: ["l'eau est froide", "la chouette me regarde bizarre"] }),
+    WorldFrogs.create({ spots: [[P(590), gy(P(590))], [P(611), P(614)], [P(440), gy(P(440))]], ground: gy, range: [P(420), P(640)], shirt: "#8a5cf0", face: 1, lines: ["boing", "le QG est en haut"] }),
   ];
 
   function animate(ctx, t, crowd) {
@@ -1059,9 +1048,6 @@
 
   Maps.define({
     id: "foret",
-    sceneLog: ground => LOG_SEATS.includes(ground),
-    sceneMushroom: (x,y) => MUSHROOMS.some(({surface}) =>
-      x>surface.x1-12&&x<surface.x2+12&&Math.abs(y-surface.y1)<30),
     name: "La Forêt",
     spawn: { x: 960, y: gy(960) - 2 },
     surfaces,
