@@ -2788,7 +2788,8 @@
   }
 
   function drawLeaning(ctx, person, x, y, now) {
-    const move = danceMove(person, now) || idleMove(person, now);
+    const { focus, gazeX } = person.anim;
+    const move = danceMove(person, now) || (focus ? { rot: 0.027 * focus * gazeX } : idleMove(person, now));
     if (move) {
       ctx.save();
       ctx.translate(x + (move.dx || 0), y + (move.dy || 0));

@@ -1497,7 +1497,9 @@
   function animate(dt, now) {
     // Le rattrapage d'un autre joueur dépend de l'écart : un petit se fond lentement (on ne le voit pas), un moyen en
     // un dixième de seconde, un grand vite ; un énorme (téléporté, revenu d'ailleurs) se règle d'un coup, sans glissade.
-    for (const person of people()) {
+    const crowd = people();
+    pairGlances(crowd, now);
+    for (const person of crowd) {
       const { body, anim } = person;
       const gap = Math.hypot(person.offsetX, person.offsetY);
       const smoothing = gap > 160 ? 0 : Math.exp(-dt / (gap < 8 ? 0.22 : gap < 48 ? 0.12 : 0.07));
@@ -1915,6 +1917,89 @@
     Sound.setFocus?.(world.leaving ? 0 : focus);
   }
 
+  // Un regard à deux. On ne lance l'échange qu'entre voisins qui se choisissent
+  // mutuellement, sur le même palier. Le premier regarde, l'autre lui répond.
+  function availableForGlance(person, now) {
+    const { body, anim } = person;
+    return !reduceMotion.matches && !world.leaving && !person.vanish && !world.muted.has(person.id)
+      && person.status !== "AFK" && !anim.asleep && !person.emote && !person.gesture && !person.bubbles.length
+      && !holding(person, now) && !person.spell && body.ground && !body.swim && !body.dance
+      && !body.sliding && !climbing(body) && Math.abs(body.vx) < 5 && Math.abs(body.vy) < 5;
+  }
+
+  function sideBySide(a, b) {
+    const dx = Math.abs(a.x - b.x);
+    return dx >= 32 && dx <= 112 && Math.abs(a.y - b.y) <= (a.sit !== b.sit ? 32 : 18);
+  }
+
+  let nextGlanceCheck = 0;
+  function pairGlances(crowd, now) {
+    if (crowd.length < 2 || now < nextGlanceCheck || reduceMotion.matches) return;
+    nextGlanceCheck = now + 250;
+    // Un voisin reste entre les deux même s'il vient déjà d'échanger un regard.
+    const nearby = crowd.filter((p) => availableForGlance(p, now));
+    if (nearby.length < 2) return;
+    nearby.sort((a, b) => a.body.x - b.body.x || String(a.id).localeCompare(String(b.id)));
+    const nearest = new Map();
+    const consider = (p, other, distance) => {
+      if (distance < (nearest.get(p)?.distance ?? Infinity)) nearest.set(p, { other, distance });
+    };
+    for (let i = 0; i < nearby.length; i++) {
+      const p = nearby[i];
+      for (let j = i + 1; j < nearby.length; j++) {
+        const q = nearby[j];
+        const dx = q.body.x - p.body.x;
+        if (dx > 112) break;
+        if (!sideBySide(p.body, q.body)) continue;
+        const d = Math.hypot(dx, p.body.y - q.body.y);
+        consider(p, q, d);
+        consider(q, p, d);
+      }
+    }
+    const ready = ({ anim }) => anim.still >= 0.3 && anim.still < 12 && !anim.glance && now >= (anim.glanceAfter || 0);
+    for (const [a, { other: b }] of nearest) {
+      if (nearest.get(b)?.other !== a || a.body.x > b.body.x || !ready(a) || !ready(b)) continue;
+      // Même ordre sur les deux écrans, sans ajouter de message réseau.
+      let seed = 0;
+      for (const c of `${a.id}/${b.id}`) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+      const at = now + 1420 + seed % 550;
+      const reply = 290 + ((seed >>> 8) & 127);
+      a.anim.glance = { id: b.id, at: at + (seed & 1 ? reply : 0) };
+      b.anim.glance = { id: a.id, at: at + (seed & 1 ? 0 : reply) };
+    }
+  }
+
+  // Hauteur des yeux dans la pose de repos, indépendante des bonnets et coiffures.
+  const EYE_LEVEL = [30, 30, 51, 44, 49, 23, 51, 27, 31, 34, 30];
+  const SEATED_EYE_LEVEL = [23, 23, 35, 21, 33, 7, 35, 35, 24, 27, 23];
+  function eyeLine({ look, body, depthScale }) {
+    const p = look.p || 0;
+    const heights = body.sit ? SEATED_EYE_LEVEL : EYE_LEVEL;
+    const lift = Art.ridesUfo?.(look) && !body.sit ? 19 : 0;
+    return body.y - ((heights[p] || 30) + lift) * (depthScale || 1);
+  }
+
+  function sharedGlance(person, now) {
+    const { anim, body } = person;
+    const { id, at } = anim.glance;
+    const other = world.people.get(id);
+    const age = now - at;
+    if (age >= 1400 || !other || !availableForGlance(person, now) || !availableForGlance(other, now)
+        || !sideBySide(body, other.body)) {
+      anim.glance = null;
+      anim.glanceAfter = now + (age >= 0 ? 14000 : 900);
+      anim.gazeTX = 0;
+      anim.gazeTY = 0;
+      anim.gazeAt = now + (age >= 1400 ? 950 : 0);
+      return;
+    }
+    const dx = other.body.x - body.x;
+    const dy = eyeLine(other) - eyeLine(person);
+    const distance = Math.hypot(dx, dy);
+    anim.gazeTX = age < 0 ? 0 : 0.96 * dx / distance;
+    anim.gazeTY = age < 0 ? 0.08 : clamp(1.35 * dy / distance, -0.65, 0.65);
+  }
+
   // Regard : en mouvement, devant soi. À l'arrêt, vers quelqu'un de proche (d'abord celui qui parle),
   // sinon un coup d'œil ailleurs de temps en temps. Immobile longtemps : paupières lourdes.
   function gaze(person, dt, now) {
@@ -1925,15 +2010,16 @@
     const moving = !anim.settling && (Math.abs(body.vx) > 20 || deep(body) || !body.ground || climbing(body));
     const busy = person.bubbles.length || person.emote || person.gesture;
     anim.still = moving || busy ? 0 : (anim.still || 0) + dt;
+    if (anim.glance) sharedGlance(person, now);
     if (moving) {
       anim.gazeTX = body.d * 0.8;
       anim.gazeTY = climbing(body) ? -0.6 : body.vy > 300 ? 0.5 : 0;
       anim.gazeAt = now + 400;
-    } else if (now > (anim.gazeAt || 0)) {
+    } else if (!anim.glance && now > (anim.gazeAt || 0)) {
       let target = null;
       let best = Infinity;
       for (const other of world.people.values()) {
-        if (other === person) continue;
+        if (other === person || other.vanish || world.muted.has(other.id)) continue;
         const d = Math.hypot(other.body.x - body.x, other.body.y - body.y) - (other.bubbles.length ? 200 : 0);
         if (d < 260 && d < best) { best = d; target = other; }
       }
@@ -1946,7 +2032,13 @@
       }
       anim.gazeAt = now + 1200 + Math.random() * 2800;
     }
-    const k = Math.min(1, dt * 9);
+    // Les yeux précèdent la très légère inclinaison, qui se relâche sans à-coup.
+    if (anim.glance || anim.focus) {
+      const target = anim.glance && now >= anim.glance.at ? 1 : 0;
+      anim.focus = target + ((anim.focus || 0) - target) * Math.exp(-dt * 6);
+      if (anim.focus < 0.005 || moving || busy || reduceMotion.matches) anim.focus = 0;
+    }
+    const k = anim.glance ? 1 - Math.exp(-dt * 15) : Math.min(1, dt * 9);
     anim.gazeX = (anim.gazeX ?? body.d) + ((anim.gazeTX ?? body.d) - (anim.gazeX ?? body.d)) * k;
     anim.gazeY = (anim.gazeY ?? 0) + ((anim.gazeTY ?? 0) - (anim.gazeY ?? 0)) * k;
     anim.sleepy = Math.max(0, Math.min(1, (anim.still - 14) / 3), TIRED_EYES[person.tier || 0]);

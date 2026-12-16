@@ -1156,7 +1156,11 @@
   // ---------------------------------------------------------------- 6. le Bidule
   // L'écran du Bidule : ses yeux et sa bouche sont des pictos lumineux (et les smileys aussi).
   function screenFace(ctx, face, s, glow) {
-    const t = s.t, o = 1.6, lid = s.lid, em = s.em, look = s.look, L = -0.4, R = 5.6, Y = -45.6, M = 2.6;
+    const t = s.t, o = 1.6, lid = s.lid, em = s.em, look = s.look, M = 2.6;
+    // Sur l'écran du Bidule, les pixels lumineux tiennent lieu de pupilles.
+    const shift = em < 0 && face === "smile" ? s.focus : 0;
+    const dx = shift * s.gaze[0] * 1.1;
+    const L = -0.4 + dx, R = 5.6 + dx, Y = -45.6 + shift * s.gaze[1];
     if (em === 6) glow = "#ff6b6b";
     ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = 6; ctx.fillStyle = glow; ctx.strokeStyle = glow; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = 1.5;
     const lash = (x, d, how) => { if (look.l) lashes(ctx, x, how === "up" ? Y + 0.44 : Y, 1.4, typeof how === "string" ? 1.6 : 3, d, how, glow); };
@@ -1617,7 +1621,9 @@
       open: talking ? Math.abs(Math.sin(t * 11)) : 0,
       sleep: (anim.asleep || 0) > 0.5,
       lid: performance.now() < anim.blinkUntil ? 1 : (anim.sleepy || 0) * 0.45,
-      gaze: [0.15 + 0.45 * gx, 0.05 + 0.8 * (anim.gazeY || 0)],
+      // De trois quarts, les pupilles doivent pouvoir revenir vers l'autre côté du visage.
+      focus: anim.focus || 0,
+      gaze: [mix(0.15 + 0.45 * gx, gx, anim.focus || 0), 0.05 + 0.8 * (anim.gazeY || 0)],
     };
     if (g.drink) s.level = 1 - 0.9 * clamp((now - g.drink.at) / (g.drink.until - g.drink.at), 0, 1);
     if (g.pose === "climb") s.pose = "climb";
