@@ -203,6 +203,7 @@
     };
   })();
 
+  window.kafRate = Frames.rate;
   function start() {
     const root = $("#monde");
     const stage = $("#mondeStage");
@@ -487,6 +488,7 @@
       hush();
       showMoon();
       window.WorldAmis?.flash?.(dnd ? "🌙 Ne pas déranger : plus de son ni de notification." : "Ne pas déranger : désactivé.");
+      if (dnd) window.kafClearUnread?.();
       if (dnd && missed) { missed = 0; badge(0); delete html.dataset.appMissed; }
       showDnd();
       sendNeeds(true);
@@ -538,23 +540,24 @@
         const said = lineText(line).replace(/^.*?te chuchote\s*:\s*/, "");
         Native?.notify?.(`${name} te chuchote`, said, "whisper");
         // Le perso du bureau apporte la lettre.
-        Native?.petEvent?.("letter", { name, text: said.slice(0, 280) });
+        if (!Native?.mini) Native?.petEvent?.("letter", { name, text: said.slice(0, 280) });
       }
       else Native?.notify?.("Demande d'ami", lineText(line), "friends");
     };
-    Native?.onOpen?.((tag) => { if (tag === "friends") $("#mondeFriendsOpen")?.click(); else $("#mondeInput")?.focus(); });
+    Native?.onOpen?.((tag) => { if (tag === "friends") window.WorldAmis?.open?.(); else if (tag === "whisper") $("#mondeInput")?.focus(); });
 
     // ---------------------------------------------------------------- le perso du bureau (appli réduite)
     // Le jeu lui raconte ce qui se passe (petEvent) et répond à ce qu'il demande (onPetAsk) ; l'appli fait le relais.
     let petOn = true;
     // Le perso est-il sur le bureau en ce moment ? C'est lui qui le dit (here), plus sûr que document.hidden dans l'appli.
     let petHere = false;
+    window.kafPetVisible = () => !!Native?.mini && petHere;
     if (Native?.petEvent) {
       // La fenêtre du perso est gardée d'une réduction à l'autre : à chaque chargement du jeu, on la jette pour que la
       // prochaine reprenne la dernière version du perso (bureau.js), comme le jeu.
       Native.pet?.().then((on) => {
         petOn = on !== false;
-        if (petOn && !document.hidden) Native.pet(false).then(() => Native.pet(true)).catch(() => {});
+        if (!Native.mini && petOn && !document.hidden) Native.pet(false).then(() => Native.pet(true)).catch(() => {});
       }).catch(() => {});
       window.addEventListener("focus", () => { petHere = false; });
       // Un ami qui arrive dans le Kafmonde : il fait coucou. (Seulement les arrivées, pas ceux déjà là.)
@@ -581,13 +584,15 @@
       sendNeeds = (force = false) => {
         const state = window.WorldNeeds?.state || {};
         const data = { food: Math.round(state.food ?? 100), thirst: Math.round(state.thirst ?? 100), tier: window.WorldNeeds?.tier?.() || 0, quiet: dnd };
-        const key = `${data.tier}|${data.quiet}|${Math.round(data.food / 5)}|${Math.round(data.thirst / 5)}`;
+        data.rain = (document.querySelector("iframe.monde-3d")?.contentWindow?.kafRain || 0) > .12;
+        const key = `${data.rain}|${data.tier}|${data.quiet}|${Math.round(data.food / 5)}|${Math.round(data.thirst / 5)}`;
         if (!force && key === sentNeeds) return;
         sentNeeds = key;
         Native.petEvent("needs", data);
       };
       Native.onPetAsk?.((type, data = {}) => {
         if (type === "hello") { petHere = true; sendNeeds(true); }
+        else if (type === "gift") window.WorldTrades?.review?.(data.id);
         else if (type === "here") petHere = Boolean(data.on);
         else if (type === "foods") Native.petEvent("foods", foods());
         else if (type === "eat") {
@@ -1004,7 +1009,7 @@
     if (settings && Native?.pet) {
       const box = make("div", "app-pet");
       box.innerHTML = `<p class="monde-sound-head">Sur le bureau</p>
-        <label class="app-pet-row"><input type="checkbox" class="app-pet-on" /><span>Quand l'appli est réduite, ton perso se promène sur la barre des tâches. Clic : retour au jeu ; clic droit : il se range.</span></label>`;
+        <label class="app-pet-row"><input type="checkbox" class="app-pet-on" /><span>Quand l'appli est réduite, ton perso se promène sur la barre des tâches. Double-clic pour revenir au jeu, clic droit pour son menu.</span></label>`;
       const check = $(".app-pet-on", box);
       Native.pet().then((on) => { check.checked = on !== false; }).catch(() => {});
       check.addEventListener("change", () => { petOn = check.checked; if (!petOn) petHere = false; Native.pet(check.checked).catch(() => {}); });

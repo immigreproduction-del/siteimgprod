@@ -55,6 +55,37 @@
   let bubble = null;
   const say = (text, ms = 4000, action = null) => { bubble = { text: String(text), until: performance.now() + ms, action, rect: null }; };
   const letters = [];
+  let gift, rain = false, replying, perch, pendingEdge = false;
+  const quick = document.getElementById("quick");
+  const answer = document.getElementById("answer");
+  function closeReply() {
+    if (!replying) return;
+    replying = null;
+    quick.hidden = true;
+    answer.value = "";
+    Pet.type(false);
+    sendBox(performance.now());
+  }
+  async function reply(letter) {
+    if (!letter.key || !Pet?.type) return Pet?.ask?.("whisper", { open: true });
+    replying = letter;
+    quick.querySelector("label").textContent = "À " + letter.name;
+    quick.hidden = false;
+    quick.style.left = Math.max(8, Math.min(W - quick.offsetWidth - 8, x - quick.offsetWidth / 2)) + "px";
+    quick.style.top = Math.max(8, y - heightPx() - quick.offsetHeight - 8) + "px";
+    quick.querySelector("button[type=submit]").disabled = false;
+    sendBox(performance.now());
+    if (await Pet.type(true)) answer.focus();
+  }
+  quick.querySelector("button").onclick = closeReply;
+  quick.onkeydown = e => { if (e.key === "Escape") closeReply(); };
+  quick.onsubmit = e => {
+    e.preventDefault();
+    if (!replying || !answer.value.trim() || quick.querySelector("[type=submit]").disabled) return;
+    quick.querySelector("[type=submit]").disabled = true;
+    Pet.ask("reply", { key: replying.key, text: answer.value });
+  };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) closeReply(); });
   // Sa faim et sa soif : celles du perso du jeu (needs, envoyées par l'appli). tier 1 à 3 : il traîne des pieds, se
   // ternit et le réclame. quiet : « Ne pas déranger », il dort dans son coin.
   const needs = { food: 100, thirst: 100 };
@@ -132,6 +163,9 @@
       say(`${thirsty ? pick(["J'ai soif…", "Un verre ?", "Ma gorge…"]) : pick(["J'ai faim…", "Mon ventre gargouille…", "Un petit truc à manger ?"])}
 Donne-moi ›`, 5000, askFood);
       return;
+    }
+    if (!gift && !letters.length && !replying && now - lastTouch > 180000) {
+      settle("nap", 30000); emote(E.sleep, 30000); return;
     }
     if (now - lastTouch > 60000 && r < 0.3) { settle("nap", 9000 + Math.random() * 9000); emote(E.sleep, until - now); return; }
     if (r < 0.5) { settle("walk", 0); target = margin() + Math.random() * (W - 2 * margin()); }
@@ -227,6 +261,12 @@ Donne-moi ›`, 5000, askFood);
       top = Math.min(top, bubble.rect[1]);
     }
     // Tenu, ou son menu ouvert : la fenêtre garde la souris (un clic à côté ferme le menu).
+    if (replying) {
+      const area = quick.getBoundingClientRect();
+      left = Math.min(left, area.left);
+      top = Math.min(top, area.top);
+      right = Math.max(right, area.right);
+    }
     const box = [Math.round(left), Math.round(top), Math.round(right - left), Math.round(y + 6 - top), Boolean(held || menuOpen)];
     const key = box.join();
     if (key === sentBox || (now - sentAt < 40 && box[4] === (sentBox.split(",")[4] === "true"))) return;
@@ -236,6 +276,7 @@ Donne-moi ›`, 5000, askFood);
   };
 
   addEventListener("pointerdown", (event) => {
+    if (replying) { if (!quick.contains(event.target)) closeReply(); return; }
     if (menuOpen) {
       if (!menu.contains(event.target)) closeMenu();
       return;
@@ -255,6 +296,7 @@ Donne-moi ›`, 5000, askFood);
     lastTouch = now;
     // On le tient là où on l'a pris ; il pend en dessous.
     held = { dx: x - event.clientX, dy: Math.max(heightPx() * 0.15, y - event.clientY), downX: event.clientX, downY: event.clientY, at: now, moved: false, cried: false };
+    perch = null;
     mode = "held";
     body.dance = body.sit = false;
     vx = vy = spin = 0;
@@ -297,6 +339,19 @@ Donne-moi ›`, 5000, askFood);
       if (speed > MAX_THROW) { vx *= MAX_THROW / speed; vy *= MAX_THROW / speed; }
       spin = vx / 420;
       mode = "air";
+      if (Pet?.edge && grab.moved && speed < 640 && y < floor() - 24) {
+        const at = { x, y };
+        Pet.edge().then(edge => {
+          if (!edge || held || mode !== "air" || Math.abs(at.y - edge.top) > 40 ||
+              at.x < edge.left + half() || at.x > edge.right - half() || edge.top < heightPx() + 10) return;
+          perch = edge;
+          x = at.x;
+          y = edge.top;
+          vx = vy = rot = spin = 0;
+          settle("sit", 45000);
+          body.sit = true;
+        }).catch(() => {});
+      }
       if (speed > 1500) {
         throws = throws.filter((t) => now - t < 20000);
         throws.push(now);
@@ -480,7 +535,7 @@ Donne-moi ›`, 5000, askFood);
     const letter = letters.shift();
     if (!letter) return;
     emote(E.smile, 1600);
-    say(`${letter.name} : ${letter.text}\nRépondre ›`, 12000, () => Pet?.ask?.("whisper", { open: true }));
+    say(`${letter.name} : ${letter.text}\nRépondre ›`, 12000, () => reply(letter));
   };
 
   // ---------------------------------------------------------------- chaque image
@@ -586,6 +641,58 @@ Donne-moi ›`, 5000, askFood);
   };
 
   let last = performance.now();
+  function parcel(now) {
+    ctx.save();
+    ctx.translate(x + body.d * 20, y - heightPx() * .32 + Math.sin(now / 200) * 1.4);
+    ctx.rotate(.1 * body.d);
+    ctx.strokeStyle = "#30152e";
+    ctx.lineWidth = 2;
+    ctx.fillStyle = "#e34266";
+    ctx.beginPath(); ctx.roundRect(-13, -10, 26, 22, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ff7590";
+    ctx.beginPath(); ctx.roundRect(-15, -12, 30, 7, 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffdc70"; ctx.fillRect(-3, -11, 6, 22);
+    ctx.strokeStyle = "#ffdc70"; ctx.lineWidth = 3;
+    for (const dir of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(0,-12); ctx.bezierCurveTo(16*dir,-28,12*dir,-9,0,-12); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function umbrella(now) {
+    ctx.save();
+    ctx.translate(x, y - heightPx() - 14);
+    ctx.rotate(.06 * Math.sin(now / 650));
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#20152b";
+    ctx.beginPath(); ctx.moveTo(0,-27); ctx.lineTo(0,5); ctx.lineTo(24,44); ctx.stroke();
+    for (let i=0; i<4; i++) {
+      const a = i * 22 - 44;
+      ctx.fillStyle = ["#8546ba","#ce77e7","#aa54d6","#8138ac"][i];
+      ctx.beginPath(); ctx.moveTo(0,-24); ctx.quadraticCurveTo(a*.86,-22,a,2);
+      ctx.quadraticCurveTo(a+11,-6,a+22,2); ctx.quadraticCurveTo((a+22)*.86,-22,0,-24);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Seul le bord de la fenêtre au premier plan est suivi, pendant la pose assise.
+  setInterval(async () => {
+    if (!perch || pendingEdge || document.hidden || replying) return;
+    if (mode !== "sit") { perch = null; return; }
+    pendingEdge = true;
+    const before = perch;
+    const edge = await Pet.edge().catch(() => null);
+    pendingEdge = false;
+    if (before !== perch || mode !== "sit") return;
+    if (!edge || Math.abs(edge.left - before.left) > 180 || Math.abs(edge.top - before.top) > 160 || edge.top < heightPx()) {
+      perch = null;
+      body.sit = false;
+      mode = "air";
+    } else {
+      x = Math.min(edge.right - half(), Math.max(edge.left + half(), x + edge.left - before.left));
+      y = edge.top;
+      perch = edge;
+    }
+  }, 1400);
   const frame = (now) => {
     requestAnimationFrame(frame);
     const fps = held || airborne() || mode === "slide" ? 60 : guest || hovering || mode !== "nap" ? 30 : 12;
@@ -595,7 +702,12 @@ Donne-moi ›`, 5000, askFood);
     body.time = now / 1000;
     if (!Art?.drawCharacter || !W) return;
 
-    if (held) {
+    if (gift && gift.until < now) gift = null;
+    if (replying) {
+      body.vx = 0;
+    } else if (perch && mode === "sit") {
+      if (now >= until) { perch = null; body.sit = false; mode = "air"; }
+    } else if (held) {
       // Tenu : il suit la souris avec un peu de retard et se balance dans le sens du mouvement.
       const tx = mouse.x + held.dx, ty = Math.min(floor(), mouse.y + held.dy);
       const px = x;
@@ -707,7 +819,7 @@ Donne-moi ›`, 5000, askFood);
     if (mode === "gone") { sendBox(now); return; }
     // Une ombre sur la barre, plus petite et plus pâle quand il est haut.
     const high = Math.max(0, floor() - y);
-    const shadow = Math.max(0.2, 1 - high / 400);
+    const shadow = perch ? 0 : Math.max(0.2, 1 - high / 400);
     ctx.fillStyle = `rgba(0,0,0,${0.28 * shadow})`;
     ctx.beginPath();
     ctx.ellipse(x, floor(), 17 * ZOOM * shadow, 3.2 * ZOOM * shadow, 0, 0, Math.PI * 2);
@@ -723,7 +835,9 @@ Donne-moi ›`, 5000, askFood);
     ctx.scale(ZOOM, ZOOM);
     try { Art.drawCharacter(ctx, me, x / ZOOM, y / ZOOM, now); } catch {}
     ctx.restore();
-    drawLetter(now);
+    if (rain && !held && !bubble && !replying && mode !== "nap") umbrella(now);
+    if (gift && !held) parcel(now);
+    else drawLetter(now);
     if (!held) {
       drawCount(y - heightPx());
       drawBubble(y - heightPx() - (count ? 30 : 4));
@@ -737,6 +851,8 @@ Donne-moi ›`, 5000, askFood);
   Pet?.onShow?.((data) => {
     Pet?.ask?.("here", { on: true });
     hovering = false;
+    lastTouch = performance.now();
+    perch = null;
     guest = null;
     held = null;
     document.body.classList.remove("is-over", "is-held");
@@ -760,7 +876,19 @@ Donne-moi ›`, 5000, askFood);
   const onEvent = (type, data = {}) => {
     const now = performance.now();
     const name = String(data.name || "Quelqu'un").slice(0, 24);
-    if (type === "friend") {
+    if (type === "gift") {
+      gift = { id: data.id, until: now + data.ms };
+      if (!held && !airborne()) settle("idle", 3000);
+      say(name + " t’offre " + data.item + "\nVoir le cadeau ›", data.ms, () => Pet.ask("gift", { id: data.id, open: true }));
+    } else if (type === "gift-end" && gift?.id === data.id) {
+      gift = null;
+      if (bubble?.text.includes("Voir le cadeau")) bubble = null;
+    } else if (type === "replied" && data.key === replying?.key) {
+      if (data.ok) { closeReply(); say("Réponse envoyée !", 1800); }
+      else { quick.querySelector("label").textContent = "Envoi impossible"; quick.querySelector("[type=submit]").disabled = false; }
+    } else if (type === "miss") {
+      say(name + " n’est plus disponible.", 4000);
+    } else if (type === "friend") {
       // Un ami arrive : il se tourne vers le bord le plus proche et fait coucou.
       if (!held && !airborne()) settle("idle", 2600);
       body.d = x < W / 2 ? -1 : 1;
@@ -768,7 +896,7 @@ Donne-moi ›`, 5000, askFood);
       say(`${name} est là !\nRejoindre ›`, 7000, () => Pet?.ask?.("friends", { open: true }));
     } else if (type === "letter") {
       // Un chuchotement : il l'apporte. Un clic sur lui, il la lit.
-      letters.push({ name, text: String(data.text || "").slice(0, 280) });
+      letters.push({ key: data.key, name, text: String(data.text || "").slice(0, 280) });
       if (letters.length > 5) letters.shift();
       if (!held && !airborne()) { settle("idle", 2400); hop(420); }
       emote(E.shock, 1000);
@@ -802,6 +930,7 @@ Donne-moi ›`, 5000, askFood);
       needs.thirst = Number(data.thirst) || 0;
       me.tier = body.tier = Math.max(0, Math.min(3, Number(data.tier) | 0));
       const wasQuiet = quiet;
+      rain = Boolean(data.rain);
       quiet = Boolean(data.quiet);
       // Il passe en « ne pas déranger » : il va dormir tout de suite ; il en sort : il se réveille.
       if (quiet && !wasQuiet && !held && !airborne()) { bubble = null; settle("nap", 20000); emote(E.sleep, 20000); }

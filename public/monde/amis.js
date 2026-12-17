@@ -133,6 +133,7 @@
       case "wsp": {
         if (options.muted().has(message.id)) return true;
         state.last = { id: message.id, name: message.name };
+        window.kafLetter?.(message);
         Chat.whisper({ id: message.id, name: message.name, text: message.text }, { color: options.colorOf(message.id) });
         if (!Chat.isOpen()) options.flash(`🤫 ${message.name} : ${message.text.length > 60 ? `${message.text.slice(0, 58)}…` : message.text}`);
         window.WorldSound?.play("psst");
@@ -145,6 +146,7 @@
         return true;
       case "wsp-miss": {
         const name = nameOf(message.to);
+        window.kafmondeApp?.petEvent?.("miss", { name });
         options.flash(state.friends.has(message.to) ? `${name} n'est pas en ligne.` : `${name} n'est plus là. Entre amis, on se chuchote de partout.`);
         break;
       }
@@ -429,6 +431,12 @@
 
   window.WorldAmis = {
     build, welcome, receive, relation, refresh, ask, accept, drop, whisperTo, stopWhisper, submit, at, open, close,
+    reply(person, text) {
+      if (!options?.online() || options.muted().has(person.id) || !options.send({t: "wsp", to: person.id, text})) return false;
+      window.WorldChat.whisper({ ...person, text }, { color: options.colorOf(person.id), mine: true });
+      window.WorldSound?.play("send");
+      return true;
+    },
     friends: () => state.list.filter((friend) => state.friends.has(friend.id)),
     isFriend: (id) => state.friends.has(id),
     send: (message) => Boolean(options?.send(message)),

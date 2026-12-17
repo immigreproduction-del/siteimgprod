@@ -2046,6 +2046,7 @@ function tic(dt, now) {
   const sol = solSous(solides, corps.x, corps.z, corps.y + 0.01);
   ciel.regler(rendu.style);
   ciel.maj(heure, camera, dt);
+  if (duKafmonde) window.kafRain = ciel.meteo.etat.pluie;
   const e = ciel.etat;
   e.heure = heure;
   lumiereDuTunnel(e);

@@ -1,0 +1,58 @@
+html.kafapp .desktop-settings { display: grid; gap: 12px; font: 550 13px var(--app-font); }
+html.kafapp .desktop-settings button {
+  cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px; width: 100%; border: 1px solid #ded5ff26; border-radius: 12px;
+  color: #fff; background: #e6ddff0e; font: 650 13px var(--app-font);
+}
+html.kafapp .desktop-settings button:hover { border-color: #ffda8670; background: #ffda8615; }
+html.kafapp .desktop-settings .mini-launch { background: #ffda8612; color: #ffda86; }
+html.kafapp .desktop-settings kbd { color: #efe7ff; font: 600 11px var(--app-font); }
+html.kafapp .mini-strength { display: flex; gap: 10px; align-items: center; }
+html.kafapp .mini-strength input { min-width: 40px; flex: 1; accent-color: #ffd476; }
+html.kafapp .mini-strength output { min-width: 44px; text-align: right; }
+html.kafapp .desktop-settings summary { cursor: pointer; color: #d6ccea; }
+html.kafapp .desktop-settings details > :not(summary) { margin-top: 7px; }
+html.kafapp .desktop-settings small { display: block; color: #ffd476; }
+.mini-controls { display: none; }
+html.kaf-mini #monde :is(.monde-top, .monde-net, #mondeMove, .app-ticker, .app-tip, .app-ambient) { display:none !important; }
+html.kaf-mini #monde .mini-controls {
+  position:absolute; left: max(10px, var(--caption-left)); right: calc(10px + var(--caption));
+  top: 7px; z-index: 80; display:flex; align-items:center; gap:8px;
+  width:fit-content; max-width:calc(100% - var(--caption-left) - var(--caption) - 24px);
+  height:34px; padding: 3px 4px 3px 10px; border-radius: 13px;
+  color:#fff; background:#16122bc9; border: 1px solid #efdcff38; backdrop-filter: blur(14px);
+  font:650 13px var(--app-font); app-region: drag;
+}
+html.kaf-mini .mini-controls strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html.kaf-mini .mini-controls span { color: #d8cfee; }
+html.kaf-mini .mini-controls button { display:grid;place-items:center;flex:none;width:26px;height:26px; border:0;border-radius:9px; app-region:no-drag; cursor:pointer;background:#ffffff1a;color:#ffda86; }
+html.kaf-mini .mini-controls button:hover { background:#ffffff35; }
+html.kaf-mini .mini-controls svg { width:16px; }
+html.kaf-mini #monde #mondeChatBox {
+  display:block;position:absolute;inset:auto 10px 8px; width:auto; padding:0; height:auto; z-index:60;
+}
+html.kaf-mini #monde #mondeChatBox > :not(form) { display:none !important; }
+html.kaf-mini #monde #mondeChat { width:100%; min-width:0; height:36px; }
+html.kaf-mini #monde #mondeInput { font-size:13px; min-width:0; }
+html.kaf-mini #monde #mondeHistory { max-height:40vh; bottom:49px; width:calc(100% - 20px); left:10px; }
+html.kaf-mini #monde :is(.mini-controls,#mondeChatBox,#mondeHistory) { transition:opacity .2s; }
+html.kaf-mini:not(:hover) #monde:not(:has(#mondeInput:focus, :focus-visible)) :is(.mini-controls,#mondeChatBox,#mondeHistory) { opacity:0 !important; pointer-events:none; }
+html.kaf-mini:hover #monde :is(.mini-controls,#mondeChatBox,#mondeHistory) { opacity:1 !important; }
+html.kafapp .app-hz-note { display:flex; justify-content:space-between; gap:5px; flex-wrap:wrap; }
+html.kaf-mini #monde #mondeChat {
+  display:flex; align-items:center; gap:6px; padding:4px;
+  max-width:none; border-radius:14px; background:#141027ce;
+  backdrop-filter:blur(14px); border:1px solid #fff3; box-shadow:0 4px 16px #0e072837;
+}
+html.kaf-mini #monde #mondeLogOpen,
+html.kaf-mini #monde #mondeChat .monde-send {
+  width:27px; height:27px; border-radius:10px; display:grid; place-items:center;
+  opacity:1; pointer-events:auto; padding:0;
+}
+html.kaf-mini #monde #mondeChat .monde-send span { display:none; }
+html.kaf-mini #monde #mondeChat .monde-send svg { display:block; }
+html.kaf-mini #monde #mondeInput { height:26px; padding:0 3px; flex:1; }
+html.kaf-mini #monde #mondeInput::placeholder { color:#e4def2; text-shadow:none; }
+html.kaf-mini #monde #mondeWhisper { max-width:32%; }
+html.kaf-mini #monde #mondeHistory:not([hidden]) { display:flex; flex-direction:column; }
+

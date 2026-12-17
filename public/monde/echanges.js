@@ -36,7 +36,7 @@
   banner.setAttribute("role", "status");
   let game, pending, working = false, manage = false, lastRequest = 0;
   const other = id => game.others().find(p => p.id === id);
-  const quiet = () => window.kafappDnd?.get() || document.hidden;
+  const quiet = () => window.kafappDnd?.get() || (document.hidden && !window.kafPetVisible?.());
   const product = id => inv.products[id].name;
   const icon = id => inv.icon(id, 112);
   const now = () => Date.now();
@@ -181,6 +181,7 @@
     banner.hidden = true;
     modal.close();
     const gift = !p.want;
+    if (gift && !p.mine) window.kafmondeApp?.petEvent?.("gift-end", { id: p.id });
     const done = gift ? (p.mine ? "Cadeau remis à " : "Cadeau reçu de ") : "Échange effectué avec ";
     game.flash(({ done: done + p.name + ".", expired: "Proposition expirée.", cancelled: "Proposition annulée.",
       declined: "Proposition refusée." })[state] || "Proposition terminée.");
@@ -309,6 +310,9 @@
           result.to !== game.me() || result.state !== "pending") return;
       pending = { ...result, name: sender.name, peer: from, until: now() + result.remaining };
       showBanner(pending);
+      if (!pending.want && window.kafPetVisible?.()) {
+        window.kafmondeApp.petEvent("gift", { id: pending.id, name: pending.name, item: product(pending.item), ms: result.remaining });
+      }
     } catch {}
   }
 
@@ -343,5 +347,7 @@
     $("#monde").append(banner, modal);
     setInterval(tick, 1000);
   }
-  window.WorldTrades = { build, receive };
+  window.WorldTrades = { build, receive, review(id) {
+    if (pending && !pending.mine && pending.id === id) review(pending);
+  } };
 })();

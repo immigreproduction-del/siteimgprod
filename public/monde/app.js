@@ -2153,11 +2153,11 @@
     // Appli Windows (appli.css) : la scène est toute la fenêtre sous la barre de titre, la fenêtre de
     // l'appli 1.3.1 et plus est en 16:9 comme les cartes, la toile la remplit donc à l'échelle juste, carte entière.
     // Agrandie (barre des tâches), il reste quelques pixels sur les côtés : appli.js y prolonge les bords de la carte.
-    const fill = !phone && !narrow.matches && document.documentElement.classList.contains("kafapp");
+    const fill = !phone && document.documentElement.classList.contains("kafapp") && (!narrow.matches || document.documentElement.classList.contains("kaf-mini"));
     const width = phone || fill ? stage.clientWidth : narrow.matches ? stage.clientWidth : root.clientWidth - px("paddingLeft") - px("paddingRight");
     const height = phone || fill ? stage.clientHeight : root.clientHeight - px("paddingTop") - px("paddingBottom") - rows.reduce((sum, element) => sum + element.offsetHeight + px("rowGap"), 0);
     // Le fil du tchat reste ouvert sous la scène sur un écran étroit (téléphone debout compris), pas couché.
-    Chat.keepOpen(phone ? phone === "port" : narrow.matches);
+    Chat.keepOpen(phone ? phone === "port" : narrow.matches && !fill);
     // Téléphone debout : la scène est plus haute que le 16:9. La toile prend toute sa hauteur, déborde sur
     // les côtés et suit mon perso (panCamera). Pas en 3D : la gare d'Armadillo a sa propre vue.
     world.panning = phone === "port" && !root.classList.contains("en-3d");
