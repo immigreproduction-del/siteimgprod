@@ -695,9 +695,8 @@ Donne-moi ›`, 5000, askFood);
   }, 1400);
   const frame = (now) => {
     requestAnimationFrame(frame);
-    const fps = held || airborne() || mode === "slide" ? 60 : guest || hovering || mode !== "nap" ? 30 : 12;
-    if (now - last < 1000 / fps - 1) return;
-    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    // Le compagnon reste visible quand le jeu est réduit. Suivre chaque rafraîchissement de l’écran.
+    const dt = Math.min(0.033, Math.max(0, (now - last) / 1000));
     last = now;
     body.time = now / 1000;
     if (!Art?.drawCharacter || !W) return;
