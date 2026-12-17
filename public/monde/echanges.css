@@ -1,3 +1,41 @@
+/* Deux boutons indépendants pour consommer et jeter un produit. */
+html.kafapp .bag-grid #mondeBagList > li { position: relative; }
+html.kafapp #mondeBag .bag-discard {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #ff6b80;
+  cursor: pointer;
+}
+html.kafapp #mondeBag .bag-discard::before,
+html.kafapp #mondeBag .bag-discard::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 11px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+html.kafapp #mondeBag .bag-discard::after { transform: rotate(-45deg); }
+html.kafapp #mondeBag .bag-discard:is(:hover, :focus-visible) {
+  color: white;
+  background: radial-gradient(circle, #dc3c57 0 54%, transparent 58%);
+}
+html.kafapp #mondeBag .bag-discard:focus-visible { outline: 2px solid #ff9aab; }
+html.kafapp #mondeBagNote .bag-delete-hint { color: #ff91a0; }
+@media (max-height: 640px) {
+  html.kafapp #mondeBag .bag-discard { width: 20px; height: 20px; }
+}
+
 /* Les actions du sac restent accessibles sans clic droit. */
 html.kafapp #mondeBag .trade-more {
   flex: none;

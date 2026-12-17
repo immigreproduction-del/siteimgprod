@@ -1506,7 +1506,8 @@
     const idle = mouse + '<span>Clic pour manger ou boire.<br>Clic droit pour donner, échanger ou jeter.</span>';
     const empty = art("bag") + '<strong>Ton sac est vide</strong><span>Retrouve le supermarché sur les Toits,<br>derrière la porte de la laverie.</span>';
 
-    function describe(id) {
+    function describe(button) {
+      const id = button?.dataset.product || button?.dataset.discard;
       if (!id) {
         note.innerHTML = list.childElementCount ? idle : empty;
         note.className = list.childElementCount ? "bag-hint" : "bag-empty";
@@ -1521,10 +1522,15 @@
         effect("food", "Faim", p.f) + effect("water", "Soif", p.t) +
         '</span><span class="bag-action">' + mouse + (p.drink ? "Boire" : "Manger") + '</span>';
       note.querySelector("strong").textContent = p.name;
+      if (button.dataset.discard) {
+        const action = note.querySelector(".bag-action");
+        action.classList.add("bag-delete-hint");
+        action.textContent = "Jeter…";
+      }
     }
     const show = event => {
       const item = event.target.closest("button");
-      if (item && !item.contains(event.relatedTarget)) describe(item.dataset.product);
+      if (item && !item.contains(event.relatedTarget)) describe(item);
     };
     // Entrée et espace activent le bouton au clavier sans écrire dans le tchat ni sauter.
     bag.addEventListener("keydown", event => {
@@ -1532,9 +1538,9 @@
     });
     list.addEventListener("pointerover", show);
     list.addEventListener("focusin", show);
-    list.addEventListener("pointerleave", () => describe(list.querySelector(":focus-visible")?.dataset.product));
+    list.addEventListener("pointerleave", () => describe(list.querySelector(":focus-visible")));
     list.addEventListener("focusout", event => {
-      if (!list.contains(event.relatedTarget)) describe(list.querySelector("button:hover")?.dataset.product);
+      if (!list.contains(event.relatedTarget)) describe(list.querySelector("button:hover"));
     });
 
     let lastItems = "";
@@ -1542,7 +1548,7 @@
       // Changer de tenue actualise les actions du sac, sans redessiner toutes les cases.
       const items = ids.map(id => id + ":" + count(id)).join(",");
       if (lastItems === items && list.childElementCount) {
-        describe(list.querySelector("button:hover, button:focus-visible")?.dataset.product);
+        describe(list.querySelector("button:hover, button:focus-visible"));
         return;
       }
       lastItems = items;
@@ -1562,11 +1568,16 @@
         qty.textContent = "×" + count(id);
         button.append(icon(id, 128), qty);
         button.addEventListener("click", () => use(id));
-        li.append(button);
+        const discard = document.createElement("button");
+        discard.type = "button";
+        discard.className = "bag-discard";
+        discard.dataset.discard = id;
+        discard.setAttribute("aria-label", "Jeter · " + product.name);
+        li.append(button, discard);
         cells.append(li);
       }
       list.replaceChildren(cells);
-      describe(list.querySelector("button:hover")?.dataset.product);
+      describe(list.querySelector("button:hover"));
     };
   }
 

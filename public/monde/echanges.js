@@ -95,8 +95,9 @@
       content.append(b);
     }
   }
-  function discard(id) {
-    screen("Jeter un produit", () => options(id));
+  function discard(id, direct = false) {
+    if (pending || working) return game.flash("Une proposition est déjà en cours.");
+    screen("Jeter un produit ?", direct ? null : () => options(id));
     content.append(tile(id, "Dans le sac ×" + inv.count(id)));
     let n = 1;
     const step = el("div", "trade-step");
@@ -113,7 +114,8 @@
     };
     update(n);
     step.append(minus, amount, plus);
-    content.append(step, el("p", "", "Les produits jetés disparaissent définitivement."));
+    if (inv.count(id) > 1) content.append(step);
+    content.append(el("p", "", "Cette suppression est définitive."));
     actions("Jeter", () => {
       const ok = inv.discard(id, n);
       modal.close();
@@ -340,7 +342,14 @@
       options(b.dataset.product);
     };
     list.addEventListener("contextmenu", select);
-    list.addEventListener("click", event => { if (manage) select(event); }, true);
+    list.addEventListener("click", event => {
+      const cross = event.target.closest("[data-discard]");
+      if (cross) {
+        event.stopPropagation();
+        toggle(false);
+        discard(cross.dataset.discard, true);
+      } else if (manage) select(event);
+    }, true);
     modal.addEventListener("cancel", e => { if (working) e.preventDefault(); });
     modal.addEventListener("keydown", e => e.stopPropagation());
     modal.addEventListener("click", e => { if (!working && e.target === modal) modal.close(); });
