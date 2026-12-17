@@ -39,7 +39,9 @@
   html.classList.toggle("kafapp-mac", mac);
   let fullButton = null;
   const frame = { frameless: Boolean(Native?.frameless), fullscreen: false, maximized: false, focused: true };
+  let updatePower = () => {};
   function applyFrame(state = {}) {
+    if (Number.isInteger(frame.wakeCount) && state.wakeCount > frame.wakeCount) window.dispatchEvent(new Event("kafmonde-resume"));
     Object.assign(frame, state);
     html.classList.toggle("kafapp-frameless", frame.frameless);
     html.classList.toggle("kafapp-full", Boolean(frame.fullscreen || document.fullscreenElement));
@@ -48,6 +50,7 @@
     html.style.setProperty("--caption", room && !mac ? "138px" : "0px");
     html.style.setProperty("--caption-left", room && mac ? "74px" : "0px");
     syncFullButton();
+    updatePower();
   }
   applyFrame();
   Native?.state?.().then((state) => state && applyFrame(state)).catch(() => {});
@@ -156,12 +159,35 @@
       return seq;
     };
     window.cancelAnimationFrame = (id) => { if (id > 1e9) queue.delete(id); else nativeCancel(id); };
+    let auto = localStorage.getItem("kafapp-power") !== "0";
+    let slow = 0, comfortable = 0, low = false;
     const apply = () => {
-      interval = choice === "ecran" ? 0 : 1000 / Number(choice);
+      const rate = choice === "ecran" ? Infinity : Number(choice);
+      const battery = auto && frame.onBattery;
+      const limit = Math.min(rate, battery ? 30 : Infinity, frame.minimized ? 12 : !frame.focused && Native ? 24 : Infinity);
+      window.kafLimit = Number.isFinite(limit) ? limit : 0;
+      interval = window.kafLimit ? 1000 / limit : 0;
+      const eco = Boolean(battery || low);
+      if (window.kafEco !== eco) {
+        window.kafEco = eco;
+        window.dispatchEvent(new Event("kafmonde-quality"));
+      }
       next = performance.now();
       html.dataset.hz = choice;
     };
+    updatePower = apply;
     apply();
+    setInterval(() => {
+      if (!Native || !frame.focused || document.hidden || !auto || frame.onBattery || !rate) return;
+      const target = Math.min(window.kafLimit || Infinity, frame.displayHz || 60);
+      slow = rate < target * .72 ? slow + 1 : 0;
+      comfortable = rate >= target * .94 ? comfortable + 1 : 0;
+      if ((!low && slow >= 4) || (low && comfortable >= 20)) {
+        low = !low;
+        slow = comfortable = 0;
+        apply();
+      }
+    }, 1000);
     // Renvoie ce que l'appli répond : { restart } quand il faut la relancer pour dépasser l'écran.
     const set = async (value) => {
       if (!CHOICES.includes(value)) return null;
@@ -172,7 +198,9 @@
     };
     // Au lancement : l'appli apprend le choix gardé (une mise à jour de l'appli ne le perd pas).
     if (choice !== "ecran") Native?.frameRate?.(Number(choice))?.catch?.(() => {});
-    return { CHOICES, set, get: () => choice, rate: () => rate };
+    return { CHOICES, set, get: () => choice, rate: () => rate, auto: () => auto,
+      power(on) { auto = on; low = false; localStorage.setItem("kafapp-power", on ? "1" : "0"); apply(); }
+    };
   })();
 
   function start() {
@@ -295,7 +323,7 @@
     let ambientAt = 0;
     const paintAmbient = (now) => {
       requestAnimationFrame(paintAmbient);
-      if (now - ambientAt < 180 || document.hidden || $("#mondeLite")?.checked) return;
+      if (now - ambientAt < 180 || window.kafEco || document.hidden || $("#mondeLite")?.checked) return;
       ambientAt = now;
       // En 3D (Armadillo), la scène est ailleurs : on prend la toile qui se voit.
       const source = $(".monde-3d canvas, canvas.monde-3d") && root.classList.contains("en-3d") ? $(".monde-3d canvas, canvas.monde-3d") : canvas;
@@ -314,16 +342,14 @@
       return { side, edge, ctx: edge.getContext("2d") };
     });
     // À chaque image du jeu (le reflet suit les persos), sur de toutes petites toiles : ça ne coûte presque rien.
-    const paintEdges = () => {
-      requestAnimationFrame(paintEdges);
-      if (document.hidden) return;
+    const layoutEdges = () => {
       const box = canvas.getBoundingClientRect();
       const host = stage.getBoundingClientRect();
       const left = box.left - host.left;
       const right = host.right - box.right;
       for (const item of edges) {
         const band = item.side === "left" ? left : right;
-        item.edge.hidden = band < 1 || root.classList.contains("en-3d");
+        item.edge.hidden = band < 1 || !box.width || root.classList.contains("en-3d");
         if (item.edge.hidden || !canvas.width) continue;
         // Un peu plus large que la marge, pour que le flou ne laisse pas de bord net contre la carte.
         const width = Math.ceil(band) + 12;
@@ -335,8 +361,20 @@
         const h = Math.max(2, Math.round(box.height / 3));
         if (item.edge.width !== w || item.edge.height !== h) { item.edge.width = w; item.edge.height = h; }
         // La bande de la carte de même largeur, retournée : la carte semble continuer.
-        const k = canvas.width / box.width;
-        const sw = Math.max(1, Math.round(width * k));
+        item.fraction = width / box.width;
+      }
+    };
+    const observer = new ResizeObserver(layoutEdges);
+    observer.observe(canvas);
+    observer.observe(stage);
+    new MutationObserver(layoutEdges).observe(root, { attributes: true, attributeFilter: ["class"] });
+    const paintEdges = () => {
+      requestAnimationFrame(paintEdges);
+      if (document.hidden || !canvas.width) return;
+      for (const item of edges) {
+        if (item.edge.hidden || !item.fraction) continue;
+        const { width: w, height: h } = item.edge;
+        const sw = Math.min(canvas.width, Math.max(1, Math.round(item.fraction * canvas.width)));
         const sx = item.side === "left" ? 0 : canvas.width - sw;
         try {
           item.ctx.setTransform(-1, 0, 0, 1, w, 0);
@@ -924,7 +962,25 @@
       Native?.state?.().then(showHint).catch(() => {});
       // Le compteur ne tourne que réglages ouverts.
       const rateBox = $(".app-hz-rate", box);
-      setInterval(() => { if (!settings.hidden) rateBox.textContent = `${Frames.rate()} images/s`; }, 500);
+      if (Native) {
+        const label = make("label", "app-pet-row");
+        const check = make("input");
+        check.type = "checkbox";
+        check.checked = Frames.auto();
+        check.onchange = () => Frames.power(check.checked);
+        label.append(check, make("span", "", "Adapter les effets si le jeu ralentit et limiter à 30 images/s sur batterie"));
+        box.append(label);
+      }
+      let memory = 0, sample = 0;
+      setInterval(() => {
+        if (settings.hidden) return;
+        if (Native?.memory && Date.now() > sample) {
+          sample = Date.now() + 4000;
+          Native.memory().then(n => memory = n).catch(() => {});
+        }
+        rateBox.textContent = [Frames.rate() + " i/s", window.kafPing && window.kafPing + " ms", memory && memory + " Mo"].filter(Boolean).join(" · ");
+        hint.textContent = [frame.displayHz && frame.displayHz + " Hz", frame.onBattery && Frames.auto() ? "Batterie" : window.kafEco && "Éco"].filter(Boolean).join(" · ");
+      }, 750);
       const keysRow = $(".app-keys-row", settings);
       if (keysRow) keysRow.before(box);
       else settings.append(box);
@@ -958,36 +1014,28 @@
     }
 
     // ---------------------------------------------------------------- les cartes gardées sur le disque
-    // Dans l'appli, les décors et les sons de toutes les cartes sont téléchargés une fois, doucement et un par un, en
-    // fond : changer de carte ne les attend plus. Le cache de l'appli les garde (main.js). La liste est lue dans les
-    // scripts du jeu eux-mêmes (les adresses /assets/… et ${DOSSIER}fichier.webp), elle suit donc les nouvelles cartes
-    // toute seule ; ce qui est fabriqué autrement se garde la première fois qu'on le voit.
-    const warmMaps = async () => {
+    // Le manifeste est produit avec les cartes. Seuls les médias périmés sont téléchargés.
+    let warming;
+    const warmMaps = () => warming ||= warm().finally(() => { warming = null; });
+    async function warm() {
       const STORE = "kafapp-cartes";
       const WEEK = 7 * 864e5;
-      let done = {};
-      try { done = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch {}
-      const FILE = /["'`]((?:\/(?:assets|monde)\/|\$\{[A-Za-z_$][\w$]*\})[^"'`\s]*?\.(?:webp|png|jpe?g|mp3|m4a|ogg|webm|mp4)(?:\?v=\d+)?)["'`]/g;
-      const DIR = /(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`](\/(?:assets|monde)\/[^"'`$]*\/)["'`]/g;
-      const urls = new Set();
-      for (const script of document.scripts) {
-        if (!script.src || !/^\/monde\/.+\.js$/.test(new URL(script.src).pathname)) continue;
-        let text = "";
-        try { text = await (await fetch(script.src)).text(); } catch { continue; }
-        const dirs = {};
-        for (const [, name, dir] of text.matchAll(DIR)) dirs[name] = dir;
-        for (const [, raw] of text.matchAll(FILE)) {
-          const url = raw.replace(/^\$\{([A-Za-z_$][\w$]*)\}/, (_, name) => dirs[name] ?? "\u0000");
-          if (!url.includes("\u0000") && !url.includes("${")) urls.add(url);
-        }
-      }
+      const done = JSON.parse(localStorage.getItem(STORE) || "{}") || {};
+      const response = await fetch("/monde/medias.json", { cache: "no-cache", priority: "low" });
+      if (!response.ok) return;
+      const urls = new Set(await response.json());
       const now = Date.now();
       let fresh = 0;
       for (const url of urls) {
         if (now - (done[url] || 0) < WEEK) continue;
+        if (document.hidden || frame.onBattery || !navigator.onLine || navigator.connection?.saveData) break;
+        if (!/^\/(assets|monde)\//.test(url)) continue;
         try {
           const response = await fetch(url, { priority: "low" });
-          if (response.ok) { await response.arrayBuffer(); done[url] = Date.now(); }
+          if (response.ok) {
+            await response.body.pipeTo(new WritableStream());
+            done[url] = Date.now();
+          }
         } catch {}
         if (++fresh % 10 === 0) try { localStorage.setItem(STORE, JSON.stringify(done)); } catch {}
         await new Promise((resolve) => setTimeout(resolve, 40));
@@ -997,7 +1045,18 @@
       try { localStorage.setItem(STORE, JSON.stringify(done)); } catch {}
       return { files: urls.size, fetched: fresh };
     };
-    if (Native) setTimeout(() => warmMaps().catch(() => {}), 12000);
+    if (Native) {
+      let timer;
+      const schedule = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => warmMaps().catch(() => {}), 12000);
+      };
+      schedule();
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) schedule(); });
+      window.addEventListener("online", schedule);
+      let battery = frame.onBattery;
+      Native.onState?.(state => { if (battery && !state.onBattery) schedule(); battery = state.onBattery; });
+    }
     window.kafappWarm = warmMaps;
 
     // ---------------------------------------------------------------- la palette

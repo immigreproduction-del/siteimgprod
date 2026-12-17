@@ -2144,7 +2144,7 @@ function image(now) {
   rafPrec = now;
   if (dRaf > 1.5 && dRaf < periodeEcran * 1.5) periodeEcran += (dRaf - periodeEcran) * 0.05;
   if (duKafmonde && departTrain && !kafmonde.parti) { avant = now; return; }
-  const ipsVise = CADENCES[idCadence].ips;
+  const ipsVise = Math.min(CADENCES[idCadence].ips, duKafmonde ? (window.parent.kafLimit || Infinity) : Infinity);
   const n = imagesParRafraichissement(ipsVise);
   if (n) {
     // À un demi-rafraîchissement près : les instants de requestAnimationFrame tombent sur ceux de l'écran.

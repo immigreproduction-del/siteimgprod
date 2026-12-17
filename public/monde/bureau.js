@@ -69,7 +69,7 @@
   // ---------------------------------------------------------------- la toile, à la taille de la fenêtre
   let W = 0, H = 0, dpr = 1;
   const fit = () => {
-    dpr = window.devicePixelRatio || 1;
+    dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4200000 / Math.max(1, innerWidth * innerHeight)));
     W = innerWidth;
     H = innerHeight;
     canvas.width = Math.round(W * dpr);
@@ -588,7 +588,9 @@ Donne-moi ›`, 5000, askFood);
   let last = performance.now();
   const frame = (now) => {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.033, Math.max(0, (now - last) / 1000));
+    const fps = held || airborne() || mode === "slide" ? 60 : guest || hovering || mode !== "nap" ? 30 : 12;
+    if (now - last < 1000 / fps - 1) return;
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     body.time = now / 1000;
     if (!Art?.drawCharacter || !W) return;

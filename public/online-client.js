@@ -47,12 +47,28 @@
     let hiddenTimer = 0;
     let closed = false;
     let first = true;
+    let opening = false, probe = 0;
+    function resume() {
+      if (closed || opening || (document.hidden && !options.background)) return;
+      clearTimeout(retry);
+      if (!socket) { attempt = 0; connect(); return; }
+      if (socket.readyState !== WebSocket.OPEN || probe) return;
+      pingAt = performance.now();
+      socket.send("ping");
+      probe = setTimeout(() => { drop(); connect(); }, 8000);
+    }
+    if (options.background) {
+      window.addEventListener("online", resume);
+      window.addEventListener("kafmonde-resume", resume);
+    }
     let pingAt = 0;               // l'heure du dernier « ping » envoyé, pour mesurer l'aller-retour
 
     const status = (state, detail = "") => call("onStatus", state, detail);
 
     function stop(detail) {
       closed = true;
+      window.removeEventListener("online", resume);
+      window.removeEventListener("kafmonde-resume", resume);
       clearTimeout(hiddenTimer);
       document.removeEventListener("visibilitychange", visibility);
       drop();
@@ -60,7 +76,8 @@
     }
 
     async function connect() {
-      if (closed || socket) return;
+      if (closed || socket || opening) return;
+      opening = true;
       status("connecting");
       let pass;
       try {
@@ -69,7 +86,7 @@
         // Pas connecté ou serveur coupé : inutile d'insister.
         if (error.status === 401 || error.status === 503) return stop(error.message);
         return later();
-      }
+      } finally { opening = false; }
       if (closed) return;
       // Seule la toute première connexion crée le salon : une reconnexion le rejoint.
       const extra = (first && options.create ? "&create=1" : "") + (options.query ? `&${options.query}` : "");
@@ -83,7 +100,10 @@
         ping = setInterval(() => { if (current.readyState === WebSocket.OPEN) { pingAt = performance.now(); current.send("ping"); } }, PING_MS);
       };
       current.onmessage = (event) => {
+        if (current !== socket) return;
         if (event.data === "pong") {
+          clearTimeout(probe);
+          probe = 0;
           if (pingAt) call("onPing", Math.round(performance.now() - pingAt));
           pingAt = 0;
           return;
@@ -99,6 +119,8 @@
       current.onclose = (event) => {
         if (socket !== current) return;
         socket = null;
+        clearTimeout(probe);
+        probe = pingAt = 0;
         clearInterval(ping);
         if (closed) return;
         if (FINAL[event.code]) return stop(FINAL[event.code]);
@@ -115,6 +137,8 @@
     }
 
     function drop() {
+      clearTimeout(probe);
+      probe = pingAt = 0;
       clearTimeout(retry);
       clearInterval(ping);
       const current = socket;

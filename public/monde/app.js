@@ -453,6 +453,7 @@
         // Ping lissé ; un pic isolé (onglet qui reprend la main) compte peu.
         world.rtt = world.rtt ? world.rtt * 0.75 + Math.min(ms, world.rtt * 2) * 0.25 : ms;
         Net.ping(ms);
+        window.kafPing = Math.round(ms);
       },
     }, { query: `tab=${TAB}`, background: true });
     return next;
@@ -2140,6 +2141,7 @@
   // La toile garde son 16:9 et la page se cale sur elle, centrée : l'en-tête au-dessus, la barre du
   // tchat dessous (--cw / --ch dans monde.css). Sur téléphone, elle prend toute la largeur et le fil
   // du tchat, toujours ouvert, remplit la place qui reste sous elle.
+  window.addEventListener("kafmonde-quality", () => { if (world.map) resize(); });
   function resize() {
     // Téléphone : la scène a sa place fixée par mobile.css (toute la largeur debout, tout l'écran couché),
     // la toile s'y cale. Pendant qu'on écrit, le clavier écrase la hauteur : on ne touche à rien.
@@ -2165,7 +2167,7 @@
     const scale = world.panning ? Math.max(width / W, height / H) : fit;
     if (!(scale > 0)) return;
     // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
-    const dpr = Math.min(world.lite ? 1.5 : 2, window.devicePixelRatio || 1);
+    const dpr = Math.min(world.lite || window.kafEco ? 1.5 : 2, window.devicePixelRatio || 1);
     // Moins d'un pixel d'écart au 16:9 (arrondis de la fenêtre) : la toile prend tout, sans liseré.
     const exact = fill && Math.abs(width / height - W / H) < 2 / height;
     const cssW = exact ? Math.round(width) : Math.floor(W * scale);
