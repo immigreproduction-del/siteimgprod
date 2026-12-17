@@ -856,6 +856,10 @@
         break;
       // Un objet de la carte bougé (par un autre, ou mon propre coup que le lieu me renvoie).
       case "prop": {
+        if (message.o === "sac-offre") {
+          window.WorldTrades?.receive(message.id, message.s);
+          break;
+        }
         if (typeof message.o === "string" && message.s && typeof message.s === "object" && Number.isFinite(message.at)) world.map.onShare?.(message.o, message.s, message.at / 1000, world.people.get(message.id) || null, clock());
         break;
       }
@@ -3905,6 +3909,11 @@
       },
     });
     Inventory?.build({ flash, sound: (name) => Sound?.play(name, { x: world.me?.body.x }), holding: () => holding(world.me), hold: holdFromBag });
+    window.WorldTrades?.build({
+      flash, share: Maps.share, me: () => world.me?.id,
+      others: () => world.online ? [...world.people.values()].filter(p =>
+        !p.isMe && !p.mob && !p.vanish && !world.muted.has(p.id) && !p.look?.dd) : []
+    });
     Art.place = () => world.mapId;
     Bar.build({ map: () => world.mapId, holding: () => holding(world.me), onReceipt: drinkPaid, onEffect: effectPaid });
     $("#mondeAction").addEventListener("click", () => (world.action.startsWith("tchin") ? tchin() : openBar()));

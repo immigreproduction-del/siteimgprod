@@ -1,0 +1,128 @@
+/* Les actions du sac restent accessibles sans clic droit. */
+html.kafapp #mondeBag .trade-more {
+  flex: none;
+  width: 30px;
+  height: 29px;
+  padding: 0;
+  border: 1px solid #e5ddff32;
+  border-radius: 10px;
+  background: #e4dfff0d;
+  color: #eee6ff;
+  font: 700 12px var(--app-font);
+  letter-spacing: 1px;
+}
+html.kafapp #mondeBag .trade-more:is(:hover, [aria-pressed="true"]) { color: #ffda86; background: #ffd27324; border-color: #ffd27377; }
+html.kafapp #mondeBag:has(#mondeBagList:empty) .trade-more { display: none; }
+html.kafapp #mondeBag.managing #mondeBagNote { display: flex; justify-content: center; }
+html.kafapp #mondeBag.managing #mondeBagNote > * { display: none; }
+html.kafapp #mondeBag.managing #mondeBagNote::before { content: "Choisis un produit à donner, échanger ou jeter."; color: #ffda86; font-weight: 650; }
+@media (max-height: 640px) {
+  html.kafapp #mondeBag.bag-grid:has(.monde-bag-wear:not(#mondeBagWear):not([hidden])) header { gap: 4px; }
+  html.kafapp #mondeBag.bag-grid #mondeBagWear { padding: 0 7px; }
+}
+html.kafapp :is(.bag-dialog, .trade-banner) {
+  border: 1px solid #d5ccff3d;
+  border-radius: 19px;
+  color: #f9f5ff;
+  background: linear-gradient(155deg, #2e2e4cfa, #1a162efa 78%);
+  box-shadow: inset 0 1px #ffffff13, 0 12px 40px #0e082a70;
+  font: 600 14px/1.35 var(--app-font);
+  app-region: no-drag;
+}
+html.kafapp .bag-dialog { position: fixed; inset: 0; width: min(364px, 92vw); max-height: 82vh; padding: 0; margin: auto; }
+html.kafapp .bag-dialog::backdrop { background: #09061a80; backdrop-filter: blur(3px); }
+html.kafapp .trade-body { display: grid; padding: 18px; gap: 10px; }
+html.kafapp .trade-head { display: flex; align-items: center; gap: 9px; padding-right: 32px; min-height: 30px; margin-bottom: 4px; }
+html.kafapp .trade-head h2 { font: 750 18px/1.25 var(--app-font-display); margin: 0; overflow-wrap: anywhere; }
+html.kafapp .bag-dialog p { margin: 0; color: #cdc7e2; font-size: 13px; font-weight: 500; text-align: center; overflow-wrap: anywhere; }
+html.kafapp :is(.bag-dialog, .trade-banner) small { font-size: 12px; color: #c9c0e0; font-weight: 600; }
+html.kafapp :is(.bag-dialog, .trade-banner) button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #d8ccff24;
+  border-radius: 11px;
+  color: #f5f2ff;
+  background: #ece5ff0a;
+  font: 650 13px var(--app-font);
+  transition: background-color .15s, border-color .15s;
+}
+html.kafapp :is(.bag-dialog, .trade-banner) button:hover { border-color: #e7dfff50; background: #e4dfff1c; }
+html.kafapp :is(.bag-dialog, .trade-banner) .primary { color: #241729; background: #ffd476; font-weight: 750; }
+html.kafapp :is(.bag-dialog, .trade-banner) .primary:hover { background: #ffe4a8; }
+html.kafapp .bag-dialog svg { width: 19px; height: 19px; flex: none; }
+html.kafapp .bag-dialog :is(.trade-close, .trade-back) { width: 30px; min-height: 30px; padding: 0; border-radius: 50%; }
+html.kafapp .bag-dialog .trade-close { position: absolute; top: 18px; right: 16px; }
+html.kafapp .trade-chosen, html.kafapp .trade-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  background: radial-gradient(ellipse at top, #ffcb7319, transparent), #15112866;
+  border: 1px solid #ffdc8630;
+  border-radius: 14px;
+}
+html.kafapp .trade-chosen { margin-bottom: 4px; }
+html.kafapp .trade-chosen div { display: grid; gap: 3px; }
+html.kafapp .trade-tile { flex: 1; flex-direction: column; gap: 6px; justify-content: center; text-align: center; }
+html.kafapp .trade-tile strong { font-size: 13px; }
+html.kafapp .bag-dialog canvas { width: 54px; height: 54px; flex: none; filter: drop-shadow(0 3px 3px #10082163); }
+html.kafapp .bag-dialog .trade-option { justify-content: flex-start; gap: 12px; min-height: 44px; text-align: left; overflow-wrap: anywhere; }
+html.kafapp .trade-option span { margin-left: auto; color: #cbc3e4; font-size: 19px; }
+html.kafapp .trade-option.gift svg { color: #ffcf6a; }
+html.kafapp .trade-option.swap svg { color: #7ee6d7; }
+html.kafapp .bag-dialog .trash { color: #ffadb7; }
+html.kafapp .bag-dialog .danger { color: #260d1a; background: #ff92a7; }
+html.kafapp .bag-dialog .danger:hover { background: #ffacbb; }
+html.kafapp .trade-actions, html.kafapp .trade-summary, html.kafapp .trade-step { display: flex; justify-content: center; gap: 10px; }
+html.kafapp .trade-actions { margin-top: 6px; }
+html.kafapp .trade-actions button { flex: 1; min-height: 40px; }
+html.kafapp .trade-arrows { display: grid; place-items: center; color: #ffd476; }
+html.kafapp .trade-step { align-items: center; }
+html.kafapp .trade-step button { width: 36px; font-size: 17px; }
+html.kafapp .bag-dialog button:disabled { opacity: .4; cursor: default; }
+html.kafapp .trade-step b { width: 32px; text-align: center; }
+html.kafapp .trade-dot { width: 8px; height: 8px; border-radius: 50%; background: #80ebc8; }
+html.kafapp .trade-list { display: grid; gap: 6px; padding: 4px; margin: -4px; max-height: min(50vh, 336px); overflow: auto; overscroll-behavior: contain; }
+html.kafapp .bag-dialog [hidden] { display: none !important; }
+html.kafapp .trade-search {
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid #d5ccff38;
+  background: #100e2185;
+  color: #f9f5ff;
+  font: 550 13px var(--app-font);
+  color-scheme: dark;
+}
+html.kafapp .trade-search::placeholder { color: #b6accb; }
+html.kafapp .trade-search:focus { outline: 1px solid #ffda86; }
+html.kafapp .catalog { height: min(42vh, 310px); align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.kafapp .catalog p { grid-column: 1 / -1; margin: 12px 0; }
+html.kafapp .catalog .trade-option { padding: 6px; gap: 6px; font-size: 12px; }
+html.kafapp .catalog canvas, html.kafapp .trade-banner canvas { width: 36px; height: 36px; }
+html.kafapp .trade-banner:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 41;
+  padding: 10px 12px;
+}
+html.kafapp #monde:has(#mondeBag:not([hidden])) .trade-banner {
+  left: max(50%, var(--player-left) + 585px);
+}
+html.kafapp #monde:has(.trade-banner:not([hidden])) .monde-toast { top: 144px; }
+html.kafapp .trade-banner div { display: grid; gap: 2px; min-width: 0; }
+html.kafapp .trade-banner strong, html.kafapp .trade-banner small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+html.kafapp .trade-banner button { padding: 6px 10px; }
+html.kafapp .bag-dialog[inert] { cursor: progress; }
+@media (prefers-reduced-motion: no-preference) {
+  html.kafapp .bag-dialog[open] { animation: bag-open .18s var(--app-ease); }
+}

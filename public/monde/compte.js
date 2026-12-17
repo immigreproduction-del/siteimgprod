@@ -42,17 +42,24 @@
     set(AT_KEY, String(save.at));
   }
 
-  function push(leaving = false) {
+  async function push(leaving = false, force = false) {
     if (!linked) return;
     const data = snapshot();
     const text = JSON.stringify(data);
-    if (text === sent) return;
+    if (!force && text === sent) return;
     sent = text;
     const at = Date.now();
     set(AT_KEY, String(at));
     const body = JSON.stringify({ at, data });
     if (leaving && navigator.sendBeacon?.(ENDPOINT, new Blob([body], { type: "application/json" }))) return;
-    fetch(ENDPOINT, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body, keepalive: leaving }).catch(() => { sent = ""; });
+    try {
+      const response = await fetch(ENDPOINT, { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" }, body, keepalive: leaving,
+        ...(!leaving && { signal: AbortSignal.timeout(8000) }) });
+      if (response.ok) return true;
+    } catch {}
+    if (sent === text) sent = "";
+    return false;
   }
 
   // En arrivant : au plus 2,5 s d'attente, puis on joue avec ce qu'on a.
@@ -70,6 +77,13 @@
         // Ce qui ne vient que de cet appareil (ou l'apparence qu'il garde) repart aussitôt vers le compte.
         const merged = snapshot();
         if (Object.keys(merged).every((key) => merged[key] === save.data[key])) sent = JSON.stringify(merged);
+      }
+      // Un échange a pu aboutir pendant une déconnexion, même si l'horloge locale est en avance.
+      const key = "monde-sac-" + save.userId;
+      const rev = "monde-sac-rev-" + save.userId;
+      if (save.data?.[rev] && save.data[rev] !== get(rev)) {
+        set(key, save.data[key]);
+        set(rev, save.data[rev]);
       }
       push();
       setInterval(push, EVERY);

@@ -1313,8 +1313,49 @@
   }
 
   // De la place pour ce produit ? Renvoie le motif du refus, ou "".
+  let reserved = null;
+  function checkTransfer(out, incoming) {
+    if (busy || reserved || !state.ready) return "Le sac est occupé.";
+    if (out && !count(out)) return "Il te manque ce produit dans ton sac.";
+    if (incoming && count(incoming) >= MAX_EACH) return "Tu as déjà six exemplaires de ce produit.";
+    if (!out && total() >= MAX_ALL) return "Ton sac est plein.";
+    return "";
+  }
+
+  function reserve(out, incoming) {
+    const reason = checkTransfer(out, incoming);
+    if (reason) return reason;
+    reserved = { out, incoming };
+    save();
+    return "";
+  }
+
+  function settle(receipt) {
+    const held = reserved;
+    reserved = null;
+    if (!held || !receipt) return;
+    if (held.out && !--state.items[held.out]) delete state.items[held.out];
+    if (held.incoming) state.items[held.incoming] = count(held.incoming) + 1;
+    save();
+    try { localStorage.setItem("monde-sac-rev-" + state.id, receipt); } catch {}
+    render();
+    window.WorldCompte?.push();
+  }
+
+  function discard(id, amount) {
+    if (!state.ready || !Object.hasOwn(PRODUCTS, id) || !Number.isInteger(amount) ||
+        amount < 1 || amount > count(id) || reserved) return false;
+    state.items[id] -= amount;
+    if (!state.items[id]) delete state.items[id];
+    save();
+    render();
+    window.WorldCompte?.push();
+    return true;
+  }
+
   function room(id) {
     if (!PRODUCTS[id] || !state.ready) return "Pas de sac pour l'instant.";
+    if (reserved && ((!reserved.out && total() >= MAX_ALL - 1) || (reserved.incoming === id && count(id) >= MAX_EACH - 1))) return "Place réservée pour un échange.";
     if (total() >= MAX_ALL) return "Ton sac est plein.";
     if (count(id) >= MAX_EACH) return `Tu as déjà ${MAX_EACH} ${PRODUCTS[id].name.toLowerCase()}.`;
     return "";
@@ -1378,6 +1419,7 @@
     const p = PRODUCTS[id];
     const needs = window.WorldNeeds;
     if (!p || !count(id) || !needs?.state.ready) return;
+    if (reserved?.out === id && count(id) === 1) return hooks.flash("Produit réservé pour un échange.");
     if (hooks.holding?.()) {
       hooks.flash("Tu as déjà quelque chose en main. Finis-le d'abord.");
       return;
@@ -1461,7 +1503,7 @@
     bag.classList.add("bag-grid");
     list.setAttribute("aria-label", "Produits du sac");
     const mouse = '<svg aria-hidden="true" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="1.5" width="14" height="21" rx="7"/><path d="M10 6v4" stroke-linecap="round"/></svg>';
-    const idle = mouse + '<span>Survole un produit pour voir ses effets.<br>Un clic pour manger ou boire.</span>';
+    const idle = mouse + '<span>Clic pour manger ou boire.<br>Clic droit pour donner, échanger ou jeter.</span>';
     const empty = art("bag") + '<strong>Ton sac est vide</strong><span>Retrouve le supermarché sur les Toits,<br>derrière la porte de la laverie.</span>';
 
     function describe(id) {
@@ -1650,5 +1692,5 @@
     Hud()?.on?.("change", () => { if (shelfOpen()) renderShelf(); });
   }
 
-  window.WorldInventory = { build, start, buy, give, use, count, total, icon, openShelf, closeShelf, openBag, isOpen: () => bagOpen() || shelfOpen(), seconds, products: PRODUCTS, shelves: SHELVES };
+  window.WorldInventory = { build, start, buy, give, use, count, total, icon, checkTransfer, reserve, settle, discard, openShelf, closeShelf, openBag, isOpen: () => bagOpen() || shelfOpen(), seconds, products: PRODUCTS, shelves: SHELVES };
 })();

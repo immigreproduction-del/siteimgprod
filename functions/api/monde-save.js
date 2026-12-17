@@ -26,7 +26,7 @@ export async function onRequestGet({ request, env }) {
   const row = await env.IMMIGRE_DB.prepare("SELECT data_json, at FROM community_monde_saves WHERE user_id = ?").bind(user.id).first();
   let data = null;
   try { data = row ? JSON.parse(row.data_json) : null; } catch {}
-  return json({ at: Number(row?.at || 0), data });
+  return json({ at: Number(row?.at || 0), data, userId: user.id });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -44,8 +44,14 @@ export async function onRequestPost({ request, env }) {
   for (const [key, value] of Object.entries(body.data)) if (KEEP.test(key) && typeof value === "string" && value.length <= 4096) data[key] = value;
   await ensureSchema(env.IMMIGRE_DB);
   // Une copie plus ancienne (un autre appareil resté ouvert) n'écrase pas la plus récente.
-  await env.IMMIGRE_DB.prepare(`INSERT INTO community_monde_saves (user_id, data_json, at, updated_at) VALUES (?1, ?2, ?3, ?4)
+  // Un ancien onglet ne peut pas rétablir les objets cédés lors d'un transfert.
+  const revision = "monde-sac-rev-" + user.id;
+  const marker = '$."' + revision + '"';
+  const saved = await env.IMMIGRE_DB.prepare(`INSERT INTO community_monde_saves (user_id, data_json, at, updated_at) VALUES (?1, ?2, ?3, ?4)
     ON CONFLICT(user_id) DO UPDATE SET data_json = excluded.data_json, at = excluded.at, updated_at = excluded.updated_at
-    WHERE excluded.at >= community_monde_saves.at`).bind(user.id, JSON.stringify(data), at, new Date().toISOString()).run();
+    WHERE excluded.at >= community_monde_saves.at
+      AND COALESCE(json_extract(community_monde_saves.data_json, ?5), '') = ?6`)
+    .bind(user.id, JSON.stringify(data), at, new Date().toISOString(), marker, data[revision] || "").run();
+  if (!saved.meta.changes) return json({ error: "Sauvegarde plus récente sur le compte. Rouvre le jeu." }, 409);
   return json({ ok: true });
 }
