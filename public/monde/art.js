@@ -1248,10 +1248,11 @@
     const { eyeY, look1, left, right, ex, ey, cyc, alien } = lay;   // ex, ey : les rayons d'un œil
     const eyesX = cyc ? [left] : [left, right];
     // Les pupilles suivent le regard (voir app.js) : elles ne fixent pas l'écran.
-    const pupil = (anim?.gazeX ?? turn) * ex * 0.42;
+    const m = anim?.mimic;
+    const pupilX = (anim?.gazeX ?? turn) * ex * 0.42;
     const pupilY = (anim?.gazeY ?? 0) * ey * 0.4;
     // Somnolent : paupières à moitié ; endormi : fermées.
-    const sleepy = Math.max((anim?.sleepy || 0) * 0.4, (anim?.asleep || 0) * 0.92);
+    const sleepy = Math.max((anim?.sleepy || 0) * 0.4, (anim?.asleep || 0) * 0.92, m?.lid || 0);
     const { mouthY, mouthX } = lay;
     const color = isSlice(look) ? "#ff5a6e" : COLORS[look.c]?.body || COLORS[0].body;
     ctx.lineCap = "round";
@@ -1288,6 +1289,7 @@
       shapedEye(x, pupilScale, lid, ex * sh.sx, ey * sh.sy, sh.path, side);
     };
     const shapedEye = (x, pupilScale, lid, ex, ey, path, side, tilt = 0) => {
+      const pupil = pupilX - (cyc ? 0 : side * (m?.cross || 0) * ex * .46);
       // Endormi : l'œil n'est plus qu'un trait arrondi.
       if (sleepy > 0.85) {
         lineEye(x, -ey * 0.35);
@@ -1639,7 +1641,8 @@
       case 9:
         for (const x of eyesX) lineEye(x, -1.5);
         mouth("flat");
-        // Bulle de nez qui gonfle.
+        // Sur le bureau, la bulle suit aussi le réveil.
+        if (m?.nap) break;
         ctx.beginPath();
         ctx.arc(mouthX + w * 0.16, mouthY - h * 0.06, 2 + (Math.sin(time * 2.4) + 1) * 2.4, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(190, 235, 255, .6)";
@@ -1677,6 +1680,23 @@
         break;
       default:
         eyeStyle();
+        if (m?.frown) { mouth("sad"); break; }
+        if (m?.grin > .1) {
+          cheeks(m.grin * .32);
+          ctx.beginPath();
+          const radius = w * (.1 + .044 * m.grin);
+          ctx.moveTo(mouthX - radius, mouthY - 1);
+          ctx.quadraticCurveTo(mouthX, mouthY + h * (.07 + .075 * m.grin), mouthX + radius, mouthY - 1);
+          ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+          break;
+        }
+        if (m?.open > .1) {
+          ctx.beginPath();
+          ctx.ellipse(mouthX, mouthY + 1, w * .066, h * .077 * m.open, 0, 0, Math.PI * 2);
+          ctx.fillStyle = "#5a1a2c"; ctx.fill();
+          ctx.lineWidth = 1.3; ctx.strokeStyle = INK; ctx.stroke();
+          break;
+        }
         mouth("smile");
         // Le Cyclope montre un petit croc au coin du sourire.
         if (cyc) {
@@ -2788,8 +2808,8 @@
   }
 
   function drawLeaning(ctx, person, x, y, now) {
-    const { focus, gazeX } = person.anim;
-    const move = danceMove(person, now) || (focus ? { rot: 0.027 * focus * gazeX } : idleMove(person, now));
+    const { focus, gazeX, mimic } = person.anim;
+    const move = danceMove(person, now) || mimic || (focus ? { rot: 0.027 * focus * gazeX } : idleMove(person, now));
     if (move) {
       ctx.save();
       ctx.translate(x + (move.dx || 0), y + (move.dy || 0));
@@ -2866,7 +2886,7 @@
     const stride = clamp(speed, 0, 1.6);
     let bob = pose === "swim" ? Math.sin(time * 3) * 1.6 : pose === "dance" ? [Math.abs(Math.sin(beat / 2)) * 5, [0, 2, 0, 2][tick], Math.abs(Math.sin(beat / 2)) * 2.5, pump * 7][dn] : grounded && !pose ? Math.abs(Math.sin(phase)) * 2.4 * stride : 0;
     // En grimpant, on est vu de dos et on se dandine d'une prise à l'autre.
-    const back = pose === "climb" || !!person.previewBack;
+    const back = pose === "climb" || !!person.previewBack || !!anim.mimic?.back;
     if (still) bob = 0;
     const lean = pose === "climb" ? Math.sin(phase) * 0.06
       : pose === "sit" ? 0
@@ -2986,7 +3006,7 @@
 
     // Oreilles, nez, queue et accessoires (parts.js), vus de face ; la queue dépasse derrière.
     const Parts = window.WorldParts;
-    const ps = { t: time, hatSnow: pose === "swim" ? null : anim.hatSnow, look: look || {}, em: emote, pose: grounded && speed > 0.05 && !still ? "walk" : "idle", speed: still ? 0 : clamp(speed, 0, 1) };
+    const ps = { t: time, mimic: anim.mimic, hatSnow: pose === "swim" ? null : anim.hatSnow, look: look || {}, em: emote, pose: grounded && speed > 0.05 && !still ? "walk" : "idle", speed: still ? 0 : clamp(speed, 0, 1) };
     const outfit = Parts?.outfit?.(look);
     const lift = torsoLift(look, outfit);
     const cy = -BODY_H / 2 - lift;
@@ -3034,7 +3054,9 @@
       const holds = Boolean(drink) && side === holdSide;
       // Le bras qui salue passe devant le visage : il se dessine après le corps, comme celui qui tient un verre.
       const salutes = gesture === "salute" && !drink && side === (turn >= 0 ? 1 : -1);
-      if ((holds || salutes) !== front) continue;
+      const m = anim.mimic;
+      const reachFace = side === holdSide && !back && (m?.rub || m?.hand || 0);
+      if (Boolean(holds || salutes || reachFace > .54) !== front) continue;
       // Coucou (smiley Sourire, gestes coucou et bisou) ou doigt d'honneur : le bras du devant se lève.
       const raised = (emote === 0 || gesture === "wave" || gesture === "kiss" || gesture === "finger" || gesture === "salute") && !holds && side === (turn >= 0 ? 1 : -1);
       // Le salut : la main monte d'un coup au front (le bras passe devant le visage), tenue, puis retombe sèchement.
@@ -3071,6 +3093,11 @@
         angle = side * ((still ? 0.55 : 0.35) + wave) + swing;
         // Le verre tenu devant soi, qui balance à peine en marchant.
         if (holds) angle = -side * 1.15 + swing * 0.25;
+      }
+      if (reachFace) {
+        // Le bras reste derrière le pull jusqu'à ce que la main atteigne le côté du visage.
+        const end = m.rub ? 4.12 + .16 * m.scrub : 3.76;
+        angle += (-side * end - angle) * reachFace;
       }
       if (holds) {
         angle += (-side * 2.3 - angle) * sip;
@@ -3165,7 +3192,7 @@
       hairDo("front");
       Parts?.front(ctx, ps, head, color);
       drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, turn, time, false, ps.hatSnow);
-      if (drink || gesture === "salute") arms(true);
+      if (drink || gesture === "salute" || anim.mimic?.rub || anim.mimic?.hand) arms(true);
     }
     ctx.restore();
     if (pose === "sit") feet();

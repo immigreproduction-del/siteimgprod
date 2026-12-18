@@ -224,6 +224,7 @@ Donne-moi ›`, 5000, askFood);
       if (Math.hypot(mouse.x - held.downX, mouse.y - held.downY) > 6) held.moved = true;
       return;
     }
+    followPass(cx, cy, now);
     const on = over(mouse.x, mouse.y);
     setHover(on);
     if (!on) { mouse.overSince = 0; mouse.petted = false; mouse.flips = []; return; }
@@ -296,7 +297,7 @@ Donne-moi ›`, 5000, askFood);
     lastTouch = now;
     // On le tient là où on l'a pris ; il pend en dessous.
     held = { dx: x - event.clientX, dy: Math.max(heightPx() * 0.15, y - event.clientY), downX: event.clientX, downY: event.clientY, at: now, moved: false, cried: false };
-    perch = null;
+    perch = ledge = scene = crossing = null;
     mode = "held";
     body.dance = body.sit = false;
     vx = vy = spin = 0;
@@ -349,6 +350,8 @@ Donne-moi ›`, 5000, askFood);
           y = edge.top;
           vx = vy = rot = spin = 0;
           settle("sit", 45000);
+          const dir = x - edge.left < edge.right - x ? -1 : 1;
+          ledge = { dir, at: performance.now() + 3800, walking: false };
           body.sit = true;
         }).catch(() => {});
       }
@@ -538,13 +541,132 @@ Donne-moi ›`, 5000, askFood);
     say(`${letter.name} : ${letter.text}\nRépondre ›`, 12000, () => reply(letter));
   };
 
+  // Réactions du compagnon. Les gestes ne prennent jamais la souris et n'ajoutent
+  // aucun minuteur. La fenêtre active est déjà suivie pour la pose assise.
+  const Mimics = window.WorldMimics;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let scene, nap, burst, crossing, ledge;
+  let curiousAfter = 0;
+  let knockAfter = performance.now() + 48000 + Math.random() * 65000;
+  let habitAfter = performance.now() + 15000 + Math.random() * 16000;
+  const free = () => !quiet && !held && !menuOpen && !replying && !guest
+    && !away && !gift && !bubble && !letters.length && !me.drink && !me.emote
+    && !(me.gesture?.until > performance.now());
+  function play(kind, now, dir = body.d) {
+    scene = { kind, at: now, dir };
+    if (kind !== "balance") settle("idle", Mimics.duration[kind] + 450);
+  }
+  function followPass(cx, cy, now) {
+    if (now < curiousAfter || scene || (mode !== "walk" && mode !== "idle") || !free()) return;
+    if (Math.abs(cy - middle()) > heightPx() * .76 || Math.abs(cx - x) > 195) { crossing = null; return; }
+    // Mesurer une traversée, pas la vitesse d'un seul évènement (souris 125 à 1000 Hz).
+    if (!crossing || now - crossing.at > 235) crossing = { x: cx, at: now };
+    const delta = cx - crossing.x;
+    if (Math.abs(delta) > 77 && Math.abs(delta) > (now - crossing.at) * .63
+        && (cx - x) * (crossing.x - x) <= 0) {
+      play("curious", now, Math.sign(delta));
+      curiousAfter = now + 9000;
+      crossing = null;
+    }
+  }
+
+  function onLedge(now, dt) {
+    if (!ledge || now < ledge.at) return;
+    if (!free() || night() || perch.right - perch.left < 110) {
+      ledge = null;
+      body.sit = true;
+      return;
+    }
+
+    const dir = ledge.dir;
+    const edge = dir < 0 ? perch.left : perch.right;
+    if (edge < 0 || edge > W || Math.abs(edge - x) > 720) { ledge = null; body.sit = true; return; }
+    body.sit = false;
+    body.d = dir;
+    const gap = edge - dir * half() - x;
+    if (Math.abs(gap) > 1) {
+      x += Math.sign(gap) * Math.min(Math.abs(gap), 88 * dt);
+      ledge.walking = true;
+    } else {
+      play("balance", now, dir);
+      ledge = null;
+    }
+  }
+
+  function expressions(now, dt) {
+    const a = me.anim;
+    a.mimic = null;
+    if (mode === "nap" && me.emote?.e === E.sleep) {
+      nap ??= { at: now };
+      nap.time = now - nap.at;
+      a.mimic = { nap, dir: body.d };
+    } else if (nap) {
+      if (nap.origin && mode !== "nap") burst = { ...nap, at: now };
+      nap = null;
+    }
+    if (scene && (!free() || (scene.kind === "balance" ? mode !== "sit" : mode !== "idle")
+        || now - scene.at >= Mimics.duration[scene.kind])) {
+      if (scene.kind === "balance" && mode === "sit") body.sit = true;
+      scene = null;
+    }
+    if (!scene && mode === "idle" && !hovering && free() && !night() && until - now > 950) {
+      if (now > knockAfter && !rain && !count) {
+        play("knock", now);
+        knockAfter = now + 180000 + Math.random() * 210000;
+      } else if (now > habitAfter) {
+        play("habit", now);
+        habitAfter = now + 38000 + Math.random() * 38000;
+      }
+    }
+    if (scene) {
+      const m = a.mimic = Mimics.pose(scene.kind, Math.max(0, now - scene.at), me.look, scene.dir);
+      if (scene.kind === "curious" && now - scene.at < 540) {
+        m.gx = Math.max(-1, Math.min(1, (mouse.x - x) / 57));
+        m.gy = Math.max(-.8, Math.min(.8, (mouse.y - middle()) / 55));
+        m.focus = 1;
+      }
+    }
+    const m = a.mimic;
+    if (!m && !a.focus && a.gazeX == null) return;
+    if (!m && Math.abs(a.gazeX - a.turn) < .005 && Math.abs(a.gazeY) < .005) {
+      a.gazeX = a.gazeY = undefined;
+      a.focus = 0;
+      return;
+    }
+    const follow = 1 - Math.exp(-dt * 17);
+    a.gazeX = (a.gazeX ?? a.turn) + ((m?.gx ?? a.turn) - (a.gazeX ?? a.turn)) * follow;
+    a.gazeY = (a.gazeY || 0) + ((m?.gy || 0) - (a.gazeY || 0)) * follow;
+    a.focus = m?.focus || 0;
+  }
+
+  function popBubble(now) {
+    const f = (now - burst.at) / 310;
+    if (f >= 1) { burst = null; return; }
+    ctx.save();
+    ctx.setTransform(burst.origin);
+    ctx.globalAlpha = (1 - f) ** 2;
+    ctx.fillStyle = "#dcfaff"; ctx.strokeStyle = "#f4feff"; ctx.lineWidth = .58;
+    const r = burst.radius + Math.max(f, 0) ** .55 * (reduced.matches ? 3 : 8);
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2 * Math.PI / 7, h = r * (i % 2 ? 1 : .86);
+      ctx.beginPath(); ctx.arc(h * Math.cos(a), h * Math.sin(a) + 4 * f * f, i % 2 ? .72 : 1.12, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // ---------------------------------------------------------------- chaque image
   const land = (impact, now) => {
     body.landed = body.time;
     body.landSpeed = Math.min(1600, impact);
     rot = 0;
     spin = 0;
-    if (impact > 1700) {
+    throws = throws.filter(t => now - t < 20000);
+    if (throws.length >= 3 && me.emote?.e === E.shock) me.emote = null;
+    if (throws.length >= 3 && free()) {
+      throws = [];
+      play("sulk", now);
+    } else if (impact > 1700) {
       // Gros vol : sonné, puis fâché (encore plus s'il vient d'être lancé plusieurs fois).
       settle("dizzy", 2400);
       emote(throws.length >= 3 ? E.angry : pick([E.angry, E.cry]), 2300);
@@ -705,7 +827,8 @@ Donne-moi ›`, 5000, askFood);
     if (replying) {
       body.vx = 0;
     } else if (perch && mode === "sit") {
-      if (now >= until) { perch = null; body.sit = false; mode = "air"; }
+      if (now >= until) { perch = ledge = null; body.sit = false; mode = "air"; }
+      else onLedge(now, dt);
     } else if (held) {
       // Tenu : il suit la souris avec un peu de retard et se balance dans le sens du mouvement.
       const tx = mouse.x + held.dx, ty = Math.min(floor(), mouse.y + held.dy);
@@ -795,11 +918,13 @@ Donne-moi ›`, 5000, askFood);
     if (mode === "air" || mode === "slide") body.d = vx > 30 ? 1 : vx < -30 ? -1 : body.d;
 
     // Ce que le dessin du jeu lit : marche, en l'air, sens.
-    const walking = mode === "walk" && !hovering;
-    body.vx = walking ? walkSpeed() * body.d : mode === "slide" ? vx / ZOOM : 0;
+    const edging = mode === "sit" && ledge?.walking;
+    const walking = (mode === "walk" && !hovering) || edging;
+    const pace = edging ? 88 / ZOOM : walkSpeed();
+    body.vx = walking ? pace * body.d : mode === "slide" ? vx / ZOOM : 0;
     body.vy = mode === "air" ? vy / ZOOM : 0;
     body.ground = airborne() ? null : {};
-    me.anim.walk += walking ? walkSpeed() * dt * 0.052 : 0;
+    me.anim.walk += walking ? pace * dt * 0.052 : 0;
     if (!walking) me.anim.walk += (Math.round(me.anim.walk / Math.PI) * Math.PI - me.anim.walk) * Math.min(1, dt * 12);
     me.anim.turn += (body.d - me.anim.turn) * Math.min(1, dt * 12);
     me.anim.breath = now / 1000;
@@ -815,6 +940,8 @@ Donne-moi ›`, 5000, askFood);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (guest) stepGuest(now, dt);
     if (guest) drawGuest(now);
+    expressions(now, dt);
+    if (burst) popBubble(now);
     if (mode === "gone") { sendBox(now); return; }
     // Une ombre sur la barre, plus petite et plus pâle quand il est haut.
     const high = Math.max(0, floor() - y);
@@ -851,7 +978,9 @@ Donne-moi ›`, 5000, askFood);
     Pet?.ask?.("here", { on: true });
     hovering = false;
     lastTouch = performance.now();
-    perch = null;
+    perch = ledge = scene = crossing = nap = burst = null;
+    throws = [];
+    me.anim.mimic = null;
     guest = null;
     held = null;
     document.body.classList.remove("is-over", "is-held");

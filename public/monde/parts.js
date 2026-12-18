@@ -673,7 +673,9 @@
       case 5: taper(ctx, line(12, 2.6, T.a, 0.1, 0.22 + 0.1 * walk, 3 + 2 * walk), 2.2, 0.8, fill); break;
       case 6: fluff(line(6, 2.9, T.a + 0.15, 0.17, 0.1 + 0.08 * walk, 2.4 + 2 * walk), [2.3, 3.5, 4.4, 4.8, 4.4, 3.2, 1.9], fill, 2); break;
       case 7: { // diable : fine, avec un fer de lance au bout
-        const pts = line(8, 2.8, T.a, rise ? 0.2 * rise : 0.28, 0.2, 3);
+        const play = s.mimic?.tail || 0;
+        const curl = play * Math.sin(s.t * 7);
+        const pts = line(8, 2.8, T.a + .31 * curl, (rise ? .2 * rise : .28) - .09 * curl, .2 + .26 * play, 3);
         taper(ctx, pts, 1.9, 1.4, fill);
         const e = pts[pts.length - 1], b = pts[pts.length - 2], dir = Math.atan2(e[1] - b[1], e[0] - b[0]);
         ctx.save(); ctx.translate(e[0], e[1]); ctx.rotate(dir);
@@ -703,6 +705,8 @@
       const dress = outfit(s.look);
       if (dress) dress(ctx, s, H, col);
       else s.collar = null;
+      const m = s.mimic;
+      if (m && (m.flake != null || m.nap || m.knock != null)) window.WorldMimics.detail(ctx, s, H);
     },
     // De dos (l'œuf qui grimpe) : le bonnet et le tour de l'écharpe, sans le pan ni les lunettes.
     backWear(ctx, s, H) {

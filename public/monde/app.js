@@ -1504,6 +1504,7 @@
     // Le rattrapage d'un autre joueur dépend de l'écart : un petit se fond lentement (on ne le voit pas), un moyen en
     // un dixième de seconde, un grand vite ; un énorme (téléporté, revenu d'ailleurs) se règle d'un coup, sans glissade.
     const crowd = people();
+    planScenes(crowd, now);
     pairGlances(crowd, now);
     for (const person of crowd) {
       const { body, anim } = person;
@@ -1923,6 +1924,133 @@
     Sound.setFocus?.(world.leaving ? 0 : focus);
   }
 
+  // Réactions locales. Une seule scène par personnage, y compris pendant le délai
+  // de réponse. On garde l'identifiant du voisin, jamais une ancienne carte.
+  const Mimics = window.WorldMimics;
+  let nextSceneCheck = 0;
+  let nextYawn = 0;
+  let nextFlake = 0;
+  function freeForScene(person, now, walking = false) {
+    const { anim, body } = person;
+    return !anim.glance && !person.vanish && !world.muted.has(person.id)
+      && !person.spell && person.status !== "AFK" && !anim.asleep && !person.emote && !person.gesture
+      && !person.bubbles.length && !holding(person, now) && !body.swim && !body.sliding
+      && !body.dance && !climbing(body) && body.ground && !body.gear
+      && (walking || (Math.abs(body.vx) < 5 && Math.abs(body.vy) < 5));
+  }
+  function startScene(p, kind, now, partner, delay = 0) {
+    const at = now + delay;
+    p.anim.scene = { kind, at, id: partner?.id, dir: partner ? Math.sign(partner.body.x - p.body.x) || 1 : p.body.d };
+    p.anim.sceneAfter = at + Mimics.duration[kind] + 3500;
+    p.anim.glanceAfter = Math.max(p.anim.glanceAfter || 0, at + Mimics.duration[kind] + 950);
+  }
+  function planScenes(crowd, now) {
+    if (now < nextSceneCheck || world.leaving || document.hidden) return;
+    nextSceneCheck = now + 240;
+    const ready = p => !p.anim.scene && now >= (p.anim.sceneAfter || 0);
+    const me = world.me;
+    // Les retrouvailles nécessitent une vraie séparation. Pas de boucle de saluts
+    // quand deux amis restent côte à côte, y compris en marchant ensemble.
+    for (const p of crowd) {
+      if (p === me || Amis?.relation(p.id) !== "friend") continue;
+      const a = p.anim;
+      const distance = Math.abs(p.body.x - me.body.x);
+      if (distance > 245 || Math.abs(p.body.y - me.body.y) > 85) { a.nearFriend = false; continue; }
+      if (a.nearFriend || now < a.helloAfter || distance > 138 || distance < 30 ||
+          Math.abs(p.body.y - me.body.y) > 21 || !ready(me) || !ready(p) ||
+          !freeForScene(me, now, true) || !freeForScene(p, now, true)) continue;
+      a.nearFriend = true;
+      a.helloAfter = now + 75000;
+      const first = String(me.id) < String(p.id);
+      startScene(me, "nod", now, p, first ? 0 : 210);
+      startScene(p, "nod", now, me, first ? 210 : 0);
+    }
+    const nearest = source => {
+      let best = null, dist = Infinity;
+      for (const p of crowd) {
+        if (p === source || !ready(p) || !sideBySide(p.body, source.body) || !freeForScene(p, now)) continue;
+        const dx = Math.abs(source.body.x - p.body.x);
+        if (dx < dist && p.anim.still < 26) { best = p; dist = dx; }
+      }
+      return best;
+    };
+    for (const p of crowd) {
+      if (p.vanish || world.muted.has(p.id)) continue;
+      const a = p.anim;
+      // Un vrai rire peut déclencher un sourire, jamais l'inverse.
+      if (p.emote?.e === 1 && now - p.emote.at < 950 && a.laughAt !== p.emote.at) {
+        a.laughAt = p.emote.at;
+        const neighbour = nearest(p);
+        if (neighbour && now >= (neighbour.anim.smileAfter || 0)) {
+          startScene(neighbour, "smile", now, p, 415);
+          neighbour.anim.smileAfter = now + 22000;
+        }
+      }
+      // La faim précise est privée. Le palier diffusé confond soif et faim.
+      const food = p.drink;
+      if (p !== me && food && !food.carry && now >= (food.ready || 0) && holding(p, now)
+          && Needs?.state.food < 25 && ready(me) && now >= (me.anim.tasteAfter || 0)
+          && sideBySide(me.body, p.body) && freeForScene(me, now) && Art.isFood(food.i)) {
+        const bite = Art.sipPhase(food, now);
+        if (bite > -.14 && bite < .55) {
+          startScene(me, "taste", now, p);
+          me.anim.tasteAfter = now + 31000;
+        }
+      }
+    }
+    for (const p of crowd) {
+      const a = p.anim;
+      if (!ready(p) || !freeForScene(p, now)) continue;
+      if (a.still < 1) continue;
+      if (a.still > 16 && a.still < 22 && now >= nextYawn && now >= (a.yawnAfter || 0)) {
+        const other = nearest(p);
+        if (!other && a.still < 20) continue;
+        startScene(p, "yawn", now);
+        if (other) {
+          startScene(other, "yawn", now, p, 1940);
+          other.anim.yawnAfter = now + 90000;
+        }
+        nextYawn = now + 47000;
+        a.yawnAfter = now + 90000;
+      } else if (!a.idlePlayed && !p.body.sit && a.still >= (a.habitAt ??= 7 + Math.random() * 4) && a.still < 14) {
+        a.idlePlayed = true;
+        if (Noel?.snowOnHats?.(world.mapId, world.map) && now >= nextFlake && Math.random() < .32) {
+          startScene(p, "snow", now);
+          nextFlake = now + 54000;
+        } else if (now >= (a.habitAfter || 0)) {
+          startScene(p, "habit", now);
+          a.habitAfter = now + 38000 + Math.random() * 23500;
+        }
+      }
+    }
+  }
+
+  function playScene(p, now) {
+    const a = p.anim, { kind, at, id, dir } = a.scene;
+    const other = id == null ? null : id === world.me.id ? world.me : world.people.get(id);
+    const age = now - at;
+    const lost = id != null && (!other || other.vanish || world.muted.has(id) ||
+      Math.abs(other.body.x - p.body.x) > (kind === "nod" ? 255 : 152) || Math.abs(other.body.y - p.body.y) > 44);
+    const interrupted = kind === "yawn" && other && age < 0 && other.anim.scene?.kind !== "yawn";
+    if (lost || interrupted || age >= Mimics.duration[kind] || world.leaving || document.hidden
+        || !freeForScene(p, now, kind === "nod") || (kind === "snow" && !Noel?.snowOnHats?.(world.mapId, world.map))
+        || (kind === "taste" && !holding(other, now))) {
+      a.scene = a.mimic = null;
+      a.gazeAt = 0;
+      return;
+    }
+    const m = a.mimic = Mimics.pose(kind, age, p.look, dir);
+    if (!m) return;
+    if (other) {
+      const dx = other.body.x - p.body.x;
+      m.gx = clamp(dx / 34, -1, 1);
+      m.gy = clamp((eyeLine(other) - eyeLine(p) + (kind === "taste" ? 11 : 0)) / 40, -.78, .78);
+      m.focus = 1;
+    }
+    if (m.gx != null) a.gazeTX = m.gx;
+    if (m.gy != null) a.gazeTY = m.gy;
+  }
+
   // Un regard à deux. On ne lance l'échange qu'entre voisins qui se choisissent
   // mutuellement, sur le même palier. Le premier regarde, l'autre lui répond.
   function availableForGlance(person, now) {
@@ -1962,7 +2090,7 @@
         consider(q, p, d);
       }
     }
-    const ready = ({ anim }) => anim.still >= 0.3 && anim.still < 12 && !anim.glance && now >= (anim.glanceAfter || 0);
+    const ready = ({ anim }) => anim.still >= 0.3 && anim.still < 12 && !anim.glance && !anim.scene && now >= (anim.glanceAfter || 0);
     for (const [a, { other: b }] of nearest) {
       if (nearest.get(b)?.other !== a || a.body.x > b.body.x || !ready(a) || !ready(b)) continue;
       // Même ordre sur les deux écrans, sans ajouter de message réseau.
@@ -2016,6 +2144,7 @@
     const moving = !anim.settling && (Math.abs(body.vx) > 20 || deep(body) || !body.ground || climbing(body));
     const busy = person.bubbles.length || person.emote || person.gesture;
     anim.still = moving || busy ? 0 : (anim.still || 0) + dt;
+    if (moving || busy) anim.idlePlayed = false;
     if (anim.glance) sharedGlance(person, now);
     if (moving) {
       anim.gazeTX = body.d * 0.8;
@@ -2039,12 +2168,13 @@
       anim.gazeAt = now + 1200 + Math.random() * 2800;
     }
     // Les yeux précèdent la très légère inclinaison, qui se relâche sans à-coup.
-    if (anim.glance || anim.focus) {
-      const target = anim.glance && now >= anim.glance.at ? 1 : 0;
+    if (anim.scene) playScene(person, now);
+    if (anim.glance || anim.focus || anim.mimic?.focus) {
+      const target = anim.glance && now >= anim.glance.at ? 1 : anim.mimic?.focus || 0;
       anim.focus = target + ((anim.focus || 0) - target) * Math.exp(-dt * 6);
-      if (anim.focus < 0.005 || moving || busy || reduceMotion.matches) anim.focus = 0;
+      if (anim.focus < 0.005 || (moving && !anim.mimic) || busy || (reduceMotion.matches && !anim.mimic)) anim.focus = 0;
     }
-    const k = anim.glance ? 1 - Math.exp(-dt * 15) : Math.min(1, dt * 9);
+    const k = anim.glance || anim.mimic ? 1 - Math.exp(-dt * 15) : Math.min(1, dt * 9);
     anim.gazeX = (anim.gazeX ?? body.d) + ((anim.gazeTX ?? body.d) - (anim.gazeX ?? body.d)) * k;
     anim.gazeY = (anim.gazeY ?? 0) + ((anim.gazeTY ?? 0) - (anim.gazeY ?? 0)) * k;
     anim.sleepy = Math.max(0, Math.min(1, (anim.still - 14) / 3), TIRED_EYES[person.tier || 0]);

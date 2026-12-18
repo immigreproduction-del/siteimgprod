@@ -277,7 +277,9 @@
   // E : [œil du fond, œil de devant] en [x, y, rx, ry] ; o.mouth : [x, y, demi-largeur] ; o.cheeks : [[x, y, rx, ry]].
   // Renvoie le smiley en cours : sans smiley, le perso dessine sa propre bouche.
   function face(ctx, s, E, o) {
-    const F = s.em >= 0 ? FACE[s.em] : null, look = s.look, t = s.t;
+    const m = s.mimic;
+    const F = s.em >= 0 ? FACE[s.em] : m?.grin > .32 ? FACE[0] : m?.frown ? { mouth: "sad" } : m?.open > .12 ? { mouth: "o" } : null;
+    const look = s.look, t = s.t;
     // Des yeux d'animaux choisis dans l'apparence : ils remplacent ceux du perso.
     const animal = window.WorldParts?.EYES[look.e];
     const kind = animal?.kind ? { kind: animal.kind, iris: animal.iris || o.iris, size: animal.size, pupil: animal.pupil } : null;
@@ -290,7 +292,8 @@
     if (F?.eyes !== "cool") ES.forEach(([x, y, rx, ry], i) => {
       let mode = F ? F.eyes : null;
       if (mode === "wink") mode = i ? "shut" : null;
-      eye(ctx, x, y, rx, ry, { ...o, ...kind, ...color, closed: o.closed && !F, mode, t, out: i ? 1 : -1, mal: look.e === 1, lash: look.l, shape: shapes[i].path });
+      const lookAt = m?.cross ? [(i ? -1 : 1) * .93 * m.cross, .62] : o.look;
+      eye(ctx, x, y, rx, ry, { ...o, ...kind, ...color, look: lookAt, closed: (o.closed && !F) || m?.lid > .9, mode, t, out: i ? 1 : -1, mal: look.e === 1, lash: look.l, shape: shapes[i].path });
     });
     else window.WorldParts?.glasses(ctx, "dark", E, false, o.frame);
     // Les sourcils choisis (tete.js) remplacent ceux du smiley, et en prennent l'humeur.
@@ -300,8 +303,8 @@
     if (o.cheeks && blush) for (const [x, y, rx, ry] of o.cheeks) spot(ctx, x, y, rx, ry, `rgba(255,${F?.blush > 0.5 ? 80 : 115},145,${blush})`);
     if (F && o.mouth) {
       const [mx, my, mw] = o.mouth;
-      mouth(ctx, F.mouth, mx, my, mw, t, o.ink);
-      if (F.bubble) {
+      mouth(ctx, F.mouth, mx, my, m?.open ? mw * (.63 + .64 * m.open) : mw, t, o.ink);
+      if (F.bubble && !m?.nap) {
         const r = mw * 0.45 + (Math.sin(t * 2.4) + 1) * mw * 0.55;
         oval(ctx, mx + mw * 1.5, my - mw * 0.9 - r * 0.3, r, r); ctx.fillStyle = "rgba(190,235,255,.6)"; ctx.fill();
         ctx.lineWidth = 0.5; ctx.strokeStyle = "rgba(26,20,32,.5)"; ctx.stroke();
@@ -526,7 +529,7 @@
     ctx.restore();
   }
   // Coucou de la main (smiley Sourire, gestes coucou et bisou), ou le doigt d'honneur, sauf quand la main est déjà prise.
-  const waving = (s) => (s.em === 0 || s.ges === "wave" || s.ges === "kiss" || s.ges === "finger" || s.ges === "salute") && !s.drink && ["idle", "walk", "sit", "talk"].includes(s.pose);
+  const waving = (s) => (s.mimic?.hand || s.em === 0 || s.ges === "wave" || s.ges === "kiss" || s.ges === "finger" || s.ges === "salute") && !s.drink && ["idle", "walk", "sit", "talk"].includes(s.pose);
   // La main levée bouge (coucou), ou reste en l'air (doigt, bisou) : de -1 à 1.
   const wag = (s) => (s.ges === "finger" ? 1 : s.ges === "kiss" ? 0.3 : s.ges === "salute" ? 0.8 : Math.sin(s.t * 12));
   const flips = (s) => s.ges === "finger" && waving(s);
@@ -536,7 +539,7 @@
   const moveLegs = (s) => (s.pose === "dance" ? window.WorldArt?.danceLegs?.(s.dn, s.beat) || null : null);
   const moveHead = (s) => (s.pose === "dance" ? window.WorldArt?.danceHead?.(s.dn, s.beat) || 0 : 0);
   // Le salut : main au front, k de 0 (au repos) à 1 (au front). 0 : pas de salut en cours.
-  const saluting = (s) => (s.ges === "salute" && waving(s) ? window.WorldArt?.saluteK?.(s.gp) ?? 1 : 0);
+  const saluting = (s) => s.mimic?.hand || (s.ges === "salute" && waving(s) ? window.WorldArt?.saluteK?.(s.gp) ?? 1 : 0);
   // Le doigt d'honneur, au bout de la main levée (vers le haut, un peu en avant).
   const finger = (ctx, s, x, y, fill, k = 1) => window.WorldGestes?.hand(ctx, x, y, Math.PI * 0.92, fill, k);
   // En grimpant : une main après l'autre sur les barreaux devant soi (1 : la main qui monte, -1 : celle qui tire).
@@ -655,6 +658,7 @@
       const salut = saluting(s);
       if (hello) A[1] = salut ? [mix(0.4, 2.2, salut), 0, 0.05, mix(0.4, 3.95, salut)] : [1.5, 0.8 + 0.35 * wag(s), 0.05];
 
+      if (s.mimic?.stretch) skew += .094 * s.mimic.stretch;
       const bodyT = () => { ctx.translate(0, -10); ctx.rotate(rot); ctx.transform(1, 0, -skew, 1, 0, 0); ctx.scale(sx, sy); ctx.translate(0, 10); };
       // Les mains restent de chaque côté du corps dans l'aperçu de dos.
       const arms = s.back ? [-1, 1].map((d) => [[d * 10, -31], [d * 14, -25], [d * 14, -17]]) : A.map(([a, c, w, elbow], i) => (elbow === undefined || (i && ((hello && !salut) || s.drink))
@@ -767,6 +771,7 @@
       if (s.pose === "talk") arms[1] = 0.9 + Math.sin(t * 4) * 0.5;
       if (s.pose === "sleep") { fade = 0.5 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.3)); tilt = 0.14; arms = [-0.2, 0.2]; speedW = 2; }
       if (s.drink) arms[1] = mix(1.3 + s.sip * 0.7, 2.5, s.cheer);
+      if (s.mimic?.drift) { trail = .72 * s.mimic.drift; arms = [-.55 - trail, .5 + trail]; }
       if (waving(s)) arms[1] = saluting(s) ? mix(0.4, 3.25, saluting(s)) : 2.0 + 0.5 * wag(s);
       const pale = tint(col, 0.78), mid = tint(col, 0.42);
       ctx.save();
@@ -997,7 +1002,7 @@
       coat(ctx, s, { clip: (c) => oval(c, 0, -8.5, 7.6, 10), x: 1.4, y: -16.8, w: 7.4, f: 6.4, sag: 1.4, y1: 0.4, u: 0.62, neck: { x: 2, y: -17.2, w: 8.8, f: 6.4, u: 0.7 } });
       gear().strap(ctx, s, [-6, -14.5, 2.5, -15.5, 5.2, -10.5, 6.6, -5, 2.6, -3, -1.5, -1.5, -5.6, -4], 2.1);
       ctx.save(); ctx.translate(1, -16); ctx.rotate(head); ctx.translate(-1, 16);
-      catHead(ctx, s, col, light, dark, ears, look, s.open);
+      catHead(ctx, s, col, light, dark, ears + (s.mimic?.ears || 0), look, s.open);
       ctx.restore();
       // Sous le menton, par-dessus le bas de la tête : la tête et le torse sont deux formes, la gorge est entre les deux.
       gear().neck(ctx, s, { x: 2, y: -17.6, w: 10, f: 6.4, sag: 1.6, u: 0.85, clip: (c) => { oval(c, 0, -8.5, 7.6, 10); c.ellipse(2, -26, 10.6, 9.6, 0, 0, TAU); } });
@@ -1057,6 +1062,7 @@
     top: (s) => 44 * gloopGait(s).sy + (s.pose === "sit" ? SEAT : 0),
     draw(ctx, s, col) {
       const t = s.t, g = gloopGait(s);
+      if (s.mimic?.ripple) g.tip += 5 * s.mimic.ripple;
       let arms = [-0.95, 0.95], armLen = 5;
       if (s.pose === "dance") {
         arms = [-2.3 + Math.sin(t * 6) * 0.4, 2.2 + Math.sin(t * 6 + 1) * 0.4]; armLen = 7;
@@ -1160,7 +1166,8 @@
     // Sur l'écran du Bidule, les pixels lumineux tiennent lieu de pupilles.
     const shift = em < 0 && face === "smile" ? s.focus : 0;
     const dx = shift * s.gaze[0] * 1.1;
-    const L = -0.4 + dx, R = 5.6 + dx, Y = -45.6 + shift * s.gaze[1];
+    const cross = s.mimic?.cross || 0;
+    const L = -0.4 + dx + cross, R = 5.6 + dx - cross, Y = -45.6 + shift * s.gaze[1];
     if (em === 6) glow = "#ff6b6b";
     ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = 6; ctx.fillStyle = glow; ctx.strokeStyle = glow; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = 1.5;
     const lash = (x, d, how) => { if (look.l) lashes(ctx, x, how === "up" ? Y + 0.44 : Y, 1.4, typeof how === "string" ? 1.6 : 3, d, how, glow); };
@@ -1228,6 +1235,9 @@
     if (em < 0) {
       if (face === "talk") { for (let i = 0; i < 6; i++) { const hh = 0.8 + Math.abs(Math.sin(t * 17 + i * 1.3)) * 3.2 * (s.open > 0.1 ? 1 : 0.2); ctx.fillRect(-3.4 + o + i * 1.5, -40 - hh / 2, 0.9, hh); } }
       else if (face === "glug") { ctx.lineWidth = 0.6; for (let i = 0; i < 3; i++) { const u = (t * 1.5 + i / 3) % 1; ctx.beginPath(); ctx.arc(1 + o + Math.sin(u * 9) * 1.2, -38.6 - u * 3, 0.7, 0, TAU); ctx.stroke(); } }
+      else if (s.mimic?.grin > .32) grin(2.8);
+      else if (s.mimic?.frown) wavy();
+      else if (s.mimic?.open > .1) { ctx.beginPath(); ctx.ellipse(M, -40, 1.65, 1.8 * s.mimic.open, 0, 0, TAU); ctx.stroke(); }
       else if (face !== "sleep") smile();
     }
     // Les sourcils et le détail de la bouche choisis (tete.js), en pictos lumineux sur l'écran.
@@ -1280,6 +1290,7 @@
       if (sit) A = [{ a: 0.6, e: 0.8 }, { a: 0.7, e: 0.9 }];
       if (s.pose === "talk") { face = "talk"; A[1] = { a: 0.6 + Math.sin(t * 3) * 0.3, e: 1.2 + Math.sin(t * 5) * 0.3 }; }
       if (s.sleep) face = "sleep";
+      if (s.mimic?.antenna) ant += s.mimic.antenna * .36;
       if (s.pose === "sleep") { head = 0.26; lean = 0.07; ant = 0.6; A = [{ a: -0.05, e: 0.1 }, { a: 0.05, e: 0.12 }]; }
       if (s.drink) { A[1] = { a: mix(0.45 + s.sip * 0.75, 2.0, s.cheer), e: mix(1.7 + s.sip * 0.6, 0.1, s.cheer) }; if (s.sip > 0.3) face = "glug"; }
       if (waving(s)) A[1] = saluting(s) ? { a: mix(0.4, 2.3, saluting(s)), e: 1.6 * saluting(s) } : { a: 1.5, e: 0.8 + 0.4 * wag(s) };
@@ -1490,7 +1501,7 @@
     if (!s.look.k) {
       ctx.beginPath(); ctx.moveTo(2.8, -16.2); ctx.quadraticCurveTo(6.2, -12.4, 9.6, -12.8); ctx.lineWidth = 2.4; ctx.strokeStyle = "#ff4f7b"; ctx.lineCap = "round"; ctx.stroke();
     } else gear().neck(ctx, s, { x: 6.2, y: -14.6, w: 4, f: 7.6, sag: 1.8, u: 0.85, a: 0.55 });
-    mochiHead(ctx, 10, -22.5, s, fur, col, { tilt: headTilt - s.sip * 0.15, ears, look });
+    mochiHead(ctx, 10, -22.5, s, fur, col, { tilt: headTilt - s.sip * 0.15, ears, look, lick: s.mimic?.lick });
     if (!s.look.k) bell(ctx, 7.6, -11.2, Math.sin(t * 6) * 0.3);
     // En marchant avec un verre (ou l'arrosoir) : elle le porte dans la gueule.
     gripAt(ctx, [15.5, -5.5]);
@@ -1620,7 +1631,8 @@
       drink: g.drink, mug: g.mug, sip: g.sip, cheer: g.cheer, level: 1,
       open: talking ? Math.abs(Math.sin(t * 11)) : 0,
       sleep: (anim.asleep || 0) > 0.5,
-      lid: performance.now() < anim.blinkUntil ? 1 : (anim.sleepy || 0) * 0.45,
+      mimic: anim.mimic,
+      lid: performance.now() < anim.blinkUntil ? 1 : Math.max((anim.sleepy || 0) * .45, anim.mimic?.lid || 0),
       // De trois quarts, les pupilles doivent pouvoir revenir vers l'autre côté du visage.
       focus: anim.focus || 0,
       gaze: [mix(0.15 + 0.45 * gx, gx, anim.focus || 0), 0.05 + 0.8 * (anim.gazeY || 0)],
@@ -1651,7 +1663,7 @@
     if (!ch || !window.WorldArt) return false;
     const s = state(person, ch, now, g);
     const look = s.look;
-    if (person.previewBack) {
+    if (person.previewBack || s.mimic?.back) {
       s.back = true;
       s.look = { ...look, bs: 0, ai: 0, k: 0 };
     }
