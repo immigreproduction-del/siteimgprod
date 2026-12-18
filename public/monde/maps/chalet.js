@@ -845,7 +845,19 @@
       if (age >= 1 || age < 0) { puffs.splice(i, 1); continue; }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      if (p.kind === "spark") {
+      if (p.kind === "ember") {
+        const curl = Math.sin(t * 8 + p.at * 17 + p.vx);
+        p.x += curl * dt * 17;
+        const r = p.r * (.47 - age * .28);
+        glow(c, p.x, p.y, r * 4, .58 * (1 - age), FIRE);
+        c.save();
+        c.globalAlpha = 1 - age;
+        c.fillStyle = age < .32 ? "#fff2a1" : "#ff9d26";
+        c.beginPath();
+        c.ellipse(p.x, p.y, r * .68, r * 1.8, .4 * curl, 0, TAU);
+        c.fill();
+        c.restore();
+      } else if (p.kind === "spark") {
         p.vx += Math.sin(t * 7 + i) * 30 * dt;
         c.fillStyle = `rgba(255, ${Math.round(200 - age * 120)}, 80, ${1 - age})`;
         c.beginPath();
@@ -949,7 +961,7 @@
       case "cheminee":
         fx.sparks = t;
         sfx("crackle", 1687, 400, 1);
-        puff("spark", 1687, 420, t, { n: 16, spread: 60, up: 140, r: 3, life: 1.6 });
+        puff("ember", 1687, 420, t, { n: 16, spread: 60, up: 140, r: 3, life: 1.6 });
         say(key, x, head, pick(["Ça chauffe les mains. Et le visage. Recule.", "Le feu fait « crac ». Tu fais « aïe ».", "Une étincelle. Elle a visé ta chaussure.", "Ça sent le sapin brûlé et la raclette."], person, t), t, { dur: 2.4 });
         return;
       default:
@@ -1487,63 +1499,205 @@
   }
 
   // ---------- Les animations du décor ----------
-  // Le feu : des langues de flamme qui dansent dans l'âtre, des braises qui palpitent, des étincelles qui montent.
-  const HEARTH = { x: 1687, y: 428, w: 92 };
-  function drawFire(c, t, dt, power) {
-    const { x, y, w } = HEARTH;
-    c.save();
-    c.beginPath();
-    c.rect(x - 58, 330, 116, 100);
-    c.clip();
-    // Le fond de l'âtre, rougeoyant.
-    glow(c, x, y - 20, 70, 0.55 * power, FIRE, 0.8);
-    // Les bûches.
-    c.lineJoin = "round";
-    c.fillStyle = "#4a2414";
-    c.strokeStyle = "#1a0c06";
-    c.lineWidth = 3;
-    for (const [lx, ly, a] of [[x - 18, y - 6, 0.18], [x + 18, y - 6, -0.18]]) {
-      c.save();
-      c.translate(lx, ly);
-      c.rotate(a);
-      c.beginPath();
-      c.roundRect(-26, -6, 52, 12, 6);
-      c.fill();
-      c.stroke();
-      c.restore();
-    }
-    // Les flammes : trois couches, chacune plus petite et plus claire.
-    const layers = [["#e8461c", 1, 0], ["#ff9a1e", 0.74, 1.3], ["#ffe27a", 0.46, 2.6]];
-    for (const [color, size, seed] of layers) {
-      c.fillStyle = color;
-      c.beginPath();
-      const n = 5;
-      c.moveTo(x - w / 2 * size, y);
-      for (let i = 0; i < n; i += 1) {
-        const fx0 = x - w / 2 * size + (i + 0.5) * (w * size / n);
-        const h = (46 + 24 * Math.sin(t * (5 + i * 1.3) + seed + i) + 14 * Math.sin(t * 11.7 + i * 2.1)) * size * power;
-        const lean = Math.sin(t * 3.1 + i + seed) * 6;
-        c.quadraticCurveTo(fx0 - w / n * size * 0.5, y - h * 0.45, fx0 + lean, y - h);
-        c.quadraticCurveTo(fx0 + w / n * size * 0.5, y - h * 0.45, fx0 + w / n * size * 0.5, y - 4);
+  // L'âtre est déjà allumé dans les deux illustrations. Recouvrir seulement le foyer,
+  // sous les pommes de pin et entre les pierres, en gardant la lumière peinte sur les bords.
+  const HEARTH = { x: 1690, y: 424 };
+  let hearth;
+  function makeHearth() {
+    // Une petite texture de bruit continu, échantillonnée à plusieurs échelles.
+    // Les bords se raccordent pour que le courant puisse monter indéfiniment.
+    const tile = new Float32Array(256 * 256);
+    const knots = Float32Array.from({ length: 256 }, (_, i) => rand(31 + i) * 2 - 1);
+    const point = (i, j) => knots[(i & 15) + 16 * (j & 15)];
+    for (let y = 0; y < 256; y++) {
+      const row = y >> 4, v = smooth(0, 16, y & 15);
+      for (let x = 0; x < 256; x++) {
+        const col = x >> 4, u = smooth(0, 16, x & 15);
+        tile[y * 256 + x] = mix(mix(point(col, row), point(col + 1, row), u),
+          mix(point(col, row + 1), point(col + 1, row + 1), u), v);
       }
-      c.lineTo(x + w / 2 * size, y);
-      c.closePath();
-      c.fill();
     }
-    // Les braises, sous les bûches.
-    for (let i = 0; i < 9; i += 1) {
-      const pulse = 0.5 + 0.5 * Math.sin(t * (2 + rand(i) * 3) + i);
-      c.fillStyle = `rgba(255, ${Math.round(110 + pulse * 110)}, 40, ${0.5 + pulse * 0.5})`;
-      c.beginPath();
-      c.arc(x - 36 + rand(i + 3) * 72, y - 1 - rand(i + 5) * 4, 2.2 + pulse * 1.6, 0, TAU);
-      c.fill();
+    const canvas = document.createElement("canvas");
+    canvas.width = 112;
+    canvas.height = 98;
+    const ctx = canvas.getContext("2d");
+    const pixels = ctx.createImageData(canvas.width, canvas.height);
+    const colors = new Uint8ClampedArray(256 * 4);
+    const stops = [
+      [0, 80, 10, 4, 0], [25, 197, 28, 4, 45], [53, 246, 55, 3, 134],
+      [75, 255, 104, 7, 222], [112, 255, 164, 15, 250], [156, 255, 209, 44, 255],
+      [195, 255, 237, 114, 255], [235, 255, 249, 200, 255], [255, 255, 255, 243, 255],
+    ];
+    for (let i = 1; i < stops.length; i++) {
+      const a = stops[i - 1], b = stops[i];
+      for (let j = a[0]; j <= b[0]; j++) {
+        for (let k = 0; k < 4; k++) colors[4 * j + k] = mix(a[k + 1], b[k + 1], (j - a[0]) / (b[0] - a[0]));
+      }
+    }
+    // Le dégradé suit la voûte, plus haut entre les deux pommes de pin.
+    const back = document.createElement("canvas");
+    back.width = 288;
+    back.height = 252;
+    const wall = back.getContext("2d");
+    const soot = wall.createImageData(back.width, back.height);
+    for (let i = 0; i < back.width; i++) {
+      const x = i / 3 - 48;
+      const arch = 64 + 12 * Math.exp(-x * x / 62) - 13 * smooth(29, 47, Math.abs(x));
+      for (let j = 0; j < back.height; j++) {
+        const y = 75 - j / 3;
+        const k = (j * back.width + i) * 4;
+        const warmth = smooth(69, 0, Math.hypot(x, y));
+        soot.data[k] = 39 + 134 * warmth;
+        soot.data[k + 1] = 10 + 24 * warmth;
+        soot.data[k + 2] = 8;
+        soot.data[k + 3] = 255 * smooth(48, 34, Math.abs(x)) * smooth(arch + 5, arch - 6, y) * smooth(-9, -7, y);
+      }
+    }
+    wall.putImageData(soot, 0, 0);
+    // Écorce, bois carbonisé et lit de braises, dessinés une seule fois.
+    const wood = document.createElement("canvas");
+    wood.width = 288;
+    wood.height = 90;
+    const g = wood.getContext("2d");
+    g.setTransform(3, 0, 0, 3, 144, 63);
+    g.lineCap = "round";
+    const bed = g.createLinearGradient(0, 0, 0, 9);
+    bed.addColorStop(0, "#94270900");
+    bed.addColorStop(.64, "#af2809");
+    bed.addColorStop(1, "#310f08");
+    g.fillStyle = bed;
+    g.fillRect(-41, 0, 82, 9);
+    function log(x, y, angle, length, r, seed) {
+      g.save();
+      g.translate(x, y);
+      g.rotate(angle);
+      const bark = g.createLinearGradient(0, -r, 0, r);
+      for (const [k, color] of [[0, "#ffb436"], [.12, "#d94c16"], [.39, "#783324"], [.68, "#34181a"], [1, "#1c0c10"]]) bark.addColorStop(k, color);
+      g.beginPath();
+      g.moveTo(0, -r);
+      g.lineTo(length * .24, -r * .86);
+      g.lineTo(length * .32, -r * 1.12);
+      g.lineTo(length * .61, -r * .78);
+      g.lineTo(length * .72, -r * 1.02);
+      g.lineTo(length - 2, -r * .84);
+      g.lineTo(length, r * .38);
+      g.lineTo(length - 4, r);
+      g.lineTo(0, r);
+      g.closePath();
+      g.fillStyle = bark;
+      g.fill();
+      g.save();
+      g.clip();
+      for (let i = 0; i < 42; ++i) {
+        const n = seed + i * 7;
+        const u = rand(n) * length, v = (rand(n + 1) * 2 - 1) * r;
+        g.lineWidth = .24 + rand(n + 4) * .85;
+        g.strokeStyle = i % 6 === 0 ? "#eb541b" : i % 3 === 0 ? "#90371a" : "#1d0c12b8";
+        g.beginPath();
+        g.moveTo(u, v);
+        g.lineTo(u + 3, v + rand(n + 2) * 1.6 - .8);
+        g.lineTo(u + 4 + rand(n + 3) * 6, v - .5);
+        g.stroke();
+      }
+      g.restore();
+      g.fillStyle = "#210e10";
+      g.strokeStyle = "#7b3119";
+      g.lineWidth = .65;
+      g.beginPath();
+      for (let i = 0; i < 13; i++) {
+        const a = i * TAU / 13, d = r * (.84 + .24 * rand(seed + i));
+        g.lineTo(.64 * Math.cos(a) * d, Math.sin(a) * d);
+      }
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.beginPath();
+      g.moveTo(-r * .3, -r * .8);
+      g.lineTo(0, -r * .16);
+      g.lineTo(-r * .24, r * .26);
+      g.stroke();
+      g.restore();
+    }
+    log(37, -5, Math.PI - .19, 51, 5.2, 31);
+    log(-36, -6.5, .23, 49, 6.1, 384);
+    log(14, 2, -2.82, 33, 4.1, 787);
+    for (let i = 0; i < 65; i++) {
+      const x = rand(i + 8) * 84 - 42, y = 4 + rand(i + 157) * 4;
+      g.fillStyle = ["#280f12", "#52211a", "#391015", "#e7410c", "#ff8e14"][i % 5];
+      g.beginPath();
+      g.ellipse(x, y, .7 + rand(i) * 2.2, .5 + rand(i + 74), rand(i + 89) - .5, 0, TAU);
+      g.fill();
+    }
+    // Une seule copie par pixel pour les quatre composantes RGBA.
+    const palette = new Uint32Array(colors.buffer);
+    const rgba = new Uint32Array(pixels.data.buffer);
+    return { canvas, ctx, pixels, tile, palette, rgba, back, wood, light: .85 };
+  }
+
+  // Les grandes volutes déplacent l'air chaud, les petits tourbillons étirent le bord
+  // des flammes. Chaque couche monte à sa propre vitesse, selon l'horloge de la carte.
+  function flames(h, t, power) {
+    const { ctx, pixels, tile, palette, rgba } = h;
+    const { width, height } = pixels;
+    const noise = (x, y) => {
+      const row = Math.floor(y), col = Math.floor(x);
+      const a = ((row & 255) << 8) | (col & 255);
+      const b = (a & 65280) | ((col + 1) & 255);
+      return mix(mix(tile[a], tile[b], x - col),
+        mix(tile[(a + 256) & 65535], tile[(b + 256) & 65535], x - col), y - row);
+    };
+    let energy = 0;
+    const wind = 6 * Math.sin(t * 2.4) + 3 * Math.sin(t * 5.1);
+    const rise = t * 90 % 256, drift = t * 46 % 256, fine = t * 167 % 256;
+    const step = 144 / width;
+    const draft = 1 + .58 * (power - 1);
+    for (let j = 0, out = 0; j < height; j++) {
+      const z = 1 - j / height;
+      const cooling = .94 * z / draft + .82 * smooth(.77, 1, z);
+      const y = j * step;
+      const flow = y * .52 + drift, eddy = y * .95 + rise, curl = y * 2.02 + fine;
+      const base = smooth(0, .145, z);
+      const sway = wind * z;
+      for (let i = 0; i < width; i++, out++) {
+        const x = (i - width / 2) * step;
+        const wave = noise(140 + x * .71, flow) * 13 + noise(108 + x * 1.57, eddy) * 6;
+        const u = x + sway + wave * (.4 + z) + noise(i * step * 3, curl) * 2.35;
+        const v = eddy + wave * .49;
+        const fuel = .735 - u * u * .000265 + .285 * noise(146 + u * 1.65, v)
+          + .18 * noise(127 + u * 3.19, flow * 2 + wave) + .075 * noise(320 + u * 6.3, curl);
+        const heat = Math.min(1, Math.max(0, (fuel - cooling) * 1.76));
+        energy += heat;
+        rgba[out] = palette[heat * (54 + 201 * base) | 0];
+      }
+    }
+    // La surface incandescente pilote aussi les reflets et l'éclairage de nuit.
+    h.light = clamp(.5 + 2.05 * energy / (width * height), .69, 1.09);
+    ctx.putImageData(pixels, 0, 0);
+  }
+
+  const fireFlick = () => hearth?.light ?? .85;
+  function drawFire(c, t, dt, power) {
+    const h = hearth ??= makeHearth();
+    flames(h, t, power);
+    const f = h.light;
+    c.save();
+    c.translate(HEARTH.x, HEARTH.y);
+    c.drawImage(h.back, -48, -75, 96, 84);
+    glow(c, 0, -20, 58, f * .72, "255, 82, 4", 1.1);
+    c.drawImage(h.canvas, -48, -75, 96, 84);
+    c.drawImage(h.wood, -48, -21, 96, 30);
+    c.globalCompositeOperation = "lighter";
+    c.globalAlpha = .28 * f;
+    c.drawImage(h.canvas, -34, -27, 55, 33);
+    c.globalAlpha = 1;
+    glow(c, 0, -9, 41, f * .28, FIRE, .38);
+    for (let i = 0; i < 13; i++) {
+      const heat = .5 + .5 * Math.sin(t * (2 + rand(i) * 3) + i * 4);
+      glow(c, -37 + rand(i + 80) * 74, 3 + rand(i + 43) * 4, 3 + 5 * heat, heat * .84, "255, 65, 4", .59);
     }
     c.restore();
-    // Les étincelles, de temps en temps (et en gerbe quand on s'approche ou qu'une bûche craque).
-    if (Math.random() < dt * 3 * power) puff("spark", x + (Math.random() - 0.5) * 50, y - 30, t, { n: 1, spread: 10, up: 90, r: 2.2, life: 1.4 });
+    if (Math.random() < dt * 2 * power) puff("ember", HEARTH.x + (Math.random() - .5) * 54, HEARTH.y - 14, t, { n: 1, spread: 7, up: 69, r: 1.85, life: 1 });
   }
-  // La lueur du feu, sur les pierres, le mur, le canapé, la mezzanine : elle respire avec les flammes.
-  const fireFlick = (t) => 0.82 + 0.1 * Math.sin(t * 7.3) * Math.sin(t * 3.1) + 0.08 * Math.sin(t * 13.7);
 
   // La vapeur : les tasses, la marmite, la fondue du comptoir, le canapé.
   const STEAMS = [[400, 650, 1], [840, 652, 1.3], [917, 660, 0.7], [969, 660, 0.7], [1402, 400, 0.5], [1490, 400, 0.5], [1302, 850, 0.45]];
@@ -2590,7 +2744,7 @@
           puff("heart", b.x / K, headOf(person, sc) - 20, t, { n: 1, spread: 16, up: 30, r: 9, life: 2.6 });
         }
         // Des braises qui montent du feu.
-        puff("spark", 1687, 420, t, { n: finale ? 7 : 4, spread: 60, up: 120, r: 3, life: 1.8 });
+        puff("ember", 1687, 420, t, { n: finale ? 7 : 4, spread: 60, up: 120, r: 3, life: 1.8 });
       } else if (bar % 2 === 0 && age > 12 && age < TUNE.lift) {
         // Entre deux refrains : on bavarde, deux par deux.
         const talkers = VEIL_GUESTS.filter((g) => g.now && g.couple >= 0 && g.role === "couple" && age > g.enter + STOMP + g.trip);
@@ -3095,7 +3249,7 @@
       c.globalAlpha = Math.min(1, a * n);
       c.drawImage(sprite, x - r, y - r * sy, r * 2, r * 2 * sy);
     };
-    const f = fireFlick(t);
+    const f = fireFlick();
     pool(fire, 1687, 390, 640 * f, 0.95);
     pool(fire, 1687, 700, 520 * f, 0.55, 0.6);
     pool(warm, 676, 800, 340, 0.8 * (0.9 + 0.1 * Math.sin(t * 9)), 0.8);
@@ -3149,9 +3303,11 @@
     const lampK = fx.lamp ? smooth(0, 0.15, t - fx.lampAt) : 1 - smooth(0, 0.15, t - fx.lampAt);
     glow(c, 1440, 300, 130, 0.36 * lampK, FLAME);
     // Le feu : sur la cheminée, le mur, le canapé, le plancher de la mezzanine.
-    const f = fireFlick(t);
-    glow(c, 1687, 395, 160 * f, 0.5 * f, FIRE, 0.9);
-    glow(c, 1604, 400, 420 * f, 0.13 * f, FIRE, 0.6);
+    const f = fireFlick();
+    glow(c, 1637, 404, 36, .22 * f, FIRE, 1.4);
+    glow(c, 1743, 404, 36, .22 * f, FIRE, 1.4);
+    glow(c, 1690, 397, 145 * f, .16 * f, FIRE, .9);
+    glow(c, 1604, 400, 420 * f, .11 * f, FIRE, .6);
     glow(c, 1687, 500, 260, 0.1 * f, FIRE, 0.4);
     // La bougie.
     glow(c, CANDLE.x, CANDLE.y + 20, 90, 0.22 * flick(9), FLAME);
