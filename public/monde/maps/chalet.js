@@ -1226,8 +1226,8 @@
   // Les joueurs : la profondeur de leurs pieds, leur boîte.
   function figureOf(p) {
     const b = p.body;
-    const x = b.x / K;
-    const y = b.y / K;
+    const x = (b.x + (p.offsetX || 0)) / K;
+    const y = (b.y + (p.offsetY || 0)) / K;
     const s = bodyScale(b);
     const half = HALF * s / K;
     // Assis, on est devant son siège (le fauteuil compris), les jambes qui pendent comme sur une chaise. Sur le canapé de la
@@ -1236,62 +1236,53 @@
     const y2 = seatOf(b) === sofa ? y + 22 * s / K : y + 10 * s / K;
     return { lane: depthLane(b), x1: x - half, x2: x + half, y1: y - (topOf(p) + 30) * s / K, y2 };
   }
-  // Les habitants : une scène de choses à dessiner, chacune avec sa profondeur et sa boîte.
+  // Un seul ordre de profondeur pour toute l'image, du fond vers l'avant.
+  // À profondeur égale, le meuble précède les habitants, puis viennent les joueurs.
   let scene = [];
-  const add = (lane, x1, y1, x2, y2, paint) => scene.push({ lane, x1, y1, x2, y2, paint });
-  // Dessiner une partie de la scène : chaque objet ne repasse que sur ce qui est derrière lui, et seulement là.
-  function paintItems(ctx, items, others = []) {
-    const list = items.slice().sort((a, b) => a.lane - b.lane);
-    for (const item of list) {
-      item.paint(ctx);
-      for (const cv of COVERS) {
-        if (cv.lane <= item.lane || !touches(cv, item)) continue;
-        // Pas devant quelqu'un qui est lui-même devant ce meuble et qui recouvre déjà cet habitant.
-        ctx.save();
-        clipTo(ctx, [coverBox(cv, item)]);
-        cv.paint(ctx);
-        ctx.restore();
-        // Ce qui est entre ce meuble et l'habitant (un autre habitant plus proche) repasse par-dessus.
-        for (const other of [...list, ...others]) {
-          if (other === item || other.lane <= item.lane || other.lane < cv.lane || !touches(other, item) || !touches(other, cv)) continue;
-          ctx.save();
-          clipTo(ctx, [item]);
-          other.paint(ctx);
-          ctx.restore();
-        }
-      }
-    }
-  }
-  // Les joueurs, du fond vers l'avant : après chacun, les objets entre lui et le suivant repassent devant ceux déjà dessinés.
-  let drawn = [];
+  let cursor = 0;
   let lastCrowd = [];
   let lastT = 0;
-  // Un habitant devant un joueur (plus près, et qui le touche) se dessine après les joueurs.
-  const inFront = (item, figures) => figures.some((f) => item.lane > f.lane && touches(item, f));
-  function peopleOrder(crowd) {
-    const sorted = crowd.map((person) => ({ person, figure: figureOf(person) }))
-      .sort((a, b) => a.figure.lane - b.figure.lane || a.person.body.y - b.person.body.y || (a.person.isMe ? 1 : 0) - (b.person.isMe ? 1 : 0));
-    drawn = sorted.map((entry) => entry.figure);
-    crowd.splice(0, crowd.length, ...sorted.map((entry) => entry.person));
-    return crowd;
+  const add = (lane, x1, y1, x2, y2, paint) => scene.push({ lane, x1, y1, x2, y2, paint });
+
+  function prepareScene(crowd) {
+    for (const person of crowd) scene.push({ ...figureOf(person), person });
+    scene.sort((a, b) => {
+      if (a.lane !== b.lane) return a.lane - b.lane;
+      if (!a.person || !b.person) return Number(!!a.person) - Number(!!b.person);
+      return a.person.body.y - b.person.body.y || Number(!!a.person.isMe) - Number(!!b.person.isMe);
+    });
+    cursor = 0;
   }
-  function afterPerson(ctx, order) {
-    const lane = drawn[order]?.lane;
-    if (lane === undefined) return;
-    const next = drawn[order + 1]?.lane ?? Infinity;
-    if (next <= lane) return;
-    const done = drawn.slice(0, order + 1);
-    const items = [...COVERS, ...scene.filter((item) => item.solid)].filter((item) => item.lane > lane && item.lane <= next && done.some((f) => f.lane < item.lane && touches(item, f)))
-      .sort((a, b) => a.lane - b.lane);
-    if (!items.length) return;
-    for (const item of items) {
-      for (const f of done) {
-        if (!(f.lane < item.lane && touches(item, f))) continue;
-        ctx.save();
-        clipTo(ctx, [coverBox(item, f)]);
-        item.paint(ctx);
-        ctx.restore();
-      }
+
+  function peopleOrder() {
+    return scene.filter(item => item.person).map(item => item.person);
+  }
+
+  // La salle contient déjà les meubles. Repeindre chaque détourage une seule fois
+  // sur la réunion des silhouettes derrière lui, même si plusieurs se chevauchent.
+  function coverBehind(ctx, cover) {
+    const boxes = [];
+    for (let i = 0; i < cursor - 1; i++) {
+      const item = scene[i];
+      if (item.cover || item.lane >= cover.lane || !touches(item, cover)) continue;
+      const box = coverBox(cover, item);
+      if (box.x2 > box.x1) boxes.push(box);
+    }
+    if (!boxes.length) return;
+    ctx.save();
+    clipTo(ctx, boxes);
+    cover.paint(ctx);
+    ctx.restore();
+  }
+
+  // app.js dessine chaque joueur avec sa tenue et ses effets. Lui laisser la main
+  // à sa place dans la scène, puis reprendre au premier élément qui le suit.
+  function paintUntilPlayer(ctx) {
+    while (cursor < scene.length) {
+      const item = scene[cursor++];
+      if (item.person) return;
+      if (item.cover) coverBehind(ctx, item);
+      else item.paint(ctx);
     }
   }
 
@@ -2903,7 +2894,7 @@
     const now = performance.now();
     people(crowd, t);
     placeServer(t, dt, gap);
-    scene = [];
+    scene = COVERS.slice();
     const n = deep();
     onImage(ctx, (c) => {
       // Le feu et sa lueur sur les pierres.
@@ -2926,8 +2917,7 @@
     });
     // Ce qui bouge sur le comptoir : posé dessus, devant le serveur quand il est derrière.
     for (const [x1, y1, x2, y2, paint] of COUNTER_ANIMS) {
-      const item = { lane: LANE.counter - 1.5, x1, y1, x2, y2, solid: true, paint: (c) => onImage(c, (g) => paint(g, t)) };
-      scene.push(item);
+      add(LANE.counter - 1.5, x1, y1, x2, y2, c => onImage(c, g => paint(g, t)));
     }
     setRecordSound();
     // Les habitants et les meubles qui passent devant eux.
@@ -2937,13 +2927,12 @@
     addVeilGuests(t, now, dt);
     // La bougie : elle est posée sur la table (devant qui est derrière elle).
     add(LANE.table + 0.5, CANDLE.x - 22, CANDLE.y - 10, CANDLE.x + 22, CANDLE.y + 70, (c) => onImage(c, (g) => drawCandle(g, t)));
-    scene.forEach((item) => { if (item.lane === LANE.table + 0.5) item.solid = true; });
     drinksOnTables(crowd, now);
     if (n > 0.02) castShadows(ctx, crowd, n);
-    // Les objets posés (solid) se dessinent toujours ici ; afterPerson les repasse devant qui est derrière eux.
-    const back = scene.filter((item) => item.solid || !inFront(item, drawn.length ? drawn : crowd.map(figureOf)));
-    paintItems(ctx, back);
-    onImage(ctx, (c) => drawPuffs(c, t, dt));
+    // Les cœurs et les flocons restent au premier plan quand un joueur change de profondeur.
+    scene.push({ lane: Infinity, paint: (c) => onImage(c, (g) => drawPuffs(g, t, dt)) });
+    prepareScene(crowd);
+    paintUntilPlayer(ctx);
   }
 
   // Assis à la table : le plat attend devant soi, sur la table, et revient en main le temps d'une bouchée (art.js).
@@ -2979,7 +2968,7 @@
       const x = mix(body.x + body.d * 16 * size, P(tx) - cx * size, k);
       const y = mix(body.y - 34 * size, P(ty) - below * size, k);
       const level = 1 - 0.9 * clamp((now - drink.at) / (drink.until - drink.at), 0, 1);
-      const item = { lane: LANE.table + 0.6, x1: tx - 50, y1: ty - 70, x2: tx + 50, y2: ty + 8, solid: true };
+      const item = { lane: LANE.table + 0.6, x1: tx - 50, y1: ty - 70, x2: tx + 50, y2: ty + 8 };
       item.paint = (c) => {
         c.save();
         c.translate(x, y);
@@ -3176,9 +3165,6 @@
   }
 
   function animateFront(ctx, t, crowd) {
-    // Les habitants devant un joueur : après lui.
-    const front = scene.filter((item) => !item.solid && inFront(item, drawn));
-    if (front.length) paintItems(ctx, front, drawn.map((f) => ({ ...f, paint: () => {} })));
     onImage(ctx, (c) => {
       drawHalos(c, t, deep());
       nightOver(c, t);
@@ -3411,7 +3397,7 @@
     walls: [P(22), P(1935)],
     keys: stairKeys,
     peopleOrder,
-    afterPerson,
+    afterPerson: paintUntilPlayer,
     depth: (y, body) => easedScale(body),
     bar: BAR,
     exits: [
