@@ -368,7 +368,7 @@
   const DEV = npc("dev", "Kafdev", { c: 10, e: 1, h: 1, p: persoOf(5) });
   const POET = npc("poete", "Le Poète", { c: 5, e: 2, h: 3, p: persoOf(3) });
   // L'habitué ne lâche jamais sa tasse.
-  REGULAR.drink = { i: "cafe", at: performance.now(), until: performance.now() + 1e10, ready: 0 };
+  const regularCup = REGULAR.drink = { i: "cafe", at: performance.now(), until: performance.now() + 1e10, ready: 0 };
 
   const LINES = window.WorldMaps.noel({
     barista: ["Un kafé ?", "On ne s'assoit pas sur le comptoir.", "La machine siffle. C'est normal.", "Le fraisier est frais. Presque.", "Les pourboires, c'est en Kafpoints.", "Le fondant coule. C'est fait exprès.", "Qui a laissé une tasse sur la scène ?", "Le lait mousse mieux le soir.", "Moka a encore dormi sur la caisse.", "Trois cappuccinos, deux noisette. Logique.", "Le cookie du jour est celui d'hier.", "Je connais ta commande avant toi.", "Le sucre est sur la table. Il l'a toujours été.", "Je ferme les yeux, j'entends le moulin.", "Personne ne vole les cuillères. Elles partent seules."],
@@ -479,7 +479,8 @@
   // Le trajet aller : [x, y, durée jusqu'au point suivant, saut ?].
   const POET_PATH = [[POET_SEAT[0], POET_SEAT[1], 0.6, true], [520, FLOOR_Y, 6, false], [1236, FLOOR_Y, 0.7, true], [1262, STAGE.y, 0.9, false], [1376, STAGE.y, 0.5, true], [POET_MIC[0], POET_MIC[1]]];
   const POET_TRIP = POET_PATH.slice(0, -1).reduce((sum, point) => sum + point[2], 0);
-  const POET_SHOW = 22;
+  const POET_READY = 2.2;
+  const POET_SHOW = POET_READY + 22;
   function along(points, time) {
     let left = time;
     for (let i = 0; i < points.length - 1; i += 1) {
@@ -935,7 +936,7 @@
     if (on && !who.drink?.round) {
       who.drink = { i: "pression", at: now, until: now + (PARTY.len - age) * 1000, ready: now + 500, round: true };
       who.tchin = now + 600;
-    } else if (!on && who.drink?.round) who.drink = null;
+    } else if (!on && who.drink?.round) who.drink = who === REGULAR ? regularCup : null;
   }
   function finale(who, age, now) {
     const G = window.WorldGestes?.LIST;
@@ -1226,16 +1227,37 @@
     },
     { x1: 278, y1: 494, x2: 288, y2: 512, pane: (c) => c.rect(278, 494, 10, 18), bars: [[283, 494, 283, 512]] },
   ];
-  // Un petit chat noir qui trottine sur le trottoir d'en face.
-  // Le chat noir qui passe dans la rue (faune.js), pattes sur (x, y).
-  function cat(c, x, y, d, t) {
-    window.Faune.cat(c, x, y, { t, walk: t * 12, size: 0.75, face: d, blink: (t * 0.3) % 1 < 0.05 ? 1 : 0 });
+  // Le chat s'arrête dans la vitre, face à Moka. Le trajet et les deux regards
+  // suivent la même horloge, même si on arrive en cours de scène.
+  function streetCat(c, age, origin, d, speed, t) {
+    const stop = d > 0 ? 221 : 251;
+    const since = age - Math.abs(stop - origin) / speed;
+    const pause = 2.25;
+    const focus = ease((since + .35) / .48) * ease((pause + .36 - since) / .55);
+    const step = since < 0 ? since : Math.max(0, since - pause);
+    const x = stop + d * speed * step;
+    if (x < STREET.x1 - 30 || x > STREET.x2 + 30) return;
+    if (focus > 0 && !partying(t)) {
+      moka.window = focus;
+      moka.meeting = since;
+    }
+    const slowBlink = ease((since - 1.14) / .18) * ease((1.62 - since) / .23);
+    c.save();
+    c.translate(x, STREET.y);
+    // Le chat qui vient de gauche se retourne vers la banquette.
+    if (d > 0) c.scale(Math.max(.43, Math.abs(1 - 2 * focus)), 1);
+    window.Faune.cat(c, 0, 0, {
+      t, walk: step === 0 ? null : step * 12, size: .75, face: focus > .5 ? -1 : d,
+      blink: slowBlink, look: [.5 + focus * .32, focus * .9],
+    });
+    c.restore();
   }
 
   // La rue derrière la vitrine : les passants, la nuit qui tombe, les fenêtres d'en face, le réverbère.
   function street(ctx, t, dt, now, dark) {
     const image = salle();
     const slot = Math.floor(t / STREET.slot);
+    moka.window = 0;
     ctx.save();
     ctx.scale(K, K);
     glass(ctx);
@@ -1246,12 +1268,14 @@
       const h = hash(`rue-${k}`);
       const d = h % 2 ? 1 : -1;
       const speed = 24 + (h >>> 3) % 14;
-      const x = d > 0 ? STREET.x1 - 20 + age * speed : STREET.x2 + 20 - age * speed;
-      if (age < 0 || x < STREET.x1 - 30 || x > STREET.x2 + 30) continue;
+      if (age < 0) continue;
+      const origin = d > 0 ? STREET.x1 - 20 : STREET.x2 + 20;
       if (h % 7 === 3) {
-        onImage(ctx, (c) => cat(c, x, STREET.y, d, t));
+        onImage(ctx, (c) => streetCat(c, age, origin, d, speed, t));
         continue;
       }
+      const x = origin + d * age * speed;
+      if (x < STREET.x1 - 30 || x > STREET.x2 + 30) continue;
       if (window.WorldSky?.asleep(`rue-${k}`, k * STREET.slot)) continue;
       const person = PASSERS[(h >>> 5) % PASSERS.length];
       pose(person, { moving: true, d, speed: speed * 4, dt });
@@ -2053,6 +2077,23 @@
       c.restore();
     }
   }
+  const recitalAge = () => poet.state === "show" && !partying(lastT) ? poet.since : Infinity;
+  function micReach() {
+    const age = recitalAge();
+    return ease((age - .14) / .32) * ease((.98 - age) / .32);
+  }
+  // Le micro pivote dans sa pince. On le déplace avant d'éclairer la scène.
+  function adjustMic(c) {
+    const reach = micReach(), image = salle();
+    if (!reach || !image) return;
+    const x = noel ? 1332 : 1326, y = noel ? 517 : 515;
+    c.save();
+    c.translate(x, y);
+    c.beginPath(); c.roundRect(-5, -41, 52, 45, 5); c.clip();
+    c.rotate(.15 * reach);
+    patch(c, image, x - 16, y - 51, 72, 60, -16, -51);
+    c.restore();
+  }
   // Les ondes qui partent du micro quand quelqu'un parle dedans.
   function micWaves(c, t) {
     const age = t - fx.speaker;
@@ -2177,32 +2218,40 @@
   // Le développeur, assis par terre sur la mezzanine, son portable posé devant lui : l'écran éclaire son visage
   // (rouge quand ça plante).
   const DEV_AT = [1196, MEZZ.y];
+  const bugAge = (t) => dev.state === "home" && !partying(t) ? Math.min(t >= fx.bug ? t - fx.bug : Infinity, t % 47) : Infinity;
   function drawDev(ctx, t, now) {
     const [x, y] = DEV_AT;
     pose(DEV, { moving: dev.moving, d: dev.d, speed: 140, sit: dev.state !== "walk" && !partying(lastT) });
     DEV.body.ground = dev.air ? null : {};
+    const age = bugAge(t);
+    const bug = age < 2.6;
+    const slump = ease((age - .45) / .94) * ease((2.55 - age) / .55);
+    const typing = dev.state === "home" && !partying(t) && t % 9 < .36;
+    DEV.anim.mimic = bug ? { lid: ease((age - .22) / .18) * ease((2.52 - age) / .22), fold: slump }
+      : typing ? { typing: Math.sin((t % 9) * Math.PI / .09) ** 2 } : null;
+    DEV.anim.gazeY = dev.state === "home" ? .7 : 0;
     drawPerson(ctx, DEV, dev.x, dev.y, SCALE, now);
-    const bug = t - fx.bug < 1.8 || (t % 47) < 1.5;
     onImage(ctx, (c) => {
       c.save();
       c.lineCap = "round";
       c.lineJoin = "round";
       c.strokeStyle = "#241a2c";
       c.lineWidth = 3.4;
+      const hinge = x + 67;
       c.beginPath();
       c.moveTo(x + 22, y - 2);
-      c.lineTo(x + 52, y - 2);
-      c.lineTo(x + 58, y - 30);
+      c.lineTo(hinge, y - 2);
+      c.lineTo(hinge + 6, y - 30);
       c.stroke();
       c.strokeStyle = bug ? "#ff6a6a" : "#9fe0ff";
       c.lineWidth = 1.4;
       c.beginPath();
-      c.moveTo(x + 50.5, y - 5);
-      c.lineTo(x + 55.5, y - 28);
+      c.moveTo(hinge - 1.5, y - 5);
+      c.lineTo(hinge + 3.5, y - 28);
       c.stroke();
       c.fillStyle = "#ff6fa8";
       c.beginPath();
-      c.arc(x + 58.5, y - 15, 2.2, 0, TAU);
+      c.arc(hinge + 6.5, y - 15, 2.2, 0, TAU);
       c.fill();
       c.globalCompositeOperation = "lighter";
       const flick = 0.85 + 0.15 * Math.sin(t * 13) * Math.sin(t * 3.7);
@@ -2213,13 +2262,34 @@
   function drawRegular(ctx, now) {
     pose(REGULAR, { moving: reg.moving, d: reg.d, speed: 140, sit: reg.state !== "walk" && !partying(lastT) });
     REGULAR.body.ground = reg.air ? null : {};
-    drawPerson(ctx, REGULAR, reg.x, reg.y, SCALE, now);
+    const age = toast ? lastT - toast.at : -1;
+    const lean = ease(age / .5) * ease((1.72 - age) / .52);
+    ctx.save();
+    ctx.translate(P(reg.x), P(reg.y));
+    ctx.rotate(-lean * .14);
+    ctx.scale(SCALE, SCALE);
+    Art.drawCharacter(ctx, REGULAR, 0, 0, now);
+    ctx.restore();
+    if (age > .84 && age < 1.44) Art.drawClink(ctx, P(reg.x - 49), P(reg.y - 56), (age - .84) / .6, "");
   }
   function drawPoet(ctx, now) {
     if (poet.state === "gone") return;
     pose(POET, { moving: poet.moving, d: poet.d, speed: 140, sit: (poet.state === "seat" || poet.state === "show") && !partying(lastT), dt: 0 });
     POET.body.ground = poet.air ? null : {};
-    drawPerson(ctx, POET, poet.x, poet.y, SCALE, now);
+    const age = recitalAge();
+    const reach = micReach();
+    const scan = ease((age - .75) / .34) * ease((1.62 - age) / .36);
+    const inhale = ease((age - 1.28) / .55) * ease((POET_READY - age) / .37);
+    POET.anim.gazeX = -1 + scan * 1.9;
+    POET.anim.gazeY = scan * .82;
+    POET.anim.focus = Math.max(scan, reach);
+    POET.anim.mimic = reach ? { mic: reach } : null;
+    ctx.save();
+    ctx.translate(P(poet.x - 1.5 * reach), P(poet.y - 5 * reach));
+    ctx.rotate(-.105 * reach);
+    ctx.scale(SCALE * (1 + .045 * inhale), SCALE * (1 + .095 * inhale + .17 * reach));
+    Art.drawCharacter(ctx, POET, 0, 0, now);
+    ctx.restore();
   }
   // La barista, derrière le comptoir : on la dessine, puis le devant du comptoir (et les tabourets) la cache.
   function drawBarista(ctx, now) {
@@ -2273,7 +2343,11 @@
     if (!image) return;
     onImage(ctx, (c) => {
       patch(c, image, 1100, 233, 410, 14);
-      for (const [x, w] of RAIL_POSTS) patch(c, image, x, 220, w, 102);
+      for (const [x, w] of RAIL_POSTS) {
+        // À Noël, la guirlande remplace les barreaux devant le portable.
+        if (noel && (x === 1166 || x === 1219)) continue;
+        patch(c, image, x, 220, w, 102);
+      }
     });
   }
 
@@ -2543,7 +2617,24 @@
   // Moka, le chat roulé en boule au bout de la banquette : il respire, sa queue bat, des « z » montent ; il lève
   // la tête quand on le dérange (poke).
   const CAT = { x: 192, y: 650 };
-  const moka = { poke: -9 };
+  const moka = { poke: -9, window: 0, meeting: 0, interest: 0, gaze: 0, sniffAt: -9 };
+  function temptMoka(crowd, t, dt, now) {
+    let snack = null;
+    for (const p of crowd) {
+      if (!p.body.sit || p.body.ground !== BENCH || p.body.x > P(363)) continue;
+      if (!served(p, now) || !pastryKinds.has(p.drink.i)) continue;
+      if (!snack || p.body.x < snack.body.x) snack = p;
+    }
+    const hungry = snack && !partying(t) && !moka.window;
+    const before = moka.interest;
+    moka.interest = clamp(before + dt * (hungry ? 3.6 : -1.6), 0, 1);
+    if (!hungry) return;
+    if (!before) moka.sniffAt = t;
+    // Le gâteau remonte quand le voisin en prend une bouchée.
+    const sip = Math.sin(Math.PI * clamp(Art.sipPhase(snack.drink, now), 0, 1));
+    const dy = (CAT.y - 27) - (snack.body.y / K - (topOf(snack) * SCALE / K) * (.36 + .29 * sip));
+    moka.gaze += (clamp(dy / 24, -.8, 1) - moka.gaze) * Math.min(1, dt * 10);
+  }
   // La bougie dans son pot, sur la table (pied du pot).
   const CANDLES = [[448, 609]];
   // La guirlande d'ampoules : au-dessus de la fenêtre, puis le long du mur (départ, arrivée, creux, ampoules).
@@ -2561,334 +2652,178 @@
   }, 2);
 
   // Moka, roulé en boule au bout de la banquette : un tigré roux à l'encre, comme l'illustration.
-  const MOKA = { ink: "#2a1424", fur: "#ee9a45", light: "#ffc67c", shade: "#c8682b", stripe: "#a9521c", cream: "#fde6c4", pink: "#ff9fb4" };
-  function mokaBody(c) {
-    c.beginPath();
-    c.moveTo(-15, 0);
-    c.bezierCurveTo(-24, -3, -22, -17, -10, -20);
-    c.bezierCurveTo(0, -25.5, 16, -24.5, 23, -16);
-    c.bezierCurveTo(29, -9, 27.5, -1, 19, 0);
-    c.closePath();
+  const MOKA = { ink: "#3d1921", stripe: "#a83c19", cream: "#fff1ca", pearl: "#fffbea" };
+  // Les formes fixes sont partagées entre les poses. Le dos, les pattes, la queue
+  // et la tête bougent séparément autour de leurs points d'appui sur le coussin.
+  const mokaPaths = new Map();
+  function furPath(c, shape, color, edge = 0, ink = MOKA.ink) {
+    if (!mokaPaths.has(shape)) mokaPaths.set(shape, new Path2D(shape));
+    const path = mokaPaths.get(shape);
+    if (color) { c.fillStyle = color; c.fill(path); }
+    if (edge) { c.lineWidth = edge; c.strokeStyle = ink; c.stroke(path); }
+    return path;
   }
-  // À Noël, Moka dort habillé : un bonnet de Père Noël posé de travers sur une oreille, la pointe qui retombe sur
-  // son dos avec son pompon (elle tressaute quand il se réveille), et un collier rouge et vert avec un grelot doré.
-  // Dessiné dans le repère de la tête.
-  function mokaNoel(c, t, awake) {
-    const K = MOKA;
-    const bob = awake * Math.sin(t * 14) * 1.2;
-    // Le collier, sous le menton : un ruban rayé rouge et vert, le grelot au milieu.
+  function mokaOval(c, x, y, rx, ry, fill, angle = 0) {
+    c.beginPath(); c.ellipse(x, y, rx, ry, angle, 0, TAU);
+    c.fillStyle = fill; c.fill();
+  }
+  function mokaShade(c, top, bottom, light, mid, dark) {
+    const g = c.createLinearGradient(-3, top, 2, bottom);
+    g.addColorStop(0, light); g.addColorStop(.52, mid); g.addColorStop(1, dark);
+    return g;
+  }
+  function mokaCoat(c, t, lift, breath) {
+    const { ink, cream } = MOKA;
     c.save();
-    c.beginPath();
-    c.moveTo(-9, 6.2);
-    c.quadraticCurveTo(0, 12, 9, 6.2);
-    c.lineWidth = 4.4;
-    c.strokeStyle = K.ink;
-    c.stroke();
-    c.lineWidth = 2.8;
-    c.strokeStyle = "#d8283a";
-    c.stroke();
-    c.setLineDash([2, 2.2]);
-    c.strokeStyle = "#2f9a4e";
-    c.stroke();
-    c.setLineDash([]);
-    const bell = c.createRadialGradient(-0.8, 9.2, 0.3, 0, 10, 2.8);
-    bell.addColorStop(0, "#fff3b0");
-    bell.addColorStop(0.5, "#f4c430");
-    bell.addColorStop(1, "#b07a12");
-    c.beginPath();
-    c.arc(0, 10.2, 2.5, 0, TAU);
-    c.fillStyle = bell;
-    c.fill();
-    c.lineWidth = 1;
-    c.strokeStyle = K.ink;
-    c.stroke();
-    c.beginPath();
-    c.moveTo(-1.4, 11);
-    c.lineTo(1.4, 11);
-    c.stroke();
+    c.scale(1, 1 + .038 * breath + .06 * lift);
+    const back = furPath(c, "M-19 -3 C-22 -13 -14 -26 2 -27 Q8 -29 15 -26 C25 -23 30 -14 27 -6 Q24 0 11 0 L-12 0 Z",
+      mokaShade(c, -28, 0, "#ffcb64", "#e77723", "#90351b"), 1.8);
+    c.save(); c.clip(back);
+    furPath(c, "M2 -29 Q6 -23 1 -18 Q4 -25 -3 -28 M9 -29 Q13 -22 6 -16 Q10 -22 5 -29 M17 -26 Q18 -20 11 -16 Q16 -22 13 -27 M24 -21 Q23 -17 17 -16 Q21 -19 20 -24", "#ac431d");
+    furPath(c, "M-5 -24 Q9 -31 20 -21 Q8 -27 -5 -24", "#ffe29e");
+    mokaOval(c, 12, -6.5, 12.5, 10.1, "#9a351c");
+    mokaOval(c, 13.5, -6.8, 12, 9.6, mokaShade(c, -18, -4, "#ffb23e", "#eb7621", "#b44519"));
+    furPath(c, "M26 -16 Q22 -11 16 -12 Q20 -15 20 -18 M26 -10 Q22 -7 18 -8 L27 -13", "#af4119");
+    c.restore(); c.restore();
+    // Le plastron se déplie quand il s'appuie sur les deux pattes pour se relever.
+    c.save(); c.translate(-9, -1); c.scale(1, .52 + .52 * lift);
+    furPath(c, "M-11 0 Q-16 -12 -6 -24 L11 -18 Q14 -6 8 0Z", "#d66320", 1.6);
+    furPath(c, "M-10 -18 Q2 -14 11 -20 Q13 -12 7 -6 L5 -8 L2 -2 L-2 -6 L-5 -4 Q-10 -10 -10 -18", mokaShade(c, -18, -3, "#be5826", "#ffcb88", cream));
     c.restore();
-    // Le bonnet : le cône rouge qui part du front, se couche sur l'oreille droite et retombe ; le revers en fourrure.
+    // La queue passe en arc devant le ventre. Seul le bout se soulève.
+    const tip = .55 * Math.sin(t * 1.52) + 2.2 * Math.max(0, Math.sin(t * 2.5)) ** 6 + lift * (1.3 + Math.sin(t * 6));
     c.save();
-    c.translate(0.5, -6.6);
-    c.scale(0.9, 0.9);
-    c.rotate(0.22);
-    const cone = () => {
-      c.beginPath();
-      c.moveTo(-10.5, 0.5);
-      c.bezierCurveTo(-9, -12, 3, -16.5, 12, -12);
-      c.quadraticCurveTo(17, -9.5, 19, -2 + bob);
-      c.quadraticCurveTo(14, -6.5, 10.2, -5.6);
-      c.quadraticCurveTo(10.8, -2, 10.5, 0.5);
-      c.closePath();
-    };
-    cone();
-    const red = c.createLinearGradient(-8, -14, 12, 2);
-    red.addColorStop(0, "#ff5a5f");
-    red.addColorStop(0.55, "#d8283a");
-    red.addColorStop(1, "#9c1426");
-    c.fillStyle = red;
-    c.fill();
-    c.save();
-    c.clip();
-    c.globalAlpha = 0.35;
-    c.fillStyle = "#ffd0d4";
-    c.beginPath();
-    c.ellipse(-3, -10, 6, 2, -0.35, 0, TAU);
-    c.fill();
+    c.translate(25, -8); c.rotate(.036 * tip); c.translate(-25, 8);
+    furPath(c, "M25 -12 C32 -2 17 4 2 2 C-6 2 -11 -1 -9 -5 C-7 -10 -1 -8 6 -8 Q20 -7 22 -13", mokaShade(c, -12, 3, "#ffc65e", "#f6922b", "#b0491b"), 1.75);
+    furPath(c, "M18 -9 Q22 -6 21 -2 Q19 0 17 0 Q18 -5 14 -8 M9 -8 Q13 -5 12 1 L8 1 Q10 -3 6 -8", "#b1431a");
+    furPath(c, "M2 -7 Q-7 -9 -8 -5 Q-10 0 0 .8 L4 -1 L2 -3 L5 -5Z", cream);
+    furPath(c, "M-7 -5 Q-5 -8 1 -6", null, .95, MOKA.pearl);
     c.restore();
-    c.lineWidth = 1.9;
-    c.strokeStyle = K.ink;
-    c.stroke();
-    // Le revers blanc, un peu bombé, qui couvre le haut du front.
-    c.beginPath();
-    c.moveTo(-12, 1.6);
-    c.bezierCurveTo(-11.5, -2.8, 11.5, -3.4, 12, 0.6);
-    c.bezierCurveTo(12.4, 4.2, -11.6, 5.2, -12, 1.6);
-    c.closePath();
-    c.fillStyle = "#fbf7f2";
-    c.fill();
-    c.lineWidth = 1.7;
-    c.stroke();
-    c.fillStyle = "rgba(170, 160, 190, .35)";
-    for (const x of [-7, -2, 3, 8]) {
-      c.beginPath();
-      c.arc(x, 1.6, 1.1, 0, TAU);
-      c.fill();
+    for (const [x, r] of [[-10.2, .08], [-18.4, -.16]]) {
+      c.save(); c.translate(x - lift, -1); c.rotate(r);
+      furPath(c, "M-5 0 C-5 -6 4 -6 5 -1 C6 3 -5 4 -5 0Z", mokaShade(c, -4, 3, "#fffbee", cream, "#de9860"), 1.25, ink);
+      furPath(c, "M-2 2 L-2 .5 M.5 2 L.5 .5", null, .65, "#b46a41");
+      c.restore();
     }
-    // Le pompon, au bout de la pointe.
-    c.beginPath();
-    c.arc(19.3, -1.2 + bob, 3.4, 0, TAU);
-    c.fillStyle = "#fbf7f2";
-    c.fill();
-    c.lineWidth = 1.6;
-    c.stroke();
-    c.fillStyle = "rgba(170, 160, 190, .4)";
-    c.beginPath();
-    c.arc(20.3, -0.2 + bob, 1.4, 0, TAU);
-    c.fill();
+  }
+
+  function mokaEye(c, side, open, gazeX, gazeY) {
+    c.save();
+    c.translate(side * 5.95, .18);
+    c.rotate(side * -.09);
+    if (open < .1) {
+      furPath(c, "M-3.5 -.2 Q-.5 3.1 3.6 -.4", null, 1.42);
+      mokaOval(c, -1, -1.65, 1.94, .46, "#ffe398b3", -.15);
+    } else {
+      c.scale(1, .16 + .84 * ease(open));
+      const eye = furPath(c, "M-4 0 C-4 -6.7 3.8 -6.8 4 0 C4 6.4 -4 5.9 -4 0Z",
+        mokaShade(c, -4, 4, "#0b393a", "#3aaa80", "#c5ff9b"), 1.3);
+      c.clip(eye);
+      mokaOval(c, gazeX, gazeY, 2.48, 3.87, "#20152b");
+      mokaOval(c, gazeX - 1.1, gazeY - 1.28, 1.3, 1.27, "#ffffff");
+      mokaOval(c, gazeX + 1.3, gazeY + 1.62, .59, .54, "#c8ffff");
+      mokaOval(c, -1.3, 3.42, 1.3, .46, "#ecffbf", .18);
+    }
     c.restore();
   }
+
+  function mokaNoel(c, wobble) {
+    c.save(); c.translate(.1, -10.6); c.rotate(.13);
+    const white = mokaShade(c, -3, 4, "#fffef3", "#fff4d8", "#e4ae94");
+    const red = mokaShade(c, -15, 2, "#ff6651", "#e01b31", "#810c2c");
+    c.save(); c.translate(6, -8); c.rotate(wobble);
+    furPath(c, "M-5 -4 Q10 -12 15 9 Q10 5 5 6 L-3 5Z", red, 1.5);
+    furPath(c, "M1 -4 Q10 -6 12 4 Q9 -2 1 -4", "#ff8b67");
+    c.translate(15, 9);
+    furPath(c, "M-4 0 Q-4 -4 0 -4 Q4 -4 4 0 Q5 3 2 3 Q0 5 -2 3 Q-5 3 -4 0", white, 1.3);
+    mokaOval(c, -1, -1.4, 1.7, 1.2, "#fff");
+    c.restore();
+    furPath(c, "M-12 0 Q-10 -15 8 -14 Q14 -13 14 -8 Q10 -12 10 .8Z", red, 1.45);
+    furPath(c, "M-9 -4 Q-7 -11 4 -12 Q-4 -10 -9 -4", "#ff9f75");
+    furPath(c, "M-13 0 Q-12 -4 -8 -3 Q-4 -5 0 -4 Q5 -5 8 -3.4 Q14 -4 13 1 Q13 4 9 3 Q5 4 0 3 Q-6 4 -8 3 Q-14 5 -13 0Z", white, 1.45);
+    furPath(c, "M6 -2 L7 -.25 L9 0 L7.5 1 L7.9 2.6 L6 1.8 L4.2 2.6 L4.6 .8 L3 0 L5 -.3Z", "#ffc548", .55, "#914617");
+    c.restore();
+  }
+
   function drawCat(c, t) {
     const age = t - moka.poke;
-    // Pendant la fête de minuit, Moka est debout… enfin, réveillé : il sautille sur les temps, se dandine, la queue
-    // bat la mesure et des notes s'envolent.
     const dancing = partying(t);
-    const beat = dancing ? (((t - party.at - PARTY.first) * PARTY.bpm) / 60) % 1 : 0;
-    const awake = dancing ? 1 : age >= 0 && age < 3 ? Math.min(1, age / 0.25, (3 - age) / 0.6) : 0;
-    const breath = 1 + Math.sin(t * 1.6) * 0.045 * (1 - awake);
-    const K = MOKA;
+    const beat = dancing ? (t - party.at - PARTY.first) * PARTY.bpm / 60 : 0;
+    const watch = dancing ? 0 : moka.window;
+    const snack = dancing ? 0 : ease(moka.interest) * (1 - watch);
+    const poke = dancing ? 0 : ease(age / .29) * ease((3.1 - age) / .86);
+    const awake = dancing ? 1 : Math.max(poke, snack, watch);
+    // Les oreilles se tournent d'abord, le cou suit avec un peu de retard.
+    const lift = ease((awake - .13) / .81);
+    const gaze = watch + snack;
+    const breathe = Math.sin(t * 1.94) * (1 - lift * .7);
+    const sniffAge = (t - moka.sniffAt) % 4.3;
+    const sniff = snack * (sniffAge > .28 && sniffAge < 1 ? Math.max(0, Math.sin((sniffAge - .28) * 17.45)) ** 2 : 0);
+    // Moka répond au clignement du chat noir, un peu après lui.
+    const blink = watch * ease((moka.meeting - 1.58) / .17) * ease((2.12 - moka.meeting) / .24);
+    const noelHat = noel;
+    const { ink, cream, stripe } = MOKA;
     c.save();
-    c.translate(CAT.x + 6, CAT.y - 1);
+    c.translate(CAT.x + 11, CAT.y);
+    c.scale(1.33, 1.33);
+    c.lineJoin = "round"; c.lineCap = "round";
+    mokaOval(c, 1, .9, 29, 3.8, "#48112254");
+    mokaOval(c, 1, .6, 24, 2.45, "#47122080");
     if (dancing) {
-      // Un petit bond à chaque temps, et il se dandine d'un côté puis de l'autre (une mesure sur deux temps).
-      c.translate(0, -Math.abs(Math.sin(beat * Math.PI)) * 7);
-      c.rotate(Math.sin((((t - party.at - PARTY.first) * PARTY.bpm) / 60) * Math.PI) * 0.09);
+      c.translate(0, -Math.abs(Math.sin(beat * Math.PI)) * 6);
+      c.rotate(Math.sin(beat * Math.PI) * .095);
     }
-    c.scale(1.3, 1.3);
-    c.lineJoin = "round";
-    c.lineCap = "round";
-    // L'ombre sur le cuir.
-    c.fillStyle = "rgba(60, 8, 20, .28)";
-    c.beginPath();
-    c.ellipse(3, 0.5, 30, 3.6, 0, 0, TAU);
-    c.fill();
-    // Le corps : il respire (le dos monte et descend, le ventre reste posé).
+    mokaCoat(c, t, lift, breathe);
+    // Le menton repose sur les pattes, puis le museau se tourne vers la vitre ou le goûter.
+    const stretch = watch * Math.max(0, 1 - Math.abs(moka.meeting - .22) / .36) ** 2;
+    const neck = lift * (8.3 + 3.5 * watch) + .42 * breathe + 1.45 * stretch;
+    const tilt = .145 - .21 * lift - .235 * watch - .18 * snack * moka.gaze;
     c.save();
-    c.scale(1, breath);
-    mokaBody(c);
-    c.fillStyle = K.fur;
-    c.fill();
-    c.save();
-    c.clip();
-    c.fillStyle = K.shade;
-    c.beginPath();
-    c.ellipse(5, 2, 32, 8.5, 0, 0, TAU);
-    c.fill();
-    c.globalAlpha = 0.75;
-    c.fillStyle = K.light;
-    c.beginPath();
-    c.ellipse(4, -21, 15, 3.6, -0.08, 0, TAU);
-    c.fill();
-    c.globalAlpha = 1;
-    // Les rayures du dos, qui suivent la courbe.
-    c.strokeStyle = K.stripe;
-    c.lineWidth = 2.6;
-    for (const [x, top] of [[-7, -20], [0, -23], [7, -24], [14, -22.5], [20, -19]]) {
-      c.beginPath();
-      c.moveTo(x, top);
-      c.quadraticCurveTo(x + 3.5, top + 4, x + 2, top + 8.5);
-      c.stroke();
+    c.translate(-10.6 + 2.1 * lift + 1.6 * snack + sniff, -13.1 - neck - .75 * sniff);
+    c.rotate(tilt);
+    if (noelHat && lift > .01) {
+      c.save(); c.globalAlpha *= lift;
+      furPath(c, "M-9 9 Q0 15 9 9", null, 4, ink);
+      furPath(c, "M-9 9 Q0 15 9 9", null, 2.5, "#23965c");
+      mokaOval(c, 0, 13, 3.2, 3.2, ink);
+      mokaOval(c, 0, 13, 2.35, 2.35, "#ffa625");
+      mokaOval(c, -.6, 12.35, 1.25, 1.05, "#fff49e");
+      c.restore();
     }
-    // La cuisse repliée.
-    c.strokeStyle = K.ink;
-    c.globalAlpha = 0.7;
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.arc(15, -6, 8.5, Math.PI * 1.02, Math.PI * 1.85);
-    c.stroke();
-    c.globalAlpha = 1;
-    c.restore();
-    c.strokeStyle = K.ink;
-    c.lineWidth = 2.3;
-    mokaBody(c);
-    c.stroke();
-    c.restore();
-    // La queue qui s'enroule devant, rayée, le bout plus foncé ; il bat (vite quand on l'a réveillé).
-    const flick = Math.sin(t * 1.2) * 1.6 + awake * Math.sin(t * 11) * 3.5;
-    const tail = () => {
-      c.beginPath();
-      c.moveTo(22, -3);
-      c.bezierCurveTo(29, 3, 12, 4.5, 0, 3);
-      c.quadraticCurveTo(-12, 1.5, -21, -2 + flick);
-    };
-    tail();
-    c.strokeStyle = K.ink;
-    c.lineWidth = 8;
-    c.stroke();
-    c.strokeStyle = K.fur;
-    c.lineWidth = 5.2;
-    c.stroke();
-    c.setLineDash([2.6, 4.2]);
-    c.strokeStyle = K.stripe;
-    c.stroke();
-    c.setLineDash([]);
-    c.fillStyle = K.stripe;
-    c.beginPath();
-    c.arc(-20.5, -2 + flick, 2.5, 0, TAU);
-    c.fill();
-    // Les pattes avant, sous le menton.
-    for (const [x, y] of [[-21, -2.6], [-13, -2]]) {
-      c.beginPath();
-      c.ellipse(x, y, 5, 3, 0, 0, TAU);
-      c.fillStyle = K.cream;
-      c.fill();
-      c.strokeStyle = K.ink;
-      c.lineWidth = 1.6;
-      c.stroke();
-      c.lineWidth = 1;
-      c.beginPath();
-      c.moveTo(x - 1.6, y + 0.4);
-      c.lineTo(x - 1.6, y + 2.6);
-      c.moveTo(x + 1.6, y + 0.4);
-      c.lineTo(x + 1.6, y + 2.6);
-      c.stroke();
-    }
-    // La tête, posée sur les pattes (relevée quand il se réveille).
-    c.save();
-    c.translate(-17, -11.5 - awake * 8);
-    c.rotate(-0.14 - awake * 0.06);
-    c.strokeStyle = K.ink;
     for (const side of [-1, 1]) {
-      c.beginPath();
-      c.moveTo(side * 9.6, -4);
-      c.quadraticCurveTo(side * 10.5, -12, side * 9.2, -16 - awake * 1.5);
-      c.quadraticCurveTo(side * 5, -12.5, side * 2.4, -8.6);
-      c.closePath();
-      c.fillStyle = K.fur;
-      c.fill();
-      c.lineWidth = 2;
-      c.stroke();
-      c.beginPath();
-      c.moveTo(side * 8.2, -6.5);
-      c.quadraticCurveTo(side * 8.8, -11, side * 8.4, -13 - awake * 1.2);
-      c.quadraticCurveTo(side * 6, -11, side * 4.6, -8.6);
-      c.closePath();
-      c.fillStyle = K.pink;
-      c.fill();
+      if (side > 0 && noelHat) continue;
+      const twitch = Math.max(0, Math.cos(t * 1.04 + side * 2)) ** 64;
+      c.save(); c.scale(side, 1); c.translate(8, -7);
+      c.rotate(.135 + .21 * twitch - .22 * ease(awake * 2.8));
+      furPath(c, "M-6 -2 Q2 -13 6 -12 Q9 -11 6 4Z", "#fe9a3e", 1.6);
+      furPath(c, "M-2 -2 Q2 -9 5 -9 L5 0Z", "#ad462b");
+      furPath(c, "M-.5 -2 Q2 -7 4 -7 L5 1Z", "#ff9f91");
+      furPath(c, "M0 0 L1 -4 L3 -2 L4 -3 L5 2Z", cream);
+      c.restore();
     }
-    // Le crâne et ses joues ébouriffées.
-    const head = () => {
-      c.beginPath();
-      c.moveTo(-11, -1);
-      c.bezierCurveTo(-12, -9, -6, -11.5, 0, -11.5);
-      c.bezierCurveTo(6, -11.5, 12, -9, 11, -1);
-      c.lineTo(13.4, 2);
-      c.lineTo(10.4, 3.2);
-      c.lineTo(12, 5.6);
-      c.bezierCurveTo(7, 9.5, -7, 9.5, -12, 5.6);
-      c.lineTo(-10.4, 3.2);
-      c.lineTo(-13.4, 2);
-      c.closePath();
-    };
-    head();
-    c.fillStyle = K.fur;
-    c.fill();
-    c.save();
-    c.clip();
-    c.fillStyle = K.light;
-    c.globalAlpha = 0.7;
-    c.beginPath();
-    c.ellipse(-2, -9.5, 7, 2.4, -0.1, 0, TAU);
-    c.fill();
-    c.globalAlpha = 1;
-    c.fillStyle = K.cream;
-    c.beginPath();
-    c.ellipse(0, 4.4, 5.4, 3.6, 0, 0, TAU);
-    c.fill();
+    const head = furPath(c, "M-14 -2 C-12 -16 10 -17 13 -4 L15 -1 L13.8 -.8 L16 2 L14.3 2 Q14 6 10 8 Q0 14 -11 8 L-15 5 L-13.6 4.6 L-16 2 L-14 1 L-15 -.6 Z",
+      mokaShade(c, -13, 10, "#ffd071", "#ff9336", "#d65820"), 1.7);
+    c.save(); c.clip(head);
+    furPath(c, "M-8 -13 Q-5 -12 -3 -6 Q-8 -8 -9 -12 M-2 -14 Q-2 -7 1 -5 Q3 -10 2 -14 M6 -14 L4 -6 Q8 -7 10 -13", stripe);
+    furPath(c, "M-14 -3 L-9 -.5 L-15 -.5 M-16 1 L-10 3 L-15 4 M14 -3 L10 0 L15 -.5 M15 1 L11 2 L15 4", "#bc491e");
+    furPath(c, "M-13 6 Q-7 7 -3 3 Q1 -1 4 3 Q8 6 15 4 L12 12 L-10 13Z",
+      mokaShade(c, 2, 11, "#fffbe9", cream, "#f5b572"));
     c.restore();
-    head();
-    c.lineWidth = 2.1;
-    c.stroke();
-    // Le « M » du tigré sur le front.
-    c.strokeStyle = K.stripe;
-    c.lineWidth = 1.7;
-    for (const [x0, x1] of [[-3.4, -2.4], [0, 0], [3.4, 2.4]]) {
-      c.beginPath();
-      c.moveTo(x0, -10.5);
-      c.lineTo(x1, -6.6);
-      c.stroke();
-    }
-    // Les yeux : deux traits fermés quand il dort, des yeux verts en amande quand on le réveille.
-    c.strokeStyle = K.ink;
-    if (awake > 0.5) {
-      for (const side of [-1, 1]) {
-        c.beginPath();
-        c.ellipse(side * 4.8, -1.2, 2.5, 2.9, 0, 0, TAU);
-        c.fillStyle = "#a8e06a";
-        c.fill();
-        c.lineWidth = 1.3;
-        c.stroke();
-        c.fillStyle = K.ink;
-        c.beginPath();
-        c.ellipse(side * 4.8, -1.2, 0.85, 2.4, 0, 0, TAU);
-        c.fill();
-        c.fillStyle = "#fff";
-        c.fillRect(side * 4.8 + 0.4, -2.8, 1, 1);
-      }
-    } else {
-      c.lineWidth = 1.2;
-      for (const side of [-1, 1]) {
-        c.beginPath();
-        c.arc(side * 4.8, -2.2, 2.7, 0.2 * Math.PI, 0.8 * Math.PI);
-        c.stroke();
-        c.beginPath();
-        c.moveTo(side * 4.8 + side * 2.6, -0.8);
-        c.lineTo(side * 4.8 + side * 3.8, -0.2);
-        c.stroke();
-      }
-    }
-    // Les joues roses, la truffe, la bouche en « w ».
-    c.fillStyle = "rgba(255, 140, 160, .45)";
+    c.save();
+    c.translate(gaze * 1.45, -1.45 * watch - .8 * snack * moka.gaze);
     for (const side of [-1, 1]) {
-      c.beginPath();
-      c.ellipse(side * 7.4, 2.4, 2.4, 1.5, 0, 0, TAU);
-      c.fill();
+      const open = side > 0 ? awake : Math.max(poke, watch, dancing ? 1 : 0);
+      mokaEye(c, side, open * (1 - blink), .86 * gaze, -watch - snack * moka.gaze);
+      mokaOval(c, side * 8.6, 4.1, 2.4, 1.2, "#f47169a1", -.12 * side);
+      c.save(); c.scale(side, 1);
+      furPath(c, "M9 4 Q14 2 17 2 M9.6 5.3 L16 6.1", null, .68, "#63222d");
+      c.restore();
     }
-    c.fillStyle = K.pink;
-    c.beginPath();
-    c.moveTo(-1.8, 1.4);
-    c.lineTo(1.8, 1.4);
-    c.lineTo(0, 3.2);
-    c.closePath();
-    c.fill();
-    c.lineWidth = 0.9;
-    c.stroke();
-    c.lineWidth = 1;
-    c.beginPath();
-    c.arc(-1.2, 3.6, 1.2, 0, Math.PI);
-    c.arc(1.2, 3.6, 1.2, 0, Math.PI);
-    c.stroke();
-    if (wantNoel()) mokaNoel(c, t, awake);
+    c.translate(.35 + .55 * sniff, .3 - .5 * sniff);
+    furPath(c, "M-1.6 3 Q0 2 1.6 3 Q1.8 3.6 0 4.55 Q-1.8 3.6 -1.6 3Z", "#ed796c", .85);
+    furPath(c, "M-2.85 5.35 Q-1.3 7 0 4.55 Q1.35 7 2.85 5.35", null, 1);
+    c.restore();
+    if (noelHat) mokaNoel(c, .12 * Math.sin(t * 3.9) * awake - tilt * .32);
     c.restore();
     c.restore();
     // Ses notes de musique, pendant la fête.
@@ -2915,7 +2850,7 @@
         const p = (t * 0.28 + k * 0.5) % 1;
         c.globalAlpha = Math.sin(p * Math.PI) * 0.9;
         const s = 0.6 + p * 0.6;
-        c.drawImage(zGlyph, CAT.x - 18 + p * 10 + Math.sin(t * 2 + k) * 3, CAT.y - 40 - p * 34, 14 * s, 16 * s);
+        c.drawImage(zGlyph, CAT.x - 12 + p * 10 + Math.sin(t * 2 + k) * 3, CAT.y - 49 - p * 27, 14 * s, 16 * s);
       }
       c.globalAlpha = 1;
     }
@@ -3061,6 +2996,131 @@
     Art.drawDrink(g, id, 11.5, 21, 1);
   }, 2);
 
+  // La mousse et les miettes suivent la bouche, y compris quand on se retourne.
+  const pastryKinds = new Map([
+    ["croissant", ["#ffd16a", "#d78029", 2.2]], ["cookie", ["#d18a45", "#43202a", 1.15]],
+    ["muffin", ["#f3bf85", "#864424", 1]], ["fraisier", ["#fff1c1", "#e74161", 1.3]],
+    ["fondant", ["#73331f", "#3c1820", .85]], ["pain-epice", ["#ac5529", "#ffe4af", 1.5]],
+    ["buche", ["#623226", "#f7d8ac", 1.2]], ["etoile-cannelle", ["#e79844", "#fff4d9", 1.8]],
+  ]);
+  const served = (p, now) => p.drink && !p.drink.carry && now >= (p.drink.ready || 0) && now < p.drink.until;
+  const crumbs = [];
+  const lastBite = new WeakMap();
+  let worldFromCanvas;
+  function afterSip(c, x, y, width, drink, now, color) {
+    const elapsed = now - drink.at;
+    if (drink.carry || !(elapsed >= 7650) || now >= drink.until) return;
+    // La bouche touche la tasse à mi-gorgée (7,65 s sur un cycle de 9 s).
+    const sinceFirst = (elapsed - 7650) / 1000;
+    const age = sinceFirst % 9, bite = Math.floor(sinceFirst / 9);
+    if (pastryKinds.has(drink.i)) {
+      if (age > .22 || !worldFromCanvas) return;
+      if (lastBite.get(drink) === bite || crumbs.length >= 96) return;
+      lastBite.set(drink, bite);
+      const m = worldFromCanvas.multiply(c.getTransform());
+      const mx = (m.a * x + m.c * y + m.e) / K, my = (m.b * x + m.d * y + m.f) / K;
+      const [light, dark, flake] = pastryKinds.get(drink.i);
+      for (let i = 0; i < 4; i++) {
+        const vx = (Math.random() - .5) * 76;
+        const crosses = (left, right, y) => {
+          if (y <= my) return false;
+          const x = mx + vx * Math.sqrt((y - my) / 430);
+          return x > left && x < right;
+        };
+        const floor = crosses(MEZZ.x1, MEZZ.x2, MEZZ.y) ? MEZZ.y
+          : crosses(380, 484, 615) ? 615 : crosses(COUNTER.x1, COUNTER.x2, COUNTER.top) ? COUNTER.top : FLOOR_Y;
+        crumbs.push({ x: mx, y: my, floor, vx, at: lastT + i * .035,
+          color: i % 2 ? dark : light, size: 1.25 + Math.random() * .8, flake });
+      }
+      return;
+    }
+    // Une gorgée sur trois. La serviette emporte la mousse de gauche à droite.
+    if (bite % 3 !== 0 || age > 3.1) return;
+    const wipe = ease((age - 2.28) / .56);
+    const lift = ease((age - 2.05) / .26) * ease((3.1 - age) / .3);
+    const size = width / 36;
+    c.save();
+    c.translate(x, y - .5);
+    c.scale(size, size);
+    c.globalAlpha *= ease(age / .26);
+    for (const [dx, dy, r] of [[-5, .2, 1.2], [-3, -.4, 1.9], [-.8, -.6, 1.7], [1.7, -.5, 2], [4, .1, 1.5], [6, -.8, .7]]) {
+      const radius = r * ease((dx + 10 - wipe * 20) / 3);
+      if (!radius) continue;
+      c.beginPath(); c.arc(dx, dy, radius, 0, TAU);
+      c.fillStyle = "#fff9e6"; c.fill();
+      c.strokeStyle = "#a871504f"; c.lineWidth = .55; c.stroke();
+    }
+    if (lift > 0) {
+      c.globalAlpha *= lift;
+      c.translate(-7 + 14 * wipe, 2 + 8 * (1 - lift)); c.rotate(-.27 + .48 * wipe);
+      c.fillStyle = "#fff2dd"; c.strokeStyle = "#674432"; c.lineWidth = .95;
+      c.beginPath(); c.roundRect(-3.6, -4.5, 7.2, 9.5, 1.4); c.fill(); c.stroke();
+      c.fillStyle = "#c4533a"; c.fillRect(-3.2, 2, 6.4, 1);
+      c.fillStyle = color || "#ffcc88"; c.strokeStyle = "#30162b"; c.lineWidth = 1.3;
+      c.beginPath(); c.ellipse(-1.9, 4.5, 3.5, 2.65, .25, 0, TAU);
+      c.fill(); c.stroke();
+    }
+    c.restore();
+  }
+  function drawCrumbs(c, t) {
+    for (let i = crumbs.length - 1; i >= 0; i--) {
+      const p = crumbs[i], age = t - p.at;
+      if (age > 2.3 || age < -.2) { crumbs.splice(i, 1); continue; }
+      if (age < 0) continue;
+      const fall = Math.sqrt(Math.max(0, p.floor - p.y) / 430);
+      const dt = Math.min(fall, age), bounce = clamp((age - fall) / .18, 0, 1);
+      const y = p.y + 430 * dt * dt - Math.sin(Math.PI * bounce) * 3 / p.flake;
+      const x = p.x + p.vx * (dt + .05 * bounce) + 2 * p.flake * Math.sin(14 * dt);
+      c.save();
+      c.globalAlpha *= ease((2.3 - age) / .55);
+      c.translate(x, y); c.rotate(dt * p.vx * .35 + bounce * 1.4);
+      c.beginPath(); c.ellipse(0, 0, p.size * p.flake, p.size * .82, 0, 0, TAU);
+      c.fillStyle = p.color; c.fill(); c.lineWidth = .65; c.strokeStyle = "#452024aa"; c.stroke();
+      c.restore();
+    }
+  }
+
+  // Un salut par installation. À Noël, le sapin prend la place du tabouret libre.
+  let toast = null;
+  function refreshments(ctx, crowd, t, now) {
+    REGULAR.anim.focus = REGULAR.anim.gazeY = 0;
+    let neighbor = null;
+    worldFromCanvas = null;
+    for (const person of crowd) {
+      if (!served(person, now)) continue;
+      const { body, drink } = person;
+      if (pastryKinds.has(drink.i) || drink.i.startsWith("cappu-")) {
+        person.anim.afterSip = afterSip;
+        if (pastryKinds.has(drink.i) && now - drink.at >= 7650 && (now - drink.at - 7650) % 9000 < 250) worldFromCanvas ??= ctx.getTransform().inverse();
+      }
+      const beside = body.sit && body.ground === STOOL;
+      const atBar = noel && body.ground === FLOOR && Math.abs(body.x / K - reg.x) < 70 && Math.abs(body.vx) < 8;
+      if ((beside || atBar) && !Art.isFood(drink.i) && !(person.anim.asleep > .5)) neighbor ??= person;
+    }
+    if (!neighbor || reg.state !== "home" || reg.sleep || partying(t)) {
+      toast = null;
+      return;
+    }
+    if (toast?.person !== neighbor || toast.drink !== neighbor.drink) {
+      toast = { person: neighbor, drink: neighbor.drink, at: t, rang: false };
+    }
+    const age = t - toast.at;
+    if (age < .4 || age > 1.65) return;
+    if (!toast.raised) {
+      toast.raised = true;
+      REGULAR.tchin = now;
+      if (!neighbor.tchin || now - neighbor.tchin > 900) neighbor.tchin = now + 110;
+    }
+    if (!toast.rang && age > .84) {
+      toast.rang = true;
+      sfx("clink", reg.x, reg.y - 60, .35);
+    }
+    const glance = ease((age - .4) / .28) * ease((1.65 - age) / .48);
+    REGULAR.anim.gazeX = -1;
+    REGULAR.anim.gazeY = noel ? glance : 0;
+    REGULAR.anim.focus = glance;
+  }
+
   // ---------- La vie à chaque image ----------
 
   let lastT = 0;
@@ -3080,7 +3140,7 @@
           barista.orderAt = t;
           barista.orderFor = person.name || "";
           // Une pâtisserie : elle file à la vitrine, la pâtisserie saute sur une assiette.
-          barista.orderCase = PASTRIES.includes(drink.i);
+          barista.orderCase = pastryKinds.has(drink.i);
           const seed = `${person.id}-${drink.at}`;
           if (barista.orderCase) {
             fx.pastry = t;
@@ -3127,9 +3187,9 @@
     POET.anim.turn += (poet.d - POET.anim.turn) * Math.min(1, dt * 8);
     POET.anim.breath += dt;
     if (poet.state === "show") {
-      const line = Math.floor(poet.since / 4.4);
+      const line = Math.floor((poet.since - POET_READY) / 4.4);
       const key = `${poet.lap}-${line}`;
-      if (key !== lastShow && line < poet.poem.length) {
+      if (line >= 0 && key !== lastShow && line < poet.poem.length) {
         lastShow = key;
         if (!firstFrame) {
           npcSay("poet", poet.poem[line], t, 4);
@@ -3173,7 +3233,11 @@
       if (!talking && !resting(who) && (who !== "poet" || poet.state === "seat")) npcSay(who, deal(LINES[who], who === "regular" ? Math.floor(chat / 6) * 2 + (chat % 6 === 3 ? 1 : 0) : Math.floor(chat / 6)), t);
     }
     // Le développeur tape par petites rafales.
-    if (Math.floor(t / 9) !== Math.floor((t - dt) / 9) && !firstFrame) for (let i = 0; i < 3; i += 1) setTimeout(() => sfx("key", 320, 640, 0.12), i * 90);
+    if (!firstFrame && dev.state === "home" && !partying(t)) {
+      const age = bugAge(t);
+      if (age >= 1.36 && age - dt < 1.36) sfx("key", DEV_AT[0] + 30, DEV_AT[1], .23);
+      if (age >= 2.6 && t % 9 < .27 && Math.floor((t % 9) / .09) !== Math.floor(((t % 9) - dt) / .09)) sfx("key", DEV_AT[0] + 30, DEV_AT[1], .12);
+    }
     // Qui tient le micro : ses nouvelles bulles font battre le haut-parleur et réagir la salle.
     if (stage) {
       const person = crowd.find((p) => p.id === stage.id);
@@ -3528,9 +3592,12 @@
     watch(crowd, t);
     door(crowd, t);
     street(ctx, t, dt, now, dark);
+    temptMoka(crowd, t, dt, now);
+    refreshments(ctx, crowd, t, now);
     fireworks(ctx, t);
     const performer = stage ? stage.name : poet.state === "show" ? POET.name : null;
     onImage(ctx, (c) => {
+      adjustMic(c);
       fan(c, t);
       lamps(c, t, dark);
       glows(c, t, dark);
@@ -3570,7 +3637,9 @@
 
   // Devant les personnages : ce qui doit les cacher, les bulles, les flèches au-dessus de ma tête.
   function animateFront(ctx, t, crowd) {
+    for (const p of crowd) if (p.anim.afterSip === afterSip) p.anim.afterSip = null;
     benchFront(ctx, crowd);
+    if (crumbs.length) onImage(ctx, (c) => drawCrumbs(c, t));
     railFront(ctx);
     lampsFront(ctx, crowd, t, night());
     // Pendant la fête de minuit, la salle s'allume : la nuit pèse bien moins.
@@ -3627,6 +3696,10 @@
   function leave() {
     bits.length = 0;
     hops.length = 0;
+    crumbs.length = 0;
+    toast = null;
+    moka.interest = moka.gaze = 0;
+    moka.poke = -9;
     stage = null;
     firstFrame = true;
     present.clear();

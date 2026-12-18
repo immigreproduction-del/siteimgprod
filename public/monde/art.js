@@ -3182,6 +3182,7 @@
     } else {
       const blink = performance.now() < anim.blinkUntil;
       drawFace(ctx, cx, cy, BODY_W, BODY_H, look || { c: 0, e: 0, h: 0 }, emote, turn, blink, time, anim);
+      if (drink) anim.afterSip?.(ctx, lay.mouthX, lay.mouthY, BODY_W, drink, now, color);
       // Les deux bretelles sur les épaules, de face ; le cou sous la bouche.
       if (packed) for (const side of [-1, 1]) {
         const x = cx + side * BODY_W * rig.strapX + look1 * 0.4;

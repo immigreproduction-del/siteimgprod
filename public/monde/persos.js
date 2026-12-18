@@ -360,6 +360,8 @@
   }
 
   function hat(ctx0, s, A, t) {
+    // Dernière passe de la tête, dans le repère du visage, même sans chapeau.
+    if (!s.back && s.drink) s.afterSip?.(ctx0, A.mouth[0], A.mouth[1], A.w, s.drink, t * 1000, window.WorldArt.COLORS[s.look.c]?.body);
     const look = s.look;
     const h = look?.h | 0;
     if (!h || h === 12 || h === 13) return;
@@ -972,6 +974,8 @@
       }
       if (waving(s)) A[1] = saluting(s) ? { a: mix(0.4, 2.25, saluting(s)), e: 1.65 * saluting(s) } : { a: 1.35, e: 0.45 + 0.3 * wag(s) };
 
+      const extend = s.mimic?.mic || 0;
+      if (extend) A[1] = { a: mix(A[1].a, 2.25, extend), e: mix(A[1].e, .17, extend) };
       const legs = L.map((l, i) => chain(i ? 2.4 : -2.4, 0, l.a, 6.6, l.a - l.k, 6.6));
       if (hipY === null) hipY = -Math.max(legs[0][2][1], legs[1][2][1]) - 2.4;
       ctx.save(); ctx.translate(hipX, hipY);
@@ -1006,7 +1010,7 @@
       ctx.restore();
       // Sous le menton, par-dessus le bas de la tête : la tête et le torse sont deux formes, la gorge est entre les deux.
       gear().neck(ctx, s, { x: 2, y: -17.6, w: 10, f: 6.4, sag: 1.6, u: 0.85, clip: (c) => { oval(c, 0, -8.5, 7.6, 10); c.ellipse(2, -26, 10.6, 9.6, 0, 0, TAU); } });
-      const na = chain(1.8, -13.5, A[1].a, 5.6, A[1].a + A[1].e, 5.2);
+      const na = chain(1.8, -13.5, A[1].a, 5.6 + 3.4 * extend, A[1].a + A[1].e, 5.2 + 3.4 * extend);
       tube(ctx, na, 3.8, sleeve(s, col));
       gripAt(ctx, na[2]);
       if (s.drink) cup(ctx, s, na[2][0], na[2][1] + 0.4, -s.sip * 0.9 - lean);
@@ -1294,10 +1298,20 @@
       if (s.pose === "sleep") { head = 0.26; lean = 0.07; ant = 0.6; A = [{ a: -0.05, e: 0.1 }, { a: 0.05, e: 0.12 }]; }
       if (s.drink) { A[1] = { a: mix(0.45 + s.sip * 0.75, 2.0, s.cheer), e: mix(1.7 + s.sip * 0.6, 0.1, s.cheer) }; if (s.sip > 0.3) face = "glug"; }
       if (waving(s)) A[1] = saluting(s) ? { a: mix(0.4, 2.3, saluting(s)), e: 1.6 * saluting(s) } : { a: 1.5, e: 0.8 + 0.4 * wag(s) };
+      // Le robot peut se replier au-dessus de sa roue, puis redresser son écran.
+      if (sit && s.mimic?.typing) A[1].a -= .26 * s.mimic.typing;
+      const fold = sit ? s.mimic?.fold : 0;
+      if (fold) {
+        lean = .87 * fold;
+        head += .64 * fold;
+        susp += 6 * fold;
+        ant += .45 * fold;
+        A[1] = { a: mix(A[1].a, -.6, fold), e: mix(A[1].e, .75, fold) };
+      }
       const hub = sit ? [7, -SEAT + 3.5] : [0, -6.5], R = sit ? 5 : 6.5;
       if (dust > 0) for (let k = 0; k < 3; k++) { const u = (t * 1.6 + k / 3) % 1; spot(ctx, -6 - u * 14, -1.5 - u * 4, 1.6 + u * 2.4, 1.3 + u * 2, `rgba(200,190,230,${0.35 * (1 - u) * dust})`); }
       ctx.save();
-      if (!sit) { ctx.translate(...hub); ctx.rotate(lean); ctx.translate(-hub[0], -hub[1]); }
+      if (!sit || fold) { ctx.translate(...hub); ctx.rotate(lean); ctx.translate(-hub[0], -hub[1]); }
       ctx.translate(0, (sit ? 1 : 0) + susp);
       const far = chain(-6, -27.5, A[0].a, 6, A[0].a + A[0].e, 5.5);
       tube(ctx, far, 2.4, tint(metal, -0.3)); claw(ctx, ...far[2], A[0].a + A[0].e);
@@ -1318,7 +1332,7 @@
       ctx.beginPath(); ctx.arc(0, 0, R - 0.6, Math.PI * 1.1, Math.PI * 1.5); ctx.lineWidth = 0.8; ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.stroke();
       ctx.restore();
       ctx.save();
-      if (!sit) { ctx.translate(...hub); ctx.rotate(lean); ctx.translate(-hub[0], -hub[1]); }
+      if (!sit || fold) { ctx.translate(...hub); ctx.rotate(lean); ctx.translate(-hub[0], -hub[1]); }
       ctx.translate(0, (sit ? 1 : 0) + susp);
       parts().tail(ctx, s, { x: -9, y: -21, a: -1.75 }, col);
       // fourche et amorti
@@ -1628,7 +1642,7 @@
       em: g.emote, ges: g.gesture || null, look: lookOf(look), hatSnow: anim.hatSnow,
       // La danse choisie (les nouvelles ont leurs bras communs, art.js CHOREO) et où en est le geste (le salut).
       dn: look.dn | 0, gp: window.WorldArt?.gestureProgress?.(person, now) || 0,
-      drink: g.drink, mug: g.mug, sip: g.sip, cheer: g.cheer, level: 1,
+      drink: g.drink, mug: g.mug, sip: g.sip, cheer: g.cheer, level: 1, afterSip: anim.afterSip,
       open: talking ? Math.abs(Math.sin(t * 11)) : 0,
       sleep: (anim.asleep || 0) > 0.5,
       mimic: anim.mimic,

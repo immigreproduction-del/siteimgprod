@@ -924,17 +924,19 @@
     const key = `${spot.id}-${person.id}`;
     switch (spot.id) {
       case "phono":
+        // Les autres joueurs sont aussi animés ici. Seul l'auteur envoie la commande.
+        if (!person.isMe) return;
         if (songOn(t)) {
-          if (person.isMe) say(key, x, head, "Chut. C'est la veillée.", t, { dur: 2 });
+          say(key, x, head, "Chut. C'est la veillée.", t, { dur: 2 });
           return;
         }
         // Entre 00 h 30 et 00 h 35 : la veillée, pour tout le chalet (hors ligne : pour moi seul).
         if (hourNow() >= VEILLEE.from && hourNow() < VEILLEE.until) {
-          if (person.isMe && !Maps.share?.("veillee", { on: 1 }, true)) startVeillee(t, t);
+          if (!Maps.share?.("veillee", { on: 1 }, true)) startVeillee(t, t);
           sfx("pop", DISC.x, 700, 0.5);
           return;
         }
-        nextRecord(person, t);
+        nextRecord(t);
         return;
       case "fenetre":
       case "fenetre-haut": {
@@ -962,7 +964,6 @@
         fx.sparks = t;
         sfx("crackle", 1687, 400, 1);
         puff("ember", 1687, 420, t, { n: 16, spread: 60, up: 140, r: 3, life: 1.6 });
-        say(key, x, head, pick(["Ça chauffe les mains. Et le visage. Recule.", "Le feu fait « crac ». Tu fais « aïe ».", "Une étincelle. Elle a visé ta chaussure.", "Ça sent le sapin brûlé et la raclette."], person, t), t, { dur: 2.4 });
         return;
       default:
         sfx("pop", x, head, 0.35);
@@ -1928,31 +1929,38 @@
     const tune = window.WorldSound?.phonoTune?.(t);
     return Number.isInteger(tune) && tune >= 0 ? tune : record.n;
   };
-  function nextRecord(person, t) {
-    const playing = playingNow(t);
+  // Deux appuis peuvent précéder le premier retour du serveur. Seul le choix suivant
+  // est anticipé, le son et le titre partent ensemble au retour, pour toute la salle.
+  let pendingRecord = null;
+  function nextRecord(t) {
+    const playing = pendingRecord && t - pendingRecord.sent < 2 ? pendingRecord.n : playingNow(t);
     const order = ORDER();
-    const i = order.indexOf(playing);
-    const n = playing < 0 || i < 0 ? order[0] : i + 1 >= order.length ? -1 : order[i + 1];
-    putRecord(n, t);
-    Maps.share?.("phono", { n }, true);
-    const x = person.body.x / K;
-    const head = headOf(person, scaleAt(laneOf(person.body) / K)) - 34;
-    say(`phono-${person.id}`, x, head, n < 0 ? "Clic. Le disque s'arrête." : `♪ ${RECORDS[n]}`, t, { dur: 2.4 });
+    const n = order[order.indexOf(playing) + 1] ?? -1;
+    if (Maps.share?.("phono", { n }, true)) pendingRecord = { n, sent: t };
+    else {
+      pendingRecord = null;
+      putRecord(n, t, t);
+    }
   }
-  function putRecord(n, at) {
+  function putRecord(n, at, t) {
     record = { n, at };
-    // Au son tout de suite (et pas seulement à la prochaine image : onglet caché, la carte ne se dessine plus).
     setRecordSound();
-    fx.phonoAt = at;
+    if (songOn(t)) return;
     sfx("pop", DISC.x, 700, 0.4);
-    if (n >= 0) puff("music", hornMouth().x, hornMouth().y - 6, at, { n: 2, spread: 10, up: 30, r: 6, life: 2.2, vx: -14 });
+    if (n >= 0) puff("music", MOUTH.x, MOUTH.y - 6, t, { n: 2, spread: 10, up: 30, r: 6, life: 2.2, vx: -14 });
+    say("phono", DISC.x, MOUTH.y - 44, n < 0 ? "Clic. Le disque s'arrête." : "♪ " + RECORDS[n], t, { dur: 2.4 });
   }
   function onShare(o, state, at, person, t) {
-    if (o === "veillee" && state?.on) startVeillee(at, Number.isFinite(t) ? t : at);
-    if (o === "phono" && Number.isInteger(state?.n) && state.n >= -1 && state.n < RECORDS.length && Number.isFinite(at)) putRecord(state.n, at);
+    const now = Number.isFinite(t) ? t : at;
+    if (o === "veillee" && state?.on) startVeillee(at, now);
+    if (o !== "phono" || !Number.isInteger(state?.n) || state.n < -1 || state.n >= RECORDS.length || !Number.isFinite(at)) return;
+    if (person?.isMe && state.n === pendingRecord?.n) pendingRecord = null;
+    if (at < record.at || (at === record.at && state.n === record.n)) return;
+    putRecord(state.n, at, now);
   }
   // En arrivant : le dernier disque posé (par défaut, il tourne depuis toujours).
   function shared(props, t) {
+    pendingRecord = null;
     const v = props?.veillee;
     if (v?.s?.on && Number.isFinite(v.at)) startVeillee(v.at / 1000, t);
     record = { n: 0, at: 0 };
@@ -1966,7 +1974,6 @@
   // reflet qui file), le pavillon bat la mesure d'une lueur, et des notes s'envolent de sa bouche.
   const DISC = { x: 1515, y: 693, rx: 21, ry: 4 };
   const MOUTH = { x: 1484, y: 632 };
-  const hornMouth = () => MOUTH;
   function drawPhono(c, t) {
     if (record.n < 0 && !songOn(t)) return;
     const spin = t * 3.4;

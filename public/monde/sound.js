@@ -1102,7 +1102,7 @@
   // Un morceau entier, décodé, joué dans le graphe. offset(durée, avance) : où en est le morceau (en secondes du fichier)
   // dans « avance » secondes, quand il part ; loop : en boucle ; fade : montée quand on arrive en cours de route (au tout
   // début, il part net) ; rate : la vitesse (la hauteur suit, comme un disque ralenti). Rend { gain, stop }.
-  function clip(out, name, { vol = 1, onEnd, offset, loop = false, fade = 0.3, rate = 1 } = {}) {
+  function clip(out, name, { vol = 1, onEnd, offset, loop = false, fade = 0.3, rate = 1, startAt = 0 } = {}) {
     const gain = audio.createGain();
     gain.gain.value = 0;
     gain.connect(out);
@@ -1130,13 +1130,14 @@
     loadClip(name).then((buffer) => whenRunning(() => {
       if (done) return;
       if (!buffer) { finish(); return; }
-      const LEAD = 0.06;
+      // Une mesure préparée en avance peut annoncer un MP3 encore à venir.
+      const lead = startAt ? Math.max(0.06, startAt - sharedNow() / 1000) : 0.06;
       const length = buffer.duration;
-      let from = offset ? offset(length, LEAD) : 0;
+      let from = offset ? offset(length, lead) : 0;
       if (loop) from = ((from % length) + length) % length;
       else if (from >= length - 0.05) { finish(); return; }
       from = Math.max(0, from);
-      const at = now() + LEAD;
+      const at = now() + lead;
       source = audio.createBufferSource();
       source.buffer = buffer;
       source.loop = loop;
@@ -1146,7 +1147,7 @@
       gain.gain.linearRampToValueAtTime(vol, at + (from < 0.2 ? 0.01 : fade || 0.01));
       source.onended = finish;
       source.start(at, from);
-      musicLog.clip = { name, from, clock: sharedNow() / 1000 + LEAD };
+      musicLog.clip = { name, from, clock: sharedNow() / 1000 + lead };
     }));
     return { gain, stop };
   }
@@ -2754,7 +2755,9 @@
   // dépend que de nombres entiers : un petit écart d'horloge ne fait jamais rejouer (ni repartir) un air.
   function phonoPlace(seconds) {
     if (!phono) return null;
-    const rel = seconds - phono.at;
+    // Si l'horloge locale est légèrement en retard sur le serveur, on attend
+    // le premier temps du disque choisi sans rejouer la fin du précédent.
+    const rel = Math.max(0, seconds - phono.at);
     const cycle = Math.floor(rel / phonoRound);
     let left = rel - cycle * phonoRound;
     let begin = phono.at + cycle * phonoRound;
@@ -2915,7 +2918,7 @@
       const { carol, bar, length } = spot;
       if (carol.file) {
         spin?.stop();
-        spin = clip(laneMono, carol.file, { vol: 0.8, fade: 0.4, offset: (size, ahead) => sharedNow() / 1000 + ahead - spot.start });
+        spin = clip(laneMono, carol.file, { vol: 0.8, fade: 0.4, startAt: spot.start, offset: (size, ahead) => sharedNow() / 1000 + ahead - spot.start });
         return;
       }
       const beat = 60 / carol.bpm;
@@ -2924,7 +2927,12 @@
       const [root, chord] = PHONO_CHORDS[carol.chords[n]];
       const voice = PHONO_VOICES[again ? ALT_VOICE[carol.voice] || carol.voice : carol.voice];
       // En arrivant au milieu d'une mesure, on n'en joue que la fin.
-      const note = (fn, b) => { const t0 = lead + b * beat; if (t0 > -0.06) fn(Math.max(0, t0)); };
+      const note = (fn, b) => {
+        const t0 = lead + b * beat;
+        // Tolérer le trajet du premier temps depuis le serveur, sans rejouer une mesure passée.
+        const grace = bar === 0 && b === 0 ? 0.15 : 0.06;
+        if (t0 > -grace) fn(Math.max(0, t0));
+      };
       // La basse et l'accompagnement.
       if (carol.pad) {
         note((t0) => chord.forEach((m, i) => tone(lane, { type: "triangle", f0: midi(m), t0: t0 + i * 0.04, dur: length * 1.05, vol: 0.016, attack: 0.5, filter: { freq: 1400 } })), 0);
