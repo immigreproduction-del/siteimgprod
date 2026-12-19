@@ -20,6 +20,7 @@
       toastNode.setAttribute("role", "status");
       document.body.append(toastNode);
     }
+    toastNode.dataset.page = message?.page || "";
     toastNode.textContent = text;
     toastNode.classList.toggle("is-error", (tone || message?.tone) === "error");
     toastNode.classList.add("is-visible");
@@ -45,6 +46,7 @@
   new MutationObserver(() => {
     const page = document.body.dataset.page || "";
     if (page === "social" && lastPage !== "social") window.dispatchEvent(new CustomEvent("immigre:kapsules-refresh"));
+    if (toastNode?.dataset.page && toastNode.dataset.page !== page) toastNode.classList.remove("is-visible");
     lastPage = page;
   }).observe(document.body, { attributes: true, attributeFilter: ["data-page"] });
 
@@ -86,8 +88,9 @@
   disc.className = "global-player-disc";
   artwork.before(disc);
   disc.append(artwork);
-  let vinyl = false;
-  try { vinyl = localStorage.getItem(VINYL_KEY) === "1"; } catch {}
+  let miniVinyl = false;
+  try { miniVinyl = localStorage.getItem(VINYL_KEY) === "1"; } catch {}
+  let vinyl = miniVinyl;
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "hub-player-chip hub-vinyl-toggle";
@@ -102,7 +105,7 @@
     disc.title = vinyl ? "Attrape le disque et tourne-le pour scratcher" : "";
   };
   toggle.addEventListener("click", () => {
-    vinyl = !vinyl;
+    miniVinyl = vinyl = !vinyl;
     try { localStorage.setItem(VINYL_KEY, vinyl ? "1" : "0"); } catch {}
     applyVinyl();
     scratch()?.unlock();
@@ -127,6 +130,7 @@
   function warm() {
     const track = site.track();
     if (drag || !vinyl || !track || player.hidden || document.visibilityState !== "visible") return;
+    if (!site.playing() && scratch()?.covers(track, site.position(), 0, 0)) return;
     void scratch()?.warm(track, site.position(), site.duration());
   }
   setInterval(warm, 2000);
@@ -138,6 +142,7 @@
     const current = drag.deck ? limit(drag.deck.position()) : limit(drag.base + handOffset());
     if (drag.duration > 0) progress.value = String((current / drag.duration) * 100);
     if (elapsed) elapsed.textContent = formatTime(current);
+    if (expanded) drawGrooves(current);
   };
 
   disc.addEventListener("pointerdown", (event) => {
@@ -188,4 +193,215 @@
   window.addEventListener("pagehide", finish);
   // A new title starts from the record's upright position.
   artwork.addEventListener("load", () => artwork.style.removeProperty("animation-delay"));
+
+  // Keep the actual audio, iframe, scratch handlers and Kafmoments mounted.
+  const launch = document.createElement("button");
+  launch.type = "button";
+  launch.id = "deckLaunch";
+  launch.setAttribute("aria-label", "Ouvrir la platine");
+  launch.setAttribute("aria-haspopup", "dialog");
+  launch.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>Platine';
+  extras.append(launch);
+  const back = document.getElementById("deckBack");
+  const share = document.getElementById("deckShare");
+  const queue = document.getElementById("globalPlayerQueue");
+  const queueToggle = document.getElementById("globalPlayerQueueToggle");
+  const arm = player.querySelector(".deck-arm");
+  let expanded = false;
+  let previousFocus;
+
+  // Mirror the track's waveform around the centre of the record. The audio element
+  // is never rerouted through Web Audio (important for protected cross-origin streams).
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const nativeAudio = document.getElementById("globalPlayerAudio");
+  const halo = document.createElement("canvas");
+  halo.className = "deck-wave";
+  halo.setAttribute("aria-hidden", "true");
+  disc.append(halo);
+  const pen = halo.getContext("2d");
+  const bins = new Float32Array(108);
+  const display = new Float32Array(bins.length);
+  const rays = Array.from(bins, (_, i) => {
+    const angle = Math.PI * i / bins.length;
+    return [Math.sin(angle), Math.cos(angle)];
+  });
+  const switchWave = document.getElementById("deckWave");
+  let waveEnabled = true;
+  let waveFrame = 0;
+  let lastPaint = 0;
+  let lastSong = "";
+  const glow = player.querySelector(".deck-radiance");
+  let intensity = -1;
+  function clearWave() {
+    intensity = -1;
+    glow?.style.removeProperty("opacity");
+    halo.hidden = true;
+    display.fill(0);
+  }
+  function drawGrooves(seconds) {
+    if (!pen || !waveEnabled || motion.matches) return;
+    const id = site.track()?.id;
+    if (lastSong !== id) {
+      lastSong = id;
+      clearWave();
+      switchWave.hidden = true;
+    }
+    if (!scratch()?.readPeaks?.(id, seconds, bins)) {
+      if (!halo.hidden) clearWave();
+      return;
+    }
+    switchWave.hidden = false;
+    halo.hidden = false;
+    const radius = halo.width / 2;
+    pen.setTransform(1, 0, 0, 1, radius, radius);
+    pen.clearRect(-radius, -radius, halo.width, halo.height);
+    pen.lineWidth = radius * .009;
+    pen.lineCap = "round";
+    pen.strokeStyle = player.style.getPropertyValue("--groove-light") || "#f4cf88";
+    let energy = 0;
+    pen.beginPath();
+    for (let i = 0; i < bins.length; i++) {
+      const [x, y] = rays[i];
+      const level = display[i] = Math.max(bins[i], display[i] * .82);
+      energy += level * level;
+      const inner = radius * .87;
+      const outer = inner + radius * (.008 + .102 * level);
+      pen.moveTo(x * inner, y * inner);
+      pen.lineTo(x * outer, y * outer);
+      pen.moveTo(-x * inner, y * inner);
+      pen.lineTo(-x * outer, y * outer);
+    }
+    pen.stroke();
+    const next = Math.round(Math.sqrt(energy / bins.length) * 12);
+    if (glow && next !== intensity) {
+      intensity = next;
+      glow.style.opacity = Math.min(1, .52 + next * .055);
+    }
+  }
+  function paintWave(time) {
+    waveFrame = 0;
+    if (!expanded || motion.matches || !waveEnabled || document.hidden || !site.playing() || nativeAudio.paused) return;
+    if (!drag && time - lastPaint >= 33) {
+      drawGrooves(nativeAudio.currentTime);
+      lastPaint = time;
+    }
+    waveFrame = requestAnimationFrame(paintWave);
+  }
+  function syncWave() {
+    cancelAnimationFrame(waveFrame);
+    clearWave();
+    if (!expanded || motion.matches || document.hidden || !pen) {
+      switchWave.hidden = true;
+      return;
+    }
+    const size = Math.min(1200, Math.ceil(disc.offsetWidth * Math.min(devicePixelRatio, 2)));
+    if (size !== halo.width) halo.width = halo.height = size;
+    if (!waveEnabled) switchWave.hidden = false;
+    else waveFrame = requestAnimationFrame(paintWave);
+  }
+  switchWave.addEventListener("click", () => {
+    waveEnabled = !waveEnabled;
+    switchWave.setAttribute("aria-pressed", String(waveEnabled));
+    syncWave();
+  });
+  nativeAudio.addEventListener("playing", syncWave);
+  nativeAudio.addEventListener("pause", syncWave);
+  nativeAudio.addEventListener("emptied", () => { switchWave.hidden = true; clearWave(); });
+  document.addEventListener("visibilitychange", syncWave);
+  motion.addEventListener("change", syncWave);
+  if ("ResizeObserver" in window) new ResizeObserver(() => { if (expanded) syncWave(); }).observe(disc);
+  // A native playing event can precede the player widget's state update.
+  new MutationObserver(syncWave).observe(player, { attributes:true, attributeFilter:["class"] });
+  const positionArm = () => {
+    if (!expanded) return;
+    const fraction = Math.min(1, site.position() / (site.duration() || Infinity));
+    arm.style.setProperty("--groove", (fraction * 23).toFixed(2) + "deg");
+  };
+  window.addEventListener("immigre:player-progress", positionArm);
+  function closePanel() {
+    const close = player.querySelector(".kafmoment-composer:not([hidden]) [data-km-close]");
+    if (close) {
+      close.click();
+      extras.querySelector(".kafmoment-open")?.focus();
+    } else if (!queue.hidden) {
+      queueToggle.click();
+      queueToggle.focus();
+    } else return false;
+    return true;
+  }
+  function expand(value) {
+    if (expanded === value) return;
+    finish();
+    if (value) previousFocus = document.activeElement;
+    expanded = value;
+    vinyl = expanded || miniVinyl;
+    applyVinyl();
+    player.classList.toggle("is-deck", expanded);
+    document.documentElement.classList.toggle("deck-open", expanded);
+    syncWave();
+    if (expanded) {
+      player.setAttribute("role", "dialog");
+      player.setAttribute("aria-modal", "true");
+      player.scrollTop = 0;
+      positionArm();
+      back.focus({ preventScroll: true });
+      scratch()?.unlock();
+      warm();
+    } else {
+      player.removeAttribute("role");
+      player.removeAttribute("aria-modal");
+      previousFocus?.focus({ preventScroll: true });
+    }
+  }
+  launch.addEventListener("click", () => expand(true));
+  // Swipe on the title only. The record, sliders and controls keep their own gestures.
+  const title = document.getElementById("globalPlayerTitle");
+  let swipe;
+  title.addEventListener("pointerdown", event => {
+    if (expanded || !event.isPrimary || event.pointerType !== "touch") return;
+    title.setPointerCapture(event.pointerId);
+    swipe = { id:event.pointerId, x:event.clientX, y:event.clientY };
+  });
+  title.addEventListener("pointercancel", () => { swipe = null; });
+  title.addEventListener("pointerup", event => {
+    if (swipe?.id !== event.pointerId) return;
+    const dy = event.clientY - swipe.y;
+    const dx = event.clientX - swipe.x;
+    swipe = null;
+    if (Math.abs(dy) < 34 || Math.abs(dy) < Math.abs(dx)) return;
+    if (dy < 0) launch.click();
+    else document.getElementById("globalPlayerClose").click();
+  });
+  back.addEventListener("click", () => expand(false));
+  share.addEventListener("click", () => {
+    if (!site.track()) return toast("Choisis un titre avant de le partager.");
+    expand(false);
+    if (!site.user()) return site.openAuth("login");
+    setPage("social");
+    setSocialSurface("social", { scroll: false });
+    shareCurrentTrackToSocial();
+    const input = document.getElementById("socialPostBody");
+    input.focus({ preventScroll: true });
+    const form = input.closest("form");
+    form.scrollIntoView({ block:"start", behavior:"instant" });
+  });
+  player.addEventListener("click", event => {
+    if (expanded && !queue.hidden && !queue.contains(event.target) && !queueToggle.contains(event.target)) queueToggle.click();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!expanded) return;
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      if (!closePanel()) expand(false);
+    } else if (event.key === "Tab") {
+      const buttons = [...player.querySelectorAll("button:enabled,input:enabled,a[href]")].filter(el => el.getClientRects().length);
+      if (!player.contains(document.activeElement) || document.activeElement === (event.shiftKey ? buttons[0] : buttons.at(-1))) {
+        event.preventDefault();
+        (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+      }
+    }
+  }, true);
+  // Also release the scroll lock on history navigation or when the player is cleared.
+  new MutationObserver(() => expand(false)).observe(document.body, { attributes:true, attributeFilter:["data-page"] });
+  new MutationObserver(() => { if (player.hidden) expand(false); }).observe(player, { attributes:true, attributeFilter:["hidden"] });
 })();

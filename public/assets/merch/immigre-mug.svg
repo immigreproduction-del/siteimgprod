@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640">
+  <title>Mug Immigré Production, illustration</title>
+  <defs>
+    <linearGradient id="ceramic">
+      <stop stop-color="#130f0b"/><stop offset=".14" stop-color="#383433"/><stop offset=".22" stop-color="#252322"/>
+      <stop offset=".65" stop-color="#12100e"/><stop offset=".92" stop-color="#302d2b"/><stop offset="1" stop-color="#141210"/>
+    </linearGradient>
+    <linearGradient id="rim"><stop stop-color="#aaa59c"/><stop offset="1" stop-color="#f8f6f3"/></linearGradient>
+    <radialGradient id="shade"><stop stop-color="#000" stop-opacity=".36"/><stop offset="1" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path fill="#f3f1ef" d="M0 0h640v640H0z"/>
+  <ellipse cx="306" cy="511" rx="270" ry="64" fill="url(#shade)"/>
+  <path d="M439 212Q587 164 568 282T433 419" fill="none" stroke="url(#ceramic)" stroke-width="37"/>
+  <path d="M100 149q0-44 181-44t181 44l-9 317q0 52-172 52t-172-52Z" fill="url(#ceramic)"/>
+  <ellipse cx="281" cy="148" rx="181" ry="43" fill="#fffffb"/>
+  <ellipse cx="281" cy="149" rx="173" ry="37" fill="url(#rim)"/>
+  <g fill="#e6bf79" text-anchor="middle" font-family="Arial,sans-serif">
+    <text x="281" y="346" font-weight="900" font-size="68" letter-spacing="-4">Immigré</text>
+    <text x="283" y="379" font-weight="700" font-size="15" letter-spacing="6">PRODUCTION</text>
+  </g>
+</svg>
