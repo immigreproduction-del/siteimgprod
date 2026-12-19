@@ -15,9 +15,10 @@
     reader.readAsDataURL(file);
   });
 
-  function open(file, { aspect = 1, round = false, width = 640, height = 640, title = "Recadrer", maxLength = 900000 } = {}) {
+  function open(file, { modal = false, aspect = 1, round = false, width = 640, height = 640, title = "Recadrer", maxLength = 900000 } = {}) {
     return readImage(file).then((image) => new Promise((resolve, reject) => {
-      const sheet = document.createElement("div");
+      const useDialog = modal && typeof HTMLDialogElement !== "undefined" && HTMLDialogElement.prototype.showModal;
+      const sheet = document.createElement(useDialog ? "dialog" : "div");
       sheet.className = "image-cropper";
       sheet.setAttribute("role", "dialog");
       sheet.setAttribute("aria-modal", "true");
@@ -30,6 +31,13 @@
           <div class="image-cropper-actions"><button type="button" data-crop-cancel>Annuler</button><button type="button" class="is-primary" data-crop-confirm>Valider</button></div>
         </div>`;
       document.body.append(sheet);
+      if (useDialog) {
+        sheet.addEventListener("cancel", event => {
+          event.preventDefault();
+          sheet.querySelector("[data-crop-cancel]").click();
+        });
+        sheet.showModal();
+      }
       const frame = sheet.querySelector(".image-cropper-frame");
       const view = frame.querySelector("img");
       const slider = sheet.querySelector('input[type="range"]');
@@ -54,7 +62,21 @@
         view.style.transform = `translate(calc(-50% + ${state.x}px), calc(-50% + ${state.y}px))`;
         slider.value = String(state.zoom);
       };
-      requestAnimationFrame(render);
+      if (modal) {
+        frame.tabIndex = 0;
+        frame.setAttribute("aria-label", "Repositionne l’image avec les flèches");
+        frame.addEventListener("keydown", event => {
+          const delta = {ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[event.key];
+          if (!delta) return;
+          event.preventDefault();
+          event.stopPropagation();
+          state.x += delta[0];
+          state.y += delta[1];
+          render();
+        });
+      }
+      if (modal) render();
+      else requestAnimationFrame(render);
       window.addEventListener("resize", render);
 
       const pointers = new Map();
@@ -79,7 +101,11 @@
       frame.addEventListener("wheel", (event) => { event.preventDefault(); state.zoom = Math.min(4, Math.max(1, state.zoom * (event.deltaY < 0 ? 1.08 : 0.92))); render(); }, { passive: false });
       slider.addEventListener("input", () => { state.zoom = Number(slider.value) || 1; render(); });
 
-      const close = () => { window.removeEventListener("resize", render); sheet.remove(); };
+      const close = () => {
+        window.removeEventListener("resize", render);
+        if (useDialog) sheet.close();
+        sheet.remove();
+      };
       sheet.querySelector("[data-crop-cancel]").addEventListener("click", () => { close(); const error = new Error("Recadrage annulé."); error.name = "AbortError"; reject(error); });
       sheet.querySelector("[data-crop-confirm]").addEventListener("click", () => {
         const { w, h } = frameSize();
