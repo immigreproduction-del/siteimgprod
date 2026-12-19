@@ -8,13 +8,13 @@ async function main() {
   const fakeFetch = (url, init = {}) => {
     calls.push([String(url), init.method || 'GET']);
     const body = JSON.stringify({ n: calls.length });
-    return Promise.resolve({ ok: status < 400, status, json: async () => JSON.parse(body), clone() { return { json: async () => JSON.parse(body) }; } });
+    return Promise.resolve(new Response(body, { status }));
   };
   const html = { classList: { add() {}, remove() {} } };
   const window = { fetch: fakeFetch, matchMedia: () => ({ matches: true }), navigator: { userAgent: '' } };
   const context = vm.createContext({
     window, navigator: window.navigator, document: { documentElement: html }, location: { href: 'https://app.test/social-app/', origin: 'https://app.test' },
-    URL, DOMException, Map, Promise, String, Date: { now: () => now }, sessionStorage: { getItem: () => '1', setItem() {} }, setTimeout,
+    URL, AbortController, DOMException, Map, Promise, String, Date: { now: () => now }, sessionStorage: { getItem: () => '1', setItem() {} }, setTimeout: (callback, ms) => setTimeout(callback, ms).unref(),
   });
   vm.runInContext(source, context);
   const get = (url, init) => window.fetch(url, init).then((response) => response.json());
@@ -43,8 +43,11 @@ async function main() {
   await assert.rejects(window.fetch('/api/experience', { signal: controller.signal }), { name: 'AbortError' });
   const live = new AbortController();
   const kept = get('/api/experience/live', { signal: live.signal });
-  const cancelled = window.fetch('/api/experience/live', { signal: new AbortController().signal });
-  assert.ok(await kept && cancelled, 'Each caller keeps its own abort signal');
+  const other = new AbortController();
+  const cancelled = window.fetch('/api/experience/live', { signal: other.signal });
+  other.abort();
+  await assert.rejects(cancelled, { name: 'AbortError' });
+  assert.equal((await kept).n, 11, 'Cancelling one caller must preserve the shared request');
   console.log('API sharing: concurrent and recent reads shared, writes clear, refresh/errors/other hosts bypass, aborts stay per caller.');
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

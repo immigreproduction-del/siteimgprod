@@ -180,6 +180,26 @@ assert.equal(reply.parentId, voiceComment.id); assert.equal(reply.mediaType, 'vo
 response = await communityPost(context('community', { action: 'add-post-comment', postId: voicePost.id, parentCommentId: 'c500', media: vocal }));
 assert.equal(response.status, 404, 'A vocal reply cannot target a comment belonging to another post');
 
+// Logging out on one phone leaves the second session and other push targets intact.
+const logoutDevice = { action: 'logout', endpoint: 'https://push.test/first', fcmToken: 'phone-one' };
+for (const name of ['mobile', 'tablet']) {
+  sql.prepare('INSERT INTO community_sessions VALUES (?,?,?)').run(await sha256(name + '-token'), 'alice', Date.now() + 86400000);
+}
+await communityPost(context('community', logoutDevice, 'no-session'));
+for (const [id, owner, token] of [['first', 'alice', 'phone-one'], ['second', 'alice', 'phone-two'], ['third', 'bob', 'phone-three']]) {
+  sql.prepare('INSERT INTO community_fcm_tokens (id,user_id,token,created_at,updated_at) VALUES (?,?,?,?,?)').run(id, owner, token, now, now);
+  sql.prepare('INSERT INTO community_push_subscriptions (id,user_id,endpoint,p256dh,auth,created_at,updated_at) VALUES (?,?,?,?,?,?,?)').run(id, owner, 'https://push.test/' + id, 'test', 'test', now, now);
+}
+response = await communityPost(context('community', logoutDevice, 'mobile'));
+assert.equal(response.status, 200);
+assert.match(response.headers.get('Set-Cookie'), /Max-Age=0/);
+assert.equal(sql.prepare('SELECT user_id FROM community_sessions WHERE token_hash=?').get(await sha256('mobile-token')), undefined);
+assert.equal(sql.prepare('SELECT user_id FROM community_sessions WHERE token_hash=?').get(await sha256('tablet-token')).user_id, 'alice');
+await communityPost(context('community', { action: 'logout', endpoint: 'https://push.test/third', fcmToken: 'phone-three' }, 'tablet'));
+for (const table of ['community_fcm_tokens','community_push_subscriptions']) {
+  assert.deepEqual(sql.prepare('SELECT id FROM ' + table + ' ORDER BY id').all().map(row => row.id), ['second','third']);
+}
+
 // Fail the final statement: all previously deleted personal rows must roll back.
 failDeletion = true;
 await assert.rejects(communityPost(context('community', { action: 'delete-account' })), /Injected/);

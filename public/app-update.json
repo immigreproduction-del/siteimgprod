@@ -5,18 +5,16 @@
   "apkUrl": "/assets/downloads/Immigre-App-v2.0.6.apk",
   "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v2.0.6.apk",
   "message": "V2.0.6 : le Kafmonde arrive sur ton téléphone, en plein écran, avec le clavier et le bouton retour qui suivent.",
-  "contentVersion": "3.1.1-kafmonde",
-  "contentLabel": "LE KAFMONDE · SUR TON TÉLÉPHONE",
-  "contentTitle": "Le Kafmonde dans ta poche",
-  "contentMessage": "Le monde de la kommu s’ouvre à tout le monde, sur Android comme sur iPhone. Balade-toi, tchatte, danse, où que tu sois.",
+  "contentVersion": "4.0.0-studio",
+  "contentLabel": "V4",
+  "contentTitle": "Bienvenue au Studio",
+  "contentMessage": "La Kafmusique, les Kapsules et le Kafmonde se retrouvent à l’accueil.",
   "contentNotes": [
-    "Le Kafmonde ouvert à tous, sur Android et iPhone",
-    "Écran pensé pour le téléphone, debout ou couché",
-    "Mode Qualité ou Performance au choix",
-    "Couleur de pseudo et petit téléphone à côté du nom",
-    "Le son dès l’entrée, Immigré FM sur iPhone"
+    "Immigré FM et son lecteur coloré",
+    "Bannières, badges et cadres animés",
+    "Quatre thèmes dans Réglages → Apparence"
   ],
-  "contentImage": "/assets/app-preview/kafmonde-banner.webp",
-  "contentImageAlt": "Le Kafmonde",
-  "contentActionLabel": "Entrer dans le Kafmonde"
+  "contentImage": "/assets/app-preview/kafmusique-du-jour-banner.webp",
+  "contentImageAlt": "Kafmusique du jour",
+  "contentActionLabel": "Découvrir la V4"
 }

@@ -7,7 +7,7 @@
   "use strict";
 
   const kit = () => window.ImmigreSocialKit;
-  const haptic = (kind) => window.ImmigreFx?.haptic?.(kind);
+  const haptic = (kind) => document.documentElement.dataset.touch !== "off" && window.ImmigreFx?.haptic?.(kind);
 
   // Tab roots, in the order of the bottom bar (the Kommu tab has two pages: Social and Hub).
   const ROOTS = ["home", "music", "feed", "live", "games", "profile"];

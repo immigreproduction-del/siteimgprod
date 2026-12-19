@@ -256,6 +256,8 @@
     }
     state.dailyKafDay = day;
     state.dailyKafTrack = selectDailyKafmusic();
+    const studioTitle = $("#v4DailyTrack");
+    if (studioTitle) studioTitle.textContent = state.dailyKafTrack?.title || "";
     if (state.dailyKafmusicHideTimer) window.clearTimeout(state.dailyKafmusicHideTimer);
     let shouldShow = Boolean(state.dailyKafTrack);
     if (document.body.classList.contains("app-v2-preview") && state.dailyKafmusicClaimed) {
@@ -1289,9 +1291,53 @@
     if (navigator.vibrate) navigator.vibrate(style === "HEAVY" ? 28 : style === "MEDIUM" ? 18 : 10);
   }
 
+  let installerTarget = 0;
+  let installerTimer = 0;
+  let updateStartTimer = 0;
+  let deferredBuild = 0;
+
+  function resetInstaller() {
+    installerTarget = 0;
+    window.clearTimeout(installerTimer);
+    const progress = $("#hubNativeUpdateProgress");
+    progress.hidden = true;
+    progress.classList.remove("is-indeterminate");
+    $("#hubNativeUpdateProgressBar").style.width = "";
+    $("#hubNativeUpdateInstall").disabled = false;
+  }
+
+  function closeAndroidUpdate() {
+    window.clearTimeout(updateStartTimer);
+    resetInstaller();
+    $("#hubNativeUpdate").hidden = true;
+    document.body.classList.remove("hub-native-update-open");
+    delete document.documentElement.dataset.updateBlocked;
+    releaseUpdateGate();
+  }
+
+  async function checkInstallerReturn() {
+    const target = installerTarget;
+    if (!target || document.visibilityState === "hidden") return;
+    const installed = await currentAndroidVersionCode();
+    if (installerTarget !== target) return;
+    if (installed >= target) {
+      try { localStorage.setItem("immigre-apk-check", JSON.stringify({ installed, required: target })); } catch {}
+      closeAndroidUpdate();
+      return;
+    }
+    resetInstaller();
+    $("#hubNativeUpdateStatus").textContent = "Installation non terminée. Tu peux réessayer quand tu veux.";
+    $("#hubNativeUpdateInstall").textContent = "Réessayer l’installation";
+  }
+
   function setupAndroidShell() {
     if (!isAndroidNative) return;
     document.documentElement.classList.add("app-android-apk");
+    window.Capacitor?.Plugins?.App?.addListener?.("appStateChange", ({ isActive }) => {
+      if (isActive) void checkInstallerReturn();
+    });
+    document.addEventListener("visibilitychange", checkInstallerReturn);
+    window.addEventListener("focus", checkInstallerReturn);
     androidUpdater?.addListener?.("updateState", (event) => {
       const status = $("#hubNativeUpdateStatus");
       const button = $("#hubNativeUpdateInstall");
@@ -1308,24 +1354,30 @@
         status.textContent = progress ? `Téléchargement de la mise à jour : ${progress} %` : "Téléchargement de la mise à jour...";
         button.textContent = "Téléchargement en cours...";
       } else if (event?.status === "installing") {
+        installerTarget = Number($("#hubNativeUpdate").dataset.versionCode);
+        // Certains installateurs ne déclenchent pas de changement de visibilité.
+        window.clearTimeout(installerTimer);
+        installerTimer = window.setTimeout(checkInstallerReturn, 15_000);
         progressElement.hidden = false;
         progressElement.classList.remove("is-indeterminate");
         progressBar.style.width = "100%";
         status.textContent = "Téléchargement terminé. Ouverture de l’installateur Android...";
         button.textContent = "Ouverture de l’installateur...";
       } else if (event?.status === "failed") {
-        progressElement.hidden = true;
-        progressElement.classList.remove("is-indeterminate");
-        progressBar.style.width = "0";
+        resetInstaller();
         status.textContent = "Le téléchargement a échoué. Vérifie ta connexion puis réessaie.";
         button.disabled = false;
         button.textContent = "Réessayer";
       }
     });
     window.Capacitor?.Plugins?.App?.addListener?.("backButton", () => {
-      if (!$("#hubNativeUpdate")?.hidden) return;
+      if (!$("#hubNativeUpdate")?.hidden) {
+        if (!$("#hubNativeUpdateLater").hidden) $("#hubNativeUpdateLater").click();
+        return;
+      }
+      if (!$("#appInstallGuide")?.hidden) return $("#appInstallGuideClose")?.click();
       // Le Kafmonde ouvert par-dessus l'app : le retour le referme et revient dans l'app.
-      if (window.ImmigreKafmonde?.isOpen?.()) return window.ImmigreKafmonde.close();
+      if (window.ImmigreKafmonde?.isOpen?.()) return (window.ImmigreKafmonde.back || window.ImmigreKafmonde.close)();
       // Le Wrap plein écran : le retour le ferme.
       if (window.ImmigreWrap?.isOpen?.()) return window.ImmigreWrap.close();
       if (window.ImmigreKapsules?.close?.()) return;
@@ -1544,7 +1596,7 @@
     }
     $("#hubMiniTitle").textContent = track.title; $("#hubMiniAccount").textContent = track.account || "Immigré Production";
     $("#hubPlayerTitle").textContent = track.title; $("#hubPlayerAccount").textContent = track.account || "Immigré Production";
-    $("#hubPlayerBackground").style.backgroundImage = useIosPlayback ? "none" : `url("${artwork}")`;
+    if (!document.body.classList.contains("immigre-v4")) $("#hubPlayerBackground").style.backgroundImage = useIosPlayback ? "none" : `url("${artwork}")`;
     $("#hubPlayerStatus").textContent = state.buffering ? "Chargement..." : state.isPlaying ? (state.androidNative ? "Lecture Android haute fidélité" : "Lecture en cours") : "En pause";
     $("#hubPlayerScreen").classList.toggle("is-playing", state.isPlaying);
     $("#hubPlayerScreen").classList.toggle("is-buffering", state.buffering);
@@ -2685,7 +2737,7 @@
         window.dispatchEvent(new CustomEvent("immigre:open-version-history"));
         return;
       }
-      socialView("home");
+      if (!version.startsWith("4.")) socialView("home");
     };
   }
 
@@ -2716,6 +2768,8 @@
   async function installAndroidUpdate(config) {
     const button = $("#hubNativeUpdateInstall");
     const status = $("#hubNativeUpdateStatus");
+    window.clearTimeout(updateStartTimer);
+    if (button.disabled || $("#hubNativeUpdate").hidden) return;
     button.disabled = true;
     button.textContent = "Préparation de la mise à jour...";
     status.textContent = "L’APK va être téléchargé directement.";
@@ -2739,6 +2793,7 @@
           url: new URL(config.apkUrl, productionOrigin).href,
           filename: `Immigre-App-v${config.versionName || "latest"}.apk`,
         });
+        if (installerTarget || !button.disabled) return;
         if (result?.requiresPermission) {
           progressElement.hidden = true;
           progressElement.classList.remove("is-indeterminate");
@@ -2771,41 +2826,47 @@
     if (!force && now - appUpdateCheckAt < 60_000) return;
     appUpdateCheckAt = now;
     try {
-      const response = await fetchWithTimeout(`/app-update.json?t=${Date.now()}`, { cache: "no-store" });
+      const response = await fetchWithTimeout("/app-update.json", { cache: "no-store" });
       if (!response.ok) { releaseUpdateGate(); return; }
       const config = await response.json();
       if (isAndroidNative || androidUpdatePreview) {
         const currentCode = await currentAndroidVersionCode();
         const outdated = Number(config.versionCode) > currentCode;
         try { localStorage.setItem("immigre-apk-check", JSON.stringify({ installed: currentCode, required: Number(config.versionCode) || 0 })); } catch {}
-        if (!outdated) releaseUpdateGate();
-        if (outdated) {
+        if (!outdated || (!config.mandatory && deferredBuild === Number(config.versionCode))) {
+          closeAndroidUpdate();
+        } else {
           config.currentVersionCode = currentCode;
           const modal = $("#hubNativeUpdate");
-          // Mise à jour obligatoire : l'écran devient une bande-annonce de la V3, l'app reste cachée derrière.
-          if (config.mandatory) {
-            document.documentElement.dataset.updateBlocked = "1";
-            modal.classList.add("is-v3-teaser");
-            // Déjà passé par la V3 : la bande-annonce parle du Kafmonde sur téléphone. Sinon, de la V3 (puis du Kafmonde).
-            const sawV3 = localStorage.getItem("immigre-app-content-update-3.0.0-welcome") === "1";
-            const digit = modal.querySelector(".hub-update-teaser-digit");
-            if (digit) digit.textContent = sawV3 ? "K" : "3";
-            $("#hubNativeUpdateVersion").textContent = sawV3 ? "LE KAFMONDE ARRIVE" : "LA V3 ARRIVE";
-            $("#hubNativeUpdateTitle").textContent = sawV3 ? "Mets à jour pour jouer au Kafmonde" : "Mets à jour pour découvrir la V3";
-            $("#hubNativeUpdateNotes").textContent = sawV3
-              ? "Le Kafmonde s’ouvre à tous, pensé pour ton téléphone. Installe la mise à jour pour y entrer."
-              : "Une toute nouvelle Immigré App t’attend, et le Kafmonde avec. Installe la mise à jour pour l’ouvrir.";
-          } else {
-            $("#hubNativeUpdateVersion").textContent = `Version ${config.versionName || config.versionCode}`;
-            $("#hubNativeUpdateNotes").textContent = config.message || "Cette mise à jour est nécessaire pour continuer à utiliser Immigré App.";
+          const sameUpdate = !modal.hidden && modal.dataset.versionCode === String(config.versionCode);
+          if (!sameUpdate) {
+            resetInstaller();
+            $("#hubNativeUpdateInstall").textContent = "Installer la mise à jour";
+            $("#hubNativeUpdateStatus").textContent = "Android te demandera de confirmer l’installation.";
           }
+          if (config.mandatory) document.documentElement.dataset.updateBlocked = "1";
+          else {
+            delete document.documentElement.dataset.updateBlocked;
+            releaseUpdateGate();
+          }
+          modal.dataset.versionCode = String(config.versionCode);
+          modal.dataset.mandatory = String(Boolean(config.mandatory));
+          $("#hubNativeUpdateVersion").textContent = `Android · Version ${config.versionName || config.versionCode}`;
+          $("#hubNativeUpdateTitle").textContent = config.mandatory ? "Mets ton app à jour" : "Une mise à jour est prête";
+          $("#hubNativeUpdateNotes").textContent = config.message || "Installe la dernière version pour profiter des nouveautés.";
           $("#hubNativeUpdateInstall").onclick = () => installAndroidUpdate(config);
-          modal.dataset.mandatory = config.mandatory ? "true" : "false";
+          const later = $("#hubNativeUpdateLater");
+          later.hidden = Boolean(config.mandatory);
+          later.onclick = () => {
+            if (config.mandatory) return;
+            deferredBuild = Number(config.versionCode);
+            closeAndroidUpdate();
+          };
           modal.hidden = false;
           document.body.classList.add("hub-native-update-open");
           if (config.mandatory && isAndroidNative && !mandatoryAndroidUpdateStarted) {
             mandatoryAndroidUpdateStarted = true;
-            window.setTimeout(() => installAndroidUpdate(config), 450);
+            updateStartTimer = window.setTimeout(() => installAndroidUpdate(config), 450);
           }
           return;
         }
@@ -2911,12 +2972,20 @@
     $$('[data-hub-music-space]').forEach((button) => button.addEventListener("click", () => setMusicSpace(button.dataset.hubMusicSpace)));
     $("#hubRandomTrack").addEventListener("click", () => enableShuffleAndPlay(state.tracks, { open: true }));
     $("#hubDailyKafmusicPlay").addEventListener("click", () => { const track = state.dailyKafTrack; if (!track) return; const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
-    window.addEventListener("immigre:play-daily-kafmusic", () => { const track = state.dailyKafTrack; if (!track) return showToast("La Kafmusique du jour arrive bientôt."); const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
+    window.addEventListener("immigre:play-daily-kafmusic", (event) => {
+      const track = state.dailyKafTrack;
+      if (!track) return showToast("La Kafmusique du jour arrive bientôt.");
+      const index = state.tracks.findIndex((item) => item.id === track.id);
+      playTrack(track, state.tracks, index, { open: event.detail?.studio ? "force" : true });
+    });
     $("#hubKommuDailyPlay")?.addEventListener("click", () => { const track = state.dailyKafTrack; if (!track) return; const index = state.tracks.findIndex((item) => item.id === track.id); playTrack(track, state.tracks, index, { open: true }); });
     $("#hubKommuCompose")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("immigre:open-compose")));
     $("#hubLiveView")?.addEventListener("click", (event) => { const target = event.target.closest("[data-hub-open-post]"); if (target) window.dispatchEvent(new CustomEvent("immigre:open-post", { detail: { postId: target.dataset.hubOpenPost } })); });
     $("#hubClearQueue").addEventListener("click", () => { state.queue = []; localStorage.removeItem("immigre-app-hub-queue"); renderQueue(); });
-    $("#hubStartRadio").addEventListener("click", () => enableShuffleAndPlay(state.tracks, { open: true }));
+    $("#hubStartRadio").addEventListener("click", () => {
+      if (!state.tracks.length) return showToast("La radio est indisponible pour le moment.");
+      enableShuffleAndPlay(state.tracks, { open: "force" });
+    });
     $("#hubClearCart").addEventListener("click", () => { state.cart = []; saveCart(); }); $("#hubFakeCheckout").addEventListener("click", () => showToast("J'ai pas de merch, t'es con ou quoi ?"));
     $("#hubContactForm").addEventListener("submit", submitContact);
     $("#hubLiveActivityRefresh")?.addEventListener("click", () => loadRecentActivity({ force: true }));
@@ -2937,7 +3006,11 @@
   function init() {
     if (!$("#hubHomeView")) return;
     observeBottomNavigation();
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(() => { void loadDailyKafmusicStatus(); void loadAlbums(); }); onViewChange("home"); void flushPendingListenRecords();
+    const initialScreen = document.querySelector(".app-view.is-active")?.dataset.appScreen || "home";
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume);
+    setMusicSpace(document.body.dataset.musicStart === "clips" ? "clips" : "music");
+    setMusicCatalogTab(document.body.dataset.musicStart === "radio" ? "radio" : "tracks");
+    scheduleDailyKafmusicRefresh(); loadData().then(() => { void loadDailyKafmusicStatus(); void loadAlbums(); }); onViewChange(initialScreen); void flushPendingListenRecords();
     // Écran couvert sur Android : on vérifie tout de suite au lieu d'attendre.
     window.setTimeout(() => checkAppUpdates(true), document.documentElement.classList.contains("app-update-gate") ? 0 : 650);
     document.addEventListener("visibilitychange", () => {

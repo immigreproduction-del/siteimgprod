@@ -17,6 +17,8 @@
   }
 
   function isActive(date = today()) {
+    const mode = document.documentElement.dataset.decor;
+    if (mode && mode !== "auto") return mode === "winter";
     if (forced === "off") return false;
     const month = date.getMonth();
     return month === 11 || (month === 0 && date.getDate() <= 6);
@@ -64,6 +66,7 @@
   }
 
   function countdown(date = today()) {
+    if (document.documentElement.dataset.decor === "winter") return "Noël";
     if (!isActive(date)) return "";
     const month = date.getMonth();
     const day = date.getDate();
@@ -79,7 +82,7 @@
   }
 
   window.ImmigreNoel = { isActive: () => isActive(), greeting: () => greeting(), tagline: (period) => tagline(period), countdown: () => countdown() };
-  if (!isActive()) return;
+  let decorated = false;
 
   const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const readSnowPref = () => { try { return localStorage.getItem(SNOW_KEY) !== "off"; } catch { return true; } };
@@ -93,14 +96,14 @@
 
   function snowBlocked() {
     const body = document.body;
-    if (!body || document.hidden) return true;
+    if (!body || document.hidden || !body.classList.contains("is-noel")) return true;
     if (document.documentElement.classList.contains("kafmonde-open")) return true;
     if (BLOCKED_SCREENS.has(body.dataset.appScreen)) return true;
     return BLOCKED_CLASSES.some((name) => body.classList.contains(name));
   }
 
   // still : « réduire les animations » activé, la neige reste posée dans l'air sans tomber.
-  function startSnow(still) {
+  function startSnow() {
     const canvas = document.createElement("canvas");
     canvas.className = "noel-snow";
     canvas.setAttribute("aria-hidden", "true");
@@ -150,6 +153,7 @@
     let drawnAt = 0;
     function draw(time) {
       frame = 0;
+      const still = reduced() || document.documentElement.classList.contains("app-reduced-motion");
       if (on && !still && last && time - drawnAt < 30 && !snowBlocked()) { schedule(); return; }
       drawnAt = time;
       if (!on || snowBlocked()) {
@@ -241,7 +245,7 @@
     if (home && !home.querySelector(".noel-hat")) home.insertAdjacentHTML("beforeend", `<span class="noel-hat noel-hat-nav">${HAT}</span>`);
     const launch = document.querySelector("#appV2Launch");
     if (launch && !launch.querySelector(".noel-hat")) launch.insertAdjacentHTML("afterbegin", `<span class="noel-hat noel-hat-launch">${HAT}</span>`);
-    const teaser = document.querySelector(".kafmonde-teaser");
+    const teaser = document.querySelector("body:not(.immigre-v4) .kafmonde-teaser");
     if (teaser) {
       const small = teaser.querySelector(".kafmonde-teaser-copy small");
       if (small && !small.dataset.noel) { small.dataset.noel = "1"; small.innerHTML = `<i aria-hidden="true"></i>ÉDITION NOËL · EN LIGNE`; }
@@ -253,13 +257,17 @@
   }
 
   function boot() {
-    document.documentElement.classList.add("is-noel");
-    document.body.classList.add("is-noel");
-    const snow = startSnow(reduced());
+    const active = isActive();
+    document.documentElement.classList.toggle("is-noel", active);
+    document.body.classList.toggle("is-noel", active);
+    if (!active || decorated) return;
+    decorated = true;
+    const snow = startSnow();
     decorateChrome();
     decorateHero(snow);
   }
 
+  window.addEventListener("immigre:season", boot);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
   else boot();
 })();

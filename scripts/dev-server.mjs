@@ -9,6 +9,7 @@ const root = fileURLToPath(new URL("../public", import.meta.url));
 const preview = process.env.IMMIGRE_PREVIEW_V4 === "1"
   ? await import("./site-preview-v4.mjs")
   : process.env.IMMIGRE_PREVIEW_V2 === "1" ? await import("./experience-preview-data.mjs") : null;
+const { apkUrl } = JSON.parse(await readFile(join(root, "app-update.json"), "utf8"));
 const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -22,6 +23,7 @@ const types = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".mp4": "video/mp4",
+  ".json": "application/json; charset=utf-8",
   ".apk": "application/vnd.android.package-archive",
 };
 
@@ -51,7 +53,7 @@ const server = createServer(async (request, response) => {
   const requestedPath = url.pathname === "/"
     ? "/index.html"
     : url.pathname === "/assets/downloads/Immigre-App-latest.apk"
-      ? "/assets/downloads/Immigre-App-v2.0.3.apk"
+      ? apkUrl
     : url.pathname === "/app" || url.pathname === "/app/"
       ? "/app/index.html"
     : url.pathname === "/social-app" || url.pathname === "/social-app/"

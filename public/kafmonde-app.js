@@ -249,13 +249,19 @@
     if (!matchMedia("(pointer: coarse)").matches && !/Capacitor|wv\)/i.test(navigator.userAgent)) open();
     else choose();
   }, true);
-  addEventListener("popstate", () => {
-    // Un panneau ouvert dans le jeu (sac, plan, menu…) se ferme d'abord ; le Kafmonde ne se ferme qu'au retour suivant.
+  function back(fromHistory = false) {
+    if (chooser) return closeChooser();
+    if (!frame) return;
     let handled = false;
-    try { handled = Boolean(frame?.contentWindow?.MondeMobile?.back?.()); } catch {}
-    if (handled) { history.pushState({ ...(history.state || {}), kafmonde: true }, ""); return; }
-    close(true);
-  });
+    try { handled = Boolean(frame.contentWindow?.MondeMobile?.back?.()); } catch {}
+    if (handled) {
+      // Le bouton natif ne dépile pas l’historique, le geste du navigateur si.
+      if (fromHistory) history.pushState({ ...(history.state || {}), kafmonde: true }, "");
+      return;
+    }
+    close(fromHistory);
+  }
+  addEventListener("popstate", () => back(true));
   addEventListener("message", (event) => { if (event.origin === location.origin && event.data === "immigre-game-close") close(false); });
   addEventListener("immigre:authchange", (event) => applyAccess(event.detail?.user || null));
   applyAccess(null);
@@ -263,6 +269,7 @@
     .then((response) => (response.ok ? response.json() : null)).then((data) => applyAccess(data?.user || null)).catch(() => {});
   window.ImmigreKafmonde = {
     open: choose,
+    back,
     close: () => { if (chooser) return closeChooser(); close(false); },
     isOpen: () => Boolean(frame || chooser),
   };

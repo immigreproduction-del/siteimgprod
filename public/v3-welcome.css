@@ -70,15 +70,33 @@ body.v3w-open { overflow: hidden; }
 .v3w-replay b { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; background: linear-gradient(135deg, #ff6a3d, #ff2fd0); font-size: 1.2rem; font-weight: 900; }
 .v3w-replay:active { transform: scale(.98); }
 
-/* Mise à jour obligatoire de l'APK : écran opaque en bande-annonce de la V3. */
-.hub-native-update.is-v3-teaser { z-index: 2147482000; overflow: hidden; background: radial-gradient(90% 60% at 50% 30%, rgba(255, 47, 208, .18), transparent 70%), #05040a; backdrop-filter: none; }
-.hub-native-update.is-v3-teaser::before { position: absolute; top: 30%; left: 50%; width: 160vmax; height: 160vmax; content: ""; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 106, 61, .12) 0 6deg, transparent 6deg 18deg, rgba(47, 231, 255, .08) 18deg 22deg, transparent 22deg 30deg); -webkit-mask-image: radial-gradient(closest-side, #000, transparent 70%); mask-image: radial-gradient(closest-side, #000, transparent 70%); transform: translate(-50%, -50%); animation: v3w-rays 50s linear infinite; pointer-events: none; }
-.hub-update-teaser-digit { display: none; }
-.is-v3-teaser .hub-native-update-card { position: relative; border: 0; background: none; box-shadow: none; }
-.is-v3-teaser .hub-native-update-card > img { display: none; }
-.is-v3-teaser .hub-update-teaser-digit { display: block; margin: 0 auto 6px; font-size: clamp(120px, 36vw, 170px); font-weight: 900; line-height: 1; letter-spacing: -.06em; background: linear-gradient(100deg, #ffd66f, #ff6a3d 25%, #ff2fd0 50%, #2fe7ff 75%, #ff6a3d); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 26px rgba(255, 47, 208, .45)); animation: v3w-shine 3.2s ease-in-out infinite; }
-.is-v3-teaser #hubNativeUpdateVersion { color: #ffd66f; letter-spacing: .26em; }
-.is-v3-teaser h2 { font-weight: 900; }
-.is-v3-teaser .hub-native-update-progress span { background: linear-gradient(90deg, #ff6a3d, #ff2fd0, #2fe7ff); }
-.is-v3-teaser #hubNativeUpdateInstall { border: 0; border-radius: 999px; background: linear-gradient(100deg, #ff6a3d, #ff2fd0 55%, #8a5bff); color: #fff; box-shadow: 0 16px 40px -12px rgba(255, 47, 208, .8); }
-@media (prefers-reduced-motion: reduce) { .hub-native-update.is-v3-teaser::before, .is-v3-teaser .hub-update-teaser-digit { animation: none; } }
+/* Installation Android, y compris lorsque l'appareil est en paysage. */
+#hubNativeUpdate {
+  z-index: 2147482000;
+  overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 25%, #492332, transparent 62%), #0e0e14;
+  backdrop-filter: none;
+}
+#hubNativeUpdate .hub-native-update-card {
+  margin: auto;
+  background: #1c1b22;
+  border-color: #ffffff1e;
+  border-radius: 26px;
+  padding: clamp(18px, 5vw, 32px);
+}
+#hubNativeUpdate .hub-native-update-card img { display: block; width: 68px; height: 68px; border-radius: 18px; }
+#hubNativeUpdateVersion { color: #ffb08d; letter-spacing: .09em; }
+#hubNativeUpdateTitle { font-size: clamp(1.5rem, 6vw, 1.85rem); text-wrap: balance; }
+#hubNativeUpdateNotes { color: #cecad3; line-height: 1.5; }
+#hubNativeUpdateProgress { height: 7px; border: 0; }
+#hubNativeUpdateProgressBar { background: linear-gradient(90deg, #ffae63, #ff7044, #ff6597); }
+#hubNativeUpdateInstall { background: #ff925f; color: #23100b; font-size: .94rem; border: 0; border-radius: 15px; }
+#hubNativeUpdateInstall:disabled { background: #ffffff12; color: #f0e2dd; opacity: 1; }
+#hubNativeUpdateStatus { font-size: .82rem; line-height: 1.45; color: #d7d0cd; }
+@media (max-height: 450px) {
+  #hubNativeUpdate .hub-native-update-card img { display: none; }
+  #hubNativeUpdate .hub-native-update-card { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hubNativeUpdate .hub-native-update-card { animation: none; }
+}

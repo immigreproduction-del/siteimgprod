@@ -623,11 +623,52 @@ textarea:focus-visible {
   margin-top: 4px;
 }
 
-.app-settings-account-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+.app-session-card {
+  margin: 0 14px 14px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid rgba(255, 139, 94, .28);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 0 0, #48251f 0, transparent 78%), #19191f;
 }
+.app-session-card > img { border-radius: 50%; object-fit: cover; }
+.app-session-card small { color: #ffb093; font-weight: 700; }
+.app-session-card strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.12rem; }
+#appLogout, .app-session-action {
+  min-height: 46px;
+  border: 1px solid var(--app-line);
+  border-radius: 13px;
+  background: #ffffff08;
+  color: var(--app-text);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 700;
+}
+#appLogout {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #ffdfcf;
+  color: #36170e;
+}
+#appLogout svg { width: 20px; height: 20px; }
+#appLogout:disabled { opacity: .7; }
+#appSettingsView .app-settings-account-card input { font-size: 1rem; }
+#appSettingsView .app-settings-account-card .app-button { min-height: 44px; }
+#appActivityConsentSettings { min-width: 90px; min-height: 44px; }
+@media (max-width: 360px) {
+  .app-settings-panel[data-settings-panel="account"] .app-settings-row { flex-direction: column; align-items: stretch; gap: 12px; }
+}
+#appAccountActions { gap: 10px; }
+#appAccountActions .app-settings-note { text-align: center; font-size: .8rem; }
+.app-account-danger { border-top: 1px solid var(--app-line); padding-top: 6px; }
+.app-account-danger summary { padding: 14px 0; cursor: pointer; font-size: .86rem; font-weight: 700; color: #ff9aab; }
+.app-account-danger #appDeleteAccount { display: block; margin: 8px auto 0; min-height: 44px; color: #ff9aab; }
 
 .app-settings-note {
   margin: 0;
@@ -2411,26 +2452,36 @@ body.app-emote-picker-open { overflow: hidden; }
 }
 
 .app-install-guide-card {
-  width: min(100%, 520px);
-  padding: 30px 26px 24px;
-  border: 1px solid color-mix(in srgb, var(--app-green) 55%, var(--app-line));
+  width: min(100%, 460px);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px;
+  border: 1px solid #ffffff20;
   border-radius: 24px;
-  background: linear-gradient(145deg, #202c2b, #15181c 72%);
-  box-shadow: 0 25px 100px rgba(0, 0, 0, 0.62), 0 0 55px rgba(80, 210, 160, 0.12);
-  text-align: center;
-  animation: app-intro-android-in 180ms ease-out both;
+  background: radial-gradient(ellipse at top left, #3e2522, transparent 68%), #17171c;
+  box-shadow: 0 25px 100px #0009;
+  text-align: left;
 }
-
+.app-install-brand { display: flex; align-items: center; gap: 12px; }
+.app-install-brand img { border-radius: 13px; }
+.app-install-brand strong { font-size: 1rem; color: #ffd1b9; }
+#appInstallDismiss {
+  width: 44px; height: 44px;
+  flex: none;
+  margin-left: auto;
+  border: 1px solid #ffffff24;
+  border-radius: 50%;
+  color: #fff;
+  background: #ffffff0c;
+  font: 1.6rem/1 system-ui;
+}
 .app-install-guide-card h2 {
-  margin: 8px 0 14px;
-  font-size: 2rem;
-}
-
-.app-install-guide-card > p:not(.app-kicker) {
-  max-width: 34rem;
-  margin: 0 auto 20px;
-  color: var(--app-muted);
-  line-height: 1.55;
+  margin: 18px 0 16px;
+  max-width: 20ch;
+  font-size: clamp(1.45rem, 6.6vw, 1.86rem);
+  line-height: 1.12;
+  text-wrap: balance;
 }
 
 .app-install-steps {
@@ -2459,12 +2510,25 @@ body.app-emote-picker-open { overflow: hidden; }
 }
 
 .app-install-guide-card .app-text-button {
-  margin-top: 12px;
+  display: block;
+  margin: 4px auto 0;
+  min-height: 44px;
+}
+#appInstallGuideClose {
+  width: 100%;
+  background: #ffffff0d;
+  border: 1px solid #ffffff17;
+  border-radius: 14px;
+  color: var(--app-text);
+  font-size: .9rem;
 }
 
 .app-install-ios-steps {
-  gap: 12px;
-  text-align: center;
+  gap: 16px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-size: .94rem;
 }
 
 .app-install-ios-steps ol {
@@ -2491,8 +2555,8 @@ body.app-emote-picker-open { overflow: hidden; }
   height: 30px;
   place-items: center;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--app-green) 18%, var(--app-surface));
-  color: var(--app-green);
+  background: #ff895323;
+  color: #ffae83;
 }
 
 .app-install-ios-steps li strong {
@@ -2516,28 +2580,17 @@ body.app-emote-picker-open { overflow: hidden; }
 }
 
 .app-ios-share-hint {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding-top: 4px;
-  color: var(--app-blue);
-  font-size: 0.72rem;
-  font-weight: 800;
-}
-
-.app-ios-share-hint span {
-  animation: app-ios-share-point 1.3s ease-in-out infinite;
-  font-size: 1.25rem;
+  padding: 12px 0 0;
+  margin: 0;
+  border-top: 1px solid var(--app-line);
+  color: var(--app-muted);
+  font-size: .8rem;
+  line-height: 1.45;
 }
 
 .app-install-ios-browser .app-text-button {
   justify-self: center;
   margin-top: 4px;
-}
-
-@keyframes app-ios-share-point {
-  50% { transform: translateY(4px); }
 }
 
 /* Android can paint fixed blurred layers as black tiles during popup animations. */
@@ -4064,9 +4117,9 @@ html.app-ios.app-browser .app-install-guide {
 
 html.app-ios.app-browser .app-install-guide-card {
   width: 100%;
-  max-height: calc(var(--app-height, 100dvh) - 10px);
+  max-height: calc(var(--app-height, 100dvh) - max(16px, env(safe-area-inset-top)));
   overflow-y: auto;
-  padding: 24px 20px max(18px, env(safe-area-inset-bottom));
+  padding: 18px 20px max(18px, env(safe-area-inset-bottom));
   border-right: 0;
   border-bottom: 0;
   border-left: 0;
@@ -4086,7 +4139,6 @@ html.app-ios.app-browser .app-install-guide-card {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-ios-share-hint span,
   html.app-ios .app-view.is-active,
   html.app-ios.app-browser .app-install-guide-card {
     animation: none;

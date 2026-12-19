@@ -146,13 +146,26 @@
     const mine = user ? kapsules.groups.find((group) => String(group.userId) === String(user.id)) : null;
     const others = kapsules.groups.filter((group) => group !== mine)
       .sort((a, b) => Number(groupSeen(a, seen)) - Number(groupSeen(b, seen)));
+    const home = document.getElementById("v4Stories");
+    const cover = group => {
+      const item = group.items.find(item => !seen[item.id]) || group.items[0];
+      return home && item?.mediaType === "image" ? item.mediaUrl : avatarSrc(group.avatarUrl);
+    };
+    if (home) {
+      const groups = mine ? [mine, ...others] : others;
+      const add = '<button type="button" data-v4-create><span aria-hidden="true">＋</span>Créer</button>';
+      const empty = '<button type="button" data-app-view="feed" class="v4-empty">Partage la première Kapsule du jour <b>›</b></button>';
+      home.innerHTML = add + (groups.length ? groups.slice(0, 10).map(group =>
+        `<button type="button" data-kapsule-open="${escape(group.userId)}" class="${groupSeen(group, seen) ? "" : "is-new"}"><span><img src="${escape(cover(group))}" alt="" loading="lazy" decoding="async" /></span><small>${escape(group === mine ? "Toi" : group.displayName)}</small></button>`
+      ).join("") : empty);
+    }
     // The website only shows Kapsules: creating one stays in the app.
     const canCreate = kit()?.canCreateKapsule !== false;
     if ((!user || (!canCreate && !mine)) && !others.length) { row.hidden = true; row.replaceChildren(); return; }
     const own = user && (canCreate || mine)
       ? `<div class="app-kapsule is-own${mine ? "" : " is-empty"}"><button type="button" class="app-kapsule-ring${mine && !groupSeen(mine, seen) ? " is-new" : ""}" ${mine ? `data-kapsule-open="${escape(mine.userId)}"` : "data-kapsule-create"} aria-label="${mine ? "Voir tes Kapsules" : "Créer une Kapsule"}"><img src="${escape(avatarSrc(user.avatarUrl))}" alt="" loading="lazy" decoding="async" /></button>${canCreate ? '<button type="button" class="app-kapsule-add" data-kapsule-create aria-label="Ajouter une Kapsule">+</button>' : ""}<small>Ta Kapsule</small></div>`
       : "";
-    row.innerHTML = own + others.map((group) => `<div class="app-kapsule"><button type="button" class="app-kapsule-ring${groupSeen(group, seen) ? "" : " is-new"}" data-kapsule-open="${escape(group.userId)}" aria-label="Kapsules de ${escape(group.displayName)}"><img src="${escape(avatarSrc(group.avatarUrl))}" alt="" loading="lazy" decoding="async" /></button><small>${escape(group.displayName)}</small></div>`).join("");
+    row.innerHTML = own + others.map((group) => `<div class="app-kapsule"><button type="button" class="app-kapsule-ring${groupSeen(group, seen) ? "" : " is-new"}" data-kapsule-open="${escape(group.userId)}" aria-label="Kapsules de ${escape(group.displayName)}"><img src="${escape(cover(group))}" alt="" loading="lazy" decoding="async" /></button><small>${escape(group.displayName)}</small></div>`).join("");
     row.hidden = false;
     // The first new Kapsule of the first circles is fetched in the background: opening one is then instant.
     clearTimeout(renderKapsules.preload);
@@ -196,7 +209,7 @@
     node.innerHTML = `
       <input type="file" accept="${isAndroidNative ? "image/*" : "image/*,video/*"}" ${isIosNative ? "" : 'capture="environment"'} data-kapsule-camera hidden />
       <input type="file" accept="video/*" ${isIosNative ? "" : 'capture="environment"'} data-kapsule-video hidden />
-      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" data-kapsule-file hidden />
+      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov" data-kapsule-file hidden />
       <div class="kapsule-studio-stage" data-kapsule-stage>
         <video class="kapsule-studio-live" data-kapsule-live playsinline webkit-playsinline muted autoplay hidden></video>
         <div class="kapsule-studio-empty" data-kapsule-empty${camera && canLive ? " hidden" : ""}>
@@ -316,7 +329,9 @@
       } catch (error) {
         if (composer?.node !== node || composer.liveToken !== token) return;
         composer.liveFailed = true;
-        showSources(error?.name === "NotAllowedError" ? "Autorise l'appareil photo pour prendre ta Kapsule ici." : "");
+        showSources(error?.name === "NotAllowedError"
+          ? "Accès à la caméra refusé. Essaie Photo ou choisis un fichier dans Galerie."
+          : "Viseur indisponible. Utilise Photo ou Galerie.");
       }
     };
     // Ce que montre le viseur, à l'identique : le cadre plein écran, en miroir pour la caméra selfie.
@@ -571,34 +586,46 @@
       }
       if (target.closest("[data-kapsule-publish]") && composer.file) {
         const publish = target.closest("[data-kapsule-publish]");
+        const draft = composer;
+        const { file, kind } = draft;
         publish.disabled = true;
         status.textContent = "Envoi de ta Kapsule…";
         try {
           const words = caption.value.trim();
           // Photo : réduite à la taille d'un écran avant l'envoi (une photo d'appareil fait souvent plusieurs Mo).
           // Avec du texte, il est incrusté dans l'image, pas besoin de légende en plus.
-          const photo = composer.kind === "image" && composer.file.type !== "image/gif";
-          const prepared = photo ? await burnText(composer.file, words, composer.text, $in("[data-kapsule-stage]"), composer.strokes, composer.frame) : null;
-          const burned = prepared && words ? prepared : null;
-          const file = prepared || composer.file;
-          const asset = await kit().upload(file, composer.kind === "voice" ? { voice: true } : { allowAudio: false });
-          const media = { ...asset, type: composer.kind === "voice" ? "voice" : asset.type };
-          const data = await kit().api({ action: "add-kapsule", media, caption: burned ? "" : words });
+          const photo = kind === "image" && file.type !== "image/gif";
+          const prepared = photo ? await burnText(file, words, draft.text, $in("[data-kapsule-stage]"), draft.strokes, draft.frame) : null;
+          if (composer !== draft || draft.file !== file) return;
+          const asset = await kit().upload(prepared || file, kind === "voice" ? { voice: true } : { allowAudio: false });
+          // Une fermeture ou un nouvel essai pendant l’envoi annule cette publication.
+          if (composer !== draft || draft.file !== file) return;
+          const media = { ...asset, type: kind === "voice" ? "voice" : asset.type };
+          const data = await kit().api({ action: "add-kapsule", media, caption: prepared ? "" : words });
           kapsules.groups = Array.isArray(data.kapsules) ? data.kapsules : kapsules.groups;
           kapsules.loadedAt = Date.now();
           renderKapsules();
-          closeComposer();
+          if (composer === draft && draft.file === file) closeComposer();
           fx()?.haptic?.("success");
           kit()?.toast?.("Kapsule publiée pour 24 h.");
         } catch (error) {
-          status.textContent = error?.message || "La Kapsule n'a pas pu être envoyée.";
+          if (composer === draft && draft.file === file) status.textContent = error?.message || "La Kapsule n'a pas pu être envoyée.";
+        } finally {
           publish.disabled = false;
         }
       }
     });
     const onPicked = (event) => {
-      const file = event.target.files?.[0];
+      let file = event.target.files?.[0];
+      event.target.value = "";
       if (!file) return;
+      if ((!file.type || file.type === "application/octet-stream") && /\.mov$/i.test(file.name)) {
+        file = new File([file], file.name, { type: "video/quicktime", lastModified: file.lastModified });
+      }
+      if (!file.type.startsWith("image/") && !["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+        status.textContent = "Choisis une photo ou une vidéo MP4, MOV ou WebM.";
+        return;
+      }
       if (file.size > 50 * 1024 * 1024) { status.textContent = "Le média doit faire moins de 50 Mo."; return; }
       setFile(file, file.type.startsWith("video/") ? "video" : "image");
     };
@@ -1130,12 +1157,12 @@
   };
 
   document.addEventListener("click", (event) => {
-    if (event.target.closest("[data-kapsule-create]")) { if (kit()?.canCreateKapsule !== false) openComposer(); return; }
+    if (event.target.closest("[data-kapsule-create], [data-v4-create]")) { if (kit()?.canCreateKapsule !== false) openComposer(); return; }
     const open = event.target.closest("[data-kapsule-open]");
     if (open) openViewer(open.dataset.kapsuleOpen);
   });
 
-  window.addEventListener("immigre:viewchange", (event) => { if (event.detail?.view === "feed") void loadKapsules(); });
+  window.addEventListener("immigre:viewchange", (event) => { if (event.detail?.view === "feed" || (event.detail?.view === "home" && document.getElementById("v4Stories"))) void loadKapsules(); });
   window.addEventListener("immigre:authchange", () => renderKapsules());
   // Website (site-app-extras.js): same row on its Social page.
   window.addEventListener("immigre:site-user", () => renderKapsules());

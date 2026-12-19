@@ -122,15 +122,18 @@ async function routePreview(page, payload = tracks) {
     const url = new URL(route.request().url());
     if (url.origin === origin && url.pathname === "/api/tracks") return route.fulfill({ json: { tracks: payload } });
     if (url.origin === origin) return route.continue();
+    if (url.hostname === "w.soundcloud.com" && route.request().resourceType() === "document") {
+      return route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Test widget</title>" });
+    }
     return route.abort();
   });
 }
 
 async function verifyDirectMobilePlayback(browser, { name, userAgent, url, capacitor = false }) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent, serviceWorkers: "block" });
-  await context.addInitScript(({ withCapacitor }) => {
+  await context.addInitScript(({ withCapacitor, contentVersion, versionCode }) => {
     localStorage.setItem("immigre-social-intro-seen", "1");
-    localStorage.setItem("immigre-app-content-update-1.2.8-emotes-cadres-kafpoints.1", "1");
+    localStorage.setItem(`immigre-app-content-update-${contentVersion}`, "1");
     localStorage.setItem("immigre-app-kommu-thanks-v1:preview-member", "1");
     if (!withCapacitor) return;
     const listener = async () => ({ remove: async () => {} });
@@ -141,7 +144,7 @@ async function verifyDirectMobilePlayback(browser, { name, userAgent, url, capac
         App: { addListener: listener },
         Haptics: { impact: async () => {} },
         ImmigreAudio: {
-          getCapabilities: async () => ({ engineVersion: 4, appVersionCode: 11, systemSessionStable: true, nativeAudioStable: false }),
+          getCapabilities: async () => ({ engineVersion: 4, appVersionCode: versionCode, systemSessionStable: true, nativeAudioStable: false }),
           initialize: async () => {},
           addListener: listener,
           updateSession: async () => {},
@@ -149,7 +152,7 @@ async function verifyDirectMobilePlayback(browser, { name, userAgent, url, capac
         },
       },
     };
-  }, { withCapacitor: capacitor });
+  }, { withCapacitor: capacitor, ...require("../public/app-update.json") });
   const page = await context.newPage();
   await routePreview(page, directTracks);
   await page.goto(`${origin}${url}`, { waitUntil: "domcontentloaded" });
@@ -197,6 +200,9 @@ async function waitForFourTracks(page) {
     const sitePage = await siteContext.newPage();
     await routePreview(sitePage);
     await sitePage.goto(`${origin}/music`, { waitUntil: "domcontentloaded" });
+    await sitePage.addLocatorHandler(sitePage.locator("#accountWelcomeModal:visible"), () =>
+      sitePage.locator("#accountWelcomeModal button[data-account-modal-close]").click()
+    );
     await sitePage.locator('#trackGrid [data-play-track="qa-1"]').click();
     const siteResult = await waitForFourTracks(sitePage);
     assert.deepEqual(siteResult.starts.map((url) => url.match(/qa-\d/)?.[0]), ["qa-1", "qa-2", "qa-3", "qa-4"]);
@@ -211,11 +217,11 @@ async function waitForFourTracks(page) {
       serviceWorkers: "block",
     });
     await installFakeSoundCloud(iosContext);
-    await iosContext.addInitScript(() => {
+    await iosContext.addInitScript(({ contentVersion }) => {
       localStorage.setItem("immigre-social-intro-seen", "1");
-      localStorage.setItem("immigre-app-content-update-1.2.8-emotes-cadres-kafpoints.1", "1");
+      localStorage.setItem(`immigre-app-content-update-${contentVersion}`, "1");
       localStorage.setItem("immigre-app-kommu-thanks-v1:preview-member", "1");
-    });
+    }, require("../public/app-update.json"));
     const iosPage = await iosContext.newPage();
     await routePreview(iosPage);
     await iosPage.goto(`${origin}/social-app/?view=music&previewIosUi=1`, { waitUntil: "domcontentloaded" });
