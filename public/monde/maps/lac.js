@@ -1670,7 +1670,7 @@
     Object.assign(ICE_B, { x1: x + GAP, x2: 995 });
     if (!surfaces.includes(ICE_B)) surfaces.push(ICE_B);
     WATERS.length = 0;
-    WATERS.push({ x1: x - GAP, x2: x + GAP, y: ICE_Y, bottom: ICE_Y + 90 });
+    WATERS.push({ kind: "ice", x1: x - GAP, x2: x + GAP, y: ICE_Y, bottom: ICE_Y + 90 });
     thin.d = 0;
     const rand = Ink.seeded(Math.floor(Math.abs(at) * 10) % 100000 + 3);
     for (let i = 0; i < 6; i += 1) {
@@ -1786,7 +1786,7 @@
   // Le trou, sous les persos (dans le calque de la glace) : l'eau sombre, l'épaisseur de la glace sur le bord du fond,
   // les ronds dans l'eau, les morceaux qui flottent, le givre qui regagne depuis le bord, puis la cicatrice.
   function chunk(c, ch, t, front) {
-    const bob = Math.sin(t * 1.7 + ch.ph) * 0.7;
+    const bob = Math.sin(t * 1.7 + ch.ph) * 0.7 + WorldWater.offset(WATERS[0], ch.x, t) * 0.45;
     c.save();
     c.translate(ch.x, ch.y + bob);
     c.rotate(Math.sin(t * 0.5 + ch.ph) * 0.06);
@@ -1997,7 +1997,10 @@
     holePath(ctx, hole.x, ICE_Y);
     ctx.clip();
     ctx.beginPath();
-    ctx.rect(box.x, ICE_Y + 0.5, box.w, HOLE_RY + 4);
+    const zone = WATERS[0];
+    for (let x = zone.x1; x <= zone.x2; x += 2) ctx.lineTo(x, WorldWater.surface(zone, x, t));
+    ctx.lineTo(zone.x2, ICE_Y + HOLE_RY + 4);
+    ctx.lineTo(zone.x1, ICE_Y + HOLE_RY + 4);
     ctx.clip();
     ctx.save();
     if (freeze > 0) {
@@ -2006,6 +2009,7 @@
       ctx.clip();
     }
     waterIn(ctx, t, 0.86);
+    WorldWater.draw(ctx, zone);
     ctx.restore();
     if (freeze > 0) frost(ctx, hole.x, freeze, t);
     ctx.restore();
@@ -2600,6 +2604,7 @@
 
     keepOutOfTheEnd(crowd);
     holeStep(crowd, t, dt);
+    if (hole.open) WorldWater.update(WATERS[0], t, crowd);
     uses(t, crowd, dt);
     fishingStep(crowd, t, gap);
     stepParts(dt);

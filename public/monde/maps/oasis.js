@@ -67,7 +67,7 @@
   const land = Ink.terrain(at(GROUND));
   const gy = land.heightAt;
 
-  const WATER = { x1: P(572), x2: P(1268), y: P(684), bottom: P(808) };
+  const WATER = { kind: "pool", x1: P(572), x2: P(1268), y: P(684), bottom: P(808) };
 
   // La lèvre d'herbe au bord de la falaise (on y arrive en haut de la liane).
   const LIP = span(134, 163, 406);
@@ -770,9 +770,7 @@
   // Devant les personnages : qui nage passe sous l'eau. On recopie l'eau de l'image par-dessus, un peu
   // transparente, et les rochers de devant (à droite) en entier : ils cachent ceux qui plongent derrière.
   const POOL_EDGE = [[572, 684], [1268, 684], [1262, 697], [1250, 722], [1234, 755], [1212, 782], [1185, 797], [1120, 801], [1000, 805], [880, 806], [760, 803], [660, 801], [625, 795], [600, 776], [586, 745], [578, 705]];
-  const POOL_PATH = Ink.pathOf(at(POOL_EDGE));
-  const CLEAR = "rgba(0, 0, 0, 0)";
-  const BED = land.samples.filter(([x]) => x >= WATER.x1 - 10 && x <= WATER.x2 + 10);
+  const BED = at(POOL_EDGE.slice(2).reverse());
   function underwater(ctx, crowd) {
     const image = place();
     if (!image) return;
@@ -785,8 +783,8 @@
       const s = pixels(image) / K;
       const h = WATER.bottom - WATER.y;
       ctx.save();
-      ctx.clip(POOL_PATH);
-      ctx.globalAlpha = 0.5;
+      WorldWater.clip(ctx, WATER, BED);
+      ctx.globalAlpha = 0.32;
       ctx.drawImage(image, left * s, WATER.y * s, 72 * s, h * s, left, WATER.y, 72, h);
       ctx.restore();
     }
@@ -934,6 +932,7 @@
           d.y = d.floor.y - 6;
           d.hit = t;
           if (d.floor.water) {
+            WorldWater.impulse(WATER, P(d.x), 100);
             sfx("plop", d.x, d.y, 0.5);
             burst("spark", d.x, d.y, 3, t, { spread: 40, up: 30 });
           } else {
@@ -1231,6 +1230,7 @@
         k.spin += dt * 14;
         if (k.y >= WATER.y / K && k.x > 580 && k.x < 1260) {
           k.state = "sink";
+          WorldWater.impulse(WATER, P(k.x), 80, 16);
           k.y = WATER.y / K;
           k.floor = floorBelow(k.x, k.y + 6, t).y - 4;
           sfx("plop", k.x, k.y, 0.5);
@@ -1506,6 +1506,7 @@
   let lastT = 0;
   let lastCrowd = [];
   function animate(ctx, t, crowd) {
+    WorldWater.update(WATER, t, crowd);
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;
@@ -1550,7 +1551,7 @@
     underwater(ctx, crowd);
     // L'eau du bassin qui ondule : la ligne de surface et ses reflets bougent par-dessus ceux de l'image,
     // avec les ronds autour de ceux qui nagent et les éclaboussures.
-    Props.water(ctx, t, dt, crowd, WATER, BED, { colors: [CLEAR, CLEAR], line: "rgba(235, 252, 255, .8)", glints: 5 });
+    WorldWater.draw(ctx, WATER, BED);
     onImage(ctx, (c) => drawBits(c, t, dt));
     // La nuit, c'est light qui dessine les bulles et la flèche, par-dessus le voile.
     if (nightOn < 0.01) {

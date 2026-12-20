@@ -23,7 +23,7 @@
   const Props = window.Props;
   const { near } = Props;
   const { W, H, IMG } = Maps;
-  const { INK, terrain, ledge, vertical, seeded, pathOf, lerp } = Ink;
+  const { INK, terrain, ledge, vertical, seeded, lerp } = Ink;
   const TAU = Math.PI * 2;
   const sfx = (name, x, y) => window.WorldSound?.play(name, { x, y });
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -54,7 +54,7 @@
   const gy = land.heightAt;
 
   // Le ruisseau : de berge à berge, là où le sol passe sous la surface.
-  const STREAM = { x1: 0, x2: 0, y: P(734), bottom: P(870) };
+  const STREAM = { kind: "brook", x1: 0, x2: 0, y: P(734), bottom: P(870) };
   { let x = P(600); while (gy(x) <= STREAM.y) x += 1; STREAM.x1 = x; }
   { let x = P(1100); while (gy(x) <= STREAM.y) x -= 1; STREAM.x2 = x; }
   const BROOK = [[STREAM.x1, STREAM.y], ...land.samples.filter(([x]) => x > STREAM.x1 && x < STREAM.x2).map(([x, y]) => [x, Math.max(STREAM.y, y)]), [STREAM.x2, STREAM.y]];
@@ -379,6 +379,7 @@
   ];
 
   function animate(ctx, t, crowd) {
+    WorldWater.update(STREAM, t, crowd);
     seasonSync();
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
@@ -435,6 +436,7 @@
         }
         f.jump = null;
         f.y = STREAM.y + 14;
+        WorldWater.impulse(STREAM, f.x, 135);
         burst("drop", f.x, STREAM.y, 5, { up: 2.6 });
         sfx("plop", f.x, STREAM.y);
       }
@@ -464,6 +466,7 @@
         const dx = f.d * 50;
         f.jump = { at: t, x: f.x, dx: f.x + dx > left && f.x + dx < right ? dx : -dx };
         f.d = Math.sign(f.jump.dx);
+        WorldWater.impulse(STREAM, f.x, -105);
         burst("drop", f.x, STREAM.y, 5, { up: 2.6 });
         sfx("plop", f.x, STREAM.y);
       }
@@ -878,30 +881,25 @@
 
   // Devant les personnages : qui nage passe sous l'eau du dessin (on la recopie par-dessus ses jambes,
   // un peu transparente), les ronds et les éclaboussures, une brume légère au ras du sol, puis les bulles.
-  const CLEAR = "rgba(0, 0, 0, 0)";
-  let frontT = 0;
   function animateFront(ctx, t, crowd) {
-    const dt = Math.min(0.1, Math.max(0, t - frontT));
-    frontT = t;
     // L'arrosoir du pommier de Kafville : posé au bord du plancher de la cabane (pas sur le siège, pour que ↓
     // le prenne sans s'asseoir), à remplir dans la mare juste en dessous.
     window.WorldArrosoir?.frame(ctx, t, crowd, { map: "foret", rest: { x: P(229), y: P(FLOOR_Y), half: 16 }, pond: { x1: STREAM.x1, x2: STREAM.x2, y: STREAM.y } });
     const image = decor();
     if (image) {
-      const brook = pathOf(BROOK);
       const s = pixels(image) / K;
       const h = STREAM.bottom - STREAM.y;
       for (const person of crowd) {
         const { x, y } = person.body;
         if (x < STREAM.x1 || x > STREAM.x2 || y <= STREAM.y + 2) continue;
         ctx.save();
-        ctx.clip(brook);
-        ctx.globalAlpha = 0.8;
+        WorldWater.clip(ctx, STREAM, BROOK);
+        ctx.globalAlpha = 0.44;
         ctx.drawImage(image, (x - 36) * s, STREAM.y * s, 72 * s, h * s, x - 36, STREAM.y, 72, h);
         ctx.restore();
       }
     }
-    Props.water(ctx, t, dt, crowd, STREAM, land.samples, { colors: [CLEAR, CLEAR], line: CLEAR, glints: 3 });
+    WorldWater.draw(ctx, STREAM, BROOK);
     for (let i = 0; i < 3; i += 1) {
       const x = ((t * (10 + i * 4) + i * 480) % (W + 600)) - 300;
       const y = P(680) + i * 16;

@@ -280,8 +280,10 @@
     c.lineTo(x2, BOTTOM);
     c.closePath();
   };
-  // La surface : trois ondulations qui filent vers la droite.
-  const waveY = (x, t) => SURFACE + 2.6 * Math.sin(x * 0.045 - t * 7.5) + 1.5 * Math.sin(x * 0.11 - t * 12.3) + 0.9 * Math.sin(x * 0.23 - t * 17);
+  // Le courant passe derrière les piles. Les chocs des pièces et des poissons
+  // se propagent sur toute sa largeur, dans les coordonnées de l’illustration.
+  const RIVER = { kind: "torrent", x1: -10, x2: 1690, y: SURFACE, bottom: BOTTOM };
+  const waveY = (x, t) => WorldWater.surface(RIVER, x, t) + 2.6 * Math.sin(x * 0.045 - t * 7.5) + 1.5 * Math.sin(x * 0.11 - t * 12.3) + 0.9 * Math.sin(x * 0.23 - t * 17);
   // Ce qui passe en x à l'instant t, parti de x0 à la vitesse v (en boucle derrière les piles).
   const flow = (x0, v, t) => ((((x0 + t * v) % LOOP) + LOOP) % LOOP) - 110;
 
@@ -503,7 +505,7 @@
         const a = age - k * 0.2;
         if (a < 0) continue;
         c.beginPath();
-        c.ellipse(sp.x + a * 60, SURFACE + 2, 6 + a * 46, 2 + a * 7, 0, 0, TAU);
+        c.ellipse(sp.x + a * 60, waveY(sp.x + a * 60, t) + 2, 6 + a * 46, 2 + a * 7, 0, 0, TAU);
         c.lineWidth = 2;
         c.strokeStyle = `rgba(230, 252, 255, ${0.8 * (1 - a / 1.2)})`;
         c.stroke();
@@ -1222,6 +1224,7 @@
         if (!toss.done) {
           toss.done = true;
           splashes.push({ x: toss.x1, at: t });
+          WorldWater.impulse(RIVER, toss.x1, 320, 26);
           burst("drop", toss.x1, SURFACE, 10, t, { spread: 120, up: 260, area: 10 });
           sfx("plop", toss.x1, SURFACE, 0.9);
           sfx("splash", toss.x1, SURFACE, 0.35);
@@ -1464,6 +1467,7 @@
     if (phase && lastFish !== null && key !== lastFish) {
       const x = phase === 1 ? f.x0 : f.x1;
       splashes.push({ x, at: t });
+      WorldWater.impulse(RIVER, x, phase === 1 ? -235 : 310, 30);
       sfx("plop", x, SURFACE, 0.7);
     }
     if (phase) lastFish = key;
@@ -1473,6 +1477,7 @@
   // ---------- Ce qui bouge ----------
 
   function animate(ctx, t, crowd) {
+    WorldWater.update(RIVER, t, []);
     watch(t, crowd);
     timedSounds(t);
     const image = salle();

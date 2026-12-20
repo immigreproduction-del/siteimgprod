@@ -60,7 +60,7 @@
   const SEA_Y = P(718);
   // L'eau va du bord de la coupe, sous la plage, jusqu'à la falaise. On n'y entre que par le rivage
   // (SHORE) : à sa gauche, le sable est au-dessus de l'eau.
-  const SEA = { x1: P(520), x2: 0, y: SEA_Y, bottom: 760 };
+  const SEA = { kind: "sea", x1: P(520), x2: 0, y: SEA_Y, bottom: 760 };
   { let x = P(1500); while (gy(x) <= SEA_Y) x -= 1; SEA.x2 = x; }
   const SHORE = (() => { let x = P(600); while (gy(x) <= SEA_Y) x += 1; return x; })();
   // Le fond vu à travers l'eau : le sable en coupe sous la plage, puis le vrai fond.
@@ -128,7 +128,7 @@
   // y est assis, il pédale : power monte doucement et le pédalo part en balade d'un bout à l'autre de la
   // baie, toujours sur l'horloge commune (chacun voit le même assis, power redescend à 0 après).
   const ride = { power: 0, spin: 0 };
-  const pedaloMove = (t) => [Math.sin(t * 0.5) * 6 + Math.sin(t * 1.1) * 30 * ride.power, Math.sin(t * 1.3) * 3];
+  const pedaloMove = (t) => [Math.sin(t * 0.5) * 6 + Math.sin(t * 1.1) * 30 * ride.power, WorldWater.swell(SEA, PEDALO.x, t) * 0.72];
   const pedal = (x1, x2, y1, y2, extra = {}) => ({ x1: PEDALO.x + x1, x2: PEDALO.x + x2, y1: PEDALO.y + y1, y2: PEDALO.y + y2, move: pedaloMove, ...extra });
 
   const surfaces = [
@@ -523,6 +523,7 @@
   const FROGS = [WorldFrogs.create({ spots: [[P(700), PIER.y1], [P(860), PIER.y1], [P(1000), PIER.y1]], range: [P(690), P(1010)], music: true, hat: "shades", lines: ["la mer est bonne ?", "le grand toboggan, t'oses pas"] })];
 
   function animate(ctx, t, crowd) {
+    WorldWater.update(SEA, t, crowd);
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     uses(t, dt, crowd);
@@ -680,7 +681,7 @@
       }
     }
     if (nut.state === "float") {
-      const top = Props.surface(SEA, nut.x, t, 2.2);
+      const top = WorldWater.surface(SEA, nut.x, t);
       nut.vy += ((top + 3 - nut.y) * 30 - nut.vy * 4) * dt;
       nut.vx += (-12 - nut.vx) * dt * 0.8;
       nut.x += nut.vx * dt;
@@ -717,9 +718,9 @@
       const before = nut.y;
       nut.y += nut.vy * dt;
       nut.spin += nut.vx * dt / 7;
-      if (nut.x > SHORE && nut.x < SEA.x2 && nut.y > SEA_Y) {
+      if (nut.x > SHORE && nut.x < SEA.x2 && nut.y > WorldWater.surface(SEA, nut.x, t)) {
         nut.state = "float";
-        splash(nut.x, SEA_Y, 8, Math.abs(nut.vy));
+        splash(nut.x, nut.y, 8, Math.abs(nut.vy));
         sfx("plop", nut.x, SEA_Y);
         nut.vy *= 0.25;
         return;
@@ -1585,7 +1586,7 @@
       }
     }
     if (ball.state === "float") {
-      const top = Props.surface(SEA, ball.x, t, 2.2);
+      const top = WorldWater.surface(SEA, ball.x, t);
       ball.vy += ((top - r * 0.4 - ball.y) * 30 - ball.vy * 4) * dt;
       ball.vx += (-14 - ball.vx) * dt * 0.6;
       // Je le pousse en nageant dedans.
@@ -1619,10 +1620,10 @@
       ball.x += ball.vx * dt;
       const before = ball.y;
       ball.y += ball.vy * dt;
-      if (ball.x > SHORE && ball.x < SEA.x2 && ball.y > SEA_Y) {
+      if (ball.x > SHORE && ball.x < SEA.x2 && ball.y > WorldWater.surface(SEA, ball.x, t)) {
         ball.state = "float";
+        splash(ball.x, ball.y, 6, Math.abs(ball.vy));
         ball.vy *= 0.3;
-        splash(ball.x, SEA_Y, 6, 400);
         sfx("plop", ball.x, SEA_Y);
       } else if (ball.vy >= 0) {
         for (const s of surfaces) {
@@ -1947,11 +1948,12 @@
     ride.power += ((seated ? 1 : 0) - ride.power) * Math.min(1, dt * 0.9);
     ride.spin += dt * (0.8 + 6 * ride.power);
     if (ride.power > 0.05) {
+      WorldWater.impulse(SEA, x - 66, dt * 950 * ride.power * Math.sin(ride.spin * 6));
       for (let i = 0; i < 3; i += 1) {
         const u = (t * 0.8 + i / 3) % 1;
         const rx = x - 70 - u * 26;
         ctx.beginPath();
-        ctx.ellipse(rx, Props.surface(SEA, rx, t, 2.2) + 1, 8 + u * 14, 2.2, 0, 0, TAU);
+        ctx.ellipse(rx, WorldWater.surface(SEA, rx, t) + 1, 8 + u * 14, 2.2, 0, 0, TAU);
         ctx.strokeStyle = `rgba(255, 255, 255, ${0.7 * (1 - u) * ride.power})`;
         ctx.lineWidth = 1.8;
         ctx.stroke();
@@ -2612,6 +2614,7 @@
   });
 
   // Un poisson qui saute hors de l'eau de temps en temps, entre les poteaux du ponton.
+  let fishSplash = -1;
   function jumpingFish(ctx, t) {
     const cycle = t % 7.5;
     if (cycle >= 1) return;
@@ -2619,7 +2622,11 @@
     const x = x0 + cycle * 60;
     const y = SEA_Y + 6 - Math.sin(cycle * Math.PI) * 38;
     fishShape(ctx, x, y, 1, "#ff8a5c", Math.cos(cycle * Math.PI) * -0.9);
-    if (Math.abs(cycle - 0.02) < 0.02 || Math.abs(cycle - 0.98) < 0.02) splash(x, SEA_Y, 5, 400);
+    const hit = Math.floor(t / 7.5) * 2 + Number(cycle > 0.9);
+    if (hit !== fishSplash && (cycle < 0.1 || cycle > 0.9)) {
+      fishSplash = hit;
+      splash(x, SEA_Y, 5, 400);
+    }
   }
 
   // Un poisson (faune.js) : la queue et les nageoires battent sur l'horloge de l'image ; le jaune a des rayures.
@@ -2714,6 +2721,7 @@
   const drops = [];
   const bubbles = [];
   function splash(x, y, count, speed) {
+    WorldWater.impulse(SEA, x, Math.min(260, speed * 0.4));
     const strength = Math.min(1.5, 0.5 + speed / 700);
     for (let i = 0; i < count; i += 1) drops.push({ x: x + (Math.random() - 0.5) * 10, y, vx: (Math.random() - 0.5) * 200, vy: (-120 - Math.random() * 180) * strength, life: 0.8 });
   }
@@ -2723,9 +2731,9 @@
     const dt = Math.min(0.1, Math.max(0, t - frontT));
     frontT = t;
     // L'eau de l'illustration est déjà bleue : un voile léger suffit pour voir ceux qui nagent dedans.
-    Props.water(ctx, t, dt, crowd, SEA, BED, { wave: 2.2, colors: ["rgba(90, 200, 240, .24)", "rgba(20, 90, 160, .4)"], glints: 10 });
+    WorldWater.draw(ctx, SEA, BED);
     // Écume qui va et vient sur le sable, au pied de la falaise et autour des poteaux du ponton.
-    const lap = Math.sin(t * 1.3);
+    const lap = -WorldWater.offset(SEA, SHORE, t) / 5;
     ctx.beginPath();
     for (let i = 0; i <= 10; i += 1) {
       const x = SHORE - 30 - lap * 10 + i * 4;
@@ -2738,7 +2746,7 @@
     ctx.stroke();
     for (const x of [SEA.x2 - 6, ...POSTS, CHUTE_DIVE, CHUTE_POSTS[2][0]]) {
       ctx.beginPath();
-      ctx.ellipse(x, Props.surface(SEA, x, t, 2.2) + 1, 9 + Math.sin(t * 2 + x) * 2, 2.4, 0, 0, TAU);
+      ctx.ellipse(x, WorldWater.surface(SEA, x, t) + 1, 9 + Math.sin(t * 2 + x) * 2, 2.4, 0, 0, TAU);
       ctx.strokeStyle = "rgba(255, 255, 255, .7)";
       ctx.lineWidth = 1.8;
       ctx.stroke();
@@ -2753,7 +2761,7 @@
       b.life -= dt;
       b.y += b.vy * dt;
       b.x += Math.sin(b.y / 9) * 0.4;
-      if (b.life <= 0 || b.y < SEA_Y + 4) { bubbles.splice(i, 1); continue; }
+      if (b.life <= 0 || b.y < WorldWater.surface(SEA, b.x, t) + 2) { bubbles.splice(i, 1); continue; }
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.r, 0, TAU);
       ctx.strokeStyle = "rgba(230, 250, 255, .85)";
@@ -2766,7 +2774,7 @@
       s.vy += 900 * dt;
       s.x += s.vx * dt;
       s.y += s.vy * dt;
-      if (s.life <= 0 || (s.vy > 0 && s.y > SEA_Y + 4)) { drops.splice(i, 1); continue; }
+      if (s.life <= 0 || (s.vy > 0 && s.y > WorldWater.surface(SEA, s.x, t) + 2)) { drops.splice(i, 1); continue; }
       ctx.beginPath();
       ctx.arc(s.x, s.y, 2.4, 0, TAU);
       ctx.fillStyle = `rgba(220, 245, 255, ${Math.min(1, s.life * 2)})`;

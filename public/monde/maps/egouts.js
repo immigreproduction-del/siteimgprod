@@ -127,6 +127,7 @@
 
   const WATER = 796;     // la surface du canal, là où l'on nage
   const BED = 884;       // le fond (au ras de la bordure de pierre de devant)
+  const CANAL = { kind: "canal", x1: -40, x2: W + 40, y: P(WATER), bottom: P(BED) };
   const BACK = 743;      // là où l'eau touche le mur du fond
   const PIPE = 432;      // le dessus du gros tuyau vert
   const WALK_R = 395;    // la passerelle de droite
@@ -201,7 +202,8 @@
     else if (k < TUB.down + TUB.wait + TUB.up) { u = 1 - soft((k - TUB.down - TUB.wait) / TUB.up); dir = -1; }
     const x = TUB.from + (TUB.to - TUB.from) * u;
     const wild = flushing(t) ? 2.5 : 1;
-    return { x, y: 2.2 * Math.sin(t * 1.6) * wild, tilt: 0.022 * Math.sin(t * 1.25) * wild + (dir ? 0 : 0.03 * Math.sin(t * 2.7)), dir };
+    const wave = WorldWater.swell(CANAL, P(x + 145), t) / K;
+    return { x, y: wave + 2.2 * Math.sin(t * 1.6) * wild, tilt: 0.022 * Math.sin(t * 1.25) * wild + (dir ? 0 : 0.03 * Math.sin(t * 2.7)), dir };
   }
   // Son fond, en pente comme elle (la baignoire de l'image est à x 500).
   const tubDeck = { x1: P(536), y1: P(787), x2: P(748), y2: P(766), seat: true, move: (t) => { const at = tubAt(t); return [P(at.x - 500), P(at.y)]; } };
@@ -214,7 +216,11 @@
     { piece: "plank3", x0: 700, v: 26, deck: 815, at: 791, bob: 2.2, phase: 3.1 },
     { piece: "log", x0: 1900, v: 44, deck: 781, at: 792, bob: 1.5, phase: 4.4 },
   ];
-  const raftDy = (raft, t) => raft.at - raft.deck + raft.bob * Math.sin(t * 1.9 + raft.phase) * (flushing(t) ? 2 : 1);
+  function raftDy(raft, t) {
+    const x = drift(raft.x0, raft.v, t) + raft.w / 2;
+    const wave = WorldWater.swell(CANAL, P(x), t) / K;
+    return raft.at - raft.deck + wave + raft.bob * Math.sin(t * 1.9 + raft.phase) * (flushing(t) ? 2 : 1);
+  }
 
   // ---------- Les débits ----------
   // Chaque cascade respire toute seule ; ouvrir sa vanne la fait doubler ; toutes les deux minutes et demie,
@@ -721,7 +727,7 @@
   function duckAt(t) {
     const b = duckBase(t);
     const x = clamp(b.x + duck.push, 330, 1520);
-    return { x, y: b.y, d: b.vx + duck.speed >= 0 ? 1 : -1 };
+    return { x, y: b.y + WorldWater.offset(CANAL, P(x), t) / K, d: b.vx + duck.speed >= 0 ? 1 : -1 };
   }
   function pushDuck(t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - duck.lastT));
@@ -735,6 +741,7 @@
       duck.speed += Math.sign(dx || 1) * 260 * dt * 6;
       if (t - duck.squeaked > 0.7) {
         duck.squeaked = t;
+        WorldWater.impulse(CANAL, P(here.x), 145);
         sfx("pouet", here.x, DUCK.spot, 0.8);
         ring(here.x, DUCK.spot + 12, t, 1.2);
         ring(here.x, DUCK.spot + 12, t + 0.25, 0.8);
@@ -1953,6 +1960,7 @@
 
   let lastT = 0;
   function animate(ctx, t, crowd) {
+    WorldWater.update(CANAL, t, crowd);
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     clock = t;
@@ -2005,7 +2013,8 @@
           if (feet <= WATER - 2 || b.climb) continue;
           const x = b.x / K;
           const deep = feet - WATER > 40;
-          const top = deep ? Math.min(WATER - 4, feet - 120) : WATER - 4;
+          const level = WorldWater.surface(CANAL, b.x, t) / K - 4;
+          const top = deep ? Math.min(level, feet - 120) : level;
           c.save();
           c.beginPath();
           c.rect(x - 48, top, 96, FOOT - top);
@@ -2015,13 +2024,6 @@
           drawStrip(c, 1, t, false);
           drawStrip(c, 2, t, false);
           c.restore();
-          if (!deep) {
-            c.beginPath();
-            c.ellipse(x, WATER - 2, 30 + ((t * 26) % 14), 4.5, 0, 0, TAU);
-            c.lineWidth = 1.8;
-            c.strokeStyle = "rgba(226, 255, 190, .7)";
-            c.stroke();
-          }
           cover(c, image, x - 50, 880, x + 50, 941);
           wet.push([x, top]);
         }
@@ -2045,6 +2047,7 @@
         chomp(c, t);
       });
     }
+    WorldWater.draw(ctx, CANAL);
     drawEchoes(ctx, performance.now());
     talk.draw(ctx, t);
     A.hints(ctx, t, crowd, climbs, spot);
@@ -2058,7 +2061,7 @@
     spawn: SPAWN,
     surfaces,
     climbs,
-    waters: [{ x1: -40, x2: W + 40, y: P(WATER), bottom: P(BED) }],
+    waters: [CANAL],
     launchers,
     exits: [
       // En haut de l'échelle, par la grille : on ressort sur la plaque d'égout de la rue des Toits.

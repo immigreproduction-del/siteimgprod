@@ -55,7 +55,7 @@
   const land = terrain(GROUND.map(([x, y]) => [P(x), P(y)]));
   const gy = land.heightAt;
 
-  const WATER = { x1: P(700), x2: P(1135), y: P(760), bottom: P(885) };
+  const WATER = { kind: "pond", x1: P(700), x2: P(1135), y: P(760), bottom: P(885) };
   const THRONE = { x1: 222, x2: 262, y: 350, back: [241, 322] };
   const GATE = { x: 242, w: 80, y: 580 };
   const METER = { x1: 588, x2: 728, top: 497 };
@@ -2150,6 +2150,7 @@
         // Dessus : il s'enfonce d'un coup. Dans l'eau contre lui : il s'écarte.
         if (hit && Math.abs(off) < (f.box[2] - f.box[0]) / 2 + 6 && Math.abs(y - f.line) < 46) {
           f.vdip += 70;
+          WorldWater.impulse(WATER, body.x, 215, 30);
           f.vx += off * -0.6;
           f.rings.push(t);
         } else if (body.swim && Math.abs(off) < f.reach && y > f.line - 30) {
@@ -2163,7 +2164,8 @@
       // Deux ressorts amortis : la dérive de côté, l'enfoncement.
       f.vx += (-22 * f.dx - 3.2 * f.vx) * dt;
       f.dx = clamp(f.dx + f.vx * dt, -16, 16);
-      f.vdip += (-60 * f.dip - 6 * f.vdip) * dt;
+      const wave = WorldWater.offset(WATER, P(f.cx + f.dx), t) / K;
+      f.vdip += (60 * (wave - f.dip) - 6 * f.vdip) * dt;
       f.dip = clamp(f.dip + f.vdip * dt, -5, 9);
       while (f.rings.length && t - f.rings[0] > 1.6) f.rings.shift();
       const [ix, iy, tilt] = idle(f, t);
@@ -3332,6 +3334,7 @@
   let lastCrowd = [];
   function animate(ctx, t, crowd) {
     seasonSync();
+    WorldWater.update(WATER, t, crowd);
     if (noel) onImage(ctx, (c) => fairyAnim(c, t));
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
@@ -3384,6 +3387,7 @@
     });
 
     worm(ctx, t);
+    WorldWater.pond(ctx, WATER, POND);
     onImage(ctx, (c) => pondLife(c, t, dt, crowd));
     swingSeat(ctx, t);
 
@@ -3422,37 +3426,34 @@
 
   // Devant les personnages : la mare de l'image est vue un peu de haut (cochon et nénuphars en
   // perspective), donc pas de nappe d'eau dessinée en travers. Qui nage passe sous l'eau : on recopie
-  // l'eau de l'image par-dessus ses jambes, un peu transparente. Props.water ne fait que les ronds et
-  // les éclaboussures.
+  // l'eau de l'image par-dessus ses jambes, un peu transparente.
   const pondOf = () => [[WATER.x1, WATER.y], ...land.samples.filter(([x]) => x > WATER.x1 && x < WATER.x2).map(([x, y]) => [x, Math.max(WATER.y, y)]), [WATER.x2, WATER.y]];
   const POND = pondOf();
-  const CLEAR = "rgba(0, 0, 0, 0)";
   let frontT = 0;
   function animateFront(ctx, t, crowd) {
     const dt = Math.min(0.1, Math.max(0, t - frontT));
     frontT = t;
     const image = place();
     if (image) {
-      const pond = Ink.pathOf(POND);
       const h = WATER.bottom - WATER.y;
       for (const person of crowd) {
         const { x, y } = person.body;
         if (x < WATER.x1 || x > WATER.x2 || y <= WATER.y + 2) continue;
         const left = x - 36;
         ctx.save();
-        ctx.clip(pond);
+        WorldWater.clip(ctx, WATER, POND);
         // Seulement autour du nageur, jusque sous ses pieds, en arrondi : pas une colonne d'eau jusqu'au fond de la mare,
         // qui se voyait comme un rectangle (elle lavait les ronds dans l'eau et tout ce qui flotte).
         ctx.beginPath();
-        ctx.ellipse(x, WATER.y, 34, Math.max(10, y - WATER.y + 12), 0, 0, Math.PI);
+        ctx.ellipse(x, WATER.y, 34, Math.max(10, y - WATER.y + 12), 0, 0, TAU);
         ctx.clip();
-        ctx.globalAlpha = 0.8;
+        ctx.globalAlpha = 0.65;
         const s = pixels(image) / K;
-        ctx.drawImage(image, left * s, WATER.y * s, 72 * s, h * s, left, WATER.y, 72, h);
+        ctx.drawImage(image, left * s, (WATER.y - 12) * s, 72 * s, (h + 12) * s, left, WATER.y - 12, 72, h + 12);
         // L'eau recopiée n'a plus ni cochon ni nénuphars (ils sont détachés de l'image) : on les repose par-dessus,
         // dans la même découpe, sinon un rectangle d'eau les efface autour du nageur.
         ctx.beginPath();
-        ctx.rect(left, WATER.y, 72, h);
+        ctx.rect(left, WATER.y - 12, 72, h + 12);
         ctx.clip();
         ctx.globalAlpha = 1;
         ctx.scale(K, K);
@@ -3460,7 +3461,7 @@
         ctx.restore();
       }
     }
-    Props.water(ctx, t, dt, crowd, WATER, land.samples, { colors: [CLEAR, CLEAR], line: CLEAR, glints: 0 });
+    WorldWater.draw(ctx, WATER);
     // Ce qu'on fait avec le décor : cœurs, pétales, mottes… puis les bulles et la flèche ↓ (la nuit,
     // c'est light qui les dessine, par-dessus le voile).
     onImage(ctx, (c) => drawBits(c, t, dt));

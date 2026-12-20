@@ -453,7 +453,10 @@
     const depth = water ? body.y - water.y : 0;
     const swimming = Boolean(water) && depth > 8 && !(body.ground && depth < FLOAT - 6);
     // Plouf seulement en entrant par la surface (pas en se relevant d'un siège au fond).
-    if (swimming && !body.swim && depth < 40) body.splashed = body.time;
+    if (swimming && !body.swim && depth < 40) {
+      body.splashed = body.time;
+      body.splashSpeed = Math.max(0, body.vy); // avant le freinage dans l’eau
+    }
     body.swim = swimming;
     if (swimming) {
       const seat = body.ground?.seat ? body.ground : null;
@@ -473,7 +476,9 @@
       const leaping = body.time - body.jumped < 0.35;
       if (leaping) body.vy += GRAVITY * dt;
       else {
-        const rest = up ? FLOAT - 10 : FLOAT;
+        // La houle porte le nageur sans déplacer les seuils de sortie ni le fond.
+        const wave = window.WorldWater?.swell(water, body.x, t) || 0;
+        const rest = up ? FLOAT - 10 : FLOAT + Math.max(-6, Math.min(6, wave));
         const target = down ? 210 : Math.max(-300, Math.min(300, (rest - depth) * 7));
         body.vy += (target - body.vy) * (1 - Math.exp(-8 * dt));
       }

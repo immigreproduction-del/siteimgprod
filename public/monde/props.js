@@ -1,11 +1,11 @@
 /* Monde 2D — accessoires communs à toutes les cartes : bois (poteaux, planches, rambardes,
    échelles), panneaux de direction, petites bêtes (oiseau perché, papillons), notes de musique,
-   éclats, et l'eau animée (surface, ronds autour des nageurs, éclaboussures). */
+   éclats. */
 (() => {
   "use strict";
 
   const Ink = window.Ink;
-  const { INK, paint, hand, stroke, vertical, lerp } = Ink;
+  const { INK, paint, hand, stroke, lerp } = Ink;
   const TAU = Math.PI * 2;
 
   // ---------- Bois ----------
@@ -154,81 +154,5 @@
     };
   }
 
-  // ---------- Eau ----------
-
-  // Surface ondulée d'une zone d'eau à l'instant t (wave = amplitude des vagues).
-  const surface = (zone, x, t, wave = 1) => zone.y + (Math.sin(x / 26 + t * 2.2) * 1.6 + Math.sin(x / 11 - t * 3.1) * 0.6) * wave;
-
-  const splashLists = new WeakMap();
-  // Eau dessinée devant les personnages : on voit ceux qui nagent à travers. bed = points du fond
-  // (de gauche à droite), colors = [haut, bas] de la transparence.
-  function water(ctx, t, dt, crowd, zone, bed, { wave = 1, colors = ["rgba(90, 200, 230, .62)", "rgba(30, 110, 160, .82)"], line = "rgba(230, 250, 255, .9)", glints = 6 } = {}) {
-    const top = (x) => surface(zone, x, t, wave);
-    // Fond à l'abscisse x (interpolé entre les points du fond), ou le bas de la zone s'il n'y en a pas.
-    const bedAt = (x) => {
-      for (let i = 1; i < bed.length; i += 1) {
-        if (bed[i][0] >= x && bed[i - 1][0] <= x) return lerp(bed[i - 1][1], bed[i][1], (x - bed[i - 1][0]) / (bed[i][0] - bed[i - 1][0] || 1));
-      }
-      return zone.bottom;
-    };
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(zone.x1, top(zone.x1));
-    for (let x = zone.x1; x <= zone.x2; x += 6) ctx.lineTo(x, top(x));
-    ctx.lineTo(zone.x2, top(zone.x2));
-    ctx.lineTo(zone.x2, Math.max(top(zone.x2), Math.min(zone.bottom, bedAt(zone.x2))));
-    bed.filter(([x]) => x > zone.x1 && x < zone.x2).reverse().forEach(([x, y]) => ctx.lineTo(x, Math.max(top(x), Math.min(zone.bottom, y))));
-    ctx.lineTo(zone.x1, Math.max(top(zone.x1), Math.min(zone.bottom, bedAt(zone.x1))));
-    ctx.closePath();
-    ctx.fillStyle = vertical(ctx, zone.y, zone.bottom, [[0, colors[0]], [1, colors[1]]]);
-    ctx.fill();
-    ctx.restore();
-    // Ligne de surface claire.
-    ctx.beginPath();
-    for (let x = zone.x1 + 4; x <= zone.x2 - 4; x += 6) (x === zone.x1 + 4 ? ctx.moveTo(x, top(x)) : ctx.lineTo(x, top(x)));
-    ctx.strokeStyle = line;
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-    // Reflets qui glissent.
-    const span = Math.max(1, zone.x2 - zone.x1 - 60);
-    for (let i = 0; i < glints; i += 1) {
-      const x = zone.x1 + 30 + ((t * 14 + i * 53) % span);
-      ctx.fillStyle = "rgba(255,255,255,.5)";
-      ctx.fillRect(x, top(x) + 8 + (i % 3) * 7, 12 + (i % 2) * 8, 1.6);
-    }
-    // Ronds autour de ceux qui nagent, éclaboussures à l'entrée dans l'eau.
-    let splashes = splashLists.get(zone);
-    if (!splashes) splashLists.set(zone, (splashes = []));
-    for (const person of crowd) {
-      const b = person.body;
-      if (b.x < zone.x1 || b.x > zone.x2) continue;
-      if (b.swim || (b.y > zone.y && b.ground && b.y < zone.bottom)) {
-        const r = 18 + ((t * 30) % 14);
-        ctx.beginPath();
-        ctx.ellipse(b.x, top(b.x) + 1, r, 3, 0, 0, TAU);
-        ctx.strokeStyle = `rgba(255,255,255,${0.55 - (r - 18) / 30})`;
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-      }
-      if (b.splashed && b.splashed !== person.splashSeen) {
-        person.splashSeen = b.splashed;
-        const strength = Math.min(1.6, 0.7 + Math.abs(b.vy) / 600);
-        for (let i = 0; i < 12; i += 1) splashes.push({ x: b.x + (Math.random() - 0.5) * 16, y: top(b.x), vx: (Math.random() - 0.5) * 240, vy: (-150 - Math.random() * 220) * strength, life: 0.8 });
-      }
-    }
-    for (let i = splashes.length - 1; i >= 0; i -= 1) {
-      const s = splashes[i];
-      s.life -= dt;
-      s.vy += 900 * dt;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      if (s.life <= 0 || (s.vy > 0 && s.y > top(s.x) + 4)) { splashes.splice(i, 1); continue; }
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, 2.6, 0, TAU);
-      ctx.fillStyle = `rgba(220, 245, 255, ${Math.min(1, s.life * 2)})`;
-      ctx.fill();
-    }
-  }
-
-  window.Props = { WOOD, post, board, railing, ladder, ropeLadder, signpost, note, sparkle, near, butterfly, bird, perchedBird, surface, water };
+  window.Props = { WOOD, post, board, railing, ladder, ropeLadder, signpost, note, sparkle, near, butterfly, bird, perchedBird };
 })();
