@@ -338,6 +338,24 @@
     c.fillStyle = deep;
     c.fillRect(0, SURFACE - 6, 1672, BOTTOM - SURFACE + 6);
 
+    // Les rides rabattent la lumière sur le lit du torrent.
+    c.save();
+    c.globalCompositeOperation = "screen";
+    for (let x = 0; x < 1672; x += 12) {
+      const y = waveY(x, t);
+      const slope = (waveY(x + 6, t) - waveY(x - 6, t)) / 12;
+      if (slope < 0.02) continue;
+      c.globalAlpha = Math.min(0.21, slope * 0.65);
+      c.fillStyle = "#83fbff";
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + 8, y + 1);
+      c.lineTo(x + 31 - slope * 50, BOTTOM);
+      c.lineTo(x + 26 - slope * 50, BOTTOM);
+      c.fill();
+    }
+    c.restore();
+
     // Les pièces qui roulent au fond, poussées par le courant.
     for (let i = 0; i < 16; i += 1) {
       const v = 70 + rnd(i * 3 + 1) * 110;

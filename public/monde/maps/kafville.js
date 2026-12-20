@@ -3334,7 +3334,7 @@
   let lastCrowd = [];
   function animate(ctx, t, crowd) {
     seasonSync();
-    WorldWater.update(WATER, t, crowd);
+    WorldWater.update(WATER, t, crowd, POND);
     if (noel) onImage(ctx, (c) => fairyAnim(c, t));
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
@@ -3387,7 +3387,8 @@
     });
 
     worm(ctx, t);
-    WorldWater.pond(ctx, WATER, POND);
+    const background = place();
+    if (background) WorldWater.pond(ctx, WATER, POND, background, pixels(background) / K);
     onImage(ctx, (c) => pondLife(c, t, dt, crowd));
     swingSeat(ctx, t);
 
@@ -3461,7 +3462,7 @@
         ctx.restore();
       }
     }
-    WorldWater.draw(ctx, WATER);
+    WorldWater.draw(ctx, WATER, POND);
     // Ce qu'on fait avec le décor : cœurs, pétales, mottes… puis les bulles et la flèche ↓ (la nuit,
     // c'est light qui les dessine, par-dessus le voile).
     onImage(ctx, (c) => drawBits(c, t, dt));

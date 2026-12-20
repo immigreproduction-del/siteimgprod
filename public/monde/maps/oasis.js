@@ -1506,7 +1506,7 @@
   let lastT = 0;
   let lastCrowd = [];
   function animate(ctx, t, crowd) {
-    WorldWater.update(WATER, t, crowd);
+    WorldWater.update(WATER, t, crowd, BED);
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     lastCrowd = crowd;

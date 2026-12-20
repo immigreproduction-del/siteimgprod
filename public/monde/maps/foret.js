@@ -379,7 +379,7 @@
   ];
 
   function animate(ctx, t, crowd) {
-    WorldWater.update(STREAM, t, crowd);
+    WorldWater.update(STREAM, t, crowd, BROOK);
     seasonSync();
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;

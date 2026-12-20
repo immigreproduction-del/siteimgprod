@@ -32,6 +32,25 @@ function wave(hz) {
 }
 assert.deepEqual(wave(30), wave(144));
 
+// Une berge en pente doit freiner le front d'onde sans modifier la houle
+// utilisée pour les collisions ni dépendre du sens de propagation.
+function arrival(depth, reverse) {
+  const z = zone();
+  const bed = [[0, z.y + depth], [480, z.y + depth]];
+  const x = reverse ? 300 : 180;
+  water.update(z, 0, [], bed);
+  water.impulse(z, reverse ? 400 : 80, 400, 28);
+  for (let frame = 1; frame <= 120; frame++) {
+    const t = frame / 60;
+    water.update(z, t, [], bed);
+    if (Math.abs(residual(z, x, t)) > 0.5) return frame;
+  }
+  assert.fail("le front d'onde n'a pas atteint la sonde");
+}
+const shallow = arrival(15, false);
+assert.ok(shallow > arrival(90, false) * 1.5);
+assert.equal(shallow, arrival(15, true));
+
 // Deux écrans, dont un seul a vu une perturbation locale. Même trajectoire
 // du personnage, vitesse d'entrée mesurée avant le freinage, puis sortie par saut.
 function dive(disturbed) {

@@ -1827,6 +1827,19 @@
       c.ellipse(r.x, ICE_Y + 1, rr, rr * 0.22, 0, 0, TAU);
       c.stroke();
     }
+    // La lumière diffuse de la lèvre de glace se reflète dans les rides.
+    c.save();
+    c.fillStyle = "#9ce3ff";
+    for (let i = 0; i < 24; i++) {
+      const px = x + (i % 2 ? 1 : -1) * (HOLE_RX - 6 - i * 0.95 + 3 * Math.sin(i + t * 1.5));
+      const wave = WorldWater.offset(WATERS[0], px, t);
+      const py = ICE_Y + 5.7 * Math.sin(2.4 * i) + wave * 0.5;
+      c.globalAlpha = 0.13 + 0.09 * Math.cos(t * 2.4 + i);
+      c.beginPath();
+      c.ellipse(px, py, 4.5 + 2 * Math.sin(i + t), 0.55, wave * 0.02, 0, TAU);
+      c.fill();
+    }
+    c.restore();
     // Un reflet qui bouge sur l'eau noire.
     c.strokeStyle = "rgba(190, 236, 255, .4)";
     c.lineWidth = 1;

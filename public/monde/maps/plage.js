@@ -187,21 +187,43 @@
   ];
   const CLOUD_STYLE = { fill: "#fff1ee", dark: "rgba(255, 150, 160, .5)", ink: "rgba(190, 100, 130, .5)" };
 
+  // La distance écrase le clapot. Les scintillements se concentrent
+  // dans le chemin de lumière qui suit le soleil ou la lune.
+  function distantSea(ctx, t, shine) {
+    ctx.save();
+    const depth = SEA_Y - HORIZON;
+    const light = ctx.createLinearGradient(0, HORIZON, 0, SEA_Y);
+    light.addColorStop(0, "#e1fbff63");
+    light.addColorStop(0.16, "#87dfff24");
+    light.addColorStop(0.72, "#007bb72b");
+    light.addColorStop(1, "#00cec42e");
+    ctx.fillStyle = light;
+    ctx.fillRect(0, HORIZON + 2, W, depth - 2);
+    const color = shine ? "rgb(" + shine.color + ")" : "#ffffff";
+    for (let i = 0; i < 390; i++) {
+      const k = i * 2.399963;
+      const d = 0.02 + 0.97 * ((i * 0.75487766) % 1) ** 1.65;
+      const x = 340 + (i * 169.67 % 790) + Math.sin(k + t * 1.4) * d * 14;
+      const y = HORIZON + depth * d + d * Math.sin(t * 2.8 + k) * 1.9;
+      const flash = (0.5 + 0.5 * Math.cos(k * 3 + t * (2.1 + Math.cos(k)))) ** 2;
+      const beam = shine ? Math.exp(-(((x - shine.x) / (20 + d * 94)) ** 2)) * shine.a : 0;
+      const shadow = i % 4 === 1;
+      ctx.globalAlpha = Math.min(1, (0.06 + flash * 0.33) * (shadow ? 0.48 : 1) + beam * flash);
+      ctx.fillStyle = beam > 0.21 ? color : shadow ? "#0068b2" : "#c2faff";
+      ctx.beginPath();
+      ctx.ellipse(x, y, (1.3 + d * 11) * (0.6 + flash), 0.28 + d * 0.78, Math.sin(k + t) * 0.05, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function animateSky(ctx, t) {
     // Reflet qui scintille sur la mer, sous le soleil le jour, sous la lune la nuit.
     const sky = window.WorldSky?.state();
     const shine = !sky ? { x: 640, a: 1, color: "255, 226, 160" }
       : sky.light > 0.25 ? { x: sky.sun.x, a: sky.light * (0.5 + sky.warm), color: "255, 226, 160" }
       : sky.moon ? { x: sky.moon.x, a: 1.3 * (1 - sky.light), color: "225, 235, 255" } : null;
-    if (shine && shine.x > -60 && shine.x < W + 60) {
-      for (let i = 0; HORIZON + 5 + i * 12 < SEA_Y - 6; i += 1) {
-        const y = HORIZON + 5 + i * 12;
-        const w = 26 + i * 8 + Math.sin(t * 2.2 + i * 1.7) * 6;
-        const x = shine.x + Math.sin(t * 1.4 + i * 2.3) * 8;
-        ctx.fillStyle = `rgba(${shine.color}, ${Math.max(0, (0.55 - i * 0.035 + Math.sin(t * 3 + i) * 0.08) * Math.min(1, shine.a))})`;
-        ctx.fillRect(x - w / 2, y, w, 2.2);
-      }
-    }
+    distantSea(ctx, t, shine);
     // Voilier doré qui traverse au loin (il passe derrière les îles).
     const bx = ((t * 6) % (W + 200)) - 100;
     sailboat(ctx, bx, HORIZON + 6 + Math.sin(t * 1.2) * 0.8, t);
@@ -523,7 +545,7 @@
   const FROGS = [WorldFrogs.create({ spots: [[P(700), PIER.y1], [P(860), PIER.y1], [P(1000), PIER.y1]], range: [P(690), P(1010)], music: true, hat: "shades", lines: ["la mer est bonne ?", "le grand toboggan, t'oses pas"] })];
 
   function animate(ctx, t, crowd) {
-    WorldWater.update(SEA, t, crowd);
+    WorldWater.update(SEA, t, crowd, BED);
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
     uses(t, dt, crowd);
@@ -2719,7 +2741,6 @@
   // ---------- Devant les personnages : la mer, l'écume, les bulles ----------
 
   const drops = [];
-  const bubbles = [];
   function splash(x, y, count, speed) {
     WorldWater.impulse(SEA, x, Math.min(260, speed * 0.4));
     const strength = Math.min(1.5, 0.5 + speed / 700);
@@ -2745,28 +2766,28 @@
     ctx.lineCap = "round";
     ctx.stroke();
     for (const x of [SEA.x2 - 6, ...POSTS, CHUTE_DIVE, CHUTE_POSTS[2][0]]) {
+      const crest = WorldWater.offset(SEA, x, t);
+      const y = SEA_Y + crest;
+      const slope = (WorldWater.offset(SEA, x + 7, t) - WorldWater.offset(SEA, x - 7, t)) / 14;
+      const radius = 8 + Math.max(0, -crest) * 0.8;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.atan(slope) * 0.7);
       ctx.beginPath();
-      ctx.ellipse(x, WorldWater.surface(SEA, x, t) + 1, 9 + Math.sin(t * 2 + x) * 2, 2.4, 0, 0, TAU);
-      ctx.strokeStyle = "rgba(255, 255, 255, .7)";
-      ctx.lineWidth = 1.8;
+      ctx.ellipse(0, 0, radius, 2.1, 0, 0.18, Math.PI * 1.12);
+      ctx.strokeStyle = "rgba(235, 255, 255, .86)";
+      ctx.lineWidth = 1.3;
       ctx.stroke();
-    }
-    // Bulles de ceux qui plongent.
-    for (const person of crowd) {
-      const b = person.body;
-      if (b.swim && b.y - SEA_Y > 50 && Math.random() < dt * 3) bubbles.push({ x: b.x + b.d * 8, y: b.y - 50, r: 1.6 + Math.random() * 2, vy: -60, life: 2 });
-    }
-    for (let i = bubbles.length - 1; i >= 0; i -= 1) {
-      const b = bubbles[i];
-      b.life -= dt;
-      b.y += b.vy * dt;
-      b.x += Math.sin(b.y / 9) * 0.4;
-      if (b.life <= 0 || b.y < WorldWater.surface(SEA, b.x, t) + 2) { bubbles.splice(i, 1); continue; }
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, TAU);
-      ctx.strokeStyle = "rgba(230, 250, 255, .85)";
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = i * 3.91 + x;
+        const u = (t * 1.34 + i * 0.618) % 1;
+        const dx = (radius + u * 11) * Math.cos(a);
+        ctx.beginPath();
+        ctx.arc(dx, 1 + Math.sin(a) * (2 + u * 3), (1 - u) * 1.55, 0, TAU);
+        ctx.fillStyle = "rgba(236, 255, 255, .73)";
+        ctx.fill();
+      }
+      ctx.restore();
     }
     for (let i = drops.length - 1; i >= 0; i -= 1) {
       const s = drops[i];

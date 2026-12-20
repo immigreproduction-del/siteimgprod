@@ -478,6 +478,26 @@
     c.drawImage(waterBase(), 0, TOP, 1672, FOOT - TOP);
     for (let i = 0; i < STRIPS.length; i += 1) drawStrip(c, i, t);
 
+    // Le reflet de chaque cascade s'élargit avec le débit et se fragmente
+    // en suivant les vagues et le courant vers la droite.
+    c.save();
+    c.globalCompositeOperation = "screen";
+    c.fillStyle = "#dbffa4";
+    CASCADES.forEach((cas, i) => {
+      const flow = flowOf(i, t);
+      for (let j = 0; j < 46; j++) {
+        const d = j / 46;
+        const k = j * 2.4 + i;
+        const x = (cas.x1 + cas.x2) / 2 + d * 32 + Math.sin(k + t * 1.2) * (36 + 32 * d);
+        const y = cas.base + 4 + d * 112 + WorldWater.offset(CANAL, P(x), t) / K;
+        c.globalAlpha = Math.min(0.65, (1 - d) ** 2 * flow * (0.28 + 0.21 * Math.sin(k + t * 3)));
+        c.beginPath();
+        c.ellipse(x, y, (9 + 12 * rnd(j)) * flow, 0.8 + rnd(j + 1), 0.06 * Math.sin(t + k), 0, TAU);
+        c.fill();
+      }
+    });
+    c.restore();
+
     // Le courant : des stries claires, plus vives et plus rapides devant.
     c.lineCap = "round";
     for (let lane = 0; lane < 3; lane += 1) {
@@ -1962,6 +1982,10 @@
   function animate(ctx, t, crowd) {
     WorldWater.update(CANAL, t, crowd);
     const dt = Math.min(0.1, Math.max(0, t - lastT));
+    CASCADES.forEach((cas, i) => {
+      const x = P((cas.x1 + cas.x2) / 2 + Math.sin(t * 3 + i) * 23);
+      WorldWater.impulse(CANAL, x, dt * 1150 * flowOf(i, t) * Math.sin(t * 14 + i), 33);
+    });
     lastT = t;
     clock = t;
     watch(t, crowd);
