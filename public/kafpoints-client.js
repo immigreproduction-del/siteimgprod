@@ -116,7 +116,6 @@
     if (!response.ok) throw new Error(data.error || "Action impossible.");
     const previous = dashboard?.lifetime || data.lifetime;
     dashboard = data; updateButtons(); render();
-    if (action === "equip-item") window.dispatchEvent(new CustomEvent("immigre:outfit"));
     if (data.lifetime > previous) showKafToast(data.lifetime - previous);
     rememberLifetime(data, { announce: false });
     return data;

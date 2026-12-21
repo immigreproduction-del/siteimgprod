@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v254";
+const CACHE_NAME = "immigre-social-shell-v252";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
@@ -14,51 +14,135 @@ async function networkFetch(input, init = {}, timeoutMs = 10_000) {
     clearTimeout(timer);
   }
 }
-// Le HTML publié est la source des URL versionnées. Les médias des jeux et des
-// passeports ne font pas partie du démarrage, ils se chargent à la demande.
 const APP_SHELL = [
-  "/social-app/",
-  "/social-app.webmanifest",
+  "/audio-stream.js",
   "/assets/vendor/hls.light.min.js",
+  "/social-app/",
+  "/social-app.css",
+  "/social-app.js",
+  "/voice-capsules.js",
+  "/voice-capsules.css",
+  "/social-comfort.js",
+  "/social-comfort.css",
+  "/app-admin.js",
+  "/app-admin.css",
+  "/social-app-bootstrap.js",
+  "/social-hub.css",
+  "/social-hub.js",
+  "/vinyl-scratch.js",
+  "/app-runtime.js",
+  "/app-runtime.css",
+  "/lib/shuffle-cycle.js",
+  "/social-v2.css",
+  "/social-v2.js",
+  "/app-fx.js",
+  "/app-fx.css",
+  "/kafmoments.js",
+  "/kafmoments.css",
+  "/image-cropper.js",
+  "/hub-kommu.css",
+  "/home-simple.css",
+  "/music-simple.css",
+  "/blindtest-show.css",
+  "/blindtest-show.js",
+  "/hub-suite.css",
+  "/kafcenter.css",
+  "/app-polish.css",
+  "/app-finish.css",
+  "/social-finish.css",
+  "/player-v3.css",
+  "/v3-welcome.css",
+  "/v3-welcome.js",
+  "/kafmonde-welcome.css",
+  "/kafmonde-welcome.js",
+  "/sun-times.js",
+  "/social-pulse.js",
+  "/al-marj-core.js",
+  "/al-marj.js",
+  "/al-marj.css",
+  "/juste-kafpoint.js",
+  "/juste-kafpoint.css",
+  "/app-gestures.js",
+  "/social-pulse.css",
+  "/kafmillion-show.js",
+  "/kafmillion-show.css",
+  "/experience-v2.js",
+  "/music-library.js",
+  "/klip-library.js",
+  "/experience-v2.css",
+  "/passport-client.js",
+  "/community-recap.js",
+  "/social-community-suite.js",
+  "/kafmillion-game.css",
+  "/kafmillion-tv.css",
+  "/kafmillion-game.js",
+  "/kafmillion-host-dialogues.js",
+  "/assets/games/kafmillion-media/transition.mp3?v=2",
+  "/assets/games/kafmillion-media/presenter/01_pointe_camera.png",
+  "/assets/games/kafmillion-media/presenter/02_pouce_leve_casque.png",
+  "/assets/games/kafmillion-media/presenter/03_ajuste_casque.png",
+  "/assets/games/kafmillion-media/presenter/04_reflexion.png",
+  "/assets/games/kafmillion-media/presenter/05_machiavelique.png",
+  "/assets/games/kafmillion-media/presenter/06_pointe_sur_le_cote.png",
+  "/assets/games/kafmillion-media/presenter/07_stop.png",
+  "/assets/games/kafmillion-media/presenter/08_argent.png",
+  "/assets/games/kafmillion-media/presenter/09_pouce_simple.png",
+  "/assets/games/kafmillion-media/presenter/10_double_pouce.png",
+  "/assets/games/kafmillion-media/presenter/11_chut.png",
+  "/assets/games/kafmillion-media/presenter/12_coeur_mains.png",
+  "/assets/games/kafmillion-media/presenter/13_tasse.png",
+  "/assets/games/kafmillion-media/presenter/14_surprise.png",
+  "/assets/games/kafmillion-media/presenter/15_idee_tempe.png",
+  "/assets/games/kafmillion-media/presenter/16_lunettes.png",
+  "/assets/games/kafmillion-media/presenter/17_victoire.png",
+  "/assets/games/kafmillion-media/menu.png",
+  "/assets/games/kafmillion-announcement.jpg",
+  "/assets/games/kafmillion-media/question.png",
+  "/assets/games/kafmillion-media/attentereponse.png",
+  "/assets/games/kafmillion-media/bravo.png",
+  "/assets/games/kafmillion-media/tromper.png",
+  "/assets/games/kafmillion-callers/fafanou.png",
+  "/assets/icons/kafidees.gif",
+  "/assets/hub/hub-kommunautaire-header.webp",
+  "/assets/app-preview/home-morning.webp",
+  "/assets/app-preview/home-afternoon-clear.webp",
+  "/assets/app-preview/home-evening.webp",
+  "/assets/app-preview/home-night-clear.webp",
+  "/assets/app-preview/immigre-games.webp",
+  "/assets/app-preview/kafblindtest-banner.webp",
+  "/assets/app-preview/kafmusique-du-jour-banner.webp",
+  "/assets/passport/member-passport-template.png",
+  "/assets/passport/passport-layout.json",
+  "/assets/passport/passport-series.json",
+  "/assets/passport/qrcode-browser.js",
+  "/assets/passport/series/red-dead-redemption-2.png",
+  "/assets/passport/series/battlefield-v.png",
+  "/assets/passport/series/uwu.png",
+  "/assets/passport/series/prestige-noir-or.png",
+  "/assets/passport/series/cyberpunk.png",
+  "/assets/passport/series/galaxie.png",
   "/assets/logos/immigre-production-logo.png",
   "/assets/app-icons/social-192.png",
   "/assets/app-icons/social-512.png",
+  "/assets/app-icons/reader-shuffle.png",
+  "/assets/app-icons/reader-repeat.png",
 ];
-
-function startupAssets(html) {
-  const assets = new Set(APP_SHELL.slice(1));
-  for (const match of html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)=["'](\/[^"']+\.(?:css|js)(?:\?[^"']*)?)["']/gi)) {
-    const url = new URL(match[1], self.location.origin);
-    if (url.origin === self.location.origin) assets.add(url.pathname + url.search);
-  }
-  return [...assets];
-}
-
-async function installShell() {
-  const cache = await caches.open(CACHE_NAME);
-  const page = await networkFetch("/social-app/", { cache: "no-store" });
-  if (!page.ok || page.redirected) throw new Error("Page de démarrage indisponible");
-  const queue = startupAssets(await page.clone().text());
-  async function populate() {
-    while (queue.length) {
-      const asset = queue.shift();
-      try {
-        const response = await networkFetch(asset, { cache: "no-store" });
-        if (response.ok && !response.redirected && !response.headers.get("content-type")?.includes("text/html")) {
-          await cache.put(asset, response);
-        }
-      } catch {
-        // Un prochain chargement en ligne complètera les ressources manquantes.
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: 6 }, populate));
-  await cache.put("/social-app/", page);
-}
+const APP_SHELL_PATHS = new Set(APP_SHELL.map((asset) => new URL(asset, self.location.origin).pathname));
 
 self.addEventListener("install", (event) => {
-  // Une mise à jour attend la fermeture des fenêtres pour préserver les parties en cours.
-  event.waitUntil(installShell());
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    for (const asset of APP_SHELL) {
+      try {
+        const response = await networkFetch(asset, { cache: "no-store" });
+        if (response.ok && !response.redirected) await cache.put(asset, response);
+      } catch {
+        // L'app reste installable même si une ressource est momentanément indisponible.
+      }
+    }
+    // Une mise à jour attend la fermeture réelle des fenêtres ouvertes. Cela évite
+    // qu'une partie ou une publication soit interrompue en plein usage.
+  })());
 });
 
 self.addEventListener("activate", (event) => {
@@ -102,11 +186,6 @@ async function cacheFirstImage(request, event) {
   const cache = await caches.open(IMAGE_CACHE_NAME);
   const cached = await cache.match(request);
   if (cached) return cached;
-  const url = new URL(request.url);
-  if (url.origin === self.location.origin && APP_SHELL.includes(url.pathname)) {
-    const icon = await (await caches.open(CACHE_NAME)).match(url.pathname);
-    if (icon) return icon;
-  }
   try {
     const response = await networkFetch(request, {}, 12_000);
     if (response.ok || response.type === "opaque") {
@@ -133,7 +212,7 @@ async function freshNavigation(request, url) {
     return (await cache.match(url.pathname)) || response;
   } catch {
     return (await cache.match(url.pathname))
-      || (url.pathname.startsWith("/social-app/") && await cache.match("/social-app/"))
+      || (await cache.match("/social-app/"))
       || Response.error();
   }
 }
@@ -141,12 +220,11 @@ async function freshNavigation(request, url) {
 async function cachedShell(request, event, url) {
   if (request.mode === "navigate") return freshNavigation(request, url);
   const cache = await caches.open(CACHE_NAME);
-  const cacheKey = url.pathname + url.search;
+  const cacheKey = url.searchParams.has("v") ? `${url.pathname}${url.search}` : url.pathname;
   const cached = await cache.match(cacheKey);
   const refresh = (async () => {
     let response = await networkFetch(request, { cache: "no-store" });
     if (response.redirected) response = await networkFetch(response.url, { cache: "no-store" });
-    if (response.headers.get("content-type")?.includes("text/html")) throw new Error("Ressource invalide");
     if (response.ok && !response.redirected) await cache.put(cacheKey, response.clone());
     return response;
   })();
@@ -157,7 +235,10 @@ async function cachedShell(request, event, url) {
   try {
     return await refresh;
   } catch {
-    return (await cache.match(cacheKey)) || Response.error();
+    return (await cache.match(cacheKey))
+      || (await cache.match(url.pathname))
+      || (await cache.match("/social-app/"))
+      || Response.error();
   }
 }
 
@@ -200,7 +281,6 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || request.headers.has("range")) return;
-  if (url.origin === self.location.origin && (url.pathname.startsWith("/api/") || url.pathname === "/app-update.json")) return;
 
   if (isCacheableImageRequest(request, url)) {
     event.respondWith(cacheFirstImage(request, event));
@@ -208,13 +288,13 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
-  if (["audio", "video"].includes(request.destination)) return;
+  if (url.pathname.startsWith("/api/") || ["audio", "video"].includes(request.destination)) return;
   if (url.pathname === "/social-app/admin" || url.pathname === "/social-app/admin/") {
     event.respondWith(networkFetch(request, { cache: "no-store" }).catch(() => Response.error()));
     return;
   }
 
-  if (request.mode === "navigate" || APP_SHELL.includes(url.pathname) || /\.(?:js|css)$/i.test(url.pathname)) {
+  if (request.mode === "navigate" || APP_SHELL_PATHS.has(url.pathname)) {
     event.respondWith(cachedShell(request, event, url));
     return;
   }
@@ -229,7 +309,10 @@ self.addEventListener("fetch", (event) => {
       }
       return response;
     } catch {
-      return (await caches.match(request)) || Response.error();
+      return (await caches.match(request))
+        || (await caches.match(url.pathname))
+        || (await caches.match("/social-app/"))
+        || Response.error();
     }
   })());
 });

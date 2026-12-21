@@ -1,18 +1,12 @@
-import { existsSync, mkdirSync, copyFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, copyFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
 const mode = process.argv[2] || "apk";
-const version = JSON.parse(readFileSync("package.json", "utf8")).version;
-const gradle = readFileSync("android/app/build.gradle", "utf8");
-if (mode !== "debug" && gradle.match(/versionName\s+"([^"]+)"/)?.[1] !== version) {
-  throw new Error("Aligne les versions de package.json et du projet Android avant la livraison.");
-}
-const artifact = `Immigre-App-v${version}`;
 const tasks = {
   debug: { gradle: "assembleDebug", source: "android/app/build/outputs/apk/debug/app-debug.apk", output: "releases/Immigre-App-debug.apk" },
-  apk: { gradle: "assembleRelease", source: "android/app/build/outputs/apk/release/app-release.apk", output: `releases/${artifact}.apk`, webOutput: `public/assets/downloads/${artifact}.apk`, signed: true },
-  bundle: { gradle: "bundleRelease", source: "android/app/build/outputs/bundle/release/app-release.aab", output: `releases/${artifact}.aab`, signed: true },
+  apk: { gradle: "assembleRelease", source: "android/app/build/outputs/apk/release/app-release.apk", output: "releases/Immigre-App-v2.0.6.apk", webOutput: "public/assets/downloads/Immigre-App-v2.0.6.apk", signed: true },
+  bundle: { gradle: "bundleRelease", source: "android/app/build/outputs/bundle/release/app-release.aab", output: "releases/Immigre-App-v2.0.6.aab", signed: true },
 };
 
 const task = tasks[mode];

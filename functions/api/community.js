@@ -1822,24 +1822,7 @@ export async function onRequestPost({ request, env }) {
   if (action === "logout") {
     const token = readCookie(request, SESSION_COOKIE);
     if (token) {
-      const hash = await digest(token);
-      const fcmToken = String(body.fcmToken || "").trim().slice(0, 4096);
-      const endpoint = String(body.endpoint || "").trim().slice(0, 2048);
-      const logout = db.prepare("DELETE FROM community_sessions WHERE token_hash = ?").bind(hash);
-      if (fcmToken || endpoint) {
-        await ensurePushSchema(db);
-        // Une seule transaction. Chaque cible doit appartenir au membre de cette session.
-        const statements = [];
-        if (fcmToken) statements.push(db.prepare(`
-          DELETE FROM community_fcm_tokens WHERE token = ?
-            AND user_id = (SELECT user_id FROM community_sessions WHERE token_hash = ?)
-        `).bind(fcmToken, hash));
-        if (endpoint) statements.push(db.prepare(`
-          DELETE FROM community_push_subscriptions WHERE endpoint = ?
-            AND user_id = (SELECT user_id FROM community_sessions WHERE token_hash = ?)
-        `).bind(endpoint, hash));
-        await db.batch([...statements, logout]);
-      } else await logout.run();
+      await db.prepare("DELETE FROM community_sessions WHERE token_hash = ?").bind(await digest(token)).run();
     }
     return json({ ok: true }, 200, { "Set-Cookie": clearSessionCookie() });
   }

@@ -18,25 +18,13 @@ assert.match(updateBlock, /state\.appUpdatePending = true/, "A ready update must
 assert.match(app, /const VIEW_SESSION_KEY = "immigre-app-active-view-v1"/, "The current app view needs a reload-safe session key");
 assert.match(app, /function rememberAppView\(view\)/, "Navigation changes must be persisted");
 assert.match(app, /rememberAppView\(view\);\s*const previousView/, "Every app navigation must save its destination");
-assert.match(app, /setView\(initialView, \{ loadProfile: false \}\)/, "A real reload must restore the previous view");
+assert.match(app, /setView\(initialAppView\(\), \{ loadProfile: false \}\)/, "A real reload must restore the previous view");
 assert.match(app, /if \(params\.get\("post"\) \|\| params\.get\("comment"\)\) return "feed"/, "Notification deep links must take priority over stored navigation");
 assert.match(app, /navigationType === "reload" && saved/, "A reload must prefer the latest in-app destination over a stale URL view");
 assert.doesNotMatch(serviceWorker, /self\.skipWaiting\s*\(/, "A new service worker must wait until the active app is closed");
-assert.match(app, /if \(navigationRevision !== initialRevision\) return/);
-assert.doesNotMatch(app, /setView\(requestedView\)/, "A late response must not restore a stale destination");
-assert.match(serviceWorker, /immigre-social-shell-v\d+/);
-assert.match(serviceWorker, /const cacheKey = url\.pathname \+ url\.search/, "Keep versioned URLs distinct");
-assert.match(app, /social-app-sw\.js\?v=\d+/);
-assert.match(html, /social-app\.js\?v=\d+/);
-assert.doesNotMatch(html, /<script\s*>/i, "Production CSP disallows inline scripts");
-const vm = require("node:vm");
-const context = vm.createContext({ URL, self: { location: { origin: "https://immigreprod.pages.dev" }, addEventListener() {} } });
-vm.runInContext(serviceWorker, context);
-const assets = new Set(context.startupAssets(html));
-for (const [, url] of html.matchAll(/(?:src|href)="(\/[^"]+?\.(?:css|js)(?:\?[^"]*)?)"/g)) {
-  assert.ok(assets.has(url), `Missing from offline startup: ${url}`);
-}
-assert.ok(![...assets].some(url => /\/games\/|\/passport\/series\//.test(url)));
-assert.ok([...assets].reduce((sum, url) => sum + fs.statSync(path.join(root, "public", url.split("?")[0])).size, 0) < 4_000_000);
+assert.match(serviceWorker, /immigre-social-shell-v228/, "The continuity-safe shell needs a fresh cache");
+assert.match(serviceWorker, /url\.searchParams\.has\("v"\) \? `\$\{url\.pathname\}\$\{url\.search\}`/, "Versioned assets must not collapse onto an older pathname cache entry");
+assert.match(app, /social-app-sw\.js\?v=110/g, "Clients must request the continuity-safe service worker");
+assert.match(html, /social-app\.js\?v=120/, "The continuity-safe client must bypass the previous cached script");
 
 console.log("App updates preserve Social, games and notification destinations without forced reloads.");

@@ -809,7 +809,6 @@
     setupAmbientHero();
     void initializePassportSeries();
     state.heroTimer = window.setInterval(renderTimeHero, 60_000);
-    window.addEventListener("immigre:season", renderTimeHero);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renderTimeHero(); });
     bindSignaturePad();
     window.addEventListener("immigre:authchange", (event) => applyPreview(event.detail?.user || null));

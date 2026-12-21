@@ -17,15 +17,6 @@
 
 /social-app/
   Cache-Control: no-cache, must-revalidate
-  ! Permissions-Policy
-  Permissions-Policy: camera=(self), geolocation=(), microphone=(self), payment=(), usb=()
-
-/social-app
-  ! Permissions-Policy
-  Permissions-Policy: camera=(self), geolocation=(), microphone=(self), payment=(), usb=()
-
-/app-update.json
-  Cache-Control: no-store
 
 /social-app-sw.js
   Cache-Control: no-cache, no-store, must-revalidate

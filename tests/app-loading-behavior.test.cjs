@@ -15,7 +15,7 @@ const app = source("public/social-app.js");
 async function responseDeadlines() {
   const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
-    if (req.url === "/api/slow") {
+    if (req.url === "/slow") {
       res.write('{"ok":');
       const timer = setTimeout(() => res.end("true}"), 500);
       res.on("close", () => clearTimeout(timer));
@@ -26,18 +26,11 @@ async function responseDeadlines() {
   try {
     for (const [text, end] of [[app, "  async function api("], [source("public/social-hub.js"), "  function readShuffleCycle("]]) {
       const activeReadRequests = new Map();
-      const context = vm.createContext({
-        setTimeout: (callback, ms) => setTimeout(callback, ms).unref(), clearTimeout,
-        fetch: (url, opts) => fetch(new URL(url, origin), opts), AbortController, activeReadRequests,
-        URL, Request, DOMException, location: new URL(origin), navigator: {}, matchMedia: () => ({ matches: true }),
-        document: { documentElement: { classList: { add() {} } } },
-      });
-      context.window = context;
-      vm.runInContext(source("public/social-app-bootstrap.js"), context);
+      const context = vm.createContext({ window: { setTimeout, clearTimeout }, fetch, AbortController, activeReadRequests });
       vm.runInContext(block(text, "  async function fetchWithTimeout(", end), context);
-      await assert.rejects(context.fetchWithTimeout(`${origin}/api/slow`, {}, 120), /abort|chargement/i);
+      await assert.rejects(context.fetchWithTimeout(`${origin}/slow`, {}, 60), /abort|chargement/i);
       assert.equal(activeReadRequests.size, 0, "A timed-out read must release its loading lock");
-      const response = await context.fetchWithTimeout(`${origin}/api/fast`, {}, 1000);
+      const response = await context.fetchWithTimeout(`${origin}/fast`, {}, 1000);
       assert.deepEqual(await response.json(), { ok: true }, "A later request must recover");
     }
   } finally {

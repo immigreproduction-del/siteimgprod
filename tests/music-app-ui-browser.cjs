@@ -16,17 +16,17 @@ const tracks = permalinks.map((permalink, index) => ({
   plays: index,
   tag: "prod-2",
   srcUrl: `https://soundcloud.com/immigreproduction2/${permalink}`,
-  streamUrl: "/assets/games/kafmillion-media/theme-1.mp3",
+  streamUrl: "/assets/minigame/dunkenchun.mp3",
   durationMs: 6000,
 }));
 
 async function prepare(context) {
-  await context.addInitScript(({ contentVersion }) => {
+  await context.addInitScript(() => {
     localStorage.setItem("immigre-social-intro-seen", "1");
     localStorage.setItem("immigre-release-2.0-v2-seen", "1");
     localStorage.setItem("immigre-app-merged-announcement-v1", "1");
-    localStorage.setItem(`immigre-app-content-update-${contentVersion}`, "1");
-  }, require("../public/app-update.json"));
+    localStorage.setItem("immigre-app-content-update-1.2.8-emotes-cadres-kafpoints.1", "1");
+  });
   const page = await context.newPage();
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -67,7 +67,6 @@ async function verify(browser, name, userAgent, preview) {
   assert.equal(await page.locator("[data-hub-album-play]").count(), 7, `${name}: every album track must remain in the app`);
   await page.locator("[data-hub-play-album]").click();
   assert.equal(await page.locator("#hubPlayerTitle").textContent(), "Titre album 1", `${name}: album must use the Immigré player`);
-  await page.locator("#hubMiniOpen").click();
   await page.locator("#hubNext").click();
   await page.waitForFunction(() => document.querySelector("#hubPlayerTitle")?.textContent === "Titre album 2");
   assert.deepEqual(errors, [], `${name}: runtime errors`);

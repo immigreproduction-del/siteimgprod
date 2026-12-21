@@ -32,7 +32,6 @@
     pushConfigured: false,
     pushEnabled: false,
     pushBusy: false,
-    loggingOut: false,
     pushStatus: "loading",
     nativePushSupported: false,
     nativePushEnabled: false,
@@ -786,14 +785,6 @@
           if (state.user?.id === checkedUserId && access?.authorized) adminShortcut.hidden = false;
         }).catch(() => {});
     }
-    $("#appPasswordSettingsCard").hidden = !state.user;
-    $("#appCurrentSession").hidden = !state.user;
-    const avatar = $("#v4Avatar");
-    if (avatar) avatar.src = avatarUrl(state.user?.avatarUrl);
-    if (!state.user && $("#v4Vote")) $("#v4Vote").hidden = true;
-    $("#appAccountActions").hidden = !state.user;
-    $("#appSessionName").textContent = state.user ? `@${state.user.username}` : "";
-    $("#appSessionAvatar").src = avatarUrl(state.user?.avatarUrl);
     const guest = $("#appGuestBanner");
     guest.hidden = Boolean(state.user);
     const username = $("#appComposeUsername");
@@ -948,21 +939,21 @@
         const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
-        setVersion(`4.0 · La V4${versionName ? ` · build ${versionName}` : ""}`);
+        setVersion(`3.0 · La V3${versionName ? ` · build ${versionName}` : ""}`);
       } catch {
-        setVersion("4.0 · La V4");
+        setVersion("3.0 · La V3");
       }
       return;
     }
 
     if (platform.isIos) {
       platformElement.textContent = platform.isStandalone ? "iOS · PWA installée" : "iOS · Version web";
-      setVersion("4.0 · La V4");
+      setVersion("3.0 · La V3");
       return;
     }
 
     platformElement.textContent = platform.isStandalone ? "PWA installée" : "Version web";
-    setVersion("4.0 · La V4");
+    setVersion("3.0 · La V3");
   }
 
   function openVersionHistory() {
@@ -1044,14 +1035,12 @@
     $("#appInstallGuideIosBrowser").hidden = !platform.isIos || iosSafari;
     $("#appInstallGuideOther").hidden = platform.isAndroid || platform.isIos;
     $("#appInstallGuideTitle").textContent = platform.isIos
-      ? "Ajoute l’app à ton écran d’accueil"
+      ? "Ajoute Immigré App à ton iPhone"
       : "Installe Immigré App sur ton téléphone";
     const nativeButton = $("#appInstallGuideNative");
     nativeButton.hidden = !platform.isAndroid && !state.deferredInstallPrompt;
     nativeButton.textContent = platform.isAndroid ? "Installer sur Android" : "Installer maintenant";
     guide.hidden = false;
-    guide.querySelector(".app-install-guide-card").scrollTop = 0;
-    $("#appInstallDismiss").focus({ preventScroll: true });
     document.body.classList.add("app-install-guide-open");
     markLaunchPromptShown();
   }
@@ -1127,7 +1116,7 @@
     state.pushSupported = state.nativePushSupported || state.webPushSupported;
     state.pushStatus = state.pushSupported ? "loading" : "unsupported";
     updatePushButton();
-    if (!state.user || state.loggingOut || !state.pushSupported) {
+    if (!state.user || !state.pushSupported) {
       state.pushConfigured = false;
       state.pushEnabled = false;
       updatePushButton();
@@ -1145,7 +1134,7 @@
         const data = await api(null, `?view=push-config${tokenQuery}`);
         state.pushConfigured = Boolean(data.nativeConfigured);
         let subscribed = Boolean(token && data.nativeSubscribed);
-        if (!state.loggingOut && state.pushConfigured && state.nativePushEnabled && token && !subscribed) {
+        if (state.pushConfigured && state.nativePushEnabled && token && !subscribed) {
           await api({ action: "subscribe-fcm", token, device: userAgent.slice(0, 120) });
           subscribed = true;
         }
@@ -1183,7 +1172,7 @@
           }), 8000, "Impossible de restaurer l'abonnement Android.");
         }
         let webEnabled = Boolean(subscription && data.subscribed);
-        if (!state.loggingOut && subscription && !data.subscribed) {
+        if (subscription && !data.subscribed) {
           await api({ action: "subscribe-push", subscription: subscription.toJSON() });
           webEnabled = true;
         }
@@ -1204,7 +1193,6 @@
   async function togglePushNotifications(forceEnable = false) {
     if (!state.user) { openAuth("login"); return false; }
     if (!state.pushSupported) { showToast("Les notifications push ne sont pas disponibles sur cet appareil.", "error"); return false; }
-    if (state.loggingOut) return false;
     if (forceEnable && state.pushEnabled) return true;
     if (state.pushBusy) return false;
     state.pushBusy = true;
@@ -1502,7 +1490,7 @@
         <details class="app-comments">
           <summary>Réponses${comments.length ? ` · ${comments.length}` : ""}</summary>
           <div class="app-comment-list">${commentsMarkup}</div>
-          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><input name="body" maxlength="500" placeholder="Répondre..." /><div class="app-comment-mention-menu" hidden></div><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="button" class="comment-voice-button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><button type="submit" aria-label="Envoyer">➤</button></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
+          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><input name="body" maxlength="500" placeholder="Répondre..." /><div class="app-comment-mention-menu" hidden></div><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="button" class="comment-voice-button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><button type="submit" aria-label="Envoyer">➤</button></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
           <p class="app-typing" data-app-typing-post="${escapeHtml(post.id)}" hidden></p>
         </details>
       </article>`;
@@ -1616,7 +1604,7 @@
       ? `<form class="app-comment-edit-form" data-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" value="${escapeHtml(comment.body)}" required /><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><button type="submit">Enregistrer</button><button type="button" data-app-cancel-edit>Annuler</button></form>`
       : "";
     const reactionMarkup = `<div class="app-comment-reactions"><button type="button" class="app-comment-reaction${comment.reaction === "keur" ? " is-active" : ""}" data-action="toggle-comment-reaction" data-comment-id="${escapeHtml(comment.id)}" data-reaction="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" />${comment.reactionKeurCount ? `<b>${escapeHtml(comment.reactionKeurCount)}</b>` : ""}</button><button type="button" class="app-comment-reaction${comment.reaction === "ouinouin" ? " is-active" : ""}" data-action="toggle-comment-reaction" data-comment-id="${escapeHtml(comment.id)}" data-reaction="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />${comment.reactionOuinouinCount ? `<b>${escapeHtml(comment.reactionOuinouinCount)}</b>` : ""}</button></div>`;
-    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${frameAvatarMarkup(comment, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div>${comment.body ? `<div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>` : ""}${renderCommentMedia(comment)}${renderCommentYoutube(comment)}${reactionMarkup}<div class="app-comment-tools">${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button></div>${editForm}<form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><div class="social-reply-target"><span>Tu réponds à @${escapeHtml(comment.username)}</span><button type="button" data-cancel-comment-reply aria-label="Annuler la réponse ciblée">×</button></div><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." /><div class="app-comment-mention-menu" hidden></div><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="button" class="comment-voice-button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
+    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${frameAvatarMarkup(comment, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div>${comment.body ? `<div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>` : ""}${renderCommentMedia(comment)}${renderCommentYoutube(comment)}${reactionMarkup}<div class="app-comment-tools">${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button></div>${editForm}<form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><div class="social-reply-target"><span>Tu réponds à @${escapeHtml(comment.username)}</span><button type="button" data-cancel-comment-reply aria-label="Annuler la réponse ciblée">×</button></div><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." /><div class="app-comment-mention-menu" hidden></div><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="button" class="comment-voice-button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
   }
 
   function pollResults(poll) {
@@ -1692,16 +1680,6 @@
     if (wasOpen && state.dailyVote?.userChoice) document.dispatchEvent(new CustomEvent("immigre:daily-vote-closed"));
   }
 
-  function renderKommuVote() {
-    const card = $("#v4Vote");
-    if (!card) return;
-    const choice = state.dailyVote?.userChoice;
-    card.hidden = !state.user || !state.dailyVote;
-    card.querySelector(".v4-vote-options").hidden = Boolean(choice);
-    card.querySelector("strong").textContent = choice ? (choice === "keur" ? "Team Keur keur" : "Team Ouin ouin") : "Ton humeur aujourd’hui ?";
-    $("#v4Results").hidden = !choice;
-  }
-
   async function loadDailyVoteData() {
     if (!state.user) {
       closeDailyVotePopup();
@@ -1709,7 +1687,6 @@
     }
     try {
       state.dailyVote = await api(null, "?view=daily-votes");
-      renderKommuVote();
       document.dispatchEvent(new CustomEvent("immigre:daily-vote-state", { detail: { voted: Boolean(state.dailyVote?.userChoice) } }));
       if (Number(state.dailyVote?.kafpointsAwarded || 0) > 0) {
         window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
@@ -1733,7 +1710,6 @@
     $$(`[data-app-daily-vote-choice]`).forEach((button) => { button.disabled = true; });
     try {
       state.dailyVote = await api({ action: "daily-vote", choice });
-      renderKommuVote();
       renderDailyVoteSummary(state.dailyVote);
       openDailyVotePopup("results");
     } catch (error) {
@@ -2218,12 +2194,9 @@
 
   async function uploadMediaAsset(file, { allowAudio = true, voice = false } = {}) {
     if (!file) return;
-    if ((!file.type || file.type === "application/octet-stream") && /\.mov$/i.test(file.name)) {
-      file = new File([file], file.name, { type: "video/quicktime", lastModified: file.lastModified });
-    }
     if (file.size > 50 * 1024 * 1024) throw new Error("Le média doit faire moins de 50 Mo.");
     const mimeType = file.type.split(";")[0];
-    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm", "video/quicktime", "audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/ogg", "audio/webm", "audio/wav", "audio/x-wav", "audio/wave"]);
+    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm", "audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/ogg", "audio/webm", "audio/wav", "audio/x-wav", "audio/wave"]);
     const namedAudio = /\.(mp3|wav|m4a|aac|ogg)$/i.test(file.name) || (voice && /\.webm$/i.test(file.name));
     const isAudio = mimeType.startsWith("audio/") || namedAudio;
     if (voice && (!isAudio || file.size > 10 * 1024 * 1024)) throw new Error("Choisis un enregistrement audio de moins de 10 Mo.");
@@ -2384,12 +2357,6 @@
     count.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
     count.hidden = !state.unreadCount;
     beacon.setAttribute("aria-label", state.unreadCount ? `Ouvrir ${state.unreadCount} notification${state.unreadCount > 1 ? "s" : ""} non lue${state.unreadCount > 1 ? "s" : ""}` : "Ouvrir les notifications");
-    const topBell = $(".v4-bell");
-    if (topBell) {
-      topBell.hidden = !state.user;
-      topBell.classList.toggle("has-unread", Boolean(state.unreadCount));
-      topBell.setAttribute("aria-label", beacon.getAttribute("aria-label"));
-    }
     beacon.hidden = !visible;
     beacon.classList.toggle("is-ringing", Boolean(visible && state.unreadCount));
   }
@@ -2568,24 +2535,17 @@
     // Minimal profile: the header keeps the essentials; the rest lives in the "Infos" tab.
     const kafProgress = profile.kafpoints ? `<div class="app-profile-kafprogress"><span><small>Progression Kafpoints</small><strong>${profile.kafpoints.next ? `${Number(profile.kafpoints.lifetime).toLocaleString("fr-FR")} / ${Number(profile.kafpoints.next.min).toLocaleString("fr-FR")} KP` : "Niveau maximum"}</strong></span><i><i style="width:${Math.max(0, Math.min(100, Number(profile.kafpoints.progress) || 0))}%"></i></i></div>` : "";
     const panelMarkup = panel ?? `${kafTitleMarkup(profile)}${kafProgress}${profileShowcaseMarkup(showcase)}${profileAboutMarkup(profile, activity, memberLabel)}`;
-    const title = showcase.find(item => item.type === "title" && item.equipped);
-    const badges = [
-      profile.kafpoints && `<span class="v4-level">Niv. ${Number(profile.kafpoints.level) || 1} · ${escapeHtml(profile.kafpoints.name || "Kommu")}</span>`,
-      title && `<span class="v4-title">${title.image ? `<img alt="" src="${escapeHtml(title.image)}">` : "✦ "}${escapeHtml(title.name)}</span>`,
-    ].filter(Boolean).join("");
     const accent = showcase.find((item) => item.type === "frame" && item.equipped)?.accent || "#ffd32e";
     profileView.innerHTML = `
       <section class="app-profile-summary has-banner ${profile.kafFrame ? `has-${escapeHtml(profile.kafFrame)}` : ""}" style="--profile-accent:${escapeHtml(accent)}">
         <div class="app-profile-banner${profile.bannerUrl ? " has-image" : ""}" aria-hidden="true">${profile.bannerUrl ? `<img src="${escapeHtml(profile.bannerUrl)}" alt="" decoding="async" />` : ""}</div>
         <div class="app-profile-identity">
           <span class="app-profile-avatar-wrap">${avatarMarkup(profile.avatarUrl, profile.username).replace("class=\"app-avatar\"", "class=\"app-profile-avatar\"")}${profile.kafFrameImage ? `<img class="app-profile-frame-art" src="${escapeHtml(profile.kafFrameImage)}" alt="" loading="eager" decoding="async" />` : ""}${online ? `<i aria-label="Actif maintenant"></i>` : ""}</span>
-          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small><em class="app-profile-line${online ? " is-online" : ""}">${[statusText ? escapeHtml(statusText) : "", escapeHtml(summaryActivity)].filter(Boolean).join(" · ")}</em></span>
-          ${badges ? `<div class="v4-badges">${badges}</div>` : ""}
-          ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog">Modifier le profil</button><button class="app-profile-edit-button is-icon" type="button" id="appProfileSettingsButton" aria-label="Réglages">⚙</button><button type="button" class="app-profile-edit-button" data-v4-shop>Badges et cadres</button></div>` : ""}
+          <span class="app-profile-name"><strong>${escapeHtml(profile.displayName || profile.username)}</strong><small>@${escapeHtml(profile.username)}</small><em class="app-profile-line${online ? " is-online" : ""}">${[profile.kafpoints ? `Niv. ${profile.kafpoints.level} · ${escapeHtml(profile.kafpoints.name)}` : "", statusText ? escapeHtml(statusText) : "", escapeHtml(summaryActivity)].filter(Boolean).join(" · ")}</em></span>
+          ${ownProfile ? `<div class="app-profile-actions"><button class="app-profile-edit-button" type="button" id="appProfileEditButton" aria-haspopup="dialog">Modifier le profil</button><button class="app-profile-edit-button is-icon" type="button" id="appProfileSettingsButton" aria-label="Réglages">⚙</button></div>` : ""}
         </div>
         <div class="app-profile-metrics"><span><strong>${posts.length}</strong><small>${posts.length === 1 ? "post" : "posts"}</small></span><span><strong>${playlists.length}</strong><small>${playlists.length === 1 ? "playlist" : "playlists"}</small></span>${profile.kafpoints ? `<span><strong>${Number(profile.kafpoints.lifetime || 0).toLocaleString("fr-FR")}</strong><small>KP</small></span>` : ""}</div>
         ${profileTrackMarkup(profile)}
-        <button type="button" class="v4-world" data-v4-world><span>Le Kafmonde</span><strong>Entrer ↗</strong></button>
       </section>
       <nav class="app-profile-tabs" aria-label="Contenu du profil">${tabs.map((tab) => `<button class="${state.profileTab === tab.id ? "is-active" : ""}" type="button" data-profile-tab="${tab.id}" aria-pressed="${state.profileTab === tab.id}">${tab.label}${tab.count === "" ? "" : `<span>${tab.count}</span>`}</button>`).join("")}</nav>
       <section class="app-profile-panel" data-profile-panel="${state.profileTab}">${panelMarkup}</section>`;
@@ -2669,10 +2629,10 @@
     if (selected && !tracks.some((track) => String(track.id) === selected)) select.insertAdjacentHTML("beforeend", `<option value="${escapeHtml(selected)}" selected>Titre actuel</option>`);
   }
 
-  function readProfileBanner(file, { crop = true } = {}) {
+  function readProfileBanner(file) {
     if (!file || !file.type.startsWith("image/")) return Promise.reject(new Error("Choisis une image valide."));
     if (file.size > 12 * 1024 * 1024) return Promise.reject(new Error("La bannière doit faire moins de 12 Mo."));
-    if (crop && window.ImmigreCropper) return window.ImmigreCropper.open(file, { aspect: 3, width: 1200, height: 400, title: "Recadre ta bannière", maxLength: 440000 });
+    if (window.ImmigreCropper) return window.ImmigreCropper.open(file, { aspect: 3, width: 1200, height: 400, title: "Recadre ta bannière", maxLength: 440000 });
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error("Impossible de lire cette image."));
@@ -2785,47 +2745,6 @@
     }
   }
 
-  async function logoutDevice() {
-    if (!state.user || state.loggingOut) return;
-    if (state.pushBusy) return showToast("Attends la fin du réglage des notifications.");
-    if (!window.confirm("Se déconnecter sur cet appareil ? Tes autres sessions resteront ouvertes.")) return;
-    state.loggingOut = true;
-    const button = $("#appLogout");
-    button.disabled = true;
-    button.querySelector("span").textContent = "Déconnexion…";
-    try {
-      const plugin = nativeNotificationsPlugin();
-      let fcmToken = state.nativeFcmToken || "";
-      let subscription = null;
-      // Aucun identifiant ne doit supprimer les abonnements des autres appareils.
-      if (plugin?.getToken && !fcmToken) {
-        const result = await withTimeout(plugin.getToken(), 3000, "Firebase indisponible").catch(() => null);
-        fcmToken = result?.token || "";
-      } else if (!plugin && navigator.serviceWorker?.getRegistration) {
-        const lookup = navigator.serviceWorker.getRegistration("/social-app/")
-          .then(registration => registration?.pushManager?.getSubscription());
-        subscription = await withTimeout(lookup, 3000, "Notifications indisponibles").catch(() => null);
-      }
-      await api({ action: "logout", fcmToken, endpoint: subscription?.endpoint || "" });
-      if (subscription) await withTimeout(subscription.unsubscribe(), 2000, "").catch(() => {});
-      for (const controller of activeReadRequests.keys()) controller.abort();
-      $("#appPasswordForm").reset();
-      try {
-        sessionStorage.removeItem(VIEW_SESSION_KEY);
-        localStorage.removeItem("immigre-v2-identity");
-        localStorage.removeItem("immigre-daily-vote-prompted");
-      } catch {}
-      setUser(null);
-      // Isoler les états en mémoire des modules sociaux, admin et lecteur.
-      window.location.replace("/social-app/");
-    } catch (error) {
-      state.loggingOut = false;
-      button.disabled = false;
-      button.querySelector("span").textContent = "Se déconnecter";
-      showToast(error.message || "Déconnexion impossible. Réessaie.", "error");
-    }
-  }
-
   async function closeOtherSessions() {
     if (!state.user) return openAuth("login");
     try {
@@ -2898,12 +2817,9 @@
     update();
   }
 
-  let navigationRevision = 0;
   function setView(view, { preserveProfile = false, loadProfile: shouldLoadProfile = true } = {}) {
     const requestedMusicSpace = view === "clips" ? "clips" : ["music", "radio"].includes(view) ? "music" : "";
     const requestedMusicTab = view === "radio" ? "radio" : view === "music" ? "tracks" : "";
-    navigationRevision++;
-    if (requestedMusicSpace && !window.ImmigreHub) document.body.dataset.musicStart = view;
     if (["clips", "radio"].includes(view)) view = "music";
     rememberAppView(view);
     const previousView = state.screen;
@@ -3034,7 +2950,7 @@
     if (now - state.lastResumeRefreshAt < 15_000) return;
     state.lastResumeRefreshAt = now;
     state.resumeRequest = (async () => {
-      if (!state.user && !state.loggingOut) await loadSession();
+      if (!state.user) await loadSession();
       return Promise.allSettled([
       state.screen === "feed" ? loadFeed({ silent: true }) : Promise.resolve(),
       state.screen === "profile" ? loadProfile() : Promise.resolve(),
@@ -3159,7 +3075,7 @@
       installButton.hidden = true;
       dismissInstallGuide();
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/social-app-sw.js?v=112", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+        navigator.serviceWorker.register("/social-app-sw.js?v=110", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
       }
       return;
     }
@@ -3187,7 +3103,7 @@
       installButton.hidden = true;
     });
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/social-app-sw.js?v=112", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker.register("/social-app-sw.js?v=110", { scope: "/social-app/", updateViaCache: "none" }).catch(() => {});
     }
   }
 
@@ -3237,7 +3153,6 @@
     $("#appPushWelcomeLater").addEventListener("click", dismissPushWelcome);
     $("#appActivityConsentAccept").addEventListener("click", () => submitActivityConsent(true));
     $("#appActivityConsentDecline").addEventListener("click", () => submitActivityConsent(false));
-    $("#appInstallDismiss").addEventListener("click", dismissInstallGuide);
     $("#appInstallGuideClose").addEventListener("click", dismissInstallGuide);
     $("#appInstallGuideNative").addEventListener("click", installFromGuide);
     $("#appInstallCopyLink")?.addEventListener("click", copyInstallLink);
@@ -3245,10 +3160,8 @@
       button.addEventListener("click", () => submitDailyVote(button.dataset.appDailyVoteChoice));
     });
     $("#appDailyVoteClose").addEventListener("click", closeDailyVotePopup);
-    $("#v4Results")?.addEventListener("click", () => openDailyVotePopup("results"));
     $("#appProfileEditForm").addEventListener("submit", submitProfileEdit);
     $("#appPasswordForm").addEventListener("submit", submitPasswordChange);
-    $("#appLogout").addEventListener("click", logoutDevice);
     $("#appCloseSessions").addEventListener("click", closeOtherSessions);
     $("#appExportAccount").addEventListener("click", exportAccountData);
     $("#appDeleteAccount").addEventListener("click", deleteAccount);
@@ -3263,31 +3176,6 @@
       }
       event.target.value = "";
     });
-    window.addEventListener("immigre:outfit", () => {
-      if (state.screen === "profile" && state.profilePayload?.ownProfile) void loadProfile();
-    });
-    $$("[data-v4-banner]").forEach(button => button.addEventListener("click", async () => {
-      const picker = button.parentElement;
-      const submit = $("#appProfileEditSubmit");
-      if (submit.disabled) return;
-      submit.disabled = true;
-      picker.setAttribute("aria-busy", "true");
-      setStatus("#appProfileEditStatus", "Préparation de la bannière…");
-      try {
-        const response = await fetch(`/assets/app-preview/${button.dataset.v4Banner}.webp`);
-        if (!response.ok) throw new Error("Bannière indisponible.");
-        const image = await readProfileBanner(await response.blob(), { crop: false });
-        if ($("#appProfileEditForm").hidden) return;
-        state.profileBannerData = image;
-        renderProfileBannerPreview(image);
-        setStatus("#appProfileEditStatus", "Bannière prête.");
-      } catch {
-        setStatus("#appProfileEditStatus", "Bannière indisponible. Réessaie en ligne.", "error");
-      } finally {
-        submit.disabled = false;
-        picker.removeAttribute("aria-busy");
-      }
-    }));
     $("#appProfileBannerInput")?.addEventListener("change", async (event) => {
       try {
         state.profileBannerData = await readProfileBanner(event.target.files[0]);
@@ -3633,9 +3521,7 @@
     bindEvents();
     bindPullToRefresh();
     loadEmoteCatalogs();
-    const initialView = initialAppView();
-    setView(initialView, { loadProfile: false });
-    const initialRevision = navigationRevision;
+    setView(initialAppView(), { loadProfile: false });
     updateSettingsUi();
     syncSystemMotionPreference();
     updateAppVersionUi();
@@ -3667,8 +3553,7 @@
         loadNotifications(),
         loadDailyVoteData(),
       ]);
-      // Les liens ciblés ne doivent pas reprendre la main après une navigation manuelle.
-      if (navigationRevision !== initialRevision) return;
+      await feedRequest;
       const params = new URLSearchParams(window.location.search);
       const postId = params.get("post");
       const commentId = params.get("comment");
@@ -3679,12 +3564,11 @@
         openVersionHistory();
       } else if (postId || commentId) {
         await openFeedPost(postId, { commentId });
-      } else if (initialView === "profile") {
-        if (requestedView === "profile" && requestedUserId && performance.getEntriesByType?.("navigation")?.[0]?.type !== "reload") {
-          await showProfile(requestedUserId);
-        } else await loadProfile();
+      } else if (requestedView === "profile" && requestedUserId) {
+        await showProfile(requestedUserId);
+      } else if (RESTORABLE_APP_VIEWS.has(requestedView)) {
+        setView(requestedView);
       }
-      await feedRequest;
       await secondaryRequests;
     });
     state.notificationTimer = setInterval(() => {
