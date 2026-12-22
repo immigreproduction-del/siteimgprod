@@ -403,13 +403,14 @@
 
   // La neige qui tombe des branches quand le sapin tremble.
   function fallingSnow(ctx, item, age) {
-    const u = item.h / 100;
+    const u = item.h / 100, big = u > 1.5;   // un grand sapin : de toutes ses branches, et la neige met du temps à tomber
     ctx.save();
-    ctx.globalAlpha = clamp(1 - age / 0.9, 0, 1);
-    for (let i = 0; i < 12; i += 1) {
-      const [b, , hw] = Deco.TIERS[i % 4];
+    ctx.globalAlpha = clamp((0.9 - age) * (big ? 4 : 1 / 0.9), 0, 1);
+    for (let i = 0; i < (big ? 30 : 12); i += 1) {
+      const [b, , hw] = Deco.TIERS[i % (big ? 6 : 4)];
       const x = item.x + (((i * 37) % 21) / 10 - 1) * hw * u;
-      const y = item.y + b * u + 300 * age * age * u + i;
+      const y = item.y + b * u + 300 * age * age * (big ? 0.55 + (i % 5) * 0.12 : u) + i;
+      if (big && y > item.y) continue;
       Deco.snowball(ctx, x, y, (1.3 + (i % 3) * 0.6) * Math.max(0.7, u));
     }
     ctx.restore();
@@ -735,7 +736,11 @@
       else if (item.kind === "sad") sad(ctx, item, t, now);
       else if (item.kind === "cactus") cactus(ctx, item, t, now, indoor);
       else if (item.kind === "pot") potTree(ctx, item, t, now);
-      else if (item.kind === "painted") continue;
+      else if (item.kind === "painted") {
+        // Le grand sapin de la place, dehors : ses branches lâchent leur neige quand on ouvre un paquet.
+        const { age } = reaction(item, now);
+        if (outside && !outside.melt && age < 0.9) fallingSnow(ctx, item, age);
+      }
       else sapin(ctx, item, t, now, Boolean(outside?.cover || outside?.snowy), indoor);
     }
     const me = crowd.find((person) => person.isMe);
@@ -984,18 +989,7 @@
         ctx.save();
         ctx.translate(face.x, face.y);
         ctx.scale(pop * (0.6 + 0.4 * melt), pop * (0.6 + 0.4 * melt));
-        ctx.beginPath();
-        for (let i = 0; i < 9; i += 1) {
-          const a = (i / 9) * TAU;
-          const r = i % 2 ? 9 : 13;
-          ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.85);
-        }
-        ctx.closePath();
-        ctx.fillStyle = "#f6f9ff";
-        ctx.fill();
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = INK;
-        ctx.stroke();
+        window.WorldVivant?.squashed(ctx, 0, 0, 14);
         // Une goutte qui coule.
         const drip = ((age * 0.7) % 1) * 12;
         ctx.beginPath();

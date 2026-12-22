@@ -3298,8 +3298,9 @@
 
   // ---------- Petits dessins des cadeaux ----------
 
-  // Une boule de neige en volume.
-  function snowball(ctx, x, y, r) {
+  // Une boule de neige : la vraie, en relief (vivant.js).
+  function snowball(ctx, x, y, r, rot = 0) {
+    if (window.WorldVivant) return window.WorldVivant.snowball(ctx, x, y, r, rot);
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);

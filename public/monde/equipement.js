@@ -332,7 +332,7 @@
     const near = N.front ? 1 : 0.6;
     // drop : la place qu'il y a sous le cou (le Gloop touche presque le sol) ; ce qui pend s'y raccourcit.
     const hang = (len) => Math.min(len, (N.drop ?? 99) / u);
-    const flow = -run * 2.4 + Math.sin(t * 2) * 0.4;   // ce qui pend part un peu en arrière quand on marche
+    const flow = -run * 1.6 + (s.sway || 0) * (s.face || 1) * 3 + Math.sin(t * 2) * 0.4;   // ce qui pend part un peu en arrière quand on marche
 
     switch (kind) {
       case 1: { // bandana : le triangle devant, à pois blancs

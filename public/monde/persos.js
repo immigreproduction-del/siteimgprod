@@ -368,6 +368,8 @@
     const ctx = window.WorldArt?.hatPaint ? window.WorldArt.hatPaint(ctx0, look) : ctx0;
     const u = A.w / 40, ex = (A.ear[0] - A.x) / u, ey = (A.ear[1] - A.y) / u, mx = (A.mouth[0] - A.x) / u, my = (A.mouth[1] - A.y) / u;
     ctx.save(); ctx.translate(A.x, A.y); ctx.scale(u, u);
+    const drag = s.sway || 0;
+    if (s.up && h !== 7 && h !== 8) { ctx.translate(0, -4.4 * s.up); ctx.rotate(-0.1 * s.up); }
     ctx.lineJoin = "round"; ctx.lineCap = "round";
     const ink = (lw = 2.2) => { ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.stroke(); };
     const grad = (y0, y1, a, b, c) => { const g = ctx.createLinearGradient(-10, y0, 10, y1); g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, c); return g; };
@@ -405,7 +407,7 @@
         ctx.beginPath(); ctx.roundRect(-18.5, 2.5, 37, 8.5, 4); ctx.fillStyle = "#6a46d8"; ctx.fill(); ink();
         ctx.beginPath(); for (let x = -15; x <= 15; x += 3.75) { ctx.moveTo(x, 4); ctx.lineTo(x, 9.5); }
         ctx.lineWidth = 0.9; ctx.strokeStyle = "rgba(40,20,110,.5)"; ctx.stroke();
-        oval(ctx, 3.5 + Math.sin(t * 3) * 0.6, -17, 4.8, 4.6); ctx.fillStyle = "#f7f4ef"; ctx.fill(); ink();
+        ctx.translate(drag * 4.5, Math.abs(drag) * 1.6); oval(ctx, 3.5 + Math.sin(t * 3) * 0.6, -17, 4.8, 4.6); ctx.fillStyle = "#f7f4ef"; ctx.fill(); ink();
         spot(ctx, 2, -18.6, 1.6, 1.2, "#fff");
         break;
       }
@@ -427,7 +429,7 @@
         break;
       }
       case 6: { // antenne de bobot
-        const sway = Math.sin(t * 3.2) * 3.2 + 2.4;
+        const sway = Math.sin(t * 3.2) * 3.2 + 2.4 + drag * 9;
         ctx.beginPath(); ctx.moveTo(2, 3); ctx.quadraticCurveTo(2 + sway * 0.5, -10, 2 + sway, -20); ink(2.4);
         oval(ctx, 2, 3, 4.5, 2.2); ctx.fillStyle = "#5c6474"; ctx.fill(); ink(1.6);
         const on = Math.sin(t * 4) > 0;
@@ -490,7 +492,7 @@
         window.WorldArt?.halloweenHat(ctx, h, t);
         break;
       case 14: // Noël : bonnet (dessiné par art.js), seulement pendant la saison
-        if (window.WorldFete?.season() === "noel") window.WorldArt?.noelHat(ctx, t);
+        if (window.WorldFete?.season() === "noel") window.WorldArt?.noelHat(ctx, t, drag);
         break;
     }
     if (!s.swim && (h === 3 || h === 14)) window.WorldHabits?.snowflake?.(ctx0, s.hatSnow, -8, h === 3 ? -12 : -16, 1.45);
@@ -837,7 +839,7 @@
   // ---------------------------------------------------------------- 4. le Minou
   function catHead(ctx, s, col, light, dark, ears, look, open) {
     const ear = (x, y, tilt, fill) => {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(tilt + (s.sway || 0) * 0.3);
       ctx.beginPath(); ctx.moveTo(-4.4, 2.5); ctx.quadraticCurveTo(-2.4, -4, -0.6, -8.4); ctx.quadraticCurveTo(2.2, -3.6, 4.6, 2.2); ctx.closePath();
       ctx.fillStyle = gloss(ctx, fill, 0, -3, 7); ctx.fill(); edge(ctx, col, 1.1);
       ctx.beginPath(); ctx.moveTo(-2.3, 1.5); ctx.quadraticCurveTo(-1.4, -2.6, -0.6, -5.4); ctx.quadraticCurveTo(1, -2.2, 2.4, 1.4); ctx.closePath(); ctx.fillStyle = "#f7a3b8"; ctx.fill();
@@ -983,7 +985,7 @@
       if (s.look.q) parts().tail(ctx, s, { x: -6.2, y: -3, a: tail.a }, col);
       else {
         const tp = [[-6.2, -3]];
-        for (let i = 0; i < 9; i++) { const p = tp[i]; tp.push(toward(p[0], p[1], tail.a + tail.curl * i + tail.amp * Math.sin(t * tail.sp - i * 0.6), 2.7)); }
+        for (let i = 0; i < 9; i++) { const p = tp[i]; tp.push(toward(p[0], p[1], tail.a + (s.sway || 0) * Math.cos(tail.a) * (0.25 + i * 0.05) + tail.curl * i + tail.amp * Math.sin(t * tail.sp - i * 0.6), 2.7)); }
         taper(ctx, tp, 4.4, 2.6, col, dark);
       }
       ctx.restore();
@@ -1468,7 +1470,7 @@
   function mochiTail(ctx, s, x, y, f, fur) {
     if (s.look.q) return parts().tail(ctx, s, { x, y, a: f(0) }, fur);
     const tp = [[x, y]];
-    for (let i = 0; i < 8; i++) { const p = tp[i]; tp.push(toward(p[0], p[1], f(i), 2.5)); }
+    for (let i = 0; i < 8; i++) { const p = tp[i]; tp.push(toward(p[0], p[1], f(i) + (s.sway || 0) * Math.cos(f(0)) * (0.25 + i * 0.05), 2.5)); }
     taper(ctx, tp, 4.8, 3.6, fur);
     const e = tp[tp.length - 1];
     ball(ctx, "#fffaf6", e[0], e[1], 2.2, 2.2, 0, 1);
@@ -1494,7 +1496,7 @@
       }
     }
     ctx.save(); ctx.translate(0, -bob); ctx.translate(0, -10); ctx.rotate(tilt); ctx.translate(0, 10);
-    mochiTail(ctx, s, -14, -15, (i) => tail.a + tail.curl * i + tail.amp * Math.sin(t * tail.sp - i * 0.7), fur);
+    mochiTail(ctx, s, -14, -15, (i) => tail.a + (s.sway || 0) * Math.cos(tail.a) * (0.25 + i * 0.05) + tail.curl * i + tail.amp * Math.sin(t * tail.sp - i * 0.7), fur);
     const pawLeg = (x, y, l, fill, pf) => { const e = toward(x, y, l.a, l.len); tube(ctx, [[x, y], e], 4.6, fill); ball(ctx, pf, e[0] + 0.6, e[1] + 0.2, 2.7, 1.9, 0, 1); };
     pawLeg(-9, -9, legs.fb, tint(fur, -0.15), tint(white, -0.08));
     pawLeg(4.5, -9, legs.ff, tint(fur, -0.15), tint(white, -0.08));
@@ -1646,6 +1648,8 @@
       open: talking ? Math.abs(Math.sin(t * 11)) : 0,
       sleep: (anim.asleep || 0) > 0.5,
       mimic: anim.mimic,
+      // Ce qui pend traîne derrière lui (reflexes.js), et son chapeau qu'il remet droit.
+      sway: (anim.sway || 0) * face, up: anim.hatLift || 0,
       lid: performance.now() < anim.blinkUntil ? 1 : Math.max((anim.sleepy || 0) * .45, anim.mimic?.lid || 0),
       // De trois quarts, les pupilles doivent pouvoir revenir vers l'autre côté du visage.
       focus: anim.focus || 0,
@@ -1737,6 +1741,8 @@
   }
 
   window.WorldPersos = {
+    // Les outils de dessin, pour les petits compagnons (compagnon.js).
+    kit: { tint, edge, gloss, oval, ball, spot, toward, taper },
     // value : le numéro gardé dans look.p (le Bonhomme retiré laisse un trou).
     // Les trois derniers sont bâtis sur l'œuf (art.js, SKINS) : le Petit gris a sa soucoupe, la Pastèque se coupe en tranche.
     LIST: [{ label: "L'œuf", short: "Œuf", value: 0 }, ...CHARS.flatMap((ch, i) => (ch ? [{ label: ch.name, short: ch.short, value: i + 1 }] : [])),

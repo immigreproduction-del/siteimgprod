@@ -44,7 +44,7 @@
   const STEP = 1 / 120;
   const GRAVITY = 2700;
   const WALK = 250;          // px/s
-  const RUN = 1.5;           // en courant (Maj tenue, KEY.run) : au sol seulement ; un saut garde ensuite son élan
+  const RUN = 1.5;           // en courant (Maj tenue, KEY.run) : au sol seulement (en 2,5D aussi) ; un saut garde ensuite son élan
   const ACCEL = 2600;        // mise en marche et freinage, sec mais pas instantané
   const AIR_ACCEL = 1500;
   const JUMP = 930;          // ≈ 160 px de haut
@@ -294,6 +294,8 @@
       && !(climbZone.fallBack && body.y < (body.fromLane ?? -Infinity) - 0.5);
     if (climbZone?.walk && (body.climb || onFloor || caught)) {
       const jumpNow = Boolean(k & KEY.jump) && !body.jumpHeld;
+      // Maj : on court aussi en profondeur, de côté comme vers le fond.
+      const running = k & KEY.run ? RUN : 1;
       const backY = backOf(climbZone, body.x, body.hop ? body.lane : body.y);
       const atBack = !body.hop && backY !== undefined && body.y <= backY + 1.5 && (!climbZone.leap || climbZone.leap(body.x, body.y));
       // Un nouvel appui sur ↑ contre le fond saute, comme Espace. Arriver au fond en tenant ↑ ne fait jamais sauter :
@@ -303,7 +305,7 @@
       if ((jumpNow || upLeap) && atBack && climbZone.fallBack) {
         // Le saut part d'ici et tout de suite : le sol de cette zone n'est pas une surface sous les pieds.
         Object.assign(body, { fromLane: body.y, y: backY, vy: -JUMP * (body.jumpPace || 1), ground: null, climb: false, air: COYOTE, jumped: body.time, jumpBuffer: 0, jumpHeld: jumpKey });
-        body.vx = dir * WALK * (body.pace || 1);
+        body.vx = dir * WALK * running * (body.pace || 1);
         body.y += body.vy * dt;
         return;
       }
@@ -317,7 +319,7 @@
         body.ground = climbZone.floors?.find((f) => body.x >= f.x1 && body.x <= f.x2) || climbZone.floor;
       } else {
         const s = climbZone.scale ? climbZone.scale(body.y, body.x) : 1;
-        const pace = body.pace || 1;
+        const pace = (body.pace || 1) * running;
         body.climb = true;
         body.aisle = true;
         body.sit = false;
