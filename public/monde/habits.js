@@ -866,7 +866,7 @@
     ink(ctx, 1.2);
     if (kind !== "snood" && !back) {
       // Le pan, devant : il pend, se balance, et vole en arrière en courant ; des franges au bout.
-      const flow = -run * 5.5 + Math.sin(t * 7) * run * 1.4 + Math.sin(t * 1.7) * 0.5;
+      const flow = -run * 4 + (s.sway || 0) * (s.face || 1) * 4 + Math.sin(t * 7) * run * 1.4 + Math.sin(t * 1.7) * 0.5;
       const x0 = C.sideKnot ? f * 0.35 - w * 0.56 : f + 1;
       const y0 = 2.6;
       const len = C.pan || 12;

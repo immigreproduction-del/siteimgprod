@@ -840,13 +840,7 @@
       if (b.kind !== "bubble") c.rotate(b.spin * age);
       c.scale(b.size, b.size);
       if (b.kind === "leaf") {
-        c.beginPath();
-        c.ellipse(0, 0, 4.4, 2.2, 0, 0, TAU);
-        c.fillStyle = b.size > 1 ? "#6ccc4c" : "#8fdc5a";
-        c.fill();
-        c.lineWidth = 0.9;
-        c.strokeStyle = INK;
-        c.stroke();
+        window.WorldFeuilles?.draw(c, { kind: b.size > 1 ? "hetre" : "bouleau", color: "vert", size: 0.7, roll: age * 4 + b.seed });
       } else if (b.kind === "bubble") {
         c.beginPath();
         c.arc(0, 0, 2.4, 0, TAU);

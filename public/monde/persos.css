@@ -1,0 +1,24 @@
+/* Kafmonde — ce que les persos font ensemble : la demande d'un geste à deux, le bandeau de la bataille, le choix du compagnon. */
+.monde-demande { position: absolute; top: 58px; left: 50%; z-index: 8; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px); padding: 8px 8px 8px 16px; border: 1px solid #ffda7c80; border-radius: 18px; background: rgba(24, 17, 39, .96); box-shadow: 0 14px 34px rgba(0, 0, 0, .5); font-size: 14px; transform: translateX(-50%); animation: monde-demande .24s cubic-bezier(.2, 1.5, .5, 1); }
+.monde-demande p { margin: 0 6px 0 0; line-height: 1.3; }
+.monde-demande button { min-height: 40px; padding: 0 15px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .1); color: inherit; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.monde-demande button.ok { background: #ffda7c; color: #281530; }
+.monde-demande button:hover { filter: brightness(1.12); }
+@keyframes monde-demande { from { opacity: 0; transform: translateX(-50%) translateY(-12px) scale(.94); } }
+
+.monde-bataille { position: absolute; top: 12px; left: 50%; z-index: 7; display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 14px; background: rgba(20, 14, 34, .92); font-weight: 800; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; transform: translateX(-50%); }
+.monde-bataille span { padding: 7px 12px; border-radius: 10px; color: #fff; }
+.monde-bataille .r { background: #b92f43; }
+.monde-bataille .b { background: #2368b5; }
+.monde-bataille .me { box-shadow: inset 0 0 0 2px #fff; }
+.monde-bataille b { min-width: 74px; text-align: center; }
+.monde-bataille button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: #ffda7c; color: #281530; font: inherit; cursor: pointer; }
+.monde-bataille button:disabled { opacity: .55; }
+
+.monde-compagnons { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.monde-compagnons .monde-compagnon { display: grid; height: auto; padding: 8px 4px; justify-items: center; gap: 4px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; background: rgba(255, 255, 255, .05); color: inherit; font: inherit; cursor: pointer; }
+.monde-compagnons .monde-compagnon[aria-pressed="true"] { border-color: #ffda7c; background: rgba(255, 218, 124, .16); }
+.monde-compagnons canvas { width: 54px; height: 54px; }
+.monde-compagnons small { font-size: 12px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .monde-demande { animation: none; } }
+@media (max-width: 480px) { .monde-demande { width: 250px; flex-wrap: wrap; justify-content: center; padding: 10px; } .monde-demande p { width: 100%; margin: 0; text-align: center; } .monde-bataille b { min-width: 58px; } .monde-bataille span { padding: 7px 9px; } }

@@ -266,14 +266,17 @@
         ctx.fillStyle = "rgba(220, 245, 255, .9)";
         ctx.fill();
       } else {
-        ctx.rotate(p.spin + t * 2);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, p.size * (p.kind === "leaf" ? 1.6 : 1), p.size * 0.55, 0, 0, TAU);
-        ctx.fillStyle = p.kind === "leaf" ? "#7fc24a" : "#fffaf0";
-        ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = p.kind === "leaf" ? INK : "rgba(150, 120, 60, .6)";
-        ctx.stroke();
+        if (p.kind === "leaf") window.WorldFeuilles?.draw(ctx, { kind: "hetre", color: "vert", size: p.size / 5, angle: p.spin + Math.sin(t * 3 + p.spin) * 0.8, roll: t * 2.4 + p.spin });
+        else {
+          ctx.rotate(p.spin + t * 2);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, TAU);
+          ctx.fillStyle = "#fffaf0";
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(150, 120, 60, .6)";
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -370,7 +373,7 @@
     const y = 290 + random() * 210;
     return { x, y, home: [x, y], vx: 0, vy: 0, phase: random() * TAU };
   });
-  const leaves = Array.from({ length: 9 }, (_, i) => ({ x: (i * 157) % W, y: -20 - i * 70, phase: i * 1.3, color: ["#e9b23a", "#ff8a3d", "#7fc24a"][i % 3] }));
+  const leaves = Array.from({ length: 9 }, (_, i) => ({ x: (i * 157) % W, y: -20 - i * 70, phase: i * 1.3, pace: 1.1 + (i % 4) * 0.17, size: 1.05 + (i % 3) * 0.18, rest: 0, look: window.WorldFeuilles?.pick(i * 1.31 + 0.4) }));
 
   // Les grenouilles du ruisseau : une sur le tronc couché, une qui va et vient vers le petit champignon.
   const FROGS = [
@@ -860,21 +863,29 @@
     ctx.stroke();
   }
 
+  // De vraies feuilles (feuilles.js) : elles planent d'un côté puis de l'autre, se couchent dans leur glissade, culbutent parfois,
+  // et restent un moment par terre.
   function fallingLeaves(ctx, t, dt) {
     for (const leaf of leaves) {
-      leaf.y += 32 * dt;
-      leaf.x += Math.sin(t * 1.4 + leaf.phase) * 30 * dt + 8 * dt;
-      if (leaf.y > gy(((leaf.x % W) + W) % W) - 4) { leaf.y = -20; leaf.x = Math.random() * W; }
+      const swing = t * leaf.pace + leaf.phase;
+      if (leaf.rest > 0) {
+        leaf.rest -= dt;
+        if (leaf.rest <= 0) { leaf.y = -20 - Math.random() * 60; leaf.x = Math.random() * W; }
+      } else {
+        // Elle tombe plus vite entre deux glissades.
+        leaf.y += (20 + 22 * Math.sin(swing) ** 2) * dt;
+        leaf.x += (Math.cos(swing) * 46 + 8) * dt;
+        const x = ((leaf.x % W) + W) % W, floor = gy(x) - 2;
+        if (leaf.y > floor) { leaf.y = floor; leaf.rest = 6; leaf.flat = Math.cos(swing) * 0.6 + 1.4; }
+      }
+      const x = ((leaf.x % W) + W) % W;
       ctx.save();
-      ctx.translate(((leaf.x % W) + W) % W, leaf.y);
-      ctx.rotate(Math.sin(t * 2 + leaf.phase) * 0.9);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 6, 3, 0, 0, TAU);
-      ctx.fillStyle = leaf.color;
-      ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
+      ctx.translate(x, leaf.y);
+      if (leaf.rest > 0) {
+        ctx.globalAlpha = Math.min(1, leaf.rest / 1.5);
+        ctx.scale(1, 0.5);
+        window.WorldFeuilles?.draw(ctx, { ...leaf.look, size: leaf.size, angle: leaf.flat });
+      } else window.WorldFeuilles?.draw(ctx, { ...leaf.look, size: leaf.size, angle: Math.cos(swing) * 0.9 + leaf.phase, roll: Math.sin(swing * 0.5 + leaf.phase) * 1.9 });
       ctx.restore();
     }
   }

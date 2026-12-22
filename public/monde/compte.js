@@ -6,7 +6,7 @@
 (() => {
   "use strict";
 
-  const KEEP = /^(monde-look|monde-look-auto|monde-place|monde-besoins-\S+|monde-sac-\S+|kafmonde-(bonbons|chocolats)-\d{4}|kafmonde-missions:\S{1,200})$/;
+  const KEEP = /^(monde-look|monde-look-auto|monde-compagnon|monde-place|monde-besoins-\S+|monde-sac-\S+|kafmonde-(bonbons|chocolats)-\d{4}|kafmonde-missions:\S{1,200})$/;
   const AT_KEY = "monde-compte-at";   // quand cet appareil a changé (ou repris) la sauvegarde pour la dernière fois
   const EVERY = 30_000;
   const ENDPOINT = "/api/monde-save";

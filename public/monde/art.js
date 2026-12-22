@@ -1787,13 +1787,15 @@
     });
   }
 
-  function drawHat(ctx, hat, cx, top, w, color, turn, time, back = false, snow = null) {
+  // sway : ce qui dépasse suit la course avec un temps de retard (reflexes.js) ; up : il le remet droit (0 à 1).
+  function drawHat(ctx, hat, cx, top, w, color, turn, time, back = false, snow = null, sway = 0, up = 0) {
     // Les chapeaux d'Halloween ne se portent plus (la sorcière et la citrouille restent au décor de la fête).
     if (hat === 12 || hat === 13) return;
     ctx.lineWidth = 2.2;
     ctx.strokeStyle = INK;
     ctx.lineJoin = "round";
-    const lean = turn * w * 0.06;
+    const lean = (turn * 0.06 + sway * 0.13) * w;
+    if (up && hat !== 7 && hat !== 8) top -= up * w * 0.11;
     switch (hat) {
       case 1: { // Casque gamer + micro, comme les streamers de la kommu
         ctx.beginPath();
@@ -1876,7 +1878,7 @@
         ctx.fill();
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(cx + lean * 1.4, top - w * 0.38, w * 0.1, 0, Math.PI * 2);
+        ctx.arc(cx + lean * 1.4 + sway * w * 0.05, top - w * 0.38 + Math.abs(sway) * w * 0.05, w * 0.1, 0, Math.PI * 2);
         ctx.fillStyle = "#f7f4ef";
         ctx.fill();
         ctx.stroke();
@@ -1928,14 +1930,14 @@
         break;
       }
       case 6: { // Antenne de bobot
-        const sway = Math.sin(time * 3.2) * w * 0.08 + lean;
+        const bend = Math.sin(time * 3.2) * w * 0.08 + lean + sway * w * 0.12;
         ctx.beginPath();
         ctx.moveTo(cx, top + 2);
-        ctx.quadraticCurveTo(cx + sway * 0.5, top - w * 0.25, cx + sway, top - w * 0.5);
+        ctx.quadraticCurveTo(cx + bend * 0.35, top - w * 0.25, cx + bend, top - w * 0.5);
         ctx.lineWidth = 2.2;
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(cx + sway, top - w * 0.54, w * 0.1, 0, Math.PI * 2);
+        ctx.arc(cx + bend, top - w * 0.54, w * 0.1, 0, Math.PI * 2);
         const on = Math.sin(time * 4) > 0;
         ctx.fillStyle = on ? "#ff3d3d" : "#7a1d1d";
         if (on) { ctx.shadowColor = "#ff3d3d"; ctx.shadowBlur = 10; }
@@ -2047,7 +2049,7 @@
         ctx.save();
         ctx.translate(cx + lean, top + w * 0.2);
         ctx.scale(w / 40, w / 40);
-        noelHat(ctx, time);
+        noelHat(ctx, time, sway);
         window.WorldHabits?.snowflake?.(ctx, snow, -7, -18, 1.35);
         ctx.restore();
         break;
@@ -2056,7 +2058,7 @@
 
   // Le bonnet de Noël, à la même échelle que les chapeaux d'Halloween (persos.js, les grenouilles et le
   // décor de noel.js s'en servent aussi) : la pointe retombe sur le côté, le pompon se balance.
-  function noelHat(ctx, time) {
+  function noelHat(ctx, time, drag = 0) {
     // v2 : le velours (son pli sous la pointe qui retombe, ses reflets), la fourrure en bosses avec ses poils,
     // le pompon touffu. Mêmes mesures qu'avant (40 de large, la bordure vers y = 0).
     const hair = (n) => {
@@ -2067,8 +2069,8 @@
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.strokeStyle = INK;
-    const sway = Math.sin(time * 2.4) * 1.6;
-    const tip = { x: 18 + sway, y: -13 + Math.abs(sway) * 0.4 };
+    const sway = Math.sin(time * 2.4) * 1.6 + drag * 6;
+    const tip = { x: 18 + sway, y: -13 + Math.min(3, Math.abs(sway) * 0.4) - Math.max(0, drag) * 5 };
     const cone = new Path2D();
     cone.moveTo(-14, 1);
     cone.quadraticCurveTo(-13, -19, 1, -26);
@@ -2521,6 +2523,7 @@
     const { body } = person;
     if (!window.MondeMobile?.phone || person.isMe || !body || person.appear || person.vanish || person.windLean || ctx.globalCompositeOperation !== "source-over" || ridesUfo(person.look)) return false;
     const moving = Math.abs(body.vx || 0) > 5 || Math.abs(body.vy || 0) > 5;
+    if (person.anim?.mimic?.duo) return false;
     if (person.player && (moving || !body.ground || person.emote || person.gesture || body.dance || body.gear)) return false;
     const time = performance.now();
     if (time - keptSwept > 2000) sweepKept(time);
@@ -2880,10 +2883,13 @@
 
   function drawLeaning(ctx, person, x, y, now) {
     const { focus, gazeX, mimic } = person.anim;
-    const live = window.WorldVivant?.move(person, now);
+    // vivant.js, reflexes.js, duos.js, portes.js : chacun ajoute sa part.
+    const Reflexes = window.WorldReflexes;
+    let live = window.WorldVivant?.move(person, now);
+    if (Reflexes) for (const other of [Reflexes, window.WorldDuos, window.WorldPortes]) live = Reflexes.both(live, other?.move(person, now));
     const own = danceMove(person, now) || mimic || (focus ? { rot: 0.027 * focus * gazeX } : idleMove(person, now));
     // vivant.js : le froid, la secousse, le dérapage… s'ajoutent à son mouvement.
-    const move = live && own ? { dx: (own.dx || 0) + live.dx, dy: (own.dy || 0) + live.dy, rot: (own.rot || 0) + live.rot, sx: (own.sx ?? 1) * live.sx, sy: (own.sy ?? 1) * live.sy } : live || own;
+    const move = live && own ? { dx: (own.dx || 0) + (live.dx || 0), dy: (own.dy || 0) + (live.dy || 0), rot: (own.rot || 0) + (live.rot || 0), sx: (own.sx ?? 1) * (live.sx ?? 1), sy: (own.sy ?? 1) * (live.sy ?? 1) } : live || own;
     if (move) {
       ctx.save();
       ctx.translate(x + (move.dx || 0), y + (move.dy || 0));
@@ -3080,7 +3086,7 @@
 
     // Oreilles, nez, queue et accessoires (parts.js), vus de face ; la queue dépasse derrière.
     const Parts = window.WorldParts;
-    const ps = { t: time, mimic: anim.mimic, hatSnow: pose === "swim" ? null : anim.hatSnow, look: look || {}, em: emote, pose: grounded && speed > 0.05 && !still ? "walk" : "idle", speed: still ? 0 : clamp(speed, 0, 1) };
+    const ps = { t: time, sway: anim.sway || 0, face: back ? 1 : holdSide, up: anim.hatLift || 0, mimic: anim.mimic, hatSnow: pose === "swim" ? null : anim.hatSnow, look: look || {}, em: emote, pose: grounded && speed > 0.05 && !still ? "walk" : "idle", speed: still ? 0 : clamp(speed, 0, 1) };
     const outfit = Parts?.outfit?.(look);
     const lift = torsoLift(look, outfit);
     const cy = -BODY_H / 2 - lift;
@@ -3251,7 +3257,7 @@
       Gear?.wingsPair(ctx, ps, cx, cy + BODY_H * (gris ? 0.24 : -0.14), gris ? rig.wing * 0.95 : 1.05, BODY_W * 0.08, 0);
       if (packed) Gear.packBack(ctx, ps, cx, cy + BODY_H * (gris ? 0.28 : 0.08), BODY_W * (gris ? 0.45 : person.previewBack ? 0.59 : 0.7));
       if (pose === "climb") tail();
-      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, 0, time, true, ps.hatSnow);
+      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, 0, time, true, ps.hatSnow, ps.sway, ps.up);
       if (pose === "climb") arms();
     } else {
       const blink = performance.now() < anim.blinkUntil;
@@ -3266,7 +3272,7 @@
       Gear?.neck(ctx, ps, { x: cx + look1 * 0.4, y: cy + BODY_H * rig.neckY, drop: gris ? 8 : 11, w: BODY_W * rig.neckW, f: cx + look1 * 0.9, sag: 3, u: gris ? 1.2 : 1.6, front: true, clip: (c) => skinPath(c, look, cx, cy, BODY_W, BODY_H, "torso") });
       hairDo("front");
       Parts?.front(ctx, ps, head, color);
-      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, turn, time, false, ps.hatSnow);
+      drawHat(hatPaint(ctx, look), look?.h || 0, cx, cy - BODY_H / 2 + hatDrop(look), BODY_W * hatWide(look), color, turn, time, false, ps.hatSnow, ps.sway, ps.up);
       if (drink || gesture === "salute" || anim.mimic?.rub || anim.mimic?.hand) arms(true);
     }
     ctx.restore();
@@ -3426,8 +3432,57 @@
     ctx.closePath();
   }
 
+  // L'humeur d'une bulle, d'après ce qu'elle dit : un cri (tout en majuscules), un murmure (« … »), un mot doux.
+  const moods = new Map();
+  function moodOf(text) {
+    const said = String(text || "");
+    let mood = moods.get(said);
+    if (mood !== undefined) return mood;
+    const letters = said.replace(/[^\p{L}]/gu, "");
+    const upper = letters.replace(/[^\p{Lu}]/gu, "").length;
+    mood = letters.length >= 4 && upper / letters.length >= 0.8 ? "cri"
+      : /^[\s.…]+$/.test(said) || /(\.\.\.|…)\s*$/.test(said) ? "murmure"
+      : /[❤♥💕💖💗💘💜🖤🤍🥰😘]|<3|(je|on) (t'|t’|vous )aime(?! (pas|plus))|bisous?\b|mon c(œ|oe)ur\b|câlin|t'es (trop )?(mignon|chou|adorable)/iu.test(said) ? "doux" : "";
+    if (moods.size > 200) moods.clear();
+    moods.set(said, mood);
+    return mood;
+  }
+  // La bulle d'un cri : des pointes tout autour, qui changent douze fois par seconde (calm : elles ne bougent pas).
+  function shoutPath(ctx, x, y, w, h, tail, tick) {
+    const jag = (i) => { const v = Math.sin((i + tick * 7) * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const points = [];
+    const side = (x0, y0, x1, y1, nx, ny) => {
+      const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 13));
+      for (let i = 0; i < n; i += 1) {
+        points.push([x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]);
+        const k = (i + 0.5) / n, out = 4 + jag(points.length) * 4;
+        points.push([x0 + (x1 - x0) * k + nx * out, y0 + (y1 - y0) * k + ny * out]);
+      }
+    };
+    side(x, y, x + w, y, 0, -1);
+    side(x + w, y, x + w, y + h, 1, 0);
+    const from = points.length;
+    side(x + w, y + h, x, y + h, 0, 1);
+    if (tail) {
+      let best = from + 1;
+      for (let i = from + 1; i < points.length; i += 2) if (Math.abs(points[i][0] - tail.x) < Math.abs(points[best][0] - tail.x)) best = i;
+      points[best] = [tail.tipX, tail.tipY];
+    }
+    side(x, y + h, x, y, -1, 0);
+    ctx.beginPath();
+    points.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+  }
+  const BUBBLE = {
+    "": { font: `500 13.5px ${FONT}`, line: 17, fill: "rgba(240, 222, 238, .95)", edge: "#5b4a60", ink: "#2a2230" },
+    cri: { font: `800 15.5px ${FONT}`, line: 19, fill: "rgba(255, 232, 150, .97)", edge: "#5a2418", ink: "#4a1410" },
+    murmure: { font: `italic 500 12px ${FONT}`, line: 15, fill: "rgba(224, 224, 238, .8)", edge: "#77728c", ink: "#4a4660" },
+    doux: { font: `500 13.5px ${FONT}`, line: 17, fill: "rgba(255, 214, 230, .97)", edge: "#a84a74", ink: "#4a1830" },
+  };
+
   // Pseudo au-dessus de la tête (juste le texte, cerné d'encre) ; la bulle au-dessus du pseudo,
   // décalée sur le côté, sa pointe vers la tête. Les plus anciennes s'empilent au-dessus et pâlissent.
+  const calmBubbles = matchMedia("(prefers-reduced-motion: reduce)");
   let namesHidden = false;
   let labelScale = 1;          // réglage « Gros textes » : pseudos, bulles et Z agrandis autour de la tête
   // La couleur du pseudo (look.pc, choisie dans Ton apparence › Pseudo). 0 : la classique (le mien doré, les autres blancs).
@@ -3595,8 +3650,10 @@
     if (bubbles.length) {
       ctx.font = `500 13.5px ${FONT}`;
       const sizes = bubbles.map((bubble) => {
+        const mood = BUBBLE[moodOf(bubble.text)];
+        ctx.font = mood.font;
         const lines = wrap(ctx, bubble.text, 200);
-        return { lines, w: Math.min(224, Math.max(...lines.map((line) => ctx.measureText(line).width)) + 20), h: lines.length * 17 + 10 };
+        return { lines, mood, w: Math.min(228, Math.max(...lines.map((line) => ctx.measureText(line).width)) + 20), h: lines.length * mood.line + 10 };
       });
       const widest = Math.max(...sizes.map((size) => size.w));
       // Les bords de l'écran, ramenés sous l'agrandissement « Gros textes » (fait autour de x, head).
@@ -3608,7 +3665,7 @@
       let bottom = tipY - 9;
       for (let i = bubbles.length - 1; i >= 0; i -= 1) {
         const bubble = bubbles[i];
-        const { lines, w, h } = sizes[i];
+        const { lines, mood, w, h } = sizes[i];
         const newest = i === bubbles.length - 1;
         const pop = easeOutBack(clamp((now - bubble.at) / 220, 0, 1));
         const alpha = clamp((bubble.until - now) / 450, 0, 1) * (newest ? 1 : 0.6);
@@ -3623,19 +3680,39 @@
         ctx.translate(pivotX, bottom);
         ctx.scale(pop, pop);
         ctx.translate(-pivotX, -bottom);
-        bubblePath(ctx, bx, by, w, h, 9, tail);
-        ctx.fillStyle = "rgba(240, 222, 238, .95)";
+        const shout = mood === BUBBLE.cri;
+        // Un cri tremble, surtout au début.
+        const age = now - bubble.at;
+        if (shout && !calmBubbles.matches) ctx.translate(Math.sin(now / 17) * (0.5 + 2 * clamp(1 - age / 900, 0, 1)), Math.cos(now / 13) * (0.4 + 1.4 * clamp(1 - age / 900, 0, 1)));
+        if (shout) shoutPath(ctx, bx, by, w, h, tail, calmBubbles.matches ? 0 : Math.floor(now / 85) % 40);
+        else bubblePath(ctx, bx, by, w, h, 9, tail);
+        ctx.fillStyle = mood.fill;
         ctx.fill();
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = shout ? 2 : 1.6;
         ctx.lineJoin = "round";
-        ctx.strokeStyle = "#5b4a60";
+        ctx.strokeStyle = mood.edge;
+        if (mood === BUBBLE.murmure) ctx.setLineDash([3, 3]);
         ctx.stroke();
-        ctx.fillStyle = "#2a2230";
+        ctx.setLineDash([]);
+        ctx.font = mood.font;
+        ctx.fillStyle = mood.ink;
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        lines.forEach((line, index) => ctx.fillText(line, bx + 10, by + 5 + 8.5 + index * 17));
+        lines.forEach((line, index) => ctx.fillText(line, bx + 10, by + 5 + mood.line / 2 + index * mood.line));
+        // Un mot doux : trois petits cœurs s'en échappent, deux fois.
+        if (mood === BUBBLE.doux && newest && age < 3400 && !calmBubbles.matches) for (let k = 0; k < 4; k += 1) {
+          const u = (age - k * 260) / 1500 % 1;
+          if (u <= 0) continue;
+          ctx.globalAlpha = appear * alpha * Math.min(1, u * 6, (1 - u) * 2.5);
+          heart(ctx, bx + w * (0.2 + k * 0.2) + Math.sin(u * 6 + k) * 5, by - 3 - u * 30, 7 + (k % 2) * 3);
+          ctx.fillStyle = k % 2 ? "#ff8fb8" : "#ff4f8b";
+          ctx.fill();
+          ctx.lineWidth = 1.3;
+          ctx.strokeStyle = "#5a1838";
+          ctx.stroke();
+        }
         ctx.restore();
-        bottom = by - 5;
+        bottom = by - (shout ? 12 : 5);
       }
     }
     ctx.restore();
@@ -3843,5 +3920,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { kept, danceBase, danceArms, dancePose: (dn, now) => (dn >= 4 ? poseAt(dn, now) : null), danceLegs, danceHead, saluteK, gestureProgress, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, offView, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
+  window.WorldArt = { kept, moodOf, danceBase, danceArms, dancePose: (dn, now) => (dn >= 4 ? poseAt(dn, now) : null), danceLegs, danceHead, saluteK, gestureProgress, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, offView, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
 })();

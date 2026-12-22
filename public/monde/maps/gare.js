@@ -2522,11 +2522,7 @@
         c.globalAlpha = k;
         c.save();
         c.translate(p.x, p.y + Math.sin(age * 8) * 10);
-        c.rotate(age * p.spin);
-        c.beginPath();
-        c.ellipse(0, 0, 7, 3.5, 0, 0, TAU);
-        c.fillStyle = "#d9a441";
-        c.fill();
+        window.WorldFeuilles?.draw(c, { ...window.WorldFeuilles.pick(p.spin * 3 + p.at % 7, ["or", "brun", "orange"]), size: 1, angle: age * p.spin, roll: age * 5 });
         c.restore();
       } else {
         c.globalAlpha = 0.6 * k;

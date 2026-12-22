@@ -559,7 +559,8 @@
       const [x, y] = ballAt(b, Math.min(1, k));
       if (!b.gone) { b.gone = true; game.sound?.("whoosh", x, 0.35); }
       const hit = k > 0.12 && people.find((p) => p !== b.by && !p.vanish && Math.abs(xOf(p) - x) < 20 && y > yOf(p) - topOf(p) - 6 && y < yOf(p) + 2);
-      if (!hit && k < 1) {
+      const wall = !hit && k > 0.12 && k < 1 && game.blocked?.(x, y, k > 0.5);
+      if (!hit && !wall && k < 1) {
         // Un peu de poudreuse s'en détache en vol.
         if (now > (b.dustAt || 0)) { b.dustAt = now + 28; emit("flake", x, y, now, { vx: (Math.random() - 0.5) * 24, vy: 8, g: 160, r: 0.8 + Math.random() * 1.1, life: 0.45, alpha: 0.9 }); }
         return true;
@@ -568,6 +569,7 @@
         const s = of(hit);
         s.hitAt = now;
         s.hitD = Math.sign(b.x1 - b.x0) || 1;
+        game.hit?.(hit, b.by);
         if (hit.isMe) game.flash?.(`❄️ ${b.by.name || "Quelqu'un"} t'a eu.`);
         else if (b.by.isMe) game.flash?.("❄️ En pleine tête.");
       }
@@ -653,5 +655,5 @@
     Object.assign(of(person), { mood: 1, moodUntil: performance.now() + 18_000 });
   }
 
-  window.WorldVivant = { build: (config) => { game = config; }, NAME, tick, begin, move, hush, over, tint, reflections, back, front, throwBall, receive, joy, snowball, of };
+  window.WorldVivant = { build: (config) => { game = config; }, NAME, tick, begin, move, hush, over, tint, reflections, back, front, throwBall, receive, joy, snowball, squashed: (ctx, x, y, r) => stamp(ctx, snowOf("motte", 88, crushed), x, y, r), relief: snowOf, of };
 })();

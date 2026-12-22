@@ -23,6 +23,12 @@
   const Soirees = window.WorldSoirees;
   const Traces = window.WorldTraces;
   const Vivant = window.WorldVivant;
+  // Ce que le corps fait tout seul, les gestes à deux, les portes, le petit compagnon et la bataille de boules de neige.
+  const Reflexes = window.WorldReflexes;
+  const Duos = window.WorldDuos;
+  const Portes = window.WorldPortes;
+  const Compagnon = window.WorldCompagnon;
+  const Bataille = window.WorldBataille;
   const Amis = window.WorldAmis;
   const Plan = window.WorldPlan;
   const Fete = window.WorldFete;
@@ -51,6 +57,7 @@
     "Le Kafexpress part à heure fixe : regarde le panneau de la gare.",
     "Ton perso se change dans <b>Apparence</b>.",
     "Dans la neige, <b>B</b> lance une boule. Sur téléphone : Émotes, puis Gestes.",
+    "Un petit compagnon peut te suivre partout : <b>Apparence</b>, puis Compagnon.",
     "Le bouton 🔊 cache aussi les réglages : pseudos, mode léger…",
     "Range jusqu'à trois tenues dans <b>Apparence</b>, et change de look en un clic.",
   ];
@@ -646,6 +653,8 @@
         world.sentSit = Boolean(me.body.sit);
         world.lastSent = now;
         updateCount();
+        // Mon petit compagnon, pour ceux d'ici ; une bataille en cours se redit aussi (bataille.js).
+        Compagnon?.tell(300);
         break;
       }
       case "join":
@@ -673,13 +682,17 @@
         }
         world.people.set(person.id, other);
         updateCount();
+        Compagnon?.tell();
+        Bataille?.arrived();
         break;
       }
       case "leave": {
         const person = world.people.get(message.id);
         if (!person || person.isMe) return;
-        person.vanish = now;   // ni de « X s'en va. »
-        setTimeout(() => { if (world.people.get(message.id) === person && person.vanish) { world.people.delete(message.id); updateCount(); } }, 380);
+        // Devant une porte : on le voit d'abord y entrer (portes.js).
+        const walk = Portes?.left(person, world.mapId, world.map, now) || 0;
+        person.vanish = now + Math.max(0, walk - 360);   // ni de « X s'en va. »
+        setTimeout(() => { if (world.people.get(message.id) === person && person.vanish) { world.people.delete(message.id); updateCount(); } }, Math.max(380, walk));
         break;
       }
       // Le total du Kafmonde a changé (quelqu'un est arrivé ou parti, n'importe où).
@@ -877,6 +890,18 @@
           if (!world.muted.has(message.id)) Vivant.receive(world.people.get(message.id), message.s);
           break;
         }
+        if (message.o === Duos?.NAME) {
+          if (Number.isFinite(message.at)) Duos.receive(message.id, message.s, world.muted.has(message.id));
+          break;
+        }
+        if (message.o === Compagnon?.NAME) {
+          Compagnon.receive(message.id, message.s);
+          break;
+        }
+        if (Bataille?.NAMES.has(message.o)) {
+          Bataille.receive(message.id, message.o, message.s);
+          break;
+        }
         if (message.o === Traces?.NAME) {
           Traces.receive(message.s);
           break;
@@ -901,6 +926,7 @@
   function addBubble(person, text) {
     const now = performance.now();
     person.bubbles = [...person.bubbles.filter((bubble) => bubble.until > now), { text, at: now, until: now + BUBBLE_MS + Math.min(4000, text.length * 40) }].slice(-3);
+    Reflexes?.speak(person);
     if (person.isMe) Sound?.play("send", { x: person.body.x });
     // Quelqu'un d'autre parle : la clochette, toujours bien audible (même de loin) ; onglet caché : à fond.
     else Sound?.play("chime", { x: person.body.x, vol: document.hidden ? 1 : Math.max(0.65, hearing(person)) });
@@ -973,24 +999,23 @@
   for (const button of document.querySelectorAll("#mondeMove [data-key]")) {
     const bit = KEY[button.dataset.key];
     const fingers = new Set();
-    // ← / → : deux appuis rapprochés (le second tenu) font courir, comme Maj au clavier.
+    // ← / → : deux appuis rapprochés (le second tenu) font courir, comme Maj au clavier. ↑ / ↓ aussi, sur un sol en profondeur.
     const sideways = bit === KEY.left || bit === KEY.right;
     let liftedAt = 0;
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       fingers.add(event.pointerId);
       world.keys |= bit;
-      if (sideways && performance.now() - liftedAt < 320) world.keys |= KEY.run;
+      const runs = sideways || (bit !== KEY.jump && world.me?.body?.aisle);
+      if (runs && performance.now() - liftedAt < 320) world.keys |= KEY.run;
       button.classList.add("is-held");
     });
     const lift = (event) => {
       fingers.delete(event.pointerId);
       if (fingers.size) return;
       world.keys &= ~bit;
-      if (sideways) {
-        liftedAt = performance.now();
-        if (!(world.keys & (KEY.left | KEY.right))) world.keys &= ~KEY.run;
-      }
+      liftedAt = performance.now();
+      if (!(world.keys & (KEY.left | KEY.right | (world.me?.body?.aisle ? KEY.up | KEY.down : 0)))) world.keys &= ~KEY.run;
       button.classList.remove("is-held");
     };
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, lift);
@@ -1443,6 +1468,7 @@
       world.me.body.k = world.leaving || still ? 0 : world.upMask ? world.keys & ~KEY.up : world.keys;
       // keys : une carte peut marcher à la place du joueur (l'escalier du saloon) ; ces touches partent en ligne comme les vraies.
       if (world.map.keys && !world.leaving) world.me.body.k = world.map.keys(world.me.body, world.me.body.k);
+      if (Duos && !world.leaving && !still) world.me.body.k = Duos.keys(world.me.body, world.me.body.k);
       let t = clock() - accumulator;
       while (accumulator >= STEP) {
         t += STEP;
@@ -1465,6 +1491,7 @@
         }
         accumulator -= STEP;
       }
+      Duos?.hold();
       world.map.t = clock();
       // Tombé sous la carte (vieille position gardée d'un décor qui a changé) : retour au point d'arrivée.
       if (world.me.body.y > H + 80) {
@@ -1532,6 +1559,10 @@
     // un dixième de seconde, un grand vite ; un énorme (téléporté, revenu d'ailleurs) se règle d'un coup, sans glissade.
     const crowd = people();
     Vivant?.tick(crowd, dt, now, world.mapId, world.map, Boolean(Noel?.snowOnHats?.(world.mapId, world.map)));
+    Reflexes?.tick(crowd, dt, now);
+    Duos?.tick(now);
+    Compagnon?.tick(crowd, dt, now, world.mapId, world.map);
+    Bataille?.tick(world.mapId);
     planScenes(crowd, now);
     pairGlances(crowd, now);
     for (const person of crowd) {
@@ -1571,7 +1602,8 @@
       if (person.bubbles.length) person.bubbles = person.bubbles.filter((bubble) => bubble.until > now);
     }
     const loading = (world.map.art && !world.map.artLoaded) || (world.arriving && now - world.arriving < ARRIVE_MS);
-    world.fade = world.leaving ? Math.max(0, world.fade - dt * 4.2) : loading ? 0 : Math.min(1, world.fade + dt * 3.4);
+    // Par une porte, le noir attend qu'on y soit entré (portes.js).
+    world.fade = world.leaving ? (now < (world.leaving.dark || 0) ? world.fade : Math.max(0, world.fade - dt * 4.2)) : loading ? 0 : Math.min(1, world.fade + dt * 3.4);
     ears();
   }
 
@@ -2233,12 +2265,20 @@
 
   // Porte : ↓ devant (et à sa hauteur, si elle est en étage). Vérifié avant la physique pour que
   // ↓ ne fasse pas d'abord descendre de la plateforme : on entre sans tomber.
+  // On y entre pour de vrai, puis l'image se ferme en rond sur la porte (portes.js).
+  function walkIn(exit, now) {
+    const { body } = world.me;
+    const walk = Portes?.enter(world.me, world.mapId, exit, body.y, now) || 0;
+    const door = walk && Portes.doorOf(exit);
+    if (door) { world.leaving.dark = now + walk - 190; world.leaving.door = { x: door.x, y: door.y ?? body.y }; }
+  }
   function enterDoor(now) {
     const body = world.me.body;
     if (world.leaving || !(world.keys & KEY.down) || body.climb) return;
     const exit = (world.map.exits || []).find((item) => item.door && Maps[item.to] && atDoor(body, item.door));
-    if (!exit) return;
+    if (!exit || (Duos?.busy(world.me) && body.sit)) return;
     leave(exit, now);
+    walkIn(exit, now);
     body.vx = 0;
     body.vy = 0;
   }
@@ -2274,8 +2314,10 @@
     const body = world.me.body;
     if (world.leaving) {
       if (world.fade <= 0) {
-        const { to, spawn } = world.leaving;
+        const { to, spawn, door } = world.leaving;
         connect(to, spawn);
+        // Entré par une porte : l'image s'ouvre en rond autour de moi.
+        world.iris = door ? world.me.body : null;
       }
       return;
     }
@@ -2293,7 +2335,8 @@
       if (atEdge && Maps[exit.to] && (!exit.when || exit.when(body))) {
         if (exit.aisle) world.upLock = true;
         if (exit.maskUp) world.upMask = true;
-        return leave(exit, now);
+        leave(exit, now);
+        return walkIn(exit, now);
       }
     }
   }
@@ -2616,6 +2659,8 @@
     if (world.map.depth) Vivant?.back(ctx, now);
     drawDust(ctx, now);
     danceFloor(ctx, crowd, now);
+    Portes?.back(ctx, world.mapId, now);
+    if (Reflexes && Sky && !world.map.drawsPeople) { const { light, sun, moon } = Sky.state(); Reflexes.shadows(ctx, crowd, world.mapId, world.map, { light, x: (moon || sun).x }); }
 
     // Les lumières de la carte (vitres, arche, néons…) sont peintes à la fin, par-dessus tout : les
     // persos passeraient dessous et auraient l'air transparents devant. Le soir, on les dessine donc
@@ -2626,6 +2671,8 @@
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
     Vivant?.begin();
+    if (!world.map.drawsPeople) Compagnon?.back(peopleCtx, crowd, now);
+    Bataille?.marks(peopleCtx, crowd, now);
     const drawAlone = (target, person, x, y) => (Fete ? Fete.person(target, person, x, y, now) : Art.drawCharacter(target, person, x, y, now));
     // Les personnages, du fond vers l'avant (les plus bas devant).
     // Une carte en profondeur donne son ordre (map.peopleOrder), et repeint ses meubles entre deux joueurs (map.afterPerson).
@@ -2647,6 +2694,15 @@
         peopleCtx.scale(depth, depth);
         peopleCtx.translate(-x, -y);
       }
+      // Il passe une porte : de dos, il s'éloigne et s'efface ; par une trappe, il s'y enfonce.
+      const gate = Portes?.look(person, now);
+      if (gate) {
+        if (gate.alpha <= 0) { if (depth !== 1) peopleCtx.restore(); world.map.afterPerson?.(peopleCtx, order); continue; }
+        peopleCtx.save();
+        peopleCtx.globalAlpha *= gate.alpha;
+        if (gate.sunk) { peopleCtx.beginPath(); peopleCtx.rect(x - 120, y - 240, 240, 241); peopleCtx.clip(); peopleCtx.translate(0, gate.sunk * 74); }
+        person.previewBack = gate.back;
+      }
       loveAura(peopleCtx, person, x, y, now, true);
       if (Fete) Fete.person(peopleCtx, person, x, y, now);
       else Art.drawCharacter(peopleCtx, person, x, y, now);
@@ -2660,6 +2716,7 @@
         Arrosoir?.drawHeld(target, person, x, y, now);
       });
       Vivant?.over(peopleCtx, person, x, y, now, (target) => drawAlone(target, person, x, y));
+      if (gate) { peopleCtx.restore(); person.previewBack = false; }
       if (depth !== 1) peopleCtx.restore();
       world.map.afterPerson?.(peopleCtx, order);
     }
@@ -2672,6 +2729,11 @@
     // Ce qui passe devant les personnages et bouge (surface de l'eau, feuillage…).
     world.map.animateFront?.(ctx, clock(), list);
     Vivant?.reflections(ctx, list, clock(), drawAlone);
+    // Les murets de la bataille cachent ceux qui sont derrière, dans la nuit aussi.
+    if (Bataille?.state()) {
+      Bataille.back(ctx);
+      if (lit) { peopleCtx.save(); peopleCtx.globalCompositeOperation = "destination-out"; Bataille.back(peopleCtx); peopleCtx.restore(); }
+    }
     // Ce qui les cache en bougeant (le train de la Gare) : effacé aussi du calque qui repasse devant les lumières.
     if (lit && world.map.hideFront) {
       peopleCtx.save();
@@ -2743,6 +2805,7 @@
       say: (text, icon) => Chat.system([text], { icon }), flash, sound: (name, opt) => Sound?.play(name, opt),
     });
     Vivant?.front(ctx, now);
+    Duos?.front(ctx, now);
     Traces?.top(ctx, world.mapId, world.me, now);
     doorHint(now);
     // Noms et bulles toujours lisibles, au-dessus du décor.
@@ -2750,6 +2813,7 @@
       const body = person.body;
       const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;
       const feet = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
+      if (Portes?.look(person, now)) continue;
       Fete?.over(ctx, person, x, feet, now);
       // Un sort d'Halloween peut rétrécir ou faire flotter : le pseudo suit.
       // Au fond d'une allée, la tête est plus bas (perso rapetissé) : le pseudo descend d'autant.
@@ -2766,7 +2830,8 @@
     drawDanceFx(ctx, crowd, now);
     drawClinks(now);
     drawWayfinding(now);
-    if (world.fade < 1) {
+    if (world.fade >= 1) world.iris = null;
+    else if (!Portes?.iris(ctx, world.leaving ? world.leaving.door : world.iris, world.fade, ratio, canvas.width, canvas.height)) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = `rgba(6, 4, 18, ${1 - easeOut(world.fade)})`;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -3002,6 +3067,7 @@
   function startGesture(person, index, to, now) {
     const def = Gestes.LIST[index];
     person.gesture = { g: index, to: to || "", at: now, until: now + def.ms };
+    if (def.id === "fart") Reflexes?.loud(person, 170, now);
     Sound?.play(def.sound, { x: person.body.x, vol: person.isMe ? 1 : hearing(person) });
   }
   // Soundboard : toute la carte entend le son (5 au plus par tranche de 20 s, vérifié aussi par le serveur).
@@ -3016,6 +3082,7 @@
     const now = performance.now();
     const sound = Board.SOUNDS[index];
     person.sound = { label: sound.label, at: now, until: now + SOUND_MS };
+    Reflexes?.loud(person, 300, now);
     Sound?.sample?.(sound.files, { x: person.body.x });
   }
   // Danse : on danse jusqu'à ce qu'on bouge. Les autres le voient (et ceux qui arrivent aussi).
@@ -3274,6 +3341,22 @@
         button.addEventListener("click", () => { Vivant.throwBall(); openMenu(null); });
         gestesMenu.append(button);
       }
+      // À deux : l'autre doit accepter (duos.js). Puis la bataille de boules de neige (bataille.js).
+      const extra = (icon, tagText, title, run) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.title = title;
+        button.setAttribute("aria-label", title);
+        const emoji = document.createElement("span");
+        emoji.textContent = icon;
+        const tag = document.createElement("small");
+        tag.textContent = tagText;
+        button.append(emoji, tag);
+        button.addEventListener("click", () => { run(); openMenu(null); });
+        gestesMenu.append(button);
+      };
+      if (Duos) for (const [kind, item] of Object.entries(Duos.KINDS)) extra(item.icon, item.tag, `${item.label} (à deux)`, () => Duos.propose(kind));
+      if (Bataille) extra("🏳️", "Bataille", "Bataille de boules de neige : deux équipes, 2 minutes", () => Bataille.button());
       toggle.after(gestesToggle, gestesMenu);
       addMenu(gestesToggle, gestesMenu);
     }
@@ -3604,6 +3687,7 @@
     // Le vestiaire d'hiver (habits.js) : son onglet n'apparaît qu'à Noël.
     const Wardrobe = window.WorldHabits?.WARDROBE;
     if (Wardrobe) pages.push(["Hiver", [["wh", Wardrobe.wh, "BONNET"], ["ws", Wardrobe.ws, "AU COU"], ["wg", Wardrobe.wg, "LUNETTES DE SKI"], ["wt", Wardrobe.wt, "LE HAUT"], ["wc", Wardrobe.wc, "COULEUR DE LA LAINE"]], "noel"]);
+    if (Compagnon) pages.push(["Compagnon", []]);
     const options = panel.querySelector(".monde-look-options");
     const tabs = document.createElement("div");
     tabs.className = "monde-look-tabs";
@@ -3627,6 +3711,13 @@
       page.setAttribute("role", "tabpanel");
       options.append(page);
       for (const [key, items, label] of groups) group(page, key, items, label);
+    }
+    // Le petit compagnon : à part du look (compagnon.js le garde et le dit aux autres).
+    if (Compagnon) {
+      const box = document.createElement("div");
+      box.className = "monde-compagnons";
+      options.querySelector('.monde-look-page[data-page="Compagnon"]')?.append(box);
+      Compagnon.picker(box);
     }
     show("Perso");
     // Les habits d'hiver pas encore gagnés : grisés, « à gagner sous un sapin » ; débloqués dès qu'on en gagne un.
@@ -3836,6 +3927,15 @@
       button.addEventListener("click", () => gesture(index, person));
       gestes.append(button);
     });
+    if (Duos && !person.isMe) for (const [kind, item] of Object.entries(Duos.KINDS)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = item.icon;
+      button.title = `${item.label} avec ${person.name}`;
+      button.setAttribute("aria-label", button.title);
+      button.addEventListener("click", () => { Duos.propose(kind, person); openCard(null); });
+      gestes.append(button);
+    }
     // Défier au morpion ou au chifoumi : quelqu'un du même lieu, une partie à la fois.
     $("#mondeCardDuel").hidden = !Duels || person.isMe || !world.online;
     for (const [id, game] of [["#mondeCardMorpion", "morpion"], ["#mondeCardChifoumi", "chifoumi"]]) {
@@ -4215,6 +4315,15 @@
     Vivant?.build({
       flash, share: Maps.share, me: () => world.me, people, snowy: (person) => groundOf(person) === "snow",
       sound: (name, x, vol = 1) => Sound?.play(name, { x, y: world.me?.body.y, vol }), dust: (person, x, now) => groundFx(person, x, "land", 0.8, now),
+      blocked: (x, y, falling) => Bataille?.blocked(x, y, falling), hit: (target, by) => Bataille?.hit(target, by),
+    });
+    const announce = (text, icon) => Chat.system([text], { icon });
+    const noise = (name, x, vol = 1) => Sound?.play(name, { x, y: world.me?.body.y, vol });
+    Duos?.build({ flash, share: Maps.share, me: () => world.me, people, say: announce, sound: noise, deep: () => Boolean(world.map?.still) });
+    Compagnon?.build({ share: Maps.share });
+    Bataille?.build({
+      flash, share: Maps.share, me: () => world.me, people, clock, say: announce, sound: noise, joy: (person) => Vivant?.joy(person),
+      snowy: (person) => groundOf(person) === "snow", place: () => ({ mapId: world.mapId, map: world.map }),
     });
     Missions?.build({ joy: () => Vivant?.joy(world.me), flash, sound: (name) => Sound.play(name), mapId: () => world.mapId });
     // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.

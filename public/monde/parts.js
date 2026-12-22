@@ -454,7 +454,7 @@
       if (Boolean(ahead) !== inFront) return;
       ctx.save();
       ctx.translate(H.x + ax * H.rx * 0.95, H.y + ay * H.ry * 0.95);
-      ctx.rotate(tilt + (i ? twitch : 0) * side);
+      ctx.rotate(tilt + (i ? twitch : 0) * side + (s.sway || 0) * (def.rise > 6 ? 0.4 : 0.26));
       ctx.scale(side * u, u);
       ear(ctx, kind, fill, i === 0 && !H.front, s.t);
       ctx.restore();
@@ -633,6 +633,9 @@
     const fill = paint(s.look.qc, def.natural || col), t = s.t, walk = s.pose === "walk" ? s.speed || 0 : 0;
     // Une queue qui part vers le haut se relève encore (chat, diable) ; vers le bas (assis, couché), elle s'enroule devant.
     const rise = Math.cos(T.a) < 0 ? (Math.sin(T.a) < 0 ? -1 : 1) : 0;
+    // Elle traîne derrière la course, et dépasse un peu quand on s'arrête (reflexes.js).
+    const drag = (s.sway || 0) * (s.face || 1) * Math.cos(T.a);
+    if (drag) T = { ...T, a: T.a + drag * 0.6 };
     const line = (n, len, a0, curl, amp, sp, ph = 0.6) => {
       const p = [[0, 0]];
       for (let i = 0; i < n; i++) p.push(toward(p[i][0], p[i][1], a0 + curl * i + amp * Math.sin(t * sp - i * ph), len));
