@@ -1170,6 +1170,12 @@ async function syncVerifiedListenSession(scope, track, position, duration, { for
 let communitySessionLoadedOnce = false;
 let remoteListeningEventsPending = false;
 
+// Changement de page demandé par l'utilisateur : site-v4.js l'anime (View Transitions), sinon il est immédiat.
+function withMotion(update, kind, target = "") {
+  if (window.ImmigreMotion) window.ImmigreMotion.run(update, kind, target);
+  else update();
+}
+
 function setPage(pageName) {
   const knownPage = [...pages].some((page) => page.dataset.view === pageName);
   const nextPage = knownPage ? pageName : "404";
@@ -1334,7 +1340,7 @@ function applyCommunityAccents(playlists = communityPlaylists) {
 function navigateToCommunityPlaylist(playlistId) {
   activePlaylistId = playlistId;
   activeProfileUsername = "";
-  setPage("playlist");
+  withMotion(() => setPage("playlist"), "page", "playlist");
 }
 
 function normalizePrivateGameIdentity(value) {
@@ -1396,7 +1402,7 @@ function setSocialSurface(surface, { updateUrl = true, scroll = true } = {}) {
 function navigateToCommunityProfile(profileId, username = "") {
   activeProfileId = String(profileId || "").trim();
   activeProfileUsername = String(username || "").trim();
-  setPage("profile");
+  withMotion(() => setPage("profile"), "page", "profile");
 }
 
 async function shareCommunityProfile(profileId) {
@@ -1960,16 +1966,16 @@ window.ImmigreSite = {
     if (track) playCatalogTrack(track, { restart: true });
     return track;
   },
-  openClip: (index) => {
+  openClip: (index) => withMotion(() => {
     setPage("clips");
-    // setPage remonte en haut de page en douceur : on rejoint le klip une fois la page affichée.
+    // On rejoint le klip une fois la page affichée.
     window.requestAnimationFrame(() => {
       const slot = clipSlotList[index];
       if (!slot) return;
       slot.scrollIntoView({ behavior: "instant", block: "start" });
       activateClip(slot);
     });
-  },
+  }, "page", "clips"),
 };
 
 function updateMediaSessionMetadata(track) {
@@ -6952,7 +6958,7 @@ function updatePaymentChecks() {
 
 navButtons.forEach((button) => {
   button.addEventListener("click", () => {
-    setPage(button.dataset.page);
+    withMotion(() => setPage(button.dataset.page), "page", button.dataset.page);
     if (button.dataset.catalogJump) {
       window.setTimeout(() => setCatalogTab(button.dataset.catalogJump), 120);
     }
@@ -6964,7 +6970,7 @@ navButtons.forEach((button) => {
 
 themeToggle.addEventListener("click", () => {
   const currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  setTheme(currentTheme === "dark" ? "light" : "dark");
+  withMotion(() => setTheme(currentTheme === "dark" ? "light" : "dark"), "theme");
 });
 
 nightModeToggle?.addEventListener("click", () => {
@@ -7317,7 +7323,10 @@ const openWebKommuItem = async (event) => {
 webKommuActivity?.addEventListener("click", openWebKommuItem);
 webKommuPopular?.addEventListener("click", openWebKommuItem);
 socialSurfaceTabs.forEach((button) => {
-  button.addEventListener("click", () => setSocialSurface(button.dataset.socialSurface));
+  button.addEventListener("click", () => {
+    const surface = button.dataset.socialSurface;
+    if (surface !== socialSurface) withMotion(() => setSocialSurface(surface, { scroll: false }), "surface", surface);
+  });
 });
 socialNotificationsButton?.addEventListener("click", toggleSocialNotifications);
 socialSidebarNotifications?.addEventListener("click", toggleSocialNotifications);
@@ -8051,8 +8060,8 @@ document.addEventListener("click", (event) => {
   if (socialCommentsButton) {
     const details = socialCommentsButton.closest(".social-post")?.querySelector(".social-comments");
     if (details) {
-      details.open = true;
-      details.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      details.open = !details.open;
+      if (details.open) details.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     return;
   }
@@ -8654,7 +8663,7 @@ function setupClipObserver() {
 
 setupClipObserver();
 window.addEventListener("popstate", () => {
-  syncPageFromLocation();
+  withMotion(() => syncPageFromLocation(), "page", window.location.pathname.split("/")[1] || "home");
 });
 
 

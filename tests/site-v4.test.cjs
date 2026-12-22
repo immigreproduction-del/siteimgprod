@@ -28,4 +28,17 @@ for (const [, name] of v4.matchAll(/addEventListener\("(immigre:[\w-]+)"/g)) ass
 // Plus aucune fenêtre d'annonce ouverte toute seule devant un visiteur.
 for (const gone of ["maybeOpenAccountWelcome", "maybeOpenSocialAppAnnouncement", "showKafpointsBetaAnnouncement"]) assert.ok(!site.includes(gone), gone);
 
+// Accueil allégé : une scène et trois panneaux. Classement, vote et missions vivent dans leur page.
+const page = (id) => { const start = html.indexOf(`id="${id}"`); return html.slice(start, html.lastIndexOf("<section", html.indexOf('class="page-view', start))); };
+assert.equal(page("homePage").match(/<section /g).length, 5);
+assert.ok(page("musicPage").includes('id="homeTopList"'));
+assert.ok(page("gamePage").includes('id="dailyVoteCard"'));
+assert.ok(page("accountPage").includes('id="webAppDashboard"'));
+
+// Animations : le réglage du système par défaut, et un bouton pour décider autrement.
+assert.ok(html.split("data-motion-toggle").length - 1 >= 2);
+assert.match(v4, /choice \? choice === "off" : reducedMotion\.matches/);
+// Un pseudo-élément dans :is() est invalide et annule la règle sans prévenir.
+assert.doesNotMatch(read("site-v4.css").replace(/\/\*[\s\S]*?\*\//g, ""), /:is\([^)]*::/);
+
 console.log("site-v4 : ok");

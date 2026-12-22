@@ -37,7 +37,7 @@
     <link rel="stylesheet" href="admin-v3.css?v=1" />
     <link rel="stylesheet" href="kafmonde-link.css?v=1" />
     <link rel="stylesheet" href="kafmonde-dl.css?v=3" />
-    <link rel="stylesheet" href="site-v4.css?v=1" />
+    <link rel="stylesheet" href="site-v4.css?v=2" />
   </head>
   <body>
     <header class="site-header site-header-centered">
@@ -95,114 +95,60 @@
     <main>
       <section class="page-view active" id="homePage" data-view="home">
         <section class="stage" id="stage" aria-labelledby="stageWordmark">
+          <i class="stage-wave" aria-hidden="true"></i>
           <h1 class="stage-wordmark" id="stageWordmark" aria-label="Immigré Production">
             <svg viewBox="0 0 1000 80" aria-hidden="true" focusable="false"><text x="500" y="78" text-anchor="middle" textLength="996" lengthAdjust="spacingAndGlyphs">IMMIGRÉ PRODUCTION</text></svg>
             <svg class="is-stacked" viewBox="0 0 1000 318" aria-hidden="true" focusable="false"><text x="500" y="190" text-anchor="middle" textLength="990" lengthAdjust="spacingAndGlyphs">IMMIGRÉ</text><text class="is-second" x="500" y="312" text-anchor="middle" textLength="990" lengthAdjust="spacingAndGlyphs">PRODUCTION</text></svg>
           </h1>
+          <button class="stage-missions nav-button" type="button" data-page="account" id="stageMissions" hidden>Missions du jour <b></b></button>
           <div class="stage-deck" id="stageDeck" role="group" tabindex="0" aria-label="Pochettes des morceaux. Flèches gauche et droite pour feuilleter, Entrée pour écouter."></div>
-          <div class="stage-dock">
-            <div class="stage-now" aria-live="polite">
-              <h2 id="stageTitle">Les morceaux arrivent…</h2>
-              <p id="stageMeta">&nbsp;</p>
-            </div>
+          <button class="stage-motion" type="button" data-motion-toggle hidden>Activer les animations</button>
+          <div class="stage-now" aria-live="polite">
+            <h2 id="stageTitle">Les morceaux arrivent…</h2>
+            <p id="stageMeta">&nbsp;</p>
+          </div>
             <div class="stage-controls">
               <button type="button" class="stage-step" id="stagePrevious" aria-label="Pochette précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
               <button type="button" class="stage-play" id="stagePlay" aria-label="Écouter"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="is-play" d="M7 4.5v15l13-7.5z" /><path class="is-pause" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z" /></svg></button>
               <button type="button" class="stage-step" id="stageNext" aria-label="Pochette suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
             </div>
-            <div class="stage-actions">
-              <button class="button secondary" type="button" id="stageShuffle">Au hasard</button>
-              <button class="button primary nav-button" type="button" data-page="account" id="stageJoin">Rejoindre la kommu</button>
+        </section>
+
+        <section class="scene is-klips" id="sceneKlips" aria-labelledby="sceneKlipsTitle">
+          <div class="scene-inner">
+            <div class="scene-pictures" aria-hidden="true"></div>
+            <div class="scene-copy">
+              <h2 id="sceneKlipsTitle"><span>Klips</span></h2>
+              <p><span id="sceneKlipName">Les vidéos de la prod.</span></p>
+              <button class="button primary" type="button" id="sceneKlipPlay">Regarder</button>
             </div>
           </div>
         </section>
 
-        <section class="web-app-dashboard" id="webAppDashboard" hidden aria-labelledby="webAppGreeting">
-          <div class="web-app-member-hero web-living-hero">
-            <img class="web-living-hero-image" id="webAppHeroImage" src="assets/app-preview/home-morning.webp" alt="" fetchpriority="high" decoding="async" />
-            <div class="web-app-member-copy">
-              <small id="webAppDate">AUJOURD’HUI</small>
-              <h1 id="webAppGreeting">Bonjour</h1>
-              <p id="webAppTimeNote">Bienvenue dans ton espace.</p>
-              <strong id="webAppLevel">Niveau 1</strong>
-              <div><button class="button primary" type="button" data-web-passport-open>Voir mon passeport</button><button class="button secondary nav-button" type="button" data-page="account">Mon espace</button></div>
+        <section class="scene is-monde" id="sceneMonde" aria-labelledby="sceneMondeTitle">
+          <div class="scene-inner">
+            <div class="scene-pictures" aria-hidden="true"></div>
+            <div class="scene-copy">
+              <h2 id="sceneMondeTitle"><span>Kafmonde</span></h2>
+              <p>Crée ton œuf, balade-toi, croise la kommu.</p>
+              <a class="button primary" href="/monde/">Entrer</a>
             </div>
           </div>
-          <section class="immigre-active-events" id="webActiveEvents" aria-label="Événements en cours" hidden></section>
-          <section class="web-app-program" aria-labelledby="webAppProgramTitle">
-            <header><div><small>TON PROGRAMME</small><h2 id="webAppProgramTitle">Tes missions du jour</h2></div><strong id="webAppMissionScore">0 / 5</strong></header>
-            <div id="webAppMissions"></div>
-          </section>
         </section>
 
-        <div class="home-band home-charts">
-          <section class="home-top" aria-labelledby="homeTopTitle">
-            <header class="home-head">
-              <h2 id="homeTopTitle">Les plus écoutés</h2>
-              <button class="home-more nav-button" type="button" data-page="music"><span><b id="heroTrackCount">…</b> titres au katalogue</span></button>
-            </header>
-            <ol class="home-top-list" id="homeTopList"></ol>
-          </section>
-
-          <section class="daily-vote-card home-daily-vote" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
-            <div class="daily-vote-card-heading">
-              <div>
-                <p class="eyebrow">Le vote du jour</p>
-                <h2 id="dailyVoteCardTitle">Keur keur ou ouin ouin ?</h2>
-              </div>
-              <span class="daily-vote-date" id="dailyVoteDate">Aujourd'hui</span>
+        <section class="scene is-jeux" id="sceneJeux" aria-labelledby="sceneJeuxTitle">
+          <div class="scene-inner">
+            <div class="scene-pictures" aria-hidden="true"></div>
+            <div class="scene-copy">
+              <h2 id="sceneJeuxTitle"><span>Jeux</span></h2>
+              <p>Cinq jeux, et des Kafpoints à gagner.</p>
+              <button class="button primary nav-button" type="button" data-page="game">Jouer</button>
             </div>
-            <div class="daily-vote-card-options">
-              <button class="daily-vote-card-option daily-vote-card-option-keur" type="button" data-daily-vote-choice="keur">
-                <img src="assets/daily-vote/keur-keur-160.webp" alt="Team keur keur" loading="lazy" />
-                <span><strong>Team keur keur</strong><small id="dailyVoteCardKeur">0 vote</small></span>
-              </button>
-              <button class="daily-vote-card-option daily-vote-card-option-ouin" type="button" data-daily-vote-choice="ouin">
-                <img src="assets/daily-vote/ouin-ouin-160.webp" alt="Team ouin ouin" loading="lazy" />
-                <span><strong>Team ouin ouin</strong><small id="dailyVoteCardOuin">0 vote</small></span>
-              </button>
-            </div>
-            <p class="daily-vote-card-status" id="dailyVoteCardStatus">Les votes du jour arrivent...</p>
-          </section>
-        </div>
-
-        <section class="home-band home-klips" aria-labelledby="homeKlipsTitle">
-          <header class="home-head">
-            <h2 id="homeKlipsTitle">Klips</h2>
-            <button class="home-more nav-button" type="button" data-page="clips"><span>Voir les <b id="heroClipCount">6</b> klips</span></button>
-          </header>
-          <div class="home-klips-grid" id="homeKlips"></div>
-        </section>
-
-        <section class="home-monde" id="homeMonde" aria-labelledby="homeMondeTitle">
-          <div class="home-monde-scenes" aria-hidden="true"></div>
-          <div class="home-monde-copy">
-            <h2 id="homeMondeTitle">Kafmonde</h2>
-            <p>Le monde en ligne de la kommu. Tu crées ton œuf, tu te balades, tu croises les autres.</p>
-            <a class="button primary" href="/monde/">Entrer dans le Kafmonde</a>
-          </div>
-          <div class="home-monde-places" role="group" aria-label="Lieux du Kafmonde"></div>
-        </section>
-
-        <section class="home-band home-games" aria-labelledby="homeGamesTitle">
-          <header class="home-head">
-            <h2 id="homeGamesTitle">Jeux</h2>
-            <button class="home-more nav-button" type="button" data-page="game"><span>Tous les jeux</span></button>
-          </header>
-          <div class="home-games-grid">
-            <a href="/kafpoints-web/"><img src="assets/games/kafmillion-announcement.webp" alt="Qui veut gagner des Kafpoints" loading="lazy" decoding="async" /></a>
-            <a href="/kafgames-web/?game=blindtest"><img src="assets/app-preview/kafblindtest-banner.webp" alt="Kafblindtest" loading="lazy" decoding="async" /></a>
-            <a class="is-wide" href="/kafgames-web/?game=daily-kafmusic"><img src="assets/app-preview/kafmusique-du-jour-banner.webp" alt="Kafmusique du jour" loading="lazy" decoding="async" /></a>
-            <a href="/al-marj-target"><img src="assets/minigame/al-marj-games-banner.webp?v=3" alt="Al Marj Target" loading="lazy" decoding="async" /></a>
-            <a href="/juste-kafpoint"><img src="assets/juste-kafpoint/ui/banner.webp?v=2" alt="Le Juste Kafpoint" loading="lazy" decoding="async" /></a>
           </div>
         </section>
 
-        <section class="home-band home-app">
-          <div>
-            <h2>La prod dans ta poche</h2>
-            <p>Le Social, les jeux et la musique qui continue écran verrouillé.</p>
-          </div>
+        <section class="home-app">
+          <p>Immigré App, sur ton téléphone.</p>
           <div class="hero-actions">
             <a class="button primary app-install-home-button" data-home-ios-install href="https://immigreprod.pages.dev/social-app/?install=1">Installer sur iOS</a>
             <a class="button secondary apk-download-button" data-home-android-install href="/assets/downloads/Immigre-App-v2.1.0.apk" download>Télécharger l’APK V2.1.0</a>
@@ -255,6 +201,24 @@
           </section>
 
           <section class="account-member-view" id="accountMemberView" hidden>
+        <section class="web-app-dashboard" id="webAppDashboard" hidden aria-labelledby="webAppGreeting">
+          <div class="web-app-member-hero web-living-hero">
+            <img class="web-living-hero-image" id="webAppHeroImage" src="assets/app-preview/home-morning.webp" alt="" fetchpriority="high" decoding="async" />
+            <div class="web-app-member-copy">
+              <small id="webAppDate">AUJOURD’HUI</small>
+              <h1 id="webAppGreeting">Bonjour</h1>
+              <p id="webAppTimeNote">Bienvenue dans ton espace.</p>
+              <strong id="webAppLevel">Niveau 1</strong>
+              <div><button class="button primary" type="button" data-web-passport-open>Voir mon passeport</button><button class="button secondary nav-button" type="button" data-page="account">Mon espace</button></div>
+            </div>
+          </div>
+          <section class="immigre-active-events" id="webActiveEvents" aria-label="Événements en cours" hidden></section>
+          <section class="web-app-program" aria-labelledby="webAppProgramTitle">
+            <header><div><small>TON PROGRAMME</small><h2 id="webAppProgramTitle">Tes missions du jour</h2></div><strong id="webAppMissionScore">0 / 5</strong></header>
+            <div id="webAppMissions"></div>
+          </section>
+        </section>
+
             <div class="community-user-panel account-user-panel" id="communityUserPanel">
               <div>
                 <p class="eyebrow">Session active</p>
@@ -713,6 +677,14 @@
             </article>
           </section>
 
+          <section class="home-top" aria-labelledby="homeTopTitle">
+            <header class="home-head">
+              <h2 id="homeTopTitle">Les plus écoutés</h2>
+              <button class="home-more nav-button" type="button" data-page="music"><span><b id="heroTrackCount">…</b> titres au katalogue</span></button>
+            </header>
+            <ol class="home-top-list" id="homeTopList"></ol>
+          </section>
+
           <section class="catalog-panel">
             <div class="section-title-row">
               <div>
@@ -867,6 +839,27 @@
               <a href="/al-marj-target" aria-label="Jouer à Al Marj Target"><img src="assets/minigame/al-marj-games-banner.webp?v=3" alt="Al Marj Target" loading="lazy" decoding="async" /></a>
               <a href="/juste-kafpoint" aria-label="Jouer au Juste Kafpoint"><img src="assets/juste-kafpoint/ui/banner.webp?v=2" alt="Le Juste Kafpoint" loading="lazy" decoding="async" /></a>
             </div>
+          </section>
+
+          <section class="daily-vote-card" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
+            <div class="daily-vote-card-heading">
+              <div>
+                <p class="eyebrow">Le vote du jour</p>
+                <h2 id="dailyVoteCardTitle">Keur keur ou ouin ouin ?</h2>
+              </div>
+              <span class="daily-vote-date" id="dailyVoteDate">Aujourd'hui</span>
+            </div>
+            <div class="daily-vote-card-options">
+              <button class="daily-vote-card-option daily-vote-card-option-keur" type="button" data-daily-vote-choice="keur">
+                <img src="assets/daily-vote/keur-keur-160.webp" alt="Team keur keur" loading="lazy" />
+                <span><strong>Team keur keur</strong><small id="dailyVoteCardKeur">0 vote</small></span>
+              </button>
+              <button class="daily-vote-card-option daily-vote-card-option-ouin" type="button" data-daily-vote-choice="ouin">
+                <img src="assets/daily-vote/ouin-ouin-160.webp" alt="Team ouin ouin" loading="lazy" />
+                <span><strong>Team ouin ouin</strong><small id="dailyVoteCardOuin">0 vote</small></span>
+              </button>
+            </div>
+            <p class="daily-vote-card-status" id="dailyVoteCardStatus">Les votes du jour arrivent...</p>
           </section>
         </div>
       </section>
@@ -1687,6 +1680,7 @@
         </div>
       </div>
       <nav aria-label="Informations légales">
+        <button class="footer-link" type="button" data-motion-toggle>Animations</button>
         <button class="footer-link nav-button" type="button" data-page="legal">Mentions légales</button>
         <button class="footer-link nav-button" type="button" data-page="privacy">Confidentialité</button>
         <button class="footer-link nav-button" type="button" data-page="credits">Krédits</button>
@@ -1709,11 +1703,11 @@
     <script src="social-comfort.js?v=1"></script>
     <script src="audio-stream.js?v=3"></script>
     <script src="/wrap-immigre.js?v=3"></script>
-    <script src="script.js?v=74"></script>
-    <script src="site-v4.js?v=1"></script>
+    <script src="script.js?v=75"></script>
+    <script src="site-v4.js?v=2"></script>
     <script src="/admin-app-gate.js?v=2"></script>
     <script src="/sun-times.js?v=1"></script>
-    <script src="site-app-features.js?v=12"></script>
+    <script src="site-app-features.js?v=13"></script>
     <script src="vinyl-scratch.js?v=3"></script>
     <script src="site-app-extras.js?v=1"></script>
     <script src="kafmoments.js?v=4"></script>
