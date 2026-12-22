@@ -152,7 +152,8 @@
     }
     if (!touch.view) return;
     if (touch.live) {
-      touch.speed = (point.clientX - (touch.lastX ?? point.clientX)) / Math.max(1, event.timeStamp - (touch.lastAt || event.timeStamp));
+      const speed = (point.clientX - (touch.lastX ?? point.clientX)) / Math.max(1, event.timeStamp - (touch.lastAt || event.timeStamp));
+      touch.speed = (touch.speed ?? speed) * .4 + speed * .6;
       touch.lastX = point.clientX;
       touch.lastAt = event.timeStamp;
       window.ImmigreV4.drag.move(dx - touch.from);
@@ -175,7 +176,7 @@
 
   const release = (event) => {
     if (!touch) return;
-    const { view, locked, backMode, live, side, speed = 0, from = 0 } = touch;
+    const { view, locked, backMode, live, side, speed = 0, from = 0, lastAt = 0 } = touch;
     const point = event.changedTouches?.[0];
     const dx = point ? point.clientX - touch.x : 0;
     const dy = point ? point.clientY - touch.y : 0;
@@ -183,9 +184,11 @@
     touch = null;
     if (live) {
       const travel = (dx - from) * side;
-      const commit = travel > window.innerWidth * .34 || (travel > 24 && speed * side > .35);
+      // Un doigt posé avant de lâcher n'a plus d'élan ; un doigt qui repart en arrière annule.
+      const push = event.timeStamp - lastAt > 90 ? 0 : speed;
+      const commit = (travel > window.innerWidth * .34 && push * side > -.25) || (travel > 24 && push * side > .35);
       if (commit) haptic("light");
-      window.ImmigreV4.drag.end(commit, () => { if (backMode) { lastBack = 0; back(); } else switchTab(side > 0 ? -1 : 1); });
+      window.ImmigreV4.drag.end(commit, () => { if (backMode) { lastBack = 0; back(); } else switchTab(side > 0 ? -1 : 1); }, push);
       return;
     }
     if (backMode) {

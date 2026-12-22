@@ -156,7 +156,7 @@
 
   function visibleBalanceCoin() {
     return [...document.querySelectorAll("[data-kafpoints-balance]:not([hidden]) .kafpoints-coin")]
-      .find((coin) => { const rect = coin.getBoundingClientRect(); return rect.width > 0 && rect.bottom > 0 && rect.top < innerHeight; });
+      .find((coin) => { const rect = coin.getBoundingClientRect(); return rect.width > 0 && rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth; });
   }
 
   function coinShower(amount) {
@@ -238,7 +238,8 @@
       if (icon) { icon.classList.remove("is-drawing"); void icon.offsetWidth; icon.classList.add("is-drawing"); setTimeout(() => icon.classList.remove("is-drawing"), 700); }
     };
     const sync = (animate) => place(buttons().find((button) => button.classList.contains("is-active")), animate);
-    new MutationObserver(() => sync(true)).observe(nav, { attributes: true, attributeFilter: ["class"], subtree: true });
+    // Tenue par le doigt (app-v4.js) : elle est déjà arrivée, inutile de rejouer le trajet.
+    new MutationObserver(() => sync(!blob.dataset.held)).observe(nav, { attributes: true, attributeFilter: ["class"], subtree: true });
     window.addEventListener("resize", () => sync(false), { passive: true });
     requestAnimationFrame(() => sync(false));
     // La barre est masquée pendant le lancement : sans ça, l'onglet actif restait sans pastille jusqu'au premier appui.

@@ -48,8 +48,57 @@
     view.style.height = `${Math.max(120, window.innerHeight - top)}px`;
   }
   function land(view) {
-    view.classList.remove("v4-floating", "v4-over", "v4-under");
-    view.style.top = view.style.height = "";
+    view.classList.remove("v4-floating", "v4-over", "v4-under", "v4-parked");
+    view.style.top = view.style.height = view.style.transform = view.style.opacity = "";
+    if (view.inert) view.inert = false;
+    parked.delete(view);
+  }
+
+  // ---------- Pages voisines prêtes d'avance ----------
+  // Construire une page au moment où le doigt part figeait le début du geste. Au repos, les deux onglets voisins sont donc
+  // mis en page et peints juste à côté de l'écran : le geste n'a plus qu'à les déplacer.
+  const parked = new Set();
+  const touchScreen = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+  let parkTimer = 0;
+  // Jamais pendant que le doigt est posé : ce serait reprendre le gel qu'on veut éviter.
+  let touching = false;
+  document.addEventListener("touchstart", () => { touching = true; }, { passive: true, capture: true });
+  for (const name of ["touchend", "touchcancel"]) document.addEventListener(name, (event) => { touching = event.touches.length > 0; }, { passive: true, capture: true });
+  function pose(view, name) {
+    const saved = savedScroll.get(name) || 0;
+    const top = main.getBoundingClientRect().top + (innerScroll() ? 0 : scrollTop());
+    // À la hauteur où on l'avait laissée.
+    float(view, Math.min(top, window.innerHeight) - saved);
+    view.style.height = `${window.innerHeight + saved}px`;
+  }
+  function park(name) {
+    const view = viewOf(name);
+    const side = TABS.indexOf(name) > TABS.indexOf(document.body.dataset.appScreen) ? 1 : -1;
+    if (!view || view.classList.contains("is-active")) return;
+    pose(view, name);
+    view.classList.add("v4-parked");
+    view.style.opacity = "";
+    view.style.transform = `translate3d(${side * 104}vw, 0, 0)`;
+    view.inert = true;
+    parked.add(view);
+  }
+  function parkSoon(delay = 160) {
+    clearTimeout(parkTimer);
+    if (!touchScreen || calm()) return;
+    parkTimer = setTimeout(() => {
+      const index = TABS.indexOf(document.body.dataset.appScreen);
+      const near = index < 0 ? [] : [TABS[index + 1], TABS[index - 1]].filter(Boolean);
+      if (document.body.dataset.navDirection === "back" || root.dataset.appTransition === "back") near.reverse();   // on continue souvent dans le même sens
+      for (const view of [...parked]) if (!near.includes(view.dataset.appScreen)) land(view);
+      const next = () => {
+        if (touching || drag || finishRunning || document.hidden) return parkSoon();
+        const name = near.shift();
+        if (!name) return;
+        park(name);
+        parkTimer = setTimeout(next, 80);   // une page à la fois, pour laisser l'écran respirer
+      };
+      next();
+    }, delay);
   }
 
   // Une carte touchée devient l'écran suivant ; au retour, l'écran se replie dans la carte.
@@ -79,6 +128,8 @@
     const entering = viewOf(to);
     savedScroll.set(from, scrollTop());
     finishRunning?.();
+    if (entering) land(entering);
+    parkSoon();
     if (skipNext) { skipNext = false; return null; }
     if (!leaving || !entering || leaving === entering || calm() || document.hidden) return null;
     if (document.body.classList.contains("app-v2-boot")) return null;
@@ -147,22 +198,33 @@
 
   // ---------- Pages qui suivent le doigt ----------
   let drag = null;
+  let byFinger = false;   // la page vient d'arriver au doigt : la neige a déjà bougé avec elle
   function dragStart(target, kind) {
     const current = $(".app-view.is-active");
     const other = viewOf(target);
     if (!current || !other || current === other || calm()) return false;
     finishRunning?.();
+    clearTimeout(parkTimer);
     const width = window.innerWidth;
-    const top = main.getBoundingClientRect().top + (innerScroll() ? 0 : scrollTop());
-    // L'autre page apparaît à la hauteur où on l'avait laissée.
-    float(other, Math.min(top, window.innerHeight) - (savedScroll.get(target) || 0));
-    other.style.height = `${window.innerHeight + (savedScroll.get(target) || 0)}px`;
+    pose(other, target);
     if (kind === "back") { current.classList.add("v4-over"); other.classList.add("v4-under"); }
     current.classList.add("v4-entering");
-    drag = { current, other, kind, width, side: kind === "next" ? 1 : -1, dx: 0 };
+    drag = { current, other, kind, target, width, side: kind === "next" ? 1 : -1, dx: 0, pill: kind === "back" ? null : pillPath(target) };
+    snow()?.hold();
     dragMove(0);
     return true;
   }
+  const snow = () => (noel() ? window.ImmigreNoel.snow : null);
+  // La pastille du bas accompagne le doigt, de l'onglet actuel vers le suivant.
+  function pillPath(target) {
+    const pill = $(".app-nav-blob");
+    const active = $(".app-bottom-nav > button.is-active");
+    const next = target === "live" || target === "feed" ? $("#appKommuNav") : $(`.app-bottom-nav > button[data-app-view="${target}"]`);
+    if (!pill || !active || !next) return null;
+    pill.dataset.held = "1";
+    return { pill, from: active.offsetLeft, to: next.offsetLeft };
+  }
+  const pillAt = ({ from, to }, part) => `translateX(${(from + (to - from) * part).toFixed(1)}px)`;
   function dragFrames(dx) {
     const { kind, width, side } = drag;
     if (kind === "back") {
@@ -174,9 +236,9 @@
     }
     // Dans le mauvais sens, la page résiste.
     const move = dx * side > 0 ? dx * .15 : dx;
-    const part = Math.min(1, Math.abs(move) / width);
+    // Côte à côte, à la même vitesse : l'une sur l'autre en transparence, les deux pages se lisaient mal.
     return [
-      { transform: `translate3d(${(move * .46).toFixed(1)}px, 0, 0) scale(${(1 - .06 * part).toFixed(3)})`, opacity: (1 - part).toFixed(3) },
+      { transform: `translate3d(${move.toFixed(1)}px, 0, 0)`, opacity: 1 },
       { transform: `translate3d(${(width * side + move).toFixed(1)}px, 0, 0)`, opacity: 1 },
     ];
   }
@@ -186,26 +248,45 @@
     const [current, other] = dragFrames(dx);
     Object.assign(drag.current.style, current);
     Object.assign(drag.other.style, other);
+    if (drag.pill) drag.pill.pill.style.transform = pillAt(drag.pill, Math.min(1, Math.max(0, (-dx * drag.side) / drag.width)));
+    snow()?.follow(dx);
   }
-  function dragEnd(commit, done) {
+  // L'élan du doigt au lâcher devient la vitesse de départ de l'animation : pas de cassure entre les deux.
+  function throwOf(left, speed) {
+    const duration = Math.round(Math.min(360, Math.max(190, speed > .3 ? (left / speed) * 1.9 : 300)));
+    const slope = Math.min(3.6, Math.max(1.2, (speed * duration) / Math.max(1, left)));
+    return { duration, easing: `cubic-bezier(.26, ${Math.min(1, slope * .26).toFixed(3)}, .3, 1)`, fill: "both" };
+  }
+  function dragEnd(commit, done, speed = 0) {
     if (!drag) return;
-    const { current, other, dx, width, side, kind } = drag;
+    const { current, other, dx, width, side, kind, pill, target } = drag;
     const start = dragFrames(dx);
     const end = dragFrames(commit ? (kind === "back" ? width : -width * side) : 0);
     drag = null;
     const left = commit ? width - Math.abs(dx) : Math.abs(dx);
-    const options = { duration: Math.round(Math.min(340, Math.max(170, left * .9))), easing: GLIDE, fill: "both" };
+    const direction = kind === "back" ? 1 : -side;
+    const options = throwOf(left, commit ? speed * direction : 0);
     const moves = [current.animate([start[0], end[0]], options), other.animate([start[1], end[1]], options)];
+    snow()?.settle(commit ? direction * width : 0, options.duration);
+    if (pill) {
+      const stop = pillAt(pill, commit ? 1 : 0);
+      pill.pill.animate([{ transform: pill.pill.style.transform }, { transform: stop }], { duration: options.duration, easing: options.easing });
+      pill.pill.style.transform = stop;
+    }
     let over = false;
     const finish = () => {
       if (over) return;
       over = true;
       if (finishRunning === finish) finishRunning = null;
       for (const view of [current, other]) { view.style.transform = view.style.opacity = ""; }
-      if (commit) { skipNext = true; done?.(); skipNext = false; }
+      if (commit) { byFinger = skipNext = true; done?.(); byFinger = skipNext = false; }
       moves.forEach((move) => move.cancel());
-      land(other);
+      // Geste annulé : la voisine retourne à sa place, déjà prête pour le prochain.
+      if (!commit && kind !== "back" && touchScreen) { other.classList.remove("v4-over", "v4-under"); park(target); }
+      else land(other);
       current.classList.remove("v4-entering", "v4-over");
+      if (pill) setTimeout(() => { if (!drag) delete pill.pill.dataset.held; }, 60);
+      parkSoon();
     };
     finishRunning = finish;
     moves[0].onfinish = finish;
@@ -309,7 +390,7 @@
     const name = event.detail?.view || "home";
     // app-gestures.js met d'abord son historique à jour.
     queueMicrotask(() => syncHeader(name));
-    if (noel()) window.ImmigreNoel.gust?.(document.body.dataset.navDirection === "back" ? 1 : -1);
+    if (noel() && !byFinger) window.ImmigreNoel.gust?.(document.body.dataset.navDirection === "back" ? 1 : -1);
   });
 
   // La recherche du catalogue n'a de fond qu'une fois collée en haut : sinon elle coupe la lumière de la page.
@@ -514,7 +595,8 @@
     document.addEventListener("scroll", veil, { passive: true, capture: true });
 
     window.addEventListener("immigre:viewchange", () => {
-      veil();
+      // Lire le défilement ici obligeait à recalculer toute la page une fois de plus, en plein changement d'écran.
+      requestAnimationFrame(veil);
       if (!TABS.includes(document.body.dataset.appScreen)) document.querySelectorAll(".v4-sleigh").forEach((sleigh) => sleigh.remove());
       if (calm()) return;
       const side = document.body.dataset.navDirection === "back" ? -1 : 1;
@@ -675,6 +757,7 @@
   document.body.classList.toggle("v4-noel", noel());
   if (noel()) dressForChristmas();
   setTitle(document.body.dataset.appScreen || "home");
+  parkSoon(3500);
   setTimeout(() => syncHeader(document.body.dataset.appScreen || "home"), 0);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", waitForHome, { once: true });
   else waitForHome();

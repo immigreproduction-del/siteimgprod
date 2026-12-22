@@ -44,6 +44,10 @@ body.app-v4 .v4-floating { position: absolute !important; z-index: 1; right: 0; 
 body.app-v4 .v4-entering { position: relative; z-index: 2; min-height: 100%; will-change: transform; }
 body.app-v4 .v4-over { z-index: 3; min-height: calc(100dvh - 130px); background: linear-gradient(var(--band), var(--glow-end) 200px, #101114 400px); box-shadow: -24px 0 60px rgba(0, 0, 0, .55); }
 body.app-v4 .v4-under { z-index: 1; }
+.app-nav-blob { will-change: transform; }
+/* Page voisine déjà prête, juste à côté de l'écran. */
+body.app-v4 .v4-parked { contain: layout paint; }
+body.app-v4 .v4-parked .app-post { content-visibility: visible; }
 body.app-v4 .v4-closing { pointer-events: none !important; }
 body.app-v4 .app-view.is-active :is(.hub-preview-program, .hub-preview-games, .hub-track-card, .hub-community-playlist-card, .app-post) { animation: none; }
 
@@ -230,7 +234,7 @@ body.v4-scrolled .v4-garland::before { opacity: 1; }
 @keyframes v4-lights { from { opacity: .3; } to { opacity: 1; } }
 body.v4-noel .hub-preview-hero > .noel-garland { display: none; }
 body.v4-noel .app-main > .app-view:not(#hubHomeView) { padding-top: 34px; }
-body.v4-noel:is([data-app-screen="feed"], [data-app-screen="live"]) .app-main > .app-view { padding-top: 6px; }
+body.v4-noel .app-main > .app-view:is([data-app-screen="feed"], [data-app-screen="live"]) { padding-top: 6px; }
 body.app-v4.v4-noel .app-kommu-switcher { top: 38px !important; margin-top: 40px !important; }
 body.app-v4.v4-noel #hubMusicView .hub-music-toolbar { top: 36px !important; }
 

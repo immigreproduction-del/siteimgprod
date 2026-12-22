@@ -99,133 +99,56 @@
     return BLOCKED_CLASSES.some((name) => body.classList.contains(name));
   }
 
+  // Le dessin est dans social-noel-snow.js, si possible hors de la page : la neige tombe même quand l'app travaille.
   // still : « réduire les animations » activé, la neige reste posée dans l'air sans tomber.
   function startSnow(still) {
     const canvas = document.createElement("canvas");
     canvas.className = "noel-snow";
     canvas.setAttribute("aria-hidden", "true");
     document.body.append(canvas);
-    const context = canvas.getContext("2d");
-    const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2;
-    let width = 0;
-    let height = 0;
-    let flakes = [];
-    let frame = 0;
-    let idle = 0;
-    let last = 0;
+    const options = { still, weak: (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2 };
     let on = readSnowPref();
-    let cleared = true;
-    let wind = 0;   // une bourrasque quand on change d'écran, qui retombe seule
-
-    // Un flocon dessiné une fois, recopié ensuite.
-    const star = document.createElement("canvas");
-    star.width = star.height = 40;
-    const pen = star.getContext("2d");
-    pen.translate(20, 20);
-    pen.strokeStyle = "#fff";
-    pen.lineWidth = 3;
-    pen.lineCap = "round";
-    for (let arm = 0; arm < 6; arm += 1) {
-      pen.beginPath();
-      pen.moveTo(0, 0); pen.lineTo(0, -17);
-      pen.moveTo(-5, -15); pen.lineTo(0, -10); pen.lineTo(5, -15);
-      pen.stroke();
-      pen.rotate(Math.PI / 3);
+    let send;
+    try {
+      const worker = new Worker("/social-noel-snow.js?v=1");
+      const surface = canvas.transferControlToOffscreen();
+      worker.postMessage(["start", surface, options], [surface]);
+      send = (...message) => worker.postMessage(message);
+    } catch {
+      const snow = window.ImmigreSnow?.(canvas, options);
+      send = (name, ...args) => snow?.[name](...args);
     }
 
-    const flake = (anywhere) => {
-      const depth = Math.random();
-      return {
-        x: Math.random() * width,
-        y: anywhere ? Math.random() * height : -6,
-        r: 1 + depth * 2.4,
-        star: depth > .72 ? 5 + Math.random() * 5 : 0,   // les plus proches sont de vrais flocons à six branches
-        turn: (Math.random() - .5) * 1.4,
-        fall: 20 + depth * 46,
-        sway: 6 + Math.random() * 14,
-        phase: Math.random() * Math.PI * 2,
-        alpha: .35 + depth * .5,
-      };
-    };
-    function resize() {
-      // Des points flous : la résolution de l'écran ne se voit pas, et une toile plein écran à ×2 ou ×3 coûtait cher
-      // à chaque image sur iPhone (l'accueil ramait).
-      const ratio = 1;
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = Math.round(Math.min(110, Math.max(44, (width * height) / 5200)) * (weak ? .55 : 1));
-      while (flakes.length < count) flakes.push(flake(true));
-      flakes.length = count;
-    }
-    function clear() {
-      if (cleared) return;
-      context.clearRect(0, 0, width, height);
-      cleared = true;
-    }
-    // 30 images par seconde suffisent à de la neige qui tombe doucement.
-    let drawnAt = 0;
-    function draw(time) {
-      frame = 0;
-      if (on && !still && last && time - drawnAt < 30 && !snowBlocked()) { schedule(); return; }
-      drawnAt = time;
-      if (!on || snowBlocked()) {
-        clear();
-        last = 0;
-        idle = setTimeout(() => { idle = 0; schedule(); }, 600);
-        return;
-      }
-      const step = still || !last ? 0 : Math.min(.05, (time - last) / 1000);
-      last = time;
-      context.clearRect(0, 0, width, height);
-      cleared = false;
-      context.fillStyle = "#fff";
-      wind *= Math.exp(-step * 2.6);
+    let shown = "";
+    function sync() {
+      const running = on && !snowBlocked();
       // Pleine neige à l'accueil et dans les jeux ; ailleurs on lit, donc deux fois moins de flocons et plus discrets.
       const quiet = !["home", "games"].includes(document.body.dataset.appScreen);
-      for (let index = 0; index < flakes.length; index += quiet ? 2 : 1) {
-        const item = flakes[index];
-        item.phase += step * 1.3;
-        item.y += item.fall * step;
-        item.x += (Math.sin(item.phase) * item.sway + wind * (.4 + item.r * .3)) * step;
-        if (item.y > height + 6) Object.assign(item, flake(false));
-        if (item.x < -6) item.x = width + 6;
-        if (item.x > width + 6) item.x = -6;
-        context.globalAlpha = quiet ? item.alpha * .6 : item.alpha;
-        if (item.star) {
-          const size = item.star * 2;
-          context.translate(item.x, item.y);
-          context.rotate(item.phase * item.turn);
-          context.drawImage(star, -item.star, -item.star, size, size);
-          context.setTransform(1, 0, 0, 1, 0, 0);
-          continue;
-        }
-        context.beginPath();
-        context.arc(item.x, item.y, item.r, 0, Math.PI * 2);
-        context.fill();
-      }
-      context.globalAlpha = 1;
-      if (still) idle = setTimeout(() => { idle = 0; schedule(); }, 600);
-      else schedule();
+      const next = `${running}|${quiet}`;
+      if (next === shown) return;
+      shown = next;
+      canvas.hidden = !running;
+      send("state", running, quiet);
     }
-    function schedule() {
-      if (!frame && !idle) frame = requestAnimationFrame(draw);
-    }
+    const resize = () => send("size", window.innerWidth, window.innerHeight);
     resize();
+    sync();
+    const watch = new MutationObserver(sync);
+    watch.observe(document.body, { attributes: true, attributeFilter: ["class", "data-app-screen"] });
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    document.addEventListener("visibilitychange", sync);
     window.addEventListener("resize", resize, { passive: true });
-    document.addEventListener("visibilitychange", () => { last = 0; });
-    schedule();
     return {
       get on() { return on; },
-      gust(side) { wind = side * 620; },
+      hold: () => send("hold"),
+      follow: (dx) => send("follow", dx),
+      settle: (dx, duration) => send("settle", dx, duration),
+      // Une bourrasque quand on change d'écran sans glisser.
+      gust: (side) => send("gust", side * window.innerWidth * .8, 900),
       toggle() {
         on = !on;
         writeSnowPref(on);
-        last = 0;
-        if (idle) { clearTimeout(idle); idle = 0; }
-        schedule();
+        sync();
         return on;
       },
     };
