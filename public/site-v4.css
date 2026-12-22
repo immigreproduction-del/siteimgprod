@@ -573,6 +573,12 @@ html.site-v4.site-v3.public-site-redesign .queue-toggle span { background: var(-
   body:has(.global-music-player:not([hidden]):not(.is-collapsed)) .stage { height: clamp(520px, calc(100svh - 176px), 860px); }
 }
 
+/* Tablettes et petites fenêtres : la navigation flotte en bas, les commandes restent au-dessus. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .stage { height: clamp(470px, calc(100svh - 158px), 900px); }
+  body:has(.global-music-player:not([hidden]):not(.is-collapsed)) .stage { height: clamp(420px, calc(100svh - 268px), 820px); }
+}
+
 /* ---------- Pied de page ---------- */
 html.site-v4.site-v3.public-site-redesign .site-footer { border-color: var(--rule); background: none; }
 html.site-v4.site-v3.public-site-redesign .site-footer :is(.footer-link, .site-footer-socials a) {
