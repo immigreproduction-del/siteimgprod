@@ -12,21 +12,7 @@
     <meta name="apple-mobile-web-app-title" content="Immigré App" />
     <meta name="format-detection" content="telephone=no" />
     <title>Immigré App</title>
-    <!-- APK Android : l'écran reste couvert jusqu'à la vérification de version, pour qu'une APK périmée ne voie rien de la nouvelle app avant sa mise à jour. -->
-    <script>
-      (function () {
-        try {
-          var cap = window.Capacitor;
-          var android = cap && cap.getPlatform && cap.getPlatform() === "android";
-          if (!android) return;
-          var known = JSON.parse(localStorage.getItem("immigre-apk-check") || "null");
-          if (known && known.installed >= known.required) return;
-          var root = document.documentElement;
-          root.classList.add("app-update-gate");
-          setTimeout(function () { if (root.dataset.updateBlocked !== "1") root.classList.remove("app-update-gate"); }, 5000);
-        } catch (error) {}
-      })();
-    </script>
+    <!-- APK Android : écran couvert jusqu'à la vérification de version (posé par social-app-bootstrap.js, la CSP bloque les scripts dans la page). -->
     <style>
       html.app-update-gate::after { position: fixed; z-index: 170; inset: 0; content: ""; background: #05040a url("/assets/app-icons/social-192.png") center / 72px no-repeat; }
     </style>
@@ -38,7 +24,7 @@
     <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" />
     <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)" />
     <link rel="apple-touch-startup-image" href="/assets/app-icons/ios-splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)" />
-    <script src="/social-app-bootstrap.js?v=4"></script>
+    <script src="/social-app-bootstrap.js?v=5"></script>
     <link rel="preconnect" href="https://i1.sndcdn.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" crossorigin />
     <link rel="stylesheet" href="/social-app.css?v=61" />

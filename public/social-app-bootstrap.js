@@ -7,6 +7,18 @@
   if (isIos) document.documentElement.classList.add("app-ios");
   if (isAndroid) document.documentElement.classList.add("app-android");
   document.documentElement.classList.add(isStandalone ? "app-standalone" : "app-browser");
+  // APK Android : l'écran reste couvert jusqu'à la vérification de version, pour qu'une APK périmée
+  // ne voie rien de la nouvelle app avant sa mise à jour. social-hub.js le découvre ; 5 s au plus sans réponse.
+  try {
+    if (window.Capacitor?.getPlatform?.() === "android") {
+      const known = JSON.parse(localStorage.getItem("immigre-apk-check") || "null");
+      if (!(known && known.installed >= known.required)) {
+        const root = document.documentElement;
+        root.classList.add("app-update-gate");
+        setTimeout(() => { if (root.dataset.updateBlocked !== "1") root.classList.remove("app-update-gate"); }, 5000);
+      }
+    }
+  } catch {}
   // Opening animation, once per cold start. It never blocks taps and is skipped when motion is reduced.
   try {
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && !sessionStorage.getItem("immigre-app-intro")) {
