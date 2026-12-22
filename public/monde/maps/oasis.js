@@ -1720,12 +1720,15 @@
 
   Maps.define({
     id: "oasis",
+    // Les lampes du soir, pour éclairer aussi les persos (vivant.js), en px de carte.
+    lamps: NIGHT_LIGHTS.map(([x, y, r, ...rest]) => [x * K, y * K, r * K, ...rest]),
     name: "L'Oasis",
     art: { place: "/assets/monde/oasis/place.webp?v=1" },
     spawn: { x: P(548), y: gy(P(548)) - 2 },
     surfaces,
     climbs,
     waters: [WATER],
+    waterBed: BED,
     bar: BAR,
     sky: SKY,
     exits: [

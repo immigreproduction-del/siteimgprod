@@ -22,6 +22,7 @@
   const Events = window.WorldEvenements;
   const Soirees = window.WorldSoirees;
   const Traces = window.WorldTraces;
+  const Vivant = window.WorldVivant;
   const Amis = window.WorldAmis;
   const Plan = window.WorldPlan;
   const Fete = window.WorldFete;
@@ -49,6 +50,7 @@
     "Clique sur un joueur pour voir son profil ou lui chuchoter.",
     "Le Kafexpress part à heure fixe : regarde le panneau de la gare.",
     "Ton perso se change dans <b>Apparence</b>.",
+    "Dans la neige, <b>B</b> lance une boule. Sur téléphone : Émotes, puis Gestes.",
     "Le bouton 🔊 cache aussi les réglages : pseudos, mode léger…",
     "Range jusqu'à trois tenues dans <b>Apparence</b>, et change de look en un clic.",
   ];
@@ -871,6 +873,10 @@
           window.WorldTrades?.receive(message.id, message.s);
           break;
         }
+        if (message.o === Vivant?.NAME) {
+          if (!world.muted.has(message.id)) Vivant.receive(world.people.get(message.id), message.s);
+          break;
+        }
         if (message.o === Traces?.NAME) {
           Traces.receive(message.s);
           break;
@@ -1138,6 +1144,7 @@
   document.addEventListener("keydown", (event) => {
     if (typing() || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !world.me) return;
     if (event.code === "KeyT" && holding(world.me)) { event.preventDefault(); tchin(); }
+    if (event.code === "KeyB") { event.preventDefault(); Vivant?.throwBall(); }
     if (event.key === "m" || event.key === "M") { event.preventDefault(); Plan?.toggle(); }
     if (event.key === "h" || event.key === "H") { event.preventDefault(); toggleHelp(); }
   });
@@ -1524,6 +1531,7 @@
     // Le rattrapage d'un autre joueur dépend de l'écart : un petit se fond lentement (on ne le voit pas), un moyen en
     // un dixième de seconde, un grand vite ; un énorme (téléporté, revenu d'ailleurs) se règle d'un coup, sans glissade.
     const crowd = people();
+    Vivant?.tick(crowd, dt, now, world.mapId, world.map, Boolean(Noel?.snowOnHats?.(world.mapId, world.map)));
     planScenes(crowd, now);
     pairGlances(crowd, now);
     for (const person of crowd) {
@@ -1914,7 +1922,7 @@
     anim.stride = (anim.stride || 0) + Math.abs(body.x - last);
     if (anim.stride < STRIDE) return;
     anim.stride = 0;
-    Sound.play(name, { x: body.x, vol: vol * 0.9, k: Math.min(1, Math.abs(body.vx) / 250) });
+    Sound.play(name, { x: body.x, vol: vol * 0.9 * (Vivant?.hush(person) ?? 1), k: Math.min(1, Math.abs(body.vx) / 250) });
   }
 
   // Ce que j'entends depuis là où je suis : étouffé sous l'eau, la radio près des antennes.
@@ -2605,6 +2613,7 @@
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Traces?.back(ctx, world.mapId, world.me, now);
     if (world.map.depth) Traces?.drawSteps(ctx, world.mapId, now);
+    if (world.map.depth) Vivant?.back(ctx, now);
     drawDust(ctx, now);
     danceFloor(ctx, crowd, now);
 
@@ -2616,6 +2625,8 @@
     const peopleCtx = lit ? spare("people", area) : ctx;
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
+    Vivant?.begin();
+    const drawAlone = (target, person, x, y) => (Fete ? Fete.person(target, person, x, y, now) : Art.drawCharacter(target, person, x, y, now));
     // Les personnages, du fond vers l'avant (les plus bas devant).
     // Une carte en profondeur donne son ordre (map.peopleOrder), et repeint ses meubles entre deux joueurs (map.afterPerson).
     const list = world.map.peopleOrder?.(crowd) || crowd.sort((left, right) => left.body.y - right.body.y || (left.isMe ? 1 : 0) - (right.isMe ? 1 : 0));
@@ -2648,9 +2659,11 @@
         else Art.drawCharacter(target, person, x, y, now);
         Arrosoir?.drawHeld(target, person, x, y, now);
       });
+      Vivant?.over(peopleCtx, person, x, y, now, (target) => drawAlone(target, person, x, y));
       if (depth !== 1) peopleCtx.restore();
       world.map.afterPerson?.(peopleCtx, order);
     }
+    if (lit && !world.map.afterPerson && !world.map.lightPerson) Vivant?.tint(peopleCtx, area, ratio, Sky.state().light, list, spare);
     if (lit) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       copyArea(ctx, peopleCtx.canvas, area);
@@ -2658,6 +2671,7 @@
     }
     // Ce qui passe devant les personnages et bouge (surface de l'eau, feuillage…).
     world.map.animateFront?.(ctx, clock(), list);
+    Vivant?.reflections(ctx, list, clock(), drawAlone);
     // Ce qui les cache en bougeant (le train de la Gare) : effacé aussi du calque qui repasse devant les lumières.
     if (lit && world.map.hideFront) {
       peopleCtx.save();
@@ -2679,7 +2693,7 @@
     }
     if (lit) peopleCtx.restore();
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (!world.map.depth) Traces?.drawSteps(ctx, world.mapId, now);
+    if (!world.map.depth) { Traces?.drawSteps(ctx, world.mapId, now); Vivant?.back(ctx, now); }
     // Heure réelle : voile du soir et de la nuit sur le décor, puis le ciel derrière tout (pas en intérieur).
     if (Sky && !world.map.indoor) {
       const own = world.map.ownNight;
@@ -2728,6 +2742,7 @@
     Soirees?.front(ctx, world.mapId, world.map, clock(), list.map((person) => ({ x: person.body.x + person.offsetX, top: person.body.y + person.offsetY - Art.topOf(person) * (person.depthScale || 1) })), {
       say: (text, icon) => Chat.system([text], { icon }), flash, sound: (name, opt) => Sound?.play(name, opt),
     });
+    Vivant?.front(ctx, now);
     Traces?.top(ctx, world.mapId, world.me, now);
     doorHint(now);
     // Noms et bulles toujours lisibles, au-dessus du décor.
@@ -3250,6 +3265,15 @@
         button.addEventListener("click", () => { gesture(index); openMenu(null); });
         gestesMenu.append(button);
       });
+      if (Vivant) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.title = "Boule de neige (B)";
+        button.setAttribute("aria-label", "Boule de neige");
+        button.innerHTML = "<span>❄️</span><small>Boule</small>";
+        button.addEventListener("click", () => { Vivant.throwBall(); openMenu(null); });
+        gestesMenu.append(button);
+      }
       toggle.after(gestesToggle, gestesMenu);
       addMenu(gestesToggle, gestesMenu);
     }
@@ -4188,7 +4212,11 @@
     Fete?.build({ send, me: () => world.me });
     Noel?.build({ send, flash, me: () => world.me });
     Traces?.build({ flash, share: Maps.share, sound: (name) => Sound?.play(name, { x: world.me?.body.x }) });
-    Missions?.build({ flash, sound: (name) => Sound.play(name), mapId: () => world.mapId });
+    Vivant?.build({
+      flash, share: Maps.share, me: () => world.me, people, snowy: (person) => groundOf(person) === "snow",
+      sound: (name, x, vol = 1) => Sound?.play(name, { x, y: world.me?.body.y, vol }), dust: (person, x, now) => groundFx(person, x, "land", 0.8, now),
+    });
+    Missions?.build({ joy: () => Vivant?.joy(world.me), flash, sound: (name) => Sound.play(name), mapId: () => world.mapId });
     // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.
     Duels?.build({
       send, flash,

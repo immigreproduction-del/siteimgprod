@@ -2818,6 +2818,7 @@
     surfaces,
     climbs,
     waters: [SEA],
+    waterBed: BED,
     bar: BAR,
     // Le micro du phare émet Immigré FM : fort sur toute la falaise (dès le belvédère), à fond contre
     // le micro, faible le long du toboggan.

@@ -89,16 +89,7 @@
   }
 
   function ball(ctx, y, r) {
-    const shine = ctx.createRadialGradient(-r * 0.35, y - r * 0.4, r * 0.1, 0, y, r);
-    shine.addColorStop(0, "#ffffff");
-    shine.addColorStop(1, "#cfe0f7");
-    ctx.beginPath();
-    ctx.ellipse(0, y, r, r * 0.93, 0, 0, TAU);
-    ctx.fillStyle = shine;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#1f1226";
-    ctx.stroke();
+    window.WorldVivant?.snowball(ctx, 0, y, r);
   }
   function drawMan(ctx, now) {
     const n = size();

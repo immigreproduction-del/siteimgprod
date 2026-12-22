@@ -107,6 +107,7 @@
       quiet = false;
       if (data.state) take(data.state);
       else m.done = true;
+      options.joy?.();
       options.flash?.(`✅ Mission réussie : ${label}${data.credited ? ` · +${data.credited} KP` : ""}`, 5000);
       options.sound?.("jackpot");
       pulse();

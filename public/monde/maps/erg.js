@@ -3377,6 +3377,7 @@
 
   Maps.define({
     id: "erg",
+    lamps: NIGHT_LIGHTS.map(([x, y, r, ...rest]) => [x * K, y * K, r * K, ...rest]),
     name: "Le Grand Erg",
     art: { decor: "/assets/monde/erg/erg.webp?v=1" },
     spawn: { x: P(150), y: gy(P(150)) - 2 },

@@ -1680,6 +1680,7 @@
         break;
       default:
         eyeStyle();
+        if (anim?.rosy) cheeks(anim.rosy);
         if (m?.frown) { mouth("sad"); break; }
         if (m?.grin > .1) {
           cheeks(m.grin * .32);
@@ -2879,7 +2880,10 @@
 
   function drawLeaning(ctx, person, x, y, now) {
     const { focus, gazeX, mimic } = person.anim;
-    const move = danceMove(person, now) || mimic || (focus ? { rot: 0.027 * focus * gazeX } : idleMove(person, now));
+    const live = window.WorldVivant?.move(person, now);
+    const own = danceMove(person, now) || mimic || (focus ? { rot: 0.027 * focus * gazeX } : idleMove(person, now));
+    // vivant.js : le froid, la secousse, le dérapage… s'ajoutent à son mouvement.
+    const move = live && own ? { dx: (own.dx || 0) + live.dx, dy: (own.dy || 0) + live.dy, rot: (own.rot || 0) + live.rot, sx: (own.sx ?? 1) * live.sx, sy: (own.sy ?? 1) * live.sy } : live || own;
     if (move) {
       ctx.save();
       ctx.translate(x + (move.dx || 0), y + (move.dy || 0));

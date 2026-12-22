@@ -3919,6 +3919,8 @@
 
   Maps.define({
     id: "kafville",
+    // Les lampes du soir, pour éclairer aussi les persos (vivant.js), en px de carte.
+    lamps: NIGHT_LIGHTS.map(([x, y, r, ...rest]) => [x * K, y * K, r * K, ...rest]),
     name: "Accueil",
     // Le carnet (H) : ce qu'on peut faire ici.
     tips: [
@@ -3933,6 +3935,7 @@
     surfaces,
     climbs,
     waters: [WATER],
+    waterBed: POND,
     sky: SKY,
     exits: [
       { side: "left", to: "foret", spawn: { x: 1236, y: 524, d: -1 } },

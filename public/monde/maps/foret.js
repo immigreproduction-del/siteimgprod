@@ -1052,6 +1052,7 @@
     surfaces,
     climbs,
     waters: [STREAM],
+    waterBed: BROOK,
     exits: [
       { side: "left", to: "toits", spawn: { x: 1236, y: 531, d: -1 } },
       { side: "right", to: "kafville", spawn: { x: 44, y: 454, d: 1 } },

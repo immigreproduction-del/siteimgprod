@@ -2940,6 +2940,8 @@
 
   Maps.define({
     id: "gare",
+    // Les lampes du soir, pour éclairer aussi les persos (vivant.js), en px de carte.
+    lamps: NIGHT_LIGHTS.map(([x, y, r, ...rest]) => [x * K, y * K, r * K, ...rest]),
     trainDoor,
     name: "Gare Kafville",
     // Le carnet (H) : ce qu'on peut faire ici.
