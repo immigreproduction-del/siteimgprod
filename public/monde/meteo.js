@@ -67,6 +67,8 @@
     forme: Scene.forme, ouvert: (p) => etatDe(p).ouvert, abri: (p) => etatDe(p).abri, eau: () => sol.eau,
   });
   const Fx = window.WorldMeteoFx;
+  let essai = null;          // un aperçu en cours (apercu) : ni persos, ni effets du lieu où l'on est
+  const seule = () => !essai && SEULE.has(mapId);
   let cinema = false;        // l'image d'avant est passée par meteo-fx.js : ses gouttes remplacent les nôtres
 
   // ---------- À chaque image ----------
@@ -293,7 +295,7 @@
       if (box && i === 2) return;
       const n = c.liste.length * q * (box ? 0.35 : 1);
       ctx.globalAlpha = c.alpha * (0.55 + 0.45 * force);
-      ctx.lineWidth = c.large;
+      ctx.lineWidth = c.large * (essai?.gros || 1);
       ctx.beginPath();
       for (let j = 0; j < n; j += 1) {
         const o = c.liste[j];
@@ -337,7 +339,7 @@
         const y = y0 + mod(o.y * (h + 60) + coule * c.vite * o.v * (1 + 1.6 * fort), h + 60) - 30;
         const x = x0 + mod(o.x * (w + 80) + pousse * c.tire * o.v * (1 + fort) + Math.sin(coule * (0.5 + o.g) + o.g * 40) * (5 + 9 * o.g), w + 80) - 40;
         if (x < g - 20 || x > d + 20) continue;
-        const r = c.r * (0.7 + 0.6 * o.g) * (box ? 0.7 : 1);
+        const r = c.r * (0.7 + 0.6 * o.g) * (box ? 0.7 : 1) * (essai && i < 3 ? essai.gros * 0.8 : 1);
         ctx.drawImage(image, x - r, y - r, r * 2, r * 2);
       }
     });
@@ -690,11 +692,11 @@
 
   // Sur le décor et les persos seulement (source-atop) : le jour baisse, l'éclair éclaire.
   function veil(ctx) {
-    if (!dehors() || SEULE.has(mapId)) return;
+    if (!dehors() || seule()) return;
     const jour = window.WorldSky?.state?.().light ?? 1, { gris, chaud } = m.p;
     ctx.save();
     ctx.globalCompositeOperation = "source-atop";
-    Scene.ombres(ctx, m, jour, pousseNuage * 9000);
+    if (!essai) Scene.ombres(ctx, m, jour, pousseNuage * 9000);
     if (gris > 0.02) {
       ctx.fillStyle = m.p.neige > 0.2 ? `rgba(150, 168, 204, ${0.3 * gris})` : `rgba(44, 56, 92, ${(0.2 + 0.24 * jour) * gris})`;
       ctx.fillRect(0, 0, W, H);
@@ -778,7 +780,7 @@
   const mele = (a, b, k) => a.map((v, i) => lerp(v, b[i], clamp(k)));
   const BAS_CIEL = 560;
   function peintNuages(now, S) {
-    const attente = phone() ? 160 : options.lite?.() ? 100 : 33;
+    const attente = essai ? essai.attente : phone() ? 160 : options.lite?.() ? 100 : 33;
     if (ciel && now - cielA < attente && !(clair && !phone())) return;
     if (!gl && !glMort) demarreGL();
     if (!gl) return;
@@ -840,7 +842,7 @@
     ctx.save();
     ctx.globalCompositeOperation = "destination-over";
     // Celle qui tombe est dessinée devant, jusqu'à sa cible (meteo-scene.js).
-    if (clair && clair.loin < 4.5 && !Scene.tombe(clair) && clair.age < 0.5) {
+    if (clair && clair.loin < 4.5 && (essai || !Scene.tombe(clair)) && clair.age < 0.5) {
       const { tronc, branches } = traceDe(clair), k = Math.min(1, clair.force * (calme.matches ? 2 : 1.4)) * lerp(1, 0.6, clair.loin / 5);
       ctx.lineJoin = ctx.lineCap = "round";
       for (const [large, alpha, couleur] of [[2.6, 1, "#ffffff"], [7, 0.5, "#cfd9ff"], [17, 0.2, "#93a6ff"]]) {
@@ -851,7 +853,7 @@
       ctx.globalAlpha = 1;
     }
     if (p.tornade > 0.02) tornade(ctx, p.tornade);
-    if (!SEULE.has(mapId)) { Jeu.murLoin(ctx, t); Jeu.rideaux(ctx, m, S.light, pousseNuage * 6000); }
+    if (!essai && !seule()) { Jeu.murLoin(ctx, t); Jeu.rideaux(ctx, m, S.light, pousseNuage * 6000); }
     if (p.nuage > 0.03 || p.gris > 0.03) {
       peintNuages(now, S);
       if (ciel && gl) { ctx.imageSmoothingEnabled = true; ctx.drawImage(ciel, 0, 0, W, BAS_CIEL); }
@@ -869,7 +871,7 @@
     }
     const jour = S.light * (1 - p.gris);
     if (m.arc > 0.03 && jour > 0.2) arcEnCiel(ctx, m.arc * jour, S);
-    if (m.aurore > 0.05 && S.light < 0.12 && mapId !== "sommet") aurore(ctx, m.aurore * (1 - S.light * 8));
+    if (m.aurore > 0.05 && S.light < 0.12 && (essai || mapId !== "sommet")) aurore(ctx, m.aurore * (1 - S.light * 8));
     ctx.restore();
   }
 
@@ -928,7 +930,7 @@
   // ---------- Devant tout ----------
 
   function front(ctx, now) {
-    if (!dehors() || SEULE.has(mapId)) return;
+    if (!dehors() || seule()) return;
     const jour = window.WorldSky?.state?.().light ?? 1, { p } = m;
     ctx.save();
     brume(ctx, p.brume, jour);
@@ -936,12 +938,9 @@
     // La lumière de l'éclair passe aussi dans l'air.
     if (clair && clair.force > 0.05) { ctx.fillStyle = `rgba(214, 226, 255, ${0.07 * clair.force})`; ctx.fillRect(0, 0, W, H); }
     pluie(ctx, p.pluie, jour);
-    lesGouttes(ctx, now);
-    laGrele(ctx);
-    neige(ctx, DEJA_NEIGE.has(mapId) ? Math.max(0, p.neige - 0.35) * 1.5 : p.neige, jour);
-    Scene.front(ctx, t);
-    Jeu.front(ctx, t, m);
-    if (!cinema) objectif(ctx);
+    if (essai) grelePale(ctx, p.grele); else { lesGouttes(ctx, now); laGrele(ctx); }
+    neige(ctx, !essai && DEJA_NEIGE.has(mapId) ? Math.max(0, p.neige - 0.35) * 1.5 : p.neige, jour);
+    if (!essai) { Scene.front(ctx, t); Jeu.front(ctx, t, m); if (!cinema) objectif(ctx); }
     ctx.restore();
   }
 
@@ -1014,6 +1013,66 @@
     }
   }
 
+  // ---------- Un aperçu : un autre lieu, une autre heure (meteo-vignette.js) ----------
+
+  function grelePale(ctx, force) {
+    if (force < 0.05) return;
+    ctx.fillStyle = "#f4fbff";
+    ctx.beginPath();
+    for (const o of PLUIE[0].liste) {
+      if (o.rang > force * 0.7) continue;
+      const y = mod(o.y * 780 + coule * 900 * o.v, 780) - 40, x = mod(o.x * 1360 + y * m.souffle * 0.4, 1360) - 40, r = (2 + 2 * o.g) * essai.gros * 0.8;
+      ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
+    }
+    ctx.fill();
+  }
+
+  // Le décor est déjà sur la toile, le ciel vide. On prend un instant la place du lieu et de l'heure demandés, et on rend tout en sortant.
+  const etatsApercu = new WeakMap(), solsApercu = new Map();
+  function apercu(ctx, { id, heure, S, nuit, ombre, gros, attente }) {
+    const carte = window.WorldMaps?.[id];
+    if (!ACTIVE || !carte) return;
+    let e = etatsApercu.get(ctx.canvas);
+    if (!e) etatsApercu.set(ctx.canvas, (e = { coule: 50, pousse: 0, nuage: 3 + 40 * hache(id.length, id.charCodeAt(0)), vu: performance.now(), ciel: null, cielA: 0, id: "" }));
+    if (e.id !== id) { e.id = id; e.cielA = 0; }
+    const avant = [map, mapId, t, m, sol, clair, eclairs, coule, pousse, pousseNuage, ciel, cielA, sols, bourrelet, nappeSol];
+    const now = performance.now(), dt = Math.min(0.2, (now - e.vu) / 1000) * (calme.matches ? 0.45 : 1);
+    e.vu = now;
+    ctx.save();
+    try {
+      essai = { gros, attente };
+      map = carte; mapId = id; t = heure;
+      m = Climat.a(id, t); sol = Climat.sol(id, t);
+      eclairs = m.p.orage > 0.02 ? Climat.eclairs(id, t) : [];
+      lueur();
+      coule = e.coule += dt; pousse = e.pousse += dt * m.souffle; pousseNuage = e.nuage += dt * (0.006 + 0.03 * m.p.vent) * (m.souffle < 0 ? -1 : 1);
+      ({ ciel, cielA } = e);
+      ({ sols, bourrelet, nappeSol } = solsApercu.get(id) || { sols: null, bourrelet: null, nappeSol: null });
+      window.WorldSky.pour(S, () => {
+        if (!ombre && sol.neige > 0.06 && !MONTAGNE.has(id) && window.WorldFete?.season?.() !== "noel") tapis(ctx, lisse(0.05, 0.7, sol.neige));
+        window.WorldSky.veil(ctx, 0.35);
+        veil(ctx);
+        sky(ctx);
+        window.WorldSky.backdrop(ctx, t, carte.sky);
+        // Les fenêtres allumées, par-dessus le ciel : leur halo déborde.
+        const noir = lisse(0.55, 0.1, S.light);
+        if (nuit && noir > 0.02) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = noir * (1 - 0.5 * m.p.brume);
+          ctx.drawImage(nuit, 0, 0, W, H);
+          ctx.restore();
+        }
+        front(ctx, now);
+      });
+      solsApercu.set(id, { sols, bourrelet, nappeSol });
+      e.ciel = ciel; e.cielA = cielA;
+    } finally {
+      essai = null;
+      [map, mapId, t, m, sol, clair, eclairs, coule, pousse, pousseNuage, ciel, cielA, sols, bourrelet, nappeSol] = avant;
+      ctx.restore();
+    }
+  }
+
   // ---------- Pour les autres modules ----------
 
   // La météo est un plus : si elle se trompe, elle s'arrête et le jeu continue (une erreur ici figerait toute l'image).
@@ -1035,7 +1094,7 @@
     active: ACTIVE,
     build: (config) => { options = config; },
     ...Object.fromEntries(Object.entries({ tick, ground, veil, sky, person, front, windows, capture }).map(([nom, f]) => [nom, garde(f)])),
-    push,
+    push, apercu,
     // Il neige ici, assez pour blanchir les bonnets ; il fait froid (la buée, les frissons : vivant.js).
     neige: () => Boolean(m && map && !map.indoor && m.p.neige > 0.15),
     froid: () => Boolean(m && map && !map.indoor && m.temperature < 3),

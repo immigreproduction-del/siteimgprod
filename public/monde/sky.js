@@ -44,8 +44,12 @@
   }
 
   let cache = null;
+  let prete = null;
+  // Le ciel d'une autre heure (state(quand)), le temps de f : les aperçus du Kafmétéo.
+  function pour(ciel, f) { prete = ciel; try { return f(); } finally { prete = null; } }
   // quand (ms) : le ciel d'une autre heure (les prévisions du Kafmétéo) ; sans lui, celui de maintenant.
   function state(quand) {
+    if (prete && !quand) return prete;
     const moment = Date.now();
     if (!quand && cache && moment - cache.at < 1000) return cache;
     const date = new Date(quand || moment);
@@ -1227,5 +1231,5 @@
     return 1 - smooth(0, 0.9, age) * (1 - smooth(12, 13.3, age));
   }
 
-  window.WorldSky = { windowLight, state, veil, backdrop, meteor, star: drawStar, milkyWay, asleep, bustle, parisHour, deepNight };
+  window.WorldSky = { windowLight, state, pour, veil, backdrop, meteor, star: drawStar, milkyWay, asleep, bustle, parisHour, deepNight };
 })();

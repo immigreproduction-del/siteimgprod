@@ -41,7 +41,7 @@
   const TEMPS = {
     beau: temps("Grand beau", "☀️", "Le ciel se dégage.", { nuage: 0.12 }),
     nuages: temps("Quelques nuages", "⛅", "Des nuages passent.", { nuage: 0.46, gris: 0.04, vent: 0.26 }),
-    voile: temps("Ciel voilé", "🌤️", "Un voile glisse devant le soleil.", { nuage: 0.34, gris: 0.12, vent: 0.22, brume: 0.06 }),
+    voile: temps("Ciel voilé", "🌤️", "Un voile glisse dans le ciel.", { nuage: 0.34, gris: 0.12, vent: 0.22, brume: 0.06 }),
     couvert: temps("Ciel couvert", "☁️", "Le ciel se couvre.", { nuage: 0.9, gris: 0.42, vent: 0.3, brume: 0.05 }),
     bruine: temps("Bruine", "🌦️", "Une petite pluie fine.", { nuage: 0.84, gris: 0.4, pluie: 0.24, vent: 0.24, brume: 0.16 }),
     pluie: temps("Pluie", "🌧️", "La pluie arrive.", { nuage: 0.95, gris: 0.58, pluie: 0.62, vent: 0.38, brume: 0.12 }),
