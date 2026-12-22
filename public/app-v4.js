@@ -47,11 +47,17 @@
     view.style.top = `${top - bounds.top + (innerScroll() ? main.scrollTop : 0)}px`;
     view.style.height = `${Math.max(120, window.innerHeight - top)}px`;
   }
-  function land(view) {
+  function land(view, keepFilling = false) {
     view.classList.remove("v4-floating", "v4-over", "v4-under", "v4-parked");
     view.style.top = view.style.height = view.style.transform = view.style.opacity = "";
     if (view.inert) view.inert = false;
     parked.delete(view);
+    // Arrivée au doigt sur une page pas encore remplie : elle finit de se remplir sur place, sans tout dessiner d'un coup.
+    if (!keepFilling) {
+      waiting.get(view)?.forEach((block) => block.classList.remove("v4-wait"));
+      waiting.delete(view);
+    }
+    $$(".v4-near", view).forEach((block) => block.classList.remove("v4-near"));
   }
 
   // ---------- Pages voisines prêtes d'avance ----------
@@ -71,10 +77,44 @@
     float(view, Math.min(top, window.innerHeight) - saved);
     view.style.height = `${window.innerHeight + saved}px`;
   }
+  // Une page neuve d'un seul bloc coûte cher (premier dessin de tous ses textes). Elle se remplit donc bloc par bloc,
+  // de haut en bas, avec une pause entre chaque : un doigt qui se pose au milieu n'attend jamais longtemps.
+  const waiting = new Map();
+  function split(view) {
+    if (waiting.has(view)) return;
+    let blocks = [...view.children];
+    for (let depth = 0; depth < 3; depth += 1) {
+      blocks = blocks.flatMap((block) => (block.children.length > 1 && !block.matches(".app-post") && block.querySelectorAll("*").length > 40 ? [...block.children] : [block]));
+    }
+    // Les posts du fil attendent déjà d'être à l'écran pour se dessiner.
+    blocks.forEach((block) => { if (!block.matches(".app-post")) block.classList.add("v4-wait"); });
+    waiting.set(view, blocks);
+  }
+  function fill(view, budget = 4) {
+    const blocks = waiting.get(view);
+    if (!blocks) return false;
+    const started = performance.now();
+    while (blocks.length && performance.now() - started < budget) {
+      const block = blocks.shift();
+      if (block.matches(".app-post")) {
+        if (view.classList.contains("is-active")) { blocks.length = 0; break; }
+        const box = block.getBoundingClientRect();
+        if (box.bottom < 0) continue;
+        if (box.top > window.innerHeight) { blocks.length = 0; break; }
+        block.classList.add("v4-near");
+      } else block.classList.remove("v4-wait");
+      void view.scrollHeight;   // mis en page tout de suite, pour compter dans le temps de ce morceau
+    }
+    if (blocks.length) return true;
+    waiting.delete(view);
+    return false;
+  }
+
   function park(name) {
     const view = viewOf(name);
     const side = TABS.indexOf(name) > TABS.indexOf(document.body.dataset.appScreen) ? 1 : -1;
     if (!view || view.classList.contains("is-active")) return;
+    if (!parked.has(view)) split(view);
     pose(view, name);
     view.classList.add("v4-parked");
     view.style.opacity = "";
@@ -90,12 +130,15 @@
       const near = index < 0 ? [] : [TABS[index + 1], TABS[index - 1]].filter(Boolean);
       if (document.body.dataset.navDirection === "back" || root.dataset.appTransition === "back") near.reverse();   // on continue souvent dans le même sens
       for (const view of [...parked]) if (!near.includes(view.dataset.appScreen)) land(view);
+      let filling = null;
       const next = () => {
         if (touching || drag || finishRunning || document.hidden) return parkSoon();
+        if (filling && fill(filling)) { parkTimer = setTimeout(next, 24); return; }
         const name = near.shift();
         if (!name) return;
         park(name);
-        parkTimer = setTimeout(next, 80);   // une page à la fois, pour laisser l'écran respirer
+        filling = viewOf(name);
+        parkTimer = setTimeout(next, 40);   // une page à la fois, pour laisser l'écran respirer
       };
       next();
     }, delay);
@@ -128,7 +171,7 @@
     const entering = viewOf(to);
     savedScroll.set(from, scrollTop());
     finishRunning?.();
-    if (entering) land(entering);
+    if (entering) land(entering, skipNext && !savedScroll.get(to));
     parkSoon();
     if (skipNext) { skipNext = false; return null; }
     if (!leaving || !entering || leaving === entering || calm() || document.hidden) return null;
@@ -206,12 +249,18 @@
     finishRunning?.();
     clearTimeout(parkTimer);
     const width = window.innerWidth;
+    // Pas encore prête (geste dès l'ouverture) : elle se remplit pendant qu'elle arrive, sans figer le doigt.
+    if (kind !== "back" && !parked.has(other)) split(other);
     pose(other, target);
     if (kind === "back") { current.classList.add("v4-over"); other.classList.add("v4-under"); }
     current.classList.add("v4-entering");
     drag = { current, other, kind, target, width, side: kind === "next" ? 1 : -1, dx: 0, pill: kind === "back" ? null : pillPath(target) };
     snow()?.hold();
     dragMove(0);
+    const more = () => {
+      if (other.matches(".v4-floating, .is-active") ? fill(other, 3) : false) requestAnimationFrame(more);
+    };
+    if (waiting.has(other)) requestAnimationFrame(more);
     return true;
   }
   const snow = () => (noel() ? window.ImmigreNoel.snow : null);
@@ -283,7 +332,7 @@
       moves.forEach((move) => move.cancel());
       // Geste annulé : la voisine retourne à sa place, déjà prête pour le prochain.
       if (!commit && kind !== "back" && touchScreen) { other.classList.remove("v4-over", "v4-under"); park(target); }
-      else land(other);
+      else land(other, commit && !savedScroll.get(target));
       current.classList.remove("v4-entering", "v4-over");
       if (pill) setTimeout(() => { if (!drag) delete pill.pill.dataset.held; }, 60);
       parkSoon();
@@ -686,7 +735,7 @@
   function waitForHome() {
     const started = performance.now();
     const check = () => {
-      if (!document.body.classList.contains("app-v2-boot") || performance.now() - started > 2600) requestAnimationFrame(playIntro);
+      if (!document.body.classList.contains("app-v2-boot") || performance.now() - started > 2600) { requestAnimationFrame(playIntro); parkSoon(500); }
       else setTimeout(check, 60);
     };
     check();
@@ -752,12 +801,11 @@
     setTimeout(() => $(".v4w-go", sheet)?.focus({ preventScroll: true }), quiet ? 0 : 1300);
   }
 
-  window.ImmigreV4 = { prepare, welcome, drag: { start: dragStart, move: dragMove, end: dragEnd } };
+  window.ImmigreV4 = { prepare, welcome, busy: () => Boolean(touching || drag || finishRunning), drag: { start: dragStart, move: dragMove, end: dragEnd } };
 
   document.body.classList.toggle("v4-noel", noel());
   if (noel()) dressForChristmas();
   setTitle(document.body.dataset.appScreen || "home");
-  parkSoon(3500);
   setTimeout(() => syncHeader(document.body.dataset.appScreen || "home"), 0);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", waitForHome, { once: true });
   else waitForHome();

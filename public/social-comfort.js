@@ -14,12 +14,21 @@
     const recent = Object.fromEntries(Object.entries(values).filter(([, value]) => Date.now() - value.at < 86400000).sort((a, b) => b[1].at - a[1].at).slice(0, 50));
     try { sessionStorage.setItem(storageKey, JSON.stringify(recent)); } catch {}
   }
+  // Un fil contient des centaines de formulaires de réponse, presque jamais ouverts, et le navigateur les réexamine tous
+  // à chaque changement (plus d'une seconde sur un téléphone modeste). Leurs champs attendent donc dans un <template>.
+  function wake(form) {
+    const fields = form?.querySelector(":scope > template[data-fields]");
+    if (fields) fields.replaceWith(fields.content);
+    return form;
+  }
   function hydrate(root) {
     const values = drafts();
     root.querySelectorAll(forms).forEach(form => {
       if (form.dataset.draftHydrated) return;
       form.dataset.draftHydrated = "true";
-      const input = form.querySelector('[name="body"]'), draft = values[`${owner()}:${key(form)}`];
+      const draft = values[`${owner()}:${key(form)}`];
+      if (draft) wake(form);
+      const input = form.querySelector('[name="body"]');
       if (input && !input.value && draft && Date.now() - draft.at < 86400000) input.value = draft.text;
       if (input?.value) {
         if (form.dataset.parentCommentId) { form.hidden = false; form.classList.remove("is-hidden"); }
@@ -96,5 +105,5 @@
     if (cancel) { event.preventDefault(); event.stopPropagation(); const form = cancel.closest(forms); save(form); window.ImmigreVoice?.pauseComment(form); form.hidden = true; form.classList.add("is-hidden"); return; }
     const retry = event.target.closest?.("[data-comment-retry]"); if (retry) retry.closest(forms)?.requestSubmit();
   }, true);
-  window.ImmigreSocialComfort = { init, render, fold, text, status, clear, pending, hidePending, hydrate };
+  window.ImmigreSocialComfort = { init, render, fold, text, status, clear, pending, hidePending, hydrate, wake };
 })();

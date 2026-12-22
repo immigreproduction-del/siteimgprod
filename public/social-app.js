@@ -339,6 +339,8 @@
     return `<img class="app-video-preview-image" src="${escapeHtml(poster)}"${fallback && fallback !== poster ? ` data-app-video-poster-fallback="${escapeHtml(fallback)}"` : ""} data-app-video-poster alt="${escapeHtml(label)}" loading="lazy" decoding="async" />`;
   }
 
+  // Créer ce format coûte cher, et chaque post et chaque réponse en a besoin : un seul pour tous.
+  const dayMonth = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
   function shortDate(value) {
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return "maintenant";
@@ -346,7 +348,7 @@
     if (elapsed < 60_000) return "maintenant";
     if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)} min`;
     if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)} h`;
-    return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(date);
+    return dayMonth.format(date);
   }
 
   function formatText(text) {
@@ -1363,6 +1365,21 @@
     return changed;
   }
 
+  const FEED_FIRST = 4;
+  let feedComplete = false;
+  let feedRest = [];
+  let feedRestTimer = 0;
+  function fillFeed() {
+    clearTimeout(feedRestTimer);
+    if (!feedRest.length) return;
+    if (window.ImmigreV4?.busy?.()) { feedRestTimer = setTimeout(fillFeed, 150); return; }
+    const feed = $("#appFeed");
+    feed.insertAdjacentHTML("beforeend", feedRest.splice(0, 30).map(renderPost).join(""));
+    window.ImmigreSocialComfort.hydrate(feed);
+    if (feedRest.length) feedRestTimer = setTimeout(fillFeed, 200);
+    else feedComplete = true;
+  }
+
   function renderFeed() {
     const query = state.search.trim().toLocaleLowerCase();
     let posts = query
@@ -1373,6 +1390,12 @@
       ? `<div class="app-hashtag-banner"><span><small>Posts avec</small><strong>#${escapeHtml(state.hashtag)}</strong></span><button type="button" data-app-hashtag-clear aria-label="Retirer le filtre">×</button></div>`
       : "";
     renderQuickCompose();
+    // Tant que le fil n'a jamais été ouvert, seuls ses premiers posts sont construits. Les autres attendent qu'on l'ouvre,
+    // ou un long repos : l'ouverture de l'app et le premier glissement ne les paient plus.
+    clearTimeout(feedRestTimer);
+    if (state.screen === "feed") feedComplete = true;
+    feedRest = feedComplete || query || state.hashtag ? [] : posts.slice(FEED_FIRST);
+    if (feedRest.length) { posts = posts.slice(0, FEED_FIRST); feedRestTimer = setTimeout(fillFeed, 9000); }
     window.ImmigreSocialComfort.render($("#appFeed"), hashtagBanner + (posts.length
       ? posts.map(renderPost).join("")
       : `<div class="app-empty"><strong>${query || state.hashtag ? "Aucun résultat." : "Le fil est encore silencieux."}</strong><span>${state.hashtag ? "Aucun post récent avec ce hashtag." : "Publie quelque chose pour lancer la conversation."}</span></div>`));
@@ -1490,7 +1513,7 @@
         <details class="app-comments">
           <summary>Réponses${comments.length ? ` · ${comments.length}` : ""}</summary>
           <div class="app-comment-list">${commentsMarkup}</div>
-          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><input name="body" maxlength="500" placeholder="Répondre..." /><div class="app-comment-mention-menu" hidden></div><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="button" class="comment-voice-button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><button type="submit" aria-label="Envoyer">➤</button></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
+          ${state.user ? `<form class="app-comment-form" data-post-id="${escapeHtml(post.id)}"><template data-fields><input name="body" maxlength="500" placeholder="Répondre..." /><div class="app-comment-mention-menu" hidden></div><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="button" class="comment-voice-button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><button type="submit" aria-label="Envoyer">➤</button></template></form>` : `<button class="app-login-link" type="button" data-open-auth="login">Konnecte-toi pour répondre</button>`}
           <p class="app-typing" data-app-typing-post="${escapeHtml(post.id)}" hidden></p>
         </details>
       </article>`;
@@ -1601,10 +1624,10 @@
       ? `<div class="app-comment-owner-tools"><button type="button" data-app-edit-comment="${escapeHtml(comment.id)}">Modifier</button><button type="button" data-app-delete-comment="${escapeHtml(comment.id)}">Supprimer</button></div>`
       : "";
     const editForm = state.user?.id === comment.userId
-      ? `<form class="app-comment-edit-form" data-comment-id="${escapeHtml(comment.id)}" hidden><input name="body" maxlength="500" value="${escapeHtml(comment.body)}" required /><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><button type="submit">Enregistrer</button><button type="button" data-app-cancel-edit>Annuler</button></form>`
+      ? `<form class="app-comment-edit-form" data-comment-id="${escapeHtml(comment.id)}" hidden><template data-fields><input name="body" maxlength="500" value="${escapeHtml(comment.body)}" required /><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><button type="submit">Enregistrer</button><button type="button" data-app-cancel-edit>Annuler</button></template></form>`
       : "";
     const reactionMarkup = `<div class="app-comment-reactions"><button type="button" class="app-comment-reaction${comment.reaction === "keur" ? " is-active" : ""}" data-action="toggle-comment-reaction" data-comment-id="${escapeHtml(comment.id)}" data-reaction="keur" aria-label="Réagir keur keur"><img src="/assets/daily-vote/keur-keur.png" alt="" />${comment.reactionKeurCount ? `<b>${escapeHtml(comment.reactionKeurCount)}</b>` : ""}</button><button type="button" class="app-comment-reaction${comment.reaction === "ouinouin" ? " is-active" : ""}" data-action="toggle-comment-reaction" data-comment-id="${escapeHtml(comment.id)}" data-reaction="ouinouin" aria-label="Réagir ouin ouin"><img src="/assets/daily-vote/ouin-ouin.jpg" alt="" />${comment.reactionOuinouinCount ? `<b>${escapeHtml(comment.reactionOuinouinCount)}</b>` : ""}</button></div>`;
-    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${frameAvatarMarkup(comment, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div>${comment.body ? `<div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>` : ""}${renderCommentMedia(comment)}${renderCommentYoutube(comment)}${reactionMarkup}<div class="app-comment-tools">${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button></div>${editForm}<form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><div class="social-reply-target"><span>Tu réponds à @${escapeHtml(comment.username)}</span><button type="button" data-cancel-comment-reply aria-label="Annuler la réponse ciblée">×</button></div><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." /><div class="app-comment-mention-menu" hidden></div><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="button" class="comment-voice-button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><button type="submit" aria-label="Envoyer la réponse">➤</button></form></div></div>`;
+    return `<div class="app-comment" data-app-comment-id="${escapeHtml(comment.id)}" style="--comment-depth:${Math.min(depth, 4)}"><button type="button" class="app-avatar-button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}" aria-label="Ouvrir le profil de ${escapeHtml(comment.username)}">${frameAvatarMarkup(comment, comment.username)}</button><div><div class="app-comment-head"><button type="button" data-app-profile-id="${escapeHtml(comment.userId)}" data-app-profile-username="${escapeHtml(comment.username)}"><strong>${escapeHtml(comment.displayName)}</strong></button><small>@${escapeHtml(comment.username)} · ${escapeHtml(shortDate(comment.createdAt))}</small></div>${comment.body ? `<div class="app-comment-body" data-app-comment-body>${formatText(comment.body)}</div>` : ""}${renderCommentMedia(comment)}${renderCommentYoutube(comment)}${reactionMarkup}<div class="app-comment-tools">${ownerTools}<button type="button" class="app-comment-reply" data-app-reply-comment="${escapeHtml(comment.id)}">Répondre</button></div>${editForm}<form class="app-comment-form app-comment-reply-form" data-post-id="${escapeHtml(postId)}" data-parent-comment-id="${escapeHtml(comment.id)}" hidden><template data-fields><div class="social-reply-target"><span>Tu réponds à @${escapeHtml(comment.username)}</span><button type="button" data-cancel-comment-reply aria-label="Annuler la réponse ciblée">×</button></div><input name="body" maxlength="500" placeholder="Répondre à @${escapeHtml(comment.username)}..." /><div class="app-comment-mention-menu" hidden></div><button type="button" class="app-emote-open" data-app-emote-open aria-label="Ajouter une emote" title="Emotes">☺</button><label class="app-comment-media-picker" aria-label="Ajouter une image, un GIF ou une vidéo"><span aria-hidden="true">🖼️</span><input type="file" data-app-comment-media accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" /></label><span class="app-comment-media-preview" hidden></span><span class="app-comment-youtube-preview" hidden></span><button type="button" class="comment-voice-button" data-comment-voice aria-label="Enregistrer une réponse vocale" aria-expanded="false">🎙</button><button type="submit" aria-label="Envoyer la réponse">➤</button></template></form></div></div>`;
   }
 
   function pollResults(poll) {
@@ -2840,6 +2863,7 @@
       return;
     }
     if (initialized && previousView) state.viewScroll[previousView] = appScrollTop();
+    if (view === "feed" && feedRest.length) { clearTimeout(feedRestTimer); feedRestTimer = setTimeout(fillFeed, 350); }
     if (previousView === "feed" && view !== "feed") {
       $$("#appFeed video, #appFeed audio").forEach((media) => media.pause());
     }
@@ -3112,6 +3136,9 @@
 
   function bindEvents() {
     window.ImmigreSocialComfort.init({ owner: () => state.user?.id });
+    document.addEventListener("toggle", (event) => {
+      if (event.target.open && event.target.matches?.("details.app-comments")) window.ImmigreSocialComfort.wake($(":scope > .app-comment-form", event.target));
+    }, true);
     window.ImmigreVoice?.comments({
       selector: ".app-comment-form", owner: () => state.user?.id,
       media: form => commentMediaByForm.get(form),
@@ -3350,6 +3377,7 @@
         if (!state.user) return openAuth("login");
         const form = replyButton.closest(".app-comment")?.querySelector(".app-comment-reply-form");
         if (form) {
+          window.ImmigreSocialComfort.wake(form);
           form.hidden = !form.hidden;
           if (!form.hidden) $("input", form)?.focus();
         }
@@ -3365,7 +3393,7 @@
       if (editButton) {
         const comment = editButton.closest(".app-comment");
         const body = $("[data-app-comment-body]", comment);
-        const form = $(".app-comment-edit-form", comment);
+        const form = window.ImmigreSocialComfort.wake($(".app-comment-edit-form", comment));
         if (body && form) {
           body.hidden = true;
           form.hidden = false;
