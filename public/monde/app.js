@@ -20,6 +20,8 @@
   // Les habitants qui vivent leur journée d'un lieu à l'autre (habitants.js), et les événements rares (evenements.js).
   const Habitants = window.WorldHabitants;
   const Events = window.WorldEvenements;
+  const Soirees = window.WorldSoirees;
+  const Traces = window.WorldTraces;
   const Amis = window.WorldAmis;
   const Plan = window.WorldPlan;
   const Fete = window.WorldFete;
@@ -609,6 +611,7 @@
         }
         Chat.reset(message.history || [], (id) => colorOf(world.people.get(id)));
         world.map.shared?.(message.props || {}, clock());
+        Traces?.shared(message.props || {});
         // Les musiques du lieu (disques, fête, carillon) partent maintenant, sur la bonne heure et le bon disque.
         Sound?.placeReady?.();
         Arrosoir?.receive(message.tree, true);
@@ -866,6 +869,10 @@
       case "prop": {
         if (message.o === "sac-offre") {
           window.WorldTrades?.receive(message.id, message.s);
+          break;
+        }
+        if (message.o === Traces?.NAME) {
+          Traces.receive(message.s);
           break;
         }
         if (typeof message.o === "string" && message.s && typeof message.s === "object" && Number.isFinite(message.at)) world.map.onShare?.(message.o, message.s, message.at / 1000, world.people.get(message.id) || null, clock());
@@ -1681,6 +1688,10 @@
       groundFx(person, x, "jump", 0.75, now);
     }
     was.jumped = body.jumped;
+    // Des pas dans la neige : la terre enneigée (on s'y enfonce) et la montagne, pas les planches ni les marches.
+    if (grounded && Math.abs(body.vx) > 20 && !body.gear && !body.ground.stairs && (body.ground.sink || SNOW_MAPS.has(world.mapId)) && groundOf(person) === "snow") {
+      Traces?.walk(person, world.mapId, person.depthScale || 1, now);
+    }
     if (grounded) {
       const speed = Math.abs(body.vx);
       // Démarrage franc, ou demi-tour : le pied pousse.
@@ -2592,6 +2603,8 @@
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
+    Traces?.back(ctx, world.mapId, world.me, now);
+    if (world.map.depth) Traces?.drawSteps(ctx, world.mapId, now);
     drawDust(ctx, now);
     danceFloor(ctx, crowd, now);
 
@@ -2666,6 +2679,7 @@
     }
     if (lit) peopleCtx.restore();
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (!world.map.depth) Traces?.drawSteps(ctx, world.mapId, now);
     // Heure réelle : voile du soir et de la nuit sur le décor, puis le ciel derrière tout (pas en intérieur).
     if (Sky && !world.map.indoor) {
       const own = world.map.ownNight;
@@ -2705,11 +2719,16 @@
         ctx.closePath();
         ctx.clip("evenodd");
       }
+      Soirees?.sky(ctx, world.map, clock());
       Events?.sky(ctx, world.mapId, world.map, clock());
       Sky.backdrop(ctx, clock(), world.map.sky);
       if (hole) ctx.restore();
     }
     Events?.front(ctx, world.mapId, world.map, clock(), (text, icon) => { if (world.fade > 0.5) Chat.system([text], { icon }); });
+    Soirees?.front(ctx, world.mapId, world.map, clock(), list.map((person) => ({ x: person.body.x + person.offsetX, top: person.body.y + person.offsetY - Art.topOf(person) * (person.depthScale || 1) })), {
+      say: (text, icon) => Chat.system([text], { icon }), flash, sound: (name, opt) => Sound?.play(name, opt),
+    });
+    Traces?.top(ctx, world.mapId, world.me, now);
     doorHint(now);
     // Noms et bulles toujours lisibles, au-dessus du décor.
     for (const person of list) {
@@ -4168,6 +4187,7 @@
     });
     Fete?.build({ send, me: () => world.me });
     Noel?.build({ send, flash, me: () => world.me });
+    Traces?.build({ flash, share: Maps.share, sound: (name) => Sound?.play(name, { x: world.me?.body.x }) });
     Missions?.build({ flash, sound: (name) => Sound.play(name), mapId: () => world.mapId });
     // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.
     Duels?.build({

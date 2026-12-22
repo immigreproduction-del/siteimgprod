@@ -1312,6 +1312,14 @@
     render();
   }
 
+  // Le sac gardé a changé sans nous (un échange fait sur un autre appareil, compte.js) : on le relit.
+  function reload() {
+    if (!state.ready) return;
+    const who = state.id;
+    state.ready = false;
+    start(who);
+  }
+
   // De la place pour ce produit ? Renvoie le motif du refus, ou "".
   let reserved = null;
   function checkTransfer(out, incoming) {
@@ -1338,6 +1346,7 @@
     if (held.incoming) state.items[held.incoming] = count(held.incoming) + 1;
     save();
     try { localStorage.setItem("monde-sac-rev-" + state.id, receipt); } catch {}
+    window.WorldCompte?.traded(held.out, held.incoming);
     render();
     window.WorldCompte?.push();
   }
@@ -1703,5 +1712,5 @@
     Hud()?.on?.("change", () => { if (shelfOpen()) renderShelf(); });
   }
 
-  window.WorldInventory = { build, start, buy, give, use, count, total, icon, checkTransfer, reserve, settle, discard, openShelf, closeShelf, openBag, isOpen: () => bagOpen() || shelfOpen(), seconds, products: PRODUCTS, shelves: SHELVES };
+  window.WorldInventory = { build, start, reload, buy, give, use, count, total, icon, checkTransfer, reserve, settle, discard, openShelf, closeShelf, openBag, isOpen: () => bagOpen() || shelfOpen(), seconds, products: PRODUCTS, shelves: SHELVES };
 })();

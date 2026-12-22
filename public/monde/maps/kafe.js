@@ -2396,7 +2396,7 @@
       case "bar":
         if (t - (talked.get("bar") ?? -9) > 5) {
           talked.set("bar", t);
-          npcSay("barista", pick(["J'arrive.", "Qu'est-ce que je te sers ?", "Un cappuccino ?", "Oui ?"], seed), t);
+          npcSay("barista", (person.isMe && window.WorldFamilier?.greet("barista")) || pick(["J'arrive.", "Qu'est-ce que je te sers ?", "Un cappuccino ?", "Oui ?"], seed), t);
         }
         return;
       case "case":
@@ -2420,7 +2420,7 @@
       default:
         if (t - (talked.get(spot.id) ?? -9) < 4) return;
         talked.set(spot.id, t);
-        npcSay(spot.id, pick(LINES[spot.id], seed), t);
+        npcSay(spot.id, (person.isMe && window.WorldFamilier?.greet(`kafe-${spot.id}`)) || pick(LINES[spot.id], seed), t);
         if (spot.id === "dev" && hash(seed) % 3 === 0) fx.bug = t;
     }
   }

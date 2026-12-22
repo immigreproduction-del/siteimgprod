@@ -540,7 +540,7 @@ kbd { display: inline-block; min-width: 24px; margin: 0 2px; padding: 1px 6px; b
 .monde-panel-foot .monde-button { flex: none; height: 32px; padding: 0 13px; font-size: 12px; }
 
 /* Le plan : la grande rue en miniatures collées, le Plateau au-dessus, les intérieurs en dessous */
-.monde-plan { position: absolute; top: 50%; left: 50%; z-index: 5; width: min(760px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 18px 20px 16px; overflow: auto; transform: translate(-50%, -50%); animation: monde-pop .22s ease-out; }
+.monde-plan { position: absolute; top: 50%; left: 50%; z-index: 8; width: min(980px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 18px 20px 16px; overflow: auto; transform: translate(-50%, -50%); animation: monde-pop .22s ease-out; }
 .monde-plan h2 { margin: 0 40px 2px 0; }
 .monde-plan-sum { margin: 0 40px 14px 0; color: var(--muted); font-size: 13px; font-weight: 600; }
 .monde-plan-row { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
@@ -737,6 +737,10 @@ html:not(.kafapp):not(.is-phone) .monde-bottom.is-quiet .monde-chat:not(:hover):
   .monde-plan-faces { top: 3px; right: 3px; }
   .monde-plan-face { width: 18px; height: 18px; font-size: 9px; }
   .monde-whisper { max-width: 40%; padding-left: 8px; font-size: 12px; }
+}
+/* Fenêtre moyenne : la rue en deux rangées, sinon les noms des douze lieux sont coupés. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .monde-plan-row.is-street, .monde-plan-row.is-above { grid-template-columns: repeat(min(var(--n, 6), 6), minmax(0, 1fr)); }
 }
 /* ---------- Manette tactile ----------
    Seulement sur les écrans tactiles sans souris (html.is-touch, posé par mobile.js). Sur téléphone debout, une

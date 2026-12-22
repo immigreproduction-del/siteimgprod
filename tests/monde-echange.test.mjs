@@ -10,6 +10,7 @@ test("Le sac ne transfère que les produits acceptés, une seule fois", async t 
   const sql = new DatabaseSync(":memory:");
   t.after(() => sql.close());
   sql.exec(`CREATE TABLE community_users (id TEXT PRIMARY KEY, username TEXT);
+    CREATE TABLE community_kafpoints_purchases (id TEXT, user_id TEXT, item_id TEXT);
     CREATE TABLE community_sessions (token_hash TEXT, user_id TEXT, expires_at INTEGER)`);
   const db = {
     prepare(query) {
@@ -89,4 +90,17 @@ test("Le sac ne transfère que les produits acceptés, une seule fois", async t 
   assert.equal((await act("bob", "accept", await offer("cola"))).state, "done");
   assert.deepEqual(await bag("bob"), { ...full, pomme: 6, cola: 4 });
   assert.deepEqual(await bag("alice"), { cola: 2 });
+
+  // Un sac inventé : six produits sans preuve d'achat par jour, pas un de plus ; ce qui est payé passe toujours.
+  const give = async item => {
+    const made = await call("eve", trade, { action: "offer", to: "bob", item });
+    if (made.status !== 200) return made.status;
+    return (await act("bob", "accept", made.id)).state;
+  };
+  await store("bob", {}, (await call("bob", save)).data["monde-sac-rev-bob"]);
+  await store("eve", { pizza: 4, tarte: 4 });
+  for (const item of ["pizza", "pizza", "pizza", "tarte", "tarte", "tarte"]) assert.equal(await give(item), "done");
+  assert.equal(await give("pizza"), 409);
+  sql.prepare("INSERT INTO community_kafpoints_purchases VALUES ('1', 'eve', 'supermarche:pizza:1')").run();
+  assert.equal(await give("pizza"), "done");
 });

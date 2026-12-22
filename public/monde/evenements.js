@@ -22,12 +22,12 @@
   const night = (h) => h >= 21.5 || h < 5.5;
 
   // where : "dehors" (carte sans toit), "dedans", "partout" ; when(h) : à quelle heure ; maps : seulement là ;
-  // len : sa durée (s) ; sky : dessiné dans le ciel, derrière le décor ; text : la ligne du tchat.
+  // winter: false : pas quand la neige est là (Noël) ; len : sa durée (s) ; sky : dessiné dans le ciel, derrière le décor ; text : la ligne du tchat.
   const EVENTS = {
     filantes: { where: "dehors", when: night, len: 45, weight: 3, sky: true, icon: "🌠", text: "Des étoiles filantes traversent le ciel…" },
     pluie: { where: "dehors", maps: ["kafville"], when: night, len: 50, weight: 6, icon: "✨", text: "Une pluie d'étoiles tombe sur l'Accueil !" },
-    papillons: { where: "dehors", when: (h) => h >= 9 && h < 19, len: 45, weight: 3, icon: "🦋", text: "Une nuée de papillons passe par là." },
-    lucioles: { where: "dehors", when: (h) => h >= 19 && h < 23.5, len: 50, weight: 3, icon: "✨", text: "Des lucioles s'allument." },
+    papillons: { where: "dehors", winter: false, when: (h) => h >= 9 && h < 19, len: 45, weight: 3, icon: "🦋", text: "Une nuée de papillons passe par là." },
+    lucioles: { where: "dehors", winter: false, when: (h) => h >= 19 && h < 23.5, len: 50, weight: 3, icon: "✨", text: "Des lucioles s'allument." },
     bulles: { where: "partout", when: (h) => h >= 8 && h < 22, len: 35, weight: 2, icon: "🫧", text: "Des bulles de savon s'envolent… d'où ?" },
     kafky: { where: "partout", when: () => true, len: 22, weight: 1, icon: "🐷", text: "Il pleut des Kafky !" },
     panne: { where: "dedans", when: (h) => h >= 18 || h < 6, len: 18, weight: 2, icon: "💡", text: "Une panne de courant…" },
@@ -66,7 +66,7 @@
     return null;
   }
   let started;
-  const okHere = (def, mapId, map) => (!def.flat || !map.depth) && (!def.maps || def.maps.includes(mapId)) && (def.where === "partout" || (def.where === "dedans") === Boolean(map.indoor)) && !map.still && !map.drawsPeople;
+  const okHere = (def, mapId, map) => (def.winter !== false || window.WorldFete?.season?.() !== "noel") && (!def.flat || !map.depth) && (!def.maps || def.maps.includes(mapId)) && (def.where === "partout" || (def.where === "dedans") === Boolean(map.indoor)) && !map.still && !map.drawsPeople;
 
   // La force de l'événement : il monte, tient, et s'éteint.
   const envelope = (age, len) => clamp(Math.min(age / 2.5, (len - age) / 3), 0, 1);

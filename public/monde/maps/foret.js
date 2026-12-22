@@ -982,7 +982,8 @@
       }
       ctx.restore();
     }
-    fireflies(ctx, t, dt, 0.35 + 0.65 * smooth(0.1, 0.7, dark));
+    // Pas de lucioles sous la neige.
+    if (!wantNoel()) fireflies(ctx, t, dt, 0.35 + 0.65 * smooth(0.1, 0.7, dark));
   }
 
   // Lucioles : flottent près de chez elles, viennent tourner autour de qui passe, et dansent en rond

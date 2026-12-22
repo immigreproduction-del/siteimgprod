@@ -573,7 +573,7 @@
         if (person.isMe && askTune(t)) return;
         sfx("thunk", 240, 700, 0.3);
         if (person.isMe && asks === 3) say("pianiste", 262, 610, "Encore une, et je m'en vais.", t, { dur: 2.4 });
-        else say("pianiste", 262, 610, woken ? "Mmh… Quoi ? Oui. Un air." : pick(window.WorldMaps.noel(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], ["Un chant de Noël ? Comme tu veux.", "Je ne prends pas les demandes. Sauf à Noël.", "Douce nuit ? Je la connais presque.", "Ne tire pas sur le pianiste. C'est Noël."]), person, t), t, { dur: 2.4 });
+        else say("pianiste", 262, 610, woken ? "Mmh… Quoi ? Oui. Un air." : (person.isMe && window.WorldFamilier?.greet("pianiste")) || pick(window.WorldMaps.noel(["Un autre ? Comme tu veux.", "Je ne prends pas les demandes. Sauf toi.", "Celle-là, je la connais presque.", "Ne tire pas sur le pianiste."], ["Un chant de Noël ? Comme tu veux.", "Je ne prends pas les demandes. Sauf à Noël.", "Douce nuit ? Je la connais presque.", "Ne tire pas sur le pianiste. C'est Noël."]), person, t), t, { dur: 2.4 });
         return;
       }
       case "horloge": {

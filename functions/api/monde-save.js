@@ -5,7 +5,7 @@ import { authenticatedCommunityUser, rateLimit, readLimitedJson, sameOriginError
 // GET la rend, POST la remplace si elle est plus récente. Un simple bloc par compte : rien ne s'y paie, les
 // achats passent toujours par /api/monde.
 const MAX_BYTES = 24 * 1024;
-const KEEP = /^(monde-look|monde-look-auto|monde-place|monde-besoins-[^\s]{1,100}|monde-sac-[^\s]{1,100}|kafmonde-(bonbons|chocolats)-\d{4})$/;
+const KEEP = /^(monde-look|monde-look-auto|monde-place|monde-besoins-[^\s]{1,100}|monde-sac-[^\s]{1,100}|kafmonde-(bonbons|chocolats)-\d{4}|kafmonde-missions:[^\s]{1,200})$/;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });

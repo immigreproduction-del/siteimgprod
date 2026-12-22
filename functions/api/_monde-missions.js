@@ -141,6 +141,13 @@ function catalog(day) {
   if (month === 12 || (month === 1 && date <= 6)) {
     add({ id: "noel-1", family: "games", kind: "present", tier: 1, goal: 1, label: "Ouvre un paquet sous un Kafsapin", hint: "↓ devant un sapin. Croise les doigts." });
     add({ id: "noel-3", family: "games", kind: "present", tier: 2, goal: 3, label: "Ouvre 3 paquets sous les Kafsapins", hint: "Un par lieu, si tu veux tout voir." });
+    // Depuis le 24 décembre 2026 : ajoutées un jour déjà commencé, elles auraient changé le tirage en cours.
+    if (day >= "2026-12-24") {
+      if (month === 12) add({ id: "noel-voeux", family: "social", kind: "word", words: ["joyeux noel"], tier: 1, goal: 1, label: "Souhaite un joyeux Noël dans le tchat", hint: "Même à ceux qui ont été ouin ouin." });
+      add({ id: "noel-tchin", family: "social", kind: "tchin", map: "chalet", tier: 3, goal: 1, label: "Trinque au Chalet", hint: "Un verre en main, quelqu'un en face, le feu derrière." });
+      add({ id: "noel-4", family: "games", kind: "present", tier: 3, goal: 4, label: "Ouvre les 4 cadeaux du jour", hint: "L'Accueil, le Kafé, le Chalet, le Saloon. Bonne route." });
+      if ((month === 12 && date === 31) || month === 1) add({ id: "nouvel-an", family: "social", kind: "word", words: ["bonne annee"], tier: 1, goal: 1, label: "Souhaite la bonne année dans le tchat", hint: "Elle ne peut pas être pire. Si ?" });
+    }
   }
   if ((month === 10 && date >= 20) || (month === 11 && date <= 2)) {
     add({ id: "halloween-1", family: "games", kind: "trick", tier: 1, goal: 1, label: "Bonbon ou sort devant une citrouille", hint: "↓ devant une citrouille. Ose." });

@@ -80,6 +80,12 @@
       you.textContent = count > 1 ? `Tu es ici · ${count}` : "Tu es ici";
       item.append(you);
     }
+    if (window.WorldSoirees?.map === id && window.WorldSoirees.party(Date.now() / 1000)) {
+      const party = document.createElement("span");
+      party.className = "monde-plan-live";
+      party.textContent = "Soirée";
+      item.append(party);
+    }
     return item;
   }
 

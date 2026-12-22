@@ -33,6 +33,10 @@
 
   const keyOf = () => `kafmonde-missions:${state.day}:${state.missions.map((m) => m.id).join(",")}`;
   function restore() {
+    // Les jours passés ne servent plus : la sauvegarde du compte (compte.js) ne les emporte pas.
+    try {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("kafmonde-missions:") && key !== keyOf()) localStorage.removeItem(key);
+    } catch {}
     try {
       const saved = JSON.parse(localStorage.getItem(keyOf()) || "null");
       state.local = saved && typeof saved.p === "object" ? { p: saved.p, maps: Array.isArray(saved.maps) ? saved.maps : [] } : { p: {}, maps: [] };
@@ -161,7 +165,12 @@
     const kind = { say: "say", emo: "emo", ges: "ges", tchin: "tchin", soda: "soda" }[message.t]
       || (message.t === "sort" && Number(message.k) < 8 ? "trick" : "");
     if (!kind) return;
-    for (const m of open()) if (m.kind === kind) bump(m, 1);
+    for (const m of open()) if (m.kind === kind && (!m.map || m.map === options.mapId?.())) bump(m, 1);
+    // Un mot à dire dans le tchat (« Joyeux Noël ») : sans les accents ni les majuscules.
+    if (kind === "say") {
+      const text = String(message.text || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+      for (const m of open()) if (m.kind === "word" && m.words?.some((word) => text.includes(word))) bump(m, 1);
+    }
   }
 
   // Un paquet du sapin accepté par le serveur (noel.js) : pas à l'envoi, il peut être refusé.
