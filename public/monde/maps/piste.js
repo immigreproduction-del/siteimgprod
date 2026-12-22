@@ -1218,13 +1218,14 @@
 
   // ---------- La météo (la même pour tous) ----------
 
-  // Toutes les 5 minutes, sur l'horloge commune : grand beau, neige, tempête ou brouillard, avec 45 s de fondu.
+  // Le climat du Kafmonde (climat.js) ; sans lui, toutes les 5 minutes : grand beau, neige, tempête ou brouillard, avec 45 s de fondu.
   const WEATHER_SLOT = 300;
   function weatherKind(n) {
     const r = frac(n * 0.618 + 0.17);
     return r < 0.3 ? "clear" : r < 0.64 ? "snow" : r < 0.8 ? "storm" : "fog";
   }
   function weatherAt(t) {
+    if (window.WorldClimat) return window.WorldClimat.parts("piste", t);
     const n = Math.floor(t / WEATHER_SLOT);
     const k = smooth(0, 45, t - n * WEATHER_SLOT);
     const w = { clear: 0, snow: 0, storm: 0, fog: 0 };

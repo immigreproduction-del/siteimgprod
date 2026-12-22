@@ -1,7 +1,7 @@
 import { linkedAvatarUrl } from "./_avatars.js";
 import { adminRequestIdentity, rateLimit, readLimitedJson, sameOriginError } from "./_security.js";
 import { dailyMissionCatalog, dailyMissionsForDate, ensureKafpointsSchema, grantKafmillionPersonalBonus, kafDay, kafDayStart } from "./_kafpoints.js";
-import { adminGameSettings, adminMissionControl, ensureAdminControlSchema, MONDE_SEASON_CACHE, MONDE_SEASONS, mondeSeason, parseAdminDetails } from "./_admin-control.js";
+import { adminGameSettings, adminMissionControl, ensureAdminControlSchema, MONDE_METEOS, MONDE_REGIONS, MONDE_SEASON_CACHE, MONDE_SEASONS, mondeMeteo, mondeSeason, parseAdminDetails } from "./_admin-control.js";
 import { cloudinaryProviders, destroyCloudinaryAsset } from "./_cloudinary.js";
 import { fcmConfigured, pushConfigured, sendPushToUser } from "./push.js";
 import { seasonConfig } from "./_experience.js";
@@ -343,7 +343,7 @@ async function dashboard(db, env, search = "") {
     activityTrend(db),
   ]);
   const kapsules = await safeFirst(db, "SELECT COUNT(*) AS count FROM community_kapsules WHERE expires_at > ?", [new Date().toISOString()]);
-  const [users, activeUsers, posts, listens, games, kafpoints, pushDevices, operations, audits, settings, missionControl, members, personalQvgdkGrants, season] = await Promise.all([
+  const [users, activeUsers, posts, listens, games, kafpoints, pushDevices, operations, audits, settings, missionControl, members, personalQvgdkGrants, season, meteo] = await Promise.all([
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_users"),
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_users WHERE last_seen_at >= ?", [activeSince]),
     safeFirst(db, "SELECT COUNT(*) AS count FROM community_posts WHERE created_at >= ?", [dayStart]),
@@ -360,6 +360,7 @@ async function dashboard(db, env, search = "") {
     memberRows(db, search),
     activePersonalQvgdkGrants(db),
     mondeSeason(db),
+    mondeMeteo(db),
   ]);
   return {
     stats: {
@@ -379,6 +380,7 @@ async function dashboard(db, env, search = "") {
     delivery: { webPush: pushConfigured(env), firebase: fcmConfigured(env) },
     settings,
     mondeSeason: season || "auto",
+    mondeMeteo: meteo,
     missionControl,
     missionCatalog: dailyMissionCatalog().map(({ id, label, hint, destination, points, goal, rewardLabel }) => ({ id, label, hint, destination, points, goal, rewardLabel })),
     suggestedMissions: dailyMissionsForDate(missionControl.day || kafDay()).map((mission) => mission.id),
@@ -521,6 +523,22 @@ export async function onRequestPost({ request, env }) {
       ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
       .bind(JSON.stringify({ season }), actor, now).run();
     await audit(db, actor, "monde-season-updated", "settings", "monde-season", { season });
+    await caches.default.delete(new Request(MONDE_SEASON_CACHE)).catch(() => {});
+    return json({ ok: true, dashboard: await dashboard(db, env) });
+  }
+
+  // Le temps imposé dans le Kafmonde. Il commence dans 3 minutes : le temps que tous les joueurs le sachent, pour qu'il arrive
+  // chez tous au même moment. Sans temps choisi, le climat reprend son cours.
+  if (action === "set-monde-meteo") {
+    const k = String(body.k || ""), region = String(body.region || ""), minutes = Number(body.minutes);
+    if (k && (!MONDE_METEOS.includes(k) || !MONDE_REGIONS.includes(region) || ![10, 20, 40].includes(minutes))) return json({ error: "Temps inconnu." }, 400);
+    const now = new Date(), de = Math.round(now.getTime() / 1000) + 180;
+    const meteo = k ? { k, region, de, a: de + minutes * 60 } : {};
+    await db.prepare(`INSERT INTO community_admin_settings (setting_key, value_json, updated_by, updated_at)
+      VALUES ('monde-meteo', ?, ?, ?)
+      ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
+      .bind(JSON.stringify(meteo), actor, now.toISOString()).run();
+    await audit(db, actor, "monde-meteo-updated", "settings", "monde-meteo", { meteo: k || "auto", region });
     await caches.default.delete(new Request(MONDE_SEASON_CACHE)).catch(() => {});
     return json({ ok: true, dashboard: await dashboard(db, env) });
   }

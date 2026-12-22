@@ -92,7 +92,7 @@
 
   // ---------------------------------------------------------------- les fenêtres du jeu
   // Les fiches du côté : une seule à la fois. Les grandes fenêtres : au milieu, sur le voile.
-  const SHEETS = ["mondeFriends", "mondeMissions", "mondeProfile", "mondeSound", "mondeBag", "mondeAppli"];
+  const SHEETS = ["mondeFriends", "mondeMissions", "mondeMeteo", "mondeProfile", "mondeSound", "mondeBag", "mondeAppli"];
   const MODALS = ["mondeLook", "mondePlan", "mondeHelp", "mondeBar", "mondeShelf", "appKeys"];
   function closePanel(panel) {
     if (!panel || panel.hidden) return;
@@ -584,8 +584,12 @@
       sendNeeds = (force = false) => {
         const state = window.WorldNeeds?.state || {};
         const data = { food: Math.round(state.food ?? 100), thirst: Math.round(state.thirst ?? 100), tier: window.WorldNeeds?.tier?.() || 0, quiet: dnd };
-        data.rain = (document.querySelector("iframe.monde-3d")?.contentWindow?.kafRain || 0) > .12;
-        const key = `${data.rain}|${data.tier}|${data.quiet}|${Math.round(data.food / 5)}|${Math.round(data.thirst / 5)}`;
+        // Le temps du lieu où il était : il pleut ou il neige sur lui aussi (bureau.js).
+        const air = window.WorldClimat?.a(window.WorldArt?.place?.() || "kafville", Date.now() / 1000).p;
+        const near = (v) => Math.round((v || 0) * 5) / 5;
+        data.meteo = air ? { pluie: near(air.pluie), neige: near(air.neige), vent: near(air.vent) } : null;
+        data.rain = (document.querySelector("iframe.monde-3d")?.contentWindow?.kafRain || 0) > .12 || air?.pluie > .3;
+        const key = `${JSON.stringify(data.meteo)}|${data.rain}|${data.tier}|${data.quiet}|${Math.round(data.food / 5)}|${Math.round(data.thirst / 5)}`;
         if (!force && key === sentNeeds) return;
         sentNeeds = key;
         Native.petEvent("needs", data);
@@ -1092,6 +1096,7 @@
       { id: "aller:plan", group: "Aller", label: "Le plan du Kafmonde", hint: "Qui est où, tous les lieux", key: "M", words: "carte map lieux", run: click("#mondeCount") },
       { id: "aller:amis", group: "Aller", label: "Tes amis", hint: "En ligne, demandes, chuchoter", words: "ami friends", run: click("#mondeFriendsOpen") },
       { id: "aller:missions", group: "Aller", label: "Missions du jour", hint: "Trois par jour, des Kafpoints", words: "quete defi kp", run: click("#mondeMissionsOpen") },
+      { id: "aller:meteo", group: "Aller", label: "Kafmétéo", hint: "Le temps, les prévisions", words: "meteo pluie neige orage temps vent", run: click("#mondeMeteoOpen") },
       { id: "aller:xp", group: "Aller", label: "Ton expérience et le classement", hint: "XP, Kafpoints", words: "xp profil rang top", run: click("#mondeMe") },
       { id: "aller:sac", group: "Aller", label: "Ton sac à dos", hint: "Manger, boire", words: "inventaire bouffe boire faim soif sac", run: click("#mondeBagOpen") },
       { id: "aller:look", group: "Aller", label: "Ton apparence", hint: "Perso, habits, tenues", words: "look perso skin habits chapeau couleur", run: click("#mondeLookOpen") },

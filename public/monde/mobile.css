@@ -101,7 +101,7 @@ html.is-phone .monde-side .monde-side-title { display: none; }
 /* ---------- Feuilles (panneaux) et menu ---------- */
 html.is-phone .mhud-backdrop { position: fixed; inset: 0; z-index: 45; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: rgba(5, 3, 10, .62); animation: m-fade .2s ease-out; }
 html.is-phone .mhud-backdrop[hidden] { display: none; }
-html.is-phone :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu) {
+html.is-phone :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeMeteo, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu) {
   position: fixed; z-index: 50; width: auto; max-width: none; margin: 0; overflow: auto; overscroll-behavior: contain; transform: none;
   background: #181127; box-shadow: 0 -20px 60px rgba(0, 0, 0, .6);
 }
@@ -159,7 +159,7 @@ html.is-phone.is-port .mtab-menu { order: 6; }
 html.is-phone.is-port .monde-action { right: auto; bottom: 10px; left: 50%; z-index: 8; transform: translateX(-50%); }
 html.is-phone.is-port.m-typing .monde-move, html.is-phone.is-port.m-typing .mtabs, html.is-phone.m-typing .monde-action { display: none; }
 /* Feuilles : elles montent du bas. */
-html.is-phone.is-port :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu),
+html.is-phone.is-port :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeMeteo, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu),
 html.is-phone.is-port .monde.m-emotes .monde-side {
   top: auto; right: 0; bottom: 0; left: 0; max-height: 86dvh; padding-bottom: calc(18px + var(--m-safe-b));
   border-radius: 22px 22px 0 0; animation: m-up .24s cubic-bezier(.2, .9, .3, 1);
@@ -221,7 +221,7 @@ html.is-phone.is-land .monde-history { position: fixed; top: calc(max(8px, var(-
 html.is-phone.is-land .monde:not(.m-chat) .monde-history { display: none; }
 html.is-phone.is-land.m-typing .monde-move, html.is-phone.is-land.m-typing .mtabs { display: none; }
 /* Feuilles : elles glissent de la droite, sur toute la hauteur. */
-html.is-phone.is-land :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu),
+html.is-phone.is-land :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeMeteo, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu),
 html.is-phone.is-land .monde.m-emotes .monde-side {
   top: 0; right: 0; bottom: 0; left: auto; width: min(560px, 72vw); max-height: none;
   padding-top: max(16px, var(--m-safe-t)); padding-right: max(16px, var(--m-safe-r)); padding-bottom: max(16px, var(--m-safe-b));

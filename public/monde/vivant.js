@@ -57,7 +57,7 @@
   // people : ceux du lieu ; mapId, map ; snowing : la neige tombe ici (noel.js).
   function tick(people, dt, now, mapId, map, snowing) {
     if (place !== mapId) { place = mapId; parts = []; puddles = []; balls = []; }
-    env = { mapId, map, snowing, cold: !map.indoor && (snowing || MOUNTAIN.has(mapId)) };
+    env = { mapId, map, snowing, cold: !map.indoor && (snowing || MOUNTAIN.has(mapId) || Boolean(window.WorldMeteo?.froid?.())) };
     const sleepers = people.filter((p) => (p.anim.asleep || 0) > 0.9);
     for (const person of people) if (!person.vanish) live(person, of(person), dt, now, sleepers);
     if (balls.length) fly(people, now);

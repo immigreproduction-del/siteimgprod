@@ -721,7 +721,8 @@
     // dessin de la carte ; et les glaçons au bout des corniches.
     if (outside?.cover || outside?.caps) Deco.drawCaps(ctx, map, outside.skip, t, outside.bare, outside.frost !== false, Boolean(outside.sheet));
     if (outside?.cover) Deco.drawCover(ctx, map, outside.bare, t, true);
-    const windows = WINDOWS[id];
+    // Dans les applis, ce qui tombe derrière les vitres suit la météo (meteo.js).
+    const windows = window.WorldMeteo?.active ? null : WINDOWS[id];
     if (windows) {
       const count = id === "oubliettes" ? 8 : id === "egouts" ? 14 : 26;
       for (const box of Array.isArray(windows[0][0]) ? windows : [windows]) snowfall(ctx, t, { box, count });
@@ -773,7 +774,7 @@
       }
     }
     const outside = id && outsideOf(id, map);
-    if (outside && outside.snow !== false) snowfall(ctx, t, { melt: outside.melt, light: sky.light });
+    if (outside && outside.snow !== false && !window.WorldMeteo?.active) snowfall(ctx, t, { melt: outside.melt, light: sky.light });
   }
 
   // Un lieu fermé qui fait sa propre nuit (le saloon) : ses guirlandes et son sapin s'allument par-dessus.
@@ -1033,5 +1034,7 @@
     options = given || {};
   }
 
-  window.WorldNoel = { GIFTS, build, on, snowOnHats, back, light, lightInside, cactuses, repaintCactus, person, labelY, over, top, cast, welcome, answer };
+  // Les fenêtres d'un lieu fermé : une liste de contours.
+  const windowsOf = (id) => (WINDOWS[id] ? (Array.isArray(WINDOWS[id][0][0]) ? WINDOWS[id] : [WINDOWS[id]]) : null);
+  window.WorldNoel = { windows: windowsOf, GIFTS, build, on, snowOnHats, back, light, lightInside, cactuses, repaintCactus, person, labelY, over, top, cast, welcome, answer };
 })();

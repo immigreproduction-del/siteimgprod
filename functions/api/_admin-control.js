@@ -89,6 +89,21 @@ export async function mondeSeason(db) {
   }
 }
 
+// Le temps imposé dans le Kafmonde (public/monde/climat.js) : { k, region ("" : partout), de, a } en secondes, ou null.
+export const MONDE_METEOS = Object.freeze(["beau", "nuages", "couvert", "pluie", "orage", "grele", "tempete", "neige", "blizzard", "brouillard", "canicule", "sable", "foudre"]);
+export const MONDE_REGIONS = Object.freeze(["", "montagne", "ville", "cote", "desert"]);
+export async function mondeMeteo(db, now = Date.now()) {
+  try {
+    const row = await db.prepare("SELECT value_json FROM community_admin_settings WHERE setting_key = 'monde-meteo'").bind().first();
+    const { k, region = "", de, a } = parseJson(row?.value_json, {});
+    // Fini depuis deux heures : le sol lui-même l'a oublié.
+    if (!MONDE_METEOS.includes(k) || !MONDE_REGIONS.includes(region) || !(a > de) || a + 7200 < now / 1000) return null;
+    return { k, region, de, a };
+  } catch {
+    return null;
+  }
+}
+
 export async function adminMissionControl(db) {
   await ensureAdminControlSchema(db);
   const row = await db.prepare("SELECT value_json FROM community_admin_settings WHERE setting_key = 'mission-control'").bind().first();

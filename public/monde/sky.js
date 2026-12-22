@@ -20,7 +20,7 @@
   const forced = Number.parseFloat(new URLSearchParams(location.search).get("heure"));
   const started = Date.now();
   function localHours(date) {
-    if (Number.isFinite(forced)) return (forced + (Date.now() - started) / 3600000) % 24;
+    if (Number.isFinite(forced)) return (forced + (date - started) / 3600000) % 24;
     return date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600;
   }
 
@@ -44,10 +44,11 @@
   }
 
   let cache = null;
-  function state() {
+  // quand (ms) : le ciel d'une autre heure (les prévisions du Kafmétéo) ; sans lui, celui de maintenant.
+  function state(quand) {
     const moment = Date.now();
-    if (cache && moment - cache.at < 1000) return cache;
-    const date = new Date();
+    if (!quand && cache && moment - cache.at < 1000) return cache;
+    const date = new Date(quand || moment);
     const hour = localHours(date);
     const { rise, set, length } = daylight(date);
     const season = clamp((length - 8) / 8, 0, 1);
@@ -71,7 +72,7 @@
     const sun = arc(sunProgress, lerp(190, 64, season));
     if (dayProgress < 0) sun.y = horizon + (1 - Math.cos(Math.min(1, Math.abs(altitude) * 4) * Math.PI / 2)) * 120;
     const moon = nightProgress >= 0 ? arc(nightProgress, lerp(80, 150, season)) : null;
-    cache = {
+    const ciel = {
       at: moment,
       hour,
       altitude,
@@ -81,7 +82,8 @@
       moon,
       phase: moonPhase(date),
     };
-    return cache;
+    if (!quand) cache = ciel;
+    return ciel;
   }
 
   // ---------- Couleurs ----------

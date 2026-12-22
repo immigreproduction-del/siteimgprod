@@ -332,6 +332,18 @@ let idMeteo = parametres.get("meteo") || lireReglage("meteo", "auto");
 if (!TEMPS_CHOIX[idMeteo]) idMeteo = "auto";
 ciel.meteo.choisir(idMeteo, true);
 ciel.meteo.etat.annoncer = (titre, texte) => dire(titre, texte);
+// Ouverte depuis le Kafmonde : « au fil des heures », c'est le climat commun (climat.js), le même temps que dans la gare qu'on vient de quitter.
+const DU_CLIMAT = { beau: "beau", nuages: "cumulus", voile: "hauts", canicule: "chaleur", couvert: "couvert", flocons: "couvert", neige: "couvert", bruine: "averse", pluie: "averse", orage: "averse", grele: "averse", foudre: "orage", sable: "vent" };
+let climatVu = 0;
+function suivreClimat() {
+  if (!duKafmonde || idMeteo !== "auto" || performance.now() - climatVu < 2000) return;
+  climatVu = performance.now();
+  try {
+    const Climat = parent !== window && parent.WorldMeteo?.active ? parent.WorldClimat : null;
+    const id = Climat && DU_CLIMAT[Climat.a("armagare", Date.now() / 1000).id];
+    if (id && id !== ciel.meteo.etat.choix) ciel.meteo.choisir(id);
+  } catch {}
+}
 function choisirMeteo(id) {
   idMeteo = id;
   ciel.meteo.choisir(id);
@@ -2045,6 +2057,7 @@ function tic(dt, now) {
   if (!dessus && !camLibre.fige) efface(occultants, camera, corps, dt, idCamera === "cavaliere" && !abord ? { cav: REGLAGES_CAVALIERE } : undefined);
   const sol = solSous(solides, corps.x, corps.z, corps.y + 0.01);
   ciel.regler(rendu.style);
+  suivreClimat();
   ciel.maj(heure, camera, dt);
   if (duKafmonde) window.kafRain = ciel.meteo.etat.pluie;
   const e = ciel.etat;
