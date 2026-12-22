@@ -13,7 +13,7 @@
     "game-control-updated": "🕹️ Réglages des jeux", "daily-missions-updated": "🎯 Missions programmées",
     "operation-created": "⚡ Opération créée", "operation-active": "⚡ Opération reprise", "operation-paused": "⏸️ Opération en pause",
     "operation-cancelled": "✖️ Opération annulée", "member-notified": "✉️ Message envoyé", "member-muted": "🔇 Membre en sourdine",
-    "member-unmuted": "🔊 Sourdine levée", "content-removed": "🛡️ Contenu supprimé", "monde-season-updated": "🎃 Saison du Kafmonde",
+    "member-unmuted": "🔊 Sourdine levée", "content-removed": "🛡️ Contenu supprimé", "monde-season-updated": "🎃 Saison du Kafmonde", "monde-meteo-updated": "⛈️ Météo du Kafmonde",
   };
   const SEASONS = { auto: "Automatique", normal: "Normal", halloween: "Halloween", noel: "Noël" };
 
@@ -106,6 +106,10 @@
     const season = SEASONS[dashboard.mondeSeason] ? dashboard.mondeSeason : "auto";
     $$("[data-monde-season]").forEach((button) => button.classList.toggle("is-active", button.dataset.mondeSeason === season));
     const shown = seasonNow(season);
+    const weather = dashboard.mondeMeteo, weatherEnd = weather && new Date(weather.a * 1000);
+    $("#appAdminMeteoNow").textContent = weather && weatherEnd > new Date()
+      ? `Lancé : ${$(`#appAdminMeteoForm [name=k] option[value="${weather.k}"]`)?.textContent || weather.k}, jusqu’à ${weatherEnd.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}.`
+      : "En ce moment : le climat décide.";
     $("#appAdminSeasonNow").textContent = `Dans le jeu en ce moment : ${SEASONS[shown]}${season === "auto" ? " (automatique)" : ""}.`;
 
     const operations = dashboard.operations || [];
@@ -485,6 +489,13 @@
     const season = button.dataset.mondeSeason;
     await mutation({ action: "set-monde-season", season }, `Saison du Kafmonde : ${SEASONS[season]}. Le jeu suit en moins de 3 minutes.`, button);
   });
+
+  $("#appAdminMeteoForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = $("#appAdminMeteoForm"), { k, region, minutes } = form.elements;
+    await mutation({ action: "set-monde-meteo", k: k.value, region: region.value, minutes: Number(minutes.value) }, "C’est parti. Le temps change dans environ 3 minutes.", form.querySelector("[type=submit]"));
+  });
+  $("#appAdminMeteoAuto").addEventListener("click", (event) => mutation({ action: "set-monde-meteo", k: "" }, "Le climat reprend son cours.", event.currentTarget));
 
   $("#appAdminGamesForm").addEventListener("submit", async (event) => {
     event.preventDefault();

@@ -226,7 +226,8 @@
   // Le vent vient de la droite (de là où l'on ne peut pas encore aller) : tout ce qu'il emporte file vers la
   // gauche. sound.js le lit aussi, pour faire enfler le souffle de l'ambiance.
   function weather(t) {
-    const s = storm(t);
+    // Sa petite tempête à lui, ou celle du climat quand un mur de sable traverse le désert (applis).
+    const s = Math.max(storm(t), window.WorldMeteo?.active ? window.WorldClimat.a("erg", t).p.sable : 0);
     const g = gust(t);
     return { storm: s, gust: g, wind: Math.min(1, 0.12 + 0.6 * g + s) };
   }

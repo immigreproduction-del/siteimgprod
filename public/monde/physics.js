@@ -541,7 +541,8 @@
         body.vx = Math.max(-ROLL.max, Math.min(ROLL.max, body.vx));
       } else body.vx -= Math.sign(body.vx) * Math.min(Math.abs(body.vx), 30 * dt);
     } else {
-      const blow = map.wind ? map.wind(body.x, body.y, t) : 0;
+      // Le vent de la carte ; sinon celui d'une tempête (meteo.js), le même chez tous.
+      const blow = map.wind ? map.wind(body.x, body.y, t) : window.WorldMeteo?.push?.(map, t) || 0;
       const running = body.k & KEY.run && body.ground && !body.ground.stairs && !body.gear ? RUN : 1;
       const target = (uphill ? 0 : dir) * WALK * running * (body.pace || 1) * (body.boost || 1) * (body.ground?.stairs ? pace(body.ground) : 1) + (dir || !body.ground ? blow : Math.sign(blow) * Math.max(0, Math.abs(blow) - 100) * 0.5);
       const accel = body.ground ? ACCEL : AIR_ACCEL;

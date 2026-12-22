@@ -22,6 +22,9 @@
   const Events = window.WorldEvenements;
   const Soirees = window.WorldSoirees;
   const Traces = window.WorldTraces;
+  // Le temps qu'il fait (climat.js) et son dessin (meteo.js), seulement dans les applis.
+  const Climat = window.WorldClimat;
+  const Meteo = window.WorldMeteo?.active ? window.WorldMeteo : null;
   const Vivant = window.WorldVivant;
   // Ce que le corps fait tout seul, les gestes à deux, les portes, le petit compagnon et la bataille de boules de neige.
   const Reflexes = window.WorldReflexes;
@@ -702,6 +705,8 @@
         if ("live" in message) setLive(message.live);
         // La saison choisie dans le centre de contrôle (Automatique, Normal, Halloween, Noël).
         if (message.season) Fete?.choose(message.season);
+        // Le temps imposé depuis le centre de contrôle (null : le climat suit son cours).
+        if ("meteo" in message) Climat?.imposer(message.meteo);
         updateCount();
         break;
       // Des tranches de 30 s éveillées viennent d'être comptées.
@@ -1554,11 +1559,14 @@
     if (envoyer) world.sentKeys = -1;
   };
 
+  // La neige tombe ici : celle de la météo dans les applis, sinon celle de Noël.
+  const snowing = () => (Meteo ? Meteo.neige() : Boolean(Noel?.snowOnHats?.(world.mapId, world.map)));
   function animate(dt, now) {
     // Le rattrapage d'un autre joueur dépend de l'écart : un petit se fond lentement (on ne le voit pas), un moyen en
     // un dixième de seconde, un grand vite ; un énorme (téléporté, revenu d'ailleurs) se règle d'un coup, sans glissade.
     const crowd = people();
-    Vivant?.tick(crowd, dt, now, world.mapId, world.map, Boolean(Noel?.snowOnHats?.(world.mapId, world.map)));
+    Meteo?.tick(crowd, dt, now, clock(), world.mapId, world.map);
+    Vivant?.tick(crowd, dt, now, world.mapId, world.map, snowing());
     Reflexes?.tick(crowd, dt, now);
     Duos?.tick(now);
     Compagnon?.tick(crowd, dt, now, world.mapId, world.map);
@@ -1638,6 +1646,10 @@
     if (body.ground?.stairs && kind !== "snow") kind = kind === "sand" || kind === "grass" ? "street" : "floor";
     // À Noël, la neige couvre l'herbe et les rues (au désert, elle fond).
     if (Noel?.on?.() && !map.indoor && (kind === "grass" || kind === "street")) kind = "snow";
+    // Et ce que la météo a laissé par terre : la neige qui tient, le sol trempé.
+    const left = Meteo?.sol();
+    if (left === "snow" && (kind === "grass" || kind === "street" || kind === "sand")) kind = "snow";
+    if (left === "wet" && (kind === "grass" || kind === "street" || kind === "stone")) kind = "wet";
     return kind;
   }
   // Une particule : kind (puff, grain, flake, blade, pebble, drop, spark, thump), vitesse, poids (g), durée (life ms).
@@ -2645,7 +2657,7 @@
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const crowd = [...people(), ...(world.habitants || [])];
     // Le télésiège dessine ses propres passagers dès animate. Décaler les flocons par joueur.
-    const snowOnHats = !reduceMotion.matches && Noel?.snowOnHats?.(world.mapId, world.map);
+    const snowOnHats = !reduceMotion.matches && snowing();
     for (const { anim } of crowd) {
       if (anim) anim.hatSnow = snowOnHats ? now / 1000 + (anim.snowOffset ??= Math.random() * 5.8) : null;
     }
@@ -2654,6 +2666,8 @@
     // Les fêtes (Halloween, Noël) : citrouilles, sapins et décor de saison, derrière les joueurs.
     Fete?.back(ctx, clock(), now, world.mapId, world.map, crowd);
     Noel?.back(ctx, clock(), now, world.mapId, world.map, crowd);
+    Meteo?.windows(ctx, now);
+    Meteo?.ground(ctx);
     Traces?.back(ctx, world.mapId, world.me, now);
     if (world.map.depth) Traces?.drawSteps(ctx, world.mapId, now);
     if (world.map.depth) Vivant?.back(ctx, now);
@@ -2716,6 +2730,7 @@
         Arrosoir?.drawHeld(target, person, x, y, now);
       });
       Vivant?.over(peopleCtx, person, x, y, now, (target) => drawAlone(target, person, x, y));
+      Meteo?.person(peopleCtx, person, x, y, now, (target) => drawAlone(target, person, x, y));
       if (gate) { peopleCtx.restore(); person.previewBack = false; }
       if (depth !== 1) peopleCtx.restore();
       world.map.afterPerson?.(peopleCtx, order);
@@ -2760,6 +2775,7 @@
     if (Sky && !world.map.indoor) {
       const own = world.map.ownNight;
       Sky.veil(ctx, typeof own === "function" ? own() : own);
+      Meteo?.veil(ctx);
       // Les persos tels qu'ils sont sous le voile, avant les lumières.
       const shade = lit ? spare("shade", area) : null;
       if (shade) {
@@ -2795,6 +2811,7 @@
         ctx.closePath();
         ctx.clip("evenodd");
       }
+      Meteo?.sky(ctx);
       Soirees?.sky(ctx, world.map, clock());
       Events?.sky(ctx, world.mapId, world.map, clock());
       Sky.backdrop(ctx, clock(), world.map.sky);
@@ -2806,6 +2823,8 @@
     });
     Vivant?.front(ctx, now);
     Duos?.front(ctx, now);
+    Meteo?.front(ctx, now);
+    Meteo?.capture(canvas, now);
     Traces?.top(ctx, world.mapId, world.me, now);
     doorHint(now);
     // Noms et bulles toujours lisibles, au-dessus du décor.
@@ -4325,6 +4344,8 @@
       flash, share: Maps.share, me: () => world.me, people, clock, say: announce, sound: noise, joy: (person) => Vivant?.joy(person),
       snowy: (person) => groundOf(person) === "snow", place: () => ({ mapId: world.mapId, map: world.map }),
     });
+    Meteo?.build({ lite: () => world.lite });
+    window.WorldKafmeteo?.build({ clock, mapId: () => world.mapId, mapName: (id) => Maps[id]?.name || "quelque part", say: (text, icon) => Chat.system([text], { icon }) });
     Missions?.build({ joy: () => Vivant?.joy(world.me), flash, sound: (name) => Sound.play(name), mapId: () => world.mapId });
     // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.
     Duels?.build({

@@ -65,7 +65,7 @@
   const side = $("#mondeSide");
   // Les grands panneaux : sur téléphone, des feuilles qui montent du bas (debout) ou glissent de la droite (couché).
   const SHEETS = ["#mondeLook", "#mondeSound", "#mondeHelp", "#mondeBag", "#mondeBar", "#mondeShelf", "#mondePlan", "#mondeFriends",
-    "#mondeProfile", "#mondeCard", "#mondeAppli", "#mondeDuel", "#mondeMissions", ".monde-regie"];
+    "#mondeProfile", "#mondeCard", "#mondeAppli", "#mondeDuel", "#mondeMissions", "#mondeMeteo", ".monde-regie"];
   const openSheet = () => SHEETS.map((selector) => $(selector)).find((panel) => panel && !panel.hidden);
 
   function closeAll() {
@@ -82,6 +82,7 @@
     plan: () => press("#mondeCount"),
     friends: () => press("#mondeFriendsOpen"),
     missions: () => press("#mondeMissionsOpen"),
+    meteo: () => press("#mondeMeteoOpen"),
     bag: () => press("#mondeBagOpen"),
     look: () => press("#mondeLookOpen"),
     sound: () => press("#mondeSoundOpen"),

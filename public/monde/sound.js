@@ -3221,6 +3221,65 @@
     if (audio && ambience?.name !== name) startAmbience(name);
   }
 
+  // ---------- La météo (meteo.js) ----------
+
+  // Ce qu'on entend du temps qu'il fait, par-dessus l'ambiance du lieu : la pluie (les gouttes proches, la rumeur), le vent et ses
+  // rafales, le sable qui crépite. Dedans, tout passe à travers les murs. Créé à la première goutte seulement.
+  let weather = null;
+  let hailAt = 0;
+  function meteo({ pluie = 0, grele = 0, neige = 0, sable = 0, vent = 0, rafale = 0, dedans = false, profond = false } = {}) {
+    if (!audio) return;
+    const blow = Math.max(0, vent - 0.22);
+    if (!weather) {
+      if (pluie + grele + sable + blow < 0.02) return;
+      const wall = audio.createBiquadFilter();
+      wall.type = "lowpass";
+      wall.frequency.value = 18000;
+      wall.connect(ambBus);
+      weather = {
+        wall,
+        near: loop(wall, { brown: false, type: "highpass", freq: 2600, q: 0.3, vol: 0 }),
+        body: loop(wall, { brown: false, type: "bandpass", freq: 900, q: 0.4, vol: 0 }),
+        roof: loop(wall, { freq: 420, vol: 0 }),
+        wind: loop(wall, { type: "bandpass", freq: 340, q: 0.9, vol: 0 }),
+        whistle: loop(wall, { type: "bandpass", freq: 900, q: 7, vol: 0 }),
+        grit: loop(wall, { brown: false, type: "bandpass", freq: 4600, q: 0.8, vol: 0 }),
+      };
+    }
+    const at = now(), k = profond ? 0.12 : dedans ? 0.6 : 1;
+    const set = (part, vol) => part.gain.gain.setTargetAtTime(vol * k, at, 0.5);
+    weather.wall.frequency.setTargetAtTime(profond ? 260 : dedans ? 720 : 18000, at, 0.3);
+    set(weather.near, 0.05 * pluie ** 1.3);
+    set(weather.body, 0.085 * pluie);
+    // Sur un toit, la pluie tambourine ; la neige, elle, étouffe tout.
+    set(weather.roof, (dedans ? 0.42 : 0.16) * pluie);
+    set(weather.wind, 0.62 * blow * (0.55 + 0.75 * rafale) * (1 - 0.2 * neige));
+    set(weather.whistle, 0.5 * Math.max(0, blow - 0.3) * rafale);
+    set(weather.grit, 0.06 * sable * (0.5 + 0.7 * rafale));
+    weather.wind.filter.frequency.setTargetAtTime(230 + 330 * rafale * vent, at, 0.4);
+    weather.whistle.filter.frequency.setTargetAtTime(620 + 620 * rafale, at, 0.6);
+    // Les grêlons : une poignée de petits chocs, dehors ou sur le toit.
+    if (grele > 0.08 && at > hailAt) {
+      hailAt = at + 0.1;
+      for (let i = 0; i < 1 + Math.random() * 6 * grele; i += 1) {
+        const o = voice(Math.random() * W, 0.5 * k, weather.wall);
+        tone(o, { type: "triangle", f0: 1700 + Math.random() * 2600, f1: 900, t0: Math.random() * 0.1, dur: 0.03, vol: 0.03 + 0.05 * Math.random(), attack: 0.001 });
+      }
+    }
+  }
+  // Le tonnerre, à « loin » km : tout près, il claque ; au loin, il ne reste que le roulement.
+  function tonnerre(loin, x, dedans = false) {
+    if (!audio || audio.state !== "running") return;
+    const near = clamp(1 - loin / 6, 0.12, 1);
+    const o = voice(x, (dedans ? 0.6 : 1) * (0.25 + 0.75 * near), ambBus);
+    if (loin < 1.6 && !dedans) {
+      hiss(o, { dur: 0.16, vol: 0.5 * near, type: "highpass", freq: 1500, attack: 0.002 });
+      hiss(o, { t0: 0.07, dur: 0.5, vol: 0.4 * near, freq: 1300, f1: 260, q: 0.5, attack: 0.004 });
+    }
+    hiss(o, { dur: 2.6 + loin * 0.3, vol: 1.1 * near, type: "lowpass", freq: 150 + 260 * near, f1: 60, q: 0.6, attack: 0.03 + loin * 0.09, brown: true });
+    for (let i = 0; i < 4; i += 1) hiss(o, { t0: 0.4 + i * 0.55 + Math.random() * 0.3, dur: 1.1 + Math.random(), vol: (0.75 - i * 0.14) * near, type: "lowpass", freq: 100 + 120 * near * Math.random(), f1: 45, q: 0.8, attack: 0.12, brown: true });
+  }
+
   // Collé à une antenne, on n'entend plus que la radio : l'ambiance et les bruits autour s'effacent.
   let focus = 0;
   function setFocus(value) {
@@ -4306,6 +4365,8 @@
     settings,
     play,
     setAmbience,
+    meteo,
+    tonnerre,
     setUnderwater,
     setRadio: (level) => radio.set(level),
     setFocus,

@@ -780,6 +780,34 @@ Donne-moi ›`, 5000, askFood);
     }
     ctx.restore();
   }
+  // Le temps du Kafmonde le suit : un petit nuage au-dessus de lui, qui pleut ou qui neige sur lui seulement.
+  let sky = null, cloudX = null, cloudK = 0;
+  function cloud(now, dt) {
+    const wet = Number(sky?.pluie) || 0, snow = Number(sky?.neige) || 0;
+    cloudK += ((Math.max(wet, snow) > .15 ? 1 : 0) - cloudK) * Math.min(1, dt * 1.5);
+    if (cloudK < .02) return;
+    cloudX = cloudX === null ? x : cloudX + (x - cloudX) * Math.min(1, dt * 2.2);
+    const top = Math.max(30, y - heightPx() - 92), fall = y - top, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ctx.save();
+    ctx.globalAlpha = cloudK;
+    for (let i = 0; i < 16; i++) {
+      const seed = (i * .618) % 1, k = calm ? seed : (now / (snow > wet ? 2600 : 520) + seed) % 1;
+      const px = cloudX - 42 + ((i * 37) % 84) + (snow > wet ? Math.sin(now / 500 + i) * 5 : 0), py = top + 8 + fall * k;
+      // Sous le parapluie, rien ne passe.
+      if (rain && !held && Math.abs(px - x) < 44 && py > y - heightPx() - 34) continue;
+      if (snow > wet) { ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(px, py, 1.6 + seed * 1.6, 0, Math.PI * 2); ctx.fill(); }
+      else { ctx.strokeStyle = "#8fc8ff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - 9); ctx.stroke(); }
+    }
+    ctx.lineWidth = 2.5; ctx.strokeStyle = "#20152b"; ctx.fillStyle = snow > wet ? "#eef4ff" : "#aab6d0";
+    const puff = new Path2D();
+    puff.moveTo(cloudX - 44, top + 8);
+    puff.bezierCurveTo(cloudX - 62, top - 12, cloudX - 34, top - 24, cloudX - 24, top - 14);
+    puff.bezierCurveTo(cloudX - 16, top - 38, cloudX + 18, top - 36, cloudX + 22, top - 15);
+    puff.bezierCurveTo(cloudX + 42, top - 24, cloudX + 60, top - 6, cloudX + 44, top + 8);
+    puff.closePath();
+    ctx.fill(puff); ctx.stroke(puff);
+    ctx.restore();
+  }
   function umbrella(now) {
     ctx.save();
     ctx.translate(x, y - heightPx() - 14);
@@ -961,6 +989,7 @@ Donne-moi ›`, 5000, askFood);
     ctx.scale(ZOOM, ZOOM);
     try { Art.drawCharacter(ctx, me, x / ZOOM, y / ZOOM, now); } catch {}
     ctx.restore();
+    if (!bubble && !replying && !perch) cloud(now, dt);
     if (rain && !held && !bubble && !replying && mode !== "nap") umbrella(now);
     if (gift && !held) parcel(now);
     else drawLetter(now);
@@ -1059,6 +1088,7 @@ Donne-moi ›`, 5000, askFood);
       me.tier = body.tier = Math.max(0, Math.min(3, Number(data.tier) | 0));
       const wasQuiet = quiet;
       rain = Boolean(data.rain);
+      sky = data.meteo && typeof data.meteo === "object" ? data.meteo : null;
       quiet = Boolean(data.quiet);
       // Il passe en « ne pas déranger » : il va dormir tout de suite ; il en sort : il se réveille.
       if (quiet && !wasQuiet && !held && !airborne()) { bubble = null; settle("nap", 20000); emote(E.sleep, 20000); }
