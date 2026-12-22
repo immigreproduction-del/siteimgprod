@@ -43,11 +43,20 @@
 
   function renderDashboard() {
     const dashboard = $("#webAppDashboard");
+    const genericHero = $(".home-simple-hero");
     const user = state.user;
     if (dashboard) dashboard.hidden = !user;
-    if (!user || !dashboard) return;
+    if (genericHero) genericHero.hidden = Boolean(user);
     const now = new Date();
     const period = homePeriod(now);
+    if (!user) {
+      // Visitors get the same living picture as members, behind the "Rejoindre la kommu" invitation.
+      const guestImage = $("#homeGuestHeroImage");
+      if (guestImage && guestImage.getAttribute("src") !== homeBanners[period]) guestImage.src = homeBanners[period];
+      if (genericHero) renderHeroSky(period, now, genericHero);
+      return;
+    }
+    if (!dashboard) return;
     const points = user.kafpoints || {};
     const heroImage = $("#webAppHeroImage");
     if (heroImage.getAttribute("src") !== homeBanners[period]) heroImage.src = homeBanners[period];
@@ -149,7 +158,7 @@
         icon: mission.icon || (mission.destination === "games" ? "◆" : mission.destination === "music" || mission.destination === "daily-kafmusic" ? "♫" : mission.destination === "social" ? "◌" : mission.destination === "social-post" ? "+" : "✓"),
         title: mission.label || mission.title,
         copy: `${mission.hint || mission.copy || "À valider aujourd'hui"}${mission.rewardLabel ? ` · ${mission.rewardLabel}` : ""}`,
-        action: mission.action === "daily-vote" ? "daily-vote" : mission.destination || mission.target || targetByAction[mission.action] || mission.action || "home",
+        action: mission.destination || mission.target || targetByAction[mission.action] || mission.action || "home",
         done: mission.complete === true || progress >= goal,
         progress,
         goal,
@@ -166,11 +175,6 @@
   }
 
   function runMission(action) {
-    if (action === "daily-vote") {
-      $("#dailyVoteCard")?.scrollIntoView({ behavior: reducedMotion() ? "instant" : "smooth", block: "center" });
-      $("#dailyVoteCard [data-daily-vote-choice]")?.focus({ preventScroll: true });
-      return;
-    }
     if (action === "daily-kafmusic") {
       window.location.href = "/kafgames-web/?game=daily-kafmusic";
       return;

@@ -6,19 +6,13 @@ import { fileURLToPath } from "node:url";
 
 const preferredPort = Number.parseInt(process.env.PORT || "5173", 10);
 const root = fileURLToPath(new URL("../public", import.meta.url));
-const preview = process.env.IMMIGRE_PREVIEW_V4 === "1"
-  ? await import("./site-preview-v4.mjs")
-  : process.env.IMMIGRE_PREVIEW_V2 === "1" ? await import("./experience-preview-data.mjs") : null;
+const preview = process.env.IMMIGRE_PREVIEW_V2 === "1" ? await import("./experience-preview-data.mjs") : null;
 const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png",
-  ".svg": "image/svg+xml",
-  ".webp": "image/webp",
-  ".ttf": "font/ttf",
-  ".mp3": "audio/mpeg",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".mp4": "video/mp4",
@@ -72,7 +66,7 @@ const server = createServer(async (request, response) => {
     const range = request.headers.range;
     const type = types[extname(filePath)] ?? "application/octet-stream";
 
-    if (range && [".mp4", ".mp3"].includes(extname(filePath))) {
+    if (range && extname(filePath) === ".mp4") {
       const [startText, endText] = range.replace("bytes=", "").split("-");
       const start = Number.parseInt(startText, 10);
       const end = endText ? Number.parseInt(endText, 10) : fileStat.size - 1;
@@ -89,7 +83,7 @@ const server = createServer(async (request, response) => {
 
     let file = await readFile(filePath);
     if (preview && extname(filePath) === ".html") {
-      file = Buffer.from(file.toString().replace(/(<body[^>]*>)/i, '$1<div style="position:relative;z-index:100;background:#f6d69a;color:#292216;padding:9px 16px;text-align:center;font:13px/1.4 system-ui">APERÇU LOCAL · Compte et sons de démonstration · Actions en lecture seule</div>'));
+      file = Buffer.from(file.toString().replace(/(<body[^>]*>)/i, '$1<div style="position:relative;z-index:100;background:#f6d69a;color:#292216;padding:9px 16px;text-align:center;font:13px/1.4 system-ui">APERÇU LOCAL · Compte et saison de démonstration · Actions en lecture seule</div>'));
     }
     response.writeHead(200, {
       "Accept-Ranges": "bytes",

@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<html lang="fr" class="site-v3 site-v4">
+<html lang="fr" class="site-v3">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -37,26 +37,23 @@
     <link rel="stylesheet" href="admin-v3.css?v=1" />
     <link rel="stylesheet" href="kafmonde-link.css?v=1" />
     <link rel="stylesheet" href="kafmonde-dl.css?v=3" />
-    <link rel="preload" href="/assets/minigame/oswald-bold.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="/site-v4.css?v=6" />
   </head>
   <body>
     <header class="site-header site-header-centered">
       <button class="brand nav-button" type="button" data-page="home" aria-label="Accueil Immigré Production">
-        <span class="label-logo" aria-hidden="true"></span>
+        <img class="brand-logo" src="assets/logos/immigre-production-logo-192.webp" alt="" />
+        <span class="brand-wordmark"><strong>Immigré</strong><small>Production</small></span>
+        <span class="site-v2-badge" aria-label="Version 3">V3</span>
       </button>
       <nav class="main-nav" aria-label="Navigation principale">
-        <button class="nav-link active" type="button" data-page="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z" /></svg>Accueil</button>
-        <button class="nav-link" type="button" data-page="music"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17V5L21 3V15M9 17A3.5 3 0 1 1 2 17A3.5 3 0 1 1 9 17M21 15A3.5 3 0 1 1 14 15A3.5 3 0 1 1 21 15" /></svg>Musique</button>
-        <button class="nav-link" type="button" data-page="social"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12A9 9 0 0 1 8 20L3 21 4 16A9 9 0 1 1 21 12ZM8 12H8.1M12 12H12.1M16 12H16.1" /></svg>Social</button>
-        <button class="nav-link" type="button" data-page="game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6H15Q19 5 20 9L22 17Q21 22 17 18L15 16H9L7 18Q3 22 2 17L4 9Q5 5 9 6ZM6 11H10M8 9V13M16 10H16.1M18 12H18.1" /></svg>Jeux</button>
-        <button class="nav-link" type="button" data-page="store"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7H20L21 21H3ZM9 9V6A3 3 0 0 1 15 6V9" /></svg>Boutique</button>
+        <button class="nav-link active" type="button" data-page="home">Accueil</button>
+        <button class="nav-link" type="button" data-page="music">Musique</button>
+        <button class="nav-link" type="button" data-page="social">Social</button>
+        <button class="nav-link" type="button" data-page="game">Jeux</button>
+        <button class="nav-link" type="button" data-page="store">Boutique</button>
         <a class="nav-link nav-link-monde" href="/monde/" title="Kafmonde : le monde en ligne d’Immigré"><span class="monde-orb" aria-hidden="true"></span><span class="monde-label">Kafmonde</span><span class="monde-new" aria-hidden="true"></span></a>
       </nav>
       <div class="social-links header-actions" aria-label="Actions et liens externes">
-        <button type="button" class="find-open" data-track-search aria-label="Rechercher une musique" title="Rechercher une musique (/)" aria-keyshortcuts="/" aria-haspopup="dialog">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-        </button>
         <div class="social-platform">
           <a class="social-link" href="https://soundcloud.com/immigreproduction" target="_blank" rel="noreferrer" aria-label="SoundCloud Immigré Production">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -114,65 +111,25 @@
           </section>
         </section>
 
-        <section class="pressing" aria-labelledby="homeHeroTitle">
-          <div class="pressing-inner">
-            <div class="pressing-copy">
-              <div class="pressing-caption">Immigré Production <span>/</span>
-                <div class="pressing-sides" role="group" aria-label="Album à la une">
-                  <button type="button" aria-pressed="true" data-side="a" aria-label="Face A · Kronikes Anciennes">Face A</button>
-                  <button type="button" aria-pressed="false" data-side="b" aria-label="Face B · Summer Mix 2026">Face B</button>
-                </div>
-              </div>
-              <h1 id="homeHeroTitle" aria-live="polite" aria-atomic="true"><span>Kronikes<br />Anciennes</span>
-                <svg viewBox="0 0 400 26" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M1 17Q117 -3 393 6L376 9L399 10Q182 8 52 21L75 17L0 23Z"/><path d="M12 25Q119 9 371 12" stroke="currentColor" fill="none" stroke-width="2"/></svg>
-              </h1>
-            </div>
-            <div class="pressing-art">
-              <div class="case-object">
-                <img src="/assets/kronikesanciennes/kronikes-1.png" width="1254" height="1254" alt="Kronikes Anciennes, le CD et sa pochette" fetchpriority="high" draggable="false" />
-                <img src="/assets/merch/merch-7.png" width="1254" height="1254" alt="Summer Mix 2026, le CD et sa pochette" draggable="false" loading="lazy" decoding="async" hidden />
-              </div>
-              <div class="pressing-seal" aria-hidden="true"><small>IMMIGRÉ</small>Sélection<br />du label</div>
-            </div>
-            <div class="pressing-actions">
-              <button type="button" id="pressingPlay"><span aria-hidden="true"></span><strong>Écouter l’album</strong></button>
-              <button type="button" id="pressingList" aria-expanded="false" aria-controls="pressingTracks">Les titres</button>
+        <section class="home-simple-hero web-living-hero" aria-labelledby="homeHeroTitle">
+          <img class="web-living-hero-image" id="homeGuestHeroImage" src="assets/app-preview/home-evening.webp?v=2" alt="" decoding="async" />
+          <div class="home-simple-copy">
+            <p class="eyebrow">Le site officiel</p>
+            <h1 id="homeHeroTitle">Immigré Production</h1>
+            <p>Musique, klips, jeux et toute la kommu au même endroit.</p>
+            <div class="hero-actions">
+              <button class="button primary nav-button" type="button" data-page="account">Rejoindre la kommu</button>
+              <button class="button secondary nav-button" type="button" data-page="music">Écouter la musique</button>
             </div>
           </div>
-          <div id="pressingTracks" hidden></div>
-        </section>
-
-        <nav class="pressing-strip" aria-label="Katalogue Immigré Production">
-          <button type="button" data-page="music" data-catalog-jump="tracks" data-scroll-target="catalogTitle"><strong id="heroTrackCount">…</strong> titres</button>
-          <i aria-hidden="true">✳</i>
-          <button type="button" data-page="music" data-catalog-jump="albums" data-scroll-target="catalogTitle"><strong id="heroAlbumCount">2</strong> albums</button>
-          <i aria-hidden="true">✳</i>
-          <button type="button" data-page="clips"><strong id="heroClipCount">6</strong> klips</button>
-          <i aria-hidden="true">✳</i>
-          <span>Souvent imité, jamais égalé.</span>
-        </nav>
-
-        <section id="activityConsentModal" hidden aria-labelledby="activityConsentTitle">
-          <div>
-            <h2 id="activityConsentTitle">Afficher ton activité sur ton profil ?</h2>
-            <p>Les autres verront si tu es en ligne ou la date et l’heure de ta dernière connexion. Ton activité reste masquée tant que tu ne choisis pas de l’afficher. Tu peux changer d’avis dans les réglages.</p>
-          </div>
-          <div class="presence-actions">
-            <button type="button" id="activityConsentDecline" data-presence="private">Masquer</button>
-            <button type="button" id="activityConsentAccept" data-presence="public">Afficher</button>
+          <div class="home-simple-stats" aria-label="Catalogue Immigré Production">
+            <button class="nav-button" type="button" data-page="music" data-catalog-jump="tracks"><strong id="heroTrackCount">...</strong><span>Titres</span></button>
+            <button class="nav-button" type="button" data-page="music" data-catalog-jump="albums" data-scroll-target="albumGrid"><strong id="heroAlbumCount">2</strong><span>Albums</span></button>
+            <button class="nav-button" type="button" data-page="clips"><strong id="heroClipCount">7</strong><span>Klips</span></button>
           </div>
         </section>
 
-        <section id="homeListening" hidden aria-labelledby="listeningTitle">
-          <div class="listening-head">
-            <h2 id="listeningTitle">Pour toi</h2>
-            <button type="button" id="moreSuggestions" aria-controls="listeningShelf"><span aria-hidden="true">↻</span> Autres titres</button>
-            <button type="button" id="listeningSettings" aria-label="Régler la personnalisation de l’accueil">Réglages</button>
-          </div>
-          <div id="listeningShelf"></div>
-        </section>
-
-        <div class="pressing-vote">
+        <div class="home-simple-content">
           <section class="daily-vote-card home-daily-vote" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
             <div class="daily-vote-card-heading">
               <div>
@@ -195,19 +152,8 @@
           </section>
         </div>
 
-        <section class="label-shelf" aria-labelledby="shelfTitle">
-          <header><h2 id="shelfTitle">Dernières sorties</h2><button type="button" data-page="music">Toute la musique ↗</button></header>
-          <div id="labelReleases"></div>
-        </section>
-
-        <div class="label-links">
-          <button type="button" data-page="social"><span>Immigré Social</span>La kommu ↗</button>
-          <button type="button" data-page="game"><span>Immigré Games</span>La salle d’arcade ↗</button>
-          <button type="button" data-page="radio"><span>Immigré FM</span>La radio ↗</button>
-        </div>
-
-        <section class="label-app">
-          <div><p class="eyebrow">Immigré App</p><h2>Emporte la kommu avec toi.</h2><a href="/social-app/?patch-notes=v2">Voir les nouveautés de l’appli ↗</a></div>
+        <section class="home-simple-app">
+          <div><p class="eyebrow">Immigré App</p><h2>Emporte la kommu avec toi.</h2><p>Retrouve le Social, les jeux et ta musique sur mobile.</p></div>
           <div class="hero-actions">
             <a class="button primary app-install-home-button" data-home-ios-install href="https://immigreprod.pages.dev/social-app/?install=1">Installer sur iOS</a>
             <a class="button secondary apk-download-button" data-home-android-install href="/assets/downloads/Immigre-App-v2.0.6.apk" download>Télécharger l’APK V2.0.6</a>
@@ -228,7 +174,7 @@
               <div class="account-login-content">
                 <p class="eyebrow">Kompte kommunauté</p>
                 <h2>Ton espace baltrink</h2>
-                <p>Krée tes playlists, partage tes sons sur le Social et gagne des Kafpoints en jouant avec la kommu.</p>
+                <p>Pour l’instant, ton kompte sert à kréer tes propres playlists publiques. Personne ne peut les modifier à ta place, mais tout le monde peut les écouter. Nouvelles fonctions bientôt.</p>
                 <p class="account-login-note">Aucun e-mail demandé. Choisis un mot de passe réservé à Immigré Production.</p>
               </div>
               <div class="account-login-actions">
@@ -304,18 +250,19 @@
                 <label>Nom affiché<input id="communityProfileDisplayName" maxlength="40" placeholder="Ton pseudo public" /></label>
                 <label>Présentation<textarea id="communityProfileBio" maxlength="240" rows="3" placeholder="Quelques mots sur toi..."></textarea></label>
                 <label>Avatar<input id="communityProfileAvatar" type="file" accept="image/png,image/jpeg,image/webp" data-community-profile-avatar /></label>
-                <div class="sleeve-edit">
-                  <label class="banner-picker">Bannière publique
-                    <span><input id="bannerFile" type="file" accept="image/png,image/jpeg,image/webp" /><span id="bannerAction">Choisir une image</span></span>
-                  </label>
-                  <div class="sleeve-preview"><img id="bannerPreview" alt="Aperçu de la bannière" hidden /></div>
-                  <button type="button" id="removeBanner" hidden>Retirer la bannière</button>
-                  <label>Titre du moment<select id="featuredSong"><option value="">Aucun titre</option></select></label>
-                  <p id="sleeveStatus" role="status"></p>
-                </div>
                 <button class="button primary" type="submit">Sauvegarder le profil</button>
                 <p class="admin-error" id="communityProfileError"></p>
               </form>
+            </section>
+
+            <section class="web-passport-section" id="webPassportSection" aria-labelledby="webPassportTitle">
+              <header class="web-passport-heading"><div><p class="eyebrow">Identité kommunautaire</p><h2 id="webPassportTitle">Mon passeport membre</h2></div><span>Aperçu paysage · haute qualité</span></header>
+              <div class="web-passport-coming-soon" id="webPassportComingSoon"><strong>IM</strong><div><h3>Passeport en cours de création</h3><p>Cette fonction est encore en préparation pour ton compte.</p></div></div>
+              <div class="web-passport-private" id="webPassportPrivate" hidden>
+                <section class="web-passport-series"><header><div><small>PERSONNALISATION</small><h3>Choisis ta série</h3></div><span id="webPassportSeriesStatus">Passeport officiel</span></header><div id="webPassportSeriesList" role="listbox" aria-label="Séries de passeport"></div></section>
+                <section class="web-passport-signature"><header><div><small>SIGNATURE MANUELLE</small><h3>Signe avec la souris ou ton doigt</h3></div><span id="webPassportSignatureStatus">Signature requise</span></header><div class="web-passport-signature-pad"><canvas id="webPassportSignatureCanvas" width="900" height="260" aria-label="Zone de signature"></canvas></div><div><button class="button secondary" type="button" id="webPassportSignatureClear">Effacer</button><button class="button primary" type="button" id="webPassportSignatureSave" disabled>Valider ma signature</button></div></section>
+                <section class="web-passport-result"><button id="webPassportPreview" type="button" aria-label="Afficher le passeport en grand"><img id="webPassportImage" src="assets/passport/member-passport-template.png" alt="Passeport membre personnalisé" /><span id="webPassportStatus">Signe pour finaliser ton passeport</span></button><button class="button primary" type="button" id="webPassportDownload" disabled>Télécharger mon passeport</button></section>
+              </div>
             </section>
 
             <div class="account-profile-stats" id="communityProfileStats" aria-label="Statistiques du profil">
@@ -325,12 +272,36 @@
               <div><strong id="communityProfileFavoriteCount">0</strong><span>Favoris</span></div>
             </div>
 
-            <nav class="member-index" aria-label="Accès rapides du compte">
-              <button type="button" data-member-jump="memberLibrary">Playlists</button>
-              <button type="button" data-member-jump="memberHistory">Écoutes</button>
-              <button type="button" data-member-jump="webPassportSection">Passeport</button>
-              <button type="button" data-member-jump="memberSettings">Réglages</button>
-            </nav>
+            <section class="account-security-panel" aria-labelledby="accountSecurityTitle">
+              <div class="account-security-heading"><p class="eyebrow">Sécurité</p><h2 id="accountSecurityTitle">Sécurité du compte</h2></div>
+              <form id="communityPasswordForm" class="account-security-form">
+                <label>Ancien mot de passe<input id="communityCurrentPassword" type="password" minlength="10" autocomplete="current-password" required /></label>
+                <label>Nouveau mot de passe<input id="communityNewPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
+                <label>Confirmer le nouveau mot de passe<input id="communityConfirmPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
+                <button class="button primary" type="submit" id="communityPasswordSubmit">Modifier le mot de passe</button>
+                <p class="admin-error" id="communityPasswordStatus"></p>
+              </form>
+              <div class="account-security-actions">
+                <button class="button secondary" type="button" id="communityCloseSessions">Fermer les autres sessions</button>
+              </div>
+              <p class="account-security-note">Ces actions sont synchronisées avec Immigré App.</p>
+            </section>
+
+            <section class="account-security-panel" aria-labelledby="accountActivityTitle">
+              <div class="account-security-heading"><p class="eyebrow">Présence</p><h2 id="accountActivityTitle">Activité du profil</h2></div>
+              <p class="account-security-note">Choisis si les autres membres peuvent voir “Actif maintenant” ou ta dernière connexion avec la date et l’heure.</p>
+              <button class="button secondary" type="button" id="communityActivityToggle">Choisir</button>
+            </section>
+
+            <section class="account-security-panel account-danger-panel" aria-labelledby="accountDataTitle">
+              <div class="account-security-heading"><p class="eyebrow">Données</p><h2 id="accountDataTitle">Gestion du compte</h2></div>
+              <div class="account-security-actions">
+                <button class="button secondary" type="button" id="communityExportAccount">Télécharger mes données</button>
+                <button class="button secondary account-danger-button" type="button" id="communityDeleteAccount">Supprimer mon compte</button>
+              </div>
+              <p class="account-security-note">La suppression est définitive et supprime tes publications, playlists et données associées.</p>
+            </section>
+
             <form class="community-create-form" id="communityCreateForm" hidden>
               <label>Nom de la playlist<input id="communityPlaylistName" maxlength="80" placeholder="Zouille company" required /></label>
               <label class="community-create-cover">Pochette<input id="communityCreateCover" type="file" accept="image/png,image/jpeg,image/webp" data-community-create-cover /></label>
@@ -338,7 +309,7 @@
               <button class="button primary" type="submit">Krée</button>
             </form>
 
-            <div class="account-playlist-heading" id="memberLibrary">
+            <div class="account-playlist-heading">
               <div>
                 <p class="eyebrow">Tes playlists</p>
                 <h2>Ton espace musical</h2>
@@ -357,72 +328,15 @@
             </div>
             <div class="community-playlist-grid account-playlist-grid" id="favoritePlaylistGrid"></div>
 
-            <section class="account-recent-panel" id="memberHistory">
+            <section class="account-recent-panel">
               <div class="account-playlist-heading">
                 <div>
                   <p class="eyebrow">Activité récente</p>
                   <h2>Tes dernières écoutes</h2>
                 </div>
-                <button type="button" class="button secondary" id="accountReplay" hidden>▶ Tout réécouter</button>
               </div>
               <div class="track-grid compact account-recent-grid" id="accountRecentTracks"></div>
             </section>
-
-            <section class="web-passport-section" id="webPassportSection" aria-labelledby="webPassportTitle">
-              <header class="web-passport-heading"><div><p class="eyebrow">Identité kommunautaire</p><h2 id="webPassportTitle">Mon passeport membre</h2></div><span>Aperçu paysage · haute qualité</span></header>
-              <div class="web-passport-coming-soon" id="webPassportComingSoon"><strong>IM</strong><div><h3>Passeport en cours de création</h3><p>Cette fonction est encore en préparation pour ton compte.</p></div></div>
-              <div class="web-passport-private" id="webPassportPrivate" hidden>
-                <section class="web-passport-series"><header><div><small>PERSONNALISATION</small><h3>Choisis ta série</h3></div><span id="webPassportSeriesStatus">Passeport officiel</span></header><div id="webPassportSeriesList" role="listbox" aria-label="Séries de passeport"></div></section>
-                <section class="web-passport-signature"><header><div><small>SIGNATURE MANUELLE</small><h3>Signe avec la souris ou ton doigt</h3></div><span id="webPassportSignatureStatus">Signature requise</span></header><div class="web-passport-signature-pad"><canvas id="webPassportSignatureCanvas" width="900" height="260" aria-label="Zone de signature"></canvas></div><div><button class="button secondary" type="button" id="webPassportSignatureClear">Effacer</button><button class="button primary" type="button" id="webPassportSignatureSave" disabled>Valider ma signature</button></div></section>
-                <section class="web-passport-result"><button id="webPassportPreview" type="button" aria-label="Afficher le passeport en grand"><img id="webPassportImage" src="assets/passport/member-passport-template.png" alt="Passeport membre personnalisé" /><span id="webPassportStatus">Signe pour finaliser ton passeport</span></button><button class="button primary" type="button" id="webPassportDownload" disabled>Télécharger mon passeport</button></section>
-              </div>
-            </section>
-
-            <details id="memberSettings">
-              <summary>Sécurité, présence et données</summary>
-              <section class="account-security-panel" aria-labelledby="accountSecurityTitle">
-                <div class="account-security-heading"><p class="eyebrow">Sécurité</p><h2 id="accountSecurityTitle">Sécurité du compte</h2></div>
-                <form id="communityPasswordForm" class="account-security-form">
-                  <label>Ancien mot de passe<input id="communityCurrentPassword" type="password" minlength="10" autocomplete="current-password" required /></label>
-                  <label>Nouveau mot de passe<input id="communityNewPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
-                  <label>Confirmer le nouveau mot de passe<input id="communityConfirmPassword" type="password" minlength="10" autocomplete="new-password" required /></label>
-                  <button class="button primary" type="submit" id="communityPasswordSubmit">Modifier le mot de passe</button>
-                  <p class="admin-error" id="communityPasswordStatus"></p>
-                </form>
-                <div class="account-security-actions">
-                  <button class="button secondary" type="button" id="communityCloseSessions">Fermer les autres sessions</button>
-                </div>
-                <p class="account-security-note">Ces actions sont synchronisées avec Immigré App.</p>
-              </section>
-
-              <section class="account-security-panel" id="personalControls" aria-labelledby="personalHeading">
-                <div class="account-security-heading"><p class="eyebrow">Sur cet appareil</p><h2 id="personalHeading">Ton accueil musical</h2></div>
-                <p class="account-security-note">Retrouve ta dernière position et des titres choisis selon tes écoutes. Seul ton compte voit cette sélection. Ce réglage ne modifie pas ton historique.</p>
-                <div class="presence-actions">
-                  <button type="button" id="enableListening" aria-pressed="true">Accueil personnalisé</button>
-                  <button type="button" id="forgetPosition">Effacer la reprise</button>
-                </div>
-                <p id="personalStatus" role="status"></p>
-              </section>
-
-              <section class="account-security-panel" aria-labelledby="accountActivityTitle">
-                <div class="account-security-heading"><p class="eyebrow">Présence</p><h2 id="accountActivityTitle">Activité du profil</h2></div>
-                <p class="account-security-note">Choisis si les autres membres peuvent voir “Actif maintenant” ou ta dernière connexion avec la date et l’heure.</p>
-                <div class="presence-actions" id="communityActivityToggle" role="group" aria-labelledby="accountActivityTitle">
-                  <button type="button" data-presence="private" aria-pressed="false">Masquer</button>
-                  <button type="button" data-presence="public" aria-pressed="false">Afficher</button>
-                </div>
-              </section>
-
-              <section class="account-security-panel account-danger-panel" aria-labelledby="accountDataTitle">
-                <div class="account-security-heading"><p class="eyebrow">Données</p><h2 id="accountDataTitle">Gestion du compte</h2></div>
-                <div class="account-security-actions">
-                  <button class="button secondary" type="button" id="communityExportAccount">Télécharger mes données</button>
-                  <button class="button secondary account-danger-button" type="button" id="communityDeleteAccount">Supprimer mon compte</button>
-                </div>
-                <p class="account-security-note">La suppression est définitive et supprime tes publications, playlists et données associées.</p>
-              </section>
-            </details>
           </section>
         </div>
       </section>
@@ -597,7 +511,9 @@
           <div class="app-kapsules web-kapsules" id="appKapsules" hidden aria-label="Kapsules du jour"></div>
           <section class="social-composer-card" id="socialComposerCard">
             <div class="social-composer-guest" id="socialComposerGuest" hidden>
-              <h2>Pour réagir ou publier</h2>
+              <p class="eyebrow">Lecture seule</p>
+              <h2>Konnecte-toi pour publier</h2>
+              <p>Les posts sont publics, mais seuls les membres peuvent publier, liker, commenter et retweeter.</p>
               <button class="button primary" type="button" id="socialGuestLogin">Se konnecter</button>
             </div>
             <form class="social-composer" id="socialComposer">
@@ -607,19 +523,16 @@
                   <p class="eyebrow">Nouveau post</p>
                   <h2>Quoi de neuf&nbsp;?</h2>
                 </div>
-                <button type="button" id="composeFold" aria-label="Réduire le brouillon">Réduire</button>
               </div>
-              <div class="compose-writing"><textarea id="socialPostBody" maxlength="700" rows="4" placeholder="Un mot pour la kommu ?" aria-label="Texte de la publication"></textarea><div class="compose-writing-meta"><span>Texte facultatif avec un média</span><span id="socialComposerCount">0 / 700</span></div></div>
+              <div class="compose-writing"><textarea id="socialPostBody" maxlength="700" rows="4" placeholder="Qu’est-ce que tu veux partager avec la kommu ?" aria-label="Texte de la publication"></textarea><div class="compose-writing-meta"><span>Texte facultatif avec un média</span><span id="socialComposerCount">0 / 700</span></div></div>
               <div class="social-emote-input-preview" id="socialComposerEmotePreview" hidden></div>
               <div class="social-mention-menu" id="socialMentionMenu" hidden role="listbox" aria-label="Membres à mentionner"></div>
               <div class="social-media-preview" id="socialMediaPreview" hidden></div>
-              <button type="button" id="composeSong" hidden title="Retirer le titre du post"></button>
               <div class="social-composer-footer">
                 <div class="social-compose-tools">
                   <button class="social-tool-button" type="button" id="socialMediaUpload" title="Ajouter une photo ou une vidéo">＋ Média</button>
                   <button class="social-tool-button social-emote-open" type="button" data-social-emote-open title="Ajouter une emote">☺ Emotes</button>
                   <button class="social-tool-button" type="button" id="socialVoiceOpen" aria-expanded="false" aria-controls="socialVoiceComposer">🎙 Vocal</button>
-                  <button class="social-tool-button" type="button" id="attachMusic" aria-haspopup="dialog" title="Joindre un morceau du catalogue">♫ Musique</button>
                   <details class="social-compose-more"><summary>＋ Options</summary><div>
                   <button class="social-tool-button" type="button" id="socialShareCurrent" title="Partager le titre en cours">♫ Titre actuel</button>
                   <button class="social-tool-button" type="button" id="socialPollToggle" title="Ajouter un sondage">▣ Sondage</button>
@@ -667,7 +580,8 @@
           <section class="social-feed-panel">
             <div class="social-feed-heading">
               <div>
-                <h2>Le fil</h2>
+                <span class="social-feed-kicker">En ce moment</span>
+                <h2>Les tweets récents</h2>
               </div>
               <div class="social-feed-controls">
                 <label class="social-search-field">
@@ -676,18 +590,6 @@
                 </label>
                 <button class="social-filter-button" type="button" id="socialFavoritesToggle" aria-pressed="false">☆ Favoris</button>
               </div>
-            </div>
-            <div class="feed-kinds" role="group" aria-label="Contenu du fil">
-              <button type="button" data-kind="all" aria-pressed="true">Tout</button>
-              <button type="button" data-kind="audio" aria-pressed="false">Sons</button>
-              <button type="button" data-kind="visual" aria-pressed="false">Photos &amp; vidéos</button>
-              <button type="button" data-kind="poll" aria-pressed="false">Sondages</button>
-            </div>
-            <div id="feedRadio" class="cut-player" hidden>
-              <div class="cut-jackets" aria-hidden="true"></div>
-              <div><small>La sélection du fil</small><strong></strong></div>
-              <button type="button" class="cut-play">▶ Tout écouter</button>
-              <button type="button" class="cut-add" title="Ajouter à la file d’écoute" aria-label="Ajouter la sélection à la file d’écoute">+</button>
             </div>
             <div class="social-feed" id="socialFeed"></div>
           </section>
@@ -722,31 +624,21 @@
           <nav class="content-surface-tabs" aria-label="Espaces Musique">
             <button class="is-active" type="button" data-page="music" aria-pressed="true">Musique</button>
             <button type="button" data-page="clips" aria-pressed="false">Klips</button>
-            <button type="button" data-page="radio" aria-pressed="false">Radio</button>
           </nav>
-          <h1 class="sr-only">Musique</h1>
-          <div class="rack-links">
-            <button type="button" data-track-search aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg> Rechercher</button>
-            <button type="button" data-rack-jump=".catalog-panel">Katalogue ↘</button>
-            <button type="button" data-rack-jump=".community-playlists-panel">Playlists ↘</button>
+          <div class="page-heading">
+            <p class="eyebrow">Katalogue</p>
+            <h1>Musique</h1>
           </div>
-          <section id="recordRack" aria-label="Les plus écoutés" aria-roledescription="carrousel" hidden>
-            <div class="rack-copy">
-              <p>Les plus écoutés <span id="rackRank"></span></p>
-              <h2 id="rackTitle" aria-live="polite" aria-atomic="true"></h2>
-              <small id="rackCredit"></small>
-              <div class="rack-actions">
-                <button type="button" id="rackPlay"></button>
-                <button type="button" id="rackAdd" class="queue-add-button"></button>
-                <button type="button" id="rackPlaylist" class="playlist-add-button">▣</button>
+
+          <section class="community-playlists-panel music-community-priority">
+            <div class="section-title-row">
+              <div>
+                <p class="eyebrow">Kommunauté</p>
+                <h2>Playlists de la kommunauté</h2>
               </div>
             </div>
-            <div id="rackSleeves" aria-hidden="true"></div>
-            <div class="rack-controls">
-              <button type="button" id="rackPrev" aria-label="Pochette précédente">←</button>
-              <div id="rackSteps" aria-hidden="true"></div>
-              <button type="button" id="rackNext" aria-label="Pochette suivante">→</button>
-            </div>
+            <div class="community-playlist-grid" id="communityPlaylistGrid"></div>
+            <button class="community-account-link nav-button" type="button" data-page="account">Gérer mes playlists dans mon espace personnel →</button>
           </section>
 
           <section class="music-feature">
@@ -781,17 +673,6 @@
                 <div id="randomTrack"></div>
               </div>
             </article>
-          </section>
-
-          <section class="community-playlists-panel music-community-priority">
-            <div class="section-title-row">
-              <div>
-                <p class="eyebrow">Kommunauté</p>
-                <h2>Playlists de la kommunauté</h2>
-              </div>
-            </div>
-            <div class="community-playlist-grid" id="communityPlaylistGrid"></div>
-            <button class="community-account-link nav-button" type="button" data-page="account">Gérer mes playlists dans mon espace personnel →</button>
           </section>
 
           <section class="catalog-panel">
@@ -842,56 +723,39 @@
 
       <section class="page-view" id="radioPage" data-view="radio">
         <div class="page-shell radio-shell">
-          <nav class="content-surface-tabs" aria-label="Espaces Musique">
-            <button type="button" data-page="music" aria-pressed="false">Musique</button>
-            <button type="button" data-page="clips" aria-pressed="false">Klips</button>
-            <button class="is-active" type="button" data-page="radio" aria-pressed="true">Radio</button>
-          </nav>
-          <article id="station" aria-labelledby="stationName" data-tape="all">
-            <div class="cassette-area">
-              <div class="cassette" aria-hidden="true">
-                <i></i><i></i><i></i><i></i>
-                <div class="tape-label">
-                  <div class="tape-name"><b>IP</b><strong>Immigré Production</strong><small>STÉRÉO</small></div>
-                  <div class="tape-colors"></div>
-                  <div class="tape-window"><div class="tape-spool"></div><span id="tapeTime"></span><div class="tape-spool"></div></div>
-                  <div class="tape-details"><b id="cassetteNo">01</b><span id="cassetteLabel">Tout le label</span><strong>✳ C–90</strong></div>
-                </div>
-                <div class="tape-guide"><i></i><i></i><i></i><i></i></div>
-              </div>
-              <div id="windTape" hidden role="slider" tabindex="0" aria-label="Position sur la cassette" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-describedby="windHint"></div>
-              <span id="windHint" hidden>↔ Glisse sur la cassette pour avancer ou reculer</span>
-            </div>
-            <div class="station-info">
-              <div class="station-led"><span id="radioStatus">Prête à jouer</span><span id="radioTrackPosition"></span></div>
-              <h1 id="stationName">Immigré FM</h1>
-              <div class="station-picks" role="group" aria-label="Choisir le programme">
-                <button type="button" aria-pressed="true" data-tape="all">Tout le label</button>
-                <button type="button" aria-pressed="false" data-tape="kronikes-anciennes">Kronikes</button>
-                <button type="button" aria-pressed="false" data-tape="summer-mix-2026">Summer Mix</button>
-              </div>
-              <div id="radioNow" aria-live="polite" aria-atomic="true"></div>
-              <div class="station-keys">
-                <button type="button" id="radioRandomPrev" aria-label="Titre précédent" title="Titre précédent" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v14H4zm16 0L8 12l12 7z"/></svg></button>
-                <button type="button" id="radioRandomPlay"><span>▶</span> Lancer la radio</button>
-                <button type="button" id="radioRandomNext" aria-label="Titre suivant" title="Titre suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h3v14h-3ZM4 5l12 7-12 7z"/></svg></button>
-                <label title="Volume" class="station-volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2zm13-1a6 6 0 0 1 0 8l-1-2q2-2 0-4zm3-4a11 11 0 0 1 0 16l-1-2a9 9 0 0 0 0-12z"/></svg><input aria-label="Volume de la radio" id="radioVolume" type="range" min="0" max="100" value="80" /></label>
-              </div>
-            </div>
-          </article>
           <div class="radio-grid">
-            <section class="fm-log">
-              <div id="radioNextTrack"></div>
-              <h2>Derniers passages</h2>
-              <ol id="radioHistory"></ol>
-            </section>
+            <article class="radio-station primary-station">
+              <div class="station-topline">
+                <p class="eyebrow">Station 01</p>
+                <span>Aléatoire</span>
+              </div>
+              <h2>La radio Immigré Prod</h2>
+              <div class="radio-now" id="radioNow"></div>
+              <div class="radio-context" aria-live="polite">
+                <div class="radio-context-line"><span id="radioStatus">Prête à jouer</span><strong id="radioTrackPosition"></strong></div>
+                <div class="radio-next-track" id="radioNextTrack"></div>
+                <div class="radio-history-panel">
+                  <div class="radio-context-line"><span>Derniers passages</span></div>
+                  <ol id="radioHistory"></ol>
+                </div>
+              </div>
+              <div class="radio-actions">
+                <button class="radio-control" type="button" id="radioRandomPrev" aria-label="Titre précédent" title="Titre précédent">⏮</button>
+                <button class="radio-control main-radio-control" type="button" id="radioRandomPlay" aria-label="Lecture" title="Lecture">▶</button>
+                <button class="radio-control" type="button" id="radioRandomNext" aria-label="Titre suivant" title="Titre suivant">⏭</button>
+              </div>
+              <label class="radio-volume">Volume
+                <input id="radioVolume" type="range" min="0" max="100" value="80" />
+              </label>
+              <iframe class="radio-player radio-hidden-player" id="radioRandomPlayer" title="Radio Immigré Production" scrolling="no" frameborder="no" allow="autoplay"></iframe>
+            </article>
+
             <article class="radio-station radio-queue-station">
               <div class="station-topline">
-                <p class="eyebrow">La radio de la kommu</p>
+                <p class="eyebrow">Station 02</p>
                 <span>Interactive</span>
               </div>
               <h2>Twitch Queue</h2>
-              <p>Propose un titre pour la file partagée du live.</p>
               <form class="radio-request-form" id="radioRequestForm">
                 <input id="radioPseudo" maxlength="24" placeholder="Pseudo" required />
                 <input id="radioUrl" type="url" placeholder="Lien SoundCloud / YouTube / playlist" required />
@@ -901,7 +765,6 @@
                 <button class="button primary" type="button" id="radioQueueActivate">Activer</button>
                 <button class="button secondary" type="button" id="radioQueueNext">Passer le titre</button>
               </div>
-              <p id="radioQueueMessage" role="status"></p>
               <div class="radio-queue-player" id="radioQueuePlayer"></div>
               <div class="radio-queue" id="radioQueue"></div>
             </article>
@@ -924,7 +787,6 @@
           <nav class="content-surface-tabs clip-surface-tabs" aria-label="Espaces Musique">
             <button type="button" data-page="music" aria-pressed="false">Musique</button>
             <button class="is-active" type="button" data-page="clips" aria-pressed="true">Klips</button>
-            <button type="button" data-page="radio" aria-pressed="false">Radio</button>
           </nav>
           <div class="page-heading clip-heading">
             <p class="eyebrow">Klips</p>
@@ -948,56 +810,13 @@
       <section class="page-view" id="gamePage" data-view="game">
         <div class="page-shell game-shell">
           <section class="game-library" aria-labelledby="gameLibraryTitle">
-            <header class="page-heading arcade-heading"><p class="eyebrow">Immigré Games</p><h1 id="gameLibraryTitle">La salle d’arcade</h1><img src="assets/app-preview/immigre-games.webp" alt="" /></header>
+            <header class="game-library-brand"><img src="assets/app-preview/immigre-games.webp" alt="Immigré Games" /><h1 class="sr-only" id="gameLibraryTitle">Immigré Games</h1></header>
             <div class="web-game-banner-grid">
-              <div id="arcadeStage">
-                <div class="arcade-screen" aria-hidden="true">
-                  <img src="assets/games/kafmillion-announcement.webp" alt="" loading="lazy" decoding="async" />
-                  <img src="assets/app-preview/kafblindtest-banner.webp" alt="" hidden loading="lazy" decoding="async" />
-                  <img src="assets/app-preview/kafmusique-du-jour-banner.webp" alt="" hidden loading="lazy" decoding="async" />
-                  <img src="assets/minigame/al-marj-games-banner.webp?v=3" alt="" hidden loading="lazy" decoding="async" />
-                  <img src="assets/juste-kafpoint/ui/banner.webp?v=2" alt="" hidden loading="lazy" decoding="async" />
-                </div>
-                <div class="arcade-caption">
-                  <div aria-live="polite">
-                    <strong>Qui veut gagner des Kafpoints</strong>
-                    <p>15 questions, 3 paliers et jusqu’à 1 000 Kafpoints à gagner.</p>
-                  </div>
-                  <a href="/kafpoints-web/" id="arcadeStart">Jouer <span aria-hidden="true">▶</span></a>
-                </div>
-              </div>
-              <div class="arcade-rail" role="group" aria-label="Choisir un jeu">
-                <div class="arcade-row">
-                  <button type="button" class="arcade-choice" aria-pressed="true" aria-controls="arcadeStage" data-pitch="15 questions, 3 paliers et jusqu’à 1 000 Kafpoints à gagner.">
-                    <b>01</b><span><small>Quiz</small>Qui veut gagner des Kafpoints</span>
-                  </button>
-                  <a href="/kafpoints-web/" aria-label="Jouer à Qui veut gagner des Kafpoints"><span aria-hidden="true">▶</span></a>
-                </div>
-                <div class="arcade-row">
-                  <button type="button" class="arcade-choice" aria-pressed="false" aria-controls="arcadeStage" data-pitch="Reconnais les titres avant la fin du chrono, en 10 manches.">
-                    <b>02</b><span><small>Blind test</small>Kafblindtest</span>
-                  </button>
-                  <a href="/kafgames-web/?game=blindtest" aria-label="Jouer au Kafblindtest"><span aria-hidden="true">▶</span></a>
-                </div>
-                <div class="arcade-row">
-                  <button type="button" class="arcade-choice" aria-pressed="false" aria-controls="arcadeStage" data-pitch="Écoute la moitié du morceau du jour pour gagner 20 Kafpoints.">
-                    <b>03</b><span><small>Défi quotidien</small>Kafmusique du jour</span>
-                  </button>
-                  <a href="/kafgames-web/?game=daily-kafmusic" aria-label="Écouter la Kafmusique du jour"><span aria-hidden="true">▶</span></a>
-                </div>
-                <div class="arcade-row">
-                  <button type="button" class="arcade-choice" aria-pressed="false" aria-controls="arcadeStage" data-pitch="Vise les cibles et bats ton record.">
-                    <b>04</b><span><small>Adresse</small>Al Marj Target</span>
-                  </button>
-                  <a href="/al-marj-target" aria-label="Jouer à Al Marj Target"><span aria-hidden="true">▶</span></a>
-                </div>
-                <div class="arcade-row">
-                  <button type="button" class="arcade-choice" aria-pressed="false" aria-controls="arcadeStage" data-pitch="À toi de trouver le juste prix en Kafpoints.">
-                    <b>05</b><span><small>Estimation</small>Le Juste Kafpoint</span>
-                  </button>
-                  <a href="/juste-kafpoint" aria-label="Jouer au Juste Kafpoint"><span aria-hidden="true">▶</span></a>
-                </div>
-              </div>
+              <a class="is-featured" href="/kafpoints-web/" aria-label="Jouer à Qui veut gagner des Kafpoints"><img src="assets/games/kafmillion-announcement.webp" alt="Qui veut gagner des Kafpoints" fetchpriority="high" decoding="async" /></a>
+              <a href="/kafgames-web/?game=blindtest" aria-label="Jouer au Kafblindtest"><img src="assets/app-preview/kafblindtest-banner.webp" alt="Kafblindtest" loading="lazy" decoding="async" /></a>
+              <a href="/kafgames-web/?game=daily-kafmusic" aria-label="Écouter la Kafmusique du jour"><img src="assets/app-preview/kafmusique-du-jour-banner.webp" alt="Kafmusique du jour" loading="lazy" decoding="async" /></a>
+              <a href="/al-marj-target" aria-label="Jouer à Al Marj Target"><img src="assets/minigame/al-marj-games-banner.webp?v=3" alt="Al Marj Target" loading="lazy" decoding="async" /></a>
+              <a href="/juste-kafpoint" aria-label="Jouer au Juste Kafpoint"><img src="assets/juste-kafpoint/ui/banner.webp?v=2" alt="Le Juste Kafpoint" loading="lazy" decoding="async" /></a>
             </div>
           </section>
         </div>
@@ -1005,44 +824,18 @@
 
       <section class="page-view" id="storePage" data-view="store">
         <div class="page-shell">
-          <div class="lookbook">
-            <div class="shop-heading">
-              <p>Immigré Production <span>/</span> Boutique fictive</p>
-              <h1>La boutique</h1>
-              <button type="button" id="shopExplore">Voir la collection <span aria-hidden="true">↓</span></button>
-            </div>
-            <div class="shop-poster" aria-hidden="true"></div>
-          </div>
-          <div class="shop-tools">
-            <div role="group" id="shopFilters" aria-label="Filtrer les articles"></div>
-            <span id="shopMatches" role="status"></span>
+          <div class="page-heading">
+            <p class="eyebrow">Boutique</p>
+            <h1>Boutique</h1>
           </div>
           <div class="product-grid" id="productGrid"></div>
-          <dialog id="shopViewer" aria-labelledby="shopTitle">
-            <div class="shop-spread">
-              <img alt="" />
-              <button type="button" id="shopClose" aria-label="Fermer l’aperçu" autofocus>×</button>
-              <div>
-                <small>Boutique fictive</small>
-                <h2 id="shopTitle" aria-live="polite"></h2>
-                <p id="shopDetails"></p>
-                <strong id="shopPrice"></strong>
-                <button type="button" id="shopOrder">Ajouter au panier</button>
-                <div class="shop-pager">
-                  <button type="button" data-move="-1" aria-label="Article précédent">←</button>
-                  <span id="shopCount"></span>
-                  <button type="button" data-move="1" aria-label="Article suivant">→</button>
-                </div>
-              </div>
-            </div>
-          </dialog>
         </div>
       </section>
 
       <section class="page-view" id="cartPage" data-view="cart">
         <div class="page-shell checkout-shell">
           <div class="page-heading">
-            <p class="eyebrow">Kommande fictive · Utilise des coordonnées de test</p>
+            <p class="eyebrow">Kommande</p>
             <h1>Panier</h1>
           </div>
           <div class="checkout-grid">
@@ -1073,9 +866,8 @@
               <h2>Immigré Cart</h2>
               <div id="cartItems"></div>
               <div class="summary-line"><span>Sous-total</span><strong id="cartSubtotal">0,00 EUR</strong></div>
-              <div class="summary-line"><span>Livraison</span><strong id="cartDelivery">0,00 EUR</strong></div>
-              <div class="summary-line total"><span>Total</span><strong id="cartTotal">0,00 EUR</strong></div>
-              <button type="button" class="button secondary" data-page="store">Retour à la boutique</button>
+              <div class="summary-line"><span>Livraison</span><strong>4,99 EUR</strong></div>
+              <div class="summary-line total"><span>Total</span><strong id="cartTotal">4,99 EUR</strong></div>
             </aside>
           </div>
         </div>
@@ -1084,7 +876,7 @@
       <section class="page-view" id="paymentPage" data-view="payment">
         <div class="page-shell checkout-shell">
           <div class="page-heading">
-            <p class="eyebrow">Simulation · Aucune transaction réelle</p>
+            <p class="eyebrow">Paiement sécurisé</p>
             <h1>Paiement</h1>
           </div>
           <div class="payment-layout">
@@ -1106,7 +898,7 @@
               </section>
               <section class="checkout-step" id="cardPaymentFields">
                 <h2>Karte bancaire</h2>
-                <div class="payment-warning">Utilise uniquement des données fictives. Ne saisis jamais ta vraie carte.</div>
+                <div class="payment-warning">Utilisez un numéro de test.</div>
                 <div class="form-grid">
                   <label class="wide">Numéro de karte<input id="cardNumber" name="card" inputmode="numeric" required placeholder="4242 4242 4242 4242" maxlength="19" /></label>
                   <label>Expiration<input id="cardExpiry" name="expiry" required placeholder="MM/AA" maxlength="5" /></label>
@@ -1707,7 +1499,7 @@
           <div class="account-modal-benefits">
             <span><strong>01</strong> Krée tes playlists publiques</span>
             <span><strong>02</strong> Toi seul peux les modifier</span>
-            <span><strong>03</strong> Partage tes coups de keur sur le Social</span>
+            <span><strong>03</strong> Nouvelles fonctions bientôt</span>
           </div>
           <p class="account-modal-social-note"><strong>Nouveauté : Social</strong> Un fil façon Twitter réservé à Immigré Production, disponible sur le site et dans son application mobile dédiée.</p>
           <div class="account-modal-actions">
@@ -1740,68 +1532,63 @@
       </section>
     </div>
 
-    <dialog id="musicFinder" aria-labelledby="finderLabel">
-      <header>
-        <label id="finderLabel" for="findSong">Rechercher une musique</label>
-        <button type="button" id="findClose" aria-label="Fermer la recherche">×</button>
-      </header>
-      <div class="finder-input">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="21" height="21" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-        <input id="findSong" type="search" placeholder="Titre, album ou artiste" autocomplete="off" enterkeyhint="play" aria-controls="finderResults" autofocus />
-      </div>
-      <div id="finderStatus" role="status"></div>
-      <div id="finderResults"></div>
-      <footer><span>↑ ↓ Parcourir</span><span>Entrée · Écouter</span><span>Maj + Entrée · Ajouter à la file</span></footer>
-    </dialog>
+    <div class="activity-consent-modal" id="activityConsentModal" hidden>
+      <div class="activity-consent-backdrop"></div>
+      <section class="activity-consent-card" role="dialog" aria-modal="true" aria-labelledby="activityConsentTitle">
+        <img src="assets/logos/immigre-production-logo-192.webp" alt="" class="activity-consent-logo" />
+        <p class="eyebrow">Vie privée de la kommu</p>
+        <h2 id="activityConsentTitle">Un nouveau détail sur les profils</h2>
+        <p>Pour rendre les profils plus vivants, Immigré Production peut afficher publiquement si tu es <strong>actif maintenant</strong> ou ta <strong>dernière connexion</strong>, avec la date et l’heure.</p>
+        <p>Tu peux changer ton choix à tout moment dans les réglages. Aucun autre détail de ton activité n’est partagé.</p>
+        <button class="button primary" type="button" id="activityConsentAccept">J’accepte</button>
+        <button class="button secondary" type="button" id="activityConsentDecline">Je refuse</button>
+      </section>
+    </div>
+
+    <div class="social-app-announcement" id="socialAppAnnouncement" hidden>
+      <div class="social-app-announcement-backdrop" data-social-app-close></div>
+      <section class="social-app-announcement-card" role="dialog" aria-modal="true" aria-labelledby="socialAppAnnouncementTitle">
+        <button class="icon-button social-app-announcement-close" type="button" data-social-app-close aria-label="Fermer">×</button>
+        <div class="social-app-announcement-mark">✦</div>
+        <p class="eyebrow">Giga mise à jour</p>
+        <h2 id="socialAppAnnouncementTitle">Toute la prod dans Immigré App</h2>
+        <p class="social-app-announcement-lead">L’ancienne app Social regroupe désormais la musique, le lecteur, la radio, les klips, le store, Kontact et toute la kommu.</p>
+        <div class="social-app-install-steps">
+          <article>
+            <strong>Android</strong>
+            <span>Télécharge l’APK pour profiter du lecteur Android natif, de la lecture en arrière-plan et des commandes sur l’écran verrouillé.</span>
+          </article>
+          <article>
+            <strong>iPhone / iPad</strong>
+            <span>Ouvre Immigré App dans Safari, appuie sur Partager, puis choisis « Ajouter à l’écran d’accueil ».</span>
+          </article>
+        </div>
+        <div class="social-app-announcement-actions">
+          <a class="button primary" href="https://immigreprod.pages.dev/social-app/" data-social-app-open>Ouvrir Immigré App</a>
+          <a class="button secondary apk-download-button" href="/assets/downloads/Immigre-App-v2.0.6.apk" download>Télécharger l’APK V2.0.6</a>
+          <button class="button secondary" type="button" data-social-app-close>Plus tard</button>
+        </div>
+      </section>
+    </div>
 
     <aside class="global-music-player" id="globalMusicPlayer" hidden aria-label="Lecteur musical Immigré Production">
-      <button class="global-player-close" type="button" id="globalPlayerClose" aria-label="Réduire le lecteur" title="Réduire le lecteur">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
-      </button>
-      <button class="global-player-reopen" type="button" id="globalPlayerReopen" aria-label="Agrandir le lecteur" title="Agrandir le lecteur">
-        <img alt="" width="42" height="42" id="miniArtwork" />
-      </button>
-      <div class="deck-sky" aria-hidden="true"><div class="deck-radiance"></div><div class="deck-horizon"></div></div>
-      <div class="deck-header">
-        <button id="deckBack" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 8 8 8 8-8"/></svg> Réduire</button>
-        <span>Immigré Production</span>
-        <button id="deckShare" type="button">Partager <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></svg></button>
-      </div>
+      <button class="global-player-close" type="button" id="globalPlayerClose" aria-label="Masquer le lecteur" title="Masquer le lecteur">×</button>
+      <button class="global-player-reopen" type="button" id="globalPlayerReopen" aria-label="Afficher le lecteur" title="Afficher le lecteur">♫</button>
       <div class="global-player-track">
-        <span class="deck-arm" aria-hidden="true">
-          <svg viewBox="0 0 400 400">
-            <defs>
-              <linearGradient id="armMetal"><stop stop-color="#6c5431"/><stop offset=".23" stop-color="#fff5ce"/><stop offset=".52" stop-color="#cba673"/><stop offset=".8" stop-color="#8f6e45"/><stop offset="1" stop-color="#f8dfac"/></linearGradient>
-              <radialGradient id="armPivot"><stop stop-color="#625440"/><stop offset=".5" stop-color="#161615"/><stop offset=".63" stop-color="#f6db9d"/><stop offset=".7" stop-color="#986d35"/><stop offset=".77" stop-color="#201e19"/><stop offset=".92" stop-color="#141312"/><stop offset="1" stop-color="#776752"/></radialGradient>
-            </defs>
-            <circle cx="380" cy="40" r="26" fill="url(#armPivot)"/>
-            <g class="deck-needle">
-              <path d="M380 19v182q0 12-10 22l-21 21" fill="none" stroke="#151310" stroke-width="9"/>
-              <path d="M380 196q0 16-10 27l-21 21" fill="none" stroke="#cda96a" stroke-width="6"/>
-              <rect x="376.5" y="12" width="7" height="195" rx="3" fill="url(#armMetal)"/>
-              <rect x="368" y="4" width="24" height="20" rx="3" fill="url(#armMetal)"/>
-              <circle cx="380" cy="40" r="13" fill="url(#armPivot)"/>
-              <g transform="translate(356 237) rotate(45)"><rect x="-9" y="-16" width="18" height="30" rx="2" fill="url(#armMetal)"/><rect x="-7" y="9" width="14" height="10" rx="2" fill="#d84424"/></g>
-            </g>
-          </svg>
-        </span>
         <img id="globalPlayerArtwork" src="assets/logos/immigre-production-logo-192.webp" alt="" />
         <div>
-          <span id="playerSource">Immigré Production</span>
+          <span>Immigré Production</span>
           <strong id="globalPlayerTitle">Choisis un titre</strong>
         </div>
       </div>
-      <button type="button" id="deckWave" aria-pressed="true" aria-label="Ondes du morceau" title="Afficher ou masquer les ondes du morceau" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-16v20m4-15v10m4-13v16m4-11v6"/></svg>
-      </button>
       <div class="global-player-main">
         <div class="global-player-actions">
-          <button class="global-player-button" type="button" id="globalPlayerShuffle" aria-label="Lecture aléatoire désactivée" title="Lecture aléatoire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2c6 0 8 14 14 14h2m-4-4 4 4-4 3M3 19h2q3 0 5-4m4-6q2-4 5-4h2m-4-3 4 3-4 4"/></svg></button>
-          <button class="global-player-button" type="button" id="globalPlayerPrevious" aria-label="Titre précédent" title="Titre précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14"/><path fill="currentColor" d="M19 5 8 12l11 7z"/></svg></button>
-          <button class="global-player-button is-primary" type="button" id="globalPlayerToggle" aria-label="Lecture" title="Lecture"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ip-play" fill="currentColor" d="M6 4v16l14-8Z"/><path class="ip-pause" fill="currentColor" d="M6 5h3v14H6zm9 0h3v14h-3z"/></svg></button>
-          <button class="global-player-button" type="button" id="globalPlayerNext" aria-label="Titre suivant" title="Titre suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14"/><path fill="currentColor" d="M5 5v14l11-7z"/></svg></button>
-          <button class="global-player-button" type="button" id="globalPlayerRepeat" aria-label="Répétition désactivée" title="Répétition"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V9q0-4 4-4h13m-4-3 4 3-4 4m5 4v2q0 4-4 4H4m4-4-4 4 4 3"/></svg></button>
-          <button class="global-player-button queue-toggle" type="button" id="globalPlayerQueueToggle" aria-label="Afficher la file d'écoute" aria-expanded="false" title="File d'écoute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h10M3 19h10"/><path fill="currentColor" d="M17 11v9l5-4.5z"/></svg><span id="globalPlayerQueueCount">0</span></button>
+          <button class="global-player-button" type="button" id="globalPlayerShuffle" aria-label="Lecture aléatoire désactivée" title="Lecture aléatoire">⤨</button>
+          <button class="global-player-button" type="button" id="globalPlayerPrevious" aria-label="Titre précédent" title="Titre précédent">⏮</button>
+          <button class="global-player-button is-primary" type="button" id="globalPlayerToggle" aria-label="Lecture" title="Lecture">▶</button>
+          <button class="global-player-button" type="button" id="globalPlayerNext" aria-label="Titre suivant" title="Titre suivant">⏭</button>
+          <button class="global-player-button" type="button" id="globalPlayerRepeat" aria-label="Répétition désactivée" title="Répétition">↻</button>
+          <button class="global-player-button queue-toggle" type="button" id="globalPlayerQueueToggle" aria-label="Afficher la file d'écoute" aria-expanded="false" title="File d'écoute">☷<span id="globalPlayerQueueCount">0</span></button>
         </div>
         <div class="global-player-progress">
           <span id="globalPlayerCurrentTime">0:00</span>
@@ -1818,8 +1605,6 @@
           <strong>File d'écoute</strong>
           <button class="queue-clear-button" type="button" id="globalPlayerQueueClear">Vider</button>
         </div>
-        <div id="stationNotice" hidden><span>Immigré FM joue en continu. Ta file est conservée.</span><button type="button" id="stationLeave">Quitter la radio</button></div>
-        <div id="restoreQueue" hidden><span>File vidée</span><button type="button">Annuler</button></div>
         <ol id="globalPlayerQueueList"></ol>
       </section>
       <audio id="globalPlayerAudio" preload="metadata" playsinline hidden></audio>
@@ -1900,14 +1685,12 @@
     <script src="social-comfort.js?v=1"></script>
     <script src="audio-stream.js?v=3"></script>
     <script src="/wrap-immigre.js?v=3"></script>
-    <script src="script.js?v=79"></script>
+    <script src="script.js?v=73"></script>
     <script src="/admin-app-gate.js?v=2"></script>
     <script src="/sun-times.js?v=1"></script>
-    <script src="site-app-features.js?v=13"></script>
-    <script src="vinyl-scratch.js?v=4"></script>
-    <script src="site-app-extras.js?v=5"></script>
-    <script src="image-cropper.js?v=2"></script>
-    <script src="site-v4-studio.js?v=1"></script>
+    <script src="site-app-features.js?v=12"></script>
+    <script src="vinyl-scratch.js?v=3"></script>
+    <script src="site-app-extras.js?v=1"></script>
     <script src="kafmoments.js?v=4"></script>
     <script src="social-pulse.js?v=13"></script>
     <script src="site-kommu-suite.js?v=1"></script>

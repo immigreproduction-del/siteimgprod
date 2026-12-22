@@ -164,27 +164,5 @@
     };
   }
 
-  // Read only the decoded scratch window. No capture, audio graph changes or extra requests.
-  function readPeaks(id, seconds, output) {
-    const span = windows.get(id);
-    if (!span || !output.length || seconds < span.start || seconds >= span.end) return false;
-    const { buffer } = span;
-    const centre = Math.floor((seconds - span.start) * buffer.sampleRate);
-    const step = Math.max(1, Math.round(.55 * buffer.sampleRate / output.length));
-    const offset = centre - Math.floor(output.length * step / 2);
-    const left = buffer.getChannelData(0);
-    const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
-    for (let i = 0; i < output.length; i++) {
-      const first = offset + step * i;
-      const end = Math.min(first + step, left.length);
-      let energy = 0;
-      for (let n = Math.max(0, first); n < end; n += 4) {
-        energy += left[n] * left[n] + right[n] * right[n];
-      }
-      output[i] = Math.min(1, Math.sqrt(energy * 2 / step) * 2.8);
-    }
-    return true;
-  }
-
-  window.ImmigreScratch = { warm, start, unlock, covers, readPeaks };
+  window.ImmigreScratch = { warm, start, unlock, covers };
 })();
