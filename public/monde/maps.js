@@ -64,7 +64,8 @@
     fete: "/assets/monde/kafkalino-fete.webp",
   };
   const IMG = {};
-  const load = (key, src, into = IMG) => new Promise((resolve) => {
+  // decode : la décompresser tout de suite ; non pour les lieux voisins sur téléphone (voir loadArt).
+  const load = (key, src, into = IMG, decode = true) => new Promise((resolve) => {
     const image = new Image();
     image.decoding = "async";
     // Prête dès qu'elle est arrivée ; et décodée en arrière-plan (sans l'attendre) : en arrivant sur un lieu préparé
@@ -72,7 +73,7 @@
     image.onload = () => {
       into[key] = image;
       resolve();
-      image.decode?.().catch(() => {});
+      if (decode) image.decode?.().catch(() => {});
     };
     image.onerror = () => resolve();
     image.src = src;
@@ -80,11 +81,18 @@
 
   // Les grandes illustrations d'une carte (map.art → map.img) : chargées seulement quand on y va,
   // ou un peu avant (les lieux voisins). Une image manquante ne bloque rien.
-  function loadArt(map) {
+  // decode false (les lieux voisins, sur téléphone) : l'image arrive mais reste compressée. Décompressées, celles de tous les
+  // voisins prenaient jusqu'à 24 Mo chacune, et l'iPhone finit par fermer la page. Elle l'est au départ vers le lieu (leave).
+  function loadArt(map, decode = true) {
     if (!map?.art) return Promise.resolve();
+    if (decode && map.artPacked && map.artReady) {
+      map.artPacked = false;
+      map.artReady.then(() => { for (const image of Object.values(map.img)) image.decode?.().catch(() => {}); });
+    }
     if (!map.artReady) {
       map.img = {};
-      map.artReady = Promise.all(Object.entries(map.art).map(([key, src]) => load(key, src, map.img))).then(() => { map.artLoaded = true; });
+      map.artPacked = !decode;
+      map.artReady = Promise.all(Object.entries(map.art).map(([key, src]) => load(key, src, map.img, decode))).then(() => { map.artLoaded = true; });
     }
     return map.artReady;
   }

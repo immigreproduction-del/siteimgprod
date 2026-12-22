@@ -99,7 +99,7 @@ html.is-phone .monde-side .monde-pad { height: 46px; min-width: 76px; font-size:
 html.is-phone .monde-side .monde-side-title { display: none; }
 
 /* ---------- Feuilles (panneaux) et menu ---------- */
-html.is-phone .mhud-backdrop { position: fixed; inset: 0; z-index: 45; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: rgba(5, 3, 10, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); animation: m-fade .2s ease-out; }
+html.is-phone .mhud-backdrop { position: fixed; inset: 0; z-index: 45; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: rgba(5, 3, 10, .62); animation: m-fade .2s ease-out; }
 html.is-phone .mhud-backdrop[hidden] { display: none; }
 html.is-phone :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu) {
   position: fixed; z-index: 50; width: auto; max-width: none; margin: 0; overflow: auto; overscroll-behavior: contain; transform: none;
@@ -172,7 +172,7 @@ html.is-phone.is-port #mondeLook .monde-look-body { grid-template-columns: 1fr; 
 html.is-phone.is-land .monde { grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr); background: #000; }
 html.is-phone.is-land .monde-stage { grid-area: stage; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
 /* L'en-tête : une pastille en haut au milieu, par-dessus le ciel. */
-html.is-phone.is-land .mhud-top { position: fixed; top: max(6px, var(--m-safe-t)); left: 0; right: 0; z-index: 6; width: max-content; max-width: calc(100vw - 150px); margin: 0 auto; padding: 3px 4px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(13, 10, 22, .66); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html.is-phone.is-land .mhud-top { position: fixed; top: max(6px, var(--m-safe-t)); left: 0; right: 0; z-index: 6; width: max-content; max-width: calc(100vw - 150px); margin: 0 auto; padding: 3px 4px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(13, 10, 22, .78); }
 html.is-phone.is-land .mhud-back { width: 32px; height: 32px; }
 html.is-phone.is-land .mhud-back img { width: 30px; height: 30px; }
 html.is-phone.is-land .mhud-place { flex: none; max-width: 180px; }
@@ -183,7 +183,7 @@ html.is-phone.is-land .mhud-stats .monde-me { height: 30px; }
 html.is-phone.is-land .mhud-stats .monde-me-ring { width: 24px; height: 24px; }
 /* Les onglets : trois à gauche (menu, plan, amis), trois à droite (tchat, émotes, sac), dans les marges. */
 html.is-phone.is-land .mtabs { position: fixed; inset: 0; z-index: 7; display: block; pointer-events: none; }
-html.is-phone.is-land .mtab { position: absolute; width: 52px; height: 52px; border: 1px solid var(--line-strong); border-radius: 16px; background: rgba(13, 10, 22, .72); color: var(--text); font-size: 9.5px; pointer-events: auto; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html.is-phone.is-land .mtab { position: absolute; width: 52px; height: 52px; border: 1px solid var(--line-strong); border-radius: 16px; background: rgba(13, 10, 22, .8); color: var(--text); font-size: 9.5px; pointer-events: auto; }
 html.is-phone.is-land .mtab svg { width: 22px; height: 22px; }
 html.is-phone.is-land .mtab.is-on { border-color: var(--gold); background: rgba(70, 50, 112, .9); color: var(--gold); }
 html.is-phone.is-land .mtab-badge { top: -5px; right: -5px; left: auto; }
@@ -199,7 +199,7 @@ html.is-phone.is-land .mtab-look { display: none; }
 html.is-phone.is-land .monde-move { position: fixed; right: 0; bottom: 0; left: 0; z-index: 7; padding: 0 calc(max(14px, var(--m-safe-r)) + 26px) calc(max(10px, var(--m-safe-b)) + 18px) calc(max(14px, var(--m-safe-l)) + 26px); pointer-events: none; align-items: flex-end; }
 html.is-phone.is-land .monde-move-side:first-child { gap: 12px; }
 html.is-phone.is-land .monde-move-side { pointer-events: auto; }
-html.is-phone.is-land .monde-move button { width: 78px; height: 70px; border-radius: 22px; background: rgba(28, 20, 46, .72); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+html.is-phone.is-land .monde-move button { width: 78px; height: 70px; border-radius: 22px; background: rgba(28, 20, 46, .78); }
 html.is-phone.is-land .monde-move button svg { width: 30px; height: 30px; }
 /* Sauter : un rond doré, à côté de ↑ ↓ (plus le gros pavé, qui mangeait le coin de l'écran). */
 html.is-phone.is-land .monde-move-side:last-child { display: grid; grid-template: "up jump" 56px "down jump" 56px / 66px 88px; gap: 8px 12px; align-items: center; }
@@ -217,7 +217,7 @@ html.is-phone.is-land .monde-chat { position: fixed; top: max(8px, var(--m-safe-
 html.is-phone.is-land .monde.m-chat .monde-chat { display: flex; }
 html.is-phone.is-land .monde.m-chat .mhud-top { visibility: hidden; }
 /* Le fil sous le champ : quatre lignes au plus, à peine teinté, la scène reste visible dessous. */
-html.is-phone.is-land .monde-history { position: fixed; top: calc(max(8px, var(--m-safe-t)) + 52px); right: 0; left: 0; z-index: 29; width: min(480px, calc(100vw - 170px)); max-height: min(26dvh, 104px); margin: 0 auto; padding: 5px 10px; border-color: rgba(255, 255, 255, .08); background: rgba(14, 10, 24, .58); font-size: 12.5px; line-height: 1.3; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+html.is-phone.is-land .monde-history { position: fixed; top: calc(max(8px, var(--m-safe-t)) + 52px); right: 0; left: 0; z-index: 29; width: min(480px, calc(100vw - 170px)); max-height: min(26dvh, 104px); margin: 0 auto; padding: 5px 10px; border-color: rgba(255, 255, 255, .08); background: rgba(14, 10, 24, .7); font-size: 12.5px; line-height: 1.3; }
 html.is-phone.is-land .monde:not(.m-chat) .monde-history { display: none; }
 html.is-phone.is-land.m-typing .monde-move, html.is-phone.is-land.m-typing .mtabs { display: none; }
 /* Feuilles : elles glissent de la droite, sur toute la hauteur. */
@@ -256,7 +256,7 @@ html.is-phone ul.monde-help-phone { display: grid; }
 html.is-phone :is(.monde-help-key, .monde-help-2d, .monde-help-kbd) { display: none; }
 /* Couché, tchat fermé : le dernier message, quelques secondes, sous la barre du haut (mobile.js). */
 .mhud-peek { display: none; }
-html.is-phone.is-land .mhud-peek:not([hidden]) { position: fixed; top: calc(max(6px, var(--m-safe-t)) + 50px); right: 0; left: 0; z-index: 8; display: block; width: max-content; max-width: min(480px, calc(100vw - 170px)); margin: 0 auto; padding: 6px 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: rgba(13, 10, 22, .82); color: var(--text); font-size: 13px; line-height: 1.3; text-align: left; text-overflow: ellipsis; white-space: nowrap; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+html.is-phone.is-land .mhud-peek:not([hidden]) { position: fixed; top: calc(max(6px, var(--m-safe-t)) + 50px); right: 0; left: 0; z-index: 8; display: block; width: max-content; max-width: min(480px, calc(100vw - 170px)); margin: 0 auto; padding: 6px 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: rgba(13, 10, 22, .82); color: var(--text); font-size: 13px; line-height: 1.3; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 html.is-phone.is-land .mhud-peek.is-in { animation: mhud-peek 4.5s ease forwards; }
 @keyframes mhud-peek { 0% { opacity: 0; transform: translateY(-8px); } 6%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 /* Debout, la barre du haut manquait de place pour le nom du lieu (« KAFÉ CH… ») : faim et soif en pastilles

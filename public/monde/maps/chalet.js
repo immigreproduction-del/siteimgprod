@@ -1679,7 +1679,8 @@
   const fireFlick = () => hearth?.light ?? .85;
   function drawFire(c, t, dt, power) {
     const h = hearth ??= makeHearth();
-    flames(h, t, power);
+    // Téléphone : les flammes (calculées pixel par pixel) changent 30 fois par seconde au plus, sans que ça se voie.
+    if (!window.MondeMobile?.phone || h.at === undefined || Math.abs(t - h.at) > 0.03) { h.at = t; flames(h, t, power); }
     const f = h.light;
     c.save();
     c.translate(HEARTH.x, HEARTH.y);

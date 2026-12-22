@@ -2425,6 +2425,15 @@
     ctx.restore();
   }
 
+  // Téléphone debout : la tranche visible (app.js, visibleStrip), dans les coordonnées du dessin en cours.
+  function viewSpan(ctx) {
+    const view = window.kafView;
+    if (!view || !view.layers.has(ctx.canvas)) return [-Infinity, Infinity];
+    const m = ctx.getTransform();
+    if (m.b || m.c || m.a <= 0) return [-Infinity, Infinity];
+    return [(view.x0 - m.e) / m.a, (view.x1 - m.e) / m.a];
+  }
+
   // ---------- La neige qui tombe ----------
 
   // Deux flocons tout faits : un flocon doux, et un vrai cristal à six branches (pour les gros, devant).
@@ -2522,6 +2531,7 @@
     // La neige tombe plus ou moins fort, lentement (la même chose chez tout le monde : l'heure commune).
     const strength = 0.6 + 0.4 * Math.sin((t * TAU) / 300);
     const total = Math.min(count, FLAKES.length);
+    const [left, right] = viewSpan(ctx);
     for (let i = 0; i < total; i += 1) {
       const f = FLAKES[i];
       if (f.blur && box) continue;
@@ -2530,6 +2540,7 @@
       if (fade <= 0 && !f.blur) continue;
       const y = area.y + ((t * f.speed + f.off) % area.h);
       const x = area.x + ((((f.x + push * f.drift + Math.sin(t * f.sway + f.phase) * f.amp) % area.w) + area.w) % area.w);
+      if (x + f.size * 2 < left || x - f.size * 2 > right) continue;
       let alpha = f.alpha * (0.7 + 0.3 * light);
       let size = f.size * (box ? 0.8 : 1);
       if (melt) {
@@ -3224,9 +3235,12 @@
     const blend = clamp((p - k - 0.9) / 0.1, 0, 1);
     const strength = 0.5 + 0.45 * clamp(night, 0, 1);
     const dim = dimSprite();
+    const [left, right] = viewSpan(ctx);
+    const reach = set.cell * 2.2;
+    const seen = left === -Infinity ? set.bulbs : set.bulbs.filter((b) => b.x + Math.max(reach, b.r * 3.2) > left && b.x - Math.max(reach, b.r * 3.2) < right);
     ctx.save();
     ctx.globalCompositeOperation = "source-over";
-    for (const b of set.bulbs) {
+    for (const b of seen) {
       b.lv = clamp(lerp(from(b, t), to(b, t), blend), 0, 1);
       if (calm > 0) b.lv = lerp(b.lv, 0.78 + 0.22 * Math.sin(t * (1.3 + b.g * 0.4) + b.seed * TAU), clamp(calm, 0, 1));
       if (b.lv < 0.7) {
@@ -3237,8 +3251,8 @@
     }
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = 1;
-    const glowR = set.cell * 2.2;
-    for (const b of set.bulbs) {
+    const glowR = reach;
+    for (const b of seen) {
       if (b.lv < 0.05) continue;
       halo(ctx, b.x, b.y, b.color || FAIRY_WARM, b.lv * strength, Math.max(glowR, b.r * 3.2));
       halo(ctx, b.x, b.y, FAIRY_CORE, b.lv * strength * 0.9, Math.max(set.cell * 0.9, b.r * 1.4));

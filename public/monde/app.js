@@ -376,13 +376,19 @@
     world.fx = [];
     Chat.reset();
     Bar.close();
-    buildLayers();
-    // Lieu illustré : on repeint dès que l'image est là (le fondu attend), puis on prépare les lieux voisins.
     const map = world.map;
+    // Lieu illustré dont l'image n'est pas encore là : l'écran est noir (fondu), inutile de peindre un décor sans elle pour le
+    // refaire aussitôt. Si elle tarde, on peint quand même ce qu'on a.
+    const painted = !map.art || Boolean(map.artLoaded);
+    releaseLayers();
+    if (Mobile.phone && Allure.arrive(performance.now())) { world.dpr = 0; resize(); }
+    if (painted) { if (!world.layers) buildLayers(); }
+    else setTimeout(() => { if (world.map === map && !world.layers) buildLayers(); }, 1200);
+    // On repeint dès que l'image est là, puis on prépare les lieux voisins.
     Maps.keepArt?.([mapId, ...(map.exits || []).map((exit) => exit.to)]);
     checkVersion();
     Maps.loadArt(map).then(() => {
-      if (world.map === map && map.art) buildLayers();
+      if (world.map === map && !painted) buildLayers();
       prepareNeighbours(map);
     });
     const start = arrival(world.map, spawn || world.map.spawn);
@@ -428,7 +434,7 @@
       if (!exits.length) return;
       const where = (exit) => (exit.door ? exit.door.x : exit.side === "left" ? 0 : exit.side === "right" ? W : me?.x ?? W / 2);
       exits.sort((a, b) => Math.abs(where(a) - (me?.x ?? 0)) - Math.abs(where(b) - (me?.x ?? 0)));
-      Maps.loadArt(Maps[exits[0].to]).then(() => idle(next, { timeout: 1500 }));
+      Maps.loadArt(Maps[exits[0].to], !Mobile.phone).then(() => idle(next, { timeout: 1500 }));
     };
     setTimeout(() => idle(next, { timeout: 1500 }), 600);
   }
@@ -1461,7 +1467,13 @@
          verrait, et la 3D, sur le même fil, a besoin de chaque milliseconde. La carte vit quand même (map.animate, sans toile : ctx null). */
       if (world.map.cachee?.()) world.map.animate?.(null, clock(), people());
       // Mode léger (réglages) : une image sur deux environ, 30 par seconde ; le jeu, lui, avance toujours au même pas.
-      else if (!world.lite || now - (world.drawnAt || 0) >= 31) { world.drawnAt = now; draw(now, accumulator / STEP); panCamera(); }
+      // Téléphone : la cadence suit ce qu'il tient (Allure). La caméra avance avant le dessin, qui se limite à ce qu'elle montre.
+      else if (Mobile.phone ? Allure.due(now) : !world.lite || now - (world.drawnAt || 0) >= 31) {
+        panCamera(false, now - (world.drawnAt || 0));
+        world.drawnAt = now;
+        draw(now, accumulator / STEP);
+        if (Mobile.phone) Allure.count(now);
+      }
     }
     requestAnimationFrame(frame);
   }
@@ -2296,8 +2308,8 @@
     const fit = Math.min(width / W, height / H);
     const scale = world.panning ? Math.max(width / W, height / H) : fit;
     if (!(scale > 0)) return;
-    // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans).
-    const dpr = Math.min(world.lite || window.kafEco ? 1.5 : 2, window.devicePixelRatio || 1);
+    // Mode léger : 1,5 au plus (un téléphone en a 3 : à 1, tout baverait sur ces petits écrans). Téléphone : voir Allure.
+    const dpr = Math.min(Mobile.phone ? Allure.now().dpr : world.lite || window.kafEco ? 1.5 : 2, window.devicePixelRatio || 1);
     // Moins d'un pixel d'écart au 16:9 (arrondis de la fenêtre) : la toile prend tout, sans liseré.
     const exact = fill && Math.abs(width / height - W / H) < 2 / height;
     const cssW = exact ? Math.round(width) : Math.floor(W * scale);
@@ -2318,19 +2330,113 @@
     panCamera(true);
   }
 
+  // ---------- L'allure (téléphone) ----------
+  // Chaque téléphone joue au mieux de ce qu'il sait faire : on vise 60 images par seconde, et on ne perd en finesse, puis
+  // en cadence, que s'il n'y arrive pas (mesuré en jeu, hors fondus). En Qualité, jamais moins de 60 visées.
+  // L'économie d'énergie de l'iPhone bride tout à 30 : en Performance on finit alors à 30 avec l'image fine ; en
+  // Qualité, une image moins fine n'y change rien, on la remet et on n'y touche plus.
+  const Allure = (() => {
+    const STEPS = {
+      perf: [{ dpr: 1.5, fps: 60 }, { dpr: 1.25, fps: 60 }, { dpr: 1.5, fps: 30 }, { dpr: 1.2, fps: 30 }],
+      qualite: [{ dpr: 2, fps: 60 }, { dpr: 1.5, fps: 60 }, { dpr: 1.25, fps: 60 }],
+    };
+    const STORE = "monde-allure";
+    const WINDOW = 2500;      // on juge par tranches de 2,5 s, deux mauvaises de suite pour changer
+    const RETRY = 3 * 60_000; // un lieu lourd a fait baisser : on retente un cran au-dessus plus tard, une seule fois
+    let mode = "";
+    let step = 0;
+    let changed = 0;
+    let settled = false;      // baisser n'aide pas (écran bridé) : on n'y touche plus
+    let retried = false;
+    let before = 0;           // la cadence d'avant la dernière baisse
+    let drawn = 0;
+    let spent = 0;
+    let bad = 0;
+    let last = 0;
+    const steps = () => STEPS[mode] || STEPS.perf;
+    // Le mode vient de changer (ou premier appel) : on repart de ce que ce téléphone tenait, le temps de la session.
+    function sync() {
+      const wanted = world.lite ? "perf" : "qualite";
+      if (wanted === mode) return;
+      mode = wanted;
+      step = 0;
+      settled = retried = false;
+      bad = drawn = spent = last = before = 0;
+      try {
+        const [kept, at] = (sessionStorage.getItem(STORE) || "").split(":");
+        if (kept === mode && steps()[at]) step = Number(at);
+      } catch {}
+    }
+    const now = () => { sync(); return steps()[step]; };
+    function move(to, time) {
+      step = to;
+      changed = time;
+      bad = 0;
+      try { sessionStorage.setItem(STORE, `${mode}:${step}`); } catch {}
+    }
+    const clear = () => { drawn = spent = last = 0; };
+    // Faut-il dessiner cette image ? À 60, un écran à 120 Hz en saute une sur deux, un écran à 90 Hz les garde toutes.
+    const due = (time) => time - (world.drawnAt || 0) >= (now().fps === 60 ? 10.5 : 31);
+    // Après chaque image dessinée.
+    function count(time) {
+      if (settled || world.fade < 1 || world.leaving || document.hidden || time - changed < 1500) return clear();
+      const gap = last ? time - last : 0;
+      last = time;
+      if (!gap || gap > 400) return;   // une pause (appel, notification, décor repeint), pas une lenteur
+      drawn += 1;
+      spent += gap;
+      if (spent < WINDOW) return;
+      const rate = (drawn * 1000) / spent;
+      clear();
+      if (before && mode === "qualite" && rate < before * 1.08) {
+        settled = true;
+        before = 0;
+        move(step - 1, time);
+        return resize();
+      }
+      before = 0;
+      bad = rate < now().fps * 0.82 ? bad + 1 : 0;
+      if (bad < 2 || step >= steps().length - 1) return;
+      before = rate;
+      move(step + 1, time);
+      resize();
+    }
+    // On change de lieu : le moment de retenter mieux (le décor est repeint de toute façon). Vrai si la finesse change.
+    function arrive(time) {
+      const old = now().dpr;
+      clear();
+      if (step && !retried && time - changed > RETRY) { retried = true; move(step - 1, time); }
+      return now().dpr !== old;
+    }
+    return { now, due, count, arrive };
+  })();
+
+  // Téléphone debout : on ne voit qu'une tranche du décor (moins de la moitié). Ce qui est peint en dehors ne servirait à
+  // rien : draw() s'y limite, et les dessins coûteux (persos, neige, guirlandes) sautent ce qui n'y est pas (Art.offView).
+  // En pixels de la toile ; null quand tout est visible.
+  function visibleStrip() {
+    if (!world.panning || !world.cssW || !(world.viewW < world.cssW)) return null;
+    const k = canvas.width / world.cssW;
+    const x0 = Math.max(0, Math.floor((world.panShown || 0) * k) - 3);
+    const x1 = Math.min(canvas.width, Math.ceil(((world.panShown || 0) + world.viewW) * k) + 3);
+    return { x0, x1, layers: new Set([canvas]) };
+  }
+
   // La caméra du téléphone debout : la toile glisse pour garder mon perso au milieu, sans sortir du décor.
   // Ce qui est posé sur la toile en HTML (l'écran géant, le live) suit grâce à l'évènement « monde-pan ».
-  function panCamera(snap = false) {
+  // since : le temps depuis la dernière image, pour glisser à la même vitesse à 30, 60 ou 90 images par seconde.
+  function panCamera(snap = false, since = 1000 / 60) {
     if (!world.panning) return;
+    const pull = (k) => 1 - (1 - k) ** (Math.min(100, since) / (1000 / 60));
     const me = world.me;
     const max = Math.max(0, (world.cssW || 0) - (world.viewW || 0));
     // Elle regarde un peu devant, dans le sens de la marche (lead, lissé : pas de saut à chaque demi-tour).
     const moving = me && Math.abs(me.body.vx) > 60 ? Math.sign(me.body.vx) : 0;
-    world.lead = (world.lead || 0) + (moving * world.viewW * 0.14 - (world.lead || 0)) * 0.04;
+    world.lead = (world.lead || 0) + (moving * world.viewW * 0.14 - (world.lead || 0)) * pull(0.04);
     const target = me ? clamp((me.body.x + (me.offsetX || 0)) * world.scale - world.viewW / 2 + world.lead, 0, max) : max / 2;
     // Un grand saut (changement de lieu, téléportation) : on y va d'un coup plutôt que de balayer tout le décor.
     if (snap || !Number.isFinite(world.panX) || Math.abs(target - world.panX) > world.viewW * 0.75) world.panX = target;
-    else world.panX += (target - world.panX) * 0.14;
+    else world.panX += (target - world.panX) * pull(0.14);
     const shown = Math.round(world.panX);
     if (shown === world.panShown) return;
     world.panShown = shown;
@@ -2401,10 +2507,26 @@
     }
     layer.globalCompositeOperation = "source-over";
     layer.globalAlpha = 1;
+    window.kafView?.layers.add(surface);
     return layer;
   }
 
   function draw(now, alpha) {
+    const strip = visibleStrip();
+    if (!strip) return paintScene(now, alpha);
+    window.kafView = strip;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(strip.x0, 0, strip.x1 - strip.x0, canvas.height);
+    ctx.clip();
+    try { paintScene(now, alpha); } finally {
+      ctx.restore();
+      window.kafView = null;
+    }
+  }
+
+  function paintScene(now, alpha) {
     const ratio = world.scale * world.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // Le ciel est peint à la fin, par-dessous le décor (WorldSky.backdrop) : on part d'une toile vide.
@@ -3970,7 +4092,7 @@
         box.addEventListener("change", () => {
           world.lite = box.checked;
           try { localStorage.setItem("monde-leger", world.lite ? "1" : "0"); } catch {}
-          world.dpr = 0;   // force le recalcul de la toile
+          world.dpr = 0;   // force le recalcul de la toile (et l'allure repart du haut)
           resize();
         });
       }

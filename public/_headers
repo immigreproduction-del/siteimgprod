@@ -35,3 +35,16 @@
 
 /assets/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+# Le Kafmonde : ses scripts et styles portent leur version (?v=) dans monde/index.html. Gardés une journée, ils n'ont plus à être
+# revérifiés un par un (une centaine) à chaque ouverture. Changer un fichier demande donc de monter son ?v=.
+/monde/*.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/monde/*.css
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# La 3D importe ses modules sans version : toujours revérifiés.
+/monde/3d/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate

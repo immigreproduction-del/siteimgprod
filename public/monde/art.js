@@ -2491,7 +2491,19 @@
   }
 
   // AFK : il pique du nez, penché vers l'avant, et tangue doucement autour de ses pieds (tous les persos ; le pseudo reste droit).
+  // Téléphone debout (app.js, visibleStrip) : ce point du dessin, avec sa marge autour, tombe-t-il hors de la tranche
+  // visible ? Compté en pixels de la toile, donc juste quelles que soient les échelles posées par la carte.
+  function offView(ctx, x, y, margin) {
+    const view = window.kafView;
+    if (!view || !view.layers.has(ctx.canvas)) return false;
+    const m = ctx.getTransform();
+    const px = m.a * x + m.c * y + m.e;
+    const reach = margin * (Math.abs(m.a) + Math.abs(m.c));
+    return px + reach < view.x0 || px - reach > view.x1;
+  }
+
   function drawCharacter(ctx, person, x, y, now) {
+    if (offView(ctx, x, y, 170)) return;
     const body = person.body;
     const afk = isAfk(person) && body?.ground && !body.climb && !body.swim && !body.sliding ? person.anim.asleep : 0;
     if (!afk) return drawDressed(ctx, person, x, y, now);
@@ -3383,6 +3395,7 @@
   const nameColor = (person) => NAME_COLORS[person.look?.pc]?.color || (person.isMe ? "#ffe08a" : "#f4eef8");
   const WOOL_LIFT = [0, 22, 31, 10, 0, 4];   // Aucun, Pompon, Lutin, Chapka, Bandeau, Cache-oreilles
   function drawLabel(ctx, person, x, y, now, selected) {
+    if (offView(ctx, x, y, 320)) return;   // large : les bulles débordent du perso
     let appear = 1;
     if (person.appear) appear = clamp((now - person.appear) / 300, 0, 1);
     if (person.vanish) appear = 1 - clamp((now - person.vanish) / 300, 0, 1);
@@ -3768,5 +3781,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { danceBase, danceArms, dancePose: (dn, now) => (dn >= 4 ? poseAt(dn, now) : null), danceLegs, danceHead, saluteK, gestureProgress, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
+  window.WorldArt = { danceBase, danceArms, dancePose: (dn, now) => (dn >= 4 ? poseAt(dn, now) : null), danceLegs, danceHead, saluteK, gestureProgress, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, offView, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
 })();
