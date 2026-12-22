@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 const mode = process.argv[2] || "apk";
 const tasks = {
   debug: { gradle: "assembleDebug", source: "android/app/build/outputs/apk/debug/app-debug.apk", output: "releases/Immigre-App-debug.apk" },
-  apk: { gradle: "assembleRelease", source: "android/app/build/outputs/apk/release/app-release.apk", output: "releases/Immigre-App-v2.0.6.apk", webOutput: "public/assets/downloads/Immigre-App-v2.0.6.apk", signed: true },
-  bundle: { gradle: "bundleRelease", source: "android/app/build/outputs/bundle/release/app-release.aab", output: "releases/Immigre-App-v2.0.6.aab", signed: true },
+  apk: { gradle: "assembleRelease", source: "android/app/build/outputs/apk/release/app-release.apk", output: "releases/Immigre-App-v2.1.0.apk", webOutput: "public/assets/downloads/Immigre-App-v2.1.0.apk", signed: true },
+  bundle: { gradle: "bundleRelease", source: "android/app/build/outputs/bundle/release/app-release.aab", output: "releases/Immigre-App-v2.1.0.aab", signed: true },
 };
 
 const task = tasks[mode];
@@ -42,14 +42,15 @@ if (task.signed && (!existsSync("android/immigre-release.keystore") || !existsSy
 
 if (process.platform === "win32") {
   const commandPrompt = process.env.ComSpec || resolve(process.env.SystemRoot || "C:\\Windows", "System32", "cmd.exe");
-  run(commandPrompt, ["/d", "/s", "/c", `gradlew.bat ${task.gradle}`], resolve("android"));
+  run(commandPrompt, ["/d", "/s", "/c", `.\\gradlew.bat ${task.gradle}`], resolve("android"));
 } else {
   run("./gradlew", [task.gradle], resolve("android"));
 }
 
 mkdirSync(resolve("releases"), { recursive: true });
 copyFileSync(resolve(task.source), resolve(task.output));
-if (task.webOutput) {
+// La copie servie par le site ne se fait que sur demande : l'APK est d'abord essayée sur un vrai téléphone.
+if (task.webOutput && process.argv.includes("--publish")) {
   mkdirSync(resolve("public", "assets", "downloads"), { recursive: true });
   copyFileSync(resolve(task.source), resolve(task.webOutput));
 }

@@ -1367,7 +1367,7 @@ async function createNotification(db, env, { recipientId, actorId, type, postId 
   if (!recipientId || !actorId || recipientId === actorId) {
     return;
   }
-  const actor = await db.prepare("SELECT username FROM community_users WHERE id = ?")
+  const actor = await db.prepare("SELECT username, avatar_url FROM community_users WHERE id = ?")
     .bind(actorId)
     .first();
   const actorName = actor?.username || "Quelqu’un";
@@ -1387,6 +1387,8 @@ async function createNotification(db, env, { recipientId, actorId, type, postId 
     body: type === "like" ? `@${actorName} a aimé ton post.` : type === "repost" ? `@${actorName} a repartagé ton post.` : type === "quote" ? `@${actorName} a cité ton post${previewSuffix}.` : type === "comment-reply" ? `@${actorName} a répondu à ton commentaire${previewSuffix}.` : type === "comment" ? `@${actorName} a répondu à ton post${previewSuffix}.` : type === "reaction-keur" ? `@${actorName} a réagi keur keur à ton post.` : type === "reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton post.` : type === "comment-reaction-keur" ? `@${actorName} a réagi keur keur à ton commentaire.` : type === "comment-reaction-ouinouin" ? `@${actorName} a réagi ouin ouin à ton commentaire.` : `@${actorName} t’a mentionné dans un post ou un commentaire.`,
     url: `/social-app/${notificationTarget.size ? `?${notificationTarget.toString()}` : ""}`,
     tag: `social-${type}-${postId || commentId || createdAt}`,
+    image: linkedAvatarUrl(actor?.avatar_url, actorId),
+    ...(postId && ["comment", "comment-reply", "mention", "quote"].includes(type) ? { actions: "reply", postId, commentId } : {}),
   });
 }
 

@@ -40,6 +40,7 @@
 
   function haptic(kind = "selection") {
     if (reducedMotion()) return;
+    if (window.ImmigreNative?.haptic?.(kind === "warning" ? "error" : kind)) return;
     const styles = { selection: "LIGHT", success: "MEDIUM", warning: "HEAVY" };
     try { window.Capacitor?.Plugins?.Haptics?.impact?.({ style: styles[kind] || styles.selection }).catch?.(() => {}); } catch {}
     if (!window.Capacitor?.isNativePlatform?.() && /android/i.test(navigator.userAgent || "")) {
@@ -264,6 +265,7 @@
     setHtml("#hubAllMissions", missionMarkup(allItems, "hub-all-mission"));
     setText("#hubV2MissionScore", `${homeCompleted} / ${homeItems.length}`);
     setText("#hubAllMissionScore", `${allItems.filter((item) => item.done).length} / ${allItems.length}`);
+    window.dispatchEvent(new CustomEvent("immigre:missions-rendered"));
   }
 
   function renderWeek() {
@@ -839,7 +841,14 @@
     document.addEventListener("click", (event) => { if (state.enabled && event.target.closest("[data-preview-compose]")) window.dispatchEvent(new CustomEvent("immigre:open-compose")); });
   }
 
-  window.ImmigreV2Polish = Object.freeze({ haptic, reducedMotion });
+  // Pour le widget Android : KP et missions du membre connecté, null sinon.
+  const daySummary = () => {
+    if (!state.user || !Array.isArray(state.recap?.missions) || !state.recap.missions.length) return null;
+    const missions = missionItems();
+    return { points: `${formatNumber(state.user.kafpoints?.lifetime)} KP`, missionsDone: missions.filter((item) => item.done).length, missionsTotal: missions.length };
+  };
+
+  window.ImmigreV2Polish = Object.freeze({ haptic, reducedMotion, daySummary });
 
   try {
     bind();

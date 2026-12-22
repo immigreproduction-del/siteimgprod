@@ -2960,7 +2960,19 @@
     window.setInterval(() => { if (document.visibilityState === "visible" && state.activeView === "live") loadRecentActivity(); }, 60_000);
   }
 
-  window.ImmigreHub = { handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity({ force: true }), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };
+  // Pour le widget Android : la Kafmusique de chaque jour à venir, avec la même règle que l'accueil.
+  function dailyKafmusics(days = 14) {
+    if (!state.tracks.length || state.tracks === fallbackTracks) return [];
+    return Array.from({ length: days }, (_, offset) => {
+      const date = new Date();
+      date.setDate(date.getDate() + offset);
+      const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      const track = state.tracks[dailyTrackIndex(day, state.tracks.length)] || state.tracks[0];
+      return { day, title: track.title || "", artist: track.account || "", artwork: track.artwork || "" };
+    });
+  }
+
+  window.ImmigreHub = { dailyKafmusics, handlesView: (view) => ["home", "live", "passport", "missions", "games", "music", "radio", "clips", "store", "cart", "contact", "calendar", "blindtest", "ideas"].includes(view), refresh: async () => { await Promise.allSettled([loadData(), loadRadioQueue(), loadCommunityPlaylists(), loadRecentActivity({ force: true }), window.ImmigreCommunitySuite?.refresh?.(state.activeView)]); showToast("Immigré App actualisée."); }, onViewChange, setMusicSpace, setMusicCatalogTab, pause: pausePlayback };
   // Sticky bars sit just under the app header, whatever its height (safe area, standalone…).
   const appHeader = document.querySelector(".app-header");
   // In the home-screen app the page scrolls inside .app-main, below the header: the offset is then 0.

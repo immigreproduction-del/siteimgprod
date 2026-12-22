@@ -534,6 +534,9 @@
       iosSwitchHaptic();
       return Promise.resolve("iPhone : retour haptique d'iOS déclenché (iOS 18 ou plus récent)");
     }
+    // APK 2.1.0 : effets du téléphone, plus nets que la vibration simple.
+    const native = window.ImmigreNative?.haptic?.(kind);
+    if (native) return native.then(() => "Android (app) : vibration fine envoyée").catch(() => browserVibrate());
     if (plugin && platform === "android" && plugin.vibrate) {
       return Promise.resolve(plugin.vibrate({ duration: durations[kind] || 24 }))
         .then(() => "Android (app) : vibration envoyée")

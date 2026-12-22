@@ -17,7 +17,8 @@ import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 
-import fr.immigreproduction.app.MainActivity;
+import fr.immigreproduction.app.AppActivity;
+import fr.immigreproduction.app.widget.ImmigreWidget;
 
 public final class ImmigrePlaybackService extends Service {
     public static final String ACTION_UPDATE = "fr.immigreproduction.app.audio.UPDATE";
@@ -37,6 +38,34 @@ public final class ImmigrePlaybackService extends Service {
     public static final String EXTRA_DURATION = "duration";
     public static final String EXTRA_COMMAND = "command";
     public static final String EXTRA_COMMAND_POSITION = "commandPosition";
+
+    // Lu par le widget : ce qui joue en ce moment, ou null.
+    private static volatile NowPlaying nowPlaying;
+
+    public static final class NowPlaying {
+        public final String title;
+        public final String artist;
+        public final String artwork;
+        public final boolean playing;
+
+        NowPlaying(String title, String artist, String artwork, boolean playing) {
+            this.title = title;
+            this.artist = artist;
+            this.artwork = artwork;
+            this.playing = playing;
+        }
+    }
+
+    public static NowPlaying nowPlaying() { return nowPlaying; }
+
+    private void shareWithWidget(NowPlaying next) {
+        NowPlaying before = nowPlaying;
+        boolean same = before == next || (before != null && next != null && before.playing == next.playing
+            && before.title.equals(next.title) && before.artwork.equals(next.artwork));
+        if (same) return;
+        nowPlaying = next;
+        ImmigreWidget.refreshAll(this);
+    }
 
     private static final String CHANNEL_ID = "immigre_playback";
     private static final int NOTIFICATION_ID = 487;
@@ -100,6 +129,7 @@ public final class ImmigrePlaybackService extends Service {
             if (duration > 0L) position = Math.min(position, duration);
             playing = nextPlaying;
             positionUpdatedAt = SystemClock.elapsedRealtime();
+            if (intent.hasExtra(EXTRA_TITLE)) shareWithWidget(new NowPlaying(title, artist, artwork, playing));
         }
         updateSessionState();
         syncProgressTicker();
@@ -116,6 +146,7 @@ public final class ImmigrePlaybackService extends Service {
             .setPackage(getPackageName())
             .putExtra(EXTRA_COMMAND, command);
         sendBroadcast(broadcast);
+        if (nowPlaying != null) shareWithWidget(new NowPlaying(title, artist, artwork, playing));
         updateSessionState();
         syncProgressTicker();
         publishNotification();
@@ -200,7 +231,7 @@ public final class ImmigrePlaybackService extends Service {
         PendingIntent contentIntent = PendingIntent.getActivity(
             this,
             0,
-            new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            new Intent(this, AppActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         Notification.Action previous = new Notification.Action.Builder(
@@ -274,6 +305,7 @@ public final class ImmigrePlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        shareWithWidget(null);
         progressHandler.removeCallbacks(progressTicker);
         if (mediaSession != null) {
             mediaSession.setActive(false);

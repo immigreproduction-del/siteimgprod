@@ -4,4 +4,15 @@
     <string name="title_activity_main">Immigré App</string>
     <string name="package_name">fr.immigreproduction.app</string>
     <string name="custom_url_scheme">fr.immigreproduction.app</string>
+    <string name="widget_description">La Kafmusique du jour, tes KP et tes missions</string>
+    <string name="widget_kicker">Kafmusique du jour</string>
+    <string name="widget_play">Écouter la Kafmusique du jour</string>
+    <string name="shortcut_kafmusique">Kafmusique</string>
+    <string name="shortcut_kafmusique_long">Écouter la Kafmusique du jour</string>
+    <string name="shortcut_kafmonde">Kafmonde</string>
+    <string name="shortcut_kafmonde_long">Entrer dans le Kafmonde</string>
+    <string name="shortcut_post">Nouveau post</string>
+    <string name="shortcut_post_long">Écrire un nouveau post</string>
+    <string name="shortcut_kapsule">Kapsule</string>
+    <string name="shortcut_kapsule_long">Prendre une Kapsule</string>
 </resources>

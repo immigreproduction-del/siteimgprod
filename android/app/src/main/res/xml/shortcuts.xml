@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="kafmusique" android:enabled="true" android:icon="@drawable/ic_shortcut_kafmusique"
+        android:shortcutShortLabel="@string/shortcut_kafmusique" android:shortcutLongLabel="@string/shortcut_kafmusique_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.immigreproduction.app"
+            android:targetClass="fr.immigreproduction.app.AppActivity"
+            android:data="https://immigreprod.pages.dev/social-app/?launch=kafmusique" />
+    </shortcut>
+    <shortcut android:shortcutId="kafmonde" android:enabled="true" android:icon="@drawable/ic_shortcut_kafmonde"
+        android:shortcutShortLabel="@string/shortcut_kafmonde" android:shortcutLongLabel="@string/shortcut_kafmonde_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.immigreproduction.app"
+            android:targetClass="fr.immigreproduction.app.AppActivity"
+            android:data="https://immigreprod.pages.dev/social-app/?launch=kafmonde" />
+    </shortcut>
+    <shortcut android:shortcutId="post" android:enabled="true" android:icon="@drawable/ic_shortcut_post"
+        android:shortcutShortLabel="@string/shortcut_post" android:shortcutLongLabel="@string/shortcut_post_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.immigreproduction.app"
+            android:targetClass="fr.immigreproduction.app.AppActivity"
+            android:data="https://immigreprod.pages.dev/social-app/?launch=post" />
+    </shortcut>
+    <shortcut android:shortcutId="kapsule" android:enabled="true" android:icon="@drawable/ic_shortcut_kapsule"
+        android:shortcutShortLabel="@string/shortcut_kapsule" android:shortcutLongLabel="@string/shortcut_kapsule_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="fr.immigreproduction.app"
+            android:targetClass="fr.immigreproduction.app.AppActivity"
+            android:data="https://immigreprod.pages.dev/social-app/?launch=kapsule" />
+    </shortcut>
+</shortcuts>

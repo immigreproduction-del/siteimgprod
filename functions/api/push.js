@@ -252,6 +252,13 @@ export async function sendFcmPush(env, token, payload) {
           body: String(payload?.body || "Nouvelle notification").slice(0, 300),
           url: String(payload?.url || "/social-app/").slice(0, 500),
           tag: String(payload?.tag || "immigre-app").slice(0, 100),
+          // APK 2.1.0 et plus : photo de la personne, « Répondre » et « Keur ». Les anciennes versions l'ignorent.
+          ...(payload?.image ? { image: String(payload.image).slice(0, 600) } : {}),
+          ...(payload?.actions ? {
+            actions: String(payload.actions).slice(0, 20),
+            postId: String(payload.postId || "").slice(0, 100),
+            commentId: String(payload.commentId || "").slice(0, 100),
+          } : {}),
         },
         android: { priority: "high", ttl: "300s" },
       },

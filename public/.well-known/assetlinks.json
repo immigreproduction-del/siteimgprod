@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "fr.immigreproduction.app",
+      "sha256_cert_fingerprints": [
+        "23:E1:A7:1C:21:02:0C:AE:F6:5B:3D:C3:10:35:72:AF:27:A8:BD:88:06:5D:F3:97:6A:0F:E2:4E:10:A5:3F:15"
+      ]
+    }
+  }
+]

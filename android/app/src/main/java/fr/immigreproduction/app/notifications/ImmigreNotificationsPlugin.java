@@ -23,7 +23,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import com.google.firebase.messaging.FirebaseMessaging;
 
-import fr.immigreproduction.app.MainActivity;
+import fr.immigreproduction.app.AppActivity;
 import fr.immigreproduction.app.R;
 
 @CapacitorPlugin(
@@ -126,11 +126,11 @@ public final class ImmigreNotificationsPlugin extends Plugin {
         PendingIntent contentIntent = PendingIntent.getActivity(
             getContext(),
             0,
-            new Intent(getContext(), MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            new Intent(getContext(), AppActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         NotificationCompat.Builder notification = new NotificationCompat.Builder(getContext(), CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_immigre)
             .setContentTitle("Immigre App")
             .setContentText("Tout fonctionne : les notifications Android sont activees.")
             .setContentIntent(contentIntent)
