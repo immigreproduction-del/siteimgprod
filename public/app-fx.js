@@ -241,6 +241,8 @@
     new MutationObserver(() => sync(true)).observe(nav, { attributes: true, attributeFilter: ["class"], subtree: true });
     window.addEventListener("resize", () => sync(false), { passive: true });
     requestAnimationFrame(() => sync(false));
+    // La barre est masquée pendant le lancement : sans ça, l'onglet actif restait sans pastille jusqu'au premier appui.
+    if ("ResizeObserver" in window) new ResizeObserver(() => sync(false)).observe(nav);
 
     nav.addEventListener("click", (event) => {
       const target = event.target.closest("button");

@@ -183,14 +183,17 @@
       cleared = false;
       context.fillStyle = "#fff";
       wind *= Math.exp(-step * 2.6);
-      for (const item of flakes) {
+      // Pleine neige à l'accueil et dans les jeux ; ailleurs on lit, donc deux fois moins de flocons et plus discrets.
+      const quiet = !["home", "games"].includes(document.body.dataset.appScreen);
+      for (let index = 0; index < flakes.length; index += quiet ? 2 : 1) {
+        const item = flakes[index];
         item.phase += step * 1.3;
         item.y += item.fall * step;
         item.x += (Math.sin(item.phase) * item.sway + wind * (.4 + item.r * .3)) * step;
         if (item.y > height + 6) Object.assign(item, flake(false));
         if (item.x < -6) item.x = width + 6;
         if (item.x > width + 6) item.x = -6;
-        context.globalAlpha = item.alpha;
+        context.globalAlpha = quiet ? item.alpha * .6 : item.alpha;
         if (item.star) {
           const size = item.star * 2;
           context.translate(item.x, item.y);

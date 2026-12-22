@@ -321,6 +321,17 @@
     new IntersectionObserver(([entry]) => toolbar.classList.toggle("is-stuck", !entry.isIntersecting && entry.boundingClientRect.top < window.innerHeight / 2), { rootMargin: "-104px 0px 0px 0px" }).observe(mark);
   }
 
+  // Kafidées : même règle, l'en-tête ne prend un fond qu'une fois collé sous la barre du haut.
+  // Mesuré à la première visite : la position collée dépend de l'habillage du moment.
+  const ideas = $("#hubIdeasView > .app-view-heading");
+  const watchIdeas = () => {
+    if (document.body.dataset.appScreen !== "ideas") return;
+    window.removeEventListener("immigre:viewchange", watchIdeas);
+    const edge = Math.round(($(".app-header")?.getBoundingClientRect().height || 64) + (parseFloat(getComputedStyle(ideas).top) || 0)) + 1;
+    new IntersectionObserver(([entry]) => ideas.classList.toggle("is-stuck", entry.intersectionRatio < 1 && entry.boundingClientRect.top <= edge), { rootMargin: `-${edge}px 0px 0px 0px`, threshold: [0, 1] }).observe(ideas);
+  };
+  if (ideas && later) { window.addEventListener("immigre:viewchange", watchIdeas); watchIdeas(); }
+
   // ---------- Barre du bas : chaque icône a son geste, et des éclats partent du doigt ----------
   const GESTURES = {
     home: [{ transform: "none" }, { transform: "translateY(-9px) scale(1.12, .94)", offset: .35 }, { transform: "translateY(2px) scale(1.16, .84)", offset: .68 }, { transform: "none" }],
@@ -495,7 +506,16 @@
       hero.append(ball);
     }
 
+    // Dès qu'on défile, le contenu se fond sous la guirlande au lieu de passer derrière les ampoules.
+    const veil = () => {
+      const top = Math.max($(".app-main")?.scrollTop || 0, window.scrollY || 0);
+      document.body.classList.toggle("v4-scrolled", top > 24);
+    };
+    document.addEventListener("scroll", veil, { passive: true, capture: true });
+
     window.addEventListener("immigre:viewchange", () => {
+      veil();
+      if (!TABS.includes(document.body.dataset.appScreen)) document.querySelectorAll(".v4-sleigh").forEach((sleigh) => sleigh.remove());
       if (calm()) return;
       const side = document.body.dataset.navDirection === "back" ? -1 : 1;
       garland.animate([{ transform: `translateX(${26 * side}px) skewX(${-16 * side}deg)` }, { transform: `translateX(${-9 * side}px) skewX(${8 * side}deg)`, offset: .4 }, { transform: `skewX(${-3 * side}deg)`, offset: .7 }, { transform: "none" }], { duration: 900, easing: "ease-out" });
@@ -504,7 +524,7 @@
     // Traîneau : peu après l'ouverture, puis de temps en temps, jamais pendant un jeu ou une fenêtre.
     const deer = '<g><path d="M0 17c3-3 9-4 15-3l5-7 3-1 4 2-1 3-4 1-3 6-1 8-2 0 0-7-8 0-4 7-2 0 2-8Z"/><path d="M22 6l-1-5m1 3 3-3m-1 5 4-4" fill="none" stroke="#fff3cf" stroke-width="1.3" stroke-linecap="round"/></g>';
     const fly = () => {
-      const blocked = calm() || document.hidden || ["kafmillion", "blindtest", "kafbouffe", "admin"].includes(document.body.dataset.appScreen)
+      const blocked = calm() || document.hidden || !TABS.includes(document.body.dataset.appScreen)
         || root.classList.contains("kafmonde-open") || root.classList.contains("app-update-gate")
         || /(^|\s)\S*-open(\s|$)/.test(document.body.className);
       setTimeout(fly, blocked ? 6000 : 26000);
