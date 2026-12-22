@@ -158,7 +158,7 @@
         icon: mission.icon || (mission.destination === "games" ? "◆" : mission.destination === "music" || mission.destination === "daily-kafmusic" ? "♫" : mission.destination === "social" ? "◌" : mission.destination === "social-post" ? "+" : "✓"),
         title: mission.label || mission.title,
         copy: `${mission.hint || mission.copy || "À valider aujourd'hui"}${mission.rewardLabel ? ` · ${mission.rewardLabel}` : ""}`,
-        action: (mission.action === "daily-vote" && "daily-vote") || mission.destination || mission.target || targetByAction[mission.action] || mission.action || "home",
+        action: mission.destination || mission.target || targetByAction[mission.action] || mission.action || "home",
         done: mission.complete === true || progress >= goal,
         progress,
         goal,
@@ -186,11 +186,6 @@
     if (action === "social-post") {
       navigateTo("social");
       window.setTimeout(() => $("#socialPostBody")?.focus(), 300);
-      return;
-    }
-    if (action === "daily-vote") {
-      navigateTo("game");
-      window.setTimeout(() => $("#dailyVoteCard")?.scrollIntoView({ behavior: "smooth", block: "center" }), 450);
       return;
     }
     if (action === "social") {

@@ -17,7 +17,6 @@
     "test:kafmillion-final": "node tests/kafmillion-final.test.cjs",
     "test:app-continuity": "node tests/app-continuity.test.cjs",
     "test:emotes": "node tests/emote-catalog.test.cjs",
-    "test:site-v4": "node tests/site-v4.test.cjs",
     "test:layout": "node tests/repo-layout.test.cjs",
     "test:monde3d": "node tests/monde3d.test.mjs",
     "test:monde3d-reseau": "node tests/monde3d-reseau.test.mjs",

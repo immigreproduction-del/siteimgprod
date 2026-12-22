@@ -1,0 +1,190 @@
+/* Fenêtres du site : konnexion, vote du jour, vie privée. Même langage que la V3 (site-v3.css).
+   Elles sont hors de <main>, donc les champs et boutons sont habillés ici. */
+html.site-v3.public-site-redesign :is(.account-welcome-modal, .daily-vote-modal, .activity-consent-modal) {
+  --sec: #ff6a3d;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+html.site-v3.public-site-redesign .account-welcome-modal { z-index: 1200; }
+html.site-v3.public-site-redesign .daily-vote-modal { z-index: 1210; }
+html.site-v3.public-site-redesign .activity-consent-modal { z-index: 1220; }
+body:has(.account-welcome-modal:not([hidden]), .daily-vote-modal:not([hidden]), .activity-consent-modal:not([hidden])) { overflow: hidden; }
+
+html.site-v3.public-site-redesign :is(.account-modal-backdrop, .daily-vote-modal-backdrop) {
+  position: fixed;
+  background: rgba(6, 6, 9, .72);
+  backdrop-filter: blur(10px);
+  animation: popup-veil .25s ease both;
+}
+html.site-v3.public-site-redesign .activity-consent-modal { background: rgba(6, 6, 9, .72); backdrop-filter: blur(10px); }
+
+html.site-v3.public-site-redesign :is(.account-modal, .daily-vote-dialog, .activity-consent-card) {
+  max-height: none;
+  overflow: hidden;
+  border: 1px solid var(--v3-line-2);
+  border-radius: 26px;
+  background: var(--v3-bg-2);
+  color: var(--v3-text);
+  box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .8);
+  animation: popup-in .38s var(--v3-ease) both;
+}
+@keyframes popup-veil { from { opacity: 0; } }
+@keyframes popup-in { from { opacity: 0; transform: translateY(22px) scale(.97); } }
+
+.popup-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--v3-glass-2);
+  color: var(--v3-text);
+  font: 400 1.5rem/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: background .2s ease, transform .25s var(--v3-ease);
+}
+.popup-close:hover { background: var(--v3-line-2); transform: rotate(90deg); }
+
+.auth-later {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--v3-muted);
+  font: inherit;
+  font-size: .92rem;
+  cursor: pointer;
+}
+.auth-later:hover { color: var(--v3-text); text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- Konnexion ---------- */
+html.site-v3.public-site-redesign .account-modal {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  width: min(100%, 800px);
+  padding: 0;
+}
+.account-modal-visual { position: relative; min-height: 100%; }
+.account-modal-visual img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.account-modal-form { display: grid; align-content: center; min-width: 0; padding: 40px 40px 22px; }
+html.site-v3.public-site-redesign .account-modal h2 {
+  max-width: none;
+  margin: 0 44px 0 0;
+  font-size: 1.9rem;
+  line-height: 1.1;
+  letter-spacing: -.01em;
+  text-transform: none;
+}
+.account-modal-lead { margin: 8px 0 22px; color: var(--v3-muted); line-height: 1.5; }
+
+.auth-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--v3-glass-2);
+}
+.auth-tabs::before {
+  position: absolute;
+  inset: 4px 50% 4px 4px;
+  border-radius: 999px;
+  background: var(--v3-text);
+  content: "";
+  transition: transform .32s var(--v3-ease);
+}
+.auth-tabs:has([data-auth-mode="register"][aria-pressed="true"])::before { transform: translateX(100%); }
+.auth-tabs button {
+  position: relative;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--v3-muted);
+  font: inherit;
+  font-size: .95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .2s ease;
+}
+.auth-tabs button[aria-pressed="true"] { color: var(--v3-bg); }
+
+.auth-field { margin-bottom: 7px; font-size: .92rem; font-weight: 700; }
+html.site-v3.public-site-redesign .account-modal-form input {
+  width: 100%;
+  min-height: 50px;
+  margin: 0 0 16px;
+  padding: 0 16px;
+  border: 1px solid var(--v3-line-2);
+  border-radius: 14px;
+  background: var(--v3-bg);
+  color: var(--v3-text);
+  font: inherit;
+  font-size: 1rem;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.account-modal-form input:focus { border-color: var(--sec); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sec) 24%, transparent); }
+.auth-password { position: relative; }
+html.site-v3.public-site-redesign .auth-password input { padding-right: 96px; }
+.auth-password button {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--v3-muted);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.auth-password button:hover { color: var(--v3-text); }
+.auth-hint { margin: -6px 0 16px; color: var(--v3-muted); font-size: .88rem; line-height: 1.45; }
+.auth-error { margin: 0 0 14px; padding: 11px 14px; border-radius: 12px; background: rgba(255, 59, 78, .14); color: #ff9aa4; font-size: .92rem; line-height: 1.4; }
+.auth-error:empty { display: none; }
+html.site-v3[data-theme="light"]:not([data-night="true"]) .auth-error { color: #b3142a; }
+.account-modal-form .button.primary { width: 100%; min-height: 52px; font-size: 1rem; }
+.account-modal-form .auth-later { margin-top: 6px; }
+
+/* ---------- Vote du jour ---------- */
+html.site-v3.public-site-redesign .daily-vote-dialog { width: min(100%, 600px); padding: 36px 32px 20px; }
+html.site-v3.public-site-redesign .daily-vote-dialog h2 { max-width: 440px; padding: 0 20px; font-size: clamp(1.45rem, 4vw, 1.9rem); line-height: 1.15; letter-spacing: -.01em; text-transform: none; text-wrap: balance; }
+html.site-v3.public-site-redesign .daily-vote-options { gap: 14px; margin-top: 6px; }
+html.site-v3.public-site-redesign .daily-vote-option { justify-items: center; padding: 18px 12px; border-color: var(--v3-line); border-radius: 20px; background: var(--v3-glass); color: var(--v3-text); font-family: inherit; font-weight: 800; text-transform: none; }
+html.site-v3.public-site-redesign .daily-vote-option img { width: min(100%, 132px); border-radius: 16px; }
+html.site-v3.public-site-redesign .daily-vote-results { padding-bottom: 14px; }
+
+/* ---------- Vie privée ---------- */
+html.site-v3.public-site-redesign .activity-consent-card { width: min(100%, 480px); padding: 32px 30px 26px; }
+html.site-v3.public-site-redesign .activity-consent-card h2 { font-size: 1.6rem; line-height: 1.15; text-transform: none; }
+html.site-v3.public-site-redesign .activity-consent-card p:not(.eyebrow) { color: var(--v3-muted); }
+html.site-v3.public-site-redesign .activity-consent-card p strong { color: var(--v3-text); }
+
+@media (max-width: 720px) {
+  html.site-v3.public-site-redesign .account-modal { grid-template-columns: minmax(0, 1fr); width: min(100%, 440px); }
+  .account-modal-visual { min-height: 0; height: 150px; }
+  .account-modal-visual img { object-position: center 42%; }
+  .account-modal-form { padding: 24px 22px 12px; }
+  html.site-v3.public-site-redesign .account-modal h2 { margin-right: 0; font-size: 1.6rem; }
+  html.site-v3.public-site-redesign .account-modal .popup-close { background: rgba(10, 10, 14, .62); color: #fff; }
+  .account-modal-lead { margin-bottom: 18px; }
+  html.site-v3.public-site-redesign .daily-vote-dialog { padding: 58px 18px 14px; }
+}
+@media (max-height: 740px) and (max-width: 720px) {
+  .account-modal-visual { display: none; }
+  html.site-v3.public-site-redesign .account-modal h2 { margin-right: 44px; }
+  html.site-v3.public-site-redesign .account-modal .popup-close { background: var(--v3-glass-2); color: var(--v3-text); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.site-v3.public-site-redesign :is(.account-modal, .daily-vote-dialog, .activity-consent-card, .account-modal-backdrop, .daily-vote-modal-backdrop) { animation: none; }
+  .auth-tabs::before, .popup-close { transition: none; }
+}

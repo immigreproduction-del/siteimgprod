@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<html lang="fr" class="site-v3 site-v4">
+<html lang="fr" class="site-v3">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -37,14 +37,14 @@
     <link rel="stylesheet" href="admin-v3.css?v=1" />
     <link rel="stylesheet" href="kafmonde-link.css?v=1" />
     <link rel="stylesheet" href="kafmonde-dl.css?v=3" />
-    <link rel="stylesheet" href="site-v4.css?v=2" />
+    <link rel="stylesheet" href="site-popups.css?v=1" />
   </head>
   <body>
     <header class="site-header site-header-centered">
       <button class="brand nav-button" type="button" data-page="home" aria-label="Accueil Immigré Production">
         <img class="brand-logo" src="assets/logos/immigre-production-logo-192.webp" alt="" />
         <span class="brand-wordmark"><strong>Immigré</strong><small>Production</small></span>
-        <span class="site-v2-badge" aria-label="Version 4">V4</span>
+        <span class="site-v2-badge" aria-label="Version 3">V3</span>
       </button>
       <nav class="main-nav" aria-label="Navigation principale">
         <button class="nav-link active" type="button" data-page="home">Accueil</button>
@@ -94,61 +94,67 @@
 
     <main>
       <section class="page-view active" id="homePage" data-view="home">
-        <section class="stage" id="stage" aria-labelledby="stageWordmark">
-          <i class="stage-wave" aria-hidden="true"></i>
-          <h1 class="stage-wordmark" id="stageWordmark" aria-label="Immigré Production">
-            <svg viewBox="0 0 1000 80" aria-hidden="true" focusable="false"><text x="500" y="78" text-anchor="middle" textLength="996" lengthAdjust="spacingAndGlyphs">IMMIGRÉ PRODUCTION</text></svg>
-            <svg class="is-stacked" viewBox="0 0 1000 318" aria-hidden="true" focusable="false"><text x="500" y="190" text-anchor="middle" textLength="990" lengthAdjust="spacingAndGlyphs">IMMIGRÉ</text><text class="is-second" x="500" y="312" text-anchor="middle" textLength="990" lengthAdjust="spacingAndGlyphs">PRODUCTION</text></svg>
-          </h1>
-          <button class="stage-missions nav-button" type="button" data-page="account" id="stageMissions" hidden>Missions du jour <b></b></button>
-          <div class="stage-deck" id="stageDeck" role="group" tabindex="0" aria-label="Pochettes des morceaux. Flèches gauche et droite pour feuilleter, Entrée pour écouter."></div>
-          <button class="stage-motion" type="button" data-motion-toggle hidden>Activer les animations</button>
-          <div class="stage-now" aria-live="polite">
-            <h2 id="stageTitle">Les morceaux arrivent…</h2>
-            <p id="stageMeta">&nbsp;</p>
-          </div>
-            <div class="stage-controls">
-              <button type="button" class="stage-step" id="stagePrevious" aria-label="Pochette précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
-              <button type="button" class="stage-play" id="stagePlay" aria-label="Écouter"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="is-play" d="M7 4.5v15l13-7.5z" /><path class="is-pause" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z" /></svg></button>
-              <button type="button" class="stage-step" id="stageNext" aria-label="Pochette suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
-            </div>
-        </section>
-
-        <section class="scene is-klips" id="sceneKlips" aria-labelledby="sceneKlipsTitle">
-          <div class="scene-inner">
-            <div class="scene-pictures" aria-hidden="true"></div>
-            <div class="scene-copy">
-              <h2 id="sceneKlipsTitle"><span>Klips</span></h2>
-              <p><span id="sceneKlipName">Les vidéos de la prod.</span></p>
-              <button class="button primary" type="button" id="sceneKlipPlay">Regarder</button>
+        <section class="web-app-dashboard" id="webAppDashboard" hidden aria-labelledby="webAppGreeting">
+          <div class="web-app-member-hero web-living-hero">
+            <img class="web-living-hero-image" id="webAppHeroImage" src="assets/app-preview/home-morning.webp" alt="" fetchpriority="high" decoding="async" />
+            <div class="web-app-member-copy">
+              <small id="webAppDate">AUJOURD’HUI</small>
+              <h1 id="webAppGreeting">Bonjour</h1>
+              <p id="webAppTimeNote">Bienvenue dans ton espace.</p>
+              <strong id="webAppLevel">Niveau 1</strong>
+              <div><button class="button primary" type="button" data-web-passport-open>Voir mon passeport</button><button class="button secondary nav-button" type="button" data-page="account">Mon espace</button></div>
             </div>
           </div>
+          <section class="immigre-active-events" id="webActiveEvents" aria-label="Événements en cours" hidden></section>
+          <section class="web-app-program" aria-labelledby="webAppProgramTitle">
+            <header><div><small>TON PROGRAMME</small><h2 id="webAppProgramTitle">Tes missions du jour</h2></div><strong id="webAppMissionScore">0 / 5</strong></header>
+            <div id="webAppMissions"></div>
+          </section>
         </section>
 
-        <section class="scene is-monde" id="sceneMonde" aria-labelledby="sceneMondeTitle">
-          <div class="scene-inner">
-            <div class="scene-pictures" aria-hidden="true"></div>
-            <div class="scene-copy">
-              <h2 id="sceneMondeTitle"><span>Kafmonde</span></h2>
-              <p>Crée ton œuf, balade-toi, croise la kommu.</p>
-              <a class="button primary" href="/monde/">Entrer</a>
+        <section class="home-simple-hero web-living-hero" aria-labelledby="homeHeroTitle">
+          <img class="web-living-hero-image" id="homeGuestHeroImage" src="assets/app-preview/home-evening.webp?v=2" alt="" decoding="async" />
+          <div class="home-simple-copy">
+            <p class="eyebrow">Le site officiel</p>
+            <h1 id="homeHeroTitle">Immigré Production</h1>
+            <p>Musique, klips, jeux et toute la kommu au même endroit.</p>
+            <div class="hero-actions">
+              <button class="button primary nav-button" type="button" data-page="account">Rejoindre la kommu</button>
+              <button class="button secondary nav-button" type="button" data-page="music">Écouter la musique</button>
             </div>
+          </div>
+          <div class="home-simple-stats" aria-label="Catalogue Immigré Production">
+            <button class="nav-button" type="button" data-page="music" data-catalog-jump="tracks"><strong id="heroTrackCount">...</strong><span>Titres</span></button>
+            <button class="nav-button" type="button" data-page="music" data-catalog-jump="albums" data-scroll-target="albumGrid"><strong id="heroAlbumCount">2</strong><span>Albums</span></button>
+            <button class="nav-button" type="button" data-page="clips"><strong id="heroClipCount">7</strong><span>Klips</span></button>
           </div>
         </section>
 
-        <section class="scene is-jeux" id="sceneJeux" aria-labelledby="sceneJeuxTitle">
-          <div class="scene-inner">
-            <div class="scene-pictures" aria-hidden="true"></div>
-            <div class="scene-copy">
-              <h2 id="sceneJeuxTitle"><span>Jeux</span></h2>
-              <p>Cinq jeux, et des Kafpoints à gagner.</p>
-              <button class="button primary nav-button" type="button" data-page="game">Jouer</button>
+        <div class="home-simple-content">
+          <section class="daily-vote-card home-daily-vote" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
+            <div class="daily-vote-card-heading">
+              <div>
+                <p class="eyebrow">Le vote du jour</p>
+                <h2 id="dailyVoteCardTitle">Keur keur ou ouin ouin ?</h2>
+              </div>
+              <span class="daily-vote-date" id="dailyVoteDate">Aujourd'hui</span>
             </div>
-          </div>
-        </section>
+            <div class="daily-vote-card-options">
+              <button class="daily-vote-card-option daily-vote-card-option-keur" type="button" data-daily-vote-choice="keur">
+                <img src="assets/daily-vote/keur-keur-160.webp" alt="Team keur keur" loading="lazy" />
+                <span><strong>Team keur keur</strong><small id="dailyVoteCardKeur">0 vote</small></span>
+              </button>
+              <button class="daily-vote-card-option daily-vote-card-option-ouin" type="button" data-daily-vote-choice="ouin">
+                <img src="assets/daily-vote/ouin-ouin-160.webp" alt="Team ouin ouin" loading="lazy" />
+                <span><strong>Team ouin ouin</strong><small id="dailyVoteCardOuin">0 vote</small></span>
+              </button>
+            </div>
+            <p class="daily-vote-card-status" id="dailyVoteCardStatus">Les votes du jour arrivent...</p>
+          </section>
+        </div>
 
-        <section class="home-app">
-          <p>Immigré App, sur ton téléphone.</p>
+        <section class="home-simple-app">
+          <div><p class="eyebrow">Immigré App</p><h2>Emporte la kommu avec toi.</h2><p>Retrouve le Social, les jeux et ta musique sur mobile.</p></div>
           <div class="hero-actions">
             <a class="button primary app-install-home-button" data-home-ios-install href="https://immigreprod.pages.dev/social-app/?install=1">Installer sur iOS</a>
             <a class="button secondary apk-download-button" data-home-android-install href="/assets/downloads/Immigre-App-v2.1.0.apk" download>Télécharger l’APK V2.1.0</a>
@@ -178,47 +184,9 @@
               </div>
             </div>
 
-            <div class="account-page-auth" id="accountPageAuthPanel" hidden>
-              <form id="accountPageAuthForm">
-                <div class="account-page-auth-heading">
-                  <div>
-                    <p class="eyebrow" id="accountPageAuthEyebrow">Nouveau kompte</p>
-                    <h2 id="accountPageAuthTitle">Krée un kompte</h2>
-                  </div>
-                  <button class="icon-button" type="button" id="accountPageAuthClose" aria-label="Fermer">×</button>
-                </div>
-                <div class="form-grid">
-                  <label>Pseudo<input id="accountPageUsername" type="text" minlength="3" maxlength="24" autocomplete="username" required /></label>
-                  <label>Mot de passe<input id="accountPagePassword" type="password" minlength="10" maxlength="200" autocomplete="new-password" required /></label>
-                </div>
-                <p class="community-password-warning" id="accountPagePasswordWarning">Utilise un mot de passe réservé à Immigré Production. Ne le réutilise pas sur un autre site.</p>
-                <div class="community-auth-actions">
-                  <button class="button primary" type="submit" id="accountPageAuthSubmit">Krée le kompte</button>
-                </div>
-                <p class="admin-error" id="accountPageAuthError"></p>
-              </form>
-            </div>
           </section>
 
           <section class="account-member-view" id="accountMemberView" hidden>
-        <section class="web-app-dashboard" id="webAppDashboard" hidden aria-labelledby="webAppGreeting">
-          <div class="web-app-member-hero web-living-hero">
-            <img class="web-living-hero-image" id="webAppHeroImage" src="assets/app-preview/home-morning.webp" alt="" fetchpriority="high" decoding="async" />
-            <div class="web-app-member-copy">
-              <small id="webAppDate">AUJOURD’HUI</small>
-              <h1 id="webAppGreeting">Bonjour</h1>
-              <p id="webAppTimeNote">Bienvenue dans ton espace.</p>
-              <strong id="webAppLevel">Niveau 1</strong>
-              <div><button class="button primary" type="button" data-web-passport-open>Voir mon passeport</button><button class="button secondary nav-button" type="button" data-page="account">Mon espace</button></div>
-            </div>
-          </div>
-          <section class="immigre-active-events" id="webActiveEvents" aria-label="Événements en cours" hidden></section>
-          <section class="web-app-program" aria-labelledby="webAppProgramTitle">
-            <header><div><small>TON PROGRAMME</small><h2 id="webAppProgramTitle">Tes missions du jour</h2></div><strong id="webAppMissionScore">0 / 5</strong></header>
-            <div id="webAppMissions"></div>
-          </section>
-        </section>
-
             <div class="community-user-panel account-user-panel" id="communityUserPanel">
               <div>
                 <p class="eyebrow">Session active</p>
@@ -643,6 +611,17 @@
             <h1>Musique</h1>
           </div>
 
+          <section class="community-playlists-panel music-community-priority">
+            <div class="section-title-row">
+              <div>
+                <p class="eyebrow">Kommunauté</p>
+                <h2>Playlists de la kommunauté</h2>
+              </div>
+            </div>
+            <div class="community-playlist-grid" id="communityPlaylistGrid"></div>
+            <button class="community-account-link nav-button" type="button" data-page="account">Gérer mes playlists dans mon espace personnel →</button>
+          </section>
+
           <section class="music-feature">
             <article class="feature-card">
               <div class="section-title-row">
@@ -677,14 +656,6 @@
             </article>
           </section>
 
-          <section class="home-top" aria-labelledby="homeTopTitle">
-            <header class="home-head">
-              <h2 id="homeTopTitle">Les plus écoutés</h2>
-              <button class="home-more nav-button" type="button" data-page="music"><span><b id="heroTrackCount">…</b> titres au katalogue</span></button>
-            </header>
-            <ol class="home-top-list" id="homeTopList"></ol>
-          </section>
-
           <section class="catalog-panel">
             <div class="section-title-row">
               <div>
@@ -714,17 +685,6 @@
             <div class="catalog-view" id="albumsCatalog" data-catalog-view="albums">
               <div class="album-grid" id="albumGrid"></div>
             </div>
-          </section>
-
-          <section class="community-playlists-panel music-community-priority">
-            <div class="section-title-row">
-              <div>
-                <p class="eyebrow">Kommunauté</p>
-                <h2>Playlists de la kommunauté</h2>
-              </div>
-            </div>
-            <div class="community-playlist-grid" id="communityPlaylistGrid"></div>
-            <button class="community-account-link nav-button" type="button" data-page="account">Gérer mes playlists dans mon espace personnel →</button>
           </section>
 
         </div>
@@ -839,27 +799,6 @@
               <a href="/al-marj-target" aria-label="Jouer à Al Marj Target"><img src="assets/minigame/al-marj-games-banner.webp?v=3" alt="Al Marj Target" loading="lazy" decoding="async" /></a>
               <a href="/juste-kafpoint" aria-label="Jouer au Juste Kafpoint"><img src="assets/juste-kafpoint/ui/banner.webp?v=2" alt="Le Juste Kafpoint" loading="lazy" decoding="async" /></a>
             </div>
-          </section>
-
-          <section class="daily-vote-card" id="dailyVoteCard" aria-labelledby="dailyVoteCardTitle">
-            <div class="daily-vote-card-heading">
-              <div>
-                <p class="eyebrow">Le vote du jour</p>
-                <h2 id="dailyVoteCardTitle">Keur keur ou ouin ouin ?</h2>
-              </div>
-              <span class="daily-vote-date" id="dailyVoteDate">Aujourd'hui</span>
-            </div>
-            <div class="daily-vote-card-options">
-              <button class="daily-vote-card-option daily-vote-card-option-keur" type="button" data-daily-vote-choice="keur">
-                <img src="assets/daily-vote/keur-keur-160.webp" alt="Team keur keur" loading="lazy" />
-                <span><strong>Team keur keur</strong><small id="dailyVoteCardKeur">0 vote</small></span>
-              </button>
-              <button class="daily-vote-card-option daily-vote-card-option-ouin" type="button" data-daily-vote-choice="ouin">
-                <img src="assets/daily-vote/ouin-ouin-160.webp" alt="Team ouin ouin" loading="lazy" />
-                <span><strong>Team ouin ouin</strong><small id="dailyVoteCardOuin">0 vote</small></span>
-              </button>
-            </div>
-            <p class="daily-vote-card-status" id="dailyVoteCardStatus">Les votes du jour arrivent...</p>
           </section>
         </div>
       </section>
@@ -1480,6 +1419,7 @@
     <section class="daily-vote-modal" id="dailyVoteModal" hidden role="dialog" aria-modal="true" aria-labelledby="dailyVoteModalTitle">
       <div class="daily-vote-modal-backdrop"></div>
       <div class="daily-vote-dialog">
+        <button class="popup-close" type="button" data-daily-vote-close aria-label="Fermer">×</button>
         <div class="daily-vote-prompt" id="dailyVotePrompt">
           <p class="eyebrow">Le choix de la kommu</p>
           <h2 id="dailyVoteModalTitle">Aujourd'hui, tu es plutôt team keur keur ou team ouin ouin&nbsp;?</h2>
@@ -1493,6 +1433,7 @@
               <span>Team ouin ouin</span>
             </button>
           </div>
+          <button class="auth-later" type="button" data-daily-vote-close>Plus tard</button>
         </div>
         <div class="daily-vote-results" id="dailyVoteResults" hidden>
           <p class="eyebrow">Résultats du jour</p>
@@ -1531,46 +1472,30 @@
 
     <div class="account-welcome-modal" id="accountWelcomeModal" hidden>
       <div class="account-modal-backdrop" data-account-modal-close></div>
-      <section class="account-modal" role="dialog" aria-modal="true" aria-labelledby="accountWelcomeTitle">
-        <button class="icon-button account-modal-close" type="button" data-account-modal-close aria-label="Fermer">×</button>
-        <div class="account-modal-intro" id="accountModalIntro">
-          <img class="account-modal-logo" src="assets/logos/community-welcome.png" alt="Membre de la kommunauté Immigré Production" />
-          <p class="eyebrow">Bienvenue sur Immigré Production</p>
-          <h2 id="accountWelcomeTitle">Krée ton espace baltrink</h2>
-          <p>Retrouve tes playlists publiques, construis ta sélection et partage-la avec la kommunauté (On y va c'est kdo c'est pour vous la commu).</p>
-          <div class="account-modal-benefits">
-            <span><strong>01</strong> Krée tes playlists publiques</span>
-            <span><strong>02</strong> Toi seul peux les modifier</span>
-            <span><strong>03</strong> Nouvelles fonctions bientôt</span>
-          </div>
-          <p class="account-modal-social-note"><strong>Nouveauté : Social</strong> Un fil façon Twitter réservé à Immigré Production, disponible sur le site et dans son application mobile dédiée.</p>
-          <div class="account-modal-actions">
-                <button class="button primary" type="button" id="welcomeLoginButton">Se konnecter</button>
-            <button class="button secondary" type="button" id="welcomeRegisterButton">Krée un kompte</button>
-          </div>
-          <p class="account-modal-footnote">Aucun e-mail demandé. Utilise un mot de passe réservé à Immigré Production, différent de ceux utilisés sur tes autres sites.</p>
+      <section class="account-modal" role="dialog" aria-modal="true" aria-labelledby="communityAuthTitle">
+        <button class="popup-close" type="button" data-account-modal-close aria-label="Fermer">×</button>
+        <div class="account-modal-visual">
+          <img src="assets/logos/community-welcome.png" alt="" />
         </div>
-        <div class="community-auth-panel account-modal-auth" id="communityAuthPanel" hidden>
-          <form id="communityAuthForm">
-            <div class="community-auth-heading">
-              <div>
-                <p class="eyebrow" id="communityAuthEyebrow">Nouveau kompte</p>
-                <h3 id="communityAuthTitle">Krée un kompte</h3>
-              </div>
-              <button class="icon-button" type="button" id="communityAuthClose" aria-label="Retour">←</button>
-            </div>
-            <div class="form-grid">
-              <label>Pseudo<input id="communityUsername" type="text" minlength="3" maxlength="24" autocomplete="username" required /></label>
-              <label>Mot de passe<input id="communityPassword" type="password" minlength="10" maxlength="200" autocomplete="new-password" required /></label>
-            </div>
-            <p class="community-password-warning" id="communityPasswordWarning">Utilise un mot de passe réservé à Immigré Production. Ne réutilise pas le mot de passe d’un autre site.</p>
-            <div class="community-auth-actions">
-              <button class="button primary" type="submit" id="communityAuthSubmit">Krée le kompte</button>
-              <button class="button secondary" type="button" id="communityAuthSwitch">J’ai déjà un kompte</button>
-            </div>
-            <p class="admin-error" id="communityAuthError"></p>
-          </form>
-        </div>
+        <form class="account-modal-form" id="communityAuthForm">
+          <h2 id="communityAuthTitle">Se konnecter</h2>
+          <p class="account-modal-lead" id="communityAuthLead"></p>
+          <div class="auth-tabs" role="group" aria-label="Type de konnexion">
+            <button type="button" data-auth-mode="login" aria-pressed="true">Se konnecter</button>
+            <button type="button" data-auth-mode="register" aria-pressed="false">Krée un kompte</button>
+          </div>
+          <label class="auth-field" for="communityUsername">Pseudo</label>
+          <input id="communityUsername" type="text" minlength="3" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+          <label class="auth-field" for="communityPassword">Mot de passe</label>
+          <div class="auth-password">
+            <input id="communityPassword" type="password" minlength="10" maxlength="200" autocomplete="current-password" aria-describedby="communityPasswordWarning" required />
+            <button type="button" id="communityPasswordToggle" aria-pressed="false">Afficher</button>
+          </div>
+          <p class="auth-hint" id="communityPasswordWarning" hidden>10 caractères minimum, et différent de tes autres sites. Aucun e-mail demandé.</p>
+          <p class="auth-error" id="communityAuthError" role="alert"></p>
+          <button class="button primary" type="submit" id="communityAuthSubmit">Se konnecter</button>
+          <button class="auth-later" type="button" data-account-modal-close>Continuer sans kompte</button>
+        </form>
       </section>
     </div>
 
@@ -1586,7 +1511,6 @@
         <button class="button secondary" type="button" id="activityConsentDecline">Je refuse</button>
       </section>
     </div>
-
 
     <aside class="global-music-player" id="globalMusicPlayer" hidden aria-label="Lecteur musical Immigré Production">
       <button class="global-player-close" type="button" id="globalPlayerClose" aria-label="Masquer le lecteur" title="Masquer le lecteur">×</button>
@@ -1680,7 +1604,6 @@
         </div>
       </div>
       <nav aria-label="Informations légales">
-        <button class="footer-link" type="button" data-motion-toggle>Animations</button>
         <button class="footer-link nav-button" type="button" data-page="legal">Mentions légales</button>
         <button class="footer-link nav-button" type="button" data-page="privacy">Confidentialité</button>
         <button class="footer-link nav-button" type="button" data-page="credits">Krédits</button>
@@ -1703,11 +1626,10 @@
     <script src="social-comfort.js?v=1"></script>
     <script src="audio-stream.js?v=3"></script>
     <script src="/wrap-immigre.js?v=3"></script>
-    <script src="script.js?v=75"></script>
-    <script src="site-v4.js?v=2"></script>
+    <script src="script.js?v=76"></script>
     <script src="/admin-app-gate.js?v=2"></script>
     <script src="/sun-times.js?v=1"></script>
-    <script src="site-app-features.js?v=13"></script>
+    <script src="site-app-features.js?v=14"></script>
     <script src="vinyl-scratch.js?v=3"></script>
     <script src="site-app-extras.js?v=1"></script>
     <script src="kafmoments.js?v=4"></script>

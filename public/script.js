@@ -231,15 +231,13 @@ const sortSelect = document.querySelector("#sortSelect");
 const communityAccountActions = document.querySelector("#communityAccountActions");
 const communityLoginButton = document.querySelector("#communityLoginButton");
 const communityRegisterButton = document.querySelector("#communityRegisterButton");
-const communityAuthPanel = document.querySelector("#communityAuthPanel");
 const communityAuthForm = document.querySelector("#communityAuthForm");
-const communityAuthEyebrow = document.querySelector("#communityAuthEyebrow");
+const communityAuthLead = document.querySelector("#communityAuthLead");
+const communityPasswordToggle = document.querySelector("#communityPasswordToggle");
 const communityAuthTitle = document.querySelector("#communityAuthTitle");
-const communityAuthClose = document.querySelector("#communityAuthClose");
 const communityUsername = document.querySelector("#communityUsername");
 const communityPassword = document.querySelector("#communityPassword");
 const communityAuthSubmit = document.querySelector("#communityAuthSubmit");
-const communityAuthSwitch = document.querySelector("#communityAuthSwitch");
 const communityAuthError = document.querySelector("#communityAuthError");
 const communityPasswordWarning = document.querySelector("#communityPasswordWarning");
 const communityUserPanel = document.querySelector("#communityUserPanel");
@@ -287,23 +285,10 @@ const accountNavButton = document.querySelector("#accountNavButton");
 const accountPageTitle = document.querySelector("#accountPageTitle");
 const accountGuestView = document.querySelector("#accountGuestView");
 const accountGuestCard = document.querySelector("#accountGuestCard");
-const accountPageAuthPanel = document.querySelector("#accountPageAuthPanel");
-const accountPageAuthForm = document.querySelector("#accountPageAuthForm");
-const accountPageAuthEyebrow = document.querySelector("#accountPageAuthEyebrow");
-const accountPageAuthTitle = document.querySelector("#accountPageAuthTitle");
-const accountPageAuthClose = document.querySelector("#accountPageAuthClose");
-const accountPageUsername = document.querySelector("#accountPageUsername");
-const accountPagePassword = document.querySelector("#accountPagePassword");
-const accountPagePasswordWarning = document.querySelector("#accountPagePasswordWarning");
-const accountPageAuthSubmit = document.querySelector("#accountPageAuthSubmit");
-const accountPageAuthError = document.querySelector("#accountPageAuthError");
 const accountMemberView = document.querySelector("#accountMemberView");
 const accountPageLogin = document.querySelector("#accountPageLogin");
 const accountPageRegister = document.querySelector("#accountPageRegister");
 const accountWelcomeModal = document.querySelector("#accountWelcomeModal");
-const accountModalIntro = document.querySelector("#accountModalIntro");
-const welcomeLoginButton = document.querySelector("#welcomeLoginButton");
-const welcomeRegisterButton = document.querySelector("#welcomeRegisterButton");
 const activityConsentModal = document.querySelector("#activityConsentModal");
 const activityConsentAccept = document.querySelector("#activityConsentAccept");
 const activityConsentDecline = document.querySelector("#activityConsentDecline");
@@ -598,6 +583,7 @@ let playbackQueue = [];
 let communityUser = null;
 let communityPlaylists = [];
 let communityAuthMode = "register";
+let accountWelcomeAttempted = false;
 const privateGameIdentities = new Set(["luigi", "louisdegigi"]);
 let dailyVoteData = null;
 let dailyVoteSubmitting = false;
@@ -1170,12 +1156,6 @@ async function syncVerifiedListenSession(scope, track, position, duration, { for
 let communitySessionLoadedOnce = false;
 let remoteListeningEventsPending = false;
 
-// Changement de page demandé par l'utilisateur : site-v4.js l'anime (View Transitions), sinon il est immédiat.
-function withMotion(update, kind, target = "") {
-  if (window.ImmigreMotion) window.ImmigreMotion.run(update, kind, target);
-  else update();
-}
-
 function setPage(pageName) {
   const knownPage = [...pages].some((page) => page.dataset.view === pageName);
   const nextPage = knownPage ? pageName : "404";
@@ -1198,7 +1178,7 @@ function setPage(pageName) {
     link.classList.toggle("active", link.dataset.page === navigationPage);
   });
 
-  window.scrollTo({ top: 0, behavior: "instant" });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 
   if (nextPage === "clips") {
     window.setTimeout(updateActiveClips, 180);
@@ -1340,7 +1320,7 @@ function applyCommunityAccents(playlists = communityPlaylists) {
 function navigateToCommunityPlaylist(playlistId) {
   activePlaylistId = playlistId;
   activeProfileUsername = "";
-  withMotion(() => setPage("playlist"), "page", "playlist");
+  setPage("playlist");
 }
 
 function normalizePrivateGameIdentity(value) {
@@ -1402,7 +1382,7 @@ function setSocialSurface(surface, { updateUrl = true, scroll = true } = {}) {
 function navigateToCommunityProfile(profileId, username = "") {
   activeProfileId = String(profileId || "").trim();
   activeProfileUsername = String(username || "").trim();
-  withMotion(() => setPage("profile"), "page", "profile");
+  setPage("profile");
 }
 
 async function shareCommunityProfile(profileId) {
@@ -1731,7 +1711,6 @@ function setGlobalPlayerPlaying(isPlaying) {
   globalPlayerToggle.setAttribute("title", isPlaying ? "Pause" : "Lecture");
   globalMusicPlayer?.classList.toggle("is-playing", isPlaying);
   nightStage?.classList.toggle("is-playing", isPlaying);
-  notifySite("immigre:playing");
 }
 
 function updateGlobalPlayerProgress(position = 0, duration = globalPlayerDurationSeconds) {
@@ -1947,36 +1926,7 @@ function showGlobalPlayer(track) {
   }
   globalMusicPlayer.classList.remove("is-collapsed");
   globalMusicPlayer.hidden = false;
-  notifySite("immigre:track");
 }
-
-// Pont vers site-v4.js (scène d'accueil, couleur vivante) : il lit l'état du lecteur sans le piloter autrement
-// que par les mêmes fonctions que les boutons du site.
-function notifySite(name) {
-  window.dispatchEvent(new CustomEvent(name));
-}
-
-window.ImmigreSite = {
-  tracks: () => sortTracks(tracks, "newest"),
-  active: () => activeTrack,
-  playing: () => globalPlayerIsPlaying,
-  play: (id) => playCatalogTrack(tracks.find((track) => track.id === id)),
-  shuffle: () => {
-    const track = takeRandomCardTrack();
-    if (track) playCatalogTrack(track, { restart: true });
-    return track;
-  },
-  openClip: (index) => withMotion(() => {
-    setPage("clips");
-    // On rejoint le klip une fois la page affichée.
-    window.requestAnimationFrame(() => {
-      const slot = clipSlotList[index];
-      if (!slot) return;
-      slot.scrollIntoView({ behavior: "instant", block: "start" });
-      activateClip(slot);
-    });
-  }, "page", "clips"),
-};
 
 function updateMediaSessionMetadata(track) {
   if (!navigator.mediaSession || typeof MediaMetadata === "undefined" || !track) {
@@ -3875,7 +3825,10 @@ async function loadDailyVoteData() {
     if (Number(data?.kafpointsAwarded || 0) > 0) {
       window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
     }
-    if (communityUser && !data.userChoice) {
+    const today = new Date().toLocaleDateString("fr-CA");
+    if (communityUser && !data.userChoice && popupMemory(DAILY_VOTE_PROMPT_KEY) !== today
+      && activityConsentModal?.hidden !== false && accountWelcomeModal.hidden) {
+      rememberPopup(DAILY_VOTE_PROMPT_KEY, today);
       openDailyVoteModal("prompt");
     }
   } catch (error) {
@@ -4217,7 +4170,6 @@ function updateCommunityAccountUi() {
     communityPlaylistEditorId = "";
     renderCommunityEditor();
   } else {
-    closeAccountPageAuth();
   }
   renderAccountPlaylists();
   renderCommunityProfileForm();
@@ -4273,84 +4225,74 @@ async function submitActivityConsent(consent) {
   }
 }
 
+function setCommunityPasswordVisible(visible) {
+  communityPassword.type = visible ? "text" : "password";
+  communityPasswordToggle.textContent = visible ? "Masquer" : "Afficher";
+  communityPasswordToggle.setAttribute("aria-pressed", String(visible));
+}
+
+// Une seule fenêtre de konnexion pour tout le site ; le pseudo déjà tapé reste quand on change d'onglet.
 function showCommunityAuth(mode = "register") {
-  communityAuthMode = mode;
-  communityAuthPanel.hidden = false;
-  communityAuthEyebrow.textContent = mode === "register" ? "Nouveau kompte" : "Kompte kommunauté";
-  communityAuthTitle.textContent = mode === "register" ? "Krée un kompte" : "Se konnecter";
-  communityAuthSubmit.textContent = mode === "register" ? "Krée le kompte" : "Se konnecter";
-  communityAuthSwitch.textContent = mode === "register" ? "J’ai déjà un kompte" : "Krée un kompte";
-  communityPasswordWarning.hidden = mode !== "register";
+  const isRegister = mode === "register";
+  communityAuthMode = isRegister ? "register" : "login";
+  communityAuthTitle.textContent = isRegister ? "Rejoins la kommu" : "Content de te revoir";
+  communityAuthLead.textContent = isRegister
+    ? "Krée tes playlists, publie sur le Social et gagne des Kafpoints."
+    : "Retrouve tes playlists, ton profil et tes Kafpoints.";
+  communityAuthSubmit.textContent = isRegister ? "Krée mon kompte" : "Se konnecter";
+  document.querySelectorAll("[data-auth-mode]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.authMode === communityAuthMode));
+  });
+  communityPasswordWarning.hidden = !isRegister;
   communityAuthError.textContent = "";
   communityPassword.value = "";
-  communityPassword.autocomplete = mode === "register" ? "new-password" : "current-password";
-  communityUsername.focus();
+  communityPassword.autocomplete = isRegister ? "new-password" : "current-password";
+  setCommunityPasswordVisible(false);
 }
 
-function showAccountPageAuth(mode = "register") {
-  accountGuestCard.hidden = true;
-  accountPageAuthPanel.hidden = false;
-  accountPageAuthEyebrow.textContent = mode === "register" ? "Nouveau kompte" : "Kompte kommunauté";
-  accountPageAuthTitle.textContent = mode === "register" ? "Krée un kompte" : "Se konnecter";
-  accountPageAuthSubmit.textContent = mode === "register" ? "Krée le kompte" : "Se konnecter";
-  accountPagePasswordWarning.hidden = mode !== "register";
-  accountPageAuthError.textContent = "";
-  accountPagePassword.value = "";
-  accountPagePassword.autocomplete = mode === "register" ? "new-password" : "current-password";
-  accountPageAuthPanel.scrollIntoView({ behavior: "smooth", block: "center" });
-  accountPageUsername.focus();
-  accountPageAuthPanel.dataset.mode = mode;
-}
+let accountAuthOpener = null;
 
-function closeAccountPageAuth() {
-  if (!accountPageAuthPanel || !accountGuestCard) {
-    return;
-  }
-  accountPageAuthPanel.hidden = true;
-  accountGuestCard.hidden = false;
-  accountPageAuthError.textContent = "";
-}
-
-async function submitAccountPageAuth(event) {
-  event.preventDefault();
-  accountPageAuthSubmit.disabled = true;
-  accountPageAuthError.textContent = "";
-  try {
-    await communityApi({
-      action: accountPageAuthPanel.dataset.mode || "register",
-      username: accountPageUsername.value.trim(),
-      password: accountPagePassword.value,
-    });
-    accountPageUsername.value = "";
-    accountPagePassword.value = "";
-    closeAccountPageAuth();
-    setPage("account");
-    await loadCommunityData();
-  } catch (error) {
-    accountPageAuthError.textContent = error.message;
-  } finally {
-    accountPageAuthSubmit.disabled = false;
-  }
-}
-
-function closeCommunityAuth() {
-  communityAuthPanel.hidden = true;
-  accountModalIntro.hidden = false;
-  communityAuthError.textContent = "";
-}
-
-function openAccountAuth(mode = "login") {
+function openAccountAuth(mode = "login", { focus = true } = {}) {
+  if (accountWelcomeModal.hidden) accountAuthOpener = document.activeElement;
   accountWelcomeModal.hidden = false;
-  accountModalIntro.hidden = true;
-  communityAuthPanel.hidden = false;
   showCommunityAuth(mode);
+  // Sur téléphone, le clavier cacherait la moitié de la fenêtre dès l'ouverture.
+  if (focus && window.matchMedia("(pointer: fine)").matches) communityUsername.focus();
 }
 
 function closeAccountWelcomeModal() {
   accountWelcomeModal.hidden = true;
-  communityAuthPanel.hidden = true;
-  accountModalIntro.hidden = false;
   communityAuthError.textContent = "";
+  communityPassword.value = "";
+  setCommunityPasswordVisible(false);
+  rememberPopup(ACCOUNT_WELCOME_KEY, "1");
+  accountAuthOpener?.focus?.({ preventScroll: true });
+  accountAuthOpener = null;
+}
+
+const ACCOUNT_WELCOME_KEY = "immigre-welcome-seen";
+const DAILY_VOTE_PROMPT_KEY = "immigre-daily-vote-prompt";
+
+function popupMemory(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function rememberPopup(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* stockage indisponible */ }
+}
+
+// Bienvenue : une seule fois par appareil, et jamais par-dessus une autre fenêtre.
+function maybeOpenAccountWelcome() {
+  if (document.documentElement.classList.contains("app-admin-mode")) return;
+  if (communityUser || accountWelcomeAttempted || popupMemory(ACCOUNT_WELCOME_KEY) === "1") {
+    return;
+  }
+  accountWelcomeAttempted = true;
+  window.setTimeout(() => {
+    if (!communityUser && accountWelcomeModal.hidden && dailyVoteModal.hidden) {
+      openAccountAuth("register", { focus: false });
+    }
+  }, 1200);
 }
 
 async function loadCommunityData() {
@@ -4380,16 +4322,19 @@ async function loadCommunityData() {
       renderPlaylistDetail();
     }
     void loadDailyVoteData();
+    maybeOpenAccountWelcome();
   } catch (error) {
     renderPrivateGameAccess();
     communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la kommunauté seront disponibles après la konfiguration de la base du site.</div>`;
     updateCommunityAccountUi();
+    maybeOpenAccountWelcome();
   }
 }
 
 async function submitCommunityAuth(event) {
   event.preventDefault();
   communityAuthSubmit.disabled = true;
+  communityAuthSubmit.textContent = communityAuthMode === "register" ? "Kréation…" : "Konnexion…";
   communityAuthError.textContent = "";
   try {
     await communityApi({
@@ -4398,14 +4343,15 @@ async function submitCommunityAuth(event) {
       password: communityPassword.value,
     });
     communityUsername.value = "";
-    communityPassword.value = "";
     closeAccountWelcomeModal();
-    setPage("account");
+    // On reste sur la page où l'on se trouvait.
     await loadCommunityData();
+    if (document.body.dataset.page === "social") void loadSocialFeed({ silent: true });
   } catch (error) {
     communityAuthError.textContent = error.message;
   } finally {
     communityAuthSubmit.disabled = false;
+    communityAuthSubmit.textContent = communityAuthMode === "register" ? "Krée mon kompte" : "Se konnecter";
   }
 }
 
@@ -6047,7 +5993,6 @@ function updateHeroStats(loading = false) {
   if (heroClipCount) {
     heroClipCount.textContent = String(clipSlots.length || 6);
   }
-  notifySite("immigre:catalog");
 }
 
 function normalizeDynamicTrack(track) {
@@ -6197,8 +6142,19 @@ async function loadDynamicAlbums() {
 }
 
 function renderNewTracks() {
-  // Le compte SoundCloud actif d'abord, puis les sorties précédentes : la rangée est toujours pleine.
-  const newest = sortTracks(tracks, "newest").slice(0, 5);
+  const activeUploads = tracks.filter((track) => track.activeUploadAccount);
+  const newest = sortTracks(activeUploads, "newest").slice(0, 3);
+
+  if (newest.length === 0) {
+    newTracksGrid.innerHTML = `
+      <article class="empty-state">
+        <p class="eyebrow">Immigré Production 3</p>
+        <h3>En attente des prochains uploads</h3>
+        <p>Les nouveautés apparaîtront ici dès qu'on ajoute les titres du kompte actif.</p>
+      </article>
+    `;
+    return;
+  }
 
   newTracksGrid.innerHTML = newest.map((track) => trackTemplate(track, "small")).join("");
 }
@@ -6958,7 +6914,7 @@ function updatePaymentChecks() {
 
 navButtons.forEach((button) => {
   button.addEventListener("click", () => {
-    withMotion(() => setPage(button.dataset.page), "page", button.dataset.page);
+    setPage(button.dataset.page);
     if (button.dataset.catalogJump) {
       window.setTimeout(() => setCatalogTab(button.dataset.catalogJump), 120);
     }
@@ -6970,7 +6926,7 @@ navButtons.forEach((button) => {
 
 themeToggle.addEventListener("click", () => {
   const currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  withMotion(() => setTheme(currentTheme === "dark" ? "light" : "dark"), "theme");
+  setTheme(currentTheme === "dark" ? "light" : "dark");
 });
 
 nightModeToggle?.addEventListener("click", () => {
@@ -7323,10 +7279,7 @@ const openWebKommuItem = async (event) => {
 webKommuActivity?.addEventListener("click", openWebKommuItem);
 webKommuPopular?.addEventListener("click", openWebKommuItem);
 socialSurfaceTabs.forEach((button) => {
-  button.addEventListener("click", () => {
-    const surface = button.dataset.socialSurface;
-    if (surface !== socialSurface) withMotion(() => setSocialSurface(surface, { scroll: false }), "surface", surface);
-  });
+  button.addEventListener("click", () => setSocialSurface(button.dataset.socialSurface));
 });
 socialNotificationsButton?.addEventListener("click", toggleSocialNotifications);
 socialSidebarNotifications?.addEventListener("click", toggleSocialNotifications);
@@ -7431,21 +7384,32 @@ socialUploadDropzone?.addEventListener("drop", (event) => {
 document.querySelectorAll("[data-social-upload-close]").forEach((button) => {
   button.addEventListener("click", closeSocialMediaUpload);
 });
-communityAuthClose?.addEventListener("click", closeCommunityAuth);
-communityAuthSwitch?.addEventListener("click", () => showCommunityAuth(communityAuthMode === "register" ? "login" : "register"));
+document.querySelectorAll("[data-auth-mode]").forEach((button) => button.addEventListener("click", () => showCommunityAuth(button.dataset.authMode)));
+// Clavier : Échap ferme la fenêtre du dessus, Tab y reste enfermé.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" && event.key !== "Tab") return;
+  const popup = [activityConsentModal, dailyVoteModal, accountWelcomeModal].find((modal) => modal && !modal.hidden);
+  if (!popup) return;
+  if (event.key === "Escape") {
+    if (popup === accountWelcomeModal) closeAccountWelcomeModal();
+    else if (popup === dailyVoteModal) closeDailyVoteModal();
+    return;
+  }
+  const items = [...popup.querySelectorAll("button, input, a[href]")].filter((item) => !item.disabled && item.offsetParent);
+  const index = items.indexOf(document.activeElement);
+  const edge = event.shiftKey ? index <= 0 : index === -1 || index === items.length - 1;
+  if (!edge) return;
+  event.preventDefault();
+  items[event.shiftKey ? items.length - 1 : 0]?.focus();
+});
+communityPasswordToggle?.addEventListener("click", () => setCommunityPasswordVisible(communityPassword.type === "password"));
+document.querySelectorAll("[data-daily-vote-close]").forEach((button) => button.addEventListener("click", closeDailyVoteModal));
 communityAuthForm?.addEventListener("submit", submitCommunityAuth);
-accountPageLogin?.addEventListener("click", () => showAccountPageAuth("login"));
-accountPageRegister?.addEventListener("click", () => showAccountPageAuth("register"));
-accountPageAuthClose?.addEventListener("click", closeAccountPageAuth);
-accountPageAuthForm?.addEventListener("submit", submitAccountPageAuth);
-welcomeLoginButton?.addEventListener("click", () => openAccountAuth("login"));
-welcomeRegisterButton?.addEventListener("click", () => openAccountAuth("register"));
+accountPageLogin?.addEventListener("click", () => openAccountAuth("login"));
+accountPageRegister?.addEventListener("click", () => openAccountAuth("register"));
 activityConsentAccept?.addEventListener("click", () => submitActivityConsent(true));
 activityConsentDecline?.addEventListener("click", () => submitActivityConsent(false));
 document.querySelectorAll("[data-account-modal-close]").forEach((button) => button.addEventListener("click", closeAccountWelcomeModal));
-document.querySelector("[data-social-app-open]")?.addEventListener("click", () => {
-  localStorage.setItem(SOCIAL_APP_ANNOUNCEMENT_KEY, "1");
-});
 document.querySelectorAll("[data-daily-vote-choice]").forEach((button) => {
   button.addEventListener("click", () => submitDailyVote(button.dataset.dailyVoteChoice));
 });
@@ -8060,8 +8024,8 @@ document.addEventListener("click", (event) => {
   if (socialCommentsButton) {
     const details = socialCommentsButton.closest(".social-post")?.querySelector(".social-comments");
     if (details) {
-      details.open = !details.open;
-      if (details.open) details.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      details.open = true;
+      details.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     return;
   }
@@ -8176,7 +8140,7 @@ document.addEventListener("click", (event) => {
     setPage("account");
     window.setTimeout(() => {
       if (!communityUser) {
-        showAccountPageAuth("login");
+        openAccountAuth("login");
       }
     }, 80);
     return;
@@ -8663,7 +8627,7 @@ function setupClipObserver() {
 
 setupClipObserver();
 window.addEventListener("popstate", () => {
-  withMotion(() => syncPageFromLocation(), "page", window.location.pathname.split("/")[1] || "home");
+  syncPageFromLocation();
 });
 
 
@@ -8740,5 +8704,3 @@ void loadSocialEmoteCatalogs();
 syncPageFromLocation();
 setupMediaSession();
 window.addEventListener("keydown", handleMediaKeydown);
-
-
