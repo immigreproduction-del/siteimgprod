@@ -356,7 +356,7 @@
       }
       // Game tile -> the game fills the screen.
       const tile = event.target.closest(".hub-v2-game-list > button[data-app-view]");
-      if (tile) {
+      if (tile && !window.ImmigreV4) {
         const image = tile.querySelector("img");
         const from = image?.getBoundingClientRect();
         flyImage(image?.currentSrc || image?.src, from, { left: 0, top: 0, width: innerWidth, height: innerHeight }, { fromRadius: "14px", toRadius: "0px", duration: 460, fadeOut: true });

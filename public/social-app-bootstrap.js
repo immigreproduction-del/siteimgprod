@@ -12,7 +12,8 @@
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && !sessionStorage.getItem("immigre-app-intro")) {
       sessionStorage.setItem("immigre-app-intro", "1");
       document.documentElement.classList.add("app-intro-play");
-      setTimeout(() => document.documentElement.classList.remove("app-intro-play"), 1000);
+      // app-v4.js retire la classe quand le logo a rejoint l'en-tête. Ce délai ne sert que si ce fichier ne charge pas.
+      setTimeout(() => document.documentElement.classList.remove("app-intro-play"), 4500);
     }
   } catch {}
   // Shared API reads: every module asks for the session, votes, tracks... on its own.

@@ -2637,6 +2637,12 @@
     }
     localStorage.setItem("immigre-app-launched", "1");
     if (!knownDevice) { localStorage.setItem(key, "1"); return; }
+    if (version.startsWith("4") && window.ImmigreV4) {
+      localStorage.setItem(key, "1");
+      document.body.classList.remove("app-intro-welcome-open");
+      window.ImmigreV4.welcome(config);
+      return;
+    }
     // Le Kafmonde sur téléphone (3.1) : qui n'a jamais vu la fenêtre de la V3 (APK pas mis à jour depuis) la voit
     // d'abord, puis celle du Kafmonde s'enchaîne. Les autres n'ont que celle du Kafmonde.
     if (version.startsWith("3.1") && window.ImmigreKafmondeWelcome) {
@@ -2782,19 +2788,15 @@
         if (outdated) {
           config.currentVersionCode = currentCode;
           const modal = $("#hubNativeUpdate");
-          // Mise à jour obligatoire : l'écran devient une bande-annonce de la V3, l'app reste cachée derrière.
+          // Mise à jour obligatoire : l'écran devient une bande-annonce de la V4, l'app reste cachée derrière.
           if (config.mandatory) {
             document.documentElement.dataset.updateBlocked = "1";
             modal.classList.add("is-v3-teaser");
-            // Déjà passé par la V3 : la bande-annonce parle du Kafmonde sur téléphone. Sinon, de la V3 (puis du Kafmonde).
-            const sawV3 = localStorage.getItem("immigre-app-content-update-3.0.0-welcome") === "1";
             const digit = modal.querySelector(".hub-update-teaser-digit");
-            if (digit) digit.textContent = sawV3 ? "K" : "3";
-            $("#hubNativeUpdateVersion").textContent = sawV3 ? "LE KAFMONDE ARRIVE" : "LA V3 ARRIVE";
-            $("#hubNativeUpdateTitle").textContent = sawV3 ? "Mets à jour pour jouer au Kafmonde" : "Mets à jour pour découvrir la V3";
-            $("#hubNativeUpdateNotes").textContent = sawV3
-              ? "Le Kafmonde s’ouvre à tous, pensé pour ton téléphone. Installe la mise à jour pour y entrer."
-              : "Une toute nouvelle Immigré App t’attend, et le Kafmonde avec. Installe la mise à jour pour l’ouvrir.";
+            if (digit) digit.textContent = "4";
+            $("#hubNativeUpdateVersion").textContent = "LA V4 ARRIVE";
+            $("#hubNativeUpdateTitle").textContent = "Mets à jour pour découvrir la V4";
+            $("#hubNativeUpdateNotes").textContent = "Une toute nouvelle Immigré App t’attend, et le Kafmonde avec. Installe la mise à jour pour l’ouvrir.";
           } else {
             $("#hubNativeUpdateVersion").textContent = `Version ${config.versionName || config.versionCode}`;
             $("#hubNativeUpdateNotes").textContent = config.message || "Cette mise à jour est nécessaire pour continuer à utiliser Immigré App.";
@@ -2937,7 +2939,7 @@
   function init() {
     if (!$("#hubHomeView")) return;
     observeBottomNavigation();
-    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(() => { void loadDailyKafmusicStatus(); void loadAlbums(); }); onViewChange("home"); void flushPendingListenRecords();
+    setupAndroidShell(); bindEvents(); bindNativeAudio(); setupMediaSession(); setupAndroidAudio(); renderAlbums(); renderClips(); renderMusicSkeleton(); renderQueue(); renderCart(); updateCartCount(); applyVolume(state.volume); setMusicSpace(); setMusicCatalogTab(); scheduleDailyKafmusicRefresh(); loadData().then(() => { void loadDailyKafmusicStatus(); void loadAlbums(); }); onViewChange(document.body.dataset.appScreen || "home"); void flushPendingListenRecords();
     // Écran couvert sur Android : on vérifie tout de suite au lieu d'attendre.
     window.setTimeout(() => checkAppUpdates(true), document.documentElement.classList.contains("app-update-gate") ? 0 : 650);
     document.addEventListener("visibilitychange", () => {

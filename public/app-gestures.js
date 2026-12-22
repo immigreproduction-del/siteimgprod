@@ -42,6 +42,10 @@
   }
 
   let lastBack = 0;
+  function backTarget() {
+    const screen = kit()?.navState?.()?.screen;
+    return history.findLast?.((view) => view && view !== screen) || PARENT[screen] || "home";
+  }
   function back() {
     if (performance.now() - lastBack < 500) return true;
     lastBack = performance.now();
@@ -138,8 +142,22 @@
       if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { touch = null; return; }
       if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) touch.locked = true;
       else return;
+      // V4 : la page d'à côté est déjà là, et suit le doigt avec la page actuelle.
+      const v4 = window.ImmigreV4?.drag;
+      const index = ROOTS.indexOf(kit()?.navState?.()?.screen || currentView);
+      const target = touch.backMode ? (dx > 0 ? backTarget() : "") : ROOTS[index + (dx > 0 ? -1 : 1)];
+      touch.side = dx > 0 ? 1 : -1;
+      touch.live = Boolean(v4 && index + 1 + touch.backMode && target && v4.start(target, touch.backMode ? "back" : dx > 0 ? "previous" : "next"));
+      touch.from = dx;
     }
     if (!touch.view) return;
+    if (touch.live) {
+      touch.speed = (point.clientX - (touch.lastX ?? point.clientX)) / Math.max(1, event.timeStamp - (touch.lastAt || event.timeStamp));
+      touch.lastX = point.clientX;
+      touch.lastAt = event.timeStamp;
+      window.ImmigreV4.drag.move(dx - touch.from);
+      return;
+    }
     if (touch.backMode) {
       // The page slides away under the finger, like on iPhone, with the back bubble on the left.
       const offset = Math.max(0, dx);
@@ -157,12 +175,19 @@
 
   const release = (event) => {
     if (!touch) return;
-    const { view, locked, backMode } = touch;
+    const { view, locked, backMode, live, side, speed = 0, from = 0 } = touch;
     const point = event.changedTouches?.[0];
     const dx = point ? point.clientX - touch.x : 0;
     const dy = point ? point.clientY - touch.y : 0;
     const elapsed = performance.now() - touch.at;
     touch = null;
+    if (live) {
+      const travel = (dx - from) * side;
+      const commit = travel > window.innerWidth * .34 || (travel > 24 && speed * side > .35);
+      if (commit) haptic("light");
+      window.ImmigreV4.drag.end(commit, () => { if (backMode) { lastBack = 0; back(); } else switchTab(side > 0 ? -1 : 1); });
+      return;
+    }
     if (backMode) {
       const far = dx >= window.innerWidth * BACK_RATIO;
       const flick = dx > 50 && elapsed < 300;
@@ -188,7 +213,8 @@
   };
   document.addEventListener("touchend", release, { passive: true });
   document.addEventListener("touchcancel", () => {
-    if (touch?.view) resetView(touch.view);
+    if (touch?.live) window.ImmigreV4.drag.end(false);
+    else if (touch?.view) resetView(touch.view);
     touch = null;
   }, { passive: true });
 

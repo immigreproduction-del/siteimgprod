@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v252";
+const CACHE_NAME = "immigre-social-shell-v253";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
@@ -63,6 +63,8 @@ const APP_SHELL = [
   "/juste-kafpoint.js",
   "/juste-kafpoint.css",
   "/app-gestures.js",
+  "/app-v4.js",
+  "/app-v4.css",
   "/social-pulse.css",
   "/kafmillion-show.js",
   "/kafmillion-show.css",

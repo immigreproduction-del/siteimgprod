@@ -89,7 +89,7 @@
   // ---------- Neige ----------
   // Au-dessus des écrans, sous la barre du bas et sous toutes les fenêtres (lecteur, photos, jeux…).
   const BLOCKED_SCREENS = new Set(["kafmillion", "blindtest", "admin"]);
-  const BLOCKED_CLASSES = ["kqm-immersive", "amt-open", "jkp-open", "hub-player-open", "app-media-lightbox-open", "app-post-detail-open", "app-sheet-open", "hub-native-update-open", "v3w-open", "kmw-open"];
+  const BLOCKED_CLASSES = ["kqm-immersive", "amt-open", "jkp-open", "hub-player-open", "app-media-lightbox-open", "app-post-detail-open", "app-sheet-open", "hub-native-update-open", "v3w-open", "v4w-open", "kmw-open"];
 
   function snowBlocked() {
     const body = document.body;
@@ -115,6 +115,7 @@
     let last = 0;
     let on = readSnowPref();
     let cleared = true;
+    let wind = 0;   // une bourrasque quand on change d'écran, qui retombe seule
 
     const flake = (anywhere) => {
       const depth = Math.random();
@@ -163,10 +164,11 @@
       context.clearRect(0, 0, width, height);
       cleared = false;
       context.fillStyle = "#fff";
+      wind *= Math.exp(-step * 2.6);
       for (const item of flakes) {
         item.phase += step * 1.3;
         item.y += item.fall * step;
-        item.x += Math.sin(item.phase) * item.sway * step;
+        item.x += (Math.sin(item.phase) * item.sway + wind * (.4 + item.r * .3)) * step;
         if (item.y > height + 6) Object.assign(item, flake(false));
         if (item.x < -6) item.x = width + 6;
         if (item.x > width + 6) item.x = -6;
@@ -188,6 +190,7 @@
     schedule();
     return {
       get on() { return on; },
+      gust(side) { wind = side * 620; },
       toggle() {
         on = !on;
         writeSnowPref(on);
@@ -248,14 +251,13 @@
       const em = teaser.querySelector(".kafmonde-teaser-copy em");
       if (em) em.textContent = "La kommu fête Noël dans le monde de Kafkalino.";
     }
-    const replay = document.querySelector("#v3wReplay span");
-    if (replay) replay.textContent = "Revoir la pop-up V3 · édition Noël";
   }
 
   function boot() {
     document.documentElement.classList.add("is-noel");
     document.body.classList.add("is-noel");
     const snow = startSnow(reduced());
+    window.ImmigreNoel.gust = (side) => snow.gust(side);
     decorateChrome();
     decorateHero(snow);
   }

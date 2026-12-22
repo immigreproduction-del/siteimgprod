@@ -939,21 +939,21 @@
         const updater = window.Capacitor?.Plugins?.ImmigreUpdate;
         const installed = await updater?.getVersion?.();
         const versionName = String(installed?.versionName || "").trim();
-        setVersion(`3.0 · La V3${versionName ? ` · build ${versionName}` : ""}`);
+        setVersion(`4.0 · La V4${versionName ? ` · build ${versionName}` : ""}`);
       } catch {
-        setVersion("3.0 · La V3");
+        setVersion("4.0 · La V4");
       }
       return;
     }
 
     if (platform.isIos) {
       platformElement.textContent = platform.isStandalone ? "iOS · PWA installée" : "iOS · Version web";
-      setVersion("3.0 · La V3");
+      setVersion("4.0 · La V4");
       return;
     }
 
     platformElement.textContent = platform.isStandalone ? "PWA installée" : "Version web";
-    setVersion("3.0 · La V3");
+    setVersion("4.0 · La V4");
   }
 
   function openVersionHistory() {
@@ -2808,13 +2808,16 @@
     const order = ["home", "music", "feed", "live", "games", "profile", "passport", "settings"];
     const previousIndex = order.indexOf(previousView);
     const nextIndex = order.indexOf(nextView);
-    const direction = state.navDirection || (previousIndex >= 0 && nextIndex >= 0 && nextIndex < previousIndex ? "back" : "forward");
+    const leavesSubPage = previousIndex < 0 && nextIndex >= 0;
+    const direction = state.navDirection || (leavesSubPage || (previousIndex >= 0 && nextIndex >= 0 && nextIndex < previousIndex) ? "back" : "forward");
     state.navDirection = "";
-    // Une seule animation : l'écran entrant glisse dans le sens de la navigation. Pas de capture de toute la page
+    // app-v4.js déplace ensemble l'écran qui part et celui qui arrive. Pas de capture de toute la page
     // (startViewTransition), qui donnait sur iOS l'impression d'une page web qui se recharge.
     document.documentElement.dataset.appTransition = direction;
     if (document.body.dataset.navDirection !== direction) document.body.dataset.navDirection = direction;
+    const play = window.ImmigreV4?.prepare?.(previousView, nextView, direction);
     update();
+    play?.();
   }
 
   function setView(view, { preserveProfile = false, loadProfile: shouldLoadProfile = true } = {}) {

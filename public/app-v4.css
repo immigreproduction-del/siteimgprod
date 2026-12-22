@@ -1,0 +1,203 @@
+/* Immigré App V4. Chargée en dernier : elle épure la V3 et porte les transitions d'app-v4.js.
+   Une couleur par espace, des surfaces unies, aucun cadre dans un cadre. Deux habillages : normal et Noël (body.v4-noel).
+   Le fond reste #101114, celui de l'écran de démarrage et de la barre d'état des apps Android et iOS. */
+
+@property --v4-hole { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+/* ---------- Couleurs ---------- */
+body.app-v4, body.app-v4 .app-view {
+  --tint: #f2b84b; --ink: #1b1204;
+  --app-orange: var(--tint); --v2-coral: var(--tint); --preview-orange: var(--tint); --screen: var(--tint); --screen-2: var(--tint);
+}
+body.app-v4 { --app-bg: #101114; --app-surface: #1a1b20; --app-surface-2: #23242b; --app-line: rgba(255, 255, 255, .09); --app-muted: #a9a8b3; --nav-height: 66px; background: var(--app-bg) !important; }
+body.app-v4[data-app-screen="music"], body.app-v4 .app-view[data-app-screen="music"] { --tint: #ff7a55; --ink: #210a02; }
+body.app-v4:is([data-app-screen="feed"], [data-app-screen="notifications"]), body.app-v4 .app-view:is([data-app-screen="feed"], [data-app-screen="notifications"]) { --tint: #ff6ba3; --ink: #25030f; }
+body.app-v4:is([data-app-screen="live"], [data-app-screen="members"], [data-app-screen="ideas"], [data-app-screen="calendar"]), body.app-v4 .app-view:is([data-app-screen="live"], [data-app-screen="members"], [data-app-screen="ideas"], [data-app-screen="calendar"]) { --tint: #cf8bff; --ink: #190427; }
+body.app-v4[data-app-screen="games"], body.app-v4 .app-view[data-app-screen="games"] { --tint: #9a8cff; --ink: #0c0726; }
+body.app-v4:is([data-app-screen="profile"], [data-app-screen="missions"]), body.app-v4 .app-view:is([data-app-screen="profile"], [data-app-screen="missions"]) { --tint: #4fd3bb; --ink: #02201a; }
+body.app-v4:is([data-app-screen="settings"], [data-app-screen="contact"]), body.app-v4 .app-view:is([data-app-screen="settings"], [data-app-screen="contact"]) { --tint: #8fb4ff; --ink: #041128; }
+
+/* Noël : rouge à l'accueil et au Social, vert aux jeux et au profil, or partout ailleurs. */
+body.app-v4.v4-noel, body.app-v4.v4-noel .app-view { --tint: #f4c464; --ink: #211402; }
+body.app-v4.v4-noel:is([data-app-screen="home"], [data-app-screen="feed"], [data-app-screen="notifications"]), body.app-v4.v4-noel .app-view:is([data-app-screen="home"], [data-app-screen="feed"], [data-app-screen="notifications"]) { --tint: #ff6b6b; --ink: #2a0206; }
+body.app-v4.v4-noel:is([data-app-screen="games"], [data-app-screen="profile"], [data-app-screen="missions"]), body.app-v4.v4-noel .app-view:is([data-app-screen="games"], [data-app-screen="profile"], [data-app-screen="missions"]) { --tint: #5fd08f; --ink: #02200f; }
+
+/* La lumière de l'espace, en haut : elle change de couleur en fondu quand on change d'onglet. */
+.v4-glow { position: absolute; z-index: 0; top: 0; right: 0; left: 0; height: 300px; background-color: var(--tint); opacity: .17; pointer-events: none; -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent); transition: background-color .6s ease; }
+body.app-v4 .social-app { position: relative; background: transparent; }
+body.app-v4 .social-app::before, body.app-v4 .app-main::before, body.app-v4 .app-view::before { background-image: none; }
+
+/* ---------- Mouvement des écrans ---------- */
+body.app-v4 .app-main { overflow-x: clip; }
+html:is(.app-ios, .app-android).app-standalone body.app-v4 .app-main { overflow-x: hidden; }
+body.app-v4 .app-view, body.app-v4 .app-view.is-active { animation: none !important; }
+body.app-v4 .app-view { transform-origin: 50% 40vh; }
+body.app-v4 .v4-floating { position: absolute !important; z-index: 1; right: 0; left: 0; display: block !important; width: 100%; margin: 0; overflow: hidden; overflow: clip; pointer-events: none; will-change: transform, opacity; }
+body.app-v4 .v4-entering { position: relative; z-index: 2; min-height: 100%; will-change: transform; }
+body.app-v4 .v4-over { z-index: 3; min-height: calc(100dvh - 130px); background: linear-gradient(color-mix(in srgb, var(--tint) 13%, #101114), #101114 260px); box-shadow: -24px 0 60px rgba(0, 0, 0, .55); }
+body.app-v4 .v4-under { z-index: 1; }
+body.app-v4 .v4-closing { pointer-events: none !important; }
+body.app-v4 .app-view.is-active :is(.hub-preview-program, .hub-preview-games, .hub-track-card, .hub-community-playlist-card, .app-post) { animation: none; }
+
+/* Tout ce qui se touche s'enfonce, puis revient. */
+body.app-v4 :is(.v4-daily, .kafmonde-teaser, .iw-teaser, .hub-v2-game-list > button, .hub-track-card, .hub-album-card, .exp-mission, .app-settings-menu > button) { transition: transform .32s cubic-bezier(.3, 1.45, .5, 1); }
+body.app-v4 :is(.v4-daily, .kafmonde-teaser, .iw-teaser, .hub-v2-game-list > button, .hub-track-card, .hub-album-card, .exp-mission, .app-settings-menu > button):active { transform: scale(.965); transition-duration: .09s; }
+
+/* ---------- En-tête ---------- */
+body.app-v4 .app-header { min-height: 60px; border: 0; background: color-mix(in srgb, var(--tint) 13%, #101114); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transition: background-color .6s ease; }
+body.app-v4 .app-header::before, body.app-v4 .app-header::after { display: none; }
+html.app-ios body.app-v4.app-v2-preview .app-header { background: color-mix(in srgb, var(--tint) 13%, #101114); }
+body.app-v4 .app-brand { gap: 0; }
+body.app-v4 .app-brand > img { width: 34px; height: 34px; margin-right: 11px; border: 0; border-radius: 50%; box-shadow: none; transition: margin .36s cubic-bezier(.22, .9, .24, 1), opacity .2s ease, transform .36s cubic-bezier(.22, .9, .24, 1); }
+body.app-v4 .app-brand > span:not(.noel-hat) { display: block; }
+.v4-title { position: relative; display: block; min-width: 190px; height: 30px; overflow: hidden !important; font-size: 1.36rem !important; font-weight: 800; letter-spacing: -.035em; line-height: 30px; }
+.v4-title > span { position: absolute; inset: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v4-back { display: grid; flex: none; place-items: center; width: 0; height: 44px; padding: 0; overflow: hidden; border: 0; background: none; color: #fff; opacity: 0; transform: translateX(-14px); transition: width .36s cubic-bezier(.22, .9, .24, 1), opacity .2s ease, transform .36s cubic-bezier(.22, .9, .24, 1); }
+.v4-back svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.v4-lead { display: flex; align-items: center; min-width: 0; }
+body.v4-nested .v4-back { width: 38px; opacity: 1; transform: none; }
+body.v4-nested .app-brand > img { margin-right: -34px; opacity: 0; transform: scale(.4); }
+body.app-v4 .app-header .kafpoints-balance { min-height: 38px; border: 0; background: rgba(255, 255, 255, .08); box-shadow: none; }
+/* Le titre est dans l'en-tête et le retour aussi : les doublons des pages disparaissent (ils restent lus à voix haute). */
+body.app-v4 :is(#hubMusicViewTitle, #appProfileView > .app-profile-heading h1, #appSettingsView > .app-view-heading h1, #appNotificationsView > .app-screen-heading h1, #hubBlindtestView > .app-view-heading h1) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+body.app-v4 #appProfileView > .app-profile-heading { min-height: 0; margin: 0; padding: 0; border: 0; background: none; }
+body.app-v4 .hub-preview-screen-heading > button[data-app-view] { display: none; }
+body.app-v4 :is(#hubMissionsView, #hubPassportView, #appSettingsView, #hubStoreView, #hubCartView, #hubContactView, #appNotificationsView) > :is(.hub-preview-screen-heading, .app-view-heading, .app-screen-heading) { margin: 0; padding: 10px 18px 16px; overflow: visible; border: 0; border-radius: 0; background: none; }
+body.app-v4 :is(#hubMissionsView, #hubPassportView, #appSettingsView, #hubStoreView, #hubCartView, #hubContactView, #appNotificationsView) > :is(.hub-preview-screen-heading, .app-view-heading, .app-screen-heading)::after { display: none; }
+
+/* ---------- Barre du bas : une pastille qui s'étire d'un onglet à l'autre ---------- */
+body.app-v4 .app-bottom-nav { border: 0; background: #15161a; box-shadow: 0 -1px 0 rgba(255, 255, 255, .06); backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.app-v4 .app-bottom-nav::before { display: none; }
+body.app-v4 .app-bottom-nav.has-liquid > .app-nav-blob { top: 7px; bottom: auto; height: 32px; border-radius: 0; background: none; box-shadow: none; }
+body.app-v4 .app-nav-blob::before { position: absolute; inset: 0 max(6px, calc(50% - 30px)); content: ""; border-radius: 16px; background: var(--tint); transition: background-color .45s ease; }
+body.app-v4 .app-bottom-nav > button:not(.app-compose-button) { gap: 6px; color: #9998a4; }
+body.app-v4 .app-bottom-nav > button:not(.app-compose-button).is-active { color: #fff; }
+body.app-v4 .app-bottom-nav > button .app-nav-icon { transition: transform .4s cubic-bezier(.3, 1.45, .5, 1), color .2s ease; }
+body.app-v4 .app-bottom-nav > button.is-active .app-nav-icon { color: var(--ink) !important; filter: none !important; transform: translateY(1px) scale(1.02) !important; }
+body.app-v4 .app-bottom-nav > button:not(.is-active):active .app-nav-icon { transform: scale(.8) !important; }
+body.app-v4 .app-bottom-nav small { color: inherit !important; font-size: .69rem; font-weight: 650; }
+
+/* ---------- Accueil ---------- */
+body.app-v4 #hubV2Dashboard { display: flex; flex-direction: column; gap: 16px; padding-bottom: 22px; }
+body.app-v4 #hubV2Dashboard[hidden] { display: none; }
+body.app-v4 #hubV2Dashboard > * { flex: none; }
+body.app-v4 #hubV2Dashboard > .hub-preview-hero { min-height: 262px; margin: 0; border: 0; background: none; }
+body.app-v4 .hub-preview-hero::after { display: none; }
+body.app-v4 .hub-preview-hero-media > img { animation: none; }
+body.app-v4 .hub-preview-hero-shade, body.app-v4.is-noel .hub-preview-hero-shade { background: linear-gradient(color-mix(in srgb, var(--tint) 13%, #101114), transparent 34%), linear-gradient(transparent 22%, rgba(16, 17, 20, .62) 66%, #101114 97%); }
+body.app-v4 .hub-preview-hero-tools { position: absolute; z-index: 3; top: 0; right: 0; left: 0; justify-content: flex-end; padding: 34px 16px 0; }
+body.app-v4 .hub-preview-hero-tools > span:not(.noel-countdown) { display: none; }
+body.app-v4 .hub-preview-welcome { min-height: 262px; padding: 24px 18px 34px; text-shadow: 0 1px 16px rgba(0, 0, 0, .65); }
+body.app-v4 .hub-preview-welcome > small { color: #fff; font-size: .74rem; font-weight: 650; letter-spacing: 0; opacity: .86; }
+body.app-v4 .hub-preview-welcome > small::first-letter { text-transform: uppercase; }
+body.app-v4 .hub-preview-welcome h1 { max-width: 11ch; margin: 6px 0 0; font-size: clamp(2.3rem, 11.4vw, 3.4rem); font-weight: 850; letter-spacing: -.055em; line-height: .96; overflow-wrap: break-word; text-shadow: inherit; }
+body.app-v4 #hubV2TimeNote, body.app-v4 #hubV2Level { display: none; }
+body.app-v4 .hub-preview-welcome > button { grid-template-columns: auto auto; width: max-content; min-height: 44px; margin-top: 15px; padding: 0 16px; border: 0; border-radius: 22px; background: rgba(255, 255, 255, .16); text-shadow: none; }
+body.app-v4 .hub-preview-welcome > button strong { color: #fff; font-size: .9rem; }
+body.app-v4 .hub-preview-welcome > button span { color: rgba(255, 255, 255, .84); font-weight: 600; }
+body.app-v4 .hub-preview-welcome > button i { display: none; }
+
+/* Le disque du jour : il sort de sa pochette quand on le lance. */
+.v4-daily { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 48px; margin: -6px 16px 0; padding: 0; border: 0; background: none; color: #fff; text-align: left; }
+.v4-sleeve { position: relative; display: block; width: 96px; height: 96px; }
+.v4-sleeve img { position: relative; z-index: 1; display: block; width: 100%; height: 100%; border-radius: 10px; object-fit: cover; box-shadow: 0 12px 28px rgba(0, 0, 0, .45); }
+.v4-disc { position: absolute; top: 4px; left: 4px; width: 88px; height: 88px; transform: translateX(30px); transition: transform .7s cubic-bezier(.22, .9, .24, 1); }
+.v4-disc i { display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle, #101114 0 5%, var(--tint) 5.5% 31%, transparent 31.5%), conic-gradient(from 20deg, #202026, #6d6c79, #202026 22%, #202026 50%, #6d6c79 58%, #202026 72%), #202026; animation: v4-spin 2.6s linear infinite paused; }
+.v4-daily.is-playing .v4-disc { transform: translateX(44px); }
+.v4-daily.is-playing .v4-disc i { animation-play-state: running; }
+.v4-daily-copy { display: grid; gap: 4px; min-width: 0; }
+.v4-daily-copy small { color: var(--tint); font-size: .78rem; font-weight: 700; }
+.v4-daily-copy strong { display: -webkit-box; overflow: hidden; font-size: 1.2rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.12; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.v4-daily-copy em { color: var(--app-muted); font-size: .78rem; font-style: normal; line-height: 1.35; }
+@keyframes v4-spin { to { transform: rotate(1turn); } }
+
+body.app-v4 #hubV2Dashboard > .kafmonde-teaser { width: auto; margin: 6px 16px 0; border: 0; border-radius: 20px; box-shadow: none; }
+body.app-v4 .kafmonde-teaser > b { animation: none; box-shadow: none; }
+body.app-v4 .kafmonde-teaser small i { animation: none; }
+body.app-v4 #hubV2Dashboard > .iw-teaser { order: 5; margin: 0 16px; border-radius: 20px; box-shadow: none; }
+body.app-v4 #hubV2ProgramV2 { order: 4; margin: 0 16px !important; }
+body.app-v4 #hubV2ProgramV2 .exp-today { padding: 8px 0 0; border: 0; background: none; box-shadow: none; }
+body.app-v4 #hubV2ProgramV2 :is(.exp-eyebrow, .exp-day-context) { display: none; }
+body.app-v4 #hubV2ProgramV2 h2 { margin: 0; font-family: inherit; font-size: 1.36rem; letter-spacing: -.035em; }
+body.app-v4 #hubV2ProgramV2 h2 > span { display: none; }
+body.app-v4 #hubV2ProgramV2 { --ex-accent: var(--tint); --ex-line: rgba(255, 255, 255, .08); }
+body.app-v4 #hubV2ProgramV2 .exp-mission { margin-inline: 0; width: 100%; padding-inline: 0; border-radius: 0; background: none; box-shadow: none; }
+body.app-v4 #hubV2ProgramV2 .exp-mission::before, body.app-v4 #hubV2ProgramV2 .exp-mission::after { display: none; }
+
+/* ---------- Musique, jeux, Kommu ---------- */
+body.app-v4 #hubMusicView .hub-music-heading { padding-top: 6px; }
+body.app-v4 #hubMusicView .hub-music-heading .hub-music-space-switcher { margin: 0; border: 0; background: var(--app-surface); }
+body.app-v4 #hubMusicView .hub-music-heading .hub-music-space-switcher button { min-height: 38px; padding: 0 18px; font-size: .82rem; }
+body.app-v4 #hubMusicView .hub-music-heading #hubRandomTrack { margin-left: auto; }
+body.app-v4 :is(.hub-music-space-switcher, .hub-music-toolbar, .hub-discovery-tabs, .app-kommu-switcher, .hub-music-discovery) button.is-active { background: var(--tint) !important; color: var(--ink) !important; box-shadow: none !important; }
+body.app-v4 #hubMusicView .hub-music-toolbar { border: 0; background: #101114; box-shadow: none; }
+body.app-v4 #hubMusicView :is(.hub-music-toolbar label, .hub-music-toolbar > div) { border: 0; background: var(--app-surface); }
+body.app-v4 #hubMusicView .hub-daily-kafmusic { border: 0; background: var(--app-surface); box-shadow: none; }
+body.app-v4 #hubMusicView .hub-daily-kafmusic::before, body.app-v4 #hubMusicView .hub-daily-kafmusic::after { display: none; }
+body.app-v4 #hubV2GamesView .hub-v2-games-hero { display: none; }
+body.app-v4 #hubV2GamesView .hub-v2-game-list { gap: 16px; padding-top: 6px; }
+body.app-v4 #hubV2GamesView .hub-v2-game-list > button { border: 0; box-shadow: none; }
+body.app-v4 .app-kommu-switcher { border: 0; background: var(--app-surface); box-shadow: none; }
+body.app-v4 .app-quick-compose { border: 0; background: var(--app-surface); }
+body.app-v4 .app-quick-compose > b { background: var(--tint); color: var(--ink); }
+body.app-v4 #appProfileView .app-profile-summary { box-shadow: none; }
+body.app-v4 .app-button { background: var(--tint); color: var(--ink); }
+
+/* Le catalogue sans cadres : l'espace suffit à séparer. */
+body.app-v4 #hubMusicView :is(.hub-community-playlists.is-empty, .hub-music-discovery) { padding-inline: 4px; border: 0; background: none; box-shadow: none; }
+body.app-v4 #hubMusicView .hub-music-discovery > header small { display: none; }
+body.app-v4 #hubMusicView .hub-music-discovery h2 { font-size: 1.24rem; letter-spacing: -.03em; }
+body.app-v4 #hubMusicView .hub-music-discovery [role="group"] { border: 0; background: var(--app-surface); }
+body.app-v4 #hubMusicView :is(.hub-discovery-list article, .hub-track-card) { border: 0; border-radius: 14px; background: var(--app-surface); box-shadow: none; }
+body.app-v4 #hubMusicView .hub-track-card.is-current { box-shadow: inset 0 0 0 2px var(--hub-track-accent, var(--tint)); }
+body.app-v4 #hubMusicView .hub-discovery-list article button i { background: var(--tint); color: var(--ink); }
+body.app-v4 .app-post::before { display: none; }
+body.app-v4 .app-feed-topbar { padding: 0 12px; }
+body.app-v4 .app-kapsules { margin-inline: 0; padding-inline: 12px; scroll-padding-inline: 12px; }
+body.app-v4 #appComposeSheet { background: var(--app-surface); }
+body.app-v4 #appComposeSheet .app-kicker { display: none; }
+body.app-v4 #appComposeSheet #appComposeSubmit { background: var(--tint); color: var(--ink); box-shadow: none; }
+body.app-v4 #appComposeSheet .compose-writing { border-color: transparent; background: rgba(255, 255, 255, .05); box-shadow: none; }
+body.app-v4 #appComposeSheet .compose-writing:focus-within { border-color: var(--tint); }
+
+/* ---------- Lancement ---------- */
+.v4-intro { display: none; }
+html.app-intro-play .v4-intro { position: fixed; z-index: 150; inset: 0; display: grid; place-items: center; pointer-events: none; }
+html.app-intro-play body.app-v4::after { display: none; }
+.v4-intro-veil { position: absolute; inset: 0; background: #101114; }
+.v4-intro img { position: relative; width: 96px; height: 96px; border-radius: 50%; object-fit: cover; will-change: transform; }
+.v4-intro-ring { position: absolute; top: calc(50% - 48px); left: calc(50% - 48px); width: 96px; height: 96px; border: 2px solid var(--tint, #f2b84b); border-radius: 50%; opacity: 0; }
+.v4-flake { position: fixed; width: 7px; height: 7px; margin: -3px; border-radius: 50%; background: #fff; }
+
+/* ---------- Bienvenue ---------- */
+.v4w { position: fixed; z-index: 160; inset: 0; display: grid; grid-template-rows: minmax(150px, 1fr) auto; overflow-y: auto; padding: max(18px, env(safe-area-inset-top)) 24px max(24px, calc(env(safe-area-inset-bottom) + 14px)); background: linear-gradient(160deg, #f2b84b, #ff7a55 48%, #b2428f); color: #1b0a08; }
+body.v4-noel .v4w { background: linear-gradient(165deg, #cf2338, #8e1430 55%, #0d5a38); color: #fff; }
+.v4w.is-opening { -webkit-mask: radial-gradient(circle at var(--v4-hole-x, 50%) var(--v4-hole-y, 80%), transparent var(--v4-hole), #000 calc(var(--v4-hole) + 1px)); mask: radial-gradient(circle at var(--v4-hole-x, 50%) var(--v4-hole-y, 80%), transparent var(--v4-hole), #000 calc(var(--v4-hole) + 1px)); }
+.v4w-digit { align-self: center; height: min(44vh, 88vw); overflow: hidden; font-size: min(48vh, 96vw); font-weight: 900; letter-spacing: -.08em; line-height: min(44vh, 88vw); }
+.v4w-digit span { display: block; transform: translateY(-50%); }
+.v4w-digit b { display: block; height: min(44vh, 88vw); font-weight: inherit; }
+.v4w-copy { width: min(100%, 460px); }
+.v4w h2 { margin: 0 0 18px; font-size: clamp(1.7rem, 8vw, 2.3rem); font-weight: 850; letter-spacing: -.045em; line-height: 1.02; }
+.v4w ul { display: grid; gap: 10px; margin: 0 0 24px; padding: 0; list-style: none; }
+.v4w li { display: grid; grid-template-columns: 74px minmax(0, 1fr); font-size: .95rem; line-height: 1.35; }
+.v4w button { display: block; width: 100%; min-height: 54px; border: 0; border-radius: 27px; font: inherit; font-size: 1.05rem; font-weight: 800; }
+.v4w-go { background: #1b0a08; color: #fff; }
+body.v4-noel .v4w-go { background: #fff; color: #8e1430; }
+.v4w-notes { min-height: 46px !important; margin-top: 4px; background: none; color: inherit; font-size: .9rem !important; font-weight: 650 !important; }
+
+/* ---------- Noël : la neige tombe derrière l'en-tête et fond avant le texte ---------- */
+body.v4-noel .noel-snow { -webkit-mask: linear-gradient(#000 24%, transparent 50%); mask: linear-gradient(#000 24%, transparent 50%); }
+body.v4-noel:not([data-app-screen="home"]) .noel-snow { opacity: .55; }
+body.v4-noel .noel-snow { transition: opacity .5s ease; }
+body.v4-noel .noel-hat-nav { display: none; }
+body.v4-noel .noel-hat-brand { top: -8px; left: -7px; transition: opacity .2s ease; }
+body.v4-nested .noel-hat-brand { opacity: 0; }
+body.app-v4 .noel-countdown { border: 0; background: rgba(16, 17, 20, .6); box-shadow: none; }
+body.app-v4.is-noel .hub-preview-welcome h1 { text-shadow: 0 1px 16px rgba(0, 0, 0, .65); }
+
+/* ---------- Animations réduites ---------- */
+html.app-reduced-motion .v4-disc i { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .v4-disc i { animation: none; }
+  .v4-disc, .v4-glow, .v4-back, body.app-v4 .app-brand > img { transition: none; }
+}

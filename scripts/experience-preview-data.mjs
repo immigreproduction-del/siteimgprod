@@ -149,6 +149,16 @@ function previewSocialAction(body) {
   return null;
 }
 
+const previewPosts = [
+  ["preview-kamui", "kamui", "Kamui", "Qui est chaud pour un Rocket League ce soir ?", 1, "", 4],
+  ["preview-luigi", "luigi", "Luigi", "La nouvelle version de l’app est prête à tester.", 3, "/assets/app-preview/home-evening.webp", 11],
+  [previewUser.id, previewUser.username, previewUser.displayName, "Premier post de démonstration.", 9, "", 2],
+  ["preview-kafka", "kafka", "Kafka", "Le Kafblindtest d’hier, encore à un point de la première place…", 20, "", 6],
+].map(([authorId, author, displayName, body, hours, mediaUrl, keur], index) => ({
+  id: `preview-post-${index}`, authorId, author, displayName, avatarUrl: authorId === "preview-kamui" || authorId === "preview-kafka" ? "" : previewUser.avatarUrl,
+  body, createdAt: hourAgo(hours), mediaUrl, mediaType: "image", comments: [], repostCount: index, reactionKeurCount: keur, reactionOuinouinCount: 0, reaction: "", reposted: false,
+}));
+
 export async function previewApi(url, method, body = null) {
   if (method === "POST" && url.pathname === "/api/products" && body?.dryRun === true) return { data: { ok: true, preview: true } };
   if (method === "POST" && url.pathname === "/api/admin-control") {
@@ -172,6 +182,13 @@ export async function previewApi(url, method, body = null) {
   ] } };
   if (url.pathname === "/api/community") {
     const view = url.searchParams.get("view");
+    if (view === "social-feed") return { data: { user: previewUser, posts: previewPosts } };
+    if (view === "profile") {
+      const wanted = url.searchParams.get("userId") || url.searchParams.get("username");
+      const profile = previewMembers().find((member) => [member.id, member.username].includes(wanted));
+      return profile ? { data: { profile, posts: previewPosts.filter((post) => post.authorId === profile.id), playlists: [] } } : { status: 404, data: { error: "Profil de démonstration introuvable." } };
+    }
+    if (view === "notifications") return { data: { notifications: [], unreadCount: 0 } };
     if (view === "session") return { data: { authenticated: true, user: previewUser } };
     if (view === "personal-recap") return { data: { personalRecap: previewRecap } };
     if (view === "recent-activity") return { data: { personalRecap: previewRecap, activity: [], onlineMembers: [], popularPosts: [], summary: {}, serverTime: iso(0) } };
