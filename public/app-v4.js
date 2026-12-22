@@ -19,6 +19,7 @@
   const GLIDE = "cubic-bezier(.22, .9, .24, 1)";
   const DROP = "cubic-bezier(.4, 0, .8, .4)";
   const SPRING = "cubic-bezier(.3, 1.45, .5, 1)";
+  const BOUNCE = "cubic-bezier(.2, 1.3, .36, 1)";
 
   const TABS = ["home", "music", "feed", "live", "games", "profile"];
   const TITLES = {
@@ -82,9 +83,13 @@
     if (!leaving || !entering || leaving === entering || calm() || document.hidden) return null;
     if (document.body.classList.contains("app-v2-boot")) return null;
 
-    const top = leaving.getBoundingClientRect().top;
     const back = direction === "back";
-    const tabs = TABS.includes(from) && TABS.includes(to);
+    // Onglets : le nouvel écran est là, entier et lisible, dès la première image. Seuls ses blocs finissent leur course.
+    if (TABS.includes(from) && TABS.includes(to)) {
+      origin = null;
+      return () => wave(entering, back ? -1 : 1);
+    }
+    const top = leaving.getBoundingClientRect().top;
     const source = origin && performance.now() - origin.at < 900 ? origin : null;
     origin = null;
 
@@ -96,32 +101,27 @@
       const memory = openedFrom.get(from);
       let lead;
 
-      if (tabs) {
-        // Onglets : deux pages côte à côte. L'ancienne recule un peu plus lentement, d'où la profondeur.
-        const side = back ? -1 : 1;
-        lead = run(entering, [{ transform: `translate3d(${100 * side}%, 0, 0)` }, { transform: "none" }], { duration: 440, easing: GLIDE });
-        run(leaving, [{ transform: "none", opacity: 1 }, { transform: `translate3d(${-46 * side}%, 0, 0) scale(.94)`, opacity: 0 }], { duration: 440, easing: GLIDE });
-      } else if (!back && source) {
+      if (!back && source) {
         openedFrom.set(to, { card: source.card, parent: from });
         entering.classList.add("v4-over");
         const shape = insetOf(source.box, entering);
-        lead = run(entering, [{ clipPath: shape.closed }, { clipPath: shape.open }], { duration: 460, easing: GLIDE });
-        run(entering, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
-        run(leaving, [{ transform: "none", opacity: 1 }, { transform: "scale(.95)", opacity: .25 }], { duration: 460, easing: GLIDE });
+        lead = run(entering, [{ clipPath: shape.closed }, { clipPath: shape.open }], { duration: 380, easing: GLIDE });
+        run(entering, [{ opacity: 0 }, { opacity: 1 }], { duration: 90, easing: "ease-out" });
+        run(leaving, [{ transform: "none", opacity: 1 }, { transform: "scale(.95)", opacity: .25 }], { duration: 380, easing: GLIDE });
       } else if (back && memory?.parent === to && memory.card.isConnected && onScreen(memory.card)) {
         leaving.classList.add("v4-over");
         const shape = insetOf(memory.card.getBoundingClientRect(), leaving);
-        lead = run(leaving, [{ clipPath: shape.open }, { clipPath: shape.closed }], { duration: 400, easing: GLIDE });
-        run(leaving, [{ opacity: 1, offset: 0 }, { opacity: 1, offset: .45 }, { opacity: 0, offset: 1 }], { duration: 400 });
-        run(entering, [{ transform: "scale(.95)", opacity: .25 }, { transform: "none", opacity: 1 }], { duration: 400, easing: GLIDE });
+        lead = run(leaving, [{ clipPath: shape.open }, { clipPath: shape.closed }], { duration: 340, easing: GLIDE });
+        run(leaving, [{ opacity: 1, offset: 0 }, { opacity: 1, offset: .45 }, { opacity: 0, offset: 1 }], { duration: 340 });
+        run(entering, [{ transform: "scale(.95)", opacity: .25 }, { transform: "none", opacity: 1 }], { duration: 340, easing: GLIDE });
       } else if (back) {
         leaving.classList.add("v4-over");
-        lead = run(leaving, [{ transform: "none" }, { transform: "translate3d(104%, 0, 0)" }], { duration: 380, easing: GLIDE });
-        run(entering, [{ transform: "translate3d(-24%, 0, 0)", opacity: .3 }, { transform: "none", opacity: 1 }], { duration: 380, easing: GLIDE });
+        lead = run(leaving, [{ transform: "none" }, { transform: "translate3d(104%, 0, 0)" }], { duration: 310, easing: GLIDE });
+        run(entering, [{ transform: "translate3d(-24%, 0, 0)", opacity: .3 }, { transform: "none", opacity: 1 }], { duration: 310, easing: GLIDE });
       } else {
         entering.classList.add("v4-over");
-        lead = run(entering, [{ transform: "translate3d(104%, 0, 0)" }, { transform: "none" }], { duration: 420, easing: GLIDE });
-        run(leaving, [{ transform: "none", opacity: 1 }, { transform: "translate3d(-24%, 0, 0)", opacity: .3 }], { duration: 420, easing: GLIDE });
+        lead = run(entering, [{ transform: "translate3d(104%, 0, 0)" }, { transform: "none" }], { duration: 330, easing: GLIDE });
+        run(leaving, [{ transform: "none", opacity: 1 }, { transform: "translate3d(-24%, 0, 0)", opacity: .3 }], { duration: 330, easing: GLIDE });
       }
       if (back) openedFrom.delete(from);
 
@@ -136,7 +136,7 @@
       lead.onfinish = finish;
       // Un onglet mis en arrière-plan peut ne jamais finir son animation.
       setTimeout(finish, 900);
-      if (!back) cascade(entering, tabs ? 90 : 150);
+      if (!back) cascade(entering);
     };
   }
 
@@ -212,22 +212,43 @@
     setTimeout(finish, options.duration + 160);
   }
 
-  // ---------- Contenu : la première visite d'un écran monte en cascade, la suite se pose au défilement ----------
+  // ---------- Contenu : une vague à chaque onglet, puis chaque bloc se pose au défilement ----------
+  // Jamais d'opacité ici : un bloc qui arrive reste lisible, sinon l'onglet paraît en retard.
   const greeted = new Set();
   const BLOCKS = {
-    home: "#hubV2Dashboard > :not([hidden]), #hubV2ProgramV2 .exp-mission",
-    music: ":scope .hub-music-space.is-active > :not([hidden]):not(.hub-music-toolbar)",
+    home: ".hub-preview-welcome > *, #hubV2Dashboard > :not([hidden]):not(.hub-preview-hero):not(#hubV2ProgramV2), #hubV2ProgramV2 .exp-mission",
+    music: ".hub-music-heading, .hub-music-space.is-active > :not([hidden]):not(.hub-music-toolbar), .hub-track-card",
     games: ".hub-v2-game-list > button:not([hidden])",
     feed: ".app-kapsules, .app-feed-topbar, .app-post",
     settings: ".app-settings-menu > button",
     passport: "#hubPassportPrivateContent > section",
     missions: ":scope > section",
   };
-  function rise(element, delay = 0) {
+  function rise(element, step = 0) {
     element.animate(
-      [{ opacity: 0, transform: "translate3d(0, 34px, 0) scale(.97)" }, { opacity: 1, transform: "none" }],
-      { duration: 520, delay, easing: GLIDE, fill: "backwards" },
+      [{ transform: `translate3d(0, ${54 + step * 16}px, 0) scale(.94)` }, { transform: "none" }],
+      { duration: 420 + step * 35, easing: BOUNCE },
     );
+  }
+  // Les blocs déjà à l'écran, dans l'ordre de lecture ; le reste attend le défilement.
+  function visibleBlocks(view, name) {
+    const shown = [];
+    const hidden = [];
+    for (const block of $$(BLOCKS[name] || ":scope > :not([hidden])", view).slice(0, 40)) {
+      const box = block.getBoundingClientRect();
+      if (!box.width || box.bottom < 0) continue;
+      (box.top < window.innerHeight ? shown : hidden).push(block);
+    }
+    return { shown: shown.slice(0, 12), hidden };
+  }
+  function wave(view, side) {
+    const name = view.dataset.appScreen;
+    const { shown, hidden } = visibleBlocks(view, name);
+    shown.forEach((block, step) => block.animate(
+      [{ transform: `translate3d(${side * (40 + Math.min(step, 5) * 20)}px, 0, 0) rotate(${side * .8}deg)` }, { transform: "none" }],
+      { duration: 340 + Math.min(step, 7) * 34, easing: BOUNCE },
+    ));
+    if (!greeted.has(name)) { greeted.add(name); hidden.forEach((block) => later?.observe(block)); }
   }
   const later = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -235,18 +256,15 @@
       later.unobserve(entry.target);
       if (!calm()) rise(entry.target);
     }
-  }, { rootMargin: "0px 0px -20px 0px" }) : null;
+  }, { rootMargin: "0px 0px 30px 0px" }) : null;
 
-  function cascade(view, delay = 0) {
+  function cascade(view) {
     const name = view?.dataset.appScreen;
     if (!name || greeted.has(name) || calm()) return;
     greeted.add(name);
-    const blocks = $$(BLOCKS[name] || ":scope > :not([hidden])", view).filter((block) => block.getClientRects().length).slice(0, 24);
-    let step = 0;
-    for (const block of blocks) {
-      if (block.getBoundingClientRect().top < window.innerHeight) rise(block, delay + step++ * 55);
-      else later?.observe(block);
-    }
+    const { shown, hidden } = visibleBlocks(view, name);
+    shown.forEach(rise);
+    hidden.forEach((block) => later?.observe(block));
   }
 
   // ---------- En-tête : le titre roule, le logo laisse la place au retour ----------
@@ -260,18 +278,26 @@
   function setTitle(name, up = true) {
     const next = TITLES[name] || "Immigré App";
     const current = title?.lastElementChild;
-    if (!title || current?.textContent === next) return;
+    if (!title || (current?.dataset.title || current?.textContent) === next) return;
     const line = document.createElement("span");
-    line.textContent = next;
+    for (const letter of next) {
+      const cell = document.createElement("i");
+      cell.textContent = letter === " " ? "\u00a0" : letter;
+      line.append(cell);
+    }
+    line.dataset.title = next;
     $$("span", title).slice(0, -1).forEach((old) => old.remove());
     title.append(line);
     if (!current) return;
     if (calm()) { current.remove(); return; }
     const side = up ? 1 : -1;
-    line.animate([{ transform: `translateY(${110 * side}%)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: GLIDE });
-    const out = current.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(${-110 * side}%)`, opacity: 0 }], { duration: 300, easing: GLIDE, fill: "forwards" });
+    [...line.children].forEach((cell, index) => cell.animate(
+      [{ transform: `translateY(${105 * side}%) rotate(${14 * side}deg)` }, { transform: "none" }],
+      { duration: 300 + index * 24, easing: BOUNCE },
+    ));
+    const out = current.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(${-110 * side}%)`, opacity: 0 }], { duration: 150, easing: "ease-out", fill: "forwards" });
     out.onfinish = out.oncancel = () => current.remove();
-    setTimeout(() => current.remove(), 400);
+    setTimeout(() => current.remove(), 260);
   }
   function syncHeader(name) {
     const nested = window.ImmigreNav ? !window.ImmigreNav.isRoot() : !TABS.includes(name);
@@ -284,6 +310,58 @@
     // app-gestures.js met d'abord son historique à jour.
     queueMicrotask(() => syncHeader(name));
     if (noel()) window.ImmigreNoel.gust?.(document.body.dataset.navDirection === "back" ? 1 : -1);
+  });
+
+  // La recherche du catalogue n'a de fond qu'une fois collée en haut : sinon elle coupe la lumière de la page.
+  const toolbar = $("#hubMusicView .hub-music-toolbar");
+  if (toolbar && later) {
+    const mark = document.createElement("i");
+    mark.className = "v4-mark";
+    toolbar.before(mark);
+    new IntersectionObserver(([entry]) => toolbar.classList.toggle("is-stuck", !entry.isIntersecting && entry.boundingClientRect.top < window.innerHeight / 2), { rootMargin: "-104px 0px 0px 0px" }).observe(mark);
+  }
+
+  // ---------- Barre du bas : chaque icône a son geste, et des éclats partent du doigt ----------
+  const GESTURES = {
+    home: [{ transform: "none" }, { transform: "translateY(-9px) scale(1.12, .94)", offset: .35 }, { transform: "translateY(2px) scale(1.16, .84)", offset: .68 }, { transform: "none" }],
+    music: [{ transform: "none" }, { transform: "rotate(-24deg) translateY(-5px)", offset: .28 }, { transform: "rotate(18deg) translateY(-3px)", offset: .58 }, { transform: "rotate(-7deg)", offset: .8 }, { transform: "none" }],
+    feed: [{ transform: "none" }, { transform: "scale(1.34)", offset: .28 }, { transform: "scale(.88)", offset: .55 }, { transform: "scale(1.12)", offset: .78 }, { transform: "none" }],
+    games: [{ transform: "none" }, { transform: "translateX(-5px) rotate(-16deg)", offset: .22 }, { transform: "translateX(5px) rotate(16deg)", offset: .48 }, { transform: "translateX(-2px) rotate(-7deg)", offset: .74 }, { transform: "none" }],
+    profile: [{ transform: "perspective(120px) rotateY(0)" }, { transform: "perspective(120px) rotateY(180deg) scale(1.15)", offset: .5 }, { transform: "perspective(120px) rotateY(360deg)" }],
+  };
+  const nav = $(".app-bottom-nav");
+  function sparks(box) {
+    const colors = noel() ? ["#fff", "#ffd66f", "#fff", "#ff4d5e", "#5fe39a"] : ["var(--tint)", "#fff", "var(--tint)"];
+    const layer = document.createDocumentFragment();
+    const bits = Array.from({ length: 9 }, (_, index) => {
+      const bit = document.createElement("i");
+      bit.className = "v4-spark";
+      bit.style.cssText = `left:${box.left + box.width / 2}px;top:${box.top + 14}px;background:${colors[index % colors.length]}`;
+      layer.append(bit);
+      return bit;
+    });
+    document.body.append(layer);
+    bits.forEach((bit, index) => {
+      const x = (index - 4) * 13 + (Math.random() - .5) * 12;
+      const y = -34 - Math.random() * 38;
+      bit.animate([
+        { transform: "scale(1.5)", opacity: 1, easing: "cubic-bezier(.1, .7, .4, 1)" },
+        { transform: `translate3d(${x}px, ${y}px, 0)`, opacity: 1, offset: .5, easing: "cubic-bezier(.5, 0, .9, .6)" },
+        { transform: `translate3d(${x * 1.25}px, ${y + 34}px, 0) scale(.3)`, opacity: 0 },
+      ], { duration: 560, fill: "both" });
+    });
+    setTimeout(() => bits.forEach((bit) => bit.remove()), 600);
+  }
+  nav?.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-app-view]");
+    if (!button || calm()) return;
+    $(".app-nav-icon svg", button)?.animate(GESTURES[button.dataset.appView] || GESTURES.feed, { duration: 480, easing: "ease-out" });
+    // Après l'affichage de l'écran : l'onglet passe toujours en premier.
+    requestAnimationFrame(() => sparks(button.getBoundingClientRect()));
+  });
+  const glow = $(".v4-glow");
+  window.addEventListener("immigre:viewchange", () => {
+    if (!calm()) glow?.animate([{ transform: "scale(1.25)", opacity: 1 }, { transform: "none" }], { duration: 620, easing: "ease-out" });
   });
 
   // ---------- Fenêtres : fermeture en mouvement ----------
@@ -345,7 +423,7 @@
       if (art && cover.getAttribute("src") !== art) cover.src = art;
       if (name) $("#v4DailyTitle").textContent = name;
       $("#v4DailyNote").textContent = $("#hubDailyKafmusicPlay")?.classList.contains("is-complete")
-        ? "Déjà écoutée, tu peux la relancer" : "La moitié du titre, et c’est +20 KP";
+        ? "Déjà écoutée, tu peux la relancer" : "+20 KP dès la moitié du titre";
     };
     for (const id of ["#hubKommuDailyArtwork", "#hubDailyKafmusic"]) {
       const source = $(id);
@@ -360,6 +438,93 @@
       window.ImmigreFx?.haptic?.("light");
       window.dispatchEvent(new CustomEvent("immigre:play-daily-kafmusic"));
     });
+  }
+
+  // ---------- Noël ----------
+  function dressForChristmas() {
+    // Guirlande : le fil en deux arcs, puis deux jeux d'ampoules (un seul calque animé par jeu).
+    const wire = (x) => 6 + 25 * Math.sin(((x % 50) / 50) * Math.PI);
+    const colors = ["#ff3b50", "#ffd34d", "#37e07f", "#6ccbff", "#ff8a3d"];
+    const bulb = (index) => {
+      const x = 3 + index * 6.7;
+      const color = colors[index % colors.length];
+      return `<g transform="translate(${(x * 4).toFixed(1)} ${wire(x).toFixed(1)})"><circle cy="7" r="12" fill="${color}" opacity=".26"/><rect x="-2" y="-2" width="4" height="5" fill="#17402b"/><ellipse cy="7.5" rx="4.4" ry="6" fill="${color}"/><ellipse cx="-1.4" cy="5.4" rx="1.2" ry="2" fill="#fff" opacity=".8"/></g>`;
+    };
+    const set = (odd) => Array.from({ length: 15 }, (_, index) => index).filter((index) => index % 2 === odd).map(bulb).join("");
+    const box = 'viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"';
+    const garland = document.createElement("div");
+    garland.className = "v4-garland";
+    garland.setAttribute("aria-hidden", "true");
+    garland.innerHTML = `<svg ${box}><path d="M0 6Q100 56 200 6Q300 56 400 6" fill="none" stroke="#17402b" stroke-width="2.4"/></svg><svg class="is-a" ${box}>${set(0)}</svg><svg class="is-b" ${box}>${set(1)}</svg>`;
+    $(".app-header")?.append(garland);
+
+    // Neige sur la barre du bas, bonnet sur la pastille.
+    nav?.insertAdjacentHTML("afterbegin", `<svg class="v4-drift" viewBox="0 0 400 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20V11C18 4 34 3 52 9S88 15 108 8 150 2 172 8s38 6 58 0 46-7 68 0 38 6 56 0 30-6 46 1V20Z" fill="#fff"/><path d="M0 20V16C40 11 70 18 110 14S190 12 230 15 320 11 400 15V20Z" fill="#cfe3f5"/></svg>`);
+    const hang = () => {
+      const blob = $(".app-nav-blob");
+      if (!blob) { setTimeout(hang, 200); return; }
+      blob.insertAdjacentHTML("beforeend", `<span class="noel-hat v4-hat">${window.ImmigreNoel.hat?.() || ""}</span>`);
+    };
+    hang();
+
+    // Neige sur les cartes.
+    for (const card of $$(".v4-daily, .kafmonde-teaser, .hub-daily-kafmusic, .hub-v2-game-list > button:not(.kafmonde-teaser), .iw-teaser")) {
+      if ($(":scope > .v4-cap", card)) continue;
+      card.insertAdjacentHTML("afterbegin", '<i class="v4-cap" aria-hidden="true"></i>');
+    }
+
+    // Boule du compte à rebours : un tap coupe ou remet la neige.
+    const hero = $(".hub-preview-hero");
+    if (hero) {
+      const label = window.ImmigreNoel.countdown?.() || "";
+      const parts = label.match(/^(J-\d+) (.+)$/) || label.match(/^(Bonne année) (.+)$/);
+      const ball = document.createElement("button");
+      ball.type = "button";
+      ball.className = "v4-ball";
+      ball.innerHTML = `<span><strong class="${/^J-/.test(label) ? "" : "is-long"}"></strong><small></small></span>`;
+      $("strong", ball).textContent = parts ? parts[1] : label;
+      $("small", ball).textContent = parts ? parts[2] : "";
+      const name = () => ball.setAttribute("aria-label", `${label}. ${window.ImmigreNoel.snow?.on === false ? "Remettre la neige" : "Couper la neige"}`);
+      name();
+      ball.addEventListener("click", () => {
+        window.ImmigreFx?.haptic?.("light");
+        window.ImmigreNoel.snow?.toggle();
+        name();
+        if (!calm()) $("span", ball).animate([{ transform: "none" }, { transform: "rotate(-18deg) scale(1.08)" }, { transform: "rotate(14deg)" }, { transform: "rotate(-6deg)" }, { transform: "none" }], { duration: 900, easing: "ease-out" });
+      });
+      hero.append(ball);
+    }
+
+    window.addEventListener("immigre:viewchange", () => {
+      if (calm()) return;
+      const side = document.body.dataset.navDirection === "back" ? -1 : 1;
+      garland.animate([{ transform: `translateX(${26 * side}px) skewX(${-16 * side}deg)` }, { transform: `translateX(${-9 * side}px) skewX(${8 * side}deg)`, offset: .4 }, { transform: `skewX(${-3 * side}deg)`, offset: .7 }, { transform: "none" }], { duration: 900, easing: "ease-out" });
+    });
+
+    // Traîneau : peu après l'ouverture, puis de temps en temps, jamais pendant un jeu ou une fenêtre.
+    const deer = '<g><path d="M0 17c3-3 9-4 15-3l5-7 3-1 4 2-1 3-4 1-3 6-1 8-2 0 0-7-8 0-4 7-2 0 2-8Z"/><path d="M22 6l-1-5m1 3 3-3m-1 5 4-4" fill="none" stroke="#fff3cf" stroke-width="1.3" stroke-linecap="round"/></g>';
+    const fly = () => {
+      const blocked = calm() || document.hidden || ["kafmillion", "blindtest", "kafbouffe", "admin"].includes(document.body.dataset.appScreen)
+        || root.classList.contains("kafmonde-open") || root.classList.contains("app-update-gate")
+        || /(^|\s)\S*-open(\s|$)/.test(document.body.className);
+      setTimeout(fly, blocked ? 6000 : 26000);
+      if (blocked) return;
+      const sleigh = document.createElement("div");
+      sleigh.className = "v4-sleigh";
+      sleigh.setAttribute("aria-hidden", "true");
+      sleigh.innerHTML = `<svg viewBox="0 0 190 62"><g fill="#fff3cf"><g transform="translate(150 12)">${deer}</g><g transform="translate(108 17)">${deer}</g><circle cx="178" cy="21" r="2.6" fill="#ff3b50"/></g><path d="M62 35C90 30 120 34 152 27" fill="none" stroke="#f4c464" stroke-width="1.2"/><path d="M10 30c-2 12 5 18 16 18h26c9 0 14-6 13-15-5 5-10 5-16 5-12 0-13-9-23-10-6 0-11-1-16 2Z" fill="#e2233b"/><path d="M4 55h56c7 0 11-3 11-8M20 48v7m28-7v7" fill="none" stroke="#f4c464" stroke-width="2.4" stroke-linecap="round"/><path d="M12 30c-2-9 3-15 10-15 8 0 11 7 9 15Z" fill="#9a6a35"/><path d="M38 38c-2-9 1-15 8-15s9 6 8 14Z" fill="#c4152c"/><circle cx="47" cy="19" r="5" fill="#ffd9bd"/><path d="M42 20c0 7 11 8 11 0-3 2-8 2-11 0Z" fill="#fff"/><path d="M41 17c1-7 8-10 11-3l-1 3Z" fill="#e2233b"/><circle cx="40" cy="15" r="2" fill="#fff"/></svg>`;
+      document.body.append(sleigh);
+      const wide = window.innerWidth;
+      const flight = sleigh.animate([
+        { transform: "translate3d(-200px, 70px, 0) rotate(-9deg)" },
+        { transform: `translate3d(${wide * .3}px, 14px, 0) rotate(-5deg)`, offset: .42 },
+        { transform: `translate3d(${wide * .66}px, 18px, 0) rotate(3deg)`, offset: .7 },
+        { transform: `translate3d(${wide + 20}px, -46px, 0) rotate(-12deg)` },
+      ], { duration: 5200, easing: "linear" });
+      flight.onfinish = () => sleigh.remove();
+      setTimeout(() => sleigh.remove(), 6000);
+    };
+    setTimeout(fly, 3200);
   }
 
   // ---------- Lancement : le logo rejoint l'en-tête, l'accueil monte derrière ----------
@@ -455,7 +620,10 @@
     if (!quiet) {
       sheet.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
       reel.animate([{ transform: "translateY(0)" }, { transform: "translateY(0)", offset: .3 }, { transform: "translateY(-50%)" }], { duration: 1250, easing: "cubic-bezier(.7, 0, .15, 1)" });
-      $$(".v4w-copy > h2, .v4w-copy li, .v4w-copy > button", sheet).forEach((item, index) => rise(item, 760 + index * 70));
+      $$(".v4w-copy > h2, .v4w-copy li, .v4w-copy > button", sheet).forEach((item, index) => item.animate(
+        [{ opacity: 0, transform: "translate3d(0, 34px, 0)" }, { opacity: 1, transform: "none" }],
+        { duration: 520, delay: 760 + index * 70, easing: GLIDE, fill: "backwards" },
+      ));
       setTimeout(() => window.ImmigreFx?.haptic?.("success"), 1000);
     }
     const onKey = (event) => { if (event.key === "Escape") close(); };
@@ -485,6 +653,7 @@
   window.ImmigreV4 = { prepare, welcome, drag: { start: dragStart, move: dragMove, end: dragEnd } };
 
   document.body.classList.toggle("v4-noel", noel());
+  if (noel()) dressForChristmas();
   setTitle(document.body.dataset.appScreen || "home");
   setTimeout(() => syncHeader(document.body.dataset.appScreen || "home"), 0);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", waitForHome, { once: true });

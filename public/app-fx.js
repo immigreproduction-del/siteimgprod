@@ -216,6 +216,17 @@
       blob.style.width = `${width}px`;
       blob.style.transform = `translateX(${left}px)`;
       if (!animate || !previous || reducedMotion() || typeof blob.animate !== "function" || Math.abs(previous.left - left) < 1) return;
+      if (window.ImmigreV4) {
+        // V4 : seulement transform (la largeur animée recalculait la barre à chaque image) ; l'icône a son propre geste.
+        const middle = (left + previous.left) / 2, stretch = 1 + Math.min(1.3, Math.abs(left - previous.left) / width * 0.5);
+        blob.animate([
+          { transform: `translateX(${previous.left}px)` },
+          { transform: `translateX(${middle}px) scale(${stretch.toFixed(2)}, .72)`, offset: 0.34 },
+          { transform: `translateX(${left}px) scale(.86, 1.14)`, offset: 0.68 },
+          { transform: `translateX(${left}px)` },
+        ], { duration: 340, easing: "ease-out" });
+        return;
+      }
       const span = Math.abs(left - previous.left) + width;
       const from = Math.min(previous.left, left);
       blob.animate([

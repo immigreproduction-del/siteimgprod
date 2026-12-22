@@ -78,7 +78,7 @@
     return `J-${daysUntil(date, 0, 1)} avant ${date.getFullYear() + 1}`;
   }
 
-  window.ImmigreNoel = { isActive: () => isActive(), greeting: () => greeting(), tagline: (period) => tagline(period), countdown: () => countdown() };
+  window.ImmigreNoel = { isActive: () => isActive(), greeting: () => greeting(), hat: () => HAT, tagline: (period) => tagline(period), countdown: () => countdown() };
   if (!isActive()) return;
 
   const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -117,13 +117,31 @@
     let cleared = true;
     let wind = 0;   // une bourrasque quand on change d'écran, qui retombe seule
 
+    // Un flocon dessiné une fois, recopié ensuite.
+    const star = document.createElement("canvas");
+    star.width = star.height = 40;
+    const pen = star.getContext("2d");
+    pen.translate(20, 20);
+    pen.strokeStyle = "#fff";
+    pen.lineWidth = 3;
+    pen.lineCap = "round";
+    for (let arm = 0; arm < 6; arm += 1) {
+      pen.beginPath();
+      pen.moveTo(0, 0); pen.lineTo(0, -17);
+      pen.moveTo(-5, -15); pen.lineTo(0, -10); pen.lineTo(5, -15);
+      pen.stroke();
+      pen.rotate(Math.PI / 3);
+    }
+
     const flake = (anywhere) => {
       const depth = Math.random();
       return {
         x: Math.random() * width,
         y: anywhere ? Math.random() * height : -6,
-        r: .8 + depth * 2,
-        fall: 14 + depth * 34,
+        r: 1 + depth * 2.4,
+        star: depth > .72 ? 5 + Math.random() * 5 : 0,   // les plus proches sont de vrais flocons à six branches
+        turn: (Math.random() - .5) * 1.4,
+        fall: 20 + depth * 46,
         sway: 6 + Math.random() * 14,
         phase: Math.random() * Math.PI * 2,
         alpha: .35 + depth * .5,
@@ -138,7 +156,7 @@
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = Math.round(Math.min(70, Math.max(22, (width * height) / 16000)) * (weak ? .55 : 1));
+      const count = Math.round(Math.min(110, Math.max(44, (width * height) / 5200)) * (weak ? .55 : 1));
       while (flakes.length < count) flakes.push(flake(true));
       flakes.length = count;
     }
@@ -173,6 +191,14 @@
         if (item.x < -6) item.x = width + 6;
         if (item.x > width + 6) item.x = -6;
         context.globalAlpha = item.alpha;
+        if (item.star) {
+          const size = item.star * 2;
+          context.translate(item.x, item.y);
+          context.rotate(item.phase * item.turn);
+          context.drawImage(star, -item.star, -item.star, size, size);
+          context.setTransform(1, 0, 0, 1, 0, 0);
+          continue;
+        }
         context.beginPath();
         context.arc(item.x, item.y, item.r, 0, Math.PI * 2);
         context.fill();
@@ -258,6 +284,7 @@
     document.body.classList.add("is-noel");
     const snow = startSnow(reduced());
     window.ImmigreNoel.gust = (side) => snow.gust(side);
+    window.ImmigreNoel.snow = snow;
     decorateChrome();
     decorateHero(snow);
   }
