@@ -598,7 +598,6 @@ let playbackQueue = [];
 let communityUser = null;
 let communityPlaylists = [];
 let communityAuthMode = "register";
-let accountWelcomeAttempted = false;
 const privateGameIdentities = new Set(["luigi", "louisdegigi"]);
 let dailyVoteData = null;
 let dailyVoteSubmitting = false;
@@ -1193,7 +1192,7 @@ function setPage(pageName) {
     link.classList.toggle("active", link.dataset.page === navigationPage);
   });
 
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: "instant" });
 
   if (nextPage === "clips") {
     window.setTimeout(updateActiveClips, 180);
@@ -1726,6 +1725,7 @@ function setGlobalPlayerPlaying(isPlaying) {
   globalPlayerToggle.setAttribute("title", isPlaying ? "Pause" : "Lecture");
   globalMusicPlayer?.classList.toggle("is-playing", isPlaying);
   nightStage?.classList.toggle("is-playing", isPlaying);
+  notifySite("immigre:playing");
 }
 
 function updateGlobalPlayerProgress(position = 0, duration = globalPlayerDurationSeconds) {
@@ -1941,7 +1941,36 @@ function showGlobalPlayer(track) {
   }
   globalMusicPlayer.classList.remove("is-collapsed");
   globalMusicPlayer.hidden = false;
+  notifySite("immigre:track");
 }
+
+// Pont vers site-v4.js (scène d'accueil, couleur vivante) : il lit l'état du lecteur sans le piloter autrement
+// que par les mêmes fonctions que les boutons du site.
+function notifySite(name) {
+  window.dispatchEvent(new CustomEvent(name));
+}
+
+window.ImmigreSite = {
+  tracks: () => sortTracks(tracks, "newest"),
+  active: () => activeTrack,
+  playing: () => globalPlayerIsPlaying,
+  play: (id) => playCatalogTrack(tracks.find((track) => track.id === id)),
+  shuffle: () => {
+    const track = takeRandomCardTrack();
+    if (track) playCatalogTrack(track, { restart: true });
+    return track;
+  },
+  openClip: (index) => {
+    setPage("clips");
+    // setPage remonte en haut de page en douceur : on rejoint le klip une fois la page affichée.
+    window.requestAnimationFrame(() => {
+      const slot = clipSlotList[index];
+      if (!slot) return;
+      slot.scrollIntoView({ behavior: "instant", block: "start" });
+      activateClip(slot);
+    });
+  },
+};
 
 function updateMediaSessionMetadata(track) {
   if (!navigator.mediaSession || typeof MediaMetadata === "undefined" || !track) {
@@ -4318,19 +4347,6 @@ function closeAccountWelcomeModal() {
   communityAuthError.textContent = "";
 }
 
-function maybeOpenAccountWelcome() {
-  if (document.documentElement.classList.contains("app-admin-mode")) return;
-  if (communityUser || accountWelcomeAttempted) {
-    return;
-  }
-  accountWelcomeAttempted = true;
-  window.setTimeout(() => {
-    if (!communityUser) {
-      accountWelcomeModal.hidden = false;
-    }
-  }, 550);
-}
-
 async function loadCommunityData() {
   try {
     const sessionRequest = !communitySessionLoadedOnce && window.ImmigreSessionOnce
@@ -4358,12 +4374,10 @@ async function loadCommunityData() {
       renderPlaylistDetail();
     }
     void loadDailyVoteData();
-    maybeOpenAccountWelcome();
   } catch (error) {
     renderPrivateGameAccess();
     communityPlaylistGrid.innerHTML = `<div class="community-empty-state">Les playlists de la kommunauté seront disponibles après la konfiguration de la base du site.</div>`;
     updateCommunityAccountUi();
-    maybeOpenAccountWelcome();
   }
 }
 
@@ -5823,35 +5837,6 @@ function resetGlobalPlayerWidgetForFallback(request) {
   });
 }
 
-const socialAppAnnouncement = document.querySelector("#socialAppAnnouncement");
-const SOCIAL_APP_ANNOUNCEMENT_KEY = "immigre-app-merged-announcement-v1";
-
-function closeSocialAppAnnouncement() {
-  if (!socialAppAnnouncement) {
-    return;
-  }
-  socialAppAnnouncement.hidden = true;
-  localStorage.setItem(SOCIAL_APP_ANNOUNCEMENT_KEY, "1");
-}
-
-function maybeOpenSocialAppAnnouncement() {
-  if (document.documentElement.classList.contains("app-admin-mode")) return;
-  if (!socialAppAnnouncement || localStorage.getItem(SOCIAL_APP_ANNOUNCEMENT_KEY) === "1") {
-    return;
-  }
-  const tryOpenAnnouncement = () => {
-    if (localStorage.getItem(SOCIAL_APP_ANNOUNCEMENT_KEY) === "1") {
-      return;
-    }
-    if (!accountWelcomeModal?.hidden || !dailyVoteModal?.hidden) {
-      window.setTimeout(tryOpenAnnouncement, 900);
-      return;
-    }
-    socialAppAnnouncement.hidden = false;
-  };
-  window.setTimeout(tryOpenAnnouncement, 1800);
-}
-
 function loadGlobalTrackRequest(request) {
   if (!globalPlayerWidget || !globalPlayerWidgetReady || pendingGlobalTrackRequest?.requestId !== request.requestId) {
     return;
@@ -6056,6 +6041,7 @@ function updateHeroStats(loading = false) {
   if (heroClipCount) {
     heroClipCount.textContent = String(clipSlots.length || 6);
   }
+  notifySite("immigre:catalog");
 }
 
 function normalizeDynamicTrack(track) {
@@ -6205,19 +6191,8 @@ async function loadDynamicAlbums() {
 }
 
 function renderNewTracks() {
-  const activeUploads = tracks.filter((track) => track.activeUploadAccount);
-  const newest = sortTracks(activeUploads, "newest").slice(0, 3);
-
-  if (newest.length === 0) {
-    newTracksGrid.innerHTML = `
-      <article class="empty-state">
-        <p class="eyebrow">Immigré Production 3</p>
-        <h3>En attente des prochains uploads</h3>
-        <p>Les nouveautés apparaîtront ici dès qu'on ajoute les titres du kompte actif.</p>
-      </article>
-    `;
-    return;
-  }
+  // Le compte SoundCloud actif d'abord, puis les sorties précédentes : la rangée est toujours pleine.
+  const newest = sortTracks(tracks, "newest").slice(0, 5);
 
   newTracksGrid.innerHTML = newest.map((track) => trackTemplate(track, "small")).join("");
 }
@@ -7459,7 +7434,6 @@ welcomeRegisterButton?.addEventListener("click", () => openAccountAuth("register
 activityConsentAccept?.addEventListener("click", () => submitActivityConsent(true));
 activityConsentDecline?.addEventListener("click", () => submitActivityConsent(false));
 document.querySelectorAll("[data-account-modal-close]").forEach((button) => button.addEventListener("click", closeAccountWelcomeModal));
-document.querySelectorAll("[data-social-app-close]").forEach((button) => button.addEventListener("click", closeSocialAppAnnouncement));
 document.querySelector("[data-social-app-open]")?.addEventListener("click", () => {
   localStorage.setItem(SOCIAL_APP_ANNOUNCEMENT_KEY, "1");
 });
@@ -8712,7 +8686,6 @@ loadProducts();
 loadScoreboard();
 loadCommunityData();
 setupHomeInstallChoices();
-maybeOpenSocialAppAnnouncement();
 if (radioVolume) {
   soundCloudVolume = Number(localStorage.getItem("immigre-radio-volume") || soundCloudVolume);
   applySoundCloudVolume();
@@ -8754,30 +8727,9 @@ function syncPageFromLocation() {
   setPage(parts[0] || "home");
 }
 
-function showKafpointsBetaAnnouncement() {
-  if (document.documentElement.classList.contains("app-admin-mode")) return;
-  const key = "immigre-release-2.0-v2-seen";
-  if (localStorage.getItem(key) === "1" || document.querySelector(".release-128-modal")) return;
-  const blockingModal = document.querySelector("#accountWelcomeModal:not([hidden]), #socialAppAnnouncement:not([hidden]), #activityConsentModal:not([hidden]), #dailyVoteModal:not([hidden])");
-  if (blockingModal) {
-    window.setTimeout(showKafpointsBetaAnnouncement, 900);
-    return;
-  }
-  const modal = document.createElement("section");
-  modal.className = "release-128-modal";
-  modal.setAttribute("role", "dialog");
-  modal.setAttribute("aria-modal", "true");
-  modal.innerHTML = `<div class="release-128-card"><img class="release-v2-celebration" src="/assets/announcements/immigre-app-v2-celebration.png" alt="Célébration de la V2 d’Immigré App" /><small>IMMIGRÉ APP · VERSION 2.0 · LA V2 OFFICIELLE</small><h2>Il s’en est passé des choses depuis la V1.2.8… 👀</h2><p>L’accueil, la musique, le Social, les jeux, les profils et toute l’expérience de la Kommu ont bien évolué.</p><a class="button primary" href="/social-app/?patch-notes=v2" data-release-v2-patch>Voir le patch complet depuis la V1.2.8</a><button class="release-128-later" type="button" data-release-close>Plus tard</button></div>`;
-  document.body.appendChild(modal);
-  const close = () => { localStorage.setItem(key, "1"); modal.classList.add("is-closing"); setTimeout(() => modal.remove(), 260); };
-  modal.querySelector("[data-release-close]").addEventListener("click", close);
-  modal.querySelector("[data-release-v2-patch]").addEventListener("click", close);
-}
-
 void loadSocialEmoteCatalogs();
 syncPageFromLocation();
 setupMediaSession();
 window.addEventListener("keydown", handleMediaKeydown);
-window.setTimeout(showKafpointsBetaAnnouncement, 1700);
 
 
