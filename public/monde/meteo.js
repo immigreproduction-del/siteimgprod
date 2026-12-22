@@ -1013,7 +1013,7 @@
     }
   }
 
-  // ---------- Un aperçu : un autre lieu, une autre heure (meteo-vignette.js) ----------
+  // ---------- Un aperçu : le ciel d'un lieu, seul (meteo-vignette.js) ----------
 
   function grelePale(ctx, force) {
     if (force < 0.05) return;
@@ -1027,15 +1027,15 @@
     ctx.fill();
   }
 
-  // Le décor est déjà sur la toile, le ciel vide. On prend un instant la place du lieu et de l'heure demandés, et on rend tout en sortant.
-  const etatsApercu = new WeakMap(), solsApercu = new Map();
-  function apercu(ctx, { id, heure, S, nuit, ombre, gros, attente }) {
+  // La toile est vide. On prend un instant la place du lieu demandé (l'intérieur où l'on est n'a pas de ciel), et on rend tout en sortant.
+  const etatsApercu = new WeakMap();
+  function apercu(ctx, { id, heure, gros, attente }) {
     const carte = window.WorldMaps?.[id];
     if (!ACTIVE || !carte) return;
     let e = etatsApercu.get(ctx.canvas);
     if (!e) etatsApercu.set(ctx.canvas, (e = { coule: 50, pousse: 0, nuage: 3 + 40 * hache(id.length, id.charCodeAt(0)), vu: performance.now(), ciel: null, cielA: 0, id: "" }));
     if (e.id !== id) { e.id = id; e.cielA = 0; }
-    const avant = [map, mapId, t, m, sol, clair, eclairs, coule, pousse, pousseNuage, ciel, cielA, sols, bourrelet, nappeSol];
+    const avant = [map, mapId, t, m, sol, clair, eclairs, coule, pousse, pousseNuage, ciel, cielA];
     const now = performance.now(), dt = Math.min(0.2, (now - e.vu) / 1000) * (calme.matches ? 0.45 : 1);
     e.vu = now;
     ctx.save();
@@ -1047,28 +1047,13 @@
       lueur();
       coule = e.coule += dt; pousse = e.pousse += dt * m.souffle; pousseNuage = e.nuage += dt * (0.006 + 0.03 * m.p.vent) * (m.souffle < 0 ? -1 : 1);
       ({ ciel, cielA } = e);
-      ({ sols, bourrelet, nappeSol } = solsApercu.get(id) || { sols: null, bourrelet: null, nappeSol: null });
-      window.WorldSky.pour(S, () => {
-        if (!ombre && sol.neige > 0.06 && !MONTAGNE.has(id) && window.WorldFete?.season?.() !== "noel") tapis(ctx, lisse(0.05, 0.7, sol.neige));
-        window.WorldSky.veil(ctx, 0.35);
-        veil(ctx);
-        sky(ctx);
-        window.WorldSky.backdrop(ctx, t, carte.sky);
-        // Les fenêtres allumées, par-dessus le ciel : leur halo déborde.
-        const noir = lisse(0.55, 0.1, S.light);
-        if (nuit && noir > 0.02) {
-          ctx.save();
-          ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = noir * (1 - 0.5 * m.p.brume);
-          ctx.drawImage(nuit, 0, 0, W, H);
-          ctx.restore();
-        }
-        front(ctx, now);
-      });
-      solsApercu.set(id, { sols, bourrelet, nappeSol });
+      sky(ctx);
+      window.WorldSky.backdrop(ctx, t, carte.sky);
+      front(ctx, now);
       e.ciel = ciel; e.cielA = cielA;
     } finally {
       essai = null;
-      [map, mapId, t, m, sol, clair, eclairs, coule, pousse, pousseNuage, ciel, cielA, sols, bourrelet, nappeSol] = avant;
+      [map, mapId, t, m, sol, clair, eclairs, coule, pousse, pousseNuage, ciel, cielA] = avant;
       ctx.restore();
     }
   }

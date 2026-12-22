@@ -1,6 +1,6 @@
-/* Kafmonde — le Kafmétéo : le widget du temps qu'il fait (à côté du plan ; sur la scène, au téléphone), sa fiche (un lieu sous son
-   vrai ciel, les deux prochaines heures à faire glisser, les quatre régions) et les alertes avant un temps dangereux.
-   Les images : meteo-vignette.js. Un lieu où l'on n'est jamais allé reste flou : on le découvre en y allant (plan.js).
+/* Kafmonde — le Kafmétéo : le widget du temps qu'il fait (à côté du plan ; sur la scène, au téléphone), sa petite fiche (le ciel, la
+   température, les trois prochains temps) et les alertes avant un temps dangereux. Volontairement court, et sans aucune image des
+   lieux : on les découvre en y allant (plan.js). Le ciel : meteo-vignette.js.
    Seulement dans les applis (WorldMeteo.active) ; les prévisions sont justes : le climat se calcule d'avance (climat.js). */
 (() => {
   "use strict";
@@ -20,7 +20,7 @@
   const degres = (c) => `${Math.round(c) || 0}°`.replace("-", "−");
 
   let options = null, panel = null, bouton = null, alertes = true;
-  let dit = "", prevenu = "", lieu = "", tornadeDite = 0, lieuRange = "";
+  let dit = "", prevenu = "", lieu = "", tornadeDite = 0;
   try { alertes = localStorage.getItem(KEY) !== "0"; } catch {}
 
   // ---------- Les pictogrammes, au trait du jeu ----------
@@ -60,104 +60,21 @@
     pluie: "Le parapluie s'ouvre tout seul.", beau: "Rien à signaler. C'est louche.",
   };
 
-  // ---------- Les images ----------
+  // ---------- Le ciel ----------
 
-  // Où regarder dans chaque décor. grand : x et largeur, toute la hauteur ; bande : x, y et largeur ; mini : le widget.
-  const CADRES = {
-    lac: { grand: 250, bande: [0, 170], mini: [560, 190] }, piste: { grand: 260, bande: [0, 120], mini: [600, 170] }, sommet: { grand: 130, bande: [0, 190], mini: [250, 170] },
-    station: { grand: 0, bande: [0, 150], mini: [60, 130] }, telesiege: { grand: 200, bande: [0, 100], mini: [500, 200] }, pistes: { grand: 60, bande: [0, 160], mini: [420, 230] },
-    gare: { grand: 90, bande: [0, 110], mini: [200, 100] }, toits: { grand: 60, bande: [0, 90], mini: [20, 60] }, foret: { grand: 130, bande: [0, 130], mini: [560, 60] },
-    kafville: { grand: 0, bande: [0, 90], mini: [0, 60] }, plage: { grand: 0, bande: [0, 190], mini: [40, 110] }, oasis: { grand: 180, bande: [0, 170], mini: [440, 150] },
-    erg: { grand: 220, bande: [0, 200], mini: [560, 190] }, sahara: { grand: 60, bande: [0, 190], mini: [0, 180] }, armadillo: { grand: 60, bande: [0, 90], mini: [120, 70] },
-    armaville: { grand: 60, bande: [0, 110], mini: [130, 50] }, armagare: { grand: 230, bande: [0, 110], mini: [180, 90] },
-  };
   const Vignette = window.WorldMeteoVignette;
-  const VUS = "kafmonde-meteo-vus";
-  let vus = new Set(["kafville"]);
-  try { vus = new Set(["kafville", ...JSON.parse(localStorage.getItem(VUS) || "[]")]); } catch {}
-  const connu = (id) => vus.has(id);
-  function decouvre(id) {
-    if (vus.has(id)) return;
-    vus.add(id);
-    try { localStorage.setItem(VUS, JSON.stringify([...vus])); } catch {}
-  }
-
-  let avance = 0, joue = false, vue = null, peintA = 0, choisi = "", rang = 0, rangees = [];
-  const ici = () => Climat.dehorsDe(options.mapId());
-  const lieuVu = () => choisi || ici();
-  const heureVue = () => options.clock() + avance * 60;
-  // Le ciel à l'heure regardée.
-  const cielVu = () => window.WorldSky.state(avance ? Date.now() + avance * 60000 : 0);
+  let vue = null, peintA = 0;
   function anime(now) {
     requestAnimationFrame(anime);
     const ouvert = !panel.hidden, tel = window.MondeMobile?.phone;
     // Ces petites images n'ont pas besoin de 60 images par seconde.
     if (document.hidden || !options.mapId() || now - peintA < (ouvert ? (tel ? 45 : 30) : tel ? 120 : 60)) return;
-    const dt = Math.min(0.2, (now - peintA) / 1000);
     peintA = now;
     try {
-      const id = ici(), [x, y] = CADRES[id].mini;
-      if (!ouvert || rang % 3 === 0) Vignette.peint(vue, { id, t: options.clock(), S: window.WorldSky.state(), x, y, l: 620, gros: 2.6, attente: 300 });
-      if (!ouvert) { rang += 1; return; }
-      if (joue) { avance += dt * 7; if (avance >= 120) { avance = 120; joue = false; } regle(); }
-      const S = cielVu(), t = heureVue(), grand = $("#mondeMeteoVue"), lieu = lieuVu(), l = Math.min(1280, (720 * grand.clientWidth) / Math.max(1, grand.clientHeight));
-      Vignette.peint(grand, { id: lieu, t, S, x: Math.min(CADRES[lieu].grand, 1280 - l), y: 0, l, ombre: !connu(lieu), gros: 1.7, attente: tel ? 160 : 60 });
-      // Les régions : une par image, chacune son tour.
-      const r = rangees[rang % rangees.length];
-      if (r) Vignette.peint(r.canvas, { id: r.id, t, S, x: CADRES[r.id].bande[0], y: CADRES[r.id].bande[1], l: 1280, ombre: !connu(r.id), gros: 2.4, attente: 600 });
-      rang += 1;
+      const id = Climat.dehorsDe(options.mapId()), t = options.clock();
+      Vignette.peint(vue, { id, t, l: 420, place: 0.3, gros: 1.8, attente: 300 });
+      if (ouvert) Vignette.peint($("#mondeMeteoVue"), { id, t, l: 560, place: 0.78, gros: 1.4, attente: tel ? 160 : 60 });
     } catch (error) { console.warn("Kafmétéo :", error); peintA = Infinity; }
-  }
-
-  // ---------- Les deux prochaines heures ----------
-
-  const FENETRE = 7200, HAUT = 138;
-  const COULEURS = { beau: "#ffd23e", nuages: "#b9d4f5", voile: "#e6dcae", couvert: "#97a1bd", bruine: "#83b7de", pluie: "#4a8fe0", orage: "#9a5cf0", grele: "#a48af0", tempete: "#5a78f0", flocons: "#dbe9fb", neige: "#ffffff", blizzard: "#7fd6f5", brouillard: "#b9c0d4", canicule: "#ff8a3c", sable: "#e89a42", foudre: "#b061d8" };
-  let courbeA = "", yDe = () => 80, largeur = 0, regleA = "";
-  const pas = (n) => n.toFixed(1);
-  function courbe() {
-    const hote = $(".km-courbe", panel), w = hote.clientWidth, t = options.clock(), id = lieuVu(), cle = `${id}·${Math.floor(t / 60)}·${w}`;
-    if (!w || cle === courbeA) return;
-    courbeA = cle; largeur = w;
-    const x = (at) => ((at - t) / FENETRE) * w;
-    const temps = Array.from({ length: 41 }, (_, i) => Climat.a(id, t + (i * FENETRE) / 40).temperature);
-    // Au moins quatre degrés de haut : un demi-degré d'écart ne fait pas une montagne.
-    const milieu = (Math.min(...temps) + Math.max(...temps)) / 2, demi = Math.max(2, (Math.max(...temps) - Math.min(...temps)) / 2);
-    const y = (c) => 82 - ((c - milieu) / demi) * 13;
-    yDe = (k) => { const i = Math.min(39, Math.floor(k * 40)), f = k * 40 - i; return y(temps[i] + (temps[i + 1] - temps[i]) * f); };
-    const ligne = temps.map((c, i) => `${i ? "L" : "M"}${pas((i / 40) * w)} ${pas(y(c))}`).join("");
-
-    // Un morceau par temps : son pictogramme, sa température, l'heure où il commence.
-    const debuts = [{ at: t, id: Climat.a(id, t).id }, ...Climat.previsions(id, t, 8).filter((p) => p.at < t + FENETRE)];
-    const morceaux = [];
-    for (const p of debuts) if (morceaux.at(-1)?.id !== p.id) morceaux.push({ ...p });
-    morceaux.forEach((p, i) => { p.fin = morceaux[i + 1]?.at ?? t + FENETRE; });
-    let tons = "", dessus = "", bandes = "", heures = "", libre = 74;
-    for (const p of morceaux) {
-      const a = x(p.at), b = x(p.fin), c = (a + b) / 2, fondu = Math.min(3, ((b - a) / w) * 40);
-      tons += `<stop offset="${pas((a / w) * 100 + fondu)}%" stop-color="${COULEURS[p.id]}"/><stop offset="${pas((b / w) * 100 - fondu)}%" stop-color="${COULEURS[p.id]}"/>`;
-      if (Climat.TEMPS[p.id].danger) bandes += `<rect x="${pas(a)}" y="0" width="${pas(b - a)}" height="114" fill="url(#kmDanger)"/>`;
-      if (b - a > 24) {
-        const cx = Math.max(17, Math.min(w - 17, c));
-        dessus += `<g transform="translate(${pas(cx - 15)} 5) scale(.84)">${PICTOS[p.id](nuitA((p.at + p.fin) / 2))}</g><text class="km-deg" x="${pas(cx)}" y="${pas(yDe(cx / w) - 11)}">${degres(Climat.a(id, (p.at + p.fin) / 2).temperature)}</text>`;
-      }
-      if (p.at > t && a > libre && a < w - 22) { heures += `<text x="${pas(a)}" y="131">${heure(p.at)}</text><path d="M${pas(a)} 114v5" stroke="#fff" stroke-opacity=".35"/>`; libre = a + 56; }
-    }
-    $(".km-dessin", hote).innerHTML = `<svg width="${w}" height="${HAUT}" viewBox="0 0 ${w} ${HAUT}" aria-hidden="true"><defs><linearGradient id="kmTons">${tons}</linearGradient><linearGradient id="kmFond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity=".08"/></linearGradient><linearGradient id="kmDanger" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9d3b" stop-opacity="0"/><stop offset="1" stop-color="#ff9d3b" stop-opacity=".3"/></linearGradient><mask id="kmMasque"><rect y="60" width="${w}" height="54" fill="url(#kmFond)"/></mask></defs>${bandes}<g mask="url(#kmMasque)"><path d="${ligne}V114H0Z" fill="url(#kmTons)"/></g><path d="${ligne}" fill="none" stroke="url(#kmTons)" stroke-width="3" stroke-linejoin="round"/>${dessus}<g class="km-heures-txt"><text x="0" y="131" class="km-la">Maintenant</text>${heures}</g></svg>`;
-  }
-  const DUREE = (n) => (n < 60 ? `${n} min` : n === 60 ? "1 h" : n >= 120 ? "2 h" : `1 h ${String(n - 60).padStart(2, "0")}`);
-  function regle() {
-    courbe();
-    const champ = $(".km-courbe input", panel), n = Math.round(avance), dit = n ? `Dans ${DUREE(n)}` : "Maintenant";
-    champ.value = String(n);
-    champ.setAttribute("aria-valuetext", n ? `${dit}, ${heure(heureVue())}` : dit);
-    const tete = $(".km-curseur", panel);
-    tete.style.transform = `translateX(${pas((avance / 120) * largeur)}px)`;
-    tete.style.setProperty("--y", `${pas(yDe(avance / 120))}px`);
-    const bouton_ = $(".km-joue", panel);
-    bouton_.dataset.joue = String(joue); bouton_.setAttribute("aria-pressed", String(joue));
-    const cle = `${n}·${lieuVu()}`;
-    if (regleA !== cle) { regleA = cle; dessine(); }
   }
 
   // Ce qui vient : la tornade, sinon le prochain changement. { texte, vite (danger tout proche) }
@@ -177,61 +94,31 @@
   }
   const COURTS = { nuages: "Nuages", voile: "Voilé", couvert: "Couvert", grele: "Grêle", flocons: "Flocons", canicule: "Canicule", sable: "Sable", foudre: "Orage sec", beau: "Beau" };
 
-  // La suite, en une phrase : les deux prochains changements.
-  function phrase(id, t, m) {
-    if (Climat.tornadeA(id, t)) return "Une tornade passe ici.";
-    const suite = [];
-    for (const p of Climat.previsions(id, t, 5)) if (p.id !== (suite.at(-1)?.id || m.id)) suite.push(p);
-    if (!suite.length || Climat.force) return CONSEILS[m.id] || Climat.TEMPS[m.id].dit;
-    const dit = suite.slice(0, 2).map((p, i) => `${i ? "puis " : ""}${Climat.TEMPS[p.id].nom[i ? "toLowerCase" : "toString"]()} ${i ? "à" : "vers"} ${heure(p.at)}`);
-    return `${dit.join(", ")}.`;
-  }
-
+  let suiteA = "";
   function dessine() {
-    if (!panel || panel.hidden) return;
-    const t = heureVue(), id = lieuVu(), m = Climat.a(id, t);
-    $(".km-lieu", panel).textContent = options.mapName(id);
-    $(".km-moment", panel).textContent = avance >= 0.5 ? `${heure(t)}, dans ${DUREE(Math.round(avance))}` : !connu(id) ? "Tu n'y es pas encore allé" : "En ce moment";
+    if (panel.hidden) return;
+    const t = options.clock(), id = options.mapId(), m = Climat.a(id, t);
     $(".km-temp", panel).textContent = degres(m.temperature);
     $(".km-nom", panel).textContent = Climat.TEMPS[m.id].nom;
-    $(".km-phrase", panel).textContent = phrase(id, t, m);
-    const vent = $(".km-vent", panel);
-    $(".km-ressenti", panel).textContent = `Ressenti ${degres(m.ressenti)}`;
-    vent.lastChild.textContent = `${Climat.kmh(m.p.vent)} km/h`;
-    vent.firstElementChild.style.transform = `scaleX(${m.souffle < 0 ? -1 : 1})`;
-    for (const r of rangees) {
-      const q = Climat.a(r.id, t);
-      r.temp.textContent = degres(q.temperature);
-      r.nom.textContent = Climat.TEMPS[q.id].nom;
-      if (r.dessin !== `${q.id}${nuitA(t)}`) { r.dessin = `${q.id}${nuitA(t)}`; r.picto.innerHTML = picto(q.id, nuitA(t)); }
-      r.bouton.setAttribute("aria-pressed", String(r.id === id));
-      r.bouton.dataset.danger = String(Climat.TEMPS[q.id].danger);
-    }
+    // Les trois prochains changements : un dessin, une heure.
+    const suite = [];
+    for (const p of Climat.previsions(id, t, 8)) if (suite.length < 3 && p.id !== (suite.at(-1)?.id || m.id)) suite.push(p);
+    const cle = suite.map((p) => `${p.id}${Math.round(p.at)}`).join();
+    if (cle === suiteA) return;
+    suiteA = cle;
+    $(".km-suite", panel).replaceChildren(...suite.map((p) => {
+      const item = make("li"), nom = Climat.TEMPS[p.id].nom;
+      item.title = nom;
+      item.setAttribute("aria-label", `${nom} à ${heure(p.at)}`);
+      item.innerHTML = picto(p.id, nuitA(p.at + 60));
+      item.append(make("span", "", heure(p.at)));
+      return item;
+    }));
   }
-
-  // Les quatre régions, d'ouest en est ; la mienne montre le lieu où je suis.
-  function range() {
-    const moi = ici(), mienne = Climat.a(moi, options.clock()).region;
-    rangees = Object.entries(Climat.REGIONS).map(([cle, region]) => {
-      const id = cle === mienne ? moi : region.lieu, item = make("li"), bouton_ = make("button", "km-region"), canvas = document.createElement("canvas");
-      bouton_.type = "button";
-      const texte = make("span", "km-region-texte"), titre = make("strong", "", cle === mienne ? options.mapName(moi) : region.nom), nom = make("small"), dessin = make("span", "km-region-picto"), temp = make("b");
-      if (cle === mienne) titre.append(make("em", "", "Tu es là"));
-      texte.append(titre, nom);
-      bouton_.append(canvas, texte, dessin, temp);
-      bouton_.addEventListener("click", () => { choisi = id; regle(); panel.querySelector(".km-corps").scrollTo({ top: 0, behavior: calme.matches ? "auto" : "smooth" }); });
-      item.append(bouton_);
-      return { id, item, canvas, nom, temp, picto: dessin, bouton: bouton_, dessin: "" };
-    });
-    $(".km-regions", panel).replaceChildren(...rangees.map((r) => r.item));
-  }
-  const calme = matchMedia("(prefers-reduced-motion: reduce)");
 
   function montre(ouvert) {
     panel.hidden = !ouvert;
-    // On rouvre toujours sur maintenant.
-    avance = 0; joue = false; choisi = ""; regleA = "";
-    if (ouvert) { range(); regle(); $(".km-corps", panel).scrollTop = 0; }
+    dessine();
     bouton.setAttribute("aria-expanded", String(ouvert));
   }
 
@@ -248,7 +135,6 @@
     if (document.documentElement.classList.contains("kafapp")) bouton.dataset.tip = bulle; else bouton.title = bulle;
     bouton.setAttribute("aria-label", bulle);
 
-    decouvre(m.lieu);
     const vers = `${m.lieu}·${m.id}`;
     // En changeant de lieu, on découvre le temps qu'il y fait : rien à annoncer.
     if (lieu !== m.lieu) { lieu = m.lieu; dit = vers; } else if (dit !== vers && m.k > 0.12) { dit = vers; options.say(T.dit, T.icone); }
@@ -266,7 +152,7 @@
     // La tornade : trente secondes avant, le temps de courir (ou d'y aller).
     const tor = alertes && Climat.tornadeProche(id, t, 30);
     if (tor && tor !== tornadeDite) { tornadeDite = tor; options.say("Une tornade arrive ici. Cours. Ou pas.", "🌪️"); }
-    if (!panel.hidden && !joue) { if (lieuRange !== m.lieu) { lieuRange = m.lieu; range(); } if (Math.floor(t) % 5 === 0) regleA = ""; regle(); }
+    dessine();
   }
 
   function build(config) {
@@ -284,17 +170,14 @@
     document.querySelector("[data-m='meteo']")?.removeAttribute("hidden");
     bouton.addEventListener("click", () => montre(panel.hidden));
     $("#mondeMeteoClose").addEventListener("click", () => montre(false));
-    $(".km-courbe input", panel).addEventListener("input", (event) => { joue = false; avance = Number(event.target.value); regle(); });
-    $(".km-joue", panel).addEventListener("click", () => { joue = !joue; if (joue && avance >= 119) avance = 0; regle(); });
     const box = $("#mondeMeteoAlertes");
+    $("#mondeMeteoReglage").hidden = false;
     box.checked = alertes;
     box.addEventListener("change", () => { alertes = box.checked; try { localStorage.setItem(KEY, alertes ? "1" : "0"); } catch {} });
     document.addEventListener("pointerdown", (event) => { if (!panel.hidden && !panel.contains(event.target) && !bouton.contains(event.target) && !event.target.closest?.("[data-m]")) montre(false); });
     document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !panel.hidden) montre(false); });
     veille();
     setInterval(veille, 1000);
-    // Après le décor du jeu, qui passe d'abord.
-    setTimeout(() => { for (const region of Object.values(Climat.REGIONS)) Vignette.charge(region.lieu); }, 6000);
     requestAnimationFrame(anime);
   }
 
