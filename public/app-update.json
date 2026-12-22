@@ -1,10 +1,15 @@
 {
   "versionCode": 26,
-  "versionName": "2.0.6",
+  "versionName": "2.1.0",
   "mandatory": true,
-  "apkUrl": "/assets/downloads/Immigre-App-v2.0.6.apk",
-  "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v2.0.6.apk",
-  "message": "V2.0.6 : le Kafmonde arrive sur ton téléphone, en plein écran, avec le clavier et le bouton retour qui suivent.",
+  "apkUrl": "/assets/downloads/Immigre-App-v2.1.0.apk",
+  "legacyApkUrl": "https://immigreprod.pages.dev/assets/downloads/Immigre-App-v2.1.0.apk",
+  "message": "V2.1.0 : un widget pour ton écran d’accueil, le partage vers Immigré et des notifications auxquelles tu peux répondre.",
+  "optional": {
+    "versionCode": 27,
+    "versionName": "2.1.0",
+    "message": "Un widget pour ton écran d’accueil, le partage vers Immigré depuis ta galerie, et des notifications auxquelles tu peux répondre sans ouvrir l’app."
+  },
   "contentVersion": "4.0.0-welcome",
   "contentLabel": "LA V4",
   "contentTitle": "Bienvenue dans la V4",

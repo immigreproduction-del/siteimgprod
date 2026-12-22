@@ -2781,7 +2781,7 @@
       if (!response.ok) { releaseUpdateGate(); return; }
       const config = await response.json();
       if (isAndroidNative || androidUpdatePreview) {
-        const currentCode = await currentAndroidVersionCode();
+        const currentCode = androidUpdatePreview ? Number(previewParams.get("previewAndroidUpdate")) || 1 : await currentAndroidVersionCode();
         const outdated = Number(config.versionCode) > currentCode;
         try { localStorage.setItem("immigre-apk-check", JSON.stringify({ installed: currentCode, required: Number(config.versionCode) || 0 })); } catch {}
         if (!outdated) releaseUpdateGate();
@@ -2811,12 +2811,43 @@
           }
           return;
         }
+        if (offerOptionalUpdate(config, currentCode)) return;
       }
       showContentUpdate(config);
     } catch (error) {
       releaseUpdateGate();
       console.warn("Vérification de mise à jour impossible", error);
     }
+  }
+
+  // app-update.json : versionCode est le minimum exigé, « optional » la dernière APK, proposée sans bloquer.
+  // « Plus tard » la fait taire trois jours, et elle ne s'affiche qu'à l'ouverture de l'app, jamais au milieu d'une partie.
+  let optionalUpdateOffered = false;
+  function offerOptionalUpdate(config, currentCode) {
+    const latest = config.optional;
+    if (optionalUpdateOffered) return !$("#hubNativeUpdate").hidden;
+    optionalUpdateOffered = true;
+    if (!(Number(latest?.versionCode) > currentCode)) return false;
+    const key = `immigre-apk-later-${latest.versionCode}`;
+    if (Date.now() < Number(localStorage.getItem(key) || 0)) return false;
+    const modal = $("#hubNativeUpdate");
+    const later = $("#hubNativeUpdateLater");
+    $("#hubNativeUpdateVersion").textContent = `Version ${latest.versionName}`;
+    $("#hubNativeUpdateTitle").textContent = "Une nouvelle version est prête";
+    $("#hubNativeUpdateNotes").textContent = latest.message;
+    $("#hubNativeUpdateInstall").onclick = () => installAndroidUpdate({ ...config, ...latest, currentVersionCode: currentCode });
+    later.hidden = false;
+    later.onclick = () => {
+      try { localStorage.setItem(key, String(Date.now() + 3 * 86_400_000)); } catch {}
+      later.hidden = true;
+      modal.hidden = true;
+      document.body.classList.remove("hub-native-update-open");
+      showContentUpdate(config);
+    };
+    modal.dataset.mandatory = "false";
+    modal.hidden = false;
+    document.body.classList.add("hub-native-update-open");
+    return true;
   }
 
   // Retire le cache posé dans <head> sur Android, sauf si une mise à jour obligatoire bloque l'app.
