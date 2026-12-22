@@ -2502,8 +2502,66 @@
     return px + reach < view.x0 || px - reach > view.x1;
   }
 
+  // Téléphone : un personnage du décor, ou un autre joueur qui ne bouge pas, c'est une centaine de traits et de dégradés refaits à
+  // chaque image pour un geste minuscule. On garde son dessin 45 ms (30 s'il marche) et on le repose là où il est : il se déplace
+  // toujours à la cadence du jeu. Jamais pour soi, ni pendant un effet (apparition, soucoupe, mélange de couleurs).
+  const KEPT = { side: 150, up: 230, down: 70, still: 45, moving: 30 };
+  const kept = new Map();
+  let keptSwept = 0;
+  function sweepKept(time) {
+    keptSwept = time;
+    for (const [person, sprite] of kept) {
+      if (time - sprite.used < 3000) continue;
+      if (sprite.canvas) sprite.canvas.width = sprite.canvas.height = 0;
+      kept.delete(person);
+    }
+  }
+  function drawKept(ctx, person, x, y, now) {
+    const { body } = person;
+    if (!window.MondeMobile?.phone || person.isMe || !body || person.appear || person.vanish || person.windLean || ctx.globalCompositeOperation !== "source-over" || ridesUfo(person.look)) return false;
+    const moving = Math.abs(body.vx || 0) > 5 || Math.abs(body.vy || 0) > 5;
+    if (person.player && (moving || !body.ground || person.emote || person.gesture || body.dance || body.gear)) return false;
+    const time = performance.now();
+    if (time - keptSwept > 2000) sweepKept(time);
+    let sprite = kept.get(person);
+    // Vu pour la première fois (ou un perso refait à chaque image) : dessiné normalement.
+    if (!sprite) { kept.set(person, { used: time, at: -Infinity, d: 0, k: 0 }); return false; }
+    sprite.used = time;
+    const m = ctx.getTransform();
+    const k = Math.ceil(Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)) * 10) / 10;
+    if (!(k > 0) || k > 4) return false;
+    if (sprite.k !== k || sprite.d !== body.d || sprite.look !== person.look || time - sprite.at >= (moving ? KEPT.moving : KEPT.still)) {
+      sprite.canvas ||= document.createElement("canvas");
+      const c = (sprite.ctx ||= sprite.canvas.getContext("2d"));
+      if (!c) return false;
+      const w = Math.ceil(KEPT.side * 2 * k);
+      const h = Math.ceil((KEPT.up + KEPT.down) * k);
+      if (sprite.canvas.width !== w || sprite.canvas.height !== h) { sprite.canvas.width = w; sprite.canvas.height = h; }
+      else { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); }
+      c.setTransform(k, 0, 0, k, (KEPT.side - x) * k, (KEPT.up - y) * k);
+      c.save();
+      try { drawNow(c, person, x, y, now); } finally { c.restore(); }
+      // La première fois, décalé au hasard : tous les personnages d'un lieu ne se redessinent pas à la même image.
+      sprite.at = sprite.k ? time : time - Math.random() * KEPT.still;
+      // La main (persos.js la relève en pixels de la toile où il est dessiné) : gardée par rapport aux pieds.
+      const hand = person.anim?.hand;
+      sprite.hand = hand?.at === now ? { x: hand.x / k - KEPT.side, y: hand.y / k - KEPT.up } : null;
+      Object.assign(sprite, { k, d: body.d, look: person.look });
+    }
+    if (sprite.hand) {
+      const [hx, hy] = [sprite.hand.x + x, sprite.hand.y + y];
+      person.anim.hand = { x: m.a * hx + m.c * hy + m.e, y: m.b * hx + m.d * hy + m.f, at: now };
+    }
+    ctx.drawImage(sprite.canvas, x - KEPT.side, y - KEPT.up, sprite.canvas.width / k, sprite.canvas.height / k);
+    return true;
+  }
+
   function drawCharacter(ctx, person, x, y, now) {
-    if (offView(ctx, x, y, 170)) return;
+    if (offView(ctx, x, y, 170) || drawKept(ctx, person, x, y, now)) return;
+    drawNow(ctx, person, x, y, now);
+  }
+
+  function drawNow(ctx, person, x, y, now) {
     const body = person.body;
     const afk = isAfk(person) && body?.ground && !body.climb && !body.swim && !body.sliding ? person.anim.asleep : 0;
     if (!afk) return drawDressed(ctx, person, x, y, now);
@@ -3781,5 +3839,5 @@
     ctx.restore();
   }
 
-  window.WorldArt = { danceBase, danceArms, dancePose: (dn, now) => (dn >= 4 ? poseAt(dn, now) : null), danceLegs, danceHead, saluteK, gestureProgress, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, offView, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
+  window.WorldArt = { kept, danceBase, danceArms, dancePose: (dn, now) => (dn >= 4 ? poseAt(dn, now) : null), danceLegs, danceHead, saluteK, gestureProgress, DANCE_COUNT, drinkIds: () => Object.keys(DRINKS), defineFx, drawHeld, gripOf, isFood, measuring: () => measuring, sipPhase, SIP_REACH, localDrinks, topOf, COLORS, NAME_COLORS, nameColor, HATS, HAT_COLORS, hatPaint, EMOTES, pumpkin, halloweenHat, noelHat, drawCharacter, offView, drawLabel, hideNames: (on) => { namesHidden = !!on; }, bigText: (on) => { labelScale = on ? 1.3 : 1; }, drawEmoteIcon, drawDanceIcon, drawDrink, boxOf: measuredBox, defineDrinks, drawClink, drawEffect, kafCoin, heart, NEED_FILTER, roundRect, shade, FONT, INK, skinOf, ridesUfo, isSlice };
 })();

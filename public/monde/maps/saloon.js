@@ -2086,19 +2086,14 @@
   const deep = () => window.WorldSky?.deepNight?.() ?? 0;
   // À Noël, la nuit : les ampoules des guirlandes et du sapin restent allumées par-dessus la pénombre. Un calque
   // préparé à part (lumieres-noel.webp : chaque ampoule du dessin détourée en disque doux), qui respire un peu.
-  const LIGHTS_SRC = "/assets/monde/saloon/lumieres-noel.webp?v=1";
-  let lightsImage = null;
+  const LIGHTS = Maps.overlay("/assets/monde/saloon/lumieres-noel.webp?v=1", [0.0111, 0.3209, 0.9839, 0.7301]);
   function garlandLights(c, t) {
     const n = deep();
     if (n < 0.02 || !isNoel()) return;
-    if (!lightsImage) {
-      lightsImage = new Image();
-      lightsImage.src = LIGHTS_SRC;
-    }
-    if (!lightsImage.complete || !lightsImage.naturalWidth) return;
+    if (!LIGHTS.ready) return;
     c.save();
     c.globalAlpha = Math.min(1, n * 1.3) * (0.9 + 0.1 * Math.sin(t * 1.7));
-    c.drawImage(lightsImage, 0, 0, 2000, 1126);
+    LIGHTS.draw(c, 0, 0, 2000, 1126);
     c.restore();
   }
   function nightOver(c, t) {
@@ -2243,9 +2238,9 @@
     swapping = true;
     const load = (src) => new Promise((resolve, reject) => {
       const next = new Image();
-      next.onload = () => resolve(next);
+      Maps.arrived(next, resolve);
       next.onerror = reject;
-      next.src = src;
+      next.src = Maps.light(src);
     });
     const k = want ? 1 : 0;
     // Toutes ensemble : la salle, ses meubles de devant et ses vitres changent d'un coup.

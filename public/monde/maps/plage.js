@@ -282,7 +282,10 @@
   // s'allume de sa propre couleur : guirlandes-noel.webp (l'ampoule allumée, découpée sur sa forme) puis
   // guirlandes-halo-noel.webp, ajouté en « lighter » (le halo de sa teinte).
   const DECOR_SRC = ["/assets/monde/plage/plage.webp?v=2", "/assets/monde/plage/plage-noel.webp?v=1"];
-  const GARLAND_SRC = ["/assets/monde/plage/guirlandes-noel.webp?v=2", "/assets/monde/plage/guirlandes-halo-noel.webp?v=1"];
+  const GARLANDS = [
+    Maps.overlay("/assets/monde/plage/guirlandes-noel.webp?v=2", [0.0637, 0.2354, 0.9722, 0.7529]),
+    Maps.overlay("/assets/monde/plage/guirlandes-halo-noel.webp?v=1", [0.0499, 0.2210, 0.9883, 0.7837]),
+  ];
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /-noel/.test(image?.src || "");
   const isNoel = () => isNoelImage(art().decor);
@@ -294,38 +297,30 @@
     if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
     swapping = true;
     const next = new Image();
-    next.onload = () => {
+    Maps.arrived(next, () => {
       swapping = false;
       const map = Maps.plage;
       if (!map.img || wantNoel() !== want) return;
       map.img.decor = next;
       window.dispatchEvent(new Event("monde:repaint"));
-    };
+    });
     next.onerror = () => {
       swapping = false;
       swapFailed = performance.now();
     };
-    next.src = DECOR_SRC[want ? 1 : 0];
+    next.src = Maps.light(DECOR_SRC[want ? 1 : 0]);
   }
-  let garlandImages = null;
   function garlandLights(ctx, t, night) {
     if (night < 0.02 || !isNoel()) return;
-    if (!garlandImages) {
-      garlandImages = GARLAND_SRC.map((src) => {
-        const image = new Image();
-        image.src = src;
-        return image;
-      });
-    }
-    if (!garlandImages.every((image) => image.complete && image.naturalWidth)) return;
-    const [bulbs, halo] = garlandImages;
+    if (!GARLANDS.map((image) => image.ready).every(Boolean)) return;
+    const [bulbs, halo] = GARLANDS;
     const on = Math.min(1, night * 1.3);
     ctx.save();
     ctx.globalAlpha = on;
-    ctx.drawImage(bulbs, 0, 0, W, H);
+    bulbs.draw(ctx, 0, 0, W, H);
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = on * (0.85 + 0.15 * Math.sin(t * 1.7));
-    ctx.drawImage(halo, 0, 0, W, H);
+    halo.draw(ctx, 0, 0, W, H);
     ctx.restore();
   }
 

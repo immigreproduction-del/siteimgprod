@@ -2899,18 +2899,18 @@
     if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
     swapping = true;
     const next = new Image();
-    next.onload = () => {
+    Maps.arrived(next, () => {
       swapping = false;
       const map = Maps.gare;
       if (!map.img || wantNoel() !== want) return;
       map.img.scene = next;
       window.dispatchEvent(new Event("monde:repaint"));
-    };
+    });
     next.onerror = () => {
       swapping = false;
       swapFailed = performance.now();
     };
-    next.src = want ? NOEL_SRC : SCENE_SRC;
+    next.src = Maps.light(want ? NOEL_SRC : SCENE_SRC);
   }
 
   // La nuit, les ampoules des guirlandes et du sapin. Pas les fenêtres, les lampes, la verrière, l'horloge, le
@@ -2919,23 +2919,20 @@
   // l'avance, chaque ampoule découpée sur sa forme (guirlandes-noel.webp) avec l'étoile du sapin redessinée nette,
   // puis leur halo, en « lighter », de la couleur de chacune (guirlandes-halo-noel.webp). Plus de découpe par
   // rectangles autour des lampes et des fenêtres : rien ne déborde en carré.
-  const GARLAND_SRC = ["/assets/monde/gare/guirlandes-noel.webp?v=1", "/assets/monde/gare/guirlandes-halo-noel.webp?v=1"];
-  let garlandImages = null;
+  const GARLANDS = [
+    Maps.overlay("/assets/monde/gare/guirlandes-noel.webp?v=1", [0.0000, 0.3114, 0.8980, 0.7301]),
+    Maps.overlay("/assets/monde/gare/guirlandes-halo-noel.webp?v=1", [0.0000, 0.2922, 0.9031, 0.7391]),
+  ];
   function fairyLights(c, t, on) {
     if (on < 0.02) return;
-    garlandImages ||= GARLAND_SRC.map((src) => {
-      const image = new Image();
-      image.src = src;
-      return image;
-    });
-    if (!garlandImages.every((image) => image.complete && image.naturalWidth)) return;
-    const [bulbs, halo] = garlandImages;
+    if (!GARLANDS.map((image) => image.ready).every(Boolean)) return;
+    const [bulbs, halo] = GARLANDS;
     c.save();
     c.globalAlpha = Math.min(1, on * 1.3);
-    c.drawImage(bulbs, 0, 0, 1672, 941);
+    bulbs.draw(c, 0, 0, 1672, 941);
     c.globalCompositeOperation = "lighter";
     c.globalAlpha = Math.min(1, on * 1.3) * (0.85 + 0.15 * Math.sin(t * 1.7));
-    c.drawImage(halo, 0, 0, 1672, 941);
+    halo.draw(c, 0, 0, 1672, 941);
     c.restore();
   }
   // Le jour, les ampoules sont celles du dessin.

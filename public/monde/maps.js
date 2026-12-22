@@ -64,19 +64,117 @@
     fete: "/assets/monde/kafkalino-fete.webp",
   };
   const IMG = {};
+  // Safari (iPhone, iPad, Mac) dessine du VIDE, sans erreur, tant qu'une image reçue n'est pas décompressée. Un décor peint une
+  // seule fois à l'arrivée restait donc vide jusqu'au changement de lieu. On attend toujours la décompression avant de s'en
+  // servir ; jamais plus de 3 s (une page en arrière-plan peut ne pas répondre).
+  // Un téléphone débordé qui met plus longtemps : on continue sans elle, et le décor est repeint quand elle arrive enfin.
+  const decoded = (image) => new Promise((resolve) => {
+    let late = false;
+    const timer = setTimeout(() => { late = true; resolve(); }, 3000);
+    Promise.resolve(image?.decode?.()).catch(() => {}).then(() => {
+      clearTimeout(timer);
+      resolve();
+      if (late) window.dispatchEvent(new Event("monde:repaint"));
+    });
+  });
+  // Prévenir quand l'image est vraiment prête à être dessinée (à la place de image.onload).
+  const arrived = (image, then) => { image.onload = () => decoded(image).then(() => then(image)); };
+
+  // Sur téléphone, les grandes illustrations existent en 2000 px de large (…-tel.webp, scripts/monde-images-tel.py) : 9 Mo une
+  // fois décompressées au lieu de 25, plus vite reçues, et toujours plus fines que la toile. Même nom, « -noel » compris.
+  const TEL = new Set([
+    "armadillo-gare/devant", "armadillo-gare/gare", "armadillo/armadillo", "armadillo/devant", "armaville/decor",
+    "chalet/etoile-halo-noel", "chalet/lumieres-noel", "chalet/salle-noel", "chalet/salle", "coffre/salle",
+    "egouts/salle", "erg/erg", "foret/foret-noel", "foret/foret", "gare/gare-noel", "gare/gare",
+    "gare/guirlandes-halo-noel", "gare/guirlandes-noel", "kafe/lumieres-noel", "kafe/salle-noel", "kafe/salle",
+    "kafville/etoiles-halo-noel", "kafville/etoiles-noel", "kafville/place-noel", "kafville/place", "lac/lac",
+    "oasis/place", "oubliettes/salle", "piste/piste", "pistes/guirlandes-noel", "pistes/lumieres-noel",
+    "pistes/lumieres", "pistes/pistes-noel", "pistes/pistes", "plage/guirlandes-halo-noel", "plage/guirlandes-noel",
+    "plage/plage-noel", "plateau/studio", "sahara/sahara", "saloon/devant-noel", "saloon/devant",
+    "saloon/lumieres-noel", "saloon/salle-noel", "saloon/salle", "saloon/tables-noel", "saloon/tables",
+    "sherif/salle", "sommet/sommet", "station/station", "studio/salle-noel", "studio/salle", "supermarche/salle-noel",
+    "supermarche/salle", "toits/lumieres-noel", "toits/toits-noel", "toits/toits", "trone/salle",
+  ]);
+  const onPhone = () => document.documentElement.classList.contains("is-phone");
+  function light(src) {
+    const [, name, version = ""] = /^\/assets\/monde\/(.+)\.webp(\?.*)?$/.exec(src) || [];
+    return name && TEL.has(name) && onPhone() ? `/assets/monde/${name}-tel.webp${version}` : src;
+  }
+
+  // Un calque de lumières (ampoules, étoile du sapin) : une image aussi grande que le décor, vide presque partout. On n'en garde
+  // que la partie peinte (box : x1, y1, x2, y2, en parts de l'image), et l'image elle-même est rendue. Chargé au premier besoin,
+  // rangé quand on est loin (keepArt). draw(ctx, x, y, l, h) : comme drawImage de l'image entière.
+  const OVERLAY_IDLE = 60_000;
+  const overlays = new Set();
+  function overlay(src, [x1, y1, x2, y2]) {
+    let surface = null;
+    let loading = false;
+    let used = 0;
+    const it = {
+      get ready() {
+        used = performance.now();
+        if (!surface && !loading) {
+          loading = true;
+          const image = new Image();
+          arrived(image, () => {
+            const [w, h] = [image.naturalWidth, image.naturalHeight];
+            const [left, top] = [Math.floor(x1 * w), Math.floor(y1 * h)];
+            const [right, bottom] = [Math.min(w, Math.ceil(x2 * w)), Math.min(h, Math.ceil(y2 * h))];
+            const canvas = document.createElement("canvas");
+            canvas.width = right - left;
+            canvas.height = bottom - top;
+            const c = canvas.getContext("2d");
+            loading = false;
+            if (!c) return;
+            c.drawImage(image, -left, -top);
+            surface = { canvas, x: left / w, y: top / h, w: canvas.width / w, h: canvas.height / h };
+          });
+          // Pas arrivé : on réessaiera, mais pas à chaque image.
+          image.onerror = () => setTimeout(() => { loading = false; }, 15_000);
+          image.src = light(src);
+        }
+        return Boolean(surface);
+      },
+      draw(ctx, x, y, w, h) {
+        if (it.ready) ctx.drawImage(surface.canvas, x + surface.x * w, y + surface.y * h, surface.w * w, surface.h * h);
+      },
+      rest() {
+        if (!surface || performance.now() - used < OVERLAY_IDLE) return;
+        surface.canvas.width = surface.canvas.height = 0;
+        surface = null;
+      },
+    };
+    overlays.add(it);
+    return it;
+  }
+
+  // Peindre un calque de travail de la taille de la toile seulement là où le téléphone regarde (window.kafView, app.js).
+  function inView(ctx, paint) {
+    const view = window.kafView;
+    if (!view) return paint();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(view.x0, 0, view.x1 - view.x0, ctx.canvas.height);
+    ctx.clip();
+    paint();
+    ctx.restore();
+  }
+
   // decode : la décompresser tout de suite ; non pour les lieux voisins sur téléphone (voir loadArt).
-  const load = (key, src, into = IMG, decode = true) => new Promise((resolve) => {
+  // Un réseau mobile qui hoquette : on redemande deux fois avant de s'en passer.
+  const load = (key, src, into = IMG, decode = true, tries = 2) => new Promise((resolve) => {
     const image = new Image();
     image.decoding = "async";
-    // Prête dès qu'elle est arrivée ; et décodée en arrière-plan (sans l'attendre) : en arrivant sur un lieu préparé
-    // d'avance, son premier dessin ne fige plus le jeu le temps de décompresser une grande illustration.
-    image.onload = () => {
-      into[key] = image;
-      resolve();
-      if (decode) image.decode?.().catch(() => {});
+    const keep = () => { into[key] = image; resolve(); };
+    if (decode) arrived(image, keep);
+    else image.onload = keep;
+    image.onerror = () => {
+      if (!tries) return resolve();
+      setTimeout(() => load(key, src, into, decode, tries - 1).then(resolve), tries === 2 ? 400 : 1500);
     };
-    image.onerror = () => resolve();
-    image.src = src;
+    // Dernier essai : l'image d'origine, au cas où la version téléphone manquerait.
+    image.src = tries ? light(src) : src;
   });
 
   // Les grandes illustrations d'une carte (map.art → map.img) : chargées seulement quand on y va,
@@ -85,16 +183,36 @@
   // voisins prenaient jusqu'à 24 Mo chacune, et l'iPhone finit par fermer la page. Elle l'est au départ vers le lieu (leave).
   function loadArt(map, decode = true) {
     if (!map?.art) return Promise.resolve();
-    if (decode && map.artPacked && map.artReady) {
-      map.artPacked = false;
-      map.artReady.then(() => { for (const image of Object.values(map.img)) image.decode?.().catch(() => {}); });
-    }
     if (!map.artReady) {
       map.img = {};
       map.artPacked = !decode;
       map.artReady = Promise.all(Object.entries(map.art).map(([key, src]) => load(key, src, map.img, decode))).then(() => { map.artLoaded = true; });
+    } else if (decode && map.artPacked) {
+      map.artPacked = false;
+      map.artLoaded = false;
+      map.artReady = map.artReady.then(() => unpack(map)).then(() => { map.artLoaded = true; });
     }
     return map.artReady;
+  }
+  const unpack = (map) => Promise.all(Object.values(map.img || {}).map(decoded));
+
+  // Le navigateur peut jeter une image décompressée pour gagner de la place : la repeindre donnerait du vide (Safari).
+  // Un essai minuscule le dit ; rend la promesse qu'elles sont revenues, ou null si tout est prêt.
+  const APPLE = /^Apple/.test(navigator.vendor || "");
+  let probe = null;
+  function missingArt(map) {
+    if (!APPLE || !map?.art || !map.artLoaded) return null;
+    probe ||= Object.assign(document.createElement("canvas"), { width: 8, height: 8 }).getContext("2d", { willReadFrequently: true });
+    if (!probe) return null;
+    const blank = (image) => {
+      if (!(image instanceof HTMLImageElement) || !image.naturalWidth) return false;
+      probe.clearRect(0, 0, 8, 8);
+      probe.drawImage(image, 0, 0, 8, 8);
+      const px = probe.getImageData(0, 0, 8, 8).data;
+      for (let i = 3; i < px.length; i += 4) if (px[i]) return false;
+      return true;
+    };
+    try { return Object.values(map.img).some(blank) ? unpack(map) : null; } catch { return null; }
   }
 
   // Les illustrations des lieux loin d'ici (ni ce lieu ni ses voisins) rendent leur mémoire : une grande
@@ -102,6 +220,7 @@
   let kept = new Set();
   function keepArt(ids) {
     if (ids) kept = new Set(ids);
+    for (const it of overlays) it.rest();
     for (const map of Object.values(WorldMaps)) {
       // Seulement les images arrivées : une image en route remplirait l'ancien map.img.
       if (!map?.artLoaded || kept.has(map.id)) continue;
@@ -142,6 +261,11 @@
   hidden("imageContain", imageContain);
   hidden("loadArt", loadArt);
   hidden("keepArt", keepArt);
+  hidden("arrived", arrived);
+  hidden("light", light);
+  hidden("overlay", overlay);
+  hidden("inView", inView);
+  hidden("missingArt", missingArt);
   // Les répliques de Noël des PNJ : noel(base, hiver) garde la liste de base, et lit hiver à sa place pendant Noël
   // (fete.js), relu à chaque lecture : le changement de saison se fait tout seul. Pour un objet de listes ({ id: [...] }),
   // chaque liste donnée dans hiver est remplacée de la même façon. Les deux listes n'ont pas besoin de la même longueur.

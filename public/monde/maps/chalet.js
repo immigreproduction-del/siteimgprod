@@ -3398,9 +3398,9 @@
     // Les deux images ensemble : la salle et ses meubles de devant changent d'un coup.
     const load = (src) => new Promise((resolve, reject) => {
       const next = new Image();
-      next.onload = () => resolve(next);
+      Maps.arrived(next, resolve);
       next.onerror = reject;
-      next.src = src;
+      next.src = Maps.light(src);
     });
     const k = want ? 1 : 0;
     Promise.all([load(SRC.salle[k]), load(SRC.devant[k])]).then(([salle, devant]) => {
@@ -3505,36 +3505,22 @@
   // La nuit, les ampoules du dessin reviennent par-dessus la pénombre : un calque fait à l'avance (lumieres-noel.webp,
   // la salle de Noël où l'on n'a gardé que chaque ampoule, dans un disque fondu, sans le bois ni la neige autour),
   // posé d'un bloc ; puis le halo de chaque ampoule, qui scintille (pieces vides : fairyFront ne fait que les halos).
-  const LIGHTS_SRC = "/assets/monde/chalet/lumieres-noel.webp?v=2";
+  const LIGHTS = Maps.overlay("/assets/monde/chalet/lumieres-noel.webp?v=2", [0.0003, 0.0000, 1.0000, 0.8530]);
   // L'étoile du sapin : redessinée nette dans salle-noel.webp, allumée dans lumieres-noel.webp ; son halo suit ses
   // branches (etoile-halo-noel.webp, en « lighter »), ce n'est plus une boule de lumière.
-  const STAR_HALO_SRC = "/assets/monde/chalet/etoile-halo-noel.webp?v=1";
-  let starHalo = null;
-  let lightsImage = null;
+  const STAR_HALO = Maps.overlay("/assets/monde/chalet/etoile-halo-noel.webp?v=1", [0.5240, 0.4475, 0.5895, 0.5637]);
   const NO_PIECES = [];
-  function litLayer() {
-    if (!lightsImage) {
-      lightsImage = new Image();
-      lightsImage.src = LIGHTS_SRC;
-    }
-    return lightsImage.complete && lightsImage.naturalWidth ? lightsImage : null;
-  }
   function fairyLights(c, n) {
     if (!fairy?.anim || n < 0.02) return;
     const alpha = Math.min(1, n * 1.3);
-    const layer = litLayer();
-    if (layer) {
+    if (LIGHTS.ready) {
       c.save();
       c.globalAlpha = alpha;
-      c.drawImage(layer, 0, 0, 2000, (2000 * layer.naturalHeight) / layer.naturalWidth);
-      if (!starHalo) {
-        starHalo = new Image();
-        starHalo.src = STAR_HALO_SRC;
-      }
-      if (starHalo.complete && starHalo.naturalWidth) {
+      LIGHTS.draw(c, 0, 0, 2000, (2000 * 1884) / 3340);
+      if (STAR_HALO.ready) {
         c.globalCompositeOperation = "lighter";
         c.globalAlpha = alpha * (0.8 + 0.2 * Math.sin(performance.now() / 770));
-        c.drawImage(starHalo, 0, 0, 2000, (2000 * starHalo.naturalHeight) / starHalo.naturalWidth);
+        STAR_HALO.draw(c, 0, 0, 2000, (2000 * 1884) / 3340);
       }
       c.restore();
     }

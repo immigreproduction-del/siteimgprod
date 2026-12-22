@@ -1258,7 +1258,7 @@
     lights: ["/assets/monde/pistes/lumieres.webp?v=2", "/assets/monde/pistes/lumieres-noel.webp?v=2"],
   };
   const LAYERS = Object.keys(SRC);
-  const GARLAND_SRC = "/assets/monde/pistes/guirlandes-noel.webp?v=1";
+  const GARLAND = Maps.overlay("/assets/monde/pistes/guirlandes-noel.webp?v=1", [0.0712, 0.4065, 0.7566, 0.8363]);
   const wantNoel = () => window.WorldFete?.season?.() === "noel";
   const isNoelImage = (image) => /-noel/.test(image?.src || "");
   let swapping = false;
@@ -1270,9 +1270,9 @@
     swapping = true;
     const load = (src) => new Promise((resolve, reject) => {
       const next = new Image();
-      next.onload = () => resolve(next);
+      Maps.arrived(next, resolve);
       next.onerror = reject;
-      next.src = src;
+      next.src = Maps.light(src);
     });
     const k = want ? 1 : 0;
     Promise.all(LAYERS.map((key) => load(SRC[key][k]))).then((images) => {
@@ -1287,17 +1287,12 @@
       swapFailed = performance.now();
     });
   }
-  let garlandImage = null;
   function garlandLights(ctx, t, night) {
     if (night < 0.02 || !isNoelImage(img().decor)) return;
-    if (!garlandImage) {
-      garlandImage = new Image();
-      garlandImage.src = GARLAND_SRC;
-    }
-    if (!garlandImage.complete || !garlandImage.naturalWidth) return;
+    if (!GARLAND.ready) return;
     ctx.save();
     ctx.globalAlpha = Math.min(1, night * 1.3) * (0.9 + 0.1 * Math.sin(t * 1.7));
-    ctx.drawImage(garlandImage, 0, 0, W, H);
+    GARLAND.draw(ctx, 0, 0, W, H);
     ctx.restore();
   }
 

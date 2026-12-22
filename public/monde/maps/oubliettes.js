@@ -172,7 +172,7 @@
       for (const [key, file] of Object.entries(FACE_FILES)) {
         const image = new Image();
         image.decoding = "async";
-        image.onload = () => { FACES[key] = image; };
+        Maps.arrived(image, () => { FACES[key] = image; });
         image.src = `/assets/emotes/kafkalino/kafkal${file}`;
       }
     }

@@ -382,8 +382,9 @@
     const painted = !map.art || Boolean(map.artLoaded);
     releaseLayers();
     if (Mobile.phone && Allure.arrive(performance.now())) { world.dpr = 0; resize(); }
+    world.artWait = painted ? 0 : performance.now() + 1200;
     if (painted) { if (!world.layers) buildLayers(); }
-    else setTimeout(() => { if (world.map === map && !world.layers) buildLayers(); }, 1200);
+    else setTimeout(() => { if (world.map === map && !world.layers) buildLayers(); }, 1250);
     // On repeint dès que l'image est là, puis on prépare les lieux voisins.
     Maps.keepArt?.([mapId, ...(map.exits || []).map((exit) => exit.to)]);
     checkVersion();
@@ -2456,14 +2457,21 @@
     Object.assign(pad.style, { left: `${rect.left + 10}px`, width: `${rect.width - 20}px`, top: `${rect.bottom - pad.offsetHeight - 10}px` });
   }
 
-  function buildLayers() {
+  function buildLayers(again = false) {
     if (!world.map) return;
+    // L'illustration arrive (connect) : on peindra quand elle est là, pas avant (resize passe ici dès le départ).
+    if (world.map.art && !world.map.artLoaded && performance.now() < world.artWait) return releaseLayers();
+    // Safari a jeté l'illustration décompressée : on garde le décor déjà peint le temps qu'elle revienne.
+    const { map } = world;
+    const missing = again ? null : Maps.missingArt(map);
+    if (missing) { missing.then(() => { if (world.map === map) buildLayers(true); }); return; }
     const ratio = world.scale * world.dpr;
     // Safari (iPhone) a un budget de mémoire pour toutes les toiles : on rend tout de suite celle des anciens
     // calques au lieu d'attendre le ménage du navigateur, sinon les nouveaux restent vides (le décor manquait).
     releaseLayers();
     const layer = (paint) => {
-      if (!paint) return null;
+      // paintSky() {} : rien à peindre (le ciel vient de sky.js), pas de calque vide à garder ni à recopier à chaque image.
+      if (!paint || /\{\s*\}$/.test(paint.toString())) return null;
       const surface = document.createElement("canvas");
       surface.width = Math.round(W * ratio);
       surface.height = Math.round(H * ratio);
@@ -2485,7 +2493,8 @@
   // Un calque (toile toute prête) ou, faute de place, sa peinture refaite sur la toile.
   function paintLayer(layer, target = ctx) {
     if (!layer) return;
-    if (layer.getContext) { target.drawImage(layer, 0, 0); return; }
+    // Étiré : la toile vient de changer de taille et le décor sera repeint dans un instant (buildLayers).
+    if (layer.getContext) { target.drawImage(layer, 0, 0, canvas.width, canvas.height); return; }
     const ratio = world.scale * world.dpr;
     target.save();
     target.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -2495,21 +2504,54 @@
 
   // Calques de travail de la taille de la toile, vidés à chaque fois qu'on les reprend.
   const spares = {};
-  function spare(name) {
+  // area : ne servir que de ce rectangle (pixels de la toile) ; le reste n'est ni vidé ni peint. À rendre avec restore().
+  function spare(name, area) {
     const layer = spares[name] || (spares[name] = document.createElement("canvas").getContext("2d"));
     const surface = layer.canvas;
     if (surface.width !== canvas.width || surface.height !== canvas.height) {
       surface.width = canvas.width;
       surface.height = canvas.height;
     } else {
+      const old = layer.area;
       layer.setTransform(1, 0, 0, 1, 0, 0);
-      layer.clearRect(0, 0, surface.width, surface.height);
+      if (old) layer.clearRect(old.x, old.y, old.w, old.h);
+      else layer.clearRect(0, 0, surface.width, surface.height);
     }
     layer.globalCompositeOperation = "source-over";
     layer.globalAlpha = 1;
+    layer.area = area;
+    layer.save();
+    layer.beginPath();
+    layer.rect(area.x, area.y, area.w, area.h);
+    layer.clip();
     window.kafView?.layers.add(surface);
     return layer;
   }
+
+  // Où sont les personnages, en pixels de la toile : le soir, les calques qui les gardent devant les lumières n'ont pas à couvrir
+  // tout l'écran. Large autour de chacun (chapeau, objets tenus, soucoupe, cœurs, effets des fêtes).
+  function peopleArea(crowd, ratio) {
+    const view = window.kafView;
+    const [left, right] = view ? [view.x0, view.x1] : [0, canvas.width];
+    const map = world.map;
+    // Une carte qui peint elle-même dans ce calque (meubles, passagers) : toute la partie visible.
+    if (map.drawsPeople || map.afterPerson || map.lightPerson) return { x: left, y: 0, w: right - left, h: canvas.height };
+    let [x1, y1, x2, y2] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { body, offsetX = 0, offsetY = 0 } of crowd) {
+      const x = body.x + offsetX;
+      const y = body.y + offsetY;
+      if ((x + 220) * ratio < left || (x - 220) * ratio > right) continue;
+      x1 = Math.min(x1, x - 220);
+      x2 = Math.max(x2, x + 220);
+      y1 = Math.min(y1, y - 320);
+      y2 = Math.max(y2, y + 160);
+    }
+    const x = Math.max(left, Math.floor(x1 * ratio));
+    const y = Math.max(0, Math.floor(y1 * ratio));
+    // Personne en vue : un pixel, pour que les calques restent simples à traiter.
+    return { x: Number.isFinite(x) ? x : left, y: Number.isFinite(y) ? y : 0, w: Math.max(1, Math.min(right, Math.ceil(x2 * ratio)) - x) || 1, h: Math.max(1, Math.min(canvas.height, Math.ceil(y2 * ratio)) - y) || 1 };
+  }
+  const copyArea = (target, surface, { x, y, w, h }) => target.drawImage(surface, x, y, w, h, x, y, w, h);
 
   function draw(now, alpha) {
     const strip = visibleStrip();
@@ -2531,7 +2573,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // Le ciel est peint à la fin, par-dessous le décor (WorldSky.backdrop) : on part d'une toile vide.
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (world.layers?.sky) {
+    if (world.layers && world.map.paintSky) {
       paintLayer(world.layers.sky);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       world.map.animateSky?.(ctx, clock());
@@ -2557,7 +2599,8 @@
     // persos passeraient dessous et auraient l'air transparents devant. Le soir, on les dessine donc
     // sur un calque à part, qui sert ensuite à les remettre par-dessus les lumières.
     const lit = Boolean(Sky && !world.map.indoor && (world.map.animateLight || Fete?.on() || Noel?.on()) && Sky.state().light < 0.8);
-    const peopleCtx = lit ? spare("people") : ctx;
+    const area = lit ? peopleArea(crowd, ratio) : null;
+    const peopleCtx = lit ? spare("people", area) : ctx;
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
     // Les personnages, du fond vers l'avant (les plus bas devant).
@@ -2597,7 +2640,7 @@
     }
     if (lit) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(peopleCtx.canvas, 0, 0);
+      copyArea(ctx, peopleCtx.canvas, area);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     }
     // Ce qui passe devant les personnages et bouge (surface de l'eau, feuillage…).
@@ -2621,16 +2664,17 @@
         peopleCtx.globalCompositeOperation = "source-over";
       }
     }
+    if (lit) peopleCtx.restore();
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     // Heure réelle : voile du soir et de la nuit sur le décor, puis le ciel derrière tout (pas en intérieur).
     if (Sky && !world.map.indoor) {
       const own = world.map.ownNight;
       Sky.veil(ctx, typeof own === "function" ? own() : own);
       // Les persos tels qu'ils sont sous le voile, avant les lumières.
-      const shade = lit ? spare("shade") : null;
+      const shade = lit ? spare("shade", area) : null;
       if (shade) {
         shade.setTransform(1, 0, 0, 1, 0, 0);
-        shade.drawImage(canvas, 0, 0);
+        copyArea(shade, canvas, area);
       }
       // Lumières de la carte (lampadaires…), peintes après le voile pour briller dans la nuit.
       world.map.animateLight?.(ctx, clock(), Sky.state());
@@ -2638,14 +2682,15 @@
       Noel?.light(ctx, clock(), now, world.map, Sky.state());
       if (shade) {
         shade.globalCompositeOperation = "destination-in";
-        shade.drawImage(peopleCtx.canvas, 0, 0);
+        copyArea(shade, peopleCtx.canvas, area);
         shade.globalCompositeOperation = "source-over";
+        shade.restore();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(shade.canvas, 0, 0);
+        copyArea(ctx, shade.canvas, area);
         // Un peu de leur vraie couleur par-dessus : la lumière de la carte ne les éclaire plus, ils
         // resteraient plus sombres que le décor autour.
         ctx.globalAlpha = 0.35 * Math.min(1, (0.8 - Sky.state().light) / 0.5);
-        ctx.drawImage(peopleCtx.canvas, 0, 0);
+        copyArea(ctx, peopleCtx.canvas, area);
         ctx.globalAlpha = 1;
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       }

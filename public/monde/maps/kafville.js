@@ -3789,18 +3789,18 @@
     if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
     swapping = true;
     const next = new Image();
-    next.onload = () => {
+    Maps.arrived(next, () => {
       swapping = false;
       const map = Maps.kafville;
       if (!map.img || wantNoel() !== want) return;
       map.img.place = next;
       window.dispatchEvent(new Event("monde:repaint"));
-    };
+    });
     next.onerror = () => {
       swapping = false;
       swapFailed = performance.now();
     };
-    next.src = want ? NOEL_SRC : PLACE_SRC;
+    next.src = Maps.light(want ? NOEL_SRC : PLACE_SRC);
   }
 
   // Le soir, les ampoules dessinées s'allument : celles du grand sapin, du petit sapin, de la guirlande tendue
@@ -3815,23 +3815,20 @@
   const LIT_NOT_PINK = (r, g, b) => LIT(r, g, b) && !(r > 200 && b > 90 && g < 175);
   // Les deux étoiles (le grand sapin, le petit) : allumées sur leur forme exacte (etoiles-noel.webp), et un halo
   // qui suit leurs branches (etoiles-halo-noel.webp, en « lighter ») ; les ampoules ne les prennent plus.
-  const STAR_SRC = ["/assets/monde/kafville/etoiles-noel.webp?v=1", "/assets/monde/kafville/etoiles-halo-noel.webp?v=1"];
-  let starImages = null;
+  const STARS = [
+    Maps.overlay("/assets/monde/kafville/etoiles-noel.webp?v=1", [0.3221, 0.0845, 0.5487, 0.4086]),
+    Maps.overlay("/assets/monde/kafville/etoiles-halo-noel.webp?v=1", [0.2934, 0.0000, 0.5912, 0.4617]),
+  ];
   function stars(c, t, on) {
     if (on < 0.02) return;
-    starImages ||= STAR_SRC.map((src) => {
-      const image = new Image();
-      image.src = src;
-      return image;
-    });
-    if (!starImages.every((image) => image.complete && image.naturalWidth)) return;
-    const [lit, halo] = starImages;
+    if (!STARS.map((image) => image.ready).every(Boolean)) return;
+    const [lit, halo] = STARS;
     c.save();
     c.globalAlpha = on;
-    c.drawImage(lit, 0, 0, 1672, 941);
+    lit.draw(c, 0, 0, 1672, 941);
     c.globalCompositeOperation = "lighter";
     c.globalAlpha = on * (0.8 + 0.2 * Math.sin(t * 1.3));
-    c.drawImage(halo, 0, 0, 1672, 941);
+    halo.draw(c, 0, 0, 1672, 941);
     c.restore();
   }
   // La couleur d'une ampoule ramenée à quelques teintes (un halo peint par teinte, voir glow).

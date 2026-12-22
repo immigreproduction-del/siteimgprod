@@ -106,7 +106,7 @@
   for (const [key, file] of Object.entries(POSE_FILES)) {
     const image = new Image();
     image.decoding = "async";
-    image.onload = () => { POSES[key] = image; };
+    Maps.arrived(image, () => { POSES[key] = image; });
     image.src = `/assets/games/kafmillion-media/presenter/${file}.png`;
   }
 

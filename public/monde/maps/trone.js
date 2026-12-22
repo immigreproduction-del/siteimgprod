@@ -249,7 +249,7 @@
       for (const [key, file] of Object.entries(FACE_FILES)) {
         const image = new Image();
         image.decoding = "async";
-        image.onload = () => { FACES[key] = image; };
+        Maps.arrived(image, () => { FACES[key] = image; });
         image.src = `/assets/emotes/kafkalino/kafkal${file}`;
       }
     }
@@ -265,7 +265,7 @@
       for (const key of ["ancetre1", "ancetre2"]) {
         const image = new Image();
         image.decoding = "async";
-        image.onload = () => { PHOTOS[key] = image; };
+        Maps.arrived(image, () => { PHOTOS[key] = image; });
         image.src = `/assets/monde/trone/${key}.webp?v=2`;
       }
     }

@@ -2476,18 +2476,18 @@
     if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
     swapping = true;
     const next = new Image();
-    next.onload = () => {
+    Maps.arrived(next, () => {
       swapping = false;
       const map = Maps.toits;
       if (!map.img || wantNoel() !== want) return;
       map.img.place = next;
       window.dispatchEvent(new Event("monde:repaint"));
-    };
+    });
     next.onerror = () => {
       swapping = false;
       swapFailed = performance.now();
     };
-    next.src = want ? NOEL_SRC : PLACE_SRC;
+    next.src = Maps.light(want ? NOEL_SRC : PLACE_SRC);
   }
 
   // La nuit, les ampoules blanc chaud des guirlandes : leurs pixels, repris de l'image, repeints par-dessus le noir,
@@ -2540,27 +2540,18 @@
   // En coordonnées de l'image (dans onImage).
   // Les ampoules allumées viennent d'un calque préparé à part (lumieres-noel.webp : chaque ampoule du dessin, réverbère
   // compris, détourée en disque doux) ; par-dessus, le petit halo qui scintille sur chacune.
-  const LIGHTS_SRC = "/assets/monde/toits/lumieres-noel.webp?v=2";
-  let lightsImage = null;
+  const LIGHTS = Maps.overlay("/assets/monde/toits/lumieres-noel.webp?v=2", [0.0455, 0.2949, 0.9058, 0.8799]);
   const NO_PIECES = [];
-  function litLayer() {
-    if (!lightsImage) {
-      lightsImage = new Image();
-      lightsImage.src = LIGHTS_SRC;
-    }
-    return lightsImage.complete && lightsImage.naturalWidth ? lightsImage : null;
-  }
   function fairyLights(c, t, on) {
     const image = place();
     if (!image || on < 0.02) return;
     fairy ||= buildFairy(image);
     fairy.anim ||= window.NoelDeco?.fairyBulbs(fairy.spots, 8, 1672);
     const alpha = Math.min(1, on * 1.3);
-    const layer = litLayer();
-    if (layer) {
+    if (LIGHTS.ready) {
       c.save();
       c.globalAlpha = alpha;
-      c.drawImage(layer, 0, 0, 1672, (1672 * layer.naturalHeight) / layer.naturalWidth);
+      LIGHTS.draw(c, 0, 0, 1672, (1672 * 1882) / 3344);
       c.restore();
     }
     if (fairy.anim) window.NoelDeco?.fairyFront(c, fairy.anim, NO_PIECES, alpha, on);

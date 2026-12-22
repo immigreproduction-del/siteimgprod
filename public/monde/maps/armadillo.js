@@ -1720,7 +1720,7 @@
   SKY_POSES.forEach((file, index) => {
     const image = new Image();
     image.decoding = "async";
-    image.onload = () => {
+    Maps.arrived(image, () => {
       // Réduite à 160 px de haut, un peu floue (une ombre portée sur un rideau), une fois pour toutes.
       const h = 160;
       const w = Math.round((image.width / image.height) * h);
@@ -1736,7 +1736,7 @@
       c.fillStyle = "#341608";
       c.fillRect(0, 0, canvas.width, canvas.height);
       shadows[index] = canvas;
-    };
+    });
     image.src = `/assets/games/kafmillion-media/presenter/${file}.png`;
   });
   // Un passage toutes les 23 s : il arrive de la gauche, s'arrête au milieu de la fenêtre (une pose par passage),

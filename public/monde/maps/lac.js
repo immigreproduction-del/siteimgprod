@@ -2716,7 +2716,11 @@
     strips.set(key, canvas);
     return canvas;
   }
+  let auroraAt = -Infinity;
   function renderAurora(t, on) {
+    // Elle ondule lentement : sur téléphone, 20 fois par seconde suffisent (près de 600 dessins à chaque fois).
+    if (window.MondeMobile?.phone && t >= auroraAt && t - auroraAt < 0.048) return;
+    auroraAt = t;
     if (!auroraCanvas) {
       auroraCanvas = document.createElement("canvas");
       auroraCanvas.width = W / AURORA_K;
@@ -2770,15 +2774,16 @@
       wash.canvas.height = height;
     }
     const m = ctx.getTransform();
-    wash.setTransform(1, 0, 0, 1, 0, 0);
-    wash.globalCompositeOperation = "copy";
-    wash.setTransform(m);
-    wash.imageSmoothingEnabled = true;
-    wash.imageSmoothingQuality = "high";
-    wash.drawImage(washSmall.canvas, 0, 0, W, H);
-    wash.setTransform(1, 0, 0, 1, 0, 0);
-    wash.globalCompositeOperation = "destination-in";
-    wash.drawImage(ctx.canvas, 0, 0);
+    Maps.inView(wash, () => {
+      wash.globalCompositeOperation = "copy";
+      wash.setTransform(m);
+      wash.imageSmoothingEnabled = true;
+      wash.imageSmoothingQuality = "high";
+      wash.drawImage(washSmall.canvas, 0, 0, W, H);
+      wash.setTransform(1, 0, 0, 1, 0, 0);
+      wash.globalCompositeOperation = "destination-in";
+      wash.drawImage(ctx.canvas, 0, 0);
+    });
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "lighter";
@@ -2858,10 +2863,12 @@
       nightLayer.height = height;
     }
     const n = nightLayer.getContext("2d");
-    n.globalCompositeOperation = "copy";
-    n.drawImage(map, 0, 0, width, height);
-    n.globalCompositeOperation = "destination-in";
-    n.drawImage(ctx.canvas, 0, 0);
+    Maps.inView(n, () => {
+      n.globalCompositeOperation = "copy";
+      n.drawImage(map, 0, 0, width, height);
+      n.globalCompositeOperation = "destination-in";
+      n.drawImage(ctx.canvas, 0, 0);
+    });
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "multiply";

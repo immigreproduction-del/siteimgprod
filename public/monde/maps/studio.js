@@ -2010,18 +2010,18 @@
     if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
     swapping = true;
     const next = new Image();
-    next.onload = () => {
+    Maps.arrived(next, () => {
       swapping = false;
       const map = Maps.studio;
       if (!map.img || wantNoel() !== want) return;
       map.img.salle = next;
       window.dispatchEvent(new Event("monde:repaint"));
-    };
+    });
     next.onerror = () => {
       swapping = false;
       swapFailed = performance.now();
     };
-    next.src = want ? NOEL_SRC : SALLE_SRC;
+    next.src = Maps.light(want ? NOEL_SRC : SALLE_SRC);
   }
 
   // Les ampoules des guirlandes : un petit halo qui scintille sur chacune, et passé minuit, leurs pixels repris de

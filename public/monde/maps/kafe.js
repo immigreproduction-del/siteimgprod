@@ -3772,18 +3772,18 @@
     if (!image || isNoelImage(image) === want || swapping || performance.now() - swapFailed < 60000) return;
     swapping = true;
     const next = new Image();
-    next.onload = () => {
+    Maps.arrived(next, () => {
       swapping = false;
       const map = Maps.kafe;
       if (!map.img || wantNoel() !== want) return;
       map.img.salle = next;
       window.dispatchEvent(new Event("monde:repaint"));
-    };
+    });
     next.onerror = () => {
       swapping = false;
       swapFailed = performance.now();
     };
-    next.src = want ? NOEL_SRC : SALLE_SRC;
+    next.src = Maps.light(want ? NOEL_SRC : SALLE_SRC);
   }
 
   // La nuit, les guirlandes dessinées (petites ampoules blanc chaud) et le sapin percent le noir : leurs pixels
@@ -3833,26 +3833,17 @@
   // À minuit, les ampoules du dessin reviennent par-dessus la nuit : un calque fait à l'avance (lumieres-noel.webp, la
   // salle de Noël où l'on n'a gardé que chaque ampoule des guirlandes, de l'enseigne et du sapin, dans un disque fondu,
   // sans le feuillage ni le mur autour), posé d'un bloc ; puis le halo de chaque ampoule, qui scintille.
-  const LIGHTS_SRC = "/assets/monde/kafe/lumieres-noel.webp?v=1";
+  const LIGHTS = Maps.overlay("/assets/monde/kafe/lumieres-noel.webp?v=1", [0.0000, 0.0016, 1.0000, 0.7689]);
   const NO_PIECES = [];
-  let lightsImage = null;
-  function litLayer() {
-    if (!lightsImage) {
-      lightsImage = new Image();
-      lightsImage.src = LIGHTS_SRC;
-    }
-    return lightsImage.complete && lightsImage.naturalWidth ? lightsImage : null;
-  }
   function fairyLights(c, t, dark) {
     const image = salle();
     if (!image) return;
     fairy ||= buildFairy(image);
     const alpha = Math.min(1, dark * 1.3);
-    const layer = litLayer();
-    if (layer) {
+    if (LIGHTS.ready) {
       c.save();
       c.globalAlpha = alpha;
-      c.drawImage(layer, 0, 0, 1672, (1672 * layer.naturalHeight) / layer.naturalWidth);
+      LIGHTS.draw(c, 0, 0, 1672, (1672 * 1882) / 3344);
       c.restore();
     }
     c.save();
