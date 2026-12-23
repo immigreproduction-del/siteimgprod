@@ -177,7 +177,9 @@
     }
     c.drawImage(layer.canvas, x - layer.pad, y - layer.pad, w + layer.pad * 2, h + layer.pad * 2);
   }
-  const fontReady = () => document.fonts?.check?.(`800 15px ${SIGN}`) !== false;
+  // Une fois chargée, elle le reste : on ne redemande plus.
+  let fontSeen = false;
+  const fontReady = () => fontSeen || (fontSeen = document.fonts?.check?.(`800 15px ${SIGN}`) !== false);
 
   function heart(c, x, y, s) {
     c.beginPath();
@@ -640,17 +642,22 @@
     c.translate(spot.x, spot.y);
     c.rotate(spot.tilt);
     c.scale(pop * spot.k, pop * spot.k);
-    if (!night) {
-      paint(c, hand(box(0), { seed: sign.x, amp: 0.5, round: 5 }), { fill: sign.frame, dark: "rgba(0,0,0,.28)", light: "rgba(255,255,255,.2)", shadow: [2, 3], line: 2.8 });
-      paint(c, hand(box(8), { seed: sign.x + 1, amp: 0.3, round: 2 }), { fill: sign.panel, line: 1.8, heavy: false });
-      for (const [x, y] of box(4)) {
-        c.beginPath();
-        c.arc(x, y, 1.6, 0, TAU);
-        c.fillStyle = INK;
-        c.fill();
+    // Le panneau ne change jamais : peint une fois (de jour, de nuit), puis recopié. Deux par image, deux fois le soir.
+    const board = (c) => {
+      if (!night) {
+        paint(c, hand(box(0), { seed: sign.x, amp: 0.5, round: 5 }), { fill: sign.frame, dark: "rgba(0,0,0,.28)", light: "rgba(255,255,255,.2)", shadow: [2, 3], line: 2.8 });
+        paint(c, hand(box(8), { seed: sign.x + 1, amp: 0.3, round: 2 }), { fill: sign.panel, line: 1.8, heavy: false });
+        for (const [x, y] of box(4)) {
+          c.beginPath();
+          c.arc(x, y, 1.6, 0, TAU);
+          c.fillStyle = INK;
+          c.fill();
+        }
       }
-    }
-    if (IMG[sign.key]) Maps.imageContain(c, IMG[sign.key], -w / 2 + 9, -h / 2 + 9, w - 18, h - 18);
+      if (IMG[sign.key]) Maps.imageContain(c, IMG[sign.key], -w / 2 + 9, -h / 2 + 9, w - 18, h - 18);
+    };
+    if (IMG[sign.key]) baked(c, `vote-${sign.key}-${sign.x}-${night}`, [-w / 2, -h / 2, w, h], board);
+    else board(c);
     c.restore();
   }
   // La plaque du flanc (le bois et le titre ; la jauge, elle, bouge : voir voteGauge).
@@ -1746,30 +1753,35 @@
     c.save();
     c.translate(x, y);
     c.rotate(angle);
-    WHEEL_SLOTS.forEach(([label, color], i) => {
+    // Les cases et leurs mots : peints une fois, la roue tourne en bloc.
+    const disc = (c) => {
+      WHEEL_SLOTS.forEach(([label, color], i) => {
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.arc(0, 0, r, i * slice, (i + 1) * slice);
+        c.closePath();
+        c.fillStyle = color;
+        c.fill();
+        c.lineWidth = 2;
+        c.strokeStyle = INK;
+        c.stroke();
+        c.save();
+        c.rotate((i + 0.5) * slice);
+        c.font = `800 ${label.length > 5 ? 7.5 : 9}px ${SIGN}`;
+        c.textAlign = "right";
+        c.textBaseline = "middle";
+        c.fillStyle = INK;
+        c.fillText(label, r - 4, 0);
+        c.restore();
+      });
       c.beginPath();
-      c.moveTo(0, 0);
-      c.arc(0, 0, r, i * slice, (i + 1) * slice);
-      c.closePath();
-      c.fillStyle = color;
-      c.fill();
-      c.lineWidth = 2;
+      c.arc(0, 0, r, 0, TAU);
+      c.lineWidth = 3;
       c.strokeStyle = INK;
       c.stroke();
-      c.save();
-      c.rotate((i + 0.5) * slice);
-      c.font = `800 ${label.length > 5 ? 7.5 : 9}px ${SIGN}`;
-      c.textAlign = "right";
-      c.textBaseline = "middle";
-      c.fillStyle = INK;
-      c.fillText(label, r - 4, 0);
-      c.restore();
-    });
-    c.beginPath();
-    c.arc(0, 0, r, 0, TAU);
-    c.lineWidth = 3;
-    c.strokeStyle = INK;
-    c.stroke();
+    };
+    if (fontReady()) baked(c, `roue-${r}`, [-r, -r, r * 2, r * 2], disc);
+    else disc(c);
     c.restore();
     paint(c, circlesPath([[x, y, 7.5]]), { fill: "#ffd23e", dark: "rgba(150, 90, 0, .5)", light: "rgba(255, 250, 200, .85)", shine: [2, 2], line: 2.2, heavy: false });
     // Le curseur rose en haut (il tressaute quand les cases défilent), posé sur celui de l'image.

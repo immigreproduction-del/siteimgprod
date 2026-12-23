@@ -4,7 +4,7 @@
      côtés, la manette dans les coins bas, le tchat qui s'ouvre en haut.
    Les panneaux deviennent des feuilles : elles montent du bas (debout) ou glissent de la droite (couché). */
 
-.mhud-top, .mtabs, .mmenu, .mhud-backdrop { display: none; }
+.mhud-top, .mtabs, .mmenu, .mhud-backdrop, .m-ambiance, .m-side-head { display: none; }
 
 html.is-phone {
   --m-tabs: 58px;
@@ -23,11 +23,16 @@ html.is-phone body { overscroll-behavior: none; touch-action: manipulation; }
 html.is-phone :is(.monde-stage, .mhud-top, .mtabs, .mmenu-grid, .monde-action) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* 16 px au moins : l'iPhone zoome sur un champ écrit plus petit (recherche d'amis, message privé…). */
 html.is-phone :is(input, textarea, select) { font-size: max(16px, 1em); }
-html.is-phone .monde { display: grid; gap: 0; height: 100vh; height: 100dvh; padding: 0; background: var(--bg); }
+html.is-phone .monde { display: grid; gap: 0; height: 100vh; height: 100dvh; padding: 0; background: none; }
 html.is-phone .monde-top { display: none; }
 html.is-phone .monde-bottom { display: contents; }
 html.is-phone .monde-stage canvas#mondeCanvas { border-radius: 0; box-shadow: none; }
 html.is-phone #mondeBagOpen { display: none; }
+
+/* L'ambiance du lieu (mobile.js) : quelques points de la scène, étirés derrière l'interface. Aucun flou à calculer. */
+html.is-phone body { background: none; }
+html.is-phone .m-ambiance { position: fixed; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; opacity: .4; pointer-events: none; }
+html.is-phone.is-land .m-ambiance { opacity: .62; }
 
 /* ---------- En-tête : le logo (quitter), le lieu, faim et soif, mon niveau ---------- */
 html.is-phone .mhud-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -57,12 +62,16 @@ html.is-phone .mtab-badge { position: absolute; top: 4px; left: calc(50% + 6px);
 /* ---------- Manette ---------- */
 html.is-phone .monde-move { display: flex; align-items: center; justify-content: space-between; gap: 10px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html.is-phone .monde.en-3d .monde-move { display: none; }
-html.is-phone .monde-move-side { display: flex; gap: 8px; }
-html.is-phone .monde-move button { display: grid; width: 64px; height: 60px; padding: 0; place-items: center; border: 1px solid var(--line-strong); border-radius: 18px; background: linear-gradient(180deg, #2a1f40, #1c1430); color: var(--text); font-size: 15px; font-weight: 900; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); touch-action: none; transition: transform .06s, background .1s, border-color .1s, box-shadow .06s; }
-html.is-phone .monde-move button svg { width: 26px; height: 26px; }
-html.is-phone .monde-move .monde-move-jump { width: 96px; border-color: rgba(255, 210, 62, .55); background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; font: 700 17px var(--sign); letter-spacing: .06em; text-transform: uppercase; }
-html.is-phone .monde-move button.is-held { border-color: var(--gold); background: #46327a; color: var(--gold); box-shadow: 0 1px 0 rgba(0, 0, 0, .35); transform: translateY(3px); }
-html.is-phone .monde-move .monde-move-jump.is-held { background: linear-gradient(180deg, #ffd23e, #e89c00); color: #2a1900; }
+/* Deux bascules (← →, ↑ ↓) d'un seul tenant : le pouce glisse d'un côté à l'autre sans se lever (app.js). */
+html.is-phone .monde-move-side { display: flex; gap: 10px; }
+html.is-phone .monde-move button { position: relative; display: grid; width: 64px; height: 60px; padding: 0; place-items: center; border: 1px solid rgba(255, 255, 255, .13); border-radius: 0; background: linear-gradient(180deg, rgba(74, 56, 112, .72), rgba(38, 27, 64, .78)); color: var(--text); font-size: 15px; font-weight: 900; touch-action: none; transition: background .08s, color .08s; }
+html.is-phone .monde-move button svg { width: 28px; height: 28px; transition: scale .08s; }
+html.is-phone .monde-move :is([data-key="left"], [data-key="down"]) { margin-right: -10px; border-right-color: rgba(255, 255, 255, .06); border-radius: 24px 0 0 24px; }
+html.is-phone .monde-move :is([data-key="right"], [data-key="up"]) { border-left: 0; border-radius: 0 24px 24px 0; }
+html.is-phone .monde-move button.is-held { background: linear-gradient(180deg, rgba(128, 92, 214, .95), rgba(88, 60, 160, .95)); color: var(--gold); }
+html.is-phone .monde-move button.is-held svg { scale: .86; }
+html.is-phone .monde-move .monde-move-jump { width: 96px; border: 0; border-radius: 26px; background: linear-gradient(180deg, #ffe58a, var(--gold-2)); color: #2a1900; font: 700 17px var(--sign); letter-spacing: .06em; text-transform: uppercase; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 4px 0 #b97c08; transition: transform .06s, box-shadow .06s; }
+html.is-phone .monde-move .monde-move-jump.is-held { background: linear-gradient(180deg, #ffd23e, #f0a50c); color: #2a1900; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 1px 0 #b97c08; transform: translateY(3px); }
 
 /* ---------- Le tchat ---------- */
 html.is-phone .monde-chat { height: 46px; padding: 4px; }
@@ -75,7 +84,6 @@ html.is-phone .monde-history { animation: none; }
 /* ---------- Danse, smileys, gestes, sons : une feuille ---------- */
 html.is-phone .monde-side { display: none; }
 html.is-phone .monde.m-emotes .monde-side { position: fixed; z-index: 50; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px; height: auto; padding: 18px 16px calc(18px + var(--m-safe-b)); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line-strong); background: #181127; box-shadow: 0 -20px 60px rgba(0, 0, 0, .6); }
-html.is-phone .monde.m-emotes .monde-side::before { width: 100%; color: var(--gold); font: 700 20px var(--sign); letter-spacing: .05em; content: "Émotes"; }
 html.is-phone .monde-side > #mondeEmotesOpen, html.is-phone .monde-side > .monde-gestes-open, html.is-phone .monde-side > .monde-statut-open { display: none; }
 html.is-phone .monde-side .monde-statut { width: 100%; }
 html.is-phone .monde-side .monde-statut::before { content: none; }
@@ -105,6 +113,8 @@ html.is-phone :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mo
   position: fixed; z-index: 50; width: auto; max-width: none; margin: 0; overflow: auto; overscroll-behavior: contain; transform: none;
   background: #181127; box-shadow: 0 -20px 60px rgba(0, 0, 0, .6);
 }
+/* La poignée : dessinée dans le fond de la feuille, elle reste en haut quand on fait défiler. On ferme en glissant (mobile.js). */
+html.is-phone.is-port :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu, .monde.m-emotes .monde-side) { background: linear-gradient(rgba(255, 255, 255, .28), rgba(255, 255, 255, .28)) 50% 9px / 40px 4px no-repeat, #181127; }
 html.is-phone .monde-panel .monde-close, html.is-phone .mmenu .monde-close { width: 38px; height: 38px; font-size: 22px; }
 html.is-phone .mmenu { display: block; padding: 18px 16px calc(18px + var(--m-safe-b)); border: 1px solid var(--line-strong); }
 html.is-phone .mmenu header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
@@ -118,6 +128,8 @@ html.is-phone .mmenu-grid strong { font-size: 14px; }
 html.is-phone .mmenu-grid small { color: var(--muted); font-size: 11.5px; }
 html.is-phone .mmenu-grid .is-quit svg { color: var(--pink); }
 html.is-phone .mmenu-grid button { position: relative; }
+/* Ce qui a déjà son onglet n'est pas répété dans le menu (couché, l'apparence n'en a pas). */
+html.is-phone .mmenu-grid :is([data-m="plan"], [data-m="friends"], [data-m="bag"], [data-m="emotes"]), html.is-phone.is-port .mmenu-grid [data-m="look"] { display: none; }
 html.is-phone .mmenu-grid .mtab-badge { top: 8px; right: 10px; left: auto; }
 
 /* ================= Debout ================= */
@@ -134,20 +146,20 @@ html.is-phone.is-port .mhud-top { grid-area: hud; padding: 6px max(10px, var(--m
 html.is-phone.is-port .monde-stage { grid-area: stage; width: 100%; height: clamp(100vw * 9 / 16, 100dvh - 318px - var(--m-safe-t) - var(--m-safe-b), 100vw * 1.45); min-height: 0; overflow: hidden; place-items: center start; }
 html.is-phone.is-port .monde-stage canvas#mondeCanvas { will-change: transform; }
 html.is-phone.is-port .monde.en-3d .monde-stage { place-items: center; }
-html.is-phone.is-port .monde-history { grid-area: feed; align-self: stretch; justify-self: stretch; width: auto; max-height: none; min-height: 60px; margin: 0; padding: 6px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: rgba(20, 14, 34, .55); font-size: 13.5px; line-height: 1.35; }
+html.is-phone.is-port .monde-history { grid-area: feed; align-self: stretch; justify-self: stretch; width: auto; max-height: none; min-height: 60px; margin: 0; padding: 6px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font-size: 13.5px; line-height: 1.35; }
 html.is-phone.is-port .monde-history[hidden] { display: flex !important; }
 html.is-phone.is-port .monde-history > :first-child, html.is-phone.is-port .monde-history:empty::before { margin-top: auto; }
 html.is-phone.is-port .monde-history:empty::before { content: "Personne n'a encore parlé ici. Lance la conversation !"; }
 html.is-phone.is-port .monde-chat { grid-area: chat; margin: 6px max(10px, var(--m-safe-r)) 4px max(10px, var(--m-safe-l)); }
 html.is-phone.is-port .monde-move { grid-area: move; padding: 8px max(18px, var(--m-safe-r)) 10px max(18px, var(--m-safe-l)); gap: 14px; }
 /* Petits écrans (iPhone 13, SE…) : les boutons rétrécissent avec l'écran au lieu de déborder. */
-html.is-phone.is-port .monde-move-side { flex: 1 1 0; min-width: 0; gap: 6px; }
+html.is-phone.is-port .monde-move-side { flex: 1 1 0; min-width: 0; }
 html.is-phone.is-port .monde-move-side:last-child { flex-grow: 1.45; }
-html.is-phone.is-port .monde-move button { flex: 1 1 0; width: auto; height: 68px; min-width: 0; max-width: 86px; border-radius: 20px; }
+html.is-phone.is-port .monde-move button { flex: 1 1 0; width: auto; height: 68px; min-width: 0; max-width: 90px; }
 html.is-phone.is-port .monde-move button svg { width: 30px; height: 30px; }
 html.is-phone.is-port .monde-move .monde-move-jump { flex-grow: 1.5; max-width: 124px; font-size: clamp(13px, 4vw, 17px); }
 html.is-phone.is-port .monde-move-side:last-child { justify-content: flex-end; }
-html.is-phone.is-port .mtabs { grid-area: tabs; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); height: calc(var(--m-tabs) + var(--m-safe-b)); padding: 0 4px var(--m-safe-b); border-top: 1px solid var(--line); background: #120d1e; }
+html.is-phone.is-port .mtabs { grid-area: tabs; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); height: calc(var(--m-tabs) + var(--m-safe-b)); padding: 0 4px var(--m-safe-b); border-top: 1px solid var(--line); background: rgba(13, 9, 22, .72); }
 html.is-phone.is-port .mtab-chat { display: none; }
 html.is-phone.is-port .mtab-emotes { order: 1; }
 html.is-phone.is-port .mtab-bag { order: 2; }
@@ -161,15 +173,14 @@ html.is-phone.is-port.m-typing .monde-move, html.is-phone.is-port.m-typing .mtab
 /* Feuilles : elles montent du bas. */
 html.is-phone.is-port :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeMeteo, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu),
 html.is-phone.is-port .monde.m-emotes .monde-side {
-  top: auto; right: 0; bottom: 0; left: 0; max-height: 86dvh; padding-bottom: calc(18px + var(--m-safe-b));
+  top: auto; right: 0; bottom: 0; left: 0; max-height: 86dvh; padding-top: 24px; padding-bottom: calc(18px + var(--m-safe-b));
   border-radius: 22px 22px 0 0; animation: m-up .24s cubic-bezier(.2, .9, .3, 1);
 }
-html.is-phone.is-port #mondeLook .monde-look-body { grid-template-columns: 1fr; }
 
 /* ================= Couché ================= */
 /* La scène remplit l'écran sans être « fixed » : sinon elle ferait son propre plan, et ses panneaux passeraient
    sous le fond assombri. */
-html.is-phone.is-land .monde { grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr); background: #000; }
+html.is-phone.is-land .monde { grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr); }
 html.is-phone.is-land .monde-stage { grid-area: stage; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
 /* L'en-tête : une pastille en haut au milieu, par-dessus le ciel. */
 html.is-phone.is-land .mhud-top { position: fixed; top: max(6px, var(--m-safe-t)); left: 0; right: 0; z-index: 6; width: max-content; max-width: calc(100vw - 150px); margin: 0 auto; padding: 3px 4px 3px 3px; border: 1px solid var(--line); border-radius: 999px; background: rgba(13, 10, 22, .78); }
@@ -197,14 +208,15 @@ html.is-phone.is-land .mtab-look { display: none; }
 /* Rentrée vers le milieu et remontée : les coins arrondis de l'écran (et la coque, et le pouce qui tient le
    téléphone) mangeaient les boutons. */
 html.is-phone.is-land .monde-move { position: fixed; right: 0; bottom: 0; left: 0; z-index: 7; padding: 0 calc(max(14px, var(--m-safe-r)) + 26px) calc(max(10px, var(--m-safe-b)) + 18px) calc(max(14px, var(--m-safe-l)) + 26px); pointer-events: none; align-items: flex-end; }
-html.is-phone.is-land .monde-move-side:first-child { gap: 12px; }
 html.is-phone.is-land .monde-move-side { pointer-events: auto; }
-html.is-phone.is-land .monde-move button { width: 78px; height: 70px; border-radius: 22px; background: rgba(28, 20, 46, .78); }
+html.is-phone.is-land .monde-move button { width: 84px; height: 74px; background: rgba(28, 20, 46, .66); }
 html.is-phone.is-land .monde-move button svg { width: 30px; height: 30px; }
 /* Sauter : un rond doré, à côté de ↑ ↓ (plus le gros pavé, qui mangeait le coin de l'écran). */
-html.is-phone.is-land .monde-move-side:last-child { display: grid; grid-template: "up jump" 56px "down jump" 56px / 66px 88px; gap: 8px 12px; align-items: center; }
-html.is-phone.is-land .monde-move-side:last-child button { width: auto; height: auto; }
-html.is-phone.is-land .monde-move-side:last-child .monde-move-jump { width: 88px; height: 88px; border-radius: 50%; font-size: 14px; letter-spacing: .04em; }
+html.is-phone.is-land .monde-move-side:last-child { display: grid; grid-template: "up jump" 56px "down jump" 56px / 66px 92px; gap: 0 14px; align-items: center; }
+html.is-phone.is-land .monde-move-side:last-child button { width: 100%; height: 100%; margin: 0; }
+html.is-phone.is-land .monde-move [data-key="up"] { border: 1px solid rgba(255, 255, 255, .13); border-bottom: 0; border-radius: 22px 22px 0 0; }
+html.is-phone.is-land .monde-move [data-key="down"] { border: 1px solid rgba(255, 255, 255, .13); border-top-color: rgba(255, 255, 255, .06); border-radius: 0 0 22px 22px; }
+html.is-phone.is-land .monde-move-side:last-child .monde-move-jump { width: 92px; height: 92px; border-radius: 50%; font-size: 14px; letter-spacing: .04em; }
 html.is-phone.is-land .monde-move [data-key="up"] { grid-area: up; }
 html.is-phone.is-land .monde-move [data-key="down"] { grid-area: down; }
 html.is-phone.is-land .monde-move .monde-move-jump { grid-area: jump; background: linear-gradient(180deg, rgba(255, 226, 122, .92), rgba(255, 184, 28, .92)); }
@@ -228,7 +240,8 @@ html.is-phone.is-land .monde.m-emotes .monde-side {
   border-radius: 22px 0 0 22px; animation: m-left .24s cubic-bezier(.2, .9, .3, 1);
 }
 html.is-phone.is-land #mondePlan { width: min(760px, 88vw); }
-html.is-phone.is-land .mmenu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.is-phone.is-land .mmenu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html.is-phone.is-land .mmenu-grid button { min-height: 58px; padding: 8px 12px; }
 /* Une feuille ouverte : la manette et les onglets s'effacent (ils passeraient dessous de toute façon). */
 html.is-phone .monde.m-sheet .monde-move, html.is-phone .monde.m-sheet .monde-action { visibility: hidden; }
 
@@ -297,3 +310,90 @@ html.is-phone.is-land .monde-photo-pose { min-width: 42px; height: 42px; }
 html.is-phone.is-land .monde-photo-pose canvas { width: 32px; height: 32px; }
 html.is-phone.is-land .monde-photo { width: min(700px, 84vw); }
 html.is-phone.is-land .monde-photo-view, html.is-phone.is-land .monde-photo.is-live .monde-photo-view { max-width: 34vw; max-height: min(calc(100dvh - 76px), 34vw); }
+
+/* ---------- Émotes : une rubrique à la fois, feuille basse ---------- */
+/* La scène reste visible au-dessus : on voit son perso danser. */
+html.is-phone .m-side-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; padding-bottom: 4px; background: #181127; }
+html.is-phone .m-side-head .monde-close { position: static; flex: none; width: 38px; height: 38px; }
+html.is-phone .m-chips { display: flex; flex: 1; gap: 5px; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+html.is-phone .m-chips::-webkit-scrollbar { display: none; }
+html.is-phone .monde-side .m-chips button { flex: 1 0 auto; width: auto; height: 38px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12.5px; font-weight: 800; }
+html.is-phone .monde-side .m-chips button[aria-selected="true"] { border-color: transparent; background: var(--gold); color: #2a1900; }
+html.is-phone .monde.m-emotes .monde-side:not([data-cat="smileys"]) > #mondeEmotes,
+html.is-phone .monde.m-emotes .monde-side:not([data-cat="danses"]) > :is(.monde-dance, .monde-form, .monde-danses),
+html.is-phone .monde.m-emotes .monde-side:not([data-cat="gestes"]) > .monde-gestes:not(.monde-danses),
+html.is-phone .monde.m-emotes .monde-side:not([data-cat="sons"]) > .monde-board,
+html.is-phone .monde.m-emotes .monde-side:not([data-cat="statut"]) > .monde-statut { display: none !important; }
+html.is-phone .monde-side :is(.monde-emotes, .monde-danses)::before { content: none; }
+html.is-phone .monde.m-emotes .monde-side .monde-emotes:not(.monde-statut) { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px; }
+html.is-phone .monde.m-emotes .monde-side .monde-statut { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+html.is-phone .monde-side .monde-statut .monde-statut-row :is(input, button) { height: 44px; }
+html.is-phone .monde-side .monde-statut .monde-statut-row button { background: linear-gradient(180deg, #ffe27a, var(--gold-2)); color: #2a1900; }
+html.is-phone .monde-side .monde-statut .monde-statut-chips { gap: 8px; }
+html.is-phone .monde-side .monde-statut .monde-statut-chips button { height: 38px; padding: 0 14px; }
+html.is-phone .monde-side .monde-emotes:not(.monde-statut) button { height: 60px; transition: transform .1s, background .1s; }
+html.is-phone .monde-side :is(.monde-emotes button, .monde-pad):active { transform: scale(.92); background: var(--surface-3); }
+html.is-phone.is-port .monde.m-emotes .monde-side { height: calc(292px + var(--m-safe-b)); }
+html.is-phone .monde.m-emotes ~ .mhud-backdrop, html.is-phone .monde.m-emotes .mhud-backdrop { background: none; }
+html.is-phone.is-land .monde.m-emotes .monde-side { width: clamp(350px, 48vw, 400px); }
+
+/* ---------- Apparence : le perso toujours sous les yeux ---------- */
+/* L'aperçu et ses poses restent en haut, les rubriques glissent de côté, et seuls les choix défilent. */
+html.is-phone #mondeLook { display: flex; flex-direction: column; overflow: hidden; }
+html.is-phone #mondeLook[hidden] { display: none; }
+html.is-phone #mondeLook > header h2 { margin: 0 44px 10px 0; }
+html.is-phone #mondeLook .monde-look-body { display: grid; flex: 1; min-height: 0; gap: 12px; align-items: stretch; }
+html.is-phone #mondeLook .monde-look-side { display: grid; width: auto; gap: 8px 14px; justify-items: stretch; align-content: start; }
+html.is-phone #mondeLook :is(.monde-look-poses, .monde-look-acts, .monde-look-outfits) { width: auto; }
+html.is-phone #mondeLook .monde-look-poses { grid-template-columns: 1fr 1fr; gap: 3px; border-radius: 16px; }
+html.is-phone #mondeLook .monde-look-poses button { height: 36px; border-radius: 13px; font-size: 13px; }
+html.is-phone #mondeLook .monde-look-acts .monde-button { height: 38px; padding: 0 4px; font-size: clamp(11px, 3.1vw, 12.5px); white-space: nowrap; }
+html.is-phone #mondeLook .monde-look-outfits p { display: none; }
+html.is-phone #mondeLook .monde-look-slot-keep { width: 28px; height: 28px; }
+html.is-phone #mondeLook .monde-look-options { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-width: 0; min-height: 0; }
+html.is-phone #mondeLook .monde-look-tabs { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+html.is-phone #mondeLook .monde-look-tabs::-webkit-scrollbar { display: none; }
+html.is-phone #mondeLook .monde-look-tabs button { flex: none; height: 38px; padding: 0 15px; font-size: 14px; }
+html.is-phone #mondeLook .monde-look-tabs button[aria-selected="true"] { border-color: transparent; background: var(--gold); color: #2a1900; }
+html.is-phone #mondeLook .monde-look-page { align-content: start; min-height: 0; padding: 4px 3px 12px; overflow-y: auto; overscroll-behavior: contain; }
+html.is-phone #mondeLook .monde-look-page[hidden] { display: none; }
+html.is-phone #mondeLook .monde-look-group { gap: 9px; }
+html.is-phone #mondeLook .monde-look-group button { min-width: 44px; height: 42px; padding: 0 13px; border-radius: 13px; }
+html.is-phone #mondeLook .monde-look-group button[style] { width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+html.is-phone.is-port #mondeLook { height: 86dvh; }
+html.is-phone.is-port #mondeLook .monde-look-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+html.is-phone.is-port #mondeLook .monde-look-side { grid-template: "view poses" auto "view acts" auto "fits fits" auto / 142px minmax(0, 1fr); }
+html.is-phone.is-port #mondeLook .monde-look-side canvas#mondeLookPreview { grid-area: view; width: 142px; height: 142px; }
+html.is-phone.is-port #mondeLook .monde-look-poses { grid-area: poses; align-self: start; }
+html.is-phone.is-port #mondeLook .monde-look-acts { grid-area: acts; align-self: end; }
+html.is-phone.is-port #mondeLook .monde-look-outfits { grid-area: fits; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; padding-top: 8px; }
+html.is-phone.is-port #mondeLook .monde-look-slots { grid-template-columns: repeat(3, 56px); gap: 12px; padding-top: 6px; }
+/* Les tenues ne servent qu'en arrivant (rubrique Perso) : ailleurs, la place va aux choix. */
+html.is-phone.is-port #mondeLook:not(:has(.monde-look-page[data-page="Perso"]:not([hidden]))) .monde-look-outfits { display: none; }
+html.is-phone.is-land #mondeLook { width: min(680px, 82vw); }
+html.is-phone.is-land #mondeLook .monde-look-body { grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 18px; }
+html.is-phone.is-land #mondeLook .monde-look-side { overflow-y: auto; scrollbar-width: none; }
+html.is-phone.is-land #mondeLook .monde-look-side canvas#mondeLookPreview { width: 150px; height: 150px; justify-self: center; }
+
+/* ---------- Le plan : une couleur par région, sans montrer les lieux ---------- */
+html.is-phone .monde-plan-place { min-height: 50px; background: linear-gradient(160deg, var(--zone, #3a2c5c), rgba(30, 22, 48, .9) 130%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
+html.is-phone .monde-plan-place[data-zone="neige"] { --zone: #35608f; }
+html.is-phone .monde-plan-place[data-zone="foret"] { --zone: #2d6b4b; }
+html.is-phone .monde-plan-place[data-zone="mer"] { --zone: #1f7580; }
+html.is-phone .monde-plan-place[data-zone="desert"] { --zone: #94602c; }
+html.is-phone .monde-plan-place[data-zone="chateau"] { --zone: #8a3a78; }
+html.is-phone .monde-plan-place[data-zone="sousterre"] { --zone: #4b6a26; }
+html.is-phone .monde-plan-place[data-empty="true"] .monde-plan-name { color: rgba(255, 255, 255, .82); }
+html.is-phone .monde-plan-place[data-here="true"] { box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(255, 210, 62, .45); }
+
+/* ---------- Le fil du tchat, ouvert en grand par un appui (mobile.js) ---------- */
+html.is-phone.is-port .monde-history { cursor: pointer; }
+html.is-phone.is-port .monde.m-feed .monde-history { z-index: 9; align-self: end; height: min(52dvh, 430px); min-height: 0; padding: 26px 16px 10px; border: 1px solid var(--line-strong); border-bottom: 0; border-radius: 22px 22px 0 0; background: linear-gradient(rgba(255, 255, 255, .28), rgba(255, 255, 255, .28)) 50% 9px / 40px 4px no-repeat, rgba(20, 14, 34, .96); font-size: 15px; line-height: 1.45; animation: m-up .2s cubic-bezier(.2, .9, .3, 1); }
+html.is-phone.is-port .monde.m-feed .monde-action { display: none; }
+/* Les réglages : des lignes assez hautes pour le doigt. */
+html.is-phone .monde-sound-row { align-items: center; min-height: 34px; font-size: 13px; letter-spacing: .04em; text-transform: none; color: var(--text); }
+html.is-phone .monde-sound-row input[type="checkbox"] { width: 26px; height: 26px; }
+html.is-phone .monde-sound input[type="range"] { height: 34px; }
+html.is-phone .monde-sound .monde-button { height: 44px; }
+/* Le fil est posé sur la teinte du lieu : un texte clair, lisible même dans la neige. */
+html.is-phone.is-port .monde-history:empty::before { color: rgba(255, 255, 255, .8); }
