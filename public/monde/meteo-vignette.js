@@ -15,12 +15,14 @@
     let x = Math.max(0, Math.min(1280 - l, astre.x - l * place));
     let y = Math.max(0, Math.min(540 - haut, astre.y - haut * haute));
     // Trop bas ou trop au bord, il passerait derrière les textes ; sous un ciel bouché, il ferait une tache : on cadre le ciel d'à côté.
-    const loin = Math.abs((astre.x - x) / l - place) > 0.25 || (astre.y - y) / haut > haute + 0.13 ? 1 : window.WorldClimat.lisse(0.6, 0.85, window.WorldClimat.a(id, t).p.nuage);
-    if (loin) x += loin * ((astre.x > 640 ? Math.max(0, astre.x - l - 80) : Math.min(1280 - l, Math.max(0, astre.x + 80))) - x);
+    // (Ciel bouché : avec un peu de marge entre les deux, sinon le cadre hésiterait.)
+    const c = cadres.get(canvas), now = performance.now(), nuage = window.WorldClimat.a(id, t).p.nuage;
+    const bouche = nuage > (c?.id === id && c.bouche ? 0.66 : 0.74);
+    const loin = bouche || Math.abs((astre.x - x) / l - place) > 0.25 || (astre.y - y) / haut > haute + 0.13;
+    if (loin) x = astre.x > 640 ? Math.max(0, astre.x - l - 80) : Math.min(1280 - l, Math.max(0, astre.x + 80));
     // Le cadre glisse au lieu de sauter (du soleil à la lune, d'un ciel dégagé à un ciel bouché).
-    const c = cadres.get(canvas), now = performance.now();
     if (c && c.id === id && now - c.vu < 500) { const pas = 1 - Math.exp(-(now - c.vu) / 260); x = c.x + (x - c.x) * pas; y = c.y + (y - c.y) * pas; }
-    cadres.set(canvas, { id, x, y, vu: now });
+    cadres.set(canvas, { id, x, y, bouche, vu: now });
     const ctx = canvas.getContext("2d"), k = L / l;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
@@ -39,25 +41,28 @@
     g.fillStyle = "rgba(255, 255, 255, .95)"; g.beginPath(); g.ellipse(17, 15, 4.6, 3, -0.6, 0, 7); g.fill();
     return c;
   })();
-  let gouttes = [], vu = 0, givre = null, vide = true;
+  let gouttes = [], vu = 0, givre = null, vide = true, lieu = "", pose = 0, froid = 0;
 
   // Des fougères de givre qui partent des bords, dessinées une fois par taille de fiche.
   function fougeres(L, H, dpr) {
     if (givre?.width === L && givre.height === H) return givre;
     givre = document.createElement("canvas"); givre.width = L; givre.height = H;
     const g = givre.getContext("2d"), w = L / dpr, h = H / dpr, r = window.Ink.seeded(77);
-    g.scale(dpr, dpr); g.strokeStyle = "#eef8ff"; g.lineCap = "round";
-    const pousse = (x, y, a, long, rang) => {
-      const n = Math.max(3, Math.round(long / 4));
-      for (let i = 0; i < n; i += 1) {
-        const x2 = x + Math.cos(a) * (long / n), y2 = y + Math.sin(a) * (long / n), reste = 1 - i / n;
-        g.globalAlpha = 0.75 * reste; g.lineWidth = (rang ? 0.7 : 1.1) * (0.4 + reste * 0.6);
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
-        if (rang < 2 && i) for (const cote of [-1, 1]) pousse(x2, y2, a + cote * 1.02, long * 0.36 * reste, rang + 1);
-        x = x2; y = y2; a += (r() - 0.5) * 0.16;
-      }
-    };
-    for (const [x, y, a] of [[w, 0, 2.36], [w, h, -2.36], [0, h, -0.78]]) for (let i = 0; i < 5; i += 1) pousse(x, y, a + (i - 2) * 0.36, 34 + r() * 26, 0);
+    g.scale(dpr, dpr); g.lineCap = "round";
+    // Une buée blanche dans les coins, puis des aiguilles droites, barbelées à 60° comme un cristal.
+    const coinsGeles = [[w, 0, 2.36], [w, h, -2.36], [0, h, -0.78]];
+    for (const [x, y] of coinsGeles) {
+      const buee = g.createRadialGradient(x, y, 0, x, y, 74);
+      buee.addColorStop(0, "rgba(226, 241, 255, .62)"); buee.addColorStop(0.45, "rgba(214, 234, 255, .2)"); buee.addColorStop(1, "rgba(214, 234, 255, 0)");
+      g.fillStyle = buee; g.fillRect(x - 74, y - 74, 148, 148);
+    }
+    g.strokeStyle = "#fff";
+    const trait = (x, y, a, long, large, force) => { g.globalAlpha = force; g.lineWidth = large; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * long, y + Math.sin(a) * long); g.stroke(); };
+    for (const [x, y, a0] of coinsGeles) for (let i = 0; i < 5; i += 1) {
+      const a = a0 + (i - 2) * 0.35 + (r() - 0.5) * 0.12, long = (i % 2 ? 26 : 42) + r() * 12;
+      trait(x, y, a, long, 1.1, 0.6);
+      for (let k = 0.42; k < 0.95; k += 0.17) for (const cote of [-1, 1]) trait(x + Math.cos(a) * long * k, y + Math.sin(a) * long * k, a + cote * 1.047, long * 0.26 * (1.12 - k), 0.9, 0.5);
+    }
     return givre;
   }
 
@@ -76,16 +81,21 @@
     ctx.fillStyle = g; ctx.fill();
   }
 
-  /* pluie, neige (posée), gel : 0 à 1 ; ligne : { x0, x1, y }, là où la neige se pose ; calme : rien ne coule. */
-  function vitre(canvas, { pluie, neige, gel, ligne, calme }) {
+  /* id : le lieu (sous un autre ciel, la vitre est neuve) ; pluie, neige (posée), gel : 0 à 1 ; ligne : { x0, x1, y }, là où la neige se pose ; calme : rien ne coule. */
+  function vitre(canvas, { id, pluie, neige, gel, ligne, calme }) {
     const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
     if (!w || !h) return;
     const now = performance.now(), dt = Math.min(0.1, (now - vu) / 1000), L = Math.round(w * dpr), H = Math.round(h * dpr);
-    if (now - vu > 500) gouttes = [];
+    if (now - vu > 500 || lieu !== id) gouttes = [];
+    // La neige s'entasse et le givre pousse sous les yeux.
+    if (now - vu > 500) pose = froid = 0;
+    lieu = id;
+    const pas = calme ? 1 : 1 - Math.exp(-dt / 0.45);
+    pose += (neige - pose) * pas; froid += (gel - froid) * pas;
     // À l'ouverture, la vitre est déjà mouillée.
     const neuve = !gouttes.length && pluie > 0.1;
     vu = now;
-    if (!neuve && !gouttes.length && neige < 0.05 && gel < 0.02) { if (!vide) { vide = true; canvas.width = L; } return; }
+    if (!neuve && !gouttes.length && pose < 0.05 && froid < 0.02) { if (!vide) { vide = true; canvas.width = L; } return; }
     vide = false;
     if (canvas.width !== L || canvas.height !== H) { canvas.width = L; canvas.height = H; }
     const nee = (age) => gouttes.push({ x: Math.random() * w, y: Math.random() * h, r: 0.9 + 2.3 * Math.random() ** 2.4, vie: 5 + Math.random() * 7, age, v: 0, trace: 0 });
@@ -105,7 +115,7 @@
     gouttes = gouttes.concat(filles).filter((g) => g.age < g.vie && g.y < h + 8);
     const ctx = canvas.getContext("2d");
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, L, H);
-    if (gel > 0.02) { ctx.globalAlpha = gel; ctx.drawImage(fougeres(L, H, dpr), 0, 0); }
+    if (froid > 0.02) { ctx.globalAlpha = froid; ctx.drawImage(fougeres(L, H, dpr), 0, 0); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const g of gouttes) {
       ctx.globalAlpha = 0.85 * Math.min(1, g.age * 4, (g.vie - g.age) * 1.2);
@@ -113,8 +123,21 @@
       ctx.drawImage(goutte, g.x - r, g.y - r * long, r * 2, r * 2 * long);
     }
     ctx.globalAlpha = 1;
-    if (neige >= 0.05) congere(ctx, ligne.x0, ligne.x1, ligne.y, 9 * neige ** 0.6);
+    if (pose >= 0.05) congere(ctx, ligne.x0, ligne.x1, ligne.y, 9 * pose ** 0.6);
   }
 
-  window.WorldMeteoVignette = { peint, vitre };
+  // La couleur de la fiche sous le ciel, prise à ce ciel : bleue de jour, prune au couchant, indigo la nuit, grise sous la pluie.
+  const mele = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  function teinte({ light, warm }, p) {
+    const max = Math.max;
+    let c = mele([34, 29, 74], [38, 92, 166], light);
+    c = mele(c, [140, 72, 92], warm * 0.75);
+    c = mele(c, mele([40, 40, 72], [74, 88, 122], light), Math.min(1, max(p.gris * 1.3, p.brume * 0.8)));
+    c = mele(c, mele([44, 50, 92], [84, 110, 156], light), 0.7 * p.neige);
+    c = mele(c, [178, 92, 48], 0.6 * p.chaud * light);
+    c = mele(c, mele([84, 54, 48], [142, 88, 44], light), p.sable);
+    return `rgb(${c.map(Math.round).join(" ")})`;
+  }
+
+  window.WorldMeteoVignette = { peint, vitre, teinte };
 })();

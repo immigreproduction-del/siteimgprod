@@ -1057,9 +1057,16 @@
       coule = e.coule += dt; pousse = e.pousse += dt * m.souffle; pousseNuage = e.nuage += dt * (0.006 + 0.03 * m.p.vent) * (m.souffle < 0 ? -1 : 1);
       ({ ciel, cielA } = e);
       sky(ctx);
-      window.WorldSky.backdrop(ctx, coule, carte.sky);
+      // En plein jour, pas d'horizon jaune : sans décor devant, il virerait au kaki. Le soir et le matin gardent leurs couleurs.
+      const S = window.WorldSky.state(), jour = Climat.lisse(0.12, 0.42, S.altitude);
+      window.WorldSky.backdrop(ctx, coule, jour ? { ...carte.sky, bottom: lerp(carte.sky?.bottom || 560, 980, jour) } : carte.sky);
+      if (m.p.chaud > 0.02) {
+        const chaleur = ctx.createLinearGradient(0, cadre.y, 0, cadre.y + cadre.h);
+        chaleur.addColorStop(0, "rgba(255, 150, 60, 0)"); chaleur.addColorStop(1, `rgba(255, 128, 48, ${0.75 * m.p.chaud * S.light})`);
+        ctx.fillStyle = chaleur; ctx.fillRect(cadre.x, cadre.y, cadre.l, cadre.h);
+      }
       // Un ciel tout blanc avalerait les flocons et les textes : on le bleuit un peu, derrière ce qui tombe.
-      const { neige: blanc, brume, pluie: eau, gris } = m.p, pale = window.WorldSky.state().light * Math.max(blanc, brume * 0.8, eau * 0.5, gris * 0.5);
+      const { neige: blanc, brume, pluie: eau, gris } = m.p, pale = S.light * Math.max(blanc, brume * 0.8, eau * 0.5, gris * 0.5, m.p.nuage * 0.45);
       if (pale > 0.02) { ctx.fillStyle = `rgba(44, 58, 112, ${0.42 * Math.min(1, pale)})`; ctx.fillRect(0, 0, W, H); }
       front(ctx, now);
       e.ciel = ciel; e.cielA = cielA;

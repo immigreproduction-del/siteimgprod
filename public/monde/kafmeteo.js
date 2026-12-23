@@ -48,7 +48,7 @@
     neige: () => nuee("#cfdaf0", -3) + rond(11, 27, 2.1, "#fff") + rond(18, 31, 2.3, "#fff") + rond(25, 27, 2.1, "#fff"),
     blizzard: () => fil("M4 27h19a3.700 3.700 0 1 1-3.700 3.700M3 21h9", "#a9e4ff", 2.4) + fil("M21 4v15M14.500 7.800l13 7.500M27.500 7.800l-13 7.500", "#fff", 2.4),
     brouillard: () => nuee("#d5dbe9", -4) + fil("M6 26h20M11 31h19", "#c3cbe0"),
-    canicule: () => soleil(18, 13, 6.5, "#ff8a3c") + fil("M6 28q3-3 6 0t6 0 6 0 6 0", "#ffc15c"),
+    canicule: (n) => (n ? lune(18, 12, 0.72) : soleil(18, 13, 6.5, "#ff8a3c")) + fil("M6 28q3-3 6 0t6 0 6 0 6 0", "#ffc15c"),
     sable: () => fil("M4 12h18a4 4 0 1 0-4-4M3 19h27M7 26h14a3.500 3.500 0 1 1-3.500 3.500", "#f2b45c", 2.6),
     foudre: () => nuee("#8d86a8", -4) + eclair,
   };
@@ -72,7 +72,7 @@
     peintA = now;
     try {
       const id = Climat.dehorsDe(options.mapId()), t = options.clock();
-      Vignette.peint(vue, { id, t, l: 460, place: 0.23, gros: 2.2 });
+      Vignette.peint(vue, { id, t, l: 510, place: 0.2, gros: 2.2 });
       if (ouvert) fiche(id, t, now);
     } catch (error) { console.warn("Kafmétéo :", error); peintA = Infinity; }
   }
@@ -80,23 +80,25 @@
   /* La fiche montre ici et maintenant ; en touchant un des prochains temps, l'heure défile jusqu'à lui (le ciel, le nom, les degrés) ;
      en touchant une région, on passe sous son ciel. Toucher encore ramène ici, maintenant. */
   const DEFILE = 1300;
-  let ailleurs = null, but = 0, depart = 0, depuis = -1e9;
+  let teinte = "", ailleurs = null, but = 0, depart = 0, depuis = -1e9;
   const doux = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
   const file = (now) => now - depuis < DEFILE;
   const decalage = (now) => { const fin = but ? but - options.clock() : 0; return file(now) && !immobile.matches ? depart + (fin - depart) * doux((now - depuis) / DEFILE) : fin; };
-  function vers(quand) { const now = performance.now(); depart = decalage(now); depuis = now; but = quand; dessine(); }
-  // L'ancien ciel s'efface sur le nouveau.
+  function vers(quand) { const now = performance.now(); depart = decalage(now); depuis = now; if (immobile.matches) fondu(); but = quand; tac(); dessine(); }
+  const tac = () => window.MondeMobile?.haptic?.("selection", true);
+  // L'ancien ciel s'efface sur le nouveau (un simple fondu : aussi avec « moins d'animations », où l'heure ne défile pas).
   function fondu() {
     const ciel = $("#mondeMeteoVue");
-    if (immobile.matches || !ciel.width) return;
+    if (!ciel.width) return;
     const copie = make("canvas", "km-fondu");
     copie.width = ciel.width; copie.height = ciel.height;
     copie.getContext("2d").drawImage(ciel, 0, 0);
     ciel.after(copie);
-    copie.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: "ease-out" }).finished.finally(() => copie.remove());
+    copie.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: "ease-out", fill: "forwards" });
+    setTimeout(() => copie.remove(), 460);
   }
   function region(nom) {
-    fondu();
+    fondu(); tac();
     const t = options.clock();
     if (!nom || ailleurs?.region === nom) ailleurs = null;
     else { const { id } = enGros(nom, t); ailleurs = { region: nom, id: lieux(nom).find((l) => Climat.a(l, t).id === id) }; }
@@ -106,10 +108,15 @@
   }
   function fiche(id, t, now) {
     const dec = decalage(now), la = ailleurs?.id || id, quand = t + dec, defile = file(now);
-    window.WorldSky.aLHeure(dec ? Date.now() + dec * 1000 : 0, () => Vignette.peint($("#mondeMeteoVue"), { id: la, t: quand, l: 520, place: 0.8, haute: 0.27, gros: 1.4, file: defile }));
-    const m = Climat.a(la, quand), liste = $(".km-coins", panel);
+    const m = Climat.a(la, quand);
+    window.WorldSky.aLHeure(dec ? Date.now() + dec * 1000 : 0, () => {
+      Vignette.peint($("#mondeMeteoVue"), { id: la, t: quand, l: 520, place: 0.8, haute: 0.27, gros: 1.4, file: defile });
+      const fond = Vignette.teinte(window.WorldSky.state(), m.p);
+      if (fond !== teinte) panel.style.setProperty("--ciel", (teinte = fond));
+    });
+    const liste = $(".km-coins", panel);
     Vignette.vitre($("#mondeMeteoVitre"), {
-      pluie: m.p.pluie, neige: Climat.sol(la, quand).neige, gel: 0.6 * Climat.lisse(0, 9, -m.temperature), calme: immobile.matches,
+      id: la, pluie: m.p.pluie, neige: Climat.sol(la, quand).neige, gel: 0.6 * Climat.lisse(0, 9, -m.temperature), calme: immobile.matches,
       ligne: { x0: liste.offsetLeft, x1: liste.offsetLeft + liste.offsetWidth, y: liste.offsetTop + 1 },
     });
     if (defile) dessine();
@@ -130,13 +137,13 @@
     const danger = Climat.TEMPS[suite.id].danger && minutes <= 10;
     return Math.floor(t / 6) % 2 || danger ? { texte: `${court(suite.id)} ${minutes} min`, vite: danger } : { texte: court(m.id), vite: false };
   }
-  const COURTS = { nuages: "Nuages", voile: "Voilé", couvert: "Couvert", grele: "Grêle", flocons: "Flocons", canicule: "Canicule", sable: "Sable", foudre: "Orage sec", beau: "Beau" };
+  const COURTS = { nuages: "Nuages", brouillard: "Brume", voile: "Voilé", couvert: "Couvert", grele: "Grêle", flocons: "Flocons", canicule: "Canicule", sable: "Sable", foudre: "Orage sec", beau: "Beau" };
   const court = (id) => COURTS[id] || Climat.TEMPS[id].nom;
   // Un autre mot glisse à sa place ; les minutes, elles, changent sans bouger.
   const immobile = matchMedia("(prefers-reduced-motion: reduce)");
   function ecrit(element, texte) {
     if (element.textContent === texte) return;
-    const autre = element.textContent.replace(/\d+/g, "") !== texte.replace(/\d+/g, "");
+    const autre = element.textContent && element.textContent.replace(/\d+/g, "") !== texte.replace(/\d+/g, "");
     element.textContent = texte;
     if (autre && !immobile.matches) element.animate([{ opacity: 0, translate: "0 5px" }, { opacity: 1, translate: "0 0" }], { duration: 320, easing: "cubic-bezier(.2, .8, .3, 1)" });
   }
@@ -213,6 +220,8 @@
   function montre(ouvert) {
     panel.hidden = !ouvert;
     ailleurs = null; but = 0; depuis = -1e9;
+    // À l'ouverture, le nom est là tout de suite : seuls les changements suivants glissent.
+    $(".km-nom", panel).textContent = "";
     dessine();
     bouton.setAttribute("aria-expanded", String(ouvert));
   }
