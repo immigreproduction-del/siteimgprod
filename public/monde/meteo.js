@@ -1035,7 +1035,8 @@
 
   // La toile est vide. On prend un instant la place du lieu demandé (l'intérieur où l'on est n'a pas de ciel), et on rend tout en sortant.
   const etatsApercu = new WeakMap();
-  function apercu(ctx, { id, heure, gros, cadre }) {
+  // file : l'heure défile (une autre heure est demandée au Kafmétéo) : pas d'éclairs, ils clignoteraient.
+  function apercu(ctx, { id, heure, gros, cadre, file = false }) {
     const carte = window.WorldMaps?.[id];
     if (!ACTIVE || !carte) return;
     let e = etatsApercu.get(ctx.canvas);
@@ -1049,12 +1050,14 @@
       essai = { gros, cadre };
       map = carte; mapId = id; t = heure;
       m = Climat.a(id, t); sol = Climat.sol(id, t);
-      eclairs = m.p.orage > 0.02 ? Climat.eclairs(id, t) : [];
+      // Le vent change en douceur, même quand l'heure défile.
+      m.souffle = e.souffle = e.souffle === undefined ? m.souffle : e.souffle + (m.souffle - e.souffle) * Math.min(1, dt * 4);
+      eclairs = !file && m.p.orage > 0.02 ? Climat.eclairs(id, t) : [];
       lueur();
       coule = e.coule += dt; pousse = e.pousse += dt * m.souffle; pousseNuage = e.nuage += dt * (0.006 + 0.03 * m.p.vent) * (m.souffle < 0 ? -1 : 1);
       ({ ciel, cielA } = e);
       sky(ctx);
-      window.WorldSky.backdrop(ctx, t, carte.sky);
+      window.WorldSky.backdrop(ctx, coule, carte.sky);
       // Un ciel tout blanc avalerait les flocons et les textes : on le bleuit un peu, derrière ce qui tombe.
       const { neige: blanc, brume, pluie: eau, gris } = m.p, pale = window.WorldSky.state().light * Math.max(blanc, brume * 0.8, eau * 0.5, gris * 0.5);
       if (pale > 0.02) { ctx.fillStyle = `rgba(44, 58, 112, ${0.42 * Math.min(1, pale)})`; ctx.fillRect(0, 0, W, H); }

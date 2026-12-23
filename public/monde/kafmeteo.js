@@ -1,5 +1,5 @@
 /* Kafmonde — le Kafmétéo : le widget du temps qu'il fait (à côté du plan ; sur la scène, au téléphone), sa petite fiche (le ciel, la
-   température, les trois prochains temps, les quatre régions en gros) et les alertes avant un temps dangereux. Volontairement court, et sans aucune image des
+   température, les trois prochains temps, les quatre régions en gros ; on touche un temps ou une région pour en voir le ciel) et les alertes avant un temps dangereux. Volontairement court, et sans aucune image des
    lieux : on les découvre en y allant (plan.js). Le ciel : meteo-vignette.js.
    Seulement dans les applis (WorldMeteo.active) ; les prévisions sont justes : le climat se calcule d'avance (climat.js). */
 (() => {
@@ -73,8 +73,46 @@
     try {
       const id = Climat.dehorsDe(options.mapId()), t = options.clock();
       Vignette.peint(vue, { id, t, l: 460, place: 0.23, gros: 2.2 });
-      if (ouvert) Vignette.peint($("#mondeMeteoVue"), { id, t, l: 520, place: 0.8, haute: 0.27, gros: 1.4 });
+      if (ouvert) fiche(id, t, now);
     } catch (error) { console.warn("Kafmétéo :", error); peintA = Infinity; }
+  }
+
+  /* La fiche montre ici et maintenant ; en touchant un des prochains temps, l'heure défile jusqu'à lui (le ciel, le nom, les degrés) ;
+     en touchant une région, on passe sous son ciel. Toucher encore ramène ici, maintenant. */
+  const DEFILE = 1300;
+  let ailleurs = null, but = 0, depart = 0, depuis = -1e9;
+  const doux = (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2);
+  const file = (now) => now - depuis < DEFILE;
+  const decalage = (now) => { const fin = but ? but - options.clock() : 0; return file(now) && !immobile.matches ? depart + (fin - depart) * doux((now - depuis) / DEFILE) : fin; };
+  function vers(quand) { const now = performance.now(); depart = decalage(now); depuis = now; but = quand; dessine(); }
+  // L'ancien ciel s'efface sur le nouveau.
+  function fondu() {
+    const ciel = $("#mondeMeteoVue");
+    if (immobile.matches || !ciel.width) return;
+    const copie = make("canvas", "km-fondu");
+    copie.width = ciel.width; copie.height = ciel.height;
+    copie.getContext("2d").drawImage(ciel, 0, 0);
+    ciel.after(copie);
+    copie.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: "ease-out" }).finished.finally(() => copie.remove());
+  }
+  function region(nom) {
+    fondu();
+    const t = options.clock();
+    if (!nom || ailleurs?.region === nom) ailleurs = null;
+    else { const { id } = enGros(nom, t); ailleurs = { region: nom, id: lieux(nom).find((l) => Climat.a(l, t).id === id) }; }
+    // Les prochains temps ne sont plus les mêmes : on revient à maintenant, sans défiler.
+    but = 0; depuis = -1e9;
+    dessine();
+  }
+  function fiche(id, t, now) {
+    const dec = decalage(now), la = ailleurs?.id || id, quand = t + dec, defile = file(now);
+    window.WorldSky.aLHeure(dec ? Date.now() + dec * 1000 : 0, () => Vignette.peint($("#mondeMeteoVue"), { id: la, t: quand, l: 520, place: 0.8, haute: 0.27, gros: 1.4, file: defile }));
+    const m = Climat.a(la, quand), liste = $(".km-coins", panel);
+    Vignette.vitre($("#mondeMeteoVitre"), {
+      pluie: m.p.pluie, neige: Climat.sol(la, quand).neige, gel: 0.6 * Climat.lisse(0, 9, -m.temperature), calme: immobile.matches,
+      ligne: { x0: liste.offsetLeft, x1: liste.offsetLeft + liste.offsetWidth, y: liste.offsetTop + 1 },
+    });
+    if (defile) dessine();
   }
 
   // Ce qui vient : la tornade, sinon le prochain changement. { texte, vite (danger tout proche) }
@@ -105,52 +143,76 @@
 
   // Le reste du monde, en gros : une région, c'est plusieurs cartes, donc le temps qu'il fait à la plupart et la moyenne des degrés.
   const COINS = [["ville", "Accueil"], ["cote", "Plages"], ["desert", "Désert"], ["montagne", "Montagnes"]];
+  const lieux = (region) => Object.keys(Climat.LIEUX).filter((id) => Climat.LIEUX[id][0] === region);
   function enGros(region, t) {
-    const la = Object.keys(Climat.LIEUX).filter((id) => Climat.LIEUX[id][0] === region).map((id) => Climat.a(id, t));
+    const la = lieux(region).map((id) => Climat.a(id, t));
     const combien = (id) => la.filter((m) => m.id === id).length;
     return { id: la.reduce((a, m) => (combien(m.id) > combien(a) ? m.id : a), la[0].id), temperature: la.reduce((s, m) => s + m.temperature, 0) / la.length };
   }
-  let coinsA = "";
-  function coins(t) {
-    const nuit = nuitA(), la = COINS.map(([region, nom]) => ({ nom, ...enGros(region, t) }));
-    const cle = nuit + la.map((r) => r.id + degres(r.temperature)).join();
-    if (cle === coinsA) return;
-    coinsA = cle;
-    $(".km-coins", panel).replaceChildren(...la.map((r) => {
-      const item = make("li"), dessin = make("i");
-      item.title = Climat.TEMPS[r.id].nom;
-      item.setAttribute("aria-label", `${r.nom} : ${Climat.TEMPS[r.id].nom}, environ ${degres(r.temperature)}`);
-      dessin.innerHTML = picto(r.id, nuit);
-      item.append(make("span", "", r.nom), dessin, make("b", "", degres(r.temperature)));
-      return item;
-    }));
+  // Un bouton qui ne prend pas le clavier au jeu quand on le touche (Espace doit rester « sauter »).
+  function touche(clic) {
+    const item = make("li"), bouton = make("button");
+    bouton.type = "button";
+    bouton.addEventListener("pointerdown", (event) => event.preventDefault());
+    bouton.addEventListener("mousedown", (event) => event.preventDefault());
+    bouton.addEventListener("click", clic);
+    item.append(bouton);
+    return { item, bouton };
+  }
+  let rangs = null;
+  function coins(t, nuit) {
+    if (!rangs) {
+      rangs = COINS.map(([cle, nom]) => {
+        const { item, bouton } = touche(() => region(cle)), dessin = make("i"), degre = make("b");
+        bouton.append(make("span", "", nom), dessin, degre);
+        return { cle, nom, item, bouton, dessin, degre, vu: "" };
+      });
+      $(".km-coins", panel).replaceChildren(...rangs.map((r) => r.item));
+    }
+    for (const r of rangs) {
+      const m = enGros(r.cle, t), vu = `${m.id}${nuit}${degres(m.temperature)}`;
+      r.bouton.setAttribute("aria-pressed", String(ailleurs?.region === r.cle));
+      if (vu === r.vu) continue;
+      r.vu = vu;
+      r.dessin.innerHTML = picto(m.id, nuit);
+      r.degre.textContent = degres(m.temperature);
+      r.bouton.title = Climat.TEMPS[m.id].nom;
+      r.bouton.setAttribute("aria-label", `${r.nom} : ${Climat.TEMPS[m.id].nom}, environ ${degres(m.temperature)}`);
+    }
   }
 
-  let suiteA = "";
+  let suiteA = "", boutons = [];
   function dessine() {
     if (panel.hidden) return;
-    const t = options.clock(), id = options.mapId(), m = Climat.a(id, t);
-    $(".km-temp", panel).textContent = degres(m.temperature);
+    const t = options.clock(), id = ailleurs?.id || options.mapId();
+    if (but && but < t) { but = 0; depuis = -1e9; }
+    const quand = t + decalage(performance.now()), m = Climat.a(id, quand);
+    // Une région est donnée en gros : les mêmes degrés en haut que sur sa ligne.
+    $(".km-temp", panel).textContent = degres(ailleurs ? enGros(ailleurs.region, quand).temperature : m.temperature);
     ecrit($(".km-nom", panel), Climat.TEMPS[m.id].nom);
-    coins(t);
+    coins(quand, nuitA(quand));
     // Les trois prochains changements : un dessin, une heure.
-    const suite = [];
-    for (const p of Climat.previsions(id, t, 8)) if (suite.length < 3 && p.id !== (suite.at(-1)?.id || m.id)) suite.push(p);
-    const cle = suite.map((p) => `${p.id}${Math.round(p.at)}`).join();
-    if (cle === suiteA) return;
-    suiteA = cle;
-    $(".km-suite", panel).replaceChildren(...suite.map((p) => {
-      const item = make("li"), nom = Climat.TEMPS[p.id].nom;
-      item.title = nom;
-      item.setAttribute("aria-label", `${nom} à ${heure(p.at)}`);
-      item.innerHTML = picto(p.id, nuitA(p.at + 60));
-      item.append(make("span", "", heure(p.at)));
-      return item;
-    }));
+    const suite = [], ici = Climat.a(id, t).id;
+    for (const p of Climat.previsions(id, t, 8)) if (suite.length < 3 && p.id !== (suite.at(-1)?.id || ici)) suite.push(p);
+    const cle = id + suite.map((p) => `${p.id}${Math.round(p.at)}`).join();
+    if (cle !== suiteA) {
+      suiteA = cle;
+      boutons = suite.map((p) => {
+        const nom = Climat.TEMPS[p.id].nom, { item, bouton } = touche(() => vers(but === p.plein ? 0 : p.plein));
+        bouton.title = nom;
+        bouton.setAttribute("aria-label", `${nom} à ${heure(p.at)}`);
+        bouton.innerHTML = picto(p.id, nuitA(p.at + 60));
+        bouton.append(make("span", "", heure(p.at)));
+        return { item, bouton, plein: p.plein };
+      });
+      $(".km-suite", panel).replaceChildren(...boutons.map((b) => b.item));
+    }
+    for (const b of boutons) b.bouton.setAttribute("aria-pressed", String(but === b.plein));
   }
 
   function montre(ouvert) {
     panel.hidden = !ouvert;
+    ailleurs = null; but = 0; depuis = -1e9;
     dessine();
     bouton.setAttribute("aria-expanded", String(ouvert));
   }

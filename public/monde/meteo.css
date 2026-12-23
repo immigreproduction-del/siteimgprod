@@ -33,6 +33,7 @@ html.is-phone.is-land .monde .meteo-widget { right: calc(max(8px, env(safe-area-
 #monde #mondeMeteo { width: 236px; height: auto; min-height: 0; max-height: none; padding: 16px 18px 15px; overflow: hidden; border: 0; border-radius: 26px; background: #2a2548; color: #fff; box-shadow: 0 14px 34px rgb(10 6 26 / .5); text-shadow: 0 1px 8px rgb(18 12 44 / .6); }
 #monde #mondeMeteo:not([hidden]) { display: block; }
 #mondeMeteo canvas { position: absolute; top: 0; left: 0; width: 100%; height: 210px; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+#mondeMeteo #mondeMeteoVitre { z-index: 2; height: 100%; -webkit-mask-image: none; mask-image: none; }
 #mondeMeteo::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; background: radial-gradient(130% 90% at 0 18%, rgb(18 12 44 / .36), transparent 62%), linear-gradient(rgb(18 12 44 / .06), rgb(18 12 44 / .5)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); pointer-events: none; }
 #mondeMeteo > :is(p, ul) { position: relative; z-index: 2; }
 /* On la ferme en touchant ailleurs ou le widget ; la croix ne sort qu'au clavier. */
@@ -41,14 +42,21 @@ html.is-phone.is-land .monde .meteo-widget { right: calc(max(8px, env(safe-area-
 .km-la { display: grid; margin: 0; }
 .km-temp { margin-left: -1px; font: 700 56px/1.08 var(--sign); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .km-nom { font-size: 15.5px; font-weight: 800; }
-.km-suite { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; margin: 18px -6px 0; padding: 0; list-style: none; }
+.km-suite { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; margin: 13px -6px 0; padding: 0; list-style: none; }
 .km-suite:empty { display: none; }
-.km-suite li { display: grid; gap: 2px; justify-items: center; }
+.km-suite button { display: grid; gap: 2px; justify-items: center; width: 100%; padding: 5px 0 6px; }
+/* Un temps ou une région qu'on touche pour en voir le ciel : rien de plus qu'un voile clair. */
+#mondeMeteo li button { border: 0; border-radius: 13px; background: none; color: inherit; font: inherit; text-shadow: inherit; cursor: pointer; transition: background-color .18s, scale .16s ease-out; -webkit-tap-highlight-color: transparent; }
+#mondeMeteo li button:active { scale: .96; }
+#mondeMeteo li button[aria-pressed="true"] { background: rgb(255 255 255 / .2); }
+#mondeMeteo li button:focus-visible { outline: 2px solid #ffdd8d; outline-offset: -2px; }
+@media (hover: hover) { #mondeMeteo li button:not([aria-pressed="true"]):hover { background: rgb(255 255 255 / .1); } }
 .km-suite svg { display: block; width: 32px; height: 32px; }
 .km-suite span { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* Les quatre régions, en gros : un nom, un dessin, des degrés. */
-.km-coins { margin: 14px 0 0; padding: 7px 0 0; border-top: 1px solid rgb(255 255 255 / .16); list-style: none; }
-.km-coins li { display: grid; grid-template-columns: 1fr 26px 38px; align-items: center; height: 31px; font-size: 14px; font-weight: 700; }
+.km-coins { margin: 9px 0 0; padding: 7px 0 0; border-top: 1px solid rgb(255 255 255 / .16); list-style: none; }
+.km-coins button { display: grid; grid-template-columns: 1fr 26px 38px; align-items: center; width: calc(100% + 16px); height: 31px; margin: 0 -8px; padding: 0 8px; text-align: left; }
+#mondeMeteo .km-coins button { border-radius: 10px; font-size: 14px; font-weight: 700; }
 .km-coins svg { display: block; width: 26px; height: 26px; }
 .km-coins b { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
 
@@ -61,7 +69,8 @@ html.is-phone:has(#mondeMeteo:not([hidden])) .mhud-backdrop { background: none; 
 /* Couché, la hauteur manque : les régions vont deux par deux. */
 html.is-phone.is-land #monde #mondeMeteo { width: 322px; }
 html.is-phone.is-land .km-coins { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
-html.is-phone.is-land .km-coins li { grid-template-columns: 1fr 24px 36px; font-size: 13px; }
+html.is-phone.is-land .km-coins button { grid-template-columns: 1fr 24px 36px; }
+html.is-phone.is-land #mondeMeteo .km-coins button { font-size: 13px; }
 /* Elle se déplie depuis le widget, puis ses lignes arrivent l'une après l'autre. */
 .monde .meteo-widget { transition: scale .16s ease-out; }
 .monde .meteo-widget:active { scale: .96; }
@@ -74,5 +83,5 @@ html.is-phone #monde #mondeMeteo { transform-origin: calc(100% - 60px) 0; }
 @keyframes meteo-ligne { from { opacity: 0; translate: 0 8px; } }
 @media (prefers-reduced-motion: reduce) {
   html #monde #mondeMeteo:not([hidden]), #mondeMeteo > :is(p, ul) { animation: none; }
-  .monde .meteo-widget { transition: none; }
+  .monde .meteo-widget, #mondeMeteo li button { transition: none; }
 }

@@ -364,14 +364,14 @@
 
   // ---------- Les prévisions ----------
 
-  // Les n prochains épisodes ici : { at, id, temperature, vent, pluie }.
+  // Les n prochains épisodes ici : { at, plein (l'heure où il est bien installé), id, temperature, vent, pluie }.
   function previsions(mapId, t, n = 6) {
     const lieu = dehorsDe(mapId), [, x] = LIEUX[lieu];
     const k = episode(t - x * RETARD);
     return Array.from({ length: n }, (_, i) => {
       const at = debut(k + 1 + i) + x * RETARD;
       const m = a(lieu, at + INSTALLE + 30);
-      return { at, id: m.id, temperature: m.temperature, vent: m.p.vent, pluie: Math.max(m.p.pluie, m.p.neige, m.p.grele) };
+      return { at, plein: at + INSTALLE + 30, id: m.id, temperature: m.temperature, vent: m.p.vent, pluie: Math.max(m.p.pluie, m.p.neige, m.p.grele) };
     });
   }
   // Le prochain temps dangereux dans moins de « delai » secondes, s'il change quelque chose : { id, at }, ou null.
