@@ -179,6 +179,9 @@
       }, 1000);
       return;
     }
+    // Pas par-dessus l'écran d'accueil du téléphone (ouverture.js).
+    const opening = window.MondeOuverture;
+    if (opening && !opening.open) { opening.whenOpen(() => setTimeout(() => show({ force }), 900)); return; }
     shown = true;
     const box = document.createElement("section");
     box.className = "noel-hello";

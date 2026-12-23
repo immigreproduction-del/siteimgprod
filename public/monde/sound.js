@@ -127,8 +127,8 @@
       alertBus = audio.createGain();
       alertBus.connect(audio.destination);
       noise = { white: makeNoise(false), brown: makeNoise(true) };
-      // Les sons des gestes, prêts avant le premier (après le chargement de tout ce fichier).
-      setTimeout(preloadClips, 0);
+      // Les sons des gestes, prêts avant le premier : une fois le décor arrivé, ils ne lui prennent pas le réseau.
+      setTimeout(preloadClips, 6000);
       audio.onstatechange = notifyLock;
       applyVolume();
       if (wantedAmbience) startAmbience(wantedAmbience);

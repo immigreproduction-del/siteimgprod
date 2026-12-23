@@ -200,10 +200,12 @@
     ctx.fillStyle = light;
     ctx.fillRect(0, HORIZON + 2, W, depth - 2);
     const color = shine ? "rgb(" + shine.color + ")" : "#ffffff";
+    const [seen1, seen2] = Maps.sight(ctx, 24);
     for (let i = 0; i < 390; i++) {
       const k = i * 2.399963;
       const d = 0.02 + 0.97 * ((i * 0.75487766) % 1) ** 1.65;
       const x = 340 + (i * 169.67 % 790) + Math.sin(k + t * 1.4) * d * 14;
+      if (x < seen1 || x > seen2) continue;
       const y = HORIZON + depth * d + d * Math.sin(t * 2.8 + k) * 1.9;
       const flash = (0.5 + 0.5 * Math.cos(k * 3 + t * (2.1 + Math.cos(k)))) ** 2;
       const beam = shine ? Math.exp(-(((x - shine.x) / (20 + d * 94)) ** 2)) * shine.a : 0;
@@ -211,7 +213,7 @@
       ctx.globalAlpha = Math.min(1, (0.06 + flash * 0.33) * (shadow ? 0.48 : 1) + beam * flash);
       ctx.fillStyle = beam > 0.21 ? color : shadow ? "#0068b2" : "#c2faff";
       ctx.beginPath();
-      ctx.ellipse(x, y, (1.3 + d * 11) * (0.6 + flash), 0.28 + d * 0.78, Math.sin(k + t) * 0.05, 0, 0, TAU);
+      ctx.ellipse(x, y, (1.3 + d * 11) * (0.6 + flash), 0.28 + d * 0.78, Math.sin(k + t) * 0.05, 0, TAU);
       ctx.fill();
     }
     ctx.restore();

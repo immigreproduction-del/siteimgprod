@@ -291,6 +291,8 @@
 
   function torrent(c, image, t) {
     const s = pixels(image);
+    const [seen1, seen2] = Maps.sight(c, 6);
+    const out = (x, reach) => x + reach < seen1 || x - reach > seen2;
     c.save();
     c.beginPath();
     for (const arch of ARCHES) archPath(c, arch);
@@ -298,8 +300,9 @@
 
     // Le fond de l'eau tremble : l'illustration redessinée en fines tranches décalées.
     for (const [x1, x2] of ARCHES) {
-      const a = Math.max(0, x1);
-      const b = Math.min(1672, x2);
+      const a = Math.max(0, x1, seen1);
+      const b = Math.min(1672, x2, seen2);
+      if (b <= a) continue;
       for (let y = SURFACE - 2; y < BOTTOM; y += 3) {
         const dx = 2.4 * Math.sin(y * 0.21 - t * 5.2) + 1.7 * Math.sin(y * 0.07 + t * 3.3);
         const h = Math.min(3, BOTTOM - y);
@@ -319,6 +322,7 @@
     c.globalCompositeOperation = "lighter";
     for (let i = 0; i < 90; i += 1) {
       const x = flow(rnd(i + 1100) * LOOP, 70 + rnd(i + 1101) * 60, t);
+      if (out(x, 24)) continue;
       const h = rnd(i + 1102);
       const y = SURFACE - 6 - h * 52 + 2 * Math.sin(t * 2.4 + i);
       const shine = Math.max(0, Math.sin(t * (2.2 + rnd(i + 1103) * 2.5) + i * 1.7));
@@ -342,6 +346,7 @@
     c.save();
     c.globalCompositeOperation = "screen";
     for (let x = 0; x < 1672; x += 12) {
+      if (out(x, 60)) continue;
       const y = waveY(x, t);
       const slope = (waveY(x + 6, t) - waveY(x - 6, t)) / 12;
       if (slope < 0.02) continue;
@@ -360,6 +365,7 @@
     for (let i = 0; i < 16; i += 1) {
       const v = 70 + rnd(i * 3 + 1) * 110;
       const x = flow(rnd(i * 3 + 2) * LOOP, v, t);
+      if (out(x, 14)) continue;
       const hop = Math.abs(Math.sin(t * (3 + rnd(i) * 3) + i)) * 4;
       const y = 922 + rnd(i * 3 + 3) * 13 - hop;
       goldCoin(c, x, y, 6 + rnd(i + 40) * 3, Math.cos(t * (4 + rnd(i + 9) * 5) + i), Math.sin(t * 2 + i) * 0.4, 0.8);
@@ -371,6 +377,7 @@
     for (let i = 0; i < 26; i += 1) {
       const life = (t * (0.5 + rnd(i + 70) * 0.5) + rnd(i + 71)) % 1;
       const x = flow(rnd(i + 72) * LOOP, 160, t) + life * 30;
+      if (out(x, 5)) continue;
       const y = BOTTOM - 4 - life * (BOTTOM - SURFACE - 4);
       c.beginPath();
       c.arc(x, y, 1.3 + rnd(i + 73) * 2.2, 0, TAU);
@@ -386,6 +393,7 @@
       for (let i = 0; i < 46; i += 1) {
         const n = layer * 100 + i;
         const x = flow(rnd(n) * LOOP, v * (0.85 + rnd(n + 5) * 0.3), t);
+        if (out(x, 64)) continue;
         const y = SURFACE + 5 + layer * 15 + rnd(n + 1) * 10 + 1.4 * Math.sin(t * 4 + n);
         const len = 16 + rnd(n + 2) * 42 - layer * 6;
         c.beginPath();
@@ -400,6 +408,7 @@
     for (const [x1, x2] of ARCHES) {
       const a = Math.max(-10, x1);
       const b = Math.min(1690, x2);
+      if (b < seen1 || a > seen2) continue;
       // La surface qui ondule : un liseré clair, une ombre dessous.
       c.beginPath();
       c.moveTo(a, SURFACE - 14);
@@ -494,6 +503,7 @@
     for (let i = 0; i < 30; i += 1) {
       const v = 360 + rnd(i + 200) * 120;
       const x = flow(rnd(i + 201) * LOOP, v, t);
+      if (out(x, 26)) continue;
       const y = waveY(x, t) + 1 + rnd(i + 202) * 4;
       c.fillStyle = "rgba(255, 255, 255, .78)";
       for (let k = 0; k < 4; k += 1) {
@@ -505,7 +515,7 @@
     for (let i = 0; i < 18; i += 1) {
       const x = flow(rnd(i + 300) * LOOP, 300, t);
       const twinkle = Math.max(0, Math.sin(t * 6 + i * 1.9)) ** 3;
-      if (twinkle > 0.05) sparkle(c, x, waveY(x, t) + 2, 6 * twinkle, "#e9fdff");
+      if (twinkle > 0.05 && !out(x, 12)) sparkle(c, x, waveY(x, t) + 2, 6 * twinkle, "#e9fdff");
     }
 
     floaters(c, t);
@@ -670,6 +680,8 @@
   }
 
   function cascade(c, image, t) {
+    const [seen1, seen2] = Maps.sight(c, 420);
+    if (seen2 < CHUTE.x1 || seen1 > CHUTE.x2) return;
     const tex = fallTexture(image);
     const jackpot = inJackpot(t);
     const speed = jackpot ? 560 : 340;

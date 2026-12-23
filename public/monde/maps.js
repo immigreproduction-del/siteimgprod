@@ -160,6 +160,16 @@
     ctx.restore();
   }
 
+  // Ce que montre le téléphone tenu debout, en coordonnées du dessin en cours : [gauche, droite], avec une marge. Tout,
+  // partout ailleurs (et sur un calque de travail). Sert à sauter ce qui tomberait hors de l'écran.
+  function sight(ctx, margin = 0) {
+    const view = window.kafView;
+    const m = view?.layers.has(ctx.canvas) && ctx.getTransform();
+    if (!m || !m.a || m.b) return [-Infinity, Infinity];
+    const a = (view.x0 - m.e) / m.a, b = (view.x1 - m.e) / m.a;
+    return [Math.min(a, b) - margin, Math.max(a, b) + margin];
+  }
+
   // decode : la décompresser tout de suite ; non pour les lieux voisins sur téléphone (voir loadArt).
   // Un réseau mobile qui hoquette : on redemande deux fois avant de s'en passer.
   const load = (key, src, into = IMG, decode = true, tries = 2) => new Promise((resolve) => {
@@ -264,6 +274,7 @@
   hidden("light", light);
   hidden("overlay", overlay);
   hidden("inView", inView);
+  hidden("sight", sight);
   hidden("missingArt", missingArt);
   // Les répliques de Noël des PNJ : noel(base, hiver) garde la liste de base, et lit hiver à sa place pendant Noël
   // (fete.js), relu à chaque lecture : le changement de saison se fait tout seul. Pour un objet de listes ({ id: [...] }),

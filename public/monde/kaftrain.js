@@ -1162,10 +1162,14 @@
     riders = RIDERS.map((car, i) => car.map(([w, { k, ...look }, d]) => ({ w, d, person: figure(`kaftrain-${i}-${w}`, { ...look, p: list[k % list.length] || 0 }, d) })));
     return riders;
   }
+  // Ce que montre le téléphone debout, dans le repère du train (maps.js).
+  const sight = (c, margin = 0) => window.WorldMaps?.sight?.(c, margin) || [-Infinity, Infinity];
   // Un perso assis contre une vitre : la tête et les épaules, quelle que soit sa taille. x : le milieu de la vitre.
   function atWindow(c, person, x, y1, y2, x1, x2, now, size = 0.9) {
     const art = window.WorldArt;
     if (!art) return;
+    const [seen1, seen2] = sight(c);
+    if (x2 < seen1 || x1 > seen2) return;
     c.save();
     rr(c, x1, y1, x2 - x1, y2 - y1, [13, 13, 5, 5]);
     c.clip();
@@ -1211,14 +1215,27 @@
     c.fillStyle = "#1f4a2a";
     c.fillRect(x - 1.4 * k, y - 0.8 * k, 2.8 * k, 1.8 * k);
   }
+  const halos = new Map();
   function xmasHalo(c, x, y, color, a, r) {
     if (a < 0.03) return;
-    const g = c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, tint(color, 0.55 * a));
-    g.addColorStop(0.35, tint(color, 0.22 * a));
-    g.addColorStop(1, tint(color, 0));
-    c.fillStyle = g;
-    c.fillRect(x - r, y - r, r * 2, r * 2);
+    // Une lueur par couleur, peinte une fois.
+    let halo = halos.get(color);
+    if (!halo) {
+      halo = document.createElement("canvas");
+      halo.width = halo.height = 64;
+      const h = halo.getContext("2d");
+      const g = h.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, tint(color, 0.55));
+      g.addColorStop(0.35, tint(color, 0.22));
+      g.addColorStop(1, tint(color, 0));
+      h.fillStyle = g;
+      h.fillRect(0, 0, 64, 64);
+      halos.set(color, halo);
+    }
+    const before = c.globalAlpha;
+    c.globalAlpha = before * Math.min(1, a);
+    c.drawImage(halo, x - r, y - r, r * 2, r * 2);
+    c.globalAlpha = before;
   }
   // Un nœud rouge, ses deux boucles et ses deux pans.
   function bow(c, x, y, k = 1) {
@@ -1269,8 +1286,29 @@
     pts.forEach(([x, y], i) => { if (i % 3 === 1) bulbs.push([x, y + 2.5 * k, XMAS[bulbs.length % XMAS.length], bulbs.length + seed]); });
     return bulbs;
   }
-  function firRope(c, hooks, sag, t, k = 1, seed = 0) {
+  // La corde et ses aiguilles ne bougent pas : peintes une fois, puis recopiées ; les ampoules, elles, clignotent.
+  const ropes = new Map();
+  function rope(hooks, sag, k, seed) {
+    const key = `${seed}|${k}|${sag}|${hooks.join()}`;
+    let it = ropes.get(key);
+    if (it) return it;
     const pts = ropePoints(hooks, sag, k);
+    const xs = pts.map(([x]) => x), ys = pts.map(([, y]) => y);
+    const m = 7 * k;
+    const x = Math.min(...xs) - m, y = Math.min(...ys) - m;
+    const w = Math.max(...xs) + m - x, h = Math.max(...ys) + m - y;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(w * 2);
+    canvas.height = Math.ceil(h * 2);
+    const c = canvas.getContext("2d");
+    c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    c.translate(-x, -y);
+    paintRope(c, pts, k, seed);
+    it = { canvas, x, y, w, h, bulbs: ropeBulbs(pts, k, seed) };
+    ropes.set(key, it);
+    return it;
+  }
+  function paintRope(c, pts, k, seed) {
     const trace = () => {
       c.beginPath();
       pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
@@ -1292,10 +1330,14 @@
     c.lineWidth = 1.5 * k;
     c.strokeStyle = "#62bd6b";
     c.stroke();
-    const bulbs = ropeBulbs(pts, k, seed);
-    for (const [x, y, color, n] of bulbs) xmasBulb(c, x, y, color, blink(n, t), k);
-    for (const [x, y] of hooks) bow(c, x, y, k);
-    return bulbs;
+  }
+  function firRope(c, hooks, sag, t, k = 1, seed = 0) {
+    const it = rope(hooks, sag, k, seed);
+    const [seen1, seen2] = sight(c, 12 * k);
+    if (it.x < seen2 && it.x + it.w > seen1) c.drawImage(it.canvas, it.x, it.y, it.w, it.h);
+    for (const [x, y, color, n] of it.bulbs) if (x > seen1 && x < seen2) xmasBulb(c, x, y, color, blink(n, t), k);
+    for (const [x, y] of hooks) if (x > seen1 && x < seen2) bow(c, x, y, k);
+    return it.bulbs;
   }
   // Une couronne de sapin : l'anneau, ses aiguilles, ses baies de houx, le nœud en bas.
   function wreath(c, x, y, r, seed = 0) {
@@ -1386,10 +1428,12 @@
   // le voile de la nuit qui les éteindrait.
   function noelLights(c, head, t, on) {
     if (!noel() || on < 0.02) return;
-    const strands = [[head - LOCO, ropeBulbs(ropePoints(LOCO_HOOKS, 7, 1), 1, 50)]];
-    for (let i = 0; i < CARS; i += 1) strands.push([carLeft(head, i), ropeBulbs(ropePoints(CAR_HOOKS, 10, 1), 1, i * 9)]);
+    const strands = [[head - LOCO, rope(LOCO_HOOKS, 7, 1, 50).bulbs]];
+    for (let i = 0; i < CARS; i += 1) strands.push([carLeft(head, i), rope(CAR_HOOKS, 10, 1, i * 9).bulbs]);
+    const [seen1, seen2] = sight(c, 16);
     for (const [x0, bulbs] of strands) {
       for (const [x, y, color, n] of bulbs) {
+        if (x0 + x < seen1 || x0 + x > seen2) continue;
         const g = blink(n, t);
         xmasHalo(c, x0 + x, y + 3, color, g * on, 15);
         if (g > 0.3) {

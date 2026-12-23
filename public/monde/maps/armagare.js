@@ -995,8 +995,9 @@
   // L'affiche est celle du poteau d'Armadillo (armadillo.js).
   const WANTED = { x: 1839, y: 306, w: 120, h: 160, ring: [1899, 290] };
   const wantedArt = new Image();
-  wantedArt.src = "/assets/monde/armadillo/wanted.webp?v=1";
   function drawWanted(c) {
+    // Demandée ici, pas à l'ouverture du jeu.
+    if (!wantedArt.src) wantedArt.src = "/assets/monde/armadillo/wanted.webp?v=1";
     if (!wantedArt.complete || !wantedArt.naturalWidth) return;
     const { x, y, w, h, ring: [rx, ry] } = WANTED;
     const hooks = [[x + 14, y + 6], [x + w - 14, y + 6]];

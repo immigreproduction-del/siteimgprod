@@ -72,6 +72,7 @@
       box.append(tip);
     }
   }
+  const Opening = window.MondeOuverture;   // ouverture.js : le décor demandé tôt, l'écran d'accueil du téléphone
   const LOOK_AUTO_KEY = "monde-look-auto";   // l'apparence est encore celle tirée au hasard
   // Cette page : le serveur n'en garde qu'une en ligne par compte (une nouvelle page coupe l'ancienne).
   const TAB = Array.from(crypto.getRandomValues(new Uint8Array(9)), (byte) => (byte % 36).toString(36)).join("");
@@ -404,6 +405,7 @@
     checkVersion();
     Maps.loadArt(map).then(() => {
       if (world.map === map && !painted) buildLayers();
+      if (world.map === map) Opening?.remember(map);
       prepareNeighbours(map);
     });
     const start = arrival(world.map, spawn || world.map.spawn);
@@ -1647,6 +1649,7 @@
     }
     const loading = (world.map.art && !world.map.artLoaded) || (world.arriving && now - world.arriving < ARRIVE_MS);
     // Par une porte, le noir attend qu'on y soit entré (portes.js).
+    if (!loading && !world.leaving && Opening && !Opening.open) Opening.reveal();
     world.fade = world.leaving ? (now < (world.leaving.dark || 0) ? world.fade : Math.max(0, world.fade - dt * 4.2)) : loading ? 0 : Math.min(1, world.fade + dt * 3.4);
     ears();
   }
@@ -2442,6 +2445,12 @@
     buildLayers();
     placeMove();
     panCamera(true);
+    // Changer de taille vide la toile : on redessine aussitôt, sinon la scène disparaît le temps d'une image ou deux
+    // (à chaque fois que l'allure baisse la finesse, ou que l'on tourne le téléphone).
+    if (Mobile.phone && world.me && world.fade > 0 && !world.leaving) {
+      world.drawnAt = performance.now();
+      draw(world.drawnAt, 1);
+    }
   }
 
   // ---------- L'allure (téléphone) ----------
@@ -4084,7 +4093,7 @@
     try { seen = localStorage.getItem(TOUR_KEY) === "1"; } catch {}
     help.hidden = true;
     // Un instant après l'arrivée, le temps que le monde s'affiche.
-    if (!seen) setTimeout(startTour, 700);
+    if (!seen) (Opening?.whenOpen || ((run) => run()))(() => setTimeout(startTour, 700));
   }
 
   // Son : volume du monde, volume d'Immigré FM, coupure.
@@ -4293,7 +4302,9 @@
     world.look = loadLook();
     // « Ne pas déranger » (la lune à côté du pseudo) : un réglage de l'appli (appli.js), jamais gardé ailleurs.
     try { world.look.dd = document.documentElement.classList.contains("kafapp") && localStorage.getItem("kafapp-dnd") === "1" ? 1 : 0; } catch { world.look.dd = 0; }
-    $("#mondeLoading")?.remove();
+    // Sur téléphone, l'écran d'accueil reste jusqu'à ce que le lieu se dessine (frame) ; 12 s au plus.
+    if (Opening?.phone) setTimeout(Opening.reveal, 12_000);
+    else $("#mondeLoading")?.remove();
     buildEmotes();
     buildLook();
     buildHelp();

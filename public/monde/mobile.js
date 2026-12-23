@@ -8,17 +8,9 @@
 // ?tactile : fait comme un téléphone sur ordinateur (essais) ; ?tactile=tablette : écran tactile seulement.
 (() => {
   const html = document.documentElement;
-  const query = new URLSearchParams(location.search);
-  const forced = query.has("tactile");
   const ua = navigator.userAgent || "";
-  // Certains Android (Honor, Huawei, Samsung avec stylet) disent « survol possible » : on se fie aussi à l'appareil.
-  const touch = forced
-    || matchMedia("(hover: none) and (pointer: coarse)").matches
-    || (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Mobile/i.test(ua))
-    || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
-  const phone = forced ? query.get("tactile") !== "tablette" : touch && Math.min(screen.width, screen.height) <= 600;
-  html.classList.toggle("is-touch", touch);
-  html.classList.toggle("is-phone", phone);
+  // Tactile, téléphone : décidé avant la première image (ouverture.js).
+  const { touch, phone } = window.MondeOuverture;
 
   const $ = (selector) => document.querySelector(selector);
   const typing = () => document.activeElement?.matches?.("input, textarea, [contenteditable]");

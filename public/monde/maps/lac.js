@@ -842,21 +842,21 @@
     s.globalCompositeOperation = "source-over";
     c.save();
     c.globalAlpha = alpha;
-    c.filter = "blur(0.6px)";
+    if (!soft()) c.filter = "blur(0.6px)";
     c.translate(0, lineY);
     c.scale(1, -squash);
     c.translate(0, -lineY);
     blit(c, sp);
     c.restore();
   }
-  function reflections(c, crowd, now, t) {
-    const r = c.ratio;
+  function reflections(c, crowd, now, t, [seen1, seen2]) {
+    const r = c.ratio * (soft() ? 0.6 : 1);
     for (const person of crowd) {
       const b = person.body;
       if (b.swim) continue;
       const x = feetX(person);
       const y = feetY(person);
-      if (x < 60 || x > 1010 || y < ICE_Y - 150 || y > ICE_Y + 2) continue;
+      if (x < seen1 || x > seen2 || x < 60 || x > 1010 || y < ICE_Y - 150 || y > ICE_Y + 2) continue;
       if (!onIce(b) && b.ground) continue;
       const lift = Math.max(0, ICE_Y - y);
       const sp = sprite("refl", person, x, y, now, r);
@@ -867,7 +867,7 @@
     }
     // Firmin aussi, sur son tabouret ou en marchant sur la glace.
     const f = firminAt(t);
-    if (f.phase !== "dedans" && f.phase !== "dort" && f.x < 900 && f.y >= STOOL.y) {
+    if (f.phase !== "dedans" && f.phase !== "dort" && f.x < 900 && f.y >= STOOL.y && f.x > seen1 && f.x < seen2) {
       const sp = sprite("refl", FIRMIN.person, f.x, f.y, now, r, (s) => drawPerson(s, FIRMIN, f.x, f.y, now));
       mirror(c, sp, f.x, f.y, f.y, now, 0.5);
     }
@@ -1108,10 +1108,13 @@
     }
     return list.sort((p, q) => q.a - p.a).slice(0, 2).filter((s) => s.a > 0.02);
   }
+  // Sur téléphone, ombres et reflets sont pris en petit : l'agrandissement les adoucit, sans passer par un flou (que
+  // Safari ignore, et qui coûte cher ailleurs).
+  const soft = () => Boolean(window.MondeMobile?.phone);
   function castShadow(ctx, sp, x, gy, height, s) {
     ctx.save();
     ctx.globalAlpha = s.a * (1 - clamp(height / 220, 0, 0.85));
-    ctx.filter = `blur(${s.blur}px)`;
+    if (!soft()) ctx.filter = `blur(${s.blur}px)`;
     ctx.transform(1, 0, -s.sx, -s.sy, x + height * s.sx, gy + height * s.sy);
     ctx.drawImage(sp.c.canvas, 0, 0, sp.w, sp.h, sp.box.x - x, sp.box.y - (gy - height), sp.box.w, sp.box.h);
     ctx.restore();
@@ -1134,15 +1137,23 @@
     const sky = window.WorldSky?.state?.();
     if (!sky) return;
     const on = smooth(0.15, 0.6, 1 - sky.light);
-    const r = ratioOf(ctx);
+    const r = ratioOf(ctx) * (soft() ? 0.45 : 1);
+    // Une ombre s'étire loin : la marge est large.
+    const [seen1, seen2] = Maps.sight(ctx, 230);
     const one = (who, x, y, ground, draw) => {
+      if (x < seen1 || x > seen2) return;
       const gy = ground ? y : groundUnder(x, y);
       if (gy === null) return;
       const list = shadowsOf(x, gy, sky, on);
       if (!list.length) return;
       const height = Math.max(0, gy - y);
+      // Dessiné une fois, teinté pour chaque lumière.
+      const base = sprite("shadowBase", who, x, y, now, r, draw);
       for (const s of list) {
-        const sp = sprite("shadow", who, x, y, now, r, draw);
+        const c = pad("shadow", base.w, base.h);
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.drawImage(base.c.canvas, 0, 0, base.w, base.h, 0, 0, base.w, base.h);
+        const sp = { ...base, c };
         silhouette(sp, s.rgb);
         castShadow(ctx, sp, x, gy, height, s);
       }
@@ -2646,7 +2657,7 @@
     drawHole(over, t);
     drawMarks(over, t, false);
     drawCracks(over, t);
-    reflections(over, crowd, now, t);
+    reflections(over, crowd, now, t, Maps.sight(ctx, 80));
     flushIce(ctx, over);
     const add = iceLayer(ctx, "add");
     iceShine(add, t);

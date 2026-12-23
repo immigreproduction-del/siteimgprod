@@ -246,15 +246,21 @@
   // En dessous, décaler les tranches du décor et des nageurs. Au-dessus,
   // retourner le décor et le comprimer en reflets brisés par le clapot.
   let mirror, reflection;
+  // La part du bassin que montre l'écran (téléphone debout : une tranche de la carte).
+  const seenOf = (c, margin) => window.WorldMaps?.sight?.(c, margin) || [-Infinity, Infinity];
   function optics(c, s, image, ratio) {
-    const { x1, x2, y, bottom } = s.zone;
+    const { y, bottom } = s.zone;
+    const [seen1, seen2] = seenOf(c, 14);
+    const x1 = Math.max(s.zone.x1, seen1), x2 = Math.min(s.zone.x2, seen2);
     const width = x2 - x1;
+    if (width <= 0) return;
     const height = Math.min(145, bottom - y);
     const m = c.getTransform();
     const scale = Math.min(2, m.a);
     if (!mirror) mirror = document.createElement("canvas");
     const w = Math.ceil((width + 16) * scale), h = Math.ceil((height + 90) * scale);
-    if (mirror.width !== w || mirror.height !== h) { mirror.width = w; mirror.height = h; }
+    // Agrandie au besoin, jamais rétrécie : la tranche visible change de largeur au bord du bassin.
+    if (mirror.width < w || mirror.height < h) { mirror.width = Math.max(w, mirror.width); mirror.height = Math.max(h, mirror.height); }
     const g = mirror.getContext("2d");
     g.globalCompositeOperation = "copy";
     if (image) g.drawImage(image, (x1 - 8) * ratio, (y - 90) * ratio, w * ratio / scale, h * ratio / scale, 0, 0, w, h);
@@ -269,7 +275,7 @@
     // Briser l'image réfléchie en rides, puis orienter chaque morceau selon
     // la normale locale. Les reflets restent attachés au pied des objets.
     if (!reflection) reflection = document.createElement("canvas");
-    if (reflection.width !== w) { reflection.width = w; reflection.height = 54; }
+    if (reflection.width < w) { reflection.width = w; reflection.height = 54; }
     const r = reflection.getContext("2d");
     r.clearRect(0, 0, w, 54);
     r.setTransform(1, 0, 0, -1, 0, 54);
@@ -281,7 +287,8 @@
     }
     c.globalAlpha = s.zone.kind === "pond" ? 0.58 : 0.92;
     for (let i = 0; i < s.n; i++) {
-      const a = i * s.dx;
+      const a = s.zone.x1 + i * s.dx - x1;
+      if (a < -s.dx || a > width) continue;
       const slope = (s.level[i + 1] - s.level[i]) / s.dx;
       const stretch = clamp(1 - slope * 0.82, 0.54, 1.48);
       c.drawImage(reflection, (8 + a + clamp(6 * slope, -6, 6)) * scale, 0, s.dx * scale, 54,
@@ -345,7 +352,8 @@
     const h = Math.min(145, z.bottom - z.y);
     c.translate(z.x1 - 72, z.y);
     c.transform(1, 0, 0.34, 1, 0, 0);
-    for (let x = 0; x < z.x2 - z.x1 + 72; x += 328) c.drawImage(caustic, x, 0, 328, h);
+    const [seen1, seen2] = seenOf(c, 80);
+    for (let x = 0; x < z.x2 - z.x1 + 72; x += 328) if (x + 328 > seen1 && x < seen2) c.drawImage(caustic, x, 0, 328, h);
     c.restore();
   }
 
@@ -367,8 +375,10 @@
     light.addColorStop(0, "#dafff949");
     light.addColorStop(0.95, "#7afaff00");
     c.fillStyle = light;
+    const [seen1, seen2] = seenOf(c, depth * 0.6 + 30);
     for (let i = 0; i < s.n; i += 2) {
       const x = z.x1 + i * s.dx;
+      if (x < seen1 || x > seen2) continue;
       const y = surface(z, x, t);
       const tilt = (surface(z, x + 8, t) - surface(z, x - 8, t)) / 16;
       c.globalAlpha = (0.2 + 0.8 * sun) * clamp(0.08 + tilt * 1.5, 0, 0.6);
@@ -388,9 +398,11 @@
   // Taches de lumière, fines aux extrémités, avec une dérive différente à chaque profondeur.
   function glints(c, s) {
     const { zone: z, t } = s;
+    const [seen1, seen2] = seenOf(c, 10);
     for (let i = 0; i < s.n / 2; i++) {
       const k = i * 2.39996;
       const x = z.x1 + ((i * 73.47) % (z.x2 - z.x1)) + Math.sin(t * 0.85 + k) * 11;
+      if (x < seen1 || x > seen2) continue;
       const d = (i * 0.381966) % 1;
       const y = surface(z, x, t) + 1 + d * d * 26;
       const slope = (offset(z, x + 5, t) - offset(z, x - 5, t)) / 10;

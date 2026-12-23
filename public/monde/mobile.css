@@ -397,3 +397,26 @@ html.is-phone .monde-sound input[type="range"] { height: 34px; }
 html.is-phone .monde-sound .monde-button { height: 44px; }
 /* Le fil est posé sur la teinte du lieu : un texte clair, lisible même dans la neige. */
 html.is-phone.is-port .monde-history:empty::before { color: rgba(255, 255, 255, .8); }
+
+/* L'écran d'accueil (ouverture.js) : tout l'écran, dès la première image, jusqu'à ce que le lieu soit prêt. */
+html.is-phone .monde-loading { position: fixed; inset: 0; z-index: 400; align-content: center; justify-items: center; gap: 18px; padding: 0 28px 12vh; border-radius: 0; background: radial-gradient(90% 55% at 50% 40%, #2b1a4d, #150d27 58%, #0d0a16); transition: opacity .38s ease, transform .38s ease; }
+html.is-phone .monde-loading.is-leaving { opacity: 0; transform: scale(1.05); pointer-events: none; }
+html.is-phone .monde-loading-mark { width: 96px; height: 96px; background: radial-gradient(circle at 35% 30%, #e9cf94, #a98247); }
+html.is-phone .monde-loading strong { font-size: 34px; }
+html.is-phone .monde-loading span { position: relative; width: min(220px, 56vw); height: 6px; overflow: hidden; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .1); animation: none !important; }
+html.is-phone .monde-loading span::after { content: ""; position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(90deg, #ffb81c, #ffe27a); transform: scaleX(var(--k, .04)); transform-origin: left; transition: transform .35s ease-out; }
+/* L'astuce arrive après le reste : posée à part, elle ne pousse rien. */
+html.is-phone .monde-loading p { position: absolute; right: 0; bottom: calc(9vh + var(--m-safe-b)); left: 0; max-width: 340px; margin: 0 auto; font-size: 14px; animation: m-tip .5s ease both; }
+html.is-phone .monde-loading-back { position: absolute; bottom: calc(18px + var(--m-safe-b)); left: 50%; height: 44px; padding: 0 22px; border: 1px solid var(--line-strong); border-radius: 22px; background: rgba(255, 255, 255, .06); color: var(--text); font: 700 14px var(--ui, inherit); transform: translateX(-50%); }
+html.is-phone.is-land .monde-loading { gap: 12px; padding-bottom: 14vh; }
+html.is-phone.is-land .monde-loading-mark { width: 72px; height: 72px; }
+html.is-phone.is-land .monde-loading p { bottom: calc(6vh + var(--m-safe-b)); max-width: 460px; }
+html.is-phone.is-land .monde-loading-back { right: calc(18px + var(--m-safe-r)); left: auto; transform: none; }
+@keyframes m-tip { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { html.is-phone .monde-loading { transition: opacity .2s; } html.is-phone .monde-loading.is-leaving { transform: none; } html.is-phone .monde-loading p { animation: none; } }
+/* Le fil du tchat : ses lignes du haut s'effacent en douceur au lieu d'être coupées net, et les annonces restent lisibles
+   sur la teinte claire d'un lieu enneigé. */
+html.is-phone.is-port .monde:not(.m-feed) .monde-history:not(:empty) { -webkit-mask-image: linear-gradient(#0000, #000 22px); mask-image: linear-gradient(#0000, #000 22px); }
+html.is-phone .monde-line.is-system { color: rgba(236, 228, 255, .82); }
+html.is-phone .monde-line { text-shadow: 0 1px 2px rgba(8, 5, 18, .75); }
+html.is-phone .monde-line :is(button:not(.monde-line-name)) { text-shadow: none; }

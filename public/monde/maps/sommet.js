@@ -543,6 +543,7 @@
 
   // L'aurore : des rideaux verts frangés de violet qui ondulent lentement (une colonne étirée par trait).
   let auroraLayer = null;
+  let auroraAt = -Infinity;
   const ribbonSprites = [];
   function ribbon(i) {
     if (ribbonSprites[i]) return ribbonSprites[i];
@@ -568,6 +569,9 @@
       auroraLayer.width = W / 2;
       auroraLayer.height = 300;
     }
+    // Elle ondule lentement : sur téléphone, 20 fois par seconde suffisent (plus de 1200 colonnes à chaque fois).
+    if (window.MondeMobile?.phone && t >= auroraAt && t - auroraAt < 0.048) return auroraLayer;
+    auroraAt = t;
     const c = auroraLayer.getContext("2d");
     c.globalCompositeOperation = "source-over";
     c.clearRect(0, 0, W / 2, 300);
