@@ -15,6 +15,11 @@
   // La montagne, en haut du télésiège (de gauche à droite) : une rangée à part, au-dessus de la rue.
   const MOUNTAIN = ["lac", "piste", "station", "chalet", "sommet"];
   const INSIDE = ["qg", "boite", "vieilleboite", "kafkanap", "kafkuisine", "oubliettes", "coffre", "trone", "studio", "supermarche", "kafe", "egouts", "saloon", "sherif"];
+  // La couleur de sa case (mobile.css) : de quoi se repérer sans montrer le lieu.
+  const ZONES = Object.fromEntries(Object.entries({
+    neige: ["pistes", ...MOUNTAIN], foret: ["foret", "qg"], mer: ["plage", "oasis"], desert: ["erg", "sahara", "armadillo", "armaville", "armagare", "saloon", "sherif"],
+    chateau: ["kafkanap", "kafkuisine", "oubliettes", "coffre", "trone", "kafville"], sousterre: ["egouts"],
+  }).flatMap(([zone, ids]) => ids.map((id) => [id, zone])));
   let options = null;
 
   function face(friend) {
@@ -40,6 +45,7 @@
     const here = id === options.mapId();
     const count = here ? Math.max(counts[id] || 0, options.hereCount()) : counts[id] || 0;
     item.dataset.here = String(here);
+    item.dataset.zone = ZONES[id] || "ville";
     item.dataset.empty = String(!count);
     const mates = friends.filter((friend) => friend.map === id);
     item.title = `${map.name} : ${count ? `${count} présent${count > 1 ? "s" : ""}` : "personne"}${mates.length ? ` (${mates.map((friend) => friend.name).join(", ")})` : ""}`;

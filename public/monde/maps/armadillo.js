@@ -1717,7 +1717,9 @@
   // L'ombre de Mr SkyJames passe derrière la fenêtre de gauche : ses photos du jeu, en silhouette (peintes une fois).
   const SKY_POSES = ["13_tasse", "04_reflexion", "05_machiavelique", "14_surprise", "11_chut", "16_lunettes", "08_argent", "15_idee_tempe"];
   const shadows = [];
-  SKY_POSES.forEach((file, index) => {
+  // Chargées au premier passage à Armadillo, pas à l'ouverture du Kafmonde.
+  let shadowsAsked = false;
+  const askShadows = () => SKY_POSES.forEach((file, index) => {
     const image = new Image();
     image.decoding = "async";
     Maps.arrived(image, () => {
@@ -1737,12 +1739,13 @@
       c.fillRect(0, 0, canvas.width, canvas.height);
       shadows[index] = canvas;
     });
-    image.src = `/assets/games/kafmillion-media/presenter/${file}.png`;
+    image.src = `/assets/monde/visuels/${file}.webp`;
   });
   // Un passage toutes les 23 s : il arrive de la gauche, s'arrête au milieu de la fenêtre (une pose par passage),
   // repart vers la droite. Le même pour tout le monde (l'horloge commune).
   const SKY_PERIOD = 23;
   function skyJamesAt(t) {
+    if (!shadowsAsked) { shadowsAsked = true; askShadows(); }
     const round = Math.floor(t / SKY_PERIOD);
     const local = t - round * SKY_PERIOD;
     if (local > 15 || asleep("skyjames", round * SKY_PERIOD)) return null;

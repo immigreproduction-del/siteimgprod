@@ -1000,32 +1000,66 @@
   // Fenêtre quittée : on lâche tout, sinon le personnage file tout seul.
   window.addEventListener("blur", () => { world.keys = 0; });
 
-  // Manette tactile : chaque bouton tient sa touche tant qu'un doigt reste dessus (plusieurs doigts
-  // à la fois : marcher et sauter). Un appui long n'ouvre ni menu ni loupe.
-  for (const button of document.querySelectorAll("#mondeMove [data-key]")) {
-    const bit = KEY[button.dataset.key];
-    const fingers = new Set();
-    // ← / → : deux appuis rapprochés (le second tenu) font courir, comme Maj au clavier. ↑ / ↓ aussi, sur un sol en profondeur.
-    const sideways = bit === KEY.left || bit === KEY.right;
-    let liftedAt = 0;
-    button.addEventListener("pointerdown", (event) => {
-      event.preventDefault();
-      fingers.add(event.pointerId);
-      world.keys |= bit;
-      const runs = sideways || (bit !== KEY.jump && world.me?.body?.aisle);
-      if (runs && performance.now() - liftedAt < 320) world.keys |= KEY.run;
+  // Manette tactile : chaque bouton tient sa touche tant qu'un doigt reste dessus (plusieurs doigts à la fois : marcher et
+  // sauter). Le doigt glisse de ← à → (et de ↑ à ↓) sans se lever, même s'il déborde un peu : on ne regarde pas ses pouces.
+  // Un appui long n'ouvre ni menu ni loupe.
+  {
+    const pad = $("#mondeMove");
+    const fingers = new Map();   // doigt → bouton tenu
+    const lifted = new Map();    // bouton → quand on l'a lâché (deux appuis rapprochés, le second tenu, font courir)
+    const PAIR = { left: "right", right: "left", up: "down", down: "up" };
+    const bitOf = (button) => KEY[button.dataset.key];
+    const walks = () => KEY.left | KEY.right | (world.me?.body?.aisle ? KEY.up | KEY.down : 0);
+    const press = (id, button) => {
+      fingers.set(id, button);
+      world.keys |= bitOf(button);
       button.classList.add("is-held");
-    });
-    const lift = (event) => {
-      fingers.delete(event.pointerId);
-      if (fingers.size) return;
-      world.keys &= ~bit;
-      liftedAt = performance.now();
-      if (!(world.keys & (KEY.left | KEY.right | (world.me?.body?.aisle ? KEY.up | KEY.down : 0)))) world.keys &= ~KEY.run;
-      button.classList.remove("is-held");
     };
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, lift);
-    button.addEventListener("contextmenu", (event) => event.preventDefault());
+    const release = (id) => {
+      const button = fingers.get(id);
+      if (!button) return null;
+      fingers.delete(id);
+      if (![...fingers.values()].includes(button)) {
+        world.keys &= ~bitOf(button);
+        lifted.set(button, performance.now());
+        button.classList.remove("is-held");
+      }
+      return button;
+    };
+    const stopRunning = () => { if (!(world.keys & walks())) world.keys &= ~KEY.run; };
+    const inside = (rect, x, y) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+    pad.addEventListener("pointerdown", (event) => {
+      const button = event.target.closest("[data-key]");
+      if (!button) return;
+      event.preventDefault();
+      release(event.pointerId);
+      press(event.pointerId, button);
+      try { button.setPointerCapture(event.pointerId); } catch {}
+      if (bitOf(button) & walks() && performance.now() - (lifted.get(button) ?? -Infinity) < 320) world.keys |= KEY.run;
+      Mobile.haptic?.(bitOf(button) === KEY.jump ? "light" : "selection");
+    });
+    pad.addEventListener("pointermove", (event) => {
+      const held = fingers.get(event.pointerId);
+      const other = held && PAIR[held.dataset.key] && pad.querySelector(`[data-key="${PAIR[held.dataset.key]}"]`);
+      if (!other) return;
+      // Passé de l'autre côté du milieu des deux boutons (12 px de marge, pour ne pas hésiter entre les deux).
+      const a = held.getBoundingClientRect();
+      const b = other.getBoundingClientRect();
+      const [dx, dy] = [b.left + b.width / 2 - a.left - a.width / 2, b.top + b.height / 2 - a.top - a.height / 2];
+      const far = Math.hypot(dx, dy) || 1;
+      const along = ((event.clientX - a.left - a.width / 2) * dx + (event.clientY - a.top - a.height / 2) * dy) / far;
+      if (along < far / 2 + 12 || inside(a, event.clientX, event.clientY)) return;
+      release(event.pointerId);
+      press(event.pointerId, other);
+      Mobile.haptic?.("selection");
+    });
+    const lift = (event) => { if (release(event.pointerId)) stopRunning(); };
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) pad.addEventListener(type, lift);
+    pad.addEventListener("contextmenu", (event) => event.preventDefault());
+    // Quitté des yeux (autre app, écran éteint) ou en train d'écrire : plus aucun bouton enfoncé.
+    const drop = () => { for (const id of [...fingers.keys()]) release(id); world.keys = 0; };
+    window.addEventListener("blur", drop);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) drop(); });
   }
   $("#mondeInput").addEventListener("focus", () => { world.keys = 0; });
 
