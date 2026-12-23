@@ -239,22 +239,17 @@
       if (!kinds.includes(p.kind)) continue;
       const k = p.life / p.max;
       if (p.kind === "snow" || p.kind === "star") {
-        c.globalAlpha = 0.95 * (1 - k * k);
-        c.fillStyle = p.kind === "star" ? "#ffe066" : "#fbfdff";
-        c.beginPath();
-        c.arc(p.x, p.y, p.r, 0, TAU);
-        c.fill();
+        c.globalAlpha = 1;
+        window.WorldVolutes?.fly(c, p.kind === "star" ? "spark" : "snow", p.x, p.y, p.r, p.vx, p.vy, 0.95 * (1 - k * k), p.kind === "star" ? "255, 224, 102" : "251, 253, 255");
         continue;
       }
       if (p.kind === "spark") {
-        c.globalAlpha = 1 - k;
-        c.fillStyle = k < 0.4 ? "#ffe066" : "#ff8a2a";
-        c.beginPath();
-        c.arc(p.x, p.y, p.r * (1 - k * 0.6), 0, TAU);
-        c.fill();
+        c.globalAlpha = 1;
+        window.WorldVolutes?.fly(c, "spark", p.x, p.y, p.r * (1 - k * 0.6), p.vx, p.vy, 1 - k, k < 0.4 ? "255, 224, 102" : "255, 138, 42");
         continue;
       }
       const r = p.r * (1 + p.grow * k);
+      if (p.kind === "smoke" || p.kind === "cloud") { c.globalAlpha = 1; window.WorldVolutes?.draw(c, p.x, p.y, r * 0.9, Math.min(1, p.alpha * 1.75) * Math.min(1, k * 8) * (1 - k), p.kind === "smoke" ? "206, 211, 230" : "240, 245, 255", p.max * 97, k); continue; }
       glow(c, p.x, p.y, r, p.alpha * Math.sin(Math.PI * Math.min(1, k * 1.25 + 0.05)), p.kind === "smoke" ? SMOKE : BREATH);
     }
     c.globalAlpha = 1;

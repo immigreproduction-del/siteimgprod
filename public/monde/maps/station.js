@@ -336,6 +336,7 @@
         continue;
       }
       const r = p.r * (1 + p.grow * k);
+      if (p.kind !== "breath") { c.globalAlpha = 1; window.WorldVolutes?.draw(c, p.x, p.y, r * 0.9, Math.min(1, p.alpha * 1.75) * Math.min(1, k * 8) * (1 - k), p.kind === "smoke" ? "222, 224, 238" : "240, 245, 255", p.max * 97, k); continue; }
       glow(c, p.x, p.y, r, p.alpha * Math.sin(Math.PI * Math.min(1, k * 1.25 + 0.05)), p.kind === "smoke" ? SMOKE : BREATH);
     }
     c.globalAlpha = 1;
@@ -1608,13 +1609,8 @@
     reactions(ctx, t);
     slides(ctx, t, crowd);
     uses(t, crowd);
-    // Les atterrissages dans la neige : un petit nuage, plus gros si l'on tombait vite.
+    // Rebondir dans la neige : un petit nuage (les atterrissages : pas.js).
     watch(crowd, {
-      land: (person, ground) => {
-        if (!SNOWY.has(ground) && !ground.bounce) return;
-        const k = clamp((person.body.landSpeed || 0) / 1100, 0, 1);
-        if (k > 0.25) snowBurst(person.body.x, person.body.y, k);
-      },
       bounce: (person) => snowBurst(person.body.x, person.body.y, 0.6),
     });
 

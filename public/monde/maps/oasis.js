@@ -850,11 +850,7 @@
         c.strokeStyle = "rgba(240, 255, 255, .85)";
         c.stroke();
       } else if (b.kind === "dust" || b.kind === "steam") {
-        c.globalAlpha *= b.kind === "dust" ? 0.55 : 0.4;
-        c.beginPath();
-        c.arc(0, 0, 2.2 + age * (b.kind === "dust" ? 9 : 6), 0, TAU);
-        c.fillStyle = b.kind === "dust" ? "#f6d7a0" : "#ffffff";
-        c.fill();
+        window.WorldVolutes?.draw(c, 0, 0, 3 + age * (b.kind === "dust" ? 10 : 7), 0.65, b.kind === "dust" ? "240, 208, 152" : "240, 242, 250", b.x * 3, Math.min(1, age / 1.4));
       } else if (b.kind === "chalk") {
         c.fillStyle = "rgba(250, 250, 244, .8)";
         c.fillRect(-1, -1, 2, 2);
@@ -1393,8 +1389,6 @@
       bulbNudge = t;
       burst("leaf", x, y - 12, 4, t, { spread: 80, up: 80, area: 30 });
     }
-    // Un atterrissage un peu fort sur le sable ou la pierre soulève un nuage.
-    if (SANDY.includes(ground) && (body.landSpeed || 0) > 260) burst("dust", x, y - 2, 4, t, { spread: 80, up: 12, area: 16 });
   }
 
   // Le coquillage et l'étoile de mer, dans le sable sous la terrasse : ils font boing quand on passe au-dessus.
@@ -1723,6 +1717,7 @@
     climbs,
     waters: [WATER],
     waterBed: BED,
+    soil: (body) => (SANDY.includes(body.ground) ? "sand" : "floor"),
     bar: BAR,
     sky: SKY,
     exits: [

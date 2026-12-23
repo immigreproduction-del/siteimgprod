@@ -214,6 +214,7 @@
         continue;
       }
       const r = p.r * (1 + p.grow * k);
+      if (p.kind === "cloud") { c.globalAlpha = 1; window.WorldVolutes?.draw(c, p.x, p.y, r * 0.9, Math.min(1, p.alpha * 1.75) * Math.min(1, k * 8) * (1 - k), "240, 245, 255", p.max * 97, k); continue; }
       glow(c, p.x, p.y, r, p.alpha * Math.sin(Math.PI * Math.min(1, k * 1.25 + 0.05)), p.kind === "breath" ? BREATH : SNOW);
     }
     c.globalAlpha = 1;
@@ -1615,9 +1616,6 @@
           walkStep.set(`top-${person.id}`, t);
           say(`spot-${person.id}`, person.body.x, headY(person) - 16, lineFor("top", person), t, { dur: 2 });
         }
-        if (SUMMIT.includes(ground) || ground === BENCH || ground === FLOOR) {
-          for (let i = 0; i < 6; i += 1) puff(person.body.x + (Math.random() - 0.5) * 10, ground.y1, { kind: "snow", vx: (Math.random() - 0.5) * 60, vy: -30 - Math.random() * 30, fall: 300, life: 0.6, r: 0.8 + Math.random() * 0.8, alpha: 0.9, floor: ground.y1 });
-        }
       },
     });
     for (const person of crowd) {
@@ -1636,15 +1634,11 @@
         if (spot) useBack(person, spot, t);
       }
       brushTrees(person, t);
-      // Les pas dans la neige, et la neige soulevée par les pas.
+      // Les pas dans la neige (ce qu'ils soulèvent : pas.js).
       const s = sizeOf(person);
       const moving = Math.hypot(b.vx, b.vy) > 30;
       if (moving && ((b.aisle && !b.hop) || (onSummit(b) && b.ground))) {
         leaveMark(person.id, b.x, b.aisle ? laneOf(b) : b.y, s, t);
-        if (t - (walkStep.get(person.id) ?? -99) > 0.22) {
-          walkStep.set(person.id, t);
-          puff(b.x - Math.sign(b.vx || 0) * 6 * s, (b.aisle ? laneOf(b) : b.y) - 1, { kind: "snow", vx: -b.vx * 0.15, vy: -20 * s, fall: 200, life: 0.5, r: 0.8 * s + 0.4, alpha: 0.8, floor: b.aisle ? laneOf(b) : b.y });
-        }
       }
       breathe(person.id, feetX(person) + (b.d || 1) * 6 * s, headY(person) + topOf(person) * s * 0.25, b.d || 1, s, t);
       // Penché face au vent sur la pointe ; un peu sur le sentier.

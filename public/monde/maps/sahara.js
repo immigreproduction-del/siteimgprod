@@ -150,11 +150,8 @@
       const k = 1 - p.life / p.max;
       if (p.kind === "smoke") {
         const r = p.r * (1 + 2.5 * (1 - k));
-        ctx.globalAlpha = 0.22 * k;
-        ctx.fillStyle = "#f4c27a";
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y, r * 1.8, r, 0, 0, TAU);
-        ctx.fill();
+        ctx.globalAlpha = 1;
+        window.WorldVolutes?.draw(ctx, p.x, p.y, r * 1.4, 0.5 * k, "240, 196, 130", p.max * 97, 1 - k);
       } else {
         ctx.globalAlpha = 0.85 * k;
         ctx.fillStyle = p.kind === "dark" ? "#b8692a" : "#ffd58c";
@@ -499,8 +496,6 @@
       const was = seen.get(person) || { down: true, landed: b.landed };
       const down = Boolean(b.k & KEY.down);
       if (down && !was.down && boardAt(person)) useBoard(person, t);
-      // Un atterrissage un peu fort soulève un nuage, aussitôt emporté.
-      if (b.landed !== was.landed && b.ground && (b.landSpeed || 0) > 300) puff(b.x, b.y - 2, 8, { spread: 80, up: 30, area: 18, kind: "smoke", size: 3 });
       seen.set(person, { down, landed: b.landed });
       // Penché face au vent : la tête vers la droite, d'où il vient, un peu plus en avançant contre lui.
       const s = strength(b.x, b.y - 10, t);

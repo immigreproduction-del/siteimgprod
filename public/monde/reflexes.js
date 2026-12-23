@@ -139,6 +139,30 @@
   }
   // Ces lieux ont déjà leurs ombres, ou pas de vrai sol dessiné.
   const OWN = new Set(["chalet", "telesiege", "kafkanap", "kafkuisine", "kafsetup", "boite", "vieilleboite"]);
+  // En l'air : le sol le plus proche sous ses pieds (rien au-dessus de l'eau, ni trop haut).
+  const HIGH = 250;
+  function under(map, body, x, y) {
+    if (body.aisle) return body.hop ? body.lane : null;
+    let floor = null;
+    for (const s of map.surfaces || []) {
+      if (s.move || s.hover || x < s.x1 || x > s.x2) continue;
+      const at = s.y1 + (s.y2 - s.y1) * ((x - s.x1) / Math.max(1, s.x2 - s.x1)) + (s.sink || 0);
+      if (at >= y - 2 && at - y < HIGH && (floor === null || at < floor)) floor = at;
+    }
+    if (floor === null) return null;
+    return (map.waters || []).some((w) => x > w.x1 && x < w.x2 && w.y < floor + 2 && w.y > y - 30) ? null : floor;
+  }
+  function aloft(ctx, person, map) {
+    const { body } = person;
+    const x = body.x + (person.offsetX || 0), y = body.y + (person.offsetY || 0);
+    const floor = under(map, body, x, y);
+    if (floor === null) return;
+    // Plus il est haut, plus elle est petite et pâle.
+    const k = clamp((floor - y) / HIGH), size = person.depthScale || 1;
+    const w = 19 * (1 - 0.5 * k) * size, h = 5 * (1 - 0.45 * k) * size;
+    ctx.globalAlpha = 0.5 * (1 - k) ** 1.4;
+    ctx.drawImage(shade(), x - w, floor + 1 - h, w * 2, h * 2);
+  }
   // sun : { x, light } (x : où est l'astre dans le ciel, de 0 à 1280). Le soir, la lampe la plus proche l'emporte.
   function shadows(ctx, crowd, mapId, map, sun) {
     if (OWN.has(mapId) || !crowd.length) return;
@@ -148,6 +172,7 @@
     ctx.save();
     for (const person of crowd) {
       const { body } = person;
+      if ((body.aisle ? body.hop : !body.ground && !body.climb) && !body.sit && !body.swim && !body.sliding && !body.hover && !person.vanish && !person.riding) { aloft(ctx, person, map); continue; }
       if (!body.ground || body.sit || body.swim || body.climb && !body.aisle || person.vanish || left-- <= 0) continue;
       const x = body.x + (person.offsetX || 0), y = body.y + (person.offsetY || 0) + (person.sink || 0);
       if (window.WorldArt.offView(ctx, x, y, 120)) continue;

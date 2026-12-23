@@ -1083,10 +1083,8 @@
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       const k = 1 - age / b.life;
-      c.fillStyle = b.kind === "spark" ? `rgba(255, 226, 120, ${k})` : b.kind === "slime" ? `rgba(150, 240, 70, ${k})` : b.kind === "dust" ? `rgba(230, 214, 190, ${0.7 * k})` : `rgba(210, 255, 190, ${k})`;
-      c.beginPath();
-      c.arc(b.x, b.y, b.r, 0, TAU);
-      c.fill();
+      if (b.kind === "dust") window.WorldVolutes?.draw(c, b.x, b.y, b.r * (2.2 + (1 - k) * 2.5), 0.7 * k, "230, 214, 190", i, 1 - k);
+      else window.WorldVolutes?.fly(c, b.kind === "spark" ? "spark" : "drop", b.x, b.y, b.r, b.vx, b.vy, Math.min(1, k * 1.6), b.kind === "spark" ? "255, 206, 90" : b.kind === "slime" ? "140, 226, 62" : "190, 240, 170");
     }
   }
 

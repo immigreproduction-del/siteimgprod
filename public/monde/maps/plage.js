@@ -1222,8 +1222,18 @@
       ctx.save();
       ctx.globalAlpha = Math.min(1, b.life * 3);
       ctx.translate(b.x, b.y);
-      ctx.rotate(b.spin);
-      if (b.kind === "spark") sparkle(ctx, 0, 0, spec.size, b.color);
+      const wet = b.kind === "spray" || b.kind === "milk";
+      ctx.rotate(wet ? Math.atan2(b.vy, b.vx) : b.spin);
+      if (wet) {
+        // Une goutte étirée dans le sens de sa course, avec son reflet.
+        const long = 1 + Math.min(0.9, Math.hypot(b.vx, b.vy) / 240), r = spec.size * 0.82;
+        ctx.beginPath(); ctx.ellipse(0, 0.4, r * long * 1.08, r * 0.95, 0, 0, TAU);
+        ctx.fillStyle = b.kind === "spray" ? "rgba(40, 130, 206, .75)" : "rgba(150, 118, 80, .6)"; ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, 0, r * long, r * 0.78, 0, 0, TAU);
+        ctx.fillStyle = b.color; ctx.fill();
+        ctx.beginPath(); ctx.ellipse(r * 0.3, -r * 0.22, r * 0.42, r * 0.24, 0, 0, TAU);
+        ctx.fillStyle = "rgba(255, 255, 255, .9)"; ctx.fill();
+      } else if (b.kind === "spark") sparkle(ctx, 0, 0, spec.size, b.color);
       else if (b.kind === "straw") stroke(ctx, [[-spec.size, 0], [spec.size, 0]], { width: 2, color: b.color });
       else {
         ctx.beginPath();
@@ -1232,11 +1242,7 @@
         ctx.closePath();
         ctx.fillStyle = b.color;
         ctx.fill();
-        if (b.kind === "spray" || b.kind === "milk") {
-          ctx.lineWidth = 1;
-          ctx.strokeStyle = b.kind === "spray" ? "rgba(30, 120, 200, .6)" : "rgba(120, 90, 50, .5)";
-          ctx.stroke();
-        } else if (b.kind === "coco") {
+        if (b.kind === "coco") {
           ctx.lineWidth = 1.8;
           ctx.strokeStyle = INK;
           ctx.stroke();
@@ -2266,15 +2272,7 @@
       s.vx *= 1 - dt * 1.5;
       s.vy *= 1 - dt * 1.5;
       s.r += 12 * dt;
-      const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
-      const a = 0.6 * Math.min(1, s.life);
-      g.addColorStop(0, `rgba(40, 20, 64, ${a})`);
-      g.addColorStop(0.7, `rgba(55, 28, 85, ${a * 0.7})`);
-      g.addColorStop(1, "rgba(55, 28, 85, 0)");
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, TAU);
-      ctx.fillStyle = g;
-      ctx.fill();
+      window.WorldVolutes?.draw(ctx, s.x, s.y, s.r, 0.85 * Math.min(1, s.life), "62, 34, 96", i * 3, 1 - Math.min(1, s.life / 1.6));
     }
   }
 
@@ -2561,13 +2559,7 @@
       for (let i = 0; i < 3; i += 1) {
         const k = clamp(u * 1.4 - i * 0.2, 0, 1);
         if (!k) continue;
-        ctx.beginPath();
-        ctx.arc(b.x + (i - 1) * 8 + Math.sin(k * 6 + i) * 3, top + 6 - k * 40, 5 + k * 8, 0, TAU);
-        ctx.fillStyle = `rgba(80, 80, 92, ${0.8 * (1 - k)})`;
-        ctx.fill();
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = `rgba(40, 40, 50, ${0.5 * (1 - k)})`;
-        ctx.stroke();
+        window.WorldVolutes?.draw(ctx, b.x + (i - 1) * 8 + Math.sin(k * 6 + i) * 3, top + 6 - k * 40, 7 + k * 10, 1 - k, "98, 96, 112", i * 3, k);
       }
     }
   }

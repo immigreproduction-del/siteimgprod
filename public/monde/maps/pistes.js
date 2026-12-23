@@ -307,6 +307,7 @@
         continue;
       }
       const r = p.r * (1 + p.grow * k);
+      if (p.kind === "smoke") { c.globalAlpha = 1; window.WorldVolutes?.draw(c, p.x, p.y, r * 0.9, Math.min(1, p.alpha * 1.75) * Math.min(1, k * 8) * (1 - k), "222, 224, 238", p.max * 97, k); continue; }
       glow(c, p.x, p.y, r, p.alpha * Math.sin(Math.PI * Math.min(1, k * 1.25 + 0.05)), p.kind === "breath" ? BREATH : SMOKE);
     }
     c.globalAlpha = 1;

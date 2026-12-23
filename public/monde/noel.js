@@ -863,12 +863,7 @@
         if (k >= 1) {
           // Le petit nuage de suie quand il retombe.
           const puff = age - 0.6;
-          ctx.fillStyle = "rgba(40, 36, 48, .6)";
-          for (let i = 0; i < 5; i += 1) {
-            ctx.beginPath();
-            ctx.arc(x + Math.cos(i * 1.3) * (6 + puff * 30), head - 8 + Math.sin(i * 1.9) * 4 - puff * 20, 4 + puff * 8, 0, TAU);
-            ctx.fill();
-          }
+          for (let i = 0; i < 6; i += 1) window.WorldVolutes?.draw(ctx, x + Math.cos(i * 1.3) * (6 + puff * 30), head - 8 + Math.sin(i * 1.9) * 4 - puff * 20, 6 + puff * 10, 0.85, "74, 68, 86", i, puff / 1.2);
         }
         ctx.beginPath();
         const cx = k >= 1 ? x : p.x;

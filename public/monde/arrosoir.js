@@ -185,9 +185,14 @@
       const k = clock() - pourStart;
       for (let i = 0; i < 7; i++) {
         const u = (k * 2.6 + i / 7) % 1;
+        const dx = sx + side * (u * 6 + (i % 3) * 2), dy = sy + u * 34;
         ctx.beginPath();
-        ctx.arc(sx + side * (u * 6 + (i % 3) * 2), sy + u * 34, 1.6 - u * 0.5, 0, TAU);
-        ctx.fillStyle = `rgba(110, 195, 255, ${0.9 - u * 0.6})`;
+        ctx.ellipse(dx, dy, 1.4 - u * 0.3, 2.6 + u * 1.2, -side * 0.14, 0, TAU);
+        ctx.fillStyle = `rgba(92, 176, 246, ${0.95 - u * 0.5})`;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(dx - 0.4, dy - 0.6, 0.45, 1.1, 0, 0, TAU);
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.9 - u * 0.5})`;
         ctx.fill();
       }
     }

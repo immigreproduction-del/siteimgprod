@@ -1221,19 +1221,9 @@
       const fade = Math.min(1, (kind.life - age) * 2.5);
       if (b.kind === "coin") goldCoin(c, b.x, b.y, 7 * b.size, Math.cos(age * b.spin), age * b.spin * 0.2, fade);
       else if (b.kind === "drop") {
-        c.globalAlpha = fade;
-        c.beginPath();
-        c.arc(b.x, b.y, 2.4 * b.size, 0, TAU);
-        c.fillStyle = "#c8f6ff";
-        c.fill();
-        c.globalAlpha = 1;
+        window.WorldVolutes?.fly(c, "drop", b.x, b.y, 2.4 * b.size, b.vx, b.vy, fade, "158, 224, 246");
       } else if (b.kind === "puff") {
-        c.globalAlpha = fade * 0.5;
-        c.beginPath();
-        c.arc(b.x, b.y, (6 + age * 26) * b.size, 0, TAU);
-        c.fillStyle = "#f0dcb4";
-        c.fill();
-        c.globalAlpha = 1;
+        window.WorldVolutes?.draw(c, b.x, b.y, (6 + age * 26) * b.size, fade * 0.8, "240, 220, 180", i, age / kind.life);
       } else {
         c.save();
         c.globalAlpha = fade;

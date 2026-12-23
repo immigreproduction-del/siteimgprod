@@ -153,11 +153,10 @@
     }
     function fumee(ctx, x, y, t, force, graine) {
       if (force <= 0) return;
-      ctx.fillStyle = "#6d6679";
       for (let i = 0; i < 6; i += 1) {
         const q = (t * 0.45 + i / 6 + hache(graine, 770)) % 1;
-        ctx.globalAlpha = 0.42 * force * Math.sin(Math.PI * q);
-        ctx.beginPath(); ctx.arc(x + Math.sin(q * 5 + i) * 8 + q * 14, y - q * 74, 4 + 13 * q, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 1;
+        window.WorldVolutes?.draw(ctx, x + Math.sin(q * 5 + i) * 8 + q * 14, y - q * 74, 5 + 14 * q, 0.75 * force * Math.min(1, q * 6) * (1 - q), "122, 114, 134", i, q);
       }
     }
 

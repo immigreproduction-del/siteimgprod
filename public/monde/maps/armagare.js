@@ -316,7 +316,7 @@
       p.x += (p.vx + wind * 40) * dt;
       p.y += p.vy * dt;
       p.vy *= 1 - dt * 0.6;
-      Train.puff(c, p.x, p.y, p.r * (1 + age * 1.5), 0.8 * (1 - age) ** 1.3, p.color, p.seed);
+      Train.puff(c, p.x, p.y, p.r * (1 + age * 1.5), 0.95 * (1 - age) ** 1.1, p.color, p.seed, age);
     }
   }
   const drops = [];

@@ -22,6 +22,7 @@
   const Events = window.WorldEvenements;
   const Soirees = window.WorldSoirees;
   const Traces = window.WorldTraces;
+  const Pas = window.WorldPas;
   // Le temps qu'il fait (climat.js) et son dessin (meteo.js), seulement dans les applis.
   const Climat = window.WorldClimat;
   const Meteo = window.WorldMeteo?.active ? window.WorldMeteo : null;
@@ -146,7 +147,6 @@
     receipt: loadReceipt(),  // mon verre en cours (payé ou offert) : reprend sa place dans ma main partout
     gifts: new Map(),        // verres offerts pas encore remis (l'autre était parti) : id → { r, until, name }
     clinks: [],              // verres qui trinquent (éclat et « Tchin ! »)
-    dust: [],                // la poussière des pas (kickDust)
     fx: [],                  // effets de la cabine du DJ en cours : { fx, at, until, seconds, seed }
     action: "",              // bouton du moment : KafBar ou trinquer
     partner: null,
@@ -387,7 +387,7 @@
     world.mapId = mapId;
     world.map = Maps[mapId];
     world.clinks = [];
-    world.dust = [];
+    Pas?.reset();
     world.fx = [];
     Chat.reset();
     Bar.close();
@@ -1549,6 +1549,7 @@
       updateAction(now);
       animate(dt, now);
       world.habitants = (world.fade > 0 || !world.leaving) && Habitants ? Habitants.list(world.mapId, world.map, clock(), dt, now) : [];
+      for (const person of world.habitants) Pas?.step(person, world.mapId, now);
       /* Une carte peut cacher la toile sous autre chose (map.cachee : Armadillo en 3D, maps/armagare.js) : on ne la peint plus, rien ne la
          verrait, et la 3D, sur le même fil, a besoin de chaque milliseconde. La carte vit quand même (map.animate, sans toile : ctx null). */
       if (world.map.cachee?.()) world.map.animate?.(null, clock(), people());
@@ -1655,14 +1656,10 @@
   }
 
   // ---------- Ce que soulèvent les pas ----------
-  // En démarrant, en faisant demi-tour, en courant (toutes les DUST_RUN s) et en atterrissant fort, le sol réagit selon
-  // ce qu'il est (groundOf) : le sable gicle en grains, la neige en flocons, l'herbe en brins, la pierre en gravillons,
-  // le sol mouillé des égouts en gouttes, la piste de danse et l'or du coffre en paillettes, la rue en poussière ; dans
-  // une maison (planches, carrelage, tapis), rien en marchant, seulement un petit choc à l'atterrissage.
+  // Le dessin et le mouvement sont dans pas.js ; ici, ce qu'est le sol sous les pieds.
   // Pas dans l'eau, ni sur une échelle, ni à skis (la neige a ses gerbes), ni assis.
-  const DUST_RUN = 0.16;
   const GROUND = {
-    erg: "sand", sahara: "sand", plage: "sand", oasis: "sand", armadillo: "sand", armaville: "sand", armagare: "sand",
+    erg: "sand", sahara: "sand", plage: "sand", oasis: "sand", armadillo: "sand", armaville: "sand", armagare: "floor",
     pistes: "snow", telesiege: "snow", station: "snow", piste: "snow", lac: "snow", sommet: "snow",
     kafville: "grass", foret: "grass",
     toits: "street", gare: "street",
@@ -1672,6 +1669,9 @@
   };
   // Les cartes de neige où l'on marche aussi sur des planches (map.steps dit où il y a de la neige).
   const SNOW_MAPS = new Set(["pistes", "telesiege", "station", "piste", "lac", "sommet"]);
+  // Ces cartes dessinent déjà leurs propres empreintes.
+  const OWN_PRINTS = new Set(["erg", "sahara", "lac", "piste", "pistes", "sommet", "station"]);
+  const HARD_TOPS = new Set(["plage", "armaville", "armadillo"]);
   function groundOf(person) {
     const map = world.map;
     const body = person.body;
@@ -1681,6 +1681,10 @@
       const steps = typeof map.steps === "function" ? map.steps(body) : map.steps;
       kind = steps === "snow" ? "snow" : "floor";
     }
+    // Au désert et à la plage, seule la terre est du sable : les toits, les caisses, les branches sont du dur.
+    if (HARD_TOPS.has(world.mapId) && body.ground && !body.ground.solid && !body.aisle) kind = "floor";
+    // Une carte peut dire elle-même où s'arrête le sable et où commence le bois.
+    if (map.soil && kind !== "snow" && !body.ground?.stairs) kind = map.soil(body);
     // Les marches, partout : du dur.
     if (body.ground?.stairs && kind !== "snow") kind = kind === "sand" || kind === "grass" ? "street" : "floor";
     // À Noël, la neige couvre l'herbe et les rues (au désert, elle fond).
@@ -1691,218 +1695,20 @@
     if (left === "wet" && (kind === "grass" || kind === "street" || kind === "stone")) kind = "wet";
     return kind;
   }
-  // Une particule : kind (puff, grain, flake, blade, pebble, drop, spark, thump), vitesse, poids (g), durée (life ms).
-  const LIFE = { puff: 520, grain: 520, flake: 900, blade: 650, pebble: 560, drop: 520, spark: 700, thump: 300 };
-  const GRAVITY = { puff: 0, grain: 700, flake: 260, blade: 520, pebble: 1100, drop: 900, spark: -30, thump: 0 };
-  function spray(person, x, kind, n, power, now, opt = {}) {
-    const y = person.body.y + (person.offsetY || 0) - (opt.lift || 0);
-    const size = person.depthScale || world.map.depth?.(null, person.body) || 1;
-    for (let i = 0; i < n; i += 1) {
-      const side = opt.back ? -person.body.d : i % 2 ? 1 : -1;
-      const up = kind === "puff" ? 18 + Math.random() * 30 : kind === "flake" ? 60 + Math.random() * 90 : 110 + Math.random() * 170;
-      world.dust.push({
-        kind, x: x + side * Math.random() * (opt.spread || 6) * size, y: y - 2,
-        vx: side * (kind === "puff" ? 30 + Math.random() * 50 : 40 + Math.random() * 110) * power * size,
-        vy: -up * power * size, r: (kind === "puff" ? 5 + Math.random() * 4 : 2 + Math.random() * 2) * size,
-        spin: Math.random() * 6, color: opt.color || "", at: now + i * (kind === "puff" ? 18 : 6),
-      });
-    }
-    if (world.dust.length > 220) world.dust.splice(0, world.dust.length - 220);
-  }
-  // Ce que fait chaque sol, pour chaque pas : start (démarrage, demi-tour), run (une foulée), land (atterrissage, power selon la vitesse).
-  function groundFx(person, x, event, power, now) {
-    const kind = groundOf(person);
-    if (event === "jump") {
-      // Au décollage, plus aucun sol sous les pieds : le sol d'où l'on part, comme un démarrage, sans le choc des planches.
-      if (kind === "floor") return;
-    }
-    const back = event === "run";
-    // Le saut entre le démarrage et l'atterrissage.
-    const many = (start, run, land) => (event === "land" ? land : event === "run" ? run : event === "jump" ? Math.round((start + land) * 0.6) : start);
-    switch (kind) {
-      case "sand":
-        spray(person, x, "grain", many(5, 3, 12), power, now, { back, color: "#e8b866", spread: 8 });
-        if (event !== "run") spray(person, x, "puff", many(1, 0, 2), power * 0.6, now, { color: "#f2d9a4" });
-        break;
-      case "snow":
-        spray(person, x, "flake", many(4, 2, 10), power, now, { back });
-        spray(person, x, "puff", many(1, 1, 3), power * 0.7, now, { back, color: "#ffffff" });
-        break;
-      case "ice":
-        spray(person, x, "spark", many(1, 1, 5), power * 0.6, now, { back, color: "#e6f6ff" });
-        if (event === "land") spray(person, x, "flake", 4, power, now);
-        break;
-      case "grass":
-        if (event !== "run" || Math.random() < 0.6) spray(person, x, "blade", many(2, 1, 6), power, now, { back });
-        if (event === "land" || event === "jump") spray(person, x, "grain", 3, power * 0.8, now, { color: "#7a5332" });
-        break;
-      case "stone":
-        if (event !== "run" || Math.random() < 0.35) spray(person, x, "pebble", many(1, 1, 4), power * 0.8, now, { back });
-        if (event === "land" || event === "jump") spray(person, x, "puff", 2, power * 0.5, now, { color: "#cfc6d6" });
-        break;
-      case "wet":
-        spray(person, x, "drop", many(3, 2, 9), power, now, { back });
-        if (event === "land") spray(person, x, "thump", 1, power, now, { color: "#9fe8d8" });
-        break;
-      case "glitter":
-        if (event !== "start") spray(person, x, "spark", many(0, 1, 7), power * 0.6, now, { back });
-        if (event === "land") spray(person, x, "thump", 1, power, now, { color: "#ff7ad9" });
-        break;
-      case "gold":
-        if (event !== "start") spray(person, x, "spark", many(0, 1, 6), power * 0.7, now, { back, color: "#ffd84a" });
-        break;
-      case "floor":
-        if (event === "land") spray(person, x, "thump", 1, power, now);
-        break;
-      default:
-        spray(person, x, "puff", many(2, 1, 6), power, now, { back, spread: event === "land" ? 10 : 6 });
-    }
-  }
   function kickDust(person, now) {
     const { body, anim } = person;
-    const x = body.x + (person.offsetX || 0);
-    const grounded = Boolean(body.ground) && !body.swim && !body.climb && !body.sit && !(body.gear && body.ground.glide) && !body.hover;
-    const was = anim.dust || (anim.dust = { vx: body.vx, landed: body.landed, runAt: 0 });
     // Le verre (ou le plat) fini : un petit nuage à la main, et un « pop » discret pour le sien.
     const drink = person.drink;
     // (Il a d'abord rétréci dans la main, art.js DRINK_END : le nuage part quand il a disparu.)
-    if (drink && drink !== was.drink && now >= drink.until + 380 && now - drink.until < 1500 && !drink.carry) {
-      const hand = (window.WorldPersos?.height(person) || 60) * 0.45;
-      spray(person, x + (anim.turn >= 0 ? 16 : -16), "puff", 4, 0.5, now, { lift: hand });
-      if (person.isMe) Sound?.play("pop", { vol: 0.35 });
-    }
-    if (drink && now >= drink.until + 380) was.drink = drink;
-    if (grounded && body.landed !== was.landed && (body.landSpeed || 0) > 620) groundFx(person, x, "land", Math.min(1.6, (body.landSpeed || 0) / 900), now);
-    was.landed = body.landed;
-    // Le saut : le pied pousse le sol au décollage (le sol de là où l'on part, pas dans l'eau ni sur une échelle).
-    if (was.jumped !== undefined && body.jumped !== was.jumped && body.jumped > 0 && !body.swim && !body.climb && !body.sit && !body.gear && body.vy < -300) {
-      groundFx(person, x, "jump", 0.75, now);
-    }
-    was.jumped = body.jumped;
-    // Des pas dans la neige : la terre enneigée (on s'y enfonce) et la montagne, pas les planches ni les marches.
-    if (grounded && Math.abs(body.vx) > 20 && !body.gear && !body.ground.stairs && (body.ground.sink || SNOW_MAPS.has(world.mapId)) && groundOf(person) === "snow") {
-      Traces?.walk(person, world.mapId, person.depthScale || 1, now);
-    }
-    if (grounded) {
-      const speed = Math.abs(body.vx);
-      // Démarrage franc, ou demi-tour : le pied pousse.
-      if ((Math.abs(was.vx) < 40 && speed > 120) || (Math.sign(was.vx) !== Math.sign(body.vx) && Math.abs(was.vx) > 160 && speed > 40)) groundFx(person, x - Math.sign(body.vx) * 6, "start", 0.8, now);
-      // En courant : à chaque foulée, derrière soi.
-      if (speed > window.WorldPhysics.WALK * 1.2 && now - was.runAt > DUST_RUN * 1000) {
-        was.runAt = now;
-        groundFx(person, x - Math.sign(body.vx) * 10, "run", 0.6, now);
+    if (drink && drink !== anim.drunk && now >= drink.until + 380) {
+      if (now - drink.until < 1500 && !drink.carry) {
+        const hand = (window.WorldPersos?.height(person) || 60) * 0.45;
+        Pas?.poof(body.x + (person.offsetX || 0) + (anim.turn >= 0 ? 16 : -16), body.y + (person.offsetY || 0) - hand, now);
+        if (person.isMe) Sound?.play("pop", { vol: 0.35 });
       }
+      anim.drunk = drink;
     }
-    was.vx = body.vx;
-  }
-  const BLADES = ["#5fbf4a", "#7fd35a", "#3f9a3a"];
-  const PEBBLES = ["#8d8496", "#a79fae", "#6f6878"];
-  function drawDust(ctx, now) {
-    if (!world.dust.length) return;
-    world.dust = world.dust.filter((d) => now - d.at < LIFE[d.kind || "puff"]);
-    ctx.save();
-    for (const d of world.dust) {
-      const kind = d.kind || "puff";
-      const age = (now - d.at) / 1000;
-      if (age < 0) continue;
-      const k = age / (LIFE[kind] / 1000);
-      let x, y;
-      if (kind === "puff") {
-        x = d.x + d.vx * age * (1 - k * 0.5);
-        y = d.y + d.vy * age * (1 - k * 0.6);
-      } else {
-        // Les grains, flocons, brins et gouttes retombent ; les flocons flottent un peu de côté.
-        x = d.x + d.vx * age + (kind === "flake" ? Math.sin(age * 8 + d.spin) * 4 : 0);
-        y = d.y + d.vy * age + 0.5 * GRAVITY[kind] * age * age;
-        // Pas sous le sol (le sol est à d.y + 2) : ça s'y pose.
-        if (GRAVITY[kind] > 0) y = Math.min(y, d.y + 2);
-      }
-      const seed = Math.floor(d.spin * 100);
-      ctx.globalAlpha = (kind === "puff" ? 0.85 : 0.95) * (1 - k * k);
-      ctx.lineWidth = 1.4;
-      switch (kind) {
-        case "puff":
-          ctx.fillStyle = d.color || "#f3ece2";
-          ctx.strokeStyle = "rgba(31, 18, 38, .45)";
-          ctx.beginPath();
-          ctx.arc(x, y, d.r * (0.7 + k * 0.9), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          break;
-        case "grain":
-          // Un grain à contour sombre : du sable sur du sable, sinon, ne se voit pas.
-          ctx.fillStyle = d.color || "#e8b866";
-          ctx.strokeStyle = "rgba(90, 50, 20, .7)";
-          ctx.lineWidth = 0.9;
-          ctx.beginPath();
-          ctx.arc(x, y, d.r * 0.75, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          break;
-        case "flake":
-          ctx.fillStyle = "#ffffff";
-          ctx.strokeStyle = "rgba(80, 110, 160, .5)";
-          ctx.lineWidth = 0.8;
-          ctx.beginPath();
-          ctx.arc(x, y, d.r * 1.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          break;
-        case "blade":
-          ctx.strokeStyle = BLADES[seed % 3];
-          ctx.lineWidth = 2.4;
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x + Math.cos(d.spin + age * 12) * 6.5, y + Math.sin(d.spin + age * 12) * 6.5);
-          ctx.stroke();
-          break;
-        case "pebble":
-          ctx.fillStyle = PEBBLES[seed % 3];
-          ctx.strokeStyle = "rgba(31, 18, 38, .6)";
-          ctx.lineWidth = 0.8;
-          ctx.beginPath();
-          ctx.ellipse(x, y, d.r * 1.3, d.r, d.spin, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          break;
-        case "drop":
-          ctx.fillStyle = "rgba(170, 236, 220, .9)";
-          ctx.beginPath();
-          ctx.ellipse(x, y, d.r * 0.8, d.r * 1.3, Math.atan2(d.vy + GRAVITY.drop * age, d.vx) + Math.PI / 2, 0, Math.PI * 2);
-          ctx.fill();
-          break;
-        case "spark": {
-          // Une paillette à quatre branches qui scintille.
-          const twinkle = 0.6 + 0.4 * Math.sin(age * 30 + d.spin);
-          const s = d.r * 2.4 * twinkle;
-          ctx.fillStyle = d.color || ["#ff7ad9", "#7af0ff", "#ffe066", "#b98bff"][seed % 4];
-          ctx.beginPath();
-          ctx.moveTo(x, y - s);
-          ctx.quadraticCurveTo(x, y, x + s, y);
-          ctx.quadraticCurveTo(x, y, x, y + s);
-          ctx.quadraticCurveTo(x, y, x - s, y);
-          ctx.quadraticCurveTo(x, y, x, y - s);
-          ctx.fill();
-          break;
-        }
-        case "thump": {
-          // Le petit choc d'un atterrissage sur du dur : deux traits qui s'écartent au ras du sol.
-          ctx.strokeStyle = d.color || "rgba(255, 255, 255, .8)";
-          ctx.lineWidth = 2;
-          ctx.lineCap = "round";
-          const w = 10 + k * 16;
-          for (const side of [-1, 1]) {
-            ctx.beginPath();
-            ctx.moveTo(d.x + side * w, y - 1);
-            ctx.lineTo(d.x + side * (w + 7), y - 4 - k * 3);
-            ctx.stroke();
-          }
-          break;
-        }
-      }
-    }
-    ctx.restore();
+    Pas?.step(person, world.mapId, now);
   }
 
   // ---------- Danser ensemble ----------
@@ -2717,9 +2523,9 @@
     Meteo?.windows(ctx, now);
     Meteo?.ground(ctx);
     Traces?.back(ctx, world.mapId, world.me, now);
-    if (world.map.depth) Traces?.drawSteps(ctx, world.mapId, now);
+    if (world.map.depth) Pas?.prints(ctx, now);
     if (world.map.depth) Vivant?.back(ctx, now);
-    drawDust(ctx, now);
+    Pas?.back(ctx, now);
     danceFloor(ctx, crowd, now);
     Portes?.back(ctx, world.mapId, now);
     if (Reflexes && Sky && !world.map.drawsPeople) { const { light, sun, moon } = Sky.state(); Reflexes.shadows(ctx, crowd, world.mapId, world.map, { light, x: (moon || sun).x }); }
@@ -2794,6 +2600,9 @@
       copyArea(ctx, peopleCtx.canvas, area);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     }
+    // La poudre et les gouttes devant les pieds. La nuit, éclairées comme le sol : on les perce aussi dans le calque des persos.
+    Pas?.front(ctx, now);
+    if (lit && Pas) { peopleCtx.save(); peopleCtx.globalCompositeOperation = "destination-out"; Pas.front(peopleCtx, now); peopleCtx.restore(); }
     // Ce qui passe devant les personnages et bouge (surface de l'eau, feuillage…).
     world.map.animateFront?.(ctx, clock(), list);
     Vivant?.reflections(ctx, list, clock(), drawAlone);
@@ -2823,7 +2632,7 @@
     }
     if (lit) peopleCtx.restore();
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (!world.map.depth) { Traces?.drawSteps(ctx, world.mapId, now); Vivant?.back(ctx, now); }
+    if (!world.map.depth) { Pas?.prints(ctx, now); Vivant?.back(ctx, now); }
     // Heure réelle : voile du soir et de la nuit sur le décor, puis le ciel derrière tout (pas en intérieur).
     if (Sky && !world.map.indoor) {
       const own = world.map.ownNight;
@@ -4391,9 +4200,10 @@
     Fete?.build({ send, me: () => world.me });
     Noel?.build({ send, flash, me: () => world.me });
     Traces?.build({ flash, share: Maps.share, sound: (name) => Sound?.play(name, { x: world.me?.body.x }) });
+    Pas?.build({ ground: groundOf, map: () => world.mapId, lite: () => Boolean(world.lite), prints: () => !OWN_PRINTS.has(world.mapId) });
     Vivant?.build({
       flash, share: Maps.share, me: () => world.me, people, snowy: (person) => groundOf(person) === "snow",
-      sound: (name, x, vol = 1) => Sound?.play(name, { x, y: world.me?.body.y, vol }), dust: (person, x, now) => groundFx(person, x, "land", 0.8, now),
+      sound: (name, x, vol = 1) => Sound?.play(name, { x, y: world.me?.body.y, vol }), dust: (person, x, now) => Pas?.land(person, x, now),
       blocked: (x, y, falling) => Bataille?.blocked(x, y, falling), hit: (target, by) => Bataille?.hit(target, by), foe: (a, b) => Bataille?.foe(a, b),
     });
     const announce = (text, icon) => Chat.system([text], { icon });

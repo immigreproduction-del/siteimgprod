@@ -859,16 +859,10 @@
         c.restore();
       } else if (p.kind === "spark") {
         p.vx += Math.sin(t * 7 + i) * 30 * dt;
-        c.fillStyle = `rgba(255, ${Math.round(200 - age * 120)}, 80, ${1 - age})`;
-        c.beginPath();
-        c.arc(p.x, p.y, p.r * (1 - age * 0.6), 0, TAU);
-        c.fill();
+        window.WorldVolutes?.fly(c, "spark", p.x, p.y, p.r * (1 - age * 0.6), p.vx, p.vy, 1 - age, `255, ${Math.round(200 - age * 120)}, 80`);
       } else if (p.kind === "snow") {
         p.vy += 120 * dt;
-        c.fillStyle = `rgba(244, 248, 255, ${0.9 * (1 - age)})`;
-        c.beginPath();
-        c.arc(p.x, p.y, p.r, 0, TAU);
-        c.fill();
+        window.WorldVolutes?.fly(c, "snow", p.x, p.y, p.r, p.vx, p.vy, 0.9 * (1 - age), "244, 248, 255");
       } else if (p.kind === "note") {
         c.save();
         c.globalAlpha = Math.min(1, (1 - age) * 2);
@@ -912,7 +906,7 @@
         c.fillStyle = "#ffe08a";
         c.fillText(glyph, 0, 0);
         c.restore();
-      } else glow(c, p.x, p.y, p.r * (1 + age), 0.5 * (1 - age), "226, 214, 200");
+      } else window.WorldVolutes?.draw(c, p.x, p.y, p.r * (0.7 + age * 0.6), 0.6 * (1 - age), "226, 214, 200", p.life * 97, age);
     }
   }
 

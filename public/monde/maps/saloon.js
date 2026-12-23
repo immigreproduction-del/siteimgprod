@@ -548,7 +548,7 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.kind === "chute") p.vy += 300 * dt;
-      glow(c, p.x, p.y, p.r * (1 + age), 0.5 * (1 - age), DUST);
+      window.WorldVolutes?.draw(c, p.x, p.y, p.r * (0.9 + age * 0.8), 0.75 * (1 - age), DUST, p.life * 97, age);
     }
   }
 

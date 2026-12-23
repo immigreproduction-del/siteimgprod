@@ -2517,7 +2517,7 @@
       if (p.kind === "smoke") {
         // Une bouffée de BD (kaftrain.js), qui gonfle et s'efface.
         p.vy *= 0.985;
-        Train.puff(c, p.x, p.y, p.r * (1 + age * 0.9), 0.85 * k ** 1.2, p.color, p.seed);
+        Train.puff(c, p.x, p.y, p.r * (1 + age * 0.9), 0.95 * k ** 1.1, p.color, p.seed, 1 - k);
       } else if (p.kind === "leaf") {
         c.globalAlpha = k;
         c.save();

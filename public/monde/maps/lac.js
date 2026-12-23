@@ -363,11 +363,8 @@
         continue;
       }
       if (p.kind === "smoke") {
-        c.globalAlpha = 0.32 * Math.sin(Math.PI * Math.min(1, k * 1.2 + 0.05));
-        c.fillStyle = "#e8ecf6";
-        c.beginPath();
-        c.arc(p.x, p.y, p.r * (1 + p.grow * k), 0, TAU);
-        c.fill();
+        c.globalAlpha = 1;
+        window.WorldVolutes?.draw(c, p.x, p.y, p.r * (1.1 + p.grow * k), 0.68 * Math.min(1, k * 8) * (1 - k), "226, 230, 244", p.max * 97, k);
         continue;
       }
       const r = p.r * (1 + p.grow * k);

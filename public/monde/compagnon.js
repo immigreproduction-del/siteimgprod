@@ -291,6 +291,7 @@
       pet.sleep = anim.asleep > 0.6 ? Math.min(1, (pet.sleep || 0) + dt) : 0;
       pet.party = Boolean(body.dance);
       pet.size = 1.16 * (person.depthScale || 1);
+      window.WorldPas?.paw(person, pet, now);
     }
   }
 

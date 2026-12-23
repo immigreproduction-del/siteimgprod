@@ -524,14 +524,11 @@
   // Ce que chacun fait (atterrir, s'asseoir) et les ↑ contre le fond.
   const watch = A.watcher();
   const upHeld = new Map();
-  const stepAt = new Map();
   function people(crowd, t, dt) {
     watch(crowd, {
       sit: (person, ground) => sitOn(person, ground, t),
       land: (person, ground) => {
         landedOn(person, ground, t);
-        const b = person.body;
-        if ((b.landSpeed || 0) > 500 && b.y / K > 700) puff("dust", b.x / K, b.y / K, t, { n: 6, spread: 36, up: 26, r: 9 });
       },
     });
     for (const person of crowd) {
@@ -543,14 +540,6 @@
       }
       upHeld.set(person.id, up);
       stairsSit(person, t);
-      // La poussière des pas, sur la terre (pas sur le bois).
-      const x = body.x / K;
-      const lane = laneOf(body) / K;
-      const speed = Math.hypot(body.vx, body.vy * 1.4);
-      if (body.aisle && !body.hop && speed > 60 && levelOf(x, lane) === "dirt" && t - (stepAt.get(person.id) ?? -9) > 0.16) {
-        stepAt.set(person.id, t);
-        puff("dust", x - Math.sign(body.vx || 0) * 8, lane, t, { n: 1, spread: 8, up: 14, r: 6 * scaleAt(lane), vx: -body.vx * 0.1 });
-      }
     }
   }
 
@@ -1615,7 +1604,7 @@
         continue;
       }
       const r = p.r * (1 + age * (p.kind === "smoke" ? 1.4 : 0.9));
-      glow(c, p.x, p.y, r * 1.6, (p.kind === "smoke" ? 0.35 : 0.45) * k, p.kind === "smoke" ? "236, 232, 226" : DUST);
+      window.WorldVolutes?.draw(c, p.x, p.y, r * 1.15, 0.8 * k, p.kind === "smoke" ? "224, 220, 214" : DUST, p.life * 97, 1 - k);
     }
     // Les notes de l'harmonica, la nuit.
     const age = lastHarmonica === null ? 99 : t - lastHarmonica;
@@ -2346,6 +2335,8 @@
     },
     spawn: { x: P(60), y: P(890), d: 1 },
     surfaces,
+    // Ce que les pieds soulèvent (pas.js) : la terre, ou le bois du perron.
+    soil: (body) => (body.aisle && levelOf(body.x / K, laneOf(body) / K) === "dirt" ? "sand" : "floor"),
     climbs: [LADDER, ZONE],
     depth: (y, body) => scaleAt(y === null ? Math.min(backAt(body.x / K, 0), body.y / K) : y / K),
     sky: { colors: ["#3d8fe8", "#86c2f6", "#ffd6a6", "#ffeacc"], bottom: P(480) },

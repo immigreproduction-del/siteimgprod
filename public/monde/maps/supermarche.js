@@ -1293,10 +1293,7 @@
         c.fillStyle = g;
         c.fillRect(p.x - r, p.y - r, r * 2, r * 2);
       } else {
-        c.fillStyle = p.kind === "drop" ? `rgba(160, 210, 255, ${k})` : `rgba(255, 245, 180, ${k})`;
-        c.beginPath();
-        c.arc(p.x, p.y, p.r * k, 0, TAU);
-        c.fill();
+        window.WorldVolutes?.fly(c, p.kind === "drop" ? "drop" : "spark", p.x, p.y, p.r * k, p.vx, p.vy, Math.min(1, k * 1.6), p.kind === "drop" ? "140, 200, 255" : "255, 232, 130");
       }
     }
     // Un souffle de froid permanent au-dessus du congélateur.

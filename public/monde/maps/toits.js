@@ -580,11 +580,7 @@
         c.fillStyle = "rgba(255, 255, 255, .9)";
         c.fillRect(-2, -2.4, 1.6, 1.6);
       } else if (b.kind === "steam" || b.kind === "dust") {
-        c.globalAlpha *= b.kind === "dust" ? 0.5 : 0.45;
-        c.beginPath();
-        c.arc(0, 0, 3 + age * (b.kind === "dust" ? 12 : 10), 0, TAU);
-        c.fillStyle = b.kind === "dust" ? "#d9c8d6" : "#ffffff";
-        c.fill();
+        window.WorldVolutes?.draw(c, 0, 0, 4 + age * (b.kind === "dust" ? 13 : 11), 0.7, b.kind === "dust" ? "217, 200, 214" : "240, 242, 250", b.seed * 10, age / kind.life);
       } else if (b.kind === "drop") {
         c.beginPath();
         c.ellipse(0, 0, 2.6, 3.6, 0, 0, TAU);
@@ -2034,8 +2030,6 @@
       sillAt = t;
       say("cafe", CAFE.shop + 60, 520, pick(SILL_CAFE, person, t, 12), t + 0.3, { dur: 2.6 });
     } else if (BOARD_TOP.includes(ground)) sfx("clink", x, y, 0.3);
-    else if (STUDIO_ROOF.includes(ground) && (body.landSpeed || 0) > 300) burst("dust", x, y - 2, 3, t, { spread: 70, up: 12, area: 14 });
-    if (land.surfaces.includes(ground) && (body.landSpeed || 0) > 520) burst("dust", x, y - 2, 4, t, { spread: 80, up: 12, area: 16 });
   }
 
   // Ce qu'il y a sous un point de l'image (pour la chaussette qui tombe).
@@ -2159,16 +2153,13 @@
   // ---------- Devant : la vapeur, les particules ----------
 
   function steam(ctx, t, x, base, height, active, seed) {
-    const n = active ? 9 : 3;
+    const n = active ? 14 : 5;
     for (let i = 0; i < n; i += 1) {
       const p = (t * (active ? 1.6 : 0.4) + i / n + seed) % 1;
       const r = (active ? 10 : 5) + p * (active ? 26 : 12);
       const y = base - p * (active ? height : height * 0.25);
       const wob = Math.sin(t * 2 + i * 1.7 + seed * 10) * (4 + p * 12);
-      ctx.beginPath();
-      ctx.arc(x + wob, y, r, 0, TAU);
-      ctx.fillStyle = `rgba(240, 240, 250, ${(1 - p) * (active ? 0.55 : 0.25)})`;
-      ctx.fill();
+      window.WorldVolutes?.draw(ctx, x + wob, y, r * 1.25, Math.min(1, p * 6) * (1 - p) * (active ? 1 : 0.6), "234, 236, 248", i * 3 + Math.floor(seed * 10), p);
     }
   }
 

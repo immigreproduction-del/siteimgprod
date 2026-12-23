@@ -74,6 +74,14 @@
       // Deux cœurs, l'un après l'autre, de la bouche vers l'autre (ou devant soi).
       for (let k = 0; k < 2; k++) {
         const u = clamp((age - 0.25 - k * 0.35) / 1.1, 0, 1);
+        // Arrivé : il éclate en petits cœurs.
+        const pop = to && u >= 1 ? (age - 1.35 - k * 0.35) / 0.45 : 1;
+        if (pop >= 0 && pop < 1) for (let i = 0; i < 6; i++) {
+          const a = i / 6 * TAU + k, r = 6 + 20 * (1 - (1 - pop) ** 2);
+          ctx.globalAlpha = 1 - pop;
+          heart(ctx, to.x + Math.cos(a) * r, to.top + 10 + Math.sin(a) * r * 0.8, 8 * (1 - pop * 0.4));
+          ctx.fillStyle = i % 2 ? "#ff9ec4" : "#ff4f8b"; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = Art.INK; ctx.stroke();
+        }
         if (u <= 0 || u >= 1) continue;
         const sx = x + face * 10, sy = top + 16, ex = to ? to.x : x + face * 80, ey = to ? to.top + 10 : top - 10;
         const hx = sx + (ex - sx) * u, hy = sy + (ey - sy) * u - Math.sin(u * Math.PI) * 26;
@@ -100,17 +108,26 @@
         ctx.beginPath(); for (const a of [-2.4, -1.57, -0.74]) { ctx.moveTo(Math.cos(a) * 13, Math.sin(a) * 13 - 3); ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20 - 3); }
         ctx.lineWidth = 2.6; ctx.strokeStyle = "#ffe14d"; ctx.stroke();
       }
+    } else if (id === "salute") {
+      // La main claque au front : un éclat, et deux traits bien secs.
+      const u = clamp((age - 0.22) / 0.5, 0, 1);
+      if (u > 0 && u < 1) {
+        const hx = x + face * 15, hy = top + 13;
+        ctx.globalAlpha = 1 - u * u;
+        ctx.beginPath();
+        for (const a of [-1.15, -0.55, 0.05]) { const r = 11 + u * 9; ctx.moveTo(hx + face * Math.cos(a) * r, hy + Math.sin(a) * r); ctx.lineTo(hx + face * Math.cos(a) * (r + 7), hy + Math.sin(a) * (r + 7)); }
+        ctx.lineWidth = 4.6; ctx.strokeStyle = Art.INK; ctx.stroke();
+        ctx.lineWidth = 2.2; ctx.strokeStyle = "#ffe14d"; ctx.stroke();
+      }
     } else if (id === "fart") {
       // Des bouffées verdâtres qui sortent par derrière, enflent et s'en vont, avec des traits qui ondulent.
       const bx = x - face * 14, by = y - 12;
       for (let k = 0; k < 7; k++) {
         const u = clamp((age - k * 0.1) / 1.6, 0, 1);
         if (u <= 0 || u >= 1) continue;
-        const px = bx - face * (6 + u * 44 + k * 4), py = by - u * 30 + Math.sin(k * 2.1) * 6, r = 7 + u * 16;
-        ctx.globalAlpha = 0.85 * Math.min(1, (1 - u) / 0.45);
-        const cloud = ctx.createRadialGradient(px - r * 0.3, py - r * 0.3, r * 0.1, px, py, r);
-        cloud.addColorStop(0, k % 2 ? "#cddc7e" : "#bccd68"); cloud.addColorStop(1, "rgba(122, 146, 52, 0.55)");
-        ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fillStyle = cloud; ctx.fill();
+        const px = bx - face * (6 + u * 44 + k * 4), py = by - u * 30 + Math.sin(k * 2.1) * 6, r = 9 + u * 18;
+        ctx.globalAlpha = 1;
+        window.WorldVolutes?.draw(ctx, px, py, r, 0.95 * Math.min(1, (1 - u) / 0.45), k % 2 ? "172, 194, 66" : "146, 170, 52", k * 3 + 1, u * 0.6);
       }
       ctx.globalAlpha = fade;
       ctx.beginPath();

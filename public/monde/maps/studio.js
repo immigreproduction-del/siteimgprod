@@ -721,11 +721,7 @@
         c.scale(b.size * 1.2, b.size * 1.2);
         musicNote(c, b.color || "#ffd23e", b.double);
       } else if (b.kind === "dust" || b.kind === "mist") {
-        c.globalAlpha *= b.kind === "dust" ? 0.45 : 0.4;
-        c.beginPath();
-        c.arc(0, 0, 2.5 + age * (b.kind === "dust" ? 6 : 14), 0, TAU);
-        c.fillStyle = b.kind === "dust" ? "#e6cdb4" : "#e8f6ff";
-        c.fill();
+        window.WorldVolutes?.draw(c, 0, 0, 3.5 + age * (b.kind === "dust" ? 7 : 15), 0.6, b.kind === "dust" ? "230, 205, 180" : "228, 242, 252", b.seed * 10, Math.min(1, age / 1.4));
       } else if (b.kind === "pencil") {
         c.rotate(b.spin * age);
         c.fillStyle = b.color || "#ffd23e";
@@ -1469,8 +1465,6 @@
       sfx("buzzer", FRIDGE.x, 200, 0.1);
     } else if (surface === FRIDGE_POT) kick("plantFridge", t);
     else if (surface === POST) kick("plantMezz", t);
-    else if (MEZZ_FLOOR.includes(surface) && speed > 520) burst("dust", x, 356, 4, t, { spread: 90, up: -20, area: 30 });
-    else if (surface === ground && speed > 600) burst("dust", x, y - 2, 4, t, { spread: 80, up: 14, area: 16 });
   }
 
   const keyIndex = (x) => clamp(Math.floor((x - KEYS.x1) / ((KEYS.x2 - KEYS.x1) / KEYS.count)), 0, KEYS.count - 1);

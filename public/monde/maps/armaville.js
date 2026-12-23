@@ -600,7 +600,6 @@
 
   const watch = A.watcher();
   const upHeld = new Map();
-  const stepAt = new Map();
   const nearDoor = new Map();
   let myLane = null;
   // Sur le plancher, ↓ bute contre ce qui est posé devant (tonneaux, caisses, rampes) au lieu de passer à travers.
@@ -626,8 +625,6 @@
       sit: (person, ground) => sitOn(person, ground, t),
       land: (person, ground) => {
         landedOn(person, ground, t);
-        const b = person.body;
-        if ((b.landSpeed || 0) > 500 && b.y / K > 900) puff("dust", b.x / K, b.y / K, t, { n: 6, spread: 36, up: 26, r: 9 });
       },
     });
     for (const person of crowd) {
@@ -651,13 +648,6 @@
         sfx("grincement", 1012, 800, 0.35);
       }
       nearDoor.set(person.id, near);
-      // La poussière des pas, sur la terre.
-      const speed = Math.hypot(body.vx, body.vy * 1.4);
-      if (body.aisle && !body.hop && speed > 40 && levelOf(x, lane) === "dirt" && t - (stepAt.get(person.id) ?? -9) > 0.18) {
-        stepAt.set(person.id, t);
-        const s = scaleAt(x, lane);
-        puff("dust", x - Math.sign(body.vx || 0) * 8, lane, t, { n: 1, spread: 8, up: 14, r: 7 * s, vx: -body.vx * 0.1 });
-      }
     }
   }
 
@@ -1121,14 +1111,11 @@
       const k = 1 - age / p.life;
       if (p.kind === "spark") {
         p.vy += 500 * dt;
-        c.fillStyle = `rgba(255, 196, 90, ${k})`;
-        c.beginPath();
-        c.arc(p.x, p.y, p.r, 0, TAU);
-        c.fill();
+        window.WorldVolutes?.fly(c, "spark", p.x, p.y, p.r, p.vx, p.vy, k, "255, 176, 70");
         continue;
       }
       const r = p.r * (1 + age * 0.9);
-      glow(c, p.x, p.y, r * 1.6, 0.45 * k, DUST);
+      window.WorldVolutes?.draw(c, p.x, p.y, r * 1.15, 0.8 * k, DUST, p.life * 97, 1 - k);
     }
   }
 
@@ -1562,6 +1549,8 @@
     },
     spawn: { x: 40, y: 630, d: 1 },
     surfaces,
+    // Ce que les pieds soulèvent (pas.js) : la terre, ou le bois du perron.
+    soil: (body) => (body.aisle && levelOf(body.x / K, laneOf(body) / K) === "dirt" ? "sand" : "floor"),
     climbs: [ZONE, BALCONY_DOOR],
     depth: (y, body) => (y === null ? airScale(body.x / K, body.y / K) : scaleAt(body.x / K, y / K)),
     sky: { colors: ["#3d8fe8", "#86c2f6", "#ffd6a6", "#ffeacc"], bottom: P(620) },

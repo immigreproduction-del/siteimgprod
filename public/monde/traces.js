@@ -1,5 +1,4 @@
-/* Kafmonde — les traces de passage. Les pas restent un moment dans la neige (chez soi seulement : chacun voit ceux qui
-   marchent devant lui). Et le bonhomme de neige de la Forêt, monté à plusieurs : ↓ devant lui pose une poignée de neige,
+/* Kafmonde — les traces de passage. (Les empreintes sont dans pas.js.) Le bonhomme de neige de la Forêt, monté à plusieurs : ↓ devant lui pose une poignée de neige,
    tout le lieu le voit grandir (l'objet partagé « bonhomme », gardé par le serveur), et il fond à minuit.
    Ici aussi : ce dont les habitants se souviennent (WorldFamilier). */
 (() => {
@@ -8,43 +7,6 @@
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const DOWN = window.WorldPhysics.KEY.down;
-
-  // ---------- Les pas ----------
-
-  const STEP = 26;
-  const LIFE = 45_000;
-  const MAX = 260;
-  let steps = [];
-  let where = null;
-  const last = new WeakMap();
-
-  // Une foulée : appelé à chaque image pour qui marche sur de la neige (app.js).
-  function walk(person, mapId, size, now) {
-    if (where !== mapId) { where = mapId; steps = []; }
-    const x = person.body.x + (person.offsetX || 0);
-    const y = person.body.y + (person.offsetY || 0) + (person.sink || 0);
-    const before = last.get(person);
-    if (before && before.mapId === mapId && Math.hypot(x - before.x, y - before.y) < STEP * size) return;
-    last.set(person, { x, y, mapId, foot: !before?.foot });
-    // Une arrivée, un saut : pas de trace au milieu de rien.
-    if (!before || before.mapId !== mapId || Math.hypot(x - before.x, y - before.y) > STEP * 3) return;
-    steps.push({ x, y: y - 1 + (before.foot ? 2.4 : 0), tilt: clamp((y - before.y) / (x - before.x || 1), -0.7, 0.7), size, at: now });
-    if (steps.length > MAX) steps.shift();
-  }
-
-  function drawSteps(ctx, mapId, now) {
-    if (where !== mapId || !steps.length) return;
-    steps = steps.filter((s) => now - s.at < LIFE);
-    ctx.save();
-    ctx.fillStyle = "#7f9cc9";
-    for (const s of steps) {
-      ctx.globalAlpha = 0.5 * clamp((LIFE - (now - s.at)) / 12_000, 0, 1);
-      ctx.beginPath();
-      ctx.ellipse(s.x, s.y, 5.5 * s.size, 1.9 * s.size, Math.atan(s.tilt), 0, TAU);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
 
   // ---------- Le bonhomme de neige ----------
 
@@ -275,7 +237,7 @@
     ctx.restore();
   }
 
-  // Derrière les joueurs, à chaque image. Les pas (drawSteps, app.js) : après le décor de devant, dont la neige cache les pieds.
+  // Derrière les joueurs, à chaque image.
   function back(ctx, mapId, me, now) {
     if (!here(mapId)) return;
     drawMan(ctx, now);
@@ -311,6 +273,6 @@
     return null;
   }
 
-  window.WorldTraces = { build: (config) => { options = config; }, walk, drawSteps, back, top, receive, shared, NAME };
+  window.WorldTraces = { build: (config) => { options = config; }, back, top, receive, shared, NAME };
   window.WorldFamilier = { greet };
 })();

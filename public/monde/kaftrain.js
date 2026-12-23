@@ -1082,65 +1082,11 @@
     c.drawImage(w.rim, x - w.s / 2, y - w.s / 2, w.s, w.s);
   }
 
-  // ---------- Les nuages de vapeur et de fumée (un sprite par couleur) ----------
-  const puffCache = new Map();
-  function puffSprite(rgb, variant) {
-    const key = `${rgb}|${variant}`;
-    let canvas = puffCache.get(key);
-    if (!canvas) {
-      const [r, g, b] = rgb.split(",").map(Number);
-      const dark = `rgba(${Math.round(r * 0.72)}, ${Math.round(g * 0.72)}, ${Math.round(b * 0.8)}, .9)`;
-      const lobes = [[[0, 6, 26], [-20, 12, 17], [20, 10, 19], [-8, -10, 18], [12, -8, 16]], [[0, 4, 24], [-18, 14, 18], [18, 14, 17], [2, -12, 19]], [[0, 8, 25], [-22, 6, 15], [16, -4, 20], [-6, -12, 15], [22, 14, 14]]][variant];
-      canvas = sprite(96, 96, (c) => {
-        c.translate(48, 48);
-        const shape = () => {
-          c.beginPath();
-          for (const [x, y, s] of lobes) {
-            c.moveTo(x + s, y);
-            c.arc(x, y, s, 0, TAU);
-          }
-        };
-        // Un contour doux, pas noir (comme les nuages du ciel) ; l'ombre en bas à droite, la couleur, puis un reflet.
-        shape();
-        c.lineWidth = 5;
-        c.strokeStyle = "rgba(60, 50, 80, .32)";
-        c.stroke();
-        shape();
-        c.fillStyle = dark;
-        c.fill();
-        c.save();
-        shape();
-        c.clip();
-        c.translate(-6, -7);
-        shape();
-        c.fillStyle = `rgb(${rgb})`;
-        c.fill();
-        c.restore();
-        c.fillStyle = "rgba(255, 255, 255, .55)";
-        for (const [x, y, s] of lobes.slice(-2)) {
-          c.beginPath();
-          c.ellipse(x - s * 0.35, y - s * 0.4, s * 0.32, s * 0.2, -0.5, 0, TAU);
-          c.fill();
-        }
-      });
-      puffCache.set(key, canvas);
-    }
-    return canvas;
-  }
-  // Une bouffée : centre, rayon, opacité, couleur « r, g, b », graine (sa forme et son tour).
-  function puff(c, x, y, r, alpha, rgb = "245, 245, 250", seed = 0) {
+  // ---------- Les nuages de vapeur et de fumée ----------
+  // Une bouffée : centre, rayon, opacité, couleur « r, g, b », graine (sa forme et son tour), âge de 0 à 1 (volutes.js).
+  function puff(c, x, y, r, alpha, rgb = "245, 245, 250", seed = 0, age = 0) {
     if (alpha < 0.01 || r < 1) return;
-    const image = puffSprite(rgb, Math.abs(Math.floor(seed)) % 3);
-    const s = r * 2.6;
-    c.globalAlpha = alpha;
-    if (seed % 2) {
-      c.save();
-      c.translate(x, y);
-      c.scale(-1, 1);
-      c.drawImage(image, -s / 2, -s / 2, s, s);
-      c.restore();
-    } else c.drawImage(image, x - s / 2, y - s / 2, s, s);
-    c.globalAlpha = 1;
+    window.WorldVolutes?.draw(c, x, y, r * 1.12, alpha, rgb, seed, age);
   }
 
   // ---------- Les voyageurs ----------
@@ -2371,7 +2317,7 @@
       if (k > 1) continue;
       const x = x0 + w + 120 - k * (w + 300);
       const y = y0 + 28 + Math.sin(age * 1.7 + i) * 14 + k * 40;
-      puff(c, x, y, 34 + i * 4 + k * 20, 0.6 * (1 - k * 0.7), day > 0.5 ? "238, 236, 240" : "120, 116, 140", i);
+      puff(c, x, y, 34 + i * 4 + k * 20, 0.6 * (1 - k * 0.7), day > 0.5 ? "238, 236, 240" : "120, 116, 140", i, k);
     }
   }
 

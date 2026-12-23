@@ -239,10 +239,7 @@
         ctx.strokeStyle = b.kind === "leaf" ? "#2b5a14" : "#b9a998";
         ctx.stroke();
       } else if (b.kind === "dust") {
-        ctx.beginPath();
-        ctx.arc(0, 0, b.size * (1.6 - b.life * 0.6), 0, TAU);
-        ctx.fillStyle = "rgba(222, 196, 160, .55)";
-        ctx.fill();
+        window.WorldVolutes?.draw(ctx, 0, 0, b.size * (2.2 - b.life * 0.9), 0.7, "222, 200, 170", b.spin * 10, 1 - b.life);
       } else if (b.kind === "spark") {
         const r = b.size * (0.8 + 0.3 * Math.sin(t * 14 + b.spin));
         ctx.beginPath();

@@ -322,18 +322,10 @@
           c.fillRect(b.x - 1.3, b.y - 1.3, 2.6, 2.6);
           break;
         case "dust":
-          c.globalAlpha *= 0.5;
-          c.fillStyle = "#f4d6a2";
-          c.beginPath();
-          c.arc(b.x, b.y, 2.4 + age * 10, 0, TAU);
-          c.fill();
+          window.WorldVolutes?.draw(c, b.x, b.y, 3 + age * 11, 0.65, "240, 208, 152", b.size * 97, Math.min(1, age / 1.2));
           break;
         case "smoke":
-          c.globalAlpha *= 0.22 * Math.min(1, age * 3);
-          c.fillStyle = "#d8cdd0";
-          c.beginPath();
-          c.arc(b.x, b.y, 2 + age * 4, 0, TAU);
-          c.fill();
+          window.WorldVolutes?.draw(c, b.x, b.y, 3 + age * 5, 0.42 * Math.min(1, age * 3), "206, 196, 204", b.size * 97, Math.min(1, age / 3));
           break;
         case "spark":
           c.fillStyle = age < 0.45 ? "#fff3a6" : "#ff9a3a";
@@ -2928,8 +2920,6 @@
       signNudge = t;
       sfx("thunk", x, y, 0.3);
     } else if (ground === LOG) sfx("thunk", x, y, 0.2);
-    // Un atterrissage un peu fort sur le sable soulève un nuage.
-    if (SANDY.has(ground) && (body.landSpeed || 0) > 260) burst("dust", x, y - 2, 5, t, { spread: 90, up: 12, area: 18 });
   }
 
   const seen = new WeakMap();

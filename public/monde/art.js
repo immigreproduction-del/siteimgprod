@@ -2301,10 +2301,125 @@
 
   // ---------- Décorations d'humeur au-dessus de la tête ----------
 
+  // Une étoile à quatre branches qui brille, et une goutte dans le sens de sa course.
+  function twinkle(ctx, x, y, r, color = "#fff6c2") {
+    if (r < 0.3) return;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    for (const [px, py] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) ctx.quadraticCurveTo(x, y, x + px * r, y + py * r);
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.min(2.2, r * 0.45);
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  function tear(ctx, x, y, r, angle = Math.PI / 2) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle - Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 2);
+    ctx.bezierCurveTo(r * 0.5, -r * 0.8, r, -r * 0.4, r, r * 0.15);
+    ctx.arc(0, r * 0.15, r, 0, Math.PI);
+    ctx.bezierCurveTo(-r, -r * 0.4, -r * 0.5, -r * 0.8, 0, -r * 2);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#1d4f86";
+    ctx.stroke();
+    ctx.fillStyle = "#7fd0ff";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.32, r * 0.1, r * 0.24, r * 0.42, 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, .9)";
+    ctx.fill();
+    ctx.restore();
+  }
   function drawEmoteFx(ctx, emote, cx, top, w, time, age) {
     ctx.save();
     const rise = (offset, speed = 0.8) => ((time * speed + offset) % 1);
+    const eyes = top + 27;
     switch (emote) {
+      case 0: // il rayonne : trois petits éclats, l'un après l'autre
+        for (let i = 0; i < 3; i += 1) {
+          const p = rise(i / 3, 0.75);
+          const a = [-2.55, -1.57, -0.6][i];
+          twinkle(ctx, cx + Math.cos(a) * w * 0.86, top + 12 + Math.sin(a) * w * 0.62, Math.sin(p * Math.PI) ** 2 * 6, i === 1 ? "#ffffff" : "#ffe14d");
+        }
+        break;
+      case 1: { // mort de rire : les larmes giclent, et « HA »
+        for (let i = 0; i < 6; i += 1) {
+          const p = rise(i / 6, 1.5);
+          const side = i % 2 ? 1 : -1;
+          const vx = side * (26 + (i % 3) * 7);
+          ctx.globalAlpha = Math.min(1, (1 - p) * 3);
+          tear(ctx, cx + side * w * 0.36 + vx * p, eyes - 30 * p + 62 * p * p, 2.2, Math.atan2(-30 + 124 * p, vx));
+        }
+        ctx.font = `900 13px ${FONT}`;
+        ctx.textAlign = "center";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 3.4;
+        ctx.strokeStyle = INK;
+        for (let i = 0; i < 2; i += 1) {
+          const p = rise(i / 2, 1.1);
+          ctx.save();
+          ctx.globalAlpha = Math.sin(p * Math.PI);
+          ctx.translate(cx + (i ? 1 : -1) * (w * 0.55 + p * 9), top + 4 - p * 17);
+          ctx.rotate((i ? 1 : -1) * 0.22);
+          ctx.strokeText("HA", 0, 0);
+          ctx.fillStyle = i ? "#ffe14d" : "#ffffff";
+          ctx.fillText("HA", 0, 0);
+          ctx.restore();
+        }
+        break;
+      }
+      case 3: // deux jets de larmes, en arc, et la flaque
+        ctx.globalAlpha = clamp(age / 1.2, 0, 1) * 0.75;
+        ctx.beginPath();
+        ctx.ellipse(cx, top + 69, w * 0.75 * clamp(age / 2.5, 0.2, 1), 3.4, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#7fd0ff";
+        ctx.fill();
+        for (let i = 0; i < 12; i += 1) {
+          const p = rise(i / 12, 1.25);
+          const side = i % 2 ? 1 : -1;
+          const vx = side * (22 + Math.sin(time * 3 + side) * 4);
+          ctx.globalAlpha = Math.min(1, p * 8, (1 - p) * 6);
+          tear(ctx, cx + side * w * 0.3 + vx * p, eyes - 26 * p + 66 * p * p, 2.7, Math.atan2(-26 + 132 * p, vx));
+        }
+        break;
+      case 4: { // l'éclat du clin d'œil, qui tourne et file
+        const p = (age / 1.1) % 1;
+        ctx.translate(cx + w * (0.5 + p * 0.35), eyes - 8 - p * 14);
+        ctx.rotate(p * 1.6);
+        twinkle(ctx, 0, 0, Math.sin(Math.min(1, p * 1.15) * Math.PI) * 9, "#ffe14d");
+        break;
+      }
+      case 7: { // la goutte de gêne qui glisse sur la tempe
+        const p = rise(0, 0.6);
+        ctx.globalAlpha = Math.min(1, p * 6, (1 - p) * 4);
+        tear(ctx, cx - w * 0.47, top + 10 + p * p * 24, 3.8);
+        ctx.globalAlpha = 0.75;
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#ffffff";
+        ctx.beginPath();
+        for (let i = 0; i < 3; i += 1) {
+          const x = cx + w * 0.42 + i * 4.5;
+          ctx.moveTo(x, top + 6 + i * 3);
+          ctx.lineTo(x + 2.5, top + i * 3 + Math.sin(time * 9 + i) * 1.2);
+        }
+        ctx.stroke();
+        break;
+      }
+      case 8: { // un reflet passe sur les lunettes, et deux éclats autour
+        const p = (age % 1.7) / 1.7;
+        const lit = clamp(1 - Math.abs(p - 0.2) / 0.2, 0, 1);
+        twinkle(ctx, cx + w * 0.3, eyes - 5, lit * 11, "#ffffff");
+        for (let i = 0; i < 2; i += 1) {
+          const q = rise(i / 2, 0.6);
+          twinkle(ctx, cx + (i ? 1 : -1) * w * 0.78, top + 14 - i * 12 - q * 8, Math.sin(q * Math.PI) ** 2 * 5, i ? "#8fe8ff" : "#ffd32e");
+        }
+        break;
+      }
       case 2: // cœurs qui montent
         for (let i = 0; i < 3; i += 1) {
           const p = rise(i / 3, 0.7);
@@ -2315,10 +2430,30 @@
           ctx.lineWidth = 1.4;
           ctx.strokeStyle = INK;
           ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(cx + Math.sin((p + i) * 6) * w * 0.35 + (i - 1) * w * 0.3 - (9 + i * 2) * 0.2, top - 6 - p * 34 - (9 + i * 2) * 0.24, 1.5, 0.9, -0.6, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, .85)";
+          ctx.fill();
         }
         break;
       case 5: { // « ! »
         const pop = clamp(age / 0.25, 0, 1);
+        // Le sursaut : des traits qui partent de la tête, d'un coup.
+        const burst = clamp(age / 0.45, 0, 1);
+        if (burst < 1) {
+          ctx.save();
+          ctx.globalAlpha = 1 - burst;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          for (const a of [-2.75, -2.2, -1.57, -0.94, -0.39]) {
+            const r = w * (0.62 + burst * 0.45);
+            ctx.moveTo(cx + Math.cos(a) * r, top + 20 + Math.sin(a) * r);
+            ctx.lineTo(cx + Math.cos(a) * (r + 9), top + 20 + Math.sin(a) * (r + 9));
+          }
+          ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+          ctx.lineWidth = 2.4; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+          ctx.restore();
+        }
         ctx.translate(cx + w * 0.45, top - 10);
         ctx.scale(easeOutBack(pop), easeOutBack(pop));
         ctx.font = `900 22px ${FONT}`;
@@ -2333,11 +2468,7 @@
       case 6: // vapeur de colère
         for (let i = 0; i < 2; i += 1) {
           const p = rise(i * 0.5, 1.4);
-          ctx.globalAlpha = 1 - p;
-          ctx.beginPath();
-          ctx.arc(cx + (i ? 1 : -1) * w * (0.4 + p * 0.25), top + 6 - p * 20, 4 + p * 6, 0, Math.PI * 2);
-          ctx.fillStyle = "#f2f2f2";
-          ctx.fill();
+          window.WorldVolutes?.draw(ctx, cx + (i ? 1 : -1) * w * (0.42 + p * 0.34), top + 6 - p * 22, 4.5 + p * 7.5, Math.min(1, p * 8) * (1 - p * p), "236, 236, 246", i * 5 + 1, p);
         }
         break;
       case 9: // Z z z
@@ -2947,7 +3078,8 @@
     let stretch = 1;
     const sinceLand = body.time - (body.landed || -9);
     const sinceJump = body.time - (body.jumped || -9);
-    if (grounded && sinceLand < 0.2) stretch -= Math.sin(Math.PI * sinceLand / 0.2) * 0.22 * clamp((body.landSpeed || 600) / 1100, 0.3, 1);
+    // Il s'écrase d'un coup, se redresse un peu trop haut, puis se pose.
+    if (grounded && sinceLand < 0.42) stretch -= (sinceLand < 0.17 ? Math.sin(Math.PI * sinceLand / 0.17) * 0.24 : -Math.sin(Math.PI * (sinceLand - 0.17) / 0.25) * 0.07) * clamp((body.landSpeed || 600) / 1100, 0.3, 1);
     else if (!grounded && !pose) stretch += clamp(-body.vy / 930, -0.5, 1) * 0.1;
     if (sinceJump < 0.12) stretch += Math.sin(Math.PI * sinceJump / 0.12) * 0.08;
     if ((grounded || pose === "swim") && speed < 0.05) stretch += Math.sin(anim.breath * 2.6) * 0.018;
