@@ -20,6 +20,8 @@
   let box = null, line = "";
   let safeUntil = 0;
   const heard = new Map();   // touché → quand (l'arbitre ne compte pas deux fois)
+  let pops = [];             // les « +1 » qui montent : { x, y, team, at }
+  const tally = new Map();   // lanceur → ses touches, vues d'ici
 
   const me = () => game.me?.();
   const clock = () => game.clock?.() || 0;
@@ -67,6 +69,7 @@
   }
   function join() {
     if (!war || war.st !== "lobby") return;
+    if (war.a.length >= TEAM && war.b.length >= TEAM) return game.flash?.("Les deux équipes sont complètes. Tu joueras la prochaine.");
     game.share?.(JOIN, { g: war.g });
     if (mine()) return;
     game.flash?.("❄️ Inscrit. Prépare tes boules.");
@@ -96,10 +99,15 @@
       publish();
       show();
     } else if (o === HIT) {
-      if (!war || war.g !== s.g || !mine() || !playing()) return;
+      if (!war || war.g !== s.g || !playing()) return;
       const team = teamOf(id), from = teamOf(s.by), now = performance.now();
       if (team < 0 || from < 0 || team === from || now - (heard.get(id) ?? -1e9) < SAFE * 0.8) return;
       heard.set(id, now);
+      tally.set(s.by, (tally.get(s.by) || 0) + 1);
+      const target = game.people().find((p) => p.id === id);
+      if (target) pops.push({ x: target.body.x + (target.offsetX || 0), y: target.body.y - Math.min(75, window.WorldArt.topOf(target)) * (target.depthScale || 1) - 22, team: from, at: now });
+      if (s.by === me()?.id) game.sound?.("pop", target?.body.x, 0.8);
+      if (!mine()) return;
       if (team) war.sa += 1; else war.sb += 1;
       publish();
       show();
@@ -110,6 +118,7 @@
     const who = me(), team = teamOf(who?.id);
     if (war.st === "lobby" && !before) game.say?.("Une bataille de boules de neige se prépare. « Rejoindre » en haut de l'écran.", "❄️");
     if (war.st === "play" && before?.st !== "play") {
+      tally.clear(); heard.clear();
       game.sound?.("sifflet", who?.body.x);
       if (team >= 0) game.flash?.(`Tu es chez les ${NAMES[team]}. Touche B pour lancer.`, 3200);
     }
@@ -120,6 +129,12 @@
   function finish(team) {
     const win = war.sa === war.sb ? -1 : war.sa > war.sb ? 0 : 1;
     game.say?.(win < 0 ? `Bataille finie : égalité, ${war.sa} partout.` : `Bataille finie : les ${NAMES[win]} gagnent ${Math.max(war.sa, war.sb)} à ${Math.min(war.sa, war.sb)}.`, "🏆");
+    // Le meilleur lanceur, seulement si l'on a vu toute la partie.
+    const [best] = [...tally].sort((a, b) => b[1] - a[1]);
+    if (best && [...tally.values()].reduce((a, b) => a + b, 0) === war.sa + war.sb && [...tally.values()].filter((n) => n === best[1]).length === 1) {
+      const star = game.people().find((p) => p.id === best[0]);
+      if (star) game.say?.(`Meilleur lanceur : ${star.name}, ${best[1]} touche${best[1] > 1 ? "s" : ""}.`, "❄️");
+    }
     if (team >= 0 && team === win) { game.sound?.("jackpot", me().body.x); game.joy?.(me()); }
   }
 
@@ -135,7 +150,7 @@
   const blocked = (x, y, falling) => Boolean(war) && war.st !== "end" && war.w.some(([wx, wy]) => Math.abs(x - wx) < WALL.w * 0.4 && y > wy - WALL.h - (falling ? 26 : 0) && y < wy + 4);
 
   function tick(mapId) {
-    if (place !== mapId) { place = mapId; war = null; heard.clear(); show(); return; }
+    if (place !== mapId) { place = mapId; war = null; heard.clear(); tally.clear(); pops = []; show(); return; }
     if (!war) return;
     const age = clock() - war.at;
     if (mine()) {
@@ -239,5 +254,27 @@
     }
   }
 
-  window.WorldBataille = { NAMES: new Set([NAME, JOIN, HIT]), build: (config) => { game = config; }, button, receive, hit, blocked, tick, arrived, back, marks, state: () => war };
+  // Les points marqués, au-dessus de celui qui a été touché.
+  function front(ctx, now) {
+    if (!pops.length) return;
+    pops = pops.filter((p) => now - p.at < 1000);
+    ctx.save();
+    ctx.textAlign = "center"; ctx.lineJoin = "round";
+    for (const p of pops) {
+      const k = (now - p.at) / 1000, grow = k < 0.18 ? 0.5 + 0.7 * (k / 0.18) : 1.2 - 0.2 * Math.min(1, (k - 0.18) / 0.15);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (1 - k) * 3);
+      ctx.translate(p.x, p.y - 26 * (1 - (1 - k) ** 2));
+      ctx.scale(grow, grow);
+      ctx.font = `900 20px ${window.WorldArt.FONT}`;
+      ctx.lineWidth = 5; ctx.strokeStyle = "#1f1226"; ctx.strokeText("+1", 0, 0);
+      ctx.fillStyle = COLORS[p.team]; ctx.fillText("+1", 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  // Pendant une manche, on vise ceux d'en face, pas son équipe.
+  const foe = (a, b) => { if (!playing()) return true; const x = teamOf(a.id), y = teamOf(b.id); return x < 0 || y >= 0 && x !== y; };
+
+  window.WorldBataille = { NAMES: new Set([NAME, JOIN, HIT]), build: (config) => { game = config; }, button, receive, hit, blocked, tick, arrived, back, marks, front, foe, state: () => war };
 })();

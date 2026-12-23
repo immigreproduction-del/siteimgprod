@@ -3130,7 +3130,8 @@
 
     // Bras : petits moignons qui balancent. Vu de dos (grimpe), ils passent devant le corps et
     // s'agrippent au-dessus de la tête, l'un après l'autre.
-    const arms = (front = false) => { for (const side of [-1, 1]) {
+    // Dans les bras de quelqu'un (duos.js) : ses bras sont peints autour de l'autre.
+    const arms = (front = false) => { if (!anim.mimic?.hug) for (const side of [-1, 1]) {
       const holds = Boolean(drink) && side === holdSide;
       // Le bras qui salue passe devant le visage : il se dessine après le corps, comme celui qui tient un verre.
       const salutes = gesture === "salute" && !drink && side === (turn >= 0 ? 1 : -1);

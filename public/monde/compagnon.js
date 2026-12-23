@@ -73,7 +73,8 @@
       ctx.fillStyle = gloss(ctx, col, 0, -7, 8); ctx.fill(); edge(ctx, spec.body, 1.2);
       ctx.beginPath(); ctx.ellipse(0.2, -7, 1.1, 5.6, 0, 0, TAU); ctx.fillStyle = spec.mark; ctx.fill();
     } else if (spec.ear === "chien") {
-      ctx.rotate((far ? -0.5 : 0.5) - st.run * 0.35);
+      ctx.rotate((far ? -0.5 : 0.62) - st.run * 0.35);
+      if (!far) ctx.translate(-1.9, 0.2);
       ctx.moveTo(-2.6, 0.6); ctx.quadraticCurveTo(-5.4, 5, -3.4, 9.6); ctx.quadraticCurveTo(0.6, 10.6, 2.4, 1); ctx.closePath();
       ctx.fillStyle = far ? tint(spec.mark, -0.15) : spec.mark; ctx.fill(); edge(ctx, spec.mark, 1.2);
     } else {
@@ -105,7 +106,7 @@
       brush(); edge(ctx, spec.body, 1.2); ctx.restore();
     } else {
       const cat = spec.tail === "chat", pts = [[tx, ty]];
-      for (let i = 0; i < 7; i += 1) pts.push(toward(pts[i][0], pts[i][1], (lie ? -1.4 : cat ? -2.35 : -2.2) + i * (cat ? (lie ? 0.42 : -0.12) : 0.1) + wag * (0.4 + i * 0.16), cat ? 2.5 : 1.7));
+      for (let i = 0; i < 7; i += 1) pts.push(toward(pts[i][0], pts[i][1], (cat && lie ? 2.75 - i * 0.02 : lie ? -1.4 : cat ? -2.35 : -2.2) + i * (cat ? (lie ? 0 : -0.12) : 0.1) + (cat && lie ? 0 : wag * (0.4 + i * 0.16)), cat ? 2.5 : 1.7));
       taper(ctx, pts, 3.3, 2.1, spec.body);
     }
     const sock = spec.socks || spec.belly;
@@ -195,6 +196,31 @@
   let mine = 0;
   try { mine = clamp(Number(localStorage.getItem(KEY)) | 0, 0, LIST.length - 1); } catch {}
 
+  // Une caresse : n'importe qui peut en faire une à n'importe quel compagnon. c : à qui est l'animal.
+  let strokeAt = -1e9;
+  function stroke(owner, now = performance.now()) {
+    if (now - strokeAt < 1300) return;
+    strokeAt = now;
+    love(owner, now);
+    game.share?.(NAME, { p: mine, c: owner.id });
+  }
+  function love(owner, now) {
+    const pet = owner && pets.get(owner);
+    if (!pet || now - (pet.loveAt ?? -1e9) < 1200) return;
+    pet.loveAt = now;
+    game.sound?.("pop", pet.x, 0.5);
+  }
+  // L'animal sous le doigt (px de carte) ; reach : on vise large sur un petit écran.
+  function at(x, y, reach = 20) {
+    let best = null;
+    for (const person of game.people?.() || []) {
+      const pet = pets.get(person);
+      if (!pet || !kindOf(person) || pet.alpha < 0.5 || Math.abs(pet.x - x) > reach || y > pet.y + 6 || y < pet.y - 40 * (pet.size || 1)) continue;
+      if (!best || Math.abs(pet.x - x) < best.far) best = { person, far: Math.abs(pet.x - x) };
+    }
+    return best;
+  }
+
   const share = () => game.share?.(NAME, { p: mine });
   let telling = 0;
   // Le redire au lieu (quelqu'un arrive, ou moi) : une fois, un peu plus tard, pas tous en même temps.
@@ -209,10 +235,11 @@
     clearTimeout(telling);
     telling = setTimeout(share, 350);
   }
-  function receive(id, s) {
+  function receive(id, s, fresh) {
     if (!id || !Number.isInteger(s?.p) || s.p < 0 || s.p >= LIST.length) return;
     kinds.set(id, s.p);
     if (kinds.size > 300) kinds.delete(kinds.keys().next().value);
+    if (fresh && typeof s.c === "string") love(game.people?.().find((p) => p.id === s.c), performance.now());
   }
   const kindOf = (person) => (person.isMe ? mine : kinds.get(person.id) || 0);
 
@@ -267,12 +294,14 @@
     }
   }
 
-  // Derrière les persos.
+  // Derrière les persos ; en 2,5D, app.js les donne un par un, à leur rang (rank).
+  const rank = (person) => pets.get(person)?.y ?? person.body.y;
   function back(ctx, people, now) {
     for (const person of people) {
       const pet = pets.get(person), kind = kindOf(person);
       if (!pet || !kind || pet.alpha <= 0.02 || window.WorldArt.offView(ctx, pet.x, pet.y, 50)) continue;
-      const hop = pet.party ? Math.abs(Math.sin(now / 250)) * 8 : LIST[kind].hop ? Math.abs(Math.sin(pet.phase)) * 5 * pet.run : 0;
+      const joy = (now - (pet.loveAt ?? -1e9)) / 1000, glad = joy < 1.6;
+      const hop = glad && !(pet.sleep > 0.5) ? Math.abs(Math.sin(joy * 7)) * 7 * (1 - joy / 1.6) : pet.party ? Math.abs(Math.sin(now / 250)) * 8 : LIST[kind].hop ? Math.abs(Math.sin(pet.phase)) * 5 * pet.run : 0;
       ctx.save();
       ctx.globalAlpha = pet.alpha;
       ctx.translate(pet.x, pet.y);
@@ -281,8 +310,18 @@
       ctx.translate(0, -hop);
       ctx.scale(pet.d, 1);
       const t = now / 1000 + (pet.seen % 1000) / 200;
-      draw(ctx, kind, { t, run: pet.run, phase: pet.phase, sit: pet.still > 1.2 && !pet.party, sleep: pet.sleep, blink: t % 3.7 < 0.13, air: pet.air, sway: pet.sway });
+      draw(ctx, kind, { t, run: pet.run, phase: pet.phase, sit: pet.still > 1.2 && !pet.party, sleep: pet.sleep, blink: t % 3.7 < 0.13 || glad && joy > 0.1, air: pet.air, sway: pet.sway });
       ctx.restore();
+      if (glad) for (let i = 0; i < 3; i += 1) {
+        const u = joy / 1.6 - i * 0.14;
+        if (u <= 0 || u >= 0.8) continue;
+        ctx.save();
+        ctx.globalAlpha = pet.alpha * Math.min(1, u * 8, (0.8 - u) * 4);
+        window.WorldArt.heart(ctx, pet.x + (i - 1) * 10 + Math.sin(u * 7 + i) * 3, pet.y - (32 + u * 34) * pet.size, 7 + i % 2 * 3);
+        ctx.fillStyle = i % 2 ? "#ff8fb8" : "#ff4f8b"; ctx.fill();
+        ctx.lineWidth = 1.6; ctx.strokeStyle = "#1f1226"; ctx.stroke();
+        ctx.restore();
+      }
       if (pet.sleep >= 1) {
         const u = (t * 0.5) % 1;
         ctx.save();
@@ -319,5 +358,5 @@
     mark();
   }
 
-  window.WorldCompagnon = { NAME, LIST, build: (config) => { game = config; }, choose, receive, tell, tick, back, draw, picker, mine: () => mine };
+  window.WorldCompagnon = { NAME, LIST, build: (config) => { game = config; }, choose, receive, tell, tick, back, rank, at, stroke, draw, picker, mine: () => mine };
 })();

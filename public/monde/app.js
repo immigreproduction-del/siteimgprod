@@ -60,7 +60,7 @@
     "Le Kafexpress part à heure fixe : regarde le panneau de la gare.",
     "Ton perso se change dans <b>Apparence</b>.",
     "Dans la neige, <b>B</b> lance une boule. Sur téléphone : Émotes, puis Gestes.",
-    "Un petit compagnon peut te suivre partout : <b>Apparence</b>, puis Compagnon.",
+    "Un petit compagnon peut te suivre partout : <b>Apparence</b>, puis Compagnon. Clique dessus pour le caresser.",
     "Le bouton 🔊 cache aussi les réglages : pseudos, mode léger…",
     "Range jusqu'à trois tenues dans <b>Apparence</b>, et change de look en un clic.",
   ];
@@ -687,6 +687,7 @@
         updateCount();
         Compagnon?.tell();
         Bataille?.arrived();
+        Duos?.arrived();
         break;
       }
       case "leave": {
@@ -900,7 +901,7 @@
           break;
         }
         if (message.o === Compagnon?.NAME) {
-          Compagnon.receive(message.id, message.s);
+          Compagnon.receive(message.id, message.s, clock() - message.at / 1000 < 6 && !world.muted.has(message.id));
           break;
         }
         if (Bataille?.NAMES.has(message.o)) {
@@ -1457,6 +1458,8 @@
   }, 500);
 
   function frame(now) {
+    // La suivante d'abord : une erreur dans une carte ne fige plus tout le jeu.
+    requestAnimationFrame(frame);
     framedAt = performance.now();
     // Une image qui traîne (téléphone qui rame un instant) : on rattrape jusqu'à un quart de seconde, sinon mon perso
     // avançait moins vite que le temps chez moi que chez les autres, et ils le voyaient sauter à chaque rappel.
@@ -1522,7 +1525,6 @@
         if (Mobile.phone) Allure.count(now);
       }
     }
-    requestAnimationFrame(frame);
   }
 
   // La faim et la soif suivent mon activité : éveillé ou en dodo, en marche ou planté là, un saut de plus.
@@ -2286,9 +2288,12 @@
   }
   function enterDoor(now) {
     const body = world.me.body;
-    if (world.leaving || !(world.keys & KEY.down) || body.climb) return;
+    // Arrivé par une porte, ↓ encore tenu : il faut le relâcher, sinon on repartirait aussitôt.
+    if (!(world.keys & KEY.down)) world.doorLock = false;
+    if (world.leaving || world.doorLock || !(world.keys & KEY.down) || body.climb) return;
     const exit = (world.map.exits || []).find((item) => item.door && Maps[item.to] && atDoor(body, item.door));
     if (!exit || (Duos?.busy(world.me) && body.sit)) return;
+    world.doorLock = true;
     leave(exit, now);
     walkIn(exit, now);
     body.vx = 0;
@@ -2685,7 +2690,9 @@
     if (lit) peopleCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
     Vivant?.begin();
-    if (!world.map.drawsPeople) Compagnon?.back(peopleCtx, crowd, now);
+    // En 2,5D, chaque compagnon passe à son rang parmi les persos ; ailleurs, derrière tout le monde.
+    const pets = world.map.depth && !world.map.drawsPeople && Compagnon ? [...crowd].sort((a, b) => Compagnon.rank(a) - Compagnon.rank(b)) : [];
+    if (!world.map.drawsPeople && !pets.length) Compagnon?.back(peopleCtx, crowd, now);
     Bataille?.marks(peopleCtx, crowd, now);
     const drawAlone = (target, person, x, y) => (Fete ? Fete.person(target, person, x, y, now) : Art.drawCharacter(target, person, x, y, now));
     // Les personnages, du fond vers l'avant (les plus bas devant).
@@ -2700,6 +2707,7 @@
       const y = body.prevY + (body.y - body.prevY) * alpha + person.offsetY + person.sink;
       // Au fond d'une allée en profondeur, on rapetisse (map.depth) ; le pseudo et les bulles suivent (plus bas).
       // Hors de l'allée (sur le décor), la carte donne la taille du fond sous les pieds (y null).
+      while (pets.length && Compagnon.rank(pets[0]) <= body.y) Compagnon.back(peopleCtx, [pets.shift()], now);
       const depth = world.map.depth?.(body.aisle ? (body.hop ? body.lane : y) : null, body) || 1;
       person.depthScale = depth;
       if (depth !== 1) {
@@ -2731,10 +2739,12 @@
       });
       Vivant?.over(peopleCtx, person, x, y, now, (target) => drawAlone(target, person, x, y));
       Meteo?.person(peopleCtx, person, x, y, now, (target) => drawAlone(target, person, x, y));
+      Duos?.over(peopleCtx, person, x, y, now);
       if (gate) { peopleCtx.restore(); person.previewBack = false; }
       if (depth !== 1) peopleCtx.restore();
       world.map.afterPerson?.(peopleCtx, order);
     }
+    if (pets.length) Compagnon.back(peopleCtx, pets, now);
     if (lit && !world.map.afterPerson && !world.map.lightPerson) Vivant?.tint(peopleCtx, area, ratio, Sky.state().light, list, spare);
     if (lit) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2823,6 +2833,8 @@
     });
     Vivant?.front(ctx, now);
     Duos?.front(ctx, now);
+    Reflexes?.front(ctx, now);
+    Bataille?.front(ctx, now);
     Meteo?.front(ctx, now);
     Meteo?.capture(canvas, now);
     Traces?.top(ctx, world.mapId, world.me, now);
@@ -2836,7 +2848,7 @@
       Fete?.over(ctx, person, x, feet, now);
       // Un sort d'Halloween peut rétrécir ou faire flotter : le pseudo suit.
       // Au fond d'une allée, la tête est plus bas (perso rapetissé) : le pseudo descend d'autant.
-      const y = (Fete ? Fete.labelY(person, feet, now) : feet) + Art.topOf(person) * (1 - (person.depthScale || 1));
+      const y = (Fete ? Fete.labelY(person, feet, now) : feet) + Art.topOf(person) * (1 - (person.depthScale || 1)) - (Duos?.labelLift(person) || 0);
       if (person.anim?.reunion != null) reunion(ctx, person, x, y, now);
       Art.drawLabel(ctx, person, x, y, now, person.id === world.selected);
       if (person.gesture && Gestes) {
@@ -3856,6 +3868,9 @@
     const above = TOUCH ? 30 : 8;
     const hit = people().filter((person) => !person.isMe && Math.abs(person.body.x - x) < reach && y < person.body.y + 6 && y > person.body.y - Math.max(72, (window.WorldPersos?.height(person) || 0) + above))
       .sort((left, right) => Math.abs(left.body.x - x) - Math.abs(right.body.x - x))[0];
+    // Un petit compagnon, plus près du clic que son maître : une caresse.
+    const pet = Compagnon?.at(x, y, Math.max(20, TOUCH ? 22 / world.scale : 0));
+    if (pet && (!hit || pet.far < Math.abs(hit.body.x - x))) { Compagnon.stroke(pet.person); openCard(null); return; }
     // Un clic sur le comptoir ou le barman, quand on est au bar : la carte.
     const bar = world.map?.bar;
     if (!hit && bar && atBar(world.me) && x >= bar.x1 && y > bar.top - 160 && y < bar.top + 30) { openCard(null); openBar(); return; }
@@ -4334,12 +4349,12 @@
     Vivant?.build({
       flash, share: Maps.share, me: () => world.me, people, snowy: (person) => groundOf(person) === "snow",
       sound: (name, x, vol = 1) => Sound?.play(name, { x, y: world.me?.body.y, vol }), dust: (person, x, now) => groundFx(person, x, "land", 0.8, now),
-      blocked: (x, y, falling) => Bataille?.blocked(x, y, falling), hit: (target, by) => Bataille?.hit(target, by),
+      blocked: (x, y, falling) => Bataille?.blocked(x, y, falling), hit: (target, by) => Bataille?.hit(target, by), foe: (a, b) => Bataille?.foe(a, b),
     });
     const announce = (text, icon) => Chat.system([text], { icon });
     const noise = (name, x, vol = 1) => Sound?.play(name, { x, y: world.me?.body.y, vol });
     Duos?.build({ flash, share: Maps.share, me: () => world.me, people, say: announce, sound: noise, deep: () => Boolean(world.map?.still) });
-    Compagnon?.build({ share: Maps.share });
+    Compagnon?.build({ share: Maps.share, people, sound: noise });
     Bataille?.build({
       flash, share: Maps.share, me: () => world.me, people, clock, say: announce, sound: noise, joy: (person) => Vivant?.joy(person),
       snowy: (person) => groundOf(person) === "snow", place: () => ({ mapId: world.mapId, map: world.map }),

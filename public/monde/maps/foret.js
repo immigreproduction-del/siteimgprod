@@ -373,7 +373,7 @@
     const y = 290 + random() * 210;
     return { x, y, home: [x, y], vx: 0, vy: 0, phase: random() * TAU };
   });
-  const leaves = Array.from({ length: 9 }, (_, i) => ({ x: (i * 157) % W, y: -20 - i * 70, phase: i * 1.3, pace: 1.1 + (i % 4) * 0.17, size: 1.05 + (i % 3) * 0.18, rest: 0, look: window.WorldFeuilles?.pick(i * 1.31 + 0.4) }));
+  const leaves = Array.from({ length: 9 }, (_, i) => ({ x: (i * 157) % W, y: -20 - i * 70, phase: i * 1.3, pace: 1.1 + (i % 4) * 0.17, size: 1.05 + (i % 3) * 0.18, rest: 0, look: null }));
 
   // Les grenouilles du ruisseau : une sur le tronc couché, une qui va et vient vers le petit champignon.
   const FROGS = [
@@ -870,14 +870,18 @@
       const swing = t * leaf.pace + leaf.phase;
       if (leaf.rest > 0) {
         leaf.rest -= dt;
-        if (leaf.rest <= 0) { leaf.y = -20 - Math.random() * 60; leaf.x = Math.random() * W; }
+        // Tombée dans le ruisseau, elle flotte et dérive.
+        if (leaf.afloat) { leaf.x = Math.min(STREAM.x2 - 8, leaf.x + 9 * dt); leaf.y = STREAM.y - 1 + Math.sin(t * 2.1 + leaf.phase) * 1.2; }
+        if (leaf.rest <= 0) { leaf.look = null; leaf.y = -20 - Math.random() * 60; leaf.x = Math.random() * W; }
       } else {
         // Elle tombe plus vite entre deux glissades.
         leaf.y += (20 + 22 * Math.sin(swing) ** 2) * dt;
         leaf.x += (Math.cos(swing) * 46 + 8) * dt;
-        const x = ((leaf.x % W) + W) % W, floor = gy(x) - 2;
-        if (leaf.y > floor) { leaf.y = floor; leaf.rest = 6; leaf.flat = Math.cos(swing) * 0.6 + 1.4; }
+        const x = ((leaf.x % W) + W) % W, wet = x > STREAM.x1 + 6 && x < STREAM.x2 - 6, floor = wet ? STREAM.y - 1 : gy(x) - 2;
+        if (leaf.y > floor) { leaf.x = x; leaf.y = floor; leaf.afloat = wet; leaf.rest = wet ? 9 : 6; leaf.flat = Math.cos(swing) * 0.6 + 1.4; }
       }
+      // L'hiver, plus une feuille verte.
+      leaf.look ||= window.WorldFeuilles?.pick(leaf.phase + t, wantNoel() ? ["brun", "or", "rouge", "orange"] : undefined);
       const x = ((leaf.x % W) + W) % W;
       ctx.save();
       ctx.translate(x, leaf.y);

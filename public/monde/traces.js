@@ -201,11 +201,12 @@
     c.save();
     c.globalCompositeOperation = "source-atop";
     for (const [k, [x, y, rx, ry]] of parts.entries()) if (k) {
-      const seam = y + ry * 0.86;
-      c.save(); c.translate(x + 1.5, seam); c.scale(1, 0.34);
+      const seam = y + ry * 0.66;
+      c.save();
+      c.translate(x + 1.5, seam); c.scale(1, 0.34);
       const g = c.createRadialGradient(0, 0, rx * 0.2, 0, 0, rx * 1.05);
       g.addColorStop(0, "rgba(72, 104, 178, .6)"); g.addColorStop(1, "rgba(72, 104, 178, 0)");
-      c.fillStyle = g; c.fillRect(-40, -rx * 0.2, 80, rx * 1.4); c.restore();
+      c.fillStyle = g; c.fillRect(-40, -rx * 1.4, 80, rx * 2.8); c.restore();
     }
     c.restore();
     if (n >= 8) for (const dy of [-0.28, 0.12, 0.5]) coal(c, torso[0] + 1.2, torso[1] + torso[3] * dy, 1.9);

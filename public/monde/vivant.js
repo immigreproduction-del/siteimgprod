@@ -525,7 +525,7 @@
     if (!body.ground || body.sit || body.swim || body.gear || body.climb && !body.aisle) return;
     if (since(now, of(me).throwAt) * 1000 < WAIT) return;
     // Celui qu'on a devant soi, à portée ; sinon droit devant.
-    target ||= game.people().filter((p) => p !== me && !p.isMe && (p.body.x - body.x) * body.d > 20 && Math.abs(p.body.x - body.x) < 520 && Math.abs(p.body.y - body.y) < 220)
+    target ||= game.people().filter((p) => p !== me && !p.isMe && !p.vanish && game.foe?.(me, p) !== false && (p.body.x - body.x) * body.d > 20 && Math.abs(p.body.x - body.x) < 520 && Math.abs(p.body.y - body.y) < 220)
       .sort((a, b) => Math.abs(a.body.x - body.x) - Math.abs(b.body.x - body.x))[0];
     const state = {
       x: Math.round(body.x), y: Math.round(body.y),
@@ -558,7 +558,7 @@
       if (k < 0) return true;
       const [x, y] = ballAt(b, Math.min(1, k));
       if (!b.gone) { b.gone = true; game.sound?.("whoosh", x, 0.35); }
-      const hit = k > 0.12 && people.find((p) => p !== b.by && !p.vanish && Math.abs(xOf(p) - x) < 20 && y > yOf(p) - topOf(p) - 6 && y < yOf(p) + 2);
+      const hit = k > 0.12 && people.find((p) => p !== b.by && !p.vanish && game.foe?.(b.by, p) !== false && Math.abs(xOf(p) - x) < 20 && y > yOf(p) - topOf(p) - 6 && y < yOf(p) + 2);
       const wall = !hit && k > 0.12 && k < 1 && game.blocked?.(x, y, k > 0.5);
       if (!hit && !wall && k < 1) {
         // Un peu de poudreuse s'en détache en vol.

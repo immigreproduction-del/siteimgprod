@@ -876,6 +876,8 @@
     if (scene3D && !ALERTS.has(name)) return;
     if (y !== undefined) vol *= clamp(1 - Math.hypot(x - listener.x, y - listener.y) / HEAR, 0, 1) ** 0.8;
     const alert = ALERTS.has(name) && settings.alerts && !dndQuiet && (settings.muted || settings.volume === 0);
+    // Une place ou un volume impossible : pas de son, plutôt qu'une erreur.
+    if (!Number.isFinite(vol) || x !== undefined && !Number.isFinite(x)) return;
     if (!audio || (silent() && !alert) || vol < 0.02 || audio.state !== "running") return;
     const at = performance.now();
     if (at - (lastPlayed[name] || 0) < 45) return;

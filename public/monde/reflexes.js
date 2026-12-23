@@ -98,6 +98,29 @@
     return { dx: s.side * 3 * k, dy: person.body.sit ? -3 * k : -9 * k, rot: s.side * 0.1 * k, sx: 1 - 0.06 * k, sy: 1 + 0.1 * k };
   }
 
+  // Le sursaut, dessiné : trois traits secs au-dessus de la tête.
+  function front(ctx, now) {
+    ctx.save();
+    ctx.lineCap = "round";
+    for (const person of people) {
+      const s = states.get(person), age = s ? (now - s.startled) / 1000 : -1;
+      if (age < 0.04 || age > 0.6 || person.vanish) continue;
+      const k = (age - 0.04) / 0.56, size = person.depthScale || 1, { body } = person;
+      const x = body.x + (person.offsetX || 0), y = body.y + (person.offsetY || 0) - window.WorldArt.topOf(person) * size - (body.sit ? 0 : 6);
+      ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
+      for (const [wide, color] of [[6, "#1f1226"], [3, "#ffe14d"]]) {
+        ctx.beginPath();
+        for (const a of [-0.75, 0, 0.75]) {
+          const from = 22 + 7 * Math.sqrt(k), to = from + 10 * (1 - k * 0.7);
+          ctx.moveTo(x + Math.sin(a) * from * size, y + (16 - Math.cos(a) * from) * size);
+          ctx.lineTo(x + Math.sin(a) * to * size, y + (16 - Math.cos(a) * to) * size);
+        }
+        ctx.lineWidth = wide * size; ctx.strokeStyle = color; ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   // ---------- Les ombres au sol ----------
 
   // Une tache douce, dessinée une fois, puis étirée et couchée sous chacun.
@@ -153,5 +176,5 @@
   // Deux mouvements en un.
   const both = (a, b) => (a && b ? { dx: (a.dx || 0) + (b.dx || 0), dy: (a.dy || 0) + (b.dy || 0), rot: (a.rot || 0) + (b.rot || 0), sx: (a.sx ?? 1) * (b.sx ?? 1), sy: (a.sy ?? 1) * (b.sy ?? 1) } : a || b || null);
 
-  window.WorldReflexes = { tick, speak, loud, move, both, shadows, of };
+  window.WorldReflexes = { tick, speak, loud, move, front, both, shadows, of };
 })();

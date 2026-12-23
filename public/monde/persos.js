@@ -777,6 +777,7 @@
       if (s.drink) arms[1] = mix(1.3 + s.sip * 0.7, 2.5, s.cheer);
       if (s.mimic?.drift) { trail = .72 * s.mimic.drift; arms = [-.55 - trail, .5 + trail]; }
       if (waving(s)) arms[1] = saluting(s) ? mix(0.4, 3.25, saluting(s)) : 2.0 + 0.5 * wag(s);
+      if (s.mimic?.hug) arms = [-0.12, 0.1];
       const pale = tint(col, 0.78), mid = tint(col, 0.42);
       ctx.save();
       if (s.pose === "sit") ctx.translate(0, -SEAT);
@@ -1085,6 +1086,7 @@
       if (s.pose === "sleep") armLen = 0;
       if (s.drink) { arms[1] = mix(1.3 + s.sip * 0.6, 2.5, s.cheer); armLen = 7; }
       if (waving(s)) { arms[1] = saluting(s) ? mix(0.4, 3.25, saluting(s)) : 2.1 + 0.5 * wag(s); armLen = 7; }
+      if (s.mimic?.hug) armLen = 0;
       ctx.save();
       if (s.pose === "sit") {
         ctx.translate(0, -SEAT);
