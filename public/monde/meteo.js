@@ -294,7 +294,7 @@
     PLUIE.forEach((c, i) => {
       if (box && i === 2) return;
       const n = c.liste.length * q * (box ? 0.35 : 1);
-      ctx.globalAlpha = c.alpha * (0.55 + 0.45 * force);
+      ctx.globalAlpha = Math.min(1, c.alpha * (0.55 + 0.45 * force) * (essai ? 1.8 : 1));
       ctx.lineWidth = c.large * (essai?.gros || 1);
       ctx.beginPath();
       for (let j = 0; j < n; j += 1) {
@@ -1055,6 +1055,9 @@
       ({ ciel, cielA } = e);
       sky(ctx);
       window.WorldSky.backdrop(ctx, t, carte.sky);
+      // Un ciel tout blanc avalerait les flocons et les textes : on le bleuit un peu, derrière ce qui tombe.
+      const { neige: blanc, brume, pluie: eau, gris } = m.p, pale = window.WorldSky.state().light * Math.max(blanc, brume * 0.8, eau * 0.5, gris * 0.5);
+      if (pale > 0.02) { ctx.fillStyle = `rgba(44, 58, 112, ${0.42 * Math.min(1, pale)})`; ctx.fillRect(0, 0, W, H); }
       front(ctx, now);
       e.ciel = ciel; e.cielA = cielA;
     } finally {

@@ -13,8 +13,9 @@
     const S = window.WorldSky.state(), astre = S.light > 0.3 || !S.moon ? S.sun : S.moon, haut = (l * h) / w;
     let x = Math.max(0, Math.min(1280 - l, astre.x - l * place));
     const y = Math.max(0, Math.min(540 - haut, astre.y - haut * haute));
-    // Trop bas ou trop au bord pour tenir à sa place : il passerait derrière les textes. On cadre le ciel d'à côté.
-    if ((astre.x - x) / l < place - 0.25 || (astre.y - y) / haut > haute + 0.13) x = astre.x > 640 ? Math.max(0, astre.x - l - 80) : Math.min(1280 - l, Math.max(0, astre.x + 80));
+    // Trop bas ou trop au bord, il passerait derrière les textes ; sous un ciel bouché, il ferait une tache : on cadre le ciel d'à côté.
+    const loin = (astre.x - x) / l < place - 0.25 || (astre.y - y) / haut > haute + 0.13 ? 1 : window.WorldClimat.lisse(0.6, 0.85, window.WorldClimat.a(id, t).p.nuage);
+    if (loin) x += loin * ((astre.x > 640 ? Math.max(0, astre.x - l - 80) : Math.min(1280 - l, Math.max(0, astre.x + 80))) - x);
     const ctx = canvas.getContext("2d"), k = L / l;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";

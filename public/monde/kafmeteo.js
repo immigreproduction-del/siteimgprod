@@ -72,7 +72,7 @@
     peintA = now;
     try {
       const id = Climat.dehorsDe(options.mapId()), t = options.clock();
-      Vignette.peint(vue, { id, t, l: 420, place: 0.3, gros: 1.8 });
+      Vignette.peint(vue, { id, t, l: 460, place: 0.23, gros: 2.2 });
       if (ouvert) Vignette.peint($("#mondeMeteoVue"), { id, t, l: 520, place: 0.8, haute: 0.27, gros: 1.4 });
     } catch (error) { console.warn("Kafmétéo :", error); peintA = Infinity; }
   }
@@ -86,13 +86,22 @@
     const mur = Climat.mur(m.lieu, t);
     if (mur && mur.passe < 1) return { texte: mur.passe > 0 ? "Mur de sable !" : "Sable en vue", vite: true };
     const suite = Climat.previsions(id, t, 4).find((p) => p.id !== m.id);
-    if (!suite || Climat.force) return { texte: Climat.TEMPS[m.id].nom, vite: false };
+    if (!suite || Climat.force) return { texte: court(m.id), vite: false };
     const minutes = Math.max(1, Math.round((suite.at - t) / 60));
     // Une fois sur deux le temps qu'il fait, une fois sur deux ce qui vient ; tout près d'un danger, seulement lui.
     const danger = Climat.TEMPS[suite.id].danger && minutes <= 10;
-    return Math.floor(t / 6) % 2 || danger ? { texte: `${COURTS[suite.id] || Climat.TEMPS[suite.id].nom} ${minutes} min`, vite: danger } : { texte: COURTS[m.id] || Climat.TEMPS[m.id].nom, vite: false };
+    return Math.floor(t / 6) % 2 || danger ? { texte: `${court(suite.id)} ${minutes} min`, vite: danger } : { texte: court(m.id), vite: false };
   }
   const COURTS = { nuages: "Nuages", voile: "Voilé", couvert: "Couvert", grele: "Grêle", flocons: "Flocons", canicule: "Canicule", sable: "Sable", foudre: "Orage sec", beau: "Beau" };
+  const court = (id) => COURTS[id] || Climat.TEMPS[id].nom;
+  // Un autre mot glisse à sa place ; les minutes, elles, changent sans bouger.
+  const immobile = matchMedia("(prefers-reduced-motion: reduce)");
+  function ecrit(element, texte) {
+    if (element.textContent === texte) return;
+    const autre = element.textContent.replace(/\d+/g, "") !== texte.replace(/\d+/g, "");
+    element.textContent = texte;
+    if (autre && !immobile.matches) element.animate([{ opacity: 0, translate: "0 5px" }, { opacity: 1, translate: "0 0" }], { duration: 320, easing: "cubic-bezier(.2, .8, .3, 1)" });
+  }
 
   // Le reste du monde, en gros : une région, c'est plusieurs cartes, donc le temps qu'il fait à la plupart et la moyenne des degrés.
   const COINS = [["ville", "Accueil"], ["cote", "Plages"], ["desert", "Désert"], ["montagne", "Montagnes"]];
@@ -122,7 +131,7 @@
     if (panel.hidden) return;
     const t = options.clock(), id = options.mapId(), m = Climat.a(id, t);
     $(".km-temp", panel).textContent = degres(m.temperature);
-    $(".km-nom", panel).textContent = Climat.TEMPS[m.id].nom;
+    ecrit($(".km-nom", panel), Climat.TEMPS[m.id].nom);
     coins(t);
     // Les trois prochains changements : un dessin, une heure.
     const suite = [];
@@ -153,7 +162,7 @@
     const t = options.clock(), m = Climat.a(id, t), T = Climat.TEMPS[m.id];
     $(".meteo-degres", bouton).textContent = degres(m.temperature);
     const vient = suivi(id, t, m);
-    $(".meteo-suivi", bouton).textContent = vient.texte;
+    ecrit($(".meteo-suivi", bouton), vient.texte);
     // data-tip : la bulle d'aide de l'appli (appli.js) ; ailleurs, title.
     const bulle = `Kafmétéo : ${T.nom}, ${degres(m.temperature)}`;
     if (document.documentElement.classList.contains("kafapp")) bouton.dataset.tip = bulle; else bouton.title = bulle;
