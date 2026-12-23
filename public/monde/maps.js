@@ -40,26 +40,27 @@
   const H = 720;
   const SIGN = '"Monde Oswald", "Oswald", Impact, "Arial Narrow", sans-serif';
 
-  // Visuels du site réutilisés dans le décor. Ceux de visuels/ sont des copies allégées (webp) de ceux du site : ils partent dès
-  // l'ouverture, où qu'on soit.
+  // Visuels du site réutilisés dans le décor.
   const SOURCES = {
     ip: "/assets/monde/immigre-logo.webp",
     plaque: "/assets/monde/immigre-plaque.webp",
-    sky: "/assets/monde/visuels/10_double_pouce.webp",
-    kafka: "/assets/monde/visuels/kafkalino.webp",
-    omega: "/assets/monde/visuels/omegatron.webp",
-    fafanou: "/assets/monde/visuels/fafanou.webp",
-    frc: "/assets/monde/visuels/stephane-frc.webp",
-    kommu: "/assets/monde/visuels/kommu.webp",
+    games: "/assets/app-preview/immigre-games.webp",
+    sky: "/assets/games/kafmillion-media/presenter/10_double_pouce.png",
+    skyWave: "/assets/games/kafmillion-media/presenter/12_coeur_mains.png",
+    kafka: "/assets/games/kafmillion-callers/kafkalino.png",
+    omega: "/assets/games/kafmillion-callers/omegatron.png",
+    fafanou: "/assets/games/kafmillion-callers/fafanou.png",
+    frc: "/assets/games/kafmillion-callers/stephane-frc.png",
+    kommu: "/assets/logos/kommu-icon.png",
     keur: "/assets/daily-vote/keur-keur-160.webp",
     ouin: "/assets/daily-vote/ouin-ouin-160.webp",
     kebab: "/assets/juste-kafpoint/kebab.webp",
-    qvgdk: "/assets/monde/visuels/kafmillion.webp",
-    love: "/assets/monde/visuels/ampoule-love.webp",
-    bonroi: "/assets/monde/visuels/kafkalBonroi.webp",
-    kafky: "/assets/monde/visuels/kafkalKafky.webp",
-    star: "/assets/monde/visuels/kafkalStar.webp",
-    tchin: "/assets/monde/visuels/kafkalTchinetchine.webp",
+    qvgdk: "/assets/games/kafmillion-logo.jpg",
+    love: "/assets/monde/ampoule-love.png",
+    bonroi: "/assets/emotes/kafkalino/kafkalBonroi.png",
+    kafky: "/assets/emotes/kafkalino/kafkalKafky.png",
+    star: "/assets/emotes/kafkalino/kafkalStar.png",
+    tchin: "/assets/emotes/kafkalino/kafkalTchinetchine.png",
     fete: "/assets/monde/kafkalino-fete.webp",
   };
   const IMG = {};

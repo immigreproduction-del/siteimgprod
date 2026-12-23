@@ -101,18 +101,13 @@
     shush: "11_chut", heart: "12_coeur_mains", cup: "13_tasse", surprise: "14_surprise", idea: "15_idee_tempe",
     cool: "16_lunettes", win: "17_victoire",
   };
-  // Chargées au premier passage sur le Plateau, pas à l'ouverture du Kafmonde ; en attendant, la pose de tous (IMG.sky).
+  // Chargées à part (pas besoin de les attendre pour afficher les autres cartes).
   const POSES = {};
-  let posesAsked = false;
-  function askPoses() {
-    if (posesAsked) return;
-    posesAsked = true;
-    for (const [key, file] of Object.entries(POSE_FILES)) {
-      const image = new Image();
-      image.decoding = "async";
-      Maps.arrived(image, () => { POSES[key] = image; });
-      image.src = `/assets/monde/visuels/${file}.webp`;
-    }
+  for (const [key, file] of Object.entries(POSE_FILES)) {
+    const image = new Image();
+    image.decoding = "async";
+    Maps.arrived(image, () => { POSES[key] = image; });
+    image.src = `/assets/games/kafmillion-media/presenter/${file}.png`;
   }
 
   // Ce qu'il raconte en se baladant (une réplique par arrêt, la même pour tout le monde).
@@ -1022,7 +1017,6 @@
 
   // Mr SkyJames : sa photo du jeu (selon ce qu'il dit) posée sur des jambes de costume qui marchent.
   function skyJames(ctx, t, now, phase) {
-    askPoses();
     const me = host(t, phase);
     const reaction = show.reaction && now < show.reaction.until ? show.reaction : null;
     const pose = POSES[reaction?.pose || me.pose] || POSES.thumb || IMG.sky;
