@@ -4345,7 +4345,7 @@
       snowy: (person) => groundOf(person) === "snow", place: () => ({ mapId: world.mapId, map: world.map }),
     });
     Meteo?.build({ lite: () => world.lite });
-    window.WorldKafmeteo?.build({ clock, mapId: () => world.mapId, mapName: (id) => Maps[id]?.name || "quelque part", say: (text, icon) => Chat.system([text], { icon }) });
+    window.WorldKafmeteo?.build({ clock, lite: () => world.lite, mapId: () => world.mapId, mapName: (id) => Maps[id]?.name || "quelque part", say: (text, icon) => Chat.system([text], { icon }) });
     Missions?.build({ joy: () => Vivant?.joy(world.me), flash, sound: (name) => Sound.play(name), mapId: () => world.mapId });
     // Les défis entre joueurs : leur résultat s'annonce dans le t'chat du lieu.
     Duels?.build({

@@ -1,5 +1,5 @@
 /* Kafmonde — le Kafmétéo : le widget du temps qu'il fait (à côté du plan ; sur la scène, au téléphone), sa petite fiche (le ciel, la
-   température, les trois prochains temps) et les alertes avant un temps dangereux. Volontairement court, et sans aucune image des
+   température, les trois prochains temps, les quatre régions en gros) et les alertes avant un temps dangereux. Volontairement court, et sans aucune image des
    lieux : on les découvre en y allant (plan.js). Le ciel : meteo-vignette.js.
    Seulement dans les applis (WorldMeteo.active) ; les prévisions sont justes : le climat se calcule d'avance (climat.js). */
 (() => {
@@ -67,13 +67,13 @@
   function anime(now) {
     requestAnimationFrame(anime);
     const ouvert = !panel.hidden, tel = window.MondeMobile?.phone;
-    // Ces petites images n'ont pas besoin de 60 images par seconde.
-    if (document.hidden || !options.mapId() || now - peintA < (ouvert ? (tel ? 45 : 30) : tel ? 120 : 60)) return;
+    // Sur PC, à chaque image, comme le jeu ; au téléphone et en mode performance, une trentaine par seconde.
+    if (document.hidden || !options.mapId() || (now - peintA < 28 && (tel || options.lite?.()))) return;
     peintA = now;
     try {
       const id = Climat.dehorsDe(options.mapId()), t = options.clock();
-      Vignette.peint(vue, { id, t, l: 420, place: 0.3, gros: 1.8, attente: 300 });
-      if (ouvert) Vignette.peint($("#mondeMeteoVue"), { id, t, l: 560, place: 0.78, gros: 1.4, attente: tel ? 160 : 60 });
+      Vignette.peint(vue, { id, t, l: 420, place: 0.3, gros: 1.8 });
+      if (ouvert) Vignette.peint($("#mondeMeteoVue"), { id, t, l: 520, place: 0.8, haute: 0.27, gros: 1.4 });
     } catch (error) { console.warn("Kafmétéo :", error); peintA = Infinity; }
   }
 
@@ -94,12 +94,36 @@
   }
   const COURTS = { nuages: "Nuages", voile: "Voilé", couvert: "Couvert", grele: "Grêle", flocons: "Flocons", canicule: "Canicule", sable: "Sable", foudre: "Orage sec", beau: "Beau" };
 
+  // Le reste du monde, en gros : une région, c'est plusieurs cartes, donc le temps qu'il fait à la plupart et la moyenne des degrés.
+  const COINS = [["ville", "Accueil"], ["cote", "Plages"], ["desert", "Désert"], ["montagne", "Montagnes"]];
+  function enGros(region, t) {
+    const la = Object.keys(Climat.LIEUX).filter((id) => Climat.LIEUX[id][0] === region).map((id) => Climat.a(id, t));
+    const combien = (id) => la.filter((m) => m.id === id).length;
+    return { id: la.reduce((a, m) => (combien(m.id) > combien(a) ? m.id : a), la[0].id), temperature: la.reduce((s, m) => s + m.temperature, 0) / la.length };
+  }
+  let coinsA = "";
+  function coins(t) {
+    const nuit = nuitA(), la = COINS.map(([region, nom]) => ({ nom, ...enGros(region, t) }));
+    const cle = nuit + la.map((r) => r.id + degres(r.temperature)).join();
+    if (cle === coinsA) return;
+    coinsA = cle;
+    $(".km-coins", panel).replaceChildren(...la.map((r) => {
+      const item = make("li"), dessin = make("i");
+      item.title = Climat.TEMPS[r.id].nom;
+      item.setAttribute("aria-label", `${r.nom} : ${Climat.TEMPS[r.id].nom}, environ ${degres(r.temperature)}`);
+      dessin.innerHTML = picto(r.id, nuit);
+      item.append(make("span", "", r.nom), dessin, make("b", "", degres(r.temperature)));
+      return item;
+    }));
+  }
+
   let suiteA = "";
   function dessine() {
     if (panel.hidden) return;
     const t = options.clock(), id = options.mapId(), m = Climat.a(id, t);
     $(".km-temp", panel).textContent = degres(m.temperature);
     $(".km-nom", panel).textContent = Climat.TEMPS[m.id].nom;
+    coins(t);
     // Les trois prochains changements : un dessin, une heure.
     const suite = [];
     for (const p of Climat.previsions(id, t, 8)) if (suite.length < 3 && p.id !== (suite.at(-1)?.id || m.id)) suite.push(p);

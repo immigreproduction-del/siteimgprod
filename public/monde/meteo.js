@@ -780,7 +780,7 @@
   const mele = (a, b, k) => a.map((v, i) => lerp(v, b[i], clamp(k)));
   const BAS_CIEL = 560;
   function peintNuages(now, S) {
-    const attente = essai ? essai.attente : phone() ? 160 : options.lite?.() ? 100 : 33;
+    const attente = essai ? 0 : phone() ? 160 : options.lite?.() ? 100 : 33;
     if (ciel && now - cielA < attente && !(clair && !phone())) return;
     if (!gl && !glMort) demarreGL();
     if (!gl) return;
@@ -803,6 +803,12 @@
     gl.uniform1f(uniformes.eclair, clair?.force || 0);
     gl.uniform1f(uniformes.eclairX, clair?.x || 0);
     gl.uniform3fv(uniformes.haut, hautC); gl.uniform3fv(uniformes.bas, basC); gl.uniform3fv(uniformes.lisere, L);
+    // Un aperçu ne montre qu'un bout de ciel : on ne calcule que lui, il peut donc suivre chaque image.
+    const kx = glCanvas.width / W, ky = glCanvas.height / BAS_CIEL, c = essai?.cadre;
+    const x = c ? Math.max(0, Math.floor(c.x * kx) - 2) : 0, y = c ? Math.max(0, Math.floor(c.y * ky) - 2) : 0;
+    const l = c ? Math.min(glCanvas.width - x, Math.ceil(c.l * kx) + 5) : glCanvas.width, h = c ? Math.min(glCanvas.height - y, Math.ceil(c.h * ky) + 5) : glCanvas.height;
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(x, glCanvas.height - y - h, l, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -810,7 +816,7 @@
     ciel ||= toile(glCanvas.width, glCanvas.height);
     const g = ciel.getContext("2d");
     g.globalCompositeOperation = "copy";
-    g.drawImage(glCanvas, 0, 0);
+    g.drawImage(glCanvas, x, y, l, h, x, y, l, h);
   }
 
   // Le tracé d'un éclair : le même chez tous (sa graine).
@@ -1029,7 +1035,7 @@
 
   // La toile est vide. On prend un instant la place du lieu demandé (l'intérieur où l'on est n'a pas de ciel), et on rend tout en sortant.
   const etatsApercu = new WeakMap();
-  function apercu(ctx, { id, heure, gros, attente }) {
+  function apercu(ctx, { id, heure, gros, cadre }) {
     const carte = window.WorldMaps?.[id];
     if (!ACTIVE || !carte) return;
     let e = etatsApercu.get(ctx.canvas);
@@ -1040,7 +1046,7 @@
     e.vu = now;
     ctx.save();
     try {
-      essai = { gros, attente };
+      essai = { gros, cadre };
       map = carte; mapId = id; t = heure;
       m = Climat.a(id, t); sol = Climat.sol(id, t);
       eclairs = m.p.orage > 0.02 ? Climat.eclairs(id, t) : [];
