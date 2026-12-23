@@ -170,6 +170,9 @@
     return [Math.min(a, b) - margin, Math.max(a, b) + margin];
   }
 
+  const APPLE = /^Apple/.test(navigator.vendor || "");
+  const BITMAPS = !APPLE && Boolean(window.MondeOuverture?.phone) && typeof createImageBitmap === "function";
+
   // decode : la décompresser tout de suite ; non pour les lieux voisins sur téléphone (voir loadArt).
   // Un réseau mobile qui hoquette : on redemande deux fois avant de s'en passer.
   const load = (key, src, into = IMG, decode = true, tries = 2) => new Promise((resolve) => {
@@ -195,7 +198,8 @@
     if (!map.artReady) {
       map.img = {};
       map.artPacked = !decode;
-      map.artReady = Promise.all(Object.entries(map.art).map(([key, src]) => load(key, src, map.img, decode))).then(() => { map.artLoaded = true; });
+      map.artReady = Promise.all(Object.entries(map.art).map(([key, src]) => load(key, src, map.img, decode && !BITMAPS)))
+        .then(() => (decode && BITMAPS ? unpack(map) : null)).then(() => { map.artLoaded = true; });
     } else if (decode && map.artPacked) {
       map.artPacked = false;
       map.artLoaded = false;
@@ -203,11 +207,36 @@
     }
     return map.artReady;
   }
-  const unpack = (map) => Promise.all(Object.values(map.img || {}).map(decoded));
+  const unpack = (map) => Promise.all(Object.entries(map.img || {}).map(([key, image]) => (BITMAPS ? toBitmap(map, key, image) : decoded(image))));
+
+  // Chrome et Android : decode() ne sert pas à une toile, l'image était décompressée une deuxième fois au moment de la peindre
+  // (l'arrivée dans un lieu restait figée). createImageBitmap le fait à côté du jeu. Le lieu garde ces images-là tant qu'on y est
+  // (packArt les rend) ; elles portent les mêmes champs qu'une <img>, les cartes ne voient pas la différence.
+  function toBitmap(map, key, image) {
+    if (!(image instanceof HTMLImageElement) || !image.src) return null;
+    const { img } = map;
+    const ready = fetch(image.src, { cache: "force-cache" })
+      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error("image"))))
+      .then((blob) => createImageBitmap(blob))
+      .then((bitmap) => {
+        // Trop tard (l'image a changé de saison, le lieu a rendu la sienne) : on garde l'autre.
+        if (map.img !== img || img[key] !== image || late) return bitmap.close();
+        img[key] = Object.assign(bitmap, { src: image.src, naturalWidth: bitmap.width, naturalHeight: bitmap.height, complete: true, element: image });
+      }).catch(() => decoded(image));
+    let late = false;
+    return Promise.race([ready, new Promise((resolve) => setTimeout(() => { late = true; resolve(); }, 3000))]);
+  }
+  function packArt(map) {
+    for (const [key, image] of Object.entries(map.img || {})) {
+      if (!image?.element) continue;
+      map.img[key] = image.element;
+      map.artPacked = true;
+      image.close();
+    }
+  }
 
   // Le navigateur peut jeter une image décompressée pour gagner de la place : la repeindre donnerait du vide (Safari).
   // Un essai minuscule le dit ; rend la promesse qu'elles sont revenues, ou null si tout est prêt.
-  const APPLE = /^Apple/.test(navigator.vendor || "");
   let probe = null;
   function missingArt(map) {
     if (!APPLE || !map?.art || !map.artLoaded) return null;
@@ -231,6 +260,7 @@
     if (ids) kept = new Set(ids);
     for (const it of overlays) it.rest();
     for (const map of Object.values(WorldMaps)) {
+      if (BITMAPS && ids && map?.artLoaded && map.id !== ids[0]) packArt(map);
       // Seulement les images arrivées : une image en route remplirait l'ancien map.img.
       if (!map?.artLoaded || kept.has(map.id)) continue;
       map.img = {};

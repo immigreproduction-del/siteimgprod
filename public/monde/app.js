@@ -2743,15 +2743,21 @@
       ctx.lineWidth = 8;
       ctx.strokeStyle = "rgba(14, 8, 26, .8)";
       const label = world.map.name.toUpperCase();
-      ctx.strokeText(label, W / 2, 74 + rise);
+      // Téléphone debout : au milieu de ce qu'on voit, pas de la scène entière (le nom restait hors de l'écran).
+      const view = window.kafView;
+      const middle = view ? (view.x0 + view.x1) / 2 / ratio : W / 2;
+      const room = view ? (view.x1 - view.x0) / ratio - 32 : W;
+      const wide = ctx.measureText(label).width;
+      if (wide > room) ctx.font = `700 ${Math.floor(42 * room / wide)}px "Monde Oswald", Impact, sans-serif`;
+      ctx.strokeText(label, middle, 74 + rise);
       const glow = ctx.createLinearGradient(0, 52, 0, 96);
       glow.addColorStop(0, "#fff6d6");
       glow.addColorStop(1, "#ffd23e");
       ctx.fillStyle = glow;
-      ctx.fillText(label, W / 2, 74 + rise);
+      ctx.fillText(label, middle, 74 + rise);
       const width = ctx.measureText(label).width;
       ctx.fillStyle = "rgba(255, 210, 62, .75)";
-      ctx.fillRect(W / 2 - width / 2, 100 + rise, width, 2);
+      ctx.fillRect(middle - width / 2, 100 + rise, width, 2);
     }
     ctx.restore();
   }
@@ -2798,6 +2804,12 @@
     badge.dataset.status = status;
     badge.textContent = { connecting: "Connexion…", retry: "Reconnexion…", online: "", off: detail || "Déconnecté", paused: "En pause" }[status] ?? "";
     badge.hidden = status === "online";
+    // D'un lieu à l'autre la connexion prend un instant : on ne l'annonce que si elle traîne.
+    clearTimeout(setStatus.wait);
+    if (status === "connecting" && world.map) {
+      badge.hidden = true;
+      setStatus.wait = setTimeout(() => { badge.hidden = badge.dataset.status !== "connecting"; }, 900);
+    }
     // Ouvert dans une autre page : on peut reprendre ici (c'est alors l'autre page qui s'arrête).
     if (status === "off" && detail === "Ouvert ailleurs.") {
       badge.textContent = "Le Kafmonde est ouvert dans une autre page. ";

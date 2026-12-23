@@ -3788,6 +3788,7 @@
     glass = null;
     lightField = null;
     bulbs = null;
+    sorting = null;
   }
 
   // L'image montrée décide ; tant qu'elle n'est pas là, la saison voulue. Si la saison change pendant qu'on
@@ -3854,9 +3855,26 @@
     return RED_LIGHT;
   }
   let bulbs = null;
-  function buildBulbs(image) {
-    const pieces = BULB_ZONES.map(([x, y, w, h, pink]) => pickPixels(image, [x, y, w, h], pink ? LIT_NOT_PINK : LIT)).filter(Boolean);
-    const spots = [];
+  // Téléphone : lire toutes les ampoules d'un coup figeait l'arrivée. Un petit morceau par image, elles s'allument juste après.
+  let sorting = null;
+  function sortBulbs(image) {
+    if (!window.MondeMobile?.phone) { bulbs = buildBulbs(image); return; }
+    if (sorting?.image !== image) sorting = { image, zone: 0, piece: null, pieces: [], spots: [] };
+    const s = sorting;
+    if (s.piece) {
+      buildBulbs(image, [s.piece], s.spots);
+      s.piece = null;
+    } else {
+      const [x, y, w, h, pink] = BULB_ZONES[s.zone];
+      s.zone += 1;
+      s.piece = pickPixels(image, [x, y, w, h], pink ? LIT_NOT_PINK : LIT);
+      if (s.piece) s.pieces.push(s.piece);
+    }
+    if (s.piece || s.zone < BULB_ZONES.length) return;
+    bulbs = { pieces: s.pieces, spots: s.spots };
+    sorting = null;
+  }
+  function buildBulbs(image, pieces = BULB_ZONES.map(([x, y, w, h, pink]) => pickPixels(image, [x, y, w, h], pink ? LIT_NOT_PINK : LIT)).filter(Boolean), spots = []) {
     for (const piece of pieces) {
       const { canvas } = piece;
       const k = canvas.width / piece.w;
@@ -3891,7 +3909,7 @@
   function treeLights(c, t, on) {
     const image = place();
     if (!image) return;
-    if (!bulbs) bulbs = buildBulbs(image);
+    if (!bulbs) return stars(c, t, on);
     bulbs.anim ||= window.NoelDeco?.fairyBulbs(bulbs.spots, 9, 1672);
     window.NoelDeco?.fairyFront(c, bulbs.anim, bulbs.pieces, on, on);
     stars(c, t, on);
@@ -3901,7 +3919,8 @@
   function fairyAnim(c, t) {
     const image = place();
     if (!image || !window.NoelDeco) return;
-    if (!bulbs) bulbs = buildBulbs(image);
+    if (!bulbs) sortBulbs(image);
+    if (!bulbs) return;
     bulbs.anim ||= window.NoelDeco.fairyBulbs(bulbs.spots, 9, 1672);
     window.NoelDeco.fairy(c, bulbs.anim, t, 0, 0);
   }

@@ -340,6 +340,17 @@
   $("#mondeStage")?.addEventListener("pointerdown", () => tall(false), { passive: true });
   $("#mondeMove")?.addEventListener("pointerdown", () => tall(false), { passive: true });
 
+  // Le fil change de taille (clavier, rotation) : il reste sur le dernier message, sauf si on relisait plus haut.
+  if (feed && window.ResizeObserver) {
+    let low = true;
+    let height = 0;
+    feed.addEventListener("scroll", () => { if (feed.clientHeight === height) low = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40; }, { passive: true });
+    new ResizeObserver(() => {
+      height = feed.clientHeight;
+      if (low) feed.scrollTop = feed.scrollHeight;
+    }).observe(feed);
+  }
+
   // Apparence : la rubrique choisie revient au milieu de la rangée.
   $("#mondeLook")?.addEventListener("click", (event) => {
     const tab = event.target.closest("button");
@@ -418,6 +429,22 @@
     orientation();
     dispatchEvent(new Event("resize"));
   }, 60));
+  // Dans l'app, c'est le cadre du Kafmonde qui suit le clavier (kafmonde-app.js) ; ouvert seul dans Safari, le jeu le fait lui-même.
+  const seen = self === top ? window.visualViewport : null;
+  const fitKeyboard = () => {
+    const open = html.classList.contains("m-typing") && seen.scale < 1.05 && innerHeight - seen.height > 120;
+    html.classList.toggle("m-kb", open);
+    if (open) {
+      html.style.setProperty("--m-h", `${Math.round(seen.height)}px`);
+      html.style.setProperty("--m-top", `${Math.round(seen.pageTop)}px`);
+    } else {
+      html.style.removeProperty("--m-h");
+      html.style.removeProperty("--m-top");
+    }
+  };
+  seen?.addEventListener("resize", fitKeyboard);
+  seen?.addEventListener("scroll", fitKeyboard);
+  if (seen) document.addEventListener("focusout", () => setTimeout(fitKeyboard, 80));
   addEventListener("resize", orientation);
   addEventListener("resize", () => setTimeout(tint, 500, 1));
   // Un appui long sur l'interface n'ouvre ni loupe ni menu du navigateur.

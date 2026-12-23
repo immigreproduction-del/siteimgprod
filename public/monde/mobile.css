@@ -23,7 +23,7 @@ html.is-phone body { overscroll-behavior: none; touch-action: manipulation; }
 html.is-phone :is(.monde-stage, .mhud-top, .mtabs, .mmenu-grid, .monde-action) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* 16 px au moins : l'iPhone zoome sur un champ écrit plus petit (recherche d'amis, message privé…). */
 html.is-phone :is(input, textarea, select) { font-size: max(16px, 1em); }
-html.is-phone .monde { display: grid; gap: 0; height: 100vh; height: 100dvh; padding: 0; background: none; }
+html.is-phone .monde { display: grid; gap: 0; height: 100vh; height: var(--m-h, 100dvh); padding: 0; background: none; }
 html.is-phone .monde-top { display: none; }
 html.is-phone .monde-bottom { display: contents; }
 html.is-phone .monde-stage canvas#mondeCanvas { border-radius: 0; box-shadow: none; }
@@ -143,13 +143,16 @@ html.is-phone.is-port .mhud-top { grid-area: hud; padding: 6px max(10px, var(--m
 /* La scène, plus haute que le 16:9 : la toile y prend toute la hauteur et suit mon perso (app.js, panCamera). */
 /* Elle prend toute la place que le reste laisse (le fil du tchat n'est plus qu'une bande de quelques lignes), sans
    dépasser 1,45 fois la largeur : plus haute, elle zoomerait trop et on ne verrait plus rien autour de soi. */
-html.is-phone.is-port .monde-stage { grid-area: stage; width: 100%; height: clamp(100vw * 9 / 16, 100dvh - 318px - var(--m-safe-t) - var(--m-safe-b), 100vw * 1.45); min-height: 0; overflow: hidden; place-items: center start; }
+html.is-phone.is-port .monde-stage { grid-area: stage; width: 100%; height: clamp(100vw * 9 / 16, var(--m-h, 100dvh) - 318px - var(--m-safe-t) - var(--m-safe-b), 100vw * 1.45); min-height: 0; overflow: hidden; place-items: center start; }
 html.is-phone.is-port .monde-stage canvas#mondeCanvas { will-change: transform; }
 html.is-phone.is-port .monde.en-3d .monde-stage { place-items: center; }
 html.is-phone.is-port .monde-history { grid-area: feed; align-self: stretch; justify-self: stretch; width: auto; max-height: none; min-height: 60px; margin: 0; padding: 6px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font-size: 13.5px; line-height: 1.35; }
 html.is-phone.is-port .monde-history[hidden] { display: flex !important; }
 html.is-phone.is-port .monde-history > :first-child, html.is-phone.is-port .monde-history:empty::before { margin-top: auto; }
 html.is-phone.is-port .monde-history:empty::before { content: "Personne n'a encore parlé ici. Lance la conversation !"; }
+/* En arrivant, le fil est vide un instant avant l'accueil du lieu : la phrase attend d'être vraie. */
+html.is-phone .monde-history:empty::before { animation: m-late .3s 1.2s both; }
+@keyframes m-late { from { opacity: 0; } }
 html.is-phone.is-port .monde-chat { grid-area: chat; margin: 6px max(10px, var(--m-safe-r)) 4px max(10px, var(--m-safe-l)); }
 html.is-phone.is-port .monde-move { grid-area: move; padding: 8px max(18px, var(--m-safe-r)) 10px max(18px, var(--m-safe-l)); gap: 14px; }
 /* Petits écrans (iPhone 13, SE…) : les boutons rétrécissent avec l'écran au lieu de déborder. */
@@ -170,6 +173,10 @@ html.is-phone.is-port .mtab-menu { order: 6; }
 /* Le bouton d'action (entrer, s'asseoir, commander…) : en bas de la scène, au milieu. */
 html.is-phone.is-port .monde-action { right: auto; bottom: 10px; left: 50%; z-index: 8; transform: translateX(-50%); }
 html.is-phone.is-port.m-typing .monde-move, html.is-phone.is-port.m-typing .mtabs, html.is-phone.m-typing .monde-action { display: none; }
+/* Le clavier d'Android raccourcit la scène : on garde le bas (le sol, les persos), pas le ciel. */
+/* Safari sur iPhone, hors de l'app : le clavier ne raccourcit rien, il pousse la page. Le jeu se cale sur ce qu'on voit (mobile.js). */
+html.is-phone.is-port.m-kb .monde { position: relative; top: var(--m-top, 0px); }
+html.is-phone.is-port.m-typing .monde-stage { align-content: end; align-items: end; }
 /* Feuilles : elles montent du bas. */
 html.is-phone.is-port :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeMeteo, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu),
 html.is-phone.is-port .monde.m-emotes .monde-side {
@@ -188,13 +195,13 @@ html.is-phone.is-land .mhud-back { width: 32px; height: 32px; }
 html.is-phone.is-land .mhud-back img { width: 30px; height: 30px; }
 html.is-phone.is-land .mhud-place { flex: none; max-width: 180px; }
 html.is-phone.is-land .mhud-place b { font-size: 14px; }
-html.is-phone.is-land .mhud-place small { font-size: 10px; }
+html.is-phone.is-land .mhud-place small { font-size: 11px; }
 html.is-phone.is-land .mhud-stats .monde-need { height: 28px; background: rgba(25, 18, 41, .7); }
 html.is-phone.is-land .mhud-stats .monde-me { height: 30px; }
 html.is-phone.is-land .mhud-stats .monde-me-ring { width: 24px; height: 24px; }
 /* Les onglets : trois à gauche (menu, plan, amis), trois à droite (tchat, émotes, sac), dans les marges. */
 html.is-phone.is-land .mtabs { position: fixed; inset: 0; z-index: 7; display: block; pointer-events: none; }
-html.is-phone.is-land .mtab { position: absolute; width: 52px; height: 52px; border: 1px solid var(--line-strong); border-radius: 16px; background: rgba(13, 10, 22, .8); color: var(--text); font-size: 9.5px; pointer-events: auto; }
+html.is-phone.is-land .mtab { position: absolute; width: 52px; height: 52px; border: 1px solid var(--line-strong); border-radius: 16px; background: rgba(13, 10, 22, .8); color: var(--text); font-size: 10.5px; pointer-events: auto; }
 html.is-phone.is-land .mtab svg { width: 22px; height: 22px; }
 html.is-phone.is-land .mtab.is-on { border-color: var(--gold); background: rgba(70, 50, 112, .9); color: var(--gold); }
 html.is-phone.is-land .mtab-badge { top: -5px; right: -5px; left: auto; }
@@ -232,6 +239,7 @@ html.is-phone.is-land .monde.m-chat .mhud-top { visibility: hidden; }
 html.is-phone.is-land .monde-history { position: fixed; top: calc(max(8px, var(--m-safe-t)) + 52px); right: 0; left: 0; z-index: 29; width: min(480px, calc(100vw - 170px)); max-height: min(26dvh, 104px); margin: 0 auto; padding: 5px 10px; border-color: rgba(255, 255, 255, .08); background: rgba(14, 10, 24, .7); font-size: 12.5px; line-height: 1.3; }
 html.is-phone.is-land .monde:not(.m-chat) .monde-history { display: none; }
 html.is-phone.is-land.m-typing .monde-move, html.is-phone.is-land.m-typing .mtabs { display: none; }
+html.is-phone.is-land.m-typing .monde-history { max-height: min(100dvh - 72px - var(--m-safe-t), 104px); }
 /* Feuilles : elles glissent de la droite, sur toute la hauteur. */
 html.is-phone.is-land :is(#mondeLook, #mondeSound, #mondeHelp, #mondeBag, #mondeBar, #mondeShelf, #mondePlan, #mondeFriends, #mondeMissions, #mondeMeteo, #mondeProfile, #mondeCard, #mondeAppli, #mondeDuel, .monde-regie, .mmenu),
 html.is-phone.is-land .monde.m-emotes .monde-side {
@@ -349,7 +357,7 @@ html.is-phone #mondeLook .monde-look-poses { grid-template-columns: 1fr 1fr; gap
 html.is-phone #mondeLook .monde-look-poses button { height: 36px; border-radius: 13px; font-size: 13px; }
 html.is-phone #mondeLook .monde-look-acts .monde-button { height: 38px; padding: 0 4px; font-size: clamp(11px, 3.1vw, 12.5px); white-space: nowrap; }
 html.is-phone #mondeLook .monde-look-outfits p { display: none; }
-html.is-phone #mondeLook .monde-look-slot-keep { width: 28px; height: 28px; }
+html.is-phone #mondeLook .monde-look-slot-keep { width: 30px; height: 30px; }
 html.is-phone #mondeLook .monde-look-options { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-width: 0; min-height: 0; }
 html.is-phone #mondeLook .monde-look-tabs { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 html.is-phone #mondeLook .monde-look-tabs::-webkit-scrollbar { display: none; }
@@ -420,3 +428,15 @@ html.is-phone.is-port .monde:not(.m-feed) .monde-history:not(:empty) { -webkit-m
 html.is-phone .monde-line.is-system { color: rgba(236, 228, 255, .82); }
 html.is-phone .monde-line { text-shadow: 0 1px 2px rgba(8, 5, 18, .75); }
 html.is-phone .monde-line :is(button:not(.monde-line-name)) { text-shadow: none; }
+
+/* ---------- Au doigt ---------- */
+/* Les petits ronds gardent leur taille à l'œil, le doigt a droit à toute la ligne autour. */
+html.is-phone :is(.monde-friend-act, .mhud-back, .monde-look-slot-keep) { position: relative; }
+html.is-phone #mondeLook .monde-look-slot-keep { position: absolute; }
+html.is-phone :is(.monde-friend-act, .mhud-back, .monde-look-slot-keep)::after { position: absolute; inset: -8px -3px; content: ""; }
+html.is-phone .monde-look-slot-keep::after { inset: -7px -7px -1px -1px; }
+html.is-phone .monde-friend-act { min-width: 36px; height: 34px; }
+html.is-phone #mondeFriends .monde-button { min-height: 40px; }
+html.is-phone .monde-sound-row { min-height: 42px; }
+/* Le plan : rien sous 10,5 px. */
+html.is-phone :is(.monde-plan-you, .monde-plan-count, .monde-plan-face) { font-size: 10.5px; }
