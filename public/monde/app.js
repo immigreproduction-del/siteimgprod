@@ -1720,24 +1720,33 @@
     const dancers = crowd.filter((p) => p.body.dance && p.body.ground && !p.vanish);
     if (dancers.length < 2) return;
     const beat = now / 1000 * Math.PI * 4;
+    // Un éclat sur chaque temps (le même tempo que les danses), qui retombe aussitôt.
+    const hit = Math.pow(Math.max(0, Math.cos(beat)), 6);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     for (const person of dancers) {
-      const near = dancers.filter((other) => other !== person && Math.abs(other.body.x - person.body.x) < TOGETHER && Math.abs(other.body.y - person.body.y) < 60).length;
+      // L'affichage plafonne l'effet à quatre voisins. Arrêter le comptage à ce seuil
+      // évite de parcourir toute la foule quand une piste est très fréquentée.
+      let near = 0;
+      for (const other of dancers) {
+        if (other === person) continue;
+        if (Math.abs(other.body.x - person.body.x) < TOGETHER && Math.abs(other.body.y - person.body.y) < 60) {
+          near++;
+          if (near === 4) break;
+        }
+      }
       if (!near) continue;
       // Elle suit le danseur là où sa danse l'emmène (le moonwalk recule, le chaloupé va et vient).
       const pose = (person.look?.dn | 0) >= 4 ? Art.dancePose?.(person.look.dn | 0, now) : null;
       const x = person.body.x + (person.offsetX || 0) + (pose ? pose.dx * (person.body.d || 1) * (person.depthScale || 1) : 0);
       const y = person.body.y + (person.offsetY || 0);
-      // Un éclat sur chaque temps (le même tempo que les danses), qui retombe aussitôt.
-      const hit = Math.pow(Math.max(0, Math.cos(beat)), 6);
-      const size = (person.depthScale || 1) * (26 + Math.min(4, near) * 5) * (1 + hit * 0.18);
+      const size = (person.depthScale || 1) * (26 + near * 5) * (1 + hit * 0.18);
       // Chacun sa couleur de départ (selon son id), qui change toutes les deux mesures : la piste est bariolée.
       let seed = 0;
       for (const ch of String(person.id)) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
       const hue = (Math.floor(now / 1000) * 67 + Math.abs(seed) % 360) % 360;
       const g = ctx.createRadialGradient(x, y, 2, x, y, size);
-      g.addColorStop(0, `hsla(${hue}, 95%, 65%, ${0.34 + Math.min(4, near) * 0.07 + hit * 0.22})`);
+      g.addColorStop(0, `hsla(${hue}, 95%, 65%, ${0.34 + near * 0.07 + hit * 0.22})`);
       g.addColorStop(1, `hsla(${hue}, 95%, 60%, 0)`);
       ctx.fillStyle = g;
       ctx.beginPath();

@@ -312,6 +312,12 @@
       caustic.width = cw;
       caustic.height = ch;
       pixels = caustic.getContext("2d").createImageData(cw, ch);
+      // Seule l'opacité des filaments varie au fil du temps.
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        pixels.data[i] = 134;
+        pixels.data[i + 1] = 246;
+        pixels.data[i + 2] = 255;
+      }
     }
     const tick = Math.floor(t * 24);
     if (tick !== stamp) {
@@ -326,11 +332,14 @@
           const q = cos[(2 * x - 4 * y - b) & 1023];
           const r = cos[(3 * x + 4 * y - d) & 1023];
           const f = cos[(7 * x - y + b) & 1023];
-          const u = (cw + i / 2 + 3.3 * p + 1.2 * q + 1.6 * r + 1.8 * f) % cw;
-          const v = (ch + j / 2 + 1.5 * p - 2.3 * q + 2.1 * r - 0.3 * f) % ch;
-          const col = u | 0, row = v | 0;
+          const u = cw + i / 2 + 3.3 * p + 1.2 * q + 1.6 * r + 1.8 * f;
+          const v = ch + j / 2 + 1.5 * p - 2.3 * q + 2.1 * r - 0.3 * f;
+          // Les coordonnées sont positives. Seuls les indices entiers bouclent
+          // sur la texture, les fractions gardent les mêmes poids d'interpolation.
+          const ix = Math.floor(u), iy = Math.floor(v);
+          const col = ix % cw, row = iy % ch;
           const k = row * cw, next = (k + cw) % energy.length, right = (col + 1) % cw;
-          const fx = u - col, fy = v - row;
+          const fx = u - ix, fy = v - iy;
           energy[k + col] += (1 - fx) * (1 - fy);
           energy[k + right] += fx * (1 - fy);
           energy[next + col] += (1 - fx) * fy;
@@ -338,9 +347,6 @@
         }
       }
       for (let i = 0; i < energy.length; i++) {
-        pixels.data[4 * i] = 134;
-        pixels.data[4 * i + 1] = 246;
-        pixels.data[4 * i + 2] = 255;
         pixels.data[4 * i + 3] = (energy[i] - 3) * 14;
       }
       caustic.getContext("2d").putImageData(pixels, 0, 0);
