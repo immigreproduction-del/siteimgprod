@@ -41,6 +41,8 @@
   let m = null, sol = { eau: 0, neige: 0, glace: 0, sable: 0 };
   let clair = null;          // l'éclair en cours : { x, loin, graine, force }
   let coule = 0, pousse = 0; // le chemin fait par la pluie et la neige (vers le bas, avec le vent)
+  // Défilement du ciel et de ses ombres, indépendant de la vitesse des particules.
+  const vitesseNuages = (meteo) => (0.004 + 0.02 * meteo.p.vent) / 3 * (meteo.souffle < 0 ? -1 : 1);
   let pousseNuage = 0;
   let gens = [];
 
@@ -110,7 +112,7 @@
     const pas = Math.min(dt, 0.1) * (calme.matches ? 0.45 : 1);
     coule += pas;
     pousse += pas * m.souffle;
-    pousseNuage += pas * (0.004 + 0.02 * m.p.vent) * (m.souffle < 0 ? -1 : 1);
+    pousseNuage += pas * vitesseNuages(m);
     if (carte.indoor) { for (const p of people) redresse(p); return; }
     for (const p of people) vis(p, dt, now);
     if (!SEULE.has(id)) { Scene.foudre(eclairs, people, t, carte, people.find((p) => p.isMe)); Scene.tick(pas, m, carte, sol.eau, sol.glace); Jeu.tick(people, Math.min(dt, 0.1), t, m, carte); }
@@ -1123,7 +1125,7 @@
       m.souffle = e.souffle = e.souffle === undefined ? m.souffle : e.souffle + (m.souffle - e.souffle) * Math.min(1, dt * 4);
       eclairs = !file && m.p.orage > 0.02 ? Climat.eclairs(id, t) : [];
       lueur();
-      coule = e.coule += dt; pousse = e.pousse += dt * m.souffle; pousseNuage = e.nuage += dt * (0.006 + 0.03 * m.p.vent) * (m.souffle < 0 ? -1 : 1);
+      coule = e.coule += dt; pousse = e.pousse += dt * m.souffle; pousseNuage = e.nuage += dt * vitesseNuages(m);
       if (!partage) ({ ciel, cielA } = e);
       sky(ctx);
       // En plein jour, pas d'horizon jaune : sans décor devant, il virerait au kaki. Le soir et le matin gardent leurs couleurs.

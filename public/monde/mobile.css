@@ -21,6 +21,12 @@ html.is-phone {
 html.is-phone body { overscroll-behavior: none; touch-action: manipulation; }
 /* Un appui long sur le jeu ou l'interface ne sélectionne pas de texte et n'ouvre pas la loupe (iPhone). */
 html.is-phone :is(.monde-stage, .mhud-top, .mtabs, .mmenu-grid, .monde-action) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.is-touch :is(#mondeCanvas, #mondeMove, #mondeMove *, #mondeAction, #mondeAction *) {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 /* 16 px au moins : l'iPhone zoome sur un champ écrit plus petit (recherche d'amis, message privé…). */
 html.is-phone :is(input, textarea, select) { font-size: max(16px, 1em); }
 html.is-phone .monde { display: grid; gap: 0; height: 100vh; height: var(--m-h, 100dvh); padding: 0; background: none; }

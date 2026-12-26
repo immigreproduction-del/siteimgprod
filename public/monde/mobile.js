@@ -25,6 +25,17 @@
   }
   orientation();
   window.MondeMobile = { touch, phone, orientation, typing: () => phone && typing() };
+  // Sur iOS, la sélection peut commencer avant contextmenu, notamment au double appui pour courir.
+  // Seule la manette fonctionne entièrement par pointerdown/up. La scène et les actions gardent leur clic.
+  if (touch && (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))) {
+    const bloque = (event) => event.preventDefault();
+    $("#mondeMove")?.addEventListener("touchstart", bloque, { passive: false });
+    for (const zone of [$("#mondeCanvas"), $("#mondeMove"), $("#mondeAction")]) {
+      zone?.addEventListener("selectstart", bloque);
+      zone?.addEventListener("dblclick", bloque);
+      zone?.addEventListener("contextmenu", bloque);
+    }
+  }
   if (!phone) return;
 
   // ---------- Vibrations ----------
