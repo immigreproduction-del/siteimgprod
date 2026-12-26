@@ -768,7 +768,7 @@
     #else
     precision mediump float;
     #endif
-    uniform vec2 taille; uniform vec2 soleil; uniform float derive, temps, couvert, gris, eclair, eclairX;
+    uniform vec3 taille; uniform vec2 soleil; uniform float derive, temps, couvert, gris, eclair, eclairX;
     uniform vec3 haut, bas, lisere;
     float h(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
     float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -776,7 +776,7 @@
     float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= 0.5; } return s; }
     float dense(vec2 p) { vec2 w = vec2(fbm(p * 0.7 + temps * 0.6), fbm(p * 0.7 + 19.0)); return fbm(p + 0.9 * (w - 0.5)); }
     void main() {
-      vec2 uv = gl_FragCoord.xy / taille;
+      vec2 uv = (gl_FragCoord.xy - vec2(taille.z, 0.0)) / taille.xy;
       // En perspective : les nuages se tassent vers l'horizon.
       float fond = uv.y * 0.95 + 0.2;
       vec2 p = vec2((uv.x - 0.5) * 3.6 / fond, 2.4 / fond) + vec2(derive * 40.0, 40.0);
@@ -798,10 +798,12 @@
       gl_FragColor = vec4(min(c, 1.0) * a, a);
     }`;
   let gl = null, glCanvas = null, uniformes = null, glMort = false;
-  let ciel = null, cielA = 0;
+  let ciel = null, cielA = 0, deriveCiel = 0;
+  // Réserve de chaque côté pour déplacer la texture entre deux calculs WebGL.
+  const margeCiel = 32;
   function demarreGL() {
     const petit = phone();
-    glCanvas = toile(petit ? 256 : 640, petit ? 128 : 320);
+    glCanvas = toile(petit ? 256 + 2 * margeCiel : 640, petit ? 128 : 320);
     const abandonne = () => { glMort = true; gl = null; };
     glCanvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); abandonne(); });
     try {
@@ -835,6 +837,7 @@
     if (!gl && !glMort) demarreGL();
     if (!gl) return;
     cielA = now;
+    if (!essai) deriveCiel = pousseNuage;
     const { nuage, neige: flocons, sable: poudre } = m.p, gris = Math.max(m.p.gris, poudre * 0.9, m.p.brume * 0.8, flocons * 0.75), nuit = 1 - S.light;
     let hautC = mele([1, 1, 1], [0.6, 0.64, 0.73], gris), basC = mele([0.6, 0.68, 0.88], [0.24, 0.28, 0.38], gris);
     if (flocons > 0.1) { hautC = mele(hautC, [0.9, 0.93, 0.98], flocons); basC = mele(basC, [0.66, 0.72, 0.84], flocons); }
@@ -844,7 +847,8 @@
     const astre = S.light > 0.3 || !S.moon ? S.sun : S.moon;
     const L = mele(mele([1, 0.96, 0.8], [1, 0.6, 0.4], S.warm), [0.4, 0.46, 0.7], nuit).map((v) => v * (1 - gris * 0.9));
     gl.viewport(0, 0, glCanvas.width, glCanvas.height);
-    gl.uniform2f(uniformes.taille, glCanvas.width, glCanvas.height);
+    const marge = phone() ? margeCiel : 0;
+    gl.uniform3f(uniformes.taille, glCanvas.width - 2 * marge, glCanvas.height, marge);
     gl.uniform2f(uniformes.soleil, astre.x / W, 1 - astre.y / BAS_CIEL);
     gl.uniform1f(uniformes.derive, pousseNuage % 400);
     gl.uniform1f(uniformes.temps, (coule * 0.02) % 1000);
@@ -891,6 +895,20 @@
     return trace;
   }
 
+  function defileNuages(ctx) {
+    ctx.imageSmoothingEnabled = true;
+    if (!phone()) return ctx.drawImage(ciel, 0, 0, W, BAS_CIEL);
+    const bord = W * margeCiel / (ciel.width - 2 * margeCiel);
+    // Même projection que le shader : le vent déplace davantage le haut du ciel.
+    // Les aperçus ont leur propre horloge et ne pilotent jamais le défilement du jeu.
+    const delta = essai ? 0 : deriveCiel - pousseNuage;
+    const dx = clamp(delta * W * 40 / 3.6, -bord / 1.15, bord / 1.15);
+    ctx.save();
+    ctx.transform(1, 0, -0.95 * dx / BAS_CIEL, 1, 1.15 * dx, 0);
+    ctx.drawImage(ciel, -bord, 0, W + 2 * bord, BAS_CIEL);
+    ctx.restore();
+  }
+
   // Dans le ciel, peint par-dessous le décor (destination-over) : du plus proche au plus loin.
   function sky(ctx) {
     if (!dehors()) return;
@@ -912,7 +930,7 @@
     if (!essai && !seule()) { Jeu.murLoin(ctx, t); if (!leger) Jeu.rideaux(ctx, m, S.light, pousseNuage * 6000); }
     if (p.nuage > 0.03 || p.gris > 0.03) {
       if (!leger) peintNuages(now, S);
-      if (!leger && ciel && gl) { ctx.imageSmoothingEnabled = true; ctx.drawImage(ciel, 0, 0, W, BAS_CIEL); }
+      if (!leger && ciel && gl) defileNuages(ctx);
       else {
         // Sans carte graphique : la nappe de brume, étirée dans le ciel.
         glisse(ctx, nappe(S.light > 0.4 ? "232,238,250" : "92,102,142"), -60, 420, pousseNuage * 2400, 0.95 * p.nuage, 1100);
