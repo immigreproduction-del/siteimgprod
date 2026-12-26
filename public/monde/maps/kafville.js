@@ -3964,6 +3964,7 @@
     ],
     spawn: { x: P(300), y: gy(P(300)) },
     surfaces,
+    puddles: [[83, 21], [536, 30], [1347, 29]].map(([x, r]) => ({ x: P(x), r: P(r) })),
     climbs,
     waters: [WATER],
     waterBed: POND,

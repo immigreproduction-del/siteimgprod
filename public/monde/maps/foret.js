@@ -1065,6 +1065,7 @@
     name: "La Forêt",
     spawn: { x: 960, y: gy(960) - 2 },
     surfaces,
+    puddles: [[104, 35], [1117, 32]].map(([x, r]) => ({ x: P(x), r: P(r) })),
     climbs,
     waters: [STREAM],
     waterBed: BROOK,

@@ -44,7 +44,23 @@
   let pousseNuage = 0;
   let gens = [];
 
-  const qualite = () => (phone() ? (options.lite?.() ? 0.4 : 0.6) : options.lite?.() ? 0.6 : 1);
+  // Ne pas confondre une rotation ou un retour d’arrière-plan avec une baisse durable.
+  // Sous 23 Hz, alléger uniquement le dessin. Attendre plusieurs secondes fluides avant de réessayer.
+  let leger = false, dernier = 0, duree = 0, images = 0, reprise = 0;
+  function cadence(now) {
+    const dt = now - dernier;
+    dernier = now;
+    if (dt <= 0 || dt > 400 || document.hidden) { duree = images = reprise = 0; return; }
+    duree += dt;
+    images += 1;
+    if (duree < 1500) return;
+    const hz = images * 1000 / duree;
+    if (hz < 23) leger = true;
+    reprise = leger && hz > 28 ? reprise + 1 : 0;
+    if (reprise >= 4) { leger = false; reprise = 0; }
+    duree = images = 0;
+  }
+  const qualite = () => phone() ? (leger ? 0.2 : options.lite?.() ? 0.28 : 0.48) : options.lite?.() ? 0.6 : 1;
   const visible = (ctx) => {
     const view = window.kafView;
     if (!view || !view.layers.has(ctx.canvas)) return [0, W];
@@ -76,6 +92,7 @@
   function tick(people, dt, now, heure, id, carte) {
     if (!ACTIVE || !carte) return;
     if (id !== mapId || carte !== map) arrive(id, carte);
+    if (phone()) cadence(now);
     t = heure;
     gens = people;
     // Le climat bouge lentement : dix fois par seconde suffit.
@@ -105,7 +122,7 @@
     for (const p of gens) redresse(p);
     map = carte; mapId = id; m = null;
     gouttes = []; billes = [];
-    sols = null; flaques = null;
+    sols = null; flaques = null; cielA = -Infinity;
     Scene.arrive();
     Jeu.arrive();
   }
@@ -463,13 +480,19 @@
   function brume(ctx, force, lumiere) {
     if (force < 0.02) return;
     const teinte = lumiere > 0.5 ? "232,238,250" : lumiere > 0.15 ? "168,176,206" : "92,102,142";
+    // Par pluie légère, une seule passe suffit sur téléphone.
+    if (phone() && (leger || force < 0.25)) {
+      ctx.fillStyle = `rgba(${teinte}, ${force * 0.62})`;
+      ctx.fillRect(0, 0, W, H);
+      return;
+    }
     const image = nappe(teinte), derive = pousse * 60 + coule * 9;
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, `rgba(${teinte}, ${0.34 * force})`); g.addColorStop(0.55, `rgba(${teinte}, ${0.5 * force})`); g.addColorStop(1, `rgba(${teinte}, ${0.24 * force})`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     glisse(ctx, image, 130, 330, derive * 0.5, 0.75 * force, 1500);
-    glisse(ctx, image, 300, 330, derive + 400, 0.8 * force, 1150);
+    if (!phone() || !options.lite?.()) glisse(ctx, image, 300, 330, derive + 400, 0.8 * force, 1150);
     if (!phone()) glisse(ctx, image, 470, 300, derive * 1.8 + 150, 0.62 * force, 900);
     ctx.globalAlpha = 1;
   }
@@ -505,28 +528,32 @@
   function lesFlaques() {
     if (flaques) return flaques;
     flaques = [];
-    if (MONTAGNE.has(mapId) || map.drawsPeople) return flaques;
-    const s = lesSols();
-    let n = 0;
-    const pose = (x, y, r, plat2) => { n += 1; if (!dansEau(x, y)) flaques.push({ x, y, r, h: r * plat2, seuil: 0.15 + 0.55 * hache(n, 401), graine: hache(n, 402) }); };
-    if (s.allee) {
-      for (let i = 0; i < 15; i += 1) {
-        const x = 40 + hache(i, 403) * (W - 80), dos = fondAllee(s.allee, x), k = 0.12 + 0.86 * hache(i, 404);
-        const y = lerp(dos, s.allee.y2, k), e = clamp(map.depth?.(y, { x, y }) || 1, 0.3, 1.5);
-        pose(x, y, (26 + 44 * hache(i, 405)) * e, 0.17);
+    // Emplacements choisis sur le dessin de chaque carte. Aucun placement
+    // implicite sur les toits, le sable ou les cartes sans sol adapté.
+    if (!map.puddles || map.indoor || map.drawsPeople) return flaques;
+    const { liste, allee } = lesSols();
+    const terre = liste.filter((q) => q.solid && !q.seat && !q.stairs && !q.glide && !q.slip && !q.ice && !q.bounce);
+    const solA = (x) => {
+      const q = terre.find((q) => x >= q.x1 && x <= q.x2);
+      return q ? hauteur(q, x) : NaN;
+    };
+    for (const [i, place] of map.puddles.entries()) {
+      const { x, r } = place, h = r * (allee ? 0.17 : 0.14);
+      const y = allee ? place.y : solA(x) + 3;
+      // Le contour ondulé peut dépasser le rayon de 19 %.
+      const bord = r * 1.2, haut = h * 1.2;
+      if (!(r > 0 && x >= bord && x <= W - bord && y >= haut && y <= H - haut)) continue;
+      if (map.waters?.some((w) => x + bord >= w.x1 && x - bord <= w.x2 && y + haut >= w.y - 6)) continue;
+      if (flaques.some((f) => Math.abs(x - f.x) < 1.2 * (r + f.r) && Math.abs(y - f.y) < 1.2 * (h + f.h))) continue;
+      let libre = true;
+      for (let j = -10; j <= 10; j += 1) {
+        const u = x + bord * j / 10;
+        if (allee) {
+          if (u < allee.x1 || u > allee.x2 || y + haut > allee.y2 || y - haut < fondAllee(allee, u)) libre = false;
+        } else if (!(Math.abs(solA(u) + 3 - y) <= 4) || abrite(u, y)) libre = false;
+        if (!libre) break;
       }
-    } else {
-      // Sur la terre ferme (le sol le plus bas : ni rempart, ni branche, ni île volante), là où elle est à peu près plate.
-      const terre = (x) => {
-        let bas = NaN;
-        for (const q of s.liste) if (x >= q.x1 && x <= q.x2 && !(q.ice || q.bounce || q.seat || q.stairs || q.glide || q.slip)) { const y = hauteur(q, x); if (y < H - 4 && !(bas >= y)) bas = y; }
-        return bas;
-      };
-      for (let x = 40; x < W - 30; ) {
-        const y = terre(x), r = 18 + 24 * hache(Math.round(x), 408);
-        const plate = Math.abs(terre(x - r * 0.8) - y) < 7 && Math.abs(terre(x + r * 0.8) - y) < 7;
-        if (plate && y > 90) { pose(x, y + 3.5, r, 0.14); x += 80 + 90 * hache(Math.round(x), 407); } else x += 12;
-      }
+      if (libre) flaques.push({ x, y, r, h, seuil: 0.15 + 0.55 * hache(i + 1, 401), graine: hache(i + 1, 402) });
     }
     return flaques;
   }
@@ -650,18 +677,39 @@
     ctx.save();
     for (const f of lesFlaques()) {
       const k = lisse(f.seuil, f.seuil + 0.35, eau);
-      if (k <= 0 || f.x + f.r < a || f.x - f.r > b) continue;
+      if (k <= 0 || f.x + 1.2 * f.r < a || f.x - 1.2 * f.r > b) continue;
       const r = f.r * (0.45 + 0.55 * k), h = f.h * (0.5 + 0.5 * k);
-      ctx.globalAlpha = k * 0.9;
-      const forme = new Path2D();
-      // Un contour un peu irrégulier.
-      for (let i = 0; i <= 14; i += 1) {
-        const q = (i / 14) * TAU, e = 1 + 0.12 * Math.sin(q * 3 + f.graine * 20) + 0.07 * Math.sin(q * 5 + f.graine * 9);
-        forme.lineTo(f.x + Math.cos(q) * r * e, f.y + Math.sin(q) * h * e);
+      // Une courbe douce par flaque, réutilisée tant que son niveau ne change pas.
+      if (f.niveau !== k) {
+        const forme = new Path2D(), points = [];
+        for (let i = 0; i < 16; i += 1) {
+          const q = (i / 16) * TAU, e = 1 + 0.12 * Math.sin(q * 3 + f.graine * 20) + 0.07 * Math.sin(q * 5 + f.graine * 9);
+          points.push([f.x + Math.cos(q) * r * e, f.y + Math.sin(q) * h * e]);
+        }
+        let [x, y] = points[15];
+        forme.moveTo((x + points[0][0]) / 2, (y + points[0][1]) / 2);
+        for (let i = 0; i < points.length; i += 1) {
+          [x, y] = points[i];
+          const [a, b] = points[(i + 1) % points.length];
+          forme.quadraticCurveTo(x, y, (x + a) / 2, (y + b) / 2);
+        }
+        forme.closePath();
+        f.forme = forme; f.niveau = k;
       }
-      forme.closePath();
-      ctx.fillStyle = gel > 0.3 ? "#cfe9fb" : jour > 0.4 ? "#7f9fc6" : "#26345f";
+      const forme = f.forme;
+      ctx.globalAlpha = k * 0.68;
+      const teinte = gel > 0.3 ? "gel" : jour > 0.4 ? "jour" : "nuit";
+      if (f.teinte !== teinte) {
+        const refletCiel = ctx.createLinearGradient(0, f.y - f.h, 0, f.y + f.h);
+        refletCiel.addColorStop(0, teinte === "gel" ? "#adcce9" : teinte === "jour" ? "#4c6a88" : "#1c294b");
+        refletCiel.addColorStop(1, teinte === "gel" ? "#edfaff" : teinte === "jour" ? "#b9dcef" : "#53668b");
+        f.refletCiel = refletCiel; f.teinte = teinte;
+      }
+      ctx.fillStyle = f.refletCiel;
       ctx.fill(forme);
+      ctx.strokeStyle = jour > 0.4 ? "#496684" : "#17274b";
+      ctx.lineWidth = 0.85;
+      ctx.stroke(forme);
       if (reflet && gel < 0.5) {
         ctx.save();
         ctx.clip(forme);
@@ -696,7 +744,7 @@
     const jour = window.WorldSky?.state?.().light ?? 1, { gris, chaud } = m.p;
     ctx.save();
     ctx.globalCompositeOperation = "source-atop";
-    if (!essai) Scene.ombres(ctx, m, jour, pousseNuage * 9000);
+    if (!essai && !leger) Scene.ombres(ctx, m, jour, pousseNuage * 9000);
     if (gris > 0.02) {
       ctx.fillStyle = m.p.neige > 0.2 ? `rgba(150, 168, 204, ${0.3 * gris})` : `rgba(44, 56, 92, ${(0.2 + 0.24 * jour) * gris})`;
       ctx.fillRect(0, 0, W, H);
@@ -753,7 +801,7 @@
   let ciel = null, cielA = 0;
   function demarreGL() {
     const petit = phone();
-    glCanvas = toile(petit ? 320 : 640, petit ? 160 : 320);
+    glCanvas = toile(petit ? 256 : 640, petit ? 128 : 320);
     const abandonne = () => { glMort = true; gl = null; };
     glCanvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); abandonne(); });
     try {
@@ -780,7 +828,9 @@
   const mele = (a, b, k) => a.map((v, i) => lerp(v, b[i], clamp(k)));
   const BAS_CIEL = 560;
   function peintNuages(now, S) {
-    const attente = essai ? 0 : phone() ? 160 : options.lite?.() ? 100 : 33;
+    // La vignette en direct peut lire le ciel complet, jamais y écrire.
+    if (essai?.partage) return;
+    const attente = phone() ? (options.lite?.() ? 320 : 200) : essai ? 0 : options.lite?.() ? 100 : 33;
     if (ciel && now - cielA < attente && !(clair && !phone())) return;
     if (!gl && !glMort) demarreGL();
     if (!gl) return;
@@ -804,7 +854,7 @@
     gl.uniform1f(uniformes.eclairX, clair?.x || 0);
     gl.uniform3fv(uniformes.haut, hautC); gl.uniform3fv(uniformes.bas, basC); gl.uniform3fv(uniformes.lisere, L);
     // Un aperçu ne montre qu'un bout de ciel : on ne calcule que lui, il peut donc suivre chaque image.
-    const kx = glCanvas.width / W, ky = glCanvas.height / BAS_CIEL, c = essai?.cadre;
+    const kx = glCanvas.width / W, ky = glCanvas.height / BAS_CIEL, c = phone() ? null : essai?.cadre;
     const x = c ? Math.max(0, Math.floor(c.x * kx) - 2) : 0, y = c ? Math.max(0, Math.floor(c.y * ky) - 2) : 0;
     const l = c ? Math.min(glCanvas.width - x, Math.ceil(c.l * kx) + 5) : glCanvas.width, h = c ? Math.min(glCanvas.height - y, Math.ceil(c.h * ky) + 5) : glCanvas.height;
     gl.enable(gl.SCISSOR_TEST);
@@ -859,10 +909,10 @@
       ctx.globalAlpha = 1;
     }
     if (p.tornade > 0.02) tornade(ctx, p.tornade);
-    if (!essai && !seule()) { Jeu.murLoin(ctx, t); Jeu.rideaux(ctx, m, S.light, pousseNuage * 6000); }
+    if (!essai && !seule()) { Jeu.murLoin(ctx, t); if (!leger) Jeu.rideaux(ctx, m, S.light, pousseNuage * 6000); }
     if (p.nuage > 0.03 || p.gris > 0.03) {
-      peintNuages(now, S);
-      if (ciel && gl) { ctx.imageSmoothingEnabled = true; ctx.drawImage(ciel, 0, 0, W, BAS_CIEL); }
+      if (!leger) peintNuages(now, S);
+      if (!leger && ciel && gl) { ctx.imageSmoothingEnabled = true; ctx.drawImage(ciel, 0, 0, W, BAS_CIEL); }
       else {
         // Sans carte graphique : la nappe de brume, étirée dans le ciel.
         glisse(ctx, nappe(S.light > 0.4 ? "232,238,250" : "92,102,142"), -60, 420, pousseNuage * 2400, 0.95 * p.nuage, 1100);
@@ -1036,26 +1086,27 @@
   // La toile est vide. On prend un instant la place du lieu demandé (l'intérieur où l'on est n'a pas de ciel), et on rend tout en sortant.
   const etatsApercu = new WeakMap();
   // file : l'heure défile (une autre heure est demandée au Kafmétéo) : pas d'éclairs, ils clignoteraient.
-  function apercu(ctx, { id, heure, gros, cadre, file = false }) {
+  function apercu(ctx, { id, heure, gros, cadre, file = false, direct = false }) {
     const carte = window.WorldMaps?.[id];
     if (!ACTIVE || !carte) return;
     let e = etatsApercu.get(ctx.canvas);
     if (!e) etatsApercu.set(ctx.canvas, (e = { coule: 50, pousse: 0, nuage: 3 + 40 * hache(id.length, id.charCodeAt(0)), vu: performance.now(), ciel: null, cielA: 0, id: "" }));
-    if (e.id !== id) { e.id = id; e.cielA = 0; }
+    if (e.id !== id) { e.id = id; e.cielA = -Infinity; }
+    const partage = direct && phone() && id === mapId && !map?.indoor && ciel && gl && cielA > 0;
     const avant = [map, mapId, t, m, sol, clair, eclairs, coule, pousse, pousseNuage, ciel, cielA];
     const now = performance.now(), dt = Math.min(0.2, (now - e.vu) / 1000) * (calme.matches ? 0.45 : 1);
     e.vu = now;
     ctx.save();
     try {
-      essai = { gros, cadre };
+      essai = { gros, cadre, partage };
       map = carte; mapId = id; t = heure;
-      m = Climat.a(id, t); sol = Climat.sol(id, t);
+      m = Climat.a(id, t);
       // Le vent change en douceur, même quand l'heure défile.
       m.souffle = e.souffle = e.souffle === undefined ? m.souffle : e.souffle + (m.souffle - e.souffle) * Math.min(1, dt * 4);
       eclairs = !file && m.p.orage > 0.02 ? Climat.eclairs(id, t) : [];
       lueur();
       coule = e.coule += dt; pousse = e.pousse += dt * m.souffle; pousseNuage = e.nuage += dt * (0.006 + 0.03 * m.p.vent) * (m.souffle < 0 ? -1 : 1);
-      ({ ciel, cielA } = e);
+      if (!partage) ({ ciel, cielA } = e);
       sky(ctx);
       // En plein jour, pas d'horizon jaune : sans décor devant, il virerait au kaki. Le soir et le matin gardent leurs couleurs.
       const S = window.WorldSky.state(), jour = Climat.lisse(0.12, 0.42, S.altitude);
@@ -1069,7 +1120,7 @@
       const { neige: blanc, brume, pluie: eau, gris } = m.p, pale = S.light * Math.max(blanc, brume * 0.8, eau * 0.5, gris * 0.5, m.p.nuage * 0.45);
       if (pale > 0.02) { ctx.fillStyle = `rgba(44, 58, 112, ${0.42 * Math.min(1, pale)})`; ctx.fillRect(0, 0, W, H); }
       front(ctx, now);
-      e.ciel = ciel; e.cielA = cielA;
+      if (!partage) { e.ciel = ciel; e.cielA = cielA; }
     } finally {
       essai = null;
       [map, mapId, t, m, sol, clair, eclairs, coule, pousse, pousseNuage, ciel, cielA] = avant;

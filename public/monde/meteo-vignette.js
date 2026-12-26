@@ -6,7 +6,7 @@
   /* id : un lieu du dehors ; t : l'heure commune ; l : la largeur de ciel montrée, en pixels de carte ; gros : épaissit ce qui
      tombe, le cadre étant petit. Le soleil ou la lune reste dans le cadre, à « place » de la gauche et « haute » du haut (0 à 1). */
   const cadres = new WeakMap();   // canvas : le cadre du dernier dessin
-  function peint(canvas, { id, t, l, place = 0.5, haute = 0.45, gros = 1, file = false }) {
+  function peint(canvas, { id, t, l, place = 0.5, haute = 0.45, gros = 1, file = false, direct = false }) {
     const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
     if (!w || !h) return;
     const L = Math.round(w * dpr), H = Math.round(h * dpr);
@@ -28,7 +28,7 @@
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, L, H);
     ctx.setTransform(k, 0, 0, k, -x * k, -y * k);
-    window.WorldMeteo.apercu(ctx, { id, heure: t, gros, file, cadre: { x, y, l, h: haut } });
+    window.WorldMeteo.apercu(ctx, { id, heure: t, gros, file, direct, cadre: { x, y, l, h: haut } });
   }
 
   // ---------- La vitre de la fiche : des gouttes, du givre, un peu de neige posée ----------

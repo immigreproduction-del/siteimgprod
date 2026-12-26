@@ -3107,6 +3107,7 @@
     // Sans porte d'arrivée : au milieu du quai, devant la gare.
     spawn: { x: P(800), y: P(720), d: 1 },
     surfaces,
+    puddles: [[575, 42, 804], [1194, 38, 830], [1418, 58, 778], [1632, 32, 825]].map(([x, r, y]) => ({ x: P(x), r: P(r), y: P(y) })),
     climbs,
     // En l'air ou sur le décor : la taille de la profondeur d'où l'on a sauté.
     depth: (y, body) => scaleAt(y === null ? (body.fromLane ?? P(backAt(body.x / K, 9999))) / K : y / K),

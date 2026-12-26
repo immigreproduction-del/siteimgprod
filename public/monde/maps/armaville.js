@@ -1549,6 +1549,7 @@
     },
     spawn: { x: 40, y: 630, d: 1 },
     surfaces,
+    puddles: [[328, 51, 1018], [502, 68, 1072], [835, 54, 1005], [1083, 46, 1055], [1342, 44, 996], [1578, 69, 1040], [1722, 33, 883], [1882, 48, 974]].map(([x, r, y]) => ({ x: P(x), r: P(r), y: P(y) })),
     // Ce que les pieds soulèvent (pas.js) : la terre, ou le bois du perron.
     soil: (body) => (body.aisle && levelOf(body.x / K, laneOf(body) / K) === "dirt" ? "sand" : "floor"),
     climbs: [ZONE, BALCONY_DOOR],

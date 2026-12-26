@@ -2949,6 +2949,7 @@
     ],
     spawn: { x: P(1560), y: P(700), d: -1 },
     surfaces,
+    puddles: [[96, 36, 706], [512, 38, 689], [966, 48, 706], [1185, 45, 694], [1518, 36, 707]].map(([x, r, y]) => ({ x: P(x), r: P(r), y: P(y) })),
     climbs: [ZONE],
     depth: (y, body) => scaleAt(y === null ? backAt(body.x / K) : y / K),
     sky: { colors: ["#6f9be8", "#a9c4f2", "#ffd2bc", "#ffe6d6"], bottom: P(700) },

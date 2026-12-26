@@ -67,12 +67,13 @@
   function anime(now) {
     requestAnimationFrame(anime);
     const ouvert = !panel.hidden, tel = window.MondeMobile?.phone;
-    // Sur PC, à chaque image, comme le jeu ; au téléphone et en mode performance, une trentaine par seconde.
-    if (document.hidden || !options.mapId() || (now - peintA < 28 && (tel || options.lite?.()))) return;
+    // Le petit bouton peut suivre le ciel à 8 Hz. Garder la fiche réactive au défilement.
+    const intervalle = tel && !ouvert ? 125 : tel || options.lite?.() ? 28 : 0;
+    if (document.hidden || !options.mapId() || now - peintA < intervalle) return;
     peintA = now;
     try {
       const id = Climat.dehorsDe(options.mapId()), t = options.clock();
-      Vignette.peint(vue, { id, t, l: 510, place: 0.2, gros: 2.2 });
+      if (!tel || !ouvert) Vignette.peint(vue, { id, t, l: 510, place: 0.2, gros: 2.2, direct: tel });
       if (ouvert) fiche(id, t, now);
     } catch (error) { console.warn("Kafmétéo :", error); peintA = Infinity; }
   }

@@ -2562,6 +2562,7 @@
     name: "Les Toits",
     spawn: { x: P(1000), y: P(STREET) - 2 },
     surfaces,
+    puddles: [[885, 41], [1030, 23], [1375, 42]].map(([x, r]) => ({ x: P(x), r: P(r) })),
     climbs,
     launchers,
     // L'antenne du studio Immigré émet Immigré FM, seulement pour qui s'y colle (le mât, de la plateforme à la pointe).

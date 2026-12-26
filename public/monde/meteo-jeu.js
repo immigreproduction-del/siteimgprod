@@ -188,7 +188,12 @@
       if (!tombe && (!vite || e.pas > 0)) return;
       const eau = o.eau();
       if (eau < 0.18) return;
-      const f = o.flaques().find((q) => eau > q.seuil + 0.08 && Math.abs(q.x - b.x) < q.r * 0.9 && Math.abs(q.y - b.y) < Math.max(9, q.h + 4));
+      const f = o.flaques().find((q) => {
+        const k = lisse(q.seuil, q.seuil + 0.35, eau);
+        const dx = (b.x - q.x) / (q.r * (0.45 + 0.55 * k));
+        const dy = (b.y - q.y) / (q.h * (0.5 + 0.5 * k) + 4);
+        return eau > q.seuil + 0.08 && dx * dx + dy * dy < 1;
+      });
       if (!f) return;
       e.pas = 0.17;
       const n = Math.round((tombe ? 24 : 7) * (0.5 + 0.5 * o.qualite()));
