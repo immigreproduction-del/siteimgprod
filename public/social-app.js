@@ -1710,7 +1710,7 @@
     }
     try {
       state.dailyVote = await api(null, "?view=daily-votes");
-      document.dispatchEvent(new CustomEvent("immigre:daily-vote-state", { detail: { voted: Boolean(state.dailyVote?.userChoice) } }));
+      document.dispatchEvent(new CustomEvent("immigre:daily-vote-state", { detail: { voted: Boolean(state.dailyVote?.userChoice), war: state.dailyVote?.war || null } }));
       if (Number(state.dailyVote?.kafpointsAwarded || 0) > 0) {
         window.dispatchEvent(new CustomEvent("immigre:kafpoints-refresh"));
       }

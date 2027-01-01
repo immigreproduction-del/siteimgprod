@@ -1,5 +1,6 @@
 // In-memory, read-only demonstration. Imported only by the local development server
 // with IMMIGRE_PREVIEW_V2=1. Never imported by a Cloudflare Pages function.
+import { summarizeVoteWar } from "../functions/api/_vote-war.js";
 import { DatabaseSync } from "node:sqlite";
 import { onRequestGet } from "../functions/api/experience.js";
 import { sha256 } from "../functions/api/_security.js";
@@ -159,6 +160,22 @@ const previewPosts = [
   body, createdAt: hourAgo(hours), mediaUrl, mediaType: "image", comments: [], repostCount: index, reactionKeurCount: keur, reactionOuinouinCount: 0, reaction: "", reposted: false,
 }));
 
+// Le film de la guerre des teams : les vrais totaux jour par jour (publics), avec des votants inventés.
+const WAR_DAYS = "07-31:22 08-01:01 08-04:01 08-05:10 08-06:12 08-07:13 08-08:40 08-09:31 08-10:13 08-11:31 08-12:31 08-13:31 08-14:21 08-15:31 08-16:12 08-17:40 08-18:03 08-19:12 08-20:13 08-21:41 08-22:22 08-23:32 08-24:41 08-25:33 08-26:33 08-27:24 08-28:13 08-29:22 08-30:22 08-31:13 09-01:13 09-02:22 09-03:31 09-04:30 09-05:22 09-06:04 09-07:21 09-08:31 09-09:21 09-10:31 09-11:21 09-12:43 09-13:41 09-14:16 09-15:33 09-16:21 09-17:13 09-18:25 09-19:14 09-20:13 09-21:33 09-22:03 09-23:22 09-24:13 09-25:04 09-26:01 09-27:11 09-28:12 09-29:21 09-30:21 10-01:13 10-02:02 10-03:02 10-04:10 10-05:12 10-06:12 10-07:02 10-08:02 10-09:04 10-10:02 10-11:22 10-12:12 10-13:12 10-14:11 10-15:04 10-16:13 10-17:02 10-18:02 10-19:03 10-20:03 10-21:13 10-22:11 10-23:12 10-24:03 10-25:12 10-26:02 10-27:02 10-28:02 10-29:21 10-30:02 10-31:02 11-01:11 11-02:03 11-03:01 11-04:03 11-05:11 11-06:01 11-07:01 11-08:02 11-09:01 11-10:02 11-11:10 11-12:01 11-13:02 11-14:03 11-15:03 11-16:01 11-17:11 11-18:03 11-19:10 11-20:11 11-21:04 11-22:22 11-23:12 11-24:21 11-25:13 11-26:11 11-27:13 11-28:13 11-29:20 11-30:81 12-01:21 12-02:21 12-03:12 12-04:13 12-05:12 12-06:04 12-07:03 12-08:03 12-09:12 12-10:01 12-11:02 12-12:02 12-13:12 12-14:02 12-15:02 12-16:12 12-17:03 12-19:02 12-20:11 12-21:12 12-22:03 12-23:11 12-24:12 12-25:12 12-26:02 12-27:12 12-28:02 12-29:12 12-30:21 12-31:11";
+function previewVoteWar() {
+  const voters = [["preview-member", "Camille"], ...["Misty", "Kamui", "Luigi", "Elzen", "Kafka", "Lina", "Fafanou", "Sam", "Le Grand Kafkalino", "Nono", "Degigi", "Zéphyr"].map((name) => [`voter-${name}`, name])];
+  const rows = WAR_DAYS.split(" ").flatMap((entry, index) => {
+    const [day, [keur, ouin]] = entry.split(":");
+    // Les premiers de la liste votent presque tous les jours, les derniers rarement.
+    const today = voters.map((voter, place) => [((index * 37 + place * 53) % 29) + place * 4, voter]).sort((a, b) => a[0] - b[0]).map(([, voter]) => voter);
+    return Array.from({ length: Number(keur) + Number(ouin) }, (_, i) => {
+      const [id, name] = today[i];
+      return { vote_day: `2026-${day}`, user_id: `${id}`, name, avatar: name === "Luigi" ? "/assets/logos/immigre-production-logo-192.webp" : "", choice: i < Number(keur) ? "keur" : "ouin" };
+    });
+  });
+  return { ...summarizeVoteWar(rows, previewUser.id, 2026), preview: true };
+}
+
 export async function previewApi(url, method, body = null) {
   if (method === "POST" && url.pathname === "/api/products" && body?.dryRun === true) return { data: { ok: true, preview: true } };
   if (method === "POST" && url.pathname === "/api/admin-control") {
@@ -188,6 +205,8 @@ export async function previewApi(url, method, body = null) {
       const profile = previewMembers().find((member) => [member.id, member.username].includes(wanted));
       return profile ? { data: { profile, posts: previewPosts.filter((post) => post.authorId === profile.id), playlists: [] } } : { status: 404, data: { error: "Profil de démonstration introuvable." } };
     }
+    if (view === "vote-war") return { data: previewVoteWar() };
+    if (view === "daily-votes") return { data: { day: "2027-01-01", counts: { keur: 1, ouin: 2 }, history: [], standings: { keur: 34, ouin: 93, ties: 24 }, voters: { keur: [], ouin: [] }, userChoice: "ouin", war: { year: 2026, preview: true } } };
     if (view === "notifications") return { data: { notifications: [], unreadCount: 0 } };
     if (view === "session") return { data: { authenticated: true, user: previewUser } };
     if (view === "personal-recap") return { data: { personalRecap: previewRecap } };

@@ -5,6 +5,7 @@ import { getTrackCatalog } from "./tracks.js";
 import { avatarFingerprintVersion, inlineAvatarVersion, linkedAvatarUrl } from "./_avatars.js";
 import { destroyCloudinaryAsset } from "./_cloudinary.js";
 import { yearWrap } from "./_wrap.js";
+import { canSeeVoteWar, voteSeasonStart, voteWar, VOTE_WAR } from "./_vote-war.js";
 
 const SESSION_COOKIE = "immigre_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -989,8 +990,8 @@ async function dailyVoteSummary(db, day, viewerId = "") {
     "SELECT choice, COUNT(*) AS count FROM community_daily_votes WHERE vote_day = ? GROUP BY choice"
   ).bind(day).all();
   const historyRows = await db.prepare(
-    "SELECT vote_day, choice, COUNT(*) AS count FROM community_daily_votes GROUP BY vote_day, choice ORDER BY vote_day DESC"
-  ).all();
+    "SELECT vote_day, choice, COUNT(*) AS count FROM community_daily_votes WHERE vote_day >= ? GROUP BY vote_day, choice ORDER BY vote_day DESC"
+  ).bind(voteSeasonStart()).all();
   const voters = await db.prepare(`
     SELECT v.user_id, v.choice, v.created_at, u.username, u.display_name
     FROM community_daily_votes v
@@ -1068,9 +1069,14 @@ async function reconcileDailyVoteReward(db, userId, day) {
   return reward;
 }
 
-async function dailyVotePayload(db, day, viewerId = "") {
+async function dailyVotePayload(db, day, viewer = null) {
+  const viewerId = viewer?.id || "";
   const reward = await reconcileDailyVoteReward(db, viewerId, day);
-  return { ...(await dailyVoteSummary(db, day, viewerId)), kafpointsAwarded: Number(reward.awarded || 0) };
+  return {
+    ...(await dailyVoteSummary(db, day, viewerId)),
+    kafpointsAwarded: Number(reward.awarded || 0),
+    ...(canSeeVoteWar(viewer) ? { war: { year: VOTE_WAR.year, preview: !VOTE_WAR.released } } : {}),
+  };
 }
 
 async function socialFeed(db, viewerId = "", targetPostId = "", authorId = "", before = "") {
@@ -1673,6 +1679,15 @@ export async function onRequestGet({ request, env, waitUntil }) {
     return json(await yearWrap(env.IMMIGRE_DB, user, { year, catalog: catalog?.tracks || [] }));
   }
 
+  // Le film de la guerre des teams (voir _vote-war.js).
+  if (view === "vote-war") {
+    if (!user) return json({ error: "Konnecte-toi pour voir la guerre des teams." }, 401);
+    if (!canSeeVoteWar(user)) return json({ error: "Le film n'est pas encore sorti." }, 403);
+    const limited = await rateLimit(request, env, { scope: "vote-war", limit: 30, windowSeconds: 600 });
+    if (limited) return limited;
+    return json({ ...(await voteWar(env.IMMIGRE_DB, user.id, { avatarColumns: avatarSqlColumns, avatarFrom: avatarFromColumns })), preview: !VOTE_WAR.released });
+  }
+
   if (view === "wrapped") {
     if (!user) {
       return json({ error: "Authentication required" }, 401);
@@ -1745,7 +1760,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     try {
       const day = dailyVoteDay();
       await normalizeDailyVoteDay(env.IMMIGRE_DB, day);
-      return json(await dailyVotePayload(env.IMMIGRE_DB, day, user?.id));
+      return json(await dailyVotePayload(env.IMMIGRE_DB, day, user));
     } catch (error) {
       if (/community_daily_votes|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le vote quotidien D1 n'est pas encore configuré.", setupRequired: true }, 503);
@@ -2747,19 +2762,19 @@ export async function onRequestPost({ request, env }) {
         "SELECT choice FROM community_daily_votes WHERE vote_day = ? AND user_id = ?"
       ).bind(day, user.id).first();
       if (existing) {
-        return json({ ...(await dailyVotePayload(db, day, user.id)), alreadyVoted: true }, 409);
+        return json({ ...(await dailyVotePayload(db, day, user)), alreadyVoted: true }, 409);
       }
 
       await db.prepare(
         "INSERT INTO community_daily_votes (vote_day, user_id, choice, created_at) VALUES (?, ?, ?, ?)"
       ).bind(day, user.id, choice, new Date().toISOString()).run();
-      return json(await dailyVotePayload(db, day, user.id));
+      return json(await dailyVotePayload(db, day, user));
     } catch (error) {
       if (/community_daily_votes|no such table/i.test(String(error?.message || error))) {
         return json({ error: "Le vote quotidien D1 n'est pas encore configuré. Exécute community-daily-vote.sql.", setupRequired: true }, 503);
       }
       if (/unique|constraint/i.test(String(error?.message || error))) {
-        return json({ ...(await dailyVotePayload(db, day, user.id)), alreadyVoted: true }, 409);
+        return json({ ...(await dailyVotePayload(db, day, user)), alreadyVoted: true }, 409);
       }
       throw error;
     }
