@@ -632,6 +632,7 @@
   }
 
   // Une allée trempée renvoie tout ce qui est derrière elle : le décor à l'envers, pâle, qui frissonne (ordinateur).
+  let ondeSol = null;
   function mouille(ctx, eau) {
     const s = lesSols();
     if (!s.allee || !miroir || performance.now() - miroirA > 200 || map.drawsPeople) return;
@@ -642,12 +643,21 @@
     for (let x = 0; x <= W; x += 32) ctx.lineTo(x, fondAllee(s.allee, x) + 4);
     ctx.lineTo(W, Math.min(H, s.allee.y2 + 30)); ctx.lineTo(0, Math.min(H, s.allee.y2 + 30)); ctx.closePath();
     ctx.clip();
-    ctx.translate(0, fond * 2); ctx.scale(1, -1);
-    // Par bandes : chacune glisse un peu de côté.
-    const bande = 10, haut = Math.max(0, 2 * fond - H);
-    for (let y = haut; y < fond; y += bande) {
-      ctx.globalAlpha = 0.3 * lisse(0.12, 0.8, eau) * (0.35 + 0.65 * ((y - haut) / Math.max(1, fond - haut)));
-      ctx.drawImage(miroir, 0, y / 2, 640, bande / 2, Math.sin(y * 0.21 + coule * 2.6) * 2.4, y, W, bande);
+    // Composé à part, par tranches de deux pixels entiers (sinon leurs bords scintillent), puis posé d'un coup, à l'envers.
+    const haut = Math.max(0, 2 * fond - H), n = Math.ceil((fond - haut) / 2);
+    if (n > 2) {
+      ondeSol ||= toile(640, 360);
+      const g = ondeSol.getContext("2d");
+      g.globalCompositeOperation = "source-over";
+      g.clearRect(0, 0, 640, 360);
+      for (let y = 0; y < n; y += 2) g.drawImage(miroir, 0, Math.round(haut / 2) + y, 640, 2, Math.sin(y * 0.2 + coule * 2.6) * 1.1 + Math.sin(y * 0.083 - coule * 1.7) * 0.7, y, 640, 2);
+      const fondu = g.createLinearGradient(0, 0, 0, n);
+      fondu.addColorStop(0, "rgba(0, 0, 0, .35)"); fondu.addColorStop(1, "#000");
+      g.globalCompositeOperation = "destination-in";
+      g.fillStyle = fondu; g.fillRect(0, 0, 640, 360);
+      ctx.translate(0, fond * 2); ctx.scale(1, -1);
+      ctx.globalAlpha = 0.3 * lisse(0.12, 0.8, eau);
+      ctx.drawImage(ondeSol, 0, 0, 640, n, 0, haut, W, n * 2);
     }
     ctx.restore();
   }

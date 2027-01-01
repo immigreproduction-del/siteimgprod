@@ -18,8 +18,11 @@
     { y: 77, h: 50, force: 0.5, v: 0.55, g: 3, bas: [150, 255, 190], milieu: [96, 214, 210], haut: [232, 104, 214] },
   ];
 
-  // La lumière le long d'un rayon : vive juste au-dessus du bord, puis de plus en plus ténue.
-  const PROFIL = Float32Array.from({ length: 129 }, (_, i) => { const u = i / 128; return Math.exp(-1.35 * u) * (1 - lisse(u)) * lisse(u * 9 + 0.35); });
+  // La lumière le long d'un rayon : de plus en plus ténue en montant. Le bord du bas, lui, s'allume sur une douzaine de points
+  // (OURLET) : plus serré, l'agrandissement y dessinait des grains qui glissaient avec le rideau.
+  const FIN = 1024, DESSOUS = 7, DESSUS = 6;
+  const PROFIL = Float32Array.from({ length: FIN + 1 }, (_, i) => { const u = i / FIN; return Math.exp(-1.35 * u) * (1 - lisse(u)); });
+  const OURLET = Float32Array.from({ length: FIN + 1 }, (_, i) => { const u = i / FIN; return u * u * u * (u * (u * 6 - 15) + 10); });
   // Un grain invisible : sans lui, un dégradé aussi pâle se découpe en marches.
   const GRAIN = Float32Array.from({ length: L * H }, (_, i) => sort(i * 1.37) - 0.5);
   const BORD = Float32Array.from({ length: H }, (_, y) => lisse(y / 20) * lisse((H - 1 - y) / 16));
@@ -50,12 +53,10 @@
         const rayon = bruit(pli / 11 + d * 0.16, r.g + 4) * 0.65 + bruit(pli / 24 - d * 0.1, r.g + 9) * 0.35;
         const force = r.force * nappe * (0.5 + 0.62 * rayon);
         const haut = Math.min(bas - 2, r.h * (0.62 + 0.6 * rayon));
-        // Sous le bord : un fondu court ; au-dessus : le rayon.
-        for (let y = Math.max(0, Math.floor(bas - haut)); y < Math.min(H, bas + 9); y += 1) {
+        for (let y = Math.max(0, Math.floor(bas - haut)); y < Math.min(H, bas + DESSOUS); y += 1) {
           const u = (bas - y) / haut;
-          const p = u >= 0 ? PROFIL[Math.min(128, Math.round(u * 128))] : PROFIL[0] * lisse(1 + (y - bas) / -9);
-          const k = force * p * BORD[y];
-          if (k < 0.002) continue;
+          const allume = (bas + DESSOUS - y) / (DESSOUS + DESSUS);
+          const k = force * PROFIL[u <= 0 ? 0 : Math.min(FIN, Math.round(u * FIN))] * (allume >= 1 ? 1 : OURLET[Math.round(allume * FIN)]) * BORD[y];
           const v = clamp(u), a = v < 0.4 ? r.bas : r.milieu, b = v < 0.4 ? r.milieu : r.haut, m = lisse(v < 0.4 ? v / 0.4 : (v - 0.4) / 0.6);
           const i = (y * L + x) * 3;
           somme[i] += k * (a[0] + (b[0] - a[0]) * m);
@@ -68,7 +69,7 @@
     for (let i = 0; i < L * H; i += 1) {
       const r = somme[i * 3], g = somme[i * 3 + 1], b = somme[i * 3 + 2], fort = Math.max(r, g, b);
       const j = i * 4;
-      if (fort < 0.5) { o[j + 3] = 0; continue; }
+      if (fort < 0.02) { o[j + 3] = 0; continue; }
       const k = 255 / fort;
       o[j] = r * k; o[j + 1] = g * k; o[j + 2] = b * k;
       o[j + 3] = Math.min(245, fort) + GRAIN[i];

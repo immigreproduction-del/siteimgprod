@@ -245,7 +245,15 @@
   // Une copie de la bande utile, sans lecture des pixels en JavaScript.
   // En dessous, décaler les tranches du décor et des nageurs. Au-dessus,
   // retourner le décor et le comprimer en reflets brisés par le clapot.
-  let mirror, reflection;
+  // Tout se compose hors écran, sur des pixels entiers : posées une à une sur la carte, les tranches laissaient entre elles des
+  // filets qui scintillaient.
+  let mirror, reflection, warp, lens;
+  const RIDES = 108;
+  const sheet = (canvas, w, h) => {
+    canvas ||= document.createElement("canvas");
+    if (canvas.width < w || canvas.height < h) { canvas.width = Math.max(w, canvas.width); canvas.height = Math.max(h, canvas.height); }
+    return canvas;
+  };
   // La part du bassin que montre l'écran (téléphone debout : une tranche de la carte).
   const seenOf = (c, margin) => window.WorldMaps?.sight?.(c, margin) || [-Infinity, Infinity];
   function optics(c, s, image, ratio) {
@@ -265,49 +273,79 @@
     g.globalCompositeOperation = "copy";
     if (image) g.drawImage(image, (x1 - 8) * ratio, (y - 90) * ratio, w * ratio / scale, h * ratio / scale, 0, 0, w, h);
     else g.drawImage(c.canvas, (x1 - 8) * m.a + m.e, (y - 90) * m.d + m.f, w * m.a / scale, h * m.d / scale, 0, 0, w, h);
+    const phone = window.MondeMobile?.phone;
     c.save();
+    c.imageSmoothingEnabled = true;
+    // Le fond et les nageurs ondulent : des tranches d'un ou deux pixels, puis un fondu vers le bas, puis une seule image.
     const distortion = quiet?.matches ? 0.15 : 0.82;
-    for (let d = -16; d < height; d += 3) {
+    const wide = Math.ceil(width * scale), tall = Math.ceil((height + 16) * scale), thin = phone ? 3 : 2;
+    warp = sheet(warp, wide, tall);
+    const q = warp.getContext("2d");
+    q.globalCompositeOperation = "source-over";
+    q.clearRect(0, 0, wide, tall);
+    for (let row = 0; row < tall; row += thin) {
+      const d = row / scale - 16;
       const dx = Math.sin(d * 0.21 + s.t * 3) + Math.sin(d * 0.08 - s.t * 2);
-      c.globalAlpha = distortion * (1 - Math.abs(d) / height) ** 2;
-      c.drawImage(mirror, (8 + dx * 1.6) * scale, (90 + d) * scale, width * scale, 3 * scale, x1, y + d, width, 3);
+      q.drawImage(mirror, (8 + dx * 1.6) * scale, Math.round(74 * scale) + row, wide, thin, 0, row, wide, thin);
     }
+    const fade = q.createLinearGradient(0, 0, 0, tall);
+    for (let i = 0; i <= 8; i++) {
+      const d = i / 8 * (height + 16) - 16;
+      fade.addColorStop(i / 8, `rgba(0, 0, 0, ${(distortion * clamp(1 - Math.abs(d) / height, 0, 1) ** 2).toFixed(4)})`);
+    }
+    q.globalCompositeOperation = "destination-in";
+    q.fillStyle = fade;
+    q.fillRect(0, 0, wide, tall);
+    c.drawImage(warp, 0, 0, wide, tall, x1, y - 16, wide / scale, tall / scale);
     // Briser l'image réfléchie en rides, puis orienter chaque morceau selon
     // la normale locale. Les reflets restent attachés au pied des objets.
-    if (!reflection) reflection = document.createElement("canvas");
-    if (reflection.width < w) { reflection.width = w; reflection.height = 54; }
+    reflection = sheet(reflection, w, RIDES);
     const r = reflection.getContext("2d");
-    r.clearRect(0, 0, w, 54);
-    r.setTransform(1, 0, 0, -1, 0, 54);
-    for (let i = 0; i < 27; i++) {
-      const v = i / 27;
-      const dx = Math.sin(i * 1.38 + s.t * 2.2) * (0.5 + v * 5) + Math.sin(i * 0.5 - s.t * 1.6);
-      r.globalAlpha = (1 - v) ** 1.35 * (0.53 + 0.17 * Math.sin(i * 2.3 - s.t * 2.8));
-      r.drawImage(mirror, 0, (86 - i * 3.2) * scale, w, 3.4 * scale, dx * scale, 52 - i * 2, w, 2);
+    r.setTransform(1, 0, 0, 1, 0, 0);
+    r.clearRect(0, 0, w, RIDES);
+    r.setTransform(1, 0, 0, -1, 0, RIDES);
+    for (let k = 0; k < RIDES / 2; k++) {
+      const i = k / 2, v = i / 27;
+      const dx = Math.sin(i * 0.95 + s.t * 2.2) * (0.5 + v * 4) + Math.sin(i * 0.5 - s.t * 1.6);
+      r.globalAlpha = (1 - v) ** 1.35 * (0.55 + 0.15 * Math.sin(i * 1.15 - s.t * 2.8));
+      r.drawImage(mirror, 0, (87.6 - i * 3.2) * scale, w, 1.6 * scale, dx * scale, RIDES - 2 - k * 2, w, 2);
+    }
+    const col = phone ? 6 : 3, deep = Math.ceil(66 * scale), lift = 12;
+    lens = sheet(lens, wide, deep);
+    const o = lens.getContext("2d");
+    o.clearRect(0, 0, wide, deep);
+    for (let px = 0; px < wide; px += col) {
+      const at = clamp((x1 + (px + col / 2) / scale - s.zone.x1) / s.dx, 0, s.n - 0.001), i = at | 0, f = at - i;
+      const level = s.level[i] + (s.level[i + 1] - s.level[i]) * f;
+      // La pente, prise au milieu des intervalles : elle ne saute plus de l'un à l'autre.
+      const g = at - 0.5, a = clamp(Math.floor(g), 0, s.n - 1), b = Math.min(s.n - 1, a + 1), e = clamp(g - a, 0, 1);
+      const slope = ((s.level[a + 1] - s.level[a]) * (1 - e) + (s.level[b + 1] - s.level[b]) * e) / s.dx;
+      o.drawImage(reflection, px + (8 + clamp(6 * slope, -6, 6)) * scale, 0, col, RIDES,
+        px, (lift + level - 0.4) * scale, col, 33 * clamp(1 - slope * 0.82, 0.54, 1.48) * scale);
     }
     c.globalAlpha = s.zone.kind === "pond" ? 0.58 : 0.92;
-    for (let i = 0; i < s.n; i++) {
-      const a = s.zone.x1 + i * s.dx - x1;
-      if (a < -s.dx || a > width) continue;
-      const slope = (s.level[i + 1] - s.level[i]) / s.dx;
-      const stretch = clamp(1 - slope * 0.82, 0.54, 1.48);
-      c.drawImage(reflection, (8 + a + clamp(6 * slope, -6, 6)) * scale, 0, s.dx * scale, 54,
-        x1 + a, y + s.level[i] - 0.4, s.dx + 0.2, 33 * stretch);
-    }
+    c.drawImage(lens, 0, 0, wide, deep, x1, y - lift, wide / scale, deep / scale);
     c.restore();
   }
 
   // Concentration de lumière au fond. On dévie un faisceau de rayons selon
   // les pentes de rides croisées. Là où plusieurs rayons convergent, des
   // filaments brillants apparaissent. La petite texture est raccordable.
-  const cw = 168, ch = 88;
+  // Un point par pixel de carte sur ordinateur : plus gros, les bords des filets montaient en escalier et l'escalier glissait.
+  // Choisi au premier dessin : mobile.js se charge après ce fichier.
+  const RAYS = 336, ROWS = 176;
+  let fine, cw, ch, energy, soft, reach;
   const cos = Float32Array.from({ length: 1024 }, (_, i) => Math.cos(TAU * i / 1024));
-  const energy = new Float32Array(cw * ch);
-  let caustic, pixels, stamp;
+  let caustic, pixels, stamp, tiling;
   function caustics(c, s, light) {
     if (quiet?.matches || light < 0.05) return;
     const t = s.t;
     if (!caustic) {
+      fine = window.MondeMobile?.phone ? 1 : 2;
+      cw = 168 * fine; ch = 88 * fine;
+      energy = new Float32Array(cw * ch); soft = new Float32Array(cw * ch);
+      // Plus pâle en descendant : la lumière ne s'arrête pas net.
+      reach = Float32Array.from({ length: ch }, (_, j) => Math.min(1, (ch - 1 - j) / (ch * 0.35)));
       caustic = document.createElement("canvas");
       caustic.width = cw;
       caustic.height = ch;
@@ -318,18 +356,20 @@
       stamp = tick;
       energy.fill(0);
       const a = t * 143, b = t * 195, d = t * 106;
-      for (let j = 0; j < ch * 2; j++) {
-        const y = j * 512 / ch;
-        for (let i = 0; i < cw * 2; i++) {
-          const x = i * 512 / cw;
+      for (let j = 0; j < ROWS; j++) {
+        const y = j * 1024 / ROWS;
+        for (let i = 0; i < RAYS; i++) {
+          const x = i * 1024 / RAYS;
           const p = cos[(5 * x + 2 * y + a) & 1023];
           const q = cos[(2 * x - 4 * y - b) & 1023];
           const r = cos[(3 * x + 4 * y - d) & 1023];
           const f = cos[(7 * x - y + b) & 1023];
-          const u = (cw + i / 2 + 3.3 * p + 1.2 * q + 1.6 * r + 1.8 * f) % cw;
-          const v = (ch + j / 2 + 1.5 * p - 2.3 * q + 2.1 * r - 0.3 * f) % ch;
+          // Ramené dans la texture : le décalage ne dépasse jamais un tour.
+          let u = (i / 2 + 3.3 * p + 1.2 * q + 1.6 * r + 1.8 * f) * fine, v = (j / 2 + 1.5 * p - 2.3 * q + 2.1 * r - 0.3 * f) * fine;
+          if (u < 0) u += cw; else if (u >= cw) u -= cw;
+          if (v < 0) v += ch; else if (v >= ch) v -= ch;
           const col = u | 0, row = v | 0;
-          const k = row * cw, next = (k + cw) % energy.length, right = (col + 1) % cw;
+          const k = row * cw, next = row + 1 < ch ? k + cw : 0, right = col + 1 < cw ? col + 1 : 0;
           const fx = u - col, fy = v - row;
           energy[k + col] += (1 - fx) * (1 - fy);
           energy[k + right] += fx * (1 - fy);
@@ -337,13 +377,26 @@
           energy[next + right] += fx * fy;
         }
       }
-      for (let i = 0; i < energy.length; i++) {
-        pixels.data[4 * i] = 134;
-        pixels.data[4 * i + 1] = 246;
-        pixels.data[4 * i + 2] = 255;
-        pixels.data[4 * i + 3] = (energy[i] - 3) * 14;
+      // Un flou doux (1 4 6 4 1), raccordé d'un bord à l'autre : il arrondit les bords et fond les rayons isolés.
+      const gain = fine * fine / 256;
+      for (let j = 0; j < ch; j++) for (let i = 0, k = j * cw; i < cw; i++) {
+        const inner = i > 1 && i < cw - 2, n = k + i;
+        soft[n] = inner ? energy[n - 2] + energy[n + 2] + 4 * (energy[n - 1] + energy[n + 1]) + 6 * energy[n]
+          : energy[k + (i + cw - 2) % cw] + energy[k + (i + 2) % cw] + 4 * (energy[k + (i + cw - 1) % cw] + energy[k + (i + 1) % cw]) + 6 * energy[n];
+      }
+      const data = pixels.data;
+      for (let j = 0; j < ch; j++) {
+        const a2 = ((j + ch - 2) % ch) * cw, a1 = ((j + ch - 1) % ch) * cw, o = j * cw, b1 = ((j + 1) % ch) * cw, b2 = ((j + 2) % ch) * cw;
+        for (let i = 0; i < cw; i++) {
+          const k = 4 * (o + i), e = (soft[a2 + i] + soft[b2 + i] + 4 * (soft[a1 + i] + soft[b1 + i]) + 6 * soft[o + i]) * gain - 3.6;
+          data[k] = 134;
+          data[k + 1] = 246;
+          data[k + 2] = 255;
+          data[k + 3] = e > 0 ? 30 * e * e / (e + 1.5) * reach[j] : 0;
+        }
       }
       caustic.getContext("2d").putImageData(pixels, 0, 0);
+      tiling = c.createPattern(caustic, "repeat");
     }
     const z = s.zone;
     c.save();
@@ -352,8 +405,14 @@
     const h = Math.min(145, z.bottom - z.y);
     c.translate(z.x1 - 72, z.y);
     c.transform(1, 0, 0.34, 1, 0, 0);
-    const [seen1, seen2] = seenOf(c, 80);
-    for (let x = 0; x < z.x2 - z.x1 + 72; x += 328) if (x + 328 > seen1 && x < seen2) c.drawImage(caustic, x, 0, 328, h);
+    // Un motif répété : pas de couture entre deux carreaux.
+    const [seen1, seen2] = seenOf(c, 80), from = Math.max(0, seen1 - z.x1), to = Math.min(z.x2 - z.x1 + 72, seen2 - z.x1 + 72);
+    if (to > from) {
+      c.scale(328 / cw, h / ch);
+      c.imageSmoothingQuality = "high";
+      c.fillStyle = tiling;
+      c.fillRect(from * cw / 328, 0, (to - from) * cw / 328, ch);
+    }
     c.restore();
   }
 
@@ -410,7 +469,7 @@
       c.globalAlpha = flash * (1 - 0.69 * d);
       c.fillStyle = "#e6ffff";
       c.beginPath();
-      c.ellipse(x, y, 1 + flash * (4 + 3 * Math.sin(k)), 0.32 + flash * 0.51, slope * (1 - d), 0, TAU);
+      c.ellipse(x, y, 1 + flash * (4 + 3 * Math.sin(k)), 0.5 + flash * 0.4, slope * (1 - d), 0, TAU);
       c.fill();
     }
     c.globalAlpha = 1;
