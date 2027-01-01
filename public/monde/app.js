@@ -2692,6 +2692,7 @@
     Traces?.top(ctx, world.mapId, world.me, now);
     doorHint(now);
     // Noms et bulles toujours lisibles, au-dessus du décor.
+    Compagnon?.names(ctx, list, now);
     for (const person of list) {
       const body = person.body;
       const x = body.prevX + (body.x - body.prevX) * alpha + person.offsetX;

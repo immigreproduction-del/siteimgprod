@@ -136,17 +136,13 @@
     }
   }
 
-  // Son nom, en petit, sous ses pattes : il ne se mêle pas aux pseudos.
-  function nameTag(ctx, person, pet) {
-    const name = choiceOf(person)?.n;
-    if (!name || (!person.isMe && (window.WorldArt.noNames?.() || game.muted?.(person.id)))) return;
-    ctx.save();
-    ctx.globalAlpha = pet.alpha * 0.94;
-    ctx.font = `700 9.5px ${window.WorldArt.FONT}`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(30, 18, 42, .85)"; ctx.fillStyle = "#ffe9c2";
-    ctx.strokeText(name, pet.x, pet.y + 9); ctx.fillText(name, pet.x, pet.y + 9);
-    ctx.restore();
+  // Leurs noms, au-dessus de la tête, dessinés comme les pseudos et en même temps qu'eux (app.js) : rien ne passe devant.
+  function names(ctx, people, now) {
+    for (const person of people) {
+      const pet = pets.get(person), name = choiceOf(person)?.n;
+      if (!name || !pet || pet.drawnAt !== now || (!person.isMe && (window.WorldArt.noNames?.() || game.muted?.(person.id)))) continue;
+      window.WorldArt.petName(ctx, name, pet.x, pet.y - pet.top, pet.alpha);
+    }
   }
 
   // Derrière les persos ; en 2,5D, app.js les donne un par un, à leur rang (rank).
@@ -167,7 +163,10 @@
       const t = now / 1000 + (pet.seen % 1000) / 200;
       draw(ctx, kind, { t, run: pet.run, phase: pet.phase, sit: pet.still > 1.2 && !pet.party, sleep: pet.sleep, blink: t % 3.7 < 0.13 || glad && joy > 0.1, air: pet.air, sway: pet.sway, heureux: glad && !(pet.sleep > 0.5) }, choiceOf(person)?.l);
       ctx.restore();
-      nameTag(ctx, person, pet);
+      // Le nom suit la tête en douceur quand il s'assoit ou se couche.
+      const top = Dessin.haut(kind, { sit: pet.still > 1.2 && !pet.party, sleep: pet.sleep }, choiceOf(person)?.l) * pet.size + hop * pet.size;
+      pet.top = pet.top && pet.drawnAt ? pet.top + (top - pet.top) * 0.18 : top;
+      pet.drawnAt = now;
       if (glad) for (let i = 0; i < 3; i += 1) {
         const u = joy / 1.6 - i * 0.14;
         if (u <= 0 || u >= 0.8) continue;
@@ -221,7 +220,7 @@
       const c = thumb(button);
       redraw.push(() => {
         c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 108, 108);
-        if (kind) { c.translate(54, 101); c.scale(2.15, 2.15); draw(c, kind, { t: 0.4, sit: true }, own(kind).l); }
+        if (kind) { const z = Math.min(2.15, 95 / Dessin.haut(kind, { sit: true }, own(kind).l)); c.translate(54, 101); c.scale(z, z); draw(c, kind, { t: 0.4, sit: true }, own(kind).l); }
         else { c.lineWidth = 7; c.lineCap = "round"; c.strokeStyle = "rgba(255, 255, 255, .35)"; c.beginPath(); c.arc(54, 54, 26, 0, TAU); c.moveTo(36, 72); c.lineTo(72, 36); c.stroke(); }
         button.setAttribute("aria-pressed", String(kind === mine));
       });
@@ -247,7 +246,7 @@
           if (look === "robe") { const r = value ? item : nature; button.style.background = `linear-gradient(135deg, ${r.body} 0 50%, ${r.belly} 50% 74%, ${r.mark} 74%)`; }
           if (look === "yeux") button.style.background = item.c2 ? `linear-gradient(90deg, ${item.c} 50%, ${item.c2} 50%)` : item.c || nature.yeux;
           if (look === "teinte") button.style.background = item.c;
-          if (c) { const tried = l.slice(); tried[index] = value; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 108, 108); c.translate(50, nature.oiseau ? 104 : nature.oreille === "lapin" ? 119 : 113); c.scale(2.5, 2.5); draw(c, mine, { t: 0.4, sit: true }, tried); }
+          if (c) { const tried = l.slice(); tried[index] = value; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 108, 108); const z = Math.min(2.5, 98 / Dessin.haut(mine, { sit: true }, tried)); c.translate(50, 104); c.scale(z, z); draw(c, mine, { t: 0.4, sit: true }, tried); }
         });
         button.addEventListener("click", () => { const l = own().l.slice(); l[index] = value; dress({ l }); gladAt = performance.now(); refresh(); });
         list.append(button);
@@ -293,5 +292,5 @@
     requestAnimationFrame(play);
   }
 
-  window.WorldCompagnon = { NAME, LIST, build: (config) => { game = config; }, choose, receive, tell, tick, back, rank, at, stroke, draw, picker, dress, mine: () => mine };
+  window.WorldCompagnon = { names, NAME, LIST, build: (config) => { game = config; }, choose, receive, tell, tick, back, rank, at, stroke, draw, picker, dress, mine: () => mine };
 })();

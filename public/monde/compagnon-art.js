@@ -23,14 +23,14 @@
 
   const LIST = [
     { label: "Aucun compagnon", short: "Aucun" },
-    { label: "Chaton", short: "Chaton", body: "#f0a050", belly: "#fff2de", mark: "#c4682a", oreille: "chat", queue: "chat", motif: 2, yeux: "#5fae4a", noms: ["Caramel", "Moka", "Biscotte"] },
+    { label: "Chaton", short: "Chaton", bebe: true, body: "#f0a050", belly: "#fff2de", mark: "#c4682a", oreille: "chat", queue: "chat", motif: 2, yeux: "#5fae4a", noms: ["Caramel", "Moka", "Biscotte"] },
     { label: "Chiot", short: "Chiot", body: "#d29a64", belly: "#fff4e4", mark: "#7c4a2c", oreille: "chien", queue: "chien", motif: 3, yeux: "#6b4024", noms: ["Filou", "Kebab", "Pépite"] },
     { label: "Renardeau", short: "Renard", body: "#ec7231", belly: "#fff6ea", mark: "#43263a", oreille: "renard", queue: "touffe", motif: 0, joues: true, gants: "#43263a", yeux: "#c98420", noms: ["Roux", "Malin", "Braise"] },
     { label: "Lapin", short: "Lapin", body: "#ece6f2", belly: "#ffffff", mark: "#b9a9cf", oreille: "lapin", queue: "pompon", motif: 1, hop: true, yeux: "#a0507a", noms: ["Flocon", "Câlin", "Radis"] },
     { label: "Poussin", short: "Poussin", oiseau: "poussin", body: "#ffd648", belly: "#fff3b8", mark: "#e0992a", bec: "#ff9636", hop: true, motif: 1, yeux: "#3a2440", noms: ["Piou", "Citron", "Maïs"] },
     { label: "Petit loup", short: "Loup", body: "#8493b0", belly: "#f1f4fa", mark: "#4f5b78", oreille: "loup", queue: "touffe", motif: 0, joues: true, yeux: "#e0a52c", noms: ["Lune", "Brume", "Croc"] },
-    { label: "Chat noir", short: "Chat noir", body: "#3d3752", belly: "#5a5276", mark: "#252034", oreille: "chat", queue: "chat", motif: 1, yeux: "#ffd83d", noms: ["Minuit", "Réglisse", "Ombre"] },
-    { label: "Panda roux", short: "Panda roux", body: "#cf5a2e", belly: "#3c2030", mark: "#7d2c1c", oreille: "panda", queue: "anneaux", motif: 0, joues: true, museau: "#fff4e6", gants: "#3c2030", yeux: "#4a2a1c", noms: ["Bambou", "Cannelle", "Paprika"] },
+    { label: "Chat", short: "Chat", adulte: true, body: "#3d3752", belly: "#5a5276", mark: "#252034", oreille: "chat", queue: "chat", motif: 1, yeux: "#ffd83d", noms: ["Minuit", "Réglisse", "Ombre"] },
+    { label: "Panda", short: "Panda", body: "#cf5a2e", belly: "#3c2030", mark: "#7d2c1c", oreille: "panda", queue: "anneaux", motif: 0, joues: true, museau: "#fff4e6", gants: "#3c2030", yeux: "#4a2a1c", noms: ["Bambou", "Cannelle", "Paprika"] },
     { label: "Pingouin", short: "Pingouin", oiseau: "pingouin", body: "#3f4f78", belly: "#ffffff", mark: "#2a3556", bec: "#ffab3a", motif: 1, yeux: "#2a1a34", noms: ["Glaçon", "Pingu", "Iceberg"] },
     { label: "Dragonneau", short: "Dragon", body: "#58b98a", belly: "#fdf0b8", mark: "#2f7f68", oreille: "cornes", queue: "dragon", motif: 1, yeux: "#e8792a", noms: ["Étincelle", "Jade", "Cendre"] },
   ];
@@ -129,8 +129,9 @@
     const g = ctx.createLinearGradient(0, y - ry, 0, y + ry);
     g.addColorStop(0.1, mix(c, INK, 0.72)); g.addColorStop(0.62, c); g.addColorStop(1, mix(c, "#ffffff", 0.5));
     ctx.fillStyle = g; ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
-    tache(ctx, x + 0.15, y - 0.1, rx * 0.5, ry * 0.62, "#1c0f26");
+    tache(ctx, x + 0.15, y - 0.1, rx * (st.adulte ? 0.24 : 0.5), ry * (st.adulte ? 0.76 : 0.62), "#1c0f26");
     ctx.restore();
+    if (st.adulte) { ctx.beginPath(); ctx.moveTo(x - rx - 0.3, y - ry * 0.2); ctx.quadraticCurveTo(x, y - ry * 1.5, x + rx + 0.3, y - ry * 0.2); ctx.lineWidth = 1.3; ctx.strokeStyle = INK; ctx.stroke(); }
     tache(ctx, x - rx * 0.32, y - ry * 0.42, rx * 0.4, rx * 0.44, "#ffffff");
     tache(ctx, x + rx * 0.36, y + ry * 0.42, rx * 0.2, rx * 0.2, "rgba(255, 255, 255, .85)");
   }
@@ -215,6 +216,7 @@
       if (r.oreille === "chat" || r.oreille === "lapin") { ctx.lineWidth = 0.7; ctx.strokeStyle = mix(r.body, r.body < "#7" ? "#ffffff" : INK, 0.45); ctx.beginPath(); for (const [a, b] of [[4.6, 3.8], [6, 6.4]]) { ctx.moveTo(-3.4, a); ctx.quadraticCurveTo(-7, a - 0.5, -11, b); } ctx.moveTo(9, 5); ctx.lineTo(13, 4.4); ctx.moveTo(8.8, 6.2); ctx.lineTo(12.6, 6.8); ctx.stroke(); }
     }
     if (chien) tombante(ctx, r, st, false);
+    if (r.bebe && acc < 7) for (const [x, a, h] of [[-1, -0.5, 3.4], [2.4, 0.5, 3.2], [0.7, 0, 4.6]]) { ctx.save(); ctx.translate(x, -8.6); ctx.rotate(a); bout(ctx, P(`M-1.7 1.4Q-1-1.6 .3-${h}Q1.5-1.4 1.7 1.4Z`), r.body); ctx.restore(); }
     surTete(ctx, acc, teinte, st, 0, -9.2);
   }
 
@@ -300,7 +302,7 @@
       large = r.queue === "touffe" ? (u) => 1.5 + 4.3 * Math.sin(Math.PI * clamp(u * 0.86 + 0.06)) ** 0.9 : (u) => 2 + 2.7 * Math.sin(Math.PI * clamp(u * 0.8 + 0.12));
     } else if (r.queue === "chien") { pts = tige(x + 0.4, y, (dort ? 2.9 : 3.9) + b, 1.1, 10.5, 6); large = (u) => 2.3 - 0.9 * u; }
     else if (r.queue === "dragon") { pts = dort ? tige(x + 1, y, 3.2, 1.6 + b, 16, 8) : tige(x + 1, y + 1.4, 2.75 + b * 0.6, 1.5 + b, 18, 8); large = (u) => 3.4 - 2.3 * u; }
-    else { pts = dort ? tige(x, y + 1, 3.2, 1.9 + b, 18, 9) : tige(x + 0.4, y, (pose === "assis" ? 3 : 3.5) + b * 0.7, (pose === "assis" ? 1.5 : 1.7) + b * 1.6, 20, 9); large = (u) => 2.1 - 0.35 * u; }
+    else { pts = dort ? tige(x, y + 1, 3.2, 1.9 + b, r.bebe ? 11 : 18, 9) : tige(x + 0.4, y, (pose === "assis" ? 3 : 3.5) + b * 0.7, (pose === "assis" ? 1.5 : r.adulte ? 2.5 : 1.7) + b * 1.6, r.bebe ? 11.5 : r.adulte ? 26 : 20, 9); large = (u) => (r.bebe ? 2.7 - 1.5 * u : 2.1 - 0.35 * u); }
     const p = ruban(pts, large);
     if (r.queue === "dragon") { const [ax, ay] = pts[pts.length - 2], [bx, by] = pts[pts.length - 1]; ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.atan2(by - ay, bx - ax)); bout(ctx, P("M-1.6 0L.2-3.6Q4.6-2.6 7 0Q4.6 2.6.2 3.6Z"), poil(ctx, r.mark, -4, 4)); ctx.restore(); }
     bout(ctx, p, poil(ctx, r.body, Math.min(...pts.map((q) => q[1])) - 4, y + 4));
@@ -331,13 +333,26 @@
     ctx.restore();
   }
 
+  const gabarit = (r, dort) => (r.bebe ? [0.76, 0.7, 0.96] : r.adulte ? [1.06, dort ? 1 : 1.2, 0.94] : [1, 1, 1]);
+  // Le haut de la tête (oreilles, couronne ou bonnet compris), au-dessus des pattes : le nom se pose là.
+  const OREILLE = { chat: 16.5, renard: 19, loup: 17.5, panda: 14.5, lapin: 25, chien: 10.5, cornes: 17 };
+  function haut(kind, st, l = VIDE) {
+    const r = robeDe(kind, l), acc = l[3], dort = st.sleep > 0.5;
+    if (r.oiseau) return (r.oiseau === "pingouin" ? 31 : 33) + (acc === 8 ? 10 : acc === 7 ? 6 : 0);
+    const [, sy, tete] = gabarit(r, dort), cou = dort ? (r.bebe ? 11.8 : 8.6) : st.sit ? 25.6 : 21.4;
+    return cou * sy + Math.max(dort && r.oreille === "lapin" ? 14 : OREILLE[r.oreille], acc === 8 ? 21 : acc === 7 ? 17.5 : 0) * tete;
+  }
+
   function bete(ctx, r, st, acc, teinte) {
     const { t, run, phase } = st, dort = st.sleep > 0.5, pose = dort ? "couche" : st.sit ? "assis" : "debout";
     const pas = Math.sin(phase), bond = dort ? 0 : Math.abs(pas) * 1.9 * run, souffle = 1 + Math.sin(t * (dort ? 1.7 : 2.8)) * (dort ? 0.035 : 0.014);
     const dragon = r.oreille === "cornes";
-    const [hx, hy] = dort ? [8, -8.6] : pose === "assis" ? [2.6, -25.6] : [8.2, -21.4 - bond * 0.7];
+    // Le chaton : un tout petit corps, une grosse tête. Le chat : élancé, haut sur pattes, la tête fine.
+    const [sx, sy, st0] = gabarit(r, dort);
+    const [hx, hy] = dort ? [8, r.bebe ? -11.8 : -8.6] : pose === "assis" ? [2.6, -25.6] : [8.2, -21.4 - bond * 0.7];
     for (passe = 0; passe < 2; passe += 1) {
       ctx.save();
+      ctx.scale(sx, sy);
       const corps = pose === "couche" ? COUCHE : pose === "assis" ? ASSIS : CORPS;
       const dessus = () => {
         dedans(ctx, corps, () => {
@@ -374,6 +389,7 @@
       auCou(ctx, acc, teinte, st, hx - (dort ? 2.6 : pose === "assis" ? 0.2 : 1), hy + (dort ? 5.6 : 8.4), dort ? 6.6 : 6.2);
       ctx.save(); ctx.translate(hx, hy);
       ctx.rotate(dort ? 0.2 : st.heureux ? Math.sin(t * 9) * 0.07 : pose === "assis" ? Math.sin(t * 0.8) * 0.05 + (Math.sin(t * 0.23) > 0.86 ? 0.2 : 0) : pas * 0.035 * run);
+      ctx.scale(st0 / sx, st0 / sy);
       tete(ctx, r, st, acc, teinte);
       ctx.restore();
       ctx.restore();
@@ -425,12 +441,12 @@
   function draw(ctx, kind, st, l = VIDE) {
     if (!LIST[kind]?.body) return;
     const r = robeDe(kind, l);
-    st = { run: 0, phase: 0, sleep: 0, sway: 0, t: 0, ...st };
+    st = { run: 0, phase: 0, sleep: 0, sway: 0, t: 0, adulte: r.adulte, ...st };
     ctx.save();
     ctx.lineJoin = ctx.lineCap = "round";
     (r.oiseau ? oiseau : bete)(ctx, r, st, l[3], TEINTES[l[4]].c);
     ctx.restore();
   }
 
-  window.WorldCompagnonArt = { LIST, ROBES, MOTIFS, YEUX, ACCESSOIRES, TEINTES, TAILLES, CHOIX, propre, draw, robeDe };
+  window.WorldCompagnonArt = { LIST, ROBES, MOTIFS, YEUX, ACCESSOIRES, TEINTES, TAILLES, CHOIX, propre, draw, haut, robeDe };
 })();
