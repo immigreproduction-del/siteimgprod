@@ -59,6 +59,12 @@ export function summarizeVoteWar(rows, viewerId = "", year = VOTE_WAR.year) {
     const top = [...among].sort((a, b) => b[key] - a[key] || b.votes - a.votes)[0];
     return top && top[key] >= minimum ? { ...face(top), value: top[key] } : null;
   };
+  // Le champion d'un camp est de préférence un vrai supporter, sauf s'il a voté deux fois moins pour lui que le premier.
+  const champion = (camp, rival) => {
+    const top = best(camp, 1);
+    const fan = best(camp, 1, ranking.filter((person) => person[camp] > person[rival]));
+    return fan && fan.value * 2 >= top.value ? fan : top;
+  };
   const face = ({ name, avatar }) => ({ name, avatar });
   const record = timeline.reduce((top, entry) => (!top || entry[1] + entry[2] > top[1] + top[2] ? entry : top), null);
   const me = ranking.find((person) => person.id === viewerId);
@@ -73,11 +79,7 @@ export function summarizeVoteWar(rows, viewerId = "", year = VOTE_WAR.year) {
     voters: ranking.length,
     oneVote,
     top: ranking.slice(0, 10).map((person) => ({ ...face(person), rank: person.rank, votes: person.votes, keur: person.keur, ouin: person.ouin })),
-    // Le champion d'un camp est d'abord quelqu'un qui le soutient plus souvent que l'autre.
-    champions: {
-      keur: best("keur", 1, ranking.filter((person) => person.keur > person.ouin)) || best("keur", 1),
-      ouin: best("ouin", 1, ranking.filter((person) => person.ouin > person.keur)) || best("ouin", 1),
-    },
+    champions: { keur: champion("keur", "ouin"), ouin: champion("ouin", "keur") },
     streak: best("streak", 3),
     switcher: best("switches", 3),
     record: record ? { day: record[0], keur: record[1], ouin: record[2] } : null,

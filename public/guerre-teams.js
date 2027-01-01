@@ -1,7 +1,8 @@
 /* « La guerre des teams » : le film de fin d'année, keur keur contre ouin ouin.
    Données : /api/community?view=vote-war (functions/api/_vote-war.js). Tout ce qui s'affiche vient des vrais votes :
    la ligne de front entre les deux camps avance au fil des jours gagnés, et chaque bulletin qui vole est un vote.
-   Le film a une seule horloge : maintenir le doigt la fige (images, sons et animations), toucher passe à la scène suivante.
+   La musique est « Balance Ton Keur » (Immigré Production), et le film est monté sur elle : chaque scène dure un nombre
+   entier de temps, et le gagnant tombe quand la basse revient. Maintenir le doigt fige tout, toucher passe à la suite.
    Ouverture : carte de l'accueil, ?guerre=1, ou window.ImmigreGuerre.open(). Le serveur décide qui y a droit. */
 (() => {
   "use strict";
@@ -10,6 +11,9 @@
   const OUIN = "/assets/daily-vote/ouin-ouin.jpg";
   const MUTE_KEY = "immigre-guerre-muet";
   const NAMES = { keur: "Keur keur", ouin: "Ouin ouin" };
+  // L'extrait commence pile sur un temps. 115 battements par minute : une scène de 8 temps dure 4,2 secondes.
+  const SONG = "/assets/guerre/balance-ton-keur-extrait.mp3?v=1";
+  const BEAT = 60 / 115;
   const PINK = "#c9117f";
   const YELLOW = "#ffe500";
   const INK = "#120a10";
@@ -25,7 +29,6 @@
   const other = (camp) => (camp === "keur" ? "ouin" : "keur");
   const dateOf = (day) => new Date(`${day}T12:00:00Z`);
   const dayLabel = (day) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).format(dateOf(day));
-  const monthLabel = (day) => new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" }).format(dateOf(day));
   const ICONS = {
     on: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6m2.5-8.5a8 8 0 0 1 0 11"/></svg>',
     off: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m16.5 9.5 5 5m0-5-5 5"/></svg>',
@@ -39,155 +42,53 @@
     image.src = src;
   });
 
-  // ---------- Son : tout est joué en direct, aucun fichier à télécharger ----------
+  // ---------- Musique : un seul morceau, et c'est lui qui donne l'heure au film ----------
   function createScore() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     let muted = false;
     try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch {}
-    let ctx = null;
-    let master = null;
-    let noise = null;
-    let pattern = "";
-    let step = 0;
-    let nextStep = 0;
-    const STEP = 60 / 126 / 4;
-    const level = () => (muted ? 0 : .62);
-
-    function start() {
-      if (ctx || !Audio) return;
-      ctx = new Audio();
-      const glue = ctx.createDynamicsCompressor();
-      glue.threshold.value = -16;
-      glue.ratio.value = 5;
-      master = ctx.createGain();
-      master.gain.value = level();
-      master.connect(glue).connect(ctx.destination);
-      noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-      const samples = noise.getChannelData(0);
-      for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
-      ctx.resume?.();
-    }
-    const envelope = (at, peak, length, attack = .004) => {
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(.0001, at);
-      gain.gain.exponentialRampToValueAtTime(peak, at + attack);
-      gain.gain.exponentialRampToValueAtTime(.0001, at + length);
-      gain.connect(master);
-      return gain;
-    };
-    const tone = (type, at, from, to, length, peak, attack) => {
-      const wave = ctx.createOscillator();
-      wave.type = type;
-      wave.frequency.setValueAtTime(from, at);
-      if (to !== from) wave.frequency.exponentialRampToValueAtTime(to, at + length * .8);
-      wave.connect(envelope(at, peak, length, attack));
-      wave.start(at);
-      wave.stop(at + length + .05);
-      return wave;
-    };
-    const hiss = (at, length, peak, type, from, to = from, attack) => {
-      const source = ctx.createBufferSource();
-      source.buffer = noise;
-      source.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = type;
-      filter.frequency.setValueAtTime(from, at);
-      if (to !== from) filter.frequency.exponentialRampToValueAtTime(to, at + length);
-      source.connect(filter).connect(envelope(at, peak, length, attack));
-      source.start(at, Math.random());
-      source.stop(at + length + .05);
-    };
-    // Cuivre : deux scies légèrement désaccordées derrière un filtre qui s'ouvre.
-    const brass = (at, note, length, peak = .16, wah = false) => {
-      const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.Q.value = wah ? 7 : 2;
-      filter.frequency.setValueAtTime(wah ? 420 : 700, at);
-      filter.frequency.linearRampToValueAtTime(wah ? 1700 : 2600, at + Math.min(.12, length * .4));
-      filter.frequency.linearRampToValueAtTime(wah ? 380 : 1200, at + length);
-      filter.connect(envelope(at, peak, length, .02));
-      for (const detune of [-7, 7]) {
-        const wave = ctx.createOscillator();
-        wave.type = "sawtooth";
-        wave.detune.value = detune;
-        wave.frequency.setValueAtTime(note, at);
-        if (wah) wave.frequency.linearRampToValueAtTime(note * .955, at + length);
-        wave.connect(filter);
-        wave.start(at);
-        wave.stop(at + length + .05);
-      }
-    };
-    const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-    const kick = (at, peak = .9) => tone("sine", at, 150, 42, .28, peak);
-    const clap = (at, peak = .32) => hiss(at, .17, peak, "bandpass", 1700);
-    const hat = (at, peak = .09) => hiss(at, .045, peak, "highpass", 7500);
-    const tom = (at, note, peak = .5) => tone("sine", at, note * 1.7, note, .3, peak);
-    const bass = (at, midi, length, peak = .22) => tone("triangle", at, hz(midi), hz(midi), length, peak, .008);
-
-    const LINES = {
-      heart: (at, i) => { if (i % 16 === 0) kick(at, .8); if (i % 16 === 3) kick(at, .5); },
-      march: (at, i) => {
-        if (i % 8 === 0) kick(at, .7);
-        if (i % 8 === 4) clap(at, .2);
-        if (i % 2 === 0) hat(at, .05);
-        if (i % 4 === 0) bass(at, [33, 33, 36, 31][Math.floor(i / 16) % 4], .2);
-      },
-      fight: (at, i) => {
-        if (i % 4 === 0) kick(at);
-        if (i % 8 === 4) clap(at);
-        hat(at, i % 4 === 2 ? .12 : .05);
-        const root = [33, 29, 31, 28][Math.floor(i / 16) % 4];
-        if (i % 2 === 0) bass(at, root + (i % 8 === 6 ? 12 : 0), .17, .26);
-        if (i % 16 === 0) brass(at, hz(root + 24), .5, .1);
-        if (i % 32 > 27) tom(at, 190 - (i % 4) * 28, .4);
-      },
-      groove: (at, i) => {
-        if ([0, 7, 10].includes(i % 16)) kick(at, .75);
-        if (i % 8 === 4) clap(at, .24);
-        if (i % 2 === 0) hat(at, .06);
-        const root = [36, 33, 29, 31][Math.floor(i / 16) % 4];
-        if ([0, 3, 6, 11].includes(i % 16)) bass(at, root, .2, .26);
-        if (i % 16 === 2) for (const note of [0, 7, 15]) tone("square", at, hz(root + 24 + note), hz(root + 24 + note), .12, .025);
-      },
-      roll: (at, i) => { clap(at, .05 + (i % 32) * .006); if (i % 4 === 0) kick(at, .35 + (i % 32) * .015); },
-      victory: (at, i) => {
-        if (i % 4 === 0) kick(at);
-        if (i % 8 === 4) clap(at, .36);
-        hat(at, .07);
-        const root = [36, 41, 43, 36][Math.floor(i / 16) % 4];
-        if (i % 2 === 0) bass(at, root, .17, .26);
-        if (i % 16 === 0) for (const note of [0, 4, 7]) brass(at, hz(root + 24 + note), .9, .07);
-        if ([6, 10, 12].includes(i % 16)) brass(at, hz(root + 36), .2, .08);
-      },
-    };
-    const HITS = {
-      hit: (at) => { tone("sine", at, 190, 30, 1.1, 1); hiss(at, .5, .5, "lowpass", 2600, 120); hiss(at, 1.4, .12, "highpass", 3000); },
-      stamp: (at) => { tone("sine", at, 130, 48, .25, .8); hiss(at, .09, .4, "lowpass", 2200); },
-      whoosh: (at) => hiss(at, .5, .26, "bandpass", 300, 3400, .3),
-      riser: (at) => { hiss(at, 2.2, .3, "bandpass", 260, 6000, 1.9); tone("sawtooth", at, 70, 420, 2.2, .07, 1.9); },
-      tear: (at) => { hiss(at, .55, .45, "highpass", 900, 5200); },
-      wah: (at) => [58, 57, 56, 55].forEach((note, i) => brass(at + i * .36, hz(note), i === 3 ? 1.1 : .32, .2, true)),
-      fanfare: (at) => [[0, 60], [.14, 60], [.28, 60], [.42, 67], [.84, 64], [1.05, 67]].forEach(([delay, note]) => [0, 4, 7].forEach((third) => brass(at + delay, hz(note + third), delay > 1 ? 1 : .3, .1))),
-      flap: (at) => hiss(at, .03, .22, "bandpass", 2400),
-    };
+    const ctx = Audio ? new Audio() : null;
+    const volume = ctx?.createGain();
+    if (ctx) { volume.gain.value = muted ? 0 : .9; volume.connect(ctx.destination); }
+    let song = null;
+    let source = null;
+    let origin = 0;
+    const halt = () => { try { source?.stop(); } catch {} source?.disconnect(); source = null; };
     return {
-      start,
+      async load() {
+        if (!ctx || song) return;
+        const response = await fetch(SONG);
+        if (!response.ok) return;
+        const bytes = await response.arrayBuffer();
+        // L'ancienne forme à deux fonctions : les vieux iPhone ne connaissent qu'elle.
+        song = await new Promise((resolve, reject) => ctx.decodeAudioData(bytes, resolve, reject));
+      },
+      // À appeler dans le geste de l'utilisateur : iOS n'autorise le son qu'à ce moment-là.
+      unlock() { return ctx ? Promise.race([ctx.resume(), new Promise((done) => setTimeout(done, 400))]).catch(() => {}) : Promise.resolve(); },
+      seek(time) {
+        halt();
+        if (!song || ctx.state !== "running" || time >= song.duration) return;
+        source = ctx.createBufferSource();
+        source.buffer = song;
+        source.connect(volume);
+        const begin = ctx.currentTime + .01;
+        source.start(begin, Math.max(0, time));
+        origin = begin - time;
+      },
+      // L'instant entendu en ce moment, ou null sans musique (le film avance alors avec sa propre horloge).
+      time: () => (source && ctx.state === "running" ? ctx.currentTime - origin - Math.min(.25, ctx.outputLatency || ctx.baseLatency || 0) : null),
       get muted() { return muted; },
       mute(value) {
         muted = value;
         try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch {}
-        if (ctx) master.gain.setTargetAtTime(level(), ctx.currentTime, .05);
-      },
-      play(next) { if (next !== pattern) { pattern = next || ""; step = 0; nextStep = 0; } },
-      hit(name) { if (ctx && ctx.state === "running") HITS[name]?.(ctx.currentTime + .005); },
-      // Appelé à chaque image : on programme un dixième de seconde d'avance, le rythme ne dépend pas de la fluidité.
-      pump() {
-        if (!ctx || ctx.state !== "running" || !LINES[pattern]) return;
-        if (nextStep < ctx.currentTime) nextStep = ctx.currentTime + .03;
-        while (nextStep < ctx.currentTime + .12) { LINES[pattern](nextStep, step); step += 1; nextStep += STEP; }
+        volume?.gain.setTargetAtTime(muted ? 0 : .9, ctx.currentTime, .05);
       },
       pause(value) { if (ctx) (value ? ctx.suspend() : ctx.resume()).catch?.(() => {}); },
-      stop() { if (!ctx) return; const closing = ctx; master.gain.setTargetAtTime(0, ctx.currentTime, .08); ctx = null; setTimeout(() => closing.close().catch(() => {}), 450); },
+      stop() {
+        if (!ctx) return;
+        volume.gain.setTargetAtTime(0, ctx.currentTime, .09);
+        setTimeout(() => { halt(); ctx.close?.().catch?.(() => {}); }, 420);
+      },
     };
   }
 
@@ -204,6 +105,8 @@
     let target = .5;
     let speed = 0;
     let painted = "";
+    let kick = 0;
+    let wave = 0;
 
     function poster(camp) {
       const art = document.createElement("canvas");
@@ -243,7 +146,7 @@
       for (let i = POINTS; i >= 0; i -= 1) {
         const [jag, paper] = rip[i];
         const along = i / POINTS;
-        pen.lineTo(along * width, y + lean * (1 - along * 2) + jag * 17 + thickness * (.35 + paper) + offset);
+        pen.lineTo(along * width, y + lean * (1 - along * 2) + jag * (17 + kick * 26) + Math.sin(along * 9 + wave) * kick * 9 + thickness * (.35 + paper) + offset);
       }
       pen.closePath();
     }
@@ -253,13 +156,15 @@
       to(next, now = false) { target = next; if (now) { share = next; speed = 0; } },
       shove(force) { speed += force; },
       frontY: () => share * height,
-      draw(dt) {
+      draw(dt, beat = 0) {
+        kick = beat;
+        wave += dt * 7;
         // Un ressort : chaque jour gagné pousse la ligne, qui dépasse un peu puis revient.
         const slice = Math.min(dt, .034);
         speed += (target - share) * 70 * slice;
         speed *= Math.exp(-9 * slice);
         share += speed * slice;
-        const key = share.toFixed(4);
+        const key = `${share.toFixed(4)} ${kick.toFixed(2)}`;
         if (key === painted) return;
         painted = key;
         pen.setTransform(1, 0, 0, 1, 0, 0);
@@ -363,250 +268,181 @@
   const face = (camp, extra = "") => `<span class="gt-face gt-face-${camp} ${extra}"><img src="${camp === "keur" ? KEUR : OUIN}" alt="Team ${NAMES[camp].toLowerCase()}" draggable="false" /></span>`;
   const avatar = (person) => `<span class="gt-avatar"><b aria-hidden="true">${esc([...String(person.name || "?")][0].toUpperCase())}</b>${person.avatar ? `<img src="${esc(person.avatar)}" alt="" draggable="false" data-gt-avatar />` : ""}</span>`;
   const splitBar = ({ keur, ouin }) => `<span class="gt-split" role="img" aria-label="${keur} keur keur, ${ouin} ouin ouin"><i style="flex:${keur}"></i><u style="flex:${ouin}"></u></span>`;
-  const at = (seconds) => `style="--d:${Math.round(seconds * 1000)}ms"`;
+  // Tout se place en temps musicaux, pas en secondes.
+  const at = (beats) => `style="--d:${Math.round(beats * BEAT * 1000)}ms"`;
+  const letters = (text, from, gap = .1) => `<span class="gt-letters" aria-label="${esc(text)}">${[...text].map((char, i) => (char === " " ? " " : `<i class="gt-letter" aria-hidden="true" style="--d:${Math.round((from + i * gap) * BEAT * 1000)}ms;--n:${i}">${esc(char)}</i>`)).join("")}</span>`;
 
-  // Le film en deux actes : tout s'arrête au dernier moment où les deux camps étaient à égalité.
+  // Le dernier moment de l'année où les deux camps étaient à égalité : le film s'y arrête.
   function splitStory(days) {
     let keur = 0;
     let ouin = 0;
     let last = -1;
+    let score = 0;
     days.forEach(([, k, o], index) => {
       if (k > o) keur += 1;
       if (o > k) ouin += 1;
-      if (keur === ouin && index >= days.length * .2 && index <= days.length * .8) last = index;
+      if (keur === ouin && index >= days.length * .2 && index <= days.length * .8) { last = index; score = keur; }
     });
-    return last > 0 ? { index: last, tied: true } : { index: Math.floor(days.length * .45), tied: false };
+    return last > 0 ? { index: last, score } : { index: Math.floor(days.length * .45), score: 0 };
   }
 
-  // Une bataille : les jours défilent mois par mois, avec un arrêt à la fin de chacun (et sur la journée record).
-  function battle(data, from, to, pace) {
-    const parts = [];
-    let clock = .5;
-    let begin = from;
-    const score = { keur: 0, ouin: 0 };
-    for (let i = from; i <= to; i += 1) {
-      const [day, k, o] = data.days[i];
-      if (k > o) score.keur += 1;
-      if (o > k) score.ouin += 1;
-      const monthOver = i === to || data.days[i + 1][0].slice(0, 7) !== day.slice(0, 7);
-      const record = data.record?.day === day && data.record.keur + data.record.ouin >= 4;
-      if (!record && !(monthOver && i - begin >= 4)) continue;
-      const run = (i - begin + 1) * pace;
-      parts.push({ from: begin, to: i, start: clock, end: clock + run, record, month: monthLabel(day), day, ...score });
-      clock += run + (record ? 2 : 1.35);
-      begin = i + 1;
-      if (monthOver) { score.keur = 0; score.ouin = 0; }
-    }
-    return { parts, length: clock };
-  }
-
-  function buildScenes(data, { field, fx, score, quiet, shake }) {
-    const scenes = [];
-    const totals = (until) => {
-      const sum = { keur: 0, ouin: 0, votes: 0 };
-      for (let i = 0; i <= until; i += 1) {
-        const [, k, o] = data.days[i];
-        sum.votes += k + o;
-        if (k > o) sum.keur += 1;
-        if (o > k) sum.ouin += 1;
-      }
-      return sum;
-    };
-    const widest = Math.max(4, ...data.days.map((_, i) => { const sum = totals(i); return Math.abs(sum.keur - sum.ouin); }));
-    // Racine carrée : un jour d'avance se voit déjà, soixante jours d'avance ne sortent pas de l'écran.
-    const shareOf = (keur, ouin) => .5 + Math.sign(keur - ouin) * Math.sqrt(Math.abs(keur - ouin) / widest) * .33;
+  // Les scènes et leur durée, calées sur le morceau :
+  // 0-4 montée | 4-36 refrain | 36-52 la basse disparaît (suspense) | 52 la basse revient (le gagnant) | 80 fin.
+  function buildScenes(data, { field, fx, quiet, shake }) {
     const count = (node, value) => { if (node && node.textContent !== String(value)) node.textContent = value; };
     const story = splitStory(data.days);
-    const pivot = totals(story.index);
     const winner = data.winner === "tie" ? "" : data.winner;
     const winnerShare = winner === "keur" ? 1 : winner === "ouin" ? 0 : .5;
+    const hit = (force = 1, feel = "medium") => () => { shake(force); haptic(feel); };
+    const scenes = [];
 
-    // 1. Deux affiches, un choc.
     scenes.push({
-      key: "choc", length: 5.6, music: "",
-      html: `<div class="gt-black"></div>
-        <div class="gt-lines"><p class="gt-line gt-slam" ${at(.25)}>Chaque jour,</p><p class="gt-line gt-line-2 gt-slam" ${at(1.15)}>une seule<br />question.</p></div>
-        <div class="gt-duel">${face("keur", "gt-from-left")}${face("ouin", "gt-from-right")}</div>
-        <div class="gt-versus"><b class="gt-slam" ${at(3.1)}>Keur keur</b><i class="gt-slam" ${at(3.35)}>ou</i><b class="gt-slam" ${at(3.6)}>Ouin ouin</b></div>`,
+      key: "question", beats: 4,
+      html: `<div class="gt-black"></div><div class="gt-lines"><p class="gt-line">${letters("Chaque jour,", 0, .09)}</p><p class="gt-line gt-line-2">${letters("une seule", 1.5, .08)}<br />${letters("question.", 2.1, .08)}</p></div>`,
       enter() { field.to(.5, true); },
-      cues: [[.25, () => score.hit("stamp")], [1.15, () => score.hit("stamp")], [2.1, () => score.hit("whoosh")], [2.55, () => { score.hit("hit"); shake(); field.shove(2.4); haptic("heavy"); }], [3.1, () => score.hit("stamp")], [3.6, () => score.hit("stamp")]],
     });
-
-    // 2. L'année en trois chiffres.
-    const figures = [[data.days.length, "jours de guerre"], [data.votes.keur + data.votes.ouin, "votes"], [data.voters, "votants"]];
     scenes.push({
-      key: "chiffres", length: 6.3, music: "march",
-      html: `<div class="gt-black"></div>${figures.map(([value, label], i) => `<div class="gt-figure gt-figure-${i}" style="--d:${i * 2000}ms"><strong data-figure="${i}">0</strong><span>${label}</span></div>`).join("")}`,
-      tick(t, node) { figures.forEach(([value], i) => count(node.querySelector(`[data-figure="${i}"]`), Math.round(value * ease((t - i * 2 - .1) / 1.1)))); },
-      cues: figures.map((_, i) => [i * 2 + .05, () => { score.hit("hit"); shake(.6); haptic("medium"); }]),
+      key: "choc", beats: 4, pulse: 1,
+      html: `<div class="gt-flash"></div><div class="gt-duel">${face("keur", "gt-from-left")}${face("ouin", "gt-from-right")}</div>
+        <div class="gt-versus"><b class="gt-slam" ${at(1)}>Keur keur</b><i class="gt-slam" ${at(1.5)}>ou</i><b class="gt-slam" ${at(2)}>Ouin ouin</b></div>`,
+      enter() { field.to(.5); field.shove(3.2); },
+      cues: [[.05, hit(1.3, "heavy")], [.1, () => { fx.ballots(9, 9, field.frontY()); }], [1, hit(.3, "light")], [2, hit(.3, "light")]],
     });
 
-    // 3 et 6. Les batailles.
-    const hud = (start) => `<div class="gt-side gt-side-keur">${face("keur")}<strong data-score="keur">${start.keur}</strong><small>jours gagnés</small></div>
-      <div class="gt-side gt-side-ouin"><small>jours gagnés</small><strong data-score="ouin">${start.ouin}</strong>${face("ouin")}</div>
-      <p class="gt-date" data-date></p><div class="gt-stamp" data-stamp hidden></div>`;
-    const fight = (key, from, to, pace, music, ending) => {
-      const plan = battle(data, from, to, pace);
-      const before = from ? totals(from - 1) : { keur: 0, ouin: 0 };
+    const figures = [[data.days.length, "jours de guerre", "keur"], [data.votes.keur + data.votes.ouin, "votes", "ouin"], [data.voters, "votants", "teal"]];
+    scenes.push({
+      key: "chiffres", beats: 6, pulse: 1, wipe: "ouin",
+      html: figures.map(([value, label, tint], i) => `<div class="gt-figure gt-tint-${tint}" ${at(i * 2)}><strong data-figure="${i}">${value}</strong><span>${label}</span></div>`).join(""),
+      tick(beat, node) { figures.forEach(([value], i) => count(node.querySelector(`[data-figure="${i}"]`), Math.round(value * ease((beat - i * 2) / 1.1)))); },
+      cues: [[2, hit(.5)], [4, hit(.5)]],
+    });
+
+    // Les plus présents aux urnes : la liste monte, puis le podium pousse.
+    const podium = data.top.slice(0, 3);
+    const rest = data.top.slice(3, 8).reverse();
+    const turn = rest.length ? 3.75 : .5;
+    const order = podium.map((_, i) => podium.length - 1 - i);
+    const { champions } = data;
+    const pair = Boolean(champions.keur && champions.ouin);
+    scenes.push({
+      key: "podium", beats: pair ? 10 : 14, pulse: .6, wipe: "paper",
+      html: `<div class="gt-paper"></div><h2 class="gt-heading gt-rise" ${at(.1)}>Ils ont voté<br />plus que tout le monde</h2>
+        ${rest.length ? `<ol class="gt-list" style="--out:${Math.round(turn * BEAT * 1000)}ms">${rest.map((person, i) => `<li ${at(.5 + i * .5)}><em>${person.rank}</em>${avatar(person)}<span><b>${esc(person.name)}</b>${splitBar(person)}</span><strong>${person.votes}</strong></li>`).reverse().join("")}</ol>` : ""}
+        <div class="gt-podium">${podium.map((person, i) => `<div class="gt-step gt-step-${i + 1}" ${at(turn + .1 + order.indexOf(i) * .75)}>${avatar(person)}<b data-fit>${esc(person.name)}</b><div><em>${person.rank}</em><strong data-votes="${i}">0</strong><small>${person.votes > 1 ? "votes" : "vote"}</small>${splitBar(person)}</div></div>`).join("")}</div>
+        <p class="gt-legend gt-rise" ${at(turn + 3)}><i></i>keur keur<u></u>ouin ouin</p>`,
+      tick(beat, node) { podium.forEach((person, i) => count(node.querySelector(`[data-votes="${i}"]`), Math.round(person.votes * ease((beat - turn - .2 - order.indexOf(i) * .75) / 1.3)))); },
+      cues: [[turn + .1 + (podium.length - 1) * .75 + .3, () => { shake(.9); haptic("heavy"); fx.burst(podium[0]?.keur > podium[0]?.ouin ? "keur" : "ouin"); }]],
+    });
+    if (pair) scenes.push({
+      key: "champions", beats: 4, pulse: .8, wipe: "keur",
+      html: ["keur", "ouin"].map((camp, i) => `<div class="gt-champion gt-champion-${camp} ${i ? "gt-from-right" : "gt-from-left"}" ${at(i * .75)}>${avatar(champions[camp])}<div><small>${camp === "keur" ? "Le plus keur de tous" : "Le plus ouin de tous"}</small><b data-fit>${esc(champions[camp].name)}</b><strong>${champions[camp].value} <span>${champions[camp].value > 1 ? "votes" : "vote"} ${NAMES[camp].toLowerCase()}</span></strong></div></div>`).join(""),
+      enter() { field.to(.5, true); field.shove(2); },
+      cues: [[.75, () => field.shove(-2.2)]],
+    });
+
+    // La guerre, jour par jour.
+    const hud = (keur, ouin) => `<div class="gt-side gt-side-keur">${face("keur")}<strong data-score="keur">${keur}</strong><small>jours gagnés</small></div>
+      <div class="gt-side gt-side-ouin"><small>jours gagnés</small><strong data-score="ouin">${ouin}</strong>${face("ouin")}</div><p class="gt-date" data-date></p>`;
+    const bump = (node, camp) => { if (!quiet) node.querySelector(`.gt-side-${camp} .gt-face`).animate([{ transform: "scale(1)" }, { transform: `scale(1.24) rotate(${camp === "keur" ? -10 : 10}deg)` }, { transform: "scale(1)" }], { duration: 240, easing: "ease-out" }); };
+    const march = (from, to, beats, secret) => {
       let index = from - 1;
-      let stamped = -1;
-      let sum = { ...before };
+      let sum = { keur: 0, ouin: 0 };
+      let bumped = -1;
       return {
-        key, music, length: plan.length + ending.length,
-        html: hud(before) + ending.html(plan.length),
-        enter() { index = from - 1; stamped = -1; sum = { ...before }; field.to(shareOf(sum.keur, sum.ouin), !from); },
-        tick(t, node) {
-          const part = plan.parts.findLast((entry) => t >= entry.start);
-          if (!part) return;
-          const wanted = Math.min(part.to, part.from + Math.floor((t - part.start) / pace));
-          const stamp = node.querySelector("[data-stamp]");
+        reset() { index = from - 1; sum = { keur: 0, ouin: 0 }; bumped = -1; },
+        tick(beat, node) {
+          const wanted = Math.min(to, from - 1 + Math.ceil(clamp(beat / beats, 0, 1) * (to - from + 1)));
+          if (index >= wanted) return;
+          let keur = 0;
+          let ouin = 0;
           while (index < wanted) {
             index += 1;
-            const [day, k, o] = data.days[index];
-            const camp = k > o ? "keur" : o > k ? "ouin" : "";
-            if (camp) {
-              sum[camp] += 1;
-              count(node.querySelector(`[data-score="${camp}"]`), sum[camp]);
-              field.shove(camp === "keur" ? .5 : -.5);
-              if (!quiet) node.querySelector(`.gt-side-${camp} .gt-face`).animate([{ transform: "scale(1)" }, { transform: `scale(1.22) rotate(${camp === "keur" ? -9 : 9}deg)` }, { transform: "scale(1)" }], { duration: 190, easing: "ease-out" });
-            }
-            field.to(shareOf(sum.keur, sum.ouin));
-            fx.ballots(k, o, field.frontY());
-            const date = node.querySelector("[data-date]");
-            date.textContent = dayLabel(day);
-            if (stamped >= 0 && !stamp.hidden) stamp.hidden = true;
+            const [, k, o] = data.days[index];
+            keur += k;
+            ouin += o;
+            if (k > o) sum.keur += 1;
+            if (o > k) sum.ouin += 1;
           }
-          const number = plan.parts.indexOf(part);
-          if (t >= part.end + .05 && stamped < number) {
-            stamped = number;
-            const win = data.record;
-            stamp.innerHTML = part.record
-              ? `<small>${dayLabel(win.day)}</small><b>La journée record</b><em>${win.keur + win.ouin} votes, ${Math.max(win.keur, win.ouin)} pour ${win.keur === win.ouin ? "chaque team" : NAMES[win.keur > win.ouin ? "keur" : "ouin"].toLowerCase()}</em>`
-              : `<small>${esc(part.month)}</small><b class="gt-stamp-score"><i>${part.keur}</i><u>${part.ouin}</u></b><em>${part.keur === part.ouin ? "égalité parfaite" : `avantage ${NAMES[part.keur > part.ouin ? "keur" : "ouin"].toLowerCase()}`}</em>`;
-            stamp.hidden = false;
-            stamp.classList.toggle("is-record", Boolean(part.record));
-            stamp.style.animation = "none";
-            void stamp.offsetWidth;
-            stamp.style.animation = "";
-            score.hit("stamp");
-            shake(.5);
-            haptic("medium");
-          }
+          node.querySelector("[data-date]").textContent = dayLabel(data.days[index][0]);
+          fx.ballots(Math.min(keur, 5), Math.min(ouin, 5), field.frontY());
+          const camp = keur > ouin ? "keur" : ouin > keur ? "ouin" : "";
+          if (camp && !secret && beat - bumped > .3) { bumped = beat; bump(node, camp); }
+          if (secret) return;
+          count(node.querySelector('[data-score="keur"]'), sum.keur);
+          count(node.querySelector('[data-score="ouin"]'), sum.ouin);
+          const lead = sum.keur - sum.ouin;
+          field.to(.5 + Math.sign(lead) * Math.sqrt(Math.min(1, Math.abs(lead) / 10)) * .27);
         },
-        cues: ending.cues(plan.length),
       };
     };
-    scenes.push(fight("bataille", 0, story.index, .13, "fight", {
-      length: 3.4,
-      html: (end) => `<div class="gt-black gt-fade gt-over" ${at(end)}></div><div class="gt-center gt-over"><p class="gt-giant gt-slam" ${at(end + .1)}>${story.tied ? `${pivot.keur} partout` : `${pivot.keur} à ${pivot.ouin}`}</p><p class="gt-note gt-rise" ${at(end + .8)}>${story.tied ? `Le ${dayLabel(data.days[story.index][0])}, rien ne les sépare.` : "Et ce n'est que le début."}</p></div>`,
-      cues: (end) => [[end, () => { score.play(""); score.hit("hit"); shake(); haptic("heavy"); }]],
-    }));
-
-    // 4. Les plus présents aux urnes.
-    const top = data.top;
-    const podium = top.slice(0, 3);
-    const rest = top.slice(3).reverse();
-    if (podium.length) {
-      const turn = rest.length ? 1 + rest.length * .33 + 1.1 : .9;
-      const order = podium.length === 3 ? [2, 1, 0] : podium.map((_, i) => podium.length - 1 - i);
-      scenes.push({
-        key: "podium", length: turn + order.length * 1 + 3.4, music: "groove",
-        html: `<div class="gt-paper"></div><h2 class="gt-heading gt-rise" ${at(.1)}>Ils ont voté<br />plus que tout le monde</h2>
-          ${rest.length ? `<ol class="gt-list" style="--out:${Math.round(turn * 1000)}ms">${rest.map((person, i) => `<li style="--d:${Math.round(700 + i * 330)}ms"><em>${person.rank}</em>${avatar(person)}<span><b>${esc(person.name)}</b>${splitBar(person)}</span><strong>${person.votes}</strong></li>`).reverse().join("")}</ol>` : ""}
-          <div class="gt-podium">${podium.map((person, i) => `<div class="gt-step gt-step-${i + 1}" ${at(turn + order.indexOf(i))}>${avatar(person)}<b data-fit>${esc(person.name)}</b><div><em>${person.rank}</em><strong>${person.votes}</strong><small>${person.votes > 1 ? "votes" : "vote"}</small>${splitBar(person)}</div></div>`).join("")}</div>
-          <p class="gt-legend gt-rise" ${at(turn + order.length + .3)}><i></i>keur keur<u></u>ouin ouin</p>`,
-        cues: [...rest.map((_, i) => [.7 + i * .33, () => score.hit("flap")]), ...order.map((place, i) => [turn + i + .12, () => { score.hit(place === 0 ? "hit" : "stamp"); shake(place === 0 ? 1 : .4); haptic(place === 0 ? "heavy" : "medium"); if (place === 0) fx.burst(podium[0].keur > podium[0].ouin ? "keur" : "ouin"); }])],
-      });
-    }
-
-    // 5. Les records de l'année.
-    const { champions } = data;
-    if (champions.keur && champions.ouin) {
-      scenes.push({
-        key: "champions", length: 4.6, music: "groove",
-        html: ["keur", "ouin"].map((camp, i) => `<div class="gt-champion gt-champion-${camp} ${i ? "gt-from-right" : "gt-from-left"}" ${at(.1 + i * 1)}>${avatar(champions[camp])}<div><small>${camp === "keur" ? "Le plus keur de tous" : "Le plus ouin de tous"}</small><b data-fit>${esc(champions[camp].name)}</b><strong>${champions[camp].value} <span>${champions[camp].value > 1 ? "votes" : "vote"} ${NAMES[camp].toLowerCase()}</span></strong></div></div>`).join(""),
-        enter() { field.to(.5); },
-        cues: [[.15, () => { score.hit("whoosh"); field.shove(1.5); }], [1.15, () => { score.hit("whoosh"); field.shove(-1.5); }]],
-      });
-    }
-    const facts = [];
-    if (data.streak) facts.push({ big: data.streak.value, unit: "jours d'affilée", who: data.streak, text: "sans rater un seul vote" });
-    if (data.switcher) facts.push({ big: data.switcher.value, unit: "changements de camp", who: data.switcher, text: "la girouette de l'année" });
-    if (data.oneVote) facts.push({ big: data.oneVote, unit: data.oneVote > 1 ? "jours" : "jour", text: "se sont joués à une seule voix" });
-    facts.forEach((fact, i) => scenes.push({
-      key: `record-${i}`, length: 3.5, music: "groove",
-      html: `<div class="gt-${i % 2 ? "paper" : "black"}"></div><div class="gt-fact ${i % 2 ? "is-light" : ""}"><strong class="gt-slam" ${at(.05)} data-big>0</strong><span class="gt-rise" ${at(.3)}>${fact.unit}</span>
-        ${fact.who ? `<p class="gt-rise" ${at(.9)}>${avatar(fact.who)}<b>${esc(fact.who.name)}</b></p>` : ""}<em class="gt-rise" ${at(1.15)}>${fact.text}</em></div>`,
-      tick(t, node) { count(node.querySelector("[data-big]"), Math.round(fact.big * ease(t / .9))); },
-      cues: [[.05, () => { score.hit("stamp"); haptic("light"); }]],
-    }));
-
-    // 6. La fin de la guerre.
-    if (story.index < data.days.length - 1) {
-      const months = new Set(data.days.slice(story.index + 1).map(([day]) => day.slice(0, 7))).size;
-      scenes.push({
-        key: "suspense", length: 4.4, music: "heart",
-        html: `<div class="gt-black"></div><div class="gt-center"><p class="gt-line-big gt-rise" ${at(.3)}>Il restait ${many(months, "mois", "mois")}.</p><p class="gt-line-big gt-rise gt-hot" ${at(1.9)}>Une team a tout pris.</p></div>`,
-        enter() { field.to(.5, true); },
-        cues: [[2.1, () => score.hit("riser")]],
-      });
-      scenes.push(fight("final", story.index + 1, data.days.length - 1, .09, "fight", {
-        length: 2.6,
-        html: (end) => `<div class="gt-white gt-over" ${at(end + .9)}></div>`,
-        cues: (end) => [[Math.max(0, end - 1.2), () => { score.play("roll"); score.hit("riser"); }], [end + .1, () => { field.to(winnerShare); score.hit("tear"); shake(); haptic("heavy"); }]],
-      }));
-    }
-
-    // 7. Le vainqueur.
-    const loser = winner ? other(winner) : "";
-    const winnerPeople = winner ? `${data.wins[winner]} jours gagnés` : "";
+    const first = march(0, story.index, 7.2, false);
     scenes.push({
-      key: `victoire gt-${winner || "egalite"}`, length: 9, music: "victory",
-      html: winner ? `<div class="gt-rays" aria-hidden="true"></div>
-        <p class="gt-crown gt-rise" ${at(1)}>Champions ${data.year}</p>
-        <div class="gt-trophy">${face(winner)}</div>
-        <h2 class="gt-winner"><span class="gt-slam" ${at(.9)}>Team</span><b class="gt-slam" ${at(1.15)}>${NAMES[winner]}</b></h2>
-        <div class="gt-result gt-rise" ${at(2.3)}><strong>${winnerPeople}</strong><span>contre ${data.wins[loser]} pour ${NAMES[loser].toLowerCase()}${data.wins.ties ? `, et ${many(data.wins.ties, "égalité", "égalités")}` : ""}</span><em>${data.votes[winner]} votes à ${data.votes[loser]}</em></div>
-        <div class="gt-loser" aria-hidden="true">${face(loser)}</div>`
-        : `<div class="gt-center"><p class="gt-giant gt-slam" ${at(.3)}>Égalité</p><p class="gt-note gt-rise" ${at(1)}>Une année entière, et personne n'a cédé.</p></div>`,
-      enter() { field.to(winnerShare, true); fx.rain(winner === "ouin" ? "tear" : winner === "keur" ? "heart" : ""); },
-      cues: [[.35, () => { score.hit("hit"); shake(1.4); haptic("success"); fx.burst(winner || "keur"); }], [1.1, () => score.hit("fanfare")], [3, () => fx.burst(winner || "ouin")], [4.3, () => score.hit("wah")]],
+      key: "bataille", beats: 8, pulse: 1, battle: true, wipe: "ouin",
+      html: hud(0, 0),
+      enter() { first.reset(); field.to(.5, true); },
+      tick: first.tick,
     });
 
-    // 8. Et toi ?
+    // La basse s'arrête : égalité, puis plus personne ne sait qui mène.
+    const second = march(story.index + 1, data.days.length - 1, 8.4, true);
+    const resume = 4;
+    scenes.push({
+      key: "suspense", beats: 16, battle: true,
+      html: `${hud("?", "?")}<div class="gt-curtain gt-over" ${at(resume - .35)}><div class="gt-black"></div><div class="gt-center"><p class="gt-giant">${story.score ? `${letters(String(story.score), 0)}<br />${letters("partout", .4, .08)}` : letters("Ensuite...", 0, .08)}</p><p class="gt-note gt-rise" ${at(1.5)}>${story.score ? `Le ${dayLabel(data.days[story.index][0])}, rien ne les sépare.` : "Tout peut encore basculer."}</p></div></div>
+        <div class="gt-black gt-over gt-closing" ${at(13)}></div><div class="gt-center gt-over"><p class="gt-line-big">${letters("Et le gagnant", 13.2, .07)}<br /><span class="gt-hot">${letters("est", 14.4, .1)}</span></p></div>`,
+      enter() { second.reset(); field.to(.5, true); shake(1.2); haptic("heavy"); },
+      tick(beat, node) {
+        if (beat < resume - .3) return;
+        second.tick(beat - resume, node);
+        // Les scores sont cachés : la ligne se débat de plus en plus fort, sans rien trahir.
+        const heat = clamp((beat - resume) / 9, 0, 1);
+        if (beat < 13 && !quiet) field.to(.5 + Math.sin((beat - resume) * (1.6 + heat * 1.3)) * (.12 + heat * .25));
+      },
+      cues: [5, 7, 9, 10, 11, 11.5, 12, 12.5].map((beat, i) => [beat, hit(.2 + i * .1, i > 4 ? "medium" : "light")]),
+    });
+
+    // Le gagnant, sur le retour de la basse.
+    const loser = winner ? other(winner) : "";
+    scenes.push({
+      key: `victoire gt-${winner || "egalite"}`, beats: 12, pulse: 1.8,
+      html: winner ? `<div class="gt-flash"></div><div class="gt-rays" aria-hidden="true"></div><i class="gt-ring" aria-hidden="true"></i><i class="gt-ring" ${at(.5)} aria-hidden="true"></i>
+        <p class="gt-crown gt-rise" ${at(2)}>Champions ${data.year}</p>
+        <div class="gt-trophy">${face(winner)}</div>
+        <h2 class="gt-winner"><span class="gt-slam" ${at(.75)}>Team</span><b class="gt-slam" ${at(1)}>${letters(NAMES[winner], 1, .06)}</b></h2>
+        <div class="gt-result gt-rise" ${at(3)}><strong><span data-wins>0</span> jours gagnés</strong><span>contre ${data.wins[loser]} pour ${NAMES[loser].toLowerCase()}${data.wins.ties ? `, et ${many(data.wins.ties, "égalité", "égalités")}` : ""}</span><em>${data.votes[winner]} votes à ${data.votes[loser]}</em></div>
+        <div class="gt-loser" aria-hidden="true">${face(loser)}</div>`
+        : `<div class="gt-center"><p class="gt-giant gt-slam" ${at(0)}>Égalité</p><p class="gt-note gt-rise" ${at(2)}>Une année entière, et personne n'a cédé.</p></div>`,
+      enter() { field.to(winnerShare, true); fx.rain(winner === "ouin" ? "tear" : winner === "keur" ? "heart" : ""); },
+      tick(beat, node) { if (winner) count(node.querySelector("[data-wins]"), Math.round(data.wins[winner] * ease((beat - 3) / 2.2))); },
+      cues: [[.08, () => { shake(1.8); haptic("success"); fx.burst(winner || "keur"); }], [1, hit(.6)], [4, () => fx.burst(winner || "ouin")], [8, () => fx.burst(winner || "keur")]],
+    });
+
     const me = data.me;
     const mine = me.keur === me.ouin ? "" : me.keur > me.ouin ? "keur" : "ouin";
     scenes.push({
-      key: "toi", length: me.votes ? 6.4 : 4.6, music: "groove",
-      html: me.votes ? `<div class="gt-black"></div><div class="gt-me"><p class="gt-line-big gt-rise" ${at(.1)}>Et toi ?</p>
-          <div class="gt-me-count gt-slam" ${at(.9)}><strong data-me>0</strong><span>${me.votes > 1 ? "votes" : "vote"}</span></div>
-          <div class="gt-me-bar gt-rise" ${at(1.7)}><b>${me.keur}</b>${splitBar(me)}<b>${me.ouin}</b></div>
-          <p class="gt-me-team gt-rise" ${at(2.4)}>${mine ? `${face(mine)}<span>Tu es team<br /><b>${NAMES[mine].toLowerCase()}</b></span>` : "<span>Moitié keur, moitié ouin.<br /><b>Indécis</b></span>"}</p>
-          <p class="gt-note gt-rise" ${at(3.1)}>${me.rank}${me.rank === 1 ? "er" : "e"} votant sur ${data.voters}${me.streak > 2 ? `<br />Ta meilleure série : ${me.streak} jours` : ""}</p></div>`
-        : `<div class="gt-black"></div><div class="gt-center"><p class="gt-line-big gt-rise" ${at(.2)}>Et toi ?</p><p class="gt-note gt-rise" ${at(1.1)}>Aucun vote en ${data.year}.<br />Ton camp t'attend en ${data.year + 1}.</p></div>`,
-      enter() { fx.rain(""); },
-      tick(t, node) { if (me.votes) count(node.querySelector("[data-me]"), Math.round(me.votes * ease((t - .9) / .9))); },
-      cues: [[.9, () => { score.hit("stamp"); haptic("medium"); }]],
+      key: "toi", beats: 8, pulse: .8, wipe: "paper",
+      html: me.votes ? `<div class="gt-black"></div><div class="gt-me"><p class="gt-line-big">${letters("Et toi ?", 0, .08)}</p>
+          <div class="gt-me-count gt-slam" ${at(1)}><strong data-me>0</strong><span>${me.votes > 1 ? "votes" : "vote"}</span></div>
+          <div class="gt-me-bar gt-rise" ${at(2)}><b>${me.keur}</b>${splitBar(me)}<b>${me.ouin}</b></div>
+          <p class="gt-me-team gt-rise" ${at(3)}>${mine ? `${face(mine)}<span>Tu es team<br /><b>${NAMES[mine].toLowerCase()}</b></span>` : "<span>Moitié keur, moitié ouin.<br /><b>Indécis</b></span>"}</p>
+          <p class="gt-note gt-rise" ${at(4)}>${me.rank}${me.rank === 1 ? "er" : "e"} votant sur ${data.voters}${me.streak > 2 ? `<br />Ta meilleure série : ${me.streak} jours` : ""}</p></div>`
+        : `<div class="gt-black"></div><div class="gt-center"><p class="gt-line-big">${letters("Et toi ?", 0, .08)}</p><p class="gt-note gt-rise" ${at(1.5)}>Aucun vote en ${data.year}.<br />Ton camp t'attend en ${data.year + 1}.</p></div>`,
+      tick(beat, node) { if (me.votes) count(node.querySelector("[data-me]"), Math.round(me.votes * ease((beat - 1) / 1.5))); },
+      cues: [[1, hit(.5)]],
     });
 
-    // 9. Remise à zéro : les compteurs redescendent, la ligne de front revient au milieu.
-    let flap = "";
+    // Remise à zéro : les compteurs redescendent, la ligne revient au milieu.
     scenes.push({
-      key: "zero", length: 6.2, music: "march",
+      key: "zero", beats: 8, pulse: 1, wipe: winner || "ouin",
       html: `<div class="gt-board"><div>${face("keur")}<strong data-zero="keur">${data.wins.keur}</strong></div><div><strong data-zero="ouin">${data.wins.ouin}</strong>${face("ouin")}</div></div>
-        <div class="gt-next"><b class="gt-slam" ${at(2.9)}>${data.year + 1}</b><span class="gt-rise" ${at(3.4)}>Tout repart à zéro.</span></div>`,
-      enter() { flap = ""; field.to(winnerShare === .5 ? .5 : .5 + (winnerShare - .5) * .7, true); },
-      tick(t, node) {
-        const left = 1 - ease((t - .9) / 1.7);
-        const values = ["keur", "ouin"].map((camp) => Math.round(data.wins[camp] * left));
-        if (values.join() === flap) return;
-        flap = values.join();
-        count(node.querySelector('[data-zero="keur"]'), values[0]);
-        count(node.querySelector('[data-zero="ouin"]'), values[1]);
-        score.hit("flap");
-      },
-      cues: [[.9, () => field.to(.5)], [2.9, () => { score.hit("hit"); shake(); haptic("heavy"); fx.burst("keur"); fx.burst("ouin"); }]],
+        <div class="gt-next"><b class="gt-slam" ${at(4)}>${letters(String(data.year + 1), 4, .12)}</b><span class="gt-rise" ${at(5)}>Tout repart à zéro.</span></div>`,
+      enter() { field.to(winnerShare === .5 ? .5 : .5 + (winnerShare - .5) * .7, true); },
+      tick(beat, node) { for (const camp of ["keur", "ouin"]) count(node.querySelector(`[data-zero="${camp}"]`), Math.round(data.wins[camp] * (1 - ease((beat - 1) / 2.6)))); },
+      cues: [[1, () => field.to(.5)], [4, () => { shake(1.2); haptic("heavy"); fx.burst("keur"); fx.burst("ouin"); }]],
     });
+
+    let start = 0;
+    for (const scene of scenes) { scene.start = start; scene.length = scene.beats * BEAT; start += scene.length; scene.cues?.sort((a, b) => a[0] - b[0]); }
     return scenes;
   }
 
@@ -632,7 +468,7 @@
     root.setAttribute("aria-label", "La guerre des teams, le film");
     root.tabIndex = -1;
     root.innerHTML = `<div class="gt-stage" data-stage>
-        <div class="gt-camera" data-camera><canvas class="gt-field" aria-hidden="true"></canvas><div class="gt-view" data-view></div><canvas class="gt-fx" aria-hidden="true"></canvas></div>
+        <div class="gt-camera" data-camera><canvas class="gt-field" aria-hidden="true"></canvas><div class="gt-view" data-view></div><canvas class="gt-fx" aria-hidden="true"></canvas></div><div class="gt-wipe" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="gt-chrome"><div class="gt-bars" aria-hidden="true"></div>
           <div class="gt-tools"><span class="gt-preview" hidden>Aperçu Luigi</span><button type="button" data-mute aria-label="${score.muted ? "Remettre le son" : "Couper le son"}">${score.muted ? ICONS.off : ICONS.on}</button><button type="button" data-close aria-label="Fermer">${ICONS.close}</button></div></div>
       </div>`;
@@ -659,6 +495,21 @@
     let last = 0;
     let frame = 0;
     let press = null;
+    let swollen = "";
+    let starting = false;
+    let wiping = false;
+    let turns = 0;
+
+    // Trois bandes de papier déchiré traversent l'écran ; la scène change pendant qu'elles le couvrent.
+    function wipe(tint) {
+      if (quiet) return;
+      wiping = true;
+      turns += 1;
+      const strip = $(".gt-wipe");
+      strip.dataset.tint = tint;
+      const way = turns % 2 ? 1 : -1;
+      [...strip.children].forEach((band, i) => band.animate([{ transform: `translate3d(${-165 * way}%, 0, 0)` }, { transform: "translate3d(0, 0, 0)", offset: .46 }, { transform: "translate3d(0, 0, 0)", offset: .54 }, { transform: `translate3d(${165 * way}%, 0, 0)` }], { duration: 560, delay: i * 45, easing: "cubic-bezier(.5, .1, .5, .9)" }));
+    }
 
     function put(html, key) {
       const node = document.createElement("section");
@@ -670,19 +521,20 @@
       node.querySelectorAll("[data-fit]").forEach((text) => { const room = text.clientWidth; if (text.scrollWidth > room) text.style.fontSize = `${Math.max(.5, room / text.scrollWidth) * 100}%`; });
       return node;
     }
-    function show(next) {
+    function show(next, smooth = false) {
       if (next >= scenes.length) return finish();
       index = clamp(next, 0, scenes.length - 1);
       const scene = scenes[index];
-      elapsed = 0;
+      // Enchaînement naturel : la musique continue. Saut au doigt : elle repart du début de la scène, toujours sur un temps.
+      if (smooth) elapsed = Math.max(0, elapsed - scenes[index - 1].length);
+      else { elapsed = 0; score.seek(scene.start); }
       fired = 0;
-      put(scene.html, scene.key);
-      // Pendant les batailles, les bulletins volent derrière la date et les scores.
-      root.classList.toggle("is-battle", scene.key === "bataille" || scene.key === "final");
+      const node = put(scene.html, scene.key);
+      root.classList.toggle("is-battle", Boolean(scene.battle));
+      if (!quiet) node.animate([{ transform: `scale(${smooth ? 1 : 1.07})` }, { transform: "scale(1)", offset: .04 }, { transform: "scale(1.022)" }], { duration: scene.length * 1000, fill: "forwards" });
       if (!/victoire/.test(scene.key)) fx.rain("");
-      scene.cues?.sort((a, b) => a[0] - b[0]);
-      score.play(scene.music);
       scene.enter?.();
+      wiping = false;
       [...bars.children].forEach((bar, i) => { bar.firstElementChild.style.transform = `scaleX(${i < index ? 1 : 0})`; });
     }
     function setPaused(value) {
@@ -697,22 +549,32 @@
       const dt = Math.min(.1, (now - last) / 1000 || 0);
       last = now;
       if (paused) return;
-      const scene = scenes[index];
+      let scene = scenes[index];
+      let beatNow = 0;
       if (scene) {
         elapsed += dt;
-        while (scene.cues && fired < scene.cues.length && elapsed >= scene.cues[fired][0]) { scene.cues[fired][1](); fired += 1; }
-        scene.tick?.(elapsed, view.firstElementChild);
-        bars.children[index].firstElementChild.style.transform = `scaleX(${Math.min(1, elapsed / scene.length)})`;
-        if (elapsed >= scene.length) show(index + 1);
+        // L'image suit la musique : un petit écart se rattrape en douceur, un gros d'un coup.
+        const heard = score.time();
+        if (heard !== null) { const drift = heard - scene.start - elapsed; elapsed = Math.max(0, elapsed + (Math.abs(drift) > .12 ? drift : drift * .12)); }
+        const following = scenes[index + 1];
+        if (!wiping && following?.wipe && scene.length - elapsed < .26) wipe(following.wipe);
+        if (elapsed >= scene.length) { show(index + 1, index + 1 < scenes.length); scene = scenes[index]; }
       }
-      field.draw(dt);
+      if (scene) {
+        const beat = elapsed / BEAT;
+        while (scene.cues && fired < scene.cues.length && beat >= scene.cues[fired][0]) { scene.cues[fired][1](); fired += 1; }
+        scene.tick?.(beat, view.firstElementChild);
+        bars.children[index].firstElementChild.style.transform = `scaleX(${Math.min(1, elapsed / scene.length)})`;
+        if (scene.pulse && !quiet) beatNow = Math.exp(-(beat % 1) * 5) * scene.pulse;
+      }
+      const swell = (1 + beatNow * .014).toFixed(4);
+      if (swell !== swollen) { swollen = swell; view.style.transform = `scale(${swell})`; }
+      field.draw(dt, quiet ? 0 : beatNow * .5);
       fx.draw(dt);
-      score.pump();
     }
     function finish() {
       index = -1;
       bars.replaceChildren();
-      score.play("");
       fx.rain("");
       field.to(.5);
       remember();
@@ -739,11 +601,15 @@
         if (typeof after === "function") after();
       }, quiet ? 0 : 300);
     }
-    function play() {
-      score.start();
-      scenes = buildScenes(data, { field, fx, score, quiet, shake });
-      bars.innerHTML = scenes.map(({ length }) => `<i style="flex:${length.toFixed(1)}"><b></b></i>`).join("");
+    async function play() {
+      if (starting) return;
+      starting = true;
       haptic("medium");
+      await score.unlock();
+      starting = false;
+      if (current?.close !== close) return;
+      scenes = buildScenes(data, { field, fx, quiet, shake });
+      bars.innerHTML = scenes.map(({ length }) => `<i style="flex:${length.toFixed(1)}"><b></b></i>`).join("");
       show(0);
     }
     const onHide = () => { if (document.hidden) setPaused(true); };
@@ -797,21 +663,21 @@
       put(`<div class="gt-cover"><p class="gt-wait" role="status">On compte les bulletins…</p></div>`, "attente");
       try {
         const font = document.fonts?.load?.('700 40px "Guerre Oswald"').catch(() => {});
-        [data] = await Promise.all([request(), Promise.race([Promise.all([font, loadImage(KEUR), loadImage(OUIN)]), new Promise((done) => setTimeout(done, 2500))])]);
+        [data] = await Promise.all([request(), Promise.race([Promise.all([font, loadImage(KEUR), loadImage(OUIN), score.load().catch(() => {})]), new Promise((done) => setTimeout(done, 5000))])]);
         if (current?.close !== close) return;
         war = { year: data.year, preview: Boolean(data.preview) };
         $(".gt-preview").hidden = !war.preview;
         if (!data.days?.length) throw new Error("aucun vote");
         [...data.top, data.champions?.keur, data.champions?.ouin].forEach((person) => { if (person?.avatar) loadImage(person.avatar); });
         put(`<div class="gt-cover"><div class="gt-poster">${face("keur")}${face("ouin")}</div><h2><span>La guerre</span><b>des teams</b></h2><p>${data.year}, le film</p>
-          <button type="button" class="gt-button" data-play>Lancer le film</button><small>Avec le son, c'est mieux.</small></div>`, "affiche");
+          <button type="button" class="gt-button" data-play>Lancer le film</button><small>40 secondes, avec le son</small></div>`, "affiche");
         $("[data-play]")?.focus({ preventScroll: true });
       } catch (error) {
         if (current?.close !== close) return;
         put(`<div class="gt-cover"><h2><b>Pas de film</b></h2><p>${error.status === 403 ? "Il n'est pas encore sorti." : error.status === 401 ? "Konnecte-toi pour le voir." : "Le serveur ne répond pas."}</p>${[401, 403].includes(error.status) ? "" : '<button type="button" class="gt-button" data-retry>Réessayer</button>'}</div>`, "affiche");
       }
     }
-    current = { close, pause: setPaused, seek: (scene, time = 0) => { show(scene); elapsed = time; }, scenes: () => scenes.map(({ key, length }) => ({ key, length })), index: () => index };
+    current = { close, pause: setPaused, seek: (scene) => show(scene), scenes: () => scenes.map(({ key, length, start }) => ({ key, length, start })), clock: () => [elapsed + (scenes[index]?.start || 0), score.time()], index: () => index };
     root.focus({ preventScroll: true });
     frame = requestAnimationFrame((now) => { last = now; loop(now); });
     load();

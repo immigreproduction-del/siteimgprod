@@ -1,4 +1,4 @@
-const CACHE_NAME = "immigre-social-shell-v261";
+const CACHE_NAME = "immigre-social-shell-v262";
 const CACHE_PREFIX = "immigre-social-shell-";
 const LEGACY_CACHE_PREFIX = "immigre-social-v";
 const IMAGE_CACHE_NAME = "immigre-social-images-v4";
