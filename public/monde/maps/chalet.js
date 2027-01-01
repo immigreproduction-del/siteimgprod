@@ -2862,22 +2862,7 @@
     if (ceil > 0.01) {
       c.save();
       c.globalCompositeOperation = "lighter";
-      const bands = [["90, 255, 170", 70, 0], ["80, 220, 255", 140, 1.7], ["190, 120, 255", 215, 3.1]];
-      // Peint en petit puis agrandi : les bords des voiles se fondent d'eux-mêmes.
-      const soft = softLayer("plafond", 2040, 560, 0.08, (o) => {
-        o.translate(20, 0);
-        for (const [rgb, y0, ph] of bands) {
-          // Trois plis par voile, décalés : d'un seul tenant chacun (pas de bandes qui se chevauchent).
-          for (let f = 0; f < 3; f += 1) {
-            const q = ph + f * 0.9;
-            const topAt = (x) => y0 + f * 12 + Math.sin(x * 0.004 + t * 0.5 + q) * 46 + Math.sin(x * 0.011 - t * 0.8 + q) * 18;
-            auroraVeil(o, -20, 2020, 40, topAt, 120 + f * 20, rgb, (f ? 0.11 : 0.19) * ceil * (0.85 + 0.15 * Math.sin(t * 1.3 + q)));
-          }
-        }
-      });
-      c.imageSmoothingEnabled = true;
-      c.imageSmoothingQuality = "high";
-      c.drawImage(soft, -20, 0, 2040, 560);
+      window.WorldAurore.draw(c, t * 3, 0.5 * ceil * (0.88 + 0.12 * Math.sin(t * 1.3)), 0, 560, -20, 2040);
       c.restore();
     }
     // La lumière de l'aurore qui entre par les vitres (dessinée ici, par-dessus la pénombre : la nuit l'éteindrait), et
@@ -2951,61 +2936,8 @@
     c.rect(x - 2, y - 2, w + 4, h * 0.62);
     c.clip();
     c.globalCompositeOperation = "lighter";
-    const soft = softLayer(`vitre-${x}`, w + 8, h, 0.3, (o) => {
-      o.translate(-(x - 4), -y);
-      for (const [rgb, ph, base] of [["90, 255, 170", 0, 0.1], ["120, 200, 255", 2.1, 0.24], ["200, 130, 255", 4.2, 0.03]]) {
-        const topAt = (xx) => y + h * base + Math.sin(xx * 0.06 + t * 0.9 + ph) * 7 + Math.sin(xx * 0.13 - t * 1.4) * 3;
-        auroraVeil(o, x - 4, x + w + 4, 6, topAt, h * 0.3, rgb, 0.5 * au);
-      }
-    });
-    c.imageSmoothingEnabled = true;
-    c.drawImage(soft, x - 4, y, w + 8, h);
+    window.WorldAurore.draw(c, t * 3, 0.8 * au, y - h * 0.1, h * 0.8, x - w * 1.5 - x * 0.1, w * 4);
     c.restore();
-  }
-  // Un petit calque de travail (un par usage), effacé puis repeint à l'échelle k, en lumière additive.
-  const softBufs = new Map();
-  function softLayer(key, w, h, k, paint) {
-    let b = softBufs.get(key);
-    if (!b) {
-      const cv = document.createElement("canvas");
-      cv.width = Math.max(2, Math.ceil(w * k));
-      cv.height = Math.max(2, Math.ceil(h * k));
-      b = { cv, c: cv.getContext("2d") };
-      softBufs.set(key, b);
-    }
-    b.c.setTransform(1, 0, 0, 1, 0, 0);
-    b.c.clearRect(0, 0, b.cv.width, b.cv.height);
-    b.c.setTransform(k, 0, 0, k, 0, 0);
-    b.c.globalCompositeOperation = "lighter";
-    paint(b.c);
-    return b.cv;
-  }
-  // Un voile d'aurore : d'un seul tenant, le haut qui ondule (topAt), la lumière qui s'éteint vers le bas sur tall.
-  function auroraVeil(c, x0, x1, step, topAt, tall, rgb, alpha) {
-    if (alpha < 0.005) return;
-    let mean = 0;
-    let n = 0;
-    c.beginPath();
-    for (let x = x0; ; x += step) {
-      const xx = Math.min(x, x1);
-      const y = topAt(xx);
-      mean += y;
-      n += 1;
-      if (n === 1) c.moveTo(xx, y);
-      else c.lineTo(xx, y);
-      if (xx >= x1) break;
-    }
-    mean /= n;
-    c.lineTo(x1, mean + tall * 1.6);
-    c.lineTo(x0, mean + tall * 1.6);
-    c.closePath();
-    const g = c.createLinearGradient(0, mean - tall * 0.35, 0, mean + tall * 1.3);
-    g.addColorStop(0, `rgba(${rgb}, 0)`);
-    g.addColorStop(0.28, `rgba(${rgb}, ${alpha.toFixed(3)})`);
-    g.addColorStop(0.55, `rgba(${rgb}, ${(alpha * 0.55).toFixed(3)})`);
-    g.addColorStop(1, `rgba(${rgb}, 0)`);
-    c.fillStyle = g;
-    c.fill();
   }
   // Le grand flocon : six branches, deux paires de rameaux par branche, un halo bleuté.
   const FLAKE_FROM = TUNE.last - 14;

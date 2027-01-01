@@ -801,12 +801,14 @@
     const tools = Fete.tools;
     switch (spell.k) {
       case FROZEN: {
-        // Gelé : bleu glacé, et il grelotte.
-        const shiver = Math.sin(now / 22) * 1.1;
+        // Gelé : pris dans un bloc de glace (glace.js), et il grelotte dedans.
+        const shiver = Math.sin(now / 22) * 0.9;
         const work = tools.layer(ctx, x + shiver, y);
         Art.drawCharacter(work.layer, who, x + shiver, y, now);
-        tools.tint(work, "rgba(150, 215, 255, .55)");
+        tools.tint(work, "rgba(120, 190, 245, .34)");
+        window.WorldGlace?.derriere(ctx, who, x, y, now, spell);
         tools.stamp(ctx, work);
+        window.WorldGlace?.devant(ctx, who, x, y, now, spell);
         return;
       }
       case BIG: {
@@ -830,7 +832,7 @@
   }
 
   // Par-dessus le joueur : le chocolat qui saute dans la bouche, le charbon, le kebab, le petit nuage, la
-  // guirlande, la boule de neige, les cristaux de glace.
+  // guirlande, la boule de neige.
   function over(ctx, who, x, y, now, spell) {
     if (!on()) return;
     const tools = Fete.tools;
@@ -893,26 +895,6 @@
         // Le givre dessus.
         ctx.fillStyle = "rgba(190, 230, 255, .8)";
         for (let i = 0; i < 4; i += 1) ctx.fillRect(Math.cos(i * 2.1) * 8 - 1, Math.sin(i * 1.4) * 8 - 1, 2, 2);
-        ctx.restore();
-        return;
-      }
-      case FROZEN: {
-        // Des cristaux qui scintillent autour.
-        ctx.save();
-        ctx.strokeStyle = "rgba(220, 245, 255, .95)";
-        ctx.lineWidth = 1.4;
-        for (let i = 0; i < 5; i += 1) {
-          const a = t * 0.9 + (i * TAU) / 5;
-          const sx = x + Math.cos(a) * 24;
-          const sy = y - Art.topOf(who) * (0.25 + 0.15 * i);
-          const s = 2.5 + Math.max(0, Math.sin(t * 4 + i * 1.7)) * 2.5;
-          ctx.beginPath();
-          ctx.moveTo(sx - s, sy);
-          ctx.lineTo(sx + s, sy);
-          ctx.moveTo(sx, sy - s);
-          ctx.lineTo(sx, sy + s);
-          ctx.stroke();
-        }
         ctx.restore();
         return;
       }

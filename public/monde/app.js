@@ -4221,7 +4221,7 @@
     const announce = (text, icon) => Chat.system([text], { icon });
     const noise = (name, x, vol = 1) => Sound?.play(name, { x, y: world.me?.body.y, vol });
     Duos?.build({ flash, share: Maps.share, me: () => world.me, people, say: announce, sound: noise, deep: () => Boolean(world.map?.still) });
-    Compagnon?.build({ share: Maps.share, people, sound: noise });
+    Compagnon?.build({ share: Maps.share, people, sound: noise, muted: (id) => world.muted.has(id) });
     Bataille?.build({
       flash, share: Maps.share, me: () => world.me, people, clock, say: announce, sound: noise, joy: (person) => Vivant?.joy(person),
       snowy: (person) => groundOf(person) === "snow", place: () => ({ mapId: world.mapId, map: world.map }),

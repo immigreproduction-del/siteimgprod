@@ -15,10 +15,25 @@
 .monde-bataille button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: #ffda7c; color: #281530; font: inherit; cursor: pointer; }
 .monde-bataille button:disabled { opacity: .55; }
 
-.monde-compagnons { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
-.monde-compagnons .monde-compagnon { display: grid; height: auto; padding: 8px 4px; justify-items: center; gap: 4px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; background: rgba(255, 255, 255, .05); color: inherit; font: inherit; cursor: pointer; }
-.monde-compagnons .monde-compagnon[aria-pressed="true"] { border-color: #ffda7c; background: rgba(255, 218, 124, .16); }
-.monde-compagnons canvas { width: 54px; height: 54px; }
-.monde-compagnons small { font-size: 12px; font-weight: 600; }
+.monde-compagnons { display: grid; gap: 16px; min-width: 0; }
+.monde-compagnons [hidden] { display: none !important; }
+.monde-compagnon-haut { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.monde-compagnons canvas.monde-compagnon-scene { flex: none; width: 220px; height: 150px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 18px; cursor: pointer; }
+.monde-compagnon-nom { display: grid; flex: 1 1 150px; gap: 10px; min-width: 0; }
+.monde-compagnon-nom label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; opacity: .9; }
+.monde-compagnon-nom input { width: 100%; height: 42px; padding: 0 13px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px; background: rgba(0, 0, 0, .25); color: #fff; font: 600 16px/1 inherit; font-family: inherit; letter-spacing: 0; box-sizing: border-box; }
+.monde-compagnon-nom input:focus { border-color: #ffda7c; outline: none; }
+.monde-compagnons .monde-compagnon-hasard, .monde-compagnons .monde-compagnon-mot { height: 38px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 12px; background: rgba(255, 255, 255, .07); color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.monde-compagnon-part { display: grid; gap: 8px; min-width: 0; }
+.monde-compagnon-part h4 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; opacity: .75; }
+.monde-compagnon-liste { display: flex; flex-wrap: wrap; gap: 8px; }
+.monde-compagnons .monde-compagnon { display: grid; width: 84px; height: auto; padding: 6px 4px 8px; justify-items: center; gap: 2px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; background: rgba(255, 255, 255, .06); color: inherit; font: inherit; cursor: pointer; }
+.monde-compagnons .monde-compagnon:hover, .monde-compagnons .monde-compagnon-hasard:hover, .monde-compagnons .monde-compagnon-mot:hover { background: rgba(255, 255, 255, .13); }
+.monde-compagnons .monde-compagnon[aria-pressed="true"], .monde-compagnons .monde-compagnon-mot[aria-pressed="true"] { border-color: #ffda7c; background: rgba(255, 218, 124, .18); }
+.monde-compagnons .monde-compagnon canvas { width: 54px; height: 54px; }
+.monde-compagnons small { font-size: 12px; font-weight: 600; line-height: 1.15; text-align: center; }
+.monde-compagnons .monde-compagnon-pastille { width: 38px; height: 38px; padding: 0; border: 2px solid rgba(255, 255, 255, .28); border-radius: 50%; cursor: pointer; }
+.monde-compagnons .monde-compagnon-pastille[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 3px #ffda7c; }
+.monde-compagnons button:focus-visible { outline: 2px solid #ffda7c; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .monde-demande { animation: none; } }
-@media (max-width: 480px) { .monde-demande { width: 250px; flex-wrap: wrap; justify-content: center; padding: 10px; } .monde-demande p { width: 100%; margin: 0; text-align: center; } .monde-bataille b { min-width: 58px; } .monde-bataille span { padding: 7px 9px; } }
+@media (max-width: 480px) { .monde-compagnons canvas.monde-compagnon-scene { width: 190px; height: 130px; } .monde-compagnons .monde-compagnon { width: 76px; } .monde-demande { width: 250px; flex-wrap: wrap; justify-content: center; padding: 10px; } .monde-demande p { width: 100%; margin: 0; text-align: center; } .monde-bataille b { min-width: 58px; } .monde-bataille span { padding: 7px 9px; } }

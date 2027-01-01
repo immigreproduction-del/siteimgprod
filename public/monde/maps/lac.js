@@ -2697,65 +2697,13 @@
     { x: LANTERN_POST.x, y: LANTERN_POST.y, r: 64, rgb: LAMP, key: "post", reach: 230 },
     { x: 975, y: 515, r: 50, rgb: WARM, key: "window", reach: 120 },
   ];
-  // L'aurore : trois voiles qui ondulent, derrière les montagnes (peintes « par-dessous » le décor, avant le ciel).
-  const RIBBONS = [
-    { y: 120, h: 170, hue: [80, 255, 170], speed: 0.13, amp: 46, f: 0.006, alpha: 0.5 },
-    { y: 70, h: 140, hue: [120, 220, 255], speed: 0.09, amp: 38, f: 0.0085, alpha: 0.35 },
-    { y: 165, h: 120, hue: [190, 120, 255], speed: 0.17, amp: 30, f: 0.011, alpha: 0.3 },
-  ];
-  // Peinte en petit (1 px de calque = 4 px de carte, colonnes jointives) puis agrandie en lissant : pas de couture.
-  const AURORA_K = 4;
-  const AURORA_H = 360;
+  // L'aurore (aurore.js), derrière les montagnes : peinte « par-dessous » le décor, avant le ciel.
+  const AURORA_H = window.WorldAurore.HAUT;
   let auroraCanvas = null;
-  const strips = new Map();
-  function strip([cr, cg, cb]) {
-    const key = `${cr},${cg},${cb}`;
-    if (strips.has(key)) return strips.get(key);
-    const canvas = document.createElement("canvas");
-    canvas.width = 1;
-    canvas.height = 64;
-    const c = canvas.getContext("2d");
-    const g = c.createLinearGradient(0, 0, 0, 64);
-    g.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-    g.addColorStop(0.25, `rgba(${cr}, ${cg}, ${cb}, 1)`);
-    g.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-    c.fillStyle = g;
-    c.fillRect(0, 0, 1, 64);
-    strips.set(key, canvas);
-    return canvas;
-  }
-  let auroraAt = -Infinity;
-  function renderAurora(t, on) {
-    // Elle ondule lentement : sur téléphone, 20 fois par seconde suffisent (près de 600 dessins à chaque fois).
-    if (window.MondeMobile?.phone && t >= auroraAt && t - auroraAt < 0.048) return;
-    auroraAt = t;
-    if (!auroraCanvas) {
-      auroraCanvas = document.createElement("canvas");
-      auroraCanvas.width = W / AURORA_K;
-      auroraCanvas.height = AURORA_H / AURORA_K;
-    }
-    const c = auroraCanvas.getContext("2d");
-    c.clearRect(0, 0, auroraCanvas.width, auroraCanvas.height);
-    for (const r of RIBBONS) {
-      const sprite = strip(r.hue);
-      for (let i = 0; i < auroraCanvas.width; i += 1) {
-        const x = i * AURORA_K;
-        const wave = Math.sin(x * r.f + t * r.speed) * r.amp + Math.sin(x * r.f * 2.3 - t * r.speed * 1.7) * r.amp * 0.4;
-        const pulse = 0.55 + 0.45 * Math.sin(x * 0.02 + t * 0.6 + r.y) * Math.sin(x * 0.007 - t * 0.25);
-        const a = on * r.alpha * Math.max(0, pulse);
-        if (a < 0.01) continue;
-        c.globalAlpha = a;
-        c.drawImage(sprite, i, (r.y + wave) / AURORA_K, 1, r.h / AURORA_K);
-      }
-    }
-    c.globalAlpha = 1;
-  }
-  function drawAurora(ctx) {
+  function drawAurora(ctx, t, on) {
     ctx.save();
     ctx.globalCompositeOperation = "destination-over";
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(auroraCanvas, 0, 0, W, AURORA_H);
+    window.WorldAurore.draw(ctx, t, on);
     ctx.restore();
   }
   // La lumière de l'aurore sur la neige et les sommets : l'aurore étirée et très floue, posée en lumière sur le décor
@@ -2970,12 +2918,12 @@
     const deep = deepNow();
     applyNight(ctx, t, deep);
     if (night > 0.01) {
-      renderAurora(t, night);
+      auroraCanvas = window.WorldAurore.layer(t);
       auroraWash(ctx, night * (0.35 + 0.65 * deep));
     }
     lamps(ctx, t, on);
     iceLight(ctx, t, sky, on, night);
-    if (night > 0.01) drawAurora(ctx);
+    if (night > 0.01) drawAurora(ctx, t, night);
     overlay(ctx, t);
   }
 

@@ -191,19 +191,7 @@
       }
       // Resté immobile sous la neige assez longtemps : la carotte et les bras en branches (vivant.js compte la neige).
       const neige = window.WorldVivant?.of?.(p)?.snow || 0, k = lisse(0.72, 0.95, neige);
-      if (k > 0.02 && !p.body.sit) {
-        const taille = window.WorldArt.topOf(p), sens = (p.anim?.turn ?? 1) >= 0 ? 1 : -1;
-        ctx.save();
-        ctx.globalAlpha = k; ctx.lineJoin = ctx.lineCap = "round"; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-        ctx.fillStyle = "#f7fbff";
-        ctx.beginPath(); ctx.moveTo(x - 36, y + 3); ctx.quadraticCurveTo(x - 30, y - 13, x - 15, y - 10); ctx.quadraticCurveTo(x, y - 17, x + 15, y - 10); ctx.quadraticCurveTo(x + 30, y - 13, x + 36, y + 3); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = "#5b3a26"; ctx.lineWidth = 3;
-        for (const s of [-1, 1]) { const bx = x + s * 21, by = y - taille * 0.36; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + s * 20, by - 13); ctx.moveTo(bx + s * 13, by - 8); ctx.lineTo(bx + s * 15, by - 18); ctx.moveTo(bx + s * 13, by - 8); ctx.lineTo(bx + s * 22, by - 5); ctx.stroke(); }
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.fillStyle = "#ff8a2b";
-        const nez = y - taille * 0.5;
-        ctx.beginPath(); ctx.moveTo(x + sens * 4, nez - 4); ctx.lineTo(x + sens * 24, nez + 1); ctx.lineTo(x + sens * 4, nez + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.restore();
-      }
+      if (k > 0.02 && !p.body.sit) window.WorldGlace?.bonhomme(ctx, p, x, y, t, k, o.calme());
     }
 
     // ---------- Ce que le vent emporte ----------

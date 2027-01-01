@@ -947,7 +947,7 @@
     }
     const jour = S.light * (1 - p.gris);
     if (m.arc > 0.03 && jour > 0.2) arcEnCiel(ctx, m.arc * jour, S);
-    if (m.aurore > 0.05 && S.light < 0.12 && (essai || mapId !== "sommet")) aurore(ctx, m.aurore * (1 - S.light * 8));
+    if (m.aurore > 0.05 && S.light < 0.12 && (essai || (mapId !== "sommet" && mapId !== "lac"))) window.WorldAurore?.draw(ctx, now / 1000, m.aurore * (1 - S.light * 8));
     ctx.restore();
   }
 
@@ -961,33 +961,6 @@
     g.addColorStop(1, "rgba(255, 90, 90, 0)");
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, 560, r, 0, TAU); ctx.arc(x, 560, r - 44, 0, TAU, true); ctx.fill();
-  }
-
-  // Peinte en petit, colonne par colonne, puis étirée : des voiles continus, sans couture.
-  let voile = null, voileA = 0;
-  function aurore(ctx, k) {
-    const now = performance.now(), L = 320, HV = 100;
-    if (!voile || now - voileA > (phone() ? 120 : 50)) {
-      voileA = now;
-      voile ||= toile(L, HV);
-      const g = voile.getContext("2d");
-      g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, L, HV); g.globalCompositeOperation = "lighter";
-      for (const [i, c] of ["96, 255, 170", "110, 190, 255", "220, 110, 255"].entries()) {
-        for (let x = 0; x < L; x += 2) {
-          const X = x * 4, y = 46 + i * 11 + 13 * Math.sin(X * 0.006 + coule * 0.09 + i * 2) + 5 * Math.sin(X * 0.017 - coule * 0.13);
-          // Les plis : des rayons serrés qui courent le long du voile.
-          const plis = 0.5 + 0.5 * onde(X / 26 + coule * 0.5 * (i % 2 ? -1 : 1), 610 + i);
-          const force = (0.2 + 0.5 * plis) * lisse(-0.7, 0.5, onde(X / 230 + coule * 0.05, 600 + i));
-          if (force < 0.01) continue;
-          const h = 40 + 14 * Math.sin(X * 0.013 + i) + 12 * plis, d = g.createLinearGradient(0, y - h, 0, y + 6);
-          d.addColorStop(0, `rgba(${i ? c : "190, 110, 255"}, 0)`); d.addColorStop(0.45, `rgba(${c}, ${force * 0.3})`); d.addColorStop(0.86, `rgba(${c}, ${force})`); d.addColorStop(1, `rgba(${c}, 0)`);
-          g.fillStyle = d; g.fillRect(x, y - h, 2, h + 6);
-        }
-      }
-    }
-    ctx.globalAlpha = Math.min(1, k); ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(voile, 0, 0, W, 420);
-    ctx.globalAlpha = 1;
   }
 
   function tornade(ctx, k) {

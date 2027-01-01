@@ -542,56 +542,6 @@
   }
   const TWINKLE = Array.from({ length: 40 }, (_, i) => [frac(i * 13.7) * W, frac(i * 4.9) ** 1.2 * 400, 1.1 + frac(i * 2.2) * 0.9, frac(i * 6.6) * TAU]);
 
-  // L'aurore : des rideaux verts frangés de violet qui ondulent lentement (une colonne étirée par trait).
-  let auroraLayer = null;
-  let auroraAt = -Infinity;
-  const ribbonSprites = [];
-  function ribbon(i) {
-    if (ribbonSprites[i]) return ribbonSprites[i];
-    const canvas = document.createElement("canvas");
-    canvas.width = 4;
-    canvas.height = 128;
-    const c = canvas.getContext("2d");
-    const g = c.createLinearGradient(0, 0, 0, 128);
-    const [top, mid] = i ? ["150, 110, 255", "90, 240, 220"] : ["210, 90, 255", "90, 255, 160"];
-    g.addColorStop(0, `rgba(${top}, 0)`);
-    g.addColorStop(0.35, `rgba(${top}, .45)`);
-    g.addColorStop(0.78, `rgba(${mid}, 1)`);
-    g.addColorStop(0.88, "rgba(220, 255, 230, 1)");
-    g.addColorStop(1, `rgba(${mid}, 0)`);
-    c.fillStyle = g;
-    c.fillRect(0, 0, 4, 128);
-    ribbonSprites[i] = canvas;
-    return canvas;
-  }
-  function aurora(t, k) {
-    if (!auroraLayer) {
-      auroraLayer = document.createElement("canvas");
-      auroraLayer.width = W / 2;
-      auroraLayer.height = 300;
-    }
-    // Elle ondule lentement : sur téléphone, 20 fois par seconde suffisent (plus de 1200 colonnes à chaque fois).
-    if (window.MondeMobile?.phone && t >= auroraAt && t - auroraAt < 0.048) return auroraLayer;
-    auroraAt = t;
-    const c = auroraLayer.getContext("2d");
-    c.globalCompositeOperation = "source-over";
-    c.clearRect(0, 0, W / 2, 300);
-    c.globalCompositeOperation = "lighter";
-    for (let r = 0; r < 3; r += 1) {
-      const sprite = ribbon(r % 2);
-      for (let x = 0; x < W / 2; x += 2) {
-        const X = x * 2;
-        const base = 64 + r * 34 + 26 * Math.sin(X * 0.004 + t * 0.045 * (r + 1) + r * 2) + 10 * Math.sin(X * 0.017 - t * 0.12 + r);
-        const h = 70 + 60 * (0.5 + 0.5 * Math.sin(X * 0.011 + t * 0.07 + r * 2.1));
-        const fold = (0.5 + 0.5 * Math.sin(X * 0.007 - t * 0.09 + r * 1.3)) ** 2 * (0.6 + 0.4 * Math.sin(X * 0.031 + t * 0.4 + r));
-        c.globalAlpha = clamp(k * fold * (r === 2 ? 0.7 : 1), 0, 1);
-        c.drawImage(sprite, x, (base - h) / 2 + 40, 2.4, h / 2);
-      }
-    }
-    c.globalAlpha = 1;
-    return auroraLayer;
-  }
-
   // Derrière le décor, par-dessus le ciel du jeu (sky.js le peint après, encore dessous) : l'aurore, puis les étoiles.
   function nightSky(ctx, t, s) {
     const dark = 1 - s.light;
@@ -600,7 +550,7 @@
     ctx.globalCompositeOperation = "destination-over";
     // Une aurore presque toutes les nuits, plus ou moins forte (elle va et vient sur la nuit).
     const k = smooth(0.35, 0.85, dark) * (0.75 + 0.25 * Math.sin(t * 0.013 + 1));
-    if (k > 0.02) ctx.drawImage(aurora(t, k), 0, -60, W, 600);
+    window.WorldAurore.draw(ctx, t, k);
     const shine = smooth(0.2, 0.9, dark);
     const moon = s.moon;
     ctx.globalAlpha = shine;
