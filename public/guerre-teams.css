@@ -13,6 +13,7 @@ body.gt-open { overflow: hidden; }
 .gt-field, .gt-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .gt-fx { z-index: 3; }
 .gt.is-battle .gt-fx { z-index: 1; }
+.gt.is-night .gt-field { visibility: hidden; }
 .gt-view { position: absolute; z-index: 2; inset: 14px; will-change: transform; }
 .gt-scene { position: absolute; inset: 0; }
 .gt-black, .gt-paper, .gt-white { position: absolute; inset: -16px; background: var(--ink); }
@@ -22,7 +23,7 @@ body.gt-open { overflow: hidden; }
 .gt-fade { opacity: 0; animation: gt-in .2s ease var(--d, 0ms) forwards; }
 
 /* Tout le texte d'affiche */
-.gt :is(h2, .gt-line, .gt-versus, .gt-figure strong, .gt-giant, .gt-line-big, .gt-side strong, .gt-date, .gt-list strong, .gt-list em, .gt-step strong, .gt-step em, .gt-champion strong, .gt-me-count, .gt-me-team b, .gt-winner, .gt-crown, .gt-result strong, .gt-board strong, .gt-next b), .gt-card strong { font-family: "Guerre Oswald", "Oswald", Impact, "Arial Narrow", sans-serif; font-weight: 700; line-height: 1; }
+.gt :is(h2, .gt-line, .gt-versus, .gt-figure strong, .gt-giant, .gt-line-big, .gt-side strong, .gt-date, .gt-stamp, .gt-months em, .gt-months b, .gt-card-record strong, .gt-list strong, .gt-list em, .gt-step strong, .gt-step em, .gt-me-count, .gt-me-team b, .gt-winner, .gt-crown, .gt-result strong, .gt-board strong, .gt-next b), .gt-card strong { font-family: "Guerre Oswald", "Oswald", Impact, "Arial Narrow", sans-serif; font-weight: 700; line-height: 1; }
 
 /* Les deux visages */
 .gt-face { display: block; aspect-ratio: 1; flex: none; }
@@ -76,13 +77,16 @@ body.gt-open { overflow: hidden; }
 .gt-wipe[data-tint] i:nth-child(2) { background: var(--ink); }
 
 /* 1. Le choc */
+.gt-peek { position: absolute; width: min(56cqw, 30cqh); animation: gt-peek .7s cubic-bezier(.12, 1, .25, 1) var(--d) both; }
+.gt-peek-keur { top: 9cqh; left: -12cqw; --from: -1; rotate: 12deg; }
+.gt-peek-ouin { right: -12cqw; bottom: 6cqh; --from: 1; rotate: -10deg; }
 .gt-lines { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; }
 .gt-line { font-size: min(16cqw, 10cqh); text-align: center; text-transform: uppercase; white-space: nowrap; }
 .gt-line-2 { color: var(--yellow); font-size: min(18cqw, 11cqh); }
 .gt-duel { position: absolute; inset: 0; }
 .gt-duel .gt-face { position: absolute; width: min(66cqw, 38cqh); }
-.gt-duel .gt-face-keur { top: 13%; left: 2%; animation: gt-crash-left .5s cubic-bezier(.1, .9, .2, 1) both, gt-float 1.04s ease-in-out .6s infinite alternate; }
-.gt-duel .gt-face-ouin { right: 2%; bottom: 9%; animation: gt-crash-right .5s cubic-bezier(.1, .9, .2, 1) both, gt-float 1.04s ease-in-out .6s infinite alternate-reverse; }
+.gt-duel .gt-face-keur { top: 13%; left: 2%; animation: gt-crash-left .5s cubic-bezier(.1, .9, .2, 1) both, gt-float 1.263s ease-in-out .6s infinite alternate; }
+.gt-duel .gt-face-ouin { right: 2%; bottom: 9%; animation: gt-crash-right .5s cubic-bezier(.1, .9, .2, 1) both, gt-float 1.263s ease-in-out .6s infinite alternate-reverse; }
 .gt-versus { position: absolute; top: 50%; right: 0; left: 0; display: flex; align-items: center; justify-content: center; gap: 8px; text-transform: uppercase; transform: translateY(-50%) rotate(-5deg); }
 .gt-versus b { padding: 7px 10px 10px; background: var(--ink); color: #ffae1a; font-size: min(7.9cqw, 7cqh); white-space: nowrap; }
 .gt-versus b:last-child { color: var(--yellow); }
@@ -107,6 +111,16 @@ body.gt-open { overflow: hidden; }
 .gt-side small { max-width: 5em; padding: 3px 6px; background: var(--ink); font-size: .78rem; font-weight: 700; line-height: 1.15; }
 .gt-date { position: absolute; top: 50%; left: 50%; min-width: 7.4em; padding: 7px 14px 10px; background: var(--ink); color: var(--paper); font-size: min(8.4cqw, 5cqh); text-align: center; white-space: nowrap; transform: translate(-50%, -50%) rotate(-4deg); }
 .gt-date:empty { display: none; }
+.gt-stamp { position: absolute; z-index: 2; top: 50%; left: 50%; display: grid; width: min(84cqw, 400px); padding: 16px 12px 18px; justify-items: center; gap: 8px; background: var(--paper); box-shadow: 0 0 0 5px var(--ink), 12px 14px 0 rgba(18, 10, 16, .45); color: var(--ink); text-align: center; transform: translate(-50%, -50%) rotate(-4deg); animation: gt-stamp .3s cubic-bezier(.2, .9, .3, 1) both; }
+.gt-stamp[hidden] { display: none; }
+.gt-stamp small { font-size: min(7.6cqw, 4.6cqh); text-transform: capitalize; }
+.gt-stamp b { font-size: min(13cqw, 8cqh); text-transform: uppercase; }
+.gt-stamp-score { display: flex; gap: 8px; }
+.gt-stamp .gt-stamp-score { font-size: min(25cqw, 15cqh); font-variant-numeric: tabular-nums; }
+.gt-stamp-score :is(i, u) { min-width: 1.3em; padding: 0 .1em .12em; font-style: normal; text-decoration: none; }
+.gt-stamp-score i { background: var(--pink); color: #fff; }
+.gt-stamp-score u { background: var(--yellow); }
+.gt-stamp em { font-family: system-ui, sans-serif; font-size: 1.02rem; font-style: normal; font-weight: 800; line-height: 1.2; }
 .gt-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4cqh; padding: 0 20px; text-align: center; }
 .gt-giant { font-size: min(21cqw, 13cqh); text-transform: uppercase; }
 .gt-note { max-width: 20em; font-size: min(5.2cqw, 3cqh); font-weight: 700; line-height: 1.35; text-wrap: balance; }
@@ -145,21 +159,35 @@ body.gt-open { overflow: hidden; }
 .gt-legend :is(i, u) { width: 13px; height: 13px; background: var(--pink); }
 .gt-legend u { margin-left: 12px; background: var(--yellow); box-shadow: inset 0 0 0 1px rgba(18, 10, 16, .5); }
 
-/* 5. Champions de chaque camp et records */
-.gt-champion { position: absolute; right: 18px; left: 18px; display: flex; align-items: center; gap: 16px; }
-.gt-champion-keur { top: 19%; } .gt-champion-ouin { bottom: 14%; flex-direction: row-reverse; color: var(--ink); text-align: right; }
-.gt-champion .gt-avatar { width: min(31cqw, 18cqh); height: min(31cqw, 18cqh); box-shadow: 0 0 0 5px var(--ink); font-size: 2.2rem; }
-.gt-champion > div { display: grid; min-width: 0; flex: 1; gap: 3px; }
-.gt-champion small { font-size: 1.05rem; font-weight: 800; }
-.gt-champion > div > b { overflow: hidden; font-size: min(9cqw, 5.4cqh); font-weight: 900; line-height: 1.2; white-space: nowrap; }
-.gt-champion strong { font-size: min(15cqw, 9cqh); }
-.gt-champion strong span { display: block; margin-top: 4px; font-size: .36em; white-space: nowrap; }
+/* 5. Mois par mois, puis les records */
+.gt-months { position: absolute; top: calc(74px + env(safe-area-inset-top) + 15cqh); right: 18px; bottom: calc(26px + env(safe-area-inset-bottom)); left: 18px; display: flex; flex-direction: column; margin: 0; padding: 0; justify-content: space-evenly; color: var(--ink); list-style: none; }
+.gt-months li { display: grid; gap: .5cqh; }
+.gt-months em { font-size: min(6.6cqw, 3.6cqh); font-style: normal; text-transform: capitalize; }
+.gt-bar { display: flex; height: min(7cqw, 3.7cqh); align-items: center; }
+.gt-bar i { width: calc(var(--w) * 84%); height: 100%; background: var(--pink); transform-origin: left; animation: gt-grow .6s cubic-bezier(.15, 1, .3, 1) var(--d) both; }
+.gt-bar-ouin i { background: var(--yellow); box-shadow: inset 0 0 0 2px var(--ink); }
+.gt-bar b { margin-left: 8px; font-size: min(6.6cqw, 3.5cqh); font-variant-numeric: tabular-nums; }
+.gt-cards { position: absolute; inset: -16px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1.12fr 1fr; }
+.gt-cards[data-count="1"], .gt-cards[data-count="2"] { grid-template-columns: 1fr; }
+.gt-cards[data-count="3"] > :last-child { grid-column: 1 / -1; }
+.gt-card-record { display: flex; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 1cqh; padding: calc(68px + env(safe-area-inset-top)) 24px 1cqh; text-align: center; animation: gt-card-in .5s cubic-bezier(.12, 1, .25, 1) var(--d) both; }
+.gt-card-record:nth-child(n + 3) { padding: 1cqh 24px calc(20px + env(safe-area-inset-bottom)); }
+.gt-card-record small { width: 100%; min-height: 2.4em; display: grid; place-items: center; font-size: min(4.5cqw, 2.6cqh); font-weight: 800; line-height: 1.2; text-wrap: balance; }
+.gt-card-record .gt-avatar { width: min(25cqw, 14cqh); height: min(25cqw, 14cqh); box-shadow: 0 0 0 4px var(--ink); font-size: 1.9rem; }
+.gt-card-record > b { width: 100%; overflow: hidden; font-size: min(6cqw, 3.4cqh); font-weight: 900; line-height: 1.2; white-space: nowrap; }
+.gt-card-record strong { font-size: min(17cqw, 9cqh); font-variant-numeric: tabular-nums; }
+.gt-card-record em { font-size: min(4.2cqw, 2.4cqh); font-style: normal; font-weight: 800; line-height: 1.15; }
+@container (max-height: 620px) { .gt-card-record .gt-avatar { width: 10cqh; height: 10cqh; font-size: 1.3rem; } .gt-card-record strong { font-size: 7cqh; } .gt-card-record { gap: .5cqh; } }
+.gt-tint-teal .gt-avatar { background: var(--paper); }
+.gt-tint-ink { background: var(--ink); color: var(--paper); }
+.gt-tint-ink .gt-avatar { box-shadow: 0 0 0 4px var(--yellow); }
+
 /* 7. La victoire */
 .gt-rays { position: absolute; top: 40%; left: 50%; width: 240cqh; height: 240cqh; margin: -120cqh 0 0 -120cqh; background: repeating-conic-gradient(rgba(255, 255, 255, .34) 0 7deg, transparent 7deg 15deg); -webkit-mask: radial-gradient(circle, #000 12%, transparent 52%); mask: radial-gradient(circle, #000 12%, transparent 52%); animation: gt-turn 34s linear infinite; }
 .gt-crown { position: absolute; top: calc(70px + env(safe-area-inset-top)); right: 0; left: 0; color: var(--ink); font-size: min(9.4cqw, 5.4cqh); text-align: center; text-transform: uppercase; }
 .gt-keur .gt-crown { color: #fff; }
 .gt-trophy { position: absolute; top: calc(70px + env(safe-area-inset-top) + 7.6cqh); right: 0; left: 0; display: grid; justify-items: center; }
-.gt-trophy .gt-face { width: min(70cqw, 37cqh); animation: gt-land .42s cubic-bezier(.1, .9, .2, 1) both, gt-gloat 1.043s ease-in-out .5s infinite alternate; }
+.gt-trophy .gt-face { width: min(70cqw, 37cqh); animation: gt-land .42s cubic-bezier(.1, .9, .2, 1) both, gt-gloat 1.263s ease-in-out .5s infinite alternate; }
 .gt-trophy .gt-face-ouin img { border-width: 7px; box-shadow: 12px 14px 0 rgba(18, 10, 16, .9); }
 .gt-winner { position: absolute; top: 56%; right: 10px; left: 10px; display: grid; justify-items: center; text-transform: uppercase; }
 .gt-winner > span { padding: 2px 12px 5px; background: var(--paper); color: var(--ink); font-size: min(8cqw, 4.6cqh); transform: translateY(5px); }
@@ -195,13 +223,12 @@ body.gt-open { overflow: hidden; }
 /* Mouvements */
 .gt-slam { animation: gt-slam .34s cubic-bezier(.2, .9, .3, 1) var(--d, 0ms) both; }
 .gt-rise { animation: gt-rise .46s cubic-bezier(.15, .9, .3, 1) var(--d, 0ms) both; }
-.gt-champion.gt-from-left { animation: gt-from-left .5s cubic-bezier(.15, 1, .3, 1) var(--d) both; }
-.gt-champion.gt-from-right { animation: gt-from-right .5s cubic-bezier(.15, 1, .3, 1) var(--d) both; }
 @keyframes gt-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gt-out { to { opacity: 0; } }
 @keyframes gt-slam { from { opacity: 0; transform: scale(2.5) rotate(-5deg); } 55% { opacity: 1; transform: scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes gt-rise { from { opacity: 0; transform: translate3d(0, 34px, 0); } to { opacity: 1; transform: none; } }
 @keyframes gt-pop { from { opacity: 0; scale: .5; } to { opacity: 1; scale: 1; } }
+@keyframes gt-stamp { from { opacity: 0; transform: translate(-50%, -50%) scale(2) rotate(7deg); } to { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg); } }
 @keyframes gt-crash-left { from { transform: translate3d(38cqw, 24cqh, 0) scale(1.9) rotate(-30deg); } to { transform: none; } }
 @keyframes gt-crash-right { from { transform: translate3d(-38cqw, -24cqh, 0) scale(1.9) rotate(30deg); } to { transform: none; } }
 @keyframes gt-float { from { rotate: -3deg; } to { rotate: 4deg; } }
@@ -209,6 +236,9 @@ body.gt-open { overflow: hidden; }
 @keyframes gt-panel-x2 { from { transform: translate3d(-102%, 0, 0); } to { transform: none; } }
 @keyframes gt-panel-y { from { transform: translate3d(0, 102%, 0); } to { transform: none; } }
 @keyframes gt-punch { from { transform: scale(2.2) rotate(8deg); } to { transform: none; } }
+@keyframes gt-peek { from { transform: translate3d(calc(var(--from) * 110%), 0, 0) rotate(calc(var(--from) * 50deg)); } to { transform: none; } }
+@keyframes gt-grow { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes gt-card-in { from { transform: translate3d(calc(var(--from) * 104%), 0, 0) rotate(calc(var(--from) * 9deg)); } to { transform: none; } }
 @keyframes gt-letter { from { opacity: 0; transform: translate3d(0, 70%, 0) rotate(calc(18deg - var(--n) * 4deg)) scale(1.7); } 45% { opacity: 1; } to { opacity: 1; transform: none; } }
 @keyframes gt-ring { from { opacity: .95; transform: scale(.1); } to { opacity: 0; transform: scale(5); } }
 @keyframes gt-lift { to { transform: translate3d(0, -106%, 0); } }
@@ -223,7 +253,7 @@ body.gt-open { overflow: hidden; }
 @keyframes gt-breathe { to { opacity: .55; } }
 
 /* Animations réduites : les mêmes informations, en simples fondus. L'appli coupe toutes les durées dans ce mode : on les remet ici. */
-.gt.is-quiet .gt-scene :is(.gt-letter, .gt-slam, .gt-rise, .gt-figure, .gt-figure *, .gt-list li, .gt-step, .gt-champion, .gt-trophy .gt-face, .gt-poster .gt-face, .gt-duel .gt-face, .gt-closing) { animation-name: gt-in !important; animation-duration: .3s !important; animation-iteration-count: 1 !important; }
+.gt.is-quiet .gt-scene :is(.gt-letter, .gt-slam, .gt-rise, .gt-figure, .gt-figure *, .gt-list li, .gt-step, .gt-card-record, .gt-peek, .gt-bar i, .gt-stamp, .gt-trophy .gt-face, .gt-poster .gt-face, .gt-duel .gt-face, .gt-closing) { animation-name: gt-in !important; animation-duration: .3s !important; animation-iteration-count: 1 !important; }
 .gt.is-quiet .gt-scene .gt-curtain { animation: gt-out .3s ease var(--d) forwards !important; }
 .gt.is-quiet .gt-scene :is(.gt-rays, .gt-wait) { animation: none !important; }
 .gt.is-quiet :is(.gt-loser, .gt-flash, .gt-ring) { display: none; }
