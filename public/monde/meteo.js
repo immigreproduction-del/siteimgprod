@@ -209,6 +209,8 @@
     const e = etatDe(p), { body } = p;
     if (now - e.vuA > 250) {
       e.vuA = now;
+      // Mon vrai numéro n'arrive qu'à l'accueil du lieu : la même couleur de parapluie chez tous.
+      if (e.id !== p.id) { e.id = p.id; e.graine = graine(p.id); }
       e.abri = abrite(body.x, body.y);
       const libre = !p.vanish && !body.swim && !body.gear && !body.sliding && !(body.climb && !body.aisle) && !body.dance && !p.drink && !p.gesture && !p.windPivot && !map.drawsPeople && !Scene.brule(p, t);
       const arrose = Math.max(m.p.pluie, m.p.grele);
@@ -250,7 +252,6 @@
     return poussee.v;
   }
 
-  const TOILES = [["#e5405f", "#ff8fa2"], ["#2f7de1", "#8fc4ff"], ["#ffcf3f", "#fff0a8"], ["#8546ba", "#ce9bf0"], ["#25a77c", "#8fe6c2"], ["#ff8a3c", "#ffd0a0"], ["#3a3550", "#8f88ad"]];
   function person(ctx, p, x, y, now, dessine) {
     if (!dehors()) return;
     if (dessine && !SEULE.has(mapId)) { Scene.person(ctx, p, x, y, t, dessine); Jeu.person(ctx, p, x, y, t); }
@@ -260,31 +261,24 @@
     const cote = (p.anim?.turn ?? 1) >= 0 ? 1 : -1;
     // Une grosse rafale le retourne.
     const envers = m.p.vent > 0.85 && m.rafale > 0.72 && hache(Math.floor(t / 3), e.graine) < 0.45;
-    const [fonce, vif] = TOILES[e.graine % TOILES.length];
+    // Tenu sur le côté, penché vers la tête : le manche ne barre pas le visage.
+    const main = taille * 0.64 + 19;
     ctx.save();
-    ctx.translate(x + cote * 11, y - taille * 0.42);
-    ctx.rotate(-m.souffle * 0.22 + (p.windLean || 0) + Math.sin(now / 420 + e.graine) * 0.03);
-    ctx.lineJoin = ctx.lineCap = "round";
-    ctx.strokeStyle = INK;
-    const h = taille * 0.58 + 20, r = 33 * (0.15 + 0.85 * k), f = 17 * (envers ? -0.7 : 1);
-    ctx.lineWidth = 3.4;
-    ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, -h - 3); ctx.stroke();
-    ctx.beginPath(); ctx.arc(-3.4, 8, 3.4, 0, Math.PI); ctx.stroke();
-    ctx.translate(0, -h);
-    // La toile : quatre pans, festonnés en bas.
-    ctx.lineWidth = 2.4;
-    for (let i = 0; i < 4; i += 1) {
-      const a = -r + (i * r) / 2, b = a + r / 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -f);
-      ctx.quadraticCurveTo(a * 0.92, -f * 0.95, a, 4);
-      ctx.quadraticCurveTo((a + b) / 2, envers ? 6 : -1.5, b, 4);
-      ctx.quadraticCurveTo(b * 0.92, -f * 0.95, 0, -f);
-      ctx.fillStyle = i % 2 ? vif : fonce;
-      ctx.fill();
-      ctx.stroke();
-    }
+    ctx.translate(x + cote * 19, y - taille * 0.36);
+    ctx.rotate(-cote * 0.2 - m.souffle * 0.2 + (p.windLean || 0) + Math.sin(now / 420 + e.graine) * 0.03);
+    ctx.translate(0, -main);
+    window.WorldParapluie?.draw(ctx, { main, k, graine: e.graine, envers, t, pluie: Math.max(m.p.pluie, m.p.grele * 0.5), calme: calme.matches });
+    // Sa main, serrée sur la crosse.
+    ctx.translate(0, main - 1);
+    ctx.beginPath(); ctx.ellipse(0, 0, 5, 4.3, 0, 0, TAU);
+    ctx.fillStyle = window.WorldDuos?.furOf(p.look) || "#ffffff"; ctx.fill();
+    ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.stroke();
     ctx.restore();
+  }
+  // De combien le pseudo monte pour passer au-dessus de son parapluie (app.js).
+  function labelLift(p) {
+    const e = dehors() && etats.get(p);
+    return e ? 42 * lisse(0, 1, e.ouvert) * (p.depthScale || 1) : 0;
   }
 
   // ---------- Ce qui tombe ----------
@@ -1142,7 +1136,7 @@
     active: ACTIVE,
     build: (config) => { options = config; },
     ...Object.fromEntries(Object.entries({ tick, ground, veil, sky, person, front, windows, capture }).map(([nom, f]) => [nom, garde(f)])),
-    push, apercu,
+    push, apercu, labelLift,
     // Il neige ici, assez pour blanchir les bonnets ; il fait froid (la buée, les frissons : vivant.js).
     neige: () => Boolean(m && map && !map.indoor && m.p.neige > 0.15),
     froid: () => Boolean(m && map && !map.indoor && m.temperature < 3),

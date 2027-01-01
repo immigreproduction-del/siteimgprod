@@ -382,6 +382,7 @@
     if (next && next.mapId !== mapId) { next.connection.close(); next = null; }
     world.connection?.close();
     world.people.clear();
+    Duos?.reset();
     // La carte quittée range tout de suite ce qu'elle a posé hors de la toile (le live de Kafville).
     if (world.map && world.map !== Maps[mapId]) world.map.leave?.();
     world.mapId = mapId;
@@ -660,6 +661,7 @@
         updateCount();
         // Mon petit compagnon, pour ceux d'ici ; une bataille en cours se redit aussi (bataille.js).
         Compagnon?.tell(300);
+        Duos?.arrived();
         break;
       }
       case "join":
@@ -2123,8 +2125,8 @@
   // Porte : ↓ devant (et à sa hauteur, si elle est en étage). Vérifié avant la physique pour que
   // ↓ ne fasse pas d'abord descendre de la plateforme : on entre sans tomber.
   // On y entre pour de vrai, puis l'image se ferme en rond sur la porte (portes.js).
-  function walkIn(exit, now) {
-    const { body } = world.me;
+  function walkIn(exit, now, feet = world.me.body.y) {
+    const body = { y: feet };
     const walk = Portes?.enter(world.me, world.mapId, exit, body.y, now) || 0;
     const door = walk && Portes.doorOf(exit);
     if (door) { world.leaving.dark = now + walk - 190; world.leaving.door = { x: door.x, y: door.y ?? body.y }; }
@@ -2147,6 +2149,9 @@
   // pour arriver sur une carte prête, avec les joueurs déjà là.
   function leave(exit, now) {
     savePlace(now, true);
+    // Quelqu'un sur mon dos : il vient avec moi (duos.js). Pas au cachot : là, on est seul puni.
+    const index = (world.map.exits || []).indexOf(exit);
+    if (index >= 0) Duos?.depart(exit.to, index);
     world.leaving = { to: exit.to, spawn: exit.spawn, at: now };
     // Un passage qui fait demi-tour (on sort à droite, on arrive au bord droit de l'autre carte) : tant que la touche reste
     // enfoncée, ce bord ne ramène pas en arrière.
@@ -2158,6 +2163,19 @@
     if (world.next?.mapId === exit.to) return;
     world.next?.connection.close();
     world.next = open(exit.to);
+  }
+
+  // Porté sur le dos de quelqu'un qui part : je prends la même sortie que lui.
+  function follow(to, index, carrier) {
+    const exits = world.map?.exits || [], exit = exits[index] && (exits[index].to || to) === to ? exits[index] : exits.find((item) => item.to === to);
+    if (!exit || !Maps[to] || world.leaving) return false;
+    const now = performance.now();
+    // to : aux Pistes, la sortie dépend de la hauteur ; c'est celle du porteur qui compte.
+    leave({ to, spawn: exit.spawn || Maps[to].spawn, side: exit.side, hold: exit.hold }, now);
+    walkIn(exit, now, carrier.body.y);
+    // Onglet caché : pas d'images, donc pas de fondu. On passe tout de suite.
+    if (document.hidden) { world.fade = 0; checkExits(now); }
+    return true;
   }
 
   // Comptoir du KafBar ou cabine du DJ : ↓ devant ouvre la carte, comme on entre par une porte.
@@ -2181,6 +2199,8 @@
       }
       return;
     }
+    // Sur le dos de quelqu'un, c'est lui qui choisit la sortie.
+    if (body.sit && Duos?.busy(world.me)) return;
     if (world.exitHold && !(world.keys & (world.exitHold === "left" ? KEY.left : KEY.right))) world.exitHold = null;
     // Une sortie en profondeur se prend en poussant ↑ ; arrivé par l'une d'elles, ↑ encore tenu, il faut d'abord le relâcher (sinon on repartirait aussitôt).
     if (!(world.keys & KEY.up)) world.upLock = false;
@@ -2701,7 +2721,7 @@
       Fete?.over(ctx, person, x, feet, now);
       // Un sort d'Halloween peut rétrécir ou faire flotter : le pseudo suit.
       // Au fond d'une allée, la tête est plus bas (perso rapetissé) : le pseudo descend d'autant.
-      const y = (Fete ? Fete.labelY(person, feet, now) : feet) + Art.topOf(person) * (1 - (person.depthScale || 1)) - (Duos?.labelLift(person) || 0);
+      const y = (Fete ? Fete.labelY(person, feet, now) : feet) + Art.topOf(person) * (1 - (person.depthScale || 1)) - (Duos?.labelLift(person) || 0) - (Meteo?.labelLift(person) || 0);
       if (person.anim?.reunion != null) reunion(ctx, person, x, y, now);
       Art.drawLabel(ctx, person, x, y, now, person.id === world.selected);
       if (person.gesture && Gestes) {
@@ -4221,7 +4241,7 @@
     });
     const announce = (text, icon) => Chat.system([text], { icon });
     const noise = (name, x, vol = 1) => Sound?.play(name, { x, y: world.me?.body.y, vol });
-    Duos?.build({ flash, share: Maps.share, me: () => world.me, people, say: announce, sound: noise, deep: () => Boolean(world.map?.still) });
+    Duos?.build({ flash, share: Maps.share, me: () => world.me, people, say: announce, sound: noise, deep: () => Boolean(world.map?.still), leaving: () => Boolean(world.leaving), follow });
     Compagnon?.build({ share: Maps.share, people, sound: noise, muted: (id) => world.muted.has(id) });
     Bataille?.build({
       flash, share: Maps.share, me: () => world.me, people, clock, say: announce, sound: noise, joy: (person) => Vivant?.joy(person),

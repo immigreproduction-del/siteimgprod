@@ -84,6 +84,12 @@
     } else if (s.st === "fin") {
       const scene = sceneOf(from);
       if (scene && (scene.a === s.to || scene.b === s.to)) end(scene);
+    } else if (s.st === "porte") {
+      // Le porteur change de lieu : son passager le suit. Seul son vrai porteur peut l'emmener.
+      const scene = sceneOf(from);
+      if (scene?.k !== "dos" || scene.a !== id || scene.b !== s.to || typeof s.m !== "string") return;
+      scene.trip ||= now;
+      if (s.to === me?.id && id !== me.id) { const route = { a: id, b: s.to, at: now }; if (game.follow?.(s.m, s.i, from)) trip = route; }
     } else if (s.st === "tenu") {
       // J'arrive et ces deux-là font déjà la route ensemble : il faut que les deux le disent.
       kept.set(`${id}>${s.to}`, now);
@@ -93,8 +99,40 @@
     }
   }
   const kept = new Map();
+
+  // ---------- Changer de lieu à deux ----------
+  // Chaque lieu est une salle à part : le porteur dit où il va (« porte »), le passager prend la même sortie, et là-bas
+  // chacun le remet sur son dos dès que l'autre est là. trip : ces deux-là, en route.
+  let trip = null;
+  const TRIP = 25000;
+  function depart(to, index) {
+    const me = game.me?.(), scene = me && sceneOf(me);
+    if (scene?.k !== "dos" || scene.a !== me.id || !scene.up || scene.trip) return;
+    const now = performance.now();
+    scene.trip = now;
+    trip = { a: scene.a, b: scene.b, at: now };
+    send({ st: "porte", to: scene.b, m: to, i: index });
+  }
+  function reunite(now = performance.now()) {
+    if (!trip) return;
+    // Au Télésiège, chacun a son siège : on se retrouve à l'arrivée.
+    if (game.deep?.()) { trip.at = now; return; }
+    if (now - trip.at > TRIP) { trip = null; return; }
+    const me = game.me?.();
+    if (game.leaving?.() || me?.id !== trip.a && me?.id !== trip.b) return;
+    const a = find(trip.a), b = find(trip.b);
+    if (!a || !b) return;
+    trip = null;
+    if (sceneOf(a) || sceneOf(b)) return;
+    const scene = { a: a.id, b: b.id, k: "dos", at: now - COME - 400, up: true };
+    scenes.push(scene);
+    // Pour ceux qui étaient déjà là. Deux fois : l'autre ne nous voit peut-être pas encore.
+    const tell = () => { if (scenes.includes(scene)) send({ st: "tenu", to: a === me ? b.id : a.id, c: a === me }); };
+    tell(); setTimeout(tell, 1200);
+  }
   // Quelqu'un arrive pendant que je porte, ou qu'on me porte.
   function arrived() {
+    reunite();
     const me = game.me?.(), scene = me && sceneOf(me);
     if (scene?.k !== "dos") return;
     setTimeout(() => { if (scenes.includes(scene)) send({ st: "tenu", to: scene.a === me.id ? scene.b : scene.a, c: scene.a === me.id }); }, 1200);
@@ -204,6 +242,8 @@
     for (const scene of [...scenes]) {
       const a = find(scene.a), b = find(scene.b);
       const age = now - scene.at;
+      // En train de passer une porte à deux : l'un disparaît un instant avant l'autre, on ne le lâche pas pour autant.
+      if (scene.trip && (!a || !b) && now - scene.trip < 4000) continue;
       if (!a || !b || age > COME + KINDS[scene.k].ms) { end(scene); continue; }
       const apart = Math.hypot(a.body.x - b.body.x, a.body.y - b.body.y);
       if (scene.k !== "dos") { if (age > COME && apart > 130) end(scene); continue; }
@@ -226,6 +266,7 @@
   }
 
   function tick(now) {
+    reunite(now);
     if (card && !find(card.from)) card.close();
     for (const scene of scenes) {
       const a = find(scene.a), b = find(scene.b);
@@ -381,8 +422,8 @@
     return Math.max(0, person.body.y - rider.body.y + (window.WorldArt.topOf(rider) - window.WorldArt.topOf(person)) * size + 17);
   }
 
-  // Un autre lieu : plus rien en cours.
+  // Un autre lieu : plus rien en cours (sauf trip, le voyage à deux).
   function reset() { scenes = []; asks.clear(); kept.clear(); card?.close(); }
 
-  window.WorldDuos = { NAME, KINDS, build: (config) => { game = config; }, propose, stop, receive, keys, hold, tick, move, over, labelLift, front, arrived, reset, busy: (person) => Boolean(sceneOf(person)) };
+  window.WorldDuos = { furOf, NAME, KINDS, build: (config) => { game = config; }, propose, stop, receive, keys, hold, tick, move, over, labelLift, front, arrived, depart, reset, busy: (person) => Boolean(sceneOf(person)) };
 })();
