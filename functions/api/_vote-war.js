@@ -3,7 +3,7 @@
 // `released: false` : seul Luigi voit le film, et les scores continuent comme avant.
 // `released: true`  : tout le monde voit le film, et le classement des teams repart de zéro au 1er janvier suivant.
 // Aucun vote n'est jamais effacé : le nouveau classement compte simplement à partir de la nouvelle année.
-export const VOTE_WAR = { year: 2026, released: false };
+export const VOTE_WAR = { year: 2026, released: true };
 
 const PREVIEW_USERS = new Set(["luigi"]);
 
