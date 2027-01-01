@@ -24,7 +24,7 @@
   const ease = (t) => 1 - (1 - clamp(t, 0, 1)) ** 3;
   const other = (camp) => (camp === "keur" ? "ouin" : "keur");
   const dateOf = (day) => new Date(`${day}T12:00:00Z`);
-  const dayLabel = (day) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).format(dateOf(day));
+  const dayLabel = (day) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).format(dateOf(day)).replace(/^1 /, "1er ");
   const monthLabel = (day) => new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" }).format(dateOf(day));
   const ICONS = {
     on: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6m2.5-8.5a8 8 0 0 1 0 11"/></svg>',
@@ -214,6 +214,7 @@
           add({ kind: "paper", color: colors[i % 4], x: width * (side > 0 ? -.02 : 1.02), y: height * random(.55, .75), vx: side * random(120, 620), vy: random(-1000, -380), fall: 820, drag: .9, size: random(7, 13), life: random(2.4, 4) });
         }
       },
+      clear() { bits.length = 0; },
       rain(next) { rain = quiet ? "" : next || ""; },
       draw(dt) {
         if (rain) {
@@ -337,7 +338,7 @@
     // 2. L'année en trois chiffres.
     const figures = [[data.days.length, "jours de guerre"], [data.votes.keur + data.votes.ouin, "votes"], [data.voters, "votants"]];
     scenes.push({
-      key: "chiffres", length: 6.3,
+      key: "chiffres", wipe: "ouin", pulse: 1, length: 6.3,
       html: `<div class="gt-black"></div>${figures.map(([value, label], i) => `<div class="gt-figure gt-figure-${i}" style="--d:${i * 2000}ms"><strong data-figure="${i}">0</strong><span>${label}</span></div>`).join("")}`,
       tick(t, node) { figures.forEach(([value], i) => count(node.querySelector(`[data-figure="${i}"]`), Math.round(value * ease((t - i * 2 - .1) / 1.1)))); },
       cues: figures.map((_, i) => [i * 2 + .05, () => { shake(.6); haptic("medium"); }]),
@@ -347,14 +348,14 @@
     const hud = (start) => `<div class="gt-side gt-side-keur">${face("keur")}<strong data-score="keur">${start.keur}</strong><small>jours gagnés</small></div>
       <div class="gt-side gt-side-ouin"><small>jours gagnés</small><strong data-score="ouin">${start.ouin}</strong>${face("ouin")}</div>
       <p class="gt-date" data-date></p><div class="gt-stamp" data-stamp hidden></div>`;
-    const fight = (key, from, to, pace, ending) => {
+    const fight = (key, wipe, from, to, pace, ending) => {
       const plan = battle(data, from, to, pace);
       const before = from ? totals(from - 1) : { keur: 0, ouin: 0 };
       let index = from - 1;
       let stamped = -1;
       let sum = { ...before };
       return {
-        key, length: plan.length + ending.length,
+        key, wipe, pulse: .8, length: plan.length + ending.length,
         html: hud(before) + ending.html(plan.length),
         enter() { index = from - 1; stamped = -1; sum = { ...before }; field.to(shareOf(sum.keur, sum.ouin), !from); },
         tick(t, node) {
@@ -398,7 +399,7 @@
         cues: ending.cues(plan.length),
       };
     };
-    scenes.push(fight("bataille", 0, story.index, .13, {
+    scenes.push(fight("bataille", "keur", 0, story.index, .13, {
       length: 3.4,
       html: (end) => `<div class="gt-black gt-fade gt-over" ${at(end)}></div><div class="gt-center gt-over"><p class="gt-giant gt-slam" ${at(end + .1)}>${story.tied ? `${pivot.keur} partout` : `${pivot.keur} à ${pivot.ouin}`}</p><p class="gt-note gt-rise" ${at(end + .8)}>${story.tied ? `Le ${dayLabel(data.days[story.index][0])}, rien ne les sépare.` : "Et ce n'est que le début."}</p></div>`,
       cues: (end) => [[end, () => { shake(); haptic("heavy"); }]],
@@ -412,7 +413,7 @@
       const turn = rest.length ? 1 + rest.length * .33 + 1.1 : .9;
       const order = podium.length === 3 ? [2, 1, 0] : podium.map((_, i) => podium.length - 1 - i);
       scenes.push({
-        key: "podium", length: turn + order.length * 1 + 3.4,
+        key: "podium", wipe: "paper", pulse: .6, length: turn + order.length * 1 + 3.4,
         html: `<div class="gt-paper"></div><h2 class="gt-heading gt-rise" ${at(.1)}>Ils ont voté<br />plus que tout le monde</h2>
           ${rest.length ? `<ol class="gt-list" style="--out:${Math.round(turn * 1000)}ms">${rest.map((person, i) => `<li style="--d:${Math.round(700 + i * 330)}ms"><em>${person.rank}</em>${avatar(person)}<span><b>${esc(person.name)}</b>${splitBar(person)}</span><strong>${person.votes}</strong></li>`).reverse().join("")}</ol>` : ""}
           <div class="gt-podium">${podium.map((person, i) => `<div class="gt-step gt-step-${i + 1}" ${at(turn + order.indexOf(i))}>${avatar(person)}<b data-fit>${esc(person.name)}</b><div><em>${person.rank}</em><strong>${person.votes}</strong><small>${person.votes > 1 ? "votes" : "vote"}</small>${splitBar(person)}</div></div>`).join("")}</div>
@@ -425,7 +426,7 @@
     const { champions } = data;
     if (champions.keur && champions.ouin) {
       scenes.push({
-        key: "champions", length: 4.6,
+        key: "champions", wipe: "keur", pulse: .8, length: 4.6,
         html: ["keur", "ouin"].map((camp, i) => `<div class="gt-champion gt-champion-${camp} ${i ? "gt-from-right" : "gt-from-left"}" ${at(.1 + i * 1)}>${avatar(champions[camp])}<div><small>${camp === "keur" ? "Le plus keur de tous" : "Le plus ouin de tous"}</small><b data-fit>${esc(champions[camp].name)}</b><strong>${champions[camp].value} <span>${champions[camp].value > 1 ? "votes" : "vote"} ${NAMES[camp].toLowerCase()}</span></strong></div></div>`).join(""),
         enter() { field.to(.5); },
         cues: [[.15, () => { field.shove(1.5); }], [1.15, () => { field.shove(-1.5); }]],
@@ -436,7 +437,7 @@
     if (data.switcher) facts.push({ big: data.switcher.value, unit: "changements de camp", who: data.switcher, text: "la girouette de l'année" });
     if (data.oneVote) facts.push({ big: data.oneVote, unit: data.oneVote > 1 ? "jours" : "jour", text: "se sont joués à une seule voix" });
     facts.forEach((fact, i) => scenes.push({
-      key: `record-${i}`, length: 3.5,
+      key: `record-${i}`, wipe: i % 2 ? "paper" : "ouin", pulse: .8, length: 3.5,
       html: `<div class="gt-${i % 2 ? "paper" : "black"}"></div><div class="gt-fact ${i % 2 ? "is-light" : ""}"><strong class="gt-slam" ${at(.05)} data-big>0</strong><span class="gt-rise" ${at(.3)}>${fact.unit}</span>
         ${fact.who ? `<p class="gt-rise" ${at(.9)}>${avatar(fact.who)}<b>${esc(fact.who.name)}</b></p>` : ""}<em class="gt-rise" ${at(1.15)}>${fact.text}</em></div>`,
       tick(t, node) { count(node.querySelector("[data-big]"), Math.round(fact.big * ease(t / .9))); },
@@ -451,9 +452,9 @@
         html: `<div class="gt-black"></div><div class="gt-center"><p class="gt-line-big gt-rise" ${at(.3)}>Il restait ${many(months, "mois", "mois")}.</p><p class="gt-line-big gt-rise gt-hot" ${at(1.9)}>Une team a tout pris.</p></div>`,
         enter() { field.to(.5, true); },
       });
-      scenes.push(fight("final", story.index + 1, data.days.length - 1, .09, {
+      scenes.push(fight("final", "ouin", story.index + 1, data.days.length - 1, .09, {
         length: 2.6,
-        html: (end) => `<div class="gt-white gt-over" ${at(end + .9)}></div>`,
+        html: (end) => `<div class="gt-black gt-fade gt-over" ${at(end + .5)}></div><div class="gt-center gt-over"><p class="gt-line-big gt-slam" ${at(end + .6)}>Et le gagnant</p><p class="gt-giant gt-hot gt-slam" ${at(end + 1.25)}>est…</p></div>`,
         cues: (end) => [[end + .1, () => { field.to(winnerShare); shake(); haptic("heavy"); }]],
       }));
     }
@@ -462,7 +463,7 @@
     const loser = winner ? other(winner) : "";
     const winnerPeople = winner ? `${data.wins[winner]} jours gagnés` : "";
     scenes.push({
-      key: `victoire gt-${winner || "egalite"}`, length: 9,
+      key: `victoire gt-${winner || "egalite"}`, pulse: 1, length: 9,
       html: winner ? `<div class="gt-rays" aria-hidden="true"></div>
         <p class="gt-crown gt-rise" ${at(1)}>Champions ${data.year}</p>
         <div class="gt-trophy">${face(winner)}</div>
@@ -478,14 +479,14 @@
     const me = data.me;
     const mine = me.keur === me.ouin ? "" : me.keur > me.ouin ? "keur" : "ouin";
     scenes.push({
-      key: "toi", length: me.votes ? 6.4 : 4.6,
+      key: "toi", wipe: "paper", pulse: .8, length: me.votes ? 6.4 : 4.6,
       html: me.votes ? `<div class="gt-black"></div><div class="gt-me"><p class="gt-line-big gt-rise" ${at(.1)}>Et toi ?</p>
           <div class="gt-me-count gt-slam" ${at(.9)}><strong data-me>0</strong><span>${me.votes > 1 ? "votes" : "vote"}</span></div>
           <div class="gt-me-bar gt-rise" ${at(1.7)}><b>${me.keur}</b>${splitBar(me)}<b>${me.ouin}</b></div>
           <p class="gt-me-team gt-rise" ${at(2.4)}>${mine ? `${face(mine)}<span>Tu es team<br /><b>${NAMES[mine].toLowerCase()}</b></span>` : "<span>Moitié keur, moitié ouin.<br /><b>Indécis</b></span>"}</p>
           <p class="gt-note gt-rise" ${at(3.1)}>${me.rank}${me.rank === 1 ? "er" : "e"} votant sur ${data.voters}${me.streak > 2 ? `<br />Ta meilleure série : ${me.streak} jours` : ""}</p></div>`
         : `<div class="gt-black"></div><div class="gt-center"><p class="gt-line-big gt-rise" ${at(.2)}>Et toi ?</p><p class="gt-note gt-rise" ${at(1.1)}>Aucun vote en ${data.year}.<br />Ton camp t'attend en ${data.year + 1}.</p></div>`,
-      enter() { fx.rain(""); },
+      enter() { fx.clear(); },
       tick(t, node) { if (me.votes) count(node.querySelector("[data-me]"), Math.round(me.votes * ease((t - .9) / .9))); },
       cues: [[.9, () => { haptic("medium"); }]],
     });
@@ -493,7 +494,7 @@
     // 9. Remise à zéro : les compteurs redescendent, la ligne de front revient au milieu.
     let flap = "";
     scenes.push({
-      key: "zero", length: 6.2,
+      key: "zero", wipe: winner || "ouin", pulse: .6, length: 6.2,
       html: `<div class="gt-board"><div>${face("keur")}<strong data-zero="keur">${data.wins.keur}</strong></div><div><strong data-zero="ouin">${data.wins.ouin}</strong>${face("ouin")}</div></div>
         <div class="gt-next"><b class="gt-slam" ${at(2.9)}>${data.year + 1}</b><span class="gt-rise" ${at(3.4)}>Tout repart à zéro.</span></div>`,
       enter() { flap = ""; field.to(winnerShare === .5 ? .5 : .5 + (winnerShare - .5) * .7, true); },
@@ -546,7 +547,7 @@
     root.setAttribute("aria-label", "La guerre des teams, le film");
     root.tabIndex = -1;
     root.innerHTML = `<div class="gt-stage" data-stage>
-        <div class="gt-camera" data-camera><canvas class="gt-field" aria-hidden="true"></canvas><div class="gt-view" data-view></div><canvas class="gt-fx" aria-hidden="true"></canvas></div>
+        <div class="gt-camera" data-camera><canvas class="gt-field" aria-hidden="true"></canvas><div class="gt-view" data-view></div><canvas class="gt-fx" aria-hidden="true"></canvas></div><div class="gt-wipe" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="gt-chrome"><div class="gt-bars" aria-hidden="true"></div>
           <div class="gt-tools"><span class="gt-preview" hidden>Aperçu Luigi</span><button type="button" data-mute aria-label="${score.muted ? "Remettre le son" : "Couper le son"}">${score.muted ? ICONS.off : ICONS.on}</button><button type="button" data-close aria-label="Fermer">${ICONS.close}</button></div></div>
       </div>`;
@@ -575,7 +576,20 @@
     let press = null;
     let starting = false;
     let shift = 0;
+    let wiping = false;
+    let turns = 0;
+    let swollen = "";
 
+    // Trois bandes de papier déchiré traversent l'écran et cachent le changement de scène.
+    function wipe(tint) {
+      if (quiet) return;
+      wiping = true;
+      turns += 1;
+      const strip = $(".gt-wipe");
+      strip.dataset.tint = tint;
+      const way = turns % 2 ? 1 : -1;
+      [...strip.children].forEach((band, i) => band.animate([{ transform: `translate3d(${-165 * way}%, 0, 0)` }, { transform: "translate3d(0, 0, 0)", offset: .46 }, { transform: "translate3d(0, 0, 0)", offset: .54 }, { transform: `translate3d(${165 * way}%, 0, 0)` }], { duration: 560, delay: i * 45, easing: "cubic-bezier(.5, .1, .5, .9)" }));
+    }
     function put(html, key) {
       const node = document.createElement("section");
       node.className = `gt-scene gt-s-${key}`;
@@ -594,7 +608,10 @@
       if (smooth) elapsed = Math.max(0, elapsed - scenes[index - 1].length);
       else { elapsed = 0; score.seek(scene.start + shift); }
       fired = 0;
-      put(scene.html, scene.key);
+      const node = put(scene.html, scene.key);
+      wiping = false;
+      // Un très lent zoom : même les scènes de lecture restent vivantes.
+      if (!quiet) node.animate([{ transform: "scale(1)" }, { transform: "scale(1.022)" }], { duration: scene.length * 1000, fill: "forwards" });
       // Pendant les batailles, les bulletins volent derrière la date et les scores.
       root.classList.toggle("is-battle", scene.key === "bataille" || scene.key === "final");
       if (!/victoire/.test(scene.key)) fx.rain("");
@@ -623,8 +640,14 @@
         while (scene.cues && fired < scene.cues.length && elapsed >= scene.cues[fired][0]) { scene.cues[fired][1](); fired += 1; }
         scene.tick?.(elapsed, view.firstElementChild);
         bars.children[index].firstElementChild.style.transform = `scaleX(${Math.min(1, elapsed / scene.length)})`;
+        const following = scenes[index + 1];
+        if (!wiping && following?.wipe && scene.length - elapsed < .26) wipe(following.wipe);
         if (elapsed >= scene.length) show(index + 1, index + 1 < scenes.length);
       }
+      // L'image respire avec la musique.
+      const beat = scenes[index] ? (scenes[index].start + elapsed + 1e-4) / BEAT : 0;
+      const swell = (1 + (scenes[index]?.pulse && !quiet ? Math.exp(-(beat % 1) * 5) * scenes[index].pulse * .014 : 0)).toFixed(4);
+      if (swell !== swollen) { swollen = swell; view.style.transform = `scale(${swell})`; }
       field.draw(dt);
       fx.draw(dt);
     }

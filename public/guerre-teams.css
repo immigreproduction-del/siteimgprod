@@ -15,11 +15,19 @@ body.gt-open { overflow: hidden; }
 .gt.is-battle .gt-fx { z-index: 1; }
 .gt-view { position: absolute; z-index: 2; inset: 14px; }
 .gt-scene { position: absolute; inset: 0; }
-.gt-black, .gt-paper, .gt-white { position: absolute; inset: -16px; background: var(--ink); }
+.gt-black, .gt-paper { position: absolute; inset: -16px; background: var(--ink); }
 .gt-paper { background: var(--paper); }
-.gt-white { background: #fff; opacity: 0; animation: gt-in .9s cubic-bezier(.6, 0, .9, .4) var(--d, 0ms) forwards; }
 .gt-over { z-index: 3; }
 .gt-fade { opacity: 0; animation: gt-in .2s ease var(--d, 0ms) forwards; }
+
+/* Le papier déchiré qui passe entre deux scènes */
+.gt-wipe { position: absolute; z-index: 4; inset: -12% -30%; pointer-events: none; transform: rotate(-7deg); }
+.gt-wipe i { position: absolute; top: 0; right: 0; left: 0; height: 34.5%; background: var(--yellow); transform: translate3d(-165%, 0, 0); clip-path: polygon(0 0, 100% 0, 97% 9%, 100% 17%, 98% 28%, 100% 36%, 96% 47%, 99% 58%, 97% 69%, 100% 78%, 98% 90%, 100% 100%, 0 100%, 3% 91%, 0 80%, 2% 70%, 0 59%, 4% 48%, 1% 37%, 3% 27%, 0 16%, 2% 8%); }
+.gt-wipe i:nth-child(2) { top: 33.5%; background: var(--ink); }
+.gt-wipe i:nth-child(3) { top: 67%; }
+.gt-wipe[data-tint="keur"] i { background: var(--pink); }
+.gt-wipe[data-tint="paper"] i { background: var(--paper); }
+.gt-wipe[data-tint] i:nth-child(2) { background: var(--ink); }
 
 /* Tout le texte d'affiche */
 .gt :is(h2, .gt-line, .gt-versus, .gt-figure strong, .gt-giant, .gt-line-big, .gt-side strong, .gt-date, .gt-stamp, .gt-list strong, .gt-list em, .gt-step strong, .gt-step em, .gt-champion strong, .gt-fact > strong, .gt-me-count, .gt-me-team b, .gt-winner, .gt-crown, .gt-result strong, .gt-board strong, .gt-next b), .gt-card strong { font-family: "Guerre Oswald", "Oswald", Impact, "Arial Narrow", sans-serif; font-weight: 700; line-height: 1; }
@@ -48,7 +56,7 @@ body.gt-open { overflow: hidden; }
 .gt-cover h2 :is(span, b) { display: block; }
 .gt-cover h2 b { color: var(--yellow); }
 .gt-end h2 { font-size: min(15cqw, 9cqh); }
-.gt-cover p, .gt-end p { padding: 5px 12px; background: var(--paper); color: var(--ink); font-size: 1.05rem; font-weight: 800; }
+.gt-cover p, .gt-end p { padding: 5px 12px; background: var(--paper); color: var(--ink); font-size: min(1.05rem, 4.6cqw); font-weight: 800; text-wrap: balance; }
 .gt-cover small { padding: 3px 9px; background: var(--ink); color: var(--paper); font-size: .86rem; font-weight: 600; }
 .gt-wait { animation: gt-breathe 1.2s ease-in-out infinite alternate; }
 .gt-poster { display: flex; align-items: center; justify-content: center; }
@@ -102,7 +110,7 @@ body.gt-open { overflow: hidden; }
 .gt-stamp-score :is(i, u) { min-width: 1.3em; padding: 0 .1em .12em; font-style: normal; text-decoration: none; }
 .gt-stamp-score i { background: var(--pink); color: #fff; }
 .gt-stamp-score u { background: var(--yellow); }
-.gt-stamp em { font-family: system-ui, sans-serif; font-size: 1.02rem; font-style: normal; font-weight: 800; line-height: 1.2; }
+.gt-stamp em { font-family: system-ui, sans-serif; font-size: min(5cqw, 3cqh); font-style: normal; font-weight: 800; line-height: 1.2; }
 .gt-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4cqh; padding: 0 20px; text-align: center; }
 .gt-giant { font-size: min(21cqw, 13cqh); text-transform: uppercase; }
 .gt-note { max-width: 20em; font-size: min(5.2cqw, 3cqh); font-weight: 700; line-height: 1.35; text-wrap: balance; }
@@ -143,22 +151,23 @@ body.gt-open { overflow: hidden; }
 
 /* 5. Champions de chaque camp et records */
 .gt-champion { position: absolute; right: 18px; left: 18px; display: flex; align-items: center; gap: 16px; }
-.gt-champion-keur { top: 19%; } .gt-champion-ouin { bottom: 14%; flex-direction: row-reverse; color: var(--ink); text-align: right; }
-.gt-champion .gt-avatar { width: min(31cqw, 18cqh); height: min(31cqw, 18cqh); box-shadow: 0 0 0 5px var(--ink); font-size: 2.2rem; }
+.gt-champion-keur { top: 17%; } .gt-champion-ouin { bottom: 12%; flex-direction: row-reverse; color: var(--ink); text-align: right; }
+.gt-champion .gt-avatar { width: min(36cqw, 19cqh); height: min(36cqw, 19cqh); box-shadow: 0 0 0 5px var(--ink); font-size: 2.2rem; }
 .gt-champion > div { display: grid; min-width: 0; flex: 1; gap: 3px; }
-.gt-champion small { font-size: 1.05rem; font-weight: 800; }
+.gt-champion small { font-size: min(4.9cqw, 3cqh); font-weight: 800; }
 .gt-champion > div > b { overflow: hidden; font-size: min(9cqw, 5.4cqh); font-weight: 900; line-height: 1.2; white-space: nowrap; }
-.gt-champion strong { font-size: min(15cqw, 9cqh); }
-.gt-champion strong span { display: block; margin-top: 4px; font-size: .36em; white-space: nowrap; }
+.gt-champion strong { font-size: min(23cqw, 12.5cqh); }
+.gt-champion strong span { display: block; margin-top: 5px; font-size: .29em; white-space: nowrap; }
+@container (max-height: 620px) { .gt-champion-keur { top: 15%; } .gt-champion-ouin { bottom: 8%; } .gt-champion strong { font-size: 10cqh; } }
 .gt-fact { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 20px; text-align: center; }
 .gt-fact.is-light { color: var(--ink); }
 .gt-fact > strong { color: var(--yellow); font-size: min(56cqw, 34cqh); font-variant-numeric: tabular-nums; }
 .gt-fact.is-light > strong { color: var(--pink); }
 .gt-fact > span { margin-top: 10px; font-size: min(8cqw, 4.8cqh); font-weight: 900; line-height: 1.15; }
-.gt-fact p { display: flex; max-width: 100%; align-items: center; gap: 12px; margin-top: 4.5cqh; font-size: min(7cqw, 4.2cqh); }
+.gt-fact p { display: flex; max-width: 100%; align-items: center; gap: 12px; margin-top: 4cqh; font-size: min(8cqw, 4.6cqh); }
 .gt-fact p > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gt-fact .gt-avatar { width: 58px; height: 58px; font-size: 1.5rem; }
-.gt-fact > em { margin-top: 1.4cqh; font-size: 1.15rem; font-style: normal; font-weight: 700; }
+.gt-fact .gt-avatar { width: min(19cqw, 11cqh); height: min(19cqw, 11cqh); font-size: 1.7rem; }
+.gt-fact > em { margin-top: 1.4cqh; font-size: min(5.6cqw, 3.3cqh); text-wrap: balance; font-style: normal; font-weight: 700; }
 
 /* 7. La victoire */
 .gt-rays { position: absolute; top: 40%; left: 50%; width: 240cqh; height: 240cqh; margin: -120cqh 0 0 -120cqh; background: repeating-conic-gradient(rgba(255, 255, 255, .34) 0 7deg, transparent 7deg 15deg); -webkit-mask: radial-gradient(circle, #000 12%, transparent 52%); mask: radial-gradient(circle, #000 12%, transparent 52%); animation: gt-turn 50s linear infinite; }
